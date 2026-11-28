@@ -40,28 +40,29 @@ describe('R22b · el avance de la revisión', () => {
     expect(estadoDe(f1, new Map([[101, { ...bien(101, 12100)[1], serie: '3' }]])).que).toBe('sin_revisar')
   })
   it('cuenta las revisadas y las de error; «todas bien» solo sin errores y con todas', () => {
-    expect(avance(revision.facturas, new Map())).toEqual({ total: 2, revisadas: 0, conError: 0, todasBien: false })
-    expect(avance(revision.facturas, new Map([bien(101, 12100)]))).toEqual({ total: 2, revisadas: 1, conError: 0, todasBien: false })
-    expect(avance(revision.facturas, new Map([bien(101, 12100), mal(102, 18150, 'x')]))).toEqual({ total: 2, revisadas: 2, conError: 1, todasBien: false })
-    expect(avance(revision.facturas, new Map([bien(101, 12100), bien(102, 18150)]))).toEqual({ total: 2, revisadas: 2, conError: 0, todasBien: true })
+    expect(avance(revision.facturas, new Map())).toEqual({ total: 2, revisadas: 0, conError: 0, todasBien: false, corregidas: 0 })
+    expect(avance(revision.facturas, new Map([bien(101, 12100)]))).toEqual({ total: 2, revisadas: 1, conError: 0, todasBien: false, corregidas: 0 })
+    expect(avance(revision.facturas, new Map([bien(101, 12100), mal(102, 18150, 'x')]))).toEqual({ total: 2, revisadas: 2, conError: 1, todasBien: false, corregidas: 0 })
+    expect(avance(revision.facturas, new Map([bien(101, 12100), bien(102, 18150)]))).toEqual({ total: 2, revisadas: 2, conError: 0, todasBien: true, corregidas: 0 })
     // Una revisada con otro total no cuenta.
-    expect(avance(revision.facturas, new Map([bien(101, 12100), bien(102, 18000)]))).toEqual({ total: 2, revisadas: 1, conError: 0, todasBien: false })
+    expect(avance(revision.facturas, new Map([bien(101, 12100), bien(102, 18000)]))).toEqual({ total: 2, revisadas: 1, conError: 0, todasBien: false, corregidas: 0 })
     expect(avance([], new Map()).todasBien).toBe(false)
-    expect(fraseAvance({ total: 187, revisadas: 12, conError: 0, todasBien: false })).toBe('Revisadas 12 de 187')
+    expect(fraseAvance({ total: 187, revisadas: 12, conError: 0, todasBien: false, corregidas: 0 })).toBe('Revisadas 12 de 187')
     expect(fraseAvance({ total: 15000, revisadas: 12000, conError: 2, todasBien: false })).toBe('Revisadas 12.000 de 15.000 · 2 con error')
   })
 })
 
 describe('R22b · los botones de cada factura', () => {
-  it('sin revisar: «Está bien» (B) y «Hay un error» (E), el avance a 0 y sin «Todo correcto»', () => {
+  it('sin revisar: «Está bien» (B) «o corrige la línea que esté mal» (R22f: ya no hay «Hay un error»), el avance a 0 y sin «Todo correcto»', () => {
     const h = pinta()
     expect(h).toContain('data-prueba="avance-texto">Revisadas 0 de 2<')
     expect(h).toContain('aria-valuenow="0"')
     expect(h).toContain('data-estado="sin_revisar"')
     expect(h).toContain('Sin revisar.')
     expect(h).toMatch(/data-prueba="esta-bien"[^>]*>Está bien <kbd>B<\/kbd>/)
-    expect(h).toMatch(/data-prueba="hay-un-error"[^>]*>Hay un error <kbd>E<\/kbd>/)
-    expect(h).toContain('<kbd>B</kbd> si está bien y <kbd>E</kbd> si hay un error')
+    expect(h).not.toContain('data-prueba="hay-un-error"')
+    expect(h).toContain('o corrige la línea que esté mal')
+    expect(h).toContain('← y → para cambiar de factura y <kbd>B</kbd> si está bien.')
     expect(h).not.toContain('data-prueba="dar-visto-bueno"')
     expect(h).not.toContain('data-prueba="hay-errores"')
     // La marca nueva: el número ya no lo pone necesariamente Cegid.

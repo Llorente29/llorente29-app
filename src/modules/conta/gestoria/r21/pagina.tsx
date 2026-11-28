@@ -32,7 +32,9 @@ import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
 import { armarRevision, COLUMNAS_EXCEL, filasExcel } from '../r22/borradores'
 import { bajarBytes, datosBorrador, emisorQbo, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
-import { deshacerSuplido, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
+import { contarCorreccionesDe, deshacerCorreccion, deshacerSuplido, guardarCorreccion, leerCorrecciones, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, leerTrabajadoresDeClientes, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
+import { contarCorrecciones } from '../r22/correcciones'
+import { mesDelServicio } from '../r22/lineas'
 import { datosDeLaRevision } from '../r22/deLaPagina'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 
@@ -76,6 +78,11 @@ export function FacturarMesPage() {
   const inc = useLeer(listo && revisando ? () => leerIncluye(empresa.id) : null, `${empresa?.id}:${revisando ? 'revisando' : 'no'}:r22-incluye`)
   // R22e · Los suplidos marcados en las líneas de las facturas del mes (vivos y deshechos).
   const sp = useLeerConservando(listo ? () => leerSuplidos(empresa.id, mes) : null, `${empresa?.id}:${mes}:r22-suplidos`, `${empresa?.id}:${mes}`)
+  // R22f · Las correcciones de las líneas del mes (vivas y deshechas), las del mes de antes (para «Correcciones este mes»)
+  // y los trabajadores que Sumied ya tiene de cada cliente (para proponerlos al corregir).
+  const cr = useLeerConservando(listo ? () => leerCorrecciones(empresa.id, mes) : null, `${empresa?.id}:${mes}:r22-correcciones`, `${empresa?.id}:${mes}`)
+  const crAntes = useLeer(listo && revisando ? () => contarCorreccionesDe(empresa.id, mesDelServicio(mes)).then((n) => ({ n })) : null, `${empresa?.id}:${mes}:${revisando ? 'revisando' : 'no'}:r22-correcciones-antes`)
+  const tw = useLeer(listo && revisando ? () => leerTrabajadoresDeClientes(empresa.id, mesDelServicio(mes)) : null, `${empresa?.id}:${mes}:${revisando ? 'revisando' : 'no'}:r22-trabajadores`)
   const cgAntes = useLeer(listo && anioAntes && revisando ? () => leerGuardadoCegid(empresa.id, anio - 1) : null, `${empresa?.id}:${anio - 1}:${revisando ? 'revisando' : 'no'}:r22-cegid-antes`)
 
   // Lo de esta visita (aún no se guarda: ver arriba).
@@ -234,12 +241,19 @@ export function FacturarMesPage() {
     // R22e · Sin los suplidos no se pinta: una factura sin ellos daría la base mal. Si no se pueden leer, lo dice.
     if (sp.error) return <ErrorConReintento mensaje={`No se han podido leer los suplidos: ${msg(sp.error)}`} reintentar={() => sp.recargar()} />
     if (!sp.datos) return <TarjetaCargando />
+    // R22f · Sin las correcciones tampoco: la factura saldría como viene. Si no se pueden leer, lo dice.
+    if (cr.error) return <ErrorConReintento mensaje={`No se han podido leer las correcciones: ${msg(cr.error)}`} reintentar={() => cr.recargar()} />
+    if (!cr.datos) return <TarjetaCargando />
     // R22c · De cada línea, el día de su cobro y la cuenta de su mandato; de cada cliente, la dirección de su ficha.
     const de = datosDeLaRevision(d.datos!, bk.datos?.cobros ?? [])
     const revision = armarRevision({ mes, serie: '1',
       mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
         fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
-      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])], incluye: inc.datos ?? new Map(), suplidos: sp.datos })
+      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])], incluye: inc.datos ?? new Map(), suplidos: sp.datos, correcciones: cr.datos })
+    // R22f · Los trabajadores de cada cliente, por su código de Cegid. Si no se pueden leer, no se proponen (se escriben).
+    const trabajadores = new Map<number, string[]>()
+    for (const [party, codigo] of d.datos!.codigoCliente) { const ts = tw.datos?.get(party); if (ts?.length) trabajadores.set(codigo, [...(trabajadores.get(codigo) ?? []), ...ts]) }
+    const emitibles = revision.facturas.filter((f) => f.lineas.length)
     const emisor = emisorQbo(d.datos!.empresa, lg.datos?.logo ?? null)
     const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
     return (
@@ -247,9 +261,13 @@ export function FacturarMesPage() {
         paso4={{ totalCent: todo.paso4.serie1.totalCent, facturas: todo.paso4.serie1.facturas }}
         alVolver={() => { setRevisando(null); setRevisarDesde(null) }}
         revisiones={rv.datos ?? new Map()} vistoBueno={vbL.datos ? { quien: vbL.datos.quien, at: vbL.datos.at } : null} inicial={revisarDesde}
-        alRevisar={async (f, estado, texto) => { const dicho = await revisarFactura(empresa.id, mes, f.serie, f.cliente.codigo, f.totalCent, estado, texto); rv.recargar(); return dicho }}
+        alRevisar={async (f, estado, texto) => { const dicho = await revisarFactura(empresa.id, mes, f.serie, f.cliente.codigo, f.mandadoCent, estado, texto); rv.recargar(); return dicho }}
         alSuplido={async (f, linea, cent, texto) => { const dicho = await marcarSuplido(empresa.id, mes, f.serie, f.cliente.codigo, linea, cent, texto); sp.recargar(); return dicho }}
         alQuitarSuplido={async (f, linea) => { const dicho = await deshacerSuplido(empresa.id, mes, f.serie, f.cliente.codigo, linea); sp.recargar(); return dicho }}
+        alCorregir={async (f, linea, c) => { const dicho = await guardarCorreccion(empresa.id, mes, f.serie, f.cliente.codigo, linea, c); cr.recargar(); return dicho }}
+        alDeshacer={async (f, linea, tipo) => { const dicho = await deshacerCorreccion(empresa.id, mes, f.serie, f.cliente.codigo, linea, tipo); cr.recargar(); return dicho }}
+        trabajadores={trabajadores}
+        correccionesMes={{ este: contarCorrecciones(cr.datos, sp.datos), antes: crAntes.datos?.n ?? null }}
         alTodoCorrecto={async () => {
           // El mismo visto bueno del paso 4 (conta_factura_visto_bueno), con el total y las facturas del paso 4.
           const dicho = await todoCorrecto(empresa.id, mes, '1', todo.paso4!.serie1.totalCent, todo.paso4!.serie1.facturas)
@@ -259,15 +277,16 @@ export function FacturarMesPage() {
         alBajarPdf={async () => {
           // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
           await new Promise((r) => setTimeout(r, 30))
-          const bytes = pdfDeTodas(revision.facturas.map((f) => datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })))
+          const bytes = pdfDeTodas(emitibles.map((f) => datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })))
           bajarBytes(bytes, `${nombreFichero}.pdf`)
-          return `Bajado: ${nombreFichero}.pdf, con ${revision.facturas.length} ${revision.facturas.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}.`
+          const sinEmitir = revision.facturas.length - emitibles.length
+          return `Bajado: ${nombreFichero}.pdf, con ${emitibles.length} ${emitibles.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
         }}
         alBajarExcel={() => {
-          const filas = filasExcel(revision.facturas)
+          const filas = filasExcel(emitibles)
           const f = exportarTabla('xlsx', { nombre: nombreFichero, titulo: 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
             columnas: COLUMNAS_EXCEL.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Total'].includes(t) })), filas })
-          return f ? `Bajado: ${f}, ${filas.length} líneas de ${revision.facturas.length} facturas.` : 'No había nada que bajar.'
+          return f ? `Bajado: ${f}, ${filas.length} líneas de ${emitibles.length} facturas.` : 'No había nada que bajar.'
         }} />
     )
   }

@@ -1,0 +1,9 @@
+# R22f · PR 1 · «Corregir» en cada línea de las facturas de QBO (Julio, 28/11). Rama conta/r22f-corregir. Se ensaya y se
+# aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0015  Añade conta_factura_correccion (lo corregido en cada línea: el servicio o el mes, o que no se factura; quién y
+#         cuándo) y sus dos funciones: guardar y «Deshacer». No toca la revisión, el visto bueno ni los suplidos.
+#
+# Nada en el camino del pedido, ni de cobros ni de facturas. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r22f-corregir.sql
+supabase/migrations/20261129T0015_r22f_correcciones.sql

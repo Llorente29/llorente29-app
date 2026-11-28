@@ -176,3 +176,57 @@ label.r22-suplido-opcion { flex-direction: row; align-items: center; cursor: poi
 .r22-suplido-pie .r21-boton { min-height: 44px; }
 .r22-suplido-pie .r21-boton:not([data-tipo]) { background: #1E63C9; color: #FFFFFF; }
 .r22-suplido > .r21-frase { margin: 0; font-size: 13px; }
+
+/* ── R22f · «Corregir» en cada línea (maqueta aprobada, pantallas 1 y 2, 28/11) ─────────────────────────────────── */
+.r22-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.r22-contador { display: flex; align-items: center; gap: 10px; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 10px 14px; }
+.r22-contador > span:first-child { font-size: 13px; color: var(--s-apoyo); }
+.r22-contador strong { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.r22-contador-antes { font-size: 13px; font-weight: 600; color: var(--s-ok); }
+.r22-fuera-boton { font: inherit; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; border-left: 1px solid var(--s-linea); padding: 0 0 0 20px; cursor: pointer; color: var(--s-tinta); }
+.r22-fuera-boton span { font-size: 13px; color: var(--s-apoyo); }
+.r22-fuera-boton strong { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.r22-lista-fuera { border-color: var(--s-borde-decorativo); }
+.r22-lista-fuera ul { list-style: none; margin: 0; padding: 0; }
+.r22-o-corrige { align-self: center; color: var(--s-apoyo); font-size: 13px; }
+.r22-revisar-botones .r21-boton[data-prueba='esta-bien'] { flex-grow: 1; min-height: 44px; }
+.r22-linea-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.r22-linea-que { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.r22-origen-aviso { color: var(--s-duda); font-size: 12px; font-weight: 600; }
+.r22-origen-cegid { font-size: 12px; }
+.r22-corregir { flex: 0 0 auto; min-height: 36px; padding: 0 14px; background: #FFFFFF; color: #1E63C9; border: 1px solid #B9CCEB; border-radius: 8px; font: inherit;
+  font-size: 13px; font-weight: 600; cursor: pointer; }
+.r22-corregir[data-abierto='si'] { background: #1E63C9; color: #FFFFFF; border-color: #1E63C9; }
+.r22-corregir:disabled { opacity: 0.6; cursor: default; }
+.r22-menu { margin-top: 8px; border: 1px solid #DCE3E8; border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 35, 43, 0.12); display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; }
+.r22-menu button { font: inherit; text-align: left; background: #FFFFFF; border: 0; border-bottom: 1px solid #EEF2F5; padding: 11px 14px; color: #14232B; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.r22-menu button:last-child { border-bottom: 0; }
+.r22-menu button:hover, .r22-menu button:focus-visible { background: #F3F7FD; }
+.r22-menu button span { font-size: 12px; color: #4A5A61; }
+.r22-corregido, .r22-fuera { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border-radius: 8px;
+  background: #EEF5FF; color: var(--s-tinta); font-size: 13px; }
+.r22-fuera { background: var(--s-duda-fondo); }
+.r22-origen li[data-fuera='si'] .r22-origen-nombre { text-decoration: line-through; color: var(--s-apoyo); }
+.r22-origen li > .r21-frase { margin: 6px 0 0; font-size: 13px; }
+.r22-no-se-emite { flex: 0 0 640px; max-width: 100%; box-sizing: border-box; padding: 24px 28px; border-radius: 12px; background: var(--s-superficie); border: 1px dashed var(--s-borde-control);
+  font-size: 15px; line-height: 1.5; }
+/* El panel de «El servicio o el mes» y «No se factura»: el de la derecha, como el de los suplidos. */
+.r22-viene { background: #F4F6F8; border-radius: 10px; padding: 12px 14px; font-size: 13px; color: #4A5A61; }
+.r22-viene-texto { font-weight: 600; color: #14232B; font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.r22-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.r22-suplido-campo select { min-height: 44px; border: 1px solid #C9D3DA; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; color: #14232B; background: #FFFFFF; }
+.r22-trabajadores { display: flex; flex-direction: column; gap: 8px; }
+.r22-trabajadores-titulo { font-weight: 600; font-size: 13px; }
+.r22-trabajadores-filas { display: flex; flex-direction: column; gap: 8px; }
+.r22-trabajador { display: grid; grid-template-columns: minmax(0, 1fr) 110px 32px; gap: 8px; align-items: center; }
+.r22-trabajador input { min-height: 44px; box-sizing: border-box; border: 1px solid #C9D3DA; border-radius: 8px; padding: 0 12px; font: inherit; font-size: 14px; color: #14232B; background: #FFFFFF; }
+.r22-trabajador input[data-prueba='importe-trabajador'] { text-align: right; }
+.r22-quitar { border: 0; background: none; font-size: 20px; color: #4A5A61; cursor: pointer; min-height: 44px; }
+.r22-trabajadores-acciones { display: flex; gap: 16px; }
+.r22-enlace { background: none; border: 0; color: #1E63C9; font: inherit; font-size: 13px; font-weight: 600; padding: 4px 0; cursor: pointer; }
+.r22-propuestos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: #4A5A61; }
+.r22-chip-boton { font: inherit; font-size: 13px; border: 1px solid #B9CCEB; background: #FFFFFF; color: #1E63C9; border-radius: 99px; padding: 4px 10px; cursor: pointer; }
+.r22-suma { font-size: 12px; font-weight: 600; }
+.r22-suma[data-tono='bien'] { color: #1F7A4D; }
+.r22-suma[data-tono='mal'] { color: #B42318; }
+.r22-suplido-opcion .r22-suplido-campo input { min-height: 44px; }
