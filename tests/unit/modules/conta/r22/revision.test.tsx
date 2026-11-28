@@ -24,7 +24,7 @@ const bien = (cliente: number, totalCent: number): [number, RevisionGuardada] =>
 const mal = (cliente: number, totalCent: number, frase: string): [number, RevisionGuardada] => [cliente, { cliente, serie: '1', totalCent, estado: 'error', frase, quien: 'Persona de Prueba', at: AT }]
 const nada = () => undefined
 const props = (x: Partial<PropsRevisarFacturas> = {}): PropsRevisarFacturas => ({
-  empresa: 'Gestoría de Prueba, S.L.', mes: MES, emisor: { nombre: 'Gestoría de Prueba, S.L.', nif: 'B00000001', lineas: [] },
+  empresa: 'Gestoría de Prueba, S.L.', mes: MES, emisor: { nombre: 'Gestoría de Prueba, S.L.', nif: 'B00000001', direccion: [], contacto: null, logo: null },
   revision, paso4: { totalCent: 30250, facturas: 2 }, alVolver: nada, alBajarPdf: async () => '', alBajarExcel: () => '',
   revisiones: new Map(), alRevisar: async () => '', alTodoCorrecto: async () => '', ...x })
 const pinta = (x: Partial<PropsRevisarFacturas> = {}) => renderToStaticMarkup(<RevisarFacturas {...props(x)} />)
@@ -65,7 +65,7 @@ describe('R22b · los botones de cada factura', () => {
     expect(h).not.toContain('data-prueba="dar-visto-bueno"')
     expect(h).not.toContain('data-prueba="hay-errores"')
     // La marca nueva: el número ya no lo pone necesariamente Cegid.
-    expect(h).toContain('Borrador: el número se pone al emitir')
+    expect(h).toContain('Borrador: el número y la fecha se ponen al emitir')
     expect(h).not.toContain('lo pone Cegid</div>')
   })
   it('«Está bien»: la factura dice quién y cuándo, y cuenta en el avance', () => {
@@ -100,16 +100,14 @@ describe('R22b · los botones de cada factura', () => {
     // Con el visto bueno ya dado, lo dice (y se puede volver a dar: el nuevo sustituye al de antes).
     expect(pinta({ revisiones: todas, vistoBueno: { quien: 'Persona de Prueba', at: AT } })).toContain('El visto bueno ya está dado: Persona de Prueba, el 28/11, 11:15.')
   })
-  it('desde Pendientes, abre en la factura con error; y el logo de la empresa en vez de las iniciales', () => {
+  it('desde Pendientes, abre en la factura con error; y el logo de la empresa (sin él, ningún logo)', () => {
     expect(pinta({ inicial: '1|102' })).toContain('Factura 2 de 2')
     expect(pinta({ inicial: '1|999' })).toContain('Factura 1 de 2')
     const sin = pinta()
-    expect(sin).toContain('class="r22-logo"')
     expect(sin).not.toContain('data-prueba="logo"')
-    const con = pinta({ emisor: { nombre: 'Gestoría de Prueba, S.L.', nif: 'B00000001', lineas: [], logo: { base64: 'AAAA', formato: 'JPEG' } } })
+    const con = pinta({ emisor: { nombre: 'Gestoría de Prueba, S.L.', nif: 'B00000001', direccion: [], contacto: null, logo: { base64: 'AAAA', formato: 'JPEG' } } })
     expect(con).toContain('src="data:image/jpeg;base64,AAAA"')
     expect(con).toContain('alt="Logo de Gestoría de Prueba, S.L."')
-    expect(con).not.toContain('class="r22-logo"')
   })
 })
 

@@ -4,9 +4,10 @@
 // datos inventados. Los datos los pone r21/pagina.tsx (borradores.ts, revision.ts y datos.ts) y las descargas, pdf.ts.
 //   · Arriba: el total y el número de facturas (los del paso 4), «Para mirar (N)», que abre la lista de avisos (cada
 //     aviso lleva a su factura), y el avance: «Revisadas X de N · M con error».
-//   · Cada factura, con el modelo de factura de Sumied (facturaSumiedPdf.ts) en HTML, punto por punto: así lo que hay
-//     que mirar sale resaltado en ámbar dentro de la factura (en un PDF no se puede). El PDF de verdad, en «Descargar
-//     para QBO». El logo, el de la empresa (Ajustes); sin él, sus iniciales.
+//   · R22c · Cada factura, la de la maqueta aprobada de QBO (FacturaQbo.tsx, gemela del PDF _shared/facturaQboPdf.ts):
+//     solo lo que ve el cliente. Lo del revisor (el concepto de Cegid, la serie, el texto de GoCardless de cada línea,
+//     lo que hay que mirar y lo de los meses de antes) va FUERA, en el panel de al lado. El PDF de verdad, en
+//     «Descargar para QBO». El logo, el de la empresa (Ajustes).
 //   · R22b · En cada factura, «Está bien» (B) y «Hay un error» (E, pide una frase). Lo marcado como error sale en
 //     Pendientes. Con todas revisadas y ninguna con error, «Todo correcto: QBO da el visto bueno», que escribe el visto
 //     bueno del paso 4.
@@ -14,15 +15,18 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
-import { iniciales, type DatosFacturaSumied } from '../../../../../supabase/functions/_shared/facturaSumiedPdf'
+import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import { filtrarBorradores, TITULO_AVISO, type Aviso, type Borrador, type Revision, type TipoAviso } from './borradores'
-import { MARCA_BORRADOR } from './pdf'
+import { FacturaQbo } from './FacturaQbo'
+import { datosBorrador, MARCA_BORRADOR } from './pdf'
 import { avance, estadoDe, fraseAvance, type EstadoRevision, type RevisionGuardada } from './revision'
 
 export interface PropsRevisarFacturas {
   empresa: string
   mes: string
-  emisor: { nombre: string; nif: string; lineas: string[]; logo?: DatosFacturaSumied['emisor']['logo'] }
+  emisor: DatosFacturaQbo['emisor']
+  /** R22c · La dirección de cada cliente (por su código de Cegid), de su ficha en Sumied, si la tiene. */
+  direcciones?: ReadonlyMap<number, string[]>
   revision: Revision
   /** Lo del paso 4: lo que Cegid tiene que dar. */
   paso4: { totalCent: number; facturas: number }
@@ -43,7 +47,7 @@ export interface PropsRevisarFacturas {
 }
 
 const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES')} ${x === 1 ? uno : varios}`
-const TIPOS: TipoAviso[] = ['texto_largo', 'iva', 'importe', 'sin_anteriores']
+const TIPOS: TipoAviso[] = ['sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'texto_largo', 'iva', 'importe', 'sin_anteriores']
 const pct = (x: number) => `${x.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`
 const cuando = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 type FraseVista = { tono: 'bien' | 'mal' | 'trabajando'; texto: string }
@@ -135,7 +139,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
         <button type="button" className="r22-volver" data-prueba="volver" onClick={p.alVolver}>← Volver al paso 4</button>
       </div>
       <h1 className="r21-titulo r22-titulo">Revisar las facturas de {mesLargo(p.mes).toLowerCase()}</h1>
-      <p className="r21-intro">Así quedarán las facturas cuando Cegid las genere. Mira lo marcado en ámbar antes de dar el visto bueno.</p>
+      <p className="r21-intro">Así quedarán las facturas cuando Sumied las emita. Lo que hay que mirar va en ámbar, en el panel de al lado de cada factura: no sale en la factura del cliente.</p>
 
       <div className="r22-barra" data-prueba="barra">
         <div className="r22-cifras">
@@ -204,123 +208,90 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
       </div>
       <p className="r22-teclas">Con el teclado: ← y → para cambiar de factura, <kbd>B</kbd> si está bien y <kbd>E</kbd> si hay un error.</p>
 
-      {f && estado && (
-        <div className="r22-revisar" data-prueba="revisar-factura" data-estado={estado.que}>
-          <div className="r22-revisar-estado" data-prueba="estado-factura">
-            {estado.que === 'sin_revisar' && <span>Sin revisar.</span>}
-            {estado.que === 'bien' && <span><strong>Está bien.</strong> Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}.</span>}
-            {estado.que === 'error' && <span><strong>Hay un error:</strong> «{estado.frase}». Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}. Está en Pendientes.</span>}
-            {estado.que === 'cambiada' && <span><strong>Ha cambiado:</strong> se revisó con {euros(estado.antesCent)} y ahora es {euros(f.totalCent)}. Vuelve a mirarla.</span>}
-          </div>
-          {escribiendo === null ? (
-            <div className="r22-revisar-botones">
-              <button type="button" className="r21-boton" data-tipo="bien" data-prueba="esta-bien" disabled={ocupado} onClick={() => void revisar('bien')}>Está bien <kbd>B</kbd></button>
-              <button type="button" className="r21-boton" data-tipo="error" data-prueba="hay-un-error" disabled={ocupado} onClick={abrirError}>Hay un error <kbd>E</kbd></button>
-            </div>
-          ) : (
-            <div className="r22-revisar-error">
-              <label htmlFor="r22-que-esta-mal">¿Qué está mal? Escríbelo en una frase: lo verá QBO en Pendientes.</label>
-              <textarea id="r22-que-esta-mal" ref={cajaError} data-prueba="que-esta-mal" rows={2} maxLength={500} value={escribiendo}
-                placeholder="Por ejemplo: el texto dice octubre y es noviembre."
-                onChange={(e) => setEscribiendo(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') { e.preventDefault(); setEscribiendo(null); setFraseRevision(null) }
-                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void revisar('error') }
-                }} />
-              <div className="r22-revisar-botones">
-                <button type="button" className="r21-boton" data-tipo="error" data-prueba="guardar-error" disabled={ocupado} onClick={() => void revisar('error')}>Guardar el error</button>
-                <button type="button" className="r21-boton" data-tipo="otro" data-prueba="cancelar-error" disabled={ocupado} onClick={() => { setEscribiendo(null); setFraseRevision(null) }}>Cancelar</button>
+      {f ? (
+        <div className="r22-trabajo">
+          <FacturaQbo d={datosBorrador(f, p.emisor, { direccion: p.direcciones?.get(f.cliente.codigo) ?? [] })} etiqueta={`Factura borrador de ${f.cliente.nombre}`} />
+          <aside className="r22-panel" data-prueba="panel-revisor" aria-label="Para el revisor">
+          {estado && (
+            <div className="r22-revisar" data-prueba="revisar-factura" data-estado={estado.que}>
+              <div className="r22-revisar-estado" data-prueba="estado-factura">
+                {estado.que === 'sin_revisar' && <span>Sin revisar.</span>}
+                {estado.que === 'bien' && <span><strong>Está bien.</strong> Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}.</span>}
+                {estado.que === 'error' && <span><strong>Hay un error:</strong> «{estado.frase}». Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}. Está en Pendientes.</span>}
+                {estado.que === 'cambiada' && <span><strong>Ha cambiado:</strong> se revisó con {euros(estado.antesCent)} y ahora es {euros(f.totalCent)}. Vuelve a mirarla.</span>}
               </div>
+              {escribiendo === null ? (
+                <div className="r22-revisar-botones">
+                  <button type="button" className="r21-boton" data-tipo="bien" data-prueba="esta-bien" disabled={ocupado} onClick={() => void revisar('bien')}>Está bien <kbd>B</kbd></button>
+                  <button type="button" className="r21-boton" data-tipo="error" data-prueba="hay-un-error" disabled={ocupado} onClick={abrirError}>Hay un error <kbd>E</kbd></button>
+                </div>
+              ) : (
+                <div className="r22-revisar-error">
+                  <label htmlFor="r22-que-esta-mal">¿Qué está mal? Escríbelo en una frase: lo verá QBO en Pendientes.</label>
+                  <textarea id="r22-que-esta-mal" ref={cajaError} data-prueba="que-esta-mal" rows={2} maxLength={500} value={escribiendo}
+                    placeholder="Por ejemplo: el texto dice octubre y es noviembre."
+                    onChange={(e) => setEscribiendo(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') { e.preventDefault(); setEscribiendo(null); setFraseRevision(null) }
+                      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void revisar('error') }
+                    }} />
+                  <div className="r22-revisar-botones">
+                    <button type="button" className="r21-boton" data-tipo="error" data-prueba="guardar-error" disabled={ocupado} onClick={() => void revisar('error')}>Guardar el error</button>
+                    <button type="button" className="r21-boton" data-tipo="otro" data-prueba="cancelar-error" disabled={ocupado} onClick={() => { setEscribiendo(null); setFraseRevision(null) }}>Cancelar</button>
+                  </div>
+                </div>
+              )}
+              {fraseRevision && <p className="r21-frase" role="status" data-prueba="frase-revision" data-tono={fraseRevision.tono === 'trabajando' ? undefined : fraseRevision.tono}>{fraseRevision.texto}</p>}
             </div>
           )}
-          {fraseRevision && <p className="r21-frase" role="status" data-prueba="frase-revision" data-tono={fraseRevision.tono === 'trabajando' ? undefined : fraseRevision.tono}>{fraseRevision.texto}</p>}
+            <Revisor f={f} />
+          </aside>
         </div>
-      )}
-
-      {f ? <Factura f={f} mes={p.mes} emisor={p.emisor} />
-        : <p className="r21-frase" data-prueba="sin-resultados">{busqueda ? `Ningún cliente con «${busqueda}»${soloMirar ? ' entre lo que hay que mirar' : ''}.` : 'No hay nada que mirar.'}</p>}
+      ) : <p className="r21-frase" data-prueba="sin-resultados">{busqueda ? `Ningún cliente con «${busqueda}»${soloMirar ? ' entre lo que hay que mirar' : ''}.` : 'No hay nada que mirar.'}</p>}
     </div>
   )
 }
 
-/** Una factura con el modelo de Sumied, en HTML (las medidas de la maqueta: 720 px de hoja). */
-function Factura({ f, mes, emisor }: { f: Borrador; mes: string; emisor: PropsRevisarFacturas['emisor'] }) {
-  const marcada = (t: TipoAviso, linea: number | null = null) => f.avisos.some((a) => a.tipo === t && (linea == null || a.linea === linea))
+const ORIGEN = (o: string | null) => (o == null ? 'GoCardless' : o.startsWith('tpv:') ? 'Con tarjeta' : 'Por el banco')
+
+/**
+ * R22c · Lo que mira el revisor de QBO y NO sale en la factura: lo que hay que mirar y, de cada línea, cómo sale en la
+ * factura, su concepto de Cegid, la serie y el texto original de GoCardless (o del banco).
+ */
+function Revisor({ f }: { f: Borrador }) {
+  const comoSale = new Map<string, string>()
+  for (const x of f.filas) {
+    const t = `${x.fila.nombre}${x.fila.mes ? ` · ${x.fila.mes}` : ''}`
+    if (x.fila.tipo === 'linea') comoSale.set(x.claves[0], t)
+    else { const ts = x.fila.trabajadores; x.claves.forEach((k, j) => comoSale.set(k, `${t} › ${ts[j]?.nombre ?? ''}`)) }
+  }
   const deLinea = (i: number) => f.avisos.filter((a) => a.linea === i)
-  const periodo = mesLargo(mes).toLowerCase()
+  // En el orden de la factura.
+  const orden = f.filas.flatMap((x) => x.claves)
+  const lineas = f.lineas.map((l, i) => ({ l, i })).sort((a, b) => orden.indexOf(a.l.gcCobroId) - orden.indexOf(b.l.gcCobroId))
   return (
     <>
       {f.avisos.length > 0 && (
-        <div className="r22-avisos" data-prueba="avisos-factura">
-          <strong>Para mirar en esta factura:</strong>
+        <div className="r22-panel-caja r22-avisos" data-prueba="avisos-factura">
+          <h2>Para mirar en esta factura</h2>
           <ul>{f.avisos.map((a, k) => <li key={k}><span className="r22-chip">{TITULO_AVISO[a.tipo]}</span> {a.texto}</li>)}</ul>
+          {f.avisos.some((a) => a.tipo === 'importe') && <p className="r22-panel-nota" data-prueba="antes">Antes: {f.anteriores.map((a) => `${mesLargo(a.mes).split(' de ')[0].toLowerCase()} ${euros(a.totalCent)}`).join(' · ')}</p>}
         </div>
       )}
-      <article className="r22-hoja" data-prueba="factura" data-clave={f.clave} aria-label={`Factura borrador de ${f.cliente.nombre}`}>
-        <div className="r22-marca" data-prueba="marca-borrador">{MARCA_BORRADOR}</div>
-        <header className="r22-cabeza">
-          <div className="r22-emisor">
-            <div className="r22-logo-fila">
-              {emisor.logo
-                ? <img className="r22-logo-imagen" data-prueba="logo" src={`data:image/${emisor.logo.formato === 'PNG' ? 'png' : 'jpeg'};base64,${emisor.logo.base64}`} alt={`Logo de ${emisor.nombre}`} />
-                : <span className="r22-logo" aria-hidden="true">{iniciales(emisor.nombre)}</span>}
-              <span className="r22-emisor-nombre">{emisor.nombre}</span>
-            </div>
-            <div className="r22-apoyo">NIF {emisor.nif}</div>
-            {emisor.lineas.map((l) => <div key={l} className="r22-apoyo">{l}</div>)}
-          </div>
-        </header>
-        <div className="r22-titulo-factura">
-          <div>
-            <div className="r22-factura">Factura</div>
-            <div className="r22-periodo">Servicios de {periodo}</div>
-          </div>
-          <dl className="r22-datos">
-            <dt>Número</dt><dd>{MARCA_BORRADOR}</dd>
-            <dt>Fecha</dt><dd>La pone Cegid</dd>
-          </dl>
-        </div>
-        <div className="r22-tarjetas">
-          <div className="r22-tarjeta" data-marca={marcada('sin_anteriores') ? 'si' : undefined}>
-            <div className="r22-tarjeta-titulo">CLIENTE</div>
-            <div className="r22-tarjeta-nombre" data-prueba="cliente">{f.cliente.nombre}</div>
-            <div className="r22-texto2">NIF {f.cliente.nif ?? 'sin NIF en Cegid'} · Código cliente {f.cliente.codigo}</div>
-            {marcada('sin_anteriores') && <div className="r22-nota-ambar">Sin facturas en Cegid en los tres meses anteriores.</div>}
-          </div>
-          <div className="r22-tarjeta">
-            <div className="r22-tarjeta-titulo">FORMA DE PAGO</div>
-            <div className="r22-tarjeta-nombre">{f.forma}</div>
-            <div className="r22-texto2">Cobrado en {periodo}</div>
-          </div>
-        </div>
-        <table className="r22-lineas">
-          <thead><tr><th>Concepto</th><th className="r22-num">Cant.</th><th className="r22-num">Precio</th><th className="r22-num">Importe</th></tr></thead>
-          <tbody>
-            {f.lineas.map((l, k) => (
-              <tr key={l.gcCobroId} data-prueba="linea" data-marca={deLinea(k).length ? 'si' : undefined}>
-                <td>
-                  <div className="r22-linea-texto" data-prueba="texto">{l.texto}</div>
-                  <div className="r22-linea-concepto" data-prueba="concepto">Concepto de Cegid {l.concepto.codigo}{l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''}{l.ivaPct !== 21 ? ` · IVA ${pct(l.ivaPct)}` : ''}</div>
-                  {l.corte && (
-                    <div className="r22-corte" data-prueba="corte">Cegid corta el título a 45 letras: <span className="r22-queda">{l.corte.titulo}</span><s className="r22-cortado">{l.corte.resto}</s></div>
-                  )}
-                  {deLinea(k).filter((a) => a.tipo === 'iva').map((a, j) => <div key={j} className="r22-nota-ambar">{a.texto}</div>)}
-                </td>
-                <td className="r22-num">1</td>
-                <td className="r22-num">{euros(l.baseCent)}</td>
-                <td className="r22-num r22-importe">{euros(l.baseCent)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="r22-totales">
-          <div><span>Base imponible</span><span data-prueba="base">{euros(f.baseCent)}</span></div>
-          {f.porTipo.map((t) => <div key={t.tipo} data-marca={t.tipo !== 21 ? 'si' : undefined}><span>IVA {pct(t.tipo)}</span><span data-prueba="iva">{euros(t.ivaCent)}</span></div>)}
-          <div className="r22-total" data-marca={marcada('importe') ? 'si' : undefined}><span>Total</span><strong data-prueba="total-factura">{euros(f.totalCent)}</strong></div>
-          {marcada('importe') && <div className="r22-nota-ambar" data-prueba="antes">Antes: {f.anteriores.map((a) => `${mesLargo(a.mes).split(' de ')[0].toLowerCase()} ${euros(a.totalCent)}`).join(' · ')}</div>}
-        </div>
-        <footer className="r22-pie"><span>{emisor.nombre}</span><span>Hoja 1 de 1</span></footer>
-      </article>
+      <div className="r22-panel-caja" data-prueba="revisor">
+        <h2>Para el revisor</h2>
+        <p className="r22-panel-nota">{MARCA_BORRADOR}. Esto no sale en la factura del cliente.</p>
+        <ul className="r22-origen">
+          {lineas.map(({ l, i }) => (
+            <li key={l.gcCobroId} data-prueba="origen-linea" data-marca={deLinea(i).length ? 'si' : undefined}>
+              <div className="r22-origen-nombre">{comoSale.get(l.gcCobroId) ?? l.texto}</div>
+              <div className="r22-origen-dato" data-prueba="concepto">Concepto de Cegid {l.concepto.codigo}{l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''} · serie {f.serie}{l.ivaPct !== 21 ? ` · IVA ${pct(l.ivaPct)}` : ''}</div>
+              <div className="r22-origen-dato">{ORIGEN(l.origen)}: <span className="r22-origen-texto" data-prueba="texto">{l.texto}</span></div>
+              {l.corte && <div className="r22-corte" data-prueba="corte">Más de 45 letras: <span className="r22-queda">{l.corte.titulo}</span><s className="r22-cortado">{l.corte.resto}</s></div>}
+            </li>
+          ))}
+        </ul>
+      </div>
     </>
   )
 }

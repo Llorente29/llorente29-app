@@ -7,6 +7,9 @@
 // las flechas del teclado, el buscador, «Solo lo que hay que mirar», «Descargar para QBO» (el PDF y el Excel) y «Volver
 // al paso 4».
 //
+// R22c · Con la factura de QBO de la maqueta aprobada: el servicio con su mes, el IBAN oculto con el país del mandato,
+// «Pagado el …» y «Pendiente de pago», y nada del revisor dentro de la factura (a 1366 y a 1920): eso va al lado.
+//
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE se simula (como en
 // ../r21/facturar-mes.spec.ts), con datos inventados (T11). Nada se escribe: ni en Sumied ni en Cegid.
 
@@ -49,7 +52,7 @@ async function simular(page: Page, Q: string) {
   const deQuien: [string, number, number, string][] = [['1', 101, 121, 'GESTION MENSUAL'], ['2', 102, 60.5, 'GESTION MENSUAL'], ['3', 102, 60.5, LARGO], ['4', 103, 145.2, 'GESTION MENSUAL'], ['5', 104, 242, 'GESTION MENSUAL']]
   const cobros = deQuien.map(([g, , importe]) => ({ gc_id: `PM${g}`, estado: 'paid_out', fecha: `${MES}-04`, importe, suscripcion_gc_id: `SB${g}`, mandato_gc_id: `MD${g}`, motivo_es: null }))
   const suscripciones = deQuien.map(([g]) => ({ gc_id: `SB${g}`, nombre: 'GESTORIA MENSUAL', gc_cliente_id: `CU${g}` }))
-  const mandatos = deQuien.map(([g]) => ({ gc_id: `MD${g}`, gc_cliente_id: `CU${g}`, cuenta_final: `1${g}` }))
+  const mandatos = deQuien.map(([g]) => ({ gc_id: `MD${g}`, gc_cliente_id: `CU${g}`, cuenta_final: `1${g}`, cuenta_pais: g === '5' ? 'BE' : 'ES' }))
   const enlaces = deQuien.map(([g, c]) => ({ gc_cliente_id: `CU${g}`, party_id: `p${c}`, estado: 'atado' }))
   const nombres: Record<number, string> = { 101: 'Construcciones Ficticias, S.A.', 102: 'Talleres de Prueba, S.L.', 103: 'Cliente Nuevo de Prueba, S.L.', 104: 'Reformas de Prueba, S.L.' }
   const nif = (c: number) => `B0000${c}00`.slice(0, 9)
@@ -84,6 +87,8 @@ async function simular(page: Page, Q: string) {
     return objeto(r, { ok: false, error: 'La prueba no simula esto.' })
   })
   await page.route(/\/rest\/v1\/conta_factura_pendiente\?/, (r) => json(r, []))
+  // R22c · «Tarifa y paquetes»: ningún servicio con su «Qué incluye» escrito (sin explicación debajo del nombre).
+  await page.route(/\/rest\/v1\/conta_servicio\?/, (r) => json(r, []))
   // R22b · Lo revisado de cada factura: nada todavía (la prueba de los botones lo simula con su estado).
   await page.route(/\/rest\/v1\/conta_factura_revision\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => ((r.request().headers()['accept'] ?? '').includes('vnd.pgrst.object')
@@ -121,24 +126,43 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 4')
   const hoja = page.locator('[data-prueba="factura"]')
   await expect(hoja.locator('[data-prueba="cliente"]')).toHaveText('Construcciones Ficticias, S.A.')
-  await expect(hoja.locator('[data-prueba="marca-borrador"]')).toHaveText('Borrador: el número se pone al emitir')
+  // R22c · La factura de la maqueta aprobada: el servicio con su mes (QBO cobra a mes vencido), sin número ni fecha
+  // todavía, pagada el día del cobro, con el IBAN oculto; y nada del revisor dentro.
+  await expect(page.locator('[data-prueba="revisor"]')).toContainText('Borrador: el número y la fecha se ponen al emitir')
+  await expect(hoja.locator('[data-prueba="numero-factura"]')).toHaveText('Nº se pone al emitir')
+  await expect(hoja.locator('[data-prueba="fecha-factura"]')).toHaveText('Fecha: Se pone al emitir')
+  await expect(hoja.locator('[data-prueba="linea"]')).toHaveCount(1)
+  await expect(hoja.locator('[data-prueba="linea"]')).toContainText('Gestoría mensual · octubre 2026')
+  await expect(hoja.locator('[data-prueba="servicio"]')).toHaveText(['Gestoría mensual'])
+  await expect(hoja.locator('[data-prueba="forma-de-pago"]')).toContainText('Domiciliación bancaria SEPA')
+  await expect(hoja.locator('[data-prueba="iban"]')).toHaveText('IBAN ES•• •••• •••• •••• •••• ••11')
+  await expect(hoja.locator('[data-prueba="pagado"]')).toContainText('Pagado el 04/11/2026')
+  await expect(hoja.locator('[data-prueba="pagado"]')).toContainText('−121,00 €')
+  await expect(hoja.locator('[data-prueba="pendiente"]')).toContainText('Pendiente de pago')
+  await expect(hoja.locator('[data-prueba="pendiente"]')).toContainText('0,00 €')
+  for (const fuera of ['Concepto de Cegid', 'VERI*FACTU', 'GoCardless', 'GESTION MENSUAL']) await expect(hoja).not.toContainText(fuera)
+  await expect(page.locator('[data-prueba="revisor"] [data-prueba="concepto"]')).toHaveText(['Concepto de Cegid 00001 · GESTORÍA MENSUAL · serie 1'])
   await expect(hoja.locator('[data-prueba="total-factura"]')).toHaveText('121,00 €')
   await expect(hoja.locator('[data-prueba="base"]')).toHaveText('100,00 €')
   await expect(hoja.locator('[data-prueba="iva"]')).toHaveText('21,00 €')
 
-  // «Para mirar (3)»: el texto largo, el cliente sin facturas anteriores y el importe distinto.
+  // «Para mirar (4)»: el texto largo, dos líneas iguales (las dos de 102 salen «Gestoría mensual · octubre 2026»), el
+  // cliente sin facturas anteriores y el importe distinto.
   const mirar = page.locator('[data-prueba="para-mirar"]')
-  await expect(mirar).toHaveText('Para mirar (3)')
+  await expect(mirar).toHaveText('Para mirar (4)')
   await mirar.click()
   const avisos = page.locator('[data-prueba="aviso"]')
-  await expect(avisos).toHaveCount(3)
+  await expect(avisos).toHaveCount(4)
   await foto(page, 'barra-para-mirar-1366', false)
   // El texto largo lleva a la 102, con la línea en ámbar y el corte a 45.
-  await avisos.filter({ hasText: 'Talleres de Prueba' }).click()
+  await avisos.filter({ hasText: 'Talleres de Prueba' }).filter({ hasText: 'letras' }).click()
   await expect(page.locator('[data-prueba="lista-mirar"]')).toHaveCount(0)
   await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 2 de 4')
   await expect(hoja.locator('[data-prueba="linea"]')).toHaveCount(2)
-  const marcada = hoja.locator('[data-prueba="linea"][data-marca="si"]')
+  await expect(hoja.locator('[data-prueba="servicio"]')).toHaveText(['Gestoría mensual', 'Gestoría mensual'])
+  // Lo del revisor, fuera de la factura: la línea marcada, con su texto de GoCardless y el corte.
+  await expect(hoja).not.toContainText(LARGO)
+  const marcada = page.locator('[data-prueba="revisor"] [data-prueba="origen-linea"][data-marca="si"]')
   await expect(marcada).toHaveCount(1)
   await expect(marcada.locator('[data-prueba="texto"]')).toHaveText(LARGO)
   await expect(marcada.locator('[data-prueba="corte"]')).toContainText(LARGO.slice(0, 45))
@@ -148,8 +172,10 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await mirar.click()
   await avisos.filter({ hasText: 'Reformas de Prueba' }).click()
   await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 4 de 4')
-  await expect(hoja.locator('.r22-total[data-marca="si"]')).toHaveCount(1)
-  await expect(hoja.locator('[data-prueba="antes"]')).toHaveText('Antes: octubre 121,00 €')
+  await expect(page.locator('[data-prueba="avisos-factura"] [data-prueba="antes"]')).toHaveText('Antes: octubre 121,00 €')
+  await expect(hoja).not.toContainText('Antes:')
+  // El IBAN oculto con el país real de la cuenta de su mandato.
+  await expect(hoja.locator('[data-prueba="iban"]')).toHaveText('IBAN BE•• •••• •••• •••• •••• ••15')
   await foto(page, 'factura-importe-1366')
 
   // Anterior / Siguiente y las flechas.
@@ -246,6 +272,10 @@ for (const ancho of [1366, 1920]) {
     await expect(cual).toHaveText('Factura 1 de 4')
     await expect(avance).toHaveText('Revisadas 0 de 4')
     await expect(estado).toHaveText('Sin revisar.')
+    // R22c · A este ancho también: la factura es la del cliente, sin nada del revisor dentro; lo del revisor, al lado.
+    await expect(page.locator('[data-prueba="factura"]')).toBeVisible()
+    for (const fuera of ['Concepto de Cegid', 'VERI*FACTU', 'GoCardless']) await expect(page.locator('[data-prueba="factura"]')).not.toContainText(fuera)
+    await expect(page.locator('[data-prueba="panel-revisor"]')).toContainText('Concepto de Cegid 00001')
     await expect(darVisto).toHaveCount(0)
 
     // «Está bien» (el botón): la 101, y pasa a la siguiente sin revisar.

@@ -29,11 +29,11 @@ import { armarCasos, CONCEPTOS, explicarDiferencia, mesesDelSelector, type Accio
 import { retieneQ10 } from '../q10/serie'
 import { darVistoBueno, dejarParaDespues, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
-import { emisorQ10 } from '../q10/pdf'
 import { armarRevision, COLUMNAS_EXCEL, filasExcel } from '../r22/borradores'
-import { bajarBytes, datosBorrador, pdfDeTodas } from '../r22/pdf'
+import { bajarBytes, datosBorrador, emisorQbo, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
-import { leerLogoEmpresa, leerRevisiones, revisarFactura, todoCorrecto } from '../r22/datos'
+import { leerIncluye, leerLogoEmpresa, leerRevisiones, revisarFactura, todoCorrecto } from '../r22/datos'
+import { datosDeLaRevision } from '../r22/deLaPagina'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
@@ -72,6 +72,8 @@ export function FacturarMesPage() {
   // ser null (sin esto, al abrir la revisión no leía nunca y la pantalla se quedaba cargando).
   const lg = useLeer(listo && revisando ? () => leerLogoEmpresa(accountId, empresa.id).then((logo) => ({ logo })) : null, `${accountId}:${empresa?.id}:${revisando ? 'revisando' : 'no'}:r22-logo`)
   const anioAntes = Number(mes.slice(5, 7)) <= 3
+  // R22c · El «Qué incluye» de «Tarifa y paquetes», para la explicación de cada línea de la factura.
+  const inc = useLeer(listo && revisando ? () => leerIncluye(empresa.id) : null, `${empresa?.id}:${revisando ? 'revisando' : 'no'}:r22-incluye`)
   const cgAntes = useLeer(listo && anioAntes && revisando ? () => leerGuardadoCegid(empresa.id, anio - 1) : null, `${empresa?.id}:${anio - 1}:${revisando ? 'revisando' : 'no'}:r22-cegid-antes`)
 
   // Lo de esta visita (aún no se guarda: ver arriba).
@@ -225,15 +227,18 @@ export function FacturarMesPage() {
   // R22a · La revisión de las facturas del paso 4 (serie 1), con el modelo de Sumied. Solo lee: no manda nada a Cegid.
   if (revisando === clave && todo.paso4 && cg.datos && md.datos) {
     if (anioAntes && !cgAntes.datos && !cgAntes.error) return <TarjetaCargando />
+    // R22b · El logo de Ajustes; si no se puede leer, sin logo (la factura se revisa igual). R22c · Y el «Qué incluye».
+    if ((!lg.datos && !lg.error) || (!inc.datos && !inc.error)) return <TarjetaCargando />
+    // R22c · De cada línea, el día de su cobro y la cuenta de su mandato; de cada cliente, la dirección de su ficha.
+    const de = datosDeLaRevision(d.datos!, bk.datos?.cobros ?? [])
     const revision = armarRevision({ mes, serie: '1',
-      mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null })),
-      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])] })
-    // R22b · El logo de Ajustes; si no se puede leer, las iniciales (la factura se revisa igual).
-    if (!lg.datos && !lg.error) return <TarjetaCargando />
-    const emisor = emisorQ10(d.datos!.empresa, lg.datos?.logo ?? null)
+      mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
+        fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
+      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])], incluye: inc.datos ?? new Map() })
+    const emisor = emisorQbo(d.datos!.empresa, lg.datos?.logo ?? null)
     const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
     return (
-      <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision}
+      <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision} direcciones={de.direcciones}
         paso4={{ totalCent: todo.paso4.serie1.totalCent, facturas: todo.paso4.serie1.facturas }}
         alVolver={() => { setRevisando(null); setRevisarDesde(null) }}
         revisiones={rv.datos ?? new Map()} vistoBueno={vbL.datos ? { quien: vbL.datos.quien, at: vbL.datos.at } : null} inicial={revisarDesde}
@@ -247,7 +252,7 @@ export function FacturarMesPage() {
         alBajarPdf={async () => {
           // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
           await new Promise((r) => setTimeout(r, 30))
-          const bytes = pdfDeTodas(revision.facturas.map((f) => datosBorrador(f, mes, emisor)))
+          const bytes = pdfDeTodas(revision.facturas.map((f) => datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })))
           bajarBytes(bytes, `${nombreFichero}.pdf`)
           return `Bajado: ${nombreFichero}.pdf, con ${revision.facturas.length} ${revision.facturas.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}.`
         }}

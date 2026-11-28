@@ -1,12 +1,10 @@
 /* src/modules/conta/estilo/revisarFacturas.css
  *
  * R22a · «Revisar las N facturas» del paso 4 de «Facturar el mes». La columna y los botones, los de R21 (facturarMes.css).
- * La factura, el modelo de Sumied (_shared/facturaSumiedPdf.ts) en HTML con sus medidas de la maqueta: hoja de 720 px,
- * márgenes de 54 px, Space Grotesk en los títulos e Inter en el texto, y sus colores (tinta #0F1B2D, apoyo #4A5B74,
- * texto #33445E, tenue #6A7A92, noche #0E2240, tarjeta #F6F8FB, rayas #EEF1F6 y #DCE2EB). Lo que hay que mirar, en
- * ámbar (--s-duda).
+ * R22c · La factura, la de QBO de la maqueta aprobada (FacturaQbo.tsx, gemela de _shared/facturaQboPdf.ts) y, al lado,
+ * el panel del revisor: lo que hay que mirar, en ámbar (--s-duda), fuera de la factura.
  */
-.r22 { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; box-sizing: border-box; color: var(--s-tinta); }
+.r22 { max-width: 1240px; margin: 0 auto; padding: 32px 20px 64px; box-sizing: border-box; color: var(--s-tinta); }
 .r22-volver { font: inherit; font-size: 14px; font-weight: 600; color: var(--s-accion); background: none; border: 0; padding: 0; cursor: pointer; }
 .r22-titulo { margin-top: 6px; }
 .r22-barra { margin-top: 18px; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 16px 20px;
@@ -37,55 +35,74 @@
 .r22-solo { display: flex; align-items: center; gap: 6px; font-size: 15px; cursor: pointer; }
 .r22-solo input { width: 18px; height: 18px; }
 .r22-teclas { margin: 6px 0 0; font-size: 13px; color: var(--s-apoyo); }
-.r22-avisos { margin: 14px auto 0; max-width: 720px; box-sizing: border-box; padding: 10px 14px; border-radius: 10px; background: var(--s-duda-fondo); color: var(--s-duda); font-size: 14px; line-height: 1.45; }
-.r22-avisos ul { margin: 6px 0 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
-.r22-chip { display: inline-block; font-size: 12px; font-weight: 700; border: 1px solid var(--s-duda); border-radius: 99px; padding: 0 8px; margin-right: 4px; }
 
-/* ── La factura: el modelo de Sumied ─────────────────────────────────────────── */
-.r22-hoja { position: relative; width: 720px; max-width: 100%; margin: 12px auto 0; box-sizing: border-box; padding: 47px 54px 24px; background: #fff;
-  border: 1px solid #DCE2EB; border-radius: 4px; box-shadow: 0 2px 10px rgba(14, 34, 64, 0.08); color: #0F1B2D; font-family: var(--font-sans); }
-.r22-marca { position: absolute; top: 12px; right: 54px; font-size: 12px; font-weight: 700; color: var(--s-duda); background: var(--s-duda-fondo); border: 1px dashed var(--s-duda);
-  border-radius: 99px; padding: 2px 10px; }
-.r22-logo-fila { display: flex; align-items: center; gap: 10px; }
-.r22-logo { width: 38px; height: 38px; border-radius: 10px; background: #0E2240; color: #fff; display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-display); font-weight: 700; font-size: 15px; }
-.r22-emisor-nombre { font-family: var(--font-display); font-weight: 700; font-size: 19px; color: #0F1B2D; }
-.r22-apoyo { font-size: 11.5px; color: #4A5B74; line-height: 1.55; }
-.r22-emisor .r22-apoyo:first-of-type { margin-top: 10px; }
-.r22-titulo-factura { margin-top: 26px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 12px; border-bottom: 2px solid #0E2240; }
-.r22-factura { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.2; }
-.r22-periodo { font-size: 12px; color: #4A5B74; margin-top: 6px; }
-.r22-datos { display: grid; grid-template-columns: auto auto; column-gap: 16px; row-gap: 4px; margin: 0; font-size: 12px; text-align: right; }
-.r22-datos dt { color: #4A5B74; }
-.r22-datos dd { margin: 0; font-weight: 700; color: #0F1B2D; }
-.r22-tarjetas { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.r22-tarjeta { background: #F6F8FB; border-radius: 10px; padding: 12px 14px; }
-.r22-tarjeta-titulo { font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; color: #4A5B74; }
-.r22-tarjeta-nombre { margin-top: 4px; font-size: 14px; font-weight: 700; color: #0F1B2D; }
-.r22-texto2 { margin-top: 6px; font-size: 11.5px; color: #33445E; }
-.r22-lineas { width: 100%; margin-top: 34px; border-collapse: collapse; }
-.r22-lineas th { font-size: 11px; font-weight: 600; color: #4A5B74; text-align: left; padding: 0 0 8px; border-bottom: 1px solid #DCE2EB; }
-.r22-lineas td { padding: 11px 0; border-bottom: 1px solid #EEF1F6; vertical-align: top; font-size: 12.5px; }
-.r22-num { text-align: right !important; white-space: nowrap; padding-left: 12px !important; font-variant-numeric: tabular-nums; }
-.r22-importe { font-weight: 600; }
-.r22-linea-texto { font-weight: 600; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
-.r22-linea-concepto { margin-top: 3px; font-size: 11px; color: #6A7A92; }
-.r22-corte { margin-top: 6px; font-size: 11.5px; color: var(--s-duda); }
-.r22-queda { font-weight: 700; background: #fff; border-radius: 3px; padding: 0 2px; }
+/* ── R22c · La factura de QBO, fiel a la maqueta aprobada (28/11) ───────────────────────────────────────────────
+ * Gemela del PDF (_shared/facturaQboPdf.ts): hoja de 794 × 1123 px, márgenes 52/56/40, 22 px entre bloques, Inter, y
+ * sus colores (tinta #14232B, verde #0E6F6B, apoyo #4A5A61, pie #5A6A70, rayas #DCE6E5, caja #F2F7F6). Nada del
+ * revisor va dentro de la hoja: va en el panel de al lado. */
+.r22-trabajo { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.r22-trabajo > .fq-hojas { flex: 0 0 auto; }
+.r22-panel { flex: 1 1 300px; min-width: 280px; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; }
+.fq-hojas { display: flex; flex-direction: column; gap: 16px; zoom: var(--fq-zoom, 1); }
+@media (max-width: 1600px) { .r22 { --fq-zoom: 0.84; } }
+@media (max-width: 1280px) { .r22 { --fq-zoom: 0.72; } }
+.fq-hoja { width: 794px; min-height: 1123px; box-sizing: border-box; padding: 52px 56px 40px; background: #FFFFFF; font-family: 'Inter Variable', Inter, Arial, sans-serif;
+  color: #14232B; display: flex; flex-direction: column; gap: 22px; font-size: 12px; line-height: 1.45; border: 1px solid #DCE6E5; border-radius: 4px;
+  box-shadow: 0 2px 10px rgba(20, 35, 43, 0.08); }
+.fq-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.fq-logo { height: 128px; width: auto; max-width: 256px; object-fit: contain; display: block; }
+.fq-titulo { text-align: right; display: flex; flex-direction: column; gap: 2px; }
+.fq-factura { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; color: #0E6F6B; }
+.fq-numero { font-size: 13px; font-weight: 600; }
+.fq-apoyo { color: #4A5A61; }
+.fq-partes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.fq-emisor, .fq-cliente { display: flex; flex-direction: column; gap: 3px; }
+.fq-cliente { background: #F2F7F6; border-radius: 10px; padding: 14px 16px; }
+.fq-nombre { font-weight: 600; font-size: 13px; }
+.fq-etiqueta { font-size: 10px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: #0E6F6B; }
+.fq-tabla { display: flex; flex-direction: column; }
+.fq-fila { display: grid; grid-template-columns: minmax(0, 1fr) 70px 90px 90px; gap: 12px; }
+.fq-num { text-align: right; font-variant-numeric: tabular-nums; }
+.fq-cabecera { padding: 8px 0; border-bottom: 1.5px solid #14232B; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: #4A5A61; }
+.fq-linea { padding: 10px 0; border-bottom: 1px solid #DCE6E5; }
+.fq-grupo { padding: 10px 0 4px; }
+.fq-grupo-aparte { padding: 10px 0; border-bottom: 1px solid #DCE6E5; }
+.fq-trabajador { padding: 4px 0; }
+.fq-trabajador.fq-ultimo { padding: 4px 0 10px; border-bottom: 1px solid #DCE6E5; }
+.fq-sangria { padding-left: 16px; }
+.fq-negrita { font-weight: 600; }
+.fq-explica { font-size: 11px; color: #4A5A61; }
+.fq-abajo { display: flex; justify-content: space-between; align-items: flex-start; gap: 40px; }
+.fq-pago { display: flex; flex-direction: column; gap: 4px; max-width: 300px; padding-top: 2px; }
+.fq-cifras { font-variant-numeric: tabular-nums; }
+.fq-totales { width: 280px; display: flex; flex-direction: column; gap: 6px; }
+.fq-totales > div { display: flex; justify-content: space-between; }
+.fq-total { align-items: baseline; border-top: 1.5px solid #14232B; padding-top: 8px; margin-top: 2px; }
+.fq-total > span:first-child { font-weight: 600; }
+.fq-total > span:last-child { font-size: 20px; font-weight: 700; color: #0E6F6B; }
+.fq-pendiente { font-weight: 600; }
+.fq-hueco { flex-grow: 1; }
+.fq-pie { border-top: 1px solid #DCE6E5; padding-top: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #5A6A70; }
+.fq-derecha { text-align: right; }
+.fq-aparte-titulo { font-size: 18px; font-weight: 700; }
+
+/* ── R22c · El panel del revisor, al lado de la factura ─────────────────────────────────────────────────────── */
+.r22-panel-caja { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.r22-panel-caja h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.r22-panel-nota { margin: 0; font-size: 13px; color: var(--s-apoyo); line-height: 1.45; }
+.r22-avisos { background: var(--s-duda-fondo); border-color: var(--s-duda); color: var(--s-duda); font-size: 14px; line-height: 1.45; }
+.r22-avisos ul { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.r22-chip { display: inline-block; font-size: 12px; font-weight: 700; border: 1px solid var(--s-duda); border-radius: 99px; padding: 0 8px; margin-right: 4px; }
+.r22-origen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.r22-origen li { padding: 8px 0; border-bottom: 1px solid var(--s-linea); font-size: 13px; line-height: 1.45; }
+.r22-origen li:last-child { border-bottom: 0; }
+.r22-origen li[data-marca='si'] { box-shadow: inset 3px 0 0 var(--s-duda); padding-left: 8px; }
+.r22-origen-nombre { font-weight: 600; font-size: 14px; }
+.r22-origen-dato { color: var(--s-apoyo); }
+.r22-origen-texto { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+.r22-corte { margin-top: 4px; font-size: 12px; color: var(--s-duda); }
+.r22-queda { font-weight: 700; }
 .r22-cortado { text-decoration: line-through; opacity: 0.75; }
-.r22-totales { margin: 26px 0 0 auto; width: 260px; font-size: 12.5px; }
-.r22-totales > div { display: flex; justify-content: space-between; padding: 3px 4px; border-radius: 4px; }
-.r22-totales > div > span:first-child { color: #4A5B74; }
-.r22-total { margin-top: 6px; padding-top: 8px !important; border-top: 2px solid #0E2240; align-items: baseline; }
-.r22-total span { font-weight: 700; color: #0F1B2D !important; font-size: 13px; }
-.r22-total strong { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
-.r22-nota-ambar { margin-top: 6px; font-size: 11.5px; color: var(--s-duda); font-weight: 600; }
-.r22 [data-marca='si'] { background: var(--s-duda-fondo); box-shadow: inset 3px 0 0 var(--s-duda); }
-.r22-lineas tr[data-marca='si'] td:first-child { padding-left: 8px; }
-.r22-pie { margin-top: 40px; padding-top: 8px; border-top: 1px solid #EEF1F6; display: flex; justify-content: space-between; font-size: 10px; color: #6A7A92; }
-/* El logo de la empresa (Ajustes), a la altura del cuadrado del modelo (38 px) y con su forma, hasta 4 veces más ancho
- * que alto: lo mismo que pinta el PDF (facturaSumiedPdf.ts). */
-.r22-logo-imagen { height: 38px; width: auto; max-width: 152px; object-fit: contain; display: block; }
 
 /* ── R22b · Revisar cada factura ────────────────────────────────────────────── */
 .r22-avance { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--s-borde-decorativo); }
@@ -101,7 +118,7 @@
   background: var(--s-ok-fondo); color: var(--s-ok); font-size: 15px; font-weight: 600; }
 .r21-boton[data-tipo='bien'] { background: var(--s-ok); color: #fff; }
 .r21-boton[data-tipo='error'] { border: 1px solid var(--s-falta); background: var(--s-superficie); color: var(--s-falta); }
-.r22-revisar { margin: 14px auto 0; max-width: 720px; box-sizing: border-box; padding: 14px 16px; border-radius: 12px; background: var(--s-superficie);
+.r22-revisar { box-sizing: border-box; padding: 14px 16px; border-radius: 12px; background: var(--s-superficie);
   border: 1px solid var(--s-borde-decorativo); display: flex; flex-direction: column; gap: 10px; }
 .r22-revisar[data-estado='bien'] { border-color: var(--s-ok); background: var(--s-ok-fondo); }
 .r22-revisar[data-estado='error'] { border-color: var(--s-falta); background: var(--s-falta-fondo); }
