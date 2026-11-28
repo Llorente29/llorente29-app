@@ -456,7 +456,8 @@ async function simularSuplidos(page: Page) {
     const ahora = new Date().toISOString()
     for (const x of filas) if (x.clave === b.p_clave && !x.deshecho_at) x.deshecho_at = ahora
     filas.push({ cliente: b.p_cliente, serie: b.p_serie, clave: b.p_clave, importe: Number(b.p_importe), frase: b.p_frase, quien: 'Persona de Prueba', at: ahora, deshecho_at: null })
-    const eur = Number(b.p_importe).toLocaleString('es-ES', { minimumFractionDigits: 2 })
+    // Como _conta_gestoria_euros: con el punto de los miles también en 1.000 (es-ES no lo pone con 4 cifras).
+    const eur = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(Number(b.p_importe))
     return objeto(r, { id: `s${filas.length}`, frase: `Apuntado: ${eur} € de suplido (sin IVA), «${b.p_frase}», en la factura del cliente ${b.p_cliente}.` })
   })
   await page.route(/\/rest\/v1\/rpc\/conta_factura_suplido_deshacer$/, (r) => {
