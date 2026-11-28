@@ -100,9 +100,8 @@
 .r22-origen-nombre { font-weight: 600; font-size: 14px; }
 .r22-origen-dato { color: var(--s-apoyo); }
 .r22-origen-texto { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
-.r22-corte { margin-top: 4px; font-size: 12px; color: var(--s-duda); }
-.r22-queda { font-weight: 700; }
-.r22-cortado { text-decoration: line-through; opacity: 0.75; }
+/* R22d · Una línea de laboral partida en varios trabajadores: la nota, debajo de su texto entero de GoCardless. */
+.r22-partida { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--s-apoyo); }
 
 /* ── R22b · Revisar cada factura ────────────────────────────────────────────── */
 .r22-avance { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--s-borde-decorativo); }

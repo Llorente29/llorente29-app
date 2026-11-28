@@ -8,7 +8,7 @@
 // «(GESTION LABORAL HASTA 15 EMPLEADOS)», «GESTION LABORAL (2)», dos nombres con «-» o « Y »…).
 
 import { describe, expect, it } from 'vitest'
-import { avisoDeTrabajador, filasDeFactura, fraseNormal, mesDelServicio, mesDelTexto, nombreDeLinea, nombreNormal, SERVICIOS_QBO, textoSinCliente, trabajadorDe } from '@/modules/conta/gestoria/r22/lineas'
+import { avisoDeTrabajador, filasDeFactura, trabajadoresDe, fraseNormal, mesDelServicio, mesDelTexto, nombreDeLinea, nombreNormal, SERVICIOS_QBO, textoSinCliente, trabajadorDe } from '@/modules/conta/gestoria/r22/lineas'
 import { datosDeLaRevision } from '@/modules/conta/gestoria/r22/deLaPagina'
 import { CONCEPTOS_APROBADOS } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { ibanOculto } from '../../../../../supabase/functions/_shared/facturaQboPdf'
@@ -91,6 +91,61 @@ describe('R22c · la gestión laboral, por trabajador', () => {
     expect(fs.map((f) => f.fila.explicacion)).toEqual(['Nóminas y seguros sociales', null, null])
     expect(fs.map((f) => `${f.fila.nombre} · ${f.fila.mes}`)).toEqual(['Gestión laboral · octubre 2026', 'Vigilancia de notificaciones · octubre 2026', 'Vigilancia de notificaciones · octubre 2026'])
     expect(fs.flatMap((f) => f.avisos.map((a) => [a.clave, a.tipo]))).toEqual([['c', 'sin_trabajador'], ['b', 'iguales']])
+  })
+})
+
+describe('R22d · una línea de laboral con varios trabajadores, uno por línea', () => {
+  const laboral = (texto: string, baseCent: number, clave = 'x') => ({ clave, concepto: '0008', texto, baseCent })
+  const grupo = (fs: ReturnType<typeof filasDeFactura>) => fs.find((f) => f.fila.tipo === 'grupo')!
+  const trabajadores = (fs: ReturnType<typeof filasDeFactura>) => { const g = grupo(fs).fila; return g.tipo === 'grupo' ? g.trabajadores : [] }
+
+  it('dos personas con « Y », en partes iguales: dos líneas de 20,00 en el grupo de su mes, sin aviso', () => {
+    const fs = filasDeFactura([laboral('GESTION LABORAL TRABAJADOR UNO Y TRABAJADORA DOS OCTUBRE', 4000, 'a'), laboral('GESTION LABORAL TRABAJADOR TRES', 2000, 'b')], MES, titulos, 'CLIENTE PRUEBA')
+    expect(fs).toHaveLength(1)
+    expect(grupo(fs).fila).toMatchObject({ tipo: 'grupo', nombre: 'Gestión laboral', mes: 'octubre 2026' })
+    expect(trabajadores(fs)).toEqual([
+      { nombre: 'Trabajador Uno', cantidad: 1, precioCent: 2000, importeCent: 2000 },
+      { nombre: 'Trabajadora Dos', cantidad: 1, precioCent: 2000, importeCent: 2000 },
+      { nombre: 'Trabajador Tres', cantidad: 1, precioCent: 2000, importeCent: 2000 }])
+    expect(grupo(fs).claves).toEqual(['a', 'a', 'b'])
+    expect(grupo(fs).partidas).toEqual({ a: 2 })
+    expect(fs.flatMap((f) => f.avisos)).toEqual([])
+  })
+  it('tres personas con «,», « E » y «/»: tres líneas iguales; el total no cambia al céntimo', () => {
+    for (const texto of ['GESTION LABORAL ANA UNO PRUEBA, LUIS DOS PRUEBA Y EVA TRES PRUEBA', 'GESTION LABORAL Ana Uno / Luis Dos / Eva Tres', 'GESTION LABORAL ANA UNO, LUIS DOS E IVAN TRES']) {
+      const fs = filasDeFactura([laboral(texto, 6000)], MES, titulos, null)
+      const ts = trabajadores(fs)
+      expect(ts.map((t) => [t.cantidad, t.precioCent, t.importeCent])).toEqual([[1, 2000, 2000], [1, 2000, 2000], [1, 2000, 2000]])
+      expect(ts.reduce((t, x) => t + x.importeCent, 0)).toBe(6000)
+      expect(fs.flatMap((f) => f.avisos)).toEqual([])
+    }
+    expect(trabajadoresDe('Ana Uno Prueba, Luis Dos Prueba y Eva Tres Prueba', 6000, null)).toEqual(['Ana Uno Prueba', 'Luis Dos Prueba', 'Eva Tres Prueba'])
+    expect(trabajadoresDe('Ana Uno / Luis Dos / Eva Tres', 6000, null)).toEqual(['Ana Uno', 'Luis Dos', 'Eva Tres'])
+  })
+  it('si no se reparte en partes iguales al céntimo: no se parte y va a «Para mirar»', () => {
+    expect(trabajadoresDe('Ana Uno y Luis Dos', 4001, null)).toBeNull()
+    expect(trabajadoresDe('Ana Uno, Luis Dos y Eva Tres', 4000, null)).toBeNull()
+    const fs = filasDeFactura([laboral('GESTION LABORAL ANA UNO, LUIS DOS Y EVA TRES', 4000)], MES, titulos, null)
+    expect(trabajadores(fs)).toEqual([{ nombre: 'Ana Uno, Luis Dos y Eva Tres', cantidad: 1, precioCent: 4000, importeCent: 4000 }])
+    expect(grupo(fs).partidas).toBeUndefined()
+    expect(fs.flatMap((f) => f.avisos.map((a) => a.tipo))).toEqual(['dos_trabajadores'])
+  })
+  it('el troceo dudoso no se parte: un apellido con «Y», una sola palabra, un «-», una empresa o el cliente', () => {
+    // «José Ortega y Gasset» es una persona: la «parte» de después es una sola palabra.
+    expect(trabajadoresDe(trabajadorDe('GESTION LABORAL JOSE ORTEGA Y GASSET'), 4000, null)).toBeNull()
+    expect(trabajadoresDe('Ana y Luis', 4000, null)).toBeNull()
+    expect(trabajadoresDe('Ana Uno Prueba-Luis Dos Prueba', 4000, null)).toBeNull()
+    expect(trabajadoresDe('Ana Uno Prueba -luis Dos y Eva Tres', 4000, null)).toBeNull()
+    expect(trabajadoresDe('Ana Uno y Logistica de Prueba SL', 4000, null)).toBeNull()
+    expect(trabajadoresDe('Ana Uno y Talleres de Prueba', 4000, 'TALLERES DE PRUEBA')).toBeNull()
+    expect(trabajadoresDe('Ana Uno y Hasta 15 Empleados', 4000, null)).toBeNull()
+    expect(trabajadoresDe('Ana Uno (2) y Luis Dos', 4000, null)).toBeNull()
+    expect(trabajadoresDe('Trabajador Uno', 2000, null)).toBeNull()
+    const fs = filasDeFactura([laboral('GESTION LABORAL JOSE ORTEGA Y GASSET', 4000)], MES, titulos, null)
+    expect(trabajadores(fs)).toHaveLength(1)
+    expect(fs.flatMap((f) => f.avisos.map((a) => a.tipo))).toEqual(['dos_trabajadores'])
+    // « E » también avisa si no se parte.
+    expect(avisoDeTrabajador('Ana e Luis', null)).toBe('dos_trabajadores')
   })
 })
 

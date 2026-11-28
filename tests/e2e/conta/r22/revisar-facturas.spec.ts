@@ -2,13 +2,17 @@
 // tests/e2e/conta/r22/revisar-facturas.spec.ts
 //
 // R22a · «Revisar las N facturas» del paso 4 de «Facturar el mes», a 1366: noviembre ya mandado a Cegid (cuatro clientes,
-// uno con dos líneas y un texto de más de 45 letras, uno sin facturas anteriores y uno con otro importe). Se prueba cada
+// uno con dos líneas iguales, uno sin facturas anteriores y uno con otro importe). Se prueba cada
 // botón: abrir la revisión, «Para mirar (3)» y cada aviso lleva a su factura con lo marcado en ámbar, Anterior/Siguiente,
 // las flechas del teclado, el buscador, «Solo lo que hay que mirar», «Descargar para QBO» (el PDF y el Excel) y «Volver
 // al paso 4».
 //
 // R22c · Con la factura de QBO de la maqueta aprobada: el servicio con su mes, el IBAN oculto con el país del mandato,
 // «Pagado el …» y «Pendiente de pago», y nada del revisor dentro de la factura (a 1366 y a 1920): eso va al lado.
+//
+// R22d · Un texto de más de 45 letras ya no va a «Para mirar» (emite Sumied, Cegid ya no corta). Y la laboral con dos
+// trabajadores en una línea, a 1366: en partes iguales se parte en uno por línea con el total igual y la nota en el
+// panel; si no se reparte justo, no se parte y va a «Para mirar».
 //
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE se simula (como en
 // ../r21/facturar-mes.spec.ts), con datos inventados (T11). Nada se escribe: ni en Sumied ni en Cegid.
@@ -21,6 +25,8 @@ import { rest } from '../api'
 const DIR = 'docs/conta/capturas/r22'
 const MES = '2026-11'
 const LARGO = 'GESTION LABORAL Y FISCAL MENSUAL DE LA EMPRESA DE PRUEBA'
+const LABORAL_PARTE = 'GESTION LABORAL TRABAJADOR UNO Y TRABAJADORA DOS'
+const LABORAL_NO_PARTE = 'GESTION LABORAL TRABAJADOR TRES Y TRABAJADORA CUATRO'
 
 async function empresa(s: Sesion): Promise<string> {
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
@@ -33,7 +39,7 @@ type Fila = Record<string, unknown>
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
 const objeto = (r: Route, x: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) })
 
-async function simular(page: Page, Q: string) {
+async function simular(page: Page, Q: string, laboral = false) {
   await page.route(/\/rest\/v1\/company\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.continue()
     const resp = await r.fetch().catch(() => null)
@@ -49,7 +55,10 @@ async function simular(page: Page, Q: string) {
     return r.fulfill({ response: resp, body: JSON.stringify(cuerpo) })
   })
   // Cinco cobros de cuatro clientes, ya mandados a Cegid: 101 (121,00), 102 (dos de 60,50), 103 (145,20) y 104 (242,00).
-  const deQuien: [string, number, number, string][] = [['1', 101, 121, 'GESTION MENSUAL'], ['2', 102, 60.5, 'GESTION MENSUAL'], ['3', 102, 60.5, LARGO], ['4', 103, 145.2, 'GESTION MENSUAL'], ['5', 104, 242, 'GESTION MENSUAL']]
+  // R22d · Con `laboral`, la 103 lleva además dos líneas de laboral con dos trabajadores cada una: 40,00 de base (se
+  // parte en 20,00 + 20,00) y 25,01 (no se reparte justo: no se parte).
+  const deQuien: [string, number, number, string, string?][] = [['1', 101, 121, 'GESTION MENSUAL'], ['2', 102, 60.5, 'GESTION MENSUAL'], ['3', 102, 60.5, LARGO], ['4', 103, 145.2, 'GESTION MENSUAL'], ['5', 104, 242, 'GESTION MENSUAL'],
+    ...(laboral ? [['6', 103, 48.4, LABORAL_PARTE, '0008'], ['7', 103, 30.26, LABORAL_NO_PARTE, '0008']] as [string, number, number, string, string][] : [])]
   const cobros = deQuien.map(([g, , importe]) => ({ gc_id: `PM${g}`, estado: 'paid_out', fecha: `${MES}-04`, importe, suscripcion_gc_id: `SB${g}`, mandato_gc_id: `MD${g}`, motivo_es: null }))
   const suscripciones = deQuien.map(([g]) => ({ gc_id: `SB${g}`, nombre: 'GESTORIA MENSUAL', gc_cliente_id: `CU${g}` }))
   const mandatos = deQuien.map(([g]) => ({ gc_id: `MD${g}`, gc_cliente_id: `CU${g}`, cuenta_final: `1${g}`, cuenta_pais: g === '5' ? 'BE' : 'ES' }))
@@ -59,7 +68,7 @@ async function simular(page: Page, Q: string) {
   const fichas = Object.entries(nombres).map(([c, name]) => ({ id: `p${c}`, name, tax_id: nif(Number(c)) }))
   const enlaces430 = Object.keys(nombres).map((c) => ({ entity_id: `p${c}`, company_account: { code: `43000${c}` } }))
   const clientesCegid = Object.entries(nombres).map(([c, nombre]) => ({ codigo: Number(c), nombre_comercial: null, nombre_fiscal: nombre, nif: nif(Number(c)), conceptos: [] as Fila[], leido_at: '2026-11-27T02:00:00Z' }))
-  const conceptosCegid = [{ codigo: '00001', descripcion: 'GESTORÍA MENSUAL', por_iva: 21, con_retencion: false, iva_incluido: false }]
+  const conceptosCegid = [{ codigo: '00001', descripcion: 'GESTORÍA MENSUAL', por_iva: 21, con_retencion: false, iva_incluido: false }, { codigo: '0008', descripcion: 'GESTION LABORAL', por_iva: 21, con_retencion: false, iva_incluido: false }]
   const factura = (codigo: number, cliente: number, total: number, fecha: number) => ({ ejercicio: 2026, serie: '1', codigo, cliente, nif: null, fecha_cegid: fecha, total, retencion: 0, porcentaje_retencion: null, lineas: [] })
   // Octubre: 101 y 102 igual que ahora; 104 con 121,00 (ahora 242,00); 103, ninguna.
   const facturas = [factura(2700, 101, 121, 20261005), factura(2701, 102, 121, 20261005), factura(2702, 104, 121, 20261005)]
@@ -76,8 +85,8 @@ async function simular(page: Page, Q: string) {
     if (/offset=1000|range=1000/.test(r.request().url()) || (r.request().headers()['range'] ?? '').startsWith('1000')) return json(r, [])
     return json(r, TABLAS[t])
   })
-  const mandadas = deQuien.map(([g, cliente, total, texto], i) => ({ gc_cobro_id: `PM${g}`, cliente, incidencia: i + 1, estado: 'mandada', total, serie: '1', serie_factura: null, origen_clave: null,
-    concepto: '00001', texto, base: Math.round((total / 1.21) * 100) / 100 }))
+  const mandadas = deQuien.map(([g, cliente, total, texto, concepto], i) => ({ gc_cobro_id: `PM${g}`, cliente, incidencia: i + 1, estado: 'mandada', total, serie: '1', serie_factura: null, origen_clave: null,
+    concepto: concepto ?? '00001', texto, base: Math.round((total / 1.21) * 100) / 100 }))
   await page.route(/\/rest\/v1\/conta_cegid_incidencia\?/, (r) => json(r, (r.request().headers()['range'] ?? '').startsWith('1000') || /offset=1000/.test(r.request().url()) ? [] : mandadas))
   const pedidas: Fila[] = []
   await page.route(/\/functions\/v1\/conta-cegid-mandar/, (r) => {
@@ -146,26 +155,27 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await expect(hoja.locator('[data-prueba="base"]')).toHaveText('100,00 €')
   await expect(hoja.locator('[data-prueba="iva"]')).toHaveText('21,00 €')
 
-  // «Para mirar (4)»: el texto largo, dos líneas iguales (las dos de 102 salen «Gestoría mensual · octubre 2026»), el
-  // cliente sin facturas anteriores y el importe distinto.
+  // «Para mirar (3)»: dos líneas iguales (las dos de 102 salen «Gestoría mensual · octubre 2026»), el cliente sin
+  // facturas anteriores y el importe distinto. R22d: el texto de más de 45 letras ya no.
   const mirar = page.locator('[data-prueba="para-mirar"]')
-  await expect(mirar).toHaveText('Para mirar (4)')
+  await expect(mirar).toHaveText('Para mirar (3)')
   await mirar.click()
   const avisos = page.locator('[data-prueba="aviso"]')
-  await expect(avisos).toHaveCount(4)
+  await expect(avisos).toHaveCount(3)
+  await expect(page.locator('[data-prueba="lista-mirar"]')).not.toContainText('45 letras')
   await foto(page, 'barra-para-mirar-1366', false)
-  // El texto largo lleva a la 102, con la línea en ámbar y el corte a 45.
-  await avisos.filter({ hasText: 'Talleres de Prueba' }).filter({ hasText: 'letras' }).click()
+  // Las dos líneas iguales llevan a la 102, con la segunda en ámbar.
+  await avisos.filter({ hasText: 'Talleres de Prueba' }).click()
   await expect(page.locator('[data-prueba="lista-mirar"]')).toHaveCount(0)
   await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 2 de 4')
   await expect(hoja.locator('[data-prueba="linea"]')).toHaveCount(2)
   await expect(hoja.locator('[data-prueba="servicio"]')).toHaveText(['Gestoría mensual', 'Gestoría mensual'])
-  // Lo del revisor, fuera de la factura: la línea marcada, con su texto de GoCardless y el corte.
+  // Lo del revisor, fuera de la factura: la línea marcada, con su texto de GoCardless entero y sin corte.
   await expect(hoja).not.toContainText(LARGO)
   const marcada = page.locator('[data-prueba="revisor"] [data-prueba="origen-linea"][data-marca="si"]')
   await expect(marcada).toHaveCount(1)
   await expect(marcada.locator('[data-prueba="texto"]')).toHaveText(LARGO)
-  await expect(marcada.locator('[data-prueba="corte"]')).toContainText(LARGO.slice(0, 45))
+  await expect(page.locator('[data-prueba="revisor"]')).not.toContainText('45 letras')
   await expect(hoja.locator('[data-prueba="total-factura"]')).toHaveText('121,00 €')
   await foto(page, 'factura-borrador-1366')
   // El importe distinto lleva a la 104, con el total en ámbar y lo de antes.
@@ -216,6 +226,69 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await page.locator('[data-prueba="volver"]').click()
   await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5')
   // Nada se ha mandado ni escrito: solo se ha leído.
+  expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
+  expect(errores).toEqual([])
+})
+
+// ── R22d · La laboral con dos trabajadores en una línea, a 1366 ──────────────────────────────────────────────────────
+test('R22d · la laboral con dos trabajadores a 1366: partida en uno por línea con el total igual; la que no se reparte justo, a «Para mirar»', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  const s = await entrarComo(page, CUENTA_A.email)
+  const Q = await empresa(s)
+  const { pedidas } = await simular(page, Q, true)
+  await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+  // 629,20 + 48,40 + 30,26: la base y el total de cada factura no cambian por partir.
+  await expect(page.locator('[data-prueba="cifra-cegid"]')).toHaveText('707,86 € · 4 facturas')
+  await page.getByRole('button', { name: 'Revisar las 4 facturas' }).click()
+  await expect(page.locator('[data-prueba="total"]')).toHaveText('707,86 €')
+  await expect(page.locator('[data-prueba="no-cuadran"]')).toHaveCount(0)
+  const buscar = page.getByRole('searchbox', { name: 'Buscar cliente' })
+  await buscar.fill('cliente nuevo')
+  await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 1')
+  const hoja = page.locator('[data-prueba="factura"]')
+  await expect(hoja.locator('[data-prueba="cliente"]')).toHaveText('Cliente Nuevo de Prueba, S.L.')
+  // En la factura: el grupo «Gestión laboral · octubre 2026» y un trabajador por línea; la de 25,01 entera.
+  await expect(hoja.locator('[data-prueba="grupo"]')).toHaveCount(1)
+  await expect(hoja.locator('[data-prueba="grupo"]')).toContainText('Gestión laboral · octubre 2026')
+  const trabajadores = hoja.locator('[data-prueba="trabajador"]')
+  await expect(trabajadores).toHaveCount(3)
+  await expect(trabajadores.nth(0)).toContainText('Trabajador Uno')
+  await expect(trabajadores.nth(0)).toContainText('20,00 €')
+  await expect(trabajadores.nth(1)).toContainText('Trabajadora Dos')
+  await expect(trabajadores.nth(1)).toContainText('20,00 €')
+  await expect(trabajadores.nth(2)).toContainText('Trabajador Tres y Trabajadora Cuatro')
+  await expect(trabajadores.nth(2)).toContainText('25,01 €')
+  await expect(hoja.locator('[data-prueba="base"]')).toHaveText('185,01 €')
+  await expect(hoja.locator('[data-prueba="iva"]')).toHaveText('38,85 €')
+  await expect(hoja.locator('[data-prueba="total-factura"]')).toHaveText('223,86 €')
+  for (const fuera of ['partida', 'GESTION LABORAL']) await expect(hoja).not.toContainText(fuera)
+  // En el panel: la línea de GoCardless entera, con «Partida en 2 trabajadores»; la otra, en ámbar.
+  const origen = page.locator('[data-prueba="revisor"] [data-prueba="origen-linea"]')
+  await expect(origen).toHaveCount(3)
+  const partida = origen.filter({ has: page.locator('[data-prueba="partida"]') })
+  await expect(partida).toHaveCount(1)
+  await expect(partida.locator('[data-prueba="texto"]')).toHaveText(LABORAL_PARTE)
+  await expect(partida.locator('[data-prueba="partida"]')).toHaveText('Partida en 2 trabajadores')
+  await expect(partida).toContainText('Gestión laboral · octubre 2026 › Trabajador Uno · Trabajadora Dos')
+  const marcada = page.locator('[data-prueba="revisor"] [data-prueba="origen-linea"][data-marca="si"]')
+  await expect(marcada).toHaveCount(1)
+  await expect(marcada.locator('[data-prueba="texto"]')).toHaveText(LABORAL_NO_PARTE)
+  await expect(page.locator('[data-prueba="avisos-factura"]')).toContainText('Dos trabajadores en una línea')
+  await expect(page.locator('[data-prueba="avisos-factura"]')).toContainText(LABORAL_NO_PARTE)
+  await foto(page, 'laboral-partida-1366')
+  // En «Para mirar», la que no se parte; la partida, no.
+  await buscar.fill('')
+  const mirar = page.locator('[data-prueba="para-mirar"]')
+  await mirar.click()
+  const avisos = page.locator('[data-prueba="aviso"]')
+  await expect(avisos.filter({ hasText: 'Dos trabajadores' })).toHaveCount(1)
+  await expect(page.locator('[data-prueba="lista-mirar"]')).not.toContainText(LABORAL_PARTE)
+  // Nada se ha mandado ni escrito.
   expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
   expect(errores).toEqual([])
 })

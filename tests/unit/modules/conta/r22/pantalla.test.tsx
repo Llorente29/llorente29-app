@@ -31,8 +31,9 @@ describe('R22a · la revisión de las facturas', () => {
     expect(h).toContain('Revisar las facturas de noviembre de 2026')
     expect(h).toMatch(/data-prueba="total">302,50 €</)
     expect(h).toMatch(/data-prueba="numero">2</)
-    // 102: el texto largo, «sin facturas anteriores» y (R22c) dos líneas iguales: las dos salen «Gestión».
-    expect(h).toContain('Para mirar (3)')
+    // 102: «sin facturas anteriores» y (R22c) dos líneas iguales: las dos salen «Gestión». R22d: el texto largo ya no.
+    expect(h).toContain('Para mirar (2)')
+    expect(h).not.toContain('45 letras')
     expect(h).toContain('Descargar para QBO (PDF)')
     expect(h).toContain('Excel')
     expect(h).toContain('Factura 1 de 2')
@@ -52,6 +53,22 @@ describe('R22a · la revisión de las facturas', () => {
     expect(h).not.toContain('data-marca="si"')
     expect(h).not.toContain('data-prueba="no-cuadran"')
     for (const jerga of ['incidencia', 'conta_', 'Julio']) expect(h).not.toContain(jerga)
+  })
+  it('R22d · la laboral partida: un trabajador por línea en la factura y, en el panel, la línea de GoCardless entera con «Partida en 2 trabajadores»', () => {
+    const texto = 'GESTION LABORAL TRABAJADOR UNO Y TRABAJADORA DOS'
+    const r = armarRevision({ mes: MES, serie: '1', mandado: [{ ...l('PM1', 101, 40, 48.4, texto), concepto: '0008' }],
+      clientes: [{ codigo: 101, nombre: 'Construcciones Ficticias, S.A.', nif: 'A00000000' }], conceptos: [{ codigo: '0008', descripcion: 'GESTION LABORAL', porIva: 21, conRetencion: false }],
+      anteriores: [{ serie: '1', cliente: 101, fecha: 20261015, total: 48.4 }] })
+    const h = renderToStaticMarkup(<RevisarFacturas {...props({ revision: r, paso4: { totalCent: 4840, facturas: 1 } })} />)
+    expect(h.match(/data-prueba="trabajador"/g)).toHaveLength(2)
+    expect(h).toContain('Trabajador Uno')
+    expect(h).toContain('Trabajadora Dos')
+    expect(h).toMatch(/data-prueba="total-factura">48,40 €/)
+    expect(h).toContain('Gestión laboral · octubre 2026 › Trabajador Uno · Trabajadora Dos')
+    expect(h).toContain(`data-prueba="texto">${texto}<`)
+    expect(h).toContain('data-prueba="partida">Partida en 2 trabajadores<')
+    expect(h.match(/data-prueba="origen-linea"/g)).toHaveLength(1)
+    expect(h).toContain('Para mirar (0)')
   })
   it('si lo revisado no es lo del paso 4, lo dice; y lo que no cuadra al céntimo, también', () => {
     const r = armarRevision({ ...{ mes: MES, serie: '1', clientes: [], conceptos: [], anteriores: [] }, mandado: [l('PM1', 101, 0.02, 0.02), l('PM2', 101, 0.02, 0.02), l('PM3', 101, 0.02, 0.02)] })

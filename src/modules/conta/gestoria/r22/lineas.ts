@@ -9,7 +9,12 @@
 //     agosto 2026; «… OCTUBRE» → octubre).
 //   · La gestión laboral: una fila de grupo «Gestión laboral · mes» sin importes y, debajo, un trabajador por línea (su
 //     nombre, del texto de GoCardless sin «GESTION LABORAL», en formato normal). Un cobro suelto de laboral va en el
-//     grupo de su mes. Sin nombre de trabajador o con dos en la misma línea: a «Para mirar»; no se parte.
+//     grupo de su mes. Sin nombre de trabajador: a «Para mirar».
+//   · R22d · Una línea que nombra a varios trabajadores (« Y », «,», « E » o «/») se parte en uno por trabajador si el
+//     importe se reparte en partes iguales al céntimo y cada nombre parece el de una persona (nombre y apellido, solo
+//     letras, ni una empresa ni el cliente): cantidad 1 y precio = importe / N. La base y el total no cambian. Si no se
+//     reparte justo o el troceo es dudoso (un «-», un apellido con «Y», una sola palabra, una empresa): no se parte y va
+//     a «Para mirar» («Dos trabajadores en una línea»), como antes.
 //   · Un concepto fuera de la tabla (un trámite, un recargo, un alta de autónomo…): SIN mes, con el título del
 //     concepto en Cegid en formato normal. Si Cegid no le da título: su texto de GoCardless sin el nombre del cliente,
 //     con mayúscula inicial, y a «Para mirar» («texto sin servicio conocido»).
@@ -115,8 +120,36 @@ export function avisoDeTrabajador(nombre: string, cliente: string | null): 'sin_
   const n = sinTildes(nombre).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
   const c = sinTildes(cliente ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
   if (!n || /^\d+$/.test(n) || /\b(EMPLEADOS?|TRABAJADORES|HASTA)\b/.test(n) || (c && (n === c || c.startsWith(n) || n.startsWith(c)))) return 'sin_trabajador'
-  if (/\s-\s?|\s?-\s|\w-\w|\sY\s|\s\/\s|,/.test(` ${sinTildes(nombre).toUpperCase()} `)) return 'dos_trabajadores'
+  if (/\s-\s?|\s?-\s|\w-\w|\sY\s|\sE\s|\/|,/.test(` ${sinTildes(nombre).toUpperCase()} `)) return 'dos_trabajadores'
   return null
+}
+
+/** Lo que separa a dos trabajadores en una línea de laboral: « Y », « E », «,» o «/». */
+const ENTRE_TRABAJADORES = /\s+[YyEe]\s+|\s*,\s*|\s*\/\s*/
+/** Las palabras de una empresa, que no son el nombre de una persona. */
+const DE_EMPRESA = /\b(S\s?L|S\s?A|S\s?L\s?U|S\s?C|C\s?B|S\s?C\s?P|SOCIEDAD|LIMITADA|ANONIMA|COOPERATIVA|ASOCIACION|FUNDACION|COMUNIDAD|LOGISTICS|SERVICIOS|GRUPO|EMPRESA|AUTONOMO|COLABORADOR)\b/
+const PALABRAS_DE_UNION = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS'])
+
+/**
+ * R22d · Los trabajadores de una línea de laboral que nombra a varios (el nombre, como lo da trabajadorDe), si se puede
+ * partir: dos o más nombres separados por « Y », « E », «,» o «/», cada uno con nombre y apellido (dos palabras o más,
+ * solo letras), ninguno una empresa ni el cliente, sin «-» (no se sabe dónde corta) y el importe en partes iguales al
+ * céntimo. Si no, null: no se parte.
+ */
+export function trabajadoresDe(nombre: string, baseCent: number, cliente: string | null): string[] | null {
+  const s = nombre.replace(/\s+/g, ' ').trim()
+  if (!s || /-|–/.test(s)) return null
+  const partes = s.split(ENTRE_TRABAJADORES).map((p) => p.trim())
+  if (partes.length < 2 || !Number.isInteger(baseCent) || baseCent <= 0 || baseCent % partes.length !== 0) return null
+  for (const p of partes) {
+    const m = sinTildes(p).toUpperCase()
+    if (!/^[\p{L}' .]+$/u.test(p)) return null
+    const palabras = m.split(' ').filter((x) => x && !PALABRAS_DE_UNION.has(x))
+    if (palabras.length < 2 || palabras.some((x) => x.replace(/\./g, '').length < 2)) return null
+    if (DE_EMPRESA.test(m.replace(/\./g, ''))) return null
+    if (avisoDeTrabajador(p, cliente) !== null) return null
+  }
+  return partes.map(nombreNormal)
 }
 
 /** El texto de GoCardless sin el nombre del cliente, con mayúscula inicial (para lo que no tiene servicio conocido). */
@@ -173,8 +206,13 @@ export interface LineaFactura extends LineaParaNombrar { clave: string }
 export type AvisoDeLinea = 'sin_servicio' | 'sin_trabajador' | 'dos_trabajadores' | 'iguales'
 export interface FilaArmada {
   fila: FilaQbo
-  /** Las líneas mandadas que forman la fila (un grupo, una por trabajador), en su orden. */
+  /**
+   * Las líneas mandadas que forman la fila (un grupo, una por trabajador), en su orden. R22d · Una línea partida en N
+   * trabajadores sale N veces, una por cada uno (claves[i] es la línea de trabajadores[i]).
+   */
   claves: string[]
+  /** R22d · Las líneas partidas en varios trabajadores: clave → N. */
+  partidas?: Record<string, number>
   avisos: { clave: string; tipo: AvisoDeLinea; texto: string }[]
 }
 
@@ -198,6 +236,16 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
         grupos.set(k, g); filas.push(g)
       }
       const nombre = trabajadorDe(l.texto)
+      const partes = trabajadoresDe(nombre, l.baseCent, cliente)
+      if (partes) {
+        const precio = l.baseCent / partes.length
+        for (const p of partes) {
+          ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: p, cantidad: 1, precioCent: precio, importeCent: precio })
+          g.claves.push(l.clave)
+        }
+        g.partidas = { ...g.partidas, [l.clave]: partes.length }
+        continue
+      }
       ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: nombre || 'Sin nombre de trabajador', cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent })
       g.claves.push(l.clave)
       const a = avisoDeTrabajador(nombre, cliente)

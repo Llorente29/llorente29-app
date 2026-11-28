@@ -47,7 +47,7 @@ export interface PropsRevisarFacturas {
 }
 
 const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES')} ${x === 1 ? uno : varios}`
-const TIPOS: TipoAviso[] = ['sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'texto_largo', 'iva', 'importe', 'sin_anteriores']
+const TIPOS: TipoAviso[] = ['sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'iva', 'importe', 'sin_anteriores']
 const pct = (x: number) => `${x.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`
 const cuando = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 type FraseVista = { tono: 'bien' | 'mal' | 'trabajando'; texto: string }
@@ -263,11 +263,18 @@ function Revisor({ f }: { f: Borrador }) {
   for (const x of f.filas) {
     const t = `${x.fila.nombre}${x.fila.mes ? ` · ${x.fila.mes}` : ''}`
     if (x.fila.tipo === 'linea') comoSale.set(x.claves[0], t)
-    else { const ts = x.fila.trabajadores; x.claves.forEach((k, j) => comoSale.set(k, `${t} › ${ts[j]?.nombre ?? ''}`)) }
+    else {
+      // R22d · Una línea partida en N trabajadores: los N nombres, en el orden de la factura.
+      const ts = x.fila.trabajadores
+      const nombres = new Map<string, string[]>()
+      x.claves.forEach((k, j) => nombres.set(k, [...(nombres.get(k) ?? []), ts[j]?.nombre ?? '']))
+      for (const [k, ns] of nombres) comoSale.set(k, `${t} › ${ns.join(' · ')}`)
+    }
   }
+  const partidas = Object.assign({}, ...f.filas.map((x) => x.partidas ?? {})) as Record<string, number>
   const deLinea = (i: number) => f.avisos.filter((a) => a.linea === i)
   // En el orden de la factura.
-  const orden = f.filas.flatMap((x) => x.claves)
+  const orden = [...new Set(f.filas.flatMap((x) => x.claves))]
   const lineas = f.lineas.map((l, i) => ({ l, i })).sort((a, b) => orden.indexOf(a.l.gcCobroId) - orden.indexOf(b.l.gcCobroId))
   return (
     <>
@@ -287,7 +294,7 @@ function Revisor({ f }: { f: Borrador }) {
               <div className="r22-origen-nombre">{comoSale.get(l.gcCobroId) ?? l.texto}</div>
               <div className="r22-origen-dato" data-prueba="concepto">Concepto de Cegid {l.concepto.codigo}{l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''} · serie {f.serie}{l.ivaPct !== 21 ? ` · IVA ${pct(l.ivaPct)}` : ''}</div>
               <div className="r22-origen-dato">{ORIGEN(l.origen)}: <span className="r22-origen-texto" data-prueba="texto">{l.texto}</span></div>
-              {l.corte && <div className="r22-corte" data-prueba="corte">Más de 45 letras: <span className="r22-queda">{l.corte.titulo}</span><s className="r22-cortado">{l.corte.resto}</s></div>}
+              {partidas[l.gcCobroId] > 1 && <div className="r22-partida" data-prueba="partida">Partida en {partidas[l.gcCobroId]} trabajadores</div>}
             </li>
           ))}
         </ul>
