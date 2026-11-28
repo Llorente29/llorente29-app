@@ -68,9 +68,11 @@ export function FacturarMesPage() {
   // la que se abre la revisión desde Pendientes y el logo de la empresa (Ajustes) para la factura.
   const rv = useLeerConservando(listo ? () => leerRevisiones(empresa.id, mes) : null, `${empresa?.id}:${mes}:r22-revisiones`, `${empresa?.id}:${mes}`)
   const [revisarDesde, setRevisarDesde] = useState<string | null>(null)
-  const lg = useLeer(listo && revisando ? () => leerLogoEmpresa(accountId, empresa.id).then((logo) => ({ logo })) : null, `${accountId}:${empresa?.id}:r22-logo`)
+  // La clave lleva si se está revisando: useLeer solo vuelve a leer cuando cambia la clave, no cuando la lectura deja de
+  // ser null (sin esto, al abrir la revisión no leía nunca y la pantalla se quedaba cargando).
+  const lg = useLeer(listo && revisando ? () => leerLogoEmpresa(accountId, empresa.id).then((logo) => ({ logo })) : null, `${accountId}:${empresa?.id}:${revisando ? 'revisando' : 'no'}:r22-logo`)
   const anioAntes = Number(mes.slice(5, 7)) <= 3
-  const cgAntes = useLeer(listo && anioAntes && revisando ? () => leerGuardadoCegid(empresa.id, anio - 1) : null, `${empresa?.id}:${anio - 1}:r22-cegid-antes`)
+  const cgAntes = useLeer(listo && anioAntes && revisando ? () => leerGuardadoCegid(empresa.id, anio - 1) : null, `${empresa?.id}:${anio - 1}:${revisando ? 'revisando' : 'no'}:r22-cegid-antes`)
 
   // Lo de esta visita (aún no se guarda: ver arriba).
   const clave = `${empresa?.id}:${mes}`
