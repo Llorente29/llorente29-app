@@ -1,0 +1,29 @@
+[
+ {
+  "id": "862-1",
+  "pr": 862,
+  "fecha": "2026-11-28T17:45:35Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "en el paso 4, «Revisar las N facturas» enseña cada factura que hará Cegid con el modelo de factura de Sumied, cuadrada al céntimo con lo mandado.",
+  "ruta": null
+ },
+ {
+  "id": "862-2",
+  "pr": 862,
+  "fecha": "2026-11-28T17:45:35Z",
+  "producto": "sumied",
+  "apartado": "Para mirar",
+  "frase": "marca en ámbar los textos de más de 45 letras, el IVA distinto del 21 %, el importe distinto al de los meses anteriores y los clientes nuevos.",
+  "ruta": null
+ },
+ {
+  "id": "862-3",
+  "pr": 862,
+  "fecha": "2026-11-28T17:45:35Z",
+  "producto": "sumied",
+  "apartado": "Descargar para QBO",
+  "frase": "todas las facturas en un PDF (una por hoja) y en Excel.",
+  "ruta": null
+ }
+]
