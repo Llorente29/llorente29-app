@@ -1,0 +1,29 @@
+[
+ {
+  "id": "867-1",
+  "pr": 867,
+  "fecha": "2026-11-28T23:12:20Z",
+  "producto": "sumied",
+  "apartado": "Suplidos en las facturas de QBO",
+  "frase": "en cada línea, «Es suplido (sin IVA)». Se marca todo o una parte y qué es; la factura lo saca en una línea «Suplidos», sin IVA, y el total sigue siendo lo cobrado.",
+  "ruta": null
+ },
+ {
+  "id": "867-2",
+  "pr": 867,
+  "fecha": "2026-11-28T23:12:20Z",
+  "producto": "sumied",
+  "apartado": "Los totales de la factura",
+  "frase": "Base imponible, IVA 21 %, Suplidos y Total, como en Cegid.",
+  "ruta": null
+ },
+ {
+  "id": "867-3",
+  "pr": 867,
+  "fecha": "2026-11-28T23:12:20Z",
+  "producto": "sumied",
+  "apartado": "Para mirar",
+  "frase": "«Puede llevar suplidos» en los trámites de más de 300 € (otros trámites, constituciones, notaría) y en los cobros por banco o tarjeta que dicen «suplido».",
+  "ruta": null
+ }
+]
