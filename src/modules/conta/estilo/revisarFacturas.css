@@ -83,3 +83,44 @@
 .r22 [data-marca='si'] { background: var(--s-duda-fondo); box-shadow: inset 3px 0 0 var(--s-duda); }
 .r22-lineas tr[data-marca='si'] td:first-child { padding-left: 8px; }
 .r22-pie { margin-top: 40px; padding-top: 8px; border-top: 1px solid #EEF1F6; display: flex; justify-content: space-between; font-size: 10px; color: #6A7A92; }
+/* El logo de la empresa (Ajustes), a la altura del cuadrado del modelo (38 px) y con su forma, hasta 4 veces más ancho
+ * que alto: lo mismo que pinta el PDF (facturaSumiedPdf.ts). */
+.r22-logo-imagen { height: 38px; width: auto; max-width: 152px; object-fit: contain; display: block; }
+
+/* ── R22b · Revisar cada factura ────────────────────────────────────────────── */
+.r22-avance { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--s-borde-decorativo); }
+.r22-avance-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.r22-avance-fila strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.r22-avance[data-estado='error'] .r22-avance-fila strong { color: var(--s-falta); }
+.r22-avance[data-estado='bien'] .r22-avance-fila strong { color: var(--s-ok); }
+.r22-avance-barra { flex: 1 1 200px; height: 8px; border-radius: 99px; background: var(--s-borde-decorativo); overflow: hidden; }
+.r22-avance-barra > span { display: block; height: 100%; background: var(--s-accion); border-radius: 99px; transition: width 0.2s; }
+.r22-avance[data-estado='bien'] .r22-avance-barra > span { background: var(--s-ok); }
+.r22-avance-nota { margin: 0; font-size: 14px; color: var(--s-falta); line-height: 1.45; }
+.r22-todo-correcto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px;
+  background: var(--s-ok-fondo); color: var(--s-ok); font-size: 15px; font-weight: 600; }
+.r21-boton[data-tipo='bien'] { background: var(--s-ok); color: #fff; }
+.r21-boton[data-tipo='error'] { border: 1px solid var(--s-falta); background: var(--s-superficie); color: var(--s-falta); }
+.r22-revisar { margin: 14px auto 0; max-width: 720px; box-sizing: border-box; padding: 14px 16px; border-radius: 12px; background: var(--s-superficie);
+  border: 1px solid var(--s-borde-decorativo); display: flex; flex-direction: column; gap: 10px; }
+.r22-revisar[data-estado='bien'] { border-color: var(--s-ok); background: var(--s-ok-fondo); }
+.r22-revisar[data-estado='error'] { border-color: var(--s-falta); background: var(--s-falta-fondo); }
+.r22-revisar[data-estado='cambiada'] { border-color: var(--s-duda); background: var(--s-duda-fondo); }
+.r22-revisar-estado { font-size: 15px; line-height: 1.45; }
+.r22-revisar[data-estado='bien'] .r22-revisar-estado { color: var(--s-ok); }
+.r22-revisar[data-estado='error'] .r22-revisar-estado { color: var(--s-falta); }
+.r22-revisar[data-estado='cambiada'] .r22-revisar-estado { color: var(--s-duda); }
+.r22-revisar-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.r22-revisar-botones .r21-boton { min-width: 170px; }
+.r22-revisar kbd, .r22-teclas kbd { display: inline-block; min-width: 1.4em; margin-left: 6px; padding: 0 5px; border-radius: 5px; font: inherit; font-size: 12px; font-weight: 700;
+  text-align: center; border: 1px solid currentColor; opacity: 0.8; }
+.r22-teclas kbd { margin-left: 0; }
+.r22-revisar-error { display: flex; flex-direction: column; gap: 8px; }
+.r22-revisar-error label { font-size: 15px; font-weight: 600; }
+.r22-revisar-error textarea { font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid var(--s-borde-control); border-radius: 8px; background: var(--s-superficie);
+  color: var(--s-tinta); resize: vertical; }
+.r22-revisar > .r21-frase { margin: 0; }
+/* Las facturas con error, en Pendientes (FacturarMes.tsx). */
+.r21-con-error { margin-bottom: 14px; padding-bottom: 6px; }
+.r21-con-error h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: var(--s-falta); }
+.r21-con-error .r21-nota { margin: 0 0 6px; }

@@ -428,7 +428,7 @@ export async function datosSumied(accountId: string, f: FacturaGuardada): Promis
   })
 }
 /** El logo de Ajustes, para el PDF: PNG o JPEG tal cual; WebP (jsPDF no lo lee), pasado a PNG. Si no se puede, null (salen las iniciales). */
-async function logoParaPdf(ruta: string): Promise<{ base64: string; formato: 'PNG' | 'JPEG' } | null> {
+export async function logoParaPdf(ruta: string): Promise<{ base64: string; formato: 'PNG' | 'JPEG' } | null> {
   if (!supabase) return null
   const { data, error } = await supabase.storage.from('company-logos').download(ruta)
   if (error || !data) return null

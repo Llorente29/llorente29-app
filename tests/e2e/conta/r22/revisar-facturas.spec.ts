@@ -84,6 +84,8 @@ async function simular(page: Page, Q: string) {
     return objeto(r, { ok: false, error: 'La prueba no simula esto.' })
   })
   await page.route(/\/rest\/v1\/conta_factura_pendiente\?/, (r) => json(r, []))
+  // R22b · Lo revisado de cada factura: nada todavía (la prueba de los botones lo simula con su estado).
+  await page.route(/\/rest\/v1\/conta_factura_revision\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => ((r.request().headers()['accept'] ?? '').includes('vnd.pgrst.object')
     ? r.fulfill({ status: 406, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST116', message: 'Sin filas' }) }) : json(r, [])))
   await page.route(/\/rest\/v1\/rpc\/conta_factura_/, (r) => { pedidas.push({ accion: r.request().url() }); return objeto(r, { id: 'x', frase: 'Apuntado.' }) })
@@ -119,7 +121,7 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 4')
   const hoja = page.locator('[data-prueba="factura"]')
   await expect(hoja.locator('[data-prueba="cliente"]')).toHaveText('Construcciones Ficticias, S.A.')
-  await expect(hoja.locator('[data-prueba="marca-borrador"]')).toHaveText('Borrador: el número lo pone Cegid')
+  await expect(hoja.locator('[data-prueba="marca-borrador"]')).toHaveText('Borrador: el número se pone al emitir')
   await expect(hoja.locator('[data-prueba="total-factura"]')).toHaveText('121,00 €')
   await expect(hoja.locator('[data-prueba="base"]')).toHaveText('100,00 €')
   await expect(hoja.locator('[data-prueba="iva"]')).toHaveText('21,00 €')
@@ -191,3 +193,135 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
   expect(errores).toEqual([])
 })
+
+// ── R22b · «Está bien», «Hay un error» y «Todo correcto: QBO da el visto bueno», a 1366 y a 1920 ─────────────────────
+// Lo revisado y el visto bueno se simulan con su estado (lo que la base guardaría): así se ve que cada botón manda lo que
+// tiene que mandar y que la pantalla enseña lo que la base contesta. La base de verdad la prueba
+// supabase/staging/sql/20261128_r22b_revision_qbo_prueba.sql.
+async function simularRevision(page: Page) {
+  const guardadas = new Map<number, Fila>()
+  let visto: Fila | null = null
+  const llamadas: { que: string; cuerpo: Fila }[] = []
+  await page.route(/\/rest\/v1\/conta_factura_revision\?/, (r) => json(r, [...guardadas.values()]))
+  await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => {
+    if ((r.request().headers()['accept'] ?? '').includes('vnd.pgrst.object')) {
+      return visto ? objeto(r, visto) : r.fulfill({ status: 406, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST116', message: 'Sin filas' }) })
+    }
+    return json(r, visto ? [visto] : [])
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_revisar$/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    llamadas.push({ que: 'revisar', cuerpo: b })
+    guardadas.set(Number(b.p_cliente), { cliente: b.p_cliente, serie: b.p_serie, total: Number(b.p_total), estado: b.p_estado, frase: b.p_frase ?? null, quien: 'Persona de Prueba', at: '2026-11-28T10:15:00Z' })
+    return objeto(r, { id: `r${guardadas.size}`, frase: b.p_estado === 'bien' ? `Apuntado: la factura del cliente ${b.p_cliente} está bien.` : `Apuntado: la factura del cliente ${b.p_cliente} tiene un error. Sale en Pendientes.` })
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_revision_todo_correcto$/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    llamadas.push({ que: 'todo_correcto', cuerpo: b })
+    visto = { serie: '1', total: Number(b.p_total), facturas: b.p_facturas, quien: 'Persona de Prueba', at: '2026-11-28T10:20:00Z' }
+    return objeto(r, { id: 'v1', frase: 'QBO da el visto bueno a las 4 facturas. Apuntado: Cegid da 629,20 € en 4 facturas de la serie 1 de noviembre. Listado para QBO.' })
+  })
+  return { llamadas }
+}
+
+for (const ancho of [1366, 1920]) {
+  test(`«Está bien», «Hay un error» y «Todo correcto» a ${ancho}: cada botón, el teclado, el avance y Pendientes`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: ancho, height: ancho === 1366 ? 768 : 1080 })
+    const errores: string[] = []
+    page.on('pageerror', (e) => errores.push(e.message))
+    const s = await entrarComo(page, CUENTA_A.email)
+    const Q = await empresa(s)
+    const { pedidas } = await simular(page, Q)
+    const { llamadas } = await simularRevision(page)
+    await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+    await page.getByRole('button', { name: 'Revisar las 4 facturas' }).click()
+    const cual = page.locator('[data-prueba="cual"]')
+    const avance = page.locator('[data-prueba="avance-texto"]')
+    const estado = page.locator('[data-prueba="estado-factura"]')
+    const fraseRev = page.locator('[data-prueba="frase-revision"]')
+    const darVisto = page.locator('[data-prueba="dar-visto-bueno"]')
+    await expect(cual).toHaveText('Factura 1 de 4')
+    await expect(avance).toHaveText('Revisadas 0 de 4')
+    await expect(estado).toHaveText('Sin revisar.')
+    await expect(darVisto).toHaveCount(0)
+
+    // «Está bien» (el botón): la 101, y pasa a la siguiente sin revisar.
+    await page.locator('[data-prueba="esta-bien"]').click()
+    await expect(fraseRev).toHaveText('Construcciones Ficticias, S.A.: la factura del cliente 101 está bien.')
+    await expect(cual).toHaveText('Factura 2 de 4')
+    await expect(avance).toHaveText('Revisadas 1 de 4')
+    expect(llamadas[0]).toEqual({ que: 'revisar', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 101, p_total: '121.00', p_estado: 'bien', p_frase: null } })
+
+    // «Hay un error» (la tecla E) y Escape: se cierra sin guardar.
+    const caja = page.locator('[data-prueba="que-esta-mal"]')
+    await page.keyboard.press('e')
+    await expect(caja).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(caja).toHaveCount(0)
+    // «Hay un error» (el botón) sin frase: lo pide; «Cancelar»: se cierra.
+    await page.locator('[data-prueba="hay-un-error"]').click()
+    await page.locator('[data-prueba="guardar-error"]').click()
+    await expect(fraseRev).toHaveText('Escribe en una frase qué está mal.')
+    await page.locator('[data-prueba="cancelar-error"]').click()
+    await expect(caja).toHaveCount(0)
+    expect(llamadas).toHaveLength(1)
+    // Con frase: «Guardar el error».
+    await page.locator('[data-prueba="hay-un-error"]').click()
+    await caja.fill('El texto dice octubre y es noviembre.')
+    await foto(page, `hay-un-error-${ancho}`, false)
+    await page.locator('[data-prueba="guardar-error"]').click()
+    await expect(fraseRev).toHaveText('Talleres de Prueba, S.L.: la factura del cliente 102 tiene un error. Sale en Pendientes.')
+    await expect(estado).toContainText('Hay un error: «El texto dice octubre y es noviembre.»')
+    await expect(cual).toHaveText('Factura 2 de 4')
+    await expect(avance).toHaveText('Revisadas 2 de 4 · 1 con error')
+    await expect(page.locator('[data-prueba="hay-errores"]')).toBeVisible()
+    expect(llamadas[1].cuerpo).toMatchObject({ p_cliente: 102, p_total: '121.00', p_estado: 'error', p_frase: 'El texto dice octubre y es noviembre.' })
+
+    // El teclado: → a la 103, B (bien) y pasa a la 104, B otra vez; con un error, no hay «Todo correcto».
+    await page.keyboard.press('ArrowRight')
+    await expect(cual).toHaveText('Factura 3 de 4')
+    await page.keyboard.press('b')
+    await expect(cual).toHaveText('Factura 4 de 4')
+    await page.keyboard.press('B')
+    await expect(avance).toHaveText('Revisadas 4 de 4 · 1 con error')
+    await expect(estado).toContainText('Está bien.')
+    await expect(darVisto).toHaveCount(0)
+
+    // En Pendientes: la factura con error, y «Ver la factura» lleva a ella.
+    await page.locator('[data-prueba="volver"]').click()
+    await expect(page.locator('[data-prueba="pendientes"]')).toHaveText('Pendientes: 0 · 1 factura con error')
+    await page.locator('[data-prueba="pendientes"]').click()
+    const fila = page.locator('[data-prueba="factura-con-error"]')
+    await expect(fila).toHaveCount(1)
+    await expect(fila).toContainText('Talleres de Prueba, S.L. (102)')
+    await expect(fila).toContainText('121,00 €')
+    await expect(fila).toContainText('El texto dice octubre y es noviembre. (Persona de Prueba)')
+    await foto(page, `pendientes-con-error-${ancho}`, false)
+    await fila.locator('[data-prueba="ver-factura"]').click()
+    await expect(cual).toHaveText('Factura 2 de 4')
+    await expect(page.locator('[data-prueba="cliente"]')).toHaveText('Talleres de Prueba, S.L.')
+
+    // Corregido: «Está bien» y ya se puede dar el visto bueno.
+    await page.locator('[data-prueba="esta-bien"]').click()
+    await expect(avance).toHaveText('Revisadas 4 de 4')
+    await expect(page.locator('[data-prueba="hay-errores"]')).toHaveCount(0)
+    await expect(page.locator('[data-prueba="todo-correcto"]')).toContainText('Las 4 facturas están bien.')
+    await foto(page, `todo-correcto-${ancho}`, false)
+    await darVisto.click()
+    await expect(page.locator('[data-prueba="frase-visto-bueno"]')).toHaveText('QBO da el visto bueno a las 4 facturas. Apuntado: Cegid da 629,20 € en 4 facturas de la serie 1 de noviembre. Listado para QBO.')
+    expect(llamadas.at(-1)).toEqual({ que: 'todo_correcto', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_total: '629.20', p_facturas: 4 } })
+    await expect(page.locator('[data-prueba="todo-correcto"]')).toContainText('El visto bueno ya está dado: Persona de Prueba, el 28/11, 11:20.')
+
+    // El visto bueno es el del paso 4: al volver, «Facturar el mes» está en el paso 5.
+    await page.locator('[data-prueba="volver"]').click()
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 5 de 5')
+    await expect(page.locator('[data-prueba="pendientes"]')).toHaveText('Pendientes: 0')
+    // Ni Cegid ni las demás funciones: solo lo revisado y el visto bueno.
+    expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
+    expect(llamadas.map((x) => x.que)).toEqual(['revisar', 'revisar', 'revisar', 'revisar', 'revisar', 'todo_correcto'])
+    expect(errores).toEqual([])
+  })
+}
