@@ -186,14 +186,18 @@ export async function deshacerCegid(companyId: string, mes: string, cliente?: nu
 
 export interface IncidenciaMandada { gcCobroId: string; cliente: number; incidencia: number | null; estado: string; total: number; serie: string; serieFactura: string | null
   /** Respuesta 7 · El cobro del banco o con tarjeta del que sale (null: de GoCardless). */
-  origen?: string | null }
+  origen?: string | null
+  /** R22a · El concepto de Cegid, el texto (el de GoCardless) y la base, para enseñar la factura antes de generarla. */
+  concepto?: string | null
+  texto?: string | null
+  base?: number | null }
 /** Lo mandado a Cegid de un mes (conta_cegid_incidencia, la 2336). Sin la tabla, nada.
  *  R21j · Por páginas de 1000: con cada «Deshacer» el mes guarda las filas deshechas, y al pasar de 1000 filas
  *  la lectura de una sola vez cortaba lo mandado (28/11: 825 deshechas + 276 mandadas → «Mandar 97 cobros»). */
 export async function leerMandadoCegid(companyId: string, mes: string): Promise<IncidenciaMandada[]> {
   const filas: Fila[] = []
   for (let i = 0; ; i += 1000) {
-    const { data, error } = await tabla('conta_cegid_incidencia').select('gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave')
+    const { data, error } = await tabla('conta_cegid_incidencia').select('gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base')
       .eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999)
     if (error) return []
     const xs = (data ?? []) as Fila[]
@@ -201,7 +205,8 @@ export async function leerMandadoCegid(companyId: string, mes: string): Promise<
     if (xs.length < 1000) break
   }
   return filas.map((x) => ({ gcCobroId: String(x.gc_cobro_id), cliente: Number(x.cliente), incidencia: x.incidencia == null ? null : Number(x.incidencia), estado: String(x.estado), total: Number(x.total),
-    serie: String(x.serie ?? '1'), serieFactura: str(x.serie_factura), origen: str(x.origen_clave) }))
+    serie: String(x.serie ?? '1'), serieFactura: str(x.serie_factura), origen: str(x.origen_clave),
+    concepto: str(x.concepto), texto: x.texto == null ? null : String(x.texto), base: x.base == null ? null : Number(x.base) }))
 }
 
 /** Q10 · respuesta 4 · Las incidencias del mes que hay en Cegid (las de Sumied y las de cualquiera), para el cuadre. Solo lee. */
