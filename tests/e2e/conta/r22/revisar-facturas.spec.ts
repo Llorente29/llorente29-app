@@ -93,7 +93,9 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
     return json(r, t === 'conta_cegid_cliente' ? clientesCegid : t === 'conta_cegid_concepto' ? conceptosCegid : t === 'conta_cegid_factura' ? facturas : [])
   })
   const TABLAS: Record<string, unknown[]> = { conta_gc_cobro: cobros, conta_gc_suscripcion: suscripciones, conta_gc_mandato: mandatos, conta_gc_enlace: enlaces, party: fichas, customer_fiscal: [],
-    company_account_link: enlaces430, conta_cobro_cliente: [], conta_gc_cliente: [], conta_cegid_concepto_elegido: [] }
+    company_account_link: enlaces430,
+    // R22f · El código de Cegid de la ficha de la 106 (conta_cobro_cliente.codigo_cliente): de ahí salen sus trabajadores.
+    conta_cobro_cliente: dos ? [{ party_id: 'p106', gc_cliente_id: 'CU9', codigo_cliente: 106 }] : [], conta_gc_cliente: [], conta_cegid_concepto_elegido: [] }
   await page.route(/\/rest\/v1\/(conta_gc_cobro|conta_gc_suscripcion|conta_gc_mandato|conta_gc_enlace|party|customer_fiscal|company_account_link|conta_cobro_cliente|conta_gc_cliente|conta_cegid_concepto_elegido)\?/, (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     const t = /\/rest\/v1\/([a-z_]+)\?/.exec(r.request().url())![1]
