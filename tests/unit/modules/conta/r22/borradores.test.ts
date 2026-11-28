@@ -1,7 +1,7 @@
 // tests/unit/modules/conta/r22/borradores.test.ts
 //
 // R22a · Las facturas borrador desde lo mandado a Cegid: una por cliente y serie, al céntimo con lo mandado (si no, no
-// se pinta y se dice por qué), cada regla de «Para mirar», el corte a 45 letras, el buscador y el filtro, el Excel y el
+// se pinta y se dice por qué), cada regla de «Para mirar» (R22d: ya sin el corte a 45 letras), el buscador y el filtro, el Excel y el
 // PDF con todas (una por hoja, «Página 1 de 1» cada una; R22c: con el modelo de la factura de QBO). Datos inventados (T11).
 // Contra la población real: el 28/11 se midió en producción la misma cuenta con SQL (las 276 líneas de la serie 1 de
 // QBO de noviembre): 187 facturas, 21.094,59 €, las 187 cuadran con el IVA sobre la suma de las bases, 17 textos de
@@ -10,9 +10,8 @@
 import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
 import { comprobarFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
-import { armarRevision, corteCegid, filasExcel, filtrarBorradores, LARGO_TITULO_CEGID, tresMesesAntes, type EntradaRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/borradores'
+import { armarRevision, filasExcel, filtrarBorradores, tresMesesAntes, type EntradaRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/borradores'
 import { datosBorrador, pdfDeTodas } from '@/modules/conta/gestoria/r22/pdf'
-import { cuerpoIncidencia, type LineaIncidencia } from '../../../../../supabase/functions/_shared/cegidMandar'
 
 const MES = '2026-11'
 let n = 0
@@ -65,18 +64,29 @@ describe('R22a · armar las facturas desde lo mandado', () => {
 })
 
 describe('R22a · «Para mirar»', () => {
-  it('el corte a 45 letras: lo mismo que manda Sumied de título a Cegid', () => {
+  it('R22d · un texto de más de 45 letras ya no va a «Para mirar»: la factura la emite Sumied, no corta Cegid', () => {
     const texto = 'GESTION LABORAL Y FISCAL MENSUAL DE LA EMPRESA DE PRUEBA'
-    const c = corteCegid(texto)!
-    const linea = { texto, concepto: { codigo: '0039' }, baseCent: 100, totalCent: 121, gcId: 'PM1', fecha: '2026-11-03' } as unknown as LineaIncidencia
-    expect(c.titulo).toBe(cuerpoIncidencia(101, linea, MES).titulo)
-    expect(c.titulo.length).toBe(LARGO_TITULO_CEGID)
-    expect(c.titulo + c.resto).toBe(texto)
-    expect(corteCegid('X'.repeat(45))).toBeNull()
-    expect(corteCegid('X'.repeat(46))).toEqual({ titulo: 'X'.repeat(45), resto: 'X' })
     const r = armarRevision(entrada([l(101, 100, 121, { texto })]))
-    expect(r.avisos).toEqual([{ tipo: 'texto_largo', factura: '1|101', linea: 0, texto: `El texto tiene 56 letras: Cegid deja de título «${c.titulo}» y corta «${c.resto}».` }])
-    expect(r.facturas[0].lineas[0].corte).toEqual(c)
+    expect(r.avisos).toEqual([])
+    expect(r.facturas[0].lineas[0]).not.toHaveProperty('corte')
+    expect(r.facturas[0].lineas[0].texto).toBe(texto)
+  })
+  it('R22d · la laboral con dos trabajadores en partes iguales: se parte y la base y el total no cambian al céntimo', () => {
+    const conceptos = [{ codigo: '0039', descripcion: 'Gestión', porIva: 21, conRetencion: false }, { codigo: '0008', descripcion: 'GESTION LABORAL', porIva: 21, conRetencion: false }]
+    const mandado = [l(101, 100, 121), l(101, 40, 48.4, { concepto: '0008', texto: 'GESTION LABORAL TRABAJADOR UNO Y TRABAJADORA DOS OCTUBRE' }),
+      l(102, 40, 48.4, { concepto: '0008', texto: 'GESTION LABORAL TRABAJADOR UNO-TRABAJADORA DOS' })]
+    const sinPartir = armarRevision(entrada(mandado.map((x) => ({ ...x, concepto: x.concepto === '0008' ? '0039' : x.concepto })), { conceptos }))
+    const r = armarRevision(entrada(mandado, { conceptos }))
+    expect(r.facturas.map((f) => [f.baseCent, f.ivaCent, f.totalCent])).toEqual(sinPartir.facturas.map((f) => [f.baseCent, f.ivaCent, f.totalCent]))
+    expect(r.facturas.map((f) => f.totalCent)).toEqual([16940, 4840])
+    const g = r.facturas[0].filas.find((x) => x.fila.tipo === 'grupo')!
+    expect(g.fila.tipo === 'grupo' && g.fila.trabajadores).toEqual([
+      { nombre: 'Trabajador Uno', cantidad: 1, precioCent: 2000, importeCent: 2000 }, { nombre: 'Trabajadora Dos', cantidad: 1, precioCent: 2000, importeCent: 2000 }])
+    expect(g.partidas).toEqual({ [mandado[1].gcCobroId]: 2 })
+    // La línea de GoCardless sigue entera (una), para el panel del revisor.
+    expect(r.facturas[0].lineas.map((x) => x.texto)).toEqual(['GESTION MENSUAL', 'GESTION LABORAL TRABAJADOR UNO Y TRABAJADORA DOS OCTUBRE'])
+    // Con «-» no se parte: a «Para mirar», como antes.
+    expect(r.avisos.filter((a) => a.tipo === 'dos_trabajadores').map((a) => a.factura)).toEqual(['1|102'])
   })
   it('IVA distinto del 21 % o con retención', () => {
     const conceptos = [{ codigo: '0039', descripcion: 'Gestión', porIva: 21, conRetencion: false }, { codigo: '0010', descripcion: 'Reducido', porIva: 10, conRetencion: false },
@@ -112,7 +122,7 @@ describe('R22a · «Para mirar»', () => {
 })
 
 describe('R22a · buscar, filtrar y bajar', () => {
-  const r = armarRevision(entrada([l(101, 100, 121), l(102, 100, 121, { texto: 'X'.repeat(50) }), l(103, 100, 121)]))
+  const r = armarRevision(entrada([l(101, 100, 121), l(102, 100, 121, { concepto: '0099' }), l(103, 100, 121)]))
   it('el buscador (nombre sin tildes, código o NIF) y «Solo lo que hay que mirar»', () => {
     expect(filtrarBorradores(r.facturas, 'talleres', false).map((f) => f.cliente.codigo)).toEqual([102])
     expect(filtrarBorradores(r.facturas, '103', false).map((f) => f.cliente.codigo)).toEqual([103])

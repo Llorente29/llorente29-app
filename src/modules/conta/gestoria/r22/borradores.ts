@@ -11,20 +11,19 @@
 //   · el total, base + IVA, tiene que ser al céntimo la suma de los totales mandados. Si no, esa factura NO se pinta y
 //     se dice por qué (la misma regla que el modelo: comprobarFacturaSumied).
 //
-// «Para mirar»: los textos de más de 45 letras (Cegid corta el título a 45: cuerpoIncidencia, titulo), el IVA distinto
-// del 21 % o un concepto de Cegid con retención, el importe distinto del de los tres meses anteriores del cliente (las
+// «Para mirar»: el IVA distinto del 21 % o un concepto de Cegid con retención, el importe distinto del de los tres meses anteriores del cliente (las
 // facturas de Cegid, conta_cegid_factura) y los clientes sin facturas en esos tres meses.
 // R22c · Cada factura lleva además sus filas como la maqueta aprobada (lineas.ts: el nombre del servicio con su mes y la
 // gestión laboral por trabajador), el día del cobro («Pagado el …») y la cuenta del mandato (el IBAN oculto). Lo que
 // necesita una persona (sin servicio conocido, laboral sin trabajador, dos trabajadores en una línea, dos líneas
 // iguales) va a «Para mirar».
+// R22d · Ya no está «Texto de más de 45 letras»: era porque Cegid cortaba el título a 45, y ahora la factura la emite
+// Sumied (R23) con el nombre de cada servicio (lineas.ts), no con el texto de GoCardless.
 // Lo prueba tests/unit/modules/conta/r22/borradores.test.ts.
 
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas'
 
-/** Cegid corta el título de la línea a 45 letras (cuerpoIncidencia: `titulo: l.texto.slice(0, 45)`). */
-export const LARGO_TITULO_CEGID = 45
 const IVA_GENERAL = 21
 const VIVAS = ['mandando', 'mandada', 'facturada']
 
@@ -50,9 +49,8 @@ export interface ClienteCegid { codigo: number; nombre: string | null; nif: stri
 export interface ConceptoCegid { codigo: string; descripcion: string | null; porIva: number | null; conRetencion: boolean | null }
 export interface FacturaAnterior { serie: string; cliente: number | null; /** AAAAMMDD, como la da Cegid. */ fecha: number | null; total: number | null }
 
-export type TipoAviso = 'texto_largo' | 'iva' | 'importe' | 'sin_anteriores' | AvisoDeLinea
+export type TipoAviso = 'iva' | 'importe' | 'sin_anteriores' | AvisoDeLinea
 export const TITULO_AVISO: Record<TipoAviso, string> = {
-  texto_largo: 'Texto de más de 45 letras',
   iva: 'IVA distinto del 21 % o con retención',
   importe: 'Importe distinto al de los meses anteriores',
   sin_anteriores: 'Sin facturas anteriores',
@@ -79,8 +77,6 @@ export interface LineaBorrador {
   baseCent: number
   ivaPct: number
   totalCent: number
-  /** Si pasa de 45 letras: lo que Cegid deja de título y lo que corta. */
-  corte: { titulo: string; resto: string } | null
   /** R22c · De dónde viene el cobro (null: GoCardless; «mov:…»: el banco; «tpv:…»: con tarjeta), para el revisor. */
   origen: string | null
 }
@@ -131,11 +127,6 @@ export function tresMesesAntes(mes: string): string[] {
     const t = a * 12 + (m - 1) - k
     return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
   })
-}
-
-/** Lo que hace Cegid con un texto largo: el título se queda en 45 letras. */
-export function corteCegid(texto: string): { titulo: string; resto: string } | null {
-  return texto.length > LARGO_TITULO_CEGID ? { titulo: texto.slice(0, LARGO_TITULO_CEGID), resto: texto.slice(LARGO_TITULO_CEGID) } : null
 }
 
 /** El IVA de una línea: el 21 % si da su total; si no, el de su concepto si lo da; si no, null (no cuadra). */
@@ -202,7 +193,7 @@ export function armarRevision(e: EntradaRevision): Revision {
       const con = conceptos.get(l.concepto.trim())
       const pct = ivaDeLinea(b, t, con?.porIva ?? null)
       if (pct == null) { mal = `Una línea tiene una base de ${euros(b)} y un total de ${euros(t)}: no sale con ningún IVA de los que usa (${IVA_GENERAL} %${con?.porIva != null && con.porIva !== IVA_GENERAL ? ` o ${con.porIva} %` : ''}).`; break }
-      lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: pct, totalCent: t, corte: corteCegid(l.texto), origen: l.origen })
+      lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: pct, totalCent: t, origen: l.origen })
     }
     if (mal) { no(mal); continue }
 
@@ -228,7 +219,6 @@ export function armarRevision(e: EntradaRevision): Revision {
     const anteriores = meses.filter((m) => previo?.has(m)).map((m) => ({ mes: m, totalCent: previo!.get(m)! }))
     const avisos: Aviso[] = []
     lineas.forEach((l, i) => {
-      if (l.corte) avisos.push({ tipo: 'texto_largo', factura: clave, linea: i, texto: `El texto tiene ${l.texto.length} letras: Cegid deja de título «${l.corte.titulo}» y corta «${l.corte.resto}».` })
       const con = conceptos.get(l.concepto.codigo)
       if (l.ivaPct !== IVA_GENERAL) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `Esta línea va con el IVA del ${l.ivaPct} %, no del 21 %.` })
       else if (con?.porIva != null && con.porIva !== IVA_GENERAL) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `El concepto ${l.concepto.codigo} tiene en Cegid el IVA del ${con.porIva} %, y lo mandado va al 21 %.` })
