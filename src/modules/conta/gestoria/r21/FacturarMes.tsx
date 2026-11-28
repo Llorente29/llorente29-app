@@ -61,6 +61,9 @@ export interface PropsFacturarMes {
   sinCobros?: string | null
   /** R22a · Paso 4: «Revisar las N facturas» (cómo quedarán, con el modelo de Sumied). Sin él, no sale el botón. */
   revisar?: { facturas: number; alAbrir: () => void } | null
+  /** R22b · Las facturas marcadas con «Hay un error» en la revisión: salen en Pendientes, con «Ver la factura». */
+  conError?: readonly { clave: string; cliente: string; importeCent: number; frase: string; quien: string | null }[]
+  alVerFactura?: (clave: string) => void
 }
 
 const TITULOS = ['Preparar el mes', 'Resolver lo pendiente', 'Mandar a Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Generar las facturas']
@@ -154,6 +157,7 @@ export function FacturarMes(p: PropsFacturarMes) {
     .map((g) => ({ ...g, casos: [...g.casos].sort((a, b) => b.importeCent - a.importeCent) }))
     .sort((a, b) => (b.porResolver > 0 ? 1 : 0) - (a.porResolver > 0 ? 1 : 0) || b.totalCent - a.totalCent)
   const totalPendientes = p.pendientes.reduce((t, x) => t + x.importeCent, 0)
+  const conError = p.conError ?? []
   // R21h · Lo de «Pendientes» de este mes que aún no está en lo cobrado (pagos con tarjeta sin abono del banco): se dice
   // en la fila del cuadre, para que «Pendientes: N · X €» y la fila no parezcan dos cifras que no cuadran.
   const sinAbonoCent = Math.max(0, p.pendientes.filter((x) => x.mes.slice(0, 7) === p.mes).reduce((t, x) => t + x.importeCent, 0) - p.cuadre.pendientesCent)
@@ -282,7 +286,7 @@ export function FacturarMes(p: PropsFacturarMes) {
     <div className="r21" data-pantalla="facturar-mes">
       <div className="r21-arriba">
         <span>Clientes › Facturar el mes · {p.empresa}</span>
-        <button type="button" className="r21-pendientes" data-prueba="pendientes" aria-expanded={verPendientes} onClick={() => setVerPendientes((x) => !x)}>Pendientes: {p.pendientes.length}{p.pendientes.length ? ` · ${euros(totalPendientes)}` : ''}</button>
+        <button type="button" className="r21-pendientes" data-prueba="pendientes" aria-expanded={verPendientes} onClick={() => setVerPendientes((x) => !x)}>Pendientes: {p.pendientes.length}{p.pendientes.length ? ` · ${euros(totalPendientes)}` : ''}{conError.length ? ` · ${n(conError.length, 'factura con error', 'facturas con error')}` : ''}</button>
       </div>
       {verPendientes && (
         <div className="r21-lista-pendientes" data-prueba="lista-pendientes">
@@ -290,7 +294,22 @@ export function FacturarMes(p: PropsFacturarMes) {
             <h2>Pendientes</h2>
             {p.pendientes.length > 0 && <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-pendientes" onClick={bajarPendientes}>Descargar en Excel para QBO</button>}
           </div>
-          {p.pendientes.length === 0 ? <p className="r21-nota">No hay nada pendiente.</p> : (
+          {conError.length > 0 && (
+            <div className="r21-con-error" data-prueba="facturas-con-error">
+              <h3>Facturas con error ({conError.length})</h3>
+              <p className="r21-nota">Marcadas en «Revisar las facturas». Hasta corregirlas, QBO no puede dar el visto bueno.</p>
+              <table>
+                <thead><tr><th>Cliente</th><th className="r21-num">Importe</th><th>Qué está mal</th><th /></tr></thead>
+                <tbody>
+                  {conError.map((x) => (
+                    <tr key={x.clave} data-prueba="factura-con-error"><td>{x.cliente}</td><td className="r21-num">{euros(x.importeCent)}</td><td>{x.frase}{x.quien ? ` (${x.quien})` : ''}</td>
+                      <td>{p.alVerFactura && <button type="button" className="r21-accion" data-prueba="ver-factura" onClick={() => { setVerPendientes(false); p.alVerFactura!(x.clave) }}>Ver la factura</button>}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {p.pendientes.length === 0 ? <p className="r21-nota">{conError.length ? 'No hay ningún cobro pendiente.' : 'No hay nada pendiente.'}</p> : (
             <table>
               <thead><tr><th>Mes</th><th>Cliente</th><th className="r21-num">Importe</th><th>Motivo</th><th /></tr></thead>
               <tbody>

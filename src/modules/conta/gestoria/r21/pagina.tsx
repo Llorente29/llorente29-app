@@ -14,7 +14,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaFacturarMes } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { useLeer } from '@/modules/conta/libros/contexto'
+import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { atarFichaCegid, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid } from '@/modules/conta/services/cegidService'
@@ -33,6 +33,7 @@ import { emisorQ10 } from '../q10/pdf'
 import { armarRevision, COLUMNAS_EXCEL, filasExcel } from '../r22/borradores'
 import { bajarBytes, datosBorrador, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
+import { leerLogoEmpresa, leerRevisiones, revisarFactura, todoCorrecto } from '../r22/datos'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
@@ -63,6 +64,11 @@ export function FacturarMesPage() {
   const pv = useLeer(listo ? () => leerPrevistoGc(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-previsto`)
   // R22a · «Revisar las N facturas» del paso 4. De enero a marzo, los tres meses de antes son también del año anterior.
   const [revisando, setRevisando] = useState<string | null>(null)
+  // R22b · Lo revisado de cada factura (también fuera de la revisión: los errores salen en Pendientes), la factura con
+  // la que se abre la revisión desde Pendientes y el logo de la empresa (Ajustes) para la factura.
+  const rv = useLeerConservando(listo ? () => leerRevisiones(empresa.id, mes) : null, `${empresa?.id}:${mes}:r22-revisiones`, `${empresa?.id}:${mes}`)
+  const [revisarDesde, setRevisarDesde] = useState<string | null>(null)
+  const lg = useLeer(listo && revisando ? () => leerLogoEmpresa(accountId, empresa.id).then((logo) => ({ logo })) : null, `${accountId}:${empresa?.id}:r22-logo`)
   const anioAntes = Number(mes.slice(5, 7)) <= 3
   const cgAntes = useLeer(listo && anioAntes && revisando ? () => leerGuardadoCegid(empresa.id, anio - 1) : null, `${empresa?.id}:${anio - 1}:r22-cegid-antes`)
 
@@ -195,8 +201,8 @@ export function FacturarMesPage() {
     })()
   }, [todo, empresa, recargarPendientes])
 
-  const error = d.error ?? cg.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error
-  if (error) return <ErrorConReintento mensaje={`No se ha podido leer lo del mes: ${error}`} reintentar={() => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); vbL.recargar() }} />
+  const error = d.error ?? cg.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error ?? rv.error
+  if (error) return <ErrorConReintento mensaje={`No se ha podido leer lo del mes: ${error}`} reintentar={() => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); vbL.recargar(); rv.recargar() }} />
   // R21i · Una persona física (factura con retención, como Anny Zerpa) aún no se factura desde aquí: sus conceptos de Cegid
   // y la base con retención no están configurados (encargo Q11). Se dice, en vez de enseñar propuestas que no le valen.
   if (empresa && d.datos && retieneQ10(d.datos.empresa.tax_id)) return (
@@ -220,12 +226,22 @@ export function FacturarMesPage() {
     const revision = armarRevision({ mes, serie: '1',
       mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null })),
       clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])] })
-    const emisor = emisorQ10(d.datos!.empresa)
+    // R22b · El logo de Ajustes; si no se puede leer, las iniciales (la factura se revisa igual).
+    if (!lg.datos && !lg.error) return <TarjetaCargando />
+    const emisor = emisorQ10(d.datos!.empresa, lg.datos?.logo ?? null)
     const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
     return (
       <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision}
         paso4={{ totalCent: todo.paso4.serie1.totalCent, facturas: todo.paso4.serie1.facturas }}
-        alVolver={() => setRevisando(null)}
+        alVolver={() => { setRevisando(null); setRevisarDesde(null) }}
+        revisiones={rv.datos ?? new Map()} vistoBueno={vbL.datos ? { quien: vbL.datos.quien, at: vbL.datos.at } : null} inicial={revisarDesde}
+        alRevisar={async (f, estado, texto) => { const dicho = await revisarFactura(empresa.id, mes, f.serie, f.cliente.codigo, f.totalCent, estado, texto); rv.recargar(); return dicho }}
+        alTodoCorrecto={async () => {
+          // El mismo visto bueno del paso 4 (conta_factura_visto_bueno), con el total y las facturas del paso 4.
+          const dicho = await todoCorrecto(empresa.id, mes, '1', todo.paso4!.serie1.totalCent, todo.paso4!.serie1.facturas)
+          frase('vb', { estado: 'bien', frase: dicho }); vbL.recargar()
+          return dicho
+        }}
         alBajarPdf={async () => {
           // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
           await new Promise((r) => setTimeout(r, 30))
@@ -395,6 +411,10 @@ export function FacturarMesPage() {
         // R21h · El motivo, con las palabras de hoy de su tarjeta (sin el texto técnico que se guardó) y sin repetir «Quedó fuera…».
         motivo: [todo.casos.find((c) => c.clave === p.clave)?.frase ?? p.motivo, todo.casos.find((c) => c.clave === p.clave)?.falta ?? '']
           .join(' ').replace(/\s*Quedó fuera de lo mandado a Cegid\.?/g, '').trim() }))}
+      conError={[...(rv.datos?.values() ?? [])].filter((x) => x.estado === 'error').map((x) => ({ clave: `${x.serie}|${x.cliente}`,
+        cliente: `${cg.datos?.clientes.find((c) => c.codigo === x.cliente)?.nombre ?? `Cliente ${x.cliente} de Cegid`} (${x.cliente})`, importeCent: x.totalCent,
+        frase: x.frase ?? '', quien: x.quien }))}
+      alVerFactura={(k) => { setRevisarDesde(k); setRevisando(clave); window.scrollTo({ top: 0 }) }}
       alResolverPendiente={(k) => setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)} />
   )
 }

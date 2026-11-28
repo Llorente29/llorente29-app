@@ -22,7 +22,8 @@ const revision = armarRevision({ mes: MES, serie: '1', mandado: [l('PM1', 101, 1
 const nada = () => undefined
 const props = (x: Partial<PropsRevisarFacturas> = {}): PropsRevisarFacturas => ({
   empresa: 'Gestoría de Prueba, S.L.', mes: MES, emisor: { nombre: 'Gestoría de Prueba, S.L.', nif: 'B00000001', lineas: ['Calle Ejemplo 1 · 28000 Madrid'] },
-  revision, paso4: { totalCent: 30250, facturas: 2 }, alVolver: nada, alBajarPdf: async () => '', alBajarExcel: () => '', ...x })
+  revision, paso4: { totalCent: 30250, facturas: 2 }, alVolver: nada, alBajarPdf: async () => '', alBajarExcel: () => '',
+  revisiones: new Map(), alRevisar: async () => '', alTodoCorrecto: async () => '', ...x })
 
 describe('R22a · la revisión de las facturas', () => {
   it('arriba el total y las facturas del paso 4, «Para mirar (N)» y las descargas; la primera factura con el modelo de Sumied', () => {
@@ -35,7 +36,7 @@ describe('R22a · la revisión de las facturas', () => {
     expect(h).toContain('Descargar para QBO (PDF)')
     expect(h).toContain('Excel')
     expect(h).toContain('Factura 1 de 2')
-    expect(h).toContain('Borrador: el número lo pone Cegid')
+    expect(h).toContain('Borrador: el número se pone al emitir')
     expect(h).toContain('Construcciones Ficticias, S.A.')
     expect(h).toContain('NIF A00000000 · Código cliente 101')
     expect(h).toContain('Concepto de Cegid 0039 · Gestión')

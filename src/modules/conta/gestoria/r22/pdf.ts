@@ -14,7 +14,7 @@ import { facturaSumiedPdf, type DatosFacturaSumied } from '../../../../../supaba
 import { mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { Borrador } from './borradores'
 
-export const MARCA_BORRADOR = 'Borrador: el número lo pone Cegid'
+export const MARCA_BORRADOR = 'Borrador: el número se pone al emitir'
 
 /** El último día del mes (AAAA-MM-DD): el modelo pide una fecha; la de verdad la pone Cegid al generar. */
 export const finDeMes = (mes: string) => {
