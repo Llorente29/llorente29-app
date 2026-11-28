@@ -91,6 +91,7 @@ for (const tam of TAMANOS) {
     await expect(caja).toContainText('serie 1, la 2026/1/2750; serie 2, la 2026/2/37')
     expect(estado.encendido).toBe(true)
     await expect(tabla.getByRole('row', { name: /^1 / })).toContainText('Lista')
+    await caja.scrollIntoViewIfNeeded()
     await page.screenshot({ path: `${DIR}/encendido-${tam.width}.png` })
 
     // 3 · Cegid por delante en la serie 1: en ámbar, y no se emite.
