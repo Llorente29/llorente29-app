@@ -29,6 +29,11 @@ import { armarCasos, CONCEPTOS, explicarDiferencia, mesesDelSelector, type Accio
 import { retieneQ10 } from '../q10/serie'
 import { darVistoBueno, dejarParaDespues, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
+import { emisorQ10 } from '../q10/pdf'
+import { armarRevision, COLUMNAS_EXCEL, filasExcel } from '../r22/borradores'
+import { bajarBytes, datosBorrador, pdfDeTodas } from '../r22/pdf'
+import { RevisarFacturas } from '../r22/RevisarFacturas'
+import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
 const hora = () => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }).format(new Date())
@@ -56,6 +61,10 @@ export function FacturarMesPage() {
   const vbL = useLeer(listo ? () => leerVistoBueno(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-visto-bueno`)
   // R21e · Lo que GoCardless tiene previsto cobrar en el mes, para el mes que aún no tiene cobros.
   const pv = useLeer(listo ? () => leerPrevistoGc(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-previsto`)
+  // R22a · «Revisar las N facturas» del paso 4. De enero a marzo, los tres meses de antes son también del año anterior.
+  const [revisando, setRevisando] = useState<string | null>(null)
+  const anioAntes = Number(mes.slice(5, 7)) <= 3
+  const cgAntes = useLeer(listo && anioAntes && revisando ? () => leerGuardadoCegid(empresa.id, anio - 1) : null, `${empresa?.id}:${anio - 1}:r22-cegid-antes`)
 
   // Lo de esta visita (aún no se guarda: ver arriba).
   const clave = `${empresa?.id}:${mes}`
@@ -204,6 +213,34 @@ export function FacturarMesPage() {
   if (!empresa || !todo || !plan || !pd.datos || !rs.datos) return <TarjetaCargando />
 
   const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar() }
+
+  // R22a · La revisión de las facturas del paso 4 (serie 1), con el modelo de Sumied. Solo lee: no manda nada a Cegid.
+  if (revisando === clave && todo.paso4 && cg.datos && md.datos) {
+    if (anioAntes && !cgAntes.datos && !cgAntes.error) return <TarjetaCargando />
+    const revision = armarRevision({ mes, serie: '1',
+      mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null })),
+      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])] })
+    const emisor = emisorQ10(d.datos!.empresa)
+    const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
+    return (
+      <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision}
+        paso4={{ totalCent: todo.paso4.serie1.totalCent, facturas: todo.paso4.serie1.facturas }}
+        alVolver={() => setRevisando(null)}
+        alBajarPdf={async () => {
+          // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
+          await new Promise((r) => setTimeout(r, 30))
+          const bytes = pdfDeTodas(revision.facturas.map((f) => datosBorrador(f, mes, emisor)))
+          bajarBytes(bytes, `${nombreFichero}.pdf`)
+          return `Bajado: ${nombreFichero}.pdf, con ${revision.facturas.length} ${revision.facturas.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}.`
+        }}
+        alBajarExcel={() => {
+          const filas = filasExcel(revision.facturas)
+          const f = exportarTabla('xlsx', { nombre: nombreFichero, titulo: 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
+            columnas: COLUMNAS_EXCEL.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Total'].includes(t) })), filas })
+          return f ? `Bajado: ${f}, ${filas.length} líneas de ${revision.facturas.length} facturas.` : 'No había nada que bajar.'
+        }} />
+    )
+  }
   const resolver = (c: CasoVista, f: string) => setResueltos((r) => ({ clave, casos: new Map(r.clave === clave ? r.casos : []).set(c.clave, { caso: { ...c, resuelto: true, hecho: f, acciones: [] }, frase: f }) }))
   // «Dejar para después» se guarda (conta_factura_dejar, la 1826) con el mes que se está facturando.
   const dejar = (c: { clave: string; tipo: CasoVista['tipo']; cliente: string | null; importeCent: number }, motivo: string) =>
@@ -337,6 +374,7 @@ export function FacturarMesPage() {
   return (
     <FacturarMes empresa={empresa.nombre} mes={mes} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
       sinCobros={sinCobros}
+      revisar={todo.paso4 ? { facturas: todo.paso4.serie1.facturas, alAbrir: () => { setRevisando(clave); window.scrollTo({ top: 0 }) } } : null}
       pasos={todo.pasos} preparar={{ frase: fraseDe('preparar'), alPulsar: () => void preparar() }}
       casos={casosVista} ocupado={ocupado} frases={Object.fromEntries(Object.entries(frases).filter(([k]) => k.startsWith(`${clave}|`)).map(([k, v]) => [k.slice(clave.length + 1), v]))}
       conceptos={CONCEPTOS} alAccion={(k, a, x) => void alAccion(k, a, x)}

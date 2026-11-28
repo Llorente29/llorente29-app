@@ -1,0 +1,85 @@
+/* src/modules/conta/estilo/revisarFacturas.css
+ *
+ * R22a · «Revisar las N facturas» del paso 4 de «Facturar el mes». La columna y los botones, los de R21 (facturarMes.css).
+ * La factura, el modelo de Sumied (_shared/facturaSumiedPdf.ts) en HTML con sus medidas de la maqueta: hoja de 720 px,
+ * márgenes de 54 px, Space Grotesk en los títulos e Inter en el texto, y sus colores (tinta #0F1B2D, apoyo #4A5B74,
+ * texto #33445E, tenue #6A7A92, noche #0E2240, tarjeta #F6F8FB, rayas #EEF1F6 y #DCE2EB). Lo que hay que mirar, en
+ * ámbar (--s-duda).
+ */
+.r22 { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; box-sizing: border-box; color: var(--s-tinta); }
+.r22-volver { font: inherit; font-size: 14px; font-weight: 600; color: var(--s-accion); background: none; border: 0; padding: 0; cursor: pointer; }
+.r22-titulo { margin-top: 6px; }
+.r22-barra { margin-top: 18px; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 16px 20px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 2; }
+.r22-cifras { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
+.r22-cifras > div { display: flex; flex-direction: column; gap: 2px; }
+.r22-cifras span { font-size: 13px; color: var(--s-apoyo); }
+.r22-cifras strong { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.r22-mirar { font: inherit; font-size: 15px; font-weight: 700; padding: 8px 16px; min-height: 40px; border-radius: 99px; border: 1px solid var(--s-borde-control);
+  background: var(--s-superficie); color: var(--s-tinta); cursor: pointer; }
+.r22-mirar[data-hay='si'] { background: var(--s-duda-fondo); color: var(--s-duda); border-color: var(--s-duda); }
+.r22-descargas { display: flex; flex-wrap: wrap; gap: 8px; }
+.r22-barra > .r21-frase, .r22-no-cuadran { flex-basis: 100%; }
+.r22-no-cuadran { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--s-falta-fondo, #FDECEC); color: var(--s-falta); font-size: 14px; line-height: 1.45; }
+.r22-no-cuadran ul { margin: 6px 0 0; padding-left: 18px; }
+.r22-lista { margin-top: 10px; background: var(--s-superficie); border: 1px solid var(--s-duda); border-radius: 12px; padding: 12px 16px; max-height: 420px; overflow: auto; }
+.r22-lista-nota { margin: 0 0 8px; font-size: 14px; color: var(--s-apoyo); }
+.r22-grupo + .r22-grupo { margin-top: 8px; }
+.r22-grupo summary { cursor: pointer; display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 700; padding: 6px 0; }
+.r22-cuenta { font-size: 13px; font-weight: 700; color: var(--s-duda); background: var(--s-duda-fondo); border-radius: 99px; padding: 1px 9px; }
+.r22-grupo ul { list-style: none; margin: 0; padding: 0; }
+.r22-aviso { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; line-height: 1.45; color: var(--s-tinta); background: none; border: 0;
+  border-bottom: 1px solid var(--s-linea); padding: 8px 4px; cursor: pointer; }
+.r22-aviso:hover, .r22-aviso:focus-visible { background: var(--s-duda-fondo); }
+.r22-navegar { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.r22-cual { font-size: 15px; font-weight: 600; min-width: 130px; text-align: center; font-variant-numeric: tabular-nums; }
+.r22-buscar { flex: 1 1 240px; font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--s-borde-control); border-radius: 8px; background: var(--s-superficie); color: var(--s-tinta); }
+.r22-solo { display: flex; align-items: center; gap: 6px; font-size: 15px; cursor: pointer; }
+.r22-solo input { width: 18px; height: 18px; }
+.r22-teclas { margin: 6px 0 0; font-size: 13px; color: var(--s-apoyo); }
+.r22-avisos { margin: 14px auto 0; max-width: 720px; box-sizing: border-box; padding: 10px 14px; border-radius: 10px; background: var(--s-duda-fondo); color: var(--s-duda); font-size: 14px; line-height: 1.45; }
+.r22-avisos ul { margin: 6px 0 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.r22-chip { display: inline-block; font-size: 12px; font-weight: 700; border: 1px solid var(--s-duda); border-radius: 99px; padding: 0 8px; margin-right: 4px; }
+
+/* ── La factura: el modelo de Sumied ─────────────────────────────────────────── */
+.r22-hoja { position: relative; width: 720px; max-width: 100%; margin: 12px auto 0; box-sizing: border-box; padding: 47px 54px 24px; background: #fff;
+  border: 1px solid #DCE2EB; border-radius: 4px; box-shadow: 0 2px 10px rgba(14, 34, 64, 0.08); color: #0F1B2D; font-family: var(--font-sans); }
+.r22-marca { position: absolute; top: 12px; right: 54px; font-size: 12px; font-weight: 700; color: var(--s-duda); background: var(--s-duda-fondo); border: 1px dashed var(--s-duda);
+  border-radius: 99px; padding: 2px 10px; }
+.r22-logo-fila { display: flex; align-items: center; gap: 10px; }
+.r22-logo { width: 38px; height: 38px; border-radius: 10px; background: #0E2240; color: #fff; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-weight: 700; font-size: 15px; }
+.r22-emisor-nombre { font-family: var(--font-display); font-weight: 700; font-size: 19px; color: #0F1B2D; }
+.r22-apoyo { font-size: 11.5px; color: #4A5B74; line-height: 1.55; }
+.r22-emisor .r22-apoyo:first-of-type { margin-top: 10px; }
+.r22-titulo-factura { margin-top: 26px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 12px; border-bottom: 2px solid #0E2240; }
+.r22-factura { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.2; }
+.r22-periodo { font-size: 12px; color: #4A5B74; margin-top: 6px; }
+.r22-datos { display: grid; grid-template-columns: auto auto; column-gap: 16px; row-gap: 4px; margin: 0; font-size: 12px; text-align: right; }
+.r22-datos dt { color: #4A5B74; }
+.r22-datos dd { margin: 0; font-weight: 700; color: #0F1B2D; }
+.r22-tarjetas { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.r22-tarjeta { background: #F6F8FB; border-radius: 10px; padding: 12px 14px; }
+.r22-tarjeta-titulo { font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; color: #4A5B74; }
+.r22-tarjeta-nombre { margin-top: 4px; font-size: 14px; font-weight: 700; color: #0F1B2D; }
+.r22-texto2 { margin-top: 6px; font-size: 11.5px; color: #33445E; }
+.r22-lineas { width: 100%; margin-top: 34px; border-collapse: collapse; }
+.r22-lineas th { font-size: 11px; font-weight: 600; color: #4A5B74; text-align: left; padding: 0 0 8px; border-bottom: 1px solid #DCE2EB; }
+.r22-lineas td { padding: 11px 0; border-bottom: 1px solid #EEF1F6; vertical-align: top; font-size: 12.5px; }
+.r22-num { text-align: right !important; white-space: nowrap; padding-left: 12px !important; font-variant-numeric: tabular-nums; }
+.r22-importe { font-weight: 600; }
+.r22-linea-texto { font-weight: 600; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.r22-linea-concepto { margin-top: 3px; font-size: 11px; color: #6A7A92; }
+.r22-corte { margin-top: 6px; font-size: 11.5px; color: var(--s-duda); }
+.r22-queda { font-weight: 700; background: #fff; border-radius: 3px; padding: 0 2px; }
+.r22-cortado { text-decoration: line-through; opacity: 0.75; }
+.r22-totales { margin: 26px 0 0 auto; width: 260px; font-size: 12.5px; }
+.r22-totales > div { display: flex; justify-content: space-between; padding: 3px 4px; border-radius: 4px; }
+.r22-totales > div > span:first-child { color: #4A5B74; }
+.r22-total { margin-top: 6px; padding-top: 8px !important; border-top: 2px solid #0E2240; align-items: baseline; }
+.r22-total span { font-weight: 700; color: #0F1B2D !important; font-size: 13px; }
+.r22-total strong { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.r22-nota-ambar { margin-top: 6px; font-size: 11.5px; color: var(--s-duda); font-weight: 600; }
+.r22 [data-marca='si'] { background: var(--s-duda-fondo); box-shadow: inset 3px 0 0 var(--s-duda); }
+.r22-lineas tr[data-marca='si'] td:first-child { padding-left: 8px; }
+.r22-pie { margin-top: 40px; padding-top: 8px; border-top: 1px solid #EEF1F6; display: flex; justify-content: space-between; font-size: 10px; color: #6A7A92; }

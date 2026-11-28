@@ -27,6 +27,7 @@ import './clientesG04.css' // G04 · Clientes, ficha y «Tarifa y paquetes» (la
 import './cobroG05.css' // G05 · «Revisar el cobro» (la maqueta aprobada del 09/11)
 import './facturasQ10.css' // Q10 · «Las facturas de noviembre» (con el estilo de Clientes y cuotas)
 import './facturarMes.css' // R21 · «Facturar el mes», fiel a la maqueta aprobada
+import './revisarFacturas.css' // R22a · «Revisar las N facturas» del paso 4, con el modelo de factura de Sumied
 import './libros.css'
 import './compras.css'
 import './documentos.css'

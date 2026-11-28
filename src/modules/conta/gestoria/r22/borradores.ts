@@ -1,0 +1,232 @@
+// src/modules/conta/gestoria/r22/borradores.ts
+//
+// R22a · «Revisar las N facturas» del paso 4 de «Facturar el mes»: de lo mandado a Cegid (conta_cegid_incidencia, una
+// línea por cobro) a las facturas que hará Cegid al generar, una por cliente y serie, como las agrupa el paso 4
+// (pasoCuatro). Puro: no lee ni escribe nada, ni en Sumied ni en Cegid; no cambia lo que se manda.
+//
+// Cómo sale cada cifra (medido el 28/11 en las 187 facturas de la serie 1 de QBO de noviembre: cuadran las 187):
+//   · la base de la factura es la suma de las bases mandadas;
+//   · el IVA, por tipo y sobre la suma de las bases de ese tipo (como lo pone una factura), redondeado al céntimo;
+//   · sin retención: lo mandado no la lleva (cuerpoIncidencia, «llevaRetencion: false»);
+//   · el total, base + IVA, tiene que ser al céntimo la suma de los totales mandados. Si no, esa factura NO se pinta y
+//     se dice por qué (la misma regla que el modelo: comprobarFacturaSumied).
+//
+// «Para mirar»: los textos de más de 45 letras (Cegid corta el título a 45: cuerpoIncidencia, titulo), el IVA distinto
+// del 21 % o un concepto de Cegid con retención, el importe distinto del de los tres meses anteriores del cliente (las
+// facturas de Cegid, conta_cegid_factura) y los clientes sin facturas en esos tres meses.
+// Lo prueba tests/unit/modules/conta/r22/borradores.test.ts.
+
+import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+
+/** Cegid corta el título de la línea a 45 letras (cuerpoIncidencia: `titulo: l.texto.slice(0, 45)`). */
+export const LARGO_TITULO_CEGID = 45
+const IVA_GENERAL = 21
+const VIVAS = ['mandando', 'mandada', 'facturada']
+
+export interface LineaMandada {
+  gcCobroId: string
+  cliente: number
+  serie: string
+  estado: string
+  concepto: string | null
+  texto: string | null
+  /** En euros, como están en la base (null si la fila no la trae). */
+  base: number | null
+  total: number
+  /** null: GoCardless; «mov:…»: el banco; «tpv:…»: con tarjeta. */
+  origen: string | null
+}
+
+export interface ClienteCegid { codigo: number; nombre: string | null; nif: string | null }
+export interface ConceptoCegid { codigo: string; descripcion: string | null; porIva: number | null; conRetencion: boolean | null }
+export interface FacturaAnterior { serie: string; cliente: number | null; /** AAAAMMDD, como la da Cegid. */ fecha: number | null; total: number | null }
+
+export type TipoAviso = 'texto_largo' | 'iva' | 'importe' | 'sin_anteriores'
+export const TITULO_AVISO: Record<TipoAviso, string> = {
+  texto_largo: 'Texto de más de 45 letras',
+  iva: 'IVA distinto del 21 % o con retención',
+  importe: 'Importe distinto al de los meses anteriores',
+  sin_anteriores: 'Sin facturas anteriores',
+}
+
+export interface Aviso {
+  tipo: TipoAviso
+  /** La factura (su clave) a la que lleva. */
+  factura: string
+  /** La línea marcada dentro de la factura (índice), o null si es de la factura entera. */
+  linea: number | null
+  texto: string
+}
+
+export interface LineaBorrador {
+  gcCobroId: string
+  /** El texto de GoCardless, entero. */
+  texto: string
+  concepto: { codigo: string; nombre: string | null }
+  baseCent: number
+  ivaPct: number
+  totalCent: number
+  /** Si pasa de 45 letras: lo que Cegid deja de título y lo que corta. */
+  corte: { titulo: string; resto: string } | null
+}
+
+export interface Borrador {
+  clave: string
+  serie: string
+  cliente: { codigo: number; nombre: string; nif: string | null; conNombre: boolean }
+  lineas: LineaBorrador[]
+  porTipo: { tipo: number; baseCent: number; ivaCent: number }[]
+  baseCent: number
+  ivaCent: number
+  retencion: null
+  totalCent: number
+  /** Cómo se cobró: de ahí la forma de pago de la factura. */
+  forma: 'Domiciliación SEPA' | 'Transferencia' | 'Tarjeta' | 'Varias formas'
+  /** Los meses anteriores (de más antiguo a más nuevo) con lo facturado por Cegid a este cliente en esta serie. */
+  anteriores: { mes: string; totalCent: number }[]
+  avisos: Aviso[]
+}
+
+export interface NoCuadra { clave: string; serie: string; cliente: number; nombre: string | null; mandadoCent: number; porque: string }
+
+export interface Revision {
+  facturas: Borrador[]
+  noCuadran: NoCuadra[]
+  /** Lo mandado (vivo) de la serie, todo: lo que tiene que dar Cegid. */
+  totalCent: number
+  /** Facturas que hará Cegid (las que se pintan y las que no). */
+  numero: number
+  avisos: Aviso[]
+}
+
+const cent = (x: number) => Math.round(x * 100)
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const nombreMes = (m: string) => MESES[Number(m.slice(5, 7)) - 1]
+
+/** Los tres meses de antes de `mes` (AAAA-MM), del más antiguo al más nuevo. */
+export function tresMesesAntes(mes: string): string[] {
+  const [a, m] = mes.split('-').map(Number)
+  return [3, 2, 1].map((k) => {
+    const t = a * 12 + (m - 1) - k
+    return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
+  })
+}
+
+/** Lo que hace Cegid con un texto largo: el título se queda en 45 letras. */
+export function corteCegid(texto: string): { titulo: string; resto: string } | null {
+  return texto.length > LARGO_TITULO_CEGID ? { titulo: texto.slice(0, LARGO_TITULO_CEGID), resto: texto.slice(LARGO_TITULO_CEGID) } : null
+}
+
+/** El IVA de una línea: el 21 % si da su total; si no, el de su concepto si lo da; si no, null (no cuadra). */
+function ivaDeLinea(baseCent: number, totalCent: number, porIva: number | null): number | null {
+  for (const p of [IVA_GENERAL, ...(porIva != null && porIva !== IVA_GENERAL ? [porIva] : [])]) if (baseCent + Math.round((baseCent * p) / 100) === totalCent) return p
+  return null
+}
+
+const FORMA = (origen: string | null): Borrador['forma'] => (origen == null ? 'Domiciliación SEPA' : origen.startsWith('tpv:') ? 'Tarjeta' : 'Transferencia')
+
+export interface EntradaRevision {
+  mes: string
+  serie: string
+  mandado: readonly LineaMandada[]
+  clientes: readonly ClienteCegid[]
+  conceptos: readonly ConceptoCegid[]
+  /** Las facturas de Cegid de los meses de antes (las del año y, de enero a marzo, también las del anterior). */
+  anteriores: readonly FacturaAnterior[]
+}
+
+/** Las facturas que hará Cegid con lo mandado de una serie, en el orden de Cegid (por código de cliente). */
+export function armarRevision(e: EntradaRevision): Revision {
+  const clientes = new Map(e.clientes.map((c) => [c.codigo, c]))
+  const conceptos = new Map(e.conceptos.map((c) => [c.codigo.trim(), c]))
+  const meses = tresMesesAntes(e.mes)
+  const antes = new Map<string, Map<string, number>>()
+  for (const f of e.anteriores) {
+    if (f.cliente == null || f.fecha == null || f.serie.trim() !== e.serie) continue
+    const s = String(f.fecha)
+    const m = `${s.slice(0, 4)}-${s.slice(4, 6)}`
+    if (!meses.includes(m)) continue
+    const k = String(f.cliente)
+    const x = antes.get(k) ?? new Map<string, number>()
+    x.set(m, (x.get(m) ?? 0) + cent(Number(f.total ?? 0)))
+    antes.set(k, x)
+  }
+
+  const grupos = new Map<number, LineaMandada[]>()
+  for (const l of e.mandado) {
+    if (l.serie !== e.serie || !VIVAS.includes(l.estado)) continue
+    grupos.set(l.cliente, [...(grupos.get(l.cliente) ?? []), l])
+  }
+
+  const facturas: Borrador[] = []
+  const noCuadran: NoCuadra[] = []
+  let totalCent = 0
+  for (const codigo of [...grupos.keys()].sort((a, b) => a - b)) {
+    const ls = grupos.get(codigo)!
+    const c = clientes.get(codigo)
+    const clave = `${e.serie}|${codigo}`
+    const mandadoCent = ls.reduce((t, l) => t + cent(l.total), 0)
+    totalCent += mandadoCent
+    const no = (porque: string) => noCuadran.push({ clave, serie: e.serie, cliente: codigo, nombre: c?.nombre ?? null, mandadoCent, porque })
+
+    const lineas: LineaBorrador[] = []
+    let mal: string | null = null
+    for (const l of ls) {
+      if (l.base == null || l.texto == null || l.concepto == null) { mal = 'Sumied no tiene guardados la base, el texto o el concepto de una de sus líneas.'; break }
+      const b = cent(l.base), t = cent(l.total)
+      const con = conceptos.get(l.concepto.trim())
+      const pct = ivaDeLinea(b, t, con?.porIva ?? null)
+      if (pct == null) { mal = `Una línea tiene una base de ${euros(b)} y un total de ${euros(t)}: no sale con ningún IVA de los que usa (${IVA_GENERAL} %${con?.porIva != null && con.porIva !== IVA_GENERAL ? ` o ${con.porIva} %` : ''}).`; break }
+      lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: pct, totalCent: t, corte: corteCegid(l.texto) })
+    }
+    if (mal) { no(mal); continue }
+
+    const tipos = new Map<number, number>()
+    for (const l of lineas) tipos.set(l.ivaPct, (tipos.get(l.ivaPct) ?? 0) + l.baseCent)
+    const porTipo = [...tipos].sort((a, b) => b[0] - a[0]).map(([tipo, baseCent]) => ({ tipo, baseCent, ivaCent: Math.round((baseCent * tipo) / 100) }))
+    const baseCent = porTipo.reduce((t, x) => t + x.baseCent, 0)
+    const ivaCent = porTipo.reduce((t, x) => t + x.ivaCent, 0)
+    const total = baseCent + ivaCent
+    if (total !== mandadoCent) {
+      no(`Con el IVA sobre la suma de las bases, como lo calcula la factura, sale ${euros(total)}, y lo mandado a Cegid suma ${euros(mandadoCent)} (${euros(total - mandadoCent)} de diferencia).`)
+      continue
+    }
+
+    const formas = new Set(ls.map((l) => FORMA(l.origen)))
+    const previo = antes.get(String(codigo))
+    const anteriores = meses.filter((m) => previo?.has(m)).map((m) => ({ mes: m, totalCent: previo!.get(m)! }))
+    const avisos: Aviso[] = []
+    lineas.forEach((l, i) => {
+      if (l.corte) avisos.push({ tipo: 'texto_largo', factura: clave, linea: i, texto: `El texto tiene ${l.texto.length} letras: Cegid deja de título «${l.corte.titulo}» y corta «${l.corte.resto}».` })
+      const con = conceptos.get(l.concepto.codigo)
+      if (l.ivaPct !== IVA_GENERAL) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `Esta línea va con el IVA del ${l.ivaPct} %, no del 21 %.` })
+      else if (con?.porIva != null && con.porIva !== IVA_GENERAL) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `El concepto ${l.concepto.codigo} tiene en Cegid el IVA del ${con.porIva} %, y lo mandado va al 21 %.` })
+      if (con?.conRetencion) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `El concepto ${l.concepto.codigo} lleva retención en Cegid, y lo mandado va sin retención.` })
+    })
+    if (!anteriores.length) avisos.push({ tipo: 'sin_anteriores', factura: clave, linea: null, texto: `No tiene facturas en Cegid de ${nombreMes(meses[0])}, ${nombreMes(meses[1])} ni ${nombreMes(meses[2])}.` })
+    else if (!anteriores.some((a) => a.totalCent === total)) {
+      avisos.push({ tipo: 'importe', factura: clave, linea: null, texto: `Ahora ${euros(total)}; antes, ${anteriores.map((a) => `${nombreMes(a.mes)} ${euros(a.totalCent)}`).join(', ')}.` })
+    }
+
+    facturas.push({ clave, serie: e.serie, cliente: { codigo, nombre: c?.nombre ?? `Cliente ${codigo} de Cegid`, nif: c?.nif ?? null, conNombre: !!c?.nombre },
+      lineas, porTipo, baseCent, ivaCent, retencion: null, totalCent: total, forma: formas.size === 1 ? [...formas][0] : 'Varias formas', anteriores, avisos })
+  }
+  return { facturas, noCuadran, totalCent, numero: grupos.size, avisos: facturas.flatMap((f) => f.avisos) }
+}
+
+/** Las facturas que se ven con el buscador (nombre, código o NIF) y el filtro «Solo lo que hay que mirar». */
+export function filtrarBorradores(fs: readonly Borrador[], busqueda: string, soloMirar: boolean): Borrador[] {
+  const q = sinTildes(busqueda.trim())
+  return fs.filter((f) => (!soloMirar || f.avisos.length > 0)
+    && (!q || sinTildes(f.cliente.nombre).includes(q) || String(f.cliente.codigo).includes(q) || sinTildes(f.cliente.nif ?? '').includes(q)))
+}
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** El Excel para QBO: una fila por línea. Las cifras, en euros. */
+export const COLUMNAS_EXCEL = ['Cliente', 'Código', 'NIF', 'Concepto', 'Texto', 'Base', 'IVA %', 'IVA', 'Retención', 'Total'] as const
+export function filasExcel(fs: readonly Borrador[]): (string | number)[][] {
+  return fs.flatMap((f) => f.lineas.map((l) => {
+    const iva = l.totalCent - l.baseCent
+    return [f.cliente.nombre, f.cliente.codigo, f.cliente.nif ?? '', `${l.concepto.codigo}${l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''}`, l.texto, l.baseCent / 100, l.ivaPct, iva / 100, 0, l.totalCent / 100]
+  }))
+}

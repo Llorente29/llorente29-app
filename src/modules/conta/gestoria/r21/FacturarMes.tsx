@@ -59,6 +59,8 @@ export interface PropsFacturarMes {
   alResolverPendiente: (clave: string) => void
   /** R21e · El mes aún no tiene cobros: lo que GoCardless tiene previsto, en una frase. Con él, abre en el paso 1. */
   sinCobros?: string | null
+  /** R22a · Paso 4: «Revisar las N facturas» (cómo quedarán, con el modelo de Sumied). Sin él, no sale el botón. */
+  revisar?: { facturas: number; alAbrir: () => void } | null
 }
 
 const TITULOS = ['Preparar el mes', 'Resolver lo pendiente', 'Mandar a Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Generar las facturas']
@@ -226,6 +228,12 @@ export function FacturarMes(p: PropsFacturarMes) {
           <div className="r21-cifra" data-prueba="cifra-cegid">{p.serie1 ? `${euros(p.serie1.totalCent)} · ${n(p.serie1.facturas, 'factura', 'facturas')}` : '—'}</div>
           <div className="r21-cifra-nota">Si sale otra cifra, no sigas: pulsa «No coincide» y Sumied te enseña lo mandado cliente a cliente.</div>
         </div>
+        {p.revisar && p.revisar.facturas > 0 && (
+          <div className="r21-botones" data-prueba="revisar">
+            <button type="button" className="r21-boton" data-tipo="otro" onClick={p.revisar.alAbrir}>Revisar las {p.revisar.facturas.toLocaleString('es-ES')} {p.revisar.facturas === 1 ? 'factura' : 'facturas'}</button>
+            <span className="r21-nota">Cómo quedará cada una al generarla, con lo que hay que mirar marcado. Desde ahí, el PDF y el Excel para QBO.</span>
+          </div>
+        )}
         {noCoincide && p.serie1 && (
           <div className="r21-tabla-caja" data-prueba="no-coincide">
             <p className="r21-frase">Lo mandado a Cegid en la serie 1, cliente a cliente: busca en el listado de Cegid el que falta o da otra cifra. Lo que Sumied no ve de la ficha de Cegid (la provincia, el periodo de facturación y la forma de pago) puede dejar a un cliente fuera del precálculo.</p>
