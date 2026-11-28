@@ -4521,6 +4521,19 @@ COMMENT ON FUNCTION public._conta_cegid_atar(p_company uuid, p_party uuid, p_cod
 
 
 --
+-- Name: _conta_cegid_ultimo(uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cegid_ultimo(p_company uuid, p_ejercicio integer, p_serie text) RETURNS integer
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select max(f.codigo) from public.conta_cegid_factura f
+   where f.company_id = p_company and f.ejercicio = p_ejercicio and f.serie = p_serie
+$$;
+
+
+--
 -- Name: sales_day_summary; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -47094,6 +47107,81 @@ COMMENT ON FUNCTION public.conta_factura_resolver_pendiente(p_id uuid, p_mes dat
 
 
 --
+-- Name: conta_factura_revisar(uuid, date, text, integer, numeric, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_factura_revisar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_total numeric, p_estado text, p_frase text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_cuenta uuid := public._conta_gestoria_puede(p_company);
+  v_s text := nullif(upper(trim(coalesce(p_serie, ''))), '');
+  v_f text := nullif(trim(coalesce(p_frase, '')), '');
+  v_id uuid;
+begin
+  if p_mes is null or p_mes <> date_trunc('month', p_mes)::date then raise exception 'El mes va como el día 1 del mes.' using errcode = '22023'; end if;
+  if v_s is null or v_s !~ '^[0-9A-Z]{1,5}$' then raise exception 'Falta la serie.' using errcode = '22023'; end if;
+  if coalesce(p_cliente, 0) <= 0 then raise exception 'Falta el cliente de la factura.' using errcode = '22023'; end if;
+  if p_total is null then raise exception 'Falta el total de la factura.' using errcode = '22023'; end if;
+  if p_estado is null or p_estado not in ('bien', 'error') then raise exception 'La factura está bien o tiene un error.' using errcode = '22023'; end if;
+  if p_estado = 'error' and v_f is null then raise exception 'Escribe en una frase qué está mal.' using errcode = '22023'; end if;
+  if v_f is not null and length(v_f) > 500 then raise exception 'La frase es demasiado larga: como mucho 500 letras.' using errcode = '22023'; end if;
+  update public.conta_factura_revision set sustituido_por = public.conta_nombre_actor(), sustituido_por_id = auth.uid(), sustituido_at = now()
+   where company_id = p_company and mes = p_mes and serie = v_s and cliente = p_cliente and sustituido_at is null;
+  insert into public.conta_factura_revision (account_id, company_id, mes, serie, cliente, total, estado, frase, quien, quien_id)
+  values (v_cuenta, p_company, p_mes, v_s, p_cliente, p_total, p_estado, case when p_estado = 'error' then v_f end, public.conta_nombre_actor(), auth.uid())
+  returning id into v_id;
+  return jsonb_build_object('id', v_id, 'frase', case when p_estado = 'bien'
+    then format('Apuntado: la factura del cliente %s está bien.', p_cliente)
+    else format('Apuntado: la factura del cliente %s tiene un error. Sale en Pendientes.', p_cliente) end);
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_factura_revisar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_total numeric, p_estado text, p_frase text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_factura_revisar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_total numeric, p_estado text, p_frase text) IS 'R22b · «Está bien» / «Hay un error» (con su frase) de una factura en «Revisar las N facturas». Uno vivo por factura; el anterior queda sustituido. Solo quien puede en la gestoría.';
+
+
+--
+-- Name: conta_factura_revision_todo_correcto(uuid, date, text, numeric, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_factura_revision_todo_correcto(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_s text := nullif(upper(trim(coalesce(p_serie, ''))), '');
+  v_bien int; v_total numeric; v_error int;
+  r jsonb;
+begin
+  perform public._conta_gestoria_puede(p_company);
+  if p_mes is null or p_mes <> date_trunc('month', p_mes)::date then raise exception 'El mes va como el día 1 del mes.' using errcode = '22023'; end if;
+  if v_s is null then raise exception 'Falta la serie.' using errcode = '22023'; end if;
+  if p_total is null or coalesce(p_facturas, 0) <= 0 then raise exception 'Faltan el total y el número de facturas.' using errcode = '22023'; end if;
+  select count(*) filter (where estado = 'bien'), coalesce(sum(total) filter (where estado = 'bien'), 0), count(*) filter (where estado = 'error')
+    into v_bien, v_total, v_error
+    from public.conta_factura_revision where company_id = p_company and mes = p_mes and serie = v_s and sustituido_at is null;
+  if v_error > 0 then raise exception 'Hay % con error: hasta que se corrijan, QBO no puede dar el visto bueno.', case when v_error = 1 then '1 factura' else v_error || ' facturas' end using errcode = '55000'; end if;
+  if v_bien <> p_facturas or v_total <> p_total then
+    raise exception 'Faltan facturas por revisar: hay % marcadas como bien, de %.', v_bien, p_facturas using errcode = '55000';
+  end if;
+  r := public.conta_factura_visto_bueno_dar(p_company, p_mes, v_s, p_total, p_facturas);
+  return jsonb_build_object('id', r->>'id', 'frase', format('QBO da el visto bueno a las %s facturas. %s', p_facturas, r->>'frase'));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_factura_revision_todo_correcto(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_factura_revision_todo_correcto(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer) IS 'R22b · «Todo correcto: QBO da el visto bueno»: solo si están revisadas como bien las N facturas, con su total, y ninguna con error. Da el visto bueno del paso 4 (conta_factura_visto_bueno_dar).';
+
+
+--
 -- Name: conta_factura_tiene_liquidacion(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -47164,6 +47252,59 @@ end $_$;
 --
 
 COMMENT ON FUNCTION public.conta_factura_visto_bueno_dar(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer) IS 'R21 · «Coincide: mandar el listado a QBO»: apunta el total y el número de facturas que dio Cegid, quién y cuándo. Uno vivo por empresa, mes y serie; el anterior queda sustituido.';
+
+
+--
+-- Name: conta_facturar_con_sumied(uuid, boolean, date, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_facturar_con_sumied(p_company uuid, p_encender boolean, p_desde date DEFAULT NULL::date, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_cuenta uuid; v_anio int; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor()); s record; v_n int := 0;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then
+    raise exception 'Solo un administrador o un encargado de la cuenta cambia quién factura.' using errcode = '42501';
+  end if;
+  if not p_encender then
+    insert into public.conta_gestoria_ajustes (company_id, account_id, factura_sumied_desde, factura_sumied_at, factura_sumied_por, updated_at, updated_by_name)
+    values (p_company, v_cuenta, null, now(), v_quien, now(), v_quien)
+    on conflict (company_id) do update set factura_sumied_desde = null, factura_sumied_at = now(), factura_sumied_por = v_quien,
+      updated_at = now(), updated_by_name = v_quien;
+    return public.conta_numeracion_sumied(p_company);
+  end if;
+  if p_desde is null then raise exception 'Falta desde qué día factura Sumied.' using errcode = '22023'; end if;
+  v_anio := extract(year from p_desde)::int;
+  -- Cada serie que Cegid tiene en ese ejercicio: con el formato de QBO y su contador en el último número de Cegid.
+  for s in select f.serie, max(f.codigo) ultimo from public.conta_cegid_factura f
+            where f.company_id = p_company and f.ejercicio = v_anio group by f.serie loop
+    if s.serie !~ '^[A-Z0-9][A-Z0-9-]{0,9}$' then
+      raise exception 'La serie «%» de Cegid no se puede usar como serie de Sumied.', s.serie using errcode = '22023';
+    end if;
+    insert into public.invoice_series (account_id, company_id, code, name, doc_type, digits, reset_yearly, starts_at, is_default, is_active, formato)
+    values (v_cuenta, p_company, s.serie, 'Serie ' || s.serie, 'invoice', 6, true, s.ultimo + 1, false, true, '{año}/{serie}/{número}')
+    on conflict (company_id, code) do update set formato = '{año}/{serie}/{número}', reset_yearly = true, is_active = true,
+      starts_at = excluded.starts_at;
+    insert into public.customer_invoice_counter (company_id, account_id, series_code, fiscal_year, last_number)
+    values (p_company, v_cuenta, s.serie, v_anio, s.ultimo)
+    on conflict (company_id, series_code, fiscal_year) do update
+      set last_number = greatest(public.customer_invoice_counter.last_number, excluded.last_number);
+    v_n := v_n + 1;
+  end loop;
+  if v_n = 0 then
+    raise exception 'No hay facturas de Cegid leídas del %: lee Cegid antes de encenderlo, para saber por qué número va cada serie.', v_anio
+      using errcode = '22023';
+  end if;
+  insert into public.conta_gestoria_ajustes (company_id, account_id, factura_sumied_desde, factura_sumied_at, factura_sumied_por, updated_at, updated_by_name)
+  values (p_company, v_cuenta, p_desde, now(), v_quien, now(), v_quien)
+  on conflict (company_id) do update set factura_sumied_desde = p_desde, factura_sumied_at = now(), factura_sumied_por = v_quien,
+    updated_at = now(), updated_by_name = v_quien;
+  return public.conta_numeracion_sumied(p_company, v_anio);
+end $_$;
 
 
 --
@@ -56538,6 +56679,54 @@ $_$;
 --
 
 COMMENT ON FUNCTION public.conta_nombre_fichero(p_nombre text) IS 'C06b · El nombre de un PDF que cumple el CHECK de journal_entry_document.file_name: sin tildes ni ñ, lo demás a «-», .pdf al final.';
+
+
+--
+-- Name: conta_numeracion_sumied(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_numeracion_sumied(p_company uuid, p_ejercicio integer DEFAULT NULL::integer) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_cuenta uuid; v_aj public.conta_gestoria_ajustes; v_anio int; v_series jsonb := '[]'::jsonb; s record;
+  v_cegid int; v_sumied int; v_sig int; v_formato text;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  select * into v_aj from public.conta_gestoria_ajustes where company_id = p_company;
+  v_anio := coalesce(p_ejercicio, extract(year from coalesce(v_aj.factura_sumied_desde, (now() at time zone 'Europe/Madrid')::date))::int);
+  for s in
+    select x.serie from (
+      select distinct f.serie from public.conta_cegid_factura f where f.company_id = p_company and f.ejercicio = v_anio
+      union
+      select i.code from public.invoice_series i where i.company_id = p_company and i.is_active and i.formato = '{año}/{serie}/{número}'
+    ) x order by case when x.serie ~ '^[0-9]+$' then x.serie::int end nulls last, x.serie
+  loop
+    v_cegid := public._conta_cegid_ultimo(p_company, v_anio, s.serie);
+    select c.last_number into v_sumied from public.customer_invoice_counter c
+     where c.company_id = p_company and c.series_code = s.serie and c.fiscal_year = v_anio;
+    select i.formato into v_formato from public.invoice_series i where i.company_id = p_company and i.code = s.serie and i.is_active;
+    v_sig := coalesce(v_sumied, v_cegid, 0) + 1;
+    v_series := v_series || jsonb_build_object(
+      'serie', s.serie,
+      'ultimo_cegid', v_cegid,
+      'ultimo_sumied', v_sumied,
+      'siguiente', v_sig,
+      'siguiente_texto', v_anio || '/' || s.serie || '/' || v_sig,
+      'con_formato', v_formato is not null,
+      'cegid_por_delante', v_cegid is not null and v_cegid > coalesce(v_sumied, v_cegid));
+  end loop;
+  return jsonb_build_object(
+    'encendido', v_aj.factura_sumied_desde is not null,
+    'desde', v_aj.factura_sumied_desde,
+    'quien', v_aj.factura_sumied_por,
+    'cuando', v_aj.factura_sumied_at,
+    'ejercicio', v_anio,
+    'series', v_series,
+    'cegid_leido_at', (select max(f.leido_at) from public.conta_cegid_factura f where f.company_id = p_company and f.ejercicio = v_anio));
+end $_$;
 
 
 --
@@ -124770,6 +124959,42 @@ COMMENT ON TABLE public.conta_factura_pendiente IS 'R21 · Lo dejado para despu�
 
 
 --
+-- Name: conta_factura_revision; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_factura_revision (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    mes date NOT NULL,
+    serie text NOT NULL,
+    cliente integer NOT NULL,
+    total numeric(14,2) NOT NULL,
+    estado text NOT NULL,
+    frase text,
+    quien text,
+    quien_id uuid,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    sustituido_por text,
+    sustituido_por_id uuid,
+    sustituido_at timestamp with time zone,
+    CONSTRAINT conta_factura_revision_check CHECK (((estado = 'error'::text) = ((frase IS NOT NULL) AND (length(TRIM(BOTH FROM frase)) > 0)))),
+    CONSTRAINT conta_factura_revision_cliente_check CHECK ((cliente > 0)),
+    CONSTRAINT conta_factura_revision_estado_check CHECK ((estado = ANY (ARRAY['bien'::text, 'error'::text]))),
+    CONSTRAINT conta_factura_revision_frase_check CHECK (((frase IS NULL) OR (length(frase) <= 500))),
+    CONSTRAINT conta_factura_revision_mes_check CHECK ((mes = (date_trunc('month'::text, (mes)::timestamp with time zone))::date)),
+    CONSTRAINT conta_factura_revision_serie_check CHECK ((serie ~ '^[0-9A-Z]{1,5}$'::text))
+);
+
+
+--
+-- Name: TABLE conta_factura_revision; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_factura_revision IS 'R22b · «Está bien» / «Hay un error» de cada factura en «Revisar las N facturas» (paso 4 de «Facturar el mes»): el total que tenía al revisarla, el estado, la frase del error, quién y cuándo. Uno vivo por empresa, mes, serie y cliente; el anterior queda sustituido. Lo marcado como error sale en Pendientes.';
+
+
+--
 -- Name: conta_factura_visto_bueno; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -125106,6 +125331,9 @@ CREATE TABLE public.conta_gestoria_ajustes (
     cuenta_banco text,
     codigo_cliente_modo text,
     cuenta_stripe text,
+    factura_sumied_desde date,
+    factura_sumied_at timestamp with time zone,
+    factura_sumied_por text,
     CONSTRAINT conta_gestoria_ajustes_codigo_cliente_modo CHECK (((codigo_cliente_modo IS NULL) OR (codigo_cliente_modo = ANY (ARRAY['sumied'::text, 'programa_anterior'::text])))),
     CONSTRAINT conta_gestoria_ajustes_dias_cobro CHECK ((((dia_aviso IS NULL) OR ((dia_aviso >= 1) AND (dia_aviso <= 28))) AND ((dia_cargo IS NULL) OR ((dia_cargo >= 1) AND (dia_cargo <= 28))))),
     CONSTRAINT conta_gestoria_ajustes_mitad_de_mes_check CHECK ((mitad_de_mes = ANY (ARRAY['mes_entero'::text, 'proporcional'::text]))),
@@ -125167,6 +125395,27 @@ COMMENT ON COLUMN public.conta_gestoria_ajustes.codigo_cliente_modo IS 'G05 · C
 --
 
 COMMENT ON COLUMN public.conta_gestoria_ajustes.cuenta_stripe IS 'G05 · La cuenta puente de Stripe (tarjeta o Bizum desde el portal), «Plataforma Stripe». Ninguna por defecto: sin ella, el pago con tarjeta queda en «Pendiente de revisar» (falta_cuenta_stripe). En la demo, la 57200003; para QBO real se decidirá.';
+
+
+--
+-- Name: COLUMN conta_gestoria_ajustes.factura_sumied_desde; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_gestoria_ajustes.factura_sumied_desde IS 'R23 · «Facturar con Sumied (Cegid ya no factura)»: desde qué día emite Sumied las facturas de la empresa, con la numeración de Cegid. Vacío: apagado (factura Cegid, como hasta hoy).';
+
+
+--
+-- Name: COLUMN conta_gestoria_ajustes.factura_sumied_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_gestoria_ajustes.factura_sumied_at IS 'R23 · Cuándo se encendió o apagó por última vez «Facturar con Sumied».';
+
+
+--
+-- Name: COLUMN conta_gestoria_ajustes.factura_sumied_por; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_gestoria_ajustes.factura_sumied_por IS 'R23 · Quién encendió o apagó por última vez «Facturar con Sumied».';
 
 
 --
@@ -142620,6 +142869,14 @@ ALTER TABLE ONLY public.conta_factura_pendiente
 
 
 --
+-- Name: conta_factura_revision conta_factura_revision_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_revision
+    ADD CONSTRAINT conta_factura_revision_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_factura_visto_bueno conta_factura_visto_bueno_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -149002,6 +149259,20 @@ CREATE INDEX conta_factura_pendiente_empresa ON public.conta_factura_pendiente U
 --
 
 CREATE UNIQUE INDEX conta_factura_pendiente_vivo ON public.conta_factura_pendiente USING btree (company_id, clave) WHERE ((deshecho_at IS NULL) AND (resuelto_at IS NULL));
+
+
+--
+-- Name: conta_factura_revision_empresa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_factura_revision_empresa ON public.conta_factura_revision USING btree (company_id, mes);
+
+
+--
+-- Name: conta_factura_revision_vivo; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX conta_factura_revision_vivo ON public.conta_factura_revision USING btree (company_id, mes, serie, cliente) WHERE (sustituido_at IS NULL);
 
 
 --
@@ -159875,6 +160146,22 @@ ALTER TABLE ONLY public.conta_factura_pendiente
 
 ALTER TABLE ONLY public.conta_factura_pendiente
     ADD CONSTRAINT conta_factura_pendiente_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_revision conta_factura_revision_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_revision
+    ADD CONSTRAINT conta_factura_revision_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_revision conta_factura_revision_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_revision
+    ADD CONSTRAINT conta_factura_revision_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
 
 
 --
@@ -172682,6 +172969,19 @@ CREATE POLICY conta_factura_pendiente_leer ON public.conta_factura_pendiente FOR
 
 
 --
+-- Name: conta_factura_revision; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_factura_revision ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_factura_revision conta_factura_revision_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_factura_revision_leer ON public.conta_factura_revision FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_factura_visto_bueno; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -181655,6 +181955,14 @@ GRANT ALL ON FUNCTION public._conta_cegid_atar(p_company uuid, p_party uuid, p_c
 
 
 --
+-- Name: FUNCTION _conta_cegid_ultimo(p_company uuid, p_ejercicio integer, p_serie text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cegid_ultimo(p_company uuid, p_ejercicio integer, p_serie text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cegid_ultimo(p_company uuid, p_ejercicio integer, p_serie text) TO service_role;
+
+
+--
 -- Name: TABLE sales_day_summary; Type: ACL; Schema: public; Owner: -
 --
 
@@ -190190,6 +190498,24 @@ GRANT ALL ON FUNCTION public.conta_factura_resolver_pendiente(p_id uuid, p_mes d
 
 
 --
+-- Name: FUNCTION conta_factura_revisar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_total numeric, p_estado text, p_frase text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_factura_revisar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_total numeric, p_estado text, p_frase text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_factura_revisar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_total numeric, p_estado text, p_frase text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_factura_revisar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_total numeric, p_estado text, p_frase text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_factura_revision_todo_correcto(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_factura_revision_todo_correcto(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_factura_revision_todo_correcto(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_factura_revision_todo_correcto(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_factura_tiene_liquidacion(p_invoice uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -190205,6 +190531,15 @@ GRANT ALL ON FUNCTION public.conta_factura_tiene_liquidacion(p_invoice uuid) TO 
 REVOKE ALL ON FUNCTION public.conta_factura_visto_bueno_dar(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_factura_visto_bueno_dar(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_factura_visto_bueno_dar(p_company uuid, p_mes date, p_serie text, p_total numeric, p_facturas integer) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_facturar_con_sumied(p_company uuid, p_encender boolean, p_desde date, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_facturar_con_sumied(p_company uuid, p_encender boolean, p_desde date, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_facturar_con_sumied(p_company uuid, p_encender boolean, p_desde date, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_facturar_con_sumied(p_company uuid, p_encender boolean, p_desde date, p_quien_nombre text) TO service_role;
 
 
 --
@@ -191840,6 +192175,15 @@ GRANT ALL ON FUNCTION public.conta_nombre_actor() TO service_role;
 REVOKE ALL ON FUNCTION public.conta_nombre_fichero(p_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_nombre_fichero(p_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_nombre_fichero(p_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_numeracion_sumied(p_company uuid, p_ejercicio integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_numeracion_sumied(p_company uuid, p_ejercicio integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_numeracion_sumied(p_company uuid, p_ejercicio integer) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_numeracion_sumied(p_company uuid, p_ejercicio integer) TO service_role;
 
 
 --
@@ -203811,6 +204155,14 @@ GRANT ALL ON TABLE public.conta_factura_cobro TO service_role;
 
 GRANT ALL ON TABLE public.conta_factura_pendiente TO authenticated;
 GRANT ALL ON TABLE public.conta_factura_pendiente TO service_role;
+
+
+--
+-- Name: TABLE conta_factura_revision; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_factura_revision TO authenticated;
+GRANT ALL ON TABLE public.conta_factura_revision TO service_role;
 
 
 --
