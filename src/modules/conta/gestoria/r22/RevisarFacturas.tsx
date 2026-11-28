@@ -17,6 +17,7 @@
 //     línea con suplido dice cuánto y qué es, con «Cambiar» y «Quitar el suplido».
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
+import { createPortal } from 'react-dom'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import { filtrarBorradores, TITULO_AVISO, type Aviso, type Borrador, type Revision, type TipoAviso } from './borradores'
@@ -331,7 +332,8 @@ function Revisor({ f, alSuplido, alQuitarSuplido }: { f: Borrador; alSuplido?: P
   )
 }
 
-const textoDeCent = (c: number) => (c / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// Con el punto de los miles también en 1.000 (es-ES no lo pone con 4 cifras).
+const textoDeCent = (c: number) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(c / 100)
 
 /**
  * R22e · El suplido de una línea, en el panel del revisor: el botón «Es suplido (sin IVA)» o, si ya tiene, cuánto y
@@ -402,8 +404,9 @@ function CajaSuplido({ f, l, ocupado, cerrar, guardar }: {
   const resto = cent != null && cent > 0 && cent <= l.totalCent ? l.totalCent - cent : null
   const baseResto = vista?.ok ? vista.bases.get(l.gcCobroId) ?? 0 : null
   const aviso = falta ?? (vista && !vista.ok ? vista.porque : null)
-  return (
-    <div className="r22-suplido-fondo" onKeyDown={teclas}>
+  // En el body: dentro del panel (sticky) el fondo quedaba debajo de otras capas de la pantalla.
+  return createPortal(
+    <div className="cx-colores r22-suplido-fondo" onKeyDown={teclas}>
       <div className="r22-suplido-caja" role="dialog" aria-modal="true" aria-labelledby="r22-suplido-titulo" data-prueba="caja-suplido">
         <div className="r22-suplido-cabeza">
           <div>
@@ -445,7 +448,8 @@ function CajaSuplido({ f, l, ocupado, cerrar, guardar }: {
           <button type="button" className="r21-boton" data-prueba="guardar-suplido" disabled={ocupado} onClick={enviar}>Guardar la corrección</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 /** «OTROS TRAMITES Y GESTIONES» → «Otros trámites y gestiones», para la cabecera del panel. */

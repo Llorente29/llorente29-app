@@ -511,7 +511,8 @@ for (const ancho of [1366, 1920]) {
     // «Es suplido (sin IVA)»: el panel de la derecha de la maqueta, con «Todo» por defecto. Sin «Qué es», lo pide y no
     // manda nada.
     await panel.locator('[data-prueba="es-suplido"]').click()
-    const caja = panel.locator('[data-prueba="caja-suplido"]')
+    // El panel «Es suplido» va en el body, encima de todo (no dentro del panel del revisor).
+    const caja = page.locator('[data-prueba="caja-suplido"]')
     const importe = caja.locator('[data-prueba="importe-suplido"]')
     const que = caja.locator('[data-prueba="frase-suplido"]')
     await expect(caja.getByRole('heading', { name: 'Es suplido (sin IVA)' })).toBeVisible()
