@@ -4,8 +4,10 @@
 // mismos datos (DatosFacturaQbo), las mismas medidas (la hoja de 794 px) y los mismos textos. Solo la factura del
 // cliente: lo que tiene que mirar el revisor (el concepto de Cegid, la serie, el texto de GoCardless, los avisos) va
 // FUERA, en el panel de al lado (RevisarFacturas.tsx). Pinta, no lee nada.
+// R22e · Los suplidos, como el PDF: cada uno en su línea «Suplidos · <qué es>» con «Sin IVA…» debajo, después de las
+// líneas con IVA, y la fila «Suplidos» en los totales, entre el IVA y el total.
 
-import { eurQbo, fechaCorta, importeDeFila, MAX_TRABAJADORES_EN_LINEA, QBO_PDF, textoDeFila, type DatosFacturaQbo, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import { eurQbo, fechaCorta, importeDeFila, MAX_TRABAJADORES_EN_LINEA, QBO_PDF, suplidosDe, textoDeFila, type DatosFacturaQbo, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 
 const cant = (x: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(x)
 const pct = (x: number) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(x)} %`
@@ -85,6 +87,12 @@ export function FacturaQbo({ d, etiqueta }: { d: DatosFacturaQbo; etiqueta: stri
               </div>
             )
           })}
+          {(d.suplidos ?? []).map((x, i) => (
+            <div key={`s${i}`} className="fq-fila fq-linea fq-suplido" role="row" data-prueba="linea-suplido">
+              <div><Nombre f={{ nombre: QBO_PDF.suplidos, mes: x.frase }} /><div className="fq-explica">{QBO_PDF.sinIva}</div></div>
+              <div className="fq-num">{cant(1)}</div><div className="fq-num">{eurQbo(x.cent)}</div><div className="fq-num" data-prueba="importe-suplido">{eurQbo(x.cent)}</div>
+            </div>
+          ))}
         </div>
 
         <div className="fq-abajo">
@@ -97,6 +105,7 @@ export function FacturaQbo({ d, etiqueta }: { d: DatosFacturaQbo; etiqueta: stri
             <div><span>Base imponible</span><span data-prueba="base">{eurQbo(d.baseCent)}</span></div>
             {d.porTipo.map((t) => <div key={t.tipo}><span>IVA {pct(t.tipo)}</span><span data-prueba="iva">{eurQbo(t.ivaCent)}</span></div>)}
             {d.retencion?.cent ? <div><span>Retención IRPF {pct(d.retencion.pct)}</span><span>−{eurQbo(d.retencion.cent)}</span></div> : null}
+            {d.suplidos?.length ? <div><span>{QBO_PDF.suplidos}</span><span data-prueba="suplidos">{eurQbo(suplidosDe(d))}</span></div> : null}
             <div className="fq-total"><span>Total</span><span data-prueba="total-factura">{eurQbo(d.totalCent)}</span></div>
             {d.pagado && <>
               <div className="fq-apoyo" data-prueba="pagado"><span>Pagado el {fechaCorta(d.pagado.fecha)}</span><span>−{eurQbo(d.pagado.cent)}</span></div>

@@ -19,10 +19,14 @@
 // iguales) va a «Para mirar».
 // R22d · Ya no está «Texto de más de 45 letras»: era porque Cegid cortaba el título a 45, y ahora la factura la emite
 // Sumied (R23) con el nombre de cada servicio (lineas.ts), no con el texto de GoCardless.
-// Lo prueba tests/unit/modules/conta/r22/borradores.test.ts.
+// R22e · Los suplidos (suplidos.ts): lo marcado por el revisor sale en su línea «Suplidos», sin IVA y fuera de la base;
+// el resto de la línea, base = resto / 1,21 con su IVA, y el total sigue siendo lo cobrado al céntimo. «Puede llevar
+// suplidos» va a «Para mirar»; un suplido que ya no cuadra, también («El suplido no cuadra»), y no se aplica.
+// Lo prueba tests/unit/modules/conta/r22/borradores.test.ts (y los suplidos, suplidos.test.ts).
 
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
-import { filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas'
+import { CONCEPTO_LABORAL, filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas'
+import { puedeLlevarSuplidos, repartirConSuplidos, type SuplidoDeLinea, type SuplidoGuardado } from './suplidos'
 
 const IVA_GENERAL = 21
 const VIVAS = ['mandando', 'mandada', 'facturada']
@@ -43,13 +47,15 @@ export interface LineaMandada {
   fecha?: string | null
   /** R22c · La cuenta del mandato de GoCardless (país y últimos dígitos), si es un cobro de GoCardless. */
   cuenta?: { pais: string | null; final: string | null } | null
+  /** R22e · El nombre del producto en Bitrix del cobro (banco o tarjeta), si se sabe: «suplid» en él → «Para mirar». */
+  producto?: string | null
 }
 
 export interface ClienteCegid { codigo: number; nombre: string | null; nif: string | null }
 export interface ConceptoCegid { codigo: string; descripcion: string | null; porIva: number | null; conRetencion: boolean | null }
 export interface FacturaAnterior { serie: string; cliente: number | null; /** AAAAMMDD, como la da Cegid. */ fecha: number | null; total: number | null }
 
-export type TipoAviso = 'iva' | 'importe' | 'sin_anteriores' | AvisoDeLinea
+export type TipoAviso = 'iva' | 'importe' | 'sin_anteriores' | AvisoDeLinea | 'suplidos' | 'suplido_no_cuadra'
 export const TITULO_AVISO: Record<TipoAviso, string> = {
   iva: 'IVA distinto del 21 % o con retención',
   importe: 'Importe distinto al de los meses anteriores',
@@ -58,6 +64,8 @@ export const TITULO_AVISO: Record<TipoAviso, string> = {
   sin_trabajador: 'Laboral sin nombre de trabajador',
   dos_trabajadores: 'Dos trabajadores en una línea',
   iguales: 'Dos líneas iguales',
+  suplidos: 'Puede llevar suplidos',
+  suplido_no_cuadra: 'El suplido no cuadra',
 }
 
 export interface Aviso {
@@ -79,6 +87,15 @@ export interface LineaBorrador {
   totalCent: number
   /** R22c · De dónde viene el cobro (null: GoCardless; «mov:…»: el banco; «tpv:…»: con tarjeta), para el revisor. */
   origen: string | null
+  /**
+   * R22e · Lo marcado como suplido de esta línea (sin IVA, fuera de la base), o null. Con suplido, `baseCent` es la base
+   * del resto; `totalCent` sigue siendo lo cobrado (base + IVA + suplido).
+   */
+  suplido?: SuplidoDeLinea | null
+  /** R22e · La base mandada a Cegid (la de antes de los suplidos). */
+  baseMandadaCent?: number
+  /** R22e · La línea es de la gestión laboral (va por trabajadores): no se marca como suplido. */
+  laboral?: boolean
 }
 
 export interface Borrador {
@@ -102,6 +119,10 @@ export interface Borrador {
   /** Los meses anteriores (de más antiguo a más nuevo) con lo facturado por Cegid a este cliente en esta serie. */
   anteriores: { mes: string; totalCent: number }[]
   avisos: Aviso[]
+  /** R22e · Los suplidos de la factura (sin IVA, fuera de la base), en el orden de sus líneas. */
+  suplidos: { clave: string; cent: number; frase: string }[]
+  /** R22e · Cuándo se marcó o se deshizo el último suplido de la factura (ISO), o null: una revisión de antes ya no vale. */
+  suplidosAt: string | null
 }
 
 export interface NoCuadra { clave: string; serie: string; cliente: number; nombre: string | null; mandadoCent: number; porque: string }
@@ -148,6 +169,8 @@ export interface EntradaRevision {
   anteriores: readonly FacturaAnterior[]
   /** R22c · El «Qué incluye» de cada servicio de «Tarifa y paquetes» (conta_servicio.incluye, por su clave). */
   incluye?: ReadonlyMap<string, string>
+  /** R22e · Los suplidos guardados del mes (vivos y deshechos), de conta_factura_suplido. */
+  suplidos?: readonly SuplidoGuardado[]
 }
 
 /** Las facturas que hará Cegid con lo mandado de una serie, en el orden de Cegid (por código de cliente). */
@@ -174,6 +197,20 @@ export function armarRevision(e: EntradaRevision): Revision {
     grupos.set(l.cliente, [...(grupos.get(l.cliente) ?? []), l])
   }
 
+  // R22e · Los suplidos vivos de cada factura (por línea) y cuándo cambió el último (vivo o deshecho).
+  const suplidosVivos = new Map<string, Map<string, SuplidoDeLinea>>()
+  const suplidosAt = new Map<string, string>()
+  for (const x of e.suplidos ?? []) {
+    if (x.serie !== e.serie) continue
+    const k = `${x.serie}|${x.cliente}`
+    const cuando = [x.at, x.deshechoAt].filter((t): t is string => !!t).sort((p, q) => Date.parse(p) - Date.parse(q)).at(-1)!
+    if (!suplidosAt.has(k) || Date.parse(suplidosAt.get(k)!) < Date.parse(cuando)) suplidosAt.set(k, cuando)
+    if (x.deshechoAt) continue
+    const m = suplidosVivos.get(k) ?? new Map<string, SuplidoDeLinea>()
+    m.set(x.clave, { cent: x.cent, frase: x.frase })
+    suplidosVivos.set(k, m)
+  }
+
   const facturas: Borrador[] = []
   const noCuadran: NoCuadra[] = []
   let totalCent = 0
@@ -193,24 +230,46 @@ export function armarRevision(e: EntradaRevision): Revision {
       const con = conceptos.get(l.concepto.trim())
       const pct = ivaDeLinea(b, t, con?.porIva ?? null)
       if (pct == null) { mal = `Una línea tiene una base de ${euros(b)} y un total de ${euros(t)}: no sale con ningún IVA de los que usa (${IVA_GENERAL} %${con?.porIva != null && con.porIva !== IVA_GENERAL ? ` o ${con.porIva} %` : ''}).`; break }
-      lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: pct, totalCent: t, origen: l.origen })
+      lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: pct, totalCent: t, origen: l.origen,
+        suplido: null, baseMandadaCent: b, laboral: l.concepto.trim() === CONCEPTO_LABORAL })
     }
     if (mal) { no(mal); continue }
 
     const tipos = new Map<number, number>()
     for (const l of lineas) tipos.set(l.ivaPct, (tipos.get(l.ivaPct) ?? 0) + l.baseCent)
-    const porTipo = [...tipos].sort((a, b) => b[0] - a[0]).map(([tipo, baseCent]) => ({ tipo, baseCent, ivaCent: Math.round((baseCent * tipo) / 100) }))
-    const baseCent = porTipo.reduce((t, x) => t + x.baseCent, 0)
-    const ivaCent = porTipo.reduce((t, x) => t + x.ivaCent, 0)
+    let porTipo = [...tipos].sort((a, b) => b[0] - a[0]).map(([tipo, baseCent]) => ({ tipo, baseCent, ivaCent: Math.round((baseCent * tipo) / 100) }))
+    let baseCent = porTipo.reduce((t, x) => t + x.baseCent, 0)
+    let ivaCent = porTipo.reduce((t, x) => t + x.ivaCent, 0)
     const total = baseCent + ivaCent
     if (total !== mandadoCent) {
       no(`Con el IVA sobre la suma de las bases, como lo calcula la factura, sale ${euros(total)}, y lo mandado a Cegid suma ${euros(mandadoCent)} (${euros(total - mandadoCent)} de diferencia).`)
       continue
     }
 
+    // R22e · Los suplidos marcados: el resto de cada línea, base con su IVA; el total sigue siendo lo cobrado. Uno en una
+    // línea de laboral (va por trabajadores) o que no cuadra al céntimo no se aplica: a «Para mirar».
+    const avisosSuplido: { clave: string; texto: string }[] = []
+    const marcados = new Map(suplidosVivos.get(clave) ?? [])
+    for (const [k] of marcados) {
+      const l = lineas.find((x) => x.gcCobroId === k)
+      if (!l) { marcados.delete(k); continue }
+      if (l.laboral) { avisosSuplido.push({ clave: k, texto: 'Hay un suplido marcado en una línea de la gestión laboral: no se aplica. Deshazlo.' }); marcados.delete(k) }
+    }
+    let suplidos: Borrador['suplidos'] = []
+    if (marcados.size) {
+      const r = repartirConSuplidos(lineas.map((l) => ({ clave: l.gcCobroId, baseCent: l.baseCent, totalCent: l.totalCent, ivaPct: l.ivaPct })), marcados)
+      if (!r.ok) avisosSuplido.push({ clave: r.clave, texto: `${r.porque} No se aplica: cámbialo o deshazlo.` })
+      else {
+        for (const l of lineas) if (marcados.has(l.gcCobroId)) { l.baseCent = r.bases.get(l.gcCobroId)!; l.suplido = marcados.get(l.gcCobroId)! }
+        porTipo = r.porTipo; baseCent = r.baseCent; ivaCent = r.ivaCent; suplidos = r.suplidos
+        if (baseCent + ivaCent + suplidos.reduce((t, x) => t + x.cent, 0) !== mandadoCent) throw new Error(`La factura de ${c?.nombre ?? codigo} con suplidos no da lo cobrado.`)
+      }
+    }
+
     const formas = new Set(ls.map((l) => FORMA(l.origen)))
     // R22c · Las filas como la maqueta, el último cobro («Pagado el …») y la cuenta de su mandato.
-    const filas = filasDeFactura(lineas.map((l) => ({ clave: l.gcCobroId, concepto: l.concepto.codigo, texto: l.texto, baseCent: l.baseCent })), e.mes, titulos, c?.nombre ?? null, e.incluye)
+    // R22e · Una línea que es suplido entero (base 0) no sale entre las líneas con IVA: sale en «Suplidos».
+    const filas = filasDeFactura(lineas.filter((l) => !(l.suplido && l.baseCent === 0)).map((l) => ({ clave: l.gcCobroId, concepto: l.concepto.codigo, texto: l.texto, baseCent: l.baseCent })), e.mes, titulos, c?.nombre ?? null, e.incluye)
     const fechas = ls.map((l) => l.fecha ?? null)
     const pagadoEl = fechas.every((x): x is string => !!x) ? [...fechas].sort().at(-1)! : null
     const deGc = ls.filter((l) => l.origen == null && l.cuenta?.final).sort((a, b) => String(a.fecha ?? '').localeCompare(String(b.fecha ?? '')))
@@ -223,8 +282,13 @@ export function armarRevision(e: EntradaRevision): Revision {
       if (l.ivaPct !== IVA_GENERAL) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `Esta línea va con el IVA del ${l.ivaPct} %, no del 21 %.` })
       else if (con?.porIva != null && con.porIva !== IVA_GENERAL) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `El concepto ${l.concepto.codigo} tiene en Cegid el IVA del ${con.porIva} %, y lo mandado va al 21 %.` })
       if (con?.conRetencion) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `El concepto ${l.concepto.codigo} lleva retención en Cegid, y lo mandado va sin retención.` })
+      // R22e · «Puede llevar suplidos», si aún no tiene ninguno marcado.
+      const m = ls[i]
+      const porque = l.suplido || l.laboral ? null : puedeLlevarSuplidos({ concepto: l.concepto.codigo, titulo: con?.descripcion ?? null, texto: l.texto, totalCent: l.totalCent, origen: l.origen, producto: m?.producto ?? null })
+      if (porque) avisos.push({ tipo: 'suplidos', factura: clave, linea: i, texto: porque })
     })
     const linea = new Map(lineas.map((l, i) => [l.gcCobroId, i]))
+    for (const a of avisosSuplido) avisos.push({ tipo: 'suplido_no_cuadra', factura: clave, linea: linea.get(a.clave) ?? null, texto: a.texto })
     for (const f of filas) for (const a of f.avisos) avisos.push({ tipo: a.tipo, factura: clave, linea: linea.get(a.clave) ?? null, texto: a.texto })
     if (!anteriores.length) avisos.push({ tipo: 'sin_anteriores', factura: clave, linea: null, texto: `No tiene facturas en Cegid de ${nombreMes(meses[0])}, ${nombreMes(meses[1])} ni ${nombreMes(meses[2])}.` })
     else if (!anteriores.some((a) => a.totalCent === total)) {
@@ -232,7 +296,8 @@ export function armarRevision(e: EntradaRevision): Revision {
     }
 
     facturas.push({ clave, serie: e.serie, cliente: { codigo, nombre: c?.nombre ?? `Cliente ${codigo} de Cegid`, nif: c?.nif ?? null, conNombre: !!c?.nombre },
-      lineas, porTipo, baseCent, ivaCent, retencion: null, totalCent: total, forma: formas.size === 1 ? [...formas][0] : 'Varias formas', anteriores, avisos, filas, pagadoEl, cuenta })
+      lineas, porTipo, baseCent, ivaCent, retencion: null, totalCent: total, forma: formas.size === 1 ? [...formas][0] : 'Varias formas', anteriores, avisos, filas, pagadoEl, cuenta,
+      suplidos, suplidosAt: suplidosAt.get(clave) ?? null })
   }
   return { facturas, noCuadran, totalCent, numero: grupos.size, avisos: facturas.flatMap((f) => f.avisos) }
 }
@@ -246,10 +311,12 @@ export function filtrarBorradores(fs: readonly Borrador[], busqueda: string, sol
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 /** El Excel para QBO: una fila por línea. Las cifras, en euros. */
-export const COLUMNAS_EXCEL = ['Cliente', 'Código', 'NIF', 'Concepto', 'Texto', 'Base', 'IVA %', 'IVA', 'Retención', 'Total'] as const
+// R22e · Con la columna «Suplido» (sin IVA): Base + IVA + Suplido = Total de cada línea.
+export const COLUMNAS_EXCEL = ['Cliente', 'Código', 'NIF', 'Concepto', 'Texto', 'Base', 'IVA %', 'IVA', 'Retención', 'Suplido', 'Total'] as const
 export function filasExcel(fs: readonly Borrador[]): (string | number)[][] {
   return fs.flatMap((f) => f.lineas.map((l) => {
-    const iva = l.totalCent - l.baseCent
-    return [f.cliente.nombre, f.cliente.codigo, f.cliente.nif ?? '', `${l.concepto.codigo}${l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''}`, l.texto, l.baseCent / 100, l.ivaPct, iva / 100, 0, l.totalCent / 100]
+    const sup = l.suplido?.cent ?? 0
+    const iva = l.totalCent - l.baseCent - sup
+    return [f.cliente.nombre, f.cliente.codigo, f.cliente.nif ?? '', `${l.concepto.codigo}${l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''}`, l.texto, l.baseCent / 100, l.ivaPct, iva / 100, 0, sup / 100, l.totalCent / 100]
   }))
 }

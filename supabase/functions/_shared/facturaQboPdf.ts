@@ -13,6 +13,9 @@
 //   · a la izquierda «Forma de pago» y, a la derecha, los totales y, bajo el total, «Pagado el …» y «Pendiente de
 //     pago»;
 //   · el pie: el emisor y su NIF (y los datos registrales y la cláusula de datos cuando QBO los dé) y «Página N de M».
+// R22e · Los SUPLIDOS (lo que QBO paga en nombre del cliente: notaría, registro, tasas) van SIN IVA y FUERA de la base
+// (art. 78.Tres.3 de la Ley del IVA): una línea propia «Suplidos · <qué es>» debajo de las líneas con IVA y antes de los
+// totales, y en los totales «Base imponible», «IVA 21 %», «Suplidos» y «Total». Total = base + IVA − retención + suplidos.
 // Si las cifras no cuadran con las líneas, NO hay PDF: lanza y dice qué. Sin dependencias de Node ni de Deno: jsPDF
 // se pasa desde fuera. No lo importa ninguna función del servidor (de momento solo la pantalla).
 // Lo prueba tests/unit/modules/conta/r22/facturaQbo.test.ts.
@@ -25,6 +28,9 @@ export interface TrabajadorQbo { nombre: string; cantidad: number; precioCent: n
 export type FilaQbo =
   | { tipo: 'linea'; nombre: string; /** «octubre 2026», o null (un trámite suelto no lleva mes). */ mes: string | null; explicacion: string | null; cantidad: number; precioCent: number; importeCent: number }
   | { tipo: 'grupo'; nombre: string; mes: string | null; explicacion: string | null; trabajadores: TrabajadorQbo[] }
+
+/** R22e · Un suplido: sin IVA y fuera de la base. `frase`: qué es («Notaría y registro constitución»). */
+export interface SuplidoQbo { frase: string; cent: number }
 
 export interface DatosFacturaQbo {
   emisor: {
@@ -48,6 +54,8 @@ export interface DatosFacturaQbo {
   baseCent: number
   ivaCent: number
   retencion: { pct: number; cent: number } | null
+  /** R22e · Los suplidos (sin IVA, fuera de la base). Sin ninguno: vacío o sin el campo. */
+  suplidos?: SuplidoQbo[]
   totalCent: number
   /** El cobro: «Pagado el dd/mm/aaaa −importe» y «Pendiente de pago». null: sin cobrar. */
   pagado: { fecha: string; cent: number } | null
@@ -64,7 +72,12 @@ export const QBO_PDF = {
   formaDePago: 'Forma de pago',
   pendiente: 'Pendiente de pago',
   aparte: (n: number) => `Los ${n} trabajadores, en la hoja aparte`,
+  /** R22e · La línea y la fila de los totales de los suplidos, y lo que dice debajo de cada uno. */
+  suplidos: 'Suplidos',
+  sinIva: 'Sin IVA: pagado en nombre del cliente',
 } as const
+/** R22e · Lo que suman los suplidos de una factura. */
+export const suplidosDe = (d: Pick<DatosFacturaQbo, 'suplidos'>) => (d.suplidos ?? []).reduce((t, x) => t + x.cent, 0)
 /** Más trabajadores que estos en un grupo: a la hoja aparte. */
 export const MAX_TRABAJADORES_EN_LINEA = 10
 
@@ -100,8 +113,13 @@ export function comprobarFacturaQbo(d: DatosFacturaQbo): string[] {
   const iva = d.porTipo.reduce((t, x) => t + x.ivaCent, 0)
   if (base !== d.baseCent) mal.push(`la base por tipos (${eurQbo(base)}) no es la base (${eurQbo(d.baseCent)})`)
   if (iva !== d.ivaCent) mal.push(`el IVA por tipos (${eurQbo(iva)}) no es el IVA (${eurQbo(d.ivaCent)})`)
-  const total = d.baseCent + d.ivaCent - (d.retencion?.cent ?? 0)
-  if (total !== d.totalCent) mal.push(`base + IVA − retención (${eurQbo(total)}) no es el total (${eurQbo(d.totalCent)})`)
+  const sup = suplidosDe(d)
+  for (const x of d.suplidos ?? []) {
+    if (!Number.isInteger(x.cent) || x.cent <= 0) mal.push(`un suplido de ${eurQbo(x.cent)}: tiene que ser más de 0`)
+    if (!x.frase.trim()) mal.push('un suplido sin decir qué es')
+  }
+  const total = d.baseCent + d.ivaCent - (d.retencion?.cent ?? 0) + sup
+  if (total !== d.totalCent) mal.push(`base + IVA − retención${sup ? ' + suplidos' : ''} (${eurQbo(total)}) no es el total (${eurQbo(d.totalCent)})`)
   for (const f of d.filas) if (f.tipo === 'grupo' && !f.trabajadores.length) mal.push(`el grupo «${f.nombre}» no tiene ningún trabajador`)
   return mal
 }
@@ -274,9 +292,26 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
     raya(y + 0.5, RAYA, 1); y += 1
   }
 
+  // R22e · Los suplidos: debajo de las líneas con IVA, cada uno en la suya, con «Sin IVA…» debajo.
+  for (const x of d.suplidos ?? []) {
+    // «Suplidos · <frase>»; si la frase no cabe en la columna, lo que sobra sigue debajo (nunca se corta).
+    const neg = ancho(QBO_PDF.suplidos, 'InterSemi', 12) + ancho(' ', 'Inter', 12)
+    const resto = partir(`· ${x.frase}`, 'Inter', 12, anchoConcepto - neg)
+    const sigue = resto.length > 1 ? partir(resto.slice(1).join(' '), 'Inter', 12, anchoConcepto) : []
+    const ex = explicar(QBO_PDF.sinIva)
+    const alto = 10 + (1 + sigue.length) * 12 * LH + ex.length * 11 * LH + 10 + 1
+    if (y + alto > finCuerpo) hojaNueva()
+    texto(QBO_PDF.suplidos, IZQ, y + 10, 'InterSemi', 12, TINTA)
+    texto(resto[0] ?? '', IZQ + neg, y + 10, 'Inter', 12, TINTA)
+    sigue.forEach((l, i) => texto(l, IZQ, y + 10 + (i + 1) * 12 * LH, 'Inter', 12, TINTA))
+    importes(y + 10, 1, x.cent, x.cent)
+    ex.forEach((l, i) => texto(l, IZQ, y + 10 + (1 + sigue.length) * 12 * LH + i * 11 * LH, 'Inter', 11, APOYO))
+    y += alto - 1; raya(y + 0.5, RAYA, 1); y += 0.5
+  }
+
   // ── La forma de pago y los totales ──────────────────────────────────────────────────────────────────────────
   y += HUECO
-  const filasTot = 1 + d.porTipo.length + (d.retencion?.cent ? 1 : 0)
+  const filasTot = 1 + d.porTipo.length + (d.retencion?.cent ? 1 : 0) + (d.suplidos?.length ? 1 : 0)
   const altoTot = filasTot * (12 * LH + 6) + 2 + 8 + 20 * LH + (d.pagado ? 2 * (12 * LH + 6) : 0)
   if (y + altoTot > finCuerpo + HUECO) { doc.addPage(); y = HOJA.arriba }
   let yp = y + 2
@@ -293,6 +328,7 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   fila('Base imponible', eurQbo(d.baseCent))
   for (const t of d.porTipo) fila(`IVA ${pctQ(t.tipo)}`, eurQbo(t.ivaCent))
   if (d.retencion?.cent) fila(`Retención IRPF ${pctQ(d.retencion.pct)}`, eurQbo(d.retencion.cent), 'Inter', TINTA, true)
+  if (d.suplidos?.length) fila(QBO_PDF.suplidos, eurQbo(suplidosDe(d)))
   // La raya del total: margin-top 2 y padding-top 8 (el hueco de 6 ya va sumado).
   yt += 2
   raya(yt + 0.75, TINTA, 1.5, xTot, DER); yt += 1.5 + 8
