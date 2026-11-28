@@ -14,6 +14,9 @@
 // trabajadores en una línea, a 1366: en partes iguales se parte en uno por línea con el total igual y la nota en el
 // panel; si no se reparte justo, no se parte y va a «Para mirar».
 //
+// R22e · Los suplidos, a 1366 y a 1920: un trámite de 1.000,00 € (cliente 105) con «Puede llevar suplidos»; «Es suplido
+// (sin IVA)» todo y una parte, un importe que no cuadra al céntimo, «Está bien» con el suplido, y «Quitar el suplido».
+//
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE se simula (como en
 // ../r21/facturar-mes.spec.ts), con datos inventados (T11). Nada se escribe: ni en Sumied ni en Cegid.
 
@@ -39,7 +42,9 @@ type Fila = Record<string, unknown>
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
 const objeto = (r: Route, x: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) })
 
-async function simular(page: Page, Q: string, laboral = false) {
+const TRAMITE = 'OTROS TRAMITES CONSTITUCION SOCIEDAD'
+
+async function simular(page: Page, Q: string, laboral = false, tramite = false) {
   await page.route(/\/rest\/v1\/company\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.continue()
     const resp = await r.fetch().catch(() => null)
@@ -58,17 +63,21 @@ async function simular(page: Page, Q: string, laboral = false) {
   // R22d · Con `laboral`, la 103 lleva además dos líneas de laboral con dos trabajadores cada una: 40,00 de base (se
   // parte en 20,00 + 20,00) y 25,01 (no se reparte justo: no se parte).
   const deQuien: [string, number, number, string, string?][] = [['1', 101, 121, 'GESTION MENSUAL'], ['2', 102, 60.5, 'GESTION MENSUAL'], ['3', 102, 60.5, LARGO], ['4', 103, 145.2, 'GESTION MENSUAL'], ['5', 104, 242, 'GESTION MENSUAL'],
-    ...(laboral ? [['6', 103, 48.4, LABORAL_PARTE, '0008'], ['7', 103, 30.26, LABORAL_NO_PARTE, '0008']] as [string, number, number, string, string][] : [])]
+    ...(laboral ? [['6', 103, 48.4, LABORAL_PARTE, '0008'], ['7', 103, 30.26, LABORAL_NO_PARTE, '0008']] as [string, number, number, string, string][] : []),
+    // R22e · Con `tramite`, la 105: un trámite de 1.000,00 € de «Otros trámites» (puede llevar suplidos).
+    ...(tramite ? [['8', 105, 1000, TRAMITE, '0039']] as [string, number, number, string, string][] : [])]
   const cobros = deQuien.map(([g, , importe]) => ({ gc_id: `PM${g}`, estado: 'paid_out', fecha: `${MES}-04`, importe, suscripcion_gc_id: `SB${g}`, mandato_gc_id: `MD${g}`, motivo_es: null }))
   const suscripciones = deQuien.map(([g]) => ({ gc_id: `SB${g}`, nombre: 'GESTORIA MENSUAL', gc_cliente_id: `CU${g}` }))
   const mandatos = deQuien.map(([g]) => ({ gc_id: `MD${g}`, gc_cliente_id: `CU${g}`, cuenta_final: `1${g}`, cuenta_pais: g === '5' ? 'BE' : 'ES' }))
   const enlaces = deQuien.map(([g, c]) => ({ gc_cliente_id: `CU${g}`, party_id: `p${c}`, estado: 'atado' }))
-  const nombres: Record<number, string> = { 101: 'Construcciones Ficticias, S.A.', 102: 'Talleres de Prueba, S.L.', 103: 'Cliente Nuevo de Prueba, S.L.', 104: 'Reformas de Prueba, S.L.' }
+  const nombres: Record<number, string> = { 101: 'Construcciones Ficticias, S.A.', 102: 'Talleres de Prueba, S.L.', 103: 'Cliente Nuevo de Prueba, S.L.', 104: 'Reformas de Prueba, S.L.',
+    ...(tramite ? { 105: 'Sociedad Nueva de Prueba, S.L.' } as Record<number, string> : {}) }
   const nif = (c: number) => `B0000${c}00`.slice(0, 9)
   const fichas = Object.entries(nombres).map(([c, name]) => ({ id: `p${c}`, name, tax_id: nif(Number(c)) }))
   const enlaces430 = Object.keys(nombres).map((c) => ({ entity_id: `p${c}`, company_account: { code: `43000${c}` } }))
   const clientesCegid = Object.entries(nombres).map(([c, nombre]) => ({ codigo: Number(c), nombre_comercial: null, nombre_fiscal: nombre, nif: nif(Number(c)), conceptos: [] as Fila[], leido_at: '2026-11-27T02:00:00Z' }))
-  const conceptosCegid = [{ codigo: '00001', descripcion: 'GESTORÍA MENSUAL', por_iva: 21, con_retencion: false, iva_incluido: false }, { codigo: '0008', descripcion: 'GESTION LABORAL', por_iva: 21, con_retencion: false, iva_incluido: false }]
+  const conceptosCegid = [{ codigo: '00001', descripcion: 'GESTORÍA MENSUAL', por_iva: 21, con_retencion: false, iva_incluido: false }, { codigo: '0008', descripcion: 'GESTION LABORAL', por_iva: 21, con_retencion: false, iva_incluido: false },
+    { codigo: '0039', descripcion: 'OTROS TRAMITES Y GESTIONES', por_iva: 21, con_retencion: false, iva_incluido: false }]
   const factura = (codigo: number, cliente: number, total: number, fecha: number) => ({ ejercicio: 2026, serie: '1', codigo, cliente, nif: null, fecha_cegid: fecha, total, retencion: 0, porcentaje_retencion: null, lineas: [] })
   // Octubre: 101 y 102 igual que ahora; 104 con 121,00 (ahora 242,00); 103, ninguna.
   const facturas = [factura(2700, 101, 121, 20261005), factura(2701, 102, 121, 20261005), factura(2702, 104, 121, 20261005)]
@@ -100,6 +109,8 @@ async function simular(page: Page, Q: string, laboral = false) {
   await page.route(/\/rest\/v1\/conta_servicio\?/, (r) => json(r, []))
   // R22b · Lo revisado de cada factura: nada todavía (la prueba de los botones lo simula con su estado).
   await page.route(/\/rest\/v1\/conta_factura_revision\?/, (r) => json(r, []))
+  // R22e · Los suplidos: ninguno todavía (la prueba de los suplidos lo simula con su estado).
+  await page.route(/\/rest\/v1\/conta_factura_suplido\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => ((r.request().headers()['accept'] ?? '').includes('vnd.pgrst.object')
     ? r.fulfill({ status: 406, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST116', message: 'Sin filas' }) }) : json(r, [])))
   await page.route(/\/rest\/v1\/rpc\/conta_factura_/, (r) => { pedidas.push({ accion: r.request().url() }); return objeto(r, { id: 'x', frase: 'Apuntado.' }) })
@@ -425,6 +436,164 @@ for (const ancho of [1366, 1920]) {
     // Ni Cegid ni las demás funciones: solo lo revisado y el visto bueno.
     expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
     expect(llamadas.map((x) => x.que)).toEqual(['revisar', 'revisar', 'revisar', 'revisar', 'revisar', 'todo_correcto'])
+    expect(errores).toEqual([])
+  })
+}
+
+// ── R22e · Los suplidos, a 1366 y a 1920 ────────────────────────────────────────────────────────────────────────────
+// Los suplidos y lo revisado se simulan con su estado (lo que la base guardaría, con la hora de verdad): así se ve que
+// cada botón manda lo que tiene que mandar y que la factura enseña lo que la base contesta. La base de verdad la prueba
+// supabase/staging/sql/20261128_r22e_suplidos_prueba.sql.
+async function simularSuplidos(page: Page) {
+  const filas: Fila[] = []
+  const revisadas = new Map<number, Fila>()
+  const llamadas: { que: string; cuerpo: Fila }[] = []
+  await page.route(/\/rest\/v1\/conta_factura_suplido\?/, (r) => json(r, filas))
+  await page.route(/\/rest\/v1\/conta_factura_revision\?/, (r) => json(r, [...revisadas.values()]))
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_suplido_marcar$/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    llamadas.push({ que: 'marcar', cuerpo: b })
+    const ahora = new Date().toISOString()
+    for (const x of filas) if (x.clave === b.p_clave && !x.deshecho_at) x.deshecho_at = ahora
+    filas.push({ cliente: b.p_cliente, serie: b.p_serie, clave: b.p_clave, importe: Number(b.p_importe), frase: b.p_frase, quien: 'Persona de Prueba', at: ahora, deshecho_at: null })
+    const eur = Number(b.p_importe).toLocaleString('es-ES', { minimumFractionDigits: 2 })
+    return objeto(r, { id: `s${filas.length}`, frase: `Apuntado: ${eur} € de suplido (sin IVA), «${b.p_frase}», en la factura del cliente ${b.p_cliente}.` })
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_suplido_deshacer$/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    llamadas.push({ que: 'deshacer', cuerpo: b })
+    for (const x of filas) if (x.clave === b.p_clave && !x.deshecho_at) x.deshecho_at = new Date().toISOString()
+    return objeto(r, { frase: `Quitado el suplido de la factura del cliente ${b.p_cliente}: la línea vuelve a ir entera con IVA.` })
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_revisar$/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    llamadas.push({ que: 'revisar', cuerpo: b })
+    revisadas.set(Number(b.p_cliente), { cliente: b.p_cliente, serie: b.p_serie, total: Number(b.p_total), estado: b.p_estado, frase: null, quien: 'Persona de Prueba', at: new Date().toISOString() })
+    return objeto(r, { id: 'r1', frase: `Apuntado: la factura del cliente ${b.p_cliente} está bien.` })
+  })
+  return { llamadas }
+}
+
+for (const ancho of [1366, 1920]) {
+  test(`R22e · los suplidos a ${ancho}: «Es suplido» todo y una parte, el total igual a lo cobrado, revisarla y «Quitar el suplido»`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: ancho, height: ancho === 1366 ? 768 : 1080 })
+    const errores: string[] = []
+    page.on('pageerror', (e) => errores.push(e.message))
+    const s = await entrarComo(page, CUENTA_A.email)
+    const Q = await empresa(s)
+    const { pedidas } = await simular(page, Q, false, true)
+    const { llamadas } = await simularSuplidos(page)
+    await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="cifra-cegid"]')).toHaveText('1.629,20 € · 5 facturas')
+    await page.getByRole('button', { name: 'Revisar las 5 facturas' }).click()
+    await page.getByRole('searchbox', { name: 'Buscar cliente' }).fill('sociedad nueva')
+    await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 1')
+    const hoja = page.locator('[data-prueba="factura"]')
+    const panel = page.locator('[data-prueba="panel-revisor"]')
+    const base = hoja.locator('[data-prueba="base"]')
+    const iva = hoja.locator('[data-prueba="iva"]')
+    const totalF = hoja.locator('[data-prueba="total-factura"]')
+    const lineaSup = hoja.locator('[data-prueba="linea-suplido"]')
+    const frase = panel.locator('[data-prueba="frase-suplido-guardado"]')
+    await expect(hoja.locator('[data-prueba="cliente"]')).toHaveText('Sociedad Nueva de Prueba, S.L.')
+    // Antes: todo con IVA (826,45 + 173,55) y «Puede llevar suplidos» en el panel y en «Para mirar».
+    await expect(base).toHaveText('826,45 €')
+    await expect(iva).toHaveText('173,55 €')
+    await expect(totalF).toHaveText('1.000,00 €')
+    await expect(lineaSup).toHaveCount(0)
+    await expect(page.locator('[data-prueba="avisos-factura"]')).toContainText('Puede llevar suplidos')
+    await expect(page.locator('[data-prueba="avisos-factura"]')).toContainText('«Otros trámites» de 1.000,00 €')
+
+    // «Es suplido (sin IVA)»: el panel de la derecha de la maqueta, con «Todo» por defecto. Sin «Qué es», lo pide y no
+    // manda nada.
+    await panel.locator('[data-prueba="es-suplido"]').click()
+    const caja = panel.locator('[data-prueba="caja-suplido"]')
+    const importe = caja.locator('[data-prueba="importe-suplido"]')
+    const que = caja.locator('[data-prueba="frase-suplido"]')
+    await expect(caja.getByRole('heading', { name: 'Es suplido (sin IVA)' })).toBeVisible()
+    await expect(caja).toContainText('Otros trámites y gestiones · 1.000,00 € cobrados')
+    await expect(caja.locator('[data-prueba="suplido-todo"]')).toBeChecked()
+    await expect(caja).toContainText('Todo: 1.000,00 €')
+    await expect(importe).toHaveCount(0)
+    await expect(que).toBeFocused()
+    await caja.locator('[data-prueba="guardar-suplido"]').click()
+    await expect(caja.locator('[data-prueba="falta-suplido"]')).toHaveText('Escribe qué es: sale en la factura (por ejemplo: Notaría y registro).')
+    expect(llamadas).toEqual([])
+    await foto(page, `suplido-dialogo-${ancho}`, false)
+    // Escape cierra sin guardar.
+    await que.press('Escape')
+    await expect(caja).toHaveCount(0)
+
+    // Todo suplido: la línea sale en «Suplidos», sin IVA; base e IVA a 0 y el total, lo cobrado.
+    await panel.locator('[data-prueba="es-suplido"]').click()
+    await que.fill('Notaría y registro constitución')
+    await caja.locator('[data-prueba="guardar-suplido"]').click()
+    await expect(frase).toHaveText('Apuntado: 1.000,00 € de suplido (sin IVA), «Notaría y registro constitución», en la factura del cliente 105.')
+    expect(llamadas[0]).toEqual({ que: 'marcar', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 105, p_clave: 'PM8', p_importe: '1000.00', p_frase: 'Notaría y registro constitución' } })
+    await expect(lineaSup).toHaveCount(1)
+    await expect(lineaSup).toContainText('Suplidos · Notaría y registro constitución')
+    await expect(lineaSup).toContainText('Sin IVA: pagado en nombre del cliente')
+    await expect(lineaSup.locator('[data-prueba="importe-suplido"]')).toHaveText('1.000,00 €')
+    await expect(hoja.locator('[data-prueba="linea"]')).toHaveCount(0)
+    await expect(base).toHaveText('0,00 €')
+    await expect(iva).toHaveText('0,00 €')
+    await expect(hoja.locator('[data-prueba="suplidos"]')).toHaveText('1.000,00 €')
+    await expect(totalF).toHaveText('1.000,00 €')
+    await expect(hoja.locator('[data-prueba="pendiente"]')).toContainText('0,00 €')
+    await expect(panel.locator('[data-prueba="suplido-marcado"]')).toContainText('Suplido: 1.000,00 € · Notaría y registro constitución')
+    await expect(page.locator('[data-prueba="avisos-factura"]')).not.toContainText('Puede llevar suplidos')
+    await foto(page, `suplido-todo-${ancho}`)
+
+    // Una parte (con honorarios): un importe que no deja el resto al céntimo, no; 400,00, sí.
+    await panel.locator('[data-prueba="cambiar-suplido"]').click()
+    await expect(que).toHaveValue('Notaría y registro constitución')
+    await caja.locator('[data-prueba="suplido-parte"]').check()
+    await expect(importe).toHaveValue('1.000,00')
+    await expect(caja.locator('[data-prueba="resto-suplido"]')).toHaveText('Todo es suplido: no quedan honorarios.')
+    await importe.fill('400,04')
+    await que.fill('Tasas del registro')
+    await expect(caja.locator('[data-prueba="falta-suplido"]')).toHaveText('Con 400,04 € de suplido, el resto no sale al céntimo con el IVA del 21 %: pon 400,03 € o 400,05 €.')
+    await caja.locator('[data-prueba="guardar-suplido"]').click()
+    expect(llamadas).toHaveLength(1)
+    await importe.fill('400')
+    await expect(caja.locator('[data-prueba="resto-suplido"]')).toHaveText('El resto, 600,00 €, son honorarios: 495,87 € + IVA')
+    await expect(caja.locator('[data-prueba="falta-suplido"]')).toHaveCount(0)
+    await foto(page, `suplido-una-parte-${ancho}`, false)
+    await importe.press('Enter')
+    await expect(frase).toHaveText('Apuntado: 400,00 € de suplido (sin IVA), «Tasas del registro», en la factura del cliente 105.')
+    expect(llamadas[1].cuerpo).toMatchObject({ p_clave: 'PM8', p_importe: '400.00', p_frase: 'Tasas del registro' })
+    await expect(hoja.locator('[data-prueba="linea"]')).toHaveCount(1)
+    await expect(hoja.locator('[data-prueba="linea"] [data-prueba="importe"]')).toHaveText('495,87 €')
+    await expect(lineaSup).toContainText('Suplidos · Tasas del registro')
+    await expect(base).toHaveText('495,87 €')
+    await expect(iva).toHaveText('104,13 €')
+    await expect(hoja.locator('[data-prueba="suplidos"]')).toHaveText('400,00 €')
+    await expect(totalF).toHaveText('1.000,00 €')
+    await expect(panel.locator('[data-prueba="suplido-marcado"]')).toContainText('(el resto, 600,00 €, con IVA)')
+    await foto(page, `suplido-parte-${ancho}`)
+
+    // Se revisa como cualquier otra: «Está bien», con el total de siempre.
+    await page.locator('[data-prueba="esta-bien"]').click()
+    await expect(page.locator('[data-prueba="estado-factura"]')).toContainText('Está bien.')
+    expect(llamadas[2]).toEqual({ que: 'revisar', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 105, p_total: '1000.00', p_estado: 'bien', p_frase: null } })
+
+    // «Quitar el suplido»: la línea vuelve entera con IVA, y la revisión de antes ya no vale.
+    await panel.locator('[data-prueba="quitar-suplido"]').click()
+    await expect(frase).toHaveText('Quitado el suplido de la factura del cliente 105: la línea vuelve a ir entera con IVA.')
+    expect(llamadas[3]).toEqual({ que: 'deshacer', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 105, p_clave: 'PM8' } })
+    await expect(lineaSup).toHaveCount(0)
+    await expect(base).toHaveText('826,45 €')
+    await expect(iva).toHaveText('173,55 €')
+    await expect(totalF).toHaveText('1.000,00 €')
+    await expect(hoja.locator('[data-prueba="suplidos"]')).toHaveCount(0)
+    await expect(page.locator('[data-prueba="estado-factura"]')).toContainText('Ha cambiado: después de revisarla se marcó o se quitó un suplido.')
+    await expect(panel.locator('[data-prueba="es-suplido"]')).toBeVisible()
+    // Ni Cegid ni las demás funciones.
+    expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
+    expect(llamadas.map((x) => x.que)).toEqual(['marcar', 'marcar', 'revisar', 'deshacer'])
     expect(errores).toEqual([])
   })
 }

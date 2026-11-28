@@ -6,6 +6,8 @@
 // Una revisión vale para su factura solo si se hizo sobre el MISMO total: si lo mandado a Cegid cambia después, la
 // factura vuelve a estar sin revisar (y lo dice). Así «Todo correcto» nunca da el visto bueno a una factura que ya no es
 // la que se miró. La base lo comprueba otra vez (conta_factura_revision_todo_correcto: N facturas bien, con su total).
+// R22e · Y si después de revisarla se marcó o se deshizo un suplido (Borrador.suplidosAt), la factura ya no es la que se
+// miró: también vuelve a estar sin revisar, aunque el total sea el mismo.
 // Lo prueba tests/unit/modules/conta/r22/revision.test.ts.
 
 import type { Borrador } from './borradores'
@@ -26,12 +28,13 @@ export type EstadoFactura =
   | { que: 'sin_revisar' }
   | { que: 'bien'; quien: string | null; at: string }
   | { que: 'error'; frase: string; quien: string | null; at: string }
-  | { que: 'cambiada'; antesCent: number }
+  | { que: 'cambiada'; antesCent: number; porSuplido?: boolean }
 
 export function estadoDe(f: Borrador, revisiones: ReadonlyMap<number, RevisionGuardada>): EstadoFactura {
   const r = revisiones.get(f.cliente.codigo)
   if (!r || r.serie !== f.serie) return { que: 'sin_revisar' }
   if (r.totalCent !== f.totalCent) return { que: 'cambiada', antesCent: r.totalCent }
+  if (f.suplidosAt && Date.parse(f.suplidosAt) > Date.parse(r.at)) return { que: 'cambiada', antesCent: r.totalCent, porSuplido: true }
   return r.estado === 'bien' ? { que: 'bien', quien: r.quien, at: r.at } : { que: 'error', frase: r.frase ?? '', quien: r.quien, at: r.at }
 }
 

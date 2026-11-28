@@ -1,0 +1,6 @@
+{
+ "_que": "R22e · Los suplidos en la revisión de las facturas de QBO · contexto de la BASE LOCAL con la estructura de staging, en SOLO LECTURA. 2245: añade una tabla y dos funciones, ninguna existe antes (el analizador las da por nuevas). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-28T21:55Z",
+ "tanda": { "supabase/migrations/20261128T2245_r22e_suplidos.sql": "ce52119892e7a331cd7621cac5ebd744" },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

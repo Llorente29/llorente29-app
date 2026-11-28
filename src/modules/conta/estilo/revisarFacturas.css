@@ -140,3 +140,39 @@
 .r21-con-error { margin-bottom: 14px; padding-bottom: 6px; }
 .r21-con-error h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: var(--s-falta); }
 .r21-con-error .r21-nota { margin: 0 0 6px; }
+
+/* ── R22e · Los suplidos ─────────────────────────────────────────────────────── */
+/* En el panel: el botón de cada línea, lo ya marcado y la caja pequeña que pide cuánto y qué es. */
+.r22-suplido { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.r22-es-suplido { align-self: flex-start; font-size: 13px; }
+.r22-suplido-hay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border-radius: 8px;
+  background: var(--s-ok-fondo); color: var(--s-tinta); font-size: 13px; }
+.r22-suplido-botones { display: flex; gap: 6px; }
+.r22-suplido-botones .r21-accion { font-size: 13px; }
+/* «Es suplido (sin IVA)»: el panel de la derecha de la maqueta aprobada (pantalla 4, 28/11), 560 px, con su fondo. */
+.r22-suplido-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(20, 35, 43, 0.28); display: flex; justify-content: flex-end; }
+.r22-suplido-caja { width: min(560px, 100vw); height: 100%; box-sizing: border-box; background: #FFFFFF; color: #14232B; box-shadow: -12px 0 32px rgba(20, 35, 43, 0.14);
+  display: flex; flex-direction: column; font-size: 14px; }
+.r22-suplido-cabeza { padding: 24px 28px 16px; border-bottom: 1px solid #E6ECF0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.r22-suplido-cabeza h2 { margin: 4px 0 0; font-size: 21px; font-weight: 700; }
+.r22-suplido-que { font-size: 12px; color: #4A5A61; }
+.r22-suplido-cerrar { border: 0; background: none; font-size: 22px; line-height: 1; color: #4A5A61; cursor: pointer; min-width: 44px; min-height: 44px; }
+.r22-suplido-cuerpo { padding: 20px 28px; display: flex; flex-direction: column; gap: 18px; flex-grow: 1; overflow-y: auto; }
+.r22-suplido-ayuda { margin: 0; font-size: 13px; color: #4A5A61; line-height: 1.45; }
+.r22-suplido-cuanto { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.r22-suplido-cuanto legend { font-weight: 600; font-size: 13px; margin-bottom: 8px; padding: 0; }
+.r22-suplido-opcion { display: flex; flex-direction: column; gap: 10px; border: 1px solid #C9D3DA; border-radius: 10px; padding: 12px 14px; min-height: 44px; box-sizing: border-box; }
+label.r22-suplido-opcion { flex-direction: row; align-items: center; cursor: pointer; }
+.r22-suplido-opcion[data-elegida='si'] { border: 2px solid #1E63C9; background: #F3F7FD; }
+.r22-suplido-radio { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.r22-suplido-opcion input[type='radio'], .r22-suplido-radio input[type='radio'] { width: 18px; height: 18px; margin: 0; }
+.r22-suplido-importe { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; color: #4A5A61; font-variant-numeric: tabular-nums; }
+.r22-suplido-importe input, .r22-suplido-campo input { min-height: 44px; box-sizing: border-box; border: 1px solid #C9D3DA; border-radius: 8px; padding: 0 12px; font: inherit;
+  font-size: 14px; font-weight: 400; color: #14232B; background: #FFFFFF; }
+.r22-suplido-importe input { text-align: right; }
+.r22-suplido-campo { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; }
+.r22-suplido-cuerpo > .r21-frase { margin: 0; }
+.r22-suplido-pie { padding: 16px 28px; border-top: 1px solid #E6ECF0; display: flex; gap: 10px; justify-content: flex-end; }
+.r22-suplido-pie .r21-boton { min-height: 44px; }
+.r22-suplido-pie .r21-boton:not([data-tipo]) { background: #1E63C9; color: #FFFFFF; }
+.r22-suplido > .r21-frase { margin: 0; font-size: 13px; }

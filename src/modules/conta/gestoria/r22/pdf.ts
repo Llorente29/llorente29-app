@@ -52,6 +52,8 @@ export function datosBorrador(f: Borrador, emisor: DatosFacturaQbo['emisor'], cl
     baseCent: f.baseCent,
     ivaCent: f.ivaCent,
     retencion: f.retencion,
+    // R22e · Los suplidos, sin IVA y fuera de la base: «Suplidos · <qué es>».
+    suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent })),
     totalCent: f.totalCent,
     // Lo mandado es lo cobrado: pagada entera el día del último cobro.
     pagado: f.pagadoEl ? { fecha: f.pagadoEl, cent: f.totalCent } : null,

@@ -130,8 +130,8 @@ describe('R22a · buscar, filtrar y bajar', () => {
     expect(filtrarBorradores(r.facturas, '', true).map((f) => f.cliente.codigo)).toEqual([102])
     expect(filtrarBorradores(r.facturas, 'construcciones', true)).toEqual([])
   })
-  it('el Excel: una fila por línea con cliente, concepto, texto, base, IVA, retención y total', () => {
-    expect(filasExcel(r.facturas)[0]).toEqual(['Construcciones Ficticias, S.A.', 101, 'A00000000', '0039 · Gestión', 'GESTION MENSUAL', 100, 21, 21, 0, 121])
+  it('el Excel: una fila por línea con cliente, concepto, texto, base, IVA, retención, suplido (R22e) y total', () => {
+    expect(filasExcel(r.facturas)[0]).toEqual(['Construcciones Ficticias, S.A.', 101, 'A00000000', '0039 · Gestión', 'GESTION MENSUAL', 100, 21, 21, 0, 0, 121])
     expect(filasExcel(r.facturas)).toHaveLength(3)
   })
   it('el PDF: todas en uno, con el modelo de QBO, cada una en su hoja y con «Página 1 de 1»', () => {

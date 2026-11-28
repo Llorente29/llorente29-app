@@ -32,7 +32,7 @@ import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
 import { armarRevision, COLUMNAS_EXCEL, filasExcel } from '../r22/borradores'
 import { bajarBytes, datosBorrador, emisorQbo, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
-import { leerIncluye, leerLogoEmpresa, leerRevisiones, revisarFactura, todoCorrecto } from '../r22/datos'
+import { deshacerSuplido, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
 import { datosDeLaRevision } from '../r22/deLaPagina'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 
@@ -74,6 +74,8 @@ export function FacturarMesPage() {
   const anioAntes = Number(mes.slice(5, 7)) <= 3
   // R22c · El «Qué incluye» de «Tarifa y paquetes», para la explicación de cada línea de la factura.
   const inc = useLeer(listo && revisando ? () => leerIncluye(empresa.id) : null, `${empresa?.id}:${revisando ? 'revisando' : 'no'}:r22-incluye`)
+  // R22e · Los suplidos marcados en las líneas de las facturas del mes (vivos y deshechos).
+  const sp = useLeerConservando(listo ? () => leerSuplidos(empresa.id, mes) : null, `${empresa?.id}:${mes}:r22-suplidos`, `${empresa?.id}:${mes}`)
   const cgAntes = useLeer(listo && anioAntes && revisando ? () => leerGuardadoCegid(empresa.id, anio - 1) : null, `${empresa?.id}:${anio - 1}:${revisando ? 'revisando' : 'no'}:r22-cegid-antes`)
 
   // Lo de esta visita (aún no se guarda: ver arriba).
@@ -229,12 +231,15 @@ export function FacturarMesPage() {
     if (anioAntes && !cgAntes.datos && !cgAntes.error) return <TarjetaCargando />
     // R22b · El logo de Ajustes; si no se puede leer, sin logo (la factura se revisa igual). R22c · Y el «Qué incluye».
     if ((!lg.datos && !lg.error) || (!inc.datos && !inc.error)) return <TarjetaCargando />
+    // R22e · Sin los suplidos no se pinta: una factura sin ellos daría la base mal. Si no se pueden leer, lo dice.
+    if (sp.error) return <ErrorConReintento mensaje={`No se han podido leer los suplidos: ${msg(sp.error)}`} reintentar={() => sp.recargar()} />
+    if (!sp.datos) return <TarjetaCargando />
     // R22c · De cada línea, el día de su cobro y la cuenta de su mandato; de cada cliente, la dirección de su ficha.
     const de = datosDeLaRevision(d.datos!, bk.datos?.cobros ?? [])
     const revision = armarRevision({ mes, serie: '1',
       mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
         fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
-      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])], incluye: inc.datos ?? new Map() })
+      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])], incluye: inc.datos ?? new Map(), suplidos: sp.datos })
     const emisor = emisorQbo(d.datos!.empresa, lg.datos?.logo ?? null)
     const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
     return (
@@ -243,6 +248,8 @@ export function FacturarMesPage() {
         alVolver={() => { setRevisando(null); setRevisarDesde(null) }}
         revisiones={rv.datos ?? new Map()} vistoBueno={vbL.datos ? { quien: vbL.datos.quien, at: vbL.datos.at } : null} inicial={revisarDesde}
         alRevisar={async (f, estado, texto) => { const dicho = await revisarFactura(empresa.id, mes, f.serie, f.cliente.codigo, f.totalCent, estado, texto); rv.recargar(); return dicho }}
+        alSuplido={async (f, linea, cent, texto) => { const dicho = await marcarSuplido(empresa.id, mes, f.serie, f.cliente.codigo, linea, cent, texto); sp.recargar(); return dicho }}
+        alQuitarSuplido={async (f, linea) => { const dicho = await deshacerSuplido(empresa.id, mes, f.serie, f.cliente.codigo, linea); sp.recargar(); return dicho }}
         alTodoCorrecto={async () => {
           // El mismo visto bueno del paso 4 (conta_factura_visto_bueno), con el total y las facturas del paso 4.
           const dicho = await todoCorrecto(empresa.id, mes, '1', todo.paso4!.serie1.totalCent, todo.paso4!.serie1.facturas)

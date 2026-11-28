@@ -12,14 +12,18 @@
 //     Pendientes. Con todas revisadas y ninguna con error, «Todo correcto: QBO da el visto bueno», que escribe el visto
 //     bueno del paso 4.
 //   · Anterior/Siguiente (y las flechas del teclado), el buscador por cliente y «Solo lo que hay que mirar».
+//   · R22e · En el panel, en cada línea (menos la gestión laboral), «Es suplido (sin IVA)»: una caja pequeña pide cuánto
+//     es suplido (por defecto, lo cobrado en la línea) y qué es, y enseña cómo quedará la factura antes de guardar. Una
+//     línea con suplido dice cuánto y qué es, con «Cambiar» y «Quitar el suplido».
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import { filtrarBorradores, TITULO_AVISO, type Aviso, type Borrador, type Revision, type TipoAviso } from './borradores'
 import { FacturaQbo } from './FacturaQbo'
 import { datosBorrador, MARCA_BORRADOR } from './pdf'
 import { avance, estadoDe, fraseAvance, type EstadoRevision, type RevisionGuardada } from './revision'
+import { centDeTexto, MAX_FRASE_SUPLIDO, repartirConSuplidos, type SuplidoDeLinea } from './suplidos'
 
 export interface PropsRevisarFacturas {
   empresa: string
@@ -44,10 +48,14 @@ export interface PropsRevisarFacturas {
   vistoBueno?: { quien: string | null; at: string } | null
   /** R22b · La factura con la que se abre (la clave de un error de Pendientes). */
   inicial?: string | null
+  /** R22e · «Es suplido (sin IVA)» en una línea: cuánto y qué es. Devuelve la frase de la base; si falla, lanza. */
+  alSuplido?: (f: Borrador, clave: string, cent: number, frase: string) => Promise<string>
+  /** R22e · «Quitar el suplido» de una línea. Devuelve la frase de la base; si falla, lanza. */
+  alQuitarSuplido?: (f: Borrador, clave: string) => Promise<string>
 }
 
 const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES')} ${x === 1 ? uno : varios}`
-const TIPOS: TipoAviso[] = ['sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'iva', 'importe', 'sin_anteriores']
+const TIPOS: TipoAviso[] = ['suplido_no_cuadra', 'suplidos', 'sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'iva', 'importe', 'sin_anteriores']
 const pct = (x: number) => `${x.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`
 const cuando = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 type FraseVista = { tono: 'bien' | 'mal' | 'trabajando'; texto: string }
@@ -218,7 +226,9 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
                 {estado.que === 'sin_revisar' && <span>Sin revisar.</span>}
                 {estado.que === 'bien' && <span><strong>Está bien.</strong> Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}.</span>}
                 {estado.que === 'error' && <span><strong>Hay un error:</strong> «{estado.frase}». Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}. Está en Pendientes.</span>}
-                {estado.que === 'cambiada' && <span><strong>Ha cambiado:</strong> se revisó con {euros(estado.antesCent)} y ahora es {euros(f.totalCent)}. Vuelve a mirarla.</span>}
+                {estado.que === 'cambiada' && (estado.porSuplido
+                  ? <span><strong>Ha cambiado:</strong> después de revisarla se marcó o se quitó un suplido. Vuelve a mirarla.</span>
+                  : <span><strong>Ha cambiado:</strong> se revisó con {euros(estado.antesCent)} y ahora es {euros(f.totalCent)}. Vuelve a mirarla.</span>)}
               </div>
               {escribiendo === null ? (
                 <div className="r22-revisar-botones">
@@ -244,7 +254,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
               {fraseRevision && <p className="r21-frase" role="status" data-prueba="frase-revision" data-tono={fraseRevision.tono === 'trabajando' ? undefined : fraseRevision.tono}>{fraseRevision.texto}</p>}
             </div>
           )}
-            <Revisor f={f} />
+            <Revisor key={f.clave} f={f} alSuplido={p.alSuplido} alQuitarSuplido={p.alQuitarSuplido} />
           </aside>
         </div>
       ) : <p className="r21-frase" data-prueba="sin-resultados">{busqueda ? `Ningún cliente con «${busqueda}»${soloMirar ? ' entre lo que hay que mirar' : ''}.` : 'No hay nada que mirar.'}</p>}
@@ -258,7 +268,10 @@ const ORIGEN = (o: string | null) => (o == null ? 'GoCardless' : o.startsWith('t
  * R22c · Lo que mira el revisor de QBO y NO sale en la factura: lo que hay que mirar y, de cada línea, cómo sale en la
  * factura, su concepto de Cegid, la serie y el texto original de GoCardless (o del banco).
  */
-function Revisor({ f }: { f: Borrador }) {
+function Revisor({ f, alSuplido, alQuitarSuplido }: { f: Borrador; alSuplido?: PropsRevisarFacturas['alSuplido']; alQuitarSuplido?: PropsRevisarFacturas['alQuitarSuplido'] }) {
+  // R22e · La línea cuyo suplido se está escribiendo (null: ninguna) y lo que contestó la base.
+  const [suplidoDe, setSuplidoDe] = useState<string | null>(null)
+  const [fraseSuplido, setFraseSuplido] = useState<{ clave: string } & FraseVista | null>(null)
   const comoSale = new Map<string, string>()
   for (const x of f.filas) {
     const t = `${x.fila.nombre}${x.fila.mes ? ` · ${x.fila.mes}` : ''}`
@@ -295,6 +308,21 @@ function Revisor({ f }: { f: Borrador }) {
               <div className="r22-origen-dato" data-prueba="concepto">Concepto de Cegid {l.concepto.codigo}{l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''} · serie {f.serie}{l.ivaPct !== 21 ? ` · IVA ${pct(l.ivaPct)}` : ''}</div>
               <div className="r22-origen-dato">{ORIGEN(l.origen)}: <span className="r22-origen-texto" data-prueba="texto">{l.texto}</span></div>
               {partidas[l.gcCobroId] > 1 && <div className="r22-partida" data-prueba="partida">Partida en {partidas[l.gcCobroId]} trabajadores</div>}
+              {alSuplido && alQuitarSuplido && !l.laboral && (
+                <Suplido f={f} l={l} abierto={suplidoDe === l.gcCobroId} ocupado={fraseSuplido?.tono === 'trabajando'}
+                  abrir={() => { setSuplidoDe(l.gcCobroId); setFraseSuplido(null) }} cerrar={() => setSuplidoDe(null)}
+                  frase={fraseSuplido?.clave === l.gcCobroId ? fraseSuplido : null}
+                  guardar={async (cent, texto) => {
+                    setFraseSuplido({ clave: l.gcCobroId, tono: 'trabajando', texto: 'Apuntando el suplido…' })
+                    try { const dicho = await alSuplido(f, l.gcCobroId, cent, texto); setSuplidoDe(null); setFraseSuplido({ clave: l.gcCobroId, tono: 'bien', texto: dicho }) }
+                    catch (e) { setFraseSuplido({ clave: l.gcCobroId, tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
+                  }}
+                  quitar={async () => {
+                    setFraseSuplido({ clave: l.gcCobroId, tono: 'trabajando', texto: 'Quitando el suplido…' })
+                    try { const dicho = await alQuitarSuplido(f, l.gcCobroId); setSuplidoDe(null); setFraseSuplido({ clave: l.gcCobroId, tono: 'bien', texto: dicho }) }
+                    catch (e) { setFraseSuplido({ clave: l.gcCobroId, tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
+                  }} />
+              )}
             </li>
           ))}
         </ul>
@@ -302,3 +330,123 @@ function Revisor({ f }: { f: Borrador }) {
     </>
   )
 }
+
+const textoDeCent = (c: number) => (c / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/**
+ * R22e · El suplido de una línea, en el panel del revisor: el botón «Es suplido (sin IVA)» o, si ya tiene, cuánto y
+ * qué es con «Cambiar» y «Quitar el suplido». La caja pide cuánto (por defecto, lo cobrado en la línea) y qué es, y
+ * enseña cómo quedará la factura (base, IVA, suplidos y total, que sigue siendo lo cobrado) antes de guardar.
+ */
+function Suplido({ f, l, abierto, ocupado, frase, abrir, cerrar, guardar, quitar }: {
+  f: Borrador; l: Borrador['lineas'][number]; abierto: boolean; ocupado: boolean; frase: FraseVista | null
+  abrir: () => void; cerrar: () => void; guardar: (cent: number, frase: string) => Promise<void>; quitar: () => Promise<void>
+}) {
+  return (
+    <div className="r22-suplido" data-prueba="suplido-linea">
+      {l.suplido && !abierto && (
+        <div className="r22-suplido-hay" data-prueba="suplido-marcado">
+          <span><strong>Suplido:</strong> {euros(l.suplido.cent)} · {l.suplido.frase}{l.suplido.cent < l.totalCent ? ` (el resto, ${euros(l.totalCent - l.suplido.cent)}, con IVA)` : ''}</span>
+          <span className="r22-suplido-botones">
+            <button type="button" className="r21-accion" data-prueba="cambiar-suplido" disabled={ocupado} onClick={abrir}>Cambiar</button>
+            <button type="button" className="r21-accion" data-prueba="quitar-suplido" disabled={ocupado} onClick={() => void quitar()}>Quitar el suplido</button>
+          </span>
+        </div>
+      )}
+      {!l.suplido && !abierto && (
+        <button type="button" className="r21-accion r22-es-suplido" data-prueba="es-suplido" disabled={ocupado} onClick={abrir}>Es suplido (sin IVA)</button>
+      )}
+      {abierto && <CajaSuplido f={f} l={l} ocupado={ocupado} cerrar={cerrar} guardar={guardar} />}
+      {frase && <p className="r21-frase" role="status" data-prueba="frase-suplido-guardado" data-tono={frase.tono === 'trabajando' ? undefined : frase.tono}>{frase.texto}</p>}
+    </div>
+  )
+}
+
+/**
+ * R22e · «Es suplido (sin IVA)», como la pantalla 4 de la maqueta aprobada (28/11): un panel a la derecha con «Todo» o
+ * «Una parte» (con su importe y, debajo, cuánto queda de honorarios: «El resto, 242,00 €, son honorarios: 200,00 € +
+ * IVA»), «Qué es (sale en la factura)», «Cancelar» y «Guardar la corrección». Se abre con lo que ya tenga la línea.
+ * El justificante (subir el PDF de la notaría) y «Que Sumied lo recuerde» no son de este PR.
+ */
+function CajaSuplido({ f, l, ocupado, cerrar, guardar }: {
+  f: Borrador; l: Borrador['lineas'][number]; ocupado: boolean; cerrar: () => void; guardar: (cent: number, frase: string) => Promise<void>
+}) {
+  const [modo, setModo] = useState<'todo' | 'parte'>(() => (l.suplido && l.suplido.cent < l.totalCent ? 'parte' : 'todo'))
+  const [importe, setImporte] = useState(() => textoDeCent(l.suplido?.cent ?? l.totalCent))
+  const [que, setQue] = useState(l.suplido?.frase ?? '')
+  const [falta, setFalta] = useState<string | null>(null)
+  const cajaImporte = useRef<HTMLInputElement | null>(null)
+  const cajaQue = useRef<HTMLInputElement | null>(null)
+  useEffect(() => { cajaQue.current?.focus() }, [])
+  const cent = modo === 'todo' ? l.totalCent : centDeTexto(importe)
+  // Cómo queda la factura: con los suplidos que ya tiene y éste, sobre las bases mandadas.
+  const vista = useMemo(() => {
+    if (cent == null || cent <= 0 || cent > l.totalCent) return null
+    const m = new Map<string, SuplidoDeLinea>(f.lineas.filter((x) => x.suplido && x.gcCobroId !== l.gcCobroId).map((x) => [x.gcCobroId, x.suplido!]))
+    m.set(l.gcCobroId, { cent, frase: que })
+    return repartirConSuplidos(f.lineas.map((x) => ({ clave: x.gcCobroId, baseCent: x.baseMandadaCent ?? x.baseCent, totalCent: x.totalCent, ivaPct: x.ivaPct })), m)
+  }, [cent, que, f.lineas, l.gcCobroId, l.totalCent])
+  const enviar = () => {
+    if (ocupado) return
+    if (cent == null || cent <= 0) { setFalta('Escribe cuánto es suplido, en euros (por ejemplo 758,00).'); cajaImporte.current?.focus(); return }
+    if (cent > l.totalCent) { setFalta(`No puede ser más que lo cobrado en esta línea (${euros(l.totalCent)}).`); return }
+    if (!que.trim()) { setFalta('Escribe qué es: sale en la factura (por ejemplo: Notaría y registro).'); cajaQue.current?.focus(); return }
+    if (vista && !vista.ok) { setFalta(vista.porque); return }
+    setFalta(null)
+    void guardar(cent, que.trim())
+  }
+  const teclas = (e: TeclaReact) => {
+    if (e.key === 'Escape') { e.preventDefault(); cerrar() }
+    if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); enviar() }
+  }
+  const resto = cent != null && cent > 0 && cent <= l.totalCent ? l.totalCent - cent : null
+  const baseResto = vista?.ok ? vista.bases.get(l.gcCobroId) ?? 0 : null
+  const aviso = falta ?? (vista && !vista.ok ? vista.porque : null)
+  return (
+    <div className="r22-suplido-fondo" onKeyDown={teclas}>
+      <div className="r22-suplido-caja" role="dialog" aria-modal="true" aria-labelledby="r22-suplido-titulo" data-prueba="caja-suplido">
+        <div className="r22-suplido-cabeza">
+          <div>
+            <div className="r22-suplido-que">{l.concepto.nombre ? fraseCorta(l.concepto.nombre) : 'Línea'} · {euros(l.totalCent)} cobrados</div>
+            <h2 id="r22-suplido-titulo">Es suplido (sin IVA)</h2>
+          </div>
+          <button type="button" className="r22-suplido-cerrar" aria-label="Cerrar" data-prueba="cerrar-suplido" onClick={cerrar}>×</button>
+        </div>
+        <div className="r22-suplido-cuerpo">
+          <p className="r22-suplido-ayuda">Un suplido es dinero que pagas por el cliente a otro (notaría, registro, tasas). Va sin IVA y aparte.</p>
+          <fieldset className="r22-suplido-cuanto">
+            <legend>¿Cuánto es suplido?</legend>
+            <label className="r22-suplido-opcion" data-elegida={modo === 'todo' ? 'si' : undefined}>
+              <input type="radio" name="r22-suplido-modo" data-prueba="suplido-todo" checked={modo === 'todo'} onChange={() => { setModo('todo'); setFalta(null) }} />
+              Todo: {euros(l.totalCent)}
+            </label>
+            <div className="r22-suplido-opcion" data-elegida={modo === 'parte' ? 'si' : undefined}>
+              <label className="r22-suplido-radio">
+                <input type="radio" name="r22-suplido-modo" data-prueba="suplido-parte" checked={modo === 'parte'} onChange={() => { setModo('parte'); setFalta(null); setTimeout(() => cajaImporte.current?.select(), 0) }} />
+                <strong>Una parte</strong>
+              </label>
+              {modo === 'parte' && (
+                <span className="r22-suplido-importe">
+                  <input ref={cajaImporte} data-prueba="importe-suplido" aria-label="Importe del suplido" inputMode="decimal" value={importe} onChange={(e) => { setImporte(e.target.value); setFalta(null) }} />
+                  <span data-prueba="resto-suplido">{resto == null ? `Hasta ${euros(l.totalCent)}.`
+                    : resto === 0 ? 'Todo es suplido: no quedan honorarios.'
+                    : baseResto != null ? `El resto, ${euros(resto)}, son honorarios: ${euros(baseResto)} + IVA` : `El resto, ${euros(resto)}, son honorarios con IVA.`}</span>
+                </span>
+              )}
+            </div>
+          </fieldset>
+          <label className="r22-suplido-campo">Qué es (sale en la factura)
+            <input ref={cajaQue} data-prueba="frase-suplido" maxLength={MAX_FRASE_SUPLIDO} value={que} placeholder="Notaría y registro" onChange={(e) => { setQue(e.target.value); setFalta(null) }} />
+          </label>
+          {aviso && <p className="r21-frase" data-tono="mal" data-prueba="falta-suplido">{aviso}</p>}
+        </div>
+        <div className="r22-suplido-pie">
+          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="cancelar-suplido" disabled={ocupado} onClick={cerrar}>Cancelar</button>
+          <button type="button" className="r21-boton" data-prueba="guardar-suplido" disabled={ocupado} onClick={enviar}>Guardar la corrección</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+/** «OTROS TRAMITES Y GESTIONES» → «Otros trámites y gestiones», para la cabecera del panel. */
+const fraseCorta = (t: string) => { const x = t.trim().toLowerCase().replace(/\btramites\b/g, 'trámites').replace(/\bgestion\b/g, 'gestión'); return x.charAt(0).toUpperCase() + x.slice(1) }
