@@ -47182,6 +47182,86 @@ COMMENT ON FUNCTION public.conta_factura_revision_todo_correcto(p_company uuid, 
 
 
 --
+-- Name: conta_factura_suplido_deshacer(uuid, date, text, integer, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_factura_suplido_deshacer(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_s text := nullif(upper(trim(coalesce(p_serie, ''))), '');
+  v_k text := nullif(trim(coalesce(p_clave, '')), '');
+  v_n int;
+begin
+  perform public._conta_gestoria_puede(p_company);
+  if p_mes is null or p_mes <> date_trunc('month', p_mes)::date then raise exception 'El mes va como el día 1 del mes.' using errcode = '22023'; end if;
+  if v_s is null or v_k is null or coalesce(p_cliente, 0) <= 0 then raise exception 'Faltan la serie, el cliente o la línea.' using errcode = '22023'; end if;
+  update public.conta_factura_suplido set deshecho_por = public.conta_nombre_actor(), deshecho_por_id = auth.uid(), deshecho_at = now()
+   where company_id = p_company and mes = p_mes and serie = v_s and cliente = p_cliente and clave = v_k and deshecho_at is null;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then raise exception 'Esa línea no tiene ningún suplido marcado.' using errcode = 'P0002'; end if;
+  return jsonb_build_object('frase', format('Quitado el suplido de la factura del cliente %s: la línea vuelve a ir entera con IVA.', p_cliente));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_factura_suplido_deshacer(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_factura_suplido_deshacer(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text) IS 'R22e · «Quitar el suplido» de una línea de una factura de QBO: queda deshecho (no se borra). Solo quien puede en la gestoría.';
+
+
+--
+-- Name: conta_factura_suplido_marcar(uuid, date, text, integer, text, numeric, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_factura_suplido_marcar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_importe numeric, p_frase text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_cuenta uuid := public._conta_gestoria_puede(p_company);
+  v_s text := nullif(upper(trim(coalesce(p_serie, ''))), '');
+  v_k text := nullif(trim(coalesce(p_clave, '')), '');
+  v_f text := nullif(regexp_replace(trim(coalesce(p_frase, '')), '\s+', ' ', 'g'), '');
+  v_total numeric;
+  v_id uuid;
+begin
+  if p_mes is null or p_mes <> date_trunc('month', p_mes)::date then raise exception 'El mes va como el día 1 del mes.' using errcode = '22023'; end if;
+  if v_s is null or v_s !~ '^[0-9A-Z]{1,5}$' then raise exception 'Falta la serie.' using errcode = '22023'; end if;
+  if coalesce(p_cliente, 0) <= 0 then raise exception 'Falta el cliente de la factura.' using errcode = '22023'; end if;
+  if v_k is null then raise exception 'Falta la línea de la factura.' using errcode = '22023'; end if;
+  if v_f is null then raise exception 'Escribe en una frase qué es el suplido (por ejemplo: Notaría y registro constitución).' using errcode = '22023'; end if;
+  if length(v_f) > 60 then raise exception 'La frase es demasiado larga: como mucho 60 letras.' using errcode = '22023'; end if;
+  if p_importe is null or p_importe <= 0 then raise exception 'El suplido tiene que ser de más de 0 €.' using errcode = '22023'; end if;
+  if p_importe <> round(p_importe, 2) then raise exception 'El suplido va en euros con dos decimales.' using errcode = '22023'; end if;
+  -- La línea: el cobro mandado vivo de ese cliente y esa serie, del mes de la factura.
+  select i.total into v_total from public.conta_cegid_incidencia i
+   where i.company_id = p_company and i.gc_cobro_id = v_k and i.cliente = p_cliente and upper(trim(i.serie)) = v_s
+     and i.mes = to_char(p_mes, 'YYYY-MM') and i.estado in ('mandando', 'mandada', 'facturada');
+  if v_total is null then raise exception 'Esa línea no está entre lo mandado del cliente % en la serie % de este mes.', p_cliente, v_s using errcode = 'P0002'; end if;
+  if p_importe > v_total then
+    raise exception 'El suplido (%) es más que lo cobrado en la línea (%).', public._conta_gestoria_euros(p_importe), public._conta_gestoria_euros(v_total) using errcode = '22023';
+  end if;
+  update public.conta_factura_suplido set deshecho_por = public.conta_nombre_actor(), deshecho_por_id = auth.uid(), deshecho_at = now()
+   where company_id = p_company and mes = p_mes and serie = v_s and cliente = p_cliente and clave = v_k and deshecho_at is null;
+  insert into public.conta_factura_suplido (account_id, company_id, mes, cliente, serie, clave, importe, frase, quien, quien_id)
+  values (v_cuenta, p_company, p_mes, p_cliente, v_s, v_k, p_importe, v_f, public.conta_nombre_actor(), auth.uid())
+  returning id into v_id;
+  return jsonb_build_object('id', v_id, 'frase', format('Apuntado: %s de suplido (sin IVA), «%s», en la factura del cliente %s.',
+    public._conta_gestoria_euros(p_importe), v_f, p_cliente));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_factura_suplido_marcar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_importe numeric, p_frase text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_factura_suplido_marcar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_importe numeric, p_frase text) IS 'R22e · «Es suplido (sin IVA)» en una línea de una factura de QBO: el importe (no más que lo cobrado en ella) y qué es. Uno vivo por línea; el anterior queda deshecho. Solo quien puede en la gestoría.';
+
+
+--
 -- Name: conta_factura_tiene_liquidacion(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -124995,6 +125075,42 @@ COMMENT ON TABLE public.conta_factura_revision IS 'R22b · «Está bien» / «Ha
 
 
 --
+-- Name: conta_factura_suplido; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_factura_suplido (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    mes date NOT NULL,
+    cliente integer NOT NULL,
+    serie text NOT NULL,
+    clave text NOT NULL,
+    importe numeric(14,2) NOT NULL,
+    frase text NOT NULL,
+    quien text,
+    quien_id uuid,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    deshecho_por text,
+    deshecho_por_id uuid,
+    deshecho_at timestamp with time zone,
+    CONSTRAINT conta_factura_suplido_clave_check CHECK (((length(clave) >= 1) AND (length(clave) <= 200))),
+    CONSTRAINT conta_factura_suplido_cliente_check CHECK ((cliente > 0)),
+    CONSTRAINT conta_factura_suplido_frase_check CHECK (((length(TRIM(BOTH FROM frase)) >= 1) AND (length(TRIM(BOTH FROM frase)) <= 60))),
+    CONSTRAINT conta_factura_suplido_importe_check CHECK ((importe > (0)::numeric)),
+    CONSTRAINT conta_factura_suplido_mes_check CHECK ((mes = (date_trunc('month'::text, (mes)::timestamp with time zone))::date)),
+    CONSTRAINT conta_factura_suplido_serie_check CHECK ((serie ~ '^[0-9A-Z]{1,5}$'::text))
+);
+
+
+--
+-- Name: TABLE conta_factura_suplido; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_factura_suplido IS 'R22e · Lo marcado como suplido (sin IVA, fuera de la base: art. 78.Tres.3 de la Ley del IVA) en cada línea de las facturas de QBO, en «Revisar las N facturas»: el importe, qué es, quién y cuándo. La línea es el cobro mandado (conta_cegid_incidencia.gc_cobro_id). Uno vivo por línea; el anterior queda deshecho.';
+
+
+--
 -- Name: conta_factura_visto_bueno; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -142877,6 +142993,14 @@ ALTER TABLE ONLY public.conta_factura_revision
 
 
 --
+-- Name: conta_factura_suplido conta_factura_suplido_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_suplido
+    ADD CONSTRAINT conta_factura_suplido_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_factura_visto_bueno conta_factura_visto_bueno_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -149273,6 +149397,20 @@ CREATE INDEX conta_factura_revision_empresa ON public.conta_factura_revision USI
 --
 
 CREATE UNIQUE INDEX conta_factura_revision_vivo ON public.conta_factura_revision USING btree (company_id, mes, serie, cliente) WHERE (sustituido_at IS NULL);
+
+
+--
+-- Name: conta_factura_suplido_empresa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_factura_suplido_empresa ON public.conta_factura_suplido USING btree (company_id, mes);
+
+
+--
+-- Name: conta_factura_suplido_vivo; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX conta_factura_suplido_vivo ON public.conta_factura_suplido USING btree (company_id, mes, serie, cliente, clave) WHERE (deshecho_at IS NULL);
 
 
 --
@@ -160162,6 +160300,22 @@ ALTER TABLE ONLY public.conta_factura_revision
 
 ALTER TABLE ONLY public.conta_factura_revision
     ADD CONSTRAINT conta_factura_revision_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_suplido conta_factura_suplido_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_suplido
+    ADD CONSTRAINT conta_factura_suplido_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_suplido conta_factura_suplido_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_suplido
+    ADD CONSTRAINT conta_factura_suplido_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
 
 
 --
@@ -172979,6 +173133,19 @@ ALTER TABLE public.conta_factura_revision ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_factura_revision_leer ON public.conta_factura_revision FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_factura_suplido; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_factura_suplido ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_factura_suplido conta_factura_suplido_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_factura_suplido_leer ON public.conta_factura_suplido FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -190516,6 +190683,24 @@ GRANT ALL ON FUNCTION public.conta_factura_revision_todo_correcto(p_company uuid
 
 
 --
+-- Name: FUNCTION conta_factura_suplido_deshacer(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_factura_suplido_deshacer(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_factura_suplido_deshacer(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_factura_suplido_deshacer(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_factura_suplido_marcar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_importe numeric, p_frase text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_factura_suplido_marcar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_importe numeric, p_frase text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_factura_suplido_marcar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_importe numeric, p_frase text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_factura_suplido_marcar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_importe numeric, p_frase text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_factura_tiene_liquidacion(p_invoice uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -204163,6 +204348,14 @@ GRANT ALL ON TABLE public.conta_factura_pendiente TO service_role;
 
 GRANT ALL ON TABLE public.conta_factura_revision TO authenticated;
 GRANT ALL ON TABLE public.conta_factura_revision TO service_role;
+
+
+--
+-- Name: TABLE conta_factura_suplido; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_factura_suplido TO authenticated;
+GRANT ALL ON TABLE public.conta_factura_suplido TO service_role;
 
 
 --
