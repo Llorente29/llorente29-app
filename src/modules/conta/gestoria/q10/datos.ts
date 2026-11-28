@@ -35,7 +35,8 @@ export interface DatosQ10 {
   /** Respuesta 4 · El concepto de Cegid que eligió una persona, por cobro suelto («cobro:PM…») o suscripción («suscripcion:SB…»). */
   elegidos: Map<string, string>
   suscripciones: SuscripcionQ10[]
-  mandatos: (MandatoQ10 & { final: string | null })[]
+  /** R22c · Con el país de la cuenta (cuenta_pais, comprobada el 28/11): el IBAN oculto de la factura. */
+  mandatos: (MandatoQ10 & { final: string | null; pais: string | null })[]
   enlaces: EnlaceQ10[]
   fichas: FichaQ10[]
   /** La 430 de cada ficha en Sumied (company_account_link «customer», principal): el código de su cliente en Cegid. */
@@ -62,7 +63,7 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     todas('los cobros de GoCardless', (a, b) => tabla('conta_gc_cobro').select('gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, motivo_es, descripcion')
       .eq('company_id', empresa).gte('fecha', `${mes}-01`).lte('fecha', finDeMes(mes)).order('gc_id').range(a, b)),
     todas('las suscripciones de GoCardless', (a, b) => tabla('conta_gc_suscripcion').select('gc_id, nombre, gc_cliente_id').eq('company_id', empresa).order('gc_id').range(a, b)),
-    todas('los mandatos de GoCardless', (a, b) => tabla('conta_gc_mandato').select('gc_id, gc_cliente_id, cuenta_final').eq('company_id', empresa).order('gc_id').range(a, b)),
+    todas('los mandatos de GoCardless', (a, b) => tabla('conta_gc_mandato').select('gc_id, gc_cliente_id, cuenta_final, cuenta_pais').eq('company_id', empresa).order('gc_id').range(a, b)),
     todas('los enlaces de GoCardless', (a, b) => tabla('conta_gc_enlace').select('gc_cliente_id, party_id, estado').eq('company_id', empresa).order('gc_cliente_id').range(a, b)),
     // El atado que usa «Clientes y cuotas» (columnas comprobadas el 26/11, regla 40).
     todas('los clientes de GoCardless de cada ficha', (a, b) => tabla('conta_cobro_cliente').select('party_id, gc_cliente_id, codigo_cliente').eq('company_id', empresa).not('gc_cliente_id', 'is', null).order('party_id').range(a, b)),
@@ -120,7 +121,7 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     empresa: emp.data as Fila,
     cobros: cobros.map((c) => ({ gcId: String(c.gc_id), estado: String(c.estado), fecha: String(c.fecha), importe: Number(c.importe), suscripcionId: s(c.suscripcion_gc_id), mandatoId: s(c.mandato_gc_id), motivo: s(c.motivo_es), descripcion: s(c.descripcion) })),
     suscripciones: suscripciones.map((x) => ({ gcId: String(x.gc_id), nombre: s(x.nombre), gcClienteId: s(x.gc_cliente_id) })),
-    mandatos: mandatos.map((x) => ({ gcId: String(x.gc_id), gcClienteId: s(x.gc_cliente_id), final: s(x.cuenta_final) })),
+    mandatos: mandatos.map((x) => ({ gcId: String(x.gc_id), gcClienteId: s(x.gc_cliente_id), final: s(x.cuenta_final), pais: s(x.cuenta_pais) })),
     enlaces: enlaces.map((x) => ({ gcClienteId: String(x.gc_cliente_id), partyId: s(x.party_id), estado: String(x.estado) })),
     fichas,
   }

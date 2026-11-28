@@ -1,0 +1,229 @@
+// src/modules/conta/gestoria/r22/lineas.ts
+//
+// R22c · El nombre de cada línea de la factura de QBO y el agrupado de la gestión laboral (Julio, 28/11). Puro: no lee
+// nada.
+//
+//   · Un concepto de la tabla aprobada (CONCEPTOS_APROBADOS de _shared/cegidMandar.ts: el único sitio de los nombres)
+//     → su nombre + « · » + el mes: «Gestoría mensual · octubre 2026». QBO cobra a MES VENCIDO: el mes es el de antes
+//     del de la factura (mesDelServicio), salvo que el texto de GoCardless diga otro («· Cuota agosto 2026» →
+//     agosto 2026; «… OCTUBRE» → octubre).
+//   · La gestión laboral: una fila de grupo «Gestión laboral · mes» sin importes y, debajo, un trabajador por línea (su
+//     nombre, del texto de GoCardless sin «GESTION LABORAL», en formato normal). Un cobro suelto de laboral va en el
+//     grupo de su mes. Sin nombre de trabajador o con dos en la misma línea: a «Para mirar»; no se parte.
+//   · Un concepto fuera de la tabla (un trámite, un recargo, un alta de autónomo…): SIN mes, con el título del
+//     concepto en Cegid en formato normal. Si Cegid no le da título: su texto de GoCardless sin el nombre del cliente,
+//     con mayúscula inicial, y a «Para mirar» («texto sin servicio conocido»).
+//   · Debajo del nombre, la explicación del servicio solo si «Tarifa y paquetes» la tiene (conta_servicio.incluye).
+// Lo prueba tests/unit/modules/conta/r22/lineas.test.ts.
+
+import { CONCEPTOS_APROBADOS } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { mesDeLinea, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+
+/** El concepto de Cegid de la gestión laboral: el que se agrupa por trabajadores. */
+export const CONCEPTO_LABORAL = '0008'
+
+/**
+ * Los servicios con nombre propio, por su concepto de Cegid, con el nombre de la tabla aprobada (un solo sitio: si se
+ * cambia allí, cambia en todas las facturas) y la clave de su servicio en «Tarifa y paquetes» (conta_servicio.clave),
+ * de donde sale su explicación.
+ */
+export const SERVICIOS_QBO: Readonly<Record<string, { nombre: string; claves: readonly string[] }>> = (() => {
+  const claves: Record<string, string[]> = {
+    '00001': ['gestoria_mensual'],
+    '0008': ['gestion_laboral'],
+    '0016': ['contasimple software', 'contasimple'],
+    '0021': ['vigilancia de notificaciones'],
+    '0034': ['oficina virtual mensual', 'oficina virtual'],
+  }
+  const r: Record<string, { nombre: string; claves: readonly string[] }> = {}
+  for (const c of Object.values(CONCEPTOS_APROBADOS)) if (claves[c.codigo]) r[c.codigo] = { nombre: c.nombre, claves: claves[c.codigo] }
+  return r
+})()
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '')
+
+/** El mes del servicio que cobra una factura del mes `mes` (AAAA-MM): el anterior (QBO cobra a mes vencido). */
+export function mesDelServicio(mes: string): string {
+  const [a, m] = mes.split('-').map(Number)
+  const t = a * 12 + (m - 1) - 1
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
+}
+
+const M = `(${MESES.join('|')})`
+/**
+ * Dónde dice un texto su mes: «Cuota agosto 2026», «mes de octubre», o el mes al final o entre paréntesis
+ * («… CEDIEL OCTUBRE», «(OCTUBRE EN NOVIEMBRE)»). Un mes en medio del texto no cuenta: puede ser un apellido (Abril).
+ */
+const MES_CUOTA = new RegExp(`\\b(?:cuota|mes)(?:\\s+de)?\\s+${M}\\b(?:\\s+(?:de\\s+)?(\\d{4}))?`)
+const MES_FINAL = new RegExp(`\\(?\\b${M}\\b(?:\\s+en\\s+${M})?(?:\\s+(?:de\\s+)?(\\d{4}))?\\)?\\s*$`)
+
+/**
+ * El mes que dice el texto de GoCardless (AAAA-MM), o null. Con año («Cuota agosto 2026»), ése; sin año, el último
+ * mes con ese nombre que no pasa del mes de la factura.
+ */
+export function mesDelTexto(texto: string, mes: string): string | null {
+  const t = sinTildes(texto).toLowerCase().replace(/\s+/g, ' ').trim()
+  const c = MES_CUOTA.exec(t)
+  const f = c ? null : MES_FINAL.exec(t)
+  const nombre = c ? c[1] : f?.[1]
+  if (!nombre) return null
+  const anioTxt = c ? c[2] : f?.[3]
+  const n = MESES.indexOf(nombre) + 1
+  const [a, mm] = mes.split('-').map(Number)
+  const anio = anioTxt ? Number(anioTxt) : n <= mm ? a : a - 1
+  return `${anio}-${String(n).padStart(2, '0')}`
+}
+
+const MINUSCULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e'])
+/** Un nombre de persona en formato normal: «ANA PRUEBA DEL EJEMPLO» → «Ana Prueba del Ejemplo». Si ya mezcla mayúsculas y minúsculas, tal cual. */
+export function nombreNormal(t: string): string {
+  const s = t.replace(/\s+/g, ' ').trim()
+  const letras = s.replace(/[^\p{L}]/gu, '')
+  if (letras && letras !== letras.toUpperCase() && letras !== letras.toLowerCase()) return s
+  return s.toLowerCase().split(' ').map((p, i) => (i > 0 && MINUSCULAS.has(p) ? p : p.replace(/^(\(?)(\p{L})/u, (_, a: string, b: string) => a + b.toUpperCase()))).join(' ')
+}
+
+/** Las palabras que Cegid escribe sin tilde y una factura lleva con ella. */
+const TILDES: Record<string, string> = {
+  tramite: 'trámite', tramites: 'trámites', gestion: 'gestión', gestoria: 'gestoría', autonomo: 'autónomo', autonomos: 'autónomos',
+  declaracion: 'declaración', constitucion: 'constitución', elaboracion: 'elaboración', legalizacion: 'legalización', reconstruccion: 'reconstrucción',
+  fiscalizacion: 'fiscalización', colaboracion: 'colaboración', notaria: 'notaría', electronico: 'electrónico', certificacion: 'certificación',
+  regularizacion: 'regularización', liquidacion: 'liquidación', informacion: 'información', modificacion: 'modificación', tramitacion: 'tramitación',
+}
+/** Un texto en formato normal: mayúscula inicial y lo demás en minúscula, con las tildes que Cegid se come. */
+export function fraseNormal(t: string): string {
+  const s = t.replace(/\s+/g, ' ').trim().toLowerCase().split(' ').map((p) => TILDES[p] ?? p).join(' ')
+  return s.replace(/^(\p{L})/u, (x) => x.toUpperCase())
+}
+
+const LABORAL = /^\(?\s*GEST[A-ZÁÉÍÓÚ]*\s+LABORAL\s*\)?/i
+/** El mes al final del nombre o entre paréntesis (no en medio: puede ser un apellido). */
+const MES_EN_NOMBRE = new RegExp(`\\s*\\(?\\b${M}\\b(?:\\s+en\\s+${M})?(?:\\s+(?:de\\s+)?\\d{4})?\\)?\\s*$`, 'i')
+/** El trabajador de una línea de laboral: el texto de GoCardless sin «GESTION LABORAL» (y sin el mes que lleve). */
+export function trabajadorDe(texto: string): string {
+  const nfc = texto.normalize('NFC')
+  // Se mira sin tildes y se corta el texto con tildes en el mismo sitio (quitar una tilde no cambia el largo en NFC).
+  const s = sinTildes(nfc).replace(LABORAL, '')
+  const resto = nfc.slice(nfc.length - s.length)
+  const sinMes = sinTildes(resto).replace(MES_EN_NOMBRE, '')
+  return nombreNormal(resto.slice(0, sinMes.length).replace(/^[\s\-–·:,]+|[\s\-–·:,]+$/g, '').replace(/^\((.*)\)$/, '$1'))
+}
+
+/** Por qué una línea de laboral necesita que la mire una persona, o null. */
+export function avisoDeTrabajador(nombre: string, cliente: string | null): 'sin_trabajador' | 'dos_trabajadores' | null {
+  const n = sinTildes(nombre).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+  const c = sinTildes(cliente ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!n || /^\d+$/.test(n) || /\b(EMPLEADOS?|TRABAJADORES|HASTA)\b/.test(n) || (c && (n === c || c.startsWith(n) || n.startsWith(c)))) return 'sin_trabajador'
+  if (/\s-\s?|\s?-\s|\w-\w|\sY\s|\s\/\s|,/.test(` ${sinTildes(nombre).toUpperCase()} `)) return 'dos_trabajadores'
+  return null
+}
+
+/** El texto de GoCardless sin el nombre del cliente, con mayúscula inicial (para lo que no tiene servicio conocido). */
+export function textoSinCliente(texto: string, cliente: string | null): string {
+  let t = texto.replace(/\s+/g, ' ').trim()
+  const c = (cliente ?? '').replace(/\s+/g, ' ').trim()
+  if (c) {
+    const sin = (x: string) => sinTildes(x).toUpperCase()
+    const i = sin(t).indexOf(sin(c))
+    if (i >= 0) t = t.slice(0, i) + t.slice(i + c.length)
+  }
+  t = t.replace(/^[\s\-–·:,]+|[\s\-–·:,]+$/g, '').replace(/\s+(de|del|para|a)$/i, '').trim()
+  return fraseNormal(t || texto)
+}
+
+export interface LineaParaNombrar {
+  /** El concepto de Cegid de la línea. */
+  concepto: string
+  /** El texto de GoCardless (o del banco). */
+  texto: string
+  baseCent: number
+}
+export interface NombreDeLinea {
+  /** «Gestoría mensual», «Gestión laboral», «Alta de autónomo»… */
+  nombre: string
+  /** AAAA-MM del servicio, o null (un trámite suelto no lleva mes). */
+  mes: string | null
+  /** Un servicio de la tabla aprobada. */
+  conocido: boolean
+  /** Lo que se pone en «Para mirar», si algo. */
+  aviso: 'sin_servicio' | null
+}
+
+/**
+ * El nombre de una línea. `titulos` son los títulos de los conceptos en Cegid (por código); `cliente`, el nombre del
+ * cliente (para quitarlo del texto).
+ */
+export function nombreDeLinea(l: LineaParaNombrar, mes: string, titulos: ReadonlyMap<string, string | null>, cliente: string | null): NombreDeLinea {
+  const codigo = l.concepto.trim()
+  const s = SERVICIOS_QBO[codigo]
+  if (s) return { nombre: s.nombre, mes: mesDelTexto(l.texto, mes) ?? mesDelServicio(mes), conocido: true, aviso: null }
+  const titulo = titulos.get(codigo)?.trim()
+  if (titulo) return { nombre: fraseNormal(titulo), mes: null, conocido: false, aviso: null }
+  return { nombre: textoSinCliente(l.texto, cliente), mes: null, conocido: false, aviso: 'sin_servicio' }
+}
+
+/** La explicación de un servicio, de «Tarifa y paquetes» (conta_servicio.incluye por su clave); si no la tiene, null. */
+export function explicacionDe(concepto: string, incluye: ReadonlyMap<string, string>): string | null {
+  for (const k of SERVICIOS_QBO[concepto.trim()]?.claves ?? []) { const t = incluye.get(k)?.trim(); if (t) return t }
+  return null
+}
+
+export interface LineaFactura extends LineaParaNombrar { clave: string }
+export type AvisoDeLinea = 'sin_servicio' | 'sin_trabajador' | 'dos_trabajadores' | 'iguales'
+export interface FilaArmada {
+  fila: FilaQbo
+  /** Las líneas mandadas que forman la fila (un grupo, una por trabajador), en su orden. */
+  claves: string[]
+  avisos: { clave: string; tipo: AvisoDeLinea; texto: string }[]
+}
+
+/**
+ * Las filas de una factura: cada línea con su nombre y, la gestión laboral, en un grupo por mes con un trabajador por
+ * línea (en el sitio de la primera). Dos líneas con el mismo nombre y mes se quedan las dos, y a «Para mirar».
+ */
+export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos: ReadonlyMap<string, string | null>, cliente: string | null,
+  incluye: ReadonlyMap<string, string> = new Map()): FilaArmada[] {
+  const filas: FilaArmada[] = []
+  const grupos = new Map<string, FilaArmada>()
+  for (const l of ls) {
+    const n = nombreDeLinea(l, mes, titulos, cliente)
+    const mesTxt = n.mes ? mesDeLinea(n.mes) : null
+    const explicacion = explicacionDe(l.concepto, incluye)
+    if (l.concepto.trim() === CONCEPTO_LABORAL) {
+      const k = n.mes ?? ''
+      let g = grupos.get(k)
+      if (!g) {
+        g = { fila: { tipo: 'grupo', nombre: n.nombre, mes: mesTxt, explicacion, trabajadores: [] }, claves: [], avisos: [] }
+        grupos.set(k, g); filas.push(g)
+      }
+      const nombre = trabajadorDe(l.texto)
+      ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: nombre || 'Sin nombre de trabajador', cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent })
+      g.claves.push(l.clave)
+      const a = avisoDeTrabajador(nombre, cliente)
+      if (a === 'sin_trabajador') g.avisos.push({ clave: l.clave, tipo: a, texto: `Laboral sin nombre de trabajador: «${l.texto}».` })
+      if (a === 'dos_trabajadores') g.avisos.push({ clave: l.clave, tipo: a, texto: `Dos trabajadores en una línea (${(l.baseCent / 100).toLocaleString('es-ES', { minimumFractionDigits: 2 })} €): «${l.texto}».` })
+      continue
+    }
+    filas.push({
+      fila: { tipo: 'linea', nombre: n.nombre, mes: mesTxt, explicacion, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent },
+      claves: [l.clave],
+      avisos: n.aviso ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
+    })
+  }
+  // El orden de la maqueta: los servicios de la tabla en su orden (gestoría, laboral, Contasimple, vigilancia, oficina
+  // virtual) y después lo demás, cada uno en el orden en que vino.
+  const orden = Object.keys(SERVICIOS_QBO)
+  const peso = (f: FilaArmada) => { const c = ls.find((l) => l.clave === f.claves[0])?.concepto.trim() ?? ''; const i = orden.indexOf(c); return i < 0 ? orden.length : i }
+  filas.sort((x, y) => peso(x) - peso(y))
+  // Dos líneas iguales (mismo nombre y mes): las dos se quedan; la diferencia está en el panel del revisor.
+  const vistas = new Map<string, FilaArmada>()
+  for (const f of filas) {
+    if (f.fila.tipo !== 'linea') continue
+    const k = `${f.fila.nombre}|${f.fila.mes ?? ''}`
+    const ya = vistas.get(k)
+    if (ya) f.avisos.push({ clave: f.claves[0], tipo: 'iguales', texto: `Dos líneas iguales: «${f.fila.nombre}${f.fila.mes ? ` · ${f.fila.mes}` : ''}». Mira su texto de GoCardless al lado.` })
+    else vistas.set(k, f)
+  }
+  return filas
+}

@@ -21,24 +21,26 @@ const revision = armarRevision({ mes: MES, serie: '1', mandado: [l('PM1', 101, 1
   anteriores: [20260815, 20260915, 20261015].map((fecha) => ({ serie: '1', cliente: 101, fecha, total: 121 })) })
 const nada = () => undefined
 const props = (x: Partial<PropsRevisarFacturas> = {}): PropsRevisarFacturas => ({
-  empresa: 'Gestoría de Prueba, S.L.', mes: MES, emisor: { nombre: 'Gestoría de Prueba, S.L.', nif: 'B00000001', lineas: ['Calle Ejemplo 1 · 28000 Madrid'] },
+  empresa: 'Gestoría de Prueba, S.L.', mes: MES, emisor: { nombre: 'Gestoría de Prueba, S.L.', nif: 'B00000001', direccion: ['Calle Ejemplo 1', '28000 Madrid'], contacto: null, logo: null },
   revision, paso4: { totalCent: 30250, facturas: 2 }, alVolver: nada, alBajarPdf: async () => '', alBajarExcel: () => '',
   revisiones: new Map(), alRevisar: async () => '', alTodoCorrecto: async () => '', ...x })
 
 describe('R22a · la revisión de las facturas', () => {
-  it('arriba el total y las facturas del paso 4, «Para mirar (N)» y las descargas; la primera factura con el modelo de Sumied', () => {
+  it('arriba el total y las facturas del paso 4, «Para mirar (N)» y las descargas; la primera factura con el modelo de QBO', () => {
     const h = renderToStaticMarkup(<RevisarFacturas {...props()} />)
     expect(h).toContain('Revisar las facturas de noviembre de 2026')
     expect(h).toMatch(/data-prueba="total">302,50 €</)
     expect(h).toMatch(/data-prueba="numero">2</)
-    // 102: el texto largo y «sin facturas anteriores».
-    expect(h).toContain('Para mirar (2)')
+    // 102: el texto largo, «sin facturas anteriores» y (R22c) dos líneas iguales: las dos salen «Gestión».
+    expect(h).toContain('Para mirar (3)')
     expect(h).toContain('Descargar para QBO (PDF)')
     expect(h).toContain('Excel')
     expect(h).toContain('Factura 1 de 2')
-    expect(h).toContain('Borrador: el número se pone al emitir')
+    expect(h).toContain('Borrador: el número y la fecha se ponen al emitir')
+    expect(h).toContain('Fecha: Se pone al emitir')
     expect(h).toContain('Construcciones Ficticias, S.A.')
-    expect(h).toContain('NIF A00000000 · Código cliente 101')
+    expect(h).toContain('NIF A00000000')
+    expect(h).toContain('Código cliente 101')
     expect(h).toContain('Concepto de Cegid 0039 · Gestión')
     expect(h).toMatch(/data-prueba="base">100,00 €/)
     expect(h).toMatch(/data-prueba="iva">21,00 €/)

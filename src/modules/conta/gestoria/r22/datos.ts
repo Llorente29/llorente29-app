@@ -3,11 +3,14 @@
 // R22b · Lo que se lee y se guarda de la revisión de las facturas (la 1925): lo revisado de cada factura, «Está bien» /
 // «Hay un error» y «Todo correcto: QBO da el visto bueno» (que escribe el visto bueno del paso 4 del R21). Y el logo de
 // la empresa (company.logo_path, el de Ajustes) para la factura.
-// Columnas de conta_factura_revision: las de la 1925; company.logo_path: la 0120 (regla 40).
+// R22c · Y el «Qué incluye» de cada servicio de «Tarifa y paquetes» (conta_servicio.clave e incluye), para la
+// explicación debajo del nombre de cada línea.
+// Columnas de conta_factura_revision: las de la 1925; company.logo_path: la 0120; conta_servicio (company_id, clave,
+// incluye, activo): comprobadas en producción el 28/11 (regla 40).
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { logoParaPdf } from '@/modules/conta/services/ventasService'
-import type { DatosFacturaSumied } from '../../../../../supabase/functions/_shared/facturaSumiedPdf'
+import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import type { EstadoRevision, RevisionGuardada } from './revision'
 
 type Fila = Record<string, unknown>
@@ -39,9 +42,16 @@ export async function todoCorrecto(empresa: string, mes: string, serie: string, 
 }
 
 /** El logo de la empresa (Ajustes › logo, company.logo_path) para la factura; null si no tiene (salen las iniciales). */
-export async function leerLogoEmpresa(cuenta: string, empresa: string): Promise<DatosFacturaSumied['emisor']['logo']> {
+export async function leerLogoEmpresa(cuenta: string, empresa: string): Promise<DatosFacturaQbo['emisor']['logo']> {
   const r = await tabla('company').select('logo_path').eq('account_id', cuenta).eq('id', empresa).maybeSingle()
   if (r.error) throw new Error(mensaje('No se ha podido leer el logo de la empresa', r.error))
   const ruta = (r.data as Fila | null)?.logo_path
   return typeof ruta === 'string' && ruta ? logoParaPdf(ruta) : null
+}
+
+/** R22c · El «Qué incluye» de los servicios de la empresa (por su clave), solo los que lo tienen escrito. */
+export async function leerIncluye(empresa: string): Promise<Map<string, string>> {
+  const r = await tabla('conta_servicio').select('clave, incluye').eq('company_id', empresa).not('incluye', 'is', null).limit(1000)
+  if (r.error) throw new Error(mensaje('No se ha podido leer «Tarifa y paquetes»', r.error))
+  return new Map(((r.data ?? []) as Fila[]).filter((x) => typeof x.incluye === 'string' && x.incluye.trim() && x.clave != null).map((x) => [String(x.clave), String(x.incluye).trim()]))
 }
