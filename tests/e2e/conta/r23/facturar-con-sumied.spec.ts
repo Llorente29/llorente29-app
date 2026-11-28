@@ -76,7 +76,7 @@ for (const tam of TAMANOS) {
     await page.goto(`/conta/ajustes/ejercicio?empresa=${EMPRESA}`, { waitUntil: 'load' })
     const caja = page.getByRole('region', { name: 'Facturar con Sumied', exact: true })
     await expect(caja).toBeVisible({ timeout: 40_000 })
-    await expect(caja.getByTestId('facturar-sumied-estado')).toContainText('Apagado: factura Cegid, como hasta hoy.')
+    await expect(caja.locator('[data-prueba="facturar-sumied-estado"]')).toContainText('Apagado: factura Cegid, como hasta hoy.')
     const tabla = caja.getByRole('table', { name: 'Numeración de las series' })
     await expect(tabla.getByRole('row')).toHaveCount(3)
     await expect(tabla.getByRole('row', { name: /^1 / })).toContainText('2026/1/2750')
