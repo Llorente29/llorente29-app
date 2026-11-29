@@ -125,10 +125,9 @@ async function simularEmitir(page: Page) {
   await page.route(/\/rest\/v1\/rpc\/conta_numeracion_sumied/, (r) => objeto(r, { encendido: true, desde: '2026-11-28', quien: 'Admin Norte', cuando: '2026-11-28T10:00:00Z', ejercicio: 2026,
     cegid_leido_at: '2026-11-28T10:00:00Z',
     series: [{ serie: '1', ultimo_cegid: 2749, ultimo_sumied: 2749 + e.emitidas.length, siguiente: 2750 + e.emitidas.length, siguiente_texto: `2026/1/${2750 + e.emitidas.length}`, con_formato: true, cegid_por_delante: false }] }))
-  await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => (e.vistoBueno
-    ? objeto(r, { serie: '1', total: 629.2, facturas: 4, quien: 'Admin Norte', at: '2026-11-29T09:00:00Z' })
-    : r.fulfill({ status: 406, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST116', message: 'Sin filas' }) })))
-  await page.route(/\/rest\/v1\/conta_factura_sumied_mes\?/, (r) => objeto(r, e.retirado ? { retirada_at: '2026-11-29T09:00:00Z', retiradas: 5, quedan_en_cegid: 0, emitida_at: e.emitidas.length ? '2026-12-04T09:00:00Z' : null } : null))
+  // Como contesta la base a una lectura de «una o ninguna» (maybeSingle): una lista con la fila, o vacía.
+  await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => json(r, e.vistoBueno ? [{ serie: '1', total: 629.2, facturas: 4, quien: 'Admin Norte', at: '2026-11-29T09:00:00Z' }] : []))
+  await page.route(/\/rest\/v1\/conta_factura_sumied_mes\?/, (r) => json(r, e.retirado ? [{ retirada_at: '2026-11-29T09:00:00Z', retiradas: 5, quedan_en_cegid: 0, emitida_at: e.emitidas.length ? '2026-12-04T09:00:00Z' : null }] : []))
   await page.route(/\/rest\/v1\/rpc\/conta_factura_sumied_puede_volver/, (r) => objeto(r, e.emitidas.length
     ? { puede: false, porque: 'Sumied ya ha emitido facturas de 2026-11: ya no se puede volver a mandar a Cegid.' } : { puede: true, retiradas: 5, porque: null }))
   await page.route(/\/rest\/v1\/conta_factura_sumied_emitida\?/, (r) => json(r, e.emitidas))
