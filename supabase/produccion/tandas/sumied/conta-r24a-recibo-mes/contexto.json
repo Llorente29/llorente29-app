@@ -1,0 +1,6 @@
+{
+ "_que": "R24 · paso 1 · El recibo del mes · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA. 0733: añade dos tablas y una función, y rellena noviembre y diciembre en ellas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-29T07:50Z",
+ "tanda": { "supabase/migrations/20261129T0733_r24_recibo_mes.sql": "ccc037a36669cdb227bffb2ebcda5cc7" },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}
