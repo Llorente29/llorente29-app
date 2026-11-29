@@ -46619,7 +46619,7 @@ declare
   v_k text := nullif(trim(coalesce(p_clave, '')), '');
   v_base numeric;
   v_d jsonb := '{}'::jsonb;
-  v_concepto text; v_mesv text; v_t jsonb; v_suma numeric := 0; v_n int := 0; v_nombre text; v_imp numeric;
+  v_concepto text; v_mesv text; v_texto text; v_t jsonb; v_suma numeric := 0; v_n int := 0; v_nombre text; v_imp numeric;
   v_motivo text; v_factura text; v_frase text;
   v_id uuid;
   v_dicho text;
@@ -46666,7 +46666,14 @@ begin
       v_d := v_d || jsonb_build_object('trabajadores', (select jsonb_agg(jsonb_build_object('nombre', regexp_replace(trim(x->>'nombre'), '\s+', ' ', 'g'), 'importe', round((x->>'importe')::numeric, 2)))
         from jsonb_array_elements(p_datos->'trabajadores') x));
     end if;
-    if v_d = '{}'::jsonb then raise exception 'No has cambiado nada: elige el servicio, el mes o los trabajadores.' using errcode = '22023'; end if;
+    -- R22g · «Añadir un texto»: sale en la factura del cliente detrás del mes. Una línea, como mucho 80 letras.
+    if coalesce(p_datos->>'texto', '') ~ '[[:cntrl:]]' then raise exception 'El texto va en una sola línea.' using errcode = '22023'; end if;
+    v_texto := nullif(regexp_replace(trim(coalesce(p_datos->>'texto', '')), '\s+', ' ', 'g'), '');
+    if v_texto is not null then
+      if length(v_texto) > 80 then raise exception 'El texto es demasiado largo: como mucho 80 letras.' using errcode = '22023'; end if;
+      v_d := v_d || jsonb_build_object('texto', v_texto);
+    end if;
+    if v_d = '{}'::jsonb then raise exception 'No has cambiado nada: elige el servicio, el mes, los trabajadores o escribe un texto.' using errcode = '22023'; end if;
     v_dicho := format('Apuntada la corrección de la línea en la factura del cliente %s.', p_cliente);
   else
     v_motivo := p_datos->>'motivo';
@@ -46700,7 +46707,7 @@ end $_$;
 -- Name: FUNCTION conta_factura_correccion_guardar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_tipo text, p_datos jsonb); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_factura_correccion_guardar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_tipo text, p_datos jsonb) IS 'R22f · «Corregir» una línea de una factura de QBO: el servicio o el mes (y los trabajadores de la laboral, que suman la base al céntimo), o que no se factura (ya facturado, con la factura; o no es de un cliente, con qué es). Una viva por línea y tipo; la anterior queda deshecha. Solo quien puede en la gestoría.';
+COMMENT ON FUNCTION public.conta_factura_correccion_guardar(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text, p_tipo text, p_datos jsonb) IS 'R22f · «Corregir» una línea de una factura de QBO: el servicio o el mes (y los trabajadores de la laboral, que suman la base al céntimo), o que no se factura (ya facturado, con la factura; o no es de un cliente, con qué es). R22g · Y «Añadir un texto» (datos.texto, una línea, como mucho 80 letras), que sale en la factura detrás del mes. Una viva por línea y tipo; la anterior queda deshecha. Solo quien puede en la gestoría.';
 
 
 --
