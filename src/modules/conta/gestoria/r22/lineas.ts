@@ -19,10 +19,17 @@
 //     concepto en Cegid en formato normal. Si Cegid no le da título: su texto de GoCardless sin el nombre del cliente,
 //     con mayúscula inicial, y a «Para mirar» («texto sin servicio conocido»).
 //   · Debajo del nombre, la explicación del servicio solo si «Tarifa y paquetes» la tiene (conta_servicio.incluye).
+//   · R22f · «GESTION LABORAL (2)» (sin nombres): 2 × «Trabajador sin nombre» a importe / 2 si cuadra al céntimo, y a
+//     «Para mirar». Una línea corregida («El servicio o el mes», correcciones.ts) sale con el servicio, el mes y los
+//     trabajadores corregidos, y no va a «Para mirar» por lo que ya se ha corregido.
 // Lo prueba tests/unit/modules/conta/r22/lineas.test.ts.
 
-import { CONCEPTOS_APROBADOS } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { CONCEPTOS_APROBADOS, CONCEPTOS_CEGID } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { mesDeLinea, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import type { CorreccionServicio } from './correcciones'
+
+/** R22f · Cómo sale un trabajador de «GESTION LABORAL (N)», mientras no se corrija con su nombre. */
+export const TRABAJADOR_SIN_NOMBRE = 'Trabajador sin nombre'
 
 /** El concepto de Cegid de la gestión laboral: el que se agrupa por trabajadores. */
 export const CONCEPTO_LABORAL = '0008'
@@ -202,7 +209,24 @@ export function explicacionDe(concepto: string, incluye: ReadonlyMap<string, str
   return null
 }
 
-export interface LineaFactura extends LineaParaNombrar { clave: string }
+export interface LineaFactura extends LineaParaNombrar {
+  clave: string
+  /** R22f · «El servicio o el mes» corregido de esta línea, si lo tiene. */
+  correccion?: CorreccionServicio
+}
+
+/** R22f · El concepto con el que se nombra una línea: el corregido, si lo tiene. */
+export const conceptoDe = (l: { concepto: string; correccion?: CorreccionServicio }) => (l.correccion?.concepto ?? l.concepto).trim()
+
+/** R22f · El nombre de una línea corregida: el servicio corregido (o el de antes) y el mes corregido (o el de antes). */
+function nombreCorregido(l: LineaFactura, mes: string, titulos: ReadonlyMap<string, string | null>, cliente: string | null): NombreDeLinea {
+  const c = l.correccion!
+  const codigo = conceptoDe(l)
+  const n = c.concepto && !SERVICIOS_QBO[codigo] && CONCEPTOS_CEGID[codigo]
+    ? { nombre: CONCEPTOS_CEGID[codigo].nombre, mes: null, conocido: false, aviso: null }
+    : nombreDeLinea({ ...l, concepto: codigo }, mes, titulos, cliente)
+  return { ...n, mes: c.mes ?? n.mes, aviso: null }
+}
 export type AvisoDeLinea = 'sin_servicio' | 'sin_trabajador' | 'dos_trabajadores' | 'iguales'
 export interface FilaArmada {
   fila: FilaQbo
@@ -225,15 +249,25 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
   const filas: FilaArmada[] = []
   const grupos = new Map<string, FilaArmada>()
   for (const l of ls) {
-    const n = nombreDeLinea(l, mes, titulos, cliente)
+    const n = l.correccion ? nombreCorregido(l, mes, titulos, cliente) : nombreDeLinea(l, mes, titulos, cliente)
     const mesTxt = n.mes ? mesDeLinea(n.mes) : null
-    const explicacion = explicacionDe(l.concepto, incluye)
-    if (l.concepto.trim() === CONCEPTO_LABORAL) {
+    const explicacion = explicacionDe(conceptoDe(l), incluye)
+    if (conceptoDe(l) === CONCEPTO_LABORAL) {
       const k = n.mes ?? ''
       let g = grupos.get(k)
       if (!g) {
         g = { fila: { tipo: 'grupo', nombre: n.nombre, mes: mesTxt, explicacion, trabajadores: [] }, claves: [], avisos: [] }
         grupos.set(k, g); filas.push(g)
+      }
+      // R22f · Los trabajadores corregidos: tal cual, cada uno con su importe.
+      const corregidos = l.correccion?.trabajadores
+      if (corregidos?.length) {
+        for (const t of corregidos) {
+          ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: t.nombre, cantidad: 1, precioCent: t.cent, importeCent: t.cent })
+          g.claves.push(l.clave)
+        }
+        if (corregidos.length > 1) g.partidas = { ...g.partidas, [l.clave]: corregidos.length }
+        continue
       }
       const nombre = trabajadorDe(l.texto)
       const partes = trabajadoresDe(nombre, l.baseCent, cliente)
@@ -246,9 +280,22 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
         g.partidas = { ...g.partidas, [l.clave]: partes.length }
         continue
       }
-      ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: nombre || 'Sin nombre de trabajador', cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent })
-      g.claves.push(l.clave)
-      const a = avisoDeTrabajador(nombre, cliente)
+      // R22f · «GESTION LABORAL (2)»: «(N)» son N trabajadores sin nombre, a importe / N si cuadra al céntimo (y sigue en
+      // «Para mirar» hasta que se corrija con sus nombres). Nunca un trabajador «2».
+      const sinNombre = /^\d{1,2}$/.test(nombre) ? Number(nombre) : null
+      if (sinNombre && sinNombre > 0 && l.baseCent % sinNombre === 0) {
+        const precio = l.baseCent / sinNombre
+        for (let k = 0; k < sinNombre; k++) {
+          ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: TRABAJADOR_SIN_NOMBRE, cantidad: 1, precioCent: precio, importeCent: precio })
+          g.claves.push(l.clave)
+        }
+        if (sinNombre > 1) g.partidas = { ...g.partidas, [l.clave]: sinNombre }
+      } else {
+        const visto = sinNombre ? `${sinNombre} trabajadores sin nombre` : nombre || 'Sin nombre de trabajador'
+        ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: visto, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent })
+        g.claves.push(l.clave)
+      }
+      const a = l.correccion ? null : avisoDeTrabajador(nombre, cliente)
       if (a === 'sin_trabajador') g.avisos.push({ clave: l.clave, tipo: a, texto: `Laboral sin nombre de trabajador: «${l.texto}».` })
       if (a === 'dos_trabajadores') g.avisos.push({ clave: l.clave, tipo: a, texto: `Dos trabajadores en una línea (${(l.baseCent / 100).toLocaleString('es-ES', { minimumFractionDigits: 2 })} €): «${l.texto}».` })
       continue
@@ -262,7 +309,7 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
   // El orden de la maqueta: los servicios de la tabla en su orden (gestoría, laboral, Contasimple, vigilancia, oficina
   // virtual) y después lo demás, cada uno en el orden en que vino.
   const orden = Object.keys(SERVICIOS_QBO)
-  const peso = (f: FilaArmada) => { const c = ls.find((l) => l.clave === f.claves[0])?.concepto.trim() ?? ''; const i = orden.indexOf(c); return i < 0 ? orden.length : i }
+  const peso = (f: FilaArmada) => { const x = ls.find((l) => l.clave === f.claves[0]); const c = x ? conceptoDe(x) : ''; const i = orden.indexOf(c); return i < 0 ? orden.length : i }
   filas.sort((x, y) => peso(x) - peso(y))
   // Dos líneas iguales (mismo nombre y mes): las dos se quedan; la diferencia está en el panel del revisor.
   const vistas = new Map<string, FilaArmada>()

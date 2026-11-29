@@ -1,0 +1,4 @@
+# R22f · PR 1 · «Corregir» en cada línea de las facturas de QBO: lo que hace falta guardar.
+# 0015 (añade: de verdad desde la rama, se puede pasar dos veces), con su prueba.
+supabase/migrations/20261129T0015_r22f_correcciones.sql
+supabase/staging/sql/20261129_r22f_correcciones_prueba.sql

@@ -17,6 +17,10 @@
 // R22e · Los suplidos, a 1366 y a 1920: un trámite de 1.000,00 € (cliente 105) con «Puede llevar suplidos»; «Es suplido
 // (sin IVA)» todo y una parte, un importe que no cuadra al céntimo, «Está bien» con el suplido, y «Quitar el suplido».
 //
+// R22f · «Corregir» en cada línea (sustituye a «Hay un error»), a 1366 y a 1920: la laboral «GESTION LABORAL (2)» sale
+// como dos «Trabajador sin nombre» y se corrige con sus nombres (los de Sumied, para elegir) y otro mes; «No se factura»
+// la saca de la factura y del total facturado; cada corrección se deshace. «Es suplido» se abre desde el menú.
+//
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE se simula (como en
 // ../r21/facturar-mes.spec.ts), con datos inventados (T11). Nada se escribe: ni en Sumied ni en Cegid.
 
@@ -44,7 +48,7 @@ const objeto = (r: Route, x: unknown) => r.fulfill({ status: 200, contentType: '
 
 const TRAMITE = 'OTROS TRAMITES CONSTITUCION SOCIEDAD'
 
-async function simular(page: Page, Q: string, laboral = false, tramite = false) {
+async function simular(page: Page, Q: string, laboral = false, tramite = false, dos = false) {
   await page.route(/\/rest\/v1\/company\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.continue()
     const resp = await r.fetch().catch(() => null)
@@ -65,13 +69,15 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false) 
   const deQuien: [string, number, number, string, string?][] = [['1', 101, 121, 'GESTION MENSUAL'], ['2', 102, 60.5, 'GESTION MENSUAL'], ['3', 102, 60.5, LARGO], ['4', 103, 145.2, 'GESTION MENSUAL'], ['5', 104, 242, 'GESTION MENSUAL'],
     ...(laboral ? [['6', 103, 48.4, LABORAL_PARTE, '0008'], ['7', 103, 30.26, LABORAL_NO_PARTE, '0008']] as [string, number, number, string, string][] : []),
     // R22e · Con `tramite`, la 105: un trámite de 1.000,00 € de «Otros trámites» (puede llevar suplidos).
-    ...(tramite ? [['8', 105, 1000, TRAMITE, '0039']] as [string, number, number, string, string][] : [])]
+    ...(tramite ? [['8', 105, 1000, TRAMITE, '0039']] as [string, number, number, string, string][] : []),
+    // R22f · Con `dos`, la 106: «GESTION LABORAL (2)», dos trabajadores sin nombre en una línea de 40,00 de base.
+    ...(dos ? [['9', 106, 48.4, 'GESTION LABORAL (2)', '0008']] as [string, number, number, string, string][] : [])]
   const cobros = deQuien.map(([g, , importe]) => ({ gc_id: `PM${g}`, estado: 'paid_out', fecha: `${MES}-04`, importe, suscripcion_gc_id: `SB${g}`, mandato_gc_id: `MD${g}`, motivo_es: null }))
   const suscripciones = deQuien.map(([g]) => ({ gc_id: `SB${g}`, nombre: 'GESTORIA MENSUAL', gc_cliente_id: `CU${g}` }))
   const mandatos = deQuien.map(([g]) => ({ gc_id: `MD${g}`, gc_cliente_id: `CU${g}`, cuenta_final: `1${g}`, cuenta_pais: g === '5' ? 'BE' : 'ES' }))
   const enlaces = deQuien.map(([g, c]) => ({ gc_cliente_id: `CU${g}`, party_id: `p${c}`, estado: 'atado' }))
   const nombres: Record<number, string> = { 101: 'Construcciones Ficticias, S.A.', 102: 'Talleres de Prueba, S.L.', 103: 'Cliente Nuevo de Prueba, S.L.', 104: 'Reformas de Prueba, S.L.',
-    ...(tramite ? { 105: 'Sociedad Nueva de Prueba, S.L.' } as Record<number, string> : {}) }
+    ...(tramite ? { 105: 'Sociedad Nueva de Prueba, S.L.' } as Record<number, string> : {}), ...(dos ? { 106: 'Laboral de Prueba, S.L.' } as Record<number, string> : {}) }
   const nif = (c: number) => `B0000${c}00`.slice(0, 9)
   const fichas = Object.entries(nombres).map(([c, name]) => ({ id: `p${c}`, name, tax_id: nif(Number(c)) }))
   const enlaces430 = Object.keys(nombres).map((c) => ({ entity_id: `p${c}`, company_account: { code: `43000${c}` } }))
@@ -87,7 +93,9 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false) 
     return json(r, t === 'conta_cegid_cliente' ? clientesCegid : t === 'conta_cegid_concepto' ? conceptosCegid : t === 'conta_cegid_factura' ? facturas : [])
   })
   const TABLAS: Record<string, unknown[]> = { conta_gc_cobro: cobros, conta_gc_suscripcion: suscripciones, conta_gc_mandato: mandatos, conta_gc_enlace: enlaces, party: fichas, customer_fiscal: [],
-    company_account_link: enlaces430, conta_cobro_cliente: [], conta_gc_cliente: [], conta_cegid_concepto_elegido: [] }
+    company_account_link: enlaces430,
+    // R22f · El código de Cegid de la ficha de la 106 (conta_cobro_cliente.codigo_cliente): de ahí salen sus trabajadores.
+    conta_cobro_cliente: dos ? [{ party_id: 'p106', gc_cliente_id: 'CU9', codigo_cliente: 106 }] : [], conta_gc_cliente: [], conta_cegid_concepto_elegido: [] }
   await page.route(/\/rest\/v1\/(conta_gc_cobro|conta_gc_suscripcion|conta_gc_mandato|conta_gc_enlace|party|customer_fiscal|company_account_link|conta_cobro_cliente|conta_gc_cliente|conta_cegid_concepto_elegido)\?/, (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     const t = /\/rest\/v1\/([a-z_]+)\?/.exec(r.request().url())![1]
@@ -111,6 +119,10 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false) 
   await page.route(/\/rest\/v1\/conta_factura_revision\?/, (r) => json(r, []))
   // R22e · Los suplidos: ninguno todavía (la prueba de los suplidos lo simula con su estado).
   await page.route(/\/rest\/v1\/conta_factura_suplido\?/, (r) => json(r, []))
+  // R22f · Las correcciones: ninguna todavía (la prueba de «Corregir» lo simula con su estado). Y los trabajadores de
+  // cada cliente en Sumied: ninguno (la de «Corregir» los simula).
+  await page.route(/\/rest\/v1\/conta_factura_correccion\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/conta_linea\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => ((r.request().headers()['accept'] ?? '').includes('vnd.pgrst.object')
     ? r.fulfill({ status: 406, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST116', message: 'Sin filas' }) }) : json(r, [])))
   await page.route(/\/rest\/v1\/rpc\/conta_factura_/, (r) => { pedidas.push({ accion: r.request().url() }); return objeto(r, { id: 'x', frase: 'Apuntado.' }) })
@@ -335,7 +347,7 @@ async function simularRevision(page: Page) {
 }
 
 for (const ancho of [1366, 1920]) {
-  test(`«Está bien», «Hay un error» y «Todo correcto» a ${ancho}: cada botón, el teclado, el avance y Pendientes`, async ({ page }, info) => {
+  test(`«Está bien» y «Todo correcto» a ${ancho} (sin «Hay un error»): cada botón, el teclado y el avance`, async ({ page }, info) => {
     test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
     test.setTimeout(150_000)
     await page.setViewportSize({ width: ancho, height: ancho === 1366 ? 768 : 1080 })
@@ -369,56 +381,22 @@ for (const ancho of [1366, 1920]) {
     await expect(avance).toHaveText('Revisadas 1 de 4')
     expect(llamadas[0]).toEqual({ que: 'revisar', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 101, p_total: '121.00', p_estado: 'bien', p_frase: null } })
 
-    // «Hay un error» (la tecla E) y Escape: se cierra sin guardar.
-    const caja = page.locator('[data-prueba="que-esta-mal"]')
+    // R22f · Ya no hay «Hay un error» (ni la tecla E): se corrige la línea («Corregir», la prueba de abajo).
+    await expect(page.locator('[data-prueba="hay-un-error"]')).toHaveCount(0)
+    await expect(page.locator('[data-prueba="panel-revisor"]')).toContainText('o corrige la línea que esté mal')
     await page.keyboard.press('e')
-    await expect(caja).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(caja).toHaveCount(0)
-    // «Hay un error» (el botón) sin frase: lo pide; «Cancelar»: se cierra.
-    await page.locator('[data-prueba="hay-un-error"]').click()
-    await page.locator('[data-prueba="guardar-error"]').click()
-    await expect(fraseRev).toHaveText('Escribe en una frase qué está mal.')
-    await page.locator('[data-prueba="cancelar-error"]').click()
-    await expect(caja).toHaveCount(0)
+    await expect(page.locator('[data-prueba="que-esta-mal"]')).toHaveCount(0)
     expect(llamadas).toHaveLength(1)
-    // Con frase: «Guardar el error».
-    await page.locator('[data-prueba="hay-un-error"]').click()
-    await caja.fill('El texto dice octubre y es noviembre.')
-    await foto(page, `hay-un-error-${ancho}`, false)
-    await page.locator('[data-prueba="guardar-error"]').click()
-    await expect(fraseRev).toHaveText('Talleres de Prueba, S.L.: la factura del cliente 102 tiene un error. Sale en Pendientes.')
-    await expect(estado).toContainText('Hay un error: «El texto dice octubre y es noviembre.»')
-    await expect(cual).toHaveText('Factura 2 de 4')
-    await expect(avance).toHaveText('Revisadas 2 de 4 · 1 con error')
-    await expect(page.locator('[data-prueba="hay-errores"]')).toBeVisible()
-    expect(llamadas[1].cuerpo).toMatchObject({ p_cliente: 102, p_total: '121.00', p_estado: 'error', p_frase: 'El texto dice octubre y es noviembre.' })
 
-    // El teclado: → a la 103, B (bien) y pasa a la 104, B otra vez; con un error, no hay «Todo correcto».
-    await page.keyboard.press('ArrowRight')
+    // El teclado: B (bien) en la 102 y pasa a la 103; → no hace falta. B en la 103 y la 104.
+    await page.keyboard.press('b')
     await expect(cual).toHaveText('Factura 3 de 4')
     await page.keyboard.press('b')
     await expect(cual).toHaveText('Factura 4 de 4')
-    await page.keyboard.press('B')
-    await expect(avance).toHaveText('Revisadas 4 de 4 · 1 con error')
-    await expect(estado).toContainText('Está bien.')
+    await expect(avance).toHaveText('Revisadas 3 de 4')
     await expect(darVisto).toHaveCount(0)
 
-    // En Pendientes: la factura con error, y «Ver la factura» lleva a ella.
-    await page.locator('[data-prueba="volver"]').click()
-    await expect(page.locator('[data-prueba="pendientes"]')).toHaveText('Pendientes: 0 · 1 factura con error')
-    await page.locator('[data-prueba="pendientes"]').click()
-    const fila = page.locator('[data-prueba="factura-con-error"]')
-    await expect(fila).toHaveCount(1)
-    await expect(fila).toContainText('Talleres de Prueba, S.L. (102)')
-    await expect(fila).toContainText('121,00 €')
-    await expect(fila).toContainText('El texto dice octubre y es noviembre. (Persona de Prueba)')
-    await foto(page, `pendientes-con-error-${ancho}`, false)
-    await fila.locator('[data-prueba="ver-factura"]').click()
-    await expect(cual).toHaveText('Factura 2 de 4')
-    await expect(page.locator('[data-prueba="cliente"]')).toHaveText('Talleres de Prueba, S.L.')
-
-    // Corregido: «Está bien» y ya se puede dar el visto bueno.
+    // La última: «Está bien» y ya se puede dar el visto bueno.
     await page.locator('[data-prueba="esta-bien"]').click()
     await expect(avance).toHaveText('Revisadas 4 de 4')
     await expect(page.locator('[data-prueba="hay-errores"]')).toHaveCount(0)
@@ -435,7 +413,7 @@ for (const ancho of [1366, 1920]) {
     await expect(page.locator('[data-prueba="pendientes"]')).toHaveText('Pendientes: 0')
     // Ni Cegid ni las demás funciones: solo lo revisado y el visto bueno.
     expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
-    expect(llamadas.map((x) => x.que)).toEqual(['revisar', 'revisar', 'revisar', 'revisar', 'revisar', 'todo_correcto'])
+    expect(llamadas.map((x) => x.que)).toEqual(['revisar', 'revisar', 'revisar', 'revisar', 'todo_correcto'])
     expect(errores).toEqual([])
   })
 }
@@ -498,7 +476,7 @@ for (const ancho of [1366, 1920]) {
     const iva = hoja.locator('[data-prueba="iva"]')
     const totalF = hoja.locator('[data-prueba="total-factura"]')
     const lineaSup = hoja.locator('[data-prueba="linea-suplido"]')
-    const frase = panel.locator('[data-prueba="frase-suplido-guardado"]')
+    const frase = panel.locator('[data-prueba="frase-correccion"]')
     await expect(hoja.locator('[data-prueba="cliente"]')).toHaveText('Sociedad Nueva de Prueba, S.L.')
     // Antes: todo con IVA (826,45 + 173,55) y «Puede llevar suplidos» en el panel y en «Para mirar».
     await expect(base).toHaveText('826,45 €')
@@ -510,6 +488,7 @@ for (const ancho of [1366, 1920]) {
 
     // «Es suplido (sin IVA)»: el panel de la derecha de la maqueta, con «Todo» por defecto. Sin «Qué es», lo pide y no
     // manda nada.
+    await panel.locator('[data-prueba="corregir"]').click()
     await panel.locator('[data-prueba="es-suplido"]').click()
     // El panel «Es suplido» va en el body, encima de todo (no dentro del panel del revisor).
     const caja = page.locator('[data-prueba="caja-suplido"]')
@@ -530,6 +509,7 @@ for (const ancho of [1366, 1920]) {
     await expect(caja).toHaveCount(0)
 
     // Todo suplido: la línea sale en «Suplidos», sin IVA; base e IVA a 0 y el total, lo cobrado.
+    await panel.locator('[data-prueba="corregir"]').click()
     await panel.locator('[data-prueba="es-suplido"]').click()
     await que.fill('Notaría y registro constitución')
     await caja.locator('[data-prueba="guardar-suplido"]').click()
@@ -592,10 +572,150 @@ for (const ancho of [1366, 1920]) {
     await expect(totalF).toHaveText('1.000,00 €')
     await expect(hoja.locator('[data-prueba="suplidos"]')).toHaveCount(0)
     await expect(page.locator('[data-prueba="estado-factura"]')).toContainText('Ha cambiado: después de revisarla se marcó o se quitó un suplido.')
-    await expect(panel.locator('[data-prueba="es-suplido"]')).toBeVisible()
+    await expect(panel.locator('[data-prueba="corregir"]')).toBeVisible()
     // Ni Cegid ni las demás funciones.
     expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
     expect(llamadas.map((x) => x.que)).toEqual(['marcar', 'marcar', 'revisar', 'deshacer'])
+    expect(errores).toEqual([])
+  })
+}
+
+// ── R22f · «Corregir» en cada línea, a 1366 y a 1920 ────────────────────────────────────────────────────────────────
+// Las correcciones se simulan con su estado (lo que la base guardaría, con la hora de verdad): así se ve que cada botón
+// manda lo que tiene que mandar y que la factura cambia con lo que la base contesta. La base de verdad la prueba
+// supabase/staging/sql/20261129_r22f_correcciones_prueba.sql.
+async function simularCorrecciones(page: Page) {
+  const filas: Fila[] = []
+  const llamadas: { que: string; cuerpo: Fila }[] = []
+  await page.route(/\/rest\/v1\/conta_factura_correccion\?/, (r) => json(r, filas))
+  // Los trabajadores que Sumied ya tiene de la 106 (su ficha en «Clientes y cuotas»); un «(2)» no se propone.
+  await page.route(/\/rest\/v1\/conta_linea\?/, (r) => json(r, [{ party_id: 'p106', empleado_nombre: 'TRABAJADORA DE PRUEBA', hasta: null }, { party_id: 'p106', empleado_nombre: 'TRABAJADOR DE EJEMPLO', hasta: null },
+    { party_id: 'p106', empleado_nombre: '(2)', hasta: null }]))
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_correccion_guardar$/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    llamadas.push({ que: 'guardar', cuerpo: b })
+    const ahora = new Date().toISOString()
+    for (const x of filas) if (x.clave === b.p_clave && x.tipo === b.p_tipo && !x.deshecho_at) x.deshecho_at = ahora
+    filas.push({ cliente: b.p_cliente, serie: b.p_serie, clave: b.p_clave, tipo: b.p_tipo, datos: b.p_datos, quien: 'Persona de Prueba', at: ahora, deshecho_at: null })
+    const d = b.p_datos as Fila
+    return objeto(r, { id: `c${filas.length}`, frase: b.p_tipo === 'servicio' ? `Apuntada la corrección de la línea en la factura del cliente ${b.p_cliente}.`
+      : `Apuntado: la línea no se factura, ya está en la ${d.factura}. Sale de la factura del cliente ${b.p_cliente}.` })
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_correccion_deshacer$/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    llamadas.push({ que: 'deshacer', cuerpo: b })
+    for (const x of filas) if (x.clave === b.p_clave && x.tipo === b.p_tipo && !x.deshecho_at) x.deshecho_at = new Date().toISOString()
+    return objeto(r, { frase: b.p_tipo === 'no_se_factura' ? `Deshecho: la línea vuelve a la factura del cliente ${b.p_cliente}.` : `Deshecha la corrección: la línea vuelve a salir como viene en la factura del cliente ${b.p_cliente}.` })
+  })
+  return { llamadas }
+}
+
+for (const ancho of [1366, 1920]) {
+  test(`R22f · «Corregir» a ${ancho}: la laboral «(2)» con sus nombres y otro mes, «No se factura» y «Deshacer»`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: ancho, height: ancho === 1366 ? 768 : 1080 })
+    const errores: string[] = []
+    page.on('pageerror', (e) => errores.push(e.message))
+    const s = await entrarComo(page, CUENTA_A.email)
+    const Q = await empresa(s)
+    const { pedidas } = await simular(page, Q, false, false, true)
+    const { llamadas } = await simularCorrecciones(page)
+    await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+    await page.getByRole('button', { name: 'Revisar las 5 facturas' }).click()
+    await page.getByRole('searchbox', { name: 'Buscar cliente' }).fill('laboral de prueba')
+    await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 1')
+    const hoja = page.locator('[data-prueba="factura"]')
+    const panel = page.locator('[data-prueba="panel-revisor"]')
+    const frase = panel.locator('[data-prueba="frase-correccion"]')
+    const totalF = hoja.locator('[data-prueba="total-factura"]')
+    await expect(page.locator('[data-prueba="correcciones-este"]')).toHaveText('0')
+    // «(2)»: dos trabajadores sin nombre a 20,00, nunca un trabajador «2»; y en «Para mirar».
+    await expect(hoja).toContainText('Trabajador sin nombre')
+    await expect(hoja.getByText('Trabajador sin nombre')).toHaveCount(2)
+    await expect(totalF).toHaveText('48,40 €')
+    await expect(page.locator('[data-prueba="avisos-factura"]')).toContainText('Laboral sin nombre de trabajador')
+    await expect(page.locator('[data-prueba="hay-un-error"]')).toHaveCount(0)
+
+    // «Corregir» abre el menú; en la laboral, sin «Es suplido».
+    await panel.locator('[data-prueba="corregir"]').click()
+    const menu = panel.locator('[data-prueba="menu-corregir"]')
+    await expect(menu).toContainText('El servicio o el mes')
+    await expect(menu).toContainText('No se factura')
+    await expect(menu.locator('[data-prueba="es-suplido"]')).toHaveCount(0)
+    await foto(page, `corregir-menu-${ancho}`, false)
+
+    // «El servicio o el mes»: los dos trabajadores sin nombre, a 20,00; sin nombres no guarda.
+    await menu.locator('[data-prueba="corregir-servicio"]').click()
+    const caja = page.locator('[data-prueba="caja-servicio"]')
+    await expect(caja.getByRole('heading', { name: 'El servicio o el mes' })).toBeVisible()
+    await expect(caja.locator('[data-prueba="viene"]')).toHaveText('GESTION LABORAL (2) · 48,40 €')
+    await expect(caja.locator('[data-prueba="nombre-trabajador"]')).toHaveCount(2)
+    await expect(caja.locator('[data-prueba="importe-trabajador"]').first()).toHaveValue('20,00')
+    await caja.locator('[data-prueba="guardar-servicio"]').click()
+    await expect(caja.locator('[data-prueba="falta-servicio"]')).toHaveText('Escribe el nombre de cada trabajador, o quita el que sobre.')
+    expect(llamadas).toEqual([])
+    // Los de Sumied, para elegir (el «(2)» no); «+ Añadir trabajador» y «×» reparten; la suma, igual que la línea.
+    const propuestos = caja.locator('[data-prueba="propuesto"]')
+    await expect(propuestos).toHaveText(['Trabajadora de Prueba', 'Trabajador de Ejemplo'])
+    await propuestos.first().click()
+    await caja.locator('[data-prueba="nombre-trabajador"]').nth(1).fill('Persona Escrita a Mano')
+    await caja.locator('[data-prueba="anadir-trabajador"]').click()
+    const importes = caja.locator('[data-prueba="importe-trabajador"]')
+    await expect(importes).toHaveCount(3)
+    for (const [k, v] of ['13,33', '13,33', '13,34'].entries()) await expect(importes.nth(k)).toHaveValue(v)
+    await caja.locator('[data-prueba="quitar-trabajador"]').last().click()
+    await expect(caja.locator('[data-prueba="suma-trabajadores"]')).toHaveText('Suma 40,00 € · igual que la línea (sin IVA)')
+    await caja.locator('[data-prueba="importe-trabajador"]').first().fill('25')
+    await expect(caja.locator('[data-prueba="suma-trabajadores"]')).toHaveText('Suma 45,00 € y la línea es de 40,00 € (sin IVA): sobran 5,00 €.')
+    await caja.locator('[data-prueba="repartir"]').click()
+    await caja.locator('[data-prueba="mes-servicio"]').selectOption('2026-09')
+    await foto(page, `corregir-servicio-${ancho}`, false)
+    await caja.locator('[data-prueba="guardar-servicio"]').click()
+    await expect(frase).toHaveText('Apuntada la corrección de la línea en la factura del cliente 106.')
+    expect(llamadas[0]).toEqual({ que: 'guardar', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 106, p_clave: 'PM9', p_tipo: 'servicio',
+      p_datos: { mes: '2026-09', trabajadores: [{ nombre: 'Trabajadora de Prueba', importe: '20.00' }, { nombre: 'Persona Escrita a Mano', importe: '20.00' }] } } })
+    // La factura cambia al momento: los dos nombres y septiembre; el total, el mismo; ya no en «Para mirar».
+    await expect(hoja).toContainText('Gestión laboral · septiembre 2026')
+    await expect(hoja).toContainText('Trabajadora de Prueba')
+    await expect(hoja).toContainText('Persona Escrita a Mano')
+    await expect(hoja.getByText('Trabajador sin nombre')).toHaveCount(0)
+    await expect(totalF).toHaveText('48,40 €')
+    await expect(panel.locator('[data-prueba="servicio-corregido"]')).toContainText('Corregido: Gestión laboral · septiembre 2026 · 2 trabajadores')
+    await expect(page.locator('[data-prueba="avance-texto"]')).toHaveText('Revisadas 0 de 5 · 1 corregida')
+    await expect(page.locator('[data-prueba="correcciones-este"]')).toHaveText('1')
+    await foto(page, `corregir-corregido-${ancho}`)
+
+    // «Deshacer»: vuelve como viene.
+    await panel.locator('[data-prueba="deshacer-servicio"]').click()
+    await expect(frase).toHaveText('Deshecha la corrección: la línea vuelve a salir como viene en la factura del cliente 106.')
+    expect(llamadas[1]).toEqual({ que: 'deshacer', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 106, p_clave: 'PM9', p_tipo: 'servicio' } })
+    await expect(hoja.getByText('Trabajador sin nombre')).toHaveCount(2)
+
+    // «No se factura»: pide la factura; con ella, la factura no se emite y sale del total facturado.
+    await panel.locator('[data-prueba="corregir"]').click()
+    await panel.locator('[data-prueba="corregir-no-se-factura"]').click()
+    const fuera = page.locator('[data-prueba="caja-no-se-factura"]')
+    await fuera.locator('[data-prueba="guardar-no-se-factura"]').click()
+    await expect(fuera.locator('[data-prueba="falta-no-se-factura"]')).toHaveText('Escribe en qué factura está ya (por ejemplo 2026/1/0412).')
+    await fuera.locator('[data-prueba="factura-ya"]').fill('2026/1/0412')
+    await foto(page, `corregir-no-se-factura-${ancho}`, false)
+    await fuera.locator('[data-prueba="factura-ya"]').press('Enter')
+    await expect(frase).toHaveText('Apuntado: la línea no se factura, ya está en la 2026/1/0412. Sale de la factura del cliente 106.')
+    expect(llamadas[2].cuerpo).toMatchObject({ p_cliente: 106, p_clave: 'PM9', p_tipo: 'no_se_factura', p_datos: { motivo: 'ya_facturado', factura: '2026/1/0412' } })
+    await expect(page.locator('[data-prueba="no-se-emite"]')).toBeVisible()
+    await expect(panel.locator('[data-prueba="no-se-factura-marcado"]')).toContainText('No se factura: Ya facturado en la 2026/1/0412.')
+    await expect(page.locator('[data-prueba="no-se-factura"]')).toContainText('48,40 €')
+    await expect(page.locator('[data-prueba="no-se-factura"]')).toContainText('1 línea · se factura 629,20 €')
+    await foto(page, `corregir-no-se-emite-${ancho}`)
+    await panel.locator('[data-prueba="deshacer-no-se-factura"]').click()
+    await expect(frase).toHaveText('Deshecho: la línea vuelve a la factura del cliente 106.')
+    await expect(page.locator('[data-prueba="no-se-emite"]')).toHaveCount(0)
+    await expect(totalF).toHaveText('48,40 €')
+    // Ni Cegid ni las demás funciones.
+    expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
+    expect(llamadas.map((x) => x.que)).toEqual(['guardar', 'deshacer', 'guardar', 'deshacer'])
     expect(errores).toEqual([])
   })
 }
