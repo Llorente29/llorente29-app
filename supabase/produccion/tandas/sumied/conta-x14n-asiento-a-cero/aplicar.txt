@@ -1,0 +1,13 @@
+# X14n · Un asiento de ERP10 a cero entra tal cual (Julio, 30/11: «hasta el 31/10/2026 la única verdad invariable es ERP10;
+# foto fiel»). El 2026 de QBO Integrity no entraba en prueba: conta_traer_cargar paraba en el asiento 2662 del 01/07/2026
+# (0,00 al debe y 0,00 al haber) y pedía corregirlo en ERP10. Rama conta/x14n-asiento-a-cero. Se ensaya y se aplica desde
+# main nombrando esta rama, antes de fusionar.
+#
+#   0025  journal_line: columna external_zero (la línea a 0 tal cual venía de fuera), journal_line_debe_o_haber que la admite,
+#         journal_line_cero_de_fuera y su guarda (solo en un asiento traído). Y cuatro funciones cambiadas en su sitio, con
+#         respaldo: conta_traer_cargar (un asiento a cero no para), _conta_traer_seguir (la línea a 0 entra, marcada),
+#         _journal_entry_proponer (escribe la marca) y conta_motivos_para_validar (un asiento traído a cero se valida).
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/x14n-asiento-a-cero.sql
+supabase/migrations/20261130T0025_x14n_asiento_a_cero.sql

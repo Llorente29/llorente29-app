@@ -1,0 +1,4 @@
+# X14n · la vuelta atrás: las cuatro funciones de sus respaldos, sin la guarda ni la columna, y journal_line_debe_o_haber
+# como en el X14 · 2. Para si ya hay líneas a cero traídas dentro.
+cuenta: scripts/conta/produccion/cuentas/x14n-asiento-a-cero.sql
+supabase/vuelta-atras/20261130T0025_x14n_asiento_a_cero.down.sql
