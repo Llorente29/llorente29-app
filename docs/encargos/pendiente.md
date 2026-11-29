@@ -4,7 +4,7 @@ Todo esto va antes de emitir noviembre.
 
 ## Sesión X, en este orden
 
-1. `respuesta_R23_4.md`: suplidos y relación de cobros y facturas. Empieza desde `main` con lo que tienes en `claude/r23d-suplidos-relacion`.
+1. `respuesta_R23_4.md`: suplidos y relación de cobros y facturas. La relación, con el nombre y la forma de `acuerdo_relacion_x36.md`. Empieza desde `main` con lo que tienes en `claude/r23d-suplidos-relacion`.
 2. `respuesta_R23_6.md`: los fallos que encontró la revisión. El punto 1 impide emitir hoy.
 
 Puedes juntar varios puntos en el mismo PR si queda más limpio. Dilo en la entrega.
