@@ -2311,6 +2311,176 @@ $_$;
 
 
 --
+-- Name: _bank_quitar_banco_repetido(uuid, uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._bank_quitar_banco_repetido(p_queda uuid, p_se_va uuid, p_subcuenta text, p_nombre text, p_motivo text) RETURNS jsonb
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $_$
+declare
+  q public.treasury_account; v public.treasury_account; v_buena uuid; v_mala uuid; v_mala_code text; r record; v_n bigint;
+  v_borrados int := 0; v_movidos jsonb := '{}'::jsonb; v_dia date; v_antes int := 0; v_despues int := 0;
+  v_prev text; v_h text; v_seq bigint := 0; v_rehechas int := 0; v_series jsonb := '[]'::jsonb;
+begin
+  if coalesce(trim(p_motivo), '') = '' or coalesce(trim(p_nombre), '') = '' then
+    raise exception 'Quitar un banco repetido: falta el nombre o el motivo.' using errcode = '22023';
+  end if;
+  select * into q from public.treasury_account where id = p_queda for update;
+  select * into v from public.treasury_account where id = p_se_va for update;
+  if q.id is null or v.id is null then raise exception 'Uno de los dos bancos no existe.' using errcode = 'P0002'; end if;
+  if q.id = v.id then raise exception 'Es el mismo banco.' using errcode = '22023'; end if;
+  if q.company_id <> v.company_id then raise exception 'Los dos bancos no son de la misma empresa.' using errcode = '22023'; end if;
+  if q.kind <> 'bank' or v.kind <> 'bank' or q.iban is null or q.iban is distinct from v.iban then
+    raise exception 'Solo se juntan dos bancos con el mismo IBAN.' using errcode = '22023';
+  end if;
+  select id into v_buena from public.company_account where company_id = q.company_id and code = p_subcuenta;
+  if v_buena is null or p_subcuenta not like '572%' then
+    raise exception 'La subcuenta % no está en el plan de la empresa o no es de bancos (572).', p_subcuenta using errcode = '23514';
+  end if;
+  if exists (select 1 from public.company_account_link where company_account_id = v_buena and entity = 'bank_account'
+              and entity_id not in (p_queda::text, p_se_va::text)) then
+    raise exception 'La subcuenta % ya es de otro banco.', p_subcuenta using errcode = '23514';
+  end if;
+  select company_account_id into v_mala from public.company_account_link
+   where entity = 'bank_account' and entity_id = p_queda::text and role = 'principal';
+  if v_mala = v_buena then v_mala := null; end if;
+  select code into v_mala_code from public.company_account where id = v_mala;
+
+  -- a · Los asientos de la subcuenta mala, borrados (el camino de _bank_asiento_quitar).
+  perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || q.company_id, 0));
+  if v_mala is not null then
+    for r in select e.id, e.series, e.number, e.status, e.source_type, e.company_id, e.fiscal_year_id,
+                    (select b.id from public.bank_match b join public.bank_movement m on m.id = b.movement_id
+                      where b.journal_entry_id = e.id and b.status = 'vivo' and m.treasury_account_id in (p_queda, p_se_va) limit 1) as match_id
+               from public.journal_entry e
+              where exists (select 1 from public.journal_line l where l.entry_id = e.id and l.company_account_id = v_mala)
+              order by e.chain_seq nulls last, e.created_at loop
+      if r.source_type <> 'bank' or r.company_id <> q.company_id or r.status not in ('validado', 'borrador', 'propuesto') or r.match_id is null
+         or exists (select 1 from public.conta_erp10_salida_partida x where x.entry_id = r.id) or exists (select 1 from public.conta_erp10_envio x where x.entry_id = r.id)
+         or exists (select 1 from public.conta_erp10_a_mano x where x.entry_id = r.id) or exists (select 1 from public.external_send x where x.entry_id = r.id)
+         or exists (select 1 from public.vat_book_entry x where x.entry_id = r.id) or exists (select 1 from public.journal_entry_document x where x.entry_id = r.id)
+         or exists (select 1 from public.tax_return_line t join public.journal_line l on l.id = t.journal_line_id where l.entry_id = r.id)
+         or exists (select 1 from public.journal_entry o where o.reverses_entry_id = r.id or o.voided_by_entry_id = r.id) then
+        raise exception 'El asiento %/% de la % no se puede borrar: no es de un casado de Bancos de este banco, o ha salido, tiene IVA, documentos o anulaciones.',
+          r.series, coalesce(r.number::text, 'sin número'), v_mala_code using errcode = '23514';
+      end if;
+      update public.bank_match set status = 'deshecho', undone_at = now(), undone_by = auth.uid(), undone_by_name = public.conta_nombre_actor(),
+             undo_reason = p_motivo where id = r.match_id;
+      update public.bank_movement b set status = 'pendiente', confidence = null, reason = null, proposal = null, updated_at = now()
+       where b.id = (select movement_id from public.bank_match where id = r.match_id);
+      insert into public.conta_asiento_borrado (lote, account_id, company_id, que, entry_id, asiento, lineas, iva, documentos, enlaces, numero_antes, cadena_antes, motivo, quien)
+      select gen_random_uuid(), e.account_id, e.company_id, 'asiento', e.id, to_jsonb(e),
+             (select coalesce(jsonb_agg(to_jsonb(l) order by l.position), '[]') from public.journal_line l where l.entry_id = e.id),
+             '[]'::jsonb, '[]'::jsonb,
+             jsonb_build_object('factura_pago', (select coalesce(jsonb_agg(s.id), '[]') from public.supplier_invoice s where s.payment_entry_id = e.id),
+                                'actividad', (select coalesce(jsonb_agg(a.id), '[]') from public.document_activity a where a.journal_entry_id = e.id),
+                                'casado', r.match_id),
+             e.number, jsonb_build_object('chain_seq', e.chain_seq, 'prev_hash', e.prev_hash, 'hash', e.hash),
+             p_motivo, public.conta_nombre_actor()
+        from public.journal_entry e where e.id = r.id;
+      update public.supplier_invoice set payment_entry_id = null, updated_at = now() where payment_entry_id = r.id;
+      update public.document_activity set journal_entry_id = null where journal_entry_id = r.id;
+      if r.number is not null then
+        v_series := v_series || jsonb_build_object('ejercicio', r.fiscal_year_id, 'serie', r.series, 'numero', r.number);
+      end if;
+      perform set_config('folvy.asiento_quitar', r.id::text, true);
+      delete from public.journal_entry where id = r.id;   -- sus líneas, en cascada
+      perform set_config('folvy.asiento_quitar', '', true);
+      perform public._bank_log(q.account_id, q.company_id, (select movement_id from public.bank_match where id = r.match_id), r.match_id, null, 'deshecho', 'persona',
+        format('Deshecho: su asiento %s/%s se borra (%s)', r.series, coalesce(r.number::text, 'sin número'), p_motivo), jsonb_build_object('asiento', r.id));
+      v_borrados := v_borrados + 1;
+    end loop;
+    -- Sin hueco: en cada serie y ejercicio tocados, nada por encima del menor número borrado.
+    for r in select (x->>'ejercicio')::uuid as y, (x->>'serie')::smallint as s, min((x->>'numero')::int) as n
+               from jsonb_array_elements(v_series) x group by 1, 2 loop
+      if exists (select 1 from public.journal_entry e where e.company_id = q.company_id and e.fiscal_year_id = r.y and e.series = r.s and e.number > r.n) then
+        raise exception 'Borrar estos asientos dejaría un hueco en la serie %: hay asientos por encima del %.', r.s, r.n using errcode = '23514';
+      end if;
+    end loop;
+  end if;
+
+  -- b · Juntar los dos bancos en el que queda.
+  for r in select c.conrelid::regclass as tabla, a.attname as columna
+             from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+            where c.contype = 'f' and c.confrelid = 'public.treasury_account'::regclass and cardinality(c.conkey) = 1
+            order by 1, 2 loop
+    execute format('update %s set %I = $1 where %I = $2', r.tabla, r.columna, r.columna) using p_queda, p_se_va;
+    get diagnostics v_n = row_count;
+    if v_n > 0 then v_movidos := v_movidos || jsonb_build_object(r.tabla::text || '.' || r.columna, v_n); end if;
+  end loop;
+  delete from public.company_account_link where entity = 'bank_account' and entity_id = p_se_va::text;
+  delete from public.treasury_account where id = p_se_va;
+
+  -- c · El nombre y la subcuenta del que queda.
+  update public.treasury_account set name = trim(p_nombre) where id = p_queda;
+  update public.company_account_link set company_account_id = v_buena
+   where entity = 'bank_account' and entity_id = p_queda::text and role = 'principal';
+  if not found then
+    insert into public.company_account_link (account_id, company_id, company_account_id, entity, entity_id, role, source, created_by)
+    values (q.account_id, q.company_id, v_buena, 'bank_account', p_queda::text, 'principal', 'manual', auth.uid());
+  end if;
+
+  -- d · La subcuenta mala, eliminada: antes, 0 filas en toda tabla que la puede nombrar.
+  if v_mala is not null then
+    for r in select c.conrelid::regclass as tabla, a.attname as columna
+               from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+              where c.contype = 'f' and c.confrelid = 'public.company_account'::regclass and cardinality(c.conkey) = 1
+              order by 1, 2 loop
+      execute format('select count(*) from %s where %I = $1', r.tabla, r.columna) using v_mala into v_n;
+      if v_n > 0 then
+        raise exception 'La subcuenta % no se elimina: la nombran % filas de %.%.', v_mala_code, v_n, r.tabla, r.columna using errcode = '23514';
+      end if;
+    end loop;
+    delete from public.company_account where id = v_mala;
+  end if;
+
+  -- e · Lo de antes del día de inicio.
+  v_dia := public._conta_corte(q.company_id);
+  with c as (
+    update public.bank_movement m set before_cutover = (v_dia is not null and m.op_date < v_dia),
+           status = case when m.status in ('casado', 'ignorado', 'posible_repetido') then m.status else 'pendiente' end,
+           confidence = case when m.status in ('casado', 'ignorado', 'posible_repetido') then m.confidence end,
+           reason = case when m.status in ('casado', 'ignorado', 'posible_repetido') then m.reason end,
+           proposal = case when m.status in ('casado', 'ignorado', 'posible_repetido') then m.proposal end,
+           updated_at = now()
+     where m.company_id = q.company_id and m.before_cutover is distinct from (v_dia is not null and m.op_date < v_dia)
+     returning m.before_cutover as antes)
+  select count(*) filter (where antes), count(*) filter (where not antes) into v_antes, v_despues from c;
+
+  -- f · La cadena de huellas, sin hueco (solo si se ha borrado algo).
+  if v_borrados > 0 then
+    -- Lo diferido de esta transacción, ya (con algo pendiente en journal_entry, el ALTER no entra).
+    set constraints all immediate;
+    execute 'alter table public.journal_entry disable trigger trg_journal_entry_inalterable';
+    for r in select e.id, e.chain_seq, e.prev_hash, e.hash from public.journal_entry e
+              where e.company_id = q.company_id and e.chain_seq is not null order by e.chain_seq loop
+      v_seq := v_seq + 1;
+      v_h := public.journal_huella(v_prev, public.journal_entry_canonico(r.id));
+      if r.chain_seq <> v_seq or r.prev_hash is distinct from v_prev or r.hash is distinct from v_h then
+        update public.journal_entry set chain_seq = v_seq, prev_hash = v_prev, hash = v_h where id = r.id;
+        v_rehechas := v_rehechas + 1;
+      end if;
+      v_prev := v_h;
+    end loop;
+    execute 'alter table public.journal_entry enable trigger trg_journal_entry_inalterable';
+    if public._conta_cadena_rota(q.company_id) <> 0 then raise exception 'La cadena del diario no ha quedado entera.'; end if;
+  end if;
+
+  return jsonb_build_object('queda', p_queda, 'se_va', p_se_va, 'subcuenta', p_subcuenta, 'subcuenta_eliminada', v_mala_code,
+    'asientos_borrados', v_borrados, 'movido', v_movidos, 'dia_de_inicio', v_dia, 'pasan_a_antes', v_antes, 'pasan_a_despues', v_despues,
+    'eslabones', v_seq, 'eslabones_rehechos', v_rehechas);
+end $_$;
+
+
+--
+-- Name: FUNCTION _bank_quitar_banco_repetido(p_queda uuid, p_se_va uuid, p_subcuenta text, p_nombre text, p_motivo text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._bank_quitar_banco_repetido(p_queda uuid, p_se_va uuid, p_subcuenta text, p_nombre text, p_motivo text) IS 'K14b · Deja un banco de dos con el mismo IBAN: borra los asientos de Bancos de la subcuenta mala (a conta_asiento_borrado), junta los bancos, pone nombre y subcuenta, elimina la subcuenta mala (0 referencias), recalcula lo de antes del inicio y rehace la cadena. Todo o nada.';
+
+
+--
 -- Name: _bank_recibida_pagado(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -11763,6 +11933,28 @@ CREATE FUNCTION public._conta_traer_cuantos(p_n integer, p_uno text, p_varios te
     AS $$
   select p_n || ' ' || case when p_n = 1 then p_uno else p_varios end
 $$;
+
+
+--
+-- Name: _conta_traer_dar_va(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_traer_dar_va(p_carga uuid, p_hechos integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if current_setting('application_name', true) like 'sumied-dar:' || p_carga::text || ':%' then
+    perform set_config('application_name', 'sumied-dar:' || p_carga::text || ':' || p_hechos, true);
+  end if;
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_traer_dar_va(p_carga uuid, p_hechos integer); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_traer_dar_va(p_carga uuid, p_hechos integer) IS 'X14m · Lo que lleva «Darlo por bueno» en segundo plano (application_name de la sesión del trabajo). Fuera del trabajo, nada.';
 
 
 --
@@ -69349,6 +69541,49 @@ end $_$;
 
 
 --
+-- Name: conta_traer_dar_avance(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_traer_dar_avance(p_carga uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_r public.import_run; v_p public.conta_traer_dar; v_app text; v_hechos int;
+begin
+  select * into v_r from public.import_run where id = p_carga;
+  if v_r.id is null or v_r.kind <> 'carga' or not public.belongs_to_account(v_r.account_id) then
+    raise exception 'Esa carga no existe.' using errcode = 'P0002';
+  end if;
+  select * into v_p from public.conta_traer_dar where import_run_id = p_carga;
+  if v_p.import_run_id is null then return jsonb_build_object('estado', 'nada'); end if;
+  if v_p.estado = 'hecho' then
+    return jsonb_build_object('estado', 'hecho', 'de', v_p.asientos, 'hechos', v_p.asientos, 'texto', v_p.resultado->>'texto',
+                              'pedido_en', v_p.pedido_en, 'terminado_en', v_p.terminado_en, 'por', v_p.quien_nombre);
+  end if;
+  if v_p.estado = 'fallo' then
+    return jsonb_build_object('estado', 'fallo', 'de', v_p.asientos, 'texto', v_p.mensaje, 'motivo', v_p.motivo,
+                              'pedido_en', v_p.pedido_en, 'terminado_en', v_p.terminado_en, 'por', v_p.quien_nombre);
+  end if;
+  -- Pedido: en marcha si hay una sesión trabajando en él (se ve aunque su transacción no haya acabado).
+  select a.application_name into v_app from pg_stat_activity a
+   where a.application_name like 'sumied-dar:' || p_carga::text || ':%' and a.state <> 'idle' limit 1;
+  if v_app is not null then
+    v_hechos := coalesce(nullif(split_part(v_app, ':', 3), '')::int, 0);
+    return jsonb_build_object('estado', 'en_marcha', 'de', v_p.asientos, 'hechos', least(v_hechos, v_p.asientos),
+                              'pedido_en', v_p.pedido_en, 'por', v_p.quien_nombre);
+  end if;
+  return jsonb_build_object('estado', 'en_cola', 'de', v_p.asientos, 'hechos', 0, 'pedido_en', v_p.pedido_en, 'por', v_p.quien_nombre);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_traer_dar_avance(p_carga uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_traer_dar_avance(p_carga uuid) IS 'X14m · Cómo va «Darlo por bueno» de una carga: nada (no se ha pedido), en_cola, en_marcha (hechos de «de» asientos), hecho (texto: la frase de la base) o fallo (texto: por qué, en palabras). Solo lee.';
+
+
+--
 -- Name: conta_traer_dar_por_bueno(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -69401,7 +69636,10 @@ begin
     end;
     n_a := n_a + 1;
     v_num_desde := coalesce(v_num_desde, (x->>'numero')::int); v_num_hasta := (x->>'numero')::int;
+    -- X14m · En segundo plano, por dónde va (fuera del trabajo, no hace nada).
+    if n_a % 100 = 0 then perform public._conta_traer_dar_va(p_carga, n_a); end if;
   end loop;
+  perform public._conta_traer_dar_va(p_carga, n_a);
 
   -- Las emitidas, guardadas con la carga: ahora sí existen (las dejadas fuera, no).
   v_dia := public.conta_dia_de_inicio(v_r.company_id);
@@ -69488,6 +69726,123 @@ begin
   return jsonb_build_object('carga', p_carga, 'asientos', n_a, 'emitidas', n_emi, 'pagos', n_pagos, 'cobros', n_cobros, 'con_proveedor', n_sin,
                             'numeros', case when n_a > 0 then jsonb_build_object('desde', v_num_desde, 'hasta', v_num_hasta) end, 'texto', v_texto);
 end $_$;
+
+
+--
+-- Name: conta_traer_dar_por_bueno_pedir(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_traer_dar_por_bueno_pedir(p_carga uuid, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_r public.import_run; v_a jsonb; v_p public.conta_traer_dar; n int;
+begin
+  select * into v_r from public.import_run where id = p_carga;
+  if v_r.id is null or v_r.kind <> 'carga' or not public.belongs_to_account(v_r.account_id) then
+    raise exception 'Esa carga no existe.' using errcode = 'P0002';
+  end if;
+  if not public.current_user_is_admin_of(v_r.account_id) then
+    raise exception 'Solo un administrador de la cuenta da por bueno lo traído.' using errcode = '42501';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('conta_traer_dar:' || p_carga::text, 0));
+  select * into v_p from public.conta_traer_dar where import_run_id = p_carga for update;
+  -- Ya pedido y sin acabar: no se pide dos veces.
+  if v_p.estado = 'pedido' then return public.conta_traer_dar_avance(p_carga); end if;
+  -- Lo mismo que dice la pantalla antes de darlo por bueno (sin comparar, no cuadra, ya dada…): si no puede, para aquí.
+  v_a := public.conta_traer_antes_de_dar_por_bueno(p_carga);
+  if not coalesce((v_a->>'puede')::boolean, false) then
+    raise exception '%', v_a->>'texto' using errcode = '23514', hint = 'no_puede';
+  end if;
+  select count(*) into n from public.journal_entry where import_run_id = p_carga and source_type = 'migrated' and status = 'borrador';
+  insert into public.conta_traer_dar (import_run_id, account_id, company_id, pedido_por, quien_nombre, asientos)
+  values (p_carga, v_r.account_id, v_r.company_id, auth.uid(), coalesce(nullif(trim(p_quien_nombre), ''), public.conta_nombre_actor()), n)
+  on conflict (import_run_id) do update set pedido_por = excluded.pedido_por, quien_nombre = excluded.quien_nombre, pedido_en = now(),
+    asientos = excluded.asientos, estado = 'pedido', empezado_en = null, terminado_en = null, segundos = null, mensaje = null, motivo = null,
+    tecnico = null, resultado = null;
+  return public.conta_traer_dar_avance(p_carga);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_traer_dar_por_bueno_pedir(p_carga uuid, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_traer_dar_por_bueno_pedir(p_carga uuid, p_quien_nombre text) IS 'X14m · «Darlo por bueno», pedido: un administrador lo pide y la base lo hace en segundo plano (conta_traer_dar_trabajar), entero y en una transacción. Devuelve lo mismo que conta_traer_dar_avance. Si no se puede (sin comparar, no cuadra…), para con la frase de conta_traer_antes_de_dar_por_bueno.';
+
+
+--
+-- Name: conta_traer_dar_trabajar(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_traer_dar_trabajar(p_carga uuid DEFAULT NULL::uuid) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  p public.conta_traer_dar; v_res jsonb; v_msg text; v_hint text; v_estado text; v_t0 timestamptz;
+  v_claims text; v_activa text; v_app text; v_corte text; v_mensaje text;
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('conta_traer_dar:trabajo', 0)) then return 'Ya hay otro trabajando.'; end if;
+  select * into p from public.conta_traer_dar where estado = 'pedido' and (p_carga is null or import_run_id = p_carga)
+   order by pedido_en limit 1 for update skip locked;
+  if p.import_run_id is null then return 'Nada pedido.'; end if;
+
+  -- Si una vuelta anterior de este mismo pedido se cortó en el servidor (la sesión se cayó: lo apunta pg_cron, no esta función,
+  -- que se deshizo entera), no se repite a ciegas: se dice que se cortó, y se puede volver a pedir.
+  if to_regclass('cron.job_run_details') is not null then
+    execute $q$select d.return_message from cron.job_run_details d join cron.job j on j.jobid = d.jobid
+                where j.jobname = 'conta-traer-dar' and d.status = 'failed' and d.start_time >= $1
+                order by d.start_time desc limit 1$q$ into v_corte using p.pedido_en;
+  end if;
+  if v_corte is not null then
+    update public.conta_traer_dar set estado = 'fallo', terminado_en = now(), motivo = 'cortado', tecnico = left(v_corte, 2000),
+      mensaje = 'No se ha dado por bueno nada: se ha cortado en el servidor antes de acabar. Todo sigue en prueba, como estaba: vuelve a pulsar «Darlo por bueno».'
+     where import_run_id = p.import_run_id;
+    return 'Cortado antes.';
+  end if;
+
+  v_t0 := clock_timestamp();
+  v_app := current_setting('application_name', true);
+  perform set_config('application_name', 'sumied-dar:' || p.import_run_id::text || ':0', true);
+  update public.conta_traer_dar set empezado_en = now() where import_run_id = p.import_run_id;
+  -- Como la persona que lo pidió, si sigue siendo administradora activa de su cuenta: su usuario y su cuenta activa, solo dentro
+  -- de esta transacción (como la X14h). Así lo validado lleva su nombre y sus guardas son las mismas que desde la pantalla.
+  v_claims := current_setting('request.jwt.claims', true); v_activa := current_setting('folvy.cuenta_activa', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', p.pedido_por, 'role', 'authenticated')::text, true);
+  perform set_config('folvy.cuenta_activa', p.pedido_por::text || ':' || p.account_id::text, true);
+  begin
+    v_res := public.conta_traer_dar_por_bueno(p.import_run_id, p.quien_nombre);
+  exception
+    when query_canceled then
+      get stacked diagnostics v_msg = message_text, v_estado = returned_sqlstate;
+      v_mensaje := 'No se ha dado por bueno nada: ha tardado más de 30 minutos y se ha cortado. Todo sigue en prueba, como estaba.';
+    when others then
+      get stacked diagnostics v_msg = message_text, v_hint = pg_exception_hint, v_estado = returned_sqlstate;
+      -- Las frases de las funciones de Sumied (23514, 42501, P0002) se enseñan tal cual; lo técnico, en palabras.
+      v_mensaje := case when v_estado in ('23514', '42501', 'P0002', '23505') then v_msg
+                        else 'No se ha dado por bueno nada: ha fallado en el servidor. Todo sigue en prueba, como estaba.' end;
+  end;
+  perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+  perform set_config('folvy.cuenta_activa', coalesce(v_activa, ''), true);
+  if v_mensaje is null then
+    update public.conta_traer_dar set estado = 'hecho', terminado_en = now(), resultado = v_res,
+      segundos = round(extract(epoch from clock_timestamp() - v_t0)::numeric, 1) where import_run_id = p.import_run_id;
+  else
+    update public.conta_traer_dar set estado = 'fallo', terminado_en = now(), mensaje = v_mensaje, motivo = coalesce(v_hint, v_estado),
+      tecnico = left(v_estado || ' ' || coalesce(v_msg, ''), 2000), segundos = round(extract(epoch from clock_timestamp() - v_t0)::numeric, 1)
+     where import_run_id = p.import_run_id;
+  end if;
+  perform set_config('application_name', coalesce(v_app, ''), true);
+  return coalesce(v_mensaje, v_res->>'texto');
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_traer_dar_trabajar(p_carga uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_traer_dar_trabajar(p_carga uuid) IS 'X14m · El trabajo de «Darlo por bueno» en segundo plano: el pedido más antiguo (o el de esa carga, para las pruebas), con conta_traer_dar_por_bueno entera en una transacción (todo o nada), como quien lo pidió, y deja escrito cómo acabó. Solo el cron conta-traer-dar.';
 
 
 --
@@ -128929,6 +129284,37 @@ COMMENT ON TABLE public.conta_tpv_subida IS 'R15. Cada subida de ventas del TPV,
 
 
 --
+-- Name: conta_traer_dar; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_traer_dar (
+    import_run_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    pedido_por uuid NOT NULL,
+    quien_nombre text,
+    pedido_en timestamp with time zone DEFAULT now() NOT NULL,
+    asientos integer DEFAULT 0 NOT NULL,
+    estado text DEFAULT 'pedido'::text NOT NULL,
+    empezado_en timestamp with time zone,
+    terminado_en timestamp with time zone,
+    segundos numeric,
+    mensaje text,
+    motivo text,
+    tecnico text,
+    resultado jsonb,
+    CONSTRAINT conta_traer_dar_estado_check CHECK ((estado = ANY (ARRAY['pedido'::text, 'hecho'::text, 'fallo'::text])))
+);
+
+
+--
+-- Name: TABLE conta_traer_dar; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_traer_dar IS 'X14m · «Darlo por bueno» en segundo plano: el pedido de cada carga (quién y cuándo), y cómo acabó: hecho (resultado, la respuesta de conta_traer_dar_por_bueno) o fallo (mensaje, en palabras para la pantalla; motivo, el hint de la función; tecnico, el texto de Postgres). Lo escriben solo las funciones conta_traer_dar_*.';
+
+
+--
 -- Name: conta_traer_trozo; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -144755,6 +145141,14 @@ ALTER TABLE ONLY public.conta_tpv_subida
 
 
 --
+-- Name: conta_traer_dar conta_traer_dar_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_traer_dar
+    ADD CONSTRAINT conta_traer_dar_pkey PRIMARY KEY (import_run_id);
+
+
+--
 -- Name: conta_traer_trozo conta_traer_trozo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -150692,6 +151086,13 @@ CREATE INDEX conta_tpv_dia_asiento ON public.conta_tpv_dia USING btree (entry_id
 --
 
 CREATE INDEX conta_tpv_documento_dia ON public.conta_tpv_documento USING btree (dia_id);
+
+
+--
+-- Name: conta_traer_dar_pedidos; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_traer_dar_pedidos ON public.conta_traer_dar USING btree (pedido_en) WHERE (estado = 'pedido'::text);
 
 
 --
@@ -163179,6 +163580,30 @@ ALTER TABLE ONLY public.conta_tpv_subida
 
 
 --
+-- Name: conta_traer_dar conta_traer_dar_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_traer_dar
+    ADD CONSTRAINT conta_traer_dar_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id);
+
+
+--
+-- Name: conta_traer_dar conta_traer_dar_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_traer_dar
+    ADD CONSTRAINT conta_traer_dar_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id);
+
+
+--
+-- Name: conta_traer_dar conta_traer_dar_import_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_traer_dar
+    ADD CONSTRAINT conta_traer_dar_import_run_id_fkey FOREIGN KEY (import_run_id) REFERENCES public.import_run(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_traer_trozo conta_traer_trozo_carga_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -175300,6 +175725,12 @@ CREATE POLICY conta_tpv_subida_leer ON public.conta_tpv_subida FOR SELECT TO aut
 
 
 --
+-- Name: conta_traer_dar; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_traer_dar ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: conta_traer_trozo; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -182714,6 +183145,14 @@ GRANT ALL ON FUNCTION public._bank_pasa_luhn(p text) TO service_role;
 
 
 --
+-- Name: FUNCTION _bank_quitar_banco_repetido(p_queda uuid, p_se_va uuid, p_subcuenta text, p_nombre text, p_motivo text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._bank_quitar_banco_repetido(p_queda uuid, p_se_va uuid, p_subcuenta text, p_nombre text, p_motivo text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._bank_quitar_banco_repetido(p_queda uuid, p_se_va uuid, p_subcuenta text, p_nombre text, p_motivo text) TO service_role;
+
+
+--
 -- Name: FUNCTION _bank_recibida_pagado(p_invoice uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -184789,6 +185228,14 @@ GRANT ALL ON FUNCTION public._conta_traer_comparar(p_carga uuid) TO service_role
 REVOKE ALL ON FUNCTION public._conta_traer_cuantos(p_n integer, p_uno text, p_varios text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_traer_cuantos(p_n integer, p_uno text, p_varios text) TO authenticated;
 GRANT ALL ON FUNCTION public._conta_traer_cuantos(p_n integer, p_uno text, p_varios text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_traer_dar_va(p_carga uuid, p_hechos integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_traer_dar_va(p_carga uuid, p_hechos integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_traer_dar_va(p_carga uuid, p_hechos integer) TO service_role;
 
 
 --
@@ -195627,12 +196074,38 @@ GRANT ALL ON FUNCTION public.conta_traer_cargar(p_company uuid, p_ejercicio text
 
 
 --
+-- Name: FUNCTION conta_traer_dar_avance(p_carga uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_traer_dar_avance(p_carga uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_traer_dar_avance(p_carga uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_traer_dar_avance(p_carga uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_traer_dar_por_bueno(p_carga uuid, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.conta_traer_dar_por_bueno(p_carga uuid, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_traer_dar_por_bueno(p_carga uuid, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_traer_dar_por_bueno(p_carga uuid, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_traer_dar_por_bueno_pedir(p_carga uuid, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_traer_dar_por_bueno_pedir(p_carga uuid, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_traer_dar_por_bueno_pedir(p_carga uuid, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_traer_dar_por_bueno_pedir(p_carga uuid, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_traer_dar_trabajar(p_carga uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_traer_dar_trabajar(p_carga uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_traer_dar_trabajar(p_carga uuid) TO service_role;
 
 
 --
@@ -206295,6 +206768,13 @@ GRANT SELECT ON TABLE public.conta_tpv_libro_antes TO authenticated;
 
 GRANT ALL ON TABLE public.conta_tpv_subida TO service_role;
 GRANT SELECT ON TABLE public.conta_tpv_subida TO authenticated;
+
+
+--
+-- Name: TABLE conta_traer_dar; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_traer_dar TO service_role;
 
 
 --
