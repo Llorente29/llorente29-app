@@ -56,6 +56,7 @@ describe('R25 · dónde se cambia cada cosa', () => {
     expect(enlaceAGocardless('CU0000TEST', false)).toBe('https://manage.gocardless.com/customers/CU0000TEST')
     expect(enlaceAGocardless('CU0000TEST', true)).toBe('https://manage-sandbox.gocardless.com/customers/CU0000TEST')
     expect(enlaceAGocardless(null, false)).toBeNull()
+    expect(enlaceAGocardless('CU8', false)).toBe('https://manage.gocardless.com/customers/CU8')
     expect(enlaceAGocardless('CU/../x', false)).toBeNull()
     expect(suscripcionesEnGocardless(false)).toBe('https://manage.gocardless.com/subscriptions')
   })

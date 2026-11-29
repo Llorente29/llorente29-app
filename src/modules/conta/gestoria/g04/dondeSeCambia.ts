@@ -37,7 +37,7 @@ export function seCambiaEnSumied(c: Cambio, encendido: boolean): boolean {
 
 /** La ficha del cliente en GoCardless, con su código de cliente (CU…). La empresa de pruebas, en el de pruebas. */
 export function enlaceAGocardless(gcCliente: string | null, pruebas: boolean): string | null {
-  if (!gcCliente || !/^[A-Z0-9]{4,40}$/i.test(gcCliente)) return null
+  if (!gcCliente || !/^[A-Z0-9]{2,40}$/i.test(gcCliente)) return null
   return `https://${pruebas ? 'manage-sandbox' : 'manage'}.gocardless.com/customers/${encodeURIComponent(gcCliente)}`
 }
 
