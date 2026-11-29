@@ -1,0 +1,4 @@
+# R23d · la vuelta atrás: conta_venta_emitir y conta_qbo_emitir como antes; fuera la tabla, la columna y las funciones
+# nuevas (para si alguna factura lleva suplidos: una factura emitida no se toca).
+cuenta: scripts/conta/produccion/cuentas/r23d-suplidos.sql
+supabase/vuelta-atras/20261129T1850_r23d_suplidos.down.sql
