@@ -214,7 +214,8 @@ export function FacturarMesPage() {
     })()
   }, [todo, empresa, recargarPendientes])
 
-  const error = d.error ?? cg.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error ?? rv.error
+  // R23 · Sin lo mandado a Cegid no se sigue: ni retirar, ni volver a mandar, ni emitir (nunca en silencio).
+  const error = d.error ?? cg.error ?? md.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error ?? rv.error
   if (error) return <ErrorConReintento mensaje={`No se ha podido leer lo del mes: ${error}`} reintentar={() => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); vbL.recargar(); rv.recargar() }} />
   // R21i · Una persona física (factura con retención, como Anny Zerpa) aún no se factura desde aquí: sus conceptos de Cegid
   // y la base con retención no están configurados (encargo Q11). Se dice, en vez de enseñar propuestas que no le valen.

@@ -31,6 +31,16 @@
 //     reglas de _shared/cegidBanco.ts, vuelto a calcular aquí con las facturas de Cegid leídas en este momento: un recibo
 //     de un mes ya facturado no sale nunca. Las mismas guardas que GoCardless (el cliente existe, la cuota fija), una
 //     incidencia por línea, apuntada antes, y para en el primer fallo.
+//   · R23 · respuesta 2 · { company_id, accion: 'retirar', mes }: con «Facturar con Sumied» encendido, borra de Cegid TODAS las
+//     líneas del mes que mandó Sumied y aún están en Cegid. Antes lee cada una: si alguna ya está facturada, no se retira
+//     nada. Después lee de Cegid las incidencias del mes y comprueba que no queda ninguna de las retiradas; si queda alguna,
+//     lo dice y el mes no se puede emitir. Cada línea sigue «mandada» (la misma, para la revisión de QBO del R22) con su
+//     retirada_at y el número que tenía; el mes queda en conta_factura_sumied_mes con cuántas y cuánto.
+//   · R23 · { company_id, accion: 'volver_a_mandar', mes }: la vuelta atrás. Solo mientras Sumied no haya emitido ninguna
+//     factura del mes (conta_factura_sumied_puede_volver). Manda otra vez exactamente las líneas retiradas (las mismas filas,
+//     con su cliente, concepto, texto y base: ni una de más ni de menos, comprobado contra lo que se retiró) y cada una
+//     recupera su sitio en Cegid con su número nuevo.
+//   · deshacer y leer_mes se saltan las líneas retiradas: ya no están en Cegid.
 // La autónoma (una empresa que factura con retención): no se le manda nada todavía (respuesta 3, punto 6).
 // Solo un administrador de la cuenta. En una cuenta de demostración, no se escribe (puerta.ts).
 // verify_jwt = true (config.toml).
@@ -42,6 +52,7 @@ import { ClienteDiezRec, FalloDiezRec, rutaCliente } from "../_shared/diezRec.ts
 import { planCobro } from "../_shared/cegidBanco.ts";
 import { cargarBanco, mesesFacturados } from "./banco.ts";
 import { baseDelCobro, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, type LineaIncidencia } from "../_shared/cegidMandar.ts";
+import { retirarOVolver } from "./retirar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -93,8 +104,8 @@ Deno.serve(async (req) => {
   let b: Fila = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
-  const accion = ["mandar", "deshacer", "leer_mes", "banco_leer", "mandar_banco"].includes(String(b.accion)) ? String(b.accion) : "";
-  if (!companyId || !accion) return json({ error: "faltan company_id o accion (mandar, leer_mes, deshacer, banco_leer o mandar_banco)" }, 400);
+  const accion = ["mandar", "deshacer", "leer_mes", "banco_leer", "mandar_banco", "retirar", "volver_a_mandar"].includes(String(b.accion)) ? String(b.accion) : "";
+  if (!companyId || !accion) return json({ error: "faltan company_id o accion (mandar, leer_mes, deshacer, banco_leer, mandar_banco, retirar o volver_a_mandar)" }, 400);
   const mes = typeof b.mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(b.mes) ? b.mes : "";
   if (!mes) return json({ error: "falta el mes (AAAA-MM)" }, 400);
 
@@ -123,7 +134,7 @@ Deno.serve(async (req) => {
         if (p.ultima) break;
       }
       // Lo que mandó Sumied y Cegid ya facturó: «facturada», con su factura.
-      const { data: vivas } = await srv.from("conta_cegid_incidencia").select("id, cliente, incidencia").eq("company_id", companyId).eq("mes", mes).eq("estado", "mandada");
+      const { data: vivas } = await srv.from("conta_cegid_incidencia").select("id, cliente, incidencia").eq("company_id", companyId).eq("mes", mes).eq("estado", "mandada").is("retirada_at", null);
       const porClave = new Map(filas.map((x) => [`${x.cliente}/${x.incidencia}`, x]));
       let facturadas = 0;
       for (const v of (vivas ?? []) as Fila[]) {
@@ -186,6 +197,8 @@ Deno.serve(async (req) => {
       }
       return json({ ok: true, hechas, frase: `Mandado a Cegid el cliente ${cliente}: ${hechas} ${hechas === 1 ? "línea" : "líneas"}, ${eur(totalCent)}${p.porque ? `. ${p.porque.replace(/\.$/, "")}` : ""}.` });
     }
+
+    if (accion === "retirar" || accion === "volver_a_mandar") return await retirarOVolver(accion, { srv, sb, api, companyId, accountId: co.account_id, mes, quien });
 
     if (accion === "mandar") {
       const serie = b.serie === "3" ? "3" : b.serie === "1" ? "1" : "";
@@ -282,7 +295,7 @@ Deno.serve(async (req) => {
     }
 
     // deshacer: las mandadas y aún no facturadas, fuera de Cegid.
-    let q = srv.from("conta_cegid_incidencia").select("id, cliente, incidencia").eq("company_id", companyId).eq("mes", mes).eq("estado", "mandada");
+    let q = srv.from("conta_cegid_incidencia").select("id, cliente, incidencia").eq("company_id", companyId).eq("mes", mes).eq("estado", "mandada").is("retirada_at", null);
     if (b.cliente != null) q = q.eq("cliente", Number(b.cliente));
     const { data: vivas, error: e4 } = await q;
     if (e4) return json({ error: `no se ha podido leer lo mandado: ${e4.message}` }, 500);
