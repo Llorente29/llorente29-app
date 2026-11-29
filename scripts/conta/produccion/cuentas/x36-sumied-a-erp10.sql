@@ -17,10 +17,10 @@ select clave, valor from (
   union all
   select 0, null, 'todas las cuentas · ajustes de la gestoría: filas · huella',
          count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', a.company_id, a.cuenta_banco, a.cuenta_plataforma, a.factura_sumied_desde), ';' order by a.company_id)), 12), 'ninguna')
-    from public.conta_gestoria_ajustes a
+    from public.conta_gestoria_ajustes a where a.updated_at < timestamptz '2026-11-29 21:00:00+01'
   union all
   select 0, null, 'todas las cuentas · «Las facturas las emite Cegid» encendido: empresas',
-         count(*) filter (where f.encendido)::text from public.conta_erp10_facturas_fuera f
+         count(*) filter (where f.encendido)::text from public.conta_erp10_facturas_fuera f where f.cambiado_en < timestamptz '2026-11-29 21:00:00+01'
   union all
   select 1, e.account_id, 'cuenta ' || e.account_id || ' · asientos validados del mes que la salida frena',
          count(*) filter (where public._conta_erp10_factura_frenada(e.company_id, e.id))::text
