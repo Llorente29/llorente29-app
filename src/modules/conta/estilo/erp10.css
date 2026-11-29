@@ -108,6 +108,8 @@
 .cxe-chip-ambar { background: var(--cx-ambar-suave); color: var(--cx-ambar); font-weight: 700; }
 .cxe-chip-verde { background: var(--cx-verde-suave); color: var(--cx-verde-oscuro); font-weight: 700; }
 .cxe-aviso-linea { margin: 0; font-size: .85rem; color: var(--cx-ambar); }
+/* X36 · La línea de arriba del mes cuando cuadra con la relación de cobros y facturas: en verde. */
+.cxe-aviso-linea.cxe-linea-bien { color: var(--cx-verde-oscuro); font-weight: 600; }
 .cxe-comparar .cxe-cuenta { color: var(--cx-azul); text-decoration: underline; }
 /* X07 · Ya igualado: el botón lo dice, en verde, apagado. */
 .cxe-grande.cxe-igualado-hecho, .cxe-grande.cxe-igualado-hecho:disabled { background: var(--cx-verde-suave); color: var(--cx-verde-oscuro); border: 1px solid currentColor; opacity: 1; cursor: default; }

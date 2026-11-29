@@ -1,0 +1,24 @@
+{
+ "_que": "X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10 · contexto medido en la BASE LOCAL con la estructura de staging (y en producción, en solo lectura, el 29/11: existen conta_gestoria_ajustes, _conta_erp10_factura_frenada y conta_erp10_facturas_fuera_del_mes; no existen conta_erp10_cobro_asiento ni conta_qbo_relacion_del_mes). 1955 añade dos columnas que admiten nulos, una tabla y siete funciones, y cambia dos con la misma firma y su respaldo. No escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-29T19:10Z",
+ "tanda": {
+  "supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql": "855a9610cbcd62972a776c67f12388e8"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_gestoria_ajustes"
+  ],
+  "funciones": [
+   "public._conta_erp10_factura_frenada(uuid,uuid)",
+   "public.conta_erp10_facturas_fuera_del_mes(uuid,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
