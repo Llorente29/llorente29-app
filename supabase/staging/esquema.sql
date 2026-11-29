@@ -47314,6 +47314,32 @@ COMMENT ON FUNCTION public.conta_factura_revision_todo_correcto(p_company uuid, 
 
 
 --
+-- Name: conta_factura_sumied_puede_volver(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_factura_sumied_puede_volver(p_company uuid, p_mes text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; m public.conta_factura_sumied_mes; v_ret int; v_cent bigint;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  select * into m from public.conta_factura_sumied_mes where company_id = p_company and mes = p_mes;
+  select count(*), coalesce(sum(round(total * 100)), 0) into v_ret, v_cent from public.conta_cegid_incidencia
+   where company_id = p_company and mes = p_mes and estado = 'mandada' and retirada_at is not null;
+  if m.emitida_at is not null then
+    return jsonb_build_object('puede', false, 'retiradas', v_ret, 'retirado_cent', v_cent,
+      'porque', format('Sumied ya ha emitido facturas de %s: ya no se puede volver a mandar a Cegid.', p_mes));
+  end if;
+  if v_ret = 0 then
+    return jsonb_build_object('puede', false, 'retiradas', 0, 'retirado_cent', 0, 'porque', format('No hay nada de %s retirado de Cegid.', p_mes));
+  end if;
+  return jsonb_build_object('puede', true, 'retiradas', v_ret, 'retirado_cent', v_cent, 'porque', null);
+end $$;
+
+
+--
 -- Name: conta_factura_suplido_deshacer(uuid, date, text, integer, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -64878,6 +64904,117 @@ end $$;
 --
 
 COMMENT ON FUNCTION public.conta_recibo_reanudar(p_recibo uuid) IS 'G05 · nº 46 · La gestoría deshace lo que paró el cliente («Volver a cobrar»): fuera la marca, la incidencia deja de estar vigente y vuelve a por revisar.';
+
+
+--
+-- Name: conta_recibos_control_igualar(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recibos_control_igualar(p_company uuid, p_mes text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_cuenta uuid;
+  v_ini date;
+  v_fin date;
+  v_nuevos int := 0;
+  v_cambiados int := 0;
+  v_total int := 0;
+  r record;
+  v_viejo public.conta_recibo_control;
+  v_id uuid;
+  v_estado text;
+begin
+  if p_mes is null or p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null then raise exception 'No existe la empresa.' using errcode = '22023'; end if;
+  v_ini := (p_mes || '-01')::date;
+  v_fin := (v_ini + interval '1 month')::date;
+
+  for r in
+    with gc as (
+      select coalesce(cc.party_id, en.party_id) party_id, g.gc_id, g.estado, g.importe, g.fecha, g.motivo_es, s.nombre concepto,
+        case
+          when g.estado in ('pending_submission', 'pending_customer_approval') then 'previsto'
+          when g.estado = 'submitted' then 'mandado'
+          when g.estado in ('confirmed', 'paid_out') then 'cobrado'
+          when g.estado in ('cancelled', 'customer_approval_denied') then 'sin_cargo'
+          when g.estado in ('failed', 'charged_back', 'late_failure_settled', 'chargeback_settled') then 'devuelto'
+          else 'previsto'
+        end clase
+      from public.conta_gc_cobro g
+      left join public.conta_gc_mandato m on m.company_id = g.company_id and m.gc_id = g.mandato_gc_id
+      left join lateral (select x.party_id from public.conta_cobro_cliente x where x.company_id = g.company_id and x.gc_cliente_id = m.gc_cliente_id and x.party_id is not null limit 1) cc on true
+      left join lateral (select x.party_id from public.conta_gc_enlace x where x.company_id = g.company_id and x.gc_cliente_id = m.gc_cliente_id and x.estado = 'atado' and x.party_id is not null limit 1) en on true
+      left join public.conta_gc_suscripcion s on s.company_id = g.company_id and s.gc_id = g.suscripcion_gc_id
+      where g.company_id = p_company and g.fecha >= v_ini and g.fecha < v_fin
+    ),
+    lineas as (
+      select party_id, 'gocardless' via, gc_id id, clase, round(importe * 100)::int cent, fecha, motivo_es, concepto, estado estado_gc from gc where party_id is not null
+      union all
+      select b.party_id, b.via, 'mov:' || b.movement_id::text, 'cobrado', round(b.importe * 100)::int, b.fecha, null, null, null
+        from public.conta_banco_cobro b
+        where b.company_id = p_company and b.mes = v_ini and b.estado = 'casado' and b.party_id is not null and b.via not in ('tarjeta', 'otra')
+      union all
+      select t.party_id, 'tarjeta', 'tpv:' || to_char(t.pagado_en at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') || '|' || to_char(t.importe, 'FM999999990.00'), 'cobrado', round(t.importe * 100)::int,
+          (t.pagado_en at time zone 'Europe/Madrid')::date, null, null, null
+        from public.conta_banco_cobro_tarjeta t
+        where t.company_id = p_company and t.estado = 'casado' and t.party_id is not null
+          and (t.pagado_en at time zone 'Europe/Madrid')::date >= v_ini and (t.pagado_en at time zone 'Europe/Madrid')::date < v_fin
+    )
+    select party_id,
+      coalesce(sum(cent) filter (where clase = 'previsto'), 0)::int previsto_cent,
+      coalesce(sum(cent) filter (where clase = 'mandado'), 0)::int mandado_cent,
+      coalesce(sum(cent) filter (where clase = 'cobrado'), 0)::int cobrado_cent,
+      coalesce(sum(cent) filter (where clase in ('devuelto', 'sin_cargo')), 0)::int devuelto_cent,
+      (bool_or(clase = 'sin_cargo') and not bool_or(clase = 'devuelto')) sin_cargo,
+      min(fecha) filter (where clase in ('devuelto', 'sin_cargo')) devuelto_el,
+      (array_agg(motivo_es order by fecha) filter (where clase in ('devuelto', 'sin_cargo') and motivo_es is not null))[1] motivo,
+      case
+        when bool_or(clase in ('devuelto', 'sin_cargo')) then 'devuelto'
+        when bool_or(clase = 'previsto') then 'previsto'
+        when bool_or(clase = 'mandado') then 'mandado'
+        else 'cobrado'
+      end estado,
+      jsonb_agg(jsonb_build_object('via', via, 'id', id, 'clase', clase, 'cent', cent, 'fecha', fecha, 'motivo', motivo_es, 'concepto', concepto, 'estado_gc', estado_gc)
+        order by fecha, via, id) lineas
+    from lineas group by party_id
+  loop
+    v_total := v_total + 1;
+    select * into v_viejo from public.conta_recibo_control where company_id = p_company and party_id = r.party_id and mes = p_mes;
+    if not found then
+      insert into public.conta_recibo_control (account_id, company_id, party_id, mes, estado, previsto_cent, mandado_cent, cobrado_cent, devuelto_cent, sin_cargo, devuelto_el, motivo_devuelto, lineas)
+        values (v_cuenta, p_company, r.party_id, p_mes, r.estado, r.previsto_cent, r.mandado_cent, r.cobrado_cent, r.devuelto_cent, r.sin_cargo, r.devuelto_el, r.motivo, r.lineas)
+        returning id into v_id;
+      insert into public.conta_recibo_control_evento (account_id, company_id, recibo_id, de, a, texto, quien)
+        values (v_cuenta, p_company, v_id, null, r.estado, 'Recibo de ' || p_mes || ': ' || r.estado || ', según GoCardless y el banco.', 'GoCardless');
+      v_nuevos := v_nuevos + 1;
+    else
+      -- Reclamado, pagado e incobrable los pone el recobro o la persona: GoCardless ya no los cambia (sí las cifras).
+      v_estado := case when v_viejo.estado in ('reclamado', 'pagado', 'incobrable') then v_viejo.estado else r.estado end;
+      update public.conta_recibo_control set estado = v_estado, previsto_cent = r.previsto_cent, mandado_cent = r.mandado_cent, cobrado_cent = r.cobrado_cent,
+          devuelto_cent = r.devuelto_cent, sin_cargo = r.sin_cargo, devuelto_el = r.devuelto_el, motivo_devuelto = r.motivo, lineas = r.lineas, igualado_at = now(),
+          cambiado_at = case when v_estado <> v_viejo.estado then now() else cambiado_at end
+        where id = v_viejo.id;
+      if v_estado <> v_viejo.estado then
+        insert into public.conta_recibo_control_evento (account_id, company_id, recibo_id, de, a, texto, quien)
+          values (v_cuenta, p_company, v_viejo.id, v_viejo.estado, v_estado, 'Pasa de ' || v_viejo.estado || ' a ' || v_estado || ', según GoCardless y el banco.', 'GoCardless');
+        v_cambiados := v_cambiados + 1;
+      end if;
+    end if;
+  end loop;
+
+  return jsonb_build_object('mes', p_mes, 'recibos', v_total, 'nuevos', v_nuevos, 'cambiados', v_cambiados,
+    'frase', format('Recibos de %s: %s (%s nuevos, %s cambian de estado).', p_mes, v_total, v_nuevos, v_cambiados));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_recibos_control_igualar(p_company uuid, p_mes text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_recibos_control_igualar(p_company uuid, p_mes text) IS 'R24 · Rehace los recibos de un mes (AAAA-MM) de una empresa desde GoCardless (conta_gc_cobro, con la ficha de Clientes y cuotas o el enlace atado) y lo cobrado por el banco y con tarjeta casado a su ficha. No cambia reclamado, pagado ni incobrable. Apunta cada cambio de estado. Solo el servicio (la lectura de GoCardless).';
 
 
 --
@@ -122284,6 +122421,9 @@ CREATE TABLE public.conta_cegid_incidencia (
     movement_id uuid,
     origen_clave text,
     parte text,
+    retirada_at timestamp with time zone,
+    retirada_por text,
+    retirada_incidencia integer,
     CONSTRAINT conta_cegid_incidencia_estado_check CHECK ((estado = ANY (ARRAY['mandando'::text, 'mandada'::text, 'facturada'::text, 'deshecha'::text, 'fallo'::text]))),
     CONSTRAINT conta_cegid_incidencia_mes_check CHECK ((mes ~ '^\d{4}-(0[1-9]|1[0-2])$'::text)),
     CONSTRAINT conta_cegid_incidencia_parte_check CHECK ((parte = ANY (ARRAY['recibo'::text, 'recargo'::text, 'decision'::text])))
@@ -122309,6 +122449,20 @@ COMMENT ON COLUMN public.conta_cegid_incidencia.corregida_at IS 'Q10 · Cuándo 
 --
 
 COMMENT ON COLUMN public.conta_cegid_incidencia.origen_clave IS 'Q10 · El cobro del banco («mov:<movimiento>») o con tarjeta («tpv:<cuándo>|<importe>») del que sale la incidencia; null en las de GoCardless.';
+
+
+--
+-- Name: COLUMN conta_cegid_incidencia.retirada_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_cegid_incidencia.retirada_at IS 'R23 · Cuándo se retiró de Cegid esta línea porque el mes lo emite Sumied. Sigue «mandada» (la misma línea, para la revisión de QBO); vacío: está en Cegid. «Volver a mandar a Cegid» lo vacía y le pone su número nuevo.';
+
+
+--
+-- Name: COLUMN conta_cegid_incidencia.retirada_incidencia; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_cegid_incidencia.retirada_incidencia IS 'R23 · El número que tenía la línea en Cegid antes de retirarla.';
 
 
 --
@@ -125243,6 +125397,34 @@ COMMENT ON TABLE public.conta_factura_revision IS 'R22b · «Está bien» / «Ha
 
 
 --
+-- Name: conta_factura_sumied_mes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_factura_sumied_mes (
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    mes text NOT NULL,
+    retirada_at timestamp with time zone,
+    retirada_por text,
+    retiradas integer,
+    retirado_cent bigint,
+    quedan_en_cegid integer,
+    vuelta_at timestamp with time zone,
+    vuelta_por text,
+    emitida_at timestamp with time zone,
+    emitida_por text,
+    CONSTRAINT conta_factura_sumied_mes_mes_check CHECK ((mes ~ '^\d{4}-(0[1-9]|1[0-2])$'::text))
+);
+
+
+--
+-- Name: TABLE conta_factura_sumied_mes; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_factura_sumied_mes IS 'R23 · El mes de una empresa que factura Sumied: cuándo se retiró de Cegid lo mandado (líneas y céntimos), cuándo se volvió a mandar y cuándo emitió Sumied la primera factura. Con emitida_at, ya no se vuelve a Cegid. Solo lo escriben conta-cegid-mandar y la emisión.';
+
+
+--
 -- Name: conta_factura_suplido; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -127727,6 +127909,71 @@ COMMENT ON TABLE public.conta_recibo IS 'G05 · El recibo del mes de un cliente 
 --
 
 COMMENT ON COLUMN public.conta_recibo.motivo_devolucion IS 'G05 · Por qué se devolvió o se reclamó, en palabras de oficina: lo enseñan el portal y la ficha.';
+
+
+--
+-- Name: conta_recibo_control; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_recibo_control (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    party_id uuid NOT NULL,
+    mes text NOT NULL,
+    estado text NOT NULL,
+    previsto_cent integer DEFAULT 0 NOT NULL,
+    mandado_cent integer DEFAULT 0 NOT NULL,
+    cobrado_cent integer DEFAULT 0 NOT NULL,
+    devuelto_cent integer DEFAULT 0 NOT NULL,
+    sin_cargo boolean DEFAULT false NOT NULL,
+    devuelto_el date,
+    motivo_devuelto text,
+    lineas jsonb DEFAULT '[]'::jsonb NOT NULL,
+    igualado_at timestamp with time zone DEFAULT now() NOT NULL,
+    cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_recibo_control_cobrado_cent_check CHECK ((cobrado_cent >= 0)),
+    CONSTRAINT conta_recibo_control_devuelto_cent_check CHECK ((devuelto_cent >= 0)),
+    CONSTRAINT conta_recibo_control_estado_check CHECK ((estado = ANY (ARRAY['previsto'::text, 'mandado'::text, 'cobrado'::text, 'devuelto'::text, 'reclamado'::text, 'pagado'::text, 'incobrable'::text]))),
+    CONSTRAINT conta_recibo_control_lineas_check CHECK ((jsonb_typeof(lineas) = 'array'::text)),
+    CONSTRAINT conta_recibo_control_mandado_cent_check CHECK ((mandado_cent >= 0)),
+    CONSTRAINT conta_recibo_control_mes_check CHECK ((mes ~ '^\d{4}-(0[1-9]|1[0-2])$'::text)),
+    CONSTRAINT conta_recibo_control_previsto_cent_check CHECK ((previsto_cent >= 0))
+);
+
+
+--
+-- Name: TABLE conta_recibo_control; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_recibo_control IS 'R24 · El recibo del mes de un cliente con su emisor: lista de control de lo previsto, cobrado y devuelto (GoCardless, banco y tarjeta), con un solo estado: previsto → mandado → cobrado | devuelto → reclamado → pagado | incobrable. Lo rehace conta_recibos_control_igualar; reclamado, pagado e incobrable no los cambia GoCardless. No es conta_recibo (el del G05).';
+
+
+--
+-- Name: conta_recibo_control_evento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_recibo_control_evento (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    recibo_id uuid NOT NULL,
+    de text,
+    a text NOT NULL,
+    texto text NOT NULL,
+    quien text,
+    cuando timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_recibo_control_evento_a_check CHECK ((a = ANY (ARRAY['previsto'::text, 'mandado'::text, 'cobrado'::text, 'devuelto'::text, 'reclamado'::text, 'pagado'::text, 'incobrable'::text]))),
+    CONSTRAINT conta_recibo_control_evento_de_check CHECK (((de IS NULL) OR (de = ANY (ARRAY['previsto'::text, 'mandado'::text, 'cobrado'::text, 'devuelto'::text, 'reclamado'::text, 'pagado'::text, 'incobrable'::text])))),
+    CONSTRAINT conta_recibo_control_evento_texto_check CHECK ((length(TRIM(BOTH FROM texto)) > 0))
+);
+
+
+--
+-- Name: TABLE conta_recibo_control_evento; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_recibo_control_evento IS 'R24 · Cada cambio de estado de un recibo del mes, en palabras: de dónde a dónde, quién (o «GoCardless») y cuándo.';
 
 
 --
@@ -143169,6 +143416,14 @@ ALTER TABLE ONLY public.conta_factura_revision
 
 
 --
+-- Name: conta_factura_sumied_mes conta_factura_sumied_mes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_sumied_mes
+    ADD CONSTRAINT conta_factura_sumied_mes_pkey PRIMARY KEY (company_id, mes);
+
+
+--
 -- Name: conta_factura_suplido conta_factura_suplido_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -143862,6 +144117,30 @@ ALTER TABLE ONLY public.conta_recibo
 
 ALTER TABLE ONLY public.conta_recibo
     ADD CONSTRAINT conta_recibo_company_id_party_id_mes_key UNIQUE (company_id, party_id, mes);
+
+
+--
+-- Name: conta_recibo_control conta_recibo_control_company_id_party_id_mes_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recibo_control
+    ADD CONSTRAINT conta_recibo_control_company_id_party_id_mes_key UNIQUE (company_id, party_id, mes);
+
+
+--
+-- Name: conta_recibo_control_evento conta_recibo_control_evento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recibo_control_evento
+    ADD CONSTRAINT conta_recibo_control_evento_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_recibo_control conta_recibo_control_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recibo_control
+    ADD CONSTRAINT conta_recibo_control_pkey PRIMARY KEY (id);
 
 
 --
@@ -150028,6 +150307,20 @@ CREATE INDEX conta_precio_tramo_precio_idx ON public.conta_precio_tramo USING bt
 --
 
 CREATE INDEX conta_programa_anterior_registro_empresa ON public.conta_programa_anterior_registro USING btree (company_id, en);
+
+
+--
+-- Name: conta_recibo_control_empresa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_recibo_control_empresa ON public.conta_recibo_control USING btree (company_id, mes, estado);
+
+
+--
+-- Name: conta_recibo_control_evento_recibo; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_recibo_control_evento_recibo ON public.conta_recibo_control_evento USING btree (recibo_id, cuando);
 
 
 --
@@ -160509,6 +160802,22 @@ ALTER TABLE ONLY public.conta_factura_revision
 
 
 --
+-- Name: conta_factura_sumied_mes conta_factura_sumied_mes_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_sumied_mes
+    ADD CONSTRAINT conta_factura_sumied_mes_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_sumied_mes conta_factura_sumied_mes_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_sumied_mes
+    ADD CONSTRAINT conta_factura_sumied_mes_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_factura_suplido conta_factura_suplido_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -162050,6 +162359,46 @@ ALTER TABLE ONLY public.conta_recibo
 
 ALTER TABLE ONLY public.conta_recibo
     ADD CONSTRAINT conta_recibo_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recibo_control conta_recibo_control_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recibo_control
+    ADD CONSTRAINT conta_recibo_control_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recibo_control conta_recibo_control_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recibo_control
+    ADD CONSTRAINT conta_recibo_control_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recibo_control_evento conta_recibo_control_evento_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recibo_control_evento
+    ADD CONSTRAINT conta_recibo_control_evento_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recibo_control_evento conta_recibo_control_evento_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recibo_control_evento
+    ADD CONSTRAINT conta_recibo_control_evento_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recibo_control_evento conta_recibo_control_evento_recibo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recibo_control_evento
+    ADD CONSTRAINT conta_recibo_control_evento_recibo_id_fkey FOREIGN KEY (recibo_id) REFERENCES public.conta_recibo_control(id) ON DELETE CASCADE;
 
 
 --
@@ -173355,6 +173704,19 @@ CREATE POLICY conta_factura_revision_leer ON public.conta_factura_revision FOR S
 
 
 --
+-- Name: conta_factura_sumied_mes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_factura_sumied_mes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_factura_sumied_mes conta_factura_sumied_mes_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_factura_sumied_mes_leer ON public.conta_factura_sumied_mes FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_factura_suplido; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -174220,6 +174582,32 @@ CREATE POLICY conta_recibida_pdf_leer ON public.conta_recibida_pdf FOR SELECT TO
 --
 
 ALTER TABLE public.conta_recibo ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_recibo_control; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_recibo_control ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_recibo_control_evento; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_recibo_control_evento ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_recibo_control_evento conta_recibo_control_evento_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_recibo_control_evento_leer ON public.conta_recibo_control_evento FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_recibo_control conta_recibo_control_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_recibo_control_leer ON public.conta_recibo_control FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
 
 --
 -- Name: conta_recibo_evento; Type: ROW SECURITY; Schema: public; Owner: -
@@ -190920,6 +191308,15 @@ GRANT ALL ON FUNCTION public.conta_factura_revision_todo_correcto(p_company uuid
 
 
 --
+-- Name: FUNCTION conta_factura_sumied_puede_volver(p_company uuid, p_mes text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_factura_sumied_puede_volver(p_company uuid, p_mes text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_factura_sumied_puede_volver(p_company uuid, p_mes text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_factura_sumied_puede_volver(p_company uuid, p_mes text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_factura_suplido_deshacer(p_company uuid, p_mes date, p_serie text, p_cliente integer, p_clave text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -194091,6 +194488,14 @@ GRANT ALL ON FUNCTION public.conta_recibo_parar(p_recibo uuid, p_motivo text, p_
 REVOKE ALL ON FUNCTION public.conta_recibo_reanudar(p_recibo uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_recibo_reanudar(p_recibo uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_recibo_reanudar(p_recibo uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recibos_control_igualar(p_company uuid, p_mes text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recibos_control_igualar(p_company uuid, p_mes text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recibos_control_igualar(p_company uuid, p_mes text) TO service_role;
 
 
 --
@@ -204596,6 +205001,14 @@ GRANT ALL ON TABLE public.conta_factura_revision TO service_role;
 
 
 --
+-- Name: TABLE conta_factura_sumied_mes; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_factura_sumied_mes TO authenticated;
+GRANT ALL ON TABLE public.conta_factura_sumied_mes TO service_role;
+
+
+--
 -- Name: TABLE conta_factura_suplido; Type: ACL; Schema: public; Owner: -
 --
 
@@ -205264,6 +205677,22 @@ GRANT SELECT ON TABLE public.conta_recibida_pdf TO authenticated;
 
 GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE public.conta_recibo TO authenticated;
 GRANT ALL ON TABLE public.conta_recibo TO service_role;
+
+
+--
+-- Name: TABLE conta_recibo_control; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_recibo_control TO authenticated;
+GRANT ALL ON TABLE public.conta_recibo_control TO service_role;
+
+
+--
+-- Name: TABLE conta_recibo_control_evento; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_recibo_control_evento TO authenticated;
+GRANT ALL ON TABLE public.conta_recibo_control_evento TO service_role;
 
 
 --
