@@ -64,6 +64,8 @@ export interface PropsFacturarMes {
   /** R22b · Las facturas marcadas con «Hay un error» en la revisión: salen en Pendientes, con «Ver la factura». */
   conError?: readonly { clave: string; cliente: string; importeCent: number; frase: string; quien: string | null }[]
   alVerFactura?: (clave: string) => void
+  /** R23 · «Facturar con Sumied» encendido: Cegid ya no factura este mes. En vez de «Mandar a Cegid», «Emitir las facturas». */
+  sumied?: { alEmitir: () => void } | null
 }
 
 const TITULOS = ['Preparar el mes', 'Resolver lo pendiente', 'Mandar a Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Generar las facturas']
@@ -232,6 +234,13 @@ export function FacturarMes(p: PropsFacturarMes) {
           <div className="r21-cifra" data-prueba="cifra-cegid">{p.serie1 ? `${euros(p.serie1.totalCent)} · ${n(p.serie1.facturas, 'factura', 'facturas')}` : '—'}</div>
           <div className="r21-cifra-nota">Si sale otra cifra, no sigas: pulsa «No coincide» y Sumied te enseña lo mandado cliente a cliente.</div>
         </div>
+        {/* R23 · Con «Facturar con Sumied» encendido, después de revisar y del visto bueno de QBO: emitir. */}
+        {p.sumied && (
+          <div className="r21-botones" data-prueba="emitir-sumied">
+            <span className="r21-nota">Este mes factura Sumied: Cegid ya no factura. Las facturas se emiten desde aquí, con la numeración que lleva QBO.</span>
+            <button type="button" className="r21-boton" onClick={p.sumied.alEmitir}>Emitir las facturas</button>
+          </div>
+        )}
         {p.revisar && p.revisar.facturas > 0 && (
           <div className="r21-botones" data-prueba="revisar">
             <button type="button" className="r21-boton" data-tipo="otro" onClick={p.revisar.alAbrir}>Revisar las {p.revisar.facturas.toLocaleString('es-ES')} {p.revisar.facturas === 1 ? 'factura' : 'facturas'}</button>

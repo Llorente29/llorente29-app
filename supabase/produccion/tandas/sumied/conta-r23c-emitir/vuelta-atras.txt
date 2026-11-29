@@ -1,0 +1,3 @@
+# R23 · PR 3 · la vuelta atrás: quita «Emitir» (para si ya hay facturas de QBO emitidas: una factura emitida no se borra).
+cuenta: scripts/conta/produccion/cuentas/r23c-emitir.sql
+supabase/vuelta-atras/20261129T1654_r23c_emitir.down.sql
