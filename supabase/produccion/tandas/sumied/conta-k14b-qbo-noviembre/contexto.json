@@ -1,0 +1,8 @@
+{
+ "_que": "K14b · 1241b · contexto medido en producción en SOLO LECTURA el 29/11: la 2150 no crea ni cambia objetos (solo un bloque que llama a conta_abono_gocardless_casar), no está en el historial. HAY QUE VOLVER A MEDIRLO antes del ensayo: el 29/11 aún no estaba la 1241a ni el 2026 traído. Nada en el camino del pedido.",
+ "medido": "2026-11-29T21:55Z",
+ "tanda": {
+  "supabase/migrations/20261129T2150_k14b_qbo_noviembre_otra_vez.sql": "a04a8efea344ee4c18ee72d753d49297"
+ },
+ "contexto": {"tablas":[],"funciones":[],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

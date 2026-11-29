@@ -1,0 +1,19 @@
+# K14b · QBO Integrity · la 1241b: los 4 ingresos de GoCardless de noviembre, otra vez casados, en la 57200000.
+# Rama conta/k14b-qbo-noviembre. PREPARADA, NO SE LANZA TODAVÍA. Va después de: (1) el real de la 1241a
+# (conta/k14b-qbo-un-banco) y (2) traer de ERP10 el 2026 de QBO hasta el 31/10 y darlo por bueno. Si para entonces el
+# agente ya los ha casado solo en la 57200000, no hace nada con ellos (lo dice). El ensayo se lanza cuando estén (1) y (2).
+#
+#   2150  Los 4 (05, 06, 09 y 18/11; 19.506,48 €), por conta_abono_gocardless_casar: su asiento 57200000 / 57200002,
+#         validado. Crea asientos validados: sin vuelta atrás (se anulan con contraasiento si hiciera falta).
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/k14b-qbo-noviembre.sql
+supabase/migrations/20261129T2150_k14b_qbo_noviembre_otra_vez.sql
+sin-vuelta-atras: supabase/migrations/20261129T2150_k14b_qbo_noviembre_otra_vez.sql · motivo: valida 4 asientos de banco (un validado no se borra: se anula con contraasiento).
+esperado: k14b-qbo-noviembre · QBO · ingresos de GoCardless de noviembre sin casar en la 57200000 = 0
+esperado: k14b-qbo-noviembre · QBO · 57200000 · saldo de Sumied menos los 4 ingresos de noviembre = 0.00
+esperado: k14b-qbo-noviembre · QBO · 57200002 · saldo de Sumied más los 4 ingresos de noviembre = 0.00
+esperado: k14b-qbo-noviembre · QBO · eslabones rotos de la cadena del diario = 0
+esperado: k14b-qbo-noviembre · QBO · movimientos: filas · huella = como antes
+esperado: k14b-qbo-noviembre · QBO · traídos de ERP10: filas · huella = como antes
+esperado: k14b-qbo-noviembre · QBO · cobros casados del K14: filas · huella = como antes

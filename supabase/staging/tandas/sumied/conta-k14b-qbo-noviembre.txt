@@ -1,0 +1,2 @@
+# K14b · 1241b. La 2150 solo actúa sobre QBO Integrity: en staging no la encuentra y no hace nada (lo dice).
+supabase/migrations/20261129T2150_k14b_qbo_noviembre_otra_vez.sql
