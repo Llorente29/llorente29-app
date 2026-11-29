@@ -1,0 +1,16 @@
+{
+ "_que": "R22g · «Añadir un texto» · contexto medido en producción en SOLO LECTURA (conta_factura_correccion_guardar con md5 del cuerpo b9a30a928b3f64ae65184bc8535aa347, igual al de la 0015 del repositorio) y en la base local con la estructura de staging. 1725 cambia esa función con la misma firma; no escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-29T17:24Z",
+ "tanda": {
+  "supabase/migrations/20261129T1725_r22g_texto_en_la_linea.sql": "9245f5641813450891973f832114e6ec"
+ },
+ "contexto": {
+  "tablas": ["public.conta_factura_correccion"],
+  "funciones": ["public.conta_factura_correccion_guardar(uuid,date,text,integer,text,text,jsonb)"],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

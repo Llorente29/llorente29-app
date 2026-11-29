@@ -21,6 +21,11 @@
 // como dos «Trabajador sin nombre» y se corrige con sus nombres (los de Sumied, para elegir) y otro mes; «No se factura»
 // la saca de la factura y del total facturado; cada corrección se deshace. «Es suplido» se abre desde el menú.
 //
+// R22g · «Añadir un texto», a 1366 y a 1920: un cliente con dos vigilancias de notificaciones de 15,00 € (con la forma de
+// los de noviembre: una «Vigilancia de Notificaciones» y otra con el nombre de la empresa detrás) sale con «Dos líneas
+// iguales»; en la segunda, «Añadir un texto» propone el nombre limpio, se guarda, sale en la factura detrás del mes y
+// el aviso se va; «Cambiar» y vaciarlo lo quita. El PDF se baja con la factura así.
+//
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE se simula (como en
 // ../r21/facturar-mes.spec.ts), con datos inventados (T11). Nada se escribe: ni en Sumied ni en Cegid.
 
@@ -47,8 +52,9 @@ const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType
 const objeto = (r: Route, x: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) })
 
 const TRAMITE = 'OTROS TRAMITES CONSTITUCION SOCIEDAD'
+const VIG_EMPRESA = 'Vigilancia de Notificaciones ABC EJEMPLO BUSINESS CONSULTING SOCIEDAD LIMITADA'
 
-async function simular(page: Page, Q: string, laboral = false, tramite = false, dos = false) {
+async function simular(page: Page, Q: string, laboral = false, tramite = false, dos = false, vig = false) {
   await page.route(/\/rest\/v1\/company\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.continue()
     const resp = await r.fetch().catch(() => null)
@@ -71,19 +77,23 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
     // R22e · Con `tramite`, la 105: un trámite de 1.000,00 € de «Otros trámites» (puede llevar suplidos).
     ...(tramite ? [['8', 105, 1000, TRAMITE, '0039']] as [string, number, number, string, string][] : []),
     // R22f · Con `dos`, la 106: «GESTION LABORAL (2)», dos trabajadores sin nombre en una línea de 40,00 de base.
-    ...(dos ? [['9', 106, 48.4, 'GESTION LABORAL (2)', '0008']] as [string, number, number, string, string][] : [])]
+    ...(dos ? [['9', 106, 48.4, 'GESTION LABORAL (2)', '0008']] as [string, number, number, string, string][] : []),
+    // R22g · Con `vig`, la 107: dos vigilancias de notificaciones de 15,00 € de base, iguales en la factura.
+    ...(vig ? [['10', 107, 18.15, 'Vigilancia de Notificaciones', '0021'], ['11', 107, 18.15, VIG_EMPRESA, '0021']] as [string, number, number, string, string][] : [])]
   const cobros = deQuien.map(([g, , importe]) => ({ gc_id: `PM${g}`, estado: 'paid_out', fecha: `${MES}-04`, importe, suscripcion_gc_id: `SB${g}`, mandato_gc_id: `MD${g}`, motivo_es: null }))
   const suscripciones = deQuien.map(([g]) => ({ gc_id: `SB${g}`, nombre: 'GESTORIA MENSUAL', gc_cliente_id: `CU${g}` }))
   const mandatos = deQuien.map(([g]) => ({ gc_id: `MD${g}`, gc_cliente_id: `CU${g}`, cuenta_final: `1${g}`, cuenta_pais: g === '5' ? 'BE' : 'ES' }))
   const enlaces = deQuien.map(([g, c]) => ({ gc_cliente_id: `CU${g}`, party_id: `p${c}`, estado: 'atado' }))
   const nombres: Record<number, string> = { 101: 'Construcciones Ficticias, S.A.', 102: 'Talleres de Prueba, S.L.', 103: 'Cliente Nuevo de Prueba, S.L.', 104: 'Reformas de Prueba, S.L.',
-    ...(tramite ? { 105: 'Sociedad Nueva de Prueba, S.L.' } as Record<number, string> : {}), ...(dos ? { 106: 'Laboral de Prueba, S.L.' } as Record<number, string> : {}) }
+    ...(tramite ? { 105: 'Sociedad Nueva de Prueba, S.L.' } as Record<number, string> : {}), ...(dos ? { 106: 'Laboral de Prueba, S.L.' } as Record<number, string> : {}),
+    ...(vig ? { 107: 'ABC Ejemplo Business Consulting, S.L.' } as Record<number, string> : {}) }
   const nif = (c: number) => `B0000${c}00`.slice(0, 9)
   const fichas = Object.entries(nombres).map(([c, name]) => ({ id: `p${c}`, name, tax_id: nif(Number(c)) }))
   const enlaces430 = Object.keys(nombres).map((c) => ({ entity_id: `p${c}`, company_account: { code: `43000${c}` } }))
   const clientesCegid = Object.entries(nombres).map(([c, nombre]) => ({ codigo: Number(c), nombre_comercial: null, nombre_fiscal: nombre, nif: nif(Number(c)), conceptos: [] as Fila[], leido_at: '2026-11-27T02:00:00Z' }))
   const conceptosCegid = [{ codigo: '00001', descripcion: 'GESTORÍA MENSUAL', por_iva: 21, con_retencion: false, iva_incluido: false }, { codigo: '0008', descripcion: 'GESTION LABORAL', por_iva: 21, con_retencion: false, iva_incluido: false },
-    { codigo: '0039', descripcion: 'OTROS TRAMITES Y GESTIONES', por_iva: 21, con_retencion: false, iva_incluido: false }]
+    { codigo: '0039', descripcion: 'OTROS TRAMITES Y GESTIONES', por_iva: 21, con_retencion: false, iva_incluido: false },
+    { codigo: '0021', descripcion: 'VIGILANCIA DE NOTIFICACIONES', por_iva: 21, con_retencion: false, iva_incluido: false }]
   const factura = (codigo: number, cliente: number, total: number, fecha: number) => ({ ejercicio: 2026, serie: '1', codigo, cliente, nif: null, fecha_cegid: fecha, total, retencion: 0, porcentaje_retencion: null, lineas: [] })
   // Octubre: 101 y 102 igual que ahora; 104 con 121,00 (ahora 242,00); 103, ninguna.
   const facturas = [factura(2700, 101, 121, 20261005), factura(2701, 102, 121, 20261005), factura(2702, 104, 121, 20261005)]
@@ -716,6 +726,85 @@ for (const ancho of [1366, 1920]) {
     // Ni Cegid ni las demás funciones.
     expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
     expect(llamadas.map((x) => x.que)).toEqual(['guardar', 'deshacer', 'guardar', 'deshacer'])
+    expect(errores).toEqual([])
+  })
+}
+
+// ── R22g · «Añadir un texto», a 1366 y a 1920 ─────────────────────────────────────────────────────────────────────
+// Con el mismo estado de las correcciones que el R22f. La base de verdad la prueba
+// supabase/staging/sql/20261129_r22g_texto_en_la_linea_prueba.sql.
+for (const ancho of [1366, 1920]) {
+  test(`R22g · «Añadir un texto» a ${ancho}: el nombre propuesto, la línea en la factura y en el PDF, y quitarlo`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: ancho, height: ancho === 1366 ? 768 : 1080 })
+    const errores: string[] = []
+    page.on('pageerror', (e) => errores.push(e.message))
+    const s = await entrarComo(page, CUENTA_A.email)
+    const Q = await empresa(s)
+    const { pedidas } = await simular(page, Q, false, false, false, true)
+    const { llamadas } = await simularCorrecciones(page)
+    await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+    await page.getByRole('button', { name: 'Revisar las 5 facturas' }).click()
+    await page.getByRole('searchbox', { name: 'Buscar cliente' }).fill('abc ejemplo')
+    await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 1')
+    const hoja = page.locator('[data-prueba="factura"]')
+    const panel = page.locator('[data-prueba="panel-revisor"]')
+    const frase = panel.locator('[data-prueba="frase-correccion"]')
+    const avisos = page.locator('[data-prueba="avisos-factura"]')
+    // Las dos líneas, iguales: «Dos líneas iguales» en «Para mirar».
+    await expect(hoja.getByText('Vigilancia de notificaciones', { exact: true })).toHaveCount(2)
+    await expect(avisos).toContainText('Dos líneas iguales')
+
+    // «Corregir» de la segunda: «Añadir un texto», debajo de «El servicio o el mes».
+    const linea = panel.locator('[data-prueba="origen-linea"]').filter({ hasText: 'ABC EJEMPLO' })
+    await linea.locator('[data-prueba="corregir"]').click()
+    const menu = linea.locator('[data-prueba="menu-corregir"]')
+    await expect(menu.getByRole('menuitem').nth(0)).toContainText('El servicio o el mes')
+    await expect(menu.getByRole('menuitem').nth(1)).toContainText('Añadir un texto')
+    await expect(menu.locator('[data-prueba="anadir-texto"]')).toContainText('Sale en la factura del cliente, junto al servicio')
+    await foto(page, `texto-menu-${ancho}`, false)
+    await menu.locator('[data-prueba="anadir-texto"]').click()
+    const caja = page.locator('[data-prueba="caja-texto"]')
+    await expect(caja.getByRole('heading', { name: 'Añadir un texto' })).toBeVisible()
+    await expect(caja.locator('[data-prueba="viene"]')).toHaveText(`${VIG_EMPRESA} · 18,15 €`)
+    // El texto propuesto, escrito y seleccionado.
+    const campo = caja.locator('[data-prueba="texto-linea"]')
+    await expect(campo).toHaveValue('ABC Ejemplo Business Consulting, S.L.')
+    await expect(campo).toBeFocused()
+    expect(await campo.evaluate((x: HTMLInputElement) => [x.selectionStart, x.selectionEnd])).toEqual([0, 'ABC Ejemplo Business Consulting, S.L.'.length])
+    await expect(campo).toHaveAttribute('maxlength', '80')
+    await foto(page, `texto-caja-${ancho}`, false)
+    await caja.locator('[data-prueba="guardar-texto"]').click()
+    await expect(frase).toHaveText('Apuntada la corrección de la línea en la factura del cliente 107.')
+    expect(llamadas[0]).toEqual({ que: 'guardar', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 107, p_clave: 'PM11', p_tipo: 'servicio',
+      p_datos: { texto: 'ABC Ejemplo Business Consulting, S.L.' } } })
+    // En la factura, detrás del mes; el aviso, fuera; en la línea, el texto con «Cambiar».
+    await expect(hoja).toContainText('Vigilancia de notificaciones · octubre 2026 · ABC Ejemplo Business Consulting, S.L.')
+    await expect(avisos).not.toContainText('Dos líneas iguales')
+    await expect(linea.locator('[data-prueba="texto-de-la-linea"]')).toContainText('Texto en la factura: «ABC Ejemplo Business Consulting, S.L.»')
+    await expect(linea.locator('[data-prueba="cambiar-texto"]')).toHaveText('Cambiar')
+    await expect(hoja.locator('[data-prueba="total-factura"]')).toHaveText('36,30 €')
+    await foto(page, `texto-en-la-linea-${ancho}`)
+
+    // El PDF, con la factura así.
+    const [pdf] = await Promise.all([page.waitForEvent('download'), page.locator('[data-prueba="bajar-pdf"]').click()])
+    expect(pdf.suggestedFilename()).toMatch(/^Facturas-2026-11-.*-borrador\.pdf$/)
+    if (ancho === 1366) await pdf.saveAs(`${DIR}/texto-factura-1366.pdf`)
+
+    // «Cambiar» y vaciarlo: se quita (era lo único corregido: se deshace) y el aviso vuelve.
+    await linea.locator('[data-prueba="cambiar-texto"]').click()
+    await expect(caja.locator('[data-prueba="texto-linea"]')).toHaveValue('ABC Ejemplo Business Consulting, S.L.')
+    await caja.locator('[data-prueba="texto-linea"]').fill('')
+    await caja.locator('[data-prueba="guardar-texto"]').click()
+    await expect(frase).toHaveText('Deshecha la corrección: la línea vuelve a salir como viene en la factura del cliente 107.')
+    expect(llamadas[1]).toEqual({ que: 'deshacer', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 107, p_clave: 'PM11', p_tipo: 'servicio' } })
+    await expect(hoja).not.toContainText('octubre 2026 · ABC Ejemplo')
+    await expect(avisos).toContainText('Dos líneas iguales')
+    // Nada se emite ni va a Cegid.
+    expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
+    expect(llamadas.map((x) => x.que)).toEqual(['guardar', 'deshacer'])
     expect(errores).toEqual([])
   })
 }
