@@ -22,3 +22,7 @@ El punto 4 (el aviso en el paso de emitir) lo hace X dentro del punto 2 de la re
 **No toques** `r23/`, `EmitirQbo.tsx`, `conta_qbo_emitir` ni `conta-cegid-mandar`: son de X. Si necesitas tocar el PDF (`_shared/facturaQboPdf.ts`), toca solo el bloque de la dirección del cliente y dilo en la entrega.
 
 El R24 y «recordar el texto» siguen en espera.
+
+## Para todas las sesiones
+
+Antes de tocar nada de Bitrix24 de QBO, lee `estado_bitrix_qbo.md`: hay reglas apagadas a propósito.
