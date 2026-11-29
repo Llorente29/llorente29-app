@@ -172,6 +172,17 @@ async function mandarInvocar(body: Fila): Promise<Fila> {
   throw new Error(str(cuerpo?.error) ?? (ctx?.status === 404 ? 'Mandar a Cegid aún no está publicado en este entorno.' : `No se ha podido mandar a Cegid: ${error.message}`))
 }
 
+/** R23 · «Retirar de Cegid»: borra de Cegid lo mandado del mes y comprueba que no queda nada. Devuelve su frase o lanza con el porqué. */
+export async function retirarDeCegid(companyId: string, mes: string): Promise<string> {
+  const r = await mandarInvocar({ company_id: companyId, accion: 'retirar', mes })
+  return String(r.frase ?? 'Retirado de Cegid.')
+}
+/** R23 · «Volver a mandar a Cegid»: las mismas líneas que se retiraron, mientras Sumied no haya emitido nada del mes. */
+export async function volverAMandarCegid(companyId: string, mes: string): Promise<string> {
+  const r = await mandarInvocar({ company_id: companyId, accion: 'volver_a_mandar', mes })
+  return String(r.frase ?? 'Vuelto a mandar a Cegid.')
+}
+
 /** Manda a Cegid los cobros de UN cliente; devuelve su frase o lanza con el porqué. */
 export async function mandarClienteCegid(companyId: string, mes: string, cliente: number, cobros: string[], serie: '1' | '3'): Promise<string> {
   const r = await mandarInvocar({ company_id: companyId, accion: 'mandar', mes, cliente, cobros, serie })
