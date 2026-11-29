@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { loteAEmitir, repartirIva } from '@/modules/conta/gestoria/r23/emitir'
 import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
+import { filasDeFactura } from '@/modules/conta/gestoria/r22/lineas'
 
 const linea = (gc: string, baseCent: number, totalCent: number) => ({ gcCobroId: gc, texto: 'X', concepto: { codigo: '00001', nombre: null }, baseCent, ivaPct: 21, totalCent, origen: null })
 function borrador(codigo: number, filas: Borrador['filas'], lineas: ReturnType<typeof linea>[], extra: Partial<Borrador> = {}): Borrador {
@@ -30,10 +31,13 @@ describe('R23 · el IVA de cada línea', () => {
 })
 
 describe('R23 · lo que se emite de una serie', () => {
-  it('R22g: si la fila trae su texto libre, la línea emitida lo lleva detrás del servicio y su mes', () => {
-    const conTexto = { fila: { ...fl('Gestoría mensual', 'octubre 2026', 10000).fila, texto: 'Incluye el alta de un local' }, claves: [], avisos: [] }
-    const l = loteAEmitir([borrador(7, [conTexto] as Borrador['filas'], [linea('T', 10000, 12100)])])
-    expect(l.facturas[0].lineas[0].concepto).toBe('Gestoría mensual · octubre 2026 · Incluye el alta de un local')
+  it('R22g: el texto añadido en «Corregir» llega a la línea emitida, detrás del servicio y su mes', () => {
+    const filas = filasDeFactura([
+      { clave: 'T1', concepto: '0021', texto: 'Vigilancia de Notificaciones', baseCent: 1500 },
+      { clave: 'T2', concepto: '0021', texto: 'Vigilancia de Notificaciones ABC EJEMPLO SL', baseCent: 1500, correccion: { texto: 'ABC Ejemplo, S.L.' } },
+    ], '2026-11', new Map(), null)
+    const l = loteAEmitir([borrador(7, filas, [linea('T1', 1500, 1815), linea('T2', 1500, 1815)])])
+    expect(l.facturas[0].lineas.map((x) => x.concepto)).toEqual(['Vigilancia de notificaciones · octubre 2026', 'Vigilancia de notificaciones · octubre 2026 · ABC Ejemplo, S.L.'])
   })
   it('cada factura con sus cobros y sus líneas como las filas del PDF; la laboral, un trabajador por línea', () => {
     const f = borrador(901, [fl('Gestoría mensual', 'octubre 2026', 10000), grupo('Gestión laboral', 'octubre 2026', [['TRABAJADOR UNO', 2500], ['TRABAJADOR DOS', 2500]])],

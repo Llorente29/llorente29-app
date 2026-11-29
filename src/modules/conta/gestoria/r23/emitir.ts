@@ -1,6 +1,8 @@
 // src/modules/conta/gestoria/r23/emitir.ts
 //
 // R23 · PR 3 · De la revisión de QBO (R22) a lo que se emite. Puro: sin base ni pantalla.
+//   · El texto añadido de una línea (R22g, «Corregir» › «Añadir un texto») ya viene en la fila detrás del mes
+//     («… · octubre 2026 · <texto>»): la línea emitida lo lleva tal cual.
 //   · Cada factura de la revisión con líneas sale como una factura de Sumied: su cliente (el código de Cegid), sus cobros
 //     (las líneas mandadas que se facturan) y sus líneas, las mismas filas que ve QBO en el PDF (cada servicio con su mes;
 //     la gestión laboral, un trabajador por línea), con su base y su IVA al 21 %.
@@ -21,23 +23,12 @@ export interface LoteAEmitir { facturas: FacturaAEmitir[]; fuera: FacturaFuera[]
 const IVA = 0.21
 const conMes = (nombre: string, mes: string | null) => (mes ? `${nombre} · ${mes}` : nombre)
 
-/**
- * R22g («Añadir un texto», de la sesión R, sin fusionar el 29/11): el texto libre de una línea, que «Corregir» guarda en
- * conta_factura_correccion (tipo 'servicio', campo texto) y sale en la factura. Lectura preparada: si la fila lo trae
- * (`texto`), va en la línea emitida detrás del servicio y su mes, igual que en la revisión. Hoy ninguna fila lo trae.
- */
-const textoDe = (x: object): string | null => {
-  const t = (x as { texto?: unknown }).texto
-  return typeof t === 'string' && t.trim() ? t.trim() : null
-}
-const conTexto = (concepto: string, x: object) => { const t = textoDe(x); return t ? `${concepto} · ${t}` : concepto }
-
 /** Las líneas de una factura, como sus filas en el PDF de QBO, con su base (sin IVA todavía). */
 function lineasDe(f: Borrador): { concepto: string; base_cent: number }[] {
   const ls: { concepto: string; base_cent: number }[] = []
   for (const a of f.filas) {
     const x = a.fila
-    if (x.tipo === 'linea') ls.push({ concepto: conTexto(conMes(x.nombre, x.mes), x), base_cent: x.importeCent })
+    if (x.tipo === 'linea') ls.push({ concepto: conMes(x.nombre, x.mes), base_cent: x.importeCent })
     else for (const t of x.trabajadores) ls.push({ concepto: `${conMes(x.nombre, x.mes)} · ${t.nombre}`, base_cent: t.importeCent })
   }
   return ls
