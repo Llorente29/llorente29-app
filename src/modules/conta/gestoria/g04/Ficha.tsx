@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 import type { ModeloFicha } from './modelo'
 import { OtraVia } from './Clientes'
 import { proponerServicio } from './propuestas'
+import { FRASE_BITRIX, FRASE_GOCARDLESS, FRASE_IMPORTE_TRABAJADOR, seCambiaEnSumied } from './dondeSeCambia'
 
 export interface Persona { nombre: string; correos: string[]; telefonos: string[] }
 export interface DatosDelCrm { situacion: string; formaPago: string | null; servicios: string | null; leido: string | null; referencias: string[]; direccion: string | null }
@@ -48,6 +49,23 @@ export interface PropsFicha {
   portal?: ReactNode
   /** Con qué pestaña abrir (?pestana=portal, desde «Lo que tienes que hacer»). */
   pestanaInicial?: (typeof PESTANAS)[number]
+  /**
+   * R25 · «Mandar cobros a GoCardless» (Q09) encendido en la empresa. Apagado (hasta enero): la cuota, los servicios y
+   * el nivel se cambian en GoCardless, y los datos fiscales y el contacto, en Bitrix24; la ficha lo dice en su sitio.
+   */
+  mandaCobros?: boolean
+  /** R25 · La ficha del cliente en GoCardless (dondeSeCambia.ts · enlaceAGocardless), si se sabe. */
+  rutaGocardless?: string | null
+}
+
+/** R25 · En el sitio del botón: dónde se cambia, con su botón para ir allí. Tranquila, no roja. */
+export function DondeSeCambia({ frase, boton, href }: { frase: string; boton?: string; href?: string | null }) {
+  return (
+    <div className="g4-donde" data-prueba="donde-se-cambia">
+      <span>{frase}.</span>
+      {boton && href && <a className="g4-boton g4-boton-pequeno" href={href} target="_blank" rel="noreferrer">{boton} ↗</a>}
+    </div>
+  )
 }
 
 const PESTANAS = ['Este mes', 'Cobros', 'Contacto', 'Datos del CRM', 'Portal'] as const
@@ -73,7 +91,11 @@ export function Ficha(p: PropsFicha) {
   const [abiertos, setAbiertos] = useState<Record<number, boolean>>({})
   const [verTodos, setVerTodos] = useState<Record<number, boolean>>({})
   const [buscar, setBuscar] = useState<Record<number, string>>({})
-  const [panel, setPanel] = useState<null | 'trabajador' | 'anadir' | { nivel: string }>(p.anadirAbierto ? 'anadir' : null)
+  const encendido = p.mandaCobros === true
+  const tarifaEnSumied = seCambiaEnSumied('tarifa', encendido)
+  const servicioEnSumied = seCambiaEnSumied('servicio', encendido)
+  const nivelEnSumied = seCambiaEnSumied('nivel', encendido)
+  const [panel, setPanel] = useState<null | 'trabajador' | 'anadir' | { nivel: string }>(p.anadirAbierto && servicioEnSumied ? 'anadir' : null)
   const [otraVia, setOtraVia] = useState(false)
   const [comoLinea, setComoLinea] = useState(false)
   const h = useHacer()
@@ -100,8 +122,12 @@ export function Ficha(p: PropsFicha) {
         </div>
         <div className="g4-cabecera-acciones">
           {p.rutaCrm && <a className="g4-boton" href={p.rutaCrm} target="_blank" rel="noreferrer">Ver en {nombresCrm} ↗</a>}
-          <Link className="g4-boton" to={p.rutaTarifa}>Cambiar tarifa</Link>
-          <button type="button" className="g4-boton" data-tipo="primario" onClick={() => { h.limpiar(); setPanel(panel === 'trabajador' ? null : 'trabajador') }}>Alta o baja de trabajador</button>
+          {tarifaEnSumied ? <Link className="g4-boton" to={p.rutaTarifa}>Cambiar tarifa</Link>
+            : <DondeSeCambia frase={FRASE_GOCARDLESS} boton="Abrir en GoCardless" href={p.rutaGocardless} />}
+          <div className="g4-cabecera-boton">
+            <button type="button" className="g4-boton" data-tipo="primario" onClick={() => { h.limpiar(); setPanel(panel === 'trabajador' ? null : 'trabajador') }}>Alta o baja de trabajador</button>
+            {!encendido && <div className="g4-donde-debajo" data-prueba="importe-en-gocardless">{FRASE_IMPORTE_TRABAJADOR}.</div>}
+          </div>
         </div>
       </header>
 
@@ -219,6 +245,7 @@ export function Ficha(p: PropsFicha) {
           {pestana === 'Contacto' && (
             <section aria-labelledby="g4-contacto" className="g4-bloque">
               <h2 id="g4-contacto" className="g4-bloque-titulo" style={{ fontSize: 20 }}>Contacto</h2>
+              {!encendido && <DondeSeCambia frase={FRASE_BITRIX} boton={`Ver en ${nombresCrm}`} href={p.rutaCrm} />}
               <div className="g4-datos">
                 <div><div className="g4-dato-titulo">Teléfono</div><div className="g4-dato">{f.telefono ?? '—'}</div></div>
                 <div><div className="g4-dato-titulo">Email</div><div className="g4-dato">{f.correo ?? '—'}</div></div>
@@ -254,15 +281,16 @@ export function Ficha(p: PropsFicha) {
         <aside className="g4-ficha-lado">
           <section aria-labelledby="g4-tiene" className="g4-bloque g4-bloque-lado">
             <div className="g4-bloque-cabecera"><h2 id="g4-tiene" className="g4-bloque-titulo" style={{ fontSize: 16 }}>Servicios que tiene</h2>
-              <button type="button" className="g4-enlace" onClick={() => { h.limpiar(); setPanel(panel === 'anadir' ? null : 'anadir') }}>+ Añadir</button></div>
-            {panel === 'anadir' && <Anadir catalogo={p.catalogo} desde={desde} h={h} alCerrar={() => setPanel(null)} anadir={p.acciones.anadir} />}
+              {servicioEnSumied && <button type="button" className="g4-enlace" onClick={() => { h.limpiar(); setPanel(panel === 'anadir' ? null : 'anadir') }}>+ Añadir</button>}</div>
+            {!servicioEnSumied && <DondeSeCambia frase={FRASE_GOCARDLESS} boton="Abrir en GoCardless" href={p.rutaGocardless} />}
+            {servicioEnSumied && panel === 'anadir' && <Anadir catalogo={p.catalogo} desde={desde} h={h} alCerrar={() => setPanel(null)} anadir={p.acciones.anadir} />}
             {m.servicios.length === 0 && <div className="g4-pequeno" style={{ fontSize: 14 }}>Ninguno en Sumied.</div>}
             {m.servicios.map((s) => (
               <div key={`${s.texto}-${s.lineaId}`} className="g4-renglon">
                 <span className="g4-cliente-textos"><b>{s.texto}</b>
                   <span className="g4-pequeno" style={s.especial ? { color: '#1747AE', fontWeight: 600 } : undefined}>{s.detalle}
-                    {s.tieneNiveles && s.lineaId && <> · <button type="button" className="g4-enlace g4-enlace-linea" onClick={() => { h.limpiar(); setPanel({ nivel: s.lineaId! }) }}>Cambiar de nivel</button></>}</span>
-                  {typeof panel === 'object' && panel?.nivel === s.lineaId && (
+                    {nivelEnSumied && s.tieneNiveles && s.lineaId && <> · <button type="button" className="g4-enlace g4-enlace-linea" onClick={() => { h.limpiar(); setPanel({ nivel: s.lineaId! }) }}>Cambiar de nivel</button></>}</span>
+                  {nivelEnSumied && typeof panel === 'object' && panel?.nivel === s.lineaId && (
                     <CambiarNivel niveles={p.catalogo.servicios.find((x) => x.id === s.servicioId)?.niveles ?? []} desde={desde} h={h} alCerrar={() => setPanel(null)}
                       cambiar={(nivel, d, ensayo) => p.acciones.cambiarNivel(s.lineaId!, nivel, d, ensayo)} />
                   )}
