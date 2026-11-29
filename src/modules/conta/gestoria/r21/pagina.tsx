@@ -265,7 +265,7 @@ export function FacturarMesPage() {
     const emisor = emisorQbo(d.datos!.empresa, lg.datos?.logo ?? null)
     if (emitiendo === clave) return (
       <EmitirQbo empresa={{ id: empresa.id, nombre: empresa.nombre }} accountId={accountId!} mes={mes} serie="1" revision={revision} emisor={emisor}
-        direcciones={de.direcciones} vistoBueno={vbL.datos ? { quien: vbL.datos.quien, at: vbL.datos.at } : null} quien={userName ?? null}
+        direcciones={de.direcciones} quien={userName ?? null}
         alVolver={() => { setEmitiendo(null); recargar() }} />
     )
     const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')

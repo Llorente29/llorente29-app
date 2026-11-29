@@ -187,6 +187,10 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(page.locator('[data-prueba="aviso-sin-vuelta"]')).toHaveText('Al emitir, las facturas de noviembre las hace Sumied y ya no se pueden volver a mandar a Cegid.', { timeout: 30_000 })
     await expect(page.locator('[data-prueba="resumen-emitir"]')).toHaveText('4 facturas · 629,20 € · De la 2026/1/2750 a la 2026/1/2753')
     await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeEnabled()
+    // QBO cobra a mes vencido: las facturas de noviembre son del servicio de octubre, igual que en la revisión.
+    const seEmite = page.getByRole('table', { name: 'Lo que se emite' })
+    await expect(seEmite).toContainText('octubre 2026')
+    await expect(seEmite).not.toContainText('noviembre 2026')
     await foto(page, `emitir-${tam.width}`)
 
     // 3 · «Volver a mandar a Cegid», mientras no se haya emitido nada.
@@ -203,6 +207,9 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     expect(emitir).toHaveLength(1)
     expect(emitir[0].p_prueba).toBe(true)
     expect((emitir[0].p_facturas as Fila[]).length).toBe(1)
+    const conceptos = (emitir[0].p_facturas as { lineas: { concepto: string }[] }[])[0].lineas.map((l) => l.concepto)
+    expect(conceptos.every((c) => !c.includes('noviembre'))).toBe(true)
+    expect(conceptos.some((c) => c.includes('octubre 2026'))).toBe(true)
     expect(e.pedidas.filter((x) => x.accion === 'pdf')).toHaveLength(1)
     await expect(page.locator('[data-prueba="volver-a-cegid"]')).toHaveCount(0)
     await expect(page.getByRole('table', { name: 'Facturas emitidas' })).toContainText('2026/1/2750 (prueba)')

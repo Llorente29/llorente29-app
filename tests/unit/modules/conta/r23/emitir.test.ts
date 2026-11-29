@@ -30,25 +30,30 @@ describe('R23 · el IVA de cada línea', () => {
 })
 
 describe('R23 · lo que se emite de una serie', () => {
+  it('R22g: si la fila trae su texto libre, la línea emitida lo lleva detrás del servicio y su mes', () => {
+    const conTexto = { fila: { ...fl('Gestoría mensual', 'octubre 2026', 10000).fila, texto: 'Incluye el alta de un local' }, claves: [], avisos: [] }
+    const l = loteAEmitir([borrador(7, [conTexto] as Borrador['filas'], [linea('T', 10000, 12100)])])
+    expect(l.facturas[0].lineas[0].concepto).toBe('Gestoría mensual · octubre 2026 · Incluye el alta de un local')
+  })
   it('cada factura con sus cobros y sus líneas como las filas del PDF; la laboral, un trabajador por línea', () => {
-    const f = borrador(901, [fl('Gestoría mensual', 'noviembre 2026', 10000), grupo('Gestión laboral', 'noviembre 2026', [['TRABAJADOR UNO', 2500], ['TRABAJADOR DOS', 2500]])],
+    const f = borrador(901, [fl('Gestoría mensual', 'octubre 2026', 10000), grupo('Gestión laboral', 'octubre 2026', [['TRABAJADOR UNO', 2500], ['TRABAJADOR DOS', 2500]])],
       [linea('PM1', 10000, 12100), linea('PM2', 5000, 6050)])
     const l = loteAEmitir([f])
     expect(l.fuera).toEqual([])
     expect(l.facturas[0]).toEqual({ cliente: 901, nombre: 'Cliente 901', cobros: ['PM1', 'PM2'], total_cent: 18150, lineas: [
-      { concepto: 'Gestoría mensual · noviembre 2026', base_cent: 10000, iva_cent: 2100 },
-      { concepto: 'Gestión laboral · noviembre 2026 · TRABAJADOR UNO', base_cent: 2500, iva_cent: 525 },
-      { concepto: 'Gestión laboral · noviembre 2026 · TRABAJADOR DOS', base_cent: 2500, iva_cent: 525 }] })
+      { concepto: 'Gestoría mensual · octubre 2026', base_cent: 10000, iva_cent: 2100 },
+      { concepto: 'Gestión laboral · octubre 2026 · TRABAJADOR UNO', base_cent: 2500, iva_cent: 525 },
+      { concepto: 'Gestión laboral · octubre 2026 · TRABAJADOR DOS', base_cent: 2500, iva_cent: 525 }] })
     // La factura cuadra con sus cobros al céntimo.
     const x = l.facturas[0]
     expect(x.lineas.reduce((s, y) => s + y.base_cent + y.iva_cent, 0)).toBe(18150)
     expect(l.totalCent).toBe(18150)
   })
   it('fuera, con su porqué: los suplidos, la retención y lo que no cuadra; las que no tienen líneas no cuentan', () => {
-    const ok = borrador(1, [fl('Gestoría mensual', 'noviembre 2026', 10000)], [linea('A', 10000, 12100)])
+    const ok = borrador(1, [fl('Gestoría mensual', 'octubre 2026', 10000)], [linea('A', 10000, 12100)])
     const sup = borrador(2, [fl('Otros trámites', null, 10000)], [linea('B', 10000, 12100)], { suplidos: [{ clave: 'B', cent: 2000, frase: 'Notaría' }] })
-    const ret = borrador(3, [fl('Gestoría mensual', 'noviembre 2026', 10000)], [linea('C', 10000, 12100)], { retencion: { pct: 15, cent: 1500 } as unknown as null })
-    const mal = borrador(4, [fl('Gestoría mensual', 'noviembre 2026', 9000)], [linea('D', 10000, 12100)])
+    const ret = borrador(3, [fl('Gestoría mensual', 'octubre 2026', 10000)], [linea('C', 10000, 12100)], { retencion: { pct: 15, cent: 1500 } as unknown as null })
+    const mal = borrador(4, [fl('Gestoría mensual', 'octubre 2026', 9000)], [linea('D', 10000, 12100)])
     const vacia = borrador(5, [], [])
     const l = loteAEmitir([ok, sup, ret, mal, vacia])
     expect(l.facturas.map((f) => f.cliente)).toEqual([1])

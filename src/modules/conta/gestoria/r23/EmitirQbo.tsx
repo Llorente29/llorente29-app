@@ -18,6 +18,8 @@ import { euros } from '../../../../../supabase/functions/_shared/factura/factura
 import { loteAEmitir } from './emitir'
 import { deLaALa, puedeEmitir, type NumeracionSumied } from './numeracion'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
+import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
+import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
 import { emitirQbo, guardarPdfQbo, leerEmitidasQbo, leerMesQbo, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
 
@@ -32,7 +34,6 @@ export interface PropsEmitirQbo {
   revision: Revision
   emisor: DatosFacturaQbo['emisor']
   direcciones: ReadonlyMap<number, string[]>
-  vistoBueno: { quien: string | null; at: string } | null
   quien: string | null
   alVolver: () => void
 }
@@ -48,13 +49,15 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [prueba, setPrueba] = useState<number | ''>('')
+  const [vb, setVb] = useState<VistoBueno | null | undefined>(undefined)
 
   useEffect(() => {
     let vivo = true
-    Promise.all([leerNumeracionSumied(p.empresa.id), leerMesQbo(p.empresa.id, p.mes), leerEmitidasQbo(p.empresa.id, p.mes)])
-      .then(([a, b, c]) => { if (vivo) { setN(a); setM(b); setEmitidas(c); setError(null) } }, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
+    // El visto bueno se lee aquí, cada vez que se abre: el que leyó «Facturar el mes» al entrar puede ser de antes de darlo.
+    Promise.all([leerNumeracionSumied(p.empresa.id), leerMesQbo(p.empresa.id, p.mes), leerEmitidasQbo(p.empresa.id, p.mes), leerVistoBueno(p.empresa.id, p.mes, p.serie)])
+      .then(([a, b, c, d]) => { if (vivo) { setN(a); setM(b); setEmitidas(c); setVb(d); setError(null) } }, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }
-  }, [p.empresa.id, p.mes, vuelta])
+  }, [p.empresa.id, p.mes, p.serie, vuelta])
 
   const ya = useMemo(() => new Set((emitidas ?? []).filter((e) => e.serie === p.serie).map((e) => e.cliente)), [emitidas, p.serie])
   const lote = useMemo(() => {
@@ -66,11 +69,11 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   if (error) return <section className="r23-emitir" style={{ maxWidth: 900, margin: '24px auto', padding: '0 20px' }}>
     <p className="cxt-ambar" role="alert">No se puede emitir: {error}</p>
     <button type="button" className="cx-boton-sec" onClick={p.alVolver}>Volver a «Facturar el mes»</button></section>
-  if (!n || !m || !emitidas) return <p style={{ padding: 24 }} role="status">Leyendo cómo está el mes…</p>
+  if (!n || !m || !emitidas || vb === undefined) return <p style={{ padding: 24 }} role="status">Leyendo cómo está el mes…</p>
 
   const numeracion = puedeEmitir(n, p.serie)
   const rango = deLaALa(n, p.serie, lote.facturas.length)
-  const sinVistoBueno = !p.vistoBueno
+  const sinVistoBueno = !vb
   const bloqueo = !numeracion.puede ? numeracion.porque : sinVistoBueno ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).' : null
 
   async function hacerPdfs(lista: { cliente: number; factura: string; numero: string; fecha: string }[]): Promise<number> {
@@ -142,6 +145,17 @@ export function EmitirQbo(p: PropsEmitirQbo) {
             <button type="button" className="cx-boton-sec" disabled={ocupado || !!bloqueo || prueba === ''} onClick={() => { if (prueba !== '') void emitir(prueba) }}>Emitir solo esta para probar</button>
           </div>
           {bloqueo && <p className="cxt-ambar" role="note" style={{ margin: '10px 0 0' }} data-prueba="bloqueo-emitir">{bloqueo}</p>}
+        </div>
+      )}
+      {lote.facturas.length > 0 && (
+        <div style={{ marginTop: 20 }}>
+          <h2 style={{ fontSize: 18 }}>Lo que se emite · {lote.facturas.length}</h2>
+          <p style={{ margin: '0 0 8px', color: '#64748b', fontSize: 13 }}>Cada línea, como sale en la factura y en su PDF: las mismas que en la revisión de QBO.</p>
+          <table className="cxl-tabla" aria-label="Lo que se emite">
+            <thead><tr><th>Cliente</th><th>Línea</th><th className="cxl-der">Base</th><th className="cxl-der">IVA</th></tr></thead>
+            <tbody>{lote.facturas.flatMap((f) => f.lineas.map((l, i) => (
+              <tr key={`${f.cliente}-${i}`}><td>{i === 0 ? f.nombre : ''}</td><td>{l.concepto}</td><td className="cxl-der">{euros(l.base_cent)}</td><td className="cxl-der">{euros(l.iva_cent)}</td></tr>)))}</tbody>
+          </table>
         </div>
       )}
       {lote.facturas.length === 0 && <p style={{ marginTop: 16 }} data-prueba="nada-que-emitir">No queda nada por emitir de la serie {p.serie} de {nombreMes(p.mes)}.</p>}
