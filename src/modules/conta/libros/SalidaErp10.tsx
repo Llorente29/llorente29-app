@@ -24,7 +24,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { rutaAjustes, rutaAsiento, rutaCierres } from '@/config/navegacion'
+import { rutaAjustes, rutaAsiento, rutaCierres, rutaFacturasCuotas } from '@/config/navegacion'
 import { useLeer, useLeerConservando, useLibros } from '@/modules/conta/libros/contexto'
 import { fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
@@ -426,7 +426,12 @@ export function SalidaErp10() {
         </div>
       </div>
 
-      {paso === 1 && lineaX36 && <div className={`cxe-aviso-linea${lineaX36.tono === 'bien' ? ' cxe-linea-bien' : ''}`} role="status" data-prueba="linea-del-mes">{lineaX36.texto}</div>}
+      {paso === 1 && lineaX36 && mes && (
+        <div className={`cxe-aviso-linea${lineaX36.tono === 'bien' ? ' cxe-linea-bien' : ''}`} role="status" data-prueba="linea-del-mes">
+          {lineaX36.texto}
+          {lineaX36.resolver && <> <Link className="cx-enlace" to={rutaFacturasCuotas(L.companyId, mes.slice(0, 7))}>Resolverlos en «Facturas del mes»</Link></>}
+        </div>
+      )}
       {paso === 1 && x36.error && <div className="cxe-aviso-linea" role="note">No se ha podido mirar si el mes cuadra con la relación de cobros y facturas: {x36.error}</div>}
       {paso === 1 && s && avisoSacar && (
         <div className="cxe-aviso-linea cxe-sacar-falta" role="note">

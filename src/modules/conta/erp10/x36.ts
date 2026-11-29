@@ -4,20 +4,27 @@
 //   · la línea de arriba de «Salida a ERP10»: «Noviembre: N asientos, X €, cuadra con la relación de cobros y facturas»
 //     (o por qué no cuadra todavía, y que mientras tanto no sale nada de ese mes);
 //   · los cobros que no son de GoCardless (conta_x36_del_mes): banco, tarjeta, el abono del TPV, el pago de una factura
-//     de antes y lo pendiente de aplicar, con su asiento, una nota o en «Pendiente de revisar» con su motivo.
+//     de antes, con su asiento o una nota; y, sin asiento y en «Pendiente de revisar», el cobro sin cliente y el que no
+//     está en ninguna factura (no hay «pendientes de aplicar», Julio 29/11). Mientras quede alguno, el mes no sale.
 // Palabras de la calle, las mismas de «Salida a ERP10».
 
 import { importe } from '@/modules/conta/erp10/salida'
 
-export type ClaseCobro = 'banco' | 'tarjeta' | 'abono_tpv' | 'factura_de_antes' | 'pendiente_aplicar' | 'sin_factura'
-const CLASES: ClaseCobro[] = ['banco', 'tarjeta', 'abono_tpv', 'factura_de_antes', 'pendiente_aplicar', 'sin_factura']
+export type ClaseCobro = 'banco' | 'tarjeta' | 'abono_tpv' | 'factura_de_antes' | 'sin_cliente' | 'sin_factura'
+const CLASES: ClaseCobro[] = ['banco', 'tarjeta', 'abono_tpv', 'factura_de_antes', 'sin_cliente', 'sin_factura']
 
 export type FilaCobro = {
   clave: string; clase: ClaseCobro; fecha: string; importe: number; nombre: string | null; cuenta: string | null; concepto: string
   pendiente: string[]; nota: string | null; entryId: string | null; numero: string | null; estado: string | null
 }
 
-export type LoDelMes = { asientos: number; importe: number; facturas: number; totalFacturas: number; cobros: number; totalCobros: number; pendientes: number }
+export type LoDelMes = {
+  asientos: number; importe: number; facturas: number; totalFacturas: number; cobros: number; totalCobros: number
+  /** Lo cobrado este mes de facturas que ya existían. */
+  totalFacturasDeAntes: number
+  /** Los cobros sin resolver (sin cliente o sin factura), sin asiento: mientras haya alguno, el mes no sale. */
+  pendientes: number; importePendientes: number
+}
 
 export type DelMesX36 = {
   antesDeNoviembre: boolean
@@ -47,7 +54,8 @@ export function aDelMesX36(x: Record<string, unknown> | null | undefined): DelMe
     relacion: r ? { facturas: num(r.facturas), totalFacturas: num(r.total_facturas), totalCobros: num(r.total_cobros) } : null,
     loDelMes: {
       asientos: num(l.asientos), importe: num(l.importe), facturas: num(l.facturas), totalFacturas: num(l.total_facturas),
-      cobros: num(l.cobros), totalCobros: num(l.total_cobros), pendientes: num(l.pendientes),
+      cobros: num(l.cobros), totalCobros: num(l.total_cobros), totalFacturasDeAntes: num(l.total_facturas_de_antes),
+      pendientes: num(l.pendientes), importePendientes: num(l.importe_pendientes),
     },
     porPreparar: num(x?.por_preparar),
     filas: filas.map((f) => ({
@@ -61,36 +69,52 @@ export function aDelMesX36(x: Record<string, unknown> | null | undefined): DelMe
 
 const QUE: Record<ClaseCobro, string> = {
   banco: 'Cobro por el banco', tarjeta: 'Cobro con tarjeta', abono_tpv: 'Abono del TPV en el banco',
-  factura_de_antes: 'Paga una factura de antes', pendiente_aplicar: 'Pendiente de aplicar', sin_factura: 'Cobro sin factura',
+  factura_de_antes: 'Paga una factura de antes', sin_cliente: 'Cobro sin cliente', sin_factura: 'Cobro sin factura',
 }
 export const queEsCobro = (c: ClaseCobro) => QUE[c]
 
 const asientos = (n: number) => `${n} ${n === 1 ? 'asiento' : 'asientos'}`
 const mayuscula = (s: string) => s.replace(/^./, (x) => x.toUpperCase())
 
+export type LineaDelMes = { tono: 'bien' | 'ambar'; texto: string; resolver: boolean }
+
+const cobros = (n: number) => `${n} ${n === 1 ? 'cobro' : 'cobros'}`
+const centimos = (x: number) => Math.round(x * 100)
+
 /**
  * La línea de arriba (regla 7: lo que no sale se dice, con su porqué). Null antes de noviembre de 2026 (hasta el 31/10
- * la verdad es ERP10) y en un mes sin nada de Sumied que subir.
+ * la verdad es ERP10) y en un mes sin nada de Sumied que subir. «resolver»: lleva el enlace a «Facturas del mes», donde
+ * se dice de quién es cada cobro.
  */
-export function lineaDelMes(d: DelMesX36, mesTexto: string): { tono: 'bien' | 'ambar'; texto: string } | null {
+export function lineaDelMes(d: DelMesX36, mesTexto: string): LineaDelMes | null {
   if (d.antesDeNoviembre) return null
   const l = d.loDelMes
   if (!d.facturaSumied && !l.asientos && !l.pendientes && !d.porPreparar) return null
   const cabeza = `${mayuscula(mesTexto)}: ${asientos(l.asientos)}, ${importe(l.importe)} €`
-  if (!d.facturaSumied) return { tono: 'bien', texto: `${cabeza}. Las facturas de ${mesTexto} las hizo Cegid: de Sumied no se sube ninguna.` }
-  if (d.cuadra) return { tono: 'bien', texto: `${cabeza}, cuadra con la relación de cobros y facturas.` }
-  if (!d.hayRelacion) return { tono: 'ambar', texto: `${cabeza}. Todavía no hay relación de cobros y facturas: hasta que la haya y cuadre, no sale nada de ${mesTexto}.` }
+  if (!d.facturaSumied) return { tono: 'bien', texto: `${cabeza}. Las facturas de ${mesTexto} las hizo Cegid: de Sumied no se sube ninguna.`, resolver: false }
+  if (d.cuadra) return { tono: 'bien', texto: `${cabeza}, cuadra con la relación de cobros y facturas.`, resolver: false }
+  // Primero lo que tiene que resolver una persona: mientras quede un cobro sin resolver, el mes no sale.
+  if (l.pendientes) {
+    return { tono: 'ambar', resolver: true,
+      texto: `${cabeza}. No sale nada de ${mesTexto} a ERP10: ${l.pendientes === 1 ? 'queda 1 cobro' : `quedan ${l.pendientes} cobros`} sin resolver (${importe(l.importePendientes)} €). Di de quién es cada uno.` }
+  }
   const porque: string[] = []
-  if (l.pendientes) porque.push(`${l.pendientes} ${l.pendientes === 1 ? 'cobro está' : 'cobros están'} en «Pendiente de revisar»`)
-  if (d.porPreparar) porque.push(`${d.porPreparar} por preparar`)
+  if (d.porPreparar) porque.push(`${cobros(d.porPreparar)} por preparar`)
+  if (centimos(l.totalCobros) !== centimos(l.totalFacturas + l.totalFacturasDeAntes)) {
+    porque.push(`lo cobrado (${importe(l.totalCobros)} €) no es lo facturado (${importe(l.totalFacturas + l.totalFacturasDeAntes)} €)`)
+  }
+  if (!d.hayRelacion) {
+    return { tono: 'ambar', resolver: false,
+      texto: `${cabeza}. Todavía no hay relación de cobros y facturas${porque.length ? `, y ${porque.join('; ')}` : ''}: hasta que la haya y cuadre, no sale nada de ${mesTexto}.` }
+  }
   const r = d.relacion
-  if (r && (r.facturas !== l.facturas || Math.round(r.totalFacturas * 100) !== Math.round(l.totalFacturas * 100))) {
+  if (r && (r.facturas !== l.facturas || centimos(r.totalFacturas) !== centimos(l.totalFacturas))) {
     porque.push(`la relación dice ${r.facturas} ${r.facturas === 1 ? 'factura' : 'facturas'} (${importe(r.totalFacturas)} €) y aquí hay ${l.facturas} (${importe(l.totalFacturas)} €)`)
   }
-  if (r && Math.round(r.totalCobros * 100) !== Math.round(l.totalCobros * 100)) {
+  if (r && centimos(r.totalCobros) !== centimos(l.totalCobros)) {
     porque.push(`la relación dice ${importe(r.totalCobros)} € cobrados y aquí hay ${importe(l.totalCobros)} €`)
   }
-  return { tono: 'ambar', texto: `${cabeza}. No cuadra con la relación de cobros y facturas${porque.length ? `: ${porque.join('; ')}` : ''}. Hasta que cuadre, no sale nada de ${mesTexto}.` }
+  return { tono: 'ambar', resolver: false, texto: `${cabeza}. No cuadra con la relación de cobros y facturas${porque.length ? `: ${porque.join('; ')}` : ''}. Hasta que cuadre, no sale nada de ${mesTexto}.` }
 }
 
 /** Lo pendiente arriba (regla 7: está todo, primero lo que hay que mirar); después, por fecha. */

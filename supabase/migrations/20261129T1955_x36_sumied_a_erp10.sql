@@ -20,13 +20,12 @@
 --          48,40 y el 31/12/2025 «WEB340941087 3012» 57200000 / 57200003 48,40.
 --   3. LO QUE PAGA UNA FACTURA QUE YA EXISTÍA («Paga una factura que ya existe» en Facturas del mes): solo el cobro,
 --      banco o TPV / 430 del cliente, con el número de esa factura en el concepto.
---   4. EL COBRO PENDIENTE DE APLICAR (lo que entra y no se sabe de quién es o de qué factura): banco o TPV / la cuenta
---      de «cobros pendientes de aplicar». Esa cuenta NO se elige aquí: queda en el ajuste nuevo
---      conta_gestoria_ajustes.cuenta_pendiente_aplicar, vacío, y mientras esté vacío esos cobros van a «Pendiente de
---      revisar» con su motivo. Medido (29/11): QBO tiene 55500000 «Partidas pendientes de aplicación» casi sin usar (2
---      apuntes, del cierre de 2025, por 5,75 €) y 43800000 «Anticipos de clientes» (82 apuntes; un cobro que llega antes
---      de su factura va a la 438 y al facturar pasa a la 430). Lo elige QBO, no Sumied.
---   5. EL CUADRE ANTES DE SUBIR: lo que se sube del mes tiene que dar la «Relación de cobros y facturas». La hace otra
+--   4. NO HAY COBROS «PENDIENTES DE APLICAR» (Julio, 29/11): ningún cobro sin cliente se asienta contra una cuenta
+--      temporal (ni la 438 ni la 555). Un cobro que no se sabe de quién es, o que no está en ninguna factura, se queda
+--      SIN ASIENTO, en «Pendiente de revisar» con su motivo; Sumied identifica casi todos solo y los trabajadores de QBO
+--      el resto, en el momento («Facturas del mes»). Mientras quede alguno en el mes, lo de Sumied de ese mes no sale.
+--   5. EL CUADRE ANTES DE SUBIR: lo cobrado del mes = lo facturado (las facturas nuevas del mes y las que ya existían
+--      que se pagan este mes), sin ningún cobro en «Pendiente de revisar»; y tiene que dar la «Relación de cobros y facturas». La hace otra
 --      sesión y HOY NO ESTÁ EN main: _conta_x36_relacion la lee si existe public.conta_qbo_relacion_del_mes(uuid, date)
 --      (con «facturas», «total_facturas» y «total_cobros»); si no existe, no hay cuadre, y sin cuadre el freno no suelta
 --      nada de ese mes: ni la factura de Sumied, ni los cobros de este fichero, ni los de GoCardless del X33.
@@ -40,27 +39,27 @@
 -- cambia: public._conta_erp10_factura_frenada(uuid,uuid) · prueba: supabase/staging/sql/20261129_x36_sumied_a_erp10_prueba.sql
 -- cambia: public.conta_erp10_facturas_fuera_del_mes(uuid,date) · prueba: supabase/staging/sql/20261129_x36_sumied_a_erp10_prueba.sql
 --
--- Las dos con la MISMA firma y su respaldo antes. Añade dos columnas que admiten nulos, una tabla y seis funciones. No
+-- Las dos con la MISMA firma y su respaldo antes. Añade una columna que admite nulos, una tabla y siete funciones. No
 -- escribe en ninguna fila. Nada en el camino del pedido. El real lo lanza Julio.
+--
+-- EL BANCO: 57200000 (la de los libros de QBO). Hoy el banco de QBO en Sumied está enlazado a la 57200004; lo deja en la
+-- 57200000 el K14b (#833 y #835). Este fichero no toca los bancos.
 -- Vuelta atrás: supabase/vuelta-atras/20261129T1955_x36_sumied_a_erp10.down.sql
 
 select public._respaldar_funcion('public._conta_erp10_factura_frenada(uuid,uuid)', '20261129T1955_x36_sumied_a_erp10');
 select public._respaldar_funcion('public.conta_erp10_facturas_fuera_del_mes(uuid,date)', '20261129T1955_x36_sumied_a_erp10');
 
--- 1 · Los dos ajustes nuevos ----------------------------------------------------------------------------------------------------
+-- 1 · El ajuste nuevo ----------------------------------------------------------------------------------------------------
 alter table public.conta_gestoria_ajustes add column if not exists cuenta_tpv text;
-alter table public.conta_gestoria_ajustes add column if not exists cuenta_pendiente_aplicar text;
 comment on column public.conta_gestoria_ajustes.cuenta_tpv is
   'X36 · Dónde abona el TPV los cobros con tarjeta (vacío: 57200003, la de QBO, medida en sus libros de 2025).';
-comment on column public.conta_gestoria_ajustes.cuenta_pendiente_aplicar is
-  'X36 · La cuenta de los cobros pendientes de aplicar. Vacío: sin elegir, y esos cobros quedan en «Pendiente de revisar». La elige la gestoría.';
 
 -- 2 · Los asientos de cobro preparados -----------------------------------------------------------------------------------------
 create table if not exists public.conta_erp10_cobro_asiento (
   company_id uuid not null references public.company(id) on delete cascade,
   account_id uuid not null references public.accounts(id) on delete cascade,
   clave text not null,
-  clase text not null check (clase in ('banco', 'tarjeta', 'abono_tpv', 'factura_de_antes', 'pendiente_aplicar', 'sin_factura')),
+  clase text not null check (clase in ('banco', 'tarjeta', 'abono_tpv', 'factura_de_antes', 'sin_cliente', 'sin_factura')),
   fecha date not null check (fecha >= date '2026-11-01'),
   importe numeric(14,2) not null,
   party_id uuid references public.party(id) on delete set null,
@@ -76,7 +75,7 @@ create table if not exists public.conta_erp10_cobro_asiento (
   primary key (company_id, clave)
 );
 comment on table public.conta_erp10_cobro_asiento is
-  'X36 · Los asientos de cobro que no son de GoCardless (banco, tarjeta, el abono del TPV, el pago de una factura de antes y el pendiente de aplicar), uno por cobro. Con asiento (entry_id), con una nota o en «Pendiente de revisar» con su motivo.';
+  'X36 · Los asientos de cobro que no son de GoCardless (banco, tarjeta, el abono del TPV y el pago de una factura de antes), uno por cobro. Con asiento (entry_id), con una nota o, sin asiento, en «Pendiente de revisar» con su motivo (el cobro sin cliente y el que no está en ninguna factura).';
 create index if not exists conta_erp10_cobro_asiento_mes on public.conta_erp10_cobro_asiento (company_id, fecha);
 create index if not exists conta_erp10_cobro_asiento_entry on public.conta_erp10_cobro_asiento (entry_id) where entry_id is not null;
 alter table public.conta_erp10_cobro_asiento enable row level security;
@@ -112,13 +111,12 @@ declare
   v_ini date := date_trunc('month', p_mes)::date;
   v_fin date := (date_trunc('month', p_mes) + interval '1 month')::date;
   v_aj public.conta_gestoria_ajustes;
-  v_ban text; v_tpv text; v_pend text; v_x record; v_cta text; v_debe text; v_pen text[]; v_con text; v_usadas uuid[] := '{}';
+  v_ban text; v_tpv text; v_x record; v_cta text; v_debe text; v_pen text[]; v_con text; v_usadas uuid[] := '{}';
 begin
   if p_mes is null or v_ini < date '2026-11-01' then return; end if;   -- hasta el 31/10 la verdad es ERP10
   select * into v_aj from public.conta_gestoria_ajustes a where a.company_id = p_company;
   v_ban := coalesce(nullif(v_aj.cuenta_banco, ''), '57200000');
   v_tpv := coalesce(nullif(v_aj.cuenta_tpv, ''), '57200003');
-  v_pend := nullif(btrim(coalesce(v_aj.cuenta_pendiente_aplicar, '')), '');
 
   -- A · El cobro por banco o con tarjeta de cada factura de Sumied del mes: cada cobro atado a ella (conta_gc_cobro_factura)
   --     que no es de GoCardless (la línea de Cegid que sale de un cobro del banco, «mov:», o con tarjeta, «tpv:»).
@@ -202,34 +200,31 @@ begin
     return next;
   end loop;
 
-  -- D · Lo pendiente de aplicar: lo que entra por el banco y no se sabe de quién es ni qué paga (por confirmar o sin
-  --     cliente, sin decidir), y los pagos con tarjeta que no están en ninguna factura de Sumied del mes ni decididos.
+  -- D · El cobro sin cliente (Julio, 29/11: no hay «pendientes de aplicar»): lo que entra por el banco y no se sabe de
+  --     quién es ni qué paga (por confirmar o sin cliente, sin decidir), y los pagos con tarjeta que no están en ninguna
+  --     factura de Sumied del mes ni decididos. Sin asiento: en «Pendiente de revisar», y el mes no sale hasta resolverlo.
   for v_x in
-    select 'pendiente:mov:' || b.movement_id::text as k, b.fecha as f, b.importe as imp, v_ban as debe,
+    select 'sin_cliente:mov:' || b.movement_id::text as k, b.fecha as f, b.importe as imp, v_ban as debe,
            exists (select 1 from public.bank_match m where m.movement_id = b.movement_id and m.status = 'vivo') as casado_en_bancos,
-           'Cobro pendiente de aplicar del ' || to_char(b.fecha, 'DD/MM') as con
+           'Cobro sin cliente del ' || to_char(b.fecha, 'DD/MM') as con
       from public.conta_banco_cobro b
      where b.company_id = p_company and b.estado in ('por_confirmar', 'sin_cliente') and not b.decidido_ninguno
        and b.fecha >= v_ini and b.fecha < v_fin
        and not exists (select 1 from public.conta_banco_decision d where d.company_id = b.company_id and d.clave = 'mov:' || b.movement_id::text)
     union all
-    select 'pendiente:tpv:' || to_char(t.pagado_en at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') || '|' || t.importe::text,
+    select 'sin_cliente:tpv:' || to_char(t.pagado_en at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') || '|' || t.importe::text,
            (t.pagado_en at time zone 'Europe/Madrid')::date, t.importe, v_tpv, false,
-           'Pago con tarjeta pendiente de aplicar del ' || to_char(t.pagado_en at time zone 'Europe/Madrid', 'DD/MM')
+           'Pago con tarjeta sin cliente del ' || to_char(t.pagado_en at time zone 'Europe/Madrid', 'DD/MM')
       from public.conta_banco_cobro_tarjeta t
      where t.company_id = p_company and (t.pagado_en at time zone 'Europe/Madrid')::date >= v_ini and (t.pagado_en at time zone 'Europe/Madrid')::date < v_fin
        and not exists (select 1 from public.conta_banco_decision d where d.company_id = t.company_id
                         and d.clave = 'tpv:' || to_char(t.pagado_en at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') || '|' || t.importe::text)
      order by 2, 1
   loop
-    clave := v_x.k; clase := 'pendiente_aplicar'; fecha := v_x.f; importe := v_x.imp; party_id := null; nombre := null; factura_id := null;
-    cuenta := v_pend; concepto := v_x.con; v_pen := '{}';
-    if v_pend is null then v_pen := v_pen || 'Falta elegir la cuenta de los cobros pendientes de aplicar'::text; end if;
+    clave := v_x.k; clase := 'sin_cliente'; fecha := v_x.f; importe := v_x.imp; party_id := null; nombre := null; factura_id := null;
+    cuenta := null; concepto := v_x.con; lineas := null;
     nota := case when v_x.casado_en_bancos then 'Este movimiento ya está casado en Bancos: tiene su asiento allí y no se escribe otro.' end;
-    pendiente := v_pen;
-    lineas := case when cardinality(v_pen) = 0 and nota is null then jsonb_build_array(
-      jsonb_build_object('cuenta', v_x.debe, 'debe', v_x.imp, 'haber', 0, 'concepto', v_x.con),
-      jsonb_build_object('cuenta', v_pend, 'debe', 0, 'haber', v_x.imp, 'concepto', v_x.con)) end;
+    pendiente := case when nota is null then array['No se sabe de quién es este cobro: dilo en «Facturas del mes»'] else '{}' end;
     return next;
   end loop;
 
@@ -294,14 +289,14 @@ begin
       for v_l in select * from jsonb_array_elements(v_x.lineas) loop
         perform public._conta_cobro_cuenta(v_c.id, v_l->>'cuenta',
           case when v_l->>'cuenta' like '430%' then coalesce(v_x.nombre, 'Cliente') when v_x.clase in ('tarjeta', 'abono_tpv') and (v_l->>'haber')::numeric > 0 then 'TPV'
-               when v_x.clase = 'pendiente_aplicar' and (v_l->>'haber')::numeric > 0 then 'Cobros pendientes de aplicar' else 'Banco' end, v_quien);
+               else 'Banco' end, v_quien);
       end loop;
       v_r := public._journal_entry_proponer(v_c.id,
         jsonb_build_object('series', 4, 'fecha', v_x.fecha, 'source_type', 'customer_payment',
           'source_id', md5(v_c.id::text || ':x36:' || v_x.clave)::uuid, 'concepto', v_x.concepto, 'party_id', v_x.party_id, 'confianza', 'seguro',
           'porque', case v_x.clase when 'banco' then 'Cobro por el banco de una factura de Sumied (X36).'
             when 'tarjeta' then 'Cobro con tarjeta de una factura de Sumied (X36).' when 'abono_tpv' then 'Abono del TPV en el banco (X36).'
-            when 'factura_de_antes' then 'Cobro de una factura que ya existía (X36).' else 'Cobro pendiente de aplicar (X36).' end),
+            else 'Cobro de una factura que ya existía (X36).' end),
         v_x.lineas, null, v_quien, auth.uid());
       v_entry := (v_r->>'id')::uuid;
       -- El cobro, apuntado en su factura con este asiento: ningún otro camino la vuelve a cobrar.
@@ -329,7 +324,7 @@ begin
     'texto', format('%s preparados · %s ya estaban · %s en «Pendiente de revisar».', v_preparados, v_seguian, v_pendientes));
 end $$;
 comment on function public.conta_x36_cobros_preparar(uuid, date, text) is
-  'X36 · Prepara (propuestos, sin subir) los asientos de cobro del mes que no son de GoCardless: banco, tarjeta, abono del TPV, factura de antes y pendiente de aplicar. Nada antes de noviembre de 2026. Nada dos veces.';
+  'X36 · Prepara (propuestos, sin subir) los asientos de cobro del mes que no son de GoCardless: banco, tarjeta, abono del TPV y factura de antes. El cobro sin cliente o sin factura, sin asiento, en «Pendiente de revisar». Nada antes de noviembre de 2026. Nada dos veces.';
 revoke all on function public.conta_x36_cobros_preparar(uuid, date, text) from public, anon;
 grant execute on function public.conta_x36_cobros_preparar(uuid, date, text) to authenticated, service_role;
 
@@ -362,22 +357,27 @@ returns jsonb language sql stable security definer set search_path = public as $
   x as (
     select count(*) filter (where a.clase in ('banco', 'tarjeta', 'factura_de_antes')) as n_cobros,
            coalesce(sum(a.importe) filter (where a.clase in ('banco', 'tarjeta', 'factura_de_antes')), 0) as cobros,
+           coalesce(sum(a.importe) filter (where a.clase = 'factura_de_antes'), 0) as antes,
            count(*) as n, coalesce(sum(a.importe), 0) as total
       from public.conta_erp10_cobro_asiento a, m
      where a.company_id = p_company and a.fecha >= m.ini and a.fecha < m.fin and a.entry_id is not null and a.nota is null),
   pen as (
-    select count(*) as n from public.conta_erp10_cobro_asiento a, m
-     where a.company_id = p_company and a.fecha >= m.ini and a.fecha < m.fin and cardinality(a.pendiente) > 0)
+    select count(*) as n, coalesce(sum(a.importe), 0) as total from public.conta_erp10_cobro_asiento a, m
+     where a.company_id = p_company and a.fecha >= m.ini and a.fecha < m.fin and cardinality(a.pendiente) > 0),
+  pgc as (
+    select count(*) as n, coalesce(sum(g.importe), 0) as total from public.conta_gc_asiento g, m
+     where g.company_id = p_company and g.fecha >= m.ini and g.fecha < m.fin and cardinality(g.pendiente) > 0)
   select jsonb_build_object(
     'facturas', fac.n, 'total_facturas', fac.total, 'facturas_con_asiento', fac.con_asiento,
-    'cobros', gc.n_cobros + x.n_cobros, 'total_cobros', gc.cobros + x.cobros,
+    'cobros', gc.n_cobros + x.n_cobros, 'total_cobros', gc.cobros + x.cobros, 'total_facturas_de_antes', x.antes,
     'asientos', fac.con_asiento + gc.n + x.n, 'importe', fac.total + gc.total + x.total,
-    'pendientes', pen.n + (select count(*) from public.conta_gc_asiento g, m where g.company_id = p_company and g.fecha >= m.ini and g.fecha < m.fin and cardinality(g.pendiente) > 0))
-  from fac, gc, x, pen
+    'pendientes', pen.n + pgc.n, 'importe_pendientes', pen.total + pgc.total)
+  from fac, gc, x, pen, pgc
 $$;
 revoke all on function public._conta_x36_lo_del_mes(uuid, date) from public, anon, authenticated;
 
--- Cuadra: hay relación y da lo mismo que lo que se subiría (facturas, su total y lo cobrado), sin nada pendiente.
+-- Cuadra: sin ningún cobro en «Pendiente de revisar»; lo cobrado = lo facturado (las nuevas del mes y las de antes que
+-- se pagan ahora); y hay relación y da lo mismo (facturas, su total y lo cobrado).
 create or replace function public._conta_x36_cuadra(p_company uuid, p_mes date)
 returns boolean language plpgsql stable security definer set search_path = public as $$
 declare v_r jsonb := public._conta_x36_relacion(p_company, p_mes); v_s jsonb;
@@ -385,6 +385,7 @@ begin
   if v_r is null then return false; end if;
   v_s := public._conta_x36_lo_del_mes(p_company, p_mes);
   return (v_s->>'pendientes')::int = 0
+     and round((v_s->>'total_cobros')::numeric, 2) = round((v_s->>'total_facturas')::numeric + (v_s->>'total_facturas_de_antes')::numeric, 2)
      and (v_r->>'facturas')::int = (v_s->>'facturas')::int
      and round((v_r->>'total_facturas')::numeric, 2) = round((v_s->>'total_facturas')::numeric, 2)
      and round((v_r->>'total_cobros')::numeric, 2) = round((v_s->>'total_cobros')::numeric, 2);
@@ -424,7 +425,7 @@ begin
      where a.company_id = v_c.id and a.account_id = v_c.account_id and a.fecha >= v_ini and a.fecha < v_fin), '[]'::jsonb));
 end $$;
 comment on function public.conta_x36_del_mes(uuid, date) is
-  'X36 · Lo que sube del mes (facturas de Sumied, cobros de GoCardless y los de banco, tarjeta, factura de antes y pendiente de aplicar), la relación de cobros y facturas si existe, si cuadra y los asientos de cobro preparados.';
+  'X36 · Lo que sube del mes (facturas de Sumied, cobros de GoCardless y los de banco, tarjeta y factura de antes), los cobros en «Pendiente de revisar», la relación de cobros y facturas si existe, si cuadra y los asientos de cobro preparados.';
 revoke all on function public.conta_x36_del_mes(uuid, date) from public, anon;
 grant execute on function public.conta_x36_del_mes(uuid, date) to authenticated, service_role;
 

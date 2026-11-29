@@ -1,5 +1,5 @@
 -- X36 · vuelta atrás de 20261129T1955: el freno y su recuento desde su respaldo (los del X33), y fuera lo nuevo: las
--- funciones del plan, preparar, la relación, el cuadre y lo del mes, la tabla de los asientos de cobro y los dos ajustes.
+-- funciones del plan, preparar, la relación, el cuadre y lo del mes, la tabla de los asientos de cobro y el ajuste cuenta_tpv.
 -- Los asientos de cobro ya preparados y los cobros ya apuntados en sus facturas se quedan (son asientos y cobros de
 -- verdad, y se anulan o se quitan a mano si hace falta): por eso la tabla solo se quita si no tiene ninguna fila.
 select public._restaurar_funcion('public._conta_erp10_factura_frenada(uuid,uuid)', '20261129T1955_x36_sumied_a_erp10');
@@ -19,5 +19,4 @@ do $$ begin
     drop table public.conta_erp10_cobro_asiento;
   end if;
 end $$;
-alter table public.conta_gestoria_ajustes drop column if exists cuenta_pendiente_aplicar;
 alter table public.conta_gestoria_ajustes drop column if exists cuenta_tpv;

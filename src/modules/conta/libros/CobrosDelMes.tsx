@@ -2,8 +2,8 @@
 //
 // X36 (29/11) · Los cobros del mes que no son de GoCardless, en «Qué mirar antes de sacarlo» de «Salida a ERP10», al
 // lado de los de GoCardless (X33) y con las mismas palabras: el cobro por el banco (57200000 / 430 del cliente), con
-// tarjeta (57200003 / 430), el abono del TPV en el banco, lo que paga una factura de antes y lo pendiente de aplicar.
-// «Preparar» los deja por revisar (no sube nada). Lo que no se puede asentar va a «Pendiente de revisar» con su motivo,
+// tarjeta (57200003 / 430), el abono del TPV en el banco y lo que paga una factura de antes. «Preparar» los deja por
+// revisar (no sube nada). El cobro sin cliente o sin factura no lleva asiento: va a «Pendiente de revisar» con su motivo,
 // arriba (regla 7), y no para el resto. Solo sale en un mes con algo que preparar.
 
 import { useState } from 'react'

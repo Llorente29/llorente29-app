@@ -1,4 +1,4 @@
-# X36 · la vuelta atrás: el freno y su recuento desde su respaldo (los del X33), sin la tabla, las funciones ni los
-# ajustes nuevos. Si ya hay asientos de cobro preparados, para: se miran antes.
+# X36 · la vuelta atrás: el freno y su recuento desde su respaldo (los del X33), sin la tabla, las funciones ni el
+# ajuste nuevo. Si ya hay asientos de cobro preparados, para: se miran antes.
 cuenta: scripts/conta/produccion/cuentas/x36-sumied-a-erp10.sql
 supabase/vuelta-atras/20261129T1955_x36_sumied_a_erp10.down.sql

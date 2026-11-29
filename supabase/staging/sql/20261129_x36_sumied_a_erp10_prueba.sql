@@ -10,13 +10,13 @@
 --      cobrada por GoCardless (60,50) y por transferencia (60,50); y la Dos, 98,40 con un suplido de 50,00 a su 521,
 --      cobrada con tarjeta. Una factura de Cegid traída (sin Sumied) y un mes de octubre.
 --   1. Preparar: el cobro por banco (57200000 / 43000361), el de tarjeta (57200003 / 43000362), el pago de una factura
---      de antes (57200000 / 43000363, «1/2745-…»), el abono del TPV (57200000 / 57200003); en «Pendiente de revisar»: el
---      cobro sin cliente y el pago con tarjeta sin decidir (falta elegir la cuenta) y el cobro casado que no está en
---      ninguna factura. Los cobros, apuntados en sus facturas. Octubre: no se prepara nada.
---   2. Con la cuenta de pendientes elegida (55500000): los dos pendientes de aplicar llevan su asiento. Otra vez: nada
---      dos veces.
+--      de antes (57200000 / 43000363, «1/2745-…»), el abono del TPV (57200000 / 57200003); SIN ASIENTO y en «Pendiente de
+--      revisar» (no hay «pendientes de aplicar», Julio 29/11): el cobro sin cliente, el pago con tarjeta sin decidir y el
+--      cobro casado que no está en ninguna factura. Los cobros, apuntados en sus facturas. Octubre: no se prepara nada.
+--   2. Otra vez: nada dos veces, y ningún asiento contra una cuenta temporal (ni la 438 ni la 555).
 --   3. El freno: sin relación de cobros y facturas no sale nada de noviembre de Sumied (factura, cobros ni GoCardless);
---      con una relación que no cuadra (1 céntimo), tampoco; con la que cuadra, sale, y la factura con suplido sale con
+--      con cobros sin resolver o una relación que no cuadra (1 céntimo), tampoco; resueltos y con la que cuadra
+--      (cobrado = facturado: las nuevas y la de antes), sale, y la factura con suplido sale con
 --      su asiento tal cual (sus 4 líneas, la 521 incluida). La factura de Cegid sigue frenada por el ajuste, y un
 --      cobro de GoCardless de un mes sin facturas de Sumied (Cegid factura) sale como en el X33.
 --   4. La vuelta atrás: el freno de antes, sin lo nuevo.
@@ -159,7 +159,7 @@ begin
          ('tarjeta', '57200003:98.40/0.00 43000362:0.00/98.40'),
          ('factura_de_antes', '57200000:30.25/0.00 43000363:0.00/30.25'),
          ('abono_tpv', '57200000:118.40/0.00 57200003:0.00/118.40'),
-         ('pendiente_aplicar', ''), ('sin_factura', '')) then
+         ('sin_cliente', ''), ('sin_factura', '')) then
       raise exception 'PRUEBA X36 · 1: el asiento % (%) no es el esperado: %', r.clave, r.clase, r.lineas;
     end if;
     if r.lineas is not null and (r.status <> 'propuesto' or r.series <> 4) then raise exception 'PRUEBA X36 · 1: % tiene que quedar por revisar, en la serie 4.', r.clave; end if;
@@ -172,10 +172,10 @@ begin
      or (select fecha from public.conta_erp10_cobro_asiento where company_id = emp and clase = 'banco') <> date '2026-11-12' then
     raise exception 'PRUEBA X36 · 1: cada cobro, con el día en que entró.';
   end if;
-  if (select count(*) from public.conta_erp10_cobro_asiento where company_id = emp and clase = 'pendiente_aplicar'
-       and 'Falta elegir la cuenta de los cobros pendientes de aplicar' = any(pendiente)) <> 2
+  if (select count(*) from public.conta_erp10_cobro_asiento where company_id = emp and clase = 'sin_cliente' and entry_id is null
+       and 'No se sabe de quién es este cobro: dilo en «Facturas del mes»' = any(pendiente)) <> 2
      or not exists (select 1 from public.conta_erp10_cobro_asiento where company_id = emp and clase = 'sin_factura' and cardinality(pendiente) = 1) then
-    raise exception 'PRUEBA X36 · 1: sin la cuenta elegida, los dos pendientes de aplicar esperan; el cobro sin factura, también.';
+    raise exception 'PRUEBA X36 · 1: los dos cobros sin cliente, sin asiento y en «Pendiente de revisar»; el cobro sin factura, también.';
   end if;
   if not exists (select 1 from public.customer_invoice_payment p join public.conta_erp10_cobro_asiento a on a.entry_id = p.entry_id
                   where p.invoice_id = 'c0f36000-0000-4000-8000-0000000000c1' and p.amount = 60.50 and p.method = 'Banco')
@@ -188,34 +188,27 @@ begin
      <> 'X36/1-Cliente de Prueba X36 Uno, S.L.' then
     raise exception 'PRUEBA X36 · 1: el cobro de GoCardless lleva «nº de factura-nombre» de la factura de Sumied: %', v;
   end if;
-  raise notice 'PRUEBA X36 · 1: banco, tarjeta, factura de antes y abono del TPV con su asiento; pendientes y sin factura, en «Pendiente de revisar»; octubre, nada.';
+  raise notice 'PRUEBA X36 · 1: banco, tarjeta, factura de antes y abono del TPV con su asiento; sin cliente y sin factura, sin asiento y en «Pendiente de revisar»; octubre, nada.';
 end $$;
-
-reset role;
-insert into public.conta_gestoria_ajustes (company_id, account_id, cuenta_pendiente_aplicar) values ('c0e20000-0000-4000-8000-0000000000e2', 'c0e20000-0000-4000-8000-0000000000e0', '55500000')
-on conflict (company_id) do update set cuenta_pendiente_aplicar = excluded.cuenta_pendiente_aplicar;
-set local role authenticated;
 
 do $$
 declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; v jsonb; n int;
 begin
-  -- 2 · Con la cuenta elegida.
-  v := public.conta_x36_cobros_preparar(emp, '2026-11-01', 'Persona de Prueba X36');
-  if (v->>'preparados')::int <> 2 or (v->>'ya_estaban')::int <> 4 or (v->>'pendientes')::int <> 1 then raise exception 'PRUEBA X36 · 2: tenían que ser 2 preparados, 4 que ya estaban y 1 pendiente: %', v; end if;
-  if (select count(*) from public.conta_erp10_cobro_asiento a join public.journal_line l on l.entry_id = a.entry_id join public.company_account ca on ca.id = l.company_account_id
-       where a.company_id = emp and a.clase = 'pendiente_aplicar' and ca.code = '55500000' and l.credit > 0) <> 2 then
-    raise exception 'PRUEBA X36 · 2: los pendientes de aplicar, al haber de la 55500000.';
+  -- 2 · Ningún asiento contra una cuenta temporal.
+  if exists (select 1 from public.journal_line l join public.company_account ca on ca.id = l.company_account_id join public.journal_entry e on e.id = l.entry_id
+              where e.company_id = emp and (ca.code like '438%' or ca.code like '555%')) then
+    raise exception 'PRUEBA X36 · 2: no hay «pendientes de aplicar»: ningún asiento a la 438 ni a la 555.';
   end if;
   -- Otra vez: nada dos veces.
   v := public.conta_x36_cobros_preparar(emp, '2026-11-01', 'Persona de Prueba X36');
-  if (v->>'preparados')::int <> 0 or (v->>'ya_estaban')::int <> 6 then raise exception 'PRUEBA X36 · 2: la segunda vez, nada nuevo: %', v; end if;
+  if (v->>'preparados')::int <> 0 or (v->>'ya_estaban')::int <> 4 or (v->>'pendientes')::int <> 3 then raise exception 'PRUEBA X36 · 2: la segunda vez, nada nuevo: %', v; end if;
   select max(c) into n from (select count(*) c from public.journal_entry e where e.company_id = emp and e.source_type = 'customer_payment'
                               and e.status in ('propuesto', 'borrador', 'validado') group by e.source_id) z;
   if n <> 1 then raise exception 'PRUEBA X36 · 2: un cobro con dos asientos.'; end if;
   if (select sum(amount) from public.customer_invoice_payment where invoice_id = 'c0f36000-0000-4000-8000-0000000000c1') <> 121 then
     raise exception 'PRUEBA X36 · 2: la Uno, cobrada entera una sola vez (GoCardless + banco = 121,00).';
   end if;
-  raise notice 'PRUEBA X36 · 2: con la cuenta elegida, los pendientes de aplicar a la 55500000; la segunda vez, nada nuevo.';
+  raise notice 'PRUEBA X36 · 2: ningún asiento a una cuenta temporal; la segunda vez, nada nuevo.';
 end $$;
 
 do $$
@@ -229,7 +222,10 @@ begin
     raise exception 'PRUEBA X36 · 3: sin relación de cobros y facturas no sale nada del mes.';
   end if;
   v := public.conta_x36_del_mes(emp, '2026-11-01');
-  if (v->>'hay_relacion')::boolean or (v->>'cuadra')::boolean or not (v->>'factura_sumied')::boolean then raise exception 'PRUEBA X36 · 3: lo del mes sin relación: %', v; end if;
+  if (v->>'hay_relacion')::boolean or (v->>'cuadra')::boolean or not (v->>'factura_sumied')::boolean
+     or (v->'lo_del_mes'->>'pendientes')::int <> 3 or (v->'lo_del_mes'->>'importe_pendientes')::numeric <> 45.00 then
+    raise exception 'PRUEBA X36 · 3: lo del mes sin relación, con 3 cobros por resolver (45,00 €): %', v;
+  end if;
   raise notice 'PRUEBA X36 · 3: sin relación, todo frenado: %', v->'lo_del_mes';
 end $$;
 
@@ -246,10 +242,12 @@ begin
 end $$;
 
 reset role;
--- Lo decide una persona: el cobro del 21/11 no es un cobro. Y la relación buena: 2 facturas (121,00 + 98,40) y lo cobrado
+-- Lo deciden los de QBO en el momento: el del 14/11, el del 21/11 y el pago con tarjeta de 20,00 € no son cobros. Y la relación buena: 2 facturas (121,00 + 98,40) y lo cobrado
 -- (GoCardless 60,50 + banco 60,50 + tarjeta 98,40 + factura de antes 30,25).
 insert into public.conta_banco_decision (company_id, account_id, clave, decision, quien) values
-  ('c0e20000-0000-4000-8000-0000000000e2', 'c0e20000-0000-4000-8000-0000000000e0', 'mov:c0f36000-0000-4000-8000-0000000000d5', 'no_es_cobro', 'prueba X36');
+  ('c0e20000-0000-4000-8000-0000000000e2', 'c0e20000-0000-4000-8000-0000000000e0', 'mov:c0f36000-0000-4000-8000-0000000000d5', 'no_es_cobro', 'prueba X36'),
+  ('c0e20000-0000-4000-8000-0000000000e2', 'c0e20000-0000-4000-8000-0000000000e0', 'mov:c0f36000-0000-4000-8000-0000000000d3', 'no_es_cobro', 'prueba X36'),
+  ('c0e20000-0000-4000-8000-0000000000e2', 'c0e20000-0000-4000-8000-0000000000e0', 'tpv:2026-11-19T15:00:00Z|20.00', 'no_es_cobro', 'prueba X36');
 update _x36_relacion_prueba set total_cobros = 249.65;
 set local role authenticated;
 
@@ -257,13 +255,13 @@ do $$
 declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; v jsonb; v_cobro uuid; v_gc uuid; v_dic uuid;
 begin
   v := public.conta_x36_cobros_preparar(emp, '2026-11-01', 'Persona de Prueba X36');
-  if exists (select 1 from public.conta_erp10_cobro_asiento where company_id = emp and clase = 'sin_factura') then
+  if exists (select 1 from public.conta_erp10_cobro_asiento where company_id = emp and clase in ('sin_factura', 'sin_cliente')) then
     raise exception 'PRUEBA X36 · 3: lo que ya no es un cobro sale de la lista.';
   end if;
   v := public.conta_x36_del_mes(emp, '2026-11-01');
   if not (v->>'cuadra')::boolean then raise exception 'PRUEBA X36 · 3: con la relación buena tiene que cuadrar: %', v; end if;
-  if (v->'lo_del_mes'->>'asientos')::int <> 9 or (v->'lo_del_mes'->>'importe')::numeric <> 617.45 then
-    raise exception 'PRUEBA X36 · 3: «Noviembre: 9 asientos, 617,45 €» (2 facturas, 1 de GoCardless y 6 de cobro, el abono del TPV y los pendientes incluidos): %', v->'lo_del_mes';
+  if (v->'lo_del_mes'->>'asientos')::int <> 7 or (v->'lo_del_mes'->>'importe')::numeric <> 587.45 then
+    raise exception 'PRUEBA X36 · 3: «Noviembre: 7 asientos, 587,45 €» (2 facturas, 1 de GoCardless y 4 de cobro, el abono del TPV incluido): %', v->'lo_del_mes';
   end if;
   select entry_id into v_cobro from public.conta_erp10_cobro_asiento where company_id = emp and clase = 'tarjeta';
   select entry_id into v_gc from public.conta_gc_asiento where company_id = emp and gc_id = 'PM0X36A';
@@ -303,7 +301,7 @@ delete from public.conta_erp10_cobro_asiento where company_id = 'c0e20000-0000-4
 \i supabase/vuelta-atras/20261129T1955_x36_sumied_a_erp10.down.sql
 do $$ begin
   if to_regprocedure('public.conta_x36_cobros_preparar(uuid,date,text)') is not null or to_regclass('public.conta_erp10_cobro_asiento') is not null
-     or exists (select 1 from information_schema.columns where table_name = 'conta_gestoria_ajustes' and column_name in ('cuenta_tpv', 'cuenta_pendiente_aplicar'))
+     or exists (select 1 from information_schema.columns where table_name = 'conta_gestoria_ajustes' and column_name = 'cuenta_tpv')
      or strpos(pg_get_functiondef('public._conta_erp10_factura_frenada(uuid,uuid)'::regprocedure), 'conta_factura_sumied_emitida') > 0 then
     raise exception 'PRUEBA X36 · 4: la vuelta atrás tiene que dejar el freno de antes y quitar lo nuevo.';
   end if;

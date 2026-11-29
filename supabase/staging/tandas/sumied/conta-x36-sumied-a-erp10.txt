@@ -1,5 +1,5 @@
-# X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10. La 1955 añade la tabla de los asientos de cobro, dos
-# ajustes y siete funciones, y cambia el freno de la salida y su recuento (desde la rama, en ROLLBACK; de verdad desde
+# X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10. La 1955 añade la tabla de los asientos de cobro, un
+# ajuste y siete funciones, y cambia el freno de la salida y su recuento (desde la rama, en ROLLBACK; de verdad desde
 # main al fusionar). Su prueba, por los caminos, con la vuelta atrás dentro.
 supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql
 supabase/staging/sql/20261129_x36_sumied_a_erp10_prueba.sql
