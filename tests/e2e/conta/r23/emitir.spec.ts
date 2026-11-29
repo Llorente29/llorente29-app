@@ -247,13 +247,14 @@ test('R23d · «Emitir las facturas» a 1366 con un suplido: su línea sin IVA, 
   await simular(page, Q, false, true)
   await page.route(/\/rest\/v1\/conta_factura_suplido\?/, (r) => json(r, [{ cliente: 105, serie: '1', clave: 'PM8', importe: 300, frase: 'Notaría y registro', quien: 'Admin Norte', at: '2026-11-29T08:00:00Z', deshecho_at: null }]))
   const e = await simularEmitir(page, { total: 1629.2, facturas: 5 })
-  e.vistoBueno = true
   // Dos 521 con su nombre y ninguna cuadra con el suplido: hay que elegir.
   await page.route(/\/rest\/v1\/rpc\/conta_qbo_cuentas_suplido/, (r) => objeto(r, { siguiente: '52100001', clientes: [{ cliente: 105, nombre: 'Cliente 105', cuentas: [
     { id: 'c76', code: '52100076', name: 'CONSTITUCION DE SOCIEDADES CLIENTE DE PRUEBA, SL', saldo_cent: 0 },
     { id: 'c77', code: '52100077', name: 'Suplidos CLIENTE DE PRUEBA, SL', saldo_cent: 12000 }] }] }))
   await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
   await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+  // El visto bueno de QBO, dado ya (con él antes de entrar, «Facturar el mes» abre en el paso 5): la pantalla de emitir lo lee al abrirse.
+  e.vistoBueno = true
   await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
 
   // La línea «Suplidos», sin IVA y fuera de la base; sin elegir su 521 no se emite, y se dice al lado del botón.
