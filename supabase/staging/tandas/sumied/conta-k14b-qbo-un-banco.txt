@@ -1,3 +1,6 @@
-# K14b · QBO Integrity, un solo banco. La 1241 solo actúa sobre QBO Integrity: en staging no la encuentra y no hace nada
-# (lo dice). Lo que hace de verdad lo comprueba el ensayo de producción contra su «esperado:».
+# K14b · QBO Integrity, un solo banco (1241a). La 1241 añade _bank_quitar_banco_repetido y solo actúa sobre QBO
+# Integrity: en staging no la encuentra y no hace nada (lo dice). Su prueba reproduce el caso de QBO con datos
+# inventados: dos bancos con el mismo IBAN, asientos de Bancos antes y después del día de inicio, la cadena de huellas,
+# las guardas y la subcuenta repetida eliminada. Todo en ROLLBACK.
 supabase/migrations/20261126T1241_k14b_qbo_un_banco.sql
+supabase/staging/sql/20261129_k14b_qbo_un_banco_prueba.sql

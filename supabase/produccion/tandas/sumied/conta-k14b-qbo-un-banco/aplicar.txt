@@ -1,25 +1,37 @@
-# K14b · QBO Integrity: un solo banco, «CaixaBank», con la subcuenta 57200000 y sus 847 movimientos (Julio, 26/11).
-# Rama conta/k14b-qbo-un-banco. Va DESPUÉS de la tanda de conta/k14b-un-solo-banco (la 1240: _bank_juntar y
-# _bank_antes_del_inicio_recalcular), ya aplicada. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# K14b · QBO Integrity: un solo banco, «CaixaBank», con la subcuenta 57200000 y sus 847 movimientos (decisión del 29/11).
+# Rama conta/k14b-qbo-un-banco. Es la 1241a: va DESPUÉS de la tanda de conta/k14b-un-solo-banco (#833, ya aplicada el
+# 26/11) y ANTES de traer el 2026 de ERP10; la 1241b (conta/k14b-qbo-noviembre) va después de traerlo. Se ensaya y se
+# aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1241  Regla de Julio (26/11): hasta el 31/10 manda ERP10 y lo que entró por error se borra, sin contraasientos.
-#         Borra los 37 asientos de banco que creó el agente (a conta_asiento_borrado; ninguno ha salido a ERP10) y deshace
-#         sus casados; junta los dos bancos en el de los movimientos, lo llama «CaixaBank» con la 57200000; deja los 708 de
-#         antes del 01/11 «de antes del inicio»; vuelve a casar los 4 ingresos de noviembre con su pago de GoCardless, ya
-#         en la 57200000; y rehace la cadena de huellas del diario desde 1, sin hueco. Destruye y mueve: AUTORIZO. Sin
-#         vuelta atrás (lo esperado, abajo).
+#   1241  Camino A: hasta el 31/10 manda ERP10 y lo que metió Sumied se borra, sin contraasientos. Añade
+#         _bank_quitar_banco_repetido y la llama para QBO: borra los 37 asientos de banco de la 57200004 (a
+#         conta_asiento_borrado; ninguno ha salido a ERP10) y deshace sus casados; junta los dos bancos en el de los
+#         movimientos, lo llama «CaixaBank» con la 57200000; ELIMINA la 57200004 (0 referencias en toda tabla con clave
+#         ajena a company_account); deja los 708 de antes del 01/11 «de antes del inicio»; y rehace la cadena de huellas
+#         del diario desde 1, sin hueco. Los 4 ingresos de noviembre quedan «pendiente» hasta la 1241b. Destruye y
+#         mueve: AUTORIZO. Sin vuelta atrás (lo esperado, abajo).
 #
 # Nada en el camino del pedido. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/k14b-qbo-un-banco.sql
 supabase/migrations/20261126T1241_k14b_qbo_un_banco.sql
-sin-vuelta-atras: supabase/migrations/20261126T1241_k14b_qbo_un_banco.sql · motivo: borra 37 asientos validados (con su copia en conta_asiento_borrado), rehace la cadena de huellas y borra el banco repetido (no tenía nada).
+sin-vuelta-atras: supabase/migrations/20261126T1241_k14b_qbo_un_banco.sql · motivo: borra 37 asientos validados (con su copia en conta_asiento_borrado), rehace la cadena de huellas, borra el banco repetido (no tenía nada) y elimina la subcuenta 57200004 (sin nada).
+esperado: k14b-qbo-un-banco · QBO · asientos de banco de Sumied (todos los estados) = 0
 esperado: k14b-qbo-un-banco · QBO · bancos activos con el IBAN ···7181 que no son «CaixaBank» con la 57200000 = 0
-esperado: k14b-qbo-un-banco · QBO · movimientos: filas · huella = como antes
-esperado: k14b-qbo-un-banco · QBO · movimientos con «antes del inicio» mal puesto = 0
+esperado: k14b-qbo-un-banco · QBO · bancos de más con el mismo IBAN = 0
 esperado: k14b-qbo-un-banco · QBO · casados vivos de antes del 01/11 = 0
-esperado: k14b-qbo-un-banco · QBO · ingresos de GoCardless de noviembre sin casar en la 57200000 = 0
-esperado: k14b-qbo-un-banco · QBO · asientos de banco validados de antes del 01/11 = 0
 esperado: k14b-qbo-un-banco · QBO · eslabones rotos de la cadena del diario = 0
-esperado: k14b-qbo-un-banco · QBO · asientos de banco de antes del 01/11 (de cualquier estado) = 0
+esperado: k14b-qbo-un-banco · QBO · movimientos con «antes del inicio» mal puesto = 0
+esperado: k14b-qbo-un-banco · QBO · movimientos que no están en «CaixaBank» con la 57200000 = 0
+esperado: k14b-qbo-un-banco · QBO · movimientos: filas · huella = como antes
+esperado: k14b-qbo-un-banco · QBO · noviembre · asientos de los 4 ingresos de GoCardless (05, 06, 09 y 18/11) = ninguno
+esperado: k14b-qbo-un-banco · QBO · subcuenta 57200000 · apuntes de Sumied: filas · saldo = 0 · 0.00
+esperado: k14b-qbo-un-banco · QBO · subcuenta 57200000 · traídos de ERP10: filas · saldo = como antes
+esperado: k14b-qbo-un-banco · QBO · subcuenta 57200001 · apuntes de Sumied: filas · saldo = 0 · 0.00
+esperado: k14b-qbo-un-banco · QBO · subcuenta 57200001 · traídos de ERP10: filas · saldo = como antes
+esperado: k14b-qbo-un-banco · QBO · subcuenta 57200002 · apuntes de Sumied: filas · saldo = 0 · 0.00
+esperado: k14b-qbo-un-banco · QBO · subcuenta 57200002 · traídos de ERP10: filas · saldo = como antes
+esperado: k14b-qbo-un-banco · QBO · subcuenta 57200003 · apuntes de Sumied: filas · saldo = 0 · 0.00
+esperado: k14b-qbo-un-banco · QBO · subcuenta 57200003 · traídos de ERP10: filas · saldo = como antes
+esperado: k14b-qbo-un-banco · QBO · subcuenta 57200004 (apuntes de Sumied · traídos · saldo) = no existe
 esperado: k14b-qbo-un-banco · QBO · cobros casados del K14: filas · huella = como antes
 esperado: k14b-qbo-un-banco · las demás cuentas · movimientos del banco: filas · huella = como antes
