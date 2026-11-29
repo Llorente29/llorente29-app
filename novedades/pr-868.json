@@ -1,0 +1,29 @@
+[
+ {
+  "id": "868-1",
+  "pr": 868,
+  "fecha": "2026-11-29T00:24:47Z",
+  "producto": "sumied",
+  "apartado": "«Corregir» en cada línea de las facturas de QBO",
+  "frase": "sustituye a «Hay un error». Un menú con «El servicio o el mes», «Es suplido (sin IVA)» y «No se factura»; la factura cambia al momento y cada corrección se deshace.",
+  "ruta": null
+ },
+ {
+  "id": "868-2",
+  "pr": 868,
+  "fecha": "2026-11-29T00:24:47Z",
+  "producto": "sumied",
+  "apartado": "Trabajadores de la gestión laboral",
+  "frase": "se escriben o se eligen los que Sumied ya tiene del cliente, repartiendo el importe. Una línea «GESTION LABORAL (2)» sale como dos trabajadores sin nombre hasta que se corrija.",
+  "ruta": null
+ },
+ {
+  "id": "868-3",
+  "pr": 868,
+  "fecha": "2026-11-29T00:24:47Z",
+  "producto": "sumied",
+  "apartado": "No se factura",
+  "frase": "lo ya facturado o lo que no es de un cliente sale de la factura con su motivo; arriba, cuánto no se factura y cuánto sí.",
+  "ruta": null
+ }
+]
