@@ -11,7 +11,7 @@ select clave, valor from (
     from public.conta_factura_correccion c where c.at < timestamptz '2026-11-29 19:00:00+01'
   union all
   select 0, null, 'todas las cuentas · correcciones con texto: filas',
-         count(*)::text from public.conta_factura_correccion c where c.datos ? 'texto'
+         count(*)::text from public.conta_factura_correccion c where c.datos ? 'texto' and c.at < timestamptz '2026-11-29 19:00:00+01'
   union all
   select 0, null, 'conta_factura_correccion_guardar · md5 del cuerpo',
          md5(p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
