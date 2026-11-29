@@ -1,6 +1,24 @@
-# Qué le toca a cada sesión (actualizado el 29/11/2026 a las 20:15)
+# Qué le toca a cada sesión (actualizado el 29/11/2026 a las 20:35)
 
-- **Sesión X**, en este orden:
-  1. `respuesta_R23_4.md`: los suplidos y la relación de cobros y facturas. Empieza desde `main`, con lo que tienes en `claude/r23d-suplidos-relacion`.
-  2. `respuesta_R23_5.md`: la dirección completa de cada cliente (ciudad). Sin ella, la emisión se para en casi todas las facturas.
-- **Sesión R:** nada por ahora. Lo tuyo pendiente (el R24 y recordar el texto) va después de cerrar noviembre.
+Todo esto va antes de emitir noviembre.
+
+## Sesión X, en este orden
+
+1. `respuesta_R23_4.md`: suplidos y relación de cobros y facturas. Empieza desde `main` con lo que tienes en `claude/r23d-suplidos-relacion`.
+2. `respuesta_R23_6.md`: los fallos que encontró la revisión. El punto 1 impide emitir hoy.
+
+Puedes juntar varios puntos en el mismo PR si queda más limpio. Dilo en la entrega.
+
+## Sesión R
+
+`respuesta_R23_5.md`: la dirección completa de cada cliente, con su ciudad. Haz los puntos 1, 2 y 3:
+- la lectura de Bitrix24 campo a campo;
+- el relleno de las fichas con su tanda;
+- la propuesta de ciudad a partir del código postal;
+- la dirección en el PDF.
+
+El punto 4 (el aviso en el paso de emitir) lo hace X dentro del punto 2 de la respuesta 6.
+
+**No toques** `r23/`, `EmitirQbo.tsx`, `conta_qbo_emitir` ni `conta-cegid-mandar`: son de X. Si necesitas tocar el PDF (`_shared/facturaQboPdf.ts`), toca solo el bloque de la dirección del cliente y dilo en la entrega.
+
+El R24 y «recordar el texto» siguen en espera.
