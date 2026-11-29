@@ -1,0 +1,22 @@
+{
+ "_que": "X14m · «Darlo por bueno» en segundo plano · contexto medido en la BASE LOCAL con la estructura de staging (como en producción), en SOLO LECTURA: no en producción. Una tabla y funciones nuevas, el cron conta-traer-dar y conta_traer_dar_por_bueno reemplazada (misma firma, con respaldo y prueba de staging). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-29T22:20Z",
+ "tanda": {
+  "supabase/migrations/20261129T2215_x14m_dar_por_bueno_en_segundo_plano.sql": "d5aa5053c6b4003524464c70b1909a04",
+  "supabase/migrations/20261129T2216_x14m_dar_por_bueno_dice_por_donde_va.sql": "0c9a3c46a5a9cf4e5a8b09bbf5636f85"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_traer_dar_por_bueno(uuid,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

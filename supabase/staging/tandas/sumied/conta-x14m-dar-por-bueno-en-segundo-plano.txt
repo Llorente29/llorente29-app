@@ -1,0 +1,5 @@
+# X14m · «Darlo por bueno» en segundo plano: la 2215 (solo añade: va de verdad, con el cron, para que la e2e lo tenga), la 2216
+# y su prueba en ROLLBACK (9.000 asientos inventados: antes se corta a los 8 s, después pasa entera).
+supabase/migrations/20261129T2215_x14m_dar_por_bueno_en_segundo_plano.sql
+supabase/migrations/20261129T2216_x14m_dar_por_bueno_dice_por_donde_va.sql
+supabase/staging/sql/20261129_x14m_dar_por_bueno_en_segundo_plano_prueba.sql
