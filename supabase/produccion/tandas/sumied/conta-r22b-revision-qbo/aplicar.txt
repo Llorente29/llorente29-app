@@ -1,0 +1,10 @@
+# R22 · PR 2 · «Revisar las N facturas» con botones (Julio, 28/11). Rama conta/r22b-revision-qbo. Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar.
+#
+#   1925  Añade conta_factura_revision («Está bien» / «Hay un error» de cada factura) y sus dos funciones: revisar una
+#         factura y «Todo correcto: QBO da el visto bueno», que da el visto bueno del paso 4 con la función del R21
+#         (conta_factura_visto_bueno_dar), sin cambiarla.
+#
+# Nada en el camino del pedido, ni de cobros ni de facturas. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r22b-revision-qbo.sql
+supabase/migrations/20261128T1925_r22b_revision_qbo.sql

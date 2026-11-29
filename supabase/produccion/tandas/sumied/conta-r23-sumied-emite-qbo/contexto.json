@@ -1,0 +1,23 @@
+{
+ "_que": "R23 · PR 1 · «Facturar con Sumied» · contexto medido en la BASE LOCAL con la estructura de staging (como en producción), en SOLO LECTURA: no en producción. Tres columnas nuevas en los ajustes de la gestoría y tres funciones nuevas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-28T18:02Z",
+ "tanda": {
+  "supabase/migrations/20261128T1756_r23_facturar_con_sumied.sql": "09c652f6fdb8b5fdeabfd57d4a5606f7"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_gestoria_ajustes"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_gestoria_ajustes": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

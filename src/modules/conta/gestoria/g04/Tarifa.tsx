@@ -18,6 +18,8 @@ import { euros, type Forma, type Objetivo, type Tramo } from '../../../../../sup
 import type { CambioDePrecios, Ensayo } from '../../../../../supabase/functions/_shared/tarifa/cambioPrecios'
 import { pruebalo, reglasDe, type DetalleTarifa, type FormaTipo, type ModeloTarifa } from './modeloTarifa'
 import { mesEnPalabras } from './enlaces'
+import { FRASE_GOCARDLESS, seCambiaEnSumied } from './dondeSeCambia'
+import { DondeSeCambia } from './Ficha'
 
 export interface AccionesTarifa {
   /** «+ Crear › Servicio»: con su forma de cobro y, si se da, su precio general desde un mes. */
@@ -46,6 +48,10 @@ export interface PropsTarifa {
   /** Para abrir la pantalla con algo elegido (capturas y enlaces). */
   elegidaInicial?: string
   cambioAbierto?: boolean
+  /** R25 · «Mandar cobros a GoCardless» (Q09) encendido. Apagado (hasta enero): «Cambiar precios» a los clientes se hace en GoCardless. */
+  mandaCobros?: boolean
+  /** R25 · Las suscripciones de la empresa en GoCardless, para «Abrir en GoCardless». */
+  rutaGocardless?: string | null
 }
 
 type Aviso = { ok: boolean; texto: string } | null
@@ -150,7 +156,9 @@ export function Tarifa(p: PropsTarifa) {
           <button type="button" className="g4-boton" data-tipo="primario" aria-expanded={menu === 'crear'} onClick={() => setMenu(menu === 'crear' ? null : 'crear')}>+ Crear ▾</button>
           {menu === 'opciones' && (
             <div role="menu" className="g4-tf-menu">
-              <Opcion titulo="Cambiar precios" texto="Subir o bajar a varios clientes a la vez" alPulsar={() => { setCambio(true); setMenu(null) }} />
+              {seCambiaEnSumied('tarifa', p.mandaCobros === true)
+                ? <Opcion titulo="Cambiar precios" texto="Subir o bajar a varios clientes a la vez" alPulsar={() => { setCambio(true); setMenu(null) }} />
+                : <DondeSeCambia frase={FRASE_GOCARDLESS} boton="Abrir en GoCardless" href={p.rutaGocardless} />}
               <Opcion titulo="Descargar clientes y precios · Excel" texto="Cada cliente con sus servicios, nivel y lo que paga" alPulsar={() => { setAviso(p.alDescargar('excel')); setMenu(null) }} />
               <Opcion titulo="Descargar clientes y precios · PDF" texto="El mismo listado, listo para imprimir" alPulsar={() => { setAviso(p.alDescargar('pdf')); setMenu(null) }} />
               <Opcion titulo="Tarifa para enseñar a clientes · PDF" texto="Tus niveles y paquetes, con tu logo, para enviar a quien pida precio" alPulsar={() => { setAviso(p.alDescargar('tarifa')); setMenu(null) }} />
@@ -181,7 +189,7 @@ export function Tarifa(p: PropsTarifa) {
         )}
       </div>
 
-      {cambio && <CambiarPrecios {...p} actual={detalle} alCerrar={() => setCambio(false)} />}
+      {cambio && seCambiaEnSumied('tarifa', p.mandaCobros === true) && <CambiarPrecios {...p} actual={detalle} alCerrar={() => setCambio(false)} />}
     </div>
   )
 }

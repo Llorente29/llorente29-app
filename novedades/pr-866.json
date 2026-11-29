@@ -1,0 +1,29 @@
+[
+ {
+  "id": "866-1",
+  "pr": 866,
+  "fecha": "2026-11-28T21:37:21Z",
+  "producto": "sumied",
+  "apartado": "Un trabajador por línea, también cuando GoCardless junta a dos",
+  "frase": "una línea de gestión laboral que nombra a varias personas («… Y …», «,», «/») sale en la factura como una línea por trabajador, cada una con su precio. La base y el total de la factura no cambian.",
+  "ruta": null
+ },
+ {
+  "id": "866-2",
+  "pr": 866,
+  "fecha": "2026-11-28T21:37:21Z",
+  "producto": "sumied",
+  "apartado": "Lo que no se puede partir sin dudas, a «Para mirar»",
+  "frase": "si el importe no se reparte en partes iguales o no está claro dónde acaba un nombre, la línea se queda entera y sale en «Dos trabajadores en una línea», como antes.",
+  "ruta": null
+ },
+ {
+  "id": "866-3",
+  "pr": 866,
+  "fecha": "2026-11-28T21:37:21Z",
+  "producto": "sumied",
+  "apartado": "Fuera «Texto de más de 45 letras»",
+  "frase": "ahora la factura la emite Sumied con el nombre de cada servicio, y Cegid ya no corta nada.",
+  "ruta": null
+ }
+]

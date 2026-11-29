@@ -1,0 +1,4 @@
+# R23 · respuesta 2 · la vuelta atrás: quita el mes que factura Sumied y las columnas de retirada (para si hay líneas
+# retiradas de Cegid: primero «Volver a mandar a Cegid»).
+cuenta: scripts/conta/produccion/cuentas/r23b-retirar-de-cegid.sql
+supabase/vuelta-atras/20261129T0810_r23b_retirar_de_cegid.down.sql

@@ -1,0 +1,226 @@
+/// <reference lib="dom" />
+// tests/e2e/conta/r23/emitir.spec.ts
+//
+// R23 · PR 3 · «Emitir las facturas» de «Facturar el mes» con «Facturar con Sumied» encendido, a 1366 y a 1920: noviembre
+// mandado a Cegid (los cuatro clientes de la e2e del R22) y retirado. Se prueba cada botón:
+//   1. sin el visto bueno de QBO, no se puede emitir y lo dice;
+//   2. con él: la línea de aviso («Al emitir … ya no se pueden volver a mandar a Cegid»), el total, el número de facturas
+//      y la primera y la última numeración («De la 2026/1/2750 a la 2026/1/2753»);
+//   3. «Volver a mandar a Cegid» (discreto) sale mientras no se haya emitido nada, y lo pide;
+//   4. «Emitir solo esta para probar» con un cliente: retira de Cegid si falta, emite UNA (la prueba) y hace su PDF; después
+//      ya no sale «Volver a mandar a Cegid» y la emitida está en la lista con su número y su PDF;
+//   5. «Retirar de Cegid y emitir»: el resto del lote, con lo que queda fuera.
+// La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE y ESCRIBE se simula
+// (la base, Cegid y el almacén de los PDF), con datos inventados (T11): nunca se emite una factura de verdad en una prueba.
+import { mkdirSync } from 'node:fs'
+import { test, expect, type Page, type Route } from '@playwright/test'
+import { CUENTA_A, entrarComo, type Sesion } from '../sesion'
+import { rest } from '../api'
+
+const DIR = 'docs/conta/capturas/r23'
+const MES = '2026-11'
+const LARGO = 'GESTION LABORAL Y FISCAL MENSUAL DE LA EMPRESA DE PRUEBA'
+const LABORAL_PARTE = 'GESTION LABORAL TRABAJADOR UNO Y TRABAJADORA DOS'
+const LABORAL_NO_PARTE = 'GESTION LABORAL TRABAJADOR TRES Y TRABAJADORA CUATRO'
+
+async function empresa(s: Sesion): Promise<string> {
+  const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
+  const id = (r.datos ?? [])[0]?.id
+  if (!id) throw new Error(`La cuenta de prueba A no tiene empresas (HTTP ${r.status}).`)
+  return id
+}
+
+// ── Lo de la e2e del R22 (revisar-facturas.spec.ts), tal cual ────────────────────────────────────────────────────────────
+type Fila = Record<string, unknown>
+const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
+const objeto = (r: Route, x: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) })
+
+const TRAMITE = 'OTROS TRAMITES CONSTITUCION SOCIEDAD'
+
+async function simular(page: Page, Q: string, laboral = false, tramite = false, dos = false) {
+  await page.route(/\/rest\/v1\/company\?/, async (r) => {
+    if (r.request().method() !== 'GET') return r.continue()
+    const resp = await r.fetch().catch(() => null)
+    if (!resp) return
+    let cuerpo: unknown = await resp.json().catch(() => null)
+    const cambiar = (x: Fila) => {
+      if (String(x.id) !== Q) return x
+      const y: Fila = { ...x, sector: 'gestoria', is_hospitality: false, tax_id: 'B00000000', fiscal_street: 'Calle Inventada 1', fiscal_postal_code: '28000', fiscal_city: 'Madrid', email: 'gestoria@ejemplo.test' }
+      for (const k of ['legal_name', 'trade_name', 'name', 'nombre', 'commercial_name']) if (k in y) y[k] = 'Gestoría de Prueba Norte, S.L.'
+      return y
+    }
+    cuerpo = Array.isArray(cuerpo) ? cuerpo.map((x) => cambiar(x as Fila)) : cuerpo && typeof cuerpo === 'object' ? cambiar(cuerpo as Fila) : cuerpo
+    return r.fulfill({ response: resp, body: JSON.stringify(cuerpo) })
+  })
+  // Cinco cobros de cuatro clientes, ya mandados a Cegid: 101 (121,00), 102 (dos de 60,50), 103 (145,20) y 104 (242,00).
+  // R22d · Con `laboral`, la 103 lleva además dos líneas de laboral con dos trabajadores cada una: 40,00 de base (se
+  // parte en 20,00 + 20,00) y 25,01 (no se reparte justo: no se parte).
+  const deQuien: [string, number, number, string, string?][] = [['1', 101, 121, 'GESTION MENSUAL'], ['2', 102, 60.5, 'GESTION MENSUAL'], ['3', 102, 60.5, LARGO], ['4', 103, 145.2, 'GESTION MENSUAL'], ['5', 104, 242, 'GESTION MENSUAL'],
+    ...(laboral ? [['6', 103, 48.4, LABORAL_PARTE, '0008'], ['7', 103, 30.26, LABORAL_NO_PARTE, '0008']] as [string, number, number, string, string][] : []),
+    // R22e · Con `tramite`, la 105: un trámite de 1.000,00 € de «Otros trámites» (puede llevar suplidos).
+    ...(tramite ? [['8', 105, 1000, TRAMITE, '0039']] as [string, number, number, string, string][] : []),
+    // R22f · Con `dos`, la 106: «GESTION LABORAL (2)», dos trabajadores sin nombre en una línea de 40,00 de base.
+    ...(dos ? [['9', 106, 48.4, 'GESTION LABORAL (2)', '0008']] as [string, number, number, string, string][] : [])]
+  const cobros = deQuien.map(([g, , importe]) => ({ gc_id: `PM${g}`, estado: 'paid_out', fecha: `${MES}-04`, importe, suscripcion_gc_id: `SB${g}`, mandato_gc_id: `MD${g}`, motivo_es: null }))
+  const suscripciones = deQuien.map(([g]) => ({ gc_id: `SB${g}`, nombre: 'GESTORIA MENSUAL', gc_cliente_id: `CU${g}` }))
+  const mandatos = deQuien.map(([g]) => ({ gc_id: `MD${g}`, gc_cliente_id: `CU${g}`, cuenta_final: `1${g}`, cuenta_pais: g === '5' ? 'BE' : 'ES' }))
+  const enlaces = deQuien.map(([g, c]) => ({ gc_cliente_id: `CU${g}`, party_id: `p${c}`, estado: 'atado' }))
+  const nombres: Record<number, string> = { 101: 'Construcciones Ficticias, S.A.', 102: 'Talleres de Prueba, S.L.', 103: 'Cliente Nuevo de Prueba, S.L.', 104: 'Reformas de Prueba, S.L.',
+    ...(tramite ? { 105: 'Sociedad Nueva de Prueba, S.L.' } as Record<number, string> : {}), ...(dos ? { 106: 'Laboral de Prueba, S.L.' } as Record<number, string> : {}) }
+  const nif = (c: number) => `B0000${c}00`.slice(0, 9)
+  const fichas = Object.entries(nombres).map(([c, name]) => ({ id: `p${c}`, name, tax_id: nif(Number(c)) }))
+  const enlaces430 = Object.keys(nombres).map((c) => ({ entity_id: `p${c}`, company_account: { code: `43000${c}` } }))
+  const clientesCegid = Object.entries(nombres).map(([c, nombre]) => ({ codigo: Number(c), nombre_comercial: null, nombre_fiscal: nombre, nif: nif(Number(c)), conceptos: [] as Fila[], leido_at: '2026-11-27T02:00:00Z' }))
+  const conceptosCegid = [{ codigo: '00001', descripcion: 'GESTORÍA MENSUAL', por_iva: 21, con_retencion: false, iva_incluido: false }, { codigo: '0008', descripcion: 'GESTION LABORAL', por_iva: 21, con_retencion: false, iva_incluido: false },
+    { codigo: '0039', descripcion: 'OTROS TRAMITES Y GESTIONES', por_iva: 21, con_retencion: false, iva_incluido: false }]
+  const factura = (codigo: number, cliente: number, total: number, fecha: number) => ({ ejercicio: 2026, serie: '1', codigo, cliente, nif: null, fecha_cegid: fecha, total, retencion: 0, porcentaje_retencion: null, lineas: [] })
+  // Octubre: 101 y 102 igual que ahora; 104 con 121,00 (ahora 242,00); 103, ninguna.
+  const facturas = [factura(2700, 101, 121, 20261005), factura(2701, 102, 121, 20261005), factura(2702, 104, 121, 20261005)]
+  await page.route(/\/rest\/v1\/(conta_cegid_cliente|conta_cegid_concepto|conta_cegid_factura|conta_cegid_cuota_revisada)\?/, (r) => {
+    const t = /\/rest\/v1\/([a-z_]+)\?/.exec(r.request().url())![1]
+    if (/offset=1000|range=1000/.test(r.request().url()) || (r.request().headers()['range'] ?? '').startsWith('1000')) return json(r, [])
+    return json(r, t === 'conta_cegid_cliente' ? clientesCegid : t === 'conta_cegid_concepto' ? conceptosCegid : t === 'conta_cegid_factura' ? facturas : [])
+  })
+  const TABLAS: Record<string, unknown[]> = { conta_gc_cobro: cobros, conta_gc_suscripcion: suscripciones, conta_gc_mandato: mandatos, conta_gc_enlace: enlaces, party: fichas, customer_fiscal: [],
+    company_account_link: enlaces430,
+    // R22f · El código de Cegid de la ficha de la 106 (conta_cobro_cliente.codigo_cliente): de ahí salen sus trabajadores.
+    conta_cobro_cliente: dos ? [{ party_id: 'p106', gc_cliente_id: 'CU9', codigo_cliente: 106 }] : [], conta_gc_cliente: [], conta_cegid_concepto_elegido: [] }
+  await page.route(/\/rest\/v1\/(conta_gc_cobro|conta_gc_suscripcion|conta_gc_mandato|conta_gc_enlace|party|customer_fiscal|company_account_link|conta_cobro_cliente|conta_gc_cliente|conta_cegid_concepto_elegido)\?/, (r) => {
+    if (r.request().method() !== 'GET') return r.fallback()
+    const t = /\/rest\/v1\/([a-z_]+)\?/.exec(r.request().url())![1]
+    if (/offset=1000|range=1000/.test(r.request().url()) || (r.request().headers()['range'] ?? '').startsWith('1000')) return json(r, [])
+    return json(r, TABLAS[t])
+  })
+  const mandadas = deQuien.map(([g, cliente, total, texto, concepto], i) => ({ gc_cobro_id: `PM${g}`, cliente, incidencia: i + 1, estado: 'mandada', total, serie: '1', serie_factura: null, origen_clave: null,
+    concepto: concepto ?? '00001', texto, base: Math.round((total / 1.21) * 100) / 100 }))
+  await page.route(/\/rest\/v1\/conta_cegid_incidencia\?/, (r) => json(r, (r.request().headers()['range'] ?? '').startsWith('1000') || /offset=1000/.test(r.request().url()) ? [] : mandadas))
+  const pedidas: Fila[] = []
+  await page.route(/\/functions\/v1\/conta-cegid-mandar/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    pedidas.push(b)
+    if (b.accion === 'banco_leer') return objeto(r, { ok: true, cobros: [], facturados: {}, frase: 'Leído.' })
+    return objeto(r, { ok: false, error: 'La prueba no simula esto.' })
+  })
+  await page.route(/\/rest\/v1\/conta_factura_pendiente\?/, (r) => json(r, []))
+  // R22c · «Tarifa y paquetes»: ningún servicio con su «Qué incluye» escrito (sin explicación debajo del nombre).
+  await page.route(/\/rest\/v1\/conta_servicio\?/, (r) => json(r, []))
+  // R22b · Lo revisado de cada factura: nada todavía (la prueba de los botones lo simula con su estado).
+  await page.route(/\/rest\/v1\/conta_factura_revision\?/, (r) => json(r, []))
+  // R22e · Los suplidos: ninguno todavía (la prueba de los suplidos lo simula con su estado).
+  await page.route(/\/rest\/v1\/conta_factura_suplido\?/, (r) => json(r, []))
+  // R22f · Las correcciones: ninguna todavía (la prueba de «Corregir» lo simula con su estado). Y los trabajadores de
+  // cada cliente en Sumied: ninguno (la de «Corregir» los simula).
+  await page.route(/\/rest\/v1\/conta_factura_correccion\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/conta_linea\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => ((r.request().headers()['accept'] ?? '').includes('vnd.pgrst.object')
+    ? r.fulfill({ status: 406, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST116', message: 'Sin filas' }) }) : json(r, [])))
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_/, (r) => { pedidas.push({ accion: r.request().url() }); return objeto(r, { id: 'x', frase: 'Apuntado.' }) })
+  return { pedidas }
+}
+
+
+// ── R23 · Lo de emitir: la numeración, el mes, el visto bueno, Cegid, la emisión y el PDF ─────────────────────────────────
+async function simularEmitir(page: Page) {
+  const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[] }
+  await page.route(/\/rest\/v1\/rpc\/conta_numeracion_sumied/, (r) => objeto(r, { encendido: true, desde: '2026-11-28', quien: 'Admin Norte', cuando: '2026-11-28T10:00:00Z', ejercicio: 2026,
+    cegid_leido_at: '2026-11-28T10:00:00Z',
+    series: [{ serie: '1', ultimo_cegid: 2749, ultimo_sumied: 2749 + e.emitidas.length, siguiente: 2750 + e.emitidas.length, siguiente_texto: `2026/1/${2750 + e.emitidas.length}`, con_formato: true, cegid_por_delante: false }] }))
+  // Como contesta la base a una lectura de «una o ninguna» (maybeSingle): una lista con la fila, o vacía.
+  await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => json(r, e.vistoBueno ? [{ serie: '1', total: 629.2, facturas: 4, quien: 'Admin Norte', at: '2026-11-29T09:00:00Z' }] : []))
+  await page.route(/\/rest\/v1\/conta_factura_sumied_mes\?/, (r) => json(r, e.retirado ? [{ retirada_at: '2026-11-29T09:00:00Z', retiradas: 5, quedan_en_cegid: 0, emitida_at: e.emitidas.length ? '2026-12-04T09:00:00Z' : null }] : []))
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_sumied_puede_volver/, (r) => objeto(r, e.emitidas.length
+    ? { puede: false, porque: 'Sumied ya ha emitido facturas de 2026-11: ya no se puede volver a mandar a Cegid.' } : { puede: true, retiradas: 5, porque: null }))
+  await page.route(/\/rest\/v1\/conta_factura_sumied_emitida\?/, (r) => json(r, e.emitidas))
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_emitir/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    e.pedidas.push({ accion: 'emitir', ...b })
+    const fs = b.p_facturas as Fila[]
+    const hechas = fs.map((f, i) => {
+      const numero = `2026/1/${2750 + e.emitidas.length + i}`
+      const total = (f.lineas as Fila[]).reduce((s, l) => s + Number(l.base_cent) + Number(l.iva_cent), 0)
+      return { cliente: f.cliente, factura: `inv-${f.cliente}`, numero, fecha: '2026-12-04', total_cent: total }
+    })
+    for (const h of hechas) e.emitidas.push({ cliente: h.cliente, serie: '1', invoice_id: h.factura, prueba: b.p_prueba, customer_invoice: { number_text: h.numero, issue_date: h.fecha, total: h.total_cent / 100, pdf_path: 'x.pdf' } })
+    return objeto(r, { emitidas: hechas, n: hechas.length, frase: `Emitidas ${hechas.length} ${hechas.length === 1 ? 'factura' : 'facturas'} de la serie 1 de 2026-11: de la ${hechas[0].numero} a la ${hechas[hechas.length - 1].numero}.` })
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_venta_pdf_guardar/, (r) => { e.pedidas.push({ accion: 'pdf' }); return objeto(r, { ruta: 'x.pdf', ya_estaba: false }) })
+  await page.route(/\/storage\/v1\/object\/conta-documentos\//, (r) => objeto(r, { Key: 'conta-documentos/x.pdf' }))
+  await page.route(/\/functions\/v1\/conta-cegid-mandar/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    if (b.accion === 'retirar') { e.pedidas.push(b); e.retirado = true; return objeto(r, { ok: true, frase: 'Retiradas de Cegid las 5 líneas de 2026-11 (629,20 €). Comprobado en Cegid: no queda ninguna.' }) }
+    if (b.accion === 'volver_a_mandar') { e.pedidas.push(b); return objeto(r, { ok: true, frase: 'Vuelto a mandar a Cegid: las 5 líneas de 2026-11 (629,20 €), las mismas que se retiraron. Factura Cegid.' }) }
+    return r.fallback()
+  })
+  return e
+}
+
+const foto = async (page: Page, nombre: string) => {
+  mkdirSync(DIR, { recursive: true })
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: `${DIR}/${nombre}.png`, fullPage: true })
+}
+
+for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] as const) {
+  test(`R23 · «Emitir las facturas» a ${tam.width}: el aviso, la numeración, volver a Cegid, la de prueba y el resto`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(180_000)
+    await page.setViewportSize(tam)
+    const errores: string[] = []
+    page.on('pageerror', (x) => errores.push(x.message))
+    const s = await entrarComo(page, CUENTA_A.email)
+    const Q = await empresa(s)
+    await simular(page, Q)
+    const e = await simularEmitir(page)
+    await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+
+    // 1 · Sin el visto bueno de QBO, no se emite y se dice.
+    await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Emitir las facturas de noviembre' })).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toContainText('Falta el visto bueno de QBO')
+    await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeDisabled()
+
+    // 2 · Con el visto bueno: el aviso, el total, el número de facturas y la numeración.
+    e.vistoBueno = true
+    await page.getByRole('button', { name: '‹ Volver a «Facturar el mes»' }).click()
+    await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
+    await expect(page.locator('[data-prueba="aviso-sin-vuelta"]')).toHaveText('Al emitir, las facturas de noviembre las hace Sumied y ya no se pueden volver a mandar a Cegid.', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="resumen-emitir"]')).toHaveText('4 facturas · 629,20 € · De la 2026/1/2750 a la 2026/1/2753')
+    await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeEnabled()
+    // QBO cobra a mes vencido: las facturas de noviembre son del servicio de octubre, igual que en la revisión.
+    const seEmite = page.getByRole('table', { name: 'Lo que se emite' })
+    await expect(seEmite).toContainText('octubre 2026')
+    await expect(seEmite).not.toContainText('noviembre 2026')
+    await foto(page, `emitir-${tam.width}`)
+
+    // 3 · «Volver a mandar a Cegid», mientras no se haya emitido nada.
+    await page.locator('[data-prueba="volver-a-cegid"]').click()
+    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('Vuelto a mandar a Cegid: las 5 líneas')
+    expect(e.pedidas.some((x) => x.accion === 'volver_a_mandar')).toBe(true)
+
+    // 4 · La de prueba: una sola, con su PDF; después ya no se vuelve a Cegid.
+    await page.locator('#r23-prueba').selectOption({ index: 1 })
+    await page.getByRole('button', { name: 'Emitir solo esta para probar' }).click()
+    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('Emitidas 1 factura de la serie 1 de 2026-11: de la 2026/1/2750', { timeout: 60_000 })
+    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('PDF hecho de 1 de 1')
+    const emitir = e.pedidas.filter((x) => x.accion === 'emitir')
+    expect(emitir).toHaveLength(1)
+    expect(emitir[0].p_prueba).toBe(true)
+    expect((emitir[0].p_facturas as Fila[]).length).toBe(1)
+    const conceptos = (emitir[0].p_facturas as { lineas: { concepto: string }[] }[])[0].lineas.map((l) => l.concepto)
+    expect(conceptos.every((c) => !c.includes('noviembre'))).toBe(true)
+    expect(conceptos.some((c) => c.includes('octubre 2026'))).toBe(true)
+    expect(e.pedidas.filter((x) => x.accion === 'pdf')).toHaveLength(1)
+    await expect(page.locator('[data-prueba="volver-a-cegid"]')).toHaveCount(0)
+    await expect(page.getByRole('table', { name: 'Facturas emitidas' })).toContainText('2026/1/2750 (prueba)')
+    await expect(page.locator('[data-prueba="resumen-emitir"]')).toHaveText('3 facturas · 508,20 € · De la 2026/1/2751 a la 2026/1/2753')
+
+    // 5 · El resto del lote.
+    await page.getByRole('button', { name: 'Retirar de Cegid y emitir' }).click()
+    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('Emitidas 3 facturas de la serie 1 de 2026-11: de la 2026/1/2751 a la 2026/1/2753', { timeout: 60_000 })
+    await expect(page.locator('[data-prueba="nada-que-emitir"]')).toBeVisible()
+    await expect(page.getByRole('table', { name: 'Facturas emitidas' }).getByRole('row')).toHaveCount(5)
+    await foto(page, `emitidas-${tam.width}`)
+    expect(errores, 'errores de la página').toEqual([])
+  })
+}

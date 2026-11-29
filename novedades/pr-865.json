@@ -1,0 +1,29 @@
+[
+ {
+  "id": "865-1",
+  "pr": 865,
+  "fecha": "2026-11-28T21:10:16Z",
+  "producto": "sumied",
+  "apartado": "La factura, como la maqueta aprobada",
+  "frase": "cada línea lleva el nombre del servicio y el mes que cobra, en palabras normales: «**Gestoría mensual** · octubre 2026». La gestión laboral sale en un grupo, con un trabajador por línea.",
+  "ruta": null
+ },
+ {
+  "id": "865-2",
+  "pr": 865,
+  "fecha": "2026-11-28T21:10:16Z",
+  "producto": "sumied",
+  "apartado": "Pagada y cómo",
+  "frase": "bajo el total salen «Pagado el dd/mm/aaaa» y «Pendiente de pago 0,00 €». La forma de pago dice «Domiciliación bancaria SEPA», con el IBAN oculto y el país real de la cuenta.",
+  "ruta": null
+ },
+ {
+  "id": "865-3",
+  "pr": 865,
+  "fecha": "2026-11-28T21:10:16Z",
+  "producto": "sumied",
+  "apartado": "Lo del revisor, al lado",
+  "frase": "el concepto de Cegid, la serie, el texto de GoCardless y lo que hay que mirar ya no salen dentro de la factura del cliente. Van en un panel al lado de la factura.",
+  "ruta": null
+ }
+]

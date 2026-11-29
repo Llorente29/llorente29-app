@@ -1,0 +1,23 @@
+{
+ "_que": "R23 · respuesta 2 · «Retirar de Cegid» · contexto medido en la BASE LOCAL con la estructura de staging (como en producción), en SOLO LECTURA: no en producción. Tres columnas nuevas en lo mandado a Cegid, una tabla nueva y una función que solo lee. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-29T08:14Z",
+ "tanda": {
+  "supabase/migrations/20261129T0810_r23b_retirar_de_cegid.sql": "8a6b28e89c67d0231e47dd08fc90fde9"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cegid_incidencia"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_cegid_incidencia": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

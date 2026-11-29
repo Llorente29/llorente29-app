@@ -1,0 +1,6 @@
+{
+ "_que": "R22f · PR 1 · «Corregir» en cada línea de las facturas de QBO · contexto de la BASE LOCAL con la estructura de staging, en SOLO LECTURA. 0015: añade una tabla y dos funciones, ninguna existe antes (el analizador las da por nuevas: «sigue»). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-28T23:36Z",
+ "tanda": { "supabase/migrations/20261129T0015_r22f_correcciones.sql": "5c024114c8223d61bc03fdfa1f71c4f3" },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}
