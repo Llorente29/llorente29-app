@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
 
   // Lo mandado por Sumied este mes y aún sin facturar: solo eso se corrige.
   let q = srv.from("conta_cegid_incidencia").select("id, cliente, incidencia, base, corregida_at").eq("company_id", companyId).eq("account_id", co.account_id)
-    .eq("mes", mes).eq("estado", "mandada").not("incidencia", "is", null).order("cliente").order("incidencia");
+    .eq("mes", mes).eq("estado", "mandada").is("retirada_at", null).not("incidencia", "is", null).order("cliente").order("incidencia");
   if (todas) q = q.is("corregida_at", null);
   const { data: md, error: e1 } = await q;
   if (e1) return json({ error: `no se ha podido leer lo mandado a Cegid: ${e1.message}` }, 500);

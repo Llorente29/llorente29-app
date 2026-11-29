@@ -1,0 +1,12 @@
+# R23 · respuesta 2 · «Retirar de Cegid» y «Volver a mandar a Cegid» (Julio, 29/11): noviembre lo emite Sumied, con vuelta
+# atrás. Antes de emitir, Sumied retira de Cegid las líneas del mes que le mandó; si la emisión no sale, las vuelve a mandar,
+# exactamente las mismas, mientras no haya emitido ninguna factura del mes. Una línea retirada sigue «mandada» (la revisión
+# de QBO del R22, igual), con su fecha de retirada. Rama conta/r23b-retirar-y-volver. Se ensaya y se aplica desde main nombrando esta rama, antes de
+# fusionar.
+#
+#   0810  conta_cegid_incidencia: retirada_at, retirada_por, retirada_incidencia (nuevas, vacías); conta_factura_sumied_mes
+#         (nueva) y conta_factura_sumied_puede_volver (nueva, solo lee). Declarado, con su prueba.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23b-retirar-de-cegid.sql
+supabase/migrations/20261129T0810_r23b_retirar_de_cegid.sql
