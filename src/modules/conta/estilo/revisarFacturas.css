@@ -1,0 +1,232 @@
+/* src/modules/conta/estilo/revisarFacturas.css
+ *
+ * R22a · «Revisar las N facturas» del paso 4 de «Facturar el mes». La columna y los botones, los de R21 (facturarMes.css).
+ * R22c · La factura, la de QBO de la maqueta aprobada (FacturaQbo.tsx, gemela de _shared/facturaQboPdf.ts) y, al lado,
+ * el panel del revisor: lo que hay que mirar, en ámbar (--s-duda), fuera de la factura.
+ */
+.r22 { max-width: 1240px; margin: 0 auto; padding: 32px 20px 64px; box-sizing: border-box; color: var(--s-tinta); }
+.r22-volver { font: inherit; font-size: 14px; font-weight: 600; color: var(--s-accion); background: none; border: 0; padding: 0; cursor: pointer; }
+.r22-titulo { margin-top: 6px; }
+.r22-barra { margin-top: 18px; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 16px 20px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 2; }
+.r22-cifras { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
+.r22-cifras > div { display: flex; flex-direction: column; gap: 2px; }
+.r22-cifras span { font-size: 13px; color: var(--s-apoyo); }
+.r22-cifras strong { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.r22-mirar { font: inherit; font-size: 15px; font-weight: 700; padding: 8px 16px; min-height: 40px; border-radius: 99px; border: 1px solid var(--s-borde-control);
+  background: var(--s-superficie); color: var(--s-tinta); cursor: pointer; }
+.r22-mirar[data-hay='si'] { background: var(--s-duda-fondo); color: var(--s-duda); border-color: var(--s-duda); }
+.r22-descargas { display: flex; flex-wrap: wrap; gap: 8px; }
+.r22-barra > .r21-frase, .r22-no-cuadran { flex-basis: 100%; }
+.r22-no-cuadran { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--s-falta-fondo, #FDECEC); color: var(--s-falta); font-size: 14px; line-height: 1.45; }
+.r22-no-cuadran ul { margin: 6px 0 0; padding-left: 18px; }
+.r22-lista { margin-top: 10px; background: var(--s-superficie); border: 1px solid var(--s-duda); border-radius: 12px; padding: 12px 16px; max-height: 420px; overflow: auto; }
+.r22-lista-nota { margin: 0 0 8px; font-size: 14px; color: var(--s-apoyo); }
+.r22-grupo + .r22-grupo { margin-top: 8px; }
+.r22-grupo summary { cursor: pointer; display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 700; padding: 6px 0; }
+.r22-cuenta { font-size: 13px; font-weight: 700; color: var(--s-duda); background: var(--s-duda-fondo); border-radius: 99px; padding: 1px 9px; }
+.r22-grupo ul { list-style: none; margin: 0; padding: 0; }
+.r22-aviso { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; line-height: 1.45; color: var(--s-tinta); background: none; border: 0;
+  border-bottom: 1px solid var(--s-linea); padding: 8px 4px; cursor: pointer; }
+.r22-aviso:hover, .r22-aviso:focus-visible { background: var(--s-duda-fondo); }
+.r22-navegar { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.r22-cual { font-size: 15px; font-weight: 600; min-width: 130px; text-align: center; font-variant-numeric: tabular-nums; }
+.r22-buscar { flex: 1 1 240px; font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--s-borde-control); border-radius: 8px; background: var(--s-superficie); color: var(--s-tinta); }
+.r22-solo { display: flex; align-items: center; gap: 6px; font-size: 15px; cursor: pointer; }
+.r22-solo input { width: 18px; height: 18px; }
+.r22-teclas { margin: 6px 0 0; font-size: 13px; color: var(--s-apoyo); }
+
+/* ── R22c · La factura de QBO, fiel a la maqueta aprobada (28/11) ───────────────────────────────────────────────
+ * Gemela del PDF (_shared/facturaQboPdf.ts): hoja de 794 × 1123 px, márgenes 52/56/40, 22 px entre bloques, Inter, y
+ * sus colores (tinta #14232B, verde #0E6F6B, apoyo #4A5A61, pie #5A6A70, rayas #DCE6E5, caja #F2F7F6). Nada del
+ * revisor va dentro de la hoja: va en el panel de al lado. */
+.r22-trabajo { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.r22-trabajo > .fq-hojas { flex: 0 0 auto; }
+.r22-panel { flex: 1 1 300px; min-width: 280px; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; }
+.fq-hojas { display: flex; flex-direction: column; gap: 16px; zoom: var(--fq-zoom, 1); }
+@media (max-width: 1600px) { .r22 { --fq-zoom: 0.84; } }
+@media (max-width: 1280px) { .r22 { --fq-zoom: 0.72; } }
+.fq-hoja { width: 794px; min-height: 1123px; box-sizing: border-box; padding: 52px 56px 40px; background: #FFFFFF; font-family: 'Inter Variable', Inter, Arial, sans-serif;
+  color: #14232B; display: flex; flex-direction: column; gap: 22px; font-size: 12px; line-height: 1.45; border: 1px solid #DCE6E5; border-radius: 4px;
+  box-shadow: 0 2px 10px rgba(20, 35, 43, 0.08); }
+.fq-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.fq-logo { height: 128px; width: auto; max-width: 256px; object-fit: contain; display: block; }
+.fq-titulo { text-align: right; display: flex; flex-direction: column; gap: 2px; }
+.fq-factura { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; color: #0E6F6B; }
+.fq-numero { font-size: 13px; font-weight: 600; }
+.fq-apoyo { color: #4A5A61; }
+.fq-partes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.fq-emisor, .fq-cliente { display: flex; flex-direction: column; gap: 3px; }
+.fq-cliente { background: #F2F7F6; border-radius: 10px; padding: 14px 16px; }
+.fq-nombre { font-weight: 600; font-size: 13px; }
+.fq-etiqueta { font-size: 10px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: #0E6F6B; }
+.fq-tabla { display: flex; flex-direction: column; }
+.fq-fila { display: grid; grid-template-columns: minmax(0, 1fr) 70px 90px 90px; gap: 12px; }
+.fq-num { text-align: right; font-variant-numeric: tabular-nums; }
+.fq-cabecera { padding: 8px 0; border-bottom: 1.5px solid #14232B; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: #4A5A61; }
+.fq-linea { padding: 10px 0; border-bottom: 1px solid #DCE6E5; }
+.fq-grupo { padding: 10px 0 4px; }
+.fq-grupo-aparte { padding: 10px 0; border-bottom: 1px solid #DCE6E5; }
+.fq-trabajador { padding: 4px 0; }
+.fq-trabajador.fq-ultimo { padding: 4px 0 10px; border-bottom: 1px solid #DCE6E5; }
+.fq-sangria { padding-left: 16px; }
+.fq-negrita { font-weight: 600; }
+.fq-explica { font-size: 11px; color: #4A5A61; }
+.fq-abajo { display: flex; justify-content: space-between; align-items: flex-start; gap: 40px; }
+.fq-pago { display: flex; flex-direction: column; gap: 4px; max-width: 300px; padding-top: 2px; }
+.fq-cifras { font-variant-numeric: tabular-nums; }
+.fq-totales { width: 280px; display: flex; flex-direction: column; gap: 6px; }
+.fq-totales > div { display: flex; justify-content: space-between; }
+.fq-total { align-items: baseline; border-top: 1.5px solid #14232B; padding-top: 8px; margin-top: 2px; }
+.fq-total > span:first-child { font-weight: 600; }
+.fq-total > span:last-child { font-size: 20px; font-weight: 700; color: #0E6F6B; }
+.fq-pendiente { font-weight: 600; }
+.fq-hueco { flex-grow: 1; }
+.fq-pie { border-top: 1px solid #DCE6E5; padding-top: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #5A6A70; }
+.fq-derecha { text-align: right; }
+.fq-aparte-titulo { font-size: 18px; font-weight: 700; }
+
+/* ── R22c · El panel del revisor, al lado de la factura ─────────────────────────────────────────────────────── */
+.r22-panel-caja { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.r22-panel-caja h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.r22-panel-nota { margin: 0; font-size: 13px; color: var(--s-apoyo); line-height: 1.45; }
+.r22-avisos { background: var(--s-duda-fondo); border-color: var(--s-duda); color: var(--s-duda); font-size: 14px; line-height: 1.45; }
+.r22-avisos ul { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.r22-chip { display: inline-block; font-size: 12px; font-weight: 700; border: 1px solid var(--s-duda); border-radius: 99px; padding: 0 8px; margin-right: 4px; }
+.r22-origen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.r22-origen li { padding: 8px 0; border-bottom: 1px solid var(--s-linea); font-size: 13px; line-height: 1.45; }
+.r22-origen li:last-child { border-bottom: 0; }
+.r22-origen li[data-marca='si'] { box-shadow: inset 3px 0 0 var(--s-duda); padding-left: 8px; }
+.r22-origen-nombre { font-weight: 600; font-size: 14px; }
+.r22-origen-dato { color: var(--s-apoyo); }
+.r22-origen-texto { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+/* R22d · Una línea de laboral partida en varios trabajadores: la nota, debajo de su texto entero de GoCardless. */
+.r22-partida { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--s-apoyo); }
+
+/* ── R22b · Revisar cada factura ────────────────────────────────────────────── */
+.r22-avance { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--s-borde-decorativo); }
+.r22-avance-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.r22-avance-fila strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.r22-avance[data-estado='error'] .r22-avance-fila strong { color: var(--s-falta); }
+.r22-avance[data-estado='bien'] .r22-avance-fila strong { color: var(--s-ok); }
+.r22-avance-barra { flex: 1 1 200px; height: 8px; border-radius: 99px; background: var(--s-borde-decorativo); overflow: hidden; }
+.r22-avance-barra > span { display: block; height: 100%; background: var(--s-accion); border-radius: 99px; transition: width 0.2s; }
+.r22-avance[data-estado='bien'] .r22-avance-barra > span { background: var(--s-ok); }
+.r22-avance-nota { margin: 0; font-size: 14px; color: var(--s-falta); line-height: 1.45; }
+.r22-todo-correcto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px;
+  background: var(--s-ok-fondo); color: var(--s-ok); font-size: 15px; font-weight: 600; }
+.r21-boton[data-tipo='bien'] { background: var(--s-ok); color: #fff; }
+.r21-boton[data-tipo='error'] { border: 1px solid var(--s-falta); background: var(--s-superficie); color: var(--s-falta); }
+.r22-revisar { box-sizing: border-box; padding: 14px 16px; border-radius: 12px; background: var(--s-superficie);
+  border: 1px solid var(--s-borde-decorativo); display: flex; flex-direction: column; gap: 10px; }
+.r22-revisar[data-estado='bien'] { border-color: var(--s-ok); background: var(--s-ok-fondo); }
+.r22-revisar[data-estado='error'] { border-color: var(--s-falta); background: var(--s-falta-fondo); }
+.r22-revisar[data-estado='cambiada'] { border-color: var(--s-duda); background: var(--s-duda-fondo); }
+.r22-revisar-estado { font-size: 15px; line-height: 1.45; }
+.r22-revisar[data-estado='bien'] .r22-revisar-estado { color: var(--s-ok); }
+.r22-revisar[data-estado='error'] .r22-revisar-estado { color: var(--s-falta); }
+.r22-revisar[data-estado='cambiada'] .r22-revisar-estado { color: var(--s-duda); }
+.r22-revisar-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.r22-revisar-botones .r21-boton { min-width: 170px; }
+.r22-revisar kbd, .r22-teclas kbd { display: inline-block; min-width: 1.4em; margin-left: 6px; padding: 0 5px; border-radius: 5px; font: inherit; font-size: 12px; font-weight: 700;
+  text-align: center; border: 1px solid currentColor; opacity: 0.8; }
+.r22-teclas kbd { margin-left: 0; }
+.r22-revisar-error { display: flex; flex-direction: column; gap: 8px; }
+.r22-revisar-error label { font-size: 15px; font-weight: 600; }
+.r22-revisar-error textarea { font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid var(--s-borde-control); border-radius: 8px; background: var(--s-superficie);
+  color: var(--s-tinta); resize: vertical; }
+.r22-revisar > .r21-frase { margin: 0; }
+/* Las facturas con error, en Pendientes (FacturarMes.tsx). */
+.r21-con-error { margin-bottom: 14px; padding-bottom: 6px; }
+.r21-con-error h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: var(--s-falta); }
+.r21-con-error .r21-nota { margin: 0 0 6px; }
+
+/* ── R22e · Los suplidos ─────────────────────────────────────────────────────── */
+/* En el panel: el botón de cada línea, lo ya marcado y la caja pequeña que pide cuánto y qué es. */
+.r22-suplido { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.r22-es-suplido { align-self: flex-start; font-size: 13px; }
+.r22-suplido-hay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border-radius: 8px;
+  background: var(--s-ok-fondo); color: var(--s-tinta); font-size: 13px; }
+.r22-suplido-botones { display: flex; gap: 6px; }
+.r22-suplido-botones .r21-accion { font-size: 13px; }
+/* «Es suplido (sin IVA)»: el panel de la derecha de la maqueta aprobada (pantalla 4, 28/11), 560 px, con su fondo. */
+.r22-suplido-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(20, 35, 43, 0.28); display: flex; justify-content: flex-end; }
+.r22-suplido-caja { width: min(560px, 100vw); height: 100%; box-sizing: border-box; background: #FFFFFF; color: #14232B; box-shadow: -12px 0 32px rgba(20, 35, 43, 0.14);
+  display: flex; flex-direction: column; font-size: 14px; font-family: Inter, system-ui, sans-serif; }
+.r22-suplido-cabeza { padding: 24px 28px 16px; border-bottom: 1px solid #E6ECF0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.r22-suplido-cabeza h2 { margin: 4px 0 0; font-size: 21px; font-weight: 700; }
+.r22-suplido-que { font-size: 12px; color: #4A5A61; }
+.r22-suplido-cerrar { border: 0; background: none; font-size: 22px; line-height: 1; color: #4A5A61; cursor: pointer; min-width: 44px; min-height: 44px; }
+.r22-suplido-cuerpo { padding: 20px 28px; display: flex; flex-direction: column; gap: 18px; flex-grow: 1; overflow-y: auto; }
+.r22-suplido-ayuda { margin: 0; font-size: 13px; color: #4A5A61; line-height: 1.45; }
+.r22-suplido-cuanto { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.r22-suplido-cuanto legend { font-weight: 600; font-size: 13px; margin-bottom: 8px; padding: 0; }
+.r22-suplido-opcion { display: flex; flex-direction: column; gap: 10px; border: 1px solid #C9D3DA; border-radius: 10px; padding: 12px 14px; min-height: 44px; box-sizing: border-box; }
+label.r22-suplido-opcion { flex-direction: row; align-items: center; cursor: pointer; }
+.r22-suplido-opcion[data-elegida='si'] { border: 2px solid #1E63C9; background: #F3F7FD; }
+.r22-suplido-radio { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.r22-suplido-opcion input[type='radio'], .r22-suplido-radio input[type='radio'] { width: 18px; height: 18px; margin: 0; }
+.r22-suplido-importe { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; color: #4A5A61; font-variant-numeric: tabular-nums; }
+.r22-suplido-importe input, .r22-suplido-campo input { min-height: 44px; box-sizing: border-box; border: 1px solid #C9D3DA; border-radius: 8px; padding: 0 12px; font: inherit;
+  font-size: 14px; font-weight: 400; color: #14232B; background: #FFFFFF; }
+.r22-suplido-importe input { text-align: right; }
+.r22-suplido-campo { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; }
+.r22-suplido-cuerpo > .r21-frase { margin: 0; }
+.r22-suplido-pie { padding: 16px 28px; border-top: 1px solid #E6ECF0; display: flex; gap: 10px; justify-content: flex-end; }
+.r22-suplido-pie .r21-boton { min-height: 44px; }
+.r22-suplido-pie .r21-boton:not([data-tipo]) { background: #1E63C9; color: #FFFFFF; }
+.r22-suplido > .r21-frase { margin: 0; font-size: 13px; }
+
+/* ── R22f · «Corregir» en cada línea (maqueta aprobada, pantallas 1 y 2, 28/11) ─────────────────────────────────── */
+.r22-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.r22-contador { display: flex; align-items: center; gap: 10px; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 10px 14px; }
+.r22-contador > span:first-child { font-size: 13px; color: var(--s-apoyo); }
+.r22-contador strong { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.r22-contador-antes { font-size: 13px; font-weight: 600; color: var(--s-ok); }
+.r22-fuera-boton { font: inherit; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; border-left: 1px solid var(--s-linea); padding: 0 0 0 20px; cursor: pointer; color: var(--s-tinta); }
+.r22-fuera-boton span { font-size: 13px; color: var(--s-apoyo); }
+.r22-fuera-boton strong { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.r22-lista-fuera { border-color: var(--s-borde-decorativo); }
+.r22-lista-fuera ul { list-style: none; margin: 0; padding: 0; }
+.r22-o-corrige { align-self: center; color: var(--s-apoyo); font-size: 13px; }
+.r22-revisar-botones .r21-boton[data-prueba='esta-bien'] { flex-grow: 1; min-height: 44px; }
+.r22-linea-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.r22-linea-que { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.r22-origen-aviso { color: var(--s-duda); font-size: 12px; font-weight: 600; }
+.r22-origen-cegid { font-size: 12px; }
+.r22-corregir { flex: 0 0 auto; min-height: 36px; padding: 0 14px; background: #FFFFFF; color: #1E63C9; border: 1px solid #B9CCEB; border-radius: 8px; font: inherit;
+  font-size: 13px; font-weight: 600; cursor: pointer; }
+.r22-corregir[data-abierto='si'] { background: #1E63C9; color: #FFFFFF; border-color: #1E63C9; }
+.r22-corregir:disabled { opacity: 0.6; cursor: default; }
+.r22-menu { margin-top: 8px; border: 1px solid #DCE3E8; border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 35, 43, 0.12); display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; }
+.r22-menu button { font: inherit; text-align: left; background: #FFFFFF; border: 0; border-bottom: 1px solid #EEF2F5; padding: 11px 14px; color: #14232B; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.r22-menu button:last-child { border-bottom: 0; }
+.r22-menu button:hover, .r22-menu button:focus-visible { background: #F3F7FD; }
+.r22-menu button span { font-size: 12px; color: #4A5A61; }
+.r22-corregido, .r22-fuera { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border-radius: 8px;
+  background: #EEF5FF; color: var(--s-tinta); font-size: 13px; }
+.r22-fuera { background: var(--s-duda-fondo); }
+.r22-origen li[data-fuera='si'] .r22-origen-nombre { text-decoration: line-through; color: var(--s-apoyo); }
+.r22-origen li > .r21-frase { margin: 6px 0 0; font-size: 13px; }
+.r22-no-se-emite { flex: 0 0 640px; max-width: 100%; box-sizing: border-box; padding: 24px 28px; border-radius: 12px; background: var(--s-superficie); border: 1px dashed var(--s-borde-control);
+  font-size: 15px; line-height: 1.5; }
+/* El panel de «El servicio o el mes» y «No se factura»: el de la derecha, como el de los suplidos. */
+.r22-viene { background: #F4F6F8; border-radius: 10px; padding: 12px 14px; font-size: 13px; color: #4A5A61; }
+.r22-viene-texto { font-weight: 600; color: #14232B; font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.r22-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.r22-suplido-campo select { min-height: 44px; border: 1px solid #C9D3DA; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; color: #14232B; background: #FFFFFF; }
+.r22-trabajadores { display: flex; flex-direction: column; gap: 8px; }
+.r22-trabajadores-titulo { font-weight: 600; font-size: 13px; }
+.r22-trabajadores-filas { display: flex; flex-direction: column; gap: 8px; }
+.r22-trabajador { display: grid; grid-template-columns: minmax(0, 1fr) 110px 32px; gap: 8px; align-items: center; }
+.r22-trabajador input { min-height: 44px; box-sizing: border-box; border: 1px solid #C9D3DA; border-radius: 8px; padding: 0 12px; font: inherit; font-size: 14px; color: #14232B; background: #FFFFFF; }
+.r22-trabajador input[data-prueba='importe-trabajador'] { text-align: right; }
+.r22-quitar { border: 0; background: none; font-size: 20px; color: #4A5A61; cursor: pointer; min-height: 44px; }
+.r22-trabajadores-acciones { display: flex; gap: 16px; }
+.r22-enlace { background: none; border: 0; color: #1E63C9; font: inherit; font-size: 13px; font-weight: 600; padding: 4px 0; cursor: pointer; }
+.r22-propuestos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: #4A5A61; }
+.r22-chip-boton { font: inherit; font-size: 13px; border: 1px solid #B9CCEB; background: #FFFFFF; color: #1E63C9; border-radius: 99px; padding: 4px 10px; cursor: pointer; }
+.r22-suma { font-size: 12px; font-weight: 600; }
+.r22-suma[data-tono='bien'] { color: #1F7A4D; }
+.r22-suma[data-tono='mal'] { color: #B42318; }
+.r22-suplido-opcion .r22-suplido-campo input { min-height: 44px; }

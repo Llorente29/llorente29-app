@@ -1,0 +1,3 @@
+# R23 · PR 1 · la vuelta atrás: quita el interruptor y sus tres funciones (para si alguna empresa lo tiene encendido).
+cuenta: scripts/conta/produccion/cuentas/r23-facturar-con-sumied.sql
+supabase/vuelta-atras/20261128T1756_r23_facturar_con_sumied.down.sql

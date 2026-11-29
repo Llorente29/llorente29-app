@@ -1,0 +1,29 @@
+[
+ {
+  "id": "864-1",
+  "pr": 864,
+  "fecha": "2026-11-28T19:37:52Z",
+  "producto": "sumied",
+  "apartado": "Revisar las facturas del mes",
+  "frase": "cada factura tiene «Está bien» (tecla B) y «Hay un error» (tecla E), que pide una frase. Arriba, «Revisadas X de N · M con error».",
+  "ruta": null
+ },
+ {
+  "id": "864-2",
+  "pr": 864,
+  "fecha": "2026-11-28T19:37:52Z",
+  "producto": "sumied",
+  "apartado": "Todo correcto: QBO da el visto bueno",
+  "frase": "sale con todas revisadas y ninguna con error, y apunta el visto bueno del paso 4. Las facturas con error salen en Pendientes, con «Ver la factura».",
+  "ruta": null
+ },
+ {
+  "id": "864-3",
+  "pr": 864,
+  "fecha": "2026-11-28T19:37:52Z",
+  "producto": "sumied",
+  "apartado": "La factura",
+  "frase": "lleva el logo de la empresa (el de Ajustes) en lugar de las iniciales, y la marca dice «Borrador: el número se pone al emitir».",
+  "ruta": null
+ }
+]

@@ -1,0 +1,11 @@
+# R23 · PR 1 · «Facturar con Sumied (Cegid ya no factura)» (Julio, 28/11): QBO deja VERI*FACTU en Cegid y sus facturas las
+# emitirá Sumied, siguiendo la numeración de Cegid. Este paso deja listos el interruptor (apagado) y la numeración: al
+# encenderlo, cada serie sigue desde el último número de Cegid + 1. Emitir llega en el PR 3. Rama conta/r23-sumied-emite-qbo. Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar.
+#
+#   1756  conta_gestoria_ajustes: el interruptor con su fecha (columnas nuevas, vacías); _conta_cegid_ultimo,
+#         conta_numeracion_sumied (solo lee) y conta_facturar_con_sumied (nuevas). Declarado, con su prueba.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23-facturar-con-sumied.sql
+supabase/migrations/20261128T1756_r23_facturar_con_sumied.sql

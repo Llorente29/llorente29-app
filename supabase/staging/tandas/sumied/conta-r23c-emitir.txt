@@ -1,0 +1,3 @@
+# R23 · PR 3 · «Emitir»: la 1654 y su prueba en ROLLBACK (no se emite nada de verdad).
+supabase/migrations/20261129T1654_r23c_emitir.sql
+supabase/staging/sql/20261129_r23c_emitir_prueba.sql

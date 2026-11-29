@@ -1,0 +1,20 @@
+[
+ {
+  "id": "854-1",
+  "pr": 854,
+  "fecha": "2026-11-28T17:40:57Z",
+  "producto": "sumied",
+  "apartado": "Traer de ERP10",
+  "frase": "Mientras se trae, un solo selector de año, el de la cabecera, y sin la caja del día de inicio, que se fija en Definiciones › Ejercicio.",
+  "ruta": null
+ },
+ {
+  "id": "854-2",
+  "pr": 854,
+  "fecha": "2026-11-28T17:40:57Z",
+  "producto": "sumied",
+  "apartado": "Traer de ERP10",
+  "frase": "El diario se compara con ERP10 por el total de líneas de cada mes; si no cuadra, sale en ámbar con las dos cifras.",
+  "ruta": null
+ }
+]

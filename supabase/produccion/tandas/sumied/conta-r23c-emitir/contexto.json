@@ -1,0 +1,19 @@
+{
+ "_que": "R23 · PR 3 · «Emitir» · contexto medido en la BASE LOCAL con la estructura de staging (como en producción), en SOLO LECTURA: no en producción. Una tabla nueva y dos funciones nuevas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-29T17:04Z",
+ "tanda": {
+  "supabase/migrations/20261129T1654_r23c_emitir.sql": "316100cb1890c08d98efef6a5b6ef794"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

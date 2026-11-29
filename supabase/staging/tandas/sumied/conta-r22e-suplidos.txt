@@ -1,0 +1,4 @@
+# R22e · Los suplidos en la revisión de las facturas de QBO: lo que hace falta guardar.
+# 2245 (añade: de verdad desde la rama, se puede pasar dos veces), con su prueba.
+supabase/migrations/20261128T2245_r22e_suplidos.sql
+supabase/staging/sql/20261128_r22e_suplidos_prueba.sql

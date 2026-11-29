@@ -47,8 +47,10 @@ async function empresas(s: Sesion): Promise<[string, string]> {
 }
 
 /** Lo que leen y guardan las pantallas del G04, simulado; las llamadas a funciones quedan apuntadas. */
-async function simular(page: Page, Q: string, A: string) {
+async function simular(page: Page, Q: string, A: string, mandaCobros = false) {
   const datos = siembra(Q, A)
+  // R25 · «Mandar cobros a GoCardless» (Q09) encendido en las dos empresas: la ficha y la tarifa cambian en Sumied como antes.
+  if (mandaCobros) datos.conta_gestoria_ajustes = [Q, A].map((e) => ({ company_id: e, mitad_de_mes: 'mes_entero', cambios_de_tarifa: true, mandar_cobros_gocardless: true }))
   const llamadas: { f: string; cuerpo: Record<string, unknown> }[] = []
   const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
   // Las empresas: gestorías con nombres inventados (el resto de la fila, la de staging).
@@ -86,10 +88,10 @@ async function simular(page: Page, Q: string, A: string) {
   return llamadas
 }
 
-async function preparar(page: Page) {
+async function preparar(page: Page, mandaCobros = false) {
   const s = await entrarComo(page, CUENTA_A.email)
   const [Q, A] = await empresas(s)
-  const llamadas = await simular(page, Q, A)
+  const llamadas = await simular(page, Q, A, mandaCobros)
   return { Q, A, llamadas }
 }
 
@@ -171,7 +173,8 @@ test('La ficha: el recibo del mes que viene con sus trabajadores, y los cobros',
 test('Tarifa: niveles, laboral y paquete; cambiar un precio, crear un servicio y «Cambiar precios» lo dicen', async ({ page }) => {
   test.setTimeout(150_000)
   const errores = vigilar(page)
-  const { llamadas } = await preparar(page)
+  // R25 · «Cambiar precios» a los clientes, con «Mandar cobros a GoCardless» encendido (apagado, se cambia en GoCardless: r25).
+  const { llamadas } = await preparar(page, true)
   await page.goto('/conta/ventas/clientes-y-cuotas/tarifas')
   await expect(page.getByRole('heading', { level: 1, name: 'Tarifa y paquetes' })).toBeVisible({ timeout: 30_000 })
   const lista = page.getByRole('navigation', { name: 'Servicios y paquetes' })

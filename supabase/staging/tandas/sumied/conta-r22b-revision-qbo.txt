@@ -1,0 +1,4 @@
+# R22 · PR 2 · «Revisar las N facturas» con botones: lo que hace falta guardar.
+# 1925 (añade: de verdad desde la rama, se puede pasar dos veces), con su prueba.
+supabase/migrations/20261128T1925_r22b_revision_qbo.sql
+supabase/staging/sql/20261128_r22b_revision_qbo_prueba.sql

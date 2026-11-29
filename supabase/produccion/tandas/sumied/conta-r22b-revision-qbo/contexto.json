@@ -1,0 +1,6 @@
+{
+ "_que": "R22 · PR 2 · «Revisar las N facturas» con botones · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA. 1925: añade una tabla y dos funciones. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-28T18:45Z",
+ "tanda": { "supabase/migrations/20261128T1925_r22b_revision_qbo.sql": "d616ee6e0e2ad2d00aad5d2be286b286" },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

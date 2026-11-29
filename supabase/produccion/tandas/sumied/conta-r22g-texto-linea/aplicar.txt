@@ -1,0 +1,10 @@
+# R22g · «Añadir un texto» a una línea de la factura de QBO (29/11). Rama conta/r22g-texto-linea.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1725  Cambia conta_factura_correccion_guardar (misma firma): la corrección «servicio» acepta además `texto` (una
+#         línea, como mucho 80 letras), que sale en la factura detrás del mes. Cuerpo de partida, el de producción
+#         (md5 b9a30a928b3f64ae65184bc8535aa347). No escribe en ninguna fila.
+#
+# Nada en el camino del pedido. Lo cuenta r22g-texto-en-la-linea.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r22g-texto-en-la-linea.sql
+supabase/migrations/20261129T1725_r22g_texto_en_la_linea.sql

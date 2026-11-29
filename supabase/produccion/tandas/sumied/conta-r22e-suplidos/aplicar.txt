@@ -1,0 +1,9 @@
+# R22e · Los suplidos en la revisión de las facturas de QBO (Julio, 28/11). Rama conta/r22e-suplidos. Se ensaya y se
+# aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2245  Añade conta_factura_suplido (lo marcado como suplido en cada línea: importe, qué es, quién y cuándo) y sus dos
+#         funciones: «Es suplido (sin IVA)» y «Quitar el suplido». No toca la revisión ni el visto bueno.
+#
+# Nada en el camino del pedido, ni de cobros ni de facturas. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r22e-suplidos.sql
+supabase/migrations/20261128T2245_r22e_suplidos.sql
