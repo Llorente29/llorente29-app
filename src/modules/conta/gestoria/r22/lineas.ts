@@ -172,6 +172,51 @@ export function textoSinCliente(texto: string, cliente: string | null): string {
   return fraseNormal(t || texto)
 }
 
+/** R22g · Las formas de sociedad, al final del nombre: «SOCIEDAD LIMITADA», «SL», «S.L.»… → «, S.L.». */
+const FORMAS: [RegExp, string][] = [
+  [/[\s,]*\b(SOCIEDAD\s+LIMITADA\s+UNIPERSONAL|S\.?\s?L\.?\s?U\.?)$/i, 'S.L.U.'],
+  [/[\s,]*\b(SOCIEDAD\s+LIMITADA\s+LABORAL|S\.?\s?L\.?\s?L\.?)$/i, 'S.L.L.'],
+  [/[\s,]*\b(SOCIEDAD\s+LIMITADA|S\.?\s?L\.?)$/i, 'S.L.'],
+  [/[\s,]*\b(SOCIEDAD\s+AN[OÓ]NIMA|S\.?\s?A\.?)$/i, 'S.A.'],
+  [/[\s,]*\b(COMUNIDAD\s+DE\s+BIENES|C\.?\s?B\.?)$/i, 'C.B.'],
+]
+/** Las palabras de un nombre de empresa que se escriben con tilde. */
+const TILDES_NOMBRE: Record<string, string> = { clinica: 'clínica', gestion: 'gestión', asesoria: 'asesoría', consultoria: 'consultoría', ingenieria: 'ingeniería',
+  peluqueria: 'peluquería', panaderia: 'panadería', cafeteria: 'cafetería', farmacia: 'farmacia', optica: 'óptica', tecnologia: 'tecnología', energia: 'energía', medico: 'médico', dental: 'dental' }
+/** Una palabra de un nombre en mayúsculas: las siglas (sin vocales, o la primera de 2–3 letras) se quedan como están. */
+function palabraDeNombre(p: string, i: number): string {
+  const sin = sinTildes(p).toLowerCase()
+  if (/^[A-ZÑ]{2,3}$/.test(p) && (i === 0 || !/[AEIOU]/.test(p))) return p
+  if (i > 0 && MINUSCULAS.has(sin)) return sin
+  const t = TILDES_NOMBRE[sin] ?? p.toLowerCase()
+  return t.replace(/^(\p{L})/u, (x) => x.toUpperCase())
+}
+
+/**
+ * R22g · El texto que se propone en «Añadir un texto»: lo que el texto de GoCardless añade al nombre del servicio,
+ * limpio. Sin «Gestión» delante, sin el nombre del servicio, en letra normal y con la forma de la sociedad al final:
+ * «Vigilancia de Notificaciones EMPRESA DE EJEMPLO SOCIEDAD LIMITADA» → «Empresa de Ejemplo, S.L.». Si no añade
+ * nada, vacío. Como mucho MAX_TEXTO (80) letras.
+ */
+export function textoPropuesto(textoGc: string, servicio: string): string {
+  let t = textoGc.normalize('NFC').replace(/\s+/g, ' ').trim()
+  const quitarDelante = (x: string) => {
+    const q = sinTildes(x).toUpperCase().replace(/\s+/g, ' ').trim()
+    if (q && sinTildes(t).toUpperCase().startsWith(q)) { t = t.slice(q.length).replace(/^[\s\-–·:,.]+/, ''); return true }
+    return false
+  }
+  for (let i = 0; i < 3; i++) if (!(quitarDelante('Gestion ') || quitarDelante(servicio))) break
+  t = t.replace(/^[\s\-–·:,.]+|[\s\-–·:,]+$/g, '')
+  if (!t) return ''
+  let forma = ''
+  for (const [re, f] of FORMAS) if (re.test(t)) { t = t.replace(re, '').trim(); forma = f; break }
+  const letras = t.replace(/[^\p{L}]/gu, '')
+  const enMayusculas = !!letras && letras === letras.toUpperCase()
+  if (enMayusculas) t = t.split(' ').map(palabraDeNombre).join(' ')
+  const r = t ? (forma ? `${t}, ${forma}` : t) : ''
+  return r.slice(0, 80).trim()
+}
+
 export interface LineaParaNombrar {
   /** El concepto de Cegid de la línea. */
   concepto: string
@@ -300,8 +345,11 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
       if (a === 'dos_trabajadores') g.avisos.push({ clave: l.clave, tipo: a, texto: `Dos trabajadores en una línea (${(l.baseCent / 100).toLocaleString('es-ES', { minimumFractionDigits: 2 })} €): «${l.texto}».` })
       continue
     }
+    // R22g · El texto añadido sale detrás del mes, con su mismo estilo («… · octubre 2026 · <texto>»).
+    const texto = l.correccion?.texto?.trim() || null
+    const mesYTexto = [mesTxt, texto].filter(Boolean).join(' · ') || null
     filas.push({
-      fila: { tipo: 'linea', nombre: n.nombre, mes: mesTxt, explicacion, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent },
+      fila: { tipo: 'linea', nombre: n.nombre, mes: mesYTexto, explicacion, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent },
       claves: [l.clave],
       avisos: n.aviso ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
     })
@@ -311,7 +359,8 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
   const orden = Object.keys(SERVICIOS_QBO)
   const peso = (f: FilaArmada) => { const x = ls.find((l) => l.clave === f.claves[0]); const c = x ? conceptoDe(x) : ''; const i = orden.indexOf(c); return i < 0 ? orden.length : i }
   filas.sort((x, y) => peso(x) - peso(y))
-  // Dos líneas iguales (mismo nombre y mes): las dos se quedan; la diferencia está en el panel del revisor.
+  // Dos líneas iguales (mismo nombre, mes y texto añadido, que va con el mes): las dos se quedan; la diferencia está en
+  // el panel del revisor. R22g · Con textos distintos, ya no son iguales.
   const vistas = new Map<string, FilaArmada>()
   for (const f of filas) {
     if (f.fila.tipo !== 'linea') continue
