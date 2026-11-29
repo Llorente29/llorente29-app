@@ -1476,6 +1476,41 @@ end $$;
 
 
 --
+-- Name: _bank_antes_del_inicio_recalcular(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._bank_antes_del_inicio_recalcular(p_company uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_dia date := public._conta_corte(p_company); v_antes int; v_ahora int; v_vuelven int; v_casados int;
+begin
+  -- Lo casado o ignorado, y lo que espera a que se diga si es repetido, cambia solo de lado; lo demás vuelve a pendiente.
+  with c as (
+    update public.bank_movement m set before_cutover = (v_dia is not null and m.op_date < v_dia),
+           status = case when m.status in ('casado', 'ignorado', 'posible_repetido') then m.status else 'pendiente' end,
+           confidence = case when m.status in ('casado', 'ignorado', 'posible_repetido') then m.confidence end,
+           reason = case when m.status in ('casado', 'ignorado', 'posible_repetido') then m.reason end,
+           proposal = case when m.status in ('casado', 'ignorado', 'posible_repetido') then m.proposal end,
+           updated_at = now()
+     where m.company_id = p_company and m.before_cutover is distinct from (v_dia is not null and m.op_date < v_dia)
+     returning m.before_cutover as antes, m.status)
+  select count(*) filter (where antes), count(*) filter (where not antes), count(*) filter (where status = 'pendiente'),
+         count(*) filter (where status in ('casado', 'ignorado'))
+    into v_antes, v_ahora, v_vuelven, v_casados from c;
+  return jsonb_build_object('dia_de_inicio', v_dia, 'pasan_a_antes', v_antes, 'pasan_a_despues', v_ahora,
+                            'vuelven_a_mirarse', v_vuelven, 'casados_sin_tocar', v_casados);
+end $$;
+
+
+--
+-- Name: FUNCTION _bank_antes_del_inicio_recalcular(p_company uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._bank_antes_del_inicio_recalcular(p_company uuid) IS 'K14b · Pone before_cutover de los movimientos de la empresa según su día de inicio (_conta_corte). Lo que cambia y no está casado vuelve a «pendiente» sin su propuesta. Lo llaman los disparadores del día de inicio.';
+
+
+--
 -- Name: _bank_asiento_quitar(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2035,6 +2070,44 @@ begin
   end;
   return null;
 end $$;
+
+
+--
+-- Name: _bank_juntar(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._bank_juntar(p_queda uuid, p_se_va uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_q public.treasury_account; v_v public.treasury_account; r record; v_n bigint; v_movidos jsonb := '{}'::jsonb;
+begin
+  select * into v_q from public.treasury_account where id = p_queda for update;
+  select * into v_v from public.treasury_account where id = p_se_va for update;
+  if v_q.id is null or v_v.id is null then raise exception 'Uno de los dos bancos no existe.' using errcode = 'P0002'; end if;
+  if v_q.id = v_v.id then raise exception 'Es el mismo banco.' using errcode = '22023'; end if;
+  if v_q.company_id <> v_v.company_id then raise exception 'Los dos bancos no son de la misma empresa.' using errcode = '22023'; end if;
+  for r in
+    select c.conrelid::regclass as tabla, a.attname as columna
+      from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+     where c.contype = 'f' and c.confrelid = 'public.treasury_account'::regclass and cardinality(c.conkey) = 1
+     order by 1, 2
+  loop
+    execute format('update %s set %I = $1 where %I = $2', r.tabla, r.columna, r.columna) using p_queda, p_se_va;
+    get diagnostics v_n = row_count;
+    if v_n > 0 then v_movidos := v_movidos || jsonb_build_object(r.tabla::text || '.' || r.columna, v_n); end if;
+  end loop;
+  delete from public.company_account_link where entity = 'bank_account' and entity_id = p_se_va::text;
+  delete from public.treasury_account where id = p_se_va;
+  return jsonb_build_object('queda', p_queda, 'se_va', p_se_va, 'movido', v_movidos);
+end $_$;
+
+
+--
+-- Name: FUNCTION _bank_juntar(p_queda uuid, p_se_va uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._bank_juntar(p_queda uuid, p_se_va uuid) IS 'K14b · Junta dos bancos de la misma empresa: todo lo que apunta al que se va pasa al que queda (cada clave ajena a treasury_account), se quitan sus enlaces al plan y se borra. Ningún movimiento se borra.';
 
 
 --
@@ -21581,6 +21654,20 @@ end $_$;
 
 
 --
+-- Name: _tg_bank_inicio_cambia(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._tg_bank_inicio_cambia() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  perform public._bank_antes_del_inicio_recalcular(coalesce(new.company_id, old.company_id));
+  return null;
+end $$;
+
+
+--
 -- Name: _tg_conta_tpv_dia_anulado(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -28652,7 +28739,7 @@ CREATE FUNCTION public.bank_cuenta_alta(p_company uuid, p_kind text, p_nombre te
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_cuenta uuid := public._bank_cuenta_de_empresa(p_company); v_id uuid; v_ca uuid;
+declare v_cuenta uuid := public._bank_cuenta_de_empresa(p_company); v_id uuid; v_ca uuid; v_ya text;
 begin
   if p_kind not in ('bank', 'card') then raise exception 'Una cuenta del banco es «bank» o «card».' using errcode = '23514'; end if;
   if p_kind = 'bank' and coalesce(trim(p_iban), '') = '' then
@@ -28664,6 +28751,14 @@ begin
   end if;
   if p_local is not null and not exists (select 1 from public.locations where id = p_local and account_id = v_cuenta) then
     raise exception 'Ese local no es de la cuenta.' using errcode = '23514';
+  end if;
+  -- K14b (26/11): un IBAN, un banco. Si la empresa ya tiene un banco con ese IBAN, no se crea otro: el extracto va a
+  -- ése (el 26/11, QBO Integrity se quedó con dos bancos del mismo IBAN al subir su extracto de DiezBank).
+  select t.name into v_ya from public.treasury_account t
+   where t.company_id = p_company and t.is_active and t.iban is not null
+     and t.iban = nullif(upper(replace(coalesce(p_iban, ''), ' ', '')), '');
+  if v_ya is not null then
+    raise exception 'Ese IBAN ya es del banco «%»: el extracto va a ese, no se crea otro.', v_ya using errcode = '23505';
   end if;
   if p_cuenta_contable is not null then
     select id into v_ca from public.company_account where company_id = p_company and code = p_cuenta_contable;
@@ -28683,6 +28778,13 @@ begin
   end if;
   return v_id;
 end $$;
+
+
+--
+-- Name: FUNCTION bank_cuenta_alta(p_company uuid, p_kind text, p_nombre text, p_iban text, p_cuenta_contable text, p_local uuid, p_comun boolean); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.bank_cuenta_alta(p_company uuid, p_kind text, p_nombre text, p_iban text, p_cuenta_contable text, p_local uuid, p_comun boolean) IS 'B01 · Da de alta un banco o una tarjeta con su IBAN. K14b: nunca un segundo banco con el IBAN de otro activo de la empresa.';
 
 
 --
@@ -156011,6 +156113,13 @@ CREATE TRIGGER trg_bank_reglas_de_partida AFTER INSERT ON public.treasury_accoun
 
 
 --
+-- Name: bank_settings trg_bank_settings_inicio_cambia; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_bank_settings_inicio_cambia AFTER INSERT OR DELETE OR UPDATE OF cutover_date ON public.bank_settings FOR EACH ROW EXECUTE FUNCTION public._tg_bank_inicio_cambia();
+
+
+--
 -- Name: brand_partner_contribution trg_bpc_misma_cuenta; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -156393,6 +156502,13 @@ CREATE TRIGGER trg_fiscal_year_closing_misma_cuenta BEFORE INSERT OR UPDATE ON p
 --
 
 CREATE TRIGGER trg_fiscal_year_corte_cambiable BEFORE UPDATE OF origin, origin_program, imported_until ON public.fiscal_year FOR EACH ROW EXECUTE FUNCTION public.fiscal_year_corte_cambiable();
+
+
+--
+-- Name: fiscal_year trg_fiscal_year_inicio_cambia; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_fiscal_year_inicio_cambia AFTER INSERT OR DELETE OR UPDATE OF imported_until, origin, starts_on, ends_on ON public.fiscal_year FOR EACH ROW EXECUTE FUNCTION public._tg_bank_inicio_cambia();
 
 
 --
@@ -182451,6 +182567,14 @@ GRANT ALL ON FUNCTION public._bank_ajustes(p_company uuid) TO service_role;
 
 
 --
+-- Name: FUNCTION _bank_antes_del_inicio_recalcular(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._bank_antes_del_inicio_recalcular(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._bank_antes_del_inicio_recalcular(p_company uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION _bank_asiento_quitar(p_entry uuid, p_motivo text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -182515,6 +182639,14 @@ GRANT ALL ON FUNCTION public._bank_cuenta_de_empresa(p_company uuid) TO service_
 
 REVOKE ALL ON FUNCTION public._bank_factura_aprobada_con_pago() FROM PUBLIC;
 GRANT ALL ON FUNCTION public._bank_factura_aprobada_con_pago() TO service_role;
+
+
+--
+-- Name: FUNCTION _bank_juntar(p_queda uuid, p_se_va uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._bank_juntar(p_queda uuid, p_se_va uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._bank_juntar(p_queda uuid, p_se_va uuid) TO service_role;
 
 
 --
@@ -186588,6 +186720,14 @@ GRANT ALL ON FUNCTION public._supplier_merge(p_queda uuid, p_se_va uuid, p_quien
 
 REVOKE ALL ON FUNCTION public._supplier_merge_undo(p_merge uuid, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._supplier_merge_undo(p_merge uuid, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION _tg_bank_inicio_cambia(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._tg_bank_inicio_cambia() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._tg_bank_inicio_cambia() TO service_role;
 
 
 --
