@@ -112,3 +112,8 @@
 .cxu-dos-lineas { flex-wrap: wrap; row-gap: 6px; }
 .cxu-dos-lineas .cxu-salto { display: block; order: 5; flex-basis: 100%; height: 0; }
 .cxu-dos-lineas .cxu-pastilla { order: 6; }
+
+/* X14m · «Darlo por bueno» en segundo plano: la barra de lo que lleva, a lo ancho de su caja. */
+.cxt-darlo-barra { display: block; height: 6px; margin: 6px 0 8px; border-radius: 3px; background: var(--cx-neutro-suave); overflow: hidden; }
+.cxt-darlo-barra > span { display: block; height: 100%; background: var(--cx-azul); transition: width .6s ease; }
+@media (prefers-reduced-motion: reduce) { .cxt-darlo-barra > span { transition: none; } }

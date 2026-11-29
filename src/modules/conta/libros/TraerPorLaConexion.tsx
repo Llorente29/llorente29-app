@@ -16,7 +16,7 @@
 // Lo que decide cada estado está en lib/traer/unBoton.ts (puro, con sus pruebas). Las palabras dicen lo que
 // hace la base, no lo que decía la maqueta: entra en prueba, y hasta darlo por bueno se deshace entero.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
 import {
@@ -26,7 +26,10 @@ import {
 import { PARADO, lectorDe, type LectorTraer, type VistaLector } from '@/modules/conta/erp10/lectorTraer'
 import { almacenDelNavegador } from '@/modules/conta/erp10/almacenTraer'
 import { traerPaginaErp10, type ConexionErp10 } from '@/modules/conta/services/erp10ApiService'
-import { antesDeDarlo, darPorBueno, deshacer, leerAMedias, leerEnPrueba, leerUltima, ponerSumas, seguirCarga, traer, type AvanceCarga, type Ultima } from '@/modules/conta/services/traerService'
+import { botonDarlo } from '@/modules/conta/lib/traer/darlo'
+import { useDarloPorBueno } from '@/modules/conta/libros/darloPorBueno'
+import { CajaDarlo } from '@/modules/conta/libros/CajaDarlo'
+import { antesDeDarlo, deshacer, leerAMedias, leerEnPrueba, leerUltima, ponerSumas, seguirCarga, traer, type AvanceCarga, type Ultima } from '@/modules/conta/services/traerService'
 
 const hoyMadrid = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
 const SIN_LECTOR = () => () => undefined
@@ -65,6 +68,10 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
   const [haciendo, setHaciendo] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [comparado, setComparado] = useState<string | null>(null)
+  // X14m · «Darlo por bueno» lo hace la base en segundo plano: la pantalla lo pide y lo sigue. Al acabar bien, se olvida lo leído
+  // y se vuelve a leer: la carga ya no está en prueba y arriba sale «Dado por bueno el … por …».
+  const alDarlo = useCallback(() => { void lector.olvidar().finally(() => { setMeter(null); setVerlos(null); setVuelta((v) => v + 1) }) }, [lector])
+  const dando = useDarloPorBueno(p?.id ?? null, alDarlo)
   // Julio (20/11): si la cabecera no cabe en una línea (a 1366), la pastilla baja a una segunda, debajo del título.
   // Nada cortado ni escondido. Se mide lo que pide cada pieza en una sola línea, quepa o no.
   const cabeza = useRef<HTMLDivElement | null>(null)
@@ -119,6 +126,11 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
   // el de la cabecera, lo dice también, para que no se lea una cosa arriba y otra aquí.
   const ejercicioVisto = p?.desde?.slice(0, 4) ?? medias?.ejercicio ?? ejercicio
 
+  // X14m · Pedirlo: si la base no lo deja, su frase va a la caja de la derecha y abajo (regla 8).
+  async function pedirDarlo() {
+    setHaciendo('Pidiéndolo…'); setFallo(null)
+    try { await dando.pedir(L.quien) } catch (e) { setFallo(e instanceof Error ? e.message : 'No ha contestado.') } finally { setHaciendo(null); setConfirmar(null) }
+  }
   async function hacer(que: string, f: () => Promise<unknown>) {
     setHaciendo(que); setFallo(null)
     try {
@@ -170,9 +182,9 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
         <button type="button" className="cxe-grande" onClick={reintentar}>Volver a intentarlo</button>
       </>}
       {estado === 'acabado' && <>
-        <button type="button" className="cxe-sec" disabled={!!haciendo} onClick={() => setConfirmar('descartar')}>Descartar lo traído</button>
-        <button type="button" className="cxe-grande" disabled={!antes.datos || !!haciendo} title={antes.datos && !darlo.puede ? darlo.texto : undefined}
-          onClick={() => setConfirmar('dar')}>Darlo por bueno</button>
+        <button type="button" className="cxe-sec" disabled={!!haciendo || dando.enMarcha} onClick={() => setConfirmar('descartar')}>Descartar lo traído</button>
+        <button type="button" className="cxe-grande" disabled={!antes.datos || !!haciendo || dando.enMarcha} aria-busy={dando.enMarcha || undefined}
+          title={antes.datos && !darlo.puede ? darlo.texto : undefined} onClick={() => setConfirmar('dar')}>{botonDarlo(dando.avance, 'Darlo por bueno')}</button>
       </>}
     </div>
   )
@@ -239,6 +251,8 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
               <div className="cxe-aviso" role="alert"><p><strong>No ha entrado en prueba.</strong> {meter.texto}</p><p>Lo leído se queda: vuelve a intentarlo o descártalo.</p></div>
             )}
             {estado === 'acabado' && <>
+              <CajaDarlo avance={dando.avance} lectura={dando.lectura} className="cxu-caja" />
+              {fallo && <div className="cxe-aviso cxu-caja" role="alert"><p><strong>No se ha podido.</strong> {fallo}</p></div>}
               {verlos ? (
                 <div className="cxe-aviso cxu-verlos" role="region" aria-label="Lo que hay que mirar">
                   <p><strong>{verlos.titulo}</strong></p>
@@ -264,7 +278,7 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
             <p>{confirmar === 'dar' ? darlo.texto : confirmarDescartar(entrada)}</p>
             <div className="cxt-confirmar-botones">
               {confirmar === 'dar'
-                ? <button type="button" className="cxe-grande" disabled={!!haciendo || !darlo.puede || !p} onClick={() => { void hacer('Dándolo por bueno…', () => darPorBueno(p!.id, L.quien)) }}>{darlo.boton}</button>
+                ? <button type="button" className="cxe-grande" disabled={!!haciendo || !darlo.puede || !p || dando.enMarcha} onClick={() => { void pedirDarlo() }}>{darlo.boton}</button>
                 : <button type="button" className="cxe-grande" disabled={!!haciendo || !p} onClick={() => { void hacer('Descartando…', () => deshacer(p!.id, L.quien)) }}>Descartar lo traído</button>}
               <button type="button" className="cxe-sec cxt-igual" disabled={!!haciendo} onClick={() => setConfirmar(null)}>Todavía no</button>
             </div>
@@ -273,7 +287,8 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
       )}
 
       <div className="cxe-estado" role="status" aria-live="polite">{haciendo ? <span>{haciendo}</span> : comparado && <span>{comparado}</span>}</div>
-      {fallo && <div className="cxe-estado cxe-mal" role="alert">{fallo}</div>}
+      {/* X14m · Con lo traído en prueba, el fallo va en la caja de la derecha, a la vista (el 29/11 abajo no se vio). */}
+      {fallo && estado !== 'acabado' && <div className="cxe-estado cxe-mal" role="alert">{fallo}</div>}
     </section>
   )
 }
