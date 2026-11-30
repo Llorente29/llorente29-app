@@ -9,21 +9,7 @@
 import { useMemo } from 'react'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { Cuenta555 } from '@/modules/conta/services/cegidService'
-
-const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
-/** Las 555 que llevan ese nombre (todas sus palabras de 3 letras o más). */
-export function cuentasDelNombre(cuentas: readonly Cuenta555[], titular: string): Cuenta555[] {
-  const palabras = norm(titular).split(' ').filter((w) => w.length >= 3 && !['sl', 'slu', 'sa', 'sociedad', 'limitada'].includes(w))
-  if (!palabras.length) return []
-  return cuentas.filter((c) => { const n = ` ${norm(c.name)} `; return palabras.every((w) => n.includes(` ${w} `)) })
-}
-
-/** La cuenta que va: la elegida; si no, la única que lleva ese nombre; si no, ninguna («abrir una nueva»). */
-export function cuentaElegida(cuentas: readonly Cuenta555[] | null, titular: string, cuenta: string): string | null {
-  if (cuenta) return cuenta
-  const suyas = cuentasDelNombre(cuentas ?? [], titular)
-  return suyas.length === 1 ? suyas[0].id : null
-}
+import { cuentaElegida, cuentasDelNombre } from './cuentas555'
 
 export function ElegirSuplido({ titular, cuenta, cuentas, siguiente, ocupado, alCambiar, prueba = 'suplido' }: {
   titular: string; cuenta: string; cuentas: readonly Cuenta555[] | null; siguiente: string | null; ocupado: boolean

@@ -11,7 +11,8 @@ import { euros, mesLargo, type Caso, type Cuadre, type Pasos, type SerieCegid } 
 import type { Accion } from './armar'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 import type { Cuenta555 } from '@/modules/conta/services/cegidService'
-import { cuentaElegida, ElegirSuplido } from '../r23m/ElegirSuplido'
+import { ElegirSuplido } from '../r23m/ElegirSuplido'
+import { cuentaElegida } from '../r23m/cuentas555'
 
 export type Tono = 'trabajando' | 'bien' | 'mal'
 export interface Frase { estado: Tono; frase: string }

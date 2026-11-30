@@ -39,7 +39,8 @@ import { avance, estadoDe, fraseAvance, type EstadoRevision, type RevisionGuarda
 import { centDeTexto, MAX_FRASE_SUPLIDO, repartirConSuplidos, type SuplidoDeLinea } from './suplidos'
 import { esReparto, mitad, repartoDeLinea } from '../../../../../supabase/functions/_shared/repartoCobro'
 import type { Cuenta555 } from '@/modules/conta/services/cegidService'
-import { cuentaElegida, ElegirSuplido } from '../r23m/ElegirSuplido'
+import { ElegirSuplido } from '../r23m/ElegirSuplido'
+import { cuentaElegida } from '../r23m/cuentas555'
 
 export interface PropsRevisarFacturas {
   empresa: string
