@@ -156,6 +156,21 @@ begin
   raise notice 'R23h · 2: la dirección de Cegid cortada a 40 letras sale sin el trozo cortado. OK';
 end $$;
 
+-- El correo: sin Bitrix24, el de Cegid; si GoCardless tiene otro, se dice. Sin los dos, el de GoCardless.
+do $$ declare v_e uuid := (select v::uuid from _r23h where k = 'e'); a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; d jsonb;
+begin
+  update public.conta_gestoria_cliente set ficha = ficha - 'correos' where party_id = (select v::uuid from _r23h where k = 'p6');
+  update public.conta_cegid_cliente set email = 'seis.cegid@inventada.es' where company_id = v_e and codigo = 91006;
+  insert into public.conta_gc_cliente (company_id, gc_id, account_id, nombre, correo) values (v_e, 'GCPRUEBAR23H6', a, 'Maria Inventada', 'seis.gc@inventada.es');
+  update public.conta_cobro_cliente set gc_cliente_id = 'GCPRUEBAR23H6' where company_id = v_e and party_id = (select v::uuid from _r23h where k = 'p6');
+  d := pg_temp.dato('p6', 'correo');
+  if d->>'propuesta' <> 'seis.cegid@inventada.es' or d->>'fuente' <> 'Cegid' or d->>'ojo' !~ 'seis.gc@inventada.es' then raise exception 'PRUEBA R23h · 2: el correo de Cegid con otro en GoCardless sale %', d; end if;
+  update public.conta_cegid_cliente set email = null where company_id = v_e and codigo = 91006;
+  d := pg_temp.dato('p6', 'correo');
+  if d->>'propuesta' <> 'seis.gc@inventada.es' or d->>'fuente' <> 'GoCardless' or d->>'estado' <> 'solo' then raise exception 'PRUEBA R23h · 2: el correo de GoCardless sale %', d; end if;
+  raise notice 'R23h · 2: el correo, de Cegid y si no de GoCardless, con la diferencia dicha. OK';
+end $$;
+
 -- CartoCiudad contesta para el cliente 4 (lo hace conta-cp-buscar): es una propuesta, no se escribe sola.
 select public.conta_cliente_cp_buscado_guardar('c01a0000-0000-4000-8000-00000000000a', (select v::uuid from _r23h where k = 'p4'), 'Calle Inventada 4, 3º C', '28051', 'Madrid', 'Madrid', 'portal', '{}'::jsonb);
 

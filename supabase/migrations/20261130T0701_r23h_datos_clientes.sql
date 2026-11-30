@@ -419,9 +419,12 @@ begin
     v_gc := case when public._conta_correo_ok(r.gem) then lower(btrim(r.gem)) end;
     if v_bc is not null then
       d := public._conta_dato('correo', r.fem, jsonb_build_object('bitrix', v_bc, 'cegid', v_cc, 'gocardless', v_gc), v_bc, 'Bitrix24',
-        case when coalesce(v_cc, v_bc) = v_bc and coalesce(v_gc, v_bc) = v_bc then 'El mismo correo en todas las fuentes que lo tienen.' else 'No coinciden: manda Bitrix24.' end, true);
+        case when coalesce(v_cc, v_bc) = v_bc and coalesce(v_gc, v_bc) = v_bc then 'El mismo correo en todas las fuentes que lo tienen.' else 'No coinciden: manda Bitrix24.' end, true, '{}',
+        case when coalesce(v_cc, v_bc) <> v_bc or coalesce(v_gc, v_bc) <> v_bc then concat_ws(' ', case when coalesce(v_cc, v_bc) <> v_bc then format('Cegid tiene «%s».', v_cc) end,
+          case when coalesce(v_gc, v_bc) <> v_bc then format('GoCardless tiene «%s».', v_gc) end) end);
     elsif v_cc is not null then
-      d := public._conta_dato('correo', r.fem, jsonb_build_object('bitrix', r.bx->'correos'->>0, 'cegid', v_cc, 'gocardless', v_gc), v_cc, 'Cegid', 'Bitrix24 no tiene un correo que valga. Cegid sí.', true);
+      d := public._conta_dato('correo', r.fem, jsonb_build_object('bitrix', r.bx->'correos'->>0, 'cegid', v_cc, 'gocardless', v_gc), v_cc, 'Cegid', 'Bitrix24 no tiene un correo que valga. Cegid sí.', true, '{}',
+        case when v_gc is not null and v_gc <> v_cc then format('GoCardless tiene otro: «%s». Manda Cegid; mira cuál es el bueno.', v_gc) end);
     elsif v_gc is not null then
       d := public._conta_dato('correo', r.fem, jsonb_build_object('bitrix', r.bx->'correos'->>0, 'gocardless', v_gc), v_gc, 'GoCardless', 'Solo lo tiene GoCardless (es el correo de quien paga).', true, '{}',
         'Es el correo del titular de la cuenta: puede no ser el del cliente.');
