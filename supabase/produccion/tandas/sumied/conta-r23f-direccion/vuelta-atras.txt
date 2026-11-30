@@ -1,0 +1,5 @@
+# R23f · la vuelta atrás, al revés: conta_crm_guardar_clientes desde su respaldo y fuera las columnas, el catálogo y las
+# funciones nuevas. Las ciudades puestas desde la ficha se quedan.
+cuenta: scripts/conta/produccion/cuentas/r23f-direccion.sql
+supabase/vuelta-atras/20261130T0551_r23f_guardar_clientes_direccion.down.sql
+supabase/vuelta-atras/20261130T0550_r23f_direccion_por_partes.down.sql

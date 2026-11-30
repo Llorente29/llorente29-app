@@ -394,3 +394,7 @@
 .g4-bloque-lado .g4-donde { max-width: none; margin: 4px 0 8px; }
 .g4-cabecera-boton { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .g4-donde-debajo { font-size: 12px; color: var(--g4-apoyo); }
+
+/* R23f · «Dirección de las facturas», en Contacto: los renglones y, debajo, lo que falta con su botón. */
+.g4-direccion { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+.g4-direccion .g4-dato[data-falta] { color: var(--g4-aviso); font-weight: 600; }

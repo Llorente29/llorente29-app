@@ -46,7 +46,7 @@ export interface PropsRevisarFacturas {
   alVolver: () => void
   /** Devuelven la frase de lo que ha pasado (regla 8). */
   alBajarPdf: () => Promise<string>
-  alBajarExcel: () => string
+  alBajarExcel: () => string | Promise<string>
   /** R22b · Lo revisado de cada factura (por cliente de Cegid). */
   revisiones: ReadonlyMap<number, RevisionGuardada>
   /** R22b · «Está bien» / «Hay un error». Devuelve la frase de la base; si falla, lanza. */
@@ -142,7 +142,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const abrir = (a: Pick<Aviso, 'factura'>) => { setSoloMirar(false); setBusqueda(''); setActual(a.factura); setVerMirar(false); setVerFuera(false); setFraseRevision(null) }
   const bajar = async (que: 'pdf' | 'excel') => {
     setFrase({ tono: 'trabajando', texto: que === 'pdf' ? `Preparando el PDF de las ${r.facturas.length} facturas…` : 'Preparando el Excel…' })
-    try { setFrase({ tono: 'bien', texto: que === 'pdf' ? await p.alBajarPdf() : p.alBajarExcel() }) }
+    try { setFrase({ tono: 'bien', texto: que === 'pdf' ? await p.alBajarPdf() : await p.alBajarExcel() }) }
     catch (e) { setFrase({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
   }
 

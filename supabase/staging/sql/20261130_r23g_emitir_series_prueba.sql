@@ -86,14 +86,8 @@ begin
   values (v_e, 'SBR23G-GM', v_acc, 'CLR23G-2001', 'MDR23G-2001', 'GESTORIA MENSUAL', 72.60, 'active');
   insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, suscripcion_gc_id, estado, fecha, importe)
   values (v_e, 'PMR23G-GM', v_acc, 'MDR23G-2001', 'SBR23G-GM', 'paid_out', (v_mes || '-04')::date, 72.60);
-  -- La relación del mes (R23f, #886): si esta base aún no la tiene, una de prueba que dice lo que diga _r23g «relacion».
-  if to_regprocedure('public.conta_qbo_relacion_del_mes(uuid,date)') is null then
-    insert into _r23g values ('relacion', 'no'), ('relacion_de_prueba', 'si');
-    execute $f$create function public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) returns jsonb language sql stable as $b$
-      select jsonb_build_object('cuadra', (select v from _r23g where k = 'relacion') = 'si', 'frase', case when (select v from _r23g where k = 'relacion') = 'si'
-        then 'Cobrado 20.140,06 € · diferencia 0,00 €' else 'Cobrado 20.140,06 € · diferencia 72,60 €' end) $b$ $f$;
-    grant execute on function public.conta_qbo_relacion_del_mes(uuid, date) to authenticated;
-  end if;
+  if to_regprocedure('public._conta_qbo_emitir_si_cuadra()') is null then raise exception 'PRUEBA R23g · 0: falta la 20261130T1600 (R23f, la relación del mes) aplicada.'; end if;
+  insert into _r23g values ('clave_cuadra', 'conta_r23f.cuadra_' || replace(v_e::text, '-', '') || '_' || replace(v_mes, '-', ''));
 end $$;
 
 -- El lote de la serie 1, como lo arma la pantalla (loteAEmitir y lo que pinta cada PDF).
@@ -203,19 +197,24 @@ end $$;
 reset role;
 insert into _r23g select 'trabajo', id::text from public.conta_qbo_emision where company_id = (select v::uuid from _r23g where k = 'empresa');
 
--- 4 · La relación del mes -----------------------------------------------------------------------------------------------------
+-- 4 · La relación del mes: la mira la base al apuntar cada factura (el disparador del R23f, #886) ----------------------------------
+-- Si no cuadra, la primera tanda se deshace entera y el trabajo para con su frase, sin nada emitido. Para seguir, la relación
+-- de esta empresa inventada se da por cuadrada como lo hace el propio disparador dentro de su transacción (su clave a «si»).
 do $$
-declare t uuid := (select v::uuid from _r23g where k = 'trabajo'); r text; a jsonb;
+declare t uuid := (select v::uuid from _r23g where k = 'trabajo'); r text; a jsonb; v_rel jsonb;
 begin
-  if exists (select 1 from _r23g where k = 'relacion_de_prueba') then
-    r := pg_temp.trabajar(t);
+  perform set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+  v_rel := public.conta_qbo_relacion_del_mes((select v::uuid from _r23g where k = 'empresa'), ((select v from _r23g where k = 'mes') || '-01')::date);
+  if not (v_rel->>'cuadra')::boolean then
+    r := pg_temp.trabajar(t);   -- la comprobación en seco
+    r := pg_temp.trabajar(t);   -- la primera tanda: el disparador del R23f la para
     a := pg_temp.avance();
     if a->>'estado' <> 'fallo' or a->>'texto' not like '%no cuadran%' or (a->>'hechas')::int <> 0 then raise exception 'PRUEBA R23g · 4: sin cuadrar la relación, el trabajo sigue (%).', a; end if;
     raise notice 'PRUEBA R23g · 4: la relación no cuadra: «%» y no se emite nada.', a->>'texto';
-    update _r23g set v = 'si' where k = 'relacion';
   else
-    raise notice 'PRUEBA R23g · 4: esta base ya tiene la relación del mes (R23f): se usa la de verdad.';
+    raise notice 'PRUEBA R23g · 4: la relación de la empresa inventada ya cuadra (%).', v_rel->>'frase';
   end if;
+  perform set_config((select v from _r23g where k = 'clave_cuadra'), 'si', false);
 end $$;
 set local role authenticated;
 select public.conta_qbo_emision_seguir((select v::uuid from _r23g where k = 'empresa'), (select v from _r23g where k = 'mes'))->>'estado' = 'comprobando' as sigue;

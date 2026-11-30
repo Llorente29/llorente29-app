@@ -16,8 +16,11 @@
 --      y guarda lo comprobado, y después emite por tandas de 50 (cada tanda, todo o nada). Si se para, se retoma donde iba
 --      («Seguir emitiendo»): lo emitido se queda y el resto sigue con los números siguientes. La pantalla lo sigue con
 --      conta_qbo_emision_avance (barra de avance) y el error sale en palabras.
---   4. Antes de emitir, la base comprueba que la relación de cobros y facturas del mes cuadra (conta_qbo_relacion_del_mes,
---      del R23f, #886). Sin ella, no se emite.
+--   4. Que la relación de cobros y facturas del mes cuadra lo comprueba ya la base al apuntar cada factura emitida (el
+--      disparador del R23f, #886, en conta_factura_sumied_emitida): aquí no se repite. Cada tanda es su transacción, así que
+--      se mira en cada una; si no cuadra, la tanda se deshace entera y el trabajo para con su frase.
+--   Nada se emite solo: solo cuando una persona pulsa «Emitir» y lo confirma (conta_qbo_emision_pedir); el cron solo trabaja
+--   lo pedido. Emitir no manda nada al cliente (ni conta_qbo_emitir ni conta_venta_emitir mandan correos).
 --   5. La factura emitida no cambia: lo que la pinta (sus filas, la forma de pago y el cobro) se guarda con ella
 --      (conta_factura_sumied_emitida.pdf_datos) y su PDF se hace con lo guardado (conta_qbo_pdf_de_emitidas). Una corrección,
 --      un suplido o una revisión de un cliente con la factura ya emitida no se guardan.
@@ -28,6 +31,9 @@
 -- No cambia ninguna fila al aplicarse. Nada en el camino del pedido. El real lo lanza Julio.
 --
 -- cambia: public.conta_qbo_emitir · prueba: supabase/staging/sql/20261130_r23g_emitir_series_prueba.sql
+-- cambia: public.conta_factura_correccion · prueba: supabase/staging/sql/20261130_r23g_emitir_series_prueba.sql
+-- cambia: public.conta_factura_suplido · prueba: supabase/staging/sql/20261130_r23g_emitir_series_prueba.sql
+-- cambia: public.conta_factura_revision · prueba: supabase/staging/sql/20261130_r23g_emitir_series_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261130T0745_r23g_emitir_series.down.sql
 
 -- 1 · Lo último de cada serie de Cegid, leído ahora -------------------------------------------------------------------------------
@@ -575,7 +581,7 @@ end $$;
 create or replace function public.conta_qbo_emision_trabajar(p_id uuid default null)
 returns text language plpgsql security definer set search_path = public as $$
 declare
-  e public.conta_qbo_emision; s jsonb; v_quedan jsonb; v_tanda jsonb; v_res jsonb; v_rel jsonb; v_c jsonb; v_comp jsonb := '[]'::jsonb;
+  e public.conta_qbo_emision; s jsonb; v_quedan jsonb; v_tanda jsonb; v_res jsonb; v_c jsonb; v_comp jsonb := '[]'::jsonb;
   v_msg text; v_hint text; v_estado text; v_t0 timestamptz := clock_timestamp(); v_claims text; v_activa text; v_corte text; v_mensaje text; v_hecho text;
   v_hechas int; v_fallos text;
   c_tanda constant int := 50;
@@ -602,15 +608,9 @@ begin
   perform set_config('folvy.cuenta_activa', e.pedido_por::text || ':' || e.account_id::text, true);
   begin
     if e.comprobado is null then
-      -- La primera vuelta: la relación del mes cuadra y el lote que queda, entero y en seco (lo mismo que se emitirá), serie a serie.
-      if to_regprocedure('public.conta_qbo_relacion_del_mes(uuid,date)') is null then
-        raise exception 'Falta la relación de cobros y facturas del mes en la base (R23f): sin ella no se emite.' using errcode = '23514', hint = 'relacion';
-      end if;
-      execute 'select public.conta_qbo_relacion_del_mes($1, $2)' into v_rel using e.company_id, (e.mes || '-01')::date;
-      if not coalesce((v_rel->>'cuadra')::boolean, false) then
-        raise exception 'Los cobros y las facturas de % no cuadran (%): míralo en «Cobros y facturas del mes». No se emite nada.', e.mes, coalesce(v_rel->>'frase', 'sin frase')
-          using errcode = '23514', hint = 'relacion';
-      end if;
+      -- La primera vuelta: el lote que queda, entero y en seco (lo mismo que se emitirá), serie a serie. Que la relación del mes
+      -- cuadra lo mira la base al apuntar cada factura (el disparador conta_factura_sumied_emitida_si_cuadra del R23f, #886): si
+      -- no cuadra, la tanda entera se deshace y el trabajo para con su frase.
       for s in select * from jsonb_array_elements(e.plan->'series') loop
         v_quedan := public._conta_qbo_emision_quedan(e, s->>'serie');
         continue when jsonb_array_length(v_quedan) = 0;
@@ -621,7 +621,7 @@ begin
         end if;
         v_comp := v_comp || jsonb_build_object('serie', s->>'serie', 'n', jsonb_array_length(v_quedan), 'frase', v_c->>'frase');
       end loop;
-      update public.conta_qbo_emision set comprobado = jsonb_build_object('series', v_comp, 'relacion', v_rel->>'frase'), comprobado_at = now() where id = e.id;
+      update public.conta_qbo_emision set comprobado = jsonb_build_object('series', v_comp), comprobado_at = now() where id = e.id;
       v_hecho := 'Comprobado.';
     else
       -- Una tanda: la primera serie con facturas por emitir.
