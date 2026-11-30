@@ -124,7 +124,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
     setFraseCambio({ tono: 'trabajando', texto: 'Cambiando el cliente: quitando de Cegid la de antes y mandando la nueva…' })
     try {
       const dicho = await p.alCambiarCliente(de, a)
-      setCambiando(false); setActual(`${de.serie}|${a}`); setFraseRevision(null)
+      setCambiando(false); setBusqueda(''); setSoloMirar(false); setActual(`${de.serie}|${a}`); setFraseRevision(null)
       setFraseCambio({ tono: 'bien', texto: dicho })
     } catch (e) { setFraseCambio({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
   }

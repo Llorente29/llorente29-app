@@ -858,7 +858,9 @@ for (const ancho of [1366, 1920]) {
     await expect(caja).toHaveCount(0)
     await expect(page.locator('[data-prueba="frase-cambio"]')).toContainText('es ahora del cliente 102')
     expect(pedidas).toContainEqual(expect.objectContaining({ accion: 'cambiar_cliente', mes: MES, serie: '1', de: 104, a: 102 }))
-    await page.locator('.r22-buscar').fill('')
+    // Después de cambiar, se ve la factura del cliente nuevo (sin el buscador de antes), y hay una factura menos.
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="cliente"]')).toHaveText('Talleres de Prueba, S.L.')
+    await expect(page.locator('.r22-buscar')).toHaveValue('')
     await expect(page.locator('[data-prueba="numero"]')).toHaveText('3')
 
     // «Repartir entre dos clientes»: el cobro de 145,20 € del 103, la mitad para el 101.
