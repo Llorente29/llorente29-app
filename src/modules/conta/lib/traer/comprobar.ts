@@ -163,7 +163,9 @@ const esTercero = (c: string) => /^4[0134]/.test(c)
 
 /** Cuentas del diario que no están en el plan, y terceros del diario que no están en los listados. */
 export function cuentasQueFaltan(diario: DiarioLeido, plan: PlanLeido | null, terceros: readonly Tercero[] | null): { fueraDelPlan: string[]; tercerosFueraDeListados: string[]; frases: string[] } {
-  const enDiario = [...new Set(diario.asientos.flatMap((a) => a.apuntes.map((x) => x.subcuenta)))].sort()
+  // X14o · Una línea sin cuenta no es «una cuenta que falta»: se dice aparte, con su asiento (nunca se inventa la cuenta).
+  const enDiario = [...new Set(diario.asientos.flatMap((a) => a.apuntes.map((x) => x.subcuenta)))].filter((c) => c.trim()).sort()
+  const sinCuenta = diario.asientos.flatMap((a) => a.apuntes.map((x, i) => ({ a, x, i })).filter(({ x }) => !x.subcuenta.trim()))
   const nombre = (c: string) => diario.asientos.flatMap((a) => a.apuntes).find((x) => x.subcuenta === c)?.nombre ?? ''
   const enPlan = new Set(plan?.subcuentas.map((s) => s.codigo) ?? [])
   const enListados = new Set(terceros?.map((t) => t.codigo) ?? [])
@@ -172,6 +174,9 @@ export function cuentasQueFaltan(diario: DiarioLeido, plan: PlanLeido | null, te
   const frases = [
     ...fueraDelPlan.map((c) => `La cuenta ${c}${nombre(c) ? ` (${nombre(c)})` : ''} tiene apuntes en el diario y no está en el plan de cuentas.`),
     ...tercerosFueraDeListados.map((c) => `La cuenta ${c}${nombre(c) ? ` (${nombre(c)})` : ''} es de un proveedor o un cliente, tiene apuntes en el diario y no está en los listados de proveedores y clientes.`),
+    ...sinCuenta.map(({ a, x, i }) => x.debe === 0 && x.haber === 0
+      ? `El asiento ${a.documento || a.clave} del ${fechaDeGente(a.fecha)} trae una línea sin cuenta y a 0 en el debe y en el haber (la ${i + 1}.ª): no lleva nada y no entra.`
+      : `El asiento ${a.documento || a.clave} del ${fechaDeGente(a.fecha)} trae una línea sin cuenta (la ${i + 1}.ª, con ${cifra(x.debe)} al debe y ${cifra(x.haber)} al haber): sin su cuenta no se puede traer, y Sumied no se la inventa.`),
   ]
   return { fueraDelPlan, tercerosFueraDeListados, frases }
 }

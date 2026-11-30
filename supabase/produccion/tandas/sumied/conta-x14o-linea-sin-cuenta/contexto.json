@@ -1,0 +1,19 @@
+{
+ "_que": "X14o · Una línea de ERP10 sin cuenta · contexto medido en la BASE LOCAL con la estructura de staging y el X14n (las dos funciones con el mismo md5 que en producción), en SOLO LECTURA: no en producción. Dos funciones cambiadas en su sitio (misma firma, con respaldo y prueba de staging). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-30T04:25Z",
+ "tanda": {
+  "supabase/migrations/20261130T0515_x14o_linea_sin_cuenta.sql": "dc98105aba36650cc95d9482a867fe12"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -1,0 +1,11 @@
+# X14o · Una línea de ERP10 sin cuenta (30/11). Con el X14n en producción, el 2026 de QBO Integrity paró en conta_traer_cargar:
+# «El diario usa la cuenta , que no está en el plan de cuentas». La cuenta va vacía: ERP10 da líneas sin subcuenta (mayo y
+# julio, 2 líneas más cada uno que su resumen). Regla de Julio: foto fiel, sin tocar ERP10, y nunca se inventa una cuenta.
+# Rama conta/x14o-linea-sin-cuenta. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0515  conta_traer_cargar y _conta_traer_seguir, cambiadas en su sitio con respaldo: sin cuenta y con importe, para y dice
+#         cuál (asiento, fecha, línea e importe); sin cuenta y a 0, no entra y se dice; la cuenta vacía no se intenta crear.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/x14n-asiento-a-cero.sql
+supabase/migrations/20261130T0515_x14o_linea_sin_cuenta.sql
