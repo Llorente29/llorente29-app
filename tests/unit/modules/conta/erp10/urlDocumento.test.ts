@@ -18,8 +18,7 @@ describe('X36b · «Url documento» en las emitidas', () => {
     const ahora = columnas(XML_EXPEDIDAS_CON_URL)
     expect(ahora['056']).toBe(COLUMNA_URL_DOCUMENTO)
     expect(ahora['057']).toBe(antes['057'])   // «Ruta documento», donde estaba
-    const { ['056']: _u, ...resto } = ahora
-    expect(resto).toEqual(antes)
+    expect(Object.fromEntries(Object.entries(ahora).filter(([k]) => k !== '056'))).toEqual(antes)
     expect(Object.values(antes)).not.toContain(COLUMNA_URL_DOCUMENTO)   // la 39 estaba libre
   })
   it('la dirección es la de conta-pdf con su llave; una base sin https o una llave rara no dan dirección', () => {
