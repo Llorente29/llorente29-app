@@ -12,6 +12,8 @@
 //   5. R23g · «Emitir 4 facturas»: vuelve a leer Cegid, comprueba en seco y pregunta («Vas a emitir 4 facturas, de la
 //      2026/1/2751 a la 2026/1/2753 y la 2026/3/135, por 544,50 €. ¿Emitir?»); con el sí, retira y lo pide a la base, que emite
 //      en segundo plano: la barra dice por dónde va y, al acabar, se hacen los PDF con lo guardado. Con Contasimple (serie 3).
+// R23o · Con «Facturar con Sumied» encendido desde noviembre, los pasos 3 a 5 son «Revisar las facturas», «Emitir las facturas»
+// y «Comprobar las facturas emitidas»: sin el visto bueno, el mes abre en el paso 3 (sin «Mandar a Cegid»); con él, en el 4.
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE y ESCRIBE se simula
 // (la base, Cegid y el almacén de los PDF), con datos inventados (T11): nunca se emite una factura de verdad en una prueba.
 import { mkdirSync } from 'node:fs'
@@ -191,6 +193,8 @@ async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
     lineas: [{ concepto: 'Contasimple · octubre 2026', base_cent: 3000, iva_cent: 630 }],
     pdf: { filas: [{ tipo: 'linea', nombre: 'Contasimple', mes: 'octubre 2026', explicacion: null, cantidad: 1, precioCent: 3000, importeCent: 3000 }],
       pago: { forma: 'Domiciliación bancaria SEPA', detalle: null }, pagado: { fecha: '2026-11-04', cent: 3630 } } }
+  // R23o · «Lo que se factura en el mes», en el paso 3: ninguna factura simplificada este mes.
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_simplificadas_del_mes/, (r) => objeto(r, { mes: MES, serie_lista: true, ejercicio: 2026, siguiente: 1, simplificadas: [] }))
   await page.route(/\/rest\/v1\/rpc\/conta_qbo_contasimple_del_mes/, (r) => objeto(r, { facturas: de('3') ? [] : [CONTASIMPLE], fuera: [], n: de('3') ? 0 : 1, cent: de('3') ? 0 : 3630, mes_servicio: 'octubre 2026' }))
   // R23g · El trabajo de emitir en segundo plano: comprobando, emitiendo (la mitad) y hecho, una lectura cada vez.
   const avance = () => {
@@ -264,17 +268,32 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await simular(page, Q)
     const e = await simularEmitir(page)
     await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
-    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
 
-    // 1 · Sin el visto bueno de QBO, no se emite y se dice.
-    await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Emitir las facturas de noviembre' })).toBeVisible({ timeout: 30_000 })
-    await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toContainText('Falta el visto bueno de QBO')
-    await expect(page.locator('[data-prueba="emitir-todo"]')).toBeDisabled()
+    // 1 · R23o · Sin el visto bueno de QBO, el paso 3 «Revisar las facturas»: el cuadre, «Revisar las 4 facturas» y «Cobros y
+    // facturas del mes», sin «Mandar a Cegid» y sin hablar de Cegid. El paso 4 no se abre.
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 3 de 5', { timeout: 30_000 })
+    const paso3 = page.locator('[data-prueba="paso-3"]')
+    await expect(paso3.getByRole('heading', { level: 2 })).toHaveText('Revisar las facturas')
+    await expect(paso3.locator('[data-prueba="cuadre"]')).toBeVisible()
+    await expect(paso3.locator('[data-prueba="revisar"]').getByRole('button')).toHaveText('Revisar las 4 facturas')
+    await expect(paso3.locator('[data-prueba="abrir-relacion"]')).toBeVisible()
+    await expect(paso3.locator('[data-prueba="visto-bueno-qbo"]')).toContainText('Falta el visto bueno de QBO')
+    await expect(page.locator('[data-prueba="paso-4"] h2')).toHaveText('Emitir las facturas')
+    await expect(page.locator('[data-prueba="paso-5"] h2')).toHaveText('Comprobar las facturas emitidas')
+    await expect(page.locator('[data-prueba="emitir-sumied"]')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /a Cegid/ })).toHaveCount(0)
+    for (const n of [3, 4, 5]) await expect(page.locator(`[data-prueba="paso-${n}"]`)).not.toContainText('Cegid')
+    await foto(page, `pasos-sumied-revisar-${tam.width}`)
 
-    // 2 · Con el visto bueno: el aviso, el total, el número de facturas y la numeración.
+    // 2 · Con el visto bueno: el paso 4 «Emitir las facturas», con su cifra y su botón; dentro, el aviso, el total, el número de
+    // facturas y la numeración.
     e.vistoBueno = true
-    await page.getByRole('button', { name: '‹ Volver a «Facturar el mes»' }).click()
+    await page.reload()
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="paso-3"]')).toHaveAttribute('data-hecho', 'si')
+    await expect(page.locator('[data-prueba="cifra-emitir"]')).toHaveText('629,20 € · 4 facturas')
+    for (const n of [3, 4, 5]) await expect(page.locator(`[data-prueba="paso-${n}"]`)).not.toContainText('Cegid')
+    await foto(page, `pasos-sumied-emitir-${tam.width}`)
     await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
     await expect(page.locator('[data-prueba="aviso-sin-vuelta"]')).toHaveText('Al emitir, las facturas de noviembre las hace Sumied y ya no se pueden volver a mandar a Cegid.', { timeout: 30_000 })
     await expect(page.locator('[data-prueba="resumen-emitir"]')).toHaveText('4 facturas · 629,20 € · De la 2026/1/2750 a la 2026/1/2753')
@@ -322,6 +341,12 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(page.getByRole('table', { name: 'Facturas emitidas' }).getByRole('row')).toHaveCount(6)
     await expect(page.getByRole('table', { name: 'Facturas emitidas' })).toContainText('2026/3/135')
     await foto(page, `emitidas-${tam.width}`)
+
+    // 6 · R23o · De vuelta en «Facturar el mes»: emitido y con sus PDF, el mes está facturado.
+    await page.getByRole('button', { name: '‹ Volver a «Facturar el mes»' }).click()
+    await expect(page.locator('[data-prueba="fin"]')).toContainText('5 facturas emitidas por Sumied', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="paso-5"]')).toHaveAttribute('data-hecho', 'si')
+    await foto(page, `pasos-sumied-fin-${tam.width}`)
     expect(errores, 'errores de la página').toEqual([])
   })
 }
@@ -350,10 +375,10 @@ test('R23d · «Emitir las facturas» a 1366 con un suplido: su línea sin IVA, 
   await page.route(/\/rest\/v1\/rpc\/conta_qbo_cuentas_suplido/, (r) => objeto(r, { siguiente: '52100001', clientes: [{ cliente: 105, nombre: 'Cliente 105', cuentas: [
     { id: 'c76', code: '52100076', name: 'CONSTITUCION DE SOCIEDADES CLIENTE DE PRUEBA, SL', saldo_cent: 0 },
     { id: 'c77', code: '52100077', name: 'Suplidos CLIENTE DE PRUEBA, SL', saldo_cent: 12000 }] }] }))
+  // R23o · El visto bueno de QBO, dado ya: «Facturar el mes» abre en el paso 4, «Emitir las facturas».
+  e.vistoBueno = true
   await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
   await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
-  // El visto bueno de QBO, dado ya (con él antes de entrar, «Facturar el mes» abre en el paso 5): la pantalla de emitir lo lee al abrirse.
-  e.vistoBueno = true
   await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
 
   // La línea «Suplidos», sin IVA y fuera de la base; sin elegir su 521 no se emite, y se dice al lado del botón.
@@ -417,10 +442,10 @@ test('R23f · «Cobros y facturas del mes» a 1366: el cuadre, cada cobro en su 
   const s = await entrarComo(page, CUENTA_A.email)
   const Q = await empresa(s)
   await simular(page, Q)
-  // Sin el visto bueno de QBO, el mes está en el paso 4: ahí, al lado de «Emitir las facturas», «Cobros y facturas del mes».
+  // R23o · Sin el visto bueno de QBO, el mes está en el paso 3, «Revisar las facturas»: ahí, «Cobros y facturas del mes».
   const e = await simularEmitir(page)
   await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
-  await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 3 de 5', { timeout: 30_000 })
 
   // 1 · Desde «Facturar el mes», el cuadre arriba, en una línea, y las tres cifras.
   await page.locator('[data-prueba="abrir-relacion"]').getByRole('button', { name: 'Cobros y facturas del mes' }).click()
@@ -469,7 +494,10 @@ test('R23f · «Cobros y facturas del mes» a 1366: el cuadre, cada cobro en su 
   await page.locator('[data-prueba="abrir-relacion"]').getByRole('button', { name: 'Cobros y facturas del mes' }).click()
   await expect(page.locator('[data-prueba="cuadre"]')).toHaveAttribute('data-cuadra', 'no', { timeout: 30_000 })
   await expect(page.locator('[data-prueba="guardar"]')).toBeDisabled()
-  await page.locator('[data-prueba="volver"]').click()
+  // Con el visto bueno, el paso 4 abre «Emitir las facturas».
+  e.vistoBueno = true
+  await page.reload()
+  await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
   await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
   await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toContainText('Los cobros y las facturas del mes no cuadran', { timeout: 30_000 })
   await expect(page.locator('[data-prueba="emitir-todo"]')).toBeDisabled()
