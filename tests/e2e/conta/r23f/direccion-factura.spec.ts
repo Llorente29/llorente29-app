@@ -19,6 +19,7 @@ import { rest } from '../api'
 import { FRASES, pantallas, siembra } from '../g04/siembra'
 
 const DIR = 'docs/conta/capturas/r23f'
+const NOMBRES = ['Gestoría de Prueba Norte, S.L.', 'Gestoría de Prueba Sur, S.L.']
 type Fila = Record<string, unknown>
 
 async function empresas(s: Sesion): Promise<[string, string]> {
@@ -37,6 +38,22 @@ async function simular(page: Page, Q: string, A: string, direccion: Fila) {
   const datos = siembra(Q, A)
   const llamadas: { f: string; cuerpo: Fila }[] = []
   const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
+  // Las dos empresas de la cuenta de prueba, como gestorías (igual que la e2e del R25): si no, la ficha dice «no es del sector Gestoría».
+  await page.route(/\/rest\/v1\/company\?/, async (r) => {
+    if (r.request().method() !== 'GET') return r.continue()
+    const resp = await r.fetch().catch(() => null)
+    if (!resp) return
+    let cuerpo: unknown = await resp.json().catch(() => null)
+    const cambiar = (x: Fila) => {
+      const i = [Q, A].indexOf(String(x.id))
+      if (i < 0) return x
+      const y: Fila = { ...x, sector: 'gestoria', is_hospitality: false }
+      for (const k of ['legal_name', 'trade_name', 'name', 'nombre', 'commercial_name']) if (k in y) y[k] = NOMBRES[i]
+      return y
+    }
+    cuerpo = Array.isArray(cuerpo) ? cuerpo.map((x) => cambiar(x as Fila)) : cuerpo && typeof cuerpo === 'object' ? cambiar(cuerpo as Fila) : cuerpo
+    return r.fulfill({ response: resp, body: JSON.stringify(cuerpo) })
+  })
   await page.route(/\/rest\/v1\/([a-z_]+)\?/, (r) => {
     const nombre = /\/rest\/v1\/([a-z_]+)\?/.exec(r.request().url())![1]
     if (r.request().method() !== 'GET' || !(nombre in datos)) return r.fallback()
