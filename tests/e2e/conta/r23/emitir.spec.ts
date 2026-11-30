@@ -120,13 +120,13 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
 
 
 // ── R23 · Lo de emitir: la numeración, el mes, el visto bueno, Cegid, la emisión y el PDF ─────────────────────────────────
-async function simularEmitir(page: Page) {
-  const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[] }
+async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
+  const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[], pdfs: [] as Buffer[] }
   await page.route(/\/rest\/v1\/rpc\/conta_numeracion_sumied/, (r) => objeto(r, { encendido: true, desde: '2026-11-28', quien: 'Admin Norte', cuando: '2026-11-28T10:00:00Z', ejercicio: 2026,
     cegid_leido_at: '2026-11-28T10:00:00Z',
     series: [{ serie: '1', ultimo_cegid: 2749, ultimo_sumied: 2749 + e.emitidas.length, siguiente: 2750 + e.emitidas.length, siguiente_texto: `2026/1/${2750 + e.emitidas.length}`, con_formato: true, cegid_por_delante: false }] }))
   // Como contesta la base a una lectura de «una o ninguna» (maybeSingle): una lista con la fila, o vacía.
-  await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => json(r, e.vistoBueno ? [{ serie: '1', total: 629.2, facturas: 4, quien: 'Admin Norte', at: '2026-11-29T09:00:00Z' }] : []))
+  await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => json(r, e.vistoBueno ? [{ serie: '1', total: vb.total, facturas: vb.facturas, quien: 'Admin Norte', at: '2026-11-29T09:00:00Z' }] : []))
   await page.route(/\/rest\/v1\/conta_factura_sumied_mes\?/, (r) => json(r, e.retirado ? [{ retirada_at: '2026-11-29T09:00:00Z', retiradas: 5, quedan_en_cegid: 0, emitida_at: e.emitidas.length ? '2026-12-04T09:00:00Z' : null }] : []))
   await page.route(/\/rest\/v1\/rpc\/conta_factura_sumied_puede_volver/, (r) => objeto(r, e.emitidas.length
     ? { puede: false, porque: 'Sumied ya ha emitido facturas de 2026-11: ya no se puede volver a mandar a Cegid.' } : { puede: true, retiradas: 5, porque: null }))
@@ -137,14 +137,16 @@ async function simularEmitir(page: Page) {
     const fs = b.p_facturas as Fila[]
     const hechas = fs.map((f, i) => {
       const numero = `2026/1/${2750 + e.emitidas.length + i}`
-      const total = (f.lineas as Fila[]).reduce((s, l) => s + Number(l.base_cent) + Number(l.iva_cent), 0)
+      const total = (f.lineas as Fila[]).reduce((s, l) => s + Number(l.base_cent) + Number(l.iva_cent), 0) + ((f.suplidos ?? []) as Fila[]).reduce((s, x) => s + Number(x.cent), 0)
       return { cliente: f.cliente, factura: `inv-${f.cliente}`, numero, fecha: '2026-12-04', total_cent: total }
     })
     for (const h of hechas) e.emitidas.push({ cliente: h.cliente, serie: '1', invoice_id: h.factura, prueba: b.p_prueba, customer_invoice: { number_text: h.numero, issue_date: h.fecha, total: h.total_cent / 100, pdf_path: 'x.pdf' } })
     return objeto(r, { emitidas: hechas, n: hechas.length, frase: `Emitidas ${hechas.length} ${hechas.length === 1 ? 'factura' : 'facturas'} de la serie 1 de 2026-11: de la ${hechas[0].numero} a la ${hechas[hechas.length - 1].numero}.` })
   })
   await page.route(/\/rest\/v1\/rpc\/conta_venta_pdf_guardar/, (r) => { e.pedidas.push({ accion: 'pdf' }); return objeto(r, { ruta: 'x.pdf', ya_estaba: false }) })
-  await page.route(/\/storage\/v1\/object\/conta-documentos\//, (r) => objeto(r, { Key: 'conta-documentos/x.pdf' }))
+  await page.route(/\/storage\/v1\/object\/conta-documentos\//, (r) => { const b = r.request().postDataBuffer(); if (b) e.pdfs.push(b); return objeto(r, { Key: 'conta-documentos/x.pdf' }) })
+  // R23d · Las 521 de los clientes con suplidos: ninguna (salvo que la prueba de los suplidos diga otra cosa).
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_cuentas_suplido/, (r) => objeto(r, { siguiente: '52100001', clientes: [] }))
   await page.route(/\/functions\/v1\/conta-cegid-mandar/, (r) => {
     const b = (r.request().postDataJSON() ?? {}) as Fila
     if (b.accion === 'retirar') { e.pedidas.push(b); e.retirado = true; return objeto(r, { ok: true, frase: 'Retiradas de Cegid las 5 líneas de 2026-11 (629,20 €). Comprobado en Cegid: no queda ninguna.' }) }
@@ -224,3 +226,64 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     expect(errores, 'errores de la página').toEqual([])
   })
 }
+
+// ── R23d · Los suplidos: su línea sin IVA, la 521 que hay que elegir y el PDF con «Suplidos» ───────────────────────────────
+/** El texto de un PDF, por pdfjs (el mismo lector que usa Sumied). */
+async function textoDelPdf(b: Buffer): Promise<string> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(b), useSystemFonts: false }).promise
+  let t = ''
+  for (let i = 1; i <= doc.numPages; i++) t += (await (await doc.getPage(i)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join(' ') + '\n'
+  return t.replace(/\s+/g, ' ')
+}
+
+test('R23d · «Emitir las facturas» a 1366 con un suplido: su línea sin IVA, elegir su 521 y el PDF con «Suplidos»', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const s = await entrarComo(page, CUENTA_A.email)
+  const Q = await empresa(s)
+  // El trámite de la 105 (1.000,00 €) lleva 300,00 € de suplido (notaría y registro): el resto es base 578,51 + IVA 121,49.
+  await simular(page, Q, false, true)
+  await page.route(/\/rest\/v1\/conta_factura_suplido\?/, (r) => json(r, [{ cliente: 105, serie: '1', clave: 'PM8', importe: 300, frase: 'Notaría y registro', quien: 'Admin Norte', at: '2026-11-29T08:00:00Z', deshecho_at: null }]))
+  const e = await simularEmitir(page, { total: 1629.2, facturas: 5 })
+  // Dos 521 con su nombre y ninguna cuadra con el suplido: hay que elegir.
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_cuentas_suplido/, (r) => objeto(r, { siguiente: '52100001', clientes: [{ cliente: 105, nombre: 'Cliente 105', cuentas: [
+    { id: 'c76', code: '52100076', name: 'CONSTITUCION DE SOCIEDADES CLIENTE DE PRUEBA, SL', saldo_cent: 0 },
+    { id: 'c77', code: '52100077', name: 'Suplidos CLIENTE DE PRUEBA, SL', saldo_cent: 12000 }] }] }))
+  await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+  // El visto bueno de QBO, dado ya (con él antes de entrar, «Facturar el mes» abre en el paso 5): la pantalla de emitir lo lee al abrirse.
+  e.vistoBueno = true
+  await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
+
+  // La línea «Suplidos», sin IVA y fuera de la base; sin elegir su 521 no se emite, y se dice al lado del botón.
+  await expect(page.locator('[data-prueba="resumen-emitir"]')).toHaveText('5 facturas · 1.629,20 € · De la 2026/1/2750 a la 2026/1/2754', { timeout: 30_000 })
+  const sup = page.locator('[data-prueba="linea-suplido"]')
+  await expect(sup).toContainText('Suplidos · Notaría y registro')
+  await expect(sup).toContainText('300,00 € sin IVA y fuera de la base')
+  await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toContainText('tiene más de una cuenta de suplidos (521) y ninguna cuadra con su saldo')
+  await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeDisabled()
+  await sup.getByRole('combobox').selectOption('c77')
+  await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeEnabled()
+  await sup.scrollIntoViewIfNeeded()
+  await foto(page, 'emitir-suplido-1366')
+
+  // La de prueba, la 105: su suplido va con la 521 elegida, y la factura da lo cobrado al céntimo.
+  await page.locator('#r23-prueba').selectOption('105')
+  await page.getByRole('button', { name: 'Emitir solo esta para probar' }).click()
+  await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('PDF hecho de 1 de 1', { timeout: 60_000 })
+  const f = ((e.pedidas.find((x) => x.accion === 'emitir')!.p_facturas) as Fila[])[0]
+  expect(f.suplidos).toEqual([{ frase: 'Notaría y registro', cent: 30000, cuenta_id: 'c77' }])
+  expect(f.lineas).toEqual([expect.objectContaining({ base_cent: 57851, iva_cent: 12149 })])
+
+  // El PDF que se guarda con la factura: su línea «Suplidos», fuera de la base, y el total de lo cobrado.
+  expect(e.pdfs).toHaveLength(1)
+  mkdirSync(DIR, { recursive: true })
+  const texto = await textoDelPdf(e.pdfs[0])
+  expect(texto).toContain('Suplidos')
+  expect(texto).toContain('Notaría y registro')
+  expect(texto).toContain('2026/1/2750')
+  for (const x of ['578,51', '121,49', '300,00', '1.000,00']) expect(texto).toContain(x)
+})

@@ -7,7 +7,9 @@
 //     todas las facturas de la serie de una vez, con el total, el número de facturas y la primera y la última numeración;
 //   · «Emitir solo esta para probar», con un cliente: también retira primero;
 //   · «Volver a mandar a Cegid», discreto, solo mientras Sumied no haya emitido nada del mes;
-//   · lo que queda fuera, con su porqué, y lo emitido, con su número, su fecha y su PDF.
+//   · lo que queda fuera, con su porqué, y lo emitido, con su número, su fecha y su PDF;
+//   · R23d · los suplidos, en «Lo que se emite» con su 521: la del cliente, una nueva «Suplidos <cliente>» o, si no se
+//     sabe cuál, un desplegable con sus saldos; sin elegir, no se emite y se dice al lado del botón.
 // Cada botón confirma o falla en pantalla, con su contenido (regla 8). La base lo comprueba todo otra vez al emitir.
 
 import { useEffect, useMemo, useState } from 'react'
@@ -15,13 +17,13 @@ import type { Revision } from '@/modules/conta/gestoria/r22/borradores'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import { datosBorrador } from '@/modules/conta/gestoria/r22/pdf'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
-import { loteAEmitir } from './emitir'
+import { cuentaDeSuplido, loteAEmitir, type CuentaDeSuplido } from './emitir'
 import { deLaALa, puedeEmitir, type NumeracionSumied } from './numeracion'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
 import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
-import { emitirQbo, guardarPdfQbo, leerEmitidasQbo, leerMesQbo, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
+import { emitirQbo, guardarPdfQbo, leerCuentasSuplido, leerEmitidasQbo, leerMesQbo, type CuentasSuplido, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const nombreMes = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1]
@@ -50,14 +52,18 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const [fallo, setFallo] = useState<string | null>(null)
   const [prueba, setPrueba] = useState<number | ''>('')
   const [vb, setVb] = useState<VistoBueno | null | undefined>(undefined)
+  const [cs, setCs] = useState<CuentasSuplido | null>(null)
+  const [elegidas, setElegidas] = useState<ReadonlyMap<number, string>>(new Map())
+  const conSuplidos = useMemo(() => loteAEmitir(p.revision.facturas).facturas.filter((f) => f.suplidos.length).map((f) => f.cliente), [p.revision])
 
   useEffect(() => {
     let vivo = true
     // El visto bueno se lee aquí, cada vez que se abre: el que leyó «Facturar el mes» al entrar puede ser de antes de darlo.
-    Promise.all([leerNumeracionSumied(p.empresa.id), leerMesQbo(p.empresa.id, p.mes), leerEmitidasQbo(p.empresa.id, p.mes), leerVistoBueno(p.empresa.id, p.mes, p.serie)])
-      .then(([a, b, c, d]) => { if (vivo) { setN(a); setM(b); setEmitidas(c); setVb(d); setError(null) } }, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
+    Promise.all([leerNumeracionSumied(p.empresa.id), leerMesQbo(p.empresa.id, p.mes), leerEmitidasQbo(p.empresa.id, p.mes), leerVistoBueno(p.empresa.id, p.mes, p.serie),
+      leerCuentasSuplido(p.empresa.id, conSuplidos)])
+      .then(([a, b, c, d, e]) => { if (vivo) { setN(a); setM(b); setEmitidas(c); setVb(d); setCs(e); setError(null) } }, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }
-  }, [p.empresa.id, p.mes, p.serie, vuelta])
+  }, [p.empresa.id, p.mes, p.serie, vuelta, conSuplidos])
 
   const ya = useMemo(() => new Set((emitidas ?? []).filter((e) => e.serie === p.serie).map((e) => e.cliente)), [emitidas, p.serie])
   const lote = useMemo(() => {
@@ -69,12 +75,17 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   if (error) return <section className="r23-emitir" style={{ maxWidth: 900, margin: '24px auto', padding: '0 20px' }}>
     <p className="cxt-ambar" role="alert">No se puede emitir: {error}</p>
     <button type="button" className="cx-boton-sec" onClick={p.alVolver}>Volver a «Facturar el mes»</button></section>
-  if (!n || !m || !emitidas || vb === undefined) return <p style={{ padding: 24 }} role="status">Leyendo cómo está el mes…</p>
+  if (!n || !m || !emitidas || vb === undefined || !cs) return <p style={{ padding: 24 }} role="status">Leyendo cómo está el mes…</p>
 
   const numeracion = puedeEmitir(n, p.serie)
   const rango = deLaALa(n, p.serie, lote.facturas.length)
   const sinVistoBueno = !vb
-  const bloqueo = !numeracion.puede ? numeracion.porque : sinVistoBueno ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).' : null
+  // R23d · La 521 de los suplidos de cada factura: la que se sabe, la que se elija o una nueva.
+  const cuenta521 = new Map<number, CuentaDeSuplido>(lote.facturas.filter((f) => f.suplidos.length)
+    .map((f) => [f.cliente, cuentaDeSuplido(cs.porCliente.get(f.cliente) ?? [], f.suplidos.reduce((t, x) => t + x.cent, 0))]))
+  const sinElegir = lote.facturas.find((f) => cuenta521.get(f.cliente)?.tipo === 'elegir' && !elegidas.has(f.cliente))
+  const bloqueo = !numeracion.puede ? numeracion.porque : sinVistoBueno ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).'
+    : sinElegir ? `${sinElegir.nombre} tiene más de una cuenta de suplidos (521) y ninguna cuadra con su saldo: elige a cuál va su suplido, abajo en «Lo que se emite».` : null
 
   async function hacerPdfs(lista: { cliente: number; factura: string; numero: string; fecha: string }[]): Promise<number> {
     let hechos = 0
@@ -98,7 +109,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       const retirado = await retirarSiFalta()
       const facturas = soloUno == null ? lote.facturas : lote.facturas.filter((f) => f.cliente === soloUno)
       setAvance(soloUno == null ? `Emitiendo ${facturas.length} facturas…` : 'Emitiendo la factura de prueba…')
-      const r = await emitirQbo(p.empresa.id, p.mes, p.serie, facturas, soloUno == null ? lote.fuera : [], soloUno != null, p.quien)
+      const r = await emitirQbo(p.empresa.id, p.mes, p.serie, facturas, soloUno == null ? lote.fuera : [], soloUno != null, p.quien, elegidas)
       const pdfs = await hacerPdfs(r.emitidas)
       setHecho(`${retirado ? `${retirado} ` : ''}${r.frase} PDF hecho de ${pdfs} de ${r.emitidas.length}.`)
     } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) }
@@ -153,8 +164,16 @@ export function EmitirQbo(p: PropsEmitirQbo) {
           <p style={{ margin: '0 0 8px', color: '#64748b', fontSize: 13 }}>Cada línea, como sale en la factura y en su PDF: las mismas que en la revisión de QBO.</p>
           <table className="cxl-tabla" aria-label="Lo que se emite">
             <thead><tr><th>Cliente</th><th>Línea</th><th className="cxl-der">Base</th><th className="cxl-der">IVA</th></tr></thead>
-            <tbody>{lote.facturas.flatMap((f) => f.lineas.map((l, i) => (
-              <tr key={`${f.cliente}-${i}`}><td>{i === 0 ? f.nombre : ''}</td><td>{l.concepto}</td><td className="cxl-der">{euros(l.base_cent)}</td><td className="cxl-der">{euros(l.iva_cent)}</td></tr>)))}</tbody>
+            <tbody>{lote.facturas.flatMap((f) => [
+              ...f.lineas.map((l, i) => (
+                <tr key={`${f.cliente}-${i}`}><td>{i === 0 ? f.nombre : ''}</td><td>{l.concepto}</td><td className="cxl-der">{euros(l.base_cent)}</td><td className="cxl-der">{euros(l.iva_cent)}</td></tr>)),
+              ...f.suplidos.map((x, i) => (
+                <tr key={`${f.cliente}-s${i}`} data-prueba="linea-suplido"><td></td>
+                  <td><strong>Suplidos</strong> · {x.frase}<br /><span style={{ color: '#64748b', fontSize: 13 }}>{euros(x.cent)} sin IVA y fuera de la base · <CuentaSuplido
+                    c={cuenta521.get(f.cliente)!} siguiente={cs.siguiente} nombre={f.nombre} elegida={elegidas.get(f.cliente) ?? ''}
+                    alElegir={(id) => setElegidas((m) => { const n = new Map(m); if (id) n.set(f.cliente, id); else n.delete(f.cliente); return n })} /></span></td>
+                  <td className="cxl-der">—</td><td className="cxl-der">sin IVA</td></tr>)),
+            ])}</tbody>
           </table>
         </div>
       )}
@@ -194,5 +213,19 @@ export function EmitirQbo(p: PropsEmitirQbo) {
         </div>
       )}
     </section>
+  )
+}
+
+/** R23d · A qué 521 va el suplido: la que se sabe (y por qué), una nueva, o un desplegable con los saldos. */
+function CuentaSuplido(p: { c: CuentaDeSuplido; siguiente: string | null; nombre: string; elegida: string; alElegir: (id: string) => void }) {
+  if (p.c.tipo === 'esta') return <span data-prueba="cuenta-suplido">a la {p.c.cuenta.code} «{p.c.cuenta.name}» ({p.c.porque})</span>
+  if (p.c.tipo === 'abrir') return <span data-prueba="cuenta-suplido">a una cuenta nueva{p.siguiente ? `, la ${p.siguiente}` : ''} «Suplidos {p.nombre}» (no tiene ninguna 521)</span>
+  return (
+    <label data-prueba="cuenta-suplido">a la cuenta{' '}
+      <select value={p.elegida} onChange={(e) => p.alElegir(e.target.value)} aria-label={`Cuenta de los suplidos de ${p.nombre}`}>
+        <option value="">Elige la 521…</option>
+        {p.c.cuentas.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name} · saldo {euros(x.saldo_cent)}</option>)}
+      </select>
+    </label>
   )
 }

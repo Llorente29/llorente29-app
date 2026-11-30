@@ -8,7 +8,7 @@ import { jsPDF } from 'jspdf'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { facturaQboPdf, type DatosFacturaQbo } from '../../../../supabase/functions/_shared/facturaQboPdf'
-import type { FacturaAEmitir, FacturaFuera } from '@/modules/conta/gestoria/r23/emitir'
+import type { Cuenta521, FacturaAEmitir, FacturaFuera } from '@/modules/conta/gestoria/r23/emitir'
 
 type Fila = Record<string, unknown>
 
@@ -44,13 +44,27 @@ export async function leerEmitidasQbo(companyId: string, mes: string): Promise<E
 }
 
 export interface Emitidas { emitidas: { cliente: number; factura: string; numero: string; fecha: string; total_cent: number }[]; frase: string }
-export const emitirQbo = (companyId: string, mes: string, serie: string, facturas: readonly FacturaAEmitir[], fuera: readonly FacturaFuera[], prueba: boolean, quien: string | null) =>
+/**
+ * Emite un lote. `cuentas521`: la 521 elegida en pantalla para los suplidos de cada cliente (sin elegir, la decide la base:
+ * la única del cliente, la que cuadra con su saldo o una nueva «Suplidos <cliente>»).
+ */
+export const emitirQbo = (companyId: string, mes: string, serie: string, facturas: readonly FacturaAEmitir[], fuera: readonly FacturaFuera[], prueba: boolean, quien: string | null,
+  cuentas521: ReadonlyMap<number, string> = new Map()) =>
   rpc<Emitidas>('conta_qbo_emitir', {
     p_company: companyId, p_mes: mes, p_serie: serie,
-    p_facturas: facturas.map((f) => ({ cliente: f.cliente, cobros: f.cobros, lineas: f.lineas })),
+    p_facturas: facturas.map((f) => ({ cliente: f.cliente, cobros: f.cobros, lineas: f.lineas,
+      suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas521.get(f.cliente) ?? null })) })),
     p_fuera: fuera.map((f) => ({ cliente: f.cliente, total_cent: f.total_cent, porque: f.porque })),
     p_prueba: prueba, p_quien_nombre: quien,
   })
+
+/** R23d · Las 521 de cada cliente (las que llevan su nombre, con su saldo) y la siguiente libre de la 5210. */
+export interface CuentasSuplido { siguiente: string | null; porCliente: Map<number, Cuenta521[]> }
+export async function leerCuentasSuplido(companyId: string, clientes: readonly number[]): Promise<CuentasSuplido> {
+  if (!clientes.length) return { siguiente: null, porCliente: new Map() }
+  const r = await rpc<{ siguiente: string | null; clientes: { cliente: number; cuentas: Cuenta521[] }[] }>('conta_qbo_cuentas_suplido', { p_company: companyId, p_clientes: [...clientes] })
+  return { siguiente: r.siguiente ?? null, porCliente: new Map((r.clientes ?? []).map((x) => [Number(x.cliente), x.cuentas.map((c) => ({ ...c, saldo_cent: Number(c.saldo_cent) }))])) }
+}
 
 async function hex(bytes: Uint8Array): Promise<string> {
   const h = await crypto.subtle.digest('SHA-256', bytes as BufferSource)
