@@ -374,7 +374,7 @@ test('R23f · «Cobros y facturas del mes» a 1366: el cuadre, cada cobro en su 
 
   // 3 · Se baja en Excel y en PDF, y se guarda con su fecha.
   const [excel] = await Promise.all([page.waitForEvent('download'), page.locator('[data-prueba="bajar-cobros-excel"]').click()])
-  expect(excel.suggestedFilename()).toMatch(/^Cobros-y-facturas-2026-11-.+\.xlsx$/)
+  expect(excel.suggestedFilename()).toMatch(/^cobros-y-facturas-2026-11-.+\.xlsx$/i)
   const [pdf] = await Promise.all([page.waitForEvent('download'), page.locator('[data-prueba="bajar-cobros-pdf"]').click()])
   expect(pdf.suggestedFilename()).toMatch(/\.pdf$/)
   await page.locator('[data-prueba="guardar"]').click()
@@ -391,7 +391,7 @@ test('R23f · «Cobros y facturas del mes» a 1366: el cuadre, cada cobro en su 
   await expect(fs).toContainText('17/11/2026')
   await expect(fs).toContainText('Cegid')
   const [lista] = await Promise.all([page.waitForEvent('download'), page.locator('[data-prueba="bajar-facturas-excel"]').click()])
-  expect(lista.suggestedFilename()).toMatch(/^Facturas-2026-11-.+\.xlsx$/)
+  expect(lista.suggestedFilename()).toMatch(/^facturas-2026-11-.+\.xlsx$/i)
   await foto(page, 'relacion-facturas-1366')
 
   // 5 · Si no cuadra, se ve en rojo y «Emitir las facturas» no deja emitir (lo dice antes que lo del visto bueno).

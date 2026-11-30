@@ -18,10 +18,15 @@
 --       las cifras del cuadre y su frase.
 --   2 · conta_qbo_relacion_guardada (NUEVA): la relación guardada con su fecha. No se cambia ni se borra (un
 --       disparador lo impide). conta_qbo_relacion_guardar la guarda, solo si cuadra.
+--   3 · La base no se fía de la pantalla: un disparador nuevo en conta_factura_sumied_emitida (la fila que escribe
+--       conta_qbo_emitir con cada factura) para la emisión si la relación del mes no cuadra al céntimo. Se mira una vez
+--       por transacción y mes (la primera factura del lote); las demás del mismo lote no la vuelven a calcular.
+--       conta_qbo_emitir no cambia.
 --
--- Solo añade (una tabla y cuatro funciones nuevas). No cambia ninguna fila al aplicarse ni toca ninguna función de
--- antes. Nada en el camino del pedido.
+-- Solo añade (una tabla, cinco funciones y un disparador nuevos). No cambia ninguna fila al aplicarse ni toca ninguna
+-- función de antes. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261130T1600_r23f_relacion_del_mes.down.sql
+-- cambia: public.conta_factura_sumied_emitida · prueba: supabase/staging/sql/20261130_r23f_tiempo_de_emitir_prueba.sql
 
 -- 1 · Lo guardado, que no se cambia
 create table if not exists public.conta_qbo_relacion_guardada (
@@ -353,3 +358,22 @@ revoke all on function public.conta_qbo_relacion_guardar(uuid, date) from public
 grant execute on function public._conta_qbo_clave_tpv(timestamptz, numeric) to authenticated, service_role;
 grant execute on function public.conta_qbo_relacion_del_mes(uuid, date) to authenticated, service_role;
 grant execute on function public.conta_qbo_relacion_guardar(uuid, date) to authenticated;
+
+-- 4 · Sin relación cuadrada no se emite (la base, no solo la pantalla)
+create or replace function public._conta_qbo_emitir_si_cuadra() returns trigger language plpgsql security definer set search_path = public as $$
+declare v_clave text := 'conta_r23f.cuadra_' || replace(new.company_id::text, '-', '') || '_' || replace(new.mes, '-', ''); v_r jsonb;
+begin
+  if coalesce(current_setting(v_clave, true), '') = 'si' then return new; end if;
+  v_r := public.conta_qbo_relacion_del_mes(new.company_id, (new.mes || '-01')::date);
+  if not coalesce((v_r->>'cuadra')::boolean, false) then
+    raise exception 'Los cobros y las facturas de % no cuadran (%): no se emite nada. Míralo en «Cobros y facturas del mes».', new.mes, v_r->>'frase' using errcode = '23514';
+  end if;
+  perform set_config(v_clave, 'si', true);
+  return new;
+end $$;
+comment on function public._conta_qbo_emitir_si_cuadra() is
+  'R23f · Antes de apuntar una factura emitida de Sumied (conta_factura_sumied_emitida), la relación de cobros y facturas del mes tiene que cuadrar al céntimo. Se mira una vez por transacción y mes.';
+revoke all on function public._conta_qbo_emitir_si_cuadra() from public, anon, authenticated;
+drop trigger if exists conta_factura_sumied_emitida_si_cuadra on public.conta_factura_sumied_emitida;
+create trigger conta_factura_sumied_emitida_si_cuadra before insert on public.conta_factura_sumied_emitida
+  for each row execute function public._conta_qbo_emitir_si_cuadra();
