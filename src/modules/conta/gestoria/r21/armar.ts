@@ -9,6 +9,7 @@
 
 import { CONCEPTOS_CEGID, proponerConcepto, tipoNif, type NoSale, type PlanMandar, type PropuestaAtado } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { COBRADO_GC } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { SUFIJO_REPARTO } from '../../../../../supabase/functions/_shared/repartoCobro'
 import { clavesDelCobro, esCobroDeCliente, proponerFactura, type FacturaParaCruce, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
 import { euros, mesLargo, type CasoEntrada, type PiezaDiferencia, type TipoCaso } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 
@@ -128,7 +129,10 @@ export function explicarDiferencia(e: EntradaDiferencia): { despuesCent: number;
   for (const c of e.gc) {
     if (c.fecha.slice(0, 7) !== e.mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
     const t = Math.round(c.importe * 100)
-    const m = e.mandadas.get(c.gcId)
+    // R23l · Con «Repartir un cobro entre dos clientes» (R23k), lo mandado de un cobro son sus dos partes: la suya y la
+    // «:reparto» de la otra ficha. Lo cobrado por GoCardless es la suma de las dos.
+    const m0 = e.mandadas.get(c.gcId), mr = e.mandadas.get(`${c.gcId}${SUFIJO_REPARTO}`)
+    const m = m0 == null && mr == null ? undefined : (m0 ?? 0) + (mr ?? 0)
     const nombre = c.nombre ?? e.nombresGc?.get(c.gcId) ?? quienEs(c.codigoCegid, e.nombresCegid) ?? 'Un cobro de GoCardless'
     if (m != null) { if (m !== t) sinExplicar.push({ clave: c.gcId, texto: `${nombre}: lo mandado a Cegid no es lo cobrado por GoCardless`, cent: t - m }); continue }
     if (e.porMandarGc.has(c.gcId)) continue

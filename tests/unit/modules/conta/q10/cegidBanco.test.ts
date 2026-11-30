@@ -225,3 +225,14 @@ describe('R23m · un cobro, varias líneas; y el suplido recibido', () => {
     expect([c.cuadra, c.total.suplidoRecibidoCent, c.total.diferenciaCent]).toEqual([true, 100000, 0])
   })
 })
+
+describe('R23l · un cobro de GoCardless repartido entre dos clientes (R23k)', () => {
+  // Como el del 30/11: 145,20 cobrados por GoCardless, 72,60 se quedan en la 900828 y 72,60 van a la 900826 («:reparto»).
+  const gc = [{ gcId: 'PMREPARTO1', estado: 'paid_out', fecha: '2026-11-04', importe: 145.2, concepto: 'GESTORIA MENSUAL', suscripcionId: null, descripcion: null, elegido: null,
+    partyId: 'p828', nombre: 'Cliente Inventado', codigoCegid: 900828 }]
+  const mandadas = [{ clave: 'PMREPARTO1', cliente: 900828, totalCent: 7260 }, { clave: 'PMREPARTO1:reparto', cliente: 900826, totalCent: 7260 }]
+  it('el cuadre cuenta las dos partes: 0,00 € de diferencia, en total y cliente a cliente', () => {
+    const c = cuadreVias('2026-11', gc, [], mandadas)
+    expect([c.cuadra, c.total.diferenciaCent, c.total.mandadoCent, c.clientes]).toEqual([true, 0, 14520, []])
+  })
+})

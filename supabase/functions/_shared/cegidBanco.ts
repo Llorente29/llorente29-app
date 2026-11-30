@@ -235,6 +235,7 @@ export function proponerFactura(c: CobroBanco, facturas: readonly FacturaParaCru
 /** Las claves de las líneas que puede llevar un cobro del banco o con tarjeta: la suya, su recargo, sus recibos y sus líneas «:l2»…«:l9» (R23m). */
 export const clavesDelCobro = (c: Pick<CobroBanco, 'clave' | 'recibos'>): string[] =>
   [c.clave, `${c.clave}:recargo`, ...c.recibos.map((r) => r.gcId), ...Array.from({ length: 8 }, (_, i) => `${c.clave}:l${i + 2}`)]
+    .flatMap((k) => [k, `${k}:reparto`])
 
 /** Lo mandado a Cegid (conta_cegid_incidencia viva): su clave (gc_cobro_id), su cliente y lo cobrado que lleva. */
 export interface MandadaVia { clave: string; cliente: number; totalCent: number }
@@ -257,12 +258,17 @@ export function cuadreVias(mes: string, gc: readonly CobroParaMandar[], planes: 
 
   for (const c of gc) {
     if (c.fecha.slice(0, 7) !== mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
-    const t = cent(c.importe), m = viva.get(c.gcId)
+    // R23l · Un cobro repartido entre dos clientes (R23k) tiene dos líneas: la suya y la «:reparto» de la otra ficha. Lo
+    // cobrado va al cliente de la suya y cada parte mandada, al suyo: así cada uno cuadra y el total también.
+    const t = cent(c.importe), m = viva.get(c.gcId), r = viva.get(`${c.gcId}:reparto`)
     const f = via('GoCardless'); f.cobradoCent += t
     if (m) f.mandadoCent += m.totalCent
-    const n = m?.cliente ?? c.codigoCegid
-    if (n != null) { const k = cli(n); k.cobradoCent += t; if (m) k.mandadoCent += m.totalCent }
-    else sinCliente.push({ clave: c.gcId, cent: t, porque: 'Cobro de GoCardless sin cliente de Cegid.' })
+    if (r) f.mandadoCent += r.totalCent
+    const n = m?.cliente ?? r?.cliente ?? c.codigoCegid
+    if (n != null) {
+      const k = cli(n); k.cobradoCent += t; if (m) k.mandadoCent += m.totalCent
+      if (r) { k.cobradoCent -= r.totalCent; const o = cli(r.cliente); o.cobradoCent += r.totalCent; o.mandadoCent += r.totalCent }
+    } else sinCliente.push({ clave: c.gcId, cent: t, porque: 'Cobro de GoCardless sin cliente de Cegid.' })
   }
   for (const p of planes) {
     const c = p.cobro
@@ -274,8 +280,16 @@ export function cuadreVias(mes: string, gc: readonly CobroParaMandar[], planes: 
     f.cobradoCent += t; f.mandadoCent += mandado; f.pagaFacturaCent += p.pagaFacturaCent; f.noCobroCent += p.noCobroCent; f.suplidoRecibidoCent += p.suplidoRecibidoCent
     if (p.noCobroCent || p.suplidoRecibidoCent) continue
     const n = p.cliente ?? [...claves].map((k) => viva.get(k)?.cliente).find((x) => x != null) ?? null
-    if (n != null) { const k = cli(n); k.cobradoCent += t; k.mandadoCent += mandado; k.pagaFacturaCent += p.pagaFacturaCent }
-    else sinCliente.push({ clave: c.clave, cent: t - mandado - p.pagaFacturaCent, porque: p.porque || 'Sin cliente.' })
+    if (n != null) {
+      const k = cli(n); k.cobradoCent += t; k.mandadoCent += mandado; k.pagaFacturaCent += p.pagaFacturaCent
+      // R23l · Las partes repartidas a otro cliente («:reparto», R23k): lo cobrado y lo mandado de esa parte, al suyo.
+      for (const x of [...claves].filter((q) => q.endsWith(':reparto'))) {
+        const r = viva.get(x)
+        if (!r || r.cliente === n) continue
+        k.cobradoCent -= r.totalCent; k.mandadoCent -= r.totalCent
+        const o = cli(r.cliente); o.cobradoCent += r.totalCent; o.mandadoCent += r.totalCent
+      }
+    } else sinCliente.push({ clave: c.clave, cent: t - mandado - p.pagaFacturaCent, porque: p.porque || 'Sin cliente.' })
   }
   const vias = ['GoCardless', 'Banco', 'Tarjeta'].filter((v) => filas.has(v)).map((v) => filas.get(v)!)
   for (const f of vias) f.diferenciaCent = f.cobradoCent - f.mandadoCent - f.pagaFacturaCent - f.noCobroCent - f.suplidoRecibidoCent

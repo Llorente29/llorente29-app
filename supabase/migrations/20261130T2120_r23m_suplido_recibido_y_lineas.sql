@@ -32,6 +32,9 @@
 --     1/2275 y le quedan 21 €), con su total, lo pagado este mes, lo pagado antes a cuenta (lo apuntado en Sumied) y lo
 --     que le queda, para la lista de facturas de QBO.
 -- No cambia ninguna fila al aplicarse. Nada en el camino del pedido.
+-- sin hueco: el fichero no retira ningún asiento ni resumen del día al aplicarse. Solo _conta_qbo_suplido_asiento_quitar
+-- borra, cuando una persona deshace o cambia un suplido recibido, SU asiento propuesto (nunca uno validado), que no es de
+-- ningún día de ventas.
 -- Vuelta atrás: supabase/vuelta-atras/20261130T2120_r23m_suplido_recibido_y_lineas.down.sql
 
 do $previa$ begin
