@@ -4,7 +4,7 @@
 -- NÚMEROS (T11). Al aplicarse no cambia ningún dato: una columna nueva (vacía), una restricción que amplía, una guarda nueva
 -- y cuatro funciones cambiadas (misma firma). Corte fijo (W06): lo creado antes del 30/11/2026 a las 00:30 de Madrid.
 --   1. Por cuenta (regla 9): las cargas por estado, los asientos traídos (migrated) por estado y sus líneas.
---   2. Tabla entera: las líneas a cero traídas tal cual (to_regclass no vale para una columna: se mira en el catálogo): ninguna.
+--   2. Tabla entera, con el mismo corte: las líneas a cero traídas tal cual (la columna, mirada en el catálogo): ninguna.
 select clave, valor from (
   select 1 o, 'cuenta ' || r.account_id || ' · cargas · ' || r.status clave, count(*)::text valor
     from public.import_run r where r.kind = 'carga' and r.started_at < timestamptz '2026-11-30 00:30:00+01'
@@ -21,5 +21,5 @@ select clave, valor from (
   union all
   select 2, 'tabla entera · líneas a cero traídas tal cual',
          (case when not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'journal_line' and column_name = 'external_zero') then 0
-               else (xpath('/row/n/text()', query_to_xml('select count(*) n from public.journal_line where external_zero is true', false, true, '')))[1]::text::int end)::text
+               else (xpath('/row/n/text()', query_to_xml($q$select count(*) n from public.journal_line where external_zero is true and created_at < timestamptz '2026-11-30 00:30:00+01'$q$, false, true, '')))[1]::text::int end)::text
 ) t order by o, clave;
