@@ -1,0 +1,94 @@
+// src/modules/conta/gestoria/r23n/ResumenDelMes.tsx
+//
+// R23n (Julio, 30/11) · «Lo que se factura en <mes>», arriba en «Revisar las facturas»: los cuatro apartados (facturas
+// normales por serie, simplificadas de la serie S, suplidos recibidos sin factura y pagos de facturas que ya existían), cada uno
+// con su título, una frase que dice qué es, su lista y su total; y el cuadre (cobrado = 1 + 2 + 3 + 4 + pendientes). Se baja
+// en PDF y en Excel para QBO. Los datos, de la base (la relación del mes, las simplificadas y Contasimple); las cuentas, de
+// resumen.ts; el PDF, de resumenPdf.ts.
+
+import { useEffect, useMemo, useState } from 'react'
+import * as XLSX from 'xlsx'
+import { jsPDF } from 'jspdf'
+import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+import { leerRelacion } from '@/modules/conta/services/relacionService'
+import { leerContasimple, leerSimplificadas } from '@/modules/conta/services/emitirQboService'
+import { bajarBytes } from '../r22/pdf'
+import { APARTADOS, filasExcelResumen, lineasCuadre, resumenDelMes, tablasResumen, type ResumenMes } from './resumen'
+import { resumenPdf } from './resumenPdf'
+
+export interface PropsResumenDelMes { empresa: { id: string; nombre: string }; mes: string }
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+export function ResumenDelMes(p: PropsResumenDelMes) {
+  const [r, setR] = useState<ResumenMes | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [abierto, setAbierto] = useState(true)
+  const [frase, setFrase] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
+  useEffect(() => {
+    let sigue = true
+    Promise.all([leerRelacion(p.empresa.id, p.mes), leerSimplificadas(p.empresa.id, p.mes), leerContasimple(p.empresa.id, p.mes)])
+      .then(([rel, s, cs]) => { if (sigue) { setR(resumenDelMes(rel, s, cs)); setError(null) } }, (e: unknown) => { if (sigue) setError(msg(e)) })
+    return () => { sigue = false }
+  }, [p.empresa.id, p.mes])
+  const tablas = useMemo(() => (r ? tablasResumen(r) : []), [r])
+  const mes = mesLargo(p.mes).toLowerCase()
+  const cabecera = { titulo: `Lo que se factura en ${mes}`, subtitulo: `${p.empresa.nombre} · para QBO · hecho el ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }).format(new Date())}` }
+  const fichero = `Lo que se factura ${p.mes} ${p.empresa.nombre}`.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
+
+  if (error) return <p className="r21-frase" data-tono="mal" role="alert" data-prueba="resumen-error">No se ha podido leer lo que se factura en {mes}: {error}</p>
+  if (!r) return <p className="r21-frase" role="status">Leyendo lo que se factura en {mes}…</p>
+
+  const bajar = (que: 'pdf' | 'xlsx') => {
+    try {
+      if (que === 'pdf') bajarBytes(resumenPdf(jsPDF, r, cabecera), `${fichero}.pdf`)
+      else {
+        const ws = XLSX.utils.aoa_to_sheet(filasExcelResumen(r, cabecera))
+        ws['!cols'] = [{ wch: 34 }, { wch: 40 }, { wch: 30 }, { wch: 16 }, { wch: 60 }]
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lo que se factura'); XLSX.writeFile(wb, `${fichero}.xlsx`)
+      }
+      setFrase({ tono: 'bien', texto: `Bajado: ${fichero}.${que}.` })
+    } catch (e) { setFrase({ tono: 'mal', texto: msg(e) }) }
+  }
+
+  return (
+    <section className="r23n-resumen" aria-label={`Lo que se factura en ${mes}`} data-prueba="resumen-mes" data-cuadra={r.cuadre.cuadra ? 'si' : 'no'}>
+      <div className="r23n-resumen-cabeza">
+        <button type="button" className="r23n-resumen-abrir" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)}>
+          <strong>{cabecera.titulo}</strong> · cobrado {euros(r.cuadre.cobradoCent)} · diferencia {euros(r.cuadre.diferenciaCent)}</button>
+        <div className="r21-botones">
+          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-pdf" onClick={() => bajar('pdf')}>Descargar para QBO (PDF)</button>
+          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-excel" onClick={() => bajar('xlsx')}>Excel</button>
+        </div>
+      </div>
+      {abierto && (
+        <>
+          {tablas.map((t) => (
+            <div key={t.titulo} className="r23n-apartado" data-prueba="apartado">
+              <h2 className="r21-subtitulo">{t.titulo}</h2>
+              <p className="r21-nota">{t.frase}</p>
+              {t.filas.length ? (
+                <table className="r21-tabla" aria-label={t.titulo}>
+                  <thead><tr>{t.columnas.map((c) => <th key={c.titulo} className={c.cifra ? 'r21-num' : undefined}>{c.titulo}</th>)}</tr></thead>
+                  <tbody>{t.filas.map((f, i) => (
+                    <tr key={i}>{f.map((v, j) => <td key={j} className={t.columnas[j]?.cifra ? 'r21-num' : undefined}>{typeof v === 'number' ? euros(Math.round(v * 100)) : v}</td>)}</tr>))}</tbody>
+                </table>
+              ) : <p className="r21-nota">Ninguna este mes.</p>}
+              {t.total && <p className="r23n-total"><strong>Total: {t.total}</strong></p>}
+            </div>
+          ))}
+          <div className="r23n-apartado" data-prueba="resumen-cuadre">
+            <h2 className="r21-subtitulo">{APARTADOS.cuadre.titulo}</h2>
+            <p className="r21-nota">{APARTADOS.cuadre.frase}</p>
+            <div className="r21-cuadre">
+              {lineasCuadre(r).map(([t, c], i, xs) => (
+                <div key={t} className={i === xs.length - 1 ? 'r21-diferencia' : undefined} data-cuadra={i === xs.length - 1 ? (c === 0 ? 'si' : 'no') : undefined}>
+                  <span>{t}</span><span>{euros(c)}</span></div>))}
+            </div>
+          </div>
+        </>
+      )}
+      {frase && <p className="r21-frase" role="status" data-tono={frase.tono}>{frase.texto}</p>}
+    </section>
+  )
+}

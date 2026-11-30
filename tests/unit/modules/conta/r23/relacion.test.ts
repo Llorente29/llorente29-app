@@ -34,7 +34,7 @@ describe('R23f · la relación de cobros y facturas', () => {
   it('lee la forma acordada con el X36 y para si no la tiene', () => {
     const r = relacionDe(base)
     expect(r.cobradoCent).toBe(36250)
-    expect(r.facturas[2]).toEqual({ numero: '2031/1/2791', fecha: '2031-11-15', cliente: 923, nombre: null, totalCent: 4840, origen: 'cegid', estado: 'emitida', serie: '1' })
+    expect(r.facturas[2]).toEqual({ numero: '2031/1/2791', fecha: '2031-11-15', cliente: 923, nombre: null, totalCent: 4840, origen: 'cegid', estado: 'emitida', serie: '1', simplificada: false, cobro: null, nota: null })
     expect(() => relacionDe({ cobros: [] })).toThrow(/forma de siempre/)
   })
 
@@ -64,9 +64,9 @@ describe('R23f · la relación de cobros y facturas', () => {
     expect(filasCobros(r)[1]).toEqual(['10/11/2031', 'Transferencia al banco', 'Cliente 922', 60, 'Paga una factura que ya existía', 'Paga la 2031/1/2790, que ya existía'])
     expect(filasCobros(r)).toHaveLength(4)
     expect(filasFacturas(r)).toEqual([
-      ['Por emitir', '—', 'Cliente Inventado Uno (921)', 121, 'Sumied'],
-      ['2031/1/2800', '01/12/2031', 'Cliente 159', 60.5, 'Sumied'],
-      ['2031/1/2791', '15/11/2031', 'Cliente 923', 48.4, 'Cegid'],
+      ['Por emitir', '—', 'Cliente Inventado Uno (921)', 121, 'Sumied', '', ''],
+      ['2031/1/2800', '01/12/2031', 'Cliente 159', 60.5, 'Sumied', '', ''],
+      ['2031/1/2791', '15/11/2031', 'Cliente 923', 48.4, 'Cegid', '', ''],
     ])
     expect(resumenFacturas(r)).toEqual({ sumied: 1, sumiedCent: 6050, porEmitir: 1, porEmitirCent: 12100, cegid: 1, cegidCent: 4840 })
   })
@@ -95,6 +95,14 @@ describe('R23m · el suplido recibido y los pagos a cuenta en la relación', () 
     expect(filtrarCobros(r.cobros, 'suplido_recibido').map((c) => c.clave)).toEqual(['tpv:9'])
   })
   it('un pago a cuenta sale en la lista de facturas para QBO: la factura, lo pagado este mes y lo que le queda', () => {
-    expect(filasPagosACuenta(relacionDe(conSuplido))).toEqual([['2031/1/2275', '—', 'Cliente 931', 121, 'Pago a cuenta: este mes 100,00 € · le quedan 21,00 €']])
+    expect(filasPagosACuenta(relacionDe(conSuplido))).toEqual([['2031/1/2275', '—', 'Cliente 931', 121, 'Pago a cuenta: este mes 100,00 € · le quedan 21,00 €', '', '']])
+  })
+  it('R23n · una simplificada sale en la lista de facturas con su cobro y su nota; un pago a cuenta de antes sin comprobar no dice lo que le queda', () => {
+    const r = relacionDe({ ...base, facturas: [{ numero: null, fecha: null, cliente: null, nombre: 'Factura simplificada (sin destinatario)', total_cent: 9680, origen: 'sumied', estado: 'por_emitir',
+      serie: 'S', simplificada: true, cobro: { fecha: '2031-11-16', via: 'Tarjeta', cent: 9680 }, nota: 'Pagó con tarjeta; no da su NIF.' }],
+      pagos_a_cuenta: [{ factura: '2031/1/2600', cliente: 931, total_cent: 20000, pagado_mes_cent: 5000, pagado_antes_cent: 0, queda_cent: null, antes_conocido: false,
+        antes_nota: 'Pagos anteriores al 01/11/2031: no están en Sumied.' }] })
+    expect(filasFacturas(r)).toEqual([['Por emitir (serie S)', '—', 'Factura simplificada (sin destinatario)', 96.8, 'Sumied', 'Tarjeta · 16/11/2031 · 96,80 €', 'Pagó con tarjeta; no da su NIF.']])
+    expect(filasPagosACuenta(r)[0][4]).toBe('Pago a cuenta: este mes 50,00 € · Pagos anteriores al 01/11/2031: no están en Sumied.')
   })
 })

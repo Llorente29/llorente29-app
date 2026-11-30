@@ -14,7 +14,14 @@ export type QueParte = 'nueva' | 'existente' | 'pendiente' | 'suplido_recibido'
 export interface ParteCobro { que: QueParte; cent: number; factura: string | null; porque: string; propuesta: string | null
   /** R23m · Un suplido recibido: su 555 y a nombre de quién. */
   cuenta?: string | null
-  titular?: string | null }
+  titular?: string | null
+  /** R23n · Un suplido recibido: su asiento (propuesto o validado). */
+  asiento?: AsientoBreve | null
+  /** R23n · En una factura simplificada (serie S). */
+  simplificada?: boolean
+  serie?: string | null }
+/** R23n · Un asiento, en breve: su estado, su número (si lo tiene), su día y su importe. */
+export interface AsientoBreve { id: string; estado: string; numero: number | null; fecha: string | null; cent: number }
 export type Donde = 'nueva' | 'existente' | 'pendiente' | 'suplido_recibido' | 'varias' | 'no_cuadra' | 'fuera'
 export interface CobroRelacion {
   clave: string
@@ -43,9 +50,20 @@ export interface FacturaRelacion {
   origen: 'sumied' | 'cegid'
   estado: 'emitida' | 'prueba' | 'por_emitir'
   serie: string | null
+  /** R23n · Una factura simplificada (serie S, sin destinatario): su cobro y la nota interna de QBO (no sale en la factura). */
+  simplificada?: boolean
+  cobro?: { fecha: string; via: string; cent: number } | null
+  nota?: string | null
 }
 /** R23m · Una factura que ya existía y se paga en parte este mes: su total, lo pagado este mes, lo de antes y lo que le queda. */
-export interface PagoACuenta { factura: string; cliente: number | null; nombre: string | null; totalCent: number | null; pagadoMesCent: number; pagadoAntesCent: number; quedaCent: number | null }
+export interface PagoACuenta { factura: string; cliente: number | null; nombre: string | null; totalCent: number | null; pagadoMesCent: number; pagadoAntesCent: number; quedaCent: number | null
+  /**
+   * R23n · Si se sabe lo pagado antes: de una factura de antes del banco en Sumied, solo si QBO lo comprobó (con su nota). Si
+   * no, `quedaCent` es null y `antesNota` lo dice («Pagos anteriores al 01/11/2026: no están en Sumied.»).
+   */
+  antesConocido: boolean
+  antesNota: string | null
+  fechaFactura: string | null }
 export interface Relacion {
   mes: string
   cobradoCent: number
@@ -70,6 +88,12 @@ type Fila = Record<string, unknown>
 const num = (v: unknown) => Number(v ?? 0)
 const txt = (v: unknown) => (v == null || v === '' ? null : String(v))
 
+const asientoDe = (x: unknown): AsientoBreve | null => {
+  if (!x || typeof x !== 'object') return null
+  const a = x as Fila
+  return { id: String(a.id ?? ''), estado: String(a.estado ?? ''), numero: a.numero == null ? null : num(a.numero), fecha: txt(a.fecha)?.slice(0, 10) ?? null, cent: num(a.cent) }
+}
+
 /** Lo que devuelve la base, con sus nombres. Lanza si no tiene la forma acordada con el X36. */
 export function relacionDe(x: unknown): Relacion {
   const r = (x ?? {}) as Fila
@@ -83,17 +107,20 @@ export function relacionDe(x: unknown): Relacion {
       importeCent: num(c.importe_cent), nuevaCent: num(c.nueva_cent), existenteCent: num(c.existente_cent), pendienteCent: num(c.pendiente_cent), suplidoRecibidoCent: num(c.suplido_recibido_cent), diferenciaCent: num(c.diferencia_cent),
       donde: String(c.donde ?? 'pendiente') as Donde,
       partes: ((c.partes ?? []) as Fila[]).map((p) => ({ que: String(p.que) as QueParte, cent: num(p.cent), factura: txt(p.factura), porque: String(p.porque ?? ''), propuesta: txt(p.propuesta),
-        cuenta: txt(p.cuenta), titular: txt(p.titular) })),
+        cuenta: txt(p.cuenta), titular: txt(p.titular), asiento: asientoDe(p.asiento), simplificada: p.simplificada === true, serie: txt(p.serie) })),
     })),
     fuera: ((r.fuera ?? []) as Fila[]).map((f) => ({ clave: String(f.clave), fecha: String(f.fecha ?? '').slice(0, 10), via: String(f.via ?? ''), importeCent: num(f.importe_cent), porque: String(f.porque ?? '') })),
     facturas: (r.facturas as Fila[]).map((f) => ({
       numero: txt(f.numero), fecha: txt(f.fecha)?.slice(0, 10) ?? null, cliente: f.cliente == null ? null : num(f.cliente), nombre: txt(f.nombre), totalCent: num(f.total_cent),
       origen: f.origen === 'cegid' ? 'cegid' : 'sumied', estado: f.estado === 'por_emitir' ? 'por_emitir' : f.estado === 'prueba' ? 'prueba' : 'emitida', serie: txt(f.serie),
+      simplificada: f.simplificada === true, nota: txt(f.nota),
+      cobro: f.cobro && typeof f.cobro === 'object' ? { fecha: String((f.cobro as Fila).fecha ?? '').slice(0, 10), via: String((f.cobro as Fila).via ?? ''), cent: num((f.cobro as Fila).cent) } : null,
     })),
     pagosACuenta: ((r.pagos_a_cuenta ?? []) as Fila[]).map((x) => ({
       factura: String(x.factura ?? ''), cliente: x.cliente == null ? null : num(x.cliente), nombre: txt(x.nombre),
       totalCent: x.total_cent == null ? null : num(x.total_cent), pagadoMesCent: num(x.pagado_mes_cent), pagadoAntesCent: num(x.pagado_antes_cent),
-      quedaCent: x.queda_cent == null ? null : num(x.queda_cent) })),
+      quedaCent: x.queda_cent == null ? null : num(x.queda_cent), antesConocido: x.antes_conocido !== false, antesNota: txt(x.antes_nota),
+      fechaFactura: txt(x.fecha_factura)?.slice(0, 10) ?? null })),
     frase: String(r.frase ?? ''),
     leidoAt: txt(r.leido_at),
   }
@@ -109,6 +136,7 @@ export function lineaCuadre(r: Relacion): string {
 
 /** Una parte de un cobro, en palabras. */
 export function parteEnPalabras(p: ParteCobro): string {
+  if (p.que === 'nueva' && p.simplificada) return p.factura ? `En la factura simplificada ${p.factura}` : 'En una factura simplificada (serie S, sin destinatario), por emitir'
   if (p.que === 'nueva') return p.factura ? `En la factura ${p.factura}` : 'En su factura de este mes (aún sin número: se pone al emitir)'
   if (p.que === 'existente') return p.factura ? `Paga la ${p.factura}, que ya existía` : `Paga una factura que ya existía. ${p.porque}`
   if (p.que === 'suplido_recibido') return `Suplido recibido: a la ${p.cuenta ?? '555'}${p.titular ? ` de ${p.titular}` : ''} (no se factura hasta que acabe el trámite)`
@@ -158,21 +186,30 @@ export function filasCobros(r: Relacion): (string | number)[][] {
     dondeEnPalabras(c)])
 }
 
-/** Las facturas del mes, para QBO: número, fecha, cliente, total y quién la hizo. */
-export const COLUMNAS_FACTURAS = ['Número', 'Fecha', 'Cliente', 'Total', 'Hecha en'] as const
+/** R23n · El cobro de una simplificada, en palabras: «Tarjeta · 16/11/2026 · 96,80 €». */
+export const cobroEnPalabras = (c: { fecha: string; via: string; cent: number } | null | undefined) => (c ? `${viaEnPalabras(c.via)} · ${fechaCorta(c.fecha)} · ${euros(c.cent)}` : '')
+
+/**
+ * Las facturas del mes, para QBO: número, fecha, cliente, total y quién la hizo. R23n · Y, de una simplificada, su cobro y la
+ * nota interna de QBO (lo que se sabe de quién pagó: no sale en la factura).
+ */
+export const COLUMNAS_FACTURAS = ['Número', 'Fecha', 'Cliente', 'Total', 'Hecha en', 'Cobro', 'Nota interna (no sale en la factura)'] as const
 export function filasFacturas(r: Relacion): (string | number)[][] {
-  return r.facturas.map((f) => [f.numero ?? 'Por emitir', f.estado === 'por_emitir' ? '—' : fechaCorta(f.fecha), cliente(f.nombre, f.cliente), f.totalCent / 100,
-    f.origen === 'cegid' ? 'Cegid' : f.estado === 'prueba' ? 'Sumied (prueba)' : 'Sumied'])
+  return r.facturas.map((f) => [f.numero ?? (f.simplificada ? 'Por emitir (serie S)' : 'Por emitir'), f.estado === 'por_emitir' ? '—' : fechaCorta(f.fecha), cliente(f.nombre, f.cliente), f.totalCent / 100,
+    f.origen === 'cegid' ? 'Cegid' : f.estado === 'prueba' ? 'Sumied (prueba)' : 'Sumied', f.simplificada ? cobroEnPalabras(f.cobro) : '', f.simplificada ? f.nota ?? '' : ''])
 }
 
 /** R23m · Un pago a cuenta, en palabras: «Pagado este mes 100,00 € · le quedan 21,00 €». */
 export function pagoACuentaEnPalabras(x: PagoACuenta): string {
+  // R23n · Sin saber lo pagado antes del banco en Sumied, no se dice lo que le queda (ni se enseña deuda): se dice por qué.
+  if (!x.antesConocido) return `Pago a cuenta: este mes ${euros(x.pagadoMesCent)} · ${x.antesNota ?? 'los pagos de antes no están en Sumied'}`
   return `Pago a cuenta: este mes ${euros(x.pagadoMesCent)}${x.pagadoAntesCent ? ` · antes ${euros(x.pagadoAntesCent)}` : ''}`
     + (x.quedaCent == null ? ' · no se sabe su total' : x.quedaCent > 0 ? ` · le quedan ${euros(x.quedaCent)}` : ' · ya está pagada entera')
+    + (x.antesNota ? ` (${x.antesNota})` : '')
 }
 /** Las filas de los pagos a cuenta, detrás de las facturas del mes en el Excel y el PDF para QBO. */
 export function filasPagosACuenta(r: Relacion): (string | number)[][] {
-  return r.pagosACuenta.map((x) => [x.factura, '—', cliente(x.nombre, x.cliente), (x.totalCent ?? 0) / 100, pagoACuentaEnPalabras(x)])
+  return r.pagosACuenta.map((x) => [x.factura, '—', cliente(x.nombre, x.cliente), (x.totalCent ?? 0) / 100, pagoACuentaEnPalabras(x), '', ''])
 }
 
 /** Cuántas facturas y cuánto, de Sumied (emitidas y por emitir) y de Cegid. */

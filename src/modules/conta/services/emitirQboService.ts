@@ -10,6 +10,7 @@ import { rpc, tabla } from '@/modules/conta/services/bd'
 import { facturaQboPdf, type DatosFacturaQbo } from '../../../../supabase/functions/_shared/facturaQboPdf'
 import type { Cuenta521, FacturaAEmitir, FacturaFuera } from '@/modules/conta/gestoria/r23/emitir'
 import { avanceDeLaBase, emitidaDeLaBase, type AvanceEmision, type EmitidaGuardada, type FacturaParaPedir } from '@/modules/conta/gestoria/r23/lote'
+import { simplificadasDeLaBase, type SimplificadasMes } from '@/modules/conta/gestoria/r23n/simplificadas'
 
 type Fila = Record<string, unknown>
 
@@ -126,3 +127,18 @@ export const seguirEmision = async (companyId: string, mes: string): Promise<Ava
 /** Las facturas emitidas del mes con todo lo que las pinta, de lo guardado (para su PDF). */
 export const leerEmitidasGuardadas = async (companyId: string, mes: string): Promise<EmitidaGuardada[]> =>
   ((await rpc<Fila[]>('conta_qbo_pdf_de_emitidas', { p_company: companyId, p_mes: mes })) ?? []).map(emitidaDeLaBase)
+
+// ── R23n · Las facturas simplificadas (serie S, sin destinatario) ─────────────────────────────────────────────────────
+
+/** Las simplificadas del mes: cada cobro con su texto, su nota interna y, si está emitida, su número y lo que pinta su PDF. */
+export const leerSimplificadas = async (companyId: string, mes: string): Promise<SimplificadasMes> =>
+  simplificadasDeLaBase(await rpc<Fila>('conta_qbo_simplificadas_del_mes', { p_company: companyId, p_mes: mes }))
+
+/**
+ * Emite de una vez (todo o nada) las simplificadas por emitir del mes: las que se ven en pantalla (la base comprueba que son
+ * exactamente las que quedan). Devuelve la frase de la base o lanza.
+ */
+export async function emitirSimplificadas(companyId: string, mes: string, claves: readonly string[], quien: string | null): Promise<string> {
+  const r = await rpc<Fila>('conta_qbo_simplificadas_emitir', { p_company: companyId, p_mes: mes, p_claves: [...claves], p_quien_nombre: quien })
+  return String(r?.frase ?? 'Emitidas.')
+}

@@ -87,6 +87,8 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
     partes: pagaDe.get(String(x.clave)) ?? null,
     lineas: lineas.get(String(x.clave)) ?? null,
     cuenta: x.cuenta_id ? cuentasSuplido.get(String(x.cuenta_id)) ?? null : null, titular: txt(x.titular),
+    // R23n · La nota interna de una factura simplificada (sin la columna, antes de su tanda, ninguna).
+    nota: txt(x.nota),
   } as DecisionBanco]));
 
   const cobros: CobroBanco[] = bc.map((x) => {

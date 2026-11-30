@@ -26,7 +26,7 @@
 //     «Repartir entre dos clientes»: a quién va la otra parte y cuánto (propone la mitad), con lo que se queda y lo que se
 //     va antes de confirmar. Lo hace conta-cegid-mandar (cambiar.ts); aquí solo se pide y se dice lo que contestó.
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
@@ -85,6 +85,8 @@ export interface PropsRevisarFacturas {
   alCambiarCliente?: (f: Borrador, a: number) => Promise<string>
   /** R23k · «Repartir entre dos clientes» una línea: `cent` van al cliente `a`. Devuelve la frase; si falla, lanza. */
   alRepartir?: (f: Borrador, clave: string, a: number, cent: number) => Promise<string>
+  /** R23n · «Lo que se factura en <mes>»: los cuatro apartados y el cuadre, arriba (con su PDF y su Excel para QBO). */
+  resumen?: ReactNode
 }
 
 const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES')} ${x === 1 ? uno : varios}`
@@ -191,6 +193,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
           </div>
         )}
       </div>
+      {p.resumen}
       <p className="r21-intro">Así quedarán las facturas cuando Sumied las emita. Si una línea está mal, pulsa «Corregir» a su lado: la factura cambia al momento. Lo que hay que mirar va en ámbar, en el panel de al lado: no sale en la factura del cliente.</p>
 
       <div className="r22-barra" data-prueba="barra">

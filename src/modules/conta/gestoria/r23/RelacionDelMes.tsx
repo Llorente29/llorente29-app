@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 import { guardarRelacion, leerRelacion, leerUltimaGuardada } from '@/modules/conta/services/relacionService'
-import { COLUMNAS_COBROS, COLUMNAS_FACTURAS, cuantos, dondeEnPalabras, fechaCorta, FILTROS, filasCobros, filasFacturas, filasPagosACuenta, filtrarCobros, lineaCuadre, resumenFacturas,
+import { cobroEnPalabras, COLUMNAS_COBROS, COLUMNAS_FACTURAS, cuantos, dondeEnPalabras, fechaCorta, FILTROS, filasCobros, filasFacturas, filasPagosACuenta, filtrarCobros, lineaCuadre, resumenFacturas,
   viaEnPalabras, type FiltroCobros, type Relacion } from './relacion'
 
 export interface PropsRelacionDelMes { empresa: { id: string; nombre: string }; mes: string; alVolver: () => void }
@@ -58,7 +58,8 @@ export function RelacionDelMes(p: PropsRelacionDelMes) {
       nombre: nombreFichero(esCobros ? 'Cobros y facturas' : 'Facturas'),
       titulo: esCobros ? `Cobros y facturas de ${mes}` : `Las facturas de ${mes}`,
       subtitulo: `${p.empresa.nombre} · leído el ${r.leidoAt ? fechaHora(r.leidoAt) : '—'}`,
-      columnas: (esCobros ? COLUMNAS_COBROS : COLUMNAS_FACTURAS).map((t) => ({ titulo: t, cifra: t === 'Importe' || t === 'Total', peso: t === 'Factura' ? 4 : t === 'Cliente' ? 3 : t === 'Dónde está' ? 2 : 1 })),
+      columnas: (esCobros ? COLUMNAS_COBROS : COLUMNAS_FACTURAS).map((t) => ({ titulo: t, cifra: t === 'Importe' || t === 'Total',
+        peso: t === 'Factura' || t.startsWith('Nota') ? 4 : t === 'Cliente' || t === 'Cobro' ? 3 : t === 'Dónde está' ? 2 : 1 })),
       filas: esCobros ? filasCobros(r) : [...filasFacturas(r), ...filasPagosACuenta(r)],
       pie: esCobros ? lineaCuadre(r) : `${r.facturas.length} facturas · ${euros(r.totalFacturasCent)}${r.pagosACuenta.length ? ` · y ${r.pagosACuenta.length} ${r.pagosACuenta.length === 1 ? 'pago a cuenta' : 'pagos a cuenta'} de facturas de antes (al final, sin sumar)` : ''}`,
     })
@@ -144,7 +145,9 @@ export function RelacionDelMes(p: PropsRelacionDelMes) {
               <tbody>{r.facturas.map((f, i) => (
                 <tr key={`${f.origen}-${f.numero ?? `${f.serie}-${f.cliente}`}-${i}`} data-prueba="factura" data-estado={f.estado}>
                   <td>{f.numero ?? <span className="r23r-gris">Por emitir</span>}</td><td>{f.estado === 'por_emitir' ? '—' : fechaCorta(f.fecha)}</td>
-                  <td>{f.nombre ?? (f.cliente != null ? `Cliente ${f.cliente}` : '—')}</td><td className="r21-num">{euros(f.totalCent)}</td>
+                  <td>{f.nombre ?? (f.cliente != null ? `Cliente ${f.cliente}` : '—')}
+                    {f.simplificada && <span className="r23r-gris" data-prueba="simplificada-cobro"><br />Cobro: {cobroEnPalabras(f.cobro)}{f.nota ? <> · Nota interna (no sale en la factura): {f.nota}</> : null}</span>}</td>
+                  <td className="r21-num">{euros(f.totalCent)}</td>
                   <td>{f.origen === 'cegid' ? 'Cegid' : f.estado === 'prueba' ? 'Sumied (prueba)' : 'Sumied'}</td>
                 </tr>))}</tbody>
             </table>
@@ -159,7 +162,8 @@ export function RelacionDelMes(p: PropsRelacionDelMes) {
                   <tr key={x.factura} data-prueba="pago-a-cuenta">
                     <td>{x.factura}</td><td>{x.nombre ?? (x.cliente != null ? `Cliente ${x.cliente}` : '—')}</td>
                     <td className="r21-num">{x.totalCent == null ? '—' : euros(x.totalCent)}</td><td className="r21-num">{euros(x.pagadoMesCent)}</td>
-                    <td className="r21-num">{x.pagadoAntesCent ? euros(x.pagadoAntesCent) : '—'}</td><td className="r21-num"><strong>{x.quedaCent == null ? '—' : euros(x.quedaCent)}</strong></td>
+                    <td className="r21-num">{x.antesConocido ? (x.pagadoAntesCent ? euros(x.pagadoAntesCent) : '0,00 €') : '—'}{x.antesNota && <><br /><span className="r23r-gris" data-prueba="antes-nota">{x.antesNota}</span></>}</td>
+                    <td className="r21-num"><strong>{x.quedaCent == null ? '—' : euros(x.quedaCent)}</strong></td>
                   </tr>))}</tbody>
               </table>
             </div>

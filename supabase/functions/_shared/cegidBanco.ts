@@ -319,7 +319,7 @@ export function cuadreVias(mes: string, gc: readonly CobroParaMandar[], planes: 
     // un cobro con su línea corregida y su decisión diciendo lo mismo cuenta una vez.
     let resto = t - (f.mandadoCent - antes.mandadoCent) - (f.pagaFacturaCent - antes.pagaFacturaCent) - (f.noCobroCent - antes.noCobroCent) - (f.suplidoRecibidoCent - antes.suplidoRecibidoCent)
     const tomar = (x: number) => { const y = Math.max(0, Math.min(x, resto)); resto -= y; return y }
-    f.noCobroCent += tomar(p.noCobroCent); f.suplidoRecibidoCent += tomar(p.suplidoRecibidoCent); f.simplificadaCent += tomar(p.simplificadaCent)
+    f.noCobroCent += tomar(p.noCobroCent ?? 0); f.suplidoRecibidoCent += tomar(p.suplidoRecibidoCent ?? 0); f.simplificadaCent += tomar(p.simplificadaCent ?? 0)
     if (p.noCobroCent || p.suplidoRecibidoCent || p.simplificadaCent) continue
     const n = p.cliente ?? lineas.map(([, m]) => m.cliente).find((x) => x != null) ?? null
     if (n != null) {

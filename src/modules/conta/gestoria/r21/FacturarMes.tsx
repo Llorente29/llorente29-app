@@ -44,7 +44,7 @@ export interface PropsFacturarMes {
   ocupado: string | null
   frases: Readonly<Record<string, Frase>>
   conceptos: readonly { codigo: string; nombre: string }[]
-  alAccion: (clave: string, accion: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string }) => void
+  alAccion: (clave: string, accion: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string }) => void
   /** R23m · Las 555 de la empresa y la siguiente libre, para «Es un suplido recibido». */
   cuentas555?: { cuentas: readonly Cuenta555[]; siguiente: string | null } | null
   alDeshacer: (clave: string) => void
@@ -96,6 +96,8 @@ export function FacturarMes(p: PropsFacturarMes) {
   const [escribiendo, setEscribiendo] = useState<Set<string>>(new Set())
   // R23m · «Es un suplido recibido»: a nombre de quién y a qué 555, por caso.
   const [suplido, setSuplido] = useState<Record<string, { titular: string; cuenta: string }>>({})
+  // R23n · «Factura simplificada»: el texto de su línea (sale en la factura) y la nota interna (no sale), por caso.
+  const [simpl, setSimpl] = useState<Record<string, { texto: string; nota: string }>>({})
   // R21d · «Empezar desde el paso 1»: recorrer los pasos ya hechos, uno a uno, con sus cifras de verdad, hasta el paso en
   // el que está el mes. No deshace nada: lo hecho sigue hecho, y el paso de no retorno (generar en Cegid) no se repasa.
   const [repaso, setRepaso] = useState<number | null>(null)
@@ -149,6 +151,19 @@ export function FacturarMes(p: PropsFacturarMes) {
               ocupado={ocupado} alCambiar={(x) => setSuplido((m) => ({ ...m, [c.clave]: { ...m[c.clave], ...x } }))} />
           </div>
         )}
+        {abierto && simpl[c.clave] && (
+          <div className="r21-elegir r23n-simplificada" data-prueba="elegir-simplificada">
+            <label className="r22-suplido-campo">Qué se cobró (sale en la factura)
+              <input type="text" data-prueba="simplificada-texto" maxLength={250} value={simpl[c.clave].texto} disabled={ocupado} placeholder="Por ejemplo: Cita online, consultas"
+                onChange={(e) => setSimpl((m) => ({ ...m, [c.clave]: { ...m[c.clave], texto: e.target.value } }))} />
+            </label>
+            <label className="r22-suplido-campo">Nota interna: quién pagó y por qué va sin destinatario (no sale en la factura)
+              <input type="text" data-prueba="simplificada-nota" maxLength={300} value={simpl[c.clave].nota} disabled={ocupado} placeholder="Por ejemplo: pagó con tarjeta el 16/11; no da su NIF"
+                onChange={(e) => setSimpl((m) => ({ ...m, [c.clave]: { ...m[c.clave], nota: e.target.value } }))} />
+            </label>
+            <p className="r22-suplido-ayuda">Factura simplificada de la serie S, sin destinatario (hasta 400 €). La emite Sumied en «Emitir las facturas»; no va a Cegid.</p>
+          </div>
+        )}
         {abierto && (
           <div className="r21-acciones">
             {c.acciones.filter((a) => !(c.estado === 'pendiente' && a.efecto.que === 'dejar')).map((a) => (
@@ -160,10 +175,16 @@ export function FacturarMes(p: PropsFacturarMes) {
                     p.alAccion(c.clave, a, { titular: s.titular, cuenta: cuentaElegida(p.cuentas555?.cuentas ?? null, s.titular, s.cuenta) ?? undefined })
                     return
                   }
+                  if (a.efecto.que === 'simplificada') {
+                    const x = simpl[c.clave]
+                    if (!x) { setSimpl((m) => ({ ...m, [c.clave]: { texto: '', nota: '' } })); return }
+                    p.alAccion(c.clave, a, { texto: x.texto, nota: x.nota })
+                    return
+                  }
                   const aManoEs = ['atar_a_mano', 'facturar_a_mano', 'concepto_a_mano'].includes(a.efecto.que)
                   if (aManoEs && !escribiendo.has(c.clave)) { setEscribiendo((x) => new Set(x).add(c.clave)); return }
                   p.alAccion(c.clave, a, { concepto: escrito.concepto || undefined, cliente: escrito.cliente ? Number(escrito.cliente) : undefined })
-                }}>{a.efecto.que === 'suplido_recibido' && suplido[c.clave] ? 'Guardar: es un suplido recibido' : a.texto}</button>
+                }}>{a.efecto.que === 'suplido_recibido' && suplido[c.clave] ? 'Guardar: es un suplido recibido' : a.efecto.que === 'simplificada' && simpl[c.clave] ? 'Guardar: factura simplificada' : a.texto}</button>
             ))}
           </div>
         )}
@@ -230,6 +251,7 @@ export function FacturarMes(p: PropsFacturarMes) {
           <div><span>{p.mandar.cobros > 0 ? '− Se manda a Cegid' : '− Mandado a Cegid'}</span><span>{euros(p.cuadre.mandadoCent)}</span></div>
           <div><span>− Paga facturas que ya existían</span><span>{euros(p.cuadre.pagaFacturasCent)}</span></div>
           {p.cuadre.suplidoRecibidoCent > 0 && <div data-prueba="cuadre-suplido"><span>− Suplidos recibidos (a la 555, sin factura hasta que acabe el trámite)</span><span>{euros(p.cuadre.suplidoRecibidoCent)}</span></div>}
+          {p.cuadre.simplificadaCent > 0 && <div data-prueba="cuadre-simplificadas"><span>− Facturas simplificadas (serie S, sin destinatario: las emite Sumied, no van a Cegid)</span><span>{euros(p.cuadre.simplificadaCent)}</span></div>}
           {p.cuadre.despuesCent !== 0 && <div data-prueba="despues"><span>− Contasimple (serie 3): se manda después de generar la serie 1</span><span>{euros(p.cuadre.despuesCent)}</span></div>}
           <div><span>− Pendientes: fuera de esta factura hasta resolverlos{sinAbonoCent > 0 ? ` (los otros ${euros(sinAbonoCent)} de «Pendientes» son pagos con tarjeta que el banco aún no ha abonado: todavía no son cobrado)` : ''}</span><span>{euros(p.cuadre.pendientesCent)}</span></div>
           <div className="r21-diferencia" data-cuadra={p.cuadre.cuadra ? 'si' : 'no'} data-prueba="diferencia"><span>Diferencia</span><span>{euros(p.cuadre.diferenciaCent)}</span></div>
