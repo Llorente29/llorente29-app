@@ -46,6 +46,11 @@ export interface DatosFacturaQbo {
   numero: string | null
   /** AAAA-MM-DD, o null en un borrador: «Se pone al emitir». */
   fecha: string | null
+  /**
+   * R23g · «Periodo del servicio: octubre 2026», debajo de la fecha (art. 6.1.j del Reglamento de facturación: la factura
+   * se expide en un mes por un servicio de otro). Los meses de sus líneas; sin ninguno, no se pinta.
+   */
+  periodo?: string | null
   cliente: { nombre: string; nif: string | null; direccion: string[]; codigo: number | null }
   filas: FilaQbo[]
   /** «Domiciliación bancaria SEPA» con «IBAN ES•• … ••34»; «Transferencia bancaria»; «Tarjeta». */
@@ -84,6 +89,21 @@ export const MAX_TRABAJADORES_EN_LINEA = 10
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 /** «2026-10» → «octubre 2026». */
 export const mesDeLinea = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`
+/**
+ * R23g · El periodo del servicio de una factura: los meses de sus filas, en el orden en que salen, sin repetir («octubre 2026»,
+ * «septiembre y octubre 2026», «diciembre 2025 y enero 2026»). Una fila sin mes es del mes del servicio de la factura
+ * (`delServicio`, «octubre 2026»). Sin ninguno, null.
+ */
+export function periodoDelServicio(filas: readonly { mes: string | null }[], delServicio: string | null): string | null {
+  const meses: string[] = []
+  for (const f of filas) { const m = (f.mes ?? delServicio)?.trim(); if (m && !meses.includes(m)) meses.push(m) }
+  if (!meses.length) return null
+  const anio = (m: string) => m.split(' ').at(-1) ?? ''
+  const mismoAnio = meses.every((m) => anio(m) === anio(meses[0]))
+  const partes = mismoAnio ? meses.map((m, i) => (i === meses.length - 1 ? m : m.replace(/\s+\d{4}$/, ''))) : meses
+  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`
+}
+export const fraseDelPeriodo = (periodo: string) => `Periodo del servicio: ${periodo}`
 /** AAAA-MM-DD → dd/mm/aaaa. */
 export const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 export const eurQbo = (cent: number) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(cent / 100)} €`
@@ -200,6 +220,7 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   texto(QBO_PDF.factura, DER, yd, 'InterBold', 26, VERDE, { derecha: true, espacio: -0.5 }); yd += 26 * LH + 2
   texto(`Nº ${d.numero ?? QBO_PDF.sinNumero}`, DER, yd, 'InterSemi', 13, TINTA, { derecha: true }); yd += 13 * LH + 2
   texto(`Fecha: ${d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}`, DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH
+  if (d.periodo) { texto(fraseDelPeriodo(d.periodo), DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH }
   y += Math.max(d.emisor.logo ? 128 : 0, yd - y) + HUECO
 
   // ── El emisor y el cliente, lado a lado ─────────────────────────────────────────────────────────────────────

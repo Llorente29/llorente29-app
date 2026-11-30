@@ -5,7 +5,7 @@
 // sesión del administrador de la cuenta A. La empresa se ve como una gestoría y lo que leen y escriben la base y Cegid se
 // simula (page.route): no se enciende nada de verdad ni se lee Cegid. Todo inventado (T11).
 //   1. Apagado: lo dice, con la tabla de las series (la última de Cegid y la siguiente de Sumied).
-//   2. «Leer Cegid y encender»: lee las facturas de Cegid del año y lo confirma con el contenido (desde cuándo y la siguiente de
+//   2. «Leer Cegid y encender»: lee las facturas de Cegid del año, pregunta (R23g: «Vas a encender…», «Sí, encender») y lo confirma con el contenido (desde cuándo y la siguiente de
 //      cada serie, 2026/1/2750 y 2026/2/37).
 //   3. Si Cegid va por delante en una serie, lo dice en ámbar: no se emite nada en esa serie.
 //   4. «Apagar»: vuelve a facturar Cegid, y lo dice.
@@ -86,6 +86,12 @@ for (const tam of TAMANOS) {
     // 2 · Encender: lee Cegid y lo confirma con su contenido.
     await caja.getByLabel('Desde qué día').fill('2026-11-28')
     await caja.getByRole('button', { name: 'Leer Cegid y encender' }).click()
+    // R23g · Antes de encender, pregunta con lo que va a hacer: nada cambia hasta «Sí, encender».
+    const pregunta = caja.locator('[data-prueba="confirmar-facturar-sumied"]')
+    await expect(pregunta).toContainText('Vas a encender «Facturar con Sumied» desde el', { timeout: 30_000 })
+    await expect(pregunta).toContainText('serie 1, la 2026/1/2750')
+    expect(estado.encendido).toBe(false)
+    await pregunta.getByRole('button', { name: 'Sí, encender' }).click()
     await expect(caja).toContainText('Encendido desde el', { timeout: 30_000 })
     await expect(caja).toContainText('Leídas 5 facturas de Cegid de 2026')
     await expect(caja).toContainText('serie 1, la 2026/1/2750; serie 2, la 2026/2/37')
