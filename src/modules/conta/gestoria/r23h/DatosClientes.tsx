@@ -9,6 +9,8 @@
 // R23h2 · «Aplicar» se pide y la base lo escribe en segundo plano, por tandas: aquí, la barra de avance (se sigue cada 2 s,
 // también si se vuelve a la pantalla) y, al acabar, cuántos datos y fichas y lo que no se pudo, con su porqué. Si se para,
 // «Seguir aplicando» lo retoma donde iba.
+// R23m · En la ficha, «Juntar con…» (dos fichas del mismo cliente, en una; JuntarCon.tsx). Lo hecho sale arriba de la ficha,
+// con «Deshacer». Los datos que no se escribieron porque «el NIF ya lo tiene otra ficha» llevan a su ficha, con eso abierto.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -17,6 +19,8 @@ import {
   type AvanceAplicar, type Cliente, type Dato, type DatosClientes as Datos, type Estado,
 } from './modelo'
 import { CargarExcelQbo, type AccionesExcel } from '../r23k/CargarExcelQbo'
+import { JuntarCon } from './JuntarCon'
+import { fallaPorFichaRepetida, type AccionesJuntar, type Junta } from './juntar'
 
 type Hecho = { ok: boolean; texto: string } | null
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -33,6 +37,8 @@ export interface Acciones {
   buscarCp: () => Promise<{ frase: string; quedan: number }>
   /** R23k · «Cargar las respuestas de QBO (Excel)». */
   excel?: AccionesExcel
+  /** R23m · «Juntar con…»: dos fichas del mismo cliente, en una. */
+  juntar?: AccionesJuntar
 }
 
 const CADA_MS = 2000
@@ -58,6 +64,10 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
   const [seguir, setSeguir] = useState(false)
   const [buscando, setBuscando] = useState(false)
   const [hechoCp, setHechoCp] = useState<Hecho>(null)
+  // R23m · La última junta: su frase arriba de la ficha, con «Deshacer».
+  const [junta, setJunta] = useState<Junta | null>(null)
+  const [deshaciendo, setDeshaciendo] = useState(false)
+  const [hechoJunta, setHechoJunta] = useState<Hecho>(null)
   const aMirar = useMemo(() => datos.clientes.filter((c) => c.estado === 'mirar'), [datos.clientes])
   const [abierto, setAbierto] = useState<string | null>(null)
   const actual = datos.clientes.find((c) => c.partyId === abierto) ?? aMirar[0] ?? null
@@ -96,6 +106,19 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
     catch (e) { setHechoAplicar({ ok: false, texto: `No se ha podido seguir: ${msg(e)}` }) } finally { setSeguir(false) }
   }
   const fallos = trabajo?.fallos ?? []
+  const alJuntar = (r: Junta) => {
+    setJunta(r); setHechoJunta({ ok: true, texto: r.frase ?? 'Juntadas.' })
+    if (r.queda?.id) setAbierto(r.queda.id)
+    alCambiar()
+  }
+  const deshacerJunta = async () => {
+    if (!junta?.union || !acciones.juntar) return
+    setDeshaciendo(true)
+    try { const t = await acciones.juntar.deshacer(junta.union); setJunta(null); setHechoJunta({ ok: true, texto: t }); alCambiar() }
+    catch (e) { setHechoJunta({ ok: false, texto: `No se ha deshecho: ${msg(e)}` }) } finally { setDeshaciendo(false) }
+  }
+  // Los clientes cuyo NIF no se pudo escribir porque lo tiene otra ficha: su ficha se abre con «Juntar con…» ya abierto.
+  const repetidas = new Set(fallos.filter((f) => f.partyId && fallaPorFichaRepetida(f.porque)).map((f) => f.partyId as string))
   const buscar = async () => {
     setBuscando(true); setHechoCp(null)
     try { const x = await acciones.buscarCp(); setHechoCp({ ok: true, texto: x.quedan ? `${x.frase} Quedan ${x.quedan}: vuelve a pulsar.` : x.frase }); alCambiar() }
@@ -154,7 +177,14 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
         {fallos.length > 0 && (
           <div data-prueba="fallos">
             <p className="r21-nota" style={{ marginTop: 10 }}>{fallos.length === 1 ? 'Este dato no se ha escrito:' : `Estos ${fallos.length.toLocaleString('es-ES')} datos no se han escrito:`}</p>
-            <ul className="r21-falta">{fallos.map((f, i) => <li key={i}>{f.nombre} · {NOMBRE_CAMPO[f.campo as Dato['campo']] ?? f.campo}: {f.porque}</li>)}</ul>
+            <ul className="r21-falta">{fallos.map((f, i) => (
+              <li key={i}>
+                {f.partyId ? <button type="button" className="r23h-enlace" onClick={() => { setAbierto(f.partyId!); window.scrollTo?.({ top: 0, behavior: 'smooth' }) }}>{f.nombre}</button> : f.nombre}
+                {' · '}{NOMBRE_CAMPO[f.campo as Dato['campo']] ?? f.campo}: {f.porque}
+                {f.partyId && fallaPorFichaRepetida(f.porque) && puedeCambiar && acciones.juntar && (
+                  <> <button type="button" className="r23h-enlace" onClick={() => setAbierto(f.partyId!)}>Juntar con la otra ficha</button></>
+                )}
+              </li>))}</ul>
           </div>
         )}
       </div>
@@ -168,8 +198,18 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
         {hechoCp && <p className="r21-frase" data-tono={hechoCp.ok ? 'bien' : 'mal'} role={hechoCp.ok ? 'status' : 'alert'}>{hechoCp.texto}</p>}
       </div>
 
+      {hechoJunta && (
+        <div className="r23m-hecho" data-tono={hechoJunta.ok ? 'bien' : 'mal'} role={hechoJunta.ok ? 'status' : 'alert'} data-prueba="juntar-hecho">
+          <span>{hechoJunta.texto}</span>
+          {hechoJunta.ok && junta?.union && puedeCambiar && (
+            <button type="button" className="r21-accion" disabled={deshaciendo} onClick={() => void deshacerJunta()}>{deshaciendo ? 'Deshaciendo…' : 'Deshacer'}</button>
+          )}
+        </div>
+      )}
+
       {actual && (
         <FichaAMirar key={actual.partyId} c={actual} puedeCambiar={puedeCambiar} posicion={iMirar >= 0 ? { i: iMirar, de: aMirar.length } : null}
+          juntar={puedeCambiar && acciones.juntar ? acciones.juntar : null} juntarAbierto={repetidas.has(actual.partyId)} alJuntar={alJuntar}
           alSiguiente={iMirar >= 0 && iMirar < aMirar.length - 1 ? () => setAbierto(aMirar[iMirar + 1].partyId) : null}
           alAnterior={iMirar > 0 ? () => setAbierto(aMirar[iMirar - 1].partyId) : null}
           guardar={async (d, v, f) => { const t = await acciones.guardar(actual.partyId, d, v, f); alCambiar(); return t }} />
@@ -196,8 +236,12 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
   )
 }
 
-function FichaAMirar({ c, posicion, alSiguiente, alAnterior, guardar, puedeCambiar }: {
+function FichaAMirar({ c, posicion, alSiguiente, alAnterior, guardar, puedeCambiar, juntar, juntarAbierto, alJuntar }: {
   c: Cliente
+  /** R23m · «Juntar con…» (administrador o encargado). */
+  juntar: AccionesJuntar | null
+  juntarAbierto: boolean
+  alJuntar: (r: Junta) => void
   posicion: { i: number; de: number } | null
   alSiguiente: (() => void) | null
   alAnterior: (() => void) | null
@@ -239,6 +283,7 @@ function FichaAMirar({ c, posicion, alSiguiente, alAnterior, guardar, puedeCambi
           )}
         </div>
       )}
+      {juntar && <JuntarCon cliente={c.partyId} nombre={c.nombre} acciones={juntar} alJuntar={alJuntar} abiertoAlEmpezar={juntarAbierto} />}
     </div>
   )
 }

@@ -101,7 +101,7 @@ export function fuenteDeOpcion(d: Dato, valor: string): string {
 // R23h2 · «Aplicar los que se arreglan solos», en segundo plano: la base lo escribe por tandas de 50 fichas y la pantalla
 // sigue su avance (conta_clientes_datos_aplicar_avance, la 20261130T1700).
 export type EstadoAplicar = 'nada' | 'en_cola' | 'aplicando' | 'hecho' | 'fallo'
-export interface FalloAplicar { nombre: string; campo: string; porque: string }
+export interface FalloAplicar { nombre: string; campo: string; porque: string; partyId?: string }
 export interface AvanceAplicar {
   estado: EstadoAplicar
   id?: string

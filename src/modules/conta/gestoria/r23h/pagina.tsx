@@ -2,7 +2,7 @@
 //
 // R23h · «Datos de los clientes» con sus datos: lee conta_clientes_datos de la empresa (la de la dirección o la activa) y
 // escribe con conta_clientes_datos_aplicar_pedir (y sigue su avance), conta_cliente_dato_guardar y conta-cp-buscar (datos.ts).
-// R23k: «Cargar las respuestas de QBO (Excel)», que guarda con la misma conta_cliente_dato_guardar.
+// R23k: «Cargar las respuestas de QBO (Excel)», que guarda con la misma conta_cliente_dato_guardar. R23m: «Juntar con…».
 
 import { useSearchParams } from 'react-router-dom'
 import { useApp } from '@/context/AppContext'
@@ -10,7 +10,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeerConservando } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
-import { buscarCodigosPostales, guardarDato, leerAvanceAplicar, leerDatosClientes, pedirAplicar, seguirAplicando } from './datos'
+import { buscarCodigosPostales, buscarParaJuntar, deshacerJunta, guardarDato, juntarFichas, leerAvanceAplicar, leerDatosClientes, pedirAplicar, seguirAplicando, verJuntar } from './datos'
 import { DatosClientes } from './DatosClientes'
 import { leerCatalogo, leerExcel } from '../r23k/catalogo'
 
@@ -32,6 +32,12 @@ export function DatosClientesPage() {
         guardar: (cliente, dato, valor, fuente) => guardarDato(empresa.id, cliente, dato.campo, valor, fuente),
         buscarCp: () => buscarCodigosPostales(empresa.id),
         excel: { leerExcel, leerCatalogo, guardar: (cliente, campo, valor, fuente) => guardarDato(empresa.id, cliente, campo, valor, fuente) },
+        juntar: {
+          buscar: (cliente, texto) => buscarParaJuntar(empresa.id, cliente, texto),
+          ver: (cliente, otra) => verJuntar(empresa.id, cliente, otra),
+          juntar: (cliente, otra) => juntarFichas(empresa.id, cliente, otra),
+          deshacer: (union) => deshacerJunta(union),
+        },
       }} />
   )
 }
