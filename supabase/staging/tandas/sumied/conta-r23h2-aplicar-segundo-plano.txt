@@ -1,0 +1,4 @@
+# R23h2 · «Aplicar los que se arreglan solos», en segundo plano: la 1700 y su prueba en ROLLBACK (473 fichas y unos 2.700
+# datos, como QBO Integrity el 30/11), con los tiempos medidos en el registro («R23h2 · TIEMPOS»).
+supabase/migrations/20261130T1700_r23h2_aplicar_en_segundo_plano.sql
+supabase/staging/sql/20261130_r23h2_aplicar_en_segundo_plano_prueba.sql

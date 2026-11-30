@@ -97,3 +97,47 @@ export function fuenteDeOpcion(d: Dato, valor: string): string {
   if (valor === d.ficha) return 'La ficha de Sumied'
   return 'Opción'
 }
+
+// R23h2 · «Aplicar los que se arreglan solos», en segundo plano: la base lo escribe por tandas de 50 fichas y la pantalla
+// sigue su avance (conta_clientes_datos_aplicar_avance, la 20261130T1700).
+export type EstadoAplicar = 'nada' | 'en_cola' | 'aplicando' | 'hecho' | 'fallo'
+export interface FalloAplicar { nombre: string; campo: string; porque: string }
+export interface AvanceAplicar {
+  estado: EstadoAplicar
+  id?: string
+  fichas?: number
+  datos?: number
+  /** Fichas recorridas. */
+  hechas?: number
+  /** Datos escritos. */
+  escritos?: number
+  fichasEscritas?: number
+  fallos?: FalloAplicar[]
+  texto?: string | null
+  por?: string | null
+  pedido_en?: string
+  terminado_en?: string | null
+}
+
+/** Si el trabajo sigue en marcha (la pantalla lo vigila). */
+export const enMarcha = (a: AvanceAplicar | null): boolean => !!a && (a.estado === 'en_cola' || a.estado === 'aplicando')
+
+/** El tanto por ciento de la barra (fichas recorridas de las del plan). */
+export function porcentaje(a: AvanceAplicar): number {
+  const de = a.fichas ?? 0
+  if (!de) return 0
+  return Math.max(0, Math.min(100, Math.round(((a.hechas ?? 0) / de) * 100)))
+}
+
+/** La línea de debajo de la barra, en palabras. */
+export function lineaAvance(a: AvanceAplicar): string {
+  const de = a.fichas ?? 0
+  if (a.estado === 'en_cola') return `Empezando: se van a escribir ${n(a.datos ?? 0, 'dato', 'datos')} en ${n(de, 'ficha', 'fichas')}. Puedes seguir trabajando: no hace falta esperar aquí.`
+  if (a.estado === 'aplicando') {
+    return `Aplicando: ${(a.hechas ?? 0).toLocaleString('es-ES')} de ${n(de, 'ficha', 'fichas')} · ${n(a.escritos ?? 0, 'dato escrito', 'datos escritos')}. Puedes seguir trabajando: no hace falta esperar aquí.`
+  }
+  return a.texto ?? ''
+}
+
+/** Si se puede retomar: se paró antes de acabar. */
+export const sePuedeSeguir = (a: AvanceAplicar | null): boolean => !!a && a.estado === 'fallo' && (a.hechas ?? 0) < (a.fichas ?? 0)
