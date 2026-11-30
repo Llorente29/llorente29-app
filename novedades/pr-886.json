@@ -1,0 +1,29 @@
+[
+ {
+  "id": "886-1",
+  "pr": 886,
+  "fecha": "2026-11-30T07:34:01Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "«Cobros y facturas del mes» enseña cada cobro y dónde ha acabado: en su factura, pagando una que ya existía o pendiente de saber de quién es. Se baja en PDF y en Excel y se guarda con su fecha.",
+  "ruta": null
+ },
+ {
+  "id": "886-2",
+  "pr": 886,
+  "fecha": "2026-11-30T07:34:01Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "La lista de facturas para QBO, con el número y la fecha de cada una, las de Sumied y las de Cegid. «Revisar las facturas» también baja el Excel y el PDF con el número y la fecha de las ya emitidas.",
+  "ruta": null
+ },
+ {
+  "id": "886-3",
+  "pr": 886,
+  "fecha": "2026-11-30T07:34:01Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "Si los cobros y las facturas del mes no cuadran al céntimo, «Emitir las facturas» no deja emitir y dice por qué.",
+  "ruta": null
+ }
+]
