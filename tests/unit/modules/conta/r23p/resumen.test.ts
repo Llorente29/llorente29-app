@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
 import { relacionDe } from '@/modules/conta/gestoria/r23/relacion'
-import { claveDelCobro, filasExcelResumen, filasTarjeta, lineasCuadre, nombreDeFactura, resumenDelMes } from '@/modules/conta/gestoria/r23n/resumen'
+import { claveDelCobro, cuantasNormales, filasExcelResumen, filasTarjeta, lineasCuadre, nombreDeFactura, resumenDelMes, textoVer } from '@/modules/conta/gestoria/r23n/resumen'
 import { resumenPdf } from '@/modules/conta/gestoria/r23n/resumenPdf'
 
 const POSIBLES = 'El CRM la da por facturada; falta saber cuál es. Puede ser: 2026/1/900537, 2026/1/900738.'
@@ -120,5 +120,22 @@ describe('R23p · lo que se factura en el mes: nombres, pagos sin número y cobr
     expect(t.reduce((s, x) => s + x.cent, 0)).toBe(r.cuadre.cobradoCent - r.cuadre.diferenciaCent)
     expect(t.find((x) => x.id === 'pagos')!.tablas).toHaveLength(1)
     expect(t.find((x) => x.id === 'anadir')!.titulo).toBe('Cobros resueltos que aún no están en una factura: pulsa “Añadir 2 cobros”')
+  })
+
+  it('R23q · el enlace de cada fila dice qué abre: «Ver el cobro» / «Ver los N cobros» en los suplidos; «Ver la» / «Ver las N» en las facturas', () => {
+    expect(textoVer(1, 'cobro')).toBe('Ver el cobro')
+    expect(textoVer(3, 'cobro')).toBe('Ver los 3 cobros')
+    expect(textoVer(1, 'factura')).toBe('Ver la')
+    expect(textoVer(208, 'factura')).toBe('Ver las 208')
+    const t = filasTarjeta(r)
+    expect(t.find((x) => x.id === 'suplidos')!.ver).toBe('Ver los 0 cobros')
+    expect(t.find((x) => x.id === 'pagos')!.ver).toBe('Ver las 4')
+  })
+
+  it('R23q · las facturas normales, por serie: la de la serie 1 es la del botón «Revisar las N facturas»', () => {
+    const f = (n: number) => Array.from({ length: n }, () => ({}))
+    expect(cuantasNormales([{ serie: '1', facturas: f(197) }, { serie: '3', facturas: f(11) }])).toBe('197 de la serie 1 · 11 de Contasimple')
+    expect(cuantasNormales([{ serie: '1', facturas: f(1) }])).toBe('1 factura')
+    expect(cuantasNormales([])).toBe('0 facturas')
   })
 })

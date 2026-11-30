@@ -122,7 +122,7 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
                 <td className="r23p-cuantas">{f.cuantas}</td>
                 <td className="r21-num">{euros(f.cent)}</td>
                 <td className="r23p-ver">{f.tablas.length > 0 && f.n > 0 && (
-                  <button type="button" className="r23p-enlace" data-prueba={`ver-${f.id}`} onClick={() => setViendo(f.id)}>Ver {f.n === 1 ? 'la' : `las ${f.n.toLocaleString('es-ES')}`}</button>)}</td>
+                  <button type="button" className="r23p-enlace" data-prueba={`ver-${f.id}`} onClick={() => setViendo(f.id)}>{f.ver}</button>)}</td>
               </tr>
             ))}
           </tbody>
