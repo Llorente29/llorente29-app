@@ -9,7 +9,7 @@
 //     (conta_cegid_*, la 1840): 'clientes', 'conceptos' o 'facturas' (de un ejercicio). La pantalla las pide una a
 //     una; ninguna llamada pasa de un minuto. La primera página de cada cosa borra la foto de antes de esa empresa.
 //   · { company_id, accion: 'detalle', que: 'clientes' | 'conceptos', desde }: el detalle de 25 clientes (sus
-//     conceptos fijos, GetCustomer) o de 25 conceptos (IVA, retención, GetConcept), desde el que se le diga.
+//     conceptos fijos y, desde el R23h, su dirección y teléfonos, GetCustomer) o de 25 conceptos (IVA, retención, GetConcept), desde el que se le diga.
 //   · R23g · { company_id, accion: 'ultimas', series: ['1', '3'] }: justo antes de emitir, la ÚLTIMA factura de cada serie
 //     del ejercicio de hoy, leída en ese momento de Cegid (una llamada por serie). Se guarda en conta_cegid_serie_leida (con
 //     la hora: la base no deja emitir con una lectura de hace más de 30 minutos) y la factura, en conta_cegid_factura. La
@@ -30,6 +30,14 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const EN_LA_DEMO = "En la demo no se entra en la facturación de Cegid.";
 const POR_DETALLE = 25;
+
+/** R23h · La dirección y los teléfonos de un cliente de Cegid, solo lo que trae (para no borrar lo leído en el listado). */
+function direccionDe(j: Fila): Fila {
+  const c = clienteCegid({ ...j, codigo: j.codigo ?? 0 })
+  if (!c) return {}
+  return Object.fromEntries(Object.entries({ direccion: c.direccion, codigo_postal: c.codigo_postal, poblacion: c.poblacion, provincia: c.provincia, telefonos: c.telefonos })
+    .filter(([, v]) => v !== null))
+}
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 // deno-lint-ignore no-explicit-any
@@ -167,7 +175,8 @@ Deno.serve(async (req) => {
       if (r.status === 204) continue;
       if (r.status !== 200) throw new FalloDiezRec(`Cegid contesta ${r.status} al leer ${que === "clientes" ? "el cliente" : "el concepto"} ${cod}`, r.status);
       const j = (r.json ?? {}) as Fila;
-      const cambio = que === "clientes" ? { conceptos: conceptosFijos(j) } : (() => { const k = conceptoCegid(j); return k ? { por_iva: k.por_iva, con_retencion: k.con_retencion, iva_incluido: k.iva_incluido } : {}; })();
+      // R23h · Del detalle del cliente, también su dirección y sus teléfonos (los mismos campos que el listado).
+      const cambio = que === "clientes" ? { conceptos: conceptosFijos(j), ...direccionDe(j) } : (() => { const k = conceptoCegid(j); return k ? { por_iva: k.por_iva, con_retencion: k.con_retencion, iva_incluido: k.iva_incluido } : {}; })();
       const { error: e3 } = await srv.from(tabla).update({ ...cambio, leido_at: base.leido_at }).eq("company_id", companyId).eq("codigo", cod);
       if (e3) return json({ error: `no se ha podido guardar el detalle: ${e3.message}` }, 500);
       hechos++;

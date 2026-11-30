@@ -1,0 +1,45 @@
+// tests/unit/modules/conta/r23h/modelo.test.ts
+//
+// R23h · «Datos de los clientes»: el resumen de arriba, la confirmación de «Aplicar los que se arreglan solos» (cuántos y
+// qué cambia) y las opciones para elegir. Con datos inventados.
+import { describe, expect, it } from 'vitest'
+import { confirmacion, datosParaMirar, fuenteDeOpcion, lineaResumen, opcionesDe, valorVisto, type Cliente, type Dato, type DatosClientes } from '../../../../../src/modules/conta/gestoria/r23h/modelo'
+
+const dato = (x: Partial<Dato>): Dato => ({ campo: 'nombre', ficha: null, fuentes: {}, coinciden: true, propuesta: null, fuente: null, porque: '', ojo: null, opciones: [], estado: 'bien', ...x })
+const cliente = (x: Partial<Cliente>): Cliente => ({ partyId: 'p', codigo: 1, nombre: 'EMPRESA INVENTADA SL', seFactura: true, estado: 'bien', notaNombre: null, datos: [], ...x })
+
+describe('R23h · Datos de los clientes', () => {
+  it('el resumen, en palabras', () => {
+    expect(lineaResumen({ total: 213, bien: 150, solos: 1, mirar: 62, datosSolos: 1, porCampo: {} }))
+      .toEqual({ bien: '150 clientes bien', solos: '1 se arregla solo', mirar: '62 necesitan que lo mires' })
+    expect(lineaResumen({ total: 3, bien: 1, solos: 2, mirar: 1, datosSolos: 4, porCampo: {} }).mirar).toBe('1 necesita que lo mires')
+  })
+  it('la confirmación dice cuántos datos, en cuántas fichas y qué cambia', () => {
+    const d: DatosClientes = {
+      resumen: { total: 2, bien: 0, solos: 1, mirar: 1, datosSolos: 4, porCampo: { nombre: 1, calle: 2, ciudad: 1 } },
+      clientes: [
+        cliente({ partyId: 'a', estado: 'solo', notaNombre: 'PERSONA INVENTADA', datos: [dato({ campo: 'nombre', estado: 'solo' }), dato({ campo: 'calle', estado: 'solo' })] }),
+        cliente({ partyId: 'b', estado: 'mirar', datos: [dato({ campo: 'calle', estado: 'solo' }), dato({ campo: 'ciudad', estado: 'solo' }), dato({ campo: 'nif', estado: 'mirar' })] }),
+      ],
+      bitrix: { copiar: false, porque: 'apagado' },
+    }
+    const c = confirmacion(d)!
+    expect(c.titulo).toBe('Se van a escribir 4 datos en 2 fichas de clientes')
+    expect(c.lineas).toEqual(['1 nombre fiscal', '2 calles', '1 ciudad', '1 nota en Observaciones (lo de entre paréntesis del nombre de Bitrix24)'])
+    expect(c.aviso).toMatch(/Lo que hay que mirar no se toca/)
+    expect(confirmacion({ ...d, resumen: { ...d.resumen, datosSolos: 0 } })).toBeNull()
+  })
+  it('lo que hay que mirar, primero', () => {
+    const c = cliente({ datos: [dato({ campo: 'nombre', estado: 'bien' }), dato({ campo: 'cp', estado: 'mirar' }), dato({ campo: 'nif', estado: 'solo' })] })
+    expect(datosParaMirar(c).map((d) => d.campo)).toEqual(['cp', 'nif', 'nombre'])
+  })
+  it('las opciones: la propuesta, las fuentes y la ficha, sin repetir; y de dónde sale cada una', () => {
+    const d = dato({ campo: 'nif', estado: 'mirar', propuesta: '00000003A', fuente: 'Cegid (el DNI)', fuentes: { bitrix: 'X0000000T', cegid: '00000003A' }, ficha: 'X0000000T', opciones: ['X0000000T', '00000003A'] })
+    expect(opcionesDe(d)).toEqual([{ valor: '00000003A', de: 'Propuesta (Cegid (el DNI))' }, { valor: 'X0000000T', de: 'Opción' }])
+    expect(fuenteDeOpcion(d, '00000003A')).toBe('Cegid (el DNI)')
+    expect(fuenteDeOpcion(d, 'X0000000T')).toBe('Bitrix24')
+    expect(valorVisto('tipo', 'company')).toBe('Sociedad')
+    expect(valorVisto('tipo', 'self_employed')).toBe('Persona (autónomo)')
+    expect(valorVisto('cp', null)).toBe('—')
+  })
+})

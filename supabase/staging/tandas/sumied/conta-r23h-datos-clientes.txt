@@ -1,0 +1,6 @@
+# R23h · «Datos de los clientes»: la 0700 (el catálogo del INE), la 0701 (añade), la 0702 (cambia conta_crm_guardar_clientes)
+# y su prueba en ROLLBACK.
+supabase/migrations/20261130T0700_r23h_cp_municipio_ine.sql
+supabase/migrations/20261130T0701_r23h_datos_clientes.sql
+supabase/migrations/20261130T0702_r23h_guardar_clientes_sin_pisar.sql
+supabase/staging/sql/20261130_r23h_datos_clientes_prueba.sql
