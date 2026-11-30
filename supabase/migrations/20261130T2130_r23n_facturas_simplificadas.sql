@@ -26,9 +26,13 @@
 --   6 · conta_venta_emitir (CAMBIA, misma firma, con respaldo): una factura de una serie de simplificadas (doc_type
 --       'simplified') no pide NIF, no pasa de 3.000 €, va al libro como F2 y sin destinatario. Las facturas resumen de los
 --       cierres del día (series 'simplified' de los canales) no cambian: siguen por su camino.
---   7 · conta_qbo_relacion_del_mes (CAMBIA, misma firma, con respaldo): un cobro con decisión «simplificada» va en una
---       factura nueva del mes (serie S); y la lista de facturas para QBO lleva cada simplificada, emitida o por emitir, con
---       su cobro (día, vía e importe) y su nota interna.
+--   7 · conta_factura_pago_anterior (AÑADE): lo pagado de una factura de Cegid antes de que Sumied tuviera el banco (desde
+--       noviembre), comprobado a mano, con su nota.
+--   8 · conta_qbo_relacion_del_mes (CAMBIA, misma firma, con respaldo): un cobro con decisión «simplificada» va en una
+--       factura nueva del mes (serie S); la lista de facturas para QBO lleva cada simplificada, emitida o por emitir, con
+--       su cobro (día, vía e importe) y su nota interna; cada suplido recibido, su asiento; y en los pagos a cuenta, lo
+--       pagado antes suma lo comprobado a mano y, de una factura de antes del banco en Sumied sin nada comprobado, no se
+--       dice lo que le queda («Pagos anteriores al 01/11/2026: no están en Sumied»).
 -- No cambia ninguna fila al aplicarse. Nada en el camino del pedido. Nada se emite solo: solo cuando una persona lo pide.
 -- Vuelta atrás: supabase/vuelta-atras/20261130T2130_r23n_facturas_simplificadas.down.sql
 
@@ -604,7 +608,32 @@ begin
 end $function$;
 
 
--- 7 · La relación del mes, con las simplificadas y el asiento de cada suplido recibido
+-- 7 · Lo pagado de una factura antes de que Sumied tuviera el banco (Julio, 30/11) -------------------------------------------------
+-- Lo comprobado a mano (en el extracto del banco o en ERP10) de una factura de antes del primer mes del banco en Sumied: cuánto
+-- y cuándo (0 € con su nota: «sin pago anterior localizado»). Sin esto, la lista no dice lo que le queda a esa factura.
+create table if not exists public.conta_factura_pago_anterior (
+  id          uuid primary key default gen_random_uuid(),
+  company_id  uuid not null,
+  account_id  uuid not null,
+  ejercicio   int not null,
+  factura     text not null check (factura ~ '^[0-9A-Z]{1,5}/\d{1,9}$'),
+  fecha       date,
+  cent        bigint not null check (cent >= 0),
+  nota        text not null check (length(btrim(nota)) between 1 and 300),
+  quien       text,
+  at          timestamptz not null default now()
+);
+create index if not exists conta_factura_pago_anterior_factura on public.conta_factura_pago_anterior (company_id, ejercicio, factura);
+comment on table public.conta_factura_pago_anterior is
+  'R23n · Lo pagado de una factura de Cegid antes de que Sumied tuviera el banco de la empresa, comprobado a mano (extracto del banco, ERP10), con su nota; 0 € con «sin pago anterior localizado». La lista de pagos a cuenta lo suma; sin nada aquí, no dice lo que le queda a una factura de antes.';
+alter table public.conta_factura_pago_anterior enable row level security;
+drop policy if exists conta_factura_pago_anterior_leer on public.conta_factura_pago_anterior;
+create policy conta_factura_pago_anterior_leer on public.conta_factura_pago_anterior for select to authenticated using (public.belongs_to_account(account_id));
+revoke all on public.conta_factura_pago_anterior from anon;
+grant select on public.conta_factura_pago_anterior to authenticated;
+grant all on public.conta_factura_pago_anterior to service_role;
+
+-- 8 · La relación del mes, con las simplificadas y el asiento de cada suplido recibido
 -- El asiento de un suplido recibido, en breve: su estado (propuesto o validado), su número si lo tiene, su día y su importe.
 create or replace function public._conta_qbo_asiento_breve(p_company uuid, p_id uuid)
 returns jsonb language sql stable security definer set search_path = public as $breve$
@@ -624,12 +653,14 @@ declare
   v_facturas jsonb; v_total_f bigint; v_motivo text; v_prop text; v_rec record; v_todos boolean; v_n_rec int; v_x jsonb;
   v_cli int; v_nombre text; v_mesant date;
   v_claves text[]; v_supl bigint; v_t_supl bigint := 0; v_cta text; v_pagos jsonb := '[]'::jsonb; v_acuenta jsonb;
-  v_sim record;
+  v_sim record; v_desde date;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   if p_mes is null or p_mes <> date_trunc('month', p_mes)::date then raise exception 'El mes va como el día 1 del mes.' using errcode = '22023'; end if;
   v_m := to_char(p_mes, 'YYYY-MM'); v_fin := (p_mes + interval '1 month')::date; v_mesant := (p_mes - interval '1 month')::date;
+  -- R23n · Desde cuándo tiene Sumied el banco de la empresa (su primer mes leído).
+  v_desde := coalesce((select min(b.mes) from public.conta_banco_cobro b where b.company_id = p_company), p_mes);
 
   -- Las facturas de Cegid con su número entero («2026/1/2745») y su día.
   -- Los pagos con tarjeta que el CRM da por facturados: su factura de Cegid. Primero, con su cliente: la del mismo cliente
@@ -932,22 +963,31 @@ begin
     into v_facturas, v_total_f from todas t;
 
   -- R23m · Los pagos a cuenta de facturas que ya existían (lo que QBO dijo que paga de cada una): la factura, su total, lo
-  -- pagado este mes, lo pagado antes (a cuenta, en meses de antes, de lo apuntado en Sumied) y lo que le queda. Solo las que
-  -- este mes no se pagan enteras.
+  -- pagado este mes, lo pagado antes y lo que le queda. Solo las que este mes no se pagan enteras.
+  -- R23n (Julio, 30/11) · Sumied tiene el banco solo desde su primer mes leído: lo pagado antes de ese mes no está en Sumied.
+  -- Lo pagado antes es lo apuntado en Sumied (partes de meses de antes) más lo comprobado a mano (conta_factura_pago_anterior,
+  -- con su nota). Una factura de antes de ese mes sin nada comprobado no dice lo que le queda: lo dice así, sin inventar deuda.
   select coalesce(jsonb_agg(x order by x->>'factura'), '[]'::jsonb) into v_acuenta from (
     select jsonb_build_object('factura', min(p->>'factura'), 'cliente', min((p->>'cliente')::int),
              'nombre', (select pa.name from public.conta_cobro_cliente c join public.party pa on pa.id = c.party_id where c.company_id = p_company and c.codigo_cliente = min((p->>'cliente')::int) limit 1),
-             'total_cent', f.cent, 'pagado_mes_cent', sum((p->>'cent')::bigint), 'pagado_antes_cent', coalesce(an.cent, 0),
-             'queda_cent', f.cent - sum((p->>'cent')::bigint) - coalesce(an.cent, 0)) x
+             'fecha_factura', f.dia, 'total_cent', f.cent, 'pagado_mes_cent', sum((p->>'cent')::bigint),
+             'pagado_antes_cent', coalesce(an.cent, 0) + coalesce(pa.cent, 0),
+             'antes_conocido', f.dia >= v_desde or coalesce(pa.n, 0) > 0,
+             'antes_nota', case when f.dia >= v_desde or coalesce(pa.n, 0) > 0 then pa.nota
+                                else format('Pagos anteriores al %s: no están en Sumied.', to_char(v_desde, 'DD/MM/YYYY')) end,
+             'queda_cent', case when f.dia >= v_desde or coalesce(pa.n, 0) > 0 then f.cent - sum((p->>'cent')::bigint) - coalesce(an.cent, 0) - coalesce(pa.cent, 0) end) x
       from jsonb_array_elements(v_pagos) p
-      left join lateral (select round(cf.total * 100)::bigint cent from public.conta_cegid_factura cf where cf.company_id = p_company and cf.serie || '/' || cf.codigo = p->>'corto'
-                          order by cf.ejercicio desc limit 1) f on true
+      left join lateral (select round(cf.total * 100)::bigint cent, cf.ejercicio, to_date(cf.fecha_cegid::text, 'YYYYMMDD') dia from public.conta_cegid_factura cf
+                          where cf.company_id = p_company and cf.serie || '/' || cf.codigo = p->>'corto' order by cf.ejercicio desc limit 1) f on true
       left join lateral (select sum(pt.cent)::bigint cent from public.conta_banco_decision_parte pt
                           where pt.company_id = p_company and pt.factura = p->>'corto'
                             and coalesce((select b.mes from public.conta_banco_cobro b where 'mov:' || b.movement_id = pt.clave and b.company_id = p_company),
                                          (select date_trunc('month', t.pagado_en at time zone 'Europe/Madrid')::date from public.conta_banco_cobro_tarjeta t
                                            where t.company_id = p_company and public._conta_qbo_clave_tpv(t.pagado_en, t.importe) = pt.clave)) < p_mes) an on true
-     group by p->>'corto', f.cent, an.cent
+      left join lateral (select count(*)::int n, sum(x.cent)::bigint cent, string_agg(x.nota, ' · ' order by x.fecha nulls last, x.at) nota
+                           from public.conta_factura_pago_anterior x
+                          where x.company_id = p_company and x.factura = p->>'corto' and x.ejercicio = f.ejercicio) pa on true
+     group by p->>'corto', f.cent, f.dia, an.cent, pa.n, pa.cent, pa.nota
     having f.cent is null or sum((p->>'cent')::bigint) <> f.cent) y;
 
   return jsonb_build_object(

@@ -9,6 +9,9 @@ do $vuelta$ begin
      or (to_regclass('public.conta_qbo_simplificada_emitida') is not null and exists (select 1 from public.conta_qbo_simplificada_emitida)) then
     raise exception 'R23n · 2130 vuelta atrás: ya hay facturas simplificadas apuntadas o emitidas: primero la vuelta atrás de la 2131. No se quita nada.';
   end if;
+  if to_regclass('public.conta_factura_pago_anterior') is not null and exists (select 1 from public.conta_factura_pago_anterior) then
+    raise exception 'R23n · 2130 vuelta atrás: ya hay pagos anteriores apuntados: primero la vuelta atrás de la 2131. No se quita nada.';
+  end if;
 end $vuelta$;
 select public._restaurar_funcion('public.conta_venta_emitir(uuid,text)', '20261130T2130_r23n_facturas_simplificadas');
 select public._restaurar_funcion('public.conta_qbo_relacion_del_mes(uuid,date)', '20261130T2130_r23n_facturas_simplificadas');
@@ -24,6 +27,7 @@ drop function if exists public._conta_qbo_simplificadas(uuid, date);
 drop trigger if exists conta_banco_decision_simplificada_fija on public.conta_banco_decision;
 drop function if exists public._conta_qbo_simplificada_fija();
 drop table if exists public.conta_qbo_simplificada_emitida;
+drop table if exists public.conta_factura_pago_anterior;
 alter table public.conta_banco_decision drop constraint if exists conta_banco_decision_simplificada_check;
 alter table public.conta_banco_decision drop constraint if exists conta_banco_decision_decision_check;
 alter table public.conta_banco_decision add constraint conta_banco_decision_decision_check

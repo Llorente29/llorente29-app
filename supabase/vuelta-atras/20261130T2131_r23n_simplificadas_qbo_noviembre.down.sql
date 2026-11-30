@@ -1,7 +1,7 @@
 -- supabase/vuelta-atras/20261130T2131_r23n_simplificadas_qbo_noviembre.down.sql
 --
 -- Vuelta atrás de la 2131 (R23n): las cuatro decisiones «simplificada» fuera, los cuatro cobros otra vez en Pendientes (como
--- estaban), fuera la serie S, y la decisión del suplido de 1.000,00 otra vez la del 27/11 (de su «antes»). PARA si ya hay alguna factura de la serie S (emitida o en borrador) o algún contador de la
+-- estaban), fuera la serie S y lo pagado antes de la 1/2515 y la 1/2275, y la decisión del suplido de 1.000,00 otra vez la del 27/11 (de su «antes»). PARA si ya hay alguna factura de la serie S (emitida o en borrador) o algún contador de la
 -- serie S: una factura emitida no se borra (se corrige con su rectificativa).
 
 do $vuelta$
@@ -23,6 +23,7 @@ begin
   update public.conta_factura_pendiente set resuelto_por = null, resuelto_por_id = null, resuelto_at = null, resuelto_mes = null
    where company_id = v_e and clave = any (v_claves) and resuelto_por = v_quien;
   delete from public.invoice_series where company_id = v_e and code = 'S';
+  delete from public.conta_factura_pago_anterior where company_id = v_e and quien = v_quien and factura in ('1/2515', '1/2275');
   update public.conta_banco_decision d
      set decision = d.antes->>'decision', concepto = d.antes->>'concepto', cliente = (d.antes->>'cliente')::int, texto = d.antes->>'texto', factura = d.antes->>'factura',
          quien = d.antes->>'quien', at = (d.antes->>'at')::timestamptz, cuenta_id = null, titular = null, asiento_id = null, nota = null,

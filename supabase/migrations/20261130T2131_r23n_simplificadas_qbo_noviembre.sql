@@ -17,6 +17,11 @@
 --       27/11 («facturar · 1266 · 0039»), un dato viejo (Julio, 30/11). Queda como lo que es: «suplido_recibido», con su
 --       555 (55500024), a nombre de Enosis Team Work SL y su asiento propuesto, los mismos de su corrección «No se factura ·
 --       suplido recibido». La de antes, entera en «antes».
+--   5 · Lo pagado antes del banco en Sumied (que empieza en noviembre), comprobado por QBO (Julio, 30/11):
+--         1/2515 (1.351,61 €, del 02/10, cliente 1006): 1.000,00 € ingresados en cajero el 28/08/2026 en la 57200000 (extracto
+--           de DiezBank, «apertura SL»); con los 351,61 del 25/11, le queda 0.
+--         1/2275 (121,00 €, del 04/09, cliente 645): sin pago anterior localizado (banco de junio a octubre y GoCardless): con
+--           los 100,00 del 01/11, le quedan 21,00.
 -- Las notas no llevan nombres de personas (T11): QBO los añade en «Emitir las facturas › Facturas simplificadas › Nota».
 -- Guarda, antes de escribir nada: cada cobro, su importe, su abono, sin decisión, sin línea mandada y en Pendientes; la serie
 -- S sin crear; una sola 430 «Clientes varios» con su cliente; y la decisión del 27/11 del suplido de 1.000,00, con su
@@ -79,6 +84,16 @@ begin
     raise exception 'R23n · 2131: el cobro de 1.000,00 € del 05/11 no tiene viva su corrección «suplido recibido» a la 55500024 con su asiento: PARA.';
   end if;
 
+  -- La guarda de lo pagado antes: las dos facturas, con su cliente y su total, y nada apuntado aún.
+  for r in select * from (values ('1/2515', 1006, 135161), ('1/2275', 645, 12100)) x(factura, cliente, total) loop
+    if not exists (select 1 from public.conta_cegid_factura f where f.company_id = v_e and f.ejercicio = 2026 and f.serie || '/' || f.codigo = r.factura and f.cliente = r.cliente and round(f.total * 100) = r.total) then
+      raise exception 'R23n · 2131: la factura % de Cegid no es del cliente % por % céntimos: PARA.', r.factura, r.cliente, r.total;
+    end if;
+    if exists (select 1 from public.conta_factura_pago_anterior where company_id = v_e and ejercicio = 2026 and factura = r.factura) then
+      raise exception 'R23n · 2131: la factura % ya tiene lo pagado antes apuntado: no se pisa. PARA.', r.factura;
+    end if;
+  end loop;
+
   -- 1 · La serie S.
   insert into public.invoice_series (account_id, company_id, code, name, doc_type, digits, reset_yearly, starts_at, is_default, is_active, formato)
   values (v_acc, v_e, 'S', 'Facturas simplificadas', 'simplified', 6, true, 1, false, true, '{año}/{serie}/{número}');
@@ -101,6 +116,11 @@ begin
      set antes = to_jsonb(d) - 'company_id' - 'account_id' - 'clave', decision = 'suplido_recibido', concepto = null, cliente = null, texto = null, factura = null,
          cuenta_id = v_cta, titular = v_corr->>'titular', asiento_id = v_asiento, quien = v_quien, at = now()
    where d.company_id = v_e and d.clave = v_tpv;
+
+  -- 5 · Lo pagado antes del banco en Sumied.
+  insert into public.conta_factura_pago_anterior (company_id, account_id, ejercicio, factura, fecha, cent, nota, quien) values
+    (v_e, v_acc, 2026, '1/2515', date '2026-08-28', 100000, 'Ingreso en cajero del 28/08/2026 en la 57200000 (extracto de DiezBank, «apertura SL»). Comprobado por QBO el 30/11.', v_quien),
+    (v_e, v_acc, 2026, '1/2275', null, 0, 'Sin pago anterior localizado (banco de junio a octubre y GoCardless, revisados el 30/11).', v_quien);
 
   -- 3 · Fuera de Pendientes, resueltos en noviembre.
   update public.conta_factura_pendiente set resuelto_por = v_quien, resuelto_at = now(), resuelto_mes = date '2026-11-01'

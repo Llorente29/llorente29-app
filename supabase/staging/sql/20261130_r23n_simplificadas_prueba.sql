@@ -120,6 +120,20 @@ begin
   insert into public.conta_factura_correccion (account_id, company_id, mes, cliente, serie, clave, tipo, datos, quien)
   values (v_acc, v_e, '2026-11-01', 1266, '1', 'tpv:2026-11-05T08:37:18Z|1000.00', 'no_se_factura',
           jsonb_build_object('motivo', 'suplido_recibido', 'titular', 'Enosis Team Work SL', 'cuenta_id', v_555, 'cuenta', '55500024', 'asiento_id', v_asiento), 'Prueba');
+  -- Pagos a cuenta de facturas de antes del banco en Sumied (que empieza en noviembre): la 1/2515 (1.351,61, del 02/10) y la 1/2275
+  -- (121,00, del 04/09), con lo pagado antes que comprobó QBO (la 2131); y la 1/2600 (200,00, del 15/10), sin nada comprobado.
+  insert into public.conta_cegid_factura (company_id, account_id, ejercicio, serie, codigo, cliente, fecha_cegid, base, iva, total) values
+    (v_e, v_acc, 2026, '1', 2515, 1006, 20261002, 1117.03, 234.58, 1351.61), (v_e, v_acc, 2026, '1', 2275, 645, 20260904, 100, 21, 121),
+    (v_e, v_acc, 2026, '1', 2600, 700, 20261015, 165.29, 34.71, 200);
+  for r in select * from (values ('00000000-0000-4000-8000-00000000f611'::uuid, 351.61, '1/2515', 35161), ('00000000-0000-4000-8000-00000000f612', 100.00, '1/2275', 10000),
+                                 ('00000000-0000-4000-8000-00000000f613', 50.00, '1/2600', 5000)) x(mov, imp, factura, cent) loop
+    insert into public.bank_movement (id, account_id, company_id, treasury_account_id, statement_id, op_date, value_date, amount, fingerprint, soft_fingerprint)
+    values (r.mov, v_acc, v_e, v_ta, v_st, '2026-11-25', '2026-11-25', r.imp, 'pr23n-' || r.mov, 'pr23n-' || r.mov);
+    insert into public.conta_banco_cobro (movement_id, account_id, company_id, fecha, importe, via, estado, porque, mes, motor, party_id)
+    values (r.mov, v_acc, v_e, '2026-11-25', r.imp, 'transferencia', 'sin_cliente', 'Prueba R23n', '2026-11-01', 'prueba', null);
+    insert into public.conta_banco_decision (company_id, account_id, clave, decision, factura, quien) values (v_e, v_acc, 'mov:' || r.mov, 'paga_factura', r.factura, 'Prueba');
+    insert into public.conta_banco_decision_parte (company_id, clave, factura, cent, account_id, quien) values (v_e, 'mov:' || r.mov, r.factura, r.cent, v_acc, 'Prueba');
+  end loop;
 end $$;
 
 -- La huella de todo lo que toca la 2131, fila a fila.
@@ -128,7 +142,8 @@ create function pg_temp.huella() returns text language sql as $$
     (select string_agg(to_jsonb(p)::text, '|' order by p.id) from public.conta_factura_pendiente p where p.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
     (select string_agg(to_jsonb(d)::text, '|' order by d.clave) from public.conta_banco_decision d where d.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
     (select string_agg((to_jsonb(s) - 'id' - 'created_at')::text, '|' order by s.code) from public.invoice_series s where s.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
-    (select count(*)::text from public.customer_invoice i where i.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4')))
+    (select count(*)::text from public.customer_invoice i where i.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
+    (select string_agg(to_jsonb(x)::text, '|' order by x.factura) from public.conta_factura_pago_anterior x where x.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4')))
 $$;
 insert into _r23n select 'huella0', pg_temp.huella();
 
@@ -179,9 +194,11 @@ select set_config('folvy.cuenta_activa', 'c01a0000-0000-4000-8000-0000000000a1:f
 do $$
 declare r jsonb := pg_temp.rel(); c jsonb; f jsonb;
 begin
-  -- Cobrado: 140 + 86 + 500 + 50 + 60 + 96,80 + 1.000 = 1.932,80 (el de 96,80 sin abonar no cuenta). En simplificadas: 382,80;
-  -- el suplido de 1.000,00, una sola vez (la decisión y la corrección dicen lo mismo).
-  if (r->>'cobrado_cent')::bigint <> 193280 or (r->>'con_factura_nueva_cent')::bigint <> 38280 or (r->>'pendiente_cent')::bigint <> 55000
+  -- Cobrado: 140 + 86 + 500 + 50 + 60 + 96,80 + 1.000 + 351,61 + 100 + 50 = 2.434,41 (el de 96,80 sin abonar no cuenta). En
+  -- simplificadas: 382,80; el suplido de 1.000,00, una sola vez (la decisión y la corrección dicen lo mismo); pagan facturas
+  -- que ya existían: 501,61.
+  if (r->>'cobrado_cent')::bigint <> 243441 or (r->>'con_factura_nueva_cent')::bigint <> 38280 or (r->>'pendiente_cent')::bigint <> 55000
+     or (r->>'con_factura_existente_cent')::bigint <> 50161
      or (r->>'suplido_recibido_cent')::bigint <> 100000 or not (r->>'cuadra')::boolean then
     raise exception 'PRUEBA R23n · 4: la relación no es como se espera (%).', r->>'frase'; end if;
   select x into c from jsonb_array_elements(r->'cobros') x where x->>'clave' = 'tpv:2026-11-16T20:12:04Z|96.80';
@@ -197,6 +214,12 @@ begin
      or (c->'partes'->0->'asiento'->>'cent')::bigint <> 100000 or c->'partes'->0->>'cuenta' <> '55500024' then
     raise exception 'PRUEBA R23n · 4: el suplido de 1.000,00 no sale una vez, a la 55500024, con su asiento propuesto (%).', c; end if;
   if (public.conta_qbo_simplificadas_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', '2026-11')->>'siguiente')::int <> 1 then raise exception 'PRUEBA R23n · 4: la siguiente simplificada no es la 1.'; end if;
+  if (select string_agg((x->>'factura') || '=' || (x->>'pagado_mes_cent') || '/' || coalesce(x->>'pagado_antes_cent', '-') || '/' || coalesce(x->>'queda_cent', 'no se sabe') || '/' || (x->>'antes_conocido'), ' ' order by x->>'factura')
+        from jsonb_array_elements(r->'pagos_a_cuenta') x) <> '2026/1/2275=10000/0/2100/true 2026/1/2515=35161/100000/0/true 2026/1/2600=5000/0/no se sabe/false' then
+    raise exception 'PRUEBA R23n · 4: los pagos a cuenta no son los esperados (%).', r->'pagos_a_cuenta'; end if;
+  if (select x->>'antes_nota' from jsonb_array_elements(r->'pagos_a_cuenta') x where x->>'factura' = '2026/1/2600') <> 'Pagos anteriores al 01/11/2026: no están en Sumied.'
+     or (select x->>'antes_nota' from jsonb_array_elements(r->'pagos_a_cuenta') x where x->>'factura' = '2026/1/2275') not like 'Sin pago anterior localizado%' then
+    raise exception 'PRUEBA R23n · 4: las notas de lo pagado antes no son las esperadas.'; end if;
   if (r->>'total_facturas')::bigint <> 38280 then raise exception 'PRUEBA R23n · 4: el total de las facturas no son las 4 simplificadas (%).', r->>'total_facturas'; end if;
   raise notice 'PRUEBA R23n · 4: %; las 4 simplificadas en la lista, cada una con su cobro y su nota. OK', r->>'frase';
 end $$;
