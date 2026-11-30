@@ -64,14 +64,14 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
   const { data: dd } = await srv.from("conta_banco_decision").select("clave, decision, concepto, cliente, texto, factura, quien, at").eq("company_id", companyId);
   // R23l · Lo que cada decisión paga de facturas que ya existen, factura a factura. Sin la tabla (antes de su tanda), ninguna.
   const pp = await srv.from("conta_banco_decision_parte").select("clave, factura, cent").eq("company_id", companyId);
-  const partes = new Map<string, { factura: string; cent: number }[]>();
+  const pagaDe = new Map<string, { factura: string; cent: number }[]>();
   for (const x of (pp.error ? [] : (pp.data ?? [])) as Fila[]) {
     const k = String(x.clave);
-    partes.set(k, [...(partes.get(k) ?? []), { factura: String(x.factura), cent: Number(x.cent) }].sort((a, b) => a.factura.localeCompare(b.factura)));
+    pagaDe.set(k, [...(pagaDe.get(k) ?? []), { factura: String(x.factura), cent: Number(x.cent) }].sort((a, b) => a.factura.localeCompare(b.factura)));
   }
   const decision = new Map(((dd ?? []) as Fila[]).map((x) => [String(x.clave), {
     decision: x.decision, concepto: txt(x.concepto), cliente: x.cliente == null ? null : Number(x.cliente), texto: txt(x.texto), factura: txt(x.factura), quien: txt(x.quien), at: txt(x.at),
-    partes: partes.get(String(x.clave)) ?? null,
+    partes: pagaDe.get(String(x.clave)) ?? null,
   } as DecisionBanco]));
 
   const cobros: CobroBanco[] = bc.map((x) => {
