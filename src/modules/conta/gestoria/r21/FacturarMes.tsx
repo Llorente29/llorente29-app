@@ -228,6 +228,7 @@ export function FacturarMes(p: PropsFacturarMes) {
           <div><span>Cobrado de clientes en el mes (GoCardless, banco y tarjeta)</span><strong>{euros(p.cuadre.cobradoCent)}</strong></div>
           <div><span>{p.mandar.cobros > 0 ? '− Se manda a Cegid' : '− Mandado a Cegid'}</span><span>{euros(p.cuadre.mandadoCent)}</span></div>
           <div><span>− Paga facturas que ya existían</span><span>{euros(p.cuadre.pagaFacturasCent)}</span></div>
+          {p.cuadre.suplidoRecibidoCent > 0 && <div data-prueba="cuadre-suplido"><span>− Suplidos recibidos (a la 555, sin factura hasta que acabe el trámite)</span><span>{euros(p.cuadre.suplidoRecibidoCent)}</span></div>}
           {p.cuadre.despuesCent !== 0 && <div data-prueba="despues"><span>− Contasimple (serie 3): se manda después de generar la serie 1</span><span>{euros(p.cuadre.despuesCent)}</span></div>}
           <div><span>− Pendientes: fuera de esta factura hasta resolverlos{sinAbonoCent > 0 ? ` (los otros ${euros(sinAbonoCent)} de «Pendientes» son pagos con tarjeta que el banco aún no ha abonado: todavía no son cobrado)` : ''}</span><span>{euros(p.cuadre.pendientesCent)}</span></div>
           <div className="r21-diferencia" data-cuadra={p.cuadre.cuadra ? 'si' : 'no'} data-prueba="diferencia"><span>Diferencia</span><span>{euros(p.cuadre.diferenciaCent)}</span></div>

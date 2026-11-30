@@ -1,0 +1,17 @@
+# R23m · Tanda 2 · Lo que quedaba de los cobros de noviembre de QBO, con las piezas nuevas. Rama
+# conta/r23m-suplido-recibido-varias-lineas. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2120  Tabla nueva conta_banco_decision_linea (un cobro, varias líneas) y columnas del suplido recibido en
+#         conta_banco_decision; la 555 de un nombre, su asiento propuesto (banco → 555) y «Es un suplido recibido» (en
+#         Pendientes y en «No se factura»); la relación del mes con el suplido recibido, las líneas «:l2»…«:l9» y los pagos a
+#         cuenta. Las tres funciones que cambian, con respaldo. No cambia ninguna fila.
+#   2121  Datos (autorizo): 730,00 € → 968 en 4 líneas; 338,80 € del 16/11 → 54 en 3 (Contasimple, serie 3); 393,10 € →
+#         194 en 6; Motivex 351,61 a cuenta de la 1/2515 + 181,50 nueva; Tejera 100,00 a cuenta de la 1/2275 (quedan
+#         21,00); los 1.000,00 € de tarjeta del 05/11 fuera de la factura de 1266, a la 555 nueva «Suplidos Enosis Team Work
+#         SL» con su asiento propuesto; el GoCardless de la 725; 7 fuera de Pendientes. Con su guarda: si algo no es como
+#         se midió el 30/11, PARA.
+#
+# No manda a Cegid ni emite. La relación del mes sigue cuadrando. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23m-suplido-recibido-y-lineas.sql
+supabase/migrations/20261130T2120_r23m_suplido_recibido_y_lineas.sql
+supabase/migrations/20261130T2121_r23m_cobros_qbo_noviembre.sql

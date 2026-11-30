@@ -1,0 +1,17 @@
+{
+ "_que": "R23m · tanda 2 · contexto de producción de la tanda (2120 y 2121), medido en SOLO LECTURA el 30/11 con la consulta de analizar.mjs sql-contexto: existen las tablas que toca (conta_banco_decision_linea aún no: la crea la 2120) y las tres funciones que cambian; nada en el camino del pedido y nada en el historial. Aparte, el mismo día: la tanda 1 (R23l) aplicada (12 decisiones); los 5 cobros y los 2 de GoCardless de la 725 vivos en Pendientes; la decisión del 28/11 del cobro de 730,00 (cliente 1024); la línea de 1.000,00 € mandada a 1266 sin corrección; la siguiente 555 libre, la 55500024; la 572 del abono, la 57200000; el ejercicio 2026 abierto; 3 administradores de QBO.",
+ "medido": "2026-11-30T12:40Z",
+ "tanda": {
+  "supabase/migrations/20261130T2120_r23m_suplido_recibido_y_lineas.sql": "4621ab1f25ede5475456208bc9207c0d",
+  "supabase/migrations/20261130T2121_r23m_cobros_qbo_noviembre.sql": "67b2eb806326c80717330b0cfd8193c1"
+ },
+ "contexto": {
+  "tablas": ["public.conta_banco_decision", "public.conta_banco_decision_parte", "public.conta_cobro_cliente", "public.conta_factura_correccion", "public.conta_factura_pendiente", "public.conta_gc_cliente", "public.conta_gc_enlace", "public.conta_gestoria_decision"],
+  "funciones": ["public.conta_factura_correccion_deshacer(uuid,date,text,int,text,text)", "public.conta_factura_correccion_guardar(uuid,date,text,integer,text,text,jsonb)", "public.conta_qbo_relacion_del_mes(uuid,date)"],
+  "filas": {"public.conta_banco_decision": 0, "public.conta_banco_decision_parte": 0, "public.conta_cobro_cliente": 1009, "public.conta_factura_correccion": 0, "public.conta_factura_pendiente": 27, "public.conta_gc_cliente": 2206, "public.conta_gc_enlace": 1161, "public.conta_gestoria_decision": 52},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}

@@ -1,0 +1,4 @@
+# R23m · tanda 2 · la 2120 y la prueba en ROLLBACK (la 2121, su guarda, la relación como a1, «Es un suplido recibido» como
+# a1, otra vez y las dos vueltas atrás, en la cuenta y la empresa de QBO inventadas, creadas dentro de la transacción).
+supabase/migrations/20261130T2120_r23m_suplido_recibido_y_lineas.sql
+supabase/staging/sql/20261130_r23m_suplido_recibido_prueba.sql

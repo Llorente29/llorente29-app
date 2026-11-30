@@ -1,6 +1,8 @@
 -- supabase/migrations/20261130T2120_r23m_suplido_recibido_y_lineas.sql
--- cambia: public.conta_qbo_relacion_del_mes, public.conta_factura_correccion_guardar, public.conta_factura_correccion_deshacer,
---         public.conta_banco_decision (tabla) · prueba: supabase/staging/sql/20261130_r23m_suplido_recibido_prueba.sql
+-- cambia: public.conta_qbo_relacion_del_mes · prueba: supabase/staging/sql/20261130_r23m_suplido_recibido_prueba.sql
+-- cambia: public.conta_factura_correccion_guardar · prueba: supabase/staging/sql/20261130_r23m_suplido_recibido_prueba.sql
+-- cambia: public.conta_factura_correccion_deshacer · prueba: supabase/staging/sql/20261130_r23m_suplido_recibido_prueba.sql
+-- cambia: public.conta_banco_decision · prueba: supabase/staging/sql/20261130_r23m_suplido_recibido_prueba.sql
 --
 -- R23m (30/11) · Dos piezas de «Facturar el mes» de QBO, las dos con lo que QBO contestó sobre los cobros de noviembre:
 --
@@ -77,7 +79,7 @@ grant all on public.conta_banco_decision_linea to service_role;
 
 -- A2 · La 555 de un nombre
 create or replace function public._conta_qbo_cuentas_555(p_company uuid, p_titular text)
-returns table (id uuid, code text, name text, saldo_cent bigint, coincide boolean) language sql stable security definer set search_path = public as $c555$
+returns table (id uuid, code text, name text, saldo_cent bigint, coincide boolean) language sql stable security definer set search_path = public as $cuenta$
   select a.id, a.code, a.name,
          coalesce((select round(sum(l.credit - l.debit) * 100)::bigint from public.journal_line l join public.journal_entry e on e.id = l.entry_id
                     where l.company_account_id = a.id and e.status = 'validado'), 0),
@@ -85,11 +87,11 @@ returns table (id uuid, code text, name text, saldo_cent bigint, coincide boolea
            and ' ' || coalesce(public.compras_nombre_norm(a.name), '') || ' ' like '% ' || public.compras_nombre_norm(p_titular) || ' %'
     from public.company_account a
    where a.company_id = p_company and a.code like '555%' and a.code <> '55500000' and a.status = 'activa'
-   order by 5 desc, a.code $c555$;
+   order by 5 desc, a.code $cuenta$;
 revoke all on function public._conta_qbo_cuentas_555(uuid, text) from public, anon, authenticated;
 
 create or replace function public._conta_qbo_cuenta_555(p_company uuid, p_titular text, p_elegida uuid, p_crear boolean, p_quien text)
-returns uuid language plpgsql security definer set search_path = public as $c555$
+returns uuid language plpgsql security definer set search_path = public as $cuenta$
 declare v_id uuid; v_n int; v_lista text; v_r jsonb; v_t text := nullif(regexp_replace(trim(coalesce(p_titular, '')), '\s+', ' ', 'g'), '');
 begin
   if p_elegida is not null then
@@ -107,13 +109,13 @@ begin
   if not p_crear then return null; end if;
   v_r := public.company_account_add(p_company, '555', 'Suplidos ' || v_t, null, null, null, p_quien, 'manual');
   return (v_r->>'id')::uuid;
-end $c555$;
+end $cuenta$;
 comment on function public._conta_qbo_cuenta_555(uuid, text, uuid, boolean, text) is
   'R23m · Interna: la 555 de un suplido recibido: la elegida, la única que lleva ese nombre, o (con p_crear) una nueva «Suplidos <nombre>», la siguiente libre.';
 revoke all on function public._conta_qbo_cuenta_555(uuid, text, uuid, boolean, text) from public, anon, authenticated;
 
 create or replace function public.conta_qbo_cuentas_555(p_company uuid, p_titular text default null)
-returns jsonb language plpgsql stable security definer set search_path = public as $c555$
+returns jsonb language plpgsql stable security definer set search_path = public as $cuenta$
 declare v_cuenta uuid;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
@@ -122,7 +124,7 @@ begin
     'siguiente', public.company_account_siguiente(p_company, '555', coalesce((select length(code) from public.company_account where company_id = p_company limit 1), 8)),
     'cuentas', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'code', x.code, 'name', x.name, 'saldo_cent', x.saldo_cent, 'coincide', x.coincide))
                           from public._conta_qbo_cuentas_555(p_company, p_titular) x), '[]'::jsonb));
-end $c555$;
+end $cuenta$;
 comment on function public.conta_qbo_cuentas_555(uuid, text) is
   'R23m · Las 555 de la empresa (sin la genérica 55500000) con su saldo acreedor, las que llevan ese nombre primero, y el código de la siguiente libre. Solo lee.';
 revoke all on function public.conta_qbo_cuentas_555(uuid, text) from public, anon;
@@ -130,7 +132,7 @@ grant execute on function public.conta_qbo_cuentas_555(uuid, text) to authentica
 
 -- A3 · El asiento propuesto: banco → 555
 create or replace function public._conta_qbo_suplido_asiento(p_company uuid, p_clave text, p_cent bigint, p_cta555 uuid, p_titular text, p_quien text)
-returns uuid language plpgsql security definer set search_path = public as $asiento$
+returns uuid language plpgsql security definer set search_path = public as $propuesta$
 declare v_mov uuid; v_ta uuid; v_fecha date; v_572 text; v_555 text; v_r jsonb;
 begin
   if p_clave like 'mov:%' then
@@ -157,13 +159,13 @@ begin
       jsonb_build_object('cuenta', v_555, 'debe', 0, 'haber', p_cent / 100.0, 'concepto', 'Suplido recibido · ' || p_titular, 'comun', true)),
     null, p_quien, auth.uid());
   return (v_r->>'id')::uuid;
-end $asiento$;
+end $propuesta$;
 comment on function public._conta_qbo_suplido_asiento(uuid, text, bigint, uuid, text, text) is
   'R23m · Interna: el asiento PROPUESTO de un suplido recibido: debe la 572 del banco donde entró (el del abono, si fue con tarjeta), haber la 555. Serie 4. Lo valida una persona.';
 revoke all on function public._conta_qbo_suplido_asiento(uuid, text, bigint, uuid, text, text) from public, anon, authenticated;
 
 create or replace function public._conta_qbo_suplido_asiento_quitar(p_entry uuid)
-returns void language plpgsql security definer set search_path = public as $quitar$
+returns void language plpgsql security definer set search_path = public as $quita$
 declare v_e public.journal_entry;
 begin
   if p_entry is null then return; end if;
@@ -173,14 +175,14 @@ begin
     raise exception 'El asiento del suplido recibido ya está validado (%/%): anúlalo antes de cambiarlo.', v_e.series, v_e.number using errcode = '23514';
   end if;
   delete from public.journal_entry where id = p_entry;
-end $quitar$;
+end $quita$;
 comment on function public._conta_qbo_suplido_asiento_quitar(uuid) is
   'R23m · Interna: quita el asiento propuesto de un suplido recibido que se deshace o se cambia; si ya está validado, para.';
 revoke all on function public._conta_qbo_suplido_asiento_quitar(uuid) from public, anon, authenticated;
 
 -- A4 · «Es un suplido recibido» en Pendientes, y deshacerlo
 create or replace function public.conta_banco_suplido_recibido(p_company uuid, p_clave text, p_titular text, p_cuenta uuid default null)
-returns jsonb language plpgsql security definer set search_path = public as $suplido$
+returns jsonb language plpgsql security definer set search_path = public as $suplidorecibido$
 declare
   v_cuenta uuid := public._conta_gestoria_puede(p_company);
   v_k text := nullif(trim(coalesce(p_clave, '')), '');
@@ -219,7 +221,7 @@ begin
   return jsonb_build_object('cuenta', v_code, 'asiento_id', v_asiento,
     'frase', format('Apuntado: es un suplido recibido de %s €. No se factura: va a la %s (%s), con su asiento propuesto banco → %s.',
       public._conta_qbo_eur(v_cent), v_code, v_nombre, v_code));
-end $suplido$;
+end $suplidorecibido$;
 comment on function public.conta_banco_suplido_recibido(uuid, text, text, uuid) is
   'R23m · «Es un suplido recibido» de un cobro del banco o con tarjeta que aún no está en ninguna línea: su 555 (la elegida, la del nombre o una nueva), su asiento propuesto banco → 555, y fuera de Pendientes. Solo quien puede en la gestoría.';
 revoke all on function public.conta_banco_suplido_recibido(uuid, text, text, uuid) from public, anon;
@@ -358,7 +360,7 @@ end $guardar$;
 comment on function public.conta_factura_correccion_guardar(uuid, date, text, integer, text, text, jsonb) is
   'R22f · «Corregir» una línea de una factura de QBO: el servicio o el mes (y los trabajadores de la laboral, que suman la base al céntimo), o que no se factura (ya facturado, con la factura; o no es de un cliente, con qué es). R22g · Y «Añadir un texto» (datos.texto, una línea, como mucho 80 letras), que sale en la factura detrás del mes. Una viva por línea y tipo; la anterior queda deshecha. R23m: o un suplido recibido (datos.titular y, si se elige, datos.cuenta_id), que va a la 555 con su asiento propuesto. Solo quien puede en la gestoría.';
 
-select public._respaldar_funcion('public.conta_factura_correccion_deshacer(uuid,date,text,integer,text,text)', '20261130T2120_r23m_suplido_recibido_y_lineas');
+select public._respaldar_funcion('public.conta_factura_correccion_deshacer(uuid,date,text,int,text,text)', '20261130T2120_r23m_suplido_recibido_y_lineas');
 create or replace function public.conta_factura_correccion_deshacer(p_company uuid, p_mes date, p_serie text, p_cliente int, p_clave text, p_tipo text)
 returns jsonb language plpgsql security definer set search_path = public as $deshacer$
 declare
