@@ -1,0 +1,16 @@
+{
+ "_que": "R23g · Emitir con las series de Cegid, en segundo plano · contexto medido en producción en SOLO LECTURA (QBO Integrity: sin series ni contadores en Sumied, Cegid leído el 27/11 con la 1/2749, 2/36, 3/134, 4/12 y 5/6; ninguna factura emitida por Sumied; conta_qbo_relacion_del_mes aún no está) y en la base local con la estructura de staging y el R23e aplicado. Cambia conta_qbo_emitir con la misma firma (con respaldo); añade dos tablas, una columna que admite nulos, funciones nuevas, tres disparadores y un cron. No escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-30T07:07Z",
+ "tanda": {
+  "supabase/migrations/20261130T0745_r23g_emitir_series.sql": "60dcdfebb87f73aced90c0096f00d59b"
+ },
+ "contexto": {
+  "tablas": ["public.conta_factura_correccion", "public.conta_factura_revision", "public.conta_factura_sumied_emitida", "public.conta_factura_suplido"],
+  "funciones": ["public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)"],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

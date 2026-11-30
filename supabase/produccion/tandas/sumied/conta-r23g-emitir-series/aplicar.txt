@@ -1,0 +1,14 @@
+# R23g · Emitir noviembre de QBO con las series de Cegid, en segundo plano (Julio, 30/11): la numeración que sigue a Cegid
+# releída justo antes de numerar y sin huecos, Contasimple en la serie 3, el trabajo que emite por tandas (comprobación en
+# seco guardada, retomable, con su avance), la relación del mes que tiene que cuadrar, y la factura emitida que ya no cambia
+# (su PDF con lo guardado). Rama conta/r23g-emitir-series. Se ensaya y se aplica desde main nombrando esta rama, antes de
+# fusionar.
+#
+#   0745  conta_qbo_emitir (cambia en caliente, misma firma, con respaldo); conta_cegid_serie_leida y conta_qbo_emision
+#         (nuevas); conta_factura_sumied_emitida.pdf_datos (columna nueva, admite nulos); funciones nuevas; tres
+#         disparadores nuevos (correcciones, suplidos y revisión de una factura ya emitida); el cron conta-qbo-emitir.
+#
+# «Facturar con Sumied» NO se enciende al aplicar: lo enciende una persona en Ajustes › Ejercicio, con su confirmación.
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23g-emitir-series.sql
+supabase/migrations/20261130T0745_r23g_emitir_series.sql

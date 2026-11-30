@@ -9,7 +9,9 @@
 //   3. «Volver a mandar a Cegid» (discreto) sale mientras no se haya emitido nada, y lo pide;
 //   4. «Emitir solo esta para probar» con un cliente: retira de Cegid si falta, emite UNA (la prueba) y hace su PDF; después
 //      ya no sale «Volver a mandar a Cegid» y la emitida está en la lista con su número y su PDF;
-//   5. «Retirar de Cegid y emitir»: el resto del lote, con lo que queda fuera.
+//   5. R23g · «Emitir 4 facturas»: vuelve a leer Cegid, comprueba en seco y pregunta («Vas a emitir 4 facturas, de la
+//      2026/1/2751 a la 2026/1/2753 y la 2026/3/135, por 544,50 €. ¿Emitir?»); con el sí, retira y lo pide a la base, que emite
+//      en segundo plano: la barra dice por dónde va y, al acabar, se hacen los PDF con lo guardado. Con Contasimple (serie 3).
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE y ESCRIBE se simula
 // (la base, Cegid y el almacén de los PDF), con datos inventados (T11): nunca se emite una factura de verdad en una prueba.
 import { mkdirSync } from 'node:fs'
@@ -121,29 +123,70 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
 
 // ── R23 · Lo de emitir: la numeración, el mes, el visto bueno, Cegid, la emisión y el PDF ─────────────────────────────────
 async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
-  const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[], pdfs: [] as Buffer[], comprobarFalla: null as number | null }
+  const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[], pdfs: [] as Buffer[], comprobarFalla: null as number | null,
+    trabajo: null as null | { lecturas: number; serie1: Fila[]; contasimple: boolean } }
+  const de = (serie: string) => e.emitidas.filter((x) => x.serie === serie).length
   await page.route(/\/rest\/v1\/rpc\/conta_numeracion_sumied/, (r) => objeto(r, { encendido: true, desde: '2026-11-28', quien: 'Admin Norte', cuando: '2026-11-28T10:00:00Z', ejercicio: 2026,
     cegid_leido_at: '2026-11-28T10:00:00Z',
-    series: [{ serie: '1', ultimo_cegid: 2749, ultimo_sumied: 2749 + e.emitidas.length, siguiente: 2750 + e.emitidas.length, siguiente_texto: `2026/1/${2750 + e.emitidas.length}`, con_formato: true, cegid_por_delante: false }] }))
+    series: [{ serie: '1', ultimo_cegid: 2749, ultimo_sumied: 2749 + de('1'), siguiente: 2750 + de('1'), siguiente_texto: `2026/1/${2750 + de('1')}`, con_formato: true, cegid_por_delante: false },
+      { serie: '3', ultimo_cegid: 134, ultimo_sumied: 134 + de('3'), siguiente: 135 + de('3'), siguiente_texto: `2026/3/${135 + de('3')}`, con_formato: true, cegid_por_delante: false }] }))
   // Como contesta la base a una lectura de «una o ninguna» (maybeSingle): una lista con la fila, o vacía.
   await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => json(r, e.vistoBueno ? [{ serie: '1', total: vb.total, facturas: vb.facturas, quien: 'Admin Norte', at: '2026-11-29T09:00:00Z' }] : []))
   await page.route(/\/rest\/v1\/conta_factura_sumied_mes\?/, (r) => json(r, e.retirado ? [{ retirada_at: '2026-11-29T09:00:00Z', retiradas: 5, quedan_en_cegid: 0, emitida_at: e.emitidas.length ? '2026-12-04T09:00:00Z' : null }] : []))
   await page.route(/\/rest\/v1\/rpc\/conta_factura_sumied_puede_volver/, (r) => objeto(r, e.emitidas.length
     ? { puede: false, porque: 'Sumied ya ha emitido facturas de 2026-11: ya no se puede volver a mandar a Cegid.' } : { puede: true, retiradas: 5, porque: null }))
-  await page.route(/\/rest\/v1\/conta_factura_sumied_emitida\?/, (r) => json(r, e.emitidas))
+  await page.route(/\/rest\/v1\/conta_factura_sumied_emitida\?/, (r) => json(r, e.emitidas.map((x) => ({ cliente: x.cliente, serie: x.serie, invoice_id: x.invoice_id, prueba: x.prueba,
+    customer_invoice: { number_text: x.numero, issue_date: x.fecha, total: Number(x.total_cent) / 100, pdf_path: x.pdf ? 'x.pdf' : null } }))))
+  const emitir = (serie: string, fs: Fila[], prueba: boolean) => fs.map((f, i) => {
+    const numero = serie === '1' ? `2026/1/${2750 + de('1') + i}` : `2026/3/${135 + de('3') + i}`
+    const base = (f.lineas as Fila[]).reduce((t, l) => t + Number(l.base_cent), 0), iva = (f.lineas as Fila[]).reduce((t, l) => t + Number(l.iva_cent), 0)
+    const sup = ((f.suplidos ?? []) as Fila[]).reduce((t, x) => t + Number(x.cent), 0)
+    return { cliente: f.cliente, serie, invoice_id: `inv-${serie}-${f.cliente}`, numero, fecha: '2026-12-04', prueba, base_cent: base, iva_cent: iva, total_cent: base + iva + sup,
+      suplidos: ((f.suplidos ?? []) as Fila[]).map((x) => ({ frase: x.frase, cent: x.cent })), datos: { ...(f.pdf as Fila), mes_servicio: 'octubre 2026' }, pdf: false }
+  })
   await page.route(/\/rest\/v1\/rpc\/conta_qbo_emitir/, (r) => {
     const b = (r.request().postDataJSON() ?? {}) as Fila
     e.pedidas.push({ accion: 'emitir', ...b })
-    const fs = b.p_facturas as Fila[]
-    const hechas = fs.map((f, i) => {
-      const numero = `2026/1/${2750 + e.emitidas.length + i}`
-      const total = (f.lineas as Fila[]).reduce((s, l) => s + Number(l.base_cent) + Number(l.iva_cent), 0) + ((f.suplidos ?? []) as Fila[]).reduce((s, x) => s + Number(x.cent), 0)
-      return { cliente: f.cliente, factura: `inv-${f.cliente}`, numero, fecha: '2026-12-04', total_cent: total }
-    })
-    for (const h of hechas) e.emitidas.push({ cliente: h.cliente, serie: '1', invoice_id: h.factura, prueba: b.p_prueba, customer_invoice: { number_text: h.numero, issue_date: h.fecha, total: h.total_cent / 100, pdf_path: 'x.pdf' } })
-    return objeto(r, { emitidas: hechas, n: hechas.length, frase: `Emitidas ${hechas.length} ${hechas.length === 1 ? 'factura' : 'facturas'} de la serie 1 de 2026-11: de la ${hechas[0].numero} a la ${hechas[hechas.length - 1].numero}.` })
+    const hechas = emitir('1', b.p_facturas as Fila[], b.p_prueba === true)
+    e.emitidas.push(...hechas)
+    return objeto(r, { emitidas: hechas.map((h) => ({ cliente: h.cliente, factura: h.invoice_id, numero: h.numero, fecha: h.fecha, total_cent: h.total_cent })), n: hechas.length,
+      frase: `Emitidas ${hechas.length} ${hechas.length === 1 ? 'factura' : 'facturas'} de la serie 1 de 2026-11: de la ${hechas[0].numero} a la ${hechas[hechas.length - 1].numero}.` })
   })
-  await page.route(/\/rest\/v1\/rpc\/conta_venta_pdf_guardar/, (r) => { e.pedidas.push({ accion: 'pdf' }); return objeto(r, { ruta: 'x.pdf', ya_estaba: false }) })
+  // R23g · Contasimple (serie 3), como la arma la base: una factura, la del 107.
+  const CONTASIMPLE = { cliente: 107, nombre: 'Software de Prueba, S.L.', cobros: ['PM20'], total_cent: 3630, suplidos: [],
+    lineas: [{ concepto: 'Contasimple · octubre 2026', base_cent: 3000, iva_cent: 630 }],
+    pdf: { filas: [{ tipo: 'linea', nombre: 'Contasimple', mes: 'octubre 2026', explicacion: null, cantidad: 1, precioCent: 3000, importeCent: 3000 }],
+      pago: { forma: 'Domiciliación bancaria SEPA', detalle: null }, pagado: { fecha: '2026-11-04', cent: 3630 } } }
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_contasimple_del_mes/, (r) => objeto(r, { facturas: de('3') ? [] : [CONTASIMPLE], fuera: [], n: de('3') ? 0 : 1, cent: de('3') ? 0 : 3630, mes_servicio: 'octubre 2026' }))
+  // R23g · El trabajo de emitir en segundo plano: comprobando, emitiendo (la mitad) y hecho, una lectura cada vez.
+  const avance = () => {
+    const t = e.trabajo
+    if (!t) return { estado: 'nada' }
+    const n = t.serie1.length + (t.contasimple ? 1 : 0)
+    t.lecturas++
+    if (t.lecturas === 3) { e.emitidas.push(...emitir('1', t.serie1, false)); if (t.contasimple) e.emitidas.push(...emitir('3', [CONTASIMPLE], false)) }
+    const serie = (s: string, k: number) => { const xs = e.emitidas.filter((x) => x.serie === s && !x.prueba); return { serie: s, n: k, hechas: xs.length, primera: xs[0]?.numero ?? null, ultima: xs.at(-1)?.numero ?? null } }
+    if (t.lecturas === 1) return { estado: 'comprobando', n, hechas: 0, series: [] }
+    if (t.lecturas === 2) return { estado: 'emitiendo', n, hechas: 0, series: [] }
+    return { estado: 'hecho', n, hechas: n, series: [serie('1', t.serie1.length), ...(t.contasimple ? [serie('3', 1)] : [])], texto: `Emitidas las ${n} facturas de 2026-11.` }
+  }
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_emision_avance/, (r) => objeto(r, avance()))
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_emision_pedir/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    e.pedidas.push({ accion: 'pedir', ...b })
+    e.trabajo = { lecturas: 0, serie1: (b.p_serie1 as Fila).facturas as Fila[], contasimple: b.p_contasimple === true }
+    return objeto(r, avance())
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_pdf_de_emitidas/, (r) => objeto(r, e.emitidas.map((x) => ({ invoice_id: x.invoice_id, serie: x.serie, cliente: x.cliente, numero: x.numero, fecha: x.fecha,
+    customer: { nombre: `Cliente ${x.cliente}, S.L.`, nif: 'B00000000', calle: 'Calle Inventada 1', cp: '28000', ciudad: 'Madrid' }, base_cent: x.base_cent, iva_cent: x.iva_cent, total_cent: x.total_cent,
+    retencion_cent: 0, con_pdf: x.pdf, datos: x.datos, suplidos: x.suplidos }))))
+  await page.route(/\/rest\/v1\/rpc\/conta_venta_pdf_guardar/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    const x = e.emitidas.find((y) => y.invoice_id === b.p_id)
+    if (x) x.pdf = true
+    e.pedidas.push({ accion: 'pdf' })
+    return objeto(r, { ruta: 'x.pdf', ya_estaba: false })
+  })
   await page.route(/\/storage\/v1\/object\/conta-documentos\//, (r) => { const b = r.request().postDataBuffer(); if (b) e.pdfs.push(b); return objeto(r, { Key: 'conta-documentos/x.pdf' }) })
   // Respuesta 6 · El lote en seco antes de retirar: bien, salvo que la prueba diga qué cliente falla.
   await page.route(/\/rest\/v1\/rpc\/conta_qbo_comprobar/, (r) => {
@@ -158,6 +201,13 @@ async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
     if (b.accion === 'retirar') { e.pedidas.push(b); e.retirado = true; return objeto(r, { ok: true, frase: 'Retiradas de Cegid las 5 líneas de 2026-11 (629,20 €). Comprobado en Cegid: no queda ninguna.' }) }
     if (b.accion === 'volver_a_mandar') { e.pedidas.push(b); return objeto(r, { ok: true, frase: 'Vuelto a mandar a Cegid: las 5 líneas de 2026-11 (629,20 €), las mismas que se retiraron. Factura Cegid.' }) }
     return r.fallback()
+  })
+  // R23g · Justo antes de emitir, la última factura de cada serie, leída ahora de Cegid.
+  await page.route(/\/functions\/v1\/conta-cegid-leer/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    if (b.accion !== 'ultimas') return r.fallback()
+    e.pedidas.push(b)
+    return objeto(r, { ok: true, frase: 'Leído de Cegid ahora: serie 1, la 2026/1/2749; serie 3, la 2026/3/134.' })
   })
   return e
 }
@@ -186,7 +236,7 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Emitir las facturas de noviembre' })).toBeVisible({ timeout: 30_000 })
     await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toContainText('Falta el visto bueno de QBO')
-    await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeDisabled()
+    await expect(page.locator('[data-prueba="emitir-todo"]')).toBeDisabled()
 
     // 2 · Con el visto bueno: el aviso, el total, el número de facturas y la numeración.
     e.vistoBueno = true
@@ -194,7 +244,11 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
     await expect(page.locator('[data-prueba="aviso-sin-vuelta"]')).toHaveText('Al emitir, las facturas de noviembre las hace Sumied y ya no se pueden volver a mandar a Cegid.', { timeout: 30_000 })
     await expect(page.locator('[data-prueba="resumen-emitir"]')).toHaveText('4 facturas · 629,20 € · De la 2026/1/2750 a la 2026/1/2753')
-    await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeEnabled()
+    // R23g · Contasimple, en la serie 3, con su numeración.
+    await expect(page.locator('[data-prueba="resumen-contasimple"]')).toHaveText('Contasimple: 1 factura · 36,30 € · La 2026/3/135')
+    await expect(page.getByRole('table', { name: 'Contasimple que se emite' })).toContainText('Contasimple · octubre 2026')
+    await expect(page.locator('[data-prueba="emitir-todo"]')).toHaveText('Emitir 5 facturas')
+    await expect(page.locator('[data-prueba="emitir-todo"]')).toBeEnabled()
     // QBO cobra a mes vencido: las facturas de noviembre son del servicio de octubre, igual que en la revisión.
     const seEmite = page.getByRole('table', { name: 'Lo que se emite' })
     await expect(seEmite).toContainText('octubre 2026')
@@ -223,11 +277,24 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(page.getByRole('table', { name: 'Facturas emitidas' })).toContainText('2026/1/2750 (prueba)')
     await expect(page.locator('[data-prueba="resumen-emitir"]')).toHaveText('3 facturas · 508,20 € · De la 2026/1/2751 a la 2026/1/2753')
 
-    // 5 · El resto del lote.
-    await page.getByRole('button', { name: 'Retirar de Cegid y emitir' }).click()
-    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('Emitidas 3 facturas de la serie 1 de 2026-11: de la 2026/1/2751 a la 2026/1/2753', { timeout: 60_000 })
+    // 5 · R23g · El resto del lote, con Contasimple: lee Cegid, comprueba, pregunta y, con el sí, la base emite en segundo plano.
+    await page.locator('[data-prueba="emitir-todo"]').click()
+    await expect(page.locator('[data-prueba="frase-confirmar"]')).toHaveText('Vas a emitir 4 facturas, de la 2026/1/2751 a la 2026/1/2753 y la 2026/3/135, por 544,50 €. ¿Emitir?', { timeout: 30_000 })
+    expect(e.pedidas.find((x) => x.accion === 'ultimas')?.series).toEqual(['1', '3'])
+    expect(e.pedidas.some((x) => x.accion === 'pedir')).toBe(false)
+    await foto(page, `confirmar-${tam.width}`)
+    await page.getByRole('button', { name: 'Sí, emitir' }).click()
+    await expect(page.locator('[data-prueba="avance-emitir"]').getByRole('progressbar')).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('Emitidas las 4 facturas: serie 1: de la 2026/1/2751 a la 2026/1/2753 · Contasimple (serie 3): la 2026/3/135.', { timeout: 60_000 })
+    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('PDF hecho de 4 de 4')
+    const pedir = e.pedidas.find((x) => x.accion === 'pedir')!
+    expect(pedir.p_contasimple).toBe(true)
+    const s1 = (pedir.p_serie1 as Fila).facturas as Fila[]
+    expect(s1).toHaveLength(3)
+    expect(s1.every((f) => Array.isArray((f.pdf as Fila).filas) && ((f.pdf as Fila).filas as Fila[]).length > 0)).toBe(true)
     await expect(page.locator('[data-prueba="nada-que-emitir"]')).toBeVisible()
-    await expect(page.getByRole('table', { name: 'Facturas emitidas' }).getByRole('row')).toHaveCount(5)
+    await expect(page.getByRole('table', { name: 'Facturas emitidas' }).getByRole('row')).toHaveCount(6)
+    await expect(page.getByRole('table', { name: 'Facturas emitidas' })).toContainText('2026/3/135')
     await foto(page, `emitidas-${tam.width}`)
     expect(errores, 'errores de la página').toEqual([])
   })
@@ -269,16 +336,16 @@ test('R23d · «Emitir las facturas» a 1366 con un suplido: su línea sin IVA, 
   await expect(sup).toContainText('Suplidos · Notaría y registro')
   await expect(sup).toContainText('300,00 € sin IVA y fuera de la base')
   await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toContainText('tiene más de una cuenta de suplidos (521) y ninguna cuadra con su saldo')
-  await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeDisabled()
+  await expect(page.locator('[data-prueba="emitir-todo"]')).toBeDisabled()
   await sup.getByRole('combobox').selectOption('c77')
   await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeEnabled()
+  await expect(page.locator('[data-prueba="emitir-todo"]')).toBeEnabled()
   await sup.scrollIntoViewIfNeeded()
   await foto(page, 'emitir-suplido-1366')
 
   // Respuesta 6 · Si el lote no pasa la comprobación en seco, no se retira nada de Cegid ni se emite, y se dice de quién.
   e.comprobarFalla = 105
-  await page.getByRole('button', { name: 'Retirar de Cegid y emitir' }).click()
+  await page.locator('[data-prueba="emitir-todo"]').click()
   await expect(page.locator('[data-prueba="emitir-fallo"]')).toContainText('No se ha retirado nada de Cegid ni se ha emitido nada')
   await expect(page.locator('[data-prueba="emitir-fallo"]')).toContainText('Al cliente 105 le falta la dirección en su ficha')
   expect(e.pedidas.filter((x) => x.accion === 'retirar' || x.accion === 'emitir')).toEqual([])
@@ -302,4 +369,6 @@ test('R23d · «Emitir las facturas» a 1366 con un suplido: su línea sin IVA, 
   expect(texto).toContain('Notaría y registro')
   expect(texto).toContain('2026/1/2750')
   for (const x of ['578,51', '121,49', '300,00', '1.000,00']) expect(texto).toContain(x)
+  // R23g · El PDF, hecho con lo guardado en la factura: con el periodo del servicio debajo de la fecha.
+  expect(texto).toContain('Periodo del servicio:')
 })

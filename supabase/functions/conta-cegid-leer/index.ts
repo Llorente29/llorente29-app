@@ -10,7 +10,11 @@
 //     una; ninguna llamada pasa de un minuto. La primera página de cada cosa borra la foto de antes de esa empresa.
 //   · { company_id, accion: 'detalle', que: 'clientes' | 'conceptos', desde }: el detalle de 25 clientes (sus
 //     conceptos fijos, GetCustomer) o de 25 conceptos (IVA, retención, GetConcept), desde el que se le diga.
-// Solo un administrador de la cuenta. En una cuenta de demostración, no se entra (puerta.ts).
+//   · R23g · { company_id, accion: 'ultimas', series: ['1', '3'] }: justo antes de emitir, la ÚLTIMA factura de cada serie
+//     del ejercicio de hoy, leída en ese momento de Cegid (una llamada por serie). Se guarda en conta_cegid_serie_leida (con
+//     la hora: la base no deja emitir con una lectura de hace más de 30 minutos) y la factura, en conta_cegid_factura. La
+//     base numera desde el mayor de lo leído. Un administrador o un encargado de la cuenta (los que emiten).
+// Lo demás, solo un administrador de la cuenta. En una cuenta de demostración, no se entra (puerta.ts).
 // Contesta 200 con el resultado o { error } en palabras (regla 8): 401 sin sesión, 403 sin permiso, 404 sin
 // conexión, 409 si faltan claves o el código, 502 si Cegid falla. En el registro, nada de lo leído ni las claves.
 //
@@ -64,8 +68,10 @@ Deno.serve(async (req) => {
   let b: Fila = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
-  const accion = b.accion === "probar" || b.accion === "leer" || b.accion === "detalle" ? b.accion : "";
-  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, leer o detalle)" }, 400);
+  const accion = b.accion === "probar" || b.accion === "leer" || b.accion === "detalle" || b.accion === "ultimas" ? b.accion : "";
+  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, leer, detalle o ultimas)" }, 400);
+  const series = Array.isArray(b.series) ? [...new Set((b.series as unknown[]).map((x) => String(x).trim()).filter((x) => /^[0-9A-Z]{1,5}$/.test(x)))] : [];
+  if (accion === "ultimas" && (series.length === 0 || series.length > 10)) return json({ error: "ultimas necesita las series (de 1 a 10)" }, 400);
   const que = (["clientes", "conceptos", "facturas"] as const).find((x) => x === b.que) ?? null;
   const pagina = Number(b.pagina ?? 0), ejercicio = Number(b.ejercicio ?? 0), desde = Number(b.desde ?? 0);
   if (accion === "leer" && (!que || !Number.isInteger(pagina) || pagina < 0 || pagina > 999)) return json({ error: "leer necesita que (clientes, conceptos o facturas) y la página" }, 400);
@@ -75,8 +81,13 @@ Deno.serve(async (req) => {
   // La sociedad, con los permisos de quien llama; y solo un administrador.
   const { data: co } = await sb.from("company").select("id, account_id").eq("id", companyId).maybeSingle();
   if (!co) return json({ error: "Esa sociedad no es de tu cuenta." }, 403);
-  const { data: admin } = await sb.rpc("current_user_is_admin_of", { p_account_id: co.account_id });
-  if (admin !== true) return json({ error: "Solo un administrador de la cuenta lee la facturación de Cegid." }, 403);
+  if (accion === "ultimas") {
+    const { data: puede } = await sb.rpc("current_user_is_admin_or_manager_of", { p_account_id: co.account_id });
+    if (puede !== true) return json({ error: "Solo un administrador o un encargado de la cuenta emite facturas." }, 403);
+  } else {
+    const { data: admin } = await sb.rpc("current_user_is_admin_of", { p_account_id: co.account_id });
+    if (admin !== true) return json({ error: "Solo un administrador de la cuenta lee la facturación de Cegid." }, 403);
+  }
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   if (!(await cuentaPuedeSalir(srv, co.account_id))) return json({ error: EN_LA_DEMO, demo: true }, 409);
 
@@ -102,6 +113,28 @@ Deno.serve(async (req) => {
       const clientes = cl.status === 200 ? Number((cl.json as Fila | null)?.resultadosTotales ?? NaN) : NaN;
       const p: Probado = { campo: api.campoEmpresa, empresa: c.empresa, idCliente: api.idCliente, clientes: Number.isFinite(clientes) ? clientes : null, series, ejercicio: ejercicioHoy };
       return json({ ok: true, ...p, frase: fraseProbado(p) });
+    }
+
+    if (accion === "ultimas") {
+      // R23g · La última factura de cada serie, leída ahora. Si Cegid falla en una, no se guarda nada a medias de esa serie y se dice.
+      const ejercicio = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date()).slice(0, 4));
+      const leidas: { serie: string; ultimo: number | null }[] = [];
+      for (const serie of series) {
+        const r = await api.get(rutaUltimaFactura(ejercicio, serie));
+        if (r.status !== 200 && r.status !== 204) throw new FalloDiezRec(`Cegid contesta ${r.status} al leer la última factura de la serie ${serie}`, r.status);
+        const x = r.status === 200 ? ((r.json as Fila | null)?.datos as Fila[] | undefined)?.[0] : undefined;
+        const f = x ? facturaCegid(x) : null;
+        if (f && (f.serie.trim() !== serie || f.ejercicio !== ejercicio)) throw new FalloDiezRec(`Cegid ha dado una factura de otra serie al leer la serie ${serie}`, 502);
+        if (f) {
+          const { error } = await srv.from("conta_cegid_factura").upsert({ ...base, ...f });
+          if (error) return json({ error: `no se ha podido guardar la última factura de la serie ${serie}: ${error.message}` }, 500);
+        }
+        const { error } = await srv.from("conta_cegid_serie_leida").upsert({ company_id: companyId, account_id: co.account_id, ejercicio, serie, ultimo: f?.codigo ?? null, leido_at: base.leido_at });
+        if (error) return json({ error: `no se ha podido guardar lo leído de la serie ${serie}: ${error.message}` }, 500);
+        leidas.push({ serie, ultimo: f?.codigo ?? null });
+      }
+      return json({ ok: true, ejercicio, leidas, leido_at: base.leido_at,
+        frase: `Leído de Cegid ahora: ${leidas.map((l) => (l.ultimo == null ? `serie ${l.serie}, ninguna en ${ejercicio}` : `serie ${l.serie}, la ${ejercicio}/${l.serie}/${l.ultimo}`)).join('; ')}.` });
     }
 
     if (accion === "leer") {

@@ -3,33 +3,43 @@
 // R23 · PR 3 · «Emitir las facturas» de «Facturar el mes», con «Facturar con Sumied» encendido (respuesta 2, 29/11):
 //   · arriba, en una línea, lo que no tiene vuelta atrás: «Al emitir, las facturas de <mes> las hace Sumied y ya no se
 //     pueden volver a mandar a Cegid»;
-//   · un solo botón grande, «Retirar de Cegid y emitir»: retira de Cegid lo mandado del mes (comprobado en Cegid) y emite
-//     todas las facturas de la serie de una vez, con el total, el número de facturas y la primera y la última numeración;
 //   · «Emitir solo esta para probar», con un cliente: también retira primero;
 //   · «Volver a mandar a Cegid», discreto, solo mientras Sumied no haya emitido nada del mes;
 //   · lo que queda fuera, con su porqué, y lo emitido, con su número, su fecha y su PDF;
 //   · R23d · los suplidos, en «Lo que se emite» con su 521: la del cliente, una nueva «Suplidos <cliente>» o, si no se
 //     sabe cuál, un desplegable con sus saldos; sin elegir, no se emite y se dice al lado del botón.
 // Respuesta 6 · Antes de retirar de Cegid (y antes de «Emitir solo esta para probar»), el lote ENTERO se comprueba en seco
-// en la base: si algo falla, no se retira nada y se dice qué falla y de qué clientes. Así el mes nunca queda retirado y sin
-// emitir, y una prueba no deja el resto bloqueado.
+// en la base: si algo falla, no se retira nada y se dice qué falla y de qué clientes.
+// R23g · Emitir el mes de una vez, con las series de Cegid y en segundo plano (Julio, 30/11):
+//   · el lote son dos series: la 1 (lo de la revisión) y Contasimple, la 3 (la arma la base, de GoCardless), cada una con su
+//     número de facturas, su total y su primera y última numeración;
+//   · un botón grande, «Emitir N facturas»: Sumied vuelve a leer de Cegid la última factura de cada serie, comprueba el lote
+//     en seco y PREGUNTA, en una frase: «Vas a emitir N facturas, de la 2026/1/2750 a la … y de la 2026/3/135 a la …, por
+//     Z €. ¿Emitir?»;
+//   · con el sí, retira de Cegid y lo PIDE a la base, que emite por tandas en segundo plano: una barra dice por dónde va
+//     (aunque se cierre la pantalla, sigue; al volver, se ve). Si se para, dice por qué y «Seguir emitiendo» lo retoma;
+//   · al acabar, los PDF, hechos con lo guardado en cada factura (nunca con la revisión del navegador), con su barra.
 // Cada botón confirma o falla en pantalla, con su contenido (regla 8). La base lo comprueba todo otra vez al emitir.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Revision } from '@/modules/conta/gestoria/r22/borradores'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
-import { datosBorrador } from '@/modules/conta/gestoria/r22/pdf'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { cuentaDeSuplido, loteAEmitir, type CuentaDeSuplido } from './emitir'
-import { deLaALa, puedeEmitir, type NumeracionSumied } from './numeracion'
+import { puedeEmitir, type NumeracionSumied } from './numeracion'
+import { datosDeEmitida, fraseConfirmar, fueraParaPedir, lineaDeAvance, nombreSerie, paraPedir, porcentaje, tramo, type AvanceEmision } from './lote'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
 import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
-import { retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
-import { comprobarQbo, emitirQbo, guardarPdfQbo, leerCuentasSuplido, leerEmitidasQbo, leerMesQbo, type CuentasSuplido, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
+import { leerUltimasCegid, retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
+import { comprobarQbo, emitirQbo, guardarPdfQbo, leerAvanceEmision, leerContasimple, leerCuentasSuplido, leerEmitidasGuardadas, leerEmitidasQbo, leerMesQbo, pedirEmision, seguirEmision,
+  type ContasimpleMes, type CuentasSuplido, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const nombreMes = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1]
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const mayuscula = (t: string) => `${t[0].toUpperCase()}${t.slice(1)}`
+const CADA_MS = 2000
 
 export interface PropsEmitirQbo {
   empresa: { id: string; nombre: string }
@@ -56,121 +66,254 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const [prueba, setPrueba] = useState<number | ''>('')
   const [vb, setVb] = useState<VistoBueno | null | undefined>(undefined)
   const [cs, setCs] = useState<CuentasSuplido | null>(null)
+  const [csMes, setCsMes] = useState<ContasimpleMes | null>(null)
   const [elegidas, setElegidas] = useState<ReadonlyMap<number, string>>(new Map())
+  const [confirmar, setConfirmar] = useState<string | null>(null)
+  const [trabajo, setTrabajo] = useState<AvanceEmision | null>(null)
+  const [pdfs, setPdfs] = useState<{ hechos: number; de: number } | null>(null)
+  const vivo = useRef(true)
   const conSuplidos = useMemo(() => loteAEmitir(p.revision.facturas).facturas.filter((f) => f.suplidos.length).map((f) => f.cliente), [p.revision])
 
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false } }, [])
   useEffect(() => {
-    let vivo = true
+    let sigue = true
     // El visto bueno se lee aquí, cada vez que se abre: el que leyó «Facturar el mes» al entrar puede ser de antes de darlo.
     Promise.all([leerNumeracionSumied(p.empresa.id), leerMesQbo(p.empresa.id, p.mes), leerEmitidasQbo(p.empresa.id, p.mes), leerVistoBueno(p.empresa.id, p.mes, p.serie),
-      leerCuentasSuplido(p.empresa.id, conSuplidos)])
-      .then(([a, b, c, d, e]) => { if (vivo) { setN(a); setM(b); setEmitidas(c); setVb(d); setCs(e); setError(null) } }, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
-    return () => { vivo = false }
+      leerCuentasSuplido(p.empresa.id, conSuplidos), leerContasimple(p.empresa.id, p.mes), leerAvanceEmision(p.empresa.id, p.mes)])
+      .then(([a, b, c, d, e, f, g]) => { if (sigue) { setN(a); setM(b); setEmitidas(c); setVb(d); setCs(e); setCsMes(f); setTrabajo(g); setError(null) } }, (e: unknown) => { if (sigue) setError(msg(e)) })
+    return () => { sigue = false }
   }, [p.empresa.id, p.mes, p.serie, vuelta, conSuplidos])
 
+  // Mientras la base emite (o comprueba), se mira cada 2 segundos por dónde va; al acabar, se hacen los PDF.
+  const enMarcha = trabajo?.estado === 'comprobando' || trabajo?.estado === 'emitiendo'
+  useEffect(() => {
+    if (!enMarcha) return
+    const t = setInterval(() => {
+      leerAvanceEmision(p.empresa.id, p.mes).then((a) => {
+        if (!vivo.current) return
+        setTrabajo(a)
+        if (a.estado === 'hecho') void alAcabar(a)
+        if (a.estado === 'fallo') { setFallo(a.texto ?? 'Se ha parado.'); setVuelta((v) => v + 1) }
+      }, (e: unknown) => { if (vivo.current) setFallo(`No he podido leer por dónde va: ${msg(e)}. Sigue emitiendo en la base; vuelve a abrir esta pantalla.`) })
+    }, CADA_MS)
+    return () => clearInterval(t)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enMarcha, p.empresa.id, p.mes])
+
   const ya = useMemo(() => new Set((emitidas ?? []).filter((e) => e.serie === p.serie).map((e) => e.cliente)), [emitidas, p.serie])
+  const ya3 = useMemo(() => new Set((emitidas ?? []).filter((e) => e.serie === '3').map((e) => e.cliente)), [emitidas])
   const lote = useMemo(() => {
     const l = loteAEmitir(p.revision.facturas)
     const facturas = l.facturas.filter((f) => !ya.has(f.cliente))
     return { ...l, facturas, totalCent: facturas.reduce((s, f) => s + f.total_cent, 0) }
   }, [p.revision, ya])
+  const contasimple = useMemo(() => (csMes?.facturas ?? []).filter((f) => !ya3.has(f.cliente)), [csMes, ya3])
+  const cent3 = contasimple.reduce((t, f) => t + f.total_cent, 0)
 
   if (error) return <section className="r23-emitir" style={{ maxWidth: 900, margin: '24px auto', padding: '0 20px' }}>
     <p className="cxt-ambar" role="alert">No se puede emitir: {error}</p>
     <button type="button" className="cx-boton-sec" onClick={p.alVolver}>Volver a «Facturar el mes»</button></section>
-  if (!n || !m || !emitidas || vb === undefined || !cs) return <p style={{ padding: 24 }} role="status">Leyendo cómo está el mes…</p>
+  if (!n || !m || !emitidas || vb === undefined || !cs || !csMes || !trabajo) return <p style={{ padding: 24 }} role="status">Leyendo cómo está el mes…</p>
 
-  const numeracion = puedeEmitir(n, p.serie)
-  const rango = deLaALa(n, p.serie, lote.facturas.length)
-  const sinVistoBueno = !vb
+  const numeracion = lote.facturas.length ? puedeEmitir(n, p.serie) : { puede: true, porque: null }
+  const numeracion3 = contasimple.length ? puedeEmitir(n, '3') : { puede: true, porque: null }
+  const rango = tramo(n, p.serie, lote.facturas.length)
+  const rango3 = tramo(n, '3', contasimple.length)
+  const total = lote.facturas.length + contasimple.length
   // R23d · La 521 de los suplidos de cada factura: la que se sabe, la que se elija o una nueva.
   const cuenta521 = new Map<number, CuentaDeSuplido>(lote.facturas.filter((f) => f.suplidos.length)
     .map((f) => [f.cliente, cuentaDeSuplido(cs.porCliente.get(f.cliente) ?? [], f.suplidos.reduce((t, x) => t + x.cent, 0))]))
   const sinElegir = lote.facturas.find((f) => cuenta521.get(f.cliente)?.tipo === 'elegir' && !elegidas.has(f.cliente))
-  const bloqueo = !numeracion.puede ? numeracion.porque : sinVistoBueno ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).'
+  const bloqueo = !numeracion.puede ? numeracion.porque : !numeracion3.puede ? numeracion3.porque
+    : lote.facturas.length > 0 && !vb ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).'
     : sinElegir ? `${sinElegir.nombre} tiene más de una cuenta de suplidos (521) y ninguna cuadra con su saldo: elige a cuál va su suplido, abajo en «Lo que se emite».` : null
+  const series = [{ serie: p.serie, nombre: nombreSerie(p.serie), facturas: lote.facturas.length, cent: lote.totalCent }, { serie: '3', nombre: nombreSerie('3'), facturas: contasimple.length, cent: cent3 }]
+  const nombre = (cli: number) => lote.facturas.find((f) => f.cliente === cli)?.nombre ?? String(cli)
+  // Cada factura de la serie 1 con lo que pinta su PDF: la base lo comprueba contra sus líneas y lo guarda con ella.
+  const conPdf = () => paraPedir(lote.facturas, p.revision.facturas, elegidas).map((x, i) => ({ ...lote.facturas[i], pdf: x.pdf }))
 
-  async function hacerPdfs(lista: { cliente: number; factura: string; numero: string; fecha: string }[]): Promise<number> {
+  /** Los PDF de las emitidas que aún no lo tienen, con lo guardado en cada una. */
+  async function hacerPdfs(): Promise<{ hechos: number; de: number }> {
+    const faltan = (await leerEmitidasGuardadas(p.empresa.id, p.mes)).filter((e) => !e.conPdf)
     let hechos = 0
-    for (const e of lista) {
-      const f = p.revision.facturas.find((x) => x.cliente.codigo === e.cliente)
-      if (!f) continue
-      setAvance(`Haciendo el PDF de la ${e.numero} (${hechos + 1} de ${lista.length})…`)
-      await guardarPdfQbo(p.accountId, e.factura, { ...datosBorrador(f, p.emisor, { direccion: p.direcciones.get(f.cliente.codigo) ?? [] }), numero: e.numero, fecha: e.fecha })
+    setPdfs({ hechos: 0, de: faltan.length })
+    for (const e of faltan) {
+      setAvance(`Haciendo el PDF de la ${e.numero} (${hechos + 1} de ${faltan.length})…`)
+      await guardarPdfQbo(p.accountId, e.invoiceId, datosDeEmitida(e, p.emisor))
       hechos++
+      if (vivo.current) setPdfs({ hechos, de: faltan.length })
     }
-    return hechos
+    return { hechos, de: faltan.length }
   }
   async function retirarSiFalta(): Promise<string | null> {
     if (m!.retiradaAt && m!.quedanEnCegid === 0) return null
     setAvance(`Retirando de Cegid lo mandado de ${nombreMes(p.mes)} y comprobando que no queda nada…`)
     return await retirarDeCegid(p.empresa.id, p.mes)
   }
-  async function emitir(soloUno: number | null) {
-    setOcupado(true); setHecho(null); setFallo(null)
+  /** El lote de la serie 1 entero, en seco: null si se puede emitir; si no, qué falla y de quién. (Contasimple lo comprueba la base al empezar.) */
+  async function comprobarTodo(): Promise<string | null> {
+    if (!lote.facturas.length) return null
+    const c = await comprobarQbo(p.empresa.id, p.mes, p.serie, conPdf(), lote.fuera, p.quien, elegidas)
+    return c.ok ? null : c.fallos.length ? c.fallos.map((x) => `${nombre(x.cliente)}: ${x.porque}`).join(' · ') : c.lote ?? c.frase
+  }
+
+  async function emitirPrueba(cliente: number) {
+    setOcupado(true); setHecho(null); setFallo(null); setConfirmar(null)
     try {
       setAvance('Comprobando todas las facturas antes de tocar Cegid…')
-      const c = await comprobarQbo(p.empresa.id, p.mes, p.serie, lote.facturas, lote.fuera, p.quien, elegidas)
-      if (!c.ok) {
-        const nombre = (cli: number) => lote.facturas.find((f) => f.cliente === cli)?.nombre ?? String(cli)
-        setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${c.fallos.length ? c.fallos.map((x) => `${nombre(x.cliente)}: ${x.porque}`).join(' · ') : c.lote ?? c.frase}`)
-        return
-      }
+      const mal = await comprobarTodo()
+      if (mal) { setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${mal}`); return }
       const retirado = await retirarSiFalta()
-      const facturas = soloUno == null ? lote.facturas : lote.facturas.filter((f) => f.cliente === soloUno)
-      setAvance(soloUno == null ? `Emitiendo ${facturas.length} facturas…` : 'Emitiendo la factura de prueba…')
-      const r = await emitirQbo(p.empresa.id, p.mes, p.serie, facturas, soloUno == null ? lote.fuera : [], soloUno != null, p.quien, elegidas)
-      const pdfs = await hacerPdfs(r.emitidas)
-      setHecho(`${retirado ? `${retirado} ` : ''}${r.frase} PDF hecho de ${pdfs} de ${r.emitidas.length}.`)
-    } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) }
+      setAvance('Emitiendo la factura de prueba…')
+      const r = await emitirQbo(p.empresa.id, p.mes, p.serie, conPdf().filter((f) => f.cliente === cliente), [], true, p.quien, elegidas)
+      const h = await hacerPdfs()
+      setHecho(`${retirado ? `${retirado} ` : ''}${r.frase} PDF hecho de ${h.hechos} de ${h.de}.`)
+    } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) }
+  }
+  /** «Emitir N facturas»: lee Cegid ahora, comprueba en seco y pregunta. */
+  async function preparar() {
+    setOcupado(true); setHecho(null); setFallo(null); setConfirmar(null)
+    try {
+      setAvance('Leyendo de Cegid la última factura de cada serie…')
+      await leerUltimasCegid(p.empresa.id, series.filter((s) => s.facturas > 0).map((s) => s.serie))
+      const n2 = await leerNumeracionSumied(p.empresa.id)
+      setN(n2)
+      for (const s of series.filter((x) => x.facturas > 0)) {
+        const k = puedeEmitir(n2, s.serie)
+        if (!k.puede) { setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${k.porque}`); return }
+      }
+      setAvance('Comprobando todas las facturas antes de tocar Cegid…')
+      const mal = await comprobarTodo()
+      if (mal) { setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${mal}`); return }
+      setConfirmar(fraseConfirmar(n2, series))
+    } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null) }
+  }
+  /** Con el sí: retira de Cegid si falta y pide a la base que emita, en segundo plano. */
+  async function emitirTodo() {
+    setOcupado(true); setHecho(null); setFallo(null); setConfirmar(null)
+    try {
+      const retirado = await retirarSiFalta()
+      if (retirado) setHecho(retirado)
+      setAvance('Pidiendo que se emitan…')
+      setTrabajo(await pedirEmision(p.empresa.id, p.mes, { facturas: paraPedir(lote.facturas, p.revision.facturas, elegidas), fuera: fueraParaPedir(lote.fuera) },
+        contasimple.length > 0, p.quien))
+    } catch (e) { setFallo(msg(e)); setVuelta((v) => v + 1) } finally { setOcupado(false); setAvance(null) }
+  }
+  async function alAcabar(a: AvanceEmision) {
+    setOcupado(true)
+    try {
+      const h = await hacerPdfs()
+      if (vivo.current) setHecho(`${lineaDeAvance(a)} PDF hecho de ${h.hechos} de ${h.de}.`)
+    } catch (e) { if (vivo.current) setFallo(`Emitidas, pero un PDF ha fallado: ${msg(e)}. Pulsa «Hacer los PDF que faltan».`) }
+    finally { if (vivo.current) { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) } }
+  }
+  async function seguir() {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try {
+      setAvance('Leyendo de Cegid la última factura de cada serie…')
+      await leerUltimasCegid(p.empresa.id, trabajo!.series.filter((s) => s.hechas < s.n).map((s) => s.serie))
+      setTrabajo(await seguirEmision(p.empresa.id, p.mes))
+    } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null) }
   }
   async function volver() {
     setOcupado(true); setHecho(null); setFallo(null)
-    try { setHecho(await volverAMandarCegid(p.empresa.id, p.mes)) } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) }
+    try { setHecho(await volverAMandarCegid(p.empresa.id, p.mes)) } catch (e) { setFallo(msg(e)) }
     finally { setOcupado(false); setVuelta((v) => v + 1) }
   }
   async function pdfsQueFaltan() {
     setOcupado(true); setHecho(null); setFallo(null)
-    try {
-      const faltan = emitidas!.filter((e) => !e.conPdf && e.numero && e.fecha).map((e) => ({ cliente: e.cliente, factura: e.invoiceId, numero: e.numero!, fecha: e.fecha! }))
-      const h = await hacerPdfs(faltan)
-      setHecho(`PDF hecho de ${h} de ${faltan.length} facturas que no lo tenían.`)
-    } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) }
+    try { const h = await hacerPdfs(); setHecho(`PDF hecho de ${h.hechos} de ${h.de} facturas que no lo tenían.`) }
+    catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) }
   }
 
-  const deEsta = emitidas.filter((e) => e.serie === p.serie).sort((a, b) => String(a.numero).localeCompare(String(b.numero), 'es', { numeric: true }))
+  const deEsta = emitidas.filter((e) => e.serie === p.serie || e.serie === '3')
+    .sort((a, b) => a.serie.localeCompare(b.serie) || String(a.numero).localeCompare(String(b.numero), 'es', { numeric: true }))
   const sinPdf = deEsta.filter((e) => !e.conPdf).length
+  const pct = trabajo.estado !== 'nada' ? porcentaje(trabajo) : 0
+  const seVe = enMarcha || (trabajo.estado === 'fallo' && trabajo.hechas < trabajo.n)
   return (
     <section className="r23-emitir" aria-label="Emitir las facturas" style={{ maxWidth: 980, margin: '24px auto', padding: '0 20px' }} data-prueba="emitir-qbo">
       <button type="button" className="cx-boton-sec" onClick={p.alVolver}>‹ Volver a «Facturar el mes»</button>
       <h1 style={{ margin: '12px 0 4px', fontSize: 28 }}>Emitir las facturas de {nombreMes(p.mes)}</h1>
-      <p style={{ margin: 0, color: '#475569' }}>{p.empresa.nombre} · serie {p.serie} · las emite Sumied, con la numeración que lleva QBO.</p>
+      <p style={{ margin: 0, color: '#475569' }}>{p.empresa.nombre} · las emite Sumied, con la numeración que lleva QBO en Cegid.</p>
 
-      {lote.facturas.length > 0 && (
+      {(total > 0 || seVe) && (
         <div className="cx-tarjeta" style={{ marginTop: 16, padding: 18 }}>
           <p className="cxt-ambar" style={{ margin: '0 0 10px', fontWeight: 600 }} data-prueba="aviso-sin-vuelta">
             Al emitir, las facturas de {nombreMes(p.mes)} las hace Sumied y ya no se pueden volver a mandar a Cegid.
           </p>
-          <p style={{ margin: '0 0 12px', fontSize: 17 }} data-prueba="resumen-emitir">
-            <strong>{lote.facturas.length} {lote.facturas.length === 1 ? 'factura' : 'facturas'} · {euros(lote.totalCent)}</strong>{rango ? ` · ${rango}` : ''}
-          </p>
-          <button type="button" className="cx-boton cx-boton-grande" style={{ fontSize: 18, padding: '12px 22px' }} disabled={ocupado || !!bloqueo} onClick={() => { void emitir(null) }}>
-            Retirar de Cegid y emitir
-          </button>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 12 }}>
-            <label htmlFor="r23-prueba" style={{ fontSize: 14 }}>Emitir solo esta para probar:</label>
-            <select id="r23-prueba" value={prueba} onChange={(e) => setPrueba(e.target.value ? Number(e.target.value) : '')} disabled={ocupado}>
-              <option value="">Elige un cliente</option>
-              {lote.facturas.map((f) => <option key={f.cliente} value={f.cliente}>{f.nombre} · {euros(f.total_cent)}</option>)}
-            </select>
-            <button type="button" className="cx-boton-sec" disabled={ocupado || !!bloqueo || prueba === ''} onClick={() => { if (prueba !== '') void emitir(prueba) }}>Emitir solo esta para probar</button>
-          </div>
+          {lote.facturas.length > 0 && (
+            <p style={{ margin: '0 0 4px', fontSize: 17 }} data-prueba="resumen-emitir">
+              <strong>{lote.facturas.length} {lote.facturas.length === 1 ? 'factura' : 'facturas'} · {euros(lote.totalCent)}</strong>{rango ? ` · ${mayuscula(rango)}` : ''}
+            </p>
+          )}
+          {contasimple.length > 0 && (
+            <p style={{ margin: '0 0 4px', fontSize: 17 }} data-prueba="resumen-contasimple">
+              <strong>Contasimple: {contasimple.length} {contasimple.length === 1 ? 'factura' : 'facturas'} · {euros(cent3)}</strong>{rango3 ? ` · ${mayuscula(rango3)}` : ''}
+            </p>
+          )}
+          {total > 0 && !seVe && !confirmar && (
+            <button type="button" className="cx-boton cx-boton-grande" style={{ fontSize: 18, padding: '12px 22px', marginTop: 10 }} disabled={ocupado || !!bloqueo}
+              onClick={() => { void preparar() }} data-prueba="emitir-todo">
+              Emitir {total} {total === 1 ? 'factura' : 'facturas'}
+            </button>
+          )}
+          {confirmar && (
+            <div role="alertdialog" aria-label="Confirmar la emisión" data-prueba="confirmar-emitir"
+              style={{ marginTop: 12, padding: 16, borderRadius: 10, background: '#f2f7f6', border: '1px solid #dce6e5' }}>
+              <p style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 600 }} data-prueba="frase-confirmar">{confirmar}</p>
+              <p style={{ margin: '0 0 12px', color: '#475569', fontSize: 14 }}>
+                {m.retiradaAt && m.quedanEnCegid === 0 ? '' : `Primero se retira de Cegid lo mandado de ${nombreMes(p.mes)}. `}
+                Se emiten en segundo plano: puedes cerrar esta pantalla y, al volver, verás por dónde van.
+              </p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void emitirTodo() }}>Sí, emitir</button>
+                <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => setConfirmar(null)}>No, todavía no</button>
+              </div>
+            </div>
+          )}
+          {seVe && (
+            <div style={{ marginTop: 12 }} data-prueba="avance-emitir">
+              <div role="progressbar" aria-label="Emitiendo las facturas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
+                style={{ height: 12, borderRadius: 6, background: '#dce6e5', overflow: 'hidden' }}>
+                <div style={{ width: `${pct}%`, height: '100%', background: trabajo.estado === 'fallo' ? '#b45309' : '#0e6f6b', transition: 'width .4s' }} />
+              </div>
+              <p style={{ margin: '8px 0 0' }} role="status" data-prueba="linea-avance">{lineaDeAvance(trabajo)}</p>
+              {trabajo.estado === 'fallo' && (
+                <button type="button" className="cx-boton" style={{ marginTop: 10 }} disabled={ocupado} onClick={() => { void seguir() }} data-prueba="seguir-emitiendo">
+                  Seguir emitiendo ({trabajo.n - trabajo.hechas} que faltan)
+                </button>
+              )}
+            </div>
+          )}
+          {lote.facturas.length > 0 && !seVe && (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 14 }}>
+              <label htmlFor="r23-prueba" style={{ fontSize: 14 }}>Emitir solo esta para probar:</label>
+              <select id="r23-prueba" value={prueba} onChange={(e) => setPrueba(e.target.value ? Number(e.target.value) : '')} disabled={ocupado}>
+                <option value="">Elige un cliente</option>
+                {lote.facturas.map((f) => <option key={f.cliente} value={f.cliente}>{f.nombre} · {euros(f.total_cent)}</option>)}
+              </select>
+              <button type="button" className="cx-boton-sec" disabled={ocupado || !!bloqueo || prueba === ''} onClick={() => { if (prueba !== '') void emitirPrueba(prueba) }}>Emitir solo esta para probar</button>
+            </div>
+          )}
           {bloqueo && <p className="cxt-ambar" role="note" style={{ margin: '10px 0 0' }} data-prueba="bloqueo-emitir">{bloqueo}</p>}
         </div>
       )}
+      {pdfs && pdfs.de > 0 && pdfs.hechos < pdfs.de && (
+        <div style={{ marginTop: 10 }} data-prueba="avance-pdf">
+          <div role="progressbar" aria-label="Haciendo los PDF" aria-valuemin={0} aria-valuemax={pdfs.de} aria-valuenow={pdfs.hechos}
+            style={{ height: 8, borderRadius: 4, background: '#dce6e5', overflow: 'hidden' }}>
+            <div style={{ width: `${Math.round((pdfs.hechos / pdfs.de) * 100)}%`, height: '100%', background: '#0e6f6b' }} />
+          </div>
+        </div>
+      )}
+      {avance && <p role="status" style={{ marginTop: 10 }}>{avance}</p>}
+      {hecho && <p role="status" className="cxt-verde" style={{ marginTop: 10 }} data-prueba="emitir-hecho">{hecho}</p>}
+      {fallo && <p role="alert" className="cxt-ambar" style={{ marginTop: 10 }} data-prueba="emitir-fallo">{fallo}</p>}
+
       {lote.facturas.length > 0 && (
         <div style={{ marginTop: 20 }}>
-          <h2 style={{ fontSize: 18 }}>Lo que se emite · {lote.facturas.length}</h2>
+          <h2 style={{ fontSize: 18 }}>Lo que se emite · serie {p.serie} · {lote.facturas.length}</h2>
           <p style={{ margin: '0 0 8px', color: '#64748b', fontSize: 13 }}>Cada línea, como sale en la factura y en su PDF: las mismas que en la revisión de QBO.</p>
           <table className="cxl-tabla" aria-label="Lo que se emite">
             <thead><tr><th>Cliente</th><th>Línea</th><th className="cxl-der">Base</th><th className="cxl-der">IVA</th></tr></thead>
@@ -181,43 +324,57 @@ export function EmitirQbo(p: PropsEmitirQbo) {
                 <tr key={`${f.cliente}-s${i}`} data-prueba="linea-suplido"><td></td>
                   <td><strong>Suplidos</strong> · {x.frase}<br /><span style={{ color: '#64748b', fontSize: 13 }}>{euros(x.cent)} sin IVA y fuera de la base · <CuentaSuplido
                     c={cuenta521.get(f.cliente)!} siguiente={cs.siguiente} nombre={f.nombre} elegida={elegidas.get(f.cliente) ?? ''}
-                    alElegir={(id) => setElegidas((m) => { const n = new Map(m); if (id) n.set(f.cliente, id); else n.delete(f.cliente); return n })} /></span></td>
+                    alElegir={(id) => setElegidas((mm) => { const nn = new Map(mm); if (id) nn.set(f.cliente, id); else nn.delete(f.cliente); return nn })} /></span></td>
                   <td className="cxl-der">—</td><td className="cxl-der">sin IVA</td></tr>)),
             ])}</tbody>
           </table>
         </div>
       )}
-      {lote.facturas.length === 0 && <p style={{ marginTop: 16 }} data-prueba="nada-que-emitir">No queda nada por emitir de la serie {p.serie} de {nombreMes(p.mes)}.</p>}
+      {contasimple.length > 0 && (
+        <div style={{ marginTop: 20 }} data-prueba="tabla-contasimple">
+          <h2 style={{ fontSize: 18 }}>Contasimple · serie 3 · {contasimple.length}</h2>
+          <p style={{ margin: '0 0 8px', color: '#64748b', fontSize: 13 }}>
+            Los cobros de Contasimple de GoCardless de {nombreMes(p.mes)}, en la serie 3, como los facturaba Cegid. Míralos antes de emitir: al pulsar «Sí, emitir», QBO les da su visto bueno.
+          </p>
+          <table className="cxl-tabla" aria-label="Contasimple que se emite">
+            <thead><tr><th>Cliente</th><th>Línea</th><th className="cxl-der">Base</th><th className="cxl-der">IVA</th></tr></thead>
+            <tbody>{contasimple.flatMap((f) => f.lineas.map((l, i) => (
+              <tr key={`cs-${f.cliente}-${i}`}><td>{i === 0 ? f.nombre : ''}</td><td>{l.concepto}</td><td className="cxl-der">{euros(l.base_cent)}</td><td className="cxl-der">{euros(l.iva_cent)}</td></tr>)))}</tbody>
+          </table>
+        </div>
+      )}
+      {total === 0 && !seVe && <p style={{ marginTop: 16 }} data-prueba="nada-que-emitir">No queda nada por emitir de {nombreMes(p.mes)}.</p>}
 
-      {m.puedeVolver && (
+      {m.puedeVolver && !seVe && (
         <p style={{ marginTop: 12 }}>
           <button type="button" className="cx-enlace" disabled={ocupado} onClick={() => { void volver() }} data-prueba="volver-a-cegid">Volver a mandar a Cegid</button>
           <span style={{ color: '#64748b', fontSize: 13 }}> · manda a Cegid exactamente las {m.retiradas} líneas que se retiraron, mientras Sumied no haya emitido nada del mes.</span>
         </p>
       )}
-      {avance && <p role="status" style={{ marginTop: 10 }}>{avance}</p>}
-      {hecho && <p role="status" className="cxt-verde" style={{ marginTop: 10 }} data-prueba="emitir-hecho">{hecho}</p>}
-      {fallo && <p role="alert" className="cxt-ambar" style={{ marginTop: 10 }} data-prueba="emitir-fallo">{fallo}</p>}
 
-      {lote.fuera.length > 0 && (
+      {(lote.fuera.length > 0 || csMes.fuera.length > 0) && (
         <div style={{ marginTop: 20 }}>
-          <h2 style={{ fontSize: 18 }}>Fuera de esta emisión · {lote.fuera.length}</h2>
+          <h2 style={{ fontSize: 18 }}>Fuera de esta emisión · {lote.fuera.length + csMes.fuera.length}</h2>
           <table className="cxl-tabla" aria-label="Facturas que quedan fuera">
             <thead><tr><th>Cliente</th><th className="cxl-der">Importe</th><th>Por qué</th></tr></thead>
-            <tbody>{lote.fuera.map((f) => <tr key={f.cliente}><td>{f.nombre}</td><td className="cxl-der">{euros(f.total_cent)}</td><td>{f.porque}</td></tr>)}</tbody>
+            <tbody>
+              {lote.fuera.map((f) => <tr key={f.cliente}><td>{f.nombre}</td><td className="cxl-der">{euros(f.total_cent)}</td><td>{f.porque}</td></tr>)}
+              {csMes.fuera.map((f) => <tr key={f.gc_id}><td>{f.nombre} · Contasimple</td><td className="cxl-der">{euros(f.total_cent)}</td><td>{f.porque}</td></tr>)}
+            </tbody>
           </table>
         </div>
       )}
       {deEsta.length > 0 && (
         <div style={{ marginTop: 20 }}>
           <h2 style={{ fontSize: 18 }}>Emitidas · {deEsta.length}</h2>
-          {sinPdf > 0 && <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => { void pdfsQueFaltan() }}>Hacer los {sinPdf} PDF que faltan</button>}
+          {sinPdf > 0 && !enMarcha && <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => { void pdfsQueFaltan() }}>Hacer los {sinPdf} PDF que faltan</button>}
           <table className="cxl-tabla" aria-label="Facturas emitidas">
             <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th className="cxl-der">Total</th><th>PDF</th></tr></thead>
             <tbody>{deEsta.map((e) => {
               const f = p.revision.facturas.find((x) => x.cliente.codigo === e.cliente)
+              const c = csMes.facturas.find((x) => x.cliente === e.cliente)
               return <tr key={e.invoiceId}><td>{e.numero}{e.prueba ? ' (prueba)' : ''}</td><td>{e.fecha ? `${e.fecha.slice(8, 10)}/${e.fecha.slice(5, 7)}/${e.fecha.slice(0, 4)}` : '—'}</td>
-                <td>{f?.cliente.nombre ?? e.cliente}</td><td className="cxl-der">{euros(e.totalCent)}</td><td>{e.conPdf ? 'Sí' : 'Falta'}</td></tr>
+                <td>{(e.serie === '3' ? c?.nombre : f?.cliente.nombre) ?? e.cliente}</td><td className="cxl-der">{euros(e.totalCent)}</td><td>{e.conPdf ? 'Sí' : 'Falta'}</td></tr>
             })}</tbody>
           </table>
         </div>
