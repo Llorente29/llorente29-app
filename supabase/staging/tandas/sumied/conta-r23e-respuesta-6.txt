@@ -1,0 +1,3 @@
+# R23e · Lo que impide emitir: la 0545 y su prueba en ROLLBACK (con líneas deshechas, como producción).
+supabase/migrations/20261130T0545_r23e_lo_que_impide_emitir.sql
+supabase/staging/sql/20261130_r23e_lo_que_impide_emitir_prueba.sql

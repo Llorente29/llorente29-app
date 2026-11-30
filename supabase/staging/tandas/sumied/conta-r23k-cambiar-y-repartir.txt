@@ -1,0 +1,4 @@
+# R23k · «Cambiar el cliente» y «Repartir un cobro»: la 2010 y su prueba en ROLLBACK (cobros inventados de GoCardless; repartir,
+# lo que para, una línea retirada, cambiar de cliente y la vuelta atrás; la relación del mes cuadrando al céntimo en cada paso).
+supabase/migrations/20261130T2010_r23k_cambiar_y_repartir.sql
+supabase/staging/sql/20261130_r23k_cambiar_y_repartir_prueba.sql

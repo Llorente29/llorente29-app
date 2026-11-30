@@ -1,0 +1,10 @@
+# R23e · Lo que impide emitir noviembre (respuesta 6 al R23, revisión independiente): la segunda comprobación del total
+# sin las líneas deshechas (punto 1), el lote comprobado en seco antes de retirar de Cegid y antes de la de prueba (puntos
+# 2 y 4) y la nota con el mes del servicio (punto 10). Rama conta/r23e-respuesta-6. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   0545  conta_qbo_emitir (cambia en caliente, misma firma, con respaldo) y conta_qbo_comprobar (nueva).
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Claude con el sí de Julio.
+cuenta: scripts/conta/produccion/cuentas/r23e-lo-que-impide-emitir.sql
+supabase/migrations/20261130T0545_r23e_lo_que_impide_emitir.sql

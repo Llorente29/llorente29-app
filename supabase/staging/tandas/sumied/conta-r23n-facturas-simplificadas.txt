@@ -1,0 +1,7 @@
+# R23n · tanda 3 · la 2120 y la 2200 del R23m (por si staging aún no las tiene: se pueden pasar dos veces), la 2230 y la prueba en ROLLBACK
+# (la 2231, su guarda, la relación como a1, «Factura simplificada» como a1, las dos vueltas atrás y emitir las simplificadas
+# como a1, en la cuenta y la empresa de QBO inventadas, creadas dentro de la transacción).
+supabase/migrations/20261130T2120_r23m_suplido_recibido_y_lineas.sql
+supabase/migrations/20261130T2200_r23m_juntar_fichas_de_cliente.sql
+supabase/migrations/20261130T2230_r23n_facturas_simplificadas.sql
+supabase/staging/sql/20261130_r23n_simplificadas_prueba.sql

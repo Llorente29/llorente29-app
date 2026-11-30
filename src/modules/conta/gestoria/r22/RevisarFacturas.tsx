@@ -21,8 +21,12 @@
 //     del R22e) y «No se factura» (ya facturado, con la factura; o no es de un cliente). Cada corrección cambia la
 //     factura al momento y se deshace con «Deshacer». Arriba a la derecha, «Correcciones este mes». Lo marcado antes con
 //     «Hay un error» se sigue viendo. «A quién se factura» y «Que Sumied lo recuerde», en los PR siguientes.
+//   · R23k · «Cambiar el cliente» en cada factura (debajo de «Está bien»): se elige el cliente nuevo y pregunta «Vas a pasar
+//     esta factura de X a Y: se quita de Cegid la de X y se manda a Cegid la de Y. ¿Cambiar?». Y en el menú de cada línea,
+//     «Repartir entre dos clientes»: a quién va la otra parte y cuánto (propone la mitad), con lo que se queda y lo que se
+//     va antes de confirmar. Lo hace conta-cegid-mandar (cambiar.ts); aquí solo se pide y se dice lo que contestó.
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
@@ -33,6 +37,10 @@ import { FacturaQbo } from './FacturaQbo'
 import { datosBorrador, MARCA_BORRADOR } from './pdf'
 import { avance, estadoDe, fraseAvance, type EstadoRevision, type RevisionGuardada } from './revision'
 import { centDeTexto, MAX_FRASE_SUPLIDO, repartirConSuplidos, type SuplidoDeLinea } from './suplidos'
+import { esReparto, mitad, repartoDeLinea } from '../../../../../supabase/functions/_shared/repartoCobro'
+import type { Cuenta555 } from '@/modules/conta/services/cegidService'
+import { ElegirSuplido } from '../r23m/ElegirSuplido'
+import { cuentaElegida } from '../r23m/cuentas555'
 
 export interface PropsRevisarFacturas {
   empresa: string
@@ -41,12 +49,14 @@ export interface PropsRevisarFacturas {
   /** R22c · La dirección de cada cliente (por su código de Cegid), de su ficha en Sumied, si la tiene. */
   direcciones?: ReadonlyMap<number, string[]>
   revision: Revision
+  /** R23m · Las 555 de la empresa y la siguiente libre, para «No se factura › Es un suplido recibido». */
+  cuentas555?: { cuentas: readonly Cuenta555[]; siguiente: string | null } | null
   /** Lo del paso 4: lo que Cegid tiene que dar. */
   paso4: { totalCent: number; facturas: number }
   alVolver: () => void
   /** Devuelven la frase de lo que ha pasado (regla 8). */
   alBajarPdf: () => Promise<string>
-  alBajarExcel: () => string
+  alBajarExcel: () => string | Promise<string>
   /** R22b · Lo revisado de cada factura (por cliente de Cegid). */
   revisiones: ReadonlyMap<number, RevisionGuardada>
   /** R22b · «Está bien» / «Hay un error». Devuelve la frase de la base; si falla, lanza. */
@@ -69,6 +79,14 @@ export interface PropsRevisarFacturas {
   trabajadores?: ReadonlyMap<number, readonly string[]>
   /** R22f · «Correcciones este mes» (las de este mes y, si las hay, las del mes de antes). */
   correccionesMes?: { este: number; antes: number | null }
+  /** R23k · Los clientes de Cegid, para elegir a quién se pasa una factura o una parte de un cobro. */
+  clientes?: readonly { codigo: number; nombre: string | null }[]
+  /** R23k · «Cambiar el cliente» de la factura. Devuelve la frase de lo hecho; si falla, lanza. */
+  alCambiarCliente?: (f: Borrador, a: number) => Promise<string>
+  /** R23k · «Repartir entre dos clientes» una línea: `cent` van al cliente `a`. Devuelve la frase; si falla, lanza. */
+  alRepartir?: (f: Borrador, clave: string, a: number, cent: number) => Promise<string>
+  /** R23n · «Lo que se factura en <mes>»: los cuatro apartados y el cuadre, arriba (con su PDF y su Excel para QBO). */
+  resumen?: ReactNode
 }
 
 const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES')} ${x === 1 ? uno : varios}`
@@ -88,7 +106,10 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const [verFuera, setVerFuera] = useState(false)
   const [fraseRevision, setFraseRevision] = useState<FraseVista | null>(null)
   const [fraseVisto, setFraseVisto] = useState<FraseVista | null>(null)
-  const ocupado = fraseRevision?.tono === 'trabajando' || fraseVisto?.tono === 'trabajando'
+  // R23k · «Cambiar el cliente»: la caja abierta y lo que contestó.
+  const [cambiando, setCambiando] = useState(false)
+  const [fraseCambio, setFraseCambio] = useState<FraseVista | null>(null)
+  const ocupado = fraseRevision?.tono === 'trabajando' || fraseVisto?.tono === 'trabajando' || fraseCambio?.tono === 'trabajando'
   const vistas = useMemo(() => filtrarBorradores(r.facturas, busqueda, soloMirar), [r.facturas, busqueda, soloMirar])
   const i = Math.max(0, vistas.findIndex((f) => f.clave === actual))
   const f: Borrador | null = vistas[i] ?? null
@@ -104,6 +125,16 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
     ir(k >= 0 ? k : desde + 1)
   }
 
+  const cambiarCliente = async (a: number) => {
+    if (!f || !p.alCambiarCliente || ocupado) return
+    const de = f
+    setFraseCambio({ tono: 'trabajando', texto: 'Cambiando el cliente: quitando de Cegid la de antes y mandando la nueva…' })
+    try {
+      const dicho = await p.alCambiarCliente(de, a)
+      setCambiando(false); setBusqueda(''); setSoloMirar(false); setActual(`${de.serie}|${a}`); setFraseRevision(null)
+      setFraseCambio({ tono: 'bien', texto: dicho })
+    } catch (e) { setFraseCambio({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
+  }
   const revisar = async (que: EstadoRevision) => {
     if (!f || ocupado) return
     setFraseRevision({ tono: 'trabajando', texto: 'Apuntando…' })
@@ -142,7 +173,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const abrir = (a: Pick<Aviso, 'factura'>) => { setSoloMirar(false); setBusqueda(''); setActual(a.factura); setVerMirar(false); setVerFuera(false); setFraseRevision(null) }
   const bajar = async (que: 'pdf' | 'excel') => {
     setFrase({ tono: 'trabajando', texto: que === 'pdf' ? `Preparando el PDF de las ${r.facturas.length} facturas…` : 'Preparando el Excel…' })
-    try { setFrase({ tono: 'bien', texto: que === 'pdf' ? await p.alBajarPdf() : p.alBajarExcel() }) }
+    try { setFrase({ tono: 'bien', texto: que === 'pdf' ? await p.alBajarPdf() : await p.alBajarExcel() }) }
     catch (e) { setFrase({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
   }
 
@@ -162,6 +193,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
           </div>
         )}
       </div>
+      {p.resumen}
       <p className="r21-intro">Así quedarán las facturas cuando Sumied las emita. Si una línea está mal, pulsa «Corregir» a su lado: la factura cambia al momento. Lo que hay que mirar va en ámbar, en el panel de al lado: no sale en la factura del cliente.</p>
 
       <div className="r22-barra" data-prueba="barra">
@@ -269,9 +301,21 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
                 <span className="r22-o-corrige">o corrige la línea que esté mal</span>
               </div>
               {fraseRevision && <p className="r21-frase" role="status" data-prueba="frase-revision" data-tono={fraseRevision.tono === 'trabajando' ? undefined : fraseRevision.tono}>{fraseRevision.texto}</p>}
+              {p.alCambiarCliente && (
+                <div className="r22-cambiar-cliente">
+                  <button type="button" className="r21-accion" data-prueba="cambiar-cliente" disabled={ocupado} onClick={() => { setCambiando(true); setFraseCambio(null) }}>Cambiar el cliente</button>
+                  <span className="r22-o-corrige">si esta factura es de otro cliente</span>
+                </div>
+              )}
+              {fraseCambio && !cambiando && <p className="r21-frase" role="status" data-prueba="frase-cambio" data-tono={fraseCambio.tono === 'trabajando' ? undefined : fraseCambio.tono}>{fraseCambio.texto}</p>}
             </div>
           )}
-            <Revisor key={f.clave} f={f} mes={p.mes} trabajadores={p.trabajadores?.get(f.cliente.codigo) ?? []} alSuplido={p.alSuplido} alQuitarSuplido={p.alQuitarSuplido} alCorregir={p.alCorregir} alDeshacer={p.alDeshacer} />
+          {cambiando && f && (
+            <CajaCambiarCliente f={f} clientes={p.clientes ?? []} ocupado={ocupado} frase={fraseCambio}
+              cerrar={() => { if (!ocupado) { setCambiando(false); setFraseCambio(null) } }} cambiar={(a) => void cambiarCliente(a)} />
+          )}
+            <Revisor key={f.clave} f={f} mes={p.mes} cuentas555={p.cuentas555} trabajadores={p.trabajadores?.get(f.cliente.codigo) ?? []} alSuplido={p.alSuplido} alQuitarSuplido={p.alQuitarSuplido} alCorregir={p.alCorregir} alDeshacer={p.alDeshacer}
+              clientes={p.clientes ?? []} alRepartir={p.alRepartir} />
           </aside>
         </div>
       ) : <p className="r21-frase" data-prueba="sin-resultados">{busqueda ? `Ningún cliente con «${busqueda}»${soloMirar ? ' entre lo que hay que mirar' : ''}.` : 'No hay nada que mirar.'}</p>}
@@ -285,7 +329,7 @@ const VIENE = (o: string | null) => (o == null ? 'Así viene de GoCardless' : o.
 type Linea = Borrador['lineas'][number]
 type Correccion = Parameters<NonNullable<PropsRevisarFacturas['alCorregir']>>[2]
 /** Qué caja está abierta y de qué línea. */
-type Abierta = { clave: string; que: 'menu' | 'servicio' | 'texto' | 'suplido' | 'no_se_factura' } | null
+type Abierta = { clave: string; que: 'menu' | 'servicio' | 'texto' | 'suplido' | 'no_se_factura' | 'repartir' } | null
 
 /**
  * R22c · Lo que mira el revisor de QBO y NO sale en la factura: lo que hay que mirar y, de cada línea, cómo sale en la
@@ -294,10 +338,12 @@ type Abierta = { clave: string; que: 'menu' | 'servicio' | 'texto' | 'suplido' |
  * («El servicio o el mes», «Es suplido (sin IVA)», «No se factura»); lo corregido, con «Deshacer». Las que no se facturan,
  * al final, con su motivo.
  */
-function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir, alDeshacer }: {
+function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir, alDeshacer, clientes, alRepartir, cuentas555 }: {
   f: Borrador; mes: string; trabajadores: readonly string[]
   alSuplido?: PropsRevisarFacturas['alSuplido']; alQuitarSuplido?: PropsRevisarFacturas['alQuitarSuplido']
   alCorregir?: PropsRevisarFacturas['alCorregir']; alDeshacer?: PropsRevisarFacturas['alDeshacer']
+  clientes: readonly { codigo: number; nombre: string | null }[]; alRepartir?: PropsRevisarFacturas['alRepartir']
+  cuentas555?: PropsRevisarFacturas['cuentas555']
 }) {
   const [abierta, setAbierta] = useState<Abierta>(null)
   // Lo que contestó la base, en la línea que lo pidió.
@@ -378,7 +424,16 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
                     )}
                     <button type="button" role="menuitem" data-prueba="corregir-no-se-factura" onClick={() => setAbierta({ clave: l.gcCobroId, que: 'no_se_factura' })}>
                       <strong>No se factura</strong><span>Ya estaba facturado o no es de un cliente</span></button>
+                    {alRepartir && !esReparto(l.gcCobroId) && (
+                      <button type="button" role="menuitem" data-prueba="repartir" onClick={() => setAbierta({ clave: l.gcCobroId, que: 'repartir' })}>
+                        <strong>Repartir entre dos clientes</strong><span>Un solo cobro que pagan dos clientes: una parte va a la factura del otro</span></button>
+                    )}
                   </div>
+                )}
+                {esReparto(l.gcCobroId) && <div className="r22-partida" data-prueba="parte-repartida">Parte de un cobro repartido con otro cliente</div>}
+                {abierta?.clave === l.gcCobroId && abierta.que === 'repartir' && alRepartir && (
+                  <CajaRepartir f={f} l={l} clientes={clientes} ocupado={ocupado} frase={frase?.clave === l.gcCobroId && frase.tono === 'mal' ? frase.texto : null}
+                    cerrar={() => setAbierta(null)} repartir={(a, cent) => hacer(l.gcCobroId, 'Repartiendo: cambiando la línea en Cegid y mandando la del otro cliente…', () => alRepartir(f, l.gcCobroId, a, cent))} />
                 )}
                 {l.correccion?.texto && (
                   <div className="r22-corregido" data-prueba="texto-de-la-linea">
@@ -414,7 +469,7 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
                     guardar={(datos) => (datos ? corregir(l.gcCobroId, { tipo: 'servicio', datos }) : deshacer(l.gcCobroId, 'servicio'))} />
                 )}
                 {abierta?.clave === l.gcCobroId && abierta.que === 'no_se_factura' && (
-                  <CajaNoSeFactura f={f} l={l} ocupado={ocupado} frase={frase?.clave === l.gcCobroId && frase.tono === 'mal' ? frase.texto : null}
+                  <CajaNoSeFactura f={f} l={l} ocupado={ocupado} frase={frase?.clave === l.gcCobroId && frase.tono === 'mal' ? frase.texto : null} cuentas555={cuentas555 ?? null}
                     cerrar={() => setAbierta(null)} guardar={(datos) => corregir(l.gcCobroId, { tipo: 'no_se_factura', datos })} />
                 )}
                 {fraseDe(l.gcCobroId)}
@@ -595,12 +650,15 @@ function CajaServicio({ f, l, mes, actuales, propuestos, ocupado, frase, cerrar,
  * R22f · «No se factura» (no tiene pantalla propia en la maqueta: el mismo panel de la derecha que las otras): ya estaba
  * facturado (en qué factura) o no es de un cliente (qué es). Sale de la factura y del total facturado, con su motivo.
  */
-function CajaNoSeFactura({ f, l, ocupado, frase, cerrar, guardar }: {
+function CajaNoSeFactura({ f, l, ocupado, frase, cerrar, guardar, cuentas555 }: {
   f: Borrador; l: Linea; ocupado: boolean; frase: string | null; cerrar: () => void; guardar: (d: NoSeFactura) => Promise<void>
+  cuentas555: { cuentas: readonly Cuenta555[]; siguiente: string | null } | null
 }) {
   const [motivo, setMotivo] = useState<NoSeFactura['motivo']>('ya_facturado')
   const [factura, setFactura] = useState('')
   const [que, setQue] = useState('')
+  // R23m · Suplido recibido: a nombre del cliente de la factura, salvo que se diga otro (la sociedad del trámite).
+  const [suplido, setSuplido] = useState({ titular: f.cliente.nombre, cuenta: '' })
   const [falta, setFalta] = useState<string | null>(null)
   const cajaFactura = useRef<HTMLInputElement | null>(null)
   const cajaQue = useRef<HTMLInputElement | null>(null)
@@ -609,8 +667,11 @@ function CajaNoSeFactura({ f, l, ocupado, frase, cerrar, guardar }: {
     if (ocupado) return
     if (motivo === 'ya_facturado' && !factura.trim()) { setFalta('Escribe en qué factura está ya (por ejemplo 2026/1/0412).'); cajaFactura.current?.focus(); return }
     if (motivo === 'no_es_cliente' && !que.trim()) { setFalta('Escribe en una frase qué es este cobro (por ejemplo: devolución de una fianza).'); cajaQue.current?.focus(); return }
+    if (motivo === 'suplido_recibido' && !suplido.titular.trim()) { setFalta('Escribe a nombre de quién es el suplido: el cliente o la sociedad para la que es el trámite.'); return }
     setFalta(null)
-    void guardar(motivo === 'ya_facturado' ? { motivo, factura: factura.trim() } : { motivo, frase: que.trim() })
+    void guardar(motivo === 'ya_facturado' ? { motivo, factura: factura.trim() }
+      : motivo === 'suplido_recibido' ? { motivo, titular: suplido.titular.trim(), cuenta_id: cuentaElegida(cuentas555?.cuentas ?? null, suplido.titular, suplido.cuenta) }
+      : { motivo, frase: que.trim() })
   }
   const aviso = falta ?? frase
   return createPortal(
@@ -653,6 +714,16 @@ function CajaNoSeFactura({ f, l, ocupado, frase, cerrar, guardar }: {
                 <label className="r22-suplido-campo">Qué es
                   <input ref={cajaQue} type="text" data-prueba="que-es-fuera" maxLength={200} value={que} placeholder="Devolución de una fianza" onChange={(e) => { setQue(e.target.value); setFalta(null) }} />
                 </label>
+              )}
+            </div>
+            <div className="r22-suplido-opcion" data-elegida={motivo === 'suplido_recibido' ? 'si' : undefined}>
+              <label className="r22-suplido-radio">
+                <input type="radio" name="r22-fuera-motivo" data-prueba="motivo-suplido-recibido" checked={motivo === 'suplido_recibido'} onChange={() => { setMotivo('suplido_recibido'); setFalta(null) }} />
+                <strong>Es un suplido recibido</strong>
+              </label>
+              {motivo === 'suplido_recibido' && (
+                <ElegirSuplido titular={suplido.titular} cuenta={suplido.cuenta} cuentas={cuentas555?.cuentas ?? null} siguiente={cuentas555?.siguiente ?? null}
+                  ocupado={ocupado} prueba="suplido-recibido" alCambiar={(x) => setSuplido((s) => ({ ...s, ...x }))} />
               )}
             </div>
           </fieldset>
@@ -780,6 +851,118 @@ function CajaSuplido({ f, l, ocupado, cerrar, guardar }: {
         <div className="r22-suplido-pie">
           <button type="button" className="r21-boton" data-tipo="otro" data-prueba="cancelar-suplido" disabled={ocupado} onClick={cerrar}>Cancelar</button>
           <button type="button" className="r21-boton" data-prueba="guardar-suplido" disabled={ocupado} onClick={enviar}>Guardar la corrección</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+/** R23k · Elegir un cliente de Cegid por su nombre o su código (los 8 primeros que casan). */
+function ElegirCliente({ clientes, quitar, elegido, elegir, etiqueta }: {
+  clientes: readonly { codigo: number; nombre: string | null }[]; quitar: number; elegido: number | null; elegir: (c: number | null) => void; etiqueta: string
+}) {
+  const [busca, setBusca] = useState('')
+  const caja = useRef<HTMLInputElement | null>(null)
+  useEffect(() => { caja.current?.focus() }, [])
+  const q = busca.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const casan = q ? clientes.filter((c) => c.codigo !== quitar && (String(c.codigo) === q || (c.nombre ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q))).slice(0, 8) : []
+  const uno = elegido != null ? clientes.find((c) => c.codigo === elegido) : null
+  if (uno) return (
+    <div className="r22-elegido" data-prueba="cliente-elegido">
+      <span><strong>{uno.nombre ?? 'Sin nombre'}</strong> · cliente {uno.codigo}</span>
+      <button type="button" className="r21-accion" data-prueba="otro-cliente" onClick={() => { elegir(null); setBusca(''); setTimeout(() => caja.current?.focus(), 0) }}>Elegir otro</button>
+    </div>
+  )
+  return (
+    <div className="r22-elegir-cliente">
+      <label className="r22-suplido-campo">{etiqueta}
+        <input ref={caja} type="search" data-prueba="buscar-cliente" value={busca} placeholder="Escribe el nombre o el código del cliente" onChange={(e) => setBusca(e.target.value)} />
+      </label>
+      {q && (casan.length
+        ? <ul className="r22-clientes" role="listbox" aria-label="Clientes">{casan.map((c) => (
+            <li key={c.codigo}><button type="button" role="option" aria-selected={false} data-prueba="opcion-cliente" onClick={() => elegir(c.codigo)}>
+              <strong>{c.nombre ?? 'Sin nombre'}</strong><span>cliente {c.codigo}</span></button></li>))}</ul>
+        : <p className="r22-suplido-ayuda" data-prueba="ningun-cliente">Ningún cliente con «{busca.trim()}».</p>)}
+    </div>
+  )
+}
+
+/** R23k · «Cambiar el cliente»: elegir el nuevo y confirmar con la frase de lo que va a pasar. */
+function CajaCambiarCliente({ f, clientes, ocupado, frase, cerrar, cambiar }: {
+  f: Borrador; clientes: readonly { codigo: number; nombre: string | null }[]; ocupado: boolean; frase: FraseVista | null; cerrar: () => void; cambiar: (a: number) => void
+}) {
+  const [a, setA] = useState<number | null>(null)
+  const nuevo = a != null ? clientes.find((c) => c.codigo === a) : null
+  const de = f.cliente.nombre
+  const y = nuevo?.nombre ?? (a != null ? `el cliente ${a}` : '')
+  return createPortal(
+    <div className="cx-colores r22-suplido-fondo" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); cerrar() } }}>
+      <div className="r22-suplido-caja" role="dialog" aria-modal="true" aria-labelledby="r22-cambiar-titulo" data-prueba="caja-cambiar-cliente">
+        <div className="r22-suplido-cabeza">
+          <div>
+            <div className="r22-suplido-que">Factura de {de} · {euros(f.mandadoCent)}</div>
+            <h2 id="r22-cambiar-titulo">Cambiar el cliente</h2>
+          </div>
+          <button type="button" className="r22-suplido-cerrar" aria-label="Cerrar" data-prueba="cerrar-cambiar-cliente" disabled={ocupado} onClick={cerrar}>×</button>
+        </div>
+        <div className="r22-suplido-cuerpo">
+          <ElegirCliente clientes={clientes} quitar={f.cliente.codigo} elegido={a} elegir={setA} etiqueta="¿A qué cliente pasa esta factura?" />
+          {a != null && (
+            <p className="r22-confirmar" data-prueba="frase-confirmar-cambio">Vas a pasar esta factura de <strong>{de}</strong> a <strong>{y}</strong>: se quita de Cegid la de {de} y se manda a Cegid la de {y.replace(/\.$/, '')}. ¿Cambiar?</p>
+          )}
+          {frase && <p className="r21-frase" role="status" data-prueba="frase-cambio-caja" data-tono={frase.tono === 'trabajando' ? undefined : frase.tono}>{frase.texto}</p>}
+        </div>
+        <div className="r22-suplido-pie">
+          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="no-cambiar" disabled={ocupado} onClick={cerrar}>No</button>
+          <button type="button" className="r21-boton" data-prueba="si-cambiar" disabled={ocupado || a == null} onClick={() => a != null && cambiar(a)}>Sí, cambiar</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** R23k · «Repartir entre dos clientes» una línea: a quién va la otra parte y cuánto (propone la mitad). */
+function CajaRepartir({ f, l, clientes, ocupado, frase, cerrar, repartir }: {
+  f: Borrador; l: Linea; clientes: readonly { codigo: number; nombre: string | null }[]; ocupado: boolean; frase: string | null
+  cerrar: () => void; repartir: (a: number, cent: number) => Promise<void>
+}) {
+  const base = l.baseMandadaCent ?? l.baseCent
+  const [a, setA] = useState<number | null>(null)
+  const [importe, setImporte] = useState(() => { const m = mitad(l.totalCent, base); return m == null ? '' : textoDeCent(m) })
+  const cent = centDeTexto(importe)
+  const r = repartoDeLinea(l.totalCent, base, cent)
+  const nuevo = a != null ? clientes.find((c) => c.codigo === a) : null
+  const y = nuevo?.nombre ?? (a != null ? `el cliente ${a}` : 'el otro cliente')
+  const enviar = () => { if (!ocupado && a != null && r.ok) void repartir(a, r.otra.cent) }
+  return createPortal(
+    <div className="cx-colores r22-suplido-fondo" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); cerrar() } }}>
+      <div className="r22-suplido-caja" role="dialog" aria-modal="true" aria-labelledby="r22-repartir-titulo" data-prueba="caja-repartir">
+        <div className="r22-suplido-cabeza">
+          <div>
+            <div className="r22-suplido-que">{f.cliente.nombre} · {euros(l.totalCent)} cobrados</div>
+            <h2 id="r22-repartir-titulo">Repartir entre dos clientes</h2>
+          </div>
+          <button type="button" className="r22-suplido-cerrar" aria-label="Cerrar" data-prueba="cerrar-repartir" disabled={ocupado} onClick={cerrar}>×</button>
+        </div>
+        <div className="r22-suplido-cuerpo">
+          <div className="r22-viene">
+            <div>{VIENE(l.origen)}</div>
+            <div className="r22-viene-texto">{l.texto} · {euros(l.totalCent)}</div>
+          </div>
+          <p className="r22-suplido-ayuda">Para un cobro que pagan dos clientes juntos: una parte se queda en esta factura y la otra va a la factura del otro cliente.</p>
+          <ElegirCliente clientes={clientes} quitar={f.cliente.codigo} elegido={a} elegir={setA} etiqueta="¿A qué cliente va la otra parte?" />
+          <label className="r22-suplido-campo">¿Cuánto va a {y}? (con IVA)
+            <input data-prueba="importe-repartir" inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} />
+          </label>
+          {r.ok
+            ? <p className="r22-confirmar" data-prueba="como-queda-reparto">Se quedan <strong>{euros(r.queda.cent)}</strong> en la factura de {f.cliente.nombre} y van <strong>{euros(r.otra.cent)}</strong> a la de {y}. En Cegid se cambia esta línea y se manda la del otro cliente.</p>
+            : importe.trim() ? <p className="r21-frase" data-tono="mal" data-prueba="falta-repartir">{r.porque}</p> : null}
+          {frase && <p className="r21-frase" data-tono="mal" data-prueba="frase-repartir">{frase}</p>}
+        </div>
+        <div className="r22-suplido-pie">
+          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="cancelar-repartir" disabled={ocupado} onClick={cerrar}>Cancelar</button>
+          <button type="button" className="r21-boton" data-prueba="si-repartir" disabled={ocupado || a == null || !r.ok} onClick={enviar}>Sí, repartir</button>
         </div>
       </div>
     </div>,

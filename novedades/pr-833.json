@@ -1,0 +1,20 @@
+[
+ {
+  "id": "833-1",
+  "pr": 833,
+  "fecha": "2026-11-29T21:26:04Z",
+  "producto": "sumied",
+  "apartado": "Tesorería",
+  "frase": "un extracto va al banco que ya tiene su IBAN o su subcuenta; las fechas se leen siempre día/mes/año, y una fecha mala o futura para la subida y lo dice.",
+  "ruta": null
+ },
+ {
+  "id": "833-2",
+  "pr": 833,
+  "fecha": "2026-11-29T21:26:04Z",
+  "producto": "sumied",
+  "apartado": "Día de inicio",
+  "frase": "al ponerlo o cambiarlo, los movimientos de antes quedan «de antes del inicio» y dejan de pedir revisión.",
+  "ruta": null
+ }
+]

@@ -281,6 +281,8 @@ export const CONTA = {
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
+    // R23h · «Datos de los clientes»: la ficha de cada cliente, comparando Bitrix24, Cegid y GoCardless (desde Clientes).
+    datosClientes: 'ventas/clientes-y-cuotas/datos-de-los-clientes',
     liquidacionPlataforma: 'ventas/liquidaciones/plataforma/:clave',
     /** S01j·2 · La ficha de UNA liquidación de plataforma: sus cifras, su factura de comisión y el correo del que salió. */
     liquidacionFicha: 'ventas/liquidaciones/liquidacion/:id',
@@ -524,6 +526,9 @@ export const rutaFacturarMes = (empresa?: string | null, mes?: string | null): s
   const t = q.toString()
   return `${rutaConta(CONTA.rutas.facturarMes)}${t ? `?${t}` : ''}`
 }
+/** R23h · «Datos de los clientes» de una empresa. */
+export const rutaDatosClientes = (empresa?: string | null): string =>
+  `${rutaConta(CONTA.rutas.datosClientes)}${empresa ? `?${new URLSearchParams({ empresa })}` : ''}`
 export const rutaClienteGestoria = (cliente: string, empresa: string | null): string =>
   `${rutaConta(CONTA.rutas.clienteGestoria)}/${cliente}${empresa ? `?${new URLSearchParams({ empresa })}` : ''}`
 export const rutaLiquidacion = (liqId: string): string => rutaConta(CONTA.rutas.liquidacion, { liqId })

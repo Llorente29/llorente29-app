@@ -1,0 +1,11 @@
+# R23d · Los suplidos en las facturas que emite Sumied por QBO (respuesta 4 al R23, Julio 29/11): el suplido va sin IVA y
+# fuera de la base, en su línea «Suplidos», y en el asiento al haber de la 521 del cliente (la que tiene, la elegida en
+# pantalla o una nueva de la 5210 «Suplidos <cliente>»; nunca la 52100000 sin que alguien la elija). Rama
+# conta/r23d-suplidos. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1850  customer_invoice_suplido y customer_invoice.suplidos (nuevas); las 521 de un cliente (funciones nuevas);
+#         conta_venta_emitir y conta_qbo_emitir (cambian en caliente, misma firma: sin suplidos, igual que antes).
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Claude con el sí de Julio.
+cuenta: scripts/conta/produccion/cuentas/r23d-suplidos.sql
+supabase/migrations/20261129T1850_r23d_suplidos.sql

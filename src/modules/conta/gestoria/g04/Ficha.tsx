@@ -56,6 +56,8 @@ export interface PropsFicha {
   mandaCobros?: boolean
   /** R25 · La ficha del cliente en GoCardless (dondeSeCambia.ts · enlaceAGocardless), si se sabe. */
   rutaGocardless?: string | null
+  /** R23f · «Dirección de las facturas» (DireccionFactura.tsx), en Contacto, en el sitio de «Dirección fiscal». */
+  direccionFactura?: ReactNode
 }
 
 /** R25 · En el sitio del botón: dónde se cambia, con su botón para ir allí. Tranquila, no roja. */
@@ -249,8 +251,9 @@ export function Ficha(p: PropsFicha) {
               <div className="g4-datos">
                 <div><div className="g4-dato-titulo">Teléfono</div><div className="g4-dato">{f.telefono ?? '—'}</div></div>
                 <div><div className="g4-dato-titulo">Email</div><div className="g4-dato">{f.correo ?? '—'}</div></div>
-                <div><div className="g4-dato-titulo">Dirección fiscal</div><div className="g4-dato">{p.datosCrm.direccion ?? '—'}</div></div>
+                {!p.direccionFactura && <div><div className="g4-dato-titulo">Dirección fiscal</div><div className="g4-dato">{p.datosCrm.direccion ?? '—'}</div></div>}
               </div>
+              {p.direccionFactura}
               <h3 className="g4-seccion-titulo">Personas de contacto</h3>
               {p.personas.length === 0 && <div className="g4-pequeno" style={{ fontSize: 14 }}>Ninguna en {nombresCrm}.</div>}
               {p.personas.map((x) => <div key={x.nombre} className="g4-renglon"><b>{x.nombre}</b><span className="g4-pequeno" style={{ fontSize: 14 }}>{[...x.telefonos, ...x.correos].join(' · ') || '—'}</span></div>)}

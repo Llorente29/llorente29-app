@@ -5,11 +5,13 @@
 //
 // Nombres de la base entre comillas (regla 40), comprobados en el esquema el 18/11:
 // import_run, company_account, supplier, party, party_role, journal_entry; conta_empresa_dia_de_inicio,
-// conta_traer_cargar, conta_traer_antes_de_dar_por_bueno, conta_traer_dar_por_bueno, conta_traer_deshacer.
+// conta_traer_cargar, conta_traer_antes_de_dar_por_bueno, conta_traer_deshacer; X14m (29/11): conta_traer_dar_por_bueno_pedir y
+// conta_traer_dar_avance (en la base local con la 20261129T2215; la pantalla ya no llama a conta_traer_dar_por_bueno).
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
 import { normalizarNif } from '@/modules/conta/lib/nif'
 import type { DatosDeLaCarga, Diferencia, ResumenPagado, TerceroConPagos, YaEnSumied } from '@/modules/conta/lib/traer'
+import type { AvanceDarlo } from '@/modules/conta/lib/traer/darlo'
 
 /** Lo traído que está en prueba en la empresa (como mucho, uno). */
 export interface EnPrueba {
@@ -187,9 +189,15 @@ export async function leerAMedias(accountId: string, companyId: string): Promise
 export interface AntesDeDarlo { puede: boolean; texto: string; comparado: boolean; /** X14 · 2 · las cuentas comparadas */ cuentas?: number; diferencias: Diferencia[]; asientos: number; facturas: number; si_hay_un_error: string }
 export const antesDeDarlo = (carga: string) => rpc<AntesDeDarlo>('conta_traer_antes_de_dar_por_bueno', { p_carga: carga })
 
-export async function darPorBueno(carga: string, quien: string | null): Promise<string> {
-  return (await rpc<{ texto: string }>('conta_traer_dar_por_bueno', { p_carga: carga, p_quien_nombre: quien })).texto
-}
+/**
+ * X14m · «Darlo por bueno», pedido: la base lo hace en segundo plano, entero y en una transacción (un ejercicio entero no cabe
+ * en los 8 s de una llamada). Devuelve cómo va; si no se puede (sin comparar, no cuadra…), para con la frase de la base.
+ */
+export const pedirDarPorBueno = (carga: string, quien: string | null) =>
+  rpc<AvanceDarlo>('conta_traer_dar_por_bueno_pedir', { p_carga: carga, p_quien_nombre: quien })
+
+/** X14m · Cómo va «Darlo por bueno» de una carga: nada, en cola, en marcha (cuántos lleva), hecho o fallo (por qué). */
+export const avanceDarPorBueno = (carga: string) => rpc<AvanceDarlo>('conta_traer_dar_avance', { p_carga: carga })
 
 export async function deshacer(carga: string, quien: string | null): Promise<string> {
   return (await rpc<{ texto: string }>('conta_traer_deshacer', { p_carga: carga, p_quien_nombre: quien })).texto

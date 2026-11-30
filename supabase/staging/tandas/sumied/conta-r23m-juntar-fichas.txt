@@ -1,0 +1,6 @@
+# R23m · «Juntar con…»: la 2200 y sus dos pruebas en ROLLBACK: la junta de una pareja como las de QBO (ver en seco, juntar,
+# lo que no se junta, deshacer exacto y el NIF) en la cuenta A, y la tanda 2210 con las 8 parejas (la cuenta y la empresa de
+# QBO, con fichas inventadas, creadas dentro de la transacción; la guarda, la 2210, otra vez y la vuelta atrás exacta).
+supabase/migrations/20261130T2200_r23m_juntar_fichas_de_cliente.sql
+supabase/staging/sql/20261130_r23m_juntar_fichas_prueba.sql
+supabase/staging/sql/20261130_r23m_juntar_parejas_prueba.sql

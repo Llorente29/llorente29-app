@@ -1,0 +1,18 @@
+# R23h · «Datos de los clientes» (Julio, 30/11: la ficha de cliente de Sumied es la ÚNICA dueña de los datos fiscales; la
+# primera vez se rellena comparando QBO, Bitrix24, Cegid y GoCardless). Rama conta/r23h-datos-clientes. Se ensaya y se
+# aplica desde main nombrando esta rama. Necesita la tanda del R23f (#884) aplicada delante (lo está desde su real).
+#
+#   0700  Solo añade: el catálogo oficial «código postal → municipio» del INE (conta_cp_municipio, 13.988 filas de un
+#         catálogo nuevo) y conta_catalogo_fuente (de dónde sale).
+#   0701  Solo añade: cinco columnas que admiten nulos en conta_cegid_cliente (la dirección y los teléfonos de Cegid),
+#         el apunte de cada dato escrito (conta_cliente_dato_cambio), lo contestado por CartoCiudad
+#         (conta_cliente_cp_buscado) y las funciones de la comparación, aplicar, guardar y los avisos de choque.
+#   0702  Cambia en caliente conta_crm_guardar_clientes (misma firma, con su respaldo y su prueba de staging): la lectura
+#         del CRM ya no pisa el nombre ni el NIF de una ficha que existe; si Bitrix24 trae otro, aviso de choque.
+#
+# No cambia ninguna ficha al aplicarse (lo que se escribe, lo escribe una persona desde la pantalla). Nada en el camino
+# del pedido. Lo cuenta r23h-datos-clientes.sql (regla 31): antes y después, lo mismo. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23h-datos-clientes.sql
+supabase/migrations/20261130T0700_r23h_cp_municipio_ine.sql
+supabase/migrations/20261130T0701_r23h_datos_clientes.sql
+supabase/migrations/20261130T0702_r23h_guardar_clientes_sin_pisar.sql

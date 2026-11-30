@@ -1,0 +1,20 @@
+{
+ "_que": "R23m · «Juntar con…» y las 8 parejas de QBO · contexto de producción de la tanda (2200 y 2210), medido en SOLO LECTURA el 30/11 con la consulta de analizar.mjs sql-contexto: no existe ninguna de las tablas ni funciones que crea la 2200 (ni otras con su nombre); nada en el camino del pedido y nada en el historial. Aparte, el mismo día: los 8 códigos (85, 271, 470, 630, 697, 701, 724 y 742) en la ficha de la gestoría y sin el NIF de Cegid; las 8 fichas de ERP10 con contabilidad (facturas, apuntes y su 430) y el NIF de Cegid; los 5 recibos de noviembre de esas fichas, preparados y sin mandar; 277 líneas vivas de noviembre de QBO. Y los 363 y 807: sin ficha con su código; la ficha de ERP10 con el NIE de Cegid y contabilidad, y la de Sumied con un DNI, sin código ni contabilidad (una con su recibo de noviembre preparado).",
+ "medido": "2026-11-30T13:30Z",
+ "tanda": {
+  "supabase/migrations/20261130T2200_r23m_juntar_fichas_de_cliente.sql": "e1139aed5b138a5daa91d199120e269b",
+  "supabase/migrations/20261130T2210_r23m_juntar_parejas_qbo.sql": "906f258c188ce4f115e507ea14e8b2d4"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

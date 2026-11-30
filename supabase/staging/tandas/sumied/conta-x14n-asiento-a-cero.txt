@@ -1,0 +1,3 @@
+# X14n · Un asiento de ERP10 a cero entra tal cual: la 0025 y su prueba en ROLLBACK.
+supabase/migrations/20261130T0025_x14n_asiento_a_cero.sql
+supabase/staging/sql/20261130_x14n_asiento_a_cero_prueba.sql
