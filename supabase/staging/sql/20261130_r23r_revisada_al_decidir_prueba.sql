@@ -1,0 +1,119 @@
+-- supabase/staging/sql/20261130_r23r_revisada_al_decidir_prueba.sql
+--
+-- SOLO STAGING. Prueba del R23r (20261130T2340): una factura cuyo cambio viene de una decisión de una persona cuenta como
+-- revisada por ella («Revisada al decidir: …»); la que cambia sola, no. Todo en una transacción con ROLLBACK. Nombra lo
+-- que cambia: public.conta_cegid_incidencia, public.conta_factura_correccion, public.conta_factura_suplido y
+-- public.conta_qbo_cambio_cliente (sus disparadores nuevos) y public.conta_factura_revision (dos columnas nuevas).
+--
+-- En la gestoría del núcleo (semilla K02), todo inventado (T11), noviembre de 2026, serie 1:
+--   1. 9101: «Está bien» con 72,60 €; después entra una línea de una decisión del banco → revisada al decidir, 133,10 €,
+--      con la fecha de la decisión. Y otra vez: nada nuevo (no se repite).
+--   2. 9102: nadie la ha mirado y su cobro entra solo → sin revisión.
+--   3. 9103: nadie la ha mirado; sus líneas llegan con «Cambiar el cliente» desde la 9113 → revisada al decidir.
+--   4. 9104: «Está bien» con 72,60 €; entra un cobro de GoCardless sin decisión → se queda la revisión de antes (en la
+--      pantalla, «Ha cambiado»).
+--   5. 9105: «Está bien»; después una corrección de una persona → revisada al decidir, el mismo total.
+--   6. 9106: «Hay un error»; una corrección después → sigue con su error (sale en Pendientes).
+--   7. La vuelta atrás de la 2340: sin disparadores ni funciones; las dos columnas se quedan (hay revisiones al decidir).
+-- sin usuario: lo nuevo son disparadores y funciones internas (sin permiso para nadie): corren con lo que escriben los
+-- botones y conta-cegid-mandar; aquí se escribe directo en las tablas para probar la regla.
+
+begin;
+do $$ begin
+  if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
+    raise exception 'PRUEBA R23r: esta base tiene cuentas de producción. No se toca nada.';
+  end if;
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_factura_revision' and column_name = 'por_decision') then
+    raise exception 'PRUEBA R23r · 0: falta la 20261130T2340 (conta_factura_revision sin por_decision).';
+  end if;
+end $$;
+set local statement_timeout = '120s';
+
+do $$
+declare
+  v_acc constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2';
+  r record; v_n int; v_ok boolean;
+begin
+  if not exists (select 1 from public.company where id = emp) then raise exception 'PRUEBA R23r: falta la empresa del núcleo (semilla K02).'; end if;
+
+  -- Lo de antes: líneas mandadas hace dos horas y revisiones de hace una.
+  alter table public.conta_cegid_incidencia disable trigger conta_r23r_revisada_al_decidir;
+  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado, mandada_at, mandada_por) values
+    (emp, v_acc, 'PM0R23R0000000000000000001', '2026-11', 9101, '00001', '1', 'GESTORIA MENSUAL', 60, 72.6, 'mandada', now() - interval '2 hours', 'prueba-r23r@example.invalid'),
+    (emp, v_acc, 'PM0R23R0000000000000000004', '2026-11', 9104, '00001', '1', 'GESTORIA MENSUAL', 60, 72.6, 'mandada', now() - interval '2 hours', 'prueba-r23r@example.invalid'),
+    (emp, v_acc, 'PM0R23R0000000000000000005', '2026-11', 9105, '00001', '1', 'GESTORIA MENSUAL', 60, 72.6, 'mandada', now() - interval '2 hours', 'prueba-r23r@example.invalid'),
+    (emp, v_acc, 'PM0R23R0000000000000000006', '2026-11', 9106, '00001', '1', 'GESTORIA MENSUAL', 60, 72.6, 'mandada', now() - interval '2 hours', 'prueba-r23r@example.invalid'),
+    (emp, v_acc, 'PM0R23R0000000000000000003', '2026-11', 9103, '00001', '1', 'GESTORIA MENSUAL', 60, 72.6, 'mandada', now() - interval '2 hours', 'prueba-r23r@example.invalid');
+  alter table public.conta_cegid_incidencia enable trigger conta_r23r_revisada_al_decidir;
+  insert into public.conta_factura_revision (account_id, company_id, mes, serie, cliente, total, estado, frase, quien, at) values
+    (v_acc, emp, '2026-11-01', '1', 9101, 72.6, 'bien', null, 'Persona de Prueba', now() - interval '1 hour'),
+    (v_acc, emp, '2026-11-01', '1', 9104, 72.6, 'bien', null, 'Persona de Prueba', now() - interval '1 hour'),
+    (v_acc, emp, '2026-11-01', '1', 9105, 72.6, 'bien', null, 'Persona de Prueba', now() - interval '1 hour'),
+    (v_acc, emp, '2026-11-01', '1', 9106, 72.6, 'error', 'Mal', 'Persona de Prueba', now() - interval '1 hour');
+
+  -- 1 · Una decisión del banco (escrita por una tanda) y su línea, mandada después.
+  insert into public.conta_banco_decision (company_id, account_id, clave, decision, concepto, cliente, texto, quien, at)
+  values (emp, v_acc, 'mov:00000000-0000-4000-8000-000000009101', 'facturar', '00001', 9101, 'Gestoría mensual', 'Prueba vía tanda (30/11)', now() - interval '30 minutes');
+  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado, origen_clave, parte, mandada_por)
+  values (emp, v_acc, 'mov:00000000-0000-4000-8000-000000009101', '2026-11', 9101, '00001', '1', 'Gestoría mensual', 50, 60.5, 'mandada', 'mov:00000000-0000-4000-8000-000000009101', 'decision', 'prueba-r23r@example.invalid');
+  select * into r from public.conta_factura_revision where company_id = emp and cliente = 9101 and sustituido_at is null;
+  if r.por_decision is distinct from 'Revisada al decidir: un cobro del banco' or r.total <> 133.1 or r.estado <> 'bien'
+     or r.decision_at <> (select at from public.conta_banco_decision where company_id = emp and clave = 'mov:00000000-0000-4000-8000-000000009101') then
+    raise exception 'PRUEBA R23r · 1: la 9101 tenía que quedar revisada al decidir con 133,10 € y la fecha de la decisión, y es «%» con % (%).', r.por_decision, r.total, r.decision_at;
+  end if;
+  if r.quien is null or r.quien !~ 'Prueba vía tanda' then raise exception 'PRUEBA R23r · 1: quien es «%» (sin persona de la tanda se deja el de la decisión).', r.quien; end if;
+  select count(*) into v_n from public.conta_factura_revision where company_id = emp and cliente = 9101;
+  if v_n <> 2 then raise exception 'PRUEBA R23r · 1: tenía que haber 2 revisiones de la 9101 (la de antes, sustituida, y la nueva), y hay %.', v_n; end if;
+  v_ok := public._conta_factura_revisar_por_decision(emp, '2026-11', '1', 9101);
+  if v_ok then raise exception 'PRUEBA R23r · 1: sin nada nuevo, no se vuelve a escribir.'; end if;
+
+  -- 2 · Un cobro que entra solo en una factura que nadie ha mirado.
+  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado)
+  values (emp, v_acc, 'PM0R23R0000000000000000002', '2026-11', 9102, '00001', '1', 'GESTORIA MENSUAL', 60, 72.6, 'mandada');
+  if exists (select 1 from public.conta_factura_revision where company_id = emp and cliente = 9102) then raise exception 'PRUEBA R23r · 2: la 9102 no la ha decidido nadie.'; end if;
+
+  -- 3 · «Cambiar el cliente» de la 9113 a la 9103 (la línea ya estaba en la 9103 cuando se apunta el cambio).
+  insert into public.conta_qbo_cambio_cliente (company_id, account_id, mes, serie, tipo, de, a, claves, cent, quien)
+  values (emp, v_acc, '2026-11', '1', 'cambiar', 9113, 9103, array['PM0R23R0000000000000000003'], 7260, 'Persona de Prueba');
+  select * into r from public.conta_factura_revision where company_id = emp and cliente = 9103 and sustituido_at is null;
+  if r.por_decision is distinct from 'Revisada al decidir: pasar la factura del cliente 9113 al 9103' or r.total <> 72.6 or r.quien <> 'Persona de Prueba' then
+    raise exception 'PRUEBA R23r · 3: la 9103 tenía que quedar revisada al decidir por la persona del cambio, y es «%» (%).', r.por_decision, r.quien;
+  end if;
+
+  -- 4 · Un cobro de GoCardless que entra solo en una factura revisada.
+  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado)
+  values (emp, v_acc, 'PM0R23R0000000000000000014', '2026-11', 9104, '00001', '1', 'GESTORIA MENSUAL', 10, 12.1, 'mandada');
+  select * into r from public.conta_factura_revision where company_id = emp and cliente = 9104 and sustituido_at is null;
+  if r.por_decision is not null or r.total <> 72.6 then raise exception 'PRUEBA R23r · 4: la 9104 cambió sola y tenía que seguir con su revisión de 72,60 €.'; end if;
+
+  -- 5 · Una corrección de una persona después de «Está bien».
+  insert into public.conta_factura_correccion (account_id, company_id, mes, cliente, serie, clave, tipo, datos, quien)
+  values (v_acc, emp, '2026-11-01', 9105, '1', 'PM0R23R0000000000000000005', 'servicio', '{"servicio": "gestoria", "mes": "2026-11"}', 'Persona de Prueba');
+  select * into r from public.conta_factura_revision where company_id = emp and cliente = 9105 and sustituido_at is null;
+  if r.por_decision is distinct from 'Revisada al decidir: corregir el servicio o el mes' or r.total <> 72.6 then
+    raise exception 'PRUEBA R23r · 5: la 9105 tenía que quedar revisada al decidir por la corrección, y es «%».', r.por_decision;
+  end if;
+
+  -- 6 · Con «Hay un error», una corrección no la da por buena.
+  insert into public.conta_factura_correccion (account_id, company_id, mes, cliente, serie, clave, tipo, datos, quien)
+  values (v_acc, emp, '2026-11-01', 9106, '1', 'PM0R23R0000000000000000006', 'servicio', '{"servicio": "gestoria", "mes": "2026-11"}', 'Persona de Prueba');
+  if (select estado from public.conta_factura_revision where company_id = emp and cliente = 9106 and sustituido_at is null) <> 'error' then
+    raise exception 'PRUEBA R23r · 6: la 9106 tenía «Hay un error» y tenía que seguir así.';
+  end if;
+
+  raise notice 'PRUEBA R23r: las 6 en verde.';
+end $$;
+
+-- 7 · La vuelta atrás de la 2340, con revisiones al decidir dentro.
+\i supabase/vuelta-atras/20261130T2340_r23r_revisada_al_decidir.down.sql
+do $$ begin
+  if exists (select 1 from pg_trigger where tgname = 'conta_r23r_revisada_al_decidir') then raise exception 'PRUEBA R23r · 7: la vuelta atrás deja algún disparador.'; end if;
+  if to_regprocedure('public._conta_factura_decidida(uuid,text,text,integer)') is not null or to_regprocedure('public._conta_factura_revision_decision_tg()') is not null then
+    raise exception 'PRUEBA R23r · 7: la vuelta atrás deja alguna función.';
+  end if;
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_factura_revision' and column_name = 'por_decision') then
+    raise exception 'PRUEBA R23r · 7: con revisiones al decidir, por_decision se queda.';
+  end if;
+  raise notice 'PRUEBA R23r · 7: la vuelta atrás, en verde.';
+end $$;
+rollback;

@@ -1,0 +1,17 @@
+# R23r · «Si he hecho cambios es para que estén bien, ¿y aun así otra vez a revisar?» (Julio, 30/11). Rama
+# conta/r23r-recargo-y-sin-revisar. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2338  AÑADE las dos columnas de conta_factura_revision (por_decision, decision_at).
+#   2340  Una factura cuyo cambio viene de una decisión de una persona (banco o tarjeta, «Cambiar el cliente», «Repartir»,
+#         una corrección o un suplido) queda revisada por ella: «Revisada al decidir: …». AÑADE cuatro
+#         funciones; CAMBIA en caliente: cuatro disparadores nuevos (las líneas mandadas,
+#         las correcciones, los suplidos y los cambios de cliente). No escribe ninguna fila al aplicarse.
+#   2345  Datos sobre lo que existe (autorizo): las facturas de noviembre de QBO que ya vienen de decisiones (18 medidas el
+#         30/11), revisadas al decidir. Quedan sin revisar 725 y 1001 (un cobro que entró sin decisión).
+#
+# No toca lo mandado a Cegid, ni las facturas, ni la contabilidad. No habla con Cegid, GoCardless ni Bitrix24. Nada en el
+# camino del pedido. Lo cuenta r23r-revisada-al-decidir.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23r-revisada-al-decidir.sql
+supabase/migrations/20261130T2338_r23r_revisada_al_decidir_columnas.sql
+supabase/migrations/20261130T2340_r23r_revisada_al_decidir.sql
+supabase/migrations/20261130T2345_r23r_revisadas_al_decidir_noviembre.sql
