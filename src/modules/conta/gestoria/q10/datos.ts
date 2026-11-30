@@ -16,6 +16,8 @@ import type { CobroQ10, EnlaceQ10, FacturaErp10Q10, FichaQ10, MandatoQ10, Suscri
 
 type Fila = Record<string, unknown>
 const s = (v: unknown): string | null => (v === null || v === undefined || String(v).trim() === '' ? null : String(v).trim())
+/** R23f · El país de la dirección, en palabras (los más habituales; los demás, con su código ISO). */
+const PAISES: Record<string, string> = { VE: 'Venezuela', PT: 'Portugal', FR: 'Francia', AD: 'Andorra', CO: 'Colombia', AR: 'Argentina', MX: 'México', IT: 'Italia', DE: 'Alemania', GB: 'Reino Unido' }
 
 /** Todas las filas, de 1000 en 1000 (PostgREST corta en 1000). */
 async function todas(que: string, pedir: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Fila[]> {
@@ -85,7 +87,7 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     const ids = partes.slice(i, i + 200)
     const [p, f] = await Promise.all([
       tabla('party').select('id, name, tax_id').eq('account_id', cuenta).in('id', ids),
-      tabla('customer_fiscal').select('party_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province').eq('account_id', cuenta).in('party_id', ids),
+      tabla('customer_fiscal').select('party_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province, country_code').eq('account_id', cuenta).in('party_id', ids),
     ])
     if (p.error) throw new Error(mensaje('No se han podido leer las fichas', p.error as never))
     if (f.error) throw new Error(mensaje('No se han podido leer los datos fiscales de las fichas', f.error as never))
@@ -93,7 +95,10 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     for (const x of (p.data ?? []) as Fila[]) {
       const d = fis.get(String(x.id))
       const ciudad = s(d?.fiscal_city), prov = s(d?.fiscal_province)
-      const direccion = [s(d?.fiscal_street), [s(d?.fiscal_postal_code), ciudad].filter(Boolean).join(' ') + (prov && prov !== ciudad ? ` (${prov})` : '')]
+      // R23f · Cada parte en su sitio: la calle; el código postal, la ciudad y la provincia; y el país si no es España.
+      const pais = s(d?.country_code)
+      const direccion = [s(d?.fiscal_street), [s(d?.fiscal_postal_code), ciudad].filter(Boolean).join(' ') + (prov && prov !== ciudad ? ` (${prov})` : ''),
+        pais && pais !== 'ES' ? (PAISES[pais] ?? pais) : null]
         .filter(Boolean).join(' · ') || null
       fichas.push({ partyId: String(x.id), nombre: s(d?.legal_name) ?? s(x.name) ?? 'Sin nombre', nif: s(x.tax_id), direccion })
     }

@@ -19,6 +19,8 @@ import { acciones, leerAsignar, leerClientes, leerFicha } from './datos'
 import { altaEmpleado, bajaLinea, leerGocardless, lineaDesdeGc, noContar, revisada } from '@/modules/conta/services/gestoriaService'
 import { modeloClientes, modeloFicha, nombreDelCrmDe, referenciasDelCrm } from './modelo'
 import { Ficha } from './Ficha'
+import { DireccionFactura } from './DireccionFactura'
+import { modeloDireccion } from './direccion'
 import { enlaceAGocardless, mandaCobros, suscripcionesEnGocardless } from './dondeSeCambia'
 import { PortalFicha } from '../portal/PortalFicha'
 import { PortalPendiente } from '../portal/PortalPendiente'
@@ -177,7 +179,9 @@ export function FichaClienteG04Page() {
   const gcCliente = [...extra.suscripciones, ...extra.mandatos].map((x) => (x.company_id === e ? texto(x.gc_cliente_id) : null)).find(Boolean) ?? null
   return (
     <Ficha modelo={modelo} mandaCobros={mandaCobros(datos.ajustes, e ?? null)} rutaGocardless={enlaceAGocardless(gcCliente, esDemo)} crm={nombreCrm} hoy={hoy} rutaVolver={rutaClientesCuotas()} rutaTarifa={rutaTarifasGestoria()} rutaFactura={rutaFacturaVenta} anadirAbierto={params.get('anadir') === '1'}
-      pestanaInicial={params.get('pestana') === 'portal' ? 'Portal' : undefined}
+      pestanaInicial={params.get('pestana') === 'portal' ? 'Portal' : params.get('pestana') === 'contacto' ? 'Contacto' : undefined}
+      direccionFactura={<DireccionFactura d={modeloDireccion(extra.direccion?.datos ?? null)} error={extra.direccion?.error ?? null}
+        alPonerCiudad={(ciudad) => tras(acciones.confirmarCiudad(accountId!, cliente, ciudad))} />}
       portal={<PortalFicha cuenta={accountId!} cliente={cliente} nombreCliente={modelo.fila.nombre} esDemo={esDemo}
         serviciosPorTrabajador={deEmpresa.filter((x) => x.forma === 'por_empleado').map((x) => ({ id: String(x.id), nombre: String(x.nombre) }))} />}
       rutaCrm={enlaceAlCrm(crm ? String(crm.crm) : null, crm ? texto(crm.portal) : null, fila ? texto(fila.tipo_ficha) : null, fila ? texto(fila.ficha_en_el_crm) : null)}
