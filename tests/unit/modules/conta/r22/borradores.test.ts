@@ -10,7 +10,8 @@
 import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
 import { comprobarFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
-import { armarRevision, filasExcel, filtrarBorradores, tresMesesAntes, type EntradaRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/borradores'
+import { filtrarFacturas } from '@/modules/conta/gestoria/r22/revision'
+import { armarRevision, filasExcel, tresMesesAntes, type EntradaRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/borradores'
 import { datosBorrador, pdfDeTodas } from '@/modules/conta/gestoria/r22/pdf'
 
 const MES = '2026-11'
@@ -123,12 +124,14 @@ describe('R22a · «Para mirar»', () => {
 
 describe('R22a · buscar, filtrar y bajar', () => {
   const r = armarRevision(entrada([l(101, 100, 121), l(102, 100, 121, { concepto: '0099' }), l(103, 100, 121)]))
-  it('el buscador (nombre sin tildes, código o NIF) y «Solo lo que hay que mirar»', () => {
-    expect(filtrarBorradores(r.facturas, 'talleres', false).map((f) => f.cliente.codigo)).toEqual([102])
-    expect(filtrarBorradores(r.facturas, '103', false).map((f) => f.cliente.codigo)).toEqual([103])
-    expect(filtrarBorradores(r.facturas, 'a00000000', false).map((f) => f.cliente.codigo)).toEqual([101])
-    expect(filtrarBorradores(r.facturas, '', true).map((f) => f.cliente.codigo)).toEqual([102])
-    expect(filtrarBorradores(r.facturas, 'construcciones', true)).toEqual([])
+  // R23r · El buscador con los filtros «Todas», «Sin revisar» y «Con avisos»: tests/unit/modules/conta/r22/revision.test.tsx.
+  it('el buscador (nombre sin tildes, código o NIF) y «Con avisos»', () => {
+    const nada = new Map()
+    expect(filtrarFacturas(r.facturas, nada, 'todas', 'talleres').map((f) => f.cliente.codigo)).toEqual([102])
+    expect(filtrarFacturas(r.facturas, nada, 'todas', '103').map((f) => f.cliente.codigo)).toEqual([103])
+    expect(filtrarFacturas(r.facturas, nada, 'todas', 'a00000000').map((f) => f.cliente.codigo)).toEqual([101])
+    expect(filtrarFacturas(r.facturas, nada, 'con_avisos', '').map((f) => f.cliente.codigo)).toEqual([102])
+    expect(filtrarFacturas(r.facturas, nada, 'con_avisos', 'construcciones')).toEqual([])
   })
   it('el Excel: una fila por línea con cliente, concepto, texto, base, IVA, retención, suplido (R22e) y total', () => {
     expect(filasExcel(r.facturas)[0]).toEqual(['Construcciones Ficticias, S.A.', 101, 'A00000000', '0039 · Gestión', 'GESTION MENSUAL', 100, 21, 21, 0, 0, 121])

@@ -27,12 +27,14 @@ const aEuros = (x: number) => (x / 100).toFixed(2)
 
 /** Lo revisado vivo (no sustituido) de un mes y una serie, por cliente de Cegid. */
 export async function leerRevisiones(empresa: string, mes: string, serie = '1'): Promise<Map<number, RevisionGuardada>> {
-  const r = await tabla('conta_factura_revision').select('cliente, serie, total, estado, frase, quien, at')
+  const r = await tabla('conta_factura_revision').select('cliente, serie, total, estado, frase, quien, at, por_decision, decision_at')
     .eq('company_id', empresa).eq('mes', `${mes}-01`).eq('serie', serie).is('sustituido_at', null).limit(5000)
   if (r.error) throw new Error(mensaje('No se ha podido leer lo revisado', r.error))
   return new Map(((r.data ?? []) as Fila[]).map((x) => [Number(x.cliente), {
     cliente: Number(x.cliente), serie: String(x.serie), totalCent: cent(x.total), estado: String(x.estado) as EstadoRevision,
     frase: x.frase == null ? null : String(x.frase), quien: x.quien == null ? null : String(x.quien), at: String(x.at),
+    // R23r · La revisión que escribió una decisión (2340): «Revisada al decidir: …» y cuándo se decidió.
+    porDecision: x.por_decision == null ? null : String(x.por_decision), decisionAt: x.decision_at == null ? null : String(x.decision_at),
   }]))
 }
 

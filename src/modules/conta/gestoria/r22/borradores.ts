@@ -370,13 +370,8 @@ function cuadraSinIva(ls: readonly LineaMandada[], conceptos: ReadonlyMap<string
   return [...tipos].reduce((s, [p, b]) => s + b + Math.round((b * p) / 100), 0) === total
 }
 
-/** Las facturas que se ven con el buscador (nombre, código o NIF) y el filtro «Solo lo que hay que mirar». */
-export function filtrarBorradores(fs: readonly Borrador[], busqueda: string, soloMirar: boolean): Borrador[] {
-  const q = sinTildes(busqueda.trim())
-  return fs.filter((f) => (!soloMirar || f.avisos.length > 0)
-    && (!q || sinTildes(f.cliente.nombre).includes(q) || String(f.cliente.codigo).includes(q) || sinTildes(f.cliente.nif ?? '').includes(q)))
-}
-const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+// R23r · El buscador y los filtros («Todas», «Sin revisar», «Con avisos») están en revision.ts (filtrarFacturas): un
+// filtro de lo que falta por revisar necesita lo revisado, que aquí no se ve.
 
 /** El Excel para QBO: una fila por línea. Las cifras, en euros. */
 // R22e · Con la columna «Suplido» (sin IVA): Base + IVA + Suplido = Total de cada línea.
