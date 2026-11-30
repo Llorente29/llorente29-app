@@ -1,0 +1,130 @@
+/// <reference lib="dom" />
+// tests/e2e/conta/r23h/datos-clientes.spec.ts
+//
+// R23h · «Datos de los clientes», a 1366 y a 1920:
+//   1. arriba «1 cliente bien · 1 se arregla solo · 1 necesita que lo mires»; «Aplicar los que se arreglan solos» abre la
+//      confirmación con cuántos datos y qué cambia, y «Sí, aplicar» llama a conta_clientes_datos_aplicar con ese número y
+//      dice lo que ha hecho;
+//   2. el cliente que hay que mirar, con lo que dice cada fuente y la propuesta: elegir y «Guardar en la ficha» llama a
+//      conta_cliente_dato_guardar con el valor y su fuente; escribir otro lo manda sin fuente;
+//   3. «Buscar los códigos postales» llama a conta-cp-buscar y dice lo que ha encontrado;
+//   4. la lista de abajo enseña los tres clientes.
+// La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE se simula con datos
+// inventados (T11). Nada se escribe: las llamadas que guardarían se apuntan y se contestan con la frase de la base.
+
+import { mkdirSync } from 'node:fs'
+import { test, expect, type Page, type Route } from '@playwright/test'
+import { CUENTA_A, entrarComo, type Sesion } from '../sesion'
+import { rest } from '../api'
+
+const DIR = 'docs/conta/capturas/r23h'
+type Fila = Record<string, unknown>
+
+async function empresa(s: Sesion): Promise<string> {
+  const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
+  const id = (r.datos ?? [])[0]?.id
+  if (!id) throw new Error(`La cuenta de prueba A no tiene empresas (HTTP ${r.status}).`)
+  return id
+}
+
+const DATOS = {
+  resumen: { total: 3, bien: 1, solos: 1, mirar: 1, datosSolos: 3, porCampo: { calle: 2, ciudad: 1 } },
+  clientes: [
+    { partyId: '00000000-0000-4000-8000-0000000000e1', codigo: 91002, nombre: 'ANA INVENTADA DOS', seFactura: true, estado: 'mirar', notaNombre: null, datos: [
+      { campo: 'nif', ficha: 'X0000000T', fuentes: { bitrix: 'X0000000T', cegid: '00000003A' }, coinciden: false, propuesta: '00000003A', fuente: 'Cegid (el DNI)',
+        porque: 'Una fuente tiene el NIE (X0000000T) y la otra el DNI (00000003A). Un NIE pasa a DNI al obtener la nacionalidad, nunca al revés: se propone el DNI, pero confírmalo.',
+        ojo: null, opciones: ['X0000000T', '00000003A'], estado: 'mirar' },
+      { campo: 'cp', ficha: null, fuentes: { bitrix: null, cegid: null }, coinciden: true, propuesta: null, fuente: null,
+        porque: 'Ninguna fuente tiene el código postal. Pulsa «Buscar los códigos postales» para preguntarlo al callejero de CartoCiudad, o escríbelo.', ojo: null, opciones: [], estado: 'mirar' },
+      { campo: 'calle', ficha: 'Calle Inventada 2, 1º B', fuentes: { bitrix: 'Calle Inventada 2, 1º B' }, coinciden: true, propuesta: 'Calle Inventada 2, 1º B', fuente: 'Bitrix24',
+        porque: 'La de Bitrix24.', ojo: null, opciones: [], estado: 'solo' }] },
+    { partyId: '00000000-0000-4000-8000-0000000000e2', codigo: 91001, nombre: 'EMPRESA INVENTADA UNO SL', seFactura: false, estado: 'solo', notaNombre: null, datos: [] },
+    { partyId: '00000000-0000-4000-8000-0000000000e3', codigo: 91003, nombre: 'LUIS INVENTADO TRES', seFactura: true, estado: 'bien', notaNombre: null, datos: [] },
+  ],
+  bitrix: { copiar: false, porque: 'Copiar los datos de la ficha a Bitrix24 está apagado: necesita el sí de Julio.' },
+}
+
+async function simular(page: Page, Q: string) {
+  const llamadas: { f: string; cuerpo: Fila }[] = []
+  const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
+  // La empresa de prueba, como gestoría (igual que la e2e del R23f).
+  await page.route(/\/rest\/v1\/company\?/, async (r) => {
+    if (r.request().method() !== 'GET') return r.continue()
+    const resp = await r.fetch().catch(() => null)
+    if (!resp) return
+    let cuerpo: unknown = await resp.json().catch(() => null)
+    const cambiar = (x: Fila) => (String(x.id) === Q ? { ...x, sector: 'gestoria', is_hospitality: false } : x)
+    cuerpo = Array.isArray(cuerpo) ? cuerpo.map((x) => cambiar(x as Fila)) : cuerpo && typeof cuerpo === 'object' ? cambiar(cuerpo as Fila) : cuerpo
+    return r.fulfill({ response: resp, body: JSON.stringify(cuerpo) })
+  })
+  await page.route(/\/rest\/v1\/rpc\/(conta_clientes_datos|conta_clientes_datos_aplicar|conta_cliente_dato_guardar)$/, (r) => {
+    const f = /\/rpc\/([a-z_]+)$/.exec(r.request().url())![1]
+    const cuerpo = (r.request().postDataJSON() ?? {}) as Fila
+    if (f === 'conta_clientes_datos') return json(r, DATOS)
+    llamadas.push({ f, cuerpo })
+    if (f === 'conta_clientes_datos_aplicar') return json(r, { datos: 3, clientes: 2, fallos: [], frase: 'Aplicados 3 datos en 2 clientes.' })
+    return json(r, { frase: `Guardado en la ficha (antes decía «X0000000T»).` })
+  })
+  await page.route(/\/functions\/v1\/conta-cp-buscar/, (r) => {
+    llamadas.push({ f: 'conta-cp-buscar', cuerpo: (r.request().postDataJSON() ?? {}) as Fila })
+    return json(r, { ok: true, buscados: 1, encontrados: 1, quedan: 0, frase: 'Buscados 1 cliente en el callejero de CartoCiudad: ha encontrado el código postal de 1. Salen como propuesta: confírmalos uno a uno.' })
+  })
+  return llamadas
+}
+
+for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
+  test(`Datos de los clientes, a ${ancho}`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Datos de los clientes, en el ordenador')
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: ancho, height: alto })
+    const errores: string[] = []
+    page.on('pageerror', (e) => errores.push(e.message))
+    const s = await entrarComo(page, CUENTA_A.email)
+    const Q = await empresa(s)
+    mkdirSync(DIR, { recursive: true })
+    const llamadas = await simular(page, Q)
+    await page.goto(`/conta/ventas/clientes-y-cuotas/datos-de-los-clientes?empresa=${Q}`, { timeout: 30_000 })
+    await expect(page.getByRole('heading', { level: 1, name: 'Datos de los clientes' })).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('[data-prueba="resumen-frase"]')).toHaveText('1 cliente bien · 1 se arregla solo · 1 necesita que lo mires')
+    await page.evaluate(() => document.fonts.ready)
+    if (ancho === 1366) await page.screenshot({ path: `${DIR}/datos-clientes-${ancho}.png`, fullPage: true })
+
+    // 1 · Aplicar, con su confirmación.
+    await page.getByRole('button', { name: 'Aplicar los que se arreglan solos' }).click()
+    const conf = page.locator('[data-prueba="confirmar"]')
+    await expect(conf).toContainText('Se van a escribir 3 datos en 1 ficha de cliente')
+    await expect(conf).toContainText('2 calles')
+    await expect(conf).toContainText('1 ciudad')
+    if (ancho === 1366) await page.screenshot({ path: `${DIR}/confirmar-${ancho}.png`, fullPage: true })
+    await conf.getByRole('button', { name: 'Sí, aplicar los 3' }).click()
+    await expect(page.locator('[data-prueba="aplicar"]').getByRole('status')).toHaveText('Aplicados 3 datos en 2 clientes.')
+    expect(llamadas.filter((x) => x.f === 'conta_clientes_datos_aplicar').map((x) => x.cuerpo.p_esperados)).toEqual([3])
+
+    // 2 · El NIF: lo que dice cada fuente, la propuesta y guardarla.
+    const nif = page.locator('[data-prueba="dato-nif"]')
+    await expect(nif).toContainText('Bitrix24')
+    await expect(nif).toContainText('X0000000T')
+    await expect(nif).toContainText('Sumied propone: 00000003A (de Cegid (el DNI))')
+    await nif.getByRole('button', { name: 'Guardar en la ficha' }).click()
+    await expect(nif.getByRole('status')).toHaveText('Guardado en la ficha (antes decía «X0000000T»).')
+    const g = llamadas.filter((x) => x.f === 'conta_cliente_dato_guardar')
+    expect(g.map((x) => [x.cuerpo.p_campo, x.cuerpo.p_valor, x.cuerpo.p_fuente])).toEqual([['nif', '00000003A', 'Cegid (el DNI)']])
+    // El código postal, escrito.
+    const cp = page.locator('[data-prueba="dato-cp"]')
+    await cp.getByLabel('Escribe el bueno').fill('28051')
+    await cp.getByRole('button', { name: 'Guardar en la ficha' }).click()
+    await expect(cp.getByRole('status')).toBeVisible()
+    expect(llamadas.filter((x) => x.f === 'conta_cliente_dato_guardar').slice(1).map((x) => [x.cuerpo.p_campo, x.cuerpo.p_valor, x.cuerpo.p_fuente])).toEqual([['cp', '28051', null]])
+
+    // 3 · CartoCiudad.
+    await page.getByRole('button', { name: 'Buscar los códigos postales' }).click()
+    await expect(page.locator('[data-prueba="buscar-cp"]').getByRole('status')).toContainText('ha encontrado el código postal de 1')
+    expect(llamadas.filter((x) => x.f === 'conta-cp-buscar').map((x) => x.cuerpo.company_id)).toEqual([Q])
+
+    // 4 · Todos en la lista.
+    const todos = page.locator('[data-prueba="todos"]')
+    for (const n of ['ANA INVENTADA DOS', 'EMPRESA INVENTADA UNO SL', 'LUIS INVENTADO TRES']) await expect(todos).toContainText(n)
+    await expect(page.locator('[data-prueba="bitrix-apagado"]')).toContainText('necesita el sí de Julio')
+    expect(errores).toEqual([])
+  })
+}

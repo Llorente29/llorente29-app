@@ -105,3 +105,29 @@
 .r21-grupo-total { font-weight: 700; font-size: 15px; white-space: nowrap; }
 .r21-grupo-casos { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
 .r21-lista-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* R23h · «Datos de los clientes»: el estilo de «Facturar el mes» (R21) y sus piezas propias. */
+.r23h-resumen { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.r23h-cifra { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.r23h-cifra b { font-size: 34px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.r23h-cifra span { font-size: 15px; color: var(--s-apoyo); }
+.r23h-cifra[data-tono='bien'] { border-left: 4px solid var(--s-ok); } .r23h-cifra[data-tono='bien'] b { color: var(--s-ok); }
+.r23h-cifra[data-tono='solo'] { border-left: 4px solid var(--s-accion); } .r23h-cifra[data-tono='solo'] b { color: var(--s-accion); }
+.r23h-cifra[data-tono='mirar'] { border-left: 4px solid var(--s-duda); } .r23h-cifra[data-tono='mirar'] b { color: var(--s-duda); }
+.r23h-confirmar { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--s-accion-borde); background: var(--s-accion-suave); border-radius: 10px; font-size: 15px; }
+.r23h-confirmar-titulo { font-weight: 700; }
+.r23h-confirmar ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
+.r23h-fuentes { margin-top: 10px; width: 100%; border-collapse: collapse; font-size: 14px; }
+.r23h-fuentes th { text-align: left; font-weight: 600; color: var(--s-apoyo); padding: 6px 8px; width: 38%; border-bottom: 1px solid var(--s-linea); vertical-align: top; }
+.r23h-fuentes td { padding: 6px 8px; border-bottom: 1px solid var(--s-linea); overflow-wrap: anywhere; }
+.r23h-lista { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+.r23h-lista th { text-align: left; font-size: 12px; color: var(--s-apoyo); font-weight: 600; padding: 6px; border-bottom: 1px solid var(--s-borde-decorativo); }
+.r23h-lista td { padding: 8px 6px; border-bottom: 1px solid var(--s-linea); vertical-align: top; }
+.r23h-lista tr[aria-current='true'] td { background: var(--s-accion-suave); }
+.r23h-enlace { border: 0; background: none; padding: 0; font: inherit; color: var(--s-accion); font-weight: 600; cursor: pointer; text-align: left; }
+.r23h-pildora { margin-left: 8px; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--s-neutro-fondo); color: var(--s-tinta); white-space: nowrap; }
+.r23h-estado { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+.r23h-estado[data-estado='bien'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.r23h-estado[data-estado='solo'] { background: var(--s-accion-suave); color: var(--s-accion); }
+.r23h-estado[data-estado='mirar'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+@media (max-width: 640px) { .r23h-resumen { grid-template-columns: 1fr; } }

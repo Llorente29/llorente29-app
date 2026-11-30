@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { rutaDatosClientes } from '@/config/navegacion'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { miles } from '../../../../../supabase/functions/_shared/tarifa/proximoCobro'
 import { fraseDiferencia, fraseNoCobrado, nombreDelMes, textoAltasBajas, type Lista } from '../../../../../supabase/functions/_shared/tarifa/cifras'
@@ -102,6 +103,8 @@ export function Clientes(p: PropsClientes) {
           </div>
           {p.decisiones?.boton}
           {p.copiaGc}
+          {/* R23h · La ficha de cada cliente, comparando Bitrix24, Cegid y GoCardless. */}
+          <Link className="g4-boton" to={rutaDatosClientes(p.elegida)} data-prueba="ir-datos-clientes">Datos de los clientes</Link>
           <button type="button" className="g4-boton" onClick={() => p.alExportar(filas)}>Exportar</button>
         </div>
       </header>

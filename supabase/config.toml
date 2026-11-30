@@ -194,6 +194,11 @@ verify_jwt = true
 [functions.conta-cegid-leer]
 verify_jwt = true
 
+# (30/11) conta-cp-buscar · R23h. El código postal que falta, en el callejero de CartoCiudad (IGN), como propuesta.
+# Con la sesión de quien pulsa (administrador o encargado).
+[functions.conta-cp-buscar]
+verify_jwt = true
+
 # (26/11) conta-cegid-mandar · Q10 r3. Manda a la facturación de Cegid (DiezREC) lo cobrado, como incidencias del
 # mes (solo incidencias: crear y borrar las suyas). Con la sesión de quien pulsa; solo un administrador.
 [functions.conta-cegid-mandar]

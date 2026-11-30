@@ -1,0 +1,6 @@
+# R23h · la vuelta atrás, al revés: conta_crm_guardar_clientes desde su respaldo (la de la 0551), fuera las funciones,
+# las columnas de Cegid, lo de CartoCiudad y el catálogo del INE. Lo escrito en las fichas y su apunte se quedan.
+cuenta: scripts/conta/produccion/cuentas/r23h-datos-clientes.sql
+supabase/vuelta-atras/20261130T0702_r23h_guardar_clientes_sin_pisar.down.sql
+supabase/vuelta-atras/20261130T0701_r23h_datos_clientes.down.sql
+supabase/vuelta-atras/20261130T0700_r23h_cp_municipio_ine.down.sql
