@@ -65172,6 +65172,7 @@ begin
       from public.conta_cegid_factura f where f.company_id = p_company and f.fecha_cegid between 19000101 and 29991231 and f.total is not null
   ), usadas as (
     select d.factura corto from public.conta_banco_decision d where d.company_id = p_company and d.decision = 'paga_factura' and d.factura is not null
+    union select pt.factura from public.conta_banco_decision_parte pt where pt.company_id = p_company
   ), a as (
     select t.clave, f.num, row_number() over (partition by t.clave order by abs(f.dia - t.dia), f.num) rc,
            row_number() over (partition by f.num order by abs(f.dia - t.dia), t.clave) rf
@@ -65204,28 +65205,32 @@ begin
                where mm.company_id = g.company_id and mm.gc_id = g.mandato_gc_id and c.codigo_cliente is not null limit 1) cliente_ficha,
              (select gcl.party_id from public.conta_gc_mandato mm join public.conta_gc_cliente gcl on gcl.company_id = mm.company_id and gcl.gc_id = mm.gc_cliente_id
                where mm.company_id = g.company_id and mm.gc_id = g.mandato_gc_id limit 1) party,
-             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, null::date mes_origen
+             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, null::date mes_origen, null::jsonb dpartes
         from public.conta_gc_cobro g
        where g.company_id = p_company and g.fecha >= p_mes and g.fecha < v_fin and g.estado in ('confirmed', 'paid_out')
     ), bc as (
       select 'mov:' || b.movement_id clave, 'Banco'::text via, 'banco'::text tipo, b.fecha, round(b.importe * 100)::bigint cent,
              array['mov:' || b.movement_id, 'mov:' || b.movement_id || ':recargo'] || coalesce((select array_agg(r.gc_id) from public.conta_banco_cobro_recibo r where r.company_id = b.company_id and r.movement_id = b.movement_id), '{}') claves,
              (select c.codigo_cliente from public.conta_cobro_cliente c where c.company_id = b.company_id and c.party_id = b.party_id) cliente_ficha, b.party_id party,
-             d.decision, d.factura dfactura, d.cliente dcliente, null::text etapa, b.estado, b.via via_banco, null::date mes_origen
+             d.decision, d.factura dfactura, d.cliente dcliente, null::text etapa, b.estado, b.via via_banco, null::date mes_origen,
+             (select jsonb_agg(jsonb_build_object('factura', pt.factura, 'cent', pt.cent) order by pt.factura) from public.conta_banco_decision_parte pt
+               where pt.company_id = b.company_id and pt.clave = 'mov:' || b.movement_id and d.clave is not null) dpartes
         from public.conta_banco_cobro b left join public.conta_banco_decision d on d.company_id = b.company_id and d.clave = 'mov:' || b.movement_id
        where b.company_id = p_company and b.mes = p_mes and b.estado <> 'tarjeta' and b.via <> 'otra'
     ), tj as (
       select public._conta_qbo_clave_tpv(t.pagado_en, t.importe) clave, 'Tarjeta'::text via, 'tarjeta'::text tipo, (t.pagado_en at time zone 'Europe/Madrid')::date fecha,
              round(t.importe * 100)::bigint cent, array[public._conta_qbo_clave_tpv(t.pagado_en, t.importe)] claves,
              coalesce((select c.codigo_cliente from public.conta_cobro_cliente c where c.company_id = t.company_id and c.party_id = t.party_id), t.cegid_codigo) cliente_ficha, t.party_id party,
-             d.decision, d.factura dfactura, d.cliente dcliente, t.etapa, t.estado, null::text via_banco, null::date mes_origen
+             d.decision, d.factura dfactura, d.cliente dcliente, t.etapa, t.estado, null::text via_banco, null::date mes_origen,
+             (select jsonb_agg(jsonb_build_object('factura', pt.factura, 'cent', pt.cent) order by pt.factura) from public.conta_banco_decision_parte pt
+               where pt.company_id = t.company_id and pt.clave = d.clave) dpartes
         from public.conta_banco_cobro_tarjeta t left join public.conta_banco_decision d on d.company_id = t.company_id and d.clave = public._conta_qbo_clave_tpv(t.pagado_en, t.importe)
        where t.company_id = p_company and t.movement_id is not null
          and (t.pagado_en at time zone 'Europe/Madrid')::date >= p_mes and (t.pagado_en at time zone 'Europe/Madrid')::date < v_fin
     ), antes as (
       select p.clave, case when p.clave like 'mov:%' then 'Banco' when p.clave like 'tpv:%' then 'Tarjeta' else 'GoCardless' end via, 'antes'::text tipo, p.mes fecha,
              round(p.importe * 100)::bigint cent, array[p.clave, regexp_replace(p.clave, '^gc:', ''), p.clave || ':recargo'] claves, null::int cliente_ficha, null::uuid party,
-             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, p.mes mes_origen
+             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, p.mes mes_origen, null::jsonb dpartes
         from public.conta_factura_pendiente p
        where p.company_id = p_company and p.resuelto_mes = p_mes and p.mes < p_mes and p.resuelto_at is not null
     )
@@ -65274,7 +65279,19 @@ begin
     end loop;
 
     -- 2 · Lo que paga una factura que ya existía.
-    if v_r.decision = 'paga_factura' then
+    -- R23l · Con lo que paga de cada factura (conta_banco_decision_parte): una parte por factura, con lo suyo; lo que
+    -- quede (de una decisión de facturar, su línea nueva) ya está contado en 1.
+    if v_r.dpartes is not null and v_r.decision in ('paga_factura', 'facturar') then
+      for v_x in select * from jsonb_array_elements(v_r.dpartes) loop
+        v_resto := least((v_x->>'cent')::bigint, greatest(v_imp - v_nueva - v_exist - v_fue, 0));
+        continue when v_resto <= 0;
+        v_num := (select f.ejercicio || '/' || f.serie || '/' || f.codigo from public.conta_cegid_factura f
+                   where f.company_id = p_company and f.serie || '/' || f.codigo = v_x->>'factura' order by abs(f.ejercicio - extract(year from v_r.fecha)::int), f.ejercicio desc limit 1);
+        v_exist := v_exist + v_resto;
+        v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'existente', 'cent', v_resto, 'factura', coalesce(v_num, v_x->>'factura'),
+          'porque', case when v_r.decision = 'facturar' then 'QBO dijo que paga a cuenta de esta factura.' else 'QBO dijo qué facturas paga y cuánto de cada una.' end));
+      end loop;
+    elsif v_r.decision = 'paga_factura' then
       v_num := (select f.ejercicio || '/' || f.serie || '/' || f.codigo from public.conta_cegid_factura f
                  where f.company_id = p_company and f.serie || '/' || f.codigo = v_r.dfactura order by abs(f.ejercicio - extract(year from v_r.fecha)::int), f.ejercicio desc limit 1);
       v_x := jsonb_build_object('que', 'existente', 'cent', greatest(v_imp - v_nueva - v_exist - v_fue, 0), 'factura', coalesce(v_num, v_r.dfactura),
@@ -65350,7 +65367,8 @@ begin
         select min(f.ejercicio || '/' || f.serie || '/' || f.codigo) into v_prop from public.conta_cegid_factura f
          where f.company_id = p_company and f.cliente = v_cli and round(f.total * 100) = v_resto
            and to_date(f.fecha_cegid::text, 'YYYYMMDD') >= v_mesant and to_date(f.fecha_cegid::text, 'YYYYMMDD') < v_fin
-           and f.serie || '/' || f.codigo not in (select d.factura from public.conta_banco_decision d where d.company_id = p_company and d.decision = 'paga_factura' and d.factura is not null)
+           and f.serie || '/' || f.codigo not in (select d.factura from public.conta_banco_decision d where d.company_id = p_company and d.decision = 'paga_factura' and d.factura is not null
+                                                  union select pt.factura from public.conta_banco_decision_parte pt where pt.company_id = p_company)
         having count(*) = 1;
       end if;
       v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'pendiente', 'cent', v_resto, 'factura', null, 'propuesta', v_prop,
@@ -65414,7 +65432,7 @@ end $$;
 -- Name: FUNCTION conta_qbo_relacion_del_mes(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). Solo lee.';
+COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. Solo lee.';
 
 
 --
@@ -125447,6 +125465,30 @@ COMMENT ON TABLE public.conta_banco_decision IS 'Q10 · Lo que decide Julio de u
 
 
 --
+-- Name: conta_banco_decision_parte; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_banco_decision_parte (
+    company_id uuid NOT NULL,
+    clave text NOT NULL,
+    factura text NOT NULL,
+    cent bigint NOT NULL,
+    account_id uuid NOT NULL,
+    quien text,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_banco_decision_parte_cent_check CHECK ((cent > 0)),
+    CONSTRAINT conta_banco_decision_parte_factura_check CHECK ((factura ~ '^[0-9A-Z]{1,5}/\d{1,9}$'::text))
+);
+
+
+--
+-- Name: TABLE conta_banco_decision_parte; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_banco_decision_parte IS 'R23l · De una decisión sobre un cobro del banco o con tarjeta (conta_banco_decision), lo que va a cada factura que ya existe: su número y cuánto. Con «paga una factura que ya existe» suman el cobro; con «facturar», la línea nueva es lo que queda.';
+
+
+--
 -- Name: treasury_account; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -146819,6 +146861,14 @@ ALTER TABLE ONLY public.conta_banco_cobro_tarjeta
 
 
 --
+-- Name: conta_banco_decision_parte conta_banco_decision_parte_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_banco_decision_parte
+    ADD CONSTRAINT conta_banco_decision_parte_pkey PRIMARY KEY (company_id, clave, factura);
+
+
+--
 -- Name: conta_banco_decision conta_banco_decision_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -164103,6 +164153,22 @@ ALTER TABLE ONLY public.conta_banco_decision
 
 
 --
+-- Name: conta_banco_decision_parte conta_banco_decision_parte_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_banco_decision_parte
+    ADD CONSTRAINT conta_banco_decision_parte_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_banco_decision_parte conta_banco_decision_parte_company_id_clave_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_banco_decision_parte
+    ADD CONSTRAINT conta_banco_decision_parte_company_id_clave_fkey FOREIGN KEY (company_id, clave) REFERENCES public.conta_banco_decision(company_id, clave) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_bitrix_pestana_aviso conta_bitrix_pestana_aviso_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -177533,6 +177599,19 @@ ALTER TABLE public.conta_banco_decision ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_banco_decision_leer ON public.conta_banco_decision FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_banco_decision_parte; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_banco_decision_parte ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_banco_decision_parte conta_banco_decision_parte_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_banco_decision_parte_leer ON public.conta_banco_decision_parte FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -209690,6 +209769,14 @@ GRANT ALL ON TABLE public.conta_banco_cobro_tarjeta TO service_role;
 
 GRANT ALL ON TABLE public.conta_banco_decision TO authenticated;
 GRANT ALL ON TABLE public.conta_banco_decision TO service_role;
+
+
+--
+-- Name: TABLE conta_banco_decision_parte; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_banco_decision_parte TO authenticated;
+GRANT ALL ON TABLE public.conta_banco_decision_parte TO service_role;
 
 
 --
