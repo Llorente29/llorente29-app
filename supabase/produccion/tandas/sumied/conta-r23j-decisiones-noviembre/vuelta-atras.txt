@@ -1,0 +1,4 @@
+# R23j · la vuelta atrás: los 5 clientes de GoCardless y las 11 fichas exactamente como estaban (de conta_gc_enlace.antes)
+# y fuera los 5 códigos que puso la 1910. Para si alguien lo ha cambiado después.
+cuenta: scripts/conta/produccion/cuentas/r23j-decisiones-noviembre.sql
+supabase/vuelta-atras/20261130T1910_r23j_decisiones_qbo_noviembre.down.sql
