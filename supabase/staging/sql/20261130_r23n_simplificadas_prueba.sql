@@ -1,25 +1,25 @@
 -- supabase/staging/sql/20261130_r23n_simplificadas_prueba.sql
 --
--- SOLO STAGING. Prueba del R23n · las facturas simplificadas: la 20261130T2130 (que el ensayo de staging pone delante en la
--- misma sesión, con la 2120 del R23m) y la 20261130T2131 (los datos de QBO), con \i aquí dentro. Todo en una transacción con
+-- SOLO STAGING. Prueba del R23n · las facturas simplificadas: la 20261130T2230 (que el ensayo de staging pone delante en la
+-- misma sesión, con la 2120 del R23m) y la 20261130T2231 (los datos de QBO), con \i aquí dentro. Todo en una transacción con
 -- ROLLBACK: staging no cambia y no queda ninguna factura. En la cuenta y la empresa de QBO creadas DENTRO de la transacción
--- con los ids que nombra la 2131 (cobros del banco y con tarjeta, la 430 «Clientes varios» y los pendientes, INVENTADOS, T11),
+-- con los ids que nombra la 2231 (cobros del banco y con tarjeta, la 430 «Clientes varios» y los pendientes, INVENTADOS, T11),
 -- con a1 de administrador de esa cuenta (solo aquí), para decidir, leer y emitir como un usuario («set local role
 -- authenticated»).
---   1. Sin la empresa de QBO, la 2131 no hace nada.
+--   1. Sin la empresa de QBO, la 2231 no hace nada.
 --   2. La guarda: con la serie S ya creada, PARA sin tocar nada.
---   3. La 2131: la serie S, 4 decisiones «simplificada» con su texto y su nota, y 4 fuera de Pendientes.
+--   3. La 2231: la serie S, 4 decisiones «simplificada» con su texto y su nota, y 4 fuera de Pendientes.
 --   4. La relación (como a1): los 4 cobros en una factura nueva (serie S, por emitir); la lista de facturas con las 4
 --      simplificadas, cada una con su cobro (día, vía e importe) y su nota; cuadra.
 --   5. «Factura simplificada» como a1: un pago con tarjeta sin abono, PARA; uno de más de 400 €, PARA; uno bueno, sí, y
 --      deshacerlo; la nota se cambia.
---   6. Las vueltas atrás (sin nada emitido): la de la 2131 lo deja EXACTAMENTE como en el paso 0, fila a fila; la de la 2130
+--   6. Las vueltas atrás (sin nada emitido): la de la 2231 lo deja EXACTAMENTE como en el paso 0, fila a fila; la de la 2230
 --      deja conta_venta_emitir y la relación como estaban y quita lo nuevo. (Se deshace con un savepoint y se sigue.)
 --   7. Emitir como a1: con «Facturar con Sumied» apagado, no; con otra lista, no; con un hueco en el contador, no; con la
 --      lista buena, 2026/S/1 a 2026/S/4 en el orden de los cobros, por 382,80 €: sin destinatario, F2 en el libro y sin NIF,
 --      a la 43000504, con su PDF guardado; la relación las da con su número. Otra vez, nada. Una emitida no se deshace (la
 --      nota, sí). Una factura normal sigue pidiendo NIF.
---   8. Con simplificadas emitidas, la vuelta atrás de la 2131 PARA.
+--   8. Con simplificadas emitidas, la vuelta atrás de la 2231 PARA.
 
 \set ON_ERROR_STOP 1
 begin;
@@ -27,7 +27,7 @@ do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
     raise exception 'PRUEBA R23n: esta base tiene cuentas de producción. No se toca nada.';
   end if;
-  if to_regclass('public.conta_qbo_simplificada_emitida') is null then raise exception 'PRUEBA R23n · 0: falta la 20261130T2130 delante.'; end if;
+  if to_regclass('public.conta_qbo_simplificada_emitida') is null then raise exception 'PRUEBA R23n · 0: falta la 20261130T2230 delante.'; end if;
 end $$;
 set local statement_timeout = '300s';
 create temp table _r23n (k text primary key, v text) on commit drop;
@@ -39,11 +39,11 @@ grant execute on function pg_temp.rel() to authenticated;
 
 -- 1 · Sin la empresa de QBO, nada.
 create temp table _cuenta1 on commit drop as select (select count(*) from public.conta_banco_decision) d, (select count(*) from public.invoice_series) s;
-\i supabase/migrations/20261130T2131_r23n_simplificadas_qbo_noviembre.sql
+\i supabase/migrations/20261130T2231_r23n_simplificadas_qbo_noviembre.sql
 do $$ begin
   if (select d from _cuenta1) <> (select count(*) from public.conta_banco_decision) or (select s from _cuenta1) <> (select count(*) from public.invoice_series) then
-    raise exception 'PRUEBA R23n · 1: la 2131 ha escrito algo sin la empresa de QBO.'; end if;
-  raise notice 'PRUEBA R23n · 1: sin la empresa de QBO, la 2131 no hace nada. OK';
+    raise exception 'PRUEBA R23n · 1: la 2231 ha escrito algo sin la empresa de QBO.'; end if;
+  raise notice 'PRUEBA R23n · 1: sin la empresa de QBO, la 2231 no hace nada. OK';
 end $$;
 
 -- 0 · Como en producción el 30/11, con datos inventados.
@@ -121,7 +121,7 @@ begin
   values (v_acc, v_e, '2026-11-01', 1266, '1', 'tpv:2026-11-05T08:37:18Z|1000.00', 'no_se_factura',
           jsonb_build_object('motivo', 'suplido_recibido', 'titular', 'Enosis Team Work SL', 'cuenta_id', v_555, 'cuenta', '55500024', 'asiento_id', v_asiento), 'Prueba');
   -- Pagos a cuenta de facturas de antes del banco en Sumied (que empieza en noviembre): la 1/2515 (1.351,61, del 02/10) y la 1/2275
-  -- (121,00, del 04/09), con lo pagado antes que comprobó QBO (la 2131); y la 1/2600 (200,00, del 15/10), sin nada comprobado.
+  -- (121,00, del 04/09), con lo pagado antes que comprobó QBO (la 2231); y la 1/2600 (200,00, del 15/10), sin nada comprobado.
   insert into public.conta_cegid_factura (company_id, account_id, ejercicio, serie, codigo, cliente, fecha_cegid, base, iva, total) values
     (v_e, v_acc, 2026, '1', 2515, 1006, 20261002, 1117.03, 234.58, 1351.61), (v_e, v_acc, 2026, '1', 2275, 645, 20260904, 100, 21, 121),
     (v_e, v_acc, 2026, '1', 2600, 700, 20261015, 165.29, 34.71, 200);
@@ -136,7 +136,7 @@ begin
   end loop;
 end $$;
 
--- La huella de todo lo que toca la 2131, fila a fila.
+-- La huella de todo lo que toca la 2231, fila a fila.
 create function pg_temp.huella() returns text language sql as $$
   select md5(concat_ws('#',
     (select string_agg(to_jsonb(p)::text, '|' order by p.id) from public.conta_factura_pendiente p where p.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
@@ -151,23 +151,23 @@ insert into _r23n select 'huella0', pg_temp.huella();
 insert into public.invoice_series (account_id, company_id, code, name, doc_type) values ('f4e8032d-510a-4e57-914c-4b67732d8655', '58e574ec-012a-4483-9f5b-3501cc023ba4', 'S', 'Prueba', 'simplified');
 savepoint guarda;
 \set ON_ERROR_STOP 0
-\i supabase/migrations/20261130T2131_r23n_simplificadas_qbo_noviembre.sql
+\i supabase/migrations/20261130T2231_r23n_simplificadas_qbo_noviembre.sql
 \set guarda_fallo :ERROR
 \set ON_ERROR_STOP 1
 rollback to savepoint guarda;
 \if :guarda_fallo
-\echo 'PRUEBA R23n · 2: la 2131 ha parado.'
+\echo 'PRUEBA R23n · 2: la 2231 ha parado.'
 \else
-do $$ begin raise exception 'PRUEBA R23n · 2: con la serie S ya creada, la 2131 no ha parado.'; end $$;
+do $$ begin raise exception 'PRUEBA R23n · 2: con la serie S ya creada, la 2231 no ha parado.'; end $$;
 \endif
 delete from public.invoice_series where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and code = 'S';
 do $$ begin
   if pg_temp.huella() <> (select v from _r23n where k = 'huella0') then raise exception 'PRUEBA R23n · 2: la guarda ha dejado algo escrito.'; end if;
-  raise notice 'PRUEBA R23n · 2: con la serie S ya creada, la 2131 PARA sin tocar nada. OK';
+  raise notice 'PRUEBA R23n · 2: con la serie S ya creada, la 2231 PARA sin tocar nada. OK';
 end $$;
 
--- 3 · La 2131.
-\i supabase/migrations/20261130T2131_r23n_simplificadas_qbo_noviembre.sql
+-- 3 · La 2231.
+\i supabase/migrations/20261130T2231_r23n_simplificadas_qbo_noviembre.sql
 do $$
 declare v_e constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
 begin
@@ -252,12 +252,12 @@ reset role;
 
 -- 6 · Las vueltas atrás, sin nada emitido (y se sigue como estaba).
 savepoint vueltas;
-\i supabase/vuelta-atras/20261130T2131_r23n_simplificadas_qbo_noviembre.down.sql
+\i supabase/vuelta-atras/20261130T2231_r23n_simplificadas_qbo_noviembre.down.sql
 do $$ begin
-  if pg_temp.huella() <> (select v from _r23n where k = 'huella0') then raise exception 'PRUEBA R23n · 6: la vuelta atrás de la 2131 no lo deja exactamente como en el paso 0.'; end if;
-  raise notice 'PRUEBA R23n · 6: la vuelta atrás de la 2131 lo deja EXACTAMENTE como estaba, fila a fila. OK';
+  if pg_temp.huella() <> (select v from _r23n where k = 'huella0') then raise exception 'PRUEBA R23n · 6: la vuelta atrás de la 2231 no lo deja exactamente como en el paso 0.'; end if;
+  raise notice 'PRUEBA R23n · 6: la vuelta atrás de la 2231 lo deja EXACTAMENTE como estaba, fila a fila. OK';
 end $$;
-\i supabase/vuelta-atras/20261130T2130_r23n_facturas_simplificadas.down.sql
+\i supabase/vuelta-atras/20261130T2230_r23n_facturas_simplificadas.down.sql
 do $$ begin
   if (select prosrc from pg_proc where oid = 'public.conta_venta_emitir(uuid,text)'::regprocedure) like '%R23n%'
      or (select prosrc from pg_proc where oid = 'public.conta_qbo_relacion_del_mes(uuid,date)'::regprocedure) like '%R23n%'
@@ -265,8 +265,8 @@ do $$ begin
     raise exception 'PRUEBA R23n · 6: conta_venta_emitir o la relación no son las de antes.'; end if;
   if to_regclass('public.conta_qbo_simplificada_emitida') is not null or to_regprocedure('public.conta_qbo_simplificadas_emitir(uuid,text,jsonb,text)') is not null
      or exists (select 1 from information_schema.columns where table_name = 'conta_banco_decision' and column_name = 'nota') then
-    raise exception 'PRUEBA R23n · 6: la vuelta atrás de la 2130 no lo ha quitado todo.'; end if;
-  raise notice 'PRUEBA R23n · 6: la vuelta atrás de la 2130 deja conta_venta_emitir y la relación como estaban y quita lo nuevo. OK';
+    raise exception 'PRUEBA R23n · 6: la vuelta atrás de la 2230 no lo ha quitado todo.'; end if;
+  raise notice 'PRUEBA R23n · 6: la vuelta atrás de la 2230 deja conta_venta_emitir y la relación como estaban y quita lo nuevo. OK';
 end $$;
 rollback to savepoint vueltas;
 
@@ -375,17 +375,17 @@ begin
 end $$;
 reset role;
 
--- 8 · Con simplificadas emitidas, la vuelta atrás de la 2131 PARA.
+-- 8 · Con simplificadas emitidas, la vuelta atrás de la 2231 PARA.
 savepoint con_emitidas;
 \set ON_ERROR_STOP 0
-\i supabase/vuelta-atras/20261130T2131_r23n_simplificadas_qbo_noviembre.down.sql
+\i supabase/vuelta-atras/20261130T2231_r23n_simplificadas_qbo_noviembre.down.sql
 \set emitidas_fallo :ERROR
 \set ON_ERROR_STOP 1
 rollback to savepoint con_emitidas;
 \if :emitidas_fallo
-\echo 'PRUEBA R23n · 8: con simplificadas emitidas, la vuelta atrás de la 2131 ha parado. OK'
+\echo 'PRUEBA R23n · 8: con simplificadas emitidas, la vuelta atrás de la 2231 ha parado. OK'
 \else
-do $$ begin raise exception 'PRUEBA R23n · 8: con simplificadas emitidas, la vuelta atrás de la 2131 no ha parado.'; end $$;
+do $$ begin raise exception 'PRUEBA R23n · 8: con simplificadas emitidas, la vuelta atrás de la 2231 no ha parado.'; end $$;
 \endif
 
 rollback;

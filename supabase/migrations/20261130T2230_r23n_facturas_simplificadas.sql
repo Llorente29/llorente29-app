@@ -1,4 +1,4 @@
--- supabase/migrations/20261130T2130_r23n_facturas_simplificadas.sql
+-- supabase/migrations/20261130T2230_r23n_facturas_simplificadas.sql
 -- cambia: public.conta_banco_decision · prueba: supabase/staging/sql/20261130_r23n_simplificadas_prueba.sql
 -- cambia: public.conta_venta_emitir · prueba: supabase/staging/sql/20261130_r23n_simplificadas_prueba.sql
 -- cambia: public.conta_qbo_relacion_del_mes · prueba: supabase/staging/sql/20261130_r23n_simplificadas_prueba.sql
@@ -31,14 +31,14 @@
 --   8 · conta_qbo_relacion_del_mes (CAMBIA, misma firma, con respaldo): un cobro con decisión «simplificada» va en una
 --       factura nueva del mes (serie S); la lista de facturas para QBO lleva cada simplificada, emitida o por emitir, con
 --       su cobro (día, vía e importe) y su nota interna; cada suplido recibido, su asiento; y en los pagos a cuenta, lo
---       pagado antes suma lo comprobado a mano y, de una factura de antes del banco en Sumied sin nada comprobado, no se
+--       pagado antes suma lo comprobado a mano y, de una factura de antes de facturar con Sumied sin nada comprobado, no se
 --       dice lo que le queda («Pagos anteriores al 01/11/2026: no están en Sumied»).
 -- No cambia ninguna fila al aplicarse. Nada en el camino del pedido. Nada se emite solo: solo cuando una persona lo pide.
--- Vuelta atrás: supabase/vuelta-atras/20261130T2130_r23n_facturas_simplificadas.down.sql
+-- Vuelta atrás: supabase/vuelta-atras/20261130T2230_r23n_facturas_simplificadas.down.sql
 
 do $previa$ begin
   if to_regclass('public.conta_banco_decision_linea') is null then
-    raise exception 'R23n · 2130: falta la tanda 2 del R23m (conta_banco_decision_linea): primero su real.';
+    raise exception 'R23n · 2230: falta la tanda 2 del R23m (conta_banco_decision_linea): primero su real.';
   end if;
 end $previa$;
 
@@ -362,7 +362,7 @@ revoke all on function public.conta_qbo_simplificadas_emitir(uuid, text, jsonb, 
 grant execute on function public.conta_qbo_simplificadas_emitir(uuid, text, jsonb, text) to authenticated;
 
 -- 6 · Emitir una factura de venta: la simplificada (F2) -------------------------------------------------------------------------
-select public._respaldar_funcion('public.conta_venta_emitir(uuid,text)', '20261130T2130_r23n_facturas_simplificadas');
+select public._respaldar_funcion('public.conta_venta_emitir(uuid,text)', '20261130T2230_r23n_facturas_simplificadas');
 CREATE OR REPLACE FUNCTION public.conta_venta_emitir(p_id uuid, p_quien_nombre text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -643,7 +643,7 @@ returns jsonb language sql stable security definer set search_path = public as $
 $breve$;
 revoke all on function public._conta_qbo_asiento_breve(uuid, uuid) from public, anon, authenticated;
  -----------------------------------------------------------------------------
-select public._respaldar_funcion('public.conta_qbo_relacion_del_mes(uuid,date)', '20261130T2130_r23n_facturas_simplificadas');
+select public._respaldar_funcion('public.conta_qbo_relacion_del_mes(uuid,date)', '20261130T2230_r23n_facturas_simplificadas');
 create or replace function public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
@@ -659,8 +659,9 @@ begin
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   if p_mes is null or p_mes <> date_trunc('month', p_mes)::date then raise exception 'El mes va como el día 1 del mes.' using errcode = '22023'; end if;
   v_m := to_char(p_mes, 'YYYY-MM'); v_fin := (p_mes + interval '1 month')::date; v_mesant := (p_mes - interval '1 month')::date;
-  -- R23n · Desde cuándo tiene Sumied el banco de la empresa (su primer mes leído).
-  v_desde := coalesce((select min(b.mes) from public.conta_banco_cobro b where b.company_id = p_company), p_mes);
+  -- R23n · Desde cuándo se factura la empresa con Sumied (el primer mes con algo mandado a Cegid desde aquí): lo pagado de una
+  -- factura antes de ese mes no está apuntado en Sumied (en QBO, noviembre de 2026).
+  v_desde := coalesce((select min((i.mes || '-01')::date) from public.conta_cegid_incidencia i where i.company_id = p_company), p_mes);
 
   -- Las facturas de Cegid con su número entero («2026/1/2745») y su día.
   -- Los pagos con tarjeta que el CRM da por facturados: su factura de Cegid. Primero, con su cliente: la del mismo cliente
@@ -964,7 +965,7 @@ begin
 
   -- R23m · Los pagos a cuenta de facturas que ya existían (lo que QBO dijo que paga de cada una): la factura, su total, lo
   -- pagado este mes, lo pagado antes y lo que le queda. Solo las que este mes no se pagan enteras.
-  -- R23n (Julio, 30/11) · Sumied tiene el banco solo desde su primer mes leído: lo pagado antes de ese mes no está en Sumied.
+  -- R23n (Julio, 30/11) · Sumied apunta lo pagado de cada factura desde el primer mes que factura: lo de antes no está en Sumied.
   -- Lo pagado antes es lo apuntado en Sumied (partes de meses de antes) más lo comprobado a mano (conta_factura_pago_anterior,
   -- con su nota). Una factura de antes de ese mes sin nada comprobado no dice lo que le queda: lo dice así, sin inventar deuda.
   select coalesce(jsonb_agg(x order by x->>'factura'), '[]'::jsonb) into v_acuenta from (

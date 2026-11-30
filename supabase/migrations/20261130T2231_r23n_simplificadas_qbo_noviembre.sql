@@ -1,6 +1,6 @@
--- supabase/migrations/20261130T2131_r23n_simplificadas_qbo_noviembre.sql
+-- supabase/migrations/20261130T2231_r23n_simplificadas_qbo_noviembre.sql
 --
--- R23n · Las facturas simplificadas de noviembre de QBO (Julio, 30/11, 13:09 y 13:13), con las piezas de la 2130. Cambio de
+-- R23n · Las facturas simplificadas de noviembre de QBO (Julio, 30/11, 13:09 y 13:13), con las piezas de la 2230. Cambio de
 -- datos sobre lo que existe: SOLO con «autorizo». No habla con Cegid, ni con GoCardless, ni con Bitrix24; no manda, NO EMITE
 -- (las emite una persona en «Emitir las facturas», con su confirmación).
 --   1 · La serie S de simplificadas de QBO (invoice_series, doc_type 'simplified', formato «{año}/{serie}/{número}», desde la
@@ -28,7 +28,7 @@
 -- corrección viva, su 555 y su asiento. Si algo no es así, PARA sin tocar nada.
 -- La relación del mes sigue cuadrando al céntimo: lo cobrado no cambia; esos 382,80 € pasan de pendientes a factura nueva.
 -- Sin la empresa de QBO (staging), no hace nada. Nada en el camino del pedido.
--- Vuelta atrás: supabase/vuelta-atras/20261130T2131_r23n_simplificadas_qbo_noviembre.down.sql
+-- Vuelta atrás: supabase/vuelta-atras/20261130T2231_r23n_simplificadas_qbo_noviembre.down.sql
 
 do $respuestas$
 declare
@@ -39,17 +39,17 @@ declare
   r record; v_c record; v_n int; v_corr jsonb; v_cta uuid; v_asiento uuid;
 begin
   if not exists (select 1 from public.company where id = v_e and account_id = v_acc) then
-    raise notice 'R23n · 2131: sin la empresa de QBO, nada que hacer.';
+    raise notice 'R23n · 2231: sin la empresa de QBO, nada que hacer.';
     return;
   end if;
-  if to_regclass('public.conta_qbo_simplificada_emitida') is null then raise exception 'R23n · 2131: falta la 2130 delante: PARA.'; end if;
+  if to_regclass('public.conta_qbo_simplificada_emitida') is null then raise exception 'R23n · 2231: falta la 2230 delante: PARA.'; end if;
 
   -- LA GUARDA ENTERA, antes de escribir nada.
   if exists (select 1 from public.invoice_series where company_id = v_e and code = 'S') then
-    raise exception 'R23n · 2131: la serie S ya existe: no se pisa. PARA.';
+    raise exception 'R23n · 2231: la serie S ya existe: no se pisa. PARA.';
   end if;
   if exists (select 1 from public.customer_invoice_counter where company_id = v_e and series_code = 'S') then
-    raise exception 'R23n · 2131: la serie S ya tiene contador: PARA.';
+    raise exception 'R23n · 2231: la serie S ya tiene contador: PARA.';
   end if;
   perform public._conta_qbo_clientes_varios(v_e);
   for r in select * from (values
@@ -57,23 +57,23 @@ begin
       ('tpv:2026-11-09T14:43:54Z|60.00', 6000), ('tpv:2026-11-16T20:12:04Z|96.80', 9680)) x(clave, cent) loop
     select * into v_c from public._conta_qbo_cobro_de(v_e, r.clave);
     if v_c.cent is distinct from r.cent::bigint or not v_c.abonado or v_c.fecha < date '2026-11-01' or v_c.fecha >= date '2026-12-01' then
-      raise exception 'R23n · 2131: el cobro % no es de % céntimos, abonado y de noviembre, como se midió el 30/11: PARA.', r.clave, r.cent;
+      raise exception 'R23n · 2231: el cobro % no es de % céntimos, abonado y de noviembre, como se midió el 30/11: PARA.', r.clave, r.cent;
     end if;
     if exists (select 1 from public.conta_banco_decision where company_id = v_e and clave = r.clave) then
-      raise exception 'R23n · 2131: el cobro % ya tiene una decisión: no se pisa. PARA.', r.clave;
+      raise exception 'R23n · 2231: el cobro % ya tiene una decisión: no se pisa. PARA.', r.clave;
     end if;
     if exists (select 1 from public.conta_cegid_incidencia where company_id = v_e and (origen_clave = r.clave or gc_cobro_id like r.clave || '%') and estado in ('mandando', 'mandada', 'facturada')) then
-      raise exception 'R23n · 2131: el cobro % ya tiene una línea mandada: PARA.', r.clave;
+      raise exception 'R23n · 2231: el cobro % ya tiene una línea mandada: PARA.', r.clave;
     end if;
     if not exists (select 1 from public.conta_factura_pendiente where company_id = v_e and clave = r.clave and deshecho_at is null and resuelto_at is null) then
-      raise exception 'R23n · 2131: el cobro % ya no está en Pendientes: PARA.', r.clave;
+      raise exception 'R23n · 2231: el cobro % ya no está en Pendientes: PARA.', r.clave;
     end if;
   end loop;
 
   -- La guarda del suplido de 1.000,00: la decisión del 27/11, su corrección viva con su 555 y su asiento propuesto.
   if not exists (select 1 from public.conta_banco_decision where company_id = v_e and clave = v_tpv and decision = 'facturar' and cliente = 1266 and concepto = '0039'
                    and cuenta_id is null and asiento_id is null) then
-    raise exception 'R23n · 2131: la decisión del cobro de 1.000,00 € del 05/11 ya no es la del 27/11 (facturar · 1266): no se pisa. PARA.';
+    raise exception 'R23n · 2231: la decisión del cobro de 1.000,00 € del 05/11 ya no es la del 27/11 (facturar · 1266): no se pisa. PARA.';
   end if;
   select c.datos into v_corr from public.conta_factura_correccion c
    where c.company_id = v_e and c.clave = v_tpv and c.tipo = 'no_se_factura' and c.deshecho_at is null and c.datos->>'motivo' = 'suplido_recibido';
@@ -81,16 +81,16 @@ begin
   if v_corr is null or v_corr->>'cuenta' <> '55500024' or v_corr->>'titular' <> 'Enosis Team Work SL'
      or not exists (select 1 from public.company_account where id = v_cta and company_id = v_e and code = '55500024')
      or not exists (select 1 from public.journal_entry where id = v_asiento and company_id = v_e) then
-    raise exception 'R23n · 2131: el cobro de 1.000,00 € del 05/11 no tiene viva su corrección «suplido recibido» a la 55500024 con su asiento: PARA.';
+    raise exception 'R23n · 2231: el cobro de 1.000,00 € del 05/11 no tiene viva su corrección «suplido recibido» a la 55500024 con su asiento: PARA.';
   end if;
 
   -- La guarda de lo pagado antes: las dos facturas, con su cliente y su total, y nada apuntado aún.
   for r in select * from (values ('1/2515', 1006, 135161), ('1/2275', 645, 12100)) x(factura, cliente, total) loop
     if not exists (select 1 from public.conta_cegid_factura f where f.company_id = v_e and f.ejercicio = 2026 and f.serie || '/' || f.codigo = r.factura and f.cliente = r.cliente and round(f.total * 100) = r.total) then
-      raise exception 'R23n · 2131: la factura % de Cegid no es del cliente % por % céntimos: PARA.', r.factura, r.cliente, r.total;
+      raise exception 'R23n · 2231: la factura % de Cegid no es del cliente % por % céntimos: PARA.', r.factura, r.cliente, r.total;
     end if;
     if exists (select 1 from public.conta_factura_pago_anterior where company_id = v_e and ejercicio = 2026 and factura = r.factura) then
-      raise exception 'R23n · 2131: la factura % ya tiene lo pagado antes apuntado: no se pisa. PARA.', r.factura;
+      raise exception 'R23n · 2231: la factura % ya tiene lo pagado antes apuntado: no se pisa. PARA.', r.factura;
     end if;
   end loop;
 
@@ -127,5 +127,5 @@ begin
    where company_id = v_e and deshecho_at is null and resuelto_at is null
      and clave in ('mov:03ea71cb-4c9a-45d1-8196-89a5349cf54d', 'mov:5e60ed45-e594-44ce-a510-e06f2c002365', 'tpv:2026-11-09T14:43:54Z|60.00', 'tpv:2026-11-16T20:12:04Z|96.80');
   get diagnostics v_n = row_count;
-  if v_n <> 4 then raise exception 'R23n · 2131: salen % de Pendientes y tenían que ser 4: PARA.', v_n; end if;
+  if v_n <> 4 then raise exception 'R23n · 2231: salen % de Pendientes y tenían que ser 4: PARA.', v_n; end if;
 end $respuestas$;
