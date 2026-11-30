@@ -203,6 +203,11 @@ export interface ContraElResumen {
   /** Las líneas de los meses leídos, en ERP10 y traídas. */
   lineasErp10: number
   lineasTraidas: number
+  /**
+   * X14p · Lo que cuadra y se dice: un mes en que ERP10 cuenta sus líneas sin cuenta y a 0, que Sumied no mete (marzo y
+   * septiembre de 2026 de QBO). Una frase por mes, con las dos cifras y los asientos.
+   */
+  notas: string[]
 }
 
 /**
@@ -217,22 +222,36 @@ export const lineaSinCuentaACero = (l: { cuenta: string; debe: number; haber: nu
 
 export function contraElResumen(apuntes: readonly ApunteT[], resumen: readonly ResumenT[], meses: readonly string[]): ContraElResumen {
   const clave = (mes: string, tipo: number | null) => `${mes}|${tipo ?? '—'}`
-  const leido = new Map<string, number>(), deErp = new Map<string, number>(), nombres = new Map<string, string>()
+  const leido = new Map<string, number>(), deErp = new Map<string, number>(), nombres = new Map<string, string>(), todas = new Map<string, number>()
   const enMes = new Set(meses)
   // X14n · Lo que se ve en lo leído y puede explicar un mes que no da lo mismo: asientos sin líneas y asientos que ERP10 ha
   // dado dos veces al leerlo por páginas (mismo asiento y mismo día). Solo se dice: no se quita ni se añade nada.
   const sinLineas = new Map<string, string[]>(), vistos = new Set<string>(), repetidos = new Map<string, string[]>(), sinCuenta = new Map<string, number>()
+  const conSinCuenta = new Map<string, string[]>()
+  // X14p · Dos asientos distintos (otro número) del mismo día y con las mismas líneas, cuenta a cuenta e importe a importe:
+  // lo que se ve en lo leído cuando un mes trae más líneas que el resumen (mayo y julio de 2026 de QBO). Solo se dice.
+  const huellas = new Map<string, ApunteT>(), gemelos = new Map<string, string[]>()
   const nombreAsiento = (a: ApunteT) => `${a.documento} del ${fechaDeGente(iso(a.fecha) ?? '')}`
   for (const a of apuntes) {
     const m = iso(a.fecha)?.slice(0, 7)
     if (!m || !enMes.has(m)) continue
     // X14o · Una línea sin cuenta y a 0 no entra en Sumied (no lleva nada y no hay cuenta a la que apuntarla): no es traída.
     const entran = a.lineas.filter((l) => !lineaSinCuentaACero(l))
-    if (entran.length < a.lineas.length) sinCuenta.set(m, (sinCuenta.get(m) ?? 0) + a.lineas.length - entran.length)
+    if (entran.length < a.lineas.length) {
+      sinCuenta.set(m, (sinCuenta.get(m) ?? 0) + a.lineas.length - entran.length)
+      conSinCuenta.set(m, [...(conSinCuenta.get(m) ?? []), nombreAsiento(a)])
+    }
     leido.set(clave(m, a.tipo), (leido.get(clave(m, a.tipo)) ?? 0) + entran.length)
+    todas.set(m, (todas.get(m) ?? 0) + a.lineas.length)
     if (!a.lineas.length) sinLineas.set(m, [...(sinLineas.get(m) ?? []), nombreAsiento(a)])
     const k = `${a.serie}/${a.documento}/${a.fecha}`
     if (vistos.has(k)) repetidos.set(m, [...(repetidos.get(m) ?? []), nombreAsiento(a)])
+    else if (a.lineas.length) {
+      const h = `${a.fecha}|${a.lineas.map((l) => `${l.cuenta}:${l.debe}:${l.haber}`).sort().join(',')}`
+      const otro = huellas.get(h)
+      if (otro) gemelos.set(m, [...(gemelos.get(m) ?? []), `${nombreAsiento(otro).replace(/ del .*/, '')} y ${nombreAsiento(a)}, ${cuantos(a.lineas.length, 'línea', 'líneas')} de ${cifra(a.lineas.reduce((s, l) => s + l.debe, 0))}`])
+      else huellas.set(h, a)
+    }
     vistos.add(k)
   }
   const lista = (xs: string[]) => `${xs.slice(0, 5).join(', ')}${xs.length > 5 ? ` y ${n(xs.length - 5)} más` : ''}`
@@ -242,7 +261,7 @@ export function contraElResumen(apuntes: readonly ApunteT[], resumen: readonly R
     deErp.set(clave(m, r.tipo), (deErp.get(clave(m, r.tipo)) ?? 0) + r.lineas)
     if (r.nombre) nombres.set(String(r.tipo ?? '—'), r.nombre)
   }
-  const frases: string[] = []
+  const frases: string[] = [], notas: string[] = []
   let lineasErp10 = 0, lineasTraidas = 0
   for (const m of [...meses].sort()) {
     const tipos = new Set([...leido.keys(), ...deErp.keys()].filter((k) => k.startsWith(`${m}|`)).map((k) => k.split('|')[1]))
@@ -254,17 +273,24 @@ export function contraElResumen(apuntes: readonly ApunteT[], resumen: readonly R
       if (x !== y) detalle.push(`${nombres.has(tipo) ? `«${nombres.get(tipo)}»` : `el tipo ${tipo}`}: ERP10 cuenta ${cuantos(x, 'línea', 'líneas')} y se han traído ${n(y)}`)
     }
     lineasErp10 += e; lineasTraidas += t
-    const sin = sinLineas.get(m) ?? [], rep = repetidos.get(m) ?? []
+    const sin = sinLineas.get(m) ?? [], rep = repetidos.get(m) ?? [], gem = gemelos.get(m) ?? [], k0 = sinCuenta.get(m) ?? 0
+    // X14p · ERP10 cuenta en su resumen las líneas sin cuenta y a 0 (medido en marzo y septiembre de 2026 de QBO): si con ellas
+    // da lo mismo, el mes cuadra, y se dice que Sumied no las mete. Si ERP10 no las cuenta (da lo mismo sin ellas), también.
+    if (e !== t && k0 > 0 && e === (todas.get(m) ?? 0)) {
+      notas.push(`En ${mesDeGente(m)}, ERP10 cuenta ${cuantos(e, 'línea', 'líneas')} y Sumied trae ${n(t)}: ${k0 === 1 ? 'la que falta es una línea' : `las ${n(k0)} que faltan son líneas`} sin cuenta y a 0 en el debe y en el haber (${lista(conSinCuenta.get(m) ?? [])}). No llevan nada y Sumied no las mete. Cuadra.`)
+      continue
+    }
     const visto = [
       ...(sin.length ? [`${cuantos(sin.length, 'asiento viene', 'asientos vienen')} de ERP10 sin ninguna línea (${lista(sin)})`] : []),
       ...(rep.length ? [`ERP10 ha dado ${cuantos(rep.length, 'asiento', 'asientos')} dos veces al leerlo (${lista(rep)})`] : []),
-      ...(sinCuenta.get(m) ? [`${cuantos(sinCuenta.get(m) ?? 0, 'línea viene', 'líneas vienen')} sin cuenta y a 0, que no entran y no se cuentan aquí`] : []),
+      ...(gem.length ? [`hay ${gem.length === 1 ? 'dos asientos iguales' : `${n(gem.length)} parejas de asientos iguales`} (el mismo día, las mismas cuentas y los mismos importes, con otro número): ${gem.join('; ')}. Mira en ERP10 si los dos están en su diario`] : []),
+      ...(k0 ? [`${cuantos(k0, 'línea viene', 'líneas vienen')} sin cuenta y a 0, que no entran y no se cuentan aquí`] : []),
     ]
     if (e !== t) frases.push(`En ${mesDeGente(m)} lo traído no da lo mismo que el resumen de ERP10: ERP10 cuenta ${cuantos(e, 'línea', 'líneas')} y se han traído ${n(t)}.${visto.length ? ` En ese mes, ${visto.join(', y ')}.` : ''}${detalle.length ? ` Por tipo (solo de detalle: los tipos de ERP10 no son los mismos códigos), ${detalle.join('; ')}.` : ''}`)
   }
   const cuadra = frases.length === 0
   return {
-    cuadra, frases, lineasErp10, lineasTraidas,
+    cuadra, frases, notas, lineasErp10, lineasTraidas,
     nota: cuadra ? 'Igual que ERP10, mes a mes' : `${cuantos(frases.length, 'mes no da', 'meses no dan')} lo mismo que ERP10`,
   }
 }

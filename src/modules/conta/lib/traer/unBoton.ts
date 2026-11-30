@@ -34,7 +34,22 @@ export interface LectorVisto {
   quedaMs: number | null
 }
 /** Lo traído en prueba (traerService.EnPrueba), lo que se usa aquí. */
-export interface EnPruebaVisto { cuentas: Record<string, number>; mirar: { frase: string }[]; sumas: { debe: number; haber: number }[] }
+export interface EnPruebaVisto {
+  cuentas: Record<string, number>; mirar: { frase: string }[]; sumas: { debe: number; haber: number }[]
+  /** X14p · Para saber hasta qué día se compara: el ejercicio (desde) y el día en que empieza Sumied, si cae en él. */
+  desde?: string | null; diaDeInicio?: string | null
+}
+
+/** X14p · El último día de ERP10 en lo traído: el día antes de que empiece Sumied, si cae en el ejercicio; si no, el 31/12. */
+export function corteDeLoTraido(p: Pick<EnPruebaVisto, 'desde' | 'diaDeInicio'> | null): string | null {
+  const anyo = p?.desde?.slice(0, 4)
+  if (!anyo) return null
+  const fin = `${anyo}-12-31`
+  if (!p?.diaDeInicio || p.diaDeInicio.slice(0, 4) !== anyo) return fin
+  const d = new Date(`${p.diaDeInicio}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1)
+  const iso = d.toISOString().slice(0, 10)
+  return iso.slice(0, 4) === anyo ? iso : null
+}
 /** La comparación de la base antes de darlo por bueno (traerService.AntesDeDarlo). */
 export interface AntesVisto { puede: boolean; texto: string; comparado: boolean; /** X14 · 2 · las cuentas comparadas con el de ERP10 */ cuentas?: number; diferencias: Diferencia[] }
 
@@ -201,9 +216,20 @@ function alAcabar(e: EntradaUnBoton, tipo: TipoUnBoton, base: FilaUnBoton): Fila
     case 'diario': {
       const cifra = cuantos(c?.diario ? c.diario.asientos.length : p.asientos ?? 0, 'asiento', 'asientos')
       const r = c?.conexion?.resumen
-      const otros = r ? avisos.filter((a) => !r.frases.includes(a)) : avisos
+      // X14p · Una línea sin cuenta y a 0 no lleva nada: que no entre no es algo que mirar. Si el mes cuadra, la fila queda en
+      // verde y lo dice en «Verlos» (marzo y septiembre de 2026 de QBO: ERP10 las cuenta; Sumied no las mete).
+      const aCero = (a: string) => /una línea sin cuenta y a 0 en el debe y en el haber/.test(a)
+      const otros = (r ? avisos.filter((a) => !r.frases.includes(a)) : avisos).filter((a) => !aCero(a))
       const mira = r && !r.cuadra ? { texto: r.nota, lista: r.frases } : null
-      return fila(cifra, r?.cuadra ? 'igual que en ERP10, mes a mes' : '', masAvisos(mira, otros))
+      const dichas = [...(r?.notas ?? []), ...avisos.filter(aCero)]
+      const f = fila(cifra, r?.cuadra ? 'igual que en ERP10, mes a mes' : '', masAvisos(mira, otros))
+      if (!dichas.length) return f
+      if (f.icono === 'hecho') {
+        const k = avisos.filter(aCero).length
+        return { ...f, linea: `${f.linea}${f.linea && k ? '; ' : ''}${k ? cuantos(k, 'línea sin cuenta y a 0 no entra', 'líneas sin cuenta y a 0 no entran') : ''}`,
+          verlos: { titulo: 'Diario: lo que no entra y por qué', lista: dichas } }
+      }
+      return f.verlos ? { ...f, verlos: { ...f.verlos, lista: [...f.verlos.lista, ...dichas] } } : f
     }
     case 'expedidas':
     case 'recibidas': {
@@ -218,19 +244,52 @@ function alAcabar(e: EntradaUnBoton, tipo: TipoUnBoton, base: FilaUnBoton): Fila
       const a = e.antes
       // X14n · Si no ha entrado en prueba, no se está comparando nada: se dice (el 30/11 decía «Comparando…» parado).
       if (!a) return { ...base, linea: e.meter?.estado === 'fallo' ? 'Sin comparar: se compara cuando entre en prueba' : 'Comparando…' }
+      // X14p · Hasta qué día tiene que llegar el fichero (el día antes de que empiece Sumied): se dice siempre.
+      const corte = corteDeLoTraido(e.enPrueba)
+      const hastaG = corte ? `${corte.slice(8, 10)}/${corte.slice(5, 7)}/${corte.slice(0, 4)}` : null
       // X14 · 2 · Sin el sumas y saldos de ERP10 (su fichero), no se ha comparado nada: nunca «Cuadra» (Julio, 25/11).
       if (!a.comparado || !a.cuentas) {
         return fila('Sin comparar', '', { texto: 'No se ha podido comparar: suelta el sumas y saldos de ERP10',
           lista: ['El sumas y saldos que se ve sin el fichero sale de sumar los mismos asientos leídos: no compara nada.',
-                  'Sácalo de ERP10 (el sumas y saldos del ejercicio, en Excel) y suéltalo aquí. Sin compararlo, no se da por bueno.'] })
+                  `Sácalo de ERP10 (el sumas y saldos del ejercicio, en Excel${hastaG ? `, desde el 01/01 hasta el ${hastaG}` : ''}) y suéltalo aquí. Sin compararlo, no se da por bueno.`] })
       }
       if (a.diferencias.length) {
-        const lista = a.diferencias.map((d) => `${d.cuenta} · ${d.nombre}: en ERP10, ${euros(Number(d.alli_debe) - Number(d.alli_haber))}; en Sumied, ${euros(Number(d.traido_debe) - Number(d.traido_haber))}.`)
+        const lista = a.diferencias.map(fraseDiferencia)
+        if (hastaG) lista.push(`El sumas y saldos de ERP10 se compara hasta el ${hastaG}: si el fichero llega más allá, trae lo de después, que ya lleva Sumied, y no queda igual. Sácalo de ERP10 hasta el ${hastaG}.`)
         return fila('No cuadra', '', { texto: `${cuantos(a.diferencias.length, 'cuenta no queda igual', 'cuentas no quedan igual')}`, lista })
       }
       return fila('Cuadra', `las ${n(a.cuentas)} cuentas, iguales en Sumied y en ERP10 al céntimo, debe y haber`, null)
     }
   }
+}
+
+/**
+ * X14p · Una cuenta que no queda igual, en una frase. Se compara debe y haber, no solo el saldo: con el mismo saldo (las
+ * «0,00 en ERP10 y 0,00 en Sumied» del 30/11) lo que no es igual son los movimientos, y se dicen. En céntimos, sin signo raro.
+ */
+export function fraseDiferencia(d: Diferencia): string {
+  const c = (x: number | string) => Math.round(Number(x) * 100)
+  const e = (x: number) => euros(x / 100)
+  const ad = c(d.alli_debe), ah = c(d.alli_haber), td = c(d.traido_debe), th = c(d.traido_haber)
+  const sE = ad - ah, sS = td - th
+  const mov = `en ERP10, ${e(ad)} al debe y ${e(ah)} al haber; en Sumied, ${e(td)} al debe y ${e(th)} al haber`
+  return sE === sS
+    ? `${d.cuenta} · ${d.nombre}: el saldo es el mismo (${e(sE)}), pero no los movimientos: ${mov}.`
+    : `${d.cuenta} · ${d.nombre}: en ERP10, ${e(sE)}; en Sumied, ${e(sS)}: ${e(Math.abs(sE - sS))} de diferencia (${mov}).`
+}
+
+/**
+ * X14p · Hasta qué día tiene que llegar el sumas y saldos de ERP10: el día antes de que empiece Sumied (lo de antes es de
+ * ERP10; lo de después lo lleva ya Sumied). Y si el fichero dice hasta qué día llega, si vale.
+ */
+export function fraseHastaSumas(hasta: string | null, corte: string | null): { vale: boolean; frase: string } | null {
+  if (!corte) return null
+  const g = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+  if (!hasta) return { vale: true, frase: `El fichero no dice hasta qué día llega: tiene que llegar hasta el ${g(corte)}, ni un día más. Lo de después lo lleva ya Sumied y no se compara.` }
+  if (hasta === corte) return { vale: true, frase: `El fichero llega hasta el ${g(hasta)}: es lo que hay que comparar.` }
+  return { vale: false, frase: hasta > corte
+    ? `El fichero llega hasta el ${g(hasta)}, y lo de ERP10 que se compara acaba el ${g(corte)}: lo de después lo lleva ya Sumied. Sácalo de ERP10 hasta el ${g(corte)} y súbelo otra vez.`
+    : `El fichero llega solo hasta el ${g(hasta)}, y lo de ERP10 acaba el ${g(corte)}. Sácalo de ERP10 hasta el ${g(corte)} y súbelo otra vez.` }
 }
 
 /** «2 cosas que mirar · no paran nada»: las filas en ámbar, lo que apuntó la base al traer y lo de fuera de las filas. */

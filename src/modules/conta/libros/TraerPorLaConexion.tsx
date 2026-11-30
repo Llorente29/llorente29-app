@@ -21,7 +21,7 @@ import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
 import {
   FRASES_UN_BOTON, confirmarDarlo, fraseMetiendo, confirmarDescartar, conLoDeLaTabla, estadoUnBoton, filasUnBoton, leerCarga, leidoDeLaConexion, lineaDadoPorBueno,
-  lineaDeshecho, loQueMirar, paraLaBase, pastillaUnBoton, queSeTrajoSoloCuentas, abrirExcel, sumasDelFichero, type EntradaUnBoton, type FilaUnBoton,
+  lineaDeshecho, loQueMirar, paraLaBase, pastillaUnBoton, queSeTrajoSoloCuentas, abrirExcel, sumasDelFichero, corteDeLoTraido, fraseHastaSumas, type EntradaUnBoton, type FilaUnBoton,
 } from '@/modules/conta/lib/traer'
 import { PARADO, lectorDe, type LectorTraer, type VistaLector } from '@/modules/conta/erp10/lectorTraer'
 import { almacenDelNavegador } from '@/modules/conta/erp10/almacenTraer'
@@ -148,8 +148,12 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
     try {
       const leido = sumasDelFichero(abrirExcel(fi.name, await fi.arrayBuffer()))
       if ('porque' in leido) { setFallo(leido.porque); return }
+      // X14p · Lo de ERP10 se compara hasta el día antes de que empiece Sumied: un fichero que llega más allá (o que no llega)
+      // no se compara, y se dice hasta qué día sacarlo. Si no dice hasta qué día llega, se compara y se recuerda.
+      const hasta = fraseHastaSumas(leido.hasta, corteDeLoTraido(p))
+      if (hasta && !hasta.vale) { setFallo(hasta.frase); return }
       const r = await ponerSumas(p!.id, leido.sumas, L.quien)
-      setComparado(r.texto)
+      setComparado(hasta && leido.hasta == null ? `${r.texto} ${hasta.frase}` : r.texto)
       setVuelta((v) => v + 1)
     } catch (e) {
       setFallo(e instanceof Error ? e.message : 'No ha contestado.')
