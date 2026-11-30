@@ -3,7 +3,7 @@
 // R23h · «Datos de los clientes»: el resumen de arriba, la confirmación de «Aplicar los que se arreglan solos» (cuántos y
 // qué cambia) y las opciones para elegir. Con datos inventados.
 import { describe, expect, it } from 'vitest'
-import { confirmacion, datosParaMirar, fuenteDeOpcion, lineaResumen, opcionesDe, valorVisto, type Cliente, type Dato, type DatosClientes } from '../../../../../src/modules/conta/gestoria/r23h/modelo'
+import { confirmacion, datosParaMirar, enMarcha, fuenteDeOpcion, lineaAvance, lineaResumen, opcionesDe, porcentaje, sePuedeSeguir, valorVisto, type Cliente, type Dato, type DatosClientes } from '../../../../../src/modules/conta/gestoria/r23h/modelo'
 
 const dato = (x: Partial<Dato>): Dato => ({ campo: 'nombre', ficha: null, fuentes: {}, coinciden: true, propuesta: null, fuente: null, porque: '', ojo: null, opciones: [], estado: 'bien', ...x })
 const cliente = (x: Partial<Cliente>): Cliente => ({ partyId: 'p', codigo: 1, nombre: 'EMPRESA INVENTADA SL', seFactura: true, estado: 'bien', notaNombre: null, datos: [], ...x })
@@ -41,5 +41,20 @@ describe('R23h · Datos de los clientes', () => {
     expect(valorVisto('tipo', 'company')).toBe('Sociedad')
     expect(valorVisto('tipo', 'self_employed')).toBe('Persona (autónomo)')
     expect(valorVisto('cp', null)).toBe('—')
+  })
+})
+
+describe('R23h2 · el avance de aplicar en segundo plano', () => {
+  it('en marcha, el tanto por ciento y la línea', () => {
+    expect(enMarcha({ estado: 'en_cola' })).toBe(true)
+    expect(enMarcha({ estado: 'hecho' })).toBe(false)
+    expect(enMarcha(null)).toBe(false)
+    expect(porcentaje({ estado: 'aplicando', fichas: 473, hechas: 473 })).toBe(100)
+    expect(porcentaje({ estado: 'aplicando', fichas: 0, hechas: 0 })).toBe(0)
+    expect(lineaAvance({ estado: 'en_cola', fichas: 473, datos: 2734 })).toBe('Empezando: se van a escribir 2734 datos en 473 fichas. Puedes seguir trabajando: no hace falta esperar aquí.')
+    expect(lineaAvance({ estado: 'aplicando', fichas: 473, hechas: 50, escritos: 1 })).toBe('Aplicando: 50 de 473 fichas · 1 dato escrito. Puedes seguir trabajando: no hace falta esperar aquí.')
+    expect(lineaAvance({ estado: 'hecho', texto: 'Aplicados 3 datos en 1 ficha.' })).toBe('Aplicados 3 datos en 1 ficha.')
+    expect(sePuedeSeguir({ estado: 'fallo', fichas: 10, hechas: 5 })).toBe(true)
+    expect(sePuedeSeguir({ estado: 'fallo', fichas: 10, hechas: 10 })).toBe(false)
   })
 })

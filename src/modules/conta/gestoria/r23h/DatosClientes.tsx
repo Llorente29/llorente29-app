@@ -6,11 +6,15 @@
 // que mirar, uno a uno, con lo que dice cada fuente, la propuesta y su porqué, para elegir o escribir y guardar en la
 // ficha. Cada botón dice lo que ha hecho (regla 8). La lista de abajo enseña TODOS los clientes (regla 7): el estado
 // ordena, no esconde. Solo pinta: el modelo es modelo.ts.
+// R23h2 · «Aplicar» se pide y la base lo escribe en segundo plano, por tandas: aquí, la barra de avance (se sigue cada 2 s,
+// también si se vuelve a la pantalla) y, al acabar, cuántos datos y fichas y lo que no se pudo, con su porqué. Si se para,
+// «Seguir aplicando» lo retoma donde iba.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  confirmacion, datosParaMirar, fuenteDeOpcion, lineaResumen, NOMBRE_CAMPO, NOMBRE_FUENTE, opcionesDe, ORDEN_FUENTES, valorVisto,
-  type Cliente, type Dato, type DatosClientes as Datos, type Estado,
+  confirmacion, datosParaMirar, enMarcha, fuenteDeOpcion, lineaAvance, lineaResumen, NOMBRE_CAMPO, NOMBRE_FUENTE, opcionesDe, ORDEN_FUENTES, porcentaje,
+  sePuedeSeguir, valorVisto,
+  type AvanceAplicar, type Cliente, type Dato, type DatosClientes as Datos, type Estado,
 } from './modelo'
 import { CargarExcelQbo, type AccionesExcel } from '../r23k/CargarExcelQbo'
 
@@ -19,14 +23,21 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const ETIQUETA: Record<Estado, string> = { bien: 'Bien', solo: 'Se arregla solo', mirar: 'Hay que mirarlo' }
 
 export interface Acciones {
-  aplicar: (esperados: number) => Promise<{ frase: string; fallos: { nombre: string; campo: string; porque: string }[] }>
+  /** Lo pide: la base lo escribe en segundo plano. Devuelve cómo va. */
+  aplicar: (esperados: number) => Promise<AvanceAplicar>
+  /** Cómo va lo pedido. */
+  avance: () => Promise<AvanceAplicar>
+  /** «Seguir aplicando» lo que se paró. */
+  seguir: () => Promise<AvanceAplicar>
   guardar: (cliente: string, d: Dato, valor: string, fuente: string | null) => Promise<string>
   buscarCp: () => Promise<{ frase: string; quedan: number }>
   /** R23k · «Cargar las respuestas de QBO (Excel)». */
   excel?: AccionesExcel
 }
 
-export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambiar }: {
+const CADA_MS = 2000
+
+export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambiar, avanceInicial = null }: {
   empresa: string
   datos: Datos
   acciones: Acciones
@@ -34,6 +45,8 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
   alCambiar: () => void
   /** Administrador o encargado: los demás solo miran. */
   puedeCambiar: boolean
+  /** Para las pruebas: cómo va lo pedido al abrir (si no, se lee). */
+  avanceInicial?: AvanceAplicar | null
 }) {
   const r = datos.resumen
   const linea = lineaResumen(r)
@@ -41,7 +54,8 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
   const [confirmando, setConfirmando] = useState(false)
   const [aplicando, setAplicando] = useState(false)
   const [hechoAplicar, setHechoAplicar] = useState<Hecho>(null)
-  const [fallos, setFallos] = useState<{ nombre: string; campo: string; porque: string }[]>([])
+  const [trabajo, setTrabajo] = useState<AvanceAplicar | null>(avanceInicial)
+  const [seguir, setSeguir] = useState(false)
   const [buscando, setBuscando] = useState(false)
   const [hechoCp, setHechoCp] = useState<Hecho>(null)
   const aMirar = useMemo(() => datos.clientes.filter((c) => c.estado === 'mirar'), [datos.clientes])
@@ -50,11 +64,38 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
   const iMirar = actual ? aMirar.findIndex((c) => c.partyId === actual.partyId) : -1
   const sinCp = datos.clientes.filter((c) => c.datos.some((d) => d.campo === 'cp' && d.estado === 'mirar' && !d.propuesta && !d.ficha)).length
 
+  // Lo pedido: al abrir, lo que hubiera en marcha o parado; mientras va, cada 2 s; al acabar, se vuelve a leer la lista.
+  const acc = useRef(acciones)
+  const cambio = useRef(alCambiar)
+  useEffect(() => { acc.current = acciones; cambio.current = alCambiar })
+  useEffect(() => {
+    if (avanceInicial) return
+    let vivo = true
+    acc.current.avance().then((a) => { if (vivo && (enMarcha(a) || sePuedeSeguir(a))) setTrabajo(a) }).catch(() => undefined)
+    return () => { vivo = false }
+  }, [avanceInicial])
+  const vigilando = enMarcha(trabajo)
+  useEffect(() => {
+    if (!vigilando) return
+    const t = window.setInterval(() => {
+      acc.current.avance().then((a) => {
+        setTrabajo(a)
+        if (!enMarcha(a)) cambio.current()
+      }).catch(() => undefined)
+    }, CADA_MS)
+    return () => window.clearInterval(t)
+  }, [vigilando])
   const aplicar = async () => {
-    setAplicando(true); setHechoAplicar(null); setFallos([])
-    try { const x = await acciones.aplicar(r.datosSolos); setHechoAplicar({ ok: true, texto: x.frase }); setFallos(x.fallos); setConfirmando(false); alCambiar() }
+    setAplicando(true); setHechoAplicar(null)
+    try { setTrabajo(await acciones.aplicar(r.datosSolos)); setConfirmando(false) }
     catch (e) { setHechoAplicar({ ok: false, texto: `No se ha aplicado nada: ${msg(e)}` }) } finally { setAplicando(false) }
   }
+  const seguirAplicando = async () => {
+    setSeguir(true); setHechoAplicar(null)
+    try { setTrabajo(await acciones.seguir()) }
+    catch (e) { setHechoAplicar({ ok: false, texto: `No se ha podido seguir: ${msg(e)}` }) } finally { setSeguir(false) }
+  }
+  const fallos = trabajo?.fallos ?? []
   const buscar = async () => {
     setBuscando(true); setHechoCp(null)
     try { const x = await acciones.buscarCp(); setHechoCp({ ok: true, texto: x.quedan ? `${x.frase} Quedan ${x.quedan}: vuelve a pulsar.` : x.frase }); alCambiar() }
@@ -80,23 +121,42 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
 
       <div className="r21-paso" style={{ marginTop: 16 }} data-prueba="aplicar">
         <h2>Aplicar los que se arreglan solos</h2>
-        <p className="r21-explica">{conf ? `${conf.titulo}. Son los datos que coinciden entre las fuentes o siguen las reglas aprobadas por Julio.` : 'Ahora no hay nada que se arregle solo.'}</p>
-        {conf && !confirmando && puedeCambiar && (
-          <div className="r21-botones"><button type="button" className="r21-boton" onClick={() => { setConfirmando(true); setHechoAplicar(null) }}>Aplicar los que se arreglan solos</button></div>
+        {!vigilando && <p className="r21-explica">{conf ? `${conf.titulo}. Son los datos que coinciden entre las fuentes o siguen las reglas aprobadas por Julio.` : 'Ahora no hay nada que se arregle solo.'}</p>}
+        {conf && !confirmando && !vigilando && !sePuedeSeguir(trabajo) && puedeCambiar && (
+          <div className="r21-botones"><button type="button" className="r21-boton" onClick={() => { setConfirmando(true); setHechoAplicar(null); setTrabajo(null) }}>Aplicar los que se arreglan solos</button></div>
         )}
-        {conf && confirmando && (
+        {conf && confirmando && !vigilando && (
           <div className="r23h-confirmar" role="dialog" aria-label="Confirmar" data-prueba="confirmar">
             <div className="r23h-confirmar-titulo">{conf.titulo}:</div>
             <ul>{conf.lineas.map((l) => <li key={l}>{l}</li>)}</ul>
             <p className="r21-nota">{conf.aviso}</p>
             <div className="r21-botones">
-              <button type="button" className="r21-boton" disabled={aplicando} onClick={() => void aplicar()}>{aplicando ? 'Aplicando…' : `Sí, aplicar los ${r.datosSolos.toLocaleString('es-ES')}`}</button>
+              <button type="button" className="r21-boton" disabled={aplicando} onClick={() => void aplicar()}>{aplicando ? 'Pidiéndolo…' : `Sí, aplicar los ${r.datosSolos.toLocaleString('es-ES')}`}</button>
               <button type="button" className="r21-boton" data-tipo="otro" disabled={aplicando} onClick={() => setConfirmando(false)}>Cancelar</button>
             </div>
           </div>
         )}
+        {trabajo && trabajo.estado !== 'nada' && (
+          <div className="r23h-avance" data-estado={trabajo.estado} data-prueba="avance-aplicar">
+            {(vigilando || trabajo.estado === 'hecho') && (
+              <div className="r23h-avance-barra" role="progressbar" aria-label="Aplicando los datos en las fichas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={porcentaje(trabajo)}>
+                <span style={{ width: `${porcentaje(trabajo)}%` }} />
+              </div>
+            )}
+            <p className="r21-frase" data-tono={trabajo.estado === 'fallo' ? 'mal' : trabajo.estado === 'hecho' ? 'bien' : undefined}
+              role={trabajo.estado === 'fallo' ? 'alert' : 'status'} data-prueba="linea-avance">{lineaAvance(trabajo)}</p>
+            {sePuedeSeguir(trabajo) && puedeCambiar && (
+              <div className="r21-botones"><button type="button" className="r21-boton" disabled={seguir} onClick={() => void seguirAplicando()}>{seguir ? 'Pidiéndolo…' : 'Seguir aplicando'}</button></div>
+            )}
+          </div>
+        )}
         {hechoAplicar && <p className="r21-frase" data-tono={hechoAplicar.ok ? 'bien' : 'mal'} role={hechoAplicar.ok ? 'status' : 'alert'}>{hechoAplicar.texto}</p>}
-        {fallos.length > 0 && <ul className="r21-falta" data-prueba="fallos">{fallos.map((f, i) => <li key={i}>{f.nombre} · {NOMBRE_CAMPO[f.campo as Dato['campo']] ?? f.campo}: {f.porque}</li>)}</ul>}
+        {fallos.length > 0 && (
+          <div data-prueba="fallos">
+            <p className="r21-nota" style={{ marginTop: 10 }}>{fallos.length === 1 ? 'Este dato no se ha escrito:' : `Estos ${fallos.length.toLocaleString('es-ES')} datos no se han escrito:`}</p>
+            <ul className="r21-falta">{fallos.map((f, i) => <li key={i}>{f.nombre} · {NOMBRE_CAMPO[f.campo as Dato['campo']] ?? f.campo}: {f.porque}</li>)}</ul>
+          </div>
+        )}
       </div>
 
       <div className="r21-paso" style={{ marginTop: 12 }} data-prueba="buscar-cp">

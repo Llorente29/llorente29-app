@@ -130,6 +130,11 @@
 .r23h-estado[data-estado='bien'] { background: var(--s-ok-fondo); color: var(--s-ok); }
 .r23h-estado[data-estado='solo'] { background: var(--s-accion-suave); color: var(--s-accion); }
 .r23h-estado[data-estado='mirar'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.r23h-avance { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: var(--s-superficie); display: flex; flex-direction: column; gap: 8px; }
+.r23h-avance-barra { height: 10px; border-radius: 99px; background: var(--s-borde-decorativo); overflow: hidden; }
+.r23h-avance-barra > span { display: block; height: 100%; background: var(--s-accion); border-radius: 99px; transition: width 0.4s; }
+.r23h-avance[data-estado='hecho'] .r23h-avance-barra > span { background: var(--s-ok); }
+.r23h-avance .r21-frase { margin: 0; }
 @media (max-width: 640px) { .r23h-resumen { grid-template-columns: 1fr; } }
 /* R23f · «Cobros y facturas del mes» (respuesta 4 al R23, puntos B y C): la misma columna limpia de «Facturar el mes». Arriba,
  * la línea del cuadre en grande (verde si la diferencia es 0,00 €; rojo si no); debajo, tres cifras; dos pestañas («Los
