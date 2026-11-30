@@ -16,7 +16,7 @@ import { useLeer as useLeerDeLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { acciones, leerAsignar, leerClientes, leerFicha } from './datos'
-import { altaEmpleado, bajaLinea, lineaDesdeGc, noContar, revisada } from '@/modules/conta/services/gestoriaService'
+import { altaEmpleado, bajaLinea, leerGocardless, lineaDesdeGc, noContar, revisada } from '@/modules/conta/services/gestoriaService'
 import { modeloClientes, modeloFicha, nombreDelCrmDe, referenciasDelCrm } from './modelo'
 import { Ficha } from './Ficha'
 import { enlaceAGocardless, mandaCobros, suscripcionesEnGocardless } from './dondeSeCambia'
@@ -80,6 +80,8 @@ export function ClientesG04Page() {
   const crm = d.datos.crm[0] ?? null
   const portal = crm && typeof crm.portal === 'string' ? crm.portal : null
   const nombreCrm = nombreDelCrmDe(crm ? String(crm.crm) : null)
+  // R19 · Las empresas que se ven y tienen GoCardless conectado (sus cuotas de GoCardless), para «Leer ahora».
+  const conGc = elegidas.filter((e) => d.datos!.cuotasGc.some((c) => c.empresa_id === e))
   const deFila = new Map(d.datos.clientes.map((r) => [`${String(r.cliente_id)}|${r.empresa_id ?? ''}`, r]))
   return (
     <Clientes modelo={modelo} empresas={lista} elegida={lasDos ? null : activa.id} mes={mesEnPalabras(hoy)} crm={nombreCrm}
@@ -98,6 +100,13 @@ export function ClientesG04Page() {
       decisiones={d.datos.cuotasGc.length > 0
         ? { boton: <BotonDecisionesQbo cargando={qbo.cargando} alElegir={(f) => void cargarQbo(f)} />, resultado: <ResultadoDecisionesQbo {...qbo} /> } : undefined}
       copiaGc={d.datos.cuotasGc.length > 0 ? <BotonCopiaGc empresas={lista.filter((e) => elegidas.includes(e.id))} /> : undefined}
+      leerGc={conGc.length ? async () => {
+        // R19 · «Leer ahora»: las empresas que se ven y tienen GoCardless, una detrás de otra; después, la pantalla al día.
+        const frases: string[] = []
+        for (const e of conGc) frases.push(await leerGocardless(e))
+        d.recargar()
+        return frases.join(' ')
+      } : undefined}
       hoy={hoy} rutaPonerCuota={(cliente, empresa) => `${rutaClienteGestoria(cliente, empresa)}${empresa ? '&' : '?'}anadir=1`}
       rutaCobro={lasDos ? null : rutaCobroGestoria(activa.id)}
       alCobradoPorOtraVia={async (empresa, cargos, via, fecha) => {
