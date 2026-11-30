@@ -147,6 +147,15 @@ begin
 end $$;
 reset role;
 
+-- La dirección de Cegid cortada a 40 letras («…, Mad») no saca el trozo cortado (Julio, 30/11).
+do $$ declare v_e uuid := (select v::uuid from _r23h where k = 'e');
+begin
+  update public.conta_cegid_cliente set direccion = 'CL INVENTADA DE LA PRUEBA 3 4 D 1F, Mad' where company_id = v_e and codigo = 91003;
+  if pg_temp.dato('p3', 'calle')->>'propuesta' <> 'CL INVENTADA DE LA PRUEBA 3 4 D 1F' then raise exception 'PRUEBA R23h · 2: la dirección cortada sale %', pg_temp.dato('p3', 'calle'); end if;
+  update public.conta_cegid_cliente set direccion = 'CL INVENTADA 3 4 D' where company_id = v_e and codigo = 91003;
+  raise notice 'R23h · 2: la dirección de Cegid cortada a 40 letras sale sin el trozo cortado. OK';
+end $$;
+
 -- CartoCiudad contesta para el cliente 4 (lo hace conta-cp-buscar): es una propuesta, no se escribe sola.
 select public.conta_cliente_cp_buscado_guardar('c01a0000-0000-4000-8000-00000000000a', (select v::uuid from _r23h where k = 'p4'), 'Calle Inventada 4, 3º C', '28051', 'Madrid', 'Madrid', 'portal', '{}'::jsonb);
 

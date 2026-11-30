@@ -336,7 +336,12 @@ begin
     elsif nullif(btrim(r.kdir), '') is not null then v_dir_fuente := 'Cegid';
     else v_dir_fuente := null; end if;
     if v_dir_fuente = 'Cegid' then
-      v_calle := btrim(regexp_replace(r.kdir, '\s+', ' ', 'g')); v_cp := nullif(r.kcp, ''); v_ciu := nullif(btrim(r.kpob), ''); v_prov := nullif(btrim(r.kpro), '');
+      v_calle := btrim(regexp_replace(r.kdir, '\s+', ' ', 'g')); v_cp := nullif(r.kcp, '');
+      -- Cegid guarda la dirección en 40 letras: si llega cortada («…4F, Mad», «…, Madrid,», «…, Carab»), la factura no
+      -- saca el trozo cortado: se queda la calle con su número y piso (la ciudad sale del código postal). Julio, 30/11.
+      if length(v_calle) >= 39 and v_calle ~ ',\s*[[:alpha:] .]*,?\s*$' and v_calle ~ '\d' then
+        v_calle := btrim(regexp_replace(v_calle, ',\s*[[:alpha:] .]*,?\s*$', ''), ' ,.;-');
+      end if; v_ciu := nullif(btrim(r.kpob), ''); v_prov := nullif(btrim(r.kpro), '');
     else
       v_calle := v_bp->>'calle'; v_cp := v_bp->>'cp'; v_ciu := v_bp->>'ciudad'; v_prov := v_bp->>'provincia';
     end if;
