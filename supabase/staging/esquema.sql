@@ -6414,6 +6414,37 @@ COMMENT ON FUNCTION public._conta_entrega_mercancia(p_supplier uuid) IS 'S01o·2
 
 
 --
+-- Name: _conta_envio_correo(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_envio_correo(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $_$
+  select case when lower(btrim(coalesce(p, ''))) ~ '^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$' then lower(btrim(p)) end $_$;
+
+
+--
+-- Name: _conta_envio_correo_ficha(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_envio_correo_ficha(p_party uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select nullif(btrim(f.email), '') from public.customer_fiscal f where f.party_id = p_party $$;
+
+
+--
+-- Name: _conta_envio_marca_mala(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_envio_marca_mala(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select m[1] from regexp_matches(coalesce(p, ''), '\{([^}]*)\}', 'g') m where m[1] not in ('cliente', 'numero', 'mes', 'empresa') limit 1 $$;
+
+
+--
 -- Name: _conta_erp10_factura_frenada(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -45603,6 +45634,200 @@ end $$;
 --
 
 COMMENT ON FUNCTION public.conta_envio_aclarar(p_sale uuid, p_decision text, p_motivo text, p_quien_nombre text) IS 'C06b (16/10): apunta lo que dice la liquidación del envío de un pedido (lo_paga / no_lo_paga) y quita el asiento propuesto de su día para que el cierre lo vuelva a proponer. Lo validado no se toca.';
+
+
+--
+-- Name: conta_envio_factura_aviso(text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_factura_aviso(p_proveedor_id text, p_tipo text, p_detalle jsonb DEFAULT '{}'::jsonb) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_estado text; v_id uuid;
+begin
+  v_estado := case p_tipo when 'email.delivered' then 'entregada' when 'email.bounced' then 'rebotada' when 'email.complained' then 'queja'
+                          when 'email.delivery_delayed' then 'retrasada' end;
+  update public.conta_factura_envio set
+         estado = case when v_estado is null then estado
+                       when estado in ('rebotada', 'queja') then estado
+                       when estado = 'entregada' and v_estado = 'retrasada' then estado
+                       else v_estado end,
+         motivo = case when v_estado in ('rebotada', 'queja') then coalesce(nullif(left(p_detalle->>'motivo', 300), ''), motivo) else motivo end,
+         aviso_at = now(), avisos = avisos || jsonb_build_array(jsonb_build_object('tipo', p_tipo, 'at', now(), 'detalle', coalesce(p_detalle, '{}'::jsonb)))
+   where proveedor_id = p_proveedor_id returning id into v_id;
+  return v_id is not null;
+end $$;
+
+
+--
+-- Name: conta_envio_factura_empezar(uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_factura_empezar(p_invoice uuid, p_reenvio boolean DEFAULT false, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_f public.customer_invoice; v_a public.conta_envio_facturas_ajuste; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+  v_para text; v_ficha text; v_id uuid; v_cliente text; v_emp record; v_mes text;
+begin
+  select * into v_f from public.customer_invoice where id = p_invoice for update;
+  if v_f.id is null or not public.belongs_to_account(v_f.account_id) then raise exception 'Esa factura no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_f.account_id) then
+    raise exception 'Solo un administrador o un encargado de la cuenta envía facturas.' using errcode = '42501';
+  end if;
+  -- El interruptor de la empresa: apagado (o sin poner), no sale nada.
+  select * into v_a from public.conta_envio_facturas_ajuste where company_id = v_f.company_id;
+  if not coalesce(v_a.encendido, false) then
+    raise exception 'El envío de facturas a clientes está apagado en esta empresa: no se ha enviado nada. Se enciende en Ajustes › Ejercicio.' using errcode = '23514';
+  end if;
+  if v_f.status <> 'emitida' then raise exception 'La factura no está emitida: no se envía.' using errcode = '23514'; end if;
+  if v_f.pdf_path is null or v_f.pdf_sha256 is null then
+    raise exception 'La % aún no tiene su PDF guardado: hazlo en «Emitir las facturas» antes de enviarla.', v_f.number_text using errcode = '23514';
+  end if;
+  v_ficha := public._conta_envio_correo_ficha(v_f.party_id);
+  v_para := public._conta_envio_correo(v_ficha);
+  if v_ficha is null then raise exception 'El cliente de la % no tiene correo en su ficha: ponlo allí y vuelve a enviar.', v_f.number_text using errcode = '23514'; end if;
+  if v_para is null then raise exception 'El correo de la ficha del cliente de la % no vale («%»): corrígelo en su ficha.', v_f.number_text, left(v_ficha, 80) using errcode = '23514'; end if;
+  if exists (select 1 from public.conta_factura_envio where invoice_id = p_invoice and estado = 'enviando' and creado_at > now() - interval '10 minutes') then
+    raise exception 'La % ya se está enviando: espera un momento.', v_f.number_text using errcode = '23505';
+  end if;
+  if not coalesce(p_reenvio, false) and exists (select 1 from public.conta_factura_envio where invoice_id = p_invoice and estado in ('enviada', 'entregada', 'retrasada')) then
+    raise exception 'La % ya se envió: para mandarla otra vez, pulsa «Reenviar».', v_f.number_text using errcode = '23505';
+  end if;
+  insert into public.conta_factura_envio (account_id, company_id, invoice_id, para, pdf_path, pdf_sha256, reenvio, quien_id, quien_nombre)
+  values (v_f.account_id, v_f.company_id, p_invoice, v_para, v_f.pdf_path, v_f.pdf_sha256, coalesce(p_reenvio, false), auth.uid(), v_quien)
+  returning id into v_id;
+  select coalesce(nullif(btrim(f.legal_name), ''), nullif(btrim(p.name), ''), v_f.customer->>'nombre', '') into v_cliente
+    from public.party p left join public.customer_fiscal f on f.party_id = p.id where p.id = v_f.party_id;
+  select coalesce(nullif(btrim(trade_name), ''), legal_name) nombre, email into v_emp from public.company where id = v_f.company_id;
+  select mes into v_mes from public.conta_factura_sumied_emitida where invoice_id = p_invoice;
+  return jsonb_build_object('envio', v_id, 'para', v_para, 'pdf_path', v_f.pdf_path, 'numero', v_f.number_text, 'fecha', v_f.issue_date,
+    'total', v_f.total, 'cliente', coalesce(v_cliente, ''), 'mes', coalesce(v_mes, to_char(v_f.issue_date, 'YYYY-MM')), 'empresa', coalesce(v_emp.nombre, ''),
+    'empresa_correo', v_emp.email, 'asunto', v_a.asunto, 'cuerpo', v_a.cuerpo, 'remitente', v_a.remitente, 'responder_a', v_a.responder_a,
+    'account_id', v_f.account_id, 'company_id', v_f.company_id);
+end $$;
+
+
+--
+-- Name: conta_envio_factura_resultado(uuid, boolean, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_factura_resultado(p_envio uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v public.conta_factura_envio;
+begin
+  update public.conta_factura_envio set estado = case when p_ok then 'enviada' else 'fallo' end, proveedor_id = nullif(p_proveedor_id, ''),
+         motivo = case when p_ok then null else coalesce(nullif(btrim(p_motivo), ''), 'sin motivo') end, remitente = p_remitente, asunto = p_asunto, resuelto_at = now()
+   where id = p_envio and estado = 'enviando' returning * into v;
+  if v.id is null then raise exception 'Ese envío no está en marcha.' using errcode = 'P0002'; end if;
+  if p_ok then
+    update public.customer_invoice set sent_at = now() where id = v.invoice_id;
+    perform public._conta_venta_evento(v.invoice_id, 'enviada', format('Enviada a %s desde %s.', v.para, coalesce(p_remitente, '')),
+      jsonb_build_object('para', v.para, 'envio', v.id, 'correo_id', p_proveedor_id, 'reenvio', v.reenvio), v.quien_nombre);
+  else
+    perform public._conta_venta_evento(v.invoice_id, 'correo_no', format('No se ha enviado a %s: %s', v.para, coalesce(p_motivo, '')),
+      jsonb_build_object('para', v.para, 'envio', v.id), v.quien_nombre);
+  end if;
+end $$;
+
+
+--
+-- Name: conta_envio_facturas_del_mes(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_facturas_del_mes(p_company uuid, p_mes text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_cuenta uuid; v_a public.conta_envio_facturas_ajuste; v_lista jsonb;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
+  select * into v_a from public.conta_envio_facturas_ajuste where company_id = p_company;
+  select coalesce(jsonb_agg(x order by x->>'serie', (x->>'numero_n')::int nulls last, x->>'numero'), '[]'::jsonb) into v_lista from (
+    select jsonb_build_object(
+      'invoice_id', i.id, 'serie', e.serie, 'cliente_codigo', e.cliente, 'prueba', e.prueba,
+      'numero', i.number_text, 'numero_n', i.number, 'fecha', i.issue_date, 'total', i.total,
+      'party_id', i.party_id, 'cliente', coalesce(nullif(btrim(f.legal_name), ''), nullif(btrim(p.name), ''), i.customer->>'nombre'),
+      'correo', public._conta_envio_correo_ficha(i.party_id), 'correo_vale', public._conta_envio_correo(public._conta_envio_correo_ficha(i.party_id)) is not null,
+      'pdf_path', i.pdf_path, 'con_pdf', i.pdf_path is not null and i.pdf_sha256 is not null,
+      'envios', (select count(*) from public.conta_factura_envio v where v.invoice_id = i.id),
+      'ultimo', (select jsonb_build_object('id', v.id, 'estado', v.estado, 'para', v.para, 'at', coalesce(v.aviso_at, v.resuelto_at, v.creado_at),
+                   'enviada_at', v.resuelto_at, 'motivo', v.motivo, 'quien', v.quien_nombre)
+                   from public.conta_factura_envio v where v.invoice_id = i.id order by v.creado_at desc limit 1),
+      'ya_enviada', exists (select 1 from public.conta_factura_envio v where v.invoice_id = i.id and v.estado in ('enviada', 'entregada', 'retrasada'))) x
+      from public.conta_factura_sumied_emitida e
+      join public.customer_invoice i on i.id = e.invoice_id
+      left join public.party p on p.id = i.party_id
+      left join public.customer_fiscal f on f.party_id = i.party_id
+     where e.company_id = p_company and e.mes = p_mes and i.status = 'emitida'
+  ) s;
+  return jsonb_build_object(
+    'ajuste', jsonb_build_object('encendido', coalesce(v_a.encendido, false), 'asunto', v_a.asunto, 'cuerpo', v_a.cuerpo, 'remitente', v_a.remitente,
+      'responder_a', v_a.responder_a, 'encendido_at', v_a.encendido_at, 'encendido_por', v_a.encendido_por,
+      'empresa_correo', (select public._conta_envio_correo(c.email) from public.company c where c.id = p_company)),
+    'facturas', v_lista);
+end $_$;
+
+
+--
+-- Name: conta_envio_facturas_encender(uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_facturas_encender(p_company uuid, p_encendido boolean, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_cuenta) then
+    raise exception 'Solo un administrador de la cuenta enciende o apaga el envío de facturas.' using errcode = '42501';
+  end if;
+  insert into public.conta_envio_facturas_ajuste (company_id, account_id, encendido, encendido_at, encendido_por, cambiado_at, cambiado_por)
+  values (p_company, v_cuenta, coalesce(p_encendido, false), now(), v_quien, now(), v_quien)
+  on conflict (company_id) do update set encendido = excluded.encendido, encendido_at = now(), encendido_por = v_quien, cambiado_at = now(), cambiado_por = v_quien;
+  return jsonb_build_object('encendido', coalesce(p_encendido, false),
+    'frase', case when p_encendido then 'Encendido: desde ahora se pueden enviar las facturas emitidas a los clientes.'
+                  else 'Apagado: no se puede enviar ninguna factura a los clientes.' end);
+end $$;
+
+
+--
+-- Name: conta_envio_facturas_texto_guardar(uuid, text, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_facturas_texto_guardar(p_company uuid, p_asunto text, p_cuerpo text, p_remitente text DEFAULT NULL::text, p_responder_a text DEFAULT NULL::text, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor()); v_mala text; v_rem text; v_resp text;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then
+    raise exception 'Solo un administrador o un encargado de la cuenta cambia el texto del correo.' using errcode = '42501';
+  end if;
+  v_mala := coalesce(public._conta_envio_marca_mala(p_asunto), public._conta_envio_marca_mala(p_cuerpo));
+  if v_mala is not null then
+    raise exception 'El texto lleva «{%}», que no se puede rellenar: usa {cliente}, {numero}, {mes} o {empresa}.', v_mala using errcode = '22023';
+  end if;
+  if length(coalesce(p_asunto, '')) > 200 then raise exception 'El asunto es demasiado largo (200 letras como mucho).' using errcode = '22023'; end if;
+  if length(coalesce(p_cuerpo, '')) > 4000 then raise exception 'El texto es demasiado largo (4.000 letras como mucho).' using errcode = '22023'; end if;
+  v_rem := public._conta_envio_correo(p_remitente); v_resp := public._conta_envio_correo(p_responder_a);
+  if nullif(btrim(coalesce(p_remitente, '')), '') is not null and v_rem is null then raise exception 'El correo del remitente no vale.' using errcode = '22023'; end if;
+  if nullif(btrim(coalesce(p_responder_a, '')), '') is not null and v_resp is null then raise exception 'El correo para las respuestas no vale.' using errcode = '22023'; end if;
+  insert into public.conta_envio_facturas_ajuste (company_id, account_id, asunto, cuerpo, remitente, responder_a, cambiado_at, cambiado_por)
+  values (p_company, v_cuenta, nullif(btrim(coalesce(p_asunto, '')), ''), nullif(btrim(coalesce(p_cuerpo, '')), ''), v_rem, v_resp, now(), v_quien)
+  on conflict (company_id) do update set asunto = excluded.asunto, cuerpo = excluded.cuerpo, remitente = excluded.remitente, responder_a = excluded.responder_a,
+    cambiado_at = now(), cambiado_por = v_quien;
+  return jsonb_build_object('frase', 'Guardado el texto del correo de las facturas.');
+end $$;
 
 
 --
@@ -123838,6 +124063,28 @@ COMMENT ON TABLE public.conta_cambio_precios_linea IS 'G04 · Cada cliente de un
 
 
 --
+-- Name: conta_catalogo_fuente; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_catalogo_fuente (
+    tabla text NOT NULL,
+    fuente text NOT NULL,
+    url text NOT NULL,
+    fichero text NOT NULL,
+    md5 text NOT NULL,
+    a_fecha date NOT NULL,
+    cargado_por text NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_catalogo_fuente; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_catalogo_fuente IS 'R23h · De dónde sale cada catálogo oficial que Sumied carga (fuente, dirección, fichero, huella y fecha de los datos).';
+
+
+--
 -- Name: conta_cegid_atado; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -125737,6 +125984,29 @@ ALTER TABLE public.conta_contrasena_intento ALTER COLUMN id ADD GENERATED ALWAYS
 
 
 --
+-- Name: conta_cp_municipio; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cp_municipio (
+    cp text NOT NULL,
+    municipio_ine text NOT NULL,
+    municipio text NOT NULL,
+    municipio_direccion text NOT NULL,
+    tramos integer NOT NULL,
+    CONSTRAINT conta_cp_municipio_cp_check CHECK ((cp ~ '^\d{5}$'::text)),
+    CONSTRAINT conta_cp_municipio_municipio_ine_check CHECK ((municipio_ine ~ '^\d{5}$'::text)),
+    CONSTRAINT conta_cp_municipio_tramos_check CHECK ((tramos > 0))
+);
+
+
+--
+-- Name: TABLE conta_cp_municipio; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cp_municipio IS 'R23h · Código postal → municipio (INE: Callejero del Censo Electoral a 30/06/2026 y Relación de municipios a 1/1/2026; ver conta_catalogo_fuente). Catálogo público.';
+
+
+--
 -- Name: conta_crm; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -126352,6 +126622,34 @@ COMMENT ON TABLE public.conta_envio_aclarado IS 'C06b (16/10): el envío de un p
 
 
 --
+-- Name: conta_envio_facturas_ajuste; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_envio_facturas_ajuste (
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    encendido boolean DEFAULT false NOT NULL,
+    asunto text,
+    cuerpo text,
+    remitente text,
+    responder_a text,
+    encendido_at timestamp with time zone,
+    encendido_por text,
+    cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
+    cambiado_por text,
+    CONSTRAINT conta_envio_facturas_ajuste_asunto_check CHECK (((asunto IS NULL) OR (length(asunto) <= 200))),
+    CONSTRAINT conta_envio_facturas_ajuste_cuerpo_check CHECK (((cuerpo IS NULL) OR (length(cuerpo) <= 4000)))
+);
+
+
+--
+-- Name: TABLE conta_envio_facturas_ajuste; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_envio_facturas_ajuste IS 'R23i · Envío de facturas a clientes, por empresa: el interruptor (apagado por defecto) y el texto del correo. Solo lo escriben conta_envio_facturas_encender y conta_envio_facturas_texto_guardar.';
+
+
+--
 -- Name: conta_erp10_a_mano; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -126922,6 +127220,42 @@ CREATE TABLE public.conta_factura_correccion (
 --
 
 COMMENT ON TABLE public.conta_factura_correccion IS 'R22f · Lo corregido en cada línea de las facturas de QBO, en «Revisar las N facturas» («Corregir»): el servicio o el mes (y los trabajadores de la laboral), o que no se factura (ya facturado o no es de un cliente), quién y cuándo. La línea es el cobro mandado (conta_cegid_incidencia.gc_cobro_id). Una viva por línea y tipo; la anterior queda deshecha.';
+
+
+--
+-- Name: conta_factura_envio; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_factura_envio (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    invoice_id uuid NOT NULL,
+    para text NOT NULL,
+    remitente text,
+    asunto text,
+    pdf_path text NOT NULL,
+    pdf_sha256 text NOT NULL,
+    estado text DEFAULT 'enviando'::text NOT NULL,
+    motivo text,
+    proveedor text DEFAULT 'resend'::text NOT NULL,
+    proveedor_id text,
+    reenvio boolean DEFAULT false NOT NULL,
+    quien_id uuid,
+    quien_nombre text,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    resuelto_at timestamp with time zone,
+    aviso_at timestamp with time zone,
+    avisos jsonb DEFAULT '[]'::jsonb NOT NULL,
+    CONSTRAINT conta_factura_envio_estado_check CHECK ((estado = ANY (ARRAY['enviando'::text, 'enviada'::text, 'fallo'::text, 'entregada'::text, 'rebotada'::text, 'queja'::text, 'retrasada'::text])))
+);
+
+
+--
+-- Name: TABLE conta_factura_envio; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_factura_envio IS 'R23i · Cada envío de una factura emitida a su cliente: quién, cuándo, a qué correo, con qué PDF (el guardado al emitir), el id del proveedor, el resultado y los avisos del proveedor (rebotes). Solo lo escriben las funciones conta_envio_factura_*.';
 
 
 --
@@ -144672,6 +145006,14 @@ ALTER TABLE ONLY public.conta_cambio_precios
 
 
 --
+-- Name: conta_catalogo_fuente conta_catalogo_fuente_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_catalogo_fuente
+    ADD CONSTRAINT conta_catalogo_fuente_pkey PRIMARY KEY (tabla);
+
+
+--
 -- Name: conta_cegid_atado conta_cegid_atado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -144896,6 +145238,14 @@ ALTER TABLE ONLY public.conta_contrasena_intento
 
 
 --
+-- Name: conta_cp_municipio conta_cp_municipio_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cp_municipio
+    ADD CONSTRAINT conta_cp_municipio_pkey PRIMARY KEY (cp, municipio_ine);
+
+
+--
 -- Name: conta_crm conta_crm_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -145072,6 +145422,14 @@ ALTER TABLE ONLY public.conta_envio_aclarado
 
 
 --
+-- Name: conta_envio_facturas_ajuste conta_envio_facturas_ajuste_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_envio_facturas_ajuste
+    ADD CONSTRAINT conta_envio_facturas_ajuste_pkey PRIMARY KEY (company_id);
+
+
+--
 -- Name: conta_erp10_a_mano conta_erp10_a_mano_entry_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -145165,6 +145523,22 @@ ALTER TABLE ONLY public.conta_erp10_subcuenta_salida
 
 ALTER TABLE ONLY public.conta_factura_correccion
     ADD CONSTRAINT conta_factura_correccion_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_factura_envio conta_factura_envio_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_envio
+    ADD CONSTRAINT conta_factura_envio_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_factura_envio conta_factura_envio_proveedor_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_envio
+    ADD CONSTRAINT conta_factura_envio_proveedor_id_key UNIQUE (proveedor_id);
 
 
 --
@@ -151654,6 +152028,20 @@ CREATE INDEX conta_factura_correccion_empresa ON public.conta_factura_correccion
 --
 
 CREATE UNIQUE INDEX conta_factura_correccion_viva ON public.conta_factura_correccion USING btree (company_id, mes, serie, cliente, clave, tipo) WHERE (deshecho_at IS NULL);
+
+
+--
+-- Name: conta_factura_envio_empresa_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_factura_envio_empresa_idx ON public.conta_factura_envio USING btree (company_id, creado_at DESC);
+
+
+--
+-- Name: conta_factura_envio_factura_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_factura_envio_factura_idx ON public.conta_factura_envio USING btree (invoice_id, creado_at DESC);
 
 
 --
@@ -162448,6 +162836,22 @@ ALTER TABLE ONLY public.conta_envio_aclarado
 
 
 --
+-- Name: conta_envio_facturas_ajuste conta_envio_facturas_ajuste_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_envio_facturas_ajuste
+    ADD CONSTRAINT conta_envio_facturas_ajuste_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_envio_facturas_ajuste conta_envio_facturas_ajuste_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_envio_facturas_ajuste
+    ADD CONSTRAINT conta_envio_facturas_ajuste_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_erp10_a_mano conta_erp10_a_mano_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -162653,6 +163057,30 @@ ALTER TABLE ONLY public.conta_factura_correccion
 
 ALTER TABLE ONLY public.conta_factura_correccion
     ADD CONSTRAINT conta_factura_correccion_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_envio conta_factura_envio_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_envio
+    ADD CONSTRAINT conta_factura_envio_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_envio conta_factura_envio_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_envio
+    ADD CONSTRAINT conta_factura_envio_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_envio conta_factura_envio_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_envio
+    ADD CONSTRAINT conta_factura_envio_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.customer_invoice(id);
 
 
 --
@@ -175080,6 +175508,19 @@ CREATE POLICY conta_cambio_precios_linea_leer ON public.conta_cambio_precios_lin
 
 
 --
+-- Name: conta_catalogo_fuente; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_catalogo_fuente ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_catalogo_fuente conta_catalogo_fuente_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_catalogo_fuente_leer ON public.conta_catalogo_fuente FOR SELECT TO authenticated USING (true);
+
+
+--
 -- Name: conta_cegid_atado; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -175352,6 +175793,19 @@ CREATE POLICY conta_codigo_corto_leer ON public.conta_codigo_corto FOR SELECT TO
 ALTER TABLE public.conta_contrasena_intento ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: conta_cp_municipio; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cp_municipio ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cp_municipio conta_cp_municipio_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cp_municipio_leer ON public.conta_cp_municipio FOR SELECT TO authenticated USING (true);
+
+
+--
 -- Name: conta_crm; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -175543,6 +175997,19 @@ CREATE POLICY conta_envio_aclarado_select ON public.conta_envio_aclarado FOR SEL
 
 
 --
+-- Name: conta_envio_facturas_ajuste; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_envio_facturas_ajuste ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_envio_facturas_ajuste conta_envio_facturas_ajuste_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_envio_facturas_ajuste_leer ON public.conta_envio_facturas_ajuste FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_erp10_a_mano; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -175657,6 +176124,19 @@ ALTER TABLE public.conta_factura_correccion ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_factura_correccion_leer ON public.conta_factura_correccion FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_factura_envio; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_factura_envio ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_factura_envio conta_factura_envio_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_factura_envio_leer ON public.conta_factura_envio FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -185252,6 +185732,30 @@ GRANT ALL ON FUNCTION public._conta_entrega_mercancia(p_supplier uuid) TO servic
 
 
 --
+-- Name: FUNCTION _conta_envio_correo(p text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_envio_correo(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_envio_correo(p text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_envio_correo_ficha(p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_envio_correo_ficha(p_party uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_envio_correo_ficha(p_party uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_envio_marca_mala(p text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_envio_marca_mala(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_envio_marca_mala(p text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_erp10_factura_frenada(p_company uuid, p_entry uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -193146,6 +193650,58 @@ GRANT ALL ON FUNCTION public.conta_entrada_tipo(p_inbox uuid, p_tipo text, p_por
 REVOKE ALL ON FUNCTION public.conta_envio_aclarar(p_sale uuid, p_decision text, p_motivo text, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_envio_aclarar(p_sale uuid, p_decision text, p_motivo text, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_envio_aclarar(p_sale uuid, p_decision text, p_motivo text, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_factura_aviso(p_proveedor_id text, p_tipo text, p_detalle jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_factura_aviso(p_proveedor_id text, p_tipo text, p_detalle jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_factura_aviso(p_proveedor_id text, p_tipo text, p_detalle jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_factura_empezar(p_invoice uuid, p_reenvio boolean, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_factura_empezar(p_invoice uuid, p_reenvio boolean, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_factura_empezar(p_invoice uuid, p_reenvio boolean, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_envio_factura_empezar(p_invoice uuid, p_reenvio boolean, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_factura_resultado(p_envio uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_factura_resultado(p_envio uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_factura_resultado(p_envio uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_facturas_del_mes(p_company uuid, p_mes text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_facturas_del_mes(p_company uuid, p_mes text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_facturas_del_mes(p_company uuid, p_mes text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_envio_facturas_del_mes(p_company uuid, p_mes text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_facturas_encender(p_company uuid, p_encendido boolean, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_facturas_encender(p_company uuid, p_encendido boolean, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_facturas_encender(p_company uuid, p_encendido boolean, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_envio_facturas_encender(p_company uuid, p_encendido boolean, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_facturas_texto_guardar(p_company uuid, p_asunto text, p_cuerpo text, p_remitente text, p_responder_a text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_facturas_texto_guardar(p_company uuid, p_asunto text, p_cuerpo text, p_remitente text, p_responder_a text, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_facturas_texto_guardar(p_company uuid, p_asunto text, p_cuerpo text, p_remitente text, p_responder_a text, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_envio_facturas_texto_guardar(p_company uuid, p_asunto text, p_cuerpo text, p_remitente text, p_responder_a text, p_quien_nombre text) TO service_role;
 
 
 --
@@ -206688,6 +207244,15 @@ GRANT SELECT ON TABLE public.conta_cambio_precios_linea TO authenticated;
 
 
 --
+-- Name: TABLE conta_catalogo_fuente; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_catalogo_fuente TO anon;
+GRANT ALL ON TABLE public.conta_catalogo_fuente TO authenticated;
+GRANT ALL ON TABLE public.conta_catalogo_fuente TO service_role;
+
+
+--
 -- Name: TABLE conta_cegid_atado; Type: ACL; Schema: public; Owner: -
 --
 
@@ -207066,6 +207631,15 @@ GRANT ALL ON SEQUENCE public.conta_contrasena_intento_id_seq TO service_role;
 
 
 --
+-- Name: TABLE conta_cp_municipio; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cp_municipio TO anon;
+GRANT ALL ON TABLE public.conta_cp_municipio TO authenticated;
+GRANT ALL ON TABLE public.conta_cp_municipio TO service_role;
+
+
+--
 -- Name: TABLE conta_crm; Type: ACL; Schema: public; Owner: -
 --
 
@@ -207201,6 +207775,14 @@ GRANT ALL ON TABLE public.conta_envio_aclarado TO service_role;
 
 
 --
+-- Name: TABLE conta_envio_facturas_ajuste; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_envio_facturas_ajuste TO service_role;
+GRANT SELECT ON TABLE public.conta_envio_facturas_ajuste TO authenticated;
+
+
+--
 -- Name: TABLE conta_erp10_a_mano; Type: ACL; Schema: public; Owner: -
 --
 
@@ -207295,6 +207877,14 @@ GRANT ALL ON TABLE public.conta_factura_cobro TO service_role;
 
 GRANT ALL ON TABLE public.conta_factura_correccion TO authenticated;
 GRANT ALL ON TABLE public.conta_factura_correccion TO service_role;
+
+
+--
+-- Name: TABLE conta_factura_envio; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_factura_envio TO service_role;
+GRANT SELECT ON TABLE public.conta_factura_envio TO authenticated;
 
 
 --
