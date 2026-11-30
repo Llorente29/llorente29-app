@@ -28,7 +28,7 @@ import { rutaAjustes, rutaAsiento, rutaCierres } from '@/config/navegacion'
 import { useLeer, useLeerConservando, useLibros } from '@/modules/conta/libros/contexto'
 import { fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
-import { XML_ASIENTOS, XML_EXPEDIDAS, XML_RECIBIDAS, XML_SUBCUENTAS } from '@/modules/conta/erp10/configuracion'
+import { XML_ASIENTOS, XML_RECIBIDAS, XML_SUBCUENTAS } from '@/modules/conta/erp10/configuracion'
 import { armarSalida, comprimirPdfs, importe, mesEnPalabras, mesesDesde, prepararDescarga, soloUna, type Clase, type FilaQueSale, type Salida } from '@/modules/conta/erp10/salida'
 import { comparar, fechaDelSumas } from '@/modules/conta/erp10/comparar'
 import { abrirExcel, leerSumasYSaldos, reconocer, texto as textoDe, type FilaSumas } from '@/modules/conta/lib/traer'
@@ -44,8 +44,9 @@ import { AsientosGocardless } from '@/modules/conta/libros/AsientosGocardless'
 import { aFacturasFuera, notaFacturasFuera } from '@/modules/conta/erp10/qbo'
 import {
   apuntarLote, bajarPdf, carpetaDeLaSalida, leerAsientosPorSalir, leerCambiadas, leerComprobar, leerDiasTpvPorSalir, leerEmitidasPorSalir, leerLotes, leerPorSalir, leerRecibidasPorSalir, leerSalidaEmpresa,
-  leerFacturasFuera, ponerAMano, ponerIgualado, volverASacar,
+  enlacesDePdf, leerFacturasFuera, ponerAMano, ponerIgualado, volverASacar,
 } from '@/modules/conta/services/erp10Service'
+import { cuentaUrls, XML_EXPEDIDAS_CON_URL } from '@/modules/conta/erp10/urlDocumento'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }))
@@ -190,7 +191,11 @@ export function SalidaErp10() {
 
   /** Prepara los libros y los PDF de una salida, la apunta y, solo si se apunta, entrega los ficheros. */
   async function sacar(sx: Salida, m: string) {
-    const { libros, partidas } = await prepararDescarga(sx)
+    // X36b · Cada emitida, con la dirección de su PDF («Url documento»): sin enlaces, no se baja nada.
+    setHaciendo('Preparando el enlace del PDF de cada factura emitida…')
+    const urls = await enlacesDePdf(L.companyId, sx.ficheros.expedidas.map((f) => f.entryId))
+    const conUrl = cuentaUrls(sx.ficheros.expedidas.map((f) => ({ entryId: f.entryId, numero: String(f.api?.numero ?? '') || undefined })), urls)
+    const { libros, partidas } = await prepararDescarga(sx, urls)
     const pdfs: { nombre: string; bytes: Uint8Array }[] = []
     for (const [i, p] of sx.ficheros.pdfs.entries()) {
       setHaciendo(`Preparando los PDF: ${i + 1} de ${sx.ficheros.pdfs.length}`)
@@ -205,7 +210,7 @@ export function SalidaErp10() {
     // Solo si se ha apuntado, se entregan.
     for (const l of libros) bajar(l.bytes, l.nombre, XLSX_TIPO)
     for (const z of zips) bajar(z.bytes, z.nombre, 'application/zip')
-    return { libros, zips, pdfs }
+    return { libros, zips, pdfs, conUrl }
   }
 
   async function descargar() {
@@ -213,7 +218,7 @@ export function SalidaErp10() {
     setFallo(null); setHecho(null)
     try {
       setHaciendo('Preparando los ficheros…')
-      const { zips, pdfs } = await sacar(s, mes)
+      const { zips, pdfs, conUrl } = await sacar(s, mes)
       const cuentas = s.ficheros.subcuentas.length
       const nE = s.ficheros.expedidas.length
       const nR = s.ficheros.recibidas.length
@@ -224,7 +229,9 @@ export function SalidaErp10() {
       if (nD) partes.push(`${facturas(nD, 'dia')} (${importe(s.totalDias)} €)`)
       if (nA) partes.push(`${facturas(nA, 'asiento')} (${importe(s.totalAsientos)} €)`)
       const texto = `Descargado: ${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}.`
-        + (zips.length ? ` Los PDF, en ${zips.length === 1 ? 'un fichero comprimido' : `${zips.length} ficheros comprimidos`}.` : '') + ' Queda apuntado.'
+        + (zips.length ? ` Los PDF, en ${zips.length === 1 ? 'un fichero comprimido' : `${zips.length} ficheros comprimidos`}.` : '')
+        + (nE ? ` Emitidas: ${conUrl.con} con su PDF por «Url documento»${conUrl.sin.length ? `; ${conUrl.sin.length} sin su PDF en Sumied (${conUrl.sin.slice(0, 5).join(', ')}${conUrl.sin.length > 5 ? '…' : ''}): adjúntalo en ERP10` : ''}.` : '')
+        + ' Queda apuntado.'
       setHecho({ cuentas, emitidas: nE, recibidas: nR, asientos: s.ficheros.asientos.length, dias: nD, pdfs: pdfs.length, zips: zips.map((z) => z.nombre), texto })
       setPaso(2)
     } catch (e) {
@@ -609,7 +616,7 @@ export function SalidaErp10() {
                   <div style={{ marginTop: 8 }}>
                     <p>Antes de importar nada, carga en ERP10 cómo lee Sumied cada fichero:</p>
                     <ul style={{ margin: '6px 0', paddingLeft: 18 }}>
-                      <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_EXPEDIDAS.replace(/\n/g, '\r\n')), 'ConfiguracionExpedidas.XML', 'application/xml')}>ConfiguracionExpedidas.XML</button>: En ERP10: Importaciones › Facturas › Configurar Excel › Configuración, con «Facturas emitidas».</li>
+                      <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_EXPEDIDAS_CON_URL.replace(/\n/g, '\r\n')), 'ConfiguracionExpedidas.XML', 'application/xml')}>ConfiguracionExpedidas.XML</button>: En ERP10: Importaciones › Facturas › Configurar Excel › Configuración, con «Facturas emitidas». Lleva «Url documento» (columna AM): ERP10 baja el PDF de cada factura. Si ya la tenías cargada, cárgala otra vez.</li>
                       <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_ASIENTOS.replace(/\n/g, '\r\n')), 'ConfiguracionAsientos.XML', 'application/xml')}>ConfiguracionAsientos.XML</button>: En ERP10: Importaciones › Asientos › Configurar Excel › Configuración, con «No importar facturas» marcada.</li>
                       <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_RECIBIDAS.replace(/\n/g, '\r\n')), 'ConfiguracionRecibidas.XML', 'application/xml')}>ConfiguracionRecibidas.XML</button>: En ERP10: Importaciones › Facturas › Configurar Excel › Configuración, con «Facturas recibidas».</li>
                       <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_SUBCUENTAS.replace(/\n/g, '\r\n')), 'ConfiguracionSubcuentas.XML', 'application/xml')}>ConfiguracionSubcuentas.XML</button>: En ERP10: Importaciones › Subcuentas › Configurar Excel › Configuración.</li>

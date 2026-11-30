@@ -32,6 +32,7 @@ import {
 // supabase/functions/_shared/erp10Lectura.ts, para que el servidor lo lea igual. Se vuelve a exportar.
 export * from '../../../../supabase/functions/_shared/erp10Lectura.ts'
 import type { Comprobar } from '@/modules/conta/erp10/comparar'
+import { urlDelPdf } from '@/modules/conta/erp10/urlDocumento'
 
 const s = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
 const n = (v: unknown): number => (v === null || v === undefined || v === '' ? 0 : Number(v))
@@ -139,6 +140,22 @@ export async function apuntarLote(companyId: string, mes: string, ficheros: { no
   partidas: { entry_id: string; clase: 'recibida' | 'emitida' | 'asiento'; huella: string }[], quien: string | null): Promise<{ lote: string; texto: string }> {
   const r = await rpc<{ lote: string; texto: string }>('conta_erp10_lote_apuntar', { p_company: companyId, p_mes: mes, p_ficheros: ficheros, p_partidas: partidas, p_quien_nombre: quien })
   return { lote: String(r.lote), texto: String(r.texto) }
+}
+
+/**
+ * X36b · La dirección del PDF («Url documento») de cada emitida que sale por Excel: las llaves las da la base
+ * (conta_erp10_pdf_enlaces, solo de una factura emitida con su PDF) y la dirección es la de conta-pdf. Asiento → URL.
+ */
+export async function enlacesDePdf(companyId: string, entryIds: readonly string[]): Promise<Map<string, string>> {
+  if (!entryIds.length) return new Map()
+  const filas = await rpc<{ entry_id: string; llave: string }[] | null>('conta_erp10_pdf_enlaces', { p_company: companyId, p_entries: entryIds })
+  const base = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''
+  const m = new Map<string, string>()
+  for (const f of filas ?? []) {
+    const u = urlDelPdf(base, String(f.llave))
+    if (u) m.set(String(f.entry_id), u)
+  }
+  return m
 }
 
 /** Un PDF del almacén, con la sesión de quien lo pide. */

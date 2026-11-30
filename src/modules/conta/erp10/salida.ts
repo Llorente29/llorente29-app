@@ -7,18 +7,22 @@
 import { zipSync } from 'fflate'
 import { FICHERO_ASIENTOS, FICHERO_DIAS, FICHERO_EXPEDIDAS, FICHERO_RECIBIDAS, FICHERO_SUBCUENTAS, huellaFila, libroErp10 } from '@/modules/conta/erp10/ficheros'
 import type { Clase, Salida } from '../../../../supabase/functions/_shared/erp10Salida.ts'
+import { conUrlDocumento } from '@/modules/conta/erp10/urlDocumento'
 
 export * from '../../../../supabase/functions/_shared/erp10Salida.ts'
 
-/** Lo que se baja y se apunta: los libros (en el orden en que se importan), con su huella y la de cada fila. */
-export async function prepararDescarga(x: Salida): Promise<{
+/**
+ * Lo que se baja y se apunta: los libros (en el orden en que se importan), con su huella y la de cada fila. X36b: con
+ * `urls` (asiento → dirección del PDF), cada emitida lleva su «Url documento» en el libro; la huella de su fila, no.
+ */
+export async function prepararDescarga(x: Salida, urls?: ReadonlyMap<string, string>): Promise<{
   libros: { nombre: string; bytes: ArrayBuffer; filas: number; huella: string }[]
   partidas: { entry_id: string; clase: Clase; huella: string }[]
 }> {
   const huellaBytes = async (b: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((v) => v.toString(16).padStart(2, '0')).join('')
   const libros: { nombre: string; bytes: ArrayBuffer; filas: number; huella: string }[] = []
   for (const [nombre, filas] of [
-    [FICHERO_SUBCUENTAS, x.ficheros.subcuentas], [FICHERO_EXPEDIDAS, x.ficheros.expedidas.map((r) => r.fila)], [FICHERO_DIAS, x.ficheros.dias.flatMap((r) => r.filas)],
+    [FICHERO_SUBCUENTAS, x.ficheros.subcuentas], [FICHERO_EXPEDIDAS, x.ficheros.expedidas.map((r) => (urls ? conUrlDocumento(r.fila, urls.get(r.entryId)) : r.fila))], [FICHERO_DIAS, x.ficheros.dias.flatMap((r) => r.filas)],
     [FICHERO_RECIBIDAS, x.ficheros.recibidas.map((r) => r.fila)],
     [FICHERO_ASIENTOS, x.ficheros.asientos.flatMap((a) => a.filas)],
   ] as const) {
