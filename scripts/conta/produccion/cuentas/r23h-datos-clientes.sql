@@ -7,7 +7,7 @@
 --   1. Por cuenta: clientes con datos fiscales; con nombre fiscal, NIF, calle, código postal, ciudad, provincia, correo y
 --      teléfono.
 --   2. Por cuenta: avisos de choque con Bitrix24 sin revisar.
---   3. Por empresa: clientes de cobro y con código de Cegid; clientes leídos de Cegid.
+--   3. Por empresa: clientes de cobro y con código de Cegid.
 with cli as (
   select p.account_id, p.tax_id, f.legal_name, f.fiscal_street, f.fiscal_postal_code, f.fiscal_city, f.fiscal_province, f.email, f.phone
     from public.party p join public.customer_fiscal f on f.party_id = p.id
@@ -25,8 +25,8 @@ select clave, valor from (
   union all select 1, 'cuenta ' || account_id || ' · con teléfono', count(*) filter (where nullif(btrim(phone), '') is not null)::text from cli group by account_id
   union all select 2, 'cuenta ' || account_id || ' · avisos de choque con Bitrix24 sin revisar', count(*)::text from public.conta_gestoria_diferencia
    where tipo = 'bitrix_cambiado' and vigente and created_at < timestamptz '2026-11-30 08:00:00+01' group by account_id
-  union all select 3, 'empresa ' || company_id || ' · clientes de cobro', count(*)::text from public.conta_cobro_cliente group by company_id
-  union all select 3, 'empresa ' || company_id || ' · con código de Cegid', count(codigo_cliente)::text from public.conta_cobro_cliente group by company_id
-  union all select 3, 'empresa ' || company_id || ' · clientes leídos de Cegid', count(*)::text from public.conta_cegid_cliente
-   where leido_at < timestamptz '2026-11-30 08:00:00+01' group by company_id
+  union all select 3, 'empresa ' || c.company_id || ' · clientes de cobro', count(*)::text from public.conta_cobro_cliente c join public.party p on p.id = c.party_id
+   where p.created_at < timestamptz '2026-11-30 08:00:00+01' group by c.company_id
+  union all select 3, 'empresa ' || c.company_id || ' · con código de Cegid', count(c.codigo_cliente)::text from public.conta_cobro_cliente c join public.party p on p.id = c.party_id
+   where p.created_at < timestamptz '2026-11-30 08:00:00+01' group by c.company_id
 ) x order by o, clave;
