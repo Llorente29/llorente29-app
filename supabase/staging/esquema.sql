@@ -40137,6 +40137,53 @@ COMMENT ON FUNCTION public.conta_bitrix_pestana_bitrix(p_cambio uuid, p_resultad
 
 
 --
+-- Name: conta_bitrix_pestana_bloqueo(text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_bitrix_pestana_bloqueo(p_portal text, p_usuario text, p_paso text, p_ficha text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_portal text := lower(trim(coalesce(p_portal, '')));
+  v_usuario text := trim(coalesce(p_usuario, ''));
+  v_paso text := left(coalesce(nullif(regexp_replace(lower(coalesce(p_paso, '')), '[^a-z_]', '', 'g'), ''), 'otro'), 40);
+  v_ficha text := case when coalesce(p_ficha, '') ~ '^(empresa|contacto) [0-9]{1,18}$' then p_ficha end;
+  v_para text; v_aviso text; v_id bigint;
+begin
+  if not exists (select 1 from public.conta_bitrix_pestana_bloqueado b where b.portal = v_portal and b.usuario_id = v_usuario) then
+    return jsonb_build_object('bloqueado', false);
+  end if;
+  -- Uno a la vez por usuario y portal: así dos intentos simultáneos no reservan dos correos.
+  perform pg_advisory_xact_lock(hashtext('bq1:' || v_portal || ':' || v_usuario));
+  select nullif(trim(a.valor), '') into v_para from public.conta_bitrix_pestana_bloqueo_ajuste a where a.clave = 'aviso_para';
+  v_aviso := case
+    when exists (select 1 from public.conta_bitrix_pestana_bloqueo_intento i where i.portal = v_portal and i.usuario_id = v_usuario
+                  and i.aviso in ('reservado', 'enviado', 'no_enviado') and i.at > now() - interval '15 minutes') then 'no_toca'
+    when v_para is null then 'sin_destino'
+    else 'reservado' end;
+  insert into public.conta_bitrix_pestana_bloqueo_intento (portal, usuario_id, ficha, paso, aviso)
+  values (v_portal, v_usuario, v_ficha, v_paso, v_aviso) returning id into v_id;
+  return jsonb_build_object('bloqueado', true, 'intento', v_id, 'avisar', v_aviso = 'reservado',
+    'para', case when v_aviso = 'reservado' then v_para end);
+end $_$;
+
+
+--
+-- Name: conta_bitrix_pestana_bloqueo_avisado(bigint, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_bitrix_pestana_bloqueo_avisado(p_intento bigint, p_resultado text, p_porque text DEFAULT NULL::text) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update public.conta_bitrix_pestana_bloqueo_intento
+     set aviso = case when p_resultado = 'enviado' then 'enviado' else 'no_enviado' end, aviso_porque = left(p_porque, 200)
+   where id = p_intento and aviso = 'reservado';
+$$;
+
+
+--
 -- Name: conta_bitrix_pestana_campos(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -126554,6 +126601,88 @@ COMMENT ON TABLE public.conta_bitrix_pestana_aviso IS 'GB (nº 13) · Las tareas
 
 
 --
+-- Name: conta_bitrix_pestana_bloqueado; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_bitrix_pestana_bloqueado (
+    portal text NOT NULL,
+    usuario_id text NOT NULL,
+    motivo text NOT NULL,
+    quien text NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_bitrix_pestana_bloqueado_portal_check CHECK (((portal = lower(portal)) AND (portal ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+$'::text))),
+    CONSTRAINT conta_bitrix_pestana_bloqueado_usuario_id_check CHECK ((usuario_id ~ '^[0-9]{1,18}$'::text))
+);
+
+
+--
+-- Name: TABLE conta_bitrix_pestana_bloqueado; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_bitrix_pestana_bloqueado IS 'BQ1 · Usuarios de Bitrix24 (portal y número de usuario, nunca su nombre ni su correo) que no ven nada de Sumied en la pestaña: la función contesta «No disponible» antes de leer nada de la cuenta.';
+
+
+--
+-- Name: conta_bitrix_pestana_bloqueo_ajuste; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_bitrix_pestana_bloqueo_ajuste (
+    clave text NOT NULL,
+    valor text NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_bitrix_pestana_bloqueo_ajuste_clave_check CHECK ((clave = 'aviso_para'::text))
+);
+
+
+--
+-- Name: TABLE conta_bitrix_pestana_bloqueo_ajuste; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_bitrix_pestana_bloqueo_ajuste IS 'BQ1 · Ajustes del bloqueo de la pestaña: «aviso_para», el correo al que se avisa de cada intento (como mucho uno por usuario cada 15 minutos).';
+
+
+--
+-- Name: conta_bitrix_pestana_bloqueo_intento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_bitrix_pestana_bloqueo_intento (
+    id bigint NOT NULL,
+    portal text NOT NULL,
+    usuario_id text NOT NULL,
+    ficha text,
+    paso text NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    aviso text DEFAULT 'no_toca'::text NOT NULL,
+    aviso_porque text,
+    CONSTRAINT conta_bitrix_pestana_bloqueo_intento_aviso_check CHECK ((aviso = ANY (ARRAY['no_toca'::text, 'sin_destino'::text, 'reservado'::text, 'enviado'::text, 'no_enviado'::text]))),
+    CONSTRAINT conta_bitrix_pestana_bloqueo_intento_ficha_check CHECK ((ficha ~ '^(empresa|contacto) [0-9]{1,18}$'::text)),
+    CONSTRAINT conta_bitrix_pestana_bloqueo_intento_paso_check CHECK ((paso ~ '^[a-z_]{1,40}$'::text)),
+    CONSTRAINT conta_bitrix_pestana_bloqueo_intento_usuario_id_check CHECK ((usuario_id ~ '^[0-9]{1,18}$'::text))
+);
+
+
+--
+-- Name: TABLE conta_bitrix_pestana_bloqueo_intento; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_bitrix_pestana_bloqueo_intento IS 'BQ1 · Cada vez que un usuario bloqueado de Bitrix24 abre la pestaña de Sumied o intenta algo desde ella: portal, número de usuario, ficha, qué paso, cuándo y qué pasó con el correo de aviso. Sin nombres ni correos.';
+
+
+--
+-- Name: conta_bitrix_pestana_bloqueo_intento_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_bitrix_pestana_bloqueo_intento ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.conta_bitrix_pestana_bloqueo_intento_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: conta_bitrix_pestana_cambio; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -147845,6 +147974,30 @@ ALTER TABLE ONLY public.conta_bitrix_pestana_aviso
 
 
 --
+-- Name: conta_bitrix_pestana_bloqueado conta_bitrix_pestana_bloqueado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_bitrix_pestana_bloqueado
+    ADD CONSTRAINT conta_bitrix_pestana_bloqueado_pkey PRIMARY KEY (portal, usuario_id);
+
+
+--
+-- Name: conta_bitrix_pestana_bloqueo_ajuste conta_bitrix_pestana_bloqueo_ajuste_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_bitrix_pestana_bloqueo_ajuste
+    ADD CONSTRAINT conta_bitrix_pestana_bloqueo_ajuste_pkey PRIMARY KEY (clave);
+
+
+--
+-- Name: conta_bitrix_pestana_bloqueo_intento conta_bitrix_pestana_bloqueo_intento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_bitrix_pestana_bloqueo_intento
+    ADD CONSTRAINT conta_bitrix_pestana_bloqueo_intento_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_bitrix_pestana_cambio conta_bitrix_pestana_cambio_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -154718,6 +154871,13 @@ CREATE INDEX conta_banco_cobro_recibo_mov_idx ON public.conta_banco_cobro_recibo
 --
 
 CREATE INDEX conta_banco_cobro_tarjeta_mov_idx ON public.conta_banco_cobro_tarjeta USING btree (movement_id);
+
+
+--
+-- Name: conta_bitrix_pestana_bloqueo_intento_quien; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_bitrix_pestana_bloqueo_intento_quien ON public.conta_bitrix_pestana_bloqueo_intento USING btree (portal, usuario_id, at DESC);
 
 
 --
@@ -178670,6 +178830,24 @@ CREATE POLICY conta_bitrix_pestana_aviso_leer ON public.conta_bitrix_pestana_avi
 
 
 --
+-- Name: conta_bitrix_pestana_bloqueado; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_bitrix_pestana_bloqueado ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_bitrix_pestana_bloqueo_ajuste; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_bitrix_pestana_bloqueo_ajuste ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_bitrix_pestana_bloqueo_intento; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_bitrix_pestana_bloqueo_intento ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: conta_bitrix_pestana_cambio; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -195824,6 +196002,22 @@ GRANT ALL ON FUNCTION public.conta_bitrix_pestana_bitrix(p_cambio uuid, p_result
 
 
 --
+-- Name: FUNCTION conta_bitrix_pestana_bloqueo(p_portal text, p_usuario text, p_paso text, p_ficha text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_bitrix_pestana_bloqueo(p_portal text, p_usuario text, p_paso text, p_ficha text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_bitrix_pestana_bloqueo(p_portal text, p_usuario text, p_paso text, p_ficha text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_bitrix_pestana_bloqueo_avisado(p_intento bigint, p_resultado text, p_porque text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_bitrix_pestana_bloqueo_avisado(p_intento bigint, p_resultado text, p_porque text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_bitrix_pestana_bloqueo_avisado(p_intento bigint, p_resultado text, p_porque text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_bitrix_pestana_campos(p_cambio uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -211050,6 +211244,36 @@ GRANT ALL ON TABLE public.conta_banco_lectura_completa TO service_role;
 
 GRANT ALL ON TABLE public.conta_bitrix_pestana_aviso TO service_role;
 GRANT SELECT ON TABLE public.conta_bitrix_pestana_aviso TO authenticated;
+
+
+--
+-- Name: TABLE conta_bitrix_pestana_bloqueado; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_bitrix_pestana_bloqueado TO service_role;
+
+
+--
+-- Name: TABLE conta_bitrix_pestana_bloqueo_ajuste; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_bitrix_pestana_bloqueo_ajuste TO service_role;
+
+
+--
+-- Name: TABLE conta_bitrix_pestana_bloqueo_intento; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_bitrix_pestana_bloqueo_intento TO service_role;
+
+
+--
+-- Name: SEQUENCE conta_bitrix_pestana_bloqueo_intento_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON SEQUENCE public.conta_bitrix_pestana_bloqueo_intento_id_seq TO anon;
+GRANT ALL ON SEQUENCE public.conta_bitrix_pestana_bloqueo_intento_id_seq TO authenticated;
+GRANT ALL ON SEQUENCE public.conta_bitrix_pestana_bloqueo_intento_id_seq TO service_role;
 
 
 --
