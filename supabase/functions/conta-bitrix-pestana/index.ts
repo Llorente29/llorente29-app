@@ -35,7 +35,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import {
-  direccionDeLaPagina, FRASES, HUECOS, leerLlegada, portalLimpio, portalPermitido, personaDeBitrix, porqueApp, porqueUsuario, puedeLlamar, TITULO_PESTANA, usuarioDeBitrix,
+  correoDelIntento, decidirBloqueo, direccionDeLaPagina, FRASES, HUECOS, leerLlegada, necesitaInterruptor, NO_DISPONIBLE, pasoDelIntento, portalLimpio, portalPermitido, personaDeBitrix, porqueApp, porqueUsuario, puedeLlamar, TITULO_PESTANA, usuarioDeBitrix,
   type TipoFicha,
 } from './puro.ts'
 import { camposDeSumied, ponerSeccionSumied, seccionEnEstePortal } from './seccion.ts'
@@ -59,7 +59,8 @@ const clientId = () => (Deno.env.get('BITRIX_PESTANA_CLIENT_ID') ?? '').trim()
 /** Una llamada a la API de Bitrix24 del portal, con el token del usuario. Solo a portales permitidos. */
 async function bitrix(portal: string, metodo: string, auth: string, cuerpo: Record<string, unknown> = {}): Promise<unknown> {
   // R18 · Todo pasa por la guarda: en un portal permitido, leer sí; escribir, solo con el interruptor y en la ficha de prueba.
-  const puede = puedeLlamar({ portal, metodo, cuerpo, actualizar: await actualizarBitrix(portal) })
+  // BQ1 · El interruptor se lee solo si la llamada escribe: comprobar quién mira no toca la base.
+  const puede = puedeLlamar({ portal, metodo, cuerpo, actualizar: necesitaInterruptor(metodo) ? await actualizarBitrix(portal) : false })
   if (!puede.ok) {
     if (puede.porque === 'portal no permitido') throw new Error('portal no permitido')
     console.warn(JSON.stringify({ r18: 'no_escribe', metodo, porque: puede.porque }))
@@ -137,6 +138,9 @@ async function quienMira(cuerpo: Record<string, unknown>, paraLeer = false): Pro
     return { ok: false, respuesta: json(200, { estado: 'no_es_sumied', frase: FRASES.no_es_sumied }) }
   }
   const persona = personaDeBitrix(yo)
+  // BQ1 (30/11) · Un usuario bloqueado en este portal no recibe nada: ni datos, ni el nombre de Sumied, ni por qué. Se
+  // mira nada más saber quién es y ANTES de leer nada de la base de la cuenta; el intento queda apuntado (sin nombre).
+  if (persona && await bloqueado(portal, persona.id, pasoDelIntento(cuerpo), tipo, id)) return { ok: false, respuesta: json(200, NO_DISPONIBLE) }
   const usuario = usuarioDeBitrix(yo)
   const porque = [porqueApp(app, clientId()), persona ? null : porqueUsuario(yo)].filter(Boolean)
   if (porque.length || !persona) {
@@ -146,6 +150,47 @@ async function quienMira(cuerpo: Record<string, unknown>, paraLeer = false): Pro
   }
   if (!usuario && !paraLeer) return { ok: false, respuesta: json(200, { estado: 'solo_lectura', frase: FRASES.solo_lectura }) }
   return { ok: true, auth, portal, tipo, id, correo: usuario?.correo ?? '', usuario: persona.id, nombre: persona.nombre }
+}
+
+/**
+ * BQ1 · ¿Está este usuario de Bitrix24 en la lista de bloqueados del portal (conta_bitrix_pestana_bloqueado)? Si lo
+ * está, la base apunta el intento (con la ficha y el paso) y, si toca (uno por usuario cada 15 minutos), sale el correo
+ * de aviso a la dirección del ajuste «aviso_para», con Resend, y su resultado queda en el intento. Si no se puede
+ * preguntar, se trata como bloqueado (puro.ts · decidirBloqueo).
+ */
+async function bloqueado(portal: string, usuario: string, paso: string, tipo: TipoFicha, id: string): Promise<boolean> {
+  const db = baseDeDatos()
+  const r: { data: unknown; error: unknown } | null = await Promise.resolve()
+    .then(() => db.rpc('conta_bitrix_pestana_bloqueo', { p_portal: portal, p_usuario: usuario, p_paso: paso, p_ficha: `${tipo} ${id}` }))
+    .then((x) => ({ data: x.data as unknown, error: x.error as unknown }), () => null)
+  const d = decidirBloqueo(r)
+  if (d.hacer === 'sigue') return false
+  let correo = 'no toca'
+  if (d.aviso) {
+    const c = correoDelIntento({ portal, usuario, cuando: cuandoEnMadrid(new Date()), tipo, id, paso })
+    const resend = Deno.env.get('RESEND_API_KEY')
+    let resultado: { correo: string; porque: string | null }
+    if (!resend) resultado = { correo: 'no_enviado', porque: 'falta la clave de Resend' }
+    else {
+      try {
+        const e = await fetch('https://api.resend.com/emails', {
+          method: 'POST', headers: { Authorization: `Bearer ${resend}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: `Sumied <${BUZON_FACTURAS}>`, to: [d.aviso.para], subject: c.asunto, html: c.html, text: c.texto }),
+          signal: AbortSignal.timeout(4000),
+        })
+        resultado = resultadoDelCorreo(e.status, await e.json().catch(() => null))
+      } catch (e) {
+        resultado = { correo: 'no_enviado', porque: `Resend no contesta (${e instanceof Error ? e.name : 'error'}).` }
+      }
+    }
+    correo = resultado.correo
+    await Promise.resolve()
+      .then(() => db.rpc('conta_bitrix_pestana_bloqueo_avisado', { p_intento: d.aviso!.intento, p_resultado: resultado.correo === 'enviado' ? 'enviado' : 'no_enviado', p_porque: resultado.porque }))
+      .catch(() => null)
+  }
+  // Sin datos personales: ni el número de usuario ni el nombre; solo qué pasó.
+  console.warn(JSON.stringify({ bq1: 'no_disponible', paso, porque: r && !r.error ? 'en la lista' : 'no se ha podido preguntar', correo }))
+  return true
 }
 
 const baseDeDatos = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })

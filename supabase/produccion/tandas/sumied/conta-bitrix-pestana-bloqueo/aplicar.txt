@@ -1,0 +1,14 @@
+# BQ1 · Dos usuarios del Bitrix24 de QBO no ven nada de Sumied en la pestaña (Julio, 30/11).
+# Rama conta/bitrix-pestana-bloqueo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1706  Solo añade: la lista de usuarios bloqueados por portal, los intentos, el ajuste del aviso y dos funciones
+#         solo del servidor: si quien mira está bloqueado (apunta el intento y dice si toca correo) y qué pasó con él.
+#   1707  Solo añade: las dos filas de la lista (el portal de QBO y los números de usuario 1 y 547; sin nombres).
+#   1708  Solo añade: a quién se avisa por correo de cada intento (el ajuste «aviso_para», el correo de Julio).
+#
+# Nada en el camino del pedido, ni de cobros ni de facturas. No cambia ningún permiso de lo que existe. El real lo
+# lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/bq1-pestana-bloqueo.sql
+supabase/migrations/20261130T1706_bq1_pestana_bloqueo.sql
+supabase/migrations/20261130T1707_bq1_pestana_bloqueo_datos.sql
+supabase/migrations/20261130T1708_bq1_pestana_bloqueo_aviso.sql

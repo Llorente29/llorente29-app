@@ -53,6 +53,8 @@
       .abrir { font-size: 14px; }
       .vacio { font-size: 14px; color: var(--suave); }
       .mensaje { margin: 48px auto; max-width: 520px; background: #fff; border-radius: 14px; padding: 24px; text-align: center; box-shadow: 0 1px 2px rgba(15,27,45,.06); }
+      /* BQ1 · Un usuario bloqueado: la pestaña vacía, solo «No disponible», en gris y al centro. */
+      .no-disponible { min-height: 100vh; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--suave); }
       .mensaje h1 { margin: 0 0 8px; font-size: 18px; }
       .mensaje p { margin: 0; color: var(--texto); }
       .esqueleto { background: linear-gradient(90deg, #E9EDF3 0%, #F3F5F9 50%, #E9EDF3 100%); background-size: 200% 100%; animation: brillo 1.2s infinite; border-radius: 14px; }
@@ -108,7 +110,8 @@
   </head>
   <body>
     <div class="marco" id="pestana" aria-live="polite">
-      <div class="cabeza"><span class="logo">Sumied</span><span class="cabeza-texto">Cuotas, recibos y facturas</span></div>
+      <!-- BQ1 · Mientras carga, sin logo ni nombre: a un usuario bloqueado no se le enseña ni eso (lo pinta bitrixPestana.ts). -->
+      <div class="cabeza"><div class="esqueleto" style="height: 20px; width: 160px"></div></div>
       <div class="cuerpo" aria-busy="true">
         <div class="esqueleto" style="height: 28px; width: 40%"></div>
         <div class="rejilla"><div class="esqueleto" style="height: 220px"></div><div class="esqueleto" style="height: 220px"></div></div>
