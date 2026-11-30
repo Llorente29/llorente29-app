@@ -42428,7 +42428,7 @@ CREATE FUNCTION public.conta_crm_guardar_clientes(p_account uuid, p_crm text, p_
     AS $_$
 declare c jsonb; f jsonb; v_p jsonb; v_claves text[]; v_ids text[]; v_clave_p text; v_tipo_p text; v_id_p text; v_partes uuid[]; v_party uuid; v_huella text; v_antes text;
         v_nif text; v_nif_crm text; v_motivo text; v_otro uuid; v_ext jsonb; v_juntados int := 0; v_nuevos int := 0; v_cambiados int := 0; v_iguales int := 0;
-        v_errores jsonb := '[]'::jsonb; v_otras jsonb; v_porque text; v_emisor uuid; v_es_bitrix boolean := p_crm = 'bitrix24';
+        v_errores jsonb := '[]'::jsonb; v_otras jsonb; v_nueva_fiscal boolean; v_nombre_fiscal jsonb; v_porque text; v_emisor uuid; v_es_bitrix boolean := p_crm = 'bitrix24';
 begin
   if not exists (select 1 from public.accounts where id = p_account) then raise exception 'La cuenta no existe.' using errcode = 'P0002'; end if;
   if coalesce(p_crm, '') !~ '^[a-z0-9_]+$' then raise exception 'Falta el CRM.' using errcode = '22023'; end if;
@@ -42507,15 +42507,19 @@ begin
         continue;
       end if;
       -- G01c · Un identificador fiscal extranjero (el RIF de Venezuela): su tipo y su país. Lo demás, como estaba.
-      insert into public.customer_fiscal (party_id, account_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province, tax_id_type, country_code)
-      values (v_party, p_account, nullif(trim(v_p->>'nombre'), ''), nullif(v_p->>'calle', ''), nullif(v_p->>'cp', ''), nullif(v_p->>'poblacion', ''), nullif(v_p->>'provincia', ''),
-              v_ext->>'tipo', coalesce(v_ext->>'pais', 'ES'))
-      on conflict (party_id) do update set legal_name = coalesce(excluded.legal_name, customer_fiscal.legal_name),
-        fiscal_street = excluded.fiscal_street, fiscal_postal_code = excluded.fiscal_postal_code, fiscal_city = excluded.fiscal_city,
-        fiscal_province = excluded.fiscal_province,
+      -- R23f · El nombre fiscal, sin el administrador (entre paréntesis) ni «SOLO LABORAL»: eso va a la nota interna.
+      v_nombre_fiscal := public.conta_nombre_fiscal_partir(v_p->>'nombre');
+      insert into public.customer_fiscal (party_id, account_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province, tax_id_type, country_code, notes)
+      values (v_party, p_account, v_nombre_fiscal->>'nombre', nullif(v_p->>'calle', ''), nullif(v_p->>'cp', ''), nullif(v_p->>'poblacion', ''), nullif(v_p->>'provincia', ''),
+              v_ext->>'tipo', coalesce(v_ext->>'pais', 'ES'), v_nombre_fiscal->>'nota')
+      -- R23f (Julio, 30/11) · La ficha de Sumied es la dueña de sus datos fiscales: a una que ya existe, la lectura del CRM
+      -- no le pisa ni el nombre fiscal ni la dirección. Solo la ficha nueva los toma del CRM (la dirección, abajo).
+      on conflict (party_id) do update set
         tax_id_type = case when v_ext is not null then excluded.tax_id_type else customer_fiscal.tax_id_type end,
         country_code = case when v_ext is not null then excluded.country_code else customer_fiscal.country_code end,
-        updated_at = now();
+        updated_at = now()
+      returning (xmax = 0) into v_nueva_fiscal;
+      if v_nueva_fiscal then perform public._conta_cliente_direccion(v_party, v_p); end if;
       -- Las otras fichas del cliente, para la ficha («Lo que dice tu CRM»).
       select coalesce(jsonb_agg(jsonb_build_object('idExterno', coalesce(nullif(x->>'idExterno', ''), x->>'bitrixId'), 'tipoFicha', coalesce(nullif(x->>'tipoFicha', ''), 'empresa'),
                'nombre', x->>'nombre', 'situacion', x->'situacion', 'situacionTexto', x->'situacionTexto')), '[]'::jsonb)
@@ -42557,7 +42561,7 @@ end $_$;
 -- Name: FUNCTION conta_crm_guardar_clientes(p_account uuid, p_crm text, p_clientes jsonb); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_crm_guardar_clientes(p_account uuid, p_crm text, p_clientes jsonb) IS 'G01c · Guarda los clientes leídos de un CRM (cada uno con sus fichas: empresas y contactos), con la unión por NIF si está aplicada y el identificador fiscal extranjero. Solo el servidor.';
+COMMENT ON FUNCTION public.conta_crm_guardar_clientes(p_account uuid, p_crm text, p_clientes jsonb) IS 'G01c · R23f (el nombre fiscal y la dirección solo en la ficha nueva, cada parte en su campo; a la que existe no los pisa) · Guarda los clientes leídos de un CRM (cada uno con sus fichas: empresas y contactos), con la unión por NIF si está aplicada y el identificador fiscal extranjero. Solo el servidor.';
 
 
 --
