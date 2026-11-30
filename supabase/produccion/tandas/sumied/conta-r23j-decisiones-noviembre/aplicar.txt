@@ -1,0 +1,13 @@
+# R23j · Las decisiones de QBO del 30/11 sobre las facturas de noviembre, en lo que es solo de Sumied. Rama
+# conta/r23j-decisiones-noviembre. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1910  Update e insert sobre lo que existe (autorizo): el código de Cegid de 5 fichas que se facturan y no lo tenían
+#         (749, 800, 821, 826 y 508, con «Atar al N») y 5 clientes de GoCardless a la ficha que se factura (439 → 749,
+#         750 → 780, 905 → 800, 614 → 821, 1265 → 508), como «Es esta»: su decisión, el enlace por una persona, los dos
+#         enlaces de antes y sus mandatos. Con su guarda (mismo NIF que Cegid; cada uno como se midió el 30/11; nadie lo
+#         ha decidido a mano): si no, PARA. Lo de antes, en conta_gc_enlace.antes.
+#
+# NO cambia el cliente de las líneas mandadas (siguen en Cegid, sin retirar): eso va por Cegid. No toca líneas, cobros ni
+# facturas: la relación del mes no cambia. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23j-decisiones-noviembre.sql
+supabase/migrations/20261130T1910_r23j_decisiones_qbo_noviembre.sql
