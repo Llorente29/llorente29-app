@@ -2,7 +2,8 @@
 --
 -- Vuelta atrás de 20261130T0745_r23g_emitir_series: conta_qbo_emitir como la dejó el R23e, desde su respaldo; fuera el cron, el
 -- trabajo de emitir, Contasimple, la numeración nueva, el PDF con lo guardado y los disparadores de «ya emitida». Las facturas ya
--- emitidas no se tocan, ni lo guardado de su PDF (la columna pdf_datos se queda), ni lo leído de Cegid (la tabla se queda).
+-- emitidas no se tocan. Se quitan también lo leído de Cegid (conta_cegid_serie_leida: se vuelve a leer) y lo guardado del PDF
+-- (pdf_datos): la vuelta atrás deja la base como estaba. Si ya se hubiera emitido algo con el R23g, sus PDF ya hechos se quedan.
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
@@ -28,3 +29,5 @@ drop function if exists public._conta_qbo_contasimple_cobros(uuid, text);
 drop function if exists public._conta_qbo_numeracion_ok(uuid, text, int);
 drop function if exists public._conta_qbo_ultimo_cegid(uuid, int, text);
 drop function if exists public._conta_qbo_mes_palabras(date);
+drop table if exists public.conta_cegid_serie_leida;
+alter table public.conta_factura_sumied_emitida drop column if exists pdf_datos;
