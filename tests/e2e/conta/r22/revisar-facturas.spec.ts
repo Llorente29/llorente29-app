@@ -26,6 +26,9 @@
 // iguales»; en la segunda, «Añadir un texto» propone el nombre limpio, se guarda, sale en la factura detrás del mes y
 // el aviso se va; «Cambiar» y vaciarlo lo quita. El PDF se baja con la factura así.
 //
+// R23k · «Cambiar el cliente» de una factura (con la frase de confirmación) y «Repartir entre dos clientes» una línea
+// (propone la mitad, dice lo que se queda y lo que se va), a 1366 y a 1920. Lo de Cegid se simula: nada sale a Cegid.
+//
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE se simula (como en
 // ../r21/facturar-mes.spec.ts), con datos inventados (T11). Nada se escribe: ni en Sumied ni en Cegid.
 
@@ -120,6 +123,20 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
     const b = (r.request().postDataJSON() ?? {}) as Fila
     pedidas.push(b)
     if (b.accion === 'banco_leer') return objeto(r, { ok: true, cobros: [], facturados: {}, frase: 'Leído.' })
+    // R23k · «Cambiar el cliente» y «Repartir entre dos clientes»: lo que haría conta-cegid-mandar, en lo leído.
+    if (b.accion === 'cambiar_cliente') {
+      let n = 0
+      for (const x of mandadas) if (x.cliente === Number(b.de)) { x.cliente = Number(b.a); x.incidencia += 100; n++ }
+      return objeto(r, { ok: true, hechas: n, frase: `Hecho: la factura (${n} líneas) es ahora del cliente ${b.a}; en Cegid se quitó la del cliente de antes y se mandó la del nuevo. Vuelve a mirarla.` })
+    }
+    if (b.accion === 'repartir') {
+      const x = mandadas.find((m) => m.gc_cobro_id === b.clave)!
+      const otra = Number(b.cent) / 100
+      mandadas.push({ ...x, gc_cobro_id: `${x.gc_cobro_id}:reparto`, cliente: Number(b.a), incidencia: 900, total: otra, base: Math.round((otra / 1.21) * 100) / 100 })
+      x.total = Math.round((x.total - otra) * 100) / 100; x.base = Math.round((x.total / 1.21) * 100) / 100
+      const eur = (n: number) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
+      return objeto(r, { ok: true, frase: `Repartido: ${eur(x.total)} € se quedan en la factura del cliente ${x.cliente} y ${eur(otra)} € van a la del cliente ${b.a}. Vuelve a mirar las dos.` })
+    }
     return objeto(r, { ok: false, error: 'La prueba no simula esto.' })
   })
   await page.route(/\/rest\/v1\/conta_factura_pendiente\?/, (r) => json(r, []))
@@ -805,6 +822,68 @@ for (const ancho of [1366, 1920]) {
     // Nada se emite ni va a Cegid.
     expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
     expect(llamadas.map((x) => x.que)).toEqual(['guardar', 'deshacer'])
+    expect(errores).toEqual([])
+  })
+}
+
+for (const ancho of [1366, 1920]) {
+  test(`R23k · «Cambiar el cliente» y «Repartir entre dos clientes» a ${ancho}`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: ancho, height: ancho === 1366 ? 768 : 1080 })
+    const errores: string[] = []
+    page.on('pageerror', (e) => errores.push(e.message))
+    const s = await entrarComo(page, CUENTA_A.email)
+    const Q = await empresa(s)
+    const { pedidas } = await simular(page, Q)
+    await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+    await page.getByRole('button', { name: 'Revisar las 4 facturas' }).click()
+    await expect(page.locator('[data-prueba="numero"]')).toHaveText('4')
+
+    // «Cambiar el cliente»: la de Reformas (104, 242,00 €) es de Talleres (102).
+    await page.locator('.r22-buscar').fill('Reformas')
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="cliente"]')).toHaveText('Reformas de Prueba, S.L.')
+    await page.locator('[data-prueba="cambiar-cliente"]').click()
+    const caja = page.locator('[data-prueba="caja-cambiar-cliente"]')
+    await expect(caja.getByRole('heading', { name: 'Cambiar el cliente' })).toBeVisible()
+    await expect(caja.locator('[data-prueba="si-cambiar"]')).toBeDisabled()
+    await caja.locator('[data-prueba="buscar-cliente"]').fill('talleres')
+    await expect(caja.locator('[data-prueba="opcion-cliente"]')).toHaveCount(1)
+    await caja.locator('[data-prueba="opcion-cliente"]').click()
+    await expect(caja.locator('[data-prueba="frase-confirmar-cambio"]')).toHaveText(
+      'Vas a pasar esta factura de Reformas de Prueba, S.L. a Talleres de Prueba, S.L.: se quita de Cegid la de Reformas de Prueba, S.L. y se manda a Cegid la de Talleres de Prueba, S.L. ¿Cambiar?')
+    await foto(page, `cambiar-cliente-${ancho}`, false)
+    await caja.locator('[data-prueba="si-cambiar"]').click()
+    await expect(caja).toHaveCount(0)
+    await expect(page.locator('[data-prueba="frase-cambio"]')).toContainText('es ahora del cliente 102')
+    expect(pedidas).toContainEqual(expect.objectContaining({ accion: 'cambiar_cliente', mes: MES, serie: '1', de: 104, a: 102 }))
+    await page.locator('.r22-buscar').fill('')
+    await expect(page.locator('[data-prueba="numero"]')).toHaveText('3')
+
+    // «Repartir entre dos clientes»: el cobro de 145,20 € del 103, la mitad para el 101.
+    await page.locator('.r22-buscar').fill('Cliente Nuevo')
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="cliente"]')).toHaveText('Cliente Nuevo de Prueba, S.L.')
+    await page.locator('[data-prueba="revisor"] [data-prueba="corregir"]').first().click()
+    await page.locator('[data-prueba="repartir"]').click()
+    const rep = page.locator('[data-prueba="caja-repartir"]')
+    await expect(rep.locator('[data-prueba="importe-repartir"]')).toHaveValue('72,60')
+    await rep.locator('[data-prueba="buscar-cliente"]').fill('101')
+    await rep.locator('[data-prueba="opcion-cliente"]').click()
+    await expect(rep.locator('[data-prueba="como-queda-reparto"]')).toContainText('Se quedan 72,60 € en la factura de Cliente Nuevo de Prueba, S.L. y van 72,60 € a la de Construcciones Ficticias, S.A.')
+    await rep.locator('[data-prueba="importe-repartir"]').fill('70,04')
+    await expect(rep.locator('[data-prueba="falta-repartir"]')).toContainText('no sale al céntimo')
+    await expect(rep.locator('[data-prueba="si-repartir"]')).toBeDisabled()
+    await rep.locator('[data-prueba="importe-repartir"]').fill('72,60')
+    await foto(page, `repartir-${ancho}`, false)
+    await rep.locator('[data-prueba="si-repartir"]').click()
+    await expect(rep).toHaveCount(0)
+    await expect(page.locator('[data-prueba="frase-correccion"]')).toContainText('Repartido')
+    expect(pedidas).toContainEqual(expect.objectContaining({ accion: 'repartir', mes: MES, clave: 'PM4', a: 101, cent: 7260 }))
+    await page.locator('.r22-buscar').fill('Construcciones')
+    await expect(page.locator('[data-prueba="revisor"] [data-prueba="parte-repartida"]')).toHaveText('Parte de un cobro repartido con otro cliente')
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="total-factura"]')).toHaveText('193,60 €')
+    await foto(page, `parte-repartida-${ancho}`, false)
     expect(errores).toEqual([])
   })
 }

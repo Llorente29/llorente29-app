@@ -17,7 +17,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { atarFichaCegid, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid } from '@/modules/conta/services/cegidService'
+import { atarFichaCegid, cambiarClienteCegid, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid, repartirCobroCegid } from '@/modules/conta/services/cegidService'
 import { leerGocardless } from '@/modules/conta/services/gestoriaService'
 import { cuotasSinHasta, planMandar, proponerAtado, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { cuadreVias, esCobroDeCliente, planCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
@@ -290,6 +290,9 @@ export function FacturarMesPage() {
         alCorregir={async (f, linea, c) => { const dicho = await guardarCorreccion(empresa.id, mes, f.serie, f.cliente.codigo, linea, c); cr.recargar(); return dicho }}
         alDeshacer={async (f, linea, tipo) => { const dicho = await deshacerCorreccion(empresa.id, mes, f.serie, f.cliente.codigo, linea, tipo); cr.recargar(); return dicho }}
         trabajadores={trabajadores}
+        clientes={cg.datos.clientes.map((c) => ({ codigo: c.codigo, nombre: c.nombre }))}
+        alCambiarCliente={async (f, a) => { const dicho = await cambiarClienteCegid(empresa.id, mes, f.serie, f.cliente.codigo, a); md.recargar(); cr.recargar(); sp.recargar(); rv.recargar(); vbL.recargar(); return dicho }}
+        alRepartir={async (_f, linea, a, cent) => { const dicho = await repartirCobroCegid(empresa.id, mes, linea, a, cent); md.recargar(); rv.recargar(); vbL.recargar(); return dicho }}
         correccionesMes={{ este: contarCorrecciones(cr.datos, sp.datos), antes: crAntes.datos?.n ?? null }}
         alTodoCorrecto={async () => {
           // El mismo visto bueno del paso 4 (conta_factura_visto_bueno), con el total y las facturas del paso 4.
