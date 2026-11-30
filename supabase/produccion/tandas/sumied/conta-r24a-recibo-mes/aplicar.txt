@@ -1,0 +1,10 @@
+# R24 · paso 1 · El recibo del mes, con un solo estado (Julio, 29/11). Rama conta/r24a-recibo-mes. Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar.
+#
+#   0733  Añade conta_recibo_control (un recibo por cliente, emisor y mes: previsto → mandado → cobrado | devuelto →
+#         reclamado → pagado | incobrable), su historial y conta_recibos_control_igualar (lo rehace desde GoCardless y el
+#         banco), y rellena noviembre y diciembre. Solo escribe en sus tablas nuevas.
+#
+# Nada en el camino del pedido, ni de cobros ni de facturas. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r24a-recibo-mes.sql
+supabase/migrations/20261129T0733_r24_recibo_mes.sql
