@@ -122,6 +122,25 @@ describe('de lo leído a la carga de «Traer»', () => {
     expect(c.ficheros.find((f) => f.tipo === 'diario')).toMatchObject({ estado: 'mira', avisos: expect.arrayContaining(mal.frases) })
     expect(filasPaso1(c, 'nueva').find((f) => f.tipo === 'diario')?.nota).toBe('1 mes no da lo mismo que ERP10')
   })
+  it('X14o · una línea sin cuenta y a 0 no es traída ni una cuenta que falta; con importe, se dice que no se puede traer', () => {
+    // Mayo de 2026, como el de QBO: ERP10 cuenta 2 líneas y da 3 (una sin cuenta y a 0).
+    const conCero: ApunteT = { ...ap(20260515, 1, 2), documento: 1 }
+    conCero.lineas.splice(1, 0, { cuenta: '', concepto: '', debe: 0, haber: 0 })
+    const resumen: ResumenT[] = [{ ejercicio: 2026, mes: 5, tipo: 1, nombre: 'Por factura', lineas: 2 }]
+    expect(contraElResumen([conCero], resumen, ['2026-05'])).toMatchObject({ cuadra: true, frases: [], lineasErp10: 2, lineasTraidas: 2 })
+    const subs = [sub('57200001', 'BANCO'), sub('62900000', 'GASTO')]
+    const c = leerCarga([], leidoDeLaConexion({ ejercicio: '2026', subcuentas: subs, apuntes: [conCero], facturas: [], resumen, mesesLeidos: ['2026-05'] }))
+    expect(c.ficheros.find((f) => f.tipo === 'diario')?.avisos).toEqual(['El asiento 1 del 15/05/2026 trae una línea sin cuenta y a 0 en el debe y en el haber (la 2.ª): no lleva nada y no entra.'])
+    expect(c.comprobado.fueraDelPlan).toEqual([])
+    // No se manda a crear una cuenta vacía; la línea va a la base tal cual, que la deja fuera y lo dice.
+    const d = paraLaBase(c)
+    expect(d.cuentas.map((x) => x.codigo)).toEqual(['57200001', '62900000'])
+    expect(d.asientos[0].apuntes.map((x) => x.cuenta)).toEqual(['62900000', '', '57200001'])
+    // Con importe: se dice, y la base para (prueba de staging del X14o).
+    const conImporte: ApunteT = { ...conCero, lineas: conCero.lineas.map((l, i) => (i === 1 ? { ...l, debe: 700 } : i === 2 ? { ...l, haber: 800 } : l)) }
+    const c2 = leerCarga([], leidoDeLaConexion({ ejercicio: '2026', subcuentas: subs, apuntes: [conImporte], facturas: [], resumen, mesesLeidos: ['2026-05'] }))
+    expect(c2.ficheros.find((f) => f.tipo === 'diario')?.avisos).toContain('El asiento 1 del 15/05/2026 trae una línea sin cuenta (la 2.ª, con 7,00 al debe y 0,00 al haber): sin su cuenta no se puede traer, y Sumied no se la inventa.')
+  })
   it('X14n · un mes que no da lo mismo dice lo que se ve en lo leído: asientos sin líneas y asientos dados dos veces', () => {
     // Julio de 2026: el 2662 del 01/07 sin líneas (como el de QBO) y el 2664 dado dos veces por ERP10 al leerlo por páginas.
     const sinLineas: ApunteT = { ...ap(20260701, 1, 0), documento: 2662 }

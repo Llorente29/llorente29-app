@@ -212,18 +212,24 @@ export interface ContraElResumen {
  * 1.743 líneas en los dos, repartidas de otra forma), así que el reparto por tipo no es una diferencia: va solo como
  * detalle en la frase de un mes cuyo total no cuadra. La prueba de verdad sigue siendo el sumas y saldos, cuenta a cuenta.
  */
+/** X14o · Una línea de ERP10 sin cuenta y a 0 en el debe y en el haber: no lleva nada y no entra (nunca se inventa la cuenta). */
+export const lineaSinCuentaACero = (l: { cuenta: string; debe: number; haber: number }) => !l.cuenta.trim() && l.debe === 0 && l.haber === 0
+
 export function contraElResumen(apuntes: readonly ApunteT[], resumen: readonly ResumenT[], meses: readonly string[]): ContraElResumen {
   const clave = (mes: string, tipo: number | null) => `${mes}|${tipo ?? '—'}`
   const leido = new Map<string, number>(), deErp = new Map<string, number>(), nombres = new Map<string, string>()
   const enMes = new Set(meses)
   // X14n · Lo que se ve en lo leído y puede explicar un mes que no da lo mismo: asientos sin líneas y asientos que ERP10 ha
   // dado dos veces al leerlo por páginas (mismo asiento y mismo día). Solo se dice: no se quita ni se añade nada.
-  const sinLineas = new Map<string, string[]>(), vistos = new Set<string>(), repetidos = new Map<string, string[]>()
+  const sinLineas = new Map<string, string[]>(), vistos = new Set<string>(), repetidos = new Map<string, string[]>(), sinCuenta = new Map<string, number>()
   const nombreAsiento = (a: ApunteT) => `${a.documento} del ${fechaDeGente(iso(a.fecha) ?? '')}`
   for (const a of apuntes) {
     const m = iso(a.fecha)?.slice(0, 7)
     if (!m || !enMes.has(m)) continue
-    leido.set(clave(m, a.tipo), (leido.get(clave(m, a.tipo)) ?? 0) + a.lineas.length)
+    // X14o · Una línea sin cuenta y a 0 no entra en Sumied (no lleva nada y no hay cuenta a la que apuntarla): no es traída.
+    const entran = a.lineas.filter((l) => !lineaSinCuentaACero(l))
+    if (entran.length < a.lineas.length) sinCuenta.set(m, (sinCuenta.get(m) ?? 0) + a.lineas.length - entran.length)
+    leido.set(clave(m, a.tipo), (leido.get(clave(m, a.tipo)) ?? 0) + entran.length)
     if (!a.lineas.length) sinLineas.set(m, [...(sinLineas.get(m) ?? []), nombreAsiento(a)])
     const k = `${a.serie}/${a.documento}/${a.fecha}`
     if (vistos.has(k)) repetidos.set(m, [...(repetidos.get(m) ?? []), nombreAsiento(a)])
@@ -252,6 +258,7 @@ export function contraElResumen(apuntes: readonly ApunteT[], resumen: readonly R
     const visto = [
       ...(sin.length ? [`${cuantos(sin.length, 'asiento viene', 'asientos vienen')} de ERP10 sin ninguna línea (${lista(sin)})`] : []),
       ...(rep.length ? [`ERP10 ha dado ${cuantos(rep.length, 'asiento', 'asientos')} dos veces al leerlo (${lista(rep)})`] : []),
+      ...(sinCuenta.get(m) ? [`${cuantos(sinCuenta.get(m) ?? 0, 'línea viene', 'líneas vienen')} sin cuenta y a 0, que no entran y no se cuentan aquí`] : []),
     ]
     if (e !== t) frases.push(`En ${mesDeGente(m)} lo traído no da lo mismo que el resumen de ERP10: ERP10 cuenta ${cuantos(e, 'línea', 'líneas')} y se han traído ${n(t)}.${visto.length ? ` En ese mes, ${visto.join(', y ')}.` : ''}${detalle.length ? ` Por tipo (solo de detalle: los tipos de ERP10 no son los mismos códigos), ${detalle.join('; ')}.` : ''}`)
   }

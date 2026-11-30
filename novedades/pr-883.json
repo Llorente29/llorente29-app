@@ -1,0 +1,20 @@
+[
+ {
+  "id": "883-1",
+  "pr": 883,
+  "fecha": "2026-11-30T05:16:28Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "Antes de retirar de Cegid se comprueban todas las facturas. Si alguna falla, no se retira nada y se dice cuál y por qué.",
+  "ruta": null
+ },
+ {
+  "id": "883-2",
+  "pr": 883,
+  "fecha": "2026-11-30T05:16:28Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "Las facturas cuadran con lo cobrado aunque una línea se mandara a Cegid y se deshiciera antes, y su nota dice el mes del servicio.",
+  "ruta": null
+ }
+]

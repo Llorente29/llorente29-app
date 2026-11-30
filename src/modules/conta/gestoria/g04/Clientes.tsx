@@ -43,6 +43,11 @@ export interface PropsClientes {
   decisiones?: { boton: ReactNode; resultado: ReactNode }
   /** R19 · «Bajar la copia de GoCardless», al lado de «Exportar». Sin ella, no sale. */
   copiaGc?: ReactNode
+  /**
+   * R19 · «Leer ahora» de GoCardless, junto a «GoCardless cobrará en …» y la hora de la última lectura: lee ya las
+   * empresas que se ven (lo mismo que Ajustes › Cobros). Devuelve lo que dice cada lectura; si falla, lanza. Sin él, no sale.
+   */
+  leerGc?: () => Promise<string>
 }
 
 const FILTROS: { id: Filtro; texto: string }[] = [
@@ -57,6 +62,13 @@ const iniciales = (nombre: string) => {
 export function Clientes(p: PropsClientes) {
   const { modelo: m } = p
   const [grupo, setGrupo] = useState<Grupo>('se_cobra')
+  // R19 · «Leer ahora»: lo que está pasando y lo que ha dicho (regla 8).
+  const [lectura, setLectura] = useState<{ tono: 'leyendo' | 'bien' | 'mal'; texto: string } | null>(null)
+  const leerAhora = async () => {
+    if (!p.leerGc || lectura?.tono === 'leyendo') return
+    setLectura({ tono: 'leyendo', texto: 'Leyendo GoCardless…' })
+    try { setLectura({ tono: 'bien', texto: await p.leerGc() }) } catch (e) { setLectura({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
+  }
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [busqueda, setBusqueda] = useState('')
   const [abierta, setAbierta] = useState<string | null>(null)
@@ -113,7 +125,10 @@ export function Clientes(p: PropsClientes) {
       <div ref={cifrasRef} />
       <section aria-labelledby="g4-proximo" className="g4-banda" data-cifra="gocardless">
         <div className="g4-banda-textos">
-          <div className="g4-banda-ante">GoCardless cobrará en {nombreDelMes(cu.mes)} <span className="g4-fuente">· según GoCardless{m.cifras.leidoAt ? `, leído el ${horaDeLectura(m.cifras.leidoAt)}` : ''}</span></div>
+          <div className="g4-banda-ante">GoCardless cobrará en {nombreDelMes(cu.mes)} <span className="g4-fuente">· según GoCardless{m.cifras.leidoAt ? `, leído el ${horaDeLectura(m.cifras.leidoAt)}` : ''}</span>
+            {p.leerGc && <> · <button type="button" className="g4-enlace g4-enlace-linea" data-prueba="leer-gc" disabled={lectura?.tono === 'leyendo'} onClick={() => void leerAhora()}>
+              {lectura?.tono === 'leyendo' ? 'Leyendo…' : 'Leer ahora'}</button></>}</div>
+          {lectura && lectura.tono !== 'leyendo' && <p className="g4-hecho" data-prueba="leer-gc-frase" data-ok={lectura.tono === 'bien' ? '' : undefined} role={lectura.tono === 'bien' ? 'status' : 'alert'}>{lectura.texto}</p>}
           <h2 id="g4-proximo" className="g4-banda-cifra">
             <button type="button" className="g4-cifra-boton" onClick={() => setLista({ lista: cu.gocardless.lista, fuente: 'Según GoCardless' })}>{euros(cu.gocardless.lista.totalCent)}</button>
             {' · '}{miles(cu.gocardless.cobros)} {cu.gocardless.cobros === 1 ? 'cobro' : 'cobros'}

@@ -1,0 +1,3 @@
+# X14o · Una línea de ERP10 sin cuenta: la 0515 y su prueba en ROLLBACK.
+supabase/migrations/20261130T0515_x14o_linea_sin_cuenta.sql
+supabase/staging/sql/20261130_x14o_linea_sin_cuenta_prueba.sql
