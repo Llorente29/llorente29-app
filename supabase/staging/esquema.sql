@@ -4911,6 +4911,53 @@ end $$;
 
 
 --
+-- Name: _conta_ciudad_proponer(uuid, uuid, text, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_ciudad_proponer(p_account uuid, p_party uuid, p_cp text, p_otra jsonb, p_duda text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $_$
+declare v public.conta_provincia_cp; v_c text; v_n int; v_grupos int;
+begin
+  if coalesce(p_cp, '') !~ '^\d{5}$' then return null; end if;   -- sin código postal no se propone nada: no se inventa
+  select * into v from public.conta_provincia_cp where prefijo = left(p_cp, 2);
+  -- 1. Otra dirección de la misma ficha del CRM, con el mismo código postal, que sí trae la ciudad.
+  if nullif(btrim(p_otra->>'ciudad'), '') is not null then
+    return jsonb_build_object('ciudad', btrim(p_otra->>'ciudad'), 'provincia', coalesce(nullif(btrim(p_otra->>'provincia'), ''), v.provincia),
+      'porque', format('En «%s» de tu CRM, con el mismo código postal, pone %s', coalesce(nullif(p_otra->>'de', ''), 'otra dirección'), btrim(p_otra->>'ciudad')));
+  end if;
+  -- (Julio, 30/11: la ciudad por el código postal, de una tabla oficial —INE o Correos— y no de una regla escrita a
+  -- mano; llega en el PR siguiente. Hasta entonces, solo lo que dice el propio CRM y los otros clientes.)
+  -- 2. Lo que dice la dirección del CRM, aunque no esté en su sitio («…, GETAFE. CP 28904»).
+  if nullif(btrim(p_duda), '') is not null then
+    return jsonb_build_object('ciudad', btrim(p_duda), 'provincia', v.provincia, 'porque', format('En la dirección de tu CRM pone «%s»', btrim(p_duda)));
+  end if;
+  -- 3. Otros clientes de la cuenta con ese código postal, si todos dicen la misma ciudad.
+  select count(distinct public._conta_sin_tildes(f.fiscal_city)) into v_grupos from public.customer_fiscal f
+   where f.account_id = p_account and f.party_id <> p_party and f.fiscal_postal_code = p_cp and nullif(btrim(f.fiscal_city), '') is not null;
+  if v_grupos = 1 then
+    select f.fiscal_city into v_c from public.customer_fiscal f
+     where f.account_id = p_account and f.party_id <> p_party and f.fiscal_postal_code = p_cp and nullif(btrim(f.fiscal_city), '') is not null
+     group by f.fiscal_city order by count(*) desc, f.fiscal_city limit 1;
+    select count(*) into v_n from public.customer_fiscal f
+     where f.account_id = p_account and f.party_id <> p_party and f.fiscal_postal_code = p_cp and nullif(btrim(f.fiscal_city), '') is not null;
+    return jsonb_build_object('ciudad', v_c, 'provincia', v.provincia,
+      'porque', format('%s con el código postal %s %s de %s', case when v_n = 1 then 'Otro cliente' else format('Otros %s clientes', v_n) end, p_cp,
+                       case when v_n = 1 then 'es' else 'son' end, v_c));
+  end if;
+  return null;
+end $_$;
+
+
+--
+-- Name: FUNCTION _conta_ciudad_proponer(p_account uuid, p_party uuid, p_cp text, p_otra jsonb, p_duda text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_ciudad_proponer(p_account uuid, p_party uuid, p_cp text, p_otra jsonb, p_duda text) IS 'R23f · La ciudad que se propone (no se factura con ella) cuando el CRM no la trae: otra dirección del CRM con el mismo código postal, la capital, el texto con dudas u otros clientes con ese código postal. Sin código postal, ninguna.';
+
+
+--
 -- Name: _conta_clave_marca(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4920,6 +4967,55 @@ CREATE FUNCTION public._conta_clave_marca(p_texto text) RETURNS text
     AS $_$
   select nullif(regexp_replace(regexp_replace(lower(public.unaccent(replace(replace(coalesce(p_texto, ''), '´', ''''), '’', ''''))), '[^a-z0-9]+', '', 'g'), 's$', ''), '')
 $_$;
+
+
+--
+-- Name: _conta_cliente_direccion(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cliente_direccion(p_party uuid, p_ficha jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare d jsonb := public._conta_direccion_de_ficha(p_ficha);
+begin
+  update public.customer_fiscal set fiscal_street = d->>'calle', fiscal_postal_code = d->>'cp', fiscal_city = d->>'ciudad', fiscal_province = d->>'provincia'
+   where party_id = p_party;
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_cliente_direccion(p_party uuid, p_ficha jsonb); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_cliente_direccion(p_party uuid, p_ficha jsonb) IS 'R23f · La dirección de una ficha NUEVA que llega del CRM, cada parte en su campo. La usa conta_crm_guardar_clientes solo al crearla. Solo el servidor.';
+
+
+--
+-- Name: _conta_cliente_propuesta(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cliente_propuesta(p_party uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare r public.customer_fiscal; v_crm jsonb; v_otra jsonb;
+begin
+  select * into r from public.customer_fiscal where party_id = p_party;
+  if not found or nullif(btrim(r.fiscal_city), '') is not null or coalesce(r.fiscal_postal_code, '') !~ '^\d{5}$' then return null; end if;
+  select g.ficha into v_crm from public.conta_gestoria_cliente g where g.party_id = p_party;
+  v_otra := case when v_crm->'ciudadDeOtra'->>'cp' = r.fiscal_postal_code then v_crm->'ciudadDeOtra' end;
+  return public._conta_ciudad_proponer(r.account_id, p_party, r.fiscal_postal_code, v_otra,
+    coalesce((public.conta_direccion_partir(r.fiscal_street, r.fiscal_postal_code))->>'ciudad_dudosa',
+             (public.conta_direccion_partir(v_crm->>'calle', r.fiscal_postal_code))->>'ciudad_dudosa'));
+end $_$;
+
+
+--
+-- Name: FUNCTION _conta_cliente_propuesta(p_party uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_cliente_propuesta(p_party uuid) IS 'R23f · La ciudad que Sumied propone para un cliente sin ciudad (no se guarda; no vale para facturar). Solo el servidor.';
 
 
 --
@@ -6156,6 +6252,37 @@ $_$;
 
 
 --
+-- Name: _conta_direccion_de_ficha(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_direccion_de_ficha(p_ficha jsonb) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $$
+declare v_calle text := nullif(btrim(p_ficha->>'calle'), ''); v_cp text := nullif(btrim(p_ficha->>'cp'), '');
+        v_ciudad text := nullif(btrim(p_ficha->>'poblacion'), ''); v_prov text := nullif(btrim(p_ficha->>'provincia'), ''); v_p jsonb;
+begin
+  if v_ciudad is null and v_calle is not null then
+    -- Un campo de dirección de texto (la «Dirección Fiscal» de QBO): se parte cuando el texto lo dice claro.
+    v_p := public.conta_direccion_partir(v_calle, v_cp);
+    v_cp := coalesce(v_cp, v_p->>'cp');
+    v_calle := coalesce(v_p->>'calle', v_calle);
+    v_ciudad := v_p->>'ciudad';
+    v_prov := coalesce(v_prov, v_p->>'provincia');
+  end if;
+  return jsonb_build_object('calle', v_calle, 'cp', v_cp, 'ciudad', v_ciudad, 'provincia', v_prov, 'pais', nullif(btrim(p_ficha->>'pais'), ''),
+                            'ciudad_dudosa', v_p->>'ciudad_dudosa', 'partida_del_texto', v_p is not null);
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_direccion_de_ficha(p_ficha jsonb); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_direccion_de_ficha(p_ficha jsonb) IS 'R23f · La dirección de una ficha leída del CRM, cada parte en su campo (partiendo el texto solo si la ciudad va clara). No escribe.';
+
+
+--
 -- Name: company_inbound_address; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6317,6 +6444,26 @@ CREATE FUNCTION public._conta_es_admin_plataforma() RETURNS boolean
     AS $$
   select auth.uid() is not null and exists (select 1 from public.platform_admins p where p.user_id = auth.uid() and p.active)
 $$;
+
+
+--
+-- Name: _conta_es_provincia(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_es_provincia(p text, p_cp text) RETURNS boolean
+    LANGUAGE sql STABLE PARALLEL SAFE
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from public.conta_provincia_cp v, unnest(array[v.provincia] || v.otros_nombres || string_to_array(v.provincia, '/')) n
+                  where v.prefijo = left(p_cp, 2) and public._conta_sin_tildes(n) = public._conta_sin_tildes(btrim(p, ' .,-/')))
+$$;
+
+
+--
+-- Name: FUNCTION _conta_es_provincia(p text, p_cp text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_es_provincia(p text, p_cp text) IS 'R23f · Si un texto es el nombre de la provincia de un código postal.';
 
 
 --
@@ -11138,6 +11285,24 @@ CREATE FUNCTION public._conta_s01q_euros(p numeric) RETURNS text
     AS $$
   select translate(to_char(round(p, 2), 'FM999,999,999,990.00'), ',.', '.,')
 $$;
+
+
+--
+-- Name: _conta_sin_tildes(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_sin_tildes(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $$
+  select upper(btrim(regexp_replace(translate(coalesce(p, ''), 'ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇáàäâéèëêíìïîóòöôúùüûñç·', 'AAAAEEEEIIIIOOOOUUUUNCAAAAEEEEIIIIOOOOUUUUNC.'), '\s+', ' ', 'g')))
+$$;
+
+
+--
+-- Name: FUNCTION _conta_sin_tildes(p text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_sin_tildes(p text) IS 'R23f · Un texto en mayúsculas y sin tildes, para comparar nombres de ciudades y provincias.';
 
 
 --
@@ -21744,6 +21909,24 @@ CREATE FUNCTION public._solo_cambia_origen(p_antes jsonb, p_despues jsonb) RETUR
      and (p_antes ->> 'source') is distinct from (p_despues ->> 'source')
      and (p_antes - 'source') = (p_despues - 'source')
 $$;
+
+
+--
+-- Name: _supplier_invoice_tax_casilla(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._supplier_invoice_tax_casilla() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.import_position is null
+     and exists (select 1 from public.supplier_invoice i where i.id = new.supplier_invoice_id and i.source = 'traida') then
+    select coalesce(max(t.import_position), 0) + 1 into new.import_position
+      from public.supplier_invoice_tax t where t.supplier_invoice_id = new.supplier_invoice_id;
+  end if;
+  return new;
+end $$;
 
 
 --
@@ -40767,6 +40950,77 @@ COMMENT ON FUNCTION public.conta_clave_numero(p text) IS 'D01 · La clave de nú
 
 
 --
+-- Name: conta_cliente_ciudad_confirmar(uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cliente_ciudad_confirmar(p_cuenta uuid, p_cliente uuid, p_ciudad text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare r public.customer_fiscal; v_nombre text; v_quien text := public.conta_nombre_actor(); v_prop jsonb; v_ciudad text := nullif(btrim(p_ciudad), ''); v_prov text;
+begin
+  if not public.current_user_is_admin_or_manager_of(p_cuenta) then
+    raise exception 'Solo un administrador o un encargado de la cuenta pone la ciudad de un cliente.' using errcode = '42501';
+  end if;
+  select f.* into r from public.customer_fiscal f join public.party p on p.id = f.party_id and p.account_id = p_cuenta where f.party_id = p_cliente for update of f;
+  if not found then raise exception 'Ese cliente no tiene datos fiscales en Sumied.' using errcode = 'P0002'; end if;
+  if nullif(btrim(r.fiscal_city), '') is not null then raise exception 'Este cliente ya tiene ciudad (%): no hay nada que poner.', r.fiscal_city using errcode = '23514'; end if;
+  if v_ciudad is null then
+    v_prop := public._conta_cliente_propuesta(p_cliente);
+    if v_prop is null then raise exception 'Sumied no tiene ninguna ciudad que proponer para este cliente: escríbela.' using errcode = '23514'; end if;
+    v_ciudad := v_prop->>'ciudad'; v_prov := v_prop->>'provincia';
+  else
+    if length(v_ciudad) > 80 or v_ciudad !~ '[[:alpha:]]' then raise exception 'Escribe solo el nombre de la ciudad.' using errcode = '22023'; end if;
+    select provincia into v_prov from public.conta_provincia_cp where prefijo = left(r.fiscal_postal_code, 2) and r.fiscal_postal_code ~ '^\d{5}$';
+  end if;
+  update public.customer_fiscal set fiscal_city = v_ciudad, fiscal_province = coalesce(nullif(btrim(r.fiscal_province), ''), v_prov),
+         ciudad_confirmada_at = now(), ciudad_confirmada_por = v_quien
+   where party_id = p_cliente;
+  select coalesce(nullif(btrim(r.legal_name), ''), p.name) into v_nombre from public.party p where p.id = p_cliente;
+  return jsonb_build_object('frase', format('Guardado: %s es de %s%s. Sus facturas ya salen con esta dirección.', v_nombre, v_ciudad,
+    case when r.fiscal_postal_code is not null then format(' (%s)', r.fiscal_postal_code) else '' end));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_cliente_ciudad_confirmar(p_cuenta uuid, p_cliente uuid, p_ciudad text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_cliente_ciudad_confirmar(p_cuenta uuid, p_cliente uuid, p_ciudad text) IS 'R23f · Una persona pone la ciudad de un cliente: la propuesta de Sumied o la que escribe. Pasa a ser la de sus facturas.';
+
+
+--
+-- Name: conta_cliente_direccion(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cliente_direccion(p_cuenta uuid, p_cliente uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r public.customer_fiscal; v_estado text; v_prop jsonb;
+begin
+  if not public.belongs_to_account(p_cuenta) then raise exception 'Esa cuenta no es tuya.' using errcode = '42501'; end if;
+  select f.* into r from public.customer_fiscal f join public.party p on p.id = f.party_id and p.account_id = p_cuenta where f.party_id = p_cliente;
+  if not found then return jsonb_build_object('estado', 'sin_datos'); end if;
+  v_prop := public._conta_cliente_propuesta(p_cliente);
+  v_estado := case when nullif(btrim(r.fiscal_street), '') is null then 'falta_calle'
+                   when nullif(btrim(r.fiscal_postal_code), '') is null then 'falta_cp'
+                   when nullif(btrim(r.fiscal_city), '') is not null then case when r.ciudad_confirmada_at is not null then 'confirmada' else 'completa' end
+                   when v_prop is not null then 'propuesta' else 'falta_ciudad' end;
+  return jsonb_build_object('estado', v_estado, 'calle', r.fiscal_street, 'cp', r.fiscal_postal_code, 'ciudad', r.fiscal_city, 'provincia', r.fiscal_province,
+    'pais', r.country_code, 'propuesta', v_prop,
+    'confirmada', case when r.ciudad_confirmada_at is not null then jsonb_build_object('por', r.ciudad_confirmada_por, 'cuando', r.ciudad_confirmada_at) end);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_cliente_direccion(p_cuenta uuid, p_cliente uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_cliente_direccion(p_cuenta uuid, p_cliente uuid) IS 'R23f · La dirección de las facturas de un cliente, con la ciudad propuesta si falta, para su ficha.';
+
+
+--
 -- Name: conta_cobro_ajustes_guardar(uuid, boolean, integer[]); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -44045,6 +44299,43 @@ COMMENT ON FUNCTION public.conta_diez_subcuentas(p_company uuid, p_run uuid, p_c
 
 
 --
+-- Name: conta_direccion_en_bitrix(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_direccion_en_bitrix(p_company uuid) RETURNS TABLE(codigo_cliente integer, party_id uuid, nombre_crm text, nombre_fiscal text, nota text, direccion_de text, texto text, calle text, cp text, ciudad text, provincia text, pais text, partida_del_texto boolean, ciudad_dudosa text, ciudad_de_otra jsonb, otras_direcciones jsonb, propuesta jsonb, leido_at timestamp with time zone)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  -- Sin usuario (el servidor o la consulta de la comparación, con la clave de servicio): vale; con usuario, de su cuenta.
+  if v_cuenta is null or not (auth.uid() is null or public.belongs_to_account(v_cuenta)) then
+    raise exception 'Esa empresa no está.' using errcode = 'P0002';
+  end if;
+  return query
+  select c.codigo_cliente, c.party_id, g.ficha->>'nombre', n->>'nombre', n->>'nota', g.ficha->>'direccionDe', g.ficha->>'calle', d->>'calle', d->>'cp', d->>'ciudad', d->>'provincia', d->>'pais',
+         coalesce((d->>'partida_del_texto')::boolean, false), d->>'ciudad_dudosa', g.ficha->'ciudadDeOtra', coalesce(g.ficha->'otrasDirecciones', '[]'::jsonb),
+         public._conta_ciudad_proponer(v_cuenta, c.party_id, d->>'cp',
+           case when g.ficha->'ciudadDeOtra'->>'cp' = d->>'cp' then g.ficha->'ciudadDeOtra' end, d->>'ciudad_dudosa'),
+         g.leido_at
+    from public.conta_cobro_cliente c
+    join public.party p on p.id = c.party_id and p.account_id = v_cuenta
+    left join public.conta_gestoria_cliente g on g.party_id = c.party_id
+    left join lateral (select public._conta_direccion_de_ficha(g.ficha) d, public.conta_nombre_fiscal_partir(g.ficha->>'nombre') n) x on true
+   where c.company_id = p_company
+   order by c.codigo_cliente;
+end $$;
+
+
+--
+-- Name: FUNCTION conta_direccion_en_bitrix(p_company uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_direccion_en_bitrix(p_company uuid) IS 'R23f · Por cliente de una empresa (su código de cliente), su nombre fiscal y su nota, y la dirección que trae Bitrix24 campo a campo, con la ciudad propuesta si falta (no vale para facturar). Solo lee.';
+
+
+--
 -- Name: conta_direccion_entrada(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -44116,6 +44407,84 @@ begin
   values (v_c.account_id, v_c.id, v_lp, public._conta_dominio_entrada(p_company), auth.uid(), p_quien_nombre) returning * into v_x;
   return to_jsonb(v_x) || jsonb_build_object('direccion', v_x.local_part || '@' || v_x.domain, 'ya_estaba', false);
 end $_$;
+
+
+--
+-- Name: conta_direccion_partir(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_direccion_partir(p_texto text, p_cp text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE PARALLEL SAFE
+    SET search_path TO 'public'
+    AS $_$
+declare
+  t text := btrim(regexp_replace(coalesce(p_texto, ''), '\s+', ' ', 'g'));
+  v_cp text; m text[]; v_pre text; v_cola text; v_ciudad text; v_prov text; v_duda text; v_seg text;
+  -- Lo que nunca es una ciudad: piso, puerta, portal…
+  v_no constant text := '\m(PISO|PLANTA|PTA|PUERTA|NUM|NUMERO|N|NO|ESC|ESCALERA|PORTAL|BLOQUE|BAJO|BJ|LOCAL|OFICINA|CALLE|CL|AVDA|AVENIDA|AV|PLAZA|CTRA|URB|IZQ|DCHA|DR|COMPLEM|APTO|CHALET|SALA|S/N)\M';
+  v_letras constant text := '^[[:alpha:]][[:alpha:] ''.·-]*$';
+begin
+  if t = '' then return jsonb_build_object('calle', null, 'cp', nullif(btrim(coalesce(p_cp, '')), ''), 'ciudad', null, 'provincia', null, 'ciudad_dudosa', null); end if;
+  v_cp := case when p_cp ~ '^\d{5}$' then p_cp else (regexp_match(t, '(?:^|\D)(\d{5})(?:\D|$)'))[1] end;
+  v_pre := t; v_cola := '';
+  if v_cp is not null then
+    -- La última vez que sale ese código postal, suelto (sin cifras pegadas).
+    m := regexp_match(t, '^(.*\D|)' || v_cp || '(\D.*|)$');
+    if m is not null then
+      v_pre := regexp_replace(m[1], '[\s,.;:/-]*(\m(C\.?\s?P\.?|C[OÓ]D(IGO|\.)?\s+POSTAL)(\s+L)?\s*[:.]?)?[\s,.;:/-]*$', '', 'i');
+      v_cola := btrim(m[2], ' ,.;:-/');
+    end if;
+  end if;
+  -- Lo de después del código postal: la ciudad, y la provincia entre paréntesis o tras una coma.
+  v_cola := btrim(regexp_replace(v_cola, '[\s,]*\m(ESPA[NÑ]A|SPAIN)\M[\s.]*$', '', 'i'), ' ,.;:-/');
+  v_cola := regexp_replace(v_cola, ',\s*\(', ' (', 'g');
+  if v_cola <> '' and v_cola ~ '^[[:alpha:]][[:alpha:] ''.·-]*(\([[:alpha:] ''.-]+\))?(\s*,\s*[[:alpha:]][[:alpha:] ''.-]*)?$'
+     and public._conta_sin_tildes(v_cola) !~ v_no and length(v_cola) <= 60 then
+    v_ciudad := btrim(regexp_replace(v_cola, '\s*[(,].*$', ''), ' .-');
+    v_prov := btrim(coalesce((regexp_match(v_cola, '\(([^)]+)\)'))[1], (regexp_match(v_cola, ',\s*(.+)$'))[1], ''), ' .-');
+    if v_prov <> '' and not public._conta_es_provincia(v_prov, v_cp) then
+      if v_cola ~ '\(\s*(LA|LAS|EL|LOS|L''|ELS|ES|SA|O|A|OS|AS)\s*\)' and v_cola !~ ',' then
+        v_ciudad := btrim(v_cola, ' .-'); v_prov := '';            -- «ROZAS DE MADRID (LAS)»: así se escribe el municipio
+      else
+        v_duda := v_ciudad; v_ciudad := null;                        -- lo de después no es la provincia: se pregunta
+      end if;
+    end if;
+    if v_ciudad is not null and v_prov = '' and v_ciudad ~ ' ' then
+      -- «MADRID MADRID»: la ciudad y la provincia sin separar.
+      m := regexp_match(v_ciudad, '^(.+) (\S+)$');
+      if public._conta_sin_tildes(m[1]) = public._conta_sin_tildes(m[2]) then v_ciudad := m[1]; v_prov := m[2];
+      elsif public._conta_es_provincia(m[2], v_cp) then v_duda := m[1]; v_ciudad := null;   -- «ARANJUEZ MADRID»: casi seguro, pero se pregunta
+      end if;
+    end if;
+    if v_ciudad is not null then
+      -- La calle, sin el «Localidad/Población …» que va delante del código postal.
+      v_pre := regexp_replace(v_pre, '[\s,.;-]*\mLOCALIDAD(\s*/\s*POBLACI[OÓ]N)?\M.*$', '', 'i');
+    end if;
+  elsif v_cola = '' then
+    -- Sin nada detrás: la ciudad puede ir delante del código postal («…, MADRID 28031», «Localidad/Población MURCIA 30820»). Se pregunta.
+    m := regexp_match(v_pre, '\mLOCALIDAD(?:\s*/\s*POBLACI[OÓ]N)?\s+([[:alpha:]][[:alpha:] ''.-]*?)\s*$', 'i');
+    v_seg := coalesce(m[1], btrim((regexp_match(v_pre, '[,.]\s*([^,.]+)$'))[1]), '');
+    if v_seg ~ v_letras and public._conta_sin_tildes(v_seg) !~ v_no and length(btrim(v_seg, ' .-')) between 3 and 40
+       and public._conta_sin_tildes(v_seg) not in ('ESPANA', 'SPAIN') and array_length(string_to_array(v_seg, ' '), 1) <= 4 then
+      v_duda := btrim(v_seg, ' .-');
+      if public._conta_es_provincia(split_part(v_duda, ' ', array_length(string_to_array(v_duda, ' '), 1)), v_cp) and v_duda ~ ' '
+         and not public._conta_es_provincia(v_duda, v_cp) then
+        v_duda := regexp_replace(v_duda, ' \S+$', '');               -- «DOS HERMANAS SEVILLA» → «DOS HERMANAS»
+      end if;
+    end if;
+  else
+    v_pre := t;   -- lo de detrás del código postal no es una ciudad: la calle se queda entera, como la escribieron
+  end if;
+  return jsonb_build_object('calle', nullif(btrim(v_pre, ' ,.;:-'), ''), 'cp', v_cp, 'ciudad', nullif(v_ciudad, ''), 'provincia', nullif(v_prov, ''),
+                            'ciudad_dudosa', nullif(v_duda, ''));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_direccion_partir(p_texto text, p_cp text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_direccion_partir(p_texto text, p_cp text) IS 'R23f · Parte el texto de una dirección del CRM en calle, código postal, ciudad y provincia, solo cuando la ciudad va claramente detrás del código postal. Si hay dudas, «ciudad_dudosa» (se propone, no se pone). Pura.';
 
 
 --
@@ -57306,6 +57675,36 @@ $_$;
 --
 
 COMMENT ON FUNCTION public.conta_nombre_fichero(p_nombre text) IS 'C06b · El nombre de un PDF que cumple el CHECK de journal_entry_document.file_name: sin tildes ni ñ, lo demás a «-», .pdf al final.';
+
+
+--
+-- Name: conta_nombre_fiscal_partir(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_nombre_fiscal_partir(p_nombre text) RETURNS jsonb
+    LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE
+    AS $$
+declare t text := btrim(regexp_replace(coalesce(p_nombre, ''), '\s+', ' ', 'g')); v_notas text[] := '{}'; m text[];
+begin
+  if t = '' then return jsonb_build_object('nombre', null, 'nota', null); end if;
+  for m in select regexp_matches(t, '\(([^()]*)\)', 'g') loop
+    if btrim(m[1]) <> '' then v_notas := v_notas || btrim(m[1])::text; end if;
+  end loop;
+  t := regexp_replace(t, '\s*\([^()]*\)', '', 'g');
+  if t ~* '\mSOLO\s+LABORAL\M' then
+    v_notas := v_notas || 'SOLO LABORAL'::text;
+    t := regexp_replace(t, '[\s,;.-]*\mSOLO\s+LABORAL\M[\s,;.-]*', ' ', 'gi');
+  end if;
+  t := btrim(regexp_replace(t, '\s+', ' ', 'g'), ' ,;-');
+  return jsonb_build_object('nombre', nullif(t, ''), 'nota', nullif(array_to_string(v_notas, ' · '), ''));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_nombre_fiscal_partir(p_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_nombre_fiscal_partir(p_nombre text) IS 'R23f · El nombre del CRM sin lo de entre paréntesis (el administrador) ni «SOLO LABORAL», que van a la nota interna de la ficha (Julio, 30/11). Pura.';
 
 
 --
@@ -128112,6 +128511,25 @@ COMMENT ON TABLE public.conta_proveedor_unido IS 'R14. Los proveedores sueltos q
 
 
 --
+-- Name: conta_provincia_cp; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_provincia_cp (
+    prefijo text NOT NULL,
+    provincia text NOT NULL,
+    otros_nombres text[] DEFAULT '{}'::text[] NOT NULL,
+    CONSTRAINT conta_provincia_cp_prefijo_check CHECK ((prefijo ~ '^\d{2}$'::text))
+);
+
+
+--
+-- Name: TABLE conta_provincia_cp; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_provincia_cp IS 'R23f · Las dos primeras cifras del código postal (el código de provincia del INE) → la provincia y otros nombres con que se escribe. Catálogo público.';
+
+
+--
 -- Name: conta_puerta_ajustes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -130264,6 +130682,8 @@ CREATE TABLE public.customer_fiscal (
     trade_name text,
     usual_tax_rate_ids uuid[],
     website text,
+    ciudad_confirmada_at timestamp with time zone,
+    ciudad_confirmada_por text,
     CONSTRAINT customer_fiscal_country_code_check CHECK ((country_code ~ '^[A-Z]{2}$'::text)),
     CONSTRAINT customer_fiscal_entity_kind_check CHECK (((entity_kind IS NULL) OR (entity_kind = ANY (ARRAY['company'::text, 'self_employed'::text, 'person'::text])))),
     CONSTRAINT customer_fiscal_iban_check CHECK (((iban IS NULL) OR (iban ~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$'::text))),
@@ -130337,6 +130757,20 @@ COMMENT ON COLUMN public.customer_fiscal.usual_tax_rate_ids IS 'X27 · Tipos de 
 --
 
 COMMENT ON COLUMN public.customer_fiscal.website IS 'X27c · «Página web» de la ficha del cliente.';
+
+
+--
+-- Name: COLUMN customer_fiscal.ciudad_confirmada_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.customer_fiscal.ciudad_confirmada_at IS 'R23f · Cuándo puso una persona la ciudad desde la ficha (la propuesta de Sumied o la que escribió).';
+
+
+--
+-- Name: COLUMN customer_fiscal.ciudad_confirmada_por; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.customer_fiscal.ciudad_confirmada_por IS 'R23f · Quién puso la ciudad desde la ficha.';
 
 
 --
@@ -139727,7 +140161,9 @@ CREATE TABLE public.supplier_invoice_tax (
     vat_amount numeric(14,2) NOT NULL,
     surcharge_pct numeric(5,2),
     surcharge_amount numeric(14,2) DEFAULT 0 NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    import_position smallint,
+    CONSTRAINT supplier_invoice_tax_casilla_valida CHECK (((import_position IS NULL) OR ((import_position >= 1) AND (import_position <= 99))))
 );
 
 
@@ -139736,6 +140172,13 @@ CREATE TABLE public.supplier_invoice_tax (
 --
 
 COMMENT ON TABLE public.supplier_invoice_tax IS 'D01 · El cuadro de impuestos de una factura recibida: base, cuota y recargo por tipo de IVA.';
+
+
+--
+-- Name: COLUMN supplier_invoice_tax.import_position; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supplier_invoice_tax.import_position IS 'X14l · La casilla de IVA de ERP10 (1, 2, 3…, en el orden en que vino). Solo en lo traído de ERP10; vacía en las facturas de Sumied.';
 
 
 --
@@ -145015,6 +145458,14 @@ ALTER TABLE ONLY public.conta_proveedor_unido
 
 
 --
+-- Name: conta_provincia_cp conta_provincia_cp_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_provincia_cp
+    ADD CONSTRAINT conta_provincia_cp_pkey PRIMARY KEY (prefijo);
+
+
+--
 -- Name: conta_puerta_ajustes conta_puerta_ajustes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -148804,14 +149255,6 @@ ALTER TABLE ONLY public.supplier_invoice_request
 
 ALTER TABLE ONLY public.supplier_invoice_tax
     ADD CONSTRAINT supplier_invoice_tax_pkey PRIMARY KEY (id);
-
-
---
--- Name: supplier_invoice_tax supplier_invoice_tax_supplier_invoice_id_vat_pct_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_invoice_tax
-    ADD CONSTRAINT supplier_invoice_tax_supplier_invoice_id_vat_pct_key UNIQUE (supplier_invoice_id, vat_pct);
 
 
 --
@@ -155177,6 +155620,13 @@ CREATE UNIQUE INDEX supplier_invoice_request_mes_uq ON public.supplier_invoice_r
 
 
 --
+-- Name: supplier_invoice_tax_tipo_y_casilla; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX supplier_invoice_tax_tipo_y_casilla ON public.supplier_invoice_tax USING btree (supplier_invoice_id, vat_pct, COALESCE((import_position)::integer, 0));
+
+
+--
 -- Name: supplier_learning_account_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -156595,6 +157045,13 @@ CREATE TRIGGER tg_customer_invoice_repetida BEFORE INSERT OR UPDATE OF import_re
 --
 
 CREATE TRIGGER tg_factura_anulada_descasa AFTER UPDATE OF status, discarded_at ON public.supplier_invoice FOR EACH ROW WHEN ((((new.status = 'anulada'::text) AND (old.status IS DISTINCT FROM 'anulada'::text)) OR ((new.discarded_at IS NOT NULL) AND (old.discarded_at IS NULL)))) EXECUTE FUNCTION public._tg_factura_anulada_descasa();
+
+
+--
+-- Name: supplier_invoice_tax tg_supplier_invoice_tax_casilla; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER tg_supplier_invoice_tax_casilla BEFORE INSERT ON public.supplier_invoice_tax FOR EACH ROW EXECUTE FUNCTION public._supplier_invoice_tax_casilla();
 
 
 --
@@ -175629,6 +176086,19 @@ CREATE POLICY conta_proveedor_unido_leer ON public.conta_proveedor_unido FOR SEL
 
 
 --
+-- Name: conta_provincia_cp; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_provincia_cp ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_provincia_cp conta_provincia_cp_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_provincia_cp_leer ON public.conta_provincia_cp FOR SELECT TO authenticated USING (true);
+
+
+--
 -- Name: conta_puerta_ajustes; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -183915,12 +184385,36 @@ GRANT ALL ON FUNCTION public._conta_cierre_serie(p_company uuid, p_canal uuid) T
 
 
 --
+-- Name: FUNCTION _conta_ciudad_proponer(p_account uuid, p_party uuid, p_cp text, p_otra jsonb, p_duda text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_ciudad_proponer(p_account uuid, p_party uuid, p_cp text, p_otra jsonb, p_duda text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_ciudad_proponer(p_account uuid, p_party uuid, p_cp text, p_otra jsonb, p_duda text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_clave_marca(p_texto text); Type: ACL; Schema: public; Owner: -
 --
 
 GRANT ALL ON FUNCTION public._conta_clave_marca(p_texto text) TO anon;
 GRANT ALL ON FUNCTION public._conta_clave_marca(p_texto text) TO authenticated;
 GRANT ALL ON FUNCTION public._conta_clave_marca(p_texto text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cliente_direccion(p_party uuid, p_ficha jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cliente_direccion(p_party uuid, p_ficha jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cliente_direccion(p_party uuid, p_ficha jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cliente_propuesta(p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cliente_propuesta(p_party uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cliente_propuesta(p_party uuid) TO service_role;
 
 
 --
@@ -184250,6 +184744,15 @@ GRANT ALL ON FUNCTION public._conta_dir_coincide(p_texto text, p_dir text) TO se
 
 
 --
+-- Name: FUNCTION _conta_direccion_de_ficha(p_ficha jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._conta_direccion_de_ficha(p_ficha jsonb) TO anon;
+GRANT ALL ON FUNCTION public._conta_direccion_de_ficha(p_ficha jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_direccion_de_ficha(p_ficha jsonb) TO service_role;
+
+
+--
 -- Name: TABLE company_inbound_address; Type: ACL; Schema: public; Owner: -
 --
 
@@ -184315,6 +184818,15 @@ GRANT ALL ON FUNCTION public._conta_erp10_factura_frenada(p_company uuid, p_entr
 
 REVOKE ALL ON FUNCTION public._conta_es_admin_plataforma() FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_es_admin_plataforma() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_es_provincia(p text, p_cp text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._conta_es_provincia(p text, p_cp text) TO anon;
+GRANT ALL ON FUNCTION public._conta_es_provincia(p text, p_cp text) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_es_provincia(p text, p_cp text) TO service_role;
 
 
 --
@@ -185347,6 +185859,15 @@ GRANT ALL ON FUNCTION public._conta_s01q_como_se_pago(p_method text, p_banco boo
 
 REVOKE ALL ON FUNCTION public._conta_s01q_euros(p numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_s01q_euros(p numeric) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_sin_tildes(p text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._conta_sin_tildes(p text) TO anon;
+GRANT ALL ON FUNCTION public._conta_sin_tildes(p text) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_sin_tildes(p text) TO service_role;
 
 
 --
@@ -187492,6 +188013,14 @@ GRANT ALL ON FUNCTION public._socio_linea_clave(p_concepto text) TO service_role
 
 REVOKE ALL ON FUNCTION public._solo_cambia_origen(p_antes jsonb, p_despues jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._solo_cambia_origen(p_antes jsonb, p_despues jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION _supplier_invoice_tax_casilla(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._supplier_invoice_tax_casilla() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._supplier_invoice_tax_casilla() TO service_role;
 
 
 --
@@ -191171,6 +191700,24 @@ GRANT ALL ON FUNCTION public.conta_clave_numero(p text) TO service_role;
 
 
 --
+-- Name: FUNCTION conta_cliente_ciudad_confirmar(p_cuenta uuid, p_cliente uuid, p_ciudad text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cliente_ciudad_confirmar(p_cuenta uuid, p_cliente uuid, p_ciudad text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cliente_ciudad_confirmar(p_cuenta uuid, p_cliente uuid, p_ciudad text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cliente_ciudad_confirmar(p_cuenta uuid, p_cliente uuid, p_ciudad text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cliente_direccion(p_cuenta uuid, p_cliente uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cliente_direccion(p_cuenta uuid, p_cliente uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cliente_direccion(p_cuenta uuid, p_cliente uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cliente_direccion(p_cuenta uuid, p_cliente uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_cobro_ajustes_guardar(p_company uuid, p_recordatorios boolean, p_dias integer[]); Type: ACL; Schema: public; Owner: -
 --
 
@@ -191872,6 +192419,15 @@ GRANT ALL ON FUNCTION public.conta_diez_subcuentas(p_company uuid, p_run uuid, p
 
 
 --
+-- Name: FUNCTION conta_direccion_en_bitrix(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_direccion_en_bitrix(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_direccion_en_bitrix(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_direccion_en_bitrix(p_company uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_direccion_entrada(p_company uuid, p_tipo text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -191887,6 +192443,15 @@ GRANT ALL ON FUNCTION public.conta_direccion_entrada(p_company uuid, p_tipo text
 REVOKE ALL ON FUNCTION public.conta_direccion_facturas(p_company uuid, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_direccion_facturas(p_company uuid, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_direccion_facturas(p_company uuid, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_direccion_partir(p_texto text, p_cp text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_direccion_partir(p_texto text, p_cp text) TO anon;
+GRANT ALL ON FUNCTION public.conta_direccion_partir(p_texto text, p_cp text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_direccion_partir(p_texto text, p_cp text) TO service_role;
 
 
 --
@@ -194189,6 +194754,15 @@ GRANT ALL ON FUNCTION public.conta_nombre_actor() TO service_role;
 REVOKE ALL ON FUNCTION public.conta_nombre_fichero(p_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_nombre_fichero(p_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_nombre_fichero(p_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_nombre_fiscal_partir(p_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_nombre_fiscal_partir(p_nombre text) TO anon;
+GRANT ALL ON FUNCTION public.conta_nombre_fiscal_partir(p_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_nombre_fiscal_partir(p_nombre text) TO service_role;
 
 
 --
@@ -206866,6 +207440,15 @@ GRANT SELECT ON TABLE public.conta_proveedor_solo TO authenticated;
 
 GRANT ALL ON TABLE public.conta_proveedor_unido TO service_role;
 GRANT SELECT ON TABLE public.conta_proveedor_unido TO authenticated;
+
+
+--
+-- Name: TABLE conta_provincia_cp; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_provincia_cp TO anon;
+GRANT ALL ON TABLE public.conta_provincia_cp TO authenticated;
+GRANT ALL ON TABLE public.conta_provincia_cp TO service_role;
 
 
 --
