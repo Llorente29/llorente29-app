@@ -30,7 +30,7 @@
 // la salida no tiene (los modos, la zona de soltar, las etiquetas del paso 3, la confirmación) va en
 // traer-erp10.css, con clases cxt-*.
 
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { TraerPorLaConexion } from '@/modules/conta/libros/TraerPorLaConexion'
 import { rutaLibros } from '@/config/navegacion'
@@ -45,7 +45,10 @@ import {
 import { comoVaLaFila, lectorDe, type LectorTraer, type VistaLector } from '@/modules/conta/erp10/lectorTraer'
 import { almacenDelNavegador } from '@/modules/conta/erp10/almacenTraer'
 import { leerConexionErp10, traerPaginaErp10 } from '@/modules/conta/services/erp10ApiService'
-import { antesDeDarlo, asientosApuntados, darPorBueno, deshacer, diaDeInicio, leerEnPrueba, leerUltima, leerYaEnSumied, resumenPagado, traer, type Ultima } from '@/modules/conta/services/traerService'
+import { botonDarlo } from '@/modules/conta/lib/traer/darlo'
+import { useDarloPorBueno } from '@/modules/conta/libros/darloPorBueno'
+import { CajaDarlo } from '@/modules/conta/libros/CajaDarlo'
+import { antesDeDarlo, asientosApuntados, deshacer, diaDeInicio, leerEnPrueba, leerUltima, leerYaEnSumied, resumenPagado, traer, type Ultima } from '@/modules/conta/services/traerService'
 
 // Con el punto de los miles también en las de cuatro cifras («1.650,00», como en la maqueta): el español de serie no lo pone.
 const n = (x: number | undefined) => (x ?? 0).toLocaleString('es-ES')
@@ -133,6 +136,9 @@ function TraerConFicheros() {
   // N09 · Cuántas de lo traído están pagadas, con pago parcial y pendientes (lo que guardó la base al traer).
   const pagado = useLeer(p && !p.soloCuentas ? () => resumenPagado(L.accountId, p.id, p.emitidas) : null, `${p?.id ?? ''}:pagado:${vuelta}`)
   const fPagado = p && (p.pagos.length > 0 || pagado.datos) ? frasePagado(p.pagos, pagado.datos) : null
+  // X14m · «Darlo por bueno» lo hace la base en segundo plano: la pantalla lo pide y lo sigue; al acabar bien, vuelve a leer.
+  const alDarlo = useCallback(() => setVuelta((v) => v + 1), [])
+  const dando = useDarloPorBueno(p?.id ?? null, alDarlo)
 
   // La página no se mueve: la pantalla ocupa lo que queda debajo de su borde de arriba (como «Salida a ERP10»).
   const caja = useRef<HTMLElement | null>(null)
@@ -255,7 +261,8 @@ function TraerConFicheros() {
                 await traer(L.companyId, ej, datos, L.quien)
               }, () => { setSubidos([]); setPaso(1); void lector?.olvidar() }) }}>Traerlo</button>
           </>}
-          {paso === 3 && <button type="button" className="cxe-grande" disabled={!a?.puede || !!haciendo} title={a && !a.puede ? fraseAntes : undefined} onClick={() => setConfirmar('dar')}>Darlo por bueno</button>}
+          {paso === 3 && <button type="button" className="cxe-grande" disabled={!a?.puede || !!haciendo || dando.enMarcha} aria-busy={dando.enMarcha || undefined}
+            title={a && !a.puede ? fraseAntes : undefined} onClick={() => setConfirmar('dar')}>{botonDarlo(dando.avance, 'Darlo por bueno')}</button>}
         </div>
       </div>
 
@@ -399,7 +406,7 @@ function TraerConFicheros() {
                   : <span className="cxt-chip cxt-chip-verde">Cuadra con el sumas y saldos</span>)
                 : <span className="cxt-chip">Sin el sumas y saldos: no se puede comparar</span>)}
               {!p.soloCuentas && <span className="cxt-chip">IVA: sin los 303 no se puede comprobar</span>}
-              <button type="button" className="cxe-enlace cxt-deshacer" disabled={!!haciendo} onClick={() => setConfirmar('deshacer')}>Deshacer el traspaso</button>
+              <button type="button" className="cxe-enlace cxt-deshacer" disabled={!!haciendo || dando.enMarcha} onClick={() => setConfirmar('deshacer')}>Deshacer el traspaso</button>
             </div>
             <div className="cxe-marco">
               <div className="cxe-rueda">
@@ -453,6 +460,8 @@ function TraerConFicheros() {
               {sel && <Link className="cx-enlace" to={`${rutaLibros('mayor', 'libro-mayor')}?cuenta=${sel.cuenta}`}>Abrir su mayor</Link>}
             </div>
             <div className="cxe-der-cuerpo">
+              <CajaDarlo avance={dando.avance} lectura={dando.lectura} />
+              {fallo && <div className="cxe-aviso" role="alert"><p><strong>No se ha podido.</strong> {fallo}</p></div>}
               {sel && <>
                 <div className="cxt-sel"><span>{sel.cuenta} · {sel.nombre}</span><strong>{euros(sel.diferencia)}</strong></div>
                 <div className="cxe-aviso" role="note">
@@ -489,8 +498,8 @@ function TraerConFicheros() {
             <p>{confirmar === 'dar' ? fraseAntes : 'Vas a deshacer lo traído en prueba: se quita todo lo que entró y la empresa queda como estaba antes de traerlo.'}</p>
             <div className="cxt-confirmar-botones">
               {confirmar === 'dar'
-                ? <button type="button" className="cxe-grande" disabled={!!haciendo}
-                    onClick={() => { void hacer('Dándolo por bueno…', () => darPorBueno(p.id, L.quien)) }}>Darlo por bueno</button>
+                ? <button type="button" className="cxe-grande" disabled={!!haciendo || dando.enMarcha}
+                    onClick={() => { void hacer('Pidiéndolo…', () => dando.pedir(L.quien)) }}>Darlo por bueno</button>
                 : <button type="button" className="cxe-grande" disabled={!!haciendo}
                     onClick={() => { void hacer('Deshaciendo…', () => deshacer(p.id, L.quien)) }}>Deshacer el traspaso</button>}
               <button type="button" className="cxe-sec cxt-igual" disabled={!!haciendo} onClick={() => setConfirmar(null)}>Todavía no</button>
@@ -503,7 +512,8 @@ function TraerConFicheros() {
         {haciendo && <span>{haciendo}</span>}
         {!haciendo && paso === 1 && !ver.puede && (subidos.length > 0 || trayendo) && <span className="cxt-gris">{ver.porque}</span>}
       </div>
-      {fallo && <div className="cxe-estado cxe-mal" role="alert">{fallo}</div>}
+      {/* X14m · En el paso 3 el fallo va en la caja de la derecha, a la vista (el 29/11 abajo no se vio). */}
+      {fallo && paso !== 3 && <div className="cxe-estado cxe-mal" role="alert">{fallo}</div>}
     </section>
   )
 }

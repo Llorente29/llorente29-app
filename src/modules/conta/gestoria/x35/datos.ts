@@ -38,7 +38,7 @@ export async function leerLoDelMes(cuenta: string, empresa: string, mes: string)
   const [d, cg, md, banco] = await Promise.all([
     leerFacturasDelMes(cuenta, empresa, mes),
     leerGuardadoCegid(empresa, Number(mes.slice(0, 4))).catch((e: unknown) => { fallos.push(`lo leído de Cegid (${porque(e)})`); return null }),
-    leerMandadoCegid(empresa, mes),
+    leerMandadoCegid(empresa, mes).catch((e: unknown) => { fallos.push(`lo mandado a Cegid (${porque(e)})`); return [] }),
     leerBancoCegid(empresa, mes).catch((e: unknown) => { fallos.push(`lo cobrado por el banco (${porque(e)})`); return null }),
   ])
   return { d, cg, md, banco, fallos }

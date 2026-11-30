@@ -1,0 +1,5 @@
+# X14m · la vuelta atrás: primero devuelve conta_traer_dar_por_bueno de su respaldo (2216) y después quita el cron, las funciones
+# nuevas y la tabla de pedidos (2215; para si hay un pedido sin acabar).
+cuenta: scripts/conta/produccion/cuentas/x14m-dar-en-segundo-plano.sql
+supabase/vuelta-atras/20261129T2216_x14m_dar_por_bueno_dice_por_donde_va.down.sql
+supabase/vuelta-atras/20261129T2215_x14m_dar_por_bueno_en_segundo_plano.down.sql

@@ -74,19 +74,30 @@ export interface DatosFicha {
   personas: Fila[]
   /** nº 84 · La factura de cada cobro de GoCardless que salió de un recibo de Sumied (conta_ficha_facturas). */
   facturas: Fila[]
+  /** R23f · La dirección de las facturas (conta_cliente_direccion), o por qué no se ha podido leer. */
+  direccion?: { datos: Fila | null; error: string | null }
 }
 
 export async function leerFicha(accountId: string, cliente: string): Promise<DatosFicha> {
-  const [ficha, facturas] = await Promise.all([
+  const [ficha, facturas, direccion] = await Promise.all([
     rpc<Fila | null>('conta_pantalla_ficha', { p_cuenta: accountId, p_cliente: cliente }),
     rpc<Fila[] | null>('conta_ficha_facturas', { p_cuenta: accountId, p_cliente: cliente }),
+    // R23f · Si no se puede leer, la ficha sale igual y el bloque dice por qué (no se esconde).
+    leerDireccion(accountId, cliente),
   ])
   const d = ficha ?? {}
   return {
     ficha: d.ficha && typeof d.ficha === 'object' ? (d.ficha as Fila) : {}, leidoAt: typeof d.leido_at === 'string' ? d.leido_at : null,
     mandatos: filas(d.mandatos), cobros: filas(d.cobros), suscripciones: filas(d.suscripciones), pendientes: filas(d.pendientes), personas: filas(d.personas),
     facturas: filas(facturas),
+    direccion,
   }
+}
+
+/** R23f · La dirección de las facturas de un cliente, con la ciudad propuesta si falta. */
+export async function leerDireccion(accountId: string, cliente: string): Promise<{ datos: Fila | null; error: string | null }> {
+  try { return { datos: await rpc<Fila | null>('conta_cliente_direccion', { p_cuenta: accountId, p_cliente: cliente }), error: null } }
+  catch (e) { return { datos: null, error: e instanceof Error ? e.message : String(e) } }
 }
 
 /** «Asignar a un cliente»: las suscripciones activas de GoCardless y los clientes de GoCardless que las pagan. */
@@ -141,6 +152,8 @@ export const acciones = {
   enlazar: (empresa: string, gcCliente: string, cliente: string) => hacer('conta_gestoria_enlazar', { p_company: empresa, p_gc_cliente: gcCliente, p_party: cliente }),
   /** G06 · «Es esta»: lo confirma una persona y manda sobre lo automático (y sobre lo que dejó pendiente QBO). */
   confirmarEnlace: (empresa: string, gcCliente: string, cliente: string) => hacer('conta_gc_enlace_confirmar', { p_company: empresa, p_gc_cliente: gcCliente, p_party: cliente }),
+  /** R23f · «Sí, es …» (ciudad null: la propuesta) o la ciudad escrita: pasa a ser la de sus facturas. */
+  confirmarCiudad: (cuenta: string, cliente: string, ciudad: string | null) => hacer('conta_cliente_ciudad_confirmar', { p_cuenta: cuenta, p_cliente: cliente, p_ciudad: ciudad }),
   /** R19 · «No tiene ficha: apuntar para QBO» (G06, conta_gc_enlace_sin_ficha): queda en la lista que se da a QBO. */
   sinFicha: (empresa: string, gcCliente: string) => hacer('conta_gc_enlace_sin_ficha', { p_company: empresa, p_gc_cliente: gcCliente }),
 }

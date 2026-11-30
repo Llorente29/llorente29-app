@@ -1,0 +1,3 @@
+# R23d · Los suplidos: la 1850 y su prueba en ROLLBACK (se emiten tres facturas con suplido y se deshace todo).
+supabase/migrations/20261129T1850_r23d_suplidos.sql
+supabase/staging/sql/20261129_r23d_suplidos_prueba.sql

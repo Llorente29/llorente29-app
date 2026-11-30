@@ -111,6 +111,8 @@ export function FacturasQ10Page() {
   }, [cobrosMes, enCegid, cg.datos, md.datos, mes, empresa?.id])
 
   if (d.error) return <ErrorConReintento mensaje={`No se han podido leer los cobros del mes: ${d.error}`} reintentar={d.recargar} />
+  // R23 · Sin lo mandado a Cegid, el cuadre y «Mandar» saldrían mal: se dice y no se sigue.
+  if (md.error) return <ErrorConReintento mensaje={md.error} reintentar={md.recargar} />
   if (!d.datos || !empresa || !modelo) return <TarjetaCargando />
 
   const leer = async () => {

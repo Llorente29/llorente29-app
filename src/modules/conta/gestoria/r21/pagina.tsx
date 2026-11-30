@@ -29,7 +29,7 @@ import { armarCasos, CONCEPTOS, explicarDiferencia, mesesDelSelector, type Accio
 import { retieneQ10 } from '../q10/serie'
 import { darVistoBueno, dejarParaDespues, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
-import { armarRevision, COLUMNAS_EXCEL, filasExcel } from '../r22/borradores'
+import { armarRevision, COLUMNAS_EXCEL_CON_NUMERO, filasExcelConNumero } from '../r22/borradores'
 import { bajarBytes, datosBorrador, emisorQbo, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
 import { contarCorreccionesDe, deshacerCorreccion, deshacerSuplido, guardarCorreccion, leerCorrecciones, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, leerTrabajadoresDeClientes, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
@@ -37,13 +37,17 @@ import { contarCorrecciones } from '../r22/correcciones'
 import { mesDelServicio } from '../r22/lineas'
 import { datosDeLaRevision } from '../r22/deLaPagina'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
+import { EmitirQbo } from '../r23/EmitirQbo'
+import { RelacionDelMes } from '../r23/RelacionDelMes'
+import { leerEmitidasQbo } from '@/modules/conta/services/emitirQboService'
+import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
 const hora = () => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }).format(new Date())
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function FacturarMesPage() {
-  const { accountId, cargando } = useCuentaConta()
+  const { accountId, cargando, userName } = useCuentaConta()
   const { empresas, activa } = useEmpresas()
   const [params] = useSearchParams()
   const ir = useNavigate()
@@ -66,24 +70,30 @@ export function FacturarMesPage() {
   const pv = useLeer(listo ? () => leerPrevistoGc(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-previsto`)
   // R22a · «Revisar las N facturas» del paso 4. De enero a marzo, los tres meses de antes son también del año anterior.
   const [revisando, setRevisando] = useState<string | null>(null)
+  // R23 · PR 3 · «Emitir las facturas» (con «Facturar con Sumied» encendido): usa la misma revisión de QBO.
+  const [emitiendo, setEmitiendo] = useState<string | null>(null)
+  // R23f · «Cobros y facturas del mes».
+  const [viendoRelacion, setViendoRelacion] = useState<string | null>(null)
+  const abierto = revisando ?? emitiendo
+  const ns = useLeer(listo ? () => leerNumeracionSumied(empresa.id) : null, `${empresa?.id}:r23-numeracion:${emitiendo ? 'emitiendo' : 'no'}`)
   // R22b · Lo revisado de cada factura (también fuera de la revisión: los errores salen en Pendientes), la factura con
   // la que se abre la revisión desde Pendientes y el logo de la empresa (Ajustes) para la factura.
   const rv = useLeerConservando(listo ? () => leerRevisiones(empresa.id, mes) : null, `${empresa?.id}:${mes}:r22-revisiones`, `${empresa?.id}:${mes}`)
   const [revisarDesde, setRevisarDesde] = useState<string | null>(null)
   // La clave lleva si se está revisando: useLeer solo vuelve a leer cuando cambia la clave, no cuando la lectura deja de
   // ser null (sin esto, al abrir la revisión no leía nunca y la pantalla se quedaba cargando).
-  const lg = useLeer(listo && revisando ? () => leerLogoEmpresa(accountId, empresa.id).then((logo) => ({ logo })) : null, `${accountId}:${empresa?.id}:${revisando ? 'revisando' : 'no'}:r22-logo`)
+  const lg = useLeer(listo && abierto ? () => leerLogoEmpresa(accountId, empresa.id).then((logo) => ({ logo })) : null, `${accountId}:${empresa?.id}:${abierto ? 'revisando' : 'no'}:r22-logo`)
   const anioAntes = Number(mes.slice(5, 7)) <= 3
   // R22c · El «Qué incluye» de «Tarifa y paquetes», para la explicación de cada línea de la factura.
-  const inc = useLeer(listo && revisando ? () => leerIncluye(empresa.id) : null, `${empresa?.id}:${revisando ? 'revisando' : 'no'}:r22-incluye`)
+  const inc = useLeer(listo && abierto ? () => leerIncluye(empresa.id) : null, `${empresa?.id}:${abierto ? 'revisando' : 'no'}:r22-incluye`)
   // R22e · Los suplidos marcados en las líneas de las facturas del mes (vivos y deshechos).
   const sp = useLeerConservando(listo ? () => leerSuplidos(empresa.id, mes) : null, `${empresa?.id}:${mes}:r22-suplidos`, `${empresa?.id}:${mes}`)
   // R22f · Las correcciones de las líneas del mes (vivas y deshechas), las del mes de antes (para «Correcciones este mes»)
   // y los trabajadores que Sumied ya tiene de cada cliente (para proponerlos al corregir).
   const cr = useLeerConservando(listo ? () => leerCorrecciones(empresa.id, mes) : null, `${empresa?.id}:${mes}:r22-correcciones`, `${empresa?.id}:${mes}`)
-  const crAntes = useLeer(listo && revisando ? () => contarCorreccionesDe(empresa.id, mesDelServicio(mes)).then((n) => ({ n })) : null, `${empresa?.id}:${mes}:${revisando ? 'revisando' : 'no'}:r22-correcciones-antes`)
-  const tw = useLeer(listo && revisando ? () => leerTrabajadoresDeClientes(empresa.id, mesDelServicio(mes)) : null, `${empresa?.id}:${mes}:${revisando ? 'revisando' : 'no'}:r22-trabajadores`)
-  const cgAntes = useLeer(listo && anioAntes && revisando ? () => leerGuardadoCegid(empresa.id, anio - 1) : null, `${empresa?.id}:${anio - 1}:${revisando ? 'revisando' : 'no'}:r22-cegid-antes`)
+  const crAntes = useLeer(listo && abierto ? () => contarCorreccionesDe(empresa.id, mesDelServicio(mes)).then((n) => ({ n })) : null, `${empresa?.id}:${mes}:${abierto ? 'revisando' : 'no'}:r22-correcciones-antes`)
+  const tw = useLeer(listo && abierto ? () => leerTrabajadoresDeClientes(empresa.id, mesDelServicio(mes)) : null, `${empresa?.id}:${mes}:${abierto ? 'revisando' : 'no'}:r22-trabajadores`)
+  const cgAntes = useLeer(listo && anioAntes && abierto ? () => leerGuardadoCegid(empresa.id, anio - 1) : null, `${empresa?.id}:${anio - 1}:${abierto ? 'revisando' : 'no'}:r22-cegid-antes`)
 
   // Lo de esta visita (aún no se guarda: ver arriba).
   const clave = `${empresa?.id}:${mes}`
@@ -214,7 +224,8 @@ export function FacturarMesPage() {
     })()
   }, [todo, empresa, recargarPendientes])
 
-  const error = d.error ?? cg.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error ?? rv.error
+  // R23 · Sin lo mandado a Cegid no se sigue: ni retirar, ni volver a mandar, ni emitir (nunca en silencio).
+  const error = d.error ?? cg.error ?? md.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error ?? rv.error
   if (error) return <ErrorConReintento mensaje={`No se ha podido leer lo del mes: ${error}`} reintentar={() => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); vbL.recargar(); rv.recargar() }} />
   // R21i · Una persona física (factura con retención, como Anny Zerpa) aún no se factura desde aquí: sus conceptos de Cegid
   // y la base con retención no están configurados (encargo Q11). Se dice, en vez de enseñar propuestas que no le valen.
@@ -233,8 +244,12 @@ export function FacturarMesPage() {
 
   const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar() }
 
+  // R23f · «Cobros y facturas del mes»: lo lee todo la base (conta_qbo_relacion_del_mes), no hace falta nada de lo de aquí.
+  if (viendoRelacion === clave) return <RelacionDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} alVolver={() => setViendoRelacion(null)} />
+
   // R22a · La revisión de las facturas del paso 4 (serie 1), con el modelo de Sumied. Solo lee: no manda nada a Cegid.
-  if (revisando === clave && todo.paso4 && cg.datos && md.datos) {
+  // R23 · «Emitir las facturas» usa la misma revisión (las mismas facturas, correcciones y suplidos que ve QBO).
+  if ((revisando === clave || emitiendo === clave) && todo.paso4 && cg.datos && md.datos) {
     if (anioAntes && !cgAntes.datos && !cgAntes.error) return <TarjetaCargando />
     // R22b · El logo de Ajustes; si no se puede leer, sin logo (la factura se revisa igual). R22c · Y el «Qué incluye».
     if ((!lg.datos && !lg.error) || (!inc.datos && !inc.error)) return <TarjetaCargando />
@@ -255,6 +270,14 @@ export function FacturarMesPage() {
     for (const [party, codigo] of d.datos!.codigoCliente) { const ts = tw.datos?.get(party); if (ts?.length) trabajadores.set(codigo, [...(trabajadores.get(codigo) ?? []), ...ts]) }
     const emitibles = revision.facturas.filter((f) => f.lineas.length)
     const emisor = emisorQbo(d.datos!.empresa, lg.datos?.logo ?? null)
+    if (emitiendo === clave) return (
+      <EmitirQbo empresa={{ id: empresa.id, nombre: empresa.nombre }} accountId={accountId!} mes={mes} serie="1" revision={revision} emisor={emisor}
+        direcciones={de.direcciones} quien={userName ?? null}
+        alVolver={() => { setEmitiendo(null); recargar() }} />
+    )
+    // R23f · Las ya emitidas de la serie 1, con su número y su fecha (leídas al bajar: pueden ser de hace un momento).
+    const emitidasDeLaSerie = async () => new Map((await leerEmitidasQbo(empresa.id, mes)).filter((e) => e.serie === '1')
+      .map((e) => [e.cliente, { numero: e.numero, fecha: e.fecha }] as const))
     const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
     return (
       <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision} direcciones={de.direcciones}
@@ -277,16 +300,24 @@ export function FacturarMesPage() {
         alBajarPdf={async () => {
           // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
           await new Promise((r) => setTimeout(r, 30))
-          const bytes = pdfDeTodas(emitibles.map((f) => datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })))
+          // R23f · Una factura ya emitida sale con su número y su fecha; las demás, como borrador.
+          const em = await emitidasDeLaSerie()
+          const bytes = pdfDeTodas(emitibles.map((f) => {
+            const e = em.get(f.cliente.codigo)
+            const d = datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })
+            return e?.numero && e.fecha ? { ...d, numero: e.numero, fecha: e.fecha } : d
+          }))
           bajarBytes(bytes, `${nombreFichero}.pdf`)
           const sinEmitir = revision.facturas.length - emitibles.length
           return `Bajado: ${nombreFichero}.pdf, con ${emitibles.length} ${emitibles.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
         }}
-        alBajarExcel={() => {
-          const filas = filasExcel(emitibles)
-          const f = exportarTabla('xlsx', { nombre: nombreFichero, titulo: 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
-            columnas: COLUMNAS_EXCEL.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Total'].includes(t) })), filas })
-          return f ? `Bajado: ${f}, ${filas.length} líneas de ${emitibles.length} facturas.` : 'No había nada que bajar.'
+        alBajarExcel={async () => {
+          // R23f · Con el número y la fecha de cada factura emitida delante («Por emitir» si aún no lo está).
+          const em = await emitidasDeLaSerie()
+          const filas = filasExcelConNumero(emitibles, em)
+          const f = exportarTabla('xlsx', { nombre: nombreFichero, titulo: em.size ? 'Facturas' : 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
+            columnas: COLUMNAS_EXCEL_CON_NUMERO.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Suplido', 'Total'].includes(t) })), filas })
+          return f ? `Bajado: ${f}, ${filas.length} líneas de ${emitibles.length} facturas${em.size ? `, ${em.size} ya con su número y su fecha` : ''}.` : 'No había nada que bajar.'
         }} />
     )
   }
@@ -448,6 +479,8 @@ export function FacturarMesPage() {
         cliente: `${cg.datos?.clientes.find((c) => c.codigo === x.cliente)?.nombre ?? `Cliente ${x.cliente} de Cegid`} (${x.cliente})`, importeCent: x.totalCent,
         frase: x.frase ?? '', quien: x.quien }))}
       alVerFactura={(k) => { setRevisarDesde(k); setRevisando(clave); window.scrollTo({ top: 0 }) }}
+      sumied={ns.datos?.encendido ? { alEmitir: () => { setEmitiendo(clave); window.scrollTo({ top: 0 }) } } : null}
+      relacion={ns.datos?.encendido ? { alAbrir: () => { setViendoRelacion(clave); window.scrollTo({ top: 0 }) } } : null}
       alResolverPendiente={(k) => setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)} />
   )
 }

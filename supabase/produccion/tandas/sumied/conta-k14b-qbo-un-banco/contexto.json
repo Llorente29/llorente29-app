@@ -1,0 +1,8 @@
+{
+ "_que": "K14b · QBO Integrity, un solo banco (1241a) · contexto medido en producción en SOLO LECTURA el 29/11 (sql-contexto de analizar.mjs): _bank_quitar_banco_repetido no existe; la 1241 no está en el historial. Lo de QBO medido a la vez: los dos bancos con IBAN ···7181 (CaixaBank del 06/11, sin movimientos ni extracto, con la 57200001; «57200000» con los 847 movimientos, 1 extracto y la 57200004), 37 casados vivos con su asiento y su pago de GoCardless (los 37 apuntes de la 57200004, serie 3 de 2026, números 1 a 37), día de inicio 01/11/2026 por los ejercicios, la 57200000 sin banco; la 57200004 la nombran solo sus 37 apuntes y el enlace del banco (12 tablas con clave ajena a company_account). Sin vuelta atrás, con lo esperado en aplicar.txt. Nada en el camino del pedido.",
+ "medido": "2026-11-29T21:40Z",
+ "tanda": {
+  "supabase/migrations/20261126T1241_k14b_qbo_un_banco.sql": "28cbeacb0cac489276e900b63092cee7"
+ },
+ "contexto": {"tablas":[],"funciones":[],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

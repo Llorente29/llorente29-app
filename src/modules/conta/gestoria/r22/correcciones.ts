@@ -21,7 +21,13 @@ export type TipoCorreccion = 'servicio' | 'no_se_factura'
 
 export interface TrabajadorCorregido { nombre: string; cent: number }
 /** «El servicio o el mes»: lo que se cambia (lo que no viene, se queda como viene). */
-export interface CorreccionServicio { concepto?: string; mes?: string; trabajadores?: TrabajadorCorregido[] }
+/**
+ * R22g · `texto`: «Añadir un texto», lo que sale en la factura del cliente detrás del mes, en la misma línea
+ * («Vigilancia de notificaciones · octubre 2026 · <texto>»). Solo para esta factura. Como mucho MAX_TEXTO letras.
+ */
+export interface CorreccionServicio { concepto?: string; mes?: string; trabajadores?: TrabajadorCorregido[]; texto?: string }
+/** R22g · El largo máximo del texto añadido a una línea. */
+export const MAX_TEXTO = 80
 /** «No se factura», con su motivo. */
 export type NoSeFactura = { motivo: 'ya_facturado'; factura: string } | { motivo: 'no_es_cliente'; frase: string }
 

@@ -216,7 +216,8 @@ function alAcabar(e: EntradaUnBoton, tipo: TipoUnBoton, base: FilaUnBoton): Fila
     }
     case 'sumas_saldos': {
       const a = e.antes
-      if (!a) return { ...base, linea: 'Comparando…' }
+      // X14n · Si no ha entrado en prueba, no se está comparando nada: se dice (el 30/11 decía «Comparando…» parado).
+      if (!a) return { ...base, linea: e.meter?.estado === 'fallo' ? 'Sin comparar: se compara cuando entre en prueba' : 'Comparando…' }
       // X14 · 2 · Sin el sumas y saldos de ERP10 (su fichero), no se ha comparado nada: nunca «Cuadra» (Julio, 25/11).
       if (!a.comparado || !a.cuentas) {
         return fila('Sin comparar', '', { texto: 'No se ha podido comparar: suelta el sumas y saldos de ERP10',

@@ -1,0 +1,3 @@
+# R23 · respuesta 2 · «Retirar de Cegid»: la 0810 y su prueba en ROLLBACK.
+supabase/migrations/20261129T0810_r23b_retirar_de_cegid.sql
+supabase/staging/sql/20261129_r23b_retirar_de_cegid_prueba.sql

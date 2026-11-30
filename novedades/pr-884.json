@@ -1,0 +1,20 @@
+[
+ {
+  "id": "884-1",
+  "pr": 884,
+  "fecha": "2026-11-30T07:24:51Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "En «Contacto», la dirección de las facturas sale por partes. Si falta la ciudad, Sumied la propone y se confirma con «Sí, es …» o se escribe la buena.",
+  "ruta": null
+ },
+ {
+  "id": "884-2",
+  "pr": 884,
+  "fecha": "2026-11-30T07:24:51Z",
+  "producto": "sumied",
+  "apartado": "Clientes",
+  "frase": "La lectura de Bitrix24 de cada noche ya no pisa el nombre fiscal ni la dirección de una ficha que ya existe.",
+  "ruta": null
+ }
+]

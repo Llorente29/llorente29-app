@@ -1,0 +1,4 @@
+# R22g · «Añadir un texto» a una línea. La 1725 cambia conta_factura_correccion_guardar (misma firma): desde la rama, en
+# ROLLBACK; de verdad desde main al fusionar. Su prueba, con dos vigilancias de un cliente, con la vuelta atrás dentro.
+supabase/migrations/20261129T1725_r22g_texto_en_la_linea.sql
+supabase/staging/sql/20261129_r22g_texto_en_la_linea_prueba.sql
