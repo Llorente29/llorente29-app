@@ -232,7 +232,6 @@ export function FacturarMes(p: PropsFacturarMes) {
   const nFacturas = p.revisar?.facturas ?? p.serie1?.facturas ?? 0
   const pasoTresSumied = (
     <>
-      {cs?.resumen && <div className="r23o-resumen" data-prueba="resumen-del-mes">{cs.resumen}</div>}
       {cs && linea(cs.vistoBueno, 'visto-bueno-qbo')}
       {linea(p.vistoBueno, 'visto-bueno')}
       {p.mandar.cobros > 0 ? (
@@ -314,7 +313,9 @@ export function FacturarMes(p: PropsFacturarMes) {
     ),
     3: (
       <>
-        <div className="r21-cuadre" data-prueba="cuadre">
+        {/* R23p · Con «Facturar con Sumied», el cuadre del paso es el de la tarjeta «Lo que se factura en <mes>»: uno solo. */}
+        {conSumied && cs?.resumen && <div className="r23o-resumen" data-prueba="resumen-del-mes">{cs.resumen}</div>}
+        {!(conSumied && cs?.resumen) && <div className="r21-cuadre" data-prueba="cuadre">
           <div><span>Cobrado de clientes en el mes (GoCardless, banco y tarjeta)</span><strong>{euros(p.cuadre.cobradoCent)}</strong></div>
           <div><span>{conSumied ? '− En las facturas del mes (serie 1)' : p.mandar.cobros > 0 ? '− Se manda a Cegid' : '− Mandado a Cegid'}</span><span>{euros(p.cuadre.mandadoCent)}</span></div>
           <div><span>− Paga facturas que ya existían</span><span>{euros(p.cuadre.pagaFacturasCent)}</span></div>
@@ -324,7 +325,10 @@ export function FacturarMes(p: PropsFacturarMes) {
           <div><span>− Pendientes: fuera de esta factura hasta resolverlos{sinAbonoCent > 0 ? ` (los otros ${euros(sinAbonoCent)} de «Pendientes» son pagos con tarjeta que el banco aún no ha abonado: todavía no son cobrado)` : ''}</span><span>{euros(p.cuadre.pendientesCent)}</span></div>
           <div className="r21-diferencia" data-cuadra={p.cuadre.cuadra ? 'si' : 'no'} data-prueba="diferencia"><span>Diferencia</span><span>{euros(p.cuadre.diferenciaCent)}</span></div>
           {p.cuadre.sinExplicar.map((x) => <div key={x.clave} data-prueba="sin-explicar"><span>{x.texto}</span><span>{euros(x.cent)}</span></div>)}
-        </div>
+        </div>}
+        {conSumied && cs?.resumen && p.cuadre.sinExplicar.length > 0 && <div className="r21-cuadre" data-prueba="cuadre-sin-explicar">
+          {p.cuadre.sinExplicar.map((x) => <div key={x.clave} data-prueba="sin-explicar"><span>{x.texto}</span><span>{euros(x.cent)}</span></div>)}
+        </div>}
         {!p.cuadre.cuadra && <p className="r21-frase" data-tono="mal">{conSumied ? 'Hasta que la diferencia sea 0,00 €, no se emite nada: resuelve o deja para después lo que falta en el paso 2.' : 'Hasta que la diferencia sea 0,00 €, no se manda nada: resuelve o deja para después lo que falta en el paso 2.'}</p>}
         {linea(p.mandar.frase, 'mandar-frase')}
         {conSumied && pasoTresSumied}

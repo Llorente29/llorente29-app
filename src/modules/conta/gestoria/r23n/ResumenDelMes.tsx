@@ -5,18 +5,47 @@
 // con su título, una frase que dice qué es, su lista y su total; y el cuadre (cobrado = 1 + 2 + 3 + 4 + pendientes). Se baja
 // en PDF y en Excel para QBO. Los datos, de la base (la relación del mes, las simplificadas y Contasimple); las cuentas, de
 // resumen.ts; el PDF, de resumenPdf.ts.
+// R23p (Julio, 30/11: «un listado muy grande en un proceso de paso a paso no parece lo mejor») · En el paso 3 de «Facturar el
+// mes» (`compacto`) es una tarjeta: el cuadre en una línea, una fila por apartado (cuántas, el total y «Ver las N», que abre
+// su lista en un panel aparte), los cobros por añadir y los pendientes, y el PDF y el Excel. Sin tablas dentro del paso. En
+// «Revisar las facturas», entero, como antes. El Excel y el PDF llevan siempre todo el detalle.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
-import { leerRelacion } from '@/modules/conta/services/relacionService'
+import { leerNombresFacturasCegid, leerRelacion } from '@/modules/conta/services/relacionService'
 import { leerContasimple, leerSimplificadas } from '@/modules/conta/services/emitirQboService'
 import { bajarBytes } from '../r22/pdf'
-import { APARTADOS, filasExcelResumen, lineasCuadre, resumenDelMes, tablasResumen, type ResumenMes } from './resumen'
+import { APARTADOS, filasExcelResumen, filasTarjeta, lineasCuadre, resumenDelMes, tablasResumen, type PorAnadir, type ResumenMes, type TablaApartado } from './resumen'
 import { resumenPdf } from './resumenPdf'
 
-export interface PropsResumenDelMes { empresa: { id: string; nombre: string }; mes: string }
+export interface PropsResumenDelMes {
+  empresa: { id: string; nombre: string }
+  mes: string
+  /** R23p · Los cobros ya resueltos que aún no están en una factura (los de «Añadir N cobros»): su fila en el cuadre. */
+  porAnadir?: PorAnadir | null
+  /** R23p · En el paso 3 de «Facturar el mes»: la tarjeta, sin listas; cada lista se abre en un panel aparte. */
+  compacto?: boolean
+}
+
+/** Una tabla de un apartado, como en el Excel y el PDF. */
+function Tabla({ t }: { t: TablaApartado }) {
+  return (
+    <div className="r23n-apartado" data-prueba="apartado">
+      <h2 className="r21-subtitulo">{t.titulo}</h2>
+      <p className="r21-nota">{t.frase}</p>
+      {t.filas.length ? (
+        <table className="r21-tabla" aria-label={t.titulo}>
+          <thead><tr>{t.columnas.map((c) => <th key={c.titulo} className={c.cifra ? 'r21-num' : undefined}>{c.titulo}</th>)}</tr></thead>
+          <tbody>{t.filas.map((f, i) => (
+            <tr key={i}>{f.map((v, j) => <td key={j} className={t.columnas[j]?.cifra ? 'r21-num' : undefined}>{typeof v === 'number' ? euros(Math.round(v * 100)) : v}</td>)}</tr>))}</tbody>
+        </table>
+      ) : <p className="r21-nota">Ninguna este mes.</p>}
+      {t.total && <p className="r23n-total"><strong>Total: {t.total}</strong></p>}
+    </div>
+  )
+}
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -25,12 +54,29 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
   const [error, setError] = useState<string | null>(null)
   const [abierto, setAbierto] = useState(true)
   const [frase, setFrase] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
+  const [viendo, setViendo] = useState<string | null>(null)
+  const cerrar = useRef<HTMLButtonElement>(null)
+  // Las claves por añadir, como texto: así no se vuelve a leer la base si solo cambia el objeto.
+  const anadir = p.porAnadir ? `${p.porAnadir.cobros}|${p.porAnadir.claves.join(',')}` : ''
   useEffect(() => {
     let sigue = true
+    const porAnadir = anadir ? { cobros: Number(anadir.split('|')[0]), claves: anadir.slice(anadir.indexOf('|') + 1).split(',').filter(Boolean) } : null
     Promise.all([leerRelacion(p.empresa.id, p.mes), leerSimplificadas(p.empresa.id, p.mes), leerContasimple(p.empresa.id, p.mes)])
-      .then(([rel, s, cs]) => { if (sigue) { setR(resumenDelMes(rel, s, cs)); setError(null) } }, (e: unknown) => { if (sigue) setError(msg(e)) })
+      .then(async ([rel, s, cs]) => {
+        // R23p · De quién es cada factura que ya existía: su ficha de Sumied o, sin ficha, su nombre fiscal de Cegid.
+        const numeros = rel.cobros.flatMap((c) => c.partes.filter((x) => x.que === 'existente' && x.factura).map((x) => x.factura as string))
+        const facturasCegid = await leerNombresFacturasCegid(p.empresa.id, numeros)
+        if (sigue) { setR(resumenDelMes(rel, s, cs, { facturasCegid, porAnadir })); setError(null) }
+      }).catch((e: unknown) => { if (sigue) setError(msg(e)) })
     return () => { sigue = false }
-  }, [p.empresa.id, p.mes])
+  }, [p.empresa.id, p.mes, anadir])
+  useEffect(() => { if (viendo) cerrar.current?.focus() }, [viendo])
+  useEffect(() => {
+    if (!viendo) return
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setViendo(null) }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [viendo])
   const tablas = useMemo(() => (r ? tablasResumen(r) : []), [r])
   const mes = mesLargo(p.mes).toLowerCase()
   const cabecera = { titulo: `Lo que se factura en ${mes}`, subtitulo: `${p.empresa.nombre} · para QBO · hecho el ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }).format(new Date())}` }
@@ -51,32 +97,63 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
     } catch (e) { setFrase({ tono: 'mal', texto: msg(e) }) }
   }
 
+  const botones = (
+    <div className="r21-botones">
+      <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-pdf" onClick={() => bajar('pdf')}>Descargar para QBO (PDF)</button>
+      <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-excel" onClick={() => bajar('xlsx')}>Excel</button>
+    </div>
+  )
+
+  // R23p · La tarjeta del paso 3: sin listas. El cuadre de la tarjeta es el único del paso.
+  if (p.compacto) {
+    const filas = filasTarjeta(r)
+    const abierta = filas.find((f) => f.id === viendo) ?? null
+    return (
+      <section className="r23p-tarjeta" aria-label={`Lo que se factura en ${mes}`} data-prueba="resumen-tarjeta" data-cuadra={r.cuadre.cuadra ? 'si' : 'no'}>
+        <h3 className="r23p-titulo">{cabecera.titulo}</h3>
+        <p className="r23p-linea" data-prueba="resumen-linea" data-tono={r.cuadre.cuadra ? 'bien' : 'mal'}>
+          <span aria-hidden="true">{r.cuadre.cuadra ? '✓' : '!'}</span> Cobrado {euros(r.cuadre.cobradoCent)} · diferencia {euros(r.cuadre.diferenciaCent)}
+          {!r.cuadre.cuadra && <> · no cuadra: hasta que sea 0,00 €, no se emite</>}</p>
+        <table className="r23p-filas" aria-label={`El cuadre de ${mes}`}>
+          <tbody>
+            {filas.map((f) => (
+              <tr key={f.id} data-prueba={`resumen-fila-${f.id}`} data-tono={f.tono ?? undefined}>
+                <th scope="row">{f.titulo}</th>
+                <td className="r23p-cuantas">{f.cuantas}</td>
+                <td className="r21-num">{euros(f.cent)}</td>
+                <td className="r23p-ver">{f.tablas.length > 0 && f.n > 0 && (
+                  <button type="button" className="r23p-enlace" data-prueba={`ver-${f.id}`} onClick={() => setViendo(f.id)}>Ver {f.n === 1 ? 'la' : `las ${f.n.toLocaleString('es-ES')}`}</button>)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {botones}
+        {frase && <p className="r21-frase" role="status" data-tono={frase.tono}>{frase.texto}</p>}
+        {abierta && (
+          <div className="r23p-fondo" onClick={(e) => { if (e.target === e.currentTarget) setViendo(null) }}>
+            <div className="r23p-panel" role="dialog" aria-modal="true" aria-label={abierta.titulo} data-prueba="resumen-panel">
+              <div className="r23p-panel-cabeza">
+                <h2>{abierta.titulo} · {abierta.cuantas} · {euros(abierta.cent)}</h2>
+                <button type="button" ref={cerrar} className="r21-boton" data-tipo="otro" data-prueba="cerrar-panel" onClick={() => setViendo(null)}>Cerrar</button>
+              </div>
+              <div className="r23p-panel-cuerpo">{abierta.tablas.map((t) => <Tabla key={t.titulo} t={t} />)}</div>
+            </div>
+          </div>
+        )}
+      </section>
+    )
+  }
+
   return (
     <section className="r23n-resumen" aria-label={`Lo que se factura en ${mes}`} data-prueba="resumen-mes" data-cuadra={r.cuadre.cuadra ? 'si' : 'no'}>
       <div className="r23n-resumen-cabeza">
         <button type="button" className="r23n-resumen-abrir" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)}>
           <strong>{cabecera.titulo}</strong> · cobrado {euros(r.cuadre.cobradoCent)} · diferencia {euros(r.cuadre.diferenciaCent)}</button>
-        <div className="r21-botones">
-          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-pdf" onClick={() => bajar('pdf')}>Descargar para QBO (PDF)</button>
-          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-excel" onClick={() => bajar('xlsx')}>Excel</button>
-        </div>
+        {botones}
       </div>
       {abierto && (
         <>
-          {tablas.map((t) => (
-            <div key={t.titulo} className="r23n-apartado" data-prueba="apartado">
-              <h2 className="r21-subtitulo">{t.titulo}</h2>
-              <p className="r21-nota">{t.frase}</p>
-              {t.filas.length ? (
-                <table className="r21-tabla" aria-label={t.titulo}>
-                  <thead><tr>{t.columnas.map((c) => <th key={c.titulo} className={c.cifra ? 'r21-num' : undefined}>{c.titulo}</th>)}</tr></thead>
-                  <tbody>{t.filas.map((f, i) => (
-                    <tr key={i}>{f.map((v, j) => <td key={j} className={t.columnas[j]?.cifra ? 'r21-num' : undefined}>{typeof v === 'number' ? euros(Math.round(v * 100)) : v}</td>)}</tr>))}</tbody>
-                </table>
-              ) : <p className="r21-nota">Ninguna este mes.</p>}
-              {t.total && <p className="r23n-total"><strong>Total: {t.total}</strong></p>}
-            </div>
-          ))}
+          {tablas.map((t) => <Tabla key={t.titulo} t={t} />)}
           <div className="r23n-apartado" data-prueba="resumen-cuadre">
             <h2 className="r21-subtitulo">{APARTADOS.cuadre.titulo}</h2>
             <p className="r21-nota">{APARTADOS.cuadre.frase}</p>

@@ -9,7 +9,11 @@
 //       se factura cuando termine el trámite».
 //   4 · Pagos de facturas que ya existían y pagos a cuenta: la factura, lo pagado este mes y lo que le queda (o por qué no se
 //       sabe: «Pagos anteriores al 01/11/2026: no están en Sumied»).
-//   Y el cuadre: cobrado del mes = 1 + 2 + 3 + 4 + pendientes, con su diferencia (0,00 €).
+//   Y el cuadre: cobrado del mes = 1 + 2 + 3 + 4 + cobros por añadir + pendientes, con su diferencia (0,00 €).
+// R23p (Julio, 30/11) · En el 4, el nombre es el de la factura: el de su ficha de Sumied y, sin ficha, el nombre fiscal de
+// Cegid, con su código; nunca «Sin cliente» si Cegid tiene nombre. Un pago sin número de factura va en su fila, con su cobro y
+// por qué no lo tiene (dos sin número no se juntan en una). Y en el cuadre, los cobros ya resueltos que aún no están en una
+// factura (los de «Añadir N cobros a las facturas») van en su fila, aparte de los pendientes de verdad.
 // Las cifras del cuadre son las de los cobros (la relación del mes, conta_qbo_relacion_del_mes); las listas, las de las
 // facturas. Contasimple aún sin mandar está en «pendientes» de la relación: aquí pasa a su apartado (serie 3). Puro: sin base
 // ni pantalla. Lo prueba tests/unit/modules/conta/r23n/resumen.test.ts.
@@ -23,13 +27,27 @@ export interface SerieNormal { serie: string; titulo: string; facturas: FacturaN
 export interface SimplificadaResumen { numero: string | null; previsto: boolean; cobro: string; concepto: string; cent: number; nota: string | null }
 export interface SuplidoResumen { titular: string; fecha: string; cent: number; cuenta: string; asiento: string }
 export interface PagoResumen { factura: string; nombre: string; pagadoMesCent: number; queda: string }
+/** R23p · De quién es una factura de Cegid: su código de cliente, el nombre de su ficha de Sumied (si la tiene) y su nombre fiscal. */
+export interface FacturaCegidNombre { cliente: number | null; nombreFicha: string | null; nombreFiscal: string | null }
+/** R23p · Los cobros ya resueltos que aún no están en una factura: sus claves y cuántos son (lo que dice «Añadir N cobros»). */
+export interface PorAnadir { claves: readonly string[]; cobros: number }
+export interface ExtrasResumen {
+  /** Las facturas de Cegid que se pagan este mes, por su número entero («2026/1/2745») o corto («1/2745»). */
+  facturasCegid?: ReadonlyMap<string, FacturaCegidNombre> | null
+  porAnadir?: PorAnadir | null
+}
 export interface CuadreResumen {
   cobradoCent: number
   normalesCent: number
   simplificadasCent: number
   suplidosCent: number
   pagosCent: number
+  /** R23p · Cobros ya resueltos que aún no están en una factura (se meten con «Añadir N cobros a las facturas»). */
+  porAnadirCent: number
+  porAnadirCobros: number
   pendientesCent: number
+  /** R23p · Cuántos cobros tienen algo pendiente de verdad. */
+  pendientesCobros: number
   diferenciaCent: number
   cuadra: boolean
 }
@@ -51,14 +69,27 @@ export const APARTADOS = {
   simplificadas: { titulo: '2 · Facturas simplificadas · serie S', frase: 'Cobros sin destinatario: nadie sabe de quién son o quien pagó no da su NIF. Cada una, con el número que llevará, su cobro y la nota interna de QBO (quién pagó y por qué va sin destinatario), que no sale en la factura.' },
   suplidos: { titulo: '3 · Suplidos recibidos, sin factura', frase: 'Dinero que un cliente adelanta para un trámite que QBO paga por él (notaría, registro…). No se hace factura: se factura cuando termine el trámite. Va a su cuenta 555, con su asiento propuesto.' },
   pagos: { titulo: '4 · Pagos de facturas que ya existían y pagos a cuenta', frase: 'Cobros que pagan una factura de antes, entera o en parte: la factura, lo pagado este mes y lo que le queda.' },
-  cuadre: { titulo: 'El cuadre', frase: 'Todo lo cobrado del mes está en uno de los cuatro apartados o en pendientes: cobrado = 1 + 2 + 3 + 4 + pendientes.' },
+  cuadre: { titulo: 'El cuadre', frase: 'Todo lo cobrado del mes está en uno de los cuatro apartados, en los cobros que faltan por añadir a una factura o en pendientes: cobrado = 1 + 2 + 3 + 4 + por añadir + pendientes.' },
 } as const
 export const TEXTO_SUPLIDO = 'No se hace factura: se factura cuando termine el trámite'
 
 const nombreDe = (nombre: string | null, codigo: number | null) => (nombre ? `${nombre}${codigo != null ? ` (${codigo})` : ''}` : codigo != null ? `Cliente ${codigo}` : 'Sin cliente')
+/** «2026/1/2745» → «1/2745» (el número corto de Cegid, sin el ejercicio). */
+const corto = (n: string) => n.replace(/^\d{4}\//, '')
+/** La clave del cobro de una línea: sin «:recargo», «:reparto» ni «:l2» (las líneas de un mismo cobro). */
+export const claveDelCobro = (k: string) => k.replace(/(:(recargo|reparto|l\d+))+$/, '')
+/**
+ * R23p · De quién es una factura que ya existía: el nombre de su ficha de Sumied; si no tiene ficha, el nombre fiscal de Cegid;
+ * los dos con su código de cliente de Cegid. Solo sin nada de Cegid, el del cobro.
+ */
+export function nombreDeFactura(f: FacturaCegidNombre | null | undefined, delCobro: string): string {
+  const nombre = f?.nombreFicha?.trim() || f?.nombreFiscal?.trim() || null
+  if (nombre) return nombreDe(nombre, f?.cliente ?? null)
+  return f?.cliente != null && delCobro === 'Sin cliente' ? `Cliente ${f.cliente}` : delCobro
+}
 const ESTADOS_ASIENTO: Record<string, string> = { propuesto: 'propuesto (por validar)', borrador: 'en borrador', validado: 'validado' }
 
-export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, contasimple: ContasimpleResumen | null): ResumenMes {
+export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, contasimple: ContasimpleResumen | null, extras: ExtrasResumen = {}): ResumenMes {
   // 1 · Las normales: las de Sumied de la serie 1 y la 3 (emitidas o por emitir) y Contasimple aún sin emitir.
   const deSumied = rel.facturas.filter((f) => f.origen === 'sumied' && !f.simplificada)
   const csClaves = new Set((contasimple?.facturas ?? []).flatMap((f) => f.cobros))
@@ -79,26 +110,37 @@ export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, con
 
   // 3 y 4 · De los cobros: los suplidos recibidos y lo que paga facturas que ya existían.
   const lista3: SuplidoResumen[] = []
-  const pagos = new Map<string, { nombre: string; cent: number }>()
-  let simplCent = 0, csCent = 0
+  const pagos = new Map<string, { factura: string; nombre: string; cent: number; queda: string | null }>()
+  const deCegid = (n: string) => extras.facturasCegid?.get(n) ?? extras.facturasCegid?.get(corto(n)) ?? null
+  const porAnadir = new Set((extras.porAnadir?.claves ?? []).map(claveDelCobro))
+  let simplCent = 0, csCent = 0, anadirCent = 0
+  const conPendiente = new Set<string>()
   for (const c of rel.cobros) {
     for (const p of c.partes) {
       if (p.que === 'suplido_recibido') {
         const a = p.asiento
         lista3.push({ titular: p.titular ?? nombreDe(c.nombre, c.cliente), fecha: c.fecha, cent: p.cent, cuenta: `${p.cuenta ?? '555'}${p.titular ? ` ${p.titular}` : ''}`,
           asiento: a ? `Asiento ${a.numero != null ? `nº ${a.numero} ` : ''}${ESTADOS_ASIENTO[a.estado] ?? a.estado}${a.fecha ? ` del ${fechaCorta(a.fecha)}` : ''}: banco a la ${p.cuenta ?? '555'}, ${euros(a.cent)}` : 'Sin asiento propuesto' })
+      } else if (p.que === 'existente' && p.factura) {
+        const ya = pagos.get(p.factura)
+        pagos.set(p.factura, { factura: p.factura, nombre: ya?.nombre ?? nombreDeFactura(deCegid(p.factura), nombreDe(c.nombre, c.cliente)), cent: (ya?.cent ?? 0) + p.cent, queda: null })
       } else if (p.que === 'existente') {
-        const k = p.factura ?? 'Factura sin número'
+        // Sin número de factura: cada cobro en su fila, con qué cobro es y por qué no se sabe la factura (nunca juntos).
+        const k = `sin:${c.clave}`
         const ya = pagos.get(k)
-        pagos.set(k, { nombre: ya?.nombre ?? nombreDe(c.nombre, c.cliente), cent: (ya?.cent ?? 0) + p.cent })
+        pagos.set(k, { factura: 'Sin número', nombre: c.nombre || c.cliente != null ? nombreDe(c.nombre, c.cliente) : 'Sin cliente en el CRM',
+          cent: (ya?.cent ?? 0) + p.cent, queda: `${cobroEnPalabras({ fecha: c.fecha, via: c.via, cent: c.importeCent })}. ${p.porque}`.trim() })
       } else if (p.que === 'nueva' && p.simplificada) simplCent += p.cent
       else if (p.que === 'pendiente' && csClaves.has(c.clave)) csCent += p.cent
+      else if (p.que === 'pendiente' && porAnadir.has(claveDelCobro(c.clave))) anadirCent += p.cent
+      else if (p.que === 'pendiente' && p.cent) conPendiente.add(c.clave)
     }
   }
   const acuenta = new Map(rel.pagosACuenta.map((x) => [x.factura, x]))
-  const lista4: PagoResumen[] = [...pagos.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })).map(([factura, x]) => {
-    const ac = acuenta.get(factura)
-    return { factura, nombre: x.nombre, pagadoMesCent: x.cent, queda: ac ? pagoACuentaEnPalabras(ac).replace(/^Pago a cuenta: este mes [^·]+· ?/, '') : 'Pagada entera: le queda 0,00 €' }
+  const lista4: PagoResumen[] = [...pagos.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })).map(([, x]) => {
+    const ac = acuenta.get(x.factura)
+    return { factura: x.factura, nombre: x.nombre, pagadoMesCent: x.cent,
+      queda: x.queda ?? (ac ? pagoACuentaEnPalabras(ac).replace(/^Pago a cuenta: este mes [^·]+· ?/, '') : 'Pagada entera: le queda 0,00 €') }
   })
 
   const cuadre: CuadreResumen = {
@@ -107,11 +149,14 @@ export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, con
     simplificadasCent: simplCent,
     suplidosCent: rel.suplidoRecibidoCent,
     pagosCent: rel.existenteCent,
-    pendientesCent: rel.pendienteCent - csCent,
+    porAnadirCent: anadirCent,
+    porAnadirCobros: extras.porAnadir?.cobros ?? 0,
+    pendientesCent: rel.pendienteCent - csCent - anadirCent,
+    pendientesCobros: conPendiente.size,
     diferenciaCent: 0,
     cuadra: false,
   }
-  cuadre.diferenciaCent = cuadre.cobradoCent - cuadre.normalesCent - cuadre.simplificadasCent - cuadre.suplidosCent - cuadre.pagosCent - cuadre.pendientesCent
+  cuadre.diferenciaCent = cuadre.cobradoCent - cuadre.normalesCent - cuadre.simplificadasCent - cuadre.suplidosCent - cuadre.pagosCent - cuadre.porAnadirCent - cuadre.pendientesCent
   cuadre.cuadra = cuadre.diferenciaCent === 0
   return {
     mes: rel.mes, normales,
@@ -122,6 +167,9 @@ export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, con
   }
 }
 
+/** R23p · El botón del paso 3, como se lee en él: «Añadir 16 cobros» (sin saber cuántos, «Añadir los cobros»). */
+const botonAnadir = (n: number) => (n > 0 ? `Añadir ${n.toLocaleString('es-ES')} ${n === 1 ? 'cobro' : 'cobros'}` : 'Añadir los cobros')
+
 /** Las líneas del cuadre, en su orden: [texto, céntimos]. La última, la diferencia. */
 export function lineasCuadre(r: ResumenMes): [string, number][] {
   const c = r.cuadre
@@ -131,9 +179,44 @@ export function lineasCuadre(r: ResumenMes): [string, number][] {
     ['− 2 · Facturas simplificadas', c.simplificadasCent],
     ['− 3 · Suplidos recibidos, sin factura', c.suplidosCent],
     ['− 4 · Pagos de facturas que ya existían', c.pagosCent],
+    // R23p · Solo si los hay: después de «Añadir N cobros», están en las facturas (1).
+    ...(c.porAnadirCent ? [[`− Cobros resueltos que aún no están en una factura: pulsa “${botonAnadir(c.porAnadirCobros)}”`, c.porAnadirCent] as [string, number]] : []),
     ['− Pendientes (falta saber de quién son)', c.pendientesCent],
     ['Diferencia', c.diferenciaCent],
   ]
+}
+
+/** R23p · Una fila de la tarjeta del paso 3: el apartado en palabras llanas, cuántas, su cifra del cuadre y sus listas. */
+export interface FilaTarjeta { id: 'normales' | 'simplificadas' | 'suplidos' | 'pagos' | 'anadir' | 'pendientes'; titulo: string; cuantas: string; n: number; cent: number
+  tablas: TablaApartado[]; tono: 'aviso' | null }
+
+const cuantas = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`
+
+/**
+ * R23p · Las filas de la tarjeta del paso 3 (las del cuadre, sin la diferencia, que va arriba): una por apartado, con su lista
+ * para el panel; los cobros por añadir, solo si los hay; y los pendientes. Suman lo cobrado menos la diferencia.
+ */
+export function filasTarjeta(r: ResumenMes): FilaTarjeta[] {
+  const c = r.cuadre
+  const t = tablasResumen(r)
+  const de = (titulo: string) => t.filter((x) => x.titulo.startsWith(titulo))
+  const nNormales = r.normales.reduce((s, x) => s + x.facturas.length, 0)
+  const series = r.normales.map((x) => x.serie)
+  const filas: FilaTarjeta[] = [
+    { id: 'normales', titulo: `Facturas normales (${series.length > 1 ? `serie ${series.slice(0, -1).join(', ')} y ${series[series.length - 1]}` : `serie ${series[0] ?? '1'}`})`,
+      cuantas: cuantas(nNormales, 'factura', 'facturas'), n: nNormales, cent: c.normalesCent, tablas: de(APARTADOS.normales.titulo), tono: null },
+    { id: 'simplificadas', titulo: 'Facturas simplificadas (sin destinatario)', cuantas: cuantas(r.simplificadas.lista.length, 'factura', 'facturas'), n: r.simplificadas.lista.length,
+      cent: c.simplificadasCent, tablas: de(APARTADOS.simplificadas.titulo), tono: null },
+    { id: 'suplidos', titulo: 'Suplidos recibidos (sin factura hasta que acabe el trámite)', cuantas: cuantas(r.suplidos.lista.length, 'cobro', 'cobros'), n: r.suplidos.lista.length,
+      cent: c.suplidosCent, tablas: de(APARTADOS.suplidos.titulo), tono: null },
+    { id: 'pagos', titulo: 'Pagos de facturas que ya existían', cuantas: cuantas(r.pagos.lista.length, 'factura', 'facturas'), n: r.pagos.lista.length,
+      cent: c.pagosCent, tablas: de(APARTADOS.pagos.titulo), tono: null },
+  ]
+  if (c.porAnadirCent) filas.push({ id: 'anadir', titulo: `Cobros resueltos que aún no están en una factura: pulsa “${botonAnadir(c.porAnadirCobros)}”`,
+    cuantas: c.porAnadirCobros ? cuantas(c.porAnadirCobros, 'cobro', 'cobros') : '', n: c.porAnadirCobros, cent: c.porAnadirCent, tablas: [], tono: 'aviso' })
+  filas.push({ id: 'pendientes', titulo: 'Pendientes (falta saber de quién son)', cuantas: cuantas(c.pendientesCobros, 'cobro', 'cobros'), n: c.pendientesCobros,
+    cent: c.pendientesCent, tablas: [], tono: c.pendientesCent ? 'aviso' : null })
+  return filas
 }
 
 /** Una tabla de un apartado: columnas (las cifras, marcadas) y filas; y su total. */
