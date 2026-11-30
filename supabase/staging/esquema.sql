@@ -12102,6 +12102,15 @@ begin
       st := jsonb_set(st, '{hechos_a}', to_jsonb((st->>'hechos_a')::int + 1));
       v_lineas := '[]';
       for l in select * from jsonb_array_elements(a->'apuntes') loop
+        -- X14o · Una línea sin cuenta (a 0: conta_traer_cargar ya ha parado las que llevan importe) no lleva nada y no
+        -- hay cuenta a la que apuntarla: no entra, y se dice. Nunca se inventa una cuenta.
+        if nullif(trim(coalesce(l->>'cuenta', '')), '') is null then
+          v_mirar := v_mirar || jsonb_build_object('que', 'sin_cuenta', 'frase',
+            format('El asiento %s del %s trae de %s una línea sin cuenta y a 0 en el debe y en el haber: no lleva nada y no entra.',
+                   coalesce(nullif(a->>'documento', ''), a->>'clave'), to_char((a->>'fecha')::date, 'DD/MM/YYYY'), v_nombre_prog));
+          st := jsonb_set(st, '{lineas_sin_cuenta}', to_jsonb(coalesce((st->>'lineas_sin_cuenta')::int, 0) + 1));
+          continue;
+        end if;
         -- X14n · Una línea a 0 en el debe y en el haber entra tal cual, como en ERP10 (foto fiel), marcada external_zero.
         -- Las negativas, también tal cual (X14 · 2). Se cuentan en la carga (lineas_a_cero).
         if coalesce(nullif(l->>'debe', '')::numeric, 0) = 0 and coalesce(nullif(l->>'haber', '')::numeric, 0) = 0 then
@@ -12266,7 +12275,7 @@ begin
     'cuentas_nuevas', n_cuentas, 'cuentas_estaban', n_cuentas_estaban, 'proveedores_nuevos', n_prov, 'clientes_nuevos', n_cli,
     'enlazados', n_enlazados, 'sin_tipo', v_sin_tipo, 'aprendido', v_aprendidas,
     'fuera_asientos', v_fuera_a, 'fuera_facturas', v_fuera_f, 'mirar', jsonb_array_length(v_mirar),
-    'lineas_a_cero', coalesce((st->>'lineas_a_cero')::int, 0));   -- X14 · 2
+    'lineas_a_cero', coalesce((st->>'lineas_a_cero')::int, 0), 'lineas_sin_cuenta', coalesce((st->>'lineas_sin_cuenta')::int, 0));   -- X14o   -- X14 · 2
   v_texto := format('Traído en prueba: %s (%s apuntes, %s al debe y al haber) y %s, %s con su asiento.',
     case when n_asientos = 1 then '1 asiento' else n_asientos || ' asientos' end, v_apuntes,
     public._conta_traer_euros(v_tot_debe), case when n_rec + n_emi = 1 then '1 factura' else (n_rec + n_emi) || ' facturas' end, n_casadas)
@@ -69418,6 +69427,20 @@ begin
         coalesce(nullif(a->>'documento', ''), a->>'clave'), to_char((a->>'fecha')::date, 'DD/MM/YYYY'),
         public._conta_traer_euros(v_debe), public._conta_traer_euros(v_haber), v_nombre_prog using errcode = '23514', hint = 'no_cuadra';
     end if;
+    -- X14o · Una línea sin cuenta y con importe no se puede traer (no se inventa la cuenta): para, y dice cuál.
+    declare v_x14o record;
+    begin
+      select y.o, coalesce(nullif(y.v->>'debe', '')::numeric, 0) debe, coalesce(nullif(y.v->>'haber', '')::numeric, 0) haber into v_x14o
+        from jsonb_array_elements(a->'apuntes') with ordinality y(v, o)
+       where nullif(trim(coalesce(y.v->>'cuenta', '')), '') is null
+         and (coalesce(nullif(y.v->>'debe', '')::numeric, 0) <> 0 or coalesce(nullif(y.v->>'haber', '')::numeric, 0) <> 0)
+       order by y.o limit 1;
+      if v_x14o.o is not null then
+        raise exception 'El asiento % del % trae de % una línea sin cuenta (la %.ª, con % al debe y % al haber): sin su cuenta no se puede traer, y Sumied no se la inventa. No se ha traído nada.',
+          coalesce(nullif(a->>'documento', ''), a->>'clave'), to_char((a->>'fecha')::date, 'DD/MM/YYYY'), v_nombre_prog, v_x14o.o,
+          public._conta_traer_euros(v_x14o.debe), public._conta_traer_euros(v_x14o.haber) using errcode = '23514', hint = 'sin_cuenta';
+      end if;
+    end;
     v_tot_debe := v_tot_debe + v_debe; v_tot_haber := v_tot_haber + v_haber; v_apuntes := v_apuntes + coalesce((a->>'apuntesLeidos')::int, v_n);
   end loop;
   select min((s.v->>'fecha')::date), max((s.v->>'fecha')::date) into v_desde, v_hasta
@@ -69479,6 +69502,7 @@ begin
   -- ── Las subcuentas: las que faltan, con sus números ──
   for x in select * from jsonb_array_elements(coalesce(p_datos->'cuentas', '[]')) loop
     v_code := trim(x->>'codigo'); v_nombre := nullif(trim(x->>'nombre'), '');
+    continue when coalesce(v_code, '') = '';   -- X14o · una cuenta vacía de lo leído no es una cuenta: no se crea
     select * into v_ex from public.company_account where company_id = p_company and code = v_code;
     if v_ex.id is not null then
       n_cuentas_estaban := n_cuentas_estaban + 1;
@@ -69517,7 +69541,8 @@ begin
   end loop;
   -- Una cuenta que usa el diario y no está: no se puede traer el asiento.
   select min(y->>'cuenta') into v_code from jsonb_array_elements(v_asientos) a2, jsonb_array_elements(a2->'apuntes') y
-   where not exists (select 1 from public.company_account c where c.company_id = p_company and c.code = y->>'cuenta');
+   where nullif(trim(coalesce(y->>'cuenta', '')), '') is not null   -- X14o · la línea sin cuenta (a 0: lo de arriba ya ha parado las otras) no entra
+     and not exists (select 1 from public.company_account c where c.company_id = p_company and c.code = y->>'cuenta');
   if v_code is not null then
     raise exception 'El diario usa la cuenta %, que no está en el plan de cuentas de los ficheros ni se puede crear: no se ha traído nada.', v_code
       using errcode = '23514', hint = 'cuenta';
