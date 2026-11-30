@@ -44,9 +44,11 @@ do $previa$ begin
 end $previa$;
 
 -- A1 · La decisión «suplido recibido»
-alter table public.conta_banco_decision add column if not exists cuenta_id uuid references public.company_account(id);
+-- Sin claves ajenas a company_account ni a journal_entry: no se bloquea el plan contable ni los asientos al aplicarse (el
+-- 30/11 el ensayo de staging perdió la conexión esperando ese cerrojo). Lo comprueban las funciones que las escriben.
+alter table public.conta_banco_decision add column if not exists cuenta_id uuid;
 alter table public.conta_banco_decision add column if not exists titular text check (titular is null or length(titular) between 1 and 120);
-alter table public.conta_banco_decision add column if not exists asiento_id uuid references public.journal_entry(id) on delete set null;
+alter table public.conta_banco_decision add column if not exists asiento_id uuid;
 alter table public.conta_banco_decision drop constraint if exists conta_banco_decision_decision_check;
 alter table public.conta_banco_decision add constraint conta_banco_decision_decision_check
   check (decision = any (array['paga_factura', 'facturar', 'no_es_cobro', 'suplido_recibido']));
