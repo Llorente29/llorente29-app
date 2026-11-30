@@ -4,6 +4,10 @@ Todo esto va antes de emitir noviembre.
 
 ## Sesión X, en este orden
 
+**Parada desde el 30/11 a las 06:12.** Su trabajo lo hacen ahora agentes de Claude (relación en `conta/r23f-relacion`). Si eres X: no empieces nada; responde solo «parada».
+
+~~Lo de antes:~~
+
 1. `respuesta_R23_4.md`: suplidos y relación de cobros y facturas. La relación, con el nombre y la forma de `acuerdo_relacion_x36.md`. Empieza desde `main` con lo que tienes en `claude/r23d-suplidos-relacion`.
 2. `respuesta_R23_6.md`: los fallos que encontró la revisión. El punto 1 impide emitir hoy.
 
