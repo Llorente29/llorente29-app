@@ -68,6 +68,7 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
   const [haciendo, setHaciendo] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [comparado, setComparado] = useState<string | null>(null)
+  const [hastaNota, setHastaNota] = useState<string | null>(null)
   // X14m · «Darlo por bueno» lo hace la base en segundo plano: la pantalla lo pide y lo sigue. Al acabar bien, se olvida lo leído
   // y se vuelve a leer: la carga ya no está en prueba y arriba sale «Dado por bueno el … por …».
   const alDarlo = useCallback(() => { void lector.olvidar().finally(() => { setMeter(null); setVerlos(null); setVuelta((v) => v + 1) }) }, [lector])
@@ -153,7 +154,9 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
       const hasta = fraseHastaSumas(leido.hasta, corteDeLoTraido(p))
       if (hasta && !hasta.vale) { setFallo(hasta.frase); return }
       const r = await ponerSumas(p!.id, leido.sumas, L.quien)
-      setComparado(hasta && leido.hasta == null ? `${r.texto} ${hasta.frase}` : r.texto)
+      setComparado(r.texto)
+      // X14p · El recordatorio de hasta qué día, en la fila «Sumas y saldos», no en la línea de estado (a 1366 la descolocaba).
+      setHastaNota(hasta && leido.hasta == null ? hasta.frase : null)
       setVuelta((v) => v + 1)
     } catch (e) {
       setFallo(e instanceof Error ? e.message : 'No ha contestado.')
@@ -241,6 +244,7 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
                         onChange={(ev) => { const fi = ev.target.files?.[0]; ev.target.value = ''; if (fi) void compararCon(fi) }} />
                     </label></>
                   )}
+                  {f.tipo === 'sumas_saldos' && estado === 'acabado' && hastaNota && <span className="cxu-nota-hasta">{hastaNota}</span>}
                 </span>
               </li>
             ))}
