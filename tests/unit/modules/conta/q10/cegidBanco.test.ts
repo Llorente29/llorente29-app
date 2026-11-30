@@ -166,3 +166,31 @@ describe('Q10 · respuesta 9 · las respuestas de QBO', () => {
     expect([f(60, '0035'), f(18.22, '0017')]).toEqual([[['0035', 4959, 6000]], [['0017', 1506, 1822]]])
   })
 })
+
+describe('R23l · un cobro que paga varias facturas que ya existen, o una a cuenta y el resto nuevo', () => {
+  const d = (decision: 'paga_factura' | 'facturar', partes: { factura: string; cent: number }[], concepto: string | null = null) =>
+    ({ decision, concepto, cliente: decision === 'facturar' ? 900040 : 900041, texto: decision === 'facturar' ? 'Gestoría mensual octubre 2026' : null, quien: 'QBO vía Julio (30/11)', at: '2026-11-30T10:00:00Z', partes })
+  it('paga dos facturas (serie 1 y serie 3): sale entero como «paga facturas que ya existen», con las dos y lo de cada una', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:M', estado: 'sin_cliente', importe: 338.8, codigo: null,
+      decision: d('paga_factura', [{ factura: '1/2534', cent: 31460 }, { factura: '3/123', cent: 2420 }]) }), nada, new Set())
+    expect([p.estado, p.pagaFacturaCent, p.lineas.length, p.porque]).toEqual(['paga_factura', 33880, 0,
+      'Paga las facturas 1/2534 (314,60 €) y 3/123 (24,20 €), que ya existen (QBO vía Julio (30/11), 30/11).'])
+    expect(cuadreVias('2026-11', [], [p], []).cuadra).toBe(true)
+  })
+  it('si lo de cada factura no suma el cobro, para y lo dice', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:M2', importe: 338.8, decision: d('paga_factura', [{ factura: '1/2534', cent: 31460 }]) }), nada, new Set())
+    expect([p.estado, p.porque]).toEqual(['parar', 'Lo que paga de cada factura (1/2534 (314,60 €)) suma 314,60 € y el cobro es de 338,80 €.'])
+  })
+  it('a cuenta de una factura y el resto nuevo: la línea es solo lo que queda (181,50 €, base 150,00) y el cuadre da 0', () => {
+    const c = cobro({ clave: 'mov:V', importe: 533.11, decision: d('facturar', [{ factura: '1/2515', cent: 35161 }], '00001') })
+    const p = planCobro('2026-11', c, nada, new Set())
+    expect([p.estado, p.cliente, p.pagaFacturaCent, p.lineas.map((l) => [l.concepto.codigo, l.texto, l.baseCent, l.totalCent])]).toEqual(['listo', 900040, 35161,
+      [['00001', 'Gestoría mensual octubre 2026', 15000, 18150]]])
+    expect(p.porque).toContain('351,61 € pagan la factura 1/2515 (351,61 €), que ya existe')
+    expect(cuadreVias('2026-11', [], [p], [{ clave: 'mov:V', cliente: 900040, totalCent: 18150 }]).cuadra).toBe(true)
+  })
+  it('si lo que va a facturas que ya existen es todo el cobro, no se factura nada nuevo: para', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:V2', importe: 100, decision: d('facturar', [{ factura: '1/2515', cent: 10000 }], '00001') }), nada, new Set())
+    expect(p.estado).toBe('parar')
+  })
+})

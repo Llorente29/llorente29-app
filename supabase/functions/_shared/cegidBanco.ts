@@ -30,7 +30,14 @@ export interface ReciboBanco { gcId: string; importe: number; fecha: string; tex
 export type QueDecide = 'paga_factura' | 'facturar' | 'no_es_cobro'
 export interface DecisionBanco { decision: QueDecide; concepto: string | null; cliente: number | null; texto: string | null; quien: string | null; at: string | null
   /** La factura de Cegid que paga («1/2745»), si se sabe. */
-  factura?: string | null }
+  factura?: string | null
+  /**
+   * R23l · Lo que va a facturas que ya existen, factura a factura y cuánto a cada una (conta_banco_decision_parte): un
+   * cobro que paga varias («1/2534» y «3/123»), o que paga una a cuenta y el resto se factura nuevo.
+   */
+  partes?: readonly ParteDecision[] | null }
+/** R23l · Lo que un cobro paga de una factura que ya existe: su número («1/2515») y cuánto, en céntimos. */
+export interface ParteDecision { factura: string; cent: number }
 export interface CobroBanco {
   /** «mov:<movimiento>» (banco) o «tpv:<cuándo>|<importe>» (un pago con tarjeta). */
   clave: string
@@ -101,12 +108,23 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
   if (d) {
     const quien = d.quien ? ` (${d.quien}${d.at ? `, ${d.at.slice(8, 10)}/${d.at.slice(5, 7)}` : ''})` : ''
     // Respuesta 9 · El cliente que dice la decisión (QBO: «es el 718, no el 1014») manda sobre el de la ficha.
-    if (d.decision === 'paga_factura') return { ...base, cliente: d.cliente ?? c.codigo, estado: 'paga_factura', porque: `${d.factura ? `Paga la factura ${d.factura}, que ya existe` : 'Paga una factura que ya existe'}${quien}.`, pagaFacturaCent: total }
+    // R23l · Lo que va a facturas que ya existen, factura a factura.
+    const partes = (d.partes ?? []).filter((p) => p.cent > 0)
+    const partesCent = partes.reduce((t, p) => t + p.cent, 0)
+    const lista = partes.map((p) => `${p.factura} (${eur(p.cent)})`).join(' y ')
+    if (d.decision === 'paga_factura') {
+      if (partes.length && partesCent !== total) return parar(`Lo que paga de cada factura (${lista}) suma ${eur(partesCent)} y el cobro es de ${eur(total)}.`)
+      const que = partes.length > 1 ? `Paga las facturas ${lista}, que ya existen` : partes.length ? `Paga la factura ${partes[0].factura}, que ya existe`
+        : d.factura ? `Paga la factura ${d.factura}, que ya existe` : 'Paga una factura que ya existe'
+      return { ...base, cliente: d.cliente ?? c.codigo, estado: 'paga_factura', porque: `${que}${quien}.`, pagaFacturaCent: total }
+    }
     if (d.decision === 'no_es_cobro') return { ...base, estado: 'no_es_cobro', porque: `No es un cobro${quien}.`, noCobroCent: total }
     if (!d.cliente || !d.concepto) return parar('La decisión de facturar no tiene cliente o concepto.')
-    const l = linea(c.clave, 'decision', null, d.concepto, d.texto || conceptoDeCodigo(d.concepto)?.nombre || d.concepto, total)
+    if (partesCent >= total) return parar(`Lo que paga de facturas que ya existen (${lista}) es todo el cobro: no queda nada que facturar.`)
+    const l = linea(c.clave, 'decision', null, d.concepto, d.texto || conceptoDeCodigo(d.concepto)?.nombre || d.concepto, total - partesCent)
     if (typeof l === 'string') return parar(`No se puede facturar: ${l}.`)
-    return cerrar([l], d.cliente, {}, `Se factura con el concepto ${l.concepto.codigo}${quien}.`)
+    return cerrar([l], d.cliente, { pagaFacturaCent: partesCent },
+      `Se factura con el concepto ${l.concepto.codigo}${partes.length ? `; ${eur(partesCent)} pagan ${partes.length > 1 ? 'las facturas' : 'la factura'} ${lista}, que ya ${partes.length > 1 ? 'existen' : 'existe'}` : ''}${quien}.`)
   }
 
   if (c.tipo === 'tarjeta') {
