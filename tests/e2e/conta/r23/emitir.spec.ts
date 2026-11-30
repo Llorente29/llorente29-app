@@ -119,9 +119,43 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
 }
 
 
+// ── R23f · Una relación de cobros y facturas inventada (T11), como la devuelve conta_qbo_relacion_del_mes ───────────────────
+function relacionInventada(cuadra: boolean, emitidas: readonly Fila[]): Fila {
+  const num = (c: number): string | null => { const n = (emitidas.find((x) => x.cliente === c)?.customer_invoice as Fila | undefined)?.number_text; return n == null ? null : String(n) }
+  const cobro = (clave: string, fecha: string, via: string, cliente: number | null, nombre: string | null, cent: number, que: 'nueva' | 'existente' | 'pendiente', factura: string | null, porque: string) => ({
+    clave, fecha, via, cliente, nombre, importe_cent: cent, nueva_cent: que === 'nueva' ? cent : 0, existente_cent: que === 'existente' ? cent : 0, pendiente_cent: que === 'pendiente' ? cent : 0,
+    diferencia_cent: 0, donde: que, partes: [{ que, cent, factura, porque, propuesta: null }] })
+  const cobros = [
+    cobro('PM1', `${MES}-04`, 'GoCardless', 101, 'Construcciones Ficticias, S.A.', 12100, 'nueva', num(101), 'En su factura del mes.'),
+    cobro('PM2', `${MES}-04`, 'GoCardless', 102, 'Talleres de Prueba, S.L.', 12100, 'nueva', num(102), 'En su factura del mes.'),
+    cobro('PM4', `${MES}-04`, 'GoCardless', 103, 'Cliente Nuevo de Prueba, S.L.', 14520, 'nueva', num(103), 'En su factura del mes.'),
+    cobro('PM5', `${MES}-04`, 'GoCardless', 104, 'Reformas de Prueba, S.L.', 24200, 'nueva', num(104), 'En su factura del mes.'),
+    cobro('mov:00000000-0000-4000-8000-000000000001', `${MES}-17`, 'Banco', 105, 'Sociedad Nueva de Prueba, S.L.', 60810, 'existente', '2026/1/2745', 'QBO dijo qué factura paga.'),
+    cobro('tpv:2026-11-19T10:00:00Z|121.00', `${MES}-19`, 'Tarjeta', null, null, 12100, 'pendiente', null, 'No se sabe quién paga.'),
+  ]
+  const tot = (k: string) => cobros.reduce((t, c) => t + Number((c as Fila)[k]), 0)
+  const cobrado = tot('importe_cent') + (cuadra ? 0 : 100)
+  const fact = [101, 102, 103, 104].map((c) => ({ numero: num(c), fecha: num(c) ? '2026-12-04' : null, cliente: c, nombre: null, total_cent: c === 101 ? 12100 : c === 102 ? 12100 : c === 103 ? 14520 : 24200,
+    origen: 'sumied', estado: num(c) ? 'emitida' : 'por_emitir', serie: '1' }))
+  const facturas = [...fact, { numero: '2026/1/2745', fecha: '2026-11-17', cliente: 105, nombre: 'Sociedad Nueva de Prueba, S.L.', total_cent: 60810, origen: 'cegid', estado: 'emitida', serie: '1' }]
+  const eur = (c: number) => `${(c / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions)} €`
+  const dif = cobrado - tot('nueva_cent') - tot('existente_cent') - tot('pendiente_cent')
+  return { mes: MES, facturas, total_facturas: facturas.reduce((t, f) => t + f.total_cent, 0), total_cobros: cobrado, cobrado_cent: cobrado,
+    con_factura_nueva_cent: tot('nueva_cent'), con_factura_existente_cent: tot('existente_cent'), pendiente_cent: tot('pendiente_cent'), diferencia_cent: dif, cuadra: dif === 0,
+    cobros, fuera: [{ clave: 'mov:00000000-0000-4000-8000-000000000002', fecha: `${MES}-11`, via: 'Banco', importe_cent: 5000, porque: 'QBO dijo que no es un cobro de un cliente.' }],
+    leido_at: '2026-11-30T10:00:00Z', frase: `Cobrado ${eur(cobrado)} · con factura … · diferencia ${eur(dif)}` }
+}
+
 // ── R23 · Lo de emitir: la numeración, el mes, el visto bueno, Cegid, la emisión y el PDF ─────────────────────────────────
 async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
-  const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[], pdfs: [] as Buffer[], comprobarFalla: null as number | null }
+  const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[], pdfs: [] as Buffer[], comprobarFalla: null as number | null, relacionCuadra: true, guardadas: [] as Fila[] }
+  // R23f · La relación de cobros y facturas del mes (conta_qbo_relacion_del_mes): cuadra, salvo que la prueba diga otra cosa.
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_relacion_del_mes/, (r) => objeto(r, relacionInventada(e.relacionCuadra, e.emitidas)))
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_relacion_guardar/, (r) => {
+    e.pedidas.push({ accion: 'guardar_relacion' }); e.guardadas.push({ quien: 'Admin Norte', at: '2026-11-30T10:00:00Z' })
+    return objeto(r, { id: 'rel-1', at: '2026-11-30T10:00:00Z', frase: 'Guardada la relación de noviembre de 2026 con su fecha: Cobrado 1.358,30 € · con factura 1.237,30 € · pendiente de aplicar 121,00 € · diferencia 0,00 €.' })
+  })
+  await page.route(/\/rest\/v1\/conta_qbo_relacion_guardada\?/, (r) => json(r, e.guardadas.slice(-1)))
   await page.route(/\/rest\/v1\/rpc\/conta_numeracion_sumied/, (r) => objeto(r, { encendido: true, desde: '2026-11-28', quien: 'Admin Norte', cuando: '2026-11-28T10:00:00Z', ejercicio: 2026,
     cegid_leido_at: '2026-11-28T10:00:00Z',
     series: [{ serie: '1', ultimo_cegid: 2749, ultimo_sumied: 2749 + e.emitidas.length, siguiente: 2750 + e.emitidas.length, siguiente_texto: `2026/1/${2750 + e.emitidas.length}`, con_formato: true, cegid_por_delante: false }] }))
@@ -302,4 +336,73 @@ test('R23d · «Emitir las facturas» a 1366 con un suplido: su línea sin IVA, 
   expect(texto).toContain('Notaría y registro')
   expect(texto).toContain('2026/1/2750')
   for (const x of ['578,51', '121,49', '300,00', '1.000,00']) expect(texto).toContain(x)
+})
+
+// ── R23f · «Cobros y facturas del mes»: cada cobro y dónde está, la lista de QBO con número y fecha, y no se emite si no cuadra ──
+test('R23f · «Cobros y facturas del mes» a 1366: el cuadre, cada cobro en su sitio, las facturas con su número y su fecha', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const errores: string[] = []
+  page.on('pageerror', (x) => errores.push(x.message))
+  const s = await entrarComo(page, CUENTA_A.email)
+  const Q = await empresa(s)
+  await simular(page, Q)
+  const e = await simularEmitir(page)
+  e.vistoBueno = true
+  await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+
+  // 1 · Desde «Facturar el mes», el cuadre arriba, en una línea, y las tres cifras.
+  await page.locator('[data-prueba="abrir-relacion"]').getByRole('button', { name: 'Cobros y facturas del mes' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Cobros y facturas de noviembre de 2026' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-prueba="cuadre"]')).toContainText('Cobrado 1.358,30 € · con factura 1.237,30 € · pendiente de aplicar 121,00 € · diferencia 0,00 €')
+  await expect(page.locator('[data-prueba="cuadre"]')).toHaveAttribute('data-cuadra', 'si')
+  await expect(page.locator('[data-prueba="cifra-existente"]')).toContainText('608,10 €')
+
+  // 2 · Cada cobro, con dónde está: en su factura, pagando una que ya existía, o falta saber de quién es.
+  const tabla = page.locator('[data-prueba="tabla-cobros"]')
+  await expect(tabla.locator('[data-prueba="cobro"]')).toHaveCount(6)
+  await expect(tabla).toContainText('Paga la 2026/1/2745, que ya existía')
+  await expect(tabla).toContainText('En su factura de este mes (aún sin número: se pone al emitir)')
+  await page.locator('[data-prueba="filtro-pendiente"]').click()
+  await expect(tabla.locator('[data-prueba="cobro"]')).toHaveCount(1)
+  await expect(tabla).toContainText('Falta saber de quién es o qué paga: No se sabe quién paga.')
+  await page.locator('[data-prueba="filtro-todos"]').click()
+  await expect(page.locator('[data-prueba="fuera"]')).toContainText('No son cobros de un cliente · 1 · 50,00 €')
+  await foto(page, 'relacion-cobros-1366')
+
+  // 3 · Se baja en Excel y en PDF, y se guarda con su fecha.
+  const [excel] = await Promise.all([page.waitForEvent('download'), page.locator('[data-prueba="bajar-cobros-excel"]').click()])
+  expect(excel.suggestedFilename()).toMatch(/^Cobros-y-facturas-2026-11-.+\.xlsx$/)
+  const [pdf] = await Promise.all([page.waitForEvent('download'), page.locator('[data-prueba="bajar-cobros-pdf"]').click()])
+  expect(pdf.suggestedFilename()).toMatch(/\.pdf$/)
+  await page.locator('[data-prueba="guardar"]').click()
+  await expect(page.locator('[data-prueba="frase"]')).toContainText('Guardada la relación de noviembre de 2026 con su fecha')
+  await expect(page.locator('[data-prueba="guardada"]')).toContainText('Guardada por última vez el 30/11/2026')
+  expect(e.pedidas.filter((x) => x.accion === 'guardar_relacion')).toHaveLength(1)
+
+  // 4 · Las facturas del mes, la lista de QBO: las de Sumied y las de Cegid, con su número y su fecha.
+  await page.locator('[data-prueba="pestana-facturas"]').click()
+  const fs = page.locator('[data-prueba="tabla-facturas"]')
+  await expect(fs.locator('[data-prueba="factura"]')).toHaveCount(5)
+  await expect(fs.locator('[data-prueba="factura"][data-estado="por_emitir"]')).toHaveCount(4)
+  await expect(fs).toContainText('2026/1/2745')
+  await expect(fs).toContainText('17/11/2026')
+  await expect(fs).toContainText('Cegid')
+  const [lista] = await Promise.all([page.waitForEvent('download'), page.locator('[data-prueba="bajar-facturas-excel"]').click()])
+  expect(lista.suggestedFilename()).toMatch(/^Facturas-2026-11-.+\.xlsx$/)
+  await foto(page, 'relacion-facturas-1366')
+
+  // 5 · Si no cuadra, se ve en rojo y «Emitir las facturas» no deja emitir.
+  e.relacionCuadra = false
+  await page.locator('[data-prueba="volver"]').click()
+  await page.locator('[data-prueba="abrir-relacion"]').getByRole('button', { name: 'Cobros y facturas del mes' }).click()
+  await expect(page.locator('[data-prueba="cuadre"]')).toHaveAttribute('data-cuadra', 'no', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="guardar"]')).toBeDisabled()
+  await page.locator('[data-prueba="volver"]').click()
+  await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
+  await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toContainText('Los cobros y las facturas del mes no cuadran', { timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Retirar de Cegid y emitir' })).toBeDisabled()
+  expect(errores, 'errores de la página').toEqual([])
 })

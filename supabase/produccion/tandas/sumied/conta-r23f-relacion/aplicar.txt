@@ -1,0 +1,9 @@
+# R23f · La relación de cobros y facturas del mes y la lista de QBO con número y fecha (respuesta 4 al R23, puntos B y
+# C; acuerdo con el X36). Rama conta/r23f-relacion. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1600  conta_qbo_relacion_del_mes (nueva, solo lee: la que espera el X36), conta_qbo_relacion_guardar y la tabla
+#         conta_qbo_relacion_guardada (nuevas: lo guardado no se cambia ni se borra).
+#
+# Solo añade. Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Claude con el sí de Julio.
+cuenta: scripts/conta/produccion/cuentas/r23f-relacion.sql
+supabase/migrations/20261130T1600_r23f_relacion_del_mes.sql

@@ -105,3 +105,27 @@
 .r21-grupo-total { font-weight: 700; font-size: 15px; white-space: nowrap; }
 .r21-grupo-casos { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
 .r21-lista-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* R23f · «Cobros y facturas del mes» (respuesta 4 al R23, puntos B y C): la misma columna limpia de «Facturar el mes». Arriba,
+ * la línea del cuadre en grande (verde si la diferencia es 0,00 €; rojo si no); debajo, tres cifras; dos pestañas («Los
+ * cobros» y «Las facturas del mes») con su tabla, filtros en botones y las descargas. */
+.r23r-volver { font: inherit; font-size: 14px; color: var(--s-accion); background: none; border: 0; padding: 0; cursor: pointer; }
+.r23r-cuadre { margin-top: 16px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--s-ok); background: var(--s-superficie); font-size: 18px; font-weight: 700;
+  font-variant-numeric: tabular-nums; line-height: 1.4; }
+.r23r-cuadre[data-cuadra='no'] { border-color: var(--s-falta); color: var(--s-falta); }
+.r23r-cuadre small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--s-apoyo); }
+.r23r-cifras { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.r23r-cifra { padding: 12px 14px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: var(--s-superficie); }
+.r23r-cifra span { display: block; font-size: 13px; color: var(--s-apoyo); }
+.r23r-cifra strong { display: block; margin-top: 2px; font-size: 22px; font-variant-numeric: tabular-nums; }
+.r23r-cifra[data-tono='duda'] { border-color: var(--s-duda); background: var(--s-duda-fondo); }
+.r23r-pestanas { margin-top: 20px; display: flex; gap: 4px; border-bottom: 1px solid var(--s-borde-decorativo); }
+.r23r-pestana { font: inherit; font-size: 16px; font-weight: 600; padding: 10px 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--s-apoyo); cursor: pointer; }
+.r23r-pestana[aria-selected='true'] { color: var(--s-tinta); border-bottom-color: var(--s-accion); }
+.r23r-filtros { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.r23r-filtro { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--s-borde-control); background: var(--s-superficie); color: var(--s-tinta); cursor: pointer; }
+.r23r-filtro[aria-pressed='true'] { background: var(--s-accion); border-color: var(--s-accion); color: var(--s-sobre-accion); }
+.r23r-buscar { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--s-borde-control); border-radius: 8px; min-width: 220px; margin-left: auto; }
+.r23r-donde[data-que='pendiente'] { color: var(--s-duda); font-weight: 600; }
+.r23r-donde[data-que='no_cuadra'] { color: var(--s-falta); font-weight: 600; }
+.r23r-gris { color: var(--s-apoyo); }

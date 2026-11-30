@@ -66,6 +66,8 @@ export interface PropsFacturarMes {
   alVerFactura?: (clave: string) => void
   /** R23 · «Facturar con Sumied» encendido: Cegid ya no factura este mes. En vez de «Mandar a Cegid», «Emitir las facturas». */
   sumied?: { alEmitir: () => void } | null
+  /** R23f · «Cobros y facturas del mes»: cada cobro y dónde está, y la lista de facturas para QBO con su número y su fecha. */
+  relacion?: { alAbrir: () => void } | null
 }
 
 const TITULOS = ['Preparar el mes', 'Resolver lo pendiente', 'Mandar a Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Generar las facturas']
@@ -239,6 +241,12 @@ export function FacturarMes(p: PropsFacturarMes) {
           <div className="r21-botones" data-prueba="emitir-sumied">
             <span className="r21-nota">Este mes factura Sumied: Cegid ya no factura. Las facturas se emiten desde aquí, con la numeración que lleva QBO.</span>
             <button type="button" className="r21-boton" onClick={p.sumied.alEmitir}>Emitir las facturas</button>
+          </div>
+        )}
+        {p.relacion && (
+          <div className="r21-botones" data-prueba="abrir-relacion">
+            <button type="button" className="r21-boton" data-tipo="otro" onClick={p.relacion.alAbrir}>Cobros y facturas del mes</button>
+            <span className="r21-nota">Cada cobro y dónde está (en su factura, pagando una que ya existía o pendiente), y la lista de facturas para QBO con su número y su fecha.</span>
           </div>
         )}
         {p.revisar && p.revisar.facturas > 0 && (
