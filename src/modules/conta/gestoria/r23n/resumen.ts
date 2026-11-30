@@ -188,7 +188,24 @@ export function lineasCuadre(r: ResumenMes): [string, number][] {
 
 /** R23p · Una fila de la tarjeta del paso 3: el apartado en palabras llanas, cuántas, su cifra del cuadre y sus listas. */
 export interface FilaTarjeta { id: 'normales' | 'simplificadas' | 'suplidos' | 'pagos' | 'anadir' | 'pendientes'; titulo: string; cuantas: string; n: number; cent: number
-  tablas: TablaApartado[]; tono: 'aviso' | null }
+  tablas: TablaApartado[]; tono: 'aviso' | null
+  /** R23q · El enlace que abre su lista: «Ver la» / «Ver las N» (facturas), «Ver el cobro» / «Ver los N cobros» (cobros). */
+  ver: string }
+
+/** R23q · El texto del enlace de una fila: de facturas, «Ver la» / «Ver las N»; de cobros, «Ver el cobro» / «Ver los N cobros». */
+export const textoVer = (n: number, de: 'factura' | 'cobro') =>
+  de === 'cobro' ? (n === 1 ? 'Ver el cobro' : `Ver los ${n.toLocaleString('es-ES')} cobros`) : (n === 1 ? 'Ver la' : `Ver las ${n.toLocaleString('es-ES')}`)
+
+/**
+ * R23q · Cuántas facturas normales, por serie: «197 de la serie 1 · 11 de Contasimple». Así la cifra de la serie 1 es la del
+ * botón «Revisar las N facturas» (que revisa solo la serie 1) y las dos juntas, las de «Ver las N». Con una sola serie,
+ * «N facturas».
+ */
+export function cuantasNormales(normales: readonly { serie: string; facturas: readonly unknown[] }[]): string {
+  const total = normales.reduce((s, x) => s + x.facturas.length, 0)
+  if (normales.length < 2) return cuantas(total, 'factura', 'facturas')
+  return normales.map((x) => `${x.facturas.length.toLocaleString('es-ES')} de ${x.serie === '3' ? 'Contasimple' : `la serie ${x.serie}`}`).join(' · ')
+}
 
 const cuantas = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`
 
@@ -204,18 +221,18 @@ export function filasTarjeta(r: ResumenMes): FilaTarjeta[] {
   const series = r.normales.map((x) => x.serie)
   const filas: FilaTarjeta[] = [
     { id: 'normales', titulo: `Facturas normales (${series.length > 1 ? `serie ${series.slice(0, -1).join(', ')} y ${series[series.length - 1]}` : `serie ${series[0] ?? '1'}`})`,
-      cuantas: cuantas(nNormales, 'factura', 'facturas'), n: nNormales, cent: c.normalesCent, tablas: de(APARTADOS.normales.titulo), tono: null },
+      cuantas: cuantasNormales(r.normales), n: nNormales, cent: c.normalesCent, tablas: de(APARTADOS.normales.titulo), tono: null, ver: textoVer(nNormales, 'factura') },
     { id: 'simplificadas', titulo: 'Facturas simplificadas (sin destinatario)', cuantas: cuantas(r.simplificadas.lista.length, 'factura', 'facturas'), n: r.simplificadas.lista.length,
-      cent: c.simplificadasCent, tablas: de(APARTADOS.simplificadas.titulo), tono: null },
+      cent: c.simplificadasCent, tablas: de(APARTADOS.simplificadas.titulo), tono: null, ver: textoVer(r.simplificadas.lista.length, 'factura') },
     { id: 'suplidos', titulo: 'Suplidos recibidos (sin factura hasta que acabe el trámite)', cuantas: cuantas(r.suplidos.lista.length, 'cobro', 'cobros'), n: r.suplidos.lista.length,
-      cent: c.suplidosCent, tablas: de(APARTADOS.suplidos.titulo), tono: null },
+      cent: c.suplidosCent, tablas: de(APARTADOS.suplidos.titulo), tono: null, ver: textoVer(r.suplidos.lista.length, 'cobro') },
     { id: 'pagos', titulo: 'Pagos de facturas que ya existían', cuantas: cuantas(r.pagos.lista.length, 'factura', 'facturas'), n: r.pagos.lista.length,
-      cent: c.pagosCent, tablas: de(APARTADOS.pagos.titulo), tono: null },
+      cent: c.pagosCent, tablas: de(APARTADOS.pagos.titulo), tono: null, ver: textoVer(r.pagos.lista.length, 'factura') },
   ]
   if (c.porAnadirCent) filas.push({ id: 'anadir', titulo: `Cobros resueltos que aún no están en una factura: pulsa “${botonAnadir(c.porAnadirCobros)}”`,
-    cuantas: c.porAnadirCobros ? cuantas(c.porAnadirCobros, 'cobro', 'cobros') : '', n: c.porAnadirCobros, cent: c.porAnadirCent, tablas: [], tono: 'aviso' })
+    cuantas: c.porAnadirCobros ? cuantas(c.porAnadirCobros, 'cobro', 'cobros') : '', n: c.porAnadirCobros, cent: c.porAnadirCent, tablas: [], tono: 'aviso', ver: textoVer(c.porAnadirCobros, 'cobro') })
   filas.push({ id: 'pendientes', titulo: 'Pendientes (falta saber de quién son)', cuantas: cuantas(c.pendientesCobros, 'cobro', 'cobros'), n: c.pendientesCobros,
-    cent: c.pendientesCent, tablas: [], tono: c.pendientesCent ? 'aviso' : null })
+    cent: c.pendientesCent, tablas: [], tono: c.pendientesCent ? 'aviso' : null, ver: textoVer(c.pendientesCobros, 'cobro') })
   return filas
 }
 

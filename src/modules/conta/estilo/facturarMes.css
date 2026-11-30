@@ -200,7 +200,7 @@
 .r23p-filas tr + tr > * { border-top: 1px solid var(--s-borde-decorativo); }
 .r23p-filas tr[data-tono='aviso'] th, .r23p-filas tr[data-tono='aviso'] td { color: var(--s-duda); font-weight: 600; }
 .r23p-cuantas { color: var(--s-apoyo); }
-.r23p-ver { width: 1%; text-align: right; }
+.r23p-ver { width: 1%; text-align: right; white-space: nowrap; }
 .r23p-enlace { font: inherit; font-size: 15px; background: none; border: 0; padding: 0; color: var(--s-accion); text-decoration: underline; cursor: pointer; }
 .r23p-tarjeta .r21-botones { margin-top: 12px; }
 .r23p-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; padding: 24px; }

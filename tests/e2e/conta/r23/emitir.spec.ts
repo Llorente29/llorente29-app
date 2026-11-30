@@ -279,8 +279,10 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(tarjeta.locator('[data-prueba="resumen-linea"]')).toContainText('Cobrado 1.358,30 € · diferencia 0,00 €', { timeout: 30_000 })
     await expect(paso3.locator('[data-prueba="cuadre"]')).toHaveCount(0)
     await expect(paso3.locator('table.r21-tabla')).toHaveCount(0)
-    // Las 4 de la serie 1 y la de Contasimple (serie 3); la cifra es la del cuadre (lo cobrado en ellas).
-    await expect(tarjeta.locator('[data-prueba="resumen-fila-normales"]')).toContainText('5 facturas')
+    // Las 4 de la serie 1 y la de Contasimple (serie 3), cada serie con lo suyo (R23q: la de la serie 1 es la del botón
+    // «Revisar las 4 facturas»; las dos juntas, las de «Ver las 5»); la cifra es la del cuadre (lo cobrado en ellas).
+    await expect(tarjeta.locator('[data-prueba="resumen-fila-normales"]')).toContainText('4 de la serie 1 · 1 de Contasimple')
+    await expect(tarjeta.locator('[data-prueba="ver-normales"]')).toHaveText('Ver las 5')
     await expect(tarjeta.locator('[data-prueba="resumen-fila-normales"]')).toContainText('629,20 €')
     await expect(tarjeta.locator('[data-prueba="resumen-fila-pagos"]')).toContainText('608,10 €')
     await expect(tarjeta.locator('[data-prueba="resumen-fila-pendientes"]')).toContainText('121,00 €')
