@@ -14,6 +14,9 @@
 --      pantalla, «Ha cambiado»).
 --   5. 9105: «Está bien»; después una corrección de una persona → revisada al decidir, el mismo total.
 --   6. 9106: «Hay un error»; una corrección después → sigue con su error (sale en Pendientes).
+--   6b. 9107: nadie la ha mirado y su cobro de GoCardless entra solo → sin revisión; una persona une su GoCardless a la
+--      ficha (public.conta_cobro_cliente) → revisada al decidir. 9108: atada al código (public.conta_cegid_atado) en octubre,
+--      antes del mes que se factura → no cuenta. 9109: «Juntar fichas» (public.conta_cliente_union) → revisada al decidir.
 --   7. La vuelta atrás de la 2340 (sin disparadores ni funciones; las columnas se quedan) y la de la 2338 (las quita).
 --   8. La 2350: public.conta_qbo_emitir pide el IVA de cada línea exacto (sin el céntimo de margen), y su vuelta atrás lo
 --      devuelve. Emitir de verdad con la 2350 lo prueba otra vez 20261130_r23g_emitir_series_prueba.sql (en la lista de staging).
@@ -101,6 +104,41 @@ begin
   values (v_acc, emp, '2026-11-01', 9106, '1', 'PM0R23R0000000000000000006', 'servicio', '{"servicio": "gestoria", "mes": "2026-11"}', 'Persona de Prueba');
   if (select estado from public.conta_factura_revision where company_id = emp and cliente = 9106 and sustituido_at is null) <> 'error' then
     raise exception 'PRUEBA R23r · 6: la 9106 tenía «Hay un error» y tenía que seguir así.';
+  end if;
+
+  -- 6b · Las decisiones sobre la ficha.
+  insert into public.party (id, account_id, name) values
+    ('c0f23e00-0000-4000-8000-000000009107', v_acc, 'Cliente de Prueba R23r Siete, S.L.'),
+    ('c0f23e00-0000-4000-8000-000000009108', v_acc, 'Cliente de Prueba R23r Ocho, S.L.'),
+    ('c0f23e00-0000-4000-8000-000000009109', v_acc, 'Cliente de Prueba R23r Nueve, S.L.'),
+    ('c0f23e00-0000-4000-8000-000000009199', v_acc, 'Cliente de Prueba R23r Nueve (otra ficha), S.L.');
+  insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente, forma_cobro) values
+    (emp, 'c0f23e00-0000-4000-8000-000000009107', v_acc, 9107, 'gocardless'),
+    (emp, 'c0f23e00-0000-4000-8000-000000009108', v_acc, 9108, 'gocardless'),
+    (emp, 'c0f23e00-0000-4000-8000-000000009109', v_acc, 9109, 'gocardless');
+  insert into public.conta_cegid_atado (company_id, account_id, party_id, codigo, como, quien, at)
+  values (emp, v_acc, 'c0f23e00-0000-4000-8000-000000009108', 9108, 'a_mano', 'Persona de Prueba', '2026-10-15T10:00:00Z');
+  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado) values
+    (emp, v_acc, 'PM0R23R0000000000000000007', '2026-11', 9107, '00001', '1', 'GESTORIA MENSUAL', 60, 72.6, 'mandada'),
+    (emp, v_acc, 'PM0R23R0000000000000000008', '2026-11', 9108, '00001', '1', 'GESTORIA MENSUAL', 60, 72.6, 'mandada'),
+    (emp, v_acc, 'PM0R23R0000000000000000009', '2026-11', 9109, '00001', '1', 'GESTORIA MENSUAL', 60, 72.6, 'mandada');
+  if exists (select 1 from public.conta_factura_revision where company_id = emp and cliente in (9107, 9108, 9109)) then
+    raise exception 'PRUEBA R23r · 6b: un cobro que entra solo no deja la factura revisada.';
+  end if;
+  update public.conta_cobro_cliente set gc_cliente_id = 'CU0R23R7', gc_casado_por = 'persona', updated_at = now(), updated_by_name = 'Persona de Prueba'
+   where company_id = emp and codigo_cliente = 9107;
+  select * into r from public.conta_factura_revision where company_id = emp and cliente = 9107 and sustituido_at is null;
+  if r.por_decision is distinct from 'Revisada al decidir: unir su GoCardless a la ficha' or r.quien <> 'Persona de Prueba' then
+    raise exception 'PRUEBA R23r · 6b: la 9107 tenía que quedar revisada al unir su GoCardless a la ficha, y es «%».', r.por_decision;
+  end if;
+  if exists (select 1 from public.conta_factura_revision where company_id = emp and cliente = 9108) then
+    raise exception 'PRUEBA R23r · 6b: la 9108 se ató en octubre, antes del mes que se factura: no cuenta.';
+  end if;
+  insert into public.conta_cliente_union (account_id, company_id, kept_party_id, gone_party_id, motivo, porque_queda, antes, resumen, hecho_por_nombre)
+  values (v_acc, emp, 'c0f23e00-0000-4000-8000-000000009109', 'c0f23e00-0000-4000-8000-000000009199', 'Prueba', 'Prueba', '{}', 'Prueba', 'Persona de Prueba');
+  select * into r from public.conta_factura_revision where company_id = emp and cliente = 9109 and sustituido_at is null;
+  if r.por_decision is distinct from 'Revisada al decidir: juntar dos fichas del cliente' then
+    raise exception 'PRUEBA R23r · 6b: la 9109 tenía que quedar revisada al juntar sus fichas, y es «%».', r.por_decision;
   end if;
 
   raise notice 'PRUEBA R23r: las 6 en verde.';

@@ -3,13 +3,16 @@
  "medido": "2026-11-30T22:55Z",
  "tanda": {
   "supabase/migrations/20261130T2338_r23r_revisada_al_decidir_columnas.sql": "09077a291e178c590fa484fb83093af4",
-  "supabase/migrations/20261130T2340_r23r_revisada_al_decidir.sql": "effa53f3401b94dbb8bc019f44d0d64d",
-  "supabase/migrations/20261130T2345_r23r_revisadas_al_decidir_noviembre.sql": "5bf8fbf928382627ed8a9f8807c81827",
+  "supabase/migrations/20261130T2340_r23r_revisada_al_decidir.sql": "2f78d0c4df04edd40ada4429db349ab8",
+  "supabase/migrations/20261130T2345_r23r_revisadas_al_decidir_noviembre.sql": "e673687476f176ec0f93dae8e976b965",
   "supabase/migrations/20261130T2350_r23r_emitir_iva_linea_a_linea.sql": "a2fed4b3064cb495b3d41675aafb2d2e"
  },
  "contexto": {
   "tablas": [
+   "public.conta_cegid_atado",
    "public.conta_cegid_incidencia",
+   "public.conta_cliente_union",
+   "public.conta_cobro_cliente",
    "public.conta_factura_correccion",
    "public.conta_factura_revision",
    "public.conta_factura_suplido",

@@ -3,11 +3,11 @@
 #
 #   2338  AÑADE las dos columnas de conta_factura_revision (por_decision, decision_at).
 #   2340  Una factura cuyo cambio viene de una decisión de una persona (banco o tarjeta, «Cambiar el cliente», «Repartir»,
-#         una corrección o un suplido) queda revisada por ella: «Revisada al decidir: …». AÑADE cuatro
-#         funciones; CAMBIA en caliente: cuatro disparadores nuevos (las líneas mandadas,
-#         las correcciones, los suplidos y los cambios de cliente). No escribe ninguna fila al aplicarse.
-#   2345  Datos sobre lo que existe (autorizo): las facturas de noviembre de QBO que ya vienen de decisiones (18 medidas el
-#         30/11), revisadas al decidir. Quedan sin revisar 725 y 1001 (un cobro que entró sin decisión).
+#         una corrección, un suplido, juntar fichas, atar la ficha o unir su GoCardless) queda revisada por ella: «Revisada al decidir: …». AÑADE cuatro
+#         funciones; CAMBIA en caliente: siete disparadores nuevos (las líneas mandadas,
+#         las correcciones, los suplidos, los cambios de cliente, las juntas, los atados y el cobro de la ficha). No escribe nada.
+#   2345  Datos sobre lo que existe (autorizo): las facturas de noviembre de QBO que ya vienen de decisiones (20 medidas el
+#         30/11, también 725 y 1001 por las decisiones sobre su ficha), revisadas al decidir. No queda ninguna sin revisar.
 #   2350  CAMBIA conta_qbo_emitir (misma firma): el IVA de cada línea emitida, exacto (decisión de Julio, 30/11, opción A:
 #         el IVA línea a línea); quita el céntimo de margen. No escribe ninguna fila.
 #
