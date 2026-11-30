@@ -14,6 +14,7 @@
 --      mandado a cobrar.
 --   5. Deshacer: todo EXACTAMENTE como en el paso 0, fila a fila y con sus fechas.
 --   6. El NIF: si la que queda no tiene, pasa (con su apunte en conta_cliente_dato_cambio) y al deshacer vuelve.
+--   7. La vuelta atrás de la 2200: con una junta sin deshacer, PARA; con todas deshechas, fuera las funciones y el rastro.
 
 \set ON_ERROR_STOP 1
 begin;
@@ -46,16 +47,16 @@ end $f$;
 -- 0 · Las fichas, como las parejas de QBO.
 do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; e uuid; q uuid; s uuid; c uuid; d uuid; q3 uuid; s3 uuid; v_ca uuid; v_serv uuid; v_lec uuid;
-  nif text[]; n int; i int;
+  v_nifs text[]; n int; i int;
 begin
   select id into e from public.company where account_id = a order by created_at limit 1;
   for i in 1..6 loop
     n := 99800 + i;
-    nif := nif || (lpad(n::text, 8, '0') || substr('TRWAGMYFPDXBNJZSQVHLCKE', (n % 23) + 1, 1));
+    v_nifs := v_nifs || (lpad(n::text, 8, '0') || substr('TRWAGMYFPDXBNJZSQVHLCKE', (n % 23) + 1, 1));
   end loop;
   insert into _r23m values ('e', e::text);
   -- La de la contabilidad (con su 430 traída, como la migración de ERP10) y con su NIF.
-  insert into public.party (account_id, name, tax_id, source, created_by_name) values (a, 'FICHA INVENTADA UNO', nif[1], 'migrated', 'Prueba R23m') returning id into q;
+  insert into public.party (account_id, name, tax_id, source, created_by_name) values (a, 'FICHA INVENTADA UNO', v_nifs[1], 'migrated', 'Prueba R23m') returning id into q;
   insert into public.party_role (account_id, party_id, role) values (a, q, 'customer');
   insert into public.company_account (account_id, company_id, plan, code, template_code, name, kind, source)
   values (a, e, 'pymes', '430099801', '4300', 'FICHA INVENTADA UNO', 'own', 'migrated') returning id into v_ca;
@@ -64,7 +65,7 @@ begin
   insert into public.conta_gestoria_cliente (party_id, account_id, crm, tipo_ficha, id_externo, ficha, huella) values (q, a, 'bitrix24', 'empresa', '99801', '{"nombre":"FICHA INVENTADA UNO"}', 'prueba');
   -- La de la gestoría: código de Cegid, GoCardless, Bitrix24, recibo preparado, línea, datos fiscales y un apunte.
   insert into public.party (account_id, name, source, created_by_name) values (a, 'FICHA INVENTADA UNO GESTORIA', 'crm', 'Prueba R23m') returning id into s;
-  insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif) values (e, a, 99801, 'FICHA INVENTADA UNO', nif[1]);
+  insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif) values (e, a, 99801, 'FICHA INVENTADA UNO', v_nifs[1]);
   insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente, forma_cobro, gc_cliente_id, gc_casado_por, updated_at, updated_by_name)
   values (e, s, a, 99801, 'gocardless', 'GCPRUEBAR23M1', 'correo', timestamptz '2026-11-20 10:00+00', 'GoCardless');
   insert into public.conta_gc_cliente (company_id, gc_id, account_id, party_id, casado_por) values (e, 'GCPRUEBAR23M1', a, s, 'correo');
@@ -81,7 +82,7 @@ begin
   insert into public.conta_cliente_dato_cambio (account_id, company_id, party_id, campo, valor_antes, valor_nuevo, fuente, como, hecho_por_nombre)
   values (a, e, s, 'calle', null, 'Calle Inventada 1', 'Bitrix24', 'solo', 'Prueba R23m');
   -- Dos con contabilidad (no se juntan) y una con otro código de Cegid.
-  insert into public.party (account_id, name, tax_id, source) values (a, 'FICHA INVENTADA DOS', nif[2], 'migrated') returning id into c;
+  insert into public.party (account_id, name, tax_id, source) values (a, 'FICHA INVENTADA DOS', v_nifs[2], 'migrated') returning id into c;
   insert into public.company_account (account_id, company_id, plan, code, template_code, name, kind, source)
   values (a, e, 'pymes', '430099802', '4300', 'FICHA INVENTADA DOS', 'own', 'migrated') returning id into v_ca;
   insert into public.company_account_link (account_id, company_id, company_account_id, entity, entity_id, role, source) values (a, e, v_ca, 'customer', c::text, 'principal', 'migrated');
@@ -92,9 +93,9 @@ begin
   insert into public.company_account (account_id, company_id, plan, code, template_code, name, kind, source)
   values (a, e, 'pymes', '430099804', '4300', 'FICHA INVENTADA CUATRO', 'own', 'migrated') returning id into v_ca;
   insert into public.company_account_link (account_id, company_id, company_account_id, entity, entity_id, role, source) values (a, e, v_ca, 'customer', q3::text, 'principal', 'migrated');
-  insert into public.party (account_id, name, tax_id, source) values (a, 'FICHA INVENTADA CUATRO', nif[4], 'crm') returning id into s3;
+  insert into public.party (account_id, name, tax_id, source) values (a, 'FICHA INVENTADA CUATRO', v_nifs[4], 'crm') returning id into s3;
   insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente) values (e, s3, a, 99804);
-  insert into _r23m values ('q', q::text), ('s', s::text), ('c', c::text), ('d', d::text), ('q3', q3::text), ('s3', s3::text), ('nif1', nif[1]), ('nif4', nif[4]),
+  insert into _r23m values ('q', q::text), ('s', s::text), ('c', c::text), ('d', d::text), ('q3', q3::text), ('s3', s3::text), ('nif1', v_nifs[1]), ('nif4', v_nifs[4]),
                            ('foto0', pg_temp.r23m_foto(q, s)), ('foto3', pg_temp.r23m_foto(q3, s3)),
                            ('cambio0', (select count(*) from public.conta_cliente_dato_cambio)::text);
 end $$;
@@ -255,6 +256,28 @@ do $$ begin
     raise exception 'R23m · 6: al deshacer, el NIF o su apunte no vuelven como estaban.';
   end if;
   raise notice 'R23m · 6: el NIF pasa con su apunte y vuelve al deshacer. OK';
+end $$;
+
+-- 7 · La vuelta atrás de la 2200.
+select public._conta_cliente_juntar((select v::uuid from _r23m where k = 'e'), (select v::uuid from _r23m where k = 'q'), (select v::uuid from _r23m where k = 's'), 'prueba', 'Prueba R23m', false);
+savepoint con_junta;
+\set ON_ERROR_STOP 0
+\i supabase/vuelta-atras/20261130T2200_r23m_juntar_fichas_de_cliente.down.sql
+\set down_fallo :ERROR
+\set ON_ERROR_STOP 1
+rollback to savepoint con_junta;
+\if :down_fallo
+\echo 'R23m · 7: con una junta sin deshacer, la vuelta atrás de la 2200 para. OK'
+\else
+do $$ begin raise exception 'R23m · 7: la vuelta atrás de la 2200 ha seguido con una junta sin deshacer.'; end $$;
+\endif
+select public._conta_cliente_juntar_deshacer(id, 'Prueba R23m') from public.conta_cliente_union where deshecho_at is null;
+\i supabase/vuelta-atras/20261130T2200_r23m_juntar_fichas_de_cliente.down.sql
+do $$ begin
+  if to_regclass('public.conta_cliente_union') is not null or to_regprocedure('public.conta_cliente_juntar(uuid,uuid,uuid)') is not null then
+    raise exception 'R23m · 7: la vuelta atrás de la 2200 ha dejado algo.';
+  end if;
+  raise notice 'R23m · 7: con todas deshechas, la vuelta atrás de la 2200 lo quita todo. OK';
 end $$;
 
 rollback;

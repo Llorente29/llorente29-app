@@ -12,6 +12,8 @@
 --      con el DNI (apuntado), el código atado y la dirección de Cegid (apuntada).
 --   4. Otra vez: PARA (ya juntadas) sin tocar nada.
 --   5. La vuelta atrás: todo EXACTAMENTE como en el paso 0, fila a fila y con sus fechas, y ni rastro de las juntas.
+-- sin usuario: la 2210 es un cambio de datos que se aplica una vez, como la tanda (no crea nada que llame un usuario);
+-- «Juntar con…» como usuario (administrador, y quien no lo es) lo prueba 20261130_r23m_juntar_fichas_prueba.sql.
 
 \set ON_ERROR_STOP 1
 begin;
