@@ -1,98 +1,190 @@
 // supabase/functions/_shared/cobros/recobro.ts
 //
-// R24 · paso 2 · El recobro por calendario (Julio, 29/11). Puro: lo usan el aviso de cada mañana, las pantallas y el
-// botón «Reclamar». El reloj empieza el día del devuelto o del «sin cargo» (devuelto_el del recibo, reciboControl.ts).
+// R24 · paso 2 · El recobro por calendario. Puro: lo usan la lista de cada día, las pantallas y «Reclamar».
+// El reloj empieza el día del devuelto o del «sin cargo» (devuelto_el del recibo, reciboControl.ts).
 //
-//   Día 0   aviso al cliente con el enlace de pago        Sumied, solo
-//   Día 3   recordatorio, con el mismo enlace             Sumied, solo
-//   Día 7   reintento del cobro por GoCardless            Sumied, solo (si la cuenta lo permite)
-//   Día 15  tarea «Llamar» en Bitrix24 para el responsable Sumied crea la tarea
-//   Día 30  pasa a «Lo decide QBO»                         QBO: seguir, dar de baja o incobrable
-//
-// Los días se cambian en Ajustes › Cobros (estos, de serie). El calendario se para cuando entra el pago, cuando QBO pone
-// «Dice que ha pagado» o cuando QBO lo pausa a mano. Nada sale a un cliente con «Reclamar solo» apagado (de serie, y
-// solo lo enciende Julio), salvo «Mandar solo a este para probar», a un cliente, a mano.
+// Reglas de Julio (26/11 y 30/11):
+//   · Sin reintentos de GoCardless: tienen coste. Se reclama con un enlace de pago (Redsys) cada 3 días, como
+//     mucho 3 avisos: días 0, 3 y 6. El día 9 pasa a «Lo decide QBO». Los días y el número de avisos se cambian
+//     en Ajustes › Cobros (éstos, de serie).
+//   · El enlace lleva el recargo por devuelto: concepto 0018, 1,65 € + IVA 21 % = 2,00 €.
+//   · Siempre hay una confirmación antes de lanzar: el calendario PREPARA los avisos de hoy, pero no sale ninguno sin
+//     que una persona de QBO lo confirme («Enviar los N avisos», o «Reclamar» a mano para uno).
+//   · Con «Reclamar solo» apagado (de serie; solo lo enciende Julio) no sale nada, ni con confirmación.
+//   · Un aviso que no se confirma hoy sigue tocando mañana: no se pierde, y nunca salen dos el mismo día.
+// El calendario se para cuando entra el pago, cuando el cliente dice que ha pagado (se espera a ver el dinero) o
+// cuando QBO lo pausa.
 
-export type PasoRecobro = 'aviso' | 'recordatorio' | 'reintento' | 'llamar' | 'decide_qbo'
-export const PASOS_RECOBRO: readonly PasoRecobro[] = ['aviso', 'recordatorio', 'reintento', 'llamar', 'decide_qbo']
+export interface AjustesRecobro {
+  /** Días entre un aviso y el siguiente. */
+  cadaDias: number
+  /** Cuántos avisos, como mucho. */
+  avisos: number
+}
+export const AJUSTES_DE_SERIE: Readonly<AjustesRecobro> = { cadaDias: 3, avisos: 3 }
 
-export interface DiasRecobro { aviso: number; recordatorio: number; reintento: number; llamar: number; decide_qbo: number }
-export const DIAS_DE_SERIE: Readonly<DiasRecobro> = { aviso: 0, recordatorio: 3, reintento: 7, llamar: 15, decide_qbo: 30 }
+/** El recargo por devuelto, dentro del enlace de pago: concepto 0018, 1,65 € + IVA 21 % = 2,00 €. */
+export const RECARGO_DEVUELTO = { concepto: '0018', baseCent: 165, ivaPct: 21, ivaCent: 35, totalCent: 200 } as const
 
-/** Unos días valen si van en orden y dentro del mes y medio: ni uno antes que el anterior, ni negativos, ni más de 60. */
-export function diasValidos(d: DiasRecobro): string | null {
-  const xs = PASOS_RECOBRO.map((p) => d[p])
-  if (xs.some((x) => !Number.isInteger(x) || x < 0 || x > 60)) return 'Cada día va de 0 a 60.'
-  for (let i = 1; i < xs.length; i++) if (xs[i] <= xs[i - 1]) return `«${NOMBRE[PASOS_RECOBRO[i]]}» tiene que ir después de «${NOMBRE[PASOS_RECOBRO[i - 1]]}».`
+/** Lo que paga el cliente con el enlace: lo devuelto más el recargo. */
+export const importeEnlaceCent = (devueltoCent: number) => devueltoCent + RECARGO_DEVUELTO.totalCent
+
+/** Unos ajustes valen si el intervalo va de 1 a 15 días y los avisos de 1 a 5. Si no, la frase de por qué. */
+export function ajustesValidos(a: AjustesRecobro): string | null {
+  if (!Number.isInteger(a.cadaDias) || a.cadaDias < 1 || a.cadaDias > 15) return 'Entre aviso y aviso, de 1 a 15 días.'
+  if (!Number.isInteger(a.avisos) || a.avisos < 1 || a.avisos > 5) return 'De 1 a 5 avisos.'
   return null
 }
 
-export const NOMBRE: Readonly<Record<PasoRecobro, string>> = {
-  aviso: 'Aviso con el enlace de pago', recordatorio: 'Recordatorio', reintento: 'Reintento por GoCardless', llamar: 'Llamar', decide_qbo: 'Lo decide QBO',
-}
-/** Lo que se dice antes de que pase («Mañana sale el recordatorio»). */
-const QUE_PASA: Readonly<Record<PasoRecobro, string>> = {
-  aviso: 'sale el aviso con el enlace de pago', recordatorio: 'sale el recordatorio', reintento: 'GoCardless lo vuelve a intentar',
-  llamar: 'sale la tarea «Llamar» en Bitrix24', decide_qbo: 'pasa a «Lo decide QBO»',
+/** Los días de cada aviso desde el devuelto (de serie: 0, 3 y 6). */
+export const diasDeLosAvisos = (a: AjustesRecobro) => Array.from({ length: a.avisos }, (_, i) => i * a.cadaDias)
+/** El día que pasa a «Lo decide QBO» (de serie: el 9). */
+export const diaDecideQbo = (a: AjustesRecobro) => a.avisos * a.cadaDias
+
+/** Los ajustes en palabras, para Ajustes › Cobros: «3 avisos: los días 0, 3 y 6. El día 9, lo decide QBO.» */
+export function textoAjustes(a: AjustesRecobro): string {
+  const ds = diasDeLosAvisos(a)
+  const lista = ds.length === 1 ? `${ds[0]}` : `${ds.slice(0, -1).join(', ')} y ${ds[ds.length - 1]}`
+  return `${a.avisos === 1 ? '1 aviso: el día' : `${a.avisos} avisos: los días`} ${lista}. El día ${diaDecideQbo(a)}, lo decide QBO.`
 }
 
 /** Por qué está parado el calendario de un recibo (null: no está parado). */
 export type Parada = 'pagado' | 'dice_que_ha_pagado' | 'pausado' | null
 
+export type Paso = { tipo: 'aviso'; n: number } | { tipo: 'decide_qbo' }
+
 export interface EntradaCalendario {
   /** El día del devuelto o del «sin cargo» (AAAA-MM-DD). */
   devueltoEl: string
   hoy: string
-  dias: DiasRecobro
+  ajustes: AjustesRecobro
   parada: Parada
-  /** Lo que ya ha hecho el recobro (para no repetir un paso). */
-  hechos: readonly PasoRecobro[]
-  /** Sin reintento por GoCardless (la cuenta no lo permite o el recibo no salió de GoCardless): ese paso no sale. */
-  sinReintento?: boolean
+  /** Los días (AAAA-MM-DD) en que salió cada aviso ya enviado, en orden. */
+  avisosEnviados: readonly string[]
 }
 
 export interface EstadoCalendario {
   /** Días desde el devuelto. */
   dia: number
-  /** Los pasos que tocan hoy y aún no se han hecho (en orden). Vacío si está parado. */
-  tocanHoy: PasoRecobro[]
-  /** El último paso hecho. */
-  ultimo: PasoRecobro | null
-  /** El siguiente paso y su fecha, o null si ya no queda ninguno o está parado. */
-  siguiente: { paso: PasoRecobro; el: string } | null
-  /** En palabras: en qué paso va y qué pasa después y cuándo. */
+  /** Lo que toca hoy y aún no se ha hecho (como mucho, un aviso), o null. */
+  tocaHoy: Paso | null
+  /** Lo siguiente y su fecha, o null si está parado. */
+  siguiente: { paso: Paso; el: string } | null
+  /** En palabras: en qué va y qué pasa después y cuándo. */
   frase: string
 }
 
 const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
 const sumar = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`
 const cuandoEs = (hoy: string, el: string) => {
   const n = diasEntre(hoy, el)
   if (n <= 0) return 'Hoy'
   if (n === 1) return 'Mañana'
-  return `El ${el.slice(8, 10)}/${el.slice(5, 7)}`
+  return `El ${ddmm(el)}`
 }
+const nombrePaso = (p: Paso, total: number) => (p.tipo === 'decide_qbo' ? 'lo decide QBO' : `el aviso ${p.n} de ${total}`)
 
-/** En qué paso del calendario va un recibo devuelto, qué toca hoy y qué viene después. */
+/**
+ * En qué va el recobro de un recibo devuelto, qué toca hoy y qué viene después.
+ * El aviso n toca su día ((n−1) × cadaDias) y nunca antes de cadaDias después del anterior: si uno se confirmó tarde,
+ * el siguiente se corre. «Lo decide QBO» llega cadaDias después del último aviso (de serie, el día 9).
+ */
 export function calendario(e: EntradaCalendario): EstadoCalendario {
   const dia = Math.max(0, diasEntre(e.devueltoEl, e.hoy))
-  const pasos = PASOS_RECOBRO.filter((p) => !(p === 'reintento' && e.sinReintento))
-  const ultimo = [...pasos].reverse().find((p) => e.hechos.includes(p)) ?? null
+  const total = e.ajustes.avisos
+  const hechos = Math.min(e.avisosEnviados.length, total)
+  const ultimo = hechos ? e.avisosEnviados[hechos - 1] : null
   if (e.parada) {
     const por = e.parada === 'pagado' ? 'ha entrado el pago' : e.parada === 'dice_que_ha_pagado' ? 'el cliente dice que ha pagado: se espera a ver el dinero' : 'QBO lo ha pausado'
-    return { dia, tocanHoy: [], ultimo, siguiente: null, frase: `Calendario parado: ${por}.` }
+    return { dia, tocaHoy: null, siguiente: null, frase: `Parado: ${por}.` }
   }
-  const tocanHoy = pasos.filter((p) => e.dias[p] <= dia && !e.hechos.includes(p))
-  const pendiente = pasos.find((p) => e.dias[p] > dia && !e.hechos.includes(p)) ?? null
-  const siguiente = pendiente ? { paso: pendiente, el: sumar(e.devueltoEl, e.dias[pendiente]) } : null
-  const va = ultimo ? `Va por: ${NOMBRE[ultimo].toLowerCase()} (día ${dia}).` : `Día ${dia} desde el devuelto.`
-  const luego = tocanHoy.length ? ` Hoy ${QUE_PASA[tocanHoy[0]]}.` : siguiente ? ` ${cuandoEs(e.hoy, siguiente.el)} ${QUE_PASA[siguiente.paso]}.` : ' Ya no queda ningún paso: lo decide QBO.'
-  return { dia, tocanHoy, ultimo, siguiente, frase: `${va}${luego}` }
+  const paso: Paso = hechos < total ? { tipo: 'aviso', n: hechos + 1 } : { tipo: 'decide_qbo' }
+  const previsto = sumar(e.devueltoEl, hechos < total ? hechos * e.ajustes.cadaDias : diaDecideQbo(e.ajustes))
+  const tras = ultimo ? sumar(ultimo, e.ajustes.cadaDias) : previsto
+  const el = previsto > tras ? previsto : tras
+  const va = ultimo ? `Enviados ${hechos} de ${total} avisos (el último, el ${ddmm(ultimo)}).` : `Devuelto hace ${dia} ${dia === 1 ? 'día' : 'días'}. Sin avisos todavía.`
+  const toca = el <= e.hoy
+  const luego = paso.tipo === 'decide_qbo'
+    ? (toca ? ' Ya no hay más avisos: lo decide QBO.' : ` ${cuandoEs(e.hoy, el)} pasa a «Lo decide QBO».`)
+    : (toca ? ` Hoy toca ${nombrePaso(paso, total)}: sale cuando lo confirméis.` : ` ${cuandoEs(e.hoy, el)} toca ${nombrePaso(paso, total)}.`)
+  return { dia, tocaHoy: toca ? paso : null, siguiente: { paso, el }, frase: `${va}${luego}` }
 }
 
-/** ¿Puede salir un mensaje a un cliente? Solo con «Reclamar solo» encendido, o la prueba a mano a un solo cliente. */
-export function puedeSalir(reclamarSolo: boolean, prueba: { aMano: boolean; clientes: number } = { aMano: false, clientes: 0 }): { si: boolean; porque: string } {
-  if (reclamarSolo) return { si: true, porque: '«Reclamar solo» está encendido.' }
-  if (prueba.aMano && prueba.clientes === 1) return { si: true, porque: 'Prueba a mano a un solo cliente («Mandar solo a este para probar»).' }
-  return { si: false, porque: '«Reclamar solo» está apagado: lo enciende Julio en Ajustes. No sale nada.' }
+/** Un recibo devuelto, con lo que necesita la lista de hoy. */
+export interface ReciboEnRecobro {
+  reciboId: string
+  cliente: string
+  /** El emisor (el nombre que firma el aviso). */
+  emisor: string
+  /** El mes del recibo (AAAA-MM). */
+  mes: string
+  devueltoCent: number
+  devueltoEl: string
+  parada: Parada
+  avisosEnviados: readonly string[]
+}
+
+export interface AvisoPreparado {
+  reciboId: string
+  cliente: string
+  /** Qué aviso es (1, 2 o 3 de serie) y de cuántos. */
+  n: number
+  de: number
+  devueltoCent: number
+  /** Lo que paga con el enlace: lo devuelto más 2,00 € de recargo. */
+  enlaceCent: number
+  /** Así le llega (borrador: el texto lo aprueban Julio y QBO antes de encender). */
+  vistaPrevia: string
+}
+
+const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const euros = (cent: number) => {
+  const [e, c] = (cent / 100).toFixed(2).split('.')
+  return `${e.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${c} €`
+}
+
+/** El texto del aviso, para la vista previa. Borrador: no sale a nadie hasta que Julio y QBO lo aprueben. */
+export function textoAviso(r: Pick<ReciboEnRecobro, 'emisor' | 'mes' | 'devueltoCent'>, n: number, de: number): string {
+  const mes = MES[Number(r.mes.slice(5, 7)) - 1] ?? r.mes
+  const cual = n === 1 ? '' : n === de ? ' Es el último aviso.' : ` Es el aviso ${n} de ${de}.`
+  return `Hola. El recibo de ${mes} (${euros(r.devueltoCent)}) nos ha llegado devuelto. Puedes pagarlo aquí, con tarjeta, en un minuto: [enlace]. ` +
+    `El total es ${euros(importeEnlaceCent(r.devueltoCent))}: incluye ${euros(RECARGO_DEVUELTO.totalCent)} de gastos de devolución.${cual} Gracias, ${r.emisor}.`
+}
+
+/** La lista de cada día: los avisos que tocan hoy, preparados y SIN mandar. Salen solo con la confirmación. */
+export function avisosDeHoy(recibos: readonly ReciboEnRecobro[], hoy: string, ajustes: AjustesRecobro): { avisos: AvisoPreparado[]; decideQbo: string[]; frase: string } {
+  const avisos: AvisoPreparado[] = []
+  const decideQbo: string[] = []
+  for (const r of recibos) {
+    if (r.devueltoCent <= 0) continue
+    const c = calendario({ devueltoEl: r.devueltoEl, hoy, ajustes, parada: r.parada, avisosEnviados: r.avisosEnviados })
+    if (c.tocaHoy?.tipo === 'aviso') {
+      avisos.push({ reciboId: r.reciboId, cliente: r.cliente, n: c.tocaHoy.n, de: ajustes.avisos, devueltoCent: r.devueltoCent, enlaceCent: importeEnlaceCent(r.devueltoCent), vistaPrevia: textoAviso(r, c.tocaHoy.n, ajustes.avisos) })
+    } else if (c.tocaHoy?.tipo === 'decide_qbo') decideQbo.push(r.reciboId)
+  }
+  avisos.sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'))
+  const n = avisos.length
+  const frase = n === 0 ? 'Hoy no toca ningún aviso.' : `Hoy ${n === 1 ? 'toca 1 aviso' : `tocan ${n} avisos`}. No sale ninguno hasta que lo confirméis.`
+  return { avisos, decideQbo, frase }
+}
+
+/** La pregunta antes de lanzar, con su contenido: cuántos, a cuántos clientes y cuánto. */
+export function textoConfirmar(avisos: readonly AvisoPreparado[]): string {
+  const total = avisos.reduce((s, a) => s + a.enlaceCent, 0)
+  const clientes = new Set(avisos.map((a) => a.cliente)).size
+  return avisos.length === 1
+    ? `¿Enviar el aviso a ${avisos[0].cliente}? Le llega un enlace de pago de ${euros(avisos[0].enlaceCent)}.`
+    : `¿Enviar ${avisos.length} avisos a ${clientes} clientes? Les llegan enlaces de pago por ${euros(total)} en total.`
+}
+
+/**
+ * ¿Puede salir un aviso a un cliente? Hacen falta las dos cosas: «Reclamar solo» encendido (lo enciende Julio) y la
+ * confirmación de una persona de QBO, sea la lista del día o «Reclamar» a mano para uno.
+ */
+export function puedeSalir(e: { reclamarSolo: boolean; confirmadoPor: string | null }): { si: boolean; porque: string } {
+  if (!e.reclamarSolo) return { si: false, porque: '«Reclamar solo» está apagado: no sale ningún aviso, tampoco confirmándolo. Lo enciende Julio en Ajustes › Cobros.' }
+  const quien = e.confirmadoPor?.trim()
+  if (!quien) return { si: false, porque: 'Falta la confirmación: ningún aviso sale sin que una persona lo confirme.' }
+  return { si: true, porque: `Confirmado por ${quien}.` }
 }
