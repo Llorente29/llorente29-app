@@ -1,0 +1,21 @@
+{
+ "_que": "BQ1 · Usuarios de Bitrix24 bloqueados en la pestaña · contexto escrito sin leer producción. 1706 solo añade (tres tablas y dos funciones nuevas, solo service_role); 1707 y 1708 solo añaden (dos filas en la lista y la dirección del aviso en el ajuste, tablas nuevas, insert … do nothing). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-30T16:10Z",
+ "tanda": {
+  "supabase/migrations/20261130T1706_bq1_pestana_bloqueo.sql": "5cec43d08a50764fab49cc24c136cc84",
+  "supabase/migrations/20261130T1707_bq1_pestana_bloqueo_datos.sql": "34056abf578c7d4bbd426544207b07a8",
+  "supabase/migrations/20261130T1708_bq1_pestana_bloqueo_aviso.sql": "c12731797c25777c839c51c5b10e73f3"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
