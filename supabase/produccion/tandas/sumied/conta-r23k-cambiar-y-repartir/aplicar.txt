@@ -1,0 +1,11 @@
+# R23k · «Cambiar el cliente» de una factura y «Repartir un cobro entre dos clientes» (lo último para emitir noviembre de
+# QBO). Rama conta/r23k-cambiar-y-repartir (encima de conta/r23j-decisiones-noviembre, sin depender de su tanda). Se ensaya
+# y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2010  conta_qbo_cambio_cliente (nueva), _conta_qbo_cambio_apuntar y _conta_qbo_partir_linea (nuevas, solo
+#         service_role) y conta_qbo_relacion_del_mes (cambia en caliente, misma firma, con respaldo): cuenta también las
+#         partes repartidas de cada cobro («<clave>:reparto»). El disparador del cuadre del #886 la usa igual.
+#
+# No cambia ninguna fila al aplicarse. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23k-cambiar-y-repartir.sql
+supabase/migrations/20261130T2010_r23k_cambiar_y_repartir.sql
