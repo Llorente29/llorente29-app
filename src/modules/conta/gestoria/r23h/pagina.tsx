@@ -1,0 +1,32 @@
+// src/modules/conta/gestoria/r23h/pagina.tsx
+//
+// R23h · «Datos de los clientes» con sus datos: lee conta_clientes_datos de la empresa (la de la dirección o la activa) y
+// escribe con conta_clientes_datos_aplicar, conta_cliente_dato_guardar y conta-cp-buscar (datos.ts).
+
+import { useSearchParams } from 'react-router-dom'
+import { useApp } from '@/context/AppContext'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useLeerConservando } from '@/modules/conta/libros/contexto'
+import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
+import { aplicarSolos, buscarCodigosPostales, guardarDato, leerDatosClientes } from './datos'
+import { DatosClientes } from './DatosClientes'
+
+export function DatosClientesPage() {
+  const { cargando } = useCuentaConta()
+  const { userProfile } = useApp()
+  const { empresas, activa } = useEmpresas()
+  const [params] = useSearchParams()
+  const empresa = empresas.find((e) => e.id === params.get('empresa')) ?? activa
+  const d = useLeerConservando(!cargando && empresa ? () => leerDatosClientes(empresa.id) : null, `${empresa?.id}:r23h-datos`, `${empresa?.id}`)
+  if (d.error) return <ErrorConReintento mensaje={`No se han podido leer los datos de los clientes: ${d.error}`} reintentar={d.recargar} />
+  if (!empresa || !d.datos) return <TarjetaCargando />
+  return (
+    <DatosClientes empresa={empresa.nombre} datos={d.datos} puedeCambiar={userProfile?.role === 'admin' || userProfile?.role === 'manager'} alCambiar={d.recargar}
+      acciones={{
+        aplicar: (n) => aplicarSolos(empresa.id, n),
+        guardar: (cliente, dato, valor, fuente) => guardarDato(empresa.id, cliente, dato.campo, valor, fuente),
+        buscarCp: () => buscarCodigosPostales(empresa.id),
+      }} />
+  )
+}
