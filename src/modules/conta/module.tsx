@@ -65,6 +65,7 @@ import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
 import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
 import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
+import { DatosClientesPage } from '@/modules/conta/gestoria/r23h/pagina'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
 import { ImpagadosPage } from '@/modules/conta/gestoria/r24/Impagados'
 import LiquidacionPlataformaPage from '@/modules/conta/ventas/LiquidacionPlataformaPage'
@@ -204,6 +205,8 @@ export const contaModule: ModuleDefinition = {
     // R24 · paso 3 · Impagados: el recobro de los recibos devueltos.
     { path: CONTA.rutas.impagados, element: enMarco(<SoloGestoria><ImpagadosPage /></SoloGestoria>, '¿Quién me debe un recibo devuelto y a quién aviso hoy?', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
+    // R23h · «Datos de los clientes» (sin entrada propia en el menú: se llega desde Clientes).
+    { path: CONTA.rutas.datosClientes, element: enMarco(<SoloGestoria><DatosClientesPage /></SoloGestoria>, '¿Están bien los datos de mis clientes para facturar?', true) },
     { path: CONTA.rutas.facturasCuotas, element: enMarco(<SoloGestoria><FacturasQ10Page /></SoloGestoria>, '¿Qué facturas lleva lo que ya cobró GoCardless?', true) },
     { path: CONTA.rutas.liquidacionNueva, element: enMarco(<LiquidacionPage />, '¿Cuánto me paga este mes?') },
     { path: CONTA.rutas.liquidacion, element: enMarco(<LiquidacionPage />, '¿Cuánto me paga este mes?') },

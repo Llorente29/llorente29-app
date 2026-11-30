@@ -283,6 +283,8 @@ export const CONTA = {
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
     /** R24 · paso 3 · Impagados: los recibos devueltos y su recobro (avisos con enlace de pago, siempre confirmados). */
     impagados: 'ventas/clientes-y-cuotas/impagados',
+    // R23h · «Datos de los clientes»: la ficha de cada cliente, comparando Bitrix24, Cegid y GoCardless (desde Clientes).
+    datosClientes: 'ventas/clientes-y-cuotas/datos-de-los-clientes',
     liquidacionPlataforma: 'ventas/liquidaciones/plataforma/:clave',
     /** S01j·2 · La ficha de UNA liquidación de plataforma: sus cifras, su factura de comisión y el correo del que salió. */
     liquidacionFicha: 'ventas/liquidaciones/liquidacion/:id',
@@ -528,6 +530,9 @@ export const rutaFacturarMes = (empresa?: string | null, mes?: string | null): s
 }
 /** R24 · paso 3 · Impagados, de una empresa si se dice. */
 export const rutaImpagados = (empresa?: string | null): string => `${rutaConta(CONTA.rutas.impagados)}${empresa ? `?${new URLSearchParams({ empresa })}` : ''}`
+/** R23h · «Datos de los clientes» de una empresa. */
+export const rutaDatosClientes = (empresa?: string | null): string =>
+  `${rutaConta(CONTA.rutas.datosClientes)}${empresa ? `?${new URLSearchParams({ empresa })}` : ''}`
 export const rutaClienteGestoria = (cliente: string, empresa: string | null): string =>
   `${rutaConta(CONTA.rutas.clienteGestoria)}/${cliente}${empresa ? `?${new URLSearchParams({ empresa })}` : ''}`
 export const rutaLiquidacion = (liqId: string): string => rutaConta(CONTA.rutas.liquidacion, { liqId })

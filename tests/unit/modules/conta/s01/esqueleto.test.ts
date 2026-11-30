@@ -93,6 +93,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     // R21 · «Facturar el mes», en Clientes y cuotas.
     facturarMes: 'clientesCuotas.facturarMes',
     impagados: 'clientesCuotas.impagados',
+    // R23h · «Datos de los clientes», desde Clientes.
+    datosClientes: 'clientesCuotas.clientesGestoria',
   }
   it('las de CONTA.rutas, todas, con lo suyo', () => {
     const rutas = Object.entries(CONTA.rutas) as [keyof typeof CONTA.rutas, string][]

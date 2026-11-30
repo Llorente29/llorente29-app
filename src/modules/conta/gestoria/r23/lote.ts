@@ -1,0 +1,159 @@
+// src/modules/conta/gestoria/r23/lote.ts
+//
+// R23g · Emitir el mes de QBO de una vez, en segundo plano, con las series de Cegid. Puro: sin base ni pantalla.
+//   · paraPedir: el lote de la serie 1 que ve QBO en pantalla, con lo que pinta el PDF de cada factura (sus filas, la forma de
+//     pago y el cobro). La base lo comprueba contra las líneas y lo guarda con la factura: el PDF se hace después con eso.
+//   · fraseConfirmar: lo que se pregunta antes de emitir, en una frase: «Vas a emitir 196 facturas, de la 2026/1/2750 a la
+//     2026/1/2936 y de la 2026/3/135 a la 2026/3/143, por 20.485,30 €. ¿Emitir?».
+//   · avanceDeLaBase y lineaDeAvance: cómo va el trabajo (conta_qbo_emision_avance), en la barra y en una línea.
+//   · datosDeEmitida: los datos del PDF de una factura emitida, de lo guardado en ella (su número, su fecha, su cliente, sus
+//     cifras y lo guardado al emitir), nunca de la revisión del navegador. Con el periodo del servicio.
+// Lo prueba tests/unit/modules/conta/r23/lote.test.ts.
+
+import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
+import { pagoDe } from '@/modules/conta/gestoria/r22/pdf'
+import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+import { periodoDelServicio, type DatosFacturaQbo, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import type { FacturaAEmitir, FacturaFuera } from './emitir'
+import { numeroQbo, type NumeracionSumied } from './numeracion'
+
+/** Lo que pinta el PDF de una factura y se guarda con ella al emitirla. */
+export interface PdfGuardado { filas: FilaQbo[]; pago: DatosFacturaQbo['pago']; pagado: DatosFacturaQbo['pagado'] }
+export interface FacturaParaPedir {
+  cliente: number
+  nombre: string
+  total_cent: number
+  cobros: string[]
+  lineas: FacturaAEmitir['lineas']
+  suplidos: { frase: string; cent: number; cuenta_id: string | null }[]
+  pdf: PdfGuardado
+}
+
+/** Lo que pinta el PDF de un borrador de la revisión. */
+export const pdfDeBorrador = (f: Borrador): PdfGuardado => ({
+  filas: f.filas.map((x) => x.fila),
+  pago: pagoDe(f),
+  pagado: f.pagadoEl ? { fecha: f.pagadoEl, cent: f.totalCent } : null,
+})
+
+/** Las facturas del lote de la serie 1, como las pide la base, con lo que pinta su PDF. */
+export function paraPedir(facturas: readonly FacturaAEmitir[], borradores: readonly Borrador[], cuentas521: ReadonlyMap<number, string> = new Map()): FacturaParaPedir[] {
+  return facturas.map((f) => {
+    const b = borradores.find((x) => x.cliente.codigo === f.cliente)
+    if (!b) throw new Error(`No encuentro en la revisión la factura de ${f.nombre}.`)
+    return { cliente: f.cliente, nombre: f.nombre, total_cent: f.total_cent, cobros: f.cobros, lineas: f.lineas,
+      suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas521.get(f.cliente) ?? null })), pdf: pdfDeBorrador(b) }
+  })
+}
+export const fueraParaPedir = (fuera: readonly FacturaFuera[]) => fuera.map((f) => ({ cliente: f.cliente, nombre: f.nombre, total_cent: f.total_cent, porque: f.porque }))
+
+/** Una serie del lote: cuántas facturas y por cuánto. */
+export interface SerieDelLote { serie: string; nombre: string; facturas: number; cent: number }
+
+/** «de la 2026/1/2750 a la 2026/1/2936» (o «la 2026/3/135» si es una), con la numeración de cada serie. */
+export function tramo(n: NumeracionSumied, serie: string, cuantas: number): string | null {
+  const s = n.series.find((x) => x.serie === serie)
+  if (!s || cuantas <= 0) return null
+  return cuantas === 1 ? `la ${s.siguienteTexto}` : `de la ${s.siguienteTexto} a la ${numeroQbo(n.ejercicio, serie, s.siguiente + cuantas - 1)}`
+}
+
+/** Lo que se pregunta antes de emitir, en una frase. */
+export function fraseConfirmar(n: NumeracionSumied, series: readonly SerieDelLote[]): string {
+  const con = series.filter((s) => s.facturas > 0)
+  const total = con.reduce((t, s) => t + s.facturas, 0)
+  const cent = con.reduce((t, s) => t + s.cent, 0)
+  const tramos = con.map((s) => tramo(n, s.serie, s.facturas)).filter((x): x is string => !!x)
+  const lista = tramos.length <= 1 ? tramos.join('') : `${tramos.slice(0, -1).join(', ')} y ${tramos.at(-1)}`
+  return `Vas a emitir ${total} ${total === 1 ? 'factura' : 'facturas'}, ${lista}, por ${euros(cent)}. ¿Emitir?`
+}
+
+/** Cómo va el trabajo de emitir, como lo da la base. */
+export type EstadoEmision = 'nada' | 'comprobando' | 'emitiendo' | 'hecho' | 'fallo'
+export interface AvanceSerie { serie: string; n: number; hechas: number; cent: number; primera: string | null; ultima: string | null }
+export interface AvanceEmision { estado: EstadoEmision; n: number; hechas: number; series: AvanceSerie[]; texto: string | null; terminadoEn: string | null; segundos: number | null }
+
+type Fila = Record<string, unknown>
+export function avanceDeLaBase(r: Fila | null | undefined): AvanceEmision {
+  const estados: EstadoEmision[] = ['nada', 'comprobando', 'emitiendo', 'hecho', 'fallo']
+  const estado = estados.includes(String(r?.estado) as EstadoEmision) ? (String(r?.estado) as EstadoEmision) : 'nada'
+  const series = Array.isArray(r?.series) ? (r!.series as Fila[]) : []
+  return {
+    estado, n: Number(r?.n ?? 0), hechas: Number(r?.hechas ?? 0), texto: r?.texto == null ? null : String(r.texto),
+    terminadoEn: r?.terminado_en == null ? null : String(r.terminado_en), segundos: r?.segundos == null ? null : Number(r.segundos),
+    series: series.map((s) => ({ serie: String(s.serie), n: Number(s.n ?? 0), hechas: Number(s.hechas ?? 0), cent: Number(s.cent ?? 0),
+      primera: s.primera == null ? null : String(s.primera), ultima: s.ultima == null ? null : String(s.ultima) })),
+  }
+}
+
+const NOMBRE_SERIE: Record<string, string> = { '1': 'serie 1', '3': 'Contasimple (serie 3)' }
+export const nombreSerie = (serie: string) => NOMBRE_SERIE[serie] ?? `serie ${serie}`
+
+/** Lo que dice la barra, en una línea. */
+export function lineaDeAvance(a: AvanceEmision): string {
+  if (a.estado === 'comprobando') return `Comprobando las ${a.n} facturas antes de emitir…`
+  const porSerie = a.series.filter((s) => s.hechas > 0).map((s) => `${nombreSerie(s.serie)}: ${s.hechas === 1 ? `la ${s.primera}` : `de la ${s.primera} a la ${s.ultima}`}`).join(' · ')
+  if (a.estado === 'emitiendo') return `Emitiendo: ${a.hechas} de ${a.n} facturas${porSerie ? ` (${porSerie})` : ''}…`
+  if (a.estado === 'hecho') return `Emitidas las ${a.hechas} facturas${porSerie ? `: ${porSerie}` : ''}.`
+  if (a.estado === 'fallo') return a.texto ?? 'Se ha parado.'
+  return ''
+}
+/** De 0 a 100. La comprobación cuenta como el primer 5 %. */
+export const porcentaje = (a: AvanceEmision) => (a.estado === 'hecho' ? 100 : a.n <= 0 ? 0 : a.estado === 'comprobando' ? 2 : Math.min(99, 5 + Math.round((a.hechas / a.n) * 95)))
+
+/** Una factura emitida, como la da conta_qbo_pdf_de_emitidas (todo de lo guardado). */
+export interface EmitidaGuardada {
+  invoiceId: string
+  serie: string
+  cliente: number
+  numero: string
+  fecha: string
+  conPdf: boolean
+  customer: Fila
+  baseCent: number
+  ivaCent: number
+  totalCent: number
+  retencionCent: number
+  suplidos: { frase: string; cent: number }[]
+  datos: { filas: FilaQbo[]; pago: DatosFacturaQbo['pago'] | null; pagado: DatosFacturaQbo['pagado']; mes_servicio: string | null } | null
+}
+export function emitidaDeLaBase(x: Fila): EmitidaGuardada {
+  const d = (x.datos ?? null) as Fila | null
+  return {
+    invoiceId: String(x.invoice_id), serie: String(x.serie), cliente: Number(x.cliente), numero: String(x.numero ?? ''), fecha: String(x.fecha ?? ''), conPdf: x.con_pdf === true,
+    customer: (x.customer ?? {}) as Fila, baseCent: Number(x.base_cent ?? 0), ivaCent: Number(x.iva_cent ?? 0), totalCent: Number(x.total_cent ?? 0), retencionCent: Number(x.retencion_cent ?? 0),
+    suplidos: ((x.suplidos ?? []) as Fila[]).map((s) => ({ frase: String(s.frase), cent: Number(s.cent) })),
+    datos: d ? { filas: (d.filas ?? []) as FilaQbo[], pago: (d.pago ?? null) as DatosFacturaQbo['pago'] | null, pagado: (d.pagado ?? null) as DatosFacturaQbo['pagado'],
+      mes_servicio: d.mes_servicio == null ? null : String(d.mes_servicio) } : null,
+  }
+}
+
+const t = (v: unknown) => (v == null || String(v).trim() === '' ? null : String(v).trim())
+/**
+ * Los datos del PDF de una factura emitida, de lo guardado: el cliente es el de la factura (la ficha de Sumied, la misma que
+ * la factura registrada); las cifras, las de la factura; las filas, la forma de pago y el cobro, los guardados al emitirla.
+ * Sin lo guardado, lanza: un PDF no se hace con la revisión del navegador.
+ */
+export function datosDeEmitida(e: EmitidaGuardada, emisor: DatosFacturaQbo['emisor']): DatosFacturaQbo {
+  if (!e.datos || !e.datos.filas.length) throw new Error(`La ${e.numero} no tiene guardado lo que pinta su PDF: no se hace con la revisión.`)
+  const c = e.customer
+  const ciudad = [t(c.cp), t(c.ciudad)].filter(Boolean).join(' ')
+  const prov = t(c.provincia)
+  return {
+    emisor,
+    numero: e.numero,
+    fecha: e.fecha,
+    periodo: periodoDelServicio(e.datos.filas, e.datos.mes_servicio),
+    cliente: { nombre: t(c.nombre) ?? `Cliente ${e.cliente}`, nif: t(c.nif), codigo: e.cliente,
+      direccion: [t(c.calle), ciudad + (prov && prov !== t(c.ciudad) ? ` (${prov})` : '')].filter((x): x is string => !!x && x.trim() !== '') },
+    filas: e.datos.filas,
+    pago: e.datos.pago ?? { forma: 'Domiciliación bancaria SEPA', detalle: null },
+    porTipo: [{ tipo: 21, baseCent: e.baseCent, ivaCent: e.ivaCent }],
+    baseCent: e.baseCent,
+    ivaCent: e.ivaCent,
+    retencion: e.retencionCent ? { pct: 0, cent: e.retencionCent } : null,
+    suplidos: e.suplidos,
+    totalCent: e.totalCent,
+    pagado: e.datos.pagado,
+    pie: { registro: null, datos: null },
+  }
+}
