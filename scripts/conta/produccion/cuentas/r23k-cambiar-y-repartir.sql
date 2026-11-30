@@ -11,16 +11,18 @@ select clave, valor from (select set_config('request.jwt.claims', json_build_obj
 select clave, valor from (
   -- quieta: lo cobrado de noviembre solo crece con una lectura de GoCardless o del banco, que no cambia el ensayo (minutos)
   select 1 o, 'Relación de noviembre · cobrado · nueva · existente · pendiente · diferencia (céntimos)' clave,
+    case when exists (select 1 from public.company c where c.id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and public.belongs_to_account(c.account_id)) then
     (select (r->>'cobrado_cent') || ' · ' || (r->>'con_factura_nueva_cent') || ' · ' || (r->>'con_factura_existente_cent') || ' · ' || (r->>'pendiente_cent') || ' · ' || (r->>'diferencia_cent')
-       from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x) valor
+       from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x) else 'sin la empresa de QBO' end valor
   union all
   -- quieta: como la 1
   select 2, 'Relación de noviembre · huella de los cobros y las facturas',
+    case when exists (select 1 from public.company c where c.id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and public.belongs_to_account(c.account_id)) then
     (select md5(coalesce((select string_agg((c->>'clave') || ':' || (c->>'importe_cent') || ':' || (c->>'nueva_cent') || ':' || (c->>'existente_cent') || ':' || (c->>'pendiente_cent'), '|' order by c->>'clave')
                            from jsonb_array_elements(r->'cobros') c), '') || '#' ||
                 coalesce((select string_agg(coalesce(f->>'cliente', '-') || ':' || (f->>'total_cent') || ':' || coalesce(f->>'estado', '-'), '|' order by f->>'cliente', f->>'total_cent', f->>'estado')
                            from jsonb_array_elements(r->'facturas') f), ''))
-       from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x)
+       from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x) else 'sin la empresa de QBO' end
 ) q order by o;
 select 'Claims al acabar' clave, coalesce(nullif(set_config('request.jwt.claims', '', false), ''), 'quitados') valor;
 select clave, valor from (
