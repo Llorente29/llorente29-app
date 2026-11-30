@@ -5,22 +5,27 @@
 -- rellena comparando QBO, Bitrix24, Cegid y GoCardless, fuera de esta tanda). Esta migración SOLO AÑADE y NO TOCA
 -- NINGUNA FICHA:
 --   1. customer_fiscal: dos columnas que admiten nulos: quién confirmó la ciudad y cuándo.
---   2. conta_provincia_cp (NUEVA, catálogo público): la provincia y su capital por las dos primeras cifras del código
---      postal (01 a 52). Sin un dato de nadie.
+--   2. conta_provincia_cp (NUEVA, catálogo público): la provincia por las dos primeras cifras del código postal, que
+--      son el código de provincia del INE (01 a 52), con los otros nombres con que se escribe. Sin un dato de nadie.
 --   3. conta_direccion_partir (NUEVA, pura): parte el texto de una dirección de Bitrix24 en calle, código postal y
 --      ciudad SOLO cuando el texto la dice claramente detrás del código postal («… 28051 MADRID», «… 39002 SANTANDER
 --      (CANTABRIA)»). Si la ciudad va delante o con dudas («…, MADRID 28031», «… 28300 ARANJUEZ MADRID»), no la pone:
 --      la devuelve como «ciudad_dudosa», para proponerla.
 --   4. _conta_ciudad_proponer (NUEVA): la ciudad que se PROPONE cuando falta, por este orden: otra dirección de la misma
---      ficha de Bitrix24 con el mismo código postal; el código postal de una capital (tercera cifra 0 y las dos últimas
---      hasta 59: 28051 → Madrid); lo que dice el texto con dudas; otros clientes de la misma cuenta con ese código
---      postal y una sola ciudad. Sin código postal, ninguna: no se inventa. Se calcula al leer: no se guarda.
+--      ficha de Bitrix24 con el mismo código postal; lo que dice el texto con dudas («…, GETAFE. CP 28904»); otros
+--      clientes de la misma cuenta con ese código postal y una sola ciudad. Sin código postal, ninguna: no se inventa.
+--      Se calcula al leer: no se guarda. La ciudad por el código postal con la tabla oficial (INE o Correos) y el código
+--      postal que falta con el callejero de CartoCiudad (Julio, 30/11) llegan en el PR siguiente.
 --   5. _conta_cliente_direccion (NUEVA): la dirección de un cliente NUEVO que llega del CRM, cada parte en su campo
 --      (la usa conta_crm_guardar_clientes, la 0551, solo al crear la ficha; a una ficha que ya existe no la toca).
 --   6. conta_cliente_direccion y conta_cliente_ciudad_confirmar (NUEVAS): lo que ve y confirma una persona en la ficha
 --      del cliente («Contacto»): «Sí, es Madrid» o la ciudad que escriba. La propuesta no vale para facturar.
---   7. conta_direccion_en_bitrix (NUEVA, solo lectura): por cliente de una empresa (su código de cliente), la dirección
---      que trae Bitrix24 campo a campo, para la comparación de las cuatro fuentes y para la pantalla.
+--   7. conta_nombre_fiscal_partir (NUEVA, pura): el nombre del CRM sin lo de entre paréntesis (el administrador) ni
+--      «SOLO LABORAL», que no van en el nombre fiscal; eso va a la nota interna de la ficha (customer_fiscal.notes,
+--      «Observaciones»: la ve QBO, no sale en la factura). Julio, 30/11.
+--   8. conta_direccion_en_bitrix (NUEVA, solo lectura): por cliente de una empresa (su código de cliente), la dirección
+--      que trae Bitrix24 campo a campo y su nombre fiscal con su nota, para la comparación de las cuatro fuentes y para
+--      la pantalla.
 -- No cambia ninguna fila al aplicarse. Nada en el camino del pedido. El real lo lanza Julio.
 -- Vuelta atrás: supabase/vuelta-atras/20261130T0550_r23f_direccion_por_partes.down.sql
 
@@ -34,10 +39,9 @@ comment on column public.customer_fiscal.ciudad_confirmada_por is 'R23f · Quié
 create table if not exists public.conta_provincia_cp (
   prefijo text primary key check (prefijo ~ '^\d{2}$'),
   provincia text not null,
-  otros_nombres text[] not null default '{}',
-  capital text not null
+  otros_nombres text[] not null default '{}'
 );
-comment on table public.conta_provincia_cp is 'R23f · Las dos primeras cifras del código postal → la provincia (y otros nombres con que se escribe) y su capital. Catálogo público.';
+comment on table public.conta_provincia_cp is 'R23f · Las dos primeras cifras del código postal (el código de provincia del INE) → la provincia y otros nombres con que se escribe. Catálogo público.';
 alter table public.conta_provincia_cp enable row level security;
 do $$ begin
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_provincia_cp' and policyname = 'conta_provincia_cp_leer') then
@@ -45,21 +49,21 @@ do $$ begin
   end if;
 end $$;
 grant select on public.conta_provincia_cp to authenticated;
-insert into public.conta_provincia_cp (prefijo, provincia, otros_nombres, capital) values
- ('01','Araba/Álava','{Álava,Araba,Alava}','Vitoria-Gasteiz'),('02','Albacete','{}','Albacete'),('03','Alicante/Alacant','{Alicante,Alacant}','Alicante/Alacant'),
- ('04','Almería','{}','Almería'),('05','Ávila','{}','Ávila'),('06','Badajoz','{}','Badajoz'),('07','Illes Balears','{Baleares,Balears,Islas Baleares}','Palma'),
- ('08','Barcelona','{}','Barcelona'),('09','Burgos','{}','Burgos'),('10','Cáceres','{}','Cáceres'),('11','Cádiz','{}','Cádiz'),
- ('12','Castellón/Castelló','{Castellón,Castelló,Castellon}','Castelló de la Plana'),('13','Ciudad Real','{}','Ciudad Real'),('14','Córdoba','{}','Córdoba'),
- ('15','A Coruña','{La Coruña,Coruña}','A Coruña'),('16','Cuenca','{}','Cuenca'),('17','Girona','{Gerona}','Girona'),('18','Granada','{}','Granada'),
- ('19','Guadalajara','{}','Guadalajara'),('20','Gipuzkoa','{Guipúzcoa,Guipuzcoa}','Donostia/San Sebastián'),('21','Huelva','{}','Huelva'),
- ('22','Huesca','{}','Huesca'),('23','Jaén','{}','Jaén'),('24','León','{}','León'),('25','Lleida','{Lérida}','Lleida'),('26','La Rioja','{Rioja}','Logroño'),
- ('27','Lugo','{}','Lugo'),('28','Madrid','{Comunidad de Madrid}','Madrid'),('29','Málaga','{}','Málaga'),('30','Murcia','{Región de Murcia}','Murcia'),
- ('31','Navarra','{Nafarroa}','Pamplona/Iruña'),('32','Ourense','{Orense}','Ourense'),('33','Asturias','{}','Oviedo'),('34','Palencia','{}','Palencia'),
- ('35','Las Palmas','{Palmas (Las)}','Las Palmas de Gran Canaria'),('36','Pontevedra','{}','Pontevedra'),('37','Salamanca','{}','Salamanca'),
- ('38','Santa Cruz de Tenerife','{Tenerife}','Santa Cruz de Tenerife'),('39','Cantabria','{}','Santander'),('40','Segovia','{}','Segovia'),
- ('41','Sevilla','{}','Sevilla'),('42','Soria','{}','Soria'),('43','Tarragona','{}','Tarragona'),('44','Teruel','{}','Teruel'),('45','Toledo','{}','Toledo'),
- ('46','Valencia/València','{Valencia,València}','València'),('47','Valladolid','{}','Valladolid'),('48','Bizkaia','{Vizcaya}','Bilbao'),
- ('49','Zamora','{}','Zamora'),('50','Zaragoza','{}','Zaragoza'),('51','Ceuta','{}','Ceuta'),('52','Melilla','{}','Melilla')
+insert into public.conta_provincia_cp (prefijo, provincia, otros_nombres) values
+ ('01','Araba/Álava','{Álava,Araba,Alava}'),('02','Albacete','{}'),('03','Alicante/Alacant','{Alicante,Alacant}'),
+ ('04','Almería','{}'),('05','Ávila','{}'),('06','Badajoz','{}'),('07','Illes Balears','{Baleares,Balears,Islas Baleares}'),
+ ('08','Barcelona','{}'),('09','Burgos','{}'),('10','Cáceres','{}'),('11','Cádiz','{}'),
+ ('12','Castellón/Castelló','{Castellón,Castelló,Castellon}'),('13','Ciudad Real','{}'),('14','Córdoba','{}'),
+ ('15','A Coruña','{La Coruña,Coruña}'),('16','Cuenca','{}'),('17','Girona','{Gerona}'),('18','Granada','{}'),
+ ('19','Guadalajara','{}'),('20','Gipuzkoa','{Guipúzcoa,Guipuzcoa}'),('21','Huelva','{}'),
+ ('22','Huesca','{}'),('23','Jaén','{}'),('24','León','{}'),('25','Lleida','{Lérida}'),('26','La Rioja','{Rioja}'),
+ ('27','Lugo','{}'),('28','Madrid','{Comunidad de Madrid}'),('29','Málaga','{}'),('30','Murcia','{Región de Murcia}'),
+ ('31','Navarra','{Nafarroa}'),('32','Ourense','{Orense}'),('33','Asturias','{}'),('34','Palencia','{}'),
+ ('35','Las Palmas','{Palmas (Las)}'),('36','Pontevedra','{}'),('37','Salamanca','{}'),
+ ('38','Santa Cruz de Tenerife','{Tenerife}'),('39','Cantabria','{}'),('40','Segovia','{}'),
+ ('41','Sevilla','{}'),('42','Soria','{}'),('43','Tarragona','{}'),('44','Teruel','{}'),('45','Toledo','{}'),
+ ('46','Valencia/València','{Valencia,València}'),('47','Valladolid','{}'),('48','Bizkaia','{Vizcaya}'),
+ ('49','Zamora','{}'),('50','Zaragoza','{}'),('51','Ceuta','{}'),('52','Melilla','{}')
 on conflict (prefijo) do nothing;
 
 -- 3 · Partir el texto de una dirección -------------------------------------------------------------------------------------
@@ -153,15 +157,13 @@ begin
     return jsonb_build_object('ciudad', btrim(p_otra->>'ciudad'), 'provincia', coalesce(nullif(btrim(p_otra->>'provincia'), ''), v.provincia),
       'porque', format('En «%s» de tu CRM, con el mismo código postal, pone %s', coalesce(nullif(p_otra->>'de', ''), 'otra dirección'), btrim(p_otra->>'ciudad')));
   end if;
-  -- 2. El código postal de una capital de provincia (28001–28059 → Madrid).
-  if v.prefijo is not null and substr(p_cp, 3, 1) = '0' and substr(p_cp, 4, 2)::int <= 59 then
-    return jsonb_build_object('ciudad', v.capital, 'provincia', v.provincia, 'porque', format('El código postal %s es de %s', p_cp, v.capital));
-  end if;
-  -- 3. Lo que dice la dirección del CRM, aunque no esté en su sitio («…, GETAFE. CP 28904»).
+  -- (Julio, 30/11: la ciudad por el código postal, de una tabla oficial —INE o Correos— y no de una regla escrita a
+  -- mano; llega en el PR siguiente. Hasta entonces, solo lo que dice el propio CRM y los otros clientes.)
+  -- 2. Lo que dice la dirección del CRM, aunque no esté en su sitio («…, GETAFE. CP 28904»).
   if nullif(btrim(p_duda), '') is not null then
     return jsonb_build_object('ciudad', btrim(p_duda), 'provincia', v.provincia, 'porque', format('En la dirección de tu CRM pone «%s»', btrim(p_duda)));
   end if;
-  -- 4. Otros clientes de la cuenta con ese código postal, si todos dicen la misma ciudad.
+  -- 3. Otros clientes de la cuenta con ese código postal, si todos dicen la misma ciudad.
   select count(distinct public._conta_sin_tildes(f.fiscal_city)) into v_grupos from public.customer_fiscal f
    where f.account_id = p_account and f.party_id <> p_party and f.fiscal_postal_code = p_cp and nullif(btrim(f.fiscal_city), '') is not null;
   if v_grupos = 1 then
@@ -281,13 +283,34 @@ comment on function public.conta_cliente_ciudad_confirmar(uuid, uuid, text) is '
 revoke all on function public.conta_cliente_ciudad_confirmar(uuid, uuid, text) from public, anon;
 grant execute on function public.conta_cliente_ciudad_confirmar(uuid, uuid, text) to authenticated;
 
--- 7 · La dirección que trae Bitrix24, campo a campo, por cliente de una empresa (solo lectura) ----------------------------------
+-- 7 · El nombre fiscal sin el administrador ni «SOLO LABORAL» -------------------------------------------------------------------
+create or replace function public.conta_nombre_fiscal_partir(p_nombre text)
+returns jsonb language plpgsql immutable parallel safe as $f$
+declare t text := btrim(regexp_replace(coalesce(p_nombre, ''), '\s+', ' ', 'g')); v_notas text[] := '{}'; m text[];
+begin
+  if t = '' then return jsonb_build_object('nombre', null, 'nota', null); end if;
+  for m in select regexp_matches(t, '\(([^()]*)\)', 'g') loop
+    if btrim(m[1]) <> '' then v_notas := v_notas || btrim(m[1])::text; end if;
+  end loop;
+  t := regexp_replace(t, '\s*\([^()]*\)', '', 'g');
+  if t ~* '\mSOLO\s+LABORAL\M' then
+    v_notas := v_notas || 'SOLO LABORAL'::text;
+    t := regexp_replace(t, '[\s,;.-]*\mSOLO\s+LABORAL\M[\s,;.-]*', ' ', 'gi');
+  end if;
+  t := btrim(regexp_replace(t, '\s+', ' ', 'g'), ' ,;-');
+  return jsonb_build_object('nombre', nullif(t, ''), 'nota', nullif(array_to_string(v_notas, ' · '), ''));
+end $f$;
+comment on function public.conta_nombre_fiscal_partir(text) is
+  'R23f · El nombre del CRM sin lo de entre paréntesis (el administrador) ni «SOLO LABORAL», que van a la nota interna de la ficha (Julio, 30/11). Pura.';
+grant execute on function public.conta_nombre_fiscal_partir(text) to authenticated, service_role;
+
+-- 8 · La dirección que trae Bitrix24, campo a campo, por cliente de una empresa (solo lectura) ----------------------------------
 -- De lo último leído de cada ficha (conta_gestoria_cliente.ficha, que llena la lectura de cada noche): de qué campo sale,
 -- el texto tal cual, cada parte (la de su campo; si es un campo de texto, partida solo si la ciudad va clara), la ciudad
 -- con dudas, la de otra dirección con el mismo código postal y la propuesta. Para la comparación de las cuatro fuentes
 -- (Julio, 30/11) y para la pantalla. Solo lee.
 create or replace function public.conta_direccion_en_bitrix(p_company uuid)
-returns table (codigo_cliente int, party_id uuid, direccion_de text, texto text, calle text, cp text, ciudad text, provincia text, pais text,
+returns table (codigo_cliente int, party_id uuid, nombre_crm text, nombre_fiscal text, nota text, direccion_de text, texto text, calle text, cp text, ciudad text, provincia text, pais text,
                partida_del_texto boolean, ciudad_dudosa text, ciudad_de_otra jsonb, otras_direcciones jsonb, propuesta jsonb, leido_at timestamptz)
 language plpgsql stable security definer set search_path = public as $f$
 declare v_cuenta uuid;
@@ -298,7 +321,7 @@ begin
     raise exception 'Esa empresa no está.' using errcode = 'P0002';
   end if;
   return query
-  select c.codigo_cliente, c.party_id, g.ficha->>'direccionDe', g.ficha->>'calle', d->>'calle', d->>'cp', d->>'ciudad', d->>'provincia', d->>'pais',
+  select c.codigo_cliente, c.party_id, g.ficha->>'nombre', n->>'nombre', n->>'nota', g.ficha->>'direccionDe', g.ficha->>'calle', d->>'calle', d->>'cp', d->>'ciudad', d->>'provincia', d->>'pais',
          coalesce((d->>'partida_del_texto')::boolean, false), d->>'ciudad_dudosa', g.ficha->'ciudadDeOtra', coalesce(g.ficha->'otrasDirecciones', '[]'::jsonb),
          public._conta_ciudad_proponer(v_cuenta, c.party_id, d->>'cp',
            case when g.ficha->'ciudadDeOtra'->>'cp' = d->>'cp' then g.ficha->'ciudadDeOtra' end, d->>'ciudad_dudosa'),
@@ -306,11 +329,11 @@ begin
     from public.conta_cobro_cliente c
     join public.party p on p.id = c.party_id and p.account_id = v_cuenta
     left join public.conta_gestoria_cliente g on g.party_id = c.party_id
-    left join lateral (select public._conta_direccion_de_ficha(g.ficha) d) x on true
+    left join lateral (select public._conta_direccion_de_ficha(g.ficha) d, public.conta_nombre_fiscal_partir(g.ficha->>'nombre') n) x on true
    where c.company_id = p_company
    order by c.codigo_cliente;
 end $f$;
 comment on function public.conta_direccion_en_bitrix(uuid) is
-  'R23f · Por cliente de una empresa (su código de cliente), la dirección que trae Bitrix24 campo a campo, con la ciudad propuesta si falta (no vale para facturar). Solo lee.';
+  'R23f · Por cliente de una empresa (su código de cliente), su nombre fiscal y su nota, y la dirección que trae Bitrix24 campo a campo, con la ciudad propuesta si falta (no vale para facturar). Solo lee.';
 revoke all on function public.conta_direccion_en_bitrix(uuid) from public, anon;
 grant execute on function public.conta_direccion_en_bitrix(uuid) to authenticated, service_role;

@@ -2,8 +2,8 @@
  "_que": "R23f · La dirección por partes · contexto medido en producción en SOLO LECTURA el 30/11 (customer_fiscal y conta_gestoria_cliente existen; conta_crm_guardar_clientes(uuid,text,jsonb) con el md5 de su cuerpo ffa0ddbba011eba577937b18a834913c, igual que en la 20261107T1925; ninguna de las funciones ni tablas nuevas existe) y en la base local con la estructura de staging. No cambia ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-11-30T05:20Z",
  "tanda": {
-  "supabase/migrations/20261130T0550_r23f_direccion_por_partes.sql": "2491d2f568867181e5124c9aa867570d",
-  "supabase/migrations/20261130T0551_r23f_guardar_clientes_direccion.sql": "5dda49cb9976dd8cc5d9f306100896ee"
+  "supabase/migrations/20261130T0550_r23f_direccion_por_partes.sql": "f9a93fbcdd64b159aef417e903f0652a",
+  "supabase/migrations/20261130T0551_r23f_guardar_clientes_direccion.sql": "55d8d5e0a35f741c6a173082bf2fee78"
  },
  "contexto": {
   "tablas": [

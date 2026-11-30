@@ -7,8 +7,11 @@
 --   · antes, cada vez que cambiaba la ficha del CRM, copiaba encima la calle, el código postal, la población y la
 --     provincia tal como venían (en QBO, todo el texto de «Dirección Fiscal» en la calle y la ciudad vacía): habría
 --     pisado la dirección buena que deje la comparación de las cuatro fuentes;
---   · ahora, a una ficha que ya existe no le toca la dirección; una ficha nueva la toma del CRM, cada parte en su campo
---     (_conta_cliente_direccion, la 0550).
+--   · ahora, a una ficha que ya existe no le toca la dirección ni el nombre fiscal (legal_name, que también copiaba
+--     encima); una ficha nueva toma la dirección del CRM cada parte en su campo (_conta_cliente_direccion, la 0550) y
+--     el nombre fiscal sin el administrador entre paréntesis ni «SOLO LABORAL», que van a su nota interna (notes).
+--   · El nombre de la ficha (party.name) y su NIF (party.tax_id) los sigue poniendo la lectura como antes: no es
+--     customer_fiscal y queda fuera de este cambio.
 -- Lo demás, igual: el md5 del cuerpo de antes es ffa0ddbba011eba577937b18a834913c, el mismo en producción y en la
 -- 20261107T1925 (medido el 30/11). Lo leído del CRM sigue guardándose entero en conta_gestoria_cliente.ficha (de ahí lo
 -- lee conta_direccion_en_bitrix). Necesita la 0550 delante. No cambia ninguna fila al aplicarse. Nada en el camino del
@@ -21,7 +24,7 @@ create or replace function public.conta_crm_guardar_clientes(p_account uuid, p_c
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare c jsonb; f jsonb; v_p jsonb; v_claves text[]; v_ids text[]; v_clave_p text; v_tipo_p text; v_id_p text; v_partes uuid[]; v_party uuid; v_huella text; v_antes text;
         v_nif text; v_nif_crm text; v_motivo text; v_otro uuid; v_ext jsonb; v_juntados int := 0; v_nuevos int := 0; v_cambiados int := 0; v_iguales int := 0;
-        v_errores jsonb := '[]'::jsonb; v_otras jsonb; v_nueva_fiscal boolean; v_porque text; v_emisor uuid; v_es_bitrix boolean := p_crm = 'bitrix24';
+        v_errores jsonb := '[]'::jsonb; v_otras jsonb; v_nueva_fiscal boolean; v_nombre_fiscal jsonb; v_porque text; v_emisor uuid; v_es_bitrix boolean := p_crm = 'bitrix24';
 begin
   if not exists (select 1 from public.accounts where id = p_account) then raise exception 'La cuenta no existe.' using errcode = 'P0002'; end if;
   if coalesce(p_crm, '') !~ '^[a-z0-9_]+$' then raise exception 'Falta el CRM.' using errcode = '22023'; end if;
@@ -100,12 +103,14 @@ begin
         continue;
       end if;
       -- G01c · Un identificador fiscal extranjero (el RIF de Venezuela): su tipo y su país. Lo demás, como estaba.
-      insert into public.customer_fiscal (party_id, account_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province, tax_id_type, country_code)
-      values (v_party, p_account, nullif(trim(v_p->>'nombre'), ''), nullif(v_p->>'calle', ''), nullif(v_p->>'cp', ''), nullif(v_p->>'poblacion', ''), nullif(v_p->>'provincia', ''),
-              v_ext->>'tipo', coalesce(v_ext->>'pais', 'ES'))
+      -- R23f · El nombre fiscal, sin el administrador (entre paréntesis) ni «SOLO LABORAL»: eso va a la nota interna.
+      v_nombre_fiscal := public.conta_nombre_fiscal_partir(v_p->>'nombre');
+      insert into public.customer_fiscal (party_id, account_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province, tax_id_type, country_code, notes)
+      values (v_party, p_account, v_nombre_fiscal->>'nombre', nullif(v_p->>'calle', ''), nullif(v_p->>'cp', ''), nullif(v_p->>'poblacion', ''), nullif(v_p->>'provincia', ''),
+              v_ext->>'tipo', coalesce(v_ext->>'pais', 'ES'), v_nombre_fiscal->>'nota')
       -- R23f (Julio, 30/11) · La ficha de Sumied es la dueña de sus datos fiscales: a una que ya existe, la lectura del CRM
-      -- no le pisa la dirección. Solo la ficha nueva la toma del CRM, cada parte en su campo (abajo).
-      on conflict (party_id) do update set legal_name = coalesce(excluded.legal_name, customer_fiscal.legal_name),
+      -- no le pisa ni el nombre fiscal ni la dirección. Solo la ficha nueva los toma del CRM (la dirección, abajo).
+      on conflict (party_id) do update set
         tax_id_type = case when v_ext is not null then excluded.tax_id_type else customer_fiscal.tax_id_type end,
         country_code = case when v_ext is not null then excluded.country_code else customer_fiscal.country_code end,
         updated_at = now()
@@ -147,6 +152,6 @@ begin
   return jsonb_build_object('nuevos', v_nuevos, 'cambiados', v_cambiados, 'iguales', v_iguales, 'juntados', v_juntados, 'errores', v_errores);
 end $$;
 comment on function public.conta_crm_guardar_clientes(uuid, text, jsonb) is
-  'G01c · R23f (la dirección solo en la ficha nueva, cada parte en su campo; a la que existe no la pisa) · Guarda los clientes leídos de un CRM (cada uno con sus fichas: empresas y contactos), con la unión por NIF si está aplicada y el identificador fiscal extranjero. Solo el servidor.';
+  'G01c · R23f (el nombre fiscal y la dirección solo en la ficha nueva, cada parte en su campo; a la que existe no los pisa) · Guarda los clientes leídos de un CRM (cada uno con sus fichas: empresas y contactos), con la unión por NIF si está aplicada y el identificador fiscal extranjero. Solo el servidor.';
 revoke all on function public.conta_crm_guardar_clientes(uuid, text, jsonb) from public, anon, authenticated;
 grant execute on function public.conta_crm_guardar_clientes(uuid, text, jsonb) to service_role;

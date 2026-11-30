@@ -3,6 +3,7 @@
 -- R23f · La vuelta atrás: quita las funciones, el catálogo de provincias y las dos columnas de quién confirmó la ciudad
 -- (las ciudades puestas desde la ficha se quedan en fiscal_city). Va después de la vuelta atrás de la 0551.
 drop function if exists public.conta_direccion_en_bitrix(uuid);
+drop function if exists public.conta_nombre_fiscal_partir(text);
 drop function if exists public.conta_cliente_ciudad_confirmar(uuid, uuid, text);
 drop function if exists public.conta_cliente_direccion(uuid, uuid);
 drop function if exists public._conta_cliente_propuesta(uuid);
