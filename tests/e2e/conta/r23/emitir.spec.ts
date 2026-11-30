@@ -348,8 +348,8 @@ test('R23f · «Cobros y facturas del mes» a 1366: el cuadre, cada cobro en su 
   const s = await entrarComo(page, CUENTA_A.email)
   const Q = await empresa(s)
   await simular(page, Q)
+  // Sin el visto bueno de QBO, el mes está en el paso 4: ahí, al lado de «Emitir las facturas», «Cobros y facturas del mes».
   const e = await simularEmitir(page)
-  e.vistoBueno = true
   await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
   await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
 
@@ -394,7 +394,7 @@ test('R23f · «Cobros y facturas del mes» a 1366: el cuadre, cada cobro en su 
   expect(lista.suggestedFilename()).toMatch(/^Facturas-2026-11-.+\.xlsx$/)
   await foto(page, 'relacion-facturas-1366')
 
-  // 5 · Si no cuadra, se ve en rojo y «Emitir las facturas» no deja emitir.
+  // 5 · Si no cuadra, se ve en rojo y «Emitir las facturas» no deja emitir (lo dice antes que lo del visto bueno).
   e.relacionCuadra = false
   await page.locator('[data-prueba="volver"]').click()
   await page.locator('[data-prueba="abrir-relacion"]').getByRole('button', { name: 'Cobros y facturas del mes' }).click()
