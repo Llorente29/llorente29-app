@@ -15,7 +15,7 @@
 --   5. conta_crm_guardar_clientes (cambia): a una ficha que ya existe no le pisa el nombre ni el NIF; si Bitrix24 trae
 --      otro, aviso de choque (bitrix_cambiado, origen lectura), que se cierra solo al corregir la ficha.
 --   6. La vuelta atrás (0702, 0701 y 0700, con datos): conta_crm_guardar_clientes vuelve a ser la de la 0551, se quitan
---      las funciones y los catálogos, y lo escrito en las fichas y su apunte se quedan.
+--      las funciones, las tablas y los catálogos, y lo escrito en las fichas se queda.
 
 begin;
 do $$ begin
@@ -263,11 +263,11 @@ do $$ begin
      or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_cegid_cliente' and column_name = 'codigo_postal') then
     raise exception 'PRUEBA R23h · 6: la vuelta atrás deja funciones, catálogos o columnas.';
   end if;
-  if (select fiscal_city from public.customer_fiscal where party_id = (select v::uuid from _r23h where k = 'p1')) <> 'Las Rozas de Madrid'
-     or not exists (select 1 from public.conta_cliente_dato_cambio where party_id = (select v::uuid from _r23h where k = 'p1')) then
-    raise exception 'PRUEBA R23h · 6: la vuelta atrás quita lo escrito en la ficha o su apunte.';
+  if (select fiscal_city from public.customer_fiscal where party_id = (select v::uuid from _r23h where k = 'p1')) <> 'Las Rozas de Madrid' then
+    raise exception 'PRUEBA R23h · 6: la vuelta atrás quita lo escrito en la ficha.';
   end if;
-  raise notice 'R23h · 6: la vuelta atrás deja conta_crm_guardar_clientes como la de la 0551 y quita lo nuevo; lo escrito y su apunte se quedan. OK';
+  if to_regclass('public.conta_cliente_dato_cambio') is not null then raise exception 'PRUEBA R23h · 6: la vuelta atrás deja la tabla del apunte.'; end if;
+  raise notice 'R23h · 6: la vuelta atrás deja conta_crm_guardar_clientes como la de la 0551 y quita lo nuevo; lo escrito en las fichas se queda. OK';
 end $$;
 
 rollback;
