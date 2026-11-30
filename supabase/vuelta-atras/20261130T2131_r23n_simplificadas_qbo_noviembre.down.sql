@@ -1,0 +1,31 @@
+-- supabase/vuelta-atras/20261130T2131_r23n_simplificadas_qbo_noviembre.down.sql
+--
+-- Vuelta atrás de la 2131 (R23n): las cuatro decisiones «simplificada» fuera, los cuatro cobros otra vez en Pendientes (como
+-- estaban), fuera la serie S, y la decisión del suplido de 1.000,00 otra vez la del 27/11 (de su «antes»). PARA si ya hay alguna factura de la serie S (emitida o en borrador) o algún contador de la
+-- serie S: una factura emitida no se borra (se corrige con su rectificativa).
+
+do $vuelta$
+declare
+  v_e     constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
+  v_quien constant text := 'QBO vía Julio (30/11, R23n)';
+  v_claves constant text[] := array['mov:03ea71cb-4c9a-45d1-8196-89a5349cf54d', 'mov:5e60ed45-e594-44ce-a510-e06f2c002365', 'tpv:2026-11-09T14:43:54Z|60.00', 'tpv:2026-11-16T20:12:04Z|96.80'];
+begin
+  if not exists (select 1 from public.company where id = v_e) then
+    raise notice 'R23n · 2131 vuelta atrás: sin la empresa de QBO, nada que hacer.';
+    return;
+  end if;
+  if exists (select 1 from public.customer_invoice where company_id = v_e and series_code = 'S')
+     or exists (select 1 from public.customer_invoice_counter where company_id = v_e and series_code = 'S')
+     or exists (select 1 from public.conta_qbo_simplificada_emitida where company_id = v_e) then
+    raise exception 'R23n · 2131 vuelta atrás: ya hay facturas de la serie S: no se quita nada (se corrigen con su rectificativa).';
+  end if;
+  delete from public.conta_banco_decision where company_id = v_e and decision = 'simplificada' and clave = any (v_claves);
+  update public.conta_factura_pendiente set resuelto_por = null, resuelto_por_id = null, resuelto_at = null, resuelto_mes = null
+   where company_id = v_e and clave = any (v_claves) and resuelto_por = v_quien;
+  delete from public.invoice_series where company_id = v_e and code = 'S';
+  update public.conta_banco_decision d
+     set decision = d.antes->>'decision', concepto = d.antes->>'concepto', cliente = (d.antes->>'cliente')::int, texto = d.antes->>'texto', factura = d.antes->>'factura',
+         quien = d.antes->>'quien', at = (d.antes->>'at')::timestamptz, cuenta_id = null, titular = null, asiento_id = null, nota = null,
+         antes = case when jsonb_typeof(d.antes->'antes') = 'object' then d.antes->'antes' end
+   where d.company_id = v_e and d.clave = 'tpv:2026-11-05T08:37:18Z|1000.00' and d.decision = 'suplido_recibido' and d.quien = v_quien and d.antes->>'decision' = 'facturar';
+end $vuelta$;
