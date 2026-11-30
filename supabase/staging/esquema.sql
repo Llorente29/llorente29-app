@@ -62521,6 +62521,44 @@ end $$;
 
 
 --
+-- Name: conta_qbo_comprobar(uuid, text, text, jsonb, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_qbo_comprobar(p_company uuid, p_mes text, p_serie text, p_facturas jsonb, p_fuera jsonb DEFAULT '[]'::jsonb, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_x jsonb; v_fallos jsonb := '[]'::jsonb; v_lote text;
+begin
+  if jsonb_typeof(p_facturas) <> 'array' or jsonb_array_length(p_facturas) = 0 then raise exception 'No hay ninguna factura que emitir.' using errcode = '22023'; end if;
+  for v_x in select * from jsonb_array_elements(p_facturas) loop
+    begin
+      perform set_config('conta.qbo_en_seco', 'si', true);
+      perform public.conta_qbo_emitir(p_company, p_mes, p_serie, jsonb_build_array(v_x), '[]'::jsonb, true, p_quien_nombre);
+      perform set_config('conta.qbo_en_seco', '', true);
+    exception when others then
+      if sqlstate = '42501' or sqlstate = 'P0002' then raise; end if;
+      v_fallos := v_fallos || jsonb_build_array(jsonb_build_object('cliente', (v_x->>'cliente')::int, 'porque', sqlerrm));
+    end;
+  end loop;
+  if jsonb_array_length(v_fallos) = 0 then
+    begin
+      perform set_config('conta.qbo_en_seco', 'si', true);
+      perform public.conta_qbo_emitir(p_company, p_mes, p_serie, p_facturas, coalesce(p_fuera, '[]'::jsonb), false, p_quien_nombre);
+      perform set_config('conta.qbo_en_seco', '', true);
+    exception when others then
+      if sqlstate = '42501' or sqlstate = 'P0002' then raise; end if;
+      v_lote := sqlerrm;
+    end;
+  end if;
+  return jsonb_build_object('ok', jsonb_array_length(v_fallos) = 0 and v_lote is null, 'fallos', v_fallos, 'lote', v_lote,
+    'frase', case when jsonb_array_length(v_fallos) > 0 then format('%s de %s facturas no se pueden emitir.', jsonb_array_length(v_fallos), jsonb_array_length(p_facturas))
+                  when v_lote is not null then v_lote
+                  else format('Comprobadas las %s facturas: se pueden emitir.', jsonb_array_length(p_facturas)) end);
+end $$;
+
+
+--
 -- Name: conta_qbo_cuentas_suplido(uuid, integer[]); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -62557,6 +62595,7 @@ declare
   v_suma bigint; v_base bigint; v_iva bigint; v_n_ya int; v_cent_ya bigint; v_n_fuera int; v_cent_fuera bigint; v_n int; v_cent bigint;
   v_g jsonb; v_id uuid; v_total numeric; v_e jsonb; v_numero text; v_hechas jsonb := '[]'::jsonb; v_cegid int; v_sumied int; v_k jsonb;
   v_sup bigint; v_s jsonb; v_r jsonb; v_cta521 uuid; v_pos int;
+  v_seco boolean := coalesce(current_setting('conta.qbo_en_seco', true), '') = 'si'; v_mes_serv date; v_nota text;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
@@ -62571,8 +62610,10 @@ begin
   end if;
   -- El mes, retirado de Cegid y comprobado.
   select * into v_m from public.conta_factura_sumied_mes where company_id = p_company and mes = p_mes for update;
-  if v_m.retirada_at is null then raise exception 'Antes de emitir, se retira de Cegid lo mandado de %: «Retirar de Cegid y emitir».', p_mes using errcode = '23514'; end if;
-  if coalesce(v_m.quedan_en_cegid, 1) <> 0 then
+  -- En seco (antes de retirar de Cegid), lo de Cegid aún no está retirado: se comprueba todo lo demás.
+  if v_seco then null;
+  elsif v_m.retirada_at is null then raise exception 'Antes de emitir, se retira de Cegid lo mandado de %: «Retirar de Cegid y emitir».', p_mes using errcode = '23514'; end if;
+  if not v_seco and coalesce(v_m.quedan_en_cegid, 1) <> 0 then
     raise exception 'En Cegid siguen % líneas de % sin retirar: no se emite hasta que no quede ninguna.', coalesce(v_m.quedan_en_cegid, 0), p_mes using errcode = '23514';
   end if;
   -- El visto bueno de QBO de esa serie y mes.
@@ -62601,7 +62642,7 @@ begin
     if coalesce(array_length(v_cobros, 1), 0) = 0 then raise exception 'La factura del cliente % no tiene cobros.', v_cli using errcode = '22023'; end if;
     -- Sus cobros: líneas retiradas de Cegid de ese mes, cliente y serie, y aún sin factura.
     select count(*), coalesce(sum(round(i.total * 100)), 0) into v_n_ya, v_suma from public.conta_cegid_incidencia i
-     where i.company_id = p_company and i.mes = p_mes and i.estado = 'mandada' and i.retirada_at is not null and i.cliente = v_cli and i.serie = p_serie
+     where i.company_id = p_company and i.mes = p_mes and i.estado = 'mandada' and (i.retirada_at is not null or v_seco) and i.cliente = v_cli and i.serie = p_serie
        and i.gc_cobro_id = any (v_cobros);
     if v_n_ya <> array_length(v_cobros, 1) then
       raise exception 'Algún cobro de la factura del cliente % no es una línea retirada de Cegid de %, de ese cliente y de la serie %.', v_cli, p_mes, p_serie using errcode = '23514';
@@ -62660,6 +62701,14 @@ begin
     end if;
   end if;
 
+  -- En seco, aquí se vuelve: todo comprobado y nada escrito.
+  if v_seco then return jsonb_build_object('ok', true, 'n', v_n, 'cent', v_cent); end if;
+
+  -- La nota de la factura: el mes del servicio en palabras (QBO cobra a mes vencido: el de antes del de la factura).
+  v_mes_serv := ((p_mes || '-01')::date - interval '1 month')::date;
+  v_nota := 'Servicios de ' || (array['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'])[extract(month from v_mes_serv)::int]
+            || ' de ' || extract(year from v_mes_serv)::int || '.';
+
   -- Emitir, una a una, con las piezas del cobro del G05.
   v_aj := public._conta_cobro_ajustes(p_company);
   v_705 := public._conta_cobro_cuenta(p_company, v_aj->>'cuenta_ingresos', 'Prestaciones de servicios', v_quien);
@@ -62680,7 +62729,7 @@ begin
       v_fact := jsonb_set(v_fact, '{lineas}', (v_fact->'lineas') || jsonb_build_array(jsonb_build_object('ivaCent', (v_l->>'iva_cent')::bigint)));
     end loop;
     v_g := public.conta_venta_guardar(p_company, null, jsonb_build_object('cliente_id', v_party, 'fecha', v_hoy, 'serie', p_serie,
-      'notas', 'Servicios de ' || p_mes || ', cobrados en ese mes.'), v_lin, v_quien);
+      'notas', v_nota), v_lin, v_quien);
     v_id := (v_g->>'id')::uuid;
     v_total := public._conta_cobro_cuota_exacta(v_id, v_fact, (v_g->>'total')::numeric);
     -- R23d · Los suplidos, cada uno con su 521 (la del cliente o una nueva de la 5210 «Suplidos <cliente>»).
@@ -62692,8 +62741,11 @@ begin
       values (v_cuenta, p_company, v_id, v_pos, btrim(v_s->>'frase'), (v_s->>'cent')::numeric / 100, v_cta521);
       v_total := v_total + (v_s->>'cent')::numeric / 100;
     end loop;
+    -- Respuesta 6, punto 1: solo las líneas mandadas y retiradas de ese cliente y serie, como la primera comprobación (las
+    -- deshechas repiten el cobro).
     select coalesce(sum(round(i.total * 100)), 0) into v_suma from public.conta_cegid_incidencia i
-     where i.company_id = p_company and i.mes = p_mes and i.gc_cobro_id in (select jsonb_array_elements_text(v_x->'cobros'));
+     where i.company_id = p_company and i.mes = p_mes and i.estado = 'mandada' and i.retirada_at is not null and i.cliente = v_cli and i.serie = p_serie
+       and i.gc_cobro_id in (select jsonb_array_elements_text(v_x->'cobros'));
     if round(v_total * 100) <> v_suma then
       raise exception 'La factura del cliente % saldría por % € y sus cobros son % €: no se emite nada.', v_cli, public._conta_qbo_eur(round(v_total * 100)::bigint), public._conta_qbo_eur(v_suma) using errcode = '23514';
     end if;
@@ -195251,6 +195303,15 @@ GRANT ALL ON FUNCTION public.conta_puerta_subida(p_company uuid, p_ruta text, p_
 REVOKE ALL ON FUNCTION public.conta_puerta_ya_lo_tengo(p_expected uuid, p_dia date, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_puerta_ya_lo_tengo(p_expected uuid, p_dia date, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_puerta_ya_lo_tengo(p_expected uuid, p_dia date, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_qbo_comprobar(p_company uuid, p_mes text, p_serie text, p_facturas jsonb, p_fuera jsonb, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_qbo_comprobar(p_company uuid, p_mes text, p_serie text, p_facturas jsonb, p_fuera jsonb, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_qbo_comprobar(p_company uuid, p_mes text, p_serie text, p_facturas jsonb, p_fuera jsonb, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_qbo_comprobar(p_company uuid, p_mes text, p_serie text, p_facturas jsonb, p_fuera jsonb, p_quien_nombre text) TO service_role;
 
 
 --
