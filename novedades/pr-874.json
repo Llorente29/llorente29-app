@@ -1,0 +1,11 @@
+[
+ {
+  "id": "874-1",
+  "pr": 874,
+  "fecha": "2026-11-29T18:31:28Z",
+  "producto": "sumied",
+  "apartado": "Revisar las facturas",
+  "frase": "«Corregir › Añadir un texto» pone un texto detrás del mes, en la factura del cliente, y propone el nombre que trae GoCardless. Con textos distintos, dos líneas ya no son «iguales».",
+  "ruta": null
+ }
+]

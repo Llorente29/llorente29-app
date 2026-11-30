@@ -1,0 +1,5 @@
+# R23f · La dirección de cada cliente, cada parte en su campo: la 0550 (añade), la 0551 (cambia conta_crm_guardar_clientes)
+# y su prueba en ROLLBACK.
+supabase/migrations/20261130T0550_r23f_direccion_por_partes.sql
+supabase/migrations/20261130T0551_r23f_guardar_clientes_direccion.sql
+supabase/staging/sql/20261130_r23f_direccion_prueba.sql

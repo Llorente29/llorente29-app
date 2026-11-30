@@ -1,0 +1,11 @@
+# R23 · PR 3 · «Emitir» (respuesta 2, Julio 29/11): Sumied emite las facturas de QBO del mes, una por cliente y serie, con
+# las líneas de la revisión de QBO (R22) y la numeración que lleva QBO, solo después de retirar de Cegid lo mandado del mes y
+# con el visto bueno de QBO. Todo o nada, comprobado en la base (cada factura contra sus cobros al céntimo, y el lote contra
+# el visto bueno). Rama conta/r23c-emitir. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1654  conta_factura_sumied_emitida (nueva), _conta_qbo_eur y conta_qbo_emitir (nuevas). Solo añade.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Julio. La emisión de verdad la lanza
+# Julio desde la pantalla, no esta tanda.
+cuenta: scripts/conta/produccion/cuentas/r23c-emitir.sql
+supabase/migrations/20261129T1654_r23c_emitir.sql

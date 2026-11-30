@@ -239,10 +239,26 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   }
   const anchoConcepto = COL.cant - 70 - 12 - IZQ
   const hojaNueva = () => { doc.addPage(); y = HOJA.arriba; cabeza() }
-  const nombreDeFila = (f: { nombre: string; mes: string | null }, x: number, arriba: number) => {
+  /**
+   * R22g · El nombre de la fila, partido dentro de la celda del concepto: lo que no cabe detrás de la negrita (el mes y
+   * el texto añadido) sigue en las líneas de debajo, sin pisar la cantidad ni los importes.
+   */
+  const lineasDeNombre = (f: { nombre: string; mes: string | null }) => {
     const { negrita, resto } = textoDeFila(f)
+    const wN = ancho(negrita, 'InterSemi', 12)
+    if (!resto || wN + ancho(resto, 'Inter', 12) <= anchoConcepto) return { negrita, primera: resto, siguen: [] as string[] }
+    const hueco = anchoConcepto - wN - ancho(' ', 'Inter', 12)
+    const p = hueco > 40 ? partir(resto.trimStart(), 'Inter', 12, hueco) : ['']
+    const sigue = (hueco > 40 ? p.slice(1).join(' ') : resto.trimStart()).trim()
+    return { negrita, primera: p[0] ? ` ${p[0].trim()}` : '', siguen: sigue ? partir(sigue, 'Inter', 12, anchoConcepto) : [] }
+  }
+  /** Pinta el nombre de la fila y devuelve cuántas líneas de más ha ocupado. */
+  const nombreDeFila = (f: { nombre: string; mes: string | null }, x: number, arriba: number) => {
+    const { negrita, primera, siguen } = lineasDeNombre(f)
     texto(negrita, x, arriba, 'InterSemi', 12, TINTA)
-    if (resto) texto(resto, x + ancho(negrita, 'InterSemi', 12), arriba, 'Inter', 12, TINTA)
+    if (primera) texto(primera, x + ancho(negrita, 'InterSemi', 12), arriba, 'Inter', 12, TINTA)
+    siguen.forEach((l, i) => texto(l, x, arriba + (i + 1) * 12 * LH, 'Inter', 12, TINTA))
+    return siguen.length
   }
   const importes = (arriba: number, c: number, p: number, i: number, px = 12) => {
     texto(cant(c), COL.cant, arriba, 'Inter', px, TINTA, { derecha: true })
@@ -254,25 +270,26 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   cabeza()
   for (const f of d.filas) {
     const ex = explicar(f.explicacion)
+    const mas = lineasDeNombre(f).siguen.length * 12 * LH
     if (f.tipo === 'linea') {
-      const alto = 10 + 12 * LH + ex.length * 11 * LH + 10 + 1
+      const alto = 10 + 12 * LH + mas + ex.length * 11 * LH + 10 + 1
       if (y + alto > finCuerpo) hojaNueva()
       nombreDeFila(f, IZQ, y + 10)
       importes(y + 10, f.cantidad, f.precioCent, f.importeCent)
-      ex.forEach((l, i) => texto(l, IZQ, y + 10 + 12 * LH + i * 11 * LH, 'Inter', 11, APOYO))
+      ex.forEach((l, i) => texto(l, IZQ, y + 10 + 12 * LH + mas + i * 11 * LH, 'Inter', 11, APOYO))
       y += alto - 1; raya(y + 0.5, RAYA, 1); y += 0.5
       continue
     }
     const enHoja = f.trabajadores.length > MAX_TRABAJADORES_EN_LINEA
     const debajo = enHoja ? [] : f.trabajadores
-    const altoGrupo = 10 + 12 * LH + ex.length * 11 * LH + (enHoja ? 10 : 4)
+    const altoGrupo = 10 + 12 * LH + mas + ex.length * 11 * LH + (enHoja ? 10 : 4)
     if (y + altoGrupo + (debajo.length ? 4 + 12 * LH : 0) > finCuerpo) hojaNueva()
     nombreDeFila(f, IZQ, y + 10)
-    ex.forEach((l, i) => texto(l, IZQ, y + 10 + 12 * LH + i * 11 * LH, 'Inter', 11, APOYO))
+    ex.forEach((l, i) => texto(l, IZQ, y + 10 + 12 * LH + mas + i * 11 * LH, 'Inter', 11, APOYO))
     if (enHoja) {
       // Con más de 10, el grupo lleva su total y los trabajadores van a la hoja aparte.
       const total = importeDeFila(f)
-      texto(QBO_PDF.aparte(f.trabajadores.length), IZQ + 16, y + 10 + 12 * LH + ex.length * 11 * LH, 'Inter', 11, APOYO)
+      texto(QBO_PDF.aparte(f.trabajadores.length), IZQ + 16, y + 10 + 12 * LH + mas + ex.length * 11 * LH, 'Inter', 11, APOYO)
       texto(cant(f.trabajadores.length), COL.cant, y + 10, 'Inter', 12, TINTA, { derecha: true })
       texto(eurQbo(total), COL.importe, y + 10, 'Inter', 12, TINTA, { derecha: true })
       y += altoGrupo + 11 * LH

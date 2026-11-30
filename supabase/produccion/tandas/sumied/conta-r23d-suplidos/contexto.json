@@ -1,0 +1,26 @@
+{
+ "_que": "R23d · Los suplidos · contexto medido en la BASE LOCAL con la estructura de staging (como en producción), en SOLO LECTURA y con la vuelta atrás delante (como antes de la tanda): no en producción. Una tabla y una columna nuevas, tres funciones nuevas y dos que cambian en caliente con la misma firma. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-29T20:05Z",
+ "tanda": {
+  "supabase/migrations/20261129T1850_r23d_suplidos.sql": "b0c990b155bc21f7d8e50e8f80fbc2a8"
+ },
+ "contexto": {
+  "tablas": [
+   "public.customer_invoice"
+  ],
+  "funciones": [
+   "public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)",
+   "public.conta_venta_emitir(uuid,text)"
+  ],
+  "filas": {
+   "public.customer_invoice": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

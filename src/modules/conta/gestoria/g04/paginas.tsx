@@ -16,9 +16,12 @@ import { useLeer as useLeerDeLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { acciones, leerAsignar, leerClientes, leerFicha } from './datos'
-import { altaEmpleado, bajaLinea, lineaDesdeGc, noContar, revisada } from '@/modules/conta/services/gestoriaService'
+import { altaEmpleado, bajaLinea, leerGocardless, lineaDesdeGc, noContar, revisada } from '@/modules/conta/services/gestoriaService'
 import { modeloClientes, modeloFicha, nombreDelCrmDe, referenciasDelCrm } from './modelo'
 import { Ficha } from './Ficha'
+import { DireccionFactura } from './DireccionFactura'
+import { modeloDireccion } from './direccion'
+import { enlaceAGocardless, mandaCobros, suscripcionesEnGocardless } from './dondeSeCambia'
 import { PortalFicha } from '../portal/PortalFicha'
 import { PortalPendiente } from '../portal/PortalPendiente'
 import { Clientes } from './Clientes'
@@ -79,6 +82,8 @@ export function ClientesG04Page() {
   const crm = d.datos.crm[0] ?? null
   const portal = crm && typeof crm.portal === 'string' ? crm.portal : null
   const nombreCrm = nombreDelCrmDe(crm ? String(crm.crm) : null)
+  // R19 · Las empresas que se ven y tienen GoCardless conectado (sus cuotas de GoCardless), para «Leer ahora».
+  const conGc = elegidas.filter((e) => d.datos!.cuotasGc.some((c) => c.empresa_id === e))
   const deFila = new Map(d.datos.clientes.map((r) => [`${String(r.cliente_id)}|${r.empresa_id ?? ''}`, r]))
   return (
     <Clientes modelo={modelo} empresas={lista} elegida={lasDos ? null : activa.id} mes={mesEnPalabras(hoy)} crm={nombreCrm}
@@ -97,6 +102,13 @@ export function ClientesG04Page() {
       decisiones={d.datos.cuotasGc.length > 0
         ? { boton: <BotonDecisionesQbo cargando={qbo.cargando} alElegir={(f) => void cargarQbo(f)} />, resultado: <ResultadoDecisionesQbo {...qbo} /> } : undefined}
       copiaGc={d.datos.cuotasGc.length > 0 ? <BotonCopiaGc empresas={lista.filter((e) => elegidas.includes(e.id))} /> : undefined}
+      leerGc={conGc.length ? async () => {
+        // R19 · «Leer ahora»: las empresas que se ven y tienen GoCardless, una detrás de otra; después, la pantalla al día.
+        const frases: string[] = []
+        for (const e of conGc) frases.push(await leerGocardless(e))
+        d.recargar()
+        return frases.join(' ')
+      } : undefined}
       hoy={hoy} rutaPonerCuota={(cliente, empresa) => `${rutaClienteGestoria(cliente, empresa)}${empresa ? '&' : '?'}anadir=1`}
       rutaCobro={lasDos ? null : rutaCobroGestoria(activa.id)}
       alCobradoPorOtraVia={async (empresa, cargos, via, fecha) => {
@@ -163,9 +175,13 @@ export function FichaClienteG04Page() {
   const e = modelo.fila.empresaId
   const deEmpresa = datos.servicios.filter((x) => x.company_id === e && x.activo !== false)
   const tras = async (p: Promise<{ frase: string } | string>) => { const r = await p; d.recargar(); return typeof r === 'string' ? r : r.frase }
+  // R25 · El cliente en GoCardless: el de sus suscripciones (o mandatos) en esta empresa.
+  const gcCliente = [...extra.suscripciones, ...extra.mandatos].map((x) => (x.company_id === e ? texto(x.gc_cliente_id) : null)).find(Boolean) ?? null
   return (
-    <Ficha modelo={modelo} crm={nombreCrm} hoy={hoy} rutaVolver={rutaClientesCuotas()} rutaTarifa={rutaTarifasGestoria()} rutaFactura={rutaFacturaVenta} anadirAbierto={params.get('anadir') === '1'}
-      pestanaInicial={params.get('pestana') === 'portal' ? 'Portal' : undefined}
+    <Ficha modelo={modelo} mandaCobros={mandaCobros(datos.ajustes, e ?? null)} rutaGocardless={enlaceAGocardless(gcCliente, esDemo)} crm={nombreCrm} hoy={hoy} rutaVolver={rutaClientesCuotas()} rutaTarifa={rutaTarifasGestoria()} rutaFactura={rutaFacturaVenta} anadirAbierto={params.get('anadir') === '1'}
+      pestanaInicial={params.get('pestana') === 'portal' ? 'Portal' : params.get('pestana') === 'contacto' ? 'Contacto' : undefined}
+      direccionFactura={<DireccionFactura d={modeloDireccion(extra.direccion?.datos ?? null)} error={extra.direccion?.error ?? null}
+        alPonerCiudad={(ciudad) => tras(acciones.confirmarCiudad(accountId!, cliente, ciudad))} />}
       portal={<PortalFicha cuenta={accountId!} cliente={cliente} nombreCliente={modelo.fila.nombre} esDemo={esDemo}
         serviciosPorTrabajador={deEmpresa.filter((x) => x.forma === 'por_empleado').map((x) => ({ id: String(x.id), nombre: String(x.nombre) }))} />}
       rutaCrm={enlaceAlCrm(crm ? String(crm.crm) : null, crm ? texto(crm.portal) : null, fila ? texto(fila.tipo_ficha) : null, fila ? texto(fila.ficha_en_el_crm) : null)}
@@ -199,7 +215,7 @@ export function FichaClienteG04Page() {
 const objetivoParaGuardar = (o: Objetivo) => (o.tipo === 'paquete' ? { paquete: o.paqueteId } : o.tipo === 'nivel' ? { servicio: o.servicioId, nivel: o.nivelId } : { servicio: o.servicioId })
 
 export function TarifaG04Page() {
-  const { accountId, cargando, logoCuenta } = useCuentaConta()
+  const { accountId, cargando, logoCuenta, esDemo } = useCuentaConta()
   const { empresas, activa } = useEmpresas()
   const [params] = useSearchParams()
   const d = useLeer(!cargando && accountId ? () => leerClientes(accountId) : null, `${accountId}:g04-tarifa:${hoyEnMadrid().slice(0, 7)}`)
@@ -221,6 +237,7 @@ export function TarifaG04Page() {
   return (
     <Tarifa modelo={modelo} empresa={activa.nombre} hoy={hoy} rutaClientes={rutaClientesCuotas()} rutaFicha={(c) => rutaClienteGestoria(c, e)}
       elegidaInicial={params.get('ver') ?? undefined} cambioAbierto={params.get('cambiar') === '1'}
+      mandaCobros={mandaCobros(datos.ajustes, e)} rutaGocardless={suscripcionesEnGocardless(esDemo)}
       servicios={datos.servicios.filter((s) => s.company_id === e && s.activo !== false).map((s) => ({ id: String(s.id), nombre: String(s.nombre), porTrabajador: s.forma === 'por_empleado',
         niveles: datos.niveles.filter((n) => n.servicio_id === s.id && n.activo !== false).map((n) => ({ id: String(n.id), nombre: String(n.nombre) })) }))}
       alDescargar={(que) => {

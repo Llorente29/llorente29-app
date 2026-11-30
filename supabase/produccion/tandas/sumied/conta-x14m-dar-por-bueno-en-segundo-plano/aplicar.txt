@@ -1,0 +1,13 @@
+# X14m · «Darlo por bueno» de un ejercicio entero, en segundo plano (Julio, 29/11): la carga del 2025 de QBO Integrity (8.260
+# asientos) dio 500 dos veces a los 8 s de la API, y la pantalla no dijo nada. La pantalla lo pide y lo sigue; un trabajo de la
+# base (cron conta-traer-dar, cada 10 s, con 30 minutos) llama a la misma conta_traer_dar_por_bueno, entera y en una transacción.
+# Rama conta/x14m-dar-por-bueno-en-segundo-plano. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2215  conta_traer_dar (nueva), conta_traer_dar_por_bueno_pedir, conta_traer_dar_avance, conta_traer_dar_trabajar,
+#         _conta_traer_dar_va (nuevas) y el cron conta-traer-dar. Solo añade.
+#   2216  conta_traer_dar_por_bueno, misma firma y con respaldo: cada 100 asientos dice por dónde va. Declarado, con su prueba.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/x14m-dar-en-segundo-plano.sql
+supabase/migrations/20261129T2215_x14m_dar_por_bueno_en_segundo_plano.sql
+supabase/migrations/20261129T2216_x14m_dar_por_bueno_dice_por_donde_va.sql

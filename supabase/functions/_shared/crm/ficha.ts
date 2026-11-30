@@ -42,6 +42,8 @@ export interface FichaCrm {
   cp: string | null
   poblacion: string | null
   provincia: string | null
+  /** R23f · El país, si el CRM lo trae en su campo (Bitrix24: ADDRESS_COUNTRY), tal cual. */
+  pais?: string | null
   correos: string[]
   telefonos: string[]
   situacion: Situacion | null
@@ -50,6 +52,11 @@ export interface FichaCrm {
   /** De qué campo sale la dirección y las otras direcciones que tiene, de referencia. */
   direccionDe: string | null
   otrasDirecciones: { etiqueta: string; texto: string }[]
+  /**
+   * R23f · Si la dirección principal no trae la ciudad: la de otra dirección de la misma ficha con el mismo código
+   * postal que sí la trae. No se mezclan (Julio, 07/11): solo sirve para PROPONER la ciudad, que confirma una persona.
+   */
+  ciudadDeOtra?: { ciudad: string; provincia: string | null; cp: string; de: string } | null
   servicios: Servicio[]
   /** El texto de «Forma de pago», tal cual, y el emisor que dice (si el mapa lo sabe). */
   formaPago: string | null

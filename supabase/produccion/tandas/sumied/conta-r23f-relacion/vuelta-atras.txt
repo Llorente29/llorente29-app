@@ -1,0 +1,3 @@
+# R23f · la vuelta atrás: fuera la tabla, el disparador y las funciones nuevas (para si ya hay alguna relación guardada).
+cuenta: scripts/conta/produccion/cuentas/r23f-relacion.sql
+supabase/vuelta-atras/20261130T1600_r23f_relacion_del_mes.down.sql

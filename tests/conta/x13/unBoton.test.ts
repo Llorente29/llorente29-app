@@ -159,5 +159,7 @@ describe('al acabar', () => {
     const e = entrada({ lector: l.estado, carga, meter: { estado: 'fallo', texto: 'La empresa no tiene el ejercicio 2026: créalo en Empresa antes de traer.' } })
     expect(estadoUnBoton(e)).toBe('fallo')
     expect(pastillaUnBoton(e)).toEqual({ texto: 'No ha entrado en prueba', tono: 'ambar' })
+    // X14n · Sin entrar en prueba no se compara nada: el sumas y saldos no dice «Comparando…» (el 30/11 se quedaba ahí).
+    expect(filasUnBoton(e).find((f) => f.tipo === 'sumas_saldos')?.linea).toBe('Sin comparar: se compara cuando entre en prueba')
   })
 })

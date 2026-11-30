@@ -27,8 +27,8 @@ import { createPortal } from 'react-dom'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import { filtrarBorradores, TITULO_AVISO, type Aviso, type Borrador, type Revision, type TipoAviso } from './borradores'
-import { fraseNoSeFactura, mesesParaElegir, serviciosParaElegir, sumaTrabajadores, type CorreccionServicio, type NoSeFactura, type TipoCorreccion } from './correcciones'
-import { CONCEPTO_LABORAL, mesDelServicio, mesDelTexto, SERVICIOS_QBO } from './lineas'
+import { fraseNoSeFactura, MAX_TEXTO, mesesParaElegir, serviciosParaElegir, sumaTrabajadores, type CorreccionServicio, type NoSeFactura, type TipoCorreccion } from './correcciones'
+import { CONCEPTO_LABORAL, mesDelServicio, mesDelTexto, SERVICIOS_QBO, textoPropuesto } from './lineas'
 import { FacturaQbo } from './FacturaQbo'
 import { datosBorrador, MARCA_BORRADOR } from './pdf'
 import { avance, estadoDe, fraseAvance, type EstadoRevision, type RevisionGuardada } from './revision'
@@ -46,7 +46,7 @@ export interface PropsRevisarFacturas {
   alVolver: () => void
   /** Devuelven la frase de lo que ha pasado (regla 8). */
   alBajarPdf: () => Promise<string>
-  alBajarExcel: () => string
+  alBajarExcel: () => string | Promise<string>
   /** R22b · Lo revisado de cada factura (por cliente de Cegid). */
   revisiones: ReadonlyMap<number, RevisionGuardada>
   /** R22b · «Está bien» / «Hay un error». Devuelve la frase de la base; si falla, lanza. */
@@ -142,7 +142,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const abrir = (a: Pick<Aviso, 'factura'>) => { setSoloMirar(false); setBusqueda(''); setActual(a.factura); setVerMirar(false); setVerFuera(false); setFraseRevision(null) }
   const bajar = async (que: 'pdf' | 'excel') => {
     setFrase({ tono: 'trabajando', texto: que === 'pdf' ? `Preparando el PDF de las ${r.facturas.length} facturas…` : 'Preparando el Excel…' })
-    try { setFrase({ tono: 'bien', texto: que === 'pdf' ? await p.alBajarPdf() : p.alBajarExcel() }) }
+    try { setFrase({ tono: 'bien', texto: que === 'pdf' ? await p.alBajarPdf() : await p.alBajarExcel() }) }
     catch (e) { setFrase({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
   }
 
@@ -285,7 +285,7 @@ const VIENE = (o: string | null) => (o == null ? 'Así viene de GoCardless' : o.
 type Linea = Borrador['lineas'][number]
 type Correccion = Parameters<NonNullable<PropsRevisarFacturas['alCorregir']>>[2]
 /** Qué caja está abierta y de qué línea. */
-type Abierta = { clave: string; que: 'menu' | 'servicio' | 'suplido' | 'no_se_factura' } | null
+type Abierta = { clave: string; que: 'menu' | 'servicio' | 'texto' | 'suplido' | 'no_se_factura' } | null
 
 /**
  * R22c · Lo que mira el revisor de QBO y NO sale en la factura: lo que hay que mirar y, de cada línea, cómo sale en la
@@ -368,6 +368,10 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
                   <div className="r22-menu" role="menu" data-prueba="menu-corregir" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setAbierta(null) } }}>
                     <button type="button" role="menuitem" data-prueba="corregir-servicio" onClick={() => setAbierta({ clave: l.gcCobroId, que: 'servicio' })}>
                       <strong>El servicio o el mes</strong><span>Otro nombre, otro mes o partir por trabajadores</span></button>
+                    {!l.laboral && (
+                      <button type="button" role="menuitem" data-prueba="anadir-texto" onClick={() => setAbierta({ clave: l.gcCobroId, que: 'texto' })}>
+                        <strong>Añadir un texto</strong><span>Sale en la factura del cliente, junto al servicio</span></button>
+                    )}
                     {alSuplido && alQuitarSuplido && !l.laboral && (
                       <button type="button" role="menuitem" data-prueba="es-suplido" onClick={() => setAbierta({ clave: l.gcCobroId, que: 'suplido' })}>
                         <strong>Es suplido (sin IVA)</strong><span>Notaría, registro, tasas… todo o una parte</span></button>
@@ -376,11 +380,19 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
                       <strong>No se factura</strong><span>Ya estaba facturado o no es de un cliente</span></button>
                   </div>
                 )}
+                {l.correccion?.texto && (
+                  <div className="r22-corregido" data-prueba="texto-de-la-linea">
+                    <span><strong>Texto en la factura:</strong> «{l.correccion.texto}»</span>
+                    <span className="r22-suplido-botones">
+                      <button type="button" className="r21-accion" data-prueba="cambiar-texto" disabled={ocupado} onClick={() => setAbierta({ clave: l.gcCobroId, que: 'texto' })}>Cambiar</button>
+                    </span>
+                  </div>
+                )}
                 {l.correccion && (
                   <div className="r22-corregido" data-prueba="servicio-corregido">
                     <span><strong>Corregido:</strong> {fraseServicio(l, comoSale.get(l.gcCobroId))}</span>
                     <span className="r22-suplido-botones">
-                      <button type="button" className="r21-accion" data-prueba="cambiar-servicio" disabled={ocupado} onClick={() => setAbierta({ clave: l.gcCobroId, que: 'servicio' })}>Cambiar</button>
+                      {!soloTexto(l.correccion) && <button type="button" className="r21-accion" data-prueba="cambiar-servicio" disabled={ocupado} onClick={() => setAbierta({ clave: l.gcCobroId, que: 'servicio' })}>Cambiar</button>}
                       <button type="button" className="r21-accion" data-prueba="deshacer-servicio" disabled={ocupado} onClick={() => void deshacer(l.gcCobroId, 'servicio')}>Deshacer</button>
                     </span>
                   </div>
@@ -395,6 +407,11 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
                   <CajaServicio f={f} l={l} mes={mes} actuales={deTrabajadores.get(l.gcCobroId) ?? null} propuestos={trabajadores} ocupado={ocupado}
                     frase={frase?.clave === l.gcCobroId && frase.tono === 'mal' ? frase.texto : null}
                     cerrar={() => setAbierta(null)} guardar={(datos) => corregir(l.gcCobroId, { tipo: 'servicio', datos })} />
+                )}
+                {abierta?.clave === l.gcCobroId && abierta.que === 'texto' && (
+                  <CajaTexto f={f} l={l} servicio={(comoSale.get(l.gcCobroId) ?? '').split(' · ')[0]} ocupado={ocupado}
+                    frase={frase?.clave === l.gcCobroId && frase.tono === 'mal' ? frase.texto : null} cerrar={() => setAbierta(null)}
+                    guardar={(datos) => (datos ? corregir(l.gcCobroId, { tipo: 'servicio', datos }) : deshacer(l.gcCobroId, 'servicio'))} />
                 )}
                 {abierta?.clave === l.gcCobroId && abierta.que === 'no_se_factura' && (
                   <CajaNoSeFactura f={f} l={l} ocupado={ocupado} frase={frase?.clave === l.gcCobroId && frase.tono === 'mal' ? frase.texto : null}
@@ -425,10 +442,14 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
   )
 }
 
+/** R22g · Una corrección que solo añade un texto (sin servicio, mes ni trabajadores). */
+const soloTexto = (c: CorreccionServicio) => !c.concepto && !c.mes && !c.trabajadores?.length && !!c.texto
 /** R22f · Lo corregido de una línea, en palabras: «Gestión laboral · septiembre 2026 · 2 trabajadores». */
 function fraseServicio(l: Linea, comoSale: string | undefined): string {
   const c = l.correccion!
   const partes = [comoSale?.split(' › ')[0] ?? '']
+  // R22g · Solo un texto añadido: lo dice su línea de arriba («Texto en la factura»).
+  if (soloTexto(c)) return 'el texto en la factura'
   if (c.trabajadores?.length) partes.push(c.trabajadores.length === 1 ? '1 trabajador' : `${c.trabajadores.length} trabajadores`)
   return partes.filter(Boolean).join(' · ')
 }
@@ -495,7 +516,8 @@ function CajaServicio({ f, l, mes, actuales, propuestos, ocupado, frase, cerrar,
     }
     if (!Object.keys(d).length) { setFalta(l.correccion ? 'Es como viene: para volver a como viene, pulsa «Deshacer».' : 'No has cambiado nada: elige el servicio, el mes o los trabajadores.'); return }
     setFalta(null)
-    void guardar(d)
+    // R22g · El texto añadido se queda (es la misma corrección).
+    void guardar(l.correccion?.texto ? { ...d, texto: l.correccion.texto } : d)
   }
   const aviso = falta ?? frase
   return createPortal(
@@ -766,3 +788,74 @@ function CajaSuplido({ f, l, ocupado, cerrar, guardar }: {
 }
 /** «OTROS TRAMITES Y GESTIONES» → «Otros trámites y gestiones», para la cabecera del panel. */
 const fraseCorta = (t: string) => { const x = t.trim().toLowerCase().replace(/\btramites\b/g, 'trámites').replace(/\bgestion\b/g, 'gestión'); return x.charAt(0).toUpperCase() + x.slice(1) }
+
+/**
+ * R22g · «Añadir un texto» (Julio, 29/11): lo que sale en la factura del cliente detrás del mes, en la misma línea
+ * («Vigilancia de notificaciones · octubre 2026 · <texto>»). Se propone lo que el texto de GoCardless añade al
+ * servicio, limpio, y se puede cambiar o borrar. Como mucho 80 letras. Solo para esta factura. Es la misma corrección
+ * que «El servicio o el mes»: guardar el texto conserva lo demás, y vaciarlo lo quita.
+ */
+function CajaTexto({ f, l, servicio, ocupado, frase, cerrar, guardar }: {
+  f: Borrador; l: Linea; servicio: string; ocupado: boolean; frase: string | null; cerrar: () => void; guardar: (d: CorreccionServicio | null) => Promise<void>
+}) {
+  const [texto, setTexto] = useState(() => l.correccion?.texto ?? textoPropuesto(l.texto, servicio))
+  const [falta, setFalta] = useState<string | null>(null)
+  const caja = useRef<HTMLInputElement | null>(null)
+  // El texto propuesto, escrito y seleccionado: se cambia con solo escribir.
+  useEffect(() => { caja.current?.focus(); caja.current?.select() }, [])
+  const resto: CorreccionServicio = {
+    ...(l.correccion?.concepto ? { concepto: l.correccion.concepto } : {}), ...(l.correccion?.mes ? { mes: l.correccion.mes } : {}),
+    ...(l.correccion?.trabajadores?.length ? { trabajadores: l.correccion.trabajadores } : {}),
+  }
+  const enviar = () => {
+    if (ocupado) return
+    const t = texto.replace(/\s+/g, ' ').trim()
+    if (t.length > MAX_TEXTO) { setFalta(`Como mucho ${MAX_TEXTO} letras: sobran ${t.length - MAX_TEXTO}.`); return }
+    if (t && t === (l.correccion?.texto ?? '')) { cerrar(); return }
+    if (!t) {
+      // Vacío: se quita el texto. Si no había nada más corregido, la corrección se deshace entera.
+      if (!l.correccion?.texto) { setFalta('Escribe el texto que sale en la factura, o pulsa «Cancelar».'); return }
+      setFalta(null)
+      void guardar(Object.keys(resto).length ? resto : null)
+      return
+    }
+    setFalta(null)
+    void guardar({ ...resto, texto: t })
+  }
+  const aviso = falta ?? frase
+  return createPortal(
+    <div className="cx-colores r22-suplido-fondo" onKeyDown={(e) => {
+      if (e.key === 'Escape') { e.preventDefault(); cerrar() }
+      if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); enviar() }
+    }}>
+      <div className="r22-suplido-caja" role="dialog" aria-modal="true" aria-labelledby="r22-texto-titulo" data-prueba="caja-texto">
+        <div className="r22-suplido-cabeza">
+          <div>
+            <div className="r22-suplido-que">Corregir · {f.cliente.nombre}</div>
+            <h2 id="r22-texto-titulo">Añadir un texto</h2>
+          </div>
+          <button type="button" className="r22-suplido-cerrar" aria-label="Cerrar" data-prueba="cerrar-texto" onClick={cerrar}>×</button>
+        </div>
+        <div className="r22-suplido-cuerpo">
+          <div className="r22-viene">
+            <div>{VIENE(l.origen)}</div>
+            <div className="r22-viene-texto" data-prueba="viene">{l.texto} · {euros(l.totalCent)}</div>
+          </div>
+          <label className="r22-suplido-campo">Texto en la factura
+            <input ref={caja} type="text" data-prueba="texto-linea" maxLength={MAX_TEXTO} value={texto} placeholder="Empresa de Ejemplo, S.L."
+              onChange={(e) => { setTexto(e.target.value); setFalta(null) }} />
+          </label>
+          <p className="r22-suplido-ayuda" data-prueba="texto-como-sale">
+            Sale en la factura del cliente, junto al servicio: «{servicio}{texto.trim() ? ` · … · ${texto.replace(/\s+/g, ' ').trim()}` : ''}». Solo en esta factura. {texto.length} de {MAX_TEXTO} letras.
+          </p>
+          {aviso && <p className="r21-frase" data-tono="mal" data-prueba="falta-texto">{aviso}</p>}
+        </div>
+        <div className="r22-suplido-pie">
+          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="cancelar-texto" disabled={ocupado} onClick={cerrar}>Cancelar</button>
+          <button type="button" className="r21-boton" data-prueba="guardar-texto" disabled={ocupado} onClick={enviar}>Guardar</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}

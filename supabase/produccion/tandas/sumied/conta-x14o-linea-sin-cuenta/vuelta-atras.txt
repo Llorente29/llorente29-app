@@ -1,0 +1,3 @@
+# X14o · la vuelta atrás: conta_traer_cargar y _conta_traer_seguir de sus respaldos (las del X14n).
+cuenta: scripts/conta/produccion/cuentas/x14n-asiento-a-cero.sql
+supabase/vuelta-atras/20261130T0515_x14o_linea_sin_cuenta.down.sql
