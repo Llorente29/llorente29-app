@@ -1,0 +1,4 @@
+# R23g · la vuelta atrás: conta_qbo_emitir como la dejó el R23e (desde su respaldo); fuera el cron, el trabajo, Contasimple, la
+# numeración nueva, el PDF con lo guardado y los disparadores. Las facturas emitidas no se tocan.
+cuenta: scripts/conta/produccion/cuentas/r23g-emitir-series.sql
+supabase/vuelta-atras/20261130T0745_r23g_emitir_series.down.sql

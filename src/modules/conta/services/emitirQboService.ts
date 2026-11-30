@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { facturaQboPdf, type DatosFacturaQbo } from '../../../../supabase/functions/_shared/facturaQboPdf'
 import type { Cuenta521, FacturaAEmitir, FacturaFuera } from '@/modules/conta/gestoria/r23/emitir'
+import { avanceDeLaBase, emitidaDeLaBase, type AvanceEmision, type EmitidaGuardada, type FacturaParaPedir } from '@/modules/conta/gestoria/r23/lote'
 
 type Fila = Record<string, unknown>
 
@@ -48,16 +49,12 @@ export interface Emitidas { emitidas: { cliente: number; factura: string; numero
  * Emite un lote. `cuentas521`: la 521 elegida en pantalla para los suplidos de cada cliente (sin elegir, la decide la base:
  * la única del cliente, la que cuadra con su saldo o una nueva «Suplidos <cliente>»).
  */
-const paraLaBase = (facturas: readonly FacturaAEmitir[], cuentas521: ReadonlyMap<number, string>) => facturas.map((f) => ({ cliente: f.cliente, cobros: f.cobros, lineas: f.lineas,
-  suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas521.get(f.cliente) ?? null })) }))
+// R23g · Cada factura lleva lo que pinta su PDF (`pdf`): la base lo comprueba contra sus líneas y lo guarda con ella.
+const paraLaBase = (facturas: readonly (FacturaAEmitir & { pdf?: FacturaParaPedir['pdf'] })[], cuentas521: ReadonlyMap<number, string>) => facturas.map((f) => ({ cliente: f.cliente, cobros: f.cobros, lineas: f.lineas,
+  suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas521.get(f.cliente) ?? null })), pdf: f.pdf ?? null }))
 const fueraParaLaBase = (fuera: readonly FacturaFuera[]) => fuera.map((f) => ({ cliente: f.cliente, total_cent: f.total_cent, porque: f.porque }))
 
-export const emitirQbo = (companyId: string, mes: string, serie: string, facturas: readonly FacturaAEmitir[], fuera: readonly FacturaFuera[], prueba: boolean, quien: string | null,
-  cuentas521: ReadonlyMap<number, string> = new Map()) =>
-  rpc<Emitidas>('conta_qbo_emitir', {
-    p_company: companyId, p_mes: mes, p_serie: serie, p_facturas: paraLaBase(facturas, cuentas521), p_fuera: fueraParaLaBase(fuera),
-    p_prueba: prueba, p_quien_nombre: quien,
-  })
+// R23g (Julio, 30/11): no se emite una factura suelta desde la pantalla: el mes se emite de una vez, con conta_qbo_emision_pedir.
 
 /**
  * Respuesta 6 al R23, puntos 2 y 4 · El lote entero en seco (conta_qbo_comprobar): las mismas comprobaciones que al emitir,
@@ -65,7 +62,7 @@ export const emitirQbo = (companyId: string, mes: string, serie: string, factura
  * lote contra el visto bueno de QBO.
  */
 export interface Comprobado { ok: boolean; fallos: { cliente: number; porque: string }[]; lote: string | null; frase: string }
-export const comprobarQbo = (companyId: string, mes: string, serie: string, facturas: readonly FacturaAEmitir[], fuera: readonly FacturaFuera[], quien: string | null,
+export const comprobarQbo = (companyId: string, mes: string, serie: string, facturas: readonly (FacturaAEmitir & { pdf?: FacturaParaPedir['pdf'] })[], fuera: readonly FacturaFuera[], quien: string | null,
   cuentas521: ReadonlyMap<number, string> = new Map()) =>
   rpc<Comprobado>('conta_qbo_comprobar', {
     p_company: companyId, p_mes: mes, p_serie: serie, p_facturas: paraLaBase(facturas, cuentas521), p_fuera: fueraParaLaBase(fuera), p_quien_nombre: quien,
@@ -96,3 +93,36 @@ export async function guardarPdfQbo(accountId: string, invoiceId: string, datos:
   const g = await rpc<{ ruta: string }>('conta_venta_pdf_guardar', { p_id: invoiceId, p_ruta: ruta, p_sha256: sha, p_bytes: pdf.length })
   return g.ruta
 }
+
+// ── R23g · Emitir el mes en segundo plano ─────────────────────────────────────────────────────────────────────────────
+
+/** Contasimple (serie 3) del mes, como la arma la base: sus facturas (una por cliente) y los cobros que no se pueden facturar. */
+export interface ContasimpleMes {
+  facturas: { cliente: number; nombre: string; cobros: string[]; lineas: FacturaAEmitir['lineas']; total_cent: number }[]
+  fuera: { gc_id: string; nombre: string; total_cent: number; porque: string }[]
+  n: number
+  cent: number
+  mesServicio: string | null
+}
+export async function leerContasimple(companyId: string, mes: string): Promise<ContasimpleMes> {
+  const r = await rpc<Fila>('conta_qbo_contasimple_del_mes', { p_company: companyId, p_mes: mes })
+  return { facturas: ((r.facturas ?? []) as ContasimpleMes['facturas']).map((f) => ({ ...f, cliente: Number(f.cliente), total_cent: Number(f.total_cent) })),
+    fuera: ((r.fuera ?? []) as ContasimpleMes['fuera']).map((f) => ({ ...f, total_cent: Number(f.total_cent) })), n: Number(r.n ?? 0), cent: Number(r.cent ?? 0),
+    mesServicio: (r.mes_servicio as string | null) ?? null }
+}
+
+/** Cómo va el trabajo de emitir del mes. */
+export const leerAvanceEmision = async (companyId: string, mes: string): Promise<AvanceEmision> =>
+  avanceDeLaBase(await rpc<Fila>('conta_qbo_emision_avance', { p_company: companyId, p_mes: mes }))
+
+/** Pedir que se emita el mes: la serie 1 de la pantalla y, si se quiere, Contasimple (la arma la base). */
+export const pedirEmision = async (companyId: string, mes: string, serie1: { facturas: readonly FacturaParaPedir[]; fuera: readonly unknown[] }, contasimple: boolean, quien: string | null): Promise<AvanceEmision> =>
+  avanceDeLaBase(await rpc<Fila>('conta_qbo_emision_pedir', { p_company: companyId, p_mes: mes, p_serie1: { facturas: serie1.facturas, fuera: serie1.fuera }, p_contasimple: contasimple, p_quien_nombre: quien }))
+
+/** «Seguir emitiendo» un trabajo que se paró: sigue donde iba, con los números siguientes. */
+export const seguirEmision = async (companyId: string, mes: string): Promise<AvanceEmision> =>
+  avanceDeLaBase(await rpc<Fila>('conta_qbo_emision_seguir', { p_company: companyId, p_mes: mes }))
+
+/** Las facturas emitidas del mes con todo lo que las pinta, de lo guardado (para su PDF). */
+export const leerEmitidasGuardadas = async (companyId: string, mes: string): Promise<EmitidaGuardada[]> =>
+  ((await rpc<Fila[]>('conta_qbo_pdf_de_emitidas', { p_company: companyId, p_mes: mes })) ?? []).map(emitidaDeLaBase)
