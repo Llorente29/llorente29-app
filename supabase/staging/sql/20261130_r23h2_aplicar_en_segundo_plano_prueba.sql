@@ -29,7 +29,7 @@ set local statement_timeout = '300s';
 create temp table _r23h2 (k text primary key, v text) on commit drop;
 grant all on _r23h2 to authenticated;
 do $$
-declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; e uuid; p uuid; i int; n int; nif text; ln text;
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; e uuid; p uuid; i int; n int; v_nif text; ln text;
 begin
   select id into e from public.company where account_id = a order by created_at limit 1;
   insert into _r23h2 values ('e', e::text);
@@ -38,18 +38,18 @@ begin
   end if;
   for i in 1..473 loop
     n := 95000 + i;
-    nif := lpad(n::text, 8, '0') || substr('TRWAGMYFPDXBNJZSQVHLCKE', (n % 23) + 1, 1);
+    v_nif := lpad(n::text, 8, '0') || substr('TRWAGMYFPDXBNJZSQVHLCKE', (n % 23) + 1, 1);
     ln := 'PERSONA INVENTADA ' || i;
-    insert into public.party (account_id, name, tax_id, source, created_by_name) values (a, ln, nif, 'crm', 'Prueba R23h2') returning id into p;
+    insert into public.party (account_id, name, tax_id, source, created_by_name) values (a, ln, v_nif, 'crm', 'Prueba R23h2') returning id into p;
     insert into public.customer_fiscal (party_id, account_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_province, email, phone)
     values (p, a, case when i % 8 = 0 then ln else ln || ' PRUEBA' end,
             case when i % 6 = 0 then 'Calle Inventada ' || i || ', 1º A' end, case when i % 4 <> 0 then '28051' end,
             case when i % 6 = 1 then 'Madrid' end, case when i % 6 = 2 then 'c' || i || '@inventada.es' end, case when i % 6 = 0 then '+34600' || lpad(i::text, 6, '0') end);
     insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente) values (e, p, a, 85000 + i);
     insert into public.conta_gestoria_cliente (party_id, account_id, crm, tipo_ficha, id_externo, ficha, huella)
-    values (p, a, 'bitrix24', 'empresa', (75000 + i)::text, jsonb_build_object('nombre', ln || ' PRUEBA', 'nif', nif, 'calle', 'Calle Inventada ' || i || ', 1º A 28051 MADRID', 'cp', '28051',
+    values (p, a, 'bitrix24', 'empresa', (75000 + i)::text, jsonb_build_object('nombre', ln || ' PRUEBA', 'nif', v_nif, 'calle', 'Calle Inventada ' || i || ', 1º A 28051 MADRID', 'cp', '28051',
       'correos', jsonb_build_array('c' || i || '@inventada.es'), 'telefonos', jsonb_build_array('600' || lpad(i::text, 6, '0')), 'tipoFicha', 'empresa', 'idExterno', (75000 + i)::text), 'prueba');
-    insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif) values (e, a, 85000 + i, ln || ' PRUEBA', nif);
+    insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif) values (e, a, 85000 + i, ln || ' PRUEBA', v_nif);
     insert into _r23h2 values ('p' || i, p::text);
   end loop;
 end $$;

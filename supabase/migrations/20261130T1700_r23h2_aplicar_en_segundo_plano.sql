@@ -283,12 +283,12 @@ revoke all on function public.conta_clientes_datos_aplicar_trabajar(uuid) from p
 -- 7 · conta_clientes_datos_aplicar (misma firma, con su respaldo): ya no escribe, pide -----------------------------------------
 -- Antes escribía los 2.734 datos en la llamada y se cortaba a los 8 s. Ahora hace lo mismo que la pantalla: pedirlo.
 select public._respaldar_funcion('public.conta_clientes_datos_aplicar(uuid,integer)', '20261130T1700_r23h2_aplicar_en_segundo_plano');
-create or replace function public.conta_clientes_datos_aplicar(p_company uuid, p_esperados int)
+create or replace function public.conta_clientes_datos_aplicar(p_company uuid, p_esperados integer)
 returns jsonb language plpgsql security definer set search_path = public as $f$
 begin
   return public.conta_clientes_datos_aplicar_pedir(p_company, p_esperados, null);
 end $f$;
-comment on function public.conta_clientes_datos_aplicar(uuid, int) is
+comment on function public.conta_clientes_datos_aplicar(uuid, integer) is
   'R23h · R23h2 · «Aplicar los que se arreglan solos»: lo pide (conta_clientes_datos_aplicar_pedir) y la base lo escribe en segundo plano, por tandas. Devuelve el avance. Administrador o encargado.';
 
 -- 8 · El cron, donde está pg_cron (staging y producción; una base local no lo tiene) -------------------------------------------
