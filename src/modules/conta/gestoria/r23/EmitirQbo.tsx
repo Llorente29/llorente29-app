@@ -10,6 +10,9 @@
 //   · lo que queda fuera, con su porqué, y lo emitido, con su número, su fecha y su PDF;
 //   · R23d · los suplidos, en «Lo que se emite» con su 521: la del cliente, una nueva «Suplidos <cliente>» o, si no se
 //     sabe cuál, un desplegable con sus saldos; sin elegir, no se emite y se dice al lado del botón.
+// Respuesta 6 · Antes de retirar de Cegid (y antes de «Emitir solo esta para probar»), el lote ENTERO se comprueba en seco
+// en la base: si algo falla, no se retira nada y se dice qué falla y de qué clientes. Así el mes nunca queda retirado y sin
+// emitir, y una prueba no deja el resto bloqueado.
 // Cada botón confirma o falla en pantalla, con su contenido (regla 8). La base lo comprueba todo otra vez al emitir.
 
 import { useEffect, useMemo, useState } from 'react'
@@ -23,7 +26,7 @@ import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedSer
 import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
 import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
-import { emitirQbo, guardarPdfQbo, leerCuentasSuplido, leerEmitidasQbo, leerMesQbo, type CuentasSuplido, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
+import { comprobarQbo, emitirQbo, guardarPdfQbo, leerCuentasSuplido, leerEmitidasQbo, leerMesQbo, type CuentasSuplido, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const nombreMes = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1]
@@ -106,6 +109,13 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   async function emitir(soloUno: number | null) {
     setOcupado(true); setHecho(null); setFallo(null)
     try {
+      setAvance('Comprobando todas las facturas antes de tocar Cegid…')
+      const c = await comprobarQbo(p.empresa.id, p.mes, p.serie, lote.facturas, lote.fuera, p.quien, elegidas)
+      if (!c.ok) {
+        const nombre = (cli: number) => lote.facturas.find((f) => f.cliente === cli)?.nombre ?? String(cli)
+        setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${c.fallos.length ? c.fallos.map((x) => `${nombre(x.cliente)}: ${x.porque}`).join(' · ') : c.lote ?? c.frase}`)
+        return
+      }
       const retirado = await retirarSiFalta()
       const facturas = soloUno == null ? lote.facturas : lote.facturas.filter((f) => f.cliente === soloUno)
       setAvance(soloUno == null ? `Emitiendo ${facturas.length} facturas…` : 'Emitiendo la factura de prueba…')

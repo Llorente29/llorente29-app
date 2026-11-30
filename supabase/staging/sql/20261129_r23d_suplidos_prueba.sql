@@ -7,13 +7,18 @@
 -- (911, 912 y 913) con su ficha y su código, cada uno con un cobro de 1.000,00 € de un trámite que lleva 300,00 € de
 -- suplido (el resto, 700,00 €, es base 578,51 + IVA 121,49); la serie 7 con la numeración de QBO; el visto bueno de QBO
 -- de la serie 7 (3 facturas, 3.000,00 €) y el mes 2031-11 retirado de Cegid. Las 521: el 911 tiene una con su nombre; el
--- 912, dos; el 913, ninguna; y la genérica 52100000 existe. Como el administrador a1. Los caminos:
+-- 912, dos; el 913, ninguna; y la genérica 52100000 existe. Como en noviembre de QBO, cada cobro tiene detrás una línea
+-- «deshecha» (mandada antes y deshecha) con el mismo cobro. Como el administrador a1. Los caminos:
+--   0. En seco, con el mes aún sin retirar de Cegid (respuesta 6, puntos 2 y 4): conta_qbo_comprobar dice qué factura falla
+--      y de qué cliente (el 912, sin elegir su 521; un céntimo de más en el 911), y el lote que no da el visto bueno; con
+--      todo bien, «se pueden emitir». No escribe nada.
 --   1. Un suplido de más (base + IVA + suplido no da lo cobrado): no se emite nada.
 --   2. El 912 tiene dos 521 y ninguna cuadra con su saldo: no se emite nada, y pide elegir con sus saldos.
 --   3. Con la del 912 elegida: salen las tres. Cada una por 1.000,00 €, con 300,00 € de suplidos; su asiento: 430 al debe
 --      por 1.000,00; 705 al haber por 578,51; 477 al haber por 121,49; y su 521 al haber por 300,00. El libro de IVA, solo
 --      con la base (578,51). El 911, a su 521; el 912, a la elegida; el 913, a una 521 nueva «Suplidos Cliente R23d Tres»
---      (la siguiente libre, nunca la 52100000), que no tenía.
+--      (la siguiente libre, nunca la 52100000), que no tenía. Las deshechas no cuentan (respuesta 6, punto 1) y la nota dice
+--      «Servicios de octubre de 2031.» (punto 10).
 --   4. Sin suplidos, conta_venta_emitir sigue igual: una factura normal sale con su total y sin suplidos.
 --   5. La vuelta atrás, con suplidos: para.
 --   6. La vuelta atrás, sin ellos (borrados aquí, en ROLLBACK): conta_venta_emitir y conta_qbo_emitir vuelven a ser las de
@@ -70,9 +75,10 @@ begin
   values (v_e, v_acc, 'PR23D-1', '2031-11', 911, 1, '0039', '7', 'CONSTITUCION SOCIEDAD', 826.45, 1000, 'mandada', 'Prueba R23d', now(), 1),
          (v_e, v_acc, 'PR23D-2', '2031-11', 912, 2, '0039', '7', 'CONSTITUCION SOCIEDAD', 826.45, 1000, 'mandada', 'Prueba R23d', now(), 2),
          (v_e, v_acc, 'PR23D-3', '2031-11', 913, 3, '0039', '7', 'CONSTITUCION SOCIEDAD', 826.45, 1000, 'mandada', 'Prueba R23d', now(), 3);
+  -- Las deshechas, como en producción: el mismo cobro, mandado antes y deshecho.
+  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, incidencia, concepto, serie, texto, base, total, estado, mandada_por)
+  select v_e, v_acc, 'PR23D-' || n, '2031-11', 910 + n, 100 + n, '0039', '7', 'CONSTITUCION SOCIEDAD', 826.45, 1000, 'deshecha', 'Prueba R23d' from generate_series(1, 3) n;
   insert into public.conta_factura_visto_bueno (account_id, company_id, mes, serie, total, facturas, quien) values (v_acc, v_e, '2031-11-01', '7', 3000, 3, 'Prueba R23d');
-  insert into public.conta_factura_sumied_mes (company_id, account_id, mes, retirada_at, retirada_por, retiradas, retirado_cent, quedan_en_cegid)
-  values (v_e, v_acc, '2031-11', now(), 'Prueba R23d', 3, 300000, 0);
   -- Las 521: la genérica; una del 911; dos del 912 (sin saldo ninguna: no se sabe cuál); ninguna del 913.
   insert into public.company_account (account_id, company_id, plan, code, template_code, name, kind, source, created_by_name)
   select v_acc, v_e, v_plan, x.code, '521', x.name, 'own', 'manual', 'Prueba R23d'
@@ -98,9 +104,34 @@ end $$;
 grant execute on function pg_temp.f(int, text[], jsonb, jsonb), pg_temp.l(), pg_temp.s(int, uuid), pg_temp.para(text, text) to authenticated;
 insert into _r23d select 'cuenta912', id::text from public.company_account where company_id = (select v::uuid from _r23d where k = 'empresa') and code = '52109913';
 
--- 1 y 2 · Lo que no cuadra o no se sabe no se emite ------------------------------------------------------------------------------
+-- 0 · En seco, con el mes aún sin retirar de Cegid ------------------------------------------------------------------------------
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+do $$
+declare e uuid := (select v::uuid from _r23d where k = 'empresa'); c uuid := (select v::uuid from _r23d where k = 'cuenta912'); r jsonb;
+begin
+  r := public.conta_qbo_comprobar(e, '2031-11', '7', pg_temp.f(911, array['PR23D-1'], pg_temp.l(), pg_temp.s(30001)) || pg_temp.f(912, array['PR23D-2'], pg_temp.l(), pg_temp.s(30000))
+    || pg_temp.f(913, array['PR23D-3'], pg_temp.l(), pg_temp.s(30000)), '[]');
+  if (r->>'ok')::boolean or jsonb_array_length(r->'fallos') <> 2 or r->'fallos'->0->>'cliente' <> '911' or r->'fallos'->0->>'porque' not like '%saldría por 1.000,01 €%'
+     or r->'fallos'->1->>'cliente' <> '912' or r->'fallos'->1->>'porque' not like '%elige la cuenta en pantalla%' then
+    raise exception 'PRUEBA R23d · 0: en seco no dice qué falla y de qué cliente (%).', r;
+  end if;
+  r := public.conta_qbo_comprobar(e, '2031-11', '7', pg_temp.f(911, array['PR23D-1'], pg_temp.l(), pg_temp.s(30000)), '[]');
+  if (r->>'ok')::boolean or r->>'lote' not like '%no dan el visto bueno de QBO%' then raise exception 'PRUEBA R23d · 0: en seco, un lote que no da el visto bueno pasa (%).', r; end if;
+  r := public.conta_qbo_comprobar(e, '2031-11', '7', pg_temp.f(911, array['PR23D-1'], pg_temp.l(), pg_temp.s(30000)) || pg_temp.f(912, array['PR23D-2'], pg_temp.l(), pg_temp.s(30000, c))
+    || pg_temp.f(913, array['PR23D-3'], pg_temp.l(), pg_temp.s(30000)), '[]');
+  if not (r->>'ok')::boolean then raise exception 'PRUEBA R23d · 0: en seco, con todo bien, no pasa (%).', r; end if;
+  if exists (select 1 from public.customer_invoice where company_id = e and series_code = '7') or exists (select 1 from public.company_account where company_id = e and name = 'Suplidos Cliente R23d Tres') then
+    raise exception 'PRUEBA R23d · 0: en seco ha escrito algo.';
+  end if;
+  raise notice 'PRUEBA R23d · 0: en seco y con el mes sin retirar, dice qué falla y de qué cliente (911: un céntimo; 912: elegir su 521), para el lote que no da el visto bueno, da «%» con todo bien, y no escribe nada.', r->>'frase';
+end $$;
+reset role;
+insert into public.conta_factura_sumied_mes (company_id, account_id, mes, retirada_at, retirada_por, retiradas, retirado_cent, quedan_en_cegid)
+values ((select v::uuid from _r23d where k = 'empresa'), 'c01a0000-0000-4000-8000-00000000000a', '2031-11', now(), 'Prueba R23d', 3, 300000, 0);
+
+-- 1 y 2 · Lo que no cuadra o no se sabe no se emite ------------------------------------------------------------------------------
+set local role authenticated;
 do $$
 declare e text := (select v from _r23d where k = 'empresa');
 begin
@@ -129,7 +160,8 @@ begin
   if (r->>'n')::int <> 3 then raise exception 'PRUEBA R23d · 3: no salen las tres (%).', r; end if;
   for x in select * from jsonb_array_elements(r->'emitidas') loop
     v_inv := (x->>'factura')::uuid;
-    select base, tax, total, suplidos, entry_id into v_f from public.customer_invoice where id = v_inv and status = 'emitida';
+    select base, tax, total, suplidos, entry_id, notes into v_f from public.customer_invoice where id = v_inv and status = 'emitida';
+    if v_f.notes <> 'Servicios de octubre de 2031.' then raise exception 'PRUEBA R23d · 3: la nota de la factura dice «%».', v_f.notes; end if;
     if v_f.base <> 578.51 or v_f.tax <> 121.49 or v_f.suplidos <> 300 or v_f.total <> 1000 then
       raise exception 'PRUEBA R23d · 3: la factura del % no sale con 578,51 + 121,49 + 300,00 = 1.000,00 (%).', x->>'cliente', row_to_json(v_f);
     end if;
@@ -191,6 +223,7 @@ delete from public.customer_invoice_suplido;
 \i supabase/vuelta-atras/20261129T1850_r23d_suplidos.down.sql
 do $$ begin
   if to_regclass('public.customer_invoice_suplido') is not null or to_regprocedure('public._conta_qbo_cuenta_suplido(uuid,uuid,bigint,uuid,boolean,text)') is not null
+     or to_regprocedure('public.conta_qbo_comprobar(uuid,text,text,jsonb,jsonb,text)') is not null
      or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'customer_invoice' and column_name = 'suplidos')
      or pg_get_functiondef('public.conta_venta_emitir'::regproc) like '%customer_invoice_suplido%'
      or pg_get_functiondef('public.conta_qbo_emitir'::regproc) like '%suplido%' then

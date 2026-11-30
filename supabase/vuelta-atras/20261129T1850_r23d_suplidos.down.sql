@@ -13,6 +13,7 @@ end $$;
 
 select public._restaurar_funcion('public.conta_venta_emitir(uuid,text)', '20261129T1850_r23d_suplidos');
 select public._restaurar_funcion('public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)', '20261129T1850_r23d_suplidos');
+drop function if exists public.conta_qbo_comprobar(uuid, text, text, jsonb, jsonb, text);
 drop function if exists public._conta_qbo_cuenta_suplido(uuid, uuid, bigint, uuid, boolean, text);
 drop function if exists public.conta_qbo_cuentas_suplido(uuid, int[]);
 drop function if exists public._conta_qbo_cuentas_521(uuid, uuid);
