@@ -21,7 +21,7 @@
 //   · al acabar, los PDF, hechos con lo guardado en cada factura (nunca con la revisión del navegador), con su barra.
 // Cada botón confirma o falla en pantalla, con su contenido (regla 8). La base lo comprueba todo otra vez al emitir.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Revision } from '@/modules/conta/gestoria/r22/borradores'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
@@ -72,6 +72,8 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const [trabajo, setTrabajo] = useState<AvanceEmision | null>(null)
   const [pdfs, setPdfs] = useState<{ hechos: number; de: number } | null>(null)
   const vivo = useRef(true)
+  // Los PDF de un trabajo acabado se hacen una sola vez, aunque dos lecturas lleguen a la vez.
+  const acabando = useRef(false)
   const conSuplidos = useMemo(() => loteAEmitir(p.revision.facturas).facturas.filter((f) => f.suplidos.length).map((f) => f.cliente), [p.revision])
 
   useEffect(() => { vivo.current = true; return () => { vivo.current = false } }, [])
@@ -84,6 +86,28 @@ export function EmitirQbo(p: PropsEmitirQbo) {
     return () => { sigue = false }
   }, [p.empresa.id, p.mes, p.serie, vuelta, conSuplidos])
 
+  /** Los PDF de las emitidas que aún no lo tienen, con lo guardado en cada una (nunca con la revisión del navegador). */
+  const hacerPdfs = useCallback(async (): Promise<{ hechos: number; de: number }> => {
+    const faltan = (await leerEmitidasGuardadas(p.empresa.id, p.mes)).filter((e) => !e.conPdf)
+    let hechos = 0
+    setPdfs({ hechos: 0, de: faltan.length })
+    for (const e of faltan) {
+      setAvance(`Haciendo el PDF de la ${e.numero} (${hechos + 1} de ${faltan.length})…`)
+      await guardarPdfQbo(p.accountId, e.invoiceId, datosDeEmitida(e, p.emisor))
+      hechos++
+      if (vivo.current) setPdfs({ hechos, de: faltan.length })
+    }
+    return { hechos, de: faltan.length }
+  }, [p.empresa.id, p.mes, p.accountId, p.emisor])
+  const alAcabar = useCallback(async (a: AvanceEmision) => {
+    setOcupado(true)
+    try {
+      const h = await hacerPdfs()
+      if (vivo.current) setHecho(`${lineaDeAvance(a)} PDF hecho de ${h.hechos} de ${h.de}.`)
+    } catch (e) { if (vivo.current) setFallo(`Emitidas, pero un PDF ha fallado: ${msg(e)}. Pulsa «Hacer los PDF que faltan».`) }
+    finally { if (vivo.current) { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) } }
+  }, [hacerPdfs])
+
   // Mientras la base emite (o comprueba), se mira cada 2 segundos por dónde va; al acabar, se hacen los PDF.
   const enMarcha = trabajo?.estado === 'comprobando' || trabajo?.estado === 'emitiendo'
   useEffect(() => {
@@ -92,13 +116,12 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       leerAvanceEmision(p.empresa.id, p.mes).then((a) => {
         if (!vivo.current) return
         setTrabajo(a)
-        if (a.estado === 'hecho') void alAcabar(a)
+        if (a.estado === 'hecho' && !acabando.current) { acabando.current = true; void alAcabar(a) }
         if (a.estado === 'fallo') { setFallo(a.texto ?? 'Se ha parado.'); setVuelta((v) => v + 1) }
       }, (e: unknown) => { if (vivo.current) setFallo(`No he podido leer por dónde va: ${msg(e)}. Sigue emitiendo en la base; vuelve a abrir esta pantalla.`) })
     }, CADA_MS)
     return () => clearInterval(t)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enMarcha, p.empresa.id, p.mes])
+  }, [enMarcha, p.empresa.id, p.mes, alAcabar])
 
   const ya = useMemo(() => new Set((emitidas ?? []).filter((e) => e.serie === p.serie).map((e) => e.cliente)), [emitidas, p.serie])
   const ya3 = useMemo(() => new Set((emitidas ?? []).filter((e) => e.serie === '3').map((e) => e.cliente)), [emitidas])
@@ -132,19 +155,6 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   // Cada factura de la serie 1 con lo que pinta su PDF: la base lo comprueba contra sus líneas y lo guarda con ella.
   const conPdf = () => paraPedir(lote.facturas, p.revision.facturas, elegidas).map((x, i) => ({ ...lote.facturas[i], pdf: x.pdf }))
 
-  /** Los PDF de las emitidas que aún no lo tienen, con lo guardado en cada una. */
-  async function hacerPdfs(): Promise<{ hechos: number; de: number }> {
-    const faltan = (await leerEmitidasGuardadas(p.empresa.id, p.mes)).filter((e) => !e.conPdf)
-    let hechos = 0
-    setPdfs({ hechos: 0, de: faltan.length })
-    for (const e of faltan) {
-      setAvance(`Haciendo el PDF de la ${e.numero} (${hechos + 1} de ${faltan.length})…`)
-      await guardarPdfQbo(p.accountId, e.invoiceId, datosDeEmitida(e, p.emisor))
-      hechos++
-      if (vivo.current) setPdfs({ hechos, de: faltan.length })
-    }
-    return { hechos, de: faltan.length }
-  }
   async function retirarSiFalta(): Promise<string | null> {
     if (m!.retiradaAt && m!.quedanEnCegid === 0) return null
     setAvance(`Retirando de Cegid lo mandado de ${nombreMes(p.mes)} y comprobando que no queda nada…`)
@@ -195,23 +205,17 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       const retirado = await retirarSiFalta()
       if (retirado) setHecho(retirado)
       setAvance('Pidiendo que se emitan…')
+      acabando.current = false
       setTrabajo(await pedirEmision(p.empresa.id, p.mes, { facturas: paraPedir(lote.facturas, p.revision.facturas, elegidas), fuera: fueraParaPedir(lote.fuera) },
         contasimple.length > 0, p.quien))
     } catch (e) { setFallo(msg(e)); setVuelta((v) => v + 1) } finally { setOcupado(false); setAvance(null) }
-  }
-  async function alAcabar(a: AvanceEmision) {
-    setOcupado(true)
-    try {
-      const h = await hacerPdfs()
-      if (vivo.current) setHecho(`${lineaDeAvance(a)} PDF hecho de ${h.hechos} de ${h.de}.`)
-    } catch (e) { if (vivo.current) setFallo(`Emitidas, pero un PDF ha fallado: ${msg(e)}. Pulsa «Hacer los PDF que faltan».`) }
-    finally { if (vivo.current) { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) } }
   }
   async function seguir() {
     setOcupado(true); setHecho(null); setFallo(null)
     try {
       setAvance('Leyendo de Cegid la última factura de cada serie…')
       await leerUltimasCegid(p.empresa.id, trabajo!.series.filter((s) => s.hechas < s.n).map((s) => s.serie))
+      acabando.current = false
       setTrabajo(await seguirEmision(p.empresa.id, p.mes))
     } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null) }
   }
