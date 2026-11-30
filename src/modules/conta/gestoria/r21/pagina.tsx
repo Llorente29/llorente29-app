@@ -17,7 +17,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { atarFichaCegid, cambiarClienteCegid, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid, repartirCobroCegid } from '@/modules/conta/services/cegidService'
+import { atarFichaCegid, cambiarClienteCegid, leerCuentas555, suplidoRecibidoBanco, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid, repartirCobroCegid } from '@/modules/conta/services/cegidService'
 import { leerGocardless } from '@/modules/conta/services/gestoriaService'
 import { cuotasSinHasta, planMandar, proponerAtado, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { cuadreVias, esCobroDeCliente, planCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
@@ -65,6 +65,8 @@ export function FacturarMesPage() {
   const bk = useLeer(listo ? () => leerBancoCegid(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-banco`)
   // R21 · la 1826: lo dejado para después (de todos los meses), lo de antes resuelto este mes y el visto bueno de QBO.
   const pd = useLeer(listo ? () => leerPendientes(empresa.id) : null, `${empresa?.id}:r21-pendientes`)
+  // R23m · Las 555 de la empresa, para «Es un suplido recibido» (en Pendientes y en «Revisar las facturas › No se factura»).
+  const c555 = useLeer(listo ? () => leerCuentas555(empresa.id) : null, `${empresa?.id}:r23m-555`)
   const rs = useLeer(listo ? () => leerResueltosEnElMes(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-resueltos`)
   const vbL = useLeer(listo ? () => leerVistoBueno(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-visto-bueno`)
   // R21e · Lo que GoCardless tiene previsto cobrar en el mes, para el mes que aún no tiene cobros.
@@ -189,7 +191,7 @@ export function FacturarMesPage() {
       mandadas: new Map(vivas.map((m) => [m.gcCobroId, Math.round(m.total * 100)])),
       porMandarGc: new Set(listos1.flatMap((k) => k.lineas.map((l) => l.gcId))), serie3, pendientes, nombresGc,
       nombresCegid: new Map(cg.datos.clientes.map((c) => [c.codigo, c.nombre])) })
-    const cuadre = cuadreDelMes(mes, { cobradoCent: cv.total.cobradoCent, noEsCobroCent: cv.total.noCobroCent, mandadoCent: cv.total.mandadoCent + porMandarCent, pagaFacturasCent: cv.total.pagaFacturaCent,
+    const cuadre = cuadreDelMes(mes, { cobradoCent: cv.total.cobradoCent, noEsCobroCent: cv.total.noCobroCent, mandadoCent: cv.total.mandadoCent + porMandarCent, pagaFacturasCent: cv.total.pagaFacturaCent, suplidoRecibidoCent: cv.total.suplidoRecibidoCent,
       despuesCent: ex.despuesCent, pendientesCent: ex.pendientesCent, sinExplicar: ex.sinExplicar,
       // Lo de meses de antes resuelto este mes se factura ahora: cuenta como cobrado del mes.
       deAntesResueltosCent: (rs.datos ?? []).reduce((t, x) => t + x.importeCent, 0) }, pendientes)
@@ -281,7 +283,7 @@ export function FacturarMesPage() {
       .map((e) => [e.cliente, { numero: e.numero, fecha: e.fecha }] as const))
     const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
     return (
-      <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision} direcciones={de.direcciones}
+      <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision} direcciones={de.direcciones} cuentas555={c555.datos ?? null}
         paso4={{ totalCent: todo.paso4.serie1.totalCent, facturas: todo.paso4.serie1.facturas }}
         alVolver={() => { setRevisando(null); setRevisarDesde(null) }}
         revisiones={rv.datos ?? new Map()} vistoBueno={vbL.datos ? { quien: vbL.datos.quien, at: vbL.datos.at } : null} inicial={revisarDesde}
@@ -346,7 +348,7 @@ export function FacturarMesPage() {
   const armarAcciones = (k: string) => todo.acciones.get(k) ?? []
 
   const casosVista: CasoVista[] = [...todo.casos.map(vista), ...[...misResueltos.values()].map((x) => x.caso)]
-  const alAccion = async (k: string, a: Accion, aMano?: { concepto?: string; cliente?: number }) => {
+  const alAccion = async (k: string, a: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string }) => {
     const c = casosVista.find((x) => x.clave === k)
     if (!c) return
     const e = a.efecto
@@ -370,6 +372,11 @@ export function FacturarMesPage() {
         case 'concepto': return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, e.concepto)
         case 'concepto_a_mano': if (!aMano?.concepto) throw new Error('Elige el concepto de Cegid.'); return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, aMano.concepto)
         case 'releer': return leerTodoCegid(empresa.id, anio, (f) => frase(k, { estado: 'trabajando', frase: f }))
+        case 'suplido_recibido': {
+          const t = (aMano?.titular ?? '').trim()
+          if (!t) throw new Error('Escribe a nombre de quién es el suplido: el cliente o la sociedad para la que es el trámite.')
+          return suplidoRecibidoBanco(empresa.id, e.clave, t, aMano?.cuenta || null)
+        }
       }
     }
     setOcupado(k); frase(k, { estado: 'trabajando', frase: 'Apuntando…' })
@@ -377,7 +384,9 @@ export function FacturarMesPage() {
       const f = await hacer()
       // Si estaba en Pendientes, sale de ahí y se factura en este mes (conta_factura_resolver_pendiente).
       const g = guardadoDe(k)
-      const f2 = g ? `${f} ${await resolverPendiente(g.id, mes)}` : f
+      // R23m · «Es un suplido recibido» ya lo saca de Pendientes en el servidor (y abre su 555, si es nueva).
+      const f2 = g && e.que !== 'suplido_recibido' ? `${f} ${await resolverPendiente(g.id, mes)}` : f
+      if (e.que === 'suplido_recibido') { c555.recargar(); pd.recargar() }
       frase(k, null)
       resolver(c, f2)
       recargar()
@@ -461,7 +470,7 @@ export function FacturarMesPage() {
       revisar={todo.paso4 ? { facturas: todo.paso4.serie1.facturas, alAbrir: () => { setRevisando(clave); window.scrollTo({ top: 0 }) } } : null}
       pasos={todo.pasos} preparar={{ frase: fraseDe('preparar'), alPulsar: () => void preparar() }}
       casos={casosVista} ocupado={ocupado} frases={Object.fromEntries(Object.entries(frases).filter(([k]) => k.startsWith(`${clave}|`)).map(([k, v]) => [k.slice(clave.length + 1), v]))}
-      conceptos={CONCEPTOS} alAccion={(k, a, x) => void alAccion(k, a, x)}
+      conceptos={CONCEPTOS} alAccion={(k, a, x) => void alAccion(k, a, x)} cuentas555={c555.datos ?? null}
       alDeshacer={(k) => {
         const g = guardadoDe(k)
         if (!g) return

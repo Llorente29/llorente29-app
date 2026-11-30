@@ -10,6 +10,9 @@ import { useState, type ReactNode } from 'react'
 import { euros, mesLargo, type Caso, type Cuadre, type Pasos, type SerieCegid } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { Accion } from './armar'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
+import type { Cuenta555 } from '@/modules/conta/services/cegidService'
+import { ElegirSuplido } from '../r23m/ElegirSuplido'
+import { cuentaElegida } from '../r23m/cuentas555'
 
 export type Tono = 'trabajando' | 'bien' | 'mal'
 export interface Frase { estado: Tono; frase: string }
@@ -41,7 +44,9 @@ export interface PropsFacturarMes {
   ocupado: string | null
   frases: Readonly<Record<string, Frase>>
   conceptos: readonly { codigo: string; nombre: string }[]
-  alAccion: (clave: string, accion: Accion, aMano?: { concepto?: string; cliente?: number }) => void
+  alAccion: (clave: string, accion: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string }) => void
+  /** R23m · Las 555 de la empresa y la siguiente libre, para «Es un suplido recibido». */
+  cuentas555?: { cuentas: readonly Cuenta555[]; siguiente: string | null } | null
   alDeshacer: (clave: string) => void
   alDejarTodos: () => void
   /** Paso 3. */
@@ -89,6 +94,8 @@ export function FacturarMes(p: PropsFacturarMes) {
   const [aMano, setAMano] = useState<Record<string, { concepto: string; cliente: string }>>({})
   // Las casillas para escribir a mano salen al pulsar «Es otro cliente», «Buscar el cliente» u «Otro concepto», como en la maqueta.
   const [escribiendo, setEscribiendo] = useState<Set<string>>(new Set())
+  // R23m · «Es un suplido recibido»: a nombre de quién y a qué 555, por caso.
+  const [suplido, setSuplido] = useState<Record<string, { titular: string; cuenta: string }>>({})
   // R21d · «Empezar desde el paso 1»: recorrer los pasos ya hechos, uno a uno, con sus cifras de verdad, hasta el paso en
   // el que está el mes. No deshace nada: lo hecho sigue hecho, y el paso de no retorno (generar en Cegid) no se repasa.
   const [repaso, setRepaso] = useState<number | null>(null)
@@ -136,15 +143,27 @@ export function FacturarMes(p: PropsFacturarMes) {
             )}
           </div>
         )}
+        {abierto && suplido[c.clave] && (
+          <div className="r21-elegir" data-prueba="elegir-suplido">
+            <ElegirSuplido titular={suplido[c.clave].titular} cuenta={suplido[c.clave].cuenta} cuentas={p.cuentas555?.cuentas ?? null} siguiente={p.cuentas555?.siguiente ?? null}
+              ocupado={ocupado} alCambiar={(x) => setSuplido((m) => ({ ...m, [c.clave]: { ...m[c.clave], ...x } }))} />
+          </div>
+        )}
         {abierto && (
           <div className="r21-acciones">
             {c.acciones.filter((a) => !(c.estado === 'pendiente' && a.efecto.que === 'dejar')).map((a) => (
               <button key={a.id} type="button" className="r21-accion" data-principal={a.principal ? 'si' : undefined} disabled={ocupado}
                 onClick={() => {
+                  if (a.efecto.que === 'suplido_recibido') {
+                    const s = suplido[c.clave]
+                    if (!s) { setSuplido((m) => ({ ...m, [c.clave]: { titular: (a.efecto as { titular: string | null }).titular ?? '', cuenta: '' } })); return }
+                    p.alAccion(c.clave, a, { titular: s.titular, cuenta: cuentaElegida(p.cuentas555?.cuentas ?? null, s.titular, s.cuenta) ?? undefined })
+                    return
+                  }
                   const aManoEs = ['atar_a_mano', 'facturar_a_mano', 'concepto_a_mano'].includes(a.efecto.que)
                   if (aManoEs && !escribiendo.has(c.clave)) { setEscribiendo((x) => new Set(x).add(c.clave)); return }
                   p.alAccion(c.clave, a, { concepto: escrito.concepto || undefined, cliente: escrito.cliente ? Number(escrito.cliente) : undefined })
-                }}>{a.texto}</button>
+                }}>{a.efecto.que === 'suplido_recibido' && suplido[c.clave] ? 'Guardar: es un suplido recibido' : a.texto}</button>
             ))}
           </div>
         )}
@@ -210,6 +229,7 @@ export function FacturarMes(p: PropsFacturarMes) {
           <div><span>Cobrado de clientes en el mes (GoCardless, banco y tarjeta)</span><strong>{euros(p.cuadre.cobradoCent)}</strong></div>
           <div><span>{p.mandar.cobros > 0 ? '− Se manda a Cegid' : '− Mandado a Cegid'}</span><span>{euros(p.cuadre.mandadoCent)}</span></div>
           <div><span>− Paga facturas que ya existían</span><span>{euros(p.cuadre.pagaFacturasCent)}</span></div>
+          {p.cuadre.suplidoRecibidoCent > 0 && <div data-prueba="cuadre-suplido"><span>− Suplidos recibidos (a la 555, sin factura hasta que acabe el trámite)</span><span>{euros(p.cuadre.suplidoRecibidoCent)}</span></div>}
           {p.cuadre.despuesCent !== 0 && <div data-prueba="despues"><span>− Contasimple (serie 3): se manda después de generar la serie 1</span><span>{euros(p.cuadre.despuesCent)}</span></div>}
           <div><span>− Pendientes: fuera de esta factura hasta resolverlos{sinAbonoCent > 0 ? ` (los otros ${euros(sinAbonoCent)} de «Pendientes» son pagos con tarjeta que el banco aún no ha abonado: todavía no son cobrado)` : ''}</span><span>{euros(p.cuadre.pendientesCent)}</span></div>
           <div className="r21-diferencia" data-cuadra={p.cuadre.cuadra ? 'si' : 'no'} data-prueba="diferencia"><span>Diferencia</span><span>{euros(p.cuadre.diferenciaCent)}</span></div>

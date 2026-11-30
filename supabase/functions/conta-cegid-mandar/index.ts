@@ -170,8 +170,16 @@ Deno.serve(async (req) => {
       const p = planCobro(mes, c, (cli, m) => (facturados[String(cli)] ?? []).includes(m), vivas);
       if (p.estado !== "listo" || p.cliente == null) return json({ error: `No se manda: ${p.porque || p.estado}`, estado: p.estado }, 409);
       const cliente = p.cliente;
+      // R23m · Una línea de otra serie (Contasimple, la 3) solo con «Facturar con Sumied» encendido: entonces Cegid ya no
+      // factura por vueltas (la 1 antes que la 3) y cada serie la emite Sumied con su numeración. Si no, lo del banco va en la 1.
       const otra = p.lineas.find((l) => l.concepto.serie !== "1");
-      if (otra) return json({ error: `El concepto ${otra.concepto.codigo} es de la serie ${otra.concepto.serie}: lo del banco va en la serie 1. Míralo.` }, 409);
+      if (otra) {
+        const { data: aj } = await srv.from("conta_gestoria_ajustes").select("factura_sumied_desde").eq("company_id", companyId).maybeSingle();
+        const desde = aj?.factura_sumied_desde ? String(aj.factura_sumied_desde) : null;
+        if (!desde || desde > `${mes}-31`) {
+          return json({ error: `El concepto ${otra.concepto.codigo} es de la serie ${otra.concepto.serie}: sin «Facturar con Sumied», lo del banco va en la serie 1. Míralo.` }, 409);
+        }
+      }
       const f = await fichaAhora(api, cliente);
       if (!f.existe) return json({ error: `El cliente ${cliente} no existe en la facturación de Cegid.` }, 409);
       if (f.cuotas > 0) {

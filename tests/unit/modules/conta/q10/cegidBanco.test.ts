@@ -194,3 +194,45 @@ describe('R23l · un cobro que paga varias facturas que ya existen, o una a cuen
     expect(p.estado).toBe('parar')
   })
 })
+
+describe('R23m · un cobro, varias líneas; y el suplido recibido', () => {
+  const quien = { texto: null, quien: 'QBO vía Julio (30/11)', at: '2026-11-30T10:00:00Z' }
+  it('730,00 en cuatro líneas: 484,00 (0039) + 242,00 (00001) + 2 × 2,00 de recargo (0018); la 1 lleva la clave del cobro y las demás «:l2»…', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:V7', importe: 730, decision: { decision: 'facturar', concepto: '0039', cliente: 900050, factura: null, ...quien,
+      lineas: [{ n: 1, concepto: '0039', texto: 'Reconstrucción contable', cent: 48400 }, { n: 2, concepto: '00001', texto: 'Gestoría mensual', cent: 24200 },
+        { n: 3, concepto: '0018', texto: null, cent: 200 }, { n: 4, concepto: '0018', texto: null, cent: 200 }] } }), nada, new Set())
+    expect([p.estado, p.cliente, p.lineas.map((l) => [l.clave, l.concepto.codigo, l.baseCent, l.totalCent])]).toEqual(['listo', 900050, [
+      ['mov:V7', '0039', 40000, 48400], ['mov:V7:l2', '00001', 20000, 24200], ['mov:V7:l3', '0018', 165, 200], ['mov:V7:l4', '0018', 165, 200]]])
+    const mandadas = p.lineas.map((l) => ({ clave: l.clave, cliente: 900050, totalCent: l.totalCent }))
+    expect(cuadreVias('2026-11', [], [p], mandadas).cuadra).toBe(true)
+  })
+  it('las líneas tienen que sumar lo que queda por facturar; si no, para', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:V8', importe: 730, decision: { decision: 'facturar', concepto: '0039', cliente: 900050, factura: null, ...quien,
+      lineas: [{ n: 1, concepto: '0039', texto: null, cent: 48400 }, { n: 2, concepto: '00001', texto: null, cent: 24200 }] } }), nada, new Set())
+    expect([p.estado, p.porque]).toEqual(['parar', 'Las líneas suman 726,00 € y lo que queda por facturar es 730,00 €.'])
+  })
+  it('una línea de Contasimple va en la serie 3', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:M16', importe: 338.8, decision: { decision: 'facturar', concepto: '00001', cliente: 900054, factura: null, ...quien,
+      lineas: [{ n: 1, concepto: '00001', texto: null, cent: 12100 }, { n: 2, concepto: '0008', texto: null, cent: 19360 }, { n: 3, concepto: '0016', texto: null, cent: 2420 }] } }), nada, new Set())
+    expect(p.lineas.map((l) => l.concepto.serie)).toEqual(['1', '1', '3'])
+  })
+  it('un suplido recibido no se factura ni paga una factura: va a la 555, y el cuadre lo cuenta aparte', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:S1', importe: 1000, decision: { decision: 'suplido_recibido', concepto: null, cliente: null, factura: null, ...quien,
+      cuenta: '55500024', titular: 'Sociedad de Prueba SL' } }), nada, new Set())
+    expect([p.estado, p.suplidoRecibidoCent, p.lineas.length, p.porque]).toEqual(['suplido_recibido', 100000, 0,
+      'Suplido recibido: no se factura; va a la 55500024 de Sociedad de Prueba SL (QBO vía Julio (30/11), 30/11).'])
+    const c = cuadreVias('2026-11', [], [p], [])
+    expect([c.cuadra, c.total.suplidoRecibidoCent, c.total.diferenciaCent]).toEqual([true, 100000, 0])
+  })
+})
+
+describe('R23l · un cobro de GoCardless repartido entre dos clientes (R23k)', () => {
+  // Como el del 30/11: 145,20 cobrados por GoCardless, 72,60 se quedan en la 900828 y 72,60 van a la 900826 («:reparto»).
+  const gc = [{ gcId: 'PMREPARTO1', estado: 'paid_out', fecha: '2026-11-04', importe: 145.2, concepto: 'GESTORIA MENSUAL', suscripcionId: null, descripcion: null, elegido: null,
+    partyId: 'p828', nombre: 'Cliente Inventado', codigoCegid: 900828 }]
+  const mandadas = [{ clave: 'PMREPARTO1', cliente: 900828, totalCent: 7260 }, { clave: 'PMREPARTO1:reparto', cliente: 900826, totalCent: 7260 }]
+  it('el cuadre cuenta las dos partes: 0,00 € de diferencia, en total y cliente a cliente', () => {
+    const c = cuadreVias('2026-11', gc, [], mandadas)
+    expect([c.cuadra, c.total.diferenciaCent, c.total.mandadoCent, c.clientes]).toEqual([true, 0, 14520, []])
+  })
+})

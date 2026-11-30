@@ -161,6 +161,7 @@
 .r23r-cuadre[data-cuadra='no'] { border-color: var(--s-falta); color: var(--s-falta); }
 .r23r-cuadre small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--s-apoyo); }
 .r23r-cifras { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.r21-subtitulo { margin: 20px 0 4px; font-size: 17px; font-weight: 700; color: var(--s-texto, inherit); }
 .r23r-cifra { padding: 12px 14px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: var(--s-superficie); }
 .r23r-cifra span { display: block; font-size: 13px; color: var(--s-apoyo); }
 .r23r-cifra strong { display: block; margin-top: 2px; font-size: 22px; font-variant-numeric: tabular-nums; }

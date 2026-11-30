@@ -5,7 +5,7 @@
 // cliente, importe y número de factura o motivo; y las facturas del mes con su número y su fecha). Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { dondeEnPalabras, filasCobros, filasFacturas, filtrarCobros, lineaCuadre, relacionDe, resumenFacturas } from '@/modules/conta/gestoria/r23/relacion'
+import { dondeEnPalabras, filasCobros, filasFacturas, filasPagosACuenta, filtrarCobros, lineaCuadre, relacionDe, resumenFacturas } from '@/modules/conta/gestoria/r23/relacion'
 import { filasExcelConNumero } from '@/modules/conta/gestoria/r22/borradores'
 import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
 
@@ -77,5 +77,24 @@ describe('R23f · la relación de cobros y facturas', () => {
     const filas = filasExcelConNumero([f, g], new Map([[159, { numero: '2031/1/2800', fecha: '2031-12-01' }]]))
     expect(filas[0].slice(0, 3)).toEqual(['2031/1/2800', '01/12/2031', 'Cliente Inventado Dos'])
     expect(filas[1].slice(0, 2)).toEqual(['Por emitir', '—'])
+  })
+})
+
+describe('R23m · el suplido recibido y los pagos a cuenta en la relación', () => {
+  const conSuplido = {
+    ...base, cobrado_cent: 136250, total_cobros: 136250, suplido_recibido_cent: 100000,
+    cobros: [...base.cobros, { clave: 'tpv:9', fecha: '2031-11-05', via: 'Tarjeta', cliente: 930, nombre: 'Sociedad Inventada SL', importe_cent: 100000, nueva_cent: 0, existente_cent: 0,
+      pendiente_cent: 0, suplido_recibido_cent: 100000, diferencia_cent: 0, donde: 'suplido_recibido',
+      partes: [{ que: 'suplido_recibido', cent: 100000, factura: null, cuenta: '55500099', titular: 'Sociedad Inventada SL', porque: '' }] }],
+    pagos_a_cuenta: [{ factura: '2031/1/2275', cliente: 931, nombre: null, total_cent: 12100, pagado_mes_cent: 10000, pagado_antes_cent: 0, queda_cent: 2100 }],
+  }
+  it('la línea del cuadre dice los suplidos recibidos; el cobro, a qué 555 va; y se puede filtrar', () => {
+    const r = relacionDe(conSuplido)
+    expect(lineaCuadre(r)).toBe('Cobrado 1.362,50 € · con factura 229,40 € · suplidos recibidos 1.000,00 € · pendiente de aplicar 133,10 € · diferencia 0,00 €')
+    expect(dondeEnPalabras(r.cobros[4])).toBe('Suplido recibido: a la 55500099 de Sociedad Inventada SL (no se factura hasta que acabe el trámite)')
+    expect(filtrarCobros(r.cobros, 'suplido_recibido').map((c) => c.clave)).toEqual(['tpv:9'])
+  })
+  it('un pago a cuenta sale en la lista de facturas para QBO: la factura, lo pagado este mes y lo que le queda', () => {
+    expect(filasPagosACuenta(relacionDe(conSuplido))).toEqual([['2031/1/2275', '—', 'Cliente 931', 121, 'Pago a cuenta: este mes 100,00 € · le quedan 21,00 €']])
   })
 })

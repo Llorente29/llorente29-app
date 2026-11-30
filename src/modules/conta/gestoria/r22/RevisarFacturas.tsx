@@ -38,6 +38,9 @@ import { datosBorrador, MARCA_BORRADOR } from './pdf'
 import { avance, estadoDe, fraseAvance, type EstadoRevision, type RevisionGuardada } from './revision'
 import { centDeTexto, MAX_FRASE_SUPLIDO, repartirConSuplidos, type SuplidoDeLinea } from './suplidos'
 import { esReparto, mitad, repartoDeLinea } from '../../../../../supabase/functions/_shared/repartoCobro'
+import type { Cuenta555 } from '@/modules/conta/services/cegidService'
+import { ElegirSuplido } from '../r23m/ElegirSuplido'
+import { cuentaElegida } from '../r23m/cuentas555'
 
 export interface PropsRevisarFacturas {
   empresa: string
@@ -46,6 +49,8 @@ export interface PropsRevisarFacturas {
   /** R22c · La dirección de cada cliente (por su código de Cegid), de su ficha en Sumied, si la tiene. */
   direcciones?: ReadonlyMap<number, string[]>
   revision: Revision
+  /** R23m · Las 555 de la empresa y la siguiente libre, para «No se factura › Es un suplido recibido». */
+  cuentas555?: { cuentas: readonly Cuenta555[]; siguiente: string | null } | null
   /** Lo del paso 4: lo que Cegid tiene que dar. */
   paso4: { totalCent: number; facturas: number }
   alVolver: () => void
@@ -306,7 +311,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
             <CajaCambiarCliente f={f} clientes={p.clientes ?? []} ocupado={ocupado} frase={fraseCambio}
               cerrar={() => { if (!ocupado) { setCambiando(false); setFraseCambio(null) } }} cambiar={(a) => void cambiarCliente(a)} />
           )}
-            <Revisor key={f.clave} f={f} mes={p.mes} trabajadores={p.trabajadores?.get(f.cliente.codigo) ?? []} alSuplido={p.alSuplido} alQuitarSuplido={p.alQuitarSuplido} alCorregir={p.alCorregir} alDeshacer={p.alDeshacer}
+            <Revisor key={f.clave} f={f} mes={p.mes} cuentas555={p.cuentas555} trabajadores={p.trabajadores?.get(f.cliente.codigo) ?? []} alSuplido={p.alSuplido} alQuitarSuplido={p.alQuitarSuplido} alCorregir={p.alCorregir} alDeshacer={p.alDeshacer}
               clientes={p.clientes ?? []} alRepartir={p.alRepartir} />
           </aside>
         </div>
@@ -330,11 +335,12 @@ type Abierta = { clave: string; que: 'menu' | 'servicio' | 'texto' | 'suplido' |
  * («El servicio o el mes», «Es suplido (sin IVA)», «No se factura»); lo corregido, con «Deshacer». Las que no se facturan,
  * al final, con su motivo.
  */
-function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir, alDeshacer, clientes, alRepartir }: {
+function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir, alDeshacer, clientes, alRepartir, cuentas555 }: {
   f: Borrador; mes: string; trabajadores: readonly string[]
   alSuplido?: PropsRevisarFacturas['alSuplido']; alQuitarSuplido?: PropsRevisarFacturas['alQuitarSuplido']
   alCorregir?: PropsRevisarFacturas['alCorregir']; alDeshacer?: PropsRevisarFacturas['alDeshacer']
   clientes: readonly { codigo: number; nombre: string | null }[]; alRepartir?: PropsRevisarFacturas['alRepartir']
+  cuentas555?: PropsRevisarFacturas['cuentas555']
 }) {
   const [abierta, setAbierta] = useState<Abierta>(null)
   // Lo que contestó la base, en la línea que lo pidió.
@@ -460,7 +466,7 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
                     guardar={(datos) => (datos ? corregir(l.gcCobroId, { tipo: 'servicio', datos }) : deshacer(l.gcCobroId, 'servicio'))} />
                 )}
                 {abierta?.clave === l.gcCobroId && abierta.que === 'no_se_factura' && (
-                  <CajaNoSeFactura f={f} l={l} ocupado={ocupado} frase={frase?.clave === l.gcCobroId && frase.tono === 'mal' ? frase.texto : null}
+                  <CajaNoSeFactura f={f} l={l} ocupado={ocupado} frase={frase?.clave === l.gcCobroId && frase.tono === 'mal' ? frase.texto : null} cuentas555={cuentas555 ?? null}
                     cerrar={() => setAbierta(null)} guardar={(datos) => corregir(l.gcCobroId, { tipo: 'no_se_factura', datos })} />
                 )}
                 {fraseDe(l.gcCobroId)}
@@ -641,12 +647,15 @@ function CajaServicio({ f, l, mes, actuales, propuestos, ocupado, frase, cerrar,
  * R22f · «No se factura» (no tiene pantalla propia en la maqueta: el mismo panel de la derecha que las otras): ya estaba
  * facturado (en qué factura) o no es de un cliente (qué es). Sale de la factura y del total facturado, con su motivo.
  */
-function CajaNoSeFactura({ f, l, ocupado, frase, cerrar, guardar }: {
+function CajaNoSeFactura({ f, l, ocupado, frase, cerrar, guardar, cuentas555 }: {
   f: Borrador; l: Linea; ocupado: boolean; frase: string | null; cerrar: () => void; guardar: (d: NoSeFactura) => Promise<void>
+  cuentas555: { cuentas: readonly Cuenta555[]; siguiente: string | null } | null
 }) {
   const [motivo, setMotivo] = useState<NoSeFactura['motivo']>('ya_facturado')
   const [factura, setFactura] = useState('')
   const [que, setQue] = useState('')
+  // R23m · Suplido recibido: a nombre del cliente de la factura, salvo que se diga otro (la sociedad del trámite).
+  const [suplido, setSuplido] = useState({ titular: f.cliente.nombre, cuenta: '' })
   const [falta, setFalta] = useState<string | null>(null)
   const cajaFactura = useRef<HTMLInputElement | null>(null)
   const cajaQue = useRef<HTMLInputElement | null>(null)
@@ -655,8 +664,11 @@ function CajaNoSeFactura({ f, l, ocupado, frase, cerrar, guardar }: {
     if (ocupado) return
     if (motivo === 'ya_facturado' && !factura.trim()) { setFalta('Escribe en qué factura está ya (por ejemplo 2026/1/0412).'); cajaFactura.current?.focus(); return }
     if (motivo === 'no_es_cliente' && !que.trim()) { setFalta('Escribe en una frase qué es este cobro (por ejemplo: devolución de una fianza).'); cajaQue.current?.focus(); return }
+    if (motivo === 'suplido_recibido' && !suplido.titular.trim()) { setFalta('Escribe a nombre de quién es el suplido: el cliente o la sociedad para la que es el trámite.'); return }
     setFalta(null)
-    void guardar(motivo === 'ya_facturado' ? { motivo, factura: factura.trim() } : { motivo, frase: que.trim() })
+    void guardar(motivo === 'ya_facturado' ? { motivo, factura: factura.trim() }
+      : motivo === 'suplido_recibido' ? { motivo, titular: suplido.titular.trim(), cuenta_id: cuentaElegida(cuentas555?.cuentas ?? null, suplido.titular, suplido.cuenta) }
+      : { motivo, frase: que.trim() })
   }
   const aviso = falta ?? frase
   return createPortal(
@@ -699,6 +711,16 @@ function CajaNoSeFactura({ f, l, ocupado, frase, cerrar, guardar }: {
                 <label className="r22-suplido-campo">Qué es
                   <input ref={cajaQue} type="text" data-prueba="que-es-fuera" maxLength={200} value={que} placeholder="Devolución de una fianza" onChange={(e) => { setQue(e.target.value); setFalta(null) }} />
                 </label>
+              )}
+            </div>
+            <div className="r22-suplido-opcion" data-elegida={motivo === 'suplido_recibido' ? 'si' : undefined}>
+              <label className="r22-suplido-radio">
+                <input type="radio" name="r22-fuera-motivo" data-prueba="motivo-suplido-recibido" checked={motivo === 'suplido_recibido'} onChange={() => { setMotivo('suplido_recibido'); setFalta(null) }} />
+                <strong>Es un suplido recibido</strong>
+              </label>
+              {motivo === 'suplido_recibido' && (
+                <ElegirSuplido titular={suplido.titular} cuenta={suplido.cuenta} cuentas={cuentas555?.cuentas ?? null} siguiente={cuentas555?.siguiente ?? null}
+                  ocupado={ocupado} prueba="suplido-recibido" alCambiar={(x) => setSuplido((s) => ({ ...s, ...x }))} />
               )}
             </div>
           </fieldset>

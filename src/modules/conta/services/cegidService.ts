@@ -277,3 +277,18 @@ export async function decidirBancoCegid(companyId: string, clave: string, decisi
   const r = await rpc<Fila | null>('conta_banco_decidir', { p_company: companyId, p_clave: clave, p_decision: decision, p_concepto: concepto, p_cliente: cliente, p_texto: texto, p_factura: factura })
   return String(r?.frase ?? 'Apuntado.')
 }
+
+// ── R23m · El suplido recibido (regla de QBO del 30/11) ──────────────────────────────────────────
+
+/** Una 555 de la empresa, con su saldo (acreedor: positivo) y si lleva el nombre buscado. */
+export interface Cuenta555 { id: string; code: string; name: string; saldoCent: number; coincide: boolean }
+/** Las 555 de la empresa (las que llevan ese nombre primero) y el código de la siguiente libre. Solo lee. */
+export async function leerCuentas555(companyId: string, titular: string | null = null): Promise<{ siguiente: string | null; cuentas: Cuenta555[] }> {
+  const r = await rpc<{ siguiente: string | null; cuentas: { id: string; code: string; name: string; saldo_cent: number; coincide: boolean }[] }>('conta_qbo_cuentas_555', { p_company: companyId, p_titular: titular })
+  return { siguiente: r?.siguiente ?? null, cuentas: (r?.cuentas ?? []).map((x) => ({ id: x.id, code: x.code, name: x.name, saldoCent: Number(x.saldo_cent ?? 0), coincide: !!x.coincide })) }
+}
+/** «Es un suplido recibido»: a la 555 elegida (o la de ese nombre, o una nueva), con su asiento propuesto. Devuelve la frase o lanza. */
+export async function suplidoRecibidoBanco(companyId: string, clave: string, titular: string, cuenta: string | null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_suplido_recibido', { p_company: companyId, p_clave: clave, p_titular: titular, p_cuenta: cuenta })
+  return String(r?.frase ?? 'Apuntado: es un suplido recibido.')
+}
