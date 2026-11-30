@@ -26,6 +26,8 @@ export type Efecto =
   | { que: 'releer' }
   /** R23m · «Es un suplido recibido» (regla de QBO del 30/11): no se factura; va a la 555 de su titular. */
   | { que: 'suplido_recibido'; clave: string; titular: string | null }
+  /** R23n · «Factura simplificada» (serie S, sin destinatario): el texto de su línea y una nota interna sobre quién pagó. */
+  | { que: 'simplificada'; clave: string; texto: string | null }
 
 export interface Accion { id: string; texto: string; principal: boolean; efecto: Efecto }
 export interface CasoConBotones extends CasoEntrada { acciones: Accion[] }
@@ -35,6 +37,14 @@ const VIA: Record<string, string> = { transferencia: 'por transferencia', traspa
 const DEJAR = (motivo: string): Accion => ({ id: 'dejar', texto: 'Dejar para después', principal: false, efecto: { que: 'dejar', motivo } })
 /** R23m · Un cobro del banco o con tarjeta que es dinero adelantado para un trámite: va a la 555, no a una factura. */
 const SUPLIDO = (clave: string, titular: string | null): Accion => ({ id: 'suplido', texto: 'Es un suplido recibido', principal: false, efecto: { que: 'suplido_recibido', clave, titular } })
+/**
+ * R23n · Un cobro del banco o con tarjeta (ya abonado) de hasta 400 € de quien no se sabe (o sin NIF): «Factura simplificada»,
+ * serie S, sin destinatario. La emite Sumied, no va a Cegid.
+ */
+export const TOPE_SIMPLIFICADA_CENT = 40000
+const SIMPLIFICADA = (c: PlanCobro['cobro'], t: number): Accion[] =>
+  (c.tipo === 'tarjeta' && !c.movementId) || t > TOPE_SIMPLIFICADA_CENT ? []
+    : [{ id: 'simplificada', texto: 'Factura simplificada', principal: false, efecto: { que: 'simplificada', clave: c.clave, texto: null } }]
 
 export interface SinCodigoQ10 { partyId: string; nombre: string; nif: string | null; porque: string; propuestas: PropuestaAtado[] }
 
@@ -143,7 +153,7 @@ export function explicarDiferencia(e: EntradaDiferencia): { despuesCent: number;
   for (const p of e.planes) {
     const c = p.cobro
     if (c.fecha.slice(0, 7) !== e.mes || (c.tipo === 'tarjeta' && !c.movementId) || !esCobroDeCliente(c.via)) continue
-    if (p.noCobroCent || p.suplidoRecibidoCent) continue
+    if (p.noCobroCent || p.suplidoRecibidoCent || p.simplificadaCent) continue
     const t = Math.round(c.importe * 100)
     const ks = new Set(clavesDelCobro(c))
     const mandado = [...ks].reduce((s, k) => s + (e.mandadas.get(k) ?? 0), 0)
@@ -237,7 +247,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
         : (p.porque || c.falta || 'Falta algo para facturarlo.')
       casos.push({ clave: c.clave, tipo: c.codigo == null ? 'no_se_sabe_quien' : 'paga_sin_recibo', cliente: quien, importeCent: t, fecha: c.fecha,
         frase: tarjeta ? `${quien ?? 'Alguien'} pagó ${euros(t)} con tarjeta el ${dia(c.fecha)}.` : `Entró un cobro de ${euros(t)} ${como} el ${dia(c.fecha)}${texto ? ` («${texto}»)` : ''}.`.replace('  ', ' '), propuesta: null,
-        falta: porque, decidido: false, acciones: [SUPLIDO(c.clave, quien), DEJAR(`Cobro de ${euros(t)} del ${dia(c.fecha)}: ${porque}`)] })
+        falta: porque, decidido: false, acciones: [SUPLIDO(c.clave, quien), ...SIMPLIFICADA(c, t), DEJAR(`Cobro de ${euros(t)} del ${dia(c.fecha)}: ${porque}`)] })
       continue
     }
     const f = proponerFactura(c, e.facturasCegid)
@@ -275,6 +285,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
         { id: 'buscar', texto: 'Buscar el cliente', principal: false, efecto: { que: 'facturar_a_mano', clave: c.clave, cliente: null, concepto: null } },
         { id: 'preguntar', texto: 'Preguntar a QBO', principal: true, efecto: { que: 'dejar', motivo: `Cobro de ${euros(t)} del ${dia(c.fecha)} sin saber quién paga. Preguntado a QBO.` } },
         SUPLIDO(c.clave, null),
+        ...SIMPLIFICADA(c, t),
       ] })
   }
   return casos

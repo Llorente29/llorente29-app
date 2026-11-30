@@ -292,3 +292,16 @@ export async function suplidoRecibidoBanco(companyId: string, clave: string, tit
   const r = await rpc<Fila | null>('conta_banco_suplido_recibido', { p_company: companyId, p_clave: clave, p_titular: titular, p_cuenta: cuenta })
   return String(r?.frase ?? 'Apuntado: es un suplido recibido.')
 }
+
+// ── R23n · La factura simplificada (serie S, sin destinatario) ──────────────────────────────────────────
+
+/** «Factura simplificada» de un cobro del banco o con tarjeta: el texto de su línea y la nota interna (no sale en la factura). */
+export async function simplificadaBanco(companyId: string, clave: string, texto: string, nota: string | null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_simplificada', { p_company: companyId, p_clave: clave, p_texto: texto, p_nota: nota, p_concepto: null })
+  return String(r?.frase ?? 'Apuntado: va en una factura simplificada.')
+}
+/** Cambia la nota interna de una factura simplificada (también ya emitida). */
+export async function notaSimplificada(companyId: string, clave: string, nota: string | null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_simplificada_nota', { p_company: companyId, p_clave: clave, p_nota: nota })
+  return String(r?.frase ?? 'Nota guardada.')
+}

@@ -38,6 +38,7 @@ import { leerRelacion } from '@/modules/conta/services/relacionService'
 import { tabla } from '@/modules/conta/services/bd'
 import { rutaClienteGestoria } from '@/config/navegacion'
 import { lineaCuadre, type Relacion } from './relacion'
+import { SimplificadasQbo } from '../r23n/SimplificadasQbo'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const nombreMes = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1]
@@ -373,6 +374,8 @@ export function EmitirQbo(p: PropsEmitirQbo) {
           </table>
         </div>
       )}
+      {/* R23n · Las simplificadas (serie S, sin destinatario): aparte, con su número previsto, su cobro y su nota interna. */}
+      <SimplificadasQbo empresaId={p.empresa.id} accountId={p.accountId} mes={p.mes} emisor={p.emisor} quien={p.quien} encendido={n.encendido} />
       {total === 0 && !seVe && <p style={{ marginTop: 16 }} data-prueba="nada-que-emitir">No queda nada por emitir de {nombreMes(p.mes)}.</p>}
 
       {m.puedeVolver && !seVe && (

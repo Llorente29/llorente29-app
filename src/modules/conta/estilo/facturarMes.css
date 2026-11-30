@@ -176,3 +176,13 @@
 .r23r-donde[data-que='pendiente'] { color: var(--s-duda); font-weight: 600; }
 .r23r-donde[data-que='no_cuadra'] { color: var(--s-falta); font-weight: 600; }
 .r23r-gris { color: var(--s-apoyo); }
+
+/* R23n · «Lo que se factura en <mes>», arriba en «Revisar las facturas»: cuatro apartados y el cuadre. */
+.r23n-resumen { margin: 16px 0 20px; padding: 16px 18px; border: 1px solid #dce6e5; border-radius: 12px; background: #fbfdfd; }
+.r23n-resumen[data-cuadra="no"] { border-color: #f3c3bd; }
+.r23n-resumen-cabeza { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.r23n-resumen-abrir { background: none; border: 0; padding: 0; font-size: 16px; color: #14232b; cursor: pointer; text-align: left; }
+.r23n-apartado { margin-top: 18px; }
+.r23n-apartado .r21-tabla td { vertical-align: top; }
+.r23n-total { margin: 6px 0 0; text-align: right; }
+.r23n-simplificada { display: grid; gap: 8px; }

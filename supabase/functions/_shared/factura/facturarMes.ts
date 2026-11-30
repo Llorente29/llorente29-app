@@ -136,6 +136,8 @@ export interface EntradaCuadre {
   deAntesResueltosCent?: number
   /** R23m · Lo que es un suplido recibido (cuadreVias.total.suplidoRecibidoCent): va a la 555, no a una factura. */
   suplidoRecibidoCent?: number
+  /** R23n · Lo que va en facturas simplificadas (cuadreVias.total.simplificadaCent): serie S, las emite Sumied; no va a Cegid. */
+  simplificadaCent?: number
   /** R21c · Lo listo para la serie 3 (Contasimple), que se manda después de generar la serie 1. */
   despuesCent?: number
   /** R21c · Lo de los pendientes que está dentro de lo cobrado (explicarDiferencia). Sin él, la suma de los pendientes del mes. */
@@ -154,6 +156,8 @@ export interface Cuadre {
   pagaFacturasCent: number
   /** R23m · Suplidos recibidos: a la 555 de su titular, sin factura hasta que acabe el trámite. */
   suplidoRecibidoCent: number
+  /** R23n · Facturas simplificadas (serie S, sin destinatario): las emite Sumied, no van a Cegid. */
+  simplificadaCent: number
   pendientesCent: number
   /** R21c · Serie 3 (Contasimple): se manda después de la serie 1. */
   despuesCent: number
@@ -169,8 +173,9 @@ export function cuadreDelMes(mes: string, e: EntradaCuadre, pendientes: readonly
   const despuesCent = e.despuesCent ?? 0
   const cobradoCent = e.cobradoCent - e.noEsCobroCent + (e.deAntesResueltosCent ?? 0)
   const suplidoRecibidoCent = e.suplidoRecibidoCent ?? 0
-  const diferenciaCent = cobradoCent - e.mandadoCent - e.pagaFacturasCent - suplidoRecibidoCent - despuesCent - pendientesCent
-  return { cobradoCent, mandadoCent: e.mandadoCent, pagaFacturasCent: e.pagaFacturasCent, suplidoRecibidoCent, pendientesCent, despuesCent, diferenciaCent, cuadra: diferenciaCent === 0,
+  const simplificadaCent = e.simplificadaCent ?? 0
+  const diferenciaCent = cobradoCent - e.mandadoCent - e.pagaFacturasCent - suplidoRecibidoCent - simplificadaCent - despuesCent - pendientesCent
+  return { cobradoCent, mandadoCent: e.mandadoCent, pagaFacturasCent: e.pagaFacturasCent, suplidoRecibidoCent, simplificadaCent, pendientesCent, despuesCent, diferenciaCent, cuadra: diferenciaCent === 0,
     sinExplicar: diferenciaCent === 0 ? [] : [...(e.sinExplicar ?? [])] }
 }
 
