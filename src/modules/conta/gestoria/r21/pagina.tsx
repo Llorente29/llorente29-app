@@ -29,7 +29,7 @@ import { armarCasos, CONCEPTOS, explicarDiferencia, mesesDelSelector, type Accio
 import { retieneQ10 } from '../q10/serie'
 import { darVistoBueno, dejarParaDespues, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
-import { armarRevision, COLUMNAS_EXCEL, filasExcel } from '../r22/borradores'
+import { armarRevision, COLUMNAS_EXCEL_CON_NUMERO, filasExcelConNumero } from '../r22/borradores'
 import { bajarBytes, datosBorrador, emisorQbo, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
 import { contarCorreccionesDe, deshacerCorreccion, deshacerSuplido, guardarCorreccion, leerCorrecciones, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, leerTrabajadoresDeClientes, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
@@ -38,6 +38,8 @@ import { mesDelServicio } from '../r22/lineas'
 import { datosDeLaRevision } from '../r22/deLaPagina'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 import { EmitirQbo } from '../r23/EmitirQbo'
+import { RelacionDelMes } from '../r23/RelacionDelMes'
+import { leerEmitidasQbo } from '@/modules/conta/services/emitirQboService'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
@@ -70,6 +72,8 @@ export function FacturarMesPage() {
   const [revisando, setRevisando] = useState<string | null>(null)
   // R23 · PR 3 · «Emitir las facturas» (con «Facturar con Sumied» encendido): usa la misma revisión de QBO.
   const [emitiendo, setEmitiendo] = useState<string | null>(null)
+  // R23f · «Cobros y facturas del mes».
+  const [viendoRelacion, setViendoRelacion] = useState<string | null>(null)
   const abierto = revisando ?? emitiendo
   const ns = useLeer(listo ? () => leerNumeracionSumied(empresa.id) : null, `${empresa?.id}:r23-numeracion:${emitiendo ? 'emitiendo' : 'no'}`)
   // R22b · Lo revisado de cada factura (también fuera de la revisión: los errores salen en Pendientes), la factura con
@@ -240,6 +244,9 @@ export function FacturarMesPage() {
 
   const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar() }
 
+  // R23f · «Cobros y facturas del mes»: lo lee todo la base (conta_qbo_relacion_del_mes), no hace falta nada de lo de aquí.
+  if (viendoRelacion === clave) return <RelacionDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} alVolver={() => setViendoRelacion(null)} />
+
   // R22a · La revisión de las facturas del paso 4 (serie 1), con el modelo de Sumied. Solo lee: no manda nada a Cegid.
   // R23 · «Emitir las facturas» usa la misma revisión (las mismas facturas, correcciones y suplidos que ve QBO).
   if ((revisando === clave || emitiendo === clave) && todo.paso4 && cg.datos && md.datos) {
@@ -268,6 +275,9 @@ export function FacturarMesPage() {
         direcciones={de.direcciones} quien={userName ?? null}
         alVolver={() => { setEmitiendo(null); recargar() }} />
     )
+    // R23f · Las ya emitidas de la serie 1, con su número y su fecha (leídas al bajar: pueden ser de hace un momento).
+    const emitidasDeLaSerie = async () => new Map((await leerEmitidasQbo(empresa.id, mes)).filter((e) => e.serie === '1')
+      .map((e) => [e.cliente, { numero: e.numero, fecha: e.fecha }] as const))
     const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
     return (
       <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision} direcciones={de.direcciones}
@@ -290,16 +300,24 @@ export function FacturarMesPage() {
         alBajarPdf={async () => {
           // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
           await new Promise((r) => setTimeout(r, 30))
-          const bytes = pdfDeTodas(emitibles.map((f) => datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })))
+          // R23f · Una factura ya emitida sale con su número y su fecha; las demás, como borrador.
+          const em = await emitidasDeLaSerie()
+          const bytes = pdfDeTodas(emitibles.map((f) => {
+            const e = em.get(f.cliente.codigo)
+            const d = datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })
+            return e?.numero && e.fecha ? { ...d, numero: e.numero, fecha: e.fecha } : d
+          }))
           bajarBytes(bytes, `${nombreFichero}.pdf`)
           const sinEmitir = revision.facturas.length - emitibles.length
           return `Bajado: ${nombreFichero}.pdf, con ${emitibles.length} ${emitibles.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
         }}
-        alBajarExcel={() => {
-          const filas = filasExcel(emitibles)
-          const f = exportarTabla('xlsx', { nombre: nombreFichero, titulo: 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
-            columnas: COLUMNAS_EXCEL.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Total'].includes(t) })), filas })
-          return f ? `Bajado: ${f}, ${filas.length} líneas de ${emitibles.length} facturas.` : 'No había nada que bajar.'
+        alBajarExcel={async () => {
+          // R23f · Con el número y la fecha de cada factura emitida delante («Por emitir» si aún no lo está).
+          const em = await emitidasDeLaSerie()
+          const filas = filasExcelConNumero(emitibles, em)
+          const f = exportarTabla('xlsx', { nombre: nombreFichero, titulo: em.size ? 'Facturas' : 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
+            columnas: COLUMNAS_EXCEL_CON_NUMERO.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Suplido', 'Total'].includes(t) })), filas })
+          return f ? `Bajado: ${f}, ${filas.length} líneas de ${emitibles.length} facturas${em.size ? `, ${em.size} ya con su número y su fecha` : ''}.` : 'No había nada que bajar.'
         }} />
     )
   }
@@ -462,6 +480,7 @@ export function FacturarMesPage() {
         frase: x.frase ?? '', quien: x.quien }))}
       alVerFactura={(k) => { setRevisarDesde(k); setRevisando(clave); window.scrollTo({ top: 0 }) }}
       sumied={ns.datos?.encendido ? { alEmitir: () => { setEmitiendo(clave); window.scrollTo({ top: 0 }) } } : null}
+      relacion={ns.datos?.encendido ? { alAbrir: () => { setViendoRelacion(clave); window.scrollTo({ top: 0 }) } } : null}
       alResolverPendiente={(k) => setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)} />
   )
 }
