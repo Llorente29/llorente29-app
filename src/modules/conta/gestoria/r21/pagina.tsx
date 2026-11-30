@@ -60,7 +60,8 @@ export function FacturarMesPage() {
   const listo = !cargando && accountId && empresa
   const d = useLeer(listo ? () => leerFacturasDelMes(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:r21`)
   const cg = useLeer(listo ? () => leerGuardadoCegid(empresa.id, anio) : null, `${empresa?.id}:${anio}:r21-cegid`)
-  const md = useLeer(listo ? () => leerMandadoCegid(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-mandado`)
+  // R23k · Conservando: al volver a leer lo mandado (después de «Cambiar el cliente» o «Repartir») la revisión no se cierra.
+  const md = useLeerConservando(listo ? () => leerMandadoCegid(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-mandado`, `${empresa?.id}:${mes}`)
   const bk = useLeer(listo ? () => leerBancoCegid(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-banco`)
   // R21 · la 1826: lo dejado para después (de todos los meses), lo de antes resuelto este mes y el visto bueno de QBO.
   const pd = useLeer(listo ? () => leerPendientes(empresa.id) : null, `${empresa?.id}:r21-pendientes`)
