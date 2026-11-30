@@ -11913,6 +11913,20 @@ $$;
 
 
 --
+-- Name: _conta_qbo_asiento_breve(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_asiento_breve(p_company uuid, p_id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('id', e.id, 'estado', e.status, 'numero', e.number, 'fecha', e.entry_date,
+           'cent', (select round(sum(l.debit) * 100)::bigint from public.journal_line l where l.entry_id = e.id))
+    from public.journal_entry e where e.id = p_id and e.company_id = p_company
+$$;
+
+
+--
 -- Name: _conta_qbo_cambio_apuntar(uuid, text, text, text, integer, integer, text[], bigint, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -11967,6 +11981,26 @@ CREATE FUNCTION public._conta_qbo_clave_tpv(p_en timestamp with time zone, p_imp
 
 
 --
+-- Name: _conta_qbo_clientes_varios(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_clientes_varios(p_company uuid) RETURNS uuid
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_ids uuid[];
+begin
+  select array_agg(distinct k.entity_id::uuid) into v_ids
+    from public.company_account a join public.company_account_link k on k.company_account_id = a.id and k.company_id = a.company_id
+   where a.company_id = p_company and a.code like '430%' and upper(btrim(a.name)) = 'CLIENTES VARIOS' and k.entity = 'customer' and k.role = 'principal';
+  if coalesce(array_length(v_ids, 1), 0) <> 1 then
+    raise exception 'No encuentro una sola 430 «Clientes varios» con su cliente en Contactos (hay %): la simplificada va a esa 430.', coalesce(array_length(v_ids, 1), 0) using errcode = '23514';
+  end if;
+  return v_ids[1];
+end $$;
+
+
+--
 -- Name: _conta_qbo_cobrado_de(uuid, text, text, integer, text[], boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -11980,6 +12014,23 @@ CREATE FUNCTION public._conta_qbo_cobrado_de(p_company uuid, p_mes text, p_serie
              and i.cliente = p_cliente and i.serie = p_serie and i.gc_cobro_id = any (p_cobros)) a,
          (select count(*) n, sum(k.cent)::bigint cent from public._conta_qbo_contasimple_cobros(p_company, p_mes) k
            where p_serie = '3' and k.porque is null and k.cliente = p_cliente and k.gc_id = any (p_cobros)) b
+$$;
+
+
+--
+-- Name: _conta_qbo_cobro_de(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_cobro_de(p_company uuid, p_clave text) RETURNS TABLE(cent bigint, abonado boolean, fecha date)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select round(b.importe * 100)::bigint, true, b.fecha from public.conta_banco_cobro b
+   where b.company_id = p_company and p_clave like 'mov:%' and 'mov:' || b.movement_id = p_clave and b.estado <> 'tarjeta'
+  union all
+  select round(t.importe * 100)::bigint, t.movement_id is not null, (t.pagado_en at time zone 'Europe/Madrid')::date from public.conta_banco_cobro_tarjeta t
+   where t.company_id = p_company and p_clave like 'tpv:%' and public._conta_qbo_clave_tpv(t.pagado_en, t.importe) = p_clave
+  limit 1
 $$;
 
 
@@ -12334,6 +12385,56 @@ CREATE FUNCTION public._conta_qbo_relacion_no_cambia() RETURNS trigger
 begin
   raise exception 'Una relación guardada no se cambia ni se borra: guarda otra.' using errcode = '55000';
 end $$;
+
+
+--
+-- Name: _conta_qbo_simplificada_fija(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_simplificada_fija() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if old.decision = 'simplificada'
+     and exists (select 1 from public.conta_qbo_simplificada_emitida e where e.company_id = old.company_id and e.clave = old.clave)
+     and (tg_op = 'DELETE' or new.decision is distinct from old.decision or new.texto is distinct from old.texto or new.concepto is distinct from old.concepto
+          or new.cliente is distinct from old.cliente or new.factura is distinct from old.factura) then
+    raise exception 'Ese cobro ya tiene su factura simplificada emitida: no se cambia (se corrige con su rectificativa). Su nota interna, sí.' using errcode = '23514';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+
+
+--
+-- Name: _conta_qbo_simplificadas(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_simplificadas(p_company uuid, p_mes date) RETURNS TABLE(clave text, fecha date, via text, cent bigint, abonado boolean, concepto text, texto text, nota text, quien text, at timestamp with time zone, invoice_id uuid, numero text, fecha_factura date, base_cent bigint, iva_cent bigint, total_cent bigint, con_pdf boolean, pdf_datos jsonb)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with c as (
+    select 'mov:' || b.movement_id clave, b.fecha, 'Banco'::text via, round(b.importe * 100)::bigint cent, true abonado
+      from public.conta_banco_cobro b
+     where b.company_id = p_company and b.mes = p_mes and b.estado <> 'tarjeta' and b.via <> 'otra'
+    union all
+    select public._conta_qbo_clave_tpv(t.pagado_en, t.importe), (t.pagado_en at time zone 'Europe/Madrid')::date, 'Tarjeta', round(t.importe * 100)::bigint,
+           t.movement_id is not null
+      from public.conta_banco_cobro_tarjeta t
+     where t.company_id = p_company and (t.pagado_en at time zone 'Europe/Madrid')::date >= p_mes
+       and (t.pagado_en at time zone 'Europe/Madrid')::date < (p_mes + interval '1 month')::date
+  )
+  select d.clave, c.fecha, c.via, c.cent, c.abonado, d.concepto, d.texto, d.nota, d.quien, d.at,
+         e.invoice_id, ci.number_text, ci.issue_date, round(ci.base * 100)::bigint, round(ci.tax * 100)::bigint, round(ci.total * 100)::bigint,
+         ci.pdf_path is not null, e.pdf_datos
+    from public.conta_banco_decision d
+    join c on c.clave = d.clave
+    left join public.conta_qbo_simplificada_emitida e on e.company_id = d.company_id and e.clave = d.clave
+    left join public.customer_invoice ci on ci.id = e.invoice_id
+   where d.company_id = p_company and d.decision = 'simplificada'
+   order by c.fecha, d.clave
+$$;
 
 
 --
@@ -39861,6 +39962,119 @@ COMMENT ON FUNCTION public.conta_banco_decidir(p_company uuid, p_clave text, p_d
 
 
 --
+-- Name: conta_banco_simplificada(uuid, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_banco_simplificada(p_company uuid, p_clave text, p_texto text, p_nota text DEFAULT NULL::text, p_concepto text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_cuenta uuid := public._conta_gestoria_puede(p_company);
+  v_k text := nullif(trim(coalesce(p_clave, '')), '');
+  v_t text := nullif(regexp_replace(trim(coalesce(p_texto, '')), '\s+', ' ', 'g'), '');
+  v_n text := nullif(regexp_replace(trim(coalesce(p_nota, '')), '\s+', ' ', 'g'), '');
+  v_c text := nullif(upper(trim(coalesce(p_concepto, ''))), '');
+  v_cobro record; v_linea record; v_antes jsonb;
+begin
+  if v_k is null or v_k !~ '^(mov|tpv):' then raise exception 'Una factura simplificada es de un cobro del banco o con tarjeta.' using errcode = '22023'; end if;
+  if v_t is null then raise exception 'Escribe qué se cobró: es lo que sale en la línea de la factura.' using errcode = '22023'; end if;
+  if length(v_t) > 250 then raise exception 'El texto de la línea es demasiado largo: como mucho 250 letras.' using errcode = '22023'; end if;
+  if length(coalesce(v_n, '')) > 300 then raise exception 'La nota es demasiado larga: como mucho 300 letras.' using errcode = '22023'; end if;
+  if v_c is not null and v_c !~ '^[0-9A-Z]{1,5}$' then raise exception 'El concepto de Cegid es un código de hasta 5 letras o cifras.' using errcode = '22023'; end if;
+  select * into v_cobro from public._conta_qbo_cobro_de(p_company, v_k);
+  if v_cobro.cent is null then raise exception 'Ese cobro no es de esta empresa.' using errcode = 'P0002'; end if;
+  if not v_cobro.abonado then
+    raise exception 'Ese pago con tarjeta aún no ha entrado en el banco: la factura simplificada se hace cuando llegue el abono.' using errcode = '23514';
+  end if;
+  if v_cobro.cent > 40000 then
+    raise exception 'Una factura simplificada no pasa de 400 € con el IVA (art. 4.1.a del RD 1619/2012): este cobro es de % €. Hazla con su cliente.',
+      public._conta_qbo_eur(v_cobro.cent) using errcode = '23514';
+  end if;
+  if exists (select 1 from public.conta_qbo_simplificada_emitida e where e.company_id = p_company and e.clave = v_k) then
+    raise exception 'Ese cobro ya tiene su factura simplificada emitida: no se cambia. Su nota interna se cambia en «Emitir las facturas».' using errcode = '55000';
+  end if;
+  select i.cliente, i.serie into v_linea from public.conta_cegid_incidencia i
+   where i.company_id = p_company and (i.origen_clave = v_k or i.gc_cobro_id = v_k) and i.estado in ('mandando', 'mandada', 'facturada') limit 1;
+  if found then
+    raise exception 'Este cobro ya está en la factura del cliente % (serie %): no puede ir también en una simplificada.', v_linea.cliente, v_linea.serie using errcode = '55000';
+  end if;
+  select to_jsonb(d) - 'company_id' - 'account_id' - 'clave' into v_antes from public.conta_banco_decision d where d.company_id = p_company and d.clave = v_k;
+  -- Si era un suplido recibido, su asiento propuesto se va con él (validado, para).
+  perform public._conta_qbo_suplido_asiento_quitar(nullif(v_antes->>'asiento_id', '')::uuid);
+  delete from public.conta_banco_decision_linea where company_id = p_company and clave = v_k;
+  delete from public.conta_banco_decision_parte where company_id = p_company and clave = v_k;
+  insert into public.conta_banco_decision (company_id, account_id, clave, decision, concepto, cliente, texto, factura, quien, antes, cuenta_id, titular, asiento_id, nota)
+  values (p_company, v_cuenta, v_k, 'simplificada', v_c, null, v_t, null, public.conta_nombre_actor(), v_antes - 'asiento_id', null, null, null, v_n)
+  on conflict (company_id, clave) do update set decision = excluded.decision, concepto = excluded.concepto, cliente = null, texto = excluded.texto, factura = null,
+    quien = excluded.quien, at = now(), antes = excluded.antes, cuenta_id = null, titular = null, asiento_id = null, nota = excluded.nota;
+  update public.conta_factura_pendiente set resuelto_por = public.conta_nombre_actor(), resuelto_por_id = auth.uid(), resuelto_at = now(),
+         resuelto_mes = greatest(mes, date_trunc('month', now() at time zone 'Europe/Madrid')::date)
+   where company_id = p_company and clave = v_k and deshecho_at is null and resuelto_at is null;
+  return jsonb_build_object('frase', format('Apuntado: %s € en una factura simplificada (serie S, sin destinatario), «%s». Se emite en «Emitir las facturas».',
+    public._conta_qbo_eur(v_cobro.cent), v_t));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_banco_simplificada(p_company uuid, p_clave text, p_texto text, p_nota text, p_concepto text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_banco_simplificada(p_company uuid, p_clave text, p_texto text, p_nota text, p_concepto text) IS 'R23n · «Factura simplificada» de un cobro del banco o con tarjeta (abonado, de hasta 400 €) que aún no está en ninguna línea: el texto de su línea y la nota interna sobre quién pagó (no sale en la factura). Sale de Pendientes. Solo quien puede en la gestoría.';
+
+
+--
+-- Name: conta_banco_simplificada_deshacer(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_banco_simplificada_deshacer(p_company uuid, p_clave text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_d public.conta_banco_decision;
+begin
+  perform public._conta_gestoria_puede(p_company);
+  select * into v_d from public.conta_banco_decision where company_id = p_company and clave = p_clave and decision = 'simplificada' for update;
+  if v_d.clave is null then raise exception 'Ese cobro no está apuntado para una factura simplificada.' using errcode = 'P0002'; end if;
+  delete from public.conta_banco_decision where company_id = p_company and clave = p_clave;
+  return jsonb_build_object('frase', 'Deshecho: ya no va en una factura simplificada. El cobro vuelve a estar por decidir.');
+end $$;
+
+
+--
+-- Name: FUNCTION conta_banco_simplificada_deshacer(p_company uuid, p_clave text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_banco_simplificada_deshacer(p_company uuid, p_clave text) IS 'R23n · Deshace «Factura simplificada» mientras no esté emitida (emitida, para). Solo quien puede en la gestoría.';
+
+
+--
+-- Name: conta_banco_simplificada_nota(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_banco_simplificada_nota(p_company uuid, p_clave text, p_nota text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_n text := nullif(regexp_replace(trim(coalesce(p_nota, '')), '\s+', ' ', 'g'), '');
+begin
+  perform public._conta_gestoria_puede(p_company);
+  if length(coalesce(v_n, '')) > 300 then raise exception 'La nota es demasiado larga: como mucho 300 letras.' using errcode = '22023'; end if;
+  update public.conta_banco_decision set nota = v_n, quien = public.conta_nombre_actor(), at = now()
+   where company_id = p_company and clave = p_clave and decision = 'simplificada';
+  if not found then raise exception 'Ese cobro no está apuntado para una factura simplificada.' using errcode = 'P0002'; end if;
+  return jsonb_build_object('frase', case when v_n is null then 'Nota quitada.' else 'Nota guardada. No sale en la factura.' end);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_banco_simplificada_nota(p_company uuid, p_clave text, p_nota text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_banco_simplificada_nota(p_company uuid, p_clave text, p_nota text) IS 'R23n · Cambia la nota interna de una factura simplificada (quién pagó), también ya emitida: no sale en la factura. Solo quien puede en la gestoría.';
+
+
+--
 -- Name: conta_banco_suplido_recibido(uuid, text, text, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -66015,11 +66229,15 @@ declare
   v_facturas jsonb; v_total_f bigint; v_motivo text; v_prop text; v_rec record; v_todos boolean; v_n_rec int; v_x jsonb;
   v_cli int; v_nombre text; v_mesant date;
   v_claves text[]; v_supl bigint; v_t_supl bigint := 0; v_cta text; v_pagos jsonb := '[]'::jsonb; v_acuenta jsonb;
+  v_sim record; v_desde date;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   if p_mes is null or p_mes <> date_trunc('month', p_mes)::date then raise exception 'El mes va como el día 1 del mes.' using errcode = '22023'; end if;
   v_m := to_char(p_mes, 'YYYY-MM'); v_fin := (p_mes + interval '1 month')::date; v_mesant := (p_mes - interval '1 month')::date;
+  -- R23n · Desde cuándo se factura la empresa con Sumied (el primer mes con algo mandado a Cegid desde aquí): lo pagado de una
+  -- factura antes de ese mes no está apuntado en Sumied (en QBO, noviembre de 2026).
+  v_desde := coalesce((select min((i.mes || '-01')::date) from public.conta_cegid_incidencia i where i.company_id = p_company), p_mes);
 
   -- Las facturas de Cegid con su número entero («2026/1/2745») y su día.
   -- Los pagos con tarjeta que el CRM da por facturados: su factura de Cegid. Primero, con su cliente: la del mismo cliente
@@ -66071,7 +66289,7 @@ begin
                where mm.company_id = g.company_id and mm.gc_id = g.mandato_gc_id and c.codigo_cliente is not null limit 1) cliente_ficha,
              (select gcl.party_id from public.conta_gc_mandato mm join public.conta_gc_cliente gcl on gcl.company_id = mm.company_id and gcl.gc_id = mm.gc_cliente_id
                where mm.company_id = g.company_id and mm.gc_id = g.mandato_gc_id limit 1) party,
-             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, null::date mes_origen, null::jsonb dpartes, null::uuid dcuenta, null::text dtitular
+             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, null::date mes_origen, null::jsonb dpartes, null::uuid dcuenta, null::text dtitular, null::uuid dasiento
         from public.conta_gc_cobro g
        where g.company_id = p_company and g.fecha >= p_mes and g.fecha < v_fin and g.estado in ('confirmed', 'paid_out')
     ), bc as (
@@ -66080,7 +66298,7 @@ begin
              (select c.codigo_cliente from public.conta_cobro_cliente c where c.company_id = b.company_id and c.party_id = b.party_id) cliente_ficha, b.party_id party,
              d.decision, d.factura dfactura, d.cliente dcliente, null::text etapa, b.estado, b.via via_banco, null::date mes_origen,
              (select jsonb_agg(jsonb_build_object('factura', pt.factura, 'cent', pt.cent) order by pt.factura) from public.conta_banco_decision_parte pt
-               where pt.company_id = b.company_id and pt.clave = 'mov:' || b.movement_id and d.clave is not null) dpartes, d.cuenta_id dcuenta, d.titular dtitular
+               where pt.company_id = b.company_id and pt.clave = 'mov:' || b.movement_id and d.clave is not null) dpartes, d.cuenta_id dcuenta, d.titular dtitular, d.asiento_id dasiento
         from public.conta_banco_cobro b left join public.conta_banco_decision d on d.company_id = b.company_id and d.clave = 'mov:' || b.movement_id
        where b.company_id = p_company and b.mes = p_mes and b.estado <> 'tarjeta' and b.via <> 'otra'
     ), tj as (
@@ -66090,14 +66308,14 @@ begin
              coalesce((select c.codigo_cliente from public.conta_cobro_cliente c where c.company_id = t.company_id and c.party_id = t.party_id), t.cegid_codigo) cliente_ficha, t.party_id party,
              d.decision, d.factura dfactura, d.cliente dcliente, t.etapa, t.estado, null::text via_banco, null::date mes_origen,
              (select jsonb_agg(jsonb_build_object('factura', pt.factura, 'cent', pt.cent) order by pt.factura) from public.conta_banco_decision_parte pt
-               where pt.company_id = t.company_id and pt.clave = d.clave) dpartes, d.cuenta_id dcuenta, d.titular dtitular
+               where pt.company_id = t.company_id and pt.clave = d.clave) dpartes, d.cuenta_id dcuenta, d.titular dtitular, d.asiento_id dasiento
         from public.conta_banco_cobro_tarjeta t left join public.conta_banco_decision d on d.company_id = t.company_id and d.clave = public._conta_qbo_clave_tpv(t.pagado_en, t.importe)
        where t.company_id = p_company and t.movement_id is not null
          and (t.pagado_en at time zone 'Europe/Madrid')::date >= p_mes and (t.pagado_en at time zone 'Europe/Madrid')::date < v_fin
     ), antes as (
       select p.clave, case when p.clave like 'mov:%' then 'Banco' when p.clave like 'tpv:%' then 'Tarjeta' else 'GoCardless' end via, 'antes'::text tipo, p.mes fecha,
              round(p.importe * 100)::bigint cent, array[p.clave, regexp_replace(p.clave, '^gc:', ''), p.clave || ':recargo'] claves, null::int cliente_ficha, null::uuid party,
-             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, p.mes mes_origen, null::jsonb dpartes, null::uuid dcuenta, null::text dtitular
+             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, p.mes mes_origen, null::jsonb dpartes, null::uuid dcuenta, null::text dtitular, null::uuid dasiento
         from public.conta_factura_pendiente p
        where p.company_id = p_company and p.resuelto_mes = p_mes and p.mes < p_mes and p.resuelto_at is not null
     )
@@ -66137,6 +66355,7 @@ begin
         v_supl := v_supl + v_i.cent;
         v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'suplido_recibido', 'cent', v_i.cent, 'factura', null,
           'cuenta', v_i.no_se_factura->>'cuenta', 'titular', v_i.no_se_factura->>'titular',
+          'asiento', public._conta_qbo_asiento_breve(p_company, nullif(v_i.no_se_factura->>'asiento_id', '')::uuid),
           'porque', format('Suplido recibido: a la %s de %s.', coalesce(v_i.no_se_factura->>'cuenta', '555'), coalesce(v_i.no_se_factura->>'titular', 'su titular'))));
       elsif v_i.no_se_factura is not null then
         v_fue := v_fue + v_i.cent;
@@ -66155,8 +66374,18 @@ begin
     if v_r.decision = 'suplido_recibido' and v_imp - v_nueva - v_exist - v_fue - v_supl > 0 then
       v_cta := (select a.code from public.company_account a where a.id = v_r.dcuenta);
       v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'suplido_recibido', 'cent', v_imp - v_nueva - v_exist - v_fue - v_supl, 'factura', null,
-        'cuenta', v_cta, 'titular', v_r.dtitular, 'porque', format('Suplido recibido: a la %s de %s.', coalesce(v_cta, '555'), coalesce(v_r.dtitular, 'su titular'))));
+        'cuenta', v_cta, 'titular', v_r.dtitular, 'asiento', public._conta_qbo_asiento_breve(p_company, v_r.dasiento), 'porque', format('Suplido recibido: a la %s de %s.', coalesce(v_cta, '555'), coalesce(v_r.dtitular, 'su titular'))));
       v_supl := v_imp - v_nueva - v_exist - v_fue;
+    end if;
+
+    -- R23n · Lo que QBO dijo que va en una factura simplificada (serie S, sin destinatario): todo lo que no esté ya en una
+    -- línea. Es una factura nueva del mes: con su número si ya está emitida.
+    if v_r.decision = 'simplificada' and v_imp - v_nueva - v_exist - v_fue - v_supl > 0 then
+      select s.numero into v_sim from public._conta_qbo_simplificadas(p_company, p_mes) s where s.clave = v_r.clave;
+      v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'nueva', 'cent', v_imp - v_nueva - v_exist - v_fue - v_supl, 'factura', v_sim.numero,
+        'cliente', null, 'serie', 'S', 'simplificada', true,
+        'porque', case when v_sim.numero is not null then 'En su factura simplificada.' else 'En una factura simplificada (serie S, sin destinatario), por emitir.' end));
+      v_nueva := v_imp - v_exist - v_fue - v_supl;
     end if;
 
     -- 2 · Lo que paga una factura que ya existía.
@@ -66274,13 +66503,21 @@ begin
   end loop;
 
   -- Las facturas del mes: las de Sumied (emitidas o por emitir) y las de Cegid de ese mes.
+  -- R23n · Y las simplificadas (serie S, sin destinatario), emitidas o por emitir, cada una con su cobro (día, vía e
+  -- importe) y la nota interna de QBO sobre quién pagó, que no sale en la factura.
   with emitidas as (
     select ci.number_text numero, ci.issue_date fecha, e.cliente, round(ci.total * 100)::bigint total_cent, 'sumied'::text origen,
-           case when e.prueba then 'prueba' else 'emitida' end estado, e.serie
+           case when e.prueba then 'prueba' else 'emitida' end estado, e.serie, false simplificada, null::jsonb cobro, null::text nota
       from public.conta_factura_sumied_emitida e join public.customer_invoice ci on ci.id = e.invoice_id
      where e.company_id = p_company and e.mes = v_m
+  ), simplificadas as (
+    select s.numero, s.fecha_factura fecha, null::int cliente, coalesce(s.total_cent, s.cent) total_cent, 'sumied'::text origen,
+           case when s.invoice_id is null then 'por_emitir' else 'emitida' end estado, 'S'::text serie, true simplificada,
+           jsonb_build_object('fecha', s.fecha, 'via', s.via, 'cent', s.cent) cobro, s.nota
+      from public._conta_qbo_simplificadas(p_company, p_mes) s
   ), por_emitir as (
-    select null::text numero, null::date fecha, i.cliente, sum(round(i.total * 100))::bigint total_cent, 'sumied'::text origen, 'por_emitir'::text estado, i.serie
+    select null::text numero, null::date fecha, i.cliente, sum(round(i.total * 100))::bigint total_cent, 'sumied'::text origen, 'por_emitir'::text estado, i.serie,
+           false simplificada, null::jsonb cobro, null::text nota
       from public.conta_cegid_incidencia i
      where i.company_id = p_company and i.mes = v_m and i.estado in ('mandando', 'mandada') and i.numero_factura is null
        and not exists (select 1 from public.conta_gc_cobro_factura gf where gf.company_id = i.company_id and gf.gc_id = i.gc_cobro_id)
@@ -66290,33 +66527,44 @@ begin
      group by i.serie, i.cliente
   ), cegid as (
     select f.ejercicio || '/' || f.serie || '/' || f.codigo numero, to_date(f.fecha_cegid::text, 'YYYYMMDD') fecha, f.cliente, round(coalesce(f.total, 0) * 100)::bigint total_cent,
-           'cegid'::text origen, 'emitida'::text estado, f.serie
+           'cegid'::text origen, 'emitida'::text estado, f.serie, false simplificada, null::jsonb cobro, null::text nota
       from public.conta_cegid_factura f
      where f.company_id = p_company and f.fecha_cegid >= to_char(p_mes, 'YYYYMMDD')::bigint and f.fecha_cegid < to_char(v_fin, 'YYYYMMDD')::bigint
-  ), todas as (select * from emitidas union all select * from por_emitir union all select * from cegid)
+  ), todas as (select * from emitidas union all select * from simplificadas union all select * from por_emitir union all select * from cegid)
   select coalesce(jsonb_agg(jsonb_build_object('numero', t.numero, 'fecha', t.fecha, 'cliente', t.cliente,
-           'nombre', (select p.name from public.conta_cobro_cliente c join public.party p on p.id = c.party_id where c.company_id = p_company and c.codigo_cliente = t.cliente limit 1),
+           'nombre', case when t.simplificada then 'Factura simplificada (sin destinatario)'
+                          else (select p.name from public.conta_cobro_cliente c join public.party p on p.id = c.party_id where c.company_id = p_company and c.codigo_cliente = t.cliente limit 1) end,
            'total_cent', t.total_cent, 'origen', t.origen, 'estado', t.estado, 'serie', t.serie)
+           || case when t.simplificada then jsonb_build_object('simplificada', true, 'cobro', t.cobro, 'nota', t.nota) else '{}'::jsonb end
            order by t.origen desc, t.estado <> 'por_emitir', t.fecha nulls last, t.numero, t.cliente), '[]'::jsonb), coalesce(sum(t.total_cent), 0)
     into v_facturas, v_total_f from todas t;
 
   -- R23m · Los pagos a cuenta de facturas que ya existían (lo que QBO dijo que paga de cada una): la factura, su total, lo
-  -- pagado este mes, lo pagado antes (a cuenta, en meses de antes, de lo apuntado en Sumied) y lo que le queda. Solo las que
-  -- este mes no se pagan enteras.
+  -- pagado este mes, lo pagado antes y lo que le queda. Solo las que este mes no se pagan enteras.
+  -- R23n (Julio, 30/11) · Sumied apunta lo pagado de cada factura desde el primer mes que factura: lo de antes no está en Sumied.
+  -- Lo pagado antes es lo apuntado en Sumied (partes de meses de antes) más lo comprobado a mano (conta_factura_pago_anterior,
+  -- con su nota). Una factura de antes de ese mes sin nada comprobado no dice lo que le queda: lo dice así, sin inventar deuda.
   select coalesce(jsonb_agg(x order by x->>'factura'), '[]'::jsonb) into v_acuenta from (
     select jsonb_build_object('factura', min(p->>'factura'), 'cliente', min((p->>'cliente')::int),
              'nombre', (select pa.name from public.conta_cobro_cliente c join public.party pa on pa.id = c.party_id where c.company_id = p_company and c.codigo_cliente = min((p->>'cliente')::int) limit 1),
-             'total_cent', f.cent, 'pagado_mes_cent', sum((p->>'cent')::bigint), 'pagado_antes_cent', coalesce(an.cent, 0),
-             'queda_cent', f.cent - sum((p->>'cent')::bigint) - coalesce(an.cent, 0)) x
+             'fecha_factura', f.dia, 'total_cent', f.cent, 'pagado_mes_cent', sum((p->>'cent')::bigint),
+             'pagado_antes_cent', coalesce(an.cent, 0) + coalesce(pa.cent, 0),
+             'antes_conocido', f.dia >= v_desde or coalesce(pa.n, 0) > 0,
+             'antes_nota', case when f.dia >= v_desde or coalesce(pa.n, 0) > 0 then pa.nota
+                                else format('Pagos anteriores al %s: no están en Sumied.', to_char(v_desde, 'DD/MM/YYYY')) end,
+             'queda_cent', case when f.dia >= v_desde or coalesce(pa.n, 0) > 0 then f.cent - sum((p->>'cent')::bigint) - coalesce(an.cent, 0) - coalesce(pa.cent, 0) end) x
       from jsonb_array_elements(v_pagos) p
-      left join lateral (select round(cf.total * 100)::bigint cent from public.conta_cegid_factura cf where cf.company_id = p_company and cf.serie || '/' || cf.codigo = p->>'corto'
-                          order by cf.ejercicio desc limit 1) f on true
+      left join lateral (select round(cf.total * 100)::bigint cent, cf.ejercicio, to_date(cf.fecha_cegid::text, 'YYYYMMDD') dia from public.conta_cegid_factura cf
+                          where cf.company_id = p_company and cf.serie || '/' || cf.codigo = p->>'corto' order by cf.ejercicio desc limit 1) f on true
       left join lateral (select sum(pt.cent)::bigint cent from public.conta_banco_decision_parte pt
                           where pt.company_id = p_company and pt.factura = p->>'corto'
                             and coalesce((select b.mes from public.conta_banco_cobro b where 'mov:' || b.movement_id = pt.clave and b.company_id = p_company),
                                          (select date_trunc('month', t.pagado_en at time zone 'Europe/Madrid')::date from public.conta_banco_cobro_tarjeta t
                                            where t.company_id = p_company and public._conta_qbo_clave_tpv(t.pagado_en, t.importe) = pt.clave)) < p_mes) an on true
-     group by p->>'corto', f.cent, an.cent
+      left join lateral (select count(*)::int n, sum(x.cent)::bigint cent, string_agg(x.nota, ' · ' order by x.fecha nulls last, x.at) nota
+                           from public.conta_factura_pago_anterior x
+                          where x.company_id = p_company and x.factura = p->>'corto' and x.ejercicio = f.ejercicio) pa on true
+     group by p->>'corto', f.cent, f.dia, an.cent, pa.n, pa.cent, pa.nota
     having f.cent is null or sum((p->>'cent')::bigint) <> f.cent) y;
 
   return jsonb_build_object(
@@ -66337,7 +66585,7 @@ end $$;
 -- Name: FUNCTION conta_qbo_relacion_del_mes(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. R23m: un suplido recibido (decisión o «No se factura») no es factura ni pago de factura: va a la 555 de su titular y cuadra al céntimo. Solo lee.';
+COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. R23m: un suplido recibido (decisión o «No se factura») no es factura ni pago de factura: va a la 555 de su titular y cuadra al céntimo. R23n: un cobro en una factura simplificada (serie S) va en una factura nueva del mes; la lista de facturas lleva cada simplificada con su cobro y su nota interna. Solo lee.';
 
 
 --
@@ -66366,6 +66614,153 @@ end $$;
 --
 
 COMMENT ON FUNCTION public.conta_qbo_relacion_guardar(p_company uuid, p_mes date) IS 'R23f · Guarda la relación de cobros y facturas del mes con su fecha, solo si cuadra al céntimo. Lo guardado no se cambia. Solo quien puede en la gestoría.';
+
+
+--
+-- Name: conta_qbo_simplificadas_del_mes(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_qbo_simplificadas_del_mes(p_company uuid, p_mes text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_cuenta uuid; v_lista jsonb; v_serie boolean;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('clave', s.clave, 'fecha', s.fecha, 'via', s.via, 'cent', s.cent, 'abonado', s.abonado, 'concepto', s.concepto,
+           'texto', s.texto, 'nota', s.nota, 'quien', s.quien, 'at', s.at, 'invoice_id', s.invoice_id, 'numero', s.numero, 'fecha_factura', s.fecha_factura,
+           'base_cent', s.base_cent, 'iva_cent', s.iva_cent, 'total_cent', s.total_cent, 'con_pdf', coalesce(s.con_pdf, false), 'pdf_datos', s.pdf_datos)
+           order by s.fecha, s.clave), '[]'::jsonb)
+    into v_lista from public._conta_qbo_simplificadas(p_company, (p_mes || '-01')::date) s;
+  v_serie := exists (select 1 from public.invoice_series i where i.company_id = p_company and i.code = 'S' and i.is_active and i.doc_type = 'simplified'
+                       and i.formato = '{año}/{serie}/{número}');
+  return jsonb_build_object('mes', p_mes, 'serie', 'S', 'serie_lista', v_serie, 'simplificadas', v_lista,
+    -- El número de la siguiente: el de la última emitida de la serie S en el año del mes, más uno.
+    'siguiente', coalesce((select max(i.number) from public.customer_invoice i where i.company_id = p_company and i.series_code = 'S'
+                             and i.fiscal_year = left(p_mes, 4)::int and i.status <> 'borrador'), 0) + 1,
+    'ejercicio', left(p_mes, 4)::int,
+    'por_emitir', (select count(*) from jsonb_array_elements(v_lista) x where x->>'invoice_id' is null and (x->>'abonado')::boolean),
+    'cent_por_emitir', (select coalesce(sum((x->>'cent')::bigint), 0) from jsonb_array_elements(v_lista) x where x->>'invoice_id' is null and (x->>'abonado')::boolean));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_qbo_simplificadas_del_mes(p_company uuid, p_mes text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_qbo_simplificadas_del_mes(p_company uuid, p_mes text) IS 'R23n · Las facturas simplificadas (serie S) de un mes de QBO: cada cobro con su día, vía e importe, el texto de su línea, la nota interna de QBO y, si está emitida, su número, su fecha y lo que pinta su PDF. Y si la serie S está lista. Solo lee.';
+
+
+--
+-- Name: conta_qbo_simplificadas_emitir(uuid, text, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_qbo_simplificadas_emitir(p_company uuid, p_mes text, p_claves jsonb, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_cuenta uuid; v_quien text := coalesce(nullif(btrim(p_quien_nombre), ''), public.conta_nombre_actor()); v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+  v_anio int; v_pedidas text[]; v_quedan text[]; v_cont int; v_max int; v_party uuid; s record; v_aj jsonb; v_705 uuid; v_tipo uuid;
+  v_base bigint; v_iva bigint; v_g jsonb; v_id uuid; v_total numeric; v_k jsonb; v_e jsonb; v_numero text; v_hechas jsonb := '[]'::jsonb; v_cent bigint := 0;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then
+    raise exception 'Solo un administrador o un encargado de la cuenta emite facturas.' using errcode = '42501';
+  end if;
+  if p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
+  if not exists (select 1 from public.conta_gestoria_ajustes where company_id = p_company and factura_sumied_desde is not null) then
+    raise exception 'Esta empresa no factura con Sumied: enciende «Facturar con Sumied» en Ajustes › Ejercicio.' using errcode = '23514';
+  end if;
+  v_anio := extract(year from v_hoy)::int;
+  if v_anio <> left(p_mes, 4)::int then
+    raise exception 'Hoy es de % y el mes que se factura, de %: no se emite hasta que QBO diga con qué numeración va.', v_anio, left(p_mes, 4) using errcode = '23514', hint = 'anio';
+  end if;
+  if not exists (select 1 from public.invoice_series i where i.company_id = p_company and i.code = 'S' and i.is_active and i.doc_type = 'simplified'
+                   and i.formato = '{año}/{serie}/{número}') then
+    raise exception 'La serie S de simplificadas no está lista en Sumied.' using errcode = '23514';
+  end if;
+  -- El cerrojo de la serie (el mismo que el de la numeración de QBO): dos personas a la vez se esperan.
+  perform pg_advisory_xact_lock(hashtextextended('conta_qbo_numerar:' || p_company::text || ':S:' || v_anio, 0));
+  -- Lo pedido es exactamente lo que queda por emitir del mes (lo que vio la persona al confirmar).
+  if jsonb_typeof(p_claves) <> 'array' or jsonb_array_length(p_claves) = 0 then raise exception 'No hay ninguna factura simplificada que emitir.' using errcode = '22023'; end if;
+  select array_agg(x order by x) into v_pedidas from (select distinct jsonb_array_elements_text(p_claves) x) y;
+  select array_agg(q.clave order by q.clave) into v_quedan from public._conta_qbo_simplificadas(p_company, (p_mes || '-01')::date) q where q.invoice_id is null and q.abonado;
+  if v_quedan is null or v_pedidas <> v_quedan or jsonb_array_length(p_claves) <> array_length(v_pedidas, 1) then
+    raise exception 'Las simplificadas por emitir de % han cambiado desde que se abrió la pantalla: vuelve a abrirla y confírmalo otra vez. No se emite nada.', p_mes using errcode = '23514';
+  end if;
+  -- La numeración: el contador tiene que ir por la última emitida de la serie (sin huecos).
+  select c.last_number into v_cont from public.customer_invoice_counter c where c.company_id = p_company and c.series_code = 'S' and c.fiscal_year = v_anio;
+  select max(i.number) into v_max from public.customer_invoice i where i.company_id = p_company and i.series_code = 'S' and i.fiscal_year = v_anio and i.status <> 'borrador';
+  if coalesce(v_cont, 0) <> coalesce(v_max, 0) then
+    raise exception 'El contador de la serie S va por el % y la última emitida es la %/S/%: quedaría un hueco en la numeración. No se emite nada.',
+      coalesce(v_cont, 0), v_anio, coalesce(v_max, 0) using errcode = '23514', hint = 'hueco';
+  end if;
+  v_party := public._conta_qbo_clientes_varios(p_company);
+  -- Cada una, comprobada antes de escribir nada.
+  for s in select * from public._conta_qbo_simplificadas(p_company, (p_mes || '-01')::date) q where q.invoice_id is null and q.abonado order by q.fecha, q.clave loop
+    if s.cent > 40000 then raise exception 'La simplificada del cobro del % pasa de 400 €: no se emite nada.', to_char(s.fecha, 'DD/MM') using errcode = '23514'; end if;
+    if exists (select 1 from public.conta_cegid_incidencia i where i.company_id = p_company and (i.origen_clave = s.clave or i.gc_cobro_id = s.clave)
+                 and i.estado in ('mandando', 'mandada', 'facturada')) then
+      raise exception 'El cobro del % (% €) ya está en una factura con cliente: no se emite nada.', to_char(s.fecha, 'DD/MM'), public._conta_qbo_eur(s.cent) using errcode = '23514';
+    end if;
+  end loop;
+
+  v_aj := public._conta_cobro_ajustes(p_company);
+  v_705 := public._conta_cobro_cuenta(p_company, v_aj->>'cuenta_ingresos', 'Prestaciones de servicios', v_quien);
+  select id into v_tipo from public.tax_rate where is_system and code = 'iva_general' and rate = 21 limit 1;
+  if v_tipo is null then raise exception 'No encuentro el IVA general al 21 %%.' using errcode = '23514'; end if;
+  insert into public.company_account_link (account_id, company_id, company_account_id, entity, entity_id, role, source)
+  values (v_cuenta, p_company, public._conta_cobro_cuenta(p_company, v_aj->>'cuenta_iva', 'IVA repercutido 21 %', v_quien), 'tax_rate', v_tipo::text, 'repercutido', 'manual')
+  on conflict (company_id, entity, entity_id, role) do nothing;
+
+  -- Emitir, en el orden de los cobros: el IVA, dentro del importe cobrado (21 %).
+  for s in select * from public._conta_qbo_simplificadas(p_company, (p_mes || '-01')::date) q where q.invoice_id is null and q.abonado order by q.fecha, q.clave loop
+    v_base := round(s.cent / 1.21); v_iva := s.cent - v_base;
+    v_g := public.conta_venta_guardar(p_company, null, jsonb_build_object('cliente_id', v_party, 'fecha', v_hoy, 'serie', 'S'),
+      jsonb_build_array(jsonb_build_object('concepto', s.texto, 'cantidad', 1, 'precio', v_base / 100.0, 'descuento', 0, 'tipo_id', v_tipo, 'cuenta_id', v_705)), v_quien);
+    v_id := (v_g->>'id')::uuid;
+    -- Sin destinatario: la factura no lleva los datos de «Clientes varios» (solo su 430).
+    update public.customer_invoice set customer = '{}'::jsonb where id = v_id and status = 'borrador';
+    v_total := public._conta_cobro_cuota_exacta(v_id, jsonb_build_object('lineas', jsonb_build_array(jsonb_build_object('ivaCent', v_iva))), (v_g->>'total')::numeric);
+    if round(v_total * 100) <> s.cent then
+      raise exception 'La simplificada del cobro del % saldría por % € y se cobraron % €: no se emite nada.', to_char(s.fecha, 'DD/MM'),
+        public._conta_qbo_eur(round(v_total * 100)::bigint), public._conta_qbo_eur(s.cent) using errcode = '23514';
+    end if;
+    v_k := public.verifactu_comprobar(v_id);
+    if coalesce((v_k->>'va')::boolean, false) then
+      raise exception 'Esta empresa envía sus facturas a Verifactu: este paso no envía nada a Hacienda. No se emite nada.' using errcode = '23514';
+    end if;
+    v_e := public.conta_venta_emitir(v_id, v_quien);
+    if round((v_e->>'total')::numeric * 100) <> s.cent then
+      raise exception 'La simplificada del cobro del % ha salido por % €: no se emite nada.', to_char(s.fecha, 'DD/MM'), v_e->>'total' using errcode = '23514';
+    end if;
+    select number_text into v_numero from public.customer_invoice where id = v_id;
+    insert into public.conta_qbo_simplificada_emitida (company_id, account_id, clave, mes, invoice_id, cent, pdf_datos, emitida_por)
+    values (p_company, v_cuenta, s.clave, p_mes, v_id, s.cent, jsonb_build_object(
+      'simplificada', true,
+      'filas', jsonb_build_array(jsonb_build_object('tipo', 'linea', 'nombre', s.texto, 'mes', null, 'explicacion', null, 'cantidad', 1, 'precioCent', v_base, 'importeCent', v_base)),
+      'pago', jsonb_build_object('forma', case when s.via = 'Tarjeta' then 'Tarjeta' else 'Transferencia bancaria' end, 'detalle', null),
+      'pagado', jsonb_build_object('fecha', s.fecha, 'cent', s.cent)), v_quien);
+    v_hechas := v_hechas || jsonb_build_array(jsonb_build_object('clave', s.clave, 'factura', v_id, 'numero', v_numero, 'fecha', v_hoy, 'total_cent', s.cent));
+    v_cent := v_cent + s.cent;
+  end loop;
+  return jsonb_build_object('emitidas', v_hechas, 'n', jsonb_array_length(v_hechas),
+    'frase', format('Emitidas %s %s de %s: %s, %s €.', jsonb_array_length(v_hechas),
+      case when jsonb_array_length(v_hechas) = 1 then 'factura simplificada' else 'facturas simplificadas' end, p_mes,
+      case when jsonb_array_length(v_hechas) = 1 then 'la ' || (v_hechas->0->>'numero') else 'de la ' || (v_hechas->0->>'numero') || ' a la ' || (v_hechas->-1->>'numero') end,
+      public._conta_qbo_eur(v_cent)));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_qbo_simplificadas_emitir(p_company uuid, p_mes text, p_claves jsonb, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_qbo_simplificadas_emitir(p_company uuid, p_mes text, p_claves jsonb, p_quien_nombre text) IS 'R23n · Emite de una vez (todo o nada) las facturas simplificadas por emitir de un mes de QBO, en la serie S, sin destinatario: la lista pedida tiene que ser la que queda por emitir. Numeración sin huecos, con el cerrojo de la serie. A la 430 de «Clientes varios». No manda nada a nadie ni a Hacienda. Solo un administrador o un encargado.';
 
 
 --
@@ -74635,6 +75030,7 @@ declare
   v_tipo_libro text; v_nif text; v_esta jsonb; v_cierre boolean; v_formato text;
   v_falta text; v_trato text;
   v_sup numeric := 0; v_s record;
+  v_simpl boolean := false;
 begin
   select * into v_f from public.customer_invoice where id = p_id for update;
   if v_f.id is null or not public.belongs_to_account(v_f.account_id) then raise exception 'Esa factura no está.' using errcode = 'P0002'; end if;
@@ -74648,11 +75044,16 @@ begin
   if v_cierre and v_f.doc_type <> 'rectificativa' then
     raise exception 'Una factura resumen se emite al validar su cierre, en Ventas › Cierres del día.' using errcode = '23514';
   end if;
+  -- R23n · Una factura simplificada (F2): la de una serie de simplificadas de la empresa (invoice_series.doc_type
+  -- 'simplified'), que no sea la de un cierre del día. Sin destinatario: no pide NIF (RD 1619/2012, art. 7). Lleva su
+  -- cliente de Contactos solo para su 430 (en QBO, «Clientes varios»).
+  v_simpl := not v_cierre and v_f.doc_type = 'factura'
+             and exists (select 1 from public.invoice_series s where s.company_id = v_f.company_id and s.code = v_f.series_code and s.is_active and s.doc_type = 'simplified');
   v_nombre := v_f.customer->>'nombre';
   v_nif := v_f.customer->>'nif';
   if not v_cierre then
     if v_f.party_id is null then raise exception 'Falta el cliente: elige uno de Contactos o dalo de alta.' using errcode = '23514'; end if;
-    if coalesce(btrim(v_nif), '') = '' then
+    if coalesce(btrim(v_nif), '') = '' and not v_simpl then
       raise exception 'Falta el NIF de %: una factura lo lleva. Ponlo en su ficha de Contactos.', coalesce(v_nombre, 'el cliente') using errcode = '23514';
     end if;
   end if;
@@ -74669,6 +75070,10 @@ begin
     if not exists (select 1 from public.customer_invoice_line where invoice_id = p_id) then raise exception 'La factura no tiene líneas.' using errcode = '23514'; end if;
     v_c := public._conta_venta_cifras(p_id);
     if (v_c->>'total')::numeric <= 0 then raise exception 'El total de la factura es %: una factura va en positivo (para restar, «Corregir» la que toca).', v_c->>'total' using errcode = '23514'; end if;
+    -- R23n · Una simplificada no pasa de 3.000 € (art. 4.1 del RD 1619/2012, el tope más alto).
+    if v_simpl and (v_c->>'total')::numeric > 3000 then
+      raise exception 'Una factura simplificada no pasa de 3.000 €: esta es de % €. Hazla con su cliente.', v_c->>'total' using errcode = '23514';
+    end if;
   end if;
   -- R23d · Los suplidos de la factura (customer_invoice_suplido): sin IVA y fuera de la base; suman al total y a la 430, y
   -- cada uno va al haber de su 521. No pasan por el libro de IVA. Una rectificativa aún no los lleva.
@@ -74802,7 +75207,7 @@ begin
   if jsonb_array_length(v_lineas) > 0 then
     v_r := public._journal_entry_proponer(v_f.company_id,
       jsonb_build_object('series', 1, 'fecha', v_f.issue_date, 'source_type', 'customer_invoice', 'source_id', p_id,
-        'concepto', 'Factura ' || v_texto || ' · ' || coalesce(v_nombre, ''), 'party_id', v_f.party_id, 'documento', v_texto, 'fecha_documento', v_f.issue_date,
+        'concepto', case when v_simpl then 'Factura simplificada ' || v_texto else 'Factura ' || v_texto || ' · ' || coalesce(v_nombre, '') end, 'party_id', v_f.party_id, 'documento', v_texto, 'fecha_documento', v_f.issue_date,
         'confianza', 'seguro', 'porque', 'Factura de venta emitida en Sumied.'),
       v_lineas, null, v_quien, auth.uid());
     v_entry := (v_r->>'id')::uuid;
@@ -74810,10 +75215,14 @@ begin
     -- Lo que el libro no sabe de una factura de venta: el tipo, la que corrige,
     -- el recargo y la retención (la primera anotación lleva la retención entera).
     -- La rectificativa de una resumen (simplificadas) es R5.
-    v_tipo_libro := case when v_f.doc_type = 'rectificativa' then case when v_cierre then 'R5' else 'R4' end else 'F1' end;
+    -- R23n · La simplificada es F2, sin destinatario en el libro.
+    v_tipo_libro := case when v_f.doc_type = 'rectificativa' then case when v_cierre then 'R5' else 'R4' end when v_simpl then 'F2' else 'F1' end;
     update public.vat_book_entry v set invoice_type = v_tipo_libro,
            corrects_ref = case when v_f.doc_type = 'rectificativa' then v_orig.number_text end,
-           counterpart_name = coalesce(v_nombre, v.counterpart_name),
+           counterpart_name = case when v_simpl then null else coalesce(v_nombre, v.counterpart_name) end,
+           counterpart_tax_id = case when v_simpl then null else v.counterpart_tax_id end,
+           counterpart_id_type = case when v_simpl then null else v.counterpart_id_type end,
+           counterpart_country = case when v_simpl then null else v.counterpart_country end,
            surcharge_amount = (select nullif((t->>'rec')::numeric, 0) from jsonb_array_elements(v_c->'tipos') t
                                 where t->>'tipo_id' = (select jl.tax_rate_id::text from public.journal_line jl where jl.id = v.line_id)),
            updated_at = now()
@@ -126355,12 +126764,15 @@ CREATE TABLE public.conta_banco_decision (
     cuenta_id uuid,
     titular text,
     asiento_id uuid,
+    nota text,
     CONSTRAINT conta_banco_decision_check CHECK (((decision <> 'facturar'::text) OR ((concepto IS NOT NULL) AND (cliente IS NOT NULL)))),
     CONSTRAINT conta_banco_decision_clave_check CHECK ((clave ~ '^(mov:[0-9a-f-]{36}|tpv:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\|\d+\.\d{2})$'::text)),
     CONSTRAINT conta_banco_decision_cliente_check CHECK ((cliente > 0)),
     CONSTRAINT conta_banco_decision_concepto_check CHECK ((concepto ~ '^[0-9A-Z]{1,5}$'::text)),
-    CONSTRAINT conta_banco_decision_decision_check CHECK ((decision = ANY (ARRAY['paga_factura'::text, 'facturar'::text, 'no_es_cobro'::text, 'suplido_recibido'::text]))),
+    CONSTRAINT conta_banco_decision_decision_check CHECK ((decision = ANY (ARRAY['paga_factura'::text, 'facturar'::text, 'no_es_cobro'::text, 'suplido_recibido'::text, 'simplificada'::text]))),
     CONSTRAINT conta_banco_decision_factura_check CHECK ((factura ~ '^[0-9A-Z]{1,5}/\d{1,9}$'::text)),
+    CONSTRAINT conta_banco_decision_nota_check CHECK (((nota IS NULL) OR (length(nota) <= 300))),
+    CONSTRAINT conta_banco_decision_simplificada_check CHECK (((decision <> 'simplificada'::text) OR ((cliente IS NULL) AND (factura IS NULL) AND (texto IS NOT NULL) AND ((length(btrim(texto)) >= 1) AND (length(btrim(texto)) <= 250))))),
     CONSTRAINT conta_banco_decision_suplido_check CHECK (((decision = 'suplido_recibido'::text) = ((cuenta_id IS NOT NULL) AND (titular IS NOT NULL)))),
     CONSTRAINT conta_banco_decision_texto_check CHECK ((length(texto) <= 250)),
     CONSTRAINT conta_banco_decision_titular_check CHECK (((titular IS NULL) OR ((length(titular) >= 1) AND (length(titular) <= 120))))
@@ -126393,6 +126805,13 @@ COMMENT ON COLUMN public.conta_banco_decision.titular IS 'R23m · Un suplido rec
 --
 
 COMMENT ON COLUMN public.conta_banco_decision.asiento_id IS 'R23m · Un suplido recibido: su asiento propuesto (banco → 555).';
+
+
+--
+-- Name: COLUMN conta_banco_decision.nota; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_banco_decision.nota IS 'R23n · La nota interna de QBO sobre quién pagó (de una factura simplificada): no sale en la factura; sí en la lista de facturas para QBO.';
 
 
 --
@@ -130214,6 +130633,34 @@ COMMENT ON TABLE public.conta_factura_envio IS 'R23i · Cada envío de una factu
 
 
 --
+-- Name: conta_factura_pago_anterior; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_factura_pago_anterior (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    ejercicio integer NOT NULL,
+    factura text NOT NULL,
+    fecha date,
+    cent bigint NOT NULL,
+    nota text NOT NULL,
+    quien text,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_factura_pago_anterior_cent_check CHECK ((cent >= 0)),
+    CONSTRAINT conta_factura_pago_anterior_factura_check CHECK ((factura ~ '^[0-9A-Z]{1,5}/\d{1,9}$'::text)),
+    CONSTRAINT conta_factura_pago_anterior_nota_check CHECK (((length(btrim(nota)) >= 1) AND (length(btrim(nota)) <= 300)))
+);
+
+
+--
+-- Name: TABLE conta_factura_pago_anterior; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_factura_pago_anterior IS 'R23n · Lo pagado de una factura de Cegid antes de que Sumied tuviera el banco de la empresa, comprobado a mano (extracto del banco, ERP10), con su nota; 0 € con «sin pago anterior localizado». La lista de pagos a cuenta lo suma; sin nada aquí, no dice lo que le queda a una factura de antes.';
+
+
+--
 -- Name: conta_factura_pendiente; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -132288,6 +132735,33 @@ CREATE TABLE public.conta_qbo_relacion_guardada (
 --
 
 COMMENT ON TABLE public.conta_qbo_relacion_guardada IS 'R23f · La relación de cobros y facturas de un mes, guardada con su fecha (conta_qbo_relacion_guardar). No se cambia ni se borra.';
+
+
+--
+-- Name: conta_qbo_simplificada_emitida; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_qbo_simplificada_emitida (
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    clave text NOT NULL,
+    mes text NOT NULL,
+    invoice_id uuid NOT NULL,
+    cent bigint NOT NULL,
+    pdf_datos jsonb NOT NULL,
+    emitida_at timestamp with time zone DEFAULT now() NOT NULL,
+    emitida_por text,
+    CONSTRAINT conta_qbo_simplificada_emitida_cent_check CHECK ((cent > 0)),
+    CONSTRAINT conta_qbo_simplificada_emitida_clave_check CHECK ((clave ~ '^(mov|tpv):'::text)),
+    CONSTRAINT conta_qbo_simplificada_emitida_mes_check CHECK ((mes ~ '^\d{4}-(0[1-9]|1[0-2])$'::text))
+);
+
+
+--
+-- Name: TABLE conta_qbo_simplificada_emitida; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_qbo_simplificada_emitida IS 'R23n · La factura simplificada (serie S) de cada cobro del banco o con tarjeta de QBO, con lo que pinta su PDF (filas, forma de pago y cobro). Solo la escribe conta_qbo_simplificadas_emitir.';
 
 
 --
@@ -148614,6 +149088,14 @@ ALTER TABLE ONLY public.conta_factura_envio
 
 
 --
+-- Name: conta_factura_pago_anterior conta_factura_pago_anterior_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_pago_anterior
+    ADD CONSTRAINT conta_factura_pago_anterior_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_factura_pendiente conta_factura_pendiente_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -149347,6 +149829,22 @@ ALTER TABLE ONLY public.conta_qbo_emision
 
 ALTER TABLE ONLY public.conta_qbo_relacion_guardada
     ADD CONSTRAINT conta_qbo_relacion_guardada_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_qbo_simplificada_emitida conta_qbo_simplificada_emitida_invoice_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_qbo_simplificada_emitida
+    ADD CONSTRAINT conta_qbo_simplificada_emitida_invoice_id_key UNIQUE (invoice_id);
+
+
+--
+-- Name: conta_qbo_simplificada_emitida conta_qbo_simplificada_emitida_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_qbo_simplificada_emitida
+    ADD CONSTRAINT conta_qbo_simplificada_emitida_pkey PRIMARY KEY (company_id, clave);
 
 
 --
@@ -155189,6 +155687,13 @@ CREATE INDEX conta_factura_envio_factura_idx ON public.conta_factura_envio USING
 
 
 --
+-- Name: conta_factura_pago_anterior_factura; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_factura_pago_anterior_factura ON public.conta_factura_pago_anterior USING btree (company_id, ejercicio, factura);
+
+
+--
 -- Name: conta_factura_pendiente_empresa; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -160443,6 +160948,13 @@ CREATE TRIGGER company_tax_profile_misma_cuenta BEFORE INSERT OR UPDATE ON publi
 --
 
 CREATE TRIGGER company_tax_profile_tax_forms BEFORE INSERT OR UPDATE OF tax_forms ON public.company_tax_profile FOR EACH ROW EXECUTE FUNCTION public.conta_impuesto_desde_tax_forms();
+
+
+--
+-- Name: conta_banco_decision conta_banco_decision_simplificada_fija; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_banco_decision_simplificada_fija BEFORE DELETE OR UPDATE ON public.conta_banco_decision FOR EACH ROW EXECUTE FUNCTION public._conta_qbo_simplificada_fija();
 
 
 --
@@ -179596,6 +180108,19 @@ CREATE POLICY conta_factura_envio_leer ON public.conta_factura_envio FOR SELECT 
 
 
 --
+-- Name: conta_factura_pago_anterior; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_factura_pago_anterior ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_factura_pago_anterior conta_factura_pago_anterior_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_factura_pago_anterior_leer ON public.conta_factura_pago_anterior FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_factura_pendiente; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -180525,6 +181050,19 @@ ALTER TABLE public.conta_qbo_relacion_guardada ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_qbo_relacion_guardada_leer ON public.conta_qbo_relacion_guardada FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_qbo_simplificada_emitida; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_qbo_simplificada_emitida ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_qbo_simplificada_emitida conta_qbo_simplificada_emitida_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_qbo_simplificada_emitida_leer ON public.conta_qbo_simplificada_emitida FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -190354,6 +190892,14 @@ GRANT ALL ON FUNCTION public._conta_puerta_llegadas(p_x public.supplier_expected
 
 
 --
+-- Name: FUNCTION _conta_qbo_asiento_breve(p_company uuid, p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_asiento_breve(p_company uuid, p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_asiento_breve(p_company uuid, p_id uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_qbo_cambio_apuntar(p_company uuid, p_mes text, p_serie text, p_tipo text, p_de integer, p_a integer, p_claves text[], p_cent bigint, p_quien text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -190371,11 +190917,27 @@ GRANT ALL ON FUNCTION public._conta_qbo_clave_tpv(p_en timestamp with time zone,
 
 
 --
+-- Name: FUNCTION _conta_qbo_clientes_varios(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_clientes_varios(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_clientes_varios(p_company uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_qbo_cobrado_de(p_company uuid, p_mes text, p_serie text, p_cliente integer, p_cobros text[], p_seco boolean); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public._conta_qbo_cobrado_de(p_company uuid, p_mes text, p_serie text, p_cliente integer, p_cobros text[], p_seco boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_qbo_cobrado_de(p_company uuid, p_mes text, p_serie text, p_cliente integer, p_cobros text[], p_seco boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_cobro_de(p_company uuid, p_clave text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_cobro_de(p_company uuid, p_clave text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_cobro_de(p_company uuid, p_clave text) TO service_role;
 
 
 --
@@ -190489,6 +191051,22 @@ GRANT ALL ON FUNCTION public._conta_qbo_partir_linea(p_id uuid, p_cent_queda big
 
 REVOKE ALL ON FUNCTION public._conta_qbo_relacion_no_cambia() FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_qbo_relacion_no_cambia() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_simplificada_fija(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_simplificada_fija() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_simplificada_fija() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_simplificadas(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_simplificadas(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_simplificadas(p_company uuid, p_mes date) TO service_role;
 
 
 --
@@ -195944,6 +196522,33 @@ GRANT ALL ON FUNCTION public.conta_banco_decidir(p_company uuid, p_clave text, p
 
 
 --
+-- Name: FUNCTION conta_banco_simplificada(p_company uuid, p_clave text, p_texto text, p_nota text, p_concepto text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_banco_simplificada(p_company uuid, p_clave text, p_texto text, p_nota text, p_concepto text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_banco_simplificada(p_company uuid, p_clave text, p_texto text, p_nota text, p_concepto text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_banco_simplificada(p_company uuid, p_clave text, p_texto text, p_nota text, p_concepto text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_banco_simplificada_deshacer(p_company uuid, p_clave text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_banco_simplificada_deshacer(p_company uuid, p_clave text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_banco_simplificada_deshacer(p_company uuid, p_clave text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_banco_simplificada_deshacer(p_company uuid, p_clave text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_banco_simplificada_nota(p_company uuid, p_clave text, p_nota text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_banco_simplificada_nota(p_company uuid, p_clave text, p_nota text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_banco_simplificada_nota(p_company uuid, p_clave text, p_nota text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_banco_simplificada_nota(p_company uuid, p_clave text, p_nota text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_banco_suplido_recibido(p_company uuid, p_clave text, p_titular text, p_cuenta uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -200977,6 +201582,24 @@ GRANT ALL ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes da
 REVOKE ALL ON FUNCTION public.conta_qbo_relacion_guardar(p_company uuid, p_mes date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_qbo_relacion_guardar(p_company uuid, p_mes date) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_qbo_relacion_guardar(p_company uuid, p_mes date) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_qbo_simplificadas_del_mes(p_company uuid, p_mes text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_qbo_simplificadas_del_mes(p_company uuid, p_mes text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_qbo_simplificadas_del_mes(p_company uuid, p_mes text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_qbo_simplificadas_del_mes(p_company uuid, p_mes text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_qbo_simplificadas_emitir(p_company uuid, p_mes text, p_claves jsonb, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_qbo_simplificadas_emitir(p_company uuid, p_mes text, p_claves jsonb, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_qbo_simplificadas_emitir(p_company uuid, p_mes text, p_claves jsonb, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_qbo_simplificadas_emitir(p_company uuid, p_mes text, p_claves jsonb, p_quien_nombre text) TO service_role;
 
 
 --
@@ -211999,6 +212622,14 @@ GRANT SELECT ON TABLE public.conta_factura_envio TO authenticated;
 
 
 --
+-- Name: TABLE conta_factura_pago_anterior; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_factura_pago_anterior TO authenticated;
+GRANT ALL ON TABLE public.conta_factura_pago_anterior TO service_role;
+
+
+--
 -- Name: TABLE conta_factura_pendiente; Type: ACL; Schema: public; Owner: -
 --
 
@@ -212674,6 +213305,14 @@ GRANT ALL ON TABLE public.conta_qbo_cambio_cliente TO service_role;
 
 GRANT ALL ON TABLE public.conta_qbo_relacion_guardada TO authenticated;
 GRANT ALL ON TABLE public.conta_qbo_relacion_guardada TO service_role;
+
+
+--
+-- Name: TABLE conta_qbo_simplificada_emitida; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_qbo_simplificada_emitida TO authenticated;
+GRANT ALL ON TABLE public.conta_qbo_simplificada_emitida TO service_role;
 
 
 --
