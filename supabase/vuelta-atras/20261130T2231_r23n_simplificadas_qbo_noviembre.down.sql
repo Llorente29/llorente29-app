@@ -24,6 +24,20 @@ begin
    where company_id = v_e and clave = any (v_claves) and resuelto_por = v_quien;
   delete from public.invoice_series where company_id = v_e and code = 'S';
   delete from public.conta_factura_pago_anterior where company_id = v_e and quien = v_quien and factura in ('1/2515', '1/2275');
+  -- La ficha d179c3c9: sin código y sin NIF otra vez (como el 30/11), fuera su atado y su pendiente vivo. Si alguien la cambió
+  -- después (otro código, o ya hay líneas mandadas de su recibo), PARA.
+  if exists (select 1 from public.conta_cobro_cliente where company_id = v_e and party_id = 'd179c3c9-98c7-4842-85b3-bb30772cab02' and codigo_cliente is distinct from 1001) then
+    raise exception 'R23n · 2231 vuelta atrás: la ficha d179c3c9 ya no tiene el 1001 como lo dejó la 2231: no se pisa.';
+  end if;
+  if exists (select 1 from public.conta_cegid_incidencia where company_id = v_e and cliente = 1001 and mes = '2026-11' and estado in ('mandando', 'mandada', 'facturada')) then
+    raise exception 'R23n · 2231 vuelta atrás: el recibo de noviembre del 1001 ya está mandado a Cegid: primero, deshacerlo.';
+  end if;
+  update public.conta_cobro_cliente set codigo_cliente = null, updated_at = timestamptz '2026-11-30 00:00:00+00', updated_by_name = 'GoCardless'
+   where company_id = v_e and party_id = 'd179c3c9-98c7-4842-85b3-bb30772cab02';
+  delete from public.conta_cegid_atado where company_id = v_e and party_id = 'd179c3c9-98c7-4842-85b3-bb30772cab02' and codigo = 1001 and quien = v_quien;
+  update public.party set tax_id = null where id = 'd179c3c9-98c7-4842-85b3-bb30772cab02';
+  update public.conta_factura_pendiente set resuelto_por = null, resuelto_por_id = null, resuelto_at = null, resuelto_mes = null
+   where company_id = v_e and clave = 'ficha:nif:d179c3c9-98c7-4842-85b3-bb30772cab02' and resuelto_por = v_quien;
   update public.conta_banco_decision d
      set decision = d.antes->>'decision', concepto = d.antes->>'concepto', cliente = (d.antes->>'cliente')::int, texto = d.antes->>'texto', factura = d.antes->>'factura',
          quien = d.antes->>'quien', at = (d.antes->>'at')::timestamptz, cuenta_id = null, titular = null, asiento_id = null, nota = null,

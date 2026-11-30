@@ -22,6 +22,10 @@
 --           de DiezBank, «apertura SL»); con los 351,61 del 25/11, le queda 0.
 --         1/2275 (121,00 €, del 04/09, cliente 645): sin pago anterior localizado (banco de junio a octubre y GoCardless): con
 --           los 100,00 del 01/11, le quedan 21,00.
+--   6 · La ficha d179c3c9 (un recibo de GoCardless de 12,10 €, «GESTION LABORAL», del 04/11, en Pendientes porque su ficha
+--       no tiene NIF) es el cliente 1001 de Cegid (mismo nombre; su recibo de octubre ya se facturó en la 1/2721): la ficha
+--       toma el NIF del 1001 (de conta_cegid_cliente, por código: no va en este fichero) y se ata al 1001 (_conta_cegid_atar).
+--       Su recibo de noviembre se factura como los demás («Mandar a Cegid») y el pendiente sale, resuelto en noviembre.
 -- Las notas no llevan nombres de personas (T11): QBO los añade en «Emitir las facturas › Facturas simplificadas › Nota».
 -- Guarda, antes de escribir nada: cada cobro, su importe, su abono, sin decisión, sin línea mandada y en Pendientes; la serie
 -- S sin crear; una sola 430 «Clientes varios» con su cliente; y la decisión del 27/11 del suplido de 1.000,00, con su
@@ -36,6 +40,8 @@ declare
   v_acc   constant uuid := 'f4e8032d-510a-4e57-914c-4b67732d8655';
   v_quien constant text := 'QBO vía Julio (30/11, R23n)';
   v_tpv   constant text := 'tpv:2026-11-05T08:37:18Z|1000.00';
+  v_ficha constant uuid := 'd179c3c9-98c7-4842-85b3-bb30772cab02';
+  v_nif text;
   r record; v_c record; v_n int; v_corr jsonb; v_cta uuid; v_asiento uuid;
 begin
   if not exists (select 1 from public.company where id = v_e and account_id = v_acc) then
@@ -94,6 +100,27 @@ begin
     end if;
   end loop;
 
+  -- La guarda de la ficha d179c3c9: sin NIF y sin código, como el 30/11; el 1001 de Cegid con NIF y el mismo nombre; nadie con
+  -- ese NIF ni con ese código; su pendiente vivo.
+  select upper(regexp_replace(coalesce(c.nif, ''), '[^0-9A-Za-z]', '', 'g')) into v_nif from public.conta_cegid_cliente c where c.company_id = v_e and c.codigo = 1001;
+  if coalesce(v_nif, '') = '' then raise exception 'R23n · 2231: el cliente 1001 de Cegid no tiene NIF: PARA.'; end if;
+  if not exists (select 1 from public.party p join public.conta_cegid_cliente c on c.company_id = v_e and c.codigo = 1001
+                  where p.id = v_ficha and p.account_id = v_acc and p.archived_at is null and p.tax_id is null
+                    and public.compras_nombre_norm(p.name) = public.compras_nombre_norm(c.nombre_fiscal)) then
+    raise exception 'R23n · 2231: la ficha d179c3c9 ya no está sin NIF o no se llama como el 1001 de Cegid: PARA.';
+  end if;
+  if not exists (select 1 from public.conta_cobro_cliente where company_id = v_e and party_id = v_ficha and codigo_cliente is null
+                   and updated_by_name = 'GoCardless' and updated_at = timestamptz '2026-11-30 00:00:00+00') then
+    raise exception 'R23n · 2231: la ficha d179c3c9 ya no está en Sumied como se midió el 30/11 (sin código): PARA.';
+  end if;
+  if exists (select 1 from public.conta_cobro_cliente where company_id = v_e and codigo_cliente = 1001)
+     or exists (select 1 from public.party where account_id = v_acc and upper(regexp_replace(coalesce(tax_id, ''), '[^0-9A-Za-z]', '', 'g')) = v_nif) then
+    raise exception 'R23n · 2231: el código 1001 o su NIF ya son de otra ficha: PARA.';
+  end if;
+  if not exists (select 1 from public.conta_factura_pendiente where company_id = v_e and clave = 'ficha:nif:' || v_ficha and deshecho_at is null and resuelto_at is null) then
+    raise exception 'R23n · 2231: la ficha d179c3c9 ya no está en Pendientes: PARA.';
+  end if;
+
   -- 1 · La serie S.
   insert into public.invoice_series (account_id, company_id, code, name, doc_type, digits, reset_yearly, starts_at, is_default, is_active, formato)
   values (v_acc, v_e, 'S', 'Facturas simplificadas', 'simplified', 6, true, 1, false, true, '{año}/{serie}/{número}');
@@ -121,6 +148,12 @@ begin
   insert into public.conta_factura_pago_anterior (company_id, account_id, ejercicio, factura, fecha, cent, nota, quien) values
     (v_e, v_acc, 2026, '1/2515', date '2026-08-28', 100000, 'Ingreso en cajero del 28/08/2026 en la 57200000 (extracto de DiezBank, «apertura SL»). Comprobado por QBO el 30/11.', v_quien),
     (v_e, v_acc, 2026, '1/2275', null, 0, 'Sin pago anterior localizado (banco de junio a octubre y GoCardless, revisados el 30/11).', v_quien);
+
+  -- 6 · La ficha d179c3c9: el NIF del 1001 y atada al 1001; su pendiente, resuelto en noviembre.
+  update public.party set tax_id = v_nif where id = v_ficha and tax_id is null;
+  perform public._conta_cegid_atar(v_e, v_ficha, 1001, 'a_mano', v_quien);
+  update public.conta_factura_pendiente set resuelto_por = v_quien, resuelto_at = now(), resuelto_mes = date '2026-11-01'
+   where company_id = v_e and clave = 'ficha:nif:' || v_ficha and deshecho_at is null and resuelto_at is null;
 
   -- 3 · Fuera de Pendientes, resueltos en noviembre.
   update public.conta_factura_pendiente set resuelto_por = v_quien, resuelto_at = now(), resuelto_mes = date '2026-11-01'

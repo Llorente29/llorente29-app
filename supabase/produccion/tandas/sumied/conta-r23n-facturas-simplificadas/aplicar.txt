@@ -10,8 +10,9 @@
 #   2231  Datos (autorizo): la serie S; 140,00 € (10/11), 86,00 € (23/11), 60,00 € (09/11, tarjeta) y 96,80 € (16/11, tarjeta)
 #         en una simplificada cada uno, con su texto y su nota (sin nombres); 4 fuera de Pendientes; la decisión del suplido de
 #         1.000,00 € del 05/11, «suplido_recibido» a la 55500024 como su corrección (la del 27/11, en «antes»); lo pagado antes
-#         de la 1/2515 (1.000,00 el 28/08) y de la 1/2275 (sin pago anterior localizado). Con su guarda: si algo no es como se
-#         midió el 30/11, PARA.
+#         de la 1/2515 (1.000,00 el 28/08) y de la 1/2275 (sin pago anterior localizado); la ficha d179c3c9 (12,10 € de
+#         GoCardless del 04/11, sin NIF) con el NIF del 1001 de Cegid y atada a él, fuera de Pendientes. Con su guarda: si algo
+#         no es como se midió el 30/11, PARA.
 #
 # No manda a Cegid ni EMITE (las simplificadas las emite una persona, con su confirmación). La relación del mes sigue
 # cuadrando. Nada en el camino del pedido. El real lo lanza Julio.

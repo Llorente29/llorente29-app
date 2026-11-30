@@ -8,7 +8,9 @@
 -- authenticated»).
 --   1. Sin la empresa de QBO, la 2231 no hace nada.
 --   2. La guarda: con la serie S ya creada, PARA sin tocar nada.
---   3. La 2231: la serie S, 4 decisiones «simplificada» con su texto y su nota, y 4 fuera de Pendientes.
+--   3. La 2231: la serie S, 4 decisiones «simplificada» con su texto y su nota, y 4 fuera de Pendientes; la decisión del
+--      suplido de 1.000,00 como su corrección; lo pagado antes de la 1/2515 y la 1/2275; la ficha d179c3c9 con el NIF del 1001
+--      de Cegid y atada a él.
 --   4. La relación (como a1): los 4 cobros en una factura nueva (serie S, por emitir); la lista de facturas con las 4
 --      simplificadas, cada una con su cobro (día, vía e importe) y su nota; cuadra.
 --   5. «Factura simplificada» como a1: un pago con tarjeta sin abono, PARA; uno de más de 400 €, PARA; uno bueno, sí, y
@@ -69,6 +71,13 @@ begin
   values (v_acc, v_e, v_430, 'customer', v_p::text, 'principal', 'manual');
   insert into _r23n values ('varios', v_p::text);
   insert into public.party (account_id, name, tax_id) values (v_acc, 'Cliente sin NIF de prueba R23n', null);
+  -- La ficha d179c3c9, sin NIF ni código (como el 30/11), y el 1001 de Cegid con su NIF y el mismo nombre (inventados).
+  insert into public.party (id, account_id, name, tax_id) values ('d179c3c9-98c7-4842-85b3-bb30772cab02', v_acc, 'Persona Inventada De Prueba', null);
+  insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente, updated_at, updated_by_name)
+  values (v_e, 'd179c3c9-98c7-4842-85b3-bb30772cab02', v_acc, null, timestamptz '2026-11-30 00:00:00+00', 'GoCardless');
+  insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif) values (v_e, v_acc, 1001, 'PERSONA INVENTADA DE PRUEBA', 'X-0000001-A');
+  insert into public.conta_factura_pendiente (account_id, company_id, clave, tipo, mes, importe, motivo, dejado_por, dejado_at)
+  values (v_acc, v_e, 'ficha:nif:d179c3c9-98c7-4842-85b3-bb30772cab02', 'sin_datos', '2026-11-01', 12.10, 'Prueba R23n: su ficha no tiene NIF.', 'Prueba', timestamptz '2026-11-27 22:59:00+00');
   insert into public.bank_statement (account_id, company_id, treasury_account_id, source, format, period_from, period_to, movements_count, new_count, repeated_count, continuity, unchecked_reason)
   values (v_acc, v_e, v_ta, 'fichero', 'csv', '2026-11-01', '2026-11-30', 5, 5, 0, 'sin_saldo', 'Prueba R23n') returning id into v_st;
   -- Del banco: 140,00 (10/11), 86,00 (23/11) y uno de 500,00 (para el tope de 400 €) y otro de 50,00, todos en Pendientes.
@@ -143,7 +152,10 @@ create function pg_temp.huella() returns text language sql as $$
     (select string_agg(to_jsonb(d)::text, '|' order by d.clave) from public.conta_banco_decision d where d.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
     (select string_agg((to_jsonb(s) - 'id' - 'created_at')::text, '|' order by s.code) from public.invoice_series s where s.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
     (select count(*)::text from public.customer_invoice i where i.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
-    (select string_agg(to_jsonb(x)::text, '|' order by x.factura) from public.conta_factura_pago_anterior x where x.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4')))
+    (select string_agg(to_jsonb(x)::text, '|' order by x.factura) from public.conta_factura_pago_anterior x where x.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
+    (select coalesce(p.tax_id, '-') from public.party p where p.id = 'd179c3c9-98c7-4842-85b3-bb30772cab02'),
+    (select to_jsonb(c)::text from public.conta_cobro_cliente c where c.party_id = 'd179c3c9-98c7-4842-85b3-bb30772cab02'),
+    (select count(*)::text from public.conta_cegid_atado a where a.party_id = 'd179c3c9-98c7-4842-85b3-bb30772cab02')))
 $$;
 insert into _r23n select 'huella0', pg_temp.huella();
 
@@ -175,15 +187,19 @@ begin
     raise exception 'PRUEBA R23n · 3: no hay 4 decisiones «simplificada» con texto y nota.'; end if;
   if not exists (select 1 from public.invoice_series where company_id = v_e and code = 'S' and doc_type = 'simplified' and is_active and starts_at = 1 and formato = '{año}/{serie}/{número}') then
     raise exception 'PRUEBA R23n · 3: la serie S no está como se espera.'; end if;
-  if (select count(*) from public.conta_factura_pendiente where company_id = v_e and resuelto_por = 'QBO vía Julio (30/11, R23n)' and resuelto_mes = '2026-11-01') <> 4 then
-    raise exception 'PRUEBA R23n · 3: no salen 4 de Pendientes.'; end if;
+  if (select count(*) from public.conta_factura_pendiente where company_id = v_e and resuelto_por = 'QBO vía Julio (30/11, R23n)' and resuelto_mes = '2026-11-01') <> 5 then
+    raise exception 'PRUEBA R23n · 3: no salen 5 de Pendientes (las 4 simplificadas y la ficha d179c3c9).'; end if;
+  if (select tax_id from public.party where id = 'd179c3c9-98c7-4842-85b3-bb30772cab02') is distinct from 'X0000001A'
+     or (select codigo_cliente from public.conta_cobro_cliente where company_id = v_e and party_id = 'd179c3c9-98c7-4842-85b3-bb30772cab02') is distinct from 1001
+     or not exists (select 1 from public.conta_cegid_atado where company_id = v_e and party_id = 'd179c3c9-98c7-4842-85b3-bb30772cab02' and codigo = 1001) then
+    raise exception 'PRUEBA R23n · 3: la ficha d179c3c9 no tiene el NIF del 1001 o no está atada al 1001.'; end if;
   if exists (select 1 from public.conta_banco_decision where company_id = v_e and clave = 'tpv:2026-11-25T16:06:06Z|96.80') then raise exception 'PRUEBA R23n · 3: el de 96,80 sin abonar tiene decisión.'; end if;
   if not exists (select 1 from public.conta_banco_decision d join public.company_account a on a.id = d.cuenta_id
                   where d.company_id = v_e and d.clave = 'tpv:2026-11-05T08:37:18Z|1000.00' and d.decision = 'suplido_recibido' and a.code = '55500024'
                     and d.titular = 'Enosis Team Work SL' and d.asiento_id is not null and d.antes->>'decision' = 'facturar' and (d.antes->>'cliente')::int = 1266) then
     raise exception 'PRUEBA R23n · 3: la decisión del suplido de 1.000,00 no es la de su corrección.'; end if;
   raise notice 'PRUEBA R23n · 3: la decisión del suplido de 1.000,00 ya es «suplido_recibido» a la 55500024 (la del 27/11, en «antes»). OK';
-  raise notice 'PRUEBA R23n · 3: la serie S, 4 decisiones «simplificada» con su texto y su nota, y 4 fuera de Pendientes; el de 96,80 sin abonar, no. OK';
+  raise notice 'PRUEBA R23n · 3: la serie S, 4 decisiones «simplificada» con su texto y su nota, 4 fuera de Pendientes y la ficha d179c3c9 atada al 1001 con su NIF (fuera de Pendientes); el de 96,80 sin abonar, no. OK';
 end $$;
 insert into _r23n select 'huella3', pg_temp.huella();
 

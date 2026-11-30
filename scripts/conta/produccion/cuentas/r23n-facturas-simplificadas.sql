@@ -8,7 +8,7 @@
 --   2. Las líneas mandadas de noviembre (vivas): no cambian.
 --   3. Las decisiones de los 4 cobros de las simplificadas y la del suplido de 1.000,00 €; la serie S; los 4 pendientes; lo
 --      pagado antes de la 1/2515 y la 1/2275; las simplificadas emitidas y las facturas de la serie S: filas enteras (para que
---      la vuelta atrás deje EXACTAMENTE lo de antes).
+--      la vuelta atrás deje EXACTAMENTE lo de antes); y la ficha d179c3c9 (con NIF o no, su código, su atado y su pendiente).
 -- Los «claims» se ponen solo para la medida 1 y se quitan al final: lo que venga después corre como antes.
 select clave, valor from (select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub',
   (select user_id::text from public.user_profiles where account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655' and active and role = 'admin' order by created_at limit 1))::text, false) as x) p,
@@ -70,4 +70,12 @@ select clave, valor from (
   -- quieta: solo las escribe «Emitir», que nadie pulsa en el ensayo
   select 9, 'Facturas de la serie S de QBO · cuántas',
     (select count(*)::text from public.customer_invoice i where i.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and i.series_code = 'S')
+  union all
+  -- quieta: la ficha, su código y su atado solo los cambian la ficha del cliente y «Atar», que nadie toca en el ensayo, y la tanda
+  select 10, 'Ficha d179c3c9 · con NIF · su fila de cobro (entera) · atados · su pendiente (entero)',
+    md5(concat_ws('|',
+      (select (p.tax_id is not null)::text from public.party p where p.id = 'd179c3c9-98c7-4842-85b3-bb30772cab02'),
+      (select to_jsonb(c)::text from public.conta_cobro_cliente c where c.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and c.party_id = 'd179c3c9-98c7-4842-85b3-bb30772cab02'),
+      (select count(*)::text from public.conta_cegid_atado a where a.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and a.party_id = 'd179c3c9-98c7-4842-85b3-bb30772cab02'),
+      (select to_jsonb(x)::text from public.conta_factura_pendiente x where x.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and x.clave = 'ficha:nif:d179c3c9-98c7-4842-85b3-bb30772cab02')))
 ) q order by o;
