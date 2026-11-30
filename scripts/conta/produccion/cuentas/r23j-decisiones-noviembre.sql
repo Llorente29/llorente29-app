@@ -2,7 +2,7 @@
 --
 -- R23j · Las decisiones de QBO del 30/11 (1910) · LO QUE CUENTA LA TANDA, antes, con la tanda (en el ensayo) y después.
 -- SOLO LEE. Solo ids, códigos y números (T11).
---   1. La relación de cobros y facturas de noviembre de QBO (conta_qbo_relacion_del_mes, leída como el administrador de
+--   1. La relación de cobros y facturas de noviembre de QBO (sin la empresa de QBO, en staging, «sin la empresa de QBO») (conta_qbo_relacion_del_mes, leída como el administrador de
 --      QBO, como g04-indices.sql): lo cobrado, la diferencia, si cuadra y las facturas (número, total y cliente:total).
 --      La 1910 no toca líneas, cobros ni facturas: tiene que salir igual con la tanda y después.
 --   2. Las líneas mandadas de noviembre (vivas): cuántas, cuánto y su cliente. No cambian.
@@ -17,15 +17,17 @@ select clave, valor from (
   -- quieta: lo cobrado de noviembre solo crece con una lectura de GoCardless o del banco, que no cambia el ensayo (minutos) y
   -- se mira antes y después de la vuelta atrás en el mismo run; la 1910 no toca cobros, líneas ni facturas
   select 1 o, 'Relación de noviembre · cobrado · diferencia · cuadra (céntimos)' clave,
+    case when exists (select 1 from public.company c where c.id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and public.belongs_to_account(c.account_id)) then
     (select (r->>'cobrado_cent') || ' · ' || (r->>'diferencia_cent') || ' · ' || (r->>'cuadra')
-       from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x) valor
+       from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x) else 'sin la empresa de QBO' end valor
   union all
   -- quieta: como la 1
   select 2, 'Relación de noviembre · facturas · total · huella cliente:total',
+    case when exists (select 1 from public.company c where c.id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and public.belongs_to_account(c.account_id)) then
     (select jsonb_array_length(r->'facturas') || ' · ' || (r->>'total_facturas') || ' · ' ||
             coalesce(md5((select string_agg(coalesce(f->>'cliente', '-') || ':' || (f->>'total_cent') || ':' || coalesce(f->>'estado', '-'), '|' order by f->>'cliente', f->>'total_cent', f->>'estado')
                            from jsonb_array_elements(r->'facturas') f)), '-')
-       from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x)
+       from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x) else 'sin la empresa de QBO' end
 ) q order by o;
 select 'Claims al acabar' clave, coalesce(nullif(set_config('request.jwt.claims', '', false), ''), 'quitados') valor;
 select clave, valor from (
@@ -43,21 +45,21 @@ select clave, valor from (
   union all
   -- quieta: el casado solo lo cambia la lectura de GoCardless de la noche (03:00) o una persona en la ficha
   select 5, 'Clientes de GoCardless · a qué código · por quién',
-    (select string_agg(g.gc_id || '=' || coalesce((select c.codigo_cliente::text from public.conta_cobro_cliente c where c.company_id = g.company_id and c.party_id = g.party_id), '-')
-                       || '/' || coalesce(g.casado_por, '-'), ' ' order by g.gc_id)
+    (select coalesce(string_agg(g.gc_id || '=' || coalesce((select c.codigo_cliente::text from public.conta_cobro_cliente c where c.company_id = g.company_id and c.party_id = g.party_id), '-')
+                       || '/' || coalesce(g.casado_por, '-'), ' ' order by g.gc_id), 'ninguno')
        from public.conta_gc_cliente g
       where g.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'
         and g.gc_id in ('CU01KK31D04CM3', 'CU01KJX7F3K6Z3', 'CU01KVQ6HBY1T8', 'CU01M47QWWDSM1JK2S0BM7MQRJWC', 'CU004F1PF0VZ50'))
   union all
   -- quieta: como la 5
   select 6, 'Filas enteras · conta_gc_cliente (los 5)',
-    (select md5(string_agg(to_jsonb(g)::text, '|' order by g.gc_id)) from public.conta_gc_cliente g
+    (select coalesce(md5(string_agg(to_jsonb(g)::text, '|' order by g.gc_id)), '-') from public.conta_gc_cliente g
       where g.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'
         and g.gc_id in ('CU01KK31D04CM3', 'CU01KJX7F3K6Z3', 'CU01KVQ6HBY1T8', 'CU01M47QWWDSM1JK2S0BM7MQRJWC', 'CU004F1PF0VZ50'))
   union all
   -- quieta: como la 5
   select 7, 'Filas enteras · conta_gc_enlace (los 5)',
-    (select count(*) || ' · ' || md5(string_agg(to_jsonb(e)::text, '|' order by e.gc_cliente_id)) from public.conta_gc_enlace e
+    (select count(*) || ' · ' || coalesce(md5(string_agg(to_jsonb(e)::text, '|' order by e.gc_cliente_id)), '-') from public.conta_gc_enlace e
       where e.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'
         and e.gc_cliente_id in ('CU01KK31D04CM3', 'CU01KJX7F3K6Z3', 'CU01KVQ6HBY1T8', 'CU01M47QWWDSM1JK2S0BM7MQRJWC', 'CU004F1PF0VZ50'))
   union all
