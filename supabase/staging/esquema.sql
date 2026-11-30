@@ -11457,6 +11457,48 @@ $$;
 
 
 --
+-- Name: _conta_qbo_cambio_apuntar(uuid, text, text, text, integer, integer, text[], bigint, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_cambio_apuntar(p_company uuid, p_mes text, p_serie text, p_tipo text, p_de integer, p_a integer, p_claves text[], p_cent bigint, p_quien text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_cuenta uuid; v_mes date; v_corr int := 0; v_sup int := 0; v_rev int; v_vb int;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null then raise exception 'Esa empresa no existe.' using errcode = 'P0002'; end if;
+  if p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
+  if p_tipo not in ('cambiar', 'repartir') or p_de = p_a or coalesce(array_length(p_claves, 1), 0) = 0 then raise exception 'Falta qué se cambia.' using errcode = '22023'; end if;
+  v_mes := (p_mes || '-01')::date;
+  if p_tipo = 'cambiar' then
+    -- Las correcciones y los suplidos de esas líneas, con ellas.
+    update public.conta_factura_correccion set cliente = p_a where company_id = p_company and mes = v_mes and serie = p_serie and cliente = p_de and clave = any (p_claves);
+    get diagnostics v_corr = row_count;
+    update public.conta_factura_suplido set cliente = p_a where company_id = p_company and mes = v_mes and serie = p_serie and cliente = p_de and clave = any (p_claves);
+    get diagnostics v_sup = row_count;
+  end if;
+  -- Lo revisado de las dos facturas y el visto bueno de QBO de la serie ya no valen: hay que volver a mirarlas.
+  update public.conta_factura_revision set sustituido_at = now(), sustituido_por = coalesce(p_quien, 'Sumied')
+   where company_id = p_company and mes = v_mes and serie = p_serie and cliente in (p_de, p_a) and sustituido_at is null;
+  get diagnostics v_rev = row_count;
+  update public.conta_factura_visto_bueno set sustituido_at = now(), sustituido_por = coalesce(p_quien, 'Sumied')
+   where company_id = p_company and mes = v_mes and serie = p_serie and sustituido_at is null;
+  get diagnostics v_vb = row_count;
+  insert into public.conta_qbo_cambio_cliente (account_id, company_id, mes, serie, tipo, de, a, claves, cent, quien)
+  values (v_cuenta, p_company, p_mes, p_serie, p_tipo, p_de, p_a, p_claves, p_cent, p_quien);
+  return jsonb_build_object('correcciones', v_corr, 'suplidos', v_sup, 'revisiones', v_rev, 'visto_bueno', v_vb);
+end $_$;
+
+
+--
+-- Name: FUNCTION _conta_qbo_cambio_apuntar(p_company uuid, p_mes text, p_serie text, p_tipo text, p_de integer, p_a integer, p_claves text[], p_cent bigint, p_quien text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_qbo_cambio_apuntar(p_company uuid, p_mes text, p_serie text, p_tipo text, p_de integer, p_a integer, p_claves text[], p_cent bigint, p_quien text) IS 'R23k · Interna (conta-cegid-mandar, cambiar.ts): al acabar «Cambiar el cliente» o «Repartir», mueve las correcciones y los suplidos de esas líneas al cliente nuevo, deja sin valor la revisión de las dos facturas y el visto bueno de QBO de la serie, y lo apunta.';
+
+
+--
 -- Name: _conta_qbo_clave_tpv(timestamp with time zone, numeric); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -11723,6 +11765,54 @@ begin
   end if;
   return v_cont + 1;
 end $$;
+
+
+--
+-- Name: _conta_qbo_partir_linea(uuid, bigint, bigint, integer, bigint, bigint, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_partir_linea(p_id uuid, p_cent_queda bigint, p_base_queda bigint, p_a integer, p_cent_otra bigint, p_base_otra bigint, p_quien text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_l public.conta_cegid_incidencia; v_id uuid; v_mes date;
+begin
+  select * into v_l from public.conta_cegid_incidencia where id = p_id for update;
+  if v_l.id is null or v_l.estado <> 'mandada' then raise exception 'Esa línea no está mandada: no se reparte.' using errcode = 'P0002'; end if;
+  if v_l.gc_cobro_id like '%:reparto' then raise exception 'Esa línea ya es la parte de otro cobro: no se reparte otra vez.' using errcode = '23514'; end if;
+  if coalesce(p_a, 0) <= 0 or p_a = v_l.cliente then raise exception 'Falta el otro cliente.' using errcode = '22023'; end if;
+  if exists (select 1 from public.conta_cegid_incidencia where company_id = v_l.company_id and gc_cobro_id = v_l.gc_cobro_id || ':reparto' and estado in ('mandando', 'mandada', 'facturada')) then
+    raise exception 'Este cobro ya está repartido.' using errcode = '23505';
+  end if;
+  if p_cent_queda <= 0 or p_cent_otra <= 0 or p_base_queda <= 0 or p_base_otra <= 0
+     or p_cent_queda + p_cent_otra <> round(v_l.total * 100) or p_base_queda + p_base_otra <> round(v_l.base * 100)
+     or p_base_queda + round(p_base_queda * 0.21) <> p_cent_queda or p_base_otra + round(p_base_otra * 0.21) <> p_cent_otra then
+    raise exception 'Las dos partes no suman lo cobrado y la base de la línea al céntimo con el IVA al 21 %%: no se reparte.' using errcode = '23514';
+  end if;
+  v_mes := (v_l.mes || '-01')::date;
+  if exists (select 1 from public.conta_factura_correccion where company_id = v_l.company_id and mes = v_mes and clave = v_l.gc_cobro_id and deshecho_at is null)
+     or exists (select 1 from public.conta_factura_suplido where company_id = v_l.company_id and mes = v_mes and clave = v_l.gc_cobro_id and deshecho_at is null) then
+    raise exception 'Esta línea tiene una corrección o un suplido: deshazlo antes de repartir.' using errcode = '23514';
+  end if;
+  update public.conta_cegid_incidencia set base = p_base_queda / 100.0, total = p_cent_queda / 100.0 where id = v_l.id;
+  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado, mandada_por, mandada_at,
+                                             movement_id, origen_clave, parte, retirada_at, retirada_por)
+  values (v_l.company_id, v_l.account_id, v_l.gc_cobro_id || ':reparto', v_l.mes, p_a, v_l.concepto, v_l.serie, v_l.texto, p_base_otra / 100.0, p_cent_otra / 100.0,
+          case when v_l.retirada_at is null then 'mandando' else 'mandada' end, p_quien, now(), v_l.movement_id, v_l.origen_clave, v_l.parte, v_l.retirada_at, v_l.retirada_por)
+  returning id into v_id;
+  -- Ya retirada de Cegid: el mes cuenta una línea retirada más (los céntimos, los mismos), para que «Volver a mandar» cuadre.
+  if v_l.retirada_at is not null then
+    update public.conta_factura_sumied_mes set retiradas = retiradas + 1 where company_id = v_l.company_id and mes = v_l.mes;
+  end if;
+  return v_id;
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_qbo_partir_linea(p_id uuid, p_cent_queda bigint, p_base_queda bigint, p_a integer, p_cent_otra bigint, p_base_otra bigint, p_quien text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_qbo_partir_linea(p_id uuid, p_cent_queda bigint, p_base_queda bigint, p_a integer, p_cent_otra bigint, p_base_otra bigint, p_quien text) IS 'R23k · Interna (conta-cegid-mandar, cambiar.ts): «Repartir un cobro entre dos clientes». La línea se queda con una parte y la otra va al otro cliente en una línea nueva («<clave>:reparto»), al céntimo y con su base al 21 %.';
 
 
 --
@@ -64822,6 +64912,7 @@ declare
   v_cobrado bigint := 0; v_t_nueva bigint := 0; v_t_exist bigint := 0; v_t_pend bigint := 0; v_t_dif bigint := 0;
   v_facturas jsonb; v_total_f bigint; v_motivo text; v_prop text; v_rec record; v_todos boolean; v_n_rec int; v_x jsonb;
   v_cli int; v_nombre text; v_mesant date;
+  v_claves text[];
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
@@ -64905,8 +64996,10 @@ begin
     select * from gc union all select * from bc union all select * from tj union all select * from antes order by fecha, clave
   loop
     v_imp := v_r.cent; v_partes := '[]'::jsonb; v_nueva := 0; v_exist := 0; v_fue := 0;
+    -- R23k · Sus claves y las de sus partes repartidas a otro cliente («<clave>:reparto»): el mismo cobro.
+    v_claves := v_r.claves || array(select x || ':reparto' from unnest(v_r.claves) x);
     v_cli := coalesce(v_r.dcliente,
-      (select i.cliente from public.conta_cegid_incidencia i where i.company_id = p_company and i.mes = v_m and i.estado in ('mandando', 'mandada', 'facturada') and i.gc_cobro_id = any (v_r.claves) limit 1),
+      (select i.cliente from public.conta_cegid_incidencia i where i.company_id = p_company and i.mes = v_m and i.estado in ('mandando', 'mandada', 'facturada') and i.gc_cobro_id = any (v_claves) order by i.gc_cobro_id limit 1),
       v_r.cliente_ficha);
 
     -- Lo que no es un cobro de un cliente: fuera entero, sin contar en lo cobrado.
@@ -64924,7 +65017,7 @@ begin
              (select c.datos from public.conta_factura_correccion c where c.company_id = i.company_id and c.mes = p_mes and c.serie = i.serie and c.cliente = i.cliente
                  and c.clave = i.gc_cobro_id and c.tipo = 'no_se_factura' and c.deshecho_at is null limit 1) no_se_factura
         from public.conta_cegid_incidencia i
-       where i.company_id = p_company and i.mes = v_m and i.estado in ('mandando', 'mandada', 'facturada') and i.gc_cobro_id = any (v_r.claves)
+       where i.company_id = p_company and i.mes = v_m and i.estado in ('mandando', 'mandada', 'facturada') and i.gc_cobro_id = any (v_claves)
        order by i.gc_cobro_id
     loop
       if v_i.no_se_factura is not null and v_i.no_se_factura->>'motivo' = 'ya_facturado' then
@@ -65085,7 +65178,7 @@ end $$;
 -- Name: FUNCTION conta_qbo_relacion_del_mes(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. Solo lee.';
+COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). Solo lee.';
 
 
 --
@@ -130753,6 +130846,35 @@ COMMENT ON TABLE public.conta_puerta_recibido IS 'V02d · «Ya lo tengo»: la pe
 
 
 --
+-- Name: conta_qbo_cambio_cliente; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_qbo_cambio_cliente (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    mes text NOT NULL,
+    serie text NOT NULL,
+    tipo text NOT NULL,
+    de integer NOT NULL,
+    a integer NOT NULL,
+    claves text[] NOT NULL,
+    cent bigint NOT NULL,
+    quien text,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_qbo_cambio_cliente_mes_check CHECK ((mes ~ '^\d{4}-(0[1-9]|1[0-2])$'::text)),
+    CONSTRAINT conta_qbo_cambio_cliente_tipo_check CHECK ((tipo = ANY (ARRAY['cambiar'::text, 'repartir'::text])))
+);
+
+
+--
+-- Name: TABLE conta_qbo_cambio_cliente; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_qbo_cambio_cliente IS 'R23k · Cada «Cambiar el cliente» y «Repartir un cobro entre dos clientes» de las facturas de QBO: de qué cliente a cuál, sus líneas, cuánto, quién y cuándo.';
+
+
+--
 -- Name: conta_qbo_relacion_guardada; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -147759,6 +147881,14 @@ ALTER TABLE ONLY public.conta_puerta_recibido
 
 
 --
+-- Name: conta_qbo_cambio_cliente conta_qbo_cambio_cliente_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_qbo_cambio_cliente
+    ADD CONSTRAINT conta_qbo_cambio_cliente_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_qbo_emision conta_qbo_emision_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -154038,6 +154168,13 @@ CREATE INDEX conta_precio_tramo_precio_idx ON public.conta_precio_tramo USING bt
 --
 
 CREATE INDEX conta_programa_anterior_registro_empresa ON public.conta_programa_anterior_registro USING btree (company_id, en);
+
+
+--
+-- Name: conta_qbo_cambio_cliente_mes; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_qbo_cambio_cliente_mes ON public.conta_qbo_cambio_cliente USING btree (company_id, mes);
 
 
 --
@@ -166259,6 +166396,22 @@ ALTER TABLE ONLY public.conta_puerta_recibido
 
 ALTER TABLE ONLY public.conta_puerta_recibido
     ADD CONSTRAINT conta_puerta_recibido_expected_id_fkey FOREIGN KEY (expected_id) REFERENCES public.supplier_expected_invoice(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_qbo_cambio_cliente conta_qbo_cambio_cliente_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_qbo_cambio_cliente
+    ADD CONSTRAINT conta_qbo_cambio_cliente_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_qbo_cambio_cliente conta_qbo_cambio_cliente_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_qbo_cambio_cliente
+    ADD CONSTRAINT conta_qbo_cambio_cliente_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
 
 
 --
@@ -178713,6 +178866,19 @@ CREATE POLICY conta_puerta_recibido_leer ON public.conta_puerta_recibido FOR SEL
 
 
 --
+-- Name: conta_qbo_cambio_cliente; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_qbo_cambio_cliente ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_qbo_cambio_cliente conta_qbo_cambio_cliente_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_qbo_cambio_cliente_leer ON public.conta_qbo_cambio_cliente FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_qbo_emision; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -188467,6 +188633,14 @@ GRANT ALL ON FUNCTION public._conta_puerta_llegadas(p_x public.supplier_expected
 
 
 --
+-- Name: FUNCTION _conta_qbo_cambio_apuntar(p_company uuid, p_mes text, p_serie text, p_tipo text, p_de integer, p_a integer, p_claves text[], p_cent bigint, p_quien text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_cambio_apuntar(p_company uuid, p_mes text, p_serie text, p_tipo text, p_de integer, p_a integer, p_claves text[], p_cent bigint, p_quien text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_cambio_apuntar(p_company uuid, p_mes text, p_serie text, p_tipo text, p_de integer, p_a integer, p_claves text[], p_cent bigint, p_quien text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_qbo_clave_tpv(p_en timestamp with time zone, p_importe numeric); Type: ACL; Schema: public; Owner: -
 --
 
@@ -188562,6 +188736,14 @@ GRANT ALL ON FUNCTION public._conta_qbo_mes_palabras(p_mes date) TO service_role
 
 REVOKE ALL ON FUNCTION public._conta_qbo_numeracion_ok(p_company uuid, p_serie text, p_anio integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_qbo_numeracion_ok(p_company uuid, p_serie text, p_anio integer) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_partir_linea(p_id uuid, p_cent_queda bigint, p_base_queda bigint, p_a integer, p_cent_otra bigint, p_base_otra bigint, p_quien text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_partir_linea(p_id uuid, p_cent_queda bigint, p_base_queda bigint, p_a integer, p_cent_otra bigint, p_base_otra bigint, p_quien text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_partir_linea(p_id uuid, p_cent_queda bigint, p_base_queda bigint, p_a integer, p_cent_otra bigint, p_base_otra bigint, p_quien text) TO service_role;
 
 
 --
@@ -210532,6 +210714,14 @@ GRANT ALL ON TABLE public.conta_puerta_ajustes TO service_role;
 
 GRANT ALL ON TABLE public.conta_puerta_recibido TO service_role;
 GRANT SELECT ON TABLE public.conta_puerta_recibido TO authenticated;
+
+
+--
+-- Name: TABLE conta_qbo_cambio_cliente; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_qbo_cambio_cliente TO authenticated;
+GRANT ALL ON TABLE public.conta_qbo_cambio_cliente TO service_role;
 
 
 --
