@@ -13,7 +13,11 @@
 --      «entregado» que llegue después no lo tapa.
 --   5. El texto: una marca que no existe ({importe}) no se guarda; {cliente}, {numero}, {mes} y {empresa}, sí.
 --   6. Apagado otra vez: no empieza nada.
---   7. La vuelta atrás quita las tablas y las funciones.
+--   7. La vuelta atrás quita las tablas y las funciones (y los permisos de Gmail del Vault).
+--   R23s · POR EL GMAIL DE LA EMPRESA (paso 4b): al nacer, la empresa sale por Gmail y, sin conectar, no empieza nada; conectada
+--      pero sin comprobar la dirección, tampoco; comprobada (un encargado), empieza y dice desde dónde; si Google retira el
+--      permiso, «volver a conectar» y no sale nada; desconectar borra el permiso del Vault. Un usuario no lee la conexión
+--      ni el permiso. Los pasos 3 y 4 van por el servicio de correo de Sumied (lo elige el administrador).
 
 begin;
 do $$ begin
@@ -136,6 +140,17 @@ begin
   r := public.conta_envio_facturas_encender(e, true, 'Prueba R23i');
   if not (r->>'encendido')::boolean or not (public.conta_envio_facturas_del_mes(e, '2031-11')->'ajuste'->>'encendido')::boolean then raise exception 'PRUEBA R23i · 2: no se enciende (%).', r; end if;
   raise notice 'PRUEBA R23i · 2: un encargado no puede encender; el administrador, sí: «%».', r->>'frase';
+  -- R23s · Al nacer sale por Gmail y, sin conectar, no empieza nada.
+  if public.conta_envio_facturas_del_mes(e, '2031-11')->'ajuste'->>'via' <> 'gmail'
+     or public.conta_envio_facturas_del_mes(e, '2031-11')->'ajuste'->'gmail'->>'estado' <> 'sin_conectar' then
+    raise exception 'PRUEBA R23s · 2: al nacer no sale por Gmail sin conectar (%).', public.conta_envio_facturas_del_mes(e, '2031-11')->'ajuste';
+  end if;
+  if not pg_temp.para(format('select public.conta_envio_factura_empezar(%L)', (select v from _r23i where k = 'fp1')), '%Gmail de la empresa no está conectado%') then
+    raise exception 'PRUEBA R23s · 2: por Gmail sin conectar, empieza un envío.';
+  end if;
+  if exists (select 1 from public.conta_factura_envio) then raise exception 'PRUEBA R23s · 2: sin Gmail, ha apuntado algo.'; end if;
+  r := public.conta_envio_facturas_via(e, 'resend', 'Prueba R23i');
+  raise notice 'PRUEBA R23s · 2: al nacer sale por el Gmail de la empresa y, sin conectar, no se apunta nada. Para los pasos 3 y 4: «%».', r->>'frase';
 end $$;
 
 -- 3 · Encendido: empezar, resultado, reenviar; sin correo, no -------------------------------------------------------------------
@@ -161,7 +176,7 @@ set local role service_role;
 do $$
 declare v_id uuid := (select x.v::uuid from _r23i x where x.k = 'envio1');
 begin
-  perform public.conta_envio_factura_resultado(v_id, true, 'id-prov-1', null, '"Prueba vía Sumied" <facturas@sumied.com>', 'Factura 2031/8/1 · noviembre de 2031');
+  perform public.conta_envio_factura_resultado(v_id, true, 'id-prov-1', null, '"Prueba vía Sumied" <facturas@sumied.com>', 'Factura 2031/8/1 · noviembre de 2031', 'resend');
 end $$;
 reset role;
 do $$
@@ -202,6 +217,82 @@ begin
   raise notice 'PRUEBA R23i · 4: el resultado y los avisos, solo con service_role; el rebote queda («%») y el «entregado» de después no lo tapa.', x.motivo;
 end $$;
 
+-- 4b · R23s · Por el Gmail de la empresa -----------------------------------------------------------------------------------------
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a6', 'role', 'authenticated')::text, true);
+do $$
+declare e uuid := (select v::uuid from _r23i where k = 'empresa');
+begin
+  if not pg_temp.para(format('select public.conta_envio_facturas_via(%L, %L)', e, 'gmail'), '%Solo un administrador%') then raise exception 'PRUEBA R23s · 4b: un encargado cambia por dónde sale.'; end if;
+  if not pg_temp.para('select count(*) from public.conta_envio_gmail', '%permission denied%') then raise exception 'PRUEBA R23s · 4b: un usuario lee la conexión con Gmail.'; end if;
+  if not pg_temp.para(format('select public.conta_envio_gmail_secreto(%L)', e), '%permission denied%') then raise exception 'PRUEBA R23s · 4b: un usuario lee el permiso de Google.'; end if;
+  if not pg_temp.para(format('select public.conta_envio_gmail_secreto_poner(%L, %L)', e, 'x'), '%permission denied%') then raise exception 'PRUEBA R23s · 4b: un usuario guarda un permiso de Google.'; end if;
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+select public.conta_envio_facturas_via((select v::uuid from _r23i where k = 'empresa'), 'gmail', 'Prueba R23i');
+reset role;
+-- Lo que deja la función conta-envio-gmail al volver de Google (con la clave de servicio): conectada, el permiso en el Vault,
+-- la dirección escrita y el correo de prueba mandado.
+set local role service_role;
+do $$
+declare e uuid := (select v::uuid from _r23i where k = 'empresa');
+begin
+  insert into public.conta_envio_gmail (company_id, account_id, estado, desde, prueba_para, prueba_at, conectado_at, conectado_por)
+  values (e, 'c01a0000-0000-4000-8000-00000000000a', 'conectada', 'facturas@ejemplo.test', 'contacto@ejemplo.test', now(), now(), 'Prueba R23i');
+  perform public.conta_envio_gmail_secreto_poner(e, 'permiso-inventado-r23s');
+  if public.conta_envio_gmail_secreto(e) <> 'permiso-inventado-r23s' then raise exception 'PRUEBA R23s · 4b: el permiso no queda en el Vault.'; end if;
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a6', 'role', 'authenticated')::text, true);
+do $$
+declare e uuid := (select v::uuid from _r23i where k = 'empresa'); f1 uuid := (select v::uuid from _r23i where k = 'fp1'); r jsonb;
+begin
+  if not pg_temp.para(format('select public.conta_envio_factura_empezar(%L, true)', f1), '%Falta comprobar desde qué dirección%') then raise exception 'PRUEBA R23s · 4b: sin comprobar la dirección, empieza.'; end if;
+  r := public.conta_envio_gmail_comprobar(e, true, 'Prueba R23i');
+  r := public.conta_envio_facturas_del_mes(e, '2031-11')->'ajuste'->'gmail';
+  if r->>'estado' <> 'conectada' or r->>'desde' <> 'facturas@ejemplo.test' or r->>'comprobado_at' is null or r::text like '%permiso-inventado%' then
+    raise exception 'PRUEBA R23s · 4b: la pantalla no ve la conexión comprobada, o ve el permiso (%).', r;
+  end if;
+  r := public.conta_envio_factura_empezar(f1, true, 'Prueba R23i');
+  if r->>'via' <> 'gmail' or r->>'gmail_desde' <> 'facturas@ejemplo.test' then raise exception 'PRUEBA R23s · 4b: empezar no dice que sale por Gmail y desde dónde (%).', r; end if;
+  insert into _r23i values ('envio3', r->>'envio');
+end $$;
+reset role;
+set local role service_role;
+do $$
+declare e uuid := (select v::uuid from _r23i where k = 'empresa'); v_id uuid := (select y.v::uuid from _r23i y where y.k = 'envio3');
+begin
+  perform public.conta_envio_factura_resultado(v_id, true, 'id-gmail-1', null, '"Prueba" <facturas@ejemplo.test>', 'a', 'gmail');
+  if (select proveedor from public.conta_factura_envio where id = v_id) <> 'gmail' then raise exception 'PRUEBA R23s · 4b: el envío no dice que salió por Gmail.'; end if;
+  -- Google retira el permiso: volver a conectar, y el permiso fuera del Vault.
+  if not public.conta_envio_gmail_quitar(e, 'reconectar', 'Google ya no deja') then raise exception 'PRUEBA R23s · 4b: no había permiso que quitar.'; end if;
+  if public.conta_envio_gmail_secreto(e) is not null then raise exception 'PRUEBA R23s · 4b: el permiso retirado sigue en el Vault.'; end if;
+end $$;
+reset role;
+set local role authenticated;
+do $$
+declare e uuid := (select v::uuid from _r23i where k = 'empresa'); f1 uuid := (select v::uuid from _r23i where k = 'fp1'); n int := (select count(*) from public.conta_factura_envio);
+begin
+  if public.conta_envio_facturas_del_mes(e, '2031-11')->'ajuste'->'gmail'->>'estado' <> 'reconectar' then raise exception 'PRUEBA R23s · 4b: la pantalla no dice «volver a conectar».'; end if;
+  if not pg_temp.para(format('select public.conta_envio_factura_empezar(%L, true)', f1), '%Vuelve a conectar%') then raise exception 'PRUEBA R23s · 4b: con el permiso retirado, empieza.'; end if;
+  if (select count(*) from public.conta_factura_envio) <> n then raise exception 'PRUEBA R23s · 4b: con el permiso retirado, ha apuntado algo.'; end if;
+end $$;
+reset role;
+set local role service_role;
+do $$
+declare e uuid := (select v::uuid from _r23i where k = 'empresa');
+begin
+  perform public.conta_envio_gmail_quitar(e, 'sin_conectar', null, 'Prueba R23i');
+  if (select estado || '·' || coalesce(desde, '-') from public.conta_envio_gmail where company_id = e) <> 'sin_conectar·-' then raise exception 'PRUEBA R23s · 4b: desconectar no la deja sin conectar.'; end if;
+  raise notice 'PRUEBA R23s · 4b: por Gmail, sin comprobar la dirección no sale; comprobada, empieza «desde facturas@ejemplo.test»; con el permiso retirado, «volver a conectar» y no sale; desconectar lo borra. Un usuario no lee la conexión ni el permiso.';
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+select public.conta_envio_facturas_via((select v::uuid from _r23i where k = 'empresa'), 'resend', 'Prueba R23i');
+reset role;
+
 -- 5 · El texto ---------------------------------------------------------------------------------------------------------------
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a6', 'role', 'authenticated')::text, true);
@@ -236,7 +327,8 @@ reset role;
 \i supabase/vuelta-atras/20261130T2000_r23i_enviar_facturas.down.sql
 do $$ begin
   if to_regclass('public.conta_factura_envio') is not null or to_regclass('public.conta_envio_facturas_ajuste') is not null
-     or to_regprocedure('public.conta_envio_factura_empezar(uuid,boolean,text)') is not null then
+     or to_regprocedure('public.conta_envio_factura_empezar(uuid,boolean,text)') is not null or to_regclass('public.conta_envio_gmail') is not null
+     or exists (select 1 from vault.secrets where name like 'gmail:%:renovacion') then
     raise exception 'PRUEBA R23i · 7: la vuelta atrás no lo quita todo.';
   end if;
   raise notice 'PRUEBA R23i · 7: la vuelta atrás quita las dos tablas y las funciones; las facturas no se tocan.';

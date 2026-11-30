@@ -5,6 +5,7 @@
 -- 20:00 de Madrid.
 --   1. Por cuenta (regla 9): facturas de venta emitidas y cuántas tienen ya fecha de envío: no cambia al aplicar.
 --   2. Empresas con el envío encendido y envíos apuntados: 0 antes y 0 después (aplicar no enciende nada).
+--   3. R23s · Empresas con el Gmail conectado: 0 antes y 0 después (conectar lo hace una persona, con Google).
 select clave, valor from (
   select 'cuenta ' || i.account_id || ' · facturas de venta emitidas · con fecha de envío' clave,
          count(*)::text || ' · ' || count(*) filter (where i.sent_at is not null)::text valor
@@ -18,4 +19,8 @@ select clave, valor from (
          case when to_regclass('public.conta_envio_facturas_ajuste') is null then '0 · 0'
               else (xpath('/row/n/text()', query_to_xml('select count(*) n from public.conta_envio_facturas_ajuste where encendido', false, true, '')))[1]::text
                    || ' · ' || (xpath('/row/n/text()', query_to_xml('select count(*) n from public.conta_factura_envio', false, true, '')))[1]::text end
+  union all
+  select 'envío de facturas · empresas con el Gmail conectado',
+         case when to_regclass('public.conta_envio_gmail') is null then '0'
+              else (xpath('/row/n/text()', query_to_xml('select count(*) n from public.conta_envio_gmail where estado <> ''sin_conectar''', false, true, '')))[1]::text end
 ) x order by clave;

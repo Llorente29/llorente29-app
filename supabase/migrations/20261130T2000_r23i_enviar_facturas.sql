@@ -16,6 +16,11 @@
 --        «reenviar») o con otro envío en marcha, no apunta nada y lo dice. El correo de destino lo pone la base (la ficha),
 --        nunca la pantalla;
 --      · conta_envio_factura_resultado y conta_envio_factura_aviso: solo el servidor (service_role).
+--   4. R23s (30/11) · POR DÓNDE SALE: el Gmail de la empresa («Conectar con Google»), con un solo permiso, enviar correo
+--      (gmail.send). conta_envio_gmail (NUEVA): la conexión de cada empresa (sin conectar, conectada o hay que volver a
+--      conectar), la dirección desde la que sale y cuándo se comprobó con un correo de prueba. El permiso de Google, en el
+--      Vault (como el certificado), nunca en una tabla. El servicio de correo de Sumied (Resend) se queda como la otra
+--      opción (`via`), para empresas sin Google; la empresa elige una. Al nacer, Gmail.
 -- No cambia ninguna fila al aplicarse. Nada en el camino del pedido. El real lo lanza Julio.
 -- Vuelta atrás: supabase/vuelta-atras/20261130T2000_r23i_enviar_facturas.down.sql
 
@@ -28,6 +33,8 @@ create table if not exists public.conta_envio_facturas_ajuste (
   cuerpo text check (cuerpo is null or length(cuerpo) <= 4000),
   remitente text,
   responder_a text,
+  -- R23s · Por dónde sale: el Gmail de la empresa (conta_envio_gmail) o el servicio de correo de Sumied (Resend).
+  via text not null default 'gmail' check (via in ('gmail', 'resend')),
   encendido_at timestamptz,
   encendido_por text,
   cambiado_at timestamptz not null default now(),
@@ -55,7 +62,7 @@ create table if not exists public.conta_factura_envio (
   pdf_sha256 text not null,
   estado text not null default 'enviando' check (estado in ('enviando', 'enviada', 'fallo', 'entregada', 'rebotada', 'queja', 'retrasada')),
   motivo text,
-  proveedor text not null default 'resend',
+  proveedor text not null default 'resend' check (proveedor in ('resend', 'gmail')),
   proveedor_id text unique,
   reenvio boolean not null default false,
   quien_id uuid,
@@ -75,6 +82,109 @@ create policy conta_factura_envio_leer on public.conta_factura_envio for select 
 revoke all on public.conta_factura_envio from anon, authenticated;
 grant select on public.conta_factura_envio to authenticated;
 grant all on public.conta_factura_envio to service_role;
+
+-- 2b · R23s · La conexión con el Gmail de la empresa ---------------------------------------------------------------------------
+-- Una fila por empresa. Lo secreto (el permiso de Google que dura) NO está aquí: está en el Vault, con el nombre
+-- «gmail:<empresa>:renovacion», y solo lo leen las funciones del servidor. La huella del «state» de la autorización, sí
+-- (es una huella, no el valor), y la tabla no la lee nadie más que el servidor: a la pantalla sale por conta_envio_facturas_del_mes.
+create table if not exists public.conta_envio_gmail (
+  company_id uuid primary key references public.company(id) on delete cascade,
+  account_id uuid not null references public.accounts(id) on delete cascade,
+  estado text not null default 'sin_conectar' check (estado in ('sin_conectar', 'conectada', 'reconectar')),
+  -- Desde qué dirección sale: la de la cuenta o una de sus «Enviar como». Solo vale cuando el correo de prueba ha llegado
+  -- con ella en «De» (desde_comprobado_at): con solo enviar, Google no deja a Sumied ver la lista de «Enviar como».
+  desde text,
+  prueba_para text,
+  prueba_at timestamptz,
+  desde_comprobado_at timestamptz,
+  desde_comprobado_por text,
+  motivo text,
+  conectado_at timestamptz,
+  conectado_por text,
+  estado_oauth_huella text unique,
+  estado_oauth_at timestamptz,
+  vuelta text,
+  cambiado_at timestamptz not null default now()
+);
+comment on table public.conta_envio_gmail is
+  'R23s · La conexión de cada empresa con su Gmail para enviar las facturas (solo el permiso de enviar). El permiso de Google está en el Vault (gmail:<empresa>:renovacion), nunca aquí. Solo la escriben la función conta-envio-gmail y las conta_envio_gmail_*.';
+alter table public.conta_envio_gmail enable row level security;
+revoke all on public.conta_envio_gmail from anon, authenticated;
+grant all on public.conta_envio_gmail to service_role;
+
+-- El permiso de Google de una empresa, en el Vault (solo el servidor).
+create or replace function public.conta_envio_gmail_secreto(p_company uuid)
+returns text language plpgsql stable security definer set search_path = public, vault as $$
+declare v text;
+begin
+  select decrypted_secret into v from vault.decrypted_secrets where name = 'gmail:' || p_company::text || ':renovacion';
+  return v;
+end $$;
+
+create or replace function public.conta_envio_gmail_secreto_poner(p_company uuid, p_valor text)
+returns void language plpgsql security definer set search_path = public, vault as $$
+declare v_nombre text := 'gmail:' || p_company::text || ':renovacion'; v_id uuid;
+begin
+  if nullif(btrim(coalesce(p_valor, '')), '') is null then raise exception 'El permiso de Google llega vacío.' using errcode = '22023'; end if;
+  select id into v_id from vault.secrets where name = v_nombre;
+  if v_id is null then perform vault.create_secret(p_valor, v_nombre, 'R23s · Gmail · enviar facturas');
+  else perform vault.update_secret(v_id, p_valor, v_nombre, 'R23s · Gmail · enviar facturas'); end if;
+end $$;
+
+-- Quita el permiso del Vault y deja la conexión como diga `p_estado` (sin_conectar al desconectar; reconectar si Google lo retiró).
+create or replace function public.conta_envio_gmail_quitar(p_company uuid, p_estado text, p_motivo text default null, p_quien_nombre text default null)
+returns boolean language plpgsql security definer set search_path = public, vault as $$
+declare n int;
+begin
+  if p_estado not in ('sin_conectar', 'reconectar') then raise exception 'Estado de Gmail que no vale: %.', p_estado using errcode = '22023'; end if;
+  delete from vault.secrets where name = 'gmail:' || p_company::text || ':renovacion';
+  get diagnostics n = row_count;
+  update public.conta_envio_gmail set estado = p_estado, motivo = case when p_estado = 'reconectar' then left(coalesce(p_motivo, ''), 300) end,
+         desde_comprobado_at = case when p_estado = 'sin_conectar' then null else desde_comprobado_at end,
+         desde = case when p_estado = 'sin_conectar' then null else desde end,
+         estado_oauth_huella = null, estado_oauth_at = null, cambiado_at = now(),
+         conectado_por = case when p_estado = 'sin_conectar' then p_quien_nombre else conectado_por end
+   where company_id = p_company;
+  return n > 0;
+end $$;
+
+-- «Ha llegado bien» o «ha llegado desde otra dirección», después del correo de prueba (administrador o encargado).
+create or replace function public.conta_envio_gmail_comprobar(p_company uuid, p_bien boolean, p_quien_nombre text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_cuenta uuid; v_g public.conta_envio_gmail; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then
+    raise exception 'Solo un administrador o un encargado de la cuenta cambia desde dónde salen las facturas.' using errcode = '42501';
+  end if;
+  select * into v_g from public.conta_envio_gmail where company_id = p_company for update;
+  if v_g.estado is distinct from 'conectada' then raise exception 'El Gmail de la empresa no está conectado: conéctalo antes.' using errcode = '23514'; end if;
+  if v_g.desde is null or v_g.prueba_at is null then raise exception 'Primero escribe desde qué dirección sale y manda el correo de prueba.' using errcode = '23514'; end if;
+  if coalesce(p_bien, false) then
+    update public.conta_envio_gmail set desde_comprobado_at = now(), desde_comprobado_por = v_quien, cambiado_at = now() where company_id = p_company;
+    return jsonb_build_object('bien', true, 'frase', format('Comprobado: las facturas salen desde %s.', v_g.desde));
+  end if;
+  update public.conta_envio_gmail set desde = null, desde_comprobado_at = null, prueba_at = null, cambiado_at = now() where company_id = p_company;
+  return jsonb_build_object('bien', false, 'frase', format(
+    'No sale nada desde %s. En ese Gmail, la dirección tiene que estar en Configuración › Cuentas › «Enviar como»; añádela allí y vuelve a escribirla aquí.', v_g.desde));
+end $$;
+
+-- Por dónde sale (solo un administrador): el Gmail de la empresa o el servicio de correo de Sumied.
+create or replace function public.conta_envio_facturas_via(p_company uuid, p_via text, p_quien_nombre text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_cuenta uuid; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_cuenta) then raise exception 'Solo un administrador de la cuenta cambia por dónde salen las facturas.' using errcode = '42501'; end if;
+  if p_via not in ('gmail', 'resend') then raise exception 'Por dónde sale: el Gmail de la empresa o el servicio de correo de Sumied.' using errcode = '22023'; end if;
+  insert into public.conta_envio_facturas_ajuste (company_id, account_id, via, cambiado_at, cambiado_por)
+  values (p_company, v_cuenta, p_via, now(), v_quien)
+  on conflict (company_id) do update set via = excluded.via, cambiado_at = now(), cambiado_por = v_quien;
+  return jsonb_build_object('via', p_via, 'frase', case p_via when 'gmail' then 'Las facturas salen desde el Gmail de la empresa.'
+    else 'Las facturas salen por el servicio de correo de Sumied.' end);
+end $$;
 
 -- 3 · Las comprobaciones de siempre ----------------------------------------------------------------------------------------------
 -- Un correo que vale como destino o remitente: sin espacios, comas, ángulos ni saltos.
@@ -137,10 +247,11 @@ create or replace function public._conta_envio_correo_ficha(p_party uuid) return
 
 create or replace function public.conta_envio_facturas_del_mes(p_company uuid, p_mes text)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare v_cuenta uuid; v_a public.conta_envio_facturas_ajuste; v_lista jsonb;
+declare v_cuenta uuid; v_a public.conta_envio_facturas_ajuste; v_lista jsonb; v_g public.conta_envio_gmail;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  select * into v_g from public.conta_envio_gmail where company_id = p_company;
   if p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
   select * into v_a from public.conta_envio_facturas_ajuste where company_id = p_company;
   select coalesce(jsonb_agg(x order by x->>'serie', (x->>'numero_n')::int nulls last, x->>'numero'), '[]'::jsonb) into v_lista from (
@@ -164,7 +275,12 @@ begin
   return jsonb_build_object(
     'ajuste', jsonb_build_object('encendido', coalesce(v_a.encendido, false), 'asunto', v_a.asunto, 'cuerpo', v_a.cuerpo, 'remitente', v_a.remitente,
       'responder_a', v_a.responder_a, 'encendido_at', v_a.encendido_at, 'encendido_por', v_a.encendido_por,
-      'empresa_correo', (select public._conta_envio_correo(c.email) from public.company c where c.id = p_company)),
+      'empresa_correo', (select public._conta_envio_correo(c.email) from public.company c where c.id = p_company),
+      'via', coalesce(v_a.via, 'gmail'),
+      -- R23s · El Gmail de la empresa: lo público (nunca el permiso).
+      'gmail', jsonb_build_object('estado', coalesce(v_g.estado, 'sin_conectar'), 'desde', v_g.desde, 'prueba_para', v_g.prueba_para,
+        'prueba_at', v_g.prueba_at, 'comprobado_at', v_g.desde_comprobado_at, 'comprobado_por', v_g.desde_comprobado_por, 'motivo', v_g.motivo,
+        'conectado_at', v_g.conectado_at, 'conectado_por', v_g.conectado_por)),
     'facturas', v_lista);
 end $$;
 
@@ -172,7 +288,7 @@ end $$;
 create or replace function public.conta_envio_factura_empezar(p_invoice uuid, p_reenvio boolean default false, p_quien_nombre text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_f public.customer_invoice; v_a public.conta_envio_facturas_ajuste; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
-  v_para text; v_ficha text; v_id uuid; v_cliente text; v_emp record; v_mes text;
+  v_para text; v_ficha text; v_id uuid; v_cliente text; v_emp record; v_mes text; v_g public.conta_envio_gmail; v_via text;
 begin
   select * into v_f from public.customer_invoice where id = p_invoice for update;
   if v_f.id is null or not public.belongs_to_account(v_f.account_id) then raise exception 'Esa factura no está.' using errcode = 'P0002'; end if;
@@ -185,6 +301,20 @@ begin
     raise exception 'El envío de facturas a clientes está apagado en esta empresa: no se ha enviado nada. Se enciende en Ajustes › Ejercicio.' using errcode = '23514';
   end if;
   if v_f.status <> 'emitida' then raise exception 'La factura no está emitida: no se envía.' using errcode = '23514'; end if;
+  -- R23s · Por el Gmail de la empresa: conectado y con la dirección comprobada. Si no, no sale nada y se dice.
+  v_via := coalesce(v_a.via, 'gmail');
+  if v_via = 'gmail' then
+    select * into v_g from public.conta_envio_gmail where company_id = v_f.company_id;
+    if v_g.estado is distinct from 'conectada' and v_g.estado is distinct from 'reconectar' then
+      raise exception 'El Gmail de la empresa no está conectado: no se ha enviado nada. Se conecta en Ajustes › Ejercicio › «Envío de facturas a clientes».' using errcode = '23514';
+    end if;
+    if v_g.estado = 'reconectar' then
+      raise exception 'Google ya no deja a Sumied enviar desde el Gmail de la empresa: no se ha enviado nada. Vuelve a conectar en Ajustes › Ejercicio.' using errcode = '23514';
+    end if;
+    if v_g.desde is null or v_g.desde_comprobado_at is null then
+      raise exception 'Falta comprobar desde qué dirección salen las facturas (el correo de prueba): no se ha enviado nada. Se hace en Ajustes › Ejercicio.' using errcode = '23514';
+    end if;
+  end if;
   if v_f.pdf_path is null or v_f.pdf_sha256 is null then
     raise exception 'La % aún no tiene su PDF guardado: hazlo en «Emitir las facturas» antes de enviarla.', v_f.number_text using errcode = '23514';
   end if;
@@ -208,15 +338,17 @@ begin
   return jsonb_build_object('envio', v_id, 'para', v_para, 'pdf_path', v_f.pdf_path, 'numero', v_f.number_text, 'fecha', v_f.issue_date,
     'total', v_f.total, 'cliente', coalesce(v_cliente, ''), 'mes', coalesce(v_mes, to_char(v_f.issue_date, 'YYYY-MM')), 'empresa', coalesce(v_emp.nombre, ''),
     'empresa_correo', v_emp.email, 'asunto', v_a.asunto, 'cuerpo', v_a.cuerpo, 'remitente', v_a.remitente, 'responder_a', v_a.responder_a,
-    'account_id', v_f.account_id, 'company_id', v_f.company_id);
+    'account_id', v_f.account_id, 'company_id', v_f.company_id, 'via', v_via, 'gmail_desde', case when v_via = 'gmail' then v_g.desde end);
 end $$;
 
 -- 8 · El resultado y los avisos del proveedor (solo el servidor) ---------------------------------------------------------------
-create or replace function public.conta_envio_factura_resultado(p_envio uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text)
+create or replace function public.conta_envio_factura_resultado(p_envio uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text,
+                                                               p_proveedor text default 'resend')
 returns void language plpgsql security definer set search_path = public as $$
 declare v public.conta_factura_envio;
 begin
-  update public.conta_factura_envio set estado = case when p_ok then 'enviada' else 'fallo' end, proveedor_id = nullif(p_proveedor_id, ''),
+  if p_proveedor not in ('resend', 'gmail') then raise exception 'Proveedor de correo que no vale: %.', p_proveedor using errcode = '22023'; end if;
+  update public.conta_factura_envio set estado = case when p_ok then 'enviada' else 'fallo' end, proveedor_id = nullif(p_proveedor_id, ''), proveedor = p_proveedor,
          motivo = case when p_ok then null else coalesce(nullif(btrim(p_motivo), ''), 'sin motivo') end, remitente = p_remitente, asunto = p_asunto, resuelto_at = now()
    where id = p_envio and estado = 'enviando' returning * into v;
   if v.id is null then raise exception 'Ese envío no está en marcha.' using errcode = 'P0002'; end if;
@@ -254,11 +386,15 @@ revoke all on function public.conta_envio_facturas_encender(uuid, boolean, text)
 revoke all on function public.conta_envio_facturas_texto_guardar(uuid, text, text, text, text, text) from public, anon;
 revoke all on function public.conta_envio_facturas_del_mes(uuid, text) from public, anon;
 revoke all on function public.conta_envio_factura_empezar(uuid, boolean, text) from public, anon;
-revoke all on function public.conta_envio_factura_resultado(uuid, boolean, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.conta_envio_factura_resultado(uuid, boolean, text, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.conta_envio_gmail_secreto(uuid), public.conta_envio_gmail_secreto_poner(uuid, text), public.conta_envio_gmail_quitar(uuid, text, text, text) from public, anon, authenticated;
+revoke all on function public.conta_envio_gmail_comprobar(uuid, boolean, text), public.conta_envio_facturas_via(uuid, text, text) from public, anon;
+grant execute on function public.conta_envio_gmail_secreto(uuid), public.conta_envio_gmail_secreto_poner(uuid, text), public.conta_envio_gmail_quitar(uuid, text, text, text) to service_role;
+grant execute on function public.conta_envio_gmail_comprobar(uuid, boolean, text), public.conta_envio_facturas_via(uuid, text, text) to authenticated;
 revoke all on function public.conta_envio_factura_aviso(text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.conta_envio_facturas_encender(uuid, boolean, text) to authenticated;
 grant execute on function public.conta_envio_facturas_texto_guardar(uuid, text, text, text, text, text) to authenticated;
 grant execute on function public.conta_envio_facturas_del_mes(uuid, text) to authenticated;
 grant execute on function public.conta_envio_factura_empezar(uuid, boolean, text) to authenticated;
-grant execute on function public.conta_envio_factura_resultado(uuid, boolean, text, text, text, text) to service_role;
+grant execute on function public.conta_envio_factura_resultado(uuid, boolean, text, text, text, text, text) to service_role;
 grant execute on function public.conta_envio_factura_aviso(text, text, jsonb) to service_role;
