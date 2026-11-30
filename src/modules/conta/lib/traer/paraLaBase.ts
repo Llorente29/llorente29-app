@@ -144,7 +144,8 @@ export function paraLaBase(carga: Carga, programa = 'erp10'): DatosDeLaCarga {
   // Las cuentas: las del plan y las que usan el diario y los listados (con el nombre que traigan).
   const cuentas = new Map<string, string>()
   for (const s of carga.plan?.subcuentas ?? []) cuentas.set(s.codigo, s.nombre)
-  for (const a of carga.diario?.asientos ?? []) for (const x of a.apuntes) if (!cuentas.has(x.subcuenta)) cuentas.set(x.subcuenta, x.nombre)
+  // X14o · Una línea sin cuenta no es una cuenta: no se manda a crear.
+  for (const a of carga.diario?.asientos ?? []) for (const x of a.apuntes) if (x.subcuenta.trim() && !cuentas.has(x.subcuenta)) cuentas.set(x.subcuenta, x.nombre)
   for (const t of [...(carga.proveedores?.terceros ?? []), ...(carga.clientes?.terceros ?? [])]) if (!cuentas.has(t.codigo)) cuentas.set(t.codigo, t.nombreFiscal)
   return {
     version: 1,
