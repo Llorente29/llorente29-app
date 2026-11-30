@@ -12055,17 +12055,14 @@ begin
       st := jsonb_set(st, '{hechos_a}', to_jsonb((st->>'hechos_a')::int + 1));
       v_lineas := '[]';
       for l in select * from jsonb_array_elements(a->'apuntes') loop
-        -- X14 · 2 · Una línea a 0 en el debe y en el haber no suma nada y journal_line no la admite: no entra, y queda en
-        -- «lo que no ha entrado» con su porqué. Las negativas entran tal cual, como en el programa de antes.
+        -- X14n · Una línea a 0 en el debe y en el haber entra tal cual, como en ERP10 (foto fiel), marcada external_zero.
+        -- Las negativas, también tal cual (X14 · 2). Se cuentan en la carga (lineas_a_cero).
         if coalesce(nullif(l->>'debe', '')::numeric, 0) = 0 and coalesce(nullif(l->>'haber', '')::numeric, 0) = 0 then
-          v_mirar := v_mirar || jsonb_build_object('que', 'no_ha_entrado', 'frase',
-            format('No ha entrado una línea del asiento %s del %s (cuenta %s): está a 0 en el debe y en el haber, no suma nada.',
-                   coalesce(nullif(a->>'documento', ''), a->>'clave'), to_char((a->>'fecha')::date, 'DD/MM/YYYY'), l->>'cuenta'));
           st := jsonb_set(st, '{lineas_a_cero}', to_jsonb(coalesce((st->>'lineas_a_cero')::int, 0) + 1));
-          continue;
         end if;
         x := jsonb_build_object('cuenta', l->>'cuenta', 'debe', (l->>'debe')::numeric / 100, 'haber', (l->>'haber')::numeric / 100,
-                                'concepto', nullif(l->>'concepto', ''), 'comun', true, 'tercero_id', v_tercero->(l->>'cuenta')->>'party');
+                                'concepto', nullif(l->>'concepto', ''), 'comun', true, 'tercero_id', v_tercero->(l->>'cuenta')->>'party',
+                                'cero', coalesce(nullif(l->>'debe', '')::numeric, 0) = 0 and coalesce(nullif(l->>'haber', '')::numeric, 0) = 0);   -- X14n
         if l ? 'iva' then
           select r.id into v_tipo_id from public.tax_rate r
            where r.rate = (l->'iva'->>'tipo')::numeric and r.treatment = 'taxed' and r.valid_to is null and r.name like 'IVA%' limit 1;
@@ -15742,13 +15739,14 @@ begin
     if v_cta is null then raise exception 'La cuenta % no está en el plan de la empresa.', v_l->>'cuenta' using errcode = '23514'; end if;
     insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit, concept, location_id, is_common,
                                      brand_id, party_id, document_ref, tax_rate_id, tax_base, vat_book, vat_deductible, tax_documents,
-                                     withholding_rate_id, withholding_base, withholding_model, withholding_period, channel_id)   -- K11a: la plataforma
+                                     withholding_rate_id, withholding_base, withholding_model, withholding_period, channel_id, external_zero)   -- X14n: la línea a cero de lo traído   -- K11a: la plataforma
     values (v_cuenta, p_company, v_id, v_pos, v_cta, coalesce((v_l->>'debe')::numeric, 0), coalesce((v_l->>'haber')::numeric, 0), v_l->>'concepto',
             nullif(v_l->>'local_id', '')::uuid, coalesce((v_l->>'comun')::boolean, false), nullif(v_l->>'marca_id', '')::uuid,
             nullif(v_l->>'tercero_id', '')::uuid, v_l->>'documento',
             nullif(v_l->'iva'->>'tipo_id', '')::uuid, (v_l->'iva'->>'base')::numeric, v_l->'iva'->>'libro', v_l->'iva'->>'deducible',
             coalesce((v_l->'iva'->>'facturas')::int, 1),
-            nullif(v_l->'retencion'->>'tipo_id', '')::uuid, (v_l->'retencion'->>'base')::numeric, v_l->'retencion'->>'modelo', nullif(v_l->'retencion'->>'periodo', ''), nullif(v_l->>'canal_id', '')::uuid);
+            nullif(v_l->'retencion'->>'tipo_id', '')::uuid, (v_l->'retencion'->>'base')::numeric, v_l->'retencion'->>'modelo', nullif(v_l->'retencion'->>'periodo', ''), nullif(v_l->>'canal_id', '')::uuid,
+            case when v_tipo = 'migrated' and coalesce((v_l->>'cero')::boolean, false) then true end);
   end loop;
   if v_resumen is not null then update public.sales_day_summary set entry_id = v_id where id = v_resumen; end if;
   return jsonb_strip_nulls(jsonb_build_object('id', v_id, 'existente', false, 'aviso', nullif(concat_ws(' ', v_aviso_iva, p_entry->>'aviso'), '')));
@@ -21924,6 +21922,29 @@ end $$;
 --
 
 COMMENT ON FUNCTION public._tg_factura_anulada_descasa() IS 'B01 · Cola 2 (02/11). Al anular o descartar una factura recibida, cada pago casado con ella se deshace: asiento propuesto, fuera (bank_deshacer); validado, se borra con _conta_asientos_borrar (sin contraasiento). El movimiento vuelve a «Por aclarar» con el motivo.';
+
+
+--
+-- Name: _tg_journal_line_cero_de_fuera(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._tg_journal_line_cero_de_fuera() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.external_zero is true and not exists (select 1 from public.journal_entry e where e.id = new.entry_id and e.source_type = 'migrated') then
+    raise exception 'Una línea con 0 en el debe y 0 en el haber solo entra con lo traído de otro programa, tal cual venía.' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: FUNCTION _tg_journal_line_cero_de_fuera(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._tg_journal_line_cero_de_fuera() IS 'X14n: la línea a cero (external_zero) solo en un asiento traído de otro programa (source_type migrated).';
 
 
 --
@@ -56912,7 +56933,8 @@ begin
   -- Regla 1: cuadra, al céntimo.
   select count(*), coalesce(sum(debit), 0), coalesce(sum(credit), 0) into v_n, v_debe, v_haber
     from public.journal_line where entry_id = p_entry;
-  if v_n < 2 then
+  -- X14n · Un asiento traído a cero (debe y haber 0, sin líneas o con todas a 0) es como venía de fuera: vale.
+  if v_n < 2 and not (v_e.source_type = 'migrated' and v_debe = 0 and v_haber = 0) then
     orden := 1; codigo := 'pocos_apuntes'; motivo := 'Un asiento lleva al menos dos apuntes.'; return next;
   end if;
   if v_debe <> v_haber then
@@ -69297,7 +69319,8 @@ begin
   for a in select * from jsonb_array_elements(v_asientos) loop
     select coalesce(sum((y->>'debe')::numeric), 0), coalesce(sum((y->>'haber')::numeric), 0), count(*) into v_debe, v_haber, v_n
       from jsonb_array_elements(a->'apuntes') y;
-    if v_debe <> v_haber or v_n < 2 then
+    -- X14n · Un asiento de ERP10 a cero (sin líneas, o con todas a 0) entra tal cual; para solo lo que no puede cuadrar.
+    if v_debe <> v_haber or (v_n < 2 and v_debe <> 0) then
       raise exception 'El diario no cuadra: el asiento % del % lleva % al debe y % al haber. Corrígelo en % y vuelve a sacar el diario.',
         coalesce(nullif(a->>'documento', ''), a->>'clave'), to_char((a->>'fecha')::date, 'DD/MM/YYYY'),
         public._conta_traer_euros(v_debe), public._conta_traer_euros(v_haber), v_nombre_prog using errcode = '23514', hint = 'no_cuadra';
@@ -133262,8 +133285,10 @@ CREATE TABLE public.journal_line (
     external_negative_side text,
     withholding_period text,
     channel_id uuid,
+    external_zero boolean,
+    CONSTRAINT journal_line_cero_de_fuera CHECK (((external_zero IS NOT TRUE) OR ((debit = (0)::numeric) AND (credit = (0)::numeric)))),
     CONSTRAINT journal_line_comun_sin_local CHECK ((NOT (is_common AND (location_id IS NOT NULL)))),
-    CONSTRAINT journal_line_debe_o_haber CHECK (((debit <> (0)::numeric) <> (credit <> (0)::numeric))),
+    CONSTRAINT journal_line_debe_o_haber CHECK ((((debit <> (0)::numeric) <> (credit <> (0)::numeric)) OR ((debit = (0)::numeric) AND (credit = (0)::numeric) AND (external_zero IS TRUE)))),
     CONSTRAINT journal_line_deducible_solo_recibidas CHECK (((vat_deductible IS NULL) OR (vat_book = ANY (ARRAY['received'::text, 'investment'::text])))),
     CONSTRAINT journal_line_external_negative_side_check CHECK ((external_negative_side = ANY (ARRAY['debe'::text, 'haber'::text]))),
     CONSTRAINT journal_line_iva_completo CHECK ((((tax_rate_id IS NULL) AND (tax_base IS NULL) AND (vat_book IS NULL) AND (vat_deductible IS NULL)) OR ((tax_rate_id IS NOT NULL) AND (tax_base IS NOT NULL) AND (vat_book IS NOT NULL)))),
@@ -133334,10 +133359,17 @@ COMMENT ON COLUMN public.journal_line.channel_id IS 'K11a · La plataforma (el c
 
 
 --
+-- Name: COLUMN journal_line.external_zero; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.journal_line.external_zero IS 'X14n: true = la línea vino así del programa de antes, con 0 en el debe y 0 en el haber, y entra tal cual (foto fiel). Solo en un asiento traído (source_type migrated). Null en todo lo demás.';
+
+
+--
 -- Name: CONSTRAINT journal_line_debe_o_haber ON journal_line; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON CONSTRAINT journal_line_debe_o_haber ON public.journal_line IS 'X14 · 2: un importe en un solo lado, distinto de 0 y con cualquier signo (como ERP10). Antes, (debit > 0) <> (credit > 0) y los dos >= 0.';
+COMMENT ON CONSTRAINT journal_line_debe_o_haber ON public.journal_line IS 'X14 · 2 y X14n: un importe en un solo lado, distinto de 0 y con cualquier signo (como ERP10); o, solo lo traído tal cual (external_zero), 0 en los dos.';
 
 
 --
@@ -157106,6 +157138,13 @@ CREATE TRIGGER trg_journal_line_0_iva_presentado BEFORE INSERT OR UPDATE ON publ
 --
 
 CREATE TRIGGER trg_journal_line_0_retencion_presentada BEFORE INSERT OR UPDATE ON public.journal_line FOR EACH ROW EXECUTE FUNCTION public._conta_retencion_candado_apunte();
+
+
+--
+-- Name: journal_line trg_journal_line_cero_de_fuera; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_journal_line_cero_de_fuera BEFORE INSERT OR UPDATE OF external_zero, entry_id ON public.journal_line FOR EACH ROW WHEN ((new.external_zero IS TRUE)) EXECUTE FUNCTION public._tg_journal_line_cero_de_fuera();
 
 
 --
@@ -187190,6 +187229,14 @@ GRANT ALL ON FUNCTION public._tg_conta_tpv_dia_anulado() TO service_role;
 --
 
 REVOKE ALL ON FUNCTION public._tg_factura_anulada_descasa() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION _tg_journal_line_cero_de_fuera(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._tg_journal_line_cero_de_fuera() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._tg_journal_line_cero_de_fuera() TO service_role;
 
 
 --
