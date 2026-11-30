@@ -11,6 +11,10 @@ Puedes juntar varios puntos en el mismo PR si queda más limpio. Dilo en la entr
 
 ## Sesión R
 
+**Parada desde el 30/11 a las 05:40.** La dirección (respuesta_R23_5) la hace ahora un agente de Claude en la rama `conta/r23f-direccion`. Si eres R: no empieces nada; responde solo «parada».
+
+~~Lo de antes:~~
+
 `respuesta_R23_5.md`: la dirección completa de cada cliente, con su ciudad. Haz los puntos 1, 2 y 3:
 - la lectura de Bitrix24 campo a campo;
 - el relleno de las fichas con su tanda;
