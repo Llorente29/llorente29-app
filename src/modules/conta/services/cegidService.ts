@@ -188,6 +188,17 @@ export async function volverAMandarCegid(companyId: string, mes: string): Promis
   return String(r.frase ?? 'Vuelto a mandar a Cegid.')
 }
 
+/** R23k · «Cambiar el cliente» de una factura: sus líneas pasan de `de` a `a` (en Cegid, si siguen allí). Devuelve su frase o lanza. */
+export async function cambiarClienteCegid(companyId: string, mes: string, serie: string, de: number, a: number): Promise<string> {
+  const r = await mandarInvocar({ company_id: companyId, accion: 'cambiar_cliente', mes, serie, de, a })
+  return String(r.frase ?? 'Cambiado.')
+}
+/** R23k · «Repartir un cobro entre dos clientes»: `cent` de la línea `clave` van al cliente `a`. Devuelve su frase o lanza. */
+export async function repartirCobroCegid(companyId: string, mes: string, clave: string, a: number, cent: number): Promise<string> {
+  const r = await mandarInvocar({ company_id: companyId, accion: 'repartir', mes, clave, a, cent })
+  return String(r.frase ?? 'Repartido.')
+}
+
 /** Manda a Cegid los cobros de UN cliente; devuelve su frase o lanza con el porqué. */
 export async function mandarClienteCegid(companyId: string, mes: string, cliente: number, cobros: string[], serie: '1' | '3'): Promise<string> {
   const r = await mandarInvocar({ company_id: companyId, accion: 'mandar', mes, cliente, cobros, serie })

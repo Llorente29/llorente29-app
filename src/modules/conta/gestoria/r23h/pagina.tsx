@@ -2,6 +2,7 @@
 //
 // R23h · «Datos de los clientes» con sus datos: lee conta_clientes_datos de la empresa (la de la dirección o la activa) y
 // escribe con conta_clientes_datos_aplicar_pedir (y sigue su avance), conta_cliente_dato_guardar y conta-cp-buscar (datos.ts).
+// R23k: «Cargar las respuestas de QBO (Excel)», que guarda con la misma conta_cliente_dato_guardar.
 
 import { useSearchParams } from 'react-router-dom'
 import { useApp } from '@/context/AppContext'
@@ -11,6 +12,7 @@ import { useLeerConservando } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { buscarCodigosPostales, guardarDato, leerAvanceAplicar, leerDatosClientes, pedirAplicar, seguirAplicando } from './datos'
 import { DatosClientes } from './DatosClientes'
+import { leerCatalogo, leerExcel } from '../r23k/catalogo'
 
 export function DatosClientesPage() {
   const { cargando } = useCuentaConta()
@@ -29,6 +31,7 @@ export function DatosClientesPage() {
         seguir: () => seguirAplicando(empresa.id),
         guardar: (cliente, dato, valor, fuente) => guardarDato(empresa.id, cliente, dato.campo, valor, fuente),
         buscarCp: () => buscarCodigosPostales(empresa.id),
+        excel: { leerExcel, leerCatalogo, guardar: (cliente, campo, valor, fuente) => guardarDato(empresa.id, cliente, campo, valor, fuente) },
       }} />
   )
 }

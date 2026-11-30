@@ -16,6 +16,7 @@ import {
   sePuedeSeguir, valorVisto,
   type AvanceAplicar, type Cliente, type Dato, type DatosClientes as Datos, type Estado,
 } from './modelo'
+import { CargarExcelQbo, type AccionesExcel } from '../r23k/CargarExcelQbo'
 
 type Hecho = { ok: boolean; texto: string } | null
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -30,6 +31,8 @@ export interface Acciones {
   seguir: () => Promise<AvanceAplicar>
   guardar: (cliente: string, d: Dato, valor: string, fuente: string | null) => Promise<string>
   buscarCp: () => Promise<{ frase: string; quedan: number }>
+  /** R23k · «Cargar las respuestas de QBO (Excel)». */
+  excel?: AccionesExcel
 }
 
 const CADA_MS = 2000
@@ -111,6 +114,10 @@ export function DatosClientes({ empresa, datos, acciones, alCambiar, puedeCambia
         <div className="r23h-cifra" data-tono="mirar"><b>{r.mirar.toLocaleString('es-ES')}</b><span>{linea.mirar.replace(/^[\d.]+ /, '')}</span></div>
       </div>
       <p className="r21-nota" data-prueba="resumen-frase">{linea.bien} · {linea.solos} · {linea.mirar}</p>
+
+      {acciones.excel && puedeCambiar && (
+        <CargarExcelQbo datos={datos} acciones={acciones.excel} alCambiar={alCambiar} abrirFicha={setAbierto} />
+      )}
 
       <div className="r21-paso" style={{ marginTop: 16 }} data-prueba="aplicar">
         <h2>Aplicar los que se arreglan solos</h2>
