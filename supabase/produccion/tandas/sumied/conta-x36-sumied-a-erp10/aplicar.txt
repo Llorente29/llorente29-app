@@ -12,3 +12,9 @@
 # Nada en el camino del pedido. Lo cuenta x36-sumied-a-erp10.sql (regla 31). El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/x36-sumied-a-erp10.sql
 supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql
+# 2005  (30/11) Lo de noviembre con la relación de verdad (R23f a R23n): cada factura de Sumied con su PDF (si falta
+#       uno, no sale nada del mes), las simplificadas de la serie S contra la 430 de su factura, el suplido recibido
+#       (su asiento, nunca una factura), los pagos de facturas de antes y a cuenta (una línea por factura), cada serie
+#       con lo suyo y el cuadre al céntimo contra la relación. Añade cuatro funciones y cambia seis con la misma firma y
+#       su respaldo (el freno y su recuento, que existen en producción, y cuatro de la 1955). No escribe en ninguna fila.
+supabase/migrations/20261130T2005_x36_casos_de_noviembre.sql

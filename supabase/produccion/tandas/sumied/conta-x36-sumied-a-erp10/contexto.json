@@ -1,8 +1,9 @@
 {
- "_que": "X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10 · contexto medido en la BASE LOCAL con la estructura de staging (y en producción, en solo lectura, el 29/11: existen conta_gestoria_ajustes, _conta_erp10_factura_frenada y conta_erp10_facturas_fuera_del_mes; no existen conta_erp10_cobro_asiento ni conta_qbo_relacion_del_mes). 1955 añade una columna que admite nulos, una tabla y siete funciones, y cambia dos con la misma firma y su respaldo. No escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10 · contexto medido en la BASE LOCAL con la estructura de staging (y en producción, en solo lectura, el 29/11: existen conta_gestoria_ajustes, _conta_erp10_factura_frenada y conta_erp10_facturas_fuera_del_mes; no existen conta_erp10_cobro_asiento ni conta_qbo_relacion_del_mes). 1955 añade una columna que admite nulos, una tabla y siete funciones, y cambia dos con la misma firma y su respaldo. No escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido. 2005 (30/11): con la relación de verdad (conta_qbo_relacion_del_mes existe en producción desde el R23f); añade cuatro funciones y cambia seis con la misma firma y su respaldo; no escribe en ninguna fila.",
  "medido": "2026-11-29T20:05Z",
  "tanda": {
-  "supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql": "cbaad983a5e0988c2cac047d005ec914"
+  "supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql": "cbaad983a5e0988c2cac047d005ec914",
+  "supabase/migrations/20261130T2005_x36_casos_de_noviembre.sql": "fbdc03e21e75515583313570b2892dec"
  },
  "contexto": {
   "tablas": [
@@ -10,7 +11,8 @@
   ],
   "funciones": [
    "public._conta_erp10_factura_frenada(uuid,uuid)",
-   "public.conta_erp10_facturas_fuera_del_mes(uuid,date)"
+   "public.conta_erp10_facturas_fuera_del_mes(uuid,date)",
+   "public.conta_qbo_relacion_del_mes(uuid,date)"
   ],
   "filas": {},
   "otras": {},

@@ -2,38 +2,56 @@
 //
 // X36 · Lo que dice «Salida a ERP10» de la contabilidad de noviembre de QBO que sube desde Sumied: la línea de arriba
 // (cuadra o no con la relación de cobros y facturas, y por qué) y los cobros por el banco y con tarjeta. Los asientos
-// de verdad los arma la base: su prueba es supabase/staging/sql/20261129_x36_sumied_a_erp10_prueba.sql.
+// de verdad los arma la base: sus pruebas son supabase/staging/sql/20261129_x36_sumied_a_erp10_prueba.sql y (2005, con la
+// relación de verdad) supabase/staging/sql/20261130_x36_casos_de_noviembre_prueba.sql.
 import { describe, expect, it } from 'vitest'
-import { aDelMesX36, cobrosEnOrden, comoEstaCobro, lineaDelMes, queEsCobro, resumenCobros } from '@/modules/conta/erp10/x36'
+import { aDelMesX36, cobrosEnOrden, comoEstaCobro, lineaDelMes, queEsCobro, resumenCobros, seriesQueNoCuadran } from '@/modules/conta/erp10/x36'
 
-const lo = { asientos: 7, importe: 587.45, facturas: 2, total_facturas: 219.4, cobros: 4, total_cobros: 249.65, total_facturas_de_antes: 30.25, pendientes: 0, importe_pendientes: 0 }
-const base = { antes_de_noviembre: false, factura_sumied: true, hay_relacion: true, cuadra: true, lo_del_mes: lo, por_preparar: 0, filas: [],
-  relacion: { facturas: 2, total_facturas: 219.4, total_cobros: 249.65 } }
+// Lo de la prueba de staging de la 2005: X36 (2), 3 (1) y S (1); 1.336,75 € cobrados, el suplido recibido incluido.
+const porSerie = { X36: { n: 2, cent: 21940 }, 3: { n: 1, cent: 1210 }, S: { n: 1, cent: 2500 } }
+const lo = { asientos: 13, importe: 1825.15, facturas: 4, total_facturas: 256.5, cobros: 9, total_cobros: 1336.75, total_facturas_de_antes: 80.25, pendientes: 0, importe_pendientes: 0,
+  facturas_con_pdf: 4, sin_pdf: [], suplidos: 1, total_suplidos: 1000, por_serie: porSerie, cobros_cent: 133675 }
+const rel = { facturas: 4, total_facturas: 256.5, total_cobros: 1336.75, por_emitir: 0, por_serie: porSerie, cobrado_cent: 133675, pendiente_cent: 0, cuadra: true }
+const base = { antes_de_noviembre: false, factura_sumied: true, hay_relacion: true, cuadra: true, lo_del_mes: lo, por_preparar: 0, filas: [], relacion: rel }
 
 describe('X36 · la línea de arriba', () => {
-  it('cuadra: «Noviembre: N asientos, X €, cuadra con la relación de cobros y facturas»', () => {
-    expect(lineaDelMes(aDelMesX36(base), 'noviembre')).toEqual({ tono: 'bien', resolver: false, texto: 'Noviembre: 7 asientos, 587,45 €, cuadra con la relación de cobros y facturas.' })
+  it('cuadra: «Noviembre: N asientos, X €, cuadra con la relación de cobros y facturas · N con su PDF»', () => {
+    expect(lineaDelMes(aDelMesX36(base), 'noviembre')).toEqual({ tono: 'bien', resolver: false,
+      texto: 'Noviembre: 13 asientos, 1.825,15 €, cuadra con la relación de cobros y facturas · 4 con su PDF.' })
   })
-  it('sin relación (hoy no está en main): lo dice y que no sale nada del mes', () => {
+  it('sin relación: lo dice y que no sale nada del mes', () => {
     const l = lineaDelMes(aDelMesX36({ ...base, hay_relacion: false, cuadra: false, relacion: null }), 'noviembre')
     expect(l?.tono).toBe('ambar')
-    expect(l?.texto).toBe('Noviembre: 7 asientos, 587,45 €. Todavía no hay relación de cobros y facturas: hasta que la haya y cuadre, no sale nada de noviembre.')
+    expect(l?.texto).toBe('Noviembre: 13 asientos, 1.825,15 €. Todavía no hay relación de cobros y facturas: hasta que la haya y cuadre, no sale nada de noviembre.')
   })
   it('con cobros sin resolver: no sale nada, con cuántos y cuánto, y el enlace para resolverlos', () => {
-    const l = lineaDelMes(aDelMesX36({ ...base, cuadra: false, lo_del_mes: { ...lo, pendientes: 3, importe_pendientes: 45 } }), 'noviembre')
+    const l = lineaDelMes(aDelMesX36({ ...base, cuadra: false, lo_del_mes: { ...lo, pendientes: 2, importe_pendientes: 35 } }), 'noviembre')
     expect(l).toEqual({ tono: 'ambar', resolver: true,
-      texto: 'Noviembre: 7 asientos, 587,45 €. No sale nada de noviembre a ERP10: quedan 3 cobros sin resolver (45,00 €). Di de quién es cada uno.' })
+      texto: 'Noviembre: 13 asientos, 1.825,15 €. No sale nada de noviembre a ERP10: quedan 2 cobros sin resolver (35,00 €). Di de quién es cada uno.' })
     expect(lineaDelMes(aDelMesX36({ ...base, cuadra: false, lo_del_mes: { ...lo, pendientes: 1, importe_pendientes: 10 } }), 'noviembre')?.texto).toContain('queda 1 cobro sin resolver (10,00 €)')
   })
-  it('no cuadra: dice por qué, con sus números (un céntimo también)', () => {
-    const l = lineaDelMes(aDelMesX36({ ...base, cuadra: false, relacion: { facturas: 2, total_facturas: 219.4, total_cobros: 249.64 } }), 'noviembre')
-    expect(l?.texto).toContain('No cuadra con la relación de cobros y facturas: la relación dice 249,64 € cobrados y aquí hay 249,65 €.')
+  it('una factura sin su PDF: no sale nada del mes y dice cuál (Julio, 30/11)', () => {
+    const l = lineaDelMes(aDelMesX36({ ...base, cuadra: false, lo_del_mes: { ...lo, facturas_con_pdf: 3, sin_pdf: ['2026/1/2900'] } }), 'noviembre')
+    expect(l?.texto).toBe('Noviembre: 13 asientos, 1.825,15 €. No cuadra con la relación de cobros y facturas: a la factura 2026/1/2900 le falta su PDF. Hasta que cuadre, no sale nada de noviembre.')
+    const dos = lineaDelMes(aDelMesX36({ ...base, cuadra: false, lo_del_mes: { ...lo, facturas_con_pdf: 2, sin_pdf: ['2026/1/2900', '2026/S/4'] } }), 'noviembre')
+    expect(dos?.texto).toContain('a 2 facturas les falta su PDF (2026/1/2900, 2026/S/4)')
+  })
+  it('no cuadra por un céntimo: lo dice con los dos números', () => {
+    const l = lineaDelMes(aDelMesX36({ ...base, cuadra: false, relacion: { ...rel, cobrado_cent: 133674 } }), 'noviembre')
+    expect(l?.texto).toContain('No cuadra con la relación de cobros y facturas: la relación dice 1.336,74 € cobrados y aquí hay 1.336,75 €.')
     expect(l?.texto).toContain('Hasta que cuadre, no sale nada de noviembre.')
     expect(l?.resolver).toBe(false)
   })
-  it('lo cobrado tiene que ser lo facturado (las nuevas y las de antes)', () => {
-    const l = lineaDelMes(aDelMesX36({ ...base, cuadra: false, lo_del_mes: { ...lo, total_cobros: 249.6 }, relacion: { facturas: 2, total_facturas: 219.4, total_cobros: 249.6 } }), 'noviembre')
-    expect(l?.texto).toContain('lo cobrado (249,60 €) no es lo facturado (249,65 €)')
+  it('cada serie con lo suyo: la 3 (Contasimple), la 4 y la S, cuántas y cuánto', () => {
+    const l = lineaDelMes(aDelMesX36({ ...base, cuadra: false, relacion: { ...rel, por_serie: { ...porSerie, 3: { n: 0, cent: 0 }, 4: { n: 1, cent: 1210 } } } }), 'noviembre')
+    expect(l?.texto).toContain('en la serie 3 la relación dice 0 facturas (0,00 €) y aquí hay 1 (12,10 €)')
+    expect(l?.texto).toContain('en la serie 4 la relación dice 1 factura (12,10 €) y aquí hay 0 (0,00 €)')
+    expect(seriesQueNoCuadran(porSerie, { ...porSerie, S: { n: 1, cent: 2501 } })).toEqual(['en la serie S (simplificadas) la relación dice 1 factura (25,00 €) y aquí hay 1 (25,01 €)'])
+    expect(seriesQueNoCuadran(porSerie, porSerie)).toEqual([])
+  })
+  it('lo que la relación aún tiene por aplicar o por emitir', () => {
+    const l = lineaDelMes(aDelMesX36({ ...base, cuadra: false, relacion: { ...rel, pendiente_cent: 3500, por_emitir: 1, cuadra: false } }), 'noviembre')
+    expect(l?.texto).toContain('la relación tiene 35,00 € por aplicar; la relación tiene 1 factura por emitir')
   })
   it('un mes que factura Cegid: de Sumied no se sube ninguna factura', () => {
     const l = lineaDelMes(aDelMesX36({ ...base, factura_sumied: false, cuadra: false, lo_del_mes: { ...lo, asientos: 3, importe: 120, facturas: 0, total_facturas: 0 } }), 'diciembre')
@@ -42,6 +60,12 @@ describe('X36 · la línea de arriba', () => {
   it('antes de noviembre de 2026 no dice nada (la verdad es ERP10), ni en un mes sin nada', () => {
     expect(lineaDelMes(aDelMesX36({ antes_de_noviembre: true }), 'octubre')).toBeNull()
     expect(lineaDelMes(aDelMesX36({ ...base, factura_sumied: false, lo_del_mes: { ...lo, asientos: 0, importe: 0 } }), 'diciembre')).toBeNull()
+  })
+  it('una respuesta rara de la base no tumba la pantalla', () => {
+    const d = aDelMesX36({ ...base, lo_del_mes: { ...lo, sin_pdf: 'x', por_serie: [1] }, relacion: { ...rel, por_serie: null } })
+    expect(d.loDelMes.sinPdf).toEqual([])
+    expect(d.loDelMes.porSerie).toEqual({})
+    expect(d.relacion?.porSerie).toEqual({})
   })
 })
 

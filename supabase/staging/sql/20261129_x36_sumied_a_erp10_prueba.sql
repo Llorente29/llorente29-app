@@ -29,10 +29,9 @@ do $$ begin
   if to_regprocedure('public.conta_x36_cobros_preparar(uuid,date,text)') is null then
     raise exception 'PRUEBA X36 · 0: falta la 20261129T1955.';
   end if;
-  if to_regprocedure('public.conta_qbo_relacion_del_mes(uuid,date)') is not null then
-    raise exception 'PRUEBA X36 · 0: ya existe la relación de cobros y facturas: esta prueba pone la suya y hay que ajustarla.';
-  end if;
 end $$;
+-- La persona de la gestoría desde el principio: al apuntar decisiones, la relación de verdad (R23f) se mira con su cuenta.
+select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
 set local statement_timeout = '120s';
 
 -- La relación de cobros y facturas de prueba (la de verdad la hace otra sesión): lo que diga _x36_relacion_prueba.
@@ -123,6 +122,13 @@ begin
     (emp, 'PM0X36A', a, 'MD0X36A', 'paid_out', '2026-11-04', 60.50);
 end $$;
 
+-- Desde el R23f (#886) la relación de cobros y facturas está en main: esta prueba (la de la 1955) pone la suya, con la forma
+-- que leía la 1955, y aparta la de verdad mientras tanto (la 2005 lee la de verdad: su prueba es la de la 2005).
+do $$ begin
+  if to_regprocedure('public.conta_qbo_relacion_del_mes(uuid,date)') is not null then
+    alter function public.conta_qbo_relacion_del_mes(uuid, date) rename to conta_qbo_relacion_del_mes_r23;
+  end if;
+end $$;
 -- La relación de prueba: la función que leerá el X36 cuando la haga la otra sesión, con lo de la tabla temporal.
 create function public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) returns jsonb language sql stable as $$
   select jsonb_build_object('facturas', facturas, 'total_facturas', total_facturas, 'total_cobros', total_cobros) from _x36_relacion_prueba limit 1 $$;

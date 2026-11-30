@@ -3,3 +3,7 @@
 # main al fusionar). Su prueba, por los caminos, con la vuelta atrás dentro.
 supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql
 supabase/staging/sql/20261129_x36_sumied_a_erp10_prueba.sql
+# 2005 · Lo de noviembre con la relación de verdad: su prueba, por los caminos (simplificada, suplido recibido, pago a
+# cuenta, serie 3, factura de prueba, PDF que falta, cuadre al céntimo y serie cambiada), con la vuelta atrás dentro.
+supabase/migrations/20261130T2005_x36_casos_de_noviembre.sql
+supabase/staging/sql/20261130_x36_casos_de_noviembre_prueba.sql
