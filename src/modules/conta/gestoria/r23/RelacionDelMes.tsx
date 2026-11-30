@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 import { guardarRelacion, leerRelacion, leerUltimaGuardada } from '@/modules/conta/services/relacionService'
-import { COLUMNAS_COBROS, COLUMNAS_FACTURAS, cuantos, dondeEnPalabras, fechaCorta, FILTROS, filasCobros, filasFacturas, filtrarCobros, lineaCuadre, resumenFacturas,
+import { COLUMNAS_COBROS, COLUMNAS_FACTURAS, cuantos, dondeEnPalabras, fechaCorta, FILTROS, filasCobros, filasFacturas, filasPagosACuenta, filtrarCobros, lineaCuadre, resumenFacturas,
   viaEnPalabras, type FiltroCobros, type Relacion } from './relacion'
 
 export interface PropsRelacionDelMes { empresa: { id: string; nombre: string }; mes: string; alVolver: () => void }
@@ -59,8 +59,8 @@ export function RelacionDelMes(p: PropsRelacionDelMes) {
       titulo: esCobros ? `Cobros y facturas de ${mes}` : `Las facturas de ${mes}`,
       subtitulo: `${p.empresa.nombre} · leído el ${r.leidoAt ? fechaHora(r.leidoAt) : '—'}`,
       columnas: (esCobros ? COLUMNAS_COBROS : COLUMNAS_FACTURAS).map((t) => ({ titulo: t, cifra: t === 'Importe' || t === 'Total', peso: t === 'Factura' ? 4 : t === 'Cliente' ? 3 : t === 'Dónde está' ? 2 : 1 })),
-      filas: esCobros ? filasCobros(r) : filasFacturas(r),
-      pie: esCobros ? lineaCuadre(r) : `${r.facturas.length} facturas · ${euros(r.totalFacturasCent)}`,
+      filas: esCobros ? filasCobros(r) : [...filasFacturas(r), ...filasPagosACuenta(r)],
+      pie: esCobros ? lineaCuadre(r) : `${r.facturas.length} facturas · ${euros(r.totalFacturasCent)}${r.pagosACuenta.length ? ` · y ${r.pagosACuenta.length} ${r.pagosACuenta.length === 1 ? 'pago a cuenta' : 'pagos a cuenta'} de facturas de antes (al final, sin sumar)` : ''}`,
     })
     setFrase(f ? { tono: 'bien', texto: `Bajado: ${f}.` } : { tono: 'mal', texto: 'No había nada que bajar.' })
   }
@@ -74,7 +74,7 @@ export function RelacionDelMes(p: PropsRelacionDelMes) {
     <section className="r21" aria-label="Cobros y facturas del mes" data-prueba="relacion">
       <button type="button" className="r23r-volver" data-prueba="volver" onClick={p.alVolver}>‹ Volver a «Facturar el mes»</button>
       <div className="r21-titulo-fila"><h1 className="r21-titulo">Cobros y facturas de {mes}</h1></div>
-      <p className="r21-intro">Cada euro cobrado este mes, y dónde está: en una factura de este mes, pagando una factura que ya existía, o pendiente de saber de quién es. Lo que falta por saber se factura en este mismo mes, cuando QBO lo diga.</p>
+      <p className="r21-intro">Cada euro cobrado este mes, y dónde está: en una factura de este mes, pagando una factura que ya existía, como suplido recibido (a la 555 del cliente, sin factura hasta que acabe el trámite) o pendiente de saber de quién es. Lo que falta por saber se factura en este mismo mes, cuando QBO lo diga.</p>
 
       <div className="r23r-cuadre" data-cuadra={r.cuadra ? 'si' : 'no'} data-prueba="cuadre" role="status">
         {lineaCuadre(r)}
@@ -83,6 +83,7 @@ export function RelacionDelMes(p: PropsRelacionDelMes) {
       <div className="r23r-cifras">
         <div className="r23r-cifra" data-prueba="cifra-nueva"><span>En una factura de este mes</span><strong>{euros(r.nuevaCent)}</strong></div>
         <div className="r23r-cifra" data-prueba="cifra-existente"><span>Pagan una factura que ya existía</span><strong>{euros(r.existenteCent)}</strong></div>
+        {r.suplidoRecibidoCent > 0 && <div className="r23r-cifra" data-prueba="cifra-suplido"><span>Suplidos recibidos (a la 555)</span><strong>{euros(r.suplidoRecibidoCent)}</strong></div>}
         <div className="r23r-cifra" data-prueba="cifra-pendiente" data-tono={r.pendienteCent ? 'duda' : undefined}><span>Falta saber de quién son</span><strong>{euros(r.pendienteCent)}</strong></div>
       </div>
 
@@ -148,6 +149,21 @@ export function RelacionDelMes(p: PropsRelacionDelMes) {
                 </tr>))}</tbody>
             </table>
           </div>
+          {r.pagosACuenta.length > 0 && (
+            <div className="r21-tabla-caja" data-prueba="pagos-a-cuenta">
+              <h2 className="r21-subtitulo">Pagos a cuenta de facturas de antes · {r.pagosACuenta.length}</h2>
+              <p className="r21-nota">Facturas que ya existían y que este mes se pagan solo en parte: lo pagado y lo que le queda a cada una.</p>
+              <table className="r21-tabla" aria-label="Pagos a cuenta de facturas de antes">
+                <thead><tr><th>Factura</th><th>Cliente</th><th className="r21-num">Total</th><th className="r21-num">Pagado este mes</th><th className="r21-num">Pagado antes</th><th className="r21-num">Le queda</th></tr></thead>
+                <tbody>{r.pagosACuenta.map((x) => (
+                  <tr key={x.factura} data-prueba="pago-a-cuenta">
+                    <td>{x.factura}</td><td>{x.nombre ?? (x.cliente != null ? `Cliente ${x.cliente}` : '—')}</td>
+                    <td className="r21-num">{x.totalCent == null ? '—' : euros(x.totalCent)}</td><td className="r21-num">{euros(x.pagadoMesCent)}</td>
+                    <td className="r21-num">{x.pagadoAntesCent ? euros(x.pagadoAntesCent) : '—'}</td><td className="r21-num"><strong>{x.quedaCent == null ? '—' : euros(x.quedaCent)}</strong></td>
+                  </tr>))}</tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
       {frase && <p className="r21-frase" role="status" data-prueba="frase" data-tono={frase.tono === 'trabajando' ? undefined : frase.tono}>{frase.texto}</p>}

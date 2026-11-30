@@ -9,7 +9,7 @@
 
 import { CONCEPTOS_CEGID, proponerConcepto, tipoNif, type NoSale, type PlanMandar, type PropuestaAtado } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { COBRADO_GC } from '../../../../../supabase/functions/_shared/cegidMandar'
-import { esCobroDeCliente, proponerFactura, type FacturaParaCruce, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
+import { clavesDelCobro, esCobroDeCliente, proponerFactura, type FacturaParaCruce, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
 import { euros, mesLargo, type CasoEntrada, type PiezaDiferencia, type TipoCaso } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 
 /** Lo que hace un botón de un caso (lo ejecuta la página con los servicios de hoy). */
@@ -23,6 +23,8 @@ export type Efecto =
   | { que: 'concepto_a_mano'; elegir: { que: 'cobro' | 'suscripcion'; gcId: string } }
   | { que: 'dejar'; motivo: string }
   | { que: 'releer' }
+  /** R23m · «Es un suplido recibido» (regla de QBO del 30/11): no se factura; va a la 555 de su titular. */
+  | { que: 'suplido_recibido'; clave: string; titular: string | null }
 
 export interface Accion { id: string; texto: string; principal: boolean; efecto: Efecto }
 export interface CasoConBotones extends CasoEntrada { acciones: Accion[] }
@@ -30,6 +32,8 @@ export interface CasoConBotones extends CasoEntrada { acciones: Accion[] }
 const dia = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`
 const VIA: Record<string, string> = { transferencia: 'por transferencia', traspaso: 'por traspaso', bizum: 'por Bizum', cajero: 'en el cajero', tarjeta: 'con tarjeta', otra: '' }
 const DEJAR = (motivo: string): Accion => ({ id: 'dejar', texto: 'Dejar para después', principal: false, efecto: { que: 'dejar', motivo } })
+/** R23m · Un cobro del banco o con tarjeta que es dinero adelantado para un trámite: va a la 555, no a una factura. */
+const SUPLIDO = (clave: string, titular: string | null): Accion => ({ id: 'suplido', texto: 'Es un suplido recibido', principal: false, efecto: { que: 'suplido_recibido', clave, titular } })
 
 export interface SinCodigoQ10 { partyId: string; nombre: string; nif: string | null; porque: string; propuestas: PropuestaAtado[] }
 
@@ -135,9 +139,9 @@ export function explicarDiferencia(e: EntradaDiferencia): { despuesCent: number;
   for (const p of e.planes) {
     const c = p.cobro
     if (c.fecha.slice(0, 7) !== e.mes || (c.tipo === 'tarjeta' && !c.movementId) || !esCobroDeCliente(c.via)) continue
-    if (p.noCobroCent) continue
+    if (p.noCobroCent || p.suplidoRecibidoCent) continue
     const t = Math.round(c.importe * 100)
-    const ks = new Set([c.clave, `${c.clave}:recargo`, ...c.recibos.map((r) => r.gcId)])
+    const ks = new Set(clavesDelCobro(c))
     const mandado = [...ks].reduce((s, k) => s + (e.mandadas.get(k) ?? 0), 0)
     const resto = t - mandado - p.pagaFacturaCent
     if (resto === 0) continue
@@ -229,7 +233,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
         : (p.porque || c.falta || 'Falta algo para facturarlo.')
       casos.push({ clave: c.clave, tipo: c.codigo == null ? 'no_se_sabe_quien' : 'paga_sin_recibo', cliente: quien, importeCent: t, fecha: c.fecha,
         frase: tarjeta ? `${quien ?? 'Alguien'} pagó ${euros(t)} con tarjeta el ${dia(c.fecha)}.` : `Entró un cobro de ${euros(t)} ${como} el ${dia(c.fecha)}${texto ? ` («${texto}»)` : ''}.`.replace('  ', ' '), propuesta: null,
-        falta: porque, decidido: false, acciones: [DEJAR(`Cobro de ${euros(t)} del ${dia(c.fecha)}: ${porque}`)] })
+        falta: porque, decidido: false, acciones: [SUPLIDO(c.clave, quien), DEJAR(`Cobro de ${euros(t)} del ${dia(c.fecha)}: ${porque}`)] })
       continue
     }
     const f = proponerFactura(c, e.facturasCegid)
@@ -242,6 +246,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
         acciones: [
           { id: 'si', texto: `Sí, paga la ${f.factura}`, principal: true, efecto: { que: 'paga_factura', clave: c.clave, cliente: f.cliente ?? c.codigo, factura: f.factura } },
           { id: 'no', texto: 'No, es otra cosa', principal: false, efecto: { que: 'dejar', motivo: `Cobro de ${euros(t)} del ${dia(c.fecha)}: no es el pago de la ${f.factura}. Para QBO.` } },
+          SUPLIDO(c.clave, quien),
           DEJAR(`Cobro de ${euros(t)} del ${dia(c.fecha)}: ¿paga la factura ${f.factura}?`),
         ] })
       continue
@@ -254,6 +259,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
         acciones: [
           { id: 'si', texto: 'Sí, facturar', principal: true, efecto: { que: 'facturar', clave: c.clave, cliente: c.codigo, concepto: con.codigo } },
           { id: 'otro', texto: 'Otro concepto', principal: false, efecto: { que: 'facturar_a_mano', clave: c.clave, cliente: c.codigo, concepto: null } },
+          SUPLIDO(c.clave, quien),
           DEJAR(`Cobro de ${euros(t)} del ${dia(c.fecha)} de ${quien}: sin decidir qué se factura.`),
         ] })
       continue
@@ -264,6 +270,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
       acciones: [
         { id: 'buscar', texto: 'Buscar el cliente', principal: false, efecto: { que: 'facturar_a_mano', clave: c.clave, cliente: null, concepto: null } },
         { id: 'preguntar', texto: 'Preguntar a QBO', principal: true, efecto: { que: 'dejar', motivo: `Cobro de ${euros(t)} del ${dia(c.fecha)} sin saber quién paga. Preguntado a QBO.` } },
+        SUPLIDO(c.clave, null),
       ] })
   }
   return casos

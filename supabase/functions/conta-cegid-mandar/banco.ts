@@ -61,7 +61,7 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
     const { data } = await srv.from("conta_cobro_cliente").select("party_id, codigo_cliente").eq("company_id", companyId).in("party_id", partes.slice(i, i + 200)).not("codigo_cliente", "is", null);
     for (const x of (data ?? []) as Fila[]) codigo.set(String(x.party_id), Number(x.codigo_cliente));
   }
-  const { data: dd } = await srv.from("conta_banco_decision").select("clave, decision, concepto, cliente, texto, factura, quien, at").eq("company_id", companyId);
+  const { data: dd } = await srv.from("conta_banco_decision").select("*").eq("company_id", companyId);
   // R23l · Lo que cada decisión paga de facturas que ya existen, factura a factura. Sin la tabla (antes de su tanda), ninguna.
   const pp = await srv.from("conta_banco_decision_parte").select("clave, factura, cent").eq("company_id", companyId);
   const partes = new Map<string, { factura: string; cent: number }[]>();
@@ -69,9 +69,24 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
     const k = String(x.clave);
     partes.set(k, [...(partes.get(k) ?? []), { factura: String(x.factura), cent: Number(x.cent) }].sort((a, b) => a.factura.localeCompare(b.factura)));
   }
+  // R23m · Las líneas de cada decisión de facturar con varias, y la 555 de un suplido recibido. Sin las tablas o columnas, ninguna.
+  const ll = await srv.from("conta_banco_decision_linea").select("clave, n, concepto, texto, cent").eq("company_id", companyId);
+  const lineas = new Map<string, { n: number; concepto: string; texto: string | null; cent: number }[]>();
+  for (const x of (ll.error ? [] : (ll.data ?? [])) as Fila[]) {
+    const k = String(x.clave);
+    lineas.set(k, [...(lineas.get(k) ?? []), { n: Number(x.n), concepto: String(x.concepto), texto: txt(x.texto), cent: Number(x.cent) }].sort((a, b) => a.n - b.n));
+  }
+  const cuentasSuplido = new Map<string, string>();
+  const ids = [...new Set(((dd ?? []) as Fila[]).map((x) => txt(x.cuenta_id)).filter((x): x is string => !!x))];
+  if (ids.length) {
+    const { data: cc } = await srv.from("company_account").select("id, code").in("id", ids);
+    for (const x of (cc ?? []) as Fila[]) cuentasSuplido.set(String(x.id), String(x.code));
+  }
   const decision = new Map(((dd ?? []) as Fila[]).map((x) => [String(x.clave), {
     decision: x.decision, concepto: txt(x.concepto), cliente: x.cliente == null ? null : Number(x.cliente), texto: txt(x.texto), factura: txt(x.factura), quien: txt(x.quien), at: txt(x.at),
     partes: partes.get(String(x.clave)) ?? null,
+    lineas: lineas.get(String(x.clave)) ?? null,
+    cuenta: x.cuenta_id ? cuentasSuplido.get(String(x.cuenta_id)) ?? null : null, titular: txt(x.titular),
   } as DecisionBanco]));
 
   const cobros: CobroBanco[] = bc.map((x) => {

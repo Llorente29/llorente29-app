@@ -10,9 +10,12 @@
 
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 
-export type QueParte = 'nueva' | 'existente' | 'pendiente'
-export interface ParteCobro { que: QueParte; cent: number; factura: string | null; porque: string; propuesta: string | null }
-export type Donde = 'nueva' | 'existente' | 'pendiente' | 'varias' | 'no_cuadra' | 'fuera'
+export type QueParte = 'nueva' | 'existente' | 'pendiente' | 'suplido_recibido'
+export interface ParteCobro { que: QueParte; cent: number; factura: string | null; porque: string; propuesta: string | null
+  /** R23m · Un suplido recibido: su 555 y a nombre de quién. */
+  cuenta?: string | null
+  titular?: string | null }
+export type Donde = 'nueva' | 'existente' | 'pendiente' | 'suplido_recibido' | 'varias' | 'no_cuadra' | 'fuera'
 export interface CobroRelacion {
   clave: string
   /** AAAA-MM-DD */
@@ -24,6 +27,8 @@ export interface CobroRelacion {
   nuevaCent: number
   existenteCent: number
   pendienteCent: number
+  /** R23m · Lo que es un suplido recibido (va a la 555). */
+  suplidoRecibidoCent: number
   diferenciaCent: number
   donde: Donde
   partes: ParteCobro[]
@@ -39,18 +44,24 @@ export interface FacturaRelacion {
   estado: 'emitida' | 'prueba' | 'por_emitir'
   serie: string | null
 }
+/** R23m · Una factura que ya existía y se paga en parte este mes: su total, lo pagado este mes, lo de antes y lo que le queda. */
+export interface PagoACuenta { factura: string; cliente: number | null; nombre: string | null; totalCent: number | null; pagadoMesCent: number; pagadoAntesCent: number; quedaCent: number | null }
 export interface Relacion {
   mes: string
   cobradoCent: number
   nuevaCent: number
   existenteCent: number
   pendienteCent: number
+  /** R23m · Suplidos recibidos: a la 555 de su titular; ni factura ni pago de factura. */
+  suplidoRecibidoCent: number
   diferenciaCent: number
   cuadra: boolean
   totalFacturasCent: number
   cobros: CobroRelacion[]
   fuera: FueraRelacion[]
   facturas: FacturaRelacion[]
+  /** R23m · Los pagos a cuenta de facturas que ya existían (Julio, 30/11: «la factura que paga, lo pagado este mes y lo que le queda»). */
+  pagosACuenta: PagoACuenta[]
   frase: string
   leidoAt: string | null
 }
@@ -66,18 +77,23 @@ export function relacionDe(x: unknown): Relacion {
   return {
     mes: String(r.mes ?? ''),
     cobradoCent: num(r.cobrado_cent ?? r.total_cobros), nuevaCent: num(r.con_factura_nueva_cent), existenteCent: num(r.con_factura_existente_cent),
-    pendienteCent: num(r.pendiente_cent), diferenciaCent: num(r.diferencia_cent), cuadra: r.cuadra === true, totalFacturasCent: num(r.total_facturas),
+    pendienteCent: num(r.pendiente_cent), suplidoRecibidoCent: num(r.suplido_recibido_cent), diferenciaCent: num(r.diferencia_cent), cuadra: r.cuadra === true, totalFacturasCent: num(r.total_facturas),
     cobros: ((r.cobros ?? []) as Fila[]).map((c) => ({
       clave: String(c.clave), fecha: String(c.fecha ?? '').slice(0, 10), via: String(c.via ?? ''), cliente: c.cliente == null ? null : num(c.cliente), nombre: txt(c.nombre),
-      importeCent: num(c.importe_cent), nuevaCent: num(c.nueva_cent), existenteCent: num(c.existente_cent), pendienteCent: num(c.pendiente_cent), diferenciaCent: num(c.diferencia_cent),
+      importeCent: num(c.importe_cent), nuevaCent: num(c.nueva_cent), existenteCent: num(c.existente_cent), pendienteCent: num(c.pendiente_cent), suplidoRecibidoCent: num(c.suplido_recibido_cent), diferenciaCent: num(c.diferencia_cent),
       donde: String(c.donde ?? 'pendiente') as Donde,
-      partes: ((c.partes ?? []) as Fila[]).map((p) => ({ que: String(p.que) as QueParte, cent: num(p.cent), factura: txt(p.factura), porque: String(p.porque ?? ''), propuesta: txt(p.propuesta) })),
+      partes: ((c.partes ?? []) as Fila[]).map((p) => ({ que: String(p.que) as QueParte, cent: num(p.cent), factura: txt(p.factura), porque: String(p.porque ?? ''), propuesta: txt(p.propuesta),
+        cuenta: txt(p.cuenta), titular: txt(p.titular) })),
     })),
     fuera: ((r.fuera ?? []) as Fila[]).map((f) => ({ clave: String(f.clave), fecha: String(f.fecha ?? '').slice(0, 10), via: String(f.via ?? ''), importeCent: num(f.importe_cent), porque: String(f.porque ?? '') })),
     facturas: (r.facturas as Fila[]).map((f) => ({
       numero: txt(f.numero), fecha: txt(f.fecha)?.slice(0, 10) ?? null, cliente: f.cliente == null ? null : num(f.cliente), nombre: txt(f.nombre), totalCent: num(f.total_cent),
       origen: f.origen === 'cegid' ? 'cegid' : 'sumied', estado: f.estado === 'por_emitir' ? 'por_emitir' : f.estado === 'prueba' ? 'prueba' : 'emitida', serie: txt(f.serie),
     })),
+    pagosACuenta: ((r.pagos_a_cuenta ?? []) as Fila[]).map((x) => ({
+      factura: String(x.factura ?? ''), cliente: x.cliente == null ? null : num(x.cliente), nombre: txt(x.nombre),
+      totalCent: x.total_cent == null ? null : num(x.total_cent), pagadoMesCent: num(x.pagado_mes_cent), pagadoAntesCent: num(x.pagado_antes_cent),
+      quedaCent: x.queda_cent == null ? null : num(x.queda_cent) })),
     frase: String(r.frase ?? ''),
     leidoAt: txt(r.leido_at),
   }
@@ -88,13 +104,14 @@ export const fechaCorta = (f: string | null) => (f && /^\d{4}-\d{2}-\d{2}/.test(
 
 /** La línea de arriba, como la pide QBO: «Cobrado X · con factura Y · pendiente de aplicar Z · diferencia 0,00». */
 export function lineaCuadre(r: Relacion): string {
-  return `Cobrado ${euros(r.cobradoCent)} · con factura ${euros(r.nuevaCent + r.existenteCent)} · pendiente de aplicar ${euros(r.pendienteCent)} · diferencia ${euros(r.diferenciaCent)}`
+  return `Cobrado ${euros(r.cobradoCent)} · con factura ${euros(r.nuevaCent + r.existenteCent)}${r.suplidoRecibidoCent ? ` · suplidos recibidos ${euros(r.suplidoRecibidoCent)}` : ''} · pendiente de aplicar ${euros(r.pendienteCent)} · diferencia ${euros(r.diferenciaCent)}`
 }
 
 /** Una parte de un cobro, en palabras. */
 export function parteEnPalabras(p: ParteCobro): string {
   if (p.que === 'nueva') return p.factura ? `En la factura ${p.factura}` : 'En su factura de este mes (aún sin número: se pone al emitir)'
   if (p.que === 'existente') return p.factura ? `Paga la ${p.factura}, que ya existía` : `Paga una factura que ya existía. ${p.porque}`
+  if (p.que === 'suplido_recibido') return `Suplido recibido: a la ${p.cuenta ?? '555'}${p.titular ? ` de ${p.titular}` : ''} (no se factura hasta que acabe el trámite)`
   return `Falta saber de quién es o qué paga${p.porque ? `: ${p.porque}` : ''}${p.propuesta ? ` Puede ser la ${p.propuesta}.` : ''}`
 }
 
@@ -113,16 +130,17 @@ export function dondeEnPalabras(c: CobroRelacion): string {
 }
 
 /** El filtro de la lista de cobros. */
-export type FiltroCobros = 'todos' | 'nueva' | 'existente' | 'pendiente'
+export type FiltroCobros = 'todos' | 'nueva' | 'existente' | 'suplido_recibido' | 'pendiente'
 export const FILTROS: readonly { que: FiltroCobros; texto: string }[] = [
   { que: 'todos', texto: 'Todos' },
   { que: 'nueva', texto: 'En una factura de este mes' },
   { que: 'existente', texto: 'Pagan una factura que ya existía' },
+  { que: 'suplido_recibido', texto: 'Suplidos recibidos' },
   { que: 'pendiente', texto: 'Falta saber de quién son' },
 ]
 export function filtrarCobros(cs: readonly CobroRelacion[], f: FiltroCobros, busca = ''): CobroRelacion[] {
   const b = busca.trim().toLowerCase()
-  return cs.filter((c) => (f === 'todos' || (f === 'nueva' ? c.nuevaCent > 0 : f === 'existente' ? c.existenteCent > 0 : c.pendienteCent > 0 || c.donde === 'no_cuadra'))
+  return cs.filter((c) => (f === 'todos' || (f === 'nueva' ? c.nuevaCent > 0 : f === 'existente' ? c.existenteCent > 0 : f === 'suplido_recibido' ? c.suplidoRecibidoCent > 0 : c.pendienteCent > 0 || c.donde === 'no_cuadra'))
     && (!b || `${c.nombre ?? ''} ${c.cliente ?? ''} ${c.partes.map((p) => p.factura ?? '').join(' ')}`.toLowerCase().includes(b)))
 }
 export const cuantos = (cs: readonly CobroRelacion[], f: FiltroCobros) => filtrarCobros(cs, f).length
@@ -135,7 +153,7 @@ const cliente = (nombre: string | null, codigo: number | null) => (nombre ? `${n
 export const COLUMNAS_COBROS = ['Fecha', 'Cómo se cobró', 'Cliente', 'Importe', 'Dónde está', 'Factura'] as const
 export function filasCobros(r: Relacion): (string | number)[][] {
   return r.cobros.map((c) => [fechaCorta(c.fecha), viaEnPalabras(c.via), cliente(c.nombre, c.cliente), c.importeCent / 100,
-    c.donde === 'nueva' ? 'En una factura de este mes' : c.donde === 'existente' ? 'Paga una factura que ya existía' : c.donde === 'pendiente' ? 'Falta saber de quién es'
+    c.donde === 'nueva' ? 'En una factura de este mes' : c.donde === 'existente' ? 'Paga una factura que ya existía' : c.donde === 'suplido_recibido' ? 'Suplido recibido (555)' : c.donde === 'pendiente' ? 'Falta saber de quién es'
       : c.donde === 'no_cuadra' ? 'No cuadra' : 'En varias',
     dondeEnPalabras(c)])
 }
@@ -145,6 +163,16 @@ export const COLUMNAS_FACTURAS = ['Número', 'Fecha', 'Cliente', 'Total', 'Hecha
 export function filasFacturas(r: Relacion): (string | number)[][] {
   return r.facturas.map((f) => [f.numero ?? 'Por emitir', f.estado === 'por_emitir' ? '—' : fechaCorta(f.fecha), cliente(f.nombre, f.cliente), f.totalCent / 100,
     f.origen === 'cegid' ? 'Cegid' : f.estado === 'prueba' ? 'Sumied (prueba)' : 'Sumied'])
+}
+
+/** R23m · Un pago a cuenta, en palabras: «Pagado este mes 100,00 € · le quedan 21,00 €». */
+export function pagoACuentaEnPalabras(x: PagoACuenta): string {
+  return `Pago a cuenta: este mes ${euros(x.pagadoMesCent)}${x.pagadoAntesCent ? ` · antes ${euros(x.pagadoAntesCent)}` : ''}`
+    + (x.quedaCent == null ? ' · no se sabe su total' : x.quedaCent > 0 ? ` · le quedan ${euros(x.quedaCent)}` : ' · ya está pagada entera')
+}
+/** Las filas de los pagos a cuenta, detrás de las facturas del mes en el Excel y el PDF para QBO. */
+export function filasPagosACuenta(r: Relacion): (string | number)[][] {
+  return r.pagosACuenta.map((x) => [x.factura, '—', cliente(x.nombre, x.cliente), (x.totalCent ?? 0) / 100, pagoACuentaEnPalabras(x)])
 }
 
 /** Cuántas facturas y cuánto, de Sumied (emitidas y por emitir) y de Cegid. */
