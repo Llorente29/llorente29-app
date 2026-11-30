@@ -61,7 +61,12 @@ export interface FuenteDireccion {
   cp?: string | null
   poblacion?: string | null
   provincia?: string | null
+  /** R23f · El país. En la dirección estándar de Bitrix24 (ADDRESS), ADDRESS_COUNTRY aunque el mapa no lo diga. */
+  pais?: string | null
 }
+
+/** R23f · El campo del país de una fuente: el suyo o, en la dirección estándar, ADDRESS_COUNTRY. */
+export const paisDe = (d: FuenteDireccion) => d.pais ?? (d.calle === 'ADDRESS' ? 'ADDRESS_COUNTRY' : null)
 
 export interface MapaBitrix {
   /** Quién es el mapa (la cuenta de Sumied o su nombre), para el registro. */
@@ -142,7 +147,7 @@ export const MAPA_QBO: MapaBitrix = {
 export function camposQueSePiden(mapa: MapaBitrix): string[] {
   const out = new Set<string>(['ID'])
   for (const c of mapa.campos) if (c.codigo) out.add(c.codigo)
-  for (const d of mapa.direcciones ?? []) for (const k of [d.calle, d.cp, d.poblacion, d.provincia]) if (k) out.add(k)
+  for (const d of mapa.direcciones ?? []) for (const k of [d.calle, d.cp, d.poblacion, d.provincia, paisDe(d)]) if (k) out.add(k)
   return [...out]
 }
 
@@ -183,8 +188,11 @@ export function textoDeDireccion(v: unknown): string | null {
   return t === '' ? null : t
 }
 
-/** Un código postal español (5 cifras) dentro de un texto de dirección. */
-const cpDelTexto = (t: string | null) => (t ? /\b(\d{5})\b/.exec(t)?.[1] ?? null : null)
+/**
+ * Un código postal español (5 cifras) dentro de un texto de dirección. R23f · Sin cifras pegadas, aunque vaya pegado a
+ * letras: «CP28770» (antes, con \b, no salía).
+ */
+export const cpDelTexto = (t: string | null) => (t ? /(?<!\d)(\d{5})(?!\d)/.exec(t)?.[1] ?? null : null)
 
 /** Una empresa de crm.company.list → la ficha del cliente, solo con los campos del mapa. */
 export function leerEmpresa(fila: Record<string, unknown>, mapa: MapaBitrix): FichaBitrix {
@@ -255,9 +263,13 @@ export function leerEmpresa(fila: Record<string, unknown>, mapa: MapaBitrix): Fi
       const cp = d.cp ? textoDe(fila[d.cp]) : cpDelTexto(calle)
       const poblacion = d.poblacion ? textoDe(fila[d.poblacion]) : null
       const provincia = d.provincia ? textoDe(fila[d.provincia]) : null
+      const kPais = paisDe(d)
+      const pais = kPais ? textoDe(fila[kPais]) : null
       if (!calle && !cp && !poblacion && !provincia) continue
-      if (!f.direccionDe) { Object.assign(f, { calle, cp, poblacion, provincia, direccionDe: d.etiqueta }); continue }
+      if (!f.direccionDe) { Object.assign(f, { calle, cp, poblacion, provincia, direccionDe: d.etiqueta }, pais ? { pais } : {}); continue }
       f.otrasDirecciones.push({ etiqueta: d.etiqueta, texto: [calle, cp, poblacion, provincia].filter(Boolean).join(', ') })
+      // R23f · La principal sin ciudad: la de otra con el mismo código postal, solo para PROPONERLA (no se mezclan).
+      if (!f.poblacion && !f.ciudadDeOtra && f.cp && cp === f.cp && poblacion) f.ciudadDeOtra = { ciudad: poblacion, provincia, cp, de: d.etiqueta }
     }
   }
   if (!f.nombre) { f.nombre = `Empresa ${f.idExterno} de Bitrix24`; f.avisos.push('Sin nombre en Bitrix24.') }
