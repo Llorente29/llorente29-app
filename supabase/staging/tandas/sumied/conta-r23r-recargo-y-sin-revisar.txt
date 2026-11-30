@@ -3,5 +3,7 @@
 # «Hay un error» se queda. La 2345 no hace nada en staging (sin la empresa de QBO).
 supabase/migrations/20261130T2338_r23r_revisada_al_decidir_columnas.sql
 supabase/migrations/20261130T2340_r23r_revisada_al_decidir.sql
+supabase/migrations/20261130T2350_r23r_emitir_iva_linea_a_linea.sql
 supabase/staging/sql/20261130_r23r_revisada_al_decidir_prueba.sql
+supabase/staging/sql/20261130_r23g_emitir_series_prueba.sql
 supabase/migrations/20261130T2345_r23r_revisadas_al_decidir_noviembre.sql

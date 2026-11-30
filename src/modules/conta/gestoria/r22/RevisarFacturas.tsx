@@ -95,7 +95,7 @@ export interface PropsRevisarFacturas {
 }
 
 const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES')} ${x === 1 ? uno : varios}`
-const TIPOS: TipoAviso[] = ['correccion_no_cuadra', 'suplido_no_cuadra', 'suplidos', 'sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'iva', 'importe', 'sin_anteriores']
+const TIPOS: TipoAviso[] = ['suplido_no_cuadra', 'suplidos', 'sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'iva', 'importe', 'sin_anteriores']
 const pct = (x: number) => `${x.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`
 /** R23r · «Lo decidió X el 30/11 13:36.»; si X ya lleva «(decisión del …)» (una tanda), sin repetir la fecha. */
 const quienDecidio = (quien: string | null, at: string) => (quien && /\(decisión del /.test(quien) ? `Lo decidió ${quien}.` : `Lo decidió ${quien ?? 'alguien'} el ${cuando(at)}.`)

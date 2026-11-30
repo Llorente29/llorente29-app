@@ -8,6 +8,8 @@
 #         las correcciones, los suplidos y los cambios de cliente). No escribe ninguna fila al aplicarse.
 #   2345  Datos sobre lo que existe (autorizo): las facturas de noviembre de QBO que ya vienen de decisiones (18 medidas el
 #         30/11), revisadas al decidir. Quedan sin revisar 725 y 1001 (un cobro que entró sin decisión).
+#   2350  CAMBIA conta_qbo_emitir (misma firma): el IVA de cada línea emitida, exacto (decisión de Julio, 30/11, opción A:
+#         el IVA línea a línea); quita el céntimo de margen. No escribe ninguna fila.
 #
 # No toca lo mandado a Cegid, ni las facturas, ni la contabilidad. No habla con Cegid, GoCardless ni Bitrix24. Nada en el
 # camino del pedido. Lo cuenta r23r-revisada-al-decidir.sql (regla 31). El real lo lanza Julio.
@@ -15,3 +17,4 @@ cuenta: scripts/conta/produccion/cuentas/r23r-revisada-al-decidir.sql
 supabase/migrations/20261130T2338_r23r_revisada_al_decidir_columnas.sql
 supabase/migrations/20261130T2340_r23r_revisada_al_decidir.sql
 supabase/migrations/20261130T2345_r23r_revisadas_al_decidir_noviembre.sql
+supabase/migrations/20261130T2350_r23r_emitir_iva_linea_a_linea.sql

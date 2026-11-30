@@ -1,5 +1,6 @@
-# R23r · la vuelta atrás, en orden inverso: primero las revisiones al decidir de noviembre fuera (y las de antes otra vez
+# R23r · la vuelta atrás, en orden inverso: primero conta_qbo_emitir como la dejó la 0745; después las revisiones al decidir de noviembre fuera (y las de antes otra vez
 # vivas), después los disparadores, las funciones y (sin revisiones que las usen) las dos columnas.
 cuenta: scripts/conta/produccion/cuentas/r23r-revisada-al-decidir.sql
+supabase/vuelta-atras/20261130T2350_r23r_emitir_iva_linea_a_linea.down.sql
 supabase/vuelta-atras/20261130T2345_r23r_revisadas_al_decidir_noviembre.down.sql
 supabase/vuelta-atras/20261130T2340_r23r_revisada_al_decidir.down.sql

@@ -15,6 +15,8 @@
 --   5. 9105: «Está bien»; después una corrección de una persona → revisada al decidir, el mismo total.
 --   6. 9106: «Hay un error»; una corrección después → sigue con su error (sale en Pendientes).
 --   7. La vuelta atrás de la 2340: sin disparadores ni funciones; las dos columnas se quedan (hay revisiones al decidir).
+--   8. La 2350: public.conta_qbo_emitir pide el IVA de cada línea exacto (sin el céntimo de margen), y su vuelta atrás lo
+--      devuelve. Emitir de verdad con la 2350 lo prueba otra vez 20261130_r23g_emitir_series_prueba.sql (en la lista de staging).
 -- sin usuario: lo nuevo son disparadores y funciones internas (sin permiso para nadie): corren con lo que escriben los
 -- botones y conta-cegid-mandar; aquí se escribe directo en las tablas para probar la regla.
 
@@ -115,5 +117,20 @@ do $$ begin
     raise exception 'PRUEBA R23r · 7: con revisiones al decidir, por_decision se queda.';
   end if;
   raise notice 'PRUEBA R23r · 7: la vuelta atrás, en verde.';
+end $$;
+
+-- 8 · La 2350: el IVA de cada línea, sin margen; y su vuelta atrás.
+do $$ declare v text := (select prosrc from pg_proc where proname = 'conta_qbo_emitir'); begin
+  if v is null then raise exception 'PRUEBA R23r · 8: falta public.conta_qbo_emitir.'; end if;
+  if position($q$(v_l->>'iva_cent')::bigint <> round((v_l->>'base_cent')::numeric * 0.21)$q$ in v) = 0 or position('0.21)) > 1 then' in v) > 0 then
+    raise exception 'PRUEBA R23r · 8: conta_qbo_emitir tenía que pedir el IVA de cada línea exacto (la 2350).';
+  end if;
+end $$;
+\i supabase/vuelta-atras/20261130T2350_r23r_emitir_iva_linea_a_linea.down.sql
+do $$ begin
+  if position('0.21)) > 1 then' in (select prosrc from pg_proc where proname = 'conta_qbo_emitir')) = 0 then
+    raise exception 'PRUEBA R23r · 8: la vuelta atrás de la 2350 tenía que devolver el céntimo de margen.';
+  end if;
+  raise notice 'PRUEBA R23r · 8: la 2350 y su vuelta atrás, en verde.';
 end $$;
 rollback;

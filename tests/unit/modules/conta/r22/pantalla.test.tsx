@@ -76,11 +76,11 @@ describe('R22a · la revisión de las facturas', () => {
     expect(h).not.toContain('data-prueba="con-avisos"')
   })
   it('si lo revisado no es lo del paso 4, lo dice; y lo que no cuadra al céntimo, también', () => {
-    const r = armarRevision({ ...{ mes: MES, serie: '1', clientes: [], conceptos: [], anteriores: [] }, mandado: [l('PM1', 101, 0.02, 0.02), l('PM2', 101, 0.02, 0.02), l('PM3', 101, 0.02, 0.02)] })
+    const r = armarRevision({ ...{ mes: MES, serie: '1', clientes: [], conceptos: [], anteriores: [] }, mandado: [l('PM1', 101, 0.05, 0.02)] })
     const h = renderToStaticMarkup(<RevisarFacturas {...props({ revision: r })} />)
     expect(h).toContain('no es lo del paso 4')
     expect(h).toContain('1 factura no se enseña porque no cuadra al céntimo con lo mandado a Cegid')
-    expect(h).toContain('Cliente 101 (101), 0,06 €')
+    expect(h).toContain('Cliente 101 (101), 0,02 €')
     expect(h).toContain('Ninguna factura')
   })
   it('el paso 4 tiene «Revisar las N facturas», que no es el botón principal', () => {
