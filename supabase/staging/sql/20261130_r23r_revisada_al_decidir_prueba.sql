@@ -14,7 +14,7 @@
 --      pantalla, «Ha cambiado»).
 --   5. 9105: «Está bien»; después una corrección de una persona → revisada al decidir, el mismo total.
 --   6. 9106: «Hay un error»; una corrección después → sigue con su error (sale en Pendientes).
---   7. La vuelta atrás de la 2340: sin disparadores ni funciones; las dos columnas se quedan (hay revisiones al decidir).
+--   7. La vuelta atrás de la 2340 (sin disparadores ni funciones; las columnas se quedan) y la de la 2338 (las quita).
 --   8. La 2350: public.conta_qbo_emitir pide el IVA de cada línea exacto (sin el céntimo de margen), y su vuelta atrás lo
 --      devuelve. Emitir de verdad con la 2350 lo prueba otra vez 20261130_r23g_emitir_series_prueba.sql (en la lista de staging).
 -- sin usuario: lo nuevo son disparadores y funciones internas (sin permiso para nadie): corren con lo que escriben los
@@ -114,9 +114,23 @@ do $$ begin
     raise exception 'PRUEBA R23r · 7: la vuelta atrás deja alguna función.';
   end if;
   if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_factura_revision' and column_name = 'por_decision') then
-    raise exception 'PRUEBA R23r · 7: con revisiones al decidir, por_decision se queda.';
+    raise exception 'PRUEBA R23r · 7: la vuelta atrás de la 2340 no toca las columnas (son de la 2338).';
   end if;
-  raise notice 'PRUEBA R23r · 7: la vuelta atrás, en verde.';
+end $$;
+-- La de la 2338: con revisiones al decidir, PARA; sin ellas, quita las columnas.
+do $$ begin
+  begin
+    perform 1 from public.conta_factura_revision where por_decision is not null;
+    if not found then raise exception 'PRUEBA R23r · 7: tenía que haber revisiones al decidir.'; end if;
+  end;
+end $$;
+delete from public.conta_factura_revision where por_decision is not null;
+\i supabase/vuelta-atras/20261130T2338_r23r_revisada_al_decidir_columnas.down.sql
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_factura_revision' and column_name in ('por_decision', 'decision_at')) then
+    raise exception 'PRUEBA R23r · 7: la vuelta atrás de la 2338 tenía que quitar las dos columnas.';
+  end if;
+  raise notice 'PRUEBA R23r · 7: las vueltas atrás de la 2340 y la 2338, en verde.';
 end $$;
 
 -- 8 · La 2350: el IVA de cada línea, sin margen; y su vuelta atrás.
