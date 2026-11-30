@@ -71,7 +71,7 @@ export function resumenPdf(JsPDF: JsPdfCtor, r: ResumenMes, cabecera: { titulo: 
   // El cuadre.
   const ls = lineasCuadre(r)
   const frase = (letra('Inter', 9, APOYO), partir(APARTADOS.cuadre.frase, util))
-  sitio(10 + frase.length * 4 + ls.length * 6)
+  sitio(16 + frase.length * 4 + ls.length * 6)
   letra('InterBold', 12.5, VERDE); doc.text(APARTADOS.cuadre.titulo, m, y); y += 5
   letra('Inter', 9, APOYO); doc.text(frase, m, y); y += frase.length * 4 + 3
   const xi = m, xd = m + 150
@@ -79,7 +79,9 @@ export function resumenPdf(JsPDF: JsPdfCtor, r: ResumenMes, cabecera: { titulo: 
     const ultima = i === ls.length - 1
     if (ultima) { doc.setDrawColor(TINTA[0], TINTA[1], TINTA[2]); doc.setLineWidth(0.4); doc.line(xi, y - 3.6, xd, y - 3.6) }
     letra(ultima || i === 0 ? 'InterBold' : 'Inter', 10.5, ultima && c !== 0 ? ROJO : TINTA)
-    doc.text(enPdf(t), xi, y); doc.text(euros(c), xd, y, { align: 'right' }); y += 6
+    // R23p · Una fila larga («− Cobros resueltos que aún no están en una factura: pulsa …») se parte: nunca pisa su cifra.
+    const partes = doc.splitTextToSize(enPdf(t), 118) as string[]
+    doc.text(partes, xi, y); doc.text(euros(c), xd, y, { align: 'right' }); y += 6 + (partes.length - 1) * 4.6
   })
   letra('InterSemi', 10, r.cuadre.cuadra ? VERDE : ROJO)
   doc.text(r.cuadre.cuadra ? 'Cuadra al céntimo.' : 'No cuadra: hasta que la diferencia sea 0,00 €, no se emite.', xi, y)
