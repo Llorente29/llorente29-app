@@ -163,7 +163,8 @@ for (const tam of TAMANOS) {
       await expect(p.getByRole('button', { name: 'Darlo por bueno' })).toHaveAttribute('title', /No se ha podido comparar con el sumas y saldos de ERP10/)
       await page.screenshot({ path: `${DIR}/sin-comparar-${tam.width}.png` })
       await p.getByLabel('El sumas y saldos de ERP10').setInputFiles('tests/conta/fixtures/importar/erp10/sumas_y_saldos.xlsx')
-      await expect(page.getByRole('status').filter({ hasText: /^Comparado con el sumas y saldos de ERP10: las \d+ cuentas, iguales al céntimo en el debe y en el haber\.$/ })).toBeVisible({ timeout: 60_000 })
+      // X14p · El fichero del ejemplo no dice hasta qué día llega: se compara y se recuerda hasta qué día tiene que llegar.
+      await expect(page.getByRole('status').filter({ hasText: /^Comparado con el sumas y saldos de ERP10: las \d+ cuentas, iguales al céntimo en el debe y en el haber\. El fichero no dice hasta qué día llega: tiene que llegar hasta el \d\d\/\d\d\/\d{4}, ni un día más\. Lo de después lo lleva ya Sumied y no se compara\.$/ })).toBeVisible({ timeout: 60_000 })
       await expect(p.getByRole('status').filter({ hasText: '✓ Leído y cuadra con ERP10' })).toBeVisible({ timeout: 30_000 })
       await expect(fila(page, 'Diario')).toContainText('10 asientos')
       await expect(fila(page, 'Diario')).toContainText('igual que en ERP10, mes a mes')
