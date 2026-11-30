@@ -10,16 +10,29 @@
 //      apunta nada y no se toca el proveedor.
 //   2. La puerta de las demos: una cuenta de demostración solo manda al buzón de pruebas fijo.
 //   3. El freno de siempre de las facturas de venta («factura_venta» en CORREO_MARCA_ABIERTOS, cerrado hasta que Julio lo
-//      abra), y el remitente (el de Sumied o uno de un dominio verificado).
-//   4. El PDF guardado (pdf_path de la factura, el mismo que dejó la emisión) y el correo al proveedor.
-//   5. El resultado, en el registro del envío (conta_envio_factura_resultado, con la clave de servicio).
+//      abra), y por dónde sale: R23s · el Gmail de la empresa (desde la dirección comprobada; las respuestas, a la misma
+//      salvo que Ajustes diga otra) o, la otra opción, el servicio de correo de Sumied (el remitente de Sumied o uno de un
+//      dominio verificado).
+//   4. El PDF guardado (pdf_path de la factura, el mismo que dejó la emisión) y el correo, con sus mismos bytes.
+//   5. El resultado, en el registro del envío (conta_envio_factura_resultado, con la clave de servicio). Si Gmail pone un
+//      límite, se dice y quien llama para (se sigue después); si Google ya no acepta el permiso, «volver a conectar».
 
 import { correoFacturaQbo, dominiosVerificados, nombreAdjunto, remitenteEnvio } from './facturaQboCorreo.ts'
+import { correoValido } from './facturaVentaCorreo.ts'
+import type { TipoFallo } from './gmail/gmail.ts'
 
 export interface Empezado {
   envio: string; para: string; pdf_path: string; numero: string; fecha: string; total: number | string; cliente: string; mes: string
   empresa: string; empresa_correo: string | null; asunto: string | null; cuerpo: string | null; remitente: string | null; responder_a: string | null
   account_id: string; company_id: string
+  /** R23s · Por dónde sale (lo dice la base) y, por Gmail, desde qué dirección comprobada. */
+  via?: 'gmail' | 'resend'; gmail_desde?: string | null
+}
+
+/** R23s · El correo para el Gmail de la empresa: lo mismo, con el PDF en bytes (los mismos que se guardaron al emitir). */
+export interface CorreoPorGmail {
+  desde: string; desdeNombre: string; para: string; responderA: string; asunto: string; texto: string; html: string
+  adjunto: { nombre: string; bytes: Uint8Array }
 }
 
 export interface CorreoAlProveedor {
@@ -31,7 +44,7 @@ export interface Piezas {
   /** conta_envio_factura_empezar con la sesión de quien pulsa: o lo empezado, o el porqué (de la base, en palabras). */
   empezar: (factura: string, reenvio: boolean, quien: string | null) => Promise<{ ok: true; e: Empezado } | { ok: false; porque: string }>
   /** conta_envio_factura_resultado con la clave de servicio. */
-  apuntar: (envio: string, ok: boolean, proveedorId: string | null, motivo: string | null, remitente: string | null, asunto: string | null) => Promise<void>
+  apuntar: (envio: string, ok: boolean, proveedorId: string | null, motivo: string | null, remitente: string | null, asunto: string | null, proveedor: 'gmail' | 'resend') => Promise<void>
   /** ¿La cuenta es de verdad? (false: demostración). */
   esDeVerdad: (accountId: string) => Promise<boolean>
   /** ¿Está abierto el freno de «factura_venta» para este destino? */
@@ -40,11 +53,19 @@ export interface Piezas {
   bajarPdf: (ruta: string) => Promise<Uint8Array | null>
   /** El proveedor: o el id del correo, o el porqué. */
   mandar: (c: CorreoAlProveedor, envio: string) => Promise<{ ok: true; id: string } | { ok: false; porque: string }>
+  /** R23s · El Gmail de la empresa: o el id del mensaje, o qué ha pasado (permiso, límite u otro). */
+  gmail: (empresa: string, c: CorreoPorGmail, envio: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string }>
   buzonDePruebas: string | null
   dominiosVerificados: string | null
 }
 
-export interface Resultado { enviado: boolean; texto: string; para?: string; envio?: string; demo?: boolean }
+export interface Resultado {
+  enviado: boolean; texto: string; para?: string; envio?: string; demo?: boolean
+  /** R23s · Gmail ha puesto un límite: quien llama para y se sigue después. */
+  limite?: boolean
+  /** R23s · Google ya no acepta el permiso: hay que volver a conectar (Ajustes). */
+  reconectar?: boolean
+}
 
 export function base64(bytes: Uint8Array): string {
   let s = ''
@@ -61,16 +82,22 @@ export async function enviarFacturaQbo(p: Piezas, factura: string, reenvio: bool
     return await seguir(p, e)
   } catch (x) {
     // Lo que no se espera (la red, el almacén): el envío no se queda «enviando», queda en fallo y se dice.
-    const texto = `No se ha enviado la ${e.numero}: ${x instanceof Error ? x.message : String(x)}.`
-    await p.apuntar(e.envio, false, null, texto, null, null).catch(() => undefined)
+    // R23s · Por Gmail, un corte de la red a mitad no dice si salió (Gmail no tiene clave de idempotencia que mirar sin
+    // leer el correo, y Sumied no lo lee): se dice dónde mirarlo antes de reenviar.
+    const porque = x instanceof Error ? x.message : String(x)
+    const texto = e.via === 'gmail'
+      ? `No se sabe si ha salido la ${e.numero}: ${porque}. Mira en «Enviados» del Gmail de la empresa antes de reenviarla.`
+      : `No se ha enviado la ${e.numero}: ${porque}.`
+    await p.apuntar(e.envio, false, null, texto, null, null, e.via === 'gmail' ? 'gmail' : 'resend').catch(() => undefined)
     return { enviado: false, texto, para: e.para, envio: e.envio }
   }
 }
 
 async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
-  const fallo = async (texto: string, rem: string | null = null, asunto: string | null = null): Promise<Resultado> => {
-    await p.apuntar(e.envio, false, null, texto, rem, asunto)
-    return { enviado: false, texto, para: e.para, envio: e.envio }
+  const via = e.via === 'gmail' ? 'gmail' : 'resend'
+  const fallo = async (texto: string, rem: string | null = null, asunto: string | null = null, extra: Partial<Resultado> = {}): Promise<Resultado> => {
+    await p.apuntar(e.envio, false, null, texto, rem, asunto, via)
+    return { enviado: false, texto, para: e.para, envio: e.envio, ...extra }
   }
 
   // 2 · La puerta de las demos.
@@ -85,6 +112,7 @@ async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
 
   // 3 · El freno y el remitente.
   if (!demo && !p.frenoAbierto(para)) return fallo(`No se ha enviado la ${e.numero} a ${para}: los correos de facturas aún están cerrados (los abre Julio).`)
+  if (via === 'gmail') return porGmail(p, e, para, demo, fallo)
   const rem = remitenteEnvio(e.empresa, e.remitente, e.responder_a || e.empresa_correo, dominiosVerificados(p.dominiosVerificados))
   if (!rem.ok) return fallo(rem.porque)
   const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa })
@@ -99,10 +127,35 @@ async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
   if (!r.ok) return fallo(`No se ha enviado la ${e.numero} a ${para}: el servicio de correo lo ha rechazado (${r.porque}).`, rem.from, c.asunto)
 
   // 5 · El resultado.
-  await p.apuntar(e.envio, true, r.id, null, rem.from, c.asunto)
+  await p.apuntar(e.envio, true, r.id, null, rem.from, c.asunto, 'resend')
   return {
     enviado: true, para, envio: e.envio, ...(demo ? { demo: true } : {}),
     texto: demo ? `Enviada la ${e.numero} al buzón de pruebas (${para}): en la demo no se manda a ${e.para}.` : `Enviada la ${e.numero} a ${para}.`,
+  }
+}
+
+/** R23s · Por el Gmail de la empresa: desde la dirección comprobada, con el PDF guardado tal cual. */
+async function porGmail(p: Piezas, e: Empezado, para: string, demo: boolean,
+  fallo: (texto: string, rem?: string | null, asunto?: string | null, extra?: Partial<Resultado>) => Promise<Resultado>): Promise<Resultado> {
+  const desde = correoValido(e.gmail_desde)
+  if (!desde) return fallo(`No se ha enviado la ${e.numero}: falta comprobar desde qué dirección del Gmail de la empresa salen las facturas (Ajustes › Ejercicio).`)
+  const responderA = correoValido(e.responder_a) ?? desde
+  const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa })
+  const pdf = await p.bajarPdf(e.pdf_path)
+  if (!pdf || pdf.length === 0) return fallo(`No se ha enviado la ${e.numero}: no se ha podido leer su PDF guardado.`, desde, c.asunto)
+  const r = await p.gmail(e.company_id, {
+    desde, desdeNombre: e.empresa, para, responderA, asunto: c.asunto, texto: c.texto, html: c.html,
+    adjunto: { nombre: nombreAdjunto(e.numero), bytes: pdf },
+  }, e.envio)
+  if (!r.ok) {
+    if (r.tipo === 'limite') return fallo(`No se ha enviado la ${e.numero}: Gmail ha puesto un límite de envíos a esta cuenta por ahora. Las que faltan, se envían más tarde.`, desde, c.asunto, { limite: true })
+    if (r.tipo === 'permiso') return fallo(`No se ha enviado la ${e.numero}: Google ya no deja a Sumied enviar desde el Gmail de la empresa. Vuelve a conectar en Ajustes › Ejercicio.`, desde, c.asunto, { reconectar: true })
+    return fallo(`No se ha enviado la ${e.numero} a ${para}: Gmail lo ha rechazado (${r.porque}).`, desde, c.asunto)
+  }
+  await p.apuntar(e.envio, true, r.id, null, desde, c.asunto, 'gmail')
+  return {
+    enviado: true, para, envio: e.envio, ...(demo ? { demo: true } : {}),
+    texto: demo ? `Enviada la ${e.numero} al buzón de pruebas (${para}) desde ${desde}: en la demo no se manda a ${e.para}.` : `Enviada la ${e.numero} a ${para} desde ${desde}.`,
   }
 }
 

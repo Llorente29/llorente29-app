@@ -491,3 +491,10 @@ verify_jwt = true
 # da la firma de svix (RESEND_ENVIOS_WEBHOOK_SECRET).
 [functions.conta-factura-correo-aviso]
 verify_jwt = false
+
+# R23s (30/11) conta-envio-gmail · «Conectar con Google» para enviar las
+# facturas desde el Gmail de la empresa (un único permiso: enviar correo).
+# verify_jwt = true: solo un administrador o un encargado de la empresa; el
+# permiso de Google, en el Vault.
+[functions.conta-envio-gmail]
+verify_jwt = true

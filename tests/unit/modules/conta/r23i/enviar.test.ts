@@ -10,7 +10,7 @@ import { enviarFacturaQbo, type CorreoAlProveedor, type Empezado, type Piezas } 
 const E: Empezado = {
   envio: 'e1', para: 'uno@ejemplo.test', pdf_path: 'a/ventas/i1/abc.pdf', numero: '2026/1/2750', fecha: '2026-11-30', total: 121, cliente: 'Cliente Uno, S.L.',
   mes: '2026-11', empresa: 'Gestoría de Prueba', empresa_correo: 'contacto@ejemplo.test', asunto: null, cuerpo: null, remitente: null, responder_a: null,
-  account_id: 'a', company_id: 'c',
+  account_id: 'a', company_id: 'c', via: 'resend', gmail_desde: null,
 }
 const PDF = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 52])
 
@@ -25,6 +25,7 @@ function piezas(x: Partial<Piezas> & { empezado?: Empezado | string } = {}) {
     frenoAbierto: () => true,
     bajarPdf: async (r) => { pdfs.push(r); return PDF },
     mandar: async (c) => { mandados.push(c); return { ok: true, id: 'prov-1' } },
+    gmail: async () => { throw new Error('por Resend no se toca Gmail') },
     buzonDePruebas: null, dominiosVerificados: null,
     ...x,
   }
@@ -49,7 +50,7 @@ describe('R23i · enviar una factura (proveedor simulado)', () => {
     expect(c.reply_to).toBe('contacto@ejemplo.test')
     expect(c.subject).toBe('Factura 2026/1/2750 · noviembre de 2026')
     expect(c.attachments).toEqual([{ filename: 'Factura 2026-1-2750.pdf', content: btoa(String.fromCharCode(...PDF)) }])
-    expect(s.apuntes).toEqual([['e1', true, 'prov-1', null, c.from, c.subject]])
+    expect(s.apuntes).toEqual([['e1', true, 'prov-1', null, c.from, c.subject, 'resend']])
   })
   it('el freno cerrado: no se manda, y queda apuntado el porqué', async () => {
     const s = piezas({ frenoAbierto: () => false })
