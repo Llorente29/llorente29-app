@@ -68,7 +68,7 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
   const previa = correoFacturaQbo({ asunto, cuerpo }, EJEMPLO)
   return (
     <TarjetaApartado titulo="Envío de facturas a clientes" movil={movil} etiqueta="Envío de facturas">
-      <section aria-label="Envío de facturas a clientes" data-prueba="envio-facturas-ajuste">
+      <section aria-label="Envío de facturas" data-prueba="envio-facturas-ajuste">
         <p className="cx-ayuda" style={{ margin: 0 }} data-prueba="envio-facturas-estado">
           {on
             ? <>Encendido{a?.encendidoAt ? ` desde el ${fechaLarga(a.encendidoAt.slice(0, 10))}` : ''}{a?.encendidoPor ? ` (${a.encendidoPor})` : ''}: desde «Facturar el mes › Enviar las facturas» se envía cada factura emitida a su cliente.</>

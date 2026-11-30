@@ -13,6 +13,8 @@ select clave, valor from (
    group by i.account_id
   union all
   select 'envío de facturas · empresas encendidas · envíos apuntados',
+         -- quieta: las dos tablas las crea esta tanda, vacías y con el interruptor apagado en todas las empresas; sin
+         -- encender (un administrador, a mano) nadie puede escribir en ellas, así que no crecen a mitad del ensayo.
          case when to_regclass('public.conta_envio_facturas_ajuste') is null then '0 · 0'
               else (xpath('/row/n/text()', query_to_xml('select count(*) n from public.conta_envio_facturas_ajuste where encendido', false, true, '')))[1]::text
                    || ' · ' || (xpath('/row/n/text()', query_to_xml('select count(*) n from public.conta_factura_envio', false, true, '')))[1]::text end
