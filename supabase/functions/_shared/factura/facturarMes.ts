@@ -196,6 +196,11 @@ export interface EstadoDelMes {
   vistoBueno: VistoBueno | null
   /** El paso 5 (de pasoCinco), si ya se ha comprobado. */
   paso5: PasoCinco | null
+  /** R23o · «Facturar con Sumied» encendido y el mes es el de la fecha «desde» o posterior: los pasos 3 a 5 son
+   *  «Revisar las facturas», «Emitir las facturas» y «Comprobar las facturas emitidas», sin «Mandar a Cegid». Lo de la
+   *  emisión: si ha acabado («hecho» en conta_qbo_emision_avance), cuántas hay emitidas y cuántas sin su PDF. Sin él
+   *  (o null), los cinco pasos de Cegid, como siempre. */
+  sumied?: { emitido: boolean; emitidas: number; sinPdf: number } | null
 }
 
 export interface Paso {
@@ -213,8 +218,10 @@ export interface Pasos {
   actual: 1 | 2 | 3 | 4 | 5 | 6
   porResolver: number
   pendientes: number
-  /** «Mandar N cobros a Cegid» solo con el cuadre a 0,00 € y algo que mandar. */
+  /** «Mandar N cobros a Cegid» solo con el cuadre a 0,00 € y algo que mandar. Con Sumied, «Añadir N cobros a las facturas». */
   puedeMandar: boolean
+  /** R23o · Los pasos de «Facturar con Sumied» (ver EstadoDelMes.sumied). */
+  sumied: boolean
 }
 
 const eur = (cent: number) => {
@@ -236,6 +243,7 @@ export function pasosDelMes(e: EstadoDelMes): Pasos {
   const vbOk = !!(e.paso4 && e.vistoBueno && e.vistoBueno.totalCent === e.paso4.serie1.totalCent && e.vistoBueno.facturas === e.paso4.serie1.facturas)
   const h4 = h3 && vbOk
   const h5 = h4 && !!e.paso5 && e.paso5.faltan.length === 0
+  if (e.sumied) return pasosSumied(e, e.sumied, { h1, h2, vbOk, porResolver, pendientes })
   const hechos = [h1, h2, h3, h4, h5]
   const resultados = [
     e.preparado ? `Cobrado a clientes: ${eur(e.preparado.cobradoCent)}. Listo para mandar: ${n(e.preparado.listos, 'cobro', 'cobros')}. Pendiente de decidir: ${n(e.preparado.casos, 'caso', 'casos')}.` : null,
@@ -247,7 +255,28 @@ export function pasosDelMes(e: EstadoDelMes): Pasos {
   const primero = hechos.indexOf(false)
   const actual = (primero === -1 ? 6 : primero + 1) as Pasos['actual']
   const pasos = hechos.map((h, i): Paso => ({ numero: (i + 1) as Paso['numero'], hecho: h, activo: i + 1 === actual, resultado: h ? resultados[i] : null }))
-  return { pasos, actual, porResolver, pendientes, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra }
+  return { pasos, actual, porResolver, pendientes, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra, sumied: false }
+}
+
+/** R23o · Los pasos con «Facturar con Sumied»: 1 Preparar, 2 Resolver, 3 Revisar las facturas (todos los cobros en sus
+ *  facturas, el cuadre a 0,00 € y el visto bueno de QBO de esas mismas facturas), 4 Emitir las facturas (la emisión del
+ *  mes, acabada) y 5 Comprobar las facturas emitidas (cada una con su PDF). Ninguno pide «Mandar a Cegid». */
+function pasosSumied(e: EstadoDelMes, s: NonNullable<EstadoDelMes['sumied']>, x: { h1: boolean; h2: boolean; vbOk: boolean; porResolver: number; pendientes: number }): Pasos {
+  const h3 = x.h2 && e.porMandar === 0 && e.mandados > 0 && e.cuadre.cuadra && x.vbOk
+  const h4 = h3 && s.emitido && s.emitidas > 0
+  const h5 = h4 && s.sinPdf === 0
+  const hechos = [x.h1, x.h2, h3, h4, h5]
+  const resultados = [
+    e.preparado ? `Cobrado a clientes: ${eur(e.preparado.cobradoCent)}. Pendiente de decidir: ${n(e.preparado.casos, 'caso', 'casos')}.` : null,
+    x.pendientes ? `Revisado. ${n(x.pendientes, 'caso', 'casos')} en Pendientes, fuera de esta factura.` : 'Todo resuelto.',
+    e.paso4 ? `${n(e.paso4.serie1.facturas, 'factura revisada', 'facturas revisadas')}, ${eur(e.paso4.serie1.totalCent)}. El cuadre da 0,00 € y QBO ha dado el visto bueno.` : null,
+    `${n(s.emitidas, 'factura emitida', 'facturas emitidas')}.`,
+    `Las ${n(s.emitidas, 'factura emitida', 'facturas emitidas')} tienen su PDF.`,
+  ]
+  const primero = hechos.indexOf(false)
+  const actual = (primero === -1 ? 6 : primero + 1) as Pasos['actual']
+  const pasos = hechos.map((h, i): Paso => ({ numero: (i + 1) as Paso['numero'], hecho: h, activo: i + 1 === actual, resultado: h ? resultados[i] : null }))
+  return { pasos, actual, porResolver: x.porResolver, pendientes: x.pendientes, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra, sumied: true }
 }
 
 // ── Los pasos 4 y 5 (los hace X): su interfaz ───────────────────────────────────────────────────────────────────────
