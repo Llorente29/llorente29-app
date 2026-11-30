@@ -197,6 +197,8 @@ export const PRODUCTOS: Producto[] = [
     pestanas: [
       { id: 'inicioGestoria', etiqueta: 'Inicio', icono: 'contactos', ruta: R.inicioGestoria, prefijos: [R.inicioGestoria] },
       { id: 'clientesGestoria', etiqueta: 'Clientes', icono: 'contactos', ruta: R.clientesCuotas, prefijos: [R.clientesCuotas, R.clienteGestoria] },
+      // R24 · paso 3 (30/11) · «Impagados»: los recibos devueltos y su recobro.
+      { id: 'impagados', etiqueta: 'Impagados', icono: 'contactos', ruta: R.impagados, prefijos: [R.impagados] },
       // R21 (27/11) · «Facturar el mes»: el asistente de cinco pasos.
       { id: 'facturarMes', etiqueta: 'Facturar el mes', icono: 'facturas', ruta: R.facturarMes, prefijos: [R.facturarMes] },
       // Q10 (25/11) · «Facturas del mes»: lo cobrado por GoCardless frente a la facturación de Cegid.

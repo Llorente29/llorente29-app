@@ -1,0 +1,5 @@
+# R24 · paso 3 · El recobro (va detrás del paso 1: la 0733).
+# 0733 (del paso 1) y 2200 (añade: se puede pasar dos veces), con su prueba.
+supabase/migrations/20261129T0733_r24_recibo_mes.sql
+supabase/migrations/20261130T2200_r24c_recobro.sql
+supabase/staging/sql/20261130_r24c_recobro_prueba.sql

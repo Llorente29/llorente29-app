@@ -473,3 +473,8 @@ verify_jwt = true
 # «portal-avisos» con x-cron-secret (o el servidor con la clave de servicio).
 [functions.conta-portal-avisos]
 verify_jwt = false
+
+# (30/11) conta-recobro-avisar · R24 · paso 3. Manda UN aviso de recobro ya confirmado por una persona, con su sesión: la
+# puerta es la base (conta_recobro_aviso_empezar). verify_jwt = true.
+[functions.conta-recobro-avisar]
+verify_jwt = true

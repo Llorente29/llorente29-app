@@ -281,6 +281,8 @@ export const CONTA = {
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
+    /** R24 · paso 3 · Impagados: los recibos devueltos y su recobro (avisos con enlace de pago, siempre confirmados). */
+    impagados: 'ventas/clientes-y-cuotas/impagados',
     liquidacionPlataforma: 'ventas/liquidaciones/plataforma/:clave',
     /** S01j·2 · La ficha de UNA liquidación de plataforma: sus cifras, su factura de comisión y el correo del que salió. */
     liquidacionFicha: 'ventas/liquidaciones/liquidacion/:id',
@@ -524,6 +526,8 @@ export const rutaFacturarMes = (empresa?: string | null, mes?: string | null): s
   const t = q.toString()
   return `${rutaConta(CONTA.rutas.facturarMes)}${t ? `?${t}` : ''}`
 }
+/** R24 · paso 3 · Impagados, de una empresa si se dice. */
+export const rutaImpagados = (empresa?: string | null): string => `${rutaConta(CONTA.rutas.impagados)}${empresa ? `?${new URLSearchParams({ empresa })}` : ''}`
 export const rutaClienteGestoria = (cliente: string, empresa: string | null): string =>
   `${rutaConta(CONTA.rutas.clienteGestoria)}/${cliente}${empresa ? `?${new URLSearchParams({ empresa })}` : ''}`
 export const rutaLiquidacion = (liqId: string): string => rutaConta(CONTA.rutas.liquidacion, { liqId })

@@ -50,3 +50,4 @@ import '../diseno/plantillas/plantillas.css' // S02 · las seis plantillas
 import './puerta.css' // V02 · Inicio › Documentos, la puerta
 import './liquidaciones.css' // V02 · Ventas › Liquidaciones (tableros 28 y 29)
 import './pagos.css' // PC01 · E2 · Compras › Pagos y la ficha de una remesa (tableros 15 y 16)
+import './impagados.css' // R24 · paso 3 · Impagados, «Reclamar» y sus avisos (la maqueta aprobada, con los cambios del 26/11 y el 30/11)

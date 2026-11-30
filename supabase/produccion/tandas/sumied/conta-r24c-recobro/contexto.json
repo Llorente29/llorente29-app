@@ -1,0 +1,6 @@
+{
+ "_que": "R24 · paso 3 · El recobro · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA. 2200: añade una columna a conta_banco_cobro_tarjeta (la referencia WEB… del abono del TPV, rellena desde el concepto del movimiento) y las tablas y funciones del recobro, vacías. Va detrás de la 0733 (paso 1). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-30T10:45Z",
+ "tanda": { "supabase/migrations/20261130T2200_r24c_recobro.sql": "dc5d3baa2952021293dfffe4871e23c5" },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

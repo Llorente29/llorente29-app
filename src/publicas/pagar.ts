@@ -15,6 +15,9 @@
 //   · S01 · Si la empresa cobra por el TPV de su banco (Redsys), conta-pago
 //     devuelve el formulario ya firmado y esta página lo manda a Redsys. El
 //     cobro lo apunta el aviso del banco (conta-redsys-aviso).
+//   · R24 · paso 3 · Con ?r=<enlace> es el enlace de RECOBRO de un recibo devuelto (conta_recobro_enlace_ver, anon):
+//     lo devuelto, el recargo por devolución (2,00 €) y el total, siempre por el TPV del banco. A la vuelta dice que el
+//     banco lo está confirmando: el recibo se da por pagado cuando el dinero llega al banco, no aquí.
 // Todo lo que viene de la base se pinta como TEXTO (textContent), nunca como HTML.
 
 import { dondeSePaga, irARedsys, metodosEnFrase, quienConfirma } from './pagarPuro'
@@ -74,9 +77,67 @@ function cabecera(e: Enlace, raiz: HTMLElement) {
   return caja
 }
 
+interface Recobro {
+  estado: 'abierto' | 'pagado' | 'anulado' | 'sin_cobro' | 'no_existe'
+  empresa?: string | null
+  color?: string | null
+  mes?: string | null
+  devuelto?: number | null
+  recargo?: number | null
+  total?: number | null
+  metodos?: ('tarjeta' | 'bizum')[]
+}
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const mesEnPalabras = (m: string | null | undefined) => (m && MESES[Number(m.slice(5, 7)) - 1] ? `${MESES[Number(m.slice(5, 7)) - 1]} de ${m.slice(0, 4)}` : '—')
+
+async function arrancarRecobro(raiz: HTMLElement, token: string, vuelta: string | null) {
+  const solo = (texto: string, tono: 'bien' | 'mal' = 'mal') => raiz.replaceChildren(el('h1', 'Pagar el recibo'), el('p', texto, { class: 'aviso', 'data-tono': tono, role: tono === 'mal' ? 'alert' : 'status' }))
+  if (!/^[0-9a-f]{64}$/.test(token)) { solo('Este enlace no está completo. Ábrelo otra vez desde el correo.'); return }
+  try {
+    const e = await llamar<Recobro>('/rest/v1/rpc/conta_recobro_enlace_ver', { p_token: token })
+    if (e.estado === 'no_existe') { solo('Este enlace no existe. Ábrelo otra vez desde el correo.'); return }
+    if (e.color && /^#[0-9a-f]{6}$/i.test(e.color)) document.documentElement.style.setProperty('--marca', e.color)
+    raiz.replaceChildren(el('h1', 'Pagar el recibo'))
+    const caja = el('section', null, { class: 'caja' })
+    const dl = el('dl')
+    for (const [k, v] of [['Recibo de', mesEnPalabras(e.mes)], ['Devuelto', e.devuelto != null ? euros(e.devuelto) : null], ['Gastos de devolución', e.recargo != null ? euros(e.recargo) : null]] as [string, string | null][]) {
+      dl.append(el('dt', k), el('dd', v || '—'))
+    }
+    caja.append(el('p', e.empresa ?? '', { class: 'empresa' }), dl)
+    if (e.estado === 'pagado' || vuelta === 'ok') {
+      raiz.append(el('p', e.estado === 'pagado' ? 'Este recibo ya está pagado. Gracias.' : 'Pago recibido: el banco lo está confirmando. No hace falta que hagas nada más. Gracias.', { class: 'aviso', 'data-tono': 'bien', role: 'status' }), caja)
+      return
+    }
+    if (e.estado === 'anulado') { solo('Este enlace ya no vale. Pide otro a quien te lo mandó.'); return }
+    if (e.estado === 'sin_cobro') { solo(`${e.empresa ?? 'La empresa'} aún no cobra con tarjeta por aquí. Pregúntale cómo pagar.`); return }
+    if (vuelta === 'no') raiz.append(el('p', 'No se ha hecho ningún pago. Puedes intentarlo otra vez.', { class: 'aviso', 'data-tono': 'mal', role: 'status' }))
+    raiz.append(caja)
+    const total = Number(e.total ?? 0)
+    caja.append(el('p', euros(total), { class: 'importe' }), el('p', 'Total a pagar', { class: 'ayuda' }))
+    const fallo = el('p', null, { class: 'aviso', 'data-tono': 'mal', role: 'alert', hidden: '' })
+    const boton = el('button', `Pagar ${euros(total)}`, { type: 'button' }) as HTMLButtonElement
+    boton.addEventListener('click', async () => {
+      fallo.hidden = true; boton.disabled = true; boton.textContent = 'Abriendo el pago…'
+      try {
+        const r = await llamar<{ ok: boolean; texto?: string; redsys?: { url: string; campos: Record<string, string> } }>('/functions/v1/conta-pago', { recobro: token, origen: window.location.origin })
+        if (r.ok && r.redsys) { irARedsys(r.redsys).submit(); return }
+        throw new Error(r.texto || 'No se ha podido abrir el pago.')
+      } catch (x) {
+        fallo.textContent = (x as Error).message; fallo.hidden = false
+        boton.disabled = false; boton.textContent = `Pagar ${euros(total)}`
+      }
+    })
+    caja.append(fallo, boton, el('p', `Pagas en ${dondeSePaga('redsys')}, con ${metodosEnFrase(e.metodos)}. ${e.empresa ?? 'La empresa'} no ve los datos de tu tarjeta.`, { class: 'ayuda' }))
+  } catch (x) {
+    solo((x as Error).message)
+  }
+}
+
 async function arrancar() {
   const raiz = document.getElementById('pagar')!
   const q = new URLSearchParams(window.location.search)
+  if (q.has('r')) { await arrancarRecobro(raiz, q.get('r') ?? '', q.get('vuelta')); return }
   const token = q.get('t') ?? ''
   const vuelta = q.get('vuelta')
   const solo = (texto: string, tono: 'bien' | 'mal' = 'mal') => raiz.replaceChildren(el('h1', 'Pagar la factura'), el('p', texto, { class: 'aviso', 'data-tono': tono, role: tono === 'mal' ? 'alert' : 'status' }))

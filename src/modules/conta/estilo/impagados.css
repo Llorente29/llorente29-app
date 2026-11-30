@@ -1,0 +1,72 @@
+/* src/modules/conta/estilo/impagados.css
+ *
+ * R24 · paso 3 · «Impagados» y «Reclamar», fieles a la maqueta aprobada (Seguimiento de impagados y Reclamar): las cinco
+ * columnas con sus tarjetas, y el panel de «Reclamar» a la derecha (600 px) con «Cómo se le cobra», «Por», «Si no paga»,
+ * «Así le llega» y Cancelar / Mandar. Arriba, la lista del día («Hoy tocan N avisos») con su botón grande y su
+ * confirmación. En la línea limpia de R21/R23 y con los colores de Sumied (--s-*).
+ */
+.r24 { max-width: 1320px; margin: 0 auto; padding: 24px 20px 64px; box-sizing: border-box; color: var(--s-tinta); }
+.r24-titulo { margin: 0 0 4px; font-size: 30px; line-height: 1.2; font-weight: 700; }
+.r24-sub { margin: 0; font-size: 16px; color: var(--s-apoyo); }
+.r24-nota { margin: 6px 0 0; font-size: 14px; color: var(--s-apoyo); }
+.r24-aviso { margin: 14px 0 0; padding: 10px 14px; border-radius: 8px; font-size: 15px; line-height: 1.5; }
+.r24-aviso[data-tono='bien'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.r24-aviso[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); border: 1px solid var(--s-duda); }
+.r24-aviso[data-tono='mal'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.r24-hoy { margin-top: 18px; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 20px; }
+.r24-hoy h2 { margin: 0; font-size: 21px; }
+.r24-hoy-lista { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.r24-hoy-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; font-size: 15px; }
+.r24-hoy-lista li[data-tono='duda'] { border-color: var(--s-duda); background: var(--s-duda-fondo); }
+.r24-suave { color: var(--s-apoyo); font-size: 13px; }
+.r24-boton { font: inherit; font-size: 17px; font-weight: 600; padding: 12px 22px; min-height: 48px; border: 0; border-radius: 10px; background: var(--s-accion); color: var(--s-sobre-accion); cursor: pointer; }
+.r24-sec { font: inherit; font-size: 15px; padding: 8px 14px; min-height: 40px; border: 1px solid var(--s-borde-control); border-radius: 10px; background: var(--s-superficie); color: var(--s-tinta); cursor: pointer; }
+.r24-enlace { font: inherit; font-size: 14px; border: 0; background: none; color: var(--s-accion); cursor: pointer; padding: 4px 6px; text-decoration: underline; }
+.r24-boton:disabled, .r24-sec:disabled, .r24-enlace:disabled { cursor: not-allowed; opacity: 0.55; }
+.r24-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
+.r24-confirmar { margin-top: 14px; padding: 16px; border: 1px solid var(--s-accion); background: var(--s-accion-suave); border-radius: 10px; font-size: 16px; }
+.r24-confirmar > p { margin: 0; font-weight: 600; }
+.r24-confirmar ul { margin: 10px 0 0; padding-left: 20px; font-size: 14px; }
+.r24-tablero { margin-top: 22px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.r24-col { background: var(--s-fondo); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
+.r24-col h3 { margin: 0; font-size: 14px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+.r24-col-ayuda { margin: 0; font-size: 12px; color: var(--s-apoyo); }
+.r24-tarjeta { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.r24-tarjeta strong { font-size: 15px; }
+.r24-tarjeta [data-tono='duda'] { color: var(--s-duda); }
+.r24-tarjeta [data-tono='mal'] { color: var(--s-falta); }
+.r24-tarjeta [data-tono='bien'] { color: var(--s-ok); }
+.r24-tarjeta-acciones { display: flex; flex-wrap: wrap; gap: 2px 6px; margin-top: 4px; }
+.r24-vacia { margin: 0; font-size: 13px; color: var(--s-apoyo); }
+/* «Reclamar»: el panel a la derecha, con la ficha detrás (la maqueta). */
+.r24-velo { position: fixed; inset: 0; background: rgba(30, 58, 85, 0.55); display: flex; justify-content: flex-end; z-index: 60; }
+.r24-panel { width: 600px; max-width: 100%; height: 100%; background: var(--s-superficie); display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12); }
+.r24-panel-cabeza { padding: 24px 28px 16px; border-bottom: 1px solid var(--s-borde-decorativo); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.r24-panel-cabeza h2 { margin: 0; font-size: 21px; }
+.r24-panel-cuerpo { padding: 20px 28px; display: flex; flex-direction: column; gap: 16px; flex-grow: 1; overflow-y: auto; }
+.r24-panel-pie { padding: 16px 28px; border-top: 1px solid var(--s-borde-decorativo); display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.r24-cerrar { font: inherit; font-size: 22px; border: 0; background: none; color: var(--s-apoyo); cursor: pointer; line-height: 1; }
+.r24-grupo { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.r24-grupo legend { font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+.r24-opcion { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--s-borde-control); border-radius: 10px; padding: 12px 14px; }
+.r24-opcion[data-elegida='si'] { border: 2px solid var(--s-ok); background: var(--s-ok-fondo); }
+.r24-opcion[aria-disabled='true'] { opacity: 0.6; }
+.r24-opcion label { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.r24-opcion input { width: 18px; height: 18px; }
+.r24-opcion p { margin: 0; font-size: 12px; color: var(--s-apoyo); padding-left: 28px; }
+.r24-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.r24-dato { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; }
+.r24-dato span { min-height: 44px; border: 1px solid var(--s-borde-control); border-radius: 8px; padding: 0 10px; font-weight: 400; display: flex; align-items: center; font-size: 14px; }
+.r24-asi { background: var(--s-neutro-fondo); border-radius: 10px; padding: 14px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+.r24-asi pre { white-space: pre-wrap; font: inherit; font-size: 14px; line-height: 1.5; margin: 0; }
+/* Ajustes › Cobros */
+.r24-ajustes-texto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.r24-ajustes-texto textarea { width: 100%; min-height: 260px; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.5; padding: 10px; border: 1px solid var(--s-borde-control); border-radius: 8px; }
+.r24-interruptor { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+.r24-interruptor input { width: 22px; height: 22px; }
+@media (max-width: 1100px) { .r24-tablero { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .r24-tablero, .r24-dos, .r24-ajustes-texto { grid-template-columns: minmax(0, 1fr); }
+  .r24-boton { width: 100%; }
+  .r24-hoy-lista li { flex-direction: column; align-items: flex-start; }
+}

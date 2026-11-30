@@ -9,7 +9,7 @@
 
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { rutaClientesCuotas, rutaFacturarMes, rutaFacturasCuotas } from '@/config/navegacion'
+import { rutaClientesCuotas, rutaFacturarMes, rutaFacturasCuotas, rutaImpagados } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -186,7 +186,7 @@ export function ElMesDeUnVistazo() {
               <section aria-labelledby="x35-escapa" style={{ background: '#fff', border: `1px solid ${C.borde}`, borderRadius: 16, padding: '20px 22px' }} data-testid="x35-escapa">
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}>
                   <h2 id="x35-escapa" style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Dónde se te escapa el dinero</h2>
-                  <Link to={rutaClientesCuotas()} style={{ fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>Ver los impagados ›</Link>
+                  <Link to={rutaImpagados()} style={{ fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>Ver los impagados ›</Link>
                 </div>
                 <p style={{ margin: '4px 0 14px', fontSize: 13, color: C.suave }}>{d.frase}</p>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12 }}>
