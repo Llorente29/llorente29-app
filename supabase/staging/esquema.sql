@@ -10625,6 +10625,53 @@ $$;
 
 
 --
+-- Name: _conta_qbo_cuenta_suplido(uuid, uuid, bigint, uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_cuenta_suplido(p_company uuid, p_party uuid, p_cent bigint, p_elegida uuid, p_crear boolean, p_quien text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_id uuid; v_n int; v_cuadran int; v_nombre text; v_lista text; v_r jsonb;
+begin
+  select name into v_nombre from public.party where id = p_party;
+  if p_elegida is not null then
+    select id into v_id from public.company_account where id = p_elegida and company_id = p_company and code like '521%' and status = 'activa';
+    if v_id is null then raise exception 'La cuenta elegida para el suplido de % no es una 521 activa de esta empresa.', v_nombre using errcode = '23514'; end if;
+    return v_id;
+  end if;
+  select count(*), count(*) filter (where saldo_cent = p_cent) into v_n, v_cuadran from public._conta_qbo_cuentas_521(p_company, p_party);
+  if v_n = 1 then select id into v_id from public._conta_qbo_cuentas_521(p_company, p_party); return v_id; end if;
+  if v_n > 1 then
+    if v_cuadran = 1 then select id into v_id from public._conta_qbo_cuentas_521(p_company, p_party) where saldo_cent = p_cent; return v_id; end if;
+    select string_agg(code || ' (' || public._conta_qbo_eur(saldo_cent) || ' €)', ', ' order by code) into v_lista from public._conta_qbo_cuentas_521(p_company, p_party);
+    raise exception 'El suplido de % € de % puede ir a % : elige la cuenta en pantalla.', public._conta_qbo_eur(p_cent), v_nombre, v_lista using errcode = '23514';
+  end if;
+  if not p_crear then return null; end if;
+  v_r := public.company_account_add(p_company, '521', 'Suplidos ' || btrim(v_nombre), null, null, null, p_quien, 'manual');
+  return (v_r->>'id')::uuid;
+end $$;
+
+
+--
+-- Name: _conta_qbo_cuentas_521(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_cuentas_521(p_company uuid, p_party uuid) RETURNS TABLE(id uuid, code text, name text, saldo_cent bigint)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select a.id, a.code, a.name,
+         coalesce((select round(sum(l.debit - l.credit) * 100)::bigint from public.journal_line l join public.journal_entry e on e.id = l.entry_id
+                    where l.company_account_id = a.id and e.status = 'validado'), 0)
+    from public.company_account a, public.party p
+   where p.id = p_party and a.company_id = p_company and a.code like '521%' and a.code <> '52100000' and a.status = 'activa'
+     and public.compras_nombre_norm(p.name) is not null
+     and ' ' || coalesce(public.compras_nombre_norm(a.name), '') || ' ' like '% ' || public.compras_nombre_norm(p.name) || ' %'
+   order by a.code $$;
+
+
+--
 -- Name: _conta_qbo_eur(bigint); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -62465,6 +62512,28 @@ end $$;
 
 
 --
+-- Name: conta_qbo_cuentas_suplido(uuid, integer[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_qbo_cuentas_suplido(p_company uuid, p_clientes integer[]) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  return jsonb_build_object(
+    'siguiente', public.company_account_siguiente(p_company, '521', coalesce((select length(code) from public.company_account where company_id = p_company limit 1), 8)),
+    'clientes', coalesce((select jsonb_agg(jsonb_build_object('cliente', c.codigo_cliente, 'nombre', p.name,
+        'cuentas', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'code', x.code, 'name', x.name, 'saldo_cent', x.saldo_cent) order by x.code)
+                               from public._conta_qbo_cuentas_521(p_company, p.id) x), '[]'::jsonb)) order by c.codigo_cliente)
+      from public.conta_cobro_cliente c join public.party p on p.id = c.party_id and p.account_id = v_cuenta
+     where c.company_id = p_company and c.codigo_cliente = any (p_clientes)), '[]'::jsonb));
+end $$;
+
+
+--
 -- Name: conta_qbo_emitir(uuid, text, text, jsonb, jsonb, boolean, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -62478,6 +62547,7 @@ declare
   v_aj jsonb; v_705 uuid; v_tipo uuid; v_x jsonb; v_l jsonb; v_cli int; v_party uuid; v_fis record; v_cobros text[]; v_lin jsonb; v_fact jsonb;
   v_suma bigint; v_base bigint; v_iva bigint; v_n_ya int; v_cent_ya bigint; v_n_fuera int; v_cent_fuera bigint; v_n int; v_cent bigint;
   v_g jsonb; v_id uuid; v_total numeric; v_e jsonb; v_numero text; v_hechas jsonb := '[]'::jsonb; v_cegid int; v_sumied int; v_k jsonb;
+  v_sup bigint; v_s jsonb; v_r jsonb; v_cta521 uuid; v_pos int;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
@@ -62539,8 +62609,15 @@ begin
       end if;
       v_base := v_base + (v_l->>'base_cent')::bigint; v_iva := v_iva + (v_l->>'iva_cent')::bigint;
     end loop;
-    if v_base + v_iva <> v_suma then
-      raise exception 'La factura del cliente % saldría por % € y sus cobros son % €: no se emite.', v_cli, public._conta_qbo_eur(v_base + v_iva), public._conta_qbo_eur(v_suma) using errcode = '23514';
+    -- R23d · Sus suplidos: sin IVA y fuera de la base; cada uno con qué es y más de 0 €.
+    v_sup := 0;
+    for v_s in select * from jsonb_array_elements(coalesce(v_x->'suplidos', '[]'::jsonb)) loop
+      if nullif(btrim(v_s->>'frase'), '') is null then raise exception 'Un suplido de la factura del cliente % no dice qué es.', v_cli using errcode = '22023'; end if;
+      if coalesce((v_s->>'cent')::bigint, 0) <= 0 then raise exception 'Un suplido de la factura del cliente % es de 0 €.', v_cli using errcode = '22023'; end if;
+      v_sup := v_sup + (v_s->>'cent')::bigint;
+    end loop;
+    if v_base + v_iva + v_sup <> v_suma then
+      raise exception 'La factura del cliente % saldría por % € y sus cobros son % €: no se emite.', v_cli, public._conta_qbo_eur(v_base + v_iva + v_sup), public._conta_qbo_eur(v_suma) using errcode = '23514';
     end if;
     -- Su ficha: con NIF y dirección (los datos obligatorios del Reglamento de facturación).
     select p.id into v_party from public.conta_cobro_cliente c join public.party p on p.id = c.party_id and p.account_id = v_cuenta
@@ -62551,6 +62628,10 @@ begin
       raise exception 'Al cliente % le falta % en su ficha: no se emite.', v_cli,
         case when coalesce(btrim(v_fis.tax_id), '') = '' then 'el NIF' else 'la dirección' end using errcode = '23514';
     end if;
+    -- R23d · La 521 de cada suplido: la elegida, o la del cliente que se sabe sin preguntar (o se abrirá una nueva).
+    for v_s in select * from jsonb_array_elements(coalesce(v_x->'suplidos', '[]'::jsonb)) loop
+      perform public._conta_qbo_cuenta_suplido(p_company, v_party, (v_s->>'cent')::bigint, nullif(v_s->>'cuenta_id', '')::uuid, false, v_quien);
+    end loop;
     v_n := v_n + 1; v_cent := v_cent + v_suma;
   end loop;
 
@@ -62593,6 +62674,15 @@ begin
       'notas', 'Servicios de ' || p_mes || ', cobrados en ese mes.'), v_lin, v_quien);
     v_id := (v_g->>'id')::uuid;
     v_total := public._conta_cobro_cuota_exacta(v_id, v_fact, (v_g->>'total')::numeric);
+    -- R23d · Los suplidos, cada uno con su 521 (la del cliente o una nueva de la 5210 «Suplidos <cliente>»).
+    v_pos := 0;
+    for v_s in select * from jsonb_array_elements(coalesce(v_x->'suplidos', '[]'::jsonb)) loop
+      v_pos := v_pos + 1;
+      v_cta521 := public._conta_qbo_cuenta_suplido(p_company, v_party, (v_s->>'cent')::bigint, nullif(v_s->>'cuenta_id', '')::uuid, true, v_quien);
+      insert into public.customer_invoice_suplido (account_id, company_id, invoice_id, position, concept, amount, company_account_id)
+      values (v_cuenta, p_company, v_id, v_pos, btrim(v_s->>'frase'), (v_s->>'cent')::numeric / 100, v_cta521);
+      v_total := v_total + (v_s->>'cent')::numeric / 100;
+    end loop;
     select coalesce(sum(round(i.total * 100)), 0) into v_suma from public.conta_cegid_incidencia i
      where i.company_id = p_company and i.mes = p_mes and i.gc_cobro_id in (select jsonb_array_elements_text(v_x->'cobros'));
     if round(v_total * 100) <> v_suma then
@@ -62604,6 +62694,9 @@ begin
       raise exception 'Esta empresa envía sus facturas a Verifactu: este paso no envía nada a Hacienda. No se emite nada.' using errcode = '23514';
     end if;
     v_e := public.conta_venta_emitir(v_id, v_quien);
+    if (v_e->>'total')::numeric <> v_total then
+      raise exception 'La factura del cliente % ha salido por % € y tenía que salir por % €: no se emite nada.', v_cli, v_e->>'total', v_total using errcode = '23514';
+    end if;
     select number_text into v_numero from public.customer_invoice where id = v_id;
     insert into public.conta_factura_sumied_emitida (company_id, account_id, mes, serie, cliente, invoice_id, prueba, emitida_por)
     values (p_company, v_cuenta, p_mes, p_serie, v_cli, v_id, p_prueba, v_quien);
@@ -70869,6 +70962,7 @@ declare
   v_nombre text; v_signo numeric; v_prev text; v_hash text; v_emisor text; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
   v_tipo_libro text; v_nif text; v_esta jsonb; v_cierre boolean; v_formato text;
   v_falta text; v_trato text;
+  v_sup numeric := 0; v_s record;
 begin
   select * into v_f from public.customer_invoice where id = p_id for update;
   if v_f.id is null or not public.belongs_to_account(v_f.account_id) then raise exception 'Esa factura no está.' using errcode = 'P0002'; end if;
@@ -70903,6 +70997,13 @@ begin
     if not exists (select 1 from public.customer_invoice_line where invoice_id = p_id) then raise exception 'La factura no tiene líneas.' using errcode = '23514'; end if;
     v_c := public._conta_venta_cifras(p_id);
     if (v_c->>'total')::numeric <= 0 then raise exception 'El total de la factura es %: una factura va en positivo (para restar, «Corregir» la que toca).', v_c->>'total' using errcode = '23514'; end if;
+  end if;
+  -- R23d · Los suplidos de la factura (customer_invoice_suplido): sin IVA y fuera de la base; suman al total y a la 430, y
+  -- cada uno va al haber de su 521. No pasan por el libro de IVA. Una rectificativa aún no los lleva.
+  select coalesce(sum(amount), 0) into v_sup from public.customer_invoice_suplido where invoice_id = p_id;
+  if v_sup <> 0 then
+    if v_f.doc_type = 'rectificativa' then raise exception 'Una rectificativa aún no lleva suplidos.' using errcode = '23514'; end if;
+    v_c := jsonb_set(v_c, '{total}', to_jsonb((v_c->>'total')::numeric + v_sup));
   end if;
 
   -- V03 E2 · Una línea sin IVA necesita su porqué, con Verifactu encendido o
@@ -70985,6 +71086,12 @@ begin
               then jsonb_build_object('iva', jsonb_build_object('tipo_id', v_x->>'tipo_id', 'base', abs((v_x->>'base')::numeric), 'libro', 'issued', 'facturas', 1))
               else '{}'::jsonb end);
   end loop;
+  -- R23d · Cada suplido, al haber de su 521.
+  for v_s in select s.concept, s.amount, a.code from public.customer_invoice_suplido s join public.company_account a on a.id = s.company_account_id
+              where s.invoice_id = p_id order by s.position loop
+    v_lineas := v_lineas || jsonb_build_array(jsonb_build_object('cuenta', v_s.code, 'tercero_id', v_f.party_id, 'documento', v_texto,
+      'concepto', 'Suplidos factura ' || v_texto || ' · ' || v_s.concept, 'haber', v_s.amount, 'debe', 0));
+  end loop;
   for v_x in select * from jsonb_array_elements(v_c->'tipos') loop
     -- V03 E2: el tipo exento no lleva 477 (va en su 70x, arriba).
     select treatment into v_trato from public.tax_rate where id = (v_x->>'tipo_id')::uuid;
@@ -71052,7 +71159,7 @@ begin
 
   update public.customer_invoice set status = 'emitida', fiscal_year = v_anio, number = v_num, number_text = v_texto,
          base = (v_c->>'base')::numeric, tax = (v_c->>'iva')::numeric, surcharge_amount = (v_c->>'recargo')::numeric,
-         withholding_amount = (v_c->>'retencion')::numeric, total = (v_c->>'total')::numeric,
+         withholding_amount = (v_c->>'retencion')::numeric, total = (v_c->>'total')::numeric, suplidos = nullif(v_sup, 0),
          due_date = coalesce(v_f.due_date, v_f.issue_date), entry_id = v_entry, prev_hash = v_prev, hash = v_hash,
          issued_at = now(), issued_by_name = v_quien
    where id = p_id;
@@ -125771,6 +125878,7 @@ CREATE TABLE public.customer_invoice (
     import_mark text,
     import_pending numeric,
     import_repeated boolean DEFAULT false NOT NULL,
+    suplidos numeric(14,2),
     CONSTRAINT customer_invoice_correction_kind_check CHECK ((correction_kind = ANY (ARRAY['importes'::text, 'anular'::text, 'datos'::text]))),
     CONSTRAINT customer_invoice_doc_type_check CHECK ((doc_type = ANY (ARRAY['factura'::text, 'rectificativa'::text]))),
     CONSTRAINT customer_invoice_import_mark_check CHECK (((import_mark IS NULL) OR (import_mark = ANY (ARRAY['sin_casar'::text, 'fuera'::text])))),
@@ -125817,6 +125925,13 @@ COMMENT ON COLUMN public.customer_invoice.import_pending IS 'N06a: en una factur
 --
 
 COMMENT ON COLUMN public.customer_invoice.import_repeated IS 'X14i · «Repetida en ERP10»: el libro de expedidas de ERP10 la trae más de una vez con el mismo número. Solo en lo traído de ERP10 anterior al día de inicio.';
+
+
+--
+-- Name: COLUMN customer_invoice.suplidos; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.customer_invoice.suplidos IS 'R23d · Lo que suman sus suplidos (sin IVA, fuera de la base), o null. Total = base + IVA − retención + suplidos.';
 
 
 --
@@ -130229,6 +130344,32 @@ COMMENT ON TABLE public.customer_invoice_line IS 'V01 · Las líneas de una fact
 --
 
 COMMENT ON COLUMN public.customer_invoice_line.tax_amount IS 'V01b · La cuota de IVA de la línea, guardada al emitir (la del libro de su asiento). Nula en un borrador. El PDF y las cifras de una emitida la leen; nada la recalcula.';
+
+
+--
+-- Name: customer_invoice_suplido; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.customer_invoice_suplido (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    invoice_id uuid NOT NULL,
+    "position" integer NOT NULL,
+    concept text NOT NULL,
+    amount numeric(14,2) NOT NULL,
+    company_account_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT customer_invoice_suplido_amount_check CHECK ((amount > (0)::numeric)),
+    CONSTRAINT customer_invoice_suplido_concept_check CHECK ((length(btrim(concept)) > 0))
+);
+
+
+--
+-- Name: TABLE customer_invoice_suplido; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.customer_invoice_suplido IS 'R23d · Los suplidos de una factura de venta: sin IVA y fuera de la base; cada uno al haber de su 521 en el asiento. Los escribe conta_qbo_emitir.';
 
 
 --
@@ -145525,6 +145666,22 @@ ALTER TABLE ONLY public.customer_invoice
 
 
 --
+-- Name: customer_invoice_suplido customer_invoice_suplido_invoice_id_position_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_invoice_suplido
+    ADD CONSTRAINT customer_invoice_suplido_invoice_id_position_key UNIQUE (invoice_id, "position");
+
+
+--
+-- Name: customer_invoice_suplido customer_invoice_suplido_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_invoice_suplido
+    ADD CONSTRAINT customer_invoice_suplido_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: customer_notification customer_notification_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -151384,6 +151541,13 @@ CREATE INDEX customer_invoice_payment_factura_idx ON public.customer_invoice_pay
 --
 
 CREATE INDEX customer_invoice_payment_liquidacion_idx ON public.customer_invoice_payment USING btree (settlement_id) WHERE (settlement_id IS NOT NULL);
+
+
+--
+-- Name: customer_invoice_suplido_factura; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX customer_invoice_suplido_factura ON public.customer_invoice_suplido USING btree (invoice_id);
 
 
 --
@@ -164363,6 +164527,38 @@ ALTER TABLE ONLY public.customer_invoice_payment
 
 
 --
+-- Name: customer_invoice_suplido customer_invoice_suplido_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_invoice_suplido
+    ADD CONSTRAINT customer_invoice_suplido_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: customer_invoice_suplido customer_invoice_suplido_company_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_invoice_suplido
+    ADD CONSTRAINT customer_invoice_suplido_company_account_id_fkey FOREIGN KEY (company_account_id) REFERENCES public.company_account(id);
+
+
+--
+-- Name: customer_invoice_suplido customer_invoice_suplido_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_invoice_suplido
+    ADD CONSTRAINT customer_invoice_suplido_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: customer_invoice_suplido customer_invoice_suplido_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_invoice_suplido
+    ADD CONSTRAINT customer_invoice_suplido_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.customer_invoice(id) ON DELETE CASCADE;
+
+
+--
 -- Name: customer_invoice customer_invoice_withholding_rate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -176438,6 +176634,19 @@ CREATE POLICY customer_invoice_payment_leer ON public.customer_invoice_payment F
 
 
 --
+-- Name: customer_invoice_suplido; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.customer_invoice_suplido ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: customer_invoice_suplido customer_invoice_suplido_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY customer_invoice_suplido_leer ON public.customer_invoice_suplido FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: customer_notification; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -184931,6 +185140,22 @@ GRANT ALL ON FUNCTION public._conta_puerta_cuenta(p_company uuid) TO service_rol
 
 REVOKE ALL ON FUNCTION public._conta_puerta_llegadas(p_x public.supplier_expected_invoice) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_puerta_llegadas(p_x public.supplier_expected_invoice) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_cuenta_suplido(p_company uuid, p_party uuid, p_cent bigint, p_elegida uuid, p_crear boolean, p_quien text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_cuenta_suplido(p_company uuid, p_party uuid, p_cent bigint, p_elegida uuid, p_crear boolean, p_quien text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_cuenta_suplido(p_company uuid, p_party uuid, p_cent bigint, p_elegida uuid, p_crear boolean, p_quien text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_cuentas_521(p_company uuid, p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_cuentas_521(p_company uuid, p_party uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_cuentas_521(p_company uuid, p_party uuid) TO service_role;
 
 
 --
@@ -195001,6 +195226,15 @@ GRANT ALL ON FUNCTION public.conta_puerta_subida(p_company uuid, p_ruta text, p_
 REVOKE ALL ON FUNCTION public.conta_puerta_ya_lo_tengo(p_expected uuid, p_dia date, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_puerta_ya_lo_tengo(p_expected uuid, p_dia date, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_puerta_ya_lo_tengo(p_expected uuid, p_dia date, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_qbo_cuentas_suplido(p_company uuid, p_clientes integer[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_qbo_cuentas_suplido(p_company uuid, p_clientes integer[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_qbo_cuentas_suplido(p_company uuid, p_clientes integer[]) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_qbo_cuentas_suplido(p_company uuid, p_clientes integer[]) TO service_role;
 
 
 --
@@ -207095,6 +207329,14 @@ GRANT SELECT ON TABLE public.customer_invoice_event TO authenticated;
 
 GRANT ALL ON TABLE public.customer_invoice_line TO service_role;
 GRANT SELECT ON TABLE public.customer_invoice_line TO authenticated;
+
+
+--
+-- Name: TABLE customer_invoice_suplido; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.customer_invoice_suplido TO authenticated;
+GRANT ALL ON TABLE public.customer_invoice_suplido TO service_role;
 
 
 --
