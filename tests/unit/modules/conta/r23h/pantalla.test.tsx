@@ -68,4 +68,15 @@ describe('R23h · la pantalla', () => {
     expect(h).toContain('Seguir aplicando</button>')
     expect(h).not.toContain('>Aplicar los que se arreglan solos</button>')
   })
+  it('R23m · «Juntar con…» en la ficha (administrador o encargado), y el NIF que no se pudo escribir lleva a ella', () => {
+    const juntar = { buscar: async () => [], ver: async () => ({}), juntar: async () => ({}), deshacer: async () => '' }
+    const h = renderToStaticMarkup(<DatosClientes empresa="Gestoría de Prueba, S.L." datos={datos} acciones={{ ...acciones, juntar }} alCambiar={() => undefined} puedeCambiar
+      avanceInicial={{ estado: 'hecho', fichas: 3, datos: 3, hechas: 3, escritos: 2, fichasEscritas: 2, texto: 'Aplicados 2 datos en 2 fichas.',
+        fallos: [{ partyId: 'm', nombre: 'ANA INVENTADA DOS', campo: 'nif', porque: 'El NIF 00000003A ya lo tiene otra ficha de Sumied: hay que juntarlas antes.' }] }} />)
+    expect(h).toContain('¿Es el mismo cliente que otra ficha?')
+    expect(h).toContain('Juntar con la otra ficha</button>')
+    expect(h).toContain('Busca la otra ficha por nombre o NIF')
+    const sin = renderToStaticMarkup(<DatosClientes empresa="Gestoría de Prueba, S.L." datos={datos} acciones={{ ...acciones, juntar }} alCambiar={() => undefined} puedeCambiar={false} />)
+    expect(sin).not.toContain('¿Es el mismo cliente que otra ficha?')
+  })
 })

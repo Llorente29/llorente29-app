@@ -4,6 +4,7 @@
 // qué cambia) y las opciones para elegir. Con datos inventados.
 import { describe, expect, it } from 'vitest'
 import { confirmacion, datosParaMirar, enMarcha, fuenteDeOpcion, lineaAvance, lineaResumen, opcionesDe, porcentaje, sePuedeSeguir, valorVisto, type Cliente, type Dato, type DatosClientes } from '../../../../../src/modules/conta/gestoria/r23h/modelo'
+import { detalleCandidata, fallaPorFichaRepetida, lineaMovido } from '../../../../../src/modules/conta/gestoria/r23h/juntar'
 
 const dato = (x: Partial<Dato>): Dato => ({ campo: 'nombre', ficha: null, fuentes: {}, coinciden: true, propuesta: null, fuente: null, porque: '', ojo: null, opciones: [], estado: 'bien', ...x })
 const cliente = (x: Partial<Cliente>): Cliente => ({ partyId: 'p', codigo: 1, nombre: 'EMPRESA INVENTADA SL', seFactura: true, estado: 'bien', notaNombre: null, datos: [], ...x })
@@ -56,5 +57,22 @@ describe('R23h2 · el avance de aplicar en segundo plano', () => {
     expect(lineaAvance({ estado: 'hecho', texto: 'Aplicados 3 datos en 1 ficha.' })).toBe('Aplicados 3 datos en 1 ficha.')
     expect(sePuedeSeguir({ estado: 'fallo', fichas: 10, hechas: 5 })).toBe(true)
     expect(sePuedeSeguir({ estado: 'fallo', fichas: 10, hechas: 10 })).toBe(false)
+  })
+})
+
+// R23m · «Juntar con…»: cómo se dice lo que pasa y cada candidata.
+describe('R23m · juntar', () => {
+  it('lo que pasa a la que queda: lo de una vez sin número; lo demás, con cuántos', () => {
+    expect(lineaMovido({ que: 'el código de cliente y la forma de cobro', tabla: 'conta_cobro_cliente', n: 1 })).toBe('el código de cliente y la forma de cobro')
+    expect(lineaMovido({ que: 'líneas de cuota', tabla: 'conta_linea', n: 3 })).toBe('líneas de cuota (3)')
+  })
+  it('cada candidata: su NIF, su código y si tiene contabilidad', () => {
+    expect(detalleCandidata({ id: 'x', nombre: 'A', nif: '00000000T', codigo: 85, contabilidad: true, facturas: 17, porque: 'Tiene el mismo NIF' }))
+      .toBe('NIF 00000000T · código 85 en Cegid · con contabilidad (17 facturas)')
+    expect(detalleCandidata({ id: 'x', nombre: 'A', nif: null, codigo: null, contabilidad: false, facturas: 0, porque: 'Se llama parecido' })).toBe('Sin NIF')
+  })
+  it('el fallo de «Aplicar» que se arregla juntando', () => {
+    expect(fallaPorFichaRepetida('El NIF X ya lo tiene otra ficha de Sumied: hay que juntarlas antes.')).toBe(true)
+    expect(fallaPorFichaRepetida('Alguien lo ha cambiado mientras se aplicaba')).toBe(false)
   })
 })
