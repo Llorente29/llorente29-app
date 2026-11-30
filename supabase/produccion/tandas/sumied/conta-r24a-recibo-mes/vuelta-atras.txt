@@ -1,0 +1,2 @@
+# R24 · paso 1 · vuelta atrás, en orden inverso.
+supabase/vuelta-atras/20261129T0733_r24_recibo_mes.down.sql
