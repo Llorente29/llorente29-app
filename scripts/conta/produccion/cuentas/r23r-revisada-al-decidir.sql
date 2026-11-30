@@ -8,14 +8,16 @@
 --      otro total, y sus códigos.
 --   3. Las líneas mandadas de noviembre (vivas): no cambian.
 select clave, valor from (
-  -- cambia: la 2345 escribe las revisadas al decidir; «Está bien» y «Hay un error» los pulsa una persona, nadie en el ensayo
+  -- quieta: fuera de la tanda (la 2345 escribe las revisadas al decidir y la vuelta atrás las quita), solo escriben aquí «Está
+  -- bien» y las decisiones de una persona en «Facturar el mes» (disparadores de la 2340), que nadie pulsa durante el ensayo (minutos)
   select 1 o, 'Revisiones de noviembre de QBO · bien vivas · al decidir vivas · error vivas · sustituidas · huella de las vivas' clave,
     (select count(*) filter (where sustituido_at is null and estado = 'bien') || ' · ' || count(*) filter (where sustituido_at is null and to_jsonb(conta_factura_revision)->>'por_decision' is not null)
             || ' · ' || count(*) filter (where sustituido_at is null and estado = 'error') || ' · ' || count(*) filter (where sustituido_at is not null)
             || ' · ' || coalesce(md5(string_agg(serie || '/' || cliente || ':' || total || ':' || estado, '|' order by serie, cliente) filter (where sustituido_at is null)), '-')
        from public.conta_factura_revision where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and mes = '2026-11-01') valor
   union all
-  -- cambia: como la 1
+  -- quieta: como la 1; y las líneas mandadas solo las escriben «Mandar a Cegid», «Deshacer» y «Retirar de Cegid», que nadie pulsa
+  -- durante el ensayo
   select 2, 'Facturas de noviembre que faltan por revisar · cuántas · cuáles',
     (select count(*) || ' · ' || coalesce(string_agg(f.serie || '/' || f.cliente, ' ' order by f.serie, f.cliente), '-')
        from (select i.serie, i.cliente, sum(i.total) total from public.conta_cegid_incidencia i
