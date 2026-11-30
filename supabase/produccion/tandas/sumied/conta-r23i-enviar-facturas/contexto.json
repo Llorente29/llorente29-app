@@ -1,0 +1,19 @@
+{
+ "_que": "R23i · Enviar las facturas · contexto medido en la BASE LOCAL con la estructura de staging (como en producción), en SOLO LECTURA: no en producción. Todo lo de la tanda es nuevo (dos tablas y sus funciones): nada existe antes. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-30T09:20Z",
+ "tanda": {
+  "supabase/migrations/20261130T2000_r23i_enviar_facturas.sql": "cc70c55ac9340e9843ad6720afd4d841"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

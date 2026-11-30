@@ -473,3 +473,16 @@ verify_jwt = true
 # «portal-avisos» con x-cron-secret (o el servidor con la clave de servicio).
 [functions.conta-portal-avisos]
 verify_jwt = false
+
+# R23i (30/11) conta-factura-enviar · «Enviar las facturas» emitidas a sus
+# clientes, una a una, con el PDF guardado al emitir. verify_jwt = true: la
+# puerta es la base (conta_envio_factura_empezar, con el JWT de quien pulsa):
+# con «Envío de facturas a clientes» apagado en la empresa, no sale nada.
+[functions.conta-factura-enviar]
+verify_jwt = true
+
+# R23i (30/11) conta-factura-correo-aviso · los avisos de Resend (entregado,
+# rebotado, queja, retrasado) de esos correos. Webhook externo: la seguridad la
+# da la firma de svix (RESEND_ENVIOS_WEBHOOK_SECRET).
+[functions.conta-factura-correo-aviso]
+verify_jwt = false

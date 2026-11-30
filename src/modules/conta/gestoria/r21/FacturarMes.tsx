@@ -68,6 +68,8 @@ export interface PropsFacturarMes {
   sumied?: { alEmitir: () => void } | null
   /** R23f · «Cobros y facturas del mes»: cada cobro y dónde está, y la lista de facturas para QBO con su número y su fecha. */
   relacion?: { alAbrir: () => void } | null
+  /** R23i · «Enviar las facturas» emitidas a los clientes, con el PDF guardado al emitir. */
+  envio?: { alAbrir: () => void } | null
 }
 
 const TITULOS = ['Preparar el mes', 'Resolver lo pendiente', 'Mandar a Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Generar las facturas']
@@ -247,6 +249,12 @@ export function FacturarMes(p: PropsFacturarMes) {
           <div className="r21-botones" data-prueba="abrir-relacion">
             <button type="button" className="r21-boton" data-tipo="otro" onClick={p.relacion.alAbrir}>Cobros y facturas del mes</button>
             <span className="r21-nota">Cada cobro y dónde está (en su factura, pagando una que ya existía o pendiente), y la lista de facturas para QBO con su número y su fecha.</span>
+          </div>
+        )}
+        {p.envio && (
+          <div className="r21-botones" data-prueba="abrir-envio">
+            <button type="button" className="r21-boton" data-tipo="otro" onClick={p.envio.alAbrir}>Enviar las facturas</button>
+            <span className="r21-nota">Después de emitir: cada cliente recibe su factura en PDF en el correo de su ficha.</span>
           </div>
         )}
         {p.revisar && p.revisar.facturas > 0 && (
