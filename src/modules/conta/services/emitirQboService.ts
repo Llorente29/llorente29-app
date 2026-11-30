@@ -48,14 +48,27 @@ export interface Emitidas { emitidas: { cliente: number; factura: string; numero
  * Emite un lote. `cuentas521`: la 521 elegida en pantalla para los suplidos de cada cliente (sin elegir, la decide la base:
  * la única del cliente, la que cuadra con su saldo o una nueva «Suplidos <cliente>»).
  */
+const paraLaBase = (facturas: readonly FacturaAEmitir[], cuentas521: ReadonlyMap<number, string>) => facturas.map((f) => ({ cliente: f.cliente, cobros: f.cobros, lineas: f.lineas,
+  suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas521.get(f.cliente) ?? null })) }))
+const fueraParaLaBase = (fuera: readonly FacturaFuera[]) => fuera.map((f) => ({ cliente: f.cliente, total_cent: f.total_cent, porque: f.porque }))
+
 export const emitirQbo = (companyId: string, mes: string, serie: string, facturas: readonly FacturaAEmitir[], fuera: readonly FacturaFuera[], prueba: boolean, quien: string | null,
   cuentas521: ReadonlyMap<number, string> = new Map()) =>
   rpc<Emitidas>('conta_qbo_emitir', {
-    p_company: companyId, p_mes: mes, p_serie: serie,
-    p_facturas: facturas.map((f) => ({ cliente: f.cliente, cobros: f.cobros, lineas: f.lineas,
-      suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas521.get(f.cliente) ?? null })) })),
-    p_fuera: fuera.map((f) => ({ cliente: f.cliente, total_cent: f.total_cent, porque: f.porque })),
+    p_company: companyId, p_mes: mes, p_serie: serie, p_facturas: paraLaBase(facturas, cuentas521), p_fuera: fueraParaLaBase(fuera),
     p_prueba: prueba, p_quien_nombre: quien,
+  })
+
+/**
+ * Respuesta 6 al R23, puntos 2 y 4 · El lote entero en seco (conta_qbo_comprobar): las mismas comprobaciones que al emitir,
+ * sin escribir nada y sin pedir el mes retirado de Cegid. Cada factura por su lado (qué falla y de qué cliente) y después el
+ * lote contra el visto bueno de QBO.
+ */
+export interface Comprobado { ok: boolean; fallos: { cliente: number; porque: string }[]; lote: string | null; frase: string }
+export const comprobarQbo = (companyId: string, mes: string, serie: string, facturas: readonly FacturaAEmitir[], fuera: readonly FacturaFuera[], quien: string | null,
+  cuentas521: ReadonlyMap<number, string> = new Map()) =>
+  rpc<Comprobado>('conta_qbo_comprobar', {
+    p_company: companyId, p_mes: mes, p_serie: serie, p_facturas: paraLaBase(facturas, cuentas521), p_fuera: fueraParaLaBase(fuera), p_quien_nombre: quien,
   })
 
 /** R23d · Las 521 de cada cliente (las que llevan su nombre, con su saldo) y la siguiente libre de la 5210. */
