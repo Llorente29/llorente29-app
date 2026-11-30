@@ -94,8 +94,9 @@ Deno.serve(async (req) => {
       if (error) return { ok: false, porque: error.message };
       return { ok: true, e: data as Empezado };
     },
-    apuntar: async (envio, ok, proveedorId, motivo, remitente, asunto, proveedor) => {
-      const { error } = await srv.rpc("conta_envio_factura_resultado", { p_envio: envio, p_ok: ok, p_proveedor_id: proveedorId, p_motivo: motivo, p_remitente: remitente, p_asunto: asunto, p_proveedor: proveedor });
+    // El proveedor (gmail o resend) ya lo apuntó la base al empezar: aquí solo el resultado.
+    apuntar: async (envio, ok, proveedorId, motivo, remitente, asunto) => {
+      const { error } = await srv.rpc("conta_envio_factura_resultado", { p_envio: envio, p_ok: ok, p_proveedor_id: proveedorId, p_motivo: motivo, p_remitente: remitente, p_asunto: asunto });
       if (error) console.error(`conta-factura-enviar · apuntar ${envio} · ${error.code ?? ""} ${error.message}`);
     },
     esDeVerdad: (accountId) => cuentaPuedeSalir(srv, accountId),

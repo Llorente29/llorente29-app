@@ -176,7 +176,7 @@ set local role service_role;
 do $$
 declare v_id uuid := (select x.v::uuid from _r23i x where x.k = 'envio1');
 begin
-  perform public.conta_envio_factura_resultado(v_id, true, 'id-prov-1', null, '"Prueba vía Sumied" <facturas@sumied.com>', 'Factura 2031/8/1 · noviembre de 2031', 'resend');
+  perform public.conta_envio_factura_resultado(v_id, true, 'id-prov-1', null, '"Prueba vía Sumied" <facturas@sumied.com>', 'Factura 2031/8/1 · noviembre de 2031');
 end $$;
 reset role;
 do $$
@@ -263,7 +263,7 @@ set local role service_role;
 do $$
 declare e uuid := (select v::uuid from _r23i where k = 'empresa'); v_id uuid := (select y.v::uuid from _r23i y where y.k = 'envio3');
 begin
-  perform public.conta_envio_factura_resultado(v_id, true, 'id-gmail-1', null, '"Prueba" <facturas@ejemplo.test>', 'a', 'gmail');
+  perform public.conta_envio_factura_resultado(v_id, true, 'id-gmail-1', null, '"Prueba" <facturas@ejemplo.test>', 'a');
   if (select proveedor from public.conta_factura_envio where id = v_id) <> 'gmail' then raise exception 'PRUEBA R23s · 4b: el envío no dice que salió por Gmail.'; end if;
   -- Google retira el permiso: volver a conectar, y el permiso fuera del Vault.
   if not public.conta_envio_gmail_quitar(e, 'reconectar', 'Google ya no deja') then raise exception 'PRUEBA R23s · 4b: no había permiso que quitar.'; end if;

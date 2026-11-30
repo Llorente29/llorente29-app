@@ -23,6 +23,8 @@
 --      opción (`via`), para empresas sin Google; la empresa elige una. Al nacer, Gmail.
 -- No cambia ninguna fila al aplicarse. Nada en el camino del pedido. El real lo lanza Julio.
 -- Vuelta atrás: supabase/vuelta-atras/20261130T2000_r23i_enviar_facturas.down.sql
+-- cambia: public.conta_envio_facturas_ajuste · prueba: supabase/staging/sql/20261130_r23i_enviar_facturas_prueba.sql
+-- cambia: public.conta_factura_envio · prueba: supabase/staging/sql/20261130_r23i_enviar_facturas_prueba.sql
 
 -- 1 · El interruptor y el texto, por empresa ------------------------------------------------------------------------------------
 create table if not exists public.conta_envio_facturas_ajuste (
@@ -82,6 +84,11 @@ create policy conta_factura_envio_leer on public.conta_factura_envio for select 
 revoke all on public.conta_factura_envio from anon, authenticated;
 grant select on public.conta_factura_envio to authenticated;
 grant all on public.conta_factura_envio to service_role;
+
+-- R23s · Donde ya estaban las dos tablas de antes del R23s (staging, aplicado de verdad desde la rama del #889), sus columnas
+-- nuevas. En producción no hace nada: las crea el create de arriba.
+alter table public.conta_envio_facturas_ajuste add column if not exists via text not null default 'gmail' check (via in ('gmail', 'resend'));
+alter table public.conta_factura_envio add column if not exists proveedor text not null default 'resend' check (proveedor in ('resend', 'gmail'));
 
 -- 2b · R23s · La conexión con el Gmail de la empresa ---------------------------------------------------------------------------
 -- Una fila por empresa. Lo secreto (el permiso de Google que dura) NO está aquí: está en el Vault, con el nombre
@@ -328,8 +335,9 @@ begin
   if not coalesce(p_reenvio, false) and exists (select 1 from public.conta_factura_envio where invoice_id = p_invoice and estado in ('enviada', 'entregada', 'retrasada')) then
     raise exception 'La % ya se envió: para mandarla otra vez, pulsa «Reenviar».', v_f.number_text using errcode = '23505';
   end if;
-  insert into public.conta_factura_envio (account_id, company_id, invoice_id, para, pdf_path, pdf_sha256, reenvio, quien_id, quien_nombre)
-  values (v_f.account_id, v_f.company_id, p_invoice, v_para, v_f.pdf_path, v_f.pdf_sha256, coalesce(p_reenvio, false), auth.uid(), v_quien)
+  -- R23s · Por dónde sale queda apuntado al empezar (lo decide la base, no la función).
+  insert into public.conta_factura_envio (account_id, company_id, invoice_id, para, pdf_path, pdf_sha256, reenvio, quien_id, quien_nombre, proveedor)
+  values (v_f.account_id, v_f.company_id, p_invoice, v_para, v_f.pdf_path, v_f.pdf_sha256, coalesce(p_reenvio, false), auth.uid(), v_quien, v_via)
   returning id into v_id;
   select coalesce(nullif(btrim(f.legal_name), ''), nullif(btrim(p.name), ''), v_f.customer->>'nombre', '') into v_cliente
     from public.party p left join public.customer_fiscal f on f.party_id = p.id where p.id = v_f.party_id;
@@ -342,13 +350,11 @@ begin
 end $$;
 
 -- 8 · El resultado y los avisos del proveedor (solo el servidor) ---------------------------------------------------------------
-create or replace function public.conta_envio_factura_resultado(p_envio uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text,
-                                                               p_proveedor text default 'resend')
+create or replace function public.conta_envio_factura_resultado(p_envio uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text)
 returns void language plpgsql security definer set search_path = public as $$
 declare v public.conta_factura_envio;
 begin
-  if p_proveedor not in ('resend', 'gmail') then raise exception 'Proveedor de correo que no vale: %.', p_proveedor using errcode = '22023'; end if;
-  update public.conta_factura_envio set estado = case when p_ok then 'enviada' else 'fallo' end, proveedor_id = nullif(p_proveedor_id, ''), proveedor = p_proveedor,
+  update public.conta_factura_envio set estado = case when p_ok then 'enviada' else 'fallo' end, proveedor_id = nullif(p_proveedor_id, ''),
          motivo = case when p_ok then null else coalesce(nullif(btrim(p_motivo), ''), 'sin motivo') end, remitente = p_remitente, asunto = p_asunto, resuelto_at = now()
    where id = p_envio and estado = 'enviando' returning * into v;
   if v.id is null then raise exception 'Ese envío no está en marcha.' using errcode = 'P0002'; end if;
@@ -386,7 +392,7 @@ revoke all on function public.conta_envio_facturas_encender(uuid, boolean, text)
 revoke all on function public.conta_envio_facturas_texto_guardar(uuid, text, text, text, text, text) from public, anon;
 revoke all on function public.conta_envio_facturas_del_mes(uuid, text) from public, anon;
 revoke all on function public.conta_envio_factura_empezar(uuid, boolean, text) from public, anon;
-revoke all on function public.conta_envio_factura_resultado(uuid, boolean, text, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.conta_envio_factura_resultado(uuid, boolean, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.conta_envio_gmail_secreto(uuid), public.conta_envio_gmail_secreto_poner(uuid, text), public.conta_envio_gmail_quitar(uuid, text, text, text) from public, anon, authenticated;
 revoke all on function public.conta_envio_gmail_comprobar(uuid, boolean, text), public.conta_envio_facturas_via(uuid, text, text) from public, anon;
 grant execute on function public.conta_envio_gmail_secreto(uuid), public.conta_envio_gmail_secreto_poner(uuid, text), public.conta_envio_gmail_quitar(uuid, text, text, text) to service_role;
@@ -396,5 +402,5 @@ grant execute on function public.conta_envio_facturas_encender(uuid, boolean, te
 grant execute on function public.conta_envio_facturas_texto_guardar(uuid, text, text, text, text, text) to authenticated;
 grant execute on function public.conta_envio_facturas_del_mes(uuid, text) to authenticated;
 grant execute on function public.conta_envio_factura_empezar(uuid, boolean, text) to authenticated;
-grant execute on function public.conta_envio_factura_resultado(uuid, boolean, text, text, text, text, text) to service_role;
+grant execute on function public.conta_envio_factura_resultado(uuid, boolean, text, text, text, text) to service_role;
 grant execute on function public.conta_envio_factura_aviso(text, text, jsonb) to service_role;
