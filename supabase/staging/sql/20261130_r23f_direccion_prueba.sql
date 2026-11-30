@@ -13,6 +13,8 @@
 --   4. conta_cliente_ciudad_confirmar, como el administrador a1: «Sí, es Madrid» y una ciudad escrita; un trabajador
 --      no la pone.
 --   5. conta_direccion_en_bitrix: por código de cliente, la dirección del CRM campo a campo y la propuesta.
+--   6. La vuelta atrás (0551 y 0550, con clientes y ciudades puestas): conta_crm_guardar_clientes vuelve a ser la de
+--      antes byte a byte, se quitan las funciones y las columnas, y las ciudades puestas se quedan.
 
 begin;
 do $$ begin
@@ -149,5 +151,20 @@ begin
 exception when sqlstate '42501' then raise notice 'R23f · 4: un trabajador no pone la ciudad. OK';
 end $$;
 reset role;
+
+-- 6 · La vuelta atrás, con datos.
+\i supabase/vuelta-atras/20261130T0551_r23f_guardar_clientes_direccion.down.sql
+\i supabase/vuelta-atras/20261130T0550_r23f_direccion_por_partes.down.sql
+do $$ begin
+  if md5((select prosrc from pg_proc where oid = to_regprocedure('public.conta_crm_guardar_clientes(uuid,text,jsonb)'))) <> 'ffa0ddbba011eba577937b18a834913c' then
+    raise exception 'PRUEBA R23f · 6: la vuelta atrás no deja conta_crm_guardar_clientes como estaba.';
+  end if;
+  if to_regprocedure('public.conta_direccion_en_bitrix(uuid)') is not null or to_regclass('public.conta_provincia_cp') is not null
+     or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'customer_fiscal' and column_name like 'ciudad_confirmada%') then
+    raise exception 'PRUEBA R23f · 6: la vuelta atrás deja funciones, el catálogo o las columnas.';
+  end if;
+  if (select fiscal_city from pg_temp.fiscal('99233')) <> 'Madrid' then raise exception 'PRUEBA R23f · 6: la vuelta atrás quita la ciudad puesta.'; end if;
+  raise notice 'R23f · 6: la vuelta atrás deja conta_crm_guardar_clientes como estaba y quita lo nuevo; las ciudades puestas se quedan. OK';
+end $$;
 
 rollback;
