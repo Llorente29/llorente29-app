@@ -65,7 +65,7 @@ begin
   insert into _r23h2 values ('ms_leer', round(extract(epoch from clock_timestamp() - t0) * 1000)::text);
   n := (r->>'datosSolos')::int;
   select count(*) into v_vol from jsonb_array_elements((public.conta_clientes_datos(v_e))->'clientes') c
-   where (c->>'partyId')::uuid in (select v::uuid from _r23h2 where k like 'p%') and exists (select 1 from jsonb_array_elements(c->'datos') d where d->>'estado' = 'solo');
+   where (c->>'partyId')::uuid in (select v::uuid from _r23h2 where k ~ '^p\d+$') and exists (select 1 from jsonb_array_elements(c->'datos') d where d->>'estado' = 'solo');
   if v_vol <> 473 or n < 2600 then raise exception 'PRUEBA R23h2 · 1: el volumen no es el de QBO (% fichas, % datos).', v_vol, n; end if;
   insert into _r23h2 values ('n', n::text);
   begin
@@ -77,7 +77,7 @@ begin
   t0 := clock_timestamp();
   r := public.conta_clientes_datos_aplicar_pedir(v_e, n);
   v_ms := round(extract(epoch from clock_timestamp() - t0) * 1000);
-  insert into _r23h2 values ('ms_pedir', v_ms::text), ('id', r->>'id');
+  insert into _r23h2 values ('ms_pedir', v_ms::text), ('id', r->>'id'), ('fichas', r->>'fichas');
   if r->>'estado' <> 'en_cola' or (r->>'datos')::int <> n or (r->>'hechas')::int <> 0 then raise exception 'PRUEBA R23h2 · 1: pedirlo dice %', r; end if;
   if v_ms > 6000 then raise exception 'PRUEBA R23h2 · 1: pedirlo tarda % ms (la API corta a los 8 s).', v_ms; end if;
   -- Nada escrito todavía.
@@ -127,7 +127,7 @@ begin
     v_max := greatest(v_max, v_ms); v_total := v_total + v_ms; v_tandas := v_tandas + 1;
     if v_tandas > 20 then raise exception 'PRUEBA R23h2 · 2: no acaba (%).', t; end if;
   end loop;
-  if v_tandas <> 10 then raise exception 'PRUEBA R23h2 · 2: han sido % tandas (esperaba 10 de 50 para 473 fichas).', v_tandas; end if;
+  if v_tandas <> ceil((select v::int from _r23h2 where k = 'fichas') / 50.0) then raise exception 'PRUEBA R23h2 · 2: han sido % tandas para % fichas.', v_tandas, (select v from _r23h2 where k = 'fichas'); end if;
   if v_max > 4000 then raise exception 'PRUEBA R23h2 · 2: una tanda tarda % ms.', v_max; end if;
   insert into _r23h2 values ('ms_tanda_max', v_max::text), ('ms_tandas', v_total::text), ('tandas', v_tandas::text);
   raise notice 'R23h2 · 2: % tandas de 50 fichas (la más lenta, % ms); parada y retomada donde iba. OK', v_tandas, v_max;
@@ -138,13 +138,14 @@ set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
 do $$
 declare v_e uuid := (select v::uuid from _r23h2 where k = 'e'); v_id uuid := (select v::uuid from _r23h2 where k = 'id'); n int := (select v::int from _r23h2 where k = 'n');
-  r jsonb; f jsonb;
+  v_k int := (select v::int from _r23h2 where k = 'fichas'); r jsonb; f jsonb; v_quedan int;
 begin
   r := public.conta_clientes_datos_aplicar_avance(v_e);
-  if r->>'estado' <> 'hecho' or (r->>'hechas')::int <> 473 or (r->>'fichasEscritas')::int <> 473 or (r->>'escritos')::int <> n - 1 then
-    raise exception 'PRUEBA R23h2 · 3: al acabar dice % (esperaba % datos en 473 fichas).', r - 'fallos', n - 1;
+  -- v_k: las fichas del pedido (las 473 inventadas y las que ya tuviera por arreglar la cuenta de prueba de staging).
+  if r->>'estado' <> 'hecho' or (r->>'hechas')::int <> v_k or (r->>'fichasEscritas')::int <> v_k or (r->>'escritos')::int <> n - 1 or v_k < 473 then
+    raise exception 'PRUEBA R23h2 · 3: al acabar dice % (esperaba % datos en % fichas).', r - 'fallos', n - 1, v_k;
   end if;
-  if r->>'texto' <> format('Aplicados %s datos en 473 fichas. 1 no se ha podido escribir: sale abajo, con el porqué.', (n - 1)::text) then
+  if r->>'texto' <> format('Aplicados %s datos en %s fichas. 1 no se ha podido escribir: sale abajo, con el porqué.', (n - 1)::text, v_k::text) then
     raise exception 'PRUEBA R23h2 · 3: la frase es «%».', r->>'texto';
   end if;
   f := r->'fallos'->0;
@@ -155,14 +156,15 @@ begin
   if (select count(*) from public.conta_cliente_dato_cambio where lote = v_id and como = 'solo' and hecho_por = 'c01a0000-0000-4000-8000-0000000000a1') <> n - 1 then
     raise exception 'PRUEBA R23h2 · 3: no está apuntado cada dato con quién y su lote.';
   end if;
-  if (public.conta_clientes_datos(v_e)->'resumen'->>'datosSolos')::int <> 1 then
-    raise exception 'PRUEBA R23h2 · 3: después de aplicar quedan % que se arreglan solos (esperaba 1: el teléfono cambiado).', public.conta_clientes_datos(v_e)->'resumen'->>'datosSolos';
-  end if;
+  select count(*) into v_quedan from jsonb_array_elements((public.conta_clientes_datos(v_e))->'clientes') c, jsonb_array_elements(c->'datos') d
+   where (c->>'partyId') in (select v from _r23h2 where k ~ '^p\d+$') and d->>'estado' = 'solo';
+  if v_quedan <> 1 then raise exception 'PRUEBA R23h2 · 3: después de aplicar quedan % que se arreglan solos (esperaba 1: el teléfono cambiado).', v_quedan; end if;
   raise notice 'R23h2 · 3: «%» — con lo que no se pudo, su porqué, y cada dato apuntado. OK', r->>'texto';
 
   -- 4 · La de antes ya no escribe: pide.
-  r := public.conta_clientes_datos_aplicar(v_e, 1);
-  if r->>'estado' <> 'en_cola' or (r->>'datos')::int <> 1 or r->>'id' = v_id::text then raise exception 'PRUEBA R23h2 · 4: conta_clientes_datos_aplicar dice %', r; end if;
+  v_quedan := (public.conta_clientes_datos(v_e)->'resumen'->>'datosSolos')::int;
+  r := public.conta_clientes_datos_aplicar(v_e, v_quedan);
+  if r->>'estado' <> 'en_cola' or (r->>'datos')::int <> v_quedan or r->>'id' = v_id::text then raise exception 'PRUEBA R23h2 · 4: conta_clientes_datos_aplicar dice %', r; end if;
   if exists (select 1 from public.conta_cliente_dato_cambio where lote = (r->>'id')::uuid) then raise exception 'PRUEBA R23h2 · 4: conta_clientes_datos_aplicar escribe.'; end if;
   raise notice 'R23h2 · 4: conta_clientes_datos_aplicar ya no escribe en la llamada: lo pide. OK';
 end $$;
@@ -185,8 +187,8 @@ end $$;
 reset role;
 
 do $$ begin
-  raise notice 'R23h2 · TIEMPOS con 473 fichas y % datos: leer la pantalla % ms · pedir % ms · % tandas, la más lenta % ms, en total % ms (con el cron cada 5 s, unos % s) · guardar un dato % ms',
-    (select v from _r23h2 where k = 'n'), (select v from _r23h2 where k = 'ms_leer'), (select v from _r23h2 where k = 'ms_pedir'), (select v from _r23h2 where k = 'tandas'),
+  raise notice 'R23h2 · TIEMPOS con % fichas y % datos: leer la pantalla % ms · pedir % ms · % tandas, la más lenta % ms, en total % ms (con el cron cada 5 s, unos % s) · guardar un dato % ms',
+    (select v from _r23h2 where k = 'fichas'), (select v from _r23h2 where k = 'n'), (select v from _r23h2 where k = 'ms_leer'), (select v from _r23h2 where k = 'ms_pedir'), (select v from _r23h2 where k = 'tandas'),
     (select v from _r23h2 where k = 'ms_tanda_max'), (select v from _r23h2 where k = 'ms_tandas'), (select v::int * 5 from _r23h2 where k = 'tandas'), (select v from _r23h2 where k = 'ms_guardar');
 end $$;
 
