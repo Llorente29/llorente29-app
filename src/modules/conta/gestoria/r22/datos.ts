@@ -95,7 +95,10 @@ export async function leerCorrecciones(empresa: string, mes: string, serie = '1'
     const comun = { cliente: Number(x.cliente), serie: String(x.serie), clave: String(x.clave), quien: x.quien == null ? null : String(x.quien), at: String(x.at), deshechoAt: x.deshecho_at == null ? null : String(x.deshecho_at) }
     const d = (x.datos ?? {}) as Record<string, unknown>
     if (x.tipo === 'no_se_factura') {
-      return { ...comun, tipo: 'no_se_factura' as const, datos: d.motivo === 'ya_facturado' ? { motivo: 'ya_facturado' as const, factura: String(d.factura ?? '') } : { motivo: 'no_es_cliente' as const, frase: String(d.frase ?? '') } }
+      const datos: NoSeFactura = d.motivo === 'ya_facturado' ? { motivo: 'ya_facturado', factura: String(d.factura ?? '') }
+        : d.motivo === 'suplido_recibido' ? { motivo: 'suplido_recibido', titular: String(d.titular ?? ''), cuenta_id: d.cuenta_id == null ? null : String(d.cuenta_id), cuenta: d.cuenta == null ? null : String(d.cuenta) }
+        : { motivo: 'no_es_cliente', frase: String(d.frase ?? '') }
+      return { ...comun, tipo: 'no_se_factura' as const, datos }
     }
     const datos: CorreccionServicio = {}
     if (typeof d.concepto === 'string') datos.concepto = d.concepto

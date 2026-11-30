@@ -106,6 +106,52 @@
 .r21-grupo-casos { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
 .r21-lista-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
+/* R23h · «Datos de los clientes»: el estilo de «Facturar el mes» (R21) y sus piezas propias. */
+.r23h-resumen { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.r23h-cifra { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.r23h-cifra b { font-size: 34px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.r23h-cifra span { font-size: 15px; color: var(--s-apoyo); }
+.r23h-cifra[data-tono='bien'] { border-left: 4px solid var(--s-ok); } .r23h-cifra[data-tono='bien'] b { color: var(--s-ok); }
+.r23h-cifra[data-tono='solo'] { border-left: 4px solid var(--s-accion); } .r23h-cifra[data-tono='solo'] b { color: var(--s-accion); }
+.r23h-cifra[data-tono='mirar'] { border-left: 4px solid var(--s-duda); } .r23h-cifra[data-tono='mirar'] b { color: var(--s-duda); }
+.r23h-confirmar { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--s-accion-borde); background: var(--s-accion-suave); border-radius: 10px; font-size: 15px; }
+.r23h-confirmar-titulo { font-weight: 700; }
+.r23h-confirmar ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
+.r23h-fuentes { margin-top: 10px; width: 100%; border-collapse: collapse; font-size: 14px; }
+.r23h-fuentes th { text-align: left; font-weight: 600; color: var(--s-apoyo); padding: 6px 8px; width: 38%; border-bottom: 1px solid var(--s-linea); vertical-align: top; }
+.r23h-fuentes td { padding: 6px 8px; border-bottom: 1px solid var(--s-linea); overflow-wrap: anywhere; }
+.r23h-lista { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+.r23h-lista th { text-align: left; font-size: 12px; color: var(--s-apoyo); font-weight: 600; padding: 6px; border-bottom: 1px solid var(--s-borde-decorativo); }
+.r23h-lista td { padding: 8px 6px; border-bottom: 1px solid var(--s-linea); vertical-align: top; }
+.r23h-lista tr[aria-current='true'] td { background: var(--s-accion-suave); }
+.r23h-enlace { border: 0; background: none; padding: 0; font: inherit; color: var(--s-accion); font-weight: 600; cursor: pointer; text-align: left; }
+.r23h-pildora { margin-left: 8px; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--s-neutro-fondo); color: var(--s-tinta); white-space: nowrap; }
+.r23h-estado { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+.r23h-estado[data-estado='bien'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.r23h-estado[data-estado='solo'] { background: var(--s-accion-suave); color: var(--s-accion); }
+.r23h-estado[data-estado='mirar'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.r23h-avance { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: var(--s-superficie); display: flex; flex-direction: column; gap: 8px; }
+.r23h-avance-barra { height: 10px; border-radius: 99px; background: var(--s-borde-decorativo); overflow: hidden; }
+.r23h-avance-barra > span { display: block; height: 100%; background: var(--s-accion); border-radius: 99px; transition: width 0.4s; }
+.r23h-avance[data-estado='hecho'] .r23h-avance-barra > span { background: var(--s-ok); }
+.r23h-avance .r21-frase { margin: 0; }
+@media (max-width: 640px) { .r23h-resumen { grid-template-columns: 1fr; } }
+/* R23m · «Juntar con…», al pie de la ficha: una pregunta, las candidatas en tarjetas con un botón cada una, y la confirmación
+ * (la de «Aplicar») con quién queda y quién se archiva en dos líneas grandes. Lo hecho, arriba de la ficha, con «Deshacer». */
+.r23m-juntar { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--s-linea); }
+.r23m-juntar-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.r23m-juntar-titulo { font-weight: 700; font-size: 16px; }
+.r23m-buscar { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+.r23m-candidatas { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.r23m-candidatas > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: var(--s-superficie); }
+.r23m-candidata-nombre { font-weight: 600; font-size: 15px; }
+.r23m-quien { margin: 10px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 15px; }
+.r23m-quien dt { font-weight: 600; color: var(--s-apoyo); }
+.r23m-quien dd { margin: 0; }
+.r23m-hecho { margin-top: 12px; padding: 12px 16px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+.r23m-hecho[data-tono='bien'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.r23m-hecho[data-tono='mal'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+@media (max-width: 640px) { .r23m-candidatas > li { flex-direction: column; align-items: stretch; } .r23m-quien { grid-template-columns: 1fr; } }
 /* R23f · «Cobros y facturas del mes» (respuesta 4 al R23, puntos B y C): la misma columna limpia de «Facturar el mes». Arriba,
  * la línea del cuadre en grande (verde si la diferencia es 0,00 €; rojo si no); debajo, tres cifras; dos pestañas («Los
  * cobros» y «Las facturas del mes») con su tabla, filtros en botones y las descargas. */
@@ -115,6 +161,7 @@
 .r23r-cuadre[data-cuadra='no'] { border-color: var(--s-falta); color: var(--s-falta); }
 .r23r-cuadre small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--s-apoyo); }
 .r23r-cifras { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.r21-subtitulo { margin: 20px 0 4px; font-size: 17px; font-weight: 700; color: var(--s-texto, inherit); }
 .r23r-cifra { padding: 12px 14px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: var(--s-superficie); }
 .r23r-cifra span { display: block; font-size: 13px; color: var(--s-apoyo); }
 .r23r-cifra strong { display: block; margin-top: 2px; font-size: 22px; font-variant-numeric: tabular-nums; }
@@ -129,3 +176,36 @@
 .r23r-donde[data-que='pendiente'] { color: var(--s-duda); font-weight: 600; }
 .r23r-donde[data-que='no_cuadra'] { color: var(--s-falta); font-weight: 600; }
 .r23r-gris { color: var(--s-apoyo); }
+
+/* R23n · «Lo que se factura en <mes>», arriba en «Revisar las facturas»: cuatro apartados y el cuadre. */
+.r23n-resumen { margin: 16px 0 20px; padding: 16px 18px; border: 1px solid #dce6e5; border-radius: 12px; background: #fbfdfd; }
+.r23n-resumen[data-cuadra="no"] { border-color: #f3c3bd; }
+.r23n-resumen-cabeza { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.r23n-resumen-abrir { background: none; border: 0; padding: 0; font-size: 16px; color: #14232b; cursor: pointer; text-align: left; }
+.r23n-apartado { margin-top: 18px; }
+.r23n-apartado .r21-tabla td { vertical-align: top; }
+.r23n-total { margin: 6px 0 0; text-align: right; }
+.r23n-simplificada { display: grid; gap: 8px; }
+
+/* R23p · «Lo que se factura en <mes>» en el paso 3: una tarjeta compacta (sin listas); cada lista, en un panel aparte. */
+.r23p-tarjeta { margin: 14px 0 4px; padding: 14px 18px 16px; border: 1px solid var(--s-borde-decorativo); border-radius: 12px; background: var(--s-superficie); }
+.r23p-tarjeta[data-cuadra='no'] { border-color: var(--s-falta); }
+.r23p-titulo { margin: 0; font-size: 17px; font-weight: 700; color: var(--s-tinta); }
+.r23p-linea { margin: 4px 0 10px; font-size: 16px; font-weight: 600; }
+.r23p-linea[data-tono='bien'] { color: var(--s-ok); }
+.r23p-linea[data-tono='mal'] { color: var(--s-falta); }
+.r23p-filas { width: 100%; border-collapse: collapse; font-size: 15px; }
+.r23p-filas th { text-align: left; font-weight: 500; color: var(--s-tinta); padding: 7px 8px 7px 0; }
+.r23p-filas td { padding: 7px 8px; white-space: nowrap; }
+.r23p-filas tr + tr > * { border-top: 1px solid var(--s-borde-decorativo); }
+.r23p-filas tr[data-tono='aviso'] th, .r23p-filas tr[data-tono='aviso'] td { color: var(--s-duda); font-weight: 600; }
+.r23p-cuantas { color: var(--s-apoyo); }
+.r23p-ver { width: 1%; text-align: right; white-space: nowrap; }
+.r23p-enlace { font: inherit; font-size: 15px; background: none; border: 0; padding: 0; color: var(--s-accion); text-decoration: underline; cursor: pointer; }
+.r23p-tarjeta .r21-botones { margin-top: 12px; }
+.r23p-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.r23p-panel { background: var(--s-superficie); border-radius: 14px; width: min(1100px, 100%); max-height: 100%; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+.r23p-panel-cabeza { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--s-borde-decorativo); }
+.r23p-panel-cabeza h2 { margin: 0; font-size: 18px; }
+.r23p-panel-cuerpo { overflow: auto; padding: 0 20px 18px; }
+.r23p-panel-cuerpo .r21-tabla td { vertical-align: top; }

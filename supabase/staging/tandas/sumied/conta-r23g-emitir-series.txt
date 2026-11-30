@@ -1,0 +1,3 @@
+# R23g · Emitir con las series de Cegid, en segundo plano: la 0745 y su prueba en ROLLBACK (196 facturas, como noviembre de QBO).
+supabase/migrations/20261130T0745_r23g_emitir_series.sql
+supabase/staging/sql/20261130_r23g_emitir_series_prueba.sql

@@ -28,7 +28,9 @@ const marca = (v: unknown) => v === true || (typeof v === 'string' && v.trim() =
 
 // ── Las formas cortas (las columnas de conta_cegid_*) ─────────────────────────────
 
-export interface ClienteCegid { codigo: number; nombre_comercial: string | null; nombre_fiscal: string | null; nif: string | null; email: string | null }
+export interface ClienteCegid { codigo: number; nombre_comercial: string | null; nombre_fiscal: string | null; nif: string | null; email: string | null
+  /** R23h · La dirección y los teléfonos que Cegid ya da en /api/Customers (antes no se guardaban). */
+  direccion: string | null; codigo_postal: string | null; poblacion: string | null; provincia: string | null; telefonos: string | null }
 export interface ConceptoFijo { codigoConcepto: string | null; descripcion: string | null; importe: number | null; cantidad: number | null; totalLinea: number | null }
 export interface ConceptoCegid { codigo: string; descripcion: string | null; importe: number | null; area: number | null; extraordinario: boolean | null
   por_iva: number | null; con_retencion: boolean | null; iva_incluido: boolean | null }
@@ -39,7 +41,15 @@ export function clienteCegid(x: Fila): ClienteCegid | null {
   const codigo = ent(x.codigo)
   if (codigo === null) return null
   // «nombreFisCal», con la C mayúscula, como lo escribe la documentación; por si acaso, también «nombreFiscal».
-  return { codigo, nombre_comercial: txt(x.nombreComercial), nombre_fiscal: txt(x.nombreFisCal ?? x.nombreFiscal), nif: txt(x.nif), email: txt(x.email) }
+  return { codigo, nombre_comercial: txt(x.nombreComercial), nombre_fiscal: txt(x.nombreFisCal ?? x.nombreFiscal), nif: txt(x.nif), email: txt(x.email),
+    direccion: txt(x.direccion), codigo_postal: codigoPostalCegid(x.codigoPostal), poblacion: txt(x.pob), provincia: txt(x.pro), telefonos: txt(x.telefonos) }
+}
+
+/** R23h · El código postal de Cegid llega como número (INT en /api/Customers): 8907 es el 08907 y 0 es que no tiene. */
+export function codigoPostalCegid(v: unknown): string | null {
+  const t = typeof v === 'number' ? String(Math.trunc(v)) : typeof v === 'string' ? v.trim() : ''
+  if (!/^\d{4,5}$/.test(t) || Number(t) === 0) return null
+  return t.padStart(5, '0')
 }
 
 export function conceptosFijos(x: Fila): ConceptoFijo[] {

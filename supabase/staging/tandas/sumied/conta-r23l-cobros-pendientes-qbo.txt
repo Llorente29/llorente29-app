@@ -1,0 +1,4 @@
+# R23l · tanda 1 · la 2110 y la prueba en ROLLBACK (la relación con partes en la cuenta A; la 2111, su guarda, otra vez y
+# las dos vueltas atrás en la cuenta y la empresa de QBO inventadas, creadas dentro de la transacción).
+supabase/migrations/20261130T2110_r23l_decision_partes.sql
+supabase/staging/sql/20261130_r23l_cobros_qbo_prueba.sql

@@ -1,0 +1,5 @@
+# R23m · la vuelta atrás: las 8 parejas vuelven a ser dos fichas EXACTAMENTE como estaban (de conta_cliente_union.antes; si algo
+# de lo movido ha cambiado después, PARA) y, después, fuera «Juntar con…» (PARA si queda alguna junta sin deshacer).
+cuenta: scripts/conta/produccion/cuentas/r23m-juntar-fichas.sql
+supabase/vuelta-atras/20261130T2210_r23m_juntar_parejas_qbo.down.sql
+supabase/vuelta-atras/20261130T2200_r23m_juntar_fichas_de_cliente.down.sql

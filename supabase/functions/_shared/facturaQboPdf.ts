@@ -46,6 +46,11 @@ export interface DatosFacturaQbo {
   numero: string | null
   /** AAAA-MM-DD, o null en un borrador: «Se pone al emitir». */
   fecha: string | null
+  /**
+   * R23g · «Periodo del servicio: octubre 2026», debajo de la fecha (art. 6.1.j del Reglamento de facturación: la factura
+   * se expide en un mes por un servicio de otro). Los meses de sus líneas; sin ninguno, no se pinta.
+   */
+  periodo?: string | null
   cliente: { nombre: string; nif: string | null; direccion: string[]; codigo: number | null }
   filas: FilaQbo[]
   /** «Domiciliación bancaria SEPA» con «IBAN ES•• … ••34»; «Transferencia bancaria»; «Tarjeta». */
@@ -61,11 +66,18 @@ export interface DatosFacturaQbo {
   pagado: { fecha: string; cent: number } | null
   /** Los datos del Registro Mercantil y la cláusula de protección de datos: pendientes de QBO (null: no se pintan). */
   pie: { registro: string | null; datos: string | null }
+  /**
+   * R23n · Una factura simplificada (serie S, Verifactu F2): arriba «Factura simplificada» y SIN el recuadro del cliente (no
+   * lleva destinatario: RD 1619/2012, art. 7). `cliente` no se pinta.
+   */
+  simplificada?: boolean
 }
 
 /** Los textos fijos de la maqueta. */
 export const QBO_PDF = {
   factura: 'Factura',
+  /** R23n · El título de una factura simplificada. */
+  simplificada: 'Factura simplificada',
   sinNumero: 'se pone al emitir',
   sinFecha: 'Se pone al emitir',
   cliente: 'Cliente',
@@ -84,6 +96,21 @@ export const MAX_TRABAJADORES_EN_LINEA = 10
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 /** «2026-10» → «octubre 2026». */
 export const mesDeLinea = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`
+/**
+ * R23g · El periodo del servicio de una factura: los meses de sus filas, en el orden en que salen, sin repetir («octubre 2026»,
+ * «septiembre y octubre 2026», «diciembre 2025 y enero 2026»). Una fila sin mes es del mes del servicio de la factura
+ * (`delServicio`, «octubre 2026»). Sin ninguno, null.
+ */
+export function periodoDelServicio(filas: readonly { mes: string | null }[], delServicio: string | null): string | null {
+  const meses: string[] = []
+  for (const f of filas) { const m = (f.mes ?? delServicio)?.trim(); if (m && !meses.includes(m)) meses.push(m) }
+  if (!meses.length) return null
+  const anio = (m: string) => m.split(' ').at(-1) ?? ''
+  const mismoAnio = meses.every((m) => anio(m) === anio(meses[0]))
+  const partes = mismoAnio ? meses.map((m, i) => (i === meses.length - 1 ? m : m.replace(/\s+\d{4}$/, ''))) : meses
+  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`
+}
+export const fraseDelPeriodo = (periodo: string) => `Periodo del servicio: ${periodo}`
 /** AAAA-MM-DD → dd/mm/aaaa. */
 export const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 export const eurQbo = (cent: number) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(cent / 100)} €`
@@ -156,7 +183,7 @@ const DESC = 0.2421875
 /** El PDF de la factura de QBO, en bytes. Lanza si no cuadra. */
 export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array {
   const mal = comprobarFacturaQbo(d)
-  if (mal.length) throw new Error(`La factura de ${d.cliente.nombre} no cuadra: ${mal.join('; ')}`)
+  if (mal.length) throw new Error(`La factura ${d.simplificada ? d.numero ?? 'simplificada' : `de ${d.cliente.nombre}`} no cuadra: ${mal.join('; ')}`)
   const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
   for (const [fichero, nombre, b64] of [['Inter-400.ttf', 'Inter', INTER_400], ['Inter-600.ttf', 'InterSemi', INTER_600], ['Inter-700.ttf', 'InterBold', INTER_700]] as const) {
     doc.addFileToVFS(fichero, b64); doc.addFont(fichero, nombre, 'normal')
@@ -197,9 +224,10 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
     doc.addImage(d.emisor.logo.base64, d.emisor.logo.formato, IZQ * MM, y * MM, w * MM, 128 * MM)
   }
   let yd = y
-  texto(QBO_PDF.factura, DER, yd, 'InterBold', 26, VERDE, { derecha: true, espacio: -0.5 }); yd += 26 * LH + 2
+  texto(d.simplificada ? QBO_PDF.simplificada : QBO_PDF.factura, DER, yd, 'InterBold', 26, VERDE, { derecha: true, espacio: -0.5 }); yd += 26 * LH + 2
   texto(`Nº ${d.numero ?? QBO_PDF.sinNumero}`, DER, yd, 'InterSemi', 13, TINTA, { derecha: true }); yd += 13 * LH + 2
   texto(`Fecha: ${d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}`, DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH
+  if (d.periodo) { texto(fraseDelPeriodo(d.periodo), DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH }
   y += Math.max(d.emisor.logo ? 128 : 0, yd - y) + HUECO
 
   // ── El emisor y el cliente, lado a lado ─────────────────────────────────────────────────────────────────────
@@ -224,10 +252,13 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
     ...d.cliente.direccion.map((l) => dato(l, 'Inter', 12, TINTA, dentro)),
     ...(d.cliente.codigo != null ? [dato(`Código cliente ${d.cliente.codigo}`, 'Inter', 12, APOYO, dentro)] : []),
   ]
-  const altoCaja = 14 + 10 * LH + 3 + altoDe(cli) + 14
-  doc.setFillColor(CAJA[0], CAJA[1], CAJA[2]); doc.roundedRect(xCli * MM, y * MM, colW * MM, altoCaja * MM, 10 * MM, 10 * MM, 'F')
-  texto(QBO_PDF.cliente.toUpperCase(), xCli + 16, y + 14, 'InterSemi', 10, VERDE, { espacio: 0.6 })
-  pintar(cli, xCli + 16, y + 14 + 10 * LH + 3)
+  // R23n · Una simplificada no lleva destinatario: sin el recuadro del cliente.
+  const altoCaja = d.simplificada ? 0 : 14 + 10 * LH + 3 + altoDe(cli) + 14
+  if (!d.simplificada) {
+    doc.setFillColor(CAJA[0], CAJA[1], CAJA[2]); doc.roundedRect(xCli * MM, y * MM, colW * MM, altoCaja * MM, 10 * MM, 10 * MM, 'F')
+    texto(QBO_PDF.cliente.toUpperCase(), xCli + 16, y + 14, 'InterSemi', 10, VERDE, { espacio: 0.6 })
+    pintar(cli, xCli + 16, y + 14 + 10 * LH + 3)
+  }
   y = Math.max(ye, y + altoCaja) + HUECO
 
   // ── Las líneas ─────────────────────────────────────────────────────────────────────────────────────────────

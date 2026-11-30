@@ -41,6 +41,9 @@
 //     con su cliente, concepto, texto y base: ni una de más ni de menos, comprobado contra lo que se retiró) y cada una
 //     recupera su sitio en Cegid con su número nuevo.
 //   · deshacer y leer_mes se saltan las líneas retiradas: ya no están en Cegid.
+//   · R23k · { company_id, accion: 'cambiar_cliente', mes, serie, de, a } y { …, accion: 'repartir', mes, clave, a, cent }:
+//     «Cambiar el cliente» de una factura y «Repartir un cobro entre dos clientes», desde «Revisar las facturas»
+//     (cambiar.ts): las mismas líneas, a otro cliente en Cegid (o solo en Sumied si ya están retiradas).
 // La autónoma (una empresa que factura con retención): no se le manda nada todavía (respuesta 3, punto 6).
 // Solo un administrador de la cuenta. En una cuenta de demostración, no se escribe (puerta.ts).
 // verify_jwt = true (config.toml).
@@ -53,6 +56,7 @@ import { planCobro } from "../_shared/cegidBanco.ts";
 import { cargarBanco, mesesFacturados } from "./banco.ts";
 import { baseDelCobro, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, type LineaIncidencia } from "../_shared/cegidMandar.ts";
 import { retirarOVolver } from "./retirar.ts";
+import { cambiarCliente, repartir } from "./cambiar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -104,8 +108,8 @@ Deno.serve(async (req) => {
   let b: Fila = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
-  const accion = ["mandar", "deshacer", "leer_mes", "banco_leer", "mandar_banco", "retirar", "volver_a_mandar"].includes(String(b.accion)) ? String(b.accion) : "";
-  if (!companyId || !accion) return json({ error: "faltan company_id o accion (mandar, leer_mes, deshacer, banco_leer, mandar_banco, retirar o volver_a_mandar)" }, 400);
+  const accion = ["mandar", "deshacer", "leer_mes", "banco_leer", "mandar_banco", "retirar", "volver_a_mandar", "cambiar_cliente", "repartir"].includes(String(b.accion)) ? String(b.accion) : "";
+  if (!companyId || !accion) return json({ error: "faltan company_id o accion (mandar, leer_mes, deshacer, banco_leer, mandar_banco, retirar, volver_a_mandar, cambiar_cliente o repartir)" }, 400);
   const mes = typeof b.mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(b.mes) ? b.mes : "";
   if (!mes) return json({ error: "falta el mes (AAAA-MM)" }, 400);
 
@@ -116,7 +120,7 @@ Deno.serve(async (req) => {
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   if (!(await cuentaPuedeSalir(srv, co.account_id))) return json({ error: "En la demo no se manda nada a Cegid.", demo: true }, 409);
   // La autónoma (persona física: factura con retención): nada hasta leer su Cegid y el sí de Julio (respuesta 3, punto 6).
-  if ((accion === "mandar" || accion === "mandar_banco") && /^[0-9XYZKLM]/.test(nifLimpio(co.tax_id))) {
+  if (["mandar", "mandar_banco", "cambiar_cliente", "repartir"].includes(accion) && /^[0-9XYZKLM]/.test(nifLimpio(co.tax_id))) {
     return json({ error: "A esta empresa aún no se le manda nada a Cegid: falta leer su facturación y el sí de Julio (lleva retención)." }, 409);
   }
   const c = await conexion(srv, co.account_id, companyId);
@@ -166,8 +170,16 @@ Deno.serve(async (req) => {
       const p = planCobro(mes, c, (cli, m) => (facturados[String(cli)] ?? []).includes(m), vivas);
       if (p.estado !== "listo" || p.cliente == null) return json({ error: `No se manda: ${p.porque || p.estado}`, estado: p.estado }, 409);
       const cliente = p.cliente;
+      // R23m · Una línea de otra serie (Contasimple, la 3) solo con «Facturar con Sumied» encendido: entonces Cegid ya no
+      // factura por vueltas (la 1 antes que la 3) y cada serie la emite Sumied con su numeración. Si no, lo del banco va en la 1.
       const otra = p.lineas.find((l) => l.concepto.serie !== "1");
-      if (otra) return json({ error: `El concepto ${otra.concepto.codigo} es de la serie ${otra.concepto.serie}: lo del banco va en la serie 1. Míralo.` }, 409);
+      if (otra) {
+        const { data: aj } = await srv.from("conta_gestoria_ajustes").select("factura_sumied_desde").eq("company_id", companyId).maybeSingle();
+        const desde = aj?.factura_sumied_desde ? String(aj.factura_sumied_desde) : null;
+        if (!desde || desde > `${mes}-31`) {
+          return json({ error: `El concepto ${otra.concepto.codigo} es de la serie ${otra.concepto.serie}: sin «Facturar con Sumied», lo del banco va en la serie 1. Míralo.` }, 409);
+        }
+      }
       const f = await fichaAhora(api, cliente);
       if (!f.existe) return json({ error: `El cliente ${cliente} no existe en la facturación de Cegid.` }, 409);
       if (f.cuotas > 0) {
@@ -199,6 +211,11 @@ Deno.serve(async (req) => {
     }
 
     if (accion === "retirar" || accion === "volver_a_mandar") return await retirarOVolver(accion, { srv, sb, api, companyId, accountId: co.account_id, mes, quien });
+    // R23k · «Cambiar el cliente» de una factura y «Repartir un cobro entre dos clientes» (cambiar.ts).
+    if (accion === "cambiar_cliente" || accion === "repartir") {
+      const ctx = { srv, api, companyId, accountId: co.account_id, mes, quien, ficha: (k: number) => fichaAhora(api, k) };
+      return accion === "cambiar_cliente" ? await cambiarCliente(ctx, b) : await repartir(ctx, b);
+    }
 
     if (accion === "mandar") {
       const serie = b.serie === "3" ? "3" : b.serie === "1" ? "1" : "";

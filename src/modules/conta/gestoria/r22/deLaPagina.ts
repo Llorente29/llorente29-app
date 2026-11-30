@@ -6,10 +6,12 @@
 //     movimiento (su clave «mov:…»); con tarjeta, el que va en su clave («tpv:2026-11-05T08:37:18Z|…»).
 //   · La cuenta del mandato del cobro de GoCardless (país y últimos dígitos): el IBAN oculto.
 //   · La dirección de cada cliente de Cegid, de su ficha en Sumied (atada con su código de cliente), en sus líneas.
+//   · R23k · La parte repartida de un cobro («<clave>:reparto») tiene el día y la cuenta de su cobro.
 // Lo prueba tests/unit/modules/conta/r22/lineas.test.ts.
 
 import type { CobroBanco } from '../../../../../supabase/functions/_shared/cegidBanco'
 import type { DatosQ10 } from '../q10/datos'
+import { claveDelCobro } from '../../../../../supabase/functions/_shared/repartoCobro'
 
 export interface DeLaRevision {
   fecha: (gcCobroId: string, origen: string | null) => string | null
@@ -35,10 +37,10 @@ export function datosDeLaRevision(d: Pick<DatosQ10, 'cobros' | 'mandatos' | 'fic
     fecha: (gc, origen) => {
       if (origen?.startsWith('tpv:')) return /^tpv:(\d{4}-\d{2}-\d{2})/.exec(origen)?.[1] ?? null
       if (origen?.startsWith('mov:')) return delBanco.get(origen) ?? null
-      return cobros.get(gc)?.fecha ?? null
+      return cobros.get(claveDelCobro(gc))?.fecha ?? null
     },
     cuenta: (gc) => {
-      const m = mandatos.get(cobros.get(gc)?.mandatoId ?? '')
+      const m = mandatos.get(cobros.get(claveDelCobro(gc))?.mandatoId ?? '')
       return m?.final ? { pais: m.pais, final: m.final } : null
     },
     direcciones,

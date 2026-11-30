@@ -1,0 +1,5 @@
+# BQ1 · la vuelta atrás: primero la dirección del aviso y las dos filas, después las funciones y las tablas.
+cuenta: scripts/conta/produccion/cuentas/bq1-pestana-bloqueo.sql
+supabase/vuelta-atras/20261130T1708_bq1_pestana_bloqueo_aviso.down.sql
+supabase/vuelta-atras/20261130T1707_bq1_pestana_bloqueo_datos.down.sql
+supabase/vuelta-atras/20261130T1706_bq1_pestana_bloqueo.down.sql

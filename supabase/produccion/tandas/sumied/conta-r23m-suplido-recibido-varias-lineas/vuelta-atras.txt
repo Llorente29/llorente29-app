@@ -1,0 +1,5 @@
+# R23m · tanda 2 · la vuelta atrás: primero la de la 2121 (todo como estaba, fila a fila; la 555 nueva y su asiento propuesto,
+# fuera), después la de la 2120 (las funciones como estaban y fuera lo nuevo).
+cuenta: scripts/conta/produccion/cuentas/r23m-suplido-recibido-y-lineas.sql
+supabase/vuelta-atras/20261130T2121_r23m_cobros_qbo_noviembre.down.sql
+supabase/vuelta-atras/20261130T2120_r23m_suplido_recibido_y_lineas.down.sql

@@ -1,0 +1,5 @@
+# R23n · tanda 3 · la vuelta atrás: primero la de la 2231 (todo como estaba, fila a fila; para si ya hay alguna simplificada
+# emitida), después la de la 2230 (las funciones como estaban y fuera lo nuevo).
+cuenta: scripts/conta/produccion/cuentas/r23n-facturas-simplificadas.sql
+supabase/vuelta-atras/20261130T2231_r23n_simplificadas_qbo_noviembre.down.sql
+supabase/vuelta-atras/20261130T2230_r23n_facturas_simplificadas.down.sql

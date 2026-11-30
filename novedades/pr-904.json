@@ -1,0 +1,20 @@
+[
+ {
+  "id": "904-1",
+  "pr": 904,
+  "fecha": "2026-11-30T20:20:18Z",
+  "producto": "sumied",
+  "apartado": "Lo que se factura en el mes",
+  "frase": "los dos pagos con tarjeta de 60,00 € del 03/11 ya salen con su factura: la 2026/1/2737 y la 2026/1/2738, cada una con su cliente. Ya no queda ninguna «factura sin número».",
+  "ruta": null
+ },
+ {
+  "id": "904-2",
+  "pr": 904,
+  "fecha": "2026-11-30T20:20:18Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes, paso 3",
+  "frase": "la fila de las facturas normales dice cuántas hay de cada serie («197 de la serie 1 · 11 de Contasimple»). En los suplidos, el enlace dice «Ver el cobro».",
+  "ruta": null
+ }
+]

@@ -7,7 +7,7 @@
 // R22e · Los suplidos, como el PDF: cada uno en su línea «Suplidos · <qué es>» con «Sin IVA…» debajo, después de las
 // líneas con IVA, y la fila «Suplidos» en los totales, entre el IVA y el total.
 
-import { eurQbo, fechaCorta, importeDeFila, MAX_TRABAJADORES_EN_LINEA, QBO_PDF, suplidosDe, textoDeFila, type DatosFacturaQbo, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import { eurQbo, fechaCorta, fraseDelPeriodo, importeDeFila, MAX_TRABAJADORES_EN_LINEA, QBO_PDF, suplidosDe, textoDeFila, type DatosFacturaQbo, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 
 const cant = (x: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(x)
 const pct = (x: number) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(x)} %`
@@ -40,6 +40,7 @@ export function FacturaQbo({ d, etiqueta }: { d: DatosFacturaQbo; etiqueta: stri
             <div className="fq-factura">{QBO_PDF.factura}</div>
             <div className="fq-numero" data-prueba="numero-factura">Nº {d.numero ?? QBO_PDF.sinNumero}</div>
             <div className="fq-apoyo" data-prueba="fecha-factura">Fecha: {d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}</div>
+            {d.periodo && <div className="fq-apoyo" data-prueba="periodo-factura">{fraseDelPeriodo(d.periodo)}</div>}
           </div>
         </header>
 

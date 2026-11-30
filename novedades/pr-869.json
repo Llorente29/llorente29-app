@@ -1,0 +1,11 @@
+[
+ {
+  "id": "869-1",
+  "pr": 869,
+  "fecha": "2026-11-30T09:28:18Z",
+  "producto": "sumied",
+  "apartado": "El recibo del mes",
+  "frase": "uno por cliente, emisor y mes, con lo previsto, cobrado y devuelto y un solo estado. Sale de GoCardless y lo cobrado por el banco y con tarjeta, y se rehace en cada lectura.",
+  "ruta": null
+ }
+]

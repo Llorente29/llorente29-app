@@ -1,0 +1,4 @@
+# R23q · la prueba en ROLLBACK de la 2330 (la cuenta y la empresa de QBO, con los dos pagos con tarjeta, sus facturas y sus
+# clientes de Cegid inventados, creadas dentro de la transacción; la relación antes y después, la guarda, otra vez y la
+# vuelta atrás).
+supabase/staging/sql/20261130_r23q_dos_pagos_60_prueba.sql

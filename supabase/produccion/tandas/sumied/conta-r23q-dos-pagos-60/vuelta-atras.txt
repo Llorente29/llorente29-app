@@ -1,0 +1,3 @@
+# R23q · la vuelta atrás de la 2330: fuera las 2 decisiones que puso (antes no había ninguna de estos dos pagos).
+cuenta: scripts/conta/produccion/cuentas/r23q-dos-pagos-60.sql
+supabase/vuelta-atras/20261130T2330_r23q_dos_pagos_tarjeta_60.down.sql

@@ -1,0 +1,11 @@
+# R23q · Los dos pagos con tarjeta de 60,00 € del 03/11 (decisión de Julio del 30/11, 20:17). Rama conta/r23q-dos-pagos-60.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2330  Datos (autorizo): 2 decisiones «paga_factura» en conta_banco_decision: el pago de las 14:14:23Z (negociación
+#         25345) paga la 1/2737 (872) y el de las 15:55:30Z (negociación 26781) paga la 1/2738 (1259), cada una entera.
+#         Con su guarda: si algo no es como se midió el 30/11, PARA.
+#
+# No manda a Cegid ni emite. La relación del mes sigue cuadrando (lo cobrado no cambia; los 120,00 € ya iban a «factura que
+# ya existe», ahora con su número y su cliente). Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23q-dos-pagos-60.sql
+supabase/migrations/20261130T2330_r23q_dos_pagos_tarjeta_60.sql
