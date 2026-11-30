@@ -1,0 +1,3 @@
+# R23e · la vuelta atrás: conta_qbo_emitir como la dejó el R23d (desde su respaldo) y fuera conta_qbo_comprobar.
+cuenta: scripts/conta/produccion/cuentas/r23e-lo-que-impide-emitir.sql
+supabase/vuelta-atras/20261130T0545_r23e_lo_que_impide_emitir.down.sql

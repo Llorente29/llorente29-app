@@ -1,0 +1,21 @@
+{
+ "_que": "R23e · Lo que impide emitir · contexto medido en la BASE LOCAL con la estructura de staging y el R23d aplicado (como en producción), en SOLO LECTURA y con la vuelta atrás delante (como antes de la tanda): no en producción. Una función que cambia en caliente con la misma firma y otra nueva. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-30T04:55Z",
+ "tanda": {
+  "supabase/migrations/20261130T0545_r23e_lo_que_impide_emitir.sql": "43a7277d3f64dbe249c8a3a8cd43fe4b"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

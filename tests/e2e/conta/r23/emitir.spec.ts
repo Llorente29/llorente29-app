@@ -121,7 +121,7 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
 
 // ── R23 · Lo de emitir: la numeración, el mes, el visto bueno, Cegid, la emisión y el PDF ─────────────────────────────────
 async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
-  const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[], pdfs: [] as Buffer[] }
+  const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[], pdfs: [] as Buffer[], comprobarFalla: null as number | null }
   await page.route(/\/rest\/v1\/rpc\/conta_numeracion_sumied/, (r) => objeto(r, { encendido: true, desde: '2026-11-28', quien: 'Admin Norte', cuando: '2026-11-28T10:00:00Z', ejercicio: 2026,
     cegid_leido_at: '2026-11-28T10:00:00Z',
     series: [{ serie: '1', ultimo_cegid: 2749, ultimo_sumied: 2749 + e.emitidas.length, siguiente: 2750 + e.emitidas.length, siguiente_texto: `2026/1/${2750 + e.emitidas.length}`, con_formato: true, cegid_por_delante: false }] }))
@@ -145,6 +145,12 @@ async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
   })
   await page.route(/\/rest\/v1\/rpc\/conta_venta_pdf_guardar/, (r) => { e.pedidas.push({ accion: 'pdf' }); return objeto(r, { ruta: 'x.pdf', ya_estaba: false }) })
   await page.route(/\/storage\/v1\/object\/conta-documentos\//, (r) => { const b = r.request().postDataBuffer(); if (b) e.pdfs.push(b); return objeto(r, { Key: 'conta-documentos/x.pdf' }) })
+  // Respuesta 6 · El lote en seco antes de retirar: bien, salvo que la prueba diga qué cliente falla.
+  await page.route(/\/rest\/v1\/rpc\/conta_qbo_comprobar/, (r) => {
+    e.pedidas.push({ accion: 'comprobar' })
+    return objeto(r, e.comprobarFalla == null ? { ok: true, fallos: [], lote: null, frase: 'Comprobadas: se pueden emitir.' }
+      : { ok: false, fallos: [{ cliente: e.comprobarFalla, porque: `Al cliente ${e.comprobarFalla} le falta la dirección en su ficha: no se emite.` }], lote: null, frase: '1 factura no se puede emitir.' })
+  })
   // R23d · Las 521 de los clientes con suplidos: ninguna (salvo que la prueba de los suplidos diga otra cosa).
   await page.route(/\/rest\/v1\/rpc\/conta_qbo_cuentas_suplido/, (r) => objeto(r, { siguiente: '52100001', clientes: [] }))
   await page.route(/\/functions\/v1\/conta-cegid-mandar/, (r) => {
@@ -270,10 +276,20 @@ test('R23d · «Emitir las facturas» a 1366 con un suplido: su línea sin IVA, 
   await sup.scrollIntoViewIfNeeded()
   await foto(page, 'emitir-suplido-1366')
 
+  // Respuesta 6 · Si el lote no pasa la comprobación en seco, no se retira nada de Cegid ni se emite, y se dice de quién.
+  e.comprobarFalla = 105
+  await page.getByRole('button', { name: 'Retirar de Cegid y emitir' }).click()
+  await expect(page.locator('[data-prueba="emitir-fallo"]')).toContainText('No se ha retirado nada de Cegid ni se ha emitido nada')
+  await expect(page.locator('[data-prueba="emitir-fallo"]')).toContainText('Al cliente 105 le falta la dirección en su ficha')
+  expect(e.pedidas.filter((x) => x.accion === 'retirar' || x.accion === 'emitir')).toEqual([])
+  e.comprobarFalla = null
+
   // La de prueba, la 105: su suplido va con la 521 elegida, y la factura da lo cobrado al céntimo.
   await page.locator('#r23-prueba').selectOption('105')
   await page.getByRole('button', { name: 'Emitir solo esta para probar' }).click()
   await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('PDF hecho de 1 de 1', { timeout: 60_000 })
+  // La de prueba también pasa antes por la comprobación del lote entero.
+  expect(e.pedidas.filter((x) => x.accion === 'comprobar')).toHaveLength(2)
   const f = ((e.pedidas.find((x) => x.accion === 'emitir')!.p_facturas) as Fila[])[0]
   expect(f.suplidos).toEqual([{ frase: 'Notaría y registro', cent: 30000, cuenta_id: 'c77' }])
   expect(f.lineas).toEqual([expect.objectContaining({ base_cent: 57851, iva_cent: 12149 })])
