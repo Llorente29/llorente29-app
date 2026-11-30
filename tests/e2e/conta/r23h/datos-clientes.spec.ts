@@ -3,8 +3,9 @@
 //
 // R23h · «Datos de los clientes», a 1366 y a 1920:
 //   1. arriba «1 cliente bien · 1 se arregla solo · 1 necesita que lo mires»; «Aplicar los que se arreglan solos» abre la
-//      confirmación con cuántos datos y qué cambia, y «Sí, aplicar» llama a conta_clientes_datos_aplicar con ese número y
-//      dice lo que ha hecho;
+//      confirmación con cuántos datos y qué cambia, y «Sí, aplicar» lo PIDE (conta_clientes_datos_aplicar_pedir, con ese
+//      número; R23h2): sale la barra de avance, que sigue a conta_clientes_datos_aplicar_avance hasta que acaba y dice
+//      cuántos datos y fichas ha escrito y lo que no, con su porqué;
 //   2. el cliente que hay que mirar, con lo que dice cada fuente y la propuesta: elegir y «Guardar en la ficha» llama a
 //      conta_cliente_dato_guardar con el valor y su fuente; escribir otro lo manda sin fuente;
 //   3. «Buscar los códigos postales» llama a conta-cp-buscar y dice lo que ha encontrado;
@@ -57,12 +58,23 @@ async function simular(page: Page, Q: string) {
     cuerpo = Array.isArray(cuerpo) ? cuerpo.map((x) => cambiar(x as Fila)) : cuerpo && typeof cuerpo === 'object' ? cambiar(cuerpo as Fila) : cuerpo
     return r.fulfill({ response: resp, body: JSON.stringify(cuerpo) })
   })
-  await page.route(/\/rest\/v1\/rpc\/(conta_clientes_datos|conta_clientes_datos_aplicar|conta_cliente_dato_guardar)$/, (r) => {
+  // R23h2 · Aplicar en segundo plano: nada pedido al abrir; pedido, va por la mitad; la siguiente vez, hecho.
+  let avances = 0
+  let pedido = false
+  await page.route(/\/rest\/v1\/rpc\/(conta_clientes_datos|conta_clientes_datos_aplicar_pedir|conta_clientes_datos_aplicar_avance|conta_cliente_dato_guardar)$/, (r) => {
     const f = /\/rpc\/([a-z_]+)$/.exec(r.request().url())![1]
     const cuerpo = (r.request().postDataJSON() ?? {}) as Fila
     if (f === 'conta_clientes_datos') return json(r, DATOS)
+    if (f === 'conta_clientes_datos_aplicar_avance') {
+      if (!pedido) return json(r, { estado: 'nada' })
+      avances += 1
+      return json(r, avances < 2
+        ? { estado: 'aplicando', fichas: 2, datos: 3, hechas: 1, escritos: 2, fichasEscritas: 1, fallos: [] }
+        : { estado: 'hecho', fichas: 2, datos: 3, hechas: 2, escritos: 2, fichasEscritas: 2, texto: 'Aplicados 2 datos en 2 fichas. 1 no se ha podido escribir: sale abajo, con el porqué.',
+            fallos: [{ nombre: 'ANA INVENTADA DOS', campo: 'calle', porque: 'Alguien lo ha cambiado mientras se aplicaba (ahora dice «Calle Inventada 9»): no se ha tocado.' }] })
+    }
     llamadas.push({ f, cuerpo })
-    if (f === 'conta_clientes_datos_aplicar') return json(r, { datos: 3, clientes: 2, fallos: [], frase: 'Aplicados 3 datos en 2 clientes.' })
+    if (f === 'conta_clientes_datos_aplicar_pedir') { pedido = true; return json(r, { estado: 'en_cola', fichas: 2, datos: 3, hechas: 0, escritos: 0, fichasEscritas: 0, fallos: [] }) }
     return json(r, { frase: `Guardado en la ficha (antes decía «X0000000T»).` })
   })
   await page.route(/\/functions\/v1\/conta-cp-buscar/, (r) => {
@@ -97,8 +109,16 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(conf).toContainText('1 ciudad')
     if (ancho === 1366) await page.screenshot({ path: `${DIR}/confirmar-${ancho}.png`, fullPage: true })
     await conf.getByRole('button', { name: 'Sí, aplicar los 3' }).click()
-    await expect(page.locator('[data-prueba="aplicar"]').getByRole('status')).toHaveText('Aplicados 3 datos en 2 clientes.')
-    expect(llamadas.filter((x) => x.f === 'conta_clientes_datos_aplicar').map((x) => x.cuerpo.p_esperados)).toEqual([3])
+    const avance = page.locator('[data-prueba="avance-aplicar"]')
+    await expect(avance.getByRole('progressbar')).toBeVisible()
+    await expect(avance.locator('[data-prueba="linea-avance"]')).toContainText(/Empezando|Aplicando/)
+    await expect(page.locator('[data-prueba="aplicar"]').getByRole('button', { name: 'Aplicar los que se arreglan solos' })).toHaveCount(0)
+    if (ancho === 1366) await page.screenshot({ path: `${DIR}/aplicando-${ancho}.png`, fullPage: true })
+    await expect(avance.locator('[data-prueba="linea-avance"]')).toHaveText('Aplicados 2 datos en 2 fichas. 1 no se ha podido escribir: sale abajo, con el porqué.', { timeout: 15_000 })
+    await expect(avance.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
+    await expect(page.locator('[data-prueba="fallos"]')).toContainText('ANA INVENTADA DOS · Calle: Alguien lo ha cambiado mientras se aplicaba')
+    if (ancho === 1366) await page.screenshot({ path: `${DIR}/aplicado-${ancho}.png`, fullPage: true })
+    expect(llamadas.filter((x) => x.f === 'conta_clientes_datos_aplicar_pedir').map((x) => x.cuerpo.p_esperados)).toEqual([3])
 
     // 2 · El NIF: lo que dice cada fuente, la propuesta y guardarla.
     const nif = page.locator('[data-prueba="dato-nif"]')
