@@ -7,6 +7,8 @@
 //   · el texto del correo: asunto y cuerpo con {cliente}, {numero}, {mes} y {empresa}. Vacío, el borrador de Sumied (lo
 //     aprueban Julio y QBO). Con la vista previa al lado, con una factura inventada. Y, si hace falta, el remitente propio
 //     (solo sale si su dominio está verificado en el servicio de correo) y a dónde van las respuestas.
+// R23s · Y POR DÓNDE SALEN: el Gmail de la empresa («Conectar con Google», EnvioPorGmail) o, la otra opción, el servicio
+// de correo de Sumied (para empresas sin Google o con su dominio verificado). La empresa elige una; al nacer, Gmail.
 // Encender, apagar o guardar confirma o falla en pantalla (regla 8).
 
 import { useEffect, useState } from 'react'
@@ -15,7 +17,8 @@ import { TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { fechaLarga } from '@/modules/conta/lib/formato'
 import type { Quien } from '@/modules/conta/empresa/apartados'
 import { useGestoria } from '@/modules/conta/marco/nuevo/contexto'
-import { encenderEnvio, guardarTextoEnvio, leerAjusteEnvio, type AjusteEnvio } from '@/modules/conta/services/enviarFacturasService'
+import { cambiarViaEnvio, encenderEnvio, guardarTextoEnvio, leerAjusteEnvio, type AjusteEnvio } from '@/modules/conta/services/enviarFacturasService'
+import { EnvioPorGmail } from '@/modules/conta/empresa/EnvioPorGmail'
 import { ASUNTO_BORRADOR, CUERPO_BORRADOR, correoFacturaQbo, marcaQueNoVale } from '../../../../supabase/functions/_shared/facturaQboCorreo'
 
 const EJEMPLO = { cliente: 'Cliente de Ejemplo, S.L.', numero: '2026/1/2750', mes: '2026-11', empresa: 'Tu empresa' }
@@ -52,6 +55,11 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
     try { setHecho((await encenderEnvio(quien.companyId, on, nombre)).frase); setVuelta((v) => v + 1) }
     catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false) }
   }
+  async function via(v: 'gmail' | 'resend') {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try { setHecho((await cambiarViaEnvio(quien.companyId, v, nombre)).frase); setVuelta((x) => x + 1) }
+    catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false) }
+  }
   async function guardar() {
     setOcupado(true); setHecho(null); setFallo(null)
     try {
@@ -80,6 +88,19 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
             : <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void cambiar(true) }}>Encender el envío</button>}
         </div>
 
+        <h3 style={{ margin: '18px 0 8px', fontSize: 16 }}>Por dónde salen</h3>
+        {a && a.via === 'gmail' && <EnvioPorGmail companyId={quien.companyId} a={a} quien={nombre} alCambiar={() => setVuelta((v) => v + 1)} />}
+        {a && a.via === 'resend' && (
+          <p className="cx-ayuda" style={{ margin: 0 }} data-prueba="envio-por-sumied">
+            Por el servicio de correo de Sumied: {a.remitente ? <>salen desde <strong>{a.remitente}</strong> (su dominio tiene que estar verificado)</> : <>salen desde facturas@sumied.com con el nombre de la empresa</>}.
+          </p>
+        )}
+        <p className="r23s-otra" data-prueba="envio-via">
+          {a?.via === 'resend'
+            ? <>¿La empresa tiene Gmail? <button type="button" className="r23i-enlace" disabled={ocupado} onClick={() => { void via('gmail') }}>Enviar desde el Gmail de la empresa</button></>
+            : <>¿Sin Google? <button type="button" className="r23i-enlace" disabled={ocupado} onClick={() => { void via('resend') }}>Enviar por el servicio de correo de Sumied</button></>}
+        </p>
+
         <h3 style={{ margin: '18px 0 6px', fontSize: 16 }}>El correo que recibe el cliente</h3>
         <p className="cx-ayuda" style={{ margin: '0 0 8px' }}>Puedes usar {'{cliente}'}, {'{numero}'}, {'{mes}'} y {'{empresa}'}: se cambian por los de cada factura.</p>
         <div style={{ display: 'grid', gridTemplateColumns: movil ? '1fr' : '1fr 1fr', gap: 16 }}>
@@ -88,9 +109,9 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
               <input id="r23i-asunto" className="cx-input" type="text" value={asunto} maxLength={200} onChange={(e) => setAsunto(e.target.value)} disabled={ocupado} data-prueba="envio-asunto" /></div>
             <div className="cx-campo"><label htmlFor="r23i-cuerpo">Texto</label>
               <textarea id="r23i-cuerpo" className="cx-input" value={cuerpo} rows={9} maxLength={4000} onChange={(e) => setCuerpo(e.target.value)} disabled={ocupado} data-prueba="envio-cuerpo" /></div>
-            <div className="cx-campo"><label htmlFor="r23i-remitente">Remitente propio (vacío: sale de facturas@sumied.com con el nombre de la empresa)</label>
-              <input id="r23i-remitente" className="cx-input" type="email" value={remitente} onChange={(e) => setRemitente(e.target.value)} disabled={ocupado} placeholder="facturas@tudominio.es" /></div>
-            <div className="cx-campo"><label htmlFor="r23i-responder">Las respuestas van a (vacío: el correo de la empresa)</label>
+            {a?.via === 'resend' && <div className="cx-campo"><label htmlFor="r23i-remitente">Remitente propio (vacío: sale de facturas@sumied.com con el nombre de la empresa)</label>
+              <input id="r23i-remitente" className="cx-input" type="email" value={remitente} onChange={(e) => setRemitente(e.target.value)} disabled={ocupado} placeholder="facturas@tudominio.es" /></div>}
+            <div className="cx-campo"><label htmlFor="r23i-responder">{a?.via === 'resend' ? 'Las respuestas van a (vacío: el correo de la empresa)' : 'Las respuestas van a (vacío: la misma dirección desde la que salen)'}</label>
               <input id="r23i-responder" className="cx-input" type="email" value={responder} onChange={(e) => setResponder(e.target.value)} disabled={ocupado} /></div>
             {mala !== null && <p className="cx-ayuda cxt-ambar" role="note">«{'{'}{mala}{'}'}» no se puede rellenar: usa {'{cliente}'}, {'{numero}'}, {'{mes}'} o {'{empresa}'}.</p>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

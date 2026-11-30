@@ -55,3 +55,26 @@
   .r23i-acciones { text-align: left; }
   .r23i-boton { width: 100%; }
 }
+
+/* R23s · «Sale desde facturas@… (Gmail de …)», arriba, y la tarjeta del Gmail de la empresa en Ajustes: tres estados
+ * (sin conectar, conectado, hay que volver a conectar), cada uno con su frase y su botón. */
+.r23i-sale { margin: 10px 0 0; font-size: 16px; }
+.r23s-gmail { border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 18px 20px; background: var(--s-superficie); }
+.r23s-gmail[data-estado='reconectar'] { border-color: var(--s-duda); background: var(--s-duda-fondo); }
+.r23s-gmail[data-estado='conectada'] { border-color: var(--s-ok); }
+.r23s-cabeza { display: flex; align-items: center; gap: 12px; }
+.r23s-logo { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--s-neutro-fondo); }
+.r23s-titulo { margin: 0; font-size: 17px; font-weight: 600; }
+.r23s-linea { margin: 2px 0 0; font-size: 15px; color: var(--s-apoyo); overflow-wrap: anywhere; }
+.r23s-linea strong { color: var(--s-tinta); }
+.r23s-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.r23s-estado[data-tono='bien'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.r23s-estado[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.r23s-estado[data-tono='neutro'] { background: var(--s-neutro-fondo); color: var(--s-apoyo); }
+.r23s-cuerpo { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
+.r23s-cuerpo p { margin: 0; line-height: 1.5; }
+.r23s-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.r23s-fila input { flex: 1 1 280px; max-width: 420px; }
+.r23s-nota { font-size: 13px; color: var(--s-apoyo); }
+.r23s-prueba { padding: 12px 14px; border-radius: 10px; background: var(--s-accion-suave); border: 1px solid var(--s-accion); }
+.r23s-otra { margin-top: 12px; font-size: 14px; color: var(--s-apoyo); }

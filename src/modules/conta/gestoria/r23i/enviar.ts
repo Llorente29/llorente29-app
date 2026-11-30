@@ -4,7 +4,8 @@
 // qué se puede enviar ahora, cómo se dice el estado de cada una y la frase de la confirmación. La base lo comprueba todo
 // otra vez al enviar: esto solo ordena y dice.
 
-import type { EstadoEnvio, FacturaParaEnviar } from '@/modules/conta/services/enviarFacturasService'
+import type { AjusteEnvio, EstadoEnvio, FacturaParaEnviar } from '@/modules/conta/services/enviarFacturasService'
+import { remitenteFactura } from '../../../../../supabase/functions/_shared/facturaVentaCorreo'
 
 export type Situacion =
   | { tipo: 'lista' }                       // se puede enviar
@@ -58,4 +59,22 @@ export function fraseConfirmar(fs: readonly FacturaParaEnviar[], remitente: stri
   const n = fs.length
   const c = new Set(fs.map((f) => f.partyId ?? f.cliente)).size
   return `Vas a enviar ${n} ${n === 1 ? 'factura' : 'facturas'} a ${c} ${c === 1 ? 'cliente' : 'clientes'} desde ${remitente}. ¿Enviar?`
+}
+
+/**
+ * R23s · Por dónde salen y si se puede enviar ya. Por Gmail: «facturas@x.es (Gmail de <empresa>)», y solo con la conexión
+ * hecha y la dirección comprobada; si no, el porqué en una frase. Por el servicio de correo de Sumied, el remitente de
+ * siempre.
+ */
+export function salida(a: AjusteEnvio, empresa: string): { remitente: string; texto: string; lista: boolean; falta: string | null } {
+  if (a.via === 'resend') {
+    const remitente = a.remitente ? `${empresa} <${a.remitente}>` : remitenteFactura(empresa).replace(/"/g, '')
+    return { remitente, texto: remitente, lista: true, falta: null }
+  }
+  const g = a.gmail
+  const texto = g.desde ? `${g.desde} (Gmail de ${empresa})` : `el Gmail de ${empresa}`
+  if (g.estado === 'reconectar') return { remitente: g.desde ?? '', texto, lista: false, falta: 'Google ya no deja a Sumied enviar desde el Gmail de la empresa: hay que volver a conectar.' }
+  if (g.estado !== 'conectada') return { remitente: '', texto, lista: false, falta: 'Falta conectar el Gmail de la empresa.' }
+  if (!g.desde || !g.comprobadoAt) return { remitente: g.desde ?? '', texto, lista: false, falta: 'Falta comprobar desde qué dirección salen (el correo de prueba).' }
+  return { remitente: g.desde, texto, lista: true, falta: null }
 }

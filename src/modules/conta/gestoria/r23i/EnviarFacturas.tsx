@@ -17,9 +17,9 @@ import { Link } from 'react-router-dom'
 import { rutaAjustes, rutaFichaTercero } from '@/config/navegacion'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { correoFacturaQbo, mesEnPalabras, nombreAdjunto } from '../../../../../supabase/functions/_shared/facturaQboCorreo'
-import { BUZON_FACTURAS, remitenteFactura } from '../../../../../supabase/functions/_shared/facturaVentaCorreo'
+import { BUZON_FACTURAS } from '../../../../../supabase/functions/_shared/facturaVentaCorreo'
 import { enviarFactura, leerEnvioDelMes, urlPdfGuardado, type EnvioDelMes, type FacturaParaEnviar } from '@/modules/conta/services/enviarFacturasService'
-import { estadoEnPalabras, fraseConfirmar, porEnviar, situacion } from './enviar'
+import { estadoEnPalabras, fraseConfirmar, porEnviar, salida, situacion } from './enviar'
 
 export interface PropsEnviarFacturas {
   empresa: { id: string; nombre: string }
@@ -54,8 +54,11 @@ export function EnviarFacturas(p: PropsEnviarFacturas) {
     <button type="button" className="r23i-sec" onClick={p.alVolver}>‹ Volver a «Facturar el mes»</button></section>
   if (!d) return <p style={{ padding: 24 }} role="status">Leyendo las facturas emitidas…</p>
 
-  const remitente = d.ajuste.remitente ? `${p.empresa.nombre} <${d.ajuste.remitente}>` : remitenteFactura(p.empresa.nombre).replace(/"/g, '')
-  const encendido = d.ajuste.encendido
+  // R23s · Por dónde salen (el Gmail de la empresa o el servicio de correo de Sumied) y si se puede enviar ya.
+  const sal = salida(d.ajuste, p.empresa.nombre)
+  const remitente = sal.remitente
+  const responder = d.ajuste.via === 'gmail' ? (d.ajuste.responderA ?? d.ajuste.gmail.desde) : (d.ajuste.responderA ?? d.ajuste.empresaCorreo)
+  const encendido = d.ajuste.encendido && sal.lista
   const cuenta = (t: ReturnType<typeof situacion>['tipo']) => d.facturas.filter((f) => situacion(f).tipo === t).length
   const sinCorreo = cuenta('sin_correo') + cuenta('correo_malo')
   const enviadas = cuenta('enviada')
@@ -65,18 +68,27 @@ export function EnviarFacturas(p: PropsEnviarFacturas) {
     setPreguntando(null); setOcupado(true); setHecho(null); setFallos([])
     const mal: string[] = []
     let bien = 0
+    // R23s · Si Gmail pone un límite o Google retira el permiso, se para: lo que queda se envía después.
+    let parada: string | null = null
     try {
       for (let i = 0; i < lista.length; i++) {
         const f = lista[i]
         setAvance(lista.length === 1 ? `Enviando la ${f.numero}…` : `Enviando ${i + 1} de ${lista.length}…`)
         const r = await enviarFactura(f.invoiceId, reenvio, p.quien)
         if (r.enviado) bien++; else mal.push(`${f.numero} (${f.cliente}): ${r.texto}`)
+        if (r.limite || r.reconectar) {
+          const quedan = lista.length - i - 1
+          parada = r.limite
+            ? `Gmail ha puesto un límite de envíos por ahora: se ha parado${quedan ? ` y quedan ${quedan} por enviar` : ''}. Vuelve a pulsar «Enviar» dentro de un rato; las ya enviadas no se repiten.`
+            : `Google ya no deja a Sumied enviar desde el Gmail de la empresa: se ha parado${quedan ? ` y quedan ${quedan} por enviar` : ''}. Vuelve a conectar en Ajustes › Ejercicio.`
+          break
+        }
         if (i < lista.length - 1) await new Promise((x) => setTimeout(x, PAUSA_MS))
       }
       setHecho(lista.length === 1
         ? (bien ? `Enviada la ${lista[0].numero} a ${lista[0].correo}.` : null)
         : `Enviadas ${bien} de ${lista.length} ${lista.length === 1 ? 'factura' : 'facturas'}.${mal.length ? ` No se ${mal.length === 1 ? 'envió 1' : `enviaron ${mal.length}`}: abajo, el porqué.` : ''}`)
-      setFallos(mal)
+      setFallos(parada ? [parada, ...mal] : mal)
     } finally { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) }
   }
 
@@ -85,6 +97,12 @@ export function EnviarFacturas(p: PropsEnviarFacturas) {
       <button type="button" className="r23i-sec" onClick={p.alVolver}>‹ Volver a «Facturar el mes»</button>
       <h1 className="r23i-titulo">Enviar las facturas de {mesEnPalabras(p.mes).replace(/ de \d{4}$/, '')}</h1>
       <p className="r23i-sub">{p.empresa.nombre} · cada cliente recibe su factura en PDF, la misma que se emitió, en el correo de su ficha.</p>
+      <p className="r23i-sale" data-prueba="envio-sale-desde">Sale desde <strong>{sal.texto}</strong></p>
+      {d.ajuste.encendido && sal.falta && (
+        <p className="r23i-aviso" data-tono="duda" role="note" data-prueba="envio-falta-gmail">
+          {sal.falta} No se puede enviar nada hasta entonces: se hace en <Link to={rutaAjustes('ejercicio')}>Ajustes › Ejercicio › «Envío de facturas a clientes»</Link>.
+        </p>
+      )}
 
       {!encendido && (
         <p className="r23i-aviso" data-tono="duda" role="note" data-prueba="envio-apagado">
@@ -100,7 +118,7 @@ export function EnviarFacturas(p: PropsEnviarFacturas) {
           <div data-tono={sinCorreo ? 'duda' : undefined}><span className="r23i-cifra">{sinCorreo}</span><span>sin correo en la ficha</span></div>
           <div data-tono={conProblema ? 'mal' : undefined}><span className="r23i-cifra">{conProblema}</span><span>con algún problema</span></div>
         </div>
-        <p className="r23i-desde" data-prueba="envio-remitente">Salen desde <strong>{remitente}</strong>{d.ajuste.responderA || d.ajuste.empresaCorreo ? <>; las respuestas van a <strong>{d.ajuste.responderA ?? d.ajuste.empresaCorreo}</strong></> : null}.</p>
+        <p className="r23i-desde" data-prueba="envio-remitente">{remitente ? <>Salen desde <strong>{remitente}</strong></> : 'Aún no se sabe desde qué dirección salen'}{responder ? <>; las respuestas van a <strong>{responder}</strong></> : null}.</p>
         {!preguntando && (
           <button type="button" className="r23i-boton" disabled={ocupado || !encendido || listas.length === 0} onClick={() => setPreguntando(listas)} data-prueba="enviar-todas">
             {listas.length === 0 ? 'No queda ninguna por enviar' : `Enviar ${listas.length} ${listas.length === 1 ? 'factura' : 'facturas'}`}
@@ -153,9 +171,11 @@ export function EnviarFacturas(p: PropsEnviarFacturas) {
           </table>
         )}
 
-      {viendo && <VistaPrevia f={viendo} d={d} empresa={p.empresa.nombre} remitente={remitente} responder={d.ajuste.responderA ?? d.ajuste.empresaCorreo} mes={p.mes}
+      {viendo && <VistaPrevia f={viendo} d={d} empresa={p.empresa.nombre} remitente={remitente || sal.texto} responder={responder} mes={p.mes}
         alCerrar={() => setViendo(null)} />}
-      <p className="r23i-suave" style={{ marginTop: 16 }}>Sin remitente propio, los correos salen de {BUZON_FACTURAS} con el nombre de la empresa. El texto se cambia en Ajustes › Ejercicio.</p>
+      <p className="r23i-suave" style={{ marginTop: 16 }}>{d.ajuste.via === 'gmail'
+        ? 'Las facturas enviadas quedan también en «Enviados» del Gmail de la empresa. El texto y la dirección se cambian en Ajustes › Ejercicio.'
+        : `Sin remitente propio, los correos salen de ${BUZON_FACTURAS} con el nombre de la empresa. El texto se cambia en Ajustes › Ejercicio.`}</p>
     </section>
   )
 }
