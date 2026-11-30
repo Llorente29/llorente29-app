@@ -1,0 +1,23 @@
+{
+ "_que": "R23f · La relación de cobros y facturas · contexto medido en la BASE LOCAL con la estructura de staging y el R23e aplicado (como en producción), en SOLO LECTURA y con la vuelta atrás delante (como antes de la tanda): no en producción. Una tabla nueva, cinco funciones nuevas y un disparador nuevo en conta_factura_sumied_emitida (0 filas en producción el 30/11): no cambia ninguna función de antes. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-30T06:39Z",
+ "tanda": {
+  "supabase/migrations/20261130T1600_r23f_relacion_del_mes.sql": "7f9bd2092a7af59adbd73cda1a02361e"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_factura_sumied_emitida"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_factura_sumied_emitida": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

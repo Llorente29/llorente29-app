@@ -26,6 +26,8 @@ import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedSer
 import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
 import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
+import { leerRelacion } from '@/modules/conta/services/relacionService'
+import { lineaCuadre, type Relacion } from './relacion'
 import { comprobarQbo, emitirQbo, guardarPdfQbo, leerCuentasSuplido, leerEmitidasQbo, leerMesQbo, type CuentasSuplido, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -57,14 +59,16 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const [vb, setVb] = useState<VistoBueno | null | undefined>(undefined)
   const [cs, setCs] = useState<CuentasSuplido | null>(null)
   const [elegidas, setElegidas] = useState<ReadonlyMap<number, string>>(new Map())
+  // R23f · La relación de cobros y facturas del mes: si no cuadra al céntimo, no se emite.
+  const [rel, setRel] = useState<Relacion | null>(null)
   const conSuplidos = useMemo(() => loteAEmitir(p.revision.facturas).facturas.filter((f) => f.suplidos.length).map((f) => f.cliente), [p.revision])
 
   useEffect(() => {
     let vivo = true
     // El visto bueno se lee aquí, cada vez que se abre: el que leyó «Facturar el mes» al entrar puede ser de antes de darlo.
     Promise.all([leerNumeracionSumied(p.empresa.id), leerMesQbo(p.empresa.id, p.mes), leerEmitidasQbo(p.empresa.id, p.mes), leerVistoBueno(p.empresa.id, p.mes, p.serie),
-      leerCuentasSuplido(p.empresa.id, conSuplidos)])
-      .then(([a, b, c, d, e]) => { if (vivo) { setN(a); setM(b); setEmitidas(c); setVb(d); setCs(e); setError(null) } }, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
+      leerCuentasSuplido(p.empresa.id, conSuplidos), leerRelacion(p.empresa.id, p.mes)])
+      .then(([a, b, c, d, e, f]) => { if (vivo) { setN(a); setM(b); setEmitidas(c); setVb(d); setCs(e); setRel(f); setError(null) } }, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }
   }, [p.empresa.id, p.mes, p.serie, vuelta, conSuplidos])
 
@@ -78,7 +82,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   if (error) return <section className="r23-emitir" style={{ maxWidth: 900, margin: '24px auto', padding: '0 20px' }}>
     <p className="cxt-ambar" role="alert">No se puede emitir: {error}</p>
     <button type="button" className="cx-boton-sec" onClick={p.alVolver}>Volver a «Facturar el mes»</button></section>
-  if (!n || !m || !emitidas || vb === undefined || !cs) return <p style={{ padding: 24 }} role="status">Leyendo cómo está el mes…</p>
+  if (!n || !m || !emitidas || vb === undefined || !cs || !rel) return <p style={{ padding: 24 }} role="status">Leyendo cómo está el mes…</p>
 
   const numeracion = puedeEmitir(n, p.serie)
   const rango = deLaALa(n, p.serie, lote.facturas.length)
@@ -87,7 +91,9 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const cuenta521 = new Map<number, CuentaDeSuplido>(lote.facturas.filter((f) => f.suplidos.length)
     .map((f) => [f.cliente, cuentaDeSuplido(cs.porCliente.get(f.cliente) ?? [], f.suplidos.reduce((t, x) => t + x.cent, 0))]))
   const sinElegir = lote.facturas.find((f) => cuenta521.get(f.cliente)?.tipo === 'elegir' && !elegidas.has(f.cliente))
-  const bloqueo = !numeracion.puede ? numeracion.porque : sinVistoBueno ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).'
+  const bloqueo = !numeracion.puede ? numeracion.porque
+    : !rel.cuadra ? `Los cobros y las facturas del mes no cuadran (${lineaCuadre(rel)}): míralo en «Cobros y facturas del mes». Hasta que la diferencia sea 0,00 €, no se emite.`
+    : sinVistoBueno ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).'
     : sinElegir ? `${sinElegir.nombre} tiene más de una cuenta de suplidos (521) y ninguna cuadra con su saldo: elige a cuál va su suplido, abajo en «Lo que se emite».` : null
 
   async function hacerPdfs(lista: { cliente: number; factura: string; numero: string; fecha: string }[]): Promise<number> {

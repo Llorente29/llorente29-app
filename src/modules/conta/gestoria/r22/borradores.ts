@@ -388,3 +388,17 @@ export function filasExcel(fs: readonly Borrador[]): (string | number)[][] {
     return [f.cliente.nombre, f.cliente.codigo, f.cliente.nif ?? '', `${l.concepto.codigo}${l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''}`, l.texto, l.baseCent / 100, l.ivaPct, iva / 100, 0, sup / 100, l.totalCent / 100]
   }))
 }
+
+/**
+ * R23f · La lista de QBO con el número y la fecha de cada factura: las mismas filas, con «Número» y «Fecha» delante. Una
+ * factura emitida lleva los suyos; una aún sin emitir, «Por emitir» (el número y la fecha se ponen al emitir).
+ */
+export const COLUMNAS_EXCEL_CON_NUMERO = ['Número', 'Fecha', ...COLUMNAS_EXCEL] as const
+export function filasExcelConNumero(fs: readonly Borrador[], emitidas: ReadonlyMap<number, { numero: string | null; fecha: string | null }>): (string | number)[][] {
+  return fs.flatMap((f) => {
+    const e = emitidas.get(f.cliente.codigo)
+    const numero = e?.numero ?? 'Por emitir'
+    const fecha = e?.fecha ? `${e.fecha.slice(8, 10)}/${e.fecha.slice(5, 7)}/${e.fecha.slice(0, 4)}` : '—'
+    return filasExcel([f]).map((x) => [numero, fecha, ...x])
+  })
+}
