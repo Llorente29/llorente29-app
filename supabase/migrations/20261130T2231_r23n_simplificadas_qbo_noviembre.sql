@@ -23,9 +23,12 @@
 --         1/2275 (121,00 €, del 04/09, cliente 645): sin pago anterior localizado (banco de junio a octubre y GoCardless): con
 --           los 100,00 del 01/11, le quedan 21,00.
 --   6 · La ficha d179c3c9 (un recibo de GoCardless de 12,10 €, «GESTION LABORAL», del 04/11, en Pendientes porque su ficha
---       no tiene NIF) es el cliente 1001 de Cegid (mismo nombre; su recibo de octubre ya se facturó en la 1/2721): la ficha
---       toma el NIF del 1001 (de conta_cegid_cliente, por código: no va en este fichero) y se ata al 1001 (_conta_cegid_atar).
---       Su recibo de noviembre se factura como los demás («Mandar a Cegid») y el pendiente sale, resuelto en noviembre.
+--       no tiene NIF) es el cliente 1001 de Cegid (mismo nombre; su recibo de octubre ya se facturó en la 1/2721). La clienta
+--       tiene DOS fichas: esa, la de la gestoría (con su GoCardless), y la 3570aa46, la que trajo la migración de ERP10 (con su
+--       NIF, el del 1001, su 430 y su contabilidad). Julio (30/11): se une al 1001 y, en las fichas duplicadas, se queda la
+--       migrada de ERP10. Así: la d179c3c9 se ata al 1001 (_conta_cegid_atar) y se junta con la 3570aa46 («Juntar con…»,
+--       _conta_cliente_juntar, R23m #897): queda la 3570aa46, con el código 1001 y el GoCardless; la d179c3c9, archivada (no
+--       se borra). Su recibo de noviembre se factura como los demás («Mandar a Cegid») y el pendiente sale, en noviembre.
 -- Las notas no llevan nombres de personas (T11): QBO los añade en «Emitir las facturas › Facturas simplificadas › Nota».
 -- Guarda, antes de escribir nada: cada cobro, su importe, su abono, sin decisión, sin línea mandada y en Pendientes; la serie
 -- S sin crear; una sola 430 «Clientes varios» con su cliente; y la decisión del 27/11 del suplido de 1.000,00, con su
@@ -41,7 +44,8 @@ declare
   v_quien constant text := 'QBO vía Julio (30/11, R23n)';
   v_tpv   constant text := 'tpv:2026-11-05T08:37:18Z|1000.00';
   v_ficha constant uuid := 'd179c3c9-98c7-4842-85b3-bb30772cab02';
-  v_nif text;
+  v_erp10 constant uuid := '3570aa46-5aa7-4c95-a1b0-cfea608e1b56';
+  v_nif text; v_cual record; v_admin uuid; v_claims text; v_activa text; v_junta jsonb;
   r record; v_c record; v_n int; v_corr jsonb; v_cta uuid; v_asiento uuid;
 begin
   if not exists (select 1 from public.company where id = v_e and account_id = v_acc) then
@@ -100,8 +104,12 @@ begin
     end if;
   end loop;
 
-  -- La guarda de la ficha d179c3c9: sin NIF y sin código, como el 30/11; el 1001 de Cegid con NIF y el mismo nombre; nadie con
-  -- ese NIF ni con ese código; su pendiente vivo.
+  -- La guarda de la ficha d179c3c9 y la 3570aa46: la d179c3c9 sin NIF y sin código, como el 30/11; la 3570aa46 con el NIF del
+  -- 1001, sin código y sin fila de cobro en QBO; las dos con el nombre del 1001 y sin archivar; nadie más con ese NIF ni con ese
+  -- código; «Juntar con…» deja la 3570aa46 (la de la contabilidad); su pendiente vivo.
+  if to_regprocedure('public._conta_cliente_juntar(uuid,uuid,uuid,text,text,boolean)') is null then
+    raise exception 'R23n · 2231: falta «Juntar con…» (la 2200 del R23m): PARA.';
+  end if;
   select upper(regexp_replace(coalesce(c.nif, ''), '[^0-9A-Za-z]', '', 'g')) into v_nif from public.conta_cegid_cliente c where c.company_id = v_e and c.codigo = 1001;
   if coalesce(v_nif, '') = '' then raise exception 'R23n · 2231: el cliente 1001 de Cegid no tiene NIF: PARA.'; end if;
   if not exists (select 1 from public.party p join public.conta_cegid_cliente c on c.company_id = v_e and c.codigo = 1001
@@ -109,17 +117,28 @@ begin
                     and public.compras_nombre_norm(p.name) = public.compras_nombre_norm(c.nombre_fiscal)) then
     raise exception 'R23n · 2231: la ficha d179c3c9 ya no está sin NIF o no se llama como el 1001 de Cegid: PARA.';
   end if;
+  if not exists (select 1 from public.party p join public.conta_cegid_cliente c on c.company_id = v_e and c.codigo = 1001
+                  where p.id = v_erp10 and p.account_id = v_acc and p.archived_at is null
+                    and upper(regexp_replace(coalesce(p.tax_id, ''), '[^0-9A-Za-z]', '', 'g')) = v_nif
+                    and public.compras_nombre_norm(p.name) = public.compras_nombre_norm(c.nombre_fiscal)) then
+    raise exception 'R23n · 2231: la ficha 3570aa46 ya no tiene el NIF del 1001 o no se llama como él: PARA.';
+  end if;
   if not exists (select 1 from public.conta_cobro_cliente where company_id = v_e and party_id = v_ficha and codigo_cliente is null
-                   and updated_by_name = 'GoCardless' and updated_at = timestamptz '2026-11-30 00:00:00+00') then
-    raise exception 'R23n · 2231: la ficha d179c3c9 ya no está en Sumied como se midió el 30/11 (sin código): PARA.';
+                   and updated_by_name = 'GoCardless' and updated_at = timestamptz '2026-11-30 00:00:00+00')
+     or exists (select 1 from public.conta_cobro_cliente where company_id = v_e and party_id = v_erp10) then
+    raise exception 'R23n · 2231: las fichas d179c3c9 y 3570aa46 ya no están en Sumied como se midió el 30/11: PARA.';
   end if;
   if exists (select 1 from public.conta_cobro_cliente where company_id = v_e and codigo_cliente = 1001)
-     or exists (select 1 from public.party where account_id = v_acc and upper(regexp_replace(coalesce(tax_id, ''), '[^0-9A-Za-z]', '', 'g')) = v_nif) then
+     or exists (select 1 from public.party where account_id = v_acc and id <> v_erp10 and upper(regexp_replace(coalesce(tax_id, ''), '[^0-9A-Za-z]', '', 'g')) = v_nif) then
     raise exception 'R23n · 2231: el código 1001 o su NIF ya son de otra ficha: PARA.';
   end if;
+  select * into v_cual from public._conta_cliente_juntar_cual(v_e, v_erp10, v_ficha);
+  if v_cual.queda is distinct from v_erp10 then raise exception 'R23n · 2231: «Juntar con…» no deja la 3570aa46 (la de la contabilidad): PARA.'; end if;
   if not exists (select 1 from public.conta_factura_pendiente where company_id = v_e and clave = 'ficha:nif:' || v_ficha and deshecho_at is null and resuelto_at is null) then
     raise exception 'R23n · 2231: la ficha d179c3c9 ya no está en Pendientes: PARA.';
   end if;
+  select user_id into v_admin from public.user_profiles where account_id = v_acc and active and role = 'admin' order by created_at limit 1;
+  if v_admin is null then raise exception 'R23n · 2231: QBO no tiene un administrador activo: PARA.'; end if;
 
   -- 1 · La serie S.
   insert into public.invoice_series (account_id, company_id, code, name, doc_type, digits, reset_yearly, starts_at, is_default, is_active, formato)
@@ -149,9 +168,20 @@ begin
     (v_e, v_acc, 2026, '1/2515', date '2026-08-28', 100000, 'Ingreso en cajero del 28/08/2026 en la 57200000 (extracto de DiezBank, «apertura SL»). Comprobado por QBO el 30/11.', v_quien),
     (v_e, v_acc, 2026, '1/2275', null, 0, 'Sin pago anterior localizado (banco de junio a octubre y GoCardless, revisados el 30/11).', v_quien);
 
-  -- 6 · La ficha d179c3c9: el NIF del 1001 y atada al 1001; su pendiente, resuelto en noviembre.
-  update public.party set tax_id = v_nif where id = v_ficha and tax_id is null;
+  -- 6 · La ficha d179c3c9 atada al 1001 y juntada con la 3570aa46 (queda la 3570aa46); su pendiente, resuelto en noviembre.
+  -- «Juntar con…» apunta quién: la tanda actúa como el primer administrador de QBO, solo en esta transacción.
   perform public._conta_cegid_atar(v_e, v_ficha, 1001, 'a_mano', v_quien);
+  v_claims := current_setting('request.jwt.claims', true); v_activa := current_setting('folvy.cuenta_activa', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
+  perform set_config('folvy.cuenta_activa', v_admin::text || ':' || v_acc::text, true);
+  v_junta := public._conta_cliente_juntar(v_e, v_erp10, v_ficha, 'R23n · tanda 3: la misma clienta, la ficha de la gestoría con la de ERP10 (Julio, 30/11)', v_quien, false);
+  perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+  perform set_config('folvy.cuenta_activa', coalesce(v_activa, ''), true);
+  if (v_junta->'queda'->>'id')::uuid is distinct from v_erp10
+     or not exists (select 1 from public.conta_cobro_cliente where company_id = v_e and party_id = v_erp10 and codigo_cliente = 1001)
+     or not exists (select 1 from public.party where id = v_ficha and archived_at is not null) then
+    raise exception 'R23n · 2231: la junta no ha dejado la 3570aa46 con el 1001 y la d179c3c9 archivada: PARA.';
+  end if;
   update public.conta_factura_pendiente set resuelto_por = v_quien, resuelto_at = now(), resuelto_mes = date '2026-11-01'
    where company_id = v_e and clave = 'ficha:nif:' || v_ficha and deshecho_at is null and resuelto_at is null;
 

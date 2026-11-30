@@ -1,16 +1,15 @@
 {
- "_que": "R23n · tanda 3 · contexto de producción de la tanda (2230 y 2231), medido en SOLO LECTURA el 30/11 con la consulta de analizar.mjs sql-contexto: existen las tablas que toca (conta_qbo_simplificada_emitida y conta_factura_pago_anterior aún no: las crea la 2230) y las dos funciones que cambian; nada en el camino del pedido y nada en el historial. Aparte, el mismo día: la tanda 2 (R23m) aplicada; los 4 cobros de las simplificadas sin decisión, sin línea mandada y vivos en Pendientes; la tarjeta del 09/11 y la del 16/11 abonadas (las dos de 96,80 del 25/11, no); una sola 430 «CLIENTES VARIOS» (43000504) con su cliente; ninguna serie S; la decisión del suplido de 1.000,00 aún «facturar · 1266 · 0039» y su corrección viva a la 55500024 con su asiento; la 1/2515 (1006, 1.351,61, del 02/10) y la 1/2275 (645, 121,00, del 04/09); lo primero mandado a Cegid desde Sumied, de noviembre; la ficha d179c3c9 sin NIF y sin código (su fila de conta_cobro_cliente, de GoCardless, del 30/11 00:00), el 1001 de Cegid con NIF y el mismo nombre, sin ficha en Sumied y con su NIF en ninguna; su pendiente vivo. party (14:30Z): sin nada en el camino del pedido (solo su disparador de updated_at).",
- "medido": "2026-11-30T14:30Z",
+ "_que": "R23n · tanda 3 · contexto de producción de la tanda (2230 y 2231), medido en SOLO LECTURA el 30/11 con la consulta de analizar.mjs sql-contexto: existen las tablas que toca (conta_qbo_simplificada_emitida y conta_factura_pago_anterior aún no: las crea la 2230) y las dos funciones que cambian; nada en el camino del pedido y nada en el historial. Aparte, el mismo día: la tanda 2 (R23m) aplicada; los 4 cobros de las simplificadas sin decisión, sin línea mandada y vivos en Pendientes; la tarjeta del 09/11 y la del 16/11 abonadas (las dos de 96,80 del 25/11, no); una sola 430 «CLIENTES VARIOS» (43000504) con su cliente; ninguna serie S; la decisión del suplido de 1.000,00 aún «facturar · 1266 · 0039» y su corrección viva a la 55500024 con su asiento; la 1/2515 (1006, 1.351,61, del 02/10) y la 1/2275 (645, 121,00, del 04/09); lo primero mandado a Cegid desde Sumied, de noviembre; la ficha d179c3c9 sin NIF y sin código (su fila de conta_cobro_cliente, de GoCardless, del 30/11 00:00) y la 3570aa46 (migrada de ERP10: con el NIF del 1001, su 430 y 5 de contabilidad; sin fila de cobro), las dos con el nombre del 1001; nadie con el código 1001; «Juntar con…» (2200) aplicada; su pendiente vivo. Ningún otro cliente de la tanda (504, 645, 1006, 1266) con su NIF en dos fichas.",
+ "medido": "2026-11-30T15:54Z",
  "tanda": {
   "supabase/migrations/20261130T2230_r23n_facturas_simplificadas.sql": "68cd6889764dbd1a69f71e0786172c56",
-  "supabase/migrations/20261130T2231_r23n_simplificadas_qbo_noviembre.sql": "fb053da40d1b89550fae1223b9b43cf7"
+  "supabase/migrations/20261130T2231_r23n_simplificadas_qbo_noviembre.sql": "f158bcd93c7184997d8afe48add0c413"
  },
  "contexto": {
   "tablas": [
    "public.conta_banco_decision",
    "public.conta_factura_pendiente",
-   "public.invoice_series",
-   "public.party"
+   "public.invoice_series"
   ],
   "funciones": [
    "public.conta_qbo_relacion_del_mes(uuid,date)",
@@ -19,8 +18,7 @@
   "filas": {
    "public.conta_banco_decision": 24,
    "public.conta_factura_pendiente": 27,
-   "public.invoice_series": 0,
-   "public.party": 2184
+   "public.invoice_series": 0
   },
   "otras": {},
   "camino": {
