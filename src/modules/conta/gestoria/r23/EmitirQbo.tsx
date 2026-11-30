@@ -3,12 +3,12 @@
 // R23 · PR 3 · «Emitir las facturas» de «Facturar el mes», con «Facturar con Sumied» encendido (respuesta 2, 29/11):
 //   · arriba, en una línea, lo que no tiene vuelta atrás: «Al emitir, las facturas de <mes> las hace Sumied y ya no se
 //     pueden volver a mandar a Cegid»;
-//   · «Emitir solo esta para probar», con un cliente: también retira primero;
 //   · «Volver a mandar a Cegid», discreto, solo mientras Sumied no haya emitido nada del mes;
 //   · lo que queda fuera, con su porqué, y lo emitido, con su número, su fecha y su PDF;
 //   · R23d · los suplidos, en «Lo que se emite» con su 521: la del cliente, una nueva «Suplidos <cliente>» o, si no se
 //     sabe cuál, un desplegable con sus saldos; sin elegir, no se emite y se dice al lado del botón.
-// Respuesta 6 · Antes de retirar de Cegid (y antes de «Emitir solo esta para probar»), el lote ENTERO se comprueba en seco
+// R23g (Julio, 30/11): no hay «Emitir solo esta para probar»: el mes se emite de una vez, nunca una factura suelta.
+// Respuesta 6 · Antes de retirar de Cegid, el lote ENTERO se comprueba en seco
 // en la base: si algo falla, no se retira nada y se dice qué falla y de qué clientes.
 // R23g · Emitir el mes de una vez, con las series de Cegid y en segundo plano (Julio, 30/11):
 //   · el lote son dos series: la 1 (lo de la revisión) y Contasimple, la 3 (la arma la base, de GoCardless), cada una con su
@@ -32,7 +32,7 @@ import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedSer
 import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
 import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { leerUltimasCegid, retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
-import { comprobarQbo, emitirQbo, guardarPdfQbo, leerAvanceEmision, leerContasimple, leerCuentasSuplido, leerEmitidasGuardadas, leerEmitidasQbo, leerMesQbo, pedirEmision, seguirEmision,
+import { comprobarQbo, guardarPdfQbo, leerAvanceEmision, leerContasimple, leerCuentasSuplido, leerEmitidasGuardadas, leerEmitidasQbo, leerMesQbo, pedirEmision, seguirEmision,
   type ContasimpleMes, type CuentasSuplido, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
 import { leerRelacion } from '@/modules/conta/services/relacionService'
 import { tabla } from '@/modules/conta/services/bd'
@@ -67,12 +67,11 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const [avance, setAvance] = useState<string | null>(null)
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
-  const [prueba, setPrueba] = useState<number | ''>('')
   const [vb, setVb] = useState<VistoBueno | null | undefined>(undefined)
   const [cs, setCs] = useState<CuentasSuplido | null>(null)
   const [csMes, setCsMes] = useState<ContasimpleMes | null>(null)
   const [elegidas, setElegidas] = useState<ReadonlyMap<number, string>>(new Map())
-  const [confirmar, setConfirmar] = useState<{ frase: string; prueba: number | null } | null>(null)
+  const [confirmar, setConfirmar] = useState<{ frase: string } | null>(null)
   // R23g · Lo que la comprobación en seco encuentra antes de emitir: cada factura con qué falla y dónde se arregla.
   const [comprobado, setComprobado] = useState<{ de: unknown[]; lista: { cliente: number | null; nombre: string; porque: string; ficha: string | null }[] } | null>(null)
   const [trabajo, setTrabajo] = useState<AvanceEmision | null>(null)
@@ -203,26 +202,6 @@ export function EmitirQbo(p: PropsEmitirQbo) {
     return c.ok ? null : c.fallos.length ? c.fallos.map((x) => `${nombre(x.cliente)}: ${x.porque}`).join(' · ') : c.lote ?? c.frase
   }
 
-  /** «Emitir solo esta para probar» también pregunta antes, con su número y su importe. */
-  function prepararPrueba(cliente: number) {
-    const f = lote.facturas.find((x) => x.cliente === cliente)
-    if (!f) return
-    setHecho(null); setFallo(null)
-    setConfirmar({ prueba: cliente, frase: `Vas a emitir 1 factura de prueba, ${tramo(n!, p.serie, 1)}, a ${f.nombre}, por ${euros(f.total_cent)}. ¿Emitir?` })
-  }
-  async function emitirPrueba(cliente: number) {
-    setOcupado(true); setHecho(null); setFallo(null); setConfirmar(null)
-    try {
-      setAvance('Comprobando todas las facturas antes de tocar Cegid…')
-      const mal = await comprobarTodo()
-      if (mal) { setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${mal}`); return }
-      const retirado = await retirarSiFalta()
-      setAvance('Emitiendo la factura de prueba…')
-      const r = await emitirQbo(p.empresa.id, p.mes, p.serie, conPdf().filter((f) => f.cliente === cliente), [], true, p.quien, elegidas)
-      const h = await hacerPdfs()
-      setHecho(`${retirado ? `${retirado} ` : ''}${r.frase} PDF hecho de ${h.hechos} de ${h.de}.`)
-    } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) }
-  }
   /** «Emitir N facturas»: lee Cegid ahora, comprueba en seco y pregunta. */
   async function preparar() {
     setOcupado(true); setHecho(null); setFallo(null); setConfirmar(null)
@@ -238,7 +217,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       setAvance('Comprobando todas las facturas antes de tocar Cegid…')
       const mal = await comprobarTodo()
       if (mal) { setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${mal}`); return }
-      setConfirmar({ frase: fraseConfirmar(n2, series), prueba: null })
+      setConfirmar({ frase: fraseConfirmar(n2, series) })
     } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null) }
   }
   /** Con el sí: retira de Cegid si falta y pide a la base que emita, en segundo plano. */
@@ -324,11 +303,11 @@ export function EmitirQbo(p: PropsEmitirQbo) {
               <p style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 600 }} data-prueba="frase-confirmar">{confirmar.frase}</p>
               <p style={{ margin: '0 0 12px', color: '#475569', fontSize: 14 }}>
                 {m.retiradaAt && m.quedanEnCegid === 0 ? '' : `Primero se retira de Cegid lo mandado de ${nombreMes(p.mes)}. `}
-                {confirmar.prueba == null ? 'Se emiten en segundo plano: puedes cerrar esta pantalla y, al volver, verás por dónde van. ' : ''}
+                Se emiten en segundo plano: puedes cerrar esta pantalla y, al volver, verás por dónde van.
                 Emitir no manda nada al cliente: el correo con el PDF es otro paso.
               </p>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { if (confirmar.prueba == null) void emitirTodo(); else void emitirPrueba(confirmar.prueba) }}>Sí, emitir</button>
+                <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void emitirTodo() }}>Sí, emitir</button>
                 <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => setConfirmar(null)}>No, todavía no</button>
               </div>
             </div>
@@ -345,16 +324,6 @@ export function EmitirQbo(p: PropsEmitirQbo) {
                   Seguir emitiendo ({trabajo.n - trabajo.hechas} que faltan)
                 </button>
               )}
-            </div>
-          )}
-          {lote.facturas.length > 0 && !seVe && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 14 }}>
-              <label htmlFor="r23-prueba" style={{ fontSize: 14 }}>Emitir solo esta para probar:</label>
-              <select id="r23-prueba" value={prueba} onChange={(e) => setPrueba(e.target.value ? Number(e.target.value) : '')} disabled={ocupado}>
-                <option value="">Elige un cliente</option>
-                {lote.facturas.map((f) => <option key={f.cliente} value={f.cliente}>{f.nombre} · {euros(f.total_cent)}</option>)}
-              </select>
-              <button type="button" className="cx-boton-sec" disabled={ocupado || !!bloqueo || prueba === ''} onClick={() => { if (prueba !== '') prepararPrueba(prueba) }}>Emitir solo esta para probar</button>
             </div>
           )}
           {bloqueo && <p className="cxt-ambar" role="note" style={{ margin: '10px 0 0' }} data-prueba="bloqueo-emitir">{bloqueo}</p>}

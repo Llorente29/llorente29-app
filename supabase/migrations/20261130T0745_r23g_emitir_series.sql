@@ -24,7 +24,8 @@
 --   5. La factura emitida no cambia: lo que la pinta (sus filas, la forma de pago y el cobro) se guarda con ella
 --      (conta_factura_sumied_emitida.pdf_datos) y su PDF se hace con lo guardado (conta_qbo_pdf_de_emitidas). Una corrección,
 --      un suplido o una revisión de un cliente con la factura ya emitida no se guardan.
---   6. conta_qbo_emitir (CAMBIA en caliente, misma firma, con respaldo): la numeración del punto 1 y el año (respuesta 6,
+--   6. conta_qbo_emitir (CAMBIA en caliente, misma firma, con respaldo): solo emite dentro del trabajo (Julio, 30/11: ni «la de
+--      prueba» ni una factura suelta; en seco, comprueba como siempre); la numeración del punto 1 y el año (respuesta 6,
 --      punto 13); los cobros de Contasimple en la serie 3; en el trabajo, el lote contra el visto bueno guardado al pedir; y lo
 --      que pinta el PDF, comprobado contra las líneas.
 -- «Facturar con Sumied» NO se enciende al aplicar: lo enciende una persona en Ajustes › Ejercicio, con su confirmación.
@@ -401,6 +402,11 @@ begin
   -- El visto bueno de QBO de esa serie y mes.
   select * into v_vb from public.conta_factura_visto_bueno where company_id = p_company and mes = (p_mes || '-01')::date and serie = p_serie and sustituido_at is null;
   if v_vb.id is null then raise exception 'Falta el visto bueno de QBO de la serie % de %.', p_serie, p_mes using errcode = '23514'; end if;
+  -- R23g (Julio, 30/11) · No se emite una factura suelta: fuera de la comprobación en seco, solo emite el trabajo de emitir el mes
+  -- entero (conta_qbo_emision_pedir, con su confirmación en pantalla). Ni «la de prueba» ni una llamada directa.
+  if not v_seco and v_trabajo is null then
+    raise exception 'No se emite una factura suelta: el mes se emite de una vez, con «Emitir» y su confirmación.' using errcode = '23514', hint = 'suelta';
+  end if;
   -- R23g · La numeración, justo antes de numerar: con el cerrojo de la serie, Cegid releído (lo mayor de lo leído) y sin huecos.
   perform public._conta_qbo_numeracion_ok(p_company, p_serie, v_anio);
   -- R23g · En el trabajo de emitir, el lote es el que se pidió y comprobó entero al empezar, con el mismo visto bueno.

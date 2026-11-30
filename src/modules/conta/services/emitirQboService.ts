@@ -54,12 +54,7 @@ const paraLaBase = (facturas: readonly (FacturaAEmitir & { pdf?: FacturaParaPedi
   suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas521.get(f.cliente) ?? null })), pdf: f.pdf ?? null }))
 const fueraParaLaBase = (fuera: readonly FacturaFuera[]) => fuera.map((f) => ({ cliente: f.cliente, total_cent: f.total_cent, porque: f.porque }))
 
-export const emitirQbo = (companyId: string, mes: string, serie: string, facturas: readonly (FacturaAEmitir & { pdf?: FacturaParaPedir['pdf'] })[], fuera: readonly FacturaFuera[], prueba: boolean, quien: string | null,
-  cuentas521: ReadonlyMap<number, string> = new Map()) =>
-  rpc<Emitidas>('conta_qbo_emitir', {
-    p_company: companyId, p_mes: mes, p_serie: serie, p_facturas: paraLaBase(facturas, cuentas521), p_fuera: fueraParaLaBase(fuera),
-    p_prueba: prueba, p_quien_nombre: quien,
-  })
+// R23g (Julio, 30/11): no se emite una factura suelta desde la pantalla: el mes se emite de una vez, con conta_qbo_emision_pedir.
 
 /**
  * Respuesta 6 al R23, puntos 2 y 4 · El lote entero en seco (conta_qbo_comprobar): las mismas comprobaciones que al emitir,

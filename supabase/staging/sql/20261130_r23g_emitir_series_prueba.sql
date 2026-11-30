@@ -12,7 +12,7 @@
 -- Como el administrador a1. Los caminos:
 --   1. Contasimple: 9 facturas por 447,70 € (8 × 36,30 + 157,30) y una fuera (sin atar), con su línea «Contasimple · <mes>».
 --   2. La numeración: si Cegid va por delante, no se emite; si el contador va por delante (un hueco), tampoco. Un mes de otro
---      año, tampoco (respuesta 6, punto 13).
+--      año, tampoco (respuesta 6, punto 13). Ni una factura suelta fuera del trabajo del mes (Julio, 30/11).
 --   3. Pedir: sin Cegid leído ahora, no; con él, sí; pedirlo dos veces es el mismo trabajo.
 --   4. Sin que cuadre la relación del mes, el trabajo para sin emitir nada; «Seguir emitiendo» vuelve a pedirlo.
 --   5. El trabajo, por tandas: la comprobación en seco guardada y después tandas de 50. A mitad, una ficha sin NIF para el
@@ -165,7 +165,12 @@ begin
                       '%Hoy es de % y el mes que se factura, de 2031%') then
     raise exception 'PRUEBA R23g · 2: un mes de otro año se emite.';
   end if;
-  raise notice 'PRUEBA R23g · 2: con un hueco (contador 2751, lo último 2749) no se emite; un mes de otro año, tampoco.';
+  -- Julio (30/11): ni «la de prueba» ni una factura suelta, fuera del trabajo del mes entero.
+  if not pg_temp.para(format($q$select public.conta_qbo_emitir(%L, %L, '1', %L::jsonb, '[]', true)$q$, e, m, jsonb_build_array(pg_temp.serie1()->'facturas'->0)),
+                      '%No se emite una factura suelta%') then raise exception 'PRUEBA R23g · 2: se emite una factura suelta (la de prueba).'; end if;
+  if not pg_temp.para(format($q$select public.conta_qbo_emitir(%L, %L, '1', %L::jsonb, '[]', false)$q$, e, m, jsonb_build_array(pg_temp.serie1()->'facturas'->0)),
+                      '%No se emite una factura suelta%') then raise exception 'PRUEBA R23g · 2: se emite fuera del trabajo.'; end if;
+  raise notice 'PRUEBA R23g · 2: con un hueco (contador 2751, lo último 2749) no se emite; un mes de otro año, tampoco; y una factura suelta (la de prueba o fuera del trabajo), tampoco.';
 end $$;
 reset role;
 update public.customer_invoice_counter set last_number = 2749 where company_id = (select v::uuid from _r23g where k = 'empresa') and series_code = '1';

@@ -7,7 +7,7 @@
 //   2. con él: la línea de aviso («Al emitir … ya no se pueden volver a mandar a Cegid»), el total, el número de facturas
 //      y la primera y la última numeración («De la 2026/1/2750 a la 2026/1/2753»);
 //   3. «Volver a mandar a Cegid» (discreto) sale mientras no se haya emitido nada, y lo pide;
-//   4. «Emitir solo esta para probar» con un cliente: retira de Cegid si falta, emite UNA (la prueba) y hace su PDF; después
+//   4. R23g (Julio, 30/11): ya no hay «Emitir solo esta para probar»: el mes se emite de una vez. (Antes: emitía UNA y su PDF; después
 //      ya no sale «Volver a mandar a Cegid» y la emitida está en la lista con su número y su PDF;
 //   5. R23g · «Emitir 4 facturas»: vuelve a leer Cegid, comprueba en seco y pregunta («Vas a emitir 4 facturas, de la
 //      2026/1/2751 a la 2026/1/2753 y la 2026/3/135, por 544,50 €. ¿Emitir?»); con el sí, retira y lo pide a la base, que emite
@@ -294,40 +294,29 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('Vuelto a mandar a Cegid: las 5 líneas')
     expect(e.pedidas.some((x) => x.accion === 'volver_a_mandar')).toBe(true)
 
-    // 4 · La de prueba: una sola, con su PDF; después ya no se vuelve a Cegid.
-    await page.locator('#r23-prueba').selectOption({ index: 1 })
-    await page.getByRole('button', { name: 'Emitir solo esta para probar' }).click()
-    await expect(page.locator('[data-prueba="frase-confirmar"]')).toContainText('Vas a emitir 1 factura de prueba, la 2026/1/2750')
-    expect(e.pedidas.filter((x) => x.accion === 'emitir')).toHaveLength(0)
-    await page.getByRole('button', { name: 'Sí, emitir' }).click()
-    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('Emitidas 1 factura de la serie 1 de 2026-11: de la 2026/1/2750', { timeout: 60_000 })
-    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('PDF hecho de 1 de 1')
-    const emitir = e.pedidas.filter((x) => x.accion === 'emitir')
-    expect(emitir).toHaveLength(1)
-    expect(emitir[0].p_prueba).toBe(true)
-    expect((emitir[0].p_facturas as Fila[]).length).toBe(1)
-    const conceptos = (emitir[0].p_facturas as { lineas: { concepto: string }[] }[])[0].lineas.map((l) => l.concepto)
-    expect(conceptos.every((c) => !c.includes('noviembre'))).toBe(true)
-    expect(conceptos.some((c) => c.includes('octubre 2026'))).toBe(true)
-    expect(e.pedidas.filter((x) => x.accion === 'pdf')).toHaveLength(1)
-    await expect(page.locator('[data-prueba="volver-a-cegid"]')).toHaveCount(0)
-    await expect(page.getByRole('table', { name: 'Facturas emitidas' })).toContainText('2026/1/2750 (prueba)')
-    await expect(page.locator('[data-prueba="resumen-emitir"]')).toHaveText('3 facturas · 508,20 € · De la 2026/1/2751 a la 2026/1/2753')
+    // 4 · R23g (Julio, 30/11): no se puede emitir una factura suelta: no hay «Emitir solo esta para probar».
+    await expect(page.getByRole('button', { name: 'Emitir solo esta para probar' })).toHaveCount(0)
+    await expect(page.locator('#r23-prueba')).toHaveCount(0)
 
-    // 5 · R23g · El resto del lote, con Contasimple: lee Cegid, comprueba, pregunta y, con el sí, la base emite en segundo plano.
+    // 5 · R23g · El mes entero, con Contasimple: lee Cegid, comprueba, pregunta y, con el sí, la base emite en segundo plano.
     await page.locator('[data-prueba="emitir-todo"]').click()
-    await expect(page.locator('[data-prueba="frase-confirmar"]')).toHaveText('Vas a emitir 4 facturas, de la 2026/1/2751 a la 2026/1/2753 y la 2026/3/135, por 544,50 €. ¿Emitir?', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="frase-confirmar"]')).toHaveText('Vas a emitir 5 facturas, de la 2026/1/2750 a la 2026/1/2753 y la 2026/3/135, por 665,50 €. ¿Emitir?', { timeout: 30_000 })
     expect(e.pedidas.find((x) => x.accion === 'ultimas')?.series).toEqual(['1', '3'])
     expect(e.pedidas.some((x) => x.accion === 'pedir')).toBe(false)
     await foto(page, `confirmar-${tam.width}`)
     await page.getByRole('button', { name: 'Sí, emitir' }).click()
     await expect(page.locator('[data-prueba="avance-emitir"]').getByRole('progressbar')).toBeVisible({ timeout: 30_000 })
-    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('Emitidas las 4 facturas: serie 1: de la 2026/1/2751 a la 2026/1/2753 · Contasimple (serie 3): la 2026/3/135.', { timeout: 60_000 })
-    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('PDF hecho de 4 de 4')
+    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('Emitidas las 5 facturas: serie 1: de la 2026/1/2750 a la 2026/1/2753 · Contasimple (serie 3): la 2026/3/135.', { timeout: 60_000 })
+    await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('PDF hecho de 5 de 5')
+    expect(e.pedidas.filter((x) => x.accion === 'emitir')).toEqual([])
+    const conceptos = ((e.pedidas.find((x) => x.accion === 'pedir')!.p_serie1 as Fila).facturas as { lineas: { concepto: string }[] }[]).flatMap((f) => f.lineas.map((l) => l.concepto))
+    expect(conceptos.every((c) => !c.includes('noviembre'))).toBe(true)
+    expect(conceptos.some((c) => c.includes('octubre 2026'))).toBe(true)
+    await expect(page.locator('[data-prueba="volver-a-cegid"]')).toHaveCount(0)
     const pedir = e.pedidas.find((x) => x.accion === 'pedir')!
     expect(pedir.p_contasimple).toBe(true)
     const s1 = (pedir.p_serie1 as Fila).facturas as Fila[]
-    expect(s1).toHaveLength(3)
+    expect(s1).toHaveLength(4)
     expect(s1.every((f) => Array.isArray((f.pdf as Fila).filas) && ((f.pdf as Fila).filas as Fila[]).length > 0)).toBe(true)
     await expect(page.locator('[data-prueba="nada-que-emitir"]')).toBeVisible()
     await expect(page.getByRole('table', { name: 'Facturas emitidas' }).getByRole('row')).toHaveCount(6)
@@ -397,27 +386,22 @@ test('R23d · «Emitir las facturas» a 1366 con un suplido: su línea sin IVA, 
   await sup.scrollIntoViewIfNeeded()
   await foto(page, 'emitir-suplido-1366')
 
-  // La de prueba, la 105: su suplido va con la 521 elegida, y la factura da lo cobrado al céntimo.
-  await page.locator('#r23-prueba').selectOption('105')
-  await page.getByRole('button', { name: 'Emitir solo esta para probar' }).click()
-  // R23g · También la de prueba pregunta antes de emitir.
-  await expect(page.locator('[data-prueba="frase-confirmar"]')).toHaveText('Vas a emitir 1 factura de prueba, la 2026/1/2750, a Sociedad Nueva de Prueba, S.L., por 1.000,00 €. ¿Emitir?')
-  const antes = e.pedidas.filter((x) => x.accion === 'comprobar').length
+  // R23g · El mes entero (ya no hay «la de prueba»): pregunta, y el suplido de la 105 va con la 521 elegida y da lo cobrado al céntimo.
+  await page.locator('[data-prueba="emitir-todo"]').click()
+  await expect(page.locator('[data-prueba="frase-confirmar"]')).toContainText('Vas a emitir 6 facturas, de la 2026/1/2750 a la 2026/1/2754 y la 2026/3/135', { timeout: 30_000 })
   await page.getByRole('button', { name: 'Sí, emitir' }).click()
-  await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('PDF hecho de 1 de 1', { timeout: 60_000 })
-  // La de prueba también pasa antes por la comprobación del lote entero.
-  expect(e.pedidas.filter((x) => x.accion === 'comprobar').length).toBeGreaterThan(antes)
-  const f = ((e.pedidas.find((x) => x.accion === 'emitir')!.p_facturas) as Fila[])[0]
+  await expect(page.locator('[data-prueba="emitir-hecho"]')).toContainText('PDF hecho de 6 de 6', { timeout: 60_000 })
+  const f = (((e.pedidas.find((x) => x.accion === 'pedir')!.p_serie1 as Fila).facturas) as Fila[]).find((x) => x.cliente === 105)!
   expect(f.suplidos).toEqual([{ frase: 'Notaría y registro', cent: 30000, cuenta_id: 'c77' }])
   expect(f.lineas).toEqual([expect.objectContaining({ base_cent: 57851, iva_cent: 12149 })])
 
   // El PDF que se guarda con la factura: su línea «Suplidos», fuera de la base, y el total de lo cobrado.
-  expect(e.pdfs).toHaveLength(1)
+  expect(e.pdfs).toHaveLength(6)
   mkdirSync(DIR, { recursive: true })
-  const texto = await textoDelPdf(e.pdfs[0])
+  const textos = await Promise.all(e.pdfs.map((b) => textoDelPdf(b)))
+  const texto = textos.find((t) => t.includes('Notaría y registro'))!
   expect(texto).toContain('Suplidos')
-  expect(texto).toContain('Notaría y registro')
-  expect(texto).toContain('2026/1/2750')
+  expect(texto).toContain('2026/1/2754')
   for (const x of ['578,51', '121,49', '300,00', '1.000,00']) expect(texto).toContain(x)
   // R23g · El PDF, hecho con lo guardado en la factura: con el periodo del servicio debajo de la fecha.
   expect(texto).toContain('Periodo del servicio:')
