@@ -1,0 +1,4 @@
+# R24 · paso 1 · El recibo del mes.
+# 0733 (añade: de verdad desde la rama, se puede pasar dos veces), con su prueba.
+supabase/migrations/20261129T0733_r24_recibo_mes.sql
+supabase/staging/sql/20261129_r24_recibo_mes_prueba.sql
