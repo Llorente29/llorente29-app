@@ -278,12 +278,6 @@ export function FacturarMes(p: PropsFacturarMes) {
         <button type="button" className="r21-boton" disabled={!p.sumied} onClick={p.sumied?.alEmitir}>Ver las facturas emitidas</button>
         <span className="r21-nota">Con su número, su fecha y su PDF. Emitir no manda nada al cliente: el correo con el PDF es otro paso.</span>
       </div>
-      {p.envio && (
-        <div className="r21-botones" data-prueba="abrir-envio">
-          <button type="button" className="r21-boton" data-tipo="otro" onClick={p.envio.alAbrir}>Enviar las facturas</button>
-          <span className="r21-nota">Después de emitir: cada cliente recibe su factura en PDF en el correo de su ficha.</span>
-        </div>
-      )}
     </>
   )
 
@@ -504,6 +498,14 @@ export function FacturarMes(p: PropsFacturarMes) {
         })}
       </div>
 
+      {/* R23i · «Enviar las facturas», siempre a mano con «Facturar con Sumied» (como «Cobros y facturas del mes» en el #889):
+          la pantalla dice qué hay emitido y qué falta. Fuera de los pasos para no esperar al paso 5 si se reenvía una. */}
+      {p.envio && (
+        <div className="r21-botones" data-prueba="abrir-envio">
+          <button type="button" className="r21-boton" data-tipo="otro" onClick={p.envio.alAbrir}>Enviar las facturas</button>
+          <span className="r21-nota">Después de emitir: cada cliente recibe su factura en PDF en el correo de su ficha.</span>
+        </div>
+      )}
       {actual === 6 && (
         <div className="r21-fin" data-prueba="fin">
           <div>{mesLargo(p.mes).replace(/ de \d+$/, '')} facturado</div>
