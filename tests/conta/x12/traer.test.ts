@@ -122,6 +122,20 @@ describe('de lo leído a la carga de «Traer»', () => {
     expect(c.ficheros.find((f) => f.tipo === 'diario')).toMatchObject({ estado: 'mira', avisos: expect.arrayContaining(mal.frases) })
     expect(filasPaso1(c, 'nueva').find((f) => f.tipo === 'diario')?.nota).toBe('1 mes no da lo mismo que ERP10')
   })
+  it('X14n · un mes que no da lo mismo dice lo que se ve en lo leído: asientos sin líneas y asientos dados dos veces', () => {
+    // Julio de 2026: el 2662 del 01/07 sin líneas (como el de QBO) y el 2664 dado dos veces por ERP10 al leerlo por páginas.
+    const sinLineas: ApunteT = { ...ap(20260701, 1, 0), documento: 2662 }
+    const otra: ApunteT = { ...ap(20260702, 1, 2), documento: 2664 }
+    const apuntes = [ap(20260601, 1, 2), sinLineas, otra, { ...otra }]
+    const resumen: ResumenT[] = [{ ejercicio: 2026, mes: 6, tipo: 1, nombre: 'Por factura', lineas: 2 }, { ejercicio: 2026, mes: 7, tipo: 1, nombre: 'Por factura', lineas: 2 }]
+    const r = contraElResumen(apuntes, resumen, ['2026-06', '2026-07'])
+    expect(r.nota).toBe('1 mes no da lo mismo que ERP10')
+    expect(r.frases).toEqual([
+      'En julio de 2026 lo traído no da lo mismo que el resumen de ERP10: ERP10 cuenta 2 líneas y se han traído 4. En ese mes, 1 asiento viene de ERP10 sin ninguna línea (2662 del 01/07/2026), y ERP10 ha dado 1 asiento dos veces al leerlo (2664 del 02/07/2026). Por tipo (solo de detalle: los tipos de ERP10 no son los mismos códigos), «Por factura»: ERP10 cuenta 2 líneas y se han traído 4.',
+    ])
+    // Un mes que da lo mismo no dice nada, aunque lleve un asiento sin líneas.
+    expect(contraElResumen([sinLineas, otra], [resumen[1]], ['2026-07'])).toMatchObject({ cuadra: true, frases: [] })
+  })
 })
 
 describe('el lector: mes a mes, y si se corta, sigue donde se quedó', () => {

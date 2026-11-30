@@ -193,6 +193,13 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
     <div className="cxe-nota cxu-caja"><p><strong>Lo que la conexión no da</strong></p>
       <p>El inmovilizado: <button type="button" className="cxe-enlace" onClick={alFicheros}>súbelo en un fichero</button> cuando quieras.{estado === 'acabado' ? '' : ' No hace falta para empezar.'}</p></div>
   )
+  const panelVerlos = (v: { titulo: string; lista: string[] }) => (
+    <div className="cxe-aviso cxu-verlos" role="region" aria-label="Lo que hay que mirar">
+      <p><strong>{v.titulo}</strong></p>
+      <ul>{v.lista.map((x, i) => <li key={i}>{x}</li>)}</ul>
+      <div className="cxe-aviso-botones"><button type="button" className="cxe-sec" onClick={() => setVerlos(null)}>Cerrar</button></div>
+    </div>
+  )
   const caja = (titulo: string, texto: string, extra?: ReactNode) => (
     <div className="cxe-nota cxu-caja"><p><strong>{titulo}</strong></p><p>{texto}</p>{extra}</div>
   )
@@ -247,19 +254,15 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
                 : estado === 'metiendo' ? fraseMetiendo(meter?.estado === 'metiendo' ? meter.avance : null) : FRASES_UN_BOTON.queEstaPasando)}
               {caja('Cuando acabe', FRASES_UN_BOTON.cuandoAcabe)}
             </>}
-            {estado === 'fallo' && meter?.estado === 'fallo' && (
+            {estado === 'fallo' && meter?.estado === 'fallo' && <>
               <div className="cxe-aviso" role="alert"><p><strong>No ha entrado en prueba.</strong> {meter.texto}</p><p>Lo leído se queda: vuelve a intentarlo o descártalo.</p></div>
-            )}
+              {/* X14n · «Verlos» de una fila también cuando no ha entrado (el 30/11 el botón no enseñaba nada: regla 8). */}
+              {verlos && panelVerlos(verlos)}
+            </>}
             {estado === 'acabado' && <>
               <CajaDarlo avance={dando.avance} lectura={dando.lectura} className="cxu-caja" />
               {fallo && <div className="cxe-aviso cxu-caja" role="alert"><p><strong>No se ha podido.</strong> {fallo}</p></div>}
-              {verlos ? (
-                <div className="cxe-aviso cxu-verlos" role="region" aria-label="Lo que hay que mirar">
-                  <p><strong>{verlos.titulo}</strong></p>
-                  <ul>{verlos.lista.map((x, i) => <li key={i}>{x}</li>)}</ul>
-                  <div className="cxe-aviso-botones"><button type="button" className="cxe-sec" onClick={() => setVerlos(null)}>Cerrar</button></div>
-                </div>
-              ) : mirar ? (
+              {verlos ? panelVerlos(verlos) : mirar ? (
                 <div className="cxe-aviso cxu-caja" role="note"><p><strong>{mirar.titulo}</strong></p><p>{mirar.texto}</p>
                   {mirar.lista.length > 0 && <div className="cxe-aviso-botones"><button type="button" className="cxe-ambar" onClick={() => setVerlos({ titulo: 'Al traerlo', lista: mirar.lista })}>Verlos</button></div>}
                 </div>

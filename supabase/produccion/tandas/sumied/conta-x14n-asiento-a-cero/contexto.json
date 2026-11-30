@@ -1,0 +1,23 @@
+{
+ "_que": "X14n · Un asiento de ERP10 a cero entra tal cual · contexto medido en la BASE LOCAL con la estructura de staging (las cuatro funciones con el mismo md5 que en producción), en SOLO LECTURA: no en producción. Una columna y una guarda nuevas, journal_line_debe_o_haber que amplía y cuatro funciones cambiadas en su sitio (misma firma, con respaldo y prueba de staging). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-11-29T23:30Z",
+ "tanda": {
+  "supabase/migrations/20261130T0025_x14n_asiento_a_cero.sql": "778e05e57ce1b212a15c43be27acc809"
+ },
+ "contexto": {
+  "tablas": [
+   "public.journal_line"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.journal_line": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
