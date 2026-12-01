@@ -11,7 +11,7 @@
 -- Para si escribe más de 4: algo distinto de lo medido. Sin la empresa de QBO (staging), no hace nada.
 -- Vuelta atrás: supabase/vuelta-atras/20261201T0615_r23u_revisadas_al_decidir_serie3.down.sql
 
-do $serie3$
+do $serietres$
 declare
   v_e constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
   r record; v_n int := 0; v_lista text[] := '{}';
@@ -27,4 +27,4 @@ begin
   end loop;
   if v_n > 4 then raise exception 'R23u · 0615: saldrían % revisadas al decidir en la serie 3 (medidas: 4). Algo es distinto de lo medido: PARA.', v_n; end if;
   raise notice 'R23u · 0615: % revisadas al decidir en la serie 3: %', v_n, array_to_string(v_lista, ', ');
-end $serie3$;
+end $serietres$;
