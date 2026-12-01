@@ -16,7 +16,7 @@
 --   4. El enlace: la página lo ve sin cuenta; el pedido no se repite y va por el total; el aviso del banco deja el enlace en
 --      «el banco dice que ha pagado» y el recibo NO pasa a pagado; casar sin el dinero en el banco, nada; con el abono
 --      «WEB<comercio> <ddmm>» de ese día y ese importe, pagado.
---   5. La referencia «WEB…» se saca del concepto del movimiento (la misma frase que la migración).
+--   5. La referencia «WEB…» se lee del concepto del movimiento, sin copiarla: la tanda no toca conta_banco_cobro_tarjeta.
 --   3b. La deuda real: un recibo devuelto ya pagado por transferencia (casada en el recibo) no se reclama, y la lista lo
 --      dice; los otros cargos de GoCardless del mes no pagan lo devuelto.
 --   6. Apagado otra vez: no sale nada. Incobrable: no salen más avisos.
@@ -232,10 +232,12 @@ do $$ declare p1 text; p2 text; r jsonb; v public.conta_recibo_control; t jsonb;
   insert into public.conta_banco_cobro_tarjeta (company_id, pagado_en, importe, account_id, movement_id, estado, porque)
   values (ta.company_id, now(), 50.40, ta.account_id, mv, 'sin_negociacion', 'Prueba R24c');
   -- 5 · La referencia, con la misma frase que la migración.
-  update public.conta_banco_cobro_tarjeta x set referencia = substring(upper(m.bank_concept) from '^(WEB[0-9]{6,}(?:\s+[0-9]{4})?)')
-    from public.bank_movement m where m.id = x.movement_id and x.referencia is null and upper(m.bank_concept) ~ '^WEB[0-9]{6,}';
-  if (select referencia from public.conta_banco_cobro_tarjeta where movement_id = mv) <> 'WEB999008881 ' || to_char(now() at time zone 'Europe/Madrid', 'DDMM') then
-    raise exception 'PRUEBA R24c · 5: la referencia: %', (select referencia from public.conta_banco_cobro_tarjeta where movement_id = mv); end if;
+  -- (Se lee del concepto del movimiento, sin copiarla: la tanda no toca conta_banco_cobro_tarjeta.)
+  if public._conta_recobro_referencia((select bank_concept from public.bank_movement where id = mv)) <> 'WEB999008881 ' || to_char(now() at time zone 'Europe/Madrid', 'DDMM')
+     or public._conta_recobro_referencia('TRANSFERENCIA DE CLIENTE') is not null then
+    raise exception 'PRUEBA R24c · 5: la referencia: %', public._conta_recobro_referencia((select bank_concept from public.bank_movement where id = mv)); end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_banco_cobro_tarjeta' and column_name = 'referencia') then
+    raise exception 'PRUEBA R24c · 5: la tanda ha tocado conta_banco_cobro_tarjeta'; end if;
   r := public.conta_recobro_casar('c0e20000-0000-4000-8000-0000000000e3');
   select * into v from public.conta_recibo_control where id = 'c0f24c00-0000-4000-8000-0000000000d1';
   if (r->>'casados')::int <> 1 or v.estado <> 'pagado' then raise exception 'PRUEBA R24c · 4: con el dinero: % %', r, v.estado; end if;
@@ -260,7 +262,7 @@ reset role;
 do $$ begin
   if to_regclass('public.conta_recobro_aviso') is not null or to_regclass('public.conta_recobro_enlace') is not null or to_regclass('public.conta_recobro_ajuste') is not null
      or to_regprocedure('public.conta_recobro_aviso_empezar(uuid,boolean,text)') is not null
-     or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_banco_cobro_tarjeta' and column_name = 'referencia') then
+     or to_regprocedure('public._conta_recobro_referencia(text)') is not null then
     raise exception 'PRUEBA R24c · 7: la vuelta atrás deja algo';
   end if;
   if to_regclass('public.conta_recibo_control') is null then raise exception 'PRUEBA R24c · 7: la vuelta atrás se lleva lo del paso 1'; end if;

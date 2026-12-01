@@ -1,6 +1,6 @@
 -- supabase/vuelta-atras/20261130T2200_r24c_recobro.down.sql
 -- Vuelta atrás de la 20261130T2200 (R24 · paso 3): quita las funciones y las tablas nuevas del recobro (con lo que
--- guardaron) y la columna «referencia» de conta_banco_cobro_tarjeta. No toca nada más.
+-- guardaron). No toca nada más.
 drop function if exists public.conta_recobro_casar(uuid);
 drop function if exists public.conta_recobro_banco_dice(text, text, numeric);
 drop function if exists public.conta_recobro_redsys_aviso_datos(text);
@@ -27,4 +27,4 @@ drop table if exists public.conta_recobro_aviso;
 drop table if exists public.conta_recobro_enlace_intento;
 drop table if exists public.conta_recobro_enlace;
 drop table if exists public.conta_recobro_ajuste;
-alter table public.conta_banco_cobro_tarjeta drop column if exists referencia;
+drop function if exists public._conta_recobro_referencia(text);

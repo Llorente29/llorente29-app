@@ -16,7 +16,7 @@
 --     («Falta el TPV de <empresa> en Ajustes › Cobros») y no deja enviar.
 --   · Nada pasa a pagado sin ver el dinero: el aviso del banco (Redsys) solo deja el enlace en «el banco dice que ha
 --     pagado»; el recibo pasa a pagado cuando el abono del TPV está en el banco (conta_banco_cobro_tarjeta con su
---     movimiento y su referencia «WEB…»), con conta_recobro_casar.
+--     movimiento, y la referencia «WEB…» leída del concepto de ese movimiento), con conta_recobro_casar.
 --   · La deuda real (regla de Julio): lo que el cliente ya ha pagado por otra vía (transferencia, traspaso o tarjeta, ya
 --     casados en el recibo del mes) no es deuda. La lista lo resta de lo devuelto; si lo cubre, el recibo sale «Pagado
 --     por otra vía», no cuenta en «Te deben» y no se le reclama (_conta_recobro_otra_via_cent).
@@ -25,26 +25,23 @@
 --     (_conta_recobro_falta_gmail). No hay otro proveedor.
 --   · Bitrix24: no se escribe nada.
 --
---   1 · conta_banco_cobro_tarjeta.referencia (AÑADE una columna y la rellena): la referencia «WEB<comercio> <ddmm>» del
---       abono del TPV en el banco (el concepto del movimiento). Con ella, el pago por un enlace se casa solo.
+--   1 · La referencia «WEB<comercio> <ddmm>» del abono del TPV NO se copia a ningún sitio: se lee del concepto del
+--       movimiento del banco cada vez (_conta_recobro_referencia). Un solo dato, y la tanda no toca ninguna tabla que exista.
 --   2 · conta_recobro_ajuste, conta_recobro_enlace (+ _intento), conta_recobro_aviso y conta_recobro_parada (NUEVAS,
 --       vacías).
 --   3 · Las funciones (NUEVAS): leer, ajustes, interruptor, parar, incobrable, la puerta del aviso y su resultado, el
 --       enlace (ver, datos, pedido), el aviso del banco y casar.
 --
--- cambia: public.conta_banco_cobro_tarjeta · prueba: supabase/staging/sql/20261130_r24c_recobro_prueba.sql
+-- Solo añade (tablas y funciones nuevas): no cambia ni rellena nada de lo que existe.
 --
 -- No toca conta_recibo, GoCardless, el cobro de facturas (conta_enlace_pago), Bitrix24 ni nada del camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261130T2200_r24c_recobro.down.sql
 
 -- 1 · La referencia «WEB…» de los pagos con tarjeta -------------------------------------------------------------------------
-alter table public.conta_banco_cobro_tarjeta add column if not exists referencia text;
-comment on column public.conta_banco_cobro_tarjeta.referencia is
-  'R24c · La referencia del abono del TPV en el banco («WEB<comercio> <ddmm>», el concepto del movimiento): con ella se casa solo el pago de un enlace de recobro. Null: aún sin abono.';
-update public.conta_banco_cobro_tarjeta t
-   set referencia = substring(upper(m.bank_concept) from '^(WEB[0-9]{6,}(?:\s+[0-9]{4})?)')
-  from public.bank_movement m
- where m.id = t.movement_id and t.referencia is null and upper(m.bank_concept) ~ '^WEB[0-9]{6,}';
+-- Del concepto del movimiento del abono del TPV en el banco: «WEB<comercio> <ddmm>» (null si no es un abono del TPV).
+create or replace function public._conta_recobro_referencia(p_concepto text) returns text language sql immutable as $$
+  select case when upper(coalesce(p_concepto, '')) ~ '^WEB[0-9]{6,}' then substring(upper(p_concepto) from '^(WEB[0-9]{6,}(?:\s+[0-9]{4})?)') end $$;
+revoke all on function public._conta_recobro_referencia(text) from public, anon;
 
 -- 2 · Las tablas --------------------------------------------------------------------------------------------------------------
 create table if not exists public.conta_recobro_ajuste (
@@ -535,16 +532,18 @@ begin
   for e in select * from public.conta_recobro_enlace where company_id = p_company and estado = 'banco_dice_pagado' loop
     select count(*) into v_n
       from public.conta_banco_cobro_tarjeta x
-     where x.company_id = p_company and x.movement_id is not null and round(x.importe * 100)::int = e.banco_dice_cent
+      join public.bank_movement m on m.id = x.movement_id
+     where x.company_id = p_company and round(x.importe * 100)::int = e.banco_dice_cent
        and (x.pagado_en at time zone 'Europe/Madrid')::date = (e.banco_dice_at at time zone 'Europe/Madrid')::date
-       and coalesce(x.referencia, '') ~ ('^WEB' || v_comercio || '([^0-9]|$)')
+       and coalesce(public._conta_recobro_referencia(m.bank_concept), '') ~ ('^WEB' || v_comercio || '([^0-9]|$)')
        and not exists (select 1 from public.conta_recobro_enlace o where o.pagado_mov = x.movement_id and o.pagado_tarjeta = x.pagado_en);
     if v_n <> 1 then continue; end if;
-    select * into t
+    select x.movement_id, x.pagado_en, public._conta_recobro_referencia(m.bank_concept) referencia into t
       from public.conta_banco_cobro_tarjeta x
-     where x.company_id = p_company and x.movement_id is not null and round(x.importe * 100)::int = e.banco_dice_cent
+      join public.bank_movement m on m.id = x.movement_id
+     where x.company_id = p_company and round(x.importe * 100)::int = e.banco_dice_cent
        and (x.pagado_en at time zone 'Europe/Madrid')::date = (e.banco_dice_at at time zone 'Europe/Madrid')::date
-       and coalesce(x.referencia, '') ~ ('^WEB' || v_comercio || '([^0-9]|$)')
+       and coalesce(public._conta_recobro_referencia(m.bank_concept), '') ~ ('^WEB' || v_comercio || '([^0-9]|$)')
        and not exists (select 1 from public.conta_recobro_enlace o where o.pagado_mov = x.movement_id and o.pagado_tarjeta = x.pagado_en);
     update public.conta_recobro_enlace set estado = 'pagado', pagado_at = now(), pagado_mov = t.movement_id, pagado_tarjeta = t.pagado_en, pagado_ref = t.referencia where id = e.id;
     select * into r from public.conta_recibo_control where id = e.recibo_id for update;
