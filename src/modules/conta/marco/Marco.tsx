@@ -61,13 +61,13 @@ function conElActivo(visibles: Producto[], activo: Producto | null): Producto[] 
 export function Marco({ children, sinPregunta = false }: { children: ReactNode; sinPregunta?: boolean }) {
   const movil = useIsMobile()
   const solo = useProductoSolo()
-  const { accountId, userId, userName, logoCuenta } = useCuentaConta()
+  const { accountId, userId, userName, logoCuenta, soloFacturacion } = useCuentaConta()
   const { activa } = useEmpresas()
   const { pathname, search } = useLocation()
   const cuentas = useCuentasMenu()
   const { prefs, cargadas, cambiar, aviso, quitarAviso } = usePreferenciasEsqueleto(accountId, userId)
   const { ctx: ctxBase, error: errorCtx, listo: ctxListo } = useContextoEsqueleto(accountId, activa?.id ?? null)
-  const ctx = useMemo(() => ({ ...ctxBase, solo }), [ctxBase, solo])
+  const ctx = useMemo(() => ({ ...ctxBase, solo, soloFacturacion }), [ctxBase, solo, soloFacturacion])
   const [buscando, setBuscando] = useState(false)
   const abrirBuscador = useCallback(() => setBuscando(true), [])
   const [cajon, setCajon] = useState(false)
@@ -85,7 +85,8 @@ export function Marco({ children, sinPregunta = false }: { children: ReactNode; 
   // El apartado en el que estás sale siempre, aunque la empresa no lo tenga
   // contratado (se llega por la dirección): si no, sus páginas no estarían en
   // ninguna parte (antes iban en las pestañas de la cabecera).
-  const productos = conElActivo(productosVisibles(ctx), producto)
+  // P01f · Con «Facturación y cobros», solo lo suyo: ni el apartado de una dirección prohibida.
+  const productos = soloFacturacion ? productosVisibles(ctx) : conElActivo(productosVisibles(ctx), producto)
   const pendientes = cuentasDeLaBarra(cuentas)
   const frases = frasesDeLaBarra(cuentas)
   const contadores = useContadoresPestanas(producto?.id ?? null, activa?.id ?? null, cuentas)
@@ -190,7 +191,7 @@ export function Marco({ children, sinPregunta = false }: { children: ReactNode; 
     <Favoritos favoritos={favoritosDe(prefs.favoritos, ctx)} cargando={!cargadas} fijables={fijables} alternar={fijar}
       alAbrirBuscador={() => { setCajon(false); setBuscando(true) }} enCajon={enCajon} plegada={!enCajon && !desplegada} />
   )
-  const usuario = (enCajon: boolean) => <MenuUsuario nombre={userName ?? 'Tú'} prefs={prefs} solo={solo} movil={movil} cambiar={cambiar} enCajon={enCajon} />
+  const usuario = (enCajon: boolean) => <MenuUsuario nombre={userName ?? 'Tú'} prefs={prefs} solo={solo || soloFacturacion} movil={movil} cambiar={cambiar} enCajon={enCajon} />
 
   const datosBarra: DatosBarra = { productos, activo: producto?.id ?? null, pagina: pestana?.id ?? null, ctx, pendientes, frases, contadores, search }
   const clases = ['cx', 'cxm', 's-esqueleto', 's-marco', solo ? 'cx-solo' : null, movil ? 'cxm-es-movil' : null].filter(Boolean).join(' ')
@@ -218,7 +219,7 @@ export function Marco({ children, sinPregunta = false }: { children: ReactNode; 
             {children}
           </main>
         </div>
-        {movil && cajon && <Cajon d={datosBarra} solo={solo} cerrar={cerrarCajon} tuyo={<>{favoritos(true)}{usuario(true)}</>} />}
+        {movil && cajon && <Cajon d={datosBarra} solo={solo || soloFacturacion} cerrar={cerrarCajon} tuyo={<>{favoritos(true)}{usuario(true)}</>} />}
         {buscando && <Buscador cerrar={() => setBuscando(false)} solo={solo} conPregunta={BARRA_PREGUNTAR && !solo && !sinPregunta} ctx={ctxListo ? ctx : undefined} />}
       </div>
     </MarcoContexto.Provider>

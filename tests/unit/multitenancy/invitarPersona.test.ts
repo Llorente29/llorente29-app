@@ -18,6 +18,12 @@ describe('DM1 · invitar a una persona', () => {
     expect(leerInvitacion({ correo: 'a@prueba.test', cuentas: [{ account_id: A, rol: 'admin' }, { account_id: A, rol: 'manager' }] })).toEqual({ ok: false, error: 'Una empresa está dos veces.' })
     expect(leerInvitacion({ correo: 'a@prueba.test', cuentas: [{ account_id: 'x', rol: 'admin' }] }).ok).toBe(false)
   })
+  it('P01f · admite «Facturación y cobros»', () => {
+    const r = leerInvitacion({ correo: 'gestoria@prueba.test', cuentas: [{ account_id: A, rol: 'facturacion' }], marca: 'sumied' })
+    expect(r.ok && r.pedido.cuentas).toEqual([{ accountId: A, rol: 'facturacion' }])
+    expect(leerInvitacion({ correo: 'a@prueba.test', cuentas: [{ account_id: A, rol: 'contable' }] }))
+      .toEqual({ ok: false, error: 'El permiso tiene que ser «Todo (administrador)», «Encargado» o «Facturación y cobros».' })
+  })
   it('la marca: Sumied si lo dice; si no, Folvy', () => {
     const r = leerInvitacion({ correo: 'a@prueba.test', cuentas: [{ account_id: A, rol: 'admin' }], marca: 'otra' })
     expect(r.ok && r.pedido.marca).toBe('folvy')

@@ -1,0 +1,71 @@
+/* src/modules/conta/permisos/sinAcceso.css
+ *
+ * P01f · «No tienes acceso a esta parte de Sumied». Una caja centrada, con aire,
+ * sin nada más que la frase y el camino de vuelta. Con los tokens de Sumied. */
+
+.s-sin-acceso {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 72px 24px;
+  color: var(--s-tinta);
+}
+.s-sin-acceso-suelta {
+  min-height: 100vh;
+  align-items: center;
+  background: var(--s-fondo);
+  padding: 24px;
+}
+.s-sin-acceso-caja {
+  width: 100%;
+  max-width: 520px;
+  background: var(--s-superficie);
+  border: 1px solid var(--s-borde-decorativo);
+  border-radius: 16px;
+  padding: 40px 40px 36px;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(23, 36, 67, 0.04), 0 8px 24px rgba(23, 36, 67, 0.06);
+}
+.s-sin-acceso-marca {
+  margin: 0 0 20px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--s-accion);
+}
+.s-sin-acceso-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--s-accion-suave);
+  color: var(--s-accion);
+  margin-bottom: 20px;
+}
+.s-sin-acceso-titulo {
+  margin: 0 0 8px;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.s-sin-acceso-texto {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--s-tinta);
+}
+.s-sin-acceso-apoyo {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--s-apoyo);
+}
+.s-sin-acceso-acciones {
+  margin-top: 28px;
+  display: flex;
+  justify-content: center;
+}
+@media (max-width: 767px) {
+  .s-sin-acceso { padding: 32px 16px; }
+  .s-sin-acceso-caja { padding: 28px 20px; }
+}

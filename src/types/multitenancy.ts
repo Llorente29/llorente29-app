@@ -99,7 +99,7 @@ export type AccountStatus =
   | 'canceled'
 
 /** Roles de un user_profile dentro de una cuenta. Alineado con CHECK valid_role. */
-export type UserProfileRole = 'admin' | 'manager' | 'worker'
+export type UserProfileRole = 'admin' | 'manager' | 'worker' | 'facturacion'
 
 // ─────────────────────────────────────────────────────────────────────
 // 1. BRAND — Marcas

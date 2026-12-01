@@ -24,6 +24,7 @@
 // por aquí ni por ningún otro sitio. Si mañana se vende solo, se reimplementa
 // este fichero y nada más.
 
+import { esFacturacion } from '@/modules/conta/permisos/facturacion'
 import { useActiveAccount } from '@/modules/multitenancy/hooks/useActiveAccount'
 import { useApp } from '@/context/AppContext'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
@@ -38,6 +39,8 @@ export interface CuentaConta {
   userName: string | null
   /** ¿Es administrador de la cuenta? Socios y cargos solo los ve un administrador. */
   esAdmin: boolean
+  /** P01f · ¿Tiene «Facturación y cobros» en la empresa abierta? Solo ve «Clientes y cuotas». */
+  soloFacturacion: boolean
   /**
    * ¿La cuenta es solo de contabilidad (C06)? Sin Cocina y sin «Volver a…».
    * ES EL CAMPO QUE LEEN LOS DEMÁS FRENTES (Julio, C06 respuesta 2). Ejemplo, el
@@ -87,6 +90,7 @@ export function useCuentaConta(): CuentaConta {
     userId: authUserId,
     userName: userProfile?.displayName ?? null,
     esAdmin: userProfile?.role === 'admin',
+    soloFacturacion: esFacturacion(userProfile?.role),
     soloContabilidad: esCuentaSoloContabilidad(account),
     logoCuenta: logoDe(account, activeAccountId),
     esDemo: esCuentaDemo(account),

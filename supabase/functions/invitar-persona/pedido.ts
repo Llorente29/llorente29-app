@@ -4,7 +4,8 @@
 // probarlo solo (tests/unit/multitenancy/invitarPersona.test.ts): leer el
 // pedido y decir en palabras lo que ha pasado (regla 8).
 
-export type Rol = 'admin' | 'manager'
+// P01f (01/12): «Facturación y cobros» ('facturacion'), para la gente de una gestoría que solo factura y cobra.
+export type Rol = 'admin' | 'manager' | 'facturacion'
 export interface PedidoInvitacion {
   correo: string
   cuentas: { accountId: string; rol: Rol }[]
@@ -25,7 +26,7 @@ export function leerInvitacion(b: Record<string, unknown> | null): { ok: true; p
     const accountId = String(x?.account_id ?? '')
     const rol = String(x?.rol ?? '')
     if (!UUID.test(accountId)) return { ok: false, error: 'Una de las empresas no es válida.' }
-    if (rol !== 'admin' && rol !== 'manager') return { ok: false, error: 'El permiso tiene que ser «Todo (administrador)» o «Encargado».' }
+    if (rol !== 'admin' && rol !== 'manager' && rol !== 'facturacion') return { ok: false, error: 'El permiso tiene que ser «Todo (administrador)», «Encargado» o «Facturación y cobros».' }
     if (cuentas.some((y) => y.accountId === accountId)) return { ok: false, error: 'Una empresa está dos veces.' }
     cuentas.push({ accountId, rol })
   }
