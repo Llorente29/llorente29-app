@@ -5,6 +5,7 @@
 -- solo actúa en la empresa de QBO, crea dentro de la transacción su cuenta y una empresa con esos ids, con todo INVENTADO
 -- (T11) salvo los ids de los dos cobros y lo que la 1635 guarda (decisiones, partes, facturas, importes):
 --   1. La 1635: 645 → facturar 00016, sin partes; 54 → facturar en dos líneas (121,00 + 193,60) y la 3/123 (24,20) se queda;
+--      el de 18,22 € del 11/11 → facturar 0017 al 723 (no paga la 1/994 del 700);
 --      cada una con la de antes ENTERA y sus partes en «antes», con quién y por qué.
 --   2. La vuelta atrás deja decisiones y partes exactamente como estaban (la huella de sus filas).
 -- sin usuario: la 1635 es una migración de datos que corre como el dueño de la base (no la llama ninguna pantalla).
@@ -35,16 +36,23 @@ declare
 begin
   insert into public.accounts (id, name, slug) values (v_acc, 'Prueba R23x 1635', 'prueba-r23x-1635');
   insert into public.company (id, account_id, legal_name, trade_name, tax_id) values (e, v_acc, 'Prueba R23x 1635, S.L.', 'Prueba R23x 1635', 'B00001635');
-  foreach n in array array[645, 54] loop
+  foreach n in array array[645, 54, 723] loop
     insert into public.party (account_id, name) values (v_acc, 'Cliente R23x ' || n) returning id into v_p;
     insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente) values (e, v_p, v_acc, n);
     insert into public.conta_cegid_cliente (company_id, account_id, codigo) values (e, v_acc, n);
   end loop;
   insert into public.conta_cegid_factura (company_id, account_id, ejercicio, serie, codigo, cliente, fecha_cegid, total) values
-    (e, v_acc, 2026, '1', 2275, 645, 20260904, 121.00), (e, v_acc, 2026, '1', 2534, 54, 20261014, 314.60), (e, v_acc, 2026, '3', 123, 54, 20261014, 24.20);
+    (e, v_acc, 2026, '1', 2275, 645, 20260904, 121.00), (e, v_acc, 2026, '1', 2534, 54, 20261014, 314.60), (e, v_acc, 2026, '3', 123, 54, 20261014, 24.20),
+    (e, v_acc, 2026, '1', 994, 700, 20260426, 18.22);
   insert into public.treasury_account (account_id, company_id, kind, name) values (v_acc, e, 'cash', 'Caja (prueba R23x)') returning id into v_ta;
   insert into public.bank_statement (account_id, company_id, treasury_account_id, source, format, period_from, period_to, movements_count, new_count, repeated_count, continuity, unchecked_reason)
   values (v_acc, e, v_ta, 'fichero', 'csv', '2026-11-01', '2026-11-30', 2, 2, 0, 'sin_saldo', 'Prueba R23x') returning id into v_st;
+  insert into public.bank_movement (id, account_id, company_id, treasury_account_id, statement_id, op_date, value_date, amount, fingerprint, soft_fingerprint) values
+    ('b346eefb-b9ed-436c-a235-4b9d28bc7792', v_acc, e, v_ta, v_st, '2026-11-11', '2026-11-11', 18.22, 'pr23x-723', 'pr23x-723');
+  insert into public.conta_banco_cobro (movement_id, account_id, company_id, fecha, importe, via, estado, porque, mes, motor) values
+    ('b346eefb-b9ed-436c-a235-4b9d28bc7792', v_acc, e, '2026-11-11', 18.22, 'traspaso', 'sin_cliente', 'Prueba R23x', '2026-11-01', 'prueba');
+  insert into public.conta_banco_decision (company_id, account_id, clave, decision, cliente, factura, quien, at) values
+    (e, v_acc, 'mov:b346eefb-b9ed-436c-a235-4b9d28bc7792', 'paga_factura', 700, '1/994', 'QBO vía Julio (27/11)', '2026-11-27 12:39:55.353651+00');
   insert into public.bank_movement (id, account_id, company_id, treasury_account_id, statement_id, op_date, value_date, amount, fingerprint, soft_fingerprint) values
     ('20e6a7d0-c2ab-43ed-adb1-89ce04c5948f', v_acc, e, v_ta, v_st, '2026-11-01', '2026-11-01', 100.00, 'pr23x-645', 'pr23x-645'),
     ('d026732c-0bdf-49ed-a3ab-9b8ccef46931', v_acc, e, v_ta, v_st, '2026-11-13', '2026-11-13', 338.80, 'pr23x-54', 'pr23x-54');
@@ -79,6 +87,13 @@ begin
      or jsonb_array_length(d.antes->'partes') <> 2 or d.antes->'decision'->>'quien' <> 'QBO vía Julio (30/11, R23l)' then
     raise exception 'PRUEBA R23x · 1: la decisión del 54 no es la esperada (% · %).', to_jsonb(d), l;
   end if;
+  select * into d from public.conta_banco_decision where company_id = e and clave = 'mov:b346eefb-b9ed-436c-a235-4b9d28bc7792';
+  if d.decision <> 'facturar' or d.concepto <> '0017' or d.cliente <> 723 or d.factura is not null or d.texto <> 'Diferencia de honorarios de su declaración de la renta'
+     or d.quien <> 'Julio Gª Colón, respuesta de QBO del 27/11 y revisión del 01/12' or d.antes->'decision'->>'cliente' <> '700' or d.antes->'decision'->>'factura' <> '1/994'
+     or exists (select 1 from public.conta_banco_decision_parte where company_id = e and clave = d.clave) then
+    raise exception 'PRUEBA R23x · 1: la decisión de los 18,22 € no es la esperada (%).', to_jsonb(d);
+  end if;
+  raise notice 'PRUEBA R23x · 1: 18,22 € → facturar 0017 al 723 (antes, la 1/994 del 700).';
   raise notice 'PRUEBA R23x · 1: 645 → facturar 00016 sin partes; 54 → facturar (%) y la 3/123 se queda; las de antes, enteras en «antes».', l;
 end $$;
 

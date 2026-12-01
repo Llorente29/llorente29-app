@@ -1,9 +1,9 @@
 {
- "_que": "R23x · El pago de una cuota devuelta, a factura nueva · contexto medido en producción en SOLO LECTURA el 01/12: conta_qbo_relacion_del_mes existe con el md5 de prosrc de la 0610 (770774f0…); no existe _conta_qbo_paga_devuelto; ninguna de las dos migraciones en el historial. La 1625 añade una función y cambia la relación (misma firma, con respaldo; prueba de staging); la 1635 cambia dos decisiones (autorizo; prueba de staging con su vuelta atrás exacta). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "R23x · El pago de una cuota devuelta, a factura nueva · contexto medido en producción en SOLO LECTURA el 01/12: conta_qbo_relacion_del_mes existe con el md5 de prosrc de la 0610 (770774f0…); no existe _conta_qbo_paga_devuelto; ninguna de las dos migraciones en el historial. La 1625 añade una función y cambia la relación (misma firma, con respaldo; prueba de staging); la 1635 cambia tres decisiones (autorizo; prueba de staging con su vuelta atrás exacta). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-01T17:40Z",
  "tanda": {
   "supabase/migrations/20261201T1625_r23x_devueltas_factura_nueva.sql": "7a1ad346af1e8e94ca9f5f1f23ddd30f",
-  "supabase/migrations/20261201T1635_r23x_decisiones_noviembre.sql": "43dbf66ee41157de2782def969e0eb00"
+  "supabase/migrations/20261201T1635_r23x_decisiones_noviembre.sql": "aa84da249d53f60794b3fd91f14fd6e4"
  },
  "contexto": {
   "tablas": [

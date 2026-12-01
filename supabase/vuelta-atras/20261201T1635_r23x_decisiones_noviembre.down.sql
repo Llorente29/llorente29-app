@@ -23,6 +23,6 @@ begin
       (r.antes->'decision') || jsonb_build_object('company_id', v_e, 'account_id', v_acc, 'clave', r.clave))).*;
     insert into public.conta_banco_decision_parte select (jsonb_populate_record(null::public.conta_banco_decision_parte,
       p || jsonb_build_object('company_id', v_e, 'account_id', v_acc, 'clave', r.clave))).*
-      from jsonb_array_elements(coalesce(r.antes->'partes', '[]'::jsonb)) p;
+      from jsonb_array_elements(case when jsonb_typeof(r.antes->'partes') = 'array' then r.antes->'partes' else '[]'::jsonb end) p;
   end loop;
 end $vuelta$;
