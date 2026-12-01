@@ -147,10 +147,21 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const { pedidas, generado } = await simular(page, Q, true)
     await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
     await expect(page.getByRole('heading', { level: 1, name: 'Facturar noviembre de 2026' })).toBeVisible({ timeout: 30_000 })
-    // Los pasos 1 a 3, en verde con su resultado; abre en el 4.
+    // R23t · Lo que quedó fuera de lo mandado lo guarda Sumied solo en Pendientes, pero nadie lo ha visto: el paso 2 no se
+    // pone en verde. Abre en el 2, en ámbar, con qué falta y su botón.
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 2 de 5')
+    await expect(page.locator('[data-prueba="paso-2"]')).toHaveAttribute('data-ambar', 'si')
+    await expect(page.locator('[data-prueba="paso-2"]')).not.toHaveAttribute('data-hecho', 'si')
+    await expect(page.locator('[data-prueba="aviso-paso-2"]')).toContainText('3 casos nuevos desde que lo revisaste.')
+    await expect(page.locator('[data-prueba="nuevo"]')).toHaveCount(3)
+    await expect(page.locator('[data-prueba="paso-1"] [data-prueba="resultado"]')).toHaveText('✓ Cobrado a clientes: 478,80 €. Listo para mandar: 2 cobros. Pendiente de decidir: 3 casos.')
+    await foto(page, `noviembre-paso2-nuevos-${ancho}`)
+    // Dejados para después a propósito: ahora sí, el paso 2 en verde, y abre en el 4.
+    await page.getByRole('button', { name: 'Dejar los 3 para después y seguir' }).click()
     await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5')
     for (const n of [1, 2, 3]) await expect(page.locator(`[data-prueba="paso-${n}"]`)).toHaveAttribute('data-hecho', 'si')
-    await expect(page.locator('[data-prueba="paso-1"] [data-prueba="resultado"]')).toHaveText('✓ Cobrado a clientes: 478,80 €. Listo para mandar: 2 cobros. Pendiente de decidir: 3 casos.')
+    await expect(page.locator('[data-prueba="paso-2"] [data-prueba="resultado"]')).toHaveText('✓ Revisado. 3 casos dejados para después, fuera de esta factura.')
+    await expect(page.locator('[data-prueba="paso-1"] [data-prueba="resultado"]')).toHaveText('✓ Cobrado a clientes: 478,80 €. Listo para mandar: 2 cobros. Pendiente de decidir: 0 casos.')
     await expect(page.locator('[data-prueba="paso-3"] [data-prueba="resultado"]')).toHaveText('✓ Mandados 2 cobros (181,50 €). El cuadre da 0,00 €.')
     await expect(page.locator('[data-prueba="paso-5"]')).toHaveAttribute('data-falta', 'si')
     await expect(page.locator('[data-prueba="cifra-cegid"]')).toHaveText('181,50 € · 2 facturas')
@@ -191,9 +202,11 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(page.locator('[data-prueba="paso-5"] [data-prueba="resultado"]')).toHaveText('✓ 2 facturas emitidas y comprobadas.')
     await foto(page, `noviembre-fin-${ancho}`)
     // Nada se ha mandado a Cegid: solo se ha leído. El visto bueno se ha guardado, con su total y sus facturas.
-    expect(pedidas.filter((p) => !['banco_leer', 'visto_bueno_dar', 'dejar'].includes(String(p.accion)))).toEqual([])
+    expect(pedidas.filter((p) => !['banco_leer', 'visto_bueno_dar', 'dejar', 'deshacer_pendiente'].includes(String(p.accion)))).toEqual([])
     // R21e · Lo que quedó fuera de lo mandado se guarda en Pendientes, una vez, para que salga el primero el mes siguiente.
-    expect(pedidas.filter((p) => p.accion === 'dejar').map((p) => p.p_mes)).toEqual([`${MES}-01`, `${MES}-01`, `${MES}-01`])
+    // R23t · Y al dejarlo a propósito, se quita lo guardado por Sumied y se deja con el motivo de quien lo deja.
+    expect(pedidas.filter((p) => p.accion === 'dejar').map((p) => p.p_mes)).toEqual(Array(6).fill(`${MES}-01`))
+    expect(pedidas.filter((p) => p.accion === 'deshacer_pendiente')).toHaveLength(3)
     expect(pedidas.find((p) => p.accion === 'visto_bueno_dar')).toMatchObject({ p_serie: '1', p_total: '181.50', p_facturas: 2, p_mes: `${MES}-01` })
     expect(errores).toEqual([])
   })
@@ -215,6 +228,17 @@ test('«Facturar el mes» sin mandar: las tarjetas del paso 2, dejar para despu�
   await expect(casos.filter({ hasText: 'Cliente sin unir a Cegid' }).locator('[data-prueba="propuesta"]')).toContainText('unirlo al cliente 105 de Cegid')
   await expect(casos.filter({ hasText: 'No se sabe quién paga' }).locator('[data-prueba="falta"]')).toContainText('El banco no dice quién lo manda.')
   await expect(casos.filter({ hasText: 'Cliente sin datos' })).toContainText('su ficha no tiene NIF')
+  // R23t · «Buscar el cliente»: el concepto se elige de los de la empresa, con un buscador.
+  const sinQuien = casos.filter({ hasText: 'No se sabe quién paga' })
+  await sinQuien.getByRole('button', { name: 'Buscar el cliente' }).click()
+  await expect(sinQuien.getByRole('combobox', { name: 'Concepto', exact: true })).toBeVisible()
+  await expect(sinQuien.getByRole('textbox', { name: 'Cliente (código)' })).toBeVisible()
+  await sinQuien.getByRole('searchbox', { name: 'Buscar concepto' }).fill('gestoria')
+  await expect(sinQuien.getByRole('combobox', { name: 'Concepto', exact: true }).locator('option')).toHaveText(['Concepto… (1)', '00001 · GESTORÍA MENSUAL'])
+  await foto(page, 'mes-otro-concepto-1366')
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await foto(page, 'mes-otro-concepto-1920')
+  await page.setViewportSize({ width: 1366, height: 768 })
   await expect(page.locator('[data-prueba="paso-3"]')).toHaveAttribute('data-falta', 'si')
   await foto(page, 'mes-paso2-1366')
   await page.getByRole('button', { name: 'Dejar los 3 para después y seguir' }).click()

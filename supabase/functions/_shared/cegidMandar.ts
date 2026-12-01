@@ -21,6 +21,8 @@
 export const COBRADO_GC = ['confirmed', 'paid_out'] as const
 
 const FAMILIAS: [RegExp, string][] = [
+  // R23t (Julio, 01/12): los precontratos los factura QBO siempre con el 0011 (las 7 líneas de 2026 de conta_cegid_factura).
+  [/PRE ?CONTRAT/, 'PRECONTRATO LABORAL'],
   [/GESTI[OÓ]N LABORAL|N[OÓ]MINA/, 'GESTION LABORAL'],
   [/CONTA ?SIMPLE/, 'CONTASIMPLE SOFTWARE'],
   [/VIGILANCIA/, 'VIGILANCIA DE NOTIFICACIONES'],
@@ -52,6 +54,8 @@ export const CONCEPTOS_APROBADOS: Readonly<Record<string, ConceptoCegidAprobado>
   'CONTASIMPLE SOFTWARE': { codigo: '0016', serie: '3', nombre: 'Contasimple' },
   'VIGILANCIA DE NOTIFICACIONES': { codigo: '0021', serie: '1', nombre: 'Vigilancia de notificaciones' },
   'OFICINA VIRTUAL MENSUAL': { codigo: '0034', serie: '1', nombre: 'Oficina virtual' },
+  // R23t (01/12): «TRAMITE PRECONTRATO LABORAL» en las facturas de QBO; en su ficha, «TRAMITE CONTRATO LABORAL».
+  'PRECONTRATO LABORAL': { codigo: '0011', serie: '1', nombre: 'Trámite de precontrato laboral' },
 }
 export const conceptoAprobado = (nombreGc: string | null | undefined): ConceptoCegidAprobado | null => CONCEPTOS_APROBADOS[familia(nombreGc)] ?? null
 
@@ -63,6 +67,8 @@ export const conceptoAprobado = (nombreGc: string | null | undefined): ConceptoC
 export const CONCEPTOS_CEGID: Readonly<Record<string, ConceptoCegidAprobado>> = {
   '00001': GESTORIA,
   '0008': { codigo: '0008', serie: '1', nombre: 'Gestión laboral' },
+  // R23t · El precontrato laboral (no es el 00011, «SERVICIOS CONTABLES MES DE NOVIEMBRE»: son conceptos distintos).
+  '0011': { codigo: '0011', serie: '1', nombre: 'Trámite de precontrato laboral' },
   '0016': { codigo: '0016', serie: '3', nombre: 'Contasimple' },
   '0017': { codigo: '0017', serie: '1', nombre: 'Renta' },
   '00016': { codigo: '00016', serie: '1', nombre: 'Fiscalización' },
@@ -82,11 +88,12 @@ export const conceptoDeCodigo = (codigo: string | null | undefined): ConceptoCeg
   return CONCEPTOS_CEGID[c] ?? (/^[0-9A-Z]{1,5}$/.test(c) ? { codigo: c, serie: '1', nombre: `Concepto ${c}` } : null)
 }
 /**
- * Respuesta 4 · La propuesta para lo que no tiene concepto, por palabras de su texto (Julio la confirma): laboral →
- * 0008, renta → 0017, fiscalización → 00016, ayuda → 00007, lo demás → 0039.
+ * Respuesta 4 · La propuesta para lo que no tiene concepto, por palabras de su texto (Julio la confirma): precontrato →
+ * 0011 (R23t), laboral → 0008, renta → 0017, fiscalización → 00016, ayuda → 00007, lo demás → 0039.
  */
 export function proponerConcepto(texto: string | null | undefined): ConceptoCegidAprobado {
   const t = String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  if (/PRE ?CONTRAT/.test(t)) return CONCEPTOS_CEGID['0011']
   if (/LABORAL/.test(t)) return CONCEPTOS_CEGID['0008']
   if (/\bRENTA\b/.test(t)) return CONCEPTOS_CEGID['0017']
   if (/FISCALIZACION/.test(t)) return CONCEPTOS_CEGID['00016']

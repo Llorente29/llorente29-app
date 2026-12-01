@@ -34,6 +34,8 @@ export interface CasoConBotones extends CasoEntrada { acciones: Accion[] }
 
 const dia = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`
 const VIA: Record<string, string> = { transferencia: 'por transferencia', traspaso: 'por traspaso', bizum: 'por Bizum', cajero: 'en el cajero', tarjeta: 'con tarjeta', otra: '' }
+/** R23t · Lo que dice la tarjeta de un pago con tarjeta que el banco aún no ha abonado. */
+export const ESPERANDO_AL_BANCO = 'Esperando a que el banco abone este pago con tarjeta. Cuando entre, se decide aquí.'
 const DEJAR = (motivo: string): Accion => ({ id: 'dejar', texto: 'Dejar para después', principal: false, efecto: { que: 'dejar', motivo } })
 /** R23m · Un cobro del banco o con tarjeta que es dinero adelantado para un trámite: va a la 555, no a una factura. */
 const SUPLIDO = (clave: string, titular: string | null): Accion => ({ id: 'suplido', texto: 'Es un suplido recibido', principal: false, efecto: { que: 'suplido_recibido', clave, titular } })
@@ -240,6 +242,14 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
     const como = VIA[c.via] ?? ''
     const quien = quienEs(c.codigo, nombresCegid)
     const texto = conceptoDelBanco(c.texto, c.via)
+    // R23t (Julio, 01/12) · Un pago con tarjeta que el banco aún no ha abonado todavía no es cobrado: no se decide nada (ni
+    // «Es un suplido recibido»), no tiene botones y no cuenta como algo por resolver. Cuando entre el abono, se decide aquí.
+    if (c.tipo === 'tarjeta' && !c.movementId) {
+      casos.push({ clave: c.clave, tipo: c.codigo == null ? 'no_se_sabe_quien' : 'paga_sin_recibo', cliente: quien, importeCent: t, fecha: c.fecha,
+        frase: `${quien ?? 'Alguien'} pagó ${euros(t)} con tarjeta el ${dia(c.fecha)}.`, propuesta: null,
+        falta: ESPERANDO_AL_BANCO, decidido: false, esperando: true, acciones: [] })
+      continue
+    }
     if (p.estado !== 'para_julio') {
       // R21g · Con tarjeta, el porqué técnico (cómo se intentó casar con la negociación) no se enseña: se dice en palabras.
       const tarjeta = c.via === 'tarjeta'
@@ -319,8 +329,56 @@ function casoNoSale(mes: string, n: NoSale, fecha: string): CasoConBotones {
   return base
 }
 
-/** Los conceptos de Cegid para «Otro concepto» (los aprobados). */
+/** Los conceptos de la tabla fija, para cuando aún no se ha leído nada (sin datos, solo éstos). */
 export const CONCEPTOS = Object.values(CONCEPTOS_CEGID).filter((c, i, xs) => xs.findIndex((y) => y.codigo === c.codigo) === i).sort((a, b) => a.codigo.localeCompare(b.codigo))
+
+/** R23t · Un concepto para «Otro concepto»: su código tal cual, su nombre, la serie en que va y cuántas veces se usó en el año. */
+export interface ConceptoParaElegir { codigo: string; nombre: string; serie: string; usos: number }
+
+/**
+ * R23t (01/12) · Los conceptos de «Otro concepto» salen de los datos, no de una tabla fija: todos los leídos de la ficha de
+ * conceptos (conta_cegid_concepto), los más usados en las facturas del año primero (las líneas de conta_cegid_factura) y,
+ * a igualdad, por código. Los códigos de 4 y 5 cifras son conceptos distintos (0011 «TRAMITE CONTRATO LABORAL» y 00011
+ * «SERVICIOS CONTABLES MES DE NOVIEMBRE»): salen los dos, cada uno con su nombre, sin juntarlos. La serie: la de la tabla
+ * aprobada si está; si no, la 3 cuando la mayoría de sus líneas del año son de la serie 3 (Contasimple) y la 1 en lo demás
+ * (como la deduce conceptoDeCodigo al mandar). Un concepto usado en las facturas que no está en la ficha sale igual, con el
+ * título de su última línea.
+ */
+export function conceptosParaElegir(
+  conceptos: readonly { codigo: string; descripcion: string | null }[],
+  facturas: readonly { serie: string; lineas?: readonly Record<string, unknown>[] | null }[],
+): ConceptoParaElegir[] {
+  const usos = new Map<string, { n: number; serie3: number; titulo: string | null }>()
+  for (const f of facturas) {
+    for (const l of f.lineas ?? []) {
+      const k = String(l.codigoConcepto ?? '').trim()
+      if (!k) continue
+      const u = usos.get(k) ?? { n: 0, serie3: 0, titulo: null }
+      u.n += 1
+      if (String(f.serie).trim() === '3') u.serie3 += 1
+      const t = String(l.tituloConcepto ?? '').trim()
+      if (t) u.titulo = t
+      usos.set(k, u)
+    }
+  }
+  const r = new Map<string, ConceptoParaElegir>()
+  const serieDe = (k: string) => CONCEPTOS_CEGID[k]?.serie ?? ((usos.get(k)?.serie3 ?? 0) * 2 > (usos.get(k)?.n ?? 0) ? '3' : '1')
+  for (const c of conceptos) {
+    const k = c.codigo.trim()
+    if (!k || r.has(k)) continue
+    r.set(k, { codigo: k, nombre: (c.descripcion ?? '').trim() || CONCEPTOS_CEGID[k]?.nombre || `Concepto ${k}`, serie: serieDe(k), usos: usos.get(k)?.n ?? 0 })
+  }
+  for (const [k, u] of usos) if (!r.has(k) && /^[0-9A-Z]{1,5}$/.test(k)) r.set(k, { codigo: k, nombre: CONCEPTOS_CEGID[k]?.nombre ?? u.titulo ?? `Concepto ${k}`, serie: serieDe(k), usos: u.n })
+  return [...r.values()].sort((a, b) => b.usos - a.usos || a.codigo.localeCompare(b.codigo))
+}
+
+/** R23t · El buscador de «Otro concepto»: por código o por palabras del nombre, sin tildes ni mayúsculas. */
+export function buscarConceptos<T extends { codigo: string; nombre: string }>(lista: readonly T[], q: string): T[] {
+  const llano = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const palabras = llano(q).split(/\s+/).filter(Boolean)
+  if (!palabras.length) return [...lista]
+  return lista.filter((c) => { const t = llano(`${c.codigo} ${c.nombre}`); return palabras.every((p) => t.includes(p)) })
+}
 
 /** Los meses del selector: desde noviembre de 2026 (el primero que factura Sumied) hasta el siguiente al de hoy. */
 export function mesesDelSelector(hoy: string): { valor: string; texto: string }[] {
@@ -333,5 +391,48 @@ export function mesesDelSelector(hoy: string): { valor: string; texto: string }[
     r.push({ valor: v, texto: mesLargo(v).replace(' de ', ' ') })
     m += 1; if (m === 13) { m = 1; a += 1 }
   }
+  return r
+}
+
+// ── R23t · Con «Facturar con Sumied» encendido, la pantalla no dice «Cegid» ────────────────────────────────────────────
+
+/**
+ * R23t (01/12) · Con «Facturar con Sumied», los conceptos y los clientes son los de QBO: que vengan de Cegid no le importa a
+ * quien factura. Las frases de los casos (de aquí, de facturarMes y las que devuelve la base al pulsar) se dicen sin
+ * «Cegid», frase a frase y en este orden (las largas primero). Lo que no está en la lista se deja como está: la prueba
+ * (armar.test.ts) pasa cada frase que puede salir y comprueba que no queda ningún «Cegid».
+ */
+const SIN_CEGID: [RegExp, string][] = [
+  [/Cliente sin unir a Cegid/g, 'Cliente sin código'],
+  [/A la ficha de Cegid le falta un dato/g, 'A la ficha del cliente le falta un dato'],
+  [/que no está unido a ningún cliente de Cegid/g, 'que no tiene código de cliente'],
+  [/sin unir a ningún cliente de Cegid/g, 'sin código de cliente'],
+  [/Busca su cliente de Cegid/g, 'Busca su código de cliente'],
+  [/unirlo al cliente (\d+) de Cegid/g, 'unirlo al cliente $1'],
+  [/tiene en Cegid un NIF que no es válido/g, 'tiene en su ficha un NIF que no es válido'],
+  [/no tiene NIF en su ficha de Cegid/g, 'no tiene NIF en su ficha'],
+  [/Sumied solo ve el NIF de la ficha de Cegid: la provincia, el periodo y la forma de pago no los ve\./g, 'Corrígelo en su ficha y pulsa «Ya lo he puesto en su ficha».'],
+  [/sin NIF válido en Cegid/g, 'sin NIF válido en su ficha'],
+  [/Ya lo he puesto en Cegid/g, 'Ya lo he puesto en su ficha'],
+  [/Quedó fuera de lo mandado a Cegid/g, 'Quedó fuera de las facturas del mes'],
+  [/quedó fuera de lo mandado a Cegid/g, 'quedó fuera de las facturas del mes'],
+  [/lo mandado a Cegid no es lo cobrado por GoCardless/g, 'lo que está en su factura no es lo cobrado por GoCardless'],
+  [/(con )?el concepto (\w+) (.+?) de Cegid/g, '$1el concepto $2 $3'],
+  [/(concepto|cliente) (\d+|[0-9A-Z]{1,5}) de Cegid/g, '$1 $2'],
+  [/sin concepto de Cegid/g, 'sin concepto'],
+  [/concepto de Cegid/g, 'concepto'],
+  [/cliente de Cegid/g, 'cliente'],
+  [/clientes de Cegid/g, 'clientes'],
+  [/la ficha de Cegid/g, 'la ficha del cliente'],
+  [/las fichas de Cegid/g, 'las fichas de los clientes'],
+  [/Leído GoCardless y Cegid/g, 'Leído GoCardless y las fichas de los clientes'],
+  [/ de Cegid\b/g, ''],
+]
+export function enPalabrasDeQbo(t: string): string
+export function enPalabrasDeQbo(t: string | null): string | null
+export function enPalabrasDeQbo(t: string | null): string | null {
+  if (t == null) return t
+  let r = t
+  for (const [re, w] of SIN_CEGID) r = r.replace(re, w)
   return r
 }
