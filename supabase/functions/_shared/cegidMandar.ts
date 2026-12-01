@@ -138,10 +138,12 @@ export interface TablaConceptos {
   /** Si la empresa factura con retención del IRPF (persona física). */
   retiene: boolean
   /**
-   * A02 · Si sus facturas nombran las líneas como en su propio Cegid (r22/lineasCegid.ts): su concepto de laboral y el orden
-   * de sus conceptos. Sin esto, como QBO (r22/lineas.ts).
+   * A02 · Julio (01/12, 21:42): sus facturas son IGUALES que las de QBO (mismas líneas y mismo diseño, r22/lineas.ts): de
+   * cada concepto suyo, el de QBO que hace lo mismo, para nombrar la línea («Gestoría mensual · octubre 2026», la laboral
+   * en su grupo y un trabajador por línea, «Contasimple · octubre 2026»…). Su concepto, su serie y su retención no cambian:
+   * solo el nombre. Lo que no está aquí se nombra como en QBO un concepto fuera de la tabla (su título, sin mes).
    */
-  comoSuCegid?: { laboral: string; orden: readonly string[] }
+  comoQbo?: Readonly<Record<string, string>>
 }
 
 export const TABLA_QBO: TablaConceptos = { aprobados: CONCEPTOS_APROBADOS, cegid: CONCEPTOS_CEGID, proponer: proponerQbo, retiene: false }
@@ -167,8 +169,9 @@ export const TABLA_AUTONOMA: TablaConceptos = {
   proponer: (t) => (/CONTA ?SIMPLE/.test(t) ? A_CONTASIMPLE : /VIGILANCIA/.test(t) ? A_VIGILANCIA : /RECARGO|DEVUELT/.test(t) ? A_RECARGO
     : /\bRENTA\b|\bIRPF\b|FISCALIZACION/.test(t) ? A_RENTA : /LABORAL|NOMINA/.test(t) ? A_LABORAL : null),
   retiene: true,
-  // A02 (Julio, 01/12) · Sus facturas, como en su Cegid: la asesoría primero, luego la laboral y lo demás.
-  comoSuCegid: { laboral: '0002', orden: ['00026', '0032', '0002', '0023', '0013', '0017', '0012'] },
+  // A02 (Julio, 01/12, 21:42) · Sus líneas, con los nombres de QBO: la asesoría (00026, y la de empresa, 0032) es la gestoría
+  // mensual (00001), la laboral (0002) la de QBO (0008), la vigilancia (0023) la 0021 y Contasimple (0012) la 0016.
+  comoQbo: { '00026': '00001', '0032': '00001', '0002': '0008', '0023': '0021', '0012': '0016' },
 }
 /** A01 · La tabla de conceptos de una empresa: la suya si la tiene; si no, la de QBO. */
 export const tablaDeEmpresa = (companyId: string | null | undefined): TablaConceptos => (companyId === EMPRESA_AUTONOMA ? TABLA_AUTONOMA : TABLA_QBO)
