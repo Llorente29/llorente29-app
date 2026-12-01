@@ -1,0 +1,29 @@
+[
+ {
+  "id": "908-1",
+  "pr": 908,
+  "fecha": "2026-12-01T07:46:55Z",
+  "producto": "sumied",
+  "apartado": "Facturas de QBO",
+  "frase": "la línea de Contasimple que un cliente pagó por el banco ya sale en su factura de Contasimple. En noviembre, la del cliente 54 (24,20 €), que se quedaba sin factura.",
+  "ruta": null
+ },
+ {
+  "id": "908-2",
+  "pr": 908,
+  "fecha": "2026-12-01T07:46:55Z",
+  "producto": "sumied",
+  "apartado": "Revisar las facturas",
+  "frase": "se revisan las 212 del mes, con Contasimple y las simplificadas, cada una con su «Está bien». La simplificada lleva su nota interna, que no sale en la factura.",
+  "ruta": null
+ },
+ {
+  "id": "908-3",
+  "pr": 908,
+  "fecha": "2026-12-01T07:46:55Z",
+  "producto": "sumied",
+  "apartado": "Revisada al decidir",
+  "frase": "solo cuenta lo que decide una persona, nunca la sincronización de GoCardless. El PDF y el Excel para QBO llevan las 212 facturas, y no se emite si falta alguna por revisar.",
+  "ruta": null
+ }
+]
