@@ -25,12 +25,15 @@ export interface RevisionGuardada {
   frase: string | null
   quien: string | null
   at: string
+  /** R23r · «Revisada al decidir: …» si la escribió una decisión de una persona (2340), y cuándo se decidió. */
+  porDecision?: string | null
+  decisionAt?: string | null
 }
 
 /** Lo que se ve de cada factura: sin revisar, bien, con error, o revisada con otro total (vuelve a estar sin revisar). */
 export type EstadoFactura =
   | { que: 'sin_revisar' }
-  | { que: 'bien'; quien: string | null; at: string }
+  | { que: 'bien'; quien: string | null; at: string; porDecision?: string | null }
   | { que: 'error'; frase: string; quien: string | null; at: string }
   | { que: 'cambiada'; antesCent: number; porSuplido?: boolean; porCorreccion?: boolean }
 
@@ -41,7 +44,8 @@ export function estadoDe(f: Borrador, revisiones: ReadonlyMap<number, RevisionGu
   if (r.totalCent !== mandado) return { que: 'cambiada', antesCent: r.totalCent }
   if (f.suplidosAt && Date.parse(f.suplidosAt) > Date.parse(r.at)) return { que: 'cambiada', antesCent: r.totalCent, porSuplido: true }
   if (f.correccionesAt && Date.parse(f.correccionesAt) > Date.parse(r.at)) return { que: 'cambiada', antesCent: r.totalCent, porCorreccion: true }
-  return r.estado === 'bien' ? { que: 'bien', quien: r.quien, at: r.at } : { que: 'error', frase: r.frase ?? '', quien: r.quien, at: r.at }
+  // R23r · Una revisada al decidir dice cuándo se decidió (no cuándo se apuntó) y qué se decidió.
+  return r.estado === 'bien' ? { que: 'bien', quien: r.quien, at: r.porDecision && r.decisionAt ? r.decisionAt : r.at, ...(r.porDecision ? { porDecision: r.porDecision } : {}) } : { que: 'error', frase: r.frase ?? '', quien: r.quien, at: r.at }
 }
 
 export interface Avance {
@@ -71,4 +75,42 @@ export function avance(fs: readonly Borrador[], revisiones: ReadonlyMap<number, 
 export function fraseAvance(a: Avance): string {
   const n = (x: number) => x.toLocaleString('es-ES')
   return `Revisadas ${n(a.revisadas)} de ${n(a.total)}${a.corregidas ? ` · ${n(a.corregidas)} ${a.corregidas === 1 ? 'corregida' : 'corregidas'}` : ''}${a.conError ? ` · ${n(a.conError)} con error` : ''}`
+}
+
+// R23r (30/11, Julio: «si se han revisado, ¿cuántas veces hay que revisar de nuevo?») · Lo que falta por revisar es lo
+// único pendiente. Una factura con «Está bien» sobre su importe actual no vuelve a pedir que se mire: sus avisos dejan de
+// contar en la píldora «Con avisos», en los filtros y en la lista de avisos (en su panel se ven en gris, como ya vistos).
+// Una marcada con «Hay un error» (de antes del R22f) cuenta como revisada, como en el avance: sale en Pendientes.
+
+/** Si la factura falta por revisar: sin «Está bien» o revisada con otro importe («Ha cambiado»). */
+export function faltaPorRevisar(f: Borrador, revisiones: ReadonlyMap<number, RevisionGuardada>): boolean {
+  const e = estadoDe(f, revisiones).que
+  return e === 'sin_revisar' || e === 'cambiada'
+}
+
+/** Las facturas que faltan por revisar, en su orden: «Sin revisar (N)». Son las que no cuenta «Revisadas X de N». */
+export const sinRevisar = (fs: readonly Borrador[], revisiones: ReadonlyMap<number, RevisionGuardada>): Borrador[] => fs.filter((f) => faltaPorRevisar(f, revisiones))
+
+/** Las facturas que faltan por revisar y tienen avisos: «Con avisos (N)». Las ya revisadas no cuentan. */
+export const conAvisosSinRevisar = (fs: readonly Borrador[], revisiones: ReadonlyMap<number, RevisionGuardada>): Borrador[] =>
+  fs.filter((f) => f.avisos.length > 0 && faltaPorRevisar(f, revisiones))
+
+export type FiltroFacturas = 'todas' | 'sin_revisar' | 'con_avisos'
+
+/** Las facturas que se ven con el filtro y el buscador (nombre, código o NIF). */
+export function filtrarFacturas(fs: readonly Borrador[], revisiones: ReadonlyMap<number, RevisionGuardada>, filtro: FiltroFacturas, busqueda: string): Borrador[] {
+  const q = sinTildes(busqueda.trim())
+  return fs.filter((f) => (filtro === 'todas' || (faltaPorRevisar(f, revisiones) && (filtro === 'sin_revisar' || f.avisos.length > 0)))
+    && (!q || sinTildes(f.cliente.nombre).includes(q) || String(f.cliente.codigo).includes(q) || sinTildes(f.cliente.nif ?? '').includes(q)))
+}
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/**
+ * Después de «Está bien» en la factura `desde` (su clave): la siguiente que falta por revisar detrás de ella y, si no
+ * queda ninguna detrás, la primera de delante. null si no queda ninguna (sin contar `desde`).
+ */
+export function siguienteSinRevisar(fs: readonly Borrador[], revisiones: ReadonlyMap<number, RevisionGuardada>, desde: string): string | null {
+  const i = fs.findIndex((f) => f.clave === desde)
+  const orden = [...fs.slice(i + 1), ...fs.slice(0, Math.max(0, i))]
+  return orden.find((f) => f.clave !== desde && faltaPorRevisar(f, revisiones))?.clave ?? null
 }

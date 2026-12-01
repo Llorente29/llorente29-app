@@ -6,9 +6,9 @@
 //   · Cada factura de la revisión con líneas sale como una factura de Sumied: su cliente (el código de Cegid), sus cobros
 //     (las líneas mandadas que se facturan) y sus líneas, las mismas filas que ve QBO en el PDF (cada servicio con su mes;
 //     la gestión laboral, un trabajador por línea), con su base y su IVA al 21 %.
-//   · El IVA de cada línea es el 21 % de su base, redondeado; la diferencia de céntimos con lo cobrado (cada cobro lleva su
-//     IVA ya redondeado) se reparte de céntimo en céntimo, empezando por la línea más grande. Así la factura da
-//     exactamente lo cobrado. Si para eso una línea tuviera que moverse más de un céntimo, no se emite y se dice.
+//   · R23r (30/11, decisión de Julio) · El IVA de cada línea es el de la revisión (Borrador.ivaFilas, r22/iva.ts): su
+//     base por el tipo, redondeada en cada línea; la cuota de la factura y la 477 del asiento son su suma. Ya no se reparte
+//     ningún céntimo: con ese cálculo la factura da lo cobrado, y si no lo diera la revisión no la enseña.
 //   · R23d · Los SUPLIDOS (lo que QBO paga por el cliente: notaría, registro…) van en la factura, en su línea «Suplidos»,
 //     sin IVA y fuera de la base, como en la revisión (R22e): base + IVA + suplidos = lo cobrado, al céntimo. En el asiento,
 //     cada uno al haber de la 521 del cliente (cuentaDeSuplido: la única, la que cuadra con su saldo, la que se elija en
@@ -25,7 +25,6 @@ export interface FacturaAEmitir { cliente: number; cobros: string[]; lineas: Lin
 export interface FacturaFuera { cliente: number; nombre: string; total_cent: number; porque: string }
 export interface LoteAEmitir { facturas: FacturaAEmitir[]; fuera: FacturaFuera[]; totalCent: number }
 
-const IVA = 0.21
 const conMes = (nombre: string, mes: string | null) => (mes ? `${nombre} · ${mes}` : nombre)
 
 /** Las líneas de una factura, como sus filas en el PDF de QBO, con su base (sin IVA todavía). */
@@ -37,20 +36,6 @@ function lineasDe(f: Borrador): { concepto: string; base_cent: number }[] {
     else for (const t of x.trabajadores) ls.push({ concepto: `${conMes(x.nombre, x.mes)} · ${t.nombre}`, base_cent: t.importeCent })
   }
   return ls
-}
-
-/** El IVA de cada línea, de modo que la suma dé exactamente `ivaCent`; null si una línea tendría que moverse más de 1 céntimo. */
-export function repartirIva(bases: readonly number[], ivaCent: number): number[] | null {
-  const iva = bases.map((b) => Math.round(b * IVA))
-  let resto = ivaCent - iva.reduce((s, x) => s + x, 0)
-  if (Math.abs(resto) > bases.length) return null
-  const orden = bases.map((b, i) => ({ b, i })).sort((x, y) => y.b - x.b || x.i - y.i).map((x) => x.i)
-  for (const i of orden) {
-    if (resto === 0) break
-    const paso = resto > 0 ? 1 : -1
-    iva[i] += paso; resto -= paso
-  }
-  return resto === 0 ? iva : null
 }
 
 /** Lo que se emite de una serie: las facturas de la revisión con líneas, y lo que queda fuera con su porqué. */
@@ -65,8 +50,11 @@ export function loteAEmitir(facturas: readonly Borrador[]): LoteAEmitir {
     if (base !== f.baseCent) { fuera(`Sus líneas suman ${euros(base)} de base y la factura ${euros(f.baseCent)}: míralo en la revisión.`); continue }
     const suplidos = f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent }))
     const supCent = suplidos.reduce((t, x) => t + x.cent, 0)
-    const iva = repartirIva(ls.map((l) => l.base_cent), f.totalCent - f.baseCent - supCent)
-    if (!iva) { fuera('El IVA de sus líneas no da lo cobrado ni moviendo un céntimo por línea: míralo en la revisión.'); continue }
+    // R23r · La cuota de cada línea es la de la revisión (iva.ts, línea a línea): la misma que sale en el PDF.
+    const iva = f.ivaFilas
+    if (iva.length !== ls.length || base + iva.reduce((t, x) => t + x, 0) + supCent !== f.totalCent) {
+      fuera('El IVA de sus líneas no da lo cobrado: míralo en la revisión.'); continue
+    }
     lote.facturas.push({ cliente: f.cliente.codigo, nombre: f.cliente.nombre, cobros: f.lineas.map((l) => l.gcCobroId),
       lineas: ls.map((l, i) => ({ ...l, iva_cent: iva[i] })), suplidos, total_cent: f.totalCent })
     lote.totalCent += f.totalCent

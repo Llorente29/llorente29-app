@@ -6,7 +6,8 @@
 //
 // Cómo sale cada cifra (medido el 28/11 en las 187 facturas de la serie 1 de QBO de noviembre: cuadran las 187):
 //   · la base de la factura es la suma de las bases mandadas;
-//   · el IVA, por tipo y sobre la suma de las bases de ese tipo (como lo pone una factura), redondeado al céntimo;
+//   · R23r (30/11, decisión de Julio) · el IVA, LÍNEA A LÍNEA (iva.ts): cada línea de la factura redondeada, y la cuota
+//     de cada tipo es la suma de las de sus líneas (antes, sobre la suma de las bases: Vemporti salía un céntimo corta);
 //   · sin retención: lo mandado no la lleva (cuerpoIncidencia, «llevaRetencion: false»);
 //   · el total, base + IVA, tiene que ser al céntimo la suma de los totales mandados. Si no, esa factura NO se pinta y
 //     se dice por qué (la misma regla que el modelo: comprobarFacturaSumied).
@@ -32,6 +33,7 @@
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { correccionesPorFactura, type CorreccionDeLinea, type CorreccionGuardada, type CorreccionServicio, type NoSeFactura } from './correcciones'
 import { CONCEPTO_LABORAL, conceptoDe, filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas'
+import { ivaDeLinea as cuotaDeLinea, resumenPorTipo } from './iva'
 import { puedeLlevarSuplidos, repartirConSuplidos, type SuplidoDeLinea, type SuplidoGuardado } from './suplidos'
 
 const IVA_GENERAL = 21
@@ -61,7 +63,7 @@ export interface ClienteCegid { codigo: number; nombre: string | null; nif: stri
 export interface ConceptoCegid { codigo: string; descripcion: string | null; porIva: number | null; conRetencion: boolean | null }
 export interface FacturaAnterior { serie: string; cliente: number | null; /** AAAAMMDD, como la da Cegid. */ fecha: number | null; total: number | null }
 
-export type TipoAviso = 'iva' | 'importe' | 'sin_anteriores' | AvisoDeLinea | 'suplidos' | 'suplido_no_cuadra' | 'correccion_no_cuadra'
+export type TipoAviso = 'iva' | 'importe' | 'sin_anteriores' | AvisoDeLinea | 'suplidos' | 'suplido_no_cuadra'
 export const TITULO_AVISO: Record<TipoAviso, string> = {
   iva: 'IVA distinto del 21 % o con retención',
   importe: 'Importe distinto al de los meses anteriores',
@@ -72,7 +74,6 @@ export const TITULO_AVISO: Record<TipoAviso, string> = {
   iguales: 'Dos líneas iguales',
   suplidos: 'Puede llevar suplidos',
   suplido_no_cuadra: 'El suplido no cuadra',
-  correccion_no_cuadra: 'La corrección no cuadra',
 }
 
 export interface Aviso {
@@ -123,7 +124,10 @@ export interface Borrador {
   serie: string
   cliente: { codigo: number; nombre: string; nif: string | null; conNombre: boolean }
   lineas: LineaBorrador[]
+  /** R23r · El resumen por tipo: la base y la cuota, suma de las cuotas de cada línea (iva.ts). */
   porTipo: { tipo: number; baseCent: number; ivaCent: number }[]
+  /** R23r · La cuota de cada línea de la factura, en el orden de sus filas (la laboral, un trabajador por línea): la que se emite. */
+  ivaFilas: number[]
   baseCent: number
   ivaCent: number
   retencion: null
@@ -181,7 +185,7 @@ export function tresMesesAntes(mes: string): string[] {
 
 /** El IVA de una línea: el 21 % si da su total; si no, el de su concepto si lo da; si no, null (no cuadra). */
 function ivaDeLinea(baseCent: number, totalCent: number, porIva: number | null): number | null {
-  for (const p of [IVA_GENERAL, ...(porIva != null && porIva !== IVA_GENERAL ? [porIva] : [])]) if (baseCent + Math.round((baseCent * p) / 100) === totalCent) return p
+  for (const p of [IVA_GENERAL, ...(porIva != null && porIva !== IVA_GENERAL ? [porIva] : [])]) if (baseCent + cuotaDeLinea(baseCent, p) === totalCent) return p
   return null
 }
 
@@ -256,16 +260,11 @@ export function armarRevision(e: EntradaRevision): Revision {
     totalCent += mandadoCent
     const no = (porque: string) => noCuadran.push({ clave, serie: e.serie, cliente: codigo, nombre: c?.nombre ?? null, mandadoCent, porque })
 
-    // R22f · Lo que no se factura sale de la factura. Si sin ello la factura no sale al céntimo con el IVA, no se aplica
-    // y va a «Para mirar».
+    // R22f · Lo que no se factura sale de la factura. R23r · Con el IVA línea a línea (iva.ts), quitar una línea no
+    // descuadra las demás: cada una da su total con su IVA.
     const corrDe = corr.vivas.get(clave) ?? new Map<string, CorreccionDeLinea>()
-    const avisosCorreccion: { clave: string; texto: string }[] = []
-    let ls = todas.filter((l) => !corrDe.get(l.gcCobroId)?.noSeFactura)
-    let fueraDe = todas.filter((l) => corrDe.get(l.gcCobroId)?.noSeFactura)
-    if (fueraDe.length && ls.length && !cuadraSinIva(ls, conceptos)) {
-      for (const l of fueraDe) avisosCorreccion.push({ clave: l.gcCobroId, texto: 'Sin esta línea, la factura no sale al céntimo con el IVA: no se aplica «No se factura». Deshazlo.' })
-      ls = todas; fueraDe = []
-    }
+    const ls = todas.filter((l) => !corrDe.get(l.gcCobroId)?.noSeFactura)
+    const fueraDe = todas.filter((l) => corrDe.get(l.gcCobroId)?.noSeFactura)
     const fuera: LineaFuera[] = fueraDe.map((l) => ({ gcCobroId: l.gcCobroId, texto: l.texto ?? '', concepto: { codigo: (l.concepto ?? '').trim(), nombre: conceptos.get((l.concepto ?? '').trim())?.descripcion ?? null },
       totalCent: cent(l.total), origen: l.origen, laboral: (l.concepto ?? '').trim() === CONCEPTO_LABORAL, noSeFactura: corrDe.get(l.gcCobroId)!.noSeFactura! }))
     const facturableCent = ls.reduce((t, l) => t + cent(l.total), 0)
@@ -284,16 +283,8 @@ export function armarRevision(e: EntradaRevision): Revision {
     }
     if (mal) { no(mal); continue }
 
-    const tipos = new Map<number, number>()
-    for (const l of lineas) tipos.set(l.ivaPct, (tipos.get(l.ivaPct) ?? 0) + l.baseCent)
-    let porTipo = [...tipos].sort((a, b) => b[0] - a[0]).map(([tipo, baseCent]) => ({ tipo, baseCent, ivaCent: Math.round((baseCent * tipo) / 100) }))
-    let baseCent = porTipo.reduce((t, x) => t + x.baseCent, 0)
-    let ivaCent = porTipo.reduce((t, x) => t + x.ivaCent, 0)
-    const total = baseCent + ivaCent
-    if (total !== facturableCent) {
-      no(`Con el IVA sobre la suma de las bases, como lo calcula la factura, sale ${euros(total)}, y lo mandado a Cegid suma ${euros(mandadoCent)} (${euros(total - mandadoCent)} de diferencia).`)
-      continue
-    }
+    // R23r · Lo que da la factura (base + IVA línea a línea + suplidos) se comprueba con lo cobrado más abajo, con sus filas.
+    const total = facturableCent
 
     // R22e · Los suplidos marcados: el resto de cada línea, base con su IVA; el total sigue siendo lo cobrado. Uno en una
     // línea de laboral (va por trabajadores) o que no cuadra al céntimo no se aplica: a «Para mirar».
@@ -310,8 +301,7 @@ export function armarRevision(e: EntradaRevision): Revision {
       if (!r.ok) avisosSuplido.push({ clave: r.clave, texto: `${r.porque} No se aplica: cámbialo o deshazlo.` })
       else {
         for (const l of lineas) if (marcados.has(l.gcCobroId)) { l.baseCent = r.bases.get(l.gcCobroId)!; l.suplido = marcados.get(l.gcCobroId)! }
-        porTipo = r.porTipo; baseCent = r.baseCent; ivaCent = r.ivaCent; suplidos = r.suplidos
-        if (baseCent + ivaCent + suplidos.reduce((t, x) => t + x.cent, 0) !== facturableCent) throw new Error(`La factura de ${c?.nombre ?? codigo} con suplidos no da lo cobrado.`)
+        suplidos = r.suplidos
       }
     }
 
@@ -321,6 +311,24 @@ export function armarRevision(e: EntradaRevision): Revision {
     // R22f · Con «El servicio o el mes» corregido, la línea sale con lo corregido.
     const filas = filasDeFactura(lineas.filter((l) => !(l.suplido && l.baseCent === 0)).map((l) => ({ clave: l.gcCobroId, concepto: l.concepto.codigo, texto: l.texto, baseCent: l.baseCent,
       ...(l.correccion ? { correccion: l.correccion } : {}) })), e.mes, titulos, c?.nombre ?? null, e.incluye)
+    // R23r · El IVA LÍNEA A LÍNEA (iva.ts), con las líneas de la factura (las filas: la laboral, un trabajador por línea),
+    // como se emiten (r23/emitir.ts usa ivaFilas). Si base + IVA + suplidos no es lo cobrado al céntimo, no se enseña.
+    const pctDe = new Map(lineas.map((l) => [l.gcCobroId, l.ivaPct]))
+    const deIva: { baseCent: number; pct: number }[] = []
+    for (const a of filas) {
+      if (a.fila.tipo === 'linea') deIva.push({ baseCent: a.fila.importeCent, pct: pctDe.get(a.claves[0]) ?? IVA_GENERAL })
+      else a.fila.trabajadores.forEach((t, k) => deIva.push({ baseCent: t.importeCent, pct: pctDe.get(a.claves[k]) ?? IVA_GENERAL }))
+    }
+    const ivaFilas = deIva.map((x) => cuotaDeLinea(x.baseCent, x.pct))
+    // Un tipo cuyas líneas son todo suplido (base 0, fuera de las filas) sigue en el resumen, a 0.
+    const porTipo = resumenPorTipo([...deIva, ...lineas.map((l) => ({ baseCent: 0, pct: l.ivaPct }))])
+    const baseCent = porTipo.reduce((t, x) => t + x.baseCent, 0)
+    const ivaCent = porTipo.reduce((t, x) => t + x.ivaCent, 0)
+    const supCent = suplidos.reduce((t, x) => t + x.cent, 0)
+    if (lineas.length && baseCent + ivaCent + supCent !== facturableCent) {
+      no(`Con el IVA de cada línea, como lo calcula la factura, sale ${euros(baseCent + ivaCent + supCent)}, y lo cobrado suma ${euros(facturableCent)} (${euros(baseCent + ivaCent + supCent - facturableCent)} de diferencia).`)
+      continue
+    }
     const fechas = ls.map((l) => l.fecha ?? null)
     const pagadoEl = fechas.length > 0 && fechas.every((x): x is string => !!x) ? [...fechas].sort().at(-1)! : null
     const deGc = ls.filter((l) => l.origen == null && l.cuenta?.final).sort((a, b) => String(a.fecha ?? '').localeCompare(String(b.fecha ?? '')))
@@ -340,7 +348,6 @@ export function armarRevision(e: EntradaRevision): Revision {
     })
     const linea = new Map(lineas.map((l, i) => [l.gcCobroId, i]))
     for (const a of avisosSuplido) avisos.push({ tipo: 'suplido_no_cuadra', factura: clave, linea: linea.get(a.clave) ?? null, texto: a.texto })
-    for (const a of avisosCorreccion) avisos.push({ tipo: 'correccion_no_cuadra', factura: clave, linea: linea.get(a.clave) ?? null, texto: a.texto })
     for (const f of filas) for (const a of f.avisos) avisos.push({ tipo: a.tipo, factura: clave, linea: linea.get(a.clave) ?? null, texto: a.texto })
     if (!lineas.length) { /* R22f · Todas fuera: no se emite; no hay importe que comparar. */ }
     else if (!anteriores.length) avisos.push({ tipo: 'sin_anteriores', factura: clave, linea: null, texto: `No tiene facturas en Cegid de ${nombreMes(meses[0])}, ${nombreMes(meses[1])} ni ${nombreMes(meses[2])}.` })
@@ -349,34 +356,15 @@ export function armarRevision(e: EntradaRevision): Revision {
     }
 
     facturas.push({ clave, serie: e.serie, cliente: { codigo, nombre: c?.nombre ?? `Cliente ${codigo} de Cegid`, nif: c?.nif ?? null, conNombre: !!c?.nombre },
-      lineas, porTipo, baseCent, ivaCent, retencion: null, totalCent: total, forma: formas.size === 1 ? [...formas][0] : 'Varias formas', anteriores, avisos, filas, pagadoEl, cuenta,
+      lineas, porTipo, ivaFilas, baseCent, ivaCent, retencion: null, totalCent: total, forma: formas.size === 1 ? [...formas][0] : 'Varias formas', anteriores, avisos, filas, pagadoEl, cuenta,
       suplidos, suplidosAt: suplidosAt.get(clave) ?? null, mandadoCent, fuera, correccionesAt: corr.at.get(clave) ?? null })
   }
   const fuera = facturas.flatMap((f) => f.fuera.map((linea) => ({ factura: f.clave, linea })))
   return { facturas, noCuadran, totalCent, numero: grupos.size, avisos: facturas.flatMap((f) => f.avisos), fuera, fueraCent: fuera.reduce((t, x) => t + x.linea.totalCent, 0) }
 }
 
-/** R22f · Si unas líneas, con el IVA sobre la suma de las bases de cada tipo, dan al céntimo la suma de sus totales. */
-function cuadraSinIva(ls: readonly LineaMandada[], conceptos: ReadonlyMap<string, ConceptoCegid>): boolean {
-  const tipos = new Map<number, number>()
-  let total = 0
-  for (const l of ls) {
-    if (l.base == null || l.concepto == null) return true // lo dice el armado de siempre
-    const b = cent(l.base), t = cent(l.total)
-    const p = ivaDeLinea(b, t, conceptos.get(l.concepto.trim())?.porIva ?? null)
-    if (p == null) return true
-    tipos.set(p, (tipos.get(p) ?? 0) + b); total += t
-  }
-  return [...tipos].reduce((s, [p, b]) => s + b + Math.round((b * p) / 100), 0) === total
-}
-
-/** Las facturas que se ven con el buscador (nombre, código o NIF) y el filtro «Solo lo que hay que mirar». */
-export function filtrarBorradores(fs: readonly Borrador[], busqueda: string, soloMirar: boolean): Borrador[] {
-  const q = sinTildes(busqueda.trim())
-  return fs.filter((f) => (!soloMirar || f.avisos.length > 0)
-    && (!q || sinTildes(f.cliente.nombre).includes(q) || String(f.cliente.codigo).includes(q) || sinTildes(f.cliente.nif ?? '').includes(q)))
-}
-const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+// R23r · El buscador y los filtros («Todas», «Sin revisar», «Con avisos») están en revision.ts (filtrarFacturas): un
+// filtro de lo que falta por revisar necesita lo revisado, que aquí no se ve.
 
 /** El Excel para QBO: una fila por línea. Las cifras, en euros. */
 // R22e · Con la columna «Suplido» (sin IVA): Base + IVA + Suplido = Total de cada línea.

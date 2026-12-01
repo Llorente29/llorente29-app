@@ -3,8 +3,8 @@
 //
 // R22a · «Revisar las N facturas» del paso 4 de «Facturar el mes», a 1366: noviembre ya mandado a Cegid (cuatro clientes,
 // uno con dos líneas iguales, uno sin facturas anteriores y uno con otro importe). Se prueba cada
-// botón: abrir la revisión, «Para mirar (3)» y cada aviso lleva a su factura con lo marcado en ámbar, Anterior/Siguiente,
-// las flechas del teclado, el buscador, «Solo lo que hay que mirar», «Descargar para QBO» (el PDF y el Excel) y «Volver
+// botón: abrir la revisión, «Con avisos (3)» (R23r: antes «Para mirar») y cada aviso lleva a su factura con lo marcado en ámbar, Anterior/Siguiente,
+// las flechas del teclado, el buscador, el filtro «Ver: Todas · Sin revisar · Con avisos» (R23r), «Descargar para QBO» (el PDF y el Excel) y «Volver
 // al paso 4».
 //
 // R22c · Con la factura de QBO de la maqueta aprobada: el servicio con su mes, el IBAN oculto con el país del mandato,
@@ -205,10 +205,13 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await expect(hoja.locator('[data-prueba="base"]')).toHaveText('100,00 €')
   await expect(hoja.locator('[data-prueba="iva"]')).toHaveText('21,00 €')
 
-  // «Para mirar (3)»: dos líneas iguales (las dos de 102 salen «Gestoría mensual · octubre 2026»), el cliente sin
-  // facturas anteriores y el importe distinto. R22d: el texto de más de 45 letras ya no.
-  const mirar = page.locator('[data-prueba="para-mirar"]')
-  await expect(mirar).toHaveText('Para mirar (3)')
+  // «Con avisos (3)» (R23r: antes «Para mirar»; cuenta las facturas sin revisar con avisos): dos líneas iguales (las dos
+  // de 102 salen «Gestoría mensual · octubre 2026»), el cliente sin facturas anteriores y el importe distinto. R22d: el
+  // texto de más de 45 letras ya no.
+  const mirar = page.locator('[data-prueba="con-avisos"]')
+  await expect(mirar).toHaveText('Con avisos (3)')
+  await expect(mirar).toHaveAttribute('title', 'Avisos para QBO; no salen en la factura del cliente')
+  await expect(page.locator('[data-prueba="sin-revisar"]')).toHaveText('Sin revisar (4)')
   await mirar.click()
   const avisos = page.locator('[data-prueba="aviso"]')
   await expect(avisos).toHaveCount(3)
@@ -251,7 +254,7 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 3 de 4')
 
-  // El buscador y «Solo lo que hay que mirar».
+  // El buscador y el filtro (R23r: «Ver: Todas · Sin revisar · Con avisos»).
   const buscar = page.getByRole('searchbox', { name: 'Buscar cliente' })
   await buscar.fill('reformas')
   await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 1')
@@ -259,9 +262,9 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await buscar.fill('nadie así')
   await expect(page.locator('[data-prueba="sin-resultados"]')).toHaveText('Ningún cliente con «nadie así».')
   await buscar.fill('')
-  await page.getByLabel('Solo lo que hay que mirar').check()
+  await page.locator('[data-prueba="filtro-con-avisos"]').click()
   await expect(page.locator('[data-prueba="cual"]')).toHaveText(/de 3$/)
-  await page.getByLabel('Solo lo que hay que mirar').uncheck()
+  await page.locator('[data-prueba="filtro-todas"]').click()
   await expect(page.locator('[data-prueba="cual"]')).toHaveText(/de 4$/)
 
   // «Descargar para QBO»: el PDF con las 4 y el Excel.
@@ -333,7 +336,7 @@ test('R22d · la laboral con dos trabajadores a 1366: partida en uno por línea 
   await foto(page, 'laboral-partida-1366')
   // En «Para mirar», la que no se parte; la partida, no.
   await buscar.fill('')
-  const mirar = page.locator('[data-prueba="para-mirar"]')
+  const mirar = page.locator('[data-prueba="con-avisos"]')
   await mirar.click()
   const avisos = page.locator('[data-prueba="aviso"]')
   await expect(avisos.filter({ hasText: 'Dos trabajadores' })).toHaveCount(1)
@@ -415,17 +418,42 @@ for (const ancho of [1366, 1920]) {
     await expect(page.locator('[data-prueba="que-esta-mal"]')).toHaveCount(0)
     expect(llamadas).toHaveLength(1)
 
-    // El teclado: B (bien) en la 102 y pasa a la 103; → no hace falta. B en la 103 y la 104.
+    // R23r · Lo pendiente: «Sin revisar (3)»; «Con avisos (3)» (la 101 no tiene avisos: 102, 103 y 104).
+    const sinRevisar = page.locator('[data-prueba="sin-revisar"]')
+    const conAvisos = page.locator('[data-prueba="con-avisos"]')
+    await expect(sinRevisar).toHaveText('Sin revisar (3)')
+    await expect(conAvisos).toHaveText('Con avisos (3)')
+
+    // El teclado: B (bien) en la 102 (con avisos) y pasa a la 103. Los contadores bajan y la 102 ya no sale como pendiente.
     await page.keyboard.press('b')
     await expect(cual).toHaveText('Factura 3 de 4')
+    await expect(sinRevisar).toHaveText('Sin revisar (2)')
+    await expect(conAvisos).toHaveText('Con avisos (2)')
+    await conAvisos.click()
+    await expect(page.locator('[data-prueba="lista-mirar"]')).not.toContainText('Talleres de Prueba')
+    await conAvisos.click()
+    // En su panel, sus avisos en gris, ya vistos.
+    await page.keyboard.press('ArrowLeft')
+    await expect(cual).toHaveText('Factura 2 de 4')
+    await expect(page.locator('[data-prueba="avisos-factura"]')).toHaveAttribute('data-visto', 'si')
+    await expect(page.locator('[data-prueba="avisos-vistos"]')).toHaveText('Visto por Persona de Prueba el 28/11. No hace falta volver a mirarlos.')
+    await foto(page, `avisos-vistos-${ancho}`, false)
+
+    // «Sin revisar (2)»: solo las que faltan; B en la 103 y queda la 104; «Está bien» en la última: no queda ninguna.
+    await sinRevisar.click()
+    await expect(page.locator('[data-prueba="filtro-sin-revisar"]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(cual).toHaveText('Factura 1 de 2')
+    await foto(page, `sin-revisar-${ancho}`, false)
     await page.keyboard.press('b')
-    await expect(cual).toHaveText('Factura 4 de 4')
+    await expect(cual).toHaveText('Factura 1 de 1')
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="cliente"]')).toHaveText('Reformas de Prueba, S.L.')
     await expect(avance).toHaveText('Revisadas 3 de 4')
     await expect(darVisto).toHaveCount(0)
-
-    // La última: «Está bien» y ya se puede dar el visto bueno.
     await page.locator('[data-prueba="esta-bien"]').click()
     await expect(avance).toHaveText('Revisadas 4 de 4')
+    await expect(sinRevisar).toHaveText('No queda ninguna sin revisar')
+    await expect(page.locator('[data-prueba="sin-resultados"]')).toContainText('No queda ninguna sin revisar.')
+    await expect(conAvisos).toHaveCount(0)
     await expect(page.locator('[data-prueba="hay-errores"]')).toHaveCount(0)
     await expect(page.locator('[data-prueba="todo-correcto"]')).toContainText('Las 4 facturas están bien.')
     await foto(page, `todo-correcto-${ancho}`, false)
