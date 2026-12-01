@@ -48068,7 +48068,7 @@ CREATE FUNCTION public.conta_envio_factura_empezar(p_invoice uuid, p_reenvio boo
     SET search_path TO 'public'
     AS $$
 declare v_f public.customer_invoice; v_a public.conta_envio_facturas_ajuste; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
-  v_para text; v_ficha text; v_id uuid; v_cliente text; v_emp record; v_mes text;
+  v_para text; v_ficha text; v_id uuid; v_cliente text; v_emp record; v_mes text; v_g public.conta_envio_gmail; v_via text;
 begin
   select * into v_f from public.customer_invoice where id = p_invoice for update;
   if v_f.id is null or not public.belongs_to_account(v_f.account_id) then raise exception 'Esa factura no está.' using errcode = 'P0002'; end if;
@@ -48081,6 +48081,20 @@ begin
     raise exception 'El envío de facturas a clientes está apagado en esta empresa: no se ha enviado nada. Se enciende en Ajustes › Ejercicio.' using errcode = '23514';
   end if;
   if v_f.status <> 'emitida' then raise exception 'La factura no está emitida: no se envía.' using errcode = '23514'; end if;
+  -- R23s · Por el Gmail de la empresa: conectado y con la dirección comprobada. Si no, no sale nada y se dice.
+  v_via := coalesce(v_a.via, 'gmail');
+  if v_via = 'gmail' then
+    select * into v_g from public.conta_envio_gmail where company_id = v_f.company_id;
+    if v_g.estado is distinct from 'conectada' and v_g.estado is distinct from 'reconectar' then
+      raise exception 'El Gmail de la empresa no está conectado: no se ha enviado nada. Se conecta en Ajustes › Ejercicio › «Envío de facturas a clientes».' using errcode = '23514';
+    end if;
+    if v_g.estado = 'reconectar' then
+      raise exception 'Google ya no deja a Sumied enviar desde el Gmail de la empresa: no se ha enviado nada. Vuelve a conectar en Ajustes › Ejercicio.' using errcode = '23514';
+    end if;
+    if v_g.desde is null or v_g.desde_comprobado_at is null then
+      raise exception 'Falta comprobar desde qué dirección salen las facturas (el correo de prueba): no se ha enviado nada. Se hace en Ajustes › Ejercicio.' using errcode = '23514';
+    end if;
+  end if;
   if v_f.pdf_path is null or v_f.pdf_sha256 is null then
     raise exception 'La % aún no tiene su PDF guardado: hazlo en «Emitir las facturas» antes de enviarla.', v_f.number_text using errcode = '23514';
   end if;
@@ -48094,8 +48108,9 @@ begin
   if not coalesce(p_reenvio, false) and exists (select 1 from public.conta_factura_envio where invoice_id = p_invoice and estado in ('enviada', 'entregada', 'retrasada')) then
     raise exception 'La % ya se envió: para mandarla otra vez, pulsa «Reenviar».', v_f.number_text using errcode = '23505';
   end if;
-  insert into public.conta_factura_envio (account_id, company_id, invoice_id, para, pdf_path, pdf_sha256, reenvio, quien_id, quien_nombre)
-  values (v_f.account_id, v_f.company_id, p_invoice, v_para, v_f.pdf_path, v_f.pdf_sha256, coalesce(p_reenvio, false), auth.uid(), v_quien)
+  -- R23s · Por dónde sale queda apuntado al empezar (lo decide la base, no la función).
+  insert into public.conta_factura_envio (account_id, company_id, invoice_id, para, pdf_path, pdf_sha256, reenvio, quien_id, quien_nombre, proveedor)
+  values (v_f.account_id, v_f.company_id, p_invoice, v_para, v_f.pdf_path, v_f.pdf_sha256, coalesce(p_reenvio, false), auth.uid(), v_quien, v_via)
   returning id into v_id;
   select coalesce(nullif(btrim(f.legal_name), ''), nullif(btrim(p.name), ''), v_f.customer->>'nombre', '') into v_cliente
     from public.party p left join public.customer_fiscal f on f.party_id = p.id where p.id = v_f.party_id;
@@ -48104,7 +48119,7 @@ begin
   return jsonb_build_object('envio', v_id, 'para', v_para, 'pdf_path', v_f.pdf_path, 'numero', v_f.number_text, 'fecha', v_f.issue_date,
     'total', v_f.total, 'cliente', coalesce(v_cliente, ''), 'mes', coalesce(v_mes, to_char(v_f.issue_date, 'YYYY-MM')), 'empresa', coalesce(v_emp.nombre, ''),
     'empresa_correo', v_emp.email, 'asunto', v_a.asunto, 'cuerpo', v_a.cuerpo, 'remitente', v_a.remitente, 'responder_a', v_a.responder_a,
-    'account_id', v_f.account_id, 'company_id', v_f.company_id);
+    'account_id', v_f.account_id, 'company_id', v_f.company_id, 'via', v_via, 'gmail_desde', case when v_via = 'gmail' then v_g.desde end);
 end $$;
 
 
@@ -48141,10 +48156,11 @@ CREATE FUNCTION public.conta_envio_facturas_del_mes(p_company uuid, p_mes text) 
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
-declare v_cuenta uuid; v_a public.conta_envio_facturas_ajuste; v_lista jsonb;
+declare v_cuenta uuid; v_a public.conta_envio_facturas_ajuste; v_lista jsonb; v_g public.conta_envio_gmail;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  select * into v_g from public.conta_envio_gmail where company_id = p_company;
   if p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
   select * into v_a from public.conta_envio_facturas_ajuste where company_id = p_company;
   select coalesce(jsonb_agg(x order by x->>'serie', (x->>'numero_n')::int nulls last, x->>'numero'), '[]'::jsonb) into v_lista from (
@@ -48168,7 +48184,12 @@ begin
   return jsonb_build_object(
     'ajuste', jsonb_build_object('encendido', coalesce(v_a.encendido, false), 'asunto', v_a.asunto, 'cuerpo', v_a.cuerpo, 'remitente', v_a.remitente,
       'responder_a', v_a.responder_a, 'encendido_at', v_a.encendido_at, 'encendido_por', v_a.encendido_por,
-      'empresa_correo', (select public._conta_envio_correo(c.email) from public.company c where c.id = p_company)),
+      'empresa_correo', (select public._conta_envio_correo(c.email) from public.company c where c.id = p_company),
+      'via', coalesce(v_a.via, 'gmail'),
+      -- R23s · El Gmail de la empresa: lo público (nunca el permiso).
+      'gmail', jsonb_build_object('estado', coalesce(v_g.estado, 'sin_conectar'), 'desde', v_g.desde, 'prueba_para', v_g.prueba_para,
+        'prueba_at', v_g.prueba_at, 'comprobado_at', v_g.desde_comprobado_at, 'comprobado_por', v_g.desde_comprobado_por, 'motivo', v_g.motivo,
+        'conectado_at', v_g.conectado_at, 'conectado_por', v_g.conectado_por)),
     'facturas', v_lista);
 end $_$;
 
@@ -48226,6 +48247,111 @@ begin
   on conflict (company_id) do update set asunto = excluded.asunto, cuerpo = excluded.cuerpo, remitente = excluded.remitente, responder_a = excluded.responder_a,
     cambiado_at = now(), cambiado_por = v_quien;
   return jsonb_build_object('frase', 'Guardado el texto del correo de las facturas.');
+end $$;
+
+
+--
+-- Name: conta_envio_facturas_via(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_facturas_via(p_company uuid, p_via text, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_cuenta) then raise exception 'Solo un administrador de la cuenta cambia por dónde salen las facturas.' using errcode = '42501'; end if;
+  if p_via not in ('gmail', 'resend') then raise exception 'Por dónde sale: el Gmail de la empresa o el servicio de correo de Sumied.' using errcode = '22023'; end if;
+  insert into public.conta_envio_facturas_ajuste (company_id, account_id, via, cambiado_at, cambiado_por)
+  values (p_company, v_cuenta, p_via, now(), v_quien)
+  on conflict (company_id) do update set via = excluded.via, cambiado_at = now(), cambiado_por = v_quien;
+  return jsonb_build_object('via', p_via, 'frase', case p_via when 'gmail' then 'Las facturas salen desde el Gmail de la empresa.'
+    else 'Las facturas salen por el servicio de correo de Sumied.' end);
+end $$;
+
+
+--
+-- Name: conta_envio_gmail_comprobar(uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_gmail_comprobar(p_company uuid, p_bien boolean, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_g public.conta_envio_gmail; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then
+    raise exception 'Solo un administrador o un encargado de la cuenta cambia desde dónde salen las facturas.' using errcode = '42501';
+  end if;
+  select * into v_g from public.conta_envio_gmail where company_id = p_company for update;
+  if v_g.estado is distinct from 'conectada' then raise exception 'El Gmail de la empresa no está conectado: conéctalo antes.' using errcode = '23514'; end if;
+  if v_g.desde is null or v_g.prueba_at is null then raise exception 'Primero escribe desde qué dirección sale y manda el correo de prueba.' using errcode = '23514'; end if;
+  if coalesce(p_bien, false) then
+    update public.conta_envio_gmail set desde_comprobado_at = now(), desde_comprobado_por = v_quien, cambiado_at = now() where company_id = p_company;
+    return jsonb_build_object('bien', true, 'frase', format('Comprobado: las facturas salen desde %s.', v_g.desde));
+  end if;
+  update public.conta_envio_gmail set desde = null, desde_comprobado_at = null, prueba_at = null, cambiado_at = now() where company_id = p_company;
+  return jsonb_build_object('bien', false, 'frase', format(
+    'No sale nada desde %s. En ese Gmail, la dirección tiene que estar en Configuración › Cuentas › «Enviar como»; añádela allí y vuelve a escribirla aquí.', v_g.desde));
+end $$;
+
+
+--
+-- Name: conta_envio_gmail_quitar(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_gmail_quitar(p_company uuid, p_estado text, p_motivo text DEFAULT NULL::text, p_quien_nombre text DEFAULT NULL::text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'vault'
+    AS $$
+declare n int;
+begin
+  if p_estado not in ('sin_conectar', 'reconectar') then raise exception 'Estado de Gmail que no vale: %.', p_estado using errcode = '22023'; end if;
+  delete from vault.secrets where name = 'gmail:' || p_company::text || ':renovacion';
+  get diagnostics n = row_count;
+  update public.conta_envio_gmail set estado = p_estado, motivo = case when p_estado = 'reconectar' then left(coalesce(p_motivo, ''), 300) end,
+         desde_comprobado_at = case when p_estado = 'sin_conectar' then null else desde_comprobado_at end,
+         desde = case when p_estado = 'sin_conectar' then null else desde end,
+         estado_oauth_huella = null, estado_oauth_at = null, cambiado_at = now(),
+         conectado_por = case when p_estado = 'sin_conectar' then p_quien_nombre else conectado_por end
+   where company_id = p_company;
+  return n > 0;
+end $$;
+
+
+--
+-- Name: conta_envio_gmail_secreto(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_gmail_secreto(p_company uuid) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'vault'
+    AS $$
+declare v text;
+begin
+  select decrypted_secret into v from vault.decrypted_secrets where name = 'gmail:' || p_company::text || ':renovacion';
+  return v;
+end $$;
+
+
+--
+-- Name: conta_envio_gmail_secreto_poner(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_gmail_secreto_poner(p_company uuid, p_valor text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'vault'
+    AS $$
+declare v_nombre text := 'gmail:' || p_company::text || ':renovacion'; v_id uuid;
+begin
+  if nullif(btrim(coalesce(p_valor, '')), '') is null then raise exception 'El permiso de Google llega vacío.' using errcode = '22023'; end if;
+  select id into v_id from vault.secrets where name = v_nombre;
+  if v_id is null then perform vault.create_secret(p_valor, v_nombre, 'R23s · Gmail · enviar facturas');
+  else perform vault.update_secret(v_id, p_valor, v_nombre, 'R23s · Gmail · enviar facturas'); end if;
 end $$;
 
 
@@ -130011,8 +130137,10 @@ CREATE TABLE public.conta_envio_facturas_ajuste (
     encendido_por text,
     cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
     cambiado_por text,
+    via text DEFAULT 'gmail'::text NOT NULL,
     CONSTRAINT conta_envio_facturas_ajuste_asunto_check CHECK (((asunto IS NULL) OR (length(asunto) <= 200))),
-    CONSTRAINT conta_envio_facturas_ajuste_cuerpo_check CHECK (((cuerpo IS NULL) OR (length(cuerpo) <= 4000)))
+    CONSTRAINT conta_envio_facturas_ajuste_cuerpo_check CHECK (((cuerpo IS NULL) OR (length(cuerpo) <= 4000))),
+    CONSTRAINT conta_envio_facturas_ajuste_via_check CHECK ((via = ANY (ARRAY['gmail'::text, 'resend'::text])))
 );
 
 
@@ -130021,6 +130149,37 @@ CREATE TABLE public.conta_envio_facturas_ajuste (
 --
 
 COMMENT ON TABLE public.conta_envio_facturas_ajuste IS 'R23i · Envío de facturas a clientes, por empresa: el interruptor (apagado por defecto) y el texto del correo. Solo lo escriben conta_envio_facturas_encender y conta_envio_facturas_texto_guardar.';
+
+
+--
+-- Name: conta_envio_gmail; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_envio_gmail (
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    estado text DEFAULT 'sin_conectar'::text NOT NULL,
+    desde text,
+    prueba_para text,
+    prueba_at timestamp with time zone,
+    desde_comprobado_at timestamp with time zone,
+    desde_comprobado_por text,
+    motivo text,
+    conectado_at timestamp with time zone,
+    conectado_por text,
+    estado_oauth_huella text,
+    estado_oauth_at timestamp with time zone,
+    vuelta text,
+    cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_envio_gmail_estado_check CHECK ((estado = ANY (ARRAY['sin_conectar'::text, 'conectada'::text, 'reconectar'::text])))
+);
+
+
+--
+-- Name: TABLE conta_envio_gmail; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_envio_gmail IS 'R23s · La conexión de cada empresa con su Gmail para enviar las facturas (solo el permiso de enviar). El permiso de Google está en el Vault (gmail:<empresa>:renovacion), nunca aquí. Solo la escriben la función conta-envio-gmail y las conta_envio_gmail_*.';
 
 
 --
@@ -130722,11 +130881,14 @@ CREATE TABLE public.conta_factura_revision (
     sustituido_por text,
     sustituido_por_id uuid,
     sustituido_at timestamp with time zone,
+    por_decision text,
+    decision_at timestamp with time zone,
     CONSTRAINT conta_factura_revision_check CHECK (((estado = 'error'::text) = ((frase IS NOT NULL) AND (length(TRIM(BOTH FROM frase)) > 0)))),
     CONSTRAINT conta_factura_revision_cliente_check CHECK ((cliente > 0)),
     CONSTRAINT conta_factura_revision_estado_check CHECK ((estado = ANY (ARRAY['bien'::text, 'error'::text]))),
     CONSTRAINT conta_factura_revision_frase_check CHECK (((frase IS NULL) OR (length(frase) <= 500))),
     CONSTRAINT conta_factura_revision_mes_check CHECK ((mes = (date_trunc('month'::text, (mes)::timestamp with time zone))::date)),
+    CONSTRAINT conta_factura_revision_por_decision_check CHECK (((por_decision IS NULL) OR (length(por_decision) <= 500))),
     CONSTRAINT conta_factura_revision_serie_check CHECK ((serie ~ '^[0-9A-Z]{1,5}$'::text))
 );
 
@@ -130736,6 +130898,20 @@ CREATE TABLE public.conta_factura_revision (
 --
 
 COMMENT ON TABLE public.conta_factura_revision IS 'R22b · «Está bien» / «Hay un error» de cada factura en «Revisar las N facturas» (paso 4 de «Facturar el mes»): el total que tenía al revisarla, el estado, la frase del error, quién y cuándo. Uno vivo por empresa, mes, serie y cliente; el anterior queda sustituido. Lo marcado como error sale en Pendientes.';
+
+
+--
+-- Name: COLUMN conta_factura_revision.por_decision; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_factura_revision.por_decision IS 'R23r · «Revisada al decidir: <qué>»: la revisión la escribió una decisión de una persona (corregir, cambiar el cliente, repartir, una decisión del banco), no «Está bien». Null en las de «Está bien» y «Hay un error».';
+
+
+--
+-- Name: COLUMN conta_factura_revision.decision_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_factura_revision.decision_at IS 'R23r · Cuándo se tomó la última decisión de una revisión al decidir (at es cuándo se apuntó la revisión).';
 
 
 --
@@ -148976,6 +149152,22 @@ ALTER TABLE ONLY public.conta_envio_facturas_ajuste
 
 
 --
+-- Name: conta_envio_gmail conta_envio_gmail_estado_oauth_huella_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_envio_gmail
+    ADD CONSTRAINT conta_envio_gmail_estado_oauth_huella_key UNIQUE (estado_oauth_huella);
+
+
+--
+-- Name: conta_envio_gmail conta_envio_gmail_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_envio_gmail
+    ADD CONSTRAINT conta_envio_gmail_pkey PRIMARY KEY (company_id);
+
+
+--
 -- Name: conta_erp10_a_mano conta_erp10_a_mano_entry_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -166686,6 +166878,22 @@ ALTER TABLE ONLY public.conta_envio_facturas_ajuste
 
 
 --
+-- Name: conta_envio_gmail conta_envio_gmail_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_envio_gmail
+    ADD CONSTRAINT conta_envio_gmail_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_envio_gmail conta_envio_gmail_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_envio_gmail
+    ADD CONSTRAINT conta_envio_gmail_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_erp10_a_mano conta_erp10_a_mano_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -179976,6 +180184,12 @@ ALTER TABLE public.conta_envio_facturas_ajuste ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY conta_envio_facturas_ajuste_leer ON public.conta_envio_facturas_ajuste FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
+
+--
+-- Name: conta_envio_gmail; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_envio_gmail ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_erp10_a_mano; Type: ROW SECURITY; Schema: public; Owner: -
@@ -198274,6 +198488,48 @@ GRANT ALL ON FUNCTION public.conta_envio_facturas_texto_guardar(p_company uuid, 
 
 
 --
+-- Name: FUNCTION conta_envio_facturas_via(p_company uuid, p_via text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_facturas_via(p_company uuid, p_via text, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_facturas_via(p_company uuid, p_via text, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_envio_facturas_via(p_company uuid, p_via text, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_gmail_comprobar(p_company uuid, p_bien boolean, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_gmail_comprobar(p_company uuid, p_bien boolean, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_gmail_comprobar(p_company uuid, p_bien boolean, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_envio_gmail_comprobar(p_company uuid, p_bien boolean, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_gmail_quitar(p_company uuid, p_estado text, p_motivo text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_gmail_quitar(p_company uuid, p_estado text, p_motivo text, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_gmail_quitar(p_company uuid, p_estado text, p_motivo text, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_gmail_secreto(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_gmail_secreto(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_gmail_secreto(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_gmail_secreto_poner(p_company uuid, p_valor text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_gmail_secreto_poner(p_company uuid, p_valor text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_gmail_secreto_poner(p_company uuid, p_valor text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_erp10_a_mano_poner(p_company uuid, p_entry uuid, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -212514,6 +212770,13 @@ GRANT ALL ON TABLE public.conta_envio_aclarado TO service_role;
 
 GRANT ALL ON TABLE public.conta_envio_facturas_ajuste TO service_role;
 GRANT SELECT ON TABLE public.conta_envio_facturas_ajuste TO authenticated;
+
+
+--
+-- Name: TABLE conta_envio_gmail; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_envio_gmail TO service_role;
 
 
 --
