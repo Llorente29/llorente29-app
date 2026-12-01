@@ -96,7 +96,12 @@ export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, con
   const series = new Map<string, FacturaNormal[]>()
   const poner = (serie: string, f: FacturaNormal) => series.set(serie, [...(series.get(serie) ?? []), f])
   for (const f of deSumied) poner(f.serie ?? '1', { numero: f.numero, cliente: f.cliente, nombre: nombreDe(f.nombre, f.cliente), totalCent: f.totalCent, estado: f.estado })
-  for (const f of contasimple?.facturas ?? []) poner('3', { numero: null, cliente: f.cliente, nombre: nombreDe(f.nombre, f.cliente), totalCent: f.total_cent, estado: 'por_emitir' })
+  // R23u · La relación del mes ya lleva las de Contasimple por emitir (y la 3/54 del banco): no se cuentan dos veces.
+  const yaEn3 = new Set(deSumied.filter((f) => (f.serie ?? '1') === '3').map((f) => f.cliente))
+  for (const f of contasimple?.facturas ?? []) {
+    if (yaEn3.has(f.cliente)) continue
+    poner('3', { numero: null, cliente: f.cliente, nombre: nombreDe(f.nombre, f.cliente), totalCent: f.total_cent, estado: 'por_emitir' })
+  }
   const normales = [...series.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })).map(([serie, facturas]) => ({
     serie, titulo: serie === '1' ? 'Serie 1' : serie === '3' ? 'Serie 3 · Contasimple' : `Serie ${serie}`, facturas,
     totalCent: facturas.reduce((t, f) => t + f.totalCent, 0),
@@ -197,9 +202,8 @@ export const textoVer = (n: number, de: 'factura' | 'cobro') =>
   de === 'cobro' ? (n === 1 ? 'Ver el cobro' : `Ver los ${n.toLocaleString('es-ES')} cobros`) : (n === 1 ? 'Ver la' : `Ver las ${n.toLocaleString('es-ES')}`)
 
 /**
- * R23q · Cuántas facturas normales, por serie: «197 de la serie 1 · 11 de Contasimple». Así la cifra de la serie 1 es la del
- * botón «Revisar las N facturas» (que revisa solo la serie 1) y las dos juntas, las de «Ver las N». Con una sola serie,
- * «N facturas».
+ * R23q · Cuántas facturas normales, por serie: «197 de la serie 1 · 11 de Contasimple». Las dos juntas son las de «Ver las
+ * N» (R23u: «Revisar las N facturas» revisa ya todas, también las simplificadas). Con una sola serie, «N facturas».
  */
 export function cuantasNormales(normales: readonly { serie: string; facturas: readonly unknown[] }[]): string {
   const total = normales.reduce((s, x) => s + x.facturas.length, 0)

@@ -1,0 +1,15 @@
+# R23u · Que ningún cobro de noviembre de QBO se quede sin factura (la 3/54) y la serie 3 en «Revisar las facturas» (Julio,
+# 01/12). Rama conta/r23u-revisar-212-y-3-54. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0610  CAMBIA en caliente (misma firma, con respaldo): conta_qbo_contasimple_del_mes (la serie 3 con las líneas de la serie 3
+#         mandadas: la 3/54 entra en el lote), conta_qbo_relacion_del_mes (las cuotas de Contasimple de GoCardless en su factura
+#         de la serie 3, no en «pendiente»), _conta_factura_decidida y su disparador (la regla del R23r en la serie 3). No
+#         escribe ninguna fila.
+#   0615  Datos sobre lo que existe (autorizo): las de Contasimple de noviembre con decisión sobre su ficha, revisadas al
+#         decidir (4 medidas el 01/12: 24, 52, 220 y 393).
+#
+# No toca lo mandado a Cegid, ni las facturas, ni la contabilidad. No habla con Cegid, GoCardless ni Bitrix24. No emite. Nada
+# en el camino del pedido. Lo cuenta r23u-serie3-y-revision.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23u-serie3-y-revision.sql
+supabase/migrations/20261201T0610_r23u_serie3_y_revision.sql
+supabase/migrations/20261201T0615_r23u_revisadas_al_decidir_serie3.sql

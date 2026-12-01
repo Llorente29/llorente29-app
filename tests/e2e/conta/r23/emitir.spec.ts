@@ -119,7 +119,7 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
   await page.route(/\/rest\/v1\/conta_factura_visto_bueno\?/, (r) => ((r.request().headers()['accept'] ?? '').includes('vnd.pgrst.object')
     ? r.fulfill({ status: 406, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST116', message: 'Sin filas' }) }) : json(r, [])))
   await page.route(/\/rest\/v1\/rpc\/conta_factura_/, (r) => { pedidas.push({ accion: r.request().url() }); return objeto(r, { id: 'x', frase: 'Apuntado.' }) })
-  return { pedidas }
+  return { pedidas, mandadas }
 }
 
 
@@ -250,6 +250,17 @@ async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
   return e
 }
 
+// ── R23u · Lo revisado: todas las facturas del mes, revisadas (la serie 1, de lo mandado, y Contasimple), salvo las que diga la
+// prueba. Sin ellas revisadas, no se emite (EmitirQbo: «Faltan N facturas por revisar»).
+async function revisadas(page: Page, mandadas: readonly Fila[], otras: readonly { cliente: number; serie: string; total: number }[] = [{ cliente: 107, serie: '3', total: 36.3 }]) {
+  const por = new Map<number, number>()
+  for (const m of mandadas) por.set(Number(m.cliente), Math.round(((por.get(Number(m.cliente)) ?? 0) + Number(m.total)) * 100) / 100)
+  const filas: Fila[] = [...[...por].map(([cliente, total]) => ({ cliente, serie: '1', total })), ...otras].map((x) => ({ ...x, estado: 'bien', frase: null, quien: 'Admin Norte',
+    at: '2026-11-29T09:00:00Z', por_decision: null, decision_at: null }))
+  await page.route(/\/rest\/v1\/conta_factura_revision\?/, (r) => json(r, filas))
+  return filas
+}
+
 const foto = async (page: Page, nombre: string) => {
   mkdirSync(DIR, { recursive: true })
   await page.evaluate(() => document.fonts.ready)
@@ -265,8 +276,9 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     page.on('pageerror', (x) => errores.push(x.message))
     const s = await entrarComo(page, CUENTA_A.email)
     const Q = await empresa(s)
-    await simular(page, Q)
+    const { mandadas } = await simular(page, Q)
     const e = await simularEmitir(page)
+    await revisadas(page, mandadas)
     await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
 
     // 1 · R23o · Sin el visto bueno de QBO, el paso 3 «Revisar las facturas»: el cuadre, «Revisar las 4 facturas» y «Cobros y
@@ -296,7 +308,9 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await foto(page, `resumen-panel-pagos-${tam.width}`)
     await panel.locator('[data-prueba="cerrar-panel"]').click()
     await expect(panel).toHaveCount(0)
-    await expect(paso3.locator('[data-prueba="revisar"]').getByRole('button')).toHaveText('Revisar las 4 facturas')
+    // R23u · «Revisar las N facturas» revisa todas: las 4 de la serie 1 y la de Contasimple.
+    await expect(paso3.locator('[data-prueba="revisar"]').getByRole('button')).toHaveText('Revisar las 5 facturas')
+    await expect(paso3.locator('[data-prueba="desglose-revisar"]')).toHaveText('4 de la serie 1 · 1 de Contasimple.')
     await expect(paso3.locator('[data-prueba="abrir-relacion"]')).toBeVisible()
     await expect(paso3.locator('[data-prueba="visto-bueno-qbo"]')).toContainText('Falta el visto bueno de QBO')
     await expect(page.locator('#r21-paso-4')).toHaveText('Emitir las facturas')
@@ -389,9 +403,10 @@ test('R23d · «Emitir las facturas» a 1366 con un suplido: su línea sin IVA, 
   const s = await entrarComo(page, CUENTA_A.email)
   const Q = await empresa(s)
   // El trámite de la 105 (1.000,00 €) lleva 300,00 € de suplido (notaría y registro): el resto es base 578,51 + IVA 121,49.
-  await simular(page, Q, false, true)
+  const { mandadas } = await simular(page, Q, false, true)
   await page.route(/\/rest\/v1\/conta_factura_suplido\?/, (r) => json(r, [{ cliente: 105, serie: '1', clave: 'PM8', importe: 300, frase: 'Notaría y registro', quien: 'Admin Norte', at: '2026-11-29T08:00:00Z', deshecho_at: null }]))
   const e = await simularEmitir(page, { total: 1629.2, facturas: 5 })
+  await revisadas(page, mandadas)
   // Dos 521 con su nombre y ninguna cuadra con el suplido: hay que elegir.
   await page.route(/\/rest\/v1\/rpc\/conta_qbo_cuentas_suplido/, (r) => objeto(r, { siguiente: '52100001', clientes: [{ cliente: 105, nombre: 'Cliente 105', cuentas: [
     { id: 'c76', code: '52100076', name: 'CONSTITUCION DE SOCIEDADES CLIENTE DE PRUEBA, SL', saldo_cent: 0 },
@@ -462,9 +477,10 @@ test('R23f · «Cobros y facturas del mes» a 1366: el cuadre, cada cobro en su 
   page.on('pageerror', (x) => errores.push(x.message))
   const s = await entrarComo(page, CUENTA_A.email)
   const Q = await empresa(s)
-  await simular(page, Q)
+  const { mandadas } = await simular(page, Q)
   // R23o · Sin el visto bueno de QBO, el mes está en el paso 3, «Revisar las facturas»: ahí, «Cobros y facturas del mes».
   const e = await simularEmitir(page)
+  await revisadas(page, mandadas)
   await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
   await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 3 de 5', { timeout: 30_000 })
 
@@ -524,3 +540,93 @@ test('R23f · «Cobros y facturas del mes» a 1366: el cuadre, cada cobro en su 
   await expect(page.locator('[data-prueba="emitir-todo"]')).toBeDisabled()
   expect(errores, 'errores de la página').toEqual([])
 })
+
+// ── R23u (Julio, 01/12) · «Revisar las N facturas» revisa TODAS las del mes, a 1366 y a 1920 ─────────────────────────────────
+// Las 4 de la serie 1, dos de Contasimple (serie 3: la 107 de GoCardless y la 108, la línea de Contasimple de un cobro del banco,
+// como la 3/54 de QBO) y una simplificada (serie S, sin destinatario, con su nota interna). La 108 está sin revisar: «Emitir»
+// lo dice y no deja; en la revisión, «Sin revisar (1)» lleva a ella, con «Está bien»; la simplificada está «Revisada al decidir».
+for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] as const) {
+  test(`R23u · «Revisar las 7 facturas» a ${tam.width}: la serie 1, Contasimple (la del banco) y una simplificada`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(180_000)
+    await page.setViewportSize(tam)
+    const errores: string[] = []
+    page.on('pageerror', (x) => errores.push(x.message))
+    const s = await entrarComo(page, CUENTA_A.email)
+    const Q = await empresa(s)
+    const { mandadas } = await simular(page, Q)
+    const e = await simularEmitir(page)
+    const filas = await revisadas(page, mandadas)
+    // Lo que apunta «Está bien», para que al volver a leer salga revisada.
+    await page.route(/\/rest\/v1\/rpc\/conta_factura_revisar$/, (r) => {
+      const b = (r.request().postDataJSON() ?? {}) as Fila
+      filas.push({ cliente: b.p_cliente, serie: b.p_serie, total: Number(b.p_total), estado: 'bien', frase: null, quien: 'Admin Norte', at: new Date().toISOString(), por_decision: null, decision_at: null })
+      return objeto(r, { id: 'r-108', frase: `Apuntado: la factura del cliente ${String(b.p_cliente)} está bien.` })
+    })
+    const BANCO = { cliente: 108, nombre: 'Transportes de Prueba, S.L.', cobros: ['mov:00000000-0000-4000-8000-000000000108:l3'], total_cent: 2420, suplidos: [],
+      lineas: [{ concepto: 'Contasimple · octubre 2026', base_cent: 2000, iva_cent: 420 }],
+      pdf: { filas: [{ tipo: 'linea', nombre: 'Contasimple', mes: 'octubre 2026', explicacion: null, cantidad: 1, precioCent: 2000, importeCent: 2000 }],
+        pago: { forma: 'Transferencia bancaria', detalle: null }, pagado: { fecha: '2026-11-16', cent: 2420 } } }
+    const GC = { cliente: 107, nombre: 'Software de Prueba, S.L.', cobros: ['PM20'], total_cent: 3630, suplidos: [],
+      lineas: [{ concepto: 'Contasimple · octubre 2026', base_cent: 3000, iva_cent: 630 }],
+      pdf: { filas: [{ tipo: 'linea', nombre: 'Contasimple', mes: 'octubre 2026', explicacion: null, cantidad: 1, precioCent: 3000, importeCent: 3000 }],
+        pago: { forma: 'Domiciliación bancaria SEPA', detalle: 'IBAN ES•• •••• •••• •••• •••• 0020' }, pagado: { fecha: '2026-11-04', cent: 3630 } } }
+    await page.route(/\/rest\/v1\/rpc\/conta_qbo_contasimple_del_mes/, (r) => objeto(r, { facturas: [GC, BANCO], fuera: [], n: 2, cent: 6050, mes_servicio: 'octubre 2026' }))
+    await page.route(/\/rest\/v1\/rpc\/conta_qbo_simplificadas_del_mes/, (r) => objeto(r, { mes: MES, serie_lista: true, ejercicio: 2026, siguiente: 1, simplificadas: [
+      { clave: 'tpv:2026-11-09T14:43:54Z|60.00', fecha: '2026-11-09', via: 'Tarjeta', cent: 6000, abonado: true, concepto: null, texto: 'Cita online, consultas',
+        nota: 'Pagó con tarjeta en la web y no dio su NIF', quien: 'Admin Norte', at: '2026-11-30T17:21:48Z', invoice_id: null }] }))
+    await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+
+    // 1 · El botón del paso 3: las 7, con su desglose.
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 3 de 5', { timeout: 30_000 })
+    const paso3 = page.locator('[data-prueba="paso-3"]')
+    await expect(paso3.locator('[data-prueba="revisar"]').getByRole('button')).toHaveText('Revisar las 7 facturas', { timeout: 30_000 })
+    await expect(paso3.locator('[data-prueba="desglose-revisar"]')).toHaveText('4 de la serie 1 · 2 de Contasimple · 1 simplificada.')
+
+    // 2 · Con el visto bueno dado antes, «Emitir» no deja: falta una por revisar (la 108).
+    e.vistoBueno = true
+    await page.reload()
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+    await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
+    await expect(page.locator('[data-prueba="bloqueo-emitir"]')).toHaveText('Falta 1 factura por revisar de las 7: revísalas en «Revisar las facturas» («Sin revisar»). Hasta que estén todas, no se emite.', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="emitir-todo"]')).toBeDisabled()
+    await foto(page, `r23u-emitir-sin-revisar-${tam.width}`)
+    e.vistoBueno = false
+    await page.reload()
+
+    // 3 · La revisión: 7 facturas, «Sin revisar (1)» es la 108 de Contasimple, con su forma de pago y su «Está bien».
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 3 de 5', { timeout: 30_000 })
+    await page.locator('[data-prueba="paso-3"] [data-prueba="revisar"]').getByRole('button').click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Revisar las facturas de noviembre de 2026' })).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('[data-prueba="numero"]')).toHaveText('7')
+    await expect(page.locator('[data-prueba="desglose"]')).toHaveText('4 de la serie 1 · 2 de Contasimple · 1 simplificada')
+    await expect(page.locator('[data-prueba="avance-texto"]')).toHaveText('Revisadas 6 de 7')
+    await expect(page.locator('[data-prueba="filtro-todas"]')).toHaveText('Todas (7)')
+    await page.locator('[data-prueba="sin-revisar"]').click()
+    await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 1')
+    await expect(page.locator('[data-prueba="serie-factura"]')).toContainText('Factura de Contasimple (serie 3)')
+    const factura = page.locator('.r22-trabajo')
+    await expect(factura).toContainText('Transportes de Prueba, S.L.')
+    await expect(factura).toContainText('Transferencia bancaria')
+    await expect(factura).toContainText('24,20')
+    await expect(page.locator('[data-prueba="cambiar-cliente"]')).toHaveCount(0)
+    await expect(page.locator('[data-prueba="panel-revisor"]').getByRole('button', { name: /^Corregir/ })).toHaveCount(0)
+    await foto(page, `r23u-revisar-contasimple-${tam.width}`)
+    await page.locator('[data-prueba="esta-bien"]').click()
+    await expect(page.locator('[data-prueba="sin-revisar"]')).toHaveText('No queda ninguna sin revisar', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="avance-texto"]')).toHaveText('Revisadas 7 de 7')
+    await expect(page.locator('[data-prueba="dar-visto-bueno"]')).toBeVisible()
+
+    // 4 · La simplificada: sin destinatario, con su nota interna (no sale en la factura) y «Revisada al decidir».
+    await page.locator('[data-prueba="filtro-todas"]').click()
+    await page.getByRole('searchbox', { name: 'Buscar cliente' }).fill('simplificada')
+    await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 1')
+    await expect(page.locator('[data-prueba="serie-factura"]')).toContainText('Factura simplificada (serie S), sin destinatario')
+    await expect(page.locator('[data-prueba="nota-simplificada"]')).toHaveText('Nota interna de QBO (no sale en la factura): Pagó con tarjeta en la web y no dio su NIF')
+    await expect(page.locator('[data-prueba="revisada-al-decidir"]')).toContainText('factura simplificada (sin destinatario)')
+    await expect(page.locator('[data-prueba="esta-bien"]')).toHaveCount(0)
+    await expect(page.locator('.r22-trabajo')).toContainText('Cita online, consultas')
+    await foto(page, `r23u-revisar-simplificada-${tam.width}`)
+    expect(errores).toEqual([])
+  })
+}

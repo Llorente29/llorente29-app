@@ -259,3 +259,10 @@ label.r22-suplido-opcion { flex-direction: row; align-items: center; cursor: poi
 .r22-clientes button span { font-size: 13px; color: var(--s-apoyo); white-space: nowrap; }
 .r22-elegido { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #EEF4FC; border-radius: 10px; padding: 12px 14px; font-size: 14px; }
 .r22-confirmar { margin: 0; background: #FFF7E6; border: 1px solid #F2D49B; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: #14232B; }
+
+/* R23u · Las otras series en la revisión: el desglose debajo del número de facturas, de qué serie es la factura y la nota
+   interna de QBO de una simplificada (no sale en la factura). */
+.r22-cifras .r23u-desglose { font-size: 13px; color: var(--s-apoyo); font-weight: 400; }
+.r23u-serie { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--s-apoyo); }
+.r23u-nota { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--s-duda-fondo); border: 1px solid var(--s-duda); color: var(--s-tinta); font-size: 13px; line-height: 1.45; }
+.r23u-nota strong { font-weight: 600; }

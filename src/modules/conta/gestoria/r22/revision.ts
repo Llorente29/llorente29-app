@@ -37,8 +37,14 @@ export type EstadoFactura =
   | { que: 'error'; frase: string; quien: string | null; at: string }
   | { que: 'cambiada'; antesCent: number; porSuplido?: boolean; porCorreccion?: boolean }
 
-export function estadoDe(f: Borrador, revisiones: ReadonlyMap<number, RevisionGuardada>): EstadoFactura {
-  const r = revisiones.get(f.cliente.codigo)
+/**
+ * R23u · Lo revisado, por la clave de la factura («<serie>|<cliente>»; la simplificada, «S|<cobro>»): un mismo cliente puede
+ * tener factura en la serie 1 y en la 3 (la 54 de QBO). Por el cliente solo, como antes, si se lee así.
+ */
+export type Revisiones = ReadonlyMap<number | string, RevisionGuardada>
+
+export function estadoDe(f: Borrador, revisiones: Revisiones): EstadoFactura {
+  const r = revisiones.get(f.clave) ?? revisiones.get(f.cliente.codigo)
   if (!r || r.serie !== f.serie) return { que: 'sin_revisar' }
   const mandado = f.mandadoCent ?? f.totalCent
   if (r.totalCent !== mandado) return { que: 'cambiada', antesCent: r.totalCent }
@@ -58,7 +64,7 @@ export interface Avance {
   corregidas: number
 }
 
-export function avance(fs: readonly Borrador[], revisiones: ReadonlyMap<number, RevisionGuardada>): Avance {
+export function avance(fs: readonly Borrador[], revisiones: Revisiones): Avance {
   let revisadas = 0
   let conError = 0
   let corregidas = 0
@@ -83,22 +89,22 @@ export function fraseAvance(a: Avance): string {
 // Una marcada con «Hay un error» (de antes del R22f) cuenta como revisada, como en el avance: sale en Pendientes.
 
 /** Si la factura falta por revisar: sin «Está bien» o revisada con otro importe («Ha cambiado»). */
-export function faltaPorRevisar(f: Borrador, revisiones: ReadonlyMap<number, RevisionGuardada>): boolean {
+export function faltaPorRevisar(f: Borrador, revisiones: Revisiones): boolean {
   const e = estadoDe(f, revisiones).que
   return e === 'sin_revisar' || e === 'cambiada'
 }
 
 /** Las facturas que faltan por revisar, en su orden: «Sin revisar (N)». Son las que no cuenta «Revisadas X de N». */
-export const sinRevisar = (fs: readonly Borrador[], revisiones: ReadonlyMap<number, RevisionGuardada>): Borrador[] => fs.filter((f) => faltaPorRevisar(f, revisiones))
+export const sinRevisar = (fs: readonly Borrador[], revisiones: Revisiones): Borrador[] => fs.filter((f) => faltaPorRevisar(f, revisiones))
 
 /** Las facturas que faltan por revisar y tienen avisos: «Con avisos (N)». Las ya revisadas no cuentan. */
-export const conAvisosSinRevisar = (fs: readonly Borrador[], revisiones: ReadonlyMap<number, RevisionGuardada>): Borrador[] =>
+export const conAvisosSinRevisar = (fs: readonly Borrador[], revisiones: Revisiones): Borrador[] =>
   fs.filter((f) => f.avisos.length > 0 && faltaPorRevisar(f, revisiones))
 
 export type FiltroFacturas = 'todas' | 'sin_revisar' | 'con_avisos'
 
 /** Las facturas que se ven con el filtro y el buscador (nombre, código o NIF). */
-export function filtrarFacturas(fs: readonly Borrador[], revisiones: ReadonlyMap<number, RevisionGuardada>, filtro: FiltroFacturas, busqueda: string): Borrador[] {
+export function filtrarFacturas(fs: readonly Borrador[], revisiones: Revisiones, filtro: FiltroFacturas, busqueda: string): Borrador[] {
   const q = sinTildes(busqueda.trim())
   return fs.filter((f) => (filtro === 'todas' || (faltaPorRevisar(f, revisiones) && (filtro === 'sin_revisar' || f.avisos.length > 0)))
     && (!q || sinTildes(f.cliente.nombre).includes(q) || String(f.cliente.codigo).includes(q) || sinTildes(f.cliente.nif ?? '').includes(q)))
@@ -109,7 +115,7 @@ const sinTildes = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
  * Después de «Está bien» en la factura `desde` (su clave): la siguiente que falta por revisar detrás de ella y, si no
  * queda ninguna detrás, la primera de delante. null si no queda ninguna (sin contar `desde`).
  */
-export function siguienteSinRevisar(fs: readonly Borrador[], revisiones: ReadonlyMap<number, RevisionGuardada>, desde: string): string | null {
+export function siguienteSinRevisar(fs: readonly Borrador[], revisiones: Revisiones, desde: string): string | null {
   const i = fs.findIndex((f) => f.clave === desde)
   const orden = [...fs.slice(i + 1), ...fs.slice(0, Math.max(0, i))]
   return orden.find((f) => f.clave !== desde && faltaPorRevisar(f, revisiones))?.clave ?? null

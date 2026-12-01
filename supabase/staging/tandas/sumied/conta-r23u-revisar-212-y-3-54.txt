@@ -1,0 +1,6 @@
+# R23u · La serie 3 con las líneas de la serie 3 mandadas (la 3/54), Contasimple en la relación del mes y «Revisada al decidir»
+# en la serie 3 (la 0610, que cambia: en ROLLBACK desde la rama; de verdad desde main al fusionar) y su prueba. La 0615 no hace
+# nada en staging (sin la empresa de QBO).
+supabase/migrations/20261201T0610_r23u_serie3_y_revision.sql
+supabase/staging/sql/20261201_r23u_serie3_y_revision_prueba.sql
+supabase/migrations/20261201T0615_r23u_revisadas_al_decidir_serie3.sql
