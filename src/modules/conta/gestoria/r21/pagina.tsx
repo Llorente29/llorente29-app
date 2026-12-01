@@ -306,8 +306,8 @@ export function FacturarMesPage() {
       clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...anterioresAntes], incluye, suplidos: sp.datos, correcciones: cr.datos,
       // A01 · La autónoma: cada línea con su retención.
       retiene: tabla.retiene,
-      // A02 · Y sus líneas con los textos de su Cegid (la autónoma); QBO, como siempre.
-      comoSuCegid: tabla.comoSuCegid ?? null })
+      // A02 · Con sus propios conceptos (la autónoma), sus líneas con los nombres de QBO: la factura, igual que la de QBO.
+      comoQbo: tabla.comoQbo ? { conceptos: tabla.comoQbo, nombres: tabla.cegid } : null })
     return { de, revision }
   }
   // R23v · El PDF con todas las facturas (el de «Revisar las facturas»): una ya emitida, con su número y su fecha; las demás, como borrador.
