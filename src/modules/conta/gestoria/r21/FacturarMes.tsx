@@ -66,7 +66,8 @@ export interface PropsFacturarMes {
   /** R21e · El mes aún no tiene cobros: lo que GoCardless tiene previsto, en una frase. Con él, abre en el paso 1. */
   sinCobros?: string | null
   /** R22a · Paso 4: «Revisar las N facturas» (cómo quedarán, con el modelo de Sumied). Sin él, no sale el botón. */
-  revisar?: { facturas: number; alAbrir: () => void } | null
+  /** R23u · Con «Facturar con Sumied», las de todas las series, con su desglose («197 de la serie 1 · 11 de Contasimple · 4 simplificadas»). */
+  revisar?: { facturas: number; desglose?: string | null; alAbrir: () => void } | null
   /** R22b · Las facturas marcadas con «Hay un error» en la revisión: salen en Pendientes, con «Ver la factura». */
   conError?: readonly { clave: string; cliente: string; importeCent: number; frase: string; quien: string | null }[]
   alVerFactura?: (clave: string) => void
@@ -271,7 +272,7 @@ export function FacturarMes(p: PropsFacturarMes) {
       ) : (
         <div className="r21-botones" data-prueba="revisar">
           <button type="button" className="r21-boton" disabled={!p.revisar || nFacturas === 0} onClick={p.revisar?.alAbrir}>Revisar las {nFacturas.toLocaleString('es-ES')} {nFacturas === 1 ? 'factura' : 'facturas'}</button>
-          <span className="r21-nota">Cómo quedará cada una, con lo que hay que mirar marcado. Desde ahí, el PDF y el Excel para QBO, y «Todo correcto» cuando QBO da el visto bueno.</span>
+          <span className="r21-nota">{p.revisar?.desglose && <><strong data-prueba="desglose-revisar">{p.revisar.desglose}.</strong> </>}Cómo quedará cada una, con lo que hay que mirar marcado. Desde ahí, el PDF y el Excel para QBO, y «Todo correcto» cuando QBO da el visto bueno.</span>
         </div>
       )}
       {p.relacion && (
@@ -384,6 +385,7 @@ export function FacturarMes(p: PropsFacturarMes) {
         {p.revisar && p.revisar.facturas > 0 && (
           <div className="r21-botones" data-prueba="revisar">
             <button type="button" className="r21-boton" data-tipo="otro" onClick={p.revisar.alAbrir}>Revisar las {p.revisar.facturas.toLocaleString('es-ES')} {p.revisar.facturas === 1 ? 'factura' : 'facturas'}</button>
+            {p.revisar.desglose && <span className="r21-nota" data-prueba="desglose-revisar">{p.revisar.desglose}</span>}
             <span className="r21-nota">Cómo quedará cada una al generarla, con lo que hay que mirar marcado. Desde ahí, el PDF y el Excel para QBO.</span>
           </div>
         )}

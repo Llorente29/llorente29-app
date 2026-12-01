@@ -36,7 +36,7 @@ export interface PropsResumenDelMes {
    * todas las facturas (el de «Revisar las facturas»). Sin esto, el Excel sale sin las líneas y no hay «Facturas (PDF)».
    */
   paraQbo?: {
-    facturas: () => Promise<Pick<DatosExcelQbo, 'facturas' | 'revisiones' | 'fechas'> | null>
+    facturas: () => Promise<Pick<DatosExcelQbo, 'facturas' | 'revisiones' | 'fechas' | 'emitidas'> | null>
     alBajarPdfFacturas: () => Promise<string>
   } | null
 }
@@ -112,9 +112,9 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
         const nombre = ficheroExcelQbo(p.empresa.nombre, p.mes)
         bajarBytes(await excelQbo({ empresa: p.empresa.nombre, mes: p.mes, hecho: new Date(), resumen: r, relacion: rel?.relacion ?? null,
           noPendientes: { contasimple: rel?.contasimple ?? [], porAnadir: p.porAnadir?.claves ?? [] }, facturas: f?.facturas ?? null, revisiones: f?.revisiones ?? null,
-          fechas: f?.fechas ?? null }), nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+          fechas: f?.fechas ?? null, emitidas: f?.emitidas ?? null }), nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         const lineas = f?.facturas?.reduce((t, x) => t + x.lineas.length, 0) ?? 0
-        setFrase({ tono: 'bien', texto: f?.facturas ? `Bajado: ${nombre}, con ${f.facturas.length.toLocaleString('es-ES')} facturas y ${lineas.toLocaleString('es-ES')} líneas de la serie 1.`
+        setFrase({ tono: 'bien', texto: f?.facturas ? `Bajado: ${nombre}, con ${f.facturas.length.toLocaleString('es-ES')} facturas y ${lineas.toLocaleString('es-ES')} líneas.`
           : `Bajado: ${nombre}, sin las líneas de cada factura (aún se están leyendo): vuelve a bajarlo en unos segundos.` })
       }
     } catch (e) { setFrase({ tono: 'mal', texto: msg(e) }) } finally { setOcupado(false) }

@@ -37,7 +37,7 @@ export function FacturaQbo({ d, etiqueta }: { d: DatosFacturaQbo; etiqueta: stri
             ? <img className="fq-logo" data-prueba="logo" src={`data:image/${d.emisor.logo.formato === 'PNG' ? 'png' : 'jpeg'};base64,${d.emisor.logo.base64}`} alt={`Logo de ${d.emisor.nombre}`} />
             : <span />}
           <div className="fq-titulo">
-            <div className="fq-factura">{QBO_PDF.factura}</div>
+            <div className="fq-factura">{d.simplificada ? QBO_PDF.simplificada : QBO_PDF.factura}</div>
             <div className="fq-numero" data-prueba="numero-factura">Nº {d.numero ?? QBO_PDF.sinNumero}</div>
             <div className="fq-apoyo" data-prueba="fecha-factura">Fecha: {d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}</div>
             {d.periodo && <div className="fq-apoyo" data-prueba="periodo-factura">{fraseDelPeriodo(d.periodo)}</div>}
@@ -51,13 +51,16 @@ export function FacturaQbo({ d, etiqueta }: { d: DatosFacturaQbo; etiqueta: stri
             {d.emisor.direccion.map((l) => <div key={l}>{l}</div>)}
             {d.emisor.contacto && <div>{d.emisor.contacto}</div>}
           </div>
-          <div className="fq-cliente">
-            <div className="fq-etiqueta">{QBO_PDF.cliente}</div>
-            <div className="fq-nombre" data-prueba="cliente">{d.cliente.nombre}</div>
-            {d.cliente.nif && <div>NIF {d.cliente.nif}</div>}
-            {d.cliente.direccion.map((l) => <div key={l}>{l}</div>)}
-            {d.cliente.codigo != null && <div className="fq-apoyo">Código cliente {d.cliente.codigo}</div>}
-          </div>
+          {/* R23u · Una simplificada no lleva destinatario: sin el recuadro del cliente, como su PDF. */}
+          {!d.simplificada && (
+            <div className="fq-cliente">
+              <div className="fq-etiqueta">{QBO_PDF.cliente}</div>
+              <div className="fq-nombre" data-prueba="cliente">{d.cliente.nombre}</div>
+              {d.cliente.nif && <div>NIF {d.cliente.nif}</div>}
+              {d.cliente.direccion.map((l) => <div key={l}>{l}</div>)}
+              {d.cliente.codigo != null && <div className="fq-apoyo">Código cliente {d.cliente.codigo}</div>}
+            </div>
+          )}
         </div>
 
         <div className="fq-tabla" role="table" aria-label="Líneas de la factura">

@@ -128,3 +128,32 @@ describe('R23v · el libro, abierto hoja a hoja', () => {
     }))
   })
 })
+
+// R23u (01/12) · Las hojas «Facturas» y «Conceptos» llevan las de todas las series de la revisión: Contasimple (serie 3) y
+// las simplificadas (serie S), con su base y su IVA, en el orden de la revisión. Y el PDF de las facturas, las mismas.
+import { borradoresContasimple, borradoresSimplificadas, datosDeLaVista } from '@/modules/conta/gestoria/r23u/otrasSeries'
+describe('R23u · el Excel y el PDF con las 3 series', () => {
+  const c3 = borradoresContasimple([{ cliente: 902001, nombre: 'Cliente Seis', cobros: ['GCS'], total_cent: 3630, lineas: [{ concepto: 'Contasimple · octubre 2026', base_cent: 3000, iva_cent: 630 }],
+    pdf: { filas: [{ tipo: 'linea', nombre: 'Contasimple', mes: 'octubre 2026', explicacion: null, cantidad: 1, precioCent: 3000, importeCent: 3000 }], pago: { forma: 'Domiciliación bancaria SEPA', detalle: null }, pagado: { fecha: '2026-11-04', cent: 3630 } } }])
+  const sS = borradoresSimplificadas(simpl)
+  const todas = [...revision.facturas, ...c3, ...sS]
+  const { hojas, series } = hojasExcelQbo(datos({ facturas: todas, emitidas: new Map([['1|101', { numero: '2026/1/2750', fecha: '2026-11-30' }]]) }))
+  const hoja = (n: string) => hojas.find((h) => h.nombre === n)!
+  it('«Facturas»: las de la serie 1, la de Contasimple y la simplificada, con base e IVA, una vez cada una', () => {
+    const f = hoja('Facturas').filas
+    expect(f.map((x) => [x[0], x[1], x[2], x[5], x[6], x[7]])).toEqual([
+      ['2026/1/2750', '1', 101, 160, 33.6, 193.6], [SE_PONE_AL_EMITIR, '1', 102, 60, 12.6, 72.6],
+      [SE_PONE_AL_EMITIR, '3 · Contasimple', 902001, 30, 6.3, 36.3], [SE_PONE_AL_EMITIR, 'S · Simplificada', null, 67.11, 14.09, 81.2]])
+    expect(series.map(([s, t]) => [s, t.n, t.base, t.iva, t.total])).toEqual([['1', 2, 22000, 4620, 26620], ['3', 1, 3000, 630, 3630], ['S', 1, 6711, 1409, 8120]])
+  })
+  it('«Conceptos»: una fila por línea, también de Contasimple y de la simplificada', () => {
+    const c = hoja('Conceptos').filas
+    expect(c.length).toBe(5)
+    expect(c.slice(3).map((x) => [x[1], x[4], x[8], x[10], x[12]])).toEqual([[902001, '0016', 30, 6.3, 36.3], [null, 'S', 67.11, 14.09, 81.2]])
+  })
+  it('el PDF: la simplificada sin destinatario; Contasimple con su cliente', () => {
+    const emisor = { nombre: 'Gestoría', nif: 'B00000000', direccion: [], contacto: null, logo: null }
+    expect(datosDeLaVista(sS[0], emisor)).toMatchObject({ simplificada: true, periodo: null, cliente: { nombre: 'Sin destinatario', codigo: null }, totalCent: 8120 })
+    expect(datosDeLaVista(c3[0], emisor)).toMatchObject({ cliente: { nombre: 'Cliente Seis', codigo: 902001 }, totalCent: 3630, baseCent: 3000, ivaCent: 630 })
+  })
+})

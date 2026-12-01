@@ -25,12 +25,15 @@ const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100)
 // eslint-disable-next-line no-restricted-syntax -- x es un entero (céntimos): a euros con dos decimales
 const aEuros = (x: number) => (x / 100).toFixed(2)
 
-/** Lo revisado vivo (no sustituido) de un mes y una serie, por cliente de Cegid. */
-export async function leerRevisiones(empresa: string, mes: string, serie = '1'): Promise<Map<number, RevisionGuardada>> {
+/**
+ * Lo revisado vivo (no sustituido) de un mes, por la clave de su factura («<serie>|<cliente de Cegid>»). R23u · De todas las
+ * series (la 1 y Contasimple, la 3): un cliente puede tener las dos (la 54 de QBO).
+ */
+export async function leerRevisiones(empresa: string, mes: string): Promise<Map<string, RevisionGuardada>> {
   const r = await tabla('conta_factura_revision').select('cliente, serie, total, estado, frase, quien, at, por_decision, decision_at')
-    .eq('company_id', empresa).eq('mes', `${mes}-01`).eq('serie', serie).is('sustituido_at', null).limit(5000)
+    .eq('company_id', empresa).eq('mes', `${mes}-01`).is('sustituido_at', null).limit(5000)
   if (r.error) throw new Error(mensaje('No se ha podido leer lo revisado', r.error))
-  return new Map(((r.data ?? []) as Fila[]).map((x) => [Number(x.cliente), {
+  return new Map(((r.data ?? []) as Fila[]).map((x) => [`${String(x.serie)}|${Number(x.cliente)}`, {
     cliente: Number(x.cliente), serie: String(x.serie), totalCent: cent(x.total), estado: String(x.estado) as EstadoRevision,
     frase: x.frase == null ? null : String(x.frase), quien: x.quien == null ? null : String(x.quien), at: String(x.at),
     // R23r · La revisión que escribió una decisión (2340): «Revisada al decidir: …» y cuándo se decidió.

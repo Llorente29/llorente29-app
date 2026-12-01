@@ -30,7 +30,7 @@ import { retieneQ10 } from '../q10/serie'
 import { darVistoBueno, dejarParaDespues, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
 import { armarRevision, COLUMNAS_EXCEL_CON_NUMERO, filasExcelConNumero } from '../r22/borradores'
-import { bajarBytes, datosBorrador, emisorQbo, pdfDeTodas } from '../r22/pdf'
+import { bajarBytes, emisorQbo, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
 import { contarCorreccionesDe, deshacerCorreccion, deshacerSuplido, guardarCorreccion, leerCorrecciones, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, leerTrabajadoresDeClientes, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
 import { contarCorrecciones, type NoSeFactura } from '../r22/correcciones'
@@ -41,7 +41,9 @@ import { EmitirQbo } from '../r23/EmitirQbo'
 import { RelacionDelMes } from '../r23/RelacionDelMes'
 import { EnviarFacturas } from '../r23i/EnviarFacturas'
 import { ResumenDelMes } from '../r23n/ResumenDelMes'
-import { leerAvanceEmision, leerEmitidasQbo } from '@/modules/conta/services/emitirQboService'
+import { leerAvanceEmision, leerContasimple, leerEmitidasQbo, leerSimplificadas } from '@/modules/conta/services/emitirQboService'
+import { borradoresContasimple, borradoresSimplificadas, datosDeLaVista, desglose, emitidasPorClave, notasDeSimplificadas, revisionesDeSimplificadas } from '../r23u/otrasSeries'
+import { sinRevisar } from '../r22/revision'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
@@ -95,6 +97,17 @@ export function FacturarMesPage() {
   // R22b · Lo revisado de cada factura (también fuera de la revisión: los errores salen en Pendientes), la factura con
   // la que se abre la revisión desde Pendientes y el logo de la empresa (Ajustes) para la factura.
   const rv = useLeerConservando(listo ? () => leerRevisiones(empresa.id, mes) : null, `${empresa?.id}:${mes}:r22-revisiones`, `${empresa?.id}:${mes}`)
+  // R23u · Con «Facturar con Sumied», se revisan también Contasimple (serie 3, con la 3/54 del banco) y las simplificadas
+  // (serie S): las dos las arma la base. Lo revisado de las simplificadas es su decisión (la tomó una persona).
+  const cs3 = useLeerConservando(listo && mesSumied ? () => leerContasimple(empresa.id, mes) : null, `${empresa?.id}:${mes}:${mesSumied ? 'sumied' : 'cegid'}:r23u-contasimple`, `${empresa?.id}:${mes}`)
+  const sS = useLeerConservando(listo && mesSumied ? () => leerSimplificadas(empresa.id, mes) : null, `${empresa?.id}:${mes}:${mesSumied ? 'sumied' : 'cegid'}:r23u-simplificadas`, `${empresa?.id}:${mes}`)
+  const otras = useMemo(() => {
+    if (!mesSumied) return null
+    const c = borradoresContasimple(cs3.datos?.facturas ?? [], cg.datos?.clientes ?? [])
+    const s = borradoresSimplificadas(sS.datos)
+    return { contasimple: c, simplificadas: s, facturas: [...c, ...s], notas: notasDeSimplificadas(sS.datos) }
+  }, [mesSumied, cs3.datos, sS.datos, cg.datos])
+  const revisiones = useMemo(() => new Map([...(rv.datos ?? new Map()), ...revisionesDeSimplificadas(mesSumied ? sS.datos : null)]), [rv.datos, sS.datos, mesSumied])
   const [revisarDesde, setRevisarDesde] = useState<string | null>(null)
   // La clave lleva si se está revisando: useLeer solo vuelve a leer cuando cambia la clave, no cuando la lectura deja de
   // ser null (sin esto, al abrir la revisión no leía nunca y la pantalla se quedaba cargando).
@@ -291,21 +304,26 @@ export function FacturarMesPage() {
   }
   // R23v · El PDF con todas las facturas (el de «Revisar las facturas»): una ya emitida, con su número y su fecha; las demás, como borrador.
   const nombreFicheroFacturas = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
-  const emitidasDeLaSerie1 = async () => new Map((await leerEmitidasQbo(empresa.id, mes)).filter((e) => e.serie === '1')
-    .map((e) => [e.cliente, { numero: e.numero, fecha: e.fecha }] as const))
+  // R23u · Las ya emitidas de todas las series, por la clave de su factura en la revisión (la simplificada, por su cobro).
+  const emitidasDeTodas = async () => emitidasPorClave(await leerEmitidasQbo(empresa.id, mes), mesSumied ? sS.datos : null)
+  // R23u · Todas las facturas que se revisan, en el orden de la revisión: la serie 1 (las que se emiten), Contasimple y las
+  // simplificadas.
+  const todasDeLaRevision = (revision: ReturnType<typeof armarRevision>) => [...revision.facturas.filter((f) => f.lineas.length), ...(otras?.facturas ?? [])]
   const bajarPdfFacturas = async (revision: ReturnType<typeof armarRevision>, de: ReturnType<typeof datosDeLaRevision>, emisor: ReturnType<typeof emisorQbo>) => {
-    const emitibles = revision.facturas.filter((f) => f.lineas.length)
-    // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
+    const todas = todasDeLaRevision(revision)
+    // Se deja pintar «Preparando…» antes de hacer el PDF, que con 212 facturas tarda unos segundos.
     await new Promise((r) => setTimeout(r, 30))
-    const em = await emitidasDeLaSerie1()
-    const bytes = pdfDeTodas(emitibles.map((f) => {
-      const e = em.get(f.cliente.codigo)
-      const dd = datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })
+    const em = await emitidasDeTodas()
+    const bytes = pdfDeTodas(todas.map((f) => {
+      const e = em.get(f.clave)
+      const dd = datosDeLaVista(f, emisor, de.direcciones.get(f.cliente.codigo) ?? [])
       return e?.numero && e.fecha ? { ...dd, numero: e.numero, fecha: e.fecha } : dd
     }))
     bajarBytes(bytes, `${nombreFicheroFacturas}.pdf`)
-    const sinEmitir = revision.facturas.length - emitibles.length
-    return `Bajado: ${nombreFicheroFacturas}.pdf, con ${emitibles.length} ${emitibles.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
+    const n1 = todas.filter((f) => f.serie === '1').length
+    const sinEmitir = revision.facturas.length - n1
+    const cuantas = otras?.facturas.length ? ` (${desglose(n1, otras.contasimple.length, otras.simplificadas.length)})` : ''
+    return `Bajado: ${nombreFicheroFacturas}.pdf, con ${todas.length} ${todas.length === 1 ? 'factura' : 'facturas'}${cuantas}${revision.noCuadran.length ? `, sin las ${revision.noCuadran.length} que no cuadran` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
   }
   // R23v · Lo de QBO desde el paso 3 (y desde «Revisar las facturas»): lo que aún no se ha leído (el logo, el «Qué incluye» y, de
   // enero a marzo, las facturas del año anterior) se lee al pulsar.
@@ -320,7 +338,9 @@ export function FacturarMesPage() {
       const x = await revisionAlPulsar()
       if (!x) return null
       const fechas = new Map((md.datos ?? []).map((m) => [m.gcCobroId, x.de.fecha(m.gcCobroId, m.origen ?? null)] as const))
-      return { facturas: x.revision.facturas.filter((f) => f.lineas.length), revisiones: rv.datos ?? new Map(), fechas }
+      // R23u · Las de todas las series (la 1, Contasimple y las simplificadas), con su base y su IVA, y lo revisado de cada una.
+      for (const f of otras?.facturas ?? []) for (const l of f.lineas) if (!fechas.has(l.gcCobroId)) fechas.set(l.gcCobroId, f.pagadoEl)
+      return { facturas: todasDeLaRevision(x.revision), revisiones, fechas, emitidas: await emitidasDeTodas() }
     },
     alBajarPdfFacturas: async () => {
       const x = await revisionAlPulsar()
@@ -346,20 +366,28 @@ export function FacturarMesPage() {
     // R22f · Los trabajadores de cada cliente, por su código de Cegid. Si no se pueden leer, no se proponen (se escriben).
     const trabajadores = new Map<number, string[]>()
     for (const [party, codigo] of d.datos!.codigoCliente) { const ts = tw.datos?.get(party); if (ts?.length) trabajadores.set(codigo, [...(trabajadores.get(codigo) ?? []), ...ts]) }
-    const emitibles = revision.facturas.filter((f) => f.lineas.length)
     const emisor = emisorQbo(d.datos!.empresa, lg.datos?.logo ?? null)
+    // R23u · Todas las facturas del mes que se revisan (la serie 1, Contasimple y las simplificadas) y las que faltan.
+    const todasRevisar = [...revision.facturas, ...(otras?.facturas ?? [])]
+    const faltan = sinRevisar(todasRevisar, revisiones).length
+    const desgloseTexto = desglose(revision.facturas.length, otras?.contasimple.length ?? 0, otras?.simplificadas.length ?? 0)
     if (emitiendo === clave) return (
       <EmitirQbo empresa={{ id: empresa.id, nombre: empresa.nombre }} accountId={accountId!} mes={mes} serie="1" revision={revision} emisor={emisor}
-        direcciones={de.direcciones} quien={userName ?? null}
+        direcciones={de.direcciones} quien={userName ?? null} sinRevisar={mesSumied ? { faltan, de: todasRevisar.length } : null}
         alVolver={() => { setEmitiendo(null); recargar() }} />
     )
     return (
       <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision} direcciones={de.direcciones} cuentas555={c555.datos ?? null}
         resumen={<ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} />}
+        otras={otras ? { facturas: otras.facturas, notas: otras.notas, desglose: desgloseTexto } : null}
         paso4={{ totalCent: todo.paso4.serie1.totalCent, facturas: todo.paso4.serie1.facturas }}
         alVolver={() => { setRevisando(null); setRevisarDesde(null) }}
-        revisiones={rv.datos ?? new Map()} vistoBueno={vbL.datos ? { quien: vbL.datos.quien, at: vbL.datos.at } : null} inicial={revisarDesde}
-        alRevisar={async (f, estado, texto) => { const dicho = await revisarFactura(empresa.id, mes, f.serie, f.cliente.codigo, f.mandadoCent, estado, texto); rv.recargar(); return dicho }}
+        revisiones={revisiones} vistoBueno={vbL.datos ? { quien: vbL.datos.quien, at: vbL.datos.at } : null} inicial={revisarDesde}
+        alRevisar={async (f, estado, texto) => {
+          // R23u · Una simplificada la decidió una persona en Pendientes: ya está revisada al decidir, no se apunta aquí.
+          if (f.serie === 'S') throw new Error('Esta factura simplificada ya está revisada: la decidió una persona en Pendientes. Si está mal, se cambia allí.')
+          const dicho = await revisarFactura(empresa.id, mes, f.serie, f.cliente.codigo, f.mandadoCent, estado, texto); rv.recargar(); return dicho
+        }}
         alSuplido={async (f, linea, cent, texto) => { const dicho = await marcarSuplido(empresa.id, mes, f.serie, f.cliente.codigo, linea, cent, texto); sp.recargar(); return dicho }}
         alQuitarSuplido={async (f, linea) => { const dicho = await deshacerSuplido(empresa.id, mes, f.serie, f.cliente.codigo, linea); sp.recargar(); return dicho }}
         alCorregir={async (f, linea, c) => { const dicho = await guardarCorreccion(empresa.id, mes, f.serie, f.cliente.codigo, linea, c); cr.recargar(); return dicho }}
@@ -372,17 +400,22 @@ export function FacturarMesPage() {
         alTodoCorrecto={async () => {
           // El mismo visto bueno del paso 4 (conta_factura_visto_bueno), con el total y las facturas del paso 4.
           const dicho = await todoCorrecto(empresa.id, mes, '1', todo.paso4!.serie1.totalCent, todo.paso4!.serie1.facturas)
-          frase('vb', { estado: 'bien', frase: dicho }); vbL.recargar()
-          return dicho
+          // R23u · Y el de Contasimple (serie 3), con sus facturas revisadas: el mismo que pide «Emitir» para la serie 3.
+          const c3 = otras?.contasimple ?? []
+          const dicho3 = c3.length ? await todoCorrecto(empresa.id, mes, '3', c3.reduce((t, x) => t + x.totalCent, 0), c3.length) : null
+          const todoDicho = dicho3 ? `${dicho} Contasimple (serie 3): ${dicho3}` : dicho
+          frase('vb', { estado: 'bien', frase: todoDicho }); vbL.recargar()
+          return todoDicho
         }}
         alBajarPdf={() => bajarPdfFacturas(revision, de, emisor)}
         alBajarExcel={async () => {
-          // R23f · Con el número y la fecha de cada factura emitida delante («Por emitir» si aún no lo está).
-          const em = await emitidasDeLaSerie1()
-          const filas = filasExcelConNumero(emitibles, em)
+          // R23f · Con el número y la fecha de cada factura emitida delante («Por emitir» si aún no lo está). R23u · Las 212.
+          const em = await emitidasDeTodas()
+          const todas = todasDeLaRevision(revision)
+          const filas = filasExcelConNumero(todas, em)
           const f = exportarTabla('xlsx', { nombre: nombreFicheroFacturas, titulo: em.size ? 'Facturas' : 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
             columnas: COLUMNAS_EXCEL_CON_NUMERO.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Suplido', 'Total'].includes(t) })), filas })
-          return f ? `Bajado: ${f}, ${filas.length} líneas de ${emitibles.length} facturas${em.size ? `, ${em.size} ya con su número y su fecha` : ''}.` : 'No había nada que bajar.'
+          return f ? `Bajado: ${f}, ${filas.length} líneas de ${todas.length} facturas${em.size ? `, ${em.size} ya con su número y su fecha` : ''}.` : 'No había nada que bajar.'
         }} />
     )
   }
@@ -557,7 +590,9 @@ export function FacturarMesPage() {
   return (
     <FacturarMes empresa={empresa.nombre} mes={mes} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
       sinCobros={sinCobros}
-      revisar={todo.paso4 ? { facturas: todo.paso4.serie1.facturas, alAbrir: () => { setRevisando(clave); window.scrollTo({ top: 0 }) } } : null}
+      revisar={todo.paso4 ? { facturas: todo.paso4.serie1.facturas + (otras?.facturas.length ?? 0),
+        desglose: otras?.facturas.length ? desglose(todo.paso4.serie1.facturas, otras.contasimple.length, otras.simplificadas.length) : null,
+        alAbrir: () => { setRevisando(clave); window.scrollTo({ top: 0 }) } } : null}
       pasos={todo.pasos} preparar={{ frase: fraseDe('preparar'), alPulsar: () => void preparar() }}
       casos={casosVista} ocupado={ocupado} frases={Object.fromEntries(Object.entries(frases).filter(([k]) => k.startsWith(`${clave}|`))
         .map(([k, v]) => [k.slice(clave.length + 1), mesSumied ? { ...v, frase: enPalabrasDeQbo(v.frase) } : v]))}

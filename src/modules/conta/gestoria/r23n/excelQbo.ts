@@ -14,7 +14,7 @@
 // tests/unit/modules/conta/r23n/excelQbo.test.ts, que abre el libro y lo lee hoja a hoja.
 
 import type { Borrador } from '../r22/borradores'
-import { estadoDe, type RevisionGuardada } from '../r22/revision'
+import { estadoDe, type Revisiones } from '../r22/revision'
 import type { Relacion } from '../r23/relacion'
 import { claveDelCobro, lineasCuadre, TEXTO_SUPLIDO, type ResumenMes } from './resumen'
 
@@ -30,9 +30,12 @@ export interface DatosExcelQbo {
   relacion?: Relacion | null
   /** Las claves de los cobros de Contasimple y de los cobros por añadir: no son pendientes (como en resumen.ts). */
   noPendientes?: { contasimple: readonly string[]; porAnadir: readonly string[] }
-  /** Las facturas de la serie 1 con sus líneas (las que se emiten). */
+  /** Las facturas con sus líneas (las que se emiten), en el orden de la revisión. R23u · De todas las series: la 1, Contasimple
+   *  (serie 3) y las simplificadas (serie S). */
   facturas?: readonly Borrador[] | null
-  revisiones?: ReadonlyMap<number, RevisionGuardada> | null
+  revisiones?: Revisiones | null
+  /** R23u · El número y la fecha de cada una ya emitida, por la clave de su factura («1|54», «3|54», «S|<cobro>»). */
+  emitidas?: ReadonlyMap<string, { numero: string | null; fecha: string | null }> | null
   /** El día de cada cobro (AAAA-MM-DD), por su clave. */
   fechas?: ReadonlyMap<string, string | null> | null
 }
@@ -60,7 +63,7 @@ export const viaDe = (origen: string | null) => (origen == null ? 'GoCardless' :
 const quitarCodigo = (nombre: string, codigo: number | null) => (codigo != null ? nombre.replace(new RegExp(`\\s*\\(${codigo}\\)$`), '') : nombre)
 
 /** Cómo está revisada una factura: revisada, revisada al decidir, con error o sin revisar. */
-export function estadoEnPalabras(f: Borrador, revisiones: ReadonlyMap<number, RevisionGuardada> | null | undefined): string {
+export function estadoEnPalabras(f: Borrador, revisiones: Revisiones | null | undefined): string {
   const s = estadoDe(f, revisiones ?? new Map())
   if (s.que === 'bien') return s.porDecision ? 'Revisada al decidir' : 'Revisada'
   if (s.que === 'error') return `Con error${s.frase ? `: ${s.frase}` : ''}`
@@ -72,6 +75,15 @@ export function estadoEnPalabras(f: Borrador, revisiones: ReadonlyMap<number, Re
 function numeroDe(r: ResumenMes, serie: string, cliente: number): string {
   const s = r.normales.find((x) => x.serie === serie)
   return s?.facturas.find((f) => f.cliente === cliente && f.numero)?.numero ?? SE_PONE_AL_EMITIR
+}
+
+/** R23u · Cómo se nombra cada serie en el Excel. */
+const NOMBRE_SERIE_EXCEL: Record<string, string> = { '1': '1', '3': '3 · Contasimple', S: 'S · Simplificada' }
+/** R23u · El nº de una factura de la revisión: el de la emitida (por su clave) o, en la serie 1 y la 3, el del resumen. */
+function numeroDeFactura(d: DatosExcelQbo, f: Borrador): string {
+  const em = d.emitidas?.get(f.clave)?.numero
+  if (em) return em
+  return f.serie === 'S' ? SE_PONE_AL_EMITIR : numeroDe(d.resumen, f.serie, f.cliente.codigo)
 }
 
 /** Las hojas del libro (sin formato): lo que se prueba. */
@@ -89,9 +101,12 @@ export function hojasExcelQbo(d: DatosExcelQbo): { hojas: HojaExcel[]; series: [
     porSerie.set(serie, { n: x.n + 1, base: base == null || x.base == null ? null : x.base + base, iva: iva == null || x.iva == null ? null : x.iva + iva,
       sup: sup == null || x.sup == null ? null : x.sup + sup, total: x.total + total })
   }
+  // R23u · Las de la revisión van con su base, su IVA y sus líneas; del resumen, solo las que no están en ella.
+  const enFs = new Set((fs ?? []).map((f) => f.clave))
   for (const s of r.normales) {
     if (s.serie === '1' && fs) continue
     for (const f of s.facturas) {
+      if (enFs.has(`${s.serie}|${f.cliente}`)) continue
       facturas.push([f.numero ?? SE_PONE_AL_EMITIR, s.serie === '3' ? '3 · Contasimple' : s.serie, f.cliente, quitarCodigo(f.nombre, f.cliente), null, null, null, e(f.totalCent), null,
         s.serie === '3' ? 'Contasimple: no se revisa aquí' : '—'])
       sumar(s.serie, null, null, null, f.totalCent)
@@ -100,9 +115,9 @@ export function hojasExcelQbo(d: DatosExcelQbo): { hojas: HojaExcel[]; series: [
   if (fs) {
     const filas1: Celda[][] = fs.map((f) => {
       const sup = f.suplidos.reduce((t, x) => t + x.cent, 0)
-      sumar('1', f.baseCent, f.ivaCent, sup, f.totalCent)
-      return [numeroDe(r, '1', f.cliente.codigo), '1', f.cliente.codigo, f.cliente.nombre, f.cliente.nif ?? '', e(f.baseCent), e(f.ivaCent), e(f.totalCent), f.lineas.length,
-        estadoEnPalabras(f, d.revisiones)]
+      sumar(f.serie, f.baseCent, f.ivaCent, sup, f.totalCent)
+      return [numeroDeFactura(d, f), NOMBRE_SERIE_EXCEL[f.serie] ?? f.serie, f.serie === 'S' ? null : f.cliente.codigo, f.cliente.nombre, f.cliente.nif ?? '', e(f.baseCent), e(f.ivaCent),
+        e(f.totalCent), f.lineas.length, estadoEnPalabras(f, d.revisiones)]
     })
     facturas.unshift(...filas1)
   }
@@ -116,7 +131,7 @@ export function hojasExcelQbo(d: DatosExcelQbo): { hojas: HojaExcel[]; series: [
   const conceptos: Celda[][] = []
   const porConcepto = new Map<string, { nombre: string; n: number; base: number; iva: number; sup: number; total: number }>()
   for (const f of fs ?? []) {
-    const numero = numeroDe(r, '1', f.cliente.codigo)
+    const numero = numeroDeFactura(d, f)
     for (const l of f.lineas) {
       const sup = l.suplido?.cent ?? 0
       const iva = l.totalCent - l.baseCent - sup
@@ -125,7 +140,7 @@ export function hojasExcelQbo(d: DatosExcelQbo): { hojas: HojaExcel[]; series: [
       const trabajadores = fila && fila.fila.tipo === 'grupo'
         ? [...new Set(fila.claves.map((k, i) => (k === l.gcCobroId ? (fila.fila as { trabajadores: { nombre: string }[] }).trabajadores[i]?.nombre : null)).filter((x): x is string => !!x))].join(', ')
         : ''
-      conceptos.push([numero, f.cliente.codigo, f.cliente.nombre, f.cliente.nif ?? '', l.concepto.codigo, l.concepto.nombre ?? '', enFactura, trabajadores,
+      conceptos.push([numero, f.serie === 'S' ? null : f.cliente.codigo, f.cliente.nombre, f.cliente.nif ?? '', l.concepto.codigo, l.concepto.nombre ?? '', enFactura, trabajadores,
         e(l.baseCent), l.ivaPct, e(iva), sup ? e(sup) : 0, e(l.totalCent), viaDe(l.origen), fechaDe(d.fechas?.get(l.gcCobroId) ?? null), l.texto])
       const k = l.concepto.codigo
       const x = porConcepto.get(k) ?? { nombre: l.concepto.nombre ?? '', n: 0, base: 0, iva: 0, sup: 0, total: 0 }
@@ -188,7 +203,8 @@ export function hojasExcelQbo(d: DatosExcelQbo): { hojas: HojaExcel[]; series: [
 }
 
 function sumarSimplificadas(porSerie: Map<string, TotalSerie>, r: ResumenMes) {
-  if (!r.simplificadas.lista.length) return
+  // R23u · Si ya vienen de la revisión (con su base y su IVA), se quedan esas.
+  if (!r.simplificadas.lista.length || porSerie.has('S')) return
   porSerie.set('S', { n: r.simplificadas.lista.length, base: null, iva: null, sup: null, total: r.simplificadas.totalCent })
 }
 

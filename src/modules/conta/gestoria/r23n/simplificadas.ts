@@ -22,6 +22,9 @@ export interface Simplificada {
   texto: string
   /** La nota interna de QBO sobre quién pagó: no sale en la factura. */
   nota: string | null
+  /** R23u · Quién decidió que es una simplificada y cuándo (su «Revisada al decidir»). */
+  quien?: string | null
+  at?: string | null
   invoiceId: string | null
   numero: string | null
   fechaFactura: string | null
@@ -52,7 +55,7 @@ export function simplificadasDeLaBase(r: Fila | null | undefined): Simplificadas
       const p = (x.pdf_datos ?? null) as Fila | null
       return {
         clave: String(x.clave), fecha: String(x.fecha ?? '').slice(0, 10), via: String(x.via ?? ''), cent: Number(x.cent ?? 0), abonado: x.abonado === true,
-        texto: String(x.texto ?? ''), nota: txt(x.nota), invoiceId: txt(x.invoice_id), numero: txt(x.numero), fechaFactura: txt(x.fecha_factura)?.slice(0, 10) ?? null,
+        texto: String(x.texto ?? ''), nota: txt(x.nota), quien: txt(x.quien), at: txt(x.at), invoiceId: txt(x.invoice_id), numero: txt(x.numero), fechaFactura: txt(x.fecha_factura)?.slice(0, 10) ?? null,
         baseCent: numN(x.base_cent), ivaCent: numN(x.iva_cent), totalCent: numN(x.total_cent), conPdf: x.con_pdf === true,
         pdf: p ? { filas: (p.filas ?? []) as FilaQbo[], pago: (p.pago ?? { forma: 'Transferencia bancaria', detalle: null }) as DatosFacturaQbo['pago'],
           pagado: (p.pagado ?? null) as DatosFacturaQbo['pagado'] } : null,
