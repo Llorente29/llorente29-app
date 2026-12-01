@@ -1,0 +1,12 @@
+# A04 · Datos de la autónoma para facturar noviembre (Julio, 01/12). Rama conta/a04-anny-datos-noviembre.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo su empresa; QBO no se toca.
+#
+#   2250  DATOS: el código de cliente de Cegid de sus fichas por NIF (268 que casan con un solo cliente; lo demás no se
+#         toca y sigue en Pendientes con su porqué) y los dos traspasos del 05/11 (2.600,00 € y 1.000,00 €) como «No es un
+#         cobro de un cliente» (anticipos de QBO). Con su respaldo. AUTORIZO con su nombre. Para si las cifras no son las
+#         medidas el 01/12.
+#
+# Nada en el camino del pedido. Lo cuenta a04-anny-datos-noviembre.sql (regla 31): lo de QBO no se mueve. El real lo lanza
+# Julio.
+cuenta: scripts/conta/produccion/cuentas/a04-anny-datos-noviembre.sql
+supabase/migrations/20261201T2250_a04_anny_datos_noviembre.sql

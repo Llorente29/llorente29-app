@@ -1,0 +1,14 @@
+{
+ "_que": "A04 · Datos de la autónoma · contexto medido en producción en SOLO LECTURA el 01/12: 509 fichas suyas sin código, 268 casan por NIF con un solo cliente de su Cegid; los dos traspasos del 05/11 sin decisión. 2250 rellena esos códigos y apunta las dos decisiones, con su respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-01T20:14Z",
+ "tanda": { "supabase/migrations/20261201T2250_a04_anny_datos_noviembre.sql": "c07227f58aee0298b224c844c6e3d27b" },
+ "contexto": {
+  "tablas": ["public.conta_cobro_cliente", "public.conta_banco_decision"],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}
