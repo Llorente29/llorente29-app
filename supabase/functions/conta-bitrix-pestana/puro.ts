@@ -47,8 +47,7 @@ const SOLO_LEEN = new Set(['app.info', 'user.current', 'user.get', 'crm.company.
 export function puedeLlamar(x: { portal: string | null; metodo: string; cuerpo: Record<string, unknown>; actualizar: boolean }):
   { ok: true } | { ok: false; porque: string } {
   if (!portalPermitido(x.portal)) return { ok: false, porque: 'portal no permitido' }
-  if (SOLO_LEEN.has(x.metodo)) return { ok: true }
-  if (x.metodo === 'placement.bind') return { ok: true }
+  if (!necesitaInterruptor(x.metodo)) return { ok: true }
   if (!x.actualizar) return { ok: false, porque: 'Bitrix24 no se actualiza: lo enciende Julio en Ajustes' }
   const ficha = fichaDeLaLlamada(x.metodo, x.cuerpo)
   if (!ficha) return { ok: false, porque: 'una escritura sin su ficha no sale' }
@@ -56,6 +55,12 @@ export function puedeLlamar(x: { portal: string | null; metodo: string; cuerpo: 
   if (!(FICHAS_ESCRIBIBLES[x.portal as string] ?? []).includes(ficha.id)) return { ok: false, porque: `la ficha ${ficha.id} no es la de prueba: no se toca` }
   return { ok: true }
 }
+
+/**
+ * BQ1 · ¿Hace falta mirar el interruptor «Actualizar Bitrix24» para esta llamada? Solo si escribe: lo que solo lee y
+ * enganchar la pestaña salen sin él. Así, comprobar quién mira (app.info, user.current) no lee nada de la base.
+ */
+export const necesitaInterruptor = (metodo: string) => !SOLO_LEEN.has(metodo) && metodo !== 'placement.bind'
 
 /** La ficha que toca una llamada que escribe: crm.company.update (id) o una nota en el historial (ENTITY_TYPE/ENTITY_ID). */
 export function fichaDeLaLlamada(metodo: string, cuerpo: Record<string, unknown>): { tipo: 'empresa' | 'otra'; id: string } | null {
@@ -174,6 +179,57 @@ export const FRASES: Record<string, string> = {
   varias_cuentas: 'Este Bitrix24 está unido a más de una cuenta de Sumied. Avisa a quien administra Sumied en tu empresa para que lo revise.',
   sin_enlazar: 'Esta ficha no está enlazada con ningún cliente de Sumied.',
   solo_lectura: 'Desde aquí solo se puede mirar. Para cambiar algo, entra en Sumied.',
+}
+
+/**
+ * BQ1 (30/11) · Lo que recibe un usuario de Bitrix24 bloqueado (conta_bitrix_pestana_bloqueado), en cualquier paso:
+ * nada. Ni un dato, ni el nombre de Sumied, ni por qué. La página pinta una pestaña vacía con «No disponible».
+ */
+export const NO_DISPONIBLE = Object.freeze({ estado: 'no_disponible', frase: 'No disponible' })
+
+/**
+ * BQ1 · Qué hacer con quien mira según la lista de bloqueados: lo que contesta la base (conta_bitrix_pestana_bloqueo,
+ * { bloqueado, intento, avisar, para }). { bloqueado: false } → sigue, igual que antes. Bloqueado → nada, y si la base
+ * dice que toca avisar (como mucho un correo por usuario cada 15 minutos), el intento y a quién. Si no se ha podido
+ * preguntar (error, sin respuesta, algo raro), bloqueado también, sin aviso: antes «No disponible» a alguien que sí
+ * puede que un dato a quien no puede.
+ */
+export function decidirBloqueo(respuesta: { data: unknown; error: unknown } | null):
+  { hacer: 'sigue' } | { hacer: 'bloqueado'; aviso: { intento: number; para: string } | null } {
+  if (!respuesta || respuesta.error) return { hacer: 'bloqueado', aviso: null }
+  const d = respuesta.data as { bloqueado?: unknown; intento?: unknown; avisar?: unknown; para?: unknown } | null
+  if (!d || typeof d !== 'object') return { hacer: 'bloqueado', aviso: null }
+  if (d.bloqueado === false) return { hacer: 'sigue' }
+  const intento = Number(d.intento)
+  const para = typeof d.para === 'string' ? d.para.trim() : ''
+  const vale = d.avisar === true && Number.isSafeInteger(intento) && intento > 0 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(para)
+  return { hacer: 'bloqueado', aviso: vale ? { intento, para } : null }
+}
+
+/**
+ * BQ1 · El correo a Julio cuando un usuario bloqueado intenta abrir la pestaña: el portal, el número de usuario de
+ * Bitrix24, la fecha y la hora de Madrid y la ficha. Ni nombres ni correos de quien lo intenta (no se guardan).
+ */
+export function correoDelIntento(x: { portal: string; usuario: string; cuando: string; tipo: TipoFicha; id: string; paso: string }):
+  { asunto: string; texto: string; html: string } {
+  const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
+  const filas: [string, string][] = [
+    ['Portal', x.portal], ['Usuario de Bitrix24', `número ${x.usuario}`], ['Cuándo', `${x.cuando} (hora de Madrid)`],
+    ['Ficha', `${x.tipo === 'empresa' ? 'empresa' : 'contacto'} ${x.id}`], ['Qué intentó', x.paso.replace(/_/g, ' ')],
+  ]
+  const intro = 'Un usuario bloqueado ha intentado abrir la pestaña de Sumied en Bitrix24. No ha visto nada: solo «No disponible».'
+  const pie = 'Como mucho llega un aviso por usuario cada 15 minutos. Todos los intentos quedan apuntados en Sumied.'
+  return {
+    asunto: 'Sumied · intento de acceso bloqueado desde Bitrix24',
+    texto: [intro, '', ...filas.map(([k, v]) => `${k}: ${v}`), '', pie].join('\n'),
+    html: `<p>${esc(intro)}</p><table cellpadding="4" style="border-collapse:collapse">${filas.map(([k, v]) => `<tr><td style="color:#4A5B74">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table><p style="color:#4A5B74">${esc(pie)}</p>`,
+  }
+}
+
+/** BQ1 · El paso que se apunta en el intento: solo letras y «_» («hacer_suelto», «leer»…), nunca lo que mande la página. */
+export function pasoDelIntento(cuerpo: Record<string, unknown>): string {
+  const limpio = (x: unknown) => (typeof x === 'string' ? x.toLowerCase().replace(/[^a-z_]/g, '').slice(0, 19) : '')
+  return [limpio(cuerpo.paso) || 'otro', limpio(cuerpo.accion)].filter(Boolean).join('_')
 }
 
 /**

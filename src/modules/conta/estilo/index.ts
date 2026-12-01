@@ -28,6 +28,7 @@ import './cobroG05.css' // G05 · «Revisar el cobro» (la maqueta aprobada del 
 import './facturasQ10.css' // Q10 · «Las facturas de noviembre» (con el estilo de Clientes y cuotas)
 import './facturarMes.css' // R21 · «Facturar el mes», fiel a la maqueta aprobada
 import './revisarFacturas.css' // R22a · «Revisar las N facturas» del paso 4; R22c · con la factura de QBO de la maqueta aprobada
+import './enviarFacturas.css' // R23i · «Enviar las facturas» a los clientes, después de emitir
 import './libros.css'
 import './compras.css'
 import './documentos.css'

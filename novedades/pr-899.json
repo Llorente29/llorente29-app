@@ -1,0 +1,29 @@
+[
+ {
+  "id": "899-1",
+  "pr": 899,
+  "fecha": "2026-11-30T17:23:47Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "«Factura simplificada» (serie S, sin destinatario) para un cobro de quien no se sabe; el paso 3 pone cada «No se factura» en su fila.",
+  "ruta": null
+ },
+ {
+  "id": "899-2",
+  "pr": 899,
+  "fecha": "2026-11-30T17:23:47Z",
+  "producto": "sumied",
+  "apartado": "Emitir las facturas",
+  "frase": "las simplificadas, con su número previsto, su cobro y una nota interna (quién pagó); se emiten de una vez y su PDF dice «Factura simplificada».",
+  "ruta": null
+ },
+ {
+  "id": "899-3",
+  "pr": 899,
+  "fecha": "2026-11-30T17:23:47Z",
+  "producto": "sumied",
+  "apartado": "Revisar las facturas",
+  "frase": "arriba, «Lo que se factura en el mes» en 4 apartados con su total y el cuadre a 0,00 €, en pantalla, Excel y PDF.",
+  "ruta": null
+ }
+]

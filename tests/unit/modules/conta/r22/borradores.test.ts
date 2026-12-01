@@ -10,7 +10,8 @@
 import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
 import { comprobarFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
-import { armarRevision, filasExcel, filtrarBorradores, tresMesesAntes, type EntradaRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/borradores'
+import { filtrarFacturas } from '@/modules/conta/gestoria/r22/revision'
+import { armarRevision, filasExcel, tresMesesAntes, type EntradaRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/borradores'
 import { datosBorrador, pdfDeTodas } from '@/modules/conta/gestoria/r22/pdf'
 
 const MES = '2026-11'
@@ -41,14 +42,35 @@ describe('R22a · armar las facturas desde lo mandado', () => {
     // Y el modelo de QBO la da por buena.
     for (const x of r.facturas) expect(comprobarFacturaQbo(datosBorrador(x, emisor))).toEqual([])
   })
-  it('si el IVA sobre la suma de las bases no da lo mandado, no se pinta y dice por qué', () => {
-    // 0,02 € de base cada una: 0,02 + 0,00 = 0,02 (redondeo de cada línea) · tres líneas: 0,06 + 0,01 = 0,07 y lo mandado suma 0,06.
+  // R23r (30/11, decisión de Julio) · El IVA LÍNEA A LÍNEA (iva.ts): cada línea redondeada y la cuota, su suma.
+  it('R23r · tres líneas de 0,02 €: cada una 0,02 + 0,00; la factura, 0,06 € como lo cobrado (antes, sobre la suma, 0,07)', () => {
     const r = armarRevision(entrada([l(101, 0.02, 0.02), l(101, 0.02, 0.02), l(101, 0.02, 0.02), l(102, 100, 121)]))
-    expect(r.facturas.map((f) => f.clave)).toEqual(['1|102'])
-    expect(r.numero).toBe(2)
-    expect(r.totalCent).toBe(6 + 12100)
-    expect(r.noCuadran).toEqual([expect.objectContaining({ clave: '1|101', cliente: 101, nombre: 'Construcciones Ficticias, S.A.', mandadoCent: 6 })])
-    expect(r.noCuadran[0].porque).toBe('Con el IVA sobre la suma de las bases, como lo calcula la factura, sale 0,07 €, y lo mandado a Cegid suma 0,06 € (0,01 € de diferencia).')
+    expect(r.noCuadran).toEqual([])
+    expect(r.facturas[0]).toMatchObject({ clave: '1|101', baseCent: 6, ivaCent: 0, totalCent: 6, porTipo: [{ tipo: 21, baseCent: 6, ivaCent: 0 }], ivaFilas: [0, 0, 0] })
+  })
+  const recargo = (n: number) => Array.from({ length: n }, () => l(968, 1.65, 2, { concepto: '0018', texto: 'Recargo por cobro devuelto' }))
+  it('R23r · 1, 2 y 3 recargos de 2,00 € (base 1,65 + IVA 0,35): la factura da lo cobrado al céntimo', () => {
+    for (const [n, iva] of [[1, 35], [2, 70], [3, 105]] as const) {
+      const r = armarRevision(entrada([l(968, 200, 242), ...recargo(n)]))
+      expect(r.noCuadran).toEqual([])
+      expect(r.facturas[0]).toMatchObject({ baseCent: 20000 + 165 * n, ivaCent: 4200 + iva, totalCent: 24200 + 200 * n })
+    }
+  })
+  it('R23r · Vemporti (inventado): base 623,30 · IVA 21 % 130,90 · total 754,20, igual que lo cobrado (antes no se enseñaba: 754,19)', () => {
+    const r = armarRevision(entrada([l(968, 20, 24.2, { concepto: '0008', texto: 'GESTION LABORAL TRABAJADOR DE PRUEBA' }), l(968, 400, 484), l(968, 200, 242), ...recargo(2)]))
+    expect(r.noCuadran).toEqual([])
+    expect(r.facturas[0]).toMatchObject({ baseCent: 62330, ivaCent: 13090, totalCent: 75420, porTipo: [{ tipo: 21, baseCent: 62330, ivaCent: 13090 }] })
+    expect(r.facturas[0].ivaFilas.reduce((t, x) => t + x, 0)).toBe(13090)
+  })
+  it('R23r · una cuota exacta (99,99 €: base 82,64 + IVA 17,35) sale tal cual', () => {
+    const r = armarRevision(entrada([l(101, 82.64, 99.99)]))
+    expect(r.facturas[0]).toMatchObject({ baseCent: 8264, ivaCent: 1735, totalCent: 9999 })
+  })
+  it('R23r · la laboral partida en dos trabajadores: si las cuotas de cada uno no dan lo cobrado, no se enseña y dice por qué', () => {
+    // 23,86 € de base (28,87 cobrados) en dos de 11,93: 2,51 + 2,51 = 5,02, y el cobro lleva 5,01.
+    const r = armarRevision(entrada([l(101, 23.86, 28.87, { concepto: '0008', texto: 'GESTION LABORAL TRABAJADOR UNO Y TRABAJADORA DOS' })]))
+    expect(r.facturas).toEqual([])
+    expect(r.noCuadran[0].porque).toBe('Con el IVA de cada línea, como lo calcula la factura, sale 28,88 €, y lo cobrado suma 28,87 € (0,01 € de diferencia).')
   })
   it('una línea sin base o con un total que no sale con ningún IVA: no se pinta', () => {
     const r = armarRevision(entrada([l(101, 100, 125), l(102, null as unknown as number, 121, { base: null })]))
@@ -123,12 +145,14 @@ describe('R22a · «Para mirar»', () => {
 
 describe('R22a · buscar, filtrar y bajar', () => {
   const r = armarRevision(entrada([l(101, 100, 121), l(102, 100, 121, { concepto: '0099' }), l(103, 100, 121)]))
-  it('el buscador (nombre sin tildes, código o NIF) y «Solo lo que hay que mirar»', () => {
-    expect(filtrarBorradores(r.facturas, 'talleres', false).map((f) => f.cliente.codigo)).toEqual([102])
-    expect(filtrarBorradores(r.facturas, '103', false).map((f) => f.cliente.codigo)).toEqual([103])
-    expect(filtrarBorradores(r.facturas, 'a00000000', false).map((f) => f.cliente.codigo)).toEqual([101])
-    expect(filtrarBorradores(r.facturas, '', true).map((f) => f.cliente.codigo)).toEqual([102])
-    expect(filtrarBorradores(r.facturas, 'construcciones', true)).toEqual([])
+  // R23r · El buscador con los filtros «Todas», «Sin revisar» y «Con avisos»: tests/unit/modules/conta/r22/revision.test.tsx.
+  it('el buscador (nombre sin tildes, código o NIF) y «Con avisos»', () => {
+    const nada = new Map()
+    expect(filtrarFacturas(r.facturas, nada, 'todas', 'talleres').map((f) => f.cliente.codigo)).toEqual([102])
+    expect(filtrarFacturas(r.facturas, nada, 'todas', '103').map((f) => f.cliente.codigo)).toEqual([103])
+    expect(filtrarFacturas(r.facturas, nada, 'todas', 'a00000000').map((f) => f.cliente.codigo)).toEqual([101])
+    expect(filtrarFacturas(r.facturas, nada, 'con_avisos', '').map((f) => f.cliente.codigo)).toEqual([102])
+    expect(filtrarFacturas(r.facturas, nada, 'con_avisos', 'construcciones')).toEqual([])
   })
   it('el Excel: una fila por línea con cliente, concepto, texto, base, IVA, retención, suplido (R22e) y total', () => {
     expect(filasExcel(r.facturas)[0]).toEqual(['Construcciones Ficticias, S.A.', 101, 'A00000000', '0039 · Gestión', 'GESTION MENSUAL', 100, 21, 21, 0, 0, 121])

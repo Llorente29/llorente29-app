@@ -1,0 +1,3 @@
+# R23k · la vuelta atrás: la relación del R23f (desde su respaldo) y fuera lo nuevo. Para si ya hay cambios o repartos.
+cuenta: scripts/conta/produccion/cuentas/r23k-cambiar-y-repartir.sql
+supabase/vuelta-atras/20261130T2010_r23k_cambiar_y_repartir.down.sql

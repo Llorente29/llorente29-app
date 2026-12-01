@@ -29,6 +29,7 @@ import { ApartadoEnviarDiez } from '@/modules/conta/empresa/ApartadoEnviarDiez'
 import { ApartadoSalidaErp10 } from '@/modules/conta/empresa/ApartadoSalidaErp10'
 import { ApartadoFacturacionCegid } from '@/modules/conta/empresa/ApartadoFacturacionCegid'
 import { ApartadoFacturarConSumied } from '@/modules/conta/empresa/ApartadoFacturarConSumied'
+import { ApartadoEnvioFacturas } from '@/modules/conta/empresa/ApartadoEnvioFacturas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { ApartadoCierreDelDia } from '@/modules/conta/empresa/ApartadoCierreDelDia'
 import { VerifactuAjustes } from '@/modules/conta/verifactu/VerifactuAjustes'
@@ -124,7 +125,7 @@ function Entrada({ id }: { id: string }) {
     case 'socios': return <>{cabeza}<Socios {...p} /></>
     // La hora de cierre del día es de pedidos: solo en una empresa de hostelería (inventario del S01, §3).
     // C07: «Enviar a Diez», junto a «Desde cuándo asienta» (solo en una empresa que trabaja con Diez).
-    case 'ejercicio': return <>{cabeza}<EjercicioMeses {...p} /><ApartadoCorte quien={quien} movil={movil} alCambiar={datos.recargar} /><ApartadoEnviarDiez quien={quien} movil={movil} nombre={userName ?? null} /><ApartadoSalidaErp10 quien={quien} movil={movil} nombre={userName ?? null} /><ApartadoFacturacionCegid quien={quien} movil={movil} nombre={userName ?? null} /><ApartadoFacturarConSumied quien={quien} movil={movil} nombre={userName ?? null} />{hosteleria && <ApartadoCierreDelDia quien={quien} movil={movil} />}</>
+    case 'ejercicio': return <>{cabeza}<EjercicioMeses {...p} /><ApartadoCorte quien={quien} movil={movil} alCambiar={datos.recargar} /><ApartadoEnviarDiez quien={quien} movil={movil} nombre={userName ?? null} /><ApartadoSalidaErp10 quien={quien} movil={movil} nombre={userName ?? null} /><ApartadoFacturacionCegid quien={quien} movil={movil} nombre={userName ?? null} /><ApartadoFacturarConSumied quien={quien} movil={movil} nombre={userName ?? null} /><ApartadoEnvioFacturas quien={quien} movil={movil} nombre={userName ?? null} />{hosteleria && <ApartadoCierreDelDia quien={quien} movil={movil} />}</>
     case 'folvy':
       return (
         <>

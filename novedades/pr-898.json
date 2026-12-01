@@ -1,0 +1,29 @@
+[
+ {
+  "id": "898-1",
+  "pr": 898,
+  "fecha": "2026-11-30T13:38:38Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "«Es un suplido recibido» en Pendientes (va a la 555, sin factura, con su asiento propuesto); un cobro del banco en varias líneas; un cobro repartido ya no da diferencia.",
+  "ruta": null
+ },
+ {
+  "id": "898-2",
+  "pr": 898,
+  "fecha": "2026-11-30T13:38:38Z",
+  "producto": "sumied",
+  "apartado": "Revisar las facturas › No se factura",
+  "frase": "nueva opción «Es un suplido recibido»: la línea sale de la factura y va a su 555.",
+  "ruta": null
+ },
+ {
+  "id": "898-3",
+  "pr": 898,
+  "fecha": "2026-11-30T13:38:38Z",
+  "producto": "sumied",
+  "apartado": "Cobros y facturas del mes",
+  "frase": "los suplidos recibidos salen aparte y cuentan en el cuadre; la lista de facturas (y su Excel y PDF) trae los pagos a cuenta: lo pagado y lo que le queda.",
+  "ruta": null
+ }
+]

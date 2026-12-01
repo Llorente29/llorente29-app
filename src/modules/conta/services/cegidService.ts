@@ -188,6 +188,17 @@ export async function volverAMandarCegid(companyId: string, mes: string): Promis
   return String(r.frase ?? 'Vuelto a mandar a Cegid.')
 }
 
+/** R23k · «Cambiar el cliente» de una factura: sus líneas pasan de `de` a `a` (en Cegid, si siguen allí). Devuelve su frase o lanza. */
+export async function cambiarClienteCegid(companyId: string, mes: string, serie: string, de: number, a: number): Promise<string> {
+  const r = await mandarInvocar({ company_id: companyId, accion: 'cambiar_cliente', mes, serie, de, a })
+  return String(r.frase ?? 'Cambiado.')
+}
+/** R23k · «Repartir un cobro entre dos clientes»: `cent` de la línea `clave` van al cliente `a`. Devuelve su frase o lanza. */
+export async function repartirCobroCegid(companyId: string, mes: string, clave: string, a: number, cent: number): Promise<string> {
+  const r = await mandarInvocar({ company_id: companyId, accion: 'repartir', mes, clave, a, cent })
+  return String(r.frase ?? 'Repartido.')
+}
+
 /** Manda a Cegid los cobros de UN cliente; devuelve su frase o lanza con el porqué. */
 export async function mandarClienteCegid(companyId: string, mes: string, cliente: number, cobros: string[], serie: '1' | '3'): Promise<string> {
   const r = await mandarInvocar({ company_id: companyId, accion: 'mandar', mes, cliente, cobros, serie })
@@ -265,4 +276,32 @@ export async function mandarBancoCegid(companyId: string, mes: string, clave: st
 export async function decidirBancoCegid(companyId: string, clave: string, decision: QueDecide, concepto: string | null, cliente: number | null, texto: string | null, factura: string | null = null): Promise<string> {
   const r = await rpc<Fila | null>('conta_banco_decidir', { p_company: companyId, p_clave: clave, p_decision: decision, p_concepto: concepto, p_cliente: cliente, p_texto: texto, p_factura: factura })
   return String(r?.frase ?? 'Apuntado.')
+}
+
+// ── R23m · El suplido recibido (regla de QBO del 30/11) ──────────────────────────────────────────
+
+/** Una 555 de la empresa, con su saldo (acreedor: positivo) y si lleva el nombre buscado. */
+export interface Cuenta555 { id: string; code: string; name: string; saldoCent: number; coincide: boolean }
+/** Las 555 de la empresa (las que llevan ese nombre primero) y el código de la siguiente libre. Solo lee. */
+export async function leerCuentas555(companyId: string, titular: string | null = null): Promise<{ siguiente: string | null; cuentas: Cuenta555[] }> {
+  const r = await rpc<{ siguiente: string | null; cuentas: { id: string; code: string; name: string; saldo_cent: number; coincide: boolean }[] }>('conta_qbo_cuentas_555', { p_company: companyId, p_titular: titular })
+  return { siguiente: r?.siguiente ?? null, cuentas: (r?.cuentas ?? []).map((x) => ({ id: x.id, code: x.code, name: x.name, saldoCent: Number(x.saldo_cent ?? 0), coincide: !!x.coincide })) }
+}
+/** «Es un suplido recibido»: a la 555 elegida (o la de ese nombre, o una nueva), con su asiento propuesto. Devuelve la frase o lanza. */
+export async function suplidoRecibidoBanco(companyId: string, clave: string, titular: string, cuenta: string | null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_suplido_recibido', { p_company: companyId, p_clave: clave, p_titular: titular, p_cuenta: cuenta })
+  return String(r?.frase ?? 'Apuntado: es un suplido recibido.')
+}
+
+// ── R23n · La factura simplificada (serie S, sin destinatario) ──────────────────────────────────────────
+
+/** «Factura simplificada» de un cobro del banco o con tarjeta: el texto de su línea y la nota interna (no sale en la factura). */
+export async function simplificadaBanco(companyId: string, clave: string, texto: string, nota: string | null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_simplificada', { p_company: companyId, p_clave: clave, p_texto: texto, p_nota: nota, p_concepto: null })
+  return String(r?.frase ?? 'Apuntado: va en una factura simplificada.')
+}
+/** Cambia la nota interna de una factura simplificada (también ya emitida). */
+export async function notaSimplificada(companyId: string, clave: string, nota: string | null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_simplificada_nota', { p_company: companyId, p_clave: clave, p_nota: nota })
+  return String(r?.frase ?? 'Nota guardada.')
 }

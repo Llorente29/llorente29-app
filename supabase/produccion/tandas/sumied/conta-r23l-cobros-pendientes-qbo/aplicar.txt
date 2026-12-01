@@ -1,0 +1,15 @@
+# R23l · Tanda 1 · Las respuestas de QBO del 30/11 sobre los cobros de noviembre en «Pendientes», los casos claros. Rama
+# conta/r23l-cobros-pendientes-qbo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2110  Tabla nueva conta_banco_decision_parte (lo que un cobro paga de cada factura que ya existe) y la relación del mes
+#         con ella (misma firma, con respaldo). No cambia ninguna fila.
+#   2111  Insert y update sobre lo que existe (autorizo): el código de Cegid de 2 fichas (195 y 726, mismo NIF que Cegid),
+#         12 decisiones de cobros del banco (3 pagan facturas que ya existen: 1/2742, 1/2516, 1/2534 + 3/123; 9 se
+#         facturan con su cliente y concepto) y esos 12 fuera de «Pendientes». Con su guarda: si algo no es como se midió
+#         el 30/11, PARA. Lo de antes de las fichas, en conta_banco_decision.antes.
+#
+# No manda a Cegid ni emite: eso lo hace QBO en «Facturar el mes». La relación del mes sigue cuadrando (lo cobrado no
+# cambia; 907,13 € pasan de pendiente a factura que ya existe). Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23l-cobros-qbo-noviembre.sql
+supabase/migrations/20261130T2110_r23l_decision_partes.sql
+supabase/migrations/20261130T2111_r23l_cobros_qbo_noviembre.sql

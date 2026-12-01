@@ -1,0 +1,18 @@
+# R23m · «Juntar con…»: dos fichas del mismo cliente, en una; y las 8 parejas de QBO Integrity cuyo NIF no se pudo escribir
+# al aplicar «Datos de los clientes» (30/11: «el NIF ya lo tiene otra ficha de Sumied: hay que juntarlas antes»). Rama
+# conta/r23m-juntar-fichas. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2200  Esquema: conta_cliente_union (tabla nueva, el rastro de cada junta con todo lo de antes) y las funciones de
+#         «Juntar con…» (buscar, ver en seco, juntar y deshacer exacto). No cambia ninguna fila al aplicarse.
+#   2210  Datos sobre lo que existe (autorizo): las 8 parejas (85, 271, 470, 630, 697, 701, 724 y 742), con _conta_cliente_juntar.
+#         Queda la ficha de ERP10 (la de la contabilidad) y se archiva la de la gestoría; pasa a la que queda todo lo de la
+#         gestoría y el cobro, con el código de cliente. Con su guarda (misma persona o sociedad, el NIF de Cegid en la que
+#         queda, la contabilidad donde se midió el 30/11): si no, PARA. Y los 363 y 807 (Julio, 30/11 13:20): su ficha de
+#         Sumied (con el DNI, sin código) se junta con la de ERP10 (con el NIE de Cegid); queda el DNI, se ata el código y
+#         se pone la dirección de Cegid, apuntados.
+#
+# No toca contabilidad, ni lo mandado a Cegid ni las facturas de noviembre (van por código de cliente). No habla con Cegid,
+# Bitrix24 ni GoCardless. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23m-juntar-fichas.sql
+supabase/migrations/20261130T2200_r23m_juntar_fichas_de_cliente.sql
+supabase/migrations/20261130T2210_r23m_juntar_parejas_qbo.sql
