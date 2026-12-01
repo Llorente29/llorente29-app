@@ -45,7 +45,7 @@ import { fraseNoSeFactura, MAX_TEXTO, mesesParaElegir, serviciosParaElegir, suma
 import { CONCEPTO_LABORAL, mesDelServicio, mesDelTexto, SERVICIOS_QBO, textoPropuesto } from './lineas'
 import { FacturaQbo } from './FacturaQbo'
 import { MARCA_BORRADOR } from './pdf'
-import { avance, conAvisosSinRevisar, estadoDe, filtrarFacturas, fraseAvance, siguienteSinRevisar, sinRevisar, type EstadoRevision, type FiltroFacturas, type Revisiones } from './revision'
+import { avance, conAvisosSinRevisar, estadoDe, queHaCambiado, filtrarFacturas, fraseAvance, siguienteSinRevisar, sinRevisar, type EstadoRevision, type FiltroFacturas, type Revisiones } from './revision'
 import { centDeTexto, MAX_FRASE_SUPLIDO, repartirConSuplidos, type SuplidoDeLinea } from './suplidos'
 import { esReparto, mitad, repartoDeLinea } from '../../../../../supabase/functions/_shared/repartoCobro'
 import type { Cuenta555 } from '@/modules/conta/services/cegidService'
@@ -113,6 +113,8 @@ const quienDecidio = (quien: string | null, at: string) => (quien && /\(decisió
 const diaCorto = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' }).format(new Date(iso))
 const cuando = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 type FraseVista = { tono: 'bien' | 'mal' | 'trabajando'; texto: string }
+/** R23v · La frase de «Está bien» sabe de qué factura es: al pasar a la siguiente, dice que era la anterior. */
+type FraseRevision = FraseVista & { clave?: string; nombre?: string }
 
 export function RevisarFacturas(p: PropsRevisarFacturas) {
   const r = p.revision
@@ -127,7 +129,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const [frase, setFrase] = useState<FraseVista | null>(null)
   // R22b · Lo que contestó la base al revisar y si está guardando. R22f · «Hay un error» ya no se escribe: se corrige.
   const [verFuera, setVerFuera] = useState(false)
-  const [fraseRevision, setFraseRevision] = useState<FraseVista | null>(null)
+  const [fraseRevision, setFraseRevision] = useState<FraseRevision | null>(null)
   const [fraseVisto, setFraseVisto] = useState<FraseVista | null>(null)
   // R23k · «Cambiar el cliente»: la caja abierta y lo que contestó.
   const [cambiando, setCambiando] = useState(false)
@@ -172,7 +174,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
     try {
       const dicho = await p.alRevisar(f, que, null)
       if (que === 'bien') irSiguienteSinRevisar(f)
-      setFraseRevision({ tono: 'bien', texto: `${f.cliente.nombre}: ${dicho.replace(/^Apuntado: /, '')}` })
+      setFraseRevision({ tono: 'bien', texto: `${f.cliente.nombre}: ${dicho.replace(/^Apuntado: /, '')}`, clave: f.clave, nombre: f.cliente.nombre })
     } catch (e) { setFraseRevision({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
   }
   const darVistoBueno = async () => {
@@ -308,7 +310,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
         <button type="button" className="r21-accion" data-prueba="anterior" disabled={i <= 0 || !f} onClick={() => ir(i - 1)} aria-label="Factura anterior">← Anterior</button>
         <span className="r22-cual" data-prueba="cual">{f ? `Factura ${i + 1} de ${vistas.length}` : 'Ninguna factura'}</span>
         <button type="button" className="r21-accion" data-prueba="siguiente" disabled={i >= vistas.length - 1 || !f} onClick={() => ir(i + 1)} aria-label="Factura siguiente">Siguiente →</button>
-        <input className="r22-buscar" type="search" aria-label="Buscar cliente" placeholder="Buscar cliente: nombre, código o NIF" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+        <input className="r22-buscar" type="search" aria-label="Buscar cliente" placeholder="Buscar cliente: nombre, código o NIF" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setFraseRevision(null) }} />
         <div className="r22-filtro" role="group" aria-label="Qué facturas ver" data-prueba="filtro">
           <span>Ver:</span>
           <button type="button" aria-pressed={filtro === 'todas'} data-prueba="filtro-todas" onClick={() => verFiltro('todas')}>Todas ({todas.length.toLocaleString('es-ES')})</button>
@@ -326,6 +328,9 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
           <aside className="r22-panel" data-prueba="panel-revisor" aria-label="Para el revisor">
           {estado && (
             <div className="r22-revisar" data-prueba="revisar-factura" data-estado={estado.que}>
+              {fraseRevision?.clave && fraseRevision.clave !== f.clave && fraseRevision.tono === 'bien' && (
+                <p className="r23v-anterior" role="status" data-prueba="frase-anterior"><span aria-hidden="true">✓</span> Hecho: la factura anterior, la de {fraseRevision.nombre}, quedó como «Está bien».</p>
+              )}
               <div className="r22-revisar-estado" data-prueba="estado-factura">
                 {estado.que === 'sin_revisar' && <span>Sin revisar.</span>}
                 {estado.que === 'bien' && !estado.porDecision && <span><strong>Está bien.</strong> Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}.</span>}
@@ -334,7 +339,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
                 {estado.que === 'cambiada' && (estado.porSuplido
                   ? <span><strong>Ha cambiado:</strong> después de revisarla se marcó o se quitó un suplido. Vuelve a mirarla.</span>
                   : estado.porCorreccion ? <span><strong>Ha cambiado:</strong> después de revisarla se corrigió una línea. Vuelve a mirarla.</span>
-                  : <span><strong>Ha cambiado:</strong> se revisó con {euros(estado.antesCent)} y ahora es {euros(f.totalCent)}. Vuelve a mirarla.</span>)}
+                  : <CambioDeImporte f={f} antesCent={estado.antesCent} revisadaAt={estado.revisadaAt} />)}
               </div>
               {f.serie !== '1' && <p className="r23u-serie" data-prueba="serie-factura">{f.serie === 'S'
                 ? 'Factura simplificada (serie S), sin destinatario. Se decide en Pendientes, con «Factura simplificada»; se emite aparte, en el paso 4.'
@@ -348,7 +353,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
                   {deLaSerie1 && <span className="r22-o-corrige">o corrige la línea que esté mal</span>}
                 </div>
               )}
-              {fraseRevision && <p className="r21-frase" role="status" data-prueba="frase-revision" data-tono={fraseRevision.tono === 'trabajando' ? undefined : fraseRevision.tono}>{fraseRevision.texto}</p>}
+              {fraseRevision && (!fraseRevision.clave || fraseRevision.clave === f.clave) && <p className="r21-frase" role="status" data-prueba="frase-revision" data-tono={fraseRevision.tono === 'trabajando' ? undefined : fraseRevision.tono}>{fraseRevision.texto}</p>}
               {p.alCambiarCliente && deLaSerie1 && (
                 <div className="r22-cambiar-cliente">
                   <button type="button" className="r21-accion" data-prueba="cambiar-cliente" disabled={ocupado} onClick={() => { setCambiando(true); setFraseCambio(null) }}>Cambiar el cliente</button>
@@ -378,6 +383,27 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
     </div>
   )
 }
+
+/**
+ * R23v (01/12) · «Ha cambiado» dice QUÉ cambió después de revisarla: qué cobro entró o salió, de cuánto, de qué día y quién
+ * lo hizo. Si eso explica toda la diferencia, lo demás ya está revisado: basta mirar lo nuevo. Si no se sabe, como antes.
+ */
+function CambioDeImporte({ f, antesCent, revisadaAt }: { f: Borrador; antesCent: number; revisadaAt?: string }) {
+  const c = queHaCambiado(f, antesCent, revisadaAt)
+  const importes = <>de {euros(antesCent)} a {euros(f.mandadoCent ?? f.totalCent)}</>
+  if (!c) return <span data-prueba="cambio-sin-detalle"><strong>Ha cambiado:</strong> se revisó con {euros(antesCent)} y ahora es {euros(f.mandadoCent ?? f.totalCent)}. Vuelve a mirarla.</span>
+  return (
+    <span className="r23v-cambio" data-prueba="cambio-explicado" data-explica={c.explica ? 'si' : 'no'}>
+      <strong>Ha cambiado después de revisarla</strong> ({importes}):
+      {c.frases.length === 1 ? <> {minuscula(c.frases[0])}.</> : <ul>{c.frases.map((x, k) => <li key={k}>{x}.</li>)}</ul>}
+      {c.quien && c.at ? <> Lo hizo {c.quien} el {cuando(c.at)}.</> : null}
+      {c.explica
+        ? <> Lo demás ya estaba revisado: mira solo esto y pulsa «Está bien».</>
+        : <> Además hay otro cambio que Sumied no sabe decir: vuelve a mirarla entera.</>}
+    </span>
+  )
+}
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
 
 const ORIGEN = (o: string | null) => (o == null ? 'GoCardless' : o.startsWith('tpv:') ? 'Con tarjeta' : 'Por el banco')
 const COBRO = (o: string | null) => (o == null ? 'cobro por GoCardless' : o.startsWith('tpv:') ? 'cobro con tarjeta' : 'cobro por el banco')

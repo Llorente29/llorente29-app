@@ -406,7 +406,9 @@ for (const ancho of [1366, 1920]) {
 
     // «Está bien» (el botón): la 101, y pasa a la siguiente sin revisar.
     await page.locator('[data-prueba="esta-bien"]').click()
-    await expect(fraseRev).toHaveText('Construcciones Ficticias, S.A.: la factura del cliente 101 está bien.')
+    // R23v · La frase verde era de la 101: en la siguiente ya no sale como si fuera suya; arriba, en gris, «la anterior».
+    await expect(fraseRev).toHaveCount(0)
+    await expect(page.locator('[data-prueba="frase-anterior"]')).toHaveText('✓ Hecho: la factura anterior, la de Construcciones Ficticias, S.A., quedó como «Está bien».')
     await expect(cual).toHaveText('Factura 2 de 4')
     await expect(avance).toHaveText('Revisadas 1 de 4')
     expect(llamadas[0]).toEqual({ que: 'revisar', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_cliente: 101, p_total: '121.00', p_estado: 'bien', p_frase: null } })

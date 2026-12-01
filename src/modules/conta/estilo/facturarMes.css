@@ -224,3 +224,5 @@
 /* R23t · «Otro concepto»: el buscador encima de la lista de conceptos de QBO. */
 .r21-concepto { display: inline-flex; flex-direction: column; gap: 6px; min-width: min(420px, 100%); }
 .r21-concepto input, .r21-concepto select { min-height: 40px; font-size: 15px; }
+/* R23v (01/12) · El resumen entero sale plegado en «Revisar las facturas»: el botón dice que se abre. */
+.r23v-ver-detalle { margin-left: 10px; font-size: 13px; font-weight: 600; color: var(--s-accion, #0f766e); text-decoration: underline; white-space: nowrap; }

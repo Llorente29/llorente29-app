@@ -219,7 +219,11 @@ export interface IncidenciaMandada { gcCobroId: string; cliente: number; inciden
   /** R22a · El concepto de Cegid, el texto (el de GoCardless) y la base, para enseñar la factura antes de generarla. */
   concepto?: string | null
   texto?: string | null
-  base?: number | null }
+  base?: number | null
+  /** R23v · Cuándo y quién la mandó (o la añadió con «Añadir N cobros a las facturas») y cuándo se deshizo: para decir qué ha cambiado. */
+  mandadaAt?: string | null
+  mandadaPor?: string | null
+  deshechaAt?: string | null }
 /** Lo mandado a Cegid de un mes (conta_cegid_incidencia, la 2336).
  *  R23 · respuesta 2 · Si no se puede leer, FALLA con su porqué: nunca devuelve una lista vacía en silencio (el 28/11, una
  *  lectura a medias contó 272 de 276 mandadas). Sin lo mandado no se deja retirar, volver a mandar ni emitir.
@@ -228,7 +232,7 @@ export interface IncidenciaMandada { gcCobroId: string; cliente: number; inciden
 export async function leerMandadoCegid(companyId: string, mes: string): Promise<IncidenciaMandada[]> {
   const filas: Fila[] = []
   for (let i = 0; ; i += 1000) {
-    const { data, error } = await tabla('conta_cegid_incidencia').select('gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at')
+    const { data, error } = await tabla('conta_cegid_incidencia').select('gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at, mandada_at, mandada_por, deshecha_at')
       .eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999)
     if (error) throw new Error(`No se ha podido leer lo mandado a Cegid de ${mes}: ${error.message}. Sin eso no se retira, no se vuelve a mandar ni se emite.`)
     const xs = (data ?? []) as Fila[]
@@ -237,7 +241,8 @@ export async function leerMandadoCegid(companyId: string, mes: string): Promise<
   }
   return filas.map((x) => ({ gcCobroId: String(x.gc_cobro_id), cliente: Number(x.cliente), incidencia: x.incidencia == null ? null : Number(x.incidencia), estado: String(x.estado), total: Number(x.total),
     serie: String(x.serie ?? '1'), serieFactura: str(x.serie_factura), origen: str(x.origen_clave),
-    concepto: str(x.concepto), texto: x.texto == null ? null : String(x.texto), base: x.base == null ? null : Number(x.base), retiradaAt: str(x.retirada_at) }))
+    concepto: str(x.concepto), texto: x.texto == null ? null : String(x.texto), base: x.base == null ? null : Number(x.base), retiradaAt: str(x.retirada_at),
+    mandadaAt: str(x.mandada_at), mandadaPor: str(x.mandada_por), deshechaAt: str(x.deshecha_at) }))
 }
 
 /** Q10 · respuesta 4 · Las incidencias del mes que hay en Cegid (las de Sumied y las de cualquiera), para el cuadre. Solo lee. */

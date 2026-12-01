@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { armarRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/borradores'
-import { avance, conAvisosSinRevisar, estadoDe, filtrarFacturas, fraseAvance, siguienteSinRevisar, sinRevisar, type RevisionGuardada } from '@/modules/conta/gestoria/r22/revision'
+import { avance, conAvisosSinRevisar, estadoDe, queHaCambiado, filtrarFacturas, fraseAvance, siguienteSinRevisar, sinRevisar, type RevisionGuardada } from '@/modules/conta/gestoria/r22/revision'
 import { RevisarFacturas, type PropsRevisarFacturas } from '@/modules/conta/gestoria/r22/RevisarFacturas'
 import { FacturarMes, type PropsFacturarMes } from '@/modules/conta/gestoria/r21/FacturarMes'
 import { cuadreDelMes, pasoCuatro, pasosDelMes } from '../../../../../supabase/functions/_shared/factura/facturarMes'
@@ -35,7 +35,7 @@ describe('R22b · el avance de la revisión', () => {
     expect(estadoDe(f1, new Map())).toEqual({ que: 'sin_revisar' })
     expect(estadoDe(f1, new Map([bien(101, 12100)])).que).toBe('bien')
     expect(estadoDe(f2, new Map([mal(102, 18150, 'Otro mes.')]))).toMatchObject({ que: 'error', frase: 'Otro mes.' })
-    expect(estadoDe(f1, new Map([bien(101, 12000)]))).toEqual({ que: 'cambiada', antesCent: 12000 })
+    expect(estadoDe(f1, new Map([bien(101, 12000)]))).toEqual({ que: 'cambiada', antesCent: 12000, revisadaAt: AT })
     // Otra serie no cuenta para esta factura.
     expect(estadoDe(f1, new Map([[101, { ...bien(101, 12100)[1], serie: '3' }]])).que).toBe('sin_revisar')
   })
@@ -89,6 +89,27 @@ describe('R22b · los botones de cada factura', () => {
     expect(h).toContain('data-estado="cambiada"')
     expect(h).toContain('se revisó con 120,00 € y ahora es 121,00 €. Vuelve a mirarla.')
     expect(h).toContain('Revisadas 0 de 2')
+  })
+  it('R23v · «Ha cambiado» dice qué cobro se añadió, de cuánto, de qué día y quién: lo demás ya está revisado', () => {
+    const conFechas = (x: LineaMandada, at: string | null, fecha: string | null, texto = x.texto): LineaMandada => ({ ...x, mandadaAt: at, mandadaPor: 'Persona de Prueba', fecha, texto })
+    const r2 = armarRevision({ mes: MES, serie: '1', mandado: [conFechas(l('PM1', 101, 100, 121), '2026-11-29T08:00:01Z', '2026-11-04'),
+      conFechas(l('PM9', 101, 100, 121), '2026-11-30T12:00:00Z', '2026-11-27', 'Trámite contrato laboral'),
+      // Uno que salió y volvió a entrar igual («Volver a mandar»): no cuenta.
+      { ...conFechas(l('PM1', 101, 100, 121), '2026-11-20T09:00:00Z', '2026-11-04'), estado: 'deshecha', deshechaAt: '2026-11-29T08:00:00Z' }],
+    clientes: [{ codigo: 101, nombre: 'Construcciones Ficticias, S.A.', nif: 'A00000000' }], conceptos: [{ codigo: '0039', descripcion: 'Gestión', porIva: 21, conRetencion: false }], anteriores: [] })
+    const f = r2.facturas[0]
+    const c = queHaCambiado(f, 12100, AT)
+    expect(c).toEqual({ frases: ['Se añadió el cobro de 121,00 € del 27/11: «Trámite contrato laboral»'], explica: true, quien: 'Persona de Prueba', at: '2026-11-30T12:00:00Z' })
+    // Sin la fecha de revisión, o con lo cambiado antes de revisar, no se sabe decir: como antes.
+    expect(queHaCambiado(f, 12100, undefined)).toBeNull()
+    expect(queHaCambiado(f, 12100, '2026-12-01T00:00:00Z')).toBeNull()
+    // Si lo dicho no explica toda la diferencia, lo dice.
+    expect(queHaCambiado(f, 10000, AT)?.explica).toBe(false)
+    const h = renderToStaticMarkup(<RevisarFacturas {...props({ revision: r2, paso4: { totalCent: 24200, facturas: 1 }, revisiones: new Map([bien(101, 12100)]) })} />)
+    expect(h).toContain('data-prueba="cambio-explicado" data-explica="si"')
+    expect(h).toContain('Ha cambiado después de revisarla</strong> (de 121,00 € a 242,00 €): se añadió el cobro de 121,00 € del 27/11: «Trámite contrato laboral».')
+    expect(h).toContain('mira solo esto y pulsa «Está bien»')
+    expect(h).not.toContain('Vuelve a mirarla')
   })
   it('«Todo correcto: QBO da el visto bueno» solo con todas bien, sin errores y con lo del paso 4', () => {
     const todas = new Map([bien(101, 12100), bien(102, 18150)])
