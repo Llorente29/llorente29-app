@@ -3,7 +3,7 @@
  "medido": "2026-12-01T17:40Z",
  "tanda": {
   "supabase/migrations/20261201T1625_r23x_devueltas_factura_nueva.sql": "7a1ad346af1e8e94ca9f5f1f23ddd30f",
-  "supabase/migrations/20261201T1635_r23x_decisiones_noviembre.sql": "aa84da249d53f60794b3fd91f14fd6e4"
+  "supabase/migrations/20261201T1635_r23x_decisiones_noviembre.sql": "73447fd9a00e952fec03a15ba9e8042a"
  },
  "contexto": {
   "tablas": [

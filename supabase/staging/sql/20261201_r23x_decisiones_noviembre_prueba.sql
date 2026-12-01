@@ -38,7 +38,8 @@ begin
   insert into public.company (id, account_id, legal_name, trade_name, tax_id) values (e, v_acc, 'Prueba R23x 1635, S.L.', 'Prueba R23x 1635', 'B00001635');
   foreach n in array array[645, 54, 723] loop
     insert into public.party (account_id, name) values (v_acc, 'Cliente R23x ' || n) returning id into v_p;
-    insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente) values (e, v_p, v_acc, n);
+    -- Como en QBO el 01/12: el 645 no tiene ficha con su código.
+    if n <> 645 then insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente) values (e, v_p, v_acc, n); end if;
     insert into public.conta_cegid_cliente (company_id, account_id, codigo) values (e, v_acc, n);
   end loop;
   insert into public.conta_cegid_factura (company_id, account_id, ejercicio, serie, codigo, cliente, fecha_cegid, total) values

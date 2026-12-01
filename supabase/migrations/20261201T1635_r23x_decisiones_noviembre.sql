@@ -62,8 +62,11 @@ begin
     if exists (select 1 from public.conta_cegid_incidencia where company_id = v_e and (origen_clave = r.clave or gc_cobro_id like r.clave || '%') and estado in ('mandando', 'mandada', 'facturada')) then
       raise exception 'R23x · 1635: el cobro % ya tiene una línea mandada: PARA.', r.clave;
     end if;
-    if not exists (select 1 from public.conta_cobro_cliente where company_id = v_e and codigo_cliente = r.nuevo) or not exists (select 1 from public.conta_cegid_cliente where company_id = v_e and codigo = r.nuevo) then
-      raise exception 'R23x · 1635: el cliente % no tiene ficha en Sumied o no está en Cegid: PARA.', r.nuevo;
+    -- El 645 no tiene ficha en Sumied con su código (medido el 01/12: ninguna ficha con su NIF): la decisión se apunta igual
+    -- (es lo que dice QBO) y «Facturar el mes» no lo manda hasta que la tenga. Los otros dos, con su ficha.
+    if not exists (select 1 from public.conta_cegid_cliente where company_id = v_e and codigo = r.nuevo)
+       or (r.nuevo <> 645 and not exists (select 1 from public.conta_cobro_cliente where company_id = v_e and codigo_cliente = r.nuevo)) then
+      raise exception 'R23x · 1635: el cliente % no está en Cegid o no tiene ficha en Sumied: PARA.', r.nuevo;
     end if;
   end loop;
   for r in select * from (values ('1/2275', 645, 12100), ('1/2534', 54, 31460), ('3/123', 54, 2420), ('1/994', 700, 1822)) x(factura, cliente, total) loop
