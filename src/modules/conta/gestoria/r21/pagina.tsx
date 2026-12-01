@@ -273,6 +273,57 @@ export function FacturarMesPage() {
   if (enviando === clave) return <EnviarFacturas empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} quien={userName ?? null} alVolver={() => setEnviando(null)} />
   if (viendoRelacion === clave) return <RelacionDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} alVolver={() => setViendoRelacion(null)} />
 
+  // R23v · La revisión de la serie 1 (la de «Revisar las facturas»), armada con lo leído; null si aún falta algo. La usan la
+  // revisión, la emisión y, desde el paso 3, el PDF de las facturas y el Excel para QBO.
+  const armarLaRevision = (incluye: ReadonlyMap<string, string>, anterioresAntes: readonly { serie: string; cliente: number | null; fecha: number | null; total: number | null }[]) => {
+    if (!d.datos || !md.datos || !cg.datos || !sp.datos || !cr.datos) return null
+    const de = datosDeLaRevision(d.datos, bk.datos?.cobros ?? [])
+    const revision = armarRevision({ mes, serie: '1',
+      mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
+        fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
+      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...anterioresAntes], incluye, suplidos: sp.datos, correcciones: cr.datos })
+    return { de, revision }
+  }
+  // R23v · El PDF con todas las facturas (el de «Revisar las facturas»): una ya emitida, con su número y su fecha; las demás, como borrador.
+  const nombreFicheroFacturas = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
+  const emitidasDeLaSerie1 = async () => new Map((await leerEmitidasQbo(empresa.id, mes)).filter((e) => e.serie === '1')
+    .map((e) => [e.cliente, { numero: e.numero, fecha: e.fecha }] as const))
+  const bajarPdfFacturas = async (revision: ReturnType<typeof armarRevision>, de: ReturnType<typeof datosDeLaRevision>, emisor: ReturnType<typeof emisorQbo>) => {
+    const emitibles = revision.facturas.filter((f) => f.lineas.length)
+    // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
+    await new Promise((r) => setTimeout(r, 30))
+    const em = await emitidasDeLaSerie1()
+    const bytes = pdfDeTodas(emitibles.map((f) => {
+      const e = em.get(f.cliente.codigo)
+      const dd = datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })
+      return e?.numero && e.fecha ? { ...dd, numero: e.numero, fecha: e.fecha } : dd
+    }))
+    bajarBytes(bytes, `${nombreFicheroFacturas}.pdf`)
+    const sinEmitir = revision.facturas.length - emitibles.length
+    return `Bajado: ${nombreFicheroFacturas}.pdf, con ${emitibles.length} ${emitibles.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
+  }
+  // R23v · Lo de QBO desde el paso 3 (y desde «Revisar las facturas»): lo que aún no se ha leído (el logo, el «Qué incluye» y, de
+  // enero a marzo, las facturas del año anterior) se lee al pulsar.
+  const revisionAlPulsar = async () => {
+    const [incluye, logo, antes] = await Promise.all([inc.datos ?? leerIncluye(empresa.id), lg.datos ? lg.datos.logo : accountId ? leerLogoEmpresa(accountId, empresa.id) : null,
+      anioAntes ? (cgAntes.datos ?? leerGuardadoCegid(empresa.id, anio - 1)) : null])
+    const x = armarLaRevision(incluye, antes?.facturas ?? [])
+    return x ? { ...x, emisor: emisorQbo(d.datos!.empresa, logo ?? null) } : null
+  }
+  const paraQbo = {
+    facturas: async () => {
+      const x = await revisionAlPulsar()
+      if (!x) return null
+      const fechas = new Map((md.datos ?? []).map((m) => [m.gcCobroId, x.de.fecha(m.gcCobroId, m.origen ?? null)] as const))
+      return { facturas: x.revision.facturas.filter((f) => f.lineas.length), revisiones: rv.datos ?? new Map(), fechas }
+    },
+    alBajarPdfFacturas: async () => {
+      const x = await revisionAlPulsar()
+      if (!x) return 'Aún se están leyendo las facturas: vuelve a pulsar en unos segundos.'
+      return bajarPdfFacturas(x.revision, x.de, x.emisor)
+    },
+  }
+
   // R22a · La revisión de las facturas del paso 4 (serie 1), con el modelo de Sumied. Solo lee: no manda nada a Cegid.
   // R23 · «Emitir las facturas» usa la misma revisión (las mismas facturas, correcciones y suplidos que ve QBO).
   if ((revisando === clave || emitiendo === clave) && todo.paso4 && cg.datos && md.datos) {
@@ -286,11 +337,7 @@ export function FacturarMesPage() {
     if (cr.error) return <ErrorConReintento mensaje={`No se han podido leer las correcciones: ${msg(cr.error)}`} reintentar={() => cr.recargar()} />
     if (!cr.datos) return <TarjetaCargando />
     // R22c · De cada línea, el día de su cobro y la cuenta de su mandato; de cada cliente, la dirección de su ficha.
-    const de = datosDeLaRevision(d.datos!, bk.datos?.cobros ?? [])
-    const revision = armarRevision({ mes, serie: '1',
-      mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
-        fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
-      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])], incluye: inc.datos ?? new Map(), suplidos: sp.datos, correcciones: cr.datos })
+    const { de, revision } = armarLaRevision(inc.datos ?? new Map(), cgAntes.datos?.facturas ?? [])!
     // R22f · Los trabajadores de cada cliente, por su código de Cegid. Si no se pueden leer, no se proponen (se escriben).
     const trabajadores = new Map<number, string[]>()
     for (const [party, codigo] of d.datos!.codigoCliente) { const ts = tw.datos?.get(party); if (ts?.length) trabajadores.set(codigo, [...(trabajadores.get(codigo) ?? []), ...ts]) }
@@ -301,13 +348,9 @@ export function FacturarMesPage() {
         direcciones={de.direcciones} quien={userName ?? null}
         alVolver={() => { setEmitiendo(null); recargar() }} />
     )
-    // R23f · Las ya emitidas de la serie 1, con su número y su fecha (leídas al bajar: pueden ser de hace un momento).
-    const emitidasDeLaSerie = async () => new Map((await leerEmitidasQbo(empresa.id, mes)).filter((e) => e.serie === '1')
-      .map((e) => [e.cliente, { numero: e.numero, fecha: e.fecha }] as const))
-    const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
     return (
       <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision} direcciones={de.direcciones} cuentas555={c555.datos ?? null}
-        resumen={<ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} />}
+        resumen={<ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} />}
         paso4={{ totalCent: todo.paso4.serie1.totalCent, facturas: todo.paso4.serie1.facturas }}
         alVolver={() => { setRevisando(null); setRevisarDesde(null) }}
         revisiones={rv.datos ?? new Map()} vistoBueno={vbL.datos ? { quien: vbL.datos.quien, at: vbL.datos.at } : null} inicial={revisarDesde}
@@ -327,25 +370,12 @@ export function FacturarMesPage() {
           frase('vb', { estado: 'bien', frase: dicho }); vbL.recargar()
           return dicho
         }}
-        alBajarPdf={async () => {
-          // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
-          await new Promise((r) => setTimeout(r, 30))
-          // R23f · Una factura ya emitida sale con su número y su fecha; las demás, como borrador.
-          const em = await emitidasDeLaSerie()
-          const bytes = pdfDeTodas(emitibles.map((f) => {
-            const e = em.get(f.cliente.codigo)
-            const d = datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })
-            return e?.numero && e.fecha ? { ...d, numero: e.numero, fecha: e.fecha } : d
-          }))
-          bajarBytes(bytes, `${nombreFichero}.pdf`)
-          const sinEmitir = revision.facturas.length - emitibles.length
-          return `Bajado: ${nombreFichero}.pdf, con ${emitibles.length} ${emitibles.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
-        }}
+        alBajarPdf={() => bajarPdfFacturas(revision, de, emisor)}
         alBajarExcel={async () => {
           // R23f · Con el número y la fecha de cada factura emitida delante («Por emitir» si aún no lo está).
-          const em = await emitidasDeLaSerie()
+          const em = await emitidasDeLaSerie1()
           const filas = filasExcelConNumero(emitibles, em)
-          const f = exportarTabla('xlsx', { nombre: nombreFichero, titulo: em.size ? 'Facturas' : 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
+          const f = exportarTabla('xlsx', { nombre: nombreFicheroFacturas, titulo: em.size ? 'Facturas' : 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
             columnas: COLUMNAS_EXCEL_CON_NUMERO.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Suplido', 'Total'].includes(t) })), filas })
           return f ? `Bajado: ${f}, ${filas.length} líneas de ${emitibles.length} facturas${em.size ? `, ${em.size} ya con su número y su fecha` : ''}.` : 'No había nada que bajar.'
         }} />
@@ -538,7 +568,7 @@ export function FacturarMesPage() {
       relacion={mesSumied ? { alAbrir: () => { setViendoRelacion(clave); window.scrollTo({ top: 0 }) } } : null}
       envio={mesSumied ? { alAbrir: () => { setEnviando(clave); window.scrollTo({ top: 0 }) } } : null}
       conSumied={mesSumied && em.datos ? { vistoBueno: fraseVistoBueno(), emitidas: em.datos.emitidas, sinPdf: em.datos.sinPdf,
-        resumen: <ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} compacto /> } : null}
+        resumen: <ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} compacto /> } : null}
       alResolverPendiente={(k) => setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)} />
   )
 }
