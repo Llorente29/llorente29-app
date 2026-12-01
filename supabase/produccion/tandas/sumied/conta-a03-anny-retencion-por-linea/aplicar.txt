@@ -1,0 +1,15 @@
+# A03 · Emitir las facturas de la autónoma con la retención del IRPF en sus líneas, como en su Cegid (Julio, 01/12), y su
+# Contasimple por empresa. Rama conta/a03-anny-retencion-por-linea (sobre la del #914 y la A02).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2210  AÑADE customer_invoice_line.withholding_rate_id y dos funciones de ayuda (_conta_qbo_empresa_retiene,
+#         _conta_qbo_contasimple_de). CAMBIA en caliente, con la misma firma y su respaldo: _conta_venta_cifras (la
+#         retención de las líneas si la factura no lleva la suya), conta_venta_guardar (cada línea, su «retencion_id»),
+#         conta_qbo_emitir (las líneas de la autónoma con su «retencion_cent»; base + IVA − retención = lo cobrado; sin nota),
+#         _conta_qbo_contasimple_cobros y conta_qbo_contasimple_del_mes (el 0012 y «SOFTWARE CONTASIMPLE» de la autónoma).
+#         No escribe en ninguna fila. Con ninguna línea con retención (hoy, ninguna), las cifras de toda factura son las de
+#         antes: lo cuenta a03-anny-retencion-por-linea.sql (regla 31), antes y después.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a03-anny-retencion-por-linea.sql
+supabase/migrations/20261201T2210_a03_retencion_por_linea.sql

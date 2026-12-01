@@ -1,0 +1,16 @@
+{
+ "_que": "A03 · La retención por línea · contexto medido en producción en SOLO LECTURA el 01/12 (el md5 de prosrc de las cinco funciones que cambian es el de su última migración; customer_invoice_line sin la columna) y en la base local con la estructura de staging (la prueba 20261201_a03_retencion_por_linea_prueba.sql, en verde). 2210 añade una columna que admite nulos y dos funciones, y cambia cinco con la misma firma; no escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-01T20:05Z",
+ "tanda": {
+  "supabase/migrations/20261201T2210_a03_retencion_por_linea.sql": "fc952ae156f022bab753ccdfb8b827a6"
+ },
+ "contexto": {
+  "tablas": ["public.customer_invoice_line"],
+  "funciones": ["public._conta_venta_cifras(uuid)", "public.conta_venta_guardar(uuid,uuid,jsonb,jsonb,text)", "public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)", "public._conta_qbo_contasimple_cobros(uuid,text)", "public.conta_qbo_contasimple_del_mes(uuid,text)"],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}
