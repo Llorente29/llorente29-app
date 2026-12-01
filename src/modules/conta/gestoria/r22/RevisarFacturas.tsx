@@ -120,6 +120,8 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const otras = p.otras?.facturas
   const todas = useMemo(() => (otras?.length ? [...r.facturas, ...otras] : r.facturas), [r.facturas, otras])
   const otrasCent = (otras ?? []).reduce((t, x) => t + x.totalCent, 0)
+  // A01 · La retención del IRPF del mes (persona física): la suma de la de cada factura. Sin retención no sale.
+  const retencionMes = [...r.facturas, ...(otras ?? [])].reduce((t, x) => t + (x.retencion?.cent ?? 0), 0)
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState<FiltroFacturas>('todas')
   const [verMirar, setVerMirar] = useState(false)
@@ -231,6 +233,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
       <div className="r22-barra" data-prueba="barra">
         <div className="r22-cifras">
           <div><span>Total</span><strong data-prueba="total">{euros(p.paso4.totalCent + otrasCent)}</strong></div>
+          {retencionMes > 0 && <div data-prueba="retencion-mes"><span>Retención IRPF 15 %</span><strong>−{euros(retencionMes)}</strong></div>}
           <div><span>Facturas</span><strong data-prueba="numero">{(p.paso4.facturas + (otras?.length ?? 0)).toLocaleString('es-ES')}</strong>
             {p.otras?.desglose && otras?.length ? <span className="r23u-desglose" data-prueba="desglose">{p.otras.desglose}</span> : null}</div>
           {r.fuera.length > 0 && (

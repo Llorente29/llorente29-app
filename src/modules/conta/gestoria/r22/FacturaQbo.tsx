@@ -108,7 +108,7 @@ export function FacturaQbo({ d, etiqueta }: { d: DatosFacturaQbo; etiqueta: stri
           <div className="fq-totales">
             <div><span>Base imponible</span><span data-prueba="base">{eurQbo(d.baseCent)}</span></div>
             {d.porTipo.map((t) => <div key={t.tipo}><span>IVA {pct(t.tipo)}</span><span data-prueba="iva">{eurQbo(t.ivaCent)}</span></div>)}
-            {d.retencion?.cent ? <div><span>Retención IRPF {pct(d.retencion.pct)}</span><span>−{eurQbo(d.retencion.cent)}</span></div> : null}
+            {d.retencion?.cent ? <div><span>Retención IRPF {pct(d.retencion.pct)}</span><span data-prueba="retencion">−{eurQbo(d.retencion.cent)}</span></div> : null}
             {d.suplidos?.length ? <div><span>{QBO_PDF.suplidos}</span><span data-prueba="suplidos">{eurQbo(suplidosDe(d))}</span></div> : null}
             <div className="fq-total"><span>Total</span><span data-prueba="total-factura">{eurQbo(d.totalCent)}</span></div>
             {d.pagado && <>
