@@ -10,6 +10,11 @@ import type { DatosRecobro, ReciboImpagado } from '@/modules/conta/services/reco
 
 export type Columna = 'por_avisar' | 'enviado' | 'dice_pagado' | 'pagado' | 'incobrable'
 
+/** La deuda real (regla de Julio): lo devuelto menos lo ya pagado por otra vía. */
+export const debeCent = (r: ReciboImpagado) => Math.max(0, r.devueltoCent - (r.otraViaCent ?? 0))
+/** Pagado por otra vía (transferencia, traspaso o tarjeta): no se debe nada, aunque el recibo siga «devuelto». */
+export const pagadoOtraVia = (r: ReciboImpagado) => (r.estado === 'devuelto' || r.estado === 'reclamado') && r.devueltoCent > 0 && debeCent(r) === 0
+
 /** Las columnas de la maqueta (con los cambios del 26/11 y el 30/11), en su orden. */
 export const COLUMNAS: readonly { id: Columna; titulo: string; ayuda: string }[] = [
   { id: 'por_avisar', titulo: 'Devuelto · por avisar', ayuda: 'Cada devolución de GoCardless entra sola aquí.' },
@@ -21,7 +26,7 @@ export const COLUMNAS: readonly { id: Columna; titulo: string; ayuda: string }[]
 
 /** La parada que cuenta para el calendario: la puesta a mano, o «el banco dice que ha pagado» por el enlace. */
 export function paradaDe(r: ReciboImpagado): Parada {
-  if (r.estado === 'pagado') return 'pagado'
+  if (r.estado === 'pagado' || pagadoOtraVia(r)) return 'pagado'
   if (r.parada === 'dice_que_ha_pagado' || r.enlace?.estado === 'banco_dice_pagado') return 'dice_que_ha_pagado'
   if (r.parada === 'pausado') return 'pausado'
   return null
@@ -30,7 +35,7 @@ export function paradaDe(r: ReciboImpagado): Parada {
 export const enviados = (r: ReciboImpagado) => r.avisos.filter((a) => a.estado === 'enviado')
 
 export function columnaDe(r: ReciboImpagado): Columna {
-  if (r.estado === 'pagado') return 'pagado'
+  if (r.estado === 'pagado' || pagadoOtraVia(r)) return 'pagado'
   if (r.estado === 'incobrable') return 'incobrable'
   if (paradaDe(r) === 'dice_que_ha_pagado') return 'dice_pagado'
   return enviados(r).length ? 'enviado' : 'por_avisar'
@@ -45,8 +50,10 @@ const haceDias = (desde: string | null, hoy: string) => {
 
 /** Lo que dice la tarjeta de un recibo, debajo del nombre: «48,40 € · hace 2 días» y la línea de cómo va. */
 export function lineasDe(r: ReciboImpagado, d: DatosRecobro): { importe: string; detalle: string; tono?: 'duda' | 'mal' | 'bien' } {
-  const importe = `${eurosCent(r.devueltoCent)} · ${haceDias(r.devueltoEl, d.hoy)}`
+  const parte = (r.otraViaCent ?? 0) > 0 && debeCent(r) > 0
+  const importe = `${eurosCent(parte ? debeCent(r) : r.devueltoCent)} · ${haceDias(r.devueltoEl, d.hoy)}`
   const col = columnaDe(r)
+  if (pagadoOtraVia(r)) return { importe, detalle: `Pagado por ${r.otraVia ?? 'otra vía'}${r.otraViaEl ? ` el ${ddmm(r.otraViaEl)}` : ''}: no se le reclama`, tono: 'bien' }
   if (col === 'pagado') return { importe, detalle: r.enlace?.pagadoRef ? `Pagado con el enlace · abono ${r.enlace.pagadoRef}` : 'Pagado', tono: 'bien' }
   if (col === 'incobrable') return { importe, detalle: 'Dado por incobrable' }
   if (col === 'dice_pagado') {
@@ -58,6 +65,7 @@ export function lineasDe(r: ReciboImpagado, d: DatosRecobro): { importe: string;
   const fallo = r.avisos.at(-1)?.estado === 'fallo' ? r.avisos.at(-1) : null
   if (fallo) return { importe, detalle: `No salió el último aviso: ${fallo.motivo ?? 'sin motivo'}`, tono: 'mal' }
   if (!r.correoVale) return { importe, detalle: r.motivo ? `${r.motivo} · falta el correo en su ficha` : 'Falta el correo en su ficha', tono: 'duda' }
+  if (parte && !enviados(r).length) return { importe, detalle: `Devolvió ${eurosCent(r.devueltoCent)} y ya ha pagado ${eurosCent(r.otraViaCent)} por ${r.otraVia ?? 'otra vía'}: debe el resto` }
   if (!enviados(r).length) return { importe, detalle: r.motivo ?? (r.sinCargo ? 'No se llegó a cargar' : 'Devuelto') }
   const sig = c.siguiente
   const cuando = sig ? (sig.el <= d.hoy ? 'hoy' : `el ${ddmm(sig.el)}`) : ''
@@ -65,8 +73,8 @@ export function lineasDe(r: ReciboImpagado, d: DatosRecobro): { importe: string;
   return { importe, detalle: `Aviso ${enviados(r).length} de ${d.ajustes.avisos} enviado · ${cuando === 'hoy' ? `hoy toca ${que}` : `${cuando}, ${que}`}` }
 }
 
-/** Los recibos que se pueden reclamar (devueltos o reclamados, con algo devuelto). */
-export const enRecobro = (r: ReciboImpagado) => (r.estado === 'devuelto' || r.estado === 'reclamado') && r.devueltoCent > 0
+/** Los recibos que se pueden reclamar: devueltos o reclamados, con deuda real (lo pagado por otra vía no cuenta). */
+export const enRecobro = (r: ReciboImpagado) => (r.estado === 'devuelto' || r.estado === 'reclamado') && debeCent(r) > 0
 
 /** La lista de hoy, con lo que hace falta para «Enviar los N avisos». */
 export interface ListaDeHoy {
@@ -82,7 +90,7 @@ export interface ListaDeHoy {
 export function listaDeHoy(d: DatosRecobro): ListaDeHoy {
   const porId = new Map(d.recibos.map((r) => [r.id, r]))
   const entrada: ReciboEnRecobro[] = d.recibos.filter(enRecobro).map((r) => ({
-    reciboId: r.id, cliente: r.cliente, emisor: d.empresa, mes: r.mes, devueltoCent: r.devueltoCent, devueltoEl: r.devueltoEl ?? d.hoy,
+    reciboId: r.id, cliente: r.cliente, emisor: d.empresa, mes: r.mes, devueltoCent: debeCent(r), devueltoEl: r.devueltoEl ?? d.hoy,
     parada: paradaDe(r), avisosEnviados: enviados(r).map((a) => a.el),
   }))
   const h = avisosDeHoy(entrada, d.hoy, { cadaDias: d.ajustes.cadaDias, avisos: d.ajustes.avisos })
@@ -91,7 +99,7 @@ export function listaDeHoy(d: DatosRecobro): ListaDeHoy {
   for (const a of h.avisos) {
     const r = porId.get(a.reciboId)!
     if (!r.correoVale || !r.correo) { sinPoder.push({ reciboId: r.id, cliente: r.cliente, porque: 'Falta el correo en su ficha' }); continue }
-    const c = correoRecobro({ asunto: d.ajustes.asunto, cuerpo: d.ajustes.cuerpo }, { cliente: r.cliente, mes: r.mes, devueltoCent: r.devueltoCent, empresa: d.empresa, enlace: '[enlace de pago]', n: a.n, de: a.de })
+    const c = correoRecobro({ asunto: d.ajustes.asunto, cuerpo: d.ajustes.cuerpo }, { cliente: r.cliente, mes: r.mes, devueltoCent: debeCent(r), empresa: d.empresa, enlace: '[enlace de pago]', n: a.n, de: a.de })
     avisos.push({ ...a, correo: r.correo, asunto: c.asunto, texto: c.texto, vistaPrevia: c.texto })
   }
   const n = avisos.length
@@ -110,6 +118,8 @@ export function preguntaLista(avisos: ListaDeHoy['avisos']): { pregunta: string;
 export function puedeReclamar(r: ReciboImpagado, d: DatosRecobro): { si: boolean; porque: string } {
   if (!d.ajustes.reclamarSolo) return { si: false, porque: '«Reclamar solo» está apagado: no sale ningún aviso. Lo enciende un administrador en Ajustes › Cobros.' }
   if (d.faltaTpv) return { si: false, porque: d.faltaTpv }
+  if (d.faltaGmail) return { si: false, porque: d.faltaGmail }
+  if (pagadoOtraVia(r)) return { si: false, porque: `Ya lo ha pagado por ${r.otraVia ?? 'otra vía'}: no se le reclama.` }
   if (!enRecobro(r)) return { si: false, porque: 'Este recibo ya no está devuelto.' }
   if (paradaDe(r)) return { si: false, porque: r.parada === 'pausado' ? 'Está pausado: primero «Seguir con los avisos».' : 'Dice que ha pagado: se espera a ver el dinero.' }
   if (!r.correoVale) return { si: false, porque: 'Falta el correo en su ficha.' }
@@ -128,5 +138,10 @@ export function siNoPaga(d: DatosRecobro): string {
 export const fraseAjustes = (d: DatosRecobro) => textoAjustes({ cadaDias: d.ajustes.cadaDias, avisos: d.ajustes.avisos })
 export const diaQbo = (d: DatosRecobro) => diaDecideQbo({ cadaDias: d.ajustes.cadaDias, avisos: d.ajustes.avisos })
 export const enlaceCent = importeEnlaceCent
-/** Lo que se debe en total (lo devuelto de los que siguen en recobro). */
-export const totalDebe = (d: DatosRecobro) => d.recibos.filter(enRecobro).reduce((s, r) => s + r.devueltoCent, 0)
+/** Lo que se debe de verdad: lo devuelto de los que siguen en recobro, menos lo ya pagado por otra vía. */
+export const totalDebe = (d: DatosRecobro) => d.recibos.filter(enRecobro).reduce((s, r) => s + debeCent(r), 0)
+/** El bloqueo de los avisos, en una frase (o null): el interruptor, el TPV y el Gmail de la empresa. */
+export function bloqueoDe(d: DatosRecobro): string | null {
+  if (!d.ajustes.reclamarSolo) return '«Reclamar solo» está apagado: no sale ningún aviso, tampoco confirmándolo. Lo enciende un administrador en Ajustes › Cobros.'
+  return d.faltaTpv ?? d.faltaGmail ?? null
+}

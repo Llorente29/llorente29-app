@@ -17,6 +17,12 @@
 --   · Nada pasa a pagado sin ver el dinero: el aviso del banco (Redsys) solo deja el enlace en «el banco dice que ha
 --     pagado»; el recibo pasa a pagado cuando el abono del TPV está en el banco (conta_banco_cobro_tarjeta con su
 --     movimiento y su referencia «WEB…»), con conta_recobro_casar.
+--   · La deuda real (regla de Julio): lo que el cliente ya ha pagado por otra vía (transferencia, traspaso o tarjeta, ya
+--     casados en el recibo del mes) no es deuda. La lista lo resta de lo devuelto; si lo cubre, el recibo sale «Pagado
+--     por otra vía», no cuenta en «Te deben» y no se le reclama (_conta_recobro_otra_via_cent).
+--   · El correo sale por el mismo camino que las facturas (#889): el Gmail de la empresa, desde la misma dirección
+--     comprobada (conta_envio_gmail). Sin él conectado y comprobado, la puerta lo dice y no sale nada
+--     (_conta_recobro_falta_gmail). No hay otro proveedor.
 --   · Bitrix24: no se escribe nada.
 --
 --   1 · conta_banco_cobro_tarjeta.referencia (AÑADE una columna y la rellena): la referencia «WEB<comercio> <ddmm>» del
@@ -118,7 +124,7 @@ create table if not exists public.conta_recobro_aviso (
   quien_nombre   text,
   creado_at      timestamptz not null default now(),
   resuelto_at    timestamptz,
-  proveedor      text not null default 'resend',
+  proveedor      text not null default 'gmail' check (proveedor = 'gmail'),
   proveedor_id   text unique,
   motivo         text,
   remitente      text,
@@ -174,6 +180,32 @@ revoke all on function public._conta_recobro_falta_tpv(uuid) from public, anon, 
 
 create or replace function public._conta_recobro_hoy() returns date language sql stable as $$ select (now() at time zone 'Europe/Madrid')::date $$;
 
+-- La deuda real: lo cobrado del recibo por otra vía (las líneas «cobrado» que no son de GoCardless: transferencia, traspaso o
+-- tarjeta, ya casadas) y, de GoCardless, solo el mismo cargo devuelto si llegara a cobrarse. Los demás cargos de GoCardless
+-- del mes son otras cuotas, no pagan lo devuelto.
+create or replace function public._conta_recobro_otra_via_cent(p_lineas jsonb) returns integer language sql immutable as $$
+  select coalesce(sum((x->>'cent')::int), 0)::int
+    from jsonb_array_elements(case when jsonb_typeof(p_lineas) = 'array' then p_lineas else '[]'::jsonb end) x
+   where x->>'clase' = 'cobrado'
+     and (coalesce(x->>'via', '') <> 'gocardless'
+          or x->>'id' in (select d->>'id' from jsonb_array_elements(p_lineas) d where d->>'clase' = 'devuelto')) $$;
+revoke all on function public._conta_recobro_otra_via_cent(jsonb) from public, anon;
+
+-- ¿Puede salir el correo? Sale por el Gmail de la empresa, el mismo de las facturas (#889), y desde su dirección comprobada.
+-- null: sí. Si no, la frase para la pantalla.
+create or replace function public._conta_recobro_falta_gmail(p_company uuid) returns text language sql stable security definer set search_path = public as $$
+  select case
+    when g.estado = 'conectada' and g.desde is not null and g.desde_comprobado_at is not null then null
+    when g.estado = 'reconectar' then 'Google ya no deja a Sumied enviar desde el Gmail de la empresa: vuelve a conectarlo en Ajustes › Ejercicio › «Envío de facturas a clientes». Hasta entonces no sale ningún aviso.'
+    when g.estado = 'conectada' then 'Falta comprobar desde qué dirección sale el correo de la empresa (el correo de prueba), en Ajustes › Ejercicio › «Envío de facturas a clientes». Hasta entonces no sale ningún aviso.'
+    else 'Los avisos salen desde el Gmail de la empresa, el mismo de las facturas, y aún no está conectado: se conecta en Ajustes › Ejercicio › «Envío de facturas a clientes». Hasta entonces no sale ningún aviso.' end
+  from (select 1) uno left join public.conta_envio_gmail g on g.company_id = p_company $$;
+revoke all on function public._conta_recobro_falta_gmail(uuid) from public, anon, authenticated;
+
+create or replace function public._conta_recobro_gmail_desde(p_company uuid) returns text language sql stable security definer set search_path = public as $$
+  select desde from public.conta_envio_gmail where company_id = p_company and estado = 'conectada' and desde_comprobado_at is not null $$;
+revoke all on function public._conta_recobro_gmail_desde(uuid) from public, anon, authenticated;
+
 -- 4 · Leer (la pantalla) ------------------------------------------------------------------------------------------------------
 create or replace function public.conta_recobro_leer(p_company uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -186,7 +218,10 @@ begin
   select coalesce(jsonb_agg(x order by x->>'cliente', x->>'mes'), '[]'::jsonb) into v_lista from (
     select jsonb_build_object(
       'id', r.id, 'party_id', r.party_id, 'cliente', coalesce(p.name, 'Cliente sin nombre'), 'mes', r.mes, 'estado', r.estado,
-      'devuelto_cent', r.devuelto_cent, 'sin_cargo', r.sin_cargo, 'devuelto_el', r.devuelto_el, 'motivo', r.motivo_devuelto,
+      'devuelto_cent', r.devuelto_cent, 'otra_via_cent', least(public._conta_recobro_otra_via_cent(r.lineas), r.devuelto_cent),
+      'otra_via', (select string_agg(distinct x->>'via', ', ') from jsonb_array_elements(r.lineas) x where x->>'clase' = 'cobrado' and coalesce(x->>'via', '') <> 'gocardless'),
+      'otra_via_el', (select max(x->>'fecha') from jsonb_array_elements(r.lineas) x where x->>'clase' = 'cobrado' and coalesce(x->>'via', '') <> 'gocardless'),
+      'sin_cargo', r.sin_cargo, 'devuelto_el', r.devuelto_el, 'motivo', r.motivo_devuelto,
       'correo', nullif(btrim(f.email), ''), 'correo_vale', public._conta_recobro_correo(f.email) is not null,
       'parada', pa.parada, 'parada_por', pa.por, 'parada_at', pa.at,
       'avisos', coalesce((select jsonb_agg(jsonb_build_object('n', v.n, 'de', v.de, 'estado', v.estado, 'el', (v.creado_at at time zone 'Europe/Madrid')::date,
@@ -209,6 +244,8 @@ begin
                                   'reclamar_solo_at', a.reclamar_solo_at, 'reclamar_solo_por', a.reclamar_solo_por, 'asunto', a.asunto, 'cuerpo', a.cuerpo,
                                   'cambiado_at', a.cambiado_at, 'cambiado_por', a.cambiado_por),
     'falta_tpv', public._conta_recobro_falta_tpv(p_company),
+    'falta_gmail', public._conta_recobro_falta_gmail(p_company),
+    'gmail_desde', public._conta_recobro_gmail_desde(p_company),
     'recibos', v_lista);
 end $$;
 revoke all on function public.conta_recobro_leer(uuid) from public, anon;
@@ -309,6 +346,7 @@ create or replace function public.conta_recobro_aviso_empezar(p_recibo uuid, p_a
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare r public.conta_recibo_control; a public.conta_recobro_ajuste; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
         v_para text; v_falta text; v_hechos int; v_ultimo date; v_n int; v_cada int; v_de int; e public.conta_recobro_enlace; v_aviso uuid; v_cliente text;
+        v_debe int; v_desde text;
 begin
   select * into r from public.conta_recibo_control where id = p_recibo for update;
   if r.id is null or not public.belongs_to_account(r.account_id) then raise exception 'Ese recibo no está.' using errcode = 'P0002'; end if;
@@ -319,6 +357,9 @@ begin
   end if;
   v_falta := public._conta_recobro_falta_tpv(r.company_id);
   if v_falta is not null then raise exception '%', v_falta using errcode = '22023'; end if;
+  v_falta := public._conta_recobro_falta_gmail(r.company_id);
+  if v_falta is not null then raise exception '%', v_falta using errcode = '22023'; end if;
+  v_desde := public._conta_recobro_gmail_desde(r.company_id);
   if r.estado not in ('devuelto', 'reclamado') or r.devuelto_cent <= 0 then
     raise exception 'Este recibo no está devuelto (está «%»): no se le reclama.', r.estado using errcode = '22023';
   end if;
@@ -326,6 +367,11 @@ begin
     raise exception 'Este recobro está parado: primero «Seguir con los avisos».' using errcode = '22023';
   end if;
   select coalesce(nullif(btrim(name), ''), 'cliente') into v_cliente from public.party where id = r.party_id;
+  -- La deuda real: lo pagado por otra vía no se reclama.
+  v_debe := r.devuelto_cent - public._conta_recobro_otra_via_cent(r.lineas);
+  if v_debe <= 0 then
+    raise exception '% ya lo ha pagado por otra vía (transferencia o tarjeta): no se le reclama.', v_cliente using errcode = '22023';
+  end if;
   v_para := public._conta_recobro_correo((select email from public.customer_fiscal where party_id = r.party_id));
   if v_para is null then raise exception 'Falta el correo de % en su ficha: sin él no se le puede avisar.', v_cliente using errcode = '22023'; end if;
   if exists (select 1 from public.conta_recobro_aviso where recibo_id = r.id and estado = 'enviando' and creado_at > now() - interval '10 minutes') then
@@ -343,13 +389,13 @@ begin
   if e.id is not null and e.estado = 'banco_dice_pagado' then
     raise exception 'El banco ya dice que % ha pagado con el enlace: se espera a ver el dinero, no se le reclama.', v_cliente using errcode = '22023';
   end if;
-  if e.id is not null and e.devuelto_cent <> r.devuelto_cent then
+  if e.id is not null and e.devuelto_cent <> v_debe then
     update public.conta_recobro_enlace set estado = 'anulado' where id = e.id;
     e := null;
   end if;
   if e.id is null then
     insert into public.conta_recobro_enlace (account_id, company_id, recibo_id, token, devuelto_cent, recargo_cent, total_cent)
-    values (r.account_id, r.company_id, r.id, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), r.devuelto_cent, 200, r.devuelto_cent + 200)
+    values (r.account_id, r.company_id, r.id, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), v_debe, 200, v_debe + 200)
     returning * into e;
   end if;
   insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, enlace_id, para, a_mano, quien_id, quien_nombre)
@@ -358,7 +404,7 @@ begin
   return jsonb_build_object('aviso', v_aviso, 'para', v_para, 'token', e.token, 'n', v_n, 'de', v_de, 'mes', r.mes, 'cliente', v_cliente,
     'devuelto_cent', e.devuelto_cent, 'recargo_cent', e.recargo_cent, 'total_cent', e.total_cent,
     'empresa', public._conta_recobro_empresa(r.company_id), 'empresa_correo', public._conta_recobro_correo((select email from public.company where id = r.company_id)),
-    'asunto', a.asunto, 'cuerpo', a.cuerpo, 'account_id', r.account_id, 'company_id', r.company_id);
+    'asunto', a.asunto, 'cuerpo', a.cuerpo, 'account_id', r.account_id, 'company_id', r.company_id, 'gmail_desde', v_desde);
 end $$;
 revoke all on function public.conta_recobro_aviso_empezar(uuid, boolean, text) from public, anon;
 grant execute on function public.conta_recobro_aviso_empezar(uuid, boolean, text) to authenticated;

@@ -9,13 +9,16 @@
 --   1. Recién aplicado: «Reclamar solo» apagado y sin TPV. La puerta dice que no (y por qué) y no apunta nada.
 --   2. Ajustes: un encargado/administrador guarda días y avisos; fuera de rango o con una marca que no existe, no.
 --      «Reclamar solo» solo lo cambia un administrador; otra cuenta, nada.
---   3. Encendido y con TPV: sin correo en la ficha, no; con correo, el aviso 1 queda «enviando» con su enlace (lo devuelto
+--   3. Encendido y con TPV, pero sin el Gmail de la empresa conectado y comprobado (el de las facturas, #889): no sale
+--      nada y lo dice. Con él: sin correo en la ficha, no; con correo, el aviso 1 queda «enviando» con su enlace (lo devuelto
 --      + 2,00 €). El resultado (solo el servidor) lo deja enviado y el recibo pasa a «reclamado», con su evento. Dos el
 --      mismo día, no. Parado («Dice que ha pagado»), no; al seguir, sí (otro día).
 --   4. El enlace: la página lo ve sin cuenta; el pedido no se repite y va por el total; el aviso del banco deja el enlace en
 --      «el banco dice que ha pagado» y el recibo NO pasa a pagado; casar sin el dinero en el banco, nada; con el abono
 --      «WEB<comercio> <ddmm>» de ese día y ese importe, pagado.
 --   5. La referencia «WEB…» se saca del concepto del movimiento (la misma frase que la migración).
+--   3b. La deuda real: un recibo devuelto ya pagado por transferencia (casada en el recibo) no se reclama, y la lista lo
+--      dice; los otros cargos de GoCardless del mes no pagan lo devuelto.
 --   6. Apagado otra vez: no sale nada. Incobrable: no salen más avisos.
 --   7. La vuelta atrás (el fichero de verdad).
 
@@ -34,12 +37,20 @@ do $$
 declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3';
 begin
   insert into public.party (id, account_id, name) values
-    ('c0f24c00-0000-4000-8000-0000000000c1', a, 'CLIENTE UNO R24C'), ('c0f24c00-0000-4000-8000-0000000000c2', a, 'CLIENTE DOS R24C');
-  insert into public.customer_fiscal (party_id, account_id, email) values ('c0f24c00-0000-4000-8000-0000000000c1', a, 'uno@ejemplo.test')
+    ('c0f24c00-0000-4000-8000-0000000000c1', a, 'CLIENTE UNO R24C'), ('c0f24c00-0000-4000-8000-0000000000c2', a, 'CLIENTE DOS R24C'),
+    ('c0f24c00-0000-4000-8000-0000000000c3', a, 'CLIENTE TRES R24C');
+  insert into public.customer_fiscal (party_id, account_id, email) values ('c0f24c00-0000-4000-8000-0000000000c1', a, 'uno@ejemplo.test'),
+    ('c0f24c00-0000-4000-8000-0000000000c3', a, 'tres@ejemplo.test')
   on conflict (party_id) do update set email = excluded.email;
   insert into public.conta_recibo_control (id, account_id, company_id, party_id, mes, estado, devuelto_cent, devuelto_el, motivo_devuelto) values
     ('c0f24c00-0000-4000-8000-0000000000d1', a, emp, 'c0f24c00-0000-4000-8000-0000000000c1', '2026-11', 'devuelto', 4840, '2026-11-04', 'Fondos insuficientes'),
     ('c0f24c00-0000-4000-8000-0000000000d2', a, emp, 'c0f24c00-0000-4000-8000-0000000000c2', '2026-11', 'devuelto', 6050, '2026-11-04', 'Cuenta cerrada');
+  -- El tercero: devuelto 72,60 € y pagado después por transferencia (74,60 €); además, otra cuota del mes por GoCardless.
+  insert into public.conta_recibo_control (id, account_id, company_id, party_id, mes, estado, devuelto_cent, cobrado_cent, devuelto_el, motivo_devuelto, lineas) values
+    ('c0f24c00-0000-4000-8000-0000000000d3', a, emp, 'c0f24c00-0000-4000-8000-0000000000c3', '2026-11', 'devuelto', 7260, 9880, '2026-11-04', 'Fondos insuficientes',
+     '[{"id":"PMPRUEBA1","via":"gocardless","cent":7260,"clase":"devuelto","fecha":"2026-11-04"},
+       {"id":"PMPRUEBA2","via":"gocardless","cent":2420,"clase":"cobrado","fecha":"2026-11-04"},
+       {"id":"MOVPRUEBA","via":"transferencia","cent":7460,"clase":"cobrado","fecha":"2026-11-19"}]'::jsonb);
 end $$;
 
 -- 1 · Recién aplicado: apagado y sin TPV. La puerta dice que no y no apunta nada.
@@ -49,7 +60,13 @@ do $$ declare d jsonb; begin
   d := public.conta_recobro_leer('c0e20000-0000-4000-8000-0000000000e3');
   if (d->'ajustes'->>'reclamar_solo')::boolean or (d->'ajustes'->>'cada_dias')::int <> 3 or (d->'ajustes'->>'avisos')::int <> 3 then raise exception 'PRUEBA R24c · 1: los ajustes de serie: %', d->'ajustes'; end if;
   if coalesce(d->>'falta_tpv', '') not like 'Falta el TPV de % en Ajustes › Cobros%' then raise exception 'PRUEBA R24c · 1: sin TPV no lo dice: %', d->>'falta_tpv'; end if;
-  if (select count(*) from jsonb_array_elements(d->'recibos') x where x->>'cliente' like '%R24C') <> 2 then raise exception 'PRUEBA R24c · 1: los dos recibos devueltos'; end if;
+  if (select count(*) from jsonb_array_elements(d->'recibos') x where x->>'cliente' like '%R24C') <> 3 then raise exception 'PRUEBA R24c · 1: los tres recibos devueltos'; end if;
+  if coalesce(d->>'falta_gmail', '') not like 'Los avisos salen desde el Gmail de la empresa%' or d->>'gmail_desde' is not null then raise exception 'PRUEBA R24c · 1: sin Gmail no lo dice: %', d->>'falta_gmail'; end if;
+  -- 3b · La deuda real en la lista: el tercero, pagado por otra vía (la cuota de GoCardless no cuenta); los otros dos, nada.
+  if (select (x->>'otra_via_cent')::int from jsonb_array_elements(d->'recibos') x where x->>'id' = 'c0f24c00-0000-4000-8000-0000000000d3') <> 7260
+     or (select x->>'otra_via' from jsonb_array_elements(d->'recibos') x where x->>'id' = 'c0f24c00-0000-4000-8000-0000000000d3') <> 'transferencia'
+     or (select (x->>'otra_via_cent')::int from jsonb_array_elements(d->'recibos') x where x->>'id' = 'c0f24c00-0000-4000-8000-0000000000d1') <> 0 then
+    raise exception 'PRUEBA R24c · 3b: lo pagado por otra vía: %', d->'recibos'; end if;
   begin
     perform public.conta_recobro_aviso_empezar('c0f24c00-0000-4000-8000-0000000000d1', false, 'Prueba');
     raise exception 'PRUEBA R24c · 1: apagado, sale';
@@ -105,15 +122,40 @@ reset role;
 insert into public.conta_cobro_redsys (company_id, account_id, comercio, terminal, clave_ref, en_enlace, modo, cobra)
 values ('c0e20000-0000-4000-8000-0000000000e3', 'c0e20000-0000-4000-8000-0000000000e0', '999008881', '1', gen_random_uuid(), true, 'prueba', true)
 on conflict (company_id) do update set comercio = excluded.comercio, clave_ref = excluded.clave_ref, en_enlace = true, cobra = true;
+-- Con TPV pero sin el Gmail de la empresa: no sale; conectado sin la dirección comprobada, tampoco.
+set local role authenticated;
+do $$ begin
+  begin perform public.conta_recobro_aviso_empezar('c0f24c00-0000-4000-8000-0000000000d1', false, 'Prueba'); raise exception 'PRUEBA R24c · 3: sin Gmail, sale';
+  exception when invalid_parameter_value then
+    if sqlerrm not like 'Los avisos salen desde el Gmail de la empresa%' then raise exception 'PRUEBA R24c · 3: otro porqué: %', sqlerrm; end if;
+  end;
+end $$;
+reset role;
+insert into public.conta_envio_gmail (company_id, account_id, estado, desde) values ('c0e20000-0000-4000-8000-0000000000e3', 'c0e20000-0000-4000-8000-0000000000e0', 'conectada', 'cobros@ejemplo.test')
+on conflict (company_id) do update set estado = 'conectada', desde = excluded.desde, desde_comprobado_at = null;
+set local role authenticated;
+do $$ begin
+  begin perform public.conta_recobro_aviso_empezar('c0f24c00-0000-4000-8000-0000000000d1', false, 'Prueba'); raise exception 'PRUEBA R24c · 3: sin comprobar, sale';
+  exception when invalid_parameter_value then
+    if sqlerrm not like 'Falta comprobar desde qué dirección%' then raise exception 'PRUEBA R24c · 3: otro porqué: %', sqlerrm; end if;
+  end;
+end $$;
+reset role;
+update public.conta_envio_gmail set desde_comprobado_at = now(), desde_comprobado_por = 'Prueba' where company_id = 'c0e20000-0000-4000-8000-0000000000e3';
 set local role authenticated;
 do $$ declare e jsonb; begin
+  -- 3b · Pagado por otra vía: no se le reclama, ni con todo encendido.
+  begin perform public.conta_recobro_aviso_empezar('c0f24c00-0000-4000-8000-0000000000d3', false, 'Prueba'); raise exception 'PRUEBA R24c · 3b: pagado por transferencia, sale';
+  exception when invalid_parameter_value then
+    if sqlerrm not like 'CLIENTE TRES R24C ya lo ha pagado por otra vía%' then raise exception 'PRUEBA R24c · 3b: otro porqué: %', sqlerrm; end if;
+  end;
   begin perform public.conta_recobro_aviso_empezar('c0f24c00-0000-4000-8000-0000000000d2', false, 'Prueba'); raise exception 'PRUEBA R24c · 3: sin correo, sale';
   exception when invalid_parameter_value then
     if sqlerrm not like 'Falta el correo de CLIENTE DOS R24C%' then raise exception 'PRUEBA R24c · 3: otro porqué: %', sqlerrm; end if;
   end;
   e := public.conta_recobro_aviso_empezar('c0f24c00-0000-4000-8000-0000000000d1', false, 'Prueba');
   if e->>'para' <> 'uno@ejemplo.test' or (e->>'n')::int <> 1 or (e->>'de')::int <> 3 or (e->>'total_cent')::int <> 5040 or (e->>'recargo_cent')::int <> 200
-     or e->>'token' !~ '^[0-9a-f]{64}$' or e->>'cuerpo' not like '%{enlace}%' then raise exception 'PRUEBA R24c · 3: lo empezado: %', e; end if;
+     or e->>'token' !~ '^[0-9a-f]{64}$' or e->>'cuerpo' not like '%{enlace}%' or e->>'gmail_desde' <> 'cobros@ejemplo.test' then raise exception 'PRUEBA R24c · 3: lo empezado: %', e; end if;
   begin perform public.conta_recobro_aviso_empezar('c0f24c00-0000-4000-8000-0000000000d1', false, 'Prueba'); raise exception 'PRUEBA R24c · 3: dos a la vez';
   exception when invalid_parameter_value then null; end;
   perform set_config('r24c.aviso', e->>'aviso', true);

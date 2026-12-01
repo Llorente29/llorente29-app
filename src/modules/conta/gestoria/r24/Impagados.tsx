@@ -10,7 +10,9 @@
 // Para un administrativo, en palabras sencillas:
 //   · arriba, la lista del día: «Hoy tocan N avisos», cada uno con su cliente, qué aviso es, el importe con el recargo y
 //     «Así le llega»; un botón grande «Enviar los N avisos» que antes pregunta cuántos, a quién y por cuánto;
-//   · si «Reclamar solo» está apagado o falta el TPV, lo dice en una línea y no deja enviar;
+//   · si «Reclamar solo» está apagado, falta el TPV o falta el Gmail de la empresa (el de las facturas), lo dice en una
+//     línea y no deja enviar; si está todo, dice desde qué dirección salen;
+//   · la deuda real: lo ya pagado por otra vía (transferencia, traspaso o tarjeta) no se reclama ni cuenta en «Te deben»;
 //   · debajo, las cinco columnas; en cada tarjeta, «Reclamar» (para uno, también con su confirmación), «Dice que ha
 //     pagado», «Pausar» o «Seguir» y, cuando ya no hay más avisos, «Dar por incobrable».
 // La base lo comprueba todo otra vez al enviar: la pantalla solo ordena, enseña y pregunta. Nada pasa a pagado sin ver el
@@ -25,9 +27,9 @@ import { useLeerConservando } from '@/modules/conta/libros/contexto'
 import { correoRecobro, eurosCent, mesEnPalabras } from '../../../../../supabase/functions/_shared/cobros/recobroCorreo'
 import { textoConfirmar } from '../../../../../supabase/functions/_shared/cobros/recobro'
 import { darIncobrable, enviarAviso, leerRecobro, pararRecobro, type DatosRecobro, type ReciboImpagado } from '@/modules/conta/services/recobroService'
-import { COLUMNAS, columnaDe, enRecobro, enlaceCent, enviados, lineasDe, listaDeHoy, paradaDe, preguntaLista, puedeReclamar, siNoPaga, totalDebe, type ListaDeHoy } from './impagados'
+import { bloqueoDe, COLUMNAS, columnaDe, debeCent, enRecobro, enlaceCent, enviados, lineasDe, listaDeHoy, pagadoOtraVia, paradaDe, preguntaLista, puedeReclamar, siNoPaga, totalDebe, type ListaDeHoy } from './impagados'
 
-const PAUSA_MS = 600 // el proveedor admite pocos envíos por segundo
+const PAUSA_MS = 600 // Gmail admite pocos envíos por segundo
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const ddmm = (f: string | null) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : '—')
 
@@ -70,9 +72,8 @@ export function Impagados({ d, quien, alCambiar }: PropsImpagados) {
   const [viendo, setViendo] = useState<string | null>(null)
   const [reclamando, setReclamando] = useState<ReciboImpagado | null>(null)
 
-  const bloqueo = !d.ajustes.reclamarSolo
-    ? '«Reclamar solo» está apagado: no sale ningún aviso, tampoco confirmándolo. Lo enciende un administrador en Ajustes › Cobros.'
-    : d.faltaTpv
+  const bloqueo = bloqueoDe(d)
+  const pagadosOtraVia = d.recibos.filter(pagadoOtraVia)
   const debe = totalDebe(d)
   const enCurso = d.recibos.filter(enRecobro).length
 
@@ -86,6 +87,8 @@ export function Impagados({ d, quien, alCambiar }: PropsImpagados) {
         setAvance(lista.length === 1 ? `Enviando el aviso a ${a.cliente}…` : `Enviando ${i + 1} de ${lista.length}…`)
         const r = await enviarAviso(a.reciboId, false, quien)
         if (r.enviado) bien++; else mal.push(`${a.cliente}: ${r.texto}`)
+        // Gmail ha puesto un límite o hay que volver a conectar: se para aquí; los que faltan, se envían después.
+        if (!r.enviado && (r.limite || r.reconectar)) { if (i < lista.length - 1) mal.push(`Faltan ${lista.length - i - 1} por enviar: se para aquí.`); break }
         if (i < lista.length - 1) await new Promise((x) => setTimeout(x, PAUSA_MS))
       }
       setHecho({ tono: mal.length ? 'mal' : 'bien', texto: `Enviados ${bien} de ${lista.length} ${lista.length === 1 ? 'aviso' : 'avisos'}.${mal.length ? ` No ${mal.length === 1 ? 'salió 1' : `salieron ${mal.length}`}: abajo, el porqué.` : ''}` })
@@ -102,11 +105,14 @@ export function Impagados({ d, quien, alCambiar }: PropsImpagados) {
   return (
     <>
       <p className="r24-sub" data-prueba="impagados-total">Te deben <strong>{eurosCent(debe)}</strong> · {enCurso} {enCurso === 1 ? 'recibo devuelto' : 'recibos devueltos'} de {d.empresa}, de los tres últimos meses.</p>
-      <p className="r24-nota">Cada devolución de GoCardless entra sola aquí. Pasa a «Pagado» cuando el dinero llega al banco, por cualquier vía.</p>
+      <p className="r24-nota">Cada devolución de GoCardless entra sola aquí. Pasa a «Pagado» cuando el dinero llega al banco, por cualquier vía.
+        {pagadosOtraVia.length > 0 && <> {pagadosOtraVia.length === 1 ? '1 ya está pagado' : `${pagadosOtraVia.length} ya están pagados`} por transferencia o tarjeta ({eurosCent(pagadosOtraVia.reduce((x, r) => x + r.devueltoCent, 0))}): no cuentan como deuda.</>}
+      </p>
+      {!bloqueo && d.gmailDesde && <p className="r24-nota" data-prueba="impagados-desde">Los avisos salen desde <strong>{d.gmailDesde}</strong>, el correo de la empresa con el que se envían las facturas.</p>}
 
       {bloqueo && (
         <p className="r24-aviso" data-tono="duda" role="note" data-prueba="impagados-bloqueo">
-          {bloqueo} <Link to={rutaAjustes('cobros')}>Ir a Ajustes › Cobros</Link>
+          {bloqueo} <Link to={rutaAjustes(d.ajustes.reclamarSolo && !d.faltaTpv && d.faltaGmail ? 'ejercicio' : 'cobros')}>{d.ajustes.reclamarSolo && !d.faltaTpv && d.faltaGmail ? 'Ir a Ajustes › Ejercicio' : 'Ir a Ajustes › Cobros'}</Link>
         </p>
       )}
 
@@ -212,8 +218,9 @@ function Reclamar({ r, d, quien, alCerrar, alEnviado }: {
   const [fallo, setFallo] = useState<string | null>(null)
   const puede = puedeReclamar(r, d)
   const n = enviados(r).length + 1
-  const c = correoRecobro({ asunto: d.ajustes.asunto, cuerpo: d.ajustes.cuerpo }, { cliente: r.cliente, mes: r.mes, devueltoCent: r.devueltoCent, empresa: d.empresa, enlace: '[enlace de pago]', n, de: d.ajustes.avisos })
-  const total = enlaceCent(r.devueltoCent)
+  const debe = debeCent(r)
+  const c = correoRecobro({ asunto: d.ajustes.asunto, cuerpo: d.ajustes.cuerpo }, { cliente: r.cliente, mes: r.mes, devueltoCent: debe, empresa: d.empresa, enlace: '[enlace de pago]', n, de: d.ajustes.avisos })
+  const total = enlaceCent(debe)
   const mandar = async () => {
     setOcupado(true); setFallo(null)
     try {
@@ -226,7 +233,7 @@ function Reclamar({ r, d, quien, alCerrar, alEnviado }: {
       <div className="r24-panel" role="dialog" aria-modal="true" aria-label={`Reclamar a ${r.cliente}`} data-prueba="reclamar">
         <div className="r24-panel-cabeza">
           <div>
-            <span className="r24-suave">{r.cliente} · te debe {eurosCent(r.devueltoCent)} desde el {ddmm(r.devueltoEl)}</span>
+            <span className="r24-suave">{r.cliente} · te debe {eurosCent(debe)} desde el {ddmm(r.devueltoEl)}</span>
             <h2>Reclamar</h2>
           </div>
           <button type="button" className="r24-cerrar" aria-label="Cerrar" onClick={alCerrar}>×</button>
@@ -244,7 +251,7 @@ function Reclamar({ r, d, quien, alCerrar, alEnviado }: {
             </div>
           </fieldset>
           <div className="r24-dos">
-            <div className="r24-dato">Por<span>Correo · {r.correoVale ? r.correo : 'falta en su ficha'}</span></div>
+            <div className="r24-dato">Por<span>Correo · {r.correoVale ? r.correo : 'falta en su ficha'}{d.gmailDesde ? ` · desde ${d.gmailDesde}` : ''}</span></div>
             <div className="r24-dato">Si no paga, recordar<span>{siNoPaga(d)}</span></div>
           </div>
           <div className="r24-asi" data-prueba="reclamar-previa">
@@ -254,8 +261,8 @@ function Reclamar({ r, d, quien, alCerrar, alEnviado }: {
           {!puede.si && <p className="r24-aviso" data-tono="duda" role="note" data-prueba="reclamar-no">{puede.porque}{!r.correoVale && <> · <Link to={rutaFichaTercero(r.partyId)}>Ponerlo en la ficha</Link></>}</p>}
           {preguntando && (
             <div className="r24-confirmar" role="alertdialog" aria-label="Confirmar el aviso" data-prueba="reclamar-confirmar">
-              <p>{textoConfirmar([{ reciboId: r.id, cliente: r.cliente, n, de: d.ajustes.avisos, devueltoCent: r.devueltoCent, enlaceCent: total, vistaPrevia: c.texto }])}</p>
-              <p className="r24-suave" style={{ fontWeight: 400 }}>Va a {r.correo}, desde «{d.empresa} vía Sumied».</p>
+              <p>{textoConfirmar([{ reciboId: r.id, cliente: r.cliente, n, de: d.ajustes.avisos, devueltoCent: debe, enlaceCent: total, vistaPrevia: c.texto }])}</p>
+              <p className="r24-suave" style={{ fontWeight: 400 }}>Va a {r.correo}, desde {d.gmailDesde ?? 'el Gmail de la empresa'}.</p>
               <div className="r24-botones">
                 <button type="button" className="r24-boton" disabled={ocupado} onClick={() => void mandar()}>{ocupado ? 'Enviando…' : 'Sí, enviar'}</button>
                 <button type="button" className="r24-sec" disabled={ocupado} onClick={() => setPreguntando(false)}>No, todavía no</button>

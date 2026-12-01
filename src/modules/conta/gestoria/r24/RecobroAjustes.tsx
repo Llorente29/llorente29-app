@@ -65,6 +65,9 @@ export function RecobroAjustes({ empresaId, d, quien, alCambiar }: { empresaId: 
       accion={<Boton variante="principal" data-prueba="recobro-guardar" onClick={() => void guardar()} disabled={ocupado || !!malAjuste || !!malTexto}>{ocupado ? 'Guardando…' : 'Guardar'}</Boton>}>
       <div className="pg-dialogo-campos" data-prueba="ajustes-recobro">
         {d.faltaTpv && <p className="r24-aviso" data-tono="duda" role="note" data-prueba="recobro-falta-tpv">{d.faltaTpv}</p>}
+        {d.faltaGmail
+          ? <p className="r24-aviso" data-tono="duda" role="note" data-prueba="recobro-falta-gmail">{d.faltaGmail}</p>
+          : d.gmailDesde && <p className="pg-dialogo-nota" data-prueba="recobro-desde">Los avisos salen desde {d.gmailDesde}, el mismo correo de las facturas.</p>}
         <div className="r24-interruptor" data-prueba="reclamar-solo-estado">
           <span><strong>Reclamar solo</strong> · {d.ajustes.reclamarSolo ? 'encendido: los avisos de cada día salen cuando una persona los confirma' : 'apagado: no sale ningún aviso, tampoco confirmándolo'}</span>
           <Boton variante={d.ajustes.reclamarSolo ? undefined : 'principal'} disabled={ocupado || !d.esAdmin} onClick={() => void interruptor(!d.ajustes.reclamarSolo)} data-prueba="reclamar-solo">

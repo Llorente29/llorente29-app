@@ -7,7 +7,11 @@
 // NO llega a ningún proveedor: nunca sale un correo ni se genera un enlace de pago de verdad. Todo inventado (T11).
 //   1. «Reclamar solo» apagado: la línea que lo dice, con su enlace a Ajustes, y «Enviar los 2 avisos» sin poder pulsarse.
 //   2. Falta el TPV: la línea «Falta el TPV de … en Ajustes › Cobros» y no deja enviar.
-//   3. Encendido y con TPV: «Hoy tocan 2 avisos», «Así le llega», sin correo («Ponerlo en la ficha»); «Enviar los 2 avisos»
+//   2b. Falta el Gmail de la empresa (el de las facturas, #889): la línea que lo dice, con su enlace a Ajustes › Ejercicio, y
+//      no deja enviar. Con él: «Los avisos salen desde …», la misma dirección de las facturas.
+//   La deuda real: un devuelto ya pagado por transferencia sale en «Pagado» («Pagado por transferencia el …») y no cuenta
+//   en «Te deben» ni en la lista de hoy.
+//   3. Encendido, con TPV y con Gmail: «Hoy tocan 2 avisos», «Así le llega», sin correo («Ponerlo en la ficha»); «Enviar los 2 avisos»
 //      pregunta cuántos, a quién y por cuánto; «Cancelar» no manda nada; «Sí, enviar» manda los dos (uno falla: su porqué).
 //   4. «Reclamar» para uno: el panel de la maqueta (sin «Volver a pasar el cargo», «cada 3 días, 3 avisos», sin Bitrix24),
 //      «Mandar» pregunta antes y manda con «a mano».
@@ -58,7 +62,7 @@ async function comoGestoria(page: Page, Q: string) {
 /** La base del recobro y la función del servidor, simuladas. El estado vive aquí. */
 async function simularRecobro(page: Page) {
   const e = {
-    reclamarSolo: false, faltaTpv: null as string | null, cada: 3, avisos: 3, asunto: null as string | null, cuerpo: null as string | null,
+    reclamarSolo: false, faltaTpv: null as string | null, faltaGmail: null as string | null, cada: 3, avisos: 3, asunto: null as string | null, cuerpo: null as string | null,
     pedidos: [] as Fila[], interruptor: [] as boolean[], guardados: [] as Fila[], enviados: new Map<string, string[]>(),
   }
   const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
@@ -69,10 +73,12 @@ async function simularRecobro(page: Page) {
     { id: 'rc-3', party_id: 'p103', cliente: 'Cliente Nuevo de Prueba, S.L.', mes: hoy.slice(0, 7), devuelto_cent: 6050, devuelto_el: hoy, motivo: 'Fondos insuficientes', correo: null, correo_vale: false },
     { id: 'rc-4', party_id: 'p104', cliente: 'Reformas de Prueba, S.L.', mes: hoy.slice(0, 7), devuelto_cent: 9680, devuelto_el: atras(2), motivo: null, correo: 'reformas@ejemplo.test', correo_vale: true, parada: 'dice_que_ha_pagado' },
     { id: 'rc-5', party_id: 'p105', cliente: 'Tienda de Ejemplo', mes: hoy.slice(0, 7), devuelto_cent: 9680, devuelto_el: atras(6), motivo: null, correo: 'tienda@ejemplo.test', correo_vale: true, estado: 'pagado' },
+    // Devuelto y después pagado por transferencia (casada en el recibo): no es deuda.
+    { id: 'rc-6', party_id: 'p106', cliente: 'Asesores Inventados, S.L.', mes: hoy.slice(0, 7), devuelto_cent: 7260, devuelto_el: hoy, motivo: 'Fondos insuficientes', correo: 'asesores@ejemplo.test', correo_vale: true, otra: 7460 },
   ].map((r) => {
     const hechos = [...(r.previos ?? []), ...(e.enviados.get(r.id) ?? [])]
     return {
-      id: r.id, party_id: r.party_id, cliente: r.cliente, mes: r.mes, estado: r.estado ?? (hechos.length ? 'reclamado' : 'devuelto'), devuelto_cent: r.devuelto_cent, sin_cargo: false,
+      id: r.id, party_id: r.party_id, cliente: r.cliente, mes: r.mes, estado: r.estado ?? (hechos.length ? 'reclamado' : 'devuelto'), devuelto_cent: r.devuelto_cent, otra_via_cent: Math.min(r.otra ?? 0, r.devuelto_cent), otra_via: r.otra ? 'transferencia' : null, otra_via_el: r.otra ? hoy : null, sin_cargo: false,
       devuelto_el: r.devuelto_el, motivo: r.motivo, correo: r.correo, correo_vale: r.correo_vale, parada: r.parada ?? null, parada_por: r.parada ? 'Admin Norte' : null, parada_at: null,
       avisos: hechos.map((el, i) => ({ n: i + 1, de: 3, estado: 'enviado', el, at: `${el}T09:00:00Z`, quien: 'Admin Norte', para: r.correo, motivo: null, a_mano: false })),
       enlace: r.estado === 'pagado' ? { estado: 'pagado', total_cent: 9880, banco_dice_at: null, pagado_at: null, pagado_ref: 'WEB000000000 2511' } : null,
@@ -80,6 +86,7 @@ async function simularRecobro(page: Page) {
   })
   await page.route(/\/rest\/v1\/rpc\/conta_recobro_leer/, (r) => objeto(r, {
     hoy, empresa: 'Gestoría de Prueba Norte, S.L.', empresa_correo: 'gestoria@ejemplo.test', es_admin: true, falta_tpv: e.faltaTpv,
+    falta_gmail: e.faltaGmail, gmail_desde: e.faltaGmail ? null : 'cobros@ejemplo.test',
     ajustes: { cada_dias: e.cada, avisos: e.avisos, reclamar_solo: e.reclamarSolo, reclamar_solo_at: null, reclamar_solo_por: null, asunto: e.asunto, cuerpo: e.cuerpo, cambiado_at: null, cambiado_por: null },
     recibos: recibos(),
   }))
@@ -93,15 +100,15 @@ async function simularRecobro(page: Page) {
     e.guardados.push(b); e.cada = Number(b.p_cada_dias); e.avisos = Number(b.p_avisos); e.asunto = (b.p_asunto as string) || null; e.cuerpo = (b.p_cuerpo as string) || null
     return objeto(r, { frase: `Guardado: ${e.avisos} avisos, cada ${e.cada} días.` })
   })
-  // La función del servidor, simulada: NO llega a ningún proveedor ni genera enlace. A Talleres «la rechaza el servicio de correo».
+  // La función del servidor, simulada: NO llega a Gmail ni genera enlace. A Talleres «Gmail lo rechaza».
   await page.route(/\/functions\/v1\/conta-recobro-avisar/, (r) => {
     const b = (r.request().postDataJSON() ?? {}) as Fila
     e.pedidos.push(b)
     const x = recibos().find((y) => y.id === b.recibo)!
     if (!e.reclamarSolo) return objeto(r, { enviado: false, texto: '«Reclamar solo» está apagado: no sale ningún aviso, tampoco confirmándolo.' })
-    if (x.id === 'rc-2') return objeto(r, { enviado: false, texto: `No se ha enviado el aviso a ${x.cliente} (${x.correo}): el servicio de correo lo ha rechazado (prueba).` })
+    if (x.id === 'rc-2') return objeto(r, { enviado: false, texto: `No se ha enviado el aviso a ${x.cliente} (${x.correo}): Gmail lo ha rechazado (prueba).` })
     e.enviados.set(x.id, [...(e.enviados.get(x.id) ?? []), hoy])
-    return objeto(r, { enviado: true, texto: `Enviado el aviso 1 de 3 a ${x.cliente} (${x.correo}).` })
+    return objeto(r, { enviado: true, texto: `Enviado el aviso 1 de 3 a ${x.cliente} (${x.correo}) desde cobros@ejemplo.test.` })
   })
   return e
 }
@@ -132,6 +139,10 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(pantalla.locator('[data-prueba="columna-enviado"]')).toContainText('Aviso 1 de 3 enviado · hoy toca aviso 2')
     await expect(pantalla.locator('[data-prueba="columna-dice_pagado"]')).toContainText('Reformas de Prueba, S.L.')
     await expect(pantalla.locator('[data-prueba="columna-pagado"]')).toContainText('Pagado con el enlace')
+    // La deuda real: Asesores ya pagó por transferencia; no está en «Te deben» (326,70 €) ni en la lista de hoy.
+    await expect(pantalla.locator('[data-prueba="recibo-rc-6"]')).toContainText('Pagado por transferencia el')
+    await expect(pantalla.locator('[data-prueba="columna-pagado"]')).toContainText('Asesores Inventados, S.L.')
+    await expect(pantalla).toContainText('1 ya está pagado por transferencia o tarjeta (72,60 €): no cuentan como deuda.')
     await expect(pantalla).not.toContainText('Bitrix24')
     await expect(pantalla).not.toContainText('Volver a pasar el cargo')
     await foto(page, `apagado-${tam.width}`)
@@ -143,10 +154,19 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(pantalla.locator('[data-prueba="enviar-avisos"]')).toBeDisabled()
     await foto(page, `sin-tpv-${tam.width}`)
 
-    // 3 · Con TPV: la lista de hoy, «Así le llega», la confirmación y el envío.
-    e.faltaTpv = null
+    // 2b · Con TPV, pero sin el Gmail de la empresa (el de las facturas).
+    e.faltaTpv = null; e.faltaGmail = 'Los avisos salen desde el Gmail de la empresa, el mismo de las facturas, y aún no está conectado: se conecta en Ajustes › Ejercicio › «Envío de facturas a clientes». Hasta entonces no sale ningún aviso.'
+    await page.reload()
+    await expect(pantalla.locator('[data-prueba="impagados-bloqueo"]')).toContainText('Los avisos salen desde el Gmail de la empresa', { timeout: 40_000 })
+    await expect(pantalla.locator('[data-prueba="impagados-bloqueo"]').getByRole('link', { name: 'Ir a Ajustes › Ejercicio' })).toBeVisible()
+    await expect(pantalla.locator('[data-prueba="enviar-avisos"]')).toBeDisabled()
+    await foto(page, `sin-gmail-${tam.width}`)
+
+    // 3 · Con TPV y Gmail: la lista de hoy, «Así le llega», la confirmación y el envío.
+    e.faltaGmail = null
     await page.reload()
     await expect(pantalla.locator('[data-prueba="impagados-bloqueo"]')).toHaveCount(0, { timeout: 40_000 })
+    await expect(pantalla.locator('[data-prueba="impagados-desde"]')).toContainText('Los avisos salen desde cobros@ejemplo.test')
     const hoy = pantalla.locator('[data-prueba="lista-de-hoy"]')
     await expect(hoy.locator('[data-prueba="hoy-rc-1"]')).toContainText('Construcciones Ficticias, S.A. · aviso 1 de 3 · 50,40 €')
     await expect(hoy.locator('[data-prueba="hoy-rc-2"]')).toContainText('Talleres de Prueba, S.L. · aviso 2 de 3 · 123,00 €')
@@ -166,7 +186,7 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await hoy.locator('[data-prueba="enviar-avisos"]').click()
     await confirmar.getByRole('button', { name: 'Sí, enviar' }).click()
     await expect(hoy.locator('[data-prueba="impagados-hecho"]')).toHaveText('Enviados 1 de 2 avisos. No salió 1: abajo, el porqué.', { timeout: 30_000 })
-    await expect(hoy.locator('[data-prueba="impagados-fallos"]')).toContainText('Talleres de Prueba, S.L.: No se ha enviado el aviso a Talleres de Prueba, S.L. (talleres@ejemplo.test): el servicio de correo lo ha rechazado (prueba).')
+    await expect(hoy.locator('[data-prueba="impagados-fallos"]')).toContainText('Talleres de Prueba, S.L.: No se ha enviado el aviso a Talleres de Prueba, S.L. (talleres@ejemplo.test): Gmail lo ha rechazado (prueba).')
     expect(e.pedidos.map((x) => [x.recibo, x.a_mano])).toEqual([['rc-1', false], ['rc-2', false]])
     await expect(pantalla.locator('[data-prueba="columna-enviado"]')).toContainText('Construcciones Ficticias, S.A.', { timeout: 20_000 })
     await foto(page, `enviados-${tam.width}`)
@@ -177,7 +197,7 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(panel).toContainText('Talleres de Prueba, S.L. · te debe 121,00 €')
     await expect(panel).toContainText('Enlace de pago con tarjeta')
     await expect(panel).toContainText('cada 3 días, 3 avisos')
-    await expect(panel).toContainText('Correo · talleres@ejemplo.test')
+    await expect(panel).toContainText('Correo · talleres@ejemplo.test · desde cobros@ejemplo.test')
     await expect(panel).not.toContainText('Volver a pasar el cargo')
     await expect(panel).not.toContainText('Bitrix24')
     await expect(panel).not.toContainText('WhatsApp')
@@ -189,7 +209,7 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     expect(e.pedidos).toHaveLength(2)
     await panel.locator('[data-prueba="reclamar-mandar"]').click()
     await panel.getByRole('button', { name: 'Sí, enviar' }).click()
-    await expect(panel).toContainText('el servicio de correo lo ha rechazado (prueba)', { timeout: 20_000 })
+    await expect(panel).toContainText('Gmail lo ha rechazado (prueba)', { timeout: 20_000 })
     expect(e.pedidos.at(-1)).toMatchObject({ recibo: 'rc-2', a_mano: true })
     await panel.getByRole('button', { name: 'Cancelar' }).click()
     expect(errores).toEqual([])

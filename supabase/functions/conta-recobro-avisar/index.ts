@@ -7,8 +7,10 @@
 //   · LA PUERTA ES LA BASE: conta_recobro_aviso_empezar se llama CON EL JWT DE QUIEN CONFIRMA. Con «Reclamar solo»
 //     apagado (así nace), sin el TPV de la empresa, sin correo en la ficha, parado, con los avisos ya agotados o con otro
 //     hoy, dice que no, no apunta nada y aquí no se toca el proveedor. El correo de destino lo pone la base.
-//   · Después, como el envío de facturas del R23i (#889): la puerta de las demos, el freno «recobro_aviso» de
-//     CORREO_MARCA_ABIERTOS (cerrado hasta que Julio lo abra), el remitente de Sumied y Resend (RESEND_API_KEY).
+//   · Después, por el MISMO camino que las facturas (#889, R23s): la puerta de las demos, el freno «recobro_aviso» de
+//     CORREO_MARCA_ABIERTOS (cerrado hasta que Julio lo abra) y el Gmail de la empresa (users.messages.send, con el permiso
+//     de Google del Vault), desde la misma dirección comprobada. Si Google ya no acepta el permiso, la conexión queda
+//     «volver a conectar». No hay otro proveedor.
 //   · El enlace es la página de pago de Sumied (pagar.html?r=<token>), con el origen comprobado; el pago va por el TPV
 //     del banco (conta-pago). Aquí no se habla con el banco.
 //   · Todo queda en el registro del aviso (conta_recobro_aviso) y en el historial del recibo.
@@ -21,9 +23,10 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { MARCAS } from "../_shared/marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";
-import { remitenteFactura } from "../_shared/facturaVentaCorreo.ts";
 import { origenFirma } from "../_shared/cobroCorreos.ts";
-import { enviarAvisoRecobro, PLANTILLA_RECOBRO, type CorreoAlProveedor, type Empezado } from "../_shared/cobros/recobroEnviar.ts";
+import { enviarAvisoRecobro, PLANTILLA_RECOBRO, type Empezado } from "../_shared/cobros/recobroEnviar.ts";
+import { credencialesGoogle, enviarPorGmail } from "../_shared/gmail/gmail.ts";
+import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "../_shared/gmail/conexion.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -32,23 +35,6 @@ const DOMINIOS = Object.values(MARCAS).flatMap((m) => m.dominios);
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-}
-const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function aResend(clave: string, c: CorreoAlProveedor, idempotencia: string): Promise<{ ok: true; id: string } | { ok: false; porque: string }> {
-  for (let intento = 0; intento < 2; intento++) {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${clave}`, "Content-Type": "application/json", "Idempotency-Key": idempotencia },
-      body: JSON.stringify(c),
-    });
-    const cuerpo = await res.json().catch(() => null) as { id?: string; message?: string } | null;
-    if (res.ok && cuerpo?.id) return { ok: true, id: cuerpo.id };
-    if (res.status === 429 && intento === 0) { await espera(1200); continue; }
-    console.error(`conta-recobro-avisar · Resend ${res.status}`);
-    return { ok: false, porque: res.status === 429 ? "demasiados envíos seguidos; inténtalo en un momento" : (cuerpo?.message ?? `HTTP ${res.status}`) };
-  }
-  return { ok: false, porque: "demasiados envíos seguidos; inténtalo en un momento" };
 }
 
 Deno.serve(async (req) => {
@@ -70,7 +56,22 @@ Deno.serve(async (req) => {
   if (!/^[0-9a-f-]{36}$/i.test(recibo)) return json({ enviado: false, texto: "No se ha enviado: falta el recibo." }, 400);
 
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
-  const clave = Deno.env.get("RESEND_API_KEY");
+  // Lo de Gmail que hace falta para enviar (igual que conta-factura-enviar): el permiso de la empresa (Vault) y, si Google
+  // lo retira, «volver a conectar».
+  const gmail: PiezasGmail = {
+    f: fetch, cred: credencialesGoogle(Deno.env.get("GOOGLE_GMAIL_CLIENT_ID"), Deno.env.get("GOOGLE_GMAIL_CLIENT_SECRET")),
+    ahora: () => new Date(), aleatorio: () => crypto.randomUUID().replace(/-/g, ""), sha256: async () => "",
+    leer: async () => null, porHuella: async () => null, guardar: async () => {}, ponerSecreto: async () => {},
+    secreto: async (empresa) => {
+      const { data, error } = await srv.rpc("conta_envio_gmail_secreto", { p_company: empresa });
+      if (error) throw new Error(`No se ha podido leer el permiso de Google: ${error.message}`);
+      return typeof data === "string" && data ? data : null;
+    },
+    quitar: async (empresa, estado, motivo, q) => {
+      const { error } = await srv.rpc("conta_envio_gmail_quitar", { p_company: empresa, p_estado: estado, p_motivo: motivo, p_quien_nombre: q });
+      if (error) console.error(`conta-recobro-avisar · gmail quitar · ${error.message}`);
+    },
+  };
   const base = origenFirma(origen, DOMINIOS);
   const r = await enviarAvisoRecobro({
     empezar: async (id, mano, q) => {
@@ -85,8 +86,12 @@ Deno.serve(async (req) => {
     esDeVerdad: (accountId) => cuentaPuedeSalir(srv, accountId),
     frenoAbierto: (para) => cerrojoMarca(MARCAS.sumied, PLANTILLA_RECOBRO, para, Deno.env.get("CORREO_MARCA_ABIERTOS")).abierto,
     enlace: (token) => `${base}/pagar.html?r=${token}`,
-    remitente: (empresa) => remitenteFactura(empresa),
-    mandar: async (c, aviso) => clave ? await aResend(clave, c, `r24c-${aviso}`) : { ok: false, porque: "el servicio de correo no está configurado" },
+    gmail: async (empresa, c, aviso) => {
+      const a = await accesoDeLaEmpresa(gmail, empresa);
+      if (!a.ok) return { ok: false, tipo: a.reconectar ? "permiso" : "otro", porque: a.texto };
+      // La clave del aviso, en el Message-ID. Sin reintentos: un límite se dice y se sigue después.
+      return await enviarPorGmail(fetch, a.acceso, { ...c, adjunto: null, clave: `r24c-${aviso}` });
+    },
     buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
   }, recibo, aMano, quien);
   return json(r);
