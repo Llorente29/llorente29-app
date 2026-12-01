@@ -7597,6 +7597,142 @@ end $$;
 
 
 --
+-- Name: _conta_factura_decidida(uuid, text, text, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente integer) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_mes date := (p_mes || '-01')::date;
+  r public.conta_factura_revision;
+  l record;
+  v_total numeric := 0; v_cubierto numeric := 0; v_lineas int := 0;
+  v_nueva boolean; v_hay_nueva boolean := false; v_quitada boolean := false; v_cambio_factura boolean := false;
+  d record;
+  v_que text[] := '{}'; v_ultima timestamptz; v_quien text; v_lanzo text;
+  v_q text; v_at timestamptz; v_dq text;
+  f record; v_desde timestamptz;
+begin
+  select * into r from public.conta_factura_revision
+   where company_id = p_company and mes = v_mes and serie = p_serie and cliente = p_cliente and sustituido_at is null;
+  if r.id is not null and r.estado = 'error' then return jsonb_build_object('decidida', false, 'porque', 'Tiene «Hay un error»: sale en Pendientes.'); end if;
+
+  -- 4 · De la FICHA del cliente (vale para cada línea que no tenga una decisión propia): «Juntar fichas», atar la ficha al
+  -- código de Cegid o unir su GoCardless a la ficha, hechos por una persona (en pantalla o en una tanda) en el mes que se
+  -- factura y, si la factura ya estaba revisada, después de revisarla. La más reciente.
+  v_desde := coalesce(r.at, v_mes::timestamptz);
+  select * into f from (
+    select u.hecho_por_nombre quien, u.hecho_at at, 'juntar dos fichas del cliente' que
+      from public.conta_cliente_union u join public.conta_cobro_cliente c on c.company_id = u.company_id and c.party_id in (u.kept_party_id, u.gone_party_id)
+     where u.company_id = p_company and c.codigo_cliente = p_cliente and u.deshecho_at is null and u.hecho_at >= v_desde
+    union all
+    select a.quien, a.at, format('atar la ficha al cliente %s', a.codigo) from public.conta_cegid_atado a
+     where a.company_id = p_company and a.codigo = p_cliente and a.at >= v_desde
+    union all
+    select c.updated_by_name, c.updated_at, 'unir su GoCardless a la ficha' from public.conta_cobro_cliente c
+     where c.company_id = p_company and c.codigo_cliente = p_cliente and c.gc_casado_por = 'persona' and c.updated_at >= v_desde
+  ) x order by x.at desc limit 1;
+
+  for l in
+    select i.gc_cobro_id clave, i.total, i.mandada_at, i.corregida_at, i.parte, i.origen_clave, i.mandada_por,
+           (select c from public.conta_qbo_cambio_cliente c
+             where c.company_id = p_company and c.mes = p_mes and c.serie = p_serie and (c.a = p_cliente or c.de = p_cliente)
+               and (i.gc_cobro_id = any (c.claves) or regexp_replace(i.gc_cobro_id, ':reparto$', '') = any (c.claves))
+             order by c.at desc limit 1) cambio
+      from public.conta_cegid_incidencia i
+     where i.company_id = p_company and i.mes = p_mes and i.serie = p_serie and i.cliente = p_cliente and i.estado in ('mandando', 'mandada', 'facturada')
+     order by i.mandada_at, i.gc_cobro_id
+  loop
+    v_lineas := v_lineas + 1;
+    v_total := v_total + l.total;
+    v_lanzo := coalesce(v_lanzo, l.mandada_por);
+    v_nueva := r.id is null or l.mandada_at > r.at or coalesce(l.corregida_at, '-infinity') > r.at or coalesce((l.cambio).at, '-infinity') > r.at;
+    if not v_nueva then v_cubierto := v_cubierto + l.total; continue; end if;
+    v_hay_nueva := true;
+    v_q := null; v_at := null; v_dq := null;
+    -- 1 · De una decisión del banco o de la tarjeta.
+    if l.parte = 'decision' and l.origen_clave is not null then
+      select b.quien, b.at into v_q, v_at from public.conta_banco_decision b where b.company_id = p_company and b.clave = l.origen_clave order by b.at desc limit 1;
+      if v_at is not null then v_dq := case when l.origen_clave like 'tpv:%' then 'un cobro con tarjeta' else 'un cobro del banco' end; end if;
+    end if;
+    -- 2 · Llegó (o cambió) con «Cambiar el cliente» o «Repartir un cobro».
+    if v_dq is null and (l.cambio).id is not null then
+      v_q := (l.cambio).quien; v_at := (l.cambio).at;
+      v_dq := case when (l.cambio).tipo = 'repartir' then format('repartir un cobro entre los clientes %s y %s', (l.cambio).de, (l.cambio).a)
+                   else format('pasar la factura del cliente %s al %s', (l.cambio).de, (l.cambio).a) end;
+    end if;
+    -- 3 · Una corrección o un suplido vivos en esa línea.
+    if v_dq is null then
+      select x.quien, x.at, case x.tipo when 'no_se_factura' then '«No se factura»' when 'cliente' then 'cambiar a quién se factura' else 'corregir el servicio o el mes' end
+        into v_q, v_at, v_dq
+        from public.conta_factura_correccion x
+       where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.clave = l.clave and x.deshecho_at is null
+       order by x.at desc limit 1;
+    end if;
+    if v_dq is null then
+      select x.quien, x.at, 'marcar un suplido' into v_q, v_at, v_dq
+        from public.conta_factura_suplido x
+       where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.clave = l.clave and x.deshecho_at is null
+       order by x.at desc limit 1;
+    end if;
+    if v_dq is null and f.at is not null then v_q := f.quien; v_at := f.at; v_dq := f.que; end if;
+    if v_dq is null then
+      return jsonb_build_object('decidida', false, 'porque', format('La línea %s entró sin que nadie lo decidiera.', l.clave));
+    end if;
+    v_que := array_append(v_que, v_dq);
+    if v_ultima is null or v_at > v_ultima then v_ultima := v_at; v_quien := public._conta_quien_decidio(v_q, v_at, l.mandada_por); end if;
+  end loop;
+
+  if v_lineas = 0 then return jsonb_build_object('decidida', false, 'porque', 'No tiene líneas mandadas.'); end if;
+
+  if r.id is not null then
+    -- De la factura entera, después de revisarla: correcciones y suplidos (hechos o deshechos) y lo que se fue.
+    for d in
+      select x.quien, x.at, case x.tipo when 'no_se_factura' then '«No se factura»' when 'cliente' then 'cambiar a quién se factura' else 'corregir el servicio o el mes' end que
+        from public.conta_factura_correccion x
+       where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.at > r.at
+      union all
+      select coalesce(x.deshecho_por, x.quien), x.deshecho_at, 'deshacer una corrección' from public.conta_factura_correccion x
+       where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.deshecho_at > r.at
+      union all
+      select x.quien, x.at, 'marcar un suplido' from public.conta_factura_suplido x
+       where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.at > r.at
+      union all
+      select coalesce(x.deshecho_por, x.quien), x.deshecho_at, 'quitar un suplido' from public.conta_factura_suplido x
+       where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.deshecho_at > r.at
+      union all
+      select c.quien, c.at, case when c.tipo = 'repartir' then format('repartir un cobro con el cliente %s', c.a) else format('pasar cobros al cliente %s', c.a) end
+        from public.conta_qbo_cambio_cliente c
+       where c.company_id = p_company and c.mes = p_mes and c.serie = p_serie and c.de = p_cliente and c.at > r.at
+    loop
+      v_cambio_factura := true;
+      if d.que like 'pasar cobros%' or d.que like 'repartir%' then v_quitada := true; end if;
+      v_que := array_append(v_que, d.que);
+      if v_ultima is null or d.at > v_ultima then v_ultima := d.at; v_quien := public._conta_quien_decidio(d.quien, d.at, v_lanzo); end if;
+    end loop;
+    if v_cubierto <> r.total and not v_quitada then
+      return jsonb_build_object('decidida', false, 'porque', format('Lo que había al revisarla suma %s y se revisó con %s, sin una decisión que lo explique.', v_cubierto, r.total));
+    end if;
+    if not v_hay_nueva and not v_cambio_factura and v_total = r.total then
+      return jsonb_build_object('decidida', false, 'porque', 'No ha cambiado desde su revisión.');
+    end if;
+  end if;
+
+  if v_ultima is null then return jsonb_build_object('decidida', false, 'porque', 'Ninguna decisión.'); end if;
+  return jsonb_build_object('decidida', true, 'total', v_total, 'que', to_jsonb(array(select distinct unnest(v_que) order by 1)), 'quien', v_quien, 'decision_at', v_ultima);
+end $_$;
+
+
+--
+-- Name: FUNCTION _conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente integer); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente integer) IS 'R23r · Si el cambio de una factura de «Revisar las facturas» viene de decisiones de personas (banco o tarjeta, cambiar el cliente, repartir, corregir, suplidos). Solo lee.';
+
+
+--
 -- Name: _conta_factura_en_otro_asiento(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7688,6 +7824,72 @@ end $$;
 --
 
 COMMENT ON FUNCTION public._conta_factura_guarda(p_invoice uuid) IS 'S01q · Antes de apuntar sola una factura: si ya está contabilizada la enlaza y lo dice; si es de un periodo cerrado, lo dice. null si se puede seguir.';
+
+
+--
+-- Name: _conta_factura_revisar_por_decision(uuid, text, text, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_factura_revisar_por_decision(p_company uuid, p_mes text, p_serie text, p_cliente integer) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v jsonb;
+  v_mes date := (p_mes || '-01')::date;
+  v_cuenta uuid;
+begin
+  if p_company is null or p_mes is null or p_mes !~ '^\d{4}-\d{2}$' or p_serie is null or p_cliente is null or p_cliente <= 0 then return false; end if;
+  v := public._conta_factura_decidida(p_company, p_mes, p_serie, p_cliente);
+  if not coalesce((v->>'decidida')::boolean, false) then return false; end if;
+  select account_id into v_cuenta from public.company where id = p_company;
+  update public.conta_factura_revision set sustituido_por = 'Revisada al decidir', sustituido_at = now()
+   where company_id = p_company and mes = v_mes and serie = p_serie and cliente = p_cliente and sustituido_at is null;
+  insert into public.conta_factura_revision (account_id, company_id, mes, serie, cliente, total, estado, frase, quien, quien_id, at, por_decision, decision_at)
+  values (v_cuenta, p_company, v_mes, p_serie, p_cliente, (v->>'total')::numeric, 'bien', null, v->>'quien', null, now(),
+          left('Revisada al decidir: ' || (select string_agg(x, '; ') from jsonb_array_elements_text(v->'que') x), 500), (v->>'decision_at')::timestamptz);
+  return true;
+end $_$;
+
+
+--
+-- Name: FUNCTION _conta_factura_revisar_por_decision(p_company uuid, p_mes text, p_serie text, p_cliente integer); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_factura_revisar_por_decision(p_company uuid, p_mes text, p_serie text, p_cliente integer) IS 'R23r · Escribe la revisión «bien» al decidir («Revisada al decidir: …») de una factura decidida; sustituye a la de antes.';
+
+
+--
+-- Name: _conta_factura_revision_decision_tg(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_factura_revision_decision_tg() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if TG_TABLE_NAME = 'conta_cegid_incidencia' then
+    perform public._conta_factura_revisar_por_decision(new.company_id, new.mes, new.serie, new.cliente);
+    if TG_OP = 'UPDATE' and (old.cliente, old.serie) is distinct from (new.cliente, new.serie) then
+      perform public._conta_factura_revisar_por_decision(old.company_id, old.mes, old.serie, old.cliente);
+    end if;
+  elsif TG_TABLE_NAME in ('conta_factura_correccion', 'conta_factura_suplido') then
+    perform public._conta_factura_revisar_por_decision(new.company_id, to_char(new.mes, 'YYYY-MM'), new.serie, new.cliente);
+  elsif TG_TABLE_NAME in ('conta_cegid_atado', 'conta_cliente_union', 'conta_cobro_cliente') then
+    -- Una decisión sobre la ficha: las facturas de ese cliente de los meses que aún se facturan (el de antes y éste).
+    perform public._conta_factura_revisar_por_decision(i.company_id, i.mes, i.serie, i.cliente)
+       from (select distinct x.company_id, x.mes, x.serie, x.cliente from public.conta_cegid_incidencia x
+              where x.company_id = new.company_id and x.estado in ('mandando', 'mandada', 'facturada')
+                and x.mes >= to_char((now() at time zone 'Europe/Madrid') - interval '1 month', 'YYYY-MM')
+                and x.cliente in (select c.codigo_cliente from public.conta_cobro_cliente c where c.company_id = new.company_id and c.codigo_cliente is not null
+                                   and (c.party_id = case when TG_TABLE_NAME = 'conta_cliente_union' then (to_jsonb(new)->>'kept_party_id')::uuid else (to_jsonb(new)->>'party_id')::uuid end
+                                        or c.codigo_cliente = (to_jsonb(new)->>case when TG_TABLE_NAME = 'conta_cegid_atado' then 'codigo' else 'codigo_cliente' end)::int))) i;
+  elsif TG_TABLE_NAME = 'conta_qbo_cambio_cliente' then
+    perform public._conta_factura_revisar_por_decision(new.company_id, new.mes, new.serie, new.a);
+    perform public._conta_factura_revisar_por_decision(new.company_id, new.mes, new.serie, new.de);
+  end if;
+  return null;
+end $$;
 
 
 --
@@ -12538,6 +12740,42 @@ begin
     raise exception 'La factura de este cliente ya está emitida (la %): ya no se cambia. Para corregirla, se hace una rectificativa.', v_num using errcode = '23514';
   end if;
   return new;
+end $$;
+
+
+--
+-- Name: _conta_quien_decidio(text, timestamp with time zone, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_quien_decidio(p_quien text, p_at timestamp with time zone, p_lanzo text) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_q text := nullif(btrim(coalesce(p_quien, '')), '');
+  v_l text := nullif(btrim(coalesce(p_lanzo, '')), '');
+  v_nombre text;
+  v_uid uuid;
+begin
+  -- Un correo: la persona de ese correo.
+  if v_q ~ '@' then
+    select id into v_uid from auth.users where lower(email) = lower(v_q) limit 1;
+  elsif v_q is not null and (exists (select 1 from public.user_profiles where display_name = v_q)
+                              or exists (select 1 from public.conta_factura_revision where quien = v_q and quien_id is not null)) then
+    return v_q;
+  elsif v_l ~ '@' then
+    -- Lo escribió una tanda: quien la lanzó (el que mandó la línea).
+    select id into v_uid from auth.users where lower(email) = lower(v_l) limit 1;
+  end if;
+  if v_uid is not null then
+    select quien into v_nombre from public.conta_factura_revision where quien_id = v_uid and quien is not null and quien !~ '@' order by at desc limit 1;
+    if v_nombre is null then
+      select display_name into v_nombre from public.user_profiles where user_id = v_uid and active and nullif(btrim(display_name), '') is not null order by created_at desc limit 1;
+    end if;
+  end if;
+  if v_q ~ '@' then return coalesce(v_nombre, v_q); end if;
+  if v_nombre is null then return v_q; end if;
+  return format('%s (decisión del %s)', v_nombre, to_char(p_at at time zone 'Europe/Madrid', 'DD/MM'));
 end $$;
 
 
@@ -66183,12 +66421,14 @@ begin
     if exists (select 1 from public.conta_gc_cobro_factura where company_id = p_company and gc_id = any (v_cobros)) then
       raise exception 'Algún cobro de la factura del cliente % ya tiene factura.', v_cli using errcode = '23505';
     end if;
-    -- Sus líneas: base + IVA al 21 %, que dan exactamente lo cobrado.
+    -- Sus líneas: base + IVA al 21 % línea a línea, que dan exactamente lo cobrado.
     v_base := 0; v_iva := 0;
     for v_l in select * from jsonb_array_elements(v_x->'lineas') loop
       if nullif(btrim(v_l->>'concepto'), '') is null then raise exception 'Una línea de la factura del cliente % no tiene concepto.', v_cli using errcode = '22023'; end if;
-      if abs((v_l->>'iva_cent')::bigint - round((v_l->>'base_cent')::numeric * 0.21)) > 1 then
-        raise exception 'Una línea de la factura del cliente % no lleva el IVA al 21 %%: no se emite.', v_cli using errcode = '23514';
+      -- R23r · El IVA línea a línea (decisión de Julio, 30/11): la cuota de cada línea es su base al 21 %, redondeada, sin
+      -- ningún céntimo de margen; la de la factura (y la 477 del asiento), su suma.
+      if (v_l->>'iva_cent')::bigint <> round((v_l->>'base_cent')::numeric * 0.21) then
+        raise exception 'Una línea de la factura del cliente % no lleva su IVA al 21 %% redondeado en la línea: no se emite.', v_cli using errcode = '23514';
       end if;
       v_base := v_base + (v_l->>'base_cent')::bigint; v_iva := v_iva + (v_l->>'iva_cent')::bigint;
     end loop;
@@ -161276,6 +161516,55 @@ CREATE TRIGGER conta_qbo_relacion_guardada_no_cambia BEFORE DELETE OR UPDATE ON 
 
 
 --
+-- Name: conta_cegid_atado conta_r23r_revisada_al_decidir; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_r23r_revisada_al_decidir AFTER INSERT ON public.conta_cegid_atado FOR EACH ROW EXECUTE FUNCTION public._conta_factura_revision_decision_tg();
+
+
+--
+-- Name: conta_cegid_incidencia conta_r23r_revisada_al_decidir; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_r23r_revisada_al_decidir AFTER INSERT OR UPDATE OF cliente, serie, estado, total, base, corregida_at ON public.conta_cegid_incidencia FOR EACH ROW EXECUTE FUNCTION public._conta_factura_revision_decision_tg();
+
+
+--
+-- Name: conta_cliente_union conta_r23r_revisada_al_decidir; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_r23r_revisada_al_decidir AFTER INSERT OR UPDATE OF deshecho_at ON public.conta_cliente_union FOR EACH ROW EXECUTE FUNCTION public._conta_factura_revision_decision_tg();
+
+
+--
+-- Name: conta_cobro_cliente conta_r23r_revisada_al_decidir; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_r23r_revisada_al_decidir AFTER UPDATE OF gc_cliente_id, gc_casado_por, codigo_cliente, party_id ON public.conta_cobro_cliente FOR EACH ROW EXECUTE FUNCTION public._conta_factura_revision_decision_tg();
+
+
+--
+-- Name: conta_factura_correccion conta_r23r_revisada_al_decidir; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_r23r_revisada_al_decidir AFTER INSERT OR UPDATE OF deshecho_at ON public.conta_factura_correccion FOR EACH ROW EXECUTE FUNCTION public._conta_factura_revision_decision_tg();
+
+
+--
+-- Name: conta_factura_suplido conta_r23r_revisada_al_decidir; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_r23r_revisada_al_decidir AFTER INSERT OR UPDATE OF deshecho_at ON public.conta_factura_suplido FOR EACH ROW EXECUTE FUNCTION public._conta_factura_revision_decision_tg();
+
+
+--
+-- Name: conta_qbo_cambio_cliente conta_r23r_revisada_al_decidir; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_r23r_revisada_al_decidir AFTER INSERT ON public.conta_qbo_cambio_cliente FOR EACH ROW EXECUTE FUNCTION public._conta_factura_revision_decision_tg();
+
+
+--
 -- Name: licensed_settlement conta_socio_proponer; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -190177,6 +190466,14 @@ GRANT ALL ON FUNCTION public._conta_factura_apuntar(p_invoice uuid) TO service_r
 
 
 --
+-- Name: FUNCTION _conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente integer) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_factura_en_otro_asiento(p_invoice uuid, p_entry uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -190190,6 +190487,22 @@ GRANT ALL ON FUNCTION public._conta_factura_en_otro_asiento(p_invoice uuid, p_en
 
 REVOKE ALL ON FUNCTION public._conta_factura_guarda(p_invoice uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_factura_guarda(p_invoice uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_factura_revisar_por_decision(p_company uuid, p_mes text, p_serie text, p_cliente integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_factura_revisar_por_decision(p_company uuid, p_mes text, p_serie text, p_cliente integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_factura_revisar_por_decision(p_company uuid, p_mes text, p_serie text, p_cliente integer) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_factura_revision_decision_tg(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_factura_revision_decision_tg() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_factura_revision_decision_tg() TO service_role;
 
 
 --
@@ -191313,6 +191626,14 @@ GRANT ALL ON FUNCTION public._conta_qbo_ultimo_cegid(p_company uuid, p_ejercicio
 
 REVOKE ALL ON FUNCTION public._conta_qbo_ya_emitida() FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_qbo_ya_emitida() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_quien_decidio(p_quien text, p_at timestamp with time zone, p_lanzo text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_quien_decidio(p_quien text, p_at timestamp with time zone, p_lanzo text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_quien_decidio(p_quien text, p_at timestamp with time zone, p_lanzo text) TO service_role;
 
 
 --
