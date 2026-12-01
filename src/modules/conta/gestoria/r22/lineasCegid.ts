@@ -150,7 +150,7 @@ export function filasComoSuCegid(ls: readonly LineaFactura[], c: ComoSuCegid, no
         if (suyos.length && suyos[0] !== titulo) avisos.push({ clave: l.clave, tipo: 'sin_servicio', texto: `En su última factura de este año, esta línea decía «${suyos[0]}»; sale «${titulo}». Míralo.` })
       } else {
         nombre = textoSinCliente(l.texto, nombreCliente)
-        avisos.push({ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${concepto} no tiene título en Cegid. Sale «${nombre}».` })
+        avisos.push({ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${concepto} no tiene título. Sale «${nombre}».` })
       }
     }
     const texto = l.correccion?.texto?.trim() || null
