@@ -298,7 +298,14 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(tarjeta.locator('[data-prueba="resumen-fila-normales"]')).toContainText('629,20 €')
     await expect(tarjeta.locator('[data-prueba="resumen-fila-pagos"]')).toContainText('608,10 €')
     await expect(tarjeta.locator('[data-prueba="resumen-fila-pendientes"]')).toContainText('121,00 €')
-    await expect(tarjeta.getByRole('button', { name: 'Descargar para QBO (PDF)' })).toBeVisible()
+    // R23v · Tres botones claros: las facturas en PDF, el resumen en PDF y el Excel con todos los conceptos.
+    await expect(tarjeta.getByRole('button', { name: 'Facturas (PDF)' })).toBeVisible()
+    await expect(tarjeta.getByRole('button', { name: 'Resumen (PDF)' })).toBeVisible()
+    await expect(tarjeta.locator('[data-prueba="para-qbo"]')).toHaveText('Para QBO: las facturas en PDF y el Excel con todos los conceptos.')
+    const [xlsx] = await Promise.all([page.waitForEvent('download'), tarjeta.locator('[data-prueba="bajar-resumen-excel"]').click()])
+    expect(xlsx.suggestedFilename()).toMatch(/^Facturas-de-noviembre-2026-.+\.xlsx$/)
+    const [pdf] = await Promise.all([page.waitForEvent('download'), tarjeta.locator('[data-prueba="bajar-facturas-pdf"]').click()])
+    expect(pdf.suggestedFilename()).toMatch(/^Facturas-2026-11-.+\.pdf$/)
     // «Ver la» abre su lista en un panel aparte, con el nombre de la factura; «Cerrar» vuelve al paso.
     await tarjeta.locator('[data-prueba="ver-pagos"]').click()
     const panel = page.locator('[data-prueba="resumen-panel"]')

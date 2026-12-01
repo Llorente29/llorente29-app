@@ -7,8 +7,8 @@
 //     con su resultado en una línea.
 
 import { useState, type ReactNode } from 'react'
-import { euros, mesLargo, type Caso, type Cuadre, type Pasos, type SerieCegid } from '../../../../../supabase/functions/_shared/factura/facturarMes'
-import type { Accion } from './armar'
+import { avisoPasoDos, euros, mesLargo, type Caso, type Cuadre, type Pasos, type SerieCegid } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+import { buscarConceptos, type Accion } from './armar'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 import type { Cuenta555 } from '@/modules/conta/services/cegidService'
 import { ElegirSuplido } from '../r23m/ElegirSuplido'
@@ -43,7 +43,8 @@ export interface PropsFacturarMes {
   casos: readonly CasoVista[]
   ocupado: string | null
   frases: Readonly<Record<string, Frase>>
-  conceptos: readonly { codigo: string; nombre: string }[]
+  /** R23t · Los conceptos de QBO para «Otro concepto», los más usados primero (conceptosParaElegir). */
+  conceptos: readonly { codigo: string; nombre: string; serie?: string; usos?: number }[]
   alAccion: (clave: string, accion: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string }) => void
   /** R23m · Las 555 de la empresa y la siguiente libre, para «Es un suplido recibido». */
   cuentas555?: { cuentas: readonly Cuenta555[]; siguiente: string | null } | null
@@ -91,9 +92,10 @@ const EXPLICA = [
 ]
 // R23o · Con «Facturar con Sumied» encendido desde este mes: los pasos 3 a 5 no hablan de Cegid y no hay «Mandar a Cegid».
 const TITULOS_SUMIED = ['Preparar el mes', 'Resolver lo pendiente', 'Revisar las facturas', 'Emitir las facturas', 'Comprobar las facturas emitidas']
+// R23t · Con «Facturar con Sumied», ninguna explicación dice «Cegid»: los clientes y los conceptos son los de QBO.
 const EXPLICA_SUMIED = [
-  EXPLICA[0],
-  EXPLICA[1],
+  'Sumied lo lee todo solo: lo cobrado por GoCardless, el banco y la tarjeta, y las fichas de los clientes. Lo hace cada noche; este botón es para tenerlo al minuto.',
+  'Solo lo que Sumied no puede decidir solo, incluidas las fichas de clientes a las que les falta algo para emitir. Cada caso tiene su botón. Si uno no se puede resolver ahora, «Dejar para después» lo guarda en Pendientes y se sigue facturando el resto.',
   'Mira cómo queda cada factura y manda a QBO el PDF y el Excel. Cuando QBO da el visto bueno y la diferencia es 0,00 €, se abre el paso 4.',
   'Sumied emite las facturas del mes de una vez, con la numeración de QBO: la serie 1 y Contasimple. Antes de emitir lo comprueba todo y te pregunta.',
   'Cada factura emitida, con su número, su fecha y su PDF. Emitir no manda nada al cliente.',
@@ -107,6 +109,8 @@ export function FacturarMes(p: PropsFacturarMes) {
   const [abiertoPaso2, setAbiertoPaso2] = useState(false)
   const [noCoincide, setNoCoincide] = useState(false)
   const [aMano, setAMano] = useState<Record<string, { concepto: string; cliente: string }>>({})
+  // R23t · Lo escrito en el buscador de «Otro concepto», por caso.
+  const [buscando, setBuscando] = useState<Record<string, string>>({})
   // Las casillas para escribir a mano salen al pulsar «Es otro cliente», «Buscar el cliente» u «Otro concepto», como en la maqueta.
   const [escribiendo, setEscribiendo] = useState<Set<string>>(new Set())
   // R23m · «Es un suplido recibido»: a nombre de quién y a qué 555, por caso.
@@ -130,35 +134,54 @@ export function FacturarMes(p: PropsFacturarMes) {
   const mesNum = Number(p.mes.slice(5, 7))
   const anio = p.mes.slice(0, 4)
   const quedan = real.porResolver
+  const avisoDos = avisoPasoDos(real.porResolver, real.nuevos)
   const conSumied = real.sumied
   const titulos = conSumied ? TITULOS_SUMIED : TITULOS
   const explica = conSumied ? EXPLICA_SUMIED : EXPLICA
   const ocupado = p.ocupado !== null
 
+  /** R23t · Lo que hay que decidir: por resolver o nuevo (lo que Sumied guardó solo y nadie ha visto). */
+  const porDecidir = (c: CasoVista) => !c.resuelto && (c.estado === 'por_resolver' || c.estado === 'nuevo')
   const tarjeta = (c: CasoVista) => {
     const f = p.frases[c.clave]
     const escrito = aMano[c.clave] ?? { concepto: '', cliente: '' }
     const abierto = !c.resuelto
     return (
       <div key={c.clave} id={`r21-caso-${c.clave}`} className="r21-caso" data-prueba="caso" data-clave={c.clave} data-tipo={c.tipo} data-estado={c.resuelto ? 'resuelto' : c.estado}>
-        <div className="r21-tipo" data-antes={c.deMesAnterior ? 'si' : undefined}>{c.deMesAnterior && c.pendiente ? `De ${mesLargo(c.pendiente.mes).toLowerCase()} · ` : ''}{c.tipoTexto}</div>
+        <div className="r21-tipo" data-antes={c.deMesAnterior ? 'si' : undefined}>
+          {c.estado === 'nuevo' && <span className="r21-nuevo" data-prueba="nuevo">Nuevo</span>}
+          {c.deMesAnterior && c.pendiente ? `De ${mesLargo(c.pendiente.mes).toLowerCase()} · ` : ''}{c.tipoTexto}</div>
         <div className="r21-caso-titulo">{c.frase}</div>
-        {abierto && c.estado === 'por_resolver' && c.propuesta && <div className="r21-propuesta" data-prueba="propuesta"><strong>Sumied propone:</strong> {c.propuesta}</div>}
-        {abierto && c.estado === 'por_resolver' && !c.propuesta && c.falta && <div className="r21-falta" data-prueba="falta">{c.falta}</div>}
+        {abierto && porDecidir(c) && c.propuesta && <div className="r21-propuesta" data-prueba="propuesta"><strong>Sumied propone:</strong> {c.propuesta}</div>}
+        {abierto && porDecidir(c) && !c.propuesta && c.falta && <div className="r21-falta" data-prueba="falta">{c.falta}</div>}
+        {/* R23t · Un pago con tarjeta sin abono del banco: aún no es cobrado. Se dice en gris, sin botones de decisión. */}
+        {c.estado === 'esperando' && <div className="r21-esperando" data-prueba="esperando">{c.falta}</div>}
         {c.hecho && (
           <div className="r21-hecho" data-prueba="caso-hecho">{c.resuelto ? '✓' : '⏸'} {c.hecho}
             {c.deshacer && <button type="button" className="r21-deshacer" disabled={ocupado} onClick={() => p.alDeshacer(c.clave)}>Deshacer</button>}</div>
         )}
         {abierto && c.aMano && escribiendo.has(c.clave) && (
           <div className="r21-elegir">
-            {(c.aMano === 'concepto' || c.aMano === 'concepto_cliente') && (
-              <select aria-label="Concepto de Cegid" value={escrito.concepto} disabled={ocupado} onChange={(e) => setAMano((m) => ({ ...m, [c.clave]: { ...escrito, concepto: e.target.value } }))}>
-                <option value="">Concepto de Cegid…</option>
-                {p.conceptos.map((o) => <option key={o.codigo} value={o.codigo}>{o.codigo} · {o.nombre}</option>)}
-              </select>
-            )}
+            {(c.aMano === 'concepto' || c.aMano === 'concepto_cliente') && (() => {
+              // R23t · Todos los conceptos de QBO, los más usados primero, con un buscador. El elegido sigue en la lista
+              // aunque el buscador no lo encuentre (no se pierde lo elegido al seguir escribiendo).
+              const q = buscando[c.clave] ?? ''
+              const vistos = buscarConceptos(p.conceptos, q)
+              const elegido = p.conceptos.find((o) => o.codigo === escrito.concepto)
+              const lista = elegido && !vistos.includes(elegido) ? [elegido, ...vistos] : vistos
+              return (
+                <span className="r21-concepto" data-prueba="elegir-concepto">
+                  <input type="search" aria-label="Buscar concepto" data-prueba="buscar-concepto" placeholder="Buscar concepto por nombre o código" value={q} disabled={ocupado}
+                    onChange={(e) => setBuscando((m) => ({ ...m, [c.clave]: e.target.value }))} />
+                  <select aria-label="Concepto" data-prueba="concepto" value={escrito.concepto} disabled={ocupado} onChange={(e) => setAMano((m) => ({ ...m, [c.clave]: { ...escrito, concepto: e.target.value } }))}>
+                    <option value="">{lista.length ? `Concepto… (${lista.length})` : 'Ningún concepto con esas palabras'}</option>
+                    {lista.map((o) => <option key={o.codigo} value={o.codigo}>{o.codigo} · {o.nombre}</option>)}
+                  </select>
+                </span>
+              )
+            })()}
             {(c.aMano === 'cliente' || c.aMano === 'concepto_cliente') && (
-              <input aria-label="Cliente de Cegid" inputMode="numeric" size={16} placeholder="Cliente de Cegid" value={escrito.cliente} disabled={ocupado}
+              <input aria-label="Cliente (código)" inputMode="numeric" size={16} placeholder="Cliente (código)" value={escrito.cliente} disabled={ocupado}
                 onChange={(e) => setAMano((m) => ({ ...m, [c.clave]: { ...escrito, cliente: e.target.value.replace(/\D/g, '') } }))} />
             )}
           </div>
@@ -179,10 +202,10 @@ export function FacturarMes(p: PropsFacturarMes) {
               <input type="text" data-prueba="simplificada-nota" maxLength={300} value={simpl[c.clave].nota} disabled={ocupado} placeholder="Por ejemplo: pagó con tarjeta el 16/11; no da su NIF"
                 onChange={(e) => setSimpl((m) => ({ ...m, [c.clave]: { ...m[c.clave], nota: e.target.value } }))} />
             </label>
-            <p className="r22-suplido-ayuda">Factura simplificada de la serie S, sin destinatario (hasta 400 €). La emite Sumied en «Emitir las facturas»; no va a Cegid.</p>
+            <p className="r22-suplido-ayuda">Factura simplificada de la serie S, sin destinatario (hasta 400 €). La emite Sumied en «Emitir las facturas»{conSumied ? '' : '; no va a Cegid'}.</p>
           </div>
         )}
-        {abierto && (
+        {abierto && c.estado !== 'esperando' && (
           <div className="r21-acciones">
             {c.acciones.filter((a) => !(c.estado === 'pendiente' && a.efecto.que === 'dejar')).map((a) => (
               <button key={a.id} type="button" className="r21-accion" data-principal={a.principal ? 'si' : undefined} disabled={ocupado}
@@ -212,10 +235,13 @@ export function FacturarMes(p: PropsFacturarMes) {
   }
 
   const grupos = [...p.casos.reduce((m, c) => {
-    const g = m.get(c.tipoTexto) ?? { tipo: c.tipo, texto: c.tipoTexto, casos: [] as CasoVista[], totalCent: 0, porResolver: 0 }
-    g.casos.push(c); g.totalCent += c.importeCent; if (!c.resuelto && c.estado === 'por_resolver') g.porResolver += 1
+    const g = m.get(c.tipoTexto) ?? { tipo: c.tipo, texto: c.tipoTexto, casos: [] as CasoVista[], totalCent: 0, porResolver: 0, esperando: 0, pendientes: 0 }
+    g.casos.push(c); g.totalCent += c.importeCent
+    if (porDecidir(c)) g.porResolver += 1
+    else if (c.estado === 'esperando') g.esperando += 1
+    else if (!c.resuelto && c.estado === 'pendiente') g.pendientes += 1
     return m.set(c.tipoTexto, g)
-  }, new Map<string, { tipo: string; texto: string; casos: CasoVista[]; totalCent: number; porResolver: number }>()).values()]
+  }, new Map<string, { tipo: string; texto: string; casos: CasoVista[]; totalCent: number; porResolver: number; esperando: number; pendientes: number }>()).values()]
     .map((g) => ({ ...g, casos: [...g.casos].sort((a, b) => b.importeCent - a.importeCent) }))
     .sort((a, b) => (b.porResolver > 0 ? 1 : 0) - (a.porResolver > 0 ? 1 : 0) || b.totalCent - a.totalCent)
   const totalPendientes = p.pendientes.reduce((t, x) => t + x.importeCent, 0)
@@ -241,7 +267,7 @@ export function FacturarMes(p: PropsFacturarMes) {
         <div className="r21-botones" data-prueba="anadir-cobros">
           <button type="button" className="r21-boton" data-prueba="anadir" disabled={!p.pasos.puedeMandar || p.mandar.frase?.estado === 'trabajando'} onClick={p.mandar.alPulsar}>
             Añadir {n(p.mandar.cobros, 'cobro', 'cobros')} a las facturas</button>
-          <span className="r21-nota">{p.mandar.cobros === 1 ? 'Es un cobro ya resuelto que aún no está en ninguna factura' : 'Son cobros ya resueltos que aún no están en ninguna factura'}. Después, «Revisar las facturas». Al emitir, Sumied los retira de Cegid con todo lo demás.</span>
+          <span className="r21-nota">{p.mandar.cobros === 1 ? 'Es un cobro ya resuelto que aún no está en ninguna factura' : 'Son cobros ya resueltos que aún no están en ninguna factura'}. Después, «Revisar las facturas».</span>
         </div>
       ) : (
         <div className="r21-botones" data-prueba="revisar">
@@ -298,13 +324,15 @@ export function FacturarMes(p: PropsFacturarMes) {
             <details key={g.tipo} className="r21-grupo" data-prueba="grupo" data-tipo={g.tipo} open={g.porResolver > 0 || p.casos.length <= 6}>
               <summary>
                 <span className="r21-grupo-titulo">{g.texto}</span>
-                <span className="r21-grupo-cuenta">{n(g.casos.length, 'caso', 'casos')}{g.porResolver ? ` · ${g.porResolver} por resolver` : ' · en Pendientes'}</span>
+                <span className="r21-grupo-cuenta">{n(g.casos.length, 'caso', 'casos')}{[g.porResolver ? `${g.porResolver} por resolver` : '', g.pendientes ? `${g.pendientes} en Pendientes` : '',
+                  g.esperando ? `${g.esperando} ${g.esperando === 1 ? 'espera' : 'esperan'} al banco` : ''].filter(Boolean).map((x) => ` · ${x}`).join('')}</span>
                 <span className="r21-grupo-total">{euros(g.totalCent)}</span>
               </summary>
               <div className="r21-grupo-casos">{g.casos.map(tarjeta)}</div>
             </details>
           ))}
-          <div className="r21-quedan" data-prueba="quedan">{quedan ? `Quedan ${n(quedan, 'caso', 'casos')} por resolver.` : 'No queda nada por resolver.'}</div>
+          <div className="r21-quedan" data-prueba="quedan" data-tono={quedan ? 'ambar' : undefined}>{quedan ? `Quedan ${n(quedan, 'caso', 'casos')} por resolver.` : 'No queda nada por resolver.'}
+            {real.esperando > 0 && <span className="r21-nota" data-prueba="esperan-al-banco"> {real.esperando === 1 ? 'Un pago con tarjeta espera' : `${real.esperando} pagos con tarjeta esperan`} a que el banco {real.esperando === 1 ? 'lo abone' : 'los abone'}: aún no es cobrado y no hay que decidir nada.</span>}</div>
         </div>
         {quedan > 0 && (
           <div className="r21-botones">
@@ -474,13 +502,24 @@ export function FacturarMes(p: PropsFacturarMes) {
           const abierto = x.activo || (x.numero === 2 && abiertoPaso2)
           return (
             <section key={x.numero} className="r21-paso" data-prueba={`paso-${x.numero}`} data-activo={x.activo ? 'si' : undefined} data-hecho={x.hecho ? 'si' : undefined}
-              data-falta={!x.hecho && !x.activo ? 'si' : undefined} aria-labelledby={`r21-paso-${x.numero}`}>
+              data-falta={!x.hecho && !x.activo ? 'si' : undefined} data-ambar={x.numero === 2 && !x.hecho && avisoDos && real.pasos[0].hecho ? 'si' : undefined} aria-labelledby={`r21-paso-${x.numero}`}>
               <div className="r21-paso-fila">
                 <div className="r21-circulo" aria-hidden="true">{x.hecho ? '✓' : x.numero}</div>
                 <div className="r21-paso-cuerpo">
                   <h2 id={`r21-paso-${x.numero}`}>{titulos[i]}</h2>
                   <p className="r21-explica">{explica[i]}</p>
                   {x.hecho && x.resultado && <div className="r21-resultado" data-prueba="resultado">✓ {x.resultado}</div>}
+                  {/* R23t · El paso 2 con algo por resolver: en ámbar, qué falta y su botón. Nunca una marca verde con algo dentro. */}
+                  {x.numero === 2 && !x.hecho && avisoDos && !enRepaso && (
+                    <div className="r21-aviso-ambar" data-prueba="aviso-paso-2" role="status">
+                      <span>{avisoDos}</span>
+                      <button type="button" className="r21-boton" data-prueba="ver-nuevo" onClick={() => {
+                        setAbiertoPaso2(true)
+                        const k = p.casos.find((c) => c.estado === 'nuevo' && !c.resuelto)?.clave ?? p.casos.find((c) => porDecidir(c))?.clave
+                        if (k) setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+                      }}>{real.nuevos === 1 && quedan === 1 ? 'Ver el caso nuevo' : real.nuevos ? 'Ver los casos nuevos' : 'Resolverlos'}</button>
+                    </div>
+                  )}
                   {enRepaso && x.activo && real.pasos[i].resultado && <div className="r21-resultado" data-prueba="resultado-repaso">✓ {real.pasos[i].resultado}</div>}
                   {x.hecho && x.numero === 2 && !abiertoPaso2 && p.casos.length > 0 && (
                     <div className="r21-botones"><button type="button" className="r21-boton" data-tipo="otro" onClick={() => setAbiertoPaso2(true)}>Ver los {p.casos.length} casos</button></div>

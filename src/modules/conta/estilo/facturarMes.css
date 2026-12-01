@@ -209,3 +209,18 @@
 .r23p-panel-cabeza h2 { margin: 0; font-size: 18px; }
 .r23p-panel-cuerpo { overflow: auto; padding: 0 20px 18px; }
 .r23p-panel-cuerpo .r21-tabla td { vertical-align: top; }
+
+/* R23t · Paso 2 con algo por resolver (o un caso nuevo desde que se revisó): ámbar, con qué falta y su botón. */
+.r21-paso[data-ambar='si'] { border-color: var(--s-duda); }
+.r21-paso[data-ambar='si'] .r21-circulo { background: var(--s-duda-fondo); color: var(--s-duda); border: 2px solid var(--s-duda); }
+.r21-aviso-ambar { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px;
+  background: var(--s-duda-fondo); color: var(--s-duda); font-size: 15px; font-weight: 600; }
+.r21-aviso-ambar .r21-boton { min-height: 40px; }
+.r21-quedan[data-tono='ambar'] { color: var(--s-duda); font-weight: 600; }
+.r21-nuevo { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 99px; background: var(--s-duda); color: var(--s-sobre-accion);
+  font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+/* R23t · Un pago con tarjeta que el banco aún no ha abonado: no pide nada, se dice en gris. */
+.r21-esperando { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--s-neutro-fondo); color: var(--s-apoyo); font-size: 15px; line-height: 1.45; }
+/* R23t · «Otro concepto»: el buscador encima de la lista de conceptos de QBO. */
+.r21-concepto { display: inline-flex; flex-direction: column; gap: 6px; min-width: min(420px, 100%); }
+.r21-concepto input, .r21-concepto select { min-height: 40px; font-size: 15px; }

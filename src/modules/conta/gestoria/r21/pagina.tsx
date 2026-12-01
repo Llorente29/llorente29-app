@@ -25,7 +25,7 @@ import { casosDelMes, cuadreDelMes, euros, mesLargo, pasoCinco, pasoCuatro, paso
 import { facturasDelMes } from '../q10/facturasDelMes'
 import { leerFacturasDelMes } from '../q10/datos'
 import { codigosCegid } from '../q10/equivalencias'
-import { armarCasos, CONCEPTOS, explicarDiferencia, mesesDelSelector, type Accion } from './armar'
+import { armarCasos, CONCEPTOS, conceptosParaElegir, enPalabrasDeQbo, explicarDiferencia, mesesDelSelector, type Accion } from './armar'
 import { retieneQ10 } from '../q10/serie'
 import { darVistoBueno, dejarParaDespues, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
@@ -47,6 +47,8 @@ import { sinRevisar } from '../r22/revision'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
+/** R23t · Lo guardó Sumied solo en Pendientes porque quedó fuera de lo mandado (no lo dejó nadie a propósito). */
+const esFueraDeLoMandado = (motivo: string) => motivo.includes('Quedó fuera de lo mandado a Cegid')
 const hora = () => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }).format(new Date())
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -198,10 +200,12 @@ export function FacturarMesPage() {
     const cobrosPorMandar = listos1.reduce((t, k) => t + k.lineas.length, 0) + planesBanco.filter((x) => x.estado === 'listo').length
     // Lo mandado antes de esta pantalla: lo que quedó fuera ya es un pendiente (no entró en lo mandado).
     const yaMandado = vivas.length > 0 && cobrosPorMandar === 0
-    const dejadosVivos = misDejados.filter((p) => !misResueltos.has(p.clave))
+    // R23t · Lo que guardó Sumied solo (quedó fuera de lo que ya está en las facturas) no está dejado a propósito: nadie lo ha
+    // visto. Cuenta como nuevo hasta que alguien lo resuelva o lo deje para después.
+    const dejadosVivos = misDejados.filter((p) => !misResueltos.has(p.clave)).map((p) => ({ ...p, aProposito: !esFueraDeLoMandado(p.motivo) }))
     const dejadas = new Set(dejadosVivos.map((p) => p.clave))
     const fuera: PendienteGuardado[] = yaMandado ? entradas.filter((c) => !c.decidido && !dejadas.has(c.clave)).map((c) => ({ id: `fuera:${c.clave}`, clave: c.clave, tipo: c.tipo, mes,
-      cliente: c.cliente, importeCent: c.importeCent, motivo: `${c.frase} Quedó fuera de lo mandado a Cegid.`, dejadoPor: null as unknown as string, dejadoAt: '' })) : []
+      cliente: c.cliente, importeCent: c.importeCent, motivo: `${c.frase} Quedó fuera de lo mandado a Cegid.`, dejadoPor: null as unknown as string, dejadoAt: '', aProposito: false })) : []
     const pendientes = [...dejadosVivos, ...fuera]
     const casos = casosDelMes(mes, entradas, pendientes)
     // R23n · Cada línea viva con «No se factura» va a su fila (suplido recibido, paga una factura que ya existía o no es un
@@ -232,7 +236,8 @@ export function FacturarMesPage() {
       return { serie: f.serie, codigo: f.codigo, cliente: f.cliente, totalCent: Math.round(Number(f.total ?? 0) * 100), mes: m >= mes ? mes : m }
     })) : null
     const vb = vbL.datos ?? null
-    const preparado = { cobradoCent: cuadre.cobradoCent, listos: cobrosPorMandar + vivas.length, casos: casos.length }
+    // R23t · «Pendiente de decidir»: solo lo que de verdad hay que decidir (ni lo dejado a propósito ni lo que espera al banco).
+    const preparado = { cobradoCent: cuadre.cobradoCent, listos: cobrosPorMandar + vivas.length, casos: casos.filter((c) => c.estado === 'por_resolver' || c.estado === 'nuevo').length }
     const estado = { preparado, casos, cuadre, porMandar: cobrosPorMandar, mandados: vivas.length, paso4, vistoBueno: vb, paso5,
       sumied: mesSumied ? em.datos ?? { emitido: false, emitidas: 0, sinPdf: 0 } : null }
     // R23p · Los cobros ya resueltos que aún no están en una factura (los de «Añadir N cobros a las facturas»): en «Lo que se
@@ -286,6 +291,57 @@ export function FacturarMesPage() {
   if (enviando === clave) return <EnviarFacturas empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} quien={userName ?? null} alVolver={() => setEnviando(null)} />
   if (viendoRelacion === clave) return <RelacionDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} alVolver={() => setViendoRelacion(null)} />
 
+  // R23v · La revisión de la serie 1 (la de «Revisar las facturas»), armada con lo leído; null si aún falta algo. La usan la
+  // revisión, la emisión y, desde el paso 3, el PDF de las facturas y el Excel para QBO.
+  const armarLaRevision = (incluye: ReadonlyMap<string, string>, anterioresAntes: readonly { serie: string; cliente: number | null; fecha: number | null; total: number | null }[]) => {
+    if (!d.datos || !md.datos || !cg.datos || !sp.datos || !cr.datos) return null
+    const de = datosDeLaRevision(d.datos, bk.datos?.cobros ?? [])
+    const revision = armarRevision({ mes, serie: '1',
+      mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
+        fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
+      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...anterioresAntes], incluye, suplidos: sp.datos, correcciones: cr.datos })
+    return { de, revision }
+  }
+  // R23v · El PDF con todas las facturas (el de «Revisar las facturas»): una ya emitida, con su número y su fecha; las demás, como borrador.
+  const nombreFicheroFacturas = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
+  const emitidasDeLaSerie1 = async () => new Map((await leerEmitidasQbo(empresa.id, mes)).filter((e) => e.serie === '1')
+    .map((e) => [e.cliente, { numero: e.numero, fecha: e.fecha }] as const))
+  const bajarPdfFacturas = async (revision: ReturnType<typeof armarRevision>, de: ReturnType<typeof datosDeLaRevision>, emisor: ReturnType<typeof emisorQbo>) => {
+    const emitibles = revision.facturas.filter((f) => f.lineas.length)
+    // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
+    await new Promise((r) => setTimeout(r, 30))
+    const em = await emitidasDeLaSerie1()
+    const bytes = pdfDeTodas(emitibles.map((f) => {
+      const e = em.get(f.cliente.codigo)
+      const dd = datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })
+      return e?.numero && e.fecha ? { ...dd, numero: e.numero, fecha: e.fecha } : dd
+    }))
+    bajarBytes(bytes, `${nombreFicheroFacturas}.pdf`)
+    const sinEmitir = revision.facturas.length - emitibles.length
+    return `Bajado: ${nombreFicheroFacturas}.pdf, con ${emitibles.length} ${emitibles.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
+  }
+  // R23v · Lo de QBO desde el paso 3 (y desde «Revisar las facturas»): lo que aún no se ha leído (el logo, el «Qué incluye» y, de
+  // enero a marzo, las facturas del año anterior) se lee al pulsar.
+  const revisionAlPulsar = async () => {
+    const [incluye, logo, antes] = await Promise.all([inc.datos ?? leerIncluye(empresa.id), lg.datos ? lg.datos.logo : accountId ? leerLogoEmpresa(accountId, empresa.id) : null,
+      anioAntes ? (cgAntes.datos ?? leerGuardadoCegid(empresa.id, anio - 1)) : null])
+    const x = armarLaRevision(incluye, antes?.facturas ?? [])
+    return x ? { ...x, emisor: emisorQbo(d.datos!.empresa, logo ?? null) } : null
+  }
+  const paraQbo = {
+    facturas: async () => {
+      const x = await revisionAlPulsar()
+      if (!x) return null
+      const fechas = new Map((md.datos ?? []).map((m) => [m.gcCobroId, x.de.fecha(m.gcCobroId, m.origen ?? null)] as const))
+      return { facturas: x.revision.facturas.filter((f) => f.lineas.length), revisiones: rv.datos ?? new Map(), fechas }
+    },
+    alBajarPdfFacturas: async () => {
+      const x = await revisionAlPulsar()
+      if (!x) return 'Aún se están leyendo las facturas: vuelve a pulsar en unos segundos.'
+      return bajarPdfFacturas(x.revision, x.de, x.emisor)
+    },
+  }
+
   // R22a · La revisión de las facturas del paso 4 (serie 1), con el modelo de Sumied. Solo lee: no manda nada a Cegid.
   // R23 · «Emitir las facturas» usa la misma revisión (las mismas facturas, correcciones y suplidos que ve QBO).
   if ((revisando === clave || emitiendo === clave) && todo.paso4 && cg.datos && md.datos) {
@@ -299,11 +355,7 @@ export function FacturarMesPage() {
     if (cr.error) return <ErrorConReintento mensaje={`No se han podido leer las correcciones: ${msg(cr.error)}`} reintentar={() => cr.recargar()} />
     if (!cr.datos) return <TarjetaCargando />
     // R22c · De cada línea, el día de su cobro y la cuenta de su mandato; de cada cliente, la dirección de su ficha.
-    const de = datosDeLaRevision(d.datos!, bk.datos?.cobros ?? [])
-    const revision = armarRevision({ mes, serie: '1',
-      mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
-        fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
-      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...(cgAntes.datos?.facturas ?? [])], incluye: inc.datos ?? new Map(), suplidos: sp.datos, correcciones: cr.datos })
+    const { de, revision } = armarLaRevision(inc.datos ?? new Map(), cgAntes.datos?.facturas ?? [])!
     // R22f · Los trabajadores de cada cliente, por su código de Cegid. Si no se pueden leer, no se proponen (se escriben).
     const trabajadores = new Map<number, string[]>()
     for (const [party, codigo] of d.datos!.codigoCliente) { const ts = tw.datos?.get(party); if (ts?.length) trabajadores.set(codigo, [...(trabajadores.get(codigo) ?? []), ...ts]) }
@@ -318,13 +370,9 @@ export function FacturarMesPage() {
         direcciones={de.direcciones} quien={userName ?? null} sinRevisar={mesSumied ? { faltan, de: todasRevisar.length } : null}
         alVolver={() => { setEmitiendo(null); recargar() }} />
     )
-    // R23f · Las ya emitidas de la serie 1, con su número y su fecha (leídas al bajar: pueden ser de hace un momento).
-    const emitidasDeLaSerie = async () => new Map((await leerEmitidasQbo(empresa.id, mes)).filter((e) => e.serie === '1')
-      .map((e) => [e.cliente, { numero: e.numero, fecha: e.fecha }] as const))
-    const nombreFichero = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
     return (
       <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision} direcciones={de.direcciones} cuentas555={c555.datos ?? null}
-        resumen={<ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} />}
+        resumen={<ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} />}
         otras={otras ? { facturas: otras.facturas, notas: otras.notas, desglose: desgloseTexto } : null}
         paso4={{ totalCent: todo.paso4.serie1.totalCent, facturas: todo.paso4.serie1.facturas }}
         alVolver={() => { setRevisando(null); setRevisarDesde(null) }}
@@ -353,25 +401,12 @@ export function FacturarMesPage() {
           frase('vb', { estado: 'bien', frase: todoDicho }); vbL.recargar()
           return todoDicho
         }}
-        alBajarPdf={async () => {
-          // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
-          await new Promise((r) => setTimeout(r, 30))
-          // R23f · Una factura ya emitida sale con su número y su fecha; las demás, como borrador.
-          const em = await emitidasDeLaSerie()
-          const bytes = pdfDeTodas(emitibles.map((f) => {
-            const e = em.get(f.cliente.codigo)
-            const d = datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })
-            return e?.numero && e.fecha ? { ...d, numero: e.numero, fecha: e.fecha } : d
-          }))
-          bajarBytes(bytes, `${nombreFichero}.pdf`)
-          const sinEmitir = revision.facturas.length - emitibles.length
-          return `Bajado: ${nombreFichero}.pdf, con ${emitibles.length} ${emitibles.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
-        }}
+        alBajarPdf={() => bajarPdfFacturas(revision, de, emisor)}
         alBajarExcel={async () => {
           // R23f · Con el número y la fecha de cada factura emitida delante («Por emitir» si aún no lo está).
-          const em = await emitidasDeLaSerie()
+          const em = await emitidasDeLaSerie1()
           const filas = filasExcelConNumero(emitibles, em)
-          const f = exportarTabla('xlsx', { nombre: nombreFichero, titulo: em.size ? 'Facturas' : 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
+          const f = exportarTabla('xlsx', { nombre: nombreFicheroFacturas, titulo: em.size ? 'Facturas' : 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
             columnas: COLUMNAS_EXCEL_CON_NUMERO.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Suplido', 'Total'].includes(t) })), filas })
           return f ? `Bajado: ${f}, ${filas.length} líneas de ${emitibles.length} facturas${em.size ? `, ${em.size} ya con su número y su fecha` : ''}.` : 'No había nada que bajar.'
         }} />
@@ -382,6 +417,13 @@ export function FacturarMesPage() {
   const dejar = (c: { clave: string; tipo: CasoVista['tipo']; cliente: string | null; importeCent: number }, motivo: string) =>
     dejarParaDespues({ empresa: empresa.id, clave: c.clave, tipo: c.tipo, mes, cliente: c.cliente, importeCent: c.importeCent, motivo })
   const guardadoDe = (k: string) => misDejados.find((p) => p.clave === k) ?? null
+  // R23t · «Dejar para después» de un caso nuevo que Sumied ya guardó solo: se quita lo guardado por Sumied y se deja a
+  // propósito, con el motivo de quien lo deja (la base no deja dos pendientes vivos de un mismo caso).
+  const dejarAProposito = async (c: { clave: string; tipo: CasoVista['tipo']; cliente: string | null; importeCent: number }, motivo: string) => {
+    const g = guardadoDe(c.clave)
+    if (g && esFueraDeLoMandado(g.motivo)) await deshacerPendiente(g.id)
+    return dejar(c, motivo)
+  }
   const fechaHora = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
   const vista = (c: (typeof todo.casos)[number]): CasoVista => {
     const acciones = armarAcciones(c.clave)
@@ -390,37 +432,43 @@ export function FacturarMesPage() {
       : acciones.some((a) => a.efecto.que === 'atar_a_mano') ? 'cliente' as const : null
     const g = guardadoDe(c.clave)
     // R21f · Lo que quedó fuera de lo mandado lo guarda Sumied, no una persona: no se dice «dejado por» ni se deshace.
-    const fueraDeLoMandado = !!g && g.motivo.includes('Quedó fuera de lo mandado a Cegid')
+    const fueraDeLoMandado = !!g && esFueraDeLoMandado(g.motivo)
+    // R23t · Lo que espera al banco no tiene botones: no hay nada que decidir hasta que entre el abono.
+    if (c.estado === 'esperando') return { ...c, acciones: [], resuelto: false, aMano: null, deshacer: false, hecho: null }
     return { ...c, acciones, resuelto: false, aMano, deshacer: !!g && !fueraDeLoMandado,
-      hecho: c.estado === 'pendiente' ? (g && !fueraDeLoMandado ? `En Pendientes: lo dejó ${g.dejadoPor ?? 'alguien'} el ${fechaHora(g.dejadoAt)}.`
-        : 'En Pendientes: quedó fuera de lo mandado a Cegid.') : null }
+      hecho: c.estado === 'pendiente' && g ? `En Pendientes: lo dejó ${g.dejadoPor ?? 'alguien'} el ${fechaHora(g.dejadoAt)}.` : null }
   }
   const armarAcciones = (k: string) => todo.acciones.get(k) ?? []
 
-  const casosVista: CasoVista[] = [...todo.casos.map(vista), ...[...misResueltos.values()].map((x) => x.caso)]
+  // R23t · Con «Facturar con Sumied», las frases de los casos sin «Cegid» (enPalabrasDeQbo): los conceptos y los clientes son de QBO.
+  const palabras = (c: CasoVista): CasoVista => (mesSumied ? { ...c, tipoTexto: enPalabrasDeQbo(c.tipoTexto), frase: enPalabrasDeQbo(c.frase), propuesta: enPalabrasDeQbo(c.propuesta),
+    falta: enPalabrasDeQbo(c.falta), hecho: enPalabrasDeQbo(c.hecho), acciones: c.acciones.map((a) => ({ ...a, texto: enPalabrasDeQbo(a.texto) })) } : c)
+  const casosVista: CasoVista[] = [...todo.casos.map(vista), ...[...misResueltos.values()].map((x) => x.caso)].map(palabras)
+  // R23t · «Otro concepto»: todos los conceptos de QBO leídos, los más usados en las facturas del año primero.
+  const conceptos = cg.datos?.conceptos.length ? conceptosParaElegir(cg.datos.conceptos, cg.datos.facturas) : CONCEPTOS
   const alAccion = async (k: string, a: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string }) => {
     const c = casosVista.find((x) => x.clave === k)
     if (!c) return
     const e = a.efecto
     if (e.que === 'dejar') {
       setOcupado(k); frase(k, { estado: 'trabajando', frase: 'Guardando…' })
-      try { const r = await dejar(c, e.motivo); frase(k, { estado: 'bien', frase: r.frase }); pd.recargar() }
+      try { const r = await dejarAProposito(c, e.motivo); frase(k, { estado: 'bien', frase: r.frase }); pd.recargar() }
       catch (er) { frase(k, { estado: 'mal', frase: msg(er) }) } finally { setOcupado(null) }
       return
     }
     const hacer = async (): Promise<string> => {
       switch (e.que) {
         case 'atar': return atarFichaCegid(empresa.id, e.partyId, e.codigo, e.como)
-        case 'atar_a_mano': if (!aMano?.cliente) throw new Error('Escribe el número de cliente de Cegid.'); return atarFichaCegid(empresa.id, e.partyId, aMano.cliente, 'a_mano')
+        case 'atar_a_mano': if (!aMano?.cliente) throw new Error('Escribe el código del cliente.'); return atarFichaCegid(empresa.id, e.partyId, aMano.cliente, 'a_mano')
         case 'paga_factura': return decidirBancoCegid(empresa.id, e.clave, 'paga_factura', null, e.cliente, null, e.factura)
         case 'facturar': return decidirBancoCegid(empresa.id, e.clave, 'facturar', e.concepto, e.cliente, null, null)
         case 'facturar_a_mano': {
           const cli = aMano?.cliente ?? e.cliente
-          if (!aMano?.concepto || !cli) throw new Error('Para facturar, elige el concepto y escribe el cliente de Cegid.')
+          if (!aMano?.concepto || !cli) throw new Error('Para facturar, elige el concepto y escribe el código del cliente.')
           return decidirBancoCegid(empresa.id, e.clave, 'facturar', aMano.concepto, cli, null, null)
         }
         case 'concepto': return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, e.concepto)
-        case 'concepto_a_mano': if (!aMano?.concepto) throw new Error('Elige el concepto de Cegid.'); return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, aMano.concepto)
+        case 'concepto_a_mano': if (!aMano?.concepto) throw new Error('Elige el concepto.'); return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, aMano.concepto)
         case 'releer': return leerTodoCegid(empresa.id, anio, (f) => frase(k, { estado: 'trabajando', frase: f }))
         case 'suplido_recibido': {
           const t = (aMano?.titular ?? '').trim()
@@ -450,11 +498,11 @@ export function FacturarMesPage() {
     } catch (er) { frase(k, { estado: 'mal', frase: msg(er) }) } finally { setOcupado(null) }
   }
   const dejarTodos = async () => {
-    const quedan = todo.casos.filter((c) => c.estado === 'por_resolver')
+    const quedan = todo.casos.filter((c) => c.estado === 'por_resolver' || c.estado === 'nuevo')
     let hechos = 0
     setOcupado('casos')
     try {
-      for (const c of quedan) { await dejar(c, c.frase); hechos += 1 }
+      for (const c of quedan) { await dejarAProposito(c, c.frase); hechos += 1 }
       frase('casos', { estado: 'bien', frase: `Dejados para después ${hechos} ${hechos === 1 ? 'caso' : 'casos'}: quedan en «Pendientes», fuera de esta factura.` })
     } catch (er) { frase('casos', { estado: 'mal', frase: `Dejados ${hechos} de ${quedan.length}. Se ha parado: ${msg(er)}` }) } finally { setOcupado(null); pd.recargar() }
   }
@@ -539,8 +587,9 @@ export function FacturarMesPage() {
         desglose: otras?.facturas.length ? desglose(todo.paso4.serie1.facturas, otras.contasimple.length, otras.simplificadas.length) : null,
         alAbrir: () => { setRevisando(clave); window.scrollTo({ top: 0 }) } } : null}
       pasos={todo.pasos} preparar={{ frase: fraseDe('preparar'), alPulsar: () => void preparar() }}
-      casos={casosVista} ocupado={ocupado} frases={Object.fromEntries(Object.entries(frases).filter(([k]) => k.startsWith(`${clave}|`)).map(([k, v]) => [k.slice(clave.length + 1), v]))}
-      conceptos={CONCEPTOS} alAccion={(k, a, x) => void alAccion(k, a, x)} cuentas555={c555.datos ?? null}
+      casos={casosVista} ocupado={ocupado} frases={Object.fromEntries(Object.entries(frases).filter(([k]) => k.startsWith(`${clave}|`))
+        .map(([k, v]) => [k.slice(clave.length + 1), mesSumied ? { ...v, frase: enPalabrasDeQbo(v.frase) } : v]))}
+      conceptos={conceptos} alAccion={(k, a, x) => void alAccion(k, a, x)} cuentas555={c555.datos ?? null}
       alDeshacer={(k) => {
         const g = guardadoDe(k)
         if (!g) return
@@ -556,8 +605,8 @@ export function FacturarMesPage() {
       comprobar={{ frase: paso5Frase, faltan: todo.paso5?.faltan ?? null, alPulsar: () => void comprobar() }}
       pendientes={todo.pendientes.map((p) => ({ clave: p.clave, mes: p.mes, cliente: p.cliente, importeCent: p.importeCent,
         // R21h · El motivo, con las palabras de hoy de su tarjeta (sin el texto técnico que se guardó) y sin repetir «Quedó fuera…».
-        motivo: [todo.casos.find((c) => c.clave === p.clave)?.frase ?? p.motivo, todo.casos.find((c) => c.clave === p.clave)?.falta ?? '']
-          .join(' ').replace(/\s*Quedó fuera de lo mandado a Cegid\.?/g, '').trim() }))}
+        motivo: ((m: string) => (mesSumied ? enPalabrasDeQbo(m) : m))([todo.casos.find((c) => c.clave === p.clave)?.frase ?? p.motivo, todo.casos.find((c) => c.clave === p.clave)?.falta ?? '']
+          .join(' ').replace(/\s*Quedó fuera de lo mandado a Cegid\.?/g, '').trim()) }))}
       conError={[...(rv.datos?.values() ?? [])].filter((x) => x.estado === 'error').map((x) => ({ clave: `${x.serie}|${x.cliente}`,
         cliente: `${cg.datos?.clientes.find((c) => c.codigo === x.cliente)?.nombre ?? `Cliente ${x.cliente} de Cegid`} (${x.cliente})`, importeCent: x.totalCent,
         frase: x.frase ?? '', quien: x.quien }))}
@@ -566,7 +615,7 @@ export function FacturarMesPage() {
       relacion={mesSumied ? { alAbrir: () => { setViendoRelacion(clave); window.scrollTo({ top: 0 }) } } : null}
       envio={mesSumied ? { alAbrir: () => { setEnviando(clave); window.scrollTo({ top: 0 }) } } : null}
       conSumied={mesSumied && em.datos ? { vistoBueno: fraseVistoBueno(), emitidas: em.datos.emitidas, sinPdf: em.datos.sinPdf,
-        resumen: <ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} compacto /> } : null}
+        resumen: <ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} compacto /> } : null}
       alResolverPendiente={(k) => setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)} />
   )
 }
