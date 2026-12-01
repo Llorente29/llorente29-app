@@ -1,8 +1,8 @@
 -- supabase/migrations/20261201T2210_a03_retencion_por_linea.sql
 --
--- A03 · Emitir las facturas de la autónoma (persona física) como las hace ella en su Cegid (Julio, 01/12): la retención del
--- IRPF del 15 % SOLO en las líneas que la llevan (la asesoría sí; la vigilancia, Contasimple y la laboral cobrada sin
--- retención, no), el total igual a lo cobrado al céntimo, y Contasimple con su concepto y su texto. QBO no cambia.
+-- A03 · Emitir las facturas de la autónoma (persona física), IGUALES que las de QBO (Julio, 01/12, 21:42) salvo sus conceptos
+-- y la retención del IRPF del 15 % SOLO en las líneas que la llevan (la asesoría sí; la vigilancia, Contasimple y la laboral
+-- cobrada sin retención, no), con el total igual a lo cobrado al céntimo, y Contasimple con su concepto. QBO no cambia.
 --
 --   · customer_invoice_line.withholding_rate_id (AÑADE, admite nulos): la retención de una línea. Hasta hoy la retención
 --     era de la factura entera (customer_invoice.withholding_rate_id) y se aplicaba a toda la base: en su Cegid, una
@@ -14,9 +14,9 @@
 --   · conta_venta_guardar: cada línea puede traer «retencion_id» (no a la vez que la de la factura).
 --   · conta_qbo_emitir: en la empresa que retiene, cada línea puede traer «retencion_cent» (el 15 % de su base,
 --     redondeado en la línea) y la factura cuadra como base + IVA − retención = lo cobrado. En otra empresa, una línea con
---     retención no se emite. Sin nota «Servicios de …» en la autónoma (sus facturas no la llevan).
+--     retención no se emite. La nota «Servicios de …», como en QBO (Julio, 01/12, 21:42: la factura, igual que la de QBO).
 --   · Contasimple por empresa: _conta_qbo_contasimple_de dice su concepto (0016 en QBO; 0012 en la autónoma), su texto
---     («Contasimple · <mes>»; «SOFTWARE CONTASIMPLE», sin mes) — _conta_qbo_contasimple_cobros y
+--     («Contasimple · <mes>» en las dos, como QBO) — _conta_qbo_contasimple_cobros y
 --     conta_qbo_contasimple_del_mes lo usan. En QBO, lo mismo que antes.
 --   · _conta_qbo_empresa_retiene: la empresa de la autónoma (la misma que EMPRESA_AUTONOMA de _shared/cegidMandar.ts).
 --
@@ -49,13 +49,11 @@ returns boolean language sql immutable as $$
 $$;
 revoke all on function public._conta_qbo_empresa_retiene(uuid) from public, anon, authenticated;
 
--- El concepto y el texto de Contasimple de cada empresa: QBO, 0016 «Contasimple · <mes>»; la autónoma, como en su Cegid (las
--- 16 facturas de su serie 3 en 2026: 0012 «SOFTWARE CONTASIMPLE», sin mes).
+-- El concepto y el texto de Contasimple de cada empresa: el texto, el de QBO en las dos, «Contasimple · <mes>» (Julio, 01/12,
+-- 21:42: la factura de la autónoma, igual que la de QBO); el concepto, el suyo: 0016 en QBO, 0012 en la autónoma.
 create or replace function public._conta_qbo_contasimple_de(p_company uuid)
 returns table (codigo text, nombre text, con_mes boolean) language sql immutable as $$
-  select case when public._conta_qbo_empresa_retiene(p_company) then '0012' else '0016' end,
-         case when public._conta_qbo_empresa_retiene(p_company) then 'SOFTWARE CONTASIMPLE' else 'Contasimple' end,
-         not public._conta_qbo_empresa_retiene(p_company)
+  select case when public._conta_qbo_empresa_retiene(p_company) then '0012' else '0016' end, 'Contasimple'::text, true
 $$;
 revoke all on function public._conta_qbo_contasimple_de(uuid) from public, anon, authenticated;
 
@@ -383,9 +381,9 @@ begin
 
   -- La nota de la factura: el mes del servicio en palabras (QBO cobra a mes vencido: el de antes del de la factura).
   v_mes_serv := ((p_mes || '-01')::date - interval '1 month')::date;
-  -- A03 · La autónoma no lleva nota: sus facturas de 2026 en Cegid no la llevan (Julio, 01/12: como factura ella).
-  v_nota := case when v_retiene then null else 'Servicios de ' || (array['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'])[extract(month from v_mes_serv)::int]
-            || ' de ' || extract(year from v_mes_serv)::int || '.' end;
+  -- A03 · También la autónoma: su factura es igual que la de QBO (Julio, 01/12, 21:42).
+  v_nota := 'Servicios de ' || (array['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'])[extract(month from v_mes_serv)::int]
+            || ' de ' || extract(year from v_mes_serv)::int || '.';
 
   -- Emitir, una a una, con las piezas del cobro del G05.
   v_aj := public._conta_cobro_ajustes(p_company);
@@ -497,7 +495,7 @@ begin
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   if p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
   v_serv := public._conta_qbo_mes_palabras(((p_mes || '-01')::date - interval '1 month')::date);
-  -- A03 · Cómo se llama su línea en cada empresa: «Contasimple · <mes>» en QBO; «SOFTWARE CONTASIMPLE», sin mes, en la autónoma.
+  -- A03 · Cómo se llama su línea: «Contasimple · <mes>» en las dos empresas (la de la autónoma, igual que la de QBO).
   select x.nombre, x.con_mes into v_nombre, v_con_mes from public._conta_qbo_contasimple_de(p_company) x;
   with k (gc_id, fecha, cent, base_cent, cliente, nombre, porque, iban, via) as (
   -- Las cuotas de Contasimple cobradas por GoCardless (no van a Cegid).

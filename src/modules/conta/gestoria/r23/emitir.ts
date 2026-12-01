@@ -15,12 +15,15 @@
 //     pantalla o una nueva de la 5210 «Suplidos <cliente>»; nunca la genérica 52100000 sin que alguien la elija).
 //   · A03 · La RETENCIÓN (la autónoma, persona física): cada línea lleva la suya (retencion_cent, el 15 % de su base
 //     redondeado en la línea, como la revisión: Borrador.lineas[].retencionCent) y la factura da base + IVA − retención = lo
-//     cobrado. Solo con una fila por línea (sin grupos) y sin suplidos; si no, queda FUERA con su porqué. El servidor
-//     (conta_qbo_emitir) lo vuelve a comprobar y solo la admite en la empresa que retiene. El servidor comprueba también que
-//     lo emitido + lo de fuera da el visto bueno de QBO.
+//     cobrado. Su factura es igual que la de QBO (Julio, 01/12, 21:42): la laboral, en su grupo y un trabajador por línea;
+//     cada trabajador lleva la retención de su línea (la de un cobro partido entre varios, el 15 % de su parte, y la suma
+//     tiene que ser la de la factura). Con suplidos, queda FUERA con su porqué. El servidor (conta_qbo_emitir) lo vuelve a
+//     comprobar y solo la admite en la empresa que retiene. El servidor comprueba también que lo emitido + lo de fuera da el
+//     visto bueno de QBO.
 
 import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+import { RETENCION_PCT } from '../../../../../supabase/functions/_shared/cegidMandar'
 
 export interface LineaAEmitir { concepto: string; base_cent: number; iva_cent: number; /** A03 · La retención de la línea (persona física); sin ella, no va. */ retencion_cent?: number }
 export interface SuplidoAEmitir { frase: string; cent: number }
@@ -34,11 +37,18 @@ const conMes = (nombre: string, mes: string | null) => (mes ? `${nombre} · ${me
 function lineasDe(f: Borrador): { concepto: string; base_cent: number; retencion_cent?: number }[] {
   const ls: { concepto: string; base_cent: number; retencion_cent?: number }[] = []
   const ret = new Map(f.lineas.map((l) => [l.gcCobroId, l.retencionCent ?? 0]))
+  // A03 · La de una fila: la de su línea; un trabajador de una línea partida en varios, el 15 % de su parte (la suma la
+  // comprueba loteAEmitir contra la de la factura).
+  const conRet = (clave: string | undefined, base: number, partida: boolean) => {
+    const r = clave ? ret.get(clave) ?? 0 : 0
+    if (!r) return {}
+    return { retencion_cent: partida ? Math.round((base * RETENCION_PCT) / 100) : r }
+  }
   for (const a of f.filas) {
     const x = a.fila
-    const r = a.claves.length === 1 ? ret.get(a.claves[0]) ?? 0 : 0
-    if (x.tipo === 'linea') ls.push({ concepto: conMes(x.nombre, x.mes), base_cent: x.importeCent, ...(r ? { retencion_cent: r } : {}) })
-    else for (const t of x.trabajadores) ls.push({ concepto: `${conMes(x.nombre, x.mes)} · ${t.nombre}`, base_cent: t.importeCent })
+    if (x.tipo === 'linea') ls.push({ concepto: conMes(x.nombre, x.mes), base_cent: x.importeCent, ...conRet(a.claves[0], x.importeCent, a.claves.length !== 1) })
+    else x.trabajadores.forEach((t, i) => ls.push({ concepto: `${conMes(x.nombre, x.mes)} · ${t.nombre}`, base_cent: t.importeCent,
+      ...conRet(a.claves[i], t.importeCent, (a.partidas?.[a.claves[i]] ?? 1) > 1) }))
   }
   return ls
 }
@@ -49,8 +59,7 @@ export function loteAEmitir(facturas: readonly Borrador[]): LoteAEmitir {
   for (const f of facturas) {
     if (!f.lineas.length) continue
     const fuera = (porque: string) => lote.fuera.push({ cliente: f.cliente.codigo, nombre: f.cliente.nombre, total_cent: f.totalCent, porque })
-    // A03 · Con retención: una fila por línea (la laboral, sin agrupar) y sin suplidos; si no, no se adivina cómo repartirla.
-    if (f.retencion && f.filas.some((a) => a.fila.tipo !== 'linea' || a.claves.length !== 1)) { fuera('Lleva retención y alguna fila junta varias líneas: míralo en la revisión.'); continue }
+    // A03 · Con retención y suplidos, no se adivina cómo repartirla.
     if (f.retencion && f.suplidos.length) { fuera('Lleva retención y suplidos: aún no se emite así.'); continue }
     const ls = lineasDe(f)
     const retCent = ls.reduce((t, l) => t + (l.retencion_cent ?? 0), 0)

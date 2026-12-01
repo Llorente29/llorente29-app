@@ -15,11 +15,12 @@
 --   2. La autónoma, con la retención en una línea: 50,00 con retención + 10,00 sin ella → base 60,00, IVA 12,60, retención
 --      7,50 (no 9,00), total 65,10.
 --   3. Emitir (el trabajo del mes, como lo llama el cron): la factura de 50,00 de asesoría con retención y 10,00 de
---      vigilancia, cobrada 65,10 (53,00 + 12,10): 2026/1/574 por 65,10 €, retención 7,50, sin nota; su asiento con la 473 al
+--      vigilancia, cobrada 65,10 (53,00 + 12,10): 2026/1/574 por 65,10 €, retención 7,50, con la nota «Servicios de …» como QBO; su asiento con la 473 al
 --      debe por 7,50, la 430 por 65,10, la 705 por 60,00 y la 477 por 12,60.
 --   4. Lo que no se emite: una línea con una retención que no es el 15 % de su base; una línea con retención en la empresa
 --      que no retiene.
---   5. Contasimple: en la autónoma, «SOFTWARE CONTASIMPLE» sin mes, también con el 0012 elegido a mano; en QBO, como antes
+--   5. Contasimple: en la autónoma, «Contasimple · <mes>» como QBO (su concepto, el 0012), también con el 0012 elegido a mano;
+--      en QBO, como antes
 --      («Contasimple · <mes>»).
 --   6. La vuelta atrás.
 
@@ -188,15 +189,15 @@ begin
   end if;
   r := public.conta_qbo_emitir(pg_temp.v('a')::uuid, pg_temp.v('mes'), '1', jsonb_build_array(pg_temp.factura(901, 750)), '[]', false, 'Prueba A03');
   select * into i from public.customer_invoice where id = (r->'emitidas'->0->>'factura')::uuid;
-  if r->'emitidas'->0->>'numero' <> pg_temp.v('anio') || '/1/574' or i.total <> 65.10 or i.withholding_amount <> 7.50 or i.base <> 60 or i.tax <> 12.60 or i.notes is not null then
-    raise exception 'PRUEBA A03 · 3: la factura del 901 no sale %/1/574 por 65,10 € con 7,50 de retención y sin nota (% · %).', pg_temp.v('anio'), r, to_jsonb(i);
+  if r->'emitidas'->0->>'numero' <> pg_temp.v('anio') || '/1/574' or i.total <> 65.10 or i.withholding_amount <> 7.50 or i.base <> 60 or i.tax <> 12.60 or i.notes not like 'Servicios de %' then
+    raise exception 'PRUEBA A03 · 3: la factura del 901 no sale %/1/574 por 65,10 € con 7,50 de retención y la nota «Servicios de …» (% · %).', pg_temp.v('anio'), r, to_jsonb(i);
   end if;
   select string_agg(a.code || ':' || l.debit || ':' || l.credit, ' ' order by a.code) into v_ap
     from public.journal_line l join public.company_account a on a.id = l.company_account_id where l.entry_id = i.entry_id;
   if v_ap not like '430%:65.10:0%' or v_ap not like '%47300000:7.50:0%' or v_ap not like '%477%:0%:12.60%' or v_ap not like '%705%:0%:60.00%' then
     raise exception 'PRUEBA A03 · 3: el asiento no lleva la 430 por 65,10, la 473 por 7,50, la 477 por 12,60 y la 705 por 60,00 (%).', v_ap;
   end if;
-  raise notice 'PRUEBA A03 · 3: % por % € (base 60,00, IVA 12,60, retención 7,50), sin nota; asiento: %.', r->'emitidas'->0->>'numero', i.total, v_ap;
+  raise notice 'PRUEBA A03 · 3: % por % € (base 60,00, IVA 12,60, retención 7,50), con su nota; asiento: %.', r->'emitidas'->0->>'numero', i.total, v_ap;
 end $$;
 reset role;
 
@@ -221,9 +222,9 @@ end $$;
 do $$
 declare a jsonb := public.conta_qbo_contasimple_del_mes(pg_temp.v('a')::uuid, pg_temp.v('mes')); q jsonb := public.conta_qbo_contasimple_del_mes(pg_temp.v('q')::uuid, pg_temp.v('mes'));
 begin
-  if (a->>'n')::int <> 2 or (a->>'cent')::bigint <> 7260 or a->'facturas'->0->'lineas'->0->>'concepto' <> 'SOFTWARE CONTASIMPLE'
-     or a->'facturas'->0->'pdf'->'filas'->0->>'nombre' <> 'SOFTWARE CONTASIMPLE' or a->'facturas'->0->'pdf'->'filas'->0->'mes' <> 'null'::jsonb then
-    raise exception 'PRUEBA A03 · 5: la autónoma no da 2 facturas de «SOFTWARE CONTASIMPLE» sin mes (también la del 0012 elegido) (%).', a;
+  if (a->>'n')::int <> 2 or (a->>'cent')::bigint <> 7260 or a->'facturas'->0->'lineas'->0->>'concepto' not like 'Contasimple · %'
+     or a->'facturas'->0->'pdf'->'filas'->0->>'nombre' <> 'Contasimple' or a->'facturas'->0->'pdf'->'filas'->0->>'mes' is null then
+    raise exception 'PRUEBA A03 · 5: la autónoma no da 2 facturas de «Contasimple · <mes>», como QBO (también la del 0012 elegido) (%).', a;
   end if;
   if (q->>'n')::int <> 1 or q->'facturas'->0->'lineas'->0->>'concepto' not like 'Contasimple · %' or q->'facturas'->0->'pdf'->'filas'->0->>'mes' is null then
     raise exception 'PRUEBA A03 · 5: QBO no sale como antes, «Contasimple · <mes>» (%).', q;
