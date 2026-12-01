@@ -9,12 +9,15 @@
 //   · revisionesDeSimplificadas: una simplificada la decide siempre una persona («Factura simplificada» en Pendientes), así
 //     que está «Revisada al decidir» por quien la decidió (la regla del R23r).
 //   · desglose: «197 de la serie 1 · 11 de Contasimple · 4 simplificadas», para el botón y la cabecera.
+//   · datosDeLaVista y numeroDeLaFactura: lo que pinta cada una en pantalla y en el PDF de las facturas (la simplificada, sin
+//     destinatario, como su PDF), con su número y su fecha si ya está emitida.
 // Lo prueba tests/unit/modules/conta/r23u/otrasSeries.test.ts.
 
 import type { Borrador, ClienteCegid, FormaDePago, LineaBorrador } from '@/modules/conta/gestoria/r22/borradores'
 import type { RevisionGuardada } from '@/modules/conta/gestoria/r22/revision'
 import type { SimplificadasMes } from '@/modules/conta/gestoria/r23n/simplificadas'
 import type { DatosFacturaQbo, FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import { datosBorrador } from '@/modules/conta/gestoria/r22/pdf'
 
 /** Una factura de Contasimple como la da conta_qbo_contasimple_del_mes. */
 export interface FacturaContasimple {
@@ -72,7 +75,7 @@ export function borradoresSimplificadas(s: SimplificadasMes | null | undefined):
   return (s?.lista ?? []).filter((x) => x.invoiceId || x.abonado).map((x) => {
     const base = x.baseCent ?? Math.round(x.cent / 1.21)
     const total = x.totalCent ?? x.cent
-    const linea: LineaBorrador = { gcCobroId: x.clave, texto: x.texto, concepto: { codigo: '', nombre: null }, baseCent: base, ivaPct: 21, totalCent: total, origen: x.clave,
+    const linea: LineaBorrador = { gcCobroId: x.clave, texto: x.texto, concepto: { codigo: 'S', nombre: 'Factura simplificada' }, baseCent: base, ivaPct: 21, totalCent: total, origen: x.clave,
       suplido: null, baseMandadaCent: base, laboral: false, correccion: null }
     const filas: FilaQbo[] = x.pdf?.filas?.length ? x.pdf.filas : [{ tipo: 'linea', nombre: x.texto, mes: null, explicacion: null, cantidad: 1, precioCent: base, importeCent: base }]
     return borrador({ clave: claveSimplificada(x.clave), serie: 'S', cliente: { codigo: 0, nombre: NOMBRE_SIMPLIFICADA, nif: null, conNombre: false },
@@ -104,4 +107,22 @@ export function desglose(serie1: number, contasimple: number, simplificadas: num
   const n = (x: number) => x.toLocaleString('es-ES')
   return [serie1 ? `${n(serie1)} de la serie 1` : null, contasimple ? `${n(contasimple)} de Contasimple` : null,
     simplificadas ? `${n(simplificadas)} ${simplificadas === 1 ? 'simplificada' : 'simplificadas'}` : null].filter(Boolean).join(' · ')
+}
+
+/**
+ * Lo que pinta una factura de la revisión (en pantalla y en «Facturas (PDF)»): la de la serie 1 y Contasimple, con su
+ * cliente; la simplificada, sin destinatario y sin periodo, como su PDF (r23n/simplificadas.ts, datosDeSimplificada).
+ */
+export function datosDeLaVista(f: Borrador, emisor: DatosFacturaQbo['emisor'], direccion: string[] = []): DatosFacturaQbo {
+  const d = datosBorrador(f, emisor, { direccion })
+  return f.serie === 'S' ? { ...d, periodo: null, simplificada: true, cliente: { nombre: 'Sin destinatario', nif: null, direccion: [], codigo: null } } : d
+}
+
+/** El número y la fecha de cada factura ya emitida, por la clave de su factura en la revisión («1|54», «3|54», «S|<cobro>»). */
+export type Emitidas = ReadonlyMap<string, { numero: string | null; fecha: string | null }>
+export function emitidasPorClave(normales: readonly { serie: string; cliente: number; numero: string | null; fecha: string | null }[], s: SimplificadasMes | null | undefined): Map<string, { numero: string | null; fecha: string | null }> {
+  const m = new Map<string, { numero: string | null; fecha: string | null }>()
+  for (const x of normales) m.set(`${x.serie}|${x.cliente}`, { numero: x.numero, fecha: x.fecha })
+  for (const x of s?.lista ?? []) if (x.numero) m.set(claveSimplificada(x.clave), { numero: x.numero, fecha: x.fechaFactura })
+  return m
 }

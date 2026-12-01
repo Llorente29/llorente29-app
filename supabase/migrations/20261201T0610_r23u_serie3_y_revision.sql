@@ -12,7 +12,11 @@
 --   2 · LA RELACIÓN DEL MES. conta_qbo_relacion_del_mes (CAMBIA, misma firma, con respaldo) daba las 10 cuotas de Contasimple de
 --       GoCardless como «pendiente» (484,00 € de los 605,00 €): van en su factura nueva de la serie 3 (por emitir, o con su número
 --       si ya está emitida), y la lista de facturas del mes lleva las de Contasimple por emitir. El cuadre no cambia de total.
---   3 · «REVISADA AL DECIDIR» EN LA SERIE 3 (la regla del R23r, 2340). _conta_factura_decidida (CAMBIA, misma firma, con
+--   3 · «REVISADA AL DECIDIR» SOLO CON UNA PERSONA (Julio, 01/12). _conta_es_automatico (AÑADE): quien firma es un proceso
+--       automático (la sincronización de GoCardless reescribió el 01/12 a las 00:00 las 342 fichas, también «unir su GoCardless
+--       a la ficha»: 53 con gc_casado_por = 'persona', todas firmadas ahora «GoCardless»). _conta_factura_decidida ya no cuenta
+--       ninguna decisión firmada así, en ninguna serie. Lo de noviembre que ya estaba marcado, en la 0612 (autorizo).
+--   4 · «REVISADA AL DECIDIR» EN LA SERIE 3 (la regla del R23r, 2340). _conta_factura_decidida (CAMBIA, misma firma, con
 --       respaldo): en la serie 3 cuenta también las cuotas de Contasimple de GoCardless como líneas de la factura (sin decisión
 --       propia: vale la de su ficha, como las demás). _conta_factura_revision_decision_tg (CAMBIA, con respaldo): una decisión
 --       sobre la ficha revisa también su factura de Contasimple. Lo de noviembre, en la 0615 (autorizo).
@@ -476,6 +480,18 @@ comment on function public.conta_qbo_relacion_del_mes(uuid, date) is
   'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. R23m: un suplido recibido (decisión o «No se factura») no es factura ni pago de factura: va a la 555 de su titular y cuadra al céntimo. R23n: un cobro en una factura simplificada (serie S) va en una factura nueva del mes; la lista de facturas lleva cada simplificada con su cobro y su nota interna. R23u: una cuota de Contasimple de GoCardless va en su factura de la serie 3. Solo lee.';
 
 -- 3 · «Revisada al decidir» en la serie 3 --------------------------------------------------------------------------------------
+-- R23u (Julio, 01/12: «no acepto un "revisada" que nadie revisó») · Si quien firma una decisión es un proceso automático y no
+-- una persona: vacío, la sincronización de GoCardless o de Bitrix24, el cron, el sistema o una tanda que no dice de qué persona
+-- es (empieza por su código: «K14f · códigos de Cegid del 27/11»). Una persona: su nombre o su correo, y lo que una persona
+-- decidió y cargó una tanda en su nombre («QBO vía Julio (30/11, R23m)», «Julio (27/11)»).
+create or replace function public._conta_es_automatico(p_quien text)
+returns boolean language sql immutable as $auto$
+  select coalesce(btrim(p_quien), '') = ''
+      or lower(btrim(p_quien)) ~ '^(gocardless|bitrix|bitrix24|cron|sistema|sumied|autom[aá]tico|sincronizaci[oó]n)\y'
+      or btrim(p_quien) ~ '^[A-Z]{1,3}[0-9]+[a-z0-9]* · '
+$auto$;
+revoke all on function public._conta_es_automatico(text) from public, anon, authenticated;
+
 create or replace function public._conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente int)
 returns jsonb language plpgsql stable security definer set search_path = public as $decidida$
 declare
@@ -507,7 +523,7 @@ begin
     union all
     select c.updated_by_name, c.updated_at, 'unir su GoCardless a la ficha' from public.conta_cobro_cliente c
      where c.company_id = p_company and c.codigo_cliente = p_cliente and c.gc_casado_por = 'persona' and c.updated_at >= v_desde
-  ) x order by x.at desc limit 1;
+  ) x where not public._conta_es_automatico(x.quien) order by x.at desc limit 1;
 
   for l in
     select i.gc_cobro_id clave, i.total, i.mandada_at, i.corregida_at, i.parte, i.origen_clave, i.mandada_por,
@@ -534,11 +550,12 @@ begin
     v_q := null; v_at := null; v_dq := null;
     -- 1 · De una decisión del banco o de la tarjeta.
     if l.parte = 'decision' and l.origen_clave is not null then
-      select b.quien, b.at into v_q, v_at from public.conta_banco_decision b where b.company_id = p_company and b.clave = l.origen_clave order by b.at desc limit 1;
+      select b.quien, b.at into v_q, v_at from public.conta_banco_decision b where b.company_id = p_company and b.clave = l.origen_clave
+         and not public._conta_es_automatico(b.quien) order by b.at desc limit 1;
       if v_at is not null then v_dq := case when l.origen_clave like 'tpv:%' then 'un cobro con tarjeta' else 'un cobro del banco' end; end if;
     end if;
     -- 2 · Llegó (o cambió) con «Cambiar el cliente» o «Repartir un cobro».
-    if v_dq is null and (l.cambio).id is not null then
+    if v_dq is null and (l.cambio).id is not null and not public._conta_es_automatico((l.cambio).quien) then
       v_q := (l.cambio).quien; v_at := (l.cambio).at;
       v_dq := case when (l.cambio).tipo = 'repartir' then format('repartir un cobro entre los clientes %s y %s', (l.cambio).de, (l.cambio).a)
                    else format('pasar la factura del cliente %s al %s', (l.cambio).de, (l.cambio).a) end;
@@ -549,12 +566,14 @@ begin
         into v_q, v_at, v_dq
         from public.conta_factura_correccion x
        where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.clave = l.clave and x.deshecho_at is null
+         and not public._conta_es_automatico(x.quien)
        order by x.at desc limit 1;
     end if;
     if v_dq is null then
       select x.quien, x.at, 'marcar un suplido' into v_q, v_at, v_dq
         from public.conta_factura_suplido x
        where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.clave = l.clave and x.deshecho_at is null
+         and not public._conta_es_automatico(x.quien)
        order by x.at desc limit 1;
     end if;
     if v_dq is null and f.at is not null then v_q := f.quien; v_at := f.at; v_dq := f.que; end if;
@@ -587,6 +606,8 @@ begin
         from public.conta_qbo_cambio_cliente c
        where c.company_id = p_company and c.mes = p_mes and c.serie = p_serie and c.de = p_cliente and c.at > r.at
     loop
+      -- R23u · Lo que cambió un proceso automático no es una decisión de nadie.
+      continue when public._conta_es_automatico(d.quien);
       v_cambio_factura := true;
       if d.que like 'pasar cobros%' or d.que like 'repartir%' then v_quitada := true; end if;
       v_que := array_append(v_que, d.que);

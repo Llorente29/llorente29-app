@@ -373,7 +373,7 @@ export function filasExcel(fs: readonly Borrador[]): (string | number)[][] {
   return fs.flatMap((f) => f.lineas.map((l) => {
     const sup = l.suplido?.cent ?? 0
     const iva = l.totalCent - l.baseCent - sup
-    return [f.cliente.nombre, f.cliente.codigo, f.cliente.nif ?? '', `${l.concepto.codigo}${l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''}`, l.texto, l.baseCent / 100, l.ivaPct, iva / 100, 0, sup / 100, l.totalCent / 100]
+    return [f.cliente.nombre, f.serie === 'S' ? '' : f.cliente.codigo, f.cliente.nif ?? '', `${l.concepto.codigo}${l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''}`, l.texto, l.baseCent / 100, l.ivaPct, iva / 100, 0, sup / 100, l.totalCent / 100]
   }))
 }
 
@@ -382,9 +382,10 @@ export function filasExcel(fs: readonly Borrador[]): (string | number)[][] {
  * factura emitida lleva los suyos; una aún sin emitir, «Por emitir» (el número y la fecha se ponen al emitir).
  */
 export const COLUMNAS_EXCEL_CON_NUMERO = ['Número', 'Fecha', ...COLUMNAS_EXCEL] as const
-export function filasExcelConNumero(fs: readonly Borrador[], emitidas: ReadonlyMap<number, { numero: string | null; fecha: string | null }>): (string | number)[][] {
+export function filasExcelConNumero(fs: readonly Borrador[], emitidas: ReadonlyMap<number | string, { numero: string | null; fecha: string | null }>): (string | number)[][] {
   return fs.flatMap((f) => {
-    const e = emitidas.get(f.cliente.codigo)
+    // R23u · Por la clave de la factura («1|54», «3|54», «S|<cobro>»); si no, por el cliente (la serie 1 de antes).
+    const e = emitidas.get(f.clave) ?? emitidas.get(f.cliente.codigo)
     const numero = e?.numero ?? 'Por emitir'
     const fecha = e?.fecha ? `${e.fecha.slice(8, 10)}/${e.fecha.slice(5, 7)}/${e.fecha.slice(0, 4)}` : '—'
     return filasExcel([f]).map((x) => [numero, fecha, ...x])

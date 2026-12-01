@@ -30,7 +30,7 @@ import { retieneQ10 } from '../q10/serie'
 import { darVistoBueno, dejarParaDespues, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
 import { armarRevision, COLUMNAS_EXCEL_CON_NUMERO, filasExcelConNumero } from '../r22/borradores'
-import { bajarBytes, datosBorrador, emisorQbo, pdfDeTodas } from '../r22/pdf'
+import { bajarBytes, emisorQbo, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
 import { contarCorreccionesDe, deshacerCorreccion, deshacerSuplido, guardarCorreccion, leerCorrecciones, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, leerTrabajadoresDeClientes, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
 import { contarCorrecciones, type NoSeFactura } from '../r22/correcciones'
@@ -42,7 +42,7 @@ import { RelacionDelMes } from '../r23/RelacionDelMes'
 import { EnviarFacturas } from '../r23i/EnviarFacturas'
 import { ResumenDelMes } from '../r23n/ResumenDelMes'
 import { leerAvanceEmision, leerContasimple, leerEmitidasQbo, leerSimplificadas } from '@/modules/conta/services/emitirQboService'
-import { borradoresContasimple, borradoresSimplificadas, desglose, notasDeSimplificadas, revisionesDeSimplificadas } from '../r23u/otrasSeries'
+import { borradoresContasimple, borradoresSimplificadas, datosDeLaVista, desglose, emitidasPorClave, notasDeSimplificadas, revisionesDeSimplificadas } from '../r23u/otrasSeries'
 import { sinRevisar } from '../r22/revision'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 
@@ -304,21 +304,26 @@ export function FacturarMesPage() {
   }
   // R23v · El PDF con todas las facturas (el de «Revisar las facturas»): una ya emitida, con su número y su fecha; las demás, como borrador.
   const nombreFicheroFacturas = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
-  const emitidasDeLaSerie1 = async () => new Map((await leerEmitidasQbo(empresa.id, mes)).filter((e) => e.serie === '1')
-    .map((e) => [e.cliente, { numero: e.numero, fecha: e.fecha }] as const))
+  // R23u · Las ya emitidas de todas las series, por la clave de su factura en la revisión (la simplificada, por su cobro).
+  const emitidasDeTodas = async () => emitidasPorClave(await leerEmitidasQbo(empresa.id, mes), mesSumied ? sS.datos : null)
+  // R23u · Todas las facturas que se revisan, en el orden de la revisión: la serie 1 (las que se emiten), Contasimple y las
+  // simplificadas.
+  const todasDeLaRevision = (revision: ReturnType<typeof armarRevision>) => [...revision.facturas.filter((f) => f.lineas.length), ...(otras?.facturas ?? [])]
   const bajarPdfFacturas = async (revision: ReturnType<typeof armarRevision>, de: ReturnType<typeof datosDeLaRevision>, emisor: ReturnType<typeof emisorQbo>) => {
-    const emitibles = revision.facturas.filter((f) => f.lineas.length)
-    // Se deja pintar «Preparando…» antes de hacer el PDF, que con 187 facturas tarda unos segundos.
+    const todas = todasDeLaRevision(revision)
+    // Se deja pintar «Preparando…» antes de hacer el PDF, que con 212 facturas tarda unos segundos.
     await new Promise((r) => setTimeout(r, 30))
-    const em = await emitidasDeLaSerie1()
-    const bytes = pdfDeTodas(emitibles.map((f) => {
-      const e = em.get(f.cliente.codigo)
-      const dd = datosBorrador(f, emisor, { direccion: de.direcciones.get(f.cliente.codigo) ?? [] })
+    const em = await emitidasDeTodas()
+    const bytes = pdfDeTodas(todas.map((f) => {
+      const e = em.get(f.clave)
+      const dd = datosDeLaVista(f, emisor, de.direcciones.get(f.cliente.codigo) ?? [])
       return e?.numero && e.fecha ? { ...dd, numero: e.numero, fecha: e.fecha } : dd
     }))
     bajarBytes(bytes, `${nombreFicheroFacturas}.pdf`)
-    const sinEmitir = revision.facturas.length - emitibles.length
-    return `Bajado: ${nombreFicheroFacturas}.pdf, con ${emitibles.length} ${emitibles.length === 1 ? 'factura' : 'facturas'}${revision.noCuadran.length ? ` (sin las ${revision.noCuadran.length} que no cuadran)` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
+    const n1 = todas.filter((f) => f.serie === '1').length
+    const sinEmitir = revision.facturas.length - n1
+    const cuantas = otras?.facturas.length ? ` (${desglose(n1, otras.contasimple.length, otras.simplificadas.length)})` : ''
+    return `Bajado: ${nombreFicheroFacturas}.pdf, con ${todas.length} ${todas.length === 1 ? 'factura' : 'facturas'}${cuantas}${revision.noCuadran.length ? `, sin las ${revision.noCuadran.length} que no cuadran` : ''}${sinEmitir ? `; ${sinEmitir === 1 ? '1 no se emite' : `${sinEmitir} no se emiten`}: ninguna de sus líneas se factura` : ''}.`
   }
   // R23v · Lo de QBO desde el paso 3 (y desde «Revisar las facturas»): lo que aún no se ha leído (el logo, el «Qué incluye» y, de
   // enero a marzo, las facturas del año anterior) se lee al pulsar.
@@ -333,7 +338,9 @@ export function FacturarMesPage() {
       const x = await revisionAlPulsar()
       if (!x) return null
       const fechas = new Map((md.datos ?? []).map((m) => [m.gcCobroId, x.de.fecha(m.gcCobroId, m.origen ?? null)] as const))
-      return { facturas: x.revision.facturas.filter((f) => f.lineas.length), revisiones: rv.datos ?? new Map(), fechas }
+      // R23u · Las de todas las series (la 1, Contasimple y las simplificadas), con su base y su IVA, y lo revisado de cada una.
+      for (const f of otras?.facturas ?? []) for (const l of f.lineas) if (!fechas.has(l.gcCobroId)) fechas.set(l.gcCobroId, f.pagadoEl)
+      return { facturas: todasDeLaRevision(x.revision), revisiones, fechas, emitidas: await emitidasDeTodas() }
     },
     alBajarPdfFacturas: async () => {
       const x = await revisionAlPulsar()
@@ -359,7 +366,6 @@ export function FacturarMesPage() {
     // R22f · Los trabajadores de cada cliente, por su código de Cegid. Si no se pueden leer, no se proponen (se escriben).
     const trabajadores = new Map<number, string[]>()
     for (const [party, codigo] of d.datos!.codigoCliente) { const ts = tw.datos?.get(party); if (ts?.length) trabajadores.set(codigo, [...(trabajadores.get(codigo) ?? []), ...ts]) }
-    const emitibles = revision.facturas.filter((f) => f.lineas.length)
     const emisor = emisorQbo(d.datos!.empresa, lg.datos?.logo ?? null)
     // R23u · Todas las facturas del mes que se revisan (la serie 1, Contasimple y las simplificadas) y las que faltan.
     const todasRevisar = [...revision.facturas, ...(otras?.facturas ?? [])]
@@ -403,12 +409,13 @@ export function FacturarMesPage() {
         }}
         alBajarPdf={() => bajarPdfFacturas(revision, de, emisor)}
         alBajarExcel={async () => {
-          // R23f · Con el número y la fecha de cada factura emitida delante («Por emitir» si aún no lo está).
-          const em = await emitidasDeLaSerie1()
-          const filas = filasExcelConNumero(emitibles, em)
+          // R23f · Con el número y la fecha de cada factura emitida delante («Por emitir» si aún no lo está). R23u · Las 212.
+          const em = await emitidasDeTodas()
+          const todas = todasDeLaRevision(revision)
+          const filas = filasExcelConNumero(todas, em)
           const f = exportarTabla('xlsx', { nombre: nombreFicheroFacturas, titulo: em.size ? 'Facturas' : 'Facturas borrador', subtitulo: `${empresa.nombre} · ${mesLargo(mes)}`,
             columnas: COLUMNAS_EXCEL_CON_NUMERO.map((t) => ({ titulo: t, cifra: ['Base', 'IVA %', 'IVA', 'Retención', 'Suplido', 'Total'].includes(t) })), filas })
-          return f ? `Bajado: ${f}, ${filas.length} líneas de ${emitibles.length} facturas${em.size ? `, ${em.size} ya con su número y su fecha` : ''}.` : 'No había nada que bajar.'
+          return f ? `Bajado: ${f}, ${filas.length} líneas de ${todas.length} facturas${em.size ? `, ${em.size} ya con su número y su fecha` : ''}.` : 'No había nada que bajar.'
         }} />
     )
   }

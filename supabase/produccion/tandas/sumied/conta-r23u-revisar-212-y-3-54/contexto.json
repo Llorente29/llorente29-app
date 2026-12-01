@@ -1,17 +1,22 @@
 {
- "_que": "R23u · La serie 3 con la 3/54 y «Revisada al decidir» en la serie 3 · contexto medido en producción en SOLO LECTURA el 01/12: existen las cuatro funciones que cambia la 0610 (md5 de prosrc igual al de su fichero: conta_qbo_contasimple_del_mes e7c571e7… de la 0745, conta_qbo_relacion_del_mes 07b702b0… de la 2230, _conta_factura_decidida 4689471e… y _conta_factura_revision_decision_tg 7e8cd603… de la 2340); ninguna de las dos migraciones en el historial. La 0610 cambia las cuatro (misma firma, con respaldo; prueba de staging); la 0615 escribe revisiones (autorizo). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "R23u · La serie 3 con la 3/54 y «Revisada al decidir» en la serie 3 · contexto medido en producción en SOLO LECTURA el 01/12: existen las cuatro funciones que cambia la 0610 (md5 de prosrc igual al de su fichero: conta_qbo_contasimple_del_mes e7c571e7… de la 0745, conta_qbo_relacion_del_mes 07b702b0… de la 2230, _conta_factura_decidida 4689471e… y _conta_factura_revision_decision_tg 7e8cd603… de la 2340); ninguna de las dos migraciones en el historial. La 0610 cambia las cuatro (misma firma, con respaldo; prueba de staging); la 0612 quita las marcas sin decisión de una persona (2 medidas: 725 y 1001) y la 0615 escribe revisiones. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-01T06:20Z",
  "tanda": {
-  "supabase/migrations/20261201T0610_r23u_serie3_y_revision.sql": "571ff80d2f009ef5201f0fc59857feb2",
-  "supabase/migrations/20261201T0615_r23u_revisadas_al_decidir_serie3.sql": "903bed68f8ecda897c1281a81d4e55b4"
+  "supabase/migrations/20261201T0610_r23u_serie3_y_revision.sql": "276c72ad7b4ad33cc8f27f4499fcde9a",
+  "supabase/migrations/20261201T0612_r23u_sin_decision_de_persona.sql": "1cfcaf3bf62ea7622017f31c99b33745",
+  "supabase/migrations/20261201T0615_r23u_revisadas_al_decidir_serie3.sql": "cfc02f56775e10c60bdd1ebbce80f703"
  },
  "contexto": {
   "tablas": [
+   "public.conta_banco_decision",
    "public.conta_cegid_atado",
    "public.conta_cegid_incidencia",
    "public.conta_cliente_union",
    "public.conta_cobro_cliente",
-   "public.conta_factura_revision"
+   "public.conta_factura_correccion",
+   "public.conta_factura_revision",
+   "public.conta_factura_suplido",
+   "public.conta_qbo_cambio_cliente"
   ],
   "funciones": [
    "public.conta_qbo_contasimple_del_mes(uuid,text)",

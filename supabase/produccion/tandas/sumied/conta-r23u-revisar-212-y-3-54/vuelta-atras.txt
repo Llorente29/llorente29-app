@@ -1,5 +1,7 @@
 # R23u · la vuelta atrás, en orden inverso: primero las revisiones al decidir de la serie 3 fuera (y las de antes otra vez vivas);
+# después las marcas sin persona otra vez como estaban (la 0612, exacta);
 # después las cuatro funciones como estaban (0745, 2230 y 2340).
 cuenta: scripts/conta/produccion/cuentas/r23u-serie3-y-revision.sql
 supabase/vuelta-atras/20261201T0615_r23u_revisadas_al_decidir_serie3.down.sql
+supabase/vuelta-atras/20261201T0612_r23u_sin_decision_de_persona.down.sql
 supabase/vuelta-atras/20261201T0610_r23u_serie3_y_revision.down.sql

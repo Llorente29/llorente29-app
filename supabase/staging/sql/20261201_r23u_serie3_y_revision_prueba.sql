@@ -15,6 +15,8 @@
 --      la lista de facturas lleva las 4 de la serie 3 por emitir.
 --   3. Revisada al decidir: la 3001, atada al código en el mes (una decisión sobre su ficha) → revisada al decidir; la 3002,
 --      sin nada decidido → sin revisión; atar la 3003 ahora (el disparador) → revisada al decidir.
+--   3b. Solo cuenta una PERSONA (Julio, 01/12): la sincronización de GoCardless («GoCardless») y una tanda sin persona
+--      («K14f · …») no revisan nada; una persona que une el GoCardless a la ficha, sí.
 --   4. La vuelta atrás: las cuatro funciones como estaban (la serie 3 vuelve a ser solo GoCardless).
 
 begin;
@@ -125,6 +127,20 @@ begin
     raise exception 'PRUEBA R23u · 3: atar la 3003 no deja su factura de Contasimple revisada al decidir.';
   end if;
   if exists (select 1 from public.conta_factura_revision where company_id = e and cliente = 3002) then raise exception 'PRUEBA R23u · 3: la 3002 tiene revisión.'; end if;
+  -- 3b · Julio (01/12): solo cuenta una PERSONA. La sincronización de GoCardless reescribe la ficha («unir su GoCardless a la
+  -- ficha», firmada «GoCardless»): la 3002 sigue sin revisar. Una tanda sin persona («K14f · …») ata la 3002: tampoco.
+  update public.conta_cobro_cliente set gc_casado_por = 'persona', updated_at = now(), updated_by_name = 'GoCardless' where company_id = e and codigo_cliente = 3002;
+  insert into public.conta_cegid_atado (company_id, account_id, party_id, codigo, como, quien, at)
+  values (e, 'c01a0000-0000-4000-8000-00000000000a', (select v::uuid from _r23u where k = 'party3002'), 3002, 'a_mano', 'K14f · códigos de Cegid de prueba', now());
+  if exists (select 1 from public.conta_factura_revision where company_id = e and cliente = 3002) then
+    raise exception 'PRUEBA R23u · 3b: la sincronización de GoCardless o una tanda sin persona dejan la 3002 revisada al decidir.';
+  end if;
+  -- Y una persona que une su GoCardless a la ficha, sí.
+  update public.conta_cobro_cliente set gc_casado_por = 'persona', updated_at = now(), updated_by_name = 'Persona de Prueba' where company_id = e and codigo_cliente = 3002;
+  if not exists (select 1 from public.conta_factura_revision where company_id = e and serie = '3' and cliente = 3002 and sustituido_at is null and por_decision = 'Revisada al decidir: unir su GoCardless a la ficha') then
+    raise exception 'PRUEBA R23u · 3b: una persona une el GoCardless de la 3002 a su ficha y no queda revisada al decidir.';
+  end if;
+  raise notice 'PRUEBA R23u · 3b: la sincronización de GoCardless y una tanda sin persona no revisan nada; una persona, sí.';
   raise notice 'PRUEBA R23u · 3: 3001 revisada al decidir (%), 3002 sin revisar, y atar la 3003 la deja revisada al decidir (el disparador).', r.por_decision;
 end $$;
 

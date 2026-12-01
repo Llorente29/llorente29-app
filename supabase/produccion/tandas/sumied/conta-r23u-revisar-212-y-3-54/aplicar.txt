@@ -5,11 +5,16 @@
 #         mandadas: la 3/54 entra en el lote), conta_qbo_relacion_del_mes (las cuotas de Contasimple de GoCardless en su factura
 #         de la serie 3, no en «pendiente»), _conta_factura_decidida y su disparador (la regla del R23r en la serie 3). No
 #         escribe ninguna fila.
-#   0615  Datos sobre lo que existe (autorizo): las de Contasimple de noviembre con decisión sobre su ficha, revisadas al
-#         decidir (4 medidas el 01/12: 24, 52, 220 y 393).
+#         Y la regla de «Revisada al decidir»: solo cuenta la decisión de una PERSONA (_conta_es_automatico, nunca la
+#         sincronización de GoCardless ni una tanda sin persona), en todas las series.
+#   0612  Datos sobre lo que existe: las marcadas en noviembre sin decisión de una persona, sin la marca (la 1/725 queda sin
+#         revisar; la 1/1001, revisada al decidir por su atado de QBO vía Julio). Con su vuelta atrás exacta.
+#   0615  Datos sobre lo que existe: las de Contasimple de noviembre con decisión de una persona sobre su ficha, revisadas al
+#         decidir (1 medida el 01/12: la 220).
 #
 # No toca lo mandado a Cegid, ni las facturas, ni la contabilidad. No habla con Cegid, GoCardless ni Bitrix24. No emite. Nada
 # en el camino del pedido. Lo cuenta r23u-serie3-y-revision.sql (regla 31). El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/r23u-serie3-y-revision.sql
 supabase/migrations/20261201T0610_r23u_serie3_y_revision.sql
+supabase/migrations/20261201T0612_r23u_sin_decision_de_persona.sql
 supabase/migrations/20261201T0615_r23u_revisadas_al_decidir_serie3.sql

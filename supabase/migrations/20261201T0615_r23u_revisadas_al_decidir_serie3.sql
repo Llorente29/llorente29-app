@@ -6,9 +6,9 @@
 -- guardadas). No habla con Cegid, GoCardless ni Bitrix24; no manda ni emite.
 --
 -- Medido en SOLO LECTURA el 01/12: de las 11 de la serie 3, la 3/54 ya está revisada al decidir (la 2345, un cobro del banco);
--- de las 10 de GoCardless, la regla da 4: 220 (atar la ficha al código, 26/11) y 24, 52 y 393 (su ficha con «unir su
--- GoCardless a la ficha» y fecha 01/12). Quedan sin revisar 97, 272, 394, 535, 682 y 712 (nadie decidió nada de ellas).
--- Para si escribe más de 4: algo distinto de lo medido. Sin la empresa de QBO (staging), no hace nada.
+-- de las 10 de GoCardless, con la regla de la 0610 (solo decisiones de una persona), 1: la 220 (atar la ficha al código,
+-- Julio, 26/11). 24, 52 y 393 tenían «unir su GoCardless a la ficha» con fecha 01/12, pero lo firmó la sincronización de
+-- GoCardless: no cuentan. Quedan sin revisar 24, 52, 97, 272, 393, 394, 535, 682 y 712. Para si escribe más de 1. Sin la empresa de QBO (staging), no hace nada.
 -- Vuelta atrás: supabase/vuelta-atras/20261201T0615_r23u_revisadas_al_decidir_serie3.down.sql
 
 do $serietres$
@@ -25,6 +25,6 @@ begin
       v_n := v_n + 1; v_lista := array_append(v_lista, '3/' || r.cliente);
     end if;
   end loop;
-  if v_n > 4 then raise exception 'R23u · 0615: saldrían % revisadas al decidir en la serie 3 (medidas: 4). Algo es distinto de lo medido: PARA.', v_n; end if;
+  if v_n > 1 then raise exception 'R23u · 0615: saldrían % revisadas al decidir en la serie 3 (medidas: 1). Algo es distinto de lo medido: PARA.', v_n; end if;
   raise notice 'R23u · 0615: % revisadas al decidir en la serie 3: %', v_n, array_to_string(v_lista, ', ');
 end $serietres$;

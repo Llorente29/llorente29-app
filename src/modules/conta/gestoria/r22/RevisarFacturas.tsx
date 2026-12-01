@@ -44,12 +44,13 @@ import { TITULO_AVISO, type Aviso, type Borrador, type Revision, type TipoAviso 
 import { fraseNoSeFactura, MAX_TEXTO, mesesParaElegir, serviciosParaElegir, sumaTrabajadores, type CorreccionServicio, type NoSeFactura, type TipoCorreccion } from './correcciones'
 import { CONCEPTO_LABORAL, mesDelServicio, mesDelTexto, SERVICIOS_QBO, textoPropuesto } from './lineas'
 import { FacturaQbo } from './FacturaQbo'
-import { datosBorrador, MARCA_BORRADOR } from './pdf'
+import { MARCA_BORRADOR } from './pdf'
 import { avance, conAvisosSinRevisar, estadoDe, filtrarFacturas, fraseAvance, siguienteSinRevisar, sinRevisar, type EstadoRevision, type FiltroFacturas, type Revisiones } from './revision'
 import { centDeTexto, MAX_FRASE_SUPLIDO, repartirConSuplidos, type SuplidoDeLinea } from './suplidos'
 import { esReparto, mitad, repartoDeLinea } from '../../../../../supabase/functions/_shared/repartoCobro'
 import type { Cuenta555 } from '@/modules/conta/services/cegidService'
 import { ElegirSuplido } from '../r23m/ElegirSuplido'
+import { datosDeLaVista } from '../r23u/otrasSeries'
 import { cuentaElegida } from '../r23m/cuentas555'
 
 export interface PropsRevisarFacturas {
@@ -320,7 +321,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
       {f ? (
         <div className="r22-trabajo">
           {f.lineas.length > 0
-            ? <FacturaQbo d={vistaDe(f, p.emisor, p.direcciones)} etiqueta={f.serie === 'S' ? 'Factura simplificada borrador, sin destinatario' : `Factura borrador de ${f.cliente.nombre}`} />
+            ? <FacturaQbo d={datosDeLaVista(f, p.emisor, p.direcciones?.get(f.cliente.codigo) ?? [])} etiqueta={f.serie === 'S' ? 'Factura simplificada borrador, sin destinatario' : `Factura borrador de ${f.cliente.nombre}`} />
             : <div className="r22-no-se-emite" data-prueba="no-se-emite"><strong>Esta factura no se emite.</strong> Ninguna de sus líneas se factura: lo dice cada una en el panel de al lado. Para que vuelva, pulsa «Deshacer» en la línea.</div>}
           <aside className="r22-panel" data-prueba="panel-revisor" aria-label="Para el revisor">
           {estado && (
@@ -376,15 +377,6 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
         </div>}
     </div>
   )
-}
-
-/**
- * R23u · Lo que pinta la factura en la revisión: la de la serie 1 y Contasimple, con su cliente; la simplificada, sin
- * destinatario y sin periodo, como su PDF (r23n/simplificadas.ts, datosDeSimplificada).
- */
-function vistaDe(f: Borrador, emisor: DatosFacturaQbo['emisor'], direcciones: ReadonlyMap<number, string[]> | undefined): DatosFacturaQbo {
-  const d = datosBorrador(f, emisor, { direccion: direcciones?.get(f.cliente.codigo) ?? [] })
-  return f.serie === 'S' ? { ...d, periodo: null, simplificada: true, cliente: { nombre: 'Sin destinatario', nif: null, direccion: [], codigo: null } } : d
 }
 
 const ORIGEN = (o: string | null) => (o == null ? 'GoCardless' : o.startsWith('tpv:') ? 'Con tarjeta' : 'Por el banco')

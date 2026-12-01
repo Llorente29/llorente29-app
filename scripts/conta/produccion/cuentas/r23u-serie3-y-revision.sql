@@ -15,6 +15,11 @@ select clave, valor from (
             || ' · ' || coalesce(md5(string_agg(serie || '/' || cliente || ':' || total || ':' || estado, '|' order by serie, cliente) filter (where sustituido_at is null)), '-')
        from public.conta_factura_revision where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and mes = '2026-11-01' and serie = '3') valor
   union all
+  -- quieta: como la 1 (la 0612 quita las marcas sin decisión de una persona de todas las series; su vuelta atrás las devuelve)
+  select 4, 'Revisiones vivas al decidir de noviembre de QBO, todas las series · cuántas · cuáles',
+    (select count(*) || ' · ' || coalesce(string_agg(serie || '/' || cliente || '@' || coalesce(to_char(decision_at, 'YYYY-MM-DD"T"HH24:MI'), '-'), ' ' order by serie, cliente), '-')
+       from public.conta_factura_revision where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and mes = '2026-11-01' and sustituido_at is null and por_decision is not null)
+  union all
   -- quieta: solo las escriben «Mandar a Cegid», «Deshacer» y «Retirar de Cegid», que nadie pulsa durante el ensayo ni el real
   select 2, 'Líneas vivas de noviembre de QBO · cuántas · cuánto · huella id=cliente',
     (select count(*) || ' · ' || coalesce(sum(i.total), 0) || ' · ' || coalesce(md5(string_agg(i.id::text || '=' || i.cliente, '|' order by i.id)), '-')

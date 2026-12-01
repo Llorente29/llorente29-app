@@ -634,6 +634,13 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(page.locator('[data-prueba="esta-bien"]')).toHaveCount(0)
     await expect(page.locator('.r22-trabajo')).toContainText('Cita online, consultas')
     await foto(page, `r23u-revisar-simplificada-${tam.width}`)
+
+    // 5 · «Descargar para QBO (PDF)» lleva las 7, en el orden de la revisión.
+    await page.getByRole('searchbox', { name: 'Buscar cliente' }).fill('')
+    const descarga = page.waitForEvent('download')
+    await page.locator('[data-prueba="bajar-pdf"]').click()
+    await descarga
+    await expect(page.locator('[data-prueba="frase-bajar"]')).toContainText('con 7 facturas (4 de la serie 1 · 2 de Contasimple · 1 simplificada)', { timeout: 30_000 })
     expect(errores).toEqual([])
   })
 }
