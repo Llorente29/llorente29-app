@@ -1,0 +1,7 @@
+# P01f · El permiso «Facturación y cobros». La 0700 añade; la 0710 cambia en caliente; la 0720 pone la puerta de
+# la API (desde la rama, en ROLLBACK; de verdad desde main al fusionar). Su prueba: una persona con el permiso que
+# intenta leer cada tabla con RLS de la cuenta y llamar a cada función, y no puede; y el administrador, igual que antes.
+supabase/migrations/20261201T0700_p01f_permiso_facturacion_anade.sql
+supabase/migrations/20261201T0710_p01f_permiso_facturacion_cierra.sql
+supabase/migrations/20261201T0720_p01f_puerta_de_la_api.sql
+supabase/staging/sql/20261201_p01f_permiso_facturacion_prueba.sql

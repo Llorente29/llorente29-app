@@ -1,0 +1,7 @@
+# P01f · la vuelta atrás, en orden inverso: la API deja de llamar a la puerta (0720), las cuatro funciones de su
+# respaldo, el disparador fuera y el CHECK como estaba (0710; para si alguien tiene ya el permiso), y la lista,
+# la puerta y las políticas p01f_lee fuera (0700).
+cuenta: scripts/conta/produccion/cuentas/p01f-permiso-facturacion.sql
+supabase/vuelta-atras/20261201T0720_p01f_puerta_de_la_api.down.sql
+supabase/vuelta-atras/20261201T0710_p01f_permiso_facturacion_cierra.down.sql
+supabase/vuelta-atras/20261201T0700_p01f_permiso_facturacion_anade.down.sql
