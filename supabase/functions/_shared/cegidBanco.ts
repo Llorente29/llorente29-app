@@ -11,6 +11,8 @@
 //   2. Lo que paga un recibo de un mes sin factura va en la de noviembre, con el mes en la descripción («Cuota agosto
 //      2026»).
 //   3. El recargo es lo que pagó de verdad (lo cobrado menos sus recibos), como 0018 con el IVA incluido.
+//      R23x (QBO, 01/12): salvo un recibo DEVUELTO (GoCardless «failed» o «charged_back»): una cuota devuelta no se factura
+//      al devolverse; lo que la paga después se factura en el mes en que se cobra, aunque ese mes ya tenga factura.
 //   4. Lo que no paga ningún recibo (transferencias sueltas, traspasos, la DEH, los «por confirmar») lo decide Julio en
 //      la pantalla: «Paga una factura que ya existe», «Facturar con este concepto» o «No es un cobro». Con tarjeta, los
 //      pagos que ató K (conta_banco_cobro_tarjeta) a un cliente con código: Julio elige el concepto. Los ya facturados
@@ -26,7 +28,13 @@ import { baseDelCobro, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, CONCEPTOS
 export const VIAS_QUE_NO_SON_COBRO: readonly string[] = ['otra']
 export const esCobroDeCliente = (via: string) => !VIAS_QUE_NO_SON_COBRO.includes(via)
 
-export interface ReciboBanco { gcId: string; importe: number; fecha: string; texto: string | null; elegido: string | null }
+export interface ReciboBanco { gcId: string; importe: number; fecha: string; texto: string | null; elegido: string | null
+  /** R23x · El recibo salió devuelto en GoCardless (failed o charged_back): lo que lo paga se factura en el mes del cobro. */
+  devuelto?: boolean }
+/** R23x · Los estados de GoCardless de un recibo que salió devuelto. */
+export const ESTADOS_DEVUELTO: readonly string[] = ['failed', 'charged_back']
+/** R23x · El motivo, en palabras de oficina, de facturar el pago de una cuota devuelta. */
+export const MOTIVO_DEVUELTA = 'Pago de una cuota devuelta: se factura en el mes en que se cobra.'
 export type QueDecide = 'paga_factura' | 'facturar' | 'no_es_cobro' | 'suplido_recibido' | 'simplificada'
 export interface DecisionBanco { decision: QueDecide; concepto: string | null; cliente: number | null; texto: string | null; quien: string | null; at: string | null
   /** La factura de Cegid que paga («1/2745»), si se sabe. */
@@ -179,13 +187,16 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
   if (c.codigo === null) return parar('Su ficha no tiene código de Cegid.')
   const lineas: LineaBanco[] = []
   const facturados: string[] = []
+  const devueltos: string[] = []
   let pagaFacturaCent = 0
   for (const r of [...c.recibos].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))) {
     const m = r.fecha.slice(0, 7)
-    if (facturado(c.codigo, m)) { facturados.push(nombreMes(m)); pagaFacturaCent += cent(r.importe); continue }
+    // R23x · Un recibo devuelto no se facturó al devolverse: su pago va en la factura de este mes, aunque su mes la tenga.
+    if (!r.devuelto && facturado(c.codigo, m)) { facturados.push(nombreMes(m)); pagaFacturaCent += cent(r.importe); continue }
+    if (r.devuelto) devueltos.push(nombreMes(m))
     const concepto = r.elegido ? conceptoDeCodigo(r.elegido) : conceptoAprobado(r.texto)
     if (!concepto) return parar(`El recibo de ${nombreMes(m)} es de una cuota fuera de la tabla aprobada («${r.texto ?? 'sin texto'}»): elige su concepto en «Facturas del mes».`)
-    const texto = `${r.texto ?? concepto.nombre}${m < mes ? ` · Cuota ${nombreMes(m)}` : ''}`
+    const texto = `${r.texto ?? concepto.nombre}${r.devuelto ? ` · Cuota devuelta de ${nombreMes(m)}` : m < mes ? ` · Cuota ${nombreMes(m)}` : ''}`
     const l = linea(r.gcId, 'recibo', r.gcId, concepto.codigo, texto, cent(r.importe))
     if (typeof l === 'string') return parar(`El recibo de ${nombreMes(m)}: ${l}.`)
     lineas.push(l)
@@ -199,7 +210,8 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
     if (typeof l === 'string') return parar(`El recargo: ${l}.`)
     lineas.push(l)
   }
-  return cerrar(lineas, c.codigo, { pagaFacturaCent }, yaFacturado)
+  const devuelta = devueltos.length ? `${MOTIVO_DEVUELTA.replace(/\.$/, '')} (${devueltos.length > 1 ? 'los recibos' : 'el recibo'} de ${[...new Set(devueltos)].join(', ')}).` : ''
+  return cerrar(lineas, c.codigo, { pagaFacturaCent }, [yaFacturado, devuelta].filter(Boolean).join(' '))
 }
 
 // ── Respuesta 7 · ¿Paga una factura que ya existe? El cruce con las facturas de Cegid ─────────────

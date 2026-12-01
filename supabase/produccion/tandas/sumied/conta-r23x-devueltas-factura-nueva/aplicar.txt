@@ -1,0 +1,14 @@
+# R23x · El pago de una cuota de GoCardless devuelta lleva factura nueva del mes en que se cobra (revisión de QBO del 01/12, que
+# Julio confirma). Rama conta/r23x-devueltas-factura-nueva. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1625  AÑADE _conta_qbo_paga_devuelto; CAMBIA en caliente (misma firma, con respaldo) conta_qbo_relacion_del_mes: un cobro del
+#         banco sin decisión de QBO que paga un recibo devuelto ya no se da por «ya facturado en Cegid». No escribe ninguna fila.
+#   1635  Datos sobre lo que existe (autorizo): las decisiones de los cobros de 100,00 € (01/11, cliente 645) y 338,80 € (13/11,
+#         cliente 54) pasan de «paga una factura» a «se factura en noviembre» (la 3/123 de 24,20 € se queda), con la de antes
+#         entera en «antes», quién y por qué. Con su vuelta atrás exacta.
+#
+# No toca lo mandado a Cegid, ni las facturas, ni la contabilidad. No habla con Cegid, GoCardless ni Bitrix24. No emite. Nada
+# en el camino del pedido. Lo cuenta r23x-devueltas-factura-nueva.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23x-devueltas-factura-nueva.sql
+supabase/migrations/20261201T1625_r23x_devueltas_factura_nueva.sql
+supabase/migrations/20261201T1635_r23x_decisiones_noviembre.sql

@@ -19,7 +19,9 @@ export interface ParteCobro { que: QueParte; cent: number; factura: string | nul
   asiento?: AsientoBreve | null
   /** R23n · En una factura simplificada (serie S). */
   simplificada?: boolean
-  serie?: string | null }
+  serie?: string | null
+  /** R23x · El pago de una cuota de GoCardless devuelta: se factura en el mes en que se cobra (regla de QBO del 01/12). */
+  devuelta?: boolean }
 /** R23n · Un asiento, en breve: su estado, su número (si lo tiene), su día y su importe. */
 export interface AsientoBreve { id: string; estado: string; numero: number | null; fecha: string | null; cent: number }
 export type Donde = 'nueva' | 'existente' | 'pendiente' | 'suplido_recibido' | 'varias' | 'no_cuadra' | 'fuera'
@@ -107,7 +109,7 @@ export function relacionDe(x: unknown): Relacion {
       importeCent: num(c.importe_cent), nuevaCent: num(c.nueva_cent), existenteCent: num(c.existente_cent), pendienteCent: num(c.pendiente_cent), suplidoRecibidoCent: num(c.suplido_recibido_cent), diferenciaCent: num(c.diferencia_cent),
       donde: String(c.donde ?? 'pendiente') as Donde,
       partes: ((c.partes ?? []) as Fila[]).map((p) => ({ que: String(p.que) as QueParte, cent: num(p.cent), factura: txt(p.factura), porque: String(p.porque ?? ''), propuesta: txt(p.propuesta),
-        cuenta: txt(p.cuenta), titular: txt(p.titular), asiento: asientoDe(p.asiento), simplificada: p.simplificada === true, serie: txt(p.serie) })),
+        cuenta: txt(p.cuenta), titular: txt(p.titular), asiento: asientoDe(p.asiento), simplificada: p.simplificada === true, serie: txt(p.serie), devuelta: p.devuelta === true })),
     })),
     fuera: ((r.fuera ?? []) as Fila[]).map((f) => ({ clave: String(f.clave), fecha: String(f.fecha ?? '').slice(0, 10), via: String(f.via ?? ''), importeCent: num(f.importe_cent), porque: String(f.porque ?? '') })),
     facturas: (r.facturas as Fila[]).map((f) => ({
@@ -134,9 +136,14 @@ export function lineaCuadre(r: Relacion): string {
   return `Cobrado ${euros(r.cobradoCent)} · con factura ${euros(r.nuevaCent + r.existenteCent)}${r.suplidoRecibidoCent ? ` · suplidos recibidos ${euros(r.suplidoRecibidoCent)}` : ''} · pendiente de aplicar ${euros(r.pendienteCent)} · diferencia ${euros(r.diferenciaCent)}`
 }
 
+/** R23x · El motivo de facturar el pago de una cuota devuelta, en palabras de oficina (el mismo que da la base). */
+export const DEVUELTA = 'Pago de una cuota devuelta: se factura en el mes en que se cobra.'
+
 /** Una parte de un cobro, en palabras. */
 export function parteEnPalabras(p: ParteCobro): string {
   if (p.que === 'nueva' && p.simplificada) return p.factura ? `En la factura simplificada ${p.factura}` : 'En una factura simplificada (serie S, sin destinatario), por emitir'
+  if (p.que === 'nueva' && p.devuelta) return `${p.factura ? `En la factura ${p.factura}` : 'En su factura de este mes (aún sin número: se pone al emitir)'}. ${DEVUELTA}`
+  if (p.que === 'pendiente' && p.devuelta) return `${DEVUELTA} Aún no está en la factura del mes: se añade en «Facturar el mes».`
   if (p.que === 'nueva') return p.factura ? `En la factura ${p.factura}` : 'En su factura de este mes (aún sin número: se pone al emitir)'
   if (p.que === 'existente') return p.factura ? `Paga la ${p.factura}, que ya existía` : `Paga una factura que ya existía. ${p.porque}`
   if (p.que === 'suplido_recibido') return `Suplido recibido: a la ${p.cuenta ?? '555'}${p.titular ? ` de ${p.titular}` : ''} (no se factura hasta que acabe el trámite)`

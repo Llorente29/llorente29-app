@@ -1,0 +1,5 @@
+# R23x · la vuelta atrás, en orden inverso: primero las dos decisiones como estaban (la 1635, exacta, si no se han mandado);
+# después conta_qbo_relacion_del_mes como la dejó la 0610 y fuera _conta_qbo_paga_devuelto.
+cuenta: scripts/conta/produccion/cuentas/r23x-devueltas-factura-nueva.sql
+supabase/vuelta-atras/20261201T1635_r23x_decisiones_noviembre.down.sql
+supabase/vuelta-atras/20261201T1625_r23x_devueltas_factura_nueva.down.sql

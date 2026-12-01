@@ -236,3 +236,31 @@ describe('R23l · un cobro de GoCardless repartido entre dos clientes (R23k)', (
     expect([c.cuadra, c.total.diferenciaCent, c.total.mandadoCent, c.clientes]).toEqual([true, 0, 14520, []])
   })
 })
+
+describe('R23x · el pago de una cuota devuelta lleva factura nueva del mes en que se cobra (QBO, 01/12)', () => {
+  const devuelto = (gcId: string, importe: number, fecha: string) => ({ ...recibo(gcId, importe, fecha), devuelto: true })
+  it('un recibo devuelto de un mes ya facturado NO paga esa factura: su línea va en la factura del mes, con el motivo', () => {
+    // Como el cobro de 84,70 € del 04/11 de QBO: paga su recibo devuelto, y su mes (mayo) tiene factura en Cegid de lo mismo.
+    const p = planCobro('2026-11', cobro({ clave: 'mov:X1', recibos: [devuelto('PMX1', 84.7, '2026-05-04')] }), facturas({ 900001: ['2026-05'] }), new Set())
+    expect([p.estado, p.pagaFacturaCent]).toEqual(['listo', 0])
+    expect(p.lineas.map((l) => [l.clave, l.concepto.codigo, l.texto, l.totalCent])).toEqual([['PMX1', '00001', 'GESTORIA MENSUAL · Cuota devuelta de mayo 2026', 8470]])
+    expect(p.porque).toBe('Pago de una cuota devuelta: se factura en el mes en que se cobra (el recibo de mayo 2026).')
+  })
+  it('con su recargo: el recibo y el recargo, los dos en la factura del mes (como los 74,60 € del 19/11: 72,60 + 2,00)', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:X2', importe: 74.6, recibos: [devuelto('PMX2', 72.6, '2026-08-04')] }), facturas({ 900001: ['2026-08'] }), new Set())
+    expect([p.estado, p.pagaFacturaCent]).toEqual(['listo', 0])
+    expect(p.lineas.map((l) => [l.clave, l.concepto.codigo, l.totalCent])).toEqual([['PMX2', '00001', 7260], ['mov:X2:recargo', '0018', 200]])
+  })
+  it('un recibo cobrado de un mes facturado sigue pagando su factura (la regla 1 no cambia); con uno devuelto al lado, solo ése sale', () => {
+    const c = cobro({ clave: 'mov:X3', importe: 145.2, recibos: [recibo('PMX3', 60.5, '2026-09-04'), devuelto('PMX4', 84.7, '2026-10-05')] })
+    const p = planCobro('2026-11', c, facturas({ 900001: ['2026-09', '2026-10'] }), new Set())
+    expect([p.estado, p.pagaFacturaCent, p.lineas.map((l) => l.clave)]).toEqual(['listo', 6050, ['PMX4']])
+    expect(p.porque).toBe('Los recibos de septiembre 2026 ya están facturados en Cegid: no salen (regla 1). Pago de una cuota devuelta: se factura en el mes en que se cobra (el recibo de octubre 2026).')
+  })
+  it('la decisión de QBO manda siempre: si dijo qué factura paga, la paga aunque el recibo saliera devuelto', () => {
+    const c = cobro({ clave: 'mov:X5', recibos: [devuelto('PMX5', 84.7, '2026-05-04')],
+      decision: { decision: 'paga_factura', concepto: null, cliente: 900001, texto: null, quien: 'Persona de Prueba', at: '2026-12-01T10:00:00Z', factura: '1/1045' } })
+    const p = planCobro('2026-11', c, nada, new Set())
+    expect([p.estado, p.pagaFacturaCent]).toEqual(['paga_factura', 8470])
+  })
+})
