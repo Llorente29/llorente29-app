@@ -14,6 +14,10 @@
 // R23v (Julio, 01/12: «el Excel es muy malo»; QBO quiere ver los conceptos) · El Excel es el de excelQbo.ts: varias hojas, una
 // línea por concepto. Y tres botones claros: «Facturas (PDF)» (el PDF de todas las facturas, el mismo de «Revisar las
 // facturas»), «Resumen (PDF)» y «Excel».
+// R23w (Julio, 01/12: QBO ha visto errores) · En la tarjeta, lo cobrado en dos bloques: «Cobrado por GoCardless» y «Cobrado por
+// banco y tarjeta» (con lo de cada uno), cada uno con sus cobros, su importe, en qué facturas va y en qué apartado acaba; debajo,
+// el total y la diferencia, y las facturas que llevan cobros de las dos vías (cuentan una vez). Entero y en el PDF, la tabla
+// «Cobrado por» con sus subtotales; en el Excel, la tabla en «Resumen» y la hoja «Cobros». Las cifras, de resumen.ts.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { jsPDF } from 'jspdf'
@@ -23,7 +27,8 @@ import { leerContasimple, leerSimplificadas } from '@/modules/conta/services/emi
 import { bajarBytes } from '../r22/pdf'
 import type { Relacion } from '../r23/relacion'
 import { excelQbo, ficheroExcelQbo, type DatosExcelQbo } from './excelQbo'
-import { APARTADOS, filasTarjeta, lineasCuadre, resumenDelMes, tablasResumen, type PorAnadir, type ResumenMes, type TablaApartado } from './resumen'
+import { APARTADOS, apartadosDeVia, cobrosEnPalabras, facturasEnPalabras, filasTarjeta, lineasCuadre, mezclaEnPalabras, resumenDelMes, tablasResumen, type PorAnadir, type ResumenMes,
+  type TablaApartado, type ViaResumen } from './resumen'
 import { resumenPdf } from './resumenPdf'
 
 export interface PropsResumenDelMes {
@@ -57,6 +62,31 @@ function Tabla({ t }: { t: TablaApartado }) {
         </table>
       ) : <p className="r21-nota">Ninguna este mes.</p>}
       {t.total && <p className="r23n-total"><strong>Total: {t.total}</strong></p>}
+    </div>
+  )
+}
+
+/**
+ * R23w · Un bloque de «Cobrado por»: el título, cuántos cobros y cuánto, en qué facturas va y en qué apartado acaba cada euro.
+ * Con `desglose`, las vías que junta (banco y tarjeta), cada una con lo suyo.
+ */
+function BloqueVia({ id, titulo, v, desglose }: { id: string; titulo: string; v: ViaResumen; desglose?: readonly ViaResumen[] }) {
+  const apartados = apartadosDeVia(v)
+  return (
+    <div className="r23w-bloque" data-prueba={`cobrado-${id}`}>
+      <div className="r23w-bloque-cabeza">
+        <h4>{titulo}</h4>
+        <span className="r23w-importe">{euros(v.cent)}</span>
+      </div>
+      <p className="r23w-bloque-linea">{cobrosEnPalabras(v)} · {facturasEnPalabras(v)}</p>
+      {desglose && desglose.length > 0 && (
+        <p className="r23w-desglose" data-prueba={`cobrado-${id}-vias`}>{desglose.map((x) => `${x.titulo}: ${cobrosEnPalabras(x)}`).join(' · ')}</p>)}
+      {(apartados.length > 1 || apartados[0]?.[1] !== v.cent) && (
+        <table className="r23w-apartados" aria-label={`${titulo}: en qué acaba`}>
+          <tbody>{apartados.map(([t, c]) => (
+            <tr key={t} data-tono={(t.startsWith('Pendientes') || t.startsWith('Sin repartir')) && c ? 'aviso' : undefined}><th scope="row">{t}</th><td className="r21-num">{euros(c)}</td></tr>))}</tbody>
+        </table>
+      )}
     </div>
   )
 }
@@ -143,6 +173,19 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
         <p className="r23p-linea" data-prueba="resumen-linea" data-tono={r.cuadre.cuadra ? 'bien' : 'mal'}>
           <span aria-hidden="true">{r.cuadre.cuadra ? '✓' : '!'}</span> Cobrado {euros(r.cuadre.cobradoCent)} · diferencia {euros(r.cuadre.diferenciaCent)}
           {!r.cuadre.cuadra && <> · no cuadra: hasta que sea 0,00 €, no se emite</>}</p>
+        <div className="r23w-vias" data-prueba="cobrado-por" data-cuadra={r.porVia.cuadra ? 'si' : 'no'}>
+          <BloqueVia id="gocardless" titulo="Cobrado por GoCardless" v={r.porVia.gocardless} />
+          <BloqueVia id="banco-tarjeta" titulo="Cobrado por banco y tarjeta" v={r.porVia.bancoYTarjeta} desglose={r.porVia.vias.filter((x) => x.via !== 'GoCardless')} />
+        </div>
+        <p className="r23w-total" data-prueba="cobrado-total" data-tono={r.porVia.cuadra ? 'bien' : 'mal'}>
+          Total cobrado {euros(r.porVia.cobradoCent)} = GoCardless {euros(r.porVia.gocardless.cent)} + banco y tarjeta {euros(r.porVia.bancoYTarjeta.cent)} · diferencia {euros(r.porVia.diferenciaCent)}</p>
+        {r.porVia.mixtas.length > 0 && (
+          <details className="r23w-mixtas" data-prueba="cobrado-mixtas">
+            <summary>{r.porVia.mixtas.length.toLocaleString('es-ES')} {r.porVia.mixtas.length === 1 ? 'factura lleva' : 'facturas llevan'} cobros de GoCardless y de banco o tarjeta (cuentan una vez)</summary>
+            <ul>{r.porVia.mixtas.map((m) => <li key={m.factura}><strong>{m.factura}</strong>: {mezclaEnPalabras(m)} = {euros(m.cent)}</li>)}</ul>
+          </details>
+        )}
+        <h4 className="r23w-subtitulo">Por apartados</h4>
         <table className="r23p-filas" aria-label={`El cuadre de ${mes}`}>
           <tbody>
             {filas.map((f) => (

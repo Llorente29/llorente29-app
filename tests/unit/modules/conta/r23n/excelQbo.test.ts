@@ -58,14 +58,15 @@ describe('R23v · el Excel para QBO, sus hojas', () => {
   const { hojas, series } = hojasExcelQbo(datos())
   const hoja = (n: string) => hojas.find((h) => h.nombre === n)!
   it('las hojas, con nombres cortos y en castellano llano', () => {
-    expect(hojas.map((h) => h.nombre)).toEqual(['Facturas', 'Conceptos', 'Por concepto', 'Simplificadas', 'Suplidos sin factura', 'Pagos de facturas anteriores', 'Pendientes'])
+    expect(hojas.map((h) => h.nombre)).toEqual(['Facturas', 'Cobros', 'Conceptos', 'Por concepto', 'Simplificadas', 'Suplidos sin factura', 'Pagos de facturas anteriores', 'Pendientes'])
     for (const h of hojas) expect(h.nombre.length).toBeLessThanOrEqual(31)
   })
-  it('Facturas: una fila por factura, con su nº (o «se pone al emitir»), NIF, base, IVA, total, líneas y revisión', () => {
+  // R23w · Y «Cobrado por» (GoCardless, banco o tarjeta) de cada factura, y la hoja «Cobros».
+  it('Facturas: una fila por factura, con su nº (o «se pone al emitir»), NIF, base, IVA, total, líneas, cómo se cobró y revisión', () => {
     expect(hoja('Facturas').filas).toEqual([
-      ['2026/1/2750', '1', 101, 'EMPRESA DE PRUEBA SL', 'B00000001', 160, 33.6, 193.6, 2, 'Revisada'],
-      [SE_PONE_AL_EMITIR, '1', 102, 'OTRA DE PRUEBA SL', '', 60, 12.6, 72.6, 1, 'Sin revisar'],
-      [SE_PONE_AL_EMITIR, '3 · Contasimple', 902001, 'Cliente Seis', null, null, null, 36.3, null, 'Contasimple: no se revisa aquí'],
+      ['2026/1/2750', '1', 101, 'EMPRESA DE PRUEBA SL', 'B00000001', 160, 33.6, 193.6, 2, 'GoCardless', 'Revisada'],
+      [SE_PONE_AL_EMITIR, '1', 102, 'OTRA DE PRUEBA SL', '', 60, 12.6, 72.6, 1, 'Tarjeta', 'Sin revisar'],
+      [SE_PONE_AL_EMITIR, '3 · Contasimple', 902001, 'Cliente Seis', null, null, null, 36.3, null, 'GoCardless', 'Contasimple: no se revisa aquí'],
     ])
   })
   it('Conceptos: una fila por línea, con el texto de la factura, el trabajador y el cobro', () => {
@@ -104,7 +105,7 @@ describe('R23v · el libro, abierto hoja a hoja', () => {
     if (process.env.EXCEL_QBO_SALIDA) writeFileSync(process.env.EXCEL_QBO_SALIDA, bytes)
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Resumen', 'Facturas', 'Conceptos', 'Por concepto', 'Simplificadas', 'Suplidos sin factura', 'Pagos de facturas anteriores', 'Pendientes'])
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Resumen', 'Facturas', 'Cobros', 'Conceptos', 'Por concepto', 'Simplificadas', 'Suplidos sin factura', 'Pagos de facturas anteriores', 'Pendientes'])
     const res = wb.getWorksheet('Resumen')!
     expect(res.getCell('A1').value).toBe('GESTORÍA DE PRUEBA S.L. · Facturas de noviembre de 2026')
     expect(String(res.getCell('A2').value)).toMatch(/^Hecho el 01\/12\/2026/)
