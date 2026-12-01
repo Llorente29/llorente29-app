@@ -137,6 +137,11 @@ export interface TablaConceptos {
   proponer: (t: string) => ConceptoCegidAprobado | null
   /** Si la empresa factura con retención del IRPF (persona física). */
   retiene: boolean
+  /**
+   * A02 · Si sus facturas nombran las líneas como en su propio Cegid (r22/lineasCegid.ts): su concepto de laboral y el orden
+   * de sus conceptos. Sin esto, como QBO (r22/lineas.ts).
+   */
+  comoSuCegid?: { laboral: string; orden: readonly string[] }
 }
 
 export const TABLA_QBO: TablaConceptos = { aprobados: CONCEPTOS_APROBADOS, cegid: CONCEPTOS_CEGID, proponer: proponerQbo, retiene: false }
@@ -162,6 +167,8 @@ export const TABLA_AUTONOMA: TablaConceptos = {
   proponer: (t) => (/CONTA ?SIMPLE/.test(t) ? A_CONTASIMPLE : /VIGILANCIA/.test(t) ? A_VIGILANCIA : /RECARGO|DEVUELT/.test(t) ? A_RECARGO
     : /\bRENTA\b|\bIRPF\b|FISCALIZACION/.test(t) ? A_RENTA : /LABORAL|NOMINA/.test(t) ? A_LABORAL : null),
   retiene: true,
+  // A02 (Julio, 01/12) · Sus facturas, como en su Cegid: la asesoría primero, luego la laboral y lo demás.
+  comoSuCegid: { laboral: '0002', orden: ['00026', '0032', '0002', '0023', '0013', '0017', '0012'] },
 }
 /** A01 · La tabla de conceptos de una empresa: la suya si la tiene; si no, la de QBO. */
 export const tablaDeEmpresa = (companyId: string | null | undefined): TablaConceptos => (companyId === EMPRESA_AUTONOMA ? TABLA_AUTONOMA : TABLA_QBO)
