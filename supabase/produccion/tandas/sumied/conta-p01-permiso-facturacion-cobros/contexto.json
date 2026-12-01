@@ -2,7 +2,7 @@
  "_que": "P01f · El permiso «Facturación y cobros» · contexto medido en producción en SOLO LECTURA (la consulta de analizar.mjs sql-contexto con el CAMINO_TABLAS/CAMINO_FUNCIONES del workflow) el 01/12. Existen las 42 tablas de la lista y las cuatro funciones que cambia la 0710; ninguna en el camino del pedido según la consulta (aunque current_user_account_ids la usan más de 500 políticas: por eso va con autorizo); ninguna de las tres en el historial. conta_permiso_recurso no existe (la crea la 0700). La 0720 (alter role authenticator) no la ve el analizador.",
  "medido": "2026-12-01T07:20Z",
  "tanda": {
-  "supabase/migrations/20261201T0700_p01f_permiso_facturacion_anade.sql": "5c06a404eaf01e5cca41473859931b9f",
+  "supabase/migrations/20261201T0700_p01f_permiso_facturacion_anade.sql": "ca3dc00b882b399f74c6905956a9bba1",
   "supabase/migrations/20261201T0710_p01f_permiso_facturacion_cierra.sql": "6ef22f3eed226811482f8da7185b087c",
   "supabase/migrations/20261201T0720_p01f_puerta_de_la_api.sql": "19efd797900458641970c09cc625a4fd"
  },

@@ -228,44 +228,129 @@ grant execute on function public.conta_antes_de_cada_peticion() to anon, authent
 -- funciones, una vez por consulta: «(select …)»). Las demás políticas no cambian
 -- para nadie (con el permiso, la 0710 les dice que no). user_profiles no lleva:
 -- su propia fila ya la lee con user_profiles_read (user_id = auth.uid()).
-create policy p01f_lee on public.accounts for select to authenticated using ((select public.current_user_es_facturacion()) and id = (select public._cuenta_activa()));
-create policy p01f_lee on public.feature_flags for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.account_gestoria_config for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.company for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.party for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.party_role for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.customer_fiscal for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.customer_invoice for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.customer_invoice_line for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.customer_invoice_event for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.customer_invoice_payment for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_cobro_cliente for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_factura_correccion for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_factura_pendiente for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_factura_revision for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_factura_suplido for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_factura_visto_bueno for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_factura_sumied_emitida for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_factura_sumied_mes for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_factura_envio for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_gc_cliente for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_gc_cobro for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_gc_enlace for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_gc_mandato for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_gc_suscripcion for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_gc_copia_fila for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_gestoria_cliente for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_gestoria_ficha for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_linea for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_paquete for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_recibo for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_servicio for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_servicio_nivel for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_cegid_factura for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_cegid_incidencia for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_cegid_concepto_elegido for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_qbo_relacion_guardada for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.conta_erp10_salida_empresa for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.payment_method for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.tax_rate for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
-create policy p01f_lee on public.withholding_rate for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+-- Se puede pasar dos veces (staging la aplica de verdad desde la rama y main otra vez al fusionar).
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'accounts' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.accounts for select to authenticated using ((select public.current_user_es_facturacion()) and id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'feature_flags' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.feature_flags for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'account_gestoria_config' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.account_gestoria_config for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'company' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.company for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'party' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.party for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'party_role' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.party_role for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'customer_fiscal' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.customer_fiscal for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'customer_invoice' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.customer_invoice for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'customer_invoice_line' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.customer_invoice_line for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'customer_invoice_event' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.customer_invoice_event for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'customer_invoice_payment' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.customer_invoice_payment for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_cobro_cliente' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_cobro_cliente for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_factura_correccion' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_factura_correccion for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_factura_pendiente' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_factura_pendiente for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_factura_revision' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_factura_revision for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_factura_suplido' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_factura_suplido for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_factura_visto_bueno' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_factura_visto_bueno for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_factura_sumied_emitida' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_factura_sumied_emitida for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_factura_sumied_mes' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_factura_sumied_mes for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_factura_envio' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_factura_envio for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_gc_cliente' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_gc_cliente for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_gc_cobro' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_gc_cobro for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_gc_enlace' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_gc_enlace for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_gc_mandato' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_gc_mandato for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_gc_suscripcion' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_gc_suscripcion for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_gc_copia_fila' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_gc_copia_fila for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_gestoria_cliente' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_gestoria_cliente for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_gestoria_ficha' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_gestoria_ficha for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_linea' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_linea for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_paquete' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_paquete for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_recibo' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_recibo for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_servicio' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_servicio for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_servicio_nivel' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_servicio_nivel for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_cegid_factura' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_cegid_factura for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_cegid_incidencia' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_cegid_incidencia for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_cegid_concepto_elegido' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_cegid_concepto_elegido for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_qbo_relacion_guardada' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_qbo_relacion_guardada for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'conta_erp10_salida_empresa' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.conta_erp10_salida_empresa for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'payment_method' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.payment_method for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'tax_rate' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.tax_rate for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'withholding_rate' and policyname = 'p01f_lee') then
+    create policy p01f_lee on public.withholding_rate for select to authenticated using ((select public.current_user_es_facturacion()) and account_id = (select public._cuenta_activa()));
+  end if;
+end $$;
