@@ -7481,6 +7481,19 @@ $$;
 
 
 --
+-- Name: _conta_es_automatico(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_es_automatico(p_quien text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select coalesce(btrim(p_quien), '') = ''
+      or lower(btrim(p_quien)) ~ '^(gocardless|bitrix|bitrix24|cron|sistema|sumied|autom[aá]tico|sincronizaci[oó]n)\y'
+      or btrim(p_quien) ~ '^[A-Z]{1,3}[0-9]+[a-z0-9]* · '
+$$;
+
+
+--
 -- Name: _conta_es_provincia(text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7633,7 +7646,7 @@ begin
     union all
     select c.updated_by_name, c.updated_at, 'unir su GoCardless a la ficha' from public.conta_cobro_cliente c
      where c.company_id = p_company and c.codigo_cliente = p_cliente and c.gc_casado_por = 'persona' and c.updated_at >= v_desde
-  ) x order by x.at desc limit 1;
+  ) x where not public._conta_es_automatico(x.quien) order by x.at desc limit 1;
 
   for l in
     select i.gc_cobro_id clave, i.total, i.mandada_at, i.corregida_at, i.parte, i.origen_clave, i.mandada_por,
@@ -7643,7 +7656,13 @@ begin
              order by c.at desc limit 1) cambio
       from public.conta_cegid_incidencia i
      where i.company_id = p_company and i.mes = p_mes and i.serie = p_serie and i.cliente = p_cliente and i.estado in ('mandando', 'mandada', 'facturada')
-     order by i.mandada_at, i.gc_cobro_id
+    union all
+    -- R23u · En la serie 3, también las cuotas de Contasimple cobradas por GoCardless (no van a Cegid: las factura Sumied).
+    -- Ninguna viene de una decisión propia: cuenta la de su ficha (punto 4), como las demás.
+    select k.gc_id, k.cent / 100.0, k.fecha::timestamptz, null::timestamptz, null::text, null::text, null::text, null::public.conta_qbo_cambio_cliente
+      from public._conta_qbo_contasimple_cobros(p_company, p_mes) k
+     where p_serie = '3' and k.porque is null and k.cliente = p_cliente
+     order by 3, 1
   loop
     v_lineas := v_lineas + 1;
     v_total := v_total + l.total;
@@ -7654,11 +7673,12 @@ begin
     v_q := null; v_at := null; v_dq := null;
     -- 1 · De una decisión del banco o de la tarjeta.
     if l.parte = 'decision' and l.origen_clave is not null then
-      select b.quien, b.at into v_q, v_at from public.conta_banco_decision b where b.company_id = p_company and b.clave = l.origen_clave order by b.at desc limit 1;
+      select b.quien, b.at into v_q, v_at from public.conta_banco_decision b where b.company_id = p_company and b.clave = l.origen_clave
+         and not public._conta_es_automatico(b.quien) order by b.at desc limit 1;
       if v_at is not null then v_dq := case when l.origen_clave like 'tpv:%' then 'un cobro con tarjeta' else 'un cobro del banco' end; end if;
     end if;
     -- 2 · Llegó (o cambió) con «Cambiar el cliente» o «Repartir un cobro».
-    if v_dq is null and (l.cambio).id is not null then
+    if v_dq is null and (l.cambio).id is not null and not public._conta_es_automatico((l.cambio).quien) then
       v_q := (l.cambio).quien; v_at := (l.cambio).at;
       v_dq := case when (l.cambio).tipo = 'repartir' then format('repartir un cobro entre los clientes %s y %s', (l.cambio).de, (l.cambio).a)
                    else format('pasar la factura del cliente %s al %s', (l.cambio).de, (l.cambio).a) end;
@@ -7669,12 +7689,14 @@ begin
         into v_q, v_at, v_dq
         from public.conta_factura_correccion x
        where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.clave = l.clave and x.deshecho_at is null
+         and not public._conta_es_automatico(x.quien)
        order by x.at desc limit 1;
     end if;
     if v_dq is null then
       select x.quien, x.at, 'marcar un suplido' into v_q, v_at, v_dq
         from public.conta_factura_suplido x
        where x.company_id = p_company and x.mes = v_mes and x.serie = p_serie and x.cliente = p_cliente and x.clave = l.clave and x.deshecho_at is null
+         and not public._conta_es_automatico(x.quien)
        order by x.at desc limit 1;
     end if;
     if v_dq is null and f.at is not null then v_q := f.quien; v_at := f.at; v_dq := f.que; end if;
@@ -7707,6 +7729,8 @@ begin
         from public.conta_qbo_cambio_cliente c
        where c.company_id = p_company and c.mes = p_mes and c.serie = p_serie and c.de = p_cliente and c.at > r.at
     loop
+      -- R23u · Lo que cambió un proceso automático no es una decisión de nadie.
+      continue when public._conta_es_automatico(d.quien);
       v_cambio_factura := true;
       if d.que like 'pasar cobros%' or d.que like 'repartir%' then v_quitada := true; end if;
       v_que := array_append(v_que, d.que);
@@ -7729,7 +7753,7 @@ end $_$;
 -- Name: FUNCTION _conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente integer); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public._conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente integer) IS 'R23r · Si el cambio de una factura de «Revisar las facturas» viene de decisiones de personas (banco o tarjeta, cambiar el cliente, repartir, corregir, suplidos). Solo lee.';
+COMMENT ON FUNCTION public._conta_factura_decidida(p_company uuid, p_mes text, p_serie text, p_cliente integer) IS 'R23r · Si el cambio de una factura de «Revisar las facturas» viene de decisiones de personas (banco o tarjeta, cambiar el cliente, repartir, corregir, suplidos). R23u: en la serie 3, también las cuotas de Contasimple de GoCardless. Solo lee.';
 
 
 --
@@ -7884,6 +7908,17 @@ begin
                 and x.cliente in (select c.codigo_cliente from public.conta_cobro_cliente c where c.company_id = new.company_id and c.codigo_cliente is not null
                                    and (c.party_id = case when TG_TABLE_NAME = 'conta_cliente_union' then (to_jsonb(new)->>'kept_party_id')::uuid else (to_jsonb(new)->>'party_id')::uuid end
                                         or c.codigo_cliente = (to_jsonb(new)->>case when TG_TABLE_NAME = 'conta_cegid_atado' then 'codigo' else 'codigo_cliente' end)::int))) i;
+    -- R23u · Y la factura de Contasimple (serie 3) de ese cliente, en los mismos meses, si no tiene líneas mandadas (las de
+    -- GoCardless no van a Cegid): solo los códigos de la ficha con alguna cuota de Contasimple por facturar en el mes.
+    perform public._conta_factura_revisar_por_decision(new.company_id, m.mes, '3', k.codigo)
+       from (select distinct c.codigo_cliente codigo from public.conta_cobro_cliente c
+              where c.company_id = new.company_id and c.codigo_cliente is not null
+                and (c.party_id = case when TG_TABLE_NAME = 'conta_cliente_union' then (to_jsonb(new)->>'kept_party_id')::uuid else (to_jsonb(new)->>'party_id')::uuid end
+                     or c.codigo_cliente = (to_jsonb(new)->>case when TG_TABLE_NAME = 'conta_cegid_atado' then 'codigo' else 'codigo_cliente' end)::int)) k,
+            (select to_char((now() at time zone 'Europe/Madrid') - (g || ' month')::interval, 'YYYY-MM') mes from generate_series(0, 1) g) m
+      where not exists (select 1 from public.conta_cegid_incidencia x where x.company_id = new.company_id and x.mes = m.mes and x.serie = '3' and x.cliente = k.codigo
+                          and x.estado in ('mandando', 'mandada', 'facturada'))
+        and k.codigo in (select x.cliente from public._conta_qbo_contasimple_cobros(new.company_id, m.mes) x where x.porque is null);
   elsif TG_TABLE_NAME = 'conta_qbo_cambio_cliente' then
     perform public._conta_factura_revisar_por_decision(new.company_id, new.mes, new.serie, new.a);
     perform public._conta_factura_revisar_por_decision(new.company_id, new.mes, new.serie, new.de);
@@ -66039,25 +66074,61 @@ begin
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   if p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
   v_serv := public._conta_qbo_mes_palabras(((p_mes || '-01')::date - interval '1 month')::date);
-  select coalesce(jsonb_agg(x order by x->>'orden'), '[]'::jsonb) into v_fact from (
+  with k (gc_id, fecha, cent, base_cent, cliente, nombre, porque, iban, via) as (
+  -- Las cuotas de Contasimple cobradas por GoCardless (no van a Cegid).
+  select c0.gc_id, c0.fecha, c0.cent, round(c0.cent / 1.21)::bigint, c0.cliente, c0.nombre, c0.porque, c0.iban, 'gc'
+    from public._conta_qbo_contasimple_cobros(p_company, p_mes) c0
+  union all
+  -- R23u · Y las líneas de la serie 3 mandadas a Cegid (un cobro del banco o con tarjeta que QBO dijo que es Contasimple, o una
+  -- cuota mandada antes de facturar con Sumied): vivas, sin factura y sin «No se factura». Su base es la mandada.
+  select i.gc_cobro_id,
+         coalesce(g.fecha, b.fecha, (select (t.pagado_en at time zone 'Europe/Madrid')::date from public.conta_banco_cobro_tarjeta t
+                                     where t.company_id = i.company_id and public._conta_qbo_clave_tpv(t.pagado_en, t.importe) = regexp_replace(i.gc_cobro_id, ':l\d+$', '') limit 1),
+                  (i.mandada_at at time zone 'Europe/Madrid')::date),
+         round(i.total * 100)::bigint, round(i.base * 100)::bigint, i.cliente,
+         coalesce((select coalesce(nullif(btrim(f.legal_name), ''), p.name) from public.conta_cobro_cliente c join public.party p on p.id = c.party_id
+                    left join public.customer_fiscal f on f.party_id = p.id where c.company_id = i.company_id and c.codigo_cliente = i.cliente limit 1), 'Cliente ' || i.cliente),
+         case when i.base is null then 'Sumied no tiene guardada la base de su línea.'
+              when round(i.total * 100) - round(i.base * 100) <> round(round(i.base * 100) * 0.21) then 'Su base y su total no dan el IVA del 21 % redondeado en la línea.' end,
+         null, case when i.gc_cobro_id like 'tpv:%' then 'tarjeta' when i.gc_cobro_id like 'mov:%' then 'banco' else 'gc' end
+    from public.conta_cegid_incidencia i
+    left join public.conta_gc_cobro g on g.company_id = i.company_id and g.gc_id = i.gc_cobro_id
+    left join public.conta_banco_cobro b on b.company_id = i.company_id and i.gc_cobro_id like 'mov:%' and b.movement_id::text = i.movement_id::text
+   where i.company_id = p_company and i.mes = p_mes and i.serie = '3' and i.estado in ('mandando', 'mandada') and i.numero_factura is null
+     and not exists (select 1 from public.conta_gc_cobro_factura gf where gf.company_id = i.company_id and gf.gc_id = i.gc_cobro_id)
+     and not exists (select 1 from public.conta_factura_correccion c where c.company_id = i.company_id and c.mes = (p_mes || '-01')::date and c.serie = '3'
+                       and c.cliente = i.cliente and c.clave = i.gc_cobro_id and c.tipo = 'no_se_factura' and c.deshecho_at is null)
+  )
+  select (select coalesce(jsonb_agg(x order by x->>'orden'), '[]'::jsonb) from (
     select jsonb_build_object('orden', lpad(k.cliente::text, 9, '0'), 'cliente', k.cliente, 'nombre', min(k.nombre),
       'cobros', jsonb_agg(k.gc_id order by k.fecha, k.gc_id),
-      'lineas', jsonb_agg(jsonb_build_object('concepto', 'Contasimple · ' || v_serv, 'base_cent', round(k.cent / 1.21)::bigint,
-                                             'iva_cent', k.cent - round(k.cent / 1.21)::bigint) order by k.fecha, k.gc_id),
+      'lineas', jsonb_agg(jsonb_build_object('concepto', 'Contasimple · ' || v_serv, 'base_cent', k.base_cent, 'iva_cent', k.cent - k.base_cent) order by k.fecha, k.gc_id),
       'suplidos', '[]'::jsonb,
       'total_cent', sum(k.cent),
-      -- Lo que pinta su PDF: una fila por cobro, la domiciliación con su cuenta oculta y pagada el día del último cobro.
+      -- Lo que pinta su PDF: una fila por cobro; la forma de pago, la de sus cobros (la domiciliación con su cuenta oculta, la
+      -- transferencia o la tarjeta; «Varias formas» si son distintas), pagada el día del último cobro.
       'pdf', jsonb_build_object(
         'filas', jsonb_agg(jsonb_build_object('tipo', 'linea', 'nombre', 'Contasimple', 'mes', v_serv, 'explicacion', null, 'cantidad', 1,
-                                              'precioCent', round(k.cent / 1.21)::bigint, 'importeCent', round(k.cent / 1.21)::bigint) order by k.fecha, k.gc_id),
-        'pago', jsonb_build_object('forma', 'Domiciliación bancaria SEPA', 'detalle', case when count(distinct k.iban) = 1 then min(k.iban) end),
+                                              'precioCent', k.base_cent, 'importeCent', k.base_cent) order by k.fecha, k.gc_id),
+        'pago', case when count(distinct k.via) > 1 then jsonb_build_object('forma', 'Varias formas', 'detalle', null)
+                     when min(k.via) = 'banco' then jsonb_build_object('forma', 'Transferencia bancaria', 'detalle', null)
+                     when min(k.via) = 'tarjeta' then jsonb_build_object('forma', 'Tarjeta', 'detalle', null)
+                     else jsonb_build_object('forma', 'Domiciliación bancaria SEPA', 'detalle', case when count(distinct k.iban) = 1 then min(k.iban) end) end,
         'pagado', jsonb_build_object('fecha', max(k.fecha), 'cent', sum(k.cent)))) x
-      from public._conta_qbo_contasimple_cobros(p_company, p_mes) k where k.porque is null group by k.cliente) t;
-  select coalesce(jsonb_agg(jsonb_build_object('gc_id', k.gc_id, 'nombre', k.nombre, 'total_cent', k.cent, 'porque', k.porque) order by k.nombre), '[]'::jsonb)
-    into v_fuera from public._conta_qbo_contasimple_cobros(p_company, p_mes) k where k.porque is not null;
+      from k where k.porque is null group by k.cliente) t),
+         (select coalesce(jsonb_agg(jsonb_build_object('gc_id', k.gc_id, 'nombre', k.nombre, 'total_cent', k.cent, 'porque', k.porque) order by k.nombre), '[]'::jsonb)
+    from k where k.porque is not null)
+    into v_fact, v_fuera;
   return jsonb_build_object('facturas', (select coalesce(jsonb_agg(f - 'orden'), '[]'::jsonb) from jsonb_array_elements(v_fact) f), 'fuera', v_fuera,
     'n', jsonb_array_length(v_fact), 'cent', (select coalesce(sum((f->>'total_cent')::bigint), 0) from jsonb_array_elements(v_fact) f), 'mes_servicio', v_serv);
 end $_$;
+
+
+--
+-- Name: FUNCTION conta_qbo_contasimple_del_mes(p_company uuid, p_mes text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_qbo_contasimple_del_mes(p_company uuid, p_mes text) IS 'R23g · R23u · Las facturas de la serie 3 (Contasimple) del mes, una por cliente: las cuotas de GoCardless y las líneas de la serie 3 mandadas a Cegid (un cobro del banco o con tarjeta), con lo que pinta su PDF; y lo que no se puede facturar, con su porqué. Solo lee.';
 
 
 --
@@ -66595,7 +66666,7 @@ declare
   v_facturas jsonb; v_total_f bigint; v_motivo text; v_prop text; v_rec record; v_todos boolean; v_n_rec int; v_x jsonb;
   v_cli int; v_nombre text; v_mesant date;
   v_claves text[]; v_supl bigint; v_t_supl bigint := 0; v_cta text; v_pagos jsonb := '[]'::jsonb; v_acuenta jsonb;
-  v_sim record; v_desde date;
+  v_sim record; v_desde date; v_cs record;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
@@ -66754,6 +66825,22 @@ begin
       v_nueva := v_imp - v_exist - v_fue - v_supl;
     end if;
 
+    -- R23u · Una cuota de Contasimple cobrada por GoCardless: no va a Cegid, la factura Sumied en la serie 3 (una por cliente,
+    -- conta_qbo_contasimple_del_mes). Con su número si ya está emitida (conta_gc_cobro_factura).
+    if v_r.tipo = 'gc' and v_imp - v_nueva - v_exist - v_fue - v_supl > 0 then
+      v_num := (select ci.number_text from public.conta_gc_cobro_factura gf join public.customer_invoice ci on ci.id = gf.invoice_id
+                 where gf.company_id = p_company and gf.gc_id = v_r.clave and ci.series_code = '3' limit 1);
+      select k.cliente into v_cs from public._conta_qbo_contasimple_cobros(p_company, v_m) k where k.gc_id = v_r.clave and k.porque is null;
+      if v_num is not null or v_cs.cliente is not null then
+        v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'nueva', 'cent', v_imp - v_nueva - v_exist - v_fue - v_supl, 'factura', v_num,
+          'cliente', coalesce(v_cs.cliente, v_cli), 'serie', '3', 'contasimple', true,
+          'porque', case when v_num is not null then 'En su factura de Sumied (Contasimple).' else 'En su factura de Contasimple del mes (serie 3), por emitir.' end));
+        v_nueva := v_imp - v_exist - v_fue - v_supl;
+        v_cli := coalesce(v_cs.cliente, v_cli);
+      end if;
+      v_cs := null;
+    end if;
+
     -- 2 · Lo que paga una factura que ya existía.
     -- R23l · Con lo que paga de cada factura (conta_banco_decision_parte): una parte por factura, con lo suyo; lo que
     -- quede (de una decisión de facturar, su línea nueva) ya está contado en 1.
@@ -66882,15 +66969,21 @@ begin
            jsonb_build_object('fecha', s.fecha, 'via', s.via, 'cent', s.cent) cobro, s.nota
       from public._conta_qbo_simplificadas(p_company, p_mes) s
   ), por_emitir as (
-    select null::text numero, null::date fecha, i.cliente, sum(round(i.total * 100))::bigint total_cent, 'sumied'::text origen, 'por_emitir'::text estado, i.serie,
+    -- R23u · Con las de Contasimple (serie 3) de GoCardless, sumadas a la línea de la serie 3 del mismo cliente si la hay.
+    select null::text numero, null::date fecha, x.cliente, sum(x.cent)::bigint total_cent, 'sumied'::text origen, 'por_emitir'::text estado, x.serie,
            false simplificada, null::jsonb cobro, null::text nota
+      from (select i.cliente, round(i.total * 100)::bigint cent, i.serie
       from public.conta_cegid_incidencia i
      where i.company_id = p_company and i.mes = v_m and i.estado in ('mandando', 'mandada') and i.numero_factura is null
        and not exists (select 1 from public.conta_gc_cobro_factura gf where gf.company_id = i.company_id and gf.gc_id = i.gc_cobro_id)
        and not exists (select 1 from public.conta_factura_sumied_emitida e where e.company_id = i.company_id and e.mes = v_m and e.serie = i.serie and e.cliente = i.cliente)
        and not exists (select 1 from public.conta_factura_correccion c where c.company_id = i.company_id and c.mes = p_mes and c.serie = i.serie and c.cliente = i.cliente
                          and c.clave = i.gc_cobro_id and c.tipo = 'no_se_factura' and c.deshecho_at is null)
-     group by i.serie, i.cliente
+            union all
+            select k.cliente, k.cent, '3' from public._conta_qbo_contasimple_cobros(p_company, v_m) k
+             where k.porque is null
+               and not exists (select 1 from public.conta_factura_sumied_emitida e where e.company_id = p_company and e.mes = v_m and e.serie = '3' and e.cliente = k.cliente)) x
+     group by x.serie, x.cliente
   ), cegid as (
     select f.ejercicio || '/' || f.serie || '/' || f.codigo numero, to_date(f.fecha_cegid::text, 'YYYYMMDD') fecha, f.cliente, round(coalesce(f.total, 0) * 100)::bigint total_cent,
            'cegid'::text origen, 'emitida'::text estado, f.serie, false simplificada, null::jsonb cobro, null::text nota
@@ -66951,7 +67044,7 @@ end $$;
 -- Name: FUNCTION conta_qbo_relacion_del_mes(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. R23m: un suplido recibido (decisión o «No se factura») no es factura ni pago de factura: va a la 555 de su titular y cuadra al céntimo. R23n: un cobro en una factura simplificada (serie S) va en una factura nueva del mes; la lista de facturas lleva cada simplificada con su cobro y su nota interna. Solo lee.';
+COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. R23m: un suplido recibido (decisión o «No se factura») no es factura ni pago de factura: va a la 555 de su titular y cuadra al céntimo. R23n: un cobro en una factura simplificada (serie S) va en una factura nueva del mes; la lista de facturas lleva cada simplificada con su cobro y su nota interna. R23u: una cuota de Contasimple de GoCardless va en su factura de la serie 3. Solo lee.';
 
 
 --
@@ -131155,6 +131248,26 @@ COMMENT ON COLUMN public.conta_factura_revision.decision_at IS 'R23r · Cuándo 
 
 
 --
+-- Name: conta_factura_revision_r23u; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_factura_revision_r23u (
+    id uuid NOT NULL,
+    sustituido_por text,
+    sustituido_por_id uuid,
+    sustituido_at timestamp with time zone,
+    nueva boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_factura_revision_r23u; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_factura_revision_r23u IS 'R23u · 0612 · Lo que la 0612 cambió en conta_factura_revision (cómo estaba cada fila antes y las filas que escribió), para su vuelta atrás exacta. Solo la usan la 0612 y su vuelta atrás.';
+
+
+--
 -- Name: conta_factura_sumied_emitida; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -149541,6 +149654,14 @@ ALTER TABLE ONLY public.conta_factura_pendiente
 
 ALTER TABLE ONLY public.conta_factura_revision
     ADD CONSTRAINT conta_factura_revision_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_factura_revision_r23u conta_factura_revision_r23u_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_revision_r23u
+    ADD CONSTRAINT conta_factura_revision_r23u_pkey PRIMARY KEY (id);
 
 
 --
@@ -180650,6 +180771,12 @@ CREATE POLICY conta_factura_revision_leer ON public.conta_factura_revision FOR S
 
 
 --
+-- Name: conta_factura_revision_r23u; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_factura_revision_r23u ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: conta_factura_sumied_emitida; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -190437,6 +190564,14 @@ GRANT ALL ON FUNCTION public._conta_erp10_factura_frenada(p_company uuid, p_entr
 
 REVOKE ALL ON FUNCTION public._conta_es_admin_plataforma() FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_es_admin_plataforma() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_es_automatico(p_quien text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_es_automatico(p_quien text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_es_automatico(p_quien text) TO service_role;
 
 
 --
@@ -213227,6 +213362,13 @@ GRANT ALL ON TABLE public.conta_factura_pendiente TO service_role;
 
 GRANT ALL ON TABLE public.conta_factura_revision TO authenticated;
 GRANT ALL ON TABLE public.conta_factura_revision TO service_role;
+
+
+--
+-- Name: TABLE conta_factura_revision_r23u; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_factura_revision_r23u TO service_role;
 
 
 --
