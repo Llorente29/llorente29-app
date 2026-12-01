@@ -37,6 +37,9 @@ declare
   v_e constant uuid := 'dc43e21d-2992-4eb3-a378-c867f86d6644';
   v_n int; v_dec int;
 begin
+  if not exists (select 1 from public.company where id = v_e) then
+    raise notice 'A04 · 2250: la empresa de la autónoma no está en esta base (staging): no hace nada.'; return;
+  end if;
   -- 1 · Los códigos por NIF.
   with k as (
     select codigo, upper(regexp_replace(coalesce(nif, ''), '[^A-Za-z0-9]', '', 'g')) nif from public.conta_cegid_cliente where company_id = v_e
@@ -109,6 +112,9 @@ declare
   v_quien constant text := 'Julio (01/12, A04)';
   v_cuenta uuid; v_r record; v_nif_ficha text; v_nif_cegid text; v_nombre text; v_otra text; v_cod_antes int; v_n int := 0;
 begin
+  if not exists (select 1 from public.company where id = v_e) then
+    raise notice 'A04 · 2250: la empresa de la autónoma no está en esta base (staging): no hace nada.'; return;
+  end if;
   select account_id into v_cuenta from public.company where id = v_e;
   for v_r in
     select * from (values
