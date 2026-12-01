@@ -1,0 +1,10 @@
+# R23i · «Enviar las facturas» emitidas a los clientes, con el PDF guardado al emitir. Va APAGADO: aplicar no enciende nada
+# (el interruptor «Envío de facturas a clientes» nace apagado en cada empresa). Rama conta/r23i-enviar-facturas. Se ensaya
+# y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2000  conta_envio_facturas_ajuste, conta_factura_envio y conta_envio_gmail (R23s, el Gmail de la empresa) (nuevas,
+#         vacías) y sus funciones (nuevas). El permiso de Google de cada empresa, en el Vault, solo al conectar.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23i-enviar-facturas.sql
+supabase/migrations/20261130T2000_r23i_enviar_facturas.sql

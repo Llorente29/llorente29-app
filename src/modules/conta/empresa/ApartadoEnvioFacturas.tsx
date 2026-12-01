@@ -1,0 +1,134 @@
+// src/modules/conta/empresa/ApartadoEnvioFacturas.tsx
+//
+// R23i · «Envío de facturas a clientes» en Ajustes › Ejercicio, debajo de «Facturar con Sumied». Solo en una empresa del
+// sector Gestoría. Dos cosas:
+//   · el interruptor, APAGADO al nacer: con él apagado no se puede enviar ninguna factura (lo comprueba la base, no solo
+//     esta pantalla). Lo enciende un administrador;
+//   · el texto del correo: asunto y cuerpo con {cliente}, {numero}, {mes} y {empresa}. Vacío, el borrador de Sumied (lo
+//     aprueban Julio y QBO). Con la vista previa al lado, con una factura inventada. Y, si hace falta, el remitente propio
+//     (solo sale si su dominio está verificado en el servicio de correo) y a dónde van las respuestas.
+// R23s · Y POR DÓNDE SALEN: el Gmail de la empresa («Conectar con Google», EnvioPorGmail) o, la otra opción, el servicio
+// de correo de Sumied (para empresas sin Google o con su dominio verificado). La empresa elige una; al nacer, Gmail.
+// Encender, apagar o guardar confirma o falla en pantalla (regla 8).
+
+import { useEffect, useState } from 'react'
+import { Resultado, TarjetaApartado } from '@/modules/conta/empresa/campos'
+import { TarjetaCargando } from '@/modules/conta/ui/piezas'
+import { fechaLarga } from '@/modules/conta/lib/formato'
+import type { Quien } from '@/modules/conta/empresa/apartados'
+import { useGestoria } from '@/modules/conta/marco/nuevo/contexto'
+import { cambiarViaEnvio, encenderEnvio, guardarTextoEnvio, leerAjusteEnvio, type AjusteEnvio } from '@/modules/conta/services/enviarFacturasService'
+import { EnvioPorGmail } from '@/modules/conta/empresa/EnvioPorGmail'
+import { ASUNTO_BORRADOR, CUERPO_BORRADOR, correoFacturaQbo, marcaQueNoVale } from '../../../../supabase/functions/_shared/facturaQboCorreo'
+
+const EJEMPLO = { cliente: 'Cliente de Ejemplo, S.L.', numero: '2026/1/2750', mes: '2026-11', empresa: 'Tu empresa' }
+
+export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; movil: boolean; nombre: string | null }) {
+  const gestoria = useGestoria()
+  const [a, setA] = useState<AjusteEnvio | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [vuelta, setVuelta] = useState(0)
+  const [asunto, setAsunto] = useState('')
+  const [cuerpo, setCuerpo] = useState('')
+  const [remitente, setRemitente] = useState('')
+  const [responder, setResponder] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!gestoria) return
+    let vivo = true
+    leerAjusteEnvio(quien.companyId).then((x) => {
+      if (!vivo) return
+      setA(x); setError(null)
+      setAsunto(x.asunto ?? ASUNTO_BORRADOR); setCuerpo(x.cuerpo ?? CUERPO_BORRADOR); setRemitente(x.remitente ?? ''); setResponder(x.responderA ?? '')
+    }, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
+    return () => { vivo = false }
+  }, [quien.companyId, vuelta, gestoria])
+
+  if (!gestoria) return null
+  if (!a && !error) return <TarjetaCargando />
+
+  async function cambiar(on: boolean) {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try { setHecho((await encenderEnvio(quien.companyId, on, nombre)).frase); setVuelta((v) => v + 1) }
+    catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false) }
+  }
+  async function via(v: 'gmail' | 'resend') {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try { setHecho((await cambiarViaEnvio(quien.companyId, v, nombre)).frase); setVuelta((x) => x + 1) }
+    catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false) }
+  }
+  async function guardar() {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try {
+      // El borrador tal cual se guarda vacío: así, si Sumied lo mejora, la empresa lo recibe.
+      const r = await guardarTextoEnvio(quien.companyId, {
+        asunto: asunto.trim() === ASUNTO_BORRADOR ? '' : asunto, cuerpo: cuerpo.trim() === CUERPO_BORRADOR ? '' : cuerpo, remitente, responderA: responder,
+      }, nombre)
+      setHecho(r.frase); setVuelta((v) => v + 1)
+    } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false) }
+  }
+
+  const on = a?.encendido === true
+  const mala = marcaQueNoVale(asunto) ?? marcaQueNoVale(cuerpo)
+  const previa = correoFacturaQbo({ asunto, cuerpo }, EJEMPLO)
+  return (
+    <TarjetaApartado titulo="Envío de facturas a clientes" movil={movil} etiqueta="Envío de facturas">
+      <section aria-label="Envío de facturas" data-prueba="envio-facturas-ajuste">
+        <p className="cx-ayuda" style={{ margin: 0 }} data-prueba="envio-facturas-estado">
+          {on
+            ? <>Encendido{a?.encendidoAt ? ` desde el ${fechaLarga(a.encendidoAt.slice(0, 10))}` : ''}{a?.encendidoPor ? ` (${a.encendidoPor})` : ''}: desde «Facturar el mes › Enviar las facturas» se envía cada factura emitida a su cliente.</>
+            : <>Apagado: no se puede enviar ninguna factura a los clientes. Al encenderlo, se envían desde «Facturar el mes › Enviar las facturas», siempre con una confirmación antes.</>}
+        </p>
+        <div style={{ marginTop: 10 }}>
+          {on
+            ? <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => { void cambiar(false) }}>Apagar el envío</button>
+            : <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void cambiar(true) }}>Encender el envío</button>}
+        </div>
+
+        <h3 style={{ margin: '18px 0 8px', fontSize: 16 }}>Por dónde salen</h3>
+        {a && a.via === 'gmail' && <EnvioPorGmail companyId={quien.companyId} a={a} quien={nombre} alCambiar={() => setVuelta((v) => v + 1)} />}
+        {a && a.via === 'resend' && (
+          <p className="cx-ayuda" style={{ margin: 0 }} data-prueba="envio-por-sumied">
+            Por el servicio de correo de Sumied: {a.remitente ? <>salen desde <strong>{a.remitente}</strong> (su dominio tiene que estar verificado)</> : <>salen desde facturas@sumied.com con el nombre de la empresa</>}.
+          </p>
+        )}
+        <p className="r23s-otra" data-prueba="envio-via">
+          {a?.via === 'resend'
+            ? <>¿La empresa tiene Gmail? <button type="button" className="r23i-enlace" disabled={ocupado} onClick={() => { void via('gmail') }}>Enviar desde el Gmail de la empresa</button></>
+            : <>¿Sin Google? <button type="button" className="r23i-enlace" disabled={ocupado} onClick={() => { void via('resend') }}>Enviar por el servicio de correo de Sumied</button></>}
+        </p>
+
+        <h3 style={{ margin: '18px 0 6px', fontSize: 16 }}>El correo que recibe el cliente</h3>
+        <p className="cx-ayuda" style={{ margin: '0 0 8px' }}>Puedes usar {'{cliente}'}, {'{numero}'}, {'{mes}'} y {'{empresa}'}: se cambian por los de cada factura.</p>
+        <div style={{ display: 'grid', gridTemplateColumns: movil ? '1fr' : '1fr 1fr', gap: 16 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="cx-campo"><label htmlFor="r23i-asunto">Asunto</label>
+              <input id="r23i-asunto" className="cx-input" type="text" value={asunto} maxLength={200} onChange={(e) => setAsunto(e.target.value)} disabled={ocupado} data-prueba="envio-asunto" /></div>
+            <div className="cx-campo"><label htmlFor="r23i-cuerpo">Texto</label>
+              <textarea id="r23i-cuerpo" className="cx-input" value={cuerpo} rows={9} maxLength={4000} onChange={(e) => setCuerpo(e.target.value)} disabled={ocupado} data-prueba="envio-cuerpo" /></div>
+            {a?.via === 'resend' && <div className="cx-campo"><label htmlFor="r23i-remitente">Remitente propio (vacío: sale de facturas@sumied.com con el nombre de la empresa)</label>
+              <input id="r23i-remitente" className="cx-input" type="email" value={remitente} onChange={(e) => setRemitente(e.target.value)} disabled={ocupado} placeholder="facturas@tudominio.es" /></div>}
+            <div className="cx-campo"><label htmlFor="r23i-responder">{a?.via === 'resend' ? 'Las respuestas van a (vacío: el correo de la empresa)' : 'Las respuestas van a (vacío: la misma dirección desde la que salen)'}</label>
+              <input id="r23i-responder" className="cx-input" type="email" value={responder} onChange={(e) => setResponder(e.target.value)} disabled={ocupado} /></div>
+            {mala !== null && <p className="cx-ayuda cxt-ambar" role="note">«{'{'}{mala}{'}'}» no se puede rellenar: usa {'{cliente}'}, {'{numero}'}, {'{mes}'} o {'{empresa}'}.</p>}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="cx-boton" disabled={ocupado || mala !== null} onClick={() => { void guardar() }}>Guardar el texto</button>
+              <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => { setAsunto(ASUNTO_BORRADOR); setCuerpo(CUERPO_BORRADOR) }}>Volver al texto de Sumied</button>
+            </div>
+          </div>
+          <div aria-label="Vista previa del correo" data-prueba="envio-previa-ajuste" style={{ border: '1px solid var(--s-borde-decorativo, #E6EAF0)', borderRadius: 10, padding: 14 }}>
+            <p className="cx-ayuda" style={{ margin: '0 0 6px' }}>Así se verá, con una factura de ejemplo:</p>
+            <p style={{ margin: '0 0 8px', fontWeight: 600 }}>{previa.asunto}</p>
+            <pre style={{ whiteSpace: 'pre-wrap', font: 'inherit', margin: 0 }}>{previa.texto}</pre>
+            <p className="cx-ayuda" style={{ margin: '8px 0 0' }}>Adjunto: la factura en PDF, la misma que se emitió.</p>
+          </div>
+        </div>
+        {error && <p className="cx-ayuda cxt-ambar" role="note">No he podido leer el envío de facturas: {error}</p>}
+        <Resultado hecho={hecho} fallo={fallo} />
+      </section>
+    </TarjetaApartado>
+  )
+}

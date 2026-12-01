@@ -39,6 +39,7 @@ import { datosDeLaRevision } from '../r22/deLaPagina'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 import { EmitirQbo } from '../r23/EmitirQbo'
 import { RelacionDelMes } from '../r23/RelacionDelMes'
+import { EnviarFacturas } from '../r23i/EnviarFacturas'
 import { ResumenDelMes } from '../r23n/ResumenDelMes'
 import { leerAvanceEmision, leerEmitidasQbo } from '@/modules/conta/services/emitirQboService'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
@@ -78,6 +79,8 @@ export function FacturarMesPage() {
   const [emitiendo, setEmitiendo] = useState<string | null>(null)
   // R23f · «Cobros y facturas del mes».
   const [viendoRelacion, setViendoRelacion] = useState<string | null>(null)
+  // R23i · «Enviar las facturas» emitidas a los clientes.
+  const [enviando, setEnviando] = useState<string | null>(null)
   const abierto = revisando ?? emitiendo
   const ns = useLeer(listo ? () => leerNumeracionSumied(empresa.id) : null, `${empresa?.id}:r23-numeracion:${emitiendo ? 'emitiendo' : 'no'}`)
   // R23o · «Facturar con Sumied» encendido y el mes es el de su fecha «desde» o posterior: los pasos 3 a 5 son los de
@@ -266,6 +269,8 @@ export function FacturarMesPage() {
   const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar() }
 
   // R23f · «Cobros y facturas del mes»: lo lee todo la base (conta_qbo_relacion_del_mes), no hace falta nada de lo de aquí.
+  // R23i · «Enviar las facturas»: lo lee todo la base (conta_envio_facturas_del_mes).
+  if (enviando === clave) return <EnviarFacturas empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} quien={userName ?? null} alVolver={() => setEnviando(null)} />
   if (viendoRelacion === clave) return <RelacionDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} alVolver={() => setViendoRelacion(null)} />
 
   // R22a · La revisión de las facturas del paso 4 (serie 1), con el modelo de Sumied. Solo lee: no manda nada a Cegid.
@@ -531,6 +536,7 @@ export function FacturarMesPage() {
       alVerFactura={(k) => { setRevisarDesde(k); setRevisando(clave); window.scrollTo({ top: 0 }) }}
       sumied={mesSumied ? { alEmitir: () => { setEmitiendo(clave); window.scrollTo({ top: 0 }) } } : null}
       relacion={mesSumied ? { alAbrir: () => { setViendoRelacion(clave); window.scrollTo({ top: 0 }) } } : null}
+      envio={mesSumied ? { alAbrir: () => { setEnviando(clave); window.scrollTo({ top: 0 }) } } : null}
       conSumied={mesSumied && em.datos ? { vistoBueno: fraseVistoBueno(), emitidas: em.datos.emitidas, sinPdf: em.datos.sinPdf,
         resumen: <ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} compacto /> } : null}
       alResolverPendiente={(k) => setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)} />
