@@ -58,6 +58,11 @@ export interface CasoEntrada {
   propuesta: string | null
   falta: string | null
   decidido: boolean
+  /**
+   * R23t · Un pago con tarjeta que el banco aún no ha abonado: todavía no es cobrado. No se decide nada hasta que entre
+   * («Esperando a que el banco abone este pago con tarjeta»), no tiene botones y no cuenta como algo por resolver.
+   */
+  esperando?: boolean
 }
 
 /** Lo dejado para después (conta_factura_pendiente), vivo: ni deshecho ni resuelto. */
@@ -72,9 +77,19 @@ export interface PendienteGuardado {
   motivo: string
   dejadoPor: string | null
   dejadoAt: string
+  /**
+   * R23t · Lo dejó una persona con «Dejar para después» (true), o lo guardó Sumied solo porque quedó fuera de lo que ya
+   * está en las facturas (false: nadie lo ha visto). Sin decir, a propósito.
+   */
+  aProposito?: boolean
 }
 
-export type EstadoCaso = 'por_resolver' | 'pendiente'
+/**
+ * R23t · Cómo está un caso: por resolver; nuevo (apareció después de revisar el paso y Sumied lo guardó en Pendientes sin
+ * que nadie lo viera: también hay que resolverlo o dejarlo a propósito); dejado para después a propósito; o esperando a que
+ * el banco abone un pago con tarjeta (aún no es cobrado: no hay nada que decidir).
+ */
+export type EstadoCaso = 'por_resolver' | 'nuevo' | 'pendiente' | 'esperando'
 
 export interface Caso {
   clave: string
@@ -107,16 +122,18 @@ export function casosDelMes(mes: string, entradas: readonly CasoEntrada[], pendi
     vistos.add(e.clave)
     const p = vivos.get(e.clave) ?? null
     if (e.decidido && !p) continue
+    const estado: EstadoCaso = e.esperando ? 'esperando' : !p ? 'por_resolver' : p.aProposito === false ? 'nuevo' : 'pendiente'
     casos.push({ clave: e.clave, tipo: e.tipo, tipoTexto: tipoEnPalabras(e.tipo, mes), cliente: e.cliente, importeCent: e.importeCent, fecha: e.fecha, frase: e.frase,
-      propuesta: e.propuesta, falta: e.falta, estado: p ? 'pendiente' : 'por_resolver', pendiente: p, deMesAnterior: !!p && p.mes < mes })
+      propuesta: e.propuesta, falta: e.falta, estado, pendiente: p, deMesAnterior: !!p && p.mes < mes })
   }
   for (const p of pendientes) {
     if (vistos.has(p.clave) || p.mes > mes) continue
     vistos.add(p.clave)
     casos.push({ clave: p.clave, tipo: p.tipo, tipoTexto: tipoEnPalabras(p.tipo, p.mes), cliente: p.cliente, importeCent: p.importeCent, fecha: `${p.mes}-01`,
-      frase: p.motivo, propuesta: null, falta: null, estado: 'pendiente', pendiente: p, deMesAnterior: p.mes < mes })
+      frase: p.motivo, propuesta: null, falta: null, estado: p.aProposito === false ? 'nuevo' : 'pendiente', pendiente: p, deMesAnterior: p.mes < mes })
   }
-  const orden = (c: Caso) => (c.deMesAnterior ? 0 : c.estado === 'por_resolver' ? 1 : 2)
+  // R23t · Lo nuevo y lo por resolver, delante; lo dejado a propósito y lo que espera al banco, detrás.
+  const orden = (c: Caso) => (c.estado === 'nuevo' ? 0 : c.deMesAnterior && c.estado !== 'esperando' ? 1 : c.estado === 'por_resolver' ? 2 : c.estado === 'pendiente' ? 3 : 4)
   return casos.sort((a, b) => orden(a) - orden(b) || (a.pendiente?.mes ?? '').localeCompare(b.pendiente?.mes ?? '') || a.fecha.localeCompare(b.fecha) || a.clave.localeCompare(b.clave))
 }
 
@@ -134,6 +151,10 @@ export interface EntradaCuadre {
   pagaFacturasCent: number
   /** Los pendientes de meses de antes resueltos este mes: se facturan ahora, así que cuentan como cobrado del mes. */
   deAntesResueltosCent?: number
+  /** R23m · Lo que es un suplido recibido (cuadreVias.total.suplidoRecibidoCent): va a la 555, no a una factura. */
+  suplidoRecibidoCent?: number
+  /** R23n · Lo que va en facturas simplificadas (cuadreVias.total.simplificadaCent): serie S, las emite Sumied; no va a Cegid. */
+  simplificadaCent?: number
   /** R21c · Lo listo para la serie 3 (Contasimple), que se manda después de generar la serie 1. */
   despuesCent?: number
   /** R21c · Lo de los pendientes que está dentro de lo cobrado (explicarDiferencia). Sin él, la suma de los pendientes del mes. */
@@ -150,6 +171,10 @@ export interface Cuadre {
   cobradoCent: number
   mandadoCent: number
   pagaFacturasCent: number
+  /** R23m · Suplidos recibidos: a la 555 de su titular, sin factura hasta que acabe el trámite. */
+  suplidoRecibidoCent: number
+  /** R23n · Facturas simplificadas (serie S, sin destinatario): las emite Sumied, no van a Cegid. */
+  simplificadaCent: number
   pendientesCent: number
   /** R21c · Serie 3 (Contasimple): se manda después de la serie 1. */
   despuesCent: number
@@ -164,8 +189,10 @@ export function cuadreDelMes(mes: string, e: EntradaCuadre, pendientes: readonly
   const pendientesCent = e.pendientesCent ?? pendientes.filter((p) => p.mes === mes).reduce((s, p) => s + p.importeCent, 0)
   const despuesCent = e.despuesCent ?? 0
   const cobradoCent = e.cobradoCent - e.noEsCobroCent + (e.deAntesResueltosCent ?? 0)
-  const diferenciaCent = cobradoCent - e.mandadoCent - e.pagaFacturasCent - despuesCent - pendientesCent
-  return { cobradoCent, mandadoCent: e.mandadoCent, pagaFacturasCent: e.pagaFacturasCent, pendientesCent, despuesCent, diferenciaCent, cuadra: diferenciaCent === 0,
+  const suplidoRecibidoCent = e.suplidoRecibidoCent ?? 0
+  const simplificadaCent = e.simplificadaCent ?? 0
+  const diferenciaCent = cobradoCent - e.mandadoCent - e.pagaFacturasCent - suplidoRecibidoCent - simplificadaCent - despuesCent - pendientesCent
+  return { cobradoCent, mandadoCent: e.mandadoCent, pagaFacturasCent: e.pagaFacturasCent, suplidoRecibidoCent, simplificadaCent, pendientesCent, despuesCent, diferenciaCent, cuadra: diferenciaCent === 0,
     sinExplicar: diferenciaCent === 0 ? [] : [...(e.sinExplicar ?? [])] }
 }
 
@@ -186,6 +213,11 @@ export interface EstadoDelMes {
   vistoBueno: VistoBueno | null
   /** El paso 5 (de pasoCinco), si ya se ha comprobado. */
   paso5: PasoCinco | null
+  /** R23o · «Facturar con Sumied» encendido y el mes es el de la fecha «desde» o posterior: los pasos 3 a 5 son
+   *  «Revisar las facturas», «Emitir las facturas» y «Comprobar las facturas emitidas», sin «Mandar a Cegid». Lo de la
+   *  emisión: si ha acabado («hecho» en conta_qbo_emision_avance), cuántas hay emitidas y cuántas sin su PDF. Sin él
+   *  (o null), los cinco pasos de Cegid, como siempre. */
+  sumied?: { emitido: boolean; emitidas: number; sinPdf: number } | null
 }
 
 export interface Paso {
@@ -201,10 +233,18 @@ export interface Pasos {
   pasos: Paso[]
   /** El paso en el que abre la pantalla (6: todo hecho). */
   actual: 1 | 2 | 3 | 4 | 5 | 6
+  /** Lo que hay que resolver (o dejar para después a propósito): por resolver y nuevos. */
   porResolver: number
+  /** R23t · De ellos, los nuevos: aparecieron después de revisar el paso 2 y nadie los ha visto. */
+  nuevos: number
+  /** Dejados para después a propósito. */
   pendientes: number
-  /** «Mandar N cobros a Cegid» solo con el cuadre a 0,00 € y algo que mandar. */
+  /** R23t · Pagos con tarjeta que el banco aún no ha abonado: no son cobrado; no cuentan como nada por resolver. */
+  esperando: number
+  /** «Mandar N cobros a Cegid» solo con el cuadre a 0,00 € y algo que mandar. Con Sumied, «Añadir N cobros a las facturas». */
   puedeMandar: boolean
+  /** R23o · Los pasos de «Facturar con Sumied» (ver EstadoDelMes.sumied). */
+  sumied: boolean
 }
 
 const eur = (cent: number) => {
@@ -215,9 +255,31 @@ const eur = (cent: number) => {
 export { eur as euros }
 const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES')} ${x === 1 ? uno : varios}`
 
+/**
+ * R23t · El resultado del paso 2 hecho, en palabras llanas: lo dejado para después a propósito y, aparte, lo que aún no es
+ * cobrado (los pagos con tarjeta que el banco no ha abonado), que no es nada por resolver.
+ */
+export function resultadoPasoDos(pendientes: number, esperando: number): string {
+  const dejados = pendientes ? `${n(pendientes, 'caso dejado', 'casos dejados')} para después, fuera de esta factura.` : 'Todo resuelto.'
+  const banco = esperando ? ` ${esperando === 1 ? 'Un pago con tarjeta espera' : `${n(esperando, 'pago', 'pagos')} con tarjeta esperan`} a que el banco ${esperando === 1 ? 'lo abone' : 'los abone'}: aún no es cobrado.` : ''
+  return `${pendientes ? 'Revisado. ' : ''}${dejados}${banco}`
+}
+
+/** R23t · El aviso en ámbar del paso 2 cuando hay algo que resolver: qué falta, en una frase. */
+export function avisoPasoDos(porResolver: number, nuevos: number): string | null {
+  if (!porResolver) return null
+  if (nuevos === porResolver) return `${nuevos === 1 ? '1 caso nuevo' : `${n(nuevos, 'caso nuevo', 'casos nuevos')}`} desde que lo revisaste.`
+  if (nuevos) return `Quedan ${n(porResolver, 'caso', 'casos')} por resolver (${nuevos === 1 ? '1 nuevo' : `${nuevos} nuevos`} desde que lo revisaste).`
+  return `Quedan ${n(porResolver, 'caso', 'casos')} por resolver.`
+}
+
 export function pasosDelMes(e: EstadoDelMes): Pasos {
-  const porResolver = e.casos.filter((c) => c.estado === 'por_resolver').length
+  // R23t · Por resolver: lo que nadie ha decidido, también lo nuevo que Sumied guardó solo en Pendientes. El paso 2 solo está
+  // hecho cuando todo está resuelto o dejado para después A PROPÓSITO. Lo que espera al banco no cuenta.
+  const nuevos = e.casos.filter((c) => c.estado === 'nuevo').length
+  const porResolver = e.casos.filter((c) => c.estado === 'por_resolver').length + nuevos
   const pendientes = e.casos.filter((c) => c.estado === 'pendiente').length
+  const esperando = e.casos.filter((c) => c.estado === 'esperando').length
   const h1 = e.preparado !== null
   const h2 = h1 && porResolver === 0
   // Lo mandado ya está en Cegid: el paso 3 está hecho. El cuadre a 0,00 € es la llave de «Mandar» (puedeMandar), y si
@@ -226,10 +288,11 @@ export function pasosDelMes(e: EstadoDelMes): Pasos {
   const vbOk = !!(e.paso4 && e.vistoBueno && e.vistoBueno.totalCent === e.paso4.serie1.totalCent && e.vistoBueno.facturas === e.paso4.serie1.facturas)
   const h4 = h3 && vbOk
   const h5 = h4 && !!e.paso5 && e.paso5.faltan.length === 0
+  if (e.sumied) return pasosSumied(e, e.sumied, { h1, h2, vbOk, porResolver, pendientes, nuevos, esperando })
   const hechos = [h1, h2, h3, h4, h5]
   const resultados = [
     e.preparado ? `Cobrado a clientes: ${eur(e.preparado.cobradoCent)}. Listo para mandar: ${n(e.preparado.listos, 'cobro', 'cobros')}. Pendiente de decidir: ${n(e.preparado.casos, 'caso', 'casos')}.` : null,
-    pendientes ? `Revisado. ${n(pendientes, 'caso', 'casos')} en Pendientes, fuera de esta factura.` : 'Todo resuelto.',
+    resultadoPasoDos(pendientes, esperando),
     `Mandados ${n(e.mandados, 'cobro', 'cobros')} (${eur(e.cuadre.mandadoCent)}).${e.cuadre.cuadra ? ' El cuadre da 0,00 €.' : ` El cuadre no da 0,00 €: ${eur(e.cuadre.diferenciaCent)} de diferencia${e.cuadre.sinExplicar.length ? ` (${e.cuadre.sinExplicar.map((x) => `${x.texto}: ${eur(x.cent)}`).join('; ')})` : ''}.`}`,
     e.paso4 ? `${n(e.paso4.serie1.facturas, 'factura', 'facturas')}, ${eur(e.paso4.serie1.totalCent)}. Listado mandado a QBO.` : null,
     e.paso5 ? `${n(e.paso5.estan, 'factura emitida', 'facturas emitidas')} y comprobadas.` : null,
@@ -237,7 +300,31 @@ export function pasosDelMes(e: EstadoDelMes): Pasos {
   const primero = hechos.indexOf(false)
   const actual = (primero === -1 ? 6 : primero + 1) as Pasos['actual']
   const pasos = hechos.map((h, i): Paso => ({ numero: (i + 1) as Paso['numero'], hecho: h, activo: i + 1 === actual, resultado: h ? resultados[i] : null }))
-  return { pasos, actual, porResolver, pendientes, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra }
+  return { pasos, actual, porResolver, nuevos, pendientes, esperando, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra, sumied: false }
+}
+
+/** R23o · Los pasos con «Facturar con Sumied»: 1 Preparar, 2 Resolver, 3 Revisar las facturas (todos los cobros en sus
+ *  facturas, el cuadre a 0,00 € y el visto bueno de QBO de esas mismas facturas), 4 Emitir las facturas (la emisión del
+ *  mes, acabada) y 5 Comprobar las facturas emitidas (cada una con su PDF). Ninguno pide «Mandar a Cegid». */
+function pasosSumied(e: EstadoDelMes, s: NonNullable<EstadoDelMes['sumied']>, x: { h1: boolean; h2: boolean; vbOk: boolean; porResolver: number; pendientes: number; nuevos: number; esperando: number }): Pasos {
+  // R23t · Antes de emitir, el paso 3 (y con él el 4, Emitir) pide el paso 2 hecho: no se emite con un caso sin decidir. Ya
+  // emitido el mes, un caso nuevo reabre el paso 2 (en ámbar, el primero) sin deshacer lo emitido: los pasos 3 a 5 dicen lo
+  // que de verdad está hecho.
+  const h3 = (x.h2 || s.emitido) && e.porMandar === 0 && e.mandados > 0 && e.cuadre.cuadra && x.vbOk
+  const h4 = h3 && s.emitido && s.emitidas > 0
+  const h5 = h4 && s.sinPdf === 0
+  const hechos = [x.h1, x.h2, h3, h4, h5]
+  const resultados = [
+    e.preparado ? `Cobrado a clientes: ${eur(e.preparado.cobradoCent)}. Pendiente de decidir: ${n(e.preparado.casos, 'caso', 'casos')}.` : null,
+    resultadoPasoDos(x.pendientes, x.esperando),
+    e.paso4 ? `${n(e.paso4.serie1.facturas, 'factura revisada', 'facturas revisadas')}, ${eur(e.paso4.serie1.totalCent)}. El cuadre da 0,00 € y QBO ha dado el visto bueno.` : null,
+    `${n(s.emitidas, 'factura emitida', 'facturas emitidas')}.`,
+    `Las ${n(s.emitidas, 'factura emitida', 'facturas emitidas')} tienen su PDF.`,
+  ]
+  const primero = hechos.indexOf(false)
+  const actual = (primero === -1 ? 6 : primero + 1) as Pasos['actual']
+  const pasos = hechos.map((h, i): Paso => ({ numero: (i + 1) as Paso['numero'], hecho: h, activo: i + 1 === actual, resultado: h ? resultados[i] : null }))
+  return { pasos, actual, porResolver: x.porResolver, nuevos: x.nuevos, pendientes: x.pendientes, esperando: x.esperando, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra, sumied: true }
 }
 
 // ── Los pasos 4 y 5 (los hace X): su interfaz ───────────────────────────────────────────────────────────────────────

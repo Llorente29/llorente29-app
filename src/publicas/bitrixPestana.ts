@@ -602,6 +602,17 @@ async function deshacerCambio(cuando: string, empresa: string) {
   }
   repintar()
 }
+/**
+ * BQ1 (30/11) · Un usuario de Bitrix24 bloqueado: una pestaña vacía con «No disponible». Sin logo, sin el nombre de
+ * Sumied, sin por qué y sin nada más que se pueda pulsar. Se queda así: nada vuelve a pintar encima (llamar).
+ */
+let noDisponible = false
+function pintarNoDisponible() {
+  noDisponible = true
+  document.title = ''
+  document.body.classList.remove('solo-lectura')
+  raiz().replaceChildren(h('div', { class: 'no-disponible', role: 'status', 'data-estado': 'no_disponible' }, 'No disponible'))
+}
 
 /** El SDK de Bitrix24, sin esperar por él: para terminar la instalación y ajustar el alto de la pestaña. */
 function conBitrix(hacer: (bx: { installFinish?: () => void; fitWindow?: () => void }) => void) {
@@ -621,7 +632,11 @@ async function llamar(cuerpo: Record<string, unknown>): Promise<Record<string, u
     headers: { 'Content-Type': 'application/json', ...(CLAVE ? { apikey: CLAVE, Authorization: `Bearer ${CLAVE}` } : {}) },
     body: JSON.stringify(cuerpo),
   })
-  return (await r.json().catch(() => ({ estado: 'error' }))) as Record<string, unknown>
+  const d = (await r.json().catch(() => ({ estado: 'error' }))) as Record<string, unknown>
+  // BQ1 · Bloqueado (también si pasa a estarlo con la pestaña abierta): la pestaña vacía, y esta llamada no termina,
+  // para que nada pinte encima un «No se ha guardado» ni nada de antes.
+  if (d.estado === 'no_disponible' || noDisponible) { pintarNoDisponible(); return await new Promise<never>(() => {}) }
+  return d
 }
 const leer = (a: string, p: string, t: string, id: string) => llamar({ paso: 'leer', a, p, t, id })
 
@@ -648,6 +663,7 @@ async function arrancar() {
   let r: Record<string, unknown>
   try { r = await leer(x.a, x.p, x.t, x.id) } catch { r = { estado: 'error' } }
   const estado = String(r.estado ?? 'error') as Estado
+  if (estado === 'no_disponible') { pintarNoDisponible(); return }
   if (estado === 'ok') {
     vista.ficha = { a: x.a, p: x.p, t: x.t, id: x.id }
     vista.r = r

@@ -1,0 +1,29 @@
+[
+ {
+  "id": "887-1",
+  "pr": 887,
+  "fecha": "2026-11-30T09:37:58Z",
+  "producto": "sumied",
+  "apartado": "Datos de los clientes (nuevo)",
+  "frase": "una pantalla para dejar bien los datos de cada cliente antes de facturar, comparando Bitrix24, Cegid y GoCardless. Se llega desde Clientes.",
+  "ruta": null
+ },
+ {
+  "id": "887-2",
+  "pr": 887,
+  "fecha": "2026-11-30T09:37:58Z",
+  "producto": "sumied",
+  "apartado": "Códigos postales",
+  "frase": "si a un cliente le falta el código postal, Sumied lo busca en el callejero oficial (CartoCiudad) y te lo propone para que lo confirmes. La ciudad y la provincia salen del código postal, con la lista oficial del INE.",
+  "ruta": null
+ },
+ {
+  "id": "887-3",
+  "pr": 887,
+  "fecha": "2026-11-30T09:37:58Z",
+  "producto": "sumied",
+  "apartado": "Clientes",
+  "frase": "la lectura de Bitrix24 de cada noche ya no cambia el nombre ni el NIF de un cliente que ya existe. Si en Bitrix24 cambian, sale un aviso en «Pendiente de revisar».",
+  "ruta": null
+ }
+]

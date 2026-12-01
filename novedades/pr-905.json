@@ -1,0 +1,29 @@
+[
+ {
+  "id": "905-1",
+  "pr": 905,
+  "fecha": "2026-12-01T04:48:10Z",
+  "producto": "sumied",
+  "apartado": "Revisar las facturas",
+  "frase": "al lado de «Revisadas X de Y» sale «Sin revisar (N)», que enseña solo las que faltan. Con la última, «No queda ninguna sin revisar».",
+  "ruta": null
+ },
+ {
+  "id": "905-2",
+  "pr": 905,
+  "fecha": "2026-12-01T04:48:10Z",
+  "producto": "sumied",
+  "apartado": "Revisar las facturas",
+  "frase": "«Con avisos (N)» solo cuenta las que faltan por revisar. Lo que cambió por una decisión tuya (corregir, cambiar el cliente, el banco) queda «Revisada al decidir».",
+  "ruta": null
+ },
+ {
+  "id": "905-3",
+  "pr": 905,
+  "fecha": "2026-12-01T04:48:10Z",
+  "producto": "sumied",
+  "apartado": "Facturas de QBO",
+  "frase": "el IVA se calcula en cada línea y la cuota es la suma de las líneas. Así la factura da siempre lo cobrado: la de Vemporti ya sale, por 754,20 €.",
+  "ruta": null
+ }
+]

@@ -1,0 +1,20 @@
+[
+ {
+  "id": "891-1",
+  "pr": 891,
+  "fecha": "2026-11-30T10:35:06Z",
+  "producto": "sumied",
+  "apartado": "Revisar las facturas",
+  "frase": "«Cambiar el cliente» en cada factura. Eliges el cliente nuevo y te pregunta: «Vas a pasar esta factura de X a Y: se quita de Cegid la de X y se manda a Cegid la de Y. ¿Cambiar?».",
+  "ruta": null
+ },
+ {
+  "id": "891-2",
+  "pr": 891,
+  "fecha": "2026-11-30T10:35:06Z",
+  "producto": "sumied",
+  "apartado": "Revisar las facturas",
+  "frase": "«Repartir entre dos clientes» en el menú «Corregir» de cada línea, para un cobro que pagan dos clientes juntos. Propone la mitad y te dice lo que se queda y lo que va al otro antes de confirmar.",
+  "ruta": null
+ }
+]

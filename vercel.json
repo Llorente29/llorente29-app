@@ -7,6 +7,10 @@
       "destination": "/revolut-vuelta.html"
     },
     {
+      "source": "/correo/google/vuelta",
+      "destination": "/google-vuelta.html"
+    },
+    {
       "source": "/E/:token",
       "has": [{ "type": "host", "value": "(?<marca>.*)" }],
       "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/label-scan?t=:token&h=:marca"

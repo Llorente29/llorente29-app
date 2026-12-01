@@ -1,0 +1,29 @@
+[
+ {
+  "id": "888-1",
+  "pr": 888,
+  "fecha": "2026-11-30T09:57:25Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "Las facturas de QBO se emiten de una vez y en segundo plano, con la numeración de Cegid (Contasimple en la serie 3) y una barra que dice por dónde van; si se para, «Seguir emitiendo».",
+  "ruta": null
+ },
+ {
+  "id": "888-2",
+  "pr": 888,
+  "fecha": "2026-11-30T09:57:25Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "Antes de emitir, lo que falla sale factura a factura con dónde se arregla, y la pantalla pregunta: «Vas a emitir N facturas, de la … a la …, por … €. ¿Emitir?».",
+  "ruta": null
+ },
+ {
+  "id": "888-3",
+  "pr": 888,
+  "fecha": "2026-11-30T09:57:25Z",
+  "producto": "sumied",
+  "apartado": "Ajustes",
+  "frase": "«Facturar con Sumied» pregunta antes de encenderse.",
+  "ruta": null
+ }
+]

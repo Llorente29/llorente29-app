@@ -1,0 +1,3 @@
+# R23i · la vuelta atrás: fuera las dos tablas del envío y sus funciones. Las facturas y su historial no se tocan.
+cuenta: scripts/conta/produccion/cuentas/r23i-enviar-facturas.sql
+supabase/vuelta-atras/20261130T2000_r23i_enviar_facturas.down.sql

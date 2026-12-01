@@ -1,0 +1,3 @@
+# R23i · Enviar las facturas: la 2000 y su prueba en ROLLBACK (apagado al nacer, la puerta de la base, el registro y los rebotes).
+supabase/migrations/20261130T2000_r23i_enviar_facturas.sql
+supabase/staging/sql/20261130_r23i_enviar_facturas_prueba.sql

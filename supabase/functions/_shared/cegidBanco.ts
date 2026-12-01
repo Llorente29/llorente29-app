@@ -27,10 +27,29 @@ export const VIAS_QUE_NO_SON_COBRO: readonly string[] = ['otra']
 export const esCobroDeCliente = (via: string) => !VIAS_QUE_NO_SON_COBRO.includes(via)
 
 export interface ReciboBanco { gcId: string; importe: number; fecha: string; texto: string | null; elegido: string | null }
-export type QueDecide = 'paga_factura' | 'facturar' | 'no_es_cobro'
+export type QueDecide = 'paga_factura' | 'facturar' | 'no_es_cobro' | 'suplido_recibido' | 'simplificada'
 export interface DecisionBanco { decision: QueDecide; concepto: string | null; cliente: number | null; texto: string | null; quien: string | null; at: string | null
   /** La factura de Cegid que paga («1/2745»), si se sabe. */
-  factura?: string | null }
+  factura?: string | null
+  /**
+   * R23l · Lo que va a facturas que ya existen, factura a factura y cuánto a cada una (conta_banco_decision_parte): un
+   * cobro que paga varias («1/2534» y «3/123»), o que paga una a cuenta y el resto se factura nuevo.
+   */
+  partes?: readonly ParteDecision[] | null
+  /**
+   * R23m · Una decisión de facturar con varias líneas (conta_banco_decision_linea): cada una con su concepto de Cegid (y su
+   * serie), su texto y sus céntimos. Suman lo cobrado menos lo que paga facturas que ya existen.
+   */
+  lineas?: readonly LineaDecision[] | null
+  /** R23m · Un suplido recibido: la 555 a la que va («55500024») y a nombre de quién. */
+  cuenta?: string | null
+  titular?: string | null
+  /** R23n · Una factura simplificada (serie S, sin destinatario): la nota interna de QBO sobre quién pagó (no sale en la factura). */
+  nota?: string | null }
+/** R23m · Una línea de una decisión de facturar: la 1 lleva la clave del cobro; las demás, «<clave>:l<n>». */
+export interface LineaDecision { n: number; concepto: string; texto: string | null; cent: number }
+/** R23l · Lo que un cobro paga de una factura que ya existe: su número («1/2515») y cuánto, en céntimos. */
+export interface ParteDecision { factura: string; cent: number }
 export interface CobroBanco {
   /** «mov:<movimiento>» (banco) o «tpv:<cuándo>|<importe>» (un pago con tarjeta). */
   clave: string
@@ -53,7 +72,7 @@ export interface CobroBanco {
   falta?: string | null
   decision: DecisionBanco | null
 }
-export type EstadoBanco = 'listo' | 'ya_mandado' | 'paga_factura' | 'no_es_cobro' | 'para_julio' | 'espera' | 'parar'
+export type EstadoBanco = 'listo' | 'ya_mandado' | 'paga_factura' | 'no_es_cobro' | 'suplido_recibido' | 'simplificada' | 'para_julio' | 'espera' | 'parar'
 export interface LineaBanco extends LineaIncidencia { clave: string; parte: 'recibo' | 'recargo' | 'decision'; reciboGcId: string | null }
 export interface PlanCobro {
   cobro: CobroBanco
@@ -64,6 +83,10 @@ export interface PlanCobro {
   /** Lo que paga facturas que ya existen (recibos de meses facturados, o todo) y lo que no es cobro, en céntimos. */
   pagaFacturaCent: number
   noCobroCent: number
+  /** R23m · Lo que es un suplido recibido (va a la 555; ni factura ni pago de factura), en céntimos. */
+  suplidoRecibidoCent: number
+  /** R23n · Lo que va en una factura simplificada (serie S, la emite Sumied; no va a Cegid), en céntimos. */
+  simplificadaCent: number
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -81,7 +104,7 @@ export const claveTarjeta = (pagadoEn: string, importe: number) => `tpv:${new Da
  */
 export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: number, mes: string) => boolean, vivas: ReadonlySet<string>): PlanCobro {
   const total = cent(c.importe)
-  const base = { cobro: c, cliente: c.codigo, lineas: [] as LineaBanco[], pagaFacturaCent: 0, noCobroCent: 0 }
+  const base = { cobro: c, cliente: c.codigo, lineas: [] as LineaBanco[], pagaFacturaCent: 0, noCobroCent: 0, suplidoRecibidoCent: 0, simplificadaCent: 0 }
   const parar = (porque: string): PlanCobro => ({ ...base, estado: 'parar', porque })
   const linea = (clave: string, parte: LineaBanco['parte'], reciboGcId: string | null, codigo: string, texto: string, totalCent: number): LineaBanco | string => {
     const concepto = conceptoDeCodigo(codigo)
@@ -101,12 +124,46 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
   if (d) {
     const quien = d.quien ? ` (${d.quien}${d.at ? `, ${d.at.slice(8, 10)}/${d.at.slice(5, 7)}` : ''})` : ''
     // Respuesta 9 · El cliente que dice la decisión (QBO: «es el 718, no el 1014») manda sobre el de la ficha.
-    if (d.decision === 'paga_factura') return { ...base, cliente: d.cliente ?? c.codigo, estado: 'paga_factura', porque: `${d.factura ? `Paga la factura ${d.factura}, que ya existe` : 'Paga una factura que ya existe'}${quien}.`, pagaFacturaCent: total }
+    // R23l · Lo que va a facturas que ya existen, factura a factura.
+    const partes = (d.partes ?? []).filter((p) => p.cent > 0)
+    const partesCent = partes.reduce((t, p) => t + p.cent, 0)
+    const lista = partes.map((p) => `${p.factura} (${eur(p.cent)})`).join(' y ')
+    if (d.decision === 'paga_factura') {
+      if (partes.length && partesCent !== total) return parar(`Lo que paga de cada factura (${lista}) suma ${eur(partesCent)} y el cobro es de ${eur(total)}.`)
+      const que = partes.length > 1 ? `Paga las facturas ${lista}, que ya existen` : partes.length ? `Paga la factura ${partes[0].factura}, que ya existe`
+        : d.factura ? `Paga la factura ${d.factura}, que ya existe` : 'Paga una factura que ya existe'
+      return { ...base, cliente: d.cliente ?? c.codigo, estado: 'paga_factura', porque: `${que}${quien}.`, pagaFacturaCent: total }
+    }
     if (d.decision === 'no_es_cobro') return { ...base, estado: 'no_es_cobro', porque: `No es un cobro${quien}.`, noCobroCent: total }
+    if (d.decision === 'suplido_recibido') {
+      return { ...base, cliente: null, estado: 'suplido_recibido', suplidoRecibidoCent: total,
+        porque: `Suplido recibido: no se factura; va a la ${d.cuenta ?? '555'}${d.titular ? ` de ${d.titular}` : ''}${quien}.` }
+    }
+    // R23n · Una factura simplificada (serie S, sin destinatario): la emite Sumied; no va a Cegid.
+    if (d.decision === 'simplificada') {
+      return { ...base, cliente: null, estado: 'simplificada', simplificadaCent: total,
+        porque: `Factura simplificada (serie S, sin destinatario)${d.texto ? `: «${d.texto}»` : ''}; la emite Sumied, no va a Cegid${quien}.` }
+    }
     if (!d.cliente || !d.concepto) return parar('La decisión de facturar no tiene cliente o concepto.')
-    const l = linea(c.clave, 'decision', null, d.concepto, d.texto || conceptoDeCodigo(d.concepto)?.nombre || d.concepto, total)
+    if (partesCent >= total) return parar(`Lo que paga de facturas que ya existen (${lista}) es todo el cobro: no queda nada que facturar.`)
+    // R23m · Con varias líneas: cada una con su concepto y sus céntimos, que suman lo que queda por facturar.
+    const ds = [...(d.lineas ?? [])].sort((a, b) => a.n - b.n)
+    if (ds.length) {
+      const suma = ds.reduce((t, x) => t + x.cent, 0)
+      if (suma !== total - partesCent) return parar(`Las líneas suman ${eur(suma)} y lo que queda por facturar es ${eur(total - partesCent)}.`)
+      const ls: LineaBanco[] = []
+      for (const x of ds) {
+        const l = linea(x.n === 1 ? c.clave : `${c.clave}:l${x.n}`, 'decision', null, x.concepto, x.texto || conceptoDeCodigo(x.concepto)?.nombre || x.concepto, x.cent)
+        if (typeof l === 'string') return parar(`La línea ${x.n}: ${l}.`)
+        ls.push(l)
+      }
+      return cerrar(ls, d.cliente, { pagaFacturaCent: partesCent },
+        `Se factura en ${ls.length} líneas${partes.length ? `; ${eur(partesCent)} pagan ${partes.length > 1 ? 'las facturas' : 'la factura'} ${lista}, que ya ${partes.length > 1 ? 'existen' : 'existe'}` : ''}${quien}.`)
+    }
+    const l = linea(c.clave, 'decision', null, d.concepto, d.texto || conceptoDeCodigo(d.concepto)?.nombre || d.concepto, total - partesCent)
     if (typeof l === 'string') return parar(`No se puede facturar: ${l}.`)
-    return cerrar([l], d.cliente, {}, `Se factura con el concepto ${l.concepto.codigo}${quien}.`)
+    return cerrar([l], d.cliente, { pagaFacturaCent: partesCent },
+      `Se factura con el concepto ${l.concepto.codigo}${partes.length ? `; ${eur(partesCent)} pagan ${partes.length > 1 ? 'las facturas' : 'la factura'} ${lista}, que ya ${partes.length > 1 ? 'existen' : 'existe'}` : ''}${quien}.`)
   }
 
   if (c.tipo === 'tarjeta') {
@@ -184,56 +241,110 @@ export function proponerFactura(c: CobroBanco, facturas: readonly FacturaParaCru
 
 // ── El cuadre por vía y cliente a cliente ─────────────────────────────────────
 
+/** Las claves de las líneas que puede llevar un cobro del banco o con tarjeta: la suya, su recargo, sus recibos y sus líneas «:l2»…«:l9» (R23m). */
+export const clavesDelCobro = (c: Pick<CobroBanco, 'clave' | 'recibos'>): string[] =>
+  [c.clave, `${c.clave}:recargo`, ...c.recibos.map((r) => r.gcId), ...Array.from({ length: 8 }, (_, i) => `${c.clave}:l${i + 2}`)]
+    .flatMap((k) => [k, `${k}:reparto`])
+
 /** Lo mandado a Cegid (conta_cegid_incidencia viva): su clave (gc_cobro_id), su cliente y lo cobrado que lleva. */
 export interface MandadaVia { clave: string; cliente: number; totalCent: number }
-export interface FilaVia { via: string; cobradoCent: number; mandadoCent: number; pagaFacturaCent: number; noCobroCent: number; diferenciaCent: number }
+export interface FilaVia { via: string; cobradoCent: number; mandadoCent: number; pagaFacturaCent: number; noCobroCent: number; suplidoRecibidoCent: number
+  /** R23n · Lo que va en facturas simplificadas (serie S, las emite Sumied). */
+  simplificadaCent: number; diferenciaCent: number }
 export interface FilaClienteCuadre { cliente: number; cobradoCent: number; mandadoCent: number; pagaFacturaCent: number; diferenciaCent: number }
 export interface CuadreVias { vias: FilaVia[]; total: FilaVia; clientes: FilaClienteCuadre[]; sinCliente: { clave: string; cent: number; porque: string }[]; cuadra: boolean; frase: string }
 
 /**
+ * R23n · Por qué una línea viva (mandada a Cegid) no se factura, de su corrección «No se factura» (conta_factura_correccion):
+ * ya estaba facturada (paga una factura que ya existe), es un suplido recibido (va a la 555) o no es un cliente (no es un
+ * cobro de un cliente). Una línea así no cuenta como «mandado»: va a su fila.
+ */
+export type MotivoNoSeFactura = 'ya_facturado' | 'suplido_recibido' | 'no_es_cliente'
+
+/**
  * El cuadre del mes: por cada vía, lo cobrado contra lo mandado + lo que paga facturas que ya existen + lo que no es
  * cobro; y cliente a cliente. `gc`, los cobros de GoCardless del mes; `planes`, los del banco y la tarjeta (los abonos
- * del TPV no cuentan: cuentan sus pagos, los que ya tienen abono); `mandadas`, lo vivo en Cegid.
+ * del TPV no cuentan: cuentan sus pagos, los que ya tienen abono); `mandadas`, lo vivo en Cegid; `noSeFactura`, la clave de
+ * cada línea viva con «No se factura» y su motivo (R23n: cada una, en su fila; no en lo mandado).
  */
-export function cuadreVias(mes: string, gc: readonly CobroParaMandar[], planes: readonly PlanCobro[], mandadas: readonly MandadaVia[]): CuadreVias {
+export function cuadreVias(mes: string, gc: readonly CobroParaMandar[], planes: readonly PlanCobro[], mandadas: readonly MandadaVia[],
+  noSeFactura: ReadonlyMap<string, MotivoNoSeFactura> = new Map()): CuadreVias {
   const viva = new Map(mandadas.map((m) => [m.clave, m]))
   const porCliente = new Map<number, FilaClienteCuadre>()
   const cli = (n: number) => { const x = porCliente.get(n) ?? { cliente: n, cobradoCent: 0, mandadoCent: 0, pagaFacturaCent: 0, diferenciaCent: 0 }; porCliente.set(n, x); return x }
   const sinCliente: CuadreVias['sinCliente'] = []
   const filas = new Map<string, FilaVia>()
-  const via = (v: string) => { const x = filas.get(v) ?? { via: v, cobradoCent: 0, mandadoCent: 0, pagaFacturaCent: 0, noCobroCent: 0, diferenciaCent: 0 }; filas.set(v, x); return x }
+  const via = (v: string) => { const x = filas.get(v) ?? { via: v, cobradoCent: 0, mandadoCent: 0, pagaFacturaCent: 0, noCobroCent: 0, suplidoRecibidoCent: 0, simplificadaCent: 0, diferenciaCent: 0 }; filas.set(v, x); return x }
+  /** Una línea viva, a su fila de la vía: lo mandado, o (con «No se factura») paga factura, no es cobro o suplido recibido. */
+  const aLaVia = (f: FilaVia, k: string, m: MandadaVia) => {
+    const q = noSeFactura.get(k)
+    if (q === 'ya_facturado') f.pagaFacturaCent += m.totalCent
+    else if (q === 'suplido_recibido') f.suplidoRecibidoCent += m.totalCent
+    else if (q === 'no_es_cliente') f.noCobroCent += m.totalCent
+    else f.mandadoCent += m.totalCent
+  }
+  /** Y a su cliente: lo mandado o lo que paga factura; lo que no es de su factura (suplido, no es cliente), fuera de su cobrado. */
+  const alCliente = (o: FilaClienteCuadre, k: string, m: MandadaVia) => {
+    const q = noSeFactura.get(k)
+    if (q === 'ya_facturado') o.pagaFacturaCent += m.totalCent
+    else if (q) o.cobradoCent -= m.totalCent
+    else o.mandadoCent += m.totalCent
+  }
 
   for (const c of gc) {
     if (c.fecha.slice(0, 7) !== mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
-    const t = cent(c.importe), m = viva.get(c.gcId)
+    // R23l · Un cobro repartido entre dos clientes (R23k) tiene dos líneas: la suya y la «:reparto» de la otra ficha. Lo
+    // cobrado va al cliente de la suya y cada parte mandada, al suyo: así cada uno cuadra y el total también.
+    const t = cent(c.importe), kr = `${c.gcId}:reparto`, m = viva.get(c.gcId), r = viva.get(kr)
     const f = via('GoCardless'); f.cobradoCent += t
-    if (m) f.mandadoCent += m.totalCent
-    const n = m?.cliente ?? c.codigoCegid
-    if (n != null) { const k = cli(n); k.cobradoCent += t; if (m) k.mandadoCent += m.totalCent }
-    else sinCliente.push({ clave: c.gcId, cent: t, porque: 'Cobro de GoCardless sin cliente de Cegid.' })
+    if (m) aLaVia(f, c.gcId, m)
+    if (r) aLaVia(f, kr, r)
+    const n = m?.cliente ?? r?.cliente ?? c.codigoCegid
+    if (n != null) {
+      const k = cli(n); k.cobradoCent += t; if (m) alCliente(k, c.gcId, m)
+      if (r) { k.cobradoCent -= r.totalCent; const o = cli(r.cliente); o.cobradoCent += r.totalCent; alCliente(o, kr, r) }
+    } else sinCliente.push({ clave: c.gcId, cent: t, porque: 'Cobro de GoCardless sin cliente de Cegid.' })
   }
   for (const p of planes) {
     const c = p.cobro
     if (c.fecha.slice(0, 7) !== mes || (c.tipo === 'tarjeta' && !c.movementId) || !esCobroDeCliente(c.via)) continue
     const t = cent(c.importe)
-    const claves = new Set([c.clave, `${c.clave}:recargo`, ...c.recibos.map((r) => r.gcId)])
-    const mandado = [...claves].reduce((s, k) => s + (viva.get(k)?.totalCent ?? 0), 0)
+    const lineas = [...new Set(clavesDelCobro(c))].flatMap((k) => { const m = viva.get(k); return m ? [[k, m] as const] : [] })
     const f = via(c.tipo === 'tarjeta' ? 'Tarjeta' : 'Banco')
-    f.cobradoCent += t; f.mandadoCent += mandado; f.pagaFacturaCent += p.pagaFacturaCent; f.noCobroCent += p.noCobroCent
-    if (p.noCobroCent) continue
-    const n = p.cliente ?? [...claves].map((k) => viva.get(k)?.cliente).find((x) => x != null) ?? null
-    if (n != null) { const k = cli(n); k.cobradoCent += t; k.mandadoCent += mandado; k.pagaFacturaCent += p.pagaFacturaCent }
-    else sinCliente.push({ clave: c.clave, cent: t - mandado - p.pagaFacturaCent, porque: p.porque || 'Sin cliente.' })
+    const antes = { ...f }
+    f.cobradoCent += t
+    for (const [k, m] of lineas) aLaVia(f, k, m)
+    f.pagaFacturaCent += p.pagaFacturaCent
+    // Lo que el plan dice del cobro entero (no es cobro, suplido recibido, simplificada), solo de lo que no está ya en una línea:
+    // un cobro con su línea corregida y su decisión diciendo lo mismo cuenta una vez.
+    let resto = t - (f.mandadoCent - antes.mandadoCent) - (f.pagaFacturaCent - antes.pagaFacturaCent) - (f.noCobroCent - antes.noCobroCent) - (f.suplidoRecibidoCent - antes.suplidoRecibidoCent)
+    const tomar = (x: number) => { const y = Math.max(0, Math.min(x, resto)); resto -= y; return y }
+    f.noCobroCent += tomar(p.noCobroCent ?? 0); f.suplidoRecibidoCent += tomar(p.suplidoRecibidoCent ?? 0); f.simplificadaCent += tomar(p.simplificadaCent ?? 0)
+    if (p.noCobroCent || p.suplidoRecibidoCent || p.simplificadaCent) continue
+    const n = p.cliente ?? lineas.map(([, m]) => m.cliente).find((x) => x != null) ?? null
+    if (n != null) {
+      const k = cli(n); k.cobradoCent += t; k.pagaFacturaCent += p.pagaFacturaCent
+      for (const [x, m] of lineas) {
+        // R23l · Las partes repartidas a otro cliente («:reparto», R23k): lo cobrado y lo mandado de esa parte, al suyo.
+        if (x.endsWith(':reparto') && m.cliente !== n) { k.cobradoCent -= m.totalCent; const o = cli(m.cliente); o.cobradoCent += m.totalCent; alCliente(o, x, m) }
+        else alCliente(k, x, m)
+      }
+    } else {
+      const fuera = lineas.reduce((s, [, m]) => s + m.totalCent, 0)
+      sinCliente.push({ clave: c.clave, cent: t - fuera - p.pagaFacturaCent, porque: p.porque || 'Sin cliente.' })
+    }
   }
   const vias = ['GoCardless', 'Banco', 'Tarjeta'].filter((v) => filas.has(v)).map((v) => filas.get(v)!)
-  for (const f of vias) f.diferenciaCent = f.cobradoCent - f.mandadoCent - f.pagaFacturaCent - f.noCobroCent
+  for (const f of vias) f.diferenciaCent = f.cobradoCent - f.mandadoCent - f.pagaFacturaCent - f.noCobroCent - f.suplidoRecibidoCent - f.simplificadaCent
   const total = vias.reduce<FilaVia>((t, f) => ({ via: 'Total', cobradoCent: t.cobradoCent + f.cobradoCent, mandadoCent: t.mandadoCent + f.mandadoCent,
-    pagaFacturaCent: t.pagaFacturaCent + f.pagaFacturaCent, noCobroCent: t.noCobroCent + f.noCobroCent, diferenciaCent: t.diferenciaCent + f.diferenciaCent }),
-  { via: 'Total', cobradoCent: 0, mandadoCent: 0, pagaFacturaCent: 0, noCobroCent: 0, diferenciaCent: 0 })
+    pagaFacturaCent: t.pagaFacturaCent + f.pagaFacturaCent, noCobroCent: t.noCobroCent + f.noCobroCent, suplidoRecibidoCent: t.suplidoRecibidoCent + f.suplidoRecibidoCent,
+    simplificadaCent: t.simplificadaCent + f.simplificadaCent, diferenciaCent: t.diferenciaCent + f.diferenciaCent }),
+  { via: 'Total', cobradoCent: 0, mandadoCent: 0, pagaFacturaCent: 0, noCobroCent: 0, suplidoRecibidoCent: 0, simplificadaCent: 0, diferenciaCent: 0 })
   const clientes = [...porCliente.values()].map((k) => ({ ...k, diferenciaCent: k.cobradoCent - k.mandadoCent - k.pagaFacturaCent }))
     .filter((k) => k.diferenciaCent !== 0).sort((a, b) => a.cliente - b.cliente)
   const cuadra = total.diferenciaCent === 0 && !clientes.length && sinCliente.every((x) => x.cent === 0)
   const frase = `Cobrado en ${nombreMes(mes)}: ${eur(total.cobradoCent)}. Mandado a Cegid ${eur(total.mandadoCent)}, paga facturas que ya existen ${eur(total.pagaFacturaCent)}, `
-    + `no es cobro ${eur(total.noCobroCent)}. ` + (cuadra ? 'Cuadra: 0,00 € de diferencia, cliente a cliente.' : `Diferencia: ${eur(total.diferenciaCent)}${clientes.length ? ` (${clientes.length} ${clientes.length === 1 ? 'cliente' : 'clientes'} con diferencia)` : ''}. Hasta que dé 0,00 €, no se genera nada en Cegid.`)
+    + `no es cobro ${eur(total.noCobroCent)}${total.suplidoRecibidoCent ? `, suplidos recibidos ${eur(total.suplidoRecibidoCent)}` : ''}${total.simplificadaCent ? `, facturas simplificadas ${eur(total.simplificadaCent)}` : ''}. `
+    + (cuadra ? 'Cuadra: 0,00 € de diferencia, cliente a cliente.' : `Diferencia: ${eur(total.diferenciaCent)}${clientes.length ? ` (${clientes.length} ${clientes.length === 1 ? 'cliente' : 'clientes'} con diferencia)` : ''}. Hasta que dé 0,00 €, no se genera nada en Cegid.`)
   return { vias, total, clientes, sinCliente: sinCliente.filter((x) => x.cent !== 0), cuadra, frase }
 }

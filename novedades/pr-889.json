@@ -1,0 +1,20 @@
+[
+ {
+  "id": "889-1",
+  "pr": 889,
+  "fecha": "2026-12-01T04:39:57Z",
+  "producto": "sumied",
+  "apartado": "Ajustes › Ejercicio › «Envío de facturas a clientes»",
+  "frase": "con «Conectar con Google», las facturas salen desde el Gmail de la empresa (por ejemplo, desde facturas@asesoriaqbo.es) y quedan en su carpeta «Enviados». Sumied solo pide permiso para enviar correo, no para leerlo.",
+  "ruta": null
+ },
+ {
+  "id": "889-2",
+  "pr": 889,
+  "fecha": "2026-12-01T04:39:57Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes › «Enviar las facturas»",
+  "frase": "arriba dice desde dónde salen («Sale desde facturas@… (Gmail de QBO)»). Si Gmail pone un límite de envíos, se para y lo dice; las que faltan se envían después.",
+  "ruta": null
+ }
+]

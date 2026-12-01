@@ -1,11 +1,12 @@
 // tests/unit/modules/conta/r23/emitir.test.ts
 //
 // R23 · PR 3 · De la revisión de QBO a lo que se emite (r23/emitir.ts): las líneas como las filas del PDF (la laboral, un
-// trabajador por línea), el IVA repartido para dar exactamente lo cobrado al céntimo, y fuera lo que aún no se emite
+// trabajador por línea), el IVA de cada línea el de la revisión (R23r: línea a línea, r22/iva.ts), y fuera lo que aún no se emite
 // (suplidos, retención), con su porqué. Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { asientoDe, cuentaDeSuplido, loteAEmitir, repartirIva, type Cuenta521 } from '@/modules/conta/gestoria/r23/emitir'
+import { asientoDe, cuentaDeSuplido, loteAEmitir, type Cuenta521 } from '@/modules/conta/gestoria/r23/emitir'
+import { ivaDeLinea } from '@/modules/conta/gestoria/r22/iva'
 import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
 import { filasDeFactura } from '@/modules/conta/gestoria/r22/lineas'
 import { datosBorrador } from '@/modules/conta/gestoria/r22/pdf'
@@ -16,7 +17,9 @@ import { facturaQboPdf } from '../../../../../supabase/functions/_shared/factura
 const linea = (gc: string, baseCent: number, totalCent: number) => ({ gcCobroId: gc, texto: 'X', concepto: { codigo: '00001', nombre: null }, baseCent, ivaPct: 21, totalCent, origen: null })
 function borrador(codigo: number, filas: Borrador['filas'], lineas: ReturnType<typeof linea>[], extra: Partial<Borrador> = {}): Borrador {
   const baseCent = lineas.reduce((s, l) => s + l.baseCent, 0), totalCent = lineas.reduce((s, l) => s + l.totalCent, 0)
-  return { clave: `1:${codigo}`, serie: '1', cliente: { codigo, nombre: `Cliente ${codigo}`, nif: 'B00000000', conNombre: true }, lineas, porTipo: [], baseCent, ivaCent: totalCent - baseCent,
+  // R23r · La cuota de cada línea de la factura, como la calcula la revisión (iva.ts): la de cada fila, redondeada.
+  const ivaFilas = filas.flatMap((a) => (a.fila.tipo === 'linea' ? [ivaDeLinea(a.fila.importeCent, 21)] : a.fila.trabajadores.map((t) => ivaDeLinea(t.importeCent, 21))))
+  return { clave: `1:${codigo}`, serie: '1', cliente: { codigo, nombre: `Cliente ${codigo}`, nif: 'B00000000', conNombre: true }, lineas, porTipo: [], ivaFilas, baseCent, ivaCent: totalCent - baseCent,
     retencion: null, totalCent, forma: 'Domiciliación bancaria SEPA', filas, pagadoEl: null, cuenta: null, anteriores: [], avisos: [], suplidos: [], suplidosAt: null,
     mandadoCent: totalCent, fuera: [], correccionesAt: null, ...extra } as Borrador
 }
@@ -24,13 +27,25 @@ const fl = (nombre: string, mes: string | null, importeCent: number) => ({ fila:
 const grupo = (nombre: string, mes: string, ts: [string, number][]) => ({ fila: { tipo: 'grupo' as const, nombre, mes, explicacion: null,
   trabajadores: ts.map(([n, c]) => ({ nombre: n, cantidad: 1, precioCent: c, importeCent: c })) }, claves: [], avisos: [] })
 
-describe('R23 · el IVA de cada línea', () => {
-  it('reparte los céntimos para dar exactamente el IVA cobrado', () => {
-    // Tres cobros de 33,06 € de base (40,00 € cobrados cada uno): IVA cobrado 6,94 × 3 = 20,82; el 21 % de cada base, 6,94.
-    expect(repartirIva([3306, 3306, 3306], 2082)).toEqual([694, 694, 694])
-    expect(repartirIva([3306, 3306, 3306], 2083)).toEqual([695, 694, 694])
-    // Si una línea tuviera que moverse más de un céntimo, no.
-    expect(repartirIva([100], 30)).toBeNull()
+describe('R23r · el IVA de cada línea emitida es el de la revisión (línea a línea)', () => {
+  it('cada línea, su base al 21 % redondeada; la cuota de la factura y la 477, su suma', () => {
+    // Vemporti (inventado): 20,00 + 400,00 + 200,00 + dos recargos de 1,65 → 4,20 + 84,00 + 42,00 + 0,35 + 0,35 = 130,90.
+    const f = borrador(968, [fl('Gestión laboral', 'octubre 2026', 2000), fl('Otros trámites', null, 40000), fl('Gestoría mensual', 'octubre 2026', 20000),
+      fl('Recargo por cobro devuelto', null, 165), fl('Recargo por cobro devuelto', null, 165)],
+      [linea('A', 2000, 2420), linea('B', 40000, 48400), linea('C', 20000, 24200), linea('D', 165, 200), linea('E', 165, 200)])
+    const l = loteAEmitir([f])
+    expect(l.fuera).toEqual([])
+    expect(l.facturas[0].lineas.map((x) => x.iva_cent)).toEqual([420, 8400, 4200, 35, 35])
+    expect(l.facturas[0].total_cent).toBe(75420)
+    const iva = asientoDe(l.facturas[0], { c430: '43000968', c705: '70500000', c477: '47700021', c521: [] }).find((x) => x.cuenta === '47700021')
+    expect(iva?.haber).toBe(13090)
+  })
+  it('si la cuota de sus líneas no da lo cobrado, no se emite y se dice por qué (ya no se reparte ningún céntimo)', () => {
+    const f = borrador(9, [fl('Gestoría mensual', 'octubre 2026', 3306), fl('Gestoría mensual', 'octubre 2026', 3306), fl('Gestoría mensual', 'octubre 2026', 3306)],
+      [linea('A', 3306, 4000), linea('B', 3306, 4000), linea('C', 3306, 4001)])
+    const l = loteAEmitir([f])
+    expect(l.facturas).toEqual([])
+    expect(l.fuera[0].porque).toBe('El IVA de sus líneas no da lo cobrado: míralo en la revisión.')
   })
 })
 

@@ -71,3 +71,12 @@ describe('R21c · el cuadre dice qué es cada euro', () => {
     expect([c.cuadra, c.sinExplicar]).toEqual([true, []])
   })
 })
+
+describe('R23l · la diferencia de un cobro repartido (R23k)', () => {
+  it('«lo mandado a Cegid no es lo cobrado por GoCardless» ya no sale: cuenta la parte «:reparto» de la otra ficha', () => {
+    const x = explicarDiferencia({ mes: '2026-11', gc: [{ gcId: 'PMREPARTO1', estado: 'paid_out', fecha: '2026-11-04', importe: 145.2, concepto: null, suscripcionId: null, descripcion: null,
+      elegido: null, partyId: 'p828', nombre: 'Cliente Inventado', codigoCegid: 900828 }], planes: [],
+      mandadas: new Map([['PMREPARTO1', 7260], ['PMREPARTO1:reparto', 7260]]), porMandarGc: new Set(), serie3: new Map(), pendientes: [], nombresCegid: new Map() })
+    expect(x.sinExplicar).toEqual([])
+  })
+})

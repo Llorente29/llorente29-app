@@ -1,0 +1,4 @@
+# R23h2 · la vuelta atrás: conta_clientes_datos_aplicar como la dejó el R23h (desde su respaldo); fuera el cron, el pedido y
+# sus funciones. Lo ya escrito en las fichas se queda, con su apunte.
+cuenta: scripts/conta/produccion/cuentas/r23h2-aplicar-segundo-plano.sql
+supabase/vuelta-atras/20261130T1700_r23h2_aplicar_en_segundo_plano.down.sql

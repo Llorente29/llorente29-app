@@ -27,12 +27,14 @@ const aEuros = (x: number) => (x / 100).toFixed(2)
 
 /** Lo revisado vivo (no sustituido) de un mes y una serie, por cliente de Cegid. */
 export async function leerRevisiones(empresa: string, mes: string, serie = '1'): Promise<Map<number, RevisionGuardada>> {
-  const r = await tabla('conta_factura_revision').select('cliente, serie, total, estado, frase, quien, at')
+  const r = await tabla('conta_factura_revision').select('cliente, serie, total, estado, frase, quien, at, por_decision, decision_at')
     .eq('company_id', empresa).eq('mes', `${mes}-01`).eq('serie', serie).is('sustituido_at', null).limit(5000)
   if (r.error) throw new Error(mensaje('No se ha podido leer lo revisado', r.error))
   return new Map(((r.data ?? []) as Fila[]).map((x) => [Number(x.cliente), {
     cliente: Number(x.cliente), serie: String(x.serie), totalCent: cent(x.total), estado: String(x.estado) as EstadoRevision,
     frase: x.frase == null ? null : String(x.frase), quien: x.quien == null ? null : String(x.quien), at: String(x.at),
+    // R23r · La revisión que escribió una decisión (2340): «Revisada al decidir: …» y cuándo se decidió.
+    porDecision: x.por_decision == null ? null : String(x.por_decision), decisionAt: x.decision_at == null ? null : String(x.decision_at),
   }]))
 }
 
@@ -95,7 +97,10 @@ export async function leerCorrecciones(empresa: string, mes: string, serie = '1'
     const comun = { cliente: Number(x.cliente), serie: String(x.serie), clave: String(x.clave), quien: x.quien == null ? null : String(x.quien), at: String(x.at), deshechoAt: x.deshecho_at == null ? null : String(x.deshecho_at) }
     const d = (x.datos ?? {}) as Record<string, unknown>
     if (x.tipo === 'no_se_factura') {
-      return { ...comun, tipo: 'no_se_factura' as const, datos: d.motivo === 'ya_facturado' ? { motivo: 'ya_facturado' as const, factura: String(d.factura ?? '') } : { motivo: 'no_es_cliente' as const, frase: String(d.frase ?? '') } }
+      const datos: NoSeFactura = d.motivo === 'ya_facturado' ? { motivo: 'ya_facturado', factura: String(d.factura ?? '') }
+        : d.motivo === 'suplido_recibido' ? { motivo: 'suplido_recibido', titular: String(d.titular ?? ''), cuenta_id: d.cuenta_id == null ? null : String(d.cuenta_id), cuenta: d.cuenta == null ? null : String(d.cuenta) }
+        : { motivo: 'no_es_cliente', frase: String(d.frase ?? '') }
+      return { ...comun, tipo: 'no_se_factura' as const, datos }
     }
     const datos: CorreccionServicio = {}
     if (typeof d.concepto === 'string') datos.concepto = d.concepto

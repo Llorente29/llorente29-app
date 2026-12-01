@@ -3,8 +3,8 @@
 //
 // R22a · «Revisar las N facturas» del paso 4 de «Facturar el mes», a 1366: noviembre ya mandado a Cegid (cuatro clientes,
 // uno con dos líneas iguales, uno sin facturas anteriores y uno con otro importe). Se prueba cada
-// botón: abrir la revisión, «Para mirar (3)» y cada aviso lleva a su factura con lo marcado en ámbar, Anterior/Siguiente,
-// las flechas del teclado, el buscador, «Solo lo que hay que mirar», «Descargar para QBO» (el PDF y el Excel) y «Volver
+// botón: abrir la revisión, «Con avisos (3)» (R23r: antes «Para mirar») y cada aviso lleva a su factura con lo marcado en ámbar, Anterior/Siguiente,
+// las flechas del teclado, el buscador, el filtro «Ver: Todas · Sin revisar · Con avisos» (R23r), «Descargar para QBO» (el PDF y el Excel) y «Volver
 // al paso 4».
 //
 // R22c · Con la factura de QBO de la maqueta aprobada: el servicio con su mes, el IBAN oculto con el país del mandato,
@@ -25,6 +25,9 @@
 // los de noviembre: una «Vigilancia de Notificaciones» y otra con el nombre de la empresa detrás) sale con «Dos líneas
 // iguales»; en la segunda, «Añadir un texto» propone el nombre limpio, se guarda, sale en la factura detrás del mes y
 // el aviso se va; «Cambiar» y vaciarlo lo quita. El PDF se baja con la factura así.
+//
+// R23k · «Cambiar el cliente» de una factura (con la frase de confirmación) y «Repartir entre dos clientes» una línea
+// (propone la mitad, dice lo que se queda y lo que se va), a 1366 y a 1920. Lo de Cegid se simula: nada sale a Cegid.
 //
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE se simula (como en
 // ../r21/facturar-mes.spec.ts), con datos inventados (T11). Nada se escribe: ni en Sumied ni en Cegid.
@@ -120,6 +123,20 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
     const b = (r.request().postDataJSON() ?? {}) as Fila
     pedidas.push(b)
     if (b.accion === 'banco_leer') return objeto(r, { ok: true, cobros: [], facturados: {}, frase: 'Leído.' })
+    // R23k · «Cambiar el cliente» y «Repartir entre dos clientes»: lo que haría conta-cegid-mandar, en lo leído.
+    if (b.accion === 'cambiar_cliente') {
+      let n = 0
+      for (const x of mandadas) if (x.cliente === Number(b.de)) { x.cliente = Number(b.a); x.incidencia += 100; n++ }
+      return objeto(r, { ok: true, hechas: n, frase: `Hecho: la factura (${n} líneas) es ahora del cliente ${b.a}; en Cegid se quitó la del cliente de antes y se mandó la del nuevo. Vuelve a mirarla.` })
+    }
+    if (b.accion === 'repartir') {
+      const x = mandadas.find((m) => m.gc_cobro_id === b.clave)!
+      const otra = Number(b.cent) / 100
+      mandadas.push({ ...x, gc_cobro_id: `${x.gc_cobro_id}:reparto`, cliente: Number(b.a), incidencia: 900, total: otra, base: Math.round((otra / 1.21) * 100) / 100 })
+      x.total = Math.round((x.total - otra) * 100) / 100; x.base = Math.round((x.total / 1.21) * 100) / 100
+      const eur = (n: number) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
+      return objeto(r, { ok: true, frase: `Repartido: ${eur(x.total)} € se quedan en la factura del cliente ${x.cliente} y ${eur(otra)} € van a la del cliente ${b.a}. Vuelve a mirar las dos.` })
+    }
     return objeto(r, { ok: false, error: 'La prueba no simula esto.' })
   })
   await page.route(/\/rest\/v1\/conta_factura_pendiente\?/, (r) => json(r, []))
@@ -188,10 +205,13 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await expect(hoja.locator('[data-prueba="base"]')).toHaveText('100,00 €')
   await expect(hoja.locator('[data-prueba="iva"]')).toHaveText('21,00 €')
 
-  // «Para mirar (3)»: dos líneas iguales (las dos de 102 salen «Gestoría mensual · octubre 2026»), el cliente sin
-  // facturas anteriores y el importe distinto. R22d: el texto de más de 45 letras ya no.
-  const mirar = page.locator('[data-prueba="para-mirar"]')
-  await expect(mirar).toHaveText('Para mirar (3)')
+  // «Con avisos (3)» (R23r: antes «Para mirar»; cuenta las facturas sin revisar con avisos): dos líneas iguales (las dos
+  // de 102 salen «Gestoría mensual · octubre 2026»), el cliente sin facturas anteriores y el importe distinto. R22d: el
+  // texto de más de 45 letras ya no.
+  const mirar = page.locator('[data-prueba="con-avisos"]')
+  await expect(mirar).toHaveText('Con avisos (3)')
+  await expect(mirar).toHaveAttribute('title', 'Avisos para QBO; no salen en la factura del cliente')
+  await expect(page.locator('[data-prueba="sin-revisar"]')).toHaveText('Sin revisar (4)')
   await mirar.click()
   const avisos = page.locator('[data-prueba="aviso"]')
   await expect(avisos).toHaveCount(3)
@@ -234,7 +254,7 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 3 de 4')
 
-  // El buscador y «Solo lo que hay que mirar».
+  // El buscador y el filtro (R23r: «Ver: Todas · Sin revisar · Con avisos»).
   const buscar = page.getByRole('searchbox', { name: 'Buscar cliente' })
   await buscar.fill('reformas')
   await expect(page.locator('[data-prueba="cual"]')).toHaveText('Factura 1 de 1')
@@ -242,9 +262,9 @@ test('«Revisar las 4 facturas» a 1366: para mirar, navegar, buscar, filtrar y 
   await buscar.fill('nadie así')
   await expect(page.locator('[data-prueba="sin-resultados"]')).toHaveText('Ningún cliente con «nadie así».')
   await buscar.fill('')
-  await page.getByLabel('Solo lo que hay que mirar').check()
+  await page.locator('[data-prueba="filtro-con-avisos"]').click()
   await expect(page.locator('[data-prueba="cual"]')).toHaveText(/de 3$/)
-  await page.getByLabel('Solo lo que hay que mirar').uncheck()
+  await page.locator('[data-prueba="filtro-todas"]').click()
   await expect(page.locator('[data-prueba="cual"]')).toHaveText(/de 4$/)
 
   // «Descargar para QBO»: el PDF con las 4 y el Excel.
@@ -316,7 +336,7 @@ test('R22d · la laboral con dos trabajadores a 1366: partida en uno por línea 
   await foto(page, 'laboral-partida-1366')
   // En «Para mirar», la que no se parte; la partida, no.
   await buscar.fill('')
-  const mirar = page.locator('[data-prueba="para-mirar"]')
+  const mirar = page.locator('[data-prueba="con-avisos"]')
   await mirar.click()
   const avisos = page.locator('[data-prueba="aviso"]')
   await expect(avisos.filter({ hasText: 'Dos trabajadores' })).toHaveCount(1)
@@ -398,17 +418,42 @@ for (const ancho of [1366, 1920]) {
     await expect(page.locator('[data-prueba="que-esta-mal"]')).toHaveCount(0)
     expect(llamadas).toHaveLength(1)
 
-    // El teclado: B (bien) en la 102 y pasa a la 103; → no hace falta. B en la 103 y la 104.
+    // R23r · Lo pendiente: «Sin revisar (3)»; «Con avisos (3)» (la 101 no tiene avisos: 102, 103 y 104).
+    const sinRevisar = page.locator('[data-prueba="sin-revisar"]')
+    const conAvisos = page.locator('[data-prueba="con-avisos"]')
+    await expect(sinRevisar).toHaveText('Sin revisar (3)')
+    await expect(conAvisos).toHaveText('Con avisos (3)')
+
+    // El teclado: B (bien) en la 102 (con avisos) y pasa a la 103. Los contadores bajan y la 102 ya no sale como pendiente.
     await page.keyboard.press('b')
     await expect(cual).toHaveText('Factura 3 de 4')
+    await expect(sinRevisar).toHaveText('Sin revisar (2)')
+    await expect(conAvisos).toHaveText('Con avisos (2)')
+    await conAvisos.click()
+    await expect(page.locator('[data-prueba="lista-mirar"]')).not.toContainText('Talleres de Prueba')
+    await conAvisos.click()
+    // En su panel, sus avisos en gris, ya vistos.
+    await page.keyboard.press('ArrowLeft')
+    await expect(cual).toHaveText('Factura 2 de 4')
+    await expect(page.locator('[data-prueba="avisos-factura"]')).toHaveAttribute('data-visto', 'si')
+    await expect(page.locator('[data-prueba="avisos-vistos"]')).toHaveText('Visto por Persona de Prueba el 28/11. No hace falta volver a mirarlos.')
+    await foto(page, `avisos-vistos-${ancho}`, false)
+
+    // «Sin revisar (2)»: solo las que faltan; B en la 103 y queda la 104; «Está bien» en la última: no queda ninguna.
+    await sinRevisar.click()
+    await expect(page.locator('[data-prueba="filtro-sin-revisar"]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(cual).toHaveText('Factura 1 de 2')
+    await foto(page, `sin-revisar-${ancho}`, false)
     await page.keyboard.press('b')
-    await expect(cual).toHaveText('Factura 4 de 4')
+    await expect(cual).toHaveText('Factura 1 de 1')
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="cliente"]')).toHaveText('Reformas de Prueba, S.L.')
     await expect(avance).toHaveText('Revisadas 3 de 4')
     await expect(darVisto).toHaveCount(0)
-
-    // La última: «Está bien» y ya se puede dar el visto bueno.
     await page.locator('[data-prueba="esta-bien"]').click()
     await expect(avance).toHaveText('Revisadas 4 de 4')
+    await expect(sinRevisar).toHaveText('No queda ninguna sin revisar')
+    await expect(page.locator('[data-prueba="sin-resultados"]')).toContainText('No queda ninguna sin revisar.')
+    await expect(conAvisos).toHaveCount(0)
     await expect(page.locator('[data-prueba="hay-errores"]')).toHaveCount(0)
     await expect(page.locator('[data-prueba="todo-correcto"]')).toContainText('Las 4 facturas están bien.')
     await foto(page, `todo-correcto-${ancho}`, false)
@@ -805,6 +850,70 @@ for (const ancho of [1366, 1920]) {
     // Nada se emite ni va a Cegid.
     expect(pedidas.filter((p) => p.accion !== 'banco_leer')).toEqual([])
     expect(llamadas.map((x) => x.que)).toEqual(['guardar', 'deshacer'])
+    expect(errores).toEqual([])
+  })
+}
+
+for (const ancho of [1366, 1920]) {
+  test(`R23k · «Cambiar el cliente» y «Repartir entre dos clientes» a ${ancho}`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: ancho, height: ancho === 1366 ? 768 : 1080 })
+    const errores: string[] = []
+    page.on('pageerror', (e) => errores.push(e.message))
+    const s = await entrarComo(page, CUENTA_A.email)
+    const Q = await empresa(s)
+    const { pedidas } = await simular(page, Q)
+    await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+    await page.getByRole('button', { name: 'Revisar las 4 facturas' }).click()
+    await expect(page.locator('[data-prueba="numero"]')).toHaveText('4')
+
+    // «Cambiar el cliente»: la de Reformas (104, 242,00 €) es de Talleres (102).
+    await page.locator('.r22-buscar').fill('Reformas')
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="cliente"]')).toHaveText('Reformas de Prueba, S.L.')
+    await page.locator('[data-prueba="cambiar-cliente"]').click()
+    const caja = page.locator('[data-prueba="caja-cambiar-cliente"]')
+    await expect(caja.getByRole('heading', { name: 'Cambiar el cliente' })).toBeVisible()
+    await expect(caja.locator('[data-prueba="si-cambiar"]')).toBeDisabled()
+    await caja.locator('[data-prueba="buscar-cliente"]').fill('talleres')
+    await expect(caja.locator('[data-prueba="opcion-cliente"]')).toHaveCount(1)
+    await caja.locator('[data-prueba="opcion-cliente"]').click()
+    await expect(caja.locator('[data-prueba="frase-confirmar-cambio"]')).toHaveText(
+      'Vas a pasar esta factura de Reformas de Prueba, S.L. a Talleres de Prueba, S.L.: se quita de Cegid la de Reformas de Prueba, S.L. y se manda a Cegid la de Talleres de Prueba, S.L. ¿Cambiar?')
+    await foto(page, `cambiar-cliente-${ancho}`, false)
+    await caja.locator('[data-prueba="si-cambiar"]').click()
+    await expect(caja).toHaveCount(0)
+    await expect(page.locator('[data-prueba="frase-cambio"]')).toContainText('es ahora del cliente 102')
+    expect(pedidas).toContainEqual(expect.objectContaining({ accion: 'cambiar_cliente', mes: MES, serie: '1', de: 104, a: 102 }))
+    // Después de cambiar, se ve la factura del cliente nuevo (sin el buscador de antes), y hay una factura menos.
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="cliente"]')).toHaveText('Talleres de Prueba, S.L.')
+    await expect(page.locator('.r22-buscar')).toHaveValue('')
+    await expect(page.locator('[data-prueba="numero"]')).toHaveText('3')
+
+    // «Repartir entre dos clientes»: el cobro de 145,20 € del 103, la mitad para el 101.
+    await page.locator('.r22-buscar').fill('Cliente Nuevo')
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="cliente"]')).toHaveText('Cliente Nuevo de Prueba, S.L.')
+    await page.locator('[data-prueba="revisor"] [data-prueba="corregir"]').first().click()
+    await page.locator('[data-prueba="repartir"]').click()
+    const rep = page.locator('[data-prueba="caja-repartir"]')
+    await expect(rep.locator('[data-prueba="importe-repartir"]')).toHaveValue('72,60')
+    await rep.locator('[data-prueba="buscar-cliente"]').fill('101')
+    await rep.locator('[data-prueba="opcion-cliente"]').click()
+    await expect(rep.locator('[data-prueba="como-queda-reparto"]')).toContainText('Se quedan 72,60 € en la factura de Cliente Nuevo de Prueba, S.L. y van 72,60 € a la de Construcciones Ficticias, S.A.')
+    await rep.locator('[data-prueba="importe-repartir"]').fill('70,04')
+    await expect(rep.locator('[data-prueba="falta-repartir"]')).toContainText('no sale al céntimo')
+    await expect(rep.locator('[data-prueba="si-repartir"]')).toBeDisabled()
+    await rep.locator('[data-prueba="importe-repartir"]').fill('72,60')
+    await foto(page, `repartir-${ancho}`, false)
+    await rep.locator('[data-prueba="si-repartir"]').click()
+    await expect(rep).toHaveCount(0)
+    await expect(page.locator('[data-prueba="frase-correccion"]')).toContainText('Repartido')
+    expect(pedidas).toContainEqual(expect.objectContaining({ accion: 'repartir', mes: MES, clave: 'PM4', a: 101, cent: 7260 }))
+    await page.locator('.r22-buscar').fill('Construcciones')
+    await expect(page.locator('[data-prueba="revisor"] [data-prueba="parte-repartida"]')).toHaveText('Parte de un cobro repartido con otro cliente')
+    await expect(page.locator('[data-prueba="factura"] [data-prueba="total-factura"]')).toHaveText('193,60 €')
+    await foto(page, `parte-repartida-${ancho}`, false)
     expect(errores).toEqual([])
   })
 }

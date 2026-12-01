@@ -1,0 +1,6 @@
+# BQ1 · Usuarios de Bitrix24 bloqueados en la pestaña de Sumied.
+# 1706, 1707 y 1708 (solo añaden: desde la rama, de verdad, W05), con su prueba.
+supabase/migrations/20261130T1706_bq1_pestana_bloqueo.sql
+supabase/migrations/20261130T1707_bq1_pestana_bloqueo_datos.sql
+supabase/migrations/20261130T1708_bq1_pestana_bloqueo_aviso.sql
+supabase/staging/sql/20261130_bq1_pestana_bloqueo_prueba.sql

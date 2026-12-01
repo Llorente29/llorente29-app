@@ -7,6 +7,8 @@
 //   · la tabla dice, serie a serie, el último de Cegid y el siguiente de Sumied; si Cegid va por delante, lo dice en ámbar:
 //     no se emite nada en esa serie hasta aclararlo;
 //   · apagar vuelve a dejar que facture Cegid; la numeración se queda como está.
+// R23g · Encender pide confirmación: primero se lee Cegid y se enseña, serie a serie, por qué número seguirá Sumied; solo
+// con «Sí, encender» cambia algo. Aplicar la base no lo enciende nunca: lo enciende una persona aquí.
 // Mientras esté apagado, nada cambia en ninguna otra pantalla. Encender o apagar confirma o falla en pantalla (regla 8).
 
 import { useEffect, useState } from 'react'
@@ -30,6 +32,7 @@ export function ApartadoFacturarConSumied({ quien, movil, nombre }: { quien: Qui
   const [avance, setAvance] = useState<string | null>(null)
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
+  const [preguntar, setPreguntar] = useState<{ frase: string; leidas: number; anio: number } | null>(null)
 
   useEffect(() => {
     if (!gestoria) return
@@ -42,15 +45,26 @@ export function ApartadoFacturarConSumied({ quien, movil, nombre }: { quien: Qui
   if (!gestoria) return null
   if (!n && !error) return <TarjetaCargando />
 
-  async function encender() {
-    setOcupado(true); setHecho(null); setFallo(null)
+  /** Lee Cegid y enseña por qué número seguirá cada serie; no cambia nada hasta «Sí, encender». */
+  async function leerYPreguntar() {
+    setOcupado(true); setHecho(null); setFallo(null); setPreguntar(null)
     try {
       const anio = Number(desde.slice(0, 4))
       const leidas = await leerFacturasCegid(quien.companyId, anio, setAvance)
+      const antes = await leerNumeracionSumied(quien.companyId)
+      setN(antes)
+      const lista = antes.series.map((s) => `serie ${s.serie}, la ${s.siguienteTexto}`).join('; ')
+      setPreguntar({ leidas, anio, frase: `Vas a encender «Facturar con Sumied» desde el ${fechaLarga(desde)}: desde ese día factura Sumied y Cegid ya no. Sumied seguirá la numeración de Cegid: ${lista || 'ninguna serie leída'}. ¿Encender?` })
+    } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false); setAvance(null) }
+  }
+  async function encender() {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try {
       setAvance('Poniendo la numeración de QBO en Sumied…')
       const r = await facturarConSumied(quien.companyId, true, desde, nombre)
       const lista = r.series.map((s) => `serie ${s.serie}, la ${s.siguienteTexto}`).join('; ')
-      setHecho(`Encendido desde el ${fechaLarga(desde)}: factura Sumied y Cegid ya no. Leídas ${leidas} facturas de Cegid de ${anio}. La siguiente de cada serie: ${lista}.`)
+      setHecho(`Encendido desde el ${fechaLarga(desde)}: factura Sumied y Cegid ya no. Leídas ${preguntar?.leidas ?? 0} facturas de Cegid de ${preguntar?.anio ?? desde.slice(0, 4)}. La siguiente de cada serie: ${lista}.`)
+      setPreguntar(null)
       setVuelta((v) => v + 1)
     } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false); setAvance(null) }
   }
@@ -93,7 +107,17 @@ export function ApartadoFacturarConSumied({ quien, movil, nombre }: { quien: Qui
         {!on && (
           <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 10 }}>
             <CampoTexto etiqueta="Desde qué día" tipo="date" valor={desde} cambiar={setDesde} deshabilitado={ocupado} />
-            <button type="button" className="cx-boton" disabled={ocupado || !desde} onClick={() => { void encender() }}>Leer Cegid y encender</button>
+            <button type="button" className="cx-boton" disabled={ocupado || !desde || !!preguntar} onClick={() => { void leerYPreguntar() }}>Leer Cegid y encender</button>
+          </div>
+        )}
+        {!on && preguntar && (
+          <div role="alertdialog" aria-label="Confirmar «Facturar con Sumied»" data-prueba="confirmar-facturar-sumied"
+            style={{ marginTop: 10, padding: 14, borderRadius: 10, background: '#f2f7f6', border: '1px solid #dce6e5' }}>
+            <p style={{ margin: '0 0 10px', fontWeight: 600 }}>{preguntar.frase}</p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void encender() }}>Sí, encender</button>
+              <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => setPreguntar(null)}>No, todavía no</button>
+            </div>
           </div>
         )}
         {on && (

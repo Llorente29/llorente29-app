@@ -1,0 +1,20 @@
+[
+ {
+  "id": "907-1",
+  "pr": 907,
+  "fecha": "2026-12-01T05:43:44Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "el botón «Excel» baja un libro nuevo y presentable para QBO, con la hoja «Conceptos» (una fila por línea de factura) y los totales por concepto.",
+  "ruta": null
+ },
+ {
+  "id": "907-2",
+  "pr": 907,
+  "fecha": "2026-12-01T05:43:44Z",
+  "producto": "sumied",
+  "apartado": "Tres botones claros en la tarjeta del paso 3",
+  "frase": "«Facturas (PDF)» (el mismo PDF con todas las facturas que baja «Revisar las facturas»), «Resumen (PDF)» (el de antes) y «Excel». Debajo: «Para QBO: las facturas en PDF y el Excel con todos los conceptos».",
+  "ruta": null
+ }
+]
