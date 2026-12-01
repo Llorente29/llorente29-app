@@ -25,7 +25,7 @@ import { casosDelMes, cuadreDelMes, euros, mesLargo, pasoCinco, pasoCuatro, paso
 import { facturasDelMes } from '../q10/facturasDelMes'
 import { leerFacturasDelMes } from '../q10/datos'
 import { codigosCegid } from '../q10/equivalencias'
-import { armarCasos, CONCEPTOS, explicarDiferencia, mesesDelSelector, type Accion } from './armar'
+import { armarCasos, CONCEPTOS, conceptosParaElegir, enPalabrasDeQbo, explicarDiferencia, mesesDelSelector, type Accion } from './armar'
 import { retieneQ10 } from '../q10/serie'
 import { darVistoBueno, dejarParaDespues, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
@@ -45,6 +45,8 @@ import { leerAvanceEmision, leerEmitidasQbo } from '@/modules/conta/services/emi
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
+/** R23t · Lo guardó Sumied solo en Pendientes porque quedó fuera de lo mandado (no lo dejó nadie a propósito). */
+const esFueraDeLoMandado = (motivo: string) => motivo.includes('Quedó fuera de lo mandado a Cegid')
 const hora = () => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }).format(new Date())
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -185,10 +187,12 @@ export function FacturarMesPage() {
     const cobrosPorMandar = listos1.reduce((t, k) => t + k.lineas.length, 0) + planesBanco.filter((x) => x.estado === 'listo').length
     // Lo mandado antes de esta pantalla: lo que quedó fuera ya es un pendiente (no entró en lo mandado).
     const yaMandado = vivas.length > 0 && cobrosPorMandar === 0
-    const dejadosVivos = misDejados.filter((p) => !misResueltos.has(p.clave))
+    // R23t · Lo que guardó Sumied solo (quedó fuera de lo que ya está en las facturas) no está dejado a propósito: nadie lo ha
+    // visto. Cuenta como nuevo hasta que alguien lo resuelva o lo deje para después.
+    const dejadosVivos = misDejados.filter((p) => !misResueltos.has(p.clave)).map((p) => ({ ...p, aProposito: !esFueraDeLoMandado(p.motivo) }))
     const dejadas = new Set(dejadosVivos.map((p) => p.clave))
     const fuera: PendienteGuardado[] = yaMandado ? entradas.filter((c) => !c.decidido && !dejadas.has(c.clave)).map((c) => ({ id: `fuera:${c.clave}`, clave: c.clave, tipo: c.tipo, mes,
-      cliente: c.cliente, importeCent: c.importeCent, motivo: `${c.frase} Quedó fuera de lo mandado a Cegid.`, dejadoPor: null as unknown as string, dejadoAt: '' })) : []
+      cliente: c.cliente, importeCent: c.importeCent, motivo: `${c.frase} Quedó fuera de lo mandado a Cegid.`, dejadoPor: null as unknown as string, dejadoAt: '', aProposito: false })) : []
     const pendientes = [...dejadosVivos, ...fuera]
     const casos = casosDelMes(mes, entradas, pendientes)
     // R23n · Cada línea viva con «No se factura» va a su fila (suplido recibido, paga una factura que ya existía o no es un
@@ -219,7 +223,8 @@ export function FacturarMesPage() {
       return { serie: f.serie, codigo: f.codigo, cliente: f.cliente, totalCent: Math.round(Number(f.total ?? 0) * 100), mes: m >= mes ? mes : m }
     })) : null
     const vb = vbL.datos ?? null
-    const preparado = { cobradoCent: cuadre.cobradoCent, listos: cobrosPorMandar + vivas.length, casos: casos.length }
+    // R23t · «Pendiente de decidir»: solo lo que de verdad hay que decidir (ni lo dejado a propósito ni lo que espera al banco).
+    const preparado = { cobradoCent: cuadre.cobradoCent, listos: cobrosPorMandar + vivas.length, casos: casos.filter((c) => c.estado === 'por_resolver' || c.estado === 'nuevo').length }
     const estado = { preparado, casos, cuadre, porMandar: cobrosPorMandar, mandados: vivas.length, paso4, vistoBueno: vb, paso5,
       sumied: mesSumied ? em.datos ?? { emitido: false, emitidas: 0, sinPdf: 0 } : null }
     // R23p · Los cobros ya resueltos que aún no están en una factura (los de «Añadir N cobros a las facturas»): en «Lo que se
@@ -356,6 +361,13 @@ export function FacturarMesPage() {
   const dejar = (c: { clave: string; tipo: CasoVista['tipo']; cliente: string | null; importeCent: number }, motivo: string) =>
     dejarParaDespues({ empresa: empresa.id, clave: c.clave, tipo: c.tipo, mes, cliente: c.cliente, importeCent: c.importeCent, motivo })
   const guardadoDe = (k: string) => misDejados.find((p) => p.clave === k) ?? null
+  // R23t · «Dejar para después» de un caso nuevo que Sumied ya guardó solo: se quita lo guardado por Sumied y se deja a
+  // propósito, con el motivo de quien lo deja (la base no deja dos pendientes vivos de un mismo caso).
+  const dejarAProposito = async (c: { clave: string; tipo: CasoVista['tipo']; cliente: string | null; importeCent: number }, motivo: string) => {
+    const g = guardadoDe(c.clave)
+    if (g && esFueraDeLoMandado(g.motivo)) await deshacerPendiente(g.id)
+    return dejar(c, motivo)
+  }
   const fechaHora = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
   const vista = (c: (typeof todo.casos)[number]): CasoVista => {
     const acciones = armarAcciones(c.clave)
@@ -364,37 +376,43 @@ export function FacturarMesPage() {
       : acciones.some((a) => a.efecto.que === 'atar_a_mano') ? 'cliente' as const : null
     const g = guardadoDe(c.clave)
     // R21f · Lo que quedó fuera de lo mandado lo guarda Sumied, no una persona: no se dice «dejado por» ni se deshace.
-    const fueraDeLoMandado = !!g && g.motivo.includes('Quedó fuera de lo mandado a Cegid')
+    const fueraDeLoMandado = !!g && esFueraDeLoMandado(g.motivo)
+    // R23t · Lo que espera al banco no tiene botones: no hay nada que decidir hasta que entre el abono.
+    if (c.estado === 'esperando') return { ...c, acciones: [], resuelto: false, aMano: null, deshacer: false, hecho: null }
     return { ...c, acciones, resuelto: false, aMano, deshacer: !!g && !fueraDeLoMandado,
-      hecho: c.estado === 'pendiente' ? (g && !fueraDeLoMandado ? `En Pendientes: lo dejó ${g.dejadoPor ?? 'alguien'} el ${fechaHora(g.dejadoAt)}.`
-        : 'En Pendientes: quedó fuera de lo mandado a Cegid.') : null }
+      hecho: c.estado === 'pendiente' && g ? `En Pendientes: lo dejó ${g.dejadoPor ?? 'alguien'} el ${fechaHora(g.dejadoAt)}.` : null }
   }
   const armarAcciones = (k: string) => todo.acciones.get(k) ?? []
 
-  const casosVista: CasoVista[] = [...todo.casos.map(vista), ...[...misResueltos.values()].map((x) => x.caso)]
+  // R23t · Con «Facturar con Sumied», las frases de los casos sin «Cegid» (enPalabrasDeQbo): los conceptos y los clientes son de QBO.
+  const palabras = (c: CasoVista): CasoVista => (mesSumied ? { ...c, tipoTexto: enPalabrasDeQbo(c.tipoTexto), frase: enPalabrasDeQbo(c.frase), propuesta: enPalabrasDeQbo(c.propuesta),
+    falta: enPalabrasDeQbo(c.falta), hecho: enPalabrasDeQbo(c.hecho), acciones: c.acciones.map((a) => ({ ...a, texto: enPalabrasDeQbo(a.texto) })) } : c)
+  const casosVista: CasoVista[] = [...todo.casos.map(vista), ...[...misResueltos.values()].map((x) => x.caso)].map(palabras)
+  // R23t · «Otro concepto»: todos los conceptos de QBO leídos, los más usados en las facturas del año primero.
+  const conceptos = cg.datos?.conceptos.length ? conceptosParaElegir(cg.datos.conceptos, cg.datos.facturas) : CONCEPTOS
   const alAccion = async (k: string, a: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string }) => {
     const c = casosVista.find((x) => x.clave === k)
     if (!c) return
     const e = a.efecto
     if (e.que === 'dejar') {
       setOcupado(k); frase(k, { estado: 'trabajando', frase: 'Guardando…' })
-      try { const r = await dejar(c, e.motivo); frase(k, { estado: 'bien', frase: r.frase }); pd.recargar() }
+      try { const r = await dejarAProposito(c, e.motivo); frase(k, { estado: 'bien', frase: r.frase }); pd.recargar() }
       catch (er) { frase(k, { estado: 'mal', frase: msg(er) }) } finally { setOcupado(null) }
       return
     }
     const hacer = async (): Promise<string> => {
       switch (e.que) {
         case 'atar': return atarFichaCegid(empresa.id, e.partyId, e.codigo, e.como)
-        case 'atar_a_mano': if (!aMano?.cliente) throw new Error('Escribe el número de cliente de Cegid.'); return atarFichaCegid(empresa.id, e.partyId, aMano.cliente, 'a_mano')
+        case 'atar_a_mano': if (!aMano?.cliente) throw new Error('Escribe el código del cliente.'); return atarFichaCegid(empresa.id, e.partyId, aMano.cliente, 'a_mano')
         case 'paga_factura': return decidirBancoCegid(empresa.id, e.clave, 'paga_factura', null, e.cliente, null, e.factura)
         case 'facturar': return decidirBancoCegid(empresa.id, e.clave, 'facturar', e.concepto, e.cliente, null, null)
         case 'facturar_a_mano': {
           const cli = aMano?.cliente ?? e.cliente
-          if (!aMano?.concepto || !cli) throw new Error('Para facturar, elige el concepto y escribe el cliente de Cegid.')
+          if (!aMano?.concepto || !cli) throw new Error('Para facturar, elige el concepto y escribe el código del cliente.')
           return decidirBancoCegid(empresa.id, e.clave, 'facturar', aMano.concepto, cli, null, null)
         }
         case 'concepto': return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, e.concepto)
-        case 'concepto_a_mano': if (!aMano?.concepto) throw new Error('Elige el concepto de Cegid.'); return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, aMano.concepto)
+        case 'concepto_a_mano': if (!aMano?.concepto) throw new Error('Elige el concepto.'); return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, aMano.concepto)
         case 'releer': return leerTodoCegid(empresa.id, anio, (f) => frase(k, { estado: 'trabajando', frase: f }))
         case 'suplido_recibido': {
           const t = (aMano?.titular ?? '').trim()
@@ -424,11 +442,11 @@ export function FacturarMesPage() {
     } catch (er) { frase(k, { estado: 'mal', frase: msg(er) }) } finally { setOcupado(null) }
   }
   const dejarTodos = async () => {
-    const quedan = todo.casos.filter((c) => c.estado === 'por_resolver')
+    const quedan = todo.casos.filter((c) => c.estado === 'por_resolver' || c.estado === 'nuevo')
     let hechos = 0
     setOcupado('casos')
     try {
-      for (const c of quedan) { await dejar(c, c.frase); hechos += 1 }
+      for (const c of quedan) { await dejarAProposito(c, c.frase); hechos += 1 }
       frase('casos', { estado: 'bien', frase: `Dejados para después ${hechos} ${hechos === 1 ? 'caso' : 'casos'}: quedan en «Pendientes», fuera de esta factura.` })
     } catch (er) { frase('casos', { estado: 'mal', frase: `Dejados ${hechos} de ${quedan.length}. Se ha parado: ${msg(er)}` }) } finally { setOcupado(null); pd.recargar() }
   }
@@ -511,8 +529,9 @@ export function FacturarMesPage() {
       sinCobros={sinCobros}
       revisar={todo.paso4 ? { facturas: todo.paso4.serie1.facturas, alAbrir: () => { setRevisando(clave); window.scrollTo({ top: 0 }) } } : null}
       pasos={todo.pasos} preparar={{ frase: fraseDe('preparar'), alPulsar: () => void preparar() }}
-      casos={casosVista} ocupado={ocupado} frases={Object.fromEntries(Object.entries(frases).filter(([k]) => k.startsWith(`${clave}|`)).map(([k, v]) => [k.slice(clave.length + 1), v]))}
-      conceptos={CONCEPTOS} alAccion={(k, a, x) => void alAccion(k, a, x)} cuentas555={c555.datos ?? null}
+      casos={casosVista} ocupado={ocupado} frases={Object.fromEntries(Object.entries(frases).filter(([k]) => k.startsWith(`${clave}|`))
+        .map(([k, v]) => [k.slice(clave.length + 1), mesSumied ? { ...v, frase: enPalabrasDeQbo(v.frase) } : v]))}
+      conceptos={conceptos} alAccion={(k, a, x) => void alAccion(k, a, x)} cuentas555={c555.datos ?? null}
       alDeshacer={(k) => {
         const g = guardadoDe(k)
         if (!g) return
@@ -528,8 +547,8 @@ export function FacturarMesPage() {
       comprobar={{ frase: paso5Frase, faltan: todo.paso5?.faltan ?? null, alPulsar: () => void comprobar() }}
       pendientes={todo.pendientes.map((p) => ({ clave: p.clave, mes: p.mes, cliente: p.cliente, importeCent: p.importeCent,
         // R21h · El motivo, con las palabras de hoy de su tarjeta (sin el texto técnico que se guardó) y sin repetir «Quedó fuera…».
-        motivo: [todo.casos.find((c) => c.clave === p.clave)?.frase ?? p.motivo, todo.casos.find((c) => c.clave === p.clave)?.falta ?? '']
-          .join(' ').replace(/\s*Quedó fuera de lo mandado a Cegid\.?/g, '').trim() }))}
+        motivo: ((m: string) => (mesSumied ? enPalabrasDeQbo(m) : m))([todo.casos.find((c) => c.clave === p.clave)?.frase ?? p.motivo, todo.casos.find((c) => c.clave === p.clave)?.falta ?? '']
+          .join(' ').replace(/\s*Quedó fuera de lo mandado a Cegid\.?/g, '').trim()) }))}
       conError={[...(rv.datos?.values() ?? [])].filter((x) => x.estado === 'error').map((x) => ({ clave: `${x.serie}|${x.cliente}`,
         cliente: `${cg.datos?.clientes.find((c) => c.codigo === x.cliente)?.nombre ?? `Cliente ${x.cliente} de Cegid`} (${x.cliente})`, importeCent: x.totalCent,
         frase: x.frase ?? '', quien: x.quien }))}
