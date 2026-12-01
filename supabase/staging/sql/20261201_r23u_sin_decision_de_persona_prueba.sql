@@ -9,6 +9,8 @@
 --     al decidir por eso;
 --   · 9536: «Está bien» de antes y después un cobro del banco decidido por una persona → no se toca.
 -- Y la vuelta atrás deja conta_factura_revision exactamente como estaba (la huella de todas sus filas).
+-- sin usuario: la 0612 es una migración de datos que corre como el dueño de la base (no la llama ninguna pantalla); su regla
+-- (_conta_factura_decidida) la prueba como usuario 20261201_r23u_serie3_y_revision_prueba.sql.
 
 begin;
 do $$ begin
