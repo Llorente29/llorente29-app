@@ -4,10 +4,10 @@
 -- códigos y números (T11).
 --   1. La relación de cobros y facturas de noviembre de QBO (como el administrador de QBO; sin la empresa de QBO, en staging,
 --      «sin la empresa de QBO»): cobrado · nueva · existente · pendiente · suplidos · diferencia · cuadra. Con la tanda:
---      existente 3.992,09 → 3.399,97 (−592,12 €: 84,70 + 74,60 por la regla, 100,00 + 314,60 + 18,22 por la 1635) y pendiente +592,12
+--      existente 3.992,09 → 3.315,77 (−676,32 €: 84,70 + 74,60 por la regla, 100,00 + 338,80 + 18,22 + 60,00 por la 1635) y pendiente +676,32
 --      (hasta que se manden desde «Facturar el mes»); cobrado y diferencia (0), igual.
 --   2. Los 5 cobros de la revisión de QBO del 01/12 en la relación: clave=cliente/donde/factura de cada parte.
---   3. Las decisiones de los cobros de 100,00 € (01/11), 338,80 € (13/11) y 18,22 € (11/11): decisión/cliente/concepto/factura/quién.
+--   3. Las decisiones de los cobros de 100,00 € (01/11), 338,80 € (13/11) 18,22 € (11/11) y 60,00 € (10/11): decisión/cliente/concepto/factura/quién.
 --   4. Las partes y las líneas de toda la empresa: cuántas y su huella.
 --   5. Las líneas mandadas de noviembre (vivas): no cambian.
 -- Los «claims» se ponen solo para las medidas 1 y 2 y se quitan al final: lo que venga después corre como antes.
@@ -24,21 +24,21 @@ select clave, valor from (
        from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x) else 'sin la empresa de QBO' end valor
   union all
   -- quieta: como la 1
-  select 2, 'Relación de noviembre · los 5 cobros de la revisión de QBO del 01/12 · clave=cliente/donde/factura de cada parte',
+  select 2, 'Relación de noviembre · los 6 cobros de la revisión de QBO del 01/12 · clave=cliente/donde/factura de cada parte',
     case when exists (select 1 from public.company c where c.id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and public.belongs_to_account(c.account_id)) then
     (select coalesce(string_agg((c->>'clave') || '=' || coalesce(c->>'cliente', '-') || '/' || (c->>'donde') || '/' ||
               (select string_agg((p->>'que') || ':' || coalesce(p->>'factura', 'sin número') || ':' || (p->>'cent'), '+' order by p->>'que', p->>'factura') from jsonb_array_elements(c->'partes') p), ' ' order by c->>'clave'), 'ninguno')
        from (select public.conta_qbo_relacion_del_mes('58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01') r) x, jsonb_array_elements(x.r->'cobros') c
       where c->>'clave' in ('mov:20e6a7d0-c2ab-43ed-adb1-89ce04c5948f', 'mov:3112c543-d4c8-4b1a-9843-1c64ae15b8f2', 'mov:bd5eb5a9-cedd-4887-aedb-4fb94367a398',
-                            'mov:d026732c-0bdf-49ed-a3ab-9b8ccef46931', 'mov:b346eefb-b9ed-436c-a235-4b9d28bc7792')) else 'sin la empresa de QBO' end
+                            'mov:d026732c-0bdf-49ed-a3ab-9b8ccef46931', 'mov:b346eefb-b9ed-436c-a235-4b9d28bc7792', 'mov:e99b91f6-a5cf-4e6f-8e8e-b0242187eaa9')) else 'sin la empresa de QBO' end
 ) q order by o;
 select 'Claims al acabar' clave, coalesce(nullif(set_config('request.jwt.claims', '', false), ''), 'quitados') valor;
 select clave, valor from (
-  -- quieta: las decisiones de estos 3 cobros solo las escriben la tanda y los botones de «Facturar el mes», que nadie pulsa en el ensayo
-  select 3 o, 'Decisiones de los cobros de 100,00 (01/11), 338,80 (13/11) y 18,22 (11/11) · clave=decisión/cliente/concepto/factura/quién' clave,
+  -- quieta: las decisiones de estos 4 cobros solo las escriben la tanda y los botones de «Facturar el mes», que nadie pulsa en el ensayo
+  select 3 o, 'Decisiones de los cobros de 100,00 (01/11), 338,80 (13/11), 18,22 (11/11) y 60,00 (10/11) · clave=decisión/cliente/concepto/factura/quién' clave,
     (select count(*) || ' · ' || coalesce(string_agg(d.clave || '=' || d.decision || '/' || coalesce(d.cliente::text, '-') || '/' || coalesce(d.concepto, '-') || '/' || coalesce(d.factura, '-') || '/' || coalesce(d.quien, '-'), ' ' order by d.clave), '-')
        from public.conta_banco_decision d
-      where d.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and d.clave in ('mov:20e6a7d0-c2ab-43ed-adb1-89ce04c5948f', 'mov:d026732c-0bdf-49ed-a3ab-9b8ccef46931', 'mov:b346eefb-b9ed-436c-a235-4b9d28bc7792')) valor
+      where d.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and d.clave in ('mov:20e6a7d0-c2ab-43ed-adb1-89ce04c5948f', 'mov:d026732c-0bdf-49ed-a3ab-9b8ccef46931', 'mov:b346eefb-b9ed-436c-a235-4b9d28bc7792', 'mov:e99b91f6-a5cf-4e6f-8e8e-b0242187eaa9')) valor
   union all
   -- quieta: solo las escriben las tandas y «Repartir» o «Facturar con este concepto» de «Facturar el mes», que nadie pulsa en el ensayo
   select 4, 'Partes y líneas de decisiones de la empresa · partes · huella · líneas · huella',
