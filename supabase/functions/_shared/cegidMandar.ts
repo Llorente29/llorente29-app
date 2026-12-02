@@ -375,7 +375,9 @@ const FRASE_NO_SALE: Record<PorQueNoSale, string> = {
   ya_mandado: 'Ya está mandado a Cegid.',
   retencion_distinta: 'Pendiente de revisar: la retención no es la de sus facturas de 2026.',
 }
-const eur = (c: number) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(c / 100)} €`
+// A07 · Un solo formateador (crear uno por cifra hacía que recorrer 200.000 importes pasara de los 5 s de una unitaria).
+const FORMATO_EUR = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions)
+const eur = (c: number) => `${FORMATO_EUR.format(c / 100)} €`
 
 /** Respuesta 6 · La frase de la guarda de las cuotas fijas, la misma en la pantalla y en el servidor. */
 export const FRASE_CUOTA_SIN_HASTA = FRASE_NO_SALE.cuota_sin_hasta

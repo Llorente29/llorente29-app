@@ -9,12 +9,12 @@ select clave, valor from (
          count(*)::text valor
     from public.conta_gc_enlace e join public.conta_gc_cliente g on g.company_id = e.company_id and g.gc_id = e.gc_cliente_id
    where e.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and e.estado = 'atado' and e.por = 'persona' and e.party_id is not null and g.party_id is distinct from e.party_id
-    -- 13 el 02/12; la 1010 los deja en 0
+    -- quieta: nadie lee GoCardless de la autónoma ni ata a mano mientras se ensaya (lo avisa Julio); 13 el 02/12, la 1010 los deja en 0
   union all
   select 0, 'autónoma · fichas casadas solas con un cliente de GoCardless atado a mano a otra', count(*)::text
     from public.conta_cobro_cliente c join public.conta_gc_enlace e on e.company_id = c.company_id and e.gc_cliente_id = c.gc_cliente_id
    where c.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and e.estado = 'atado' and e.por = 'persona' and c.party_id <> e.party_id and c.gc_casado_por is distinct from 'persona'
-    -- 1 el 02/12; la 1010 la deja en 0
+    -- quieta: nadie lee GoCardless de la autónoma mientras se ensaya; 1 el 02/12, la 1010 la deja en 0
   union all
   select 0, 'autónoma · cobros de noviembre por mandato: con código de cliente · sin código · huella', 
          count(cod) || ' · ' || (count(*) - count(cod)) || ' · ' || left(md5(string_agg(gc_id || '=' || coalesce(cod::text, '-'), ';' order by gc_id)), 12)
@@ -23,7 +23,7 @@ select clave, valor from (
                            where mm.company_id = c.company_id and mm.gc_id = c.mandato_gc_id) cod
             from public.conta_gc_cobro c where c.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and c.fecha >= date '2026-11-01' and c.fecha < date '2026-12-01'
              and c.estado in ('confirmed', 'paid_out') and c.mandato_gc_id is not null) x
-    -- 66 · 21 el 02/12; la 1010 los deja en 87 · 0 (14 cobros pasan del 18 al 739)
+    -- quieta: noviembre ya está cobrado y nadie lee GoCardless de la autónoma mientras se ensaya; 66 · 21 el 02/12, la 1010 los deja en 87 · 0 (14 cobros pasan del 18 al 739)
   union all
   select 1, 'QBO · conta_gc_cliente: filas · huella de su ficha', count(*) || ' · ' || left(md5(string_agg(g.gc_id || '=' || coalesce(g.party_id::text, '-'), ';' order by g.gc_id)), 12)
     from public.conta_gc_cliente g where g.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'
