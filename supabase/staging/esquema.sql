@@ -7520,20 +7520,47 @@ CREATE FUNCTION public._conta_envio_marca_mala(p text) RETURNS text
 --
 
 CREATE FUNCTION public._conta_erp10_factura_frenada(p_company uuid, p_entry uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select exists (select 1 from public.conta_erp10_facturas_fuera f where f.company_id = p_company and f.encendido)
+declare v_mes date; v_prueba boolean;
+begin
+  -- Una factura de Sumied de «Facturar el mes» (de noviembre de 2026 en adelante). La de prueba no sale nunca.
+  select (e.mes || '-01')::date, e.prueba into v_mes, v_prueba
+    from public.customer_invoice ci join public.conta_factura_sumied_emitida e on e.invoice_id = ci.id and e.company_id = ci.company_id
+   where ci.entry_id = p_entry and ci.company_id = p_company and e.mes >= '2026-11' limit 1;
+  if v_prueba then return true; end if;
+  if v_mes is null then   -- una simplificada (serie S)
+    select (s.mes || '-01')::date into v_mes
+      from public.customer_invoice ci join public.conta_qbo_simplificada_emitida s on s.invoice_id = ci.id and s.company_id = ci.company_id
+     where ci.entry_id = p_entry and ci.company_id = p_company and s.mes >= '2026-11' limit 1;
+  end if;
+  if v_mes is null then
+    select date_trunc('month', a.fecha)::date into v_mes from public.conta_erp10_cobro_asiento a where a.entry_id = p_entry and a.company_id = p_company limit 1;
+  end if;
+  if v_mes is null then   -- un suplido recibido (R23m)
+    select date_trunc('month', e.entry_date)::date into v_mes from public.journal_entry e
+     where e.id = p_entry and e.company_id = p_company and e.entry_date >= date '2026-11-01'
+       and exists (select 1 from public._conta_x36_suplidos(p_company, e.entry_date) s where s.entry_id = e.id);
+  end if;
+  if v_mes is null then
+    select date_trunc('month', g.fecha)::date into v_mes from public.conta_gc_asiento g
+     where g.entry_id = p_entry and g.company_id = p_company and g.fecha >= date '2026-11-01'
+       and exists (select 1 from public._conta_x36_facturas(g.company_id, g.fecha) f)
+     limit 1;
+  end if;
+  if v_mes is not null then return not public._conta_x36_cuadra(p_company, v_mes); end if;
+  return exists (select 1 from public.conta_erp10_facturas_fuera f where f.company_id = p_company and f.encendido)
      and (exists (select 1 from public.supplier_invoice si where si.journal_entry_id = p_entry and si.company_id = p_company)
-       or exists (select 1 from public.customer_invoice ci where ci.entry_id = p_entry and ci.company_id = p_company))
-$$;
+       or exists (select 1 from public.customer_invoice ci where ci.entry_id = p_entry and ci.company_id = p_company));
+end $$;
 
 
 --
 -- Name: FUNCTION _conta_erp10_factura_frenada(p_company uuid, p_entry uuid); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public._conta_erp10_factura_frenada(p_company uuid, p_entry uuid) IS 'X33 · true si el asiento es de una factura (emitida o recibida) y la empresa tiene encendido «Las facturas las emite Cegid».';
+COMMENT ON FUNCTION public._conta_erp10_factura_frenada(p_company uuid, p_entry uuid) IS 'X33 + X36 · true si el asiento no sale a ERP10: lo de Sumied de un mes (sus facturas y simplificadas, sus cobros y los suplidos recibidos) mientras no cuadre al céntimo con la relación de cobros y facturas o le falte el PDF a una factura; las facturas de prueba, siempre; y las facturas, si la empresa tiene encendido «Las facturas las emite Cegid».';
 
 
 --
@@ -15069,6 +15096,350 @@ CREATE FUNCTION public._conta_venta_evento(p_id uuid, p_tipo text, p_texto text,
   insert into public.customer_invoice_event (account_id, company_id, invoice_id, kind, text, detail, by_name)
   select account_id, company_id, id, p_tipo, p_texto, p_detalle, coalesce(p_quien, public.conta_nombre_actor()) from public.customer_invoice where id = p_id
 $$;
+
+
+--
+-- Name: _conta_x36_cobros_plan(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_x36_cobros_plan(p_company uuid, p_mes date) RETURNS TABLE(clave text, clase text, fecha date, importe numeric, party_id uuid, nombre text, cuenta text, concepto text, factura_id uuid, lineas jsonb, pendiente text[], nota text)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+#variable_conflict use_column
+declare
+  v_ini date := date_trunc('month', p_mes)::date;
+  v_fin date := (date_trunc('month', p_mes) + interval '1 month')::date;
+  v_aj public.conta_gestoria_ajustes;
+  v_ban text; v_tpv text; v_x record; v_cta text; v_debe text; v_pen text[]; v_con text; v_rel jsonb; v_c jsonb; v_p jsonb;
+  v_lin jsonb; v_imp numeric; v_mov uuid; v_pid uuid; v_nom text; v_porque text;
+  v_casado constant text := 'Este movimiento ya está casado en Bancos: tiene su asiento allí y no se escribe otro.';
+begin
+  if p_mes is null or v_ini < date '2026-11-01' then return; end if;   -- hasta el 31/10 la verdad es ERP10
+  select * into v_aj from public.conta_gestoria_ajustes a where a.company_id = p_company;
+  v_ban := coalesce(nullif(v_aj.cuenta_banco, ''), '57200000');
+  v_tpv := coalesce(nullif(v_aj.cuenta_tpv, ''), '57200003');
+  v_rel := public._conta_x36_relacion(p_company, v_ini);
+
+  -- A · El cobro por banco o con tarjeta de cada factura de Sumied del mes (como en la 1955).
+  for v_x in
+    select distinct on (cf.gc_id) cf.gc_id as k, i.origen_clave, i.total as imp, ci.id as fid,
+           coalesce(nullif(btrim(ci.number_text), ''), concat_ws('/', ci.series_code, ci.number::text)) as numero,
+           ci.party_id as pid, p.name as nom, bm.op_date, bm.id as mov,
+           case when i.origen_clave like 'tpv:%' then 'tarjeta' else 'banco' end as cl,
+           exists (select 1 from public.bank_match m where m.movement_id = bm.id and m.status = 'vivo') as casado_en_bancos
+      from public.conta_factura_sumied_emitida e
+      join public.customer_invoice ci on ci.id = e.invoice_id and ci.company_id = e.company_id and ci.status = 'emitida'
+      join public.conta_gc_cobro_factura cf on cf.invoice_id = ci.id and cf.company_id = e.company_id
+      join public.conta_cegid_incidencia i on i.company_id = e.company_id and i.gc_cobro_id = cf.gc_id and i.mes = e.mes
+                                          and i.estado = 'mandada' and i.origen_clave is not null
+      left join public.party p on p.id = ci.party_id
+      left join public.bank_movement bm on i.origen_clave like 'mov:%' and bm.company_id = e.company_id
+                                       and bm.id::text = substring(i.origen_clave from 5 for 36)
+     where e.company_id = p_company and e.mes = to_char(v_ini, 'YYYY-MM') and not e.prueba
+     order by cf.gc_id, i.mandada_at desc nulls last
+  loop
+    v_pen := '{}'; v_cta := public._conta_x36_cuenta_cliente(p_company, v_x.pid);
+    clave := 'cobro:' || v_x.k; clase := v_x.cl; importe := v_x.imp; party_id := v_x.pid; nombre := v_x.nom; factura_id := v_x.fid;
+    fecha := case when v_x.cl = 'tarjeta'
+      then (split_part(substring(v_x.origen_clave from 5), '|', 1)::timestamptz at time zone 'Europe/Madrid')::date
+      else v_x.op_date end;
+    v_con := v_x.numero || '-' || coalesce(v_x.nom, 'sin nombre');
+    concepto := v_con; cuenta := v_cta; nota := null;
+    if fecha is null then v_pen := v_pen || 'No encuentro el movimiento del banco de este cobro'::text; fecha := v_ini; end if;
+    fecha := greatest(fecha, v_ini);
+    if v_cta is null then v_pen := v_pen || 'El cliente no tiene su 430'::text; end if;
+    if v_x.imp is null or v_x.imp <= 0 then v_pen := v_pen || 'El cobro tiene que ser mayor que cero'::text; end if;
+    if v_x.casado_en_bancos then nota := v_casado; end if;
+    v_debe := case when v_x.cl = 'tarjeta' then v_tpv else v_ban end;
+    pendiente := v_pen;
+    lineas := case when cardinality(v_pen) = 0 and nota is null then jsonb_build_array(
+      jsonb_build_object('cuenta', v_debe, 'debe', v_x.imp, 'haber', 0, 'concepto', v_con, 'tercero_id', v_x.pid),
+      jsonb_build_object('cuenta', v_cta, 'debe', 0, 'haber', v_x.imp, 'concepto', v_con, 'tercero_id', v_x.pid)) end;
+    return next;
+  end loop;
+
+  -- A2 · El cobro de cada simplificada (serie S): banco o TPV / la 430 de su factura (la que deja conta_venta_emitir: en
+  --      QBO, la 43000504 «Clientes varios»).
+  for v_x in
+    select s.clave as k, s.fecha as f, s.via, ci.id as fid, ci.total as imp, ci.party_id as pid, ci.number_text as numero,
+           (select a.code from public.journal_line l join public.company_account a on a.id = l.company_account_id
+             where l.entry_id = ci.entry_id and a.code like '43%' and l.debit > 0 order by l.position limit 1) as cta,
+           (select a.name from public.journal_line l join public.company_account a on a.id = l.company_account_id
+             where l.entry_id = ci.entry_id and a.code like '43%' and l.debit > 0 order by l.position limit 1) as nom_cta,
+           case when s.clave like 'mov:%' then exists (select 1 from public.bank_match m where m.movement_id::text = substring(s.clave from 5) and m.status = 'vivo') else false end as casado_en_bancos
+      from public._conta_qbo_simplificadas(p_company, v_ini) s
+      join public.customer_invoice ci on ci.id = s.invoice_id and ci.company_id = p_company and ci.status = 'emitida'
+     order by s.fecha, s.clave
+  loop
+    v_pen := '{}';
+    clave := 'simpl:' || v_x.k; clase := case when v_x.via = 'Tarjeta' then 'tarjeta' else 'banco' end;
+    fecha := greatest(coalesce(v_x.f, v_ini), v_ini); importe := v_x.imp; party_id := v_x.pid; nombre := coalesce(v_x.nom_cta, 'Clientes varios');
+    factura_id := v_x.fid; cuenta := v_x.cta; nota := null;
+    v_con := coalesce(v_x.numero, '—') || '-' || nombre; concepto := v_con;
+    if v_x.cta is null then v_pen := v_pen || 'La simplificada no tiene su 430 en el asiento de la factura'::text; end if;
+    if v_x.casado_en_bancos then nota := v_casado; end if;
+    v_debe := case when clase = 'tarjeta' then v_tpv else v_ban end;
+    pendiente := v_pen;
+    lineas := case when cardinality(v_pen) = 0 and nota is null then jsonb_build_array(
+      jsonb_build_object('cuenta', v_debe, 'debe', v_x.imp, 'haber', 0, 'concepto', v_con, 'tercero_id', v_x.pid),
+      jsonb_build_object('cuenta', v_x.cta, 'debe', 0, 'haber', v_x.imp, 'concepto', v_con, 'tercero_id', v_x.pid)) end;
+    return next;
+  end loop;
+
+  -- B · Lo que paga una factura que ya existía y los pagos a cuenta (la relación: sus partes «existente»): solo el cobro,
+  --     banco o TPV / 430 del cliente, una línea por factura. Los de GoCardless ya los sube el X33.
+  for v_c in select x from jsonb_array_elements(coalesce(v_rel->'cobros', '[]'::jsonb)) x
+              where x->>'via' in ('Banco', 'Tarjeta') and coalesce((x->>'existente_cent')::bigint, 0) > 0
+  loop
+    v_pen := '{}'; v_lin := '[]'::jsonb; v_imp := (v_c->>'existente_cent')::bigint / 100.0;
+    v_cta := public._conta_x36_cuenta_codigo(p_company, nullif(v_c->>'cliente', '')::int);
+    v_pid := (select c.party_id from public.conta_cobro_cliente c where c.company_id = p_company and c.codigo_cliente = nullif(v_c->>'cliente', '')::int limit 1);
+    v_nom := coalesce(v_c->>'nombre', (select p.name from public.party p where p.id = v_pid));
+    v_debe := case when v_c->>'via' = 'Tarjeta' then v_tpv else v_ban end;
+    v_mov := case when v_c->>'clave' like 'mov:%' then substring(v_c->>'clave' from 5 for 36)::uuid end;
+    clave := 'antes:' || (v_c->>'clave'); clase := 'factura_de_antes'; fecha := greatest((v_c->>'fecha')::date, v_ini);
+    importe := v_imp; party_id := v_pid; nombre := v_nom; factura_id := null; cuenta := v_cta; nota := null;
+    if v_c->>'cliente' is null then v_pen := v_pen || 'No se sabe de qué cliente es'::text;
+    elsif v_cta is null then v_pen := v_pen || 'El cliente no tiene su 430'::text; end if;
+    concepto := null;
+    for v_p in select p from jsonb_array_elements(coalesce(v_c->'partes', '[]'::jsonb)) p where p->>'que' = 'existente' and (p->>'cent')::bigint > 0 loop
+      if v_p->>'factura' is null then v_pen := v_pen || 'Falta el número de la factura que paga'::text; end if;
+      v_con := coalesce(v_p->>'factura', '—') || '-' || coalesce(v_nom, 'sin nombre');
+      concepto := coalesce(concepto, v_con);
+      v_lin := v_lin || jsonb_build_array(jsonb_build_object('cuenta', v_cta, 'debe', 0, 'haber', (v_p->>'cent')::bigint / 100.0, 'concepto', v_con, 'tercero_id', v_pid));
+    end loop;
+    if v_mov is not null and exists (select 1 from public.bank_match m where m.movement_id = v_mov and m.status = 'vivo') then nota := v_casado; end if;
+    pendiente := array(select distinct u from unnest(v_pen) u);
+    lineas := case when cardinality(v_pen) = 0 and nota is null then
+      jsonb_build_array(jsonb_build_object('cuenta', v_debe, 'debe', v_imp, 'haber', 0, 'concepto', concepto, 'tercero_id', v_pid)) || v_lin end;
+    return next;
+  end loop;
+
+  -- C · El abono del TPV en el banco (como en la 1955).
+  for v_x in
+    select b.movement_id as mov, b.fecha as f, b.importe as imp,
+           exists (select 1 from public.bank_match m where m.movement_id = b.movement_id and m.status = 'vivo') as casado_en_bancos
+      from public.conta_banco_cobro b
+     where b.company_id = p_company and b.estado = 'tarjeta' and b.fecha >= v_ini and b.fecha < v_fin
+     order by b.fecha, b.movement_id
+  loop
+    clave := 'abono:' || v_x.mov; clase := 'abono_tpv'; fecha := v_x.f; importe := v_x.imp; party_id := null; nombre := null; factura_id := null;
+    cuenta := v_ban; concepto := 'Abono del TPV del ' || to_char(v_x.f, 'DD/MM'); pendiente := '{}';
+    nota := case when v_x.casado_en_bancos then v_casado end;
+    lineas := case when nota is null then jsonb_build_array(
+      jsonb_build_object('cuenta', v_ban, 'debe', v_x.imp, 'haber', 0, 'concepto', concepto),
+      jsonb_build_object('cuenta', v_tpv, 'debe', 0, 'haber', v_x.imp, 'concepto', concepto)) end;
+    return next;
+  end loop;
+
+  -- D · Lo que la relación tiene «pendiente» (falta saber de quién es o qué paga): sin asiento, en «Pendiente de revisar»
+  --     con el porqué de la relación. Mientras quede alguno, el mes no sale.
+  for v_c in select x from jsonb_array_elements(coalesce(v_rel->'cobros', '[]'::jsonb)) x where coalesce((x->>'pendiente_cent')::bigint, 0) > 0 loop
+    v_porque := (select string_agg(coalesce(p->>'porque', 'Falta saber de quién es o qué paga.')
+                   || case when p->>'propuesta' is not null then ' Puede ser la ' || (p->>'propuesta') || '.' else '' end, ' · ')
+                   from jsonb_array_elements(coalesce(v_c->'partes', '[]'::jsonb)) p where p->>'que' = 'pendiente');
+    clase := case when v_c->>'cliente' is null then 'sin_cliente' else 'sin_factura' end;
+    clave := clase || ':' || (v_c->>'clave'); fecha := greatest((v_c->>'fecha')::date, v_ini);
+    importe := (v_c->>'pendiente_cent')::bigint / 100.0;
+    party_id := (select c.party_id from public.conta_cobro_cliente c where c.company_id = p_company and c.codigo_cliente = nullif(v_c->>'cliente', '')::int limit 1);
+    nombre := v_c->>'nombre'; factura_id := null; cuenta := null; lineas := null; nota := null;
+    concepto := case when clase = 'sin_cliente' then 'Cobro sin cliente del ' else 'Cobro sin factura del ' end || to_char((v_c->>'fecha')::date, 'DD/MM')
+                || ' (' || coalesce(v_c->>'via', 'banco') || ')';
+    pendiente := array[coalesce(v_porque, 'Falta saber de quién es o qué paga.') || ' Dilo en «Facturas del mes».'];
+    return next;
+  end loop;
+end $$;
+
+
+--
+-- Name: _conta_x36_cuadra(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_x36_cuadra(p_company uuid, p_mes date) RETURNS boolean
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_r jsonb := public._conta_x36_relacion_resumen(public._conta_x36_relacion(p_company, p_mes)); v_s jsonb;
+begin
+  if v_r is null then return false; end if;
+  v_s := public._conta_x36_lo_del_mes(p_company, p_mes);
+  return (v_s->>'pendientes')::int = 0
+     and jsonb_array_length(v_s->'sin_pdf') = 0
+     and (v_r->>'cuadra')::boolean and (v_r->>'pendiente_cent')::bigint = 0 and (v_r->>'por_emitir')::int = 0
+     and (v_r->'por_serie') = (v_s->'por_serie')
+     and (v_r->>'cobrado_cent')::bigint = (v_s->>'cobros_cent')::bigint;
+exception when others then
+  return false;   -- una relación que no se puede leer no cuadra: no se sube nada
+end $$;
+
+
+--
+-- Name: _conta_x36_cuenta_cliente(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_x36_cuenta_cliente(p_company uuid, p_party uuid) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_pre text; v_d int; v_cod int;
+begin
+  if p_party is null then return null; end if;
+  select coalesce(nullif(a.prefijo_cliente, ''), '430') into v_pre from (select 1) x left join public.conta_gestoria_ajustes a on a.company_id = p_company;
+  select length(a.code) into v_d from public.company_account a where a.company_id = p_company limit 1;
+  v_d := coalesce(v_d, 8);
+  select c.codigo_cliente into v_cod from public.conta_cobro_cliente c where c.company_id = p_company and c.party_id = p_party;
+  if v_cod is null or v_cod <= 0 or length(v_cod::text) > v_d - length(v_pre) then return null; end if;
+  return v_pre || lpad(v_cod::text, v_d - length(v_pre), '0');
+end $$;
+
+
+--
+-- Name: _conta_x36_cuenta_codigo(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_x36_cuenta_codigo(p_company uuid, p_codigo integer) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_pre text; v_d int;
+begin
+  if p_codigo is null or p_codigo <= 0 then return null; end if;
+  select coalesce(nullif(a.prefijo_cliente, ''), '430') into v_pre from (select 1) x left join public.conta_gestoria_ajustes a on a.company_id = p_company;
+  select length(a.code) into v_d from public.company_account a where a.company_id = p_company limit 1;
+  v_d := coalesce(v_d, 8);
+  if length(p_codigo::text) > v_d - length(v_pre) then return null; end if;
+  return v_pre || lpad(p_codigo::text, v_d - length(v_pre), '0');
+end $$;
+
+
+--
+-- Name: _conta_x36_facturas(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_x36_facturas(p_company uuid, p_mes date) RETURNS TABLE(invoice_id uuid, entry_id uuid, numero text, serie text, total numeric, cent bigint, con_pdf boolean, prueba boolean, simplificada boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select ci.id, ci.entry_id, ci.number_text, coalesce(nullif(ci.series_code, ''), e.serie), ci.total, round(ci.total * 100)::bigint,
+         ci.pdf_path is not null, e.prueba, false
+    from public.conta_factura_sumied_emitida e join public.customer_invoice ci on ci.id = e.invoice_id and ci.company_id = e.company_id and ci.status = 'emitida'
+   where e.company_id = p_company and e.mes = to_char(date_trunc('month', p_mes), 'YYYY-MM')
+  union all
+  select ci.id, ci.entry_id, ci.number_text, 'S', ci.total, round(ci.total * 100)::bigint, ci.pdf_path is not null, false, true
+    from public.conta_qbo_simplificada_emitida s join public.customer_invoice ci on ci.id = s.invoice_id and ci.company_id = s.company_id and ci.status = 'emitida'
+   where s.company_id = p_company and s.mes = to_char(date_trunc('month', p_mes), 'YYYY-MM')
+$$;
+
+
+--
+-- Name: _conta_x36_lo_del_mes(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_x36_lo_del_mes(p_company uuid, p_mes date) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with m as (select date_trunc('month', p_mes)::date as ini, (date_trunc('month', p_mes) + interval '1 month')::date as fin),
+  f as (select * from public._conta_x36_facturas(p_company, p_mes) where not prueba),
+  fac as (
+    select count(*) as n, coalesce(sum(total), 0) as total, coalesce(sum(cent), 0) as cent,
+           count(*) filter (where entry_id is not null) as con_asiento, count(*) filter (where con_pdf) as con_pdf,
+           coalesce(jsonb_agg(numero order by numero) filter (where not con_pdf), '[]'::jsonb) as sin_pdf
+      from f),
+  serie as (
+    select coalesce(jsonb_object_agg(s.serie, jsonb_build_object('n', s.n, 'cent', s.cent)), '{}'::jsonb) as por_serie
+      from (select serie, count(*) as n, sum(cent) as cent from f group by serie) s),
+  prueba as (select count(*) as n from public._conta_x36_facturas(p_company, p_mes) where prueba),
+  gc as (
+    select count(*) filter (where g.clase = 'cobro') as n_cobros, coalesce(sum(g.importe) filter (where g.clase = 'cobro'), 0) as cobros,
+           count(*) as n, coalesce(sum(g.importe), 0) as total
+      from public.conta_gc_asiento g, m
+     where g.company_id = p_company and g.fecha >= m.ini and g.fecha < m.fin and g.entry_id is not null and g.nota is null),
+  x as (
+    select count(*) filter (where a.clase in ('banco', 'tarjeta', 'factura_de_antes')) as n_cobros,
+           coalesce(sum(a.importe) filter (where a.clase in ('banco', 'tarjeta', 'factura_de_antes')), 0) as cobros,
+           coalesce(sum(a.importe) filter (where a.clase = 'factura_de_antes'), 0) as antes,
+           count(*) as n, coalesce(sum(a.importe), 0) as total
+      from public.conta_erp10_cobro_asiento a, m
+     where a.company_id = p_company and a.fecha >= m.ini and a.fecha < m.fin and a.entry_id is not null and a.nota is null),
+  sup as (select count(*) as n, coalesce(sum(cent), 0) as cent from public._conta_x36_suplidos(p_company, p_mes)),
+  pen as (
+    select count(*) as n, coalesce(sum(a.importe), 0) as total from public.conta_erp10_cobro_asiento a, m
+     where a.company_id = p_company and a.fecha >= m.ini and a.fecha < m.fin and cardinality(a.pendiente) > 0),
+  pgc as (
+    select count(*) as n, coalesce(sum(g.importe), 0) as total from public.conta_gc_asiento g, m
+     where g.company_id = p_company and g.fecha >= m.ini and g.fecha < m.fin and cardinality(g.pendiente) > 0)
+  select jsonb_build_object(
+    'facturas', fac.n, 'total_facturas', fac.total, 'facturas_con_asiento', fac.con_asiento,
+    'facturas_con_pdf', fac.con_pdf, 'sin_pdf', fac.sin_pdf, 'por_serie', serie.por_serie, 'facturas_de_prueba', prueba.n,
+    'cobros', gc.n_cobros + x.n_cobros + sup.n, 'total_cobros', gc.cobros + x.cobros + sup.cent / 100.0, 'total_facturas_de_antes', x.antes,
+    'suplidos', sup.n, 'total_suplidos', sup.cent / 100.0,
+    'cobros_cent', round((gc.cobros + x.cobros) * 100)::bigint + sup.cent, 'facturas_cent', fac.cent,
+    'asientos', fac.con_asiento + gc.n + x.n + sup.n, 'importe', fac.total + gc.total + x.total + sup.cent / 100.0,
+    'pendientes', pen.n + pgc.n, 'importe_pendientes', pen.total + pgc.total)
+  from fac, serie, prueba, gc, x, sup, pen, pgc
+$$;
+
+
+--
+-- Name: _conta_x36_relacion(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_x36_relacion(p_company uuid, p_mes date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v jsonb;
+begin
+  if to_regprocedure('public.conta_qbo_relacion_del_mes(uuid,date)') is null then return null; end if;
+  execute 'select public.conta_qbo_relacion_del_mes($1, $2)' into v using p_company, date_trunc('month', p_mes)::date;
+  return v;
+end $_$;
+
+
+--
+-- Name: _conta_x36_relacion_resumen(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_x36_relacion_resumen(p_rel jsonb) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select case when p_rel is null then null else jsonb_build_object(
+    'facturas', (select count(*) from jsonb_array_elements(coalesce(p_rel->'facturas', '[]'::jsonb)) f where f->>'origen' = 'sumied' and f->>'estado' = 'emitida'),
+    'total_facturas', coalesce((select sum((f->>'total_cent')::bigint) from jsonb_array_elements(coalesce(p_rel->'facturas', '[]'::jsonb)) f
+                                 where f->>'origen' = 'sumied' and f->>'estado' = 'emitida'), 0) / 100.0,
+    'por_emitir', (select count(*) from jsonb_array_elements(coalesce(p_rel->'facturas', '[]'::jsonb)) f where f->>'origen' = 'sumied' and f->>'estado' = 'por_emitir'),
+    'por_serie', coalesce((select jsonb_object_agg(s.serie, jsonb_build_object('n', s.n, 'cent', s.cent)) from (
+        select f->>'serie' as serie, count(*) as n, sum((f->>'total_cent')::bigint) as cent from jsonb_array_elements(coalesce(p_rel->'facturas', '[]'::jsonb)) f
+         where f->>'origen' = 'sumied' and f->>'estado' = 'emitida' group by f->>'serie') s), '{}'::jsonb),
+    'total_cobros', coalesce((p_rel->>'cobrado_cent')::bigint, 0) / 100.0,
+    'cobrado_cent', coalesce((p_rel->>'cobrado_cent')::bigint, 0),
+    'pendiente_cent', coalesce((p_rel->>'pendiente_cent')::bigint, 0),
+    'cuadra', coalesce((p_rel->>'cuadra')::boolean, false)) end
+$$;
+
+
+--
+-- Name: _conta_x36_suplidos(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_x36_suplidos(p_company uuid, p_mes date) RETURNS TABLE(entry_id uuid, fecha date, cent bigint)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+  select e.id, e.entry_date, (select round(sum(l.debit) * 100)::bigint from public.journal_line l where l.entry_id = e.id)
+    from public.journal_entry e
+   where e.company_id = p_company and e.voided_at is null and e.status in ('propuesto', 'borrador', 'validado')
+     and e.entry_date >= date_trunc('month', p_mes)::date and e.entry_date < (date_trunc('month', p_mes) + interval '1 month')::date
+     and e.id in (
+       select d.asiento_id from public.conta_banco_decision d
+        where d.company_id = p_company and d.decision = 'suplido_recibido' and d.asiento_id is not null
+       union
+       select (c.datos->>'asiento_id')::uuid from public.conta_factura_correccion c
+        where c.company_id = p_company and c.tipo = 'no_se_factura' and c.deshecho_at is null
+          and c.datos->>'motivo' = 'suplido_recibido' and coalesce(c.datos->>'asiento_id', '') ~ '^[0-9a-f-]{36}$')
+$_$;
 
 
 --
@@ -49601,7 +49972,10 @@ begin
   ),
   ci as (
     select distinct on (e.id) e.id as entry_id, f.id, f.number_text, f.issue_date, f.doc_type, f.origin, f.customer, f.party_id,
-           f.pdf_path, f.surcharge_amount, f.withholding_amount
+           f.pdf_path, f.surcharge_amount, f.withholding_amount, f.series_code,
+           -- X36c · La base de las líneas que llevan retención (la de la autónoma va línea a línea).
+           (select sum(cl.amount) from public.customer_invoice_line cl
+             where cl.invoice_id = f.id and cl.account_id = f.account_id and cl.withholding_rate_id is not null) as retencion_base
       from e
       join public.customer_invoice f on f.account_id = e.account_id and f.company_id = e.company_id
                                     and (f.entry_id = e.id or (e.source_type = 'customer_invoice' and f.id = e.source_id))
@@ -49610,7 +49984,8 @@ begin
   libro as (
     select v.entry_id, min(v.number) as numero, min(v.issue_date) as fecha, min(v.counterpart_tax_id) as nif, min(v.counterpart_name) as nombre,
            min(v.invoice_type) as tipo, bool_or(v.invoice_type like 'R%') as rect,
-           sum(coalesce(v.surcharge_amount, 0)) as recargo, sum(coalesce(v.withholding_amount, 0)) as retencion
+           sum(coalesce(v.surcharge_amount, 0)) as recargo, sum(coalesce(v.withholding_amount, 0)) as retencion,
+           max(v.withholding_rate) as retencion_pct
       from public.vat_book_entry v join e on e.id = v.entry_id
      where v.account_id = v_c.account_id and v.voided_at is null and v.book = 'issued'
      group by v.entry_id
@@ -49672,6 +50047,10 @@ begin
             else 'interior' end,
         'recargo', greatest(coalesce(ci.surcharge_amount, 0), coalesce(lb.recargo, 0)),
         'retencion', greatest(coalesce(ci.withholding_amount, 0), coalesce(lb.retencion, 0)),
+        -- X36c · Su serie (la de Sumied, la misma que en Cegid) y la base y el % de su retención.
+        'serie', nullif(btrim(ci.series_code), ''),
+        'retencionBase', ci.retencion_base,
+        'retencionPct', lb.retencion_pct,
         'lineas', (select jsonb_agg(jsonb_build_object('cuenta', l.code, 'plantilla', l.template_code, 'debe', l.debit, 'haber', l.credit,
                       'tipoIva', l.rate, 'baseIva', l.tax_base, 'conLibro', coalesce(l.vat_book = 'issued', false))
                       order by l.position) from lineas l where l.entry_id = e.id),
@@ -49706,7 +50085,7 @@ end $$;
 -- Name: FUNCTION conta_erp10_emitidas_por_salir(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_erp10_emitidas_por_salir(p_company uuid, p_mes date) IS 'X05 · De cada factura emitida que sale a ERP10 ese mes (las de conta_erp10_por_salir que salen, sin los días del TPV), lo que necesita su fila: factura, cliente, origen, si es rectificativa, la operación decidida, las líneas con su IVA, recargo, retención y su PDF; las cuentas que usan con el NIF de su cliente; las ya salidas; y las que salieron y después se corrigieron. Solo lee.';
+COMMENT ON FUNCTION public.conta_erp10_emitidas_por_salir(p_company uuid, p_mes date) IS 'X05 · X36c (serie, y base y % de la retención) · De cada factura emitida que sale a ERP10 ese mes (las de conta_erp10_por_salir que salen, sin los días del TPV), lo que necesita su fila: factura, cliente, origen, si es rectificativa, la operación decidida, las líneas con su IVA, recargo, retención y su PDF; las cuentas que usan con el NIF de su cliente; las ya salidas; y las que salieron y después se corrigieron. Solo lee.';
 
 
 --
@@ -49833,6 +50212,7 @@ declare
   v_fin date := (date_trunc('month', p_mes) + interval '1 month')::date;
   v_emitidas int := 0;
   v_recibidas int := 0;
+  v_sumied int := 0;
 begin
   select * into v_c from public.company where id = p_company;
   if v_c.id is null or (auth.uid() is not null and not public.belongs_to_account(v_c.account_id)) then
@@ -49840,16 +50220,19 @@ begin
   end if;
   if p_mes is null then raise exception 'Falta el mes.' using errcode = '22023'; end if;
   select * into v_f from public.conta_erp10_facturas_fuera where company_id = v_c.id;
-  if coalesce(v_f.encendido, false) then
-    select count(*) filter (where exists (select 1 from public.customer_invoice ci where ci.entry_id = e.id and ci.company_id = e.company_id)),
-           count(*) filter (where exists (select 1 from public.supplier_invoice si where si.journal_entry_id = e.id and si.company_id = e.company_id))
-      into v_emitidas, v_recibidas
-      from public.journal_entry e
-     where e.company_id = v_c.id and e.account_id = v_c.account_id and e.status = 'validado'
-       and e.entry_date >= date_trunc('month', p_mes)::date and e.entry_date < v_fin;
-  end if;
+  select count(*) filter (where exists (select 1 from public.customer_invoice ci where ci.entry_id = e.id and ci.company_id = e.company_id)),
+         count(*) filter (where exists (select 1 from public.supplier_invoice si where si.journal_entry_id = e.id and si.company_id = e.company_id)),
+         count(*) filter (where exists (select 1 from public.customer_invoice ci
+                                        where ci.entry_id = e.id and ci.company_id = e.company_id
+                                          and (exists (select 1 from public.conta_factura_sumied_emitida s where s.invoice_id = ci.id)
+                                            or exists (select 1 from public.conta_qbo_simplificada_emitida s where s.invoice_id = ci.id))))
+    into v_emitidas, v_recibidas, v_sumied
+    from public.journal_entry e
+   where e.company_id = v_c.id and e.account_id = v_c.account_id and e.status = 'validado'
+     and e.entry_date >= date_trunc('month', p_mes)::date and e.entry_date < v_fin
+     and public._conta_erp10_factura_frenada(e.company_id, e.id);
   return jsonb_build_object('encendido', coalesce(v_f.encendido, false), 'cambiado_en', v_f.cambiado_en,
-    'cambiado_por_nombre', v_f.cambiado_por_nombre, 'emitidas', v_emitidas, 'recibidas', v_recibidas);
+    'cambiado_por_nombre', v_f.cambiado_por_nombre, 'emitidas', v_emitidas - v_sumied, 'recibidas', v_recibidas, 'de_sumied', v_sumied);
 end $$;
 
 
@@ -49857,7 +50240,7 @@ end $$;
 -- Name: FUNCTION conta_erp10_facturas_fuera_del_mes(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_erp10_facturas_fuera_del_mes(p_company uuid, p_mes date) IS 'X33 · El ajuste «Las facturas las emite Cegid» de la empresa y cuántas facturas validadas del mes no salen por él.';
+COMMENT ON FUNCTION public.conta_erp10_facturas_fuera_del_mes(p_company uuid, p_mes date) IS 'X33 + X36 · El ajuste «Las facturas las emite Cegid» de la empresa y cuántas facturas validadas del mes no salen (por el ajuste, o las de Sumied y las simplificadas mientras el mes no cuadra: de_sumied).';
 
 
 --
@@ -50079,6 +50462,46 @@ end $_$;
 --
 
 COMMENT ON FUNCTION public.conta_erp10_lote_apuntar(p_company uuid, p_mes date, p_ficheros jsonb, p_partidas jsonb, p_quien_nombre text) IS 'X02 · Apunta lo que ha salido a ERP10, en una transacción: el lote con sus ficheros, cada partida con su huella y las cuentas nuevas que usan. Para sin apuntar nada si una partida ya salió, no es de la empresa, no está en lo que sale o no sale como esa clase. Solo un administrador; X10f: o el servidor, sin sesión (la cola de conta-erp10-cola).';
+
+
+--
+-- Name: conta_erp10_pdf_enlaces(uuid, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_erp10_pdf_enlaces(p_company uuid, p_entries uuid[]) RETURNS TABLE(entry_id uuid, llave text)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'extensions'
+    AS $$
+#variable_conflict use_column
+declare v_c public.company; v_quien text;
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_c.account_id) then
+    raise exception 'Solo un administrador de la cuenta saca las facturas a ERP10.' using errcode = '42501';
+  end if;
+  if p_entries is null or cardinality(p_entries) = 0 then return; end if;
+  if cardinality(p_entries) > 5000 then raise exception 'Son demasiadas facturas de una vez (%).', cardinality(p_entries) using errcode = '22023'; end if;
+  v_quien := nullif(btrim(coalesce(public.conta_nombre_actor(), '')), '');
+  insert into public.conta_erp10_pdf_llave (account_id, company_id, entry_id, invoice_id, llave, creada_por_nombre)
+  select v_c.account_id, v_c.id, ci.entry_id, ci.id, encode(gen_random_bytes(16), 'hex'), v_quien
+    from public.customer_invoice ci
+   where ci.company_id = v_c.id and ci.account_id = v_c.account_id and ci.entry_id = any (p_entries)
+     and ci.status = 'emitida' and ci.pdf_path is not null
+     and not exists (select 1 from public.conta_erp10_pdf_llave k where k.invoice_id = ci.id and k.retirada_en is null)
+  on conflict do nothing;
+  return query
+    select k.entry_id, k.llave from public.conta_erp10_pdf_llave k
+      join public.customer_invoice ci on ci.id = k.invoice_id and ci.status = 'emitida' and ci.pdf_path is not null
+     where k.company_id = v_c.id and k.retirada_en is null and k.entry_id = any (p_entries);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_erp10_pdf_enlaces(p_company uuid, p_entries uuid[]); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_erp10_pdf_enlaces(p_company uuid, p_entries uuid[]) IS 'X36b · Las llaves del PDF («Url documento») de las facturas emitidas que salen a ERP10 por Excel: las crea si faltan, solo de una factura emitida con su PDF guardado en Sumied. Un administrador de la cuenta.';
 
 
 --
@@ -62648,7 +63071,7 @@ CREATE FUNCTION public.conta_pdf_retirar(p_company uuid, p_entry uuid, p_motivo 
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_acc uuid; v_n int; v_nombre text;
+declare v_acc uuid; v_n int; v_m int; v_nombre text;
 begin
   select c.account_id into v_acc from public.company c where c.id = p_company;
   if v_acc is null or not public.current_user_is_admin_of(v_acc) then
@@ -62661,7 +63084,12 @@ begin
    where company_id = p_company and account_id = v_acc and retirada_en is null
      and (p_entry is null or entry_id = p_entry);
   get diagnostics v_n = row_count;
-  return v_n;
+  update public.conta_erp10_pdf_llave
+     set retirada_en = now(), retirada_por = auth.uid(), retirada_por_nombre = v_nombre, retirada_motivo = btrim(p_motivo)
+   where company_id = p_company and account_id = v_acc and retirada_en is null
+     and (p_entry is null or entry_id = p_entry);
+  get diagnostics v_m = row_count;
+  return v_n + v_m;
 end $$;
 
 
@@ -62669,7 +63097,7 @@ end $$;
 -- Name: FUNCTION conta_pdf_retirar(p_company uuid, p_entry uuid, p_motivo text); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_pdf_retirar(p_company uuid, p_entry uuid, p_motivo text) IS 'B01r26 · Retira los enlaces de PDF de un asiento (p_entry) o de toda la empresa (p_entry nulo), con su motivo. Un administrador de la cuenta. Devuelve cuántas.';
+COMMENT ON FUNCTION public.conta_pdf_retirar(p_company uuid, p_entry uuid, p_motivo text) IS 'B01r26 + X36b · Retira los enlaces de PDF (de Diez y de la salida a ERP10) de un asiento (p_entry) o de toda la empresa (p_entry nulo), con su motivo. Un administrador de la cuenta. Devuelve cuántas.';
 
 
 --
@@ -62682,6 +63110,7 @@ CREATE FUNCTION public.conta_pdf_servir(p_llave text, p_ip_hash text) RETURNS TA
     AS $_$
 declare
   k public.conta_pdf_llave; d public.journal_entry_document; v_anulado boolean; v_res text; v_n int;
+  x public.conta_erp10_pdf_llave; f public.customer_invoice;
   v_ip text := case when p_ip_hash ~ '^[0-9a-f]{16,64}$' then p_ip_hash end;
 begin
   if p_llave is null or p_llave !~ '^[0-9a-f]{32}$' then
@@ -62690,8 +63119,23 @@ begin
   end if;
   select * into k from public.conta_pdf_llave where llave = p_llave for update;
   if k.id is null then
-    insert into public.conta_pdf_acceso (llave_id, ip_hash, resultado) values (null, v_ip, 'no_existe');
-    return query select 'no_existe'::text, null::text, null::text, null::text; return;
+    -- X36b · Una llave de la salida a ERP10.
+    select * into x from public.conta_erp10_pdf_llave where llave = p_llave for update;
+    if x.id is null then
+      insert into public.conta_pdf_acceso (llave_id, ip_hash, resultado) values (null, v_ip, 'no_existe');
+      return query select 'no_existe'::text, null::text, null::text, null::text; return;
+    end if;
+    select * into f from public.customer_invoice where id = x.invoice_id;
+    select count(*) into v_n from public.conta_pdf_acceso a where a.erp10_llave_id = x.id and a.resultado = 'servido' and a.en > now() - interval '1 hour';
+    v_res := case when x.retirada_en is not null then 'retirada' when f.id is null or f.status <> 'emitida' or f.pdf_path is null then 'anulado'
+                  when v_n >= 30 then 'tope' else 'servido' end;
+    insert into public.conta_pdf_acceso (llave_id, erp10_llave_id, ip_hash, resultado) values (null, x.id, v_ip, v_res);
+    if v_res <> 'servido' then
+      return query select v_res, null::text, null::text, null::text; return;
+    end if;
+    update public.conta_erp10_pdf_llave set accesos = accesos + 1, ultimo_acceso = now() where id = x.id;
+    return query select 'servido'::text, f.pdf_path, regexp_replace(f.pdf_path, '^.*/', ''), null::text;
+    return;
   end if;
   select e.voided_at is not null or e.status = 'anulado' into v_anulado from public.journal_entry e where e.id = k.entry_id;
   select count(*) into v_n from public.conta_pdf_acceso a where a.llave_id = k.id and a.resultado = 'servido' and a.en > now() - interval '1 hour';
@@ -62710,7 +63154,7 @@ end $_$;
 -- Name: FUNCTION conta_pdf_servir(p_llave text, p_ip_hash text); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_pdf_servir(p_llave text, p_ip_hash text) IS 'B01r26 · Lo que conta-pdf necesita para servir un PDF por su llave (o por qué no), y el apunte del acceso. Solo el servidor.';
+COMMENT ON FUNCTION public.conta_pdf_servir(p_llave text, p_ip_hash text) IS 'B01r26 + X36b · Lo que conta-pdf necesita para servir un PDF por su llave (de Diez o de la salida a ERP10), o por qué no, y el apunte del acceso. Solo el servidor.';
 
 
 --
@@ -76792,6 +77236,139 @@ begin
   end if;
   return new;
 end $_$;
+
+
+--
+-- Name: conta_x36_cobros_preparar(uuid, date, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_x36_cobros_preparar(p_company uuid, p_mes date, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_c public.company; v_quien text; v_x record; v_ya public.conta_erp10_cobro_asiento; v_r jsonb; v_entry uuid; v_nota text;
+  v_fid uuid; v_ftotal numeric; v_fnum text; v_fcobrado numeric; v_l jsonb; v_preparados int := 0; v_seguian int := 0; v_pendientes int := 0;
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_c.account_id) then
+    raise exception 'Solo un administrador de la cuenta prepara los asientos de cobro.' using errcode = '42501';
+  end if;
+  if p_mes is null then raise exception 'Falta el mes.' using errcode = '22023'; end if;
+  if date_trunc('month', p_mes)::date < date '2026-11-01' then
+    raise exception 'Hasta el 31/10/2026 la contabilidad es la de ERP10: no se prepara nada de antes de noviembre.' using errcode = '23514';
+  end if;
+  v_quien := nullif(btrim(coalesce(p_quien_nombre, public.conta_nombre_actor(), '')), '');
+  perform pg_advisory_xact_lock(hashtextextended('conta_x36_cobros:' || v_c.id::text || ':' || to_char(p_mes, 'YYYY-MM'), 0));
+  -- Lo que ya no está en el plan y no llegó a tener asiento (p. ej. un cobro que alguien ha decidido que no es un cobro)
+  -- deja de estar en la lista: si no, se quedaría «Pendiente de revisar» para siempre y el mes no cuadraría nunca.
+  delete from public.conta_erp10_cobro_asiento a
+   where a.company_id = v_c.id and a.entry_id is null
+     and a.fecha >= date_trunc('month', p_mes)::date and a.fecha < (date_trunc('month', p_mes) + interval '1 month')::date
+     and not exists (select 1 from public._conta_x36_cobros_plan(v_c.id, p_mes) x where x.clave = a.clave);
+
+  for v_x in select * from public._conta_x36_cobros_plan(v_c.id, p_mes) loop
+    select * into v_ya from public.conta_erp10_cobro_asiento a where a.company_id = v_c.id and a.clave = v_x.clave for update;
+    -- Nada dos veces: ya tiene un asiento vivo.
+    if v_ya.entry_id is not null and exists (select 1 from public.journal_entry e where e.id = v_ya.entry_id and e.status in ('propuesto', 'borrador', 'validado')) then
+      v_seguian := v_seguian + 1; continue;
+    end if;
+    v_entry := null; v_nota := v_x.nota; v_fid := null; v_ftotal := null; v_fnum := null; v_fcobrado := null;
+    if v_x.factura_id is not null then
+      select ci.id, ci.total, ci.number_text, coalesce((select sum(p.amount) from public.customer_invoice_payment p where p.invoice_id = ci.id), 0)
+        into v_fid, v_ftotal, v_fnum, v_fcobrado from public.customer_invoice ci where ci.id = v_x.factura_id;
+    end if;
+    if v_x.lineas is not null and v_fid is not null and v_fcobrado + v_x.importe > v_ftotal then
+      -- Una factura cobrada entera no lleva otro asiento de cobro.
+      v_nota := format('La factura %s ya está cobrada en Sumied: no se escribe otro cobro.', v_fnum);
+      v_seguian := v_seguian + 1;
+    elsif v_x.lineas is not null then
+      for v_l in select * from jsonb_array_elements(v_x.lineas) loop
+        perform public._conta_cobro_cuenta(v_c.id, v_l->>'cuenta',
+          case when v_l->>'cuenta' like '430%' then coalesce(v_x.nombre, 'Cliente') when v_x.clase in ('tarjeta', 'abono_tpv') and (v_l->>'haber')::numeric > 0 then 'TPV'
+               else 'Banco' end, v_quien);
+      end loop;
+      v_r := public._journal_entry_proponer(v_c.id,
+        jsonb_build_object('series', 4, 'fecha', v_x.fecha, 'source_type', 'customer_payment',
+          'source_id', md5(v_c.id::text || ':x36:' || v_x.clave)::uuid, 'concepto', v_x.concepto, 'party_id', v_x.party_id, 'confianza', 'seguro',
+          'porque', case v_x.clase when 'banco' then 'Cobro por el banco de una factura de Sumied (X36).'
+            when 'tarjeta' then 'Cobro con tarjeta de una factura de Sumied (X36).' when 'abono_tpv' then 'Abono del TPV en el banco (X36).'
+            else 'Cobro de una factura que ya existía (X36).' end),
+        v_x.lineas, null, v_quien, auth.uid());
+      v_entry := (v_r->>'id')::uuid;
+      -- El cobro, apuntado en su factura con este asiento: ningún otro camino la vuelve a cobrar.
+      if v_fid is not null then
+        perform public.conta_venta_cobrar(v_fid, v_x.fecha, v_x.importe, case v_x.clase when 'tarjeta' then 'Tarjeta' else 'Banco' end,
+          'X36 ' || v_x.clave, v_quien);
+        update public.customer_invoice_payment p set entry_id = v_entry where p.invoice_id = v_fid and p.note = 'X36 ' || v_x.clave and p.entry_id is null;
+      end if;
+      v_preparados := v_preparados + 1;
+    elsif v_nota is not null and cardinality(v_x.pendiente) = 0 then
+      v_seguian := v_seguian + 1;
+    else
+      v_pendientes := v_pendientes + 1;
+    end if;
+    insert into public.conta_erp10_cobro_asiento (company_id, account_id, clave, clase, fecha, importe, party_id, nombre, cuenta, concepto, factura_id,
+                                                  entry_id, pendiente, nota, preparado_en, preparado_por_nombre)
+    values (v_c.id, v_c.account_id, v_x.clave, v_x.clase, v_x.fecha, v_x.importe, v_x.party_id, v_x.nombre, v_x.cuenta, v_x.concepto, v_x.factura_id,
+            v_entry, v_x.pendiente, v_nota, now(), v_quien)
+    on conflict (company_id, clave) do update set clase = excluded.clase, fecha = excluded.fecha, importe = excluded.importe, party_id = excluded.party_id,
+      nombre = excluded.nombre, cuenta = excluded.cuenta, concepto = excluded.concepto, factura_id = excluded.factura_id, entry_id = excluded.entry_id,
+      pendiente = excluded.pendiente, nota = excluded.nota, preparado_en = excluded.preparado_en, preparado_por_nombre = excluded.preparado_por_nombre;
+  end loop;
+
+  return jsonb_build_object('preparados', v_preparados, 'ya_estaban', v_seguian, 'pendientes', v_pendientes,
+    'texto', format('%s preparados · %s ya estaban · %s en «Pendiente de revisar».', v_preparados, v_seguian, v_pendientes));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_x36_cobros_preparar(p_company uuid, p_mes date, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_x36_cobros_preparar(p_company uuid, p_mes date, p_quien_nombre text) IS 'X36 · Prepara (propuestos, sin subir) los asientos de cobro del mes que no son de GoCardless: banco, tarjeta, abono del TPV y factura de antes. El cobro sin cliente o sin factura, sin asiento, en «Pendiente de revisar». Nada antes de noviembre de 2026. Nada dos veces.';
+
+
+--
+-- Name: conta_x36_del_mes(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_x36_del_mes(p_company uuid, p_mes date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_c public.company; v_ini date := date_trunc('month', p_mes)::date; v_fin date := (date_trunc('month', p_mes) + interval '1 month')::date;
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or (auth.uid() is not null and not public.belongs_to_account(v_c.account_id)) then
+    raise exception 'Esa empresa no está.' using errcode = 'P0002';
+  end if;
+  if p_mes is null then raise exception 'Falta el mes.' using errcode = '22023'; end if;
+  if v_ini < date '2026-11-01' then return jsonb_build_object('antes_de_noviembre', true); end if;
+  return jsonb_build_object(
+    'antes_de_noviembre', false,
+    'factura_sumied', exists (select 1 from public._conta_x36_facturas(v_c.id, v_ini)),
+    'lo_del_mes', public._conta_x36_lo_del_mes(v_c.id, v_ini),
+    'relacion', public._conta_x36_relacion_resumen(public._conta_x36_relacion(v_c.id, v_ini)),
+    'hay_relacion', to_regprocedure('public.conta_qbo_relacion_del_mes(uuid,date)') is not null,
+    'cuadra', public._conta_x36_cuadra(v_c.id, v_ini),
+    'por_preparar', (select count(*) from public._conta_x36_cobros_plan(v_c.id, v_ini) x
+                      where not exists (select 1 from public.conta_erp10_cobro_asiento a where a.company_id = v_c.id and a.clave = x.clave)),
+    'filas', coalesce((select jsonb_agg(jsonb_build_object('clave', a.clave, 'clase', a.clase, 'fecha', a.fecha, 'importe', a.importe, 'nombre', a.nombre,
+        'cuenta', a.cuenta, 'concepto', a.concepto, 'pendiente', to_jsonb(a.pendiente), 'nota', a.nota, 'entry_id', a.entry_id,
+        'numero', case when e.id is null then null else e.series || '/' || coalesce(e.number::text, '—') end, 'estado', e.status)
+        order by cardinality(a.pendiente) > 0 desc, a.fecha, a.clase, a.clave)
+      from public.conta_erp10_cobro_asiento a left join public.journal_entry e on e.id = a.entry_id
+     where a.company_id = v_c.id and a.account_id = v_c.account_id and a.fecha >= v_ini and a.fecha < v_fin), '[]'::jsonb));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_x36_del_mes(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_x36_del_mes(p_company uuid, p_mes date) IS 'X36 · Lo que sube del mes (facturas de Sumied y simplificadas con su PDF, cobros de GoCardless, banco, tarjeta, facturas de antes y suplidos recibidos), lo pendiente, la relación de cobros y facturas resumida (serie a serie y lo cobrado, en céntimos), si cuadra y los asientos de cobro preparados.';
 
 
 --
@@ -131481,6 +132058,39 @@ COMMENT ON TABLE public.conta_erp10_a_mano IS 'X06 · Lo que alguien dice que me
 
 
 --
+-- Name: conta_erp10_cobro_asiento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_erp10_cobro_asiento (
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    clave text NOT NULL,
+    clase text NOT NULL,
+    fecha date NOT NULL,
+    importe numeric(14,2) NOT NULL,
+    party_id uuid,
+    nombre text,
+    cuenta text,
+    concepto text,
+    factura_id uuid,
+    entry_id uuid,
+    pendiente text[] DEFAULT '{}'::text[] NOT NULL,
+    nota text,
+    preparado_en timestamp with time zone DEFAULT now() NOT NULL,
+    preparado_por_nombre text,
+    CONSTRAINT conta_erp10_cobro_asiento_clase_check CHECK ((clase = ANY (ARRAY['banco'::text, 'tarjeta'::text, 'abono_tpv'::text, 'factura_de_antes'::text, 'sin_cliente'::text, 'sin_factura'::text]))),
+    CONSTRAINT conta_erp10_cobro_asiento_fecha_check CHECK ((fecha >= '2026-11-01'::date))
+);
+
+
+--
+-- Name: TABLE conta_erp10_cobro_asiento; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_erp10_cobro_asiento IS 'X36 · Los asientos de cobro que no son de GoCardless (banco, tarjeta, el abono del TPV y el pago de una factura de antes), uno por cobro. Con asiento (entry_id), con una nota o, sin asiento, en «Pendiente de revisar» con su motivo (el cobro sin cliente y el que no está en ninguna factura).';
+
+
+--
 -- Name: conta_erp10_envio; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -131627,6 +132237,37 @@ CREATE TABLE public.conta_erp10_igualado (
 --
 
 COMMENT ON TABLE public.conta_erp10_igualado IS 'X06 · Cada vez que un mes se da por igualado con ERP10 («Darlo por igualado»): la tanda, el fichero de sumas y saldos con el que se comparó y a qué fecha, cuántas cuentas y cuántas tenían diferencia (todas explicadas), quién y cuándo. Lo escribe conta_erp10_igualado_poner.';
+
+
+--
+-- Name: conta_erp10_pdf_llave; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_erp10_pdf_llave (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    invoice_id uuid NOT NULL,
+    llave text NOT NULL,
+    creada_en timestamp with time zone DEFAULT now() NOT NULL,
+    creada_por_nombre text,
+    retirada_en timestamp with time zone,
+    retirada_por uuid,
+    retirada_por_nombre text,
+    retirada_motivo text,
+    accesos integer DEFAULT 0 NOT NULL,
+    ultimo_acceso timestamp with time zone,
+    CONSTRAINT conta_erp10_pdf_llave_check CHECK (((retirada_en IS NULL) = (retirada_motivo IS NULL))),
+    CONSTRAINT conta_erp10_pdf_llave_llave_check CHECK ((llave ~ '^[0-9a-f]{32}$'::text))
+);
+
+
+--
+-- Name: TABLE conta_erp10_pdf_llave; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_erp10_pdf_llave IS 'X36b · La llave del enlace permanente del PDF de una factura emitida que sale a ERP10 por Excel («Url documento»: functions/v1/conta-pdf/<llave>): una viva por factura, solo con su PDF guardado en Sumied, retirable. Como las de Diez (conta_pdf_llave). Ver 20261130T2012.';
 
 
 --
@@ -132647,6 +133288,7 @@ CREATE TABLE public.conta_gestoria_ajustes (
     factura_sumied_desde date,
     factura_sumied_at timestamp with time zone,
     factura_sumied_por text,
+    cuenta_tpv text,
     CONSTRAINT conta_gestoria_ajustes_codigo_cliente_modo CHECK (((codigo_cliente_modo IS NULL) OR (codigo_cliente_modo = ANY (ARRAY['sumied'::text, 'programa_anterior'::text])))),
     CONSTRAINT conta_gestoria_ajustes_dias_cobro CHECK ((((dia_aviso IS NULL) OR ((dia_aviso >= 1) AND (dia_aviso <= 28))) AND ((dia_cargo IS NULL) OR ((dia_cargo >= 1) AND (dia_cargo <= 28))))),
     CONSTRAINT conta_gestoria_ajustes_mitad_de_mes_check CHECK ((mitad_de_mes = ANY (ARRAY['mes_entero'::text, 'proporcional'::text]))),
@@ -132729,6 +133371,13 @@ COMMENT ON COLUMN public.conta_gestoria_ajustes.factura_sumied_at IS 'R23 · Cu�
 --
 
 COMMENT ON COLUMN public.conta_gestoria_ajustes.factura_sumied_por IS 'R23 · Quién encendió o apagó por última vez «Facturar con Sumied».';
+
+
+--
+-- Name: COLUMN conta_gestoria_ajustes.cuenta_tpv; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_gestoria_ajustes.cuenta_tpv IS 'X36 · Dónde abona el TPV los cobros con tarjeta (vacío: 57200003, la de QBO, medida en sus libros de 2025).';
 
 
 --
@@ -133633,6 +134282,7 @@ CREATE TABLE public.conta_pdf_acceso (
     en timestamp with time zone DEFAULT now() NOT NULL,
     ip_hash text,
     resultado text NOT NULL,
+    erp10_llave_id uuid,
     CONSTRAINT conta_pdf_acceso_ip_hash_check CHECK (((ip_hash IS NULL) OR (ip_hash ~ '^[0-9a-f]{16,64}$'::text))),
     CONSTRAINT conta_pdf_acceso_resultado_check CHECK ((resultado = ANY (ARRAY['servido'::text, 'retirada'::text, 'anulado'::text, 'tope'::text, 'no_existe'::text])))
 );
@@ -150651,6 +151301,14 @@ ALTER TABLE ONLY public.conta_erp10_a_mano
 
 
 --
+-- Name: conta_erp10_cobro_asiento conta_erp10_cobro_asiento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_cobro_asiento
+    ADD CONSTRAINT conta_erp10_cobro_asiento_pkey PRIMARY KEY (company_id, clave);
+
+
+--
 -- Name: conta_erp10_envio conta_erp10_envio_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -150672,6 +151330,22 @@ ALTER TABLE ONLY public.conta_erp10_facturas_fuera
 
 ALTER TABLE ONLY public.conta_erp10_igualado
     ADD CONSTRAINT conta_erp10_igualado_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_erp10_pdf_llave conta_erp10_pdf_llave_llave_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_pdf_llave
+    ADD CONSTRAINT conta_erp10_pdf_llave_llave_key UNIQUE (llave);
+
+
+--
+-- Name: conta_erp10_pdf_llave conta_erp10_pdf_llave_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_pdf_llave
+    ADD CONSTRAINT conta_erp10_pdf_llave_pkey PRIMARY KEY (id);
 
 
 --
@@ -157333,6 +158007,20 @@ CREATE INDEX conta_erp10_a_mano_empresa_idx ON public.conta_erp10_a_mano USING b
 
 
 --
+-- Name: conta_erp10_cobro_asiento_entry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_erp10_cobro_asiento_entry ON public.conta_erp10_cobro_asiento USING btree (entry_id) WHERE (entry_id IS NOT NULL);
+
+
+--
+-- Name: conta_erp10_cobro_asiento_mes; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_erp10_cobro_asiento_mes ON public.conta_erp10_cobro_asiento USING btree (company_id, fecha);
+
+
+--
 -- Name: conta_erp10_envio_asiento_uq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -157351,6 +158039,13 @@ CREATE INDEX conta_erp10_envio_empresa_idx ON public.conta_erp10_envio USING btr
 --
 
 CREATE INDEX conta_erp10_igualado_empresa_idx ON public.conta_erp10_igualado USING btree (company_id, igualado_en DESC);
+
+
+--
+-- Name: conta_erp10_pdf_llave_viva_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX conta_erp10_pdf_llave_viva_uq ON public.conta_erp10_pdf_llave USING btree (invoice_id) WHERE (retirada_en IS NULL);
 
 
 --
@@ -157750,6 +158445,13 @@ CREATE INDEX conta_pago_salida_lote_idx ON public.conta_pago_salida USING btree 
 --
 
 CREATE UNIQUE INDEX conta_pago_salida_viva ON public.conta_pago_salida USING btree (invoice_id) WHERE (estado = ANY (ARRAY['esperando_segunda'::text, 'lista'::text, 'enviando'::text, 'enviada'::text, 'esperando_banco'::text]));
+
+
+--
+-- Name: conta_pdf_acceso_erp10_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_pdf_acceso_erp10_idx ON public.conta_pdf_acceso USING btree (erp10_llave_id, en DESC) WHERE (erp10_llave_id IS NOT NULL);
 
 
 --
@@ -168535,6 +169237,46 @@ ALTER TABLE ONLY public.conta_erp10_a_mano
 
 
 --
+-- Name: conta_erp10_cobro_asiento conta_erp10_cobro_asiento_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_cobro_asiento
+    ADD CONSTRAINT conta_erp10_cobro_asiento_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_erp10_cobro_asiento conta_erp10_cobro_asiento_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_cobro_asiento
+    ADD CONSTRAINT conta_erp10_cobro_asiento_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_erp10_cobro_asiento conta_erp10_cobro_asiento_entry_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_cobro_asiento
+    ADD CONSTRAINT conta_erp10_cobro_asiento_entry_id_fkey FOREIGN KEY (entry_id) REFERENCES public.journal_entry(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_erp10_cobro_asiento conta_erp10_cobro_asiento_factura_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_cobro_asiento
+    ADD CONSTRAINT conta_erp10_cobro_asiento_factura_id_fkey FOREIGN KEY (factura_id) REFERENCES public.customer_invoice(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_erp10_cobro_asiento conta_erp10_cobro_asiento_party_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_cobro_asiento
+    ADD CONSTRAINT conta_erp10_cobro_asiento_party_id_fkey FOREIGN KEY (party_id) REFERENCES public.party(id) ON DELETE SET NULL;
+
+
+--
 -- Name: conta_erp10_envio conta_erp10_envio_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -168604,6 +169346,38 @@ ALTER TABLE ONLY public.conta_erp10_igualado
 
 ALTER TABLE ONLY public.conta_erp10_igualado
     ADD CONSTRAINT conta_erp10_igualado_lote_id_fkey FOREIGN KEY (lote_id) REFERENCES public.conta_erp10_salida_lote(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: conta_erp10_pdf_llave conta_erp10_pdf_llave_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_pdf_llave
+    ADD CONSTRAINT conta_erp10_pdf_llave_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_erp10_pdf_llave conta_erp10_pdf_llave_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_pdf_llave
+    ADD CONSTRAINT conta_erp10_pdf_llave_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_erp10_pdf_llave conta_erp10_pdf_llave_entry_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_pdf_llave
+    ADD CONSTRAINT conta_erp10_pdf_llave_entry_id_fkey FOREIGN KEY (entry_id) REFERENCES public.journal_entry(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: conta_erp10_pdf_llave conta_erp10_pdf_llave_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_pdf_llave
+    ADD CONSTRAINT conta_erp10_pdf_llave_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.customer_invoice(id) ON DELETE RESTRICT;
 
 
 --
@@ -169828,6 +170602,14 @@ ALTER TABLE ONLY public.conta_pasarela_cuenta
 
 ALTER TABLE ONLY public.conta_pasarela_cuenta
     ADD CONSTRAINT conta_pasarela_cuenta_treasury_account_id_fkey FOREIGN KEY (treasury_account_id) REFERENCES public.treasury_account(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_pdf_acceso conta_pdf_acceso_erp10_llave_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_pdf_acceso
+    ADD CONSTRAINT conta_pdf_acceso_erp10_llave_id_fkey FOREIGN KEY (erp10_llave_id) REFERENCES public.conta_erp10_pdf_llave(id) ON DELETE CASCADE;
 
 
 --
@@ -181947,6 +182729,19 @@ CREATE POLICY conta_erp10_a_mano_leer ON public.conta_erp10_a_mano FOR SELECT TO
 
 
 --
+-- Name: conta_erp10_cobro_asiento; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_erp10_cobro_asiento ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_erp10_cobro_asiento conta_erp10_cobro_asiento_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_erp10_cobro_asiento_leer ON public.conta_erp10_cobro_asiento FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_erp10_envio; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -181984,6 +182779,12 @@ ALTER TABLE public.conta_erp10_igualado ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY conta_erp10_igualado_leer ON public.conta_erp10_igualado FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
+
+--
+-- Name: conta_erp10_pdf_llave; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_erp10_pdf_llave ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_erp10_salida_empresa; Type: ROW SECURITY; Schema: public; Owner: -
@@ -193770,6 +194571,78 @@ GRANT ALL ON FUNCTION public._conta_venta_evento(p_id uuid, p_tipo text, p_texto
 
 
 --
+-- Name: FUNCTION _conta_x36_cobros_plan(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_x36_cobros_plan(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_x36_cobros_plan(p_company uuid, p_mes date) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_x36_cuadra(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_x36_cuadra(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_x36_cuadra(p_company uuid, p_mes date) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_x36_cuenta_cliente(p_company uuid, p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_x36_cuenta_cliente(p_company uuid, p_party uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_x36_cuenta_cliente(p_company uuid, p_party uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_x36_cuenta_codigo(p_company uuid, p_codigo integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_x36_cuenta_codigo(p_company uuid, p_codigo integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_x36_cuenta_codigo(p_company uuid, p_codigo integer) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_x36_facturas(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_x36_facturas(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_x36_facturas(p_company uuid, p_mes date) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_x36_lo_del_mes(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_x36_lo_del_mes(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_x36_lo_del_mes(p_company uuid, p_mes date) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_x36_relacion(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_x36_relacion(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_x36_relacion(p_company uuid, p_mes date) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_x36_relacion_resumen(p_rel jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_x36_relacion_resumen(p_rel jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_x36_relacion_resumen(p_rel jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_x36_suplidos(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_x36_suplidos(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_x36_suplidos(p_company uuid, p_mes date) TO service_role;
+
+
+--
 -- Name: FUNCTION _corte_motor_viejo(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -200662,6 +201535,15 @@ GRANT ALL ON FUNCTION public.conta_erp10_lote_apuntar(p_company uuid, p_mes date
 
 
 --
+-- Name: FUNCTION conta_erp10_pdf_enlaces(p_company uuid, p_entries uuid[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_erp10_pdf_enlaces(p_company uuid, p_entries uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_erp10_pdf_enlaces(p_company uuid, p_entries uuid[]) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_erp10_pdf_enlaces(p_company uuid, p_entries uuid[]) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_erp10_por_salir(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
 --
 
@@ -205354,6 +206236,24 @@ GRANT ALL ON FUNCTION public.conta_venta_pdf_guardar(p_id uuid, p_ruta text, p_s
 GRANT ALL ON FUNCTION public.conta_vigencia_ok() TO anon;
 GRANT ALL ON FUNCTION public.conta_vigencia_ok() TO authenticated;
 GRANT ALL ON FUNCTION public.conta_vigencia_ok() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_x36_cobros_preparar(p_company uuid, p_mes date, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_x36_cobros_preparar(p_company uuid, p_mes date, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_x36_cobros_preparar(p_company uuid, p_mes date, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_x36_cobros_preparar(p_company uuid, p_mes date, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_x36_del_mes(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_x36_del_mes(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_x36_del_mes(p_company uuid, p_mes date) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_x36_del_mes(p_company uuid, p_mes date) TO service_role;
 
 
 --
@@ -214890,6 +215790,14 @@ GRANT SELECT ON TABLE public.conta_erp10_a_mano TO authenticated;
 
 
 --
+-- Name: TABLE conta_erp10_cobro_asiento; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_erp10_cobro_asiento TO authenticated;
+GRANT ALL ON TABLE public.conta_erp10_cobro_asiento TO service_role;
+
+
+--
 -- Name: TABLE conta_erp10_envio; Type: ACL; Schema: public; Owner: -
 --
 
@@ -214911,6 +215819,13 @@ GRANT ALL ON TABLE public.conta_erp10_facturas_fuera TO service_role;
 
 GRANT ALL ON TABLE public.conta_erp10_igualado TO service_role;
 GRANT SELECT ON TABLE public.conta_erp10_igualado TO authenticated;
+
+
+--
+-- Name: TABLE conta_erp10_pdf_llave; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_erp10_pdf_llave TO service_role;
 
 
 --
