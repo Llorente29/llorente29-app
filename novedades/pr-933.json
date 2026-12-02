@@ -1,0 +1,20 @@
+[
+ {
+  "id": "933-1",
+  "pr": 933,
+  "fecha": "2026-12-02T20:51:37Z",
+  "producto": "sumied",
+  "apartado": "El PDF de una factura ya emitida dice el porcentaje de su retención de verdad",
+  "frase": "(«Retención IRPF 15 %»), no «0 %». Si una factura llevara dos porcentajes distintos o ninguno, su PDF no se hace y lo dice.",
+  "ruta": null
+ },
+ {
+  "id": "933-2",
+  "pr": 933,
+  "fecha": "2026-12-02T20:51:37Z",
+  "producto": "sumied",
+  "apartado": "Los 59 PDF de noviembre de la autónoma, por rehacer",
+  "frase": "cuando esta versión esté publicada, «Hacer los 59 PDF que faltan» los rehace con el porcentaje bien. En el historial de cada una: «PDF por rehacer: el porcentaje de la retención salía 0 % (A14)».",
+  "ruta": null
+ }
+]
