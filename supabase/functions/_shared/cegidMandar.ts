@@ -213,30 +213,82 @@ export function baseConRetencion(totalCent: number, concepto: Pick<ConceptoCegid
   return { ok: true, baseCent: b, ivaCent: iva, retencionCent: ret }
 }
 
+/** A07 · Una línea de una factura de 2026 de Cegid: su factura, su base, si llevó retención y su texto. */
+export interface LineaDe2026 { orden: number; factura: string; codigo: number; baseCent: number; con: boolean; texto: string }
+/** A07 · De cada cliente y concepto («cliente|concepto»), sus líneas de las facturas de 2026 (retencionesDe2026). */
+export type Retenciones2026 = ReadonlyMap<string, readonly LineaDe2026[]>
+
+/** A07 · El texto de una línea para compararlo: sin tildes, sin signos y sin espacios de más («GESTION LABORAL (ANA)» = «GESTION LABORAL  ANA»). */
+export const textoComparable = (t: string | null | undefined): string =>
+  String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9Ñ]+/g, ' ').trim()
+
+/** A07 · La base de una línea leída de Cegid, en céntimos: su total (importe × cantidad, con su descuento); si no lo trae, importe × cantidad. */
+function baseDeLineaCegid(l: Record<string, unknown>): number {
+  const n = (x: unknown) => (x == null || x === '' ? NaN : Number(x))
+  const t = n(l.total)
+  if (Number.isFinite(t)) return Math.round(t * 100)
+  const i = n(l.importe), q = n(l.cantidad)
+  return Number.isFinite(i) ? Math.round(i * (Number.isFinite(q) ? q : 1) * 100) : 0
+}
+
 /**
- * A01 · Julio (01/12, 19:51) · De cada cliente y concepto, si su ÚLTIMA factura de 2026 (por fecha y número) lo llevó con
- * retención (la línea de Cegid dice «llevaRetencion»). Clave: «cliente|concepto». Solo las facturas de 2026.
+ * A01 → A07 (Julio, 02/12) · De cada cliente y concepto, TODAS sus líneas de las facturas de 2026 (no solo la última): un mismo
+ * concepto se usa para servicios distintos (el 00026 es «Asesoría Emprendimiento» con retención y «Servicio de Facturación»
+ * sin ella; el 0002, trabajadores a 20 € con retención y a 10 € sin ella). Las líneas de solo texto (base 0) no cuentan.
  */
-export function retencionesDe2026(facturas: readonly { ejercicio?: number | null; cliente: number | null; codigo: number; fecha?: number | null; fecha_cegid?: number | null; lineas?: readonly Record<string, unknown>[] | null }[]): Map<string, boolean> {
-  const ult = new Map<string, { orden: number; codigo: number; con: boolean }>()
+export function retencionesDe2026(facturas: readonly { ejercicio?: number | null; serie?: string | null; cliente: number | null; codigo: number; fecha?: number | null; fecha_cegid?: number | null; lineas?: readonly Record<string, unknown>[] | null }[]): Map<string, LineaDe2026[]> {
+  const r = new Map<string, LineaDe2026[]>()
   for (const f of facturas) {
     if (f.cliente == null || (f.ejercicio != null && Number(f.ejercicio) !== 2026)) continue
     const orden = Number(f.fecha ?? f.fecha_cegid ?? 0)
     if (orden && Math.floor(orden / 10000) !== 2026) continue
     for (const l of f.lineas ?? []) {
-      const k = `${f.cliente}|${String(l.codigoConcepto ?? '').trim()}`
-      const x = ult.get(k)
-      if (!x || orden > x.orden || (orden === x.orden && f.codigo >= x.codigo)) ult.set(k, { orden, codigo: f.codigo, con: l.llevaRetencion === true })
+      const concepto = String(l.codigoConcepto ?? '').trim()
+      const baseCent = baseDeLineaCegid(l)
+      if (!concepto || baseCent <= 0) continue
+      const k = `${f.cliente}|${concepto}`
+      const xs = r.get(k) ?? []
+      xs.push({ orden, factura: `${String(f.serie ?? '').trim() || '1'}/${f.codigo}`, codigo: f.codigo, baseCent, con: l.llevaRetencion === true,
+        texto: String(l.tituloConcepto ?? l.texto ?? '').replace(/\s+/g, ' ').trim() })
+      r.set(k, xs)
     }
   }
-  return new Map([...ult].map(([k, v]) => [k, v.con]))
+  for (const xs of r.values()) xs.sort((a, b) => a.orden - b.orden || a.codigo - b.codigo)
+  return r
 }
-/** A01 · Si la retención de la línea no es la de su última factura de 2026 del mismo concepto, el motivo; si no, null. Solo en 2026. */
-export function retencionDistinta(antes: ReadonlyMap<string, boolean>, cliente: number, concepto: string, conRetencion: boolean, mes: string): string | null {
+
+/** A07 · «Está bien así, facturar» (conta_cegid_retencion_aceptada): por cobro, con o sin retención y la base que se aceptó. */
+export type Aceptadas = ReadonlyMap<string, { con: boolean; baseCent: number }>
+/** A07 · Si una persona ya aceptó ESTA retención y ESTA base para el cobro (si lo cobrado cambia, vuelve el aviso). */
+export const aceptada = (a: Aceptadas, gcId: string, con: boolean, baseCent: number): boolean => {
+  const x = a.get(gcId)
+  return !!x && x.con === con && x.baseCent === baseCent
+}
+
+/** A07 · Lo que dice el aviso de la retención: la línea de 2026 con la que se ha comparado y cómo se le facturó. */
+export interface RetencionDistinta { frase: string; antes: LineaDe2026 }
+
+/**
+ * A01 → A07 (Julio, 02/12) · Si la retención que da lo cobrado no es la de sus facturas de 2026 para ESE servicio, el aviso;
+ * si no, null. Solo en 2026. Se compara con las líneas del mismo cliente y concepto, en este orden:
+ *   1. una línea con la MISMA base y la misma retención que da el cobro → no es caso (es ese servicio, como siempre);
+ *   2. las líneas con el MISMO texto (el trabajador, el servicio) → manda la última de ellas;
+ *   3. una línea con la misma base pero la otra retención → caso (ese importe se le facturaba de otra forma);
+ *   4. si nada se parece, la última línea del concepto, como antes.
+ */
+export function retencionDistinta(antes: Retenciones2026, cliente: number, concepto: string, conRetencion: boolean, mes: string,
+  baseCent?: number | null, texto?: string | null): RetencionDistinta | null {
   if (!mes.startsWith('2026-')) return null
-  const a = antes.get(`${cliente}|${concepto}`)
-  if (a === undefined || a === conRetencion) return null
-  return `En 2026 se le facturó ${a ? 'con' : 'sin'} retención (su última factura del concepto ${concepto}), y lo cobrado da una base ${conRetencion ? 'con' : 'sin'} retención: Pendiente de revisar.`
+  const ls = antes.get(`${cliente}|${concepto}`) ?? []
+  if (!ls.length) return null
+  if (baseCent != null && ls.some((l) => l.baseCent === baseCent && l.con === conRetencion)) return null
+  const t = textoComparable(texto)
+  const mismoTexto = t ? ls.filter((l) => textoComparable(l.texto) === t) : []
+  const mismaBase = baseCent != null ? ls.filter((l) => l.baseCent === baseCent) : []
+  const a = mismoTexto.at(-1) ?? mismaBase.at(-1) ?? ls.at(-1)!
+  if (a.con === conRetencion) return null
+  const que = mismoTexto.length ? `«${a.texto}»` : mismaBase.length ? `${eur(a.baseCent)} de base` : `el concepto ${concepto}`
+  return { antes: a, frase: `Lo cobrado sale ${conRetencion ? 'con' : 'sin'} retención, y en 2026 ${que} se le facturó ${a.con ? 'con' : 'sin'} retención (factura ${a.factura}).` }
 }
 
 /** A01 · La retención de una línea ya mandada, de su base y su total (total = base + 21 % − retención); 0 si no lleva. */
@@ -293,6 +345,11 @@ export interface NoSale {
   /** Respuesta 4 · Sin concepto: lo que se propone y qué se confirma (el cobro suelto o su suscripción). */
   propuesta?: ConceptoCegidAprobado
   elegir?: { que: 'cobro' | 'suscripcion'; gcId: string }
+  /**
+   * A07 · Con «retencion_distinta», cómo sale con lo cobrado (para «Está bien así, facturar», que lo enseña antes de
+   * guardarlo): con o sin retención, su base, su IVA y su retención; el total es lo cobrado.
+   */
+  retencion?: { con: boolean; baseCent: number; ivaCent: number; retencionCent: number }
 }
 
 /** Q10 · respuesta 4 · Una vuelta por serie: la incidencia no lleva serie (la pone la «Facturación automática»), así que
@@ -318,7 +375,9 @@ const FRASE_NO_SALE: Record<PorQueNoSale, string> = {
   ya_mandado: 'Ya está mandado a Cegid.',
   retencion_distinta: 'Pendiente de revisar: la retención no es la de sus facturas de 2026.',
 }
-const eur = (c: number) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(c / 100)} €`
+// A07 · Un solo formateador (crear uno por cifra hacía que recorrer 200.000 importes pasara de los 5 s de una unitaria).
+const FORMATO_EUR = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions)
+const eur = (c: number) => `${FORMATO_EUR.format(c / 100)} €`
 
 /** Respuesta 6 · La frase de la guarda de las cuotas fijas, la misma en la pantalla y en el servidor. */
 export const FRASE_CUOTA_SIN_HASTA = FRASE_NO_SALE.cuota_sin_hasta
@@ -337,8 +396,13 @@ export function cuotasSinHasta(clientes: readonly { codigo: number; conceptos: r
  */
 export function planMandar(mes: string, cobros: readonly CobroParaMandar[], yaMandados: ReadonlySet<string>, cuotaSinHasta: ReadonlySet<number> = new Set(),
   tabla: TablaConceptos = TABLA_QBO,
-  /** A01 · Con retención, de cada cliente y concepto, si su última factura de 2026 la llevó (retencionesDe2026). */
-  retencionAntes: ReadonlyMap<string, boolean> = new Map()): PlanMandar {
+  /** A01 → A07 · Con retención, de cada cliente y concepto, sus líneas de las facturas de 2026 (retencionesDe2026). */
+  retencionAntes: Retenciones2026 = new Map(),
+  /**
+   * A07 · «Está bien así, facturar»: los cobros cuya retención ya ha aceptado una persona (conta_cegid_retencion_aceptada),
+   * por cobro, con o sin retención y su base. Vale solo si lo cobrado sigue dando esa misma.
+   */
+  aceptadas: Aceptadas = new Map()): PlanMandar {
   const por: Record<SerieVuelta, Map<number, ClienteParaMandar>> = { '1': new Map(), '3': new Map() }
   const noSalen: NoSale[] = []
   let ya = 0
@@ -368,8 +432,14 @@ export function planMandar(mes: string, cobros: readonly CobroParaMandar[], yaMa
     if (!b.ok) { no('no_cuadra', tabla.retiene ? b.motivo : FRASE_NO_SALE.no_cuadra); continue }
     // A01 · Julio (01/12, 19:51) · 2026 sale como el resto de 2026: si el cliente ya tiene facturas de este concepto en
     // 2026, la retención deducida del importe tiene que ser la de su última; si no, «Pendiente de revisar».
-    const motivoRet = tabla.retiene ? retencionDistinta(retencionAntes, c.codigoCegid, concepto.codigo, b.retencionCent > 0, mes) : null
-    if (motivoRet) { no('retencion_distinta', motivoRet); continue }
+    // A07 · Comparado con las líneas de ese mismo servicio (su base y su texto), no con la última del concepto.
+    const con = b.retencionCent > 0
+    const motivoRet = tabla.retiene && !aceptada(aceptadas, c.gcId, con, b.baseCent) ? retencionDistinta(retencionAntes, c.codigoCegid, concepto.codigo, con, mes, b.baseCent, texto) : null
+    if (motivoRet) {
+      noSalen.push({ gcId: c.gcId, nombre: c.nombre, concepto: c.concepto, totalCent, porque: 'retencion_distinta', frase: motivoRet.frase,
+        retencion: { con, baseCent: b.baseCent, ivaCent: b.ivaCent, retencionCent: b.retencionCent } })
+      continue
+    }
     const baseCent = b.baseCent
     const m = por[concepto.serie === '3' ? '3' : '1']
     const k = m.get(c.codigoCegid) ?? { codigo: c.codigoCegid, nombre: c.nombre ?? String(c.codigoCegid), lineas: [], totalCent: 0 }

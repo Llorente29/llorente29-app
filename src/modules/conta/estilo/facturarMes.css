@@ -224,3 +224,13 @@
 /* R23t · «Otro concepto»: el buscador encima de la lista de conceptos de QBO. */
 .r21-concepto { display: inline-flex; flex-direction: column; gap: 6px; min-width: min(420px, 100%); }
 .r21-concepto input, .r21-concepto select { min-height: 40px; font-size: 15px; }
+
+/* A07 · «Está bien así, facturar»: cómo sale la factura antes de guardarla (base, IVA, retención y total), en una tarjetita clara. */
+.a07-confirmar { flex-direction: column; align-items: stretch; background: var(--s-fondo, #f8fafc); border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 14px 16px; }
+.a07-confirmar-titulo { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--s-tinta); }
+.a07-cifras { margin: 0; display: grid; grid-template-columns: 1fr; gap: 4px; max-width: 360px; }
+.a07-cifras > div { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; }
+.a07-cifras dt { color: var(--s-apoyo); }
+.a07-cifras dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--s-tinta); }
+.a07-cifras .a07-total { border-top: 1px solid var(--s-linea); padding-top: 6px; margin-top: 2px; font-weight: 700; }
+.a07-confirmar .r21-acciones { margin-top: 12px; }

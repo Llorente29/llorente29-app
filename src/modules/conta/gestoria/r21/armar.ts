@@ -28,6 +28,11 @@ export type Efecto =
   | { que: 'suplido_recibido'; clave: string; titular: string | null }
   /** R23n · «Factura simplificada» (serie S, sin destinatario): el texto de su línea y una nota interna sobre quién pagó. */
   | { que: 'simplificada'; clave: string; texto: string | null }
+  /**
+   * A07 · «Está bien así, facturar»: la retención que da lo cobrado no es la de sus facturas de 2026 para ese servicio, y una
+   * persona dice que está bien. Se confirma antes, con la base, la retención y el total.
+   */
+  | { que: 'aceptar_retencion'; gcId: string; con: boolean; baseCent: number; ivaCent: number; retencionCent: number; totalCent: number }
 
 export interface Accion { id: string; texto: string; principal: boolean; efecto: Efecto }
 export interface CasoConBotones extends CasoEntrada { acciones: Accion[] }
@@ -321,6 +326,17 @@ function casoNoSale(mes: string, n: NoSale, fecha: string): CasoConBotones {
   const base: CasoConBotones = { clave: `gc:${n.gcId}`, tipo: TIPO_NO_SALE[n.porque] ?? 'sin_datos', cliente: n.nombre, importeCent: n.totalCent, fecha,
     frase: `GoCardless cobró ${euros(n.totalCent)} a ${quien} el ${dia(fecha)}${n.concepto ? ` («${n.concepto}»)` : ''}.`, propuesta: null, falta: n.frase, decidido: false,
     acciones: [DEJAR(`${quien}: ${n.frase}`)] }
+  // A07 · La retención que da lo cobrado no es la de sus facturas de 2026 para ese servicio: «Está bien así, facturar» (con lo
+  // que da lo cobrado, confirmado antes con sus cifras) o «Dejar para después».
+  if (n.porque === 'retencion_distinta' && n.retencion) {
+    const r = n.retencion
+    return { ...base, falta: `${n.frase} Si es correcto, factúralo así; si no, déjalo para después y míralo.`,
+      acciones: [
+        { id: 'aceptar', texto: 'Está bien así, facturar', principal: true,
+          efecto: { que: 'aceptar_retencion', gcId: n.gcId, con: r.con, baseCent: r.baseCent, ivaCent: r.ivaCent, retencionCent: r.retencionCent, totalCent: n.totalCent } },
+        DEJAR(`${quien}: ${n.frase}`),
+      ] }
+  }
   // A01 · Sin propuesta (una empresa con su propia tabla que no reconoce el texto): se elige con «Otro concepto».
   if (n.porque === 'sin_concepto' && !n.propuesta && n.elegir) {
     return { ...base, falta: 'Su concepto no está en la tabla aprobada: elige con qué concepto se factura.',

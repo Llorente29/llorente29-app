@@ -1,0 +1,11 @@
+# A07 · Rama conta/a07-facturar-mes-retencion. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1010  DATOS de la autónoma: conta_gc_cliente.party_id = la ficha de su enlace atado a mano (la 2250 del #917), y la otra ficha
+#         que tenía ese cliente de GoCardless casado por correo, sin él. Con su respaldo. AUTORIZO con su nombre.
+#   1015  AÑADE conta_cegid_retencion_aceptada y conta_cegid_aceptar_retencion («Está bien así, facturar»).
+#         La lectura de GoCardless deja de pisarlo (conta-gocardless-leer, en el mismo PR): hasta fusionar, no leer GoCardless de la autónoma.
+#
+# Nada en el camino del pedido. Lo cuenta a07-enlaces-a-mano.sql (regla 31): QBO no se mueve. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a07-enlaces-a-mano.sql
+supabase/migrations/20261202T1010_a07_enlaces_a_mano_datos.sql
+supabase/migrations/20261202T1015_a07_retencion_aceptada.sql

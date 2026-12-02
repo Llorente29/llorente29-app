@@ -168,33 +168,55 @@ describe('A01 · QBO no cambia ni un céntimo', () => {
   })
 })
 
-describe('A01 · 2026 sale como el resto de 2026 (Julio, 01/12, 19:51)', () => {
-  const factura = (codigo: number, fecha: number, cliente: number, lineas: [string, boolean][]) =>
-    ({ ejercicio: 2026, codigo, fecha, cliente, lineas: lineas.map(([c, r]) => ({ codigoConcepto: c, llevaRetencion: r })) })
+describe('A01 → A07 · 2026 sale como el resto de 2026, servicio a servicio (Julio, 01/12 y 02/12)', () => {
+  // Las líneas: [concepto, base en euros, con retención, texto]. Una línea de solo texto (base 0) no cuenta.
+  const factura = (codigo: number, fecha: number, cliente: number, lineas: [string, number, boolean, string?][]) =>
+    ({ ejercicio: 2026, serie: '1', codigo, fecha, cliente, lineas: lineas.map(([c, b, r, t]) => ({ codigoConcepto: c, total: b, llevaRetencion: r, tituloConcepto: t ?? `Línea ${c}` })) })
   const antes = retencionesDe2026([
-    factura(100, 20260310, 7, [['0002', false]]), factura(200, 20261016, 7, [['0002', true], ['00026', true]]),
-    factura(150, 20260601, 8, [['0002', false]]), { ...factura(1, 20251201, 9, [['0002', true]]), ejercicio: 2025 },
+    factura(100, 20260310, 7, [['0002', 10, false, 'GESTION LABORAL TRABAJADOR UNO']]),
+    factura(200, 20261016, 7, [['0002', 20, true, 'GESTION LABORAL TRABAJADOR DOS'], ['00026', 100, true], ['', 0, false, 'PAGO 16.10']]),
+    factura(150, 20260601, 8, [['0002', 10, false, 'GESTION LABORAL OCHO']]),
+    // Un mismo concepto para dos servicios: la asesoría con retención (220 €) y la facturación sin ella (la última).
+    factura(300, 20260901, 5, [['00026', 220, true, 'SERVICIOS MENSUALES']]), factura(310, 20261001, 5, [['00026', 30, false, 'Servicio de Facturación']]),
+    { ...factura(1, 20251201, 9, [['0002', 20, true]]), ejercicio: 2025 },
   ])
-  it('cuenta la última factura de 2026 de cada cliente y concepto, línea a línea', () => {
-    expect(antes.get('7|0002')).toBe(true)
-    expect(antes.get('7|00026')).toBe(true)
-    expect(antes.get('8|0002')).toBe(false)
+  it('guarda todas las líneas de 2026 de cada cliente y concepto, sin las de solo texto ni las de otro año', () => {
+    expect(antes.get('7|0002')?.map((l) => [l.baseCent, l.con, l.factura])).toEqual([[1000, false, '1/100'], [2000, true, '1/200']])
+    expect(antes.get('5|00026')?.length).toBe(2)
+    expect(antes.has('7|')).toBe(false)
     expect(antes.has('9|0002')).toBe(false)
   })
-  it('si la retención deducida no es la de su última factura de 2026, «Pendiente de revisar» con el motivo', () => {
-    const p = planMandar('2026-11', [
-      cobro({ gcId: 'R1', concepto: 'GESTION LABORAL UNO', importe: 21.2, codigoCegid: 8 }),
-      cobro({ gcId: 'R2', concepto: 'GESTION LABORAL DOS', importe: 21.2, codigoCegid: 7 }),
-      cobro({ gcId: 'R3', concepto: 'GESTION LABORAL TRES', importe: 24.2, codigoCegid: 7 }),
-      cobro({ gcId: 'R4', concepto: 'GESTION LABORAL CUATRO', importe: 21.2, codigoCegid: 99 }),
-    ], new Set(), new Set(), TABLA_AUTONOMA, antes)
-    expect(p.noSalen.map((x) => [x.gcId, x.porque])).toEqual([['R1', 'retencion_distinta'], ['R3', 'retencion_distinta']])
-    expect(p.noSalen[0].frase).toMatch(/^En 2026 se le facturó sin retención/)
-    expect(p.noSalen[1].frase).toMatch(/^En 2026 se le facturó con retención/)
-    expect(p.vueltas['1'].lineas).toBe(2)
+  it('si una línea de 2026 tiene la misma base y la misma retención que da lo cobrado, no es caso (aunque la última sea otra)', () => {
+    // 12,10 € = 10 € sin retención (como el trabajador UNO); 233,20 € = 220 € con retención (aunque la última del 00026 fue sin ella).
+    expect(retencionDistinta(antes, 7, '0002', false, '2026-11', 1000, 'GESTION LABORAL TRABAJADOR NUEVO')).toBeNull()
+    expect(retencionDistinta(antes, 5, '00026', true, '2026-11', 22000, 'SERVICIOS MENSUALES')).toBeNull()
+  })
+  it('con el mismo texto (el mismo trabajador) y otra retención, es caso: dice con qué factura se compara', () => {
+    const r = retencionDistinta(antes, 7, '0002', false, '2026-11', 1500, 'GESTION LABORAL (TRABAJADOR DOS)')
+    expect(r?.antes.factura).toBe('1/200')
+    expect(r?.frase).toBe('Lo cobrado sale sin retención, y en 2026 «GESTION LABORAL TRABAJADOR DOS» se le facturó con retención (factura 1/200).')
+  })
+  it('sin nada que se parezca, como antes: la última línea del concepto', () => {
+    expect(retencionDistinta(antes, 8, '0002', true, '2026-11', 4000, 'OTRA COSA')?.frase).toMatch(/el concepto 0002 se le facturó sin retención \(factura 1\/150\)/)
+    expect(retencionDistinta(antes, 99, '0002', true, '2026-11', 4000, 'OTRA COSA')).toBeNull()
   })
   it('en 2027 no se mira (los cambios de criterio se proponen para 2027)', () => {
-    expect(retencionDistinta(antes, 8, '0002', true, '2027-01')).toBeNull()
-    expect(retencionDistinta(antes, 8, '0002', true, '2026-12')).toMatch(/sin retención/)
+    expect(retencionDistinta(antes, 8, '0002', true, '2027-01', 4000, 'OTRA COSA')).toBeNull()
+  })
+  it('en el plan: el aviso lleva cómo sale con lo cobrado, y «Está bien así» con esa base lo deja salir', () => {
+    const cobros = [
+      cobro({ gcId: 'R1', concepto: 'GESTION LABORAL OCHO', importe: 21.2, codigoCegid: 8 }),
+      cobro({ gcId: 'R2', concepto: 'GESTION LABORAL TRABAJADOR UNO', importe: 12.1, codigoCegid: 7 }),
+      cobro({ gcId: 'R4', concepto: 'GESTION LABORAL CUATRO', importe: 21.2, codigoCegid: 99 }),
+    ]
+    const p = planMandar('2026-11', cobros, new Set(), new Set(), TABLA_AUTONOMA, antes)
+    expect(p.noSalen.map((x) => [x.gcId, x.porque])).toEqual([['R1', 'retencion_distinta']])
+    expect(p.noSalen[0].retencion).toEqual({ con: true, baseCent: 2000, ivaCent: 420, retencionCent: 300 })
+    expect(p.vueltas['1'].lineas).toBe(2)
+    const ok = planMandar('2026-11', cobros, new Set(), new Set(), TABLA_AUTONOMA, antes, new Map([['R1', { con: true, baseCent: 2000 }]]))
+    expect(ok.noSalen).toEqual([])
+    expect(ok.vueltas['1'].lineas).toBe(3)
+    // Aceptado con otra base (lo cobrado cambió): vuelve el aviso.
+    expect(planMandar('2026-11', cobros, new Set(), new Set(), TABLA_AUTONOMA, antes, new Map([['R1', { con: true, baseCent: 1000 }]])).noSalen.length).toBe(1)
   })
 })

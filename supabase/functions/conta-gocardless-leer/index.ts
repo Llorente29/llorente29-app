@@ -105,6 +105,13 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
     const decisiones = await leerTodas<{ tipo: string; party_id: string | null; gc_cliente_id: string | null; suscripcion_gc_id: string | null; diferencia_tipo: string | null; porque: string | null; quien: string | null; quien_name: string | null; cuando: string }>(
       (d, h) => db.from('conta_gestoria_decision').select('tipo, party_id, gc_cliente_id, suscripcion_gc_id, diferencia_tipo, porque, quien, quien_name, cuando').eq('company_id', empresa).order('cuando').order('id').range(d, h), 'lo decidido en la ficha')
     const enlaces = new Map(decisiones.filter((d) => d.tipo === 'enlace' && d.gc_cliente_id && d.party_id).map((d) => [d.gc_cliente_id!, d.party_id!]))
+    // A07 (02/12) · El sitio único del enlace (conta_gc_enlace) manda: lo atado a mano por una persona (por «persona», en
+    // «atado») vale aunque no haya pasado por la ficha (la tanda 2250 de la autónoma lo escribió ahí). Sin esto, la lectura
+    // volvía a casar ese cliente sola (por correo, con otra ficha, o con ninguna) y pisaba conta_gc_cliente.party_id y
+    // conta_cobro_cliente, que son lo que leen la relación del mes y «Facturar el mes».
+    const aMano = await leerTodas<{ gc_cliente_id: string; party_id: string }>((d, h) => db.from('conta_gc_enlace')
+      .select('gc_cliente_id, party_id').eq('company_id', empresa).eq('estado', 'atado').eq('por', 'persona').not('party_id', 'is', null).order('gc_cliente_id').range(d, h), 'lo atado a mano')
+    for (const e of aMano) enlaces.set(e.gc_cliente_id, e.party_id)
     const noContar = new Set(decisiones.filter((d) => d.tipo === 'no_contar' && d.suscripcion_gc_id).map((d) => d.suscripcion_gc_id!))
     const revisadas = new Set(decisiones.filter((d) => d.tipo === 'revisada').map((d) => `${d.diferencia_tipo}|${d.party_id ?? d.gc_cliente_id}|${d.porque}`))
 
@@ -141,6 +148,13 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
     if (eCopia) throw new Error(`No se ha podido guardar la copia de GoCardless, y sin ella no se cambia nada de Sumied: ${eCopia.message}`)
     console.log(JSON.stringify({ r19: 'copia', empresa, ...(copia as Record<string, unknown>) }))
     await upsert(db, 'conta_cobro_cliente', plan.cobroCliente, 'company_id,party_id')
+    // A07 · Un cliente de GoCardless atado a mano a una ficha no se queda también en otra casada sola (por correo o NIF):
+    // a esa otra se le quita (la relación del mes elegía una de las dos y facturaba a otra persona).
+    for (const [gc, party] of enlaces) {
+      const { error } = await db.from('conta_cobro_cliente').update({ gc_cliente_id: null, gc_casado_por: null, updated_at: new Date().toISOString(), updated_by_name: 'GoCardless' })
+        .eq('company_id', empresa).eq('gc_cliente_id', gc).neq('party_id', party).or('gc_casado_por.is.null,gc_casado_por.neq.persona')
+      if (error) throw new Error(`No se ha podido quitar el cliente de GoCardless ${gc} de la ficha casada sola: ${error.message}`)
+    }
     // G06 · Y el sitio único del enlace (conta_gc_enlace). Los dos de arriba se siguen escribiendo hasta que todos los
     // que los leen hayan cambiado (cautela del nº 140).
     const enlacesAntes = await leerTodas<{ gc_cliente_id: string; por: PorEnlace; estado: EstadoEnlace }>((d, h) => db.from('conta_gc_enlace')

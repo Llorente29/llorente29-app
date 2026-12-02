@@ -117,6 +117,8 @@ export function FacturarMes(p: PropsFacturarMes) {
   const [suplido, setSuplido] = useState<Record<string, { titular: string; cuenta: string }>>({})
   // R23n · «Factura simplificada»: el texto de su línea (sale en la factura) y la nota interna (no sale), por caso.
   const [simpl, setSimpl] = useState<Record<string, { texto: string; nota: string }>>({})
+  // A07 · «Está bien así, facturar»: antes de guardarlo se enseña cómo sale (base, IVA, retención y total), por caso.
+  const [confirmar, setConfirmar] = useState<Set<string>>(new Set())
   // R21d · «Empezar desde el paso 1»: recorrer los pasos ya hechos, uno a uno, con sus cifras de verdad, hasta el paso en
   // el que está el mes. No deshace nada: lo hecho sigue hecho, y el paso de no retorno (generar en Cegid) no se repasa.
   const [repaso, setRepaso] = useState<number | null>(null)
@@ -205,7 +207,29 @@ export function FacturarMes(p: PropsFacturarMes) {
             <p className="r22-suplido-ayuda">Factura simplificada de la serie S, sin destinatario (hasta 400 €). La emite Sumied en «Emitir las facturas»{conSumied ? '' : '; no va a Cegid'}.</p>
           </div>
         )}
-        {abierto && c.estado !== 'esperando' && (
+        {abierto && confirmar.has(c.clave) && (() => {
+          const a = c.acciones.find((x) => x.efecto.que === 'aceptar_retencion')
+          if (!a || a.efecto.que !== 'aceptar_retencion') return null
+          const e = a.efecto
+          return (
+            <div className="r21-elegir a07-confirmar" data-prueba="confirmar-retencion" role="group" aria-label="Cómo se factura">
+              <p className="a07-confirmar-titulo">Se factura así:</p>
+              <dl className="a07-cifras">
+                <div><dt>Base</dt><dd>{euros(e.baseCent)}</dd></div>
+                <div><dt>IVA (21 %)</dt><dd>{euros(e.ivaCent)}</dd></div>
+                <div><dt>Retención (15 %)</dt><dd>{e.con ? `− ${euros(e.retencionCent)}` : 'Sin retención'}</dd></div>
+                <div className="a07-total"><dt>Total</dt><dd>{euros(e.totalCent)}</dd></div>
+              </dl>
+              <div className="r21-acciones">
+                <button type="button" className="r21-accion" data-principal="si" data-prueba="confirmar-retencion-si" disabled={ocupado}
+                  onClick={() => { setConfirmar((x) => { const y = new Set(x); y.delete(c.clave); return y }); p.alAccion(c.clave, a) }}>Sí, facturar así</button>
+                <button type="button" className="r21-accion" disabled={ocupado}
+                  onClick={() => setConfirmar((x) => { const y = new Set(x); y.delete(c.clave); return y })}>Volver</button>
+              </div>
+            </div>
+          )
+        })()}
+        {abierto && c.estado !== 'esperando' && !confirmar.has(c.clave) && (
           <div className="r21-acciones">
             {c.acciones.filter((a) => !(c.estado === 'pendiente' && a.efecto.que === 'dejar')).map((a) => (
               <button key={a.id} type="button" className="r21-accion" data-principal={a.principal ? 'si' : undefined} disabled={ocupado}
@@ -216,6 +240,7 @@ export function FacturarMes(p: PropsFacturarMes) {
                     p.alAccion(c.clave, a, { titular: s.titular, cuenta: cuentaElegida(p.cuentas555?.cuentas ?? null, s.titular, s.cuenta) ?? undefined })
                     return
                   }
+                  if (a.efecto.que === 'aceptar_retencion') { setConfirmar((x) => new Set(x).add(c.clave)); return }
                   if (a.efecto.que === 'simplificada') {
                     const x = simpl[c.clave]
                     if (!x) { setSimpl((m) => ({ ...m, [c.clave]: { texto: '', nota: '' } })); return }
