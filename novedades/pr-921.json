@@ -1,0 +1,20 @@
+[
+ {
+  "id": "921-1",
+  "pr": 921,
+  "fecha": "2026-12-02T10:19:31Z",
+  "producto": "sumied",
+  "apartado": "«Facturar el mes» cuadra con los cobros de antes del mes",
+  "frase": "un cobro de un mes anterior pagado en una remesa de este mes ya cuenta también en lo cobrado del cuadre, y «Añadir N cobros a las facturas» se puede pulsar.",
+  "ruta": null
+ },
+ {
+  "id": "921-2",
+  "pr": 921,
+  "fecha": "2026-12-02T10:19:31Z",
+  "producto": "sumied",
+  "apartado": "Un botón apagado dice por qué",
+  "frase": "debajo de «Añadir N cobros a las facturas» y de «Mandar N cobros a Cegid» sale el motivo, por ejemplo «Se activa cuando la diferencia del cuadre sea 0,00 €: ahora es −53,00 €».",
+  "ruta": null
+ }
+]
