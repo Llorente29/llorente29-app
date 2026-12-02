@@ -16,7 +16,7 @@
 --   2. La relación del mes: A, E y N en sus cobros (A pendiente con su porqué; E en su factura nueva); ni B, ni C, ni D.
 --   3. «Añadir un texto» en lugar del nombre: se guarda con su marca; la marca sin texto, no; sin marca, como antes.
 --   4. Los datos de la autónoma (la 1340) sobre una autónoma inventada con los ids de producción: la ficha, la corrección y
---      la ficha de JAVIER ALEJANDRO CARRERO ZAMBRANO atada al 1508 (su NIF no se toca); y su vuelta atrás lo deja como estaba.
+--      la ficha del cobro de 53,00 € del 04/11 atada al 1508 (su NIF no se toca); y su vuelta atrás lo deja como estaba.
 --   5. La vuelta atrás de la 1330: las dos funciones como estaban, sin las nuevas.
 
 begin;
@@ -141,10 +141,11 @@ begin
   insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente, gc_cliente_id) values (v_e, v_p2, v_acc, 1458, 'CLA05R');
   insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, estado, fecha, importe, descripcion)
   values (v_e, 'PM01Y02PX0XBPAKZ2YGZW7CV4A8C', v_acc, 'MDA05R', 'confirmed', date '2026-11-23', 60.50, 'FISCALIZACION IRPF 2025 CLIENTE DE PRUEBA');
-  -- El paso 3: la ficha de JAVIER ALEJANDRO CARRERO ZAMBRANO (inventada con su id), su cliente de GoCardless ya atado, sin código.
-  insert into public.party (id, account_id, name, tax_id) values ('e479e16c-bc5c-4a69-818e-08e51202f85f', v_acc, 'JAVIER ALEJANDRO CARRERO ZAMBRANO', 'Z0826181A');
-  insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif) values (v_e, v_acc, 1508, 'CARRERO ZAMBRANO, JAVIER ALEJANDRO', '61695670X');
-  insert into public.conta_gc_cliente (company_id, gc_id, account_id, nombre, party_id, casado_por) values (v_e, 'CU002KPS8JC14S', v_acc, 'Javier Alejandro Carrero Zambrano', 'e479e16c-bc5c-4a69-818e-08e51202f85f', 'persona');
+  -- El paso 3: la ficha del cobro de 53,00 € del 04/11 (inventada con su id: un NIE en Sumied, un DNI en Cegid, el mismo
+  -- nombre con las palabras en otro orden), su cliente de GoCardless ya atado, sin código.
+  insert into public.party (id, account_id, name, tax_id) values ('e479e16c-bc5c-4a69-818e-08e51202f85f', v_acc, 'PERSONA INVENTADA PRUEBA', 'X0000000T');
+  insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif) values (v_e, v_acc, 1508, 'PRUEBA, PERSONA INVENTADA', '00000000T');
+  insert into public.conta_gc_cliente (company_id, gc_id, account_id, nombre, party_id, casado_por) values (v_e, 'CU002KPS8JC14S', v_acc, 'Persona Inventada Prueba', 'e479e16c-bc5c-4a69-818e-08e51202f85f', 'persona');
   insert into public.conta_gc_enlace (company_id, gc_cliente_id, account_id, party_id, por, estado, candidatas, porque, quien_name, decidido_at, updated_at)
   values (v_e, 'CU002KPS8JC14S', v_acc, 'e479e16c-bc5c-4a69-818e-08e51202f85f', 'persona', 'atado', '{}', 'Prueba A05', 'Prueba A05', now(), now());
   insert into public.conta_gc_mandato (company_id, gc_id, account_id, gc_cliente_id, estado) values (v_e, 'MD0028VN8D5ZWY', v_acc, 'CU002KPS8JC14S', 'active');
@@ -168,12 +169,12 @@ begin
   end if;
   if (select codigo_cliente from public.conta_cobro_cliente where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f') is distinct from 1508
      or (select gc_cliente_id from public.conta_cobro_cliente where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f') is distinct from 'CU002KPS8JC14S'
-     or (select tax_id from public.party where id = 'e479e16c-bc5c-4a69-818e-08e51202f85f') is distinct from 'Z0826181A'
+     or (select tax_id from public.party where id = 'e479e16c-bc5c-4a69-818e-08e51202f85f') is distinct from 'X0000000T'
      or (select count(*) from public.conta_cegid_atado where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f'
            and codigo = 1508 and codigo_antes is null and como = 'a_mano' and quien = 'Julio (02/12, A05)') <> 1 then
-    raise exception 'PRUEBA A05 · 4: JAVIER ALEJANDRO CARRERO ZAMBRANO no quedó atado al 1508 (o se tocó su NIF)';
+    raise exception 'PRUEBA A05 · 4: la ficha del cobro de 53,00 € no quedó atada al 1508 (o se tocó su NIF)';
   end if;
-  raise notice 'PRUEBA A05 · 4 OK: BUBBLEDETAIL con su nombre y la dirección de Cegid; «Renta anual 2025» en la línea de 60,50 €; JAVIER ALEJANDRO CARRERO ZAMBRANO atado al 1508 con su NIF de Sumied';
+  raise notice 'PRUEBA A05 · 4 OK: BUBBLEDETAIL con su nombre y la dirección de Cegid; «Renta anual 2025» en la línea de 60,50 €; la ficha del cobro de 53,00 € atada al 1508 con su NIF de Sumied';
 end $$;
 \i supabase/vuelta-atras/20261202T1340_a05_anny_remates_datos.down.sql
 do $$ begin

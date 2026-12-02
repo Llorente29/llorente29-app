@@ -8,8 +8,8 @@
 #         conta_qbo_relacion_del_mes (esos cobros entran en el mes) y conta_factura_correccion_guardar («en lugar del
 #         nombre»). No escribe en ninguna fila. En QBO no cambia nada hoy: ningún cobro así desde que factura con Sumied.
 #   1340  DATOS de la autónoma: la ficha de BUBBLEDETAIL (nombre y la dirección de Cegid) y «Renta anual 2025» en la línea
-#         del cobro de 60,50 € del 23/11; y JAVIER ALEJANDRO CARRERO ZAMBRANO atado al cliente 1508 de su Cegid (el cobro de
-#         53,00 € del 04/11, decisión de Julio; su NIF de Sumied no se toca). Con su respaldo. AUTORIZO con su nombre.
+#         del cobro de 60,50 € del 23/11; y la ficha del cobro de 53,00 € del 04/11 atada al cliente 1508 de su Cegid
+#         (decisión de Julio; su NIF de Sumied no se toca). Con su respaldo. AUTORIZO con su nombre.
 #
 # Prueba de staging, con las dos vueltas atrás dentro: supabase/staging/sql/20261202_a05_cobros_de_antes_prueba.sql.
 # Nada en el camino del pedido. Lo cuenta a05-anny-remates.sql (regla 31): lo de QBO no se mueve. El real lo lanza Julio.

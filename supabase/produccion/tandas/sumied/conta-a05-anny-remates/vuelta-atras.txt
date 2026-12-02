@@ -1,5 +1,5 @@
-# A05 · la vuelta atrás, en orden inverso: la ficha de BUBBLEDETAIL como estaba, fuera la corrección y fuera el 1508 de la ficha de
-# JAVIER ALEJANDRO CARRERO ZAMBRANO (1340); las dos
+# A05 · la vuelta atrás, en orden inverso: la ficha de BUBBLEDETAIL como estaba, fuera la corrección y fuera el 1508 de la ficha del
+# cobro de 53,00 € del 04/11 (1340); las dos
 # funciones como estaban (1330); fuera las dos nuevas (1325).
 cuenta: scripts/conta/produccion/cuentas/a05-anny-remates.sql
 supabase/vuelta-atras/20261202T1340_a05_anny_remates_datos.down.sql

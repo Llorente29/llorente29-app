@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/a05-anny-remates.sql
 --
 -- A05 · Remates de la autónoma · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 1330 cambia dos funciones (no escribe filas); la 1340 cambia la ficha de BUBBLEDETAIL, inserta una corrección y ata al 1508 la ficha de JAVIER ALEJANDRO CARRERO ZAMBRANO de la
+-- La 1330 cambia dos funciones (no escribe filas); la 1340 cambia la ficha de BUBBLEDETAIL, inserta una corrección y ata al 1508 la ficha del cobro de 53,00 € del 04/11 de la
 -- autónoma. Se mide: de la autónoma, sus correcciones vivas y la ficha; y que de QBO (y de las demás empresas) no se mueve nada (regla 9).
 select clave, valor from (
   select 0 o, 'autónoma · correcciones de facturas vivas: filas · huella' clave,
@@ -14,8 +14,10 @@ select clave, valor from (
     from public.party p left join public.customer_fiscal f on f.party_id = p.id where p.id = '61a5152c-224c-41e5-931e-b6583a734dcf'
     -- quieta: la ficha no se toca mientras se ensaya su tanda; si alguien la cambia, el ensayo para y se repite
   union all
-  select 0, 'autónoma · la ficha de JAVIER ALEJANDRO CARRERO ZAMBRANO: código de Cegid · NIF · cliente de GoCardless · historial de atar',
-         coalesce(c.codigo_cliente::text, 'sin código') || ' · ' || coalesce(p.tax_id, '—') || ' · ' || coalesce(c.gc_cliente_id, '—') || ' · '
+  select 0, 'autónoma · la ficha del cobro de 53,00 € del 04/11: código de Cegid · su NIF (tipo, y si es el de Cegid) · cliente de GoCardless · historial de atar',
+         coalesce(c.codigo_cliente::text, 'sin código') || ' · '
+         || case when upper(coalesce(p.tax_id, '')) ~ '^[XYZ][0-9]{7}[A-Z]$' then 'NIE' when upper(coalesce(p.tax_id, '')) ~ '^[0-9]{8}[A-Z]$' then 'DNI' else 'otro' end
+         || case when exists (select 1 from public.conta_cegid_cliente k where k.company_id = c.company_id and k.codigo = 1508 and upper(k.nif) = upper(p.tax_id)) then ', el de Cegid' else ', no el de Cegid' end || ' · ' || coalesce(c.gc_cliente_id, '—') || ' · '
          || (select count(*) from public.conta_cegid_atado a where a.company_id = c.company_id and a.party_id = c.party_id)
     from public.conta_cobro_cliente c join public.party p on p.id = c.party_id
    where c.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and c.party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f'
