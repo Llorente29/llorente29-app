@@ -203,6 +203,26 @@
 .r23p-ver { width: 1%; text-align: right; white-space: nowrap; }
 .r23p-enlace { font: inherit; font-size: 15px; background: none; border: 0; padding: 0; color: var(--s-accion); text-decoration: underline; cursor: pointer; }
 .r23p-tarjeta .r21-botones { margin-top: 12px; }
+/* R23w · «Cobrado por»: dos bloques lado a lado (uno debajo del otro en el móvil), el importe grande a la derecha. */
+.r23w-vias { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 4px 0 8px; }
+.r23w-bloque { border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 12px 14px; background: var(--s-fondo, transparent); }
+.r23w-bloque-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.r23w-bloque-cabeza h4 { margin: 0; font-size: 16px; font-weight: 700; color: var(--s-tinta); }
+.r23w-importe { font-size: 20px; font-weight: 700; color: var(--s-tinta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.r23w-bloque-linea { margin: 2px 0 6px; font-size: 14px; color: var(--s-apoyo); }
+.r23w-desglose { margin: 0 0 6px; font-size: 14px; color: var(--s-apoyo); }
+.r23w-apartados { width: 100%; border-collapse: collapse; font-size: 14px; }
+.r23w-apartados th { text-align: left; font-weight: 500; padding: 4px 8px 4px 0; color: var(--s-tinta); }
+.r23w-apartados td { padding: 4px 0; white-space: nowrap; }
+.r23w-apartados tr + tr > * { border-top: 1px solid var(--s-borde-decorativo); }
+.r23w-apartados tr[data-tono='aviso'] > * { color: var(--s-duda); font-weight: 600; }
+.r23w-total { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+.r23w-total[data-tono='bien'] { color: var(--s-ok); }
+.r23w-total[data-tono='mal'] { color: var(--s-falta); }
+.r23w-mixtas { margin: 0 0 10px; font-size: 14px; }
+.r23w-mixtas summary { cursor: pointer; color: var(--s-accion); }
+.r23w-mixtas ul { margin: 6px 0 0; padding-left: 20px; }
+.r23w-subtitulo { margin: 12px 0 2px; font-size: 14px; font-weight: 600; color: var(--s-apoyo); text-transform: uppercase; letter-spacing: 0.03em; }
 .r23p-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .r23p-panel { background: var(--s-superficie); border-radius: 14px; width: min(1100px, 100%); max-height: 100%; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
 .r23p-panel-cabeza { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--s-borde-decorativo); }
@@ -224,3 +244,5 @@
 /* R23t · «Otro concepto»: el buscador encima de la lista de conceptos de QBO. */
 .r21-concepto { display: inline-flex; flex-direction: column; gap: 6px; min-width: min(420px, 100%); }
 .r21-concepto input, .r21-concepto select { min-height: 40px; font-size: 15px; }
+/* R23v (01/12) · El resumen entero sale plegado en «Revisar las facturas»: el botón dice que se abre. */
+.r23v-ver-detalle { margin-left: 10px; font-size: 13px; font-weight: 600; color: var(--s-accion, #0f766e); text-decoration: underline; white-space: nowrap; }

@@ -14,6 +14,8 @@
 // Cegid, con su código; nunca «Sin cliente» si Cegid tiene nombre. Un pago sin número de factura va en su fila, con su cobro y
 // por qué no lo tiene (dos sin número no se juntan en una). Y en el cuadre, los cobros ya resueltos que aún no están en una
 // factura (los de «Añadir N cobros a las facturas») van en su fila, aparte de los pendientes de verdad.
+// R23w (Julio, 01/12) · Y lo cobrado por vía (GoCardless, banco, tarjeta): `porVia`, de las partes de cada cobro con las mismas
+// reglas que el cuadre (apartadoDeParte), con las facturas que mezclan vías. Lo prueba tests/unit/modules/conta/r23w/porVia.test.ts.
 // Las cifras del cuadre son las de los cobros (la relación del mes, conta_qbo_relacion_del_mes); las listas, las de las
 // facturas. Contasimple aún sin mandar está en «pendientes» de la relación: aquí pasa a su apartado (serie 3). Puro: sin base
 // ni pantalla. Lo prueba tests/unit/modules/conta/r23n/resumen.test.ts.
@@ -51,8 +53,48 @@ export interface CuadreResumen {
   diferenciaCent: number
   cuadra: boolean
 }
+/**
+ * R23w (Julio, 01/12: QBO ha visto errores) · Lo cobrado, por cómo se cobró: GoCardless, banco o tarjeta. De cada vía, cuántos
+ * cobros y cuánto, y en qué apartado del cuadre acaba cada euro. Sale de las partes de cada cobro de la relación del mes: las
+ * mismas reglas que el cuadre, así que las vías suman lo cobrado y cada apartado suma lo mismo que en el cuadre.
+ */
+export interface ViaResumen {
+  via: string
+  /** «GoCardless», «Banco», «Tarjeta» (o la vía tal cual, si es otra). */
+  titulo: string
+  cobros: number
+  cent: number
+  normalesCent: number
+  simplificadasCent: number
+  suplidosCent: number
+  pagosCent: number
+  porAnadirCent: number
+  pendientesCent: number
+  /** Lo que el cobro no reparte (su diferencia en la relación): debe ser 0. */
+  sinRepartirCent: number
+  /** En cuántas facturas distintas va (nuevas del mes, simplificadas y facturas que ya existían). */
+  facturas: number
+  facturasNuevas: number
+  simplificadas: number
+  facturasAnteriores: number
+}
+/** R23w · Una factura con cobros de más de una vía: se cuenta una vez, y se ve qué parte viene de cada una. */
+export interface FacturaMixta { factura: string; vias: { via: string; cobros: number; cent: number }[]; cent: number }
+export interface PorVia {
+  vias: ViaResumen[]
+  gocardless: ViaResumen
+  /** Banco, tarjeta y cualquier otra vía que no sea GoCardless, juntas (su desglose, en `vias`). */
+  bancoYTarjeta: ViaResumen
+  mixtas: FacturaMixta[]
+  /** Las vías de cada factura del mes, por su clave («1|101», «3|902001», «S|<cobro>», «ant|2026/1/2275»), en su orden. */
+  viasDeFactura: ReadonlyMap<string, readonly string[]>
+  cobradoCent: number
+  diferenciaCent: number
+  cuadra: boolean
+}
 export interface ResumenMes {
   mes: string
+  porVia: PorVia
   normales: SerieNormal[]
   simplificadas: { lista: SimplificadaResumen[]; totalCent: number }
   suplidos: { lista: SuplidoResumen[]; totalCent: number }
@@ -69,6 +111,8 @@ export const APARTADOS = {
   simplificadas: { titulo: '2 · Facturas simplificadas · serie S', frase: 'Cobros sin destinatario: nadie sabe de quién son o quien pagó no da su NIF. Cada una, con el número que llevará, su cobro y la nota interna de QBO (quién pagó y por qué va sin destinatario), que no sale en la factura.' },
   suplidos: { titulo: '3 · Suplidos recibidos, sin factura', frase: 'Dinero que un cliente adelanta para un trámite que QBO paga por él (notaría, registro…). No se hace factura: se factura cuando termine el trámite. Va a su cuenta 555, con su asiento propuesto.' },
   pagos: { titulo: '4 · Pagos de facturas que ya existían y pagos a cuenta', frase: 'Cobros que pagan una factura de antes, entera o en parte: la factura, lo pagado este mes y lo que le queda.' },
+  porVia: { titulo: 'Cobrado por: GoCardless, banco y tarjeta', frase: 'Lo cobrado del mes, separado por cómo se cobró: los recibos de GoCardless por un lado; las transferencias al banco y los pagos con tarjeta por otro. De cada uno, en qué apartado acaba cada euro. Una factura con cobros de las dos cosas se cuenta una vez.' },
+  mixtas: { titulo: 'Facturas con cobros de GoCardless y de banco o tarjeta', frase: 'La misma factura lleva cobros de las dos vías. En los totales cuenta una sola vez; aquí se ve qué parte viene de cada una.' },
   cuadre: { titulo: 'El cuadre', frase: 'Todo lo cobrado del mes está en uno de los cuatro apartados, en los cobros que faltan por añadir a una factura o en pendientes: cobrado = 1 + 2 + 3 + 4 + por añadir + pendientes.' },
 } as const
 export const TEXTO_SUPLIDO = 'No se hace factura: se factura cuando termine el trámite'
@@ -120,8 +164,37 @@ export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, con
   const porAnadir = new Set((extras.porAnadir?.claves ?? []).map(claveDelCobro))
   let simplCent = 0, csCent = 0, anadirCent = 0
   const conPendiente = new Set<string>()
+  // R23w · Por vía: lo de cada cobro, con las mismas reglas que el cuadre; y en qué facturas va (para ver las que mezclan vías).
+  const vias = new Map<string, ViaResumen>()
+  const facturasDe = new Map<string, { nombre: string; vias: Map<string, { cobros: Set<string>; cent: number }> }>()
+  const enFactura = (k: string, nombre: string, via: string, clave: string, cent: number) => {
+    const f = facturasDe.get(k) ?? { nombre, vias: new Map() }
+    const v = f.vias.get(via) ?? { cobros: new Set<string>(), cent: 0 }
+    v.cobros.add(clave); v.cent += cent
+    f.vias.set(via, v); facturasDe.set(k, f)
+  }
+  const tipoFactura = new Map<string, 'nueva' | 'simplificada' | 'anterior'>()
   for (const c of rel.cobros) {
+    const via = c.via || 'Otra'
+    const v = vias.get(via) ?? viaVacia(via)
+    v.cobros += 1; v.cent += c.importeCent; v.sinRepartirCent += c.importeCent
+    vias.set(via, v)
+    const nombreCobro = nombreDe(c.nombre, c.cliente)
     for (const p of c.partes) {
+      v.sinRepartirCent -= p.cent
+      const ap = apartadoDeParte(c.clave, p, csClaves, porAnadir)
+      v[`${ap}Cent`] += p.cent
+      if (ap === 'pagos') {
+        const k = p.factura ? `ant|${p.factura}` : `ant|sin:${c.clave}`
+        tipoFactura.set(k, 'anterior'); enFactura(k, p.factura ? `${p.factura} · ${nombreDeFactura(deCegid(p.factura), nombreCobro)}` : `Sin número · ${nombreCobro}`, via, c.clave, p.cent)
+      } else if (ap === 'simplificadas') {
+        const k = `S|${p.factura ?? c.clave}`
+        tipoFactura.set(k, 'simplificada'); enFactura(k, `${p.factura ?? 'Simplificada por emitir'} · ${cobroEnPalabras({ fecha: c.fecha, via: c.via, cent: c.importeCent })}`, via, c.clave, p.cent)
+      } else if (ap === 'normales') {
+        const serie = p.que === 'pendiente' ? '3' : p.serie ?? '1'
+        const k = c.cliente != null ? `${serie}|${c.cliente}` : `${serie}|${p.factura ?? c.clave}`
+        tipoFactura.set(k, 'nueva'); enFactura(k, `${p.factura ? `${p.factura} · ` : serie === '3' ? 'Contasimple · ' : ''}${nombreCobro}`, via, c.clave, p.cent)
+      }
       if (p.que === 'suplido_recibido') {
         const a = p.asiento
         lista3.push({ titular: p.titular ?? nombreDe(c.nombre, c.cliente), fecha: c.fecha, cent: p.cent, cuenta: `${p.cuenta ?? '555'}${p.titular ? ` ${p.titular}` : ''}`,
@@ -148,6 +221,40 @@ export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, con
       queda: x.queda ?? (ac ? pagoACuentaEnPalabras(ac).replace(/^Pago a cuenta: este mes [^·]+· ?/, '') : 'Pagada entera: le queda 0,00 €') }
   })
 
+  for (const [k, f] of facturasDe) {
+    for (const via of f.vias.keys()) {
+      const v = vias.get(via)!
+      v.facturas += 1
+      const t = tipoFactura.get(k)
+      if (t === 'nueva') v.facturasNuevas += 1
+      else if (t === 'simplificada') v.simplificadas += 1
+      else v.facturasAnteriores += 1
+    }
+  }
+  const orden = (a: string) => (a === 'GoCardless' ? 0 : a === 'Banco' ? 1 : a === 'Tarjeta' ? 2 : 3)
+  const listaVias = [...vias.values()].sort((a, b) => orden(a.via) - orden(b.via) || a.via.localeCompare(b.via, 'es'))
+  const gocardless = vias.get('GoCardless') ?? viaVacia('GoCardless')
+  const bancoYTarjeta = sumarVias('Banco y tarjeta', listaVias.filter((x) => x.via !== 'GoCardless'))
+  // Una factura con cobros de más de una vía cuenta una vez en el total de facturas.
+  bancoYTarjeta.facturas = 0; bancoYTarjeta.facturasNuevas = 0; bancoYTarjeta.simplificadas = 0; bancoYTarjeta.facturasAnteriores = 0
+  for (const [k, f] of facturasDe) {
+    if (![...f.vias.keys()].some((x) => x !== 'GoCardless')) continue
+    bancoYTarjeta.facturas += 1
+    const t = tipoFactura.get(k)
+    if (t === 'nueva') bancoYTarjeta.facturasNuevas += 1
+    else if (t === 'simplificada') bancoYTarjeta.simplificadas += 1
+    else bancoYTarjeta.facturasAnteriores += 1
+  }
+  const mixtas: FacturaMixta[] = [...facturasDe.values()].filter((f) => f.vias.size > 1)
+    .map((f) => ({ factura: f.nombre,
+      vias: [...f.vias.entries()].sort(([a], [b]) => orden(a) - orden(b)).map(([via, x]) => ({ via, cobros: x.cobros.size, cent: x.cent })),
+      cent: [...f.vias.values()].reduce((t, x) => t + x.cent, 0) }))
+    .sort((a, b) => a.factura.localeCompare(b.factura, 'es', { numeric: true }))
+  const viasDeFactura = new Map([...facturasDe.entries()].map(([k, f]) => [k, [...f.vias.keys()].sort((a, b) => orden(a) - orden(b))]))
+  const porVia: PorVia = { vias: listaVias, gocardless, bancoYTarjeta, mixtas, viasDeFactura, cobradoCent: rel.cobradoCent,
+    diferenciaCent: rel.cobradoCent - gocardless.cent - bancoYTarjeta.cent, cuadra: false }
+  porVia.cuadra = porVia.diferenciaCent === 0
+
   const cuadre: CuadreResumen = {
     cobradoCent: rel.cobradoCent,
     normalesCent: rel.nuevaCent - simplCent + csCent,
@@ -164,13 +271,80 @@ export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, con
   cuadre.diferenciaCent = cuadre.cobradoCent - cuadre.normalesCent - cuadre.simplificadasCent - cuadre.suplidosCent - cuadre.pagosCent - cuadre.porAnadirCent - cuadre.pendientesCent
   cuadre.cuadra = cuadre.diferenciaCent === 0
   return {
-    mes: rel.mes, normales,
+    mes: rel.mes, porVia, normales,
     simplificadas: { lista: lista2, totalCent: lista2.reduce((t, x) => t + x.cent, 0) },
     suplidos: { lista: lista3, totalCent: lista3.reduce((t, x) => t + x.cent, 0) },
     pagos: { lista: lista4, totalCent: lista4.reduce((t, x) => t + x.pagadoMesCent, 0) },
     cuadre,
   }
 }
+
+/** R23w · Los apartados del cuadre, como los cuenta cada parte de un cobro. */
+export type ApartadoCobro = 'normales' | 'simplificadas' | 'suplidos' | 'pagos' | 'porAnadir' | 'pendientes'
+/**
+ * R23w · En qué apartado del cuadre acaba una parte de un cobro: las mismas reglas que el cuadre (Contasimple aún sin mandar va
+ * a las facturas nuevas; los cobros ya resueltos sin factura, a «por añadir»; lo demás sin factura, a pendientes).
+ */
+export function apartadoDeParte(clave: string, p: { que: string; simplificada?: boolean }, contasimple: ReadonlySet<string>, porAnadir: ReadonlySet<string>): ApartadoCobro {
+  if (p.que === 'suplido_recibido') return 'suplidos'
+  if (p.que === 'existente') return 'pagos'
+  if (p.que === 'nueva') return p.simplificada ? 'simplificadas' : 'normales'
+  if (contasimple.has(clave)) return 'normales'
+  if (porAnadir.has(claveDelCobro(clave))) return 'porAnadir'
+  return 'pendientes'
+}
+
+const TITULO_VIA: Record<string, string> = { GoCardless: 'GoCardless', Banco: 'Banco', Tarjeta: 'Tarjeta' }
+function viaVacia(via: string): ViaResumen {
+  return { via, titulo: TITULO_VIA[via] ?? via, cobros: 0, cent: 0, normalesCent: 0, simplificadasCent: 0, suplidosCent: 0, pagosCent: 0, porAnadirCent: 0,
+    pendientesCent: 0, sinRepartirCent: 0, facturas: 0, facturasNuevas: 0, simplificadas: 0, facturasAnteriores: 0 }
+}
+function sumarVias(titulo: string, xs: readonly ViaResumen[]): ViaResumen {
+  const t = { ...viaVacia(titulo), titulo }
+  for (const x of xs) for (const k of ['cobros', 'cent', 'normalesCent', 'simplificadasCent', 'suplidosCent', 'pagosCent', 'porAnadirCent', 'pendientesCent', 'sinRepartirCent',
+    'facturas', 'facturasNuevas', 'simplificadas', 'facturasAnteriores'] as const) t[k] += x[k]
+  return t
+}
+
+/** R23w · Los apartados de una vía, en su orden: [texto, céntimos]. Solo los que tienen algo (los pendientes, siempre). */
+export function apartadosDeVia(v: ViaResumen): [string, number][] {
+  const xs: [string, number][] = [
+    ['Facturas nuevas del mes', v.normalesCent],
+    ['Facturas simplificadas', v.simplificadasCent],
+    ['Suplidos recibidos, sin factura', v.suplidosCent],
+    ['Pagos de facturas que ya existían', v.pagosCent],
+    ['Cobros que aún no están en una factura', v.porAnadirCent],
+    ['Pendientes (falta saber de quién son)', v.pendientesCent],
+  ]
+  if (v.sinRepartirCent) xs.push(['Sin repartir', v.sinRepartirCent])
+  return xs.filter(([, c], i) => c !== 0 || i === 5)
+}
+
+const n = (x: number) => x.toLocaleString('es-ES')
+/** R23w · Las vías de una factura, en palabras: «GoCardless», «GoCardless y banco», «Banco y tarjeta». */
+export function viasEnPalabras(vias: readonly string[] | null | undefined): string {
+  const xs = (vias ?? []).map((v, i) => (i === 0 ? TITULO_VIA[v] ?? v : (TITULO_VIA[v] ?? v).toLowerCase()))
+  return xs.length < 2 ? xs[0] ?? '—' : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`
+}
+export const tituloVia = (v: string) => TITULO_VIA[v] ?? v
+
+/** R23w · «274 cobros · 20.113,24 €». */
+export const cobrosEnPalabras = (v: ViaResumen) => `${n(v.cobros)} ${v.cobros === 1 ? 'cobro' : 'cobros'} · ${euros(v.cent)}`
+/** R23w · En qué facturas va una vía: «en 180 facturas nuevas del mes» o «en 40 facturas: 20 nuevas, 5 simplificadas y 15 que ya existían». */
+export function facturasEnPalabras(v: ViaResumen): string {
+  if (!v.facturas) return 'en ninguna factura'
+  const partes = [v.facturasNuevas ? `${n(v.facturasNuevas)} ${v.facturasNuevas === 1 ? 'nueva' : 'nuevas'} del mes` : '',
+    v.simplificadas ? `${n(v.simplificadas)} ${v.simplificadas === 1 ? 'simplificada' : 'simplificadas'}` : '',
+    v.facturasAnteriores ? `${n(v.facturasAnteriores)} que ya ${v.facturasAnteriores === 1 ? 'existía' : 'existían'}` : ''].filter(Boolean)
+  if (partes.length === 1) {
+    if (v.facturasNuevas) return `en ${n(v.facturas)} ${v.facturas === 1 ? 'factura nueva' : 'facturas nuevas'} del mes`
+    if (v.simplificadas) return `en ${n(v.facturas)} ${v.facturas === 1 ? 'factura simplificada' : 'facturas simplificadas'}`
+    return `en ${n(v.facturas)} ${v.facturas === 1 ? 'factura que ya existía' : 'facturas que ya existían'}`
+  }
+  return `en ${n(v.facturas)} facturas: ${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`
+}
+/** R23w · «GoCardless 12,10 € (1 cobro) + Banco 30,00 € (1 cobro)». */
+export const mezclaEnPalabras = (m: FacturaMixta) => m.vias.map((x) => `${TITULO_VIA[x.via] ?? x.via} ${euros(x.cent)} (${n(x.cobros)} ${x.cobros === 1 ? 'cobro' : 'cobros'})`).join(' + ')
 
 /** R23p · El botón del paso 3, como se lee en él: «Añadir 16 cobros» (sin saber cuántos, «Añadir los cobros»). */
 const botonAnadir = (n: number) => (n > 0 ? `Añadir ${n.toLocaleString('es-ES')} ${n === 1 ? 'cobro' : 'cobros'}` : 'Añadir los cobros')
@@ -243,9 +417,39 @@ export function filasTarjeta(r: ResumenMes): FilaTarjeta[] {
 /** Una tabla de un apartado: columnas (las cifras, marcadas) y filas; y su total. */
 export interface TablaApartado { titulo: string; frase: string; columnas: { titulo: string; cifra?: boolean; peso: number }[]; filas: (string | number)[][]; total: string | null }
 
-/** Los apartados, como tablas, para el Excel y el PDF (y la pantalla, que pinta lo mismo). */
+/** R23w · Las filas de «Cobrado por»: GoCardless, cada vía del banco y la tarjeta, su subtotal y el total. */
+export function filasPorVia(pv: PorVia): { titulo: string; v: ViaResumen; tipo: 'via' | 'subtotal' | 'total' }[] {
+  const otras = pv.vias.filter((x) => x.via !== 'GoCardless')
+  const total = sumarVias('Total cobrado', pv.vias)
+  // El total de facturas: cada una una vez, aunque mezcle vías.
+  const mixtas = pv.mixtas.filter((m) => m.vias.some((x) => x.via === 'GoCardless')).length
+  total.facturas = pv.gocardless.facturas + pv.bancoYTarjeta.facturas - mixtas
+  const filas: { titulo: string; v: ViaResumen; tipo: 'via' | 'subtotal' | 'total' }[] = [{ titulo: 'GoCardless', v: pv.gocardless, tipo: 'via' }]
+  for (const x of otras) filas.push({ titulo: x.titulo, v: x, tipo: 'via' })
+  filas.push({ titulo: 'Subtotal banco y tarjeta', v: pv.bancoYTarjeta, tipo: 'subtotal' }, { titulo: 'Total cobrado', v: total, tipo: 'total' })
+  return filas
+}
+
+/** R23w · «Cobrado por» y, si las hay, las facturas que mezclan vías: como tablas, para la pantalla, el PDF y el Excel. */
+export function tablasPorVia(r: ResumenMes): TablaApartado[] {
+  const pv = r.porVia
+  const t: TablaApartado[] = [{ titulo: APARTADOS.porVia.titulo, frase: APARTADOS.porVia.frase,
+    columnas: [{ titulo: 'Cobrado por', peso: 1.9 }, { titulo: 'Cobros', peso: 0.7 }, { titulo: 'Importe', cifra: true, peso: 1.1 }, { titulo: 'Facturas nuevas', cifra: true, peso: 1.2 },
+      { titulo: 'Simplificadas', cifra: true, peso: 1.1 }, { titulo: 'Suplidos', cifra: true, peso: 0.9 }, { titulo: 'Pagos anteriores', cifra: true, peso: 1.3 },
+      { titulo: 'Por añadir', cifra: true, peso: 1 }, { titulo: 'Pendientes', cifra: true, peso: 1 }, { titulo: 'Facturas', peso: 0.8 }],
+    filas: filasPorVia(pv).map(({ titulo, v }) => [titulo, n(v.cobros), v.cent / 100, v.normalesCent / 100, v.simplificadasCent / 100, v.suplidosCent / 100, v.pagosCent / 100,
+      v.porAnadirCent / 100, v.pendientesCent / 100, n(v.facturas)]),
+    total: `Cobrado ${euros(pv.cobradoCent)} = GoCardless ${euros(pv.gocardless.cent)} + banco y tarjeta ${euros(pv.bancoYTarjeta.cent)} · diferencia ${euros(pv.diferenciaCent)}` }]
+  if (pv.mixtas.length) t.push({ titulo: APARTADOS.mixtas.titulo, frase: APARTADOS.mixtas.frase,
+    columnas: [{ titulo: 'Factura', peso: 4 }, { titulo: 'De dónde viene', peso: 4 }, { titulo: 'Total', cifra: true, peso: 1.2 }],
+    filas: pv.mixtas.map((m) => [m.factura, mezclaEnPalabras(m), m.cent / 100]),
+    total: `${n(pv.mixtas.length)} ${pv.mixtas.length === 1 ? 'factura' : 'facturas'}` })
+  return t
+}
+
+/** Los apartados, como tablas, para el Excel y el PDF (y la pantalla, que pinta lo mismo). R23w · Primero, «Cobrado por». */
 export function tablasResumen(r: ResumenMes): TablaApartado[] {
-  const t: TablaApartado[] = []
+  const t: TablaApartado[] = [...tablasPorVia(r)]
   const estado = (f: FacturaNormal) => (f.numero ?? (f.estado === 'por_emitir' ? 'Por emitir' : '—'))
   for (const s of r.normales) {
     t.push({ titulo: `${APARTADOS.normales.titulo} · ${s.titulo}`, frase: APARTADOS.normales.frase,

@@ -12,9 +12,12 @@
 // que no cambia con lo que no se factura), y una corrección hecha o deshecha después de revisarla también la deja sin
 // revisar. Las de «Hay un error» que ya estén guardadas se siguen viendo como antes. «· N corregidas» cuenta las facturas
 // con alguna corrección o suplido vivos.
+// R23v (01/12, Julio: «Ha cambiado» sin decir qué) · Una revisada cuyo importe cambió dice en palabras qué entró o salió
+// después de revisarla (queHaCambiado: las líneas con mandada_at o deshecha_at posteriores), y quién lo hizo.
 // Lo prueba tests/unit/modules/conta/r22/revision.test.ts.
 
-import type { Borrador } from './borradores'
+import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+import type { Borrador, MovimientoDeLinea } from './borradores'
 
 export type EstadoRevision = 'bien' | 'error'
 export interface RevisionGuardada {
@@ -35,7 +38,7 @@ export type EstadoFactura =
   | { que: 'sin_revisar' }
   | { que: 'bien'; quien: string | null; at: string; porDecision?: string | null }
   | { que: 'error'; frase: string; quien: string | null; at: string }
-  | { que: 'cambiada'; antesCent: number; porSuplido?: boolean; porCorreccion?: boolean }
+  | { que: 'cambiada'; antesCent: number; porSuplido?: boolean; porCorreccion?: boolean; /** R23v · Cuándo se revisó. */ revisadaAt?: string }
 
 /**
  * R23u · Lo revisado, por la clave de la factura («<serie>|<cliente>»; la simplificada, «S|<cobro>»): un mismo cliente puede
@@ -47,7 +50,7 @@ export function estadoDe(f: Borrador, revisiones: Revisiones): EstadoFactura {
   const r = revisiones.get(f.clave) ?? revisiones.get(f.cliente.codigo)
   if (!r || r.serie !== f.serie) return { que: 'sin_revisar' }
   const mandado = f.mandadoCent ?? f.totalCent
-  if (r.totalCent !== mandado) return { que: 'cambiada', antesCent: r.totalCent }
+  if (r.totalCent !== mandado) return { que: 'cambiada', antesCent: r.totalCent, revisadaAt: r.at }
   if (f.suplidosAt && Date.parse(f.suplidosAt) > Date.parse(r.at)) return { que: 'cambiada', antesCent: r.totalCent, porSuplido: true }
   if (f.correccionesAt && Date.parse(f.correccionesAt) > Date.parse(r.at)) return { que: 'cambiada', antesCent: r.totalCent, porCorreccion: true }
   // R23r · Una revisada al decidir dice cuándo se decidió (no cuándo se apuntó) y qué se decidió.
@@ -119,4 +122,38 @@ export function siguienteSinRevisar(fs: readonly Borrador[], revisiones: Revisio
   const i = fs.findIndex((f) => f.clave === desde)
   const orden = [...fs.slice(i + 1), ...fs.slice(0, Math.max(0, i))]
   return orden.find((f) => f.clave !== desde && faltaPorRevisar(f, revisiones))?.clave ?? null
+}
+
+/** R23v · Lo que cambió en una factura después de revisarla, en palabras. */
+export interface CambioExplicado {
+  /** Una frase por línea que entró o salió: «Se añadió el cobro de 121,00 € del 27/11: «Trámite contrato laboral»». */
+  frases: string[]
+  /** Lo que entró menos lo que salió da justo la diferencia de importe: lo dicho es TODO lo que cambió. */
+  explica: boolean
+  /** Quién lo hizo y cuándo (la última línea que entró), si se sabe. */
+  quien: string | null
+  at: string | null
+}
+
+const MAX_TEXTO_CAMBIO = 90
+const corto = (t: string) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > MAX_TEXTO_CAMBIO ? `${x.slice(0, MAX_TEXTO_CAMBIO - 1).trimEnd()}…` : x }
+const diaMes = (fecha: string | null) => (fecha && /^\d{4}-\d{2}-\d{2}/.test(fecha) ? ` del ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}` : '')
+const fraseMovimiento = (m: MovimientoDeLinea) =>
+  `${m.que === 'entra' ? 'Se añadió' : 'Se quitó'} el cobro de ${euros(m.totalCent)}${diaMes(m.fecha)}${m.texto.trim() ? `: «${corto(m.texto)}»` : ''}`
+
+/**
+ * R23v · Qué entró o salió de la factura después de revisarla (`revisadaAt`), con lo que traen sus líneas (mandada_at y
+ * deshecha_at). Un cobro que salió y volvió a entrar igual («Volver a mandar») no cuenta. null si no se sabe nada.
+ */
+export function queHaCambiado(f: Pick<Borrador, 'movimientos' | 'mandadoCent' | 'totalCent'>, antesCent: number, revisadaAt: string | undefined): CambioExplicado | null {
+  if (!revisadaAt || !f.movimientos?.length) return null
+  const desde = Date.parse(revisadaAt)
+  let ms = f.movimientos.filter((m) => Date.parse(m.at) > desde)
+  const igual = (a: MovimientoDeLinea, b: MovimientoDeLinea) => a.gcCobroId === b.gcCobroId && a.totalCent === b.totalCent && a.que !== b.que
+  ms = ms.filter((m) => !ms.some((o) => igual(m, o)))
+  if (!ms.length) return null
+  ms.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const neto = ms.reduce((t, m) => t + (m.que === 'entra' ? m.totalCent : -m.totalCent), 0)
+  const ultima = [...ms].reverse().find((m) => m.que === 'entra') ?? ms[ms.length - 1]
+  return { frases: ms.map(fraseMovimiento), explica: neto === (f.mandadoCent ?? f.totalCent) - antesCent, quien: ultima.por, at: ultima.at }
 }

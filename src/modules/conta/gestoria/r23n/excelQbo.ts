@@ -7,16 +7,20 @@
 //   · Conceptos: una fila por LÍNEA de factura, con el texto tal como sale en la factura y de qué cobro viene.
 //   · Por concepto: cuántas líneas y cuánto se factura de cada concepto.
 //   · Simplificadas, Suplidos, Pagos anteriores y Pendientes (esta, solo si los hay).
+// R23w (Julio, 01/12: QBO ha visto errores) · Lo cobrado por GoCardless, aparte de lo del banco y la tarjeta: en «Resumen», la
+// tabla «Cobrado por» con el subtotal de cada vía; la hoja «Cobros», un cobro por fila con su columna «Cobrado por» (se filtra
+// por ella y el total del pie suma lo filtrado); y en «Facturas», de dónde vienen los cobros de cada una («GoCardless y banco»).
 // Solo presenta: NO calcula ninguna cifra nueva. El cuadre es el de resumen.ts; las facturas y sus líneas, las de la revisión
 // (r22/borradores.ts), las mismas del PDF de las facturas y del Excel de «Revisar las facturas». Cada hoja: cabecera en negrita
 // con el color de Sumied y congelada, filtros, anchos ajustados, importes «#.##0,00 €», fechas dd/mm/aaaa y el total al pie.
 // Puro salvo la librería (exceljs, que se carga solo al bajar): devuelve los bytes. Lo prueba
 // tests/unit/modules/conta/r23n/excelQbo.test.ts, que abre el libro y lo lee hoja a hoja.
 
+import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { Borrador } from '../r22/borradores'
 import { estadoDe, type Revisiones } from '../r22/revision'
 import type { Relacion } from '../r23/relacion'
-import { claveDelCobro, lineasCuadre, TEXTO_SUPLIDO, type ResumenMes } from './resumen'
+import { apartadoDeParte, claveDelCobro, filasPorVia, lineasCuadre, TEXTO_SUPLIDO, tituloVia, viasEnPalabras, type ApartadoCobro, type ResumenMes } from './resumen'
 
 /** Lo que hace falta para el Excel. Sin `facturas` (la revisión aún no se ha podido armar), salen las facturas del resumen. */
 export interface DatosExcelQbo {
@@ -108,7 +112,7 @@ export function hojasExcelQbo(d: DatosExcelQbo): { hojas: HojaExcel[]; series: [
     for (const f of s.facturas) {
       if (enFs.has(`${s.serie}|${f.cliente}`)) continue
       facturas.push([f.numero ?? SE_PONE_AL_EMITIR, s.serie === '3' ? '3 · Contasimple' : s.serie, f.cliente, quitarCodigo(f.nombre, f.cliente), null, null, null, e(f.totalCent), null,
-        s.serie === '3' ? 'Contasimple: no se revisa aquí' : '—'])
+        viasEnPalabras(r.porVia.viasDeFactura.get(`${s.serie}|${f.cliente}`)), s.serie === '3' ? 'Contasimple: no se revisa aquí' : '—'])
       sumar(s.serie, null, null, null, f.totalCent)
     }
   }
@@ -117,7 +121,7 @@ export function hojasExcelQbo(d: DatosExcelQbo): { hojas: HojaExcel[]; series: [
       const sup = f.suplidos.reduce((t, x) => t + x.cent, 0)
       sumar(f.serie, f.baseCent, f.ivaCent, sup, f.totalCent)
       return [numeroDeFactura(d, f), NOMBRE_SERIE_EXCEL[f.serie] ?? f.serie, f.serie === 'S' ? null : f.cliente.codigo, f.cliente.nombre, f.cliente.nif ?? '', e(f.baseCent), e(f.ivaCent),
-        e(f.totalCent), f.lineas.length, estadoEnPalabras(f, d.revisiones)]
+        e(f.totalCent), f.lineas.length, viasEnPalabras(r.porVia.viasDeFactura.get(f.clave) ?? [...new Set(f.lineas.map((l) => viaDe(l.origen)))]), estadoEnPalabras(f, d.revisiones)]
     })
     facturas.unshift(...filas1)
   }
@@ -125,7 +129,33 @@ export function hojasExcelQbo(d: DatosExcelQbo): { hojas: HojaExcel[]; series: [
     nota: fs ? undefined : 'La base, el IVA y las líneas de cada factura salen al bajar el Excel desde «Revisar las facturas».',
     columnas: [{ titulo: 'Nº de factura', ancho: 18 }, { titulo: 'Serie', ancho: 16 }, { titulo: 'Código cliente', tipo: 'num', ancho: 10 }, { titulo: 'Cliente (nombre fiscal)', ancho: 42 },
       { titulo: 'NIF', ancho: 13 }, { titulo: 'Base', tipo: 'euros', sumar: true }, { titulo: 'IVA', tipo: 'euros', sumar: true }, { titulo: 'Total', tipo: 'euros', sumar: true },
-      { titulo: 'Nº de líneas', tipo: 'num', ancho: 9, sumar: true }, { titulo: 'Revisión', ancho: 30 }] })
+      { titulo: 'Nº de líneas', tipo: 'num', ancho: 9, sumar: true }, { titulo: 'Cobrado por', ancho: 18 }, { titulo: 'Revisión', ancho: 30 }] })
+
+  // ── R23w · Cobros: uno por fila, con «Cobrado por» (GoCardless, banco o tarjeta) y en qué apartado acaba cada euro ──
+  if (d.relacion) {
+    const cs3 = new Set(d.noPendientes?.contasimple ?? [])
+    const anadir = new Set((d.noPendientes?.porAnadir ?? []).map(claveDelCobro))
+    const orden = (v: string) => (v === 'GoCardless' ? 0 : v === 'Banco' ? 1 : v === 'Tarjeta' ? 2 : 3)
+    const cobros = [...d.relacion.cobros].sort((a, b) => orden(a.via) - orden(b.via) || a.via.localeCompare(b.via) || a.fecha.localeCompare(b.fecha) || a.clave.localeCompare(b.clave))
+    const COLS: ApartadoCobro[] = ['normales', 'simplificadas', 'suplidos', 'pagos', 'porAnadir', 'pendientes']
+    const filas: Celda[][] = cobros.map((c) => {
+      const por = new Map<ApartadoCobro, number>()
+      const facturasDelCobro: string[] = []
+      for (const p of c.partes) {
+        const ap = apartadoDeParte(c.clave, p, cs3, anadir)
+        por.set(ap, (por.get(ap) ?? 0) + p.cent)
+        if (p.factura && !facturasDelCobro.includes(p.factura)) facturasDelCobro.push(p.factura)
+      }
+      return [tituloVia(c.via || 'Otra'), fechaDe(c.fecha), c.nombre ?? (c.cliente != null ? `Cliente ${c.cliente}` : 'Sin cliente'), c.cliente, e(c.importeCent),
+        ...COLS.map((k) => e(por.get(k) ?? 0)), facturasDelCobro.join(', ')]
+    })
+    hojas.push({ nombre: 'Cobros', filas,
+      nota: 'Un cobro por fila. Filtra «Cobrado por» para ver solo GoCardless, solo banco o solo tarjeta: el total del pie suma lo que se ve.',
+      columnas: [{ titulo: 'Cobrado por', ancho: 13 }, { titulo: 'Fecha del cobro', tipo: 'fecha', ancho: 12 }, { titulo: 'Cliente', ancho: 36 }, { titulo: 'Código cliente', tipo: 'num', ancho: 10 },
+        { titulo: 'Importe', tipo: 'euros', sumar: true }, { titulo: 'Facturas nuevas', tipo: 'euros', sumar: true }, { titulo: 'Simplificadas', tipo: 'euros', sumar: true },
+        { titulo: 'Suplidos', tipo: 'euros', sumar: true }, { titulo: 'Pagos de facturas anteriores', tipo: 'euros', sumar: true }, { titulo: 'Por añadir a una factura', tipo: 'euros', sumar: true },
+        { titulo: 'Pendientes', tipo: 'euros', sumar: true }, { titulo: 'Factura', ancho: 18 }] })
+  }
 
   // ── Conceptos: una fila por línea de factura ──
   const conceptos: Celda[][] = []
@@ -241,7 +271,7 @@ export async function excelQbo(d: DatosExcelQbo): Promise<Uint8Array> {
 
   // Resumen
   const res = wb.addWorksheet('Resumen', { views: [{ showGridLines: false }] })
-  res.columns = [{ width: 62 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 18 }, { width: 16 }]
+  res.columns = [{ width: 62 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 18 }, { width: 16 }, { width: 18 }, { width: 14 }, { width: 14 }, { width: 14 }]
   arriba(res, `Hecho el ${hechoEl(d.hecho)} · para QBO`)
   let f = 4
   res.getCell(`A${f}`).value = 'El cuadre: todo lo cobrado del mes está en uno de estos apartados'; res.getCell(`A${f}`).font = { bold: true, size: 12 }
@@ -260,6 +290,23 @@ export async function excelQbo(d: DatosExcelQbo): Promise<Uint8Array> {
   res.getCell(`A${f}`).value = d.resumen.cuadre.cuadra ? 'Cuadra al céntimo.' : 'No cuadra: hasta que la diferencia sea 0,00 €, no se emite.'
   res.getCell(`A${f}`).font = { italic: true, color: { argb: d.resumen.cuadre.cuadra ? 'FF1B7F3B' : 'FFB42318' } }
   f += 2
+  // R23w · Cobrado por: GoCardless, banco y tarjeta, con el subtotal de banco y tarjeta y el total.
+  res.getCell(`A${f}`).value = 'Cobrado por: GoCardless, banco y tarjeta'; res.getCell(`A${f}`).font = { bold: true, size: 12 }; f++
+  const cabVia = ['Cobrado por', 'Cobros', 'Importe', 'Facturas nuevas', 'Simplificadas', 'Suplidos', 'Pagos de facturas anteriores', 'Por añadir', 'Pendientes', 'En cuántas facturas']
+  res.getRow(f).values = cabVia; cabecera(res, f, cabVia.length); f++
+  for (const x of filasPorVia(d.resumen.porVia)) {
+    const v = x.v
+    const row = res.getRow(f)
+    row.values = [x.titulo, v.cobros, e(v.cent), e(v.normalesCent), e(v.simplificadasCent), e(v.suplidosCent), e(v.pagosCent), e(v.porAnadirCent), e(v.pendientesCent), v.facturas]
+    for (let i = 3; i <= 9; i++) row.getCell(i).numFmt = EUROS
+    if (x.tipo !== 'via') { row.font = { bold: true }; for (let i = 1; i <= cabVia.length; i++) { row.getCell(i).border = { top: { style: 'thin' } }; row.getCell(i).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: SUAVE } } } }
+    f++
+  }
+  const pv = d.resumen.porVia
+  res.getCell(`A${f}`).value = `Diferencia: ${pv.diferenciaCent === 0 ? '0,00 €, cuadra al céntimo' : `${euros(pv.diferenciaCent)}, no cuadra`}.`
+    + (pv.mixtas.length ? ` ${pv.mixtas.length} ${pv.mixtas.length === 1 ? 'factura lleva' : 'facturas llevan'} cobros de GoCardless y de banco o tarjeta: en el total cuentan una vez (en la hoja «Facturas», columna «Cobrado por»).` : '')
+  res.getCell(`A${f}`).font = { italic: true, color: { argb: pv.cuadra ? 'FF1B7F3B' : 'FFB42318' } }
+  f += 2
   res.getCell(`A${f}`).value = 'Totales por serie'; res.getCell(`A${f}`).font = { bold: true, size: 12 }; f++
   res.getRow(f).values = ['Serie', 'Facturas', 'Base', 'IVA', 'Suplidos (sin IVA)', 'Total']; cabecera(res, f, 6); f++
   const tot = { n: 0, total: 0 }
@@ -277,7 +324,7 @@ export async function excelQbo(d: DatosExcelQbo): Promise<Uint8Array> {
     res.getCell(`A${f}`).value = '«—»: la base y el IVA de esa serie no están en Sumied hasta que se emite; su total sí.'
     res.getCell(`A${f}`).font = { italic: true, color: { argb: 'FF555555' } }; f++
   }
-  res.getCell(`A${f}`).value = 'En las demás hojas: cada factura, cada línea con su concepto, lo facturado por concepto, las simplificadas, los suplidos y los pagos de facturas anteriores.'
+  res.getCell(`A${f}`).value = 'En las demás hojas: cada factura (y cómo se cobró), cada cobro con «Cobrado por», cada línea con su concepto, lo facturado por concepto, las simplificadas, los suplidos y los pagos de facturas anteriores.'
   res.getCell(`A${f}`).font = { color: { argb: 'FF555555' } }
 
   // Las demás hojas: una tabla cada una.

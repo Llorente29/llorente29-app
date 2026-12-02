@@ -290,6 +290,11 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     const tarjeta = paso3.locator('[data-prueba="resumen-tarjeta"]')
     await expect(tarjeta.locator('[data-prueba="resumen-linea"]')).toContainText('Cobrado 1.358,30 € · diferencia 0,00 €', { timeout: 30_000 })
     await expect(paso3.locator('[data-prueba="cuadre"]')).toHaveCount(0)
+    // R23w · Lo cobrado, en dos bloques: GoCardless por un lado; banco y tarjeta por otro. Y el total, que suma los dos.
+    await expect(tarjeta.locator('[data-prueba="cobrado-gocardless"]')).toContainText('Cobrado por GoCardless')
+    await expect(tarjeta.locator('[data-prueba="cobrado-banco-tarjeta"]')).toContainText('Cobrado por banco y tarjeta')
+    await expect(tarjeta.locator('[data-prueba="cobrado-total"]')).toContainText('Total cobrado 1.358,30 €')
+    await expect(tarjeta.locator('[data-prueba="cobrado-total"]')).toContainText('diferencia 0,00 €')
     await expect(paso3.locator('table.r21-tabla')).toHaveCount(0)
     // Las 4 de la serie 1 y la de Contasimple (serie 3), cada serie con lo suyo (R23q: la de la serie 1 es la del botón
     // «Revisar las 4 facturas»; las dos juntas, las de «Ver las 5»); la cifra es la del cuadre (lo cobrado en ellas).
