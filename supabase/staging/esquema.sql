@@ -13081,6 +13081,110 @@ CREATE FUNCTION public._conta_recibo_marca_cliente() RETURNS text
 
 
 --
+-- Name: _conta_recobro_correo(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_recobro_correo(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $_$
+  select case when lower(btrim(coalesce(p, ''))) ~ '^[^@\s,;<>"]+@[^@\s,;<>"]+\.[^@\s,;<>"]+$' then lower(btrim(p)) end $_$;
+
+
+--
+-- Name: _conta_recobro_empresa(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_recobro_empresa(p_company uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(nullif(btrim(trade_name), ''), nullif(btrim(legal_name), ''), 'la empresa') from public.company where id = p_company $$;
+
+
+--
+-- Name: _conta_recobro_falta_gmail(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_recobro_falta_gmail(p_company uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when g.estado = 'conectada' and g.desde is not null and g.desde_comprobado_at is not null then null
+    when g.estado = 'reconectar' then 'Google ya no deja a Sumied enviar desde el Gmail de la empresa: vuelve a conectarlo en Ajustes › Ejercicio › «Envío de facturas a clientes». Hasta entonces no sale ningún aviso.'
+    when g.estado = 'conectada' then 'Falta comprobar desde qué dirección sale el correo de la empresa (el correo de prueba), en Ajustes › Ejercicio › «Envío de facturas a clientes». Hasta entonces no sale ningún aviso.'
+    else 'Los avisos salen desde el Gmail de la empresa, el mismo de las facturas, y aún no está conectado: se conecta en Ajustes › Ejercicio › «Envío de facturas a clientes». Hasta entonces no sale ningún aviso.' end
+  from (select 1) uno left join public.conta_envio_gmail g on g.company_id = p_company $$;
+
+
+--
+-- Name: _conta_recobro_falta_tpv(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_recobro_falta_tpv(p_company uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when public._s01_proveedor_enlace(p_company) = 'redsys' then null
+              else format('Falta el TPV de %s en Ajustes › Cobros: sin él no hay enlace de pago y no se puede enviar ningún aviso.', public._conta_recobro_empresa(p_company)) end $$;
+
+
+--
+-- Name: _conta_recobro_gmail_desde(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_recobro_gmail_desde(p_company uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select desde from public.conta_envio_gmail where company_id = p_company and estado = 'conectada' and desde_comprobado_at is not null $$;
+
+
+--
+-- Name: _conta_recobro_hoy(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_recobro_hoy() RETURNS date
+    LANGUAGE sql STABLE
+    AS $$ select (now() at time zone 'Europe/Madrid')::date $$;
+
+
+--
+-- Name: _conta_recobro_marca_mala(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_recobro_marca_mala(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select m[1] from regexp_matches(coalesce(p, ''), '\{([^}]*)\}', 'g') m
+   where m[1] not in ('cliente', 'mes', 'importe', 'recargo', 'total', 'enlace', 'empresa', 'aviso') limit 1 $$;
+
+
+--
+-- Name: _conta_recobro_otra_via_cent(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_recobro_otra_via_cent(p_lineas jsonb) RETURNS integer
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select coalesce(sum((x->>'cent')::int), 0)::int
+    from jsonb_array_elements(case when jsonb_typeof(p_lineas) = 'array' then p_lineas else '[]'::jsonb end) x
+   where x->>'clase' = 'cobrado'
+     and (coalesce(x->>'via', '') <> 'gocardless'
+          or x->>'id' in (select d->>'id' from jsonb_array_elements(p_lineas) d where d->>'clase' = 'devuelto')) $$;
+
+
+--
+-- Name: _conta_recobro_referencia(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_recobro_referencia(p_concepto text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select case when upper(coalesce(p_concepto, '')) ~ '^WEB[0-9]{6,}' then substring(upper(p_concepto) from '^(WEB[0-9]{6,}(?:\s+[0-9]{4})?)') end $$;
+
+
+--
 -- Name: _conta_remesa_casar_nucleo(uuid, uuid, uuid[], text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -70132,6 +70236,415 @@ begin
   return jsonb_build_object('id', v_x.id, 'texto', 'Llegó el ' || to_char(p_fecha, 'DD/MM/YYYY') || ': ' ||
     public.conta_euros_exactos(coalesce(p_importe, abs(v_x.importe))) || ' de los ' || public.conta_euros_exactos(abs(v_x.importe)) || ' reclamados. Ya no te lo recuerdo.');
 end $$;
+
+
+--
+-- Name: conta_recobro_ajustes_guardar(uuid, integer, integer, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_ajustes_guardar(p_company uuid, p_cada_dias integer, p_avisos integer, p_asunto text, p_cuerpo text, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor()); v_mala text; v_cuerpo text := nullif(btrim(coalesce(p_cuerpo, '')), '');
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then
+    raise exception 'Solo un administrador o un encargado cambia los avisos de los impagados.' using errcode = '42501';
+  end if;
+  if p_cada_dias is null or p_cada_dias < 1 or p_cada_dias > 15 then raise exception 'Entre aviso y aviso, de 1 a 15 días.' using errcode = '22023'; end if;
+  if p_avisos is null or p_avisos < 1 or p_avisos > 5 then raise exception 'De 1 a 5 avisos.' using errcode = '22023'; end if;
+  v_mala := coalesce(public._conta_recobro_marca_mala(p_asunto), public._conta_recobro_marca_mala(p_cuerpo));
+  if v_mala is not null then
+    raise exception 'El texto lleva «{%}», que no se puede rellenar: usa {cliente}, {mes}, {importe}, {recargo}, {total}, {enlace}, {empresa} o {aviso}.', v_mala using errcode = '22023';
+  end if;
+  if v_cuerpo is not null and position('{enlace}' in v_cuerpo) = 0 then raise exception 'El texto tiene que llevar {enlace}: es por donde paga el cliente.' using errcode = '22023'; end if;
+  if length(coalesce(p_asunto, '')) > 200 then raise exception 'El asunto es demasiado largo (200 letras como mucho).' using errcode = '22023'; end if;
+  if length(coalesce(p_cuerpo, '')) > 4000 then raise exception 'El texto es demasiado largo (4.000 letras como mucho).' using errcode = '22023'; end if;
+  insert into public.conta_recobro_ajuste (company_id, account_id, cada_dias, avisos, asunto, cuerpo, cambiado_at, cambiado_por)
+  values (p_company, v_cuenta, p_cada_dias, p_avisos, nullif(btrim(coalesce(p_asunto, '')), ''), v_cuerpo, now(), v_quien)
+  on conflict (company_id) do update set cada_dias = excluded.cada_dias, avisos = excluded.avisos, asunto = excluded.asunto, cuerpo = excluded.cuerpo,
+    cambiado_at = now(), cambiado_por = v_quien;
+  return jsonb_build_object('frase', format('Guardado: %s %s, cada %s %s.', p_avisos, case when p_avisos = 1 then 'aviso' else 'avisos' end, p_cada_dias,
+                                            case when p_cada_dias = 1 then 'día' else 'días' end));
+end $$;
+
+
+--
+-- Name: conta_recobro_aviso_empezar(uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_aviso_empezar(p_recibo uuid, p_a_mano boolean DEFAULT false, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r public.conta_recibo_control; a public.conta_recobro_ajuste; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+        v_para text; v_falta text; v_hechos int; v_ultimo date; v_n int; v_cada int; v_de int; e public.conta_recobro_enlace; v_aviso uuid; v_cliente text;
+        v_debe int; v_desde text;
+begin
+  select * into r from public.conta_recibo_control where id = p_recibo for update;
+  if r.id is null or not public.belongs_to_account(r.account_id) then raise exception 'Ese recibo no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(r.account_id) then raise exception 'Solo un administrador o un encargado confirma un aviso.' using errcode = '42501'; end if;
+  select * into a from public.conta_recobro_ajuste where company_id = r.company_id;
+  if not coalesce(a.reclamar_solo, false) then
+    raise exception '«Reclamar solo» está apagado: no sale ningún aviso, tampoco confirmándolo. Lo enciende un administrador en Ajustes › Cobros.' using errcode = '22023';
+  end if;
+  v_falta := public._conta_recobro_falta_tpv(r.company_id);
+  if v_falta is not null then raise exception '%', v_falta using errcode = '22023'; end if;
+  v_falta := public._conta_recobro_falta_gmail(r.company_id);
+  if v_falta is not null then raise exception '%', v_falta using errcode = '22023'; end if;
+  v_desde := public._conta_recobro_gmail_desde(r.company_id);
+  if r.estado not in ('devuelto', 'reclamado') or r.devuelto_cent <= 0 then
+    raise exception 'Este recibo no está devuelto (está «%»): no se le reclama.', r.estado using errcode = '22023';
+  end if;
+  if exists (select 1 from public.conta_recobro_parada where recibo_id = r.id) then
+    raise exception 'Este recobro está parado: primero «Seguir con los avisos».' using errcode = '22023';
+  end if;
+  select coalesce(nullif(btrim(name), ''), 'cliente') into v_cliente from public.party where id = r.party_id;
+  -- La deuda real: lo pagado por otra vía no se reclama.
+  v_debe := r.devuelto_cent - public._conta_recobro_otra_via_cent(r.lineas);
+  if v_debe <= 0 then
+    raise exception '% ya lo ha pagado por otra vía (transferencia o tarjeta): no se le reclama.', v_cliente using errcode = '22023';
+  end if;
+  v_para := public._conta_recobro_correo((select email from public.customer_fiscal where party_id = r.party_id));
+  if v_para is null then raise exception 'Falta el correo de % en su ficha: sin él no se le puede avisar.', v_cliente using errcode = '22023'; end if;
+  if exists (select 1 from public.conta_recobro_aviso where recibo_id = r.id and estado = 'enviando' and creado_at > now() - interval '10 minutes') then
+    raise exception 'Ya hay un aviso a % saliendo ahora mismo.', v_cliente using errcode = '22023';
+  end if;
+  v_cada := coalesce(a.cada_dias, 3); v_de := coalesce(a.avisos, 3);
+  select count(*), max((creado_at at time zone 'Europe/Madrid')::date) into v_hechos, v_ultimo from public.conta_recobro_aviso where recibo_id = r.id and estado = 'enviado';
+  v_n := v_hechos + 1;
+  if v_n > v_de then raise exception 'Ya se le han mandado los % avisos: ahora lo decide QBO.', v_de using errcode = '22023'; end if;
+  if v_ultimo is not null and v_ultimo >= public._conta_recobro_hoy() then
+    raise exception 'A % ya se le ha mandado un aviso hoy: nunca dos el mismo día.', v_cliente using errcode = '22023';
+  end if;
+  -- El enlace: el vivo del recibo si es por lo mismo; si lo devuelto ha cambiado, se anula y se hace otro.
+  select * into e from public.conta_recobro_enlace where recibo_id = r.id and estado in ('abierto', 'banco_dice_pagado');
+  if e.id is not null and e.estado = 'banco_dice_pagado' then
+    raise exception 'El banco ya dice que % ha pagado con el enlace: se espera a ver el dinero, no se le reclama.', v_cliente using errcode = '22023';
+  end if;
+  if e.id is not null and e.devuelto_cent <> v_debe then
+    update public.conta_recobro_enlace set estado = 'anulado' where id = e.id;
+    e := null;
+  end if;
+  if e.id is null then
+    insert into public.conta_recobro_enlace (account_id, company_id, recibo_id, token, devuelto_cent, recargo_cent, total_cent)
+    values (r.account_id, r.company_id, r.id, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), v_debe, 200, v_debe + 200)
+    returning * into e;
+  end if;
+  insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, enlace_id, para, a_mano, quien_id, quien_nombre)
+  values (r.account_id, r.company_id, r.id, v_n, v_de, e.id, v_para, coalesce(p_a_mano, false), auth.uid(), v_quien)
+  returning id into v_aviso;
+  return jsonb_build_object('aviso', v_aviso, 'para', v_para, 'token', e.token, 'n', v_n, 'de', v_de, 'mes', r.mes, 'cliente', v_cliente,
+    'devuelto_cent', e.devuelto_cent, 'recargo_cent', e.recargo_cent, 'total_cent', e.total_cent,
+    'empresa', public._conta_recobro_empresa(r.company_id), 'empresa_correo', public._conta_recobro_correo((select email from public.company where id = r.company_id)),
+    'asunto', a.asunto, 'cuerpo', a.cuerpo, 'account_id', r.account_id, 'company_id', r.company_id, 'gmail_desde', v_desde);
+end $$;
+
+
+--
+-- Name: conta_recobro_aviso_resultado(uuid, boolean, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_aviso_resultado(p_aviso uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v public.conta_recobro_aviso; r public.conta_recibo_control; v_a text;
+begin
+  select * into v from public.conta_recobro_aviso where id = p_aviso for update;
+  if v.id is null then raise exception 'Ese aviso no está.' using errcode = 'P0002'; end if;
+  if v.estado <> 'enviando' then return jsonb_build_object('hecho', false, 'motivo', 'ya_resuelto'); end if;
+  update public.conta_recobro_aviso set estado = case when p_ok then 'enviado' else 'fallo' end, proveedor_id = p_proveedor_id, motivo = p_motivo,
+    remitente = p_remitente, asunto = p_asunto, resuelto_at = now() where id = v.id;
+  if p_ok then
+    select * into r from public.conta_recibo_control where id = v.recibo_id for update;
+    v_a := case when r.estado = 'devuelto' then 'reclamado' else r.estado end;
+    if v_a <> r.estado then update public.conta_recibo_control set estado = v_a, cambiado_at = now() where id = r.id; end if;
+    insert into public.conta_recibo_control_evento (account_id, company_id, recibo_id, de, a, texto, quien)
+    values (r.account_id, r.company_id, r.id, r.estado, v_a,
+            format('Aviso %s de %s enviado a %s, con el enlace de pago. Lo confirmó %s%s.', v.n, v.de, v.para, coalesce(v.quien_nombre, 'una persona'),
+                   case when v.a_mano then ' («Reclamar»)' else ' (la lista del día)' end), v.quien_nombre);
+  end if;
+  return jsonb_build_object('hecho', true);
+end $$;
+
+
+--
+-- Name: conta_recobro_banco_dice(text, text, numeric); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_banco_dice(p_pedido text, p_comercio text, p_importe numeric) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare i public.conta_recobro_enlace_intento; e public.conta_recobro_enlace; r public.conta_recibo_control; v_cent int := round(coalesce(p_importe, 0) * 100)::int;
+begin
+  select * into i from public.conta_recobro_enlace_intento where pedido = p_pedido;
+  if i.pedido is null then return jsonb_build_object('hecho', false, 'motivo', 'no_existe'); end if;
+  select * into e from public.conta_recobro_enlace where id = i.enlace_id for update;
+  if not exists (select 1 from public.conta_cobro_redsys where company_id = e.company_id and comercio = p_comercio) then
+    return jsonb_build_object('hecho', false, 'motivo', 'otro_comercio');
+  end if;
+  if e.estado <> 'abierto' then return jsonb_build_object('hecho', false, 'motivo', 'ya_' || e.estado); end if;
+  update public.conta_recobro_enlace set estado = 'banco_dice_pagado', banco_dice_at = now(), banco_dice_cent = v_cent, pedido = p_pedido where id = e.id;
+  select * into r from public.conta_recibo_control where id = e.recibo_id;
+  insert into public.conta_recibo_control_evento (account_id, company_id, recibo_id, de, a, texto, quien)
+  values (r.account_id, r.company_id, r.id, r.estado, r.estado,
+          format('El banco dice que ha pagado %s € con el enlace (pedido %s). Se espera a ver el dinero en el banco para darlo por pagado.',
+                 replace(to_char(v_cent / 100.0, 'FM999999990.00'), '.', ','), p_pedido), 'El banco (TPV)');
+  return jsonb_build_object('hecho', true, 'cent', v_cent);
+end $$;
+
+
+--
+-- Name: conta_recobro_casar(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_casar(p_company uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare e record; t record; v_n int := 0; v_casados int := 0; r public.conta_recibo_control; v_comercio text;
+begin
+  select comercio into v_comercio from public.conta_cobro_redsys where company_id = p_company;
+  if v_comercio is null then return jsonb_build_object('casados', 0, 'frase', 'Sin TPV: nada que casar.'); end if;
+  for e in select * from public.conta_recobro_enlace where company_id = p_company and estado = 'banco_dice_pagado' loop
+    select count(*) into v_n
+      from public.conta_banco_cobro_tarjeta x
+      join public.bank_movement m on m.id = x.movement_id
+     where x.company_id = p_company and round(x.importe * 100)::int = e.banco_dice_cent
+       and (x.pagado_en at time zone 'Europe/Madrid')::date = (e.banco_dice_at at time zone 'Europe/Madrid')::date
+       and coalesce(public._conta_recobro_referencia(m.bank_concept), '') ~ ('^WEB' || v_comercio || '([^0-9]|$)')
+       and not exists (select 1 from public.conta_recobro_enlace o where o.pagado_mov = x.movement_id and o.pagado_tarjeta = x.pagado_en);
+    if v_n <> 1 then continue; end if;
+    select x.movement_id, x.pagado_en, public._conta_recobro_referencia(m.bank_concept) referencia into t
+      from public.conta_banco_cobro_tarjeta x
+      join public.bank_movement m on m.id = x.movement_id
+     where x.company_id = p_company and round(x.importe * 100)::int = e.banco_dice_cent
+       and (x.pagado_en at time zone 'Europe/Madrid')::date = (e.banco_dice_at at time zone 'Europe/Madrid')::date
+       and coalesce(public._conta_recobro_referencia(m.bank_concept), '') ~ ('^WEB' || v_comercio || '([^0-9]|$)')
+       and not exists (select 1 from public.conta_recobro_enlace o where o.pagado_mov = x.movement_id and o.pagado_tarjeta = x.pagado_en);
+    update public.conta_recobro_enlace set estado = 'pagado', pagado_at = now(), pagado_mov = t.movement_id, pagado_tarjeta = t.pagado_en, pagado_ref = t.referencia where id = e.id;
+    select * into r from public.conta_recibo_control where id = e.recibo_id for update;
+    if r.estado <> 'pagado' then
+      update public.conta_recibo_control set estado = 'pagado', cambiado_at = now() where id = r.id;
+    end if;
+    insert into public.conta_recibo_control_evento (account_id, company_id, recibo_id, de, a, texto, quien)
+    values (r.account_id, r.company_id, r.id, r.estado, 'pagado',
+            format('Pagado con el enlace: el dinero está en el banco (abono %s).', t.referencia), 'Sumied');
+    v_casados := v_casados + 1;
+  end loop;
+  return jsonb_build_object('casados', v_casados, 'frase', format('Recobro: %s %s con el dinero en el banco.', v_casados, case when v_casados = 1 then 'enlace pagado' else 'enlaces pagados' end));
+end $_$;
+
+
+--
+-- Name: conta_recobro_enlace_datos(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_enlace_datos(p_token text) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('enlace', e.id, 'estado', e.estado, 'empresa_id', e.company_id, 'mes', r.mes, 'total', e.total_cent / 100.0,
+                            'empresa', public._conta_recobro_empresa(e.company_id), 'recibo_estado', r.estado,
+                            'proveedor', public._s01_proveedor_enlace(e.company_id))
+    from public.conta_recobro_enlace e join public.conta_recibo_control r on r.id = e.recibo_id
+   where e.token = p_token $$;
+
+
+--
+-- Name: conta_recobro_enlace_pedido(text, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_enlace_pedido(p_token text, p_importe_cent integer) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare e public.conta_recobro_enlace; v_pedido text; i int := 0;
+begin
+  select * into e from public.conta_recobro_enlace where token = p_token and estado = 'abierto';
+  if e.id is null then raise exception 'Ese enlace no está abierto.' using errcode = 'P0002'; end if;
+  if p_importe_cent <> e.total_cent then raise exception 'El importe no es el del enlace.' using errcode = '22023'; end if;
+  loop
+    i := i + 1;
+    v_pedido := to_char(now() at time zone 'Europe/Madrid', 'YYMMDDHH24') || lpad(floor(random() * 10000)::int::text, 4, '0');
+    if not exists (select 1 from public.conta_enlace_pago_intento where pedido = v_pedido) then
+      begin
+        insert into public.conta_recobro_enlace_intento (pedido, enlace_id, importe_cent) values (v_pedido, e.id, p_importe_cent);
+        exit;
+      exception when unique_violation then null;
+      end;
+    end if;
+    if i >= 20 then raise exception 'No se ha podido dar un número de pedido.' using errcode = 'P0001'; end if;
+  end loop;
+  update public.conta_recobro_enlace set pedido = v_pedido where id = e.id;
+  return v_pedido;
+end $$;
+
+
+--
+-- Name: conta_recobro_enlace_ver(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_enlace_ver(p_token text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare e public.conta_recobro_enlace; r public.conta_recibo_control; co public.company;
+begin
+  if p_token is null or p_token !~ '^[0-9a-f]{64}$' then return jsonb_build_object('estado', 'no_existe'); end if;
+  select * into e from public.conta_recobro_enlace where token = p_token;
+  if e.id is null then return jsonb_build_object('estado', 'no_existe'); end if;
+  select * into r from public.conta_recibo_control where id = e.recibo_id;
+  select * into co from public.company where id = e.company_id;
+  return jsonb_build_object(
+    'estado', case when e.estado in ('pagado', 'banco_dice_pagado') then 'pagado' when e.estado = 'anulado' or r.estado in ('pagado', 'incobrable') then 'anulado'
+                   when public._s01_proveedor_enlace(e.company_id) <> 'redsys' or public._s01_proveedor_enlace(e.company_id) is null then 'sin_cobro' else 'abierto' end,
+    'empresa', public._conta_recobro_empresa(e.company_id), 'color', co.color, 'mes', r.mes,
+    'devuelto', e.devuelto_cent / 100.0, 'recargo', e.recargo_cent / 100.0, 'total', e.total_cent / 100.0,
+    'proveedor', 'redsys', 'metodos', public._s01_metodos_enlace(e.company_id));
+end $_$;
+
+
+--
+-- Name: conta_recobro_incobrable(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_incobrable(p_recibo uuid, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r public.conta_recibo_control; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+begin
+  select * into r from public.conta_recibo_control where id = p_recibo for update;
+  if r.id is null or not public.belongs_to_account(r.account_id) then raise exception 'Ese recibo no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(r.account_id) then raise exception 'Solo un administrador o un encargado da un recibo por incobrable.' using errcode = '42501'; end if;
+  if r.estado not in ('devuelto', 'reclamado') then raise exception 'Solo un recibo devuelto o reclamado pasa a incobrable (este está «%»).', r.estado using errcode = '22023'; end if;
+  update public.conta_recibo_control set estado = 'incobrable', cambiado_at = now() where id = r.id;
+  update public.conta_recobro_enlace set estado = 'anulado' where recibo_id = r.id and estado = 'abierto';
+  insert into public.conta_recibo_control_evento (account_id, company_id, recibo_id, de, a, texto, quien)
+  values (r.account_id, r.company_id, r.id, r.estado, 'incobrable', 'QBO lo da por incobrable: no salen más avisos y el enlace de pago deja de valer.', v_quien);
+  return jsonb_build_object('frase', 'Dado por incobrable: no salen más avisos.');
+end $$;
+
+
+--
+-- Name: conta_recobro_leer(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_leer(p_company uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; a public.conta_recobro_ajuste; v_desde text; v_lista jsonb;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  select * into a from public.conta_recobro_ajuste where company_id = p_company;
+  v_desde := to_char((public._conta_recobro_hoy() - interval '3 months')::date, 'YYYY-MM');
+  select coalesce(jsonb_agg(x order by x->>'cliente', x->>'mes'), '[]'::jsonb) into v_lista from (
+    select jsonb_build_object(
+      'id', r.id, 'party_id', r.party_id, 'cliente', coalesce(p.name, 'Cliente sin nombre'), 'mes', r.mes, 'estado', r.estado,
+      'devuelto_cent', r.devuelto_cent, 'otra_via_cent', least(public._conta_recobro_otra_via_cent(r.lineas), r.devuelto_cent),
+      'otra_via', (select string_agg(distinct x->>'via', ', ') from jsonb_array_elements(r.lineas) x where x->>'clase' = 'cobrado' and coalesce(x->>'via', '') <> 'gocardless'),
+      'otra_via_el', (select max(x->>'fecha') from jsonb_array_elements(r.lineas) x where x->>'clase' = 'cobrado' and coalesce(x->>'via', '') <> 'gocardless'),
+      'sin_cargo', r.sin_cargo, 'devuelto_el', r.devuelto_el, 'motivo', r.motivo_devuelto,
+      'correo', nullif(btrim(f.email), ''), 'correo_vale', public._conta_recobro_correo(f.email) is not null,
+      'parada', pa.parada, 'parada_por', pa.por, 'parada_at', pa.at,
+      'avisos', coalesce((select jsonb_agg(jsonb_build_object('n', v.n, 'de', v.de, 'estado', v.estado, 'el', (v.creado_at at time zone 'Europe/Madrid')::date,
+                                    'at', v.creado_at, 'quien', v.quien_nombre, 'para', v.para, 'motivo', v.motivo, 'a_mano', v.a_mano) order by v.creado_at)
+                           from public.conta_recobro_aviso v where v.recibo_id = r.id), '[]'::jsonb),
+      'enlace', (select jsonb_build_object('estado', e.estado, 'total_cent', e.total_cent, 'banco_dice_at', e.banco_dice_at, 'pagado_at', e.pagado_at, 'pagado_ref', e.pagado_ref)
+                   from public.conta_recobro_enlace e where e.recibo_id = r.id and e.estado <> 'anulado' order by e.creado_at desc limit 1)) x
+      from public.conta_recibo_control r
+      left join public.party p on p.id = r.party_id
+      left join public.customer_fiscal f on f.party_id = r.party_id
+      left join public.conta_recobro_parada pa on pa.recibo_id = r.id
+     where r.company_id = p_company and r.mes >= v_desde and r.devuelto_cent > 0 and r.estado in ('devuelto', 'reclamado', 'pagado', 'incobrable')
+  ) s;
+  return jsonb_build_object(
+    'hoy', public._conta_recobro_hoy(),
+    'empresa', public._conta_recobro_empresa(p_company),
+    'empresa_correo', public._conta_recobro_correo((select email from public.company where id = p_company)),
+    'es_admin', public.current_user_is_admin_of(v_cuenta),
+    'ajustes', jsonb_build_object('cada_dias', coalesce(a.cada_dias, 3), 'avisos', coalesce(a.avisos, 3), 'reclamar_solo', coalesce(a.reclamar_solo, false),
+                                  'reclamar_solo_at', a.reclamar_solo_at, 'reclamar_solo_por', a.reclamar_solo_por, 'asunto', a.asunto, 'cuerpo', a.cuerpo,
+                                  'cambiado_at', a.cambiado_at, 'cambiado_por', a.cambiado_por),
+    'falta_tpv', public._conta_recobro_falta_tpv(p_company),
+    'falta_gmail', public._conta_recobro_falta_gmail(p_company),
+    'gmail_desde', public._conta_recobro_gmail_desde(p_company),
+    'recibos', v_lista);
+end $$;
+
+
+--
+-- Name: conta_recobro_parar(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_parar(p_recibo uuid, p_parada text, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r public.conta_recibo_control; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor()); v_texto text;
+begin
+  select * into r from public.conta_recibo_control where id = p_recibo;
+  if r.id is null or not public.belongs_to_account(r.account_id) then raise exception 'Ese recibo no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(r.account_id) then raise exception 'Solo un administrador o un encargado para o sigue un recobro.' using errcode = '42501'; end if;
+  if p_parada is not null and p_parada not in ('dice_que_ha_pagado', 'pausado') then raise exception 'Se para por «dice_que_ha_pagado» o «pausado».' using errcode = '22023'; end if;
+  if p_parada is null then
+    delete from public.conta_recobro_parada where recibo_id = p_recibo;
+    v_texto := 'El recobro sigue: vuelven a tocar los avisos.';
+  else
+    insert into public.conta_recobro_parada (recibo_id, account_id, company_id, parada, por, at) values (p_recibo, r.account_id, r.company_id, p_parada, v_quien, now())
+    on conflict (recibo_id) do update set parada = excluded.parada, por = excluded.por, at = now();
+    v_texto := case p_parada when 'dice_que_ha_pagado' then 'Parado: el cliente dice que ha pagado. Se espera a ver el dinero en el banco.' else 'Parado: QBO lo ha pausado.' end;
+  end if;
+  insert into public.conta_recibo_control_evento (account_id, company_id, recibo_id, de, a, texto, quien) values (r.account_id, r.company_id, r.id, r.estado, r.estado, v_texto, v_quien);
+  return jsonb_build_object('frase', v_texto);
+end $$;
+
+
+--
+-- Name: conta_recobro_reclamar_solo(uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_reclamar_solo(p_company uuid, p_encendido boolean, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_cuenta) then
+    raise exception 'Solo un administrador de la cuenta enciende o apaga «Reclamar solo».' using errcode = '42501';
+  end if;
+  insert into public.conta_recobro_ajuste (company_id, account_id, reclamar_solo, reclamar_solo_at, reclamar_solo_por, cambiado_at, cambiado_por)
+  values (p_company, v_cuenta, coalesce(p_encendido, false), now(), v_quien, now(), v_quien)
+  on conflict (company_id) do update set reclamar_solo = excluded.reclamar_solo, reclamar_solo_at = now(), reclamar_solo_por = v_quien, cambiado_at = now(), cambiado_por = v_quien;
+  return jsonb_build_object('reclamar_solo', coalesce(p_encendido, false),
+    'frase', case when p_encendido then 'Encendido: los avisos de cada día salen cuando una persona los confirma.'
+                  else 'Apagado: no sale ningún aviso, tampoco confirmándolo.' end);
+end $$;
+
+
+--
+-- Name: conta_recobro_redsys_aviso_datos(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_recobro_redsys_aviso_datos(p_pedido text) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('empresa', e.company_id, 'enlace', e.id, 'comercio', rs.comercio, 'cobra', rs.cobra,
+                            'clave', (select s.decrypted_secret from vault.decrypted_secrets s where s.id = rs.clave_ref))
+    from public.conta_recobro_enlace_intento i
+    join public.conta_recobro_enlace e on e.id = i.enlace_id
+    left join public.conta_cobro_redsys rs on rs.company_id = e.company_id
+   where i.pedido = p_pedido $$;
 
 
 --
@@ -134037,6 +134550,153 @@ COMMENT ON TABLE public.conta_recibo_pago_portal IS 'G05 · El pago de un recibo
 
 
 --
+-- Name: conta_recobro_ajuste; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_recobro_ajuste (
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    cada_dias integer DEFAULT 3 NOT NULL,
+    avisos integer DEFAULT 3 NOT NULL,
+    reclamar_solo boolean DEFAULT false NOT NULL,
+    reclamar_solo_at timestamp with time zone,
+    reclamar_solo_por text,
+    asunto text,
+    cuerpo text,
+    cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
+    cambiado_por text,
+    CONSTRAINT conta_recobro_ajuste_asunto_check CHECK (((asunto IS NULL) OR (length(asunto) <= 200))),
+    CONSTRAINT conta_recobro_ajuste_avisos_check CHECK (((avisos >= 1) AND (avisos <= 5))),
+    CONSTRAINT conta_recobro_ajuste_cada_dias_check CHECK (((cada_dias >= 1) AND (cada_dias <= 15))),
+    CONSTRAINT conta_recobro_ajuste_cuerpo_check CHECK (((cuerpo IS NULL) OR (length(cuerpo) <= 4000)))
+);
+
+
+--
+-- Name: TABLE conta_recobro_ajuste; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_recobro_ajuste IS 'R24c · El recobro de cada empresa: cada cuántos días y cuántos avisos (de serie 3 y 3), «Reclamar solo» (apagado al nacer; solo un administrador) y el texto del aviso. Solo lo escriben las funciones conta_recobro_*.';
+
+
+--
+-- Name: conta_recobro_aviso; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_recobro_aviso (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    recibo_id uuid NOT NULL,
+    n integer NOT NULL,
+    de integer NOT NULL,
+    enlace_id uuid,
+    para text NOT NULL,
+    estado text DEFAULT 'enviando'::text NOT NULL,
+    a_mano boolean DEFAULT false NOT NULL,
+    quien_id uuid,
+    quien_nombre text,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    resuelto_at timestamp with time zone,
+    proveedor text DEFAULT 'gmail'::text NOT NULL,
+    proveedor_id text,
+    motivo text,
+    remitente text,
+    asunto text,
+    CONSTRAINT conta_recobro_aviso_de_check CHECK (((de >= 1) AND (de <= 5))),
+    CONSTRAINT conta_recobro_aviso_estado_check CHECK ((estado = ANY (ARRAY['enviando'::text, 'enviado'::text, 'fallo'::text]))),
+    CONSTRAINT conta_recobro_aviso_n_check CHECK (((n >= 1) AND (n <= 5))),
+    CONSTRAINT conta_recobro_aviso_proveedor_check CHECK ((proveedor = 'gmail'::text))
+);
+
+
+--
+-- Name: TABLE conta_recobro_aviso; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_recobro_aviso IS 'R24c · Cada aviso de recobro: qué aviso es (n de de), a qué correo, quién lo confirmó y cuándo, y el resultado. Solo lo escriben conta_recobro_aviso_empezar (con la sesión de quien confirma) y conta_recobro_aviso_resultado (el servidor).';
+
+
+--
+-- Name: conta_recobro_enlace; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_recobro_enlace (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    recibo_id uuid NOT NULL,
+    token text NOT NULL,
+    devuelto_cent integer NOT NULL,
+    recargo_cent integer DEFAULT 200 NOT NULL,
+    total_cent integer NOT NULL,
+    estado text DEFAULT 'abierto'::text NOT NULL,
+    pedido text,
+    banco_dice_at timestamp with time zone,
+    banco_dice_cent integer,
+    pagado_at timestamp with time zone,
+    pagado_mov uuid,
+    pagado_tarjeta timestamp with time zone,
+    pagado_ref text,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_recobro_enlace_check CHECK ((total_cent = (devuelto_cent + recargo_cent))),
+    CONSTRAINT conta_recobro_enlace_devuelto_cent_check CHECK ((devuelto_cent > 0)),
+    CONSTRAINT conta_recobro_enlace_estado_check CHECK ((estado = ANY (ARRAY['abierto'::text, 'banco_dice_pagado'::text, 'pagado'::text, 'anulado'::text]))),
+    CONSTRAINT conta_recobro_enlace_recargo_cent_check CHECK ((recargo_cent >= 0)),
+    CONSTRAINT conta_recobro_enlace_token_check CHECK ((token ~ '^[0-9a-f]{64}$'::text))
+);
+
+
+--
+-- Name: TABLE conta_recobro_enlace; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_recobro_enlace IS 'R24c · El enlace de pago de un recibo devuelto: lo devuelto más el recargo 0018 (2,00 €). «banco_dice_pagado» = el aviso del TPV; «pagado» solo con el abono en el banco (conta_recobro_casar).';
+
+
+--
+-- Name: conta_recobro_enlace_intento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_recobro_enlace_intento (
+    pedido text NOT NULL,
+    enlace_id uuid NOT NULL,
+    importe_cent integer NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_recobro_enlace_intento_pedido_check CHECK ((pedido ~ '^[0-9]{12}$'::text))
+);
+
+
+--
+-- Name: TABLE conta_recobro_enlace_intento; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_recobro_enlace_intento IS 'R24c · Cada «Pagar» con el TPV de un enlace de recobro: su número de pedido (no se repite, tampoco con los de las facturas).';
+
+
+--
+-- Name: conta_recobro_parada; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_recobro_parada (
+    recibo_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    parada text NOT NULL,
+    por text,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_recobro_parada_parada_check CHECK ((parada = ANY (ARRAY['dice_que_ha_pagado'::text, 'pausado'::text])))
+);
+
+
+--
+-- Name: TABLE conta_recobro_parada; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_recobro_parada IS 'R24c · Un recobro parado a mano: «Dice que ha pagado» (se espera a ver el dinero) o pausado por QBO.';
+
+
+--
 -- Name: conta_recordatorio; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -150489,6 +151149,62 @@ ALTER TABLE ONLY public.conta_recibo
 
 
 --
+-- Name: conta_recobro_ajuste conta_recobro_ajuste_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_ajuste
+    ADD CONSTRAINT conta_recobro_ajuste_pkey PRIMARY KEY (company_id);
+
+
+--
+-- Name: conta_recobro_aviso conta_recobro_aviso_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_aviso
+    ADD CONSTRAINT conta_recobro_aviso_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_recobro_aviso conta_recobro_aviso_proveedor_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_aviso
+    ADD CONSTRAINT conta_recobro_aviso_proveedor_id_key UNIQUE (proveedor_id);
+
+
+--
+-- Name: conta_recobro_enlace_intento conta_recobro_enlace_intento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_enlace_intento
+    ADD CONSTRAINT conta_recobro_enlace_intento_pkey PRIMARY KEY (pedido);
+
+
+--
+-- Name: conta_recobro_enlace conta_recobro_enlace_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_enlace
+    ADD CONSTRAINT conta_recobro_enlace_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_recobro_enlace conta_recobro_enlace_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_enlace
+    ADD CONSTRAINT conta_recobro_enlace_token_key UNIQUE (token);
+
+
+--
+-- Name: conta_recobro_parada conta_recobro_parada_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_parada
+    ADD CONSTRAINT conta_recobro_parada_pkey PRIMARY KEY (recibo_id);
+
+
+--
 -- Name: conta_recordatorio conta_recordatorio_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -156776,6 +157492,27 @@ CREATE UNIQUE INDEX conta_recibo_gc_cobro ON public.conta_recibo USING btree (co
 --
 
 CREATE INDEX conta_recibo_mes ON public.conta_recibo USING btree (account_id, company_id, mes);
+
+
+--
+-- Name: conta_recobro_aviso_empresa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_recobro_aviso_empresa ON public.conta_recobro_aviso USING btree (company_id, creado_at DESC);
+
+
+--
+-- Name: conta_recobro_aviso_uno; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX conta_recobro_aviso_uno ON public.conta_recobro_aviso USING btree (recibo_id, n) WHERE (estado = ANY (ARRAY['enviando'::text, 'enviado'::text]));
+
+
+--
+-- Name: conta_recobro_enlace_vivo; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX conta_recobro_enlace_vivo ON public.conta_recobro_enlace USING btree (recibo_id) WHERE (estado = ANY (ARRAY['abierto'::text, 'banco_dice_pagado'::text]));
 
 
 --
@@ -169312,6 +170049,110 @@ ALTER TABLE ONLY public.conta_recibo
 
 
 --
+-- Name: conta_recobro_ajuste conta_recobro_ajuste_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_ajuste
+    ADD CONSTRAINT conta_recobro_ajuste_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_ajuste conta_recobro_ajuste_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_ajuste
+    ADD CONSTRAINT conta_recobro_ajuste_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_aviso conta_recobro_aviso_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_aviso
+    ADD CONSTRAINT conta_recobro_aviso_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_aviso conta_recobro_aviso_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_aviso
+    ADD CONSTRAINT conta_recobro_aviso_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_aviso conta_recobro_aviso_enlace_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_aviso
+    ADD CONSTRAINT conta_recobro_aviso_enlace_id_fkey FOREIGN KEY (enlace_id) REFERENCES public.conta_recobro_enlace(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_recobro_aviso conta_recobro_aviso_recibo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_aviso
+    ADD CONSTRAINT conta_recobro_aviso_recibo_id_fkey FOREIGN KEY (recibo_id) REFERENCES public.conta_recibo_control(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_enlace conta_recobro_enlace_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_enlace
+    ADD CONSTRAINT conta_recobro_enlace_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_enlace conta_recobro_enlace_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_enlace
+    ADD CONSTRAINT conta_recobro_enlace_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_enlace_intento conta_recobro_enlace_intento_enlace_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_enlace_intento
+    ADD CONSTRAINT conta_recobro_enlace_intento_enlace_id_fkey FOREIGN KEY (enlace_id) REFERENCES public.conta_recobro_enlace(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_enlace conta_recobro_enlace_recibo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_enlace
+    ADD CONSTRAINT conta_recobro_enlace_recibo_id_fkey FOREIGN KEY (recibo_id) REFERENCES public.conta_recibo_control(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_parada conta_recobro_parada_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_parada
+    ADD CONSTRAINT conta_recobro_parada_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_parada conta_recobro_parada_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_parada
+    ADD CONSTRAINT conta_recobro_parada_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_recobro_parada conta_recobro_parada_recibo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_recobro_parada
+    ADD CONSTRAINT conta_recobro_parada_recibo_id_fkey FOREIGN KEY (recibo_id) REFERENCES public.conta_recibo_control(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_recordatorio conta_recordatorio_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -181787,6 +182628,64 @@ CREATE POLICY conta_recibo_pago_portal_leer ON public.conta_recibo_pago_portal F
 
 
 --
+-- Name: conta_recobro_ajuste; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_recobro_ajuste ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_recobro_ajuste conta_recobro_ajuste_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_recobro_ajuste_leer ON public.conta_recobro_ajuste FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_recobro_aviso; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_recobro_aviso ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_recobro_aviso conta_recobro_aviso_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_recobro_aviso_leer ON public.conta_recobro_aviso FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_recobro_enlace; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_recobro_enlace ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_recobro_enlace_intento; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_recobro_enlace_intento ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_recobro_enlace conta_recobro_enlace_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_recobro_enlace_leer ON public.conta_recobro_enlace FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_recobro_parada; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_recobro_parada ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_recobro_parada conta_recobro_parada_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_recobro_parada_leer ON public.conta_recobro_parada FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_recordatorio; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -191826,6 +192725,83 @@ GRANT ALL ON FUNCTION public._conta_recibo_devuelto_opciones(p_recibo uuid) TO s
 GRANT ALL ON FUNCTION public._conta_recibo_marca_cliente() TO anon;
 GRANT ALL ON FUNCTION public._conta_recibo_marca_cliente() TO authenticated;
 GRANT ALL ON FUNCTION public._conta_recibo_marca_cliente() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_recobro_correo(p text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_recobro_correo(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_recobro_correo(p text) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_recobro_correo(p text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_recobro_empresa(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_recobro_empresa(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_recobro_empresa(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_recobro_falta_gmail(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_recobro_falta_gmail(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_recobro_falta_gmail(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_recobro_falta_tpv(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_recobro_falta_tpv(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_recobro_falta_tpv(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_recobro_gmail_desde(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_recobro_gmail_desde(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_recobro_gmail_desde(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_recobro_hoy(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._conta_recobro_hoy() TO anon;
+GRANT ALL ON FUNCTION public._conta_recobro_hoy() TO authenticated;
+GRANT ALL ON FUNCTION public._conta_recobro_hoy() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_recobro_marca_mala(p text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_recobro_marca_mala(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_recobro_marca_mala(p text) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_recobro_marca_mala(p text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_recobro_otra_via_cent(p_lineas jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_recobro_otra_via_cent(p_lineas jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_recobro_otra_via_cent(p_lineas jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_recobro_otra_via_cent(p_lineas jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_recobro_referencia(p_concepto text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_recobro_referencia(p_concepto text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_recobro_referencia(p_concepto text) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_recobro_referencia(p_concepto text) TO service_role;
 
 
 --
@@ -202709,6 +203685,118 @@ GRANT ALL ON FUNCTION public.conta_recibos_control_igualar(p_company uuid, p_mes
 REVOKE ALL ON FUNCTION public.conta_reclamacion_llegada(p_resolucion uuid, p_fecha date, p_importe numeric, p_nota text, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_reclamacion_llegada(p_resolucion uuid, p_fecha date, p_importe numeric, p_nota text, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_reclamacion_llegada(p_resolucion uuid, p_fecha date, p_importe numeric, p_nota text, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_ajustes_guardar(p_company uuid, p_cada_dias integer, p_avisos integer, p_asunto text, p_cuerpo text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_ajustes_guardar(p_company uuid, p_cada_dias integer, p_avisos integer, p_asunto text, p_cuerpo text, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_ajustes_guardar(p_company uuid, p_cada_dias integer, p_avisos integer, p_asunto text, p_cuerpo text, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_recobro_ajustes_guardar(p_company uuid, p_cada_dias integer, p_avisos integer, p_asunto text, p_cuerpo text, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_aviso_empezar(p_recibo uuid, p_a_mano boolean, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_aviso_empezar(p_recibo uuid, p_a_mano boolean, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_aviso_empezar(p_recibo uuid, p_a_mano boolean, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_recobro_aviso_empezar(p_recibo uuid, p_a_mano boolean, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_aviso_resultado(p_aviso uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_aviso_resultado(p_aviso uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_aviso_resultado(p_aviso uuid, p_ok boolean, p_proveedor_id text, p_motivo text, p_remitente text, p_asunto text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_banco_dice(p_pedido text, p_comercio text, p_importe numeric); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_banco_dice(p_pedido text, p_comercio text, p_importe numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_banco_dice(p_pedido text, p_comercio text, p_importe numeric) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_casar(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_casar(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_casar(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_enlace_datos(p_token text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_enlace_datos(p_token text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_enlace_datos(p_token text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_enlace_pedido(p_token text, p_importe_cent integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_enlace_pedido(p_token text, p_importe_cent integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_enlace_pedido(p_token text, p_importe_cent integer) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_enlace_ver(p_token text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_enlace_ver(p_token text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_enlace_ver(p_token text) TO anon;
+GRANT ALL ON FUNCTION public.conta_recobro_enlace_ver(p_token text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_recobro_enlace_ver(p_token text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_incobrable(p_recibo uuid, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_incobrable(p_recibo uuid, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_incobrable(p_recibo uuid, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_recobro_incobrable(p_recibo uuid, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_leer(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_leer(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_leer(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_recobro_leer(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_parar(p_recibo uuid, p_parada text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_parar(p_recibo uuid, p_parada text, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_parar(p_recibo uuid, p_parada text, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_recobro_parar(p_recibo uuid, p_parada text, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_reclamar_solo(p_company uuid, p_encendido boolean, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_reclamar_solo(p_company uuid, p_encendido boolean, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_reclamar_solo(p_company uuid, p_encendido boolean, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_recobro_reclamar_solo(p_company uuid, p_encendido boolean, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_recobro_redsys_aviso_datos(p_pedido text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_recobro_redsys_aviso_datos(p_pedido text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recobro_redsys_aviso_datos(p_pedido text) TO service_role;
 
 
 --
@@ -214122,6 +215210,45 @@ GRANT ALL ON TABLE public.conta_recibo_evento TO service_role;
 GRANT ALL ON TABLE public.conta_recibo_pago_portal TO anon;
 GRANT ALL ON TABLE public.conta_recibo_pago_portal TO authenticated;
 GRANT ALL ON TABLE public.conta_recibo_pago_portal TO service_role;
+
+
+--
+-- Name: TABLE conta_recobro_ajuste; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_recobro_ajuste TO service_role;
+GRANT SELECT ON TABLE public.conta_recobro_ajuste TO authenticated;
+
+
+--
+-- Name: TABLE conta_recobro_aviso; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_recobro_aviso TO service_role;
+GRANT SELECT ON TABLE public.conta_recobro_aviso TO authenticated;
+
+
+--
+-- Name: TABLE conta_recobro_enlace; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_recobro_enlace TO service_role;
+GRANT SELECT ON TABLE public.conta_recobro_enlace TO authenticated;
+
+
+--
+-- Name: TABLE conta_recobro_enlace_intento; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_recobro_enlace_intento TO service_role;
+
+
+--
+-- Name: TABLE conta_recobro_parada; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_recobro_parada TO service_role;
+GRANT SELECT ON TABLE public.conta_recobro_parada TO authenticated;
 
 
 --
