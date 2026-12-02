@@ -9,6 +9,8 @@
 // mes» (`compacto`) es una tarjeta: el cuadre en una línea, una fila por apartado (cuántas, el total y «Ver las N», que abre
 // su lista en un panel aparte), los cobros por añadir y los pendientes, y el PDF y el Excel. Sin tablas dentro del paso. En
 // «Revisar las facturas», entero, como antes. El Excel y el PDF llevan siempre todo el detalle.
+// R23v (Julio, 01/12: en «Revisar las facturas» la lista entera salía abierta arriba y había que bajar sin fin hasta la factura)
+// · Entero sale PLEGADO: una línea con el cuadre y «Ver el detalle»; la factura a revisar queda a la vista.
 // R23v (Julio, 01/12: «el Excel es muy malo»; QBO quiere ver los conceptos) · El Excel es el de excelQbo.ts: varias hojas, una
 // línea por concepto. Y tres botones claros: «Facturas (PDF)» (el PDF de todas las facturas, el mismo de «Revisar las
 // facturas»), «Resumen (PDF)» y «Excel».
@@ -67,7 +69,7 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
   const [rel, setRel] = useState<{ relacion: Relacion; contasimple: string[] } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [abierto, setAbierto] = useState(true)
+  const [abierto, setAbierto] = useState(false)
   const [frase, setFrase] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
   const [viendo, setViendo] = useState<string | null>(null)
   const cerrar = useRef<HTMLButtonElement>(null)
@@ -174,8 +176,9 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
   return (
     <section className="r23n-resumen" aria-label={`Lo que se factura en ${mes}`} data-prueba="resumen-mes" data-cuadra={r.cuadre.cuadra ? 'si' : 'no'}>
       <div className="r23n-resumen-cabeza">
-        <button type="button" className="r23n-resumen-abrir" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)}>
-          <strong>{cabecera.titulo}</strong> · cobrado {euros(r.cuadre.cobradoCent)} · diferencia {euros(r.cuadre.diferenciaCent)}</button>
+        <button type="button" className="r23n-resumen-abrir" data-prueba="resumen-abrir" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)}>
+          <strong>{cabecera.titulo}</strong> · cobrado {euros(r.cuadre.cobradoCent)} · diferencia {euros(r.cuadre.diferenciaCent)}
+          <span className="r23v-ver-detalle">{abierto ? 'Ocultar el detalle ▴' : 'Ver el detalle ▾'}</span></button>
         {botones}
       </div>
       {abierto && (

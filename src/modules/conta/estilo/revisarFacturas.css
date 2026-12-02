@@ -266,3 +266,11 @@ label.r22-suplido-opcion { flex-direction: row; align-items: center; cursor: poi
 .r23u-serie { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--s-apoyo); }
 .r23u-nota { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--s-duda-fondo); border: 1px solid var(--s-duda); color: var(--s-tinta); font-size: 13px; line-height: 1.45; }
 .r23u-nota strong { font-weight: 600; }
+
+/* R23v (01/12) · «Ha cambiado» dice qué cambió (una línea o una lista corta), y el aviso de la factura anterior, en gris y
+   pequeño arriba de la siguiente: no se confunde con el estado de la factura que se está mirando. */
+.r23v-cambio ul { margin: 6px 0 4px; padding-left: 18px; }
+.r23v-cambio li { margin: 2px 0; }
+.r23v-anterior { margin: 0 0 10px; padding: 6px 10px; border-radius: 8px; background: var(--s-superficie); border: 1px dashed var(--s-apoyo);
+  color: var(--s-apoyo); font-size: 13px; line-height: 1.4; }
+.r23v-anterior span { color: var(--s-ok); font-weight: 600; margin-right: 4px; }

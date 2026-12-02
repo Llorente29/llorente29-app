@@ -57,6 +57,25 @@ export interface LineaMandada {
   cuenta?: { pais: string | null; final: string | null } | null
   /** R22e · El nombre del producto en Bitrix del cobro (banco o tarjeta), si se sabe: «suplid» en él → «Para mirar». */
   producto?: string | null
+  /** R23v · Cuándo y quién mandó la línea (o la añadió con «Añadir N cobros a las facturas») y, si se deshizo, cuándo. */
+  mandadaAt?: string | null
+  mandadaPor?: string | null
+  deshechaAt?: string | null
+}
+
+/**
+ * R23v · Una línea que entró en la factura o salió de ella, con cuándo y quién: así «Ha cambiado» dice en palabras qué
+ * cambió después de revisarla (revision.ts, queHaCambiado). Solo las que lo traen (mandada_at / deshecha_at).
+ */
+export interface MovimientoDeLinea {
+  gcCobroId: string
+  que: 'entra' | 'sale'
+  texto: string
+  totalCent: number
+  /** AAAA-MM-DD: el día del cobro, si se sabe. */
+  fecha: string | null
+  at: string
+  por: string | null
 }
 
 export interface ClienteCegid { codigo: number; nombre: string | null; nif: string | null }
@@ -153,6 +172,8 @@ export interface Borrador {
   fuera: LineaFuera[]
   /** R22f · Cuándo se corrigió o se deshizo la última corrección de la factura (ISO), o null. */
   correccionesAt: string | null
+  /** R23v · Las líneas que entraron (vivas) o salieron (deshechas) de la factura, con cuándo y quién. */
+  movimientos?: MovimientoDeLinea[]
 }
 
 export interface NoCuadra { clave: string; serie: string; cliente: number; nombre: string | null; mandadoCent: number; porque: string }
@@ -227,10 +248,16 @@ export function armarRevision(e: EntradaRevision): Revision {
   }
 
   const grupos = new Map<number, LineaMandada[]>()
+  // R23v · Las deshechas de cada cliente, para decir qué salió de la factura después de revisarla.
+  const deshechas = new Map<number, LineaMandada[]>()
   for (const l of e.mandado) {
-    if (l.serie !== e.serie || !VIVAS.includes(l.estado)) continue
+    if (l.serie !== e.serie) continue
+    if (l.estado === 'deshecha' && l.deshechaAt) deshechas.set(l.cliente, [...(deshechas.get(l.cliente) ?? []), l])
+    if (!VIVAS.includes(l.estado)) continue
     grupos.set(l.cliente, [...(grupos.get(l.cliente) ?? []), l])
   }
+  const movimiento = (l: LineaMandada, que: MovimientoDeLinea['que'], at: string): MovimientoDeLinea =>
+    ({ gcCobroId: l.gcCobroId, que, texto: l.texto ?? '', totalCent: cent(l.total), fecha: l.fecha ?? null, at, por: que === 'entra' ? l.mandadaPor ?? null : null })
 
   // R22e · Los suplidos vivos de cada factura (por línea) y cuándo cambió el último (vivo o deshecho).
   const suplidosVivos = new Map<string, Map<string, SuplidoDeLinea>>()
@@ -357,7 +384,8 @@ export function armarRevision(e: EntradaRevision): Revision {
 
     facturas.push({ clave, serie: e.serie, cliente: { codigo, nombre: c?.nombre ?? `Cliente ${codigo} de Cegid`, nif: c?.nif ?? null, conNombre: !!c?.nombre },
       lineas, porTipo, ivaFilas, baseCent, ivaCent, retencion: null, totalCent: total, forma: formas.size === 1 ? [...formas][0] : 'Varias formas', anteriores, avisos, filas, pagadoEl, cuenta,
-      suplidos, suplidosAt: suplidosAt.get(clave) ?? null, mandadoCent, fuera, correccionesAt: corr.at.get(clave) ?? null })
+      suplidos, suplidosAt: suplidosAt.get(clave) ?? null, mandadoCent, fuera, correccionesAt: corr.at.get(clave) ?? null,
+      movimientos: [...todas.filter((l) => l.mandadaAt).map((l) => movimiento(l, 'entra', l.mandadaAt!)), ...(deshechas.get(codigo) ?? []).map((l) => movimiento(l, 'sale', l.deshechaAt!))] })
   }
   const fuera = facturas.flatMap((f) => f.fuera.map((linea) => ({ factura: f.clave, linea })))
   return { facturas, noCuadran, totalCent, numero: grupos.size, avisos: facturas.flatMap((f) => f.avisos), fuera, fueraCent: fuera.reduce((t, x) => t + x.linea.totalCent, 0) }
