@@ -5,6 +5,7 @@ import { folvyVersion } from './build/folvyVersionPlugin'
 import { novedadesPlugin } from './build/novedadesPlugin'
 import { guardaVistaPrevia } from './build/guardaVistaPrevia'
 import { indexDeMarcas } from './build/indexDeMarca'
+import { entradasLegales, paginasLegales } from './build/paginasLegales'
 
 export default defineConfig({
   // folvyVersion sella la build: escribe dist/version.json y estampa el id en
@@ -14,8 +15,10 @@ export default defineConfig({
   // que no vaya contra staging-conta (05/10, la del C02 iba contra producción).
   // indexDeMarcas escribe dist/marcas/<id>/index.html con las metas de cada
   // marca (C06): lo que lee la vista previa de un enlace. El de Folvy no cambia.
+  // X37: paginasLegales escribe las páginas de privacidad y condiciones de cada
+  // marca con titular (Sumied), estáticas y sin iniciar sesión (dist/legal/<marca>/).
   // NV1: novedadesPlugin junta novedades/pr-*.json en dist/novedades.json y sella cuáles conoce esta build.
-  plugins: [react(), folvyVersion(), novedadesPlugin(), guardaVistaPrevia(), indexDeMarcas()],
+  plugins: [react(), folvyVersion(), novedadesPlugin(), guardaVistaPrevia(), indexDeMarcas(), paginasLegales()],
   base: '/',
   resolve: {
     alias: {
@@ -42,6 +45,8 @@ export default defineConfig({
         bitrixPestana: path.resolve(__dirname, 'bitrix-pestana.html'),
         // GP · El portal del cliente de la gestoría (portal.html): entrada aparte, no pasa por App.tsx.
         portal: path.resolve(__dirname, 'portal.html'),
+        // X37 · La política de privacidad y las condiciones de Sumied (legal/sumied/*.html): /privacidad y /condiciones.
+        ...entradasLegales(__dirname),
       },
     },
   },

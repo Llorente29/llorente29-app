@@ -15,6 +15,12 @@
 //   · los textos legales (aviso legal y privacidad, con Folvy como encargado del
 //     tratamiento): los redacta y aprueba Julio. Aquí son un HUECO (null) y la
 //     pantalla lo dice en vez de inventar.
+//     X37 (02/12): Sumied ya los tiene, para publicar en Google el permiso de
+//     enviar correo (gmail.send): https://app.sumied.com/privacidad y
+//     https://app.sumied.com/condiciones. Los escribe src/marca/legal.ts con el
+//     TITULAR de la marca (abajo, `titular`: el único sitio de la razón social,
+//     el NIF, el domicilio y el correo), y el build los deja como páginas
+//     estáticas, sin iniciar sesión (build/paginasLegales.ts, vercel.json).
 
 export type IdMarca = 'folvy' | 'contabilidad' | 'sumied'
 
@@ -39,6 +45,22 @@ export interface TemaMarca {
   acento: string
   /** La familia de letra (con sus alternativas). */
   letra: string
+}
+
+/**
+ * X37 · Quién presta el servicio con esta marca: lo que dicen la política de
+ * privacidad, las condiciones y su pie. El ÚNICO sitio de estos datos: se
+ * cambian aquí y cambian a la vez en las dos páginas.
+ */
+export interface TitularMarca {
+  /** Razón social. */
+  razonSocial: string
+  /** NIF de la sociedad (provisional mientras Julio no diga lo contrario). */
+  nif: string
+  /** Domicilio social, en una línea. */
+  domicilio: string
+  /** Correo de contacto y de protección de datos (ejercicio de derechos). */
+  correo: string
 }
 
 export interface Marca {
@@ -90,9 +112,14 @@ export interface Marca {
   imagenVistaPrevia: string | null
   /** Logo de los correos (URL absoluta). Null: se pinta el cuadrado con la inicial. */
   logoCorreo: string | null
-  /** Enlaces legales. Null = hueco: los textos los redacta y aprueba Julio. */
+  /**
+   * Enlaces legales, en dirección absoluta (también van en el pie de los
+   * correos). Null = hueco: los textos los redacta y aprueba Julio.
+   */
   avisoLegal: string | null
   privacidad: string | null
+  /** X37 · El titular del servicio. Null: la marca aún no tiene textos legales propios. */
+  titular: TitularMarca | null
   /** La pantalla de entrada (N18). */
   entrar: {
     titulo: string
@@ -127,6 +154,7 @@ export const MARCAS: Record<IdMarca, Marca> = {
     logoCorreo: 'https://app.folvy.app/email/folvy-isotipo-email.png',
     avisoLegal: null,
     privacidad: null,
+    titular: null,
     entrar: {
       titulo: 'Inicio de sesión',
       subtitulo: 'Introduce tu email y contraseña',
@@ -159,6 +187,7 @@ export const MARCAS: Record<IdMarca, Marca> = {
     logoCorreo: null,
     avisoLegal: null,
     privacidad: null,
+    titular: null,
     entrar: {
       titulo: 'Entra en tu contabilidad',
       subtitulo: 'Te ha invitado tu asesor o tu empresa. Entra con tu correo.',
@@ -221,8 +250,15 @@ export const MARCAS: Record<IdMarca, Marca> = {
     descripcion: 'Tu contabilidad al día, sin saber de cuentas.',
     imagenVistaPrevia: '/marcas/sumied/vista-previa.png',
     logoCorreo: 'https://app.sumied.com/marcas/sumied/logo-correo.png',
-    avisoLegal: null,
-    privacidad: null,
+    // X37 (02/12): las dos páginas públicas (build/paginasLegales.ts y vercel.json).
+    avisoLegal: 'https://app.sumied.com/condiciones',
+    privacidad: 'https://app.sumied.com/privacidad',
+    titular: {
+      razonSocial: 'Ondoor, S.L.',
+      nif: 'B05916960',
+      domicilio: 'C/ Florencio Llorente 29, Local 1, 28027 Madrid',
+      correo: 'ondoor.alcala@gmail.com',
+    },
     entrar: {
       titulo: 'Entra en Sumied',
       subtitulo: 'Te ha invitado tu asesor o tu empresa. Entra con tu correo.',
