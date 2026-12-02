@@ -24,7 +24,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { rutaAjustes, rutaAsiento, rutaCierres } from '@/config/navegacion'
+import { rutaAjustes, rutaAsiento, rutaCierres, rutaFacturasCuotas } from '@/config/navegacion'
 import { useLeer, useLeerConservando, useLibros } from '@/modules/conta/libros/contexto'
 import { fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
@@ -41,10 +41,12 @@ import { salePorLaConexion } from '@/modules/conta/erp10/ficheros'
 import { ConexionErp10Tarjeta } from '@/modules/conta/libros/ConexionErp10'
 import { YaEstaEnErp10 } from '@/modules/conta/libros/YaEstaEnErp10'
 import { AsientosGocardless } from '@/modules/conta/libros/AsientosGocardless'
+import { CobrosDelMes } from '@/modules/conta/libros/CobrosDelMes'
+import { aDelMesX36, lineaDelMes } from '@/modules/conta/erp10/x36'
 import { aFacturasFuera, notaFacturasFuera } from '@/modules/conta/erp10/qbo'
 import {
   apuntarLote, bajarPdf, carpetaDeLaSalida, leerAsientosPorSalir, leerCambiadas, leerComprobar, leerDiasTpvPorSalir, leerEmitidasPorSalir, leerLotes, leerPorSalir, leerRecibidasPorSalir, leerSalidaEmpresa,
-  enlacesDePdf, leerFacturasFuera, ponerAMano, ponerIgualado, volverASacar,
+  enlacesDePdf, leerDelMesX36, leerFacturasFuera, ponerAMano, ponerIgualado, volverASacar,
 } from '@/modules/conta/services/erp10Service'
 import { cuentaUrls, XML_EXPEDIDAS_CON_URL } from '@/modules/conta/erp10/urlDocumento'
 
@@ -140,6 +142,11 @@ export function SalidaErp10() {
   // X33 · «Las facturas las emite Cegid»: lo que no sale este mes por el ajuste (regla 7: se cuenta, no se esconde).
   const fuera = useLeer(encendida && mes ? () => leerFacturasFuera(L.companyId, mes) : null, `${L.companyId}:fuera:${mes}:${vuelta}:${L.vuelta}`)
   const notaFuera = fuera.datos ? notaFacturasFuera(aFacturasFuera(fuera.datos)) : null
+  // X36 · Lo de Sumied del mes (sus facturas y sus cobros): cuántos asientos, cuánto, y si cuadra con la relación de cobros y facturas.
+  const [vueltaX36, setVueltaX36] = useState(0)
+  const x36 = useLeer(encendida && mes ? () => leerDelMesX36(L.companyId, mes) : null, `${L.companyId}:x36:${mes}:${vuelta}:${vueltaX36}:${L.vuelta}`)
+  const delMes = x36.datos ? aDelMesX36(x36.datos) : null
+  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes)) : null
   const [confirmar, setConfirmar] = useState(false)
   // X31 · 2 · Al ir a mandar: si en la serie de ERP10 hay asientos del mes metidos a mano, se avisa antes.
   const intercalados = useLeer(confirmar && mes ? () => leerIntercalados(L.companyId, mes) : null, `${L.companyId}:inter:${mes}:${confirmar}`)
@@ -426,6 +433,13 @@ export function SalidaErp10() {
         </div>
       </div>
 
+      {paso === 1 && lineaX36 && mes && (
+        <div className={`cxe-aviso-linea${lineaX36.tono === 'bien' ? ' cxe-linea-bien' : ''}`} role="status" data-prueba="linea-del-mes">
+          {lineaX36.texto}
+          {lineaX36.resolver && <> <Link className="cx-enlace" to={rutaFacturasCuotas(L.companyId, mes.slice(0, 7))}>Resolverlos en «Facturas del mes»</Link></>}
+        </div>
+      )}
+      {paso === 1 && x36.error && <div className="cxe-aviso-linea" role="note">No se ha podido mirar si el mes cuadra con la relación de cobros y facturas: {x36.error}</div>}
       {paso === 1 && s && avisoSacar && (
         <div className="cxe-aviso-linea cxe-sacar-falta" role="note">
           {avisoSacar}
@@ -510,6 +524,7 @@ export function SalidaErp10() {
               <YaEstaEnErp10 dudas={dudas.datos ?? []} quien={L.quien} decidido={() => setVueltaEsc((v) => v + 1)} />
               {notaFuera && <div className="cxe-nota" data-prueba="facturas-fuera"><p><strong>{notaFuera.fuerte}</strong> {notaFuera.resto}</p></div>}
               {mes && <AsientosGocardless companyId={L.companyId} mes={mes} mesTexto={mesEnPalabras(mes)} quien={L.quien} vuelta={vuelta + L.vuelta} />}
+              {mes && delMes && <CobrosDelMes companyId={L.companyId} mes={mes} mesTexto={mesEnPalabras(mes)} quien={L.quien} datos={delMes} preparado={() => setVueltaX36((v) => v + 1)} />}
               {filasHoy.length > 0 && (
                 <div className="cxe-nota cxe-hoy">
                   <p><strong>Hoy en ERP10 · {filasHoy.length}</strong></p>

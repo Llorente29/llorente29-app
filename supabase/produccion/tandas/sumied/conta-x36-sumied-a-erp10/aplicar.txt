@@ -1,0 +1,20 @@
+# X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10, ahora que factura Sumied (29/11). Rama
+# conta/x36-sumied-a-erp10. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1955  Añade un ajuste (cuenta_tpv: columna que admite nulos), la tabla de los asientos de cobro que no son de
+#         GoCardless (conta_erp10_cobro_asiento; sin «pendientes de aplicar»: el cobro sin cliente se queda sin
+#         asiento y para el mes) y siete funciones (el plan, preparar, la 430
+#         del cliente, la relación de cobros y facturas, lo del mes, el cuadre y lo del mes para la pantalla). Cambia,
+#         con la misma firma y su respaldo, el freno de la salida (_conta_erp10_factura_frenada) y su recuento
+#         (conta_erp10_facturas_fuera_del_mes): lo de Sumied de un mes sale solo cuando el mes cuadra con la relación.
+#         No escribe en ninguna fila.
+#
+# Nada en el camino del pedido. Lo cuenta x36-sumied-a-erp10.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/x36-sumied-a-erp10.sql
+supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql
+# 2005  (30/11) Lo de noviembre con la relación de verdad (R23f a R23n): cada factura de Sumied con su PDF (si falta
+#       uno, no sale nada del mes), las simplificadas de la serie S contra la 430 de su factura, el suplido recibido
+#       (su asiento, nunca una factura), los pagos de facturas de antes y a cuenta (una línea por factura), cada serie
+#       con lo suyo y el cuadre al céntimo contra la relación. Añade cuatro funciones y cambia seis con la misma firma y
+#       su respaldo (el freno y su recuento, que existen en producción, y cuatro de la 1955). No escribe en ninguna fila.
+supabase/migrations/20261130T2005_x36_casos_de_noviembre.sql

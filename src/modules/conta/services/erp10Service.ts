@@ -275,3 +275,16 @@ export async function leerAsientosGc(companyId: string, mes: string): Promise<Re
 export async function prepararAsientosGc(companyId: string, mes: string, quien: string | null): Promise<Record<string, unknown>> {
   return rpc<Record<string, unknown>>('conta_gc_asientos_preparar', { p_company: companyId, p_mes: mes, p_quien_nombre: quien })
 }
+
+// ── X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10 ────────────────────────────────────────────────────
+// Funciones (regla 40, de la migración 20261129T1955): conta_x36_del_mes y conta_x36_cobros_preparar.
+
+/** Lo que sube del mes, si cuadra con la relación de cobros y facturas, y los cobros que no son de GoCardless. */
+export async function leerDelMesX36(companyId: string, mes: string): Promise<Record<string, unknown>> {
+  return rpc<Record<string, unknown>>('conta_x36_del_mes', { p_company: companyId, p_mes: mes })
+}
+
+/** Preparar (por revisar, sin subir) los cobros del mes por el banco y con tarjeta. Devuelve lo que ha hecho, en números. */
+export async function prepararCobrosX36(companyId: string, mes: string, quien: string | null): Promise<Record<string, unknown>> {
+  return rpc<Record<string, unknown>>('conta_x36_cobros_preparar', { p_company: companyId, p_mes: mes, p_quien_nombre: quien })
+}
