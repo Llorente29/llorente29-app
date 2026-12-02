@@ -1,0 +1,6 @@
+# A05 · la vuelta atrás, en orden inverso: la ficha de BUBBLEDETAIL como estaba y fuera la corrección (1340); las dos
+# funciones como estaban (1330); fuera las dos nuevas (1325).
+cuenta: scripts/conta/produccion/cuentas/a05-anny-remates.sql
+supabase/vuelta-atras/20261202T1340_a05_anny_remates_datos.down.sql
+supabase/vuelta-atras/20261202T1330_a05_cobros_de_antes.down.sql
+supabase/vuelta-atras/20261202T1325_a05_cobros_de_antes_funciones.down.sql

@@ -1,0 +1,18 @@
+# A05 · Remates de la autónoma (Julio, 02/12). Rama conta/a05-anny-remates (sobre la A03 y la A04).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo la 1325, la 1330 y la 1340: la 2210 (A03) va con su
+# propia tanda, y la 2250 (A04) ya está aplicada.
+#
+#   1325  AÑADE _conta_gc_cobros_de_antes y conta_gc_cobros_de_antes (lo cobrado antes que GoCardless paga en una remesa del
+#         mes y no tiene factura se factura en ese mes).
+#   1330  CAMBIA en caliente, con la misma firma y su respaldo:
+#         conta_qbo_relacion_del_mes (esos cobros entran en el mes) y conta_factura_correccion_guardar («en lugar del
+#         nombre»). No escribe en ninguna fila. En QBO no cambia nada hoy: ningún cobro así desde que factura con Sumied.
+#   1340  DATOS de la autónoma: la ficha de BUBBLEDETAIL (nombre y la dirección de Cegid) y «Renta anual 2025» en la línea
+#         del cobro de 60,50 € del 23/11. Con su respaldo. AUTORIZO con su nombre.
+#
+# Prueba de staging, con las dos vueltas atrás dentro: supabase/staging/sql/20261202_a05_cobros_de_antes_prueba.sql.
+# Nada en el camino del pedido. Lo cuenta a05-anny-remates.sql (regla 31): lo de QBO no se mueve. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a05-anny-remates.sql
+supabase/migrations/20261202T1325_a05_cobros_de_antes_funciones.sql
+supabase/migrations/20261202T1330_a05_cobros_de_antes.sql
+supabase/migrations/20261202T1340_a05_anny_remates_datos.sql
