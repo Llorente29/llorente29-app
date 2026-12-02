@@ -1,0 +1,93 @@
+// src/modules/conta/services/libroIngresosService.ts
+//
+// X39 · La salida a ERP10 de una empresa con el libro de ingresos (autónomo), contra la base:
+//   · cómo lleva ERP10 la contabilidad de la empresa (conta_erp10_libro_ingresos: modo, actividad, grupos,
+//     cambiado_en, cambiado_por_nombre; migración 20261202T1840) y cambiarlo (conta_erp10_salida_modo_poner);
+//   · las facturas de venta del mes (customer_invoice: id, entry_id, status, doc_type, corrects_id, fiscal_year,
+//     series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount,
+//     suplidos, total) con sus líneas (customer_invoice_line: invoice_id, position, concept, amount, tax_pct,
+//     tax_amount, withholding_rate_id) y el % de su retención (withholding_rate: id, rate). Nombres comprobados contra
+//     producción (information_schema, 02/12).
+
+import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { aModoSalida, PLAN_GENERAL, type FacturaLibro, type ModoErp10, type ModoSalida } from '@/modules/conta/erp10/libroIngresos'
+
+const noExiste = (e: { code?: string; message: string }) => e.code === '42P01' || e.code === '42703' || /does not exist|could not find/i.test(e.message)
+
+/** Cómo lleva ERP10 la contabilidad de la empresa. Sin fila (o en una base sin la 1840), el plan general. */
+export async function leerModoSalida(accountId: string, companyId: string): Promise<ModoSalida> {
+  const { data, error } = await tabla('conta_erp10_libro_ingresos').select('modo, actividad, grupos, cambiado_en, cambiado_por_nombre')
+    .eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
+  if (error) {
+    if (noExiste(error as { code?: string; message: string })) return PLAN_GENERAL
+    throw new Error(mensaje('No se ha podido leer cómo lleva ERP10 la contabilidad', error))
+  }
+  return aModoSalida(data as Record<string, unknown> | null)
+}
+
+/** Lo cambia (un administrador). Devuelve la frase de lo que ha quedado (regla 8). */
+export async function ponerModoSalida(companyId: string, o: { modo: ModoErp10; actividad: string | null; grupos: Record<string, string>; quien: string | null }): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_erp10_salida_modo_poner', {
+    p_company: companyId, p_modo: o.modo, p_actividad: o.actividad, p_grupos: o.grupos, p_quien_nombre: o.quien,
+  })
+  return String(r.texto)
+}
+
+/** Las series de facturas de venta de la empresa (invoice_series.code), en orden. */
+export async function leerSeriesDeFacturas(accountId: string, companyId: string): Promise<string[]> {
+  const { data, error } = await tabla('invoice_series').select('code').eq('account_id', accountId).eq('company_id', companyId)
+  if (error) return []
+  return [...new Set(((data ?? []) as { code: unknown }[]).map((x) => String(x.code ?? '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
+}
+
+const num = (v: unknown) => (v === null || v === undefined || v === '' ? 0 : Number(v))
+const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+
+/** Las facturas de venta emitidas del mes (no los borradores), con sus líneas, como las lee el libro de ingresos. */
+export async function leerFacturasLibro(accountId: string, companyId: string, mes: string): Promise<FacturaLibro[]> {
+  const desde = `${mes.slice(0, 7)}-01`
+  const [a, m] = desde.split('-').map(Number)
+  const hasta = m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, '0')}-01`
+  const { data, error } = await tabla('customer_invoice')
+    .select('id, entry_id, status, doc_type, corrects_id, fiscal_year, series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount, suplidos, total')
+    .eq('account_id', accountId).eq('company_id', companyId).neq('status', 'borrador')
+    .gte('issue_date', desde).lt('issue_date', hasta).order('issue_date').order('number')
+  if (error) throw new Error(mensaje('No se han podido leer las facturas del mes', error))
+  const facturas = (data ?? []) as Record<string, unknown>[]
+  if (!facturas.length) return []
+
+  const ids = facturas.map((f) => String(f.id))
+  const lineas: Record<string, unknown>[] = []
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data: ls, error: el } = await tabla('customer_invoice_line')
+      .select('invoice_id, position, concept, amount, tax_pct, tax_amount, withholding_rate_id')
+      .eq('account_id', accountId).in('invoice_id', ids.slice(i, i + 100)).order('position')
+    if (el) throw new Error(mensaje('No se han podido leer las líneas de las facturas', el))
+    lineas.push(...((ls ?? []) as Record<string, unknown>[]))
+  }
+  const tipos = [...new Set(lineas.map((l) => txt(l.withholding_rate_id)).filter((x): x is string => !!x))]
+  const pct = new Map<string, number>()
+  if (tipos.length) {
+    const { data: ws, error: ew } = await tabla('withholding_rate').select('id, rate').in('id', tipos)
+    if (ew) throw new Error(mensaje('No se ha podido leer el % de la retención', ew))
+    for (const w of (ws ?? []) as Record<string, unknown>[]) pct.set(String(w.id), num(w.rate))
+  }
+  const porFactura = new Map<string, Record<string, unknown>[]>()
+  for (const l of lineas) porFactura.set(String(l.invoice_id), [...(porFactura.get(String(l.invoice_id)) ?? []), l])
+
+  return facturas.map((f) => {
+    const c = (f.customer && typeof f.customer === 'object' ? f.customer : {}) as Record<string, unknown>
+    return {
+      id: String(f.id), entryId: txt(f.entry_id), estado: String(f.status ?? ''), tipo: String(f.doc_type ?? ''), rectifica: !!f.corrects_id,
+      ejercicio: f.fiscal_year == null ? null : Number(f.fiscal_year), serie: String(f.series_code ?? '').trim(),
+      numero: f.number == null ? null : Number(f.number), numeroTexto: txt(f.number_text), fecha: String(f.issue_date ?? ''),
+      nif: txt(c.nif), nombre: txt(c.nombre),
+      base: num(f.base), iva: num(f.tax), recargo: num(f.surcharge_amount), retencion: num(f.withholding_amount), suplidos: num(f.suplidos), total: num(f.total),
+      lineas: (porFactura.get(String(f.id)) ?? []).map((l) => {
+        const w = txt(l.withholding_rate_id)
+        return { concepto: String(l.concept ?? ''), base: num(l.amount), ivaPct: num(l.tax_pct), cuota: num(l.tax_amount), retencionPct: w ? (pct.get(w) ?? null) : null }
+      }),
+    }
+  })
+}
