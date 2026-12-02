@@ -7,8 +7,8 @@
 //      ingresos (autónomo)», con su frase. Al elegir el libro piden la actividad y el grupo; sin actividad, la base dice
 //      por qué no; con actividad 2 y grupo 01, guarda y lo confirma con la frase de la base y quién y cuándo.
 //   2. «Salida a ERP10» es la del libro de ingresos: la línea con la actividad y el grupo, «Descargar el libro de
-//      ingresos (Excel)» y, en el paso 2, un solo fichero y «La primera vez» con ConfiguracionLibroIngresos.XML. Sin
-//      subcuentas.xlsx ni asientos. El paso 3, «Comprueba con el libro de ingresos».
+//      ingresos (Excel)» y, en el paso 2, el Excel, los PDF aparte (un ZIP) y «La primera vez» con la tabla «campo →
+//      columna». Sin subcuentas.xlsx ni asientos. El paso 3, «Comprueba con el libro de ingresos».
 //   3. Vuelve a «Plan general»: la salida de siempre. (Y al acabar, pase lo que pase, la empresa queda en plan general.)
 
 import { test, expect, type Page } from '@playwright/test'
@@ -71,16 +71,18 @@ test('X39 · 1366 × 768: «Libro de ingresos (autónomo)» en Ajustes y su sali
     await expect(salida.locator('[data-prueba="modo-libro"]')).toContainText('Actividad 2 · grupo de ingresos 01', { timeout: 40_000 })
     await expect(salida.getByRole('button', { name: 'Descargar el libro de ingresos (Excel)' })).toBeVisible()
     await expect(salida.getByRole('table', { name: 'Qué sale, serie a serie' })).toBeVisible({ timeout: 40_000 })
+    // En staging puede haber una factura que no puede ir (p. ej., sin NIF): entonces el botón se apaga y lo dice arriba.
     await expect(salida).not.toContainText('subcuentas.xlsx')
     await page.screenshot({ path: `${DIR}/x39-salida-paso1-1366.png` })
     await salida.getByRole('button', { name: /Impórtalo en ERP10/ }).click()
-    await expect(salida.getByRole('table', { name: 'El fichero que se importa' })).toContainText('libro-de-ingresos.xlsx')
-    await expect(salida.locator('[data-prueba="primera-vez-libro"]')).toContainText('ConfiguracionLibroIngresos.XML')
-    await expect(salida.locator('[data-prueba="primera-vez-libro"]')).toContainText('«Actividad» en la D, «Grupo ingresos» en la E')
+    const ficheros = salida.getByRole('table', { name: 'El fichero que se importa' })
+    await expect(ficheros).toContainText('libro-de-ingresos.xlsx')
+    await expect(ficheros.getByRole('button', { name: /Bajar los PDF/ })).toBeVisible()
+    const campos = salida.getByRole('table', { name: 'Cada campo, en su columna' })
+    await expect(campos.locator('tbody tr')).toHaveCount(16)
+    await expect(campos.locator('tbody tr').nth(6)).toContainText('Grupo ingresos/gastos')
+    await expect(campos.locator('tbody tr').nth(6)).toContainText('G')
     await page.screenshot({ path: `${DIR}/x39-salida-paso2-1366.png` })
-    const bajada = page.waitForEvent('download')
-    await salida.getByRole('button', { name: 'ConfiguracionLibroIngresos.XML' }).click()
-    expect((await bajada).suggestedFilename()).toBe('ConfiguracionLibroIngresos.XML')
     await salida.getByRole('button', { name: /Comprueba con el libro de ingresos/ }).click()
     await expect(salida.getByRole('table', { name: 'Comprobar con el libro de ingresos de ERP10' })).toBeVisible()
     await page.screenshot({ path: `${DIR}/x39-salida-paso3-1366.png` })

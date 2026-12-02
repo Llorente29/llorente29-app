@@ -5,9 +5,10 @@
 //
 //   Paso 1 · «Mira lo que sale»: las facturas emitidas del mes, serie a serie (cuántas, de cuál a cuál, base, IVA,
 //   retención y total) y las que no pueden ir en el Excel, con su porqué (regla 7). El mes va entero o no va.
-//   Paso 2 · «Impórtalo en ERP10»: UN fichero, libro-de-ingresos.xlsx, con el botón de ERP10 donde se importa; «La
-//   primera vez», la configuración (ConfiguracionLibroIngresos.XML) y las columnas que se asignan a mano. Sin
-//   subcuentas.xlsx ni asientos.
+//   Paso 2 · «Impórtalo en ERP10»: UN fichero, libro-de-ingresos.xlsx, con el botón de ERP10 donde se importa, y los
+//   PDF aparte (esta importación no tiene campo para el PDF, lo midió Julio el 02/12): un ZIP con un PDF por factura,
+//   nombrado por su número (2026_1_574.pdf). «La primera vez», la tabla «campo → columna» para asignarla a mano en
+//   Configurar Excel (sin XML: sus códigos no están medidos). Sin subcuentas.xlsx ni asientos.
 //   Paso 3 · «Comprueba con el libro de ingresos de ERP10»: lo que tiene que salir en ERP10, serie a serie (cuántas
 //   facturas, la primera y la última, y el total). Sin sumas y saldos: esta empresa no tiene cuentas en ERP10.
 //
@@ -19,14 +20,14 @@ import { Link } from 'react-router-dom'
 import { rutaAjustes } from '@/config/navegacion'
 import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
 import { Hueso } from '@/modules/conta/ui/piezas'
-import { mesEnPalabras } from '@/modules/conta/erp10/salida'
+import { comprimirPdfs, mesEnPalabras } from '@/modules/conta/erp10/salida'
 import { libroErp10 } from '@/modules/conta/erp10/ficheros'
 import {
-  A_MANO, FICHERO_CONFIGURACION_LIBRO, FICHERO_LIBRO, filaLibro, fraseSerie, grupoDeLaSerie, importeTxt, libroDelMes, porQueNoSale,
-  XML_LIBRO_INGRESOS, type ModoSalida,
+  CAMPO_A_COLUMNA, FICHERO_LIBRO, FICHERO_PDFS, filaLibro, fraseSerie, grupoDeLaSerie, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale,
+  type ModoSalida,
 } from '@/modules/conta/erp10/libroIngresos'
 import { leerFacturasLibro } from '@/modules/conta/services/libroIngresosService'
-import { enlacesDePdf } from '@/modules/conta/services/erp10Service'
+import { bajarPdf } from '@/modules/conta/services/erp10Service'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }))
@@ -59,21 +60,10 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
     if (!libro || !mes || noSale) return
     setFallo(null); setHecho(null)
     try {
-      // El PDF de cada factura, por «Url documento» (AA), como en el plan general. Si no se puede, el Excel sale sin él.
-      setHaciendo('Preparando el enlace del PDF de cada factura…')
-      let urls = new Map<string, string>()
-      let sinEnlace = false
-      try {
-        urls = await enlacesDePdf(L.companyId, libro.leidas.flatMap((x) => (x.entryId ? [x.entryId] : [])))
-      } catch {
-        sinEnlace = true
-      }
       setHaciendo('Preparando el Excel…')
-      const filas = libro.leidas.map((x) => filaLibro(x, { actividad: modo.actividad, url: x.entryId ? urls.get(x.entryId) ?? null : null }))
+      const filas = libro.leidas.map((x) => filaLibro(x, { actividad: modo.actividad }))
       bajar(await libroErp10(filas), FICHERO_LIBRO, XLSX_TIPO)
-      const conPdf = libro.leidas.filter((x) => x.entryId && urls.get(x.entryId)).length
-      setHecho(`Descargado: ${facturasTxt(n)} de ${mesTxt} (${importeTxt(total)} €) en ${FICHERO_LIBRO}: ${libro.series.map((s) => `serie ${s.serie}, ${s.n}`).join('; ')}. `
-        + (sinEnlace ? 'Sin el enlace de los PDF: no se ha podido preparar; adjúntalos en ERP10.' : `${conPdf} con el enlace de su PDF.`))
+      setHecho(`Descargado: ${facturasTxt(n)} de ${mesTxt} (${importeTxt(total)} €) en ${FICHERO_LIBRO}: ${libro.series.map((s) => `serie ${s.serie}, ${s.n}`).join('; ')}. Ahora baja los PDF.`)
       setPaso(2)
     } catch (e) {
       setFallo(`No se ha descargado nada: ${e instanceof Error ? e.message : 'no ha contestado'}`)
@@ -82,10 +72,30 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
     }
   }
 
+  /** Los PDF de las facturas, en un ZIP, cada uno con el número de su factura (2026_1_574.pdf). */
+  async function bajarPdfs() {
+    if (!libro || noSale) return
+    setFallo(null); setHecho(null)
+    try {
+      const pdfs: { nombre: string; bytes: Uint8Array }[] = []
+      for (const [i, x] of libro.leidas.entries()) {
+        setHaciendo(`Preparando los PDF: ${i + 1} de ${libro.leidas.length}`)
+        pdfs.push({ nombre: nombrePdfLibro(x.numero), bytes: await bajarPdf(x.pdf!) })
+      }
+      const zips = comprimirPdfs(pdfs)
+      zips.forEach((z, i) => bajar(z.bytes, zips.length === 1 ? FICHERO_PDFS : FICHERO_PDFS.replace(/\.zip$/, `-${i + 1}.zip`), 'application/zip'))
+      setHecho(`Descargados ${pdfs.length} PDF (${nombrePdfLibro(libro.leidas[0].numero)}…) en ${zips.length === 1 ? 'un fichero comprimido' : `${zips.length} ficheros comprimidos`}.`)
+    } catch (e) {
+      setFallo(`No se han descargado los PDF: ${e instanceof Error ? e.message : 'no ha contestado'}`)
+    } finally {
+      setHaciendo(null)
+    }
+  }
+
   const pasoBoton = (k: 1 | 2 | 3, etq: string, puede: boolean) => (
     <li className={`cxe-paso${paso > k ? ' cxe-paso-hecho' : ''}`} aria-current={paso === k ? 'step' : undefined}>
       {puede && paso !== k
-        ? <button type="button" className="cxe-paso-boton" onClick={() => setPaso(k)}><span className="cxe-paso-num">{k}</span><span className="cxe-paso-etq">{etq}</span></button>
+        ? <button type="button" className="cxe-paso-boton" aria-label={etq} title={etq} onClick={() => setPaso(k)}><span className="cxe-paso-num">{k}</span><span className="cxe-paso-etq">{etq}</span></button>
         : <><span className="cxe-paso-num">{k}</span><span className="cxe-paso-etq">{etq}</span></>}
     </li>
   )
@@ -163,7 +173,8 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
           <aside className="cxe-der" aria-labelledby="cxe-que-sale">
             <h2 className="cxe-der-titulo" id="cxe-que-sale">Qué lleva cada factura</h2>
             <div className="cxe-der-cuerpo">
-              <div className="cxe-nota"><p>La fecha, el número, la actividad y el grupo de ingresos, el NIF y el nombre del cliente, el IVA (hasta 4 tipos), la retención de profesionales si la lleva, el total, sus líneas como descripción y el enlace de su PDF.</p></div>
+              <div className="cxe-nota"><p>La fecha, el número, la actividad, el NIF y el nombre del cliente, el grupo de ingresos, el IVA, la retención de profesionales si la lleva, el total y sus líneas como descripción.</p></div>
+              <div className="cxe-nota"><p><strong>Los PDF van aparte.</strong> ERP10 no los lee del Excel: en el paso 2 se bajan en un ZIP, uno por factura, con su número (2026_1_574.pdf).</p></div>
               <div className="cxe-nota"><p><strong>No sale nada de cuentas.</strong> Ni subcuentas, ni asientos, ni cobros: el libro de ingresos no los lleva.</p></div>
             </div>
           </aside>
@@ -182,9 +193,14 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
                     <td>Facturas, eligiendo «Facturas emitidas»</td>
                     <td>{facturasTxt(n)} de {mesTxt}, todas las series: {libro.series.map((s) => `serie ${s.serie}, ${s.n}`).join('; ')}</td>
                   </tr>
+                  <tr>
+                    <td><button type="button" className="cxe-enlace" disabled={!!noSale || !!haciendo} onClick={() => { void bajarPdfs() }}><strong>Bajar los PDF ({FICHERO_PDFS})</strong></button></td>
+                    <td>Se adjuntan en ERP10, cada uno a su factura</td>
+                    <td>{n} PDF, uno por factura, con su número: {libro.leidas[0] ? nombrePdfLibro(libro.leidas[0].numero) : '2026_1_574.pdf'}…</td>
+                  </tr>
                 </tbody>
               </table>
-              <div className="cxe-pie"><strong>Uno solo.</strong><span className="cxe-pie-gris">Sin subcuentas ni asientos. {hecho ? '' : 'Si todavía no lo has bajado, vuelve al paso 1.'}</span></div>
+              <div className="cxe-pie"><strong>Un Excel y sus PDF.</strong><span className="cxe-pie-gris">Sin subcuentas ni asientos. {hecho ? '' : 'Si todavía no has bajado el Excel, vuelve al paso 1.'}</span></div>
             </div>
           </div>
           <aside className="cxe-der" aria-labelledby="cxe-donde">
@@ -198,11 +214,11 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
                 <button type="button" className="cxe-enlace" aria-expanded={primeraVez} onClick={() => setPrimeraVez((v) => !v)}><strong>La primera vez</strong></button>
                 {primeraVez && (
                   <div style={{ marginTop: 8 }} data-prueba="primera-vez-libro">
-                    <p>Antes de importar, carga cómo lee ERP10 el Excel:</p>
-                    <ol style={{ margin: '6px 0', paddingLeft: 18 }}>
-                      <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_LIBRO_INGRESOS.replace(/\n/g, '\r\n')), FICHERO_CONFIGURACION_LIBRO, 'application/xml')}>{FICHERO_CONFIGURACION_LIBRO}</button>: en Facturas › Configurar Excel › Configuración, con «Facturas emitidas».</li>
-                      <li>Después, en esa misma pantalla, pon a mano: {A_MANO.map((x) => `«${x.que}» en la ${x.letra}`).join(', ')}. «Cliente/proveedor» y «Url documento», solo si salen en la lista.</li>
-                    </ol>
+                    <p>En Facturas › Configurar Excel, con «Facturas emitidas», pon cada campo en su columna y guárdalo:</p>
+                    <table className="cxe-tabla" aria-label="Cada campo, en su columna" style={{ marginTop: 6 }}>
+                      <thead><tr><th>Campo de ERP10</th><th>Columna</th></tr></thead>
+                      <tbody>{CAMPO_A_COLUMNA.map((c) => <tr key={c.letra}><td>{c.campo}</td><td><strong>{c.letra}</strong></td></tr>)}</tbody>
+                    </table>
                   </div>
                 )}
               </div>

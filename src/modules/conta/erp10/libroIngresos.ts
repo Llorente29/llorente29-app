@@ -8,22 +8,17 @@
 // pueden poner en una columna. No hay campo «Serie»: la serie va dentro del Nº factura.
 //
 // UN SOLO EXCEL para todas las series (no uno por serie): la serie ya va en el Nº factura («2026/1/574», «2026/3/17»),
-// ERP10 no tiene dónde leer otra cosa, y así se importa una vez y se comprueba una vez. La serie se repite en la AB solo
-// para leerla (sin campo en la configuración: ERP10 no lee una columna que no está en ella).
+// ERP10 no tiene dónde leer otra cosa, y así se importa una vez y se comprueba una vez.
 //
 // Los importes salen de la factura de venta de Sumied (customer_invoice) y de sus líneas, en céntimos, y se comprueban:
 // las líneas suman la base y el IVA de la factura, y el total es base + IVA − retención. Una factura que no cuadra o que
-// el Excel no puede llevar (rectificativa, recargo de equivalencia, suplidos, más de 4 tipos de IVA, sin NIF) no sale y
+// el Excel no puede llevar (rectificativa, recargo de equivalencia, suplidos, más de un tipo de IVA, sin NIF) no sale y
 // se dice por qué; mientras haya una así, no se baja nada del mes (va entero o no va, como en el X36c).
 //
-// Las columnas (1 = A). Los códigos de campo son los de la configuración de expedidas que exportó ERP10 el 17/11
-// (erp10Configuracion.ts) y los de Diez (diezExcel.ts, CAMPOS). Los que NO están medidos —Actividad, Grupo de ingresos,
-// Cliente/proveedor, Descripción factura y si esta importación tiene «Url documento»— no van en la configuración: su
-// columna está en el Excel y se asigna a mano en Configurar Excel (lo dice «La primera vez»).
+// Las columnas, en el orden que midió Julio (abajo). Sin XML: los códigos de esa configuración no están medidos. El PDF no
+// tiene campo en esta importación: se adjunta aparte, en un ZIP con un PDF por factura nombrado por su número.
 //
 // Puro: sin red ni base.
-
-import { XML_EXPEDIDAS_ERP10 } from '@/modules/conta/erp10/configuracion'
 
 export type ModoErp10 = 'plan_general' | 'libro_ingresos'
 
@@ -57,29 +52,30 @@ export function aModoSalida(x: Record<string, unknown> | null | undefined): Modo
 export const grupoDeLaSerie = (m: Pick<ModoSalida, 'grupos'>, serie: string): string | null => m.grupos[serie] ?? m.grupos['*'] ?? null
 
 // ── Las columnas ─────────────────────────────────────────────────────────────────────────────────────────────────
+//
+// El orden que midió Julio el 02/12 en Configurar Excel de la importación de facturas del libro de ingresos (la de la
+// empresa del autónomo; su configuración es otra, «Configuracion_Excel_EST», y NO tiene campo para el PDF). Los códigos
+// de los campos de esa configuración no están medidos: no se escribe ningún XML. Julio asigna las columnas a mano con la
+// tabla «campo → columna» de la pantalla; cuando mande el XML relleno, se pone aquí.
 
-/** Cada columna del Excel (1 = A): qué lleva y su campo en la configuración de ERP10 (null: sin medir, se asigna a mano). */
-export const COLUMNAS_LIBRO: readonly { col: number; que: string; campo: string | null }[] = [
-  { col: 1, que: 'Fecha introducción', campo: '001' },
-  { col: 2, que: 'Fecha factura', campo: '002' },
-  { col: 3, que: 'Nº factura', campo: '006' },
-  { col: 4, que: 'Actividad', campo: null },
-  { col: 5, que: 'Grupo ingresos', campo: null },
-  { col: 6, que: 'N.I.F.', campo: '003' },
-  { col: 7, que: 'Nombre', campo: '005' },
-  { col: 8, que: 'Cliente/proveedor', campo: null },
-  { col: 9, que: 'Base I.V.A. 1', campo: '010' }, { col: 10, que: '% I.V.A. 1', campo: '011' }, { col: 11, que: 'Cuota I.V.A. 1', campo: '012' },
-  { col: 12, que: 'Base I.V.A. 2', campo: '013' }, { col: 13, que: '% I.V.A. 2', campo: '014' }, { col: 14, que: 'Cuota I.V.A. 2', campo: '015' },
-  { col: 15, que: 'Base I.V.A. 3', campo: '016' }, { col: 16, que: '% I.V.A. 3', campo: '017' }, { col: 17, que: 'Cuota I.V.A. 3', campo: '018' },
-  { col: 18, que: 'Base I.V.A. 4', campo: '019' }, { col: 19, que: '% I.V.A. 4', campo: '020' }, { col: 20, que: 'Cuota I.V.A. 4', campo: '021' },
-  { col: 21, que: 'Tipo retención', campo: '034' },
-  { col: 22, que: 'Base retención', campo: '035' },
-  { col: 23, que: '% retención', campo: '036' },
-  { col: 24, que: 'Cuota retención', campo: '037' },
-  { col: 25, que: 'Total factura', campo: '045' },
-  { col: 26, que: 'Descripción factura', campo: null },
-  { col: 27, que: 'Url documento', campo: null },
-  { col: 28, que: 'Serie (solo para leer)', campo: null },
+/** Cada columna del Excel (1 = A), con el nombre del campo tal como sale en Configurar Excel. */
+export const COLUMNAS_LIBRO: readonly { col: number; campo: string; grupo: string }[] = [
+  { col: 1, campo: 'Fecha introducción', grupo: 'Datos factura' },
+  { col: 2, campo: 'Fecha factura', grupo: 'Datos factura' },
+  { col: 3, campo: 'Nº factura', grupo: 'Datos factura' },
+  { col: 4, campo: 'Actividad', grupo: 'Datos factura' },
+  { col: 5, campo: 'N.I.F.', grupo: 'Datos factura' },
+  { col: 6, campo: 'Nombre', grupo: 'Datos factura' },
+  { col: 7, campo: 'Grupo ingresos/gastos', grupo: 'Datos factura' },
+  { col: 8, campo: 'Base (I.V.A. 1)', grupo: 'Datos I.V.A.' },
+  { col: 9, campo: '% (I.V.A. 1)', grupo: 'Datos I.V.A.' },
+  { col: 10, campo: 'Cuota (I.V.A. 1)', grupo: 'Datos I.V.A.' },
+  { col: 11, campo: 'Tipo retención', grupo: 'Datos retención' },
+  { col: 12, campo: 'Base (retención)', grupo: 'Datos retención' },
+  { col: 13, campo: '% (retención)', grupo: 'Datos retención' },
+  { col: 14, campo: 'Cuota (retención)', grupo: 'Datos retención' },
+  { col: 15, campo: 'Total factura', grupo: 'Datos factura' },
+  { col: 16, campo: 'Descripción factura', grupo: 'Otros datos de la factura' },
 ]
 export const ANCHO_LIBRO = COLUMNAS_LIBRO.length
 
@@ -90,23 +86,14 @@ export function letra(col: number): string {
   return s
 }
 
-/** Las columnas que se asignan a mano en Configurar Excel (sin campo medido), en palabras. */
-export const A_MANO = COLUMNAS_LIBRO.filter((c) => c.campo === null && c.col !== 28).map((c) => ({ que: c.que, letra: letra(c.col) }))
-
-/**
- * La configuración que se carga en ERP10 (Configurar Excel › Configuración, «Facturas emitidas»): la de expedidas de
- * ERP10 (la misma raíz, Configuracion_Excel_Expedidas, y su Configuracion2 con la retención PRO del X36c), con SOLO los
- * campos medidos, cada uno en su columna del libro de ingresos. Sin subcuentas (ni la del cliente, ni ingresos, ni la
- * de la retención): el libro de ingresos no las tiene. SIN PROBAR EN ERP10: se prueba en la empresa de pruebas.
- */
-export const XML_LIBRO_INGRESOS = (() => {
-  const campos = COLUMNAS_LIBRO.filter((c) => c.campo).map((c) => `    <Campo${c.campo}>${c.col}</Campo${c.campo}>`).join('\n')
-  const conf2 = XML_EXPEDIDAS_ERP10.match(/ {2}<Configuracion2>[\s\S]*<\/Configuracion2>\n/)?.[0] ?? ''
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Configuracion_Excel_Expedidas xmlns="Configuracion_Excel_Expedidas">\n  <Configuracion>\n${campos}\n  </Configuracion>\n${conf2}</Configuracion_Excel_Expedidas>\n`
-})()
+/** La tabla «campo → columna» para asignarla a mano en Configurar Excel. */
+export const CAMPO_A_COLUMNA = COLUMNAS_LIBRO.map((c) => ({ campo: c.campo, grupo: c.grupo, letra: letra(c.col) }))
 
 export const FICHERO_LIBRO = 'libro-de-ingresos.xlsx'
-export const FICHERO_CONFIGURACION_LIBRO = 'ConfiguracionLibroIngresos.XML'
+export const FICHERO_PDFS = 'pdf-libro-de-ingresos.zip'
+
+/** El nombre del PDF de una factura en el ZIP: su número con «_» («2026/1/574» → «2026_1_574.pdf»). */
+export const nombrePdfLibro = (numero: string) => `${numero.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`
 
 // ── Las facturas ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -132,6 +119,8 @@ export type FacturaLibro = {
   retencion: number
   suplidos: number
   total: number
+  /** La ruta del PDF de la factura en el almacén (conta-documentos); null si no lo tiene. */
+  pdf: string | null
   lineas: LineaLibro[]
 }
 
@@ -142,6 +131,7 @@ export type LeidaLibro = {
   retencion: { base: number; pct: number; cuota: number } | null
   base: number; cuotas: number; total: number
   descripcion: string
+  pdf: string | null
 }
 export type NoSaleLibro = { id: string; numero: string; porque: string }
 
@@ -177,6 +167,7 @@ export function leerFacturaLibro(f: FacturaLibro, m: Pick<ModoSalida, 'grupos'>)
   const nif = (f.nif ?? '').trim()
   if (!nif) return no('Al cliente le falta el NIF en la factura. Ponlo en su ficha o métela a mano en ERP10.')
   if (!f.lineas.length) return no('No tiene líneas.')
+  if (!f.pdf) return no('No tiene su PDF en Sumied, y el PDF se adjunta en ERP10. Genéralo en la factura.')
 
   const iva = new Map<number, { base: number; cuota: number }>()
   let retBase = 0
@@ -188,7 +179,7 @@ export function leerFacturaLibro(f: FacturaLibro, m: Pick<ModoSalida, 'grupos'>)
     if (l.retencionPct != null) { retBase += cent(l.base); pcts.add(Number(l.retencionPct)) }
   }
   if (iva.has(0)) return no('Lleva una línea sin IVA (exenta o no sujeta), y el Excel no dice por qué. Métela a mano en ERP10.')
-  if (iva.size > 4) return no(`Lleva ${iva.size} tipos de IVA y el Excel admite 4. Métela a mano en ERP10.`)
+  if (iva.size > 1) return no(`Lleva ${iva.size} tipos de IVA y el Excel lleva uno. Métela a mano en ERP10.`)
   const ivas = [...iva].sort(([a], [b]) => b - a).map(([pct, x]) => ({ pct, base: x.base, cuota: x.cuota }))
   const base = ivas.reduce((t, x) => t + x.base, 0)
   const cuotas = ivas.reduce((t, x) => t + x.cuota, 0)
@@ -211,21 +202,21 @@ export function leerFacturaLibro(f: FacturaLibro, m: Pick<ModoSalida, 'grupos'>)
   if (cent(f.total) <= 0) return no('El total de la factura no es positivo.')
   return {
     id: f.id, entryId: f.entryId, serie: f.serie, numero, fecha: f.fecha, nif, nombre: (f.nombre ?? '').trim(), grupo: grupoDeLaSerie(m, f.serie),
-    iva: ivas, retencion, base, cuotas, total: cent(f.total), descripcion: descripcion(f.lineas),
+    iva: ivas, retencion, base, cuotas, total: cent(f.total), descripcion: descripcion(f.lineas), pdf: f.pdf,
   }
 }
 
-/** La fila del Excel de una factura leída: cada dato en su columna (COLUMNAS_LIBRO). */
-export function filaLibro(x: LeidaLibro, o: { actividad: string | null; url?: string | null }): (string | number)[] {
+/** La fila del Excel de una factura leída: cada dato en su columna (COLUMNAS_LIBRO, A a P). */
+export function filaLibro(x: LeidaLibro, o: { actividad: string | null }): (string | number)[] {
   const f: (string | number)[] = Array(ANCHO_LIBRO).fill('')
   const poner = (col: number, v: string | number | null | undefined) => { f[col - 1] = v ?? '' }
   const dia = `${x.fecha}T12:00:00.000Z`
   poner(1, dia); poner(2, dia); poner(3, x.numero)
-  poner(4, o.actividad ? Number(o.actividad) : ''); poner(5, x.grupo ?? '')
-  poner(6, x.nif); poner(7, x.nombre)
-  x.iva.forEach((i, k) => { poner(9 + k * 3, eur(i.base)); poner(10 + k * 3, i.pct); poner(11 + k * 3, eur(i.cuota)) })
-  if (x.retencion) { poner(21, 'PRO'); poner(22, eur(x.retencion.base)); poner(23, x.retencion.pct); poner(24, eur(x.retencion.cuota)) }
-  poner(25, eur(x.total)); poner(26, x.descripcion); poner(27, o.url ?? ''); poner(28, x.serie)
+  poner(4, o.actividad ? Number(o.actividad) : ''); poner(5, x.nif); poner(6, x.nombre); poner(7, x.grupo ?? '')
+  const i = x.iva[0]
+  if (i) { poner(8, eur(i.base)); poner(9, i.pct); poner(10, eur(i.cuota)) }
+  if (x.retencion) { poner(11, 'PRO'); poner(12, eur(x.retencion.base)); poner(13, x.retencion.pct); poner(14, eur(x.retencion.cuota)) }
+  poner(15, eur(x.total)); poner(16, x.descripcion)
   return f
 }
 

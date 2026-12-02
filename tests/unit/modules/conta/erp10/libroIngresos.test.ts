@@ -7,10 +7,9 @@
 
 import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
-import { columnas } from '../../../../../supabase/functions/_shared/diezExcel.ts'
 import {
-  A_MANO, aModoSalida, COLUMNAS_LIBRO, descripcion, filaLibro, fraseSerie, grupoDeLaSerie, hojaComprobacion, importeTxt, leerFacturaLibro,
-  letra, libroDelMes, numeroLibro, porQueNoSale, XML_LIBRO_INGRESOS, type FacturaLibro, type LeidaLibro,
+  aModoSalida, CAMPO_A_COLUMNA, COLUMNAS_LIBRO, descripcion, filaLibro, fraseSerie, grupoDeLaSerie, hojaComprobacion, importeTxt, leerFacturaLibro,
+  letra, libroDelMes, nombrePdfLibro, numeroLibro, porQueNoSale, type FacturaLibro, type LeidaLibro,
 } from '@/modules/conta/erp10/libroIngresos'
 import { libroErp10 } from '@/modules/conta/erp10/ficheros'
 
@@ -29,7 +28,7 @@ function factura(o: Partial<FacturaLibro> & { lineas?: FacturaLibro['lineas'] } 
   return {
     id: `f${k}`, entryId: `e${k}`, estado: 'emitida', tipo: 'factura', rectifica: false, ejercicio: 2026, serie: '1', numero: 500 + k,
     numeroTexto: `2026/1/${500 + k}`, fecha: '2026-11-30', nif: 'B00000000', nombre: 'Cliente Inventado, S.L.',
-    base, iva, recargo: 0, retencion: ret, suplidos: 0, total: Math.round((base + iva - ret) * 100) / 100, lineas, ...o,
+    base, iva, recargo: 0, retencion: ret, suplidos: 0, total: Math.round((base + iva - ret) * 100) / 100, pdf: `pdf/f${k}.pdf`, lineas, ...o,
   }
 }
 const leida = (f: FacturaLibro) => leerFacturaLibro(f, MODO) as LeidaLibro
@@ -54,34 +53,25 @@ describe('X39 · cada factura', () => {
     expect(x.retencion).toEqual({ base: 10000, pct: 15, cuota: 1500 })
     expect(x.total).toBe(11000 + 2310 - 1500)
     expect(x.descripcion).toBe('Asesoría inventada · Recargo inventado')
-    const f = filaLibro(x, { actividad: '2', url: 'https://x.example/functions/v1/conta-pdf/abc' })
-    expect(f).toHaveLength(COLUMNAS_LIBRO.length)
-    expect(f[0]).toBe('2026-11-30T12:00:00.000Z')
-    expect(f[1]).toBe('2026-11-30T12:00:00.000Z')
-    expect(f[2]).toBe(x.numero)
-    expect(f[3]).toBe(2)
-    expect(f[4]).toBe('01')
-    expect(f.slice(5, 7)).toEqual(['B00000000', 'Cliente Inventado, S.L.'])
-    expect(f[7]).toBe('')
-    expect(f.slice(8, 11)).toEqual([110, 21, 23.1])
-    expect(f.slice(11, 20)).toEqual(Array(9).fill(''))
-    expect(f.slice(20, 25)).toEqual(['PRO', 100, 15, 15, 118.1])
-    expect(f[26]).toBe('https://x.example/functions/v1/conta-pdf/abc')
-    expect(f[27]).toBe('1')
+    const f = filaLibro(x, { actividad: '2' })
+    // A Fecha introducción, B Fecha factura, C Nº, D Actividad, E NIF, F Nombre, G Grupo, H-J IVA 1, K-N retención, O Total, P Descripción.
+    expect(f).toEqual([
+      '2026-11-30T12:00:00.000Z', '2026-11-30T12:00:00.000Z', x.numero, 2, 'B00000000', 'Cliente Inventado, S.L.', '01',
+      110, 21, 23.1, 'PRO', 100, 15, 15, 118.1, 'Asesoría inventada · Recargo inventado',
+    ])
+    expect(COLUMNAS_LIBRO).toHaveLength(16)
   })
   it('sin retención: las columnas de la retención vacías', () => {
     const x = leida(factura({ serie: '3', numeroTexto: '2026/3/17', lineas: [{ concepto: 'Contasimple', base: 30, ivaPct: 21, cuota: 6.3, retencionPct: null }] }))
     expect(x.retencion).toBeNull()
     expect(x.grupo).toBe('02')
     const f = filaLibro(x, { actividad: '2' })
-    expect(f.slice(20, 25)).toEqual(['', '', '', '', 36.3])
+    expect(f.slice(10, 15)).toEqual(['', '', '', '', 36.3])
+    expect(f[6]).toBe('02')
   })
-  it('dos tipos de IVA, del mayor al menor', () => {
-    const x = leida(factura({ lineas: [
-      { concepto: 'a', base: 10, ivaPct: 10, cuota: 1, retencionPct: null },
-      { concepto: 'b', base: 20, ivaPct: 21, cuota: 4.2, retencionPct: null },
-    ] }))
-    expect(x.iva.map((i) => i.pct)).toEqual([21, 10])
+  it('el PDF, aparte, con el número de la factura', () => {
+    expect(nombrePdfLibro('2026/1/574')).toBe('2026_1_574.pdf')
+    expect(leida(factura()).pdf).toMatch(/^pdf\//)
   })
   it('el número, «AAAA/serie/número»', () => {
     expect(numeroLibro({ ejercicio: 2026, serie: '1', numero: 574, numeroTexto: '2026/1/574' })).toBe('2026/1/574')
@@ -100,7 +90,8 @@ describe('X39 · cada factura', () => {
     expect(porque(factura({ base: 1 }))).toMatch(/de base/)
     expect(porque(factura({ retencion: 9 }))).toMatch(/no es el 15 %/)
     expect(porque(factura({ lineas: [{ concepto: 'x', base: 10, ivaPct: 0, cuota: 0, retencionPct: null }] }))).toMatch(/sin IVA/)
-    expect(porque(factura({ lineas: [5, 10, 21, 4, 2].map((p) => ({ concepto: 'x', base: 10, ivaPct: p, cuota: p / 10, retencionPct: null })) }))).toMatch(/5 tipos de IVA/)
+    expect(porque(factura({ lineas: [10, 21].map((p) => ({ concepto: 'x', base: 10, ivaPct: p, cuota: p / 10, retencionPct: null })) }))).toMatch(/2 tipos de IVA y el Excel lleva uno/)
+    expect(porque(factura({ pdf: null }))).toMatch(/No tiene su PDF/)
   })
 })
 
@@ -145,26 +136,12 @@ describe('X39 · el mes', () => {
   })
 })
 
-describe('X39 · la configuración para ERP10', () => {
-  const col = columnas(XML_LIBRO_INGRESOS)
-  it('cada campo medido en su columna; sin subcuentas', () => {
-    expect(col).toEqual({
-      '001': 1, '002': 2, '006': 3, '003': 6, '005': 7,
-      '010': 9, '011': 10, '012': 11, '013': 12, '014': 13, '015': 14, '016': 15, '017': 16, '018': 17, '019': 18, '020': 19, '021': 20,
-      '034': 21, '035': 22, '036': 23, '037': 24, '045': 25,
-    })
-    for (const sub of ['004', '038', '041', '043', '057']) expect(col[sub]).toBeUndefined()
-  })
-  it('la retención PRO en Configuracion2, como la del X36c', () => {
-    expect(XML_LIBRO_INGRESOS).toMatch(/^<\?xml version="1.0" encoding="UTF-8" standalone="yes"\?>\n<Configuracion_Excel_Expedidas xmlns="Configuracion_Excel_Expedidas">/)
-    expect(XML_LIBRO_INGRESOS).toContain('<Valor01>PRO</Valor01>')
-    expect(XML_LIBRO_INGRESOS).toContain('<Situacion03>PRO</Situacion03>')
-    expect(XML_LIBRO_INGRESOS.trim().endsWith('</Configuracion_Excel_Expedidas>')).toBe(true)
-  })
-  it('las que se ponen a mano, con su letra', () => {
-    expect(A_MANO).toEqual([
-      { que: 'Actividad', letra: 'D' }, { que: 'Grupo ingresos', letra: 'E' }, { que: 'Cliente/proveedor', letra: 'H' },
-      { que: 'Descripción factura', letra: 'Z' }, { que: 'Url documento', letra: 'AA' },
+describe('X39 · campo → columna (sin XML: lo asigna Julio a mano)', () => {
+  it('el orden medido por Julio, A a P', () => {
+    expect(CAMPO_A_COLUMNA.map((c) => `${c.letra} ${c.campo}`)).toEqual([
+      'A Fecha introducción', 'B Fecha factura', 'C Nº factura', 'D Actividad', 'E N.I.F.', 'F Nombre', 'G Grupo ingresos/gastos',
+      'H Base (I.V.A. 1)', 'I % (I.V.A. 1)', 'J Cuota (I.V.A. 1)', 'K Tipo retención', 'L Base (retención)', 'M % (retención)',
+      'N Cuota (retención)', 'O Total factura', 'P Descripción factura',
     ])
     expect(letra(28)).toBe('AB')
   })

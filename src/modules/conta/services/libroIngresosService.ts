@@ -5,7 +5,7 @@
 //     cambiado_en, cambiado_por_nombre; migración 20261202T1840) y cambiarlo (conta_erp10_salida_modo_poner);
 //   · las facturas de venta del mes (customer_invoice: id, entry_id, status, doc_type, corrects_id, fiscal_year,
 //     series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount,
-//     suplidos, total) con sus líneas (customer_invoice_line: invoice_id, position, concept, amount, tax_pct,
+//     suplidos, total, pdf_path) con sus líneas (customer_invoice_line: invoice_id, position, concept, amount, tax_pct,
 //     tax_amount, withholding_rate_id) y el % de su retención (withholding_rate: id, rate). Nombres comprobados contra
 //     producción (information_schema, 02/12).
 
@@ -50,7 +50,7 @@ export async function leerFacturasLibro(accountId: string, companyId: string, me
   const [a, m] = desde.split('-').map(Number)
   const hasta = m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, '0')}-01`
   const { data, error } = await tabla('customer_invoice')
-    .select('id, entry_id, status, doc_type, corrects_id, fiscal_year, series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount, suplidos, total')
+    .select('id, entry_id, status, doc_type, corrects_id, fiscal_year, series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount, suplidos, total, pdf_path')
     .eq('account_id', accountId).eq('company_id', companyId).neq('status', 'borrador')
     .gte('issue_date', desde).lt('issue_date', hasta).order('issue_date').order('number')
   if (error) throw new Error(mensaje('No se han podido leer las facturas del mes', error))
@@ -83,7 +83,7 @@ export async function leerFacturasLibro(accountId: string, companyId: string, me
       ejercicio: f.fiscal_year == null ? null : Number(f.fiscal_year), serie: String(f.series_code ?? '').trim(),
       numero: f.number == null ? null : Number(f.number), numeroTexto: txt(f.number_text), fecha: String(f.issue_date ?? ''),
       nif: txt(c.nif), nombre: txt(c.nombre),
-      base: num(f.base), iva: num(f.tax), recargo: num(f.surcharge_amount), retencion: num(f.withholding_amount), suplidos: num(f.suplidos), total: num(f.total),
+      base: num(f.base), iva: num(f.tax), recargo: num(f.surcharge_amount), retencion: num(f.withholding_amount), suplidos: num(f.suplidos), total: num(f.total), pdf: txt(f.pdf_path),
       lineas: (porFactura.get(String(f.id)) ?? []).map((l) => {
         const w = txt(l.withholding_rate_id)
         return { concepto: String(l.concept ?? ''), base: num(l.amount), ivaPct: num(l.tax_pct), cuota: num(l.tax_amount), retencionPct: w ? (pct.get(w) ?? null) : null }
