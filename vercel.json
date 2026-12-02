@@ -11,6 +11,16 @@
       "destination": "/google-vuelta.html"
     },
     {
+      "source": "/privacidad",
+      "has": [{ "type": "host", "value": "app.sumied.com" }],
+      "destination": "/legal/sumied/privacidad.html"
+    },
+    {
+      "source": "/condiciones",
+      "has": [{ "type": "host", "value": "app.sumied.com" }],
+      "destination": "/legal/sumied/condiciones.html"
+    },
+    {
       "source": "/E/:token",
       "has": [{ "type": "host", "value": "(?<marca>.*)" }],
       "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/label-scan?t=:token&h=:marca"
