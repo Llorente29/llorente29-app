@@ -396,18 +396,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # W12c (02/12): sin «status=success» en la URL; GitHub dejó de listar los runs nuevos con ese filtro.
+          # W12c/d (02/12): SIN NINGÚN FILTRO en la URL (status, branch, event); con cualquiera, GitHub dejó de listar los runs nuevos.
           # Se filtra aquí (completed + success).
           # W12b: el ensayo que vale es uno lanzado DESDE MAIN (head_branch main)
           # con el mismo nombre que este run, cambiando «real» por «ensayo»: la
           # misma rama y el mismo commit. Uno lanzado desde una rama no cuenta.
           propio=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq .display_title)
           buscado="ensayo · ${propio#real · }"
-          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aplicar-produccion-conta.yml/runs?branch=main&event=workflow_dispatch&per_page=100" > /tmp/ensayos.json
-          n=$(jq --arg t "$buscado" '[.workflow_runs[] | select(.head_branch == "main" and .display_title == $t and .status == "completed" and .conclusion == "success")] | length' /tmp/ensayos.json)
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aplicar-produccion-conta.yml/runs?per_page=100" > /tmp/ensayos.json
+          n=$(jq --arg t "$buscado" '[.workflow_runs[] | select(.head_branch == "main" and .event == "workflow_dispatch" and .display_title == $t and .status == "completed" and .conclusion == "success")] | length' /tmp/ensayos.json)
           if [ "$n" -lt 1 ]; then
             # X09: el título exacto que buscó y los ensayos que hay de esa rama (con su estado).
-            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aplicar-produccion-conta.yml/runs?event=workflow_dispatch&per_page=100" > /tmp/todos.json
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aplicar-produccion-conta.yml/runs?per_page=100" > /tmp/todos.json
             RAMA="${RAMA}" BUSCADO="$buscado" ENSAYOS=/tmp/todos.json node scripts/ci/commit-de-la-rama.mjs sin-ensayo
           fi
           echo "Hay al menos un ensayo en verde de este commit."
