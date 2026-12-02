@@ -23,6 +23,10 @@
 //   · En producción, con la clave real, solo cobra una empresa que Julio haya
 //     pasado a real (STRIPE_COBRO_REAL).
 //
+// R24 · paso 3 · Y el enlace de RECOBRO de un recibo devuelto ({ recobro: token }, pagar.html?r=…): siempre por el TPV
+// del banco (Redsys), por lo devuelto más el recargo 0018 (2,00 €), con las mismas puertas (demo, REDSYS_COBRO_REAL o
+// REDSYS_PRUEBAS). El aviso del banco solo deja el enlace en «el banco dice que ha pagado»: pagado, con el dinero.
+//
 // Contesta 200 con { url } o { ok: false, texto } en palabras.
 
 import { cuentaPuedeSalir, EN_LA_DEMO } from "../_shared/puerta.ts";
@@ -44,12 +48,14 @@ function json(body: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
-  let token = "", origen: unknown = null;
+  let token = "", origen: unknown = null, recobro = "";
   try {
     const b = await req.json() as Record<string, unknown>;
     token = typeof b.token === "string" ? b.token : "";
+    recobro = typeof b.recobro === "string" ? b.recobro : "";
     origen = b.origen;
   } catch { /* vacío */ }
+  if (recobro) return json(await pagarRecobro(recobro, origen));
   if (!/^[0-9a-f]{64}$/.test(token)) return json({ ok: false, texto: "Este enlace no está completo. Ábrelo otra vez desde el correo." }, 400);
 
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
@@ -128,3 +134,40 @@ Deno.serve(async (req) => {
   await srv.rpc("conta_enlace_pago_sesion", { p_token: token, p_sesion: String(s.datos.id) });
   return json({ ok: true, url: String(s.datos.url) });
 });
+
+// R24 · paso 3 · El enlace de recobro: solo por el TPV del banco.
+async function pagarRecobro(token: string, origen: unknown): Promise<Record<string, unknown>> {
+  if (!/^[0-9a-f]{64}$/.test(token)) return { ok: false, texto: "Este enlace no está completo. Ábrelo otra vez desde el correo." };
+  const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
+  const { data } = await srv.rpc("conta_recobro_enlace_datos", { p_token: token });
+  const d = data as Record<string, unknown> | null;
+  if (!d) return { ok: false, texto: "Este enlace no existe. Ábrelo otra vez desde el correo." };
+  if (d.estado === "pagado" || d.estado === "banco_dice_pagado") return { ok: false, texto: "Este recibo ya está pagado. Gracias." };
+  if (d.estado !== "abierto" || d.recibo_estado === "pagado" || d.recibo_estado === "incobrable") return { ok: false, texto: "Este enlace ya no vale. Pide otro a quien te lo mandó." };
+  const total = Number(d.total ?? 0);
+  if (!(total >= 0.5)) return { ok: false, texto: "Este recibo no tiene nada pendiente de pagar." };
+  const empresaId = String(d.empresa_id ?? "");
+  const { data: co } = await srv.from("company").select("account_id").eq("id", empresaId).maybeSingle();
+  if (!(await cuentaPuedeSalir(srv, (co as { account_id?: string } | null)?.account_id ?? null))) {
+    return { ok: false, demo: true, texto: `${EN_LA_DEMO} ${d.empresa} es una empresa de demostración: aquí no se cobra nada.` };
+  }
+  if (d.proveedor !== "redsys") return { ok: false, texto: `${d.empresa} aún no puede cobrar con tarjeta. Pregúntale cómo pagar.` };
+  const real = empresaEnReal(Deno.env.get("REDSYS_COBRO_REAL"), empresaId);
+  const pruebas = (Deno.env.get("REDSYS_PRUEBAS") ?? "").trim().toLowerCase() === "si";
+  if (!real && !pruebas) return { ok: false, texto: `${d.empresa} aún no cobra con tarjeta por aquí. Pregúntale cómo pagar.` };
+  const { data: tpv } = await srv.rpc("conta_cobro_redsys_datos", { p_company: empresaId });
+  const t = tpv as { comercio?: string; terminal?: string; clave?: string | null; bizum?: boolean } | null;
+  if (!t?.comercio || !t.clave) return { ok: false, texto: `${d.empresa} aún no puede cobrar con tarjeta. Pregúntale cómo pagar.` };
+  const { data: pedido, error: ep } = await srv.rpc("conta_recobro_enlace_pedido", { p_token: token, p_importe_cent: Math.round(total * 100) });
+  if (ep || typeof pedido !== "string") {
+    console.error(`conta-pago · recobro ${d.enlace} · pedido: ${ep?.message ?? "sin número"}`);
+    return { ok: false, texto: "No se ha podido abrir el pago. Inténtalo de nuevo en un momento." };
+  }
+  const vuelta = `${origenFirma(origen, DOMINIOS)}/pagar.html?r=${token}`;
+  const f = await formularioPago(t.clave, {
+    comercio: t.comercio, terminal: String(t.terminal ?? "1"), pedido, euros: total,
+    descripcion: `Recibo de ${d.mes} de ${d.empresa}`, titular: String(d.empresa ?? ""),
+    aviso: `${SUPABASE_URL}/functions/v1/conta-redsys-aviso`, vuelta: `${vuelta}&vuelta=ok`, otraVez: `${vuelta}&vuelta=no`, bizum: t.bizum === true,
+  }, real);
+  return { ok: true, redsys: f };
+}

@@ -17,6 +17,10 @@
 //   · Siempre contesta 200 a Redsys (si no, lo repite): lo que pasó queda
 //     apuntado, no en la respuesta.
 //
+//   · R24 · paso 3 · Un pedido de un enlace de RECOBRO (conta_recobro_enlace_intento): la misma firma; autorizado, el
+//     enlace queda «el banco dice que ha pagado» (conta_recobro_banco_dice). El recibo NO pasa a pagado aquí: pasa con
+//     el abono en el banco (conta_recobro_casar). Nada pasa a pagado sin ver el dinero.
+//
 // verify_jwt = false (config.toml): lo llama el banco.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -54,7 +58,20 @@ Deno.serve(async (req) => {
 
   const { data: d } = await srv.rpc("conta_redsys_aviso_datos", { p_pedido: pedido });
   const datos = d as { empresa?: string; comercio?: string; clave?: string | null; cobra?: boolean } | null;
-  if (!datos?.empresa) { await apuntar(pedido, null, false, p, "pedido que no es de Sumied"); return ok(); }
+  if (!datos?.empresa) {
+    // R24 · paso 3 · ¿Es de un enlace de recobro?
+    const { data: dr } = await srv.rpc("conta_recobro_redsys_aviso_datos", { p_pedido: pedido });
+    const rec = dr as { empresa?: string; clave?: string | null } | null;
+    if (!rec?.empresa) { await apuntar(pedido, null, false, p, "pedido que no es de Sumied"); return ok(); }
+    if (!rec.clave || !(await avisoValido(rec.clave, aviso))) { await apuntar(pedido, rec.empresa, false, p, "recobro · firma mal: no cuenta"); return ok(); }
+    if (!autorizado(p.Ds_Response)) { await apuntar(pedido, rec.empresa, true, p, `recobro · denegado por el banco (${p.Ds_Response ?? "sin respuesta"})`); return ok(); }
+    const enReal = empresaEnReal(Deno.env.get("REDSYS_COBRO_REAL"), rec.empresa);
+    if (!enReal && (Deno.env.get("REDSYS_PRUEBAS") ?? "").trim().toLowerCase() !== "si") { await apuntar(pedido, rec.empresa, true, p, "recobro · la empresa aún no cobra por aquí: no se apunta"); return ok(); }
+    const { data: r, error } = await srv.rpc("conta_recobro_banco_dice", { p_pedido: pedido, p_comercio: String(p.Ds_MerchantCode ?? ""), p_importe: Number(p.Ds_Amount ?? 0) / 100 });
+    const x = r as { hecho?: boolean; motivo?: string } | null;
+    await apuntar(pedido, rec.empresa, true, p, error ? `recobro · no se ha podido apuntar: ${error.message}` : x?.hecho ? "recobro · el banco dice que ha pagado: se espera al dinero" : `recobro · no cuenta: ${x?.motivo}`);
+    return ok();
+  }
   if (!datos.clave || !(await avisoValido(datos.clave, aviso))) {
     console.error(`conta-redsys-aviso · ${pedido} · firma mal`);
     await apuntar(pedido, datos.empresa, false, p, "firma mal: no cobra");

@@ -498,3 +498,8 @@ verify_jwt = false
 # permiso de Google, en el Vault.
 [functions.conta-envio-gmail]
 verify_jwt = true
+
+# (30/11) conta-recobro-avisar · R24 · paso 3. Manda UN aviso de recobro ya confirmado por una persona, con su sesión: la
+# puerta es la base (conta_recobro_aviso_empezar). verify_jwt = true.
+[functions.conta-recobro-avisar]
+verify_jwt = true

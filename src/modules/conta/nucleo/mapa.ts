@@ -180,6 +180,9 @@ const FACTURAS_MES = b('facturasMes', 'Facturas del mes', 'facturacion', R.factu
 // R21 (27/11) · «Facturar el mes»: el asistente de cinco pasos.
 const FACTURAR_MES = b('facturarMes', 'Facturar el mes', 'facturacion', R.facturarMes, [R.facturarMes], { solo: 'gestoria', pestana: 'Facturar el mes' })
 
+// R24 · paso 3 (30/11) · «Impagados»: los recibos devueltos y su recobro.
+const IMPAGADOS = b('impagados', 'Impagados', 'clientes', R.impagados, [R.impagados], { solo: 'gestoria', pestana: 'Impagados' })
+
 const atajo = (x: Boton): Boton => ({ ...x, atajo: true })
 
 /**
@@ -280,7 +283,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     id: 'despacho', etiqueta: 'Despacho', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
-    pestanas: [{ id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
+    pestanas: [{ id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, IMPAGADOS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
   },
 ]
 

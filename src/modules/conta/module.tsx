@@ -67,6 +67,7 @@ import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
 import { DatosClientesPage } from '@/modules/conta/gestoria/r23h/pagina'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
+import { ImpagadosPage } from '@/modules/conta/gestoria/r24/Impagados'
 import LiquidacionPlataformaPage from '@/modules/conta/ventas/LiquidacionPlataformaPage'
 import LiquidacionFichaPage from '@/modules/conta/ventas/LiquidacionFichaPage'
 import BancosPage from '@/modules/conta/bancos/BancosPage'
@@ -201,6 +202,8 @@ export const contaModule: ModuleDefinition = {
     { path: `${CONTA.rutas.clienteGestoria}/:cliente`, element: enMarco(<SoloGestoria><FichaClienteG04Page /></SoloGestoria>, '¿Qué le cobro a este cliente y cómo va?', true) },
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
+    // R24 · paso 3 · Impagados: el recobro de los recibos devueltos.
+    { path: CONTA.rutas.impagados, element: enMarco(<SoloGestoria><ImpagadosPage /></SoloGestoria>, '¿Quién me debe un recibo devuelto y a quién aviso hoy?', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // R23h · «Datos de los clientes» (sin entrada propia en el menú: se llega desde Clientes).
     { path: CONTA.rutas.datosClientes, element: enMarco(<SoloGestoria><DatosClientesPage /></SoloGestoria>, '¿Están bien los datos de mis clientes para facturar?', true) },

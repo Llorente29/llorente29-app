@@ -295,6 +295,10 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
         if (error) console.error(JSON.stringify({ r24: 'recibos_no', empresa, mes, error: error.message }))
         else console.log(JSON.stringify({ r24: 'recibos', empresa, mes, ...(rec as Record<string, unknown>) }))
       }
+      // R24 · paso 3 · Los enlaces de recobro que el banco dice pagados pasan a pagado si su dinero ya está en el banco.
+      const { data: cas, error: ec } = await db.rpc('conta_recobro_casar', { p_company: empresa })
+      if (ec) console.error(JSON.stringify({ r24: 'casar_no', empresa, error: ec.message }))
+      else console.log(JSON.stringify({ r24: 'casar', empresa, ...(cas as Record<string, unknown>) }))
     }
     // Lo revisado no vuelve a salir mientras diga lo mismo.
     dif.diferencias = dif.diferencias.filter((d) => !revisadas.has(`${d.tipo}|${d.party_id ?? d.gc_cliente_id}|${d.porque}`))

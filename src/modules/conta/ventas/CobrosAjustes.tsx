@@ -8,6 +8,7 @@
 //     apagan desde Ventas › Cobros › Recordatorios);
 //   · «Cómo te pagan» (E4, punto 2): tarjeta y Bizum por Stripe (ComoTePagan) y,
 //     S01, por el TPV del banco (Redsys), con sus datos para guardar.
+//   · R24 · paso 3 · En una gestoría, «Impagados: avisos con enlace de pago» (RecobroAjustes).
 // Guardar confirma o falla en pantalla, con la frase de la base (regla 8).
 
 import { useState } from 'react'
@@ -20,6 +21,7 @@ import { leerDias, textoDias } from '@/modules/conta/lib/cobros'
 import { guardarAjustesCobro, leerRecordatorios, recordatoriosCliente } from '@/modules/conta/services/cobrosService'
 import { ComoTePagan } from './ComoTePagan'
 import { CobrosGestoriaAjustes } from '@/modules/conta/gestoria/paginas'
+import { RecobroAjustesEnCobros } from '@/modules/conta/gestoria/r24/RecobroAjustes'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -65,6 +67,7 @@ export function CobrosAjustes() {
   return (
     <div className="pg-dialogo-campos" data-prueba="ajustes-cobros">
       <CobrosGestoriaAjustes />
+      <RecobroAjustesEnCobros />
       {activa && <ComoTePagan empresaId={activa.id} editar />}
       <Tarjeta titulo="Recordatorios"
         apoyo="Se mandan solos a las facturas por cobrar que no se cobran por remesa ni por una plataforma, con el nombre de tu empresa y la factura en PDF. Se paran solos cuando cobras."

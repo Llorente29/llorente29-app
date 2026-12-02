@@ -1,0 +1,19 @@
+{
+ "_que": "R24 · paso 3 · El recobro · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA. 2200: solo añade las tablas y funciones del recobro, vacías. Va detrás de la 0733 (paso 1). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-01T08:00Z",
+ "tanda": {
+  "supabase/migrations/20261130T2200_r24c_recobro.sql": "753af4a6595fe4a2da4288ae6577c5d9"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

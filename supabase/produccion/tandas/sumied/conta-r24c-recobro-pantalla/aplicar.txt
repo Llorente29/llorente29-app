@@ -1,0 +1,11 @@
+# R24 · paso 3 · El recobro de los recibos devueltos: ajustes, lista del día, «Reclamar» y lo que guarda cada aviso.
+# Rama conta/r24c-recobro-pantalla. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# VA DETRÁS de la tanda del paso 1 (conta-r24a-recibo-mes, la 0733): sin conta_recibo_control en producción, no se aplica.
+#
+#   2200  Solo añade (la «WEB…» del abono del TPV se lee del concepto del movimiento, sin copiarla) las tablas y
+#         funciones del recobro: conta_recobro_ajuste («Reclamar solo» APAGADO al nacer),
+#         conta_recobro_enlace (+ _intento), conta_recobro_aviso y conta_recobro_parada, todas vacías.
+#
+# Aplicarla no manda nada ni genera ningún enlace. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r24c-recobro.sql
+supabase/migrations/20261130T2200_r24c_recobro.sql
