@@ -1,13 +1,13 @@
 {
- "_que": "A05 · Remates de la autónoma · contexto medido en producción en SOLO LECTURA el 02/12: el md5 de prosrc de conta_qbo_relacion_del_mes (770774f0…) y de conta_factura_correccion_guardar (877a4f9e…) es el de su última migración; un solo cobro de antes pagado en una remesa de noviembre sin factura (la autónoma, 53,00 € del 27/10), ninguno en QBO; la ficha de BUBBLEDETAIL con el nombre de Bitrix24; el cobro de 60,50 € del 23/11 sin corrección. 1325 añade dos funciones; 1330 cambia dos con la misma firma; 1340 cambia una ficha e inserta una corrección, con su respaldo. Prueba de staging en verde en la base local (scripts/staging/base-local.sh). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "A05 · Remates de la autónoma · contexto medido en producción en SOLO LECTURA el 02/12: el md5 de prosrc de conta_qbo_relacion_del_mes (770774f0…) y de conta_factura_correccion_guardar (877a4f9e…) es el de su última migración; un solo cobro de antes pagado en una remesa de noviembre sin factura (la autónoma, 53,00 € del 27/10), ninguno en QBO; la ficha de BUBBLEDETAIL con el nombre de Bitrix24; el cobro de 60,50 € del 23/11 sin corrección; la ficha de JAVIER ALEJANDRO CARRERO ZAMBRANO (e479e16c-…) con su cliente de GoCardless atado y sin código, y el código 1508 de su Cegid sin ficha. 1325 añade dos funciones; 1330 cambia dos con la misma firma; 1340 cambia una ficha, inserta una corrección y ata otra ficha al cliente 1508 de su Cegid, con su respaldo. Prueba de staging en verde en la base local (scripts/staging/base-local.sh). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-02T06:45Z",
  "tanda": {
   "supabase/migrations/20261202T1325_a05_cobros_de_antes_funciones.sql": "b5a30daeec96808a5981bb76a0caf62c",
   "supabase/migrations/20261202T1330_a05_cobros_de_antes.sql": "d8a1ed78be40be1b9eab490d37c1afc6",
-  "supabase/migrations/20261202T1340_a05_anny_remates_datos.sql": "cd2338ff4c869368754a4faafdea779c"
+  "supabase/migrations/20261202T1340_a05_anny_remates_datos.sql": "4a4ecbea734256867d8cd20e6ca9f0a9"
  },
  "contexto": {
-  "tablas": ["public.party", "public.customer_fiscal", "public.conta_factura_correccion"],
+  "tablas": ["public.party", "public.customer_fiscal", "public.conta_factura_correccion", "public.conta_cobro_cliente", "public.conta_cegid_atado"],
   "funciones": ["public.conta_qbo_relacion_del_mes(uuid,date)", "public.conta_factura_correccion_guardar(uuid,date,text,integer,text,text,jsonb)"],
   "filas": {},
   "otras": {},

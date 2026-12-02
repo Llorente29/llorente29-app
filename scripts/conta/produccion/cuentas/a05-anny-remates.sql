@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/a05-anny-remates.sql
 --
 -- A05 · Remates de la autónoma · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 1330 cambia dos funciones (no escribe filas); la 1340 cambia la ficha de BUBBLEDETAIL e inserta una corrección de la
+-- La 1330 cambia dos funciones (no escribe filas); la 1340 cambia la ficha de BUBBLEDETAIL, inserta una corrección y ata al 1508 la ficha de JAVIER ALEJANDRO CARRERO ZAMBRANO de la
 -- autónoma. Se mide: de la autónoma, sus correcciones vivas y la ficha; y que de QBO (y de las demás empresas) no se mueve nada (regla 9).
 select clave, valor from (
   select 0 o, 'autónoma · correcciones de facturas vivas: filas · huella' clave,
@@ -13,6 +13,17 @@ select clave, valor from (
          coalesce(p.name, '—') || ' · ' || coalesce(f.fiscal_street, '—') || ' · ' || coalesce(f.fiscal_postal_code, '—')
     from public.party p left join public.customer_fiscal f on f.party_id = p.id where p.id = '61a5152c-224c-41e5-931e-b6583a734dcf'
     -- quieta: la ficha no se toca mientras se ensaya su tanda; si alguien la cambia, el ensayo para y se repite
+  union all
+  select 0, 'autónoma · la ficha de JAVIER ALEJANDRO CARRERO ZAMBRANO: código de Cegid · NIF · cliente de GoCardless · historial de atar',
+         coalesce(c.codigo_cliente::text, 'sin código') || ' · ' || coalesce(p.tax_id, '—') || ' · ' || coalesce(c.gc_cliente_id, '—') || ' · '
+         || (select count(*) from public.conta_cegid_atado a where a.company_id = c.company_id and a.party_id = c.party_id)
+    from public.conta_cobro_cliente c join public.party p on p.id = c.party_id
+   where c.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and c.party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f'
+    -- quieta: sin código el 02/12; la 1340 le pone el 1508 (su NIF no cambia); si alguien la ata a mitad del ensayo, para y se repite
+  union all
+  select 0, 'autónoma · fichas con el código 1508 de su Cegid', count(*)::text
+    from public.conta_cobro_cliente c where c.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and c.codigo_cliente = 1508
+    -- quieta: 0 el 02/12; la 1340 la deja en 1
   union all
   select 1, 'las demás empresas · correcciones de facturas: filas · huella',
          count(*) || ' · ' || coalesce(left(md5(string_agg(c.id::text || '|' || coalesce(c.deshecho_at::text, ''), ';' order by c.id)), 12), 'ninguna')

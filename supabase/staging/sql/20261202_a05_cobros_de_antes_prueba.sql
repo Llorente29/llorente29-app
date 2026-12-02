@@ -15,8 +15,8 @@
 --   1. _conta_gc_cobros_de_antes y conta_gc_cobros_de_antes dan A y E. Otra cuenta, no.
 --   2. La relación del mes: A, E y N en sus cobros (A pendiente con su porqué; E en su factura nueva); ni B, ni C, ni D.
 --   3. «Añadir un texto» en lugar del nombre: se guarda con su marca; la marca sin texto, no; sin marca, como antes.
---   4. Los datos de la autónoma (la 1340) sobre una autónoma inventada con los ids de producción: la ficha y la corrección; y
---      su vuelta atrás lo deja como estaba.
+--   4. Los datos de la autónoma (la 1340) sobre una autónoma inventada con los ids de producción: la ficha, la corrección y
+--      la ficha de JAVIER ALEJANDRO CARRERO ZAMBRANO atada al 1508 (su NIF no se toca); y su vuelta atrás lo deja como estaba.
 --   5. La vuelta atrás de la 1330: las dos funciones como estaban, sin las nuevas.
 
 begin;
@@ -141,6 +141,17 @@ begin
   insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente, gc_cliente_id) values (v_e, v_p2, v_acc, 1458, 'CLA05R');
   insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, estado, fecha, importe, descripcion)
   values (v_e, 'PM01Y02PX0XBPAKZ2YGZW7CV4A8C', v_acc, 'MDA05R', 'confirmed', date '2026-11-23', 60.50, 'FISCALIZACION IRPF 2025 CLIENTE DE PRUEBA');
+  -- El paso 3: la ficha de JAVIER ALEJANDRO CARRERO ZAMBRANO (inventada con su id), su cliente de GoCardless ya atado, sin código.
+  insert into public.party (id, account_id, name, tax_id) values ('e479e16c-bc5c-4a69-818e-08e51202f85f', v_acc, 'JAVIER ALEJANDRO CARRERO ZAMBRANO', 'Z0826181A');
+  insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif) values (v_e, v_acc, 1508, 'CARRERO ZAMBRANO, JAVIER ALEJANDRO', '61695670X');
+  insert into public.conta_gc_cliente (company_id, gc_id, account_id, nombre, party_id, casado_por) values (v_e, 'CU002KPS8JC14S', v_acc, 'Javier Alejandro Carrero Zambrano', 'e479e16c-bc5c-4a69-818e-08e51202f85f', 'persona');
+  insert into public.conta_gc_enlace (company_id, gc_cliente_id, account_id, party_id, por, estado, candidatas, porque, quien_name, decidido_at, updated_at)
+  values (v_e, 'CU002KPS8JC14S', v_acc, 'e479e16c-bc5c-4a69-818e-08e51202f85f', 'persona', 'atado', '{}', 'Prueba A05', 'Prueba A05', now(), now());
+  insert into public.conta_gc_mandato (company_id, gc_id, account_id, gc_cliente_id, estado) values (v_e, 'MD0028VN8D5ZWY', v_acc, 'CU002KPS8JC14S', 'active');
+  insert into public.conta_cobro_cliente (company_id, party_id, account_id, forma_cobro, gc_cliente_id, gc_casado_por, updated_by_name)
+  values (v_e, 'e479e16c-bc5c-4a69-818e-08e51202f85f', v_acc, 'gocardless', 'CU002KPS8JC14S', 'persona', 'Prueba A05');
+  insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, estado, fecha, importe, descripcion)
+  values (v_e, 'PM01XYP0C73V6801XBW2H99NYXSX', v_acc, 'MD0028VN8D5ZWY', 'paid_out', date '2026-11-04', 53.00, 'SERVICIOS GESTORIA');
 end $$;
 set local session_replication_role = origin;
 \i supabase/migrations/20261202T1340_a05_anny_remates_datos.sql
@@ -155,7 +166,14 @@ begin
   if c.datos is distinct from '{"texto":"Renta anual 2025","en_lugar_del_nombre":true}'::jsonb or c.cliente <> 1458 or c.serie <> '1' or c.mes <> date '2026-11-01' or c.tipo <> 'servicio' then
     raise exception 'PRUEBA A05 · 4: la corrección quedó %', to_jsonb(c);
   end if;
-  raise notice 'PRUEBA A05 · 4 OK: BUBBLEDETAIL con su nombre y la dirección de Cegid; «Renta anual 2025» en la línea de 60,50 €';
+  if (select codigo_cliente from public.conta_cobro_cliente where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f') is distinct from 1508
+     or (select gc_cliente_id from public.conta_cobro_cliente where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f') is distinct from 'CU002KPS8JC14S'
+     or (select tax_id from public.party where id = 'e479e16c-bc5c-4a69-818e-08e51202f85f') is distinct from 'Z0826181A'
+     or (select count(*) from public.conta_cegid_atado where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f'
+           and codigo = 1508 and codigo_antes is null and como = 'a_mano' and quien = 'Julio (02/12, A05)') <> 1 then
+    raise exception 'PRUEBA A05 · 4: JAVIER ALEJANDRO CARRERO ZAMBRANO no quedó atado al 1508 (o se tocó su NIF)';
+  end if;
+  raise notice 'PRUEBA A05 · 4 OK: BUBBLEDETAIL con su nombre y la dirección de Cegid; «Renta anual 2025» en la línea de 60,50 €; JAVIER ALEJANDRO CARRERO ZAMBRANO atado al 1508 con su NIF de Sumied';
 end $$;
 \i supabase/vuelta-atras/20261202T1340_a05_anny_remates_datos.down.sql
 do $$ begin
@@ -163,6 +181,9 @@ do $$ begin
      or (select fiscal_street from public.customer_fiscal where party_id = '61a5152c-224c-41e5-931e-b6583a734dcf') <> 'Calle Inventada 1 28703 Pueblo'
      or (select fiscal_city from public.customer_fiscal where party_id = '61a5152c-224c-41e5-931e-b6583a734dcf') is not null
      or exists (select 1 from public.conta_factura_correccion where clave = 'PM01Y02PX0XBPAKZ2YGZW7CV4A8C')
+     or (select codigo_cliente from public.conta_cobro_cliente where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f') is not null
+     or (select updated_by_name from public.conta_cobro_cliente where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f') is distinct from 'Prueba A05'
+     or exists (select 1 from public.conta_cegid_atado where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and party_id = 'e479e16c-bc5c-4a69-818e-08e51202f85f')
      or to_regclass('public.conta_respaldo_a05') is not null then
     raise exception 'PRUEBA A05 · 4: la vuelta atrás de la 1340 no lo dejó como estaba';
   end if;
