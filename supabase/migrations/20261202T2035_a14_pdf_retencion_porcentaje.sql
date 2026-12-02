@@ -13,8 +13,11 @@
 --   · retencion_tipos: cuántos porcentajes distintos llevan la factura y sus líneas juntas. Con más de uno, el navegador no
 --     hace el PDF y lo dice (hoy no hay ninguna).
 -- Lo demás, igual que en la R23g (20261130T0745_r23g_emitir_series.sql): misma firma, mismos permisos. Cambia en caliente, con
--- su prueba de staging. No cambia ninguna fila. Nada en el camino del pedido.
+-- su prueba de staging y su respaldo antes (la de producción el 02/12 es la de la R23g: la misma huella que en staging). No
+-- cambia ninguna fila. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261202T2035_a14_pdf_retencion_porcentaje.down.sql
+
+select public._respaldar_funcion('public.conta_qbo_pdf_de_emitidas(uuid,text)', '20261202T2035_a14_pdf_retencion_porcentaje');
 
 create or replace function public.conta_qbo_pdf_de_emitidas(p_company uuid, p_mes text)
 returns jsonb language plpgsql stable security definer set search_path = public as $$

@@ -120,6 +120,7 @@ create or replace function pg_temp.huella() returns text language sql as $$
 $$;
 create temp table _a14p (k text primary key, v text) on commit drop;
 insert into _a14p select 'antes', pg_temp.huella();
+insert into _a14p select 'funcion', md5(pg_get_functiondef('public.conta_qbo_pdf_de_emitidas(uuid,text)'::regprocedure));
 insert into _a14p select 'otra', (select pdf_path || '|' || pdf_sha256 from public.customer_invoice where id = 'a1400000-0000-4000-8000-000000000426');
 insert into _a14p select 'octubre', (select string_agg(pdf_path || '|' || pdf_sha256, ';' order by number) from public.customer_invoice
                                       where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and issue_date = '2026-10-31');
@@ -234,7 +235,7 @@ do $$ begin
   if pg_temp.huella() <> (select v from _a14p where k = 'antes') then
     raise exception 'PRUEBA A14 · 4: la vuelta atrás no lo deja como estaba.';
   end if;
-  if position('retencion_pct' in pg_get_functiondef('public.conta_qbo_pdf_de_emitidas(uuid,text)'::regprocedure)) <> 0 then
+  if md5(pg_get_functiondef('public.conta_qbo_pdf_de_emitidas(uuid,text)'::regprocedure)) <> (select v from _a14p where k = 'funcion') then
     raise exception 'PRUEBA A14 · 4: la vuelta atrás de la 2035 no deja la función como la R23g.';
   end if;
   raise notice 'PRUEBA A14 · 4: vueltas atrás: todo como antes (la misma huella), también la del PDF rehecho; la función, como la R23g; sin la tabla de respaldo.';
