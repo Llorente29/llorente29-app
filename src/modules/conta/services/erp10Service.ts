@@ -32,6 +32,7 @@ import {
 // supabase/functions/_shared/erp10Lectura.ts, para que el servidor lo lea igual. Se vuelve a exportar.
 export * from '../../../../supabase/functions/_shared/erp10Lectura.ts'
 import type { Comprobar } from '@/modules/conta/erp10/comparar'
+import { urlDelPdf } from '@/modules/conta/erp10/urlDocumento'
 
 const s = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
 const n = (v: unknown): number => (v === null || v === undefined || v === '' ? 0 : Number(v))
@@ -139,6 +140,22 @@ export async function apuntarLote(companyId: string, mes: string, ficheros: { no
   partidas: { entry_id: string; clase: 'recibida' | 'emitida' | 'asiento'; huella: string }[], quien: string | null): Promise<{ lote: string; texto: string }> {
   const r = await rpc<{ lote: string; texto: string }>('conta_erp10_lote_apuntar', { p_company: companyId, p_mes: mes, p_ficheros: ficheros, p_partidas: partidas, p_quien_nombre: quien })
   return { lote: String(r.lote), texto: String(r.texto) }
+}
+
+/**
+ * X36b · La dirección del PDF («Url documento») de cada emitida que sale por Excel: las llaves las da la base
+ * (conta_erp10_pdf_enlaces, solo de una factura emitida con su PDF) y la dirección es la de conta-pdf. Asiento → URL.
+ */
+export async function enlacesDePdf(companyId: string, entryIds: readonly string[]): Promise<Map<string, string>> {
+  if (!entryIds.length) return new Map()
+  const filas = await rpc<{ entry_id: string; llave: string }[] | null>('conta_erp10_pdf_enlaces', { p_company: companyId, p_entries: entryIds })
+  const base = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''
+  const m = new Map<string, string>()
+  for (const f of filas ?? []) {
+    const u = urlDelPdf(base, String(f.llave))
+    if (u) m.set(String(f.entry_id), u)
+  }
+  return m
 }
 
 /** Un PDF del almacén, con la sesión de quien lo pide. */
@@ -257,4 +274,17 @@ export async function leerAsientosGc(companyId: string, mes: string): Promise<Re
 /** Preparar (por revisar, sin subir) los asientos de GoCardless del mes. Devuelve lo que ha hecho, en números. */
 export async function prepararAsientosGc(companyId: string, mes: string, quien: string | null): Promise<Record<string, unknown>> {
   return rpc<Record<string, unknown>>('conta_gc_asientos_preparar', { p_company: companyId, p_mes: mes, p_quien_nombre: quien })
+}
+
+// ── X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10 ────────────────────────────────────────────────────
+// Funciones (regla 40, de la migración 20261129T1955): conta_x36_del_mes y conta_x36_cobros_preparar.
+
+/** Lo que sube del mes, si cuadra con la relación de cobros y facturas, y los cobros que no son de GoCardless. */
+export async function leerDelMesX36(companyId: string, mes: string): Promise<Record<string, unknown>> {
+  return rpc<Record<string, unknown>>('conta_x36_del_mes', { p_company: companyId, p_mes: mes })
+}
+
+/** Preparar (por revisar, sin subir) los cobros del mes por el banco y con tarjeta. Devuelve lo que ha hecho, en números. */
+export async function prepararCobrosX36(companyId: string, mes: string, quien: string | null): Promise<Record<string, unknown>> {
+  return rpc<Record<string, unknown>>('conta_x36_cobros_preparar', { p_company: companyId, p_mes: mes, p_quien_nombre: quien })
 }

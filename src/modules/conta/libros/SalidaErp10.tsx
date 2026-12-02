@@ -24,11 +24,11 @@
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { rutaAjustes, rutaAsiento, rutaCierres } from '@/config/navegacion'
+import { rutaAjustes, rutaAsiento, rutaCierres, rutaFacturasCuotas } from '@/config/navegacion'
 import { useLeer, useLeerConservando, useLibros } from '@/modules/conta/libros/contexto'
 import { fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
-import { XML_ASIENTOS, XML_EXPEDIDAS, XML_RECIBIDAS, XML_SUBCUENTAS } from '@/modules/conta/erp10/configuracion'
+import { XML_ASIENTOS, XML_RECIBIDAS, XML_SUBCUENTAS } from '@/modules/conta/erp10/configuracion'
 import { armarSalida, comprimirPdfs, importe, mesEnPalabras, mesesDesde, prepararDescarga, soloUna, type Clase, type FilaQueSale, type Salida } from '@/modules/conta/erp10/salida'
 import { comparar, fechaDelSumas } from '@/modules/conta/erp10/comparar'
 import { abrirExcel, leerSumasYSaldos, reconocer, texto as textoDe, type FilaSumas } from '@/modules/conta/lib/traer'
@@ -41,11 +41,14 @@ import { salePorLaConexion } from '@/modules/conta/erp10/ficheros'
 import { ConexionErp10Tarjeta } from '@/modules/conta/libros/ConexionErp10'
 import { YaEstaEnErp10 } from '@/modules/conta/libros/YaEstaEnErp10'
 import { AsientosGocardless } from '@/modules/conta/libros/AsientosGocardless'
+import { CobrosDelMes } from '@/modules/conta/libros/CobrosDelMes'
+import { aDelMesX36, emitidasQueParanElMes, lineaDelMes } from '@/modules/conta/erp10/x36'
 import { aFacturasFuera, notaFacturasFuera } from '@/modules/conta/erp10/qbo'
 import {
   apuntarLote, bajarPdf, carpetaDeLaSalida, leerAsientosPorSalir, leerCambiadas, leerComprobar, leerDiasTpvPorSalir, leerEmitidasPorSalir, leerLotes, leerPorSalir, leerRecibidasPorSalir, leerSalidaEmpresa,
-  leerFacturasFuera, ponerAMano, ponerIgualado, volverASacar,
+  enlacesDePdf, leerDelMesX36, leerFacturasFuera, ponerAMano, ponerIgualado, volverASacar,
 } from '@/modules/conta/services/erp10Service'
+import { cuentaUrls, XML_EXPEDIDAS_CON_URL } from '@/modules/conta/erp10/urlDocumento'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }))
@@ -58,7 +61,8 @@ const XLSX_TIPO = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 
 const ETIQUETA: Record<FilaQueSale['estado'], string> = { Listo: 'cxe-etq-listo', 'Mira esto': 'cxe-etq-mira', 'Todavía no sale por aquí': 'cxe-etq-gris', Nada: 'cxe-etq-gris' }
 
-type Descargado = { cuentas: number; emitidas: number; recibidas: number; asientos: number; dias: number; pdfs: number; zips: string[]; texto: string }
+/** X36c · `expedidas`: los libros de emitidas, uno por serie (expedidas.xlsx si todas son de la misma). */
+type Descargado = { cuentas: number; emitidas: number; expedidas: { nombre: string; filas: number }[]; recibidas: number; asientos: number; dias: number; pdfs: number; zips: string[]; texto: string }
 
 const facturas = (n: number, clase: Clase | 'dia') => clase === 'asiento' ? `${n} ${n === 1 ? 'asiento' : 'asientos'}`
   : clase === 'dia' ? `${n} ${n === 1 ? 'día' : 'días'} de ventas`
@@ -139,6 +143,11 @@ export function SalidaErp10() {
   // X33 · «Las facturas las emite Cegid»: lo que no sale este mes por el ajuste (regla 7: se cuenta, no se esconde).
   const fuera = useLeer(encendida && mes ? () => leerFacturasFuera(L.companyId, mes) : null, `${L.companyId}:fuera:${mes}:${vuelta}:${L.vuelta}`)
   const notaFuera = fuera.datos ? notaFacturasFuera(aFacturasFuera(fuera.datos)) : null
+  // X36 · Lo de Sumied del mes (sus facturas y sus cobros): cuántos asientos, cuánto, y si cuadra con la relación de cobros y facturas.
+  const [vueltaX36, setVueltaX36] = useState(0)
+  const x36 = useLeer(encendida && mes ? () => leerDelMesX36(L.companyId, mes) : null, `${L.companyId}:x36:${mes}:${vuelta}:${vueltaX36}:${L.vuelta}`)
+  const delMes = x36.datos ? aDelMesX36(x36.datos) : null
+  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes)) : null
   const [confirmar, setConfirmar] = useState(false)
   // X31 · 2 · Al ir a mandar: si en la serie de ERP10 hay asientos del mes metidos a mano, se avisa antes.
   const intercalados = useLeer(confirmar && mes ? () => leerIntercalados(L.companyId, mes) : null, `${L.companyId}:inter:${mes}:${confirmar}`)
@@ -190,7 +199,14 @@ export function SalidaErp10() {
 
   /** Prepara los libros y los PDF de una salida, la apunta y, solo si se apunta, entrega los ficheros. */
   async function sacar(sx: Salida, m: string) {
-    const { libros, partidas } = await prepararDescarga(sx)
+    // X36c · Un mes que factura Sumied sale entero o no sale: si una emitida no puede ir, se dice cuál y no se baja nada.
+    const para = emitidasQueParanElMes(delMes, sx.noPuedenSalir)
+    if (para) throw new Error(para)
+    // X36b · Cada emitida, con la dirección de su PDF («Url documento»): sin enlaces, no se baja nada.
+    setHaciendo('Preparando el enlace del PDF de cada factura emitida…')
+    const urls = await enlacesDePdf(L.companyId, sx.ficheros.expedidas.map((f) => f.entryId))
+    const conUrl = cuentaUrls(sx.ficheros.expedidas.map((f) => ({ entryId: f.entryId, numero: String(f.api?.numero ?? '') || undefined })), urls)
+    const { libros, partidas } = await prepararDescarga(sx, urls)
     const pdfs: { nombre: string; bytes: Uint8Array }[] = []
     for (const [i, p] of sx.ficheros.pdfs.entries()) {
       setHaciendo(`Preparando los PDF: ${i + 1} de ${sx.ficheros.pdfs.length}`)
@@ -205,15 +221,19 @@ export function SalidaErp10() {
     // Solo si se ha apuntado, se entregan.
     for (const l of libros) bajar(l.bytes, l.nombre, XLSX_TIPO)
     for (const z of zips) bajar(z.bytes, z.nombre, 'application/zip')
-    return { libros, zips, pdfs }
+    return { libros, zips, pdfs, conUrl }
   }
+
+  /** X36c · La serie de un libro de emitidas por su nombre («expedidas-serie-3.xlsx» → «3»); null en expedidas.xlsx. */
+  const serieDelLibro = (nombre: string) => /^expedidas-serie-(.+)\.xlsx$/.exec(nombre)?.[1] ?? null
 
   async function descargar() {
     if (!s || !mes) return
     setFallo(null); setHecho(null)
     try {
       setHaciendo('Preparando los ficheros…')
-      const { zips, pdfs } = await sacar(s, mes)
+      const { libros, zips, pdfs, conUrl } = await sacar(s, mes)
+      const expedidas = libros.filter((l) => l.nombre.startsWith('expedidas')).map((l) => ({ nombre: l.nombre, filas: l.filas }))
       const cuentas = s.ficheros.subcuentas.length
       const nE = s.ficheros.expedidas.length
       const nR = s.ficheros.recibidas.length
@@ -224,8 +244,10 @@ export function SalidaErp10() {
       if (nD) partes.push(`${facturas(nD, 'dia')} (${importe(s.totalDias)} €)`)
       if (nA) partes.push(`${facturas(nA, 'asiento')} (${importe(s.totalAsientos)} €)`)
       const texto = `Descargado: ${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}.`
-        + (zips.length ? ` Los PDF, en ${zips.length === 1 ? 'un fichero comprimido' : `${zips.length} ficheros comprimidos`}.` : '') + ' Queda apuntado.'
-      setHecho({ cuentas, emitidas: nE, recibidas: nR, asientos: s.ficheros.asientos.length, dias: nD, pdfs: pdfs.length, zips: zips.map((z) => z.nombre), texto })
+        + (zips.length ? ` Los PDF, en ${zips.length === 1 ? 'un fichero comprimido' : `${zips.length} ficheros comprimidos`}.` : '')
+        + (nE ? ` Emitidas: ${conUrl.con} con su PDF por «Url documento»${conUrl.sin.length ? `; ${conUrl.sin.length} sin su PDF en Sumied (${conUrl.sin.slice(0, 5).join(', ')}${conUrl.sin.length > 5 ? '…' : ''}): adjúntalo en ERP10` : ''}.` : '')
+        + ' Queda apuntado.'
+      setHecho({ cuentas, emitidas: nE, expedidas, recibidas: nR, asientos: s.ficheros.asientos.length, dias: nD, pdfs: pdfs.length, zips: zips.map((z) => z.nombre), texto })
       setPaso(2)
     } catch (e) {
       setFallo(`No se ha descargado nada: ${e instanceof Error ? e.message : 'no ha contestado'}`)
@@ -419,6 +441,13 @@ export function SalidaErp10() {
         </div>
       </div>
 
+      {paso === 1 && lineaX36 && mes && (
+        <div className={`cxe-aviso-linea${lineaX36.tono === 'bien' ? ' cxe-linea-bien' : ''}`} role="status" data-prueba="linea-del-mes">
+          {lineaX36.texto}
+          {lineaX36.resolver && <> <Link className="cx-enlace" to={rutaFacturasCuotas(L.companyId, mes.slice(0, 7))}>Resolverlos en «Facturas del mes»</Link></>}
+        </div>
+      )}
+      {paso === 1 && x36.error && <div className="cxe-aviso-linea" role="note">No se ha podido mirar si el mes cuadra con la relación de cobros y facturas: {x36.error}</div>}
       {paso === 1 && s && avisoSacar && (
         <div className="cxe-aviso-linea cxe-sacar-falta" role="note">
           {avisoSacar}
@@ -503,6 +532,7 @@ export function SalidaErp10() {
               <YaEstaEnErp10 dudas={dudas.datos ?? []} quien={L.quien} decidido={() => setVueltaEsc((v) => v + 1)} />
               {notaFuera && <div className="cxe-nota" data-prueba="facturas-fuera"><p><strong>{notaFuera.fuerte}</strong> {notaFuera.resto}</p></div>}
               {mes && <AsientosGocardless companyId={L.companyId} mes={mes} mesTexto={mesEnPalabras(mes)} quien={L.quien} vuelta={vuelta + L.vuelta} />}
+              {mes && delMes && <CobrosDelMes companyId={L.companyId} mes={mes} mesTexto={mesEnPalabras(mes)} quien={L.quien} datos={delMes} preparado={() => setVueltaX36((v) => v + 1)} />}
               {filasHoy.length > 0 && (
                 <div className="cxe-nota cxe-hoy">
                   <p><strong>Hoy en ERP10 · {filasHoy.length}</strong></p>
@@ -576,7 +606,10 @@ export function SalidaErp10() {
                   <tbody>
                     {[
                       ...(hecho.cuentas ? [{ f: 'subcuentas.xlsx', b: 'Subcuentas', q: `${hecho.cuentas} ${hecho.cuentas === 1 ? 'cuenta nueva' : 'cuentas nuevas'}` }] : []),
-                      ...(hecho.emitidas ? [{ f: 'expedidas.xlsx', b: 'Facturas, eligiendo «Facturas emitidas»', q: facturas(hecho.emitidas, 'emitida') }] : []),
+                      // X36c · Un libro por serie: cada uno se importa en la serie de sus facturas.
+                      ...hecho.expedidas.map((l) => ({ f: l.nombre,
+                        b: serieDelLibro(l.nombre) ? `Facturas, eligiendo «Facturas emitidas», en la serie ${serieDelLibro(l.nombre)}` : 'Facturas, eligiendo «Facturas emitidas»',
+                        q: facturas(l.filas, 'emitida') })),
                       ...(hecho.dias ? [{ f: 'dias-tpv.xlsx', b: 'Facturas, eligiendo «Facturas emitidas»',
                         q: `${facturas(hecho.dias, 'dia')}: una factura por día, con su primera y su última factura del TPV. Antes, carga otra vez ConfiguracionExpedidas.XML (lleva el resumen del día)` }] : []),
                       ...(hecho.recibidas ? [{ f: 'recibidas.xlsx', b: 'Facturas, eligiendo «Facturas recibidas»', q: facturas(hecho.recibidas, 'recibida') }] : []),
@@ -609,7 +642,7 @@ export function SalidaErp10() {
                   <div style={{ marginTop: 8 }}>
                     <p>Antes de importar nada, carga en ERP10 cómo lee Sumied cada fichero:</p>
                     <ul style={{ margin: '6px 0', paddingLeft: 18 }}>
-                      <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_EXPEDIDAS.replace(/\n/g, '\r\n')), 'ConfiguracionExpedidas.XML', 'application/xml')}>ConfiguracionExpedidas.XML</button>: En ERP10: Importaciones › Facturas › Configurar Excel › Configuración, con «Facturas emitidas».</li>
+                      <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_EXPEDIDAS_CON_URL.replace(/\n/g, '\r\n')), 'ConfiguracionExpedidas.XML', 'application/xml')}>ConfiguracionExpedidas.XML</button>: En ERP10: Importaciones › Facturas › Configurar Excel › Configuración, con «Facturas emitidas». Lleva «Url documento» (columna AM): ERP10 baja el PDF de cada factura; el NIF y el nombre del cliente (AO y AP) y la retención (AQ a AU: tipo, base, %, cuota y subcuenta). La serie de cada factura va en la AN. Si ya la tenías cargada, cárgala otra vez.</li>
                       <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_ASIENTOS.replace(/\n/g, '\r\n')), 'ConfiguracionAsientos.XML', 'application/xml')}>ConfiguracionAsientos.XML</button>: En ERP10: Importaciones › Asientos › Configurar Excel › Configuración, con «No importar facturas» marcada.</li>
                       <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_RECIBIDAS.replace(/\n/g, '\r\n')), 'ConfiguracionRecibidas.XML', 'application/xml')}>ConfiguracionRecibidas.XML</button>: En ERP10: Importaciones › Facturas › Configurar Excel › Configuración, con «Facturas recibidas».</li>
                       <li><button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_SUBCUENTAS.replace(/\n/g, '\r\n')), 'ConfiguracionSubcuentas.XML', 'application/xml')}>ConfiguracionSubcuentas.XML</button>: En ERP10: Importaciones › Subcuentas › Configurar Excel › Configuración.</li>

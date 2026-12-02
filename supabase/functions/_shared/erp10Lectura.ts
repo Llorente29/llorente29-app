@@ -106,6 +106,8 @@ export function aEmitidas(r: Record<string, unknown>): EmitidasPorSalir {
         entryId: String(x.entryId), fecha: String(x.fecha), factura: { numero: s(f.numero), fecha: String(f.fecha) },
         cliente: { nombre: String(c.nombre ?? ''), nif: s(c.nif) }, origen: s(x.origen), rectificativa: x.rectificativa === true,
         tipoFactura: s(x.tipoFactura), operacion: String(x.operacion) as OperacionEmitida, recargo: n(x.recargo), retencion: n(x.retencion),
+        // X36c · Su serie de Sumied (la misma que en Cegid) y, si lleva retención, la base de las líneas que la llevan y su %.
+        serie: s(x.serie), retencionBase: x.retencionBase == null ? null : n(x.retencionBase), retencionPct: x.retencionPct == null ? null : n(x.retencionPct),
         lineas: ((x.lineas ?? []) as Record<string, unknown>[]).map((l) => ({
           cuenta: String(l.cuenta), plantilla: String(l.plantilla), debe: n(l.debe), haber: n(l.haber),
           tipoIva: l.tipoIva == null ? null : Number(l.tipoIva), baseIva: l.baseIva == null ? null : Number(l.baseIva),
