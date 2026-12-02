@@ -9,7 +9,8 @@ import { jsPDF } from 'jspdf'
 import { relacionDe } from '@/modules/conta/gestoria/r23/relacion'
 import { simplificadasDeLaBase } from '@/modules/conta/gestoria/r23n/simplificadas'
 import { filasExcelResumen, lineasCuadre, resumenDelMes, tablasResumen, TEXTO_SUPLIDO } from '@/modules/conta/gestoria/r23n/resumen'
-import { resumenPdf } from '@/modules/conta/gestoria/r23n/resumenPdf'
+import { ALTO_LOGO_PDF, resumenPdf } from '@/modules/conta/gestoria/r23n/resumenPdf'
+import { pngDePrueba } from './logoDePrueba'
 
 const NOTA_LARGA = 'Persona Inventada, pagó con tarjeta el 16/11; en Cegid puede ser el 900880 o el 900911 y no se sabe cuál, así que va sin destinatario hasta que QBO lo aclare.'
 const rel = relacionDe({
@@ -85,5 +86,50 @@ describe('R23n · lo que se factura en el mes, para QBO', () => {
     expect(textos.join(' ').replace(/\s+/g, ' ')).toContain(NOTA_LARGA)
     expect(textos).toContain('Diferencia')
     expect(textos).toContain('Cuadra al céntimo.')
+  })
+  // A11 · El logo de la empresa arriba a la izquierda, sin deformar, y el título a su derecha; sin logo, como antes.
+  const conEspia = () => {
+    const imagenes: { x: number; y: number; w: number; h: number; formato: string }[] = []
+    const textos: { t: string; x: number }[] = []
+    const Espia = function (o: ConstructorParameters<typeof jsPDF>[0]) {
+      const doc = new jsPDF(o)
+      const add = doc.addImage.bind(doc), text = doc.text.bind(doc)
+      doc.addImage = ((img: string, formato: string, x: number, y: number, w: number, h: number) => { imagenes.push({ x, y, w, h, formato }); return (add as (...a: unknown[]) => typeof doc)(img, formato, x, y, w, h) }) as typeof doc.addImage
+      doc.text = ((t: string | string[], x: number, ...resto: unknown[]) => { textos.push({ t: Array.isArray(t) ? t.join(' ') : t, x }); return (text as (...a: unknown[]) => typeof doc)(t, x, ...resto) }) as typeof doc.text
+      return doc
+    }
+    return { Espia: Espia as unknown as typeof jsPDF, imagenes, textos }
+  }
+  const CAB = { titulo: 'Lo que se factura en noviembre de 2026', subtitulo: 'Empresa Inventada · para QBO' }
+  it('A11 · con logo: arriba a la izquierda, con su proporción, discreto, y el título a su derecha', () => {
+    const { Espia, imagenes, textos } = conEspia()
+    const bytes = resumenPdf(Espia, r, { ...CAB, logo: { base64: pngDePrueba(300, 200), formato: 'PNG' } })
+    expect(new TextDecoder('latin1').decode(bytes.slice(0, 5))).toBe('%PDF-')
+    expect(imagenes).toHaveLength(1)
+    const [l] = imagenes
+    expect(l.x).toBe(14)
+    expect(l.h).toBe(ALTO_LOGO_PDF)
+    expect(l.w / l.h).toBeCloseTo(1.5)
+    const titulo = textos.find((x) => x.t === CAB.titulo)!
+    expect(titulo.x).toBeCloseTo(14 + l.w + 5)
+    // Las tablas, a todo el ancho: empiezan en el margen, no al lado del logo.
+    expect(textos.find((x) => x.t === tablasResumen(r)[0].titulo)!.x).toBe(14)
+  })
+  it('A11 · un logo alargado: hasta 4 veces el alto, entero; más, se encoge entero (4 veces de ancho) sin deformarse', () => {
+    const a = conEspia()
+    resumenPdf(a.Espia, r, { ...CAB, logo: { base64: pngDePrueba(400, 100), formato: 'PNG' } })
+    expect([a.imagenes[0].w, a.imagenes[0].h]).toEqual([4 * ALTO_LOGO_PDF, ALTO_LOGO_PDF])
+    const { Espia, imagenes } = conEspia()
+    resumenPdf(Espia, r, { ...CAB, logo: { base64: pngDePrueba(800, 100), formato: 'PNG' } })
+    expect(imagenes[0].w).toBe(4 * ALTO_LOGO_PDF)
+    expect(imagenes[0].w / imagenes[0].h).toBeCloseTo(8)
+  })
+  it('A11 · sin logo (o con uno que no se puede leer), como antes: el título en el margen y ninguna imagen', () => {
+    for (const logo of [null, undefined, { base64: btoa('no es una imagen'), formato: 'PNG' as const }]) {
+      const { Espia, imagenes, textos } = conEspia()
+      resumenPdf(Espia, r, { ...CAB, logo })
+      expect(imagenes).toHaveLength(0)
+      expect(textos.find((x) => x.t === CAB.titulo)!.x).toBe(14)
+    }
   })
 })

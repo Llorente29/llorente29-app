@@ -351,6 +351,8 @@ export function FacturarMesPage() {
     const x = armarLaRevision(incluye, antes?.facturas ?? [])
     return x ? { ...x, emisor: emisorQbo(d.datos!.empresa, logo ?? null) } : null
   }
+  // A11 · El logo de la empresa para el resumen en PDF y el Excel: el ya leído o, si no, se lee al pulsar.
+  const logoAlPulsar = async () => (lg.datos ? lg.datos.logo : accountId ? leerLogoEmpresa(accountId, empresa.id) : null)
   const paraQbo = {
     facturas: async () => {
       const x = await revisionAlPulsar()
@@ -396,7 +398,7 @@ export function FacturarMesPage() {
     )
     return (
       <RevisarFacturas empresa={empresa.nombre} mes={mes} emisor={emisor} revision={revision} direcciones={de.direcciones} cuentas555={c555.datos ?? null}
-        resumen={<ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} retiene={tabla.retiene} />}
+        resumen={<ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} logo={logoAlPulsar} retiene={tabla.retiene} />}
         otras={otras ? { facturas: otras.facturas, notas: otras.notas, desglose: desgloseTexto } : null}
         paso4={{ totalCent: todo.paso4.serie1.totalCent, facturas: todo.paso4.serie1.facturas }}
         alVolver={() => { setRevisando(null); setRevisarDesde(null) }}
@@ -659,7 +661,7 @@ export function FacturarMesPage() {
       relacion={mesSumied ? { alAbrir: () => { setViendoRelacion(clave); window.scrollTo({ top: 0 }) } } : null}
       envio={mesSumied ? { alAbrir: () => { setEnviando(clave); window.scrollTo({ top: 0 }) } } : null}
       conSumied={mesSumied && em.datos ? { vistoBueno: fraseVistoBueno(), emitidas: em.datos.emitidas, sinPdf: em.datos.sinPdf,
-        resumen: <ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} retiene={tabla.retiene} compacto /> } : null}
+        resumen: <ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} logo={logoAlPulsar} retiene={tabla.retiene} compacto /> } : null}
       alResolverPendiente={(k) => setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)} />
   )
 }

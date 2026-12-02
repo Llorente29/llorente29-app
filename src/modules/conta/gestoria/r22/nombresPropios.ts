@@ -17,10 +17,12 @@
 // Siempre en letra normal: lo que está todo en mayúsculas, con mayúscula inicial («VIGILANCIA DE NOTIFICACIONES» →
 // «Vigilancia de notificaciones»); lo que ya mezcla mayúsculas y minúsculas, como está («Asesoria Emprendimiento» →
 // «Asesoría Emprendimiento»); en los dos, con las tildes que Cegid se come y Contasimple con su mayúscula.
+// A11 (Julio, 02/12) · El recargo por cobro devuelto («Recargo Aplicado por Cobro Devuelto» en Cegid) sale como «Recargo por
+// cobro devuelto» y con su mes (lineas.ts), como las demás líneas. Los importes, los mismos.
 // QBO no cambia: sus líneas siguen con los nombres de la tabla aprobada (lineas.ts).
 // Lo prueba tests/unit/modules/conta/a10/susConceptos.test.ts.
 
-import { fraseNormal, nombreNormal } from './lineas'
+import { fraseNormal, nombreNormal, RECARGO_COBRO_DEVUELTO } from './lineas'
 import { TABLA_QBO, tablaDeEmpresa } from '../../../../../supabase/functions/_shared/cegidMandar'
 
 /**
@@ -61,6 +63,9 @@ export function tituloNormal(titulo: string): string {
 
 /** Un texto sin mayúsculas, tildes ni espacios de más: para ver si dos dicen lo mismo. */
 const clave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+/** A11 · Si un texto de Cegid es el del recargo por cobro devuelto («Recargo Aplicado por Cobro Devuelto», «RECARGO COBRO DEVUELTO»…). */
+export const esRecargoCobroDevuelto = (t: string) => /^recargo\b.*\bcobros? devueltos?\b/.test(clave(t))
 
 /** Una factura de Cegid de antes, con sus líneas como las guarda conta_cegid_factura.lineas. */
 export interface FacturaConLineas {
@@ -125,6 +130,7 @@ export function nombresPropios(facturas: readonly FacturaConLineas[], titulos: R
       const k = concepto.trim()
       const t = elMejor(delCliente.get(`${cliente}|${k}|${baseCent}`), texto) ?? elMejor(delConcepto.get(k)) ?? deConcepto(k)
       if (!t) return null
+      if (esRecargoCobroDevuelto(t)) return RECARGO_COBRO_DEVUELTO
       // El título del concepto con algo detrás (un nombre: «VIGILANCIA DE NOTIFICACIONES NIEVES»): lo de detrás, como un nombre.
       const titulo = deConcepto(k)
       const resto = titulo && clave(t).startsWith(`${clave(titulo)} `) ? t.replace(/\s+/g, ' ').trim().slice(titulo.replace(/\s+/g, ' ').trim().length).trim() : ''

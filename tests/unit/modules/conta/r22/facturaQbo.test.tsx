@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { FacturaQbo } from '@/modules/conta/gestoria/r22/FacturaQbo'
-import { facturaQboPdf, type DatosFacturaQbo, type TrabajadorQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import { facturaQboPdf, logoAnchoLibre, type DatosFacturaQbo, type TrabajadorQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import { pngDePrueba } from '../r23n/logoDePrueba'
 
 const t = (nombre: string): TrabajadorQbo => ({ nombre, cantidad: 1, precioCent: 1000, importeCent: 1000 })
 const datos = (trabajadores: TrabajadorQbo[]): DatosFacturaQbo => {
@@ -76,3 +77,58 @@ describe('R22c · la factura de QBO, en la pantalla y en el PDF', () => {
     expect(() => facturaQboPdf(jsPDF as never, { ...datos([t('Uno Prueba')]), totalCent: 1 })).toThrow(/no cuadra/)
   })
 })
+
+// A11 (Julio, 02/12) · El logo de la factura, sin deformar y hasta 4 veces más ancho que alto (antes, 2: un logo 4:1 salía
+// pequeño). Más alargado, o más ancho que el sitio libre hasta «Factura / Nº / Fecha», baja el alto; nunca se monta con ella.
+describe('A11 · el logo de la factura', () => {
+  const MM = 210 / 794
+  const logoDelPdf = (ancho: number, alto: number, o: Partial<DatosFacturaQbo> = {}) => {
+    const imgs: { x: number; y: number; w: number; h: number }[] = []
+    const derecha: number[] = []
+    const Espia = function (op: ConstructorParameters<typeof jsPDF>[0]) {
+      const doc = new jsPDF(op)
+      const add = doc.addImage.bind(doc), text = doc.text.bind(doc)
+      doc.addImage = ((img: string, f: string, x: number, y: number, w: number, h: number) => { imgs.push({ x, y, w, h }); return (add as (...a: unknown[]) => typeof doc)(img, f, x, y, w, h) }) as typeof doc.addImage
+      doc.text = ((t: string | string[], x: number, y: number, op2?: { align?: string }) => {
+        // Lo de la derecha de la cabecera (alineado a la derecha y arriba): dónde empieza.
+        if (op2?.align === 'right' && y < 60 && typeof t === 'string') derecha.push(x - doc.getTextWidth(t))
+        return (text as (...a: unknown[]) => typeof doc)(t, x, y, op2)
+      }) as typeof doc.text
+      return doc
+    }
+    const d = { ...datos([t('Uno Prueba')]), ...o }
+    facturaQboPdf(Espia as unknown as typeof jsPDF, { ...d, emisor: { ...d.emisor, logo: { base64: pngDePrueba(ancho, alto), formato: 'PNG' } } })
+    return { img: imgs[0], derecha: Math.min(...derecha) }
+  }
+  it('un logo 4:1 sale a 128 px de alto y 512 de ancho, sin deformar (antes, 256 × 128)', () => {
+    const { img, derecha } = logoDelPdf(800, 200)
+    expect(img.h / MM).toBeCloseTo(128)
+    expect(img.w / MM).toBeCloseTo(512)
+    expect(img.x + img.w).toBeLessThan(derecha)
+  })
+  it('cuadrado o 2:1, como antes: 128 px de alto y su proporción', () => {
+    expect(logoDelPdf(300, 300).img.w / MM).toBeCloseTo(128)
+    expect(logoDelPdf(400, 200).img.w / MM).toBeCloseTo(256)
+  })
+  it('más alargado que 4:1 (8:1): el ancho de 4:1 y el alto baja a la mitad, centrado en su caja; nunca deformado', () => {
+    const { img } = logoDelPdf(1600, 200)
+    expect(img.w / img.h).toBeCloseTo(8)
+    expect(img.w / MM).toBeCloseTo(512)
+    expect(img.h / MM).toBeCloseTo(64)
+    expect(img.y / MM).toBeCloseTo(52 + 32)
+  })
+  it('con un número, una fecha y el periodo largos: nunca se monta con «Factura / Nº / Fecha» (24 px de aire)', () => {
+    const { img, derecha } = logoDelPdf(800, 200, { numero: '2026/1/000123456', fecha: '2026-11-30', periodo: 'septiembre, octubre y noviembre 2026' })
+    expect(img.w / img.h).toBeCloseTo(4)
+    expect(img.x + img.w).toBeLessThanOrEqual(derecha - 24 * MM + 0.01)
+    expect(img.w / MM).toBeLessThanOrEqual(logoAnchoLibre(0))
+  })
+  it('en la pantalla: el mismo tope (512 px) y object-fit para no deformar', async () => {
+    const css = (await import('node:fs')).readFileSync('src/modules/conta/estilo/revisarFacturas.css', 'utf8')
+    const regla = css.match(/\.fq-logo \{[^}]*\}/)![0]
+    expect(regla).toContain('max-width: 512px')
+    expect(regla).toContain('object-fit: contain')
+    expect(css).toMatch(/\.fq-titulo \{ flex: 0 0 auto;/)
+  })
+})
+

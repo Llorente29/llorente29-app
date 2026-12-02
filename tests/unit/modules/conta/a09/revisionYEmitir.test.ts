@@ -58,3 +58,43 @@ describe('A09 · la factura del cobro partido', () => {
     expect(loteAEmitir(s.facturas).facturas[0].lineas.every((l) => l.precio == null)).toBe(true)
   })
 })
+
+// A11 (Julio, 02/12) · Con los nombres de sus conceptos (la autónoma), la línea del recargo sale «Recargo por cobro devuelto ·
+// octubre 2026» (cobrado en noviembre, facturado en diciembre: el mes de antes de su cargo, como la asesoría) (no «Recargo Aplicado por Cobro Devuelto» de Cegid), con el mismo criterio de mes que las demás líneas, y
+// las cifras no cambian: 2 × 1,6529 € y 63,31 + 13,29 − 7,50 = 69,10. El cliente y los textos, inventados; las cifras, las
+// del cliente que lo pidió (medido con SELECT en producción: sus facturas de Cegid de 2026 llevan ese título en el 0013).
+describe('A11 · el recargo por cobro devuelto, con su nombre y su mes', () => {
+  const anteriores = [{ serie: '1', cliente: 9589, fecha: 20261014, total: 69.1, lineas: [
+    { codigoConcepto: '00026', tituloConcepto: 'Asesoria Emprendimiento', importe: 50 }, { codigoConcepto: '0023', tituloConcepto: 'VIGILANCIA DE NOTIFICACIONES', importe: 10 },
+    { codigoConcepto: '', tituloConcepto: 'PAGO 14.10.26', importe: 0 }, { codigoConcepto: '0013', tituloConcepto: 'Recargo Aplicado por Cobro Devuelto', importe: 1.6529 }] }]
+  const mandado = [
+    m({ gcCobroId: k, concepto: '00026', texto: 'Asesoria Emprendimiento', base: 50, total: 53, cantidad: 1, precio: 50, retencionCent: 750 }),
+    m({ gcCobroId: `${k}:l2`, concepto: '0023', texto: 'Vigilancia de notificaciones', base: 10, total: 12.1, cantidad: 1, precio: 10, retencionCent: 0 }),
+    m({ gcCobroId: `${k}:l3`, concepto: '0013', texto: 'Recargo Aplicado por Cobro Devuelto', base: 3.31, total: 4, cantidad: 2, precio: 1.6529, retencionCent: 0 }),
+  ]
+  const propios = armarRevision({ mes: '2026-12', serie: '1', mandado, clientes: [{ codigo: 9589, nombre: 'Cliente de prueba', nif: '00000000T' }],
+    conceptos, anteriores, retiene: true, comoQbo: { conceptos: TABLA_AUTONOMA.comoQbo!, nombres: TABLA_AUTONOMA.cegid }, nombresPropios: true })
+  it('«Recargo por cobro devuelto · octubre 2026», con el mismo mes que «Asesoría Emprendimiento»', () => {
+    const f = propios.facturas[0]
+    const ls = f.filas.map((a) => a.fila).filter((x) => x.tipo === 'linea')
+    const recargo = ls.find((x) => x.importeCent === 331)!
+    expect(recargo).toMatchObject({ nombre: 'Recargo por cobro devuelto', mes: 'octubre 2026', cantidad: 2, precioCent: 165.29 })
+    const asesoria = ls.find((x) => x.importeCent === 5000)!
+    expect(asesoria.mes).toBe(recargo.mes)
+    expect(f.avisos.map((a) => a.tipo)).not.toContain('sin_servicio')
+  })
+  it('las cifras, las mismas: 63,31 + 13,29 − 7,50 = 69,10, y lo que se emite igual', () => {
+    const f = propios.facturas[0]
+    expect([f.baseCent, f.ivaCent, f.retencion?.cent, f.totalCent]).toEqual([6331, 1329, 750, 6910])
+    const e = loteAEmitir(propios.facturas).facturas[0]
+    expect(e.total_cent).toBe(6910)
+    expect(e.lineas.find((l) => l.base_cent === 331)).toMatchObject({ cantidad: 2, precio: 1.6529 })
+  })
+  it('sin nombres propios (QBO), como estaba: el recargo sin mes', () => {
+    const r = revisar(mandado)
+    const recargo = r.facturas[0].filas.map((a) => a.fila).find((x) => x.tipo === 'linea' && x.importeCent === 331)!
+    expect(recargo).toMatchObject({ mes: null })
+    expect((recargo as { nombre: string }).nombre).not.toBe('Recargo por cobro devuelto')
+  })
+})
+
