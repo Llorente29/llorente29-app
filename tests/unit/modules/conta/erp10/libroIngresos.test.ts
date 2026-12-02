@@ -9,9 +9,10 @@ import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import {
   aModoSalida, CAMPO_A_COLUMNA, COLUMNAS_LIBRO, descripcion, filaLibro, fraseSerie, grupoDeLaSerie, hojaComprobacion, importeTxt, leerFacturaLibro,
-  letra, libroDelMes, nombrePdfLibro, numeroLibro, porQueNoSale, type FacturaLibro, type LeidaLibro,
+  letra, libroDelMes, nombrePdfLibro, numeroLibro, porQueNoSale, RETENCION_PROFESIONALES, XML_LIBRO_INGRESOS, type FacturaLibro, type LeidaLibro,
 } from '@/modules/conta/erp10/libroIngresos'
 import { libroErp10 } from '@/modules/conta/erp10/ficheros'
+import { columnas } from '../../../../../supabase/functions/_shared/diezExcel.ts'
 
 const MODO = aModoSalida({ modo: 'libro_ingresos', actividad: '2', grupos: { '*': '01', '3': '02' } })
 
@@ -57,7 +58,7 @@ describe('X39 · cada factura', () => {
     // A Fecha introducción, B Fecha factura, C Nº, D Actividad, E NIF, F Nombre, G Grupo, H-J IVA 1, K-N retención, O Total, P Descripción.
     expect(f).toEqual([
       '2026-11-30T12:00:00.000Z', '2026-11-30T12:00:00.000Z', x.numero, 2, 'B00000000', 'Cliente Inventado, S.L.', '01',
-      110, 21, 23.1, 'PRO', 100, 15, 15, 118.1, 'Asesoría inventada · Recargo inventado',
+      110, 21, 23.1, 'Profesiona', 100, 15, 15, 118.1, 'Asesoría inventada · Recargo inventado',
     ])
     expect(COLUMNAS_LIBRO).toHaveLength(16)
   })
@@ -136,7 +137,7 @@ describe('X39 · el mes', () => {
   })
 })
 
-describe('X39 · campo → columna (sin XML: lo asigna Julio a mano)', () => {
+describe('X39 · campo → columna y la configuración de ERP10', () => {
   it('el orden medido por Julio, A a P', () => {
     expect(CAMPO_A_COLUMNA.map((c) => `${c.letra} ${c.campo}`)).toEqual([
       'A Fecha introducción', 'B Fecha factura', 'C Nº factura', 'D Actividad', 'E N.I.F.', 'F Nombre', 'G Grupo ingresos/gastos',
@@ -144,5 +145,14 @@ describe('X39 · campo → columna (sin XML: lo asigna Julio a mano)', () => {
       'N Cuota (retención)', 'O Total factura', 'P Descripción factura',
     ])
     expect(letra(28)).toBe('AB')
+  })
+  it('la configuración de Julio pone cada campo en la columna de la tabla', () => {
+    expect(columnas(XML_LIBRO_INGRESOS)).toEqual({
+      '001': 1, '002': 2, '006': 3, '033': 4, '003': 5, '005': 6, '007': 7, '009': 8, '010': 9, '011': 10,
+      '029': 11, '030': 12, '031': 13, '032': 14, '034': 15, '048': 16,
+    })
+    expect(XML_LIBRO_INGRESOS).toMatch(/^<\?xml version="1.0" encoding="UTF-8" standalone="yes"\?>\n<Configuracion_Excel_EST xmlns="Configuracion_Excel_EST">/)
+    expect(XML_LIBRO_INGRESOS).toContain('<Valor01>Profesiona</Valor01>')
+    expect(RETENCION_PROFESIONALES).toBe('Profesiona')
   })
 })

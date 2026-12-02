@@ -15,8 +15,8 @@
 // el Excel no puede llevar (rectificativa, recargo de equivalencia, suplidos, más de un tipo de IVA, sin NIF) no sale y
 // se dice por qué; mientras haya una así, no se baja nada del mes (va entero o no va, como en el X36c).
 //
-// Las columnas, en el orden que midió Julio (abajo). Sin XML: los códigos de esa configuración no están medidos. El PDF no
-// tiene campo en esta importación: se adjunta aparte, en un ZIP con un PDF por factura nombrado por su número.
+// Las columnas, en el orden que midió Julio, y su configuración (XML_LIBRO_INGRESOS), la que exportó él de ERP10. El PDF
+// no tiene campo en esta importación: se adjunta aparte, en un ZIP con un PDF por factura nombrado por su número.
 //
 // Puro: sin red ni base.
 
@@ -55,8 +55,7 @@ export const grupoDeLaSerie = (m: Pick<ModoSalida, 'grupos'>, serie: string): st
 //
 // El orden que midió Julio el 02/12 en Configurar Excel de la importación de facturas del libro de ingresos (la de la
 // empresa del autónomo; su configuración es otra, «Configuracion_Excel_EST», y NO tiene campo para el PDF). Los códigos
-// de los campos de esa configuración no están medidos: no se escribe ningún XML. Julio asigna las columnas a mano con la
-// tabla «campo → columna» de la pantalla; cuando mande el XML relleno, se pone aquí.
+// de cada campo, los de XML_LIBRO_INGRESOS (abajo).
 
 /** Cada columna del Excel (1 = A), con el nombre del campo tal como sale en Configurar Excel. */
 export const COLUMNAS_LIBRO: readonly { col: number; campo: string; grupo: string }[] = [
@@ -89,6 +88,17 @@ export function letra(col: number): string {
 /** La tabla «campo → columna» para asignarla a mano en Configurar Excel. */
 export const CAMPO_A_COLUMNA = COLUMNAS_LIBRO.map((c) => ({ campo: c.campo, grupo: c.grupo, letra: letra(c.col) }))
 
+/**
+ * La configuración de la importación del libro de ingresos, TAL CUAL la exportó Julio de ERP10 el 02/12, rellena con
+ * estas columnas (Campo001 Fecha introducción … Campo048 Descripción). La retención: ERP10 corta el tipo a 10 letras y
+ * guardó «Profesiona» (Configuracion2 › Campo029): la columna K lleva exactamente eso.
+ */
+export const XML_LIBRO_INGRESOS = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Configuracion_Excel_EST xmlns=\"Configuracion_Excel_EST\">\n  <Configuracion>\n    <Campo001>1</Campo001>\n    <Campo002>2</Campo002>\n    <Campo003>5</Campo003>\n    <Campo005>6</Campo005>\n    <Campo006>3</Campo006>\n    <Campo007>7</Campo007>\n    <Campo034>15</Campo034>\n    <Campo033>4</Campo033>\n    <Campo029>11</Campo029>\n    <Campo030>12</Campo030>\n    <Campo031>13</Campo031>\n    <Campo032>14</Campo032>\n    <Campo048>16</Campo048>\n    <Campo009>8</Campo009>\n    <Campo010>9</Campo010>\n    <Campo011>10</Campo011>\n  </Configuracion>\n  <Configuracion2>\n    <Campo008><Emitidas/><Recibidas/></Campo008>\n    <Campo029>\n      <Situacion><Valor01>0</Valor01><Valor02>0</Valor02><Valor03>Profesiona</Valor03></Situacion>\n      <Valor01>Profesiona</Valor01>\n    </Campo029>\n    <Campo047><TipoIdentificacion/></Campo047>\n    <Campo050><Emitidas/><Recibidas/></Campo050>\n    <Campo051><TipoExencion/></Campo051>\n    <Campo055><TipoFacturaRectificativa/></Campo055>\n    <Campo056><TipoRectificacion/></Campo056>\n  </Configuracion2>\n</Configuracion_Excel_EST>\n"
+
+/** El tipo de retención de profesionales, como lo guarda ERP10 (cortado a 10 letras). */
+export const RETENCION_PROFESIONALES = 'Profesiona'
+
+export const FICHERO_CONFIGURACION_LIBRO = 'ConfiguracionLibroIngresos.XML'
 export const FICHERO_LIBRO = 'libro-de-ingresos.xlsx'
 export const FICHERO_PDFS = 'pdf-libro-de-ingresos.zip'
 
@@ -215,7 +225,7 @@ export function filaLibro(x: LeidaLibro, o: { actividad: string | null }): (stri
   poner(4, o.actividad ? Number(o.actividad) : ''); poner(5, x.nif); poner(6, x.nombre); poner(7, x.grupo ?? '')
   const i = x.iva[0]
   if (i) { poner(8, eur(i.base)); poner(9, i.pct); poner(10, eur(i.cuota)) }
-  if (x.retencion) { poner(11, 'PRO'); poner(12, eur(x.retencion.base)); poner(13, x.retencion.pct); poner(14, eur(x.retencion.cuota)) }
+  if (x.retencion) { poner(11, RETENCION_PROFESIONALES); poner(12, eur(x.retencion.base)); poner(13, x.retencion.pct); poner(14, eur(x.retencion.cuota)) }
   poner(15, eur(x.total)); poner(16, x.descripcion)
   return f
 }

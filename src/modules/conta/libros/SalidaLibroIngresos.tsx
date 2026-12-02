@@ -7,8 +7,8 @@
 //   retención y total) y las que no pueden ir en el Excel, con su porqué (regla 7). El mes va entero o no va.
 //   Paso 2 · «Impórtalo en ERP10»: UN fichero, libro-de-ingresos.xlsx, con el botón de ERP10 donde se importa, y los
 //   PDF aparte (esta importación no tiene campo para el PDF, lo midió Julio el 02/12): un ZIP con un PDF por factura,
-//   nombrado por su número (2026_1_574.pdf). «La primera vez», la tabla «campo → columna» para asignarla a mano en
-//   Configurar Excel (sin XML: sus códigos no están medidos). Sin subcuentas.xlsx ni asientos.
+//   nombrado por su número (2026_1_574.pdf). «La primera vez», ConfiguracionLibroIngresos.XML (la que exportó Julio) y
+//   la tabla «campo → columna». Sin subcuentas.xlsx ni asientos.
 //   Paso 3 · «Comprueba con el libro de ingresos de ERP10»: lo que tiene que salir en ERP10, serie a serie (cuántas
 //   facturas, la primera y la última, y el total). Sin sumas y saldos: esta empresa no tiene cuentas en ERP10.
 //
@@ -23,7 +23,7 @@ import { Hueso } from '@/modules/conta/ui/piezas'
 import { comprimirPdfs, mesEnPalabras } from '@/modules/conta/erp10/salida'
 import { libroErp10 } from '@/modules/conta/erp10/ficheros'
 import {
-  CAMPO_A_COLUMNA, FICHERO_LIBRO, FICHERO_PDFS, filaLibro, fraseSerie, grupoDeLaSerie, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale,
+  CAMPO_A_COLUMNA, FICHERO_CONFIGURACION_LIBRO, FICHERO_LIBRO, FICHERO_PDFS, XML_LIBRO_INGRESOS, filaLibro, fraseSerie, grupoDeLaSerie, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale,
   type ModoSalida,
 } from '@/modules/conta/erp10/libroIngresos'
 import { leerFacturasLibro } from '@/modules/conta/services/libroIngresosService'
@@ -214,7 +214,7 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
                 <button type="button" className="cxe-enlace" aria-expanded={primeraVez} onClick={() => setPrimeraVez((v) => !v)}><strong>La primera vez</strong></button>
                 {primeraVez && (
                   <div style={{ marginTop: 8 }} data-prueba="primera-vez-libro">
-                    <p>En Facturas › Configurar Excel, con «Facturas emitidas», pon cada campo en su columna y guárdalo:</p>
+                    <p>En Facturas › Configurar Excel, con «Facturas emitidas», carga <button type="button" className="cxe-enlace" onClick={() => bajar(new TextEncoder().encode(XML_LIBRO_INGRESOS.replace(/\n/g, '\r\n')), FICHERO_CONFIGURACION_LIBRO, 'application/xml')}>{FICHERO_CONFIGURACION_LIBRO}</button>. Pone cada campo en su columna:</p>
                     <table className="cxe-tabla" aria-label="Cada campo, en su columna" style={{ marginTop: 6 }}>
                       <thead><tr><th>Campo de ERP10</th><th>Columna</th></tr></thead>
                       <tbody>{CAMPO_A_COLUMNA.map((c) => <tr key={c.letra}><td>{c.campo}</td><td><strong>{c.letra}</strong></td></tr>)}</tbody>
