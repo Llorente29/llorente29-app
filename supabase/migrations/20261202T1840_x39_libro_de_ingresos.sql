@@ -35,7 +35,8 @@ alter table public.conta_erp10_libro_ingresos enable row level security;
 drop policy if exists conta_erp10_libro_ingresos_leer on public.conta_erp10_libro_ingresos;
 create policy conta_erp10_libro_ingresos_leer on public.conta_erp10_libro_ingresos
   for select to authenticated using (public.belongs_to_account(account_id));
-revoke all on public.conta_erp10_libro_ingresos from anon;
+revoke all on public.conta_erp10_libro_ingresos from anon, authenticated;
+-- Solo se lee: se escribe con conta_erp10_salida_modo_poner (los permisos por defecto de Supabase darían también escribir).
 grant select on public.conta_erp10_libro_ingresos to authenticated;
 grant all on public.conta_erp10_libro_ingresos to service_role;
 
