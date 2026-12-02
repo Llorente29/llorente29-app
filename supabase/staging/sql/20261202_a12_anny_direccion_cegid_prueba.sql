@@ -16,6 +16,8 @@
 --   9007         · Cegid sin población (y la ficha tampoco la tiene): no se toca. No es de noviembre.
 --   9008         · la calle de Cegid lleva el CP dentro: no se toca (saldría repetido). No es de noviembre.
 --   9009 partes  · con provincia en la ficha: la provincia se queda.
+--   14   sumied  · el cliente 14 (Julio, opción A): la calle con «28052 MADRID» al final y su CP; Cegid con una calle sin
+--                   número y otro CP. Se queda la de Sumied, partida: la calle sin el final, su CP, MADRID y la provincia de Cegid.
 -- Y una ficha de OTRA empresa de la cuenta, sin dirección, atada al mismo código 9001 de su propio Cegid: no se toca; y
 -- otra, cliente de las dos empresas (9010 en la autónoma), sin dirección: tampoco (su dirección es de las dos).
 -- Los caminos: 2 la migración; 3 lo que deja (y la regla de conta_qbo_emitir para los de noviembre); 4 la vuelta atrás lo
@@ -64,6 +66,15 @@ begin
     ('a1200000-0000-4000-8000-000000000009', v_acc, 'CALLE INVENTADA 9', null, null, 'Madrid');
   -- El catálogo de provincias por CP (la 0550 lo llena; la base local de W09 no lo trae): las dos de la prueba.
   insert into public.conta_provincia_cp (prefijo, provincia) values ('28', 'Madrid'), ('08', 'Barcelona') on conflict do nothing;
+  -- El cliente 14.
+  insert into public.party (id, account_id, name, tax_id) values ('a1200000-0000-4000-8000-000000000014', v_acc, 'Ficha A12 14', '00000014X');
+  insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente) values (v_e, 'a1200000-0000-4000-8000-000000000014', v_acc, 14);
+  insert into public.customer_fiscal (party_id, account_id, fiscal_street, fiscal_postal_code) values
+    ('a1200000-0000-4000-8000-000000000014', v_acc, 'CALLE INVENTADA 14 Planta 1 Pta. A 28052 MADRID', '28052');
+  insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif, direccion, codigo_postal, poblacion, provincia) values
+    (v_e, v_acc, 14, 'Cliente A12 14', '00000014X', 'CL MADRID', '28011', 'MADRID', 'MADRID');
+  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado)
+  values (v_e, v_acc, 'A12-14', '2026-11', 14, '0001', '1', 'Prueba A12', 10, 12.10, 'mandada');
   -- Su Cegid.
   insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif, direccion, codigo_postal, poblacion, provincia) values
     (v_e, v_acc, 9001, 'Cliente A12 1', '00000001X', 'CL INVENTADA 1', '28001', 'MADRID', 'MADRID'),
@@ -128,24 +139,34 @@ begin
         (select row(f.fiscal_street, f.fiscal_postal_code, f.fiscal_city, f.fiscal_province)::text from public.customer_fiscal f where f.party_id = ('a1200000-0000-4000-8000-00000000000' || r.i)::uuid);
     end if;
   end loop;
+  -- El 14: la de Sumied, partida.
+  if not exists (select 1 from public.customer_fiscal where party_id = 'a1200000-0000-4000-8000-000000000014'
+                  and fiscal_street = 'CALLE INVENTADA 14 Planta 1 Pta. A' and fiscal_postal_code = '28052' and fiscal_city = 'MADRID' and fiscal_province = 'MADRID') then
+    raise exception 'PRUEBA A12 · 3: el cliente 14 no queda con la dirección de Sumied partida: %.',
+      (select row(fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province)::text from public.customer_fiscal where party_id = 'a1200000-0000-4000-8000-000000000014');
+  end if;
   -- La otra empresa no se toca.
   if exists (select 1 from public.customer_fiscal where party_id in ('a1200000-0000-4000-8000-0000000000f1', 'a1200000-0000-4000-8000-0000000000f2') and fiscal_street is not null) then
     raise exception 'PRUEBA A12 · 3: ha tocado la ficha de otra empresa o la compartida.';
   end if;
-  -- El respaldo: 6 fichas (1, 2, 3, 4, 6 y 9), cada una con su caso.
+  -- El respaldo: 7 fichas (14, 1, 2, 3, 4, 6 y 9), cada una con su caso.
   select count(*) into n from public.conta_respaldo_a12_direccion;
-  if n <> 6 then raise exception 'PRUEBA A12 · 3: el respaldo tiene % fichas y tenían que ser 6.', n; end if;
+  if n <> 7 then raise exception 'PRUEBA A12 · 3: el respaldo tiene % fichas y tenían que ser 7.', n; end if;
   if (select string_agg(codigo_cliente || ':' || caso, ',' order by codigo_cliente) from public.conta_respaldo_a12_direccion)
-     <> '9001:vacia,9002:partes,9003:calle,9004:entera,9006:vacia,9009:partes' then
+     <> '14:sumied,9001:vacia,9002:partes,9003:calle,9004:entera,9006:vacia,9009:partes' then
     raise exception 'PRUEBA A12 · 3: los casos no son los esperados: %.', (select string_agg(codigo_cliente || ':' || caso, ',' order by codigo_cliente) from public.conta_respaldo_a12_direccion);
   end if;
-  -- Cada cambio apuntado, de Cegid, con quien y del mismo lote: calle 4 (1, 3, 4, 6), cp 5 (1, 2, 4, 6, 9), ciudad 6 (todas),
-  -- provincia 5 (1, 2, 3, 4, 6; la 9 ya la tenía).
+  -- Cada cambio apuntado, con quien y del mismo lote: calle 5 (14, 1, 3, 4, 6), cp 5 (1, 2, 4, 6, 9; el 14 ya lo tenía),
+  -- ciudad 7 (todas), provincia 6 (14, 1, 2, 3, 4, 6; la 9 ya la tenía). Del 14, la calle y la ciudad de fuente Sumied.
   if (select string_agg(campo || ' ' || k, ', ' order by campo) from (select campo, count(*) k from public.conta_cliente_dato_cambio
-        where party_id::text like 'a1200000-%' and fuente = 'Cegid' and como = 'elegido' and hecho_por_nombre = 'Julio (02/12, A12)' group by 1) z)
-     <> 'calle 4, ciudad 6, cp 5, provincia 5' then
+        where party_id::text like 'a1200000-%' and fuente in ('Cegid', 'Sumied') and como = 'elegido' and hecho_por_nombre = 'Julio (02/12, A12)' group by 1) z)
+     <> 'calle 5, ciudad 7, cp 5, provincia 6' then
     raise exception 'PRUEBA A12 · 3: los cambios apuntados no son los esperados: %.', (select string_agg(campo || ' ' || k, ', ' order by campo) from (select campo, count(*) k
       from public.conta_cliente_dato_cambio where party_id::text like 'a1200000-%' group by 1) z);
+  end if;
+  if (select string_agg(campo, ',' order by campo) from public.conta_cliente_dato_cambio where party_id = 'a1200000-0000-4000-8000-000000000014' and fuente = 'Sumied')
+     is distinct from 'calle,ciudad' then
+    raise exception 'PRUEBA A12 · 3: del 14, la calle y la ciudad tienen que ir apuntadas con fuente Sumied.';
   end if;
   if (select count(distinct lote) from public.conta_cliente_dato_cambio where party_id::text like 'a1200000-%') <> 1 then
     raise exception 'PRUEBA A12 · 3: los cambios no son de un solo lote.';
@@ -165,7 +186,7 @@ begin
   if exists (select 1 from public.customer_fiscal f join public.conta_respaldo_a12_direccion rr on rr.party_id = f.party_id where strpos(f.fiscal_street, f.fiscal_postal_code) > 0) then
     raise exception 'PRUEBA A12 · 3: alguna calle queda con el CP dentro.';
   end if;
-  raise notice 'PRUEBA A12 · 3: 6 fichas con la dirección de Cegid, cada caso como toca; 9005, 9007, 9008, la compartida y la de otra empresa sin tocar; los de noviembre, todos emitibles.';
+  raise notice 'PRUEBA A12 · 3: 7 fichas con su dirección, cada caso como toca (el 14, la de Sumied partida); 9005, 9007, 9008, la compartida y la de otra empresa sin tocar; los de noviembre, todos emitibles.';
 end $$;
 
 -- 4 · La vuelta atrás ------------------------------------------------------------------------------------------------------------

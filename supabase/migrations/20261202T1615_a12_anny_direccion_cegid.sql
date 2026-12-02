@@ -19,6 +19,10 @@
 --   · «entera»  como «calle», pero el CP que ya tiene la ficha no es el de Cegid: son dos direcciones distintas, y la calle
 --               de Cegid con el CP de Sumied no sería ninguna. La dirección entera pasa a ser la de Cegid (calle, CP,
 --               población y provincia). Es el único caso en que se cambia un CP que ya estaba (se cuenta en el PR).
+--   · «sumied»  SOLO el cliente 14 (Julio, 02/12, opción A): su calle en Cegid es «CL MADRID», sin número, y no se pone.
+--               Se queda la de Sumied, partida en SQL desde su propio valor: la calle sin el « <CP> <población>» del final;
+--               el CP, el que ya tiene; la población, el texto de detrás del CP; la provincia, la de Cegid si falta. PARA si
+--               la calle no acaba en su CP y una población.
 --   Nunca se pisa un dato que ya está salvo esos dos: la calle con el CP o la población dentro, y el CP de «entera».
 --   No se toca (y se cuenta): la ficha que es también cliente de otra empresa de la cuenta (la dirección es de las dos y el
 --   Cegid de la otra puede decir otra cosa), la ficha a la que Cegid no da la parte que falta, y la que quedaría con el CP
@@ -60,6 +64,7 @@ revoke all on public.conta_respaldo_a12_direccion from public, anon, authenticat
 do $$
 declare
   v_e     constant uuid := 'dc43e21d-2992-4eb3-a378-c867f86d6644';
+  v_14    constant int  := 14;  -- Julio (02/12, opción A): su dirección, la de Sumied partida (ver arriba)
   v_quien constant text := 'Julio (02/12, A12)';
   v_lote  constant uuid := gen_random_uuid();
   v_cuenta uuid; v_n int; v_txt text; x record;
@@ -96,16 +101,23 @@ begin
                                       or rtrim(upper(s), ' ,.-)') like '%,' || upper(kpo)))) embebida
       from b
   ), c as (
-    select e.*, case when s is null then 'vacia' when not embebida then 'partes'
+    select e.*, case when cod = v_14 then 'sumied' when s is null then 'vacia' when not embebida then 'partes'
                      when cp is not null and kcp is not null and cp <> kcp then 'entera' else 'calle' end caso
       from e
   )
   select c.*,
-         case when caso = 'partes' then s else coalesce(kd, s) end ns,
-         case when caso = 'entera' then kcp else coalesce(cp, kcp) end ncp,
-         case when caso = 'entera' then kpo else coalesce(ci, kpo) end nci,
+         case when caso = 'sumied' then nullif(btrim(regexp_replace(s, '[[:space:],]*\m' || cp || '\M.*$', '')), '')
+              when caso = 'partes' then s else coalesce(kd, s) end ns,
+         case when caso = 'sumied' then cp when caso = 'entera' then kcp else coalesce(cp, kcp) end ncp,
+         case when caso = 'sumied' then coalesce(ci, nullif(btrim(substring(s from '\m' || cp || '\M[[:space:],]+(.+)$')), ''))
+              when caso = 'entera' then kpo else coalesce(ci, kpo) end nci,
          case when caso = 'entera' then coalesce(kpr, pr) else coalesce(pr, kpr) end npr
     from c;
+
+  -- El 14: su calle de Sumied tiene que acabar en su CP y una población; si no, no se adivina.
+  if exists (select 1 from _a12 where caso = 'sumied' and (s is null or cp is null or ns is null or nci is null or strpos(ns, cp) > 0)) then
+    raise exception 'A12 · 1615: la calle del cliente 14 no acaba en su código postal y una población: no se sabe partirla. No se toca nada.';
+  end if;
 
   -- Un cliente de Cegid por ficha: si una ficha estuviera atada a dos, no se sabría cuál vale.
   select count(*) into v_n from (select party_id from _a12 group by 1 having count(*) > 1) d;
@@ -139,21 +151,22 @@ begin
     v_txt := case x.caso
       when 'vacia'  then 'Decisión de Julio (02/12): la dirección es la de Cegid. La ficha no tenía calle.'
       when 'partes' then 'Decisión de Julio (02/12): la dirección es la de Cegid. La ficha tenía la calle; se completa lo que faltaba.'
+      when 'sumied' then 'Decisión de Julio (02/12, opción A): su calle en Cegid no tiene número; se queda la de Sumied, con el código postal y la población de su final en su campo.'
       when 'calle'  then 'Decisión de Julio (02/12): la dirección es la de Cegid. La calle de la ficha llevaba dentro el código postal o la población y en la factura salían repetidos.'
       else 'Decisión de Julio (02/12): la dirección es la de Cegid. La calle de la ficha llevaba dentro otro código postal: era otra dirección.' end;
     if x.ns is distinct from x.fs0 then
       insert into public.conta_cliente_dato_cambio (account_id, company_id, party_id, campo, valor_antes, valor_nuevo, fuente, porque, como, lote, hecho_por, hecho_por_nombre)
-      values (v_cuenta, v_e, x.party_id, 'calle', x.fs0, x.ns, 'Cegid', v_txt, 'elegido', v_lote, null, v_quien);
+      values (v_cuenta, v_e, x.party_id, 'calle', x.fs0, x.ns, case when x.caso = 'sumied' then 'Sumied' else 'Cegid' end, v_txt, 'elegido', v_lote, null, v_quien);
       v_calle := v_calle + 1;
     end if;
     if x.ncp is distinct from x.fcp0 then
       insert into public.conta_cliente_dato_cambio (account_id, company_id, party_id, campo, valor_antes, valor_nuevo, fuente, porque, como, lote, hecho_por, hecho_por_nombre)
-      values (v_cuenta, v_e, x.party_id, 'cp', x.fcp0, x.ncp, 'Cegid', v_txt, 'elegido', v_lote, null, v_quien);
+      values (v_cuenta, v_e, x.party_id, 'cp', x.fcp0, x.ncp, case when x.caso = 'sumied' then 'Sumied' else 'Cegid' end, v_txt, 'elegido', v_lote, null, v_quien);
       v_cp := v_cp + 1;
     end if;
     if x.nci is distinct from x.fci0 then
       insert into public.conta_cliente_dato_cambio (account_id, company_id, party_id, campo, valor_antes, valor_nuevo, fuente, porque, como, lote, hecho_por, hecho_por_nombre)
-      values (v_cuenta, v_e, x.party_id, 'ciudad', x.fci0, x.nci, 'Cegid', v_txt, 'elegido', v_lote, null, v_quien);
+      values (v_cuenta, v_e, x.party_id, 'ciudad', x.fci0, x.nci, case when x.caso = 'sumied' then 'Sumied' else 'Cegid' end, v_txt, 'elegido', v_lote, null, v_quien);
       v_ciudad := v_ciudad + 1;
     end if;
     if x.npr is distinct from x.fpr0 and x.npr is not null then
@@ -181,8 +194,16 @@ begin
     left join public.customer_fiscal f on f.party_id = cc.party_id
     join public.conta_cegid_cliente k on k.company_id = v_e and k.codigo = t.cliente
    where (coalesce(btrim(f.fiscal_street), '') = '' or coalesce(btrim(f.fiscal_postal_code), '') = '' or coalesce(btrim(f.fiscal_city), '') = '')
-     and coalesce(btrim(k.direccion), '') <> '' and coalesce(btrim(k.codigo_postal), '') ~ '^\d{5}$' and coalesce(btrim(k.poblacion), '') <> '';
+     and t.cliente <> v_14 and coalesce(btrim(k.direccion), '') <> '' and coalesce(btrim(k.codigo_postal), '') ~ '^\d{5}$' and coalesce(btrim(k.poblacion), '') <> '';
   if v_n > 0 then raise exception 'A12 · 1615: % clientes de noviembre siguen sin la dirección completa teniéndola en Cegid (%): PARA.', v_n, v_txt; end if;
+
+  -- El 14 no entra en la comprobación de «tiene Cegid»: se mira aparte. Si es de la empresa y está en el respaldo, con la
+  -- dirección completa y la calle sin su CP dentro.
+  if exists (select 1 from public.conta_respaldo_a12_direccion r join public.customer_fiscal f on f.party_id = r.party_id
+              where r.codigo_cliente = v_14 and (coalesce(btrim(f.fiscal_street), '') = '' or coalesce(btrim(f.fiscal_postal_code), '') = ''
+                    or coalesce(btrim(f.fiscal_city), '') = '' or strpos(f.fiscal_street, f.fiscal_postal_code) > 0)) then
+    raise exception 'A12 · 1615: el cliente 14 no ha quedado con su dirección partida: PARA.';
+  end if;
 
   select count(*) into v_n from public.conta_respaldo_a12_direccion;
   raise notice 'A12 · 1615: % fichas con la dirección de Cegid (% filas nuevas de customer_fiscal); campos: calle %, CP %, población %, provincia %. Por caso: %.',
