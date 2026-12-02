@@ -349,12 +349,14 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
       continue
     }
     // R22g · El texto añadido sale detrás del mes, con su mismo estilo («… · octubre 2026 · <texto>»).
+    // A05 · Con «en lugar del nombre», la línea dice el texto («Renta anual 2025») y no el nombre del servicio.
     const texto = l.correccion?.texto?.trim() || null
-    const mesYTexto = [mesTxt, texto].filter(Boolean).join(' · ') || null
+    const enLugar = !!(texto && l.correccion?.enLugarDelNombre)
+    const mesYTexto = (enLugar ? mesTxt : [mesTxt, texto].filter(Boolean).join(' · ')) || null
     filas.push({
-      fila: { tipo: 'linea', nombre: n.nombre, mes: mesYTexto, explicacion, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent },
+      fila: { tipo: 'linea', nombre: enLugar ? texto! : n.nombre, mes: mesYTexto, explicacion, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent },
       claves: [l.clave],
-      avisos: n.aviso ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
+      avisos: n.aviso && !enLugar ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
     })
   }
   // El orden de la maqueta: los servicios de la tabla en su orden (gestoría, laboral, Contasimple, vigilancia, oficina

@@ -44,6 +44,8 @@
 //   · R23k · { company_id, accion: 'cambiar_cliente', mes, serie, de, a } y { …, accion: 'repartir', mes, clave, a, cent }:
 //     «Cambiar el cliente» de una factura y «Repartir un cobro entre dos clientes», desde «Revisar las facturas»
 //     (cambiar.ts): las mismas líneas, a otro cliente en Cegid (o solo en Sumied si ya están retiradas).
+//   · A05 (Julio, 02/12) · «mandar» acepta también un cobro de antes que GoCardless paga en una remesa del mes y no tiene
+//     factura (_conta_gc_cobros_de_antes): lo cobrado en el mes lleva factura del mes.
 // La autónoma (una empresa que factura con retención): A01 (Julio, 01/12) · se le manda con SUS conceptos de Cegid y la
 // retención según lo cobrado (tablaDeEmpresa y baseConRetencion de _shared/cegidMandar.ts). Lo del banco y «Repartir»
 // aún no: las reglas del banco (_shared/cegidBanco.ts) son las de QBO. Una persona física sin su tabla de conceptos, nada.
@@ -247,6 +249,14 @@ Deno.serve(async (req) => {
       const { data: cs, error: e1 } = await srv.from("conta_gc_cobro").select("gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, descripcion").eq("company_id", companyId).in("gc_id", ids);
       if (e1) return json({ error: `no se han podido leer los cobros: ${e1.message}` }, 500);
       const cobros = (cs ?? []) as Fila[];
+      // A05 (Julio, 02/12) · Lo cobrado en el mes lleva factura del mes: un cobro de antes que GoCardless paga en una remesa
+      // de este mes y no tiene factura también es de este mes (_conta_gc_cobros_de_antes, la misma regla que la relación).
+      let deAntes = new Set<string>();
+      if (cobros.some((x) => String(x.fecha).slice(0, 7) !== mes)) {
+        const { data: da, error: eda } = await srv.rpc("_conta_gc_cobros_de_antes", { p_company: companyId, p_mes: `${mes}-01` });
+        if (eda) return json({ error: `no se han podido leer los cobros de antes pagados en ${mes}: ${eda.message}` }, 500);
+        deAntes = new Set(((da ?? []) as Fila[]).map((x) => String(x.gc_id)));
+      }
       const subsIds = cobros.map((x) => x.suscripcion_gc_id).filter(Boolean);
       const { data: ss } = subsIds.length ? await srv.from("conta_gc_suscripcion").select("gc_id, nombre, gc_cliente_id").eq("company_id", companyId).in("gc_id", subsIds) : { data: [] };
       const sus = new Map(((ss ?? []) as Fila[]).map((x) => [String(x.gc_id), x]));
@@ -271,7 +281,7 @@ Deno.serve(async (req) => {
         const x = cobros.find((y) => y.gc_id === id);
         if (!x) { malos.push(`${id}: no es de esta empresa`); continue; }
         if (!(COBRADO_GC as readonly string[]).includes(String(x.estado))) { malos.push(`${id}: no está cobrado («${x.estado}»)`); continue; }
-        if (String(x.fecha).slice(0, 7) !== mes) { malos.push(`${id}: no es de ${mes}`); continue; }
+        if (String(x.fecha).slice(0, 7) !== mes && !deAntes.has(id)) { malos.push(`${id}: no es de ${mes} (ni un cobro de antes pagado en una remesa de ${mes} sin factura)`); continue; }
         const s = sus.get(String(x.suscripcion_gc_id ?? ""));
         const elegidoAqui = s ? elegido.get(`suscripcion:${s.gc_id}`) : elegido.get(`cobro:${id}`);
         const concepto = elegidoAqui ? conceptoDeCodigo(elegidoAqui, tabla) : conceptoAprobado((s?.nombre as string | null) ?? null, tabla);

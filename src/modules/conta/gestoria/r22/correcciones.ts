@@ -25,7 +25,11 @@ export interface TrabajadorCorregido { nombre: string; cent: number }
  * R22g · `texto`: «Añadir un texto», lo que sale en la factura del cliente detrás del mes, en la misma línea
  * («Vigilancia de notificaciones · octubre 2026 · <texto>»). Solo para esta factura. Como mucho MAX_TEXTO letras.
  */
-export interface CorreccionServicio { concepto?: string; mes?: string; trabajadores?: TrabajadorCorregido[]; texto?: string }
+/**
+ * A05 (Julio, 02/12) · `enLugarDelNombre`: con un texto, la línea dice ese texto y no el nombre del servicio (el título
+ * del concepto de Cegid puede ser de otro año: «Renta anual 2025», no «Renta anual año 2024»). El mes, si lo lleva, detrás.
+ */
+export interface CorreccionServicio { concepto?: string; mes?: string; trabajadores?: TrabajadorCorregido[]; texto?: string; enLugarDelNombre?: boolean }
 /** R22g · El largo máximo del texto añadido a una línea. */
 export const MAX_TEXTO = 80
 /** «No se factura», con su motivo. */

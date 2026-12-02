@@ -8,7 +8,7 @@
 // Puras: sin base ni pantalla.
 
 import { esCobroDeCliente, planCobro, type CobroBanco, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
-import { proponerAtado, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { mesDelCobro, proponerAtado, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
 import type { leerFacturasDelMes } from './datos'
 import type { leerGuardadoCegid } from '@/modules/conta/services/cegidService'
 import type { MesQ10 } from './facturasDelMes'
@@ -39,9 +39,9 @@ export function cobrosParaMandar(d: DatosQ10, base: MesQ10, codigos: ReturnType<
   const sus = new Map(d.suscripciones.map((s) => [s.gcId, s]))
   const fichaDe = new Map([...base.facturas.map((f) => [f.cobro.gcId, f.ficha] as const), ...base.pendientes.filter((p) => p.ficha).map((p) => [p.cobro.gcId, p.ficha!] as const),
     ...base.sinFactura.filter((x) => x.ficha).map((x) => [x.cobro.gcId, x.ficha!] as const)])
-  return d.cobros.filter((c) => c.fecha.slice(0, 7) === mes).map((c) => {
+  return d.cobros.filter((c) => mesDelCobro(c) === mes).map((c) => {
     const f = fichaDe.get(c.gcId) ?? null
-    return { gcId: c.gcId, estado: c.estado, fecha: c.fecha, importe: c.importe, concepto: (c.suscripcionId ? sus.get(c.suscripcionId)?.nombre : null) ?? null,
+    return { gcId: c.gcId, estado: c.estado, fecha: c.fecha, importe: c.importe, ...(c.mesFactura ? { mesFactura: c.mesFactura } : {}), concepto: (c.suscripcionId ? sus.get(c.suscripcionId)?.nombre : null) ?? null,
       suscripcionId: c.suscripcionId, descripcion: c.descripcion,
       elegido: (c.suscripcionId ? elegidosAhora.get(`suscripcion:${c.suscripcionId}`) ?? d.elegidos.get(`suscripcion:${c.suscripcionId}`)
         : elegidosAhora.get(`cobro:${c.gcId}`) ?? d.elegidos.get(`cobro:${c.gcId}`)) ?? null,

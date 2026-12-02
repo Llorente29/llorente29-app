@@ -499,7 +499,7 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
                 )}
                 {l.correccion?.texto && (
                   <div className="r22-corregido" data-prueba="texto-de-la-linea">
-                    <span><strong>Texto en la factura:</strong> «{l.correccion.texto}»</span>
+                    <span><strong>{l.correccion.enLugarDelNombre ? 'La línea dice:' : 'Texto en la factura:'}</strong> «{l.correccion.texto}»</span>
                     <span className="r22-suplido-botones">
                       <button type="button" className="r21-accion" data-prueba="cambiar-texto" disabled={ocupado} onClick={() => setAbierta({ clave: l.gcCobroId, que: 'texto' })}>Cambiar</button>
                     </span>
@@ -1044,6 +1044,8 @@ function CajaTexto({ f, l, servicio, ocupado, frase, cerrar, guardar }: {
   f: Borrador; l: Linea; servicio: string; ocupado: boolean; frase: string | null; cerrar: () => void; guardar: (d: CorreccionServicio | null) => Promise<void>
 }) {
   const [texto, setTexto] = useState(() => l.correccion?.texto ?? textoPropuesto(l.texto, servicio))
+  // A05 · «En lugar del nombre»: la línea dice el texto y no el nombre del servicio.
+  const [enLugar, setEnLugar] = useState(() => !!l.correccion?.enLugarDelNombre)
   const [falta, setFalta] = useState<string | null>(null)
   const caja = useRef<HTMLInputElement | null>(null)
   // El texto propuesto, escrito y seleccionado: se cambia con solo escribir.
@@ -1056,7 +1058,7 @@ function CajaTexto({ f, l, servicio, ocupado, frase, cerrar, guardar }: {
     if (ocupado) return
     const t = texto.replace(/\s+/g, ' ').trim()
     if (t.length > MAX_TEXTO) { setFalta(`Como mucho ${MAX_TEXTO} letras: sobran ${t.length - MAX_TEXTO}.`); return }
-    if (t && t === (l.correccion?.texto ?? '')) { cerrar(); return }
+    if (t && t === (l.correccion?.texto ?? '') && enLugar === !!l.correccion?.enLugarDelNombre) { cerrar(); return }
     if (!t) {
       // Vacío: se quita el texto. Si no había nada más corregido, la corrección se deshace entera.
       if (!l.correccion?.texto) { setFalta('Escribe el texto que sale en la factura, o pulsa «Cancelar».'); return }
@@ -1065,7 +1067,7 @@ function CajaTexto({ f, l, servicio, ocupado, frase, cerrar, guardar }: {
       return
     }
     setFalta(null)
-    void guardar({ ...resto, texto: t })
+    void guardar({ ...resto, texto: t, ...(enLugar ? { enLugarDelNombre: true } : {}) })
   }
   const aviso = falta ?? frase
   return createPortal(
@@ -1090,8 +1092,14 @@ function CajaTexto({ f, l, servicio, ocupado, frase, cerrar, guardar }: {
             <input ref={caja} type="text" data-prueba="texto-linea" maxLength={MAX_TEXTO} value={texto} placeholder="Empresa de Ejemplo, S.L."
               onChange={(e) => { setTexto(e.target.value); setFalta(null) }} />
           </label>
+          <label className="r22-suplido-marca" data-prueba="en-lugar-del-nombre">
+            <input type="checkbox" checked={enLugar} onChange={(e) => { setEnLugar(e.target.checked); setFalta(null) }} />
+            En lugar del nombre del servicio
+          </label>
           <p className="r22-suplido-ayuda" data-prueba="texto-como-sale">
-            Sale en la factura del cliente, junto al servicio: «{servicio}{texto.trim() ? ` · … · ${texto.replace(/\s+/g, ' ').trim()}` : ''}». Solo en esta factura. {texto.length} de {MAX_TEXTO} letras.
+            {enLugar
+              ? <>La línea de la factura dice: «{texto.replace(/\s+/g, ' ').trim() || '…'}». Solo en esta factura. {texto.length} de {MAX_TEXTO} letras.</>
+              : <>Sale en la factura del cliente, junto al servicio: «{servicio}{texto.trim() ? ` · … · ${texto.replace(/\s+/g, ' ').trim()}` : ''}». Solo en esta factura. {texto.length} de {MAX_TEXTO} letras.</>}
           </p>
           {aviso && <p className="r21-frase" data-tono="mal" data-prueba="falta-texto">{aviso}</p>}
         </div>

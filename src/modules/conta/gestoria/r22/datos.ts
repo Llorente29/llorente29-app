@@ -111,6 +111,8 @@ export async function leerCorrecciones(empresa: string, mes: string, serie = '1'
     if (Array.isArray(d.trabajadores)) datos.trabajadores = (d.trabajadores as Fila[]).map((t) => ({ nombre: String(t.nombre ?? ''), cent: cent(t.importe) }))
     // R22g · «Añadir un texto»: lo que sale en la factura detrás del mes.
     if (typeof d.texto === 'string' && d.texto.trim()) datos.texto = d.texto
+    // A05 · «En lugar del nombre»: la línea dice el texto, no el nombre del servicio.
+    if (datos.texto && d.en_lugar_del_nombre === true) datos.enLugarDelNombre = true
     return { ...comun, tipo: 'servicio' as const, datos }
   })
 }
@@ -131,7 +133,8 @@ export async function guardarCorreccion(empresa: string, mes: string, serie: str
   const datos = c.tipo === 'servicio'
     ? { ...(c.datos.concepto ? { concepto: c.datos.concepto } : {}), ...(c.datos.mes ? { mes: c.datos.mes } : {}),
         ...(c.datos.trabajadores?.length ? { trabajadores: c.datos.trabajadores.map((t) => ({ nombre: t.nombre, importe: aEuros(t.cent) })) } : {}),
-        ...(c.datos.texto?.trim() ? { texto: c.datos.texto.trim() } : {}) }
+        ...(c.datos.texto?.trim() ? { texto: c.datos.texto.trim() } : {}),
+        ...(c.datos.texto?.trim() && c.datos.enLugarDelNombre ? { en_lugar_del_nombre: true } : {}) }
     : c.datos
   const r = await rpc<Fila>('conta_factura_correccion_guardar', { p_company: empresa, p_mes: `${mes}-01`, p_serie: serie, p_cliente: cliente, p_clave: clave, p_tipo: c.tipo, p_datos: datos })
   return String(r?.frase ?? 'Apuntada la corrección.')

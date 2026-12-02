@@ -177,6 +177,9 @@
 .r22-suplido-cerrar { border: 0; background: none; font-size: 22px; line-height: 1; color: #4A5A61; cursor: pointer; min-width: 44px; min-height: 44px; }
 .r22-suplido-cuerpo { padding: 20px 28px; display: flex; flex-direction: column; gap: 18px; flex-grow: 1; overflow-y: auto; }
 .r22-suplido-ayuda { margin: 0; font-size: 13px; color: #4A5A61; line-height: 1.45; }
+/* A05 · «En lugar del nombre del servicio», en «Añadir un texto»: una casilla grande, fácil de pulsar (44 px). */
+.r22-suplido-marca { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: #14232B; cursor: pointer; }
+.r22-suplido-marca input { width: 18px; height: 18px; margin: 0; accent-color: var(--s-accion); }
 .r22-suplido-cuanto { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .r22-suplido-cuanto legend { font-weight: 600; font-size: 13px; margin-bottom: 8px; padding: 0; }
 .r22-suplido-opcion { display: flex; flex-direction: column; gap: 10px; border: 1px solid #C9D3DA; border-radius: 10px; padding: 12px 14px; min-height: 44px; box-sizing: border-box; }
