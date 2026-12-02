@@ -6,7 +6,9 @@
 //
 // La hoja de la maqueta mide 794 × 1123 px (A4 a 96 ppp): aquí cada medida va en px de la maqueta y se pasa a mm.
 //   · arriba, el logo a 128 px a la izquierda y, a la derecha, «Factura», el número y la fecha. Sin QR ni VERI*FACTU
-//     (QBO no usa Verifactu desde el 28/11);
+//     (QBO no usa Verifactu desde el 28/11). A11 (Julio, 02/12) · El logo, sin deformar y hasta 4 veces más ancho que alto
+//     (antes, 2: un logo 4:1 salía pequeño), y nunca más ancho que el sitio libre hasta «Factura / Nº / Fecha» (24 px de
+//     aire); si no cabe, se baja su alto (_shared/factura/logo.ts). Va centrado en su caja de 128 px, como en la pantalla;
 //   · los datos del emisor (sin etiqueta) y el recuadro «Cliente» con su «Código cliente», lado a lado;
 //   · las líneas: el nombre del servicio en negrita y « · mes»; la gestión laboral como una fila de grupo sin importes
 //     y, debajo y con sangría, una línea por trabajador (más de 10, a una hoja aparte);
@@ -21,6 +23,7 @@
 // Lo prueba tests/unit/modules/conta/r22/facturaQbo.test.ts.
 
 import { INTER_400, INTER_600, INTER_700 } from './fuentes/sumied.ts'
+import { tamanoDelLogo } from './factura/logo.ts'
 
 export interface TrabajadorQbo { nombre: string; cantidad: number; precioCent: number; importeCent: number }
 
@@ -186,6 +189,9 @@ const LH = 1.45
 const ASC = 0.96875
 const DESC = 0.2421875
 
+/** A11 · El ancho libre para el logo (px de la maqueta): de la izquierda a la columna de la derecha, con 24 px de aire (el gap de la cabecera). */
+export const logoAnchoLibre = (anchoDerecha: number) => DER - IZQ - anchoDerecha - 24
+
 /** El PDF de la factura de QBO, en bytes. Lanza si no cuadra. */
 export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array {
   const mal = comprobarFacturaQbo(d)
@@ -225,9 +231,12 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   // ── Cabecera: el logo a la izquierda; «Factura», el número y la fecha a la derecha ──────────────────────────
   let y = HOJA.arriba
   if (d.emisor.logo) {
+    // A11 · El sitio libre: hasta la columna de la derecha (lo más ancho de «Factura», el número, la fecha y el periodo).
+    const derecha = Math.max(ancho(d.simplificada ? QBO_PDF.simplificada : QBO_PDF.factura, 'InterBold', 26, -0.5), ancho(`Nº ${d.numero ?? QBO_PDF.sinNumero}`, 'InterSemi', 13),
+      ancho(`Fecha: ${d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}`, 'Inter', 12), d.periodo ? ancho(fraseDelPeriodo(d.periodo), 'Inter', 12) : 0)
     const p = doc.getImageProperties(d.emisor.logo.base64)
-    const w = Math.min(128 * 2, 128 * (p.width / Math.max(1, p.height)))
-    doc.addImage(d.emisor.logo.base64, d.emisor.logo.formato, IZQ * MM, y * MM, w * MM, 128 * MM)
+    const t = tamanoDelLogo({ ancho: p.width, alto: p.height }, 128, logoAnchoLibre(derecha))
+    if (t) doc.addImage(d.emisor.logo.base64, d.emisor.logo.formato, IZQ * MM, (y + (128 - t.alto) / 2) * MM, t.ancho * MM, t.alto * MM)
   }
   let yd = y
   texto(d.simplificada ? QBO_PDF.simplificada : QBO_PDF.factura, DER, yd, 'InterBold', 26, VERDE, { derecha: true, espacio: -0.5 }); yd += 26 * LH + 2

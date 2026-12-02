@@ -4,7 +4,7 @@
 // mantiene la proporción (como mucho, el doble de ancho que de alto) sin deformarse. Logos inventados.
 
 import { describe, expect, it } from 'vitest'
-import { medidasDelLogo, tamanoDelLogo } from '@/modules/conta/gestoria/r23n/logo'
+import { medidasDelLogo, tamanoDelLogo } from '../../../../../supabase/functions/_shared/factura/logo'
 import { cabeceraJpeg, pngDePrueba } from './logoDePrueba'
 
 describe('A11 · las medidas del logo', () => {
@@ -29,11 +29,22 @@ describe('A11 · el tamaño del logo, sin deformar', () => {
     expect(tamanoDelLogo({ ancho: 300, alto: 200 }, 40)).toEqual({ ancho: 60, alto: 40 })
     expect(tamanoDelLogo({ ancho: 200, alto: 100 }, 12)).toEqual({ ancho: 24, alto: 12 })
   })
-  it('más ancho que 2:1: el doble del alto de ancho y el alto baja en la misma proporción', () => {
-    const t = tamanoDelLogo({ ancho: 600, alto: 100 }, 12)!
-    expect(t.ancho).toBe(24)
-    expect(t.alto).toBe(4)
-    expect(t.ancho / t.alto).toBeCloseTo(6)
+  it('hasta 4:1, entero a su alto (un logo alargado ya no sale pequeño)', () => {
+    expect(tamanoDelLogo({ ancho: 400, alto: 100 }, 12)).toEqual({ ancho: 48, alto: 12 })
+    expect(tamanoDelLogo({ ancho: 300, alto: 100 }, 40)).toEqual({ ancho: 120, alto: 40 })
+  })
+  it('más ancho que 4:1: 4 veces el alto de ancho y el alto baja en la misma proporción', () => {
+    const t = tamanoDelLogo({ ancho: 800, alto: 100 }, 12)!
+    expect(t.ancho).toBe(48)
+    expect(t.alto).toBe(6)
+    expect(t.ancho / t.alto).toBeCloseTo(8)
+  })
+  it('con un ancho máximo (el sitio libre): no pasa de él y baja el alto, sin deformar', () => {
+    const t = tamanoDelLogo({ ancho: 400, alto: 100 }, 128, 300)!
+    expect(t.ancho).toBe(300)
+    expect(t.alto).toBe(75)
+    expect(tamanoDelLogo({ ancho: 100, alto: 100 }, 128, 300)).toEqual({ ancho: 128, alto: 128 })
+    expect(tamanoDelLogo({ ancho: 100, alto: 100 }, 128, 0)).toBeNull()
   })
   it('alto: el pedido, nunca más', () => {
     expect(tamanoDelLogo({ ancho: 100, alto: 400 }, 40)).toEqual({ ancho: 10, alto: 40 })

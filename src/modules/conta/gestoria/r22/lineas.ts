@@ -34,6 +34,13 @@ import type { CorreccionServicio } from './correcciones'
 /** R22f · Cómo sale un trabajador de «GESTION LABORAL (N)», mientras no se corrija con su nombre. */
 export const TRABAJADOR_SIN_NOMBRE = 'Trabajador sin nombre'
 
+/**
+ * A11 (Julio, 02/12) · El recargo por cobro devuelto, en una factura con los nombres de sus conceptos (la autónoma): con este
+ * nombre (no el de Cegid, «Recargo Aplicado por Cobro Devuelto») y, como las demás líneas, con su mes al final. En QBO, como
+ * estaba (un concepto fuera de la tabla, sin mes).
+ */
+export const RECARGO_COBRO_DEVUELTO = 'Recargo por cobro devuelto'
+
 /** El concepto de Cegid de la gestión laboral: el que se agrupa por trabajadores. */
 export const CONCEPTO_LABORAL = '0008'
 
@@ -322,7 +329,9 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
     // A10 · Un cobro de antes: su mes, el de antes de su cargo (no el de antes de la factura). Con su concepto, su nombre.
     const mesL = l.mesCargo ?? mes
     const n0 = l.correccion ? nombreCorregido(l, mesL, titulos, cliente, nombres) : nombreDeLinea(l, mesL, titulos, cliente)
-    const n = l.nombrePropio ? { ...n0, nombre: l.nombrePropio, aviso: null } : n0
+    // A11 · El recargo por cobro devuelto con nombre propio lleva su mes, con el criterio de las demás líneas.
+    const n = l.nombrePropio ? { ...n0, nombre: l.nombrePropio, aviso: null,
+      mes: n0.mes ?? (l.nombrePropio === RECARGO_COBRO_DEVUELTO ? mesDelTexto(l.texto, mesL) ?? mesDelServicio(mesL) : null) } : n0
     const mesTxt = n.mes ? mesDeLinea(n.mes) : null
     const explicacion = explicacionDe(conceptoDe(l), incluye)
     if (conceptoDe(l) === CONCEPTO_LABORAL) {

@@ -13,14 +13,14 @@
 // Puro salvo la librería (exceljs, que se carga solo al bajar): devuelve los bytes. Lo prueba
 // tests/unit/modules/conta/r23n/excelQbo.test.ts, que abre el libro y lo lee hoja a hoja.
 // A11 (02/12) · En la hoja «Resumen» (la primera), el logo de la empresa que emite arriba a la izquierda, en la fila del título
-// y con el título a su derecha (logo.ts: sin deformar, 40 px de alto como mucho y el doble de ancho como mucho). exceljs admite
+// y con el título a su derecha (_shared/factura/logo.ts: sin deformar, 40 px de alto como mucho y 4 veces el alto de ancho como mucho). exceljs admite
 // imágenes: va flotando sobre la fila 1, que crece lo justo; no toca las columnas ni las tablas. Sin logo, como antes.
 
 import type { Borrador } from '../r22/borradores'
 import { estadoDe, type Revisiones } from '../r22/revision'
 import type { Relacion } from '../r23/relacion'
 import { claveDelCobro, lineasCuadre, TEXTO_SUPLIDO, type ResumenMes } from './resumen'
-import { medidasDelLogo, tamanoDelLogo, type LogoEmpresa } from './logo'
+import { medidasDelLogo, tamanoDelLogo, type LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo'
 
 /** Lo que hace falta para el Excel. Sin `facturas` (la revisión aún no se ha podido armar), salen las facturas del resumen. */
 export interface DatosExcelQbo {

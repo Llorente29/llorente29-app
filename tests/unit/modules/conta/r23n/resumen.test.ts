@@ -115,11 +115,14 @@ describe('R23n · lo que se factura en el mes, para QBO', () => {
     // Las tablas, a todo el ancho: empiezan en el margen, no al lado del logo.
     expect(textos.find((x) => x.t === tablasResumen(r)[0].titulo)!.x).toBe(14)
   })
-  it('A11 · un logo muy ancho se encoge entero (el doble de ancho que de alto, como mucho) sin deformarse', () => {
+  it('A11 · un logo alargado: hasta 4 veces el alto, entero; más, se encoge entero (4 veces de ancho) sin deformarse', () => {
+    const a = conEspia()
+    resumenPdf(a.Espia, r, { ...CAB, logo: { base64: pngDePrueba(400, 100), formato: 'PNG' } })
+    expect([a.imagenes[0].w, a.imagenes[0].h]).toEqual([4 * ALTO_LOGO_PDF, ALTO_LOGO_PDF])
     const { Espia, imagenes } = conEspia()
-    resumenPdf(Espia, r, { ...CAB, logo: { base64: pngDePrueba(600, 100), formato: 'PNG' } })
-    expect(imagenes[0].w).toBe(2 * ALTO_LOGO_PDF)
-    expect(imagenes[0].w / imagenes[0].h).toBeCloseTo(6)
+    resumenPdf(Espia, r, { ...CAB, logo: { base64: pngDePrueba(800, 100), formato: 'PNG' } })
+    expect(imagenes[0].w).toBe(4 * ALTO_LOGO_PDF)
+    expect(imagenes[0].w / imagenes[0].h).toBeCloseTo(8)
   })
   it('A11 · sin logo (o con uno que no se puede leer), como antes: el título en el margen y ninguna imagen', () => {
     for (const logo of [null, undefined, { base64: btoa('no es una imagen'), formato: 'PNG' as const }]) {

@@ -1,10 +1,12 @@
-// src/modules/conta/gestoria/r23n/logo.ts
+// supabase/functions/_shared/factura/logo.ts
 //
-// A11 (02/12) · El logo de la empresa que emite, en el «Resumen (PDF)» y en el «Excel» de «Lo que se factura en <mes>», con
-// el mismo criterio que la factura (facturaQboPdf.ts): arriba a la izquierda, sin deformar (se mantiene la proporción) y,
-// como mucho, el doble de ancho que de alto. El logo es el de Ajustes (company.logo_path), tal como lo da logoParaPdf
-// (ventasService.ts): PNG o JPEG en base64. Sin logo, o si no se puede leer su tamaño, todo sale como antes, sin hueco.
-// Puro: lee el ancho y el alto de la cabecera del PNG o del JPEG, sin librerías. Lo prueba
+// A11 (02/12) · El logo de la empresa que emite, con un solo criterio en la factura de QBO (facturaQboPdf.ts y su pantalla,
+// FacturaQbo.tsx), en el «Resumen (PDF)» y en el «Excel» de «Lo que se factura en <mes>»: arriba a la izquierda, SIN DEFORMAR
+// (se mantiene la proporción) y, como mucho, 4 veces más ancho que alto (Julio, 02/12: un logo alargado, 4:1, salía pequeño con
+// el tope de antes, 2:1). Más alargado que 4:1, o más ancho que el sitio que hay, se baja el alto. El logo es el de Ajustes
+// (company.logo_path), tal como lo da logoParaPdf (ventasService.ts): PNG o JPEG en base64. Sin logo, o si no se puede leer
+// su tamaño, sale como antes, sin hueco.
+// Puro y sin dependencias (lo usa también _shared): lee el ancho y el alto de la cabecera del PNG o del JPEG. Lo prueba
 // tests/unit/modules/conta/r23n/logo.test.ts.
 
 /** El logo, como lo da logoParaPdf: PNG o JPEG en base64 (sin el «data:…,» delante). */
@@ -52,15 +54,19 @@ export function medidasDelLogo(logo: LogoEmpresa | null | undefined): { ancho: n
   return null
 }
 
+/** Cuántas veces más ancho que alto puede ser el logo, como mucho. */
+export const LOGO_PROPORCION_MAXIMA = 4
+
 /**
- * El tamaño del logo para un alto dado (en las unidades que se quiera: mm en el PDF, píxeles en el Excel): el alto fijo y el
- * ancho por su proporción, como mucho el doble del alto (el mismo tope que la factura). Un logo muy ancho se encoge entero,
- * sin deformarse. Sin medidas, null (no se pone).
+ * El tamaño del logo para un alto dado (en las unidades que se quiera: px de la maqueta en la factura, mm en el resumen, px en
+ * el Excel): el alto y el ancho por su proporción, como mucho 4 veces el alto y, si se dice, como mucho `anchoMaximo` (el sitio
+ * libre hasta lo de la derecha). Si no cabe, se encoge entero (baja el alto en la misma proporción): nunca se deforma. Sin
+ * medidas, null (no se pone).
  */
-export function tamanoDelLogo(m: { ancho: number; alto: number } | null, alto: number): { ancho: number; alto: number } | null {
+export function tamanoDelLogo(m: { ancho: number; alto: number } | null, alto: number, anchoMaximo = Infinity): { ancho: number; alto: number } | null {
   if (!m || m.ancho <= 0 || m.alto <= 0 || alto <= 0) return null
   const ratio = m.ancho / m.alto
-  if (ratio <= 2) return { ancho: alto * ratio, alto }
-  // Más ancho que el doble del alto: se deja en el doble de ancho y se baja el alto en la misma proporción.
-  return { ancho: alto * 2, alto: (alto * 2) / ratio }
+  const tope = Math.min(alto * LOGO_PROPORCION_MAXIMA, Math.max(0, anchoMaximo))
+  const ancho = Math.min(alto * ratio, tope)
+  return ancho > 0 ? { ancho, alto: ancho / ratio } : null
 }

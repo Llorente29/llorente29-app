@@ -24,7 +24,7 @@ import type { Relacion } from '../r23/relacion'
 import { excelQbo, ficheroExcelQbo, type DatosExcelQbo } from './excelQbo'
 import { APARTADOS, cifrasDeLaRevision, filasTarjeta, lineasCuadre, resumenDelMes, tablasResumen, type PorAnadir, type ResumenMes, type TablaApartado } from './resumen'
 import { resumenPdf } from './resumenPdf'
-import type { LogoEmpresa } from './logo'
+import type { LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo'
 
 export interface PropsResumenDelMes {
   empresa: { id: string; nombre: string }

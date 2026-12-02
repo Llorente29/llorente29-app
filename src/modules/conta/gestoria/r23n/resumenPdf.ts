@@ -4,13 +4,13 @@
 // la nota interna, se parte en varias líneas: nunca se corta), su total y, al final, el cuadre. A4 apaisado, con las letras de
 // la factura de QBO (Inter: el «€», las comillas «» y el signo − salen bien). jsPDF se pasa desde fuera (como en
 // facturaQboPdf.ts). Lo prueba tests/unit/modules/conta/r23n/resumen.test.ts (que lo lee de vuelta con su texto).
-// A11 (02/12) · Con el logo de la empresa que emite arriba a la izquierda (logo.ts: sin deformar, 12 mm de alto como mucho y
-// el doble de ancho como mucho) y el título a su derecha. Sin logo, como antes.
+// A11 (02/12) · Con el logo de la empresa que emite arriba a la izquierda (_shared/factura/logo.ts: sin deformar, 12 mm de alto
+// como mucho y 4 veces el alto de ancho como mucho) y el título a su derecha. Sin logo, como antes.
 
 import { INTER_400, INTER_600, INTER_700 } from '../../../../../supabase/functions/_shared/fuentes/sumied'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { APARTADOS, lineasCuadre, tablasResumen, type ResumenMes } from './resumen'
-import { medidasDelLogo, tamanoDelLogo, type LogoEmpresa } from './logo'
+import { medidasDelLogo, tamanoDelLogo, type LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JsPdfCtor = new (o: { unit: 'mm'; format: 'a4'; orientation: 'landscape' }) => any
