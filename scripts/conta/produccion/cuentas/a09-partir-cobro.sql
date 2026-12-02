@@ -12,7 +12,7 @@ select clave, valor from (
     from public.conta_cegid_incidencia i
    where i.company_id in ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'dc43e21d-2992-4eb3-a378-c867f86d6644') and i.mes = '2026-11' and i.estado in ('mandando', 'mandada', 'facturada')
    group by i.company_id
-    -- quieta mientras nadie mande ni corrija lo de noviembre durante el ensayo (avísalo); si se mueve, para y se repite
+    -- quieta: nadie manda ni corrige lo de noviembre durante el ensayo (lo avisa Julio); si se mueve, para y se repite
   union all
   select 1, i.company_id, 'noviembre · facturas cuyo IVA línea a línea no es el de la suma (las que cambiarían con el IVA sobre la suma)',
          count(*)::text
@@ -20,9 +20,9 @@ select clave, valor from (
            where company_id in ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'dc43e21d-2992-4eb3-a378-c867f86d6644') and mes = '2026-11' and estado in ('mandando', 'mandada', 'facturada')
            group by 1, 2, 3 having sum(round(base * 0.21, 2)) <> round(sum(base) * 0.21, 2)) i
    group by i.company_id
-    -- 1 en QBO y 0 en la autónoma el 02/12: con la A09 siguen con el IVA línea a línea (ninguna lleva una línea partida)
+    -- quieta: nadie manda ni corrige lo de noviembre durante el ensayo; 1 en QBO y 0 en la autónoma el 02/12, y con la A09 siguen con el IVA línea a línea
   union all
   select 2, null, 'líneas de decisiones del banco: filas · huella', count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', company_id, clave, n, concepto, cent), ';' order by company_id, clave, n)), 12), 'ninguna')
     from public.conta_banco_decision_linea
-    -- quieta mientras nadie decida un cobro del banco durante el ensayo
+    -- quieta: nadie decide un cobro del banco durante el ensayo (lo avisa Julio)
 ) t order by o, company_id, clave;
