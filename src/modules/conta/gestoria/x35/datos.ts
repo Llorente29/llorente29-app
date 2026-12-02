@@ -9,7 +9,7 @@
 // Lo que falla se dice y la pantalla sigue: una cifra que no se puede calcular no sale.
 
 import { cuadreVias } from '../../../../../supabase/functions/_shared/cegidBanco'
-import { cuotasSinHasta, planMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { cuotasSinHasta, planMandar, retencionesDe2026, tablaDeEmpresa } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, type IncidenciaMandada } from '@/modules/conta/services/cegidService'
 import { leerFacturasDelMes } from '../q10/datos'
 import { facturasDelMes } from '../q10/facturasDelMes'
@@ -58,7 +58,9 @@ export function planYCuadre(l: LoDelMes, empresa: { id: string; nombre: string }
   const { codigos } = codigosDelMes(l.d, base, l.cg)
   const cobrosMes = cobrosParaMandar(l.d, base, codigos, mes)
   const vivos = new Set(l.md.filter((x) => (VIVAS as readonly string[]).includes(x.estado)).map((x) => x.gcCobroId))
-  const plan = planMandar(mes, cobrosMes, vivos, cuotasSinHasta(l.cg.clientes, l.cg.revisados))
+  // A01 · Con los conceptos de la empresa (los de QBO, o los de la autónoma con su retención).
+  const tabla = tablaDeEmpresa(empresa.id)
+  const plan = planMandar(mes, cobrosMes, vivos, cuotasSinHasta(l.cg.clientes, l.cg.revisados), tabla, tabla.retiene && mes.startsWith('2026-') ? retencionesDe2026(l.cg.facturas) : new Map())
   const nombreCegid = new Map(l.cg.clientes.map((c) => [c.codigo, c.nombre ?? String(c.codigo)]))
   if (!l.banco) return { plan, planes: null, cuadre: null, nombreCegid }
   const planes = planesDelBanco(mes, l.banco.cobros, l.banco.facturados, l.md)

@@ -39,7 +39,14 @@ export function familia(nombre: string | null | undefined): string {
   return u
 }
 
-export interface ConceptoCegidAprobado { codigo: string; serie: string; nombre: string }
+export interface ConceptoCegidAprobado {
+  codigo: string; serie: string; nombre: string
+  /**
+   * A01 · Si la línea lleva retención del IRPF (solo en una empresa que factura con retención, una persona física):
+   * «segun_cobro», lo decide el importe cobrado (baseConRetencion); «no» o sin decir, nunca.
+   */
+  retencion?: 'segun_cobro' | 'no'
+}
 const GESTORIA: ConceptoCegidAprobado = { codigo: '00001', serie: '1', nombre: 'Gestoría mensual' }
 /** La tabla aprobada, por familia de GoCardless. Lo que no está aquí no se manda. */
 export const CONCEPTOS_APROBADOS: Readonly<Record<string, ConceptoCegidAprobado>> = {
@@ -57,7 +64,12 @@ export const CONCEPTOS_APROBADOS: Readonly<Record<string, ConceptoCegidAprobado>
   // R23t (01/12): «TRAMITE PRECONTRATO LABORAL» en las facturas de QBO; en su ficha, «TRAMITE CONTRATO LABORAL».
   'PRECONTRATO LABORAL': { codigo: '0011', serie: '1', nombre: 'Trámite de precontrato laboral' },
 }
-export const conceptoAprobado = (nombreGc: string | null | undefined): ConceptoCegidAprobado | null => CONCEPTOS_APROBADOS[familia(nombreGc)] ?? null
+/** A01 · La tabla de una empresa: por defecto, la de QBO (la de siempre, sin tocar). */
+export const conceptoAprobado = (nombreGc: string | null | undefined, tabla: TablaConceptos = TABLA_QBO): ConceptoCegidAprobado | null => {
+  const u = (nombreGc ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
+  for (const [re, c] of tabla.porNombre ?? []) if (re.test(u)) return c
+  return tabla.aprobados[familia(nombreGc)] ?? null
+}
 
 /**
  * Respuesta 4 · Los conceptos de Cegid que se pueden elegir para lo que no está en la tabla (un cobro suelto, una
@@ -83,16 +95,22 @@ export const CONCEPTOS_CEGID: Readonly<Record<string, ConceptoCegidAprobado>> = 
   // Q10 · respuesta 7 · El recargo por cobro devuelto: lo que pagó de verdad, con el IVA (21 %) incluido.
   '0018': { codigo: '0018', serie: '1', nombre: 'Recargo por cobro devuelto' },
 }
-export const conceptoDeCodigo = (codigo: string | null | undefined): ConceptoCegidAprobado | null => {
+export const conceptoDeCodigo = (codigo: string | null | undefined, tabla: TablaConceptos = TABLA_QBO): ConceptoCegidAprobado | null => {
   const c = String(codigo ?? '').trim().toUpperCase()
-  return CONCEPTOS_CEGID[c] ?? (/^[0-9A-Z]{1,5}$/.test(c) ? { codigo: c, serie: '1', nombre: `Concepto ${c}` } : null)
+  return tabla.cegid[c] ?? (/^[0-9A-Z]{1,5}$/.test(c) ? { codigo: c, serie: '1', nombre: `Concepto ${c}`, ...(tabla.retiene ? { retencion: 'segun_cobro' as const } : {}) } : null)
 }
 /**
  * Respuesta 4 · La propuesta para lo que no tiene concepto, por palabras de su texto (Julio la confirma): precontrato →
  * 0011 (R23t), laboral → 0008, renta → 0017, fiscalización → 00016, ayuda → 00007, lo demás → 0039.
+ * A01 · Con la tabla de otra empresa, la suya; si no propone nada, null (se elige con «Otro concepto»).
  */
-export function proponerConcepto(texto: string | null | undefined): ConceptoCegidAprobado {
-  const t = String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+export function proponerConcepto(texto: string | null | undefined): ConceptoCegidAprobado
+export function proponerConcepto(texto: string | null | undefined, tabla: TablaConceptos): ConceptoCegidAprobado | null
+export function proponerConcepto(texto: string | null | undefined, tabla: TablaConceptos = TABLA_QBO): ConceptoCegidAprobado | null {
+  const t = String(texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
+  return tabla.proponer(t)
+}
+function proponerQbo(t: string): ConceptoCegidAprobado {
   if (/PRE ?CONTRAT/.test(t)) return CONCEPTOS_CEGID['0011']
   if (/LABORAL/.test(t)) return CONCEPTOS_CEGID['0008']
   if (/\bRENTA\b/.test(t)) return CONCEPTOS_CEGID['0017']
@@ -101,12 +119,128 @@ export function proponerConcepto(texto: string | null | undefined): ConceptoCegi
   return CONCEPTOS_CEGID['0039']
 }
 
+// ── A01 · Los conceptos de cada empresa ─────────────────────────────────────────────────────────────────────────────
+//
+// Cada empresa factura con SUS conceptos de Cegid: los códigos de una no son los de otra (en el Cegid de la autónoma, el
+// 0018 es el Impuesto de Sociedades y el 0021 las informativas; en el de QBO, el recargo y la vigilancia). La de QBO es la
+// tabla de siempre (respuesta 3 y siguientes); la de la autónoma, la que aprobó Julio el 01/12 (decisión 1), sacada de
+// cómo factura ella hoy en su Cegid.
+
+export interface TablaConceptos {
+  /** Por familia de GoCardless (familia()). */
+  aprobados: Readonly<Record<string, ConceptoCegidAprobado>>
+  /** Por código de concepto de Cegid (lo elegido por una persona y lo ya mandado). */
+  cegid: Readonly<Record<string, ConceptoCegidAprobado>>
+  /** Antes que la familia: un nombre de suscripción con estas palabras (en mayúsculas, sin tildes) va a este concepto. */
+  porNombre?: readonly (readonly [RegExp, ConceptoCegidAprobado])[]
+  /** La propuesta para un cobro sin concepto (el texto ya en mayúsculas y sin tildes); null: no se propone nada. */
+  proponer: (t: string) => ConceptoCegidAprobado | null
+  /** Si la empresa factura con retención del IRPF (persona física). */
+  retiene: boolean
+  /**
+   * A02 · Julio (01/12, 21:42): sus facturas son IGUALES que las de QBO (mismas líneas y mismo diseño, r22/lineas.ts): de
+   * cada concepto suyo, el de QBO que hace lo mismo, para nombrar la línea («Gestoría mensual · octubre 2026», la laboral
+   * en su grupo y un trabajador por línea, «Contasimple · octubre 2026»…). Su concepto, su serie y su retención no cambian:
+   * solo el nombre. Lo que no está aquí se nombra como en QBO un concepto fuera de la tabla (su título, sin mes).
+   */
+  comoQbo?: Readonly<Record<string, string>>
+}
+
+export const TABLA_QBO: TablaConceptos = { aprobados: CONCEPTOS_APROBADOS, cegid: CONCEPTOS_CEGID, proponer: proponerQbo, retiene: false }
+
+/** La empresa de la autónoma (persona física, estimación directa simplificada): su Cegid es la empresa 1. */
+export const EMPRESA_AUTONOMA = 'dc43e21d-2992-4eb3-a378-c867f86d6644'
+const A_ASESORIA: ConceptoCegidAprobado = { codigo: '00026', serie: '1', nombre: 'Asesoría', retencion: 'segun_cobro' }
+const A_LABORAL: ConceptoCegidAprobado = { codigo: '0002', serie: '1', nombre: 'Gestión laboral', retencion: 'segun_cobro' }
+const A_VIGILANCIA: ConceptoCegidAprobado = { codigo: '0023', serie: '1', nombre: 'Vigilancia de notificaciones', retencion: 'no' }
+const A_CONTASIMPLE: ConceptoCegidAprobado = { codigo: '0012', serie: '3', nombre: 'Contasimple', retencion: 'no' }
+const A_EMPRESA: ConceptoCegidAprobado = { codigo: '0032', serie: '1', nombre: 'Asesoría de empresa', retencion: 'segun_cobro' }
+const A_RECARGO: ConceptoCegidAprobado = { codigo: '0013', serie: '1', nombre: 'Recargo por cobro devuelto', retencion: 'segun_cobro' }
+const A_RENTA: ConceptoCegidAprobado = { codigo: '0017', serie: '1', nombre: 'Renta anual', retencion: 'segun_cobro' }
+export const TABLA_AUTONOMA: TablaConceptos = {
+  aprobados: {
+    'GESTORIA MENSUAL': A_ASESORIA, 'SERVICIOS MENSUALES': A_ASESORIA, 'SERVICIOS GESTORIA': A_ASESORIA,
+    'GESTION FISCAL CONTABLE': A_ASESORIA, 'SERVICIOS DE FACTURACION MENSUAL': A_ASESORIA,
+    'GESTION LABORAL': A_LABORAL, 'VIGILANCIA DE NOTIFICACIONES': A_VIGILANCIA, 'CONTASIMPLE SOFTWARE': A_CONTASIMPLE,
+  },
+  cegid: { '00026': A_ASESORIA, '0002': A_LABORAL, '0023': A_VIGILANCIA, '0012': A_CONTASIMPLE, '0032': A_EMPRESA, '0013': A_RECARGO, '0017': A_RENTA },
+  // La asesoría de Rodripoint tiene su propio concepto (0032, como en su Cegid); su gestión laboral, la de todos (0002).
+  porNombre: [[/^(?!.*LABORAL).*RODRIPOINT/, A_EMPRESA]],
+  proponer: (t) => (/CONTA ?SIMPLE/.test(t) ? A_CONTASIMPLE : /VIGILANCIA/.test(t) ? A_VIGILANCIA : /RECARGO|DEVUELT/.test(t) ? A_RECARGO
+    : /\bRENTA\b|\bIRPF\b|FISCALIZACION/.test(t) ? A_RENTA : /LABORAL|NOMINA/.test(t) ? A_LABORAL : null),
+  retiene: true,
+  // A02 (Julio, 01/12, 21:42) · Sus líneas, con los nombres de QBO: la asesoría (00026, y la de empresa, 0032) es la gestoría
+  // mensual (00001), la laboral (0002) la de QBO (0008), la vigilancia (0023) la 0021 y Contasimple (0012) la 0016.
+  comoQbo: { '00026': '00001', '0032': '00001', '0002': '0008', '0023': '0021', '0012': '0016' },
+}
+/** A01 · La tabla de conceptos de una empresa: la suya si la tiene; si no, la de QBO. */
+export const tablaDeEmpresa = (companyId: string | null | undefined): TablaConceptos => (companyId === EMPRESA_AUTONOMA ? TABLA_AUTONOMA : TABLA_QBO)
+
 /** La base (sin IVA, al 21 %) que da EXACTAMENTE el cobro, en céntimos; null si ninguna (no se manda: a revisar). */
 export function baseDelCobro(totalCent: number, ivaPct = 21): number | null {
   const cerca = Math.round(totalCent / (1 + ivaPct / 100))
   for (const b of [cerca, cerca - 1, cerca + 1]) if (b > 0 && b + Math.round((b * ivaPct) / 100) === totalCent) return b
   return null
 }
+
+/** A01 · La retención del IRPF de una persona física: el 15 %. */
+export const RETENCION_PCT = 15
+export type BaseConRetencion =
+  | { ok: true; baseCent: number; ivaCent: number; retencionCent: number }
+  | { ok: false; motivo: string }
+/**
+ * A01 · Decisión 2 de Julio (01/12) · La base de una línea y si lleva retención, por lo cobrado y nada más:
+ *   · cobro = base × 1,06 exacto al céntimo (base + 21 % de IVA − 15 % de retención) → con retención;
+ *   · cobro = base × 1,21 exacto al céntimo → sin retención;
+ *   · ninguno exacto, o los dos → no se adivina: «Pendiente de revisar», con su motivo.
+ * Un concepto que nunca lleva retención (Contasimple, vigilancia), y toda empresa que no retiene, como siempre
+ * (baseDelCobro). El total de la línea es lo cobrado: base + IVA − retención.
+ */
+export function baseConRetencion(totalCent: number, concepto: Pick<ConceptoCegidAprobado, 'retencion'> | null | undefined): BaseConRetencion {
+  if (concepto?.retencion !== 'segun_cobro') {
+    const b = baseDelCobro(totalCent)
+    return b === null ? { ok: false, motivo: 'Ninguna base con el IVA del 21 % da el cobro al céntimo.' } : { ok: true, baseCent: b, ivaCent: totalCent - b, retencionCent: 0 }
+  }
+  const con = totalCent > 0 && (totalCent * 100) % (100 + 21 - RETENCION_PCT) === 0
+  const sin = totalCent > 0 && (totalCent * 100) % 121 === 0
+  if (con && sin) return { ok: false, motivo: `${eur(totalCent)} da una base exacta con la retención del 15 % y también sin ella: no se adivina. Mira cómo se le factura.` }
+  if (!con && !sin) return { ok: false, motivo: `${eur(totalCent)} no da una base exacta ni con la retención del 15 % ni sin ella: no se adivina. Mira cómo se le factura.` }
+  if (sin) { const b = (totalCent * 100) / 121; return { ok: true, baseCent: b, ivaCent: totalCent - b, retencionCent: 0 } }
+  const b = (totalCent * 100) / (100 + 21 - RETENCION_PCT)
+  const iva = Math.round((b * 21) / 100), ret = Math.round((b * RETENCION_PCT) / 100)
+  // Siempre cuadra (el IVA y la retención tienen los mismos decimales), pero se comprueba: un total distinto de lo cobrado no sale.
+  if (b + iva - ret !== totalCent) return { ok: false, motivo: `${eur(totalCent)}: la base, el IVA y la retención no dan lo cobrado al céntimo.` }
+  return { ok: true, baseCent: b, ivaCent: iva, retencionCent: ret }
+}
+
+/**
+ * A01 · Julio (01/12, 19:51) · De cada cliente y concepto, si su ÚLTIMA factura de 2026 (por fecha y número) lo llevó con
+ * retención (la línea de Cegid dice «llevaRetencion»). Clave: «cliente|concepto». Solo las facturas de 2026.
+ */
+export function retencionesDe2026(facturas: readonly { ejercicio?: number | null; cliente: number | null; codigo: number; fecha?: number | null; fecha_cegid?: number | null; lineas?: readonly Record<string, unknown>[] | null }[]): Map<string, boolean> {
+  const ult = new Map<string, { orden: number; codigo: number; con: boolean }>()
+  for (const f of facturas) {
+    if (f.cliente == null || (f.ejercicio != null && Number(f.ejercicio) !== 2026)) continue
+    const orden = Number(f.fecha ?? f.fecha_cegid ?? 0)
+    if (orden && Math.floor(orden / 10000) !== 2026) continue
+    for (const l of f.lineas ?? []) {
+      const k = `${f.cliente}|${String(l.codigoConcepto ?? '').trim()}`
+      const x = ult.get(k)
+      if (!x || orden > x.orden || (orden === x.orden && f.codigo >= x.codigo)) ult.set(k, { orden, codigo: f.codigo, con: l.llevaRetencion === true })
+    }
+  }
+  return new Map([...ult].map(([k, v]) => [k, v.con]))
+}
+/** A01 · Si la retención de la línea no es la de su última factura de 2026 del mismo concepto, el motivo; si no, null. Solo en 2026. */
+export function retencionDistinta(antes: ReadonlyMap<string, boolean>, cliente: number, concepto: string, conRetencion: boolean, mes: string): string | null {
+  if (!mes.startsWith('2026-')) return null
+  const a = antes.get(`${cliente}|${concepto}`)
+  if (a === undefined || a === conRetencion) return null
+  return `En 2026 se le facturó ${a ? 'con' : 'sin'} retención (su última factura del concepto ${concepto}), y lo cobrado da una base ${conRetencion ? 'con' : 'sin'} retención: Pendiente de revisar.`
+}
+
+/** A01 · La retención de una línea ya mandada, de su base y su total (total = base + 21 % − retención); 0 si no lleva. */
+export const retencionDeLinea = (baseCent: number, totalCent: number): number => Math.max(0, baseCent + Math.round((baseCent * 21) / 100) - totalCent)
 
 // ── El plan: qué se manda y qué no sale ─────────────────────────
 
@@ -136,9 +270,11 @@ export interface LineaIncidencia {
   fecha: string
   baseCent: number
   totalCent: number
+  /** A01 · La retención del IRPF de la línea (persona física, baseConRetencion); 0 o sin poner: no lleva. */
+  retencionCent?: number
 }
 export interface ClienteParaMandar { codigo: number; nombre: string; lineas: LineaIncidencia[]; totalCent: number }
-export type PorQueNoSale = 'no_cobrado' | 'sin_cliente' | 'sin_codigo' | 'cuota_sin_hasta' | 'sin_concepto' | 'sin_texto' | 'no_cuadra' | 'ya_mandado'
+export type PorQueNoSale = 'no_cobrado' | 'sin_cliente' | 'sin_codigo' | 'cuota_sin_hasta' | 'sin_concepto' | 'sin_texto' | 'no_cuadra' | 'ya_mandado' | 'retencion_distinta'
 export interface NoSale {
   gcId: string
   nombre: string | null
@@ -172,6 +308,7 @@ const FRASE_NO_SALE: Record<PorQueNoSale, string> = {
   sin_texto: 'Falta el texto del cobro en GoCardless: vuelve a leer GoCardless.',
   no_cuadra: 'Ninguna base con el IVA del 21 % da el cobro al céntimo.',
   ya_mandado: 'Ya está mandado a Cegid.',
+  retencion_distinta: 'Pendiente de revisar: la retención no es la de sus facturas de 2026.',
 }
 const eur = (c: number) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(c / 100)} €`
 
@@ -190,35 +327,45 @@ export function cuotasSinHasta(clientes: readonly { codigo: number; conceptos: r
  * El plan de un mes: por vuelta (serie) y por cliente de Cegid, sus incidencias (una por cobro, con su concepto). Los
  * cobros ya mandados no vuelven a salir.
  */
-export function planMandar(mes: string, cobros: readonly CobroParaMandar[], yaMandados: ReadonlySet<string>, cuotaSinHasta: ReadonlySet<number> = new Set()): PlanMandar {
+export function planMandar(mes: string, cobros: readonly CobroParaMandar[], yaMandados: ReadonlySet<string>, cuotaSinHasta: ReadonlySet<number> = new Set(),
+  tabla: TablaConceptos = TABLA_QBO,
+  /** A01 · Con retención, de cada cliente y concepto, si su última factura de 2026 la llevó (retencionesDe2026). */
+  retencionAntes: ReadonlyMap<string, boolean> = new Map()): PlanMandar {
   const por: Record<SerieVuelta, Map<number, ClienteParaMandar>> = { '1': new Map(), '3': new Map() }
   const noSalen: NoSale[] = []
   let ya = 0
   for (const c of cobros) {
     if (c.fecha.slice(0, 7) !== mes) continue
     const totalCent = Math.round(c.importe * 100)
-    const no = (porque: PorQueNoSale) => noSalen.push({ gcId: c.gcId, nombre: c.nombre, concepto: c.concepto, totalCent, porque, frase: FRASE_NO_SALE[porque] })
+    const no = (porque: PorQueNoSale, frase = FRASE_NO_SALE[porque]) => noSalen.push({ gcId: c.gcId, nombre: c.nombre, concepto: c.concepto, totalCent, porque, frase })
     if (!(COBRADO_GC as readonly string[]).includes(c.estado)) { no('no_cobrado'); continue }
     if (yaMandados.has(c.gcId)) { ya++; continue }
     if (!c.partyId) { no('sin_cliente'); continue }
     if (c.codigoCegid === null) { no('sin_codigo'); continue }
     if (cuotaSinHasta.has(c.codigoCegid)) { no('cuota_sin_hasta'); continue }
     const suelto = !c.concepto
-    const concepto = c.elegido ? conceptoDeCodigo(c.elegido) : conceptoAprobado(c.concepto)
+    const concepto = c.elegido ? conceptoDeCodigo(c.elegido, tabla) : conceptoAprobado(c.concepto, tabla)
     if (!concepto) {
       const texto = suelto ? c.descripcion : c.concepto
+      const propuesta = proponerConcepto(texto, tabla)
       noSalen.push({ gcId: c.gcId, nombre: c.nombre, concepto: texto ?? null, totalCent, porque: 'sin_concepto', frase: FRASE_NO_SALE.sin_concepto,
-        propuesta: proponerConcepto(texto), elegir: suelto || !c.suscripcionId ? { que: 'cobro', gcId: c.gcId } : { que: 'suscripcion', gcId: c.suscripcionId } })
+        ...(propuesta ? { propuesta } : {}), elegir: suelto || !c.suscripcionId ? { que: 'cobro', gcId: c.gcId } : { que: 'suscripcion', gcId: c.suscripcionId } })
       continue
     }
     // El texto de la incidencia: el nombre de la suscripción o, en un cobro suelto, el texto del cobro.
     const texto = (suelto ? c.descripcion ?? '' : c.concepto ?? '').replace(/\s+/g, ' ').trim()
     if (!texto) { no('sin_texto'); continue }
-    const baseCent = baseDelCobro(totalCent)
-    if (baseCent === null) { no('no_cuadra'); continue }
+    // A01 · Con retención (persona física), la base la decide lo cobrado (baseConRetencion); sin ella, como siempre.
+    const b = baseConRetencion(totalCent, tabla.retiene ? concepto : null)
+    if (!b.ok) { no('no_cuadra', tabla.retiene ? b.motivo : FRASE_NO_SALE.no_cuadra); continue }
+    // A01 · Julio (01/12, 19:51) · 2026 sale como el resto de 2026: si el cliente ya tiene facturas de este concepto en
+    // 2026, la retención deducida del importe tiene que ser la de su última; si no, «Pendiente de revisar».
+    const motivoRet = tabla.retiene ? retencionDistinta(retencionAntes, c.codigoCegid, concepto.codigo, b.retencionCent > 0, mes) : null
+    if (motivoRet) { no('retencion_distinta', motivoRet); continue }
+    const baseCent = b.baseCent
     const m = por[concepto.serie === '3' ? '3' : '1']
     const k = m.get(c.codigoCegid) ?? { codigo: c.codigoCegid, nombre: c.nombre ?? String(c.codigoCegid), lineas: [], totalCent: 0 }
-    k.lineas.push({ gcId: c.gcId, concepto, texto, fecha: c.fecha, baseCent, totalCent })
+    k.lineas.push({ gcId: c.gcId, concepto, texto, fecha: c.fecha, baseCent, totalCent, ...(b.retencionCent ? { retencionCent: b.retencionCent } : {}) })
     k.totalCent += totalCent
     m.set(c.codigoCegid, k)
   }
@@ -455,13 +602,14 @@ export function textoRtf(texto: string): string {
     + `\\viewkind4\\uc1\\pard\\cf1\\lang3082\\f0\\fs18 ${t}\\par\r\n\\par\r\n}\r\n\u0000`
 }
 
-/** El cuerpo de una incidencia nueva (incidencia 0: la numera Cegid). Importe y total sin IVA, con el 21 % y su tipo aparte; sin retención (QBO). */
+/** El cuerpo de una incidencia nueva (incidencia 0: la numera Cegid). Importe y total sin IVA, con el 21 % y su tipo aparte;
+ * sin retención en QBO; A01 · con «llevaRetencion» en la línea de una persona física que la lleva. */
 export function cuerpoIncidencia(cliente: number, l: LineaIncidencia, mes: string): Record<string, unknown> {
   return {
     cliente, incidencia: 0, concepto: l.concepto.codigo,
     titulo: l.texto.slice(0, 45), textoConcepto: l.texto.slice(0, 250), textoIncidencia: textoRtf(l.texto),
     importe: l.baseCent / 100, ivaConcepto: TIPO_IVA_CEGID[21], porcentajeIva: 21, unidades: 1, total: l.baseCent / 100,
-    llevaRetencion: false, esSuplido: false, estaFacturado: false, incluyeIva: false,
+    llevaRetencion: (l.retencionCent ?? 0) > 0, esSuplido: false, estaFacturado: false, incluyeIva: false,
     mes: Number(mes.slice(5, 7)), ano: Number(mes.slice(0, 4)),
   }
 }

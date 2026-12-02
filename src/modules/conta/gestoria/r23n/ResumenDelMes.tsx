@@ -21,7 +21,7 @@ import { leerContasimple, leerSimplificadas } from '@/modules/conta/services/emi
 import { bajarBytes } from '../r22/pdf'
 import type { Relacion } from '../r23/relacion'
 import { excelQbo, ficheroExcelQbo, type DatosExcelQbo } from './excelQbo'
-import { APARTADOS, filasTarjeta, lineasCuadre, resumenDelMes, tablasResumen, type PorAnadir, type ResumenMes, type TablaApartado } from './resumen'
+import { APARTADOS, cifrasDeLaRevision, filasTarjeta, lineasCuadre, resumenDelMes, tablasResumen, type PorAnadir, type ResumenMes, type TablaApartado } from './resumen'
 import { resumenPdf } from './resumenPdf'
 
 export interface PropsResumenDelMes {
@@ -35,6 +35,8 @@ export interface PropsResumenDelMes {
    * R23v · Lo de QBO: las facturas de la serie 1 con sus líneas (para el Excel; null si aún no se han podido leer) y el PDF con
    * todas las facturas (el de «Revisar las facturas»). Sin esto, el Excel sale sin las líneas y no hay «Facturas (PDF)».
    */
+  /** A02 · La empresa factura con retención (persona física): cada factura con su Base · IVA · Retención · Total. */
+  retiene?: boolean
   paraQbo?: {
     facturas: () => Promise<Pick<DatosExcelQbo, 'facturas' | 'revisiones' | 'fechas' | 'emitidas'> | null>
     alBajarPdfFacturas: () => Promise<string>
@@ -81,10 +83,13 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
         // R23p · De quién es cada factura que ya existía: su ficha de Sumied o, sin ficha, su nombre fiscal de Cegid.
         const numeros = rel.cobros.flatMap((c) => c.partes.filter((x) => x.que === 'existente' && x.factura).map((x) => x.factura as string))
         const facturasCegid = await leerNombresFacturasCegid(p.empresa.id, numeros)
-        if (sigue) { setR(resumenDelMes(rel, s, cs, { facturasCegid, porAnadir })); setRel({ relacion: rel, contasimple: (cs?.facturas ?? []).flatMap((f) => [...f.cobros]) }); setError(null) }
+        // A02 · Con retención, las cifras de cada factura salen de la revisión (la misma que se emite).
+        const cifras = p.retiene && p.paraQbo ? cifrasDeLaRevision((await p.paraQbo.facturas())?.facturas ?? null) : null
+        if (sigue) { setR(resumenDelMes(rel, s, cs, { facturasCegid, porAnadir, cifras })); setRel({ relacion: rel, contasimple: (cs?.facturas ?? []).flatMap((f) => [...f.cobros]) }); setError(null) }
       }).catch((e: unknown) => { if (sigue) setError(msg(e)) })
     return () => { sigue = false }
-  }, [p.empresa.id, p.mes, anadir])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- paraQbo cambia en cada pintado; lo que cuenta es si retiene.
+  }, [p.empresa.id, p.mes, anadir, p.retiene])
   useEffect(() => { if (viendo) cerrar.current?.focus() }, [viendo])
   useEffect(() => {
     if (!viendo) return

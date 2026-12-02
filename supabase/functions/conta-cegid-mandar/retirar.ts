@@ -11,7 +11,7 @@
 // Lo decide el servidor con lo que hay en la base y en Cegid en ese momento; la pantalla solo lo pide.
 
 import { ClienteDiezRec } from "../_shared/diezRec.ts";
-import { conceptoDeCodigo, cuerpoIncidencia } from "../_shared/cegidMandar.ts";
+import { conceptoDeCodigo, cuerpoIncidencia, retencionDeLinea, tablaDeEmpresa } from "../_shared/cegidMandar.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -117,7 +117,9 @@ export async function retirarOVolver(accion: "retirar" | "volver_a_mandar", c: C
   if (malas.length) return json({ error: `${malas.length} líneas retiradas no tienen concepto, texto o base: no se manda nada (${malas.slice(0, 5).map((f) => f.gc_cobro_id).join(", ")}).` }, 409);
   let hechas = 0;
   for (const f of filas) {
-    const linea = { gcId: String(f.gc_cobro_id), concepto: conceptoDeCodigo(String(f.concepto))!, texto: String(f.texto), fecha: "", baseCent: cent(f.base), totalCent: cent(f.total) };
+    // A01 · Con la tabla de la empresa; en una persona física, con su retención (la de su base y su total).
+    const tabla = tablaDeEmpresa(c.companyId), ret = tabla.retiene ? retencionDeLinea(cent(f.base), cent(f.total)) : 0;
+    const linea = { gcId: String(f.gc_cobro_id), concepto: conceptoDeCodigo(String(f.concepto), tabla)!, texto: String(f.texto), fecha: "", baseCent: cent(f.base), totalCent: cent(f.total), ...(ret ? { retencionCent: ret } : {}) };
     try {
       const r = await c.api.crearIncidencia(cuerpoIncidencia(Number(f.cliente), linea, c.mes));
       const { error } = await c.srv.from("conta_cegid_incidencia").update({ incidencia: r.incidencia, retirada_at: null, retirada_por: null }).eq("id", f.id);
