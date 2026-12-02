@@ -41801,6 +41801,43 @@ COMMENT ON FUNCTION public.conta_catcher_saldo_comprobar(p_company uuid, p_saldo
 
 
 --
+-- Name: conta_cegid_aceptar_retencion(uuid, text, boolean, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cegid_aceptar_retencion(p_company uuid, p_gc_id text, p_con boolean, p_base_cent integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_cuenta uuid := public._conta_gestoria_puede(p_company);
+  v_total integer; v_iva integer; v_ret integer;
+begin
+  if p_con is null or p_base_cent is null or p_base_cent <= 0 then raise exception 'Falta si va con retención o su base.' using errcode = '22023'; end if;
+  select round(importe * 100)::int into v_total from public.conta_gc_cobro where company_id = p_company and gc_id = p_gc_id and estado in ('confirmed', 'paid_out');
+  if v_total is null then raise exception 'Ese cobro no está cobrado en lo leído de GoCardless.' using errcode = 'P0002'; end if;
+  v_iva := round(p_base_cent * 21 / 100.0)::int;
+  v_ret := case when p_con then round(p_base_cent * 15 / 100.0)::int else 0 end;
+  if p_base_cent + v_iva - v_ret <> v_total then
+    raise exception 'La base % € % retención no da lo cobrado (% €): vuelve a leer y mira el caso.', replace(to_char(p_base_cent / 100.0, 'FM9999990.00'), '.', ','),
+      case when p_con then 'con' else 'sin' end, replace(to_char(v_total / 100.0, 'FM9999990.00'), '.', ',') using errcode = '22023';
+  end if;
+  insert into public.conta_cegid_retencion_aceptada (company_id, account_id, gc_id, con_retencion, base_cent, quien)
+  values (p_company, v_cuenta, p_gc_id, p_con, p_base_cent, public.conta_nombre_actor())
+  on conflict (company_id, gc_id) do update set con_retencion = excluded.con_retencion, base_cent = excluded.base_cent, quien = excluded.quien, at = now();
+  return jsonb_build_object('frase', format('Se factura así: base %s €, %s, total %s €. Ya está en las facturas del mes.',
+    replace(to_char(p_base_cent / 100.0, 'FM9999990.00'), '.', ','), case when p_con then format('retención %s €', replace(to_char(v_ret / 100.0, 'FM9999990.00'), '.', ',')) else 'sin retención' end,
+    replace(to_char(v_total / 100.0, 'FM9999990.00'), '.', ',')));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_cegid_aceptar_retencion(p_company uuid, p_gc_id text, p_con boolean, p_base_cent integer); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_cegid_aceptar_retencion(p_company uuid, p_gc_id text, p_con boolean, p_base_cent integer) IS 'A07 · «Está bien así, facturar»: acepta la retención que da lo cobrado de un cobro de GoCardless (comprueba base + IVA − retención = lo cobrado). Solo quien puede en la gestoría.';
+
+
+--
 -- Name: conta_cegid_atar(uuid, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -128658,6 +128695,30 @@ COMMENT ON COLUMN public.conta_cegid_incidencia.retirada_incidencia IS 'R23 · E
 
 
 --
+-- Name: conta_cegid_retencion_aceptada; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cegid_retencion_aceptada (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    gc_id text NOT NULL,
+    con_retencion boolean NOT NULL,
+    base_cent integer NOT NULL,
+    quien text,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_cegid_retencion_aceptada_base_cent_check CHECK ((base_cent > 0))
+);
+
+
+--
+-- Name: TABLE conta_cegid_retencion_aceptada; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cegid_retencion_aceptada IS 'A07 · «Está bien así, facturar»: la retención de un cobro de GoCardless que aceptó una persona aunque no sea la de sus facturas de 2026. Vale mientras lo cobrado dé la misma.';
+
+
+--
 -- Name: conta_cegid_serie_leida; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -149929,6 +149990,22 @@ ALTER TABLE ONLY public.conta_cegid_incidencia
 
 
 --
+-- Name: conta_cegid_retencion_aceptada conta_cegid_retencion_aceptada_company_id_gc_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cegid_retencion_aceptada
+    ADD CONSTRAINT conta_cegid_retencion_aceptada_company_id_gc_id_key UNIQUE (company_id, gc_id);
+
+
+--
+-- Name: conta_cegid_retencion_aceptada conta_cegid_retencion_aceptada_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cegid_retencion_aceptada
+    ADD CONSTRAINT conta_cegid_retencion_aceptada_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_cegid_serie_leida conta_cegid_serie_leida_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -167549,6 +167626,22 @@ ALTER TABLE ONLY public.conta_cegid_incidencia
 
 
 --
+-- Name: conta_cegid_retencion_aceptada conta_cegid_retencion_aceptada_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cegid_retencion_aceptada
+    ADD CONSTRAINT conta_cegid_retencion_aceptada_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cegid_retencion_aceptada conta_cegid_retencion_aceptada_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cegid_retencion_aceptada
+    ADD CONSTRAINT conta_cegid_retencion_aceptada_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_cegid_serie_leida conta_cegid_serie_leida_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -181142,6 +181235,19 @@ ALTER TABLE public.conta_cegid_incidencia ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_cegid_incidencia_leer ON public.conta_cegid_incidencia FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_cegid_retencion_aceptada; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cegid_retencion_aceptada ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cegid_retencion_aceptada conta_cegid_retencion_aceptada_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cegid_retencion_aceptada_leer ON public.conta_cegid_retencion_aceptada FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -198613,6 +198719,15 @@ GRANT ALL ON FUNCTION public.conta_catcher_saldo_comprobar(p_company uuid, p_sal
 
 
 --
+-- Name: FUNCTION conta_cegid_aceptar_retencion(p_company uuid, p_gc_id text, p_con boolean, p_base_cent integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cegid_aceptar_retencion(p_company uuid, p_gc_id text, p_con boolean, p_base_cent integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cegid_aceptar_retencion(p_company uuid, p_gc_id text, p_con boolean, p_base_cent integer) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cegid_aceptar_retencion(p_company uuid, p_gc_id text, p_con boolean, p_base_cent integer) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_cegid_atar(p_company uuid, p_party uuid, p_codigo integer, p_como text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -213998,6 +214113,14 @@ GRANT ALL ON TABLE public.conta_cegid_factura TO service_role;
 
 GRANT ALL ON TABLE public.conta_cegid_incidencia TO authenticated;
 GRANT ALL ON TABLE public.conta_cegid_incidencia TO service_role;
+
+
+--
+-- Name: TABLE conta_cegid_retencion_aceptada; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cegid_retencion_aceptada TO authenticated;
+GRANT ALL ON TABLE public.conta_cegid_retencion_aceptada TO service_role;
 
 
 --
