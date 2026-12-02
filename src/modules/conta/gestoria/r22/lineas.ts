@@ -14,7 +14,10 @@
 //     importe se reparte en partes iguales al céntimo y cada nombre parece el de una persona (nombre y apellido, solo
 //     letras, ni una empresa ni el cliente): cantidad 1 y precio = importe / N. La base y el total no cambian. Si no se
 //     reparte justo o el troceo es dudoso (un «-», un apellido con «Y», una sola palabra, una empresa): no se parte y va
-//     a «Para mirar» («Dos trabajadores en una línea»), como antes.
+//     a «Para mirar» («Dos trabajadores en una línea»), como antes. A10 · «(2) NOMBRE UNO - NOMBRE DOS»: el número dice
+//     cuántos son y « - » también los separa (si son tantos como dice y se reparte justo; si no, como antes).
+//   · A10 · Un cobro de antes (su cargo, de un mes anterior al de la factura): el mes, el de antes del de su cargo. Sin ser
+//     QBO, el nombre de la línea es el de su concepto (nombresPropios.ts); el mes y el agrupado, los mismos.
 //   · Un concepto fuera de la tabla (un trámite, un recargo, un alta de autónomo…): SIN mes, con el título del
 //     concepto en Cegid en formato normal. Si Cegid no le da título: su texto de GoCardless sin el nombre del cliente,
 //     con mayúscula inicial, y a «Para mirar» («texto sin servicio conocido»).
@@ -145,8 +148,11 @@ const PALABRAS_DE_UNION = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS'])
  */
 export function trabajadoresDe(nombre: string, baseCent: number, cliente: string | null): string[] | null {
   const s = nombre.replace(/\s+/g, ' ').trim()
-  if (!s || /-|–/.test(s)) return null
-  const partes = s.split(ENTRE_TRABAJADORES).map((p) => p.trim())
+  // A10 · «(2) NOMBRE UNO - NOMBRE DOS»: el número dice cuántos son, y entonces « - » (con espacios) también los separa.
+  const cuantos = /^\((\d{1,2})\)\s*(.+)$/.exec(s)
+  if (!s || (!cuantos && /-|–/.test(s))) return null
+  const partes = (cuantos ? cuantos[2].split(new RegExp(`\\s+[-–]\\s+|${ENTRE_TRABAJADORES.source}`)) : s.split(ENTRE_TRABAJADORES)).map((p) => p.trim())
+  if (cuantos && (partes.length !== Number(cuantos[1]) || partes.some((p) => /-|–/.test(p)))) return null
   if (partes.length < 2 || !Number.isInteger(baseCent) || baseCent <= 0 || baseCent % partes.length !== 0) return null
   for (const p of partes) {
     const m = sinTildes(p).toUpperCase()
@@ -258,6 +264,10 @@ export interface LineaFactura extends LineaParaNombrar {
   clave: string
   /** R22f · «El servicio o el mes» corregido de esta línea, si lo tiene. */
   correccion?: CorreccionServicio
+  /** A10 · El nombre con el concepto de la empresa (nombresPropios.ts), si no es QBO; sin él, el de QBO. */
+  nombrePropio?: string | null
+  /** A10 · El mes (AAAA-MM) del cargo de un cobro de antes (anterior al de la factura): su servicio, el mes de antes de ése. */
+  mesCargo?: string | null
 }
 
 /** R22f · El concepto con el que se nombra una línea: el corregido, si lo tiene. */
@@ -297,7 +307,10 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
   const filas: FilaArmada[] = []
   const grupos = new Map<string, FilaArmada>()
   for (const l of ls) {
-    const n = l.correccion ? nombreCorregido(l, mes, titulos, cliente, nombres) : nombreDeLinea(l, mes, titulos, cliente)
+    // A10 · Un cobro de antes: su mes, el de antes de su cargo (no el de antes de la factura). Con su concepto, su nombre.
+    const mesL = l.mesCargo ?? mes
+    const n0 = l.correccion ? nombreCorregido(l, mesL, titulos, cliente, nombres) : nombreDeLinea(l, mesL, titulos, cliente)
+    const n = l.nombrePropio ? { ...n0, nombre: l.nombrePropio, aviso: null } : n0
     const mesTxt = n.mes ? mesDeLinea(n.mes) : null
     const explicacion = explicacionDe(conceptoDe(l), incluye)
     if (conceptoDe(l) === CONCEPTO_LABORAL) {
