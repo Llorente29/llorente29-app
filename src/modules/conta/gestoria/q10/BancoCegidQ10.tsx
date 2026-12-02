@@ -50,7 +50,7 @@ export function BancoCegidQ10(p: Props) {
     if (!datos) return null
     // X35 · El mismo cálculo que el Inicio (calculos.ts).
     return planesDelBanco(p.mes, datos.cobros, datos.facturados, p.mandadas, tablaDeEmpresa(p.empresaId))
-  }, [datos, p.mandadas, p.mes])
+  }, [datos, p.mandadas, p.mes, p.empresaId])
   const cuadre = useMemo(() => planes && p.cobrosGc
     ? cuadreVias(p.mes, p.cobrosGc, planes, p.mandadas.filter((m) => VIVAS.includes(m.estado)).map((m) => ({ clave: m.gcCobroId, cliente: m.cliente, totalCent: Math.round(m.total * 100) })))
     : null, [planes, p.cobrosGc, p.mandadas, p.mes])

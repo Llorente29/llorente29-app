@@ -4,7 +4,8 @@
 // con un solo botón principal, y «Repartir a mano» con el botón apagado y su porqué hasta que cuadra.
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { RepartirCobro, numeroEscrito } from '@/modules/conta/gestoria/r21/RepartirCobro'
+import { RepartirCobro } from '@/modules/conta/gestoria/r21/RepartirCobro'
+import { numeroEscrito } from '../../../../../supabase/functions/_shared/factura/partirCobro'
 
 const conceptos = [{ codigo: '00026', nombre: 'Asesoría' }, { codigo: '0023', nombre: 'Vigilancia de notificaciones' }, { codigo: '0013', nombre: 'Recargo por cobro devuelto' }]
 const nada = () => undefined

@@ -11,7 +11,7 @@
 // Lo prueba tests/unit/modules/conta/a09/repartirCobro.test.tsx.
 
 import { useState } from 'react'
-import { comprobarReparto, MAX_LINEAS, precioEnPalabras, type LineaPartida, type PropuestaPartir } from '../../../../../supabase/functions/_shared/factura/partirCobro'
+import { comprobarReparto, MAX_LINEAS, numeroEscrito, precioEnPalabras, type LineaPartida, type PropuestaPartir } from '../../../../../supabase/functions/_shared/factura/partirCobro'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 
 export interface PropsRepartir {
@@ -33,13 +33,6 @@ export interface PropsRepartir {
 
 interface Fila { concepto: string; texto: string; cantidad: string; precio: string; retencion: boolean }
 const aFila = (l: LineaPartida): Fila => ({ concepto: l.concepto, texto: l.texto ?? '', cantidad: String(l.cantidad).replace('.', ','), precio: String(l.precio).replace('.', ','), retencion: l.retencion })
-/** Un número escrito a la española («1,6529», «1.234,50»); NaN si no lo es. */
-export const numeroEscrito = (t: string): number => {
-  const s = t.trim().replace(/\s|€/g, '')
-  if (!s) return NaN
-  const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s)
-  return Number.isFinite(n) ? n : NaN
-}
 const aLinea = (f: Fila): LineaPartida => ({ concepto: f.concepto, texto: f.texto.trim() || null, cantidad: numeroEscrito(f.cantidad), precio: numeroEscrito(f.precio), retencion: f.retencion })
 
 export function RepartirCobro(p: PropsRepartir) {

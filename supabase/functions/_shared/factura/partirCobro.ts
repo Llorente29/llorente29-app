@@ -183,3 +183,11 @@ export function propuestaDeSuFactura(facturas: readonly FacturaCegidParaPartir[]
 /** El precio para enseñarlo: con 2 decimales y, si los tiene, hasta 4 (1,6529). */
 export const precioEnPalabras = (p: number): string =>
   `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: 'always' } as Intl.NumberFormatOptions).format(p)} €`
+
+/** Un número escrito a la española («1,6529», «1.234,50»); NaN si no lo es. Lo usa «Repartir a mano». */
+export const numeroEscrito = (t: string): number => {
+  const s = t.trim().replace(/\s|€/g, '')
+  if (!s) return NaN
+  const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s)
+  return Number.isFinite(n) ? n : NaN
+}
