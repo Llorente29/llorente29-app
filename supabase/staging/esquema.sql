@@ -50675,6 +50675,10 @@ begin
     if v_texto is not null then
       if length(v_texto) > 80 then raise exception 'El texto es demasiado largo: como mucho 80 letras.' using errcode = '22023'; end if;
       v_d := v_d || jsonb_build_object('texto', v_texto);
+      -- A05 (Julio, 02/12) · «En lugar del nombre»: el texto es lo que dice la línea, no el título del concepto de Cegid.
+      if coalesce(p_datos->>'en_lugar_del_nombre', '') = 'true' then v_d := v_d || jsonb_build_object('en_lugar_del_nombre', true); end if;
+    elsif coalesce(p_datos->>'en_lugar_del_nombre', '') = 'true' then
+      raise exception 'Escribe lo que dice la línea en lugar de su nombre.' using errcode = '22023';
     end if;
     if v_d = '{}'::jsonb then raise exception 'No has cambiado nada: elige el servicio, el mes, los trabajadores o escribe un texto.' using errcode = '22023'; end if;
     v_dicho := format('Apuntada la corrección de la línea en la factura del cliente %s.', p_cliente);
@@ -66954,9 +66958,16 @@ begin
                where mm.company_id = g.company_id and mm.gc_id = g.mandato_gc_id and c.codigo_cliente is not null limit 1) cliente_ficha,
              (select gcl.party_id from public.conta_gc_mandato mm join public.conta_gc_cliente gcl on gcl.company_id = mm.company_id and gcl.gc_id = mm.gc_cliente_id
                where mm.company_id = g.company_id and mm.gc_id = g.mandato_gc_id limit 1) party,
-             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, null::date mes_origen, null::jsonb dpartes, null::uuid dcuenta, null::text dtitular, null::uuid dasiento
+             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco,
+             -- A05 · Un cobro de antes pagado en una remesa de este mes y sin factura: su mes es el del cobro.
+             case when g.fecha < p_mes then date_trunc('month', g.fecha)::date end mes_origen,
+             null::jsonb dpartes, null::uuid dcuenta, null::text dtitular, null::uuid dasiento
         from public.conta_gc_cobro g
-       where g.company_id = p_company and g.fecha >= p_mes and g.fecha < v_fin and g.estado in ('confirmed', 'paid_out')
+       where g.company_id = p_company and g.estado in ('confirmed', 'paid_out')
+         and ((g.fecha >= p_mes and g.fecha < v_fin)
+              -- A05 (Julio, 02/12) · Lo cobrado en el mes lleva factura del mes: también lo cobrado antes que GoCardless paga en
+              -- una remesa de este mes y no tiene factura (_conta_gc_cobros_de_antes).
+              or g.gc_id in (select a.gc_id from public._conta_gc_cobros_de_antes(p_company, p_mes) a))
     ), bc as (
       select 'mov:' || b.movement_id clave, 'Banco'::text via, 'banco'::text tipo, b.fecha, round(b.importe * 100)::bigint cent,
              array['mov:' || b.movement_id, 'mov:' || b.movement_id || ':recargo'] || array(select 'mov:' || b.movement_id || ':l' || g from generate_series(2, 9) g) || coalesce((select array_agg(r.gc_id) from public.conta_banco_cobro_recibo r where r.company_id = b.company_id and r.movement_id = b.movement_id), '{}') claves,
@@ -67165,7 +67176,9 @@ begin
         having count(*) = 1;
       end if;
       v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'pendiente', 'cent', v_resto, 'factura', null, 'propuesta', v_prop,
-        'porque', coalesce(v_motivo, case when v_r.tipo = 'gc' then 'Aún no está en ninguna factura del mes ni en Pendientes.'
+        'porque', coalesce(v_motivo, case when v_r.tipo = 'gc' and v_r.mes_origen is not null
+                                            then format('Cobrado el %s y pagado en una remesa de este mes, sin factura: se factura en este mes.', to_char(v_r.fecha, 'DD/MM/YYYY'))
+                                          when v_r.tipo = 'gc' then 'Aún no está en ninguna factura del mes ni en Pendientes.'
                                           when v_r.decision = 'facturar' then 'QBO dijo que se factura y aún no está en la factura del mes.'
                                           else 'Falta saber de quién es o qué paga.' end)));
     end if;
