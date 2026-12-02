@@ -74,3 +74,16 @@ export async function leerPrevistoGc(empresa: string, mes: string): Promise<{ ce
   const fechas = filas.map((x) => String(x.proximo_cobro_fecha)).sort()
   return { cent: filas.reduce((t, x) => t + cent(x.proximo_cobro_importe), 0), cargos: filas.length, primero: fechas[0] ?? null }
 }
+
+/** A07 · «Está bien así, facturar»: la retención aceptada de cada cobro de GoCardless (conta_cegid_retencion_aceptada, la 1015). */
+export async function leerRetencionesAceptadas(empresa: string): Promise<Map<string, { con: boolean; baseCent: number }>> {
+  const r = await tabla('conta_cegid_retencion_aceptada').select('gc_id, con_retencion, base_cent').eq('company_id', empresa)
+  if (r.error) throw new Error(mensaje('No se ha podido leer la retención aceptada', r.error))
+  return new Map(((r.data ?? []) as Fila[]).map((x) => [String(x.gc_id), { con: x.con_retencion === true, baseCent: Number(x.base_cent) }]))
+}
+
+/** A07 · «Está bien así, facturar»: se factura con la retención que da lo cobrado. Devuelve lo que ha hecho, con sus cifras. */
+export async function aceptarRetencion(empresa: string, gcId: string, con: boolean, baseCent: number): Promise<string> {
+  const r = await rpc<Fila | null>('conta_cegid_aceptar_retencion', { p_company: empresa, p_gc_id: gcId, p_con: con, p_base_cent: baseCent })
+  return frase(r, 'Apuntado: se factura con lo cobrado.')
+}

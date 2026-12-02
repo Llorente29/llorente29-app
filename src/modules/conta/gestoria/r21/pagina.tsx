@@ -27,7 +27,7 @@ import { leerFacturasDelMes } from '../q10/datos'
 import { codigosCegid } from '../q10/equivalencias'
 import { retieneQ10 } from '../q10/serie'
 import { armarCasos, CONCEPTOS, conceptosParaElegir, enPalabrasDeQbo, explicarDiferencia, mesesDelSelector, type Accion } from './armar'
-import { darVistoBueno, dejarParaDespues, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
+import { aceptarRetencion, darVistoBueno, dejarParaDespues, leerRetencionesAceptadas, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
 import { armarRevision, COLUMNAS_EXCEL_CON_NUMERO, filasExcelConNumero } from '../r22/borradores'
 import { bajarBytes, emisorQbo, pdfDeTodas } from '../r22/pdf'
@@ -74,6 +74,8 @@ export function FacturarMesPage() {
   // R23m · Las 555 de la empresa, para «Es un suplido recibido» (en Pendientes y en «Revisar las facturas › No se factura»).
   const c555 = useLeer(listo ? () => leerCuentas555(empresa.id) : null, `${empresa?.id}:r23m-555`)
   const rs = useLeer(listo ? () => leerResueltosEnElMes(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-resueltos`)
+  // A07 · «Está bien así, facturar»: la retención aceptada de cada cobro (solo la empresa que retiene).
+  const ra = useLeer(listo && tablaDeEmpresa(empresa.id).retiene ? () => leerRetencionesAceptadas(empresa.id) : null, `${empresa?.id}:${tablaDeEmpresa(empresa?.id).retiene ? 'retiene' : 'no'}:a07-aceptadas`)
   const vbL = useLeer(listo ? () => leerVistoBueno(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-visto-bueno`)
   // R21e · Lo que GoCardless tiene previsto cobrar en el mes, para el mes que aún no tiene cobros.
   const pv = useLeer(listo ? () => leerPrevistoGc(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-previsto`)
@@ -168,9 +170,9 @@ export function FacturarMesPage() {
   // A01 · Con los conceptos de la empresa que se factura (los de QBO, o los de la autónoma con su retención).
   const tabla = tablaDeEmpresa(empresa?.id)
   // A01 · Y, con retención, la de la última factura de 2026 de cada cliente y concepto (lo leído de Cegid de 2026).
-  const plan = useMemo(() => cobrosMes && planMandar(mes, cobrosMes, new Set(vivas.map((x) => x.gcCobroId)), cuotasSinHasta(cg.datos?.clientes ?? [], cg.datos?.revisados ?? []), tabla,
-    tabla.retiene && anio === 2026 ? retencionesDe2026(cg.datos?.facturas ?? []) : new Map()),
-    [cobrosMes, vivas, mes, cg.datos, tabla, anio])
+  const plan = useMemo(() => cobrosMes && (!tabla.retiene || ra.datos) && planMandar(mes, cobrosMes, new Set(vivas.map((x) => x.gcCobroId)), cuotasSinHasta(cg.datos?.clientes ?? [], cg.datos?.revisados ?? []), tabla,
+    tabla.retiene && anio === 2026 ? retencionesDe2026(cg.datos?.facturas ?? []) : new Map(), ra.datos ?? new Map()),
+    [cobrosMes, vivas, mes, cg.datos, tabla, anio, ra.datos])
   const facturasCruce = useMemo(() => {
     const nombres = new Map((cg.datos?.clientes ?? []).map((c) => [c.codigo, c.nombre]))
     return (cg.datos?.facturas ?? []).map((f) => ({ ejercicio: f.ejercicio, serie: f.serie, codigo: f.codigo, cliente: f.cliente, total: f.total, fecha: f.fecha, nombre: f.cliente != null ? nombres.get(f.cliente) ?? null : null }))
@@ -271,8 +273,8 @@ export function FacturarMesPage() {
 
   // R23 · Sin lo mandado a Cegid no se sigue: ni retirar, ni volver a mandar, ni emitir (nunca en silencio).
   // R23o · Ni sin saber si factura Sumied (con él, «Mandar a Cegid» no sale), ni sin lo emitido del mes.
-  const error = d.error ?? cg.error ?? md.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error ?? rv.error ?? ns.error ?? em.error
-  if (error) return <ErrorConReintento mensaje={`No se ha podido leer lo del mes: ${error}`} reintentar={() => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); vbL.recargar(); rv.recargar(); ns.recargar(); em.recargar() }} />
+  const error = d.error ?? cg.error ?? md.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error ?? rv.error ?? ns.error ?? em.error ?? ra.error
+  if (error) return <ErrorConReintento mensaje={`No se ha podido leer lo del mes: ${error}`} reintentar={() => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); vbL.recargar(); rv.recargar(); ns.recargar(); em.recargar(); ra.recargar() }} />
   // R21i → A01 (Julio, 01/12) · Una persona física con su tabla de conceptos (tablaDeEmpresa) se factura como QBO, con sus
   // conceptos y su retención. La que aún no la tiene sigue «en preparación»: no se le enseñan propuestas que no le valen.
   if (empresa && d.datos && retieneQ10(d.datos.empresa.tax_id) && !tabla.retiene) return (
@@ -288,7 +290,7 @@ export function FacturarMesPage() {
   if (empresa && cg.datos && !cg.datos.clientes.length) return <ErrorConReintento mensaje={`${empresa.nombre} aún no tiene nada leído de Cegid. Léelo en «Facturas del mes» (Volver a leer de Cegid) y vuelve aquí; si no está conectada a Cegid, hay que conectarla primero.`} reintentar={() => cg.recargar()} />
   if (!empresa || !todo || !plan || !pd.datos || !rs.datos || !ns.datos || (mesSumied && !em.datos)) return <TarjetaCargando />
 
-  const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar() }
+  const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); ra.recargar() }
 
   // R23f · «Cobros y facturas del mes»: lo lee todo la base (conta_qbo_relacion_del_mes), no hace falta nada de lo de aquí.
   // R23i · «Enviar las facturas»: lo lee todo la base (conta_envio_facturas_del_mes).
@@ -491,6 +493,7 @@ export function FacturarMesPage() {
           if (!t) throw new Error('Escribe a nombre de quién es el suplido: el cliente o la sociedad para la que es el trámite.')
           return suplidoRecibidoBanco(empresa.id, e.clave, t, aMano?.cuenta || null)
         }
+        case 'aceptar_retencion': return aceptarRetencion(empresa.id, e.gcId, e.con, e.baseCent)
         case 'simplificada': {
           const t = (aMano?.texto ?? '').trim()
           if (!t) throw new Error('Escribe qué se cobró: es lo que sale en la línea de la factura simplificada.')

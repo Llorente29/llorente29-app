@@ -58,7 +58,7 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { ClienteDiezRec, FalloDiezRec, rutaCliente } from "../_shared/diezRec.ts";
 import { planCobro } from "../_shared/cegidBanco.ts";
 import { cargarBanco, mesesFacturados } from "./banco.ts";
-import { baseConRetencion, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, retencionDistinta, retencionesDe2026, tablaDeEmpresa, type LineaIncidencia } from "../_shared/cegidMandar.ts";
+import { baseConRetencion, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, aceptada, retencionDistinta, retencionesDe2026, tablaDeEmpresa, type Aceptadas, type LineaIncidencia, type Retenciones2026 } from "../_shared/cegidMandar.ts";
 import { retirarOVolver } from "./retirar.ts";
 import { cambiarCliente, repartir } from "./cambiar.ts";
 
@@ -269,11 +269,18 @@ Deno.serve(async (req) => {
       const { data: mm } = mandIds.length ? await srv.from("conta_gc_mandato").select("gc_id, gc_cliente_id").eq("company_id", companyId).in("gc_id", mandIds) : { data: [] };
       const clienteDeMandato = new Map(((mm ?? []) as Fila[]).map((x) => [String(x.gc_id), String(x.gc_cliente_id ?? "")]));
       // A01 · Con retención, en 2026: la de la última factura de 2026 de este cliente y concepto (lo leído de su Cegid).
-      let retAntes = new Map<string, boolean>();
+      let retAntes: Retenciones2026 = new Map();
       if (tabla.retiene && mes.startsWith("2026-")) {
-        const { data: fs, error: ef } = await srv.from("conta_cegid_factura").select("ejercicio, codigo, cliente, fecha_cegid, lineas").eq("company_id", companyId).eq("ejercicio", 2026).eq("cliente", Number(b.cliente));
+        const { data: fs, error: ef } = await srv.from("conta_cegid_factura").select("ejercicio, serie, codigo, cliente, fecha_cegid, lineas").eq("company_id", companyId).eq("ejercicio", 2026).eq("cliente", Number(b.cliente));
         if (ef) return json({ error: `no se han podido leer sus facturas de 2026: ${ef.message}` }, 500);
-        retAntes = retencionesDe2026(((fs ?? []) as Fila[]).map((x) => ({ ejercicio: Number(x.ejercicio), codigo: Number(x.codigo), cliente: Number(x.cliente), fecha_cegid: x.fecha_cegid == null ? null : Number(x.fecha_cegid), lineas: (x.lineas as Fila[] | null) ?? [] })));
+        retAntes = retencionesDe2026(((fs ?? []) as Fila[]).map((x) => ({ ejercicio: Number(x.ejercicio), serie: String(x.serie ?? ""), codigo: Number(x.codigo), cliente: Number(x.cliente), fecha_cegid: x.fecha_cegid == null ? null : Number(x.fecha_cegid), lineas: (x.lineas as Fila[] | null) ?? [] })));
+      }
+      // A07 · «Está bien así, facturar»: la retención que aceptó una persona, cobro a cobro.
+      let aceptadas: Aceptadas = new Map();
+      if (tabla.retiene) {
+        const { data: ac, error: eac } = await srv.from("conta_cegid_retencion_aceptada").select("gc_id, con_retencion, base_cent").eq("company_id", companyId).in("gc_id", ids);
+        if (eac) return json({ error: `no se ha podido leer la retención aceptada: ${eac.message}` }, 500);
+        aceptadas = new Map(((ac ?? []) as Fila[]).map((x) => [String(x.gc_id), { con: x.con_retencion === true, baseCent: Number(x.base_cent) }]));
       }
       const lineas: LineaIncidencia[] = [], malos: string[] = [];
       const gcClientes = new Set<string>();
@@ -292,8 +299,10 @@ Deno.serve(async (req) => {
         const totalCent = Math.round(Number(x.importe) * 100), bb = baseConRetencion(totalCent, tabla.retiene ? concepto : null);
         if (!bb.ok) { malos.push(tabla.retiene ? `${id}: ${bb.motivo}` : `${id}: ninguna base al 21 % da ${eur(totalCent)}`); continue; }
         const baseCent = bb.baseCent;
-        const distinta = tabla.retiene ? retencionDistinta(retAntes, Number(b.cliente), concepto.codigo, bb.retencionCent > 0, mes) : null;
-        if (distinta) { malos.push(`${id}: ${distinta}`); continue; }
+        // A07 · Con las líneas de ese mismo servicio (su base y su texto); «Está bien así, facturar» (conta_cegid_retencion_aceptada) la deja pasar.
+        const con = bb.retencionCent > 0;
+        const distinta = tabla.retiene && !aceptada(aceptadas, id, con, baseCent) ? retencionDistinta(retAntes, Number(b.cliente), concepto.codigo, con, mes, baseCent, texto) : null;
+        if (distinta) { malos.push(`${id}: ${distinta.frase}`); continue; }
         if (concepto.serie !== serie) { malos.push(`${id}: es de la serie ${concepto.serie} y esta vuelta es la ${serie}`); continue; }
         const gcCliente = s?.gc_cliente_id ? String(s.gc_cliente_id) : clienteDeMandato.get(String(x.mandato_gc_id ?? "")) ?? "";
         if (gcCliente) gcClientes.add(gcCliente);
