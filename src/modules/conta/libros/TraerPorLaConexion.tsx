@@ -21,7 +21,7 @@ import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
 import {
   FRASES_UN_BOTON, confirmarDarlo, fraseMetiendo, confirmarDescartar, conLoDeLaTabla, estadoUnBoton, filasUnBoton, leerCarga, leidoDeLaConexion, lineaDadoPorBueno,
-  lineaDeshecho, loQueMirar, paraLaBase, pastillaUnBoton, queSeTrajoSoloCuentas, abrirExcel, sumasDelFichero, type EntradaUnBoton, type FilaUnBoton,
+  lineaDeshecho, loQueMirar, paraLaBase, pastillaUnBoton, queSeTrajoSoloCuentas, abrirExcel, sumasDelFichero, corteDeLoTraido, fraseHastaSumas, type EntradaUnBoton, type FilaUnBoton,
 } from '@/modules/conta/lib/traer'
 import { PARADO, lectorDe, type LectorTraer, type VistaLector } from '@/modules/conta/erp10/lectorTraer'
 import { almacenDelNavegador } from '@/modules/conta/erp10/almacenTraer'
@@ -68,6 +68,7 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
   const [haciendo, setHaciendo] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [comparado, setComparado] = useState<string | null>(null)
+  const [hastaNota, setHastaNota] = useState<string | null>(null)
   // X14m · «Darlo por bueno» lo hace la base en segundo plano: la pantalla lo pide y lo sigue. Al acabar bien, se olvida lo leído
   // y se vuelve a leer: la carga ya no está en prueba y arriba sale «Dado por bueno el … por …».
   const alDarlo = useCallback(() => { void lector.olvidar().finally(() => { setMeter(null); setVerlos(null); setVuelta((v) => v + 1) }) }, [lector])
@@ -148,8 +149,14 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
     try {
       const leido = sumasDelFichero(abrirExcel(fi.name, await fi.arrayBuffer()))
       if ('porque' in leido) { setFallo(leido.porque); return }
+      // X14p · Lo de ERP10 se compara hasta el día antes de que empiece Sumied: un fichero que llega más allá (o que no llega)
+      // no se compara, y se dice hasta qué día sacarlo. Si no dice hasta qué día llega, se compara y se recuerda.
+      const hasta = fraseHastaSumas(leido.hasta, corteDeLoTraido(p))
+      if (hasta && !hasta.vale) { setFallo(hasta.frase); return }
       const r = await ponerSumas(p!.id, leido.sumas, L.quien)
       setComparado(r.texto)
+      // X14p · El recordatorio de hasta qué día, en la fila «Sumas y saldos», no en la línea de estado (a 1366 la descolocaba).
+      setHastaNota(hasta && leido.hasta == null ? hasta.frase : null)
       setVuelta((v) => v + 1)
     } catch (e) {
       setFallo(e instanceof Error ? e.message : 'No ha contestado.')
@@ -237,6 +244,7 @@ export function TraerPorLaConexion({ conexion, alFicheros }: { conexion: Conexio
                         onChange={(ev) => { const fi = ev.target.files?.[0]; ev.target.value = ''; if (fi) void compararCon(fi) }} />
                     </label></>
                   )}
+                  {f.tipo === 'sumas_saldos' && estado === 'acabado' && hastaNota && <span className="cxu-nota-hasta">{hastaNota}</span>}
                 </span>
               </li>
             ))}
