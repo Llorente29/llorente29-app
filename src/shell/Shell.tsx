@@ -44,6 +44,10 @@ import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 import { MARCA } from '@/marca/marca'
 import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
 import { abrirEmpresa } from '@/modules/multitenancy/services/empresasService'
+import { ENTRADA_FACTURACION, destinoFacturacion, esFacturacion } from '@/modules/conta/permisos/facturacion'
+import { SinAcceso } from '@/modules/conta/permisos/SinAcceso'
+import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
+import { MarcoSegun } from '@/modules/conta/nucleo/MarcoSegun'
 
 const SETTINGS_BASE = 'configuracion'
 
@@ -179,6 +183,7 @@ export default function Shell() {
   useEffect(() => {
     if (aterrizajeConsumido.current) return
     if (moduleBasePath !== '') return          // no se entra por la raíz: nada que decidir
+    if (esFacturacion(userProfile?.role)) return  // P01f: entra a su zona, nunca a Pendientes
     if (pendingLoading) return                 // todavía no se sabe si hay algo
     aterrizajeConsumido.current = true         // decidido: no se vuelve a decidir
     // LO RECIENTE, no el historico. Con el contador total, ocho filas viejas
@@ -245,6 +250,21 @@ export default function Shell() {
     if (!activeModule) return
     const item = activeModule.sidebar.items.find(i => i.id === itemId)
     if (item) goToItemPath(item.path)
+  }
+
+  // P01f · «Facturación y cobros» (Julio, 01/12): solo su zona, «Clientes y
+  // cuotas». Por la raíz o por el Inicio de Sumied entra a «El mes de un
+  // vistazo»; cualquier otra dirección, aunque la teclee, enseña «No tienes
+  // acceso…» (dentro de Sumied, con su menú, que solo tiene lo suyo). El
+  // servidor lo cierra por su lado (la puerta de la API y la RLS, P01f).
+  if (esFacturacion(userProfile?.role)) {
+    const destino = destinoFacturacion(location.pathname)
+    if (destino === 'entrada') return <Navigate to={ENTRADA_FACTURACION} replace />
+    if (destino === 'sin-acceso') {
+      return moduleBasePath === 'conta'
+        ? <EmpresasProveedor><MarcoSegun><SinAcceso /></MarcoSegun></EmpresasProveedor>
+        : <SinAcceso suelta />
+    }
   }
 
   // C06 · Contabilidad sola. Con una marca de solo contabilidad, o en una cuenta

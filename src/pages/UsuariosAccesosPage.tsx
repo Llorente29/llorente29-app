@@ -26,23 +26,28 @@ const ROLE_LABELS: Record<UserRole, string> = {
   admin: 'Administrador',
   manager: 'Responsable de local',
   worker: 'Trabajador',
+  // P01f (01/12): la gente de una gestoría que solo factura y cobra (Sumied).
+  facturacion: 'Facturación y cobros',
 }
 const ROLE_HELP: Record<UserRole, string> = {
   admin: 'Ve y gestiona todos los locales del negocio.',
   manager: 'Puede gestionar los locales que le asignes. No ve el resto.',
   worker: 'Solo ve su información personal (horario, vacaciones, fichajes).',
+  facturacion: 'Ve y gestiona la facturación del mes, los clientes y sus cuotas, las facturas y los impagos. No ve contabilidad, impuestos, nóminas ni bancos.',
 }
 
 const ROLE_COLORS: Record<UserRole, 'red' | 'amber' | 'gray'> = {
   admin: 'red',
   manager: 'amber',
   worker: 'gray',
+  facturacion: 'gray',
 }
 
 const ROLE_ICONS: Record<UserRole, typeof ShieldCheck> = {
   admin: ShieldCheck,
   manager: Briefcase,
   worker: User,
+  facturacion: User,
 }
 
 export default function UsuariosAccesosPage() {

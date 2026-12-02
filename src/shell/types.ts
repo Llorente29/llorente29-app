@@ -19,7 +19,7 @@ export type { DrillDestino }
 // ─── Roles y planes (re-export ligero para no acoplar) ─────────────────────
 // El rol vive en el modelo de multitenancy; aquí solo tipamos el mínimo que
 // el Shell necesita para gating de navegación.
-export type ShellRole = 'admin' | 'manager' | 'worker'
+export type ShellRole = 'admin' | 'manager' | 'worker' | 'facturacion'
 
 // ─── Descriptor de evento del EventBus ─────────────────────────────────────
 // Un módulo declara qué eventos publica y/o consume. El `key` es el nombre

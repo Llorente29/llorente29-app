@@ -28,6 +28,7 @@
 import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import type { NombreIcono } from '@/modules/conta/diseno/iconos'
 import type { Sector } from '@/modules/conta/sectores/sectores'
+import { APARTADOS_FACTURACION } from '@/modules/conta/permisos/facturacion'
 
 export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuotas' | 'facturacion' | 'compras' | 'bancos' | 'laboral' | 'impuestos' | 'contactos' | 'ajustes'
 
@@ -121,6 +122,11 @@ export interface Contexto {
   solo?: boolean
   /** GD · La cuenta es de demostración (accounts.is_demo): sale «Tu cuenta» en Ajustes. Sin leer, no lo es. */
   demo?: boolean
+  /**
+   * P01f · La persona tiene «Facturación y cobros» en la empresa abierta: solo
+   * sale su apartado (Clientes y cuotas), sin Ajustes ni ningún otro.
+   */
+  soloFacturacion?: boolean
 }
 
 /** Un eje de analítica encendido, con el nombre que le da la empresa. */
@@ -366,6 +372,7 @@ export function pestanasVisibles(p: Producto, ctx: Contexto): Pestana[] {
 /** ¿Sale el apartado? Con pantalla, si lleva interruptor encendido, y si pide algo de la cuenta, que lo tenga. */
 export function productoVisible(p: Producto, ctx: Contexto): boolean {
   if (p.ruta === null) return false
+  if (ctx.soloFacturacion && !APARTADOS_FACTURACION.has(p.id)) return false
   if (p.interruptor && !ctx.interruptores.has(p.interruptor)) return false
   return cumple(p.solo, ctx)
 }

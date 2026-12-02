@@ -13,14 +13,14 @@ import { MARCA } from '@/marca/marca'
 import { Boton, Campo, Selector, Texto } from '@/modules/conta/diseno'
 import { detalleDeCuenta, type CuentaMia } from '../lib/misEmpresas'
 import { misEmpresas } from '../services/empresasService'
+import { PERMISOS_AL_INVITAR } from '@/modules/conta/permisos/facturacion'
 import '@/modules/conta/diseno/tokens.css'
 import '@/modules/conta/diseno/diseno.css'
 import './invitar.css'
 
-const PERMISOS = [
-  { valor: 'admin', texto: 'Todo (administrador)' },
-  { valor: 'manager', texto: 'Encargado' },
-] as const
+// P01f (01/12): una tercera, «Facturación y cobros», con su frase (permisos/facturacion.ts).
+const PERMISOS = PERMISOS_AL_INVITAR.map(({ valor, texto }) => ({ valor, texto }))
+const fraseDe = (valor: string) => PERMISOS_AL_INVITAR.find((p) => p.valor === valor)?.frase ?? ''
 
 export function InvitarPersona({ alCerrar, alInvitar }: { alCerrar?: () => void; alInvitar?: () => void }) {
   const [cuentas, setCuentas] = useState<CuentaMia[] | null>(null)
@@ -103,7 +103,8 @@ export function InvitarPersona({ alCerrar, alInvitar }: { alCerrar?: () => void;
                   </span>
                 </label>
                 <Selector aria-label={`Qué puede hacer en ${c.nombre}`} disabled={!marcada} valor={elegidas[c.account_id] ?? 'admin'}
-                  opciones={PERMISOS} alCambiar={(v) => setElegidas((x) => ({ ...x, [c.account_id]: v }))} />
+                  opciones={PERMISOS} alCambiar={(v) => setElegidas((x) => ({ ...x, [c.account_id]: v }))} data-prueba="invitar-permiso" />
+                {marcada && <p className="s-invitar-frase" data-prueba="invitar-frase">{fraseDe(elegidas[c.account_id] ?? 'admin')}</p>}
               </div>
             )
           })}

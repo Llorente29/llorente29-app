@@ -8,11 +8,15 @@
 //
 // K03 · Dentro de una pestaña de trabajo del núcleo (que vuelve a pintar la
 // ruta entera, con su `enMarco`), ya hay marco: solo la pantalla.
+//
+// P01f · Con «Facturación y cobros», siempre el de hoy: su menú es solo
+// «Clientes y cuotas», y el del núcleo (módulos y cinta) no sabe de permisos.
 
 import type { ReactNode } from 'react'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { Marco } from '@/modules/conta/marco/Marco'
 import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { cualMarco, useNucleoEncendido } from './interruptor'
 import { MarcoNucleo } from './MarcoNucleo'
 
@@ -20,8 +24,9 @@ export function MarcoSegun({ children, sinPregunta = false }: { children: ReactN
   const enPestana = usePestana() !== null
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
+  const { soloFacturacion } = useCuentaConta()
   if (enPestana) return <>{children}</>
-  return cualMarco({ encendido, movil }) === 'nucleo'
+  return !soloFacturacion && cualMarco({ encendido, movil }) === 'nucleo'
     ? <MarcoNucleo sinPregunta={sinPregunta}>{children}</MarcoNucleo>
     : <Marco sinPregunta={sinPregunta}>{children}</Marco>
 }

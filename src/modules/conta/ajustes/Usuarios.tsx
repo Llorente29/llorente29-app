@@ -11,8 +11,8 @@ import { Tarjeta } from '@/modules/conta/diseno'
 import { InvitarPersona } from '@/modules/multitenancy/components/InvitarPersona'
 import { listUserProfilesByAccount } from '@/modules/multitenancy/services/userProfilesService'
 import type { UserProfile } from '@/types/multitenancy'
+import { nombreDelPermiso } from '@/modules/conta/permisos/facturacion'
 
-const ROL: Record<string, string> = { admin: 'Todo (administrador)', manager: 'Encargado', worker: 'Trabajador' }
 
 export function Usuarios() {
   const { activeAccountId, userProfile } = useApp()
@@ -41,7 +41,7 @@ export function Usuarios() {
           {usuarios?.map((u) => (
             <li key={u.id} data-activo={u.active || undefined}>
               <span className="s-usuarios-nombre">{u.displayName || 'Sin nombre todavía'}</span>
-              <span className="s-usuarios-rol">{ROL[u.role] ?? u.role}{u.active ? '' : ' · sin acceso'}</span>
+              <span className="s-usuarios-rol">{nombreDelPermiso(u.role)}{u.active ? '' : ' · sin acceso'}</span>
             </li>
           ))}
         </ul>

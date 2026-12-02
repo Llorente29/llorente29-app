@@ -43,7 +43,7 @@ export interface GrupoEmpresas {
   filas: FilaEmpresa[]
 }
 
-const ROLES: Record<string, string> = { admin: 'Administrador', manager: 'Encargado', worker: 'Trabajador' }
+const ROLES: Record<string, string> = { admin: 'Administrador', manager: 'Encargado', worker: 'Trabajador', facturacion: 'Facturación y cobros' }
 
 /** «Folvy y Sumied · Administrador» o «Sumied · Encargado». */
 export function detalleDeCuenta(c: Pick<CuentaMia, 'solo_sumied' | 'rol'>): string {
