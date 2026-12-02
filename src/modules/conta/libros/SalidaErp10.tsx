@@ -34,9 +34,9 @@ import { comparar, fechaDelSumas } from '@/modules/conta/erp10/comparar'
 import { abrirExcel, leerSumasYSaldos, reconocer, texto as textoDe, type FilaSumas } from '@/modules/conta/lib/traer'
 import { ComprobarErp10, type Subido } from '@/modules/conta/libros/ComprobarErp10'
 import { casarFacturas, documentosACasar, type DocumentoErp10, type EnvioErp10 } from '@/modules/conta/erp10/casar'
-import { leerConexionErp10, leerDudasErp10, leerEnviosErp10, leerEstadoEscribir, leerIntercalados, leerSaldosErp10, leerSalidoHoy, loQueFalta, sacarAErp10, type ClaseConexion } from '@/modules/conta/services/erp10ApiService'
+import { leerConexionErp10, leerDudasErp10, leerEmpresaErp10, leerEnviosErp10, leerEstadoEscribir, leerIntercalados, leerSaldosErp10, leerSalidoHoy, loQueFalta, sacarAErp10, type ClaseConexion } from '@/modules/conta/services/erp10ApiService'
 import { listaDeHoy } from '@/modules/conta/erp10/salidaSola'
-import { loQueHaEntrado, queVaAEntrar } from '@/modules/conta/erp10/conexion'
+import { empresaEnPalabras, loQueHaEntrado, queVaAEntrar } from '@/modules/conta/erp10/conexion'
 import { salePorLaConexion } from '@/modules/conta/erp10/ficheros'
 import { ConexionErp10Tarjeta } from '@/modules/conta/libros/ConexionErp10'
 import { YaEstaEnErp10 } from '@/modules/conta/libros/YaEstaEnErp10'
@@ -151,6 +151,8 @@ export function SalidaErp10() {
   const [confirmar, setConfirmar] = useState(false)
   // X31 · 2 · Al ir a mandar: si en la serie de ERP10 hay asientos del mes metidos a mano, se avisa antes.
   const intercalados = useLeer(confirmar && mes ? () => leerIntercalados(L.companyId, mes) : null, `${L.companyId}:inter:${mes}:${confirmar}`)
+  // X38 · A qué empresa de ERP10 va (su código y el nombre que le da ERP10), antes de pulsar.
+  const empresaErp10 = useLeer(confirmar ? () => leerEmpresaErp10(L.companyId) : null, `${L.companyId}:empresa:${confirmar}`)
   const [primeraVez, setPrimeraVez] = useState(false)
   const [marcados, setMarcados] = useState<Set<number>>(new Set())
   // La página no se mueve: la pantalla ocupa lo que queda debajo de su borde de arriba, y lo que no cabe rueda dentro.
@@ -339,11 +341,11 @@ export function SalidaErp10() {
   // X10b · Lo que sale por la conexión: las recibidas medidas (interior, sin retención, hasta tres IVA); X10c, y las emitidas
   // (hasta tres IVA). Por clase, la primera vez una sola; las demás, después de comprobarla. El servidor arma cada factura
   // desde la base: aquí solo se dice cuáles.
-  type PorLaConexion = { clase: ClaseConexion; entryId: string; numero: string; tercero: string; total: number }
+  type PorLaConexion = { clase: ClaseConexion; entryId: string; numero: string; tercero: string; total: number; serie?: string; retencion?: boolean; pdf?: boolean }
   const recibidasConexion: PorLaConexion[] = (s?.ficheros.recibidas ?? []).filter((f) => f.api && salePorLaConexion(f.api))
     .map((f) => ({ clase: 'recibida', entryId: f.entryId, numero: f.api!.numero, tercero: f.api!.nombre, total: f.api!.total }))
   const emitidasConexion: PorLaConexion[] = (s?.ficheros.expedidas ?? []).filter((f) => f.api && f.api.iva.length <= 3)
-    .map((f) => ({ clase: 'emitida', entryId: f.entryId, numero: f.api!.numero, tercero: f.api!.nombre, total: f.api!.total }))
+    .map((f) => ({ clase: 'emitida', entryId: f.entryId, numero: f.api!.numero, tercero: f.api!.nombre, total: f.api!.total, serie: f.api!.serie ?? '1', retencion: !!f.api!.retencion, pdf: !!f.pdf }))
   // X10d · Los asientos (lo del X07), con su api; los cobros de los días del TPV no la llevan: salen con su día.
   const asientosConexion: PorLaConexion[] = (s?.ficheros.asientos ?? []).filter((f) => f.api)
     .map((f) => ({ clase: 'asiento', entryId: f.entryId, numero: f.api!.numero, tercero: f.api!.apuntes.find((l) => l.concepto.trim())?.concepto ?? '', total: f.api!.apuntes.reduce((t, l) => t + l.debe, 0) }))
@@ -457,20 +459,35 @@ export function SalidaErp10() {
       )}
       {paso === 1 && confirmar && mes && (
         <div className="cxe-confirmar" role="alertdialog" aria-label="Sacar a ERP10">
+          {/* X38 · A qué empresa de ERP10 va, bien a la vista: el código (el de Ajustes) y el nombre que le da ERP10. */}
+          <p className="cxe-confirmar-empresa" data-prueba="empresa-erp10">
+            {empresaErp10.datos ? <>Empresa de ERP10: <strong>{empresaEnPalabras(empresaErp10.datos).replace(/^empresa /, '')}</strong></>
+              : empresaErp10.error ? <>No se ha podido entrar en ERP10 para ver a qué empresa va: {empresaErp10.error}</>
+              : 'Mirando a qué empresa de ERP10 va…'}
+          </p>
+          {empresaErp10.datos?.pruebas && (
+            <p className="cxe-confirmar-pruebas" data-prueba="empresa-de-pruebas">
+              {empresaErp10.datos.nifDistinto ? `Empresa de pruebas: el NIF no es el de ${empresaErp10.datos.sociedad ?? 'esta sociedad'}.` : 'Empresa de pruebas.'} Lo que entre en ella no cuenta para la buena.
+            </p>
+          )}
           <p>{queVaAEntrar({
             recibidas: aSacar.filter((x) => x.clase === 'recibida').length, emitidas: aSacar.filter((x) => x.clase === 'emitida').length,
             asientos: aSacar.filter((x) => x.clase === 'asiento').length, dias: aSacar.filter((x) => x.clase === 'dia').length, mes: mesEnPalabras(mes),
-            prueba: pruebaPrimero && aSacar[0] ? { clase: aSacar[0].clase, numero: aSacar[0].numero, tercero: aSacar[0].tercero, total: aSacar[0].total } : null,
+            prueba: pruebaPrimero && aSacar[0] ? { clase: aSacar[0].clase, numero: aSacar[0].numero, tercero: aSacar[0].tercero, total: aSacar[0].total, ...(aSacar[0].serie ? { serie: aSacar[0].serie } : {}) } : null,
+            empresa: empresaErp10.datos ?? null,
+            seriesEmitidas: aSacar.filter((x) => x.clase === 'emitida').map((x) => x.serie ?? '1'),
+            conRetencion: aSacar.some((x) => x.retencion),
+            conPdf: aSacar.length > 0 && aSacar.every((x) => x.clase === 'emitida' && x.pdf === true),
           })}</p>
           {intercalados.datos && <p className="cxe-aviso-linea" data-prueba="intercalados-erp10">{intercalados.datos}</p>}
           {intercalados.error && <p className="cx-ayuda">No se ha podido mirar si en ERP10 hay asientos de este mes metidos a mano: {intercalados.error}. Lo que ya esté en ERP10 se mira igual, una a una, antes de escribir.</p>}
-          {nPorExcel > 0 && <p className="cx-ayuda">{nPorExcel === 1 ? 'Una factura sale con el Excel' : `${nPorExcel} facturas salen con el Excel`} (retención, inversión del sujeto pasivo, intracomunitaria o más de tres tipos de IVA).</p>}
+          {nPorExcel > 0 && <p className="cx-ayuda">{nPorExcel === 1 ? 'Una factura sale con el Excel' : `${nPorExcel} facturas salen con el Excel`} (recibidas con retención, inversión del sujeto pasivo, intracomunitaria o más de tres tipos de IVA).</p>}
           {nDiasPorExcel > 0 && <p className="cx-ayuda">{nDiasPorExcel === 1 ? 'Un día del TPV sale con el Excel' : `${nDiasPorExcel} días del TPV salen con el Excel`}: no se ha podido armar su factura o su cobro.</p>}
           {diasQueNoSalen.length > 0 && <p className="cx-ayuda">{diasQueNoSalen.length === 1 ? 'Un día del TPV no sale' : `${diasQueNoSalen.length} días del TPV no salen`}, ni por la conexión ni con el Excel: {diasQueNoSalen.slice(0, 3).map((x) => `${x.quien}, ${x.fecha.slice(8, 10)}/${x.fecha.slice(5, 7)} (${x.porque.replace(/\.$/, '')})`).join('; ')}{diasQueNoSalen.length > 3 ? `; y ${diasQueNoSalen.length - 3} más, en «Lo que hay que mirar»` : ''}.</p>}
           {!pruebaPrimero && sinComprobar.length > 0 && <p className="cx-ayuda">{sinComprobar.map((c) => (c === 'recibida' ? 'Las facturas recibidas' : c === 'emitida' ? 'Las facturas emitidas' : c === 'dia' ? 'Los días del TPV' : 'Los asientos')).join(', ')} esperan a que compruebes en el paso 3 lo de prueba.</p>}
           <div className="cxe-confirmar-botones">
             <button type="button" className="cxe-sec" onClick={() => setConfirmar(false)} disabled={!!haciendo}>No, todavía no</button>
-            <button type="button" className="cxe-grande" onClick={() => { void sacarPorLaConexion() }} disabled={!!haciendo}>{pruebaPrimero ? (aSacar[0]?.clase === 'asiento' || aSacar[0]?.clase === 'dia' ? 'Sacar solo este para probar' : 'Sacar solo esta para probar') : 'Meterlas en ERP10'}</button>
+            <button type="button" className="cxe-grande" onClick={() => { void sacarPorLaConexion() }} disabled={!!haciendo || !empresaErp10.datos} title={empresaErp10.datos ? undefined : 'Primero hay que ver a qué empresa de ERP10 va.'}>{pruebaPrimero ? (aSacar[0]?.clase === 'asiento' || aSacar[0]?.clase === 'dia' ? 'Sacar solo este para probar' : 'Sacar solo esta para probar') : 'Meterlas en ERP10'}</button>
           </div>
         </div>
       )}

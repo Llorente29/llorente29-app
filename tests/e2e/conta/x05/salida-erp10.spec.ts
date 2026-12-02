@@ -136,15 +136,17 @@ test('X05 · contra staging: encender, mirar las emitidas y las recibidas, desca
   const ficha = page.getByRole('form', { name: 'Salida a ERP10' })
   await expect(ficha).toBeVisible({ timeout: 40_000 })
   await ficha.getByRole('switch').check()
-  // Si en el mismo carril ya salió algo (la e2e del X06, con el mismo código), el código ya no se cambia: se queda el 0007.
+  // X38 · El código se puede cambiar aunque ya haya salido algo (la copia de pruebas); si en el carril estaba otro, lo pide
+  // confirmar. La de siempre, el 0007.
   const codigo = ficha.getByLabel('Código de la empresa en ERP10')
-  if (await codigo.isEditable()) await codigo.fill('0007')
-  else await expect(codigo).toHaveValue('0007')
+  await codigo.fill('0007')
   const desde = ficha.getByLabel('Desde qué día sale')
   await desde.fill(dma(dia1))
   await desde.blur()
   await expect(desde).toHaveValue(dma(dia1))
   await ficha.getByRole('button', { name: 'Guardar' }).click()
+  const otraEmpresa = page.getByRole('alertdialog', { name: 'Cambiar la empresa de ERP10' })
+  if (await otraEmpresa.isVisible()) await otraEmpresa.getByRole('button', { name: 'Sí, pasar a la 0007' }).click()
   await expect(page.getByText(`Encendida: sale a ERP10 lo validado desde el ${dma(dia1)}, con el código de empresa 0007 y subcuentas de 8 cifras.`)).toBeVisible({ timeout: 20_000 })
 
   // 2 · La pantalla, con lo de verdad de la base.

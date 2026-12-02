@@ -61,6 +61,12 @@ export interface Salida {
   corregidas: Corregida[]
   /** Las comprobaciones que se pueden afirmar de verdad de lo que sale. */
   comprobaciones: string[]
+  /**
+   * X38 · TODAS las cuentas que usa lo que sale (las nuevas y las que ya salieron), con su código de ERP10, su nombre y su
+   * NIF. La conexión mira en ERP10 cada una antes de escribir y da de alta la que falte: una empresa de pruebas no tiene el
+   * plan de la sociedad. No va a ningún fichero.
+   */
+  cuentasUsadas?: { codigo: string; codigoErp10: string; nombre: string; nif: string | null }[]
   /** Lo que va a los ficheros. */
   ficheros: {
     subcuentas: Fila[]
@@ -277,6 +283,7 @@ export function armarSalida(ps: PorSalir, rs: RecibidasPorSalir, em: EmitidasPor
       pdf: conPdf.map((f) => ({ nombre: f.pdf!, ruta: porId.get(f.entryId)!.pdf!.ruta, factura: f.numero })),
     },
     sinPdf, noPuedenSalir, corregidas: em.corregidas, comprobaciones,
+    cuentasUsadas: [...usadas].sort().map((k) => ({ codigo: k, codigoErp10: erp.get(k) ?? k, nombre: datos.get(k)?.nombre ?? k, nif: datos.get(k)?.nif ?? null })),
     ficheros: {
       subcuentas,
       expedidas: filasE.map((f) => ({

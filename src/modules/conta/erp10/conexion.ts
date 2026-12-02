@@ -37,12 +37,40 @@ const facturas = (r: number, e: number, a = 0, d = 0) => {
   return p.length > 1 ? `${p.slice(0, -1).join(', ')} y ${p[p.length - 1]}` : p.join('')
 }
 
+/** X38 · La empresa de ERP10 a la que va, en palabras: «empresa 1001 · Copia de pruebas» (sin nombre, solo el código). */
+export const empresaEnPalabras = (e: { codigo: string; nombre: string | null }) => `empresa ${e.codigo}${e.nombre ? ` · ${e.nombre}` : ''}`
+
+/** X38 · «58 facturas de la serie 1 y 1 de la serie 3»: las emitidas por serie, la de más primero. */
+export function emitidasPorSerie(series: readonly string[]): string {
+  const por = new Map<string, number>()
+  for (const s of series) por.set(s || '1', (por.get(s || '1') ?? 0) + 1)
+  const xs = [...por.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es', { numeric: true }))
+  const p = xs.map(([s, k], i) => `${i === 0 ? n(k, 'factura', 'facturas') : new Intl.NumberFormat('es-ES').format(k)} de la serie ${s}`)
+  return p.length > 1 ? `${p.slice(0, -1).join(', ')} y ${p[p.length - 1]}` : p.join('')
+}
+
 /** Antes de escribir (regla 8, y lo de la respuesta X10 · 2): qué va a entrar, y que no se puede borrar. X10c: recibidas y emitidas. */
-export function queVaAEntrar(o: { recibidas: number; emitidas: number; asientos?: number; dias?: number; mes: string; prueba?: { clase: 'recibida' | 'emitida' | 'asiento' | 'dia'; numero: string; tercero: string; total: number } | null }): string {
-  if (o.prueba?.clase === 'dia') return `Va a entrar en ERP10 un solo día del TPV de ${o.mes}, para probar: ${o.prueba.tercero}, las facturas ${o.prueba.numero} (${eur(o.prueba.total)} €), con su factura del día y su cobro. ${NO_SE_BORRA}`
-  if (o.prueba?.clase === 'asiento') return `Va a entrar en ERP10 un solo asiento de ${o.mes}, para probar: el ${o.prueba.numero} de Sumied, ${o.prueba.tercero} (${eur(o.prueba.total)} €). ${NO_SE_BORRA}`
-  if (o.prueba) return `Va a entrar en ERP10 una sola factura ${o.prueba.clase} de ${o.mes}, para probar: la ${o.prueba.numero} de ${o.prueba.tercero} (${eur(o.prueba.total)} €). ${NO_SE_BORRA}`
-  return `Van a entrar en ERP10: ${facturas(o.recibidas, o.emitidas, o.asientos ?? 0, o.dias ?? 0)} de ${o.mes}. ${NO_SE_BORRA}`
+export function queVaAEntrar(o: {
+  recibidas: number; emitidas: number; asientos?: number; dias?: number; mes: string
+  prueba?: { clase: 'recibida' | 'emitida' | 'asiento' | 'dia'; numero: string; tercero: string; total: number; serie?: string } | null
+  /** X38 · A qué empresa de ERP10 va (código y nombre que da ERP10). */
+  empresa?: { codigo: string; nombre: string | null } | null
+  /** X38 · La serie de cada emitida que va (para decir cuántas de cada una). */
+  seriesEmitidas?: readonly string[]
+  /** X38 · Si alguna lleva retención y si llevan PDF. */
+  conRetencion?: boolean; conPdf?: boolean
+}): string {
+  const a = o.empresa ? ` (${empresaEnPalabras(o.empresa)})` : ''
+  const con = [o.conRetencion ? 'su retención' : '', o.conPdf ? 'su PDF' : ''].filter(Boolean)
+  const lleva = con.length ? `, con ${con.join(' y ')}` : ''
+  if (o.prueba?.clase === 'dia') return `Va a entrar en ERP10${a} un solo día del TPV de ${o.mes}, para probar: ${o.prueba.tercero}, las facturas ${o.prueba.numero} (${eur(o.prueba.total)} €), con su factura del día y su cobro. ${NO_SE_BORRA}`
+  if (o.prueba?.clase === 'asiento') return `Va a entrar en ERP10${a} un solo asiento de ${o.mes}, para probar: el ${o.prueba.numero} de Sumied, ${o.prueba.tercero} (${eur(o.prueba.total)} €). ${NO_SE_BORRA}`
+  if (o.prueba) return `Va a entrar en ERP10${a} una sola factura ${o.prueba.clase} de ${o.mes}, para probar: la ${o.prueba.numero} de ${o.prueba.tercero} (${eur(o.prueba.total)} €)${o.prueba.serie ? `, de la serie ${o.prueba.serie}` : ''}${lleva}. ${NO_SE_BORRA}`
+  // X38 · Solo emitidas, con su serie: «58 facturas de la serie 1 y 1 de la serie 3 de noviembre, con su retención y su PDF».
+  if (o.seriesEmitidas?.length && o.seriesEmitidas.length === o.emitidas && !o.recibidas && !o.asientos && !o.dias) {
+    return `Van a entrar en ERP10${a}: ${emitidasPorSerie(o.seriesEmitidas)} de ${o.mes}${lleva}. ${NO_SE_BORRA}`
+  }
+  return `Van a entrar en ERP10${a}: ${facturas(o.recibidas, o.emitidas, o.asientos ?? 0, o.dias ?? 0)} de ${o.mes}${lleva}. ${NO_SE_BORRA}`
 }
 
 type Salida = { numero: string; clase?: 'recibida' | 'emitida' | 'asiento' | 'dia'; cobroDe?: string; estado: 'en_erp10' | 'ya_estaba' | 'en_marcha' | 'no_pudo' | 'duda'; serie?: string; documento?: number; enlazada?: boolean; pdf?: 'subido' | 'fallo' | null; porque?: string

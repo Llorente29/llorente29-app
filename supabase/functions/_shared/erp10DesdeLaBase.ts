@@ -115,5 +115,7 @@ export async function loQueSaleDesdeLaBase(b: BaseCruda, pedidas: readonly strin
     if (np) { noSalen.push({ entryId: id, porque: np, parado: claseDe.get(id) ?? 'asiento' }); continue }
     noSalen.push({ entryId: id, porque: 'No está en lo que sale este mes: ya salió, o no sale por aquí.' })
   }
-  return { salen, noSalen, cuentasNuevas: s.listas.cuentas.map((c) => ({ codigo: c.codigoErp10, nombre: c.nombre, nif: c.nif })) }
+  // X38 · Todas las que usa lo que sale (no solo las nuevas): antes de escribir se mira cada una en ERP10 y se da de alta la que
+  // falte (una empresa de pruebas no tiene el plan de la sociedad).
+  return { salen, noSalen, cuentasNuevas: (s.cuentasUsadas ?? s.listas.cuentas).map((c) => ({ codigo: c.codigoErp10, nombre: c.nombre, nif: c.nif })) }
 }

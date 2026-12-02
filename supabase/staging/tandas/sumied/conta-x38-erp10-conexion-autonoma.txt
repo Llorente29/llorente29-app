@@ -1,0 +1,5 @@
+# X38 · Lo que sale a ERP10, atado a su empresa de ERP10: la 2310 añade el código a envíos y lotes, la tabla de lo apartado
+# y cambia conta_erp10_salida_poner (desde la rama, en ROLLBACK). Su prueba, por los caminos (envío, lote, cambio de
+# código con un envío en marcha y sin él), con la vuelta atrás dentro.
+supabase/migrations/20261202T2310_x38_salido_por_empresa_erp10.sql
+supabase/staging/sql/20261202_x38_salido_por_empresa_erp10_prueba.sql

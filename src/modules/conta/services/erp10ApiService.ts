@@ -35,13 +35,18 @@ export interface ConexionErp10 {
   codigo: string
   estado: string | null
   ultimoFallo: string | null
+  /**
+   * X38 · El código de empresa de Ajustes › Salida a ERP10 (conta_erp10_salida_empresa): es el que usa la conexión, para
+   * leer y para escribir. Null si la sociedad no tiene salida a ERP10 (entonces, el de la conexión de la sociedad).
+   */
+  codigoAjustes?: string | null
 }
 
 /** Lo que falta para comparar con ERP10, en palabras; null si no falta nada. */
 export function loQueFalta(c: ConexionErp10 | null): string | null {
   if (!c) return null
   if (!c.conClaves) return 'Faltan las claves de ERP10.'
-  if (!c.codigo.trim()) return 'Falta el código de empresa de esta sociedad en ERP10.'
+  if (!(c.codigoAjustes ?? c.codigo).trim()) return 'Falta el código de empresa de esta sociedad en ERP10.'
   return null
 }
 
@@ -63,7 +68,10 @@ export async function leerConexionErp10(accountId: string, companyId: string): P
     conClaves = r.ok && r.hasCredentials
   }
   const config = ((cuenta?.config ?? {}) as Record<string, unknown>)
+  const { data: z } = await tabla('conta_erp10_salida_empresa').select('codigo_erp10').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
+  const codigoAjustes = str((z as Fila | null)?.codigo_erp10)?.trim() ?? null
   return {
+    codigoAjustes,
     connectorId, cuentaId: cuenta ? String(cuenta.id) : null, conClaves, nombreBd: String(config.nombre_bd ?? ''), config,
     sociedadId: soc ? String(soc.id) : null, codigo: soc ? String(soc.external_account_id ?? '') : '',
     estado: soc ? String(soc.status) : null, ultimoFallo: soc ? str(soc.last_error) : null,
@@ -121,6 +129,17 @@ export async function guardarCodigoErp10(accountId: string, companyId: string, c
   return { ...c, sociedadId: String((data as Fila).id), codigo: limpio, estado: 'connected', ultimoFallo: null }
 }
 
+/**
+ * X38 · Al cambiar el código de empresa en Ajustes › Salida a ERP10, la conexión de la sociedad pasa al mismo (la salida
+ * sola la mira ahí). Sin conexión con ERP10 en la cuenta, no hace nada. Devuelve si la ha cambiado.
+ */
+export async function igualarCodigoDeLaConexion(accountId: string, companyId: string, codigo: string, quien: string | null): Promise<boolean> {
+  const c = await leerConexionErp10(accountId, companyId).catch(() => null)
+  if (!c || !c.cuentaId || !codigo.trim() || c.codigo === codigo.trim()) return false
+  await guardarCodigoErp10(accountId, companyId, c, codigo.trim(), quien)
+  return true
+}
+
 async function invocar(body: Fila): Promise<Fila> {
   if (!supabase) throw new Error('Sin conexión con la base.')
   const { data, error } = await supabase.functions.invoke('conta-erp10-leer', { body })
@@ -152,6 +171,25 @@ export async function probarErp10(companyId: string): Promise<Probado> {
     deSumied: (Array.isArray(d.deSumied) ? d.deSumied : []) as Probado['deSumied'],
     ultimoConApuntes: d.ultimoConApuntes && typeof d.ultimoConApuntes === 'object' ? d.ultimoConApuntes as Probado['ultimoConApuntes'] : null,
   }
+}
+
+/** X38 · A qué empresa de ERP10 va la salida: su código (el de Ajustes) y el nombre que le da ERP10 (null si no lo dice). */
+export interface EmpresaErp10 {
+  codigo: string; nombre: string | null
+  /** La empresa de pruebas del despacho (Ajustes), y si su NIF no es el de la sociedad (no para: se dice). */
+  pruebas: boolean; nifDistinto: boolean
+  /** El nombre de la sociedad de Sumied. */
+  sociedad: string | null
+}
+export async function leerEmpresaErp10(companyId: string): Promise<EmpresaErp10> {
+  const d = await invocar({ company_id: companyId, accion: 'empresa' })
+  return { codigo: String(d.codigo ?? ''), nombre: str(d.nombre) ?? null, pruebas: d.pruebas === true, nifDistinto: d.nifDistinto === true, sociedad: str(d.sociedad) ?? null }
+}
+
+/** X38 · Una factura que ya está en ERP10 y su asiento, en texto para copiar (sin nombres ni NIF). Solo lee. */
+export async function mirarFacturaErp10(companyId: string, ejercicio: string, serie: string, documento: number): Promise<string> {
+  const d = await invocar({ company_id: companyId, accion: 'mirar', ejercicio, serie, documento })
+  return String(d.texto ?? '')
 }
 
 /**

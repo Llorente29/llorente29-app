@@ -1,0 +1,13 @@
+# X38 · Que la conexión directa con ERP10 haga lo mismo que el Excel, para la autónoma (02/12). Rama
+# conta/x38-erp10-conexion-autonoma. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2310  Lo que sale a ERP10 queda atado a la empresa de ERP10 a la que salió: añade el código de empresa a los envíos y
+#         a los lotes (columnas que admiten nulos, rellenas solas al insertar por un disparador), la tabla de lo apartado
+#         (conta_erp10_salido_en_otra) y cambia, con la misma firma y su respaldo, conta_erp10_salida_poner: el código se
+#         puede cambiar aunque ya haya salido algo, y lo salido al de antes se aparta y deja de contar como salido (la
+#         empresa de pruebas no cuenta en la buena). Añade además la marca «empresa de pruebas» (columna que admite nulos
+#         y su función, conta_erp10_salida_pruebas): con ella, el NIF distinto no para. No escribe en ninguna fila al aplicarse.
+#
+# Nada en el camino del pedido. Lo cuenta x38-erp10.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/x38-erp10.sql
+supabase/migrations/20261202T2310_x38_salido_por_empresa_erp10.sql
