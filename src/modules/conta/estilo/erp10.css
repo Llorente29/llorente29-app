@@ -196,3 +196,15 @@
 .cxe-ya-esta-totales dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cxe-ya-esta-dif dt, .cxe-ya-esta-dif dd { color: var(--cx-rojo); font-weight: 700; }
 .cxe-ya-esta-mirada { display: flex; gap: 6px; align-items: center; margin: 0 0 6px; font-size: .85rem; }
+
+/* X39 · «Cómo lleva ERP10 la contabilidad» (Ajustes › Ejercicio › Salida a ERP10): dos botones grandes a la vista, con
+   su frase debajo; el elegido, en azul suave con borde azul. */
+.cx-como-erp10 { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--cx-linea); }
+.cx-como-erp10-botones { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.cx-como-erp10-boton { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--cx-borde-control); border-radius: var(--cx-radio-caja); background: var(--cx-blanco); font: inherit; color: var(--cx-texto); cursor: pointer; }
+.cx-como-erp10-boton strong { font-size: 1rem; }
+.cx-como-erp10-boton span { font-size: .85rem; color: var(--cx-apoyo); line-height: 1.35; }
+.cx-como-erp10-boton[aria-pressed="true"] { background: var(--cx-azul-suave); border: 2px solid var(--cx-azul); padding: 11px 13px; }
+.cx-como-erp10-boton:disabled { cursor: default; opacity: .7; }
+/* X39 · La salida del libro de ingresos: la línea del modo, con aire. */
+.cxe-libro > .cxe-aviso-linea { padding: 6px 16px 0; }

@@ -1,0 +1,10 @@
+# X39 · La salida a ERP10 de la autónoma, para su libro de ingresos (02/12). Rama conta/x39-anny-libro-ingresos. Se
+# ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1840  Añade «cómo lleva ERP10 la contabilidad» por empresa (plan general o libro de ingresos, con la actividad y el
+#         grupo de ingresos de cada serie) y la función que lo cambia; pone a la autónoma en «libro de ingresos»,
+#         actividad 2, grupo 01 (decisión de Julio). Tabla y función nuevas: no cambia nada que exista.
+#
+# Nada en el camino del pedido. Lo cuenta x39-libro-de-ingresos.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/x39-libro-de-ingresos.sql
+supabase/migrations/20261202T1840_x39_libro_de_ingresos.sql

@@ -1,0 +1,16 @@
+{
+ "_que": "X39 · Cómo lleva ERP10 la contabilidad de cada empresa. La 1840 añade una tabla y una función nuevas y apunta en la tabla nueva a la autónoma; no cambia ninguna tabla ni función que exista. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-02T17:40Z",
+ "tanda": {
+  "supabase/migrations/20261202T1840_x39_libro_de_ingresos.sql": "30f24a057bda30083f0d04acc2dd21f6"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}
