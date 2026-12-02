@@ -10,7 +10,7 @@
 //     facturas emitidas de los meses de antes, para la retención de cada
 //     cliente (su última factura) y el último número de la serie.
 
-import { tabla, mensaje } from '@/modules/conta/services/bd'
+import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
 import { traerPaginaErp10 } from '@/modules/conta/services/erp10ApiService'
 import type { CobroQ10, EnlaceQ10, FacturaErp10Q10, FichaQ10, MandatoQ10, SuscripcionQ10 } from './facturasDelMes'
 
@@ -72,6 +72,15 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     // Respuesta 4 · El correo de cada cliente de GoCardless, para proponer su cliente de Cegid (columnas comprobadas el 26/11).
     todas('los correos de GoCardless', (a, b) => tabla('conta_gc_cliente').select('gc_id, correo').eq('company_id', empresa).not('correo', 'is', null).order('gc_id').range(a, b)),
   ])
+  // A05 (Julio, 02/12) · Lo cobrado en el mes lleva factura del mes: también los cobros de antes que GoCardless paga en una
+  // remesa de este mes y no tienen factura (conta_gc_cobros_de_antes). Van con su mes de factura (mesFactura).
+  const deAntes = await rpc<Fila[] | null>('conta_gc_cobros_de_antes', { p_company: empresa, p_mes: `${mes}-01` })
+  const idsDeAntes = [...new Set((deAntes ?? []).map((x) => String(x.gc_id)))]
+  if (idsDeAntes.length) {
+    const r = await tabla('conta_gc_cobro').select('gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, motivo_es, descripcion').eq('company_id', empresa).in('gc_id', idsDeAntes)
+    if (r.error) throw new Error(mensaje('No se han podido leer los cobros de antes pagados este mes', r.error as never))
+    for (const x of (r.data ?? []) as Fila[]) cobros.push({ ...x, mes_factura: mes })
+  }
   // R21c · El nombre de cada cliente de GoCardless (conta_gc_cliente.nombre, columnas comprobadas el 27/11, regla 40).
   // Sin él, la página sigue: el cobro sin ficha sale sin nombre.
   const ng = await tabla('conta_gc_cliente').select('gc_id, nombre').eq('company_id', empresa).not('nombre', 'is', null).limit(5000)
@@ -124,7 +133,8 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     codigoCliente: new Map(cobroCliente.filter((x) => s(x.party_id) && x.codigo_cliente != null).map((x) => [String(x.party_id), Number(x.codigo_cliente)])),
     cobroCliente: cobroCliente.filter((x) => s(x.party_id) && s(x.gc_cliente_id)).map((x) => ({ gcClienteId: String(x.gc_cliente_id), partyId: String(x.party_id) })),
     empresa: emp.data as Fila,
-    cobros: cobros.map((c) => ({ gcId: String(c.gc_id), estado: String(c.estado), fecha: String(c.fecha), importe: Number(c.importe), suscripcionId: s(c.suscripcion_gc_id), mandatoId: s(c.mandato_gc_id), motivo: s(c.motivo_es), descripcion: s(c.descripcion) })),
+    cobros: cobros.map((c) => ({ gcId: String(c.gc_id), estado: String(c.estado), fecha: String(c.fecha), importe: Number(c.importe), suscripcionId: s(c.suscripcion_gc_id), mandatoId: s(c.mandato_gc_id), motivo: s(c.motivo_es), descripcion: s(c.descripcion),
+      ...(s(c.mes_factura) ? { mesFactura: s(c.mes_factura) } : {}) })),
     suscripciones: suscripciones.map((x) => ({ gcId: String(x.gc_id), nombre: s(x.nombre), gcClienteId: s(x.gc_cliente_id) })),
     mandatos: mandatos.map((x) => ({ gcId: String(x.gc_id), gcClienteId: s(x.gc_cliente_id), final: s(x.cuenta_final), pais: s(x.cuenta_pais) })),
     enlaces: enlaces.map((x) => ({ gcClienteId: String(x.gc_cliente_id), partyId: s(x.party_id), estado: String(x.estado) })),

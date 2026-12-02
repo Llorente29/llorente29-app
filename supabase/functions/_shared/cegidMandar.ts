@@ -260,7 +260,15 @@ export interface CobroParaMandar {
   partyId: string | null
   nombre: string | null
   codigoCegid: number | null
+  /**
+   * A05 (Julio, 02/12) · El mes en que se factura (AAAA-MM), si no es el de su fecha: un cobro de antes pagado en una
+   * remesa del mes y sin factura (_conta_gc_cobros_de_antes). Sin él, el de su fecha.
+   */
+  mesFactura?: string | null
 }
+
+/** A05 · El mes en que se factura un cobro: el suyo si lo trae (lo cobrado en el mes lleva factura del mes); si no, el de su fecha. */
+export const mesDelCobro = (c: { fecha: string; mesFactura?: string | null }): string => c.mesFactura ?? c.fecha.slice(0, 7)
 
 export interface LineaIncidencia {
   gcId: string
@@ -335,7 +343,7 @@ export function planMandar(mes: string, cobros: readonly CobroParaMandar[], yaMa
   const noSalen: NoSale[] = []
   let ya = 0
   for (const c of cobros) {
-    if (c.fecha.slice(0, 7) !== mes) continue
+    if (mesDelCobro(c) !== mes) continue
     const totalCent = Math.round(c.importe * 100)
     const no = (porque: PorQueNoSale, frase = FRASE_NO_SALE[porque]) => noSalen.push({ gcId: c.gcId, nombre: c.nombre, concepto: c.concepto, totalCent, porque, frase })
     if (!(COBRADO_GC as readonly string[]).includes(c.estado)) { no('no_cobrado'); continue }
@@ -441,7 +449,7 @@ export const serieDeIncidencia = (x: IncidenciaCegid): SerieVuelta => (x.factura
  */
 export function cuadreCegid(mes: string, cobros: readonly CobroParaMandar[], incidencias: readonly IncidenciaCegid[], mandadas: readonly MandadaCuadre[],
   nombresCegid: ReadonlyMap<number, string>): Cuadre {
-  const cobrados = cobros.filter((c) => c.fecha.slice(0, 7) === mes && (COBRADO_GC as readonly string[]).includes(c.estado))
+  const cobrados = cobros.filter((c) => mesDelCobro(c) === mes && (COBRADO_GC as readonly string[]).includes(c.estado))
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))
   const libres = new Map(incidencias.map((x) => [`${x.cliente}/${x.incidencia}`, x]))
   const deSumied = new Map(mandadas.filter((m) => m.incidencia != null && ['mandada', 'facturada'].includes(m.estado)).map((m) => [m.gcCobroId, `${m.cliente}/${m.incidencia}`]))

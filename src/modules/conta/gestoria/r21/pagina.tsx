@@ -19,7 +19,7 @@ import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { atarFichaCegid, cambiarClienteCegid, leerCuentas555, simplificadaBanco, suplidoRecibidoBanco, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid, repartirCobroCegid } from '@/modules/conta/services/cegidService'
 import { leerGocardless } from '@/modules/conta/services/gestoriaService'
-import { cuotasSinHasta, planMandar, proponerAtado, retencionesDe2026, tablaDeEmpresa, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { cuotasSinHasta, mesDelCobro, planMandar, proponerAtado, retencionesDe2026, tablaDeEmpresa, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { cuadreVias, esCobroDeCliente, planCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
 import { casosDelMes, cuadreDelMes, euros, mesLargo, pasoCinco, pasoCuatro, pasosDelMes, type MandadoCegid, type PendienteGuardado } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { facturasDelMes } from '../q10/facturasDelMes'
@@ -156,9 +156,9 @@ export function FacturarMesPage() {
     const sus = new Map(d.datos.suscripciones.map((s) => [s.gcId, s]))
     const fichaDe = new Map([...base.facturas.map((f) => [f.cobro.gcId, f.ficha] as const), ...base.pendientes.filter((p) => p.ficha).map((p) => [p.cobro.gcId, p.ficha!] as const),
       ...base.sinFactura.filter((x) => x.ficha).map((x) => [x.cobro.gcId, x.ficha!] as const)])
-    return d.datos.cobros.filter((c) => c.fecha.slice(0, 7) === mes).map((c) => {
+    return d.datos.cobros.filter((c) => mesDelCobro(c) === mes).map((c) => {
       const f = fichaDe.get(c.gcId) ?? null
-      return { gcId: c.gcId, estado: c.estado, fecha: c.fecha, importe: c.importe, concepto: (c.suscripcionId ? sus.get(c.suscripcionId)?.nombre : null) ?? null,
+      return { gcId: c.gcId, estado: c.estado, fecha: c.fecha, importe: c.importe, ...(c.mesFactura ? { mesFactura: c.mesFactura } : {}), concepto: (c.suscripcionId ? sus.get(c.suscripcionId)?.nombre : null) ?? null,
         suscripcionId: c.suscripcionId, descripcion: c.descripcion,
         elegido: (c.suscripcionId ? d.datos!.elegidos.get(`suscripcion:${c.suscripcionId}`) : d.datos!.elegidos.get(`cobro:${c.gcId}`)) ?? null,
         partyId: f?.partyId ?? null, nombre: f?.nombre ?? null, codigoCegid: f ? cegid.codigos.get(f.partyId)?.codigo ?? null : null }
