@@ -1,0 +1,5 @@
+# A13 · la vuelta atrás: las 59 facturas, sus asientos y su libro de IVA otra vez al 02/12, con sus huellas y su PDF de
+# entonces (la cadena de asientos rehecha y comprobada contra la de antes), el documento de cada asiento el de antes, fuera
+# los «Fecha cambiada» de su lote y fuera el respaldo.
+cuenta: scripts/conta/produccion/cuentas/a13-anny-fecha-noviembre.sql
+supabase/vuelta-atras/20261202T1731_a13_anny_fecha_noviembre.down.sql
