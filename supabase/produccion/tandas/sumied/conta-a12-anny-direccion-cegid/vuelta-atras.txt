@@ -1,0 +1,4 @@
+# A12 · la vuelta atrás: cada ficha con la dirección de antes (cada parte, si sigue con lo que puso la 1615), fuera la fila
+# de customer_fiscal que creó, fuera los cambios apuntados de su lote y fuera el respaldo.
+cuenta: scripts/conta/produccion/cuentas/a12-anny-direccion-cegid.sql
+supabase/vuelta-atras/20261202T1615_a12_anny_direccion_cegid.down.sql

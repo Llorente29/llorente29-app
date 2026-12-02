@@ -1,0 +1,4 @@
+# A12 · La dirección de los clientes de la autónoma, la de su Cegid. La 1615 no se aplica en staging (son datos de
+# producción: en staging no existe su empresa); su prueba la crea con todo inventado, la aplica, mira lo que deja y
+# ejecuta la vuelta atrás, en ROLLBACK.
+supabase/staging/sql/20261202_a12_anny_direccion_cegid_prueba.sql
