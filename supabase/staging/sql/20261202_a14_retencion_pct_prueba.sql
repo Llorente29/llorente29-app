@@ -19,15 +19,18 @@
 -- sin usuario: la 2040 son datos que aplica el workflow de producción; la función se llama como el usuario a1 de la cuenta A.
 
 begin;
-do $$ begin
+do $$ declare v_filas boolean := false; begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
     raise exception 'PRUEBA A14: esta base tiene cuentas de producción. No se toca nada.';
   end if;
   if exists (select 1 from public.company where id = 'dc43e21d-2992-4eb3-a378-c867f86d6644') then
     raise exception 'PRUEBA A14 · 0: en esta base ya existe la empresa de la autónoma: la prueba no la pisa.';
   end if;
-  if to_regclass('public.conta_respaldo_a14_pdf') is not null then
-    raise exception 'PRUEBA A14 · 0: la 2040 ya está aplicada en esta base.';
+  -- La rama la ensaya con sus migraciones ya pasadas en la misma sesión (staging-tanda.mjs sesiones): en staging la 2040 no
+  -- hace nada más que crear su respaldo vacío. Con filas, sí estaría aplicada de verdad.
+  if to_regclass('public.conta_respaldo_a14_pdf') is not null then execute 'select exists (select 1 from public.conta_respaldo_a14_pdf)' into v_filas; end if;
+  if v_filas then
+    raise exception 'PRUEBA A14 · 0: la 2040 ya está aplicada en esta base (su respaldo tiene filas).';
   end if;
 end $$;
 set local statement_timeout = '120s';
@@ -120,7 +123,10 @@ create or replace function pg_temp.huella() returns text language sql as $$
 $$;
 create temp table _a14p (k text primary key, v text) on commit drop;
 insert into _a14p select 'antes', pg_temp.huella();
-insert into _a14p select 'funcion', md5(pg_get_functiondef('public.conta_qbo_pdf_de_emitidas(uuid,text)'::regprocedure));
+-- La función de antes de la 2035: la de su respaldo si la 2035 ya pasó en esta sesión (la rama), o la de ahora.
+insert into _a14p select 'funcion', coalesce(
+  (select huella from public.funcion_respaldo where firma = 'public.conta_qbo_pdf_de_emitidas(uuid,text)' and migracion = '20261202T2035_a14_pdf_retencion_porcentaje'),
+  md5(pg_get_functiondef('public.conta_qbo_pdf_de_emitidas(uuid,text)'::regprocedure)));
 insert into _a14p select 'otra', (select pdf_path || '|' || pdf_sha256 from public.customer_invoice where id = 'a1400000-0000-4000-8000-000000000426');
 insert into _a14p select 'octubre', (select string_agg(pdf_path || '|' || pdf_sha256, ';' order by number) from public.customer_invoice
                                       where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and issue_date = '2026-10-31');
