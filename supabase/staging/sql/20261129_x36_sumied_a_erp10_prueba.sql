@@ -77,9 +77,6 @@ begin
     ('c0f36000-0000-4000-8000-0000000000c1', a, emp, 'emitida', 'factura', 'automatica', 'X36', 2026, 1, 'X36/1', '2026-11-29', 'c0f36000-0000-4000-8000-0000000000b1', 100, 21, 121, 'c0f36000-0000-4000-8000-0000000000e1'),
     ('c0f36000-0000-4000-8000-0000000000c2', a, emp, 'emitida', 'factura', 'automatica', 'X36', 2026, 2, 'X36/2', '2026-11-29', 'c0f36000-0000-4000-8000-0000000000b2', 90, 8.40, 98.40, 'c0f36000-0000-4000-8000-0000000000e2'),
     ('c0f36000-0000-4000-8000-0000000000c3', a, emp, 'emitida', 'factura', 'automatica', 'C36', 2026, 9, 'C36/9', '2026-11-10', 'c0f36000-0000-4000-8000-0000000000b1', 10, 2.10, 12.10, 'c0f36000-0000-4000-8000-0000000000e3');
-  insert into public.conta_factura_sumied_emitida (company_id, account_id, mes, serie, cliente, invoice_id, emitida_por) values
-    (emp, a, '2026-11', 'X36', 361, 'c0f36000-0000-4000-8000-0000000000c1', 'prueba X36'),
-    (emp, a, '2026-11', 'X36', 362, 'c0f36000-0000-4000-8000-0000000000c2', 'prueba X36');
 
   -- El banco: una cuenta de caja inventada, su extracto y cinco movimientos de noviembre.
   insert into public.treasury_account (id, account_id, company_id, kind, name) values (v_t, a, emp, 'cash', 'Caja de prueba X36');
@@ -120,6 +117,10 @@ begin
   insert into public.conta_gc_mandato (company_id, gc_id, account_id, gc_cliente_id) values (emp, 'MD0X36A', a, 'CU0X36A');
   insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, estado, fecha, importe) values
     (emp, 'PM0X36A', a, 'MD0X36A', 'paid_out', '2026-11-04', 60.50);
+  -- Lo emitido, al final del bloque: desde el R23r, apuntar una línea de Cegid de una factura ya emitida para (_conta_qbo_ya_emitida).
+  insert into public.conta_factura_sumied_emitida (company_id, account_id, mes, serie, cliente, invoice_id, emitida_por) values
+    (emp, a, '2026-11', 'X36', 361, 'c0f36000-0000-4000-8000-0000000000c1', 'prueba X36'),
+    (emp, a, '2026-11', 'X36', 362, 'c0f36000-0000-4000-8000-0000000000c2', 'prueba X36');
 end $$;
 
 -- Desde el R23f (#886) la relación de cobros y facturas está en main: esta prueba (la de la 1955) pone la suya, con la forma
