@@ -1,0 +1,25 @@
+{
+ "_que": "A04 · Datos de la autónoma · contexto medido en producción en SOLO LECTURA el 01/12: 509 fichas suyas sin código, 268 casan por NIF con un solo cliente de su Cegid; los dos traspasos del 05/11 sin decisión; 16 clientes de GoCardless por enlazar a su ficha y código (Julio, 01/12, 21:56). 2250 rellena esos códigos y apunta las dos decisiones, con su respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-01T22:40Z",
+ "tanda": {
+  "supabase/migrations/20261201T2250_a04_anny_datos_noviembre.sql": "e4eb5b3fe6d7eb4d218bd2e12186fdb4"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cobro_cliente",
+   "public.conta_banco_decision",
+   "public.conta_gc_cliente",
+   "public.conta_gc_enlace",
+   "public.conta_cegid_atado"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
