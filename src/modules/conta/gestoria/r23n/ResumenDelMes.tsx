@@ -5,32 +5,102 @@
 // con su título, una frase que dice qué es, su lista y su total; y el cuadre (cobrado = 1 + 2 + 3 + 4 + pendientes). Se baja
 // en PDF y en Excel para QBO. Los datos, de la base (la relación del mes, las simplificadas y Contasimple); las cuentas, de
 // resumen.ts; el PDF, de resumenPdf.ts.
+// R23p (Julio, 30/11: «un listado muy grande en un proceso de paso a paso no parece lo mejor») · En el paso 3 de «Facturar el
+// mes» (`compacto`) es una tarjeta: el cuadre en una línea, una fila por apartado (cuántas, el total y «Ver las N», que abre
+// su lista en un panel aparte), los cobros por añadir y los pendientes, y el PDF y el Excel. Sin tablas dentro del paso. En
+// «Revisar las facturas», entero, como antes. El Excel y el PDF llevan siempre todo el detalle.
+// R23v (Julio, 01/12: «el Excel es muy malo»; QBO quiere ver los conceptos) · El Excel es el de excelQbo.ts: varias hojas, una
+// línea por concepto. Y tres botones claros: «Facturas (PDF)» (el PDF de todas las facturas, el mismo de «Revisar las
+// facturas»), «Resumen (PDF)» y «Excel».
+// A11 (02/12) · El «Resumen (PDF)» y el «Excel» llevan el logo de la empresa que emite, como las facturas (se lee al pulsar).
 
-import { useEffect, useMemo, useState } from 'react'
-import * as XLSX from 'xlsx'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
-import { leerRelacion } from '@/modules/conta/services/relacionService'
+import { leerNombresFacturasCegid, leerRelacion } from '@/modules/conta/services/relacionService'
 import { leerContasimple, leerSimplificadas } from '@/modules/conta/services/emitirQboService'
 import { bajarBytes } from '../r22/pdf'
-import { APARTADOS, filasExcelResumen, lineasCuadre, resumenDelMes, tablasResumen, type ResumenMes } from './resumen'
+import type { Relacion } from '../r23/relacion'
+import { excelQbo, ficheroExcelQbo, type DatosExcelQbo } from './excelQbo'
+import { APARTADOS, cifrasDeLaRevision, filasTarjeta, lineasCuadre, resumenDelMes, tablasResumen, type PorAnadir, type ResumenMes, type TablaApartado } from './resumen'
 import { resumenPdf } from './resumenPdf'
+import type { LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo'
 
-export interface PropsResumenDelMes { empresa: { id: string; nombre: string }; mes: string }
+export interface PropsResumenDelMes {
+  empresa: { id: string; nombre: string }
+  mes: string
+  /** R23p · Los cobros ya resueltos que aún no están en una factura (los de «Añadir N cobros»): su fila en el cuadre. */
+  porAnadir?: PorAnadir | null
+  /** R23p · En el paso 3 de «Facturar el mes»: la tarjeta, sin listas; cada lista se abre en un panel aparte. */
+  compacto?: boolean
+  /**
+   * R23v · Lo de QBO: las facturas de la serie 1 con sus líneas (para el Excel; null si aún no se han podido leer) y el PDF con
+   * todas las facturas (el de «Revisar las facturas»). Sin esto, el Excel sale sin las líneas y no hay «Facturas (PDF)».
+   */
+  /** A02 · La empresa factura con retención (persona física): cada factura con su Base · IVA · Retención · Total. */
+  retiene?: boolean
+  /** A11 · El logo de la empresa que emite (el de Ajustes; null si no tiene), para el resumen en PDF y el Excel. */
+  logo?: (() => Promise<LogoEmpresa | null>) | null
+  paraQbo?: {
+    facturas: () => Promise<Pick<DatosExcelQbo, 'facturas' | 'revisiones' | 'fechas' | 'emitidas'> | null>
+    alBajarPdfFacturas: () => Promise<string>
+  } | null
+}
+
+/** Una tabla de un apartado, como en el Excel y el PDF. */
+function Tabla({ t }: { t: TablaApartado }) {
+  return (
+    <div className="r23n-apartado" data-prueba="apartado">
+      <h2 className="r21-subtitulo">{t.titulo}</h2>
+      <p className="r21-nota">{t.frase}</p>
+      {t.filas.length ? (
+        <table className="r21-tabla" aria-label={t.titulo}>
+          <thead><tr>{t.columnas.map((c) => <th key={c.titulo} className={c.cifra ? 'r21-num' : undefined}>{c.titulo}</th>)}</tr></thead>
+          <tbody>{t.filas.map((f, i) => (
+            <tr key={i}>{f.map((v, j) => <td key={j} className={t.columnas[j]?.cifra ? 'r21-num' : undefined}>{typeof v === 'number' ? euros(Math.round(v * 100)) : v}</td>)}</tr>))}</tbody>
+        </table>
+      ) : <p className="r21-nota">Ninguna este mes.</p>}
+      {t.total && <p className="r23n-total"><strong>Total: {t.total}</strong></p>}
+    </div>
+  )
+}
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function ResumenDelMes(p: PropsResumenDelMes) {
   const [r, setR] = useState<ResumenMes | null>(null)
+  // R23v · La relación y los cobros de Contasimple, para la hoja de pendientes del Excel.
+  const [rel, setRel] = useState<{ relacion: Relacion; contasimple: string[] } | null>(null)
+  const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [abierto, setAbierto] = useState(true)
   const [frase, setFrase] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
+  const [viendo, setViendo] = useState<string | null>(null)
+  const cerrar = useRef<HTMLButtonElement>(null)
+  // Las claves por añadir, como texto: así no se vuelve a leer la base si solo cambia el objeto.
+  const anadir = p.porAnadir ? `${p.porAnadir.cobros}|${p.porAnadir.claves.join(',')}` : ''
   useEffect(() => {
     let sigue = true
+    const porAnadir = anadir ? { cobros: Number(anadir.split('|')[0]), claves: anadir.slice(anadir.indexOf('|') + 1).split(',').filter(Boolean) } : null
     Promise.all([leerRelacion(p.empresa.id, p.mes), leerSimplificadas(p.empresa.id, p.mes), leerContasimple(p.empresa.id, p.mes)])
-      .then(([rel, s, cs]) => { if (sigue) { setR(resumenDelMes(rel, s, cs)); setError(null) } }, (e: unknown) => { if (sigue) setError(msg(e)) })
+      .then(async ([rel, s, cs]) => {
+        // R23p · De quién es cada factura que ya existía: su ficha de Sumied o, sin ficha, su nombre fiscal de Cegid.
+        const numeros = rel.cobros.flatMap((c) => c.partes.filter((x) => x.que === 'existente' && x.factura).map((x) => x.factura as string))
+        const facturasCegid = await leerNombresFacturasCegid(p.empresa.id, numeros)
+        // A02 · Con retención, las cifras de cada factura salen de la revisión (la misma que se emite).
+        const cifras = p.retiene && p.paraQbo ? cifrasDeLaRevision((await p.paraQbo.facturas())?.facturas ?? null) : null
+        if (sigue) { setR(resumenDelMes(rel, s, cs, { facturasCegid, porAnadir, cifras })); setRel({ relacion: rel, contasimple: (cs?.facturas ?? []).flatMap((f) => [...f.cobros]) }); setError(null) }
+      }).catch((e: unknown) => { if (sigue) setError(msg(e)) })
     return () => { sigue = false }
-  }, [p.empresa.id, p.mes])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- paraQbo cambia en cada pintado; lo que cuenta es si retiene.
+  }, [p.empresa.id, p.mes, anadir, p.retiene])
+  useEffect(() => { if (viendo) cerrar.current?.focus() }, [viendo])
+  useEffect(() => {
+    if (!viendo) return
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setViendo(null) }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [viendo])
   const tablas = useMemo(() => (r ? tablasResumen(r) : []), [r])
   const mes = mesLargo(p.mes).toLowerCase()
   const cabecera = { titulo: `Lo que se factura en ${mes}`, subtitulo: `${p.empresa.nombre} · para QBO · hecho el ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }).format(new Date())}` }
@@ -39,16 +109,83 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
   if (error) return <p className="r21-frase" data-tono="mal" role="alert" data-prueba="resumen-error">No se ha podido leer lo que se factura en {mes}: {error}</p>
   if (!r) return <p className="r21-frase" role="status">Leyendo lo que se factura en {mes}…</p>
 
-  const bajar = (que: 'pdf' | 'xlsx') => {
+  const bajar = async (que: 'facturas' | 'pdf' | 'xlsx') => {
+    if (ocupado) return
+    setOcupado(true)
+    setFrase({ tono: 'bien', texto: 'Preparando…' })
+    // A11 · El logo, al pulsar. Si no se puede leer, el fichero sale igual, sin él, y se dice.
+    const conLogo = async (): Promise<{ logo: LogoEmpresa | null; aviso: string }> => {
+      if (!p.logo) return { logo: null, aviso: '' }
+      try { return { logo: await p.logo(), aviso: '' } } catch { return { logo: null, aviso: ' Sin el logo: no se ha podido leer.' } }
+    }
     try {
-      if (que === 'pdf') bajarBytes(resumenPdf(jsPDF, r, cabecera), `${fichero}.pdf`)
-      else {
-        const ws = XLSX.utils.aoa_to_sheet(filasExcelResumen(r, cabecera))
-        ws['!cols'] = [{ wch: 34 }, { wch: 40 }, { wch: 30 }, { wch: 16 }, { wch: 60 }]
-        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Lo que se factura'); XLSX.writeFile(wb, `${fichero}.xlsx`)
+      if (que === 'facturas') setFrase({ tono: 'bien', texto: await p.paraQbo!.alBajarPdfFacturas() })
+      else if (que === 'pdf') {
+        const { logo, aviso } = await conLogo()
+        bajarBytes(resumenPdf(jsPDF, r, { ...cabecera, logo }), `${fichero}.pdf`); setFrase({ tono: 'bien', texto: `Bajado: ${fichero}.pdf.${aviso}` })
+      } else {
+        const { logo, aviso } = await conLogo()
+        const f = (await p.paraQbo?.facturas()) ?? null
+        const nombre = ficheroExcelQbo(p.empresa.nombre, p.mes)
+        bajarBytes(await excelQbo({ empresa: p.empresa.nombre, mes: p.mes, hecho: new Date(), resumen: r, relacion: rel?.relacion ?? null,
+          noPendientes: { contasimple: rel?.contasimple ?? [], porAnadir: p.porAnadir?.claves ?? [] }, facturas: f?.facturas ?? null, revisiones: f?.revisiones ?? null,
+          fechas: f?.fechas ?? null, emitidas: f?.emitidas ?? null, logo }), nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        const lineas = f?.facturas?.reduce((t, x) => t + x.lineas.length, 0) ?? 0
+        setFrase({ tono: 'bien', texto: (f?.facturas ? `Bajado: ${nombre}, con ${f.facturas.length.toLocaleString('es-ES')} facturas y ${lineas.toLocaleString('es-ES')} líneas.`
+          : `Bajado: ${nombre}, sin las líneas de cada factura (aún se están leyendo): vuelve a bajarlo en unos segundos.`) + aviso })
       }
-      setFrase({ tono: 'bien', texto: `Bajado: ${fichero}.${que}.` })
-    } catch (e) { setFrase({ tono: 'mal', texto: msg(e) }) }
+    } catch (e) { setFrase({ tono: 'mal', texto: msg(e) }) } finally { setOcupado(false) }
+  }
+
+  const botones = (
+    <>
+      <div className="r21-botones">
+        {p.paraQbo && <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-facturas-pdf" disabled={ocupado} onClick={() => void bajar('facturas')}>Facturas (PDF)</button>}
+        <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-pdf" disabled={ocupado} onClick={() => void bajar('pdf')}>Resumen (PDF)</button>
+        <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-excel" disabled={ocupado} onClick={() => void bajar('xlsx')}>Excel</button>
+      </div>
+      <p className="r21-nota" data-prueba="para-qbo">Para QBO: las facturas en PDF y el Excel con todos los conceptos.</p>
+    </>
+  )
+
+  // R23p · La tarjeta del paso 3: sin listas. El cuadre de la tarjeta es el único del paso.
+  if (p.compacto) {
+    const filas = filasTarjeta(r)
+    const abierta = filas.find((f) => f.id === viendo) ?? null
+    return (
+      <section className="r23p-tarjeta" aria-label={`Lo que se factura en ${mes}`} data-prueba="resumen-tarjeta" data-cuadra={r.cuadre.cuadra ? 'si' : 'no'}>
+        <h3 className="r23p-titulo">{cabecera.titulo}</h3>
+        <p className="r23p-linea" data-prueba="resumen-linea" data-tono={r.cuadre.cuadra ? 'bien' : 'mal'}>
+          <span aria-hidden="true">{r.cuadre.cuadra ? '✓' : '!'}</span> Cobrado {euros(r.cuadre.cobradoCent)} · diferencia {euros(r.cuadre.diferenciaCent)}
+          {!r.cuadre.cuadra && <> · no cuadra: hasta que sea 0,00 €, no se emite</>}</p>
+        <table className="r23p-filas" aria-label={`El cuadre de ${mes}`}>
+          <tbody>
+            {filas.map((f) => (
+              <tr key={f.id} data-prueba={`resumen-fila-${f.id}`} data-tono={f.tono ?? undefined}>
+                <th scope="row">{f.titulo}</th>
+                <td className="r23p-cuantas">{f.cuantas}</td>
+                <td className="r21-num">{euros(f.cent)}</td>
+                <td className="r23p-ver">{f.tablas.length > 0 && f.n > 0 && (
+                  <button type="button" className="r23p-enlace" data-prueba={`ver-${f.id}`} onClick={() => setViendo(f.id)}>{f.ver}</button>)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {botones}
+        {frase && <p className="r21-frase" role="status" data-tono={frase.tono}>{frase.texto}</p>}
+        {abierta && (
+          <div className="r23p-fondo" onClick={(e) => { if (e.target === e.currentTarget) setViendo(null) }}>
+            <div className="r23p-panel" role="dialog" aria-modal="true" aria-label={abierta.titulo} data-prueba="resumen-panel">
+              <div className="r23p-panel-cabeza">
+                <h2>{abierta.titulo} · {abierta.cuantas} · {euros(abierta.cent)}</h2>
+                <button type="button" ref={cerrar} className="r21-boton" data-tipo="otro" data-prueba="cerrar-panel" onClick={() => setViendo(null)}>Cerrar</button>
+              </div>
+              <div className="r23p-panel-cuerpo">{abierta.tablas.map((t) => <Tabla key={t.titulo} t={t} />)}</div>
+            </div>
+          </div>
+        )}
+      </section>
+    )
   }
 
   return (
@@ -56,27 +193,11 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
       <div className="r23n-resumen-cabeza">
         <button type="button" className="r23n-resumen-abrir" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)}>
           <strong>{cabecera.titulo}</strong> · cobrado {euros(r.cuadre.cobradoCent)} · diferencia {euros(r.cuadre.diferenciaCent)}</button>
-        <div className="r21-botones">
-          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-pdf" onClick={() => bajar('pdf')}>Descargar para QBO (PDF)</button>
-          <button type="button" className="r21-boton" data-tipo="otro" data-prueba="bajar-resumen-excel" onClick={() => bajar('xlsx')}>Excel</button>
-        </div>
+        {botones}
       </div>
       {abierto && (
         <>
-          {tablas.map((t) => (
-            <div key={t.titulo} className="r23n-apartado" data-prueba="apartado">
-              <h2 className="r21-subtitulo">{t.titulo}</h2>
-              <p className="r21-nota">{t.frase}</p>
-              {t.filas.length ? (
-                <table className="r21-tabla" aria-label={t.titulo}>
-                  <thead><tr>{t.columnas.map((c) => <th key={c.titulo} className={c.cifra ? 'r21-num' : undefined}>{c.titulo}</th>)}</tr></thead>
-                  <tbody>{t.filas.map((f, i) => (
-                    <tr key={i}>{f.map((v, j) => <td key={j} className={t.columnas[j]?.cifra ? 'r21-num' : undefined}>{typeof v === 'number' ? euros(Math.round(v * 100)) : v}</td>)}</tr>))}</tbody>
-                </table>
-              ) : <p className="r21-nota">Ninguna este mes.</p>}
-              {t.total && <p className="r23n-total"><strong>Total: {t.total}</strong></p>}
-            </div>
-          ))}
+          {tablas.map((t) => <Tabla key={t.titulo} t={t} />)}
           <div className="r23n-apartado" data-prueba="resumen-cuadre">
             <h2 className="r21-subtitulo">{APARTADOS.cuadre.titulo}</h2>
             <p className="r21-nota">{APARTADOS.cuadre.frase}</p>

@@ -1,0 +1,29 @@
+[
+ {
+  "id": "906-1",
+  "pr": 906,
+  "fecha": "2026-12-01T05:43:16Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes › Otro concepto",
+  "frase": "salen todos los conceptos de la empresa, los más usados primero, con un buscador. El 0011 de los precontratos ya está y se propone solo.",
+  "ruta": null
+ },
+ {
+  "id": "906-2",
+  "pr": 906,
+  "fecha": "2026-12-01T05:43:16Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "el paso 2 solo se pone en verde con todo resuelto o dejado para después; un caso nuevo lo reabre en ámbar, con su botón. Un pago con tarjeta que el banco aún no ha abonado dice que espera al banco y no pide nada.",
+  "ruta": null
+ },
+ {
+  "id": "906-3",
+  "pr": 906,
+  "fecha": "2026-12-01T05:43:16Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "con «Facturar con Sumied», la pantalla ya no habla de Cegid («Concepto…», «Cliente (código)»).",
+  "ruta": null
+ }
+]

@@ -193,11 +193,11 @@ describe('R22e · en el panel del revisor', () => {
     empresa: 'Gestoría de Prueba, S.L.', mes: MES, emisor, revision: rev, paso4: { totalCent: rev.totalCent, facturas: rev.numero }, alVolver: () => undefined,
     alBajarPdf: async () => '', alBajarExcel: () => '', revisiones: new Map(), alRevisar: async () => '', alTodoCorrecto: async () => '',
     alSuplido: async () => '', alQuitarSuplido: async () => '', ...x })
-  it('sin suplido: R22f · «Es suplido (sin IVA)» va en el menú «Corregir» (correcciones.test.tsx); «Puede llevar suplidos» en «Para mirar»', () => {
+  it('sin suplido: R22f · «Es suplido (sin IVA)» va en el menú «Corregir» (correcciones.test.tsx); «Puede llevar suplidos» en «Con avisos»', () => {
     const rev = armarRevision(entrada([tramite(), l('PM9', 101, 100, 121, { concepto: '0008', texto: 'GESTION LABORAL TRABAJADOR DE PRUEBA' })]))
     const h = renderToStaticMarkup(<RevisarFacturas {...props(rev)} />)
     expect(h).not.toContain('data-prueba="es-suplido"')
-    expect(h).toContain('Para mirar (2)')
+    expect(h).toContain('>Con avisos (1)<')
     expect(h).toContain('<span class="r22-chip">Puede llevar suplidos</span>')
   })
   it('con suplido: cuánto y qué es, con «Cambiar» y «Quitar el suplido»; sin los botones, nada', () => {

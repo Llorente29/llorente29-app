@@ -14,7 +14,10 @@
 //     importe se reparte en partes iguales al céntimo y cada nombre parece el de una persona (nombre y apellido, solo
 //     letras, ni una empresa ni el cliente): cantidad 1 y precio = importe / N. La base y el total no cambian. Si no se
 //     reparte justo o el troceo es dudoso (un «-», un apellido con «Y», una sola palabra, una empresa): no se parte y va
-//     a «Para mirar» («Dos trabajadores en una línea»), como antes.
+//     a «Para mirar» («Dos trabajadores en una línea»), como antes. A10 · «(2) NOMBRE UNO - NOMBRE DOS»: el número dice
+//     cuántos son y « - » también los separa (si son tantos como dice y se reparte justo; si no, como antes).
+//   · A10 · Un cobro de antes (su cargo, de un mes anterior al de la factura): el mes, el de antes del de su cargo. Sin ser
+//     QBO, el nombre de la línea es el de su concepto (nombresPropios.ts); el mes y el agrupado, los mismos.
 //   · Un concepto fuera de la tabla (un trámite, un recargo, un alta de autónomo…): SIN mes, con el título del
 //     concepto en Cegid en formato normal. Si Cegid no le da título: su texto de GoCardless sin el nombre del cliente,
 //     con mayúscula inicial, y a «Para mirar» («texto sin servicio conocido»).
@@ -30,6 +33,13 @@ import type { CorreccionServicio } from './correcciones'
 
 /** R22f · Cómo sale un trabajador de «GESTION LABORAL (N)», mientras no se corrija con su nombre. */
 export const TRABAJADOR_SIN_NOMBRE = 'Trabajador sin nombre'
+
+/**
+ * A11 (Julio, 02/12) · El recargo por cobro devuelto, en una factura con los nombres de sus conceptos (la autónoma): con este
+ * nombre (no el de Cegid, «Recargo Aplicado por Cobro Devuelto») y, como las demás líneas, con su mes al final. En QBO, como
+ * estaba (un concepto fuera de la tabla, sin mes).
+ */
+export const RECARGO_COBRO_DEVUELTO = 'Recargo por cobro devuelto'
 
 /** El concepto de Cegid de la gestión laboral: el que se agrupa por trabajadores. */
 export const CONCEPTO_LABORAL = '0008'
@@ -145,8 +155,11 @@ const PALABRAS_DE_UNION = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS'])
  */
 export function trabajadoresDe(nombre: string, baseCent: number, cliente: string | null): string[] | null {
   const s = nombre.replace(/\s+/g, ' ').trim()
-  if (!s || /-|–/.test(s)) return null
-  const partes = s.split(ENTRE_TRABAJADORES).map((p) => p.trim())
+  // A10 · «(2) NOMBRE UNO - NOMBRE DOS»: el número dice cuántos son, y entonces « - » (con espacios) también los separa.
+  const cuantos = /^\((\d{1,2})\)\s*(.+)$/.exec(s)
+  if (!s || (!cuantos && /-|–/.test(s))) return null
+  const partes = (cuantos ? cuantos[2].split(new RegExp(`\\s+[-–]\\s+|${ENTRE_TRABAJADORES.source}`)) : s.split(ENTRE_TRABAJADORES)).map((p) => p.trim())
+  if (cuantos && (partes.length !== Number(cuantos[1]) || partes.some((p) => /-|–/.test(p)))) return null
   if (partes.length < 2 || !Number.isInteger(baseCent) || baseCent <= 0 || baseCent % partes.length !== 0) return null
   for (const p of partes) {
     const m = sinTildes(p).toUpperCase()
@@ -258,17 +271,34 @@ export interface LineaFactura extends LineaParaNombrar {
   clave: string
   /** R22f · «El servicio o el mes» corregido de esta línea, si lo tiene. */
   correccion?: CorreccionServicio
+  /** A09 · Partida como Cegid: su cantidad y su precio (hasta 4 decimales); la fila los pinta (2 × 1,6529 €). */
+  cantidad?: number
+  precio?: number
+  /** A10 · El nombre con el concepto de la empresa (nombresPropios.ts), si no es QBO; sin él, el de QBO. */
+  nombrePropio?: string | null
+  /** A10 · El mes (AAAA-MM) del cargo de un cobro de antes (anterior al de la factura): su servicio, el mes de antes de ése. */
+  mesCargo?: string | null
+}
+
+/**
+ * A09 · El importe sin redondear de una fila (cantidad × precio, en diezmillonésimas de euro) si no es el de siempre (cantidad 1
+ * y precio en céntimos exactos); si no, null. Con él, el IVA de su tipo es el de Cegid (iva.ts, cuotasDeLineas).
+ */
+export function exactaDeFila(f: FilaQbo): { exacta: bigint } | null {
+  if (f.tipo !== 'linea' || (f.cantidad === 1 && Number.isInteger(f.precioCent))) return null
+  return { exacta: BigInt(Math.round(f.cantidad * 1000)) * BigInt(Math.round(f.precioCent * 100)) }
 }
 
 /** R22f · El concepto con el que se nombra una línea: el corregido, si lo tiene. */
 export const conceptoDe = (l: { concepto: string; correccion?: CorreccionServicio }) => (l.correccion?.concepto ?? l.concepto).trim()
 
 /** R22f · El nombre de una línea corregida: el servicio corregido (o el de antes) y el mes corregido (o el de antes). */
-function nombreCorregido(l: LineaFactura, mes: string, titulos: ReadonlyMap<string, string | null>, cliente: string | null): NombreDeLinea {
+function nombreCorregido(l: LineaFactura, mes: string, titulos: ReadonlyMap<string, string | null>, cliente: string | null,
+  nombres: Readonly<Record<string, { nombre: string }>> = CONCEPTOS_CEGID): NombreDeLinea {
   const c = l.correccion!
   const codigo = conceptoDe(l)
-  const n = c.concepto && !SERVICIOS_QBO[codigo] && CONCEPTOS_CEGID[codigo]
-    ? { nombre: CONCEPTOS_CEGID[codigo].nombre, mes: null, conocido: false, aviso: null }
+  const n = c.concepto && !SERVICIOS_QBO[codigo] && nombres[codigo]
+    ? { nombre: nombres[codigo].nombre, mes: null, conocido: false, aviso: null }
     : nombreDeLinea({ ...l, concepto: codigo }, mes, titulos, cliente)
   return { ...n, mes: c.mes ?? n.mes, aviso: null }
 }
@@ -290,11 +320,18 @@ export interface FilaArmada {
  * línea (en el sitio de la primera). Dos líneas con el mismo nombre y mes se quedan las dos, y a «Para mirar».
  */
 export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos: ReadonlyMap<string, string | null>, cliente: string | null,
-  incluye: ReadonlyMap<string, string> = new Map()): FilaArmada[] {
+  incluye: ReadonlyMap<string, string> = new Map(),
+  /** A02 · Los nombres de los conceptos de la empresa, si tiene los suyos (la autónoma); sin decir, los de QBO. */
+  nombres?: Readonly<Record<string, { nombre: string }>>): FilaArmada[] {
   const filas: FilaArmada[] = []
   const grupos = new Map<string, FilaArmada>()
   for (const l of ls) {
-    const n = l.correccion ? nombreCorregido(l, mes, titulos, cliente) : nombreDeLinea(l, mes, titulos, cliente)
+    // A10 · Un cobro de antes: su mes, el de antes de su cargo (no el de antes de la factura). Con su concepto, su nombre.
+    const mesL = l.mesCargo ?? mes
+    const n0 = l.correccion ? nombreCorregido(l, mesL, titulos, cliente, nombres) : nombreDeLinea(l, mesL, titulos, cliente)
+    // A11 · El recargo por cobro devuelto con nombre propio lleva su mes, con el criterio de las demás líneas.
+    const n = l.nombrePropio ? { ...n0, nombre: l.nombrePropio, aviso: null,
+      mes: n0.mes ?? (l.nombrePropio === RECARGO_COBRO_DEVUELTO ? mesDelTexto(l.texto, mesL) ?? mesDelServicio(mesL) : null) } : n0
     const mesTxt = n.mes ? mesDeLinea(n.mes) : null
     const explicacion = explicacionDe(conceptoDe(l), incluye)
     if (conceptoDe(l) === CONCEPTO_LABORAL) {
@@ -346,12 +383,16 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
       continue
     }
     // R22g · El texto añadido sale detrás del mes, con su mismo estilo («… · octubre 2026 · <texto>»).
+    // A05 · Con «en lugar del nombre», la línea dice el texto («Renta anual 2025») y no el nombre del servicio.
     const texto = l.correccion?.texto?.trim() || null
-    const mesYTexto = [mesTxt, texto].filter(Boolean).join(' · ') || null
+    const enLugar = !!(texto && l.correccion?.enLugarDelNombre)
+    const mesYTexto = (enLugar ? mesTxt : [mesTxt, texto].filter(Boolean).join(' · ')) || null
     filas.push({
-      fila: { tipo: 'linea', nombre: n.nombre, mes: mesYTexto, explicacion, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent },
+      // A09 · Partida como Cegid: su cantidad y su precio de 4 decimales (precioCent con 2 decimales: 1,6529 € = 165,29).
+      fila: { tipo: 'linea', nombre: enLugar ? texto! : n.nombre, mes: mesYTexto, explicacion, cantidad: l.cantidad ?? 1,
+        precioCent: l.precio != null ? Math.round(l.precio * 10_000) / 100 : l.baseCent, importeCent: l.baseCent },
       claves: [l.clave],
-      avisos: n.aviso ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
+      avisos: n.aviso && !enLugar ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
     })
   }
   // El orden de la maqueta: los servicios de la tabla en su orden (gestoría, laboral, Contasimple, vigilancia, oficina

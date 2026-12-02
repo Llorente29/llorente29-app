@@ -1,0 +1,39 @@
+{
+ "_que": "R23r · Revisada al decidir · contexto medido en producción en SOLO LECTURA el 30/11: existen las cinco tablas (filas: conta_cegid_incidencia 1128, conta_factura_revision 192, conta_factura_correccion 5, conta_factura_suplido 0, conta_qbo_cambio_cliente 7); no existen las cuatro funciones ni los disparadores; ninguna de las tres migraciones en el historial. La 2338 añade dos columnas; la 2340, cuatro funciones y pone un disparador en cuatro tablas (cambia, con su prueba de staging); la 2345 escribe revisiones (autorizo). Probada en la base local con la estructura de staging. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido. La 2350 cambia public.conta_qbo_emitir (misma firma; el md5 de prosrc en producción el 30/11, f75849ec…, es el de la 0745): el IVA de cada línea, exacto.",
+ "medido": "2026-11-30T22:55Z",
+ "tanda": {
+  "supabase/migrations/20261130T2338_r23r_revisada_al_decidir_columnas.sql": "09077a291e178c590fa484fb83093af4",
+  "supabase/migrations/20261130T2340_r23r_revisada_al_decidir.sql": "2f78d0c4df04edd40ada4429db349ab8",
+  "supabase/migrations/20261130T2345_r23r_revisadas_al_decidir_noviembre.sql": "e673687476f176ec0f93dae8e976b965",
+  "supabase/migrations/20261130T2350_r23r_emitir_iva_linea_a_linea.sql": "a2fed4b3064cb495b3d41675aafb2d2e"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cegid_atado",
+   "public.conta_cegid_incidencia",
+   "public.conta_cliente_union",
+   "public.conta_cobro_cliente",
+   "public.conta_factura_correccion",
+   "public.conta_factura_revision",
+   "public.conta_factura_suplido",
+   "public.conta_qbo_cambio_cliente"
+  ],
+  "funciones": [
+   "public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)"
+  ],
+  "filas": {
+   "public.conta_cegid_incidencia": 1128,
+   "public.conta_factura_correccion": 5,
+   "public.conta_factura_revision": 192,
+   "public.conta_factura_suplido": 0,
+   "public.conta_qbo_cambio_cliente": 7
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

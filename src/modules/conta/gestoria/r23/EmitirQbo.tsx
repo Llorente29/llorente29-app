@@ -7,6 +7,7 @@
 //   · lo que queda fuera, con su porqué, y lo emitido, con su número, su fecha y su PDF;
 //   · R23d · los suplidos, en «Lo que se emite» con su 521: la del cliente, una nueva «Suplidos <cliente>» o, si no se
 //     sabe cuál, un desplegable con sus saldos; sin elegir, no se emite y se dice al lado del botón.
+// R23u (01/12): no se emite con alguna factura del mes sin revisar (de cualquier serie: la 1, Contasimple y las simplificadas).
 // R23g (Julio, 30/11): no hay «Emitir solo esta para probar»: el mes se emite de una vez, nunca una factura suelta.
 // Respuesta 6 · Antes de retirar de Cegid, el lote ENTERO se comprueba en seco
 // en la base: si algo falla, no se retira nada y se dice qué falla y de qué clientes.
@@ -55,6 +56,8 @@ export interface PropsEmitirQbo {
   emisor: DatosFacturaQbo['emisor']
   direcciones: ReadonlyMap<number, string[]>
   quien: string | null
+  /** R23u · Las facturas del mes que faltan por revisar (las de todas las series) y cuántas son: con alguna, no se emite. */
+  sinRevisar?: { faltan: number; de: number } | null
   alVolver: () => void
 }
 
@@ -180,7 +183,9 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const cuenta521 = new Map<number, CuentaDeSuplido>(lote.facturas.filter((f) => f.suplidos.length)
     .map((f) => [f.cliente, cuentaDeSuplido(cs.porCliente.get(f.cliente) ?? [], f.suplidos.reduce((t, x) => t + x.cent, 0))]))
   const sinElegir = lote.facturas.find((f) => cuenta521.get(f.cliente)?.tipo === 'elegir' && !elegidas.has(f.cliente))
-  const bloqueo = !numeracion.puede ? numeracion.porque : !numeracion3.puede ? numeracion3.porque
+  const faltanRevisar = p.sinRevisar?.faltan ?? 0
+  const bloqueo = faltanRevisar > 0 ? `${faltanRevisar === 1 ? 'Falta 1 factura' : `Faltan ${faltanRevisar} facturas`} por revisar de las ${p.sinRevisar!.de}: revísalas en «Revisar las facturas» («Sin revisar»). Hasta que estén todas, no se emite.`
+    : !numeracion.puede ? numeracion.porque : !numeracion3.puede ? numeracion3.porque
     : !rel.cuadra ? `Los cobros y las facturas del mes no cuadran (${lineaCuadre(rel)}): míralo en «Cobros y facturas del mes». Hasta que la diferencia sea 0,00 €, no se emite.`
     : lote.facturas.length > 0 && !vb ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).'
     : sinElegir ? `${sinElegir.nombre} tiene más de una cuenta de suplidos (521) y ninguna cuadra con su saldo: elige a cuál va su suplido, abajo en «Lo que se emite».`

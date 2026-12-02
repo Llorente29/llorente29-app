@@ -1,0 +1,7 @@
+# A05 · Remates de la autónoma. La 1325 (solo añade: de verdad) y la 1330 (desde la rama, en ROLLBACK; de verdad desde main al fusionar) y su prueba: los
+# cobros de antes pagados en una remesa del mes, la relación del mes con ellos, «en lugar del nombre», la 1340 sobre una
+# autónoma inventada con su vuelta atrás, y la vuelta atrás de la 1330. La 1340 no se aplica en staging (son datos de
+# producción: en staging no existe su empresa); la prueba la aplica sobre una inventada, en ROLLBACK.
+supabase/migrations/20261202T1325_a05_cobros_de_antes_funciones.sql
+supabase/migrations/20261202T1330_a05_cobros_de_antes.sql
+supabase/staging/sql/20261202_a05_cobros_de_antes_prueba.sql

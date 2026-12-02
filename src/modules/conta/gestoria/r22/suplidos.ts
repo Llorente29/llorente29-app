@@ -17,6 +17,7 @@
 // Lo prueba tests/unit/modules/conta/r22/suplidos.test.ts.
 
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+import { baseDeLinea, resumenPorTipo } from './iva'
 
 /** Por encima de esto (en céntimos), un trámite de notaría, constitución u «Otros trámites» puede llevar suplidos. */
 export const UMBRAL_SUPLIDOS_CENT = 300_00
@@ -47,59 +48,39 @@ export type Reparto =
   | { ok: true; bases: Map<string, number>; porTipo: { tipo: number; baseCent: number; ivaCent: number }[]; baseCent: number; ivaCent: number; suplidos: { clave: string; cent: number; frase: string }[] }
   | { ok: false; clave: string; porque: string }
 
-const iva = (base: number, pct: number) => Math.round((base * pct) / 100)
 const eur = (c: number) => euros(c)
 
-/** La base de un tipo de IVA que con su IVA da `total` al céntimo, o null si ninguna lo da. */
+/**
+ * La base de una línea que con su IVA da `total` al céntimo, o null si ninguna lo da. R23r · Con el IVA línea a línea
+ * (iva.ts): es la de UNA línea, no la de un tipo entero.
+ */
 export function baseQueDa(total: number, pct: number): number | null {
   if (total === 0) return 0
-  const b0 = Math.round((total * 100) / (100 + pct))
-  for (const b of [b0, b0 - 1, b0 + 1]) if (b >= 0 && b + iva(b, pct) === total) return b
-  return null
+  return baseDeLinea(total, pct)
 }
 
 /**
  * Las bases de cada línea y los totales de la factura con los suplidos marcados. Lo cobrado no cambia: base + IVA +
  * suplidos = la suma de los totales de las líneas. Si un suplido no deja el resto al céntimo con el IVA, o pasa del
  * total de su línea, no hay reparto y se dice por qué.
+ * R23r · Con el IVA línea a línea (iva.ts): la línea con suplido lleva de base la que, con su IVA, da lo que le queda
+ * (lo cobrado menos el suplido); las demás no cambian. El resumen por tipo, la suma de las cuotas de cada línea.
  */
 export function repartirConSuplidos(lineas: readonly LineaConIva[], suplidos: ReadonlyMap<string, SuplidoDeLinea>): Reparto {
   const bases = new Map(lineas.map((l) => [l.clave, l.baseCent]))
-  const tipos = [...new Set(lineas.map((l) => l.ivaPct))].sort((a, b) => b - a)
-  const porTipo: { tipo: number; baseCent: number; ivaCent: number }[] = []
-  for (const p of tipos) {
-    const delTipo = lineas.filter((l) => l.ivaPct === p)
-    const con = delTipo.filter((l) => suplidos.has(l.clave))
-    for (const l of con) {
-      const s = suplidos.get(l.clave)!
-      if (!Number.isInteger(s.cent) || s.cent <= 0) return { ok: false, clave: l.clave, porque: 'El suplido tiene que ser de más de 0 €.' }
-      if (s.cent > l.totalCent) return { ok: false, clave: l.clave, porque: `El suplido (${eur(s.cent)}) es más que lo cobrado en la línea (${eur(l.totalCent)}).` }
+  for (const l of lineas) {
+    const s = suplidos.get(l.clave)
+    if (!s) continue
+    if (!Number.isInteger(s.cent) || s.cent <= 0) return { ok: false, clave: l.clave, porque: 'El suplido tiene que ser de más de 0 €.' }
+    if (s.cent > l.totalCent) return { ok: false, clave: l.clave, porque: `El suplido (${eur(s.cent)}) es más que lo cobrado en la línea (${eur(l.totalCent)}).` }
+    const b = baseQueDa(l.totalCent - s.cent, l.ivaPct)
+    if (b == null) {
+      const vale = [s.cent - 1, s.cent + 1, s.cent - 2, s.cent + 2].filter((x) => x > 0 && x <= l.totalCent && baseQueDa(l.totalCent - x, l.ivaPct) != null).slice(0, 2)
+      return { ok: false, clave: l.clave, porque: `Con ${eur(s.cent)} de suplido, el resto no sale al céntimo con el IVA del ${l.ivaPct} %${vale.length ? `: pon ${vale.map(eur).join(' o ')}` : ''}.` }
     }
-    const baseAntes = delTipo.reduce((t, l) => t + l.baseCent, 0)
-    if (!con.length) { porTipo.push({ tipo: p, baseCent: baseAntes, ivaCent: iva(baseAntes, p) }); continue }
-    // Lo que daba el tipo (base + IVA) menos los suplidos: lo que tiene que dar ahora.
-    const sup = con.reduce((t, l) => t + suplidos.get(l.clave)!.cent, 0)
-    const objetivo = baseAntes + iva(baseAntes, p) - sup
-    const b = baseQueDa(objetivo, p)
-    const quedan = delTipo.filter((l) => !suplidos.has(l.clave)).reduce((t, l) => t + l.baseCent, 0)
-    if (b == null || b < quedan) {
-      const l = con[con.length - 1]
-      const s = suplidos.get(l.clave)!
-      const vale = [s.cent - 1, s.cent + 1, s.cent - 2, s.cent + 2].filter((x) => x > 0 && x <= l.totalCent && baseQueDa(objetivo + s.cent - x, p) != null).slice(0, 2)
-      return { ok: false, clave: l.clave, porque: `Con ${eur(s.cent)} de suplido, el resto no sale al céntimo con el IVA del ${p} %${vale.length ? `: pon ${vale.map(eur).join(' o ')}` : ''}.` }
-    }
-    // La base de las líneas con suplido, en proporción a lo que les queda; el céntimo que sobre, a la última.
-    const paraElLas = b - quedan
-    const restos = con.map((l) => l.totalCent - suplidos.get(l.clave)!.cent)
-    const sumaRestos = restos.reduce((t, x) => t + x, 0)
-    let puesto = 0
-    con.forEach((l, i) => {
-      const x = i === con.length - 1 ? paraElLas - puesto : sumaRestos ? Math.round((paraElLas * restos[i]) / sumaRestos) : 0
-      bases.set(l.clave, x); puesto += x
-    })
-    if (con.some((l) => bases.get(l.clave)! < 0)) return { ok: false, clave: con[0].clave, porque: 'El resto de la línea no deja una base positiva.' }
-    porTipo.push({ tipo: p, baseCent: b, ivaCent: iva(b, p) })
+    bases.set(l.clave, b)
   }
+  const porTipo = resumenPorTipo(lineas.map((l) => ({ baseCent: bases.get(l.clave)!, pct: l.ivaPct })))
   const lista = lineas.filter((l) => suplidos.has(l.clave)).map((l) => ({ clave: l.clave, ...suplidos.get(l.clave)! }))
   return { ok: true, bases, porTipo, baseCent: porTipo.reduce((t, x) => t + x.baseCent, 0), ivaCent: porTipo.reduce((t, x) => t + x.ivaCent, 0), suplidos: lista }
 }

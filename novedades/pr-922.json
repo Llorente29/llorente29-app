@@ -1,0 +1,29 @@
+[
+ {
+  "id": "922-1",
+  "pr": 922,
+  "fecha": "2026-12-02T12:06:08Z",
+  "producto": "sumied",
+  "apartado": "Facturas de la autónoma con sus conceptos",
+  "frase": "cada línea dice lo que ese cliente tiene facturado en su Cegid, en letra normal y con el mes, como «Asesoría Emprendimiento · octubre 2026».",
+  "ruta": null
+ },
+ {
+  "id": "922-2",
+  "pr": 922,
+  "fecha": "2026-12-02T12:06:08Z",
+  "producto": "sumied",
+  "apartado": "Dos trabajadores en una línea laboral («(2) UNO - DOS»)",
+  "frase": "salen como dos trabajadores a mitad cada uno; si no se parte justo al céntimo, una línea y a «Para mirar».",
+  "ruta": null
+ },
+ {
+  "id": "922-3",
+  "pr": 922,
+  "fecha": "2026-12-02T12:06:08Z",
+  "producto": "sumied",
+  "apartado": "Cobro de antes",
+  "frase": "un cargo del 27/10 pagado en una remesa de noviembre dice «septiembre 2026», el mes anterior al del cargo (también en QBO).",
+  "ruta": null
+ }
+]

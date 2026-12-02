@@ -78,6 +78,8 @@
 .r21-boton[data-tipo='dejar'] { border: 1px solid var(--s-duda); background: var(--s-duda-fondo); color: var(--s-duda); }
 .r21-boton[data-tipo='otro'] { border: 1px solid var(--s-accion-borde); background: var(--s-superficie); color: var(--s-accion); }
 .r21-nota { font-size: 14px; color: var(--s-apoyo); }
+/* A08 · El motivo de un botón apagado: en su propia línea, debajo del botón, en ámbar. */
+.r21-por-que { flex-basis: 100%; font-size: 14px; font-weight: 600; color: var(--s-duda); }
 .r21-tabla-caja { margin-top: 12px; overflow-x: auto; }
 .r21-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
 .r21-tabla th { text-align: left; font-size: 12px; font-weight: 600; color: var(--s-apoyo); padding: 6px 8px; border-bottom: 1px solid var(--s-borde-decorativo); }
@@ -186,3 +188,71 @@
 .r23n-apartado .r21-tabla td { vertical-align: top; }
 .r23n-total { margin: 6px 0 0; text-align: right; }
 .r23n-simplificada { display: grid; gap: 8px; }
+
+/* R23p · «Lo que se factura en <mes>» en el paso 3: una tarjeta compacta (sin listas); cada lista, en un panel aparte. */
+.r23p-tarjeta { margin: 14px 0 4px; padding: 14px 18px 16px; border: 1px solid var(--s-borde-decorativo); border-radius: 12px; background: var(--s-superficie); }
+.r23p-tarjeta[data-cuadra='no'] { border-color: var(--s-falta); }
+.r23p-titulo { margin: 0; font-size: 17px; font-weight: 700; color: var(--s-tinta); }
+.r23p-linea { margin: 4px 0 10px; font-size: 16px; font-weight: 600; }
+.r23p-linea[data-tono='bien'] { color: var(--s-ok); }
+.r23p-linea[data-tono='mal'] { color: var(--s-falta); }
+.r23p-filas { width: 100%; border-collapse: collapse; font-size: 15px; }
+.r23p-filas th { text-align: left; font-weight: 500; color: var(--s-tinta); padding: 7px 8px 7px 0; }
+.r23p-filas td { padding: 7px 8px; white-space: nowrap; }
+.r23p-filas tr + tr > * { border-top: 1px solid var(--s-borde-decorativo); }
+.r23p-filas tr[data-tono='aviso'] th, .r23p-filas tr[data-tono='aviso'] td { color: var(--s-duda); font-weight: 600; }
+.r23p-cuantas { color: var(--s-apoyo); }
+.r23p-ver { width: 1%; text-align: right; white-space: nowrap; }
+.r23p-enlace { font: inherit; font-size: 15px; background: none; border: 0; padding: 0; color: var(--s-accion); text-decoration: underline; cursor: pointer; }
+.r23p-tarjeta .r21-botones { margin-top: 12px; }
+.r23p-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.r23p-panel { background: var(--s-superficie); border-radius: 14px; width: min(1100px, 100%); max-height: 100%; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+.r23p-panel-cabeza { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--s-borde-decorativo); }
+.r23p-panel-cabeza h2 { margin: 0; font-size: 18px; }
+.r23p-panel-cuerpo { overflow: auto; padding: 0 20px 18px; }
+.r23p-panel-cuerpo .r21-tabla td { vertical-align: top; }
+
+/* R23t · Paso 2 con algo por resolver (o un caso nuevo desde que se revisó): ámbar, con qué falta y su botón. */
+.r21-paso[data-ambar='si'] { border-color: var(--s-duda); }
+.r21-paso[data-ambar='si'] .r21-circulo { background: var(--s-duda-fondo); color: var(--s-duda); border: 2px solid var(--s-duda); }
+.r21-aviso-ambar { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px;
+  background: var(--s-duda-fondo); color: var(--s-duda); font-size: 15px; font-weight: 600; }
+.r21-aviso-ambar .r21-boton { min-height: 40px; }
+.r21-quedan[data-tono='ambar'] { color: var(--s-duda); font-weight: 600; }
+.r21-nuevo { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 99px; background: var(--s-duda); color: var(--s-sobre-accion);
+  font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+/* R23t · Un pago con tarjeta que el banco aún no ha abonado: no pide nada, se dice en gris. */
+.r21-esperando { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--s-neutro-fondo); color: var(--s-apoyo); font-size: 15px; line-height: 1.45; }
+/* R23t · «Otro concepto»: el buscador encima de la lista de conceptos de QBO. */
+.r21-concepto { display: inline-flex; flex-direction: column; gap: 6px; min-width: min(420px, 100%); }
+.r21-concepto input, .r21-concepto select { min-height: 40px; font-size: 15px; }
+
+/* A07 · «Está bien así, facturar»: cómo sale la factura antes de guardarla (base, IVA, retención y total), en una tarjetita clara. */
+.a07-confirmar { flex-direction: column; align-items: stretch; background: var(--s-fondo, #f8fafc); border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 14px 16px; }
+.a07-confirmar-titulo { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--s-tinta); }
+.a07-cifras { margin: 0; display: grid; grid-template-columns: 1fr; gap: 4px; max-width: 360px; }
+.a07-cifras > div { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; }
+.a07-cifras dt { color: var(--s-apoyo); }
+.a07-cifras dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--s-tinta); }
+.a07-cifras .a07-total { border-top: 1px solid var(--s-linea); padding-top: 6px; margin-top: 2px; font-weight: 700; }
+.a07-confirmar .r21-acciones { margin-top: 12px; }
+
+/* A09 · «Repartir» un cobro en varias líneas, como su factura de Cegid o a mano. */
+.a09-repartir { flex-direction: column; align-items: stretch; background: var(--s-fondo, #f8fafc); border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 14px 16px; }
+.a09-titulo { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--s-tinta); line-height: 1.4; }
+.a09-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 520px; }
+.a09-lista li { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; padding: 4px 0; border-bottom: 1px solid var(--s-linea); }
+.a09-cifra, .a09-importe { font-variant-numeric: tabular-nums; color: var(--s-tinta); white-space: nowrap; }
+.a09-cuadre { margin: 10px 0 0; font-size: 15px; }
+.a09-cuadre[data-tono='bien'] { color: var(--s-ok); font-weight: 600; }
+.a09-cuadre[data-tono='mal'] { color: var(--s-falta); }
+.a09-filas { display: grid; gap: 10px; }
+.a09-fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding-bottom: 10px; border-bottom: 1px solid var(--s-linea); }
+.a09-campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--s-apoyo); }
+.a09-servicio select { min-width: 220px; }
+.a09-texto input { min-width: 200px; }
+.a09-numero input { width: 90px; text-align: right; font-variant-numeric: tabular-nums; }
+.a09-retencion { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--s-tinta); min-height: 40px; }
+.a09-importe { min-height: 40px; display: flex; align-items: center; font-weight: 600; }
+.a09-anadir { align-self: flex-start; margin-top: 8px; }
+.a09-repartir .r21-acciones { margin-top: 12px; }

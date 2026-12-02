@@ -83,8 +83,8 @@ describe('R23o · la pantalla con «Facturar con Sumied»', () => {
     expect(h).toContain('Añadir 16 cobros a las facturas')
     expect(h).not.toContain('Revisar las 2 facturas')
     expect((h.match(/class="r21-boton"(?![^>]*data-tipo)/g) ?? []).length).toBe(1)
-    // Lo único de Cegid: que al emitir se retiran.
-    expect(pasos3a5(h).match(/[^.]*Cegid[^.]*/g)).toEqual([' Al emitir, Sumied los retira de Cegid con todo lo demás'])
+    // R23t (01/12) · Con «Facturar con Sumied», ningún texto dice «Cegid».
+    expect(pasos3a5(h).match(/[^.]*Cegid[^.]*/g)).toBeNull()
   })
   it('paso 4 «Emitir las facturas», con el visto bueno: la cifra y su botón, sin instrucciones de Cegid', () => {
     const h = renderToStaticMarkup(<FacturarMes {...props(estado({ vistoBueno: vb }))} />)

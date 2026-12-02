@@ -17,7 +17,8 @@
 //      («factura_final» en el CRM) pagan una factura que ya existe.
 // El cuadre: lo cobrado en el mes por cada vía = lo mandado + lo que paga facturas que ya existen + lo que no es cobro.
 
-import { baseDelCobro, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, CONCEPTOS_CEGID, palabrasNombre, type CobroParaMandar, type LineaIncidencia } from './cegidMandar.ts'
+import { baseConRetencion, baseDelCobro, COBRADO_GC, proponerConcepto, conceptoAprobado, mesDelCobro, conceptoDeCodigo, CONCEPTOS_CEGID, palabrasNombre, TABLA_QBO, type CobroParaMandar, type LineaIncidencia, type TablaConceptos } from './cegidMandar.ts'
+import { cifrasDeLineas } from './factura/partirCobro.ts'
 
 /**
  * Respuesta 8 (Julio, 27/11) · Las vías del banco que no son cobros de un cliente: «otra» (Uber, Decathlon, descuentos,
@@ -46,8 +47,12 @@ export interface DecisionBanco { decision: QueDecide; concepto: string | null; c
   titular?: string | null
   /** R23n · Una factura simplificada (serie S, sin destinatario): la nota interna de QBO sobre quién pagó (no sale en la factura). */
   nota?: string | null }
-/** R23m · Una línea de una decisión de facturar: la 1 lleva la clave del cobro; las demás, «<clave>:l<n>». */
-export interface LineaDecision { n: number; concepto: string; texto: string | null; cent: number }
+/**
+ * R23m · Una línea de una decisión de facturar: la 1 lleva la clave del cobro; las demás, «<clave>:l<n>».
+ * A09 · Partida como Cegid («Repartir»): con su cantidad, su precio (hasta 4 decimales) y si lleva retención; `cent` es su
+ * parte de lo cobrado (importe + IVA − retención, partirCobro.ts). Sin cantidad ni precio, como antes (el IVA dentro de `cent`).
+ */
+export interface LineaDecision { n: number; concepto: string; texto: string | null; cent: number; cantidad?: number | null; precio?: number | null; retencion?: boolean | null }
 /** R23l · Lo que un cobro paga de una factura que ya existe: su número («1/2515») y cuánto, en céntimos. */
 export interface ParteDecision { factura: string; cent: number }
 export interface CobroBanco {
@@ -102,13 +107,23 @@ export const claveTarjeta = (pagadoEn: string, importe: number) => `tpv:${new Da
  * si ese cliente tiene factura en Cegid de ese mes (AAAA-MM); `vivas`, las claves ya mandadas (conta_cegid_incidencia
  * mandando, mandada o facturada).
  */
-export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: number, mes: string) => boolean, vivas: ReadonlySet<string>): PlanCobro {
+export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: number, mes: string) => boolean, vivas: ReadonlySet<string>,
+  /** A09 · Los conceptos de la empresa (para las líneas partidas, con su retención); sin decir, los de QBO. */
+  tabla: TablaConceptos = TABLA_QBO): PlanCobro {
   const total = cent(c.importe)
   const base = { cobro: c, cliente: c.codigo, lineas: [] as LineaBanco[], pagaFacturaCent: 0, noCobroCent: 0, suplidoRecibidoCent: 0, simplificadaCent: 0 }
   const parar = (porque: string): PlanCobro => ({ ...base, estado: 'parar', porque })
   const linea = (clave: string, parte: LineaBanco['parte'], reciboGcId: string | null, codigo: string, texto: string, totalCent: number): LineaBanco | string => {
-    const concepto = conceptoDeCodigo(codigo)
+    const concepto = conceptoDeCodigo(codigo, tabla)
     if (!concepto) return `el concepto ${codigo} no es un código de Cegid`
+    // A09 · En una empresa que retiene (la autónoma), la retención de su concepto según lo cobrado, igual que GoCardless (A01/A03):
+    // 63,60 € de asesoría → base 60,00 + IVA 12,60 − retención 9,00. Sin retener, como siempre (al 21 %).
+    if (tabla.retiene) {
+      const r = baseConRetencion(totalCent, concepto)
+      if (!r.ok) return r.motivo.replace(/\.$/, '')
+      return { clave, parte, reciboGcId, gcId: clave, concepto, texto: texto.replace(/\s+/g, ' ').trim(), fecha: c.fecha, baseCent: r.baseCent, totalCent,
+        ...(r.retencionCent ? { retencionCent: r.retencionCent } : {}) }
+    }
     const b = baseDelCobro(totalCent)
     if (b === null) return `ninguna base al 21 % da ${eur(totalCent)}`
     return { clave, parte, reciboGcId, gcId: clave, concepto, texto: texto.replace(/\s+/g, ' ').trim(), fecha: c.fecha, baseCent: b, totalCent }
@@ -148,19 +163,41 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
     if (partesCent >= total) return parar(`Lo que paga de facturas que ya existen (${lista}) es todo el cobro: no queda nada que facturar.`)
     // R23m · Con varias líneas: cada una con su concepto y sus céntimos, que suman lo que queda por facturar.
     const ds = [...(d.lineas ?? [])].sort((a, b) => a.n - b.n)
+    // A09 · Partida como Cegid: cada línea con su cantidad, su precio y su retención; base e IVA como los calcula Cegid
+    // (partirCobro.ts) y base + IVA − retención = lo que queda por facturar, al céntimo.
+    if (ds.some((x) => x.precio != null)) {
+      if (!ds.every((x) => x.precio != null && x.cantidad != null)) return parar('Unas líneas llevan cantidad y precio y otras no: vuelve a repartirlo.')
+      const cf = cifrasDeLineas(ds.map((x) => ({ concepto: x.concepto, texto: x.texto, cantidad: Number(x.cantidad), precio: Number(x.precio), retencion: x.retencion === true })), tabla.retiene)
+      if (!cf.ok) return parar(cf.frase)
+      if (cf.totalCent !== total - partesCent) return parar(`Las líneas dan ${eur(cf.totalCent)} (base ${eur(cf.baseCent)} + IVA ${eur(cf.ivaCent)}${cf.retencionCent ? ` − retención ${eur(cf.retencionCent)}` : ''}) y lo que queda por facturar es ${eur(total - partesCent)}.`)
+      const ls: LineaBanco[] = []
+      for (const [i, x] of ds.entries()) {
+        const y = cf.lineas[i]
+        const concepto = conceptoDeCodigo(x.concepto, tabla)
+        if (!concepto) return parar(`La línea ${x.n}: el concepto ${x.concepto} no es un código de Cegid.`)
+        if (y.retencion && concepto.retencion === 'no') return parar(`La línea ${x.n}: el concepto ${concepto.codigo} (${concepto.nombre}) nunca lleva retención.`)
+        // Lo guardado (cent) tiene que ser lo que da el cálculo: si no, lo partido es de otras cifras.
+        if (x.cent !== y.totalCent) return parar(`La línea ${x.n} guarda ${eur(x.cent)} y con su cantidad y su precio le tocan ${eur(y.totalCent)}: vuelve a repartirlo.`)
+        ls.push({ clave: x.n === 1 ? c.clave : `${c.clave}:l${x.n}`, parte: 'decision', reciboGcId: null, gcId: x.n === 1 ? c.clave : `${c.clave}:l${x.n}`, concepto,
+          texto: (x.texto || concepto.nombre).replace(/\s+/g, ' ').trim(), fecha: c.fecha, baseCent: y.importeCent, totalCent: y.totalCent,
+          cantidad: y.cantidad, precio: y.precio, ivaCent: y.ivaCent, ...(y.retencionCent ? { retencionCent: y.retencionCent } : {}) })
+      }
+      return cerrar(ls, d.cliente, { pagaFacturaCent: partesCent },
+        `Se factura en ${ls.length} líneas, como Cegid: base ${eur(cf.baseCent)} + IVA ${eur(cf.ivaCent)}${cf.retencionCent ? ` − retención ${eur(cf.retencionCent)}` : ''} = ${eur(cf.totalCent)}${partes.length ? `; ${eur(partesCent)} pagan ${partes.length > 1 ? 'las facturas' : 'la factura'} ${lista}` : ''}${quien}.`)
+    }
     if (ds.length) {
       const suma = ds.reduce((t, x) => t + x.cent, 0)
       if (suma !== total - partesCent) return parar(`Las líneas suman ${eur(suma)} y lo que queda por facturar es ${eur(total - partesCent)}.`)
       const ls: LineaBanco[] = []
       for (const x of ds) {
-        const l = linea(x.n === 1 ? c.clave : `${c.clave}:l${x.n}`, 'decision', null, x.concepto, x.texto || conceptoDeCodigo(x.concepto)?.nombre || x.concepto, x.cent)
+        const l = linea(x.n === 1 ? c.clave : `${c.clave}:l${x.n}`, 'decision', null, x.concepto, x.texto || conceptoDeCodigo(x.concepto, tabla)?.nombre || x.concepto, x.cent)
         if (typeof l === 'string') return parar(`La línea ${x.n}: ${l}.`)
         ls.push(l)
       }
       return cerrar(ls, d.cliente, { pagaFacturaCent: partesCent },
         `Se factura en ${ls.length} líneas${partes.length ? `; ${eur(partesCent)} pagan ${partes.length > 1 ? 'las facturas' : 'la factura'} ${lista}, que ya ${partes.length > 1 ? 'existen' : 'existe'}` : ''}${quien}.`)
     }
-    const l = linea(c.clave, 'decision', null, d.concepto, d.texto || conceptoDeCodigo(d.concepto)?.nombre || d.concepto, total - partesCent)
+    const l = linea(c.clave, 'decision', null, d.concepto, d.texto || conceptoDeCodigo(d.concepto, tabla)?.nombre || d.concepto, total - partesCent)
     if (typeof l === 'string') return parar(`No se puede facturar: ${l}.`)
     return cerrar([l], d.cliente, { pagaFacturaCent: partesCent },
       `Se factura con el concepto ${l.concepto.codigo}${partes.length ? `; ${eur(partesCent)} pagan ${partes.length > 1 ? 'las facturas' : 'la factura'} ${lista}, que ya ${partes.length > 1 ? 'existen' : 'existe'}` : ''}${quien}.`)
@@ -183,7 +220,7 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
   for (const r of [...c.recibos].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))) {
     const m = r.fecha.slice(0, 7)
     if (facturado(c.codigo, m)) { facturados.push(nombreMes(m)); pagaFacturaCent += cent(r.importe); continue }
-    const concepto = r.elegido ? conceptoDeCodigo(r.elegido) : conceptoAprobado(r.texto)
+    const concepto = r.elegido ? conceptoDeCodigo(r.elegido, tabla) : conceptoAprobado(r.texto, tabla)
     if (!concepto) return parar(`El recibo de ${nombreMes(m)} es de una cuota fuera de la tabla aprobada («${r.texto ?? 'sin texto'}»): elige su concepto en «Facturas del mes».`)
     const texto = `${r.texto ?? concepto.nombre}${m < mes ? ` · Cuota ${nombreMes(m)}` : ''}`
     const l = linea(r.gcId, 'recibo', r.gcId, concepto.codigo, texto, cent(r.importe))
@@ -195,7 +232,9 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
   const yaFacturado = facturados.length ? `Los recibos de ${[...new Set(facturados)].join(', ')} ya están facturados en Cegid: no salen (regla 1).` : ''
   if (!lineas.length) return { ...base, estado: 'paga_factura', porque: `${yaFacturado} Paga una factura que ya existe${recargoCent ? `, con su recargo de ${eur(recargoCent)}` : ''}.`.trim(), pagaFacturaCent: total }
   if (recargoCent > 0) {
-    const l = linea(`${c.clave}:recargo`, 'recargo', null, '0018', CONCEPTOS_CEGID['0018'].nombre, recargoCent)
+    // A09 · El recargo con el concepto de la empresa (0018 en QBO; el suyo, 0013, en la autónoma).
+    const rc = tabla.retiene ? proponerConcepto('RECARGO', tabla) ?? CONCEPTOS_CEGID['0018'] : CONCEPTOS_CEGID['0018']
+    const l = linea(`${c.clave}:recargo`, 'recargo', null, rc.codigo, rc.nombre, recargoCent)
     if (typeof l === 'string') return parar(`El recargo: ${l}.`)
     lineas.push(l)
   }
@@ -292,7 +331,9 @@ export function cuadreVias(mes: string, gc: readonly CobroParaMandar[], planes: 
   }
 
   for (const c of gc) {
-    if (c.fecha.slice(0, 7) !== mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
+    // A08 · El mes de un cobro de GoCardless es mesDelCobro (A05): un cobro de antes pagado en una remesa del mes y sin
+    // factura es cobrado de este mes, igual que en la relación del mes y en lo listo para añadir.
+    if (mesDelCobro(c) !== mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
     // R23l · Un cobro repartido entre dos clientes (R23k) tiene dos líneas: la suya y la «:reparto» de la otra ficha. Lo
     // cobrado va al cliente de la suya y cada parte mandada, al suyo: así cada uno cuadra y el total también.
     const t = cent(c.importe), kr = `${c.gcId}:reparto`, m = viva.get(c.gcId), r = viva.get(kr)

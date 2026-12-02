@@ -4,10 +4,13 @@
 // la nota interna, se parte en varias líneas: nunca se corta), su total y, al final, el cuadre. A4 apaisado, con las letras de
 // la factura de QBO (Inter: el «€», las comillas «» y el signo − salen bien). jsPDF se pasa desde fuera (como en
 // facturaQboPdf.ts). Lo prueba tests/unit/modules/conta/r23n/resumen.test.ts (que lo lee de vuelta con su texto).
+// A11 (02/12) · Con el logo de la empresa que emite arriba a la izquierda (_shared/factura/logo.ts: sin deformar, 12 mm de alto
+// como mucho y 4 veces el alto de ancho como mucho) y el título a su derecha. Sin logo, como antes.
 
 import { INTER_400, INTER_600, INTER_700 } from '../../../../../supabase/functions/_shared/fuentes/sumied'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { APARTADOS, lineasCuadre, tablasResumen, type ResumenMes } from './resumen'
+import { medidasDelLogo, tamanoDelLogo, type LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JsPdfCtor = new (o: { unit: 'mm'; format: 'a4'; orientation: 'landscape' }) => any
@@ -21,9 +24,11 @@ const ROJO: Rgb = [0xb4, 0x23, 0x18]
 const cifra = (v: number) => euros(Math.round(v * 100))
 /** El signo menos (−) no está en las letras incrustadas: en el PDF va el guion. */
 const enPdf = (t: string) => t.replace(/−/g, '-')
+/** A11 · El alto del logo en el resumen (mm): discreto, el de dos líneas de la cabecera. */
+export const ALTO_LOGO_PDF = 12
 
 /** El PDF del resumen, en bytes. */
-export function resumenPdf(JsPDF: JsPdfCtor, r: ResumenMes, cabecera: { titulo: string; subtitulo: string }): Uint8Array {
+export function resumenPdf(JsPDF: JsPdfCtor, r: ResumenMes, cabecera: { titulo: string; subtitulo: string; logo?: LogoEmpresa | null }): Uint8Array {
   const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' })
   for (const [fichero, nombre, b64] of [['Inter-400.ttf', 'Inter', INTER_400], ['Inter-600.ttf', 'InterSemi', INTER_600], ['Inter-700.ttf', 'InterBold', INTER_700]] as const) {
     doc.addFileToVFS(fichero, b64); doc.addFont(fichero, nombre, 'normal')
@@ -36,8 +41,20 @@ export function resumenPdf(JsPDF: JsPdfCtor, r: ResumenMes, cabecera: { titulo: 
   const hoja = () => { doc.addPage(); y = 16 }
   const sitio = (h: number) => { if (y + h > fin) hoja() }
 
-  letra('InterBold', 17, TINTA); doc.text(cabecera.titulo, m, y); y += 6
-  letra('Inter', 9.5, APOYO); doc.text(cabecera.subtitulo, m, y); y += 8
+  // A11 · El logo arriba a la izquierda y, a su derecha, el título y la línea de debajo, centrados con él. Las tablas empiezan
+  // debajo, a todo el ancho: el logo no las mueve de lado.
+  const tam = cabecera.logo ? tamanoDelLogo(medidasDelLogo(cabecera.logo), ALTO_LOGO_PDF) : null
+  let x0 = m
+  if (cabecera.logo && tam) {
+    const arriba = 9.5 + (ALTO_LOGO_PDF - tam.alto) / 2
+    try {
+      doc.addImage(cabecera.logo.base64, cabecera.logo.formato, m, arriba, tam.ancho, tam.alto)
+      x0 = m + tam.ancho + 5
+      y = 9.5 + ALTO_LOGO_PDF / 2 - 0.6
+    } catch { /* Un logo que jsPDF no lee: el resumen sale como antes, sin logo. */ }
+  }
+  letra('InterBold', 17, TINTA); doc.text(cabecera.titulo, x0, y); y += 6
+  letra('Inter', 9.5, APOYO); doc.text(cabecera.subtitulo, x0, y); y += 8
 
   for (const t of tablasResumen(r)) {
     const frase = (letra('Inter', 9, APOYO), partir(t.frase, util))
@@ -71,7 +88,7 @@ export function resumenPdf(JsPDF: JsPdfCtor, r: ResumenMes, cabecera: { titulo: 
   // El cuadre.
   const ls = lineasCuadre(r)
   const frase = (letra('Inter', 9, APOYO), partir(APARTADOS.cuadre.frase, util))
-  sitio(10 + frase.length * 4 + ls.length * 6)
+  sitio(16 + frase.length * 4 + ls.length * 6)
   letra('InterBold', 12.5, VERDE); doc.text(APARTADOS.cuadre.titulo, m, y); y += 5
   letra('Inter', 9, APOYO); doc.text(frase, m, y); y += frase.length * 4 + 3
   const xi = m, xd = m + 150
@@ -79,7 +96,9 @@ export function resumenPdf(JsPDF: JsPdfCtor, r: ResumenMes, cabecera: { titulo: 
     const ultima = i === ls.length - 1
     if (ultima) { doc.setDrawColor(TINTA[0], TINTA[1], TINTA[2]); doc.setLineWidth(0.4); doc.line(xi, y - 3.6, xd, y - 3.6) }
     letra(ultima || i === 0 ? 'InterBold' : 'Inter', 10.5, ultima && c !== 0 ? ROJO : TINTA)
-    doc.text(enPdf(t), xi, y); doc.text(euros(c), xd, y, { align: 'right' }); y += 6
+    // R23p · Una fila larga («− Cobros resueltos que aún no están en una factura: pulsa …») se parte: nunca pisa su cifra.
+    const partes = doc.splitTextToSize(enPdf(t), 118) as string[]
+    doc.text(partes, xi, y); doc.text(euros(c), xd, y, { align: 'right' }); y += 6 + (partes.length - 1) * 4.6
   })
   letra('InterSemi', 10, r.cuadre.cuadra ? VERDE : ROJO)
   doc.text(r.cuadre.cuadra ? 'Cuadra al céntimo.' : 'No cuadra: hasta que la diferencia sea 0,00 €, no se emite.', xi, y)

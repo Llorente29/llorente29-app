@@ -2,8 +2,8 @@
 //
 // R22 · «Revisar las N facturas» (paso 4 de «Facturar el mes»). Pinta, no lee nada: así se prueba y se captura con
 // datos inventados. Los datos los pone r21/pagina.tsx (borradores.ts, revision.ts y datos.ts) y las descargas, pdf.ts.
-//   · Arriba: el total y el número de facturas (los del paso 4), «Para mirar (N)», que abre la lista de avisos (cada
-//     aviso lleva a su factura), y el avance: «Revisadas X de N · M con error».
+//   · Arriba: el total y el número de facturas (los del paso 4), «Con avisos (N)» (R23r; antes «Para mirar»), que abre la
+//     lista de avisos de las que faltan por revisar (cada aviso lleva a su factura), y el avance: «Revisadas X de N».
 //   · R22c · Cada factura, la de la maqueta aprobada de QBO (FacturaQbo.tsx, gemela del PDF _shared/facturaQboPdf.ts):
 //     solo lo que ve el cliente. Lo del revisor (el concepto de Cegid, la serie, el texto de GoCardless de cada línea,
 //     lo que hay que mirar y lo de los meses de antes) va FUERA, en el panel de al lado. El PDF de verdad, en
@@ -11,7 +11,8 @@
 //   · R22b · En cada factura, «Está bien» (B) y «Hay un error» (E, pide una frase). Lo marcado como error sale en
 //     Pendientes. Con todas revisadas y ninguna con error, «Todo correcto: QBO da el visto bueno», que escribe el visto
 //     bueno del paso 4.
-//   · Anterior/Siguiente (y las flechas del teclado), el buscador por cliente y «Solo lo que hay que mirar».
+//   · Anterior/Siguiente (y las flechas del teclado), el buscador por cliente y el filtro (R23r: «Ver: Todas · Sin revisar ·
+//     Con avisos»).
 //   · R22e · En el panel, en cada línea (menos la gestión laboral), «Es suplido (sin IVA)»: una caja pequeña pide cuánto
 //     es suplido (por defecto, lo cobrado en la línea) y qué es, y enseña cómo quedará la factura antes de guardar. Una
 //     línea con suplido dice cuánto y qué es, con «Cambiar» y «Quitar el suplido».
@@ -25,21 +26,31 @@
 //     esta factura de X a Y: se quita de Cegid la de X y se manda a Cegid la de Y. ¿Cambiar?». Y en el menú de cada línea,
 //     «Repartir entre dos clientes»: a quién va la otra parte y cuánto (propone la mitad), con lo que se queda y lo que se
 //     va antes de confirmar. Lo hace conta-cegid-mandar (cambiar.ts); aquí solo se pide y se dice lo que contestó.
+//   · R23r (30/11) · Lo único pendiente es lo que falta por revisar: «Sin revisar (N)», al lado de «Revisadas X de N», y
+//     el filtro «Ver: Todas · Sin revisar · Con avisos». Una factura con «Está bien» sobre su importe actual no vuelve a
+//     pedir que se mire: sus avisos salen en gris en su panel («Visto por … el …») y no cuentan en «Con avisos (N)», que
+//     antes era «Para mirar» y contaba los avisos de todas (revision.ts: sinRevisar, conAvisosSinRevisar, filtrarFacturas).
+//   · R23u (01/12) · Se revisan TODAS las facturas del mes: detrás de las de la serie 1 van las de Contasimple (serie 3) y
+//     las simplificadas (serie S) (`otras`, r23u/otrasSeries.ts), cada una con su vista y su «Está bien». Se corrigen donde
+//     se deciden (Contasimple, en «Clientes y cuotas»; la simplificada, en Pendientes): aquí no llevan «Corregir» ni
+//     «Cambiar el cliente». La simplificada sale sin destinatario y con su nota interna en el panel; la decidió una persona,
+//     así que está «Revisada al decidir». «Todo correcto» y el avance cuentan las de todas las series.
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { euros, mesLargo } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
-import { filtrarBorradores, TITULO_AVISO, type Aviso, type Borrador, type Revision, type TipoAviso } from './borradores'
+import { TITULO_AVISO, type Aviso, type Borrador, type Revision, type TipoAviso } from './borradores'
 import { fraseNoSeFactura, MAX_TEXTO, mesesParaElegir, serviciosParaElegir, sumaTrabajadores, type CorreccionServicio, type NoSeFactura, type TipoCorreccion } from './correcciones'
 import { CONCEPTO_LABORAL, mesDelServicio, mesDelTexto, SERVICIOS_QBO, textoPropuesto } from './lineas'
 import { FacturaQbo } from './FacturaQbo'
-import { datosBorrador, MARCA_BORRADOR } from './pdf'
-import { avance, estadoDe, fraseAvance, type EstadoRevision, type RevisionGuardada } from './revision'
+import { MARCA_BORRADOR } from './pdf'
+import { avance, conAvisosSinRevisar, estadoDe, filtrarFacturas, fraseAvance, siguienteSinRevisar, sinRevisar, type EstadoRevision, type FiltroFacturas, type Revisiones } from './revision'
 import { centDeTexto, MAX_FRASE_SUPLIDO, repartirConSuplidos, type SuplidoDeLinea } from './suplidos'
 import { esReparto, mitad, repartoDeLinea } from '../../../../../supabase/functions/_shared/repartoCobro'
 import type { Cuenta555 } from '@/modules/conta/services/cegidService'
 import { ElegirSuplido } from '../r23m/ElegirSuplido'
+import { datosDeLaVista } from '../r23u/otrasSeries'
 import { cuentaElegida } from '../r23m/cuentas555'
 
 export interface PropsRevisarFacturas {
@@ -57,8 +68,8 @@ export interface PropsRevisarFacturas {
   /** Devuelven la frase de lo que ha pasado (regla 8). */
   alBajarPdf: () => Promise<string>
   alBajarExcel: () => string | Promise<string>
-  /** R22b · Lo revisado de cada factura (por cliente de Cegid). */
-  revisiones: ReadonlyMap<number, RevisionGuardada>
+  /** R22b · Lo revisado de cada factura (R23u: por la clave de la factura, «<serie>|<cliente>»). */
+  revisiones: Revisiones
   /** R22b · «Está bien» / «Hay un error». Devuelve la frase de la base; si falla, lanza. */
   alRevisar: (f: Borrador, estado: EstadoRevision, frase: string | null) => Promise<string>
   /** R22b · «Todo correcto: QBO da el visto bueno». Devuelve la frase de la base; si falla, lanza. */
@@ -87,20 +98,34 @@ export interface PropsRevisarFacturas {
   alRepartir?: (f: Borrador, clave: string, a: number, cent: number) => Promise<string>
   /** R23n · «Lo que se factura en <mes>»: los cuatro apartados y el cuadre, arriba (con su PDF y su Excel para QBO). */
   resumen?: ReactNode
+  /**
+   * R23u · Las facturas de las otras series del mes, detrás de las de la serie 1: Contasimple (serie 3) y las simplificadas
+   * (serie S), con la nota interna de cada simplificada y el desglose («197 de la serie 1 · 11 de Contasimple · 4 simplificadas»).
+   */
+  otras?: { facturas: readonly Borrador[]; notas?: ReadonlyMap<string, string>; desglose?: string } | null
 }
 
 const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES')} ${x === 1 ? uno : varios}`
-const TIPOS: TipoAviso[] = ['correccion_no_cuadra', 'suplido_no_cuadra', 'suplidos', 'sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'iva', 'importe', 'sin_anteriores']
+const TIPOS: TipoAviso[] = ['suplido_no_cuadra', 'suplidos', 'sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'iva', 'importe', 'sin_anteriores']
 const pct = (x: number) => `${x.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`
+/** R23r · «Lo decidió X el 30/11 13:36.»; si X ya lleva «(decisión del …)» (una tanda), sin repetir la fecha. */
+const quienDecidio = (quien: string | null, at: string) => (quien && /\(decisión del /.test(quien) ? `Lo decidió ${quien}.` : `Lo decidió ${quien ?? 'alguien'} el ${cuando(at)}.`)
+const diaCorto = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' }).format(new Date(iso))
 const cuando = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 type FraseVista = { tono: 'bien' | 'mal' | 'trabajando'; texto: string }
 
 export function RevisarFacturas(p: PropsRevisarFacturas) {
   const r = p.revision
+  // R23u · Todas las facturas que se revisan: las de la serie 1 y, detrás, las de las otras series.
+  const otras = p.otras?.facturas
+  const todas = useMemo(() => (otras?.length ? [...r.facturas, ...otras] : r.facturas), [r.facturas, otras])
+  const otrasCent = (otras ?? []).reduce((t, x) => t + x.totalCent, 0)
+  // A01 · La retención del IRPF del mes (persona física): la suma de la de cada factura. Sin retención no sale.
+  const retencionMes = [...r.facturas, ...(otras ?? [])].reduce((t, x) => t + (x.retencion?.cent ?? 0), 0)
   const [busqueda, setBusqueda] = useState('')
-  const [soloMirar, setSoloMirar] = useState(false)
+  const [filtro, setFiltro] = useState<FiltroFacturas>('todas')
   const [verMirar, setVerMirar] = useState(false)
-  const [actual, setActual] = useState<string | null>((p.inicial && r.facturas.some((x) => x.clave === p.inicial) ? p.inicial : null) ?? r.facturas[0]?.clave ?? null)
+  const [actual, setActual] = useState<string | null>((p.inicial && todas.some((x) => x.clave === p.inicial) ? p.inicial : null) ?? todas[0]?.clave ?? null)
   const [frase, setFrase] = useState<FraseVista | null>(null)
   // R22b · Lo que contestó la base al revisar y si está guardando. R22f · «Hay un error» ya no se escribe: se corrige.
   const [verFuera, setVerFuera] = useState(false)
@@ -110,20 +135,28 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const [cambiando, setCambiando] = useState(false)
   const [fraseCambio, setFraseCambio] = useState<FraseVista | null>(null)
   const ocupado = fraseRevision?.tono === 'trabajando' || fraseVisto?.tono === 'trabajando' || fraseCambio?.tono === 'trabajando'
-  const vistas = useMemo(() => filtrarBorradores(r.facturas, busqueda, soloMirar), [r.facturas, busqueda, soloMirar])
+  const vistas = useMemo(() => filtrarFacturas(todas, p.revisiones, filtro, busqueda), [todas, p.revisiones, filtro, busqueda])
   const i = Math.max(0, vistas.findIndex((f) => f.clave === actual))
   const f: Borrador | null = vistas[i] ?? null
-  const av = avance(r.facturas, p.revisiones)
+  const av = avance(todas, p.revisiones)
+  // R23r · Lo pendiente: las que faltan por revisar y, de ellas, las que tienen avisos (las revisadas ya no cuentan).
+  const pendientes = sinRevisar(todas, p.revisiones)
+  const conAvisos = conAvisosSinRevisar(todas, p.revisiones)
+  const avisosPendientes = conAvisos.flatMap((x) => x.avisos)
   const estado = f ? estadoDe(f, p.revisiones) : null
   const ir = (k: number) => {
     const x = vistas[Math.min(vistas.length - 1, Math.max(0, k))]
     if (x && x.clave !== actual) { setActual(x.clave); setFraseRevision(null) }
   }
-  // Después de «Está bien», a la siguiente sin revisar (o, si no queda ninguna detrás, a la siguiente).
-  const irSiguienteSinRevisar = (desde: number) => {
-    const k = vistas.findIndex((x, j) => j > desde && !['bien', 'error'].includes(estadoDe(x, p.revisiones).que))
-    ir(k >= 0 ? k : desde + 1)
+  // Después de «Está bien», a la siguiente que falta por revisar entre las que se ven (detrás y, si no, delante). Si no
+  // queda ninguna: con «Sin revisar» o «Con avisos», la lista se queda vacía y lo dice; con «Todas», a la siguiente.
+  const irSiguienteSinRevisar = (desde: Borrador) => {
+    const k = siguienteSinRevisar(vistas, p.revisiones, desde.clave)
+    if (k) { setActual(k); return }
+    if (filtro === 'todas') { const j = vistas.findIndex((x) => x.clave === desde.clave); ir(j + 1) }
+    else setActual(null)
   }
+  const verFiltro = (x: FiltroFacturas) => { setFiltro(x); setFraseRevision(null); if (x !== 'todas') setActual(null) }
 
   const cambiarCliente = async (a: number) => {
     if (!f || !p.alCambiarCliente || ocupado) return
@@ -131,7 +164,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
     setFraseCambio({ tono: 'trabajando', texto: 'Cambiando el cliente: quitando de Cegid la de antes y mandando la nueva…' })
     try {
       const dicho = await p.alCambiarCliente(de, a)
-      setCambiando(false); setBusqueda(''); setSoloMirar(false); setActual(`${de.serie}|${a}`); setFraseRevision(null)
+      setCambiando(false); setBusqueda(''); setFiltro('todas'); setActual(`${de.serie}|${a}`); setFraseRevision(null)
       setFraseCambio({ tono: 'bien', texto: dicho })
     } catch (e) { setFraseCambio({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
   }
@@ -140,7 +173,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
     setFraseRevision({ tono: 'trabajando', texto: 'Apuntando…' })
     try {
       const dicho = await p.alRevisar(f, que, null)
-      if (que === 'bien') irSiguienteSinRevisar(i)
+      if (que === 'bien') irSiguienteSinRevisar(f)
       setFraseRevision({ tono: 'bien', texto: `${f.cliente.nombre}: ${dicho.replace(/^Apuntado: /, '')}` })
     } catch (e) { setFraseRevision({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
   }
@@ -167,10 +200,11 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const cuadra = r.totalCent === p.paso4.totalCent && r.numero === p.paso4.facturas
   // «Todo correcto» solo con todas revisadas y bien, y lo revisado igual a lo del paso 4 (sin ninguna que no cuadre).
   const puedeVisto = av.todasBien && cuadra && !r.noCuadran.length
-  const porTipo = (t: TipoAviso) => r.avisos.filter((a) => a.tipo === t)
-  const facturasConAviso = r.facturas.filter((x) => x.avisos.length).length
-  const nombreDe = (clave: string) => r.facturas.find((x) => x.clave === clave)?.cliente
-  const abrir = (a: Pick<Aviso, 'factura'>) => { setSoloMirar(false); setBusqueda(''); setActual(a.factura); setVerMirar(false); setVerFuera(false); setFraseRevision(null) }
+  const porTipo = (t: TipoAviso) => avisosPendientes.filter((a) => a.tipo === t)
+  const nombreDe = (clave: string) => todas.find((x) => x.clave === clave)?.cliente
+  // R23u · La serie 1 se corrige aquí; Contasimple y las simplificadas, donde se deciden.
+  const deLaSerie1 = f?.serie === '1'
+  const abrir = (a: Pick<Aviso, 'factura'>) => { setFiltro('todas'); setBusqueda(''); setActual(a.factura); setVerMirar(false); setVerFuera(false); setFraseRevision(null) }
   const bajar = async (que: 'pdf' | 'excel') => {
     setFrase({ tono: 'trabajando', texto: que === 'pdf' ? `Preparando el PDF de las ${r.facturas.length} facturas…` : 'Preparando el Excel…' })
     try { setFrase({ tono: 'bien', texto: que === 'pdf' ? await p.alBajarPdf() : await p.alBajarExcel() }) }
@@ -194,19 +228,23 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
         )}
       </div>
       {p.resumen}
-      <p className="r21-intro">Así quedarán las facturas cuando Sumied las emita. Si una línea está mal, pulsa «Corregir» a su lado: la factura cambia al momento. Lo que hay que mirar va en ámbar, en el panel de al lado: no sale en la factura del cliente.</p>
+      <p className="r21-intro">Así quedarán las facturas cuando Sumied las emita. Si una línea está mal, pulsa «Corregir» a su lado: la factura cambia al momento. Los avisos para QBO van en ámbar, en el panel de al lado: no salen en la factura del cliente. Cuando una factura está bien, sus avisos quedan vistos.</p>
 
       <div className="r22-barra" data-prueba="barra">
         <div className="r22-cifras">
-          <div><span>Total</span><strong data-prueba="total">{euros(p.paso4.totalCent)}</strong></div>
-          <div><span>Facturas</span><strong data-prueba="numero">{p.paso4.facturas.toLocaleString('es-ES')}</strong></div>
+          <div><span>Total</span><strong data-prueba="total">{euros(p.paso4.totalCent + otrasCent)}</strong></div>
+          {retencionMes > 0 && <div data-prueba="retencion-mes"><span>Retención IRPF 15 %</span><strong>−{euros(retencionMes)}</strong></div>}
+          <div><span>Facturas</span><strong data-prueba="numero">{(p.paso4.facturas + (otras?.length ?? 0)).toLocaleString('es-ES')}</strong>
+            {p.otras?.desglose && otras?.length ? <span className="r23u-desglose" data-prueba="desglose">{p.otras.desglose}</span> : null}</div>
           {r.fuera.length > 0 && (
             <button type="button" className="r22-fuera-boton" data-prueba="no-se-factura" aria-expanded={verFuera} onClick={() => setVerFuera((x) => !x)}>
-              <span>No se factura</span><strong>{euros(r.fueraCent)}</strong><span>{n(r.fuera.length, 'línea', 'líneas')} · se factura {euros(p.paso4.totalCent - r.fueraCent)}</span>
+              <span>No se factura</span><strong>{euros(r.fueraCent)}</strong><span>{n(r.fuera.length, 'línea', 'líneas')} · se factura {euros(p.paso4.totalCent + otrasCent - r.fueraCent)}</span>
             </button>
           )}
-          <button type="button" className="r22-mirar" data-prueba="para-mirar" aria-expanded={verMirar} data-hay={r.avisos.length ? 'si' : undefined} onClick={() => setVerMirar((x) => !x)}>
-            Para mirar ({r.avisos.length})</button>
+          {conAvisos.length > 0 && (
+            <button type="button" className="r22-mirar" data-prueba="con-avisos" aria-expanded={verMirar} data-hay="si" title="Avisos para QBO; no salen en la factura del cliente"
+              onClick={() => setVerMirar((x) => !x)}>Con avisos ({conAvisos.length.toLocaleString('es-ES')})</button>
+          )}
         </div>
         <div className="r22-descargas">
           <button type="button" className="r21-boton" data-prueba="bajar-pdf" disabled={frase?.tono === 'trabajando' || !r.facturas.length} onClick={() => void bajar('pdf')}>Descargar para QBO (PDF)</button>
@@ -215,6 +253,9 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
         <div className="r22-avance" data-prueba="avance" data-estado={av.todasBien ? 'bien' : av.conError ? 'error' : undefined}>
           <div className="r22-avance-fila">
             <strong data-prueba="avance-texto">{fraseAvance(av)}</strong>
+            <button type="button" className="r22-sin-revisar" data-prueba="sin-revisar" data-quedan={pendientes.length ? 'si' : 'no'} aria-pressed={filtro === 'sin_revisar'}
+              onClick={() => verFiltro(filtro === 'sin_revisar' ? 'todas' : 'sin_revisar')}>
+              {pendientes.length ? `Sin revisar (${pendientes.length.toLocaleString('es-ES')})` : 'No queda ninguna sin revisar'}</button>
             <div className="r22-avance-barra" role="progressbar" aria-label="Facturas revisadas" aria-valuemin={0} aria-valuemax={av.total} aria-valuenow={av.revisadas}>
               <span style={{ width: `${av.total ? (100 * av.revisadas) / av.total : 0}%` }} />
             </div>
@@ -250,23 +291,19 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
         </div>
       )}
 
-      {verMirar && (
+      {verMirar && conAvisos.length > 0 && (
         <div className="r22-lista" data-prueba="lista-mirar">
-          {r.avisos.length === 0 ? <p className="r21-nota">No hay nada que mirar: las {r.facturas.length} facturas son como las de los meses anteriores.</p> : (
-            <>
-              <p className="r22-lista-nota">{n(r.avisos.length, 'aviso', 'avisos')} en {n(facturasConAviso, 'factura', 'facturas')}. Pulsa uno para ir a su factura.</p>
-              {TIPOS.filter((t) => porTipo(t).length).map((t) => (
-                <details key={t} className="r22-grupo" data-tipo={t} open>
-                  <summary><span>{TITULO_AVISO[t]}</span><span className="r22-cuenta">{porTipo(t).length}</span></summary>
-                  <ul>{porTipo(t).map((a, k) => {
-                    const c = nombreDe(a.factura)
-                    return <li key={`${a.factura}-${k}`}><button type="button" className="r22-aviso" data-prueba="aviso" data-tipo={t} onClick={() => abrir(a)}>
-                      <strong>{c?.nombre} ({c?.codigo})</strong> {a.texto}</button></li>
-                  })}</ul>
-                </details>
-              ))}
-            </>
-          )}
+          <p className="r22-lista-nota">{n(avisosPendientes.length, 'aviso', 'avisos')} en {n(conAvisos.length, 'factura sin revisar', 'facturas sin revisar')}. Pulsa uno para ir a su factura. Los de las facturas que ya están bien no salen aquí.</p>
+          {TIPOS.filter((t) => porTipo(t).length).map((t) => (
+            <details key={t} className="r22-grupo" data-tipo={t} open>
+              <summary><span>{TITULO_AVISO[t]}</span><span className="r22-cuenta">{porTipo(t).length}</span></summary>
+              <ul>{porTipo(t).map((a, k) => {
+                const c = nombreDe(a.factura)
+                return <li key={`${a.factura}-${k}`}><button type="button" className="r22-aviso" data-prueba="aviso" data-tipo={t} onClick={() => abrir(a)}>
+                  <strong>{c?.nombre} ({c?.codigo})</strong> {a.texto}</button></li>
+              })}</ul>
+            </details>
+          ))}
         </div>
       )}
 
@@ -275,33 +312,47 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
         <span className="r22-cual" data-prueba="cual">{f ? `Factura ${i + 1} de ${vistas.length}` : 'Ninguna factura'}</span>
         <button type="button" className="r21-accion" data-prueba="siguiente" disabled={i >= vistas.length - 1 || !f} onClick={() => ir(i + 1)} aria-label="Factura siguiente">Siguiente →</button>
         <input className="r22-buscar" type="search" aria-label="Buscar cliente" placeholder="Buscar cliente: nombre, código o NIF" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
-        <label className="r22-solo"><input type="checkbox" checked={soloMirar} onChange={(e) => setSoloMirar(e.target.checked)} /> Solo lo que hay que mirar</label>
+        <div className="r22-filtro" role="group" aria-label="Qué facturas ver" data-prueba="filtro">
+          <span>Ver:</span>
+          <button type="button" aria-pressed={filtro === 'todas'} data-prueba="filtro-todas" onClick={() => verFiltro('todas')}>Todas ({todas.length.toLocaleString('es-ES')})</button>
+          <button type="button" aria-pressed={filtro === 'sin_revisar'} data-prueba="filtro-sin-revisar" onClick={() => verFiltro('sin_revisar')}>Sin revisar ({pendientes.length.toLocaleString('es-ES')})</button>
+          <button type="button" aria-pressed={filtro === 'con_avisos'} data-prueba="filtro-con-avisos" title="Avisos para QBO; no salen en la factura del cliente" onClick={() => verFiltro('con_avisos')}>Con avisos ({conAvisos.length.toLocaleString('es-ES')})</button>
+        </div>
       </div>
       <p className="r22-teclas">Con el teclado: ← y → para cambiar de factura y <kbd>B</kbd> si está bien.</p>
 
       {f ? (
         <div className="r22-trabajo">
           {f.lineas.length > 0
-            ? <FacturaQbo d={datosBorrador(f, p.emisor, { direccion: p.direcciones?.get(f.cliente.codigo) ?? [] })} etiqueta={`Factura borrador de ${f.cliente.nombre}`} />
+            ? <FacturaQbo d={datosDeLaVista(f, p.emisor, p.direcciones?.get(f.cliente.codigo) ?? [])} etiqueta={f.serie === 'S' ? 'Factura simplificada borrador, sin destinatario' : `Factura borrador de ${f.cliente.nombre}`} />
             : <div className="r22-no-se-emite" data-prueba="no-se-emite"><strong>Esta factura no se emite.</strong> Ninguna de sus líneas se factura: lo dice cada una en el panel de al lado. Para que vuelva, pulsa «Deshacer» en la línea.</div>}
           <aside className="r22-panel" data-prueba="panel-revisor" aria-label="Para el revisor">
           {estado && (
             <div className="r22-revisar" data-prueba="revisar-factura" data-estado={estado.que}>
               <div className="r22-revisar-estado" data-prueba="estado-factura">
                 {estado.que === 'sin_revisar' && <span>Sin revisar.</span>}
-                {estado.que === 'bien' && <span><strong>Está bien.</strong> Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}.</span>}
+                {estado.que === 'bien' && !estado.porDecision && <span><strong>Está bien.</strong> Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}.</span>}
+                {estado.que === 'bien' && estado.porDecision && <span data-prueba="revisada-al-decidir"><strong>Revisada al decidir:</strong> {estado.porDecision.replace(/^Revisada al decidir:\s*/, '')}. {quienDecidio(estado.quien, estado.at)}</span>}
                 {estado.que === 'error' && <span><strong>Hay un error:</strong> «{estado.frase}». Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}. Está en Pendientes.</span>}
                 {estado.que === 'cambiada' && (estado.porSuplido
                   ? <span><strong>Ha cambiado:</strong> después de revisarla se marcó o se quitó un suplido. Vuelve a mirarla.</span>
                   : estado.porCorreccion ? <span><strong>Ha cambiado:</strong> después de revisarla se corrigió una línea. Vuelve a mirarla.</span>
                   : <span><strong>Ha cambiado:</strong> se revisó con {euros(estado.antesCent)} y ahora es {euros(f.totalCent)}. Vuelve a mirarla.</span>)}
               </div>
-              <div className="r22-revisar-botones">
-                <button type="button" className="r21-boton" data-tipo="bien" data-prueba="esta-bien" disabled={ocupado} onClick={() => void revisar('bien')}>Está bien <kbd>B</kbd></button>
-                <span className="r22-o-corrige">o corrige la línea que esté mal</span>
-              </div>
+              {f.serie !== '1' && <p className="r23u-serie" data-prueba="serie-factura">{f.serie === 'S'
+                ? 'Factura simplificada (serie S), sin destinatario. Se decide en Pendientes, con «Factura simplificada»; se emite aparte, en el paso 4.'
+                : 'Factura de Contasimple (serie 3). Se emite con las demás en el paso 4. Si es de otro cliente, se cambia en «Clientes y cuotas».'}</p>}
+              {f.serie === 'S' && p.otras?.notas?.get(f.clave) && (
+                <p className="r23u-nota" data-prueba="nota-simplificada"><strong>Nota interna de QBO</strong> (no sale en la factura): {p.otras.notas.get(f.clave)}</p>
+              )}
+              {!(f.serie === 'S' && estado.que === 'bien') && (
+                <div className="r22-revisar-botones">
+                  <button type="button" className="r21-boton" data-tipo="bien" data-prueba="esta-bien" disabled={ocupado} onClick={() => void revisar('bien')}>Está bien <kbd>B</kbd></button>
+                  {deLaSerie1 && <span className="r22-o-corrige">o corrige la línea que esté mal</span>}
+                </div>
+              )}
               {fraseRevision && <p className="r21-frase" role="status" data-prueba="frase-revision" data-tono={fraseRevision.tono === 'trabajando' ? undefined : fraseRevision.tono}>{fraseRevision.texto}</p>}
-              {p.alCambiarCliente && (
+              {p.alCambiarCliente && deLaSerie1 && (
                 <div className="r22-cambiar-cliente">
                   <button type="button" className="r21-accion" data-prueba="cambiar-cliente" disabled={ocupado} onClick={() => { setCambiando(true); setFraseCambio(null) }}>Cambiar el cliente</button>
                   <span className="r22-o-corrige">si esta factura es de otro cliente</span>
@@ -314,11 +365,19 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
             <CajaCambiarCliente f={f} clientes={p.clientes ?? []} ocupado={ocupado} frase={fraseCambio}
               cerrar={() => { if (!ocupado) { setCambiando(false); setFraseCambio(null) } }} cambiar={(a) => void cambiarCliente(a)} />
           )}
-            <Revisor key={f.clave} f={f} mes={p.mes} cuentas555={p.cuentas555} trabajadores={p.trabajadores?.get(f.cliente.codigo) ?? []} alSuplido={p.alSuplido} alQuitarSuplido={p.alQuitarSuplido} alCorregir={p.alCorregir} alDeshacer={p.alDeshacer}
-              clientes={p.clientes ?? []} alRepartir={p.alRepartir} />
+            <Revisor key={f.clave} f={f} mes={p.mes} cuentas555={p.cuentas555} trabajadores={p.trabajadores?.get(f.cliente.codigo) ?? []}
+              alSuplido={deLaSerie1 ? p.alSuplido : undefined} alQuitarSuplido={deLaSerie1 ? p.alQuitarSuplido : undefined}
+              alCorregir={deLaSerie1 ? p.alCorregir : undefined} alDeshacer={deLaSerie1 ? p.alDeshacer : undefined}
+              clientes={p.clientes ?? []} alRepartir={deLaSerie1 ? p.alRepartir : undefined} visto={estado?.que === 'bien' ? { quien: estado.quien, at: estado.at } : null} />
           </aside>
         </div>
-      ) : <p className="r21-frase" data-prueba="sin-resultados">{busqueda ? `Ningún cliente con «${busqueda}»${soloMirar ? ' entre lo que hay que mirar' : ''}.` : 'No hay nada que mirar.'}</p>}
+      ) : <div className="r22-vacia" data-prueba="sin-resultados">
+          <p className="r21-frase" data-tono={!busqueda && filtro !== 'todas' ? 'bien' : undefined}>{busqueda
+            ? `Ningún cliente con «${busqueda}»${filtro === 'sin_revisar' ? ' entre las que faltan por revisar' : filtro === 'con_avisos' ? ' entre las que tienen avisos' : ''}.`
+            : filtro === 'sin_revisar' ? 'No queda ninguna sin revisar.' : filtro === 'con_avisos' ? 'No queda ninguna con avisos sin revisar.' : 'No hay facturas.'}</p>
+          {fraseRevision && fraseRevision.tono !== 'trabajando' && <p className="r21-frase" role="status" data-prueba="frase-revision" data-tono={fraseRevision.tono}>{fraseRevision.texto}</p>}
+          {filtro !== 'todas' && <button type="button" className="r21-accion" data-prueba="ver-todas" onClick={() => verFiltro('todas')}>Ver todas las facturas</button>}
+        </div>}
     </div>
   )
 }
@@ -338,12 +397,14 @@ type Abierta = { clave: string; que: 'menu' | 'servicio' | 'texto' | 'suplido' |
  * («El servicio o el mes», «Es suplido (sin IVA)», «No se factura»); lo corregido, con «Deshacer». Las que no se facturan,
  * al final, con su motivo.
  */
-function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir, alDeshacer, clientes, alRepartir, cuentas555 }: {
+function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir, alDeshacer, clientes, alRepartir, cuentas555, visto }: {
   f: Borrador; mes: string; trabajadores: readonly string[]
   alSuplido?: PropsRevisarFacturas['alSuplido']; alQuitarSuplido?: PropsRevisarFacturas['alQuitarSuplido']
   alCorregir?: PropsRevisarFacturas['alCorregir']; alDeshacer?: PropsRevisarFacturas['alDeshacer']
   clientes: readonly { codigo: number; nombre: string | null }[]; alRepartir?: PropsRevisarFacturas['alRepartir']
   cuentas555?: PropsRevisarFacturas['cuentas555']
+  /** R23r · La factura está bien con su importe actual: sus avisos ya están vistos (en gris, sin contar). */
+  visto?: { quien: string | null; at: string } | null
 }) {
   const [abierta, setAbierta] = useState<Abierta>(null)
   // Lo que contestó la base, en la línea que lo pidió.
@@ -382,8 +443,9 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
   return (
     <>
       {f.avisos.length > 0 && (
-        <div className="r22-panel-caja r22-avisos" data-prueba="avisos-factura">
-          <h2>Para mirar en esta factura</h2>
+        <div className="r22-panel-caja r22-avisos" data-prueba="avisos-factura" data-visto={visto ? 'si' : undefined}>
+          <h2>{visto ? 'Avisos ya vistos' : 'Avisos para QBO en esta factura'}</h2>
+          {visto && <p className="r22-panel-nota" data-prueba="avisos-vistos">Visto por {visto.quien && /\(decisión del /.test(visto.quien) ? visto.quien : `${visto.quien ?? 'alguien'} el ${diaCorto(visto.at)}`}. No hace falta volver a mirarlos.</p>}
           <ul>{f.avisos.map((a, k) => <li key={k}><span className="r22-chip">{TITULO_AVISO[a.tipo]}</span> {a.texto}</li>)}</ul>
           {f.avisos.some((a) => a.tipo === 'importe') && <p className="r22-panel-nota" data-prueba="antes">Antes: {f.anteriores.map((a) => `${mesLargo(a.mes).split(' de ')[0].toLowerCase()} ${euros(a.totalCent)}`).join(' · ')}</p>}
         </div>
@@ -396,11 +458,11 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
             const avisos = deLinea(i)
             const menu = abierta?.clave === l.gcCobroId && abierta.que === 'menu'
             return (
-              <li key={l.gcCobroId} data-prueba="origen-linea" data-marca={avisos.length ? 'si' : undefined}>
+              <li key={l.gcCobroId} data-prueba="origen-linea" data-marca={avisos.length && !visto ? 'si' : undefined}>
                 <div className="r22-linea-cabeza">
                   <div className="r22-linea-que">
                     <div className="r22-origen-nombre">{comoSale.get(l.gcCobroId) ?? l.texto}</div>
-                    {avisos.length > 0 && <div className="r22-origen-aviso" data-prueba="aviso-linea">{TITULO_AVISO[avisos[0].tipo]} · {COBRO(l.origen)} de {euros(l.totalCent)}</div>}
+                    {avisos.length > 0 && <div className="r22-origen-aviso" data-prueba="aviso-linea" data-visto={visto ? 'si' : undefined}>{TITULO_AVISO[avisos[0].tipo]} · {COBRO(l.origen)} de {euros(l.totalCent)}</div>}
                     <div className="r22-origen-dato">{ORIGEN(l.origen)}: «<span className="r22-origen-texto" data-prueba="texto">{l.texto}</span>»</div>
                     <div className="r22-origen-dato r22-origen-cegid" data-prueba="concepto">Concepto de Cegid {l.concepto.codigo}{l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''} · serie {f.serie}{l.ivaPct !== 21 ? ` · IVA ${pct(l.ivaPct)}` : ''}</div>
                   </div>
@@ -437,7 +499,7 @@ function Revisor({ f, mes, trabajadores, alSuplido, alQuitarSuplido, alCorregir,
                 )}
                 {l.correccion?.texto && (
                   <div className="r22-corregido" data-prueba="texto-de-la-linea">
-                    <span><strong>Texto en la factura:</strong> «{l.correccion.texto}»</span>
+                    <span><strong>{l.correccion.enLugarDelNombre ? 'La línea dice:' : 'Texto en la factura:'}</strong> «{l.correccion.texto}»</span>
                     <span className="r22-suplido-botones">
                       <button type="button" className="r21-accion" data-prueba="cambiar-texto" disabled={ocupado} onClick={() => setAbierta({ clave: l.gcCobroId, que: 'texto' })}>Cambiar</button>
                     </span>
@@ -982,6 +1044,8 @@ function CajaTexto({ f, l, servicio, ocupado, frase, cerrar, guardar }: {
   f: Borrador; l: Linea; servicio: string; ocupado: boolean; frase: string | null; cerrar: () => void; guardar: (d: CorreccionServicio | null) => Promise<void>
 }) {
   const [texto, setTexto] = useState(() => l.correccion?.texto ?? textoPropuesto(l.texto, servicio))
+  // A05 · «En lugar del nombre»: la línea dice el texto y no el nombre del servicio.
+  const [enLugar, setEnLugar] = useState(() => !!l.correccion?.enLugarDelNombre)
   const [falta, setFalta] = useState<string | null>(null)
   const caja = useRef<HTMLInputElement | null>(null)
   // El texto propuesto, escrito y seleccionado: se cambia con solo escribir.
@@ -994,7 +1058,7 @@ function CajaTexto({ f, l, servicio, ocupado, frase, cerrar, guardar }: {
     if (ocupado) return
     const t = texto.replace(/\s+/g, ' ').trim()
     if (t.length > MAX_TEXTO) { setFalta(`Como mucho ${MAX_TEXTO} letras: sobran ${t.length - MAX_TEXTO}.`); return }
-    if (t && t === (l.correccion?.texto ?? '')) { cerrar(); return }
+    if (t && t === (l.correccion?.texto ?? '') && enLugar === !!l.correccion?.enLugarDelNombre) { cerrar(); return }
     if (!t) {
       // Vacío: se quita el texto. Si no había nada más corregido, la corrección se deshace entera.
       if (!l.correccion?.texto) { setFalta('Escribe el texto que sale en la factura, o pulsa «Cancelar».'); return }
@@ -1003,7 +1067,7 @@ function CajaTexto({ f, l, servicio, ocupado, frase, cerrar, guardar }: {
       return
     }
     setFalta(null)
-    void guardar({ ...resto, texto: t })
+    void guardar({ ...resto, texto: t, ...(enLugar ? { enLugarDelNombre: true } : {}) })
   }
   const aviso = falta ?? frase
   return createPortal(
@@ -1028,8 +1092,14 @@ function CajaTexto({ f, l, servicio, ocupado, frase, cerrar, guardar }: {
             <input ref={caja} type="text" data-prueba="texto-linea" maxLength={MAX_TEXTO} value={texto} placeholder="Empresa de Ejemplo, S.L."
               onChange={(e) => { setTexto(e.target.value); setFalta(null) }} />
           </label>
+          <label className="r22-suplido-marca" data-prueba="en-lugar-del-nombre">
+            <input type="checkbox" checked={enLugar} onChange={(e) => { setEnLugar(e.target.checked); setFalta(null) }} />
+            En lugar del nombre del servicio
+          </label>
           <p className="r22-suplido-ayuda" data-prueba="texto-como-sale">
-            Sale en la factura del cliente, junto al servicio: «{servicio}{texto.trim() ? ` · … · ${texto.replace(/\s+/g, ' ').trim()}` : ''}». Solo en esta factura. {texto.length} de {MAX_TEXTO} letras.
+            {enLugar
+              ? <>La línea de la factura dice: «{texto.replace(/\s+/g, ' ').trim() || '…'}». Solo en esta factura. {texto.length} de {MAX_TEXTO} letras.</>
+              : <>Sale en la factura del cliente, junto al servicio: «{servicio}{texto.trim() ? ` · … · ${texto.replace(/\s+/g, ' ').trim()}` : ''}». Solo en esta factura. {texto.length} de {MAX_TEXTO} letras.</>}
           </p>
           {aviso && <p className="r21-frase" data-tono="mal" data-prueba="falta-texto">{aviso}</p>}
         </div>

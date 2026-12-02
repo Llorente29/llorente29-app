@@ -1,0 +1,80 @@
+/* src/modules/conta/estilo/enviarFacturas.css
+ *
+ * R23i · «Enviar las facturas», en la misma línea limpia que «Facturar el mes» (R21) y «Emitir las facturas» (R23): una
+ * columna de 980 px, una tarjeta con las cuatro cifras y el botón grande, la confirmación en su caja y la lista de las
+ * emitidas. Con los colores de Sumied (--s-*): lo que falta en naranja, lo que salió en verde, lo que falló en rojo.
+ */
+.r23i { max-width: 980px; margin: 0 auto; padding: 24px 20px 64px; box-sizing: border-box; color: var(--s-tinta); }
+.r23i-titulo { margin: 12px 0 4px; font-size: 30px; line-height: 1.2; font-weight: 700; }
+.r23i-sub { margin: 0; font-size: 16px; color: var(--s-apoyo); }
+.r23i-tarjeta { margin-top: 18px; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 20px; }
+.r23i-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.r23i-cifras > div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--s-apoyo); }
+.r23i-cifras > div[data-tono='duda'] { color: var(--s-duda); }
+.r23i-cifras > div[data-tono='mal'] { color: var(--s-falta); }
+.r23i-cifra { font-size: 28px; font-weight: 700; color: var(--s-tinta); }
+.r23i-cifras > div[data-tono='duda'] .r23i-cifra { color: var(--s-duda); }
+.r23i-cifras > div[data-tono='mal'] .r23i-cifra { color: var(--s-falta); }
+.r23i-desde { margin: 16px 0 14px; font-size: 15px; }
+.r23i-boton { font: inherit; font-size: 17px; font-weight: 600; padding: 12px 22px; min-height: 48px; border: 0; border-radius: 10px; background: var(--s-accion);
+  color: var(--s-sobre-accion); cursor: pointer; }
+.r23i-boton:disabled, .r23i-sec:disabled, .r23i-enlace:disabled { cursor: not-allowed; opacity: 0.55; }
+.r23i-sec { font: inherit; font-size: 15px; padding: 8px 14px; min-height: 40px; border: 1px solid var(--s-borde-control); border-radius: 10px; background: var(--s-superficie);
+  color: var(--s-tinta); cursor: pointer; }
+.r23i-enlace { font: inherit; font-size: 14px; border: 0; background: none; color: var(--s-accion); cursor: pointer; padding: 4px 6px; text-decoration: underline; }
+.r23i-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.r23i-confirmar { margin-top: 4px; padding: 16px; border: 1px solid var(--s-accion); background: var(--s-accion-suave); border-radius: 10px; font-size: 16px; }
+.r23i-confirmar p { margin: 0; font-weight: 600; }
+.r23i-frase { margin: 12px 0 0; font-size: 15px; }
+.r23i-aviso { margin: 14px 0 0; padding: 10px 14px; border-radius: 8px; font-size: 15px; line-height: 1.5; }
+.r23i-aviso[data-tono='bien'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.r23i-aviso[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); border: 1px solid var(--s-duda); }
+.r23i-aviso[data-tono='mal'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.r23i-fallos { padding-left: 32px; }
+.r23i-tabla { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 15px; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; }
+.r23i-tabla th { text-align: left; font-size: 13px; font-weight: 600; color: var(--s-apoyo); padding: 10px 12px; border-bottom: 1px solid var(--s-borde-decorativo); }
+.r23i-tabla td { padding: 10px 12px; border-bottom: 1px solid var(--s-linea); vertical-align: top; }
+.r23i-tabla td[data-tono='bien'] { color: var(--s-ok); }
+.r23i-tabla td[data-tono='mal'] { color: var(--s-falta); }
+.r23i-acciones { white-space: nowrap; text-align: right; }
+.r23i-suave { color: var(--s-apoyo); font-size: 13px; }
+.r23i-falta { color: var(--s-duda); font-weight: 600; }
+.r23i-previa { margin-top: 20px; padding: 20px; background: var(--s-superficie); border: 1px solid var(--s-accion); border-radius: 12px; }
+.r23i-previa-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.r23i-previa-cabeza h2 { margin: 0; font-size: 19px; }
+.r23i-sobre { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 14px 0; font-size: 15px; }
+.r23i-sobre dt { color: var(--s-apoyo); }
+.r23i-sobre dd { margin: 0; overflow-wrap: anywhere; }
+.r23i-cuerpo { white-space: pre-wrap; font: inherit; font-size: 15px; line-height: 1.55; margin: 0; padding: 14px 16px; background: var(--s-neutro-fondo); border-radius: 8px; }
+.r23i-pdf { width: 100%; height: 560px; margin-top: 14px; border: 1px solid var(--s-borde-decorativo); border-radius: 8px; }
+@media (max-width: 760px) {
+  .r23i-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .r23i-tabla thead { display: none; }
+  .r23i-tabla tr { display: block; padding: 10px 12px; border-bottom: 1px solid var(--s-linea); }
+  .r23i-tabla td { display: block; padding: 2px 0; border: 0; }
+  .r23i-acciones { text-align: left; }
+  .r23i-boton { width: 100%; }
+}
+
+/* R23s · «Sale desde facturas@… (Gmail de …)», arriba, y la tarjeta del Gmail de la empresa en Ajustes: tres estados
+ * (sin conectar, conectado, hay que volver a conectar), cada uno con su frase y su botón. */
+.r23i-sale { margin: 10px 0 0; font-size: 16px; }
+.r23s-gmail { border: 1px solid var(--s-borde-decorativo); border-radius: 12px; padding: 18px 20px; background: var(--s-superficie); }
+.r23s-gmail[data-estado='reconectar'] { border-color: var(--s-duda); background: var(--s-duda-fondo); }
+.r23s-gmail[data-estado='conectada'] { border-color: var(--s-ok); }
+.r23s-cabeza { display: flex; align-items: center; gap: 12px; }
+.r23s-logo { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--s-neutro-fondo); }
+.r23s-titulo { margin: 0; font-size: 17px; font-weight: 600; }
+.r23s-linea { margin: 2px 0 0; font-size: 15px; color: var(--s-apoyo); overflow-wrap: anywhere; }
+.r23s-linea strong { color: var(--s-tinta); }
+.r23s-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.r23s-estado[data-tono='bien'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.r23s-estado[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.r23s-estado[data-tono='neutro'] { background: var(--s-neutro-fondo); color: var(--s-apoyo); }
+.r23s-cuerpo { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
+.r23s-cuerpo p { margin: 0; line-height: 1.5; }
+.r23s-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.r23s-fila input { flex: 1 1 280px; max-width: 420px; }
+.r23s-nota { font-size: 13px; color: var(--s-apoyo); }
+.r23s-prueba { padding: 12px 14px; border-radius: 10px; background: var(--s-accion-suave); border: 1px solid var(--s-accion); }
+.r23s-otra { margin-top: 12px; font-size: 14px; color: var(--s-apoyo); }

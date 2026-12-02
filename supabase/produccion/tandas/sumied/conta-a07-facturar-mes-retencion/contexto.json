@@ -1,0 +1,24 @@
+{
+ "_que": "A07 · Los enlaces atados a mano de la autónoma · contexto medido en producción en SOLO LECTURA el 02/12 (~10:00 Madrid): 20 clientes de GoCardless atados a mano en conta_gc_enlace (la 2250 del #917); en 13, conta_gc_cliente.party_id es otra ficha o NULL (11 a NULL), todos con su fila en conta_gc_cliente; 1 ficha con uno de ellos casado por correo en conta_cobro_cliente. De los 87 cobros de noviembre por mandato, 66 con código de cliente y 21 sin él; con la 1010, 87 y 0 (35 cambian: 14 del 18 al 739 y 21 de sin código a su código). QBO: 53 atados a mano, 0 distintos; la 1010 no lo toca. 1015 añade una tabla y una función. 1010 cambia filas que existen, con su respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-02T09:00Z",
+ "tanda": {
+  "supabase/migrations/20261202T1010_a07_enlaces_a_mano_datos.sql": "73727d0d8bae65d24e47a02fd376246b",
+  "supabase/migrations/20261202T1015_a07_retencion_aceptada.sql": "3db902289db55c2469629ee9a132668a"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_gc_cliente",
+   "public.conta_cobro_cliente",
+   "public.conta_gc_enlace"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

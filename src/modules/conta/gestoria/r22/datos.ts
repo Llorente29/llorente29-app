@@ -25,14 +25,19 @@ const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100)
 // eslint-disable-next-line no-restricted-syntax -- x es un entero (céntimos): a euros con dos decimales
 const aEuros = (x: number) => (x / 100).toFixed(2)
 
-/** Lo revisado vivo (no sustituido) de un mes y una serie, por cliente de Cegid. */
-export async function leerRevisiones(empresa: string, mes: string, serie = '1'): Promise<Map<number, RevisionGuardada>> {
-  const r = await tabla('conta_factura_revision').select('cliente, serie, total, estado, frase, quien, at')
-    .eq('company_id', empresa).eq('mes', `${mes}-01`).eq('serie', serie).is('sustituido_at', null).limit(5000)
+/**
+ * Lo revisado vivo (no sustituido) de un mes, por la clave de su factura («<serie>|<cliente de Cegid>»). R23u · De todas las
+ * series (la 1 y Contasimple, la 3): un cliente puede tener las dos (la 54 de QBO).
+ */
+export async function leerRevisiones(empresa: string, mes: string): Promise<Map<string, RevisionGuardada>> {
+  const r = await tabla('conta_factura_revision').select('cliente, serie, total, estado, frase, quien, at, por_decision, decision_at')
+    .eq('company_id', empresa).eq('mes', `${mes}-01`).is('sustituido_at', null).limit(5000)
   if (r.error) throw new Error(mensaje('No se ha podido leer lo revisado', r.error))
-  return new Map(((r.data ?? []) as Fila[]).map((x) => [Number(x.cliente), {
+  return new Map(((r.data ?? []) as Fila[]).map((x) => [`${String(x.serie)}|${Number(x.cliente)}`, {
     cliente: Number(x.cliente), serie: String(x.serie), totalCent: cent(x.total), estado: String(x.estado) as EstadoRevision,
     frase: x.frase == null ? null : String(x.frase), quien: x.quien == null ? null : String(x.quien), at: String(x.at),
+    // R23r · La revisión que escribió una decisión (2340): «Revisada al decidir: …» y cuándo se decidió.
+    porDecision: x.por_decision == null ? null : String(x.por_decision), decisionAt: x.decision_at == null ? null : String(x.decision_at),
   }]))
 }
 
@@ -106,6 +111,8 @@ export async function leerCorrecciones(empresa: string, mes: string, serie = '1'
     if (Array.isArray(d.trabajadores)) datos.trabajadores = (d.trabajadores as Fila[]).map((t) => ({ nombre: String(t.nombre ?? ''), cent: cent(t.importe) }))
     // R22g · «Añadir un texto»: lo que sale en la factura detrás del mes.
     if (typeof d.texto === 'string' && d.texto.trim()) datos.texto = d.texto
+    // A05 · «En lugar del nombre»: la línea dice el texto, no el nombre del servicio.
+    if (datos.texto && d.en_lugar_del_nombre === true) datos.enLugarDelNombre = true
     return { ...comun, tipo: 'servicio' as const, datos }
   })
 }
@@ -126,7 +133,8 @@ export async function guardarCorreccion(empresa: string, mes: string, serie: str
   const datos = c.tipo === 'servicio'
     ? { ...(c.datos.concepto ? { concepto: c.datos.concepto } : {}), ...(c.datos.mes ? { mes: c.datos.mes } : {}),
         ...(c.datos.trabajadores?.length ? { trabajadores: c.datos.trabajadores.map((t) => ({ nombre: t.nombre, importe: aEuros(t.cent) })) } : {}),
-        ...(c.datos.texto?.trim() ? { texto: c.datos.texto.trim() } : {}) }
+        ...(c.datos.texto?.trim() ? { texto: c.datos.texto.trim() } : {}),
+        ...(c.datos.texto?.trim() && c.datos.enLugarDelNombre ? { en_lugar_del_nombre: true } : {}) }
     : c.datos
   const r = await rpc<Fila>('conta_factura_correccion_guardar', { p_company: empresa, p_mes: `${mes}-01`, p_serie: serie, p_cliente: cliente, p_clave: clave, p_tipo: c.tipo, p_datos: datos })
   return String(r?.frase ?? 'Apuntada la corrección.')

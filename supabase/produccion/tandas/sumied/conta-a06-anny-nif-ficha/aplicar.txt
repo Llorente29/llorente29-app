@@ -1,0 +1,13 @@
+# A06 · El NIF de una ficha de la autónoma (Julio, 02/12). Rama conta/a06-anny-nif-ficha.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo su empresa; QBO no se toca.
+#
+#   0900  DATOS: la ficha e479e16c-… (cliente 1508 de su Cegid) tenía un NIE antiguo; se le pone el NIF de su cliente 1508
+#         de Cegid (copiado por SQL, el mismo que trae Bitrix24), por el camino de «Datos de los clientes» (con el cambio
+#         apuntado), y se cierra su aviso «Cambiado a mano en Bitrix24». Con su respaldo. AUTORIZO con su nombre. Para si
+#         ese NIF es nulo, no coincide con el de Bitrix24 o ya lo tiene otra ficha. Prueba de staging, con la vuelta atrás
+#         dentro: supabase/staging/sql/20261202_a06_anny_nif_ficha_prueba.sql.
+#
+# Nada en el camino del pedido. Lo cuenta a06-anny-nif-ficha.sql (regla 31): lo demás de la cuenta no se mueve. El real lo
+# lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a06-anny-nif-ficha.sql
+supabase/migrations/20261202T0900_a06_anny_nif_ficha.sql

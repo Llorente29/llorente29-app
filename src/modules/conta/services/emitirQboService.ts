@@ -4,6 +4,7 @@
 // qué facturas ya salieron, emitir un lote (conta_qbo_emitir: todo o nada, comprobado en la base) y el PDF de cada una,
 // con el modelo de QBO (_shared/facturaQboPdf.ts), guardado con la factura (conta_venta_pdf_guardar).
 
+import type { FacturaContasimple } from '@/modules/conta/gestoria/r23u/otrasSeries'
 import { jsPDF } from 'jspdf'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla } from '@/modules/conta/services/bd'
@@ -97,9 +98,10 @@ export async function guardarPdfQbo(accountId: string, invoiceId: string, datos:
 
 // ── R23g · Emitir el mes en segundo plano ─────────────────────────────────────────────────────────────────────────────
 
-/** Contasimple (serie 3) del mes, como la arma la base: sus facturas (una por cliente) y los cobros que no se pueden facturar. */
+/** Contasimple (serie 3) del mes, como la arma la base (R23u: con las líneas de la serie 3 mandadas, como la 3/54 del banco): sus facturas (una por cliente) y los cobros que no se pueden facturar. */
 export interface ContasimpleMes {
-  facturas: { cliente: number; nombre: string; cobros: string[]; lineas: FacturaAEmitir['lineas']; total_cent: number }[]
+  /** R23u · Con lo que pinta su PDF (sus filas, la forma de pago y el cobro), para verla en «Revisar las facturas». */
+  facturas: { cliente: number; nombre: string; cobros: string[]; lineas: FacturaAEmitir['lineas']; total_cent: number; pdf?: FacturaContasimple['pdf'] }[]
   fuera: { gc_id: string; nombre: string; total_cent: number; porque: string }[]
   n: number
   cent: number
