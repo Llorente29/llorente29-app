@@ -25,13 +25,11 @@
 
 select public._respaldar_funcion('public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)', '20261202T1700_a09_partir_cobro');
 
--- Las columnas: cantidad (hasta 3 decimales), precio (hasta 4) y si lleva retención; las tres o ninguna.
+-- Las columnas: cantidad (hasta 3 decimales), precio (hasta 4) y si lleva retención; las tres o ninguna (lo escriben juntas
+-- conta_banco_partir y conta-cegid-mandar; sin una restricción entre columnas, que bloquearía la tabla al revisar sus filas).
 alter table public.conta_banco_decision_linea add column if not exists cantidad numeric(12,3) check (cantidad is null or cantidad > 0);
 alter table public.conta_banco_decision_linea add column if not exists precio numeric(14,4) check (precio is null or precio > 0);
 alter table public.conta_banco_decision_linea add column if not exists retencion boolean;
-alter table public.conta_banco_decision_linea drop constraint if exists conta_banco_decision_linea_partida_check;
-alter table public.conta_banco_decision_linea add constraint conta_banco_decision_linea_partida_check
-  check ((cantidad is null) = (precio is null) and (precio is null) = (retencion is null));
 comment on column public.conta_banco_decision_linea.cantidad is 'A09 · Una línea partida como Cegid: cuántas (hasta 3 decimales).';
 comment on column public.conta_banco_decision_linea.precio is 'A09 · Una línea partida como Cegid: el precio de una, sin IVA, hasta 4 decimales (1,6529). «cent» es su parte de lo cobrado.';
 comment on column public.conta_banco_decision_linea.retencion is 'A09 · Una línea partida como Cegid: si lleva la retención del 15 % (solo la empresa que retiene).';
@@ -39,9 +37,6 @@ comment on column public.conta_banco_decision_linea.retencion is 'A09 · Una lí
 alter table public.conta_cegid_incidencia add column if not exists cantidad numeric(12,3);
 alter table public.conta_cegid_incidencia add column if not exists precio numeric(14,4);
 alter table public.conta_cegid_incidencia add column if not exists retencion_cent bigint check (retencion_cent is null or retencion_cent >= 0);
-alter table public.conta_cegid_incidencia drop constraint if exists conta_cegid_incidencia_partida_check;
-alter table public.conta_cegid_incidencia add constraint conta_cegid_incidencia_partida_check
-  check ((cantidad is null) = (precio is null) and (precio is null) = (retencion_cent is null));
 comment on column public.conta_cegid_incidencia.precio is 'A09 · Una línea partida como Cegid: su precio (hasta 4 decimales); base = cantidad × precio redondeado.';
 comment on column public.conta_cegid_incidencia.retencion_cent is 'A09 · Una línea partida como Cegid: su retención, en céntimos (total = base + su parte del IVA − retención).';
 

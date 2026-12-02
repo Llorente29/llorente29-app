@@ -14,7 +14,5 @@ do $$ begin
     raise exception 'A09 · vuelta atrás: hay cobros repartidos con su cantidad y su precio; las columnas no se quitan. Míralo a mano.';
   end if;
 end $$;
-alter table public.conta_banco_decision_linea drop constraint if exists conta_banco_decision_linea_partida_check;
 alter table public.conta_banco_decision_linea drop column if exists retencion, drop column if exists precio, drop column if exists cantidad;
-alter table public.conta_cegid_incidencia drop constraint if exists conta_cegid_incidencia_partida_check;
 alter table public.conta_cegid_incidencia drop column if exists retencion_cent, drop column if exists precio, drop column if exists cantidad;
