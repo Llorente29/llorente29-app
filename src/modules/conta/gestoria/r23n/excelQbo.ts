@@ -12,11 +12,15 @@
 // con el color de Sumied y congelada, filtros, anchos ajustados, importes «#.##0,00 €», fechas dd/mm/aaaa y el total al pie.
 // Puro salvo la librería (exceljs, que se carga solo al bajar): devuelve los bytes. Lo prueba
 // tests/unit/modules/conta/r23n/excelQbo.test.ts, que abre el libro y lo lee hoja a hoja.
+// A11 (02/12) · En la hoja «Resumen» (la primera), el logo de la empresa que emite arriba a la izquierda, en la fila del título
+// y con el título a su derecha (logo.ts: sin deformar, 40 px de alto como mucho y el doble de ancho como mucho). exceljs admite
+// imágenes: va flotando sobre la fila 1, que crece lo justo; no toca las columnas ni las tablas. Sin logo, como antes.
 
 import type { Borrador } from '../r22/borradores'
 import { estadoDe, type Revisiones } from '../r22/revision'
 import type { Relacion } from '../r23/relacion'
 import { claveDelCobro, lineasCuadre, TEXTO_SUPLIDO, type ResumenMes } from './resumen'
+import { medidasDelLogo, tamanoDelLogo, type LogoEmpresa } from './logo'
 
 /** Lo que hace falta para el Excel. Sin `facturas` (la revisión aún no se ha podido armar), salen las facturas del resumen. */
 export interface DatosExcelQbo {
@@ -38,6 +42,8 @@ export interface DatosExcelQbo {
   emitidas?: ReadonlyMap<string, { numero: string | null; fecha: string | null }> | null
   /** El día de cada cobro (AAAA-MM-DD), por su clave. */
   fechas?: ReadonlyMap<string, string | null> | null
+  /** A11 · El logo de la empresa que emite (el de Ajustes), para arriba a la izquierda de la hoja «Resumen». Sin él, como antes. */
+  logo?: LogoEmpresa | null
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -50,6 +56,11 @@ const EUROS = '#,##0.00 "€";-#,##0.00 "€"'
 const FECHA = 'dd/mm/yyyy'
 const PCT = '0" %"'
 export const SE_PONE_AL_EMITIR = 'Se pone al emitir'
+/** A11 · El alto del logo en el Excel (px): discreto, como el título y la línea de debajo juntos. */
+export const ALTO_LOGO_EXCEL = 40
+/** A11 · Lo que mide un nivel de sangría (px): unos 9 en Excel y unos 11 en LibreOffice; con 10 y 14 px de aire, el título
+ *  nunca pisa el logo y no se va lejos de él. */
+const PX_SANGRIA = 10
 
 type Celda = string | number | Date | null
 interface Col { titulo: string; tipo?: 'euros' | 'fecha' | 'pct' | 'num'; ancho?: number; sumar?: boolean }
@@ -243,6 +254,16 @@ export async function excelQbo(d: DatosExcelQbo): Promise<Uint8Array> {
   const res = wb.addWorksheet('Resumen', { views: [{ showGridLines: false }] })
   res.columns = [{ width: 62 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 18 }, { width: 16 }]
   arriba(res, `Hecho el ${hechoEl(d.hecho)} · para QBO`)
+  // A11 · El logo, en la fila del título: la fila crece lo justo para él y el título se corre a su derecha con sangría.
+  const tam = d.logo ? tamanoDelLogo(medidasDelLogo(d.logo), ALTO_LOGO_EXCEL) : null
+  if (d.logo && tam) {
+    const ancho = Math.round(tam.ancho), alto = Math.round(tam.alto)
+    const id = wb.addImage({ base64: d.logo.base64.replace(/^data:[^,]*,/, ''), extension: d.logo.formato === 'PNG' ? 'png' : 'jpeg' })
+    // 1 pt = 4/3 px: la fila, el logo y 6 px de aire arriba y abajo.
+    res.getRow(1).height = Math.ceil(((ALTO_LOGO_EXCEL + 12) * 3) / 4)
+    res.addImage(id, { tl: { col: 0.02, row: 0.12 }, ext: { width: ancho, height: alto }, editAs: 'oneCell' })
+    res.getCell('A1').alignment = { horizontal: 'left', vertical: 'middle', indent: Math.ceil((ancho + 14) / PX_SANGRIA) }
+  }
   let f = 4
   res.getCell(`A${f}`).value = 'El cuadre: todo lo cobrado del mes está en uno de estos apartados'; res.getCell(`A${f}`).font = { bold: true, size: 12 }
   f++

@@ -12,7 +12,8 @@ import { armarRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/b
 import { relacionDe } from '@/modules/conta/gestoria/r23/relacion'
 import { simplificadasDeLaBase } from '@/modules/conta/gestoria/r23n/simplificadas'
 import { resumenDelMes } from '@/modules/conta/gestoria/r23n/resumen'
-import { excelQbo, ficheroExcelQbo, hojasExcelQbo, SE_PONE_AL_EMITIR, type DatosExcelQbo } from '@/modules/conta/gestoria/r23n/excelQbo'
+import { ALTO_LOGO_EXCEL, excelQbo, ficheroExcelQbo, hojasExcelQbo, SE_PONE_AL_EMITIR, type DatosExcelQbo } from '@/modules/conta/gestoria/r23n/excelQbo'
+import { pngDePrueba } from './logoDePrueba'
 
 const MES = '2026-11'
 const TPV = 'tpv:2026-11-05T08:37:18Z|72.60'
@@ -126,6 +127,50 @@ describe('R23v · el libro, abierto hoja a hoja', () => {
     for (const w of wb.worksheets) w.eachRow((r) => r.eachCell((x) => {
       expect(String(x.value)).not.toMatch(/undefined|NaN|#(VALUE|REF|DIV)/)
     }))
+  })
+})
+
+// A11 (02/12) · El logo de la empresa en la hoja «Resumen», arriba a la izquierda, en la fila del título y sin deformar; las
+// demás hojas y las tablas, igual. Sin logo, el libro de antes.
+describe('A11 · el logo en el Excel', () => {
+  const abrir = async (bytes: Uint8Array) => {
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)
+    return wb
+  }
+  it('con logo: una imagen en «Resumen», en A1, con su proporción; el título a su derecha y las tablas donde estaban', async () => {
+    const sin = await abrir(await excelQbo(datos()))
+    const bytes = await excelQbo(datos({ logo: { base64: pngDePrueba(300, 200), formato: 'PNG' } }))
+    if (process.env.EXCEL_QBO_LOGO_SALIDA) writeFileSync(process.env.EXCEL_QBO_LOGO_SALIDA, bytes)
+    const wb = await abrir(bytes)
+    const res = wb.getWorksheet('Resumen')!
+    const imgs = res.getImages()
+    expect(imgs).toHaveLength(1)
+    expect(Math.floor(Number(imgs[0].range.tl.nativeCol ?? imgs[0].range.tl.col))).toBe(0)
+    expect(Math.floor(Number(imgs[0].range.tl.nativeRow ?? imgs[0].range.tl.row))).toBe(0)
+    const ext = (imgs[0].range as unknown as { ext: { width: number; height: number } }).ext
+    expect(ext.height).toBe(ALTO_LOGO_EXCEL)
+    expect(ext.width / ext.height).toBeCloseTo(1.5)
+    expect(wb.model.media).toHaveLength(1)
+    // La fila del título crece lo justo para el logo; el título sigue en A1, con sangría para no pisarlo.
+    expect(res.getRow(1).height! * 4 / 3).toBeGreaterThanOrEqual(ALTO_LOGO_EXCEL)
+    expect(res.getCell('A1').value).toBe('GESTORÍA DE PRUEBA S.L. · Facturas de noviembre de 2026')
+    expect(res.getCell('A1').alignment?.indent ?? 0).toBeGreaterThanOrEqual(Math.ceil((ext.width + 9) / 9))
+    // Lo demás, igual que sin logo: las mismas hojas, las mismas columnas y el mismo contenido fila a fila.
+    expect(wb.worksheets.map((w) => w.name)).toEqual(sin.worksheets.map((w) => w.name))
+    for (const w of wb.worksheets) {
+      const s = sin.getWorksheet(w.name)!
+      expect(w.columns.map((c) => c.width)).toEqual(s.columns.map((c) => c.width))
+      for (let i = 1; i <= Math.max(w.rowCount, s.rowCount); i++) expect(w.getRow(i).values).toEqual(s.getRow(i).values)
+      if (w.name !== 'Resumen') expect(w.getImages()).toHaveLength(0)
+    }
+  })
+  it('sin logo, o con uno que no se puede leer: ninguna imagen y el título sin sangría, como antes', async () => {
+    for (const logo of [null, { base64: btoa('no es una imagen'), formato: 'PNG' as const }]) {
+      const wb = await abrir(await excelQbo(datos({ logo })))
+      expect(wb.worksheets.flatMap((w) => w.getImages())).toHaveLength(0)
+      expect(wb.getWorksheet('Resumen')!.getCell('A1').alignment?.indent).toBeUndefined()
+    }
   })
 })
 
