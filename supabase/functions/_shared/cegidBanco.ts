@@ -17,7 +17,7 @@
 //      («factura_final» en el CRM) pagan una factura que ya existe.
 // El cuadre: lo cobrado en el mes por cada vía = lo mandado + lo que paga facturas que ya existen + lo que no es cobro.
 
-import { baseDelCobro, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, CONCEPTOS_CEGID, palabrasNombre, type CobroParaMandar, type LineaIncidencia } from './cegidMandar.ts'
+import { baseDelCobro, COBRADO_GC, conceptoAprobado, mesDelCobro, conceptoDeCodigo, CONCEPTOS_CEGID, palabrasNombre, type CobroParaMandar, type LineaIncidencia } from './cegidMandar.ts'
 
 /**
  * Respuesta 8 (Julio, 27/11) · Las vías del banco que no son cobros de un cliente: «otra» (Uber, Decathlon, descuentos,
@@ -292,7 +292,9 @@ export function cuadreVias(mes: string, gc: readonly CobroParaMandar[], planes: 
   }
 
   for (const c of gc) {
-    if (c.fecha.slice(0, 7) !== mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
+    // A08 · El mes de un cobro de GoCardless es mesDelCobro (A05): un cobro de antes pagado en una remesa del mes y sin
+    // factura es cobrado de este mes, igual que en la relación del mes y en lo listo para añadir.
+    if (mesDelCobro(c) !== mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
     // R23l · Un cobro repartido entre dos clientes (R23k) tiene dos líneas: la suya y la «:reparto» de la otra ficha. Lo
     // cobrado va al cliente de la suya y cada parte mandada, al suyo: así cada uno cuadra y el total también.
     const t = cent(c.importe), kr = `${c.gcId}:reparto`, m = viva.get(c.gcId), r = viva.get(kr)

@@ -293,6 +293,8 @@ export function FacturarMes(p: PropsFacturarMes) {
           <button type="button" className="r21-boton" data-prueba="anadir" disabled={!p.pasos.puedeMandar || p.mandar.frase?.estado === 'trabajando'} onClick={p.mandar.alPulsar}>
             Añadir {n(p.mandar.cobros, 'cobro', 'cobros')} a las facturas</button>
           <span className="r21-nota">{p.mandar.cobros === 1 ? 'Es un cobro ya resuelto que aún no está en ninguna factura' : 'Son cobros ya resueltos que aún no están en ninguna factura'}. Después, «Revisar las facturas».</span>
+          {/* A08 · Ningún botón apagado sin decir por qué. */}
+          {!p.pasos.puedeMandar && p.pasos.porQueNoMandar && <span className="r21-por-que" data-prueba="por-que-no-anadir">{p.pasos.porQueNoMandar}</span>}
         </div>
       ) : (
         <div className="r21-botones" data-prueba="revisar">
@@ -391,6 +393,7 @@ export function FacturarMes(p: PropsFacturarMes) {
         {!conSumied && !(enRepaso && p.mandar.cobros === 0) && <div className="r21-botones">
           <button type="button" className="r21-boton" data-prueba="mandar" disabled={!p.pasos.puedeMandar || p.mandar.frase?.estado === 'trabajando'} onClick={p.mandar.alPulsar}>
             Mandar {n(p.mandar.cobros, 'cobro', 'cobros')} a Cegid</button>
+          {!p.pasos.puedeMandar && p.pasos.porQueNoMandar && <span className="r21-por-que" data-prueba="por-que-no-mandar">{p.pasos.porQueNoMandar}</span>}
         </div>}
       </>
     ),

@@ -78,6 +78,8 @@
 .r21-boton[data-tipo='dejar'] { border: 1px solid var(--s-duda); background: var(--s-duda-fondo); color: var(--s-duda); }
 .r21-boton[data-tipo='otro'] { border: 1px solid var(--s-accion-borde); background: var(--s-superficie); color: var(--s-accion); }
 .r21-nota { font-size: 14px; color: var(--s-apoyo); }
+/* A08 · El motivo de un botón apagado: en su propia línea, debajo del botón, en ámbar. */
+.r21-por-que { flex-basis: 100%; font-size: 14px; font-weight: 600; color: var(--s-duda); }
 .r21-tabla-caja { margin-top: 12px; overflow-x: auto; }
 .r21-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
 .r21-tabla th { text-align: left; font-size: 12px; font-weight: 600; color: var(--s-apoyo); padding: 6px 8px; border-bottom: 1px solid var(--s-borde-decorativo); }
