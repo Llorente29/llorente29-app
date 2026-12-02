@@ -1,0 +1,29 @@
+[
+ {
+  "id": "916-1",
+  "pr": 916,
+  "fecha": "2026-12-02T06:44:04Z",
+  "producto": "sumied",
+  "apartado": "Facturas con retención solo en las líneas que la llevan",
+  "frase": "50 € de asesoría con retención y 10 € de vigilancia sin ella retienen 7,50 €, no 9,00 €. El total es siempre lo cobrado.",
+  "ruta": null
+ },
+ {
+  "id": "916-2",
+  "pr": 916,
+  "fecha": "2026-12-02T06:44:04Z",
+  "producto": "sumied",
+  "apartado": "Emitir las facturas de la autónoma, iguales que las de QBO",
+  "frase": "la laboral en su grupo, cada trabajador con su retención, la nota «Servicios de …» y el asiento con la retención a la 473.",
+  "ruta": null
+ },
+ {
+  "id": "916-3",
+  "pr": 916,
+  "fecha": "2026-12-02T06:44:04Z",
+  "producto": "sumied",
+  "apartado": "Contasimple de cada empresa",
+  "frase": "las dos facturan «Contasimple · <mes>» en la serie 3; la autónoma, con su concepto (0012).",
+  "ruta": null
+ }
+]
