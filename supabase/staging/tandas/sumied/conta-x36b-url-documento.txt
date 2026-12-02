@@ -1,5 +1,0 @@
-# X36b · El PDF de cada emitida que sale a ERP10, por «Url documento». La 2012 añade la tabla de las llaves de ERP10, una
-# columna del registro de accesos y la función de las llaves, y cambia servir y retirar (desde la rama, en ROLLBACK; de
-# verdad desde main al fusionar). Su prueba, por los caminos, con la vuelta atrás dentro.
-supabase/migrations/20261130T2012_x36b_url_documento.sql
-supabase/staging/sql/20261130_x36b_url_documento_prueba.sql

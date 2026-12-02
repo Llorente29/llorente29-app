@@ -13,12 +13,13 @@ import type { Salida } from '@/modules/conta/erp10/salida'
 const LLAVE = '0123456789abcdef0123456789abcdef'
 
 describe('X36b · «Url documento» en las emitidas', () => {
-  it('la configuración que se carga en ERP10 lleva «Url documento» (056) en la columna 39, y lo demás igual', () => {
+  it('la configuración que se carga en ERP10 lleva «Url documento» (056) en la columna 39, y lo de antes igual (X36c: más NIF, nombre y retención detrás)', () => {
     const antes = columnas(XML_EXPEDIDAS)
     const ahora = columnas(XML_EXPEDIDAS_CON_URL)
     expect(ahora['056']).toBe(COLUMNA_URL_DOCUMENTO)
     expect(ahora['057']).toBe(antes['057'])   // «Ruta documento», donde estaba
-    expect(Object.fromEntries(Object.entries(ahora).filter(([k]) => k !== '056'))).toEqual(antes)
+    const nuevos = ['056', '003', '005', '034', '035', '036', '037', '038']
+    expect(Object.fromEntries(Object.entries(ahora).filter(([k]) => !nuevos.includes(k)))).toEqual(antes)
     expect(Object.values(antes)).not.toContain(COLUMNA_URL_DOCUMENTO)   // la 39 estaba libre
   })
   it('la dirección es la de conta-pdf con su llave; una base sin https o una llave rara no dan dirección', () => {

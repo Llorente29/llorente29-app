@@ -5,15 +5,34 @@
 // exportar, y se queda lo que solo hace el navegador: los libros .xlsx y el zip de los PDF.
 
 import { zipSync } from 'fflate'
-import { FICHERO_ASIENTOS, FICHERO_DIAS, FICHERO_EXPEDIDAS, FICHERO_RECIBIDAS, FICHERO_SUBCUENTAS, huellaFila, libroErp10 } from '@/modules/conta/erp10/ficheros'
+import { conColumnasDelLibro, FICHERO_ASIENTOS, FICHERO_DIAS, FICHERO_EXPEDIDAS, FICHERO_RECIBIDAS, FICHERO_SUBCUENTAS, huellaFila, libroErp10, type Fila } from '@/modules/conta/erp10/ficheros'
 import type { Clase, Salida } from '../../../../supabase/functions/_shared/erp10Salida.ts'
-import { conUrlDocumento } from '@/modules/conta/erp10/urlDocumento'
 
 export * from '../../../../supabase/functions/_shared/erp10Salida.ts'
 
 /**
+ * X36c · Las emitidas, en un libro por serie (la de Sumied, la misma que en Cegid): «expedidas.xlsx» si son todas de la
+ * misma; si no, «expedidas-serie-1.xlsx», «expedidas-serie-3.xlsx»…, en el orden de las series. Cada fila, con lo que va
+ * solo en el libro (conColumnasDelLibro: «Url documento», la serie, el NIF y el nombre de la ficha).
+ */
+export function librosDeExpedidas(expedidas: Salida['ficheros']['expedidas'], urls?: ReadonlyMap<string, string>): { nombre: string; serie: string; filas: Fila[] }[] {
+  const porSerie = new Map<string, Fila[]>()
+  for (const r of expedidas) {
+    const serie = (r.api?.serie ?? '').trim()
+    const fila = conColumnasDelLibro(r.fila, { url: urls?.get(r.entryId) ?? null, serie, nif: r.api?.nif ?? null, nombre: r.api?.nombre ?? null })
+    porSerie.set(serie, [...(porSerie.get(serie) ?? []), fila])
+  }
+  const series = [...porSerie.keys()].sort((a, b) => (Number(a) || 999) - (Number(b) || 999) || a.localeCompare(b))
+  return series.map((serie) => ({
+    nombre: series.length === 1 ? FICHERO_EXPEDIDAS : `expedidas-serie-${serie.replace(/[^A-Za-z0-9]/g, '') || 'sin-serie'}.xlsx`,
+    serie, filas: porSerie.get(serie)!,
+  }))
+}
+
+/**
  * Lo que se baja y se apunta: los libros (en el orden en que se importan), con su huella y la de cada fila. X36b: con
  * `urls` (asiento → dirección del PDF), cada emitida lleva su «Url documento» en el libro; la huella de su fila, no.
+ * X36c: las emitidas, un libro por serie (librosDeExpedidas).
  */
 export async function prepararDescarga(x: Salida, urls?: ReadonlyMap<string, string>): Promise<{
   libros: { nombre: string; bytes: ArrayBuffer; filas: number; huella: string }[]
@@ -21,8 +40,9 @@ export async function prepararDescarga(x: Salida, urls?: ReadonlyMap<string, str
 }> {
   const huellaBytes = async (b: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((v) => v.toString(16).padStart(2, '0')).join('')
   const libros: { nombre: string; bytes: ArrayBuffer; filas: number; huella: string }[] = []
+  const expedidas = librosDeExpedidas(x.ficheros.expedidas, urls).map((l) => [l.nombre, l.filas] as const)
   for (const [nombre, filas] of [
-    [FICHERO_SUBCUENTAS, x.ficheros.subcuentas], [FICHERO_EXPEDIDAS, x.ficheros.expedidas.map((r) => (urls ? conUrlDocumento(r.fila, urls.get(r.entryId)) : r.fila))], [FICHERO_DIAS, x.ficheros.dias.flatMap((r) => r.filas)],
+    [FICHERO_SUBCUENTAS, x.ficheros.subcuentas], ...expedidas, [FICHERO_DIAS, x.ficheros.dias.flatMap((r) => r.filas)],
     [FICHERO_RECIBIDAS, x.ficheros.recibidas.map((r) => r.fila)],
     [FICHERO_ASIENTOS, x.ficheros.asientos.flatMap((a) => a.filas)],
   ] as const) {

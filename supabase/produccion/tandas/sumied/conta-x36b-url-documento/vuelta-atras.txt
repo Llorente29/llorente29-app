@@ -1,4 +1,0 @@
-# X36b · la vuelta atrás: servir y retirar desde su respaldo (los del B01r26), sin la tabla, la columna ni la función
-# nuevas. Si ya hay llaves de ERP10, para: ERP10 dejaría de ver esos PDF.
-cuenta: scripts/conta/produccion/cuentas/x36b-url-documento.sql
-supabase/vuelta-atras/20261130T2012_x36b_url_documento.down.sql

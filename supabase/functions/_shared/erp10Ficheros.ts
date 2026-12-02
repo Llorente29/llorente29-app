@@ -25,7 +25,7 @@
 //     para un administrativo («Qué mirar antes de sacarlo»).
 
 import { colocar, columnas, type Celda } from './diezExcel.ts'
-import { XML_ASIENTOS, XML_EXPEDIDAS, XML_RECIBIDAS, XML_SUBCUENTAS } from './erp10Configuracion.ts'
+import { COLUMNA_SERIE_EXPEDIDAS, XML_ASIENTOS, XML_EXPEDIDAS, XML_EXPEDIDAS_ERP10, XML_RECIBIDAS, XML_SUBCUENTAS } from './erp10Configuracion.ts'
 
 export type Fila = (string | number)[]
 
@@ -404,6 +404,11 @@ export type EmitidaParaErp10 = {
   /** Lo que lleva de recargo de equivalencia y de retención (0 si nada). */
   recargo: number
   retencion: number
+  /** X36c · Su serie de Sumied (1, 3, 4, S…), la misma que en Cegid. */
+  serie?: string | null
+  /** X36c · Si lleva retención: la base de las líneas que la llevan y su % (el de su libro de IVA). */
+  retencionBase?: number | null
+  retencionPct?: number | null
   lineas: LineaEmitida[]
   tienePdf: boolean
 }
@@ -417,6 +422,8 @@ export type EmitidaLeida = {
   cliente: string
   ingresos: { cuenta: string; importe: number }[]
   iva: { pct: number; base: number; cuota: number }[]
+  /** X36c · La retención que le hace el cliente (la 473), en céntimos; null si no lleva. */
+  retencion?: { cuenta: string; base: number; pct: number; cuota: number } | null
   total: number
   tienePdf: boolean
 }
@@ -460,7 +467,8 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
   const ingresos = new Map<string, number>()
   const iva = new Map<number, { base: number; cuota: number }>()
   const cli = new Map<string, number>()
-  let retenida = c(r.retencion ?? 0)
+  // X36c · La retención, la de su asiento (la 473). Antes se sumaba también la de la cabecera: habría salido el doble.
+  const ret = new Map<string, number>()
   for (const l of r.lineas) {
     const neto = c(l.haber) - c(l.debe)
     if (/^7/.test(l.cuenta)) {
@@ -474,13 +482,26 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
     } else if (/^4[34]/.test(l.cuenta)) {
       cli.set(l.cuenta, (cli.get(l.cuenta) ?? 0) - neto)
     } else if (/^473/.test(l.cuenta)) {
-      retenida += -neto
+      ret.set(l.cuenta, (ret.get(l.cuenta) ?? 0) - neto)
     } else {
       return no(`Lleva la cuenta ${l.cuenta}, que no es de ingreso, IVA, cliente ni retención. Métela a mano en ERP10.`)
     }
   }
-  if (retenida !== 0 && !RETENCION.every((k) => k in col)) {
+  const retenida = [...ret.values()].reduce((t, v) => t + v, 0)
+  const cabecera = c(r.retencion ?? 0)
+  if ((retenida !== 0 || cabecera !== 0) && !RETENCION.every((k) => k in col)) {
     return no('Lleva retención, y ERP10 no la admite al importar en las emitidas con esta configuración. Métela a mano en ERP10.')
+  }
+  let retencion: EmitidaLeida['retencion'] = null
+  if (retenida !== 0 || cabecera !== 0) {
+    if (retenida !== cabecera) return no('La retención de la factura no es la de su asiento. No sale.')
+    if (ret.size !== 1) return no('Lleva la retención en más de una cuenta. Métela a mano en ERP10.')
+    const base = c(r.retencionBase ?? 0)
+    const pct = Number(r.retencionPct ?? 0)
+    if (retenida < 0 || base <= 0 || !(pct > 0)) return no('Lleva retención sin su base o su %. No sale.')
+    // Cada línea redondea la suya: la cuota es el % de la base, con un céntimo de margen por línea como mucho.
+    if (Math.abs(Math.round((base * pct) / 100) - retenida) > Math.max(1, r.lineas.length)) return no(`La retención no es el ${pct} % de su base. No sale.`)
+    retencion = { cuenta: [...ret.keys()][0], base, pct, cuota: retenida }
   }
 
   const vivos = [...ingresos].filter(([, v]) => v !== 0)
@@ -498,18 +519,22 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
 
   const leida: EmitidaLeida = {
     entryId: r.entryId, numero, fechaFactura: r.factura.fecha, nombre: r.cliente.nombre, cliente,
-    ingresos: vivos.map(([cuenta, importe]) => ({ cuenta, importe })), iva: ivas, total, tienePdf: r.tienePdf,
+    ingresos: vivos.map(([cuenta, importe]) => ({ cuenta, importe })), iva: ivas, retencion, total, tienePdf: r.tienePdf,
   }
   const mal = cuadreEmitida(leida)
   return mal ? no(`${mal} No sale.`) : leida
 }
 
-/** La regla de cuadre de una emitida: los ingresos suman las bases, y el total es bases más cuotas. Nulo si cuadra. */
-export function cuadreEmitida(x: Pick<EmitidaLeida, 'ingresos' | 'iva' | 'total'>): string | null {
+/**
+ * La regla de cuadre de una emitida: los ingresos suman las bases, y el total es bases más cuotas menos la retención
+ * (X36c: la de la autónoma; sin retención, bases más cuotas, como siempre). Nulo si cuadra.
+ */
+export function cuadreEmitida(x: Pick<EmitidaLeida, 'ingresos' | 'iva' | 'total'> & Partial<Pick<EmitidaLeida, 'retencion'>>): string | null {
   const bases = x.iva.reduce((t, i) => t + i.base, 0)
   const cuotas = x.iva.reduce((t, i) => t + i.cuota, 0)
+  const ret = x.retencion?.cuota ?? 0
   if (x.ingresos.reduce((t, g) => t + g.importe, 0) !== bases) return 'Las cuentas de ingreso no suman las bases del IVA.'
-  if (bases + cuotas !== x.total) return 'El total no es bases más cuotas.'
+  if (bases + cuotas - ret !== x.total) return ret ? 'El total no es bases más cuotas menos la retención.' : 'El total no es bases más cuotas.'
   return null
 }
 
@@ -527,7 +552,26 @@ export function filaExpedida(x: EmitidaLeida, cuentas: ReadonlyMap<string, strin
     const b = 10 + k * 3
     v[String(b).padStart(3, '0')] = e(i.base); v[String(b + 1).padStart(3, '0')] = i.pct; v[String(b + 2).padStart(3, '0')] = e(i.cuota)
   })
+  // X36c · La retención que le hace el cliente: profesional (PRO), su base, su %, su cuota y su subcuenta (la 473).
+  if (x.retencion) {
+    v['034'] = 'PRO'; v['035'] = e(x.retencion.base); v['036'] = x.retencion.pct; v['037'] = e(x.retencion.cuota); v['038'] = cta(x.retencion.cuenta)
+  }
   return colocar(v, columnas(xml)) as Fila
+}
+
+/**
+ * X36c · Lo que va SOLO en el libro que se baja (la fila con la que se apunta lo que sale, y su huella, no cambia: lo ya
+ * salido no se ve como distinto): «Url documento» (AM), la serie (AN, sin campo en la configuración), el NIF (AO) y el
+ * nombre (AP) de la ficha del cliente. Las columnas, las de XML_EXPEDIDAS_ERP10.
+ */
+export function conColumnasDelLibro(fila: Fila, x: { url?: string | null; serie?: string | null; nif?: string | null; nombre?: string | null }): Fila {
+  const col = columnas(XML_EXPEDIDAS_ERP10)
+  const f = [...fila]
+  const ancho = Math.max(...Object.values(col), COLUMNA_SERIE_EXPEDIDAS)
+  while (f.length < ancho) f.push('')
+  const poner = (i: number, v: string | null | undefined) => { f[i - 1] = (v ?? '').trim() }
+  poner(col['056'], x.url); poner(COLUMNA_SERIE_EXPEDIDAS, x.serie); poner(col['003'], x.nif); poner(col['005'], x.nombre)
+  return f
 }
 
 /**
@@ -542,12 +586,15 @@ export type EmitidaParaApi = {
   ingresos: { cuenta: string; importe: number }[]
   iva: { pct: number; base: number; cuota: number }[]
   total: number
+  /** X36c · Su serie de Sumied: para el libro (AN) y para repartir el fichero por serie. */
+  serie?: string
 }
-export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha' | 'cliente'>, erp: ReadonlyMap<string, string>): EmitidaParaApi {
+export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha' | 'cliente' | 'serie'>, erp: ReadonlyMap<string, string>): EmitidaParaApi {
   const a = (k: string) => erp.get(k) ?? k
   return {
     entryId: x.entryId, numero: x.numero, fechaFactura: x.fechaFactura, fechaAsiento: r.fecha, nif: r.cliente.nif ?? '', nombre: x.nombre,
     cliente: a(x.cliente), ingresos: x.ingresos.map((g) => ({ cuenta: a(g.cuenta), importe: g.importe })), iva: x.iva, total: x.total,
+    ...(r.serie ? { serie: r.serie } : {}),
   }
 }
 
@@ -567,13 +614,17 @@ export function prepararExpedidas(lista: readonly EmitidaParaErp10[], o: {
   plan: Plan; largo: number; carpetaPdf: string; yaSalidas?: ReadonlyMap<string, string>; xml?: string; usados?: Set<string>
 }): SalidaExpedidas {
   const xml = o.xml ?? XML_EXPEDIDAS
+  // X36c · Una con retención se lee y se coloca con la configuración que la lleva (XML_EXPEDIDAS_ERP10); las demás, con la
+  // de siempre: su fila (y su huella) no cambia.
+  const conRet = o.xml ?? XML_EXPEDIDAS_ERP10
+  const llevaRet = (r: EmitidaParaErp10) => Number(r.retencion ?? 0) !== 0 || r.lineas.some((l) => /^473/.test(l.cuenta))
   const noSalen: NoSale[] = []
   const leidas: EmitidaLeida[] = []
   for (const r of lista) {
-    const x = leerEmitida(r, xml)
+    const x = leerEmitida(r, llevaRet(r) ? conRet : xml)
     if ('porque' in x) noSalen.push(x); else leidas.push(x)
   }
-  const usadasPor = (x: EmitidaLeida) => [x.cliente, ...x.ingresos.map((g) => g.cuenta)]
+  const usadasPor = (x: EmitidaLeida) => [x.cliente, ...x.ingresos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])]
   const delAsiento = new Map(lista.map((r) => [r.entryId, r]))
   const { erp, noCaben } = convertirCuentas(leidas.flatMap(usadasPor), o.plan, o.largo, o.yaSalidas)
   const filas: SalidaExpedidas['filas'] = []
@@ -583,7 +634,7 @@ export function prepararExpedidas(lista: readonly EmitidaParaErp10[], o: {
     const malas = usadasPor(x).filter((k) => noCaben.has(k))
     if (malas.length) { noSalen.push({ entryId: x.entryId, numero: x.numero, porque: noCaben.get(malas[0])! }); continue }
     const pdf = x.tienePdf ? nombrePdf({ fechaFactura: x.fechaFactura, proveedor: x.nombre, numero: x.numero }, usados) : null
-    filas.push({ entryId: x.entryId, numero: x.numero, fila: filaExpedida(x, erp, pdf ? rutaPdf(o.carpetaPdf, pdf) : '', xml), pdf, usa: usadasPor(x), api: emitidaParaApi(x, delAsiento.get(x.entryId)!, erp) })
+    filas.push({ entryId: x.entryId, numero: x.numero, fila: filaExpedida(x, erp, pdf ? rutaPdf(o.carpetaPdf, pdf) : '', x.retencion ? conRet : xml), pdf, usa: usadasPor(x), api: emitidaParaApi(x, delAsiento.get(x.entryId)!, erp) })
     for (const k of usadasPor(x)) cuentas.add(k)
   }
   return { filas, noSalen, cuentas }

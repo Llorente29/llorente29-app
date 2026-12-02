@@ -11,17 +11,17 @@
 //   · La URL va SOLO en el libro que se baja: la fila con la que se apunta lo que sale (y su huella) no cambia, para que
 //     lo ya salido no se vea como distinto.
 
-import { XML_EXPEDIDAS } from '@/modules/conta/erp10/configuracion'
+import { XML_EXPEDIDAS_ERP10 } from '@/modules/conta/erp10/configuracion'
 import type { Fila } from '@/modules/conta/erp10/ficheros'
 
 /** La columna de «Url documento» en expedidas.xlsx (1 = A). */
 export const COLUMNA_URL_DOCUMENTO = 39
 
-/** La configuración de expedidas que se carga en ERP10, con «Url documento» (Campo056) en su columna. */
-export const XML_EXPEDIDAS_CON_URL = XML_EXPEDIDAS.replace(
-  /(\s*)<\/Configuracion>/,
-  `$1  <Campo056>${COLUMNA_URL_DOCUMENTO}</Campo056>$1</Configuracion>`,
-)
+/**
+ * La configuración de expedidas que se carga en ERP10, con «Url documento» (Campo056) en su columna. X36c: la de
+ * XML_EXPEDIDAS_ERP10, que lleva además el NIF, el nombre y la retención (erp10Configuracion.ts).
+ */
+export const XML_EXPEDIDAS_CON_URL = XML_EXPEDIDAS_ERP10
 
 /** La dirección del PDF de una llave (la de conta-pdf). Null si la base o la llave no valen: sin dirección, va vacía. */
 export function urlDelPdf(base: string, llave: string): string | null {

@@ -1,3 +1,6 @@
+# X36c · Sustituye a las tandas de X36 (#877) y X36b (#903), que no se fusionan: las tres van aquí, en su orden. Rama
+# conta/x36c-erp10-autonoma. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
 # X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10, ahora que factura Sumied (29/11). Rama
 # conta/x36-sumied-a-erp10. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
@@ -10,7 +13,6 @@
 #         No escribe en ninguna fila.
 #
 # Nada en el camino del pedido. Lo cuenta x36-sumied-a-erp10.sql (regla 31). El real lo lanza Julio.
-cuenta: scripts/conta/produccion/cuentas/x36-sumied-a-erp10.sql
 supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql
 # 2005  (30/11) Lo de noviembre con la relación de verdad (R23f a R23n): cada factura de Sumied con su PDF (si falta
 #       uno, no sale nada del mes), las simplificadas de la serie S contra la 430 de su factura, el suplido recibido
@@ -18,3 +20,19 @@ supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql
 #       con lo suyo y el cuadre al céntimo contra la relación. Añade cuatro funciones y cambia seis con la misma firma y
 #       su respaldo (el freno y su recuento, que existen en producción, y cuatro de la 1955). No escribe en ninguna fila.
 supabase/migrations/20261130T2005_x36_casos_de_noviembre.sql
+# X36b · El PDF de cada factura emitida que sale a ERP10, por «Url documento» (30/11). Rama conta/x36b-url-documento.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2012  Añade la tabla de las llaves del PDF de ERP10 (conta_erp10_pdf_llave), una columna que admite nulos en el
+#         registro de accesos (conta_pdf_acceso.erp10_llave_id) y la función que da las llaves al bajar los ficheros
+#         (conta_erp10_pdf_enlaces). Cambia, con la misma firma y su respaldo, servir y retirar los enlaces de los PDF
+#         (conta_pdf_servir, conta_pdf_retirar): las de Diez, como antes; además, las de ERP10. No escribe en ninguna fila.
+#
+# Nada en el camino del pedido. Lo cuenta x36b-url-documento.sql (regla 31). El real lo lanza Julio.
+supabase/migrations/20261130T2012_x36b_url_documento.sql
+# 2130  (02/12) X36c · Las facturas de la autónoma a ERP10: lo que lee la salida de cada emitida trae su serie (la de Sumied,
+#       la misma que en Cegid) y la base y el % de su retención. Cambia conta_erp10_emitidas_por_salir con la misma firma
+#       y su respaldo. Solo lee. No escribe en ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/x36-sumied-a-erp10.sql
+cuenta: scripts/conta/produccion/cuentas/x36b-url-documento.sql
+supabase/migrations/20261202T2130_x36c_serie_y_retencion.sql

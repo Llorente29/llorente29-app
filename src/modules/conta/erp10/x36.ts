@@ -179,3 +179,18 @@ export function resumenCobros(d: DelMesX36, mesTexto: string): { fuerte: string;
   if (d.porPreparar) partes.push(`${d.porPreparar} por preparar`)
   return { fuerte: `Cobros por el banco y con tarjeta de ${mesTexto} · ${d.filas.length + d.porPreparar}`, resto: `${partes.join(' · ')}. Se preparan por revisar: no sale ninguno hasta que se valida.` }
 }
+
+/**
+ * X36c · En un mes que factura Sumied, las emitidas van todas o ninguna: si una no puede ir en el fichero (le falta el
+ * número, o su retención no cuadra…), no sale nada y se dice cuál y por qué. Null si no hay ninguna así (o el mes no lo
+ * factura Sumied).
+ */
+export function emitidasQueParanElMes(d: Pick<DelMesX36, 'facturaSumied'> | null, noPuedenSalir: readonly { clase: string; numero: string; porque: string }[]): string | null {
+  if (!d?.facturaSumied) return null
+  const malas = noPuedenSalir.filter((x) => x.clase === 'emitida')
+  if (!malas.length) return null
+  const una = (x: (typeof malas)[number]) => `${x.numero || 'sin número'}: ${x.porque}`
+  return malas.length === 1
+    ? `No sale nada: la factura ${una(malas[0])}`
+    : `No sale nada: ${malas.length} facturas no pueden ir a ERP10 (${malas.slice(0, 5).map(una).join(' · ')}${malas.length > 5 ? '…' : ''}).`
+}
