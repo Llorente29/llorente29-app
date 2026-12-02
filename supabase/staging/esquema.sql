@@ -4911,6 +4911,74 @@ end $$;
 
 
 --
+-- Name: _conta_cifras_como_cegid(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cifras_como_cegid(p_lineas jsonb) RETURNS jsonb
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_ex numeric[] := '{}'; v_imp bigint[] := '{}'; v_iva bigint[] := '{}'; v_ret bigint[] := '{}'; v_rt boolean[] := '{}';
+  v_x jsonb; v_n int; v_k int; v_como boolean := false; v_suma numeric := 0; v_base bigint; v_iva_f bigint; v_falta bigint; v_sum_imp bigint := 0;
+  v_sum_ret bigint := 0; v_orden int[]; v_l jsonb := '[]'::jsonb;
+begin
+  if jsonb_typeof(p_lineas) <> 'array' or jsonb_array_length(p_lineas) = 0 then raise exception 'Falta al menos una línea.' using errcode = '22023'; end if;
+  for v_x in select * from jsonb_array_elements(p_lineas) loop
+    if coalesce((v_x->>'cantidad')::numeric, 0) <= 0 or coalesce((v_x->>'precio')::numeric, 0) <= 0
+       or (v_x->>'precio')::numeric <> round((v_x->>'precio')::numeric, 4) or (v_x->>'cantidad')::numeric <> round((v_x->>'cantidad')::numeric, 3) then
+      raise exception 'La línea %: la cantidad y el precio tienen que ser más de 0 (el precio, con 4 decimales como mucho; la cantidad, con 3).', coalesce(array_length(v_ex, 1), 0) + 1 using errcode = '22023';
+    end if;
+    v_ex := v_ex || ((v_x->>'cantidad')::numeric * (v_x->>'precio')::numeric);
+    v_imp := v_imp || round((v_x->>'cantidad')::numeric * (v_x->>'precio')::numeric * 100)::bigint;
+    v_rt := v_rt || coalesce((v_x->>'retencion')::boolean, false);
+  end loop;
+  v_n := array_length(v_ex, 1);
+  for v_k in 1..v_n loop
+    v_suma := v_suma + v_ex[v_k]; v_sum_imp := v_sum_imp + v_imp[v_k];
+    if v_ex[v_k] * 100 <> trunc(v_ex[v_k] * 100) then v_como := true; end if;
+  end loop;
+  v_base := round(v_suma * 100)::bigint;
+  if v_base <> v_sum_imp then
+    raise exception 'Las líneas, redondeadas, suman % € y la base sin redondear da % €: cambia un precio para que coincidan.',
+      public._conta_qbo_eur(v_sum_imp), public._conta_qbo_eur(v_base) using errcode = '23514';
+  end if;
+  -- El IVA: como Cegid (sobre la suma sin redondear) si alguna línea no es de céntimos exactos; si no, línea a línea (R23r).
+  v_iva_f := 0;
+  for v_k in 1..v_n loop
+    v_iva := v_iva || case when v_como then round(v_ex[v_k] * 21)::bigint else round(v_imp[v_k] * 0.21)::bigint end;
+    v_iva_f := v_iva_f + v_iva[v_k];
+  end loop;
+  if v_como then
+    v_falta := round(v_suma * 21)::bigint - v_iva_f;
+    v_iva_f := round(v_suma * 21)::bigint;
+    -- El céntimo que falta o sobra, a la línea más grande (y así).
+    select array_agg(k order by v_ex[k] desc, k) into v_orden from generate_series(1, v_n) k;
+    v_k := 0;
+    while v_falta <> 0 and v_k < 100 loop
+      v_iva[v_orden[(v_k % v_n) + 1]] := v_iva[v_orden[(v_k % v_n) + 1]] + sign(v_falta)::bigint;
+      v_falta := v_falta - sign(v_falta)::bigint;
+      v_k := v_k + 1;
+    end loop;
+  end if;
+  -- La retención de cada línea que la lleva: el 15 % de su importe, redondeado en la línea (como _conta_venta_cifras).
+  for v_k in 1..v_n loop
+    v_ret := v_ret || case when v_rt[v_k] then round(v_imp[v_k] * 0.15)::bigint else 0::bigint end;
+    v_sum_ret := v_sum_ret + v_ret[v_k];
+    v_l := v_l || jsonb_build_array(jsonb_build_object('importe_cent', v_imp[v_k], 'iva_cent', v_iva[v_k], 'ret_cent', v_ret[v_k], 'total_cent', v_imp[v_k] + v_iva[v_k] - v_ret[v_k]));
+  end loop;
+  return jsonb_build_object('base_cent', v_base, 'iva_cent', v_iva_f, 'ret_cent', v_sum_ret, 'total_cent', v_base + v_iva_f - v_sum_ret, 'como_cegid', v_como, 'lineas', v_l);
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_cifras_como_cegid(p_lineas jsonb); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_cifras_como_cegid(p_lineas jsonb) IS 'A09 · Interna: las cifras de unas líneas {cantidad, precio, retencion} como Cegid (base e IVA sobre la suma sin redondear si alguna no es de céntimos exactos; si no, el IVA línea a línea). La misma cuenta que cifrasDeLineas de _shared/factura/partirCobro.ts.';
+
+
+--
 -- Name: _conta_ciudad_proponer(uuid, uuid, text, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -40415,6 +40483,83 @@ COMMENT ON FUNCTION public.conta_banco_decidir(p_company uuid, p_clave text, p_d
 
 
 --
+-- Name: conta_banco_partir(uuid, text, integer, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_banco_partir(p_company uuid, p_clave text, p_cliente integer, p_lineas jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_cuenta uuid := public._conta_gestoria_puede(p_company);
+  v_cobro bigint; v_partes bigint; v_c jsonb; v_x jsonb; v_n int := 0; v_antes jsonb; v_d public.conta_banco_decision; v_quien text := public.conta_nombre_actor();
+  v_retiene boolean := public._conta_qbo_empresa_retiene(p_company);
+begin
+  if p_clave ~ '^mov:' then
+    select round(importe * 100)::bigint into v_cobro from public.conta_banco_cobro where company_id = p_company and movement_id::text = substr(p_clave, 5);
+    if v_cobro is null then raise exception 'Ese movimiento no es un cobro del banco de esta empresa.' using errcode = 'P0002'; end if;
+  elsif p_clave ~ '^tpv:' then
+    select round(importe * 100)::bigint into v_cobro from public.conta_banco_cobro_tarjeta where company_id = p_company
+       and pagado_en = split_part(substr(p_clave, 5), '|', 1)::timestamptz and importe = split_part(p_clave, '|', 2)::numeric;
+    if v_cobro is null then raise exception 'Ese pago con tarjeta no es de esta empresa.' using errcode = 'P0002'; end if;
+  else
+    raise exception 'La clave de un cobro empieza por mov: o tpv:.' using errcode = '22023';
+  end if;
+  if coalesce(p_cliente, 0) <= 0 then raise exception 'Para facturar hace falta el cliente.' using errcode = '22023'; end if;
+  if jsonb_typeof(p_lineas) <> 'array' or jsonb_array_length(p_lineas) not between 1 and 9 then
+    raise exception 'Entre 1 y 9 líneas.' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.conta_cegid_incidencia where company_id = p_company and origen_clave = p_clave and estado in ('mandando', 'mandada', 'facturada')) then
+    raise exception 'Este cobro ya está en las facturas del mes: no se vuelve a repartir.' using errcode = '55000';
+  end if;
+  select * into v_d from public.conta_banco_decision where company_id = p_company and clave = p_clave;
+  if v_d.decision in ('suplido_recibido', 'simplificada') then
+    raise exception 'Este cobro está apuntado como %: deshazlo antes de repartirlo.', case v_d.decision when 'suplido_recibido' then 'suplido recibido' else 'factura simplificada' end using errcode = '55000';
+  end if;
+  for v_x in select * from jsonb_array_elements(p_lineas) loop
+    v_n := v_n + 1;
+    if upper(btrim(coalesce(v_x->>'concepto', ''))) !~ '^[0-9A-Z]{1,5}$' then raise exception 'La línea %: elige su concepto.', v_n using errcode = '22023'; end if;
+    if length(btrim(coalesce(v_x->>'texto', ''))) > 250 then raise exception 'La línea %: el texto, 250 letras como mucho.', v_n using errcode = '22023'; end if;
+    if coalesce((v_x->>'retencion')::boolean, false) and not v_retiene then
+      raise exception 'La línea % lleva retención y esta empresa no factura con retención.', v_n using errcode = '22023';
+    end if;
+  end loop;
+  -- Lo que queda por facturar: lo cobrado menos lo que ya paga facturas que existen (R23l), si lo hay.
+  select coalesce(sum(cent), 0) into v_partes from public.conta_banco_decision_parte where company_id = p_company and clave = p_clave;
+  v_c := public._conta_cifras_como_cegid(p_lineas);
+  if (v_c->>'total_cent')::bigint <> v_cobro - v_partes then
+    raise exception 'Las líneas dan % € (base % € + IVA % €%) y %: no cuadra al céntimo.', public._conta_qbo_eur((v_c->>'total_cent')::bigint),
+      public._conta_qbo_eur((v_c->>'base_cent')::bigint), public._conta_qbo_eur((v_c->>'iva_cent')::bigint),
+      case when (v_c->>'ret_cent')::bigint > 0 then ' − retención ' || public._conta_qbo_eur((v_c->>'ret_cent')::bigint) || ' €' else '' end,
+      case when v_partes > 0 then 'lo que queda por facturar es ' || public._conta_qbo_eur(v_cobro - v_partes) || ' €' else 'se cobraron ' || public._conta_qbo_eur(v_cobro) || ' €' end
+      using errcode = '23514';
+  end if;
+  v_antes := case when v_d.clave is null then null else to_jsonb(v_d) - 'company_id' - 'account_id' - 'clave'
+    || jsonb_build_object('lineas', (select jsonb_agg(to_jsonb(l) - 'company_id' - 'account_id' order by l.n) from public.conta_banco_decision_linea l where l.company_id = p_company and l.clave = p_clave)) end;
+  insert into public.conta_banco_decision (company_id, account_id, clave, decision, concepto, cliente, texto, factura, quien, antes)
+  values (p_company, v_cuenta, p_clave, 'facturar', upper(btrim(p_lineas->0->>'concepto')), p_cliente, nullif(btrim(coalesce(p_lineas->0->>'texto', '')), ''), null, v_quien, v_antes)
+  on conflict (company_id, clave) do update set decision = excluded.decision, concepto = excluded.concepto, cliente = excluded.cliente,
+    texto = excluded.texto, factura = null, quien = excluded.quien, at = now(), antes = excluded.antes;
+  delete from public.conta_banco_decision_linea where company_id = p_company and clave = p_clave;
+  insert into public.conta_banco_decision_linea (company_id, clave, n, concepto, texto, cent, account_id, quien, cantidad, precio, retencion)
+  select p_company, p_clave, x.n::smallint, upper(btrim(x.l->>'concepto')), nullif(btrim(coalesce(x.l->>'texto', '')), ''), (v_c->'lineas'->(x.n::int - 1)->>'total_cent')::bigint,
+         v_cuenta, v_quien, (x.l->>'cantidad')::numeric, (x.l->>'precio')::numeric, coalesce((x.l->>'retencion')::boolean, false)
+    from jsonb_array_elements(p_lineas) with ordinality x(l, n);
+  return jsonb_build_object('cifras', v_c, 'frase', format('Apuntado: se factura al cliente %s en %s %s: base %s € + IVA %s €%s = %s €, lo cobrado.', p_cliente, v_n,
+    case when v_n = 1 then 'línea' else 'líneas' end, public._conta_qbo_eur((v_c->>'base_cent')::bigint), public._conta_qbo_eur((v_c->>'iva_cent')::bigint),
+    case when (v_c->>'ret_cent')::bigint > 0 then ' − retención ' || public._conta_qbo_eur((v_c->>'ret_cent')::bigint) || ' €' else '' end,
+    public._conta_qbo_eur((v_c->>'total_cent')::bigint)));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_banco_partir(p_company uuid, p_clave text, p_cliente integer, p_lineas jsonb); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_banco_partir(p_company uuid, p_clave text, p_cliente integer, p_lineas jsonb) IS 'A09 · «Sí, como su factura de <mes>» y «Repartir a mano»: un cobro del banco o con tarjeta, a facturar en varias líneas {concepto, texto, cantidad, precio, retencion}, si dan lo cobrado al céntimo como las calcula Cegid. Solo quien puede en la gestoría.';
+
+
+--
 -- Name: conta_banco_simplificada(uuid, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -66669,6 +66814,8 @@ declare
   v_seco boolean := coalesce(current_setting('conta.qbo_en_seco', true), '') = 'si'; v_mes_serv date; v_nota text;
   v_trabajo uuid := nullif(current_setting('conta.qbo_trabajo', true), '')::uuid; v_job public.conta_qbo_emision; v_plan jsonb;
   v_ret bigint; v_retiene boolean; v_ret15 uuid;
+  -- A09 · Las líneas partidas como Cegid (cantidad × precio de 4 decimales): su suma sin redondear y si la factura lleva alguna.
+  v_exacta numeric; v_hay_partida boolean; v_linea_ok boolean;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
@@ -66749,14 +66896,30 @@ begin
       raise exception 'Algún cobro de la factura del cliente % ya tiene factura.', v_cli using errcode = '23505';
     end if;
     -- Sus líneas: base + IVA al 21 % línea a línea, que dan exactamente lo cobrado.
-    v_base := 0; v_iva := 0; v_ret := 0;
+    v_base := 0; v_iva := 0; v_ret := 0; v_exacta := 0; v_hay_partida := false; v_linea_ok := true;
     for v_l in select * from jsonb_array_elements(v_x->'lineas') loop
       if nullif(btrim(v_l->>'concepto'), '') is null then raise exception 'Una línea de la factura del cliente % no tiene concepto.', v_cli using errcode = '22023'; end if;
-      -- R23r · El IVA línea a línea (decisión de Julio, 30/11): la cuota de cada línea es su base al 21 %, redondeada, sin
-      -- ningún céntimo de margen; la de la factura (y la 477 del asiento), su suma.
-      if (v_l->>'iva_cent')::bigint <> round((v_l->>'base_cent')::numeric * 0.21) then
-        raise exception 'Una línea de la factura del cliente % no lleva su IVA al 21 %% redondeado en la línea: no se emite.', v_cli using errcode = '23514';
+      -- A09 · Una línea partida como Cegid: su base es su cantidad por su precio (hasta 4 decimales), redondeada.
+      if nullif(v_l->>'precio', '') is not null then
+        if coalesce((v_l->>'cantidad')::numeric, 0) <= 0 or (v_l->>'precio')::numeric <= 0
+           or (v_l->>'precio')::numeric <> round((v_l->>'precio')::numeric, 4) or (v_l->>'cantidad')::numeric <> round((v_l->>'cantidad')::numeric, 3) then
+          raise exception 'Una línea de la factura del cliente % lleva una cantidad o un precio que no valen (más de 0; el precio, con 4 decimales como mucho).', v_cli using errcode = '22023';
+        end if;
+        if round((v_l->>'cantidad')::numeric * (v_l->>'precio')::numeric * 100) <> (v_l->>'base_cent')::bigint then
+          raise exception 'Una línea de la factura del cliente % no es su cantidad por su precio: no se emite.', v_cli using errcode = '23514';
+        end if;
+        v_exacta := v_exacta + (v_l->>'cantidad')::numeric * (v_l->>'precio')::numeric;
+        if (v_l->>'cantidad')::numeric * (v_l->>'precio')::numeric * 100 <> (v_l->>'base_cent')::bigint then v_hay_partida := true; end if;
+      else
+        v_exacta := v_exacta + (v_l->>'base_cent')::numeric / 100;
       end if;
+      -- R23r · El IVA línea a línea (decisión de Julio, 30/11): la cuota de cada línea es su base al 21 %, redondeada, sin
+      -- ningún céntimo de margen; la de la factura (y la 477 del asiento), su suma. A09 · Con alguna línea partida como Cegid
+      -- (sin céntimos exactos), la de la factura va sobre la suma sin redondear (abajo); cada línea, ni negativa.
+      if (v_l->>'iva_cent')::bigint < 0 then
+        raise exception 'Una línea de la factura del cliente % lleva un IVA negativo: no se emite.', v_cli using errcode = '23514';
+      end if;
+      if (v_l->>'iva_cent')::bigint <> round((v_l->>'base_cent')::numeric * 0.21) then v_linea_ok := false; end if;
       -- A03 · La retención de la línea: solo en la empresa que retiene, y el 15 %% de su base redondeado en la línea (como
       -- _conta_venta_cifras). En otra empresa (QBO), ninguna: como siempre.
       if coalesce((v_l->>'retencion_cent')::bigint, 0) <> 0 then
@@ -66767,6 +66930,18 @@ begin
       end if;
       v_base := v_base + (v_l->>'base_cent')::bigint; v_iva := v_iva + (v_l->>'iva_cent')::bigint;
     end loop;
+    -- A09 · El IVA: con alguna línea partida como Cegid, el 21 % de la suma sin redondear, redondeado al final, y la base, esa suma
+    -- redondeada (como Cegid); si no, línea a línea (R23r), como siempre.
+    if v_hay_partida then
+      if round(v_exacta * 100) <> v_base then
+        raise exception 'Las líneas de la factura del cliente % suman % € redondeadas y % € sin redondear: no se emite.', v_cli, public._conta_qbo_eur(v_base), public._conta_qbo_eur(round(v_exacta * 100)::bigint) using errcode = '23514';
+      end if;
+      if v_iva <> round(v_exacta * 21) then
+        raise exception 'El IVA de la factura del cliente % no es el 21 %% de la suma de sus líneas sin redondear (% €), como en Cegid: no se emite.', v_cli, public._conta_qbo_eur(round(v_exacta * 21)::bigint) using errcode = '23514';
+      end if;
+    elsif not v_linea_ok then
+      raise exception 'Una línea de la factura del cliente % no lleva su IVA al 21 %% redondeado en la línea: no se emite.', v_cli using errcode = '23514';
+    end if;
     -- R23d · Sus suplidos: sin IVA y fuera de la base; cada uno con qué es y más de 0 €.
     v_sup := 0;
     for v_s in select * from jsonb_array_elements(coalesce(v_x->'suplidos', '[]'::jsonb)) loop
@@ -66848,7 +67023,9 @@ begin
     perform public._conta_cobro_cuenta_cliente(p_company, v_party, v_quien);
     v_lin := '[]'::jsonb; v_fact := jsonb_build_object('lineas', '[]'::jsonb);
     for v_l in select * from jsonb_array_elements(v_x->'lineas') loop
-      v_lin := v_lin || jsonb_build_array(jsonb_build_object('concepto', btrim(v_l->>'concepto'), 'cantidad', 1, 'precio', (v_l->>'base_cent')::numeric / 100,
+      -- A09 · Una línea partida como Cegid, con su cantidad y su precio (2 × 1,6529); si no, 1 × su base.
+      v_lin := v_lin || jsonb_build_array(jsonb_build_object('concepto', btrim(v_l->>'concepto'),
+        'cantidad', coalesce(nullif(v_l->>'cantidad', '')::numeric, 1), 'precio', coalesce(nullif(v_l->>'precio', '')::numeric, (v_l->>'base_cent')::numeric / 100),
         'descuento', 0, 'tipo_id', v_tipo, 'cuenta_id', v_705,
         -- A03 · La retención de la línea, si la lleva.
         'retencion_id', case when coalesce((v_l->>'retencion_cent')::bigint, 0) <> 0 then v_ret15 end));
@@ -127985,9 +128162,14 @@ CREATE TABLE public.conta_banco_decision_linea (
     account_id uuid NOT NULL,
     quien text,
     at timestamp with time zone DEFAULT now() NOT NULL,
+    cantidad numeric(12,3),
+    precio numeric(14,4),
+    retencion boolean,
+    CONSTRAINT conta_banco_decision_linea_cantidad_check CHECK (((cantidad IS NULL) OR (cantidad > (0)::numeric))),
     CONSTRAINT conta_banco_decision_linea_cent_check CHECK ((cent > 0)),
     CONSTRAINT conta_banco_decision_linea_concepto_check CHECK ((concepto ~ '^[0-9A-Z]{1,5}$'::text)),
     CONSTRAINT conta_banco_decision_linea_n_check CHECK (((n >= 1) AND (n <= 9))),
+    CONSTRAINT conta_banco_decision_linea_precio_check CHECK (((precio IS NULL) OR (precio > (0)::numeric))),
     CONSTRAINT conta_banco_decision_linea_texto_check CHECK (((texto IS NULL) OR (length(texto) <= 250)))
 );
 
@@ -127997,6 +128179,27 @@ CREATE TABLE public.conta_banco_decision_linea (
 --
 
 COMMENT ON TABLE public.conta_banco_decision_linea IS 'R23m · Las líneas de una decisión de facturar un cobro del banco o con tarjeta (conta_banco_decision): concepto de Cegid, texto y céntimos de cada una. La 1 lleva la clave del cobro y las demás «<clave>:l<n>».';
+
+
+--
+-- Name: COLUMN conta_banco_decision_linea.cantidad; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_banco_decision_linea.cantidad IS 'A09 · Una línea partida como Cegid: cuántas (hasta 3 decimales).';
+
+
+--
+-- Name: COLUMN conta_banco_decision_linea.precio; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_banco_decision_linea.precio IS 'A09 · Una línea partida como Cegid: el precio de una, sin IVA, hasta 4 decimales (1,6529). «cent» es su parte de lo cobrado.';
+
+
+--
+-- Name: COLUMN conta_banco_decision_linea.retencion; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_banco_decision_linea.retencion IS 'A09 · Una línea partida como Cegid: si lleva la retención del 15 % (solo la empresa que retiene).';
 
 
 --
@@ -128653,9 +128856,13 @@ CREATE TABLE public.conta_cegid_incidencia (
     retirada_at timestamp with time zone,
     retirada_por text,
     retirada_incidencia integer,
+    cantidad numeric(12,3),
+    precio numeric(14,4),
+    retencion_cent bigint,
     CONSTRAINT conta_cegid_incidencia_estado_check CHECK ((estado = ANY (ARRAY['mandando'::text, 'mandada'::text, 'facturada'::text, 'deshecha'::text, 'fallo'::text]))),
     CONSTRAINT conta_cegid_incidencia_mes_check CHECK ((mes ~ '^\d{4}-(0[1-9]|1[0-2])$'::text)),
-    CONSTRAINT conta_cegid_incidencia_parte_check CHECK ((parte = ANY (ARRAY['recibo'::text, 'recargo'::text, 'decision'::text])))
+    CONSTRAINT conta_cegid_incidencia_parte_check CHECK ((parte = ANY (ARRAY['recibo'::text, 'recargo'::text, 'decision'::text]))),
+    CONSTRAINT conta_cegid_incidencia_retencion_cent_check CHECK (((retencion_cent IS NULL) OR (retencion_cent >= 0)))
 );
 
 
@@ -128692,6 +128899,20 @@ COMMENT ON COLUMN public.conta_cegid_incidencia.retirada_at IS 'R23 · Cuándo s
 --
 
 COMMENT ON COLUMN public.conta_cegid_incidencia.retirada_incidencia IS 'R23 · El número que tenía la línea en Cegid antes de retirarla.';
+
+
+--
+-- Name: COLUMN conta_cegid_incidencia.precio; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_cegid_incidencia.precio IS 'A09 · Una línea partida como Cegid: su precio (hasta 4 decimales); base = cantidad × precio redondeado.';
+
+
+--
+-- Name: COLUMN conta_cegid_incidencia.retencion_cent; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_cegid_incidencia.retencion_cent IS 'A09 · Una línea partida como Cegid: su retención, en céntimos (total = base + su parte del IVA − retención).';
 
 
 --
@@ -191125,6 +191346,14 @@ GRANT ALL ON FUNCTION public._conta_cierre_serie(p_company uuid, p_canal uuid) T
 
 
 --
+-- Name: FUNCTION _conta_cifras_como_cegid(p_lineas jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cifras_como_cegid(p_lineas jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cifras_como_cegid(p_lineas jsonb) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_ciudad_proponer(p_account uuid, p_party uuid, p_cp text, p_otra jsonb, p_duda text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -198459,6 +198688,15 @@ GRANT ALL ON FUNCTION public.conta_banco_cobros_guardar(p_company uuid, p_filas 
 REVOKE ALL ON FUNCTION public.conta_banco_decidir(p_company uuid, p_clave text, p_decision text, p_concepto text, p_cliente integer, p_texto text, p_factura text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_banco_decidir(p_company uuid, p_clave text, p_decision text, p_concepto text, p_cliente integer, p_texto text, p_factura text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_banco_decidir(p_company uuid, p_clave text, p_decision text, p_concepto text, p_cliente integer, p_texto text, p_factura text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_banco_partir(p_company uuid, p_clave text, p_cliente integer, p_lineas jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_banco_partir(p_company uuid, p_clave text, p_cliente integer, p_lineas jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_banco_partir(p_company uuid, p_clave text, p_cliente integer, p_lineas jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_banco_partir(p_company uuid, p_clave text, p_cliente integer, p_lineas jsonb) TO service_role;
 
 
 --
