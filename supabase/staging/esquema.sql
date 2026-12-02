@@ -8412,6 +8412,51 @@ end $$;
 
 
 --
+-- Name: _conta_gc_cobros_de_antes(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_gc_cobros_de_antes(p_company uuid, p_mes date) RETURNS TABLE(gc_id text, fecha date, llegada date, importe numeric, cliente integer)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with desde as (
+    -- El primer mes que la empresa factura con Sumied (algo mandado a Cegid desde aquí); sin nada, este.
+    select coalesce((select min((i.mes || '-01')::date) from public.conta_cegid_incidencia i where i.company_id = p_company), p_mes) d
+  ), c as (
+    select g.gc_id, g.fecha, p.llegada, g.importe,
+           (select cc.codigo_cliente from public.conta_gc_mandato mm
+              join public.conta_gc_cliente gcl on gcl.company_id = mm.company_id and gcl.gc_id = mm.gc_cliente_id
+              join public.conta_cobro_cliente cc on cc.company_id = mm.company_id and cc.party_id = gcl.party_id
+             where mm.company_id = g.company_id and mm.gc_id = g.mandato_gc_id and cc.codigo_cliente is not null limit 1) cliente
+      from public.conta_gc_cobro g
+      join public.conta_gc_payout p on p.company_id = g.company_id and p.gc_id = g.payout_gc_id
+     where g.company_id = p_company and g.estado in ('confirmed', 'paid_out')
+       and p_mes = date_trunc('month', p_mes)::date and p_mes >= (select d from desde)
+       and g.fecha < p_mes and p.llegada >= p_mes and p.llegada < (p_mes + interval '1 month')::date
+  )
+  -- Ya mandado en ESTE mes: es de este mes (sigue en la lista aunque luego tenga su factura). Si no: sin incidencia viva de
+  -- otro mes, sin factura de Sumied y sin factura de Cegid de su cliente por ese importe desde el mes del cobro.
+  select c.gc_id, c.fecha, c.llegada, c.importe, c.cliente from c
+   where exists (select 1 from public.conta_cegid_incidencia i where i.company_id = p_company and i.gc_cobro_id = c.gc_id
+                   and i.estado in ('mandando', 'mandada', 'facturada') and i.mes = to_char(p_mes, 'YYYY-MM'))
+      or (not exists (select 1 from public.conta_cegid_incidencia i where i.company_id = p_company and i.gc_cobro_id = c.gc_id
+                        and i.estado in ('mandando', 'mandada', 'facturada'))
+          and not exists (select 1 from public.conta_gc_cobro_factura f where f.company_id = p_company and f.gc_id = c.gc_id)
+          and not exists (select 1 from public.conta_cegid_factura f where f.company_id = p_company and c.cliente is not null and f.cliente = c.cliente
+                            and round(f.total * 100) = round(c.importe * 100)
+                            and f.fecha_cegid >= to_char(date_trunc('month', c.fecha), 'YYYYMMDD')::bigint))
+   order by c.fecha, c.gc_id
+$$;
+
+
+--
+-- Name: FUNCTION _conta_gc_cobros_de_antes(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_gc_cobros_de_antes(p_company uuid, p_mes date) IS 'A05 (Julio, 02/12) · Lo cobrado en el mes lleva factura del mes: los cobros de GoCardless de antes del mes que se pagan en una remesa del mes y no tienen factura (ni incidencia viva de otro mes, ni factura de Sumied, ni factura de Cegid de su cliente por ese importe desde el mes del cobro). Desde el primer mes que la empresa factura con Sumied. Lo usan conta_qbo_relacion_del_mes, conta_gc_cobros_de_antes y la edge conta-cegid-mandar.';
+
+
+--
 -- Name: _conta_gc_copia_no_se_cambia(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -12294,7 +12339,8 @@ CREATE FUNCTION public._conta_qbo_contasimple_cobros(p_company uuid, p_mes text)
        and not exists (select 1 from public.conta_cegid_incidencia i where i.company_id = g.company_id and i.gc_cobro_id = g.gc_id and i.estado = 'mandada')
        and not exists (select 1 from public.conta_gc_cobro_factura f where f.company_id = g.company_id and f.gc_id = g.gc_id)
   ), cs as (
-    select c.* from c where coalesce(c.elegido = '0016', upper(coalesce(c.sus, '')) ~ 'CONTA ?SIMPLE')
+    -- A03 · El concepto de Contasimple de la empresa: el 0016 en QBO, el 0012 en el Cegid de la autónoma.
+    select c.* from c where coalesce(c.elegido = (select x.codigo from public._conta_qbo_contasimple_de(p_company) x), upper(coalesce(c.sus, '')) ~ 'CONTA ?SIMPLE')
   ), cli as (
     select cs.gc_id, count(distinct k.party_id) n, min(k.party_id::text)::uuid party, min(k.codigo_cliente) codigo, count(distinct k.codigo_cliente) ncod
       from cs left join public.conta_cobro_cliente k on k.company_id = p_company and k.gc_cliente_id = cs.gc_cliente and k.party_id is not null
@@ -12311,6 +12357,17 @@ CREATE FUNCTION public._conta_qbo_contasimple_cobros(p_company uuid, p_mes text)
               when cs.cent - round(cs.cent / 1.21) <> round(round(cs.cent / 1.21) * 0.21) then 'Ninguna base con el IVA del 21 % da el cobro al céntimo.' end,
          cs.iban
     from cs join cli on cli.gc_id = cs.gc_id
+$$;
+
+
+--
+-- Name: _conta_qbo_contasimple_de(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_contasimple_de(p_company uuid) RETURNS TABLE(codigo text, nombre text, con_mes boolean)
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select case when public._conta_qbo_empresa_retiene(p_company) then '0012' else '0016' end, 'Contasimple'::text, true
 $$;
 
 
@@ -12508,6 +12565,17 @@ end $$;
 --
 
 COMMENT ON FUNCTION public._conta_qbo_emitir_si_cuadra() IS 'R23f · Antes de apuntar una factura emitida de Sumied (conta_factura_sumied_emitida), la relación de cobros y facturas del mes tiene que cuadrar al céntimo. Se mira una vez por transacción y mes.';
+
+
+--
+-- Name: _conta_qbo_empresa_retiene(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_empresa_retiene(p_company uuid) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select p_company = 'dc43e21d-2992-4eb3-a378-c867f86d6644'::uuid
+$$;
 
 
 --
@@ -14759,6 +14827,7 @@ CREATE FUNCTION public._conta_venta_cifras(p_id uuid) RETURNS jsonb
     AS $$
 declare
   v_f public.customer_invoice; v_ret numeric := 0; v_base numeric; v_iva numeric; v_rec numeric; v_retencion numeric;
+  v_ret_lineas numeric; v_pct_lineas numeric;
   v_tipos jsonb; v_cuentas jsonb;
 begin
   select * into v_f from public.customer_invoice where id = p_id;
@@ -14778,6 +14847,13 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('cuenta_id', revenue_account_id, 'base', s) order by revenue_account_id), '[]') into v_cuentas
     from (select revenue_account_id, sum(amount) s from public.customer_invoice_line where invoice_id = p_id group by revenue_account_id) x;
   v_retencion := round(v_base * coalesce(v_ret, 0) / 100, 2);
+  -- A03 · Sin retención en la factura, la de sus líneas (la autónoma: solo las que la llevan, como en su Cegid), redondeada
+  -- en cada línea. Sin ninguna línea con retención, como siempre.
+  if v_f.withholding_rate_id is null then
+    select sum(round(l.amount * w.rate / 100, 2)), max(w.rate) into v_ret_lineas, v_pct_lineas
+      from public.customer_invoice_line l join public.withholding_rate w on w.id = l.withholding_rate_id where l.invoice_id = p_id;
+    if v_ret_lineas is not null then v_retencion := v_ret_lineas; v_ret := v_pct_lineas; end if;
+  end if;
   return jsonb_build_object('base', v_base, 'iva', v_iva, 'recargo', v_rec, 'retencion', v_retencion, 'retencion_pct', coalesce(v_ret, 0),
                             'total', v_base + v_iva + v_rec - v_retencion, 'tipos', v_tipos, 'cuentas', v_cuentas);
 end $$;
@@ -51887,6 +51963,30 @@ end $$;
 
 
 --
+-- Name: conta_gc_cobros_de_antes(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_gc_cobros_de_antes(p_company uuid, p_mes date) RETURNS TABLE(gc_id text, fecha date, llegada date, importe numeric, cliente integer)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if p_mes is null or p_mes <> date_trunc('month', p_mes)::date then raise exception 'El mes va como el día 1 del mes.' using errcode = '22023'; end if;
+  return query select * from public._conta_gc_cobros_de_antes(p_company, p_mes);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_gc_cobros_de_antes(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_gc_cobros_de_antes(p_company uuid, p_mes date) IS 'A05 · Para «Facturar el mes»: los cobros de GoCardless de antes del mes, pagados en una remesa del mes y sin factura, que se facturan en este mes (_conta_gc_cobros_de_antes). Solo quien es de la cuenta.';
+
+
+--
 -- Name: conta_gc_contar_copia(uuid, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -66172,12 +66272,14 @@ CREATE FUNCTION public.conta_qbo_contasimple_del_mes(p_company uuid, p_mes text)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
-declare v_cuenta uuid; v_serv text; v_fact jsonb; v_fuera jsonb;
+declare v_cuenta uuid; v_serv text; v_fact jsonb; v_fuera jsonb; v_nombre text; v_con_mes boolean;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   if p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
   v_serv := public._conta_qbo_mes_palabras(((p_mes || '-01')::date - interval '1 month')::date);
+  -- A03 · Cómo se llama su línea: «Contasimple · <mes>» en las dos empresas (la de la autónoma, igual que la de QBO).
+  select x.nombre, x.con_mes into v_nombre, v_con_mes from public._conta_qbo_contasimple_de(p_company) x;
   with k (gc_id, fecha, cent, base_cent, cliente, nombre, porque, iban, via) as (
   -- Las cuotas de Contasimple cobradas por GoCardless (no van a Cegid).
   select c0.gc_id, c0.fecha, c0.cent, round(c0.cent / 1.21)::bigint, c0.cliente, c0.nombre, c0.porque, c0.iban, 'gc'
@@ -66206,13 +66308,13 @@ begin
   select (select coalesce(jsonb_agg(x order by x->>'orden'), '[]'::jsonb) from (
     select jsonb_build_object('orden', lpad(k.cliente::text, 9, '0'), 'cliente', k.cliente, 'nombre', min(k.nombre),
       'cobros', jsonb_agg(k.gc_id order by k.fecha, k.gc_id),
-      'lineas', jsonb_agg(jsonb_build_object('concepto', 'Contasimple · ' || v_serv, 'base_cent', k.base_cent, 'iva_cent', k.cent - k.base_cent) order by k.fecha, k.gc_id),
+      'lineas', jsonb_agg(jsonb_build_object('concepto', case when v_con_mes then v_nombre || ' · ' || v_serv else v_nombre end, 'base_cent', k.base_cent, 'iva_cent', k.cent - k.base_cent) order by k.fecha, k.gc_id),
       'suplidos', '[]'::jsonb,
       'total_cent', sum(k.cent),
       -- Lo que pinta su PDF: una fila por cobro; la forma de pago, la de sus cobros (la domiciliación con su cuenta oculta, la
       -- transferencia o la tarjeta; «Varias formas» si son distintas), pagada el día del último cobro.
       'pdf', jsonb_build_object(
-        'filas', jsonb_agg(jsonb_build_object('tipo', 'linea', 'nombre', 'Contasimple', 'mes', v_serv, 'explicacion', null, 'cantidad', 1,
+        'filas', jsonb_agg(jsonb_build_object('tipo', 'linea', 'nombre', v_nombre, 'mes', case when v_con_mes then v_serv end, 'explicacion', null, 'cantidad', 1,
                                               'precioCent', k.base_cent, 'importeCent', k.base_cent) order by k.fecha, k.gc_id),
         'pago', case when count(distinct k.via) > 1 then jsonb_build_object('forma', 'Varias formas', 'detalle', null)
                      when min(k.via) = 'banco' then jsonb_build_object('forma', 'Transferencia bancaria', 'detalle', null)
@@ -66525,6 +66627,7 @@ declare
   v_sup bigint; v_s jsonb; v_cta521 uuid; v_pos int; v_pdf jsonb; v_pdf_base bigint; v_pdf_sup bigint;
   v_seco boolean := coalesce(current_setting('conta.qbo_en_seco', true), '') = 'si'; v_mes_serv date; v_nota text;
   v_trabajo uuid := nullif(current_setting('conta.qbo_trabajo', true), '')::uuid; v_job public.conta_qbo_emision; v_plan jsonb;
+  v_ret bigint; v_retiene boolean; v_ret15 uuid;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
@@ -66550,6 +66653,10 @@ begin
   if not v_seco and coalesce(v_m.quedan_en_cegid, 1) <> 0 then
     raise exception 'En Cegid siguen % líneas de % sin retirar: no se emite hasta que no quede ninguna.', coalesce(v_m.quedan_en_cegid, 0), p_mes using errcode = '23514';
   end if;
+  -- A03 · La empresa que factura con retención (la autónoma, persona física): sus líneas pueden llevar la del 15 %.
+  v_retiene := public._conta_qbo_empresa_retiene(p_company);
+  select id into v_ret15 from public.withholding_rate where is_system and code = 'profesional' and rate = 15 limit 1;
+  if v_retiene and v_ret15 is null then raise exception 'No encuentro la retención del 15 %% de profesionales.' using errcode = '23514'; end if;
   -- El visto bueno de QBO de esa serie y mes.
   select * into v_vb from public.conta_factura_visto_bueno where company_id = p_company and mes = (p_mes || '-01')::date and serie = p_serie and sustituido_at is null;
   if v_vb.id is null then raise exception 'Falta el visto bueno de QBO de la serie % de %.', p_serie, p_mes using errcode = '23514'; end if;
@@ -66580,6 +66687,10 @@ begin
   v_n := 0; v_cent := 0;
   for v_x in select * from jsonb_array_elements(p_facturas) loop
     v_cli := (v_x->>'cliente')::int;
+    -- A03 · Una línea con retención solo en la empresa que factura con retención (la autónoma); en otra (QBO), nunca.
+    if not v_retiene and exists (select 1 from jsonb_array_elements(coalesce(v_x->'lineas', '[]'::jsonb)) l where coalesce((l->>'retencion_cent')::bigint, 0) <> 0) then
+      raise exception 'Una línea de la factura del cliente % lleva retención y esta empresa no factura con retención: no se emite.', v_cli using errcode = '23514';
+    end if;
     if exists (select 1 from public.conta_factura_sumied_emitida where company_id = p_company and mes = p_mes and serie = p_serie and cliente = v_cli) then
       raise exception 'El cliente % ya tiene su factura de la serie % de %.', v_cli, p_serie, p_mes using errcode = '23505';
     end if;
@@ -66597,13 +66708,21 @@ begin
       raise exception 'Algún cobro de la factura del cliente % ya tiene factura.', v_cli using errcode = '23505';
     end if;
     -- Sus líneas: base + IVA al 21 % línea a línea, que dan exactamente lo cobrado.
-    v_base := 0; v_iva := 0;
+    v_base := 0; v_iva := 0; v_ret := 0;
     for v_l in select * from jsonb_array_elements(v_x->'lineas') loop
       if nullif(btrim(v_l->>'concepto'), '') is null then raise exception 'Una línea de la factura del cliente % no tiene concepto.', v_cli using errcode = '22023'; end if;
       -- R23r · El IVA línea a línea (decisión de Julio, 30/11): la cuota de cada línea es su base al 21 %, redondeada, sin
       -- ningún céntimo de margen; la de la factura (y la 477 del asiento), su suma.
       if (v_l->>'iva_cent')::bigint <> round((v_l->>'base_cent')::numeric * 0.21) then
         raise exception 'Una línea de la factura del cliente % no lleva su IVA al 21 %% redondeado en la línea: no se emite.', v_cli using errcode = '23514';
+      end if;
+      -- A03 · La retención de la línea: solo en la empresa que retiene, y el 15 %% de su base redondeado en la línea (como
+      -- _conta_venta_cifras). En otra empresa (QBO), ninguna: como siempre.
+      if coalesce((v_l->>'retencion_cent')::bigint, 0) <> 0 then
+        if (v_l->>'retencion_cent')::bigint <> round((v_l->>'base_cent')::numeric * 0.15) then
+          raise exception 'Una línea de la factura del cliente % no lleva su retención del 15 %% redondeada en la línea: no se emite.', v_cli using errcode = '23514';
+        end if;
+        v_ret := v_ret + (v_l->>'retencion_cent')::bigint;
       end if;
       v_base := v_base + (v_l->>'base_cent')::bigint; v_iva := v_iva + (v_l->>'iva_cent')::bigint;
     end loop;
@@ -66614,8 +66733,10 @@ begin
       if coalesce((v_s->>'cent')::bigint, 0) <= 0 then raise exception 'Un suplido de la factura del cliente % es de 0 €.', v_cli using errcode = '22023'; end if;
       v_sup := v_sup + (v_s->>'cent')::bigint;
     end loop;
-    if v_base + v_iva + v_sup <> v_suma then
-      raise exception 'La factura del cliente % saldría por % € y sus cobros son % €: no se emite.', v_cli, public._conta_qbo_eur(v_base + v_iva + v_sup), public._conta_qbo_eur(v_suma) using errcode = '23514';
+    -- A03 · Con su retención, si la lleva (la autónoma): base + IVA − retención + suplidos = lo cobrado, al céntimo.
+    if v_ret <> 0 and v_sup <> 0 then raise exception 'La factura del cliente % lleva retención y suplidos: aún no se emite así.', v_cli using errcode = '23514'; end if;
+    if v_base + v_iva - v_ret + v_sup <> v_suma then
+      raise exception 'La factura del cliente % saldría por % € y sus cobros son % €: no se emite.', v_cli, public._conta_qbo_eur(v_base + v_iva - v_ret + v_sup), public._conta_qbo_eur(v_suma) using errcode = '23514';
     end if;
     -- R23g · Lo que pinta su PDF: las mismas cifras que sus líneas (las filas suman la base; los suplidos, los suyos).
     v_pdf := v_x->'pdf';
@@ -66667,6 +66788,7 @@ begin
 
   -- La nota de la factura: el mes del servicio en palabras (QBO cobra a mes vencido: el de antes del de la factura).
   v_mes_serv := ((p_mes || '-01')::date - interval '1 month')::date;
+  -- A03 · También la autónoma: su factura es igual que la de QBO (Julio, 01/12, 21:42).
   v_nota := 'Servicios de ' || (array['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'])[extract(month from v_mes_serv)::int]
             || ' de ' || extract(year from v_mes_serv)::int || '.';
 
@@ -66686,7 +66808,9 @@ begin
     v_lin := '[]'::jsonb; v_fact := jsonb_build_object('lineas', '[]'::jsonb);
     for v_l in select * from jsonb_array_elements(v_x->'lineas') loop
       v_lin := v_lin || jsonb_build_array(jsonb_build_object('concepto', btrim(v_l->>'concepto'), 'cantidad', 1, 'precio', (v_l->>'base_cent')::numeric / 100,
-        'descuento', 0, 'tipo_id', v_tipo, 'cuenta_id', v_705));
+        'descuento', 0, 'tipo_id', v_tipo, 'cuenta_id', v_705,
+        -- A03 · La retención de la línea, si la lleva.
+        'retencion_id', case when coalesce((v_l->>'retencion_cent')::bigint, 0) <> 0 then v_ret15 end));
       v_fact := jsonb_set(v_fact, '{lineas}', (v_fact->'lineas') || jsonb_build_array(jsonb_build_object('ivaCent', (v_l->>'iva_cent')::bigint)));
     end loop;
     v_g := public.conta_venta_guardar(p_company, null, jsonb_build_object('cliente_id', v_party, 'fecha', v_hoy, 'serie', p_serie,
@@ -76259,7 +76383,7 @@ CREATE FUNCTION public.conta_venta_guardar(p_company uuid, p_id uuid, p_datos js
 declare
   v_cuenta uuid; v_f public.customer_invoice; v_id uuid := p_id; v_l jsonb; v_pos int := 0; v_t public.tax_rate; v_cta uuid;
   v_cli jsonb := '{}'::jsonb; v_party uuid := nullif(p_datos->>'cliente_id', '')::uuid; v_cifras jsonb; v_nuevo boolean := p_id is null;
-  v_cant numeric; v_precio numeric; v_dto numeric;
+  v_cant numeric; v_precio numeric; v_dto numeric; v_wl uuid;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.current_user_is_admin_or_manager_of(v_cuenta) then
@@ -76327,10 +76451,21 @@ begin
       v_cant := coalesce((v_l->>'cantidad')::numeric, 1);
       v_precio := coalesce((v_l->>'precio')::numeric, 0);
       v_dto := coalesce((v_l->>'descuento')::numeric, 0);
+      -- A03 · La retención de la línea (la autónoma: la llevan unas líneas y otras no, como en su Cegid). No con la de la
+      -- factura: o una o la otra.
+      v_wl := nullif(v_l->>'retencion_id', '')::uuid;
+      if v_wl is not null then
+        if nullif(p_datos->>'retencion_id', '') is not null then
+          raise exception 'La línea %: la factura ya lleva su retención; una línea no lleva otra.', v_pos using errcode = '22023';
+        end if;
+        if not exists (select 1 from public.withholding_rate w where w.id = v_wl and (w.company_id is null or w.company_id = p_company)) then
+          raise exception 'La línea %: esa retención no existe.', v_pos using errcode = '22023';
+        end if;
+      end if;
       insert into public.customer_invoice_line (account_id, company_id, invoice_id, position, concept, quantity, unit_price, discount_pct,
-                                             tax_rate_id, tax_pct, surcharge_pct, revenue_account_id, amount)
+                                             tax_rate_id, tax_pct, surcharge_pct, revenue_account_id, amount, withholding_rate_id)
       values (v_cuenta, p_company, v_id, v_pos, btrim(v_l->>'concepto'), v_cant, v_precio, v_dto,
-              v_t.id, v_t.rate, v_t.surcharge_rate, v_cta, round(v_cant * v_precio * (1 - v_dto / 100), 2));
+              v_t.id, v_t.rate, v_t.surcharge_rate, v_cta, round(v_cant * v_precio * (1 - v_dto / 100), 2), v_wl);
     end loop;
   end if;
 
@@ -136217,6 +136352,7 @@ CREATE TABLE public.customer_invoice_line (
     revenue_account_id uuid NOT NULL,
     amount numeric(14,2) NOT NULL,
     tax_amount numeric(14,2),
+    withholding_rate_id uuid,
     CONSTRAINT customer_invoice_line_concept_check CHECK ((btrim(concept) <> ''::text)),
     CONSTRAINT customer_invoice_line_discount_pct_check CHECK (((discount_pct >= (0)::numeric) AND (discount_pct <= (100)::numeric)))
 );
@@ -136234,6 +136370,13 @@ COMMENT ON TABLE public.customer_invoice_line IS 'V01 · Las líneas de una fact
 --
 
 COMMENT ON COLUMN public.customer_invoice_line.tax_amount IS 'V01b · La cuota de IVA de la línea, guardada al emitir (la del libro de su asiento). Nula en un borrador. El PDF y las cifras de una emitida la leen; nada la recalcula.';
+
+
+--
+-- Name: COLUMN customer_invoice_line.withholding_rate_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.customer_invoice_line.withholding_rate_id IS 'A03 · La retención del IRPF de esta línea (persona física que retiene solo en unas líneas, como en su Cegid). Sin retención en la factura (customer_invoice.withholding_rate_id), la de la factura es la suma de la de sus líneas, redondeada en cada una.';
 
 
 --
@@ -171185,6 +171328,14 @@ ALTER TABLE ONLY public.customer_invoice_line
 
 
 --
+-- Name: customer_invoice_line customer_invoice_line_withholding_rate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.customer_invoice_line
+    ADD CONSTRAINT customer_invoice_line_withholding_rate_id_fkey FOREIGN KEY (withholding_rate_id) REFERENCES public.withholding_rate(id);
+
+
+--
 -- Name: customer_invoice customer_invoice_party_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -191615,6 +191766,14 @@ GRANT ALL ON FUNCTION public._conta_gc_asientos_plan(p_company uuid, p_mes date)
 
 
 --
+-- Name: FUNCTION _conta_gc_cobros_de_antes(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_gc_cobros_de_antes(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_gc_cobros_de_antes(p_company uuid, p_mes date) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_gc_copia_no_se_cambia(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -192510,6 +192669,14 @@ GRANT ALL ON FUNCTION public._conta_qbo_contasimple_cobros(p_company uuid, p_mes
 
 
 --
+-- Name: FUNCTION _conta_qbo_contasimple_de(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_contasimple_de(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_contasimple_de(p_company uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_qbo_cuenta_555(p_company uuid, p_titular text, p_elegida uuid, p_crear boolean, p_quien text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -192570,6 +192737,14 @@ GRANT ALL ON FUNCTION public._conta_qbo_emision_quedan(p_e public.conta_qbo_emis
 
 REVOKE ALL ON FUNCTION public._conta_qbo_emitir_si_cuadra() FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_qbo_emitir_si_cuadra() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_empresa_retiene(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_empresa_retiene(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_empresa_retiene(p_company uuid) TO service_role;
 
 
 --
@@ -200486,6 +200661,15 @@ GRANT ALL ON FUNCTION public.conta_gc_cobro_otra_via(p_company uuid, p_gc_cobro 
 REVOKE ALL ON FUNCTION public.conta_gc_cobro_otra_via_quitar(p_company uuid, p_gc_cobro text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_gc_cobro_otra_via_quitar(p_company uuid, p_gc_cobro text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_gc_cobro_otra_via_quitar(p_company uuid, p_gc_cobro text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_gc_cobros_de_antes(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_gc_cobros_de_antes(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_gc_cobros_de_antes(p_company uuid, p_mes date) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_gc_cobros_de_antes(p_company uuid, p_mes date) TO service_role;
 
 
 --
