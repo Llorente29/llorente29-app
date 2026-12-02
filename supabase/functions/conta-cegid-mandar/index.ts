@@ -47,8 +47,9 @@
 //   · A05 (Julio, 02/12) · «mandar» acepta también un cobro de antes que GoCardless paga en una remesa del mes y no tiene
 //     factura (_conta_gc_cobros_de_antes): lo cobrado en el mes lleva factura del mes.
 // La autónoma (una empresa que factura con retención): A01 (Julio, 01/12) · se le manda con SUS conceptos de Cegid y la
-// retención según lo cobrado (tablaDeEmpresa y baseConRetencion de _shared/cegidMandar.ts). Lo del banco y «Repartir»
-// aún no: las reglas del banco (_shared/cegidBanco.ts) son las de QBO. Una persona física sin su tabla de conceptos, nada.
+// retención según lo cobrado (tablaDeEmpresa y baseConRetencion de _shared/cegidMandar.ts). Lo del banco, igual (A09: con sus
+// conceptos y la retención de cada uno, con una línea o partido como Cegid, _shared/factura/partirCobro.ts); «Repartir» entre
+// dos clientes, aún no. Una persona física sin su tabla de conceptos, nada.
 // Solo un administrador de la cuenta. En una cuenta de demostración, no se escribe (puerta.ts).
 // verify_jwt = true (config.toml).
 
@@ -130,7 +131,9 @@ Deno.serve(async (req) => {
     if (["mandar", "cambiar_cliente", "repartir"].includes(accion) && !tabla.retiene) {
       return json({ error: "A esta empresa aún no se le manda nada: faltan sus conceptos y la retención (es una persona física)." }, 409);
     }
-    if (accion === "mandar_banco") return json({ error: "Lo cobrado por el banco de una persona física aún no se factura desde aquí: sus conceptos del banco son los de QBO." }, 409);
+    // A09 · Lo del banco de una persona física con su tabla (la autónoma): con sus conceptos y la retención de cada uno (planCobro
+    // con su tabla), con una línea o partido en varias. Sin su tabla, aún no.
+    if (accion === "mandar_banco" && !tabla.retiene) return json({ error: "Lo cobrado por el banco de una persona física aún no se factura desde aquí: sus conceptos del banco son los de QBO." }, 409);
     // Repartir parte la base de una línea, y con retención no se sabe partirla sin adivinar: aún no.
     if (accion === "repartir") return json({ error: "Repartir un cobro entre dos clientes aún no se puede en una empresa con retención: déjalo en Pendientes." }, 409);
   }
@@ -178,8 +181,10 @@ Deno.serve(async (req) => {
       const facturados = await mesesFacturados(api, [c]);
       const { data: vv } = await srv.from("conta_cegid_incidencia").select("gc_cobro_id").eq("company_id", companyId).in("estado", ["mandando", "mandada", "facturada"]);
       const vivas = new Set(((vv ?? []) as Fila[]).map((x) => String(x.gc_cobro_id)));
-      const p = planCobro(mes, c, (cli, m) => (facturados[String(cli)] ?? []).includes(m), vivas);
+      const p = planCobro(mes, c, (cli, m) => (facturados[String(cli)] ?? []).includes(m), vivas, tabla);
       if (p.estado !== "listo" || p.cliente == null) return json({ error: `No se manda: ${p.porque || p.estado}`, estado: p.estado }, 409);
+      // A09 · En una empresa con retención, el plan ya lleva la de cada concepto (baseConRetencion, como GoCardless) o la de cada
+      // línea partida como Cegid; la incidencia la manda con «llevaRetencion» (cuerpoIncidencia).
       const cliente = p.cliente;
       // R23m · Una línea de otra serie (Contasimple, la 3) solo con «Facturar con Sumied» encendido: entonces Cegid ya no
       // factura por vueltas (la 1 antes que la 3) y cada serie la emite Sumied con su numeración. Si no, lo del banco va en la 1.
@@ -203,6 +208,8 @@ Deno.serve(async (req) => {
         const { data: fila, error: e3 } = await srv.from("conta_cegid_incidencia").insert({
           company_id: companyId, account_id: co.account_id, gc_cobro_id: l.clave, mes, cliente, concepto: l.concepto.codigo, serie: l.concepto.serie, texto: l.texto,
           base: l.baseCent / 100, total: l.totalCent / 100, estado: "mandando", mandada_por: quien, movement_id: c.movementId, origen_clave: c.clave, parte: l.parte,
+          // A09 · Una línea partida como Cegid: su cantidad, su precio y su retención (la revisión y la emisión los usan).
+          ...(l.precio != null ? { cantidad: l.cantidad ?? 1, precio: l.precio, retencion_cent: l.retencionCent ?? 0 } : {}),
         }).select("id").single();
         if (e3) {
           if (String(e3.code) === "23505") continue; // ya mandado: nada sale dos veces.

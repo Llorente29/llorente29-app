@@ -294,6 +294,25 @@ export function retencionDistinta(antes: Retenciones2026, cliente: number, conce
 /** A01 · La retención de una línea ya mandada, de su base y su total (total = base + 21 % − retención); 0 si no lleva. */
 export const retencionDeLinea = (baseCent: number, totalCent: number): number => Math.max(0, baseCent + Math.round((baseCent * 21) / 100) - totalCent)
 
+/**
+ * A09 · De una línea guardada en conta_cegid_incidencia, lo que la API necesita para volver a crearla: su cantidad, su precio y
+ * su retención si es una línea partida como Cegid (guardados al mandarla); si no, la retención de su base y su total, como
+ * siempre (A01). null: le falta el concepto, el texto o la base.
+ */
+export function lineaDeFila(f: Record<string, unknown>, tabla: TablaConceptos, gcId = String(f.gc_cobro_id)): LineaIncidencia | null {
+  const concepto = conceptoDeCodigo(String(f.concepto ?? ''), tabla)
+  const texto = String(f.texto ?? '').trim()
+  const base = Math.round(Number(f.base) * 100), total = Math.round(Number(f.total) * 100)
+  if (!concepto || !texto || !(base > 0)) return null
+  if (f.precio != null) {
+    const ret = Number(f.retencion_cent ?? 0)
+    return { gcId, concepto, texto, fecha: '', baseCent: base, totalCent: total, cantidad: Number(f.cantidad ?? 1), precio: Number(f.precio), ivaCent: total - base + ret,
+      ...(ret ? { retencionCent: ret } : {}) }
+  }
+  const ret = tabla.retiene ? retencionDeLinea(base, total) : 0
+  return { gcId, concepto, texto, fecha: '', baseCent: base, totalCent: total, ...(ret ? { retencionCent: ret } : {}) }
+}
+
 // ── El plan: qué se manda y qué no sale ─────────────────────────
 
 export interface CobroParaMandar {
@@ -332,6 +351,13 @@ export interface LineaIncidencia {
   totalCent: number
   /** A01 · La retención del IRPF de la línea (persona física, baseConRetencion); 0 o sin poner: no lleva. */
   retencionCent?: number
+  /**
+   * A09 · Una línea partida como Cegid (_shared/factura/partirCobro.ts): su cantidad y su precio (hasta 4 decimales); baseCent
+   * es cantidad × precio redondeado, y su IVA (ivaCent) es su parte del de la factura, que va sobre la suma sin redondear.
+   */
+  cantidad?: number
+  precio?: number
+  ivaCent?: number
 }
 export interface ClienteParaMandar { codigo: number; nombre: string; lineas: LineaIncidencia[]; totalCent: number }
 export type PorQueNoSale = 'no_cobrado' | 'sin_cliente' | 'sin_codigo' | 'cuota_sin_hasta' | 'sin_concepto' | 'sin_texto' | 'no_cuadra' | 'ya_mandado' | 'retencion_distinta'
@@ -686,7 +712,8 @@ export function cuerpoIncidencia(cliente: number, l: LineaIncidencia, mes: strin
   return {
     cliente, incidencia: 0, concepto: l.concepto.codigo,
     titulo: l.texto.slice(0, 45), textoConcepto: l.texto.slice(0, 250), textoIncidencia: textoRtf(l.texto),
-    importe: l.baseCent / 100, ivaConcepto: TIPO_IVA_CEGID[21], porcentajeIva: 21, unidades: 1, total: l.baseCent / 100,
+    // A09 · Una línea partida como Cegid: su precio (hasta 4 decimales) y su cantidad; el total, cantidad × precio redondeado.
+    importe: l.precio ?? l.baseCent / 100, ivaConcepto: TIPO_IVA_CEGID[21], porcentajeIva: 21, unidades: l.cantidad ?? 1, total: l.baseCent / 100,
     llevaRetencion: (l.retencionCent ?? 0) > 0, esSuplido: false, estaFacturado: false, incluyeIva: false,
     mes: Number(mes.slice(5, 7)), ano: Number(mes.slice(0, 4)),
   }

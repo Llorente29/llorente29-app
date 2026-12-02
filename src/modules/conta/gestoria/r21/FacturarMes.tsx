@@ -13,6 +13,8 @@ import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 import type { Cuenta555 } from '@/modules/conta/services/cegidService'
 import { ElegirSuplido } from '../r23m/ElegirSuplido'
 import { cuentaElegida } from '../r23m/cuentas555'
+import { RepartirCobro } from './RepartirCobro'
+import type { PropuestaPartir } from '../../../../../supabase/functions/_shared/factura/partirCobro'
 
 export type Tono = 'trabajando' | 'bien' | 'mal'
 export interface Frase { estado: Tono; frase: string }
@@ -50,6 +52,16 @@ export interface PropsFacturarMes {
   cuentas555?: { cuentas: readonly Cuenta555[]; siguiente: string | null } | null
   alDeshacer: (clave: string) => void
   alDejarTodos: () => void
+  /**
+   * A09 · «Repartir» un cobro del banco que paga varios servicios del mismo cliente: la propuesta (su última factura de 2026 con
+   * el mismo total), la retención de cada servicio y si la empresa retiene. Sin ella, no se ofrece.
+   */
+  repartir?: {
+    retiene: boolean
+    propuesta: (cliente: number, cobroCent: number) => PropuestaPartir | null
+    retencionHabitual: (cliente: number, concepto: string) => boolean | null
+    nuncaRetiene: (concepto: string) => boolean
+  } | null
   /** Paso 3. */
   cuadre: Cuadre
   mandar: { cobros: number; frase: Frase | null; alPulsar: () => void }
@@ -119,6 +131,8 @@ export function FacturarMes(p: PropsFacturarMes) {
   const [simpl, setSimpl] = useState<Record<string, { texto: string; nota: string }>>({})
   // A07 · «Está bien así, facturar»: antes de guardarlo se enseña cómo sale (base, IVA, retención y total), por caso.
   const [confirmar, setConfirmar] = useState<Set<string>>(new Set())
+  // A09 · «Repartir en varias líneas», abierto a mano (sin propuesta), por caso.
+  const [repartirAbierto, setRepartirAbierto] = useState<Set<string>>(new Set())
   // R21d · «Empezar desde el paso 1»: recorrer los pasos ya hechos, uno a uno, con sus cifras de verdad, hasta el paso en
   // el que está el mes. No deshace nada: lo hecho sigue hecho, y el paso de no retorno (generar en Cegid) no se repasa.
   const [repaso, setRepaso] = useState<number | null>(null)
@@ -148,6 +162,16 @@ export function FacturarMes(p: PropsFacturarMes) {
     const f = p.frases[c.clave]
     const escrito = aMano[c.clave] ?? { concepto: '', cliente: '' }
     const abierto = !c.resuelto
+    // A09 · Un cobro del banco o con tarjeta que se factura a mano: con su cliente (escrito o el suyo), se puede repartir en
+    // varias líneas. Si su última factura de 2026 es del mismo total, Sumied lo propone (y ese es el botón principal).
+    const facturarAMano = c.acciones.find((a) => a.efecto.que === 'facturar_a_mano')
+    const clienteReparto = escrito.cliente ? Number(escrito.cliente) : facturarAMano?.efecto.que === 'facturar_a_mano' ? facturarAMano.efecto.cliente : null
+    const puedeRepartir = !!p.repartir && !!facturarAMano && /^(mov|tpv):/.test(c.clave) && abierto && escribiendo.has(c.clave) && !!clienteReparto && clienteReparto > 0
+    const propuestaReparto = puedeRepartir ? p.repartir!.propuesta(clienteReparto!, c.importeCent) : null
+    const repartiendo = puedeRepartir && (!!propuestaReparto || repartirAbierto.has(c.clave))
+    // A09 · El botón que guarda lo escrito a mano (ya abiertas sus casillas).
+    const guardaAMano = (a: Accion) => escribiendo.has(c.clave) && ['atar_a_mano', 'facturar_a_mano', 'concepto_a_mano'].includes(a.efecto.que)
+    const algunoGuarda = c.acciones.some(guardaAMano)
     return (
       <div key={c.clave} id={`r21-caso-${c.clave}`} className="r21-caso" data-prueba="caso" data-clave={c.clave} data-tipo={c.tipo} data-estado={c.resuelto ? 'resuelto' : c.estado}>
         <div className="r21-tipo" data-antes={c.deMesAnterior ? 'si' : undefined}>
@@ -187,6 +211,18 @@ export function FacturarMes(p: PropsFacturarMes) {
                 onChange={(e) => setAMano((m) => ({ ...m, [c.clave]: { ...escrito, cliente: e.target.value.replace(/\D/g, '') } }))} />
             )}
           </div>
+        )}
+        {puedeRepartir && !repartiendo && (
+          <div className="r21-acciones">
+            <button type="button" className="r21-accion" data-prueba="repartir-abrir" disabled={ocupado}
+              onClick={() => setRepartirAbierto((x) => new Set(x).add(c.clave))}>Paga varios servicios: repartir en líneas</button>
+          </div>
+        )}
+        {repartiendo && (
+          <RepartirCobro key={`${c.clave}|${clienteReparto}`} cobroCent={c.importeCent} retiene={p.repartir!.retiene} conceptos={p.conceptos} propuesta={propuestaReparto}
+            retencionHabitual={(k) => p.repartir!.retencionHabitual(clienteReparto!, k)} nuncaRetiene={p.repartir!.nuncaRetiene} ocupado={ocupado}
+            alGuardar={(lineas, como) => p.alAccion(c.clave, { id: 'partir', texto: como === 'propuesta' ? 'Sí, como su factura' : 'Guardar el reparto', principal: true,
+              efecto: { que: 'partir', clave: c.clave, cliente: clienteReparto!, lineas } })} />
         )}
         {abierto && suplido[c.clave] && (
           <div className="r21-elegir" data-prueba="elegir-suplido">
@@ -232,7 +268,11 @@ export function FacturarMes(p: PropsFacturarMes) {
         {abierto && c.estado !== 'esperando' && !confirmar.has(c.clave) && (
           <div className="r21-acciones">
             {c.acciones.filter((a) => !(c.estado === 'pendiente' && a.efecto.que === 'dejar')).map((a) => (
-              <button key={a.id} type="button" className="r21-accion" data-principal={a.principal ? 'si' : undefined} disabled={ocupado}
+              <button key={a.id} type="button" className="r21-accion" disabled={ocupado}
+                // A09 · Con las casillas de «Buscar el cliente» u «Otro concepto» abiertas, su botón es el que guarda: «Facturar a este
+                // cliente», y es el principal (salvo que Sumied proponga repartirlo como su factura: entonces, ése).
+                data-principal={(guardaAMano(a) ? !repartiendo : a.principal && !repartiendo && !algunoGuarda) ? 'si' : undefined}
+                data-prueba={guardaAMano(a) ? 'facturar-a-este-cliente' : undefined}
                 onClick={() => {
                   if (a.efecto.que === 'suplido_recibido') {
                     const s = suplido[c.clave]
@@ -250,7 +290,8 @@ export function FacturarMes(p: PropsFacturarMes) {
                   const aManoEs = ['atar_a_mano', 'facturar_a_mano', 'concepto_a_mano'].includes(a.efecto.que)
                   if (aManoEs && !escribiendo.has(c.clave)) { setEscribiendo((x) => new Set(x).add(c.clave)); return }
                   p.alAccion(c.clave, a, { concepto: escrito.concepto || undefined, cliente: escrito.cliente ? Number(escrito.cliente) : undefined })
-                }}>{a.efecto.que === 'suplido_recibido' && suplido[c.clave] ? 'Guardar: es un suplido recibido' : a.efecto.que === 'simplificada' && simpl[c.clave] ? 'Guardar: factura simplificada' : a.texto}</button>
+                }}>{a.efecto.que === 'suplido_recibido' && suplido[c.clave] ? 'Guardar: es un suplido recibido' : a.efecto.que === 'simplificada' && simpl[c.clave] ? 'Guardar: factura simplificada'
+                  : guardaAMano(a) ? (a.efecto.que === 'facturar_a_mano' ? (a.efecto.cliente == null ? 'Facturar a este cliente' : 'Facturar con este concepto') : a.efecto.que === 'atar_a_mano' ? 'Unir a este cliente' : 'Confirmar este concepto') : a.texto}</button>
             ))}
           </div>
         )}

@@ -14,7 +14,7 @@
 
 import { useMemo, useState } from 'react'
 import { cuadreVias, nombreMes, proponerFactura, type CobroBanco, type FacturaParaCruce, type PlanCobro, type QueDecide } from '../../../../../supabase/functions/_shared/cegidBanco'
-import { CONCEPTOS_CEGID, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { CONCEPTOS_CEGID, tablaDeEmpresa, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { decidirBancoCegid, leerBancoCegid, mandarBancoCegid, type IncidenciaMandada } from '@/modules/conta/services/cegidService'
 import { eurQ10 } from './facturasDelMes'
 import { planesDelBanco } from './calculos'
@@ -49,7 +49,7 @@ export function BancoCegidQ10(p: Props) {
   const planes = useMemo<PlanCobro[] | null>(() => {
     if (!datos) return null
     // X35 · El mismo cálculo que el Inicio (calculos.ts).
-    return planesDelBanco(p.mes, datos.cobros, datos.facturados, p.mandadas)
+    return planesDelBanco(p.mes, datos.cobros, datos.facturados, p.mandadas, tablaDeEmpresa(p.empresaId))
   }, [datos, p.mandadas, p.mes])
   const cuadre = useMemo(() => planes && p.cobrosGc
     ? cuadreVias(p.mes, p.cobrosGc, planes, p.mandadas.filter((m) => VIVAS.includes(m.estado)).map((m) => ({ clave: m.gcCobroId, cliente: m.cliente, totalCent: Math.round(m.total * 100) })))

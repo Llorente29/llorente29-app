@@ -20,12 +20,20 @@
 //     tiene que ser la de la factura). Con suplidos, queda FUERA con su porqué. El servidor (conta_qbo_emitir) lo vuelve a
 //     comprobar y solo la admite en la empresa que retiene. El servidor comprueba también que lo emitido + lo de fuera da el
 //     visto bueno de QBO.
+//   · A09 · Una línea partida como Cegid (un cobro del banco repartido): con su cantidad y su precio de 4 decimales; el IVA de su
+//     factura, el de la revisión (r22/iva.ts, como Cegid: sobre la suma sin redondear). conta_qbo_emitir lo vuelve a comprobar.
 
 import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
+import { exactaDeFila } from '@/modules/conta/gestoria/r22/lineas'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { RETENCION_PCT } from '../../../../../supabase/functions/_shared/cegidMandar'
 
-export interface LineaAEmitir { concepto: string; base_cent: number; iva_cent: number; /** A03 · La retención de la línea (persona física); sin ella, no va. */ retencion_cent?: number }
+export interface LineaAEmitir { concepto: string; base_cent: number; iva_cent: number; /** A03 · La retención de la línea (persona física); sin ella, no va. */ retencion_cent?: number
+  /**
+   * A09 · Una línea partida como Cegid: su cantidad y su precio (hasta 4 decimales); base_cent = cantidad × precio redondeado.
+   * Con alguna así, el IVA de la factura va sobre la suma sin redondear (conta_qbo_emitir lo comprueba igual). Sin ellas, 1 × base.
+   */
+  cantidad?: number; precio?: number }
 export interface SuplidoAEmitir { frase: string; cent: number }
 export interface FacturaAEmitir { cliente: number; cobros: string[]; lineas: LineaAEmitir[]; suplidos: SuplidoAEmitir[]; total_cent: number; nombre: string }
 export interface FacturaFuera { cliente: number; nombre: string; total_cent: number; porque: string }
@@ -34,8 +42,8 @@ export interface LoteAEmitir { facturas: FacturaAEmitir[]; fuera: FacturaFuera[]
 const conMes = (nombre: string, mes: string | null) => (mes ? `${nombre} · ${mes}` : nombre)
 
 /** Las líneas de una factura, como sus filas en el PDF de QBO, con su base (sin IVA todavía) y, A03, su retención. */
-function lineasDe(f: Borrador): { concepto: string; base_cent: number; retencion_cent?: number }[] {
-  const ls: { concepto: string; base_cent: number; retencion_cent?: number }[] = []
+function lineasDe(f: Borrador): Omit<LineaAEmitir, 'iva_cent'>[] {
+  const ls: Omit<LineaAEmitir, 'iva_cent'>[] = []
   const ret = new Map(f.lineas.map((l) => [l.gcCobroId, l.retencionCent ?? 0]))
   // A03 · La de una fila: la de su línea; un trabajador de una línea partida en varios, el 15 % de su parte (la suma la
   // comprueba loteAEmitir contra la de la factura).
@@ -46,7 +54,9 @@ function lineasDe(f: Borrador): { concepto: string; base_cent: number; retencion
   }
   for (const a of f.filas) {
     const x = a.fila
-    if (x.tipo === 'linea') ls.push({ concepto: conMes(x.nombre, x.mes), base_cent: x.importeCent, ...conRet(a.claves[0], x.importeCent, a.claves.length !== 1) })
+    // A09 · Con su cantidad y su precio si va partida como Cegid (2 × 1,6529 €).
+    if (x.tipo === 'linea') ls.push({ concepto: conMes(x.nombre, x.mes), base_cent: x.importeCent, ...conRet(a.claves[0], x.importeCent, a.claves.length !== 1),
+      ...(exactaDeFila(x) ? { cantidad: x.cantidad, precio: Math.round(x.precioCent * 100) / 10_000 } : {}) })
     else x.trabajadores.forEach((t, i) => ls.push({ concepto: `${conMes(x.nombre, x.mes)} · ${t.nombre}`, base_cent: t.importeCent,
       ...conRet(a.claves[i], t.importeCent, (a.partidas?.[a.claves[i]] ?? 1) > 1) }))
   }

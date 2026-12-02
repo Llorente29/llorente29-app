@@ -235,6 +235,18 @@ test('«Facturar el mes» sin mandar: las tarjetas del paso 2, dejar para despu�
   await expect(sinQuien.getByRole('textbox', { name: 'Cliente (código)' })).toBeVisible()
   await sinQuien.getByRole('searchbox', { name: 'Buscar concepto' }).fill('gestoria')
   await expect(sinQuien.getByRole('combobox', { name: 'Concepto', exact: true }).locator('option')).toHaveText(['Concepto… (1)', '00001 · GESTORÍA MENSUAL'])
+  // A09 · Con el concepto y el código escritos, el botón que guarda dice lo que hace («Facturar a este cliente») y es el principal;
+  // también «No es un cobro» (como en «Facturas del mes») y, con su cliente, «Paga varios servicios: repartir en líneas».
+  await sinQuien.getByRole('combobox', { name: 'Concepto', exact: true }).selectOption('00001')
+  await sinQuien.getByRole('textbox', { name: 'Cliente (código)' }).fill('105')
+  await expect(sinQuien.locator('[data-prueba="facturar-a-este-cliente"]')).toHaveText('Facturar a este cliente')
+  await expect(sinQuien.locator('[data-prueba="facturar-a-este-cliente"]')).toHaveAttribute('data-principal', 'si')
+  await expect(sinQuien.locator('[data-principal="si"]')).toHaveCount(1)
+  await expect(sinQuien.getByRole('button', { name: 'No es un cobro' })).toBeVisible()
+  await sinQuien.locator('[data-prueba="repartir-abrir"]').click()
+  await expect(sinQuien.locator('[data-prueba="repartir-cuadre"]')).toContainText('La línea 1: elige su concepto.')
+  await expect(sinQuien.locator('[data-prueba="repartir-guardar"]')).toBeDisabled()
+  await foto(page, 'mes-repartir-1366')
   await foto(page, 'mes-otro-concepto-1366')
   await page.setViewportSize({ width: 1920, height: 1080 })
   await foto(page, 'mes-otro-concepto-1920')

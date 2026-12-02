@@ -1,0 +1,4 @@
+# A09 · la vuelta atrás: conta_qbo_emitir como estaba, fuera conta_banco_partir y _conta_cifras_como_cegid, y fuera las columnas
+# (si ya hay algún cobro repartido, para y se mira a mano).
+cuenta: scripts/conta/produccion/cuentas/a09-partir-cobro.sql
+supabase/vuelta-atras/20261202T1700_a09_partir_cobro.down.sql

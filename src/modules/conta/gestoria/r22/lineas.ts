@@ -258,6 +258,18 @@ export interface LineaFactura extends LineaParaNombrar {
   clave: string
   /** R22f · «El servicio o el mes» corregido de esta línea, si lo tiene. */
   correccion?: CorreccionServicio
+  /** A09 · Partida como Cegid: su cantidad y su precio (hasta 4 decimales); la fila los pinta (2 × 1,6529 €). */
+  cantidad?: number
+  precio?: number
+}
+
+/**
+ * A09 · El importe sin redondear de una fila (cantidad × precio, en diezmillonésimas de euro) si no es el de siempre (cantidad 1
+ * y precio en céntimos exactos); si no, null. Con él, el IVA de su tipo es el de Cegid (iva.ts, cuotasDeLineas).
+ */
+export function exactaDeFila(f: FilaQbo): { exacta: bigint } | null {
+  if (f.tipo !== 'linea' || (f.cantidad === 1 && Number.isInteger(f.precioCent))) return null
+  return { exacta: BigInt(Math.round(f.cantidad * 1000)) * BigInt(Math.round(f.precioCent * 100)) }
 }
 
 /** R22f · El concepto con el que se nombra una línea: el corregido, si lo tiene. */
@@ -354,7 +366,9 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
     const enLugar = !!(texto && l.correccion?.enLugarDelNombre)
     const mesYTexto = (enLugar ? mesTxt : [mesTxt, texto].filter(Boolean).join(' · ')) || null
     filas.push({
-      fila: { tipo: 'linea', nombre: enLugar ? texto! : n.nombre, mes: mesYTexto, explicacion, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent },
+      // A09 · Partida como Cegid: su cantidad y su precio de 4 decimales (precioCent con 2 decimales: 1,6529 € = 165,29).
+      fila: { tipo: 'linea', nombre: enLugar ? texto! : n.nombre, mes: mesYTexto, explicacion, cantidad: l.cantidad ?? 1,
+        precioCent: l.precio != null ? Math.round(l.precio * 10_000) / 100 : l.baseCent, importeCent: l.baseCent },
       claves: [l.clave],
       avisos: n.aviso && !enLugar ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
     })

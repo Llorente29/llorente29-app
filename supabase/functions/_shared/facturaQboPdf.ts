@@ -26,6 +26,7 @@ export interface TrabajadorQbo { nombre: string; cantidad: number; precioCent: n
 
 /** Una fila de la factura: una línea con su importe, o un grupo (la gestión laboral) con sus trabajadores debajo. */
 export type FilaQbo =
+  /** A09 · precioCent puede llevar 2 decimales: un precio de 4 (1,6529 € = 165,29) en una línea partida como Cegid. */
   | { tipo: 'linea'; nombre: string; /** «octubre 2026», o null (un trámite suelto no lleva mes). */ mes: string | null; explicacion: string | null; cantidad: number; precioCent: number; importeCent: number }
   | { tipo: 'grupo'; nombre: string; mes: string | null; explicacion: string | null; trabajadores: TrabajadorQbo[] }
 
@@ -113,6 +114,11 @@ export function periodoDelServicio(filas: readonly { mes: string | null }[], del
 export const fraseDelPeriodo = (periodo: string) => `Periodo del servicio: ${periodo}`
 /** AAAA-MM-DD → dd/mm/aaaa. */
 export const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+/**
+ * A09 · El precio de una fila: con 2 decimales y, si los tiene (una línea partida como Cegid), hasta 4: 165,29 céntimos → «1,6529 €».
+ * El importe y los totales, siempre con 2 (eurQbo).
+ */
+export const precioQbo = (cent: number) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: 'always' } as Intl.NumberFormatOptions).format(Math.round(cent * 100) / 10_000)} €`
 export const eurQbo = (cent: number) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(cent / 100)} €`
 const cant = (x: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(x)
 const pctQ = (x: number) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(x)} %`
@@ -293,7 +299,7 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   }
   const importes = (arriba: number, c: number, p: number, i: number, px = 12) => {
     texto(cant(c), COL.cant, arriba, 'Inter', px, TINTA, { derecha: true })
-    texto(eurQbo(p), COL.precio, arriba, 'Inter', px, TINTA, { derecha: true })
+    texto(precioQbo(p), COL.precio, arriba, 'Inter', px, TINTA, { derecha: true })
     texto(eurQbo(i), COL.importe, arriba, 'Inter', px, TINTA, { derecha: true })
   }
   const explicar = (t: string | null) => (t ? partir(t, 'Inter', 11, anchoConcepto) : [])
