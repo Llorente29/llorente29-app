@@ -44,7 +44,11 @@
 //   · R23k · { company_id, accion: 'cambiar_cliente', mes, serie, de, a } y { …, accion: 'repartir', mes, clave, a, cent }:
 //     «Cambiar el cliente» de una factura y «Repartir un cobro entre dos clientes», desde «Revisar las facturas»
 //     (cambiar.ts): las mismas líneas, a otro cliente en Cegid (o solo en Sumied si ya están retiradas).
-// La autónoma (una empresa que factura con retención): no se le manda nada todavía (respuesta 3, punto 6).
+//   · A05 (Julio, 02/12) · «mandar» acepta también un cobro de antes que GoCardless paga en una remesa del mes y no tiene
+//     factura (_conta_gc_cobros_de_antes): lo cobrado en el mes lleva factura del mes.
+// La autónoma (una empresa que factura con retención): A01 (Julio, 01/12) · se le manda con SUS conceptos de Cegid y la
+// retención según lo cobrado (tablaDeEmpresa y baseConRetencion de _shared/cegidMandar.ts). Lo del banco y «Repartir»
+// aún no: las reglas del banco (_shared/cegidBanco.ts) son las de QBO. Una persona física sin su tabla de conceptos, nada.
 // Solo un administrador de la cuenta. En una cuenta de demostración, no se escribe (puerta.ts).
 // verify_jwt = true (config.toml).
 
@@ -54,7 +58,7 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { ClienteDiezRec, FalloDiezRec, rutaCliente } from "../_shared/diezRec.ts";
 import { planCobro } from "../_shared/cegidBanco.ts";
 import { cargarBanco, mesesFacturados } from "./banco.ts";
-import { baseDelCobro, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, type LineaIncidencia } from "../_shared/cegidMandar.ts";
+import { baseConRetencion, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, retencionDistinta, retencionesDe2026, tablaDeEmpresa, type LineaIncidencia } from "../_shared/cegidMandar.ts";
 import { retirarOVolver } from "./retirar.ts";
 import { cambiarCliente, repartir } from "./cambiar.ts";
 
@@ -119,9 +123,16 @@ Deno.serve(async (req) => {
   if (admin !== true) return json({ error: "Solo un administrador de la cuenta manda a la facturación de Cegid." }, 403);
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   if (!(await cuentaPuedeSalir(srv, co.account_id))) return json({ error: "En la demo no se manda nada a Cegid.", demo: true }, 409);
-  // La autónoma (persona física: factura con retención): nada hasta leer su Cegid y el sí de Julio (respuesta 3, punto 6).
-  if (["mandar", "mandar_banco", "cambiar_cliente", "repartir"].includes(accion) && /^[0-9XYZKLM]/.test(nifLimpio(co.tax_id))) {
-    return json({ error: "A esta empresa aún no se le manda nada a Cegid: falta leer su facturación y el sí de Julio (lleva retención)." }, 409);
+  // La persona física (factura con retención): A01 · solo la que tiene su tabla de conceptos (tablaDeEmpresa), y lo del
+  // banco aún no (sus reglas son las de QBO).
+  const tabla = tablaDeEmpresa(companyId);
+  if (/^[0-9XYZKLM]/.test(nifLimpio(co.tax_id))) {
+    if (["mandar", "cambiar_cliente", "repartir"].includes(accion) && !tabla.retiene) {
+      return json({ error: "A esta empresa aún no se le manda nada: faltan sus conceptos y la retención (es una persona física)." }, 409);
+    }
+    if (accion === "mandar_banco") return json({ error: "Lo cobrado por el banco de una persona física aún no se factura desde aquí: sus conceptos del banco son los de QBO." }, 409);
+    // Repartir parte la base de una línea, y con retención no se sabe partirla sin adivinar: aún no.
+    if (accion === "repartir") return json({ error: "Repartir un cobro entre dos clientes aún no se puede en una empresa con retención: déjalo en Pendientes." }, 409);
   }
   const c = await conexion(srv, co.account_id, companyId);
   if ("error" in c) return json({ error: c.error }, c.status);
@@ -238,6 +249,14 @@ Deno.serve(async (req) => {
       const { data: cs, error: e1 } = await srv.from("conta_gc_cobro").select("gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, descripcion").eq("company_id", companyId).in("gc_id", ids);
       if (e1) return json({ error: `no se han podido leer los cobros: ${e1.message}` }, 500);
       const cobros = (cs ?? []) as Fila[];
+      // A05 (Julio, 02/12) · Lo cobrado en el mes lleva factura del mes: un cobro de antes que GoCardless paga en una remesa
+      // de este mes y no tiene factura también es de este mes (_conta_gc_cobros_de_antes, la misma regla que la relación).
+      let deAntes = new Set<string>();
+      if (cobros.some((x) => String(x.fecha).slice(0, 7) !== mes)) {
+        const { data: da, error: eda } = await srv.rpc("_conta_gc_cobros_de_antes", { p_company: companyId, p_mes: `${mes}-01` });
+        if (eda) return json({ error: `no se han podido leer los cobros de antes pagados en ${mes}: ${eda.message}` }, 500);
+        deAntes = new Set(((da ?? []) as Fila[]).map((x) => String(x.gc_id)));
+      }
       const subsIds = cobros.map((x) => x.suscripcion_gc_id).filter(Boolean);
       const { data: ss } = subsIds.length ? await srv.from("conta_gc_suscripcion").select("gc_id, nombre, gc_cliente_id").eq("company_id", companyId).in("gc_id", subsIds) : { data: [] };
       const sus = new Map(((ss ?? []) as Fila[]).map((x) => [String(x.gc_id), x]));
@@ -249,25 +268,36 @@ Deno.serve(async (req) => {
       const mandIds = cobros.filter((x) => !x.suscripcion_gc_id && x.mandato_gc_id).map((x) => String(x.mandato_gc_id));
       const { data: mm } = mandIds.length ? await srv.from("conta_gc_mandato").select("gc_id, gc_cliente_id").eq("company_id", companyId).in("gc_id", mandIds) : { data: [] };
       const clienteDeMandato = new Map(((mm ?? []) as Fila[]).map((x) => [String(x.gc_id), String(x.gc_cliente_id ?? "")]));
+      // A01 · Con retención, en 2026: la de la última factura de 2026 de este cliente y concepto (lo leído de su Cegid).
+      let retAntes = new Map<string, boolean>();
+      if (tabla.retiene && mes.startsWith("2026-")) {
+        const { data: fs, error: ef } = await srv.from("conta_cegid_factura").select("ejercicio, codigo, cliente, fecha_cegid, lineas").eq("company_id", companyId).eq("ejercicio", 2026).eq("cliente", Number(b.cliente));
+        if (ef) return json({ error: `no se han podido leer sus facturas de 2026: ${ef.message}` }, 500);
+        retAntes = retencionesDe2026(((fs ?? []) as Fila[]).map((x) => ({ ejercicio: Number(x.ejercicio), codigo: Number(x.codigo), cliente: Number(x.cliente), fecha_cegid: x.fecha_cegid == null ? null : Number(x.fecha_cegid), lineas: (x.lineas as Fila[] | null) ?? [] })));
+      }
       const lineas: LineaIncidencia[] = [], malos: string[] = [];
       const gcClientes = new Set<string>();
       for (const id of ids) {
         const x = cobros.find((y) => y.gc_id === id);
         if (!x) { malos.push(`${id}: no es de esta empresa`); continue; }
         if (!(COBRADO_GC as readonly string[]).includes(String(x.estado))) { malos.push(`${id}: no está cobrado («${x.estado}»)`); continue; }
-        if (String(x.fecha).slice(0, 7) !== mes) { malos.push(`${id}: no es de ${mes}`); continue; }
+        if (String(x.fecha).slice(0, 7) !== mes && !deAntes.has(id)) { malos.push(`${id}: no es de ${mes} (ni un cobro de antes pagado en una remesa de ${mes} sin factura)`); continue; }
         const s = sus.get(String(x.suscripcion_gc_id ?? ""));
         const elegidoAqui = s ? elegido.get(`suscripcion:${s.gc_id}`) : elegido.get(`cobro:${id}`);
-        const concepto = elegidoAqui ? conceptoDeCodigo(elegidoAqui) : conceptoAprobado((s?.nombre as string | null) ?? null);
+        const concepto = elegidoAqui ? conceptoDeCodigo(elegidoAqui, tabla) : conceptoAprobado((s?.nombre as string | null) ?? null, tabla);
         if (!concepto) { malos.push(`${id}: su concepto no está en la tabla aprobada ni elegido`); continue; }
         const texto = String((s ? s.nombre : x.descripcion) ?? "").replace(/\s+/g, " ").trim();
         if (!texto) { malos.push(`${id}: falta el texto del cobro (vuelve a leer GoCardless)`); continue; }
-        const totalCent = Math.round(Number(x.importe) * 100), baseCent = baseDelCobro(totalCent);
-        if (baseCent === null) { malos.push(`${id}: ninguna base al 21 % da ${eur(totalCent)}`); continue; }
+        // A01 · La base: con retención (persona física), la decide lo cobrado; si no, al 21 % como siempre.
+        const totalCent = Math.round(Number(x.importe) * 100), bb = baseConRetencion(totalCent, tabla.retiene ? concepto : null);
+        if (!bb.ok) { malos.push(tabla.retiene ? `${id}: ${bb.motivo}` : `${id}: ninguna base al 21 % da ${eur(totalCent)}`); continue; }
+        const baseCent = bb.baseCent;
+        const distinta = tabla.retiene ? retencionDistinta(retAntes, Number(b.cliente), concepto.codigo, bb.retencionCent > 0, mes) : null;
+        if (distinta) { malos.push(`${id}: ${distinta}`); continue; }
         if (concepto.serie !== serie) { malos.push(`${id}: es de la serie ${concepto.serie} y esta vuelta es la ${serie}`); continue; }
         const gcCliente = s?.gc_cliente_id ? String(s.gc_cliente_id) : clienteDeMandato.get(String(x.mandato_gc_id ?? "")) ?? "";
         if (gcCliente) gcClientes.add(gcCliente);
-        lineas.push({ gcId: id, concepto, texto, fecha: String(x.fecha), baseCent, totalCent });
+        lineas.push({ gcId: id, concepto, texto, fecha: String(x.fecha), baseCent, totalCent, ...(bb.retencionCent ? { retencionCent: bb.retencionCent } : {}) });
       }
       if (malos.length) return json({ error: `No se manda nada de este cliente: ${malos.join("; ")}.` }, 409);
       // La ficha de Cegid, ahora: existe y tiene el mismo NIF que la ficha atada.

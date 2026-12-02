@@ -22,8 +22,14 @@ import { euros } from '../../../../../supabase/functions/_shared/factura/factura
 import { cobroEnPalabras, fechaCorta, pagoACuentaEnPalabras, type Relacion } from '../r23/relacion'
 import { numeroPrevisto, type SimplificadasMes } from './simplificadas'
 
-export interface FacturaNormal { numero: string | null; cliente: number | null; nombre: string; totalCent: number; estado: 'emitida' | 'por_emitir' | 'prueba' }
-export interface SerieNormal { serie: string; titulo: string; facturas: FacturaNormal[]; totalCent: number }
+export interface FacturaNormal { numero: string | null; cliente: number | null; nombre: string; totalCent: number; estado: 'emitida' | 'por_emitir' | 'prueba'
+  /** A02 · Con retención (persona física): su base, su IVA y su retención, de la revisión. */
+  cifras?: CifrasFactura | null }
+export interface SerieNormal { serie: string; titulo: string; facturas: FacturaNormal[]; totalCent: number
+  /** A02 · La suma de base, IVA y retención de la serie, si alguna factura lleva retención; si no, null (QBO, como siempre). */
+  conRetencion?: CifrasFactura | null }
+/** A02 · Base · IVA · Retención de una factura, en céntimos (total = base + IVA − retención + suplidos). */
+export interface CifrasFactura { baseCent: number; ivaCent: number; retencionCent: number; pct: number }
 export interface SimplificadaResumen { numero: string | null; previsto: boolean; cobro: string; concepto: string; cent: number; nota: string | null }
 export interface SuplidoResumen { titular: string; fecha: string; cent: number; cuenta: string; asiento: string }
 export interface PagoResumen { factura: string; nombre: string; pagadoMesCent: number; queda: string }
@@ -35,6 +41,8 @@ export interface ExtrasResumen {
   /** Las facturas de Cegid que se pagan este mes, por su número entero («2026/1/2745») o corto («1/2745»). */
   facturasCegid?: ReadonlyMap<string, FacturaCegidNombre> | null
   porAnadir?: PorAnadir | null
+  /** A02 · Las cifras de cada factura de la revisión (clave «serie|cliente»), para la empresa que factura con retención. */
+  cifras?: ReadonlyMap<string, CifrasFactura> | null
 }
 export interface CuadreResumen {
   cobradoCent: number
@@ -62,6 +70,15 @@ export interface ResumenMes {
 
 /** Contasimple aún sin emitir (conta_qbo_contasimple_del_mes): una factura por cliente, con sus cobros de GoCardless. */
 export interface ContasimpleResumen { facturas: readonly { cliente: number; nombre: string; cobros: readonly string[]; total_cent: number }[] }
+
+/**
+ * A02 · Las cifras de cada factura de la revisión con retención, por su clave («serie|cliente»). Sin retención, ninguna: el
+ * resumen de QBO no cambia.
+ */
+export function cifrasDeLaRevision(fs: readonly { clave: string; baseCent: number; ivaCent: number; retencion: { pct: number; cent: number } | null }[] | null): Map<string, CifrasFactura> | null {
+  if (!fs?.some((f) => f.retencion?.cent)) return null
+  return new Map(fs.map((f) => [f.clave, { baseCent: f.baseCent, ivaCent: f.ivaCent, retencionCent: f.retencion?.cent ?? 0, pct: f.retencion?.pct ?? 0 }]))
+}
 
 /** El título y la frase de cada apartado, como salen en la pantalla, el Excel y el PDF. */
 export const APARTADOS = {
@@ -95,16 +112,21 @@ export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, con
   const csClaves = new Set((contasimple?.facturas ?? []).flatMap((f) => f.cobros))
   const series = new Map<string, FacturaNormal[]>()
   const poner = (serie: string, f: FacturaNormal) => series.set(serie, [...(series.get(serie) ?? []), f])
-  for (const f of deSumied) poner(f.serie ?? '1', { numero: f.numero, cliente: f.cliente, nombre: nombreDe(f.nombre, f.cliente), totalCent: f.totalCent, estado: f.estado })
+  const cifrasDe = (serie: string, cliente: number | null) => (cliente != null ? extras.cifras?.get(`${serie}|${cliente}`) ?? null : null)
+  for (const f of deSumied) poner(f.serie ?? '1', { numero: f.numero, cliente: f.cliente, nombre: nombreDe(f.nombre, f.cliente), totalCent: f.totalCent, estado: f.estado,
+    cifras: cifrasDe(f.serie ?? '1', f.cliente) })
   // R23u · La relación del mes ya lleva las de Contasimple por emitir (y la 3/54 del banco): no se cuentan dos veces.
   const yaEn3 = new Set(deSumied.filter((f) => (f.serie ?? '1') === '3').map((f) => f.cliente))
   for (const f of contasimple?.facturas ?? []) {
     if (yaEn3.has(f.cliente)) continue
-    poner('3', { numero: null, cliente: f.cliente, nombre: nombreDe(f.nombre, f.cliente), totalCent: f.total_cent, estado: 'por_emitir' })
+    poner('3', { numero: null, cliente: f.cliente, nombre: nombreDe(f.nombre, f.cliente), totalCent: f.total_cent, estado: 'por_emitir', cifras: cifrasDe('3', f.cliente) })
   }
   const normales = [...series.entries()].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })).map(([serie, facturas]) => ({
     serie, titulo: serie === '1' ? 'Serie 1' : serie === '3' ? 'Serie 3 · Contasimple' : `Serie ${serie}`, facturas,
     totalCent: facturas.reduce((t, f) => t + f.totalCent, 0),
+    // A02 · Con alguna retención, la serie enseña Base · IVA · Retención · Total.
+    conRetencion: facturas.some((f) => f.cifras?.retencionCent) ? facturas.reduce<CifrasFactura>((t, f) => ({ baseCent: t.baseCent + (f.cifras?.baseCent ?? 0),
+      ivaCent: t.ivaCent + (f.cifras?.ivaCent ?? 0), retencionCent: t.retencionCent + (f.cifras?.retencionCent ?? 0), pct: f.cifras?.pct || t.pct }), { baseCent: 0, ivaCent: 0, retencionCent: 0, pct: 0 }) : null,
   }))
 
   // 2 · Las simplificadas: las del mes (con su abono, o ya emitidas), con su número (el previsto si aún no lo tiene).
@@ -248,6 +270,17 @@ export function tablasResumen(r: ResumenMes): TablaApartado[] {
   const t: TablaApartado[] = []
   const estado = (f: FacturaNormal) => (f.numero ?? (f.estado === 'por_emitir' ? 'Por emitir' : '—'))
   for (const s of r.normales) {
+    // A02 · Con retención (persona física): Base · IVA · Retención IRPF · Total, en cada factura y en el total de la serie.
+    const rt = s.conRetencion
+    if (rt) {
+      const pct = `${rt.pct.toLocaleString('es-ES')} %`
+      t.push({ titulo: `${APARTADOS.normales.titulo} · ${s.titulo}`, frase: APARTADOS.normales.frase,
+        columnas: [{ titulo: 'Número', peso: 1.2 }, { titulo: 'Cliente', peso: 3.4 }, { titulo: 'Base', cifra: true, peso: 1 }, { titulo: 'IVA', cifra: true, peso: 1 },
+          { titulo: `Retención IRPF ${pct}`, cifra: true, peso: 1.3 }, { titulo: 'Total', cifra: true, peso: 1.1 }],
+        filas: s.facturas.map((f) => [estado(f), f.nombre, (f.cifras?.baseCent ?? 0) / 100, (f.cifras?.ivaCent ?? 0) / 100, f.cifras?.retencionCent ? -f.cifras.retencionCent / 100 : 0, f.totalCent / 100]),
+        total: `${s.facturas.length} ${s.facturas.length === 1 ? 'factura' : 'facturas'} · base ${euros(rt.baseCent)} · IVA ${euros(rt.ivaCent)} · retención IRPF ${pct} −${euros(rt.retencionCent)} · total ${euros(s.totalCent)}` })
+      continue
+    }
     t.push({ titulo: `${APARTADOS.normales.titulo} · ${s.titulo}`, frase: APARTADOS.normales.frase,
       columnas: [{ titulo: 'Número', peso: 1.2 }, { titulo: 'Cliente', peso: 4 }, { titulo: 'Total', cifra: true, peso: 1.2 }],
       filas: s.facturas.map((f) => [estado(f), f.nombre, f.totalCent / 100]),

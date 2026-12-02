@@ -1,0 +1,29 @@
+[
+ {
+  "id": "918-1",
+  "pr": 918,
+  "fecha": "2026-12-02T07:51:35Z",
+  "producto": "sumied",
+  "apartado": "Lo cobrado en el mes lleva factura del mes",
+  "frase": "un cobro de GoCardless de antes, pagado en una remesa de este mes y sin factura, va en la factura del mes de su cliente.",
+  "ruta": null
+ },
+ {
+  "id": "918-2",
+  "pr": 918,
+  "fecha": "2026-12-02T07:51:35Z",
+  "producto": "sumied",
+  "apartado": "Añadir un texto, en lugar del nombre",
+  "frase": "en «Revisar las facturas › Corregir › Añadir un texto», una casilla «En lugar del nombre del servicio»: la línea dice el texto (por ejemplo «Renta anual 2025») y no el título del concepto de Cegid.",
+  "ruta": null
+ },
+ {
+  "id": "918-3",
+  "pr": 918,
+  "fecha": "2026-12-02T07:51:35Z",
+  "producto": "sumied",
+  "apartado": "La autónoma",
+  "frase": "BUBBLEDETAIL con su nombre bien escrito y la dirección de Cegid; la renta de noviembre dice «Renta anual 2025»; el cobro de 53,00 € del 04/11 ya tiene su cliente de Cegid (1508).",
+  "ruta": null
+ }
+]

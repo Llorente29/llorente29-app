@@ -264,11 +264,12 @@ export interface LineaFactura extends LineaParaNombrar {
 export const conceptoDe = (l: { concepto: string; correccion?: CorreccionServicio }) => (l.correccion?.concepto ?? l.concepto).trim()
 
 /** R22f · El nombre de una línea corregida: el servicio corregido (o el de antes) y el mes corregido (o el de antes). */
-function nombreCorregido(l: LineaFactura, mes: string, titulos: ReadonlyMap<string, string | null>, cliente: string | null): NombreDeLinea {
+function nombreCorregido(l: LineaFactura, mes: string, titulos: ReadonlyMap<string, string | null>, cliente: string | null,
+  nombres: Readonly<Record<string, { nombre: string }>> = CONCEPTOS_CEGID): NombreDeLinea {
   const c = l.correccion!
   const codigo = conceptoDe(l)
-  const n = c.concepto && !SERVICIOS_QBO[codigo] && CONCEPTOS_CEGID[codigo]
-    ? { nombre: CONCEPTOS_CEGID[codigo].nombre, mes: null, conocido: false, aviso: null }
+  const n = c.concepto && !SERVICIOS_QBO[codigo] && nombres[codigo]
+    ? { nombre: nombres[codigo].nombre, mes: null, conocido: false, aviso: null }
     : nombreDeLinea({ ...l, concepto: codigo }, mes, titulos, cliente)
   return { ...n, mes: c.mes ?? n.mes, aviso: null }
 }
@@ -290,11 +291,13 @@ export interface FilaArmada {
  * línea (en el sitio de la primera). Dos líneas con el mismo nombre y mes se quedan las dos, y a «Para mirar».
  */
 export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos: ReadonlyMap<string, string | null>, cliente: string | null,
-  incluye: ReadonlyMap<string, string> = new Map()): FilaArmada[] {
+  incluye: ReadonlyMap<string, string> = new Map(),
+  /** A02 · Los nombres de los conceptos de la empresa, si tiene los suyos (la autónoma); sin decir, los de QBO. */
+  nombres?: Readonly<Record<string, { nombre: string }>>): FilaArmada[] {
   const filas: FilaArmada[] = []
   const grupos = new Map<string, FilaArmada>()
   for (const l of ls) {
-    const n = l.correccion ? nombreCorregido(l, mes, titulos, cliente) : nombreDeLinea(l, mes, titulos, cliente)
+    const n = l.correccion ? nombreCorregido(l, mes, titulos, cliente, nombres) : nombreDeLinea(l, mes, titulos, cliente)
     const mesTxt = n.mes ? mesDeLinea(n.mes) : null
     const explicacion = explicacionDe(conceptoDe(l), incluye)
     if (conceptoDe(l) === CONCEPTO_LABORAL) {
@@ -346,12 +349,14 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
       continue
     }
     // R22g · El texto añadido sale detrás del mes, con su mismo estilo («… · octubre 2026 · <texto>»).
+    // A05 · Con «en lugar del nombre», la línea dice el texto («Renta anual 2025») y no el nombre del servicio.
     const texto = l.correccion?.texto?.trim() || null
-    const mesYTexto = [mesTxt, texto].filter(Boolean).join(' · ') || null
+    const enLugar = !!(texto && l.correccion?.enLugarDelNombre)
+    const mesYTexto = (enLugar ? mesTxt : [mesTxt, texto].filter(Boolean).join(' · ')) || null
     filas.push({
-      fila: { tipo: 'linea', nombre: n.nombre, mes: mesYTexto, explicacion, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent },
+      fila: { tipo: 'linea', nombre: enLugar ? texto! : n.nombre, mes: mesYTexto, explicacion, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent },
       claves: [l.clave],
-      avisos: n.aviso ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
+      avisos: n.aviso && !enLugar ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
     })
   }
   // El orden de la maqueta: los servicios de la tabla en su orden (gestoría, laboral, Contasimple, vigilancia, oficina

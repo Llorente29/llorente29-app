@@ -1,0 +1,29 @@
+[
+ {
+  "id": "915-1",
+  "pr": 915,
+  "fecha": "2026-12-02T06:43:51Z",
+  "producto": "sumied",
+  "apartado": "Las facturas de la autónoma, iguales que las de QBO",
+  "frase": "«Gestoría mensual · octubre 2026», la laboral con su fila «Gestión laboral · octubre 2026» y un trabajador por línea, y «Contasimple · octubre 2026».",
+  "ruta": null
+ },
+ {
+  "id": "915-2",
+  "pr": 915,
+  "fecha": "2026-12-02T06:43:51Z",
+  "producto": "sumied",
+  "apartado": "Sus conceptos y su retención no cambian",
+  "frase": "cada línea sigue con su concepto (00026, 0002, 0023, 0012…) y la retención del 15 % donde la lleva; solo cambia el nombre que se ve.",
+  "ruta": null
+ },
+ {
+  "id": "915-3",
+  "pr": 915,
+  "fecha": "2026-12-02T06:43:51Z",
+  "producto": "sumied",
+  "apartado": "«Lo que se factura» con la retención",
+  "frase": "con retención, cada factura y la serie enseñan Base · IVA · Retención IRPF 15 % · Total, también en el PDF y el Excel.",
+  "ruta": null
+ }
+]

@@ -1,0 +1,3 @@
+# A04 · la vuelta atrás: los códigos que puso, vacíos otra vez; fuera las dos decisiones de los traspasos y el respaldo.
+cuenta: scripts/conta/produccion/cuentas/a04-anny-datos-noviembre.sql
+supabase/vuelta-atras/20261201T2250_a04_anny_datos_noviembre.down.sql

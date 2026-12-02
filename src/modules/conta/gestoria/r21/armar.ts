@@ -7,7 +7,7 @@
 // escribe hoy «Facturas del mes» (atarFichaCegid, decidirBancoCegid, elegirConceptoCegid).
 // Lo prueba tests/unit/modules/conta/r21/armar.test.ts.
 
-import { CONCEPTOS_CEGID, proponerConcepto, tipoNif, type NoSale, type PlanMandar, type PropuestaAtado } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { CONCEPTOS_CEGID, proponerConcepto, TABLA_QBO, tipoNif, type NoSale, type PlanMandar, type PropuestaAtado, type TablaConceptos } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { COBRADO_GC } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { SUFIJO_REPARTO } from '../../../../../supabase/functions/_shared/repartoCobro'
 import { clavesDelCobro, esCobroDeCliente, proponerFactura, type FacturaParaCruce, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
@@ -66,6 +66,8 @@ export interface EntradaArmar {
   facturasCegid: readonly FacturaParaCruce[]
   /** R21c · El nombre que tiene en GoCardless cada cobro (por gcId), para el cobro sin ficha. */
   nombresGc?: ReadonlyMap<string, string>
+  /** A01 · Los conceptos de la empresa que se factura (sin decir: los de QBO). */
+  tabla?: TablaConceptos
 }
 
 // ── R21c · Lo que se le enseña a QBO: nombres, no números; el concepto del que paga, no el texto del banco en bruto ──
@@ -276,13 +278,15 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
       continue
     }
     if (c.codigo != null) {
-      const con = proponerConcepto(c.texto)
+      // A01 · Con los conceptos de la empresa; si no propone ninguno, se elige con «Otro concepto».
+      const con = proponerConcepto(c.texto, e.tabla ?? TABLA_QBO)
       casos.push({ clave: c.clave, tipo: 'paga_sin_recibo', cliente: quien, importeCent: t, fecha: c.fecha,
         frase: `${quien} pagó ${euros(t)} ${como} el ${dia(c.fecha)}${texto ? ` («${texto}»)` : ''}.`.replace('  ', ' '),
-        propuesta: `facturarle con el concepto ${con.codigo} ${con.nombre}, ${euros(t)} IVA incluido.`, falta: null, decidido: false,
+        propuesta: con ? `facturarle con el concepto ${con.codigo} ${con.nombre}, ${euros(t)} IVA incluido.` : null,
+        falta: con ? null : 'Elige con qué concepto se le factura.', decidido: false,
         acciones: [
-          { id: 'si', texto: 'Sí, facturar', principal: true, efecto: { que: 'facturar', clave: c.clave, cliente: c.codigo, concepto: con.codigo } },
-          { id: 'otro', texto: 'Otro concepto', principal: false, efecto: { que: 'facturar_a_mano', clave: c.clave, cliente: c.codigo, concepto: null } },
+          ...(con ? [{ id: 'si', texto: 'Sí, facturar', principal: true, efecto: { que: 'facturar' as const, clave: c.clave, cliente: c.codigo, concepto: con.codigo } }] : []),
+          { id: 'otro', texto: 'Otro concepto', principal: !con, efecto: { que: 'facturar_a_mano', clave: c.clave, cliente: c.codigo, concepto: null } },
           SUPLIDO(c.clave, quien),
           DEJAR(`Cobro de ${euros(t)} del ${dia(c.fecha)} de ${quien}: sin decidir qué se factura.`),
         ] })
@@ -311,12 +315,17 @@ function esDeAntes(factura: string, facturas: readonly FacturaParaCruce[], mes: 
   return `${s.slice(0, 4)}-${s.slice(4, 6)}` < mes ? { fecha: `${s.slice(6, 8)}/${s.slice(4, 6)}` } : null
 }
 
-const TIPO_NO_SALE: Record<string, TipoCaso> = { sin_cliente: 'sin_unir_cegid', cuota_sin_hasta: 'falta_dato_cegid', sin_concepto: 'paga_sin_recibo', sin_texto: 'sin_datos', no_cuadra: 'paga_sin_recibo' }
+const TIPO_NO_SALE: Record<string, TipoCaso> = { sin_cliente: 'sin_unir_cegid', cuota_sin_hasta: 'falta_dato_cegid', sin_concepto: 'paga_sin_recibo', sin_texto: 'sin_datos', no_cuadra: 'paga_sin_recibo', retencion_distinta: 'paga_sin_recibo' }
 function casoNoSale(mes: string, n: NoSale, fecha: string): CasoConBotones {
   const quien = n.nombre ?? 'un cliente sin nombre en GoCardless'
   const base: CasoConBotones = { clave: `gc:${n.gcId}`, tipo: TIPO_NO_SALE[n.porque] ?? 'sin_datos', cliente: n.nombre, importeCent: n.totalCent, fecha,
     frase: `GoCardless cobró ${euros(n.totalCent)} a ${quien} el ${dia(fecha)}${n.concepto ? ` («${n.concepto}»)` : ''}.`, propuesta: null, falta: n.frase, decidido: false,
     acciones: [DEJAR(`${quien}: ${n.frase}`)] }
+  // A01 · Sin propuesta (una empresa con su propia tabla que no reconoce el texto): se elige con «Otro concepto».
+  if (n.porque === 'sin_concepto' && !n.propuesta && n.elegir) {
+    return { ...base, falta: 'Su concepto no está en la tabla aprobada: elige con qué concepto se factura.',
+      acciones: [{ id: 'otro', texto: 'Otro concepto', principal: true, efecto: { que: 'concepto_a_mano', elegir: n.elegir } }, DEJAR(`${quien}: sin concepto.`)] }
+  }
   if (n.porque === 'sin_concepto' && n.propuesta && n.elegir) {
     return { ...base, propuesta: `facturarlo con el concepto ${n.propuesta.codigo} ${n.propuesta.nombre} de Cegid.`, falta: null,
       acciones: [
@@ -347,7 +356,10 @@ export interface ConceptoParaElegir { codigo: string; nombre: string; serie: str
 export function conceptosParaElegir(
   conceptos: readonly { codigo: string; descripcion: string | null }[],
   facturas: readonly { serie: string; lineas?: readonly Record<string, unknown>[] | null }[],
+  /** A01 · La tabla de la empresa (su serie y su nombre); sin decir, la de QBO. */
+  tabla: TablaConceptos = TABLA_QBO,
 ): ConceptoParaElegir[] {
+  const fijos = tabla.cegid
   const usos = new Map<string, { n: number; serie3: number; titulo: string | null }>()
   for (const f of facturas) {
     for (const l of f.lineas ?? []) {
@@ -362,13 +374,13 @@ export function conceptosParaElegir(
     }
   }
   const r = new Map<string, ConceptoParaElegir>()
-  const serieDe = (k: string) => CONCEPTOS_CEGID[k]?.serie ?? ((usos.get(k)?.serie3 ?? 0) * 2 > (usos.get(k)?.n ?? 0) ? '3' : '1')
+  const serieDe = (k: string) => fijos[k]?.serie ?? ((usos.get(k)?.serie3 ?? 0) * 2 > (usos.get(k)?.n ?? 0) ? '3' : '1')
   for (const c of conceptos) {
     const k = c.codigo.trim()
     if (!k || r.has(k)) continue
-    r.set(k, { codigo: k, nombre: (c.descripcion ?? '').trim() || CONCEPTOS_CEGID[k]?.nombre || `Concepto ${k}`, serie: serieDe(k), usos: usos.get(k)?.n ?? 0 })
+    r.set(k, { codigo: k, nombre: (c.descripcion ?? '').trim() || fijos[k]?.nombre || `Concepto ${k}`, serie: serieDe(k), usos: usos.get(k)?.n ?? 0 })
   }
-  for (const [k, u] of usos) if (!r.has(k) && /^[0-9A-Z]{1,5}$/.test(k)) r.set(k, { codigo: k, nombre: CONCEPTOS_CEGID[k]?.nombre ?? u.titulo ?? `Concepto ${k}`, serie: serieDe(k), usos: u.n })
+  for (const [k, u] of usos) if (!r.has(k) && /^[0-9A-Z]{1,5}$/.test(k)) r.set(k, { codigo: k, nombre: fijos[k]?.nombre ?? u.titulo ?? `Concepto ${k}`, serie: serieDe(k), usos: u.n })
   return [...r.values()].sort((a, b) => b.usos - a.usos || a.codigo.localeCompare(b.codigo))
 }
 

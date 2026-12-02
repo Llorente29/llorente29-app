@@ -34,6 +34,7 @@ import { euros } from '../../../../../supabase/functions/_shared/factura/factura
 import { correccionesPorFactura, type CorreccionDeLinea, type CorreccionGuardada, type CorreccionServicio, type NoSeFactura } from './correcciones'
 import { CONCEPTO_LABORAL, conceptoDe, filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas'
 import { ivaDeLinea as cuotaDeLinea, resumenPorTipo } from './iva'
+import { RETENCION_PCT, retencionDeLinea } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { puedeLlevarSuplidos, repartirConSuplidos, type SuplidoDeLinea, type SuplidoGuardado } from './suplidos'
 
 const IVA_GENERAL = 21
@@ -106,6 +107,8 @@ export interface LineaBorrador {
   laboral?: boolean
   /** R22f · «El servicio o el mes» corregido de esta línea, si lo tiene. */
   correccion?: CorreccionServicio | null
+  /** A01 · La retención del IRPF de la línea (persona física): totalCent = base + IVA − retención. */
+  retencionCent?: number
 }
 
 /** R22f · Una línea que no se factura: sale de la factura y va aparte, con su motivo. */
@@ -130,7 +133,8 @@ export interface Borrador {
   ivaFilas: number[]
   baseCent: number
   ivaCent: number
-  retencion: null
+  /** A01 · La retención del IRPF de la factura (persona física), suma de la de sus líneas; null si no lleva. */
+  retencion: { pct: number; cent: number } | null
   totalCent: number
   /** Cómo se cobró: de ahí la forma de pago de la factura. */
   forma: FormaDePago
@@ -206,6 +210,14 @@ export interface EntradaRevision {
   suplidos?: readonly SuplidoGuardado[]
   /** R22f · Las correcciones guardadas del mes (vivas y deshechas), de conta_factura_correccion. */
   correcciones?: readonly CorreccionGuardada[]
+  /** A01 · La empresa factura con retención (persona física): cada línea lleva la suya (la de su base y su total). */
+  retiene?: boolean
+  /**
+   * A02 · Julio (01/12, 21:42) · La empresa tiene sus propios conceptos (la autónoma) y sus facturas salen IGUALES que las de
+   * QBO: `conceptos`, de cada concepto suyo el de QBO que hace lo mismo (TablaConceptos.comoQbo), para nombrar la línea y
+   * agrupar la laboral; `nombres`, los de sus conceptos (para «El servicio o el mes» corregido a uno que no es de QBO).
+   */
+  comoQbo?: { conceptos: Readonly<Record<string, string>>; nombres: Readonly<Record<string, { nombre: string }>> } | null
 }
 
 /** Las facturas que hará Cegid con lo mandado de una serie, en el orden de Cegid (por código de cliente). */
@@ -214,6 +226,9 @@ export function armarRevision(e: EntradaRevision): Revision {
   const conceptos = new Map(e.conceptos.map((c) => [c.codigo.trim(), c]))
   const titulos = new Map(e.conceptos.map((c) => [c.codigo.trim(), c.descripcion]))
   const meses = tresMesesAntes(e.mes)
+  // A02 · Con sus propios conceptos, el de QBO que hace lo mismo (para el nombre y la laboral); en QBO, el mismo.
+  const aQbo = (codigo: string) => { const k = codigo.trim(); return e.comoQbo?.conceptos[k] ?? k }
+  const esLaboral = (codigo: string) => aQbo(codigo) === CONCEPTO_LABORAL
   const antes = new Map<string, Map<string, number>>()
   for (const f of e.anteriores) {
     if (f.cliente == null || f.fecha == null || f.serie.trim() !== e.serie) continue
@@ -266,7 +281,7 @@ export function armarRevision(e: EntradaRevision): Revision {
     const ls = todas.filter((l) => !corrDe.get(l.gcCobroId)?.noSeFactura)
     const fueraDe = todas.filter((l) => corrDe.get(l.gcCobroId)?.noSeFactura)
     const fuera: LineaFuera[] = fueraDe.map((l) => ({ gcCobroId: l.gcCobroId, texto: l.texto ?? '', concepto: { codigo: (l.concepto ?? '').trim(), nombre: conceptos.get((l.concepto ?? '').trim())?.descripcion ?? null },
-      totalCent: cent(l.total), origen: l.origen, laboral: (l.concepto ?? '').trim() === CONCEPTO_LABORAL, noSeFactura: corrDe.get(l.gcCobroId)!.noSeFactura! }))
+      totalCent: cent(l.total), origen: l.origen, laboral: esLaboral(l.concepto ?? ''), noSeFactura: corrDe.get(l.gcCobroId)!.noSeFactura! }))
     const facturableCent = ls.reduce((t, l) => t + cent(l.total), 0)
 
     const lineas: LineaBorrador[] = []
@@ -275,11 +290,14 @@ export function armarRevision(e: EntradaRevision): Revision {
       if (l.base == null || l.texto == null || l.concepto == null) { mal = 'Sumied no tiene guardados la base, el texto o el concepto de una de sus líneas.'; break }
       const b = cent(l.base), t = cent(l.total)
       const con = conceptos.get(l.concepto.trim())
-      const pct = ivaDeLinea(b, t, con?.porIva ?? null)
+      // A01 · Con retención (persona física): lo cobrado es base + IVA − retención; el IVA se mira sobre lo de antes de retener.
+      const ret = e.retiene ? retencionDeLinea(b, t) : 0
+      const pct = ivaDeLinea(b, t + ret, con?.porIva ?? null)
       if (pct == null) { mal = `Una línea tiene una base de ${euros(b)} y un total de ${euros(t)}: no sale con ningún IVA de los que usa (${IVA_GENERAL} %${con?.porIva != null && con.porIva !== IVA_GENERAL ? ` o ${con.porIva} %` : ''}).`; break }
       const correccion = corrDe.get(l.gcCobroId)?.servicio ?? null
       lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: pct, totalCent: t, origen: l.origen,
-        suplido: null, baseMandadaCent: b, laboral: conceptoDe({ concepto: l.concepto, correccion: correccion ?? undefined }) === CONCEPTO_LABORAL, correccion })
+        suplido: null, baseMandadaCent: b, laboral: esLaboral(conceptoDe({ concepto: l.concepto, correccion: correccion ?? undefined })), correccion,
+        ...(ret ? { retencionCent: ret } : {}) })
     }
     if (mal) { no(mal); continue }
 
@@ -290,6 +308,8 @@ export function armarRevision(e: EntradaRevision): Revision {
     // línea de laboral (va por trabajadores) o que no cuadra al céntimo no se aplica: a «Para mirar».
     const avisosSuplido: { clave: string; texto: string }[] = []
     const marcados = new Map(suplidosVivos.get(clave) ?? [])
+    // A01 · Con retención, un suplido no se aplica todavía (no se sabe repartir la retención sin adivinar): a «Para mirar».
+    if (e.retiene) for (const [k] of marcados) { avisosSuplido.push({ clave: k, texto: 'Hay un suplido marcado en una factura con retención: aún no se aplica. Deshazlo.' }); marcados.delete(k) }
     for (const [k] of marcados) {
       const l = lineas.find((x) => x.gcCobroId === k)
       if (!l) { marcados.delete(k); continue }
@@ -309,8 +329,10 @@ export function armarRevision(e: EntradaRevision): Revision {
     // R22c · Las filas como la maqueta, el último cobro («Pagado el …») y la cuenta de su mandato.
     // R22e · Una línea que es suplido entero (base 0) no sale entre las líneas con IVA: sale en «Suplidos».
     // R22f · Con «El servicio o el mes» corregido, la línea sale con lo corregido.
-    const filas = filasDeFactura(lineas.filter((l) => !(l.suplido && l.baseCent === 0)).map((l) => ({ clave: l.gcCobroId, concepto: l.concepto.codigo, texto: l.texto, baseCent: l.baseCent,
-      ...(l.correccion ? { correccion: l.correccion } : {}) })), e.mes, titulos, c?.nombre ?? null, e.incluye)
+    // A02 · Con sus propios conceptos (la autónoma), cada línea con el concepto de QBO que hace lo mismo: sale igual que en QBO.
+    const paraFilas = lineas.filter((l) => !(l.suplido && l.baseCent === 0)).map((l) => ({ clave: l.gcCobroId, concepto: aQbo(l.concepto.codigo), texto: l.texto, baseCent: l.baseCent,
+      ...(l.correccion ? { correccion: l.correccion.concepto ? { ...l.correccion, concepto: aQbo(l.correccion.concepto) } : l.correccion } : {}) }))
+    const filas = filasDeFactura(paraFilas, e.mes, titulos, c?.nombre ?? null, e.incluye, e.comoQbo?.nombres)
     // R23r · El IVA LÍNEA A LÍNEA (iva.ts), con las líneas de la factura (las filas: la laboral, un trabajador por línea),
     // como se emiten (r23/emitir.ts usa ivaFilas). Si base + IVA + suplidos no es lo cobrado al céntimo, no se enseña.
     const pctDe = new Map(lineas.map((l) => [l.gcCobroId, l.ivaPct]))
@@ -325,8 +347,11 @@ export function armarRevision(e: EntradaRevision): Revision {
     const baseCent = porTipo.reduce((t, x) => t + x.baseCent, 0)
     const ivaCent = porTipo.reduce((t, x) => t + x.ivaCent, 0)
     const supCent = suplidos.reduce((t, x) => t + x.cent, 0)
-    if (lineas.length && baseCent + ivaCent + supCent !== facturableCent) {
-      no(`Con el IVA de cada línea, como lo calcula la factura, sale ${euros(baseCent + ivaCent + supCent)}, y lo cobrado suma ${euros(facturableCent)} (${euros(baseCent + ivaCent + supCent - facturableCent)} de diferencia).`)
+    // A01 · La retención de la factura: la suma de la de sus líneas (cada una, el 15 % de su base).
+    const retCent = lineas.reduce((t, l) => t + (l.retencionCent ?? 0), 0)
+    if (lineas.length && baseCent + ivaCent + supCent - retCent !== facturableCent) {
+      const sale = baseCent + ivaCent + supCent - retCent
+      no(`Con el IVA de cada línea${retCent ? ' y la retención' : ''}, como lo calcula la factura, sale ${euros(sale)}, y lo cobrado suma ${euros(facturableCent)} (${euros(sale - facturableCent)} de diferencia).`)
       continue
     }
     const fechas = ls.map((l) => l.fecha ?? null)
@@ -340,7 +365,8 @@ export function armarRevision(e: EntradaRevision): Revision {
       const con = conceptos.get(l.concepto.codigo)
       if (l.ivaPct !== IVA_GENERAL) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `Esta línea va con el IVA del ${l.ivaPct} %, no del 21 %.` })
       else if (con?.porIva != null && con.porIva !== IVA_GENERAL) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `El concepto ${l.concepto.codigo} tiene en Cegid el IVA del ${con.porIva} %, y lo mandado va al 21 %.` })
-      if (con?.conRetencion) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `El concepto ${l.concepto.codigo} lleva retención en Cegid, y lo mandado va sin retención.` })
+      // A01 · Con retención (persona física) la decide lo cobrado, línea a línea: el aviso de QBO no vale.
+      if (con?.conRetencion && !e.retiene) avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: `El concepto ${l.concepto.codigo} lleva retención en Cegid, y lo mandado va sin retención.` })
       // R22e · «Puede llevar suplidos», si aún no tiene ninguno marcado.
       const m = ls[i]
       const porque = l.suplido || l.laboral ? null : puedeLlevarSuplidos({ concepto: l.concepto.codigo, titulo: con?.descripcion ?? null, texto: l.texto, totalCent: l.totalCent, origen: l.origen, producto: m?.producto ?? null })
@@ -356,7 +382,7 @@ export function armarRevision(e: EntradaRevision): Revision {
     }
 
     facturas.push({ clave, serie: e.serie, cliente: { codigo, nombre: c?.nombre ?? `Cliente ${codigo} de Cegid`, nif: c?.nif ?? null, conNombre: !!c?.nombre },
-      lineas, porTipo, ivaFilas, baseCent, ivaCent, retencion: null, totalCent: total, forma: formas.size === 1 ? [...formas][0] : 'Varias formas', anteriores, avisos, filas, pagadoEl, cuenta,
+      lineas, porTipo, ivaFilas, baseCent, ivaCent, retencion: retCent ? { pct: RETENCION_PCT, cent: retCent } : null, totalCent: total, forma: formas.size === 1 ? [...formas][0] : 'Varias formas', anteriores, avisos, filas, pagadoEl, cuenta,
       suplidos, suplidosAt: suplidosAt.get(clave) ?? null, mandadoCent, fuera, correccionesAt: corr.at.get(clave) ?? null })
   }
   const fuera = facturas.flatMap((f) => f.fuera.map((linea) => ({ factura: f.clave, linea })))
@@ -372,8 +398,10 @@ export const COLUMNAS_EXCEL = ['Cliente', 'Código', 'NIF', 'Concepto', 'Texto',
 export function filasExcel(fs: readonly Borrador[]): (string | number)[][] {
   return fs.flatMap((f) => f.lineas.map((l) => {
     const sup = l.suplido?.cent ?? 0
-    const iva = l.totalCent - l.baseCent - sup
-    return [f.cliente.nombre, f.serie === 'S' ? '' : f.cliente.codigo, f.cliente.nif ?? '', `${l.concepto.codigo}${l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''}`, l.texto, l.baseCent / 100, l.ivaPct, iva / 100, 0, sup / 100, l.totalCent / 100]
+    // A01 · Con retención: Base + IVA − Retención + Suplido = Total de cada línea.
+    const ret = l.retencionCent ?? 0
+    const iva = l.totalCent - l.baseCent - sup + ret
+    return [f.cliente.nombre, f.serie === 'S' ? '' : f.cliente.codigo, f.cliente.nif ?? '', `${l.concepto.codigo}${l.concepto.nombre ? ` · ${l.concepto.nombre}` : ''}`, l.texto, l.baseCent / 100, l.ivaPct, iva / 100, ret ? -ret / 100 : 0, sup / 100, l.totalCent / 100]
   }))
 }
 

@@ -18,7 +18,7 @@
 // ninguna línea esté ya facturada en Cegid. Si algo para a medias, se dice y se vuelve a pulsar: sigue donde se quedó
 // (las líneas a medias quedan «mandando», sin número, y no se emiten hasta acabar).
 
-import { conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, type LineaIncidencia } from "../_shared/cegidMandar.ts";
+import { conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, retencionDeLinea, TABLA_QBO, tablaDeEmpresa, type LineaIncidencia, type TablaConceptos } from "../_shared/cegidMandar.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { repartoDeLinea, SUFIJO_REPARTO } from "../_shared/repartoCobro.ts";
 
@@ -45,11 +45,13 @@ export interface ContextoCambio {
   ficha: (codigo: number) => Promise<{ existe: boolean; nif: string | null; cuotas: number }>
 }
 
-function lineaDe(f: Fila, base: number, total: number, gcId = String(f.gc_cobro_id)): LineaIncidencia | null {
-  const concepto = conceptoDeCodigo(String(f.concepto ?? ""));
+// A01 · Con la tabla de la empresa; en una persona física, la línea lleva su retención (la de su base y su total).
+function lineaDe(f: Fila, base: number, total: number, gcId = String(f.gc_cobro_id), tabla: TablaConceptos = TABLA_QBO): LineaIncidencia | null {
+  const concepto = conceptoDeCodigo(String(f.concepto ?? ""), tabla);
   const texto = String(f.texto ?? "").trim();
   if (!concepto || !texto || !(base > 0)) return null;
-  return { gcId, concepto, texto, fecha: "", baseCent: base, totalCent: total };
+  const ret = tabla.retiene ? retencionDeLinea(base, total) : 0;
+  return { gcId, concepto, texto, fecha: "", baseCent: base, totalCent: total, ...(ret ? { retencionCent: ret } : {}) };
 }
 
 /** Lo común de las dos: el mes sin emitir, los clientes sin emitir y el cliente nuevo bien en Cegid y en Sumied. */
@@ -80,7 +82,7 @@ async function acabarAMedias(c: ContextoCambio, serie: string, clientes: number[
     .eq("company_id", c.companyId).eq("mes", c.mes).eq("serie", serie).eq("estado", "mandando");
   let n = 0;
   for (const f of ((data ?? []) as Fila[]).filter((x) => clientes.includes(Number(x.cliente)) && x.incidencia == null && x.retirada_at == null)) {
-    const l = lineaDe(f, cent(f.base), cent(f.total));
+    const l = lineaDe(f, cent(f.base), cent(f.total), undefined, tablaDeEmpresa(c.companyId));
     if (!l) throw new Error(`la línea ${f.gc_cobro_id} no tiene concepto, texto o base`);
     const r = await c.api.crearIncidencia(cuerpoIncidencia(Number(f.cliente), l, c.mes));
     const { error } = await c.srv.from("conta_cegid_incidencia").update({ incidencia: r.incidencia, estado: "mandada" }).eq("id", f.id);
@@ -117,7 +119,7 @@ export async function cambiarCliente(c: ContextoCambio, b: Fila): Promise<Respon
       return json({ ok: true, hechas: n, frase: `Acabado: ${n} ${n === 1 ? "línea" : "líneas"} que habían quedado a medias, ya en Cegid con el cliente ${a}.` });
     } catch (e) { return json({ error: `Paró al acabar lo que quedó a medias: ${e instanceof Error ? e.message : String(e)}. Vuelve a pulsar.` }, 502); }
   }
-  const malas = filas.filter((f) => !lineaDe(f, cent(f.base), cent(f.total)));
+  const malas = filas.filter((f) => !lineaDe(f, cent(f.base), cent(f.total), undefined, tablaDeEmpresa(c.companyId)));
   if (malas.length) return json({ error: `${malas.length} líneas no tienen concepto, texto o base: no se cambia nada (${malas.slice(0, 5).map((f) => f.gc_cobro_id).join(", ")}).` }, 409);
   // Antes de tocar Cegid: ninguna facturada allí.
   const enCegid = filas.filter((f) => f.retirada_at == null);
@@ -143,7 +145,7 @@ export async function cambiarCliente(c: ContextoCambio, b: Fila): Promise<Respon
       // Apuntada antes de mandarla: si Cegid falla, queda «mandando» sin número y el siguiente intento la acaba.
       const { error: e1 } = await c.srv.from("conta_cegid_incidencia").update({ cliente: a, incidencia: null, estado: "mandando" }).eq("id", f.id);
       if (e1) throw new Error(e1.message);
-      const r = await c.api.crearIncidencia(cuerpoIncidencia(a, lineaDe(f, cent(f.base), cent(f.total))!, c.mes));
+      const r = await c.api.crearIncidencia(cuerpoIncidencia(a, lineaDe(f, cent(f.base), cent(f.total), undefined, tablaDeEmpresa(c.companyId))!, c.mes));
       const { error: e2 } = await c.srv.from("conta_cegid_incidencia").update({ incidencia: r.incidencia, estado: "mandada" }).eq("id", f.id);
       if (e2) throw new Error(e2.message);
       hechas++;

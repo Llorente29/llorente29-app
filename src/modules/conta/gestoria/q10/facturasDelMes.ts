@@ -18,6 +18,8 @@
 //   · el total, igual al cobro al céntimo. Si no da, a «Pendiente de revisar».
 // Lo que no se puede facturar se dice, no se adivina (regla 7: nada se esconde).
 
+import { mesDelCobro } from '../../../../../supabase/functions/_shared/cegidMandar'
+
 /** Lo que GoCardless da por cobrado. */
 export const COBRADO = ['confirmed', 'paid_out'] as const
 export const IVA_PCT = 21
@@ -33,6 +35,8 @@ export interface CobroQ10 {
   mandatoId: string | null
   /** El motivo en palabras que dejó GoCardless (motivo_es), si lo hay. */
   motivo: string | null
+  /** A05 · El mes en que se factura, si no es el de su fecha (un cobro de antes pagado en una remesa del mes): mesDelCobro. */
+  mesFactura?: string | null
 }
 export interface SuscripcionQ10 { gcId: string; nombre: string | null; gcClienteId: string | null }
 export interface MandatoQ10 { gcId: string; gcClienteId: string | null }
@@ -187,7 +191,7 @@ export interface EntradaQ10 {
 
 /** Las facturas del mes, en el orden en que se numeran: por el día del cobro, el cliente y el cobro. */
 export function facturasDelMes(e: EntradaQ10): MesQ10 {
-  const delMes = e.cobros.filter((c) => c.fecha.slice(0, 7) === e.mes)
+  const delMes = e.cobros.filter((c) => mesDelCobro(c) === e.mes)
   const sus = new Map(e.suscripciones.map((s) => [s.gcId, s]))
   const man = new Map(e.mandatos.map((m) => [m.gcId, m]))
   const enl = new Map(e.enlaces.map((x) => [x.gcClienteId, x]))
