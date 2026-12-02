@@ -50864,6 +50864,79 @@ COMMENT ON FUNCTION public.conta_erp10_salida_carpeta(p_company uuid, p_carpeta 
 
 
 --
+-- Name: conta_erp10_salida_modo_poner(uuid, text, text, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_erp10_salida_modo_poner(p_company uuid, p_modo text, p_actividad text DEFAULT NULL::text, p_grupos jsonb DEFAULT NULL::jsonb, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_c public.company;
+  v_z public.conta_erp10_libro_ingresos;
+  v_actividad text := nullif(btrim(coalesce(p_actividad, '')), '');
+  v_grupos jsonb := coalesce(p_grupos, '{}'::jsonb);
+  v_quien text;
+  x record;
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then
+    raise exception 'Esa empresa no está.' using errcode = 'P0002';
+  end if;
+  if not public.current_user_is_admin_of(v_c.account_id) then
+    raise exception 'Solo un administrador de la cuenta cambia cómo sale a ERP10.' using errcode = '42501';
+  end if;
+  if p_modo is null or p_modo not in ('plan_general', 'libro_ingresos') then
+    raise exception 'Elige «Plan general (con cuentas)» o «Libro de ingresos (autónomo)».' using errcode = '22023';
+  end if;
+  if jsonb_typeof(v_grupos) <> 'object' then raise exception 'Los grupos de ingresos no se entienden.' using errcode = '22023'; end if;
+  for x in select key, value from jsonb_each(v_grupos) loop
+    if x.key !~ '^(\*|[A-Za-z0-9]{1,10})$' then raise exception 'La serie «%» no existe así.', x.key using errcode = '22023'; end if;
+    if jsonb_typeof(x.value) <> 'string' or btrim(x.value #>> '{}') !~ '^[0-9A-Za-z]{1,4}$' then
+      raise exception 'El grupo de ingresos es su código de ERP10, de 1 a 4 cifras o letras (como 01): «%» no vale.', x.value #>> '{}' using errcode = '22023';
+    end if;
+  end loop;
+  -- Sin espacios alrededor de cada código.
+  select coalesce(jsonb_object_agg(key, btrim(value #>> '{}')), '{}'::jsonb) into v_grupos from jsonb_each(v_grupos);
+  if p_modo = 'libro_ingresos' then
+    if v_actividad is null then raise exception 'Falta la actividad de ERP10 (su número, como 2).' using errcode = '22023'; end if;
+    if v_actividad !~ '^[0-9]{1,4}$' then raise exception 'La actividad es su número en ERP10 (como 2): «%» no vale.', v_actividad using errcode = '22023'; end if;
+    if not (v_grupos ? '*') then raise exception 'Falta el grupo de ingresos de ERP10 (su código, como 01).' using errcode = '22023'; end if;
+  end if;
+
+  v_quien := nullif(btrim(coalesce(p_quien_nombre, public.conta_nombre_actor(), '')), '');
+  select * into v_z from public.conta_erp10_libro_ingresos where company_id = v_c.id for update;
+  if v_z.company_id is null or v_z.modo is distinct from p_modo
+     or (p_modo = 'libro_ingresos' and (v_z.actividad is distinct from v_actividad or v_z.grupos is distinct from v_grupos)) then
+    insert into public.conta_erp10_libro_ingresos (company_id, account_id, modo, actividad, grupos, cambiado_en, cambiado_por, cambiado_por_nombre)
+    values (v_c.id, v_c.account_id, p_modo,
+            case when p_modo = 'libro_ingresos' then v_actividad else v_z.actividad end,
+            case when p_modo = 'libro_ingresos' then v_grupos else coalesce(v_z.grupos, '{}'::jsonb) end,
+            now(), auth.uid(), v_quien)
+    on conflict (company_id) do update set modo = excluded.modo, actividad = excluded.actividad, grupos = excluded.grupos,
+      cambiado_en = excluded.cambiado_en, cambiado_por = excluded.cambiado_por, cambiado_por_nombre = excluded.cambiado_por_nombre
+    returning * into v_z;
+  end if;
+
+  return jsonb_build_object('modo', v_z.modo, 'actividad', v_z.actividad, 'grupos', v_z.grupos,
+    'cambiado_en', v_z.cambiado_en, 'cambiado_por_nombre', v_z.cambiado_por_nombre,
+    'texto', case when v_z.modo = 'libro_ingresos'
+      then format('Libro de ingresos (autónomo): sale un solo Excel de facturas emitidas, con la actividad %s y el grupo de ingresos %s%s. Sin subcuentas ni asientos.',
+                  v_z.actividad, v_z.grupos ->> '*',
+                  coalesce((select ' (' || string_agg(format('la serie %s, el %s', key, value #>> '{}'), '; ' order by key) || ')'
+                              from jsonb_each(v_z.grupos) where key <> '*'), ''))
+      else 'Plan general (con cuentas): salen las facturas, los asientos y las subcuentas nuevas, como siempre.' end);
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_erp10_salida_modo_poner(p_company uuid, p_modo text, p_actividad text, p_grupos jsonb, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_erp10_salida_modo_poner(p_company uuid, p_modo text, p_actividad text, p_grupos jsonb, p_quien_nombre text) IS 'X39 · Cambia cómo lleva ERP10 la contabilidad de la empresa (plan_general o libro_ingresos, con su actividad y el grupo de ingresos de cada serie). Un administrador de la cuenta; apunta cuándo y quién y devuelve la frase de lo que ha quedado.';
+
+
+--
 -- Name: conta_erp10_salida_poner(uuid, boolean, text, integer, date, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -132240,6 +132313,32 @@ COMMENT ON TABLE public.conta_erp10_igualado IS 'X06 · Cada vez que un mes se d
 
 
 --
+-- Name: conta_erp10_libro_ingresos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_erp10_libro_ingresos (
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    modo text DEFAULT 'plan_general'::text NOT NULL,
+    actividad text,
+    grupos jsonb DEFAULT '{}'::jsonb NOT NULL,
+    cambiado_en timestamp with time zone DEFAULT now() NOT NULL,
+    cambiado_por uuid,
+    cambiado_por_nombre text,
+    CONSTRAINT conta_erp10_libro_ingresos_actividad_check CHECK ((actividad ~ '^[0-9]{1,4}$'::text)),
+    CONSTRAINT conta_erp10_libro_ingresos_grupos_check CHECK ((jsonb_typeof(grupos) = 'object'::text)),
+    CONSTRAINT conta_erp10_libro_ingresos_modo_check CHECK ((modo = ANY (ARRAY['plan_general'::text, 'libro_ingresos'::text])))
+);
+
+
+--
+-- Name: TABLE conta_erp10_libro_ingresos; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_erp10_libro_ingresos IS 'X39 · Cómo lleva ERP10 la contabilidad de la empresa: plan_general (subcuentas, asientos y expedidas con cuentas; sin fila, éste) o libro_ingresos (autónomo en estimación directa: un Excel de expedidas «libro de ingresos», con actividad y grupo de ingresos, sin subcuentas ni asientos). Se cambia con conta_erp10_salida_modo_poner.';
+
+
+--
 -- Name: conta_erp10_pdf_llave; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -151333,6 +151432,14 @@ ALTER TABLE ONLY public.conta_erp10_igualado
 
 
 --
+-- Name: conta_erp10_libro_ingresos conta_erp10_libro_ingresos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_libro_ingresos
+    ADD CONSTRAINT conta_erp10_libro_ingresos_pkey PRIMARY KEY (company_id);
+
+
+--
 -- Name: conta_erp10_pdf_llave conta_erp10_pdf_llave_llave_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -169349,6 +169456,22 @@ ALTER TABLE ONLY public.conta_erp10_igualado
 
 
 --
+-- Name: conta_erp10_libro_ingresos conta_erp10_libro_ingresos_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_libro_ingresos
+    ADD CONSTRAINT conta_erp10_libro_ingresos_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_erp10_libro_ingresos conta_erp10_libro_ingresos_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_libro_ingresos
+    ADD CONSTRAINT conta_erp10_libro_ingresos_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_erp10_pdf_llave conta_erp10_pdf_llave_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -182778,6 +182901,19 @@ ALTER TABLE public.conta_erp10_igualado ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_erp10_igualado_leer ON public.conta_erp10_igualado FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_erp10_libro_ingresos; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_erp10_libro_ingresos ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_erp10_libro_ingresos conta_erp10_libro_ingresos_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_erp10_libro_ingresos_leer ON public.conta_erp10_libro_ingresos FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -201571,6 +201707,15 @@ GRANT ALL ON FUNCTION public.conta_erp10_salida_carpeta(p_company uuid, p_carpet
 
 
 --
+-- Name: FUNCTION conta_erp10_salida_modo_poner(p_company uuid, p_modo text, p_actividad text, p_grupos jsonb, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_erp10_salida_modo_poner(p_company uuid, p_modo text, p_actividad text, p_grupos jsonb, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_erp10_salida_modo_poner(p_company uuid, p_modo text, p_actividad text, p_grupos jsonb, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_erp10_salida_modo_poner(p_company uuid, p_modo text, p_actividad text, p_grupos jsonb, p_quien_nombre text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_erp10_salida_poner(p_company uuid, p_encender boolean, p_codigo text, p_largo integer, p_desde date, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -215819,6 +215964,14 @@ GRANT ALL ON TABLE public.conta_erp10_facturas_fuera TO service_role;
 
 GRANT ALL ON TABLE public.conta_erp10_igualado TO service_role;
 GRANT SELECT ON TABLE public.conta_erp10_igualado TO authenticated;
+
+
+--
+-- Name: TABLE conta_erp10_libro_ingresos; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_erp10_libro_ingresos TO service_role;
+GRANT SELECT ON TABLE public.conta_erp10_libro_ingresos TO authenticated;
 
 
 --
