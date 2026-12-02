@@ -1,0 +1,5 @@
+# A03 · La retención por línea, emitir las facturas de la autónoma con ella y su Contasimple. La 2210 (desde la rama, en
+# ROLLBACK; de verdad desde main al fusionar). Su prueba: QBO como antes, la autónoma con 7,50 de retención y no 9,00, la
+# emisión 2026/1/574 con su 473, lo que no se emite, Contasimple por empresa y la vuelta atrás dentro.
+supabase/migrations/20261201T2210_a03_retencion_por_linea.sql
+supabase/staging/sql/20261201_a03_retencion_por_linea_prueba.sql

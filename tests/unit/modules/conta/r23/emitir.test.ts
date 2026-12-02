@@ -80,7 +80,8 @@ describe('R23 · lo que se emite de una serie', () => {
     const l = loteAEmitir([ok, ret, mal, vacia])
     expect(l.facturas.map((f) => f.cliente)).toEqual([1])
     expect(l.fuera.map((f) => f.cliente)).toEqual([3, 4])
-    expect(l.fuera[0].porque).toMatch(/^Lleva retención/)
+    // A03 · Una factura con retención que sus líneas no llevan: fuera, con las dos cifras.
+    expect(l.fuera[0].porque).toMatch(/^Sus líneas suman 0,00 € de retención y la factura 15,00 €/)
     expect(l.fuera[1].porque).toMatch(/^Sus líneas suman 90,00 € de base y la factura 100,00 €/)
   })
 })
