@@ -83,4 +83,40 @@ describe('el PDF de una factura emitida, con lo guardado', () => {
   it('si lo guardado no cuadra con la factura, el PDF no sale', () => {
     expect(() => facturaQboPdf(jsPDF, datosDeEmitida({ ...guardada, baseCent: 12999 }, emisor))).toThrow('no cuadra')
   })
+
+  // A14 (02/12): el PDF de una emitida con retención decía «Retención IRPF 0 %» (el porcentaje iba a 0 escrito a mano).
+  const conRetencion = emitidaDeLaBase({
+    invoice_id: 'inv-2', serie: '1', cliente: 2002, numero: '2026/1/574', fecha: '2026-11-30', con_pdf: false,
+    customer: { nombre: 'Cliente de Prueba Dos', nif: '00000000T', calle: 'Calle Inventada 3', cp: '28000', ciudad: 'Madrid' },
+    base_cent: 10000, iva_cent: 2100, total_cent: 10600, retencion_cent: 1500, retencion_pct: 15, retencion_tipos: 1, suplidos: [],
+    datos: { filas: [{ tipo: 'linea', nombre: 'Gestoría mensual', mes: 'noviembre 2026', explicacion: null, cantidad: 1, precioCent: 10000, importeCent: 10000 }],
+      pago: { forma: 'Domiciliación bancaria SEPA', detalle: null }, pagado: null, mes_servicio: 'noviembre 2026' },
+  })
+  const textosDelPdf = (d: DatosFacturaQbo) => {
+    const textos: string[] = []
+    const Espia = function (o: ConstructorParameters<typeof jsPDF>[0]) {
+      const doc = new jsPDF(o)
+      const text = doc.text.bind(doc)
+      doc.text = ((x: string | string[], ...resto: unknown[]) => { textos.push(...(Array.isArray(x) ? x : [x])); return (text as (...a: unknown[]) => typeof doc)(x, ...resto) }) as typeof doc.text
+      return doc
+    }
+    facturaQboPdf(Espia as unknown as typeof jsPDF, d)
+    return textos
+  }
+  it('A14 · con retención del 15 %, el PDF dice «Retención IRPF 15 %» (no 0 %)', () => {
+    const d = datosDeEmitida(conRetencion, emisor)
+    expect(d.retencion).toEqual({ pct: 15, cent: 1500 })
+    const textos = textosDelPdf(d)
+    expect(textos).toContain('Retención IRPF 15 %')
+    expect(textos.some((t) => /Retención IRPF 0 %/.test(t))).toBe(false)
+  })
+  it('A14 · sin retención, el PDF no lleva la fila', () => {
+    expect(datosDeEmitida(guardada, emisor).retencion).toBeNull()
+    expect(textosDelPdf(datosDeEmitida(guardada, emisor)).some((t) => /Retención/.test(t))).toBe(false)
+  })
+  it('A14 · con retención y sin porcentaje, o con dos porcentajes distintos en sus líneas, no hay PDF', () => {
+    expect(() => datosDeEmitida({ ...conRetencion, retencionPct: null }, emisor)).toThrow('no se sabe su porcentaje')
+    expect(() => datosDeEmitida({ ...conRetencion, retencionPct: 0 }, emisor)).toThrow('no se sabe su porcentaje')
+    expect(() => datosDeEmitida({ ...conRetencion, retencionPct: null, retencionTipos: 2 }, emisor)).toThrow('porcentajes distintos')
+  })
 })
