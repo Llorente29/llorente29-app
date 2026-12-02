@@ -26,7 +26,7 @@ do $$ begin
 end $$;
 set local statement_timeout = '120s';
 
--- Preparar (como postgres, sin disparadores ni claves ajenas: la lectura de Bitrix24 no hace falta) -----------------------------
+-- Preparar (como postgres, sin disparadores ni claves ajenas) -----------------------------
 set local session_replication_role = replica;
 do $$
 declare
@@ -40,8 +40,9 @@ begin
   insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente) values (v_e, v_p, v_acc, 1508);
   insert into public.conta_gestoria_ficha (account_id, crm, tipo_ficha, id_externo, party_id, ficha, leido_at)
   values (v_acc, 'bitrix24', 'empresa', 'A06-1', v_p, jsonb_build_object('nif', '00000001R'), now());
+  insert into public.conta_gestoria_lectura (id, account_id, origen, entorno, por) values ('a0600000-0000-4000-8000-000000000001', v_acc, 'crm', 'pruebas', 'persona');
   insert into public.conta_gestoria_diferencia (account_id, lectura_id, company_id, party_id, tipo, porque_codigo, porque, datos)
-  values (v_acc, gen_random_uuid(), null, v_p, 'bitrix_cambiado', 'bitrix_cambiado', 'Prueba A06',
+  values (v_acc, 'a0600000-0000-4000-8000-000000000001', null, v_p, 'bitrix_cambiado', 'bitrix_cambiado', 'Prueba A06',
           jsonb_build_object('campo', 'NIF', 'en_bitrix', '00000001R', 'sumied', 'X0000002W', 'origen', 'lectura'));
   -- Otra ficha de la cuenta, para el «PARA» de «otra ficha ya lo tiene».
   insert into public.party (id, account_id, name, tax_id) values ('a0600000-0000-4000-8000-000000000002', v_acc, 'Ficha A06 otra', '00000003A');
