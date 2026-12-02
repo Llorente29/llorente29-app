@@ -1,0 +1,3 @@
+# A06 · la vuelta atrás: la ficha con el NIF de antes, fuera el cambio apuntado, el aviso de choque abierto otra vez y fuera el respaldo.
+cuenta: scripts/conta/produccion/cuentas/a06-anny-nif-ficha.sql
+supabase/vuelta-atras/20261202T0900_a06_anny_nif_ficha.down.sql

@@ -1,0 +1,27 @@
+{
+ "_que": "A06 · El NIF de una ficha de la autónoma · contexto medido en producción en SOLO LECTURA el 02/12: la ficha del cliente 1508 con un NIE antiguo; el NIF del 1508 en su Cegid no es nulo, vale, coincide con el de Bitrix24 y no lo tiene otra ficha de la cuenta; un aviso de choque del NIF vigente (origen lectura). 0900 pone el NIF y cierra el aviso, con su respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-02T08:40Z",
+ "tanda": {
+  "supabase/migrations/20261202T0900_a06_anny_nif_ficha.sql": "ac22dfa050df037c6cb232976753998a"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cliente_dato_cambio",
+   "public.customer_fiscal",
+   "public.party"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_cliente_dato_cambio": 2958,
+   "public.customer_fiscal": 1937,
+   "public.party": 2184
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
