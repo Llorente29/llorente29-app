@@ -8,7 +8,7 @@
 // Puras: sin base ni pantalla.
 
 import { esCobroDeCliente, planCobro, type CobroBanco, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
-import { mesDelCobro, proponerAtado, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { mesDelCobro, proponerAtado, type CobroParaMandar, type TablaConceptos } from '../../../../../supabase/functions/_shared/cegidMandar'
 import type { leerFacturasDelMes } from './datos'
 import type { leerGuardadoCegid } from '@/modules/conta/services/cegidService'
 import type { MesQ10 } from './facturasDelMes'
@@ -51,7 +51,8 @@ export function cobrosParaMandar(d: DatosQ10, base: MesQ10, codigos: ReturnType<
 
 /** Respuesta 7 · El plan de cada cobro del banco o con tarjeta que es de un cliente (lo que no es un cobro, fuera). */
 export function planesDelBanco(mes: string, cobros: readonly CobroBanco[], facturados: Readonly<Record<string, readonly string[]>>,
-  mandadas: readonly { estado: string; gcCobroId: string }[]): PlanCobro[] {
+  mandadas: readonly { estado: string; gcCobroId: string }[], tabla?: TablaConceptos): PlanCobro[] {
   const vivas = new Set(mandadas.filter((m) => (VIVAS as readonly string[]).includes(m.estado)).map((m) => m.gcCobroId))
-  return cobros.filter((c) => esCobroDeCliente(c.via)).map((c) => planCobro(mes, c, (cli, m) => (facturados[String(cli)] ?? []).includes(m), vivas))
+  // A09 · Con los conceptos de la empresa (las líneas partidas de la autónoma, con su retención).
+  return cobros.filter((c) => esCobroDeCliente(c.via)).map((c) => planCobro(mes, c, (cli, m) => (facturados[String(cli)] ?? []).includes(m), vivas, tabla))
 }

@@ -1,0 +1,16 @@
+{
+ "_que": "A09 · Partir un cobro en líneas como Cegid · contexto medido en producción en SOLO LECTURA el 02/12 (~12:30 Madrid): el md5 de prosrc de conta_qbo_emitir es d9c2aaad8b27979ab3e5c36fc5cc02ce (el de la 2210 del A03); conta_banco_decision_linea y conta_cegid_incidencia sin las columnas; ninguna decisión del banco de la autónoma en noviembre. En la base local con la estructura de staging, la prueba 20261202_a09_partir_cobro_prueba.sql en verde y la del A03 también, con la 1700 aplicada. 1700 añade columnas que admiten nulos y dos funciones, y cambia una con la misma firma; no escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-02T11:30Z",
+ "tanda": {
+  "supabase/migrations/20261202T1700_a09_partir_cobro.sql": "ddf132898e62ea6f1d4ef3578b320add"
+ },
+ "contexto": {
+  "tablas": ["public.conta_banco_decision_linea", "public.conta_cegid_incidencia"],
+  "funciones": ["public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)"],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

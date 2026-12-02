@@ -12,6 +12,7 @@ import { COBRADO_GC, mesDelCobro } from '../../../../../supabase/functions/_shar
 import { SUFIJO_REPARTO } from '../../../../../supabase/functions/_shared/repartoCobro'
 import { clavesDelCobro, esCobroDeCliente, proponerFactura, type FacturaParaCruce, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
 import { euros, mesLargo, type CasoEntrada, type PiezaDiferencia, type TipoCaso } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+import type { LineaPartida } from '../../../../../supabase/functions/_shared/factura/partirCobro'
 
 /** Lo que hace un botón de un caso (lo ejecuta la página con los servicios de hoy). */
 export type Efecto =
@@ -33,6 +34,13 @@ export type Efecto =
    * persona dice que está bien. Se confirma antes, con la base, la retención y el total.
    */
   | { que: 'aceptar_retencion'; gcId: string; con: boolean; baseCent: number; ivaCent: number; retencionCent: number; totalCent: number }
+  /**
+   * A09 · «Sí, como su factura de <mes>» o «Repartir a mano»: un cobro del banco que paga varios servicios del mismo cliente,
+   * repartido en líneas (concepto, cantidad, precio y retención) que dan lo cobrado al céntimo como las calcula Cegid.
+   */
+  | { que: 'partir'; clave: string; cliente: number; lineas: LineaPartida[] }
+  /** A09 · «No es un cobro» de un cobro del banco o con tarjeta (como en «Facturas del mes»: decisión «no_es_cobro»). */
+  | { que: 'no_es_cobro'; clave: string }
 
 export interface Accion { id: string; texto: string; principal: boolean; efecto: Efecto }
 export interface CasoConBotones extends CasoEntrada { acciones: Accion[] }
@@ -305,6 +313,8 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
       acciones: [
         { id: 'buscar', texto: 'Buscar el cliente', principal: false, efecto: { que: 'facturar_a_mano', clave: c.clave, cliente: null, concepto: null } },
         { id: 'preguntar', texto: 'Preguntar a QBO', principal: true, efecto: { que: 'dejar', motivo: `Cobro de ${euros(t)} del ${dia(c.fecha)} sin saber quién paga. Preguntado a QBO.` } },
+        // A09 · Como en «Facturas del mes»: un traspaso, una devolución… no es un cobro de un cliente.
+        { id: 'no_es_cobro', texto: 'No es un cobro', principal: false, efecto: { que: 'no_es_cobro', clave: c.clave } },
         SUPLIDO(c.clave, null),
         ...SIMPLIFICADA(c, t),
       ] })

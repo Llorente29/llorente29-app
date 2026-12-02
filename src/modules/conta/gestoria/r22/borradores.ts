@@ -34,7 +34,8 @@
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { correccionesPorFactura, type CorreccionDeLinea, type CorreccionGuardada, type CorreccionServicio, type NoSeFactura } from './correcciones'
 import { CONCEPTO_LABORAL, conceptoDe, filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas'
-import { ivaDeLinea as cuotaDeLinea, resumenPorTipo } from './iva'
+import { cuotasDeLineas, ivaDeLinea as cuotaDeLinea, resumenPorTipo, type LineaDeIva } from './iva'
+import { exactaDeFila } from './lineas'
 import { RETENCION_PCT, retencionDeLinea } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { nombresPropios, type FacturaConLineas } from './nombresPropios'
 import { puedeLlevarSuplidos, repartirConSuplidos, type SuplidoDeLinea, type SuplidoGuardado } from './suplidos'
@@ -60,6 +61,13 @@ export interface LineaMandada {
   cuenta?: { pais: string | null; final: string | null } | null
   /** R22e · El nombre del producto en Bitrix del cobro (banco o tarjeta), si se sabe: «suplid» en él → «Para mirar». */
   producto?: string | null
+  /**
+   * A09 · Una línea partida como Cegid (un cobro del banco repartido en «Resolver lo pendiente»): su cantidad, su precio (hasta 4
+   * decimales) y su retención guardados al mandarla. La base es cantidad × precio redondeado; el IVA de la factura, como Cegid.
+   */
+  cantidad?: number | null
+  precio?: number | null
+  retencionCent?: number | null
 }
 
 export interface ClienteCegid { codigo: number; nombre: string | null; nif: string | null }
@@ -113,6 +121,9 @@ export interface LineaBorrador {
   correccion?: CorreccionServicio | null
   /** A01 · La retención del IRPF de la línea (persona física): totalCent = base + IVA − retención. */
   retencionCent?: number
+  /** A09 · Partida como Cegid: su cantidad y su precio (hasta 4 decimales). */
+  cantidad?: number
+  precio?: number
 }
 
 /** R22f · Una línea que no se factura: sale de la factura y va aparte, con su motivo. */
@@ -301,6 +312,16 @@ export function armarRevision(e: EntradaRevision): Revision {
       if (l.base == null || l.texto == null || l.concepto == null) { mal = 'Sumied no tiene guardados la base, el texto o el concepto de una de sus líneas.'; break }
       const b = cent(l.base), t = cent(l.total)
       const con = conceptos.get(l.concepto.trim())
+      const servicioCorregido = corrDe.get(l.gcCobroId)?.servicio ?? null
+      // A09 · Partida como Cegid: su retención guardada y el 21 %; su IVA es su parte del de la factura (se comprueba abajo,
+      // con el de la factura, como Cegid). No se le marca suplido.
+      if (l.precio != null) {
+        if (!(b > 0) || Math.round(Number(l.cantidad ?? 1) * Number(l.precio) * 100) !== b) { mal = `Una línea de ${euros(b)} no es su cantidad por su precio (${l.cantidad ?? 1} × ${l.precio}).`; break }
+        lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: IVA_GENERAL, totalCent: t, origen: l.origen,
+          suplido: null, baseMandadaCent: b, laboral: esLaboral(conceptoDe({ concepto: l.concepto, correccion: servicioCorregido ?? undefined })), correccion: servicioCorregido,
+          cantidad: Number(l.cantidad ?? 1), precio: Number(l.precio), ...(l.retencionCent ? { retencionCent: Number(l.retencionCent) } : {}) })
+        continue
+      }
       // A01 · Con retención (persona física): lo cobrado es base + IVA − retención; el IVA se mira sobre lo de antes de retener.
       const ret = e.retiene ? retencionDeLinea(b, t) : 0
       const pct = ivaDeLinea(b, t + ret, con?.porIva ?? null)
@@ -348,6 +369,8 @@ export function armarRevision(e: EntradaRevision): Revision {
       const suyo = (l.correccion?.concepto ?? l.concepto.codigo).trim()
       const cargo = fechaDe.get(l.gcCobroId)?.slice(0, 7) ?? null
       return { clave: l.gcCobroId, concepto: aQbo(l.concepto.codigo), texto: l.texto, baseCent: l.baseCent,
+        // A09 · Partida como Cegid: su cantidad y su precio (2 × 1,6529 €).
+        ...(l.precio != null ? { cantidad: l.cantidad ?? 1, precio: l.precio } : {}),
         ...(cargo && cargo < e.mes ? { mesCargo: cargo } : {}),
         ...(propios ? { nombrePropio: esLaboral(suyo) ? propios.laboral(suyo) : propios.nombre(codigo, suyo, l.baseMandadaCent ?? l.baseCent, l.texto) } : {}),
         ...(l.correccion ? { correccion: l.correccion.concepto ? { ...l.correccion, concepto: aQbo(l.correccion.concepto) } : l.correccion } : {}) }
@@ -356,12 +379,13 @@ export function armarRevision(e: EntradaRevision): Revision {
     // R23r · El IVA LÍNEA A LÍNEA (iva.ts), con las líneas de la factura (las filas: la laboral, un trabajador por línea),
     // como se emiten (r23/emitir.ts usa ivaFilas). Si base + IVA + suplidos no es lo cobrado al céntimo, no se enseña.
     const pctDe = new Map(lineas.map((l) => [l.gcCobroId, l.ivaPct]))
-    const deIva: { baseCent: number; pct: number }[] = []
+    // A09 · Una fila partida como Cegid lleva su importe sin redondear (cantidad × precio): su tipo, como Cegid (iva.ts).
+    const deIva: LineaDeIva[] = []
     for (const a of filas) {
-      if (a.fila.tipo === 'linea') deIva.push({ baseCent: a.fila.importeCent, pct: pctDe.get(a.claves[0]) ?? IVA_GENERAL })
+      if (a.fila.tipo === 'linea') deIva.push({ baseCent: a.fila.importeCent, pct: pctDe.get(a.claves[0]) ?? IVA_GENERAL, ...(exactaDeFila(a.fila) ?? {}) })
       else a.fila.trabajadores.forEach((t, k) => deIva.push({ baseCent: t.importeCent, pct: pctDe.get(a.claves[k]) ?? IVA_GENERAL }))
     }
-    const ivaFilas = deIva.map((x) => cuotaDeLinea(x.baseCent, x.pct))
+    const ivaFilas = cuotasDeLineas(deIva)
     // Un tipo cuyas líneas son todo suplido (base 0, fuera de las filas) sigue en el resumen, a 0.
     const porTipo = resumenPorTipo([...deIva, ...lineas.map((l) => ({ baseCent: 0, pct: l.ivaPct }))])
     const baseCent = porTipo.reduce((t, x) => t + x.baseCent, 0)

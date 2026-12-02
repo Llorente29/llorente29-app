@@ -17,10 +17,11 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { atarFichaCegid, cambiarClienteCegid, leerCuentas555, simplificadaBanco, suplidoRecibidoBanco, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid, repartirCobroCegid } from '@/modules/conta/services/cegidService'
+import { atarFichaCegid, cambiarClienteCegid, leerCuentas555, simplificadaBanco, suplidoRecibidoBanco, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid, partirCobroBanco, repartirCobroCegid } from '@/modules/conta/services/cegidService'
 import { leerGocardless } from '@/modules/conta/services/gestoriaService'
-import { cuotasSinHasta, mesDelCobro, planMandar, proponerAtado, retencionesDe2026, tablaDeEmpresa, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { conceptoDeCodigo, cuotasSinHasta, mesDelCobro, planMandar, proponerAtado, retencionesDe2026, tablaDeEmpresa, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { cuadreVias, esCobroDeCliente, planCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
+import { propuestaDeSuFactura } from '../../../../../supabase/functions/_shared/factura/partirCobro'
 import { casosDelMes, cuadreDelMes, euros, mesLargo, pasoCinco, pasoCuatro, pasosDelMes, type MandadoCegid, type PendienteGuardado } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { facturasDelMes } from '../q10/facturasDelMes'
 import { leerFacturasDelMes } from '../q10/datos'
@@ -181,8 +182,8 @@ export function FacturarMesPage() {
   const planesBanco = useMemo(() => {
     if (!bk.datos) return null
     const v = new Set(vivas.map((m) => m.gcCobroId))
-    return bk.datos.cobros.filter((c) => esCobroDeCliente(c.via)).map((c) => planCobro(mes, c, (cli, m) => (bk.datos!.facturados[String(cli)] ?? []).includes(m), v))
-  }, [bk.datos, vivas, mes])
+    return bk.datos.cobros.filter((c) => esCobroDeCliente(c.via)).map((c) => planCobro(mes, c, (cli, m) => (bk.datos!.facturados[String(cli)] ?? []).includes(m), v, tabla))
+  }, [bk.datos, vivas, mes, tabla])
 
   const todo = useMemo(() => {
     if (!d.datos || !base || !cg.datos || !md.datos || !planesBanco || !plan || !cobrosMes) return null
@@ -307,6 +308,8 @@ export function FacturarMesPage() {
     const de = datosDeLaRevision(d.datos, bk.datos?.cobros ?? [])
     const revision = armarRevision({ mes, serie: '1',
       mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
+        // A09 · Una línea partida como Cegid, con su cantidad, su precio y su retención.
+        cantidad: x.cantidad ?? null, precio: x.precio ?? null, retencionCent: x.retencionCent ?? null,
         fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
       clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...anterioresAntes], incluye, suplidos: sp.datos, correcciones: cr.datos,
       // A01 · La autónoma: cada línea con su retención.
@@ -469,6 +472,19 @@ export function FacturarMesPage() {
   // R23t · «Otro concepto»: todos los conceptos de QBO leídos, los más usados en las facturas del año primero.
   // A01 · Los de la empresa que se factura (su ficha de conceptos y sus facturas), con la serie de su tabla.
   const conceptos = cg.datos?.conceptos.length ? conceptosParaElegir(cg.datos.conceptos, cg.datos.facturas, tabla) : tabla.retiene ? [] : CONCEPTOS
+  // A09 · «Repartir» un cobro del banco en varias líneas: la propuesta sale de su última factura de 2026 de Cegid (lo leído), y la
+  // retención de cada servicio, de sus facturas de 2026 (la última línea de ese concepto) o de su concepto.
+  const facturasLeidas = cg.datos?.facturas ?? []
+  const repartir = {
+    retiene: tabla.retiene,
+    propuesta: (cliente: number, cobroCent: number) => propuestaDeSuFactura(facturasLeidas, cliente, cobroCent, tabla.retiene),
+    retencionHabitual: (cliente: number, concepto: string) => {
+      if (!tabla.retiene) return false
+      const ls = retencionesDe2026(facturasLeidas.filter((f) => f.cliente === cliente)).get(`${cliente}|${concepto}`)
+      return ls?.length ? ls[ls.length - 1].con : conceptoDeCodigo(concepto, tabla)?.retencion === 'segun_cobro' ? true : null
+    },
+    nuncaRetiene: (concepto: string) => !tabla.retiene || conceptoDeCodigo(concepto, tabla)?.retencion === 'no',
+  }
   const alAccion = async (k: string, a: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string }) => {
     const c = casosVista.find((x) => x.clave === k)
     if (!c) return
@@ -499,6 +515,9 @@ export function FacturarMesPage() {
           return suplidoRecibidoBanco(empresa.id, e.clave, t, aMano?.cuenta || null)
         }
         case 'aceptar_retencion': return aceptarRetencion(empresa.id, e.gcId, e.con, e.baseCent)
+        // A09 · Un cobro del banco repartido en varias líneas (como su factura de Cegid, o a mano).
+        case 'partir': return partirCobroBanco(empresa.id, e.clave, e.cliente, e.lineas)
+        case 'no_es_cobro': return decidirBancoCegid(empresa.id, e.clave, 'no_es_cobro', null, null, null, null)
         case 'simplificada': {
           const t = (aMano?.texto ?? '').trim()
           if (!t) throw new Error('Escribe qué se cobró: es lo que sale en la línea de la factura simplificada.')
@@ -614,6 +633,7 @@ export function FacturarMesPage() {
       casos={casosVista} ocupado={ocupado} frases={Object.fromEntries(Object.entries(frases).filter(([k]) => k.startsWith(`${clave}|`))
         .map(([k, v]) => [k.slice(clave.length + 1), mesSumied ? { ...v, frase: enPalabrasDeQbo(v.frase) } : v]))}
       conceptos={conceptos} alAccion={(k, a, x) => void alAccion(k, a, x)} cuentas555={c555.datos ?? null}
+      repartir={repartir}
       alDeshacer={(k) => {
         const g = guardadoDe(k)
         if (!g) return
