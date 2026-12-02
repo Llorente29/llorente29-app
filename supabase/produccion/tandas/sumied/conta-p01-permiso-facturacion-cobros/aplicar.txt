@@ -1,0 +1,19 @@
+# P01f · El permiso «Facturación y cobros» (Julio, 01/12). Rama conta/p01-permiso-facturacion-cobros.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Fase 1: es mejor negar de más.
+#
+#   0700  AÑADE: la lista de lo que abre el permiso (conta_permiso_recurso), las funciones que lo miran, la
+#         puerta de la API (conta_antes_de_cada_peticion) y la política p01f_lee en las 41 tablas de la lista
+#         (solo para quien tiene el permiso). No cambia nada de lo que existe.
+#   0710  CAMBIA (autorizo): user_profiles.role admite 'facturacion'; nadie se cambia su propio permiso por la API
+#         (disparador p01f_perfil_guardado); current_user_account_ids, _conta_pago_de_la_cuenta y
+#         current_user_ve_laboral le dicen que no a ese permiso fuera de su zona; _conta_gestoria_puede le deja
+#         revisar dentro. Para todos los demás, lo mismo que antes (lo prueba la de staging).
+#   0720  LA PUERTA (autorizo, aunque el analizador no lo pida: no clasifica «alter role»): la API llama a la
+#         puerta antes de cada petición (pgrst.db_pre_request). El aviso a la API sale al confirmar.
+#
+# Nadie tiene todavía el permiso: hasta que el PR de las pantallas deje invitar con él, nada cambia para nadie.
+# Lo cuenta p01f-permiso-facturacion.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/p01f-permiso-facturacion.sql
+supabase/migrations/20261201T0700_p01f_permiso_facturacion_anade.sql
+supabase/migrations/20261201T0710_p01f_permiso_facturacion_cierra.sql
+supabase/migrations/20261201T0720_p01f_puerta_de_la_api.sql
