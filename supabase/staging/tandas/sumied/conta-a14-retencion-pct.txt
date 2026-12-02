@@ -1,0 +1,7 @@
+# A14 · El PDF de una emitida con su porcentaje de retención de verdad (no «0 %»). La 2035 cambia conta_qbo_pdf_de_emitidas
+# con la misma firma (desde la rama, en ROLLBACK; de verdad desde main al fusionar). La 2040 son datos de producción (en
+# staging no existe la empresa de la autónoma: no hace nada). Su prueba crea todo inventado, aplica las dos, mira lo que dan
+# y lo que dejan, rehace un PDF y ejecuta las dos vueltas atrás, en ROLLBACK.
+supabase/migrations/20261202T2035_a14_pdf_retencion_porcentaje.sql
+supabase/migrations/20261202T2040_a14_anny_pdf_por_rehacer.sql
+supabase/staging/sql/20261202_a14_retencion_pct_prueba.sql
