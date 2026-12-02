@@ -21,7 +21,11 @@
 -- cambia: public.conta_qbo_relacion_del_mes · prueba: supabase/staging/sql/20261201_r23x_devueltas_factura_nueva_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261201T1625_r23x_devueltas_factura_nueva.down.sql
 
--- La de antes, guardada para la vuelta atrás (md5 de prosrc en producción el 01/12, 770774f0…, la de la 0610).
+-- JUNTA CON LA A05 (1330, #918, ya aplicada en producción y en main): este cuerpo es el de la 1330 (lo cobrado antes que
+-- GoCardless paga en una remesa del mes entra en el mes, con su mes de origen y su porqué) MÁS el cambio de la R23x de arriba.
+-- Se hizo con una fusión de tres vías sobre el cuerpo de la 0610 (la base de las dos): no pisa la 1330. La prueba de staging
+-- cubre las dos cosas.
+-- La de antes, guardada para la vuelta atrás: en producción, la de la 1330 (la A05 ya aplicada el 02/12).
 select public._respaldar_funcion('public.conta_qbo_relacion_del_mes(uuid,date)', '20261201T1625_r23x_devueltas_factura_nueva');
 
 -- 1 · ¿Paga un recibo devuelto? ---------------------------------------------------------------------------------------------
@@ -106,9 +110,16 @@ begin
                where mm.company_id = g.company_id and mm.gc_id = g.mandato_gc_id and c.codigo_cliente is not null limit 1) cliente_ficha,
              (select gcl.party_id from public.conta_gc_mandato mm join public.conta_gc_cliente gcl on gcl.company_id = mm.company_id and gcl.gc_id = mm.gc_cliente_id
                where mm.company_id = g.company_id and mm.gc_id = g.mandato_gc_id limit 1) party,
-             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco, null::date mes_origen, null::jsonb dpartes, null::uuid dcuenta, null::text dtitular, null::uuid dasiento
+             null::text decision, null::text dfactura, null::int dcliente, null::text etapa, null::text estado, null::text via_banco,
+             -- A05 · Un cobro de antes pagado en una remesa de este mes y sin factura: su mes es el del cobro.
+             case when g.fecha < p_mes then date_trunc('month', g.fecha)::date end mes_origen,
+             null::jsonb dpartes, null::uuid dcuenta, null::text dtitular, null::uuid dasiento
         from public.conta_gc_cobro g
-       where g.company_id = p_company and g.fecha >= p_mes and g.fecha < v_fin and g.estado in ('confirmed', 'paid_out')
+       where g.company_id = p_company and g.estado in ('confirmed', 'paid_out')
+         and ((g.fecha >= p_mes and g.fecha < v_fin)
+              -- A05 (Julio, 02/12) · Lo cobrado en el mes lleva factura del mes: también lo cobrado antes que GoCardless paga en
+              -- una remesa de este mes y no tiene factura (_conta_gc_cobros_de_antes).
+              or g.gc_id in (select a.gc_id from public._conta_gc_cobros_de_antes(p_company, p_mes) a))
     ), bc as (
       select 'mov:' || b.movement_id clave, 'Banco'::text via, 'banco'::text tipo, b.fecha, round(b.importe * 100)::bigint cent,
              array['mov:' || b.movement_id, 'mov:' || b.movement_id || ':recargo'] || array(select 'mov:' || b.movement_id || ':l' || g from generate_series(2, 9) g) || coalesce((select array_agg(r.gc_id) from public.conta_banco_cobro_recibo r where r.company_id = b.company_id and r.movement_id = b.movement_id), '{}') claves,
@@ -327,6 +338,8 @@ begin
       end if;
       v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'pendiente', 'cent', v_resto, 'factura', null, 'propuesta', v_prop,
         'porque', coalesce(v_motivo, case when v_dev then 'Pago de una cuota devuelta: se factura en el mes en que se cobra. Aún no está en la factura del mes.'
+                                          when v_r.tipo = 'gc' and v_r.mes_origen is not null
+                                            then format('Cobrado el %s y pagado en una remesa de este mes, sin factura: se factura en este mes.', to_char(v_r.fecha, 'DD/MM/YYYY'))
                                           when v_r.tipo = 'gc' then 'Aún no está en ninguna factura del mes ni en Pendientes.'
                                           when v_r.decision = 'facturar' then 'QBO dijo que se factura y aún no está en la factura del mes.'
                                           else 'Falta saber de quién es o qué paga.' end))
@@ -431,4 +444,4 @@ begin
 end $$;
 
 comment on function public.conta_qbo_relacion_del_mes(uuid, date) is
-  'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. R23m: un suplido recibido (decisión o «No se factura») no es factura ni pago de factura: va a la 555 de su titular y cuadra al céntimo. R23n: un cobro en una factura simplificada (serie S) va en una factura nueva del mes; la lista de facturas lleva cada simplificada con su cobro y su nota interna. R23u: una cuota de Contasimple de GoCardless va en su factura de la serie 3. R23x: el pago por el banco de un recibo de GoCardless devuelto (sin decisión de QBO) no paga una factura de antes: va en una factura nueva del mes en que se cobra. Solo lee.';
+  'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. R23m: un suplido recibido (decisión o «No se factura») no es factura ni pago de factura: va a la 555 de su titular y cuadra al céntimo. R23n: un cobro en una factura simplificada (serie S) va en una factura nueva del mes; la lista de facturas lleva cada simplificada con su cobro y su nota interna. R23u: una cuota de Contasimple de GoCardless va en su factura de la serie 3. R23x: el pago por el banco de un recibo de GoCardless devuelto (sin decisión de QBO) no paga una factura de antes: va en una factura nueva del mes en que se cobra. A05: lo cobrado antes que GoCardless paga en una remesa del mes y no tiene factura entra en el mes. Solo lee.';

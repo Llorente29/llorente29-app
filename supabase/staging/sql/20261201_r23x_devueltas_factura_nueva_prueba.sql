@@ -11,8 +11,11 @@
 --   2. Paga un recibo COBRADO de un mes ya facturado → sigue pagando esa factura (la regla 1 de siempre no cambia).
 --   3. Paga un recibo devuelto, pero QBO dijo qué factura paga → la paga (la decisión manda).
 --   4. Paga un recibo devuelto y su recargo, con sus dos líneas mandadas → en su factura nueva, con el motivo y «devuelta».
---   El cuadre: cobrado 342,80 = nueva 123,00 + existente 145,20 + pendiente 74,60, diferencia 0.
---   5. La vuelta atrás: la 1 vuelve a pagar la factura de agosto (lo de antes), y la función de ayuda ya no está.
+--   6. (La A05, 1330, que la 1625 lleva dentro) Un cobro de GoCardless de noviembre pagado en una remesa de diciembre y sin
+--      factura entra en los cobros de diciembre: pendiente, «Cobrado el 27/11/2031 y pagado en una remesa de este mes…».
+--   El cuadre: cobrado 395,80 = nueva 123,00 + existente 145,20 + pendiente 127,60 (74,60 + 53,00), diferencia 0.
+--   5. La vuelta atrás: la 1 vuelve a pagar la factura de agosto (lo de antes), la función de ayuda ya no está y el cobro de
+--      antes de la A05 SIGUE en diciembre (la vuelta atrás deja la de la 1330, no una de antes).
 
 begin;
 do $$ begin
@@ -20,6 +23,9 @@ do $$ begin
     raise exception 'PRUEBA R23x: esta base tiene cuentas de producción. No se toca nada.';
   end if;
   if pg_get_functiondef('public.conta_qbo_relacion_del_mes(uuid,date)'::regprocedure) not like '%R23x%' then raise exception 'PRUEBA R23x · 0: falta la 20261201T1625 delante.'; end if;
+  if pg_get_functiondef('public.conta_qbo_relacion_del_mes(uuid,date)'::regprocedure) not like '%_conta_gc_cobros_de_antes%' then
+    raise exception 'PRUEBA R23x · 0: la 1625 no lleva lo de la A05 (1330): pisaría los cobros de antes.';
+  end if;
 end $$;
 set local statement_timeout = '120s';
 create temp table _r23x (k text primary key, v text) on commit drop;
@@ -72,6 +78,14 @@ begin
     (v_e, v_acc, 'PR23X-D3', '2031-12', 954, 1, '00001', '1', 'Gestoría mensual · Cuota devuelta de julio 2031', 100, 121, 'mandada', 'Prueba R23x', (select v from _r23x where k = 'mov4'), 'recibo'),
     (v_e, v_acc, (select v from _r23x where k = 'mov4') || ':recargo', '2031-12', 954, 2, '0018', '1', 'Recargo por cobro devuelto', 1.65, 2.00, 'mandada', 'Prueba R23x', (select v from _r23x where k = 'mov4'), 'recargo');
   alter table public.conta_cegid_incidencia enable trigger conta_r23r_revisada_al_decidir;
+  -- 6 · (A05) Un cobro de GoCardless del 27/11 de un cliente 955, pagado en la remesa del 05/12, sin factura.
+  insert into public.party (account_id, name, tax_id) values (v_acc, 'Cliente R23x 955', 'B0231955') returning id into v_p;
+  insert into public.conta_gc_cliente (company_id, gc_id, account_id, nombre, party_id) values (v_e, 'CLR23X', v_acc, 'Cliente GoCardless R23x', v_p);
+  insert into public.conta_gc_mandato (company_id, gc_id, account_id, gc_cliente_id, estado) values (v_e, 'MDR23X', v_acc, 'CLR23X', 'active');
+  insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente, gc_cliente_id) values (v_e, v_p, v_acc, 955, 'CLR23X');
+  insert into public.conta_gc_payout (company_id, gc_id, account_id, estado, llegada, importe) values (v_e, 'POR23X-DIC', v_acc, 'paid', date '2031-12-05', 53.00);
+  insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, estado, fecha, importe, payout_gc_id, descripcion)
+  values (v_e, 'PR23X-A1', v_acc, 'MDR23X', 'paid_out', date '2031-11-27', 53.00, 'POR23X-DIC', 'GESTORIA MENSUAL');
 end $$;
 
 -- 1 a 4 · La relación del mes (como a1) ------------------------------------------------------------------------------------------
@@ -107,9 +121,16 @@ begin
     raise exception 'PRUEBA R23x · 4: el recibo devuelto y su recargo, mandados, no van en su factura nueva con su motivo (%).', c;
   end if;
   raise notice 'PRUEBA R23x · 4: el recibo devuelto y su recargo, mandados, en su factura nueva (% céntimos) con su motivo.', c->>'nueva_cent';
+  -- 6 · (A05) El cobro de antes pagado en una remesa del mes.
+  select x into c from jsonb_array_elements(r->'cobros') x where x->>'clave' = 'PR23X-A1';
+  if c is null or c->>'donde' <> 'pendiente' or (c->>'pendiente_cent')::int <> 5300 or c->>'de_antes' <> '2031-11-01'
+     or c->'partes'->0->>'porque' not like 'Cobrado el 27/11/2031 y pagado en una remesa de este mes%' or c->'partes'->0 ? 'devuelta' then
+    raise exception 'PRUEBA R23x · 6: el cobro de antes de la A05 (1330) no entra en el mes con su porqué: la 1625 la pisa (%).', c;
+  end if;
+  raise notice 'PRUEBA R23x · 6: lo de la A05 sigue: el cobro del 27/11 pagado en la remesa del 05/12, en diciembre («%»).', c->'partes'->0->>'porque';
   -- El cuadre.
-  if (r->>'cobrado_cent')::int <> 34280 or (r->>'con_factura_nueva_cent')::int <> 12300 or (r->>'con_factura_existente_cent')::int <> 14520
-     or (r->>'pendiente_cent')::int <> 7460 or (r->>'diferencia_cent')::int <> 0 or not (r->>'cuadra')::boolean then
+  if (r->>'cobrado_cent')::int <> 39580 or (r->>'con_factura_nueva_cent')::int <> 12300 or (r->>'con_factura_existente_cent')::int <> 14520
+     or (r->>'pendiente_cent')::int <> 12760 or (r->>'diferencia_cent')::int <> 0 or not (r->>'cuadra')::boolean then
     raise exception 'PRUEBA R23x · cuadre: %.', r->>'frase';
   end if;
   raise notice 'PRUEBA R23x · cuadre: %.', r->>'frase';
@@ -129,6 +150,11 @@ begin
     raise exception 'PRUEBA R23x · 5: tras la vuelta atrás, el pago del recibo devuelto no vuelve a pagar la 1/2950 (%).', c;
   end if;
   raise notice 'PRUEBA R23x · 5: la vuelta atrás deja la relación como antes (el recibo devuelto paga la %).', c->'partes'->0->>'factura';
+  select x into c from jsonb_array_elements(r->'cobros') x where x->>'clave' = 'PR23X-A1';
+  if c is null or c->>'donde' <> 'pendiente' or c->>'de_antes' <> '2031-11-01' then
+    raise exception 'PRUEBA R23x · 5: tras la vuelta atrás falta el cobro de antes de la A05: no deja la de la 1330 (%).', c;
+  end if;
+  raise notice 'PRUEBA R23x · 5: y el cobro de antes de la A05 sigue en diciembre (la de la 1330).';
 end $$;
 reset role;
 do $$ begin
