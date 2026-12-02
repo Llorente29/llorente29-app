@@ -8,7 +8,7 @@
 // Lo prueba tests/unit/modules/conta/r21/armar.test.ts.
 
 import { CONCEPTOS_CEGID, proponerConcepto, TABLA_QBO, tipoNif, type NoSale, type PlanMandar, type PropuestaAtado, type TablaConceptos } from '../../../../../supabase/functions/_shared/cegidMandar'
-import { COBRADO_GC } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { COBRADO_GC, mesDelCobro } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { SUFIJO_REPARTO } from '../../../../../supabase/functions/_shared/repartoCobro'
 import { clavesDelCobro, esCobroDeCliente, proponerFactura, type FacturaParaCruce, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
 import { euros, mesLargo, type CasoEntrada, type PiezaDiferencia, type TipoCaso } from '../../../../../supabase/functions/_shared/factura/facturarMes'
@@ -59,7 +59,8 @@ export interface EntradaArmar {
   mes: string
   /** El plan de GoCardless (planMandar) y, por cobro, su ficha y cuánto. */
   plan: PlanMandar
-  cobrosGc: readonly { gcId: string; partyId: string | null; nombre: string | null; importe: number; fecha: string; estado: string }[]
+  /** A08 · mesFactura: el mes en que se factura un cobro de antes (A05); sin él, el de su fecha (mesDelCobro). */
+  cobrosGc: readonly { gcId: string; partyId: string | null; nombre: string | null; importe: number; fecha: string; estado: string; mesFactura?: string | null }[]
   /** Las fichas con cobro y sin código de Cegid, con lo que se propone (codigosCegid + proponerAtado, como en «Facturas del mes»). */
   sinCodigo: readonly SinCodigoQ10[]
   /** Las fichas sin NIF con cobro del mes (facturasDelMes · pendientes «sin_nif»). */
@@ -120,7 +121,7 @@ export function quienEs(codigo: number | null, nombres: ReadonlyMap<number, stri
 
 export interface EntradaDiferencia {
   mes: string
-  gc: readonly { gcId: string; estado: string; fecha: string; importe: number; nombre: string | null; codigoCegid: number | null; partyId: string | null }[]
+  gc: readonly { gcId: string; estado: string; fecha: string; mesFactura?: string | null; importe: number; nombre: string | null; codigoCegid: number | null; partyId: string | null }[]
   planes: readonly PlanCobro[]
   /** Lo vivo en Cegid, por clave (gcId, «mov:…», «tpv:…», «…:recargo»). */
   mandadas: ReadonlyMap<string, number>
@@ -146,7 +147,8 @@ export function explicarDiferencia(e: EntradaDiferencia): { despuesCent: number;
   let despuesCent = 0, pendientesCent = 0
   const sinExplicar: PiezaDiferencia[] = []
   for (const c of e.gc) {
-    if (c.fecha.slice(0, 7) !== e.mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
+    // A08 · Los mismos cobros que cuadreVias: los del mes por mesDelCobro (un cobro de antes pagado en una remesa del mes, también).
+    if (mesDelCobro(c) !== e.mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
     const t = Math.round(c.importe * 100)
     // R23l · Con «Repartir un cobro entre dos clientes» (R23k), lo mandado de un cobro son sus dos partes: la suya y la
     // «:reparto» de la otra ficha. Lo cobrado por GoCardless es la suma de las dos.
@@ -182,7 +184,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
   const nombresCegid = new Map(e.clientesCegid.map((c) => [c.codigo, c.nombre]))
   const cobrosDe = new Map<string, { cent: number; fecha: string }>()
   for (const c of e.cobrosGc) {
-    if (!c.partyId || c.fecha.slice(0, 7) !== e.mes || !['confirmed', 'paid_out'].includes(c.estado)) continue
+    if (!c.partyId || mesDelCobro(c) !== e.mes || !['confirmed', 'paid_out'].includes(c.estado)) continue
     const x = cobrosDe.get(c.partyId) ?? { cent: 0, fecha: c.fecha }
     x.cent += Math.round(c.importe * 100); if (c.fecha < x.fecha) x.fecha = c.fecha
     cobrosDe.set(c.partyId, x)

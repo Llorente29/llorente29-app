@@ -243,6 +243,9 @@ export interface Pasos {
   esperando: number
   /** «Mandar N cobros a Cegid» solo con el cuadre a 0,00 € y algo que mandar. Con Sumied, «Añadir N cobros a las facturas». */
   puedeMandar: boolean
+  /** A08 · Por qué «Mandar» / «Añadir N cobros a las facturas» está apagado, en una frase (ningún botón apagado sin decir
+   *  por qué). null si se puede pulsar o si no hay nada que mandar. */
+  porQueNoMandar: string | null
   /** R23o · Los pasos de «Facturar con Sumied» (ver EstadoDelMes.sumied). */
   sumied: boolean
 }
@@ -300,7 +303,15 @@ export function pasosDelMes(e: EstadoDelMes): Pasos {
   const primero = hechos.indexOf(false)
   const actual = (primero === -1 ? 6 : primero + 1) as Pasos['actual']
   const pasos = hechos.map((h, i): Paso => ({ numero: (i + 1) as Paso['numero'], hecho: h, activo: i + 1 === actual, resultado: h ? resultados[i] : null }))
-  return { pasos, actual, porResolver, nuevos, pendientes, esperando, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra, sumied: false }
+  return { pasos, actual, porResolver, nuevos, pendientes, esperando, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra, porQueNoMandar: porQueNoMandar(actual, e, false), sumied: false }
+}
+
+/** A08 · El motivo de un «Mandar» / «Añadir» apagado, en palabras llanas: el paso que falta o la diferencia del cuadre. */
+function porQueNoMandar(actual: Pasos['actual'], e: EstadoDelMes, sumied: boolean): string | null {
+  if (e.porMandar === 0 || (actual === 3 && e.cuadre.cuadra)) return null
+  if (actual < 3) return actual === 1 ? 'Se activa cuando esté preparado el mes (paso 1).' : 'Se activa cuando no quede nada por resolver en el paso 2.'
+  if (!e.cuadre.cuadra) return `Se activa cuando la diferencia del cuadre sea 0,00 €: ahora es ${eur(e.cuadre.diferenciaCent)}.`
+  return sumied ? 'Se activa en el paso 3, antes de emitir.' : 'Se activa en el paso 3.'
 }
 
 /** R23o · Los pasos con «Facturar con Sumied»: 1 Preparar, 2 Resolver, 3 Revisar las facturas (todos los cobros en sus
@@ -324,7 +335,7 @@ function pasosSumied(e: EstadoDelMes, s: NonNullable<EstadoDelMes['sumied']>, x:
   const primero = hechos.indexOf(false)
   const actual = (primero === -1 ? 6 : primero + 1) as Pasos['actual']
   const pasos = hechos.map((h, i): Paso => ({ numero: (i + 1) as Paso['numero'], hecho: h, activo: i + 1 === actual, resultado: h ? resultados[i] : null }))
-  return { pasos, actual, porResolver: x.porResolver, nuevos: x.nuevos, pendientes: x.pendientes, esperando: x.esperando, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra, sumied: true }
+  return { pasos, actual, porResolver: x.porResolver, nuevos: x.nuevos, pendientes: x.pendientes, esperando: x.esperando, puedeMandar: actual === 3 && e.porMandar > 0 && e.cuadre.cuadra, porQueNoMandar: porQueNoMandar(actual, e, true), sumied: true }
 }
 
 // ── Los pasos 4 y 5 (los hace X): su interfaz ───────────────────────────────────────────────────────────────────────
