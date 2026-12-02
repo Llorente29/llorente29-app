@@ -67606,10 +67606,17 @@ begin
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('invoice_id', i.id, 'serie', m.serie, 'cliente', m.cliente, 'numero', i.number_text, 'fecha', i.issue_date,
       'customer', i.customer, 'base_cent', round(i.base * 100), 'iva_cent', round(i.tax * 100), 'total_cent', round(i.total * 100),
-      'retencion_cent', round(coalesce(i.withholding_amount, 0) * 100), 'con_pdf', i.pdf_path is not null, 'datos', m.pdf_datos,
+      'retencion_cent', round(coalesce(i.withholding_amount, 0) * 100), 'retencion_pct', r.pct, 'retencion_tipos', r.tipos,
+      'con_pdf', i.pdf_path is not null, 'datos', m.pdf_datos,
       'suplidos', coalesce((select jsonb_agg(jsonb_build_object('frase', x.concept, 'cent', round(x.amount * 100)) order by x.position) from public.customer_invoice_suplido x where x.invoice_id = i.id), '[]'::jsonb))
     order by m.serie, i.number)
     from public.conta_factura_sumied_emitida m join public.customer_invoice i on i.id = m.invoice_id
+    -- A14 · El porcentaje de su retención: el de la factura y el de sus líneas, juntos; uno solo, o ninguno.
+    cross join lateral (
+      select count(distinct t.rate)::int as tipos, case when count(distinct t.rate) = 1 then max(t.rate) end as pct
+        from (select w.rate from public.withholding_rate w where w.id = i.withholding_rate_id
+              union all
+              select w.rate from public.customer_invoice_line l join public.withholding_rate w on w.id = l.withholding_rate_id where l.invoice_id = i.id) t) r
    where m.company_id = p_company and m.mes = p_mes and i.status = 'emitida'), '[]'::jsonb);
 end $$;
 
@@ -135930,6 +135937,26 @@ COMMENT ON TABLE public.conta_redsys_aviso IS 'S01 · Cada aviso de Redsys, tamb
 
 
 --
+-- Name: conta_respaldo_a14_pdf; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_respaldo_a14_pdf (
+    tabla text NOT NULL,
+    fila uuid NOT NULL,
+    antes jsonb NOT NULL,
+    lote uuid NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_respaldo_a14_pdf; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_respaldo_a14_pdf IS 'A14 · Cómo estaban, antes de la 2040, el PDF de las 59 facturas de noviembre de la autónoma y el documento de su asiento: para la vuelta atrás.';
+
+
+--
 -- Name: conta_respaldo_d07_provisionales; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -152461,6 +152488,14 @@ ALTER TABLE ONLY public.conta_recordatorio
 
 ALTER TABLE ONLY public.conta_redsys_aviso
     ADD CONSTRAINT conta_redsys_aviso_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_respaldo_a14_pdf conta_respaldo_a14_pdf_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_respaldo_a14_pdf
+    ADD CONSTRAINT conta_respaldo_a14_pdf_pkey PRIMARY KEY (tabla, fila);
 
 
 --
@@ -184131,6 +184166,12 @@ CREATE POLICY conta_recordatorio_leer ON public.conta_recordatorio FOR SELECT TO
 --
 
 ALTER TABLE public.conta_redsys_aviso ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_respaldo_a14_pdf; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_respaldo_a14_pdf ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_respaldo_d07_provisionales; Type: ROW SECURITY; Schema: public; Owner: -
@@ -216890,6 +216931,13 @@ GRANT SELECT ON TABLE public.conta_recordatorio TO authenticated;
 --
 
 GRANT ALL ON TABLE public.conta_redsys_aviso TO service_role;
+
+
+--
+-- Name: TABLE conta_respaldo_a14_pdf; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_respaldo_a14_pdf TO service_role;
 
 
 --
