@@ -1,0 +1,4 @@
+# A04 · Los datos de la autónoma para facturar noviembre. La 2250 no se aplica en staging (son datos de producción: en
+# staging no existe su empresa); su prueba la crea con todo inventado, la aplica, mira lo que deja y ejecuta la vuelta atrás,
+# en ROLLBACK.
+supabase/staging/sql/20261201_a04_anny_datos_noviembre_prueba.sql
