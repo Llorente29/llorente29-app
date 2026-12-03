@@ -1,0 +1,20 @@
+[
+ {
+  "id": "943-1",
+  "pr": 943,
+  "fecha": "2026-12-03T14:13:41Z",
+  "producto": "sumied",
+  "apartado": "El traspaso de 86,80 € del 29/11 se factura al cliente 874",
+  "frase": "con el concepto 00010 y el texto «Servicios contables mes de octubre 2026», como decidió Julio el 03/12. Ya no sale como «Sin cliente» con 86,80 € de diferencia: entra en «Añadir 7 cobros a las facturas».",
+  "ruta": null
+ },
+ {
+  "id": "943-2",
+  "pr": 943,
+  "fecha": "2026-12-03T14:13:41Z",
+  "producto": "sumied",
+  "apartado": "Los clientes 874 y 1273 tienen ficha con su código en QBO",
+  "frase": "sin ella, «Emitir las facturas» no dejaba emitir sus facturas.",
+  "ruta": null
+ }
+]
