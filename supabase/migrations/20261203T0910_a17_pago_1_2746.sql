@@ -20,7 +20,7 @@
 -- del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261203T0910_a17_pago_1_2746.down.sql
 
-do $a17$
+do $pago_existente$
 declare
   v_e     constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
   v_acc   constant uuid := 'f4e8032d-510a-4e57-914c-4b67732d8655';
@@ -82,4 +82,4 @@ begin
   get diagnostics v_n = row_count;
   if v_n <> 1 then raise exception 'A17 · 0910: % pendientes resueltos en vez de 1: PARA.', v_n; end if;
   raise notice 'A17 · 0910: la transferencia de 537,60 € del 12/11 paga la 1/2746 (159); sale de Pendientes.';
-end $a17$;
+end $pago_existente$;
