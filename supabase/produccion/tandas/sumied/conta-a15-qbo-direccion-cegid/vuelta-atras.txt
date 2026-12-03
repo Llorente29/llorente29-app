@@ -1,0 +1,4 @@
+# A15 · la vuelta atrás: cada ficha con la dirección de antes (cada parte, si sigue con lo que puso la 0155), fuera la fila
+# de customer_fiscal que creó, fuera los cambios apuntados de su lote y fuera el respaldo.
+cuenta: scripts/conta/produccion/cuentas/a15-qbo-direccion-cegid.sql
+supabase/vuelta-atras/20261203T0155_a15_qbo_direccion_cegid.down.sql

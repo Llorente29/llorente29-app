@@ -1,0 +1,25 @@
+{
+ "_que": "A15 · La dirección de los clientes de QBO, la de su Cegid · contexto medido en producción en SOLO LECTURA el 03/12: 480 fichas de la empresa; 30 atadas a su Cegid con la dirección incompleta. 0155 rellena desde su Cegid 14 (2 compartidas con la autónoma), con su respaldo; no toca 16 a las que Cegid no da lo que falta, les falta el número o lo lleva con el CP dentro. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-03T00:55Z",
+ "tanda": {
+  "supabase/migrations/20261203T0155_a15_qbo_direccion_cegid.sql": "0ad03d4b1503a065a5e802006cbdbb7c"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cliente_dato_cambio",
+   "public.customer_fiscal"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_cliente_dato_cambio": 3611,
+   "public.customer_fiscal": 1927
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
