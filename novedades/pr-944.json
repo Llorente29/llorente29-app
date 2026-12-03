@@ -1,0 +1,29 @@
+[
+ {
+  "id": "944-1",
+  "pr": 944,
+  "fecha": "2026-12-03T15:32:37Z",
+  "producto": "sumied",
+  "apartado": "El cliente 1273 de QBO ya tiene la dirección en su ficha",
+  "frase": ", la de Cegid: «Emitir las facturas» ya no dice «le falta la dirección».",
+  "ruta": null
+ },
+ {
+  "id": "944-2",
+  "pr": 944,
+  "fecha": "2026-12-03T15:32:37Z",
+  "producto": "sumied",
+  "apartado": "El cliente 1274 de QBO tiene ficha en Sumied",
+  "frase": ", dada de alta con los datos de Cegid y atada a su código; su cobro de 338,80 € del 16/11 es suyo. «Emitir las facturas» ya no dice «no tiene ficha».",
+  "ruta": null
+ },
+ {
+  "id": "944-3",
+  "pr": 944,
+  "fecha": "2026-12-03T15:32:37Z",
+  "producto": "sumied",
+  "apartado": "Las facturas del 542, el 1273 y el 1274 llevan el nombre fiscal de Cegid",
+  "frase": ", como pide QBO (los datos del destinatario son los del ERP).",
+  "ruta": null
+ }
+]
