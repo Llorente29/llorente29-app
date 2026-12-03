@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
 import { deLaBase } from '@/modules/conta/gestoria/r23/numeracion'
-import { avanceDeLaBase, datosDeEmitida, emitidaDeLaBase, fraseConfirmar, lineaDeAvance, porcentaje, tramo } from '@/modules/conta/gestoria/r23/lote'
+import { avanceDeLaBase, datosDeEmitida, emitidaDeLaBase, fechaDeEmision, fraseConfirmar, lineaDeAvance, porcentaje, tramo } from '@/modules/conta/gestoria/r23/lote'
 import { facturaQboPdf, periodoDelServicio, type DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 
 const n = deLaBase({
@@ -29,6 +29,21 @@ describe('la confirmación antes de emitir', () => {
       .toBe('Vas a emitir 1 factura, la 2026/1/2750, por 72,60 €. ¿Emitir?')
     expect(tramo(n, '3', 1)).toBe('la 2026/3/135')
     expect(tramo(n, '3', 0)).toBeNull()
+  })
+})
+
+describe('A20a · la fecha de las facturas del mes', () => {
+  it('el último día del mes que se factura, aunque se emita después', () => {
+    expect(fechaDeEmision('2026-11', '2026-12-03')).toBe('2026-11-30')
+    expect(fechaDeEmision('2026-02', '2026-03-10')).toBe('2026-02-28')
+    expect(fechaDeEmision('2026-12', '2026-12-31')).toBe('2026-12-31')
+  })
+  it('hoy, si el mes aún no ha acabado (nunca una fecha que no ha llegado)', () => {
+    expect(fechaDeEmision('2026-12', '2026-12-03')).toBe('2026-12-03')
+  })
+  it('la confirmación dice la fecha', () => {
+    expect(fraseConfirmar(n, [{ serie: '1', nombre: 'serie 1', facturas: 1, cent: 7260 }], '2026-11-30'))
+      .toBe('Vas a emitir 1 factura, la 2026/1/2750, por 72,60 €, con fecha 30/11/2026. ¿Emitir?')
   })
 })
 

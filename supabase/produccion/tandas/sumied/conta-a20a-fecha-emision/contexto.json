@@ -1,0 +1,16 @@
+{
+ "_que": "A20a · La fecha de las facturas de «Facturar el mes» · contexto medido en producción en SOLO LECTURA el 03/12 (~10:10 Madrid): los md5 de prosrc de conta_qbo_emitir (879fff24850944e2b8bcca8b92d54d9e, el de la 1700 del A09), conta_qbo_comprobar (99597c5a7c996d90c9468db4dcf8797a, R23e), conta_qbo_emision_pedir (b57b6d7dfc86a8a37e473a4a2f7769ad, R23g) y conta_qbo_simplificadas_emitir (938b1e5adce0565177e3a28fab4288b4, R23n), iguales que en los ficheros de las migraciones; _conta_qbo_fecha_emision no existe; ningún trabajo de emitir en marcha; QBO sin ninguna factura emitida por Sumied ni ninguna de Cegid de fecha posterior al 30/11 en las series 1 y 3. En la base local con la estructura de staging, la prueba 20261209_a20a_fecha_emision_prueba.sql en verde, y las del A09, A03 y R23g también, con la 0100 aplicada. 0100 añade una función y cambia cuatro con la misma firma; no escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-03T09:10Z",
+ "tanda": {
+  "supabase/migrations/20261209T0100_a20a_fecha_emision.sql": "ba78d1064f2c84b06cf93789d9f937c5"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": ["public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)", "public.conta_qbo_comprobar(uuid,text,text,jsonb,jsonb,text)", "public.conta_qbo_emision_pedir(uuid,text,jsonb,boolean,text)", "public.conta_qbo_simplificadas_emitir(uuid,text,jsonb,text)"],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

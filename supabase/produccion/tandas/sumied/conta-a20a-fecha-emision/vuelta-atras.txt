@@ -1,0 +1,4 @@
+# A20a · la vuelta atrás: las cuatro funciones como estaban (la fecha de hoy) y fuera _conta_qbo_fecha_emision. Lo emitido
+# con la fecha del mes se queda como está.
+cuenta: scripts/conta/produccion/cuentas/a20a-fecha-emision.sql
+supabase/vuelta-atras/20261209T0100_a20a_fecha_emision.down.sql

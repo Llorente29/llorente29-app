@@ -4,7 +4,9 @@
 //   · paraPedir: el lote de la serie 1 que ve QBO en pantalla, con lo que pinta el PDF de cada factura (sus filas, la forma de
 //     pago y el cobro). La base lo comprueba contra las líneas y lo guarda con la factura: el PDF se hace después con eso.
 //   · fraseConfirmar: lo que se pregunta antes de emitir, en una frase: «Vas a emitir 196 facturas, de la 2026/1/2750 a la
-//     2026/1/2936 y de la 2026/3/135 a la 2026/3/143, por 20.485,30 €. ¿Emitir?».
+//     2026/1/2936 y de la 2026/3/135 a la 2026/3/143, por 20.485,30 €, con fecha 30/11/2026. ¿Emitir?».
+//   · A20a · fechaDeEmision: la fecha que llevan las facturas del mes, la misma que pone la base (_conta_qbo_fecha_emision): el
+//     último día del mes (o hoy, si aún no ha acabado). Si ya no se puede emitir con ella, lo dice la base al comprobar.
 //   · avanceDeLaBase y lineaDeAvance: cómo va el trabajo (conta_qbo_emision_avance), en la barra y en una línea.
 //   · datosDeEmitida: los datos del PDF de una factura emitida, de lo guardado en ella (su número, su fecha, su cliente, sus
 //     cifras y lo guardado al emitir), nunca de la revisión del navegador. Con el periodo del servicio. A14 (02/12): la
@@ -59,14 +61,23 @@ export function tramo(n: NumeracionSumied, serie: string, cuantas: number): stri
   return cuantas === 1 ? `la ${s.siguienteTexto}` : `de la ${s.siguienteTexto} a la ${numeroQbo(n.ejercicio, serie, s.siguiente + cuantas - 1)}`
 }
 
-/** Lo que se pregunta antes de emitir, en una frase. */
-export function fraseConfirmar(n: NumeracionSumied, series: readonly SerieDelLote[]): string {
+/** A20a · La fecha de las facturas del mes `mes` (AAAA-MM) emitidas `hoy` (AAAA-MM-DD, Madrid): el último día del mes, o hoy si aún no ha acabado. */
+export function fechaDeEmision(mes: string, hoy: string): string {
+  const [a, m] = mes.split('-').map(Number)
+  const fin = `${mes}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`
+  return hoy < fin ? hoy : fin
+}
+/** «30/11/2026». */
+export const fechaEnPalabras = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+
+/** Lo que se pregunta antes de emitir, en una frase. A20a · Con la fecha que llevarán las facturas. */
+export function fraseConfirmar(n: NumeracionSumied, series: readonly SerieDelLote[], fecha?: string): string {
   const con = series.filter((s) => s.facturas > 0)
   const total = con.reduce((t, s) => t + s.facturas, 0)
   const cent = con.reduce((t, s) => t + s.cent, 0)
   const tramos = con.map((s) => tramo(n, s.serie, s.facturas)).filter((x): x is string => !!x)
   const lista = tramos.length <= 1 ? tramos.join('') : `${tramos.slice(0, -1).join(', ')} y ${tramos.at(-1)}`
-  return `Vas a emitir ${total} ${total === 1 ? 'factura' : 'facturas'}, ${lista}, por ${euros(cent)}. ¿Emitir?`
+  return `Vas a emitir ${total} ${total === 1 ? 'factura' : 'facturas'}, ${lista}, por ${euros(cent)}${fecha ? `, con fecha ${fechaEnPalabras(fecha)}` : ''}. ¿Emitir?`
 }
 
 /** Cómo va el trabajo de emitir, como lo da la base. */
