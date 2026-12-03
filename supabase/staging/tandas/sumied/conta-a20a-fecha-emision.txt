@@ -1,0 +1,6 @@
+# A20a · La fecha de las facturas de «Facturar el mes». La 0100 (desde la rama, en ROLLBACK; de verdad desde main al fusionar). Su
+# prueba: la fecha del mes (el último día del mes de antes hasta el 15; hoy en el mes en curso; el que viene y una serie con una
+# factura posterior paran), comprobar y pedir con una sola frase, emitir con la misma fecha en la factura, su asiento y su libro de
+# IVA, y la vuelta atrás dentro.
+supabase/migrations/20261209T0100_a20a_fecha_emision.sql
+supabase/staging/sql/20261209_a20a_fecha_emision_prueba.sql
