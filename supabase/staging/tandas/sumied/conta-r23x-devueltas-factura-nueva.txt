@@ -1,0 +1,7 @@
+# R23x · El pago de una cuota devuelta, a factura nueva (la 1625, que cambia conta_qbo_relacion_del_mes: en ROLLBACK desde la
+# rama; de verdad desde main al fusionar) y su prueba. La 1635 no hace nada en staging (sin la empresa de QBO); su prueba la pasa
+# con una cuenta y una empresa con los ids de QBO creadas en la transacción, y su vuelta atrás exacta.
+supabase/migrations/20261201T1625_r23x_devueltas_factura_nueva.sql
+supabase/staging/sql/20261201_r23x_devueltas_factura_nueva_prueba.sql
+supabase/migrations/20261201T1635_r23x_decisiones_noviembre.sql
+supabase/staging/sql/20261201_r23x_decisiones_noviembre_prueba.sql
