@@ -281,6 +281,8 @@ export const CONTA = {
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
+    /** A19 · «El mes»: la lista de lo que hay que cobrar a cada cliente este mes, cómo y si ha pagado. */
+    elMesGestoria: 'ventas/clientes-y-cuotas/el-mes',
     // R23h · «Datos de los clientes»: la ficha de cada cliente, comparando Bitrix24, Cegid y GoCardless (desde Clientes).
     datosClientes: 'ventas/clientes-y-cuotas/datos-de-los-clientes',
     liquidacionPlataforma: 'ventas/liquidaciones/plataforma/:clave',
@@ -525,6 +527,14 @@ export const rutaFacturarMes = (empresa?: string | null, mes?: string | null): s
   if (mes) q.set('mes', mes)
   const t = q.toString()
   return `${rutaConta(CONTA.rutas.facturarMes)}${t ? `?${t}` : ''}`
+}
+/** A19 · «El mes» de una empresa de la gestoría, con su mes (AAAA-MM). */
+export const rutaElMesGestoria = (empresa?: string | null, mes?: string | null): string => {
+  const q = new URLSearchParams()
+  if (empresa) q.set('empresa', empresa)
+  if (mes) q.set('mes', mes)
+  const t = q.toString()
+  return `${rutaConta(CONTA.rutas.elMesGestoria)}${t ? `?${t}` : ''}`
 }
 /** R23h · «Datos de los clientes» de una empresa. */
 export const rutaDatosClientes = (empresa?: string | null): string =>

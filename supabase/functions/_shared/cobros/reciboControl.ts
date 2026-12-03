@@ -6,18 +6,21 @@
 //
 // Un recibo por cliente (su ficha), emisor y mes: una lista de control de lo previsto, lo cobrado y lo devuelto. Un
 // solo estado:
-//   previsto → mandado → cobrado | devuelto → reclamado → pagado | incobrable.
+//   previsto → mandado → cobrado | devuelto → reclamado → pagado | incobrable | anulado.
+// A19 (03/12): «anulado», un recibo que ya no tiene nada en el mes (la ficha se unió a otra o la cuota se quitó); lo pone
+// la función de igualar desde diciembre de 2026, y la pantalla «El mes» lo lee con su modelo (gestoria/a19/modelo.ts).
 // Los cuatro primeros los pone GoCardless (y el banco); reclamado, pagado e incobrable, el recobro y la persona.
 // Lo que no se llegó a cargar (cancelado o rechazado por el cliente) es devuelto «sin cargo».
 
-export type EstadoRecibo = 'previsto' | 'mandado' | 'cobrado' | 'devuelto' | 'reclamado' | 'pagado' | 'incobrable'
-export const ESTADOS: readonly EstadoRecibo[] = ['previsto', 'mandado', 'cobrado', 'devuelto', 'reclamado', 'pagado', 'incobrable']
+export type EstadoRecibo = 'previsto' | 'mandado' | 'cobrado' | 'devuelto' | 'reclamado' | 'pagado' | 'incobrable' | 'anulado'
+export const ESTADOS: readonly EstadoRecibo[] = ['previsto', 'mandado', 'cobrado', 'devuelto', 'reclamado', 'pagado', 'incobrable', 'anulado']
 /** Los que pone el recobro o la persona: GoCardless ya no los cambia. */
 export const ESTADOS_DEL_RECOBRO: readonly EstadoRecibo[] = ['reclamado', 'pagado', 'incobrable']
 
 /** En palabras de la calle, para la pantalla. */
 export const ESTADO_EN_PALABRAS: Readonly<Record<EstadoRecibo, string>> = {
-  previsto: 'Previsto', mandado: 'Mandado al banco', cobrado: 'Cobrado', devuelto: 'Devuelto', reclamado: 'Reclamado', pagado: 'Pagado', incobrable: 'Incobrable',
+  previsto: 'Previsto', mandado: 'En curso', cobrado: 'Cobrado', devuelto: 'Devuelto', reclamado: 'Reclamado', pagado: 'Pagado', incobrable: 'Incobrable',
+  anulado: 'Anulado',
 }
 
 /** Los pasos que se pueden dar a mano o por el recobro (GoCardless puede llevar de previsto a devuelto sin pasar por todos). */
@@ -29,6 +32,8 @@ const PASOS: Readonly<Record<EstadoRecibo, readonly EstadoRecibo[]>> = {
   reclamado: ['pagado', 'incobrable'],
   pagado: [],
   incobrable: ['reclamado', 'pagado'],
+  // A19 · Lo pone igualar cuando ya no hay nada; si vuelve a haber cuotas, vuelve a lo que digan.
+  anulado: ['previsto', 'mandado', 'cobrado', 'devuelto'],
 }
 /** ¿Se puede pasar de `de` a `a`? Pagado es el final: nada pasa a pagado sin ver el dinero, y de pagado no se vuelve. */
 export function puedePasar(de: EstadoRecibo, a: EstadoRecibo): boolean {

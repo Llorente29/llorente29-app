@@ -196,6 +196,9 @@ export const PRODUCTOS: Producto[] = [
     id: 'clientesCuotas', etiqueta: 'Clientes y cuotas', icono: 'contactos', ruta: R.inicioGestoria, prefijos: [], solo: 'gestoria', grupo: 'finanzas',
     pestanas: [
       { id: 'inicioGestoria', etiqueta: 'Inicio', icono: 'contactos', ruta: R.inicioGestoria, prefijos: [R.inicioGestoria] },
+      // A19 (03/12) · «El mes» (en el menú, «Cobros del mes»: «El mes de un vistazo» ya es el Inicio): la lista de lo que hay
+      // que cobrar a cada cliente, cómo y si ha pagado.
+      { id: 'elMesGestoria', etiqueta: 'Cobros del mes', icono: 'cobros', ruta: R.elMesGestoria, prefijos: [R.elMesGestoria] },
       { id: 'clientesGestoria', etiqueta: 'Clientes', icono: 'contactos', ruta: R.clientesCuotas, prefijos: [R.clientesCuotas, R.clienteGestoria] },
       // R21 (27/11) · «Facturar el mes»: el asistente de cinco pasos.
       { id: 'facturarMes', etiqueta: 'Facturar el mes', icono: 'facturas', ruta: R.facturarMes, prefijos: [R.facturarMes] },

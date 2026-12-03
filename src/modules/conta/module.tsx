@@ -65,6 +65,7 @@ import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
 import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
 import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
+import { ElMesPage } from '@/modules/conta/gestoria/a19/pagina'
 import { DatosClientesPage } from '@/modules/conta/gestoria/r23h/pagina'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
 import LiquidacionPlataformaPage from '@/modules/conta/ventas/LiquidacionPlataformaPage'
@@ -202,6 +203,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
+    // A19 · «El mes»: qué se cobra a cada cliente, cómo y si ha pagado (la maqueta 3 aprobada).
+    { path: CONTA.rutas.elMesGestoria, element: enMarco(<SoloGestoria><ElMesPage /></SoloGestoria>, '¿Qué se cobra este mes, cómo y quién ha pagado?', true) },
     // R23h · «Datos de los clientes» (sin entrada propia en el menú: se llega desde Clientes).
     { path: CONTA.rutas.datosClientes, element: enMarco(<SoloGestoria><DatosClientesPage /></SoloGestoria>, '¿Están bien los datos de mis clientes para facturar?', true) },
     { path: CONTA.rutas.facturasCuotas, element: enMarco(<SoloGestoria><FacturasQ10Page /></SoloGestoria>, '¿Qué facturas lleva lo que ya cobró GoCardless?', true) },
