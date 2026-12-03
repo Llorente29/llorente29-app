@@ -96,10 +96,13 @@ begin
     (v_e, v_acc, v_k, '2026-11', 54, 2, '00001', '1', 'Gestoría mensual (prueba)', 100.00, 121.00, 'mandada', 'Prueba', timestamptz '2026-11-30 18:24:44+00', v_k, v_mov, 'decision'),
     (v_e, v_acc, v_k || ':l2', '2026-11', 54, 3, '0008', '1', 'Laboral (prueba)', 160.00, 193.60, 'mandada', 'Prueba', timestamptz '2026-11-30 18:24:44+00', v_k, v_mov, 'decision'),
     (v_e, v_acc, v_k || ':l3', '2026-11', 54, 4, '0016', '3', 'Contasimple (prueba)', 20.00, 24.20, 'mandada', 'Prueba', timestamptz '2026-11-30 18:24:44+00', v_k, v_mov, 'decision');
-  -- Sus revisiones de la serie 1 y la 3, «bien», del 01/12 (como en producción).
-  insert into public.conta_factura_revision (account_id, company_id, mes, serie, cliente, total, estado, frase, quien, at) values
-    (v_acc, v_e, date '2026-11-01', '1', 54, 314.60, 'bien', null, 'Prueba A17b', timestamptz '2026-12-01 04:47:12+00'),
-    (v_acc, v_e, date '2026-11-01', '3', 54, 24.20, 'bien', null, 'Prueba A17b', timestamptz '2026-12-01 04:47:12+00');
+  -- Sus revisiones de la serie 1 y la 3, «bien» (como en producción): las que no haya puesto ya el disparador al mandar.
+  insert into public.conta_factura_revision (account_id, company_id, mes, serie, cliente, total, estado, frase, quien, at)
+  select v_acc, v_e, date '2026-11-01', x.serie, 54, x.total, 'bien', null, 'Prueba A17b', timestamptz '2026-12-01 04:47:12+00'
+    from (values ('1', 314.60), ('3', 24.20)) x(serie, total)
+   where not exists (select 1 from public.conta_factura_revision r where r.company_id = v_e and r.mes = date '2026-11-01' and r.serie = x.serie and r.cliente = 54 and r.sustituido_at is null);
+  if (select count(*) from public.conta_factura_revision where company_id = v_e and cliente = 54 and sustituido_at is null and estado = 'bien') <> 2 then
+    raise exception 'PRUEBA A17b · 0: el 54 no tiene sus dos revisiones vivas «bien».'; end if;
   -- El visto bueno de la serie 1 (para «Emitir» en seco): una factura de 314,60 €.
   insert into public.conta_factura_visto_bueno (account_id, company_id, mes, serie, total, facturas, quien) values (v_acc, v_e, date '2026-11-01', '1', 314.60, 1, 'Prueba A17b');
   raise notice 'PRUEBA A17b · 0: como en producción el 03/12, con datos inventados';
