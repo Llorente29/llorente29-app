@@ -15,6 +15,7 @@ select clave, valor from (
          count(*) || ' · ' || coalesce(md5(string_agg(concat_ws('|', l.id, l.company_id, l.mes, l.emitidas, l.recibidas, l.asientos), ',' order by l.id)), 'ninguno') valor
     from public.conta_erp10_salida_lote l where l.creado_en < timestamptz '2026-12-02 23:00:00+01'
   union all
+  -- quieta: solo la escriben Ajustes › Salida a ERP10 (encender, código), que nadie toca durante el ensayo ni el real
   select 1 o, 'cuenta ' || z.account_id || ' · salida a ERP10 (empresas · encendidas · huella de código y largo)' clave,
          count(*) || ' · ' || count(*) filter (where z.encendida) || ' · ' || md5(string_agg(concat_ws('|', z.company_id, z.encendida, z.codigo_erp10, z.largo_subcuenta, z.desde), ',' order by z.company_id)) valor
     from public.conta_erp10_salida_empresa z group by z.account_id
