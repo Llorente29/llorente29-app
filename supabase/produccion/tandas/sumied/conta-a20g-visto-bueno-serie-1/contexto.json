@@ -1,0 +1,6 @@
+{
+ "_que": "A20g · contexto de producción (0800), medido en SOLO LECTURA el 03/12 a las 17:50: visto bueno vivo de la serie 1 de noviembre 204 · 25.991,81 (17:06); revisiones vivas «bien» 204 · 25.991,81; 2 correcciones «No se factura» vivas en la serie 1 (1008 · 60,00, ya facturado en la 1/2524; 1266 · 1.000,00, suplido recibido); el 1008 sin más líneas; el 1266 con otra de 284,00; «Emitir» en seco: lote 203 · 24.931,81 ≠ visto bueno. La 0800 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-03T16:50Z",
+ "tanda": {"supabase/migrations/20261209T0800_a20g_visto_bueno_serie_1.sql": "dc0f715c4c8839e8de1b98d4a334a873"},
+ "contexto": {"tablas": ["public.conta_factura_revision", "public.conta_factura_visto_bueno"], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
