@@ -1,0 +1,4 @@
+# A20f · la prueba en ROLLBACK de la 0700 (la cuenta, la empresa de QBO, el 502 de Cegid y las dos fichas, inventados; la guarda,
+# la 0700, otra vez y la vuelta atrás exacta).
+supabase/migrations/20261209T0700_a20f_ficha_502.sql
+supabase/staging/sql/20261209_a20f_ficha_502_prueba.sql

@@ -1,0 +1,6 @@
+{
+ "_que": "A20f · contexto de producción (0700), medido en SOLO LECTURA el 03/12 a las 17:35: el 502 de QBO atado (26/11, por correo) a la ficha e89f74ef (Bitrix24, de baja, sin NIF; con los mandatos, la tarifa y los recibos de GoCardless); la ficha del titular 8a87f966 (Bitrix24, con el NIF del 502 de Cegid, sus 4 facturas y su 430 en QBO, sin fila de cobro en QBO, con la calle con otro CP dentro y sin población). ux_party_nif impide poner el NIF en la primera. «Emitir» para: «Al cliente 502 le falta el NIF». La 0700 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-03T16:35Z",
+ "tanda": {"supabase/migrations/20261209T0700_a20f_ficha_502.sql": "5debe63a36d3cc10db185b5c528b8a39"},
+ "contexto": {"tablas": ["public.conta_cobro_cliente", "public.customer_fiscal", "public.conta_cegid_atado", "public.conta_cliente_dato_cambio"], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
