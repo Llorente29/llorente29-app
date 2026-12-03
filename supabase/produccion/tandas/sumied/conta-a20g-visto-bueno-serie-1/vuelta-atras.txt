@@ -1,0 +1,3 @@
+# A20g · la vuelta atrás de la 0800: el visto bueno y las revisiones de antes, otra vez vivos.
+cuenta: scripts/conta/produccion/cuentas/a20g-visto-bueno-serie-1.sql
+supabase/vuelta-atras/20261209T0800_a20g_visto_bueno_serie_1.down.sql

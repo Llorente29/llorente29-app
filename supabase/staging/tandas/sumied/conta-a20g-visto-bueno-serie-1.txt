@@ -1,0 +1,4 @@
+# A20g · la prueba en ROLLBACK de la 0800 (la cuenta, la empresa de QBO, las líneas, las correcciones, las revisiones y el visto
+# bueno, inventados; la guarda, la 0800, otra vez y la vuelta atrás exacta).
+supabase/migrations/20261209T0800_a20g_visto_bueno_serie_1.sql
+supabase/staging/sql/20261209_a20g_visto_bueno_serie_1_prueba.sql
