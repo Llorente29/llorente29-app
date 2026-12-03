@@ -1,0 +1,23 @@
+{
+ "_que": "A17b · contexto de producción de la tanda (1010), medido en SOLO LECTURA el 03/12: existe la tabla que toca (conta_factura_correccion) y su disparador escribe en conta_factura_revision; nada en el camino del pedido; la 1010 no está en el historial. Aparte: la línea mov:d026732c-…:l3 (54, serie 3, 24,20 €) mandada, sin retirar, sin número y sin corrección; la 3/123 (54, 14/10, 24,20 €) una sola vez y sin nadie que la pague; una revisión viva de la serie 3 del 54. La relación de noviembre (con la 0910 y la corrección del 1008 ya aplicadas): existente 337577 (17 facturas), nueva 2425621, pendiente 156660, diferencia 0; Contasimple 11 facturas, 50820.",
+ "medido": "2026-12-03T10:10Z",
+ "tanda": {
+  "supabase/migrations/20261203T1010_a17b_contasimple_54.sql": "56ab15942c2019fafe36ec5f285c27c4"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_factura_correccion"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_factura_correccion": 6
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

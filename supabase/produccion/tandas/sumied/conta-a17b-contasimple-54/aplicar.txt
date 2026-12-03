@@ -1,0 +1,11 @@
+# A17b · La línea de Contasimple (serie 3, 24,20 €) del cobro del 13/11 del cliente 54 ya está en la 2026/3/123: no se factura
+# (revisión de QBO del 01/12, confirmada el 03/12). Rama conta/a17b-contasimple-54. Se ensaya y se aplica desde main nombrando
+# esta rama, antes de fusionar.
+#
+#   1010  Datos: 1 fila en conta_factura_correccion (no_se_factura, {motivo: ya_facturado, factura: 2026/3/123}), como la guarda
+#         «Revisar las facturas»; su disparador apunta la factura de la serie 3 del 54 como revisada al decidir. Con su guarda.
+#
+# No toca lo mandado a Cegid, ni las decisiones, ni las facturas. No manda ni emite. La relación sigue cuadrando (24,20 € de
+# factura nueva a factura que ya existe). Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a17b-contasimple-54.sql
+supabase/migrations/20261203T1010_a17b_contasimple_54.sql
