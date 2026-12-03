@@ -59,6 +59,10 @@ begin
   raise notice 'PRUEBA A20i · 0: como en producción el 03/12, inventado';
 end $$;
 \i supabase/migrations/20261209T0800_a20g_visto_bueno_serie_1.sql
+-- Como Julio a las 21:13: «Está bien» otra vez en el 1266, con 1.284,00.
+update public.conta_factura_revision set sustituido_at = now(), sustituido_por = 'Prueba' where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and cliente = 1266 and sustituido_at is null;
+insert into public.conta_factura_revision (account_id, company_id, mes, serie, cliente, total, estado, quien, at)
+values ('f4e8032d-510a-4e57-914c-4b67732d8655', '58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-01', '1', 1266, 1284.00, 'bien', 'Prueba', now());
 create temp table _antes on commit drop as select * from pg_temp.foto();
 
 -- 2 · La guarda: con otro visto bueno, PARA y no toca nada.
@@ -85,18 +89,19 @@ end $$;
 do $$
 declare v_e constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
 begin
-  if (select count(*) from public.conta_factura_revision where company_id = v_e and sustituido_at is null and estado = 'bien') <> 204
-     or (select sum(total) from public.conta_factura_revision where company_id = v_e and sustituido_at is null and estado = 'bien') <> 25991.81 then
-    raise exception 'PRUEBA A20i · 3: las revisiones vivas no son 204 · 25.991,81.'; end if;
+  if (select count(*) from public.conta_factura_revision where company_id = v_e and sustituido_at is null and estado = 'bien') <> 204 then
+    raise exception 'PRUEBA A20i · 3: las revisiones vivas no son 204.'; end if;
   if (select total from public.conta_factura_revision where company_id = v_e and cliente = 1008 and sustituido_at is null) <> 60.00
      or (select total from public.conta_factura_revision where company_id = v_e and cliente = 1266 and sustituido_at is null) <> 1284.00 then
     raise exception 'PRUEBA A20i · 3: el 1008 o el 1266 no quedan como antes de la A20g.'; end if;
   if (select count(*) from public.conta_factura_visto_bueno where company_id = v_e and sustituido_at is null and facturas = 203 and total = 24931.81) <> 1 then
     raise exception 'PRUEBA A20i · 3: el visto bueno ha cambiado.'; end if;
+  if (select count(*) from ((select * from pg_temp.foto() except select * from _antes)) d) <> 1 then
+    raise exception 'PRUEBA A20i · 3: la 0900 ha cambiado más de una fila (además del respaldo).'; end if;
   if exists (select * from pg_temp.foto() a where a.t <> 'rev' except select * from _antes where t <> 'rev')
      or exists (select * from _antes where t <> 'rev' except select * from pg_temp.foto() a where a.t <> 'rev') then
     raise exception 'PRUEBA A20i · 3: la 0900 ha tocado algo más que las revisiones.'; end if;
-  raise notice 'PRUEBA A20i · 3: las revisiones, como antes de la A20g; el visto bueno, el de la A20g; lo demás igual. OK';
+  raise notice 'PRUEBA A20i · 3: la del 1008, como antes de la A20g; la del 1266, la de Julio; el visto bueno, el de la A20g; lo demás igual. OK';
 end $$;
 
 -- 4 · Otra vez: PARA.

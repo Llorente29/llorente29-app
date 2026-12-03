@@ -1,8 +1,8 @@
-# A20i · Las revisiones del 1008 y del 1266 de noviembre, como antes de la A20g (la pantalla de revisar las compara con lo
+# A20i · La revisión del 1008 de noviembre, como antes de la A20g (la pantalla de revisar las compara con lo
 # mandado): «Emitir» paraba con «Falta 1 factura por revisar». El visto bueno de la A20g (203 · 24.931,81) se queda.
 # Rama conta/a20i-revisiones-como-antes. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   0900  Datos: 2 revisiones otra vez vivas y 1 quitada (con respaldo). Con su guarda. Pide autorizo.
+#   0900  Datos: la revisión del 1008 otra vez viva (con respaldo). Con su guarda. Pide autorizo.
 #
 # No toca el visto bueno, ni correcciones, ni lo mandado. No manda ni emite. Nada en el camino del pedido. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/a20i-revisiones-como-antes.sql

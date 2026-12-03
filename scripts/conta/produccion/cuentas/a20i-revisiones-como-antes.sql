@@ -1,10 +1,10 @@
 -- scripts/conta/produccion/cuentas/a20i-revisiones-como-antes.sql
 --
 -- A20i (0900) · LO QUE CUENTA LA TANDA. SOLO LEE. Solo códigos y números (T11).
---   1. Revisiones vivas «bien» de noviembre por serie: cuántas · céntimos. Medido el 03/12: 1: 203 · 2493181; 3: 10 · 48400.
+--   1. Revisiones vivas «bien» de noviembre por serie: cuántas · céntimos. Medido el 03/12 (21:50): 1: 203 · 2593181; 3: 10 · 48400.
 --      Con la tanda: 1: 204 · 2599181; la 3, igual.
 --   2. Vistos buenos vivos de noviembre (no cambian: 1: 203 · 24931.81).
---   3. Revisiones vivas del 1008 y del 1266. Medido: 1008: 0; 1266: 1 · 28400. Con la tanda: 1008: 1 · 6000; 1266: 1 · 128400.
+--   3. Revisiones vivas del 1008 y del 1266. Medido: 1008: 0; 1266: 1 · 128400 (Julio, 21:13). Con la tanda: 1008: 1 · 6000; 1266, igual.
 select clave, valor from (
   -- quieta: solo la escriben la tanda y «Revisar las facturas», que nadie pulsa durante el ensayo ni el real
   select 1 o, 'Revisiones vivas «bien» de noviembre · serie: cuántas · céntimos' clave,
