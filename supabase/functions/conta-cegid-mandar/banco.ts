@@ -5,7 +5,7 @@
 // conta_cobro_cliente.codigo_cliente, como siempre) y la decisión de Julio. Y, de Cegid, solo leyendo, en qué meses
 // tiene factura cada cliente (para la regla 1). Lo usan «banco_leer» y «mandar_banco».
 
-import { claveTarjeta, type CobroBanco, type DecisionBanco, ESTADOS_DEVUELTO, VIAS_QUE_NO_SON_COBRO } from "../_shared/cegidBanco.ts";
+import { claveTarjeta, type CobroBanco, type DecisionBanco, ESTADOS_DEVUELTO, type LineaDecision, VIAS_QUE_NO_SON_COBRO } from "../_shared/cegidBanco.ts";
 import { type ClienteDiezRec, FalloDiezRec, rutaFacturasCliente } from "../_shared/diezRec.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -15,6 +15,9 @@ type Fila = Record<string, unknown>;
 const txt = (v: unknown) => (v == null ? null : String(v).trim() || null);
 /** La fecha de Madrid (AAAA-MM-DD) de un momento. */
 const fechaMadrid = (t: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+
+/** Sin la tabla (antes de la tanda del R23m): ninguna línea. */
+const faltaLaTabla = (e: { code?: string; message?: string }) => String(e.code ?? "") === "42P01" || String(e.code ?? "") === "PGRST205";
 
 async function todas(q: () => Srv): Promise<Fila[]> {
   const r: Fila[] = [];
@@ -70,11 +73,17 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
     pagaDe.set(k, [...(pagaDe.get(k) ?? []), { factura: String(x.factura), cent: Number(x.cent) }].sort((a, b) => a.factura.localeCompare(b.factura)));
   }
   // R23m · Las líneas de cada decisión de facturar con varias, y la 555 de un suplido recibido. Sin las tablas o columnas, ninguna.
-  const ll = await srv.from("conta_banco_decision_linea").select("clave, n, concepto, texto, cent").eq("company_id", companyId);
-  const lineas = new Map<string, { n: number; concepto: string; texto: string | null; cent: number }[]>();
-  for (const x of (ll.error ? [] : (ll.data ?? [])) as Fila[]) {
+  // A09 · Con su cantidad, su precio y su retención (la 20261202T1700); antes de esa tanda, sin ellas. Si no se puede leer, para:
+  // un cobro con varias líneas leído sin ellas se mandaría con una sola.
+  let ll = await srv.from("conta_banco_decision_linea").select("clave, n, concepto, texto, cent, cantidad, precio, retencion").eq("company_id", companyId);
+  if (ll.error) ll = await srv.from("conta_banco_decision_linea").select("clave, n, concepto, texto, cent").eq("company_id", companyId);
+  if (ll.error && faltaLaTabla(ll.error)) ll = { data: [], error: null };
+  if (ll.error) throw new Error(`no se han podido leer las líneas de las decisiones del banco: ${ll.error.message}`);
+  const lineas = new Map<string, LineaDecision[]>();
+  for (const x of (ll.data ?? []) as Fila[]) {
     const k = String(x.clave);
-    lineas.set(k, [...(lineas.get(k) ?? []), { n: Number(x.n), concepto: String(x.concepto), texto: txt(x.texto), cent: Number(x.cent) }].sort((a, b) => a.n - b.n));
+    lineas.set(k, [...(lineas.get(k) ?? []), { n: Number(x.n), concepto: String(x.concepto), texto: txt(x.texto), cent: Number(x.cent),
+      ...(x.precio != null ? { cantidad: Number(x.cantidad ?? 1), precio: Number(x.precio), retencion: x.retencion === true } : {}) }].sort((a, b) => a.n - b.n));
   }
   const cuentasSuplido = new Map<string, string>();
   const ids = [...new Set(((dd ?? []) as Fila[]).map((x) => txt(x.cuenta_id)).filter((x): x is string => !!x))];

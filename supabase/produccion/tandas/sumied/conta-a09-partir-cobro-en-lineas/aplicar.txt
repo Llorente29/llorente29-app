@@ -1,0 +1,12 @@
+# A09 · Partir un cobro del banco en varias líneas, como Cegid (cantidad × precio de 4 decimales, retención por línea), y emitirlo.
+# Rama conta/a09-partir-cobro-en-lineas. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1700  AÑADE columnas que admiten nulos (conta_banco_decision_linea: cantidad, precio, retencion; conta_cegid_incidencia:
+#         cantidad, precio, retencion_cent), _conta_cifras_como_cegid y conta_banco_partir. CAMBIA en caliente, con la misma
+#         firma y su respaldo, conta_qbo_emitir (una línea con su cantidad y su precio; con alguna partida como Cegid, el IVA
+#         de la factura sobre la suma sin redondear). No escribe en ninguna fila: con ninguna línea partida (hoy, ninguna), toda
+#         factura sale como antes. Lo cuenta a09-partir-cobro.sql (regla 31), antes y después.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a09-partir-cobro.sql
+supabase/migrations/20261202T1700_a09_partir_cobro.sql

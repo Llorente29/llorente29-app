@@ -1,0 +1,6 @@
+# A14 · la vuelta atrás, en orden inverso: las 59 facturas vuelven a apuntar a su PDF de antes (el del «0 %») y el documento
+# de cada asiento, al de antes (fuera el de un PDF rehecho), fuera los «PDF por rehacer» de su lote y el respaldo; después,
+# conta_qbo_pdf_de_emitidas como la dejó la R23g.
+cuenta: scripts/conta/produccion/cuentas/a14-anny-pdf-retencion.sql
+supabase/vuelta-atras/20261202T2040_a14_anny_pdf_por_rehacer.down.sql
+supabase/vuelta-atras/20261202T2035_a14_pdf_retencion_porcentaje.down.sql

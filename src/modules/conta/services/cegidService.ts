@@ -8,6 +8,7 @@
 import { supabase } from '@/lib/supabase'
 import type { IncidenciaCegid } from '../../../../supabase/functions/_shared/cegidMandar'
 import type { CobroBanco, QueDecide } from '../../../../supabase/functions/_shared/cegidBanco'
+import type { LineaPartida } from '../../../../supabase/functions/_shared/factura/partirCobro'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import { getConnectorCredentialsStatus, saveConnectorCredentials } from '@/modules/integrations/services/connectorCredentialsService'
 
@@ -219,7 +220,11 @@ export interface IncidenciaMandada { gcCobroId: string; cliente: number; inciden
   /** R22a · El concepto de Cegid, el texto (el de GoCardless) y la base, para enseñar la factura antes de generarla. */
   concepto?: string | null
   texto?: string | null
-  base?: number | null }
+  base?: number | null
+  /** A09 · Una línea partida como Cegid: su cantidad, su precio (hasta 4 decimales) y su retención en céntimos. */
+  cantidad?: number | null
+  precio?: number | null
+  retencionCent?: number | null }
 /** Lo mandado a Cegid de un mes (conta_cegid_incidencia, la 2336).
  *  R23 · respuesta 2 · Si no se puede leer, FALLA con su porqué: nunca devuelve una lista vacía en silencio (el 28/11, una
  *  lectura a medias contó 272 de 276 mandadas). Sin lo mandado no se deja retirar, volver a mandar ni emitir.
@@ -227,9 +232,14 @@ export interface IncidenciaMandada { gcCobroId: string; cliente: number; inciden
  *  la lectura de una sola vez cortaba lo mandado (28/11: 825 deshechas + 276 mandadas → «Mandar 97 cobros»). */
 export async function leerMandadoCegid(companyId: string, mes: string): Promise<IncidenciaMandada[]> {
   const filas: Fila[] = []
+  // A09 · Con la cantidad, el precio y la retención de una línea partida como Cegid (la 20261202T1700); antes de esa tanda, sin ellos.
+  let columnas = 'gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at, cantidad, precio, retencion_cent'
   for (let i = 0; ; i += 1000) {
-    const { data, error } = await tabla('conta_cegid_incidencia').select('gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at')
-      .eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999)
+    let { data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999)
+    if (error && i === 0 && String((error as { code?: string }).code) === '42703') {
+      columnas = 'gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at'
+      ;({ data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999))
+    }
     if (error) throw new Error(`No se ha podido leer lo mandado a Cegid de ${mes}: ${error.message}. Sin eso no se retira, no se vuelve a mandar ni se emite.`)
     const xs = (data ?? []) as Fila[]
     filas.push(...xs)
@@ -237,7 +247,8 @@ export async function leerMandadoCegid(companyId: string, mes: string): Promise<
   }
   return filas.map((x) => ({ gcCobroId: String(x.gc_cobro_id), cliente: Number(x.cliente), incidencia: x.incidencia == null ? null : Number(x.incidencia), estado: String(x.estado), total: Number(x.total),
     serie: String(x.serie ?? '1'), serieFactura: str(x.serie_factura), origen: str(x.origen_clave),
-    concepto: str(x.concepto), texto: x.texto == null ? null : String(x.texto), base: x.base == null ? null : Number(x.base), retiradaAt: str(x.retirada_at) }))
+    concepto: str(x.concepto), texto: x.texto == null ? null : String(x.texto), base: x.base == null ? null : Number(x.base), retiradaAt: str(x.retirada_at),
+    ...(x.precio != null ? { cantidad: Number(x.cantidad ?? 1), precio: Number(x.precio), retencionCent: Number(x.retencion_cent ?? 0) } : {}) }))
 }
 
 /** Q10 · respuesta 4 · Las incidencias del mes que hay en Cegid (las de Sumied y las de cualquiera), para el cuadre. Solo lee. */
@@ -276,6 +287,17 @@ export async function mandarBancoCegid(companyId: string, mes: string, clave: st
 export async function decidirBancoCegid(companyId: string, clave: string, decision: QueDecide, concepto: string | null, cliente: number | null, texto: string | null, factura: string | null = null): Promise<string> {
   const r = await rpc<Fila | null>('conta_banco_decidir', { p_company: companyId, p_clave: clave, p_decision: decision, p_concepto: concepto, p_cliente: cliente, p_texto: texto, p_factura: factura })
   return String(r?.frase ?? 'Apuntado.')
+}
+
+/**
+ * A09 · «Sí, como su factura de <mes>» y «Repartir a mano»: un cobro del banco o con tarjeta, a facturar al cliente en varias líneas
+ * (concepto, texto, cantidad, precio de hasta 4 decimales y retención). La base lo vuelve a calcular como Cegid y lo guarda solo si
+ * da lo cobrado al céntimo. Devuelve su frase o lanza con el porqué.
+ */
+export async function partirCobroBanco(companyId: string, clave: string, cliente: number, lineas: readonly LineaPartida[]): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_partir', { p_company: companyId, p_clave: clave, p_cliente: cliente,
+    p_lineas: lineas.map((l) => ({ concepto: l.concepto, texto: l.texto, cantidad: l.cantidad, precio: l.precio, retencion: l.retencion })) })
+  return String(r?.frase ?? 'Apuntado: se factura repartido en sus líneas.')
 }
 
 // ── R23m · El suplido recibido (regla de QBO del 30/11) ──────────────────────────────────────────

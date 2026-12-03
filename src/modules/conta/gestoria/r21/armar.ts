@@ -8,10 +8,11 @@
 // Lo prueba tests/unit/modules/conta/r21/armar.test.ts.
 
 import { CONCEPTOS_CEGID, proponerConcepto, TABLA_QBO, tipoNif, type NoSale, type PlanMandar, type PropuestaAtado, type TablaConceptos } from '../../../../../supabase/functions/_shared/cegidMandar'
-import { COBRADO_GC } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { COBRADO_GC, mesDelCobro } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { SUFIJO_REPARTO } from '../../../../../supabase/functions/_shared/repartoCobro'
 import { clavesDelCobro, esCobroDeCliente, proponerFactura, type FacturaParaCruce, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
 import { euros, mesLargo, type CasoEntrada, type PiezaDiferencia, type TipoCaso } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+import type { LineaPartida } from '../../../../../supabase/functions/_shared/factura/partirCobro'
 
 /** Lo que hace un botón de un caso (lo ejecuta la página con los servicios de hoy). */
 export type Efecto =
@@ -28,6 +29,18 @@ export type Efecto =
   | { que: 'suplido_recibido'; clave: string; titular: string | null }
   /** R23n · «Factura simplificada» (serie S, sin destinatario): el texto de su línea y una nota interna sobre quién pagó. */
   | { que: 'simplificada'; clave: string; texto: string | null }
+  /**
+   * A07 · «Está bien así, facturar»: la retención que da lo cobrado no es la de sus facturas de 2026 para ese servicio, y una
+   * persona dice que está bien. Se confirma antes, con la base, la retención y el total.
+   */
+  | { que: 'aceptar_retencion'; gcId: string; con: boolean; baseCent: number; ivaCent: number; retencionCent: number; totalCent: number }
+  /**
+   * A09 · «Sí, como su factura de <mes>» o «Repartir a mano»: un cobro del banco que paga varios servicios del mismo cliente,
+   * repartido en líneas (concepto, cantidad, precio y retención) que dan lo cobrado al céntimo como las calcula Cegid.
+   */
+  | { que: 'partir'; clave: string; cliente: number; lineas: LineaPartida[] }
+  /** A09 · «No es un cobro» de un cobro del banco o con tarjeta (como en «Facturas del mes»: decisión «no_es_cobro»). */
+  | { que: 'no_es_cobro'; clave: string }
 
 export interface Accion { id: string; texto: string; principal: boolean; efecto: Efecto }
 export interface CasoConBotones extends CasoEntrada { acciones: Accion[] }
@@ -54,7 +67,8 @@ export interface EntradaArmar {
   mes: string
   /** El plan de GoCardless (planMandar) y, por cobro, su ficha y cuánto. */
   plan: PlanMandar
-  cobrosGc: readonly { gcId: string; partyId: string | null; nombre: string | null; importe: number; fecha: string; estado: string }[]
+  /** A08 · mesFactura: el mes en que se factura un cobro de antes (A05); sin él, el de su fecha (mesDelCobro). */
+  cobrosGc: readonly { gcId: string; partyId: string | null; nombre: string | null; importe: number; fecha: string; estado: string; mesFactura?: string | null }[]
   /** Las fichas con cobro y sin código de Cegid, con lo que se propone (codigosCegid + proponerAtado, como en «Facturas del mes»). */
   sinCodigo: readonly SinCodigoQ10[]
   /** Las fichas sin NIF con cobro del mes (facturasDelMes · pendientes «sin_nif»). */
@@ -115,7 +129,7 @@ export function quienEs(codigo: number | null, nombres: ReadonlyMap<number, stri
 
 export interface EntradaDiferencia {
   mes: string
-  gc: readonly { gcId: string; estado: string; fecha: string; importe: number; nombre: string | null; codigoCegid: number | null; partyId: string | null }[]
+  gc: readonly { gcId: string; estado: string; fecha: string; mesFactura?: string | null; importe: number; nombre: string | null; codigoCegid: number | null; partyId: string | null }[]
   planes: readonly PlanCobro[]
   /** Lo vivo en Cegid, por clave (gcId, «mov:…», «tpv:…», «…:recargo»). */
   mandadas: ReadonlyMap<string, number>
@@ -141,7 +155,8 @@ export function explicarDiferencia(e: EntradaDiferencia): { despuesCent: number;
   let despuesCent = 0, pendientesCent = 0
   const sinExplicar: PiezaDiferencia[] = []
   for (const c of e.gc) {
-    if (c.fecha.slice(0, 7) !== e.mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
+    // A08 · Los mismos cobros que cuadreVias: los del mes por mesDelCobro (un cobro de antes pagado en una remesa del mes, también).
+    if (mesDelCobro(c) !== e.mes || !(COBRADO_GC as readonly string[]).includes(c.estado)) continue
     const t = Math.round(c.importe * 100)
     // R23l · Con «Repartir un cobro entre dos clientes» (R23k), lo mandado de un cobro son sus dos partes: la suya y la
     // «:reparto» de la otra ficha. Lo cobrado por GoCardless es la suma de las dos.
@@ -177,7 +192,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
   const nombresCegid = new Map(e.clientesCegid.map((c) => [c.codigo, c.nombre]))
   const cobrosDe = new Map<string, { cent: number; fecha: string }>()
   for (const c of e.cobrosGc) {
-    if (!c.partyId || c.fecha.slice(0, 7) !== e.mes || !['confirmed', 'paid_out'].includes(c.estado)) continue
+    if (!c.partyId || mesDelCobro(c) !== e.mes || !['confirmed', 'paid_out'].includes(c.estado)) continue
     const x = cobrosDe.get(c.partyId) ?? { cent: 0, fecha: c.fecha }
     x.cent += Math.round(c.importe * 100); if (c.fecha < x.fecha) x.fecha = c.fecha
     cobrosDe.set(c.partyId, x)
@@ -298,6 +313,8 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
       acciones: [
         { id: 'buscar', texto: 'Buscar el cliente', principal: false, efecto: { que: 'facturar_a_mano', clave: c.clave, cliente: null, concepto: null } },
         { id: 'preguntar', texto: 'Preguntar a QBO', principal: true, efecto: { que: 'dejar', motivo: `Cobro de ${euros(t)} del ${dia(c.fecha)} sin saber quién paga. Preguntado a QBO.` } },
+        // A09 · Como en «Facturas del mes»: un traspaso, una devolución… no es un cobro de un cliente.
+        { id: 'no_es_cobro', texto: 'No es un cobro', principal: false, efecto: { que: 'no_es_cobro', clave: c.clave } },
         SUPLIDO(c.clave, null),
         ...SIMPLIFICADA(c, t),
       ] })
@@ -321,6 +338,17 @@ function casoNoSale(mes: string, n: NoSale, fecha: string): CasoConBotones {
   const base: CasoConBotones = { clave: `gc:${n.gcId}`, tipo: TIPO_NO_SALE[n.porque] ?? 'sin_datos', cliente: n.nombre, importeCent: n.totalCent, fecha,
     frase: `GoCardless cobró ${euros(n.totalCent)} a ${quien} el ${dia(fecha)}${n.concepto ? ` («${n.concepto}»)` : ''}.`, propuesta: null, falta: n.frase, decidido: false,
     acciones: [DEJAR(`${quien}: ${n.frase}`)] }
+  // A07 · La retención que da lo cobrado no es la de sus facturas de 2026 para ese servicio: «Está bien así, facturar» (con lo
+  // que da lo cobrado, confirmado antes con sus cifras) o «Dejar para después».
+  if (n.porque === 'retencion_distinta' && n.retencion) {
+    const r = n.retencion
+    return { ...base, falta: `${n.frase} Si es correcto, factúralo así; si no, déjalo para después y míralo.`,
+      acciones: [
+        { id: 'aceptar', texto: 'Está bien así, facturar', principal: true,
+          efecto: { que: 'aceptar_retencion', gcId: n.gcId, con: r.con, baseCent: r.baseCent, ivaCent: r.ivaCent, retencionCent: r.retencionCent, totalCent: n.totalCent } },
+        DEJAR(`${quien}: ${n.frase}`),
+      ] }
+  }
   // A01 · Sin propuesta (una empresa con su propia tabla que no reconoce el texto): se elige con «Otro concepto».
   if (n.porque === 'sin_concepto' && !n.propuesta && n.elegir) {
     return { ...base, falta: 'Su concepto no está en la tabla aprobada: elige con qué concepto se factura.',

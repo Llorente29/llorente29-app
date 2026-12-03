@@ -27,14 +27,17 @@
 // trabajadores); «No se factura» la saca de la factura y la pone aparte, con su explicación (Borrador.fuera). Lo
 // mandado no cambia: la revisión y el visto bueno siguen siendo sobre lo mandado (Borrador.mandadoCent), y una
 // factura con todas sus líneas fuera se queda en la lista, sin emitirse, para que se pueda deshacer.
+// A10 · Sin ser QBO (la autónoma), cada línea con el nombre de SU concepto, como sus facturas de Cegid (nombresPropios.ts).
 // Lo prueba tests/unit/modules/conta/r22/borradores.test.ts (los suplidos, suplidos.test.ts; las correcciones,
 // correcciones.test.tsx).
 
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { correccionesPorFactura, type CorreccionDeLinea, type CorreccionGuardada, type CorreccionServicio, type NoSeFactura } from './correcciones'
 import { CONCEPTO_LABORAL, conceptoDe, filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas'
-import { ivaDeLinea as cuotaDeLinea, resumenPorTipo } from './iva'
+import { cuotasDeLineas, ivaDeLinea as cuotaDeLinea, resumenPorTipo, type LineaDeIva } from './iva'
+import { exactaDeFila } from './lineas'
 import { RETENCION_PCT, retencionDeLinea } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { nombresPropios, type FacturaConLineas } from './nombresPropios'
 import { puedeLlevarSuplidos, repartirConSuplidos, type SuplidoDeLinea, type SuplidoGuardado } from './suplidos'
 
 const IVA_GENERAL = 21
@@ -58,11 +61,20 @@ export interface LineaMandada {
   cuenta?: { pais: string | null; final: string | null } | null
   /** R22e · El nombre del producto en Bitrix del cobro (banco o tarjeta), si se sabe: «suplid» en él → «Para mirar». */
   producto?: string | null
+  /**
+   * A09 · Una línea partida como Cegid (un cobro del banco repartido en «Resolver lo pendiente»): su cantidad, su precio (hasta 4
+   * decimales) y su retención guardados al mandarla. La base es cantidad × precio redondeado; el IVA de la factura, como Cegid.
+   */
+  cantidad?: number | null
+  precio?: number | null
+  retencionCent?: number | null
 }
 
 export interface ClienteCegid { codigo: number; nombre: string | null; nif: string | null }
 export interface ConceptoCegid { codigo: string; descripcion: string | null; porIva: number | null; conRetencion: boolean | null }
-export interface FacturaAnterior { serie: string; cliente: number | null; /** AAAAMMDD, como la da Cegid. */ fecha: number | null; total: number | null }
+export interface FacturaAnterior { serie: string; cliente: number | null; /** AAAAMMDD, como la da Cegid. */ fecha: number | null; total: number | null
+  /** A10 · Sus líneas (conta_cegid_factura.lineas): de ellas, el texto de cada concepto de la empresa (nombresPropios.ts). */
+  lineas?: FacturaConLineas['lineas'] }
 
 export type TipoAviso = 'iva' | 'importe' | 'sin_anteriores' | AvisoDeLinea | 'suplidos' | 'suplido_no_cuadra'
 export const TITULO_AVISO: Record<TipoAviso, string> = {
@@ -109,6 +121,9 @@ export interface LineaBorrador {
   correccion?: CorreccionServicio | null
   /** A01 · La retención del IRPF de la línea (persona física): totalCent = base + IVA − retención. */
   retencionCent?: number
+  /** A09 · Partida como Cegid: su cantidad y su precio (hasta 4 decimales). */
+  cantidad?: number
+  precio?: number
 }
 
 /** R22f · Una línea que no se factura: sale de la factura y va aparte, con su motivo. */
@@ -218,6 +233,11 @@ export interface EntradaRevision {
    * agrupar la laboral; `nombres`, los de sus conceptos (para «El servicio o el mes» corregido a uno que no es de QBO).
    */
   comoQbo?: { conceptos: Readonly<Record<string, string>>; nombres: Readonly<Record<string, { nombre: string }>> } | null
+  /**
+   * A10 · Julio (02/12) · La empresa no es QBO (la autónoma y cualquier otra): cada línea con el nombre de SU concepto, como en
+   * sus facturas de Cegid del año (nombresPropios.ts); el mes, la laboral y las cifras, igual. Sin decir, los nombres de QBO.
+   */
+  nombresPropios?: boolean
 }
 
 /** Las facturas que hará Cegid con lo mandado de una serie, en el orden de Cegid (por código de cliente). */
@@ -229,6 +249,8 @@ export function armarRevision(e: EntradaRevision): Revision {
   // A02 · Con sus propios conceptos, el de QBO que hace lo mismo (para el nombre y la laboral); en QBO, el mismo.
   const aQbo = (codigo: string) => { const k = codigo.trim(); return e.comoQbo?.conceptos[k] ?? k }
   const esLaboral = (codigo: string) => aQbo(codigo) === CONCEPTO_LABORAL
+  // A10 · Con sus propios nombres: los de sus facturas de Cegid del año del mes, de esta serie.
+  const propios = e.nombresPropios ? nombresPropios(e.anteriores, titulos, e.serie, e.mes.slice(0, 4)) : null
   const antes = new Map<string, Map<string, number>>()
   for (const f of e.anteriores) {
     if (f.cliente == null || f.fecha == null || f.serie.trim() !== e.serie) continue
@@ -290,6 +312,16 @@ export function armarRevision(e: EntradaRevision): Revision {
       if (l.base == null || l.texto == null || l.concepto == null) { mal = 'Sumied no tiene guardados la base, el texto o el concepto de una de sus líneas.'; break }
       const b = cent(l.base), t = cent(l.total)
       const con = conceptos.get(l.concepto.trim())
+      const servicioCorregido = corrDe.get(l.gcCobroId)?.servicio ?? null
+      // A09 · Partida como Cegid: su retención guardada y el 21 %; su IVA es su parte del de la factura (se comprueba abajo,
+      // con el de la factura, como Cegid). No se le marca suplido.
+      if (l.precio != null) {
+        if (!(b > 0) || Math.round(Number(l.cantidad ?? 1) * Number(l.precio) * 100) !== b) { mal = `Una línea de ${euros(b)} no es su cantidad por su precio (${l.cantidad ?? 1} × ${l.precio}).`; break }
+        lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: IVA_GENERAL, totalCent: t, origen: l.origen,
+          suplido: null, baseMandadaCent: b, laboral: esLaboral(conceptoDe({ concepto: l.concepto, correccion: servicioCorregido ?? undefined })), correccion: servicioCorregido,
+          cantidad: Number(l.cantidad ?? 1), precio: Number(l.precio), ...(l.retencionCent ? { retencionCent: Number(l.retencionCent) } : {}) })
+        continue
+      }
       // A01 · Con retención (persona física): lo cobrado es base + IVA − retención; el IVA se mira sobre lo de antes de retener.
       const ret = e.retiene ? retencionDeLinea(b, t) : 0
       const pct = ivaDeLinea(b, t + ret, con?.porIva ?? null)
@@ -330,18 +362,30 @@ export function armarRevision(e: EntradaRevision): Revision {
     // R22e · Una línea que es suplido entero (base 0) no sale entre las líneas con IVA: sale en «Suplidos».
     // R22f · Con «El servicio o el mes» corregido, la línea sale con lo corregido.
     // A02 · Con sus propios conceptos (la autónoma), cada línea con el concepto de QBO que hace lo mismo: sale igual que en QBO.
-    const paraFilas = lineas.filter((l) => !(l.suplido && l.baseCent === 0)).map((l) => ({ clave: l.gcCobroId, concepto: aQbo(l.concepto.codigo), texto: l.texto, baseCent: l.baseCent,
-      ...(l.correccion ? { correccion: l.correccion.concepto ? { ...l.correccion, concepto: aQbo(l.correccion.concepto) } : l.correccion } : {}) }))
+    // A10 · Sin ser QBO, el nombre de su concepto (el corregido, si se corrigió); la laboral, el de su concepto laboral. Un cobro
+    // de antes (su cargo, de un mes anterior al de la factura), con el mes de antes de su cargo.
+    const fechaDe = new Map(ls.map((l) => [l.gcCobroId, l.fecha ?? null]))
+    const paraFilas = lineas.filter((l) => !(l.suplido && l.baseCent === 0)).map((l) => {
+      const suyo = (l.correccion?.concepto ?? l.concepto.codigo).trim()
+      const cargo = fechaDe.get(l.gcCobroId)?.slice(0, 7) ?? null
+      return { clave: l.gcCobroId, concepto: aQbo(l.concepto.codigo), texto: l.texto, baseCent: l.baseCent,
+        // A09 · Partida como Cegid: su cantidad y su precio (2 × 1,6529 €).
+        ...(l.precio != null ? { cantidad: l.cantidad ?? 1, precio: l.precio } : {}),
+        ...(cargo && cargo < e.mes ? { mesCargo: cargo } : {}),
+        ...(propios ? { nombrePropio: esLaboral(suyo) ? propios.laboral(suyo) : propios.nombre(codigo, suyo, l.baseMandadaCent ?? l.baseCent, l.texto) } : {}),
+        ...(l.correccion ? { correccion: l.correccion.concepto ? { ...l.correccion, concepto: aQbo(l.correccion.concepto) } : l.correccion } : {}) }
+    })
     const filas = filasDeFactura(paraFilas, e.mes, titulos, c?.nombre ?? null, e.incluye, e.comoQbo?.nombres)
     // R23r · El IVA LÍNEA A LÍNEA (iva.ts), con las líneas de la factura (las filas: la laboral, un trabajador por línea),
     // como se emiten (r23/emitir.ts usa ivaFilas). Si base + IVA + suplidos no es lo cobrado al céntimo, no se enseña.
     const pctDe = new Map(lineas.map((l) => [l.gcCobroId, l.ivaPct]))
-    const deIva: { baseCent: number; pct: number }[] = []
+    // A09 · Una fila partida como Cegid lleva su importe sin redondear (cantidad × precio): su tipo, como Cegid (iva.ts).
+    const deIva: LineaDeIva[] = []
     for (const a of filas) {
-      if (a.fila.tipo === 'linea') deIva.push({ baseCent: a.fila.importeCent, pct: pctDe.get(a.claves[0]) ?? IVA_GENERAL })
+      if (a.fila.tipo === 'linea') deIva.push({ baseCent: a.fila.importeCent, pct: pctDe.get(a.claves[0]) ?? IVA_GENERAL, ...(exactaDeFila(a.fila) ?? {}) })
       else a.fila.trabajadores.forEach((t, k) => deIva.push({ baseCent: t.importeCent, pct: pctDe.get(a.claves[k]) ?? IVA_GENERAL }))
     }
-    const ivaFilas = deIva.map((x) => cuotaDeLinea(x.baseCent, x.pct))
+    const ivaFilas = cuotasDeLineas(deIva)
     // Un tipo cuyas líneas son todo suplido (base 0, fuera de las filas) sigue en el resumen, a 0.
     const porTipo = resumenPorTipo([...deIva, ...lineas.map((l) => ({ baseCent: 0, pct: l.ivaPct }))])
     const baseCent = porTipo.reduce((t, x) => t + x.baseCent, 0)

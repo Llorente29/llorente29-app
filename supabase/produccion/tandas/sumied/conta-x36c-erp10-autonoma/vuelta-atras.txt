@@ -1,0 +1,10 @@
+# X36c · la vuelta atrás de las tres (X36, X36b y X36c), al revés: lo que lee la salida de cada emitida desde su respaldo
+# (el del X05); servir y retirar desde el suyo (los del B01r26), sin las llaves de ERP10 (si ya hay alguna, para); y el
+# freno y su recuento desde el suyo (los del X33), sin la tabla, las funciones ni el ajuste del X36 (si ya hay asientos de
+# cobro preparados, para).
+cuenta: scripts/conta/produccion/cuentas/x36-sumied-a-erp10.sql
+cuenta: scripts/conta/produccion/cuentas/x36b-url-documento.sql
+supabase/vuelta-atras/20261202T2130_x36c_serie_y_retencion.down.sql
+supabase/vuelta-atras/20261130T2012_x36b_url_documento.down.sql
+supabase/vuelta-atras/20261130T2005_x36_casos_de_noviembre.down.sql
+supabase/vuelta-atras/20261129T1955_x36_sumied_a_erp10.down.sql

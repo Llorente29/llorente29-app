@@ -12,6 +12,7 @@
 // R23v (Julio, 01/12: «el Excel es muy malo»; QBO quiere ver los conceptos) · El Excel es el de excelQbo.ts: varias hojas, una
 // línea por concepto. Y tres botones claros: «Facturas (PDF)» (el PDF de todas las facturas, el mismo de «Revisar las
 // facturas»), «Resumen (PDF)» y «Excel».
+// A11 (02/12) · El «Resumen (PDF)» y el «Excel» llevan el logo de la empresa que emite, como las facturas (se lee al pulsar).
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { jsPDF } from 'jspdf'
@@ -23,6 +24,7 @@ import type { Relacion } from '../r23/relacion'
 import { excelQbo, ficheroExcelQbo, type DatosExcelQbo } from './excelQbo'
 import { APARTADOS, cifrasDeLaRevision, filasTarjeta, lineasCuadre, resumenDelMes, tablasResumen, type PorAnadir, type ResumenMes, type TablaApartado } from './resumen'
 import { resumenPdf } from './resumenPdf'
+import type { LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo'
 
 export interface PropsResumenDelMes {
   empresa: { id: string; nombre: string }
@@ -37,6 +39,8 @@ export interface PropsResumenDelMes {
    */
   /** A02 · La empresa factura con retención (persona física): cada factura con su Base · IVA · Retención · Total. */
   retiene?: boolean
+  /** A11 · El logo de la empresa que emite (el de Ajustes; null si no tiene), para el resumen en PDF y el Excel. */
+  logo?: (() => Promise<LogoEmpresa | null>) | null
   paraQbo?: {
     facturas: () => Promise<Pick<DatosExcelQbo, 'facturas' | 'revisiones' | 'fechas' | 'emitidas'> | null>
     alBajarPdfFacturas: () => Promise<string>
@@ -109,18 +113,26 @@ export function ResumenDelMes(p: PropsResumenDelMes) {
     if (ocupado) return
     setOcupado(true)
     setFrase({ tono: 'bien', texto: 'Preparando…' })
+    // A11 · El logo, al pulsar. Si no se puede leer, el fichero sale igual, sin él, y se dice.
+    const conLogo = async (): Promise<{ logo: LogoEmpresa | null; aviso: string }> => {
+      if (!p.logo) return { logo: null, aviso: '' }
+      try { return { logo: await p.logo(), aviso: '' } } catch { return { logo: null, aviso: ' Sin el logo: no se ha podido leer.' } }
+    }
     try {
       if (que === 'facturas') setFrase({ tono: 'bien', texto: await p.paraQbo!.alBajarPdfFacturas() })
-      else if (que === 'pdf') { bajarBytes(resumenPdf(jsPDF, r, cabecera), `${fichero}.pdf`); setFrase({ tono: 'bien', texto: `Bajado: ${fichero}.pdf.` }) }
-      else {
+      else if (que === 'pdf') {
+        const { logo, aviso } = await conLogo()
+        bajarBytes(resumenPdf(jsPDF, r, { ...cabecera, logo }), `${fichero}.pdf`); setFrase({ tono: 'bien', texto: `Bajado: ${fichero}.pdf.${aviso}` })
+      } else {
+        const { logo, aviso } = await conLogo()
         const f = (await p.paraQbo?.facturas()) ?? null
         const nombre = ficheroExcelQbo(p.empresa.nombre, p.mes)
         bajarBytes(await excelQbo({ empresa: p.empresa.nombre, mes: p.mes, hecho: new Date(), resumen: r, relacion: rel?.relacion ?? null,
           noPendientes: { contasimple: rel?.contasimple ?? [], porAnadir: p.porAnadir?.claves ?? [] }, facturas: f?.facturas ?? null, revisiones: f?.revisiones ?? null,
-          fechas: f?.fechas ?? null, emitidas: f?.emitidas ?? null }), nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+          fechas: f?.fechas ?? null, emitidas: f?.emitidas ?? null, logo }), nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         const lineas = f?.facturas?.reduce((t, x) => t + x.lineas.length, 0) ?? 0
-        setFrase({ tono: 'bien', texto: f?.facturas ? `Bajado: ${nombre}, con ${f.facturas.length.toLocaleString('es-ES')} facturas y ${lineas.toLocaleString('es-ES')} líneas.`
-          : `Bajado: ${nombre}, sin las líneas de cada factura (aún se están leyendo): vuelve a bajarlo en unos segundos.` })
+        setFrase({ tono: 'bien', texto: (f?.facturas ? `Bajado: ${nombre}, con ${f.facturas.length.toLocaleString('es-ES')} facturas y ${lineas.toLocaleString('es-ES')} líneas.`
+          : `Bajado: ${nombre}, sin las líneas de cada factura (aún se están leyendo): vuelve a bajarlo en unos segundos.`) + aviso })
       }
     } catch (e) { setFrase({ tono: 'mal', texto: msg(e) }) } finally { setOcupado(false) }
   }

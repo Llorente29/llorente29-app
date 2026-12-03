@@ -7,7 +7,7 @@
 // R22e · Los suplidos, como el PDF: cada uno en su línea «Suplidos · <qué es>» con «Sin IVA…» debajo, después de las
 // líneas con IVA, y la fila «Suplidos» en los totales, entre el IVA y el total.
 
-import { eurQbo, fechaCorta, fraseDelPeriodo, importeDeFila, MAX_TRABAJADORES_EN_LINEA, QBO_PDF, suplidosDe, textoDeFila, type DatosFacturaQbo, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import { eurQbo, fechaCorta, fraseDelPeriodo, importeDeFila, MAX_TRABAJADORES_EN_LINEA, precioQbo, QBO_PDF, suplidosDe, textoDeFila, type DatosFacturaQbo, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 
 const cant = (x: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(x)
 const pct = (x: number) => `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(x)} %`
@@ -70,7 +70,7 @@ export function FacturaQbo({ d, etiqueta }: { d: DatosFacturaQbo; etiqueta: stri
               return (
                 <div key={i} className="fq-fila fq-linea" role="row" data-prueba="linea">
                   <div><Nombre f={f} />{f.explicacion && <div className="fq-explica">{f.explicacion}</div>}</div>
-                  <div className="fq-num">{cant(f.cantidad)}</div><div className="fq-num">{eurQbo(f.precioCent)}</div><div className="fq-num" data-prueba="importe">{eurQbo(f.importeCent)}</div>
+                  <div className="fq-num">{cant(f.cantidad)}</div><div className="fq-num">{precioQbo(f.precioCent)}</div><div className="fq-num" data-prueba="importe">{eurQbo(f.importeCent)}</div>
                 </div>
               )
             }
@@ -85,7 +85,7 @@ export function FacturaQbo({ d, etiqueta }: { d: DatosFacturaQbo; etiqueta: stri
                 {!enHoja && f.trabajadores.map((t, k) => (
                   <div key={k} className={`fq-fila fq-trabajador${k === f.trabajadores.length - 1 ? ' fq-ultimo' : ''}`} role="row" data-prueba="trabajador">
                     <div className="fq-sangria">{t.nombre}</div>
-                    <div className="fq-num">{cant(t.cantidad)}</div><div className="fq-num">{eurQbo(t.precioCent)}</div><div className="fq-num">{eurQbo(t.importeCent)}</div>
+                    <div className="fq-num">{cant(t.cantidad)}</div><div className="fq-num">{precioQbo(t.precioCent)}</div><div className="fq-num">{eurQbo(t.importeCent)}</div>
                   </div>
                 ))}
               </div>
@@ -127,7 +127,7 @@ export function FacturaQbo({ d, etiqueta }: { d: DatosFacturaQbo; etiqueta: stri
           <div className="fq-tabla">
             <div className="fq-fila fq-cabecera"><div>Concepto</div><div className="fq-num">Cant.</div><div className="fq-num">Precio</div><div className="fq-num">Importe</div></div>
             {g.trabajadores.map((t, i) => (
-              <div key={i} className="fq-fila fq-trabajador"><div>{t.nombre}</div><div className="fq-num">{cant(t.cantidad)}</div><div className="fq-num">{eurQbo(t.precioCent)}</div><div className="fq-num">{eurQbo(t.importeCent)}</div></div>
+              <div key={i} className="fq-fila fq-trabajador"><div>{t.nombre}</div><div className="fq-num">{cant(t.cantidad)}</div><div className="fq-num">{precioQbo(t.precioCent)}</div><div className="fq-num">{eurQbo(t.importeCent)}</div></div>
             ))}
           </div>
           <div className="fq-hueco" />

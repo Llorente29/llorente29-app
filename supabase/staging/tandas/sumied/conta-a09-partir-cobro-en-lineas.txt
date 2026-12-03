@@ -1,0 +1,5 @@
+# A09 · Partir un cobro en líneas como Cegid. La 1700 (desde la rama, en ROLLBACK; de verdad desde main al fusionar). Su prueba: las
+# cifras como Cegid (69,10 y 67,10), conta_banco_partir (con 3,31 no; con 2 × 1,6529, sí), emitir 2026/1/574 por 69,10 € con
+# 2 × 1,6529 y la vuelta atrás dentro.
+supabase/migrations/20261202T1700_a09_partir_cobro.sql
+supabase/staging/sql/20261202_a09_partir_cobro_prueba.sql

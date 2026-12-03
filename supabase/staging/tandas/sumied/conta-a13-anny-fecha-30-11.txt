@@ -1,0 +1,4 @@
+# A13 · Las 59 facturas de noviembre de la autónoma, con fecha 30/11. La 1731 no se aplica en staging (son datos de
+# producción: en staging no existe su empresa); su prueba la crea con todo inventado, la aplica, mira lo que deja, rehace
+# un PDF y ejecuta la vuelta atrás, en ROLLBACK.
+supabase/staging/sql/20261202_a13_anny_fecha_noviembre_prueba.sql

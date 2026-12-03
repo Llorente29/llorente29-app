@@ -18,7 +18,7 @@
 // ninguna línea esté ya facturada en Cegid. Si algo para a medias, se dice y se vuelve a pulsar: sigue donde se quedó
 // (las líneas a medias quedan «mandando», sin número, y no se emiten hasta acabar).
 
-import { conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, retencionDeLinea, TABLA_QBO, tablaDeEmpresa, type LineaIncidencia, type TablaConceptos } from "../_shared/cegidMandar.ts";
+import { conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, lineaDeFila, retencionDeLinea, TABLA_QBO, tablaDeEmpresa, type LineaIncidencia, type TablaConceptos } from "../_shared/cegidMandar.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { repartoDeLinea, SUFIJO_REPARTO } from "../_shared/repartoCobro.ts";
 
@@ -45,8 +45,11 @@ export interface ContextoCambio {
   ficha: (codigo: number) => Promise<{ existe: boolean; nif: string | null; cuotas: number }>
 }
 
-// A01 · Con la tabla de la empresa; en una persona física, la línea lleva su retención (la de su base y su total).
+// A01 · Con la tabla de la empresa; en una persona física, la línea lleva su retención (la de su base y su total). A09 · Una
+// línea partida como Cegid (con su precio guardado), con su cantidad, su precio y su retención (lineaDeFila): no se le cambia
+// la base (repartir() no la parte).
 function lineaDe(f: Fila, base: number, total: number, gcId = String(f.gc_cobro_id), tabla: TablaConceptos = TABLA_QBO): LineaIncidencia | null {
+  if (f.precio != null) return lineaDeFila(f, tabla, gcId);
   const concepto = conceptoDeCodigo(String(f.concepto ?? ""), tabla);
   const texto = String(f.texto ?? "").trim();
   if (!concepto || !texto || !(base > 0)) return null;
@@ -78,7 +81,7 @@ async function comprobar(c: ContextoCambio, serie: string, clientes: number[], a
 
 /** Crea en Cegid las líneas a medias («mandando», sin número, sin retirar) de esos clientes; devuelve cuántas o lanza. */
 async function acabarAMedias(c: ContextoCambio, serie: string, clientes: number[]): Promise<number> {
-  const { data } = await c.srv.from("conta_cegid_incidencia").select("id, gc_cobro_id, cliente, concepto, texto, base, total, incidencia, retirada_at, estado, serie")
+  const { data } = await c.srv.from("conta_cegid_incidencia").select("id, gc_cobro_id, cliente, concepto, texto, base, total, incidencia, retirada_at, estado, serie, cantidad, precio, retencion_cent")
     .eq("company_id", c.companyId).eq("mes", c.mes).eq("serie", serie).eq("estado", "mandando");
   let n = 0;
   for (const f of ((data ?? []) as Fila[]).filter((x) => clientes.includes(Number(x.cliente)) && x.incidencia == null && x.retirada_at == null)) {
@@ -105,7 +108,7 @@ export async function cambiarCliente(c: ContextoCambio, b: Fila): Promise<Respon
   const no = await comprobar(c, serie, [de, a], a);
   if (no) return json({ error: no }, 409);
 
-  const { data, error } = await c.srv.from("conta_cegid_incidencia").select("id, gc_cobro_id, cliente, incidencia, concepto, texto, base, total, estado, retirada_at")
+  const { data, error } = await c.srv.from("conta_cegid_incidencia").select("id, gc_cobro_id, cliente, incidencia, concepto, texto, base, total, estado, retirada_at, cantidad, precio, retencion_cent")
     .eq("company_id", c.companyId).eq("mes", c.mes).eq("serie", serie).eq("cliente", de);
   if (error) return json({ error: `no se ha podido leer la factura del cliente ${de}: ${error.message}` }, 500);
   const filas = ((data ?? []) as Fila[]).filter((f) => VIVAS.includes(String(f.estado)));
@@ -161,13 +164,15 @@ export async function cambiarCliente(c: ContextoCambio, b: Fila): Promise<Respon
 export async function repartir(c: ContextoCambio, b: Fila): Promise<Response> {
   const clave = String(b.clave ?? ""), a = Number(b.a), otraCent = Number(b.cent);
   if (!clave || clave.endsWith(SUFIJO_REPARTO) || !Number.isInteger(a) || a <= 0) return json({ error: "repartir necesita la línea (clave), el otro cliente (a) y cuánto va a él (cent)" }, 400);
-  const { data: f, error } = await c.srv.from("conta_cegid_incidencia").select("id, gc_cobro_id, cliente, incidencia, concepto, texto, base, total, estado, retirada_at, serie")
+  const { data: f, error } = await c.srv.from("conta_cegid_incidencia").select("id, gc_cobro_id, cliente, incidencia, concepto, texto, base, total, estado, retirada_at, serie, precio")
     .eq("company_id", c.companyId).eq("mes", c.mes).eq("gc_cobro_id", clave).in("estado", VIVAS).maybeSingle();
   if (error) return json({ error: `no se ha podido leer la línea: ${error.message}` }, 500);
   if (!f) return json({ error: "Esa línea no está entre lo mandado de este mes." }, 404);
   const de = Number(f.cliente), serie = String(f.serie);
   if (de === a) return json({ error: "El otro cliente es el mismo que el de esta factura." }, 400);
   if (f.estado === "facturada") return json({ error: "Esa línea ya está facturada en Cegid: no se reparte." }, 409);
+  // A09 · Una línea partida como Cegid (cantidad × precio con 4 decimales) no se parte entre dos clientes: sus cifras son las de su factura.
+  if (f.precio != null) return json({ error: "Esa línea va con su cantidad y su precio, como en Cegid: no se reparte entre dos clientes. Cambia el reparto del cobro en «Resolver lo pendiente»." }, 409);
   const no = await comprobar(c, serie, [de, a], a);
   if (no) return json({ error: no }, 409);
 

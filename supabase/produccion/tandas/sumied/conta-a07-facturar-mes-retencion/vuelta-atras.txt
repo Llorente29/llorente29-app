@@ -1,0 +1,4 @@
+# A07 · la vuelta atrás: conta_gc_cliente y la ficha casada por correo como estaban (1010), y fuera «Está bien así, facturar» (1015).
+cuenta: scripts/conta/produccion/cuentas/a07-enlaces-a-mano.sql
+supabase/vuelta-atras/20261202T1015_a07_retencion_aceptada.down.sql
+supabase/vuelta-atras/20261202T1010_a07_enlaces_a_mano_datos.down.sql

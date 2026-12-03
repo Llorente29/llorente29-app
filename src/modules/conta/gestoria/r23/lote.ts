@@ -7,7 +7,9 @@
 //     2026/1/2936 y de la 2026/3/135 a la 2026/3/143, por 20.485,30 €. ¿Emitir?».
 //   · avanceDeLaBase y lineaDeAvance: cómo va el trabajo (conta_qbo_emision_avance), en la barra y en una línea.
 //   · datosDeEmitida: los datos del PDF de una factura emitida, de lo guardado en ella (su número, su fecha, su cliente, sus
-//     cifras y lo guardado al emitir), nunca de la revisión del navegador. Con el periodo del servicio.
+//     cifras y lo guardado al emitir), nunca de la revisión del navegador. Con el periodo del servicio. A14 (02/12): la
+//     retención con su porcentaje de verdad (el de la factura o el de sus líneas, de conta_qbo_pdf_de_emitidas); antes iba
+//     un 0 escrito a mano y el PDF decía «Retención IRPF 0 %». Sin porcentaje, o con dos distintos, no hay PDF.
 // Lo prueba tests/unit/modules/conta/r23/lote.test.ts.
 
 import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
@@ -113,6 +115,10 @@ export interface EmitidaGuardada {
   ivaCent: number
   totalCent: number
   retencionCent: number
+  /** A14 · El porcentaje de la retención (15 = 15 %); null si la factura no lo tiene o sus líneas llevan más de uno. */
+  retencionPct: number | null
+  /** A14 · Cuántos porcentajes de retención distintos llevan sus líneas (más de uno: no se hace el PDF). */
+  retencionTipos: number
   suplidos: { frase: string; cent: number }[]
   datos: { filas: FilaQbo[]; pago: DatosFacturaQbo['pago'] | null; pagado: DatosFacturaQbo['pagado']; mes_servicio: string | null } | null
 }
@@ -121,6 +127,7 @@ export function emitidaDeLaBase(x: Fila): EmitidaGuardada {
   return {
     invoiceId: String(x.invoice_id), serie: String(x.serie), cliente: Number(x.cliente), numero: String(x.numero ?? ''), fecha: String(x.fecha ?? ''), conPdf: x.con_pdf === true,
     customer: (x.customer ?? {}) as Fila, baseCent: Number(x.base_cent ?? 0), ivaCent: Number(x.iva_cent ?? 0), totalCent: Number(x.total_cent ?? 0), retencionCent: Number(x.retencion_cent ?? 0),
+    retencionPct: x.retencion_pct == null ? null : Number(x.retencion_pct), retencionTipos: Number(x.retencion_tipos ?? 0),
     suplidos: ((x.suplidos ?? []) as Fila[]).map((s) => ({ frase: String(s.frase), cent: Number(s.cent) })),
     datos: d ? { filas: (d.filas ?? []) as FilaQbo[], pago: (d.pago ?? null) as DatosFacturaQbo['pago'] | null, pagado: (d.pagado ?? null) as DatosFacturaQbo['pagado'],
       mes_servicio: d.mes_servicio == null ? null : String(d.mes_servicio) } : null,
@@ -135,6 +142,8 @@ const t = (v: unknown) => (v == null || String(v).trim() === '' ? null : String(
  */
 export function datosDeEmitida(e: EmitidaGuardada, emisor: DatosFacturaQbo['emisor']): DatosFacturaQbo {
   if (!e.datos || !e.datos.filas.length) throw new Error(`La ${e.numero} no tiene guardado lo que pinta su PDF: no se hace con la revisión.`)
+  if (e.retencionCent && e.retencionTipos > 1) throw new Error(`La ${e.numero} lleva líneas con retenciones de porcentajes distintos: su PDF no se hace hasta aclararlo.`)
+  if (e.retencionCent && !(e.retencionPct != null && e.retencionPct > 0)) throw new Error(`La ${e.numero} lleva retención y no se sabe su porcentaje: su PDF no se hace.`)
   const c = e.customer
   const ciudad = [t(c.cp), t(c.ciudad)].filter(Boolean).join(' ')
   const prov = t(c.provincia)
@@ -150,7 +159,7 @@ export function datosDeEmitida(e: EmitidaGuardada, emisor: DatosFacturaQbo['emis
     porTipo: [{ tipo: 21, baseCent: e.baseCent, ivaCent: e.ivaCent }],
     baseCent: e.baseCent,
     ivaCent: e.ivaCent,
-    retencion: e.retencionCent ? { pct: 0, cent: e.retencionCent } : null,
+    retencion: e.retencionCent ? { pct: e.retencionPct as number, cent: e.retencionCent } : null,
     suplidos: e.suplidos,
     totalCent: e.totalCent,
     pagado: e.datos.pagado,

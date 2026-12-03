@@ -78,6 +78,8 @@
 .r21-boton[data-tipo='dejar'] { border: 1px solid var(--s-duda); background: var(--s-duda-fondo); color: var(--s-duda); }
 .r21-boton[data-tipo='otro'] { border: 1px solid var(--s-accion-borde); background: var(--s-superficie); color: var(--s-accion); }
 .r21-nota { font-size: 14px; color: var(--s-apoyo); }
+/* A08 · El motivo de un botón apagado: en su propia línea, debajo del botón, en ámbar. */
+.r21-por-que { flex-basis: 100%; font-size: 14px; font-weight: 600; color: var(--s-duda); }
 .r21-tabla-caja { margin-top: 12px; overflow-x: auto; }
 .r21-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
 .r21-tabla th { text-align: left; font-size: 12px; font-weight: 600; color: var(--s-apoyo); padding: 6px 8px; border-bottom: 1px solid var(--s-borde-decorativo); }
@@ -224,3 +226,33 @@
 /* R23t · «Otro concepto»: el buscador encima de la lista de conceptos de QBO. */
 .r21-concepto { display: inline-flex; flex-direction: column; gap: 6px; min-width: min(420px, 100%); }
 .r21-concepto input, .r21-concepto select { min-height: 40px; font-size: 15px; }
+
+/* A07 · «Está bien así, facturar»: cómo sale la factura antes de guardarla (base, IVA, retención y total), en una tarjetita clara. */
+.a07-confirmar { flex-direction: column; align-items: stretch; background: var(--s-fondo, #f8fafc); border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 14px 16px; }
+.a07-confirmar-titulo { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--s-tinta); }
+.a07-cifras { margin: 0; display: grid; grid-template-columns: 1fr; gap: 4px; max-width: 360px; }
+.a07-cifras > div { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; }
+.a07-cifras dt { color: var(--s-apoyo); }
+.a07-cifras dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--s-tinta); }
+.a07-cifras .a07-total { border-top: 1px solid var(--s-linea); padding-top: 6px; margin-top: 2px; font-weight: 700; }
+.a07-confirmar .r21-acciones { margin-top: 12px; }
+
+/* A09 · «Repartir» un cobro en varias líneas, como su factura de Cegid o a mano. */
+.a09-repartir { flex-direction: column; align-items: stretch; background: var(--s-fondo, #f8fafc); border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 14px 16px; }
+.a09-titulo { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--s-tinta); line-height: 1.4; }
+.a09-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 520px; }
+.a09-lista li { display: flex; justify-content: space-between; gap: 16px; font-size: 15px; padding: 4px 0; border-bottom: 1px solid var(--s-linea); }
+.a09-cifra, .a09-importe { font-variant-numeric: tabular-nums; color: var(--s-tinta); white-space: nowrap; }
+.a09-cuadre { margin: 10px 0 0; font-size: 15px; }
+.a09-cuadre[data-tono='bien'] { color: var(--s-ok); font-weight: 600; }
+.a09-cuadre[data-tono='mal'] { color: var(--s-falta); }
+.a09-filas { display: grid; gap: 10px; }
+.a09-fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding-bottom: 10px; border-bottom: 1px solid var(--s-linea); }
+.a09-campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--s-apoyo); }
+.a09-servicio select { min-width: 220px; }
+.a09-texto input { min-width: 200px; }
+.a09-numero input { width: 90px; text-align: right; font-variant-numeric: tabular-nums; }
+.a09-retencion { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--s-tinta); min-height: 40px; }
+.a09-importe { min-height: 40px; display: flex; align-items: center; font-weight: 600; }
+.a09-anadir { align-self: flex-start; margin-top: 8px; }
+.a09-repartir .r21-acciones { margin-top: 12px; }

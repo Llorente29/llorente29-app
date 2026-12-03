@@ -1,0 +1,28 @@
+{
+ "_que": "A14 · El PDF de una emitida con su porcentaje de retención · contexto medido en producción en SOLO LECTURA el 02/12: la empresa de la autónoma tiene 59 facturas, todas del 30/11 (serie 1, 574-631; serie 3, la 17), las 59 con PDF y sin enviar (sent_at null, 0 envíos), 54 con retención del 15 % en sus líneas y ninguna en la cabecera, ninguna con dos porcentajes; 59 documentos «factura_expedida» en sus asientos, todos su PDF. conta_qbo_pdf_de_emitidas en producción es la de la R23g (la misma huella que la base local de staging). 2035 la cambia con la misma firma; 2040 deja sin PDF las 59 y quita el documento de su asiento, con su respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-02T20:12Z",
+ "tanda": {
+  "supabase/migrations/20261202T2035_a14_pdf_retencion_porcentaje.sql": "53ab880b137d065655bec38693869b63",
+  "supabase/migrations/20261202T2040_a14_anny_pdf_por_rehacer.sql": "fdd89d6ef8e3f2b8773325699d4d49bd"
+ },
+ "contexto": {
+  "tablas": [
+   "public.customer_invoice",
+   "public.journal_entry_document"
+  ],
+  "funciones": [
+   "public.conta_qbo_pdf_de_emitidas(uuid,text)"
+  ],
+  "filas": {
+   "public.customer_invoice": 6764,
+   "public.journal_entry_document": 1952
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
