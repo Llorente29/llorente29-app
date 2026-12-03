@@ -4,7 +4,7 @@
 -- disparador). La fila de customer_fiscal del 1273 con su nombre fiscal y su dirección de antes, y la del 542 con su nombre
 -- fiscal de antes, y fuera sus apuntes de conta_cliente_dato_cambio; el cobro de 338,80 € del 16/11 como estaba; fuera la ficha
 -- del 1274 (su ficha de cobro en QBO, su apunte de «Atar», su customer_fiscal, su rol de cliente y la party); y fuera el respaldo.
--- PARA, diciendo qué, si el cobro ya tiene una línea mandada, si ya hay una factura o una subcuenta de la ficha del 1274, si
+-- PARA, diciendo qué, si las líneas del cobro ya se retiraron de Cegid o se facturaron, si ya hay una factura o una subcuenta de la ficha del 1274, si
 -- alguien la ha atado a otra cosa o la usa otro cobro, o si la ficha del 1273 o la del 542 ya no son las que dejó la 0500. Sin
 -- la empresa de QBO, solo quita el respaldo.
 
@@ -28,9 +28,11 @@ begin
        or not exists (select 1 from public.conta_respaldo_a20e where tabla = 'party' and fila = v_p1274::text) then
       raise exception 'A20e · 0500 vuelta atrás: falta algo del respaldo: PARA.';
     end if;
-    if exists (select 1 from public.conta_cegid_incidencia where company_id = v_e and estado in ('mandando', 'mandada', 'facturada')
+    -- Sus líneas mandadas a Cegid (las del 03/12, de antes de la 0500) no dependen de la ficha del cobro; pero si ya se
+    -- retiraron para emitir o se facturaron, la emisión está en marcha: no se deshace nada.
+    if exists (select 1 from public.conta_cegid_incidencia where company_id = v_e and (estado = 'facturada' or retirada_at is not null)
                  and (origen_clave = v_clave or gc_cobro_id like v_clave || '%' or movement_id = v_mov)) then
-      raise exception 'A20e · 0500 vuelta atrás: el cobro % ya está mandado (tiene su línea): primero «Deshacer» en «Facturar el mes». PARA.', v_clave;
+      raise exception 'A20e · 0500 vuelta atrás: las líneas del cobro % ya se retiraron de Cegid o se facturaron (la emisión está en marcha): PARA.', v_clave;
     end if;
     if exists (select 1 from public.customer_invoice where party_id = v_p1274)
        or exists (select 1 from public.conta_factura_sumied_emitida where company_id = v_e and cliente = 1274)

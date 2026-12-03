@@ -36,7 +36,8 @@
 -- nombre fiscal, calle con número, CP válido (cinco cifras de una provincia) que no está dentro de la calle y población; ninguna
 -- ficha de la cuenta con el NIF del 1274, ni con el id fijo; nadie con el 1274 en QBO; el cobro de 338,80 € como se midió (16/11,
 -- traspaso, «sin cliente», sin ficha, sin decisión de persona ni recibos) con la decisión de Julio (facturar al 1274, en 2
--- líneas que dan 338,80 € como Cegid), sin línea mandada, corrección ni pendiente abierto; el nombre fiscal del 1273 aún distinto
+-- líneas que dan 338,80 € como Cegid), sin corrección ni pendiente abierto, y sus líneas en Cegid, si las hay, las del 1274 de
+-- noviembre sin retirar ni facturar por 338,80 € (se mandaron el 03/12 a las 15:15, después de medir); el nombre fiscal del 1273 aún distinto
 -- del de Cegid; la ficha 69d555fa-… de la cuenta, atada al 542 en QBO (y nadie más con el 542), con el NIF del 542 de Cegid, su
 -- fila de customer_fiscal y un legal_name distinto del nombre fiscal de Cegid. Si algo no es así, PARA sin tocar nada.
 -- Al acabar, comprueba lo mismo que mira conta_qbo_emitir de la ficha de cada uno (por el código, en la cuenta, con NIF, calle,
@@ -165,9 +166,15 @@ begin
   if (v_c->>'total_cent')::bigint <> 33880 then
     raise exception 'A20e · 0500: las líneas del 1274 no dan 338,80 € como Cegid (%): PARA.', v_c;
   end if;
+  -- Sus líneas en Cegid: el 03/12 a las 15:15 (Madrid), después de medir, se mandaron con «Añadir los cobros a las facturas»
+  -- (2 líneas al 1274, 169,40 € cada una). Valen así: todas del 1274, de noviembre, mandadas (ni mandándose, ni retiradas, ni
+  -- facturadas) y sumando lo cobrado; o ninguna. La 0500 no las toca: la emisión las lee por el cliente, no por la ficha del cobro.
   if exists (select 1 from public.conta_cegid_incidencia where company_id = v_e and estado in ('mandando', 'mandada', 'facturada')
-               and (origen_clave = v_clave or gc_cobro_id like v_clave || '%' or movement_id = v_mov)) then
-    raise exception 'A20e · 0500: el cobro % ya tiene una línea mandada: PARA.', v_clave;
+               and (origen_clave = v_clave or gc_cobro_id like v_clave || '%' or movement_id = v_mov)
+               and (estado <> 'mandada' or cliente <> 1274 or mes <> '2026-11' or retirada_at is not null))
+     or coalesce((select sum(round(total * 100)) from public.conta_cegid_incidencia where company_id = v_e and estado = 'mandada'
+                    and (origen_clave = v_clave or gc_cobro_id like v_clave || '%' or movement_id = v_mov)), 33880) <> 33880 then
+    raise exception 'A20e · 0500: las líneas mandadas a Cegid del cobro % no son las del 1274 de noviembre, sin retirar, por 338,80 €: PARA.', v_clave;
   end if;
   if exists (select 1 from public.conta_factura_correccion where company_id = v_e and clave like v_clave || '%' and deshecho_at is null) then
     raise exception 'A20e · 0500: el cobro % tiene una corrección: PARA.', v_clave;

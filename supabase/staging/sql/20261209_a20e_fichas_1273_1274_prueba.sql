@@ -18,7 +18,8 @@
 --      de esa ficha por decisión de una persona; lo demás, igual.
 --   5. Después (como a1): conta_qbo_comprobar da las dos facturas por buenas («se pueden emitir»), sin ningún fallo.
 --   6. Otra vez: PARA sin tocar nada.
---   7. La vuelta atrás: con el cobro mandado, PARA; sin él, todo como en el paso 0, fila a fila (salvo el updated_at de las
+--   (Las líneas de los dos cobros ya están mandadas a Cegid, sin retirar, como en producción el 03/12 a las 15:15.)
+--   7. La vuelta atrás: con las líneas del cobro retiradas de Cegid, PARA; sin él, todo como en el paso 0, fila a fila (salvo el updated_at de las
 --      filas de customer_fiscal), y sin respaldo.
 
 \set ON_ERROR_STOP 1
@@ -48,13 +49,13 @@ $$;
 -- Las dos facturas de M, como las pide «Emitir las facturas»: el 1273 en 4 líneas (629,20 €) y el 1274 en 2 (338,80 €).
 create function pg_temp.facturas() returns jsonb language sql as $$
   select jsonb_build_array(
-    jsonb_build_object('cliente', 1273, 'nombre', 'Cliente de prueba A20e 1273', 'total_cent', 62920, 'cobros', '["mov:11f66ee7-a01f-481f-8aae-63c772d1c089#1"]'::jsonb,
+    jsonb_build_object('cliente', 1273, 'nombre', 'Cliente de prueba A20e 1273', 'total_cent', 62920, 'cobros', '["mov:11f66ee7-a01f-481f-8aae-63c772d1c089", "mov:11f66ee7-a01f-481f-8aae-63c772d1c089:l2", "mov:11f66ee7-a01f-481f-8aae-63c772d1c089:l3", "mov:11f66ee7-a01f-481f-8aae-63c772d1c089:l4"]'::jsonb,
       'lineas', jsonb_build_array(jsonb_build_object('concepto', 'Trámite 1', 'base_cent', 10000, 'iva_cent', 2100), jsonb_build_object('concepto', 'Trámite 2', 'base_cent', 15000, 'iva_cent', 3150),
                                   jsonb_build_object('concepto', 'Trámite 3', 'base_cent', 12000, 'iva_cent', 2520), jsonb_build_object('concepto', 'Servicios', 'base_cent', 15000, 'iva_cent', 3150)),
       'suplidos', '[]'::jsonb,
       'pdf', jsonb_build_object('filas', jsonb_build_array(jsonb_build_object('tipo', 'linea', 'nombre', 'Trámites y servicios', 'cantidad', 1, 'precioCent', 52000, 'importeCent', 52000)),
         'pago', jsonb_build_object('forma', 'Transferencia', 'detalle', null), 'pagado', null)),
-    jsonb_build_object('cliente', 1274, 'nombre', 'Cliente de prueba A20e 1274', 'total_cent', 33880, 'cobros', '["mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b#1"]'::jsonb,
+    jsonb_build_object('cliente', 1274, 'nombre', 'Cliente de prueba A20e 1274', 'total_cent', 33880, 'cobros', '["mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b", "mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b:l2"]'::jsonb,
       'lineas', jsonb_build_array(jsonb_build_object('concepto', 'Servicios 1', 'base_cent', 14000, 'iva_cent', 2940), jsonb_build_object('concepto', 'Servicios 2', 'base_cent', 14000, 'iva_cent', 2940)),
       'suplidos', '[]'::jsonb,
       'pdf', jsonb_build_object('filas', jsonb_build_array(jsonb_build_object('tipo', 'linea', 'nombre', 'Servicios', 'cantidad', 2, 'precioCent', 14000, 'importeCent', 28000)),
@@ -139,26 +140,32 @@ begin
   insert into public.conta_factura_visto_bueno (account_id, company_id, mes, serie, total, facturas, quien) values (v_acc, v_e, v_ini, '1', 968.00, 2, 'Prueba A20e');
   raise notice 'PRUEBA A20e · 0: como en producción el 03/12 con la A20d puesta, con datos inventados (M = %)', v_mes;
 end $$;
+-- Las líneas mandadas a Cegid de los dos cobros, como en producción el 03/12 a las 15:15 (Madrid), línea a línea: las 4 del
+-- 1273 y las 2 del 1274 (169,40 € cada una), de noviembre, sin retirar.
+insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, incidencia, concepto, serie, texto, base, total, estado, mandada_por, origen_clave, parte)
+select '58e574ec-012a-4483-9f5b-3501cc023ba4', 'f4e8032d-510a-4e57-914c-4b67732d8655', x.gc, '2026-11', x.cli, x.inc, x.con, '1', 'Línea de prueba A20e', x.base, x.total, 'mandada', 'Prueba A20e', x.origen, 'decision'
+  from (values ('mov:11f66ee7-a01f-481f-8aae-63c772d1c089', 1273, 9501, '0039', 100.00, 121.00, 'mov:11f66ee7-a01f-481f-8aae-63c772d1c089'),
+               ('mov:11f66ee7-a01f-481f-8aae-63c772d1c089:l2', 1273, 9502, '0039', 150.00, 181.50, 'mov:11f66ee7-a01f-481f-8aae-63c772d1c089'),
+               ('mov:11f66ee7-a01f-481f-8aae-63c772d1c089:l3', 1273, 9503, '0039', 120.00, 145.20, 'mov:11f66ee7-a01f-481f-8aae-63c772d1c089'),
+               ('mov:11f66ee7-a01f-481f-8aae-63c772d1c089:l4', 1273, 9504, '00010', 150.00, 181.50, 'mov:11f66ee7-a01f-481f-8aae-63c772d1c089'),
+               ('mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b', 1274, 9505, '0020', 140.00, 169.40, 'mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b'),
+               ('mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b:l2', 1274, 9506, '0020', 140.00, 169.40, 'mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b')) x(gc, cli, inc, con, base, total, origen);
 create temp table _foto on commit drop as select * from pg_temp.foto();
-
--- «Comprobar» necesita las líneas mandadas a Cegid de los dos: van en un savepoint que se deshace después de cada comprobación.
-create function pg_temp.mandadas() returns void language sql as $$
-  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, incidencia, concepto, serie, texto, base, total, estado, mandada_por, origen_clave, parte)
-  values ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'f4e8032d-510a-4e57-914c-4b67732d8655', 'mov:11f66ee7-a01f-481f-8aae-63c772d1c089#1', pg_temp.v('mes'), 1273, 9501, '0039', '1',
-          'Trámites de prueba', 520.00, 629.20, 'mandada', 'Prueba A20e', 'mov:11f66ee7-a01f-481f-8aae-63c772d1c089', 'decision'),
-         ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'f4e8032d-510a-4e57-914c-4b67732d8655', 'mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b#1', pg_temp.v('mes'), 1274, 9502, '0020', '1',
-          'Servicios de prueba', 280.00, 338.80, 'mandada', 'Prueba A20e', 'mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b', 'decision')
-$$;
+-- «Comprobar» va con el mes de esas líneas, noviembre de 2026: solo se puede del 01/12 al 15/12/2026 (A20a). Fuera de eso, los
+-- pasos 2 y 5 se saltan y lo dicen.
+create function pg_temp.comprobar_hoy() returns boolean language sql as $$ select pg_temp.v('mes') = '2026-11' $$;
+grant execute on function pg_temp.comprobar_hoy() to authenticated;
 
 -- 2 · Antes, como a1: no se puede emitir; el 1273, por la dirección; el 1274, por no tener ficha.
 savepoint comprobar_antes;
-select pg_temp.mandadas();
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
 select set_config('folvy.cuenta_activa', 'c01a0000-0000-4000-8000-0000000000a1:f4e8032d-510a-4e57-914c-4b67732d8655', true);
 do $$
-declare c jsonb := public.conta_qbo_comprobar('58e574ec-012a-4483-9f5b-3501cc023ba4', pg_temp.v('mes'), '1', pg_temp.facturas(), '[]', 'Prueba A20e'); f text;
+declare c jsonb; f text;
 begin
+  if not pg_temp.comprobar_hoy() then raise notice 'PRUEBA A20e · 2: hoy ya no se comprueba noviembre (A20a): se salta.'; return; end if;
+  c := public.conta_qbo_comprobar('58e574ec-012a-4483-9f5b-3501cc023ba4', '2026-11', '1', pg_temp.facturas(), '[]', 'Prueba A20e');
   select string_agg((x->>'cliente') || ': ' || (x->>'porque'), ' | ' order by x->>'cliente') into f from jsonb_array_elements(c->'fallos') x;
   if (c->>'ok')::boolean or jsonb_array_length(c->'fallos') <> 2
      or f not like '1273: Al cliente 1273 le falta la dirección en su ficha%| 1274: El cliente 1274 no tiene ficha en Sumied con ese código%' then
@@ -210,6 +217,19 @@ rollback to savepoint con_codigo;
 \echo 'PRUEBA A20e · 3: con el 1274 en otra ficha, la 0500 para. OK'
 \else
 do $$ begin raise exception 'PRUEBA A20e · 3: con el 1274 en otra ficha, la 0500 no ha parado.'; end $$;
+\endif
+-- Con una línea del cobro de 338,80 € mandada a otro cliente: PARA.
+savepoint linea_otro;
+update public.conta_cegid_incidencia set cliente = 1273 where gc_cobro_id = 'mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b:l2';
+\set ON_ERROR_STOP 0
+\i supabase/migrations/20261209T0500_a20e_fichas_1273_1274.sql
+\set g5 :ERROR
+\set ON_ERROR_STOP 1
+rollback to savepoint linea_otro;
+\if :g5
+\echo 'PRUEBA A20e · 3: con una línea del cobro mandada a otro cliente, la 0500 para. OK'
+\else
+do $$ begin raise exception 'PRUEBA A20e · 3: con una línea del cobro mandada a otro cliente, la 0500 no ha parado.'; end $$;
 \endif
 -- Con el NIF de la ficha del 542 distinto del de Cegid: PARA.
 savepoint nif_542;
@@ -290,13 +310,14 @@ end $$;
 
 -- 5 · Después, como a1: «Comprobar» da por buenas las dos facturas.
 savepoint comprobar_despues;
-select pg_temp.mandadas();
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
 select set_config('folvy.cuenta_activa', 'c01a0000-0000-4000-8000-0000000000a1:f4e8032d-510a-4e57-914c-4b67732d8655', true);
 do $$
-declare c jsonb := public.conta_qbo_comprobar('58e574ec-012a-4483-9f5b-3501cc023ba4', pg_temp.v('mes'), '1', pg_temp.facturas(), '[]', 'Prueba A20e');
+declare c jsonb;
 begin
+  if not pg_temp.comprobar_hoy() then raise notice 'PRUEBA A20e · 5: hoy ya no se comprueba noviembre (A20a): se salta.'; return; end if;
+  c := public.conta_qbo_comprobar('58e574ec-012a-4483-9f5b-3501cc023ba4', '2026-11', '1', pg_temp.facturas(), '[]', 'Prueba A20e');
   if not (c->>'ok')::boolean or jsonb_array_length(c->'fallos') <> 0 or c->>'lote' is not null then
     raise exception 'PRUEBA A20e · 5: después, comprobar no deja emitir (%).', c; end if;
   raise notice 'PRUEBA A20e · 5: después, «%», sin fallos. OK', c->>'frase';
@@ -319,18 +340,19 @@ rollback to savepoint otra_vez;
 do $$ begin raise exception 'PRUEBA A20e · 6: la 0500 se ha aplicado dos veces.'; end $$;
 \endif
 
--- 7 · La vuelta atrás: con el cobro mandado, PARA; sin él, todo como en el paso 0.
+-- 7 · La vuelta atrás: con las líneas del cobro ya retiradas de Cegid (la emisión en marcha), PARA; con ellas solo mandadas,
+-- como estaban, todo como en el paso 0.
 savepoint mandado;
-select pg_temp.mandadas();
+update public.conta_cegid_incidencia set retirada_at = now(), retirada_por = 'Prueba A20e' where origen_clave = 'mov:1d892b74-cfa9-4fea-b8f1-6174d9c6c99b';
 \set ON_ERROR_STOP 0
 \i supabase/vuelta-atras/20261209T0500_a20e_fichas_1273_1274.down.sql
 \set vuelta_fallo :ERROR
 \set ON_ERROR_STOP 1
 rollback to savepoint mandado;
 \if :vuelta_fallo
-\echo 'PRUEBA A20e · 7: con el cobro mandado, la vuelta atrás para. OK'
+\echo 'PRUEBA A20e · 7: con las líneas del cobro retiradas de Cegid, la vuelta atrás para. OK'
 \else
-do $$ begin raise exception 'PRUEBA A20e · 7: con el cobro mandado, la vuelta atrás no ha parado.'; end $$;
+do $$ begin raise exception 'PRUEBA A20e · 7: con las líneas del cobro retiradas, la vuelta atrás no ha parado.'; end $$;
 \endif
 \i supabase/vuelta-atras/20261209T0500_a20e_fichas_1273_1274.down.sql
 do $$
