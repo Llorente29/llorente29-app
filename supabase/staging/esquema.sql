@@ -12728,6 +12728,27 @@ end $$;
 
 
 --
+-- Name: _conta_qbo_paga_devuelto(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_paga_devuelto(p_company uuid, p_clave text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from public.conta_banco_cobro_recibo r
+                   join public.conta_gc_cobro g on g.company_id = r.company_id and g.gc_id = r.gc_id
+                  where r.company_id = p_company and 'mov:' || r.movement_id = p_clave and g.estado in ('failed', 'charged_back'))
+$$;
+
+
+--
+-- Name: FUNCTION _conta_qbo_paga_devuelto(p_company uuid, p_clave text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_qbo_paga_devuelto(p_company uuid, p_clave text) IS 'R23x · Un cobro del banco («mov:<movimiento>») paga algún recibo de GoCardless que salió devuelto (failed o charged_back). Regla de QBO del 01/12: ese pago se factura en el mes en que se cobra; no paga una factura de antes.';
+
+
+--
 -- Name: _conta_qbo_partir_linea(uuid, bigint, bigint, integer, bigint, bigint, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -67637,6 +67658,7 @@ declare
   v_cli int; v_nombre text; v_mesant date;
   v_claves text[]; v_supl bigint; v_t_supl bigint := 0; v_cta text; v_pagos jsonb := '[]'::jsonb; v_acuenta jsonb;
   v_sim record; v_desde date; v_cs record;
+  v_dev boolean;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
@@ -67736,6 +67758,9 @@ begin
     select * from gc union all select * from bc union all select * from tj union all select * from antes order by fecha, clave
   loop
     v_imp := v_r.cent; v_partes := '[]'::jsonb; v_nueva := 0; v_exist := 0; v_fue := 0; v_supl := 0;
+    -- R23x (QBO, 01/12) · ¿Paga un recibo de GoCardless que salió devuelto? Ese pago no paga una factura de antes: va en
+    -- una factura nueva del mes en que se cobra. Solo cuenta sin decisión de QBO (una decisión explícita manda siempre).
+    v_dev := v_r.tipo = 'banco' and v_r.decision is null and public._conta_qbo_paga_devuelto(p_company, v_r.clave);
     -- R23k · Sus claves y las de sus partes repartidas a otro cliente («<clave>:reparto»): el mismo cobro.
     v_claves := v_r.claves || array(select x || ':reparto' from unnest(v_r.claves) x);
     v_cli := coalesce(v_r.dcliente,
@@ -67779,8 +67804,10 @@ begin
         v_nueva := v_nueva + v_i.cent;
         v_num := coalesce(v_i.num_sumied, v_i.num_cegid);
         v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'nueva', 'cent', v_i.cent, 'factura', v_num, 'cliente', v_i.cliente, 'serie', v_i.serie,
-          'porque', case when v_i.num_sumied is not null then 'En su factura de Sumied.' when v_i.num_cegid is not null then 'En su factura de Cegid.'
-                         else 'En su factura del mes, por emitir.' end));
+          'porque', case when v_dev then 'Pago de una cuota devuelta: se factura en el mes en que se cobra.'
+                         when v_i.num_sumied is not null then 'En su factura de Sumied.' when v_i.num_cegid is not null then 'En su factura de Cegid.'
+                         else 'En su factura del mes, por emitir.' end)
+          || case when v_dev then jsonb_build_object('devuelta', true) else '{}'::jsonb end);
       end if;
     end loop;
 
@@ -67854,7 +67881,8 @@ begin
       -- Si nada suyo está mandado y su cliente tiene en Cegid una factura de lo que pagó entero, del mes de un recibo o
       -- del del cobro: paga esa (lo que pagó y la factura dicen lo mismo, recargo incluido).
       v_num := null;
-      if v_nueva = 0 then
+      -- R23x · No si paga un recibo devuelto: lo que pagó no es el pago de esa factura (regla de QBO del 01/12).
+      if v_nueva = 0 and not v_dev then
         select f.ejercicio || '/' || f.serie || '/' || f.codigo into v_num from public.conta_cegid_factura f
          where f.company_id = p_company and f.cliente = v_cli and round(f.total * 100) = v_imp
            and date_trunc('month', to_date(f.fecha_cegid::text, 'YYYYMMDD'))::date in (
@@ -67870,6 +67898,7 @@ begin
       end if;
       for v_rec in
         select r.gc_id, round(r.importe * 100)::bigint cent, date_trunc('month', coalesce(g.fecha, v_r.fecha))::date mes_r,
+               coalesce(g.estado in ('failed', 'charged_back'), false) devuelto,
                exists (select 1 from public.conta_cegid_incidencia i where i.company_id = p_company and i.mes = v_m and i.estado in ('mandando', 'mandada', 'facturada') and i.gc_cobro_id = r.gc_id) mandado
           from public.conta_banco_cobro_recibo r left join public.conta_gc_cobro g on g.company_id = r.company_id and g.gc_id = r.gc_id
          where r.company_id = p_company and 'mov:' || r.movement_id = v_r.clave order by g.fecha, r.gc_id
@@ -67877,6 +67906,8 @@ begin
         exit when v_exist = v_imp;
         v_n_rec := v_n_rec + 1;
         if v_rec.mandado then v_todos := false; continue; end if;
+        -- R23x · Un recibo devuelto no se facturó al devolverse: lo que lo paga va en una factura nueva de este mes.
+        if v_rec.devuelto then v_todos := false; continue; end if;
         -- La de su cliente en el mes del recibo: la que da lo que pagó, si la hay; si no, la de ese mes.
         select f.ejercicio || '/' || f.serie || '/' || f.codigo into v_num from public.conta_cegid_factura f
          where f.company_id = p_company and f.cliente = v_cli and to_date(f.fecha_cegid::text, 'YYYYMMDD') >= v_rec.mes_r
@@ -67905,7 +67936,7 @@ begin
       -- antes, que nadie paga ya por decisión de QBO, se propone (no se da por hecha: la confirma QBO). Un recibo de
       -- GoCardless es la cuota de este mes, no paga la de antes: no se propone.
       v_prop := null;
-      if v_cli is not null and v_r.tipo <> 'gc' then
+      if v_cli is not null and v_r.tipo <> 'gc' and not v_dev then
         select min(f.ejercicio || '/' || f.serie || '/' || f.codigo) into v_prop from public.conta_cegid_factura f
          where f.company_id = p_company and f.cliente = v_cli and round(f.total * 100) = v_resto
            and to_date(f.fecha_cegid::text, 'YYYYMMDD') >= v_mesant and to_date(f.fecha_cegid::text, 'YYYYMMDD') < v_fin
@@ -67914,11 +67945,13 @@ begin
         having count(*) = 1;
       end if;
       v_partes := v_partes || jsonb_build_array(jsonb_build_object('que', 'pendiente', 'cent', v_resto, 'factura', null, 'propuesta', v_prop,
-        'porque', coalesce(v_motivo, case when v_r.tipo = 'gc' and v_r.mes_origen is not null
+        'porque', coalesce(v_motivo, case when v_dev then 'Pago de una cuota devuelta: se factura en el mes en que se cobra. Aún no está en la factura del mes.'
+                                          when v_r.tipo = 'gc' and v_r.mes_origen is not null
                                             then format('Cobrado el %s y pagado en una remesa de este mes, sin factura: se factura en este mes.', to_char(v_r.fecha, 'DD/MM/YYYY'))
                                           when v_r.tipo = 'gc' then 'Aún no está en ninguna factura del mes ni en Pendientes.'
                                           when v_r.decision = 'facturar' then 'QBO dijo que se factura y aún no está en la factura del mes.'
-                                          else 'Falta saber de quién es o qué paga.' end)));
+                                          else 'Falta saber de quién es o qué paga.' end))
+        || case when v_dev then jsonb_build_object('devuelta', true) else '{}'::jsonb end);
     end if;
 
     v_cobrado := v_cobrado + v_imp - v_fue;
@@ -68023,7 +68056,7 @@ end $$;
 -- Name: FUNCTION conta_qbo_relacion_del_mes(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. R23m: un suplido recibido (decisión o «No se factura») no es factura ni pago de factura: va a la 555 de su titular y cuadra al céntimo. R23n: un cobro en una factura simplificada (serie S) va en una factura nueva del mes; la lista de facturas lleva cada simplificada con su cobro y su nota interna. R23u: una cuota de Contasimple de GoCardless va en su factura de la serie 3. Solo lee.';
+COMMENT ON FUNCTION public.conta_qbo_relacion_del_mes(p_company uuid, p_mes date) IS 'R23f · La relación de cobros y facturas de un mes (acuerdo con el X36): cada cobro, en su factura nueva, en la factura que ya existía que paga o pendiente de aplicar; lo que no es un cobro, fuera. Las facturas del mes (Sumied y Cegid) con número, fecha, cliente y total. R23k: cada cobro cuenta también sus partes repartidas a otro cliente («<clave>:reparto»). R23l: un cobro con partes (conta_banco_decision_parte) va en esas facturas, una parte por factura. R23m: un suplido recibido (decisión o «No se factura») no es factura ni pago de factura: va a la 555 de su titular y cuadra al céntimo. R23n: un cobro en una factura simplificada (serie S) va en una factura nueva del mes; la lista de facturas lleva cada simplificada con su cobro y su nota interna. R23u: una cuota de Contasimple de GoCardless va en su factura de la serie 3. R23x: el pago por el banco de un recibo de GoCardless devuelto (sin decisión de QBO) no paga una factura de antes: va en una factura nueva del mes en que se cobra. A05: lo cobrado antes que GoCardless paga en una remesa del mes y no tiene factura entra en el mes. Solo lee.';
 
 
 --
@@ -194097,6 +194130,14 @@ GRANT ALL ON FUNCTION public._conta_qbo_mes_palabras(p_mes date) TO service_role
 
 REVOKE ALL ON FUNCTION public._conta_qbo_numeracion_ok(p_company uuid, p_serie text, p_anio integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_qbo_numeracion_ok(p_company uuid, p_serie text, p_anio integer) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_paga_devuelto(p_company uuid, p_clave text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_paga_devuelto(p_company uuid, p_clave text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_paga_devuelto(p_company uuid, p_clave text) TO service_role;
 
 
 --
