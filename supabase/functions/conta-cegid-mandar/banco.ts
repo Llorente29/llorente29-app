@@ -5,7 +5,7 @@
 // conta_cobro_cliente.codigo_cliente, como siempre) y la decisión de Julio. Y, de Cegid, solo leyendo, en qué meses
 // tiene factura cada cliente (para la regla 1). Lo usan «banco_leer» y «mandar_banco».
 
-import { claveTarjeta, type CobroBanco, type DecisionBanco, type LineaDecision, VIAS_QUE_NO_SON_COBRO } from "../_shared/cegidBanco.ts";
+import { claveTarjeta, type CobroBanco, type DecisionBanco, ESTADOS_DEVUELTO, type LineaDecision, VIAS_QUE_NO_SON_COBRO } from "../_shared/cegidBanco.ts";
 import { type ClienteDiezRec, FalloDiezRec, rutaFacturasCliente } from "../_shared/diezRec.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -44,7 +44,7 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
   const { data: rr } = movs.length ? await srv.from("conta_banco_cobro_recibo").select("movement_id, gc_id, importe").eq("company_id", companyId).in("movement_id", movs) : { data: [] };
   const recibos = (rr ?? []) as Fila[];
   const gcIds = [...new Set(recibos.map((x) => String(x.gc_id)))];
-  const { data: gg } = gcIds.length ? await srv.from("conta_gc_cobro").select("gc_id, fecha, suscripcion_gc_id, descripcion").eq("company_id", companyId).in("gc_id", gcIds) : { data: [] };
+  const { data: gg } = gcIds.length ? await srv.from("conta_gc_cobro").select("gc_id, fecha, suscripcion_gc_id, descripcion, estado").eq("company_id", companyId).in("gc_id", gcIds) : { data: [] };
   const gc = new Map(((gg ?? []) as Fila[]).map((x) => [String(x.gc_id), x]));
   const subs = [...new Set([...gc.values()].map((x) => txt(x.suscripcion_gc_id)).filter((x): x is string => !!x))];
   const { data: ss } = subs.length ? await srv.from("conta_gc_suscripcion").select("gc_id, nombre").eq("company_id", companyId).in("gc_id", subs) : { data: [] };
@@ -109,7 +109,9 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
         const g = gc.get(String(r.gc_id));
         const s = txt(g?.suscripcion_gc_id);
         return { gcId: String(r.gc_id), importe: Number(r.importe), fecha: String(g?.fecha ?? x.fecha), texto: (s ? sus.get(s) : null) ?? txt(g?.descripcion),
-          elegido: (s ? elegido.get(`suscripcion:${s}`) : elegido.get(`cobro:${r.gc_id}`)) ?? null };
+          elegido: (s ? elegido.get(`suscripcion:${s}`) : elegido.get(`cobro:${r.gc_id}`)) ?? null,
+          // R23x · Un recibo devuelto (QBO, 01/12): lo que lo paga se factura en este mes, no paga la factura de su mes.
+          devuelto: ESTADOS_DEVUELTO.includes(String(g?.estado ?? "")) };
       }),
       decision: decision.get(clave) ?? null,
     };
