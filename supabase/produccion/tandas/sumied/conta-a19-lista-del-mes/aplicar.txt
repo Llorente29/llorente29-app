@@ -1,0 +1,11 @@
+# A19 · La lista del mes: qué se cobra a cada cliente, cómo y si ha pagado (03/12). Rama conta/a19-lista-del-mes. Se ensaya
+# y se aplica desde main nombrando esta rama, antes de fusionar: GoCardless cobra el 04/12.
+#
+#   0500  Sobre el recibo del mes del R24 (conta_recibo_control): cinco columnas que admiten nulos (forma de pago, lo
+#         arrastrado y su recargo, el día del cobro, el motivo de anulado), «anulado» en el CHECK del estado (solo amplía),
+#         conta_recibos_control_igualar con lo devuelto de meses anteriores (con su respaldo), el estado en palabras y
+#         conta_lista_del_mes (lo que lee la pantalla «El mes»). Datos: rehace diciembre de QBO Integrity con su respaldo.
+#
+# No toca GoCardless, el banco, las facturas, Cegid ni noviembre. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a19-lista-del-mes.sql
+supabase/migrations/20261203T0500_a19_lista_del_mes.sql

@@ -177,6 +177,8 @@ const TARIFAS = b('tarifas', 'Tarifa y paquetes', 'liquidaciones', R.tarifasGest
 // Q10 (25/11) · «Facturas del mes»: lo cobrado por GoCardless frente a la facturación de Cegid (antes, sin enlace aquí).
 const FACTURAS_MES = b('facturasMes', 'Facturas del mes', 'facturacion', R.facturasCuotas, [R.facturasCuotas], { solo: 'gestoria', pestana: 'Facturas del mes' })
 
+// A19 (03/12) · «El mes» de la maqueta 3 («Cobros del mes» en el menú): qué se cobra a cada cliente, cómo y si ha pagado.
+const EL_MES = b('elMesGestoria', 'Cobros del mes', 'cobros', R.elMesGestoria, [R.elMesGestoria], { solo: 'gestoria', pestana: 'Cobros del mes' })
 // R21 (27/11) · «Facturar el mes»: el asistente de cinco pasos.
 const FACTURAR_MES = b('facturarMes', 'Facturar el mes', 'facturacion', R.facturarMes, [R.facturarMes], { solo: 'gestoria', pestana: 'Facturar el mes' })
 
@@ -280,7 +282,7 @@ export const MODULOS: Modulo[] = [
   },
   {
     id: 'despacho', etiqueta: 'Despacho', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
-    pestanas: [{ id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
+    pestanas: [{ id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, EL_MES, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
   },
 ]
 

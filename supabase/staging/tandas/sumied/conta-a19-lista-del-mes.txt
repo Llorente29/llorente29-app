@@ -1,0 +1,4 @@
+# A19 · La lista del mes. La 0500 cambia el recibo del mes (columnas, CHECK y la función de igualar) y añade dos funciones
+# (desde la rama, en ROLLBACK; de verdad desde main al fusionar). Su prueba, por los caminos, con la vuelta atrás dentro.
+supabase/migrations/20261203T0500_a19_lista_del_mes.sql
+supabase/staging/sql/20261203_a19_lista_del_mes_prueba.sql

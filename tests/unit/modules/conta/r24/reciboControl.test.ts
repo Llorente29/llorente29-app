@@ -55,7 +55,8 @@ describe('R24 · los cambios de estado', () => {
   it('cada paso permitido, y ninguno más', () => {
     const si = ESTADOS.flatMap((de) => ESTADOS.filter((a) => puedePasar(de, a)).map((a) => `${de}→${a}`))
     expect(si).toEqual(['previsto→mandado', 'previsto→cobrado', 'previsto→devuelto', 'mandado→cobrado', 'mandado→devuelto', 'cobrado→devuelto',
-      'devuelto→cobrado', 'devuelto→reclamado', 'devuelto→pagado', 'devuelto→incobrable', 'reclamado→pagado', 'reclamado→incobrable', 'incobrable→reclamado', 'incobrable→pagado'])
+      'devuelto→cobrado', 'devuelto→reclamado', 'devuelto→pagado', 'devuelto→incobrable', 'reclamado→pagado', 'reclamado→incobrable', 'incobrable→reclamado', 'incobrable→pagado',
+      'anulado→previsto', 'anulado→mandado', 'anulado→cobrado', 'anulado→devuelto'])
   })
   it('de pagado no se vuelve, y nada pasa a pagado desde previsto, mandado o cobrado', () => {
     expect(ESTADOS.some((a) => puedePasar('pagado', a))).toBe(false)
