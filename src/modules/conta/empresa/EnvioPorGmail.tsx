@@ -9,13 +9,15 @@
 //   · hay que volver a conectar: Google ha retirado el permiso o ha caducado. No sale nada hasta entonces.
 // La vuelta de Google (/correo/google/vuelta) trae aquí google_code y google_state, y se termina la conexión al abrir.
 // En pantalla, palabras de la calle: conectar, sale desde, respuestas, desconectar.
+// A16 · Conectado, además, el nombre que ve el cliente como remitente (vacío: el de la empresa), con quién y cuándo.
 
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Resultado } from '@/modules/conta/empresa/campos'
 import { fechaLarga } from '@/modules/conta/lib/formato'
+import { NOMBRE_REMITENTE_MAX, revisarNombreRemitente } from '@/modules/conta/empresa/nombreRemitente'
 import {
-  CLAVE_VUELTA_GOOGLE, comprobarDesdeGmail, gmail, PARAM_GOOGLE_CODIGO, PARAM_GOOGLE_ERROR, PARAM_GOOGLE_ESTADO, type AjusteEnvio,
+  CLAVE_VUELTA_GOOGLE, comprobarDesdeGmail, gmail, guardarNombreRemitente, PARAM_GOOGLE_CODIGO, PARAM_GOOGLE_ERROR, PARAM_GOOGLE_ESTADO, type AjusteEnvio,
 } from '@/modules/conta/services/enviarFacturasService'
 
 const NO_VERIFICADA = 'Al entrar, Google puede avisar de que «Google no ha verificado esta aplicación»: es normal mientras Google revisa Sumied. Pulsa «Configuración avanzada» y después «Ir a Sumied».'
@@ -26,6 +28,51 @@ function Sobre() {
       <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" />
       <path d="M4 7l8 6 8-6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  )
+}
+
+/** A16 · «Nombre que verá el cliente como remitente»: solo el nombre visible en «De»; la factura y el texto del correo
+ *  siguen con el de la empresa. */
+function NombreRemitente({ companyId, a, quien, alCambiar }: { companyId: string; a: AjusteEnvio; quien: string | null; alCambiar: () => void }) {
+  const g = a.gmail
+  const guardado = g.nombreRemitente ?? ''
+  const [escrito, setEscrito] = useState<string | null>(null)
+  const valor = escrito ?? guardado
+  const revisado = revisarNombreRemitente(valor)
+  const cambiado = revisado.ok && (revisado.nombre ?? '') !== guardado
+  const [ocupado, setOcupado] = useState(false)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+
+  async function guardar() {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try { setHecho((await guardarNombreRemitente(companyId, valor, quien)).frase); setEscrito(null); alCambiar() }
+    catch (e) { setFallo(e instanceof Error ? e.message : String(e)) }
+    finally { setOcupado(false) }
+  }
+
+  const visto = revisado.ok ? revisado.nombre : null
+  return (
+    <div className="a16-nombre" data-prueba="gmail-nombre">
+      <div className="cx-campo">
+        <label htmlFor="a16-nombre">Nombre que verá el cliente como remitente</label>
+        <div className="r23s-fila">
+          <input id="a16-nombre" className="cx-input" type="text" value={valor} maxLength={NOMBRE_REMITENTE_MAX + 20} autoComplete="organization"
+            onChange={(e) => { setEscrito(e.target.value); setHecho(null); setFallo(null) }} disabled={ocupado} aria-invalid={!revisado.ok}
+            aria-describedby="a16-nombre-ayuda" data-prueba="gmail-nombre-campo" />
+          <button type="button" className="cx-boton" disabled={ocupado || !cambiado} onClick={() => { void guardar() }} data-prueba="gmail-nombre-guardar">Guardar</button>
+        </div>
+      </div>
+      <p id="a16-nombre-ayuda" className="r23s-nota">Si lo dejas vacío, sale el nombre de la empresa.</p>
+      {!revisado.ok && <p className="r23s-nota cxt-ambar" role="alert">{revisado.porque}</p>}
+      {visto && g.desde && (
+        <p className="a16-asi" data-prueba="gmail-nombre-asi">Así lo verá el cliente: <strong>{visto}</strong> <span>&lt;{g.desde}&gt;</span></p>
+      )}
+      {g.nombreRemitenteAt && !escrito && (
+        <p className="r23s-nota">Cambiado el {fechaLarga(g.nombreRemitenteAt.slice(0, 10))}{g.nombreRemitentePor ? ` (${g.nombreRemitentePor})` : ''}.</p>
+      )}
+      <Resultado hecho={hecho} fallo={fallo} />
+    </div>
   )
 }
 
@@ -193,6 +240,7 @@ export function EnvioPorGmail({ companyId, a, quien, alCambiar }: { companyId: s
           </>
         )}
         <Resultado hecho={hecho} fallo={fallo} />
+        {g.estado === 'conectada' && <NombreRemitente companyId={companyId} a={a} quien={quien} alCambiar={alCambiar} />}
       </div>
     </div>
   )
