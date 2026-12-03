@@ -19,8 +19,10 @@ function alDia(at: string | null): string | null {
   if (!at) return null
   const d = new Date(at)
   if (Number.isNaN(d.getTime())) return null
-  const fecha = d.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' })
-  const hora = d.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })
+  const partes = Object.fromEntries(new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(d).map((x) => [x.type, x.value]))
+  const fecha = `${partes.day}/${partes.month}`
+  const hora = `${partes.hour}:${partes.minute}`
   return `Al día con GoCardless el ${fecha} a las ${hora}. Se pone al día sola cada noche.`
 }
 

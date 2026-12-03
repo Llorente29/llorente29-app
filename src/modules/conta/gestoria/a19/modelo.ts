@@ -213,7 +213,7 @@ export function cifrasDelMes(l: ListaLeida): Cifras {
 export function cifrasEnPalabras(c: Cifras) {
   return {
     tenia: { cifra: euros(c.teniaCent), debajo: `${n(c.clientes, 'cliente', 'clientes')} · ${n(c.cuotas, 'cuota', 'cuotas')}` },
-    cobrado: { cifra: euros(c.cobradoCent), debajo: c.cobradoClientes ? `${n(c.cobradoClientes, 'cliente', 'clientes')} · se factura` : 'Aún nada' },
+    cobrado: { cifra: euros(c.cobradoCent), debajo: c.cobradoClientes ? n(c.cobradoClientes, 'cliente', 'clientes') : 'Aún nada' },
     devuelto: {
       cifra: euros(c.devueltoCent),
       debajo: `${c.devueltoCuotas ? `${n(c.devueltoCuotas, 'cuota', 'cuotas')} este mes` : 'Nada este mes'}${c.arrastradoCuotas

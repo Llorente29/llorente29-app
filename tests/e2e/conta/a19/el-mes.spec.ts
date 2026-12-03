@@ -125,11 +125,12 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(page.getByRole('tooltip')).toContainText('Lo que aún no se sabe si se ha cobrado')
 
     // Filtros y buscador.
-    await page.getByRole('button', { name: /^Devueltos/ }).click()
+    const filtros = page.getByRole('group', { name: 'Qué clientes ver' })
+    await filtros.getByRole('button', { name: /^Devueltos/ }).click()
     await expect(tabla.getByRole('row')).toHaveCount(1 + 2)
-    await page.getByRole('button', { name: /^Sin cargo/ }).click()
+    await filtros.getByRole('button', { name: /^Sin cargo/ }).click()
     await expect(tabla.getByRole('row')).toHaveCount(1 + 1)
-    await page.getByRole('button', { name: /^Todos/ }).click()
+    await filtros.getByRole('button', { name: /^Todos/ }).click()
     await page.getByRole('textbox', { name: 'Buscar cliente' }).fill('90004')
     await expect(tabla.getByRole('row')).toHaveCount(1 + 1)
     await expect(tabla.getByRole('row').nth(1)).toContainText('En curso · 03/12')
