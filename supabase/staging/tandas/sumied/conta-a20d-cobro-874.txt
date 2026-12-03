@@ -1,0 +1,7 @@
+# A20d · El traspaso de 86,80 € del 29/11, al 874 en 1 × 71,7355. La 0400 (desde la rama, en ROLLBACK; de verdad desde main al
+# fusionar). Su prueba crea dentro de la transacción la cuenta y la empresa de QBO con sus ids y lo de esos dos cobros,
+# inventado: sin la empresa no hace nada; la guarda para (el 874 ya en otra ficha, el NIF de la ficha distinto); la línea de la
+# decisión del 874, las fichas del 874 y del 1273 atadas y los dos cobros de su ficha; lo demás, igual; cuadra; otra vez para; y
+# la vuelta atrás, fila a fila.
+supabase/migrations/20261209T0400_a20d_cobro_874.sql
+supabase/staging/sql/20261209_a20d_cobro_874_prueba.sql
