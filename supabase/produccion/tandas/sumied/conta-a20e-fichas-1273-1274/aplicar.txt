@@ -1,0 +1,16 @@
+# A20e · Las fichas de los dos clientes que QBO dio de alta en su Cegid el 03/12, para que «Emitir las facturas» de noviembre no
+# pare por ellas. Rama conta/a20e-fichas-1273-1274. VA DESPUÉS DE LA A20d (0400, ya aplicada el 03/12): sin ella, la 0500 PARA.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0500  AÑADE conta_respaldo_a20e (cómo estaba todo). Datos: la dirección de la ficha del 1273 (e9619c04-…), la de su Cegid
+#         (customer_fiscal, con sus 4 apuntes en conta_cliente_dato_cambio); la ficha del 1274 (eef3d40b-…), dada de alta como
+#         en Sumied con lo de su Cegid (party, party_role «customer» y customer_fiscal) y atada al 1274 en QBO
+#         (_conta_cegid_atar, «a mano»); y el cobro de 338,80 € del 16/11, de esa ficha por decisión de una persona
+#         (conta_banco_cobro.decidido_*, casado). Y el nombre de la factura, el nombre fiscal de Cegid: customer_fiscal.legal_name
+#         del 1273 y del 542 (69d555fa-…, mismo NIF que su Cegid; party.name no se toca), apuntado como «nombre». Con su guarda:
+#         si algo no es como se midió el 03/12, PARA.
+#
+# No manda a Cegid ni emite. Las decisiones y sus líneas, y el cobro del 1273, no se tocan. Nada en el camino del pedido.
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a20e-fichas-1273-1274.sql
+supabase/migrations/20261209T0500_a20e_fichas_1273_1274.sql

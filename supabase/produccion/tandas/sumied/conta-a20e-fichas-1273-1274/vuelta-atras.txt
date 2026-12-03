@@ -1,0 +1,5 @@
+# A20e · la vuelta atrás: la fila del 1273 sin dirección otra vez y sin sus 4 apuntes; el cobro de 338,80 € como estaba; fuera la
+# ficha del 1274 entera (su ficha de cobro, su apunte de «Atar», customer_fiscal, rol y party); y fuera el respaldo. Si el cobro
+# ya está mandado, si la ficha del 1274 ya tiene factura o subcuenta, o si alguien ha cambiado después la dirección del 1273, PARA.
+cuenta: scripts/conta/produccion/cuentas/a20e-fichas-1273-1274.sql
+supabase/vuelta-atras/20261209T0500_a20e_fichas_1273_1274.down.sql
