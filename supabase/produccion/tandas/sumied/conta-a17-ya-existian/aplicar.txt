@@ -1,0 +1,12 @@
+# A17 · La transferencia de 537,60 € del 12/11 paga la 2026/1/2746 (159), que ya existía en Cegid: sin factura nueva (revisión
+# de QBO del 01/12, que Julio confirma el 03/12). Rama conta/a17-ya-existian. Se ensaya y se aplica desde main nombrando esta
+# rama, antes de fusionar.
+#
+#   0910  Datos: 1 decisión «paga_factura» en conta_banco_decision (el cobro mov:279a729e-… paga la 1/2746 entera, cliente
+#         159) y su pendiente «paga_sin_recibo» resuelto en noviembre (conta_factura_pendiente). Con su guarda: si algo no es
+#         como se midió el 03/12, PARA.
+#
+# No manda a Cegid ni emite. La relación del mes sigue cuadrando (lo cobrado no cambia; 537,60 € de «pendiente» a «factura que
+# ya existe»). Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a17-ya-existian.sql
+supabase/migrations/20261203T0910_a17_pago_1_2746.sql
