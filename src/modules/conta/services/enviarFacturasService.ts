@@ -25,6 +25,10 @@ export interface GmailEmpresa {
   motivo: string | null
   conectadoAt: string | null
   conectadoPor: string | null
+  /** A16 · El nombre que ve el cliente en «De». Null: el de la empresa. Con su traza: cuándo y quién. */
+  nombreRemitente: string | null
+  nombreRemitenteAt: string | null
+  nombreRemitentePor: string | null
 }
 
 export interface AjusteEnvio {
@@ -70,6 +74,7 @@ function deGmail(g: Fila): GmailEmpresa {
   return {
     estado: e === 'conectada' || e === 'reconectar' ? e : 'sin_conectar', desde: s(g.desde), pruebaPara: s(g.prueba_para), pruebaAt: s(g.prueba_at),
     comprobadoAt: s(g.comprobado_at), comprobadoPor: s(g.comprobado_por), motivo: s(g.motivo), conectadoAt: s(g.conectado_at), conectadoPor: s(g.conectado_por),
+    nombreRemitente: s(g.nombre_remitente), nombreRemitenteAt: s(g.nombre_remitente_at), nombreRemitentePor: s(g.nombre_remitente_por),
   }
 }
 
@@ -164,6 +169,10 @@ export async function gmail(accion: AccionGmail, cuerpo: Record<string, unknown>
 /** «Ha llegado bien» o «ha llegado desde otra dirección», después del correo de prueba. */
 export const comprobarDesdeGmail = (companyId: string, bien: boolean, quien: string | null) =>
   rpc<{ bien: boolean; frase: string }>('conta_envio_gmail_comprobar', { p_company: companyId, p_bien: bien, p_quien_nombre: quien })
+
+/** A16 · El nombre que ve el cliente en «De» (vacío: el de la empresa). Lo guarda un administrador o un encargado. */
+export const guardarNombreRemitente = (companyId: string, nombre: string, quien: string | null) =>
+  rpc<{ nombre: string | null; frase: string }>('conta_envio_gmail_nombre', { p_company: companyId, p_nombre: nombre, p_quien_nombre: quien })
 
 /** Por dónde sale: el Gmail de la empresa o el servicio de correo de Sumied (solo un administrador). */
 export const cambiarViaEnvio = (companyId: string, via: 'gmail' | 'resend', quien: string | null) =>

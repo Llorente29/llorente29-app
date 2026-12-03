@@ -1,0 +1,32 @@
+{
+ "_que": "R23x · El pago de una cuota devuelta, a factura nueva, y la opción B de Julio (02/12) · contexto medido en producción en SOLO LECTURA el 02/12 (analizar.mjs sql-contexto con el camino del workflow): conta_qbo_relacion_del_mes existe (la de la 1330 de la A05, ya aplicada); no existen _conta_qbo_paga_devuelto ni conta_respaldo_r23x; ninguna de las dos migraciones en el historial. La 1625 añade una función y cambia la relación (misma firma, con respaldo, con lo de la 1330 dentro; prueba de staging); la 1635 cambia decisiones, mueve tres líneas y tres incidencias del 16/11 al 13/11 y abre dos Pendientes (autorizo; prueba de staging con su vuelta atrás exacta). Nada en el camino del pedido.",
+ "medido": "2026-12-02T09:07Z",
+ "tanda": {
+  "supabase/migrations/20261201T1625_r23x_devueltas_factura_nueva.sql": "423b251b537a2e38510ed3eae986392b",
+  "supabase/migrations/20261201T1635_r23x_decisiones_noviembre.sql": "f6561e99e24b70c6b2a6220319973afd"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_decision",
+   "public.conta_banco_decision_linea",
+   "public.conta_cegid_incidencia",
+   "public.conta_factura_pendiente"
+  ],
+  "funciones": [
+   "public.conta_qbo_relacion_del_mes(uuid,date)"
+  ],
+  "filas": {
+   "public.conta_banco_decision": 24,
+   "public.conta_banco_decision_linea": 0,
+   "public.conta_cegid_incidencia": 1101,
+   "public.conta_factura_pendiente": 27
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

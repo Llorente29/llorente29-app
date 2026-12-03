@@ -9,6 +9,7 @@
 //     sabe cuál, un desplegable con sus saldos; sin elegir, no se emite y se dice al lado del botón.
 // R23u (01/12): no se emite con alguna factura del mes sin revisar (de cualquier serie: la 1, Contasimple y las simplificadas).
 // R23g (Julio, 30/11): no hay «Emitir solo esta para probar»: el mes se emite de una vez, nunca una factura suelta.
+// A20a (03/12): las facturas llevan la fecha del último día del mes (la pone la base); aquí se dice, y en la confirmación.
 // Respuesta 6 · Antes de retirar de Cegid, el lote ENTERO se comprueba en seco
 // en la base: si algo falla, no se retira nada y se dice qué falla y de qué clientes.
 // R23g · Emitir el mes de una vez, con las series de Cegid y en segundo plano (Julio, 30/11):
@@ -28,7 +29,7 @@ import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { cuentaDeSuplido, loteAEmitir, type CuentaDeSuplido } from './emitir'
 import { puedeEmitir, type NumeracionSumied } from './numeracion'
-import { datosDeEmitida, fraseConfirmar, fueraParaPedir, lineaDeAvance, nombreSerie, paraPedir, porcentaje, tramo, type AvanceEmision } from './lote'
+import { datosDeEmitida, fechaDeEmision, fechaEnPalabras, fraseConfirmar, fueraParaPedir, lineaDeAvance, nombreSerie, paraPedir, porcentaje, tramo, type AvanceEmision } from './lote'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
 import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
@@ -40,6 +41,7 @@ import { tabla } from '@/modules/conta/services/bd'
 import { rutaClienteGestoria } from '@/config/navegacion'
 import { lineaCuadre, type Relacion } from './relacion'
 import { SimplificadasQbo } from '../r23n/SimplificadasQbo'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const nombreMes = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1]
@@ -179,6 +181,8 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const rango = tramo(n, p.serie, lote.facturas.length)
   const rango3 = tramo(n, '3', contasimple.length)
   const total = lote.facturas.length + contasimple.length
+  // A20a · La fecha de las facturas del mes: el último día del mes (o hoy, si aún no ha acabado), como la pone la base.
+  const fecha = fechaDeEmision(p.mes, hoyEnMadrid())
   // R23d · La 521 de los suplidos de cada factura: la que se sabe, la que se elija o una nueva.
   const cuenta521 = new Map<number, CuentaDeSuplido>(lote.facturas.filter((f) => f.suplidos.length)
     .map((f) => [f.cliente, cuentaDeSuplido(cs.porCliente.get(f.cliente) ?? [], f.suplidos.reduce((t, x) => t + x.cent, 0))]))
@@ -223,7 +227,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       setAvance('Comprobando todas las facturas antes de tocar Cegid…')
       const mal = await comprobarTodo()
       if (mal) { setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${mal}`); return }
-      setConfirmar({ frase: fraseConfirmar(n2, series) })
+      setConfirmar({ frase: fraseConfirmar(n2, series, fecha) })
     } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null) }
   }
   /** Con el sí: retira de Cegid si falta y pide a la base que emita, en segundo plano. */
@@ -282,6 +286,12 @@ export function EmitirQbo(p: PropsEmitirQbo) {
           {contasimple.length > 0 && (
             <p style={{ margin: '0 0 4px', fontSize: 17 }} data-prueba="resumen-contasimple">
               <strong>Contasimple: {contasimple.length} {contasimple.length === 1 ? 'factura' : 'facturas'} · {euros(cent3)}</strong>{rango3 ? ` · ${mayuscula(rango3)}` : ''}
+            </p>
+          )}
+          {/* A20a · La fecha que llevan: la del último día del mes, la misma en la factura, su asiento y su PDF. */}
+          {total > 0 && !seVe && (
+            <p style={{ margin: '4px 0 0', color: '#475569' }} data-prueba="fecha-emitir">
+              Se emiten con fecha {fechaEnPalabras(fecha)}{fecha !== hoyEnMadrid() ? `, el último día de ${nombreMes(p.mes)}` : ''}.
             </p>
           )}
           {incidencias && incidencias.length > 0 && !seVe && (

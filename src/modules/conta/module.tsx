@@ -202,6 +202,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
+    // A19c (03/12) · «Cobros del mes» (A19) se quitó: Julio la rechazó. Quien entre por su dirección cae en el Inicio de Clientes y cuotas.
+    { path: CONTA.rutas.elMesGestoria, element: <LlevarAVentas a={CONTA.rutas.inicioGestoria} /> },
     // R23h · «Datos de los clientes» (sin entrada propia en el menú: se llega desde Clientes).
     { path: CONTA.rutas.datosClientes, element: enMarco(<SoloGestoria><DatosClientesPage /></SoloGestoria>, '¿Están bien los datos de mis clientes para facturar?', true) },
     { path: CONTA.rutas.facturasCuotas, element: enMarco(<SoloGestoria><FacturasQ10Page /></SoloGestoria>, '¿Qué facturas lleva lo que ya cobró GoCardless?', true) },

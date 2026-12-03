@@ -1,0 +1,11 @@
+# A16 · El nombre del remitente de las facturas por correo, editable por empresa (03/12). Rama conta/a16-nombre-remitente.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0145  Añade en conta_envio_gmail el nombre que ve el cliente en «De» (columna que admite nulos, hasta 70 letras y sin
+#         saltos de línea) y su traza (cuándo y quién), y la función que lo guarda (conta_envio_gmail_nombre). Cambia, con
+#         la misma firma y su respaldo, lo que lee la pantalla (conta_envio_facturas_del_mes) y la puerta del envío
+#         (conta_envio_factura_empezar: «gmail_nombre»). No escribe en ninguna fila.
+#
+# Nada en el camino del pedido. Lo cuenta a16-nombre-remitente.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a16-nombre-remitente.sql
+supabase/migrations/20261203T0145_a16_nombre_remitente.sql

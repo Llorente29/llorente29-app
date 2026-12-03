@@ -1,0 +1,20 @@
+[
+ {
+  "id": "938-1",
+  "pr": 938,
+  "fecha": "2026-12-03T05:32:16Z",
+  "producto": "sumied",
+  "apartado": "Cobros del mes",
+  "frase": "la lista de lo que hay que cobrar a cada cliente este mes, cómo y si ha pagado, en Clientes y cuotas. Se pone al día sola con GoCardless.",
+  "ruta": null
+ },
+ {
+  "id": "938-2",
+  "pr": 938,
+  "fecha": "2026-12-03T05:32:16Z",
+  "producto": "sumied",
+  "apartado": "Devueltos de meses anteriores",
+  "frase": "lo devuelto en noviembre y sin pagar entra en la lista de diciembre como devuelto, con su mes y su recargo de 2,00 €.",
+  "ruta": null
+ }
+]

@@ -1,0 +1,11 @@
+[
+ {
+  "id": "935-1",
+  "pr": 935,
+  "fecha": "2026-12-03T02:27:00Z",
+  "producto": "sumied",
+  "apartado": "Ajustes",
+  "frase": "en «Envío de facturas a clientes» puedes poner el nombre que verá el cliente como remitente de las facturas por correo; vacío, sale el de la empresa.",
+  "ruta": null
+ }
+]

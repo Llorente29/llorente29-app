@@ -281,6 +281,8 @@ export const CONTA = {
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
+    /** A19 · «Cobros del mes», quitada en A19c (03/12): la dirección de antes lleva al Inicio de Clientes y cuotas (module.tsx). */
+    elMesGestoria: 'ventas/clientes-y-cuotas/el-mes',
     // R23h · «Datos de los clientes»: la ficha de cada cliente, comparando Bitrix24, Cegid y GoCardless (desde Clientes).
     datosClientes: 'ventas/clientes-y-cuotas/datos-de-los-clientes',
     liquidacionPlataforma: 'ventas/liquidaciones/plataforma/:clave',

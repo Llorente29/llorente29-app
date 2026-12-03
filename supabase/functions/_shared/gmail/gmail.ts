@@ -115,16 +115,40 @@ export function base64Bytes(b: Uint8Array): string {
 }
 const utf8 = (s: string) => new TextEncoder().encode(s)
 const enLineas = (s: string) => s.replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '')
-/** Una cabecera con acentos: =?UTF-8?B?…?= (solo si hace falta). */
+/** Lo más largo de un nombre visible de remitente (A16: lo mismo que deja guardar la base). */
+export const NOMBRE_REMITENTE_MAX = 70
+// eslint-disable-next-line no-control-regex -- se buscan justo los caracteres de control (CR, LF…), que no pueden ir en una cabecera
+const CONTROL = /[\x00-\x1f\x7f]+/g
+
+/** Una cabecera con acentos: =?UTF-8?B?…?= (solo si hace falta). RFC 2047: cada trozo codificado, de 75 caracteres como
+ *  mucho, sin partir una letra; si hacen falta varios, van en líneas plegadas (CRLF + espacio), que el lector junta sin
+ *  espacio entre ellos. */
 export function cabecera(s: string): string {
-  const limpio = s.replace(/[\r\n]+/g, ' ').trim()
-  return /^[\x20-\x7e]*$/.test(limpio) ? limpio : `=?UTF-8?B?${base64Bytes(utf8(limpio))}?=`
+  const limpio = s.replace(CONTROL, ' ').trim()
+  if (/^[\x20-\x7e]*$/.test(limpio)) return limpio
+  const trozos: string[] = []
+  let bytes: number[] = []
+  for (const letra of Array.from(limpio)) {
+    const b = Array.from(utf8(letra))
+    // 45 bytes son 60 de base64: «=?UTF-8?B?» + 60 + «?=» = 72.
+    if (bytes.length + b.length > 45) { trozos.push(`=?UTF-8?B?${base64Bytes(Uint8Array.from(bytes))}?=`); bytes = [] }
+    bytes.push(...b)
+  }
+  if (bytes.length) trozos.push(`=?UTF-8?B?${base64Bytes(Uint8Array.from(bytes))}?=`)
+  return trozos.join('\r\n ')
 }
-/** «Nombre» <correo>, con el nombre codificado si lleva acentos. */
+/** El nombre visible, limpio: sin caracteres de control (saltos de línea incluidos), sin espacios de más y con 70 letras
+ *  como mucho. Vacío: null. */
+export function nombreVisible(nombre: string | null | undefined): string | null {
+  const n = Array.from(String(nombre ?? '').replace(CONTROL, ' ').replace(/\s+/g, ' ').trim()).slice(0, NOMBRE_REMITENTE_MAX).join('').trim()
+  return n || null
+}
+/** «Nombre» <correo>. Sin acentos, entre comillas (RFC 5322: una coma, un punto o unos paréntesis fuera de ellas
+ *  partirían el nombre), con «\» y «"» escapados; con acentos, codificado (RFC 2047), que ya los lleva dentro. */
 export function direccion(nombre: string | null | undefined, correo: string): string {
-  const n = String(nombre ?? '').replace(/["<>\r\n]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70)
+  const n = nombreVisible(nombre)
   if (!n) return correo
-  return /^[\x20-\x7e]*$/.test(n) ? `"${n}" <${correo}>` : `${cabecera(n)} <${correo}>`
+  return /^[\x20-\x7e]*$/.test(n) ? `"${n.replace(/[\\"]/g, '\\$&')}" <${correo}>` : `${cabecera(n)} <${correo}>`
 }
 
 export interface CorreoGmail {

@@ -28,7 +28,7 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 /** Los dominios por los que se entra (los de las marcas y, en staging, los de GOOGLE_DOMINIOS). */
 const DOMINIOS = new Set([...Object.values(MARCAS).flatMap((m) => m.dominios), ...(Deno.env.get("GOOGLE_DOMINIOS") ?? "").split(",").map((x) => x.trim()).filter(Boolean)]);
-const COLUMNAS = "company_id, account_id, estado, desde, estado_oauth_at, vuelta";
+const COLUMNAS = "company_id, account_id, estado, desde, estado_oauth_at, vuelta, nombre_remitente";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const mal = (texto: string, status = 200) => json({ ok: false, texto }, status);

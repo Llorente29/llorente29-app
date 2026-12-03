@@ -53,6 +53,7 @@ async function simularEnvio(page: Page) {
     gmail: { estado: 'conectada', desde: 'facturas@ejemplo.test', prueba_para: 'admin@ejemplo.test', prueba_at: '2026-12-01T08:00:00Z',
       comprobado_at: '2026-12-01T08:05:00Z', comprobado_por: 'Admin Norte', motivo: null, conectado_at: '2026-12-01T07:55:00Z', conectado_por: 'Admin Norte' } as Fila,
     gmailPedidos: [] as Fila[],
+    nombres: [] as Fila[],
   }
   const facturas = () => [
     { invoice_id: 'inv-101', serie: '1', cliente_codigo: 101, prueba: false, numero: '2026/1/2750', numero_n: 2750, fecha: '2026-12-01', total: 121, party_id: 'p101',
@@ -127,6 +128,14 @@ async function simularEnvio(page: Page) {
   await page.route(/\/rest\/v1\/rpc\/conta_envio_gmail_comprobar/, (r) => {
     e.gmail = { ...e.gmail, comprobado_at: '2026-12-01T08:05:00Z', comprobado_por: 'Admin Norte' }
     return objeto(r, { bien: true, frase: `Comprobado: las facturas salen desde ${String(e.gmail.desde)}.` })
+  })
+  // A16 · El nombre que ve el cliente como remitente.
+  await page.route(/\/rest\/v1\/rpc\/conta_envio_gmail_nombre/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    e.nombres.push(b)
+    const n = String(b.p_nombre ?? '').replace(/\s+/g, ' ').trim() || null
+    e.gmail = { ...e.gmail, nombre_remitente: n, nombre_remitente_at: '2026-12-03T09:00:00Z', nombre_remitente_por: 'Admin Norte' }
+    return objeto(r, { nombre: n, frase: n ? `Guardado: las facturas salen con «${n}» como remitente.` : 'Guardado: las facturas salen con el nombre de la empresa como remitente.' })
   })
   // El PDF guardado: una URL firmada y un PDF mínimo.
   await page.route(/\/storage\/v1\/object\/sign\/conta-documentos\//, (r) => objeto(r, { signedURL: '/storage/v1/object/sign/conta-documentos/x.pdf?token=prueba' }))
@@ -264,6 +273,20 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await expect(g).toContainText('Las respuestas de los clientes van a facturas@ejemplo.test')
     await foto(page, `ajustes-gmail-conectado-${tam.width}`)
     expect(e.gmailPedidos.map((x) => x.accion).filter((x) => x !== 'estado')).toEqual(['conectar', 'vuelta', 'desde'])
+
+    // A16 · El nombre que ve el cliente como remitente: vacío (el de la empresa), uno con coma y acento, y guardado con su traza.
+    const nombre = g.locator('[data-prueba="gmail-nombre"]')
+    await expect(nombre).toContainText('Nombre que verá el cliente como remitente')
+    await expect(nombre).toContainText('Si lo dejas vacío, sale el nombre de la empresa.')
+    await expect(nombre.locator('[data-prueba="gmail-nombre-guardar"]')).toBeDisabled()
+    await nombre.locator('[data-prueba="gmail-nombre-campo"]').fill('Asesoría de Prueba, S.L.')
+    await expect(nombre.locator('[data-prueba="gmail-nombre-asi"]')).toHaveText('Así lo verá el cliente: Asesoría de Prueba, S.L. <facturas@ejemplo.test>')
+    await nombre.locator('[data-prueba="gmail-nombre-guardar"]').click()
+    await expect(nombre).toContainText('Guardado: las facturas salen con «Asesoría de Prueba, S.L.» como remitente.', { timeout: 20_000 })
+    await expect(nombre).toContainText('Cambiado el', { timeout: 20_000 })
+    await expect(nombre).toContainText('(Admin Norte)')
+    expect(e.nombres).toHaveLength(1); expect(e.nombres[0]).toMatchObject({ p_nombre: 'Asesoría de Prueba, S.L.' })
+    await foto(page, `ajustes-gmail-nombre-${tam.width}`)
 
     // Google retira el permiso: «hay que volver a conectar».
     e.gmail = { ...e.gmail, estado: 'reconectar', motivo: 'Google ya no deja' }

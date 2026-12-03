@@ -238,7 +238,11 @@ export function FacturarMesPage() {
       // GoCardless que ya es de este mes por mesDelCobro (un cobro de antes, A05): ya está en lo cobrado; no cuenta dos veces.
       deAntesResueltosCent: (rs.datos ?? []).filter((x) => !(x.clave.startsWith('gc:') && deEsteMes.has(x.clave.slice(3)))).reduce((t, x) => t + x.importeCent, 0) }, pendientes)
     const nombres = new Map(cg.datos.clientes.map((c) => [c.codigo, c.nombre]))
-    const mandado: MandadoCegid[] = (md.datos ?? []).map((x) => ({ cliente: x.cliente, nombre: nombres.get(x.cliente) ?? null, serie: x.serie, totalCent: Math.round(x.total * 100), estado: x.estado }))
+    // A20h (03/12) · Facturando con Sumied, las facturas del mes son lo que se factura: sin las líneas con «No se factura» (un
+    // suplido recibido, un pago de una factura que ya existía…). Así el visto bueno de QBO es el mismo lote que emite «Emitir»
+    // (conta_qbo_emitir tampoco las cuenta), y un cliente cuya única línea no se factura no tiene factura.
+    const mandado: MandadoCegid[] = (md.datos ?? []).filter((x) => !(mesSumied && noSeFactura.has(x.gcCobroId)))
+      .map((x) => ({ cliente: x.cliente, nombre: nombres.get(x.cliente) ?? null, serie: x.serie, totalCent: Math.round(x.total * 100), estado: x.estado }))
     const paso4 = vivas.length ? pasoCuatro(mandado) : null
     const paso5 = paso4 && comprobado === clave ? pasoCinco(mes, paso4, cg.datos.facturas.map((f) => {
       const m = `${String(f.fecha).slice(0, 4)}-${String(f.fecha).slice(4, 6)}`

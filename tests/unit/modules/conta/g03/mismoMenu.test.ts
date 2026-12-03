@@ -29,7 +29,7 @@ const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.em
  * con Clientes y Tarifa y paquetes (solo donde salía: con el sector Gestoría).
  * Q10 (25/11): y «Facturas del mes» entre las dos (Julio no encontraba «Leer de
  * Cegid»). R21 (27/11): y «Facturar el mes» delante de «Facturas del mes». X35 (27/11): y su Inicio («El mes de un
- * vistazo»), el primero. Lo demás, igual que en la foto de antes.
+ * vistazo»), el primero. A19 (03/12) puso «Cobros del mes» detrás del Inicio; A19c la quitó. Lo demás, igual que en la foto de antes.
  */
 function conG04(v: unknown): unknown {
   const x = v as { menu: string[]; ordenes: string[] }

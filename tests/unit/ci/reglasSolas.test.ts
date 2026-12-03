@@ -128,7 +128,10 @@ describe('regla T10 y W12b · el real lo aprueba Julio, y todo desde main', () =
   it('el real busca un ensayo en verde LANZADO DESDE MAIN con el mismo nombre (rama y commit)', () => {
     const t = wf('aplicar-produccion-conta')
     expect(t).toContain('buscado="ensayo · ${propio#real · }"')
-    expect(t).toContain('select(.head_branch == "main" and .display_title == $t)')
+    // W12d (#930): el filtro va en jq, no en la URL: con status, branch o event en la URL, GitHub dejó de listar los runs nuevos.
+    expect(t).toContain('select(.head_branch == "main" and .event == "workflow_dispatch" and .display_title == $t and .status == "completed" and .conclusion == "success")')
+    expect(t).toContain('actions/workflows/aplicar-produccion-conta.yml/runs?per_page=100" > /tmp/ensayos.json')
+    expect(t).not.toMatch(/runs\?[^"]*(status|branch|event)=/)
   })
   it('ningún job usa un secreto de producción sin su entorno (que solo admite main)', () => {
     const SECRETOS: Record<string, string[]> = {

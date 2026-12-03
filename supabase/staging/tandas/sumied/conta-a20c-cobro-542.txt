@@ -1,0 +1,6 @@
+# A20c · El cobro de 300,00 € del 26/11, al 542. La 0300 (desde la rama, en ROLLBACK; de verdad desde main al fusionar). Su prueba
+# crea dentro de la transacción la cuenta y la empresa de QBO con sus ids y lo de ese cobro, inventado: sin la empresa no hace
+# nada; la guarda para; el cobro del 542 por decisión de una persona, la decisión 542 · 00001 sin línea y el pendiente resuelto;
+# lo demás del 542, igual; cuadra; y la vuelta atrás, fila a fila.
+supabase/migrations/20261209T0300_a20c_cobro_542.sql
+supabase/staging/sql/20261209_a20c_cobro_542_prueba.sql

@@ -92,6 +92,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     clientesCuotas: 'clientesCuotas.clientesGestoria', inicioGestoria: 'clientesCuotas.inicioGestoria', tarifasGestoria: 'clientesCuotas.tarifasGestoria', clienteGestoria: 'clientesCuotas.clientesGestoria', cobroGestoria: 'clientesCuotas.clientesGestoria', facturasCuotas: 'clientesCuotas.facturasCuotas',
     // R21 · «Facturar el mes», en Clientes y cuotas.
     facturarMes: 'clientesCuotas.facturarMes',
+    // A19c · «Cobros del mes» se quitó: su dirección de antes lleva al Inicio.
+    elMesGestoria: 'clientesCuotas.clientesGestoria',
     // R23h · «Datos de los clientes», desde Clientes.
     datosClientes: 'clientesCuotas.clientesGestoria',
   }

@@ -1,0 +1,3 @@
+# A17b · la vuelta atrás de la 1010: fuera la corrección y lo que su disparador escribió en las revisiones (la de antes, otra vez viva).
+cuenta: scripts/conta/produccion/cuentas/a17b-contasimple-54.sql
+supabase/vuelta-atras/20261203T1010_a17b_contasimple_54.down.sql

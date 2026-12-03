@@ -21,6 +21,9 @@
 // (regla 8: confirma con contenido o dice por qué no).
 //
 // Solo con la salida encendida en la empresa (Ajustes › Ejercicio).
+//
+// X39 · Si ERP10 lleva la empresa con el libro de ingresos (autónomo, Ajustes › Ejercicio), la salida es otra:
+// SalidaLibroIngresos.tsx (un solo Excel de emitidas, sin subcuentas ni asientos ni sumas y saldos).
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -49,6 +52,8 @@ import {
   enlacesDePdf, leerDelMesX36, leerFacturasFuera, ponerAMano, ponerIgualado, volverASacar,
 } from '@/modules/conta/services/erp10Service'
 import { cuentaUrls, XML_EXPEDIDAS_CON_URL } from '@/modules/conta/erp10/urlDocumento'
+import { leerModoSalida } from '@/modules/conta/services/libroIngresosService'
+import { SalidaLibroIngresos } from '@/modules/conta/libros/SalidaLibroIngresos'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }))
@@ -78,9 +83,12 @@ export function SalidaErp10() {
   const mes = mesElegido ?? meses[0] ?? null
   const [vuelta, setVuelta] = useState(0)
   const encendida = salida.datos?.encendida === true
+  // X39 · Cómo lleva ERP10 la contabilidad de la empresa: con el libro de ingresos (autónomo), otra salida (SalidaLibroIngresos).
+  const modo = useLeer(() => leerModoSalida(L.accountId, L.companyId), `${L.companyId}:modo:${L.vuelta}`)
+  const planGeneral = modo.datos?.modo === 'plan_general'
 
   // X07: al refrescar lo del mismo mes (después de sacar o de volver a sacar), lo de antes se queda a la vista.
-  const datos = useLeerConservando(encendida && mes ? async () => {
+  const datos = useLeerConservando(encendida && planGeneral && mes ? async () => {
     const [ps, rs, es, as, ds, cambiadas, lotes] = await Promise.all([
       leerPorSalir(L.companyId, mes), leerRecibidasPorSalir(L.companyId, mes), leerEmitidasPorSalir(L.companyId, mes), leerAsientosPorSalir(L.companyId, mes),
       leerDiasTpvPorSalir(L.companyId, mes, L.quien), leerCambiadas(L.companyId), leerLotes(L.accountId, L.companyId),
@@ -141,11 +149,11 @@ export function SalidaErp10() {
   // X31 · 2 · Lo que ya estaba en ERP10 y espera a una persona.
   const dudas = useLeer(() => leerDudasErp10(L.accountId, L.companyId), `${L.companyId}:dudas:${vueltaEsc}:${L.vuelta}`)
   // X33 · «Las facturas las emite Cegid»: lo que no sale este mes por el ajuste (regla 7: se cuenta, no se esconde).
-  const fuera = useLeer(encendida && mes ? () => leerFacturasFuera(L.companyId, mes) : null, `${L.companyId}:fuera:${mes}:${vuelta}:${L.vuelta}`)
+  const fuera = useLeer(encendida && planGeneral && mes ? () => leerFacturasFuera(L.companyId, mes) : null, `${L.companyId}:fuera:${mes}:${vuelta}:${L.vuelta}`)
   const notaFuera = fuera.datos ? notaFacturasFuera(aFacturasFuera(fuera.datos)) : null
   // X36 · Lo de Sumied del mes (sus facturas y sus cobros): cuántos asientos, cuánto, y si cuadra con la relación de cobros y facturas.
   const [vueltaX36, setVueltaX36] = useState(0)
-  const x36 = useLeer(encendida && mes ? () => leerDelMesX36(L.companyId, mes) : null, `${L.companyId}:x36:${mes}:${vuelta}:${vueltaX36}:${L.vuelta}`)
+  const x36 = useLeer(encendida && planGeneral && mes ? () => leerDelMesX36(L.companyId, mes) : null, `${L.companyId}:x36:${mes}:${vuelta}:${vueltaX36}:${L.vuelta}`)
   const delMes = x36.datos ? aDelMesX36(x36.datos) : null
   const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes)) : null
   const [confirmar, setConfirmar] = useState(false)
@@ -189,7 +197,8 @@ export function SalidaErp10() {
   }, [paso])
 
   if (salida.error) return <ErrorConReintento mensaje={salida.error} reintentar={salida.recargar} />
-  if (!salida.datos) return <div className="cx-tarjeta" aria-busy="true" aria-label="Cargando la salida a ERP10"><Hueso alto={40} /></div>
+  if (modo.error) return <ErrorConReintento mensaje={modo.error} reintentar={modo.recargar} />
+  if (!salida.datos || !modo.datos) return <div className="cx-tarjeta" aria-busy="true" aria-label="Cargando la salida a ERP10"><Hueso alto={40} /></div>
   if (!encendida) {
     return (
       <div className="cx-tarjeta" role="note">
@@ -198,6 +207,9 @@ export function SalidaErp10() {
       </div>
     )
   }
+
+  // X39 · Libro de ingresos (autónomo): un solo Excel de emitidas, sin subcuentas ni asientos.
+  if (modo.datos.modo === 'libro_ingresos') return <SalidaLibroIngresos modo={modo.datos} meses={meses} />
 
   /** Prepara los libros y los PDF de una salida, la apunta y, solo si se apunta, entrega los ficheros. */
   async function sacar(sx: Salida, m: string) {

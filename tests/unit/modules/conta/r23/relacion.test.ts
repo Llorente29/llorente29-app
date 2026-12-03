@@ -106,3 +106,25 @@ describe('R23m · el suplido recibido y los pagos a cuenta en la relación', () 
     expect(filasPagosACuenta(r)[0][4]).toBe('Pago a cuenta: este mes 50,00 € · Pagos anteriores al 01/11/2031: no están en Sumied.')
   })
 })
+
+describe('R23x · el pago de una cuota devuelta, en palabras de oficina', () => {
+  const conDevuelta = {
+    ...base,
+    cobros: [
+      { clave: 'mov:9', fecha: '2031-11-19', via: 'Banco', cliente: 924, nombre: 'Cliente Inventado Tres', importe_cent: 7460, nueva_cent: 0, existente_cent: 0, pendiente_cent: 7460, diferencia_cent: 0,
+        donde: 'pendiente', partes: [{ que: 'pendiente', cent: 7460, factura: null, devuelta: true, propuesta: null,
+          porque: 'Pago de una cuota devuelta: se factura en el mes en que se cobra. Aún no está en la factura del mes.' }] },
+      { clave: 'mov:10', fecha: '2031-11-04', via: 'Banco', cliente: 820, nombre: null, importe_cent: 8470, nueva_cent: 8470, existente_cent: 0, pendiente_cent: 0, diferencia_cent: 0,
+        donde: 'nueva', partes: [{ que: 'nueva', cent: 8470, factura: null, devuelta: true, porque: 'Pago de una cuota devuelta: se factura en el mes en que se cobra.' }] },
+      { clave: 'mov:11', fecha: '2031-11-05', via: 'Banco', cliente: 820, nombre: null, importe_cent: 8470, nueva_cent: 8470, existente_cent: 0, pendiente_cent: 0, diferencia_cent: 0,
+        donde: 'nueva', partes: [{ que: 'nueva', cent: 8470, factura: '2031/1/2801', devuelta: true, porque: 'Pago de una cuota devuelta: se factura en el mes en que se cobra.' }] },
+    ],
+  }
+  it('dice por qué lleva factura nueva, y no «falta saber de quién es» ni «paga una factura que ya existía»', () => {
+    const [pendiente, nueva, emitida] = relacionDe(conDevuelta).cobros
+    expect(pendiente.partes[0].devuelta).toBe(true)
+    expect(dondeEnPalabras(pendiente)).toBe('Pago de una cuota devuelta: se factura en el mes en que se cobra. Aún no está en la factura del mes: se añade en «Facturar el mes».')
+    expect(dondeEnPalabras(nueva)).toBe('En su factura de este mes (aún sin número: se pone al emitir). Pago de una cuota devuelta: se factura en el mes en que se cobra.')
+    expect(dondeEnPalabras(emitida)).toBe('En la factura 2031/1/2801. Pago de una cuota devuelta: se factura en el mes en que se cobra.')
+  })
+})

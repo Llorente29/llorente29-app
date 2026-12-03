@@ -19,6 +19,9 @@
 //     que en la captura del X04 salió en inglés («10/01/2026» por el 1 de octubre).
 //   · X33: «Las facturas las emite Cegid: no se suben las de Sumied», con su propio botón (se guarda al pulsarlo y
 //     confirma con la frase de la base, regla 8), y cuándo y quién lo cambió.
+//   · X39: «Cómo lleva ERP10 la contabilidad»: dos botones a la vista, «Plan general (con cuentas)» y «Libro de ingresos
+//     (autónomo)», con una frase debajo de cada uno; con el libro, la actividad de ERP10 y el grupo de ingresos (el de
+//     todas las series y, si una va en otro, el suyo). Se guarda con su botón y confirma con la frase de la base.
 
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -33,6 +36,8 @@ import { aFacturasFuera, NOMBRE_FACTURAS_FUERA, quienLoCambio, type FacturasFuer
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { Quien } from '@/modules/conta/empresa/apartados'
 import { refrescarContextoEsqueleto } from '@/modules/conta/esqueleto/useEsqueleto'
+import { leerModoSalida, leerSeriesDeFacturas, ponerModoSalida } from '@/modules/conta/services/libroIngresosService'
+import type { ModoErp10, ModoSalida } from '@/modules/conta/erp10/libroIngresos'
 
 export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; movil: boolean; nombre: string | null }) {
   const [salida, setSalida] = useState<SalidaEmpresa | null>(null)
@@ -143,6 +148,7 @@ export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; mo
       {salida?.cambiadoPor && salida.cambiadoEn && <p className="cx-ayuda" style={{ margin: 0 }}>Lo cambió {salida.cambiadoPor} el {fechaLarga(salida.cambiadoEn.slice(0, 10))}.</p>}
       {error && <p className="cx-ayuda cxt-ambar" role="note">No he podido leer la salida a ERP10: {error}</p>}
       <Resultado hecho={hecho} fallo={fallo} />
+      <ComoLlevaErp10 accountId={quien.accountId} companyId={quien.companyId} nombre={nombre} />
       <FacturasDeCegid companyId={quien.companyId} nombre={nombre} />
     </TarjetaApartado>
   )
@@ -188,5 +194,89 @@ function FacturasDeCegid({ companyId, nombre }: { companyId: string; nombre: str
       {f && quienLoCambio(f) && <p className="cx-ayuda" style={{ margin: 0 }}>{quienLoCambio(f)}</p>}
       <Resultado hecho={hecho} fallo={fallo} />
     </div>
+  )
+}
+
+const MODOS: { modo: ModoErp10; titulo: string; frase: string }[] = [
+  { modo: 'plan_general', titulo: 'Plan general (con cuentas)',
+    frase: 'Para una sociedad. Salen las facturas emitidas y recibidas, los asientos y las cuentas nuevas, y se comprueba con el sumas y saldos.' },
+  { modo: 'libro_ingresos', titulo: 'Libro de ingresos (autónomo)',
+    frase: 'Para un autónomo en estimación directa. Sale un solo Excel con las facturas emitidas, sin cuentas ni asientos.' },
+]
+
+/** X39 · Cómo lleva ERP10 la contabilidad de la empresa: plan general o libro de ingresos (con su actividad y su grupo). */
+function ComoLlevaErp10({ accountId, companyId, nombre }: { accountId: string; companyId: string; nombre: string | null }) {
+  const [m, setM] = useState<ModoSalida | null>(null)
+  const [series, setSeries] = useState<string[]>([])
+  const [vuelta, setVuelta] = useState(0)
+  const [modo, setModo] = useState<ModoErp10>('plan_general')
+  const [actividad, setActividad] = useState('')
+  const [grupo, setGrupo] = useState('')
+  const [porSerie, setPorSerie] = useState<Record<string, string>>({})
+  const [ocupado, setOcupado] = useState(false)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+  useEffect(() => {
+    let vivo = true
+    Promise.all([leerModoSalida(accountId, companyId), leerSeriesDeFacturas(accountId, companyId)]).then(([x, ss]) => {
+      if (!vivo) return
+      setM(x); setSeries(ss); setModo(x.modo); setActividad(x.actividad ?? ''); setGrupo(x.grupos['*'] ?? '')
+      setPorSerie(Object.fromEntries(Object.entries(x.grupos).filter(([k]) => k !== '*')))
+    }, (e: unknown) => { if (vivo) setFallo(`No he podido leer cómo lleva ERP10 la contabilidad: ${e instanceof Error ? e.message : String(e)}`) })
+    return () => { vivo = false }
+  }, [accountId, companyId, vuelta])
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault()
+    setOcupado(true); setHecho(null); setFallo(null)
+    try {
+      const grupos: Record<string, string> = {}
+      if (grupo.trim()) grupos['*'] = grupo.trim()
+      for (const [k, v] of Object.entries(porSerie)) if (v.trim() && v.trim() !== grupo.trim()) grupos[k] = v.trim()
+      setHecho(await ponerModoSalida(companyId, { modo, actividad: actividad.trim() || null, grupos, quien: nombre }))
+      setVuelta((v) => v + 1)
+    } catch (x) {
+      setFallo(`No se ha cambiado: ${x instanceof Error ? x.message : 'no ha contestado'}`)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => { void guardar(e) }} className="cx-como-erp10" aria-label="Cómo lleva ERP10 la contabilidad" data-prueba="como-lleva-erp10">
+      <h3 className="cx-etiqueta" style={{ margin: 0 }}>Cómo lleva ERP10 la contabilidad de esta empresa</h3>
+      <div className="cx-como-erp10-botones" role="group" aria-label="Cómo lleva ERP10 la contabilidad">
+        {MODOS.map((x) => (
+          <button key={x.modo} type="button" className="cx-como-erp10-boton" aria-pressed={modo === x.modo} disabled={ocupado || !m} onClick={() => setModo(x.modo)}>
+            <strong>{x.titulo}</strong>
+            <span>{x.frase}</span>
+          </button>
+        ))}
+      </div>
+      {modo === 'libro_ingresos' && <>
+        <CampoTexto etiqueta="Actividad en ERP10" valor={actividad} cambiar={setActividad} modo="numeric" deshabilitado={ocupado}
+          ayuda="El número de la actividad con la que van sus facturas (en ERP10, en «Introducción de facturas expedidas»). Por ejemplo, 2." />
+        <CampoTexto etiqueta="Grupo de ingresos" valor={grupo} cambiar={setGrupo} deshabilitado={ocupado}
+          ayuda="El código del grupo en ERP10, el de casi todas sus facturas. Por ejemplo, 01 (Ingresos de explotación)." />
+        {series.length > 1 && (
+          <div className="cx-campo">
+            <span className="cx-etiqueta">Si una serie va en otro grupo</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              {series.map((k) => (
+                <label key={k} className="cx-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <span>Serie {k}</span>
+                  <input className="cx-input" style={{ width: 80 }} value={porSerie[k] ?? ''} placeholder={grupo || '—'} disabled={ocupado} aria-label={`Grupo de ingresos de la serie ${k}`}
+                    onChange={(e) => setPorSerie((p) => ({ ...p, [k]: e.target.value }))} />
+                </label>
+              ))}
+            </div>
+            <span className="cx-ayuda">Vacía, va en el grupo de arriba. Por ejemplo, la de Contasimple en «Otros ingresos».</span>
+          </div>
+        )}
+      </>}
+      <div><button type="submit" className="cx-boton" disabled={ocupado || !m}>{ocupado ? 'Guardando…' : 'Guardar cómo lo lleva ERP10'}</button></div>
+      {m?.cambiadoPor && m.cambiadoEn && <p className="cx-ayuda" style={{ margin: 0 }}>Lo cambió {m.cambiadoPor} el {fechaLarga(m.cambiadoEn.slice(0, 10))}.</p>}
+      <Resultado hecho={hecho} fallo={fallo} />
+    </form>
   )
 }

@@ -78,3 +78,9 @@
 .r23s-nota { font-size: 13px; color: var(--s-apoyo); }
 .r23s-prueba { padding: 12px 14px; border-radius: 10px; background: var(--s-accion-suave); border: 1px solid var(--s-accion); }
 .r23s-otra { margin-top: 12px; font-size: 14px; color: var(--s-apoyo); }
+
+/* A16 · El nombre que ve el cliente como remitente, debajo de la dirección, separado por una línea fina. */
+.a16-nombre { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--s-borde-decorativo); display: flex; flex-direction: column; gap: 6px; }
+.a16-nombre .cx-campo { margin: 0; }
+.a16-asi { margin: 2px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--s-neutro-fondo); font-size: 14px; overflow-wrap: anywhere; }
+.a16-asi span { color: var(--s-apoyo); }

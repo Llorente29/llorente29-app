@@ -1,0 +1,16 @@
+# A13 · Las 59 facturas de noviembre de la autónoma, con fecha 30/11/2026 (Julio, 02/12). Rama conta/a13-anny-fecha-30-11.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo su empresa; QBO no se toca.
+#
+#   1731  DATOS: las 59 que emitió «Emitir las facturas» el 02/12 (serie 1, 574 a 631, 5.621,20 €; serie 3, la 17, 36,30 €)
+#         pasan al 30/11: la factura (y su vencimiento), su asiento y su libro de IVA; las dos cadenas de huellas rehechas
+#         con las funciones de siempre (la de facturas, cada una con la misma anterior); sin PDF (pdf_path, pdf_sha256 y
+#         pdf_bytes a null y fuera el documento de su asiento) para rehacerlo con «Hacer los N PDF que faltan»; y su
+#         historial («Fecha cambiada al 30/11/2026 por decisión de Julio (02/12, A13)»). Los números no cambian. Con su
+#         respaldo. AUTORIZO con su nombre. Para si alguna está enviada, en ERP10 o en Verifactu, si la salida a ERP10 está
+#         encendida o si algo no cuadra al final. Prueba de staging, con la vuelta atrás dentro:
+#         supabase/staging/sql/20261202_a13_anny_fecha_noviembre_prueba.sql.
+#
+# Nada en el camino del pedido. Lo cuenta a13-anny-fecha-noviembre.sql (regla 31): lo demás de la cuenta no se mueve. El
+# real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a13-anny-fecha-noviembre.sql
+supabase/migrations/20261202T1731_a13_anny_fecha_noviembre.sql

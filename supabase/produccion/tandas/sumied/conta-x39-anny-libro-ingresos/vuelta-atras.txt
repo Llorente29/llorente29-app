@@ -1,0 +1,4 @@
+# X39 · la vuelta atrás: quita la tabla y la función de «cómo lleva ERP10 la contabilidad». Todas las empresas vuelven a
+# salir con el plan general.
+cuenta: scripts/conta/produccion/cuentas/x39-libro-de-ingresos.sql
+supabase/vuelta-atras/20261202T1840_x39_libro_de_ingresos.down.sql

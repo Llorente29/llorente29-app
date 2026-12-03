@@ -15,7 +15,7 @@
 //   · desconectar: se le dice a Google que el permiso ya no vale y se borra del Vault.
 //   · Si Google ya no acepta el permiso: «hay que volver a conectar», el permiso fuera del Vault, y no sale nada.
 
-import { cambiarCodigo, accesoGmail, enviarPorGmail, FalloGmail, FALTA_ALTA_EN_GOOGLE, paginaDeGoogle, revocar, type CredencialesGoogle } from './gmail.ts'
+import { cambiarCodigo, accesoGmail, enviarPorGmail, FalloGmail, FALTA_ALTA_EN_GOOGLE, nombreVisible, paginaDeGoogle, revocar, type CredencialesGoogle } from './gmail.ts'
 import { correoValido } from '../facturaVentaCorreo.ts'
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
@@ -26,6 +26,8 @@ export const MINUTOS_AUTORIZAR = 20
 export interface FilaGmail {
   company_id: string; account_id: string; estado: 'sin_conectar' | 'conectada' | 'reconectar'
   desde: string | null; estado_oauth_at: string | null; vuelta: string | null
+  /** A16 · El nombre que ve el cliente en «De». Null: el de la empresa. */
+  nombre_remitente?: string | null
 }
 
 export interface Piezas {
@@ -108,14 +110,16 @@ export async function mandarPrueba(p: Piezas, empresa: string, cuenta: string, d
   if (fila?.estado !== 'conectada') return { ok: false, texto: fila?.estado === 'reconectar' ? 'Primero vuelve a conectar con Google.' : 'Primero conecta con Google.', reconectar: fila?.estado === 'reconectar' }
   const a = await accesoDeLaEmpresa(p, empresa)
   if (!a.ok) return { ok: false, texto: a.texto, reconectar: a.reconectar }
+  // A16 · El nombre que ve el cliente en «De»: el de Ajustes o, si no hay, el de la empresa.
+  const nombre = nombreVisible(fila.nombre_remitente) ?? nombreVisible(nombreEmpresa)
   const texto = [
     `Este es el correo de prueba de Sumied para ${nombreEmpresa || 'la empresa'}.`,
     '',
-    `Si en «De» pone ${desde}, todo está bien: vuelve a Sumied y pulsa «Ha llegado bien». Las facturas saldrán desde ahí.`,
+    `Si en «De» pone ${desde}, todo está bien: vuelve a Sumied y pulsa «Ha llegado bien». Las facturas saldrán desde ahí${nombre ? `, con «${nombre}» como remitente` : ''}.`,
     `Si pone otra dirección, pulsa «Ha llegado desde otra»: en ese Gmail, ${desde} tiene que estar en Configuración › Cuentas › «Enviar como».`,
   ].join('\n')
   const r = await enviarPorGmail(p.f, a.acceso, {
-    desde, desdeNombre: nombreEmpresa, para, responderA: null, asunto: 'Prueba de Sumied: ¿desde qué dirección llega?', texto,
+    desde, desdeNombre: nombre, para, responderA: null, asunto: 'Prueba de Sumied: ¿desde qué dirección llega?', texto,
     html: `<div style="font-family:Inter,Helvetica,Arial,sans-serif;font-size:14px;color:#0B1F3B;line-height:1.5">${texto.split('\n\n').map((x) => `<p>${x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br />')}</p>`).join('')}</div>`,
     adjunto: null, clave: `r23s-prueba-${p.aleatorio().slice(0, 16)}`,
   })

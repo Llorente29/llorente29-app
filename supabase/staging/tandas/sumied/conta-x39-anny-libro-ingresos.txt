@@ -1,0 +1,4 @@
+# X39 · La salida a ERP10 de la autónoma, para su libro de ingresos. La 1840 solo añade (de verdad desde la rama): la
+# tabla de «cómo lleva ERP10 la contabilidad» y su función. Su prueba, por los caminos, con la vuelta atrás dentro.
+supabase/migrations/20261202T1840_x39_libro_de_ingresos.sql
+supabase/staging/sql/20261202_x39_libro_de_ingresos_prueba.sql
