@@ -136429,6 +136429,25 @@ COMMENT ON TABLE public.conta_respaldo_a20d IS 'A20d · Cómo estaban, antes de 
 
 
 --
+-- Name: conta_respaldo_a20e; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_respaldo_a20e (
+    tabla text NOT NULL,
+    fila text NOT NULL,
+    antes jsonb NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_respaldo_a20e; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_respaldo_a20e IS 'A20e · Cómo estaban, antes de la 0500, la fila de customer_fiscal de la ficha del 1273 y el cobro de 338,80 € del 16/11; y la ficha que crea para el 1274 y el lote de sus apuntes: para la vuelta atrás.';
+
+
+--
 -- Name: conta_respaldo_d07_provisionales; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -152992,6 +153011,14 @@ ALTER TABLE ONLY public.conta_respaldo_a20c
 
 ALTER TABLE ONLY public.conta_respaldo_a20d
     ADD CONSTRAINT conta_respaldo_a20d_pkey PRIMARY KEY (tabla, fila);
+
+
+--
+-- Name: conta_respaldo_a20e conta_respaldo_a20e_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_respaldo_a20e
+    ADD CONSTRAINT conta_respaldo_a20e_pkey PRIMARY KEY (tabla, fila);
 
 
 --
@@ -184698,6 +184725,12 @@ ALTER TABLE public.conta_respaldo_a20c ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.conta_respaldo_a20d ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_respaldo_a20e; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_respaldo_a20e ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_respaldo_d07_provisionales; Type: ROW SECURITY; Schema: public; Owner: -
@@ -217542,6 +217575,13 @@ GRANT ALL ON TABLE public.conta_respaldo_a20c TO service_role;
 --
 
 GRANT ALL ON TABLE public.conta_respaldo_a20d TO service_role;
+
+
+--
+-- Name: TABLE conta_respaldo_a20e; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_respaldo_a20e TO service_role;
 
 
 --
