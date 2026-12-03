@@ -1,0 +1,4 @@
+# A15 · La dirección de los clientes de QBO, la de su Cegid. La 0155 no se aplica en staging (son datos de producción: en
+# staging no existe su empresa); su prueba la crea con todo inventado, la aplica, mira lo que deja y ejecuta la vuelta
+# atrás, en ROLLBACK.
+supabase/staging/sql/20261203_a15_qbo_direccion_cegid_prueba.sql
