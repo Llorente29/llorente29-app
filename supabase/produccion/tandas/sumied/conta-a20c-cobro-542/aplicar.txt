@@ -1,0 +1,15 @@
+# A20c · La transferencia de 300,00 € del 26/11 (mov:60bdbe36-…) es del cliente de Cegid 542 y no paga la 1/2500 (pagada el
+# 29/09): factura nueva al 542, serie 1, con el 00001 «Servicios contables junio-septiembre 2026 · pago a cuenta», 300,00 € IVA
+# incluido, a cuenta de una deuda de 605,00 € (QBO y Julio, 03/12). Rama conta/a20c-cobro-542. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   0300  AÑADE conta_respaldo_a20c (el cobro como estaba). Datos: el cobro, de la ficha del 542 (que ya tiene su ficha de
+#         cobro en QBO) por decisión de una persona (conta_banco_cobro.decidido_*, casado, 300,00 €); su decisión de facturar
+#         al 542 con el 00001 (conta_banco_decision), sin línea partida porque 300,00 € sale con base 247,93 al 21 %; y su
+#         pendiente «paga_factura_antes» resuelto en noviembre. Con su guarda: si algo no es como se midió el 03/12, PARA.
+#
+# No manda a Cegid ni emite: la línea la manda Julio con «Añadir cobros a las facturas». La relación del mes sigue cuadrando.
+# Lo demás del 542 (su ficha de cobro, sus cobros de GoCardless y sus líneas) no se toca. Nada en el camino del pedido. El real
+# lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a20c-cobro-542.sql
+supabase/migrations/20261209T0300_a20c_cobro_542.sql

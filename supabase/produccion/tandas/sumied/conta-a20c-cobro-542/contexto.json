@@ -1,0 +1,27 @@
+{
+ "_que": "A20c · contexto de producción de la tanda (0300), medido en SOLO LECTURA el 03/12 (~11:30 Madrid): existen las tablas que toca (conta_banco_cobro, conta_banco_decision y conta_factura_pendiente) y no conta_respaldo_a20c; _conta_cifras_como_cegid (eb8f4bff…), igual que en local; nada en el camino del pedido; la 0300 no está en el historial (sí la 0100 y la 0200). Aparte, el mismo día: el cobro mov:60bdbe36-… de 300,00 € (26/11, transferencia) en noviembre, sin cliente, sin ficha ni decisión de persona, sin recibos, decisión, partes, líneas, línea mandada ni corrección, con UN pendiente abierto «paga_factura_antes» de 300,00 € (3ba5770a-…) y otro de antes deshecho; la ficha de cobro del 542 en QBO, una sola, de la ficha 69d555fa-… de la cuenta de QBO, sin recibos devueltos ni fallidos; el 542 y el 00001 en lo leído de Cegid; 1 × 247,93 da base 247,93 + IVA 52,07 = 300,00 con _conta_cifras_como_cegid; la relación de noviembre: cobrado 3019858, nueva 2423201, existente 339997, pendiente 156660, suplidos 100000, diferencia 0, cuadra; el 542 sin líneas vivas de noviembre; Pendientes abiertos de QBO 8 · 1660.20.",
+ "medido": "2026-12-03T10:32Z",
+ "tanda": {
+  "supabase/migrations/20261209T0300_a20c_cobro_542.sql": "5327f245f76431d9042f74b3a8aea355"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_cobro",
+   "public.conta_banco_decision",
+   "public.conta_factura_pendiente"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_banco_cobro": 398,
+   "public.conta_banco_decision": 41,
+   "public.conta_factura_pendiente": 47
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
