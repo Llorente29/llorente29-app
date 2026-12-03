@@ -361,7 +361,7 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
 
     // 5 · R23g · El mes entero, con Contasimple: lee Cegid, comprueba, pregunta y, con el sí, la base emite en segundo plano.
     await page.locator('[data-prueba="emitir-todo"]').click()
-    await expect(page.locator('[data-prueba="frase-confirmar"]')).toHaveText('Vas a emitir 5 facturas, de la 2026/1/2750 a la 2026/1/2753 y la 2026/3/135, por 665,50 €. ¿Emitir?', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="frase-confirmar"]')).toHaveText('Vas a emitir 5 facturas, de la 2026/1/2750 a la 2026/1/2753 y la 2026/3/135, por 665,50 €, con fecha 30/11/2026. ¿Emitir?', { timeout: 30_000 })
     expect(e.pedidas.find((x) => x.accion === 'ultimas')?.series).toEqual(['1', '3'])
     expect(e.pedidas.some((x) => x.accion === 'pedir')).toBe(false)
     await foto(page, `confirmar-${tam.width}`)
