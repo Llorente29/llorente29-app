@@ -33,8 +33,13 @@ begin
   end if;
 
   delete from public.conta_factura_correccion where company_id = v_e and clave = v_clave and quien = v_quien and deshecho_at is null;
-  delete from public.conta_factura_revision where company_id = v_e and mes = v_mes and serie = '3' and cliente = 54 and at = v_at and sustituido_at is null;
-  get diagnostics v_r = row_count;
+  -- Solo si su disparador sustituyó una revisión en ese instante: entonces la viva de ese instante es la suya.
+  v_r := 0;
+  if exists (select 1 from public.conta_factura_revision where company_id = v_e and mes = v_mes and serie = '3' and cliente = 54
+               and sustituido_at = v_at and sustituido_por = 'Revisada al decidir') then
+    delete from public.conta_factura_revision where company_id = v_e and mes = v_mes and serie = '3' and cliente = 54 and at = v_at and sustituido_at is null;
+    get diagnostics v_r = row_count;
+  end if;
   update public.conta_factura_revision set sustituido_por = null, sustituido_por_id = null, sustituido_at = null
    where company_id = v_e and mes = v_mes and serie = '3' and cliente = 54 and sustituido_at = v_at and sustituido_por = 'Revisada al decidir';
   get diagnostics v_s = row_count;
