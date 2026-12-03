@@ -1,0 +1,15 @@
+# A20b · La transferencia de 100,00 € del 01/11 (mov:20e6a7d0-…) es del cliente de Cegid 645, no del 122: factura nueva al 645 con el
+# 00016 «Trámite de aplazamiento», 100,00 € IVA incluido (QBO, 01/12; Julio, 03/12). Rama conta/a20b-cobro-645. Se ensaya y se
+# aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0200  AÑADE conta_respaldo_a20b (el cobro como estaba). Datos: la ficha que ya existe del 645 atada al 645 de Cegid en QBO
+#         (_conta_cegid_atar, «a mano»: 1 fila en conta_cobro_cliente y su apunte en conta_cegid_atado); el cobro, de esa ficha
+#         por decisión de una persona (conta_banco_cobro.decidido_*, casado, 100,00 €); su decisión de facturar al 645 con el
+#         00016 en una línea como Cegid, 1 × 82,6446 = 100,00 € (conta_banco_decision y conta_banco_decision_linea); y su
+#         pendiente «paga_sin_recibo» resuelto en noviembre. Con su guarda: si algo no es como se midió el 03/12, PARA.
+#
+# No manda a Cegid ni emite: la línea la manda Julio con «Añadir 1 cobro a las facturas». La relación del mes sigue cuadrando.
+# Lo del 122 (su ficha, sus cobros de GoCardless y su línea de 60,50 €) no se toca. Nada en el camino del pedido. El real lo
+# lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a20b-cobro-645.sql
+supabase/migrations/20261209T0200_a20b_cobro_645.sql

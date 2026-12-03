@@ -1,0 +1,6 @@
+# A20b · El cobro de 100,00 € del 01/11, al 645. La 0200 (desde la rama, en ROLLBACK; de verdad desde main al fusionar). Su prueba
+# crea dentro de la transacción la cuenta y la empresa de QBO con sus ids y lo de ese cobro, inventado: sin la empresa no hace
+# nada; la guarda para; la ficha del 645 atada, el cobro suyo por decisión de una persona, la decisión 645 · 00016 en 1 × 82,6446
+# y el pendiente resuelto; lo del 122, igual; cuadra; y la vuelta atrás, fila a fila.
+supabase/migrations/20261209T0200_a20b_cobro_645.sql
+supabase/staging/sql/20261209_a20b_cobro_645_prueba.sql
