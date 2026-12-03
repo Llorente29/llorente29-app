@@ -1,0 +1,5 @@
+# A17 · la prueba en ROLLBACK de la 0910 (la cuenta y la empresa de QBO, con el cobro de 537,60 € del 12/11, su pendiente, la
+# 1/2746 y su cliente de Cegid inventados, creadas dentro de la transacción; la relación antes y después, la guarda, otra vez y
+# la vuelta atrás exacta).
+supabase/migrations/20261203T0910_a17_pago_1_2746.sql
+supabase/staging/sql/20261203_a17_pago_1_2746_prueba.sql
