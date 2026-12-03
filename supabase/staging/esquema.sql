@@ -49146,7 +49146,9 @@ begin
   return jsonb_build_object('envio', v_id, 'para', v_para, 'pdf_path', v_f.pdf_path, 'numero', v_f.number_text, 'fecha', v_f.issue_date,
     'total', v_f.total, 'cliente', coalesce(v_cliente, ''), 'mes', coalesce(v_mes, to_char(v_f.issue_date, 'YYYY-MM')), 'empresa', coalesce(v_emp.nombre, ''),
     'empresa_correo', v_emp.email, 'asunto', v_a.asunto, 'cuerpo', v_a.cuerpo, 'remitente', v_a.remitente, 'responder_a', v_a.responder_a,
-    'account_id', v_f.account_id, 'company_id', v_f.company_id, 'via', v_via, 'gmail_desde', case when v_via = 'gmail' then v_g.desde end);
+    'account_id', v_f.account_id, 'company_id', v_f.company_id, 'via', v_via, 'gmail_desde', case when v_via = 'gmail' then v_g.desde end,
+    -- A16 · El nombre visible del remitente por Gmail (null: el de la empresa). El emisor legal sigue siendo la empresa.
+    'gmail_nombre', case when v_via = 'gmail' then v_g.nombre_remitente end);
 end $$;
 
 
@@ -49216,7 +49218,9 @@ begin
       -- R23s · El Gmail de la empresa: lo público (nunca el permiso).
       'gmail', jsonb_build_object('estado', coalesce(v_g.estado, 'sin_conectar'), 'desde', v_g.desde, 'prueba_para', v_g.prueba_para,
         'prueba_at', v_g.prueba_at, 'comprobado_at', v_g.desde_comprobado_at, 'comprobado_por', v_g.desde_comprobado_por, 'motivo', v_g.motivo,
-        'conectado_at', v_g.conectado_at, 'conectado_por', v_g.conectado_por)),
+        'conectado_at', v_g.conectado_at, 'conectado_por', v_g.conectado_por,
+        -- A16 · El nombre que ve el cliente como remitente (vacío: el de la empresa) y su traza.
+        'nombre_remitente', v_g.nombre_remitente, 'nombre_remitente_at', v_g.nombre_remitente_at, 'nombre_remitente_por', v_g.nombre_remitente_por)),
     'facturas', v_lista);
 end $_$;
 
@@ -49324,6 +49328,35 @@ begin
   update public.conta_envio_gmail set desde = null, desde_comprobado_at = null, prueba_at = null, cambiado_at = now() where company_id = p_company;
   return jsonb_build_object('bien', false, 'frase', format(
     'No sale nada desde %s. En ese Gmail, la dirección tiene que estar en Configuración › Cuentas › «Enviar como»; añádela allí y vuelve a escribirla aquí.', v_g.desde));
+end $$;
+
+
+--
+-- Name: conta_envio_gmail_nombre(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_envio_gmail_nombre(p_company uuid, p_nombre text, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor()); v_n text;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then
+    raise exception 'Solo un administrador o un encargado de la cuenta cambia el nombre del remitente.' using errcode = '42501';
+  end if;
+  if coalesce(p_nombre, '') ~ '[\r\n]' then raise exception 'El nombre del remitente va en una sola línea.' using errcode = '22023'; end if;
+  v_n := nullif(regexp_replace(btrim(coalesce(p_nombre, '')), '\s+', ' ', 'g'), '');
+  if v_n ~ '[[:cntrl:]]' then raise exception 'El nombre del remitente lleva caracteres que no se pueden poner en un correo.' using errcode = '22023'; end if;
+  if char_length(v_n) > 70 then raise exception 'El nombre del remitente es demasiado largo (70 letras como mucho; lleva %).', char_length(v_n) using errcode = '22023'; end if;
+  insert into public.conta_envio_gmail (company_id, account_id, nombre_remitente, nombre_remitente_at, nombre_remitente_por, cambiado_at)
+  values (p_company, v_cuenta, v_n, now(), v_quien, now())
+  on conflict (company_id) do update set nombre_remitente = excluded.nombre_remitente, nombre_remitente_at = now(),
+    nombre_remitente_por = v_quien, cambiado_at = now();
+  return jsonb_build_object('nombre', v_n, 'frase', case when v_n is null
+    then 'Guardado: las facturas salen con el nombre de la empresa como remitente.'
+    else format('Guardado: las facturas salen con «%s» como remitente.', v_n) end);
 end $$;
 
 
@@ -132137,7 +132170,11 @@ CREATE TABLE public.conta_envio_gmail (
     estado_oauth_at timestamp with time zone,
     vuelta text,
     cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT conta_envio_gmail_estado_check CHECK ((estado = ANY (ARRAY['sin_conectar'::text, 'conectada'::text, 'reconectar'::text])))
+    nombre_remitente text,
+    nombre_remitente_at timestamp with time zone,
+    nombre_remitente_por text,
+    CONSTRAINT conta_envio_gmail_estado_check CHECK ((estado = ANY (ARRAY['sin_conectar'::text, 'conectada'::text, 'reconectar'::text]))),
+    CONSTRAINT conta_envio_gmail_nombre_remitente_ck CHECK (((nombre_remitente IS NULL) OR (((char_length(nombre_remitente) >= 1) AND (char_length(nombre_remitente) <= 70)) AND (nombre_remitente !~ '[[:cntrl:]]'::text))))
 );
 
 
@@ -132146,6 +132183,13 @@ CREATE TABLE public.conta_envio_gmail (
 --
 
 COMMENT ON TABLE public.conta_envio_gmail IS 'R23s · La conexión de cada empresa con su Gmail para enviar las facturas (solo el permiso de enviar). El permiso de Google está en el Vault (gmail:<empresa>:renovacion), nunca aquí. Solo la escriben la función conta-envio-gmail y las conta_envio_gmail_*.';
+
+
+--
+-- Name: COLUMN conta_envio_gmail.nombre_remitente; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_envio_gmail.nombre_remitente IS 'A16 · El nombre que ve el cliente en «De» al recibir las facturas por Gmail. Null: el nombre de la empresa. Solo el nombre visible: el emisor legal sigue siendo la empresa.';
 
 
 --
@@ -201567,6 +201611,15 @@ GRANT ALL ON FUNCTION public.conta_envio_facturas_via(p_company uuid, p_via text
 REVOKE ALL ON FUNCTION public.conta_envio_gmail_comprobar(p_company uuid, p_bien boolean, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_envio_gmail_comprobar(p_company uuid, p_bien boolean, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_envio_gmail_comprobar(p_company uuid, p_bien boolean, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_envio_gmail_nombre(p_company uuid, p_nombre text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_envio_gmail_nombre(p_company uuid, p_nombre text, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_envio_gmail_nombre(p_company uuid, p_nombre text, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_envio_gmail_nombre(p_company uuid, p_nombre text, p_quien_nombre text) TO service_role;
 
 
 --
