@@ -1,0 +1,27 @@
+{
+ "_que": "A20d · contexto de producción de la tanda (0400), medido en SOLO LECTURA el 03/12 (~16:15 Madrid) con la consulta de analizar.mjs sql-contexto (los CAMINO_* del workflow): existen conta_banco_cobro, conta_banco_decision y conta_banco_decision_linea, y no conta_respaldo_a20d; nada en el camino del pedido; la 0400 no está en el historial. Aparte, el mismo día: _conta_cegid_atar (md5 de prosrc 3e1bcc38…) y _conta_cifras_como_cegid (eb8f4bff…), iguales que en local, y 1 × 71,7355 da 7174 + 1506 = 8680; el cobro mov:b400ea61-… de 86,80 € (29/11, traspaso) «sin cliente», sin ficha ni decisión de persona, recibos, partes, líneas, línea mandada ni corrección, con la decisión de Julio (facturar, 874, 00010, sin texto) y sus dos pendientes, uno deshecho y otro resuelto; el cobro mov:11f66ee7-… de 629,20 € (28/11, transferencia) igual, con la decisión de Julio al 1273 en 4 líneas que dan 62920; la ficha 0923e5ab-… con el NIF del 874 de Cegid, con ficha de cobro solo en la otra empresa (1484); la ficha e9619c04-… con el NIF del 1273, con ficha de cobro en QBO sin código y sin dirección fiscal; nadie con el 874 ni el 1273 en QBO; el 00010 en lo leído de Cegid; la relación de noviembre: cobrado 3019858, nueva 2423201, existente 339997, pendiente 156660, suplidos 100000, diferencia 0, cuadra; de sus 7 cobros pendientes del banco, 6 salen listos (147980) y el del 874 no (8680). En la base local con la estructura de staging, la prueba 20261209_a20d_cobro_874_prueba.sql en verde.",
+ "medido": "2026-12-03T15:15Z",
+ "tanda": {
+  "supabase/migrations/20261209T0400_a20d_cobro_874.sql": "ba9c81111cd59f8955775d5323fc5ac8"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_cobro",
+   "public.conta_banco_decision",
+   "public.conta_banco_decision_linea"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_banco_cobro": 397,
+   "public.conta_banco_decision": 42,
+   "public.conta_banco_decision_linea": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

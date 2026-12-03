@@ -1,0 +1,5 @@
+# A20d · la vuelta atrás: fuera la línea del 874 y su decisión con el texto de antes, los dos cobros como estaban (del respaldo),
+# fuera la ficha de cobro del 874 en QBO, la del 1273 sin código otra vez, fuera sus apuntes de «Atar» y fuera el respaldo. Si
+# alguno de los dos cobros ya está mandado, PARA.
+cuenta: scripts/conta/produccion/cuentas/a20d-cobro-874.sql
+supabase/vuelta-atras/20261209T0400_a20d_cobro_874.down.sql
