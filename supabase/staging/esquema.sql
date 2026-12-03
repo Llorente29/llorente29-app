@@ -136372,6 +136372,25 @@ COMMENT ON TABLE public.conta_respaldo_a14_pdf IS 'A14 · Cómo estaban, antes d
 
 
 --
+-- Name: conta_respaldo_a20b; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_respaldo_a20b (
+    tabla text NOT NULL,
+    fila text NOT NULL,
+    antes jsonb NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_respaldo_a20b; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_respaldo_a20b IS 'A20b · Cómo estaba, antes de la 0200, la fila de conta_banco_cobro del cobro de 100,00 € del 01/11 (mov:20e6a7d0-…): para la vuelta atrás.';
+
+
+--
 -- Name: conta_respaldo_d07_provisionales; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -152911,6 +152930,14 @@ ALTER TABLE ONLY public.conta_redsys_aviso
 
 ALTER TABLE ONLY public.conta_respaldo_a14_pdf
     ADD CONSTRAINT conta_respaldo_a14_pdf_pkey PRIMARY KEY (tabla, fila);
+
+
+--
+-- Name: conta_respaldo_a20b conta_respaldo_a20b_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_respaldo_a20b
+    ADD CONSTRAINT conta_respaldo_a20b_pkey PRIMARY KEY (tabla, fila);
 
 
 --
@@ -184599,6 +184626,12 @@ ALTER TABLE public.conta_redsys_aviso ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.conta_respaldo_a14_pdf ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_respaldo_a20b; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_respaldo_a20b ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_respaldo_d07_provisionales; Type: ROW SECURITY; Schema: public; Owner: -
@@ -217422,6 +217455,13 @@ GRANT ALL ON TABLE public.conta_redsys_aviso TO service_role;
 --
 
 GRANT ALL ON TABLE public.conta_respaldo_a14_pdf TO service_role;
+
+
+--
+-- Name: TABLE conta_respaldo_a20b; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_respaldo_a20b TO service_role;
 
 
 --
