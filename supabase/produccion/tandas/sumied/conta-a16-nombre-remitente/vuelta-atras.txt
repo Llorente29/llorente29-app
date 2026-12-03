@@ -1,0 +1,4 @@
+# A16 · la vuelta atrás: las dos funciones de antes (desde su respaldo), sin la función que guarda el nombre ni sus tres
+# columnas. Las facturas vuelven a salir con el nombre de la empresa como remitente.
+cuenta: scripts/conta/produccion/cuentas/a16-nombre-remitente.sql
+supabase/vuelta-atras/20261203T0145_a16_nombre_remitente.down.sql

@@ -19,7 +19,7 @@
 
 import { correoFacturaQbo, dominiosVerificados, nombreAdjunto, remitenteEnvio } from './facturaQboCorreo.ts'
 import { correoValido } from './facturaVentaCorreo.ts'
-import type { TipoFallo } from './gmail/gmail.ts'
+import { nombreVisible, type TipoFallo } from './gmail/gmail.ts'
 
 export interface Empezado {
   envio: string; para: string; pdf_path: string; numero: string; fecha: string; total: number | string; cliente: string; mes: string
@@ -27,6 +27,9 @@ export interface Empezado {
   account_id: string; company_id: string
   /** R23s · Por dónde sale (lo dice la base) y, por Gmail, desde qué dirección comprobada. */
   via?: 'gmail' | 'resend'; gmail_desde?: string | null
+  /** A16 · El nombre que ve el cliente en «De» (Ajustes › Ejercicio). Null o vacío: el de la empresa. Solo el nombre visible:
+   *  el texto del correo y la factura siguen con el de la empresa (el emisor legal). */
+  gmail_nombre?: string | null
 }
 
 /** R23s · El correo para el Gmail de la empresa: lo mismo, con el PDF en bytes (los mismos que se guardaron al emitir). */
@@ -144,7 +147,7 @@ async function porGmail(p: Piezas, e: Empezado, para: string, demo: boolean,
   const pdf = await p.bajarPdf(e.pdf_path)
   if (!pdf || pdf.length === 0) return fallo(`No se ha enviado la ${e.numero}: no se ha podido leer su PDF guardado.`, desde, c.asunto)
   const r = await p.gmail(e.company_id, {
-    desde, desdeNombre: e.empresa, para, responderA, asunto: c.asunto, texto: c.texto, html: c.html,
+    desde, desdeNombre: nombreVisible(e.gmail_nombre) ?? e.empresa, para, responderA, asunto: c.asunto, texto: c.texto, html: c.html,
     adjunto: { nombre: nombreAdjunto(e.numero), bytes: pdf },
   }, e.envio)
   if (!r.ok) {
