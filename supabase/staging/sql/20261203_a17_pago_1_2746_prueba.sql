@@ -8,7 +8,7 @@
 -- como un usuario («set local role authenticated»).
 --
 --   1. Sin la empresa de QBO, la 0910 no hace nada.
---   2. Antes (como a1): el cobro va a «pendiente» (537,60 €); nada en «factura que ya existe»; cuadra.
+--   2. Antes (como a1): el cobro (que paga cuatro recibos devueltos) va a «pendiente» (537,60 €), no a la 1/2746; cuadra.
 --   3. La guarda: con la 1/2746 de otro cliente, PARA sin tocar nada.
 --   4. La 0910: 1 decisión «paga_factura» (1/2746 · 159) y su pendiente resuelto en noviembre; nada más cambia.
 --   5. Después (como a1): el cobro paga la 2026/1/2746, entero; lo cobrado igual; existente +53760 y pendiente −53760;
@@ -74,6 +74,13 @@ begin
   values (v_mov, v_acc, v_e, v_ta, v_st, '2026-11-12', '2026-11-12', 537.60, 'pa17-' || v_mov, 'pa17-' || v_mov);
   insert into public.conta_banco_cobro (movement_id, account_id, company_id, fecha, importe, via, estado, porque, mes, motor, party_id)
   values (v_mov, v_acc, v_e, '2026-11-12', 537.60, 'transferencia', 'casado', 'Prueba A17', '2026-11-01', 'prueba', v_p);
+  -- Lo que paga: cuatro recibos de GoCardless devueltos (193,60 + 96,80 + 145,20 + 96,80 = 532,40; con 5,20 de recargo, 537,60),
+  -- como en producción: por eso la relación no lo da sola por pago de la 1/2746 (R23x) y queda en «pendiente».
+  insert into public.conta_gc_cobro (company_id, gc_id, account_id, estado, fecha, importe, moneda) values
+    (v_e, 'PA17-D1', v_acc, 'failed', '2026-10-05', 193.60, 'EUR'), (v_e, 'PA17-D2', v_acc, 'failed', '2026-10-05', 96.80, 'EUR'),
+    (v_e, 'PA17-D3', v_acc, 'failed', '2026-10-29', 145.20, 'EUR'), (v_e, 'PA17-D4', v_acc, 'failed', '2026-11-04', 96.80, 'EUR');
+  insert into public.conta_banco_cobro_recibo (company_id, gc_id, account_id, movement_id, importe) values
+    (v_e, 'PA17-D1', v_acc, v_mov, 193.60), (v_e, 'PA17-D2', v_acc, v_mov, 96.80), (v_e, 'PA17-D3', v_acc, v_mov, 145.20), (v_e, 'PA17-D4', v_acc, v_mov, 96.80);
   insert into public.conta_factura_pendiente (account_id, company_id, clave, tipo, mes, cliente, importe, motivo, dejado_por, dejado_at)
   values (v_acc, v_e, 'mov:' || v_mov, 'paga_sin_recibo', '2026-11-01', 'Cliente de prueba (159)', 537.60, 'Prueba A17: pago de servicios.', 'Prueba', timestamptz '2026-12-03 02:05:00+00');
   raise notice 'PRUEBA A17 · 0: como en producción el 03/12, con datos inventados';
