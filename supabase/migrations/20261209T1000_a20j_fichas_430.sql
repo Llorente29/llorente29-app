@@ -104,20 +104,20 @@ begin
 
   -- El respaldo, para la vuelta atrás.
   insert into public.conta_respaldo_a20j (tabla, fila, antes)
-  select 'company_account_link', l.id::text, to_jsonb(l) from _a20j x join public.company_account a on a.company_id = v_e and a.code = '4300' || lpad(x.cli::text, 4, '0')
-    join public.company_account_link l on l.company_account_id = a.id and l.role = 'principal' and l.entity = 'customer' and l.entity_id = x.otra::text
-   where x.que = '430'
+  select 'company_account_link', l.id::text, to_jsonb(l) from _a20j t join public.company_account a on a.company_id = v_e and a.code = '4300' || lpad(t.cli::text, 4, '0')
+    join public.company_account_link l on l.company_account_id = a.id and l.role = 'principal' and l.entity = 'customer' and l.entity_id = t.otra::text
+   where t.que = '430'
   union all
-  select 'conta_cobro_cliente', c.party_id::text, to_jsonb(c) from _a20j x join public.conta_cobro_cliente c on c.company_id = v_e and c.party_id = x.cobro where x.que = 'codigo'
+  select 'conta_cobro_cliente', c.party_id::text, to_jsonb(c) from _a20j t join public.conta_cobro_cliente c on c.company_id = v_e and c.party_id = t.cobro where t.que = 'codigo'
   union all
-  select 'customer_fiscal', f.party_id::text, to_jsonb(f) from _a20j x join public.customer_fiscal f on f.party_id = x.otra where x.que = 'codigo'
+  select 'customer_fiscal', f.party_id::text, to_jsonb(f) from _a20j t join public.customer_fiscal f on f.party_id = t.otra where t.que = 'codigo'
   union all select 'lote', v_lote::text, jsonb_build_object('quien', v_quien);
 
   -- Los 6: la 430, a la ficha de cobro (la de su código, con el NIF de Cegid).
-  update public.company_account_link l set entity_id = x.cobro::text
-    from _a20j x, public.company_account a
-   where x.que = '430' and a.company_id = v_e and a.code = '4300' || lpad(x.cli::text, 4, '0') and l.company_account_id = a.id
-     and l.role = 'principal' and l.entity = 'customer' and l.entity_id = x.otra::text;
+  update public.company_account_link l set entity_id = t.cobro::text
+    from _a20j t, public.company_account a
+   where t.que = '430' and a.company_id = v_e and a.code = '4300' || lpad(t.cli::text, 4, '0') and l.company_account_id = a.id
+     and l.role = 'principal' and l.entity = 'customer' and l.entity_id = t.otra::text;
   get diagnostics v_n = row_count;
   if v_n <> 6 then raise exception 'A20j · 1000: % enlaces de 430 cambiados en vez de 6: PARA.', v_n; end if;
 
@@ -144,12 +144,12 @@ begin
 
   -- Al acabar: los 8, con su 430 atada a la ficha de su código, y esa ficha con el NIF de Cegid, calle, CP y población.
   select count(*) into v_n
-    from _a20j x
-    join public.conta_cobro_cliente c on c.company_id = v_e and c.codigo_cliente = x.cli
+    from _a20j t
+    join public.conta_cobro_cliente c on c.company_id = v_e and c.codigo_cliente = t.cli
     join public.party p on p.id = c.party_id
     join public.customer_fiscal cf on cf.party_id = p.id
-    join public.conta_cegid_cliente k2 on k2.company_id = v_e and k2.codigo = x.cli
-    join public.company_account a on a.company_id = v_e and a.code = '4300' || lpad(x.cli::text, 4, '0')
+    join public.conta_cegid_cliente k2 on k2.company_id = v_e and k2.codigo = t.cli
+    join public.company_account a on a.company_id = v_e and a.code = '4300' || lpad(t.cli::text, 4, '0')
     join public.company_account_link l on l.company_account_id = a.id and l.role = 'principal' and l.entity = 'customer' and l.entity_id = p.id::text
    where p.tax_id = public.party_nif(k2.nif)
      and coalesce(btrim(cf.fiscal_street), '') <> '' and coalesce(btrim(cf.fiscal_postal_code), '') <> '' and coalesce(btrim(cf.fiscal_city), '') <> '';
