@@ -1,0 +1,4 @@
+# A20c · la vuelta atrás: fuera la decisión, el pendiente otra vez abierto, el cobro como estaba (del respaldo) y fuera el
+# respaldo. Si el cobro ya está mandado, PARA.
+cuenta: scripts/conta/produccion/cuentas/a20c-cobro-542.sql
+supabase/vuelta-atras/20261209T0300_a20c_cobro_542.down.sql
