@@ -11,8 +11,10 @@
 --   4. El cobro de 338,80 € del 16/11: estado · código de su ficha · decidido · cobro (sin_cliente · - · no · 0.00 → casado ·
 --      1274 · sí · 338.80).
 --   5. Sus 2 líneas y el cobro del 1273 (2 · 33880 · 66e45836a17f · casado · 1273 el 03/12): no cambian.
---   6. Apuntes de conta_cliente_dato_cambio de la ficha del 1273 (3 → 7: los 4 de la dirección).
+--   6. Apuntes de conta_cliente_dato_cambio de la ficha del 1273 (3 → 8: el nombre fiscal y los 4 de la dirección).
 --   7. Pendientes abiertos de QBO: cuántos y cuánto (2 · 193.60 el 03/12; no cambian).
+--   8. El nombre de la factura (coalesce(legal_name, name), como conta_venta_guardar) es el nombre fiscal de Cegid: 542 no ·
+--      1273 no · 1274 - → sí · sí · sí; y la huella de party.name del 542, que no cambia.
 select clave, valor from (
   -- quieta: las fichas solo las escriben la tanda, «Datos de los clientes», «Atar» y la lectura de Bitrix24/GoCardless, que nadie
   -- lanza en los minutos del ensayo
@@ -59,6 +61,16 @@ select clave, valor from (
   -- quieta: los apuntes solo los escriben la tanda y «Datos de los clientes», que nadie pulsa en el ensayo
   select 6, 'Apuntes de datos de la ficha del 1273',
     (select count(*)::text from public.conta_cliente_dato_cambio where party_id = 'e9619c04-e050-4406-be2c-8cb36a4cf7a5')
+  union all
+  -- quieta: como la 1
+  select 8, 'El nombre de la factura (coalesce(legal_name, name)) es el nombre fiscal de Cegid · 542 · 1273 · 1274 · party.name del 542 (huella)',
+    (select string_agg(x.cod || ' ' || coalesce((select case when coalesce(f.legal_name, p.name) = btrim(k.nombre_fiscal) then 'sí' else 'no' end
+                                                    from public.conta_cobro_cliente c join public.party p on p.id = c.party_id and p.account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655'
+                                                    left join public.customer_fiscal f on f.party_id = p.id
+                                                    join public.conta_cegid_cliente k on k.company_id = c.company_id and k.codigo = c.codigo_cliente
+                                                   where c.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and c.codigo_cliente = x.cod limit 1), '-'), ' · ' order by x.cod)
+       from (values (542), (1273), (1274)) x(cod))
+    || ' · ' || coalesce((select left(md5(name), 12) from public.party where id = '69d555fa-a0b3-4858-86f8-9c485c15713d'), '-')
   union all
   -- quieta: Pendientes solo lo abren y lo cierran la tanda y «Dejar para después» / «Resolver», que nadie pulsa en el ensayo
   select 7, 'Pendientes abiertos de QBO · cuántos · cuánto',

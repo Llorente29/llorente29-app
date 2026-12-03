@@ -11,14 +11,15 @@
 --
 --   1. Sin la empresa de QBO, la 0500 no hace nada.
 --   2. Antes (como a1): conta_qbo_comprobar no deja emitir: el 1273, «le falta la dirección»; el 1274, «no tiene ficha».
---   3. La guarda: sin la A20d (el 1273 sin atar), con una ficha que ya tiene el NIF del 1274 y con el 1274 ya en otra ficha,
---      PARA sin tocar nada.
---   4. La 0500: la dirección del 1273 es la de Cegid, con sus 4 apuntes; la ficha del 1274, con lo de su Cegid, cliente y atada
---      «a mano»; el cobro, de esa ficha por decisión de una persona; lo demás, igual.
+--   3. La guarda: sin la A20d (el 1273 sin atar), con una ficha que ya tiene el NIF del 1274, con el 1274 ya en otra ficha y con
+--      el NIF de la ficha del 542 distinto del de Cegid, PARA sin tocar nada.
+--   4. La 0500: el nombre fiscal y la dirección del 1273 son los de Cegid, con sus 5 apuntes; el nombre fiscal del 542 es el de
+--      Cegid (su party.name no cambia), con su apunte; la ficha del 1274, con lo de su Cegid, cliente y atada «a mano»; el cobro,
+--      de esa ficha por decisión de una persona; lo demás, igual.
 --   5. Después (como a1): conta_qbo_comprobar da las dos facturas por buenas («se pueden emitir»), sin ningún fallo.
 --   6. Otra vez: PARA sin tocar nada.
---   7. La vuelta atrás: con el cobro mandado, PARA; sin él, todo como en el paso 0, fila a fila (salvo el updated_at de la fila
---      del 1273), y sin respaldo.
+--   7. La vuelta atrás: con el cobro mandado, PARA; sin él, todo como en el paso 0, fila a fila (salvo el updated_at de las
+--      filas de customer_fiscal), y sin respaldo.
 
 \set ON_ERROR_STOP 1
 begin;
@@ -95,6 +96,12 @@ begin
   insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nombre_comercial, nif, direccion, codigo_postal, poblacion, provincia, email) values
     (v_e, v_acc, 1273, 'CLIENTE DE PRUEBA A20e 1273, S.L.', 'CLIENTE DE PRUEBA A20e 1273, S.L.', 'B00001273', 'CL INVENTADA 1273', '28001', 'MADRID', 'MADRID', null),
     (v_e, v_acc, 1274, 'CLIENTE DE PRUEBA A20e 1274 SL', 'CLIENTE DE PRUEBA A20e 1274 SL', 'B00001274', 'AV INVENTADA 1274, 2º', '28051', 'MADRID', 'MADRID', 'prueba-1274@example.invalid');
+  -- El 542: en Cegid, su nombre fiscal; en Sumied, su ficha atada al 542 con el mismo NIF y un nombre comercial antiguo.
+  insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif) values (v_e, v_acc, 542, 'CLIENTE DE PRUEBA A20e 542 SL', 'B00000542');
+  insert into public.party (id, account_id, name, tax_id) values ('69d555fa-a0b3-4858-86f8-9c485c15713d', v_acc, 'Nombre comercial antiguo A20e 542', 'B00000542');
+  insert into public.customer_fiscal (party_id, account_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city)
+  values ('69d555fa-a0b3-4858-86f8-9c485c15713d', v_acc, 'Nombre comercial antiguo A20e 542', 'Calle Inventada 542', '28000', 'Madrid');
+  insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente) values (v_e, '69d555fa-a0b3-4858-86f8-9c485c15713d', v_acc, 542);
   -- La ficha del 1273, atada al 1273 (lo de la A20d), con su customer_fiscal sin dirección.
   insert into public.party (id, account_id, name, tax_id, source, created_by_name) values (v_p1273, v_acc, 'Ficha de prueba A20e 1273', 'B00001273', 'crm', 'Bitrix24');
   insert into public.customer_fiscal (party_id, account_id, legal_name, entity_kind) values (v_p1273, v_acc, 'Ficha de prueba A20e 1273', 'company');
@@ -204,6 +211,19 @@ rollback to savepoint con_codigo;
 \else
 do $$ begin raise exception 'PRUEBA A20e · 3: con el 1274 en otra ficha, la 0500 no ha parado.'; end $$;
 \endif
+-- Con el NIF de la ficha del 542 distinto del de Cegid: PARA.
+savepoint nif_542;
+update public.party set tax_id = 'B00000543' where id = '69d555fa-a0b3-4858-86f8-9c485c15713d';
+\set ON_ERROR_STOP 0
+\i supabase/migrations/20261209T0500_a20e_fichas_1273_1274.sql
+\set g4 :ERROR
+\set ON_ERROR_STOP 1
+rollback to savepoint nif_542;
+\if :g4
+\echo 'PRUEBA A20e · 3: con el NIF del 542 distinto del de Cegid, la 0500 para. OK'
+\else
+do $$ begin raise exception 'PRUEBA A20e · 3: con el NIF del 542 distinto del de Cegid, la 0500 no ha parado.'; end $$;
+\endif
 do $$ begin
   if exists ((select * from pg_temp.foto() except select * from _foto) union all (select * from _foto except select * from pg_temp.foto())) then
     raise exception 'PRUEBA A20e · 3: la guarda ha dejado algo escrito.'; end if;
@@ -220,13 +240,22 @@ begin
   select * into f from public.customer_fiscal where party_id = v_p1273;
   if f.fiscal_street is distinct from 'CL INVENTADA 1273' or f.fiscal_postal_code is distinct from '28001' or f.fiscal_city is distinct from 'MADRID'
      or f.fiscal_province is distinct from 'MADRID' or f.ciudad_confirmada_por is distinct from v_q or f.ciudad_confirmada_at is null
-     or f.legal_name is distinct from 'Ficha de prueba A20e 1273' then
-    raise exception 'PRUEBA A20e · 4: la dirección del 1273 no es la de Cegid (%).', to_jsonb(f); end if;
-  if (select string_agg(campo || '=' || valor_nuevo, ' ' order by campo) from public.conta_cliente_dato_cambio
-       where party_id = v_p1273 and hecho_por_nombre = v_q and fuente = 'Cegid' and como = 'elegido' and valor_antes is null and company_id = v_e)
-     is distinct from 'calle=CL INVENTADA 1273 ciudad=MADRID cp=28001 provincia=MADRID'
+     or f.legal_name is distinct from 'CLIENTE DE PRUEBA A20e 1273, S.L.' then
+    raise exception 'PRUEBA A20e · 4: el nombre fiscal o la dirección del 1273 no son los de Cegid (%).', to_jsonb(f); end if;
+  if (select string_agg(campo || '=' || coalesce(valor_antes, '-') || '>' || valor_nuevo, ' ' order by campo) from public.conta_cliente_dato_cambio
+       where party_id = v_p1273 and hecho_por_nombre = v_q and fuente = 'Cegid' and como = 'elegido' and company_id = v_e)
+     is distinct from 'calle=->CL INVENTADA 1273 ciudad=->MADRID cp=->28001 nombre=Ficha de prueba A20e 1273>CLIENTE DE PRUEBA A20e 1273, S.L. provincia=->MADRID'
      or (select count(distinct lote) from public.conta_cliente_dato_cambio where hecho_por_nombre = v_q) <> 1 then
-    raise exception 'PRUEBA A20e · 4: los apuntes de la dirección del 1273 no son los 4 esperados.'; end if;
+    raise exception 'PRUEBA A20e · 4: los apuntes del 1273 no son los 5 esperados.'; end if;
+  -- El 542: el nombre fiscal de Cegid, con su apunte; el nombre de la ficha (party.name) y lo demás, igual.
+  if (select legal_name from public.customer_fiscal where party_id = '69d555fa-a0b3-4858-86f8-9c485c15713d') is distinct from 'CLIENTE DE PRUEBA A20e 542 SL'
+     or (select name from public.party where id = '69d555fa-a0b3-4858-86f8-9c485c15713d') is distinct from 'Nombre comercial antiguo A20e 542'
+     or (select string_agg(campo || '=' || valor_antes || '>' || valor_nuevo, ' ') from public.conta_cliente_dato_cambio
+          where party_id = '69d555fa-a0b3-4858-86f8-9c485c15713d' and hecho_por_nombre = v_q and fuente = 'Cegid' and como = 'elegido')
+        is distinct from 'nombre=Nombre comercial antiguo A20e 542>CLIENTE DE PRUEBA A20e 542 SL'
+     or exists (select 1 from (select to_jsonb(cf5) - 'legal_name' - 'updated_at' j from public.customer_fiscal cf5 where cf5.party_id = '69d555fa-a0b3-4858-86f8-9c485c15713d') x5a,
+                               (select v::jsonb - 'legal_name' j from _foto where t = 'cf' and k = '69d555fa-a0b3-4858-86f8-9c485c15713d') x5b where x5a.j <> x5b.j) then
+    raise exception 'PRUEBA A20e · 4: el 542 no queda con el nombre fiscal de Cegid y lo demás igual.'; end if;
   -- El 1274: su ficha, con lo de Cegid, cliente, atada «a mano».
   if not exists (select 1 from public.party where id = v_p1274 and account_id = v_acc and name = 'CLIENTE DE PRUEBA A20e 1274 SL' and tax_id = 'B00001274'
                    and source = 'manual' and created_by_name = v_q) then
@@ -249,14 +278,14 @@ begin
     raise exception 'PRUEBA A20e · 4: el cobro de 338,80 € no queda de su ficha por decisión de una persona (%).', to_jsonb(b); end if;
   -- Lo demás, igual: el cobro del 1273, las decisiones y sus líneas, los pendientes, lo mandado y la ficha de cobro del 1273.
   if exists ((select * from pg_temp.foto() a where a.t in ('dec', 'lin', 'pend', 'inc') or (a.t = 'cobro' and a.k like '11f66ee7%')
-                or (a.t in ('cc', 'atado') and a.v not like '%eef3d40b-c1c2-4573-b426-556ab0ddf536%') or (a.t = 'party' and a.k = 'e9619c04-e050-4406-be2c-8cb36a4cf7a5')
+                or (a.t in ('cc', 'atado') and a.v not like '%eef3d40b-c1c2-4573-b426-556ab0ddf536%') or (a.t = 'party' and a.k in ('e9619c04-e050-4406-be2c-8cb36a4cf7a5', '69d555fa-a0b3-4858-86f8-9c485c15713d'))
               except select * from _foto)
              union all
              (select * from _foto a where a.t in ('dec', 'lin', 'pend', 'inc') or (a.t = 'cobro' and a.k like '11f66ee7%')
-                or (a.t in ('cc', 'atado') and a.v not like '%eef3d40b-c1c2-4573-b426-556ab0ddf536%') or (a.t = 'party' and a.k = 'e9619c04-e050-4406-be2c-8cb36a4cf7a5')
+                or (a.t in ('cc', 'atado') and a.v not like '%eef3d40b-c1c2-4573-b426-556ab0ddf536%') or (a.t = 'party' and a.k in ('e9619c04-e050-4406-be2c-8cb36a4cf7a5', '69d555fa-a0b3-4858-86f8-9c485c15713d'))
               except select * from pg_temp.foto())) then
     raise exception 'PRUEBA A20e · 4: la 0500 ha tocado algo que no es suyo.'; end if;
-  raise notice 'PRUEBA A20e · 4: el 1273 con la dirección de Cegid (4 apuntes); el 1274 dado de alta, cliente y atado a mano; el cobro de 338,80 €, de su ficha; lo demás, igual. OK';
+  raise notice 'PRUEBA A20e · 4: el 1273 con el nombre fiscal y la dirección de Cegid (5 apuntes); el 542 con el nombre fiscal de Cegid (1 apunte, su nombre igual); el 1274 dado de alta, cliente y atado a mano; el cobro de 338,80 €, de su ficha; lo demás, igual. OK';
 end $$;
 
 -- 5 · Después, como a1: «Comprobar» da por buenas las dos facturas.

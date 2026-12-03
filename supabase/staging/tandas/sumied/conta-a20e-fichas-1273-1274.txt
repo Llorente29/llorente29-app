@@ -1,4 +1,5 @@
-# A20e · La dirección de la ficha del 1273 y la ficha del 1274, dada de alta y atada, con su cobro de 338,80 €. La 0500 (desde
+# A20e · La dirección de la ficha del 1273 y la ficha del 1274, dada de alta y atada, con su cobro de 338,80 €; y el nombre
+# fiscal de Cegid en la ficha del 1273 y la del 542. La 0500 (desde
 # la rama, en ROLLBACK; de verdad desde main al fusionar). Su prueba crea dentro de la transacción la cuenta y la empresa de QBO
 # con sus ids y lo de los dos clientes, inventado, como estaba producción con la A20d puesta: sin la empresa no hace nada; antes,
 # «Comprobar» no deja emitir (el 1273 sin dirección, el 1274 sin ficha); la guarda para (sin la A20d, con el NIF del 1274 ya en
