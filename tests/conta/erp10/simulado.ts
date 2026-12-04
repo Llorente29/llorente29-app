@@ -94,7 +94,10 @@ export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; cl
     }
     // X12 · El listado de subcuentas (en una sociedad, también los terceros) y los 400 de clientes y proveedores.
     if (u.pathname === '/api/subcuentas' && metodo === 'GET') {
-      const filas = e.fichas ?? (e.subcuentas ?? []).map((Codigo) => ({ Codigo, Descripcion: 'inventada' }))
+      const todas = e.fichas ?? (e.subcuentas ?? []).map((Codigo) => ({ Codigo, Descripcion: 'inventada' }))
+      // A20u · «$filter=Codigo eq 'X'», como el de los apuntes.
+      const fc = /Codigo eq '([^']*)'/.exec(u.searchParams.get('$filter') ?? '')
+      const filas = fc ? todas.filter((x) => String(x.Codigo) === fc[1]) : todas
       return r(200, filas.length ? pagina(filas, u) : { Datos: [], ResultadosTotales: 0 })
     }
     if (u.pathname === '/api/clientes' || u.pathname === '/api/proveedores') {
