@@ -15,7 +15,7 @@ do $$ begin
     raise exception 'PRUEBA A20k: esta base tiene cuentas de producción. No se toca nada.';
   end if;
 end $$;
-create temp table _antes on commit drop as select md5(pg_get_functiondef('public._conta_x36_cuadra(uuid,date)'::regprocedure)) h;
+create temp table _antes on commit drop as select md5((select prosrc from pg_proc where oid = 'public._conta_x36_cuadra(uuid,date)'::regprocedure)) h;
 \i supabase/migrations/20261209T1100_a20k_x36_cuadra_una_vez.sql
 do $$
 declare v_e constant uuid := 'aaaaaaaa-0000-4000-8000-0000000a2001';
@@ -33,7 +33,7 @@ begin
 end $$;
 \i supabase/vuelta-atras/20261209T1100_a20k_x36_cuadra_una_vez.down.sql
 do $$ begin
-  if (select h from _antes) <> md5(pg_get_functiondef('public._conta_x36_cuadra(uuid,date)'::regprocedure)) then
+  if (select h from _antes) <> md5((select prosrc from pg_proc where oid = 'public._conta_x36_cuadra(uuid,date)'::regprocedure)) then
     raise exception 'PRUEBA A20k · 4: después de la vuelta atrás, la función no es la de antes.'; end if;
   raise notice 'PRUEBA A20k · 4: la vuelta atrás la deja como estaba. OK';
 end $$;
