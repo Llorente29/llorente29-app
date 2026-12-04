@@ -1,0 +1,3 @@
+# A20m · la vuelta atrás de la 1300: los 3 clientes, sin atar, y sin la ficha del 1262.
+cuenta: scripts/conta/produccion/cuentas/a20m-clientes-1260-1262.sql
+supabase/vuelta-atras/20261209T1300_a20m_clientes_1260_1262.down.sql
