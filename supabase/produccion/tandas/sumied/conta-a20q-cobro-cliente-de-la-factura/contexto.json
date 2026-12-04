@@ -1,0 +1,21 @@
+{
+ "_que": "A20q · contexto de producción (1700), medido en SOLO LECTURA el 04/12 a las 08:05: _conta_x36_cobros_plan es la de la 20261130T2005 (misma huella del cuerpo). 3 cobros de noviembre de QBO en «No se sabe de qué cliente es» (48,40 · 60,00 · 1.089,00) que pagan las de Cegid 2026/1/2741, 2743 y 2745, de los clientes 1260, 1261 y 1262, cada uno con su ficha y su código (A20m). La 1700 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-04T07:05Z",
+ "tanda": {
+  "supabase/migrations/20261209T1700_a20q_cobro_cliente_de_la_factura.sql": "de4f689f5e38e1dba23e761be6dddf96"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_x36_cobros_plan(uuid,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
