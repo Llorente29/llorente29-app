@@ -211,3 +211,16 @@
 .cx-como-erp10-boton:disabled { cursor: default; opacity: .7; }
 /* X39 · La salida del libro de ingresos: la línea del modo, con aire. */
 .cxe-libro > .cxe-aviso-linea { padding: 6px 16px 0; }
+
+/* A21e · «Traer lo nuevo de ERP10» (paso 3): una franja con su botón; al pulsar, la lista de lo que se va a traer y dos botones. */
+.cxe-nuevo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--cx-linea); border-left: 4px solid var(--cx-azul); border-radius: var(--cx-radio-caja); background: var(--cx-blanco); }
+.cxe-nuevo-texto { flex: 1; min-width: 260px; margin: 0; font-size: .92rem; }
+.cxe-nuevo-bien { border-left-color: var(--cx-verde-oscuro); background: var(--cx-verde-suave); }
+.cxe-nuevo-mal { border-left-color: var(--cx-ambar); background: var(--cx-ambar-suave); }
+.cxe-nuevo-lista { display: block; }
+.cxe-nuevo-titulo { margin: 0 0 4px; font-size: .95rem; }
+.cxe-nuevo-nota { margin: 0 0 8px; font-size: .85rem; }
+.cxe-nuevo-rueda { max-height: 300px; overflow: auto; border: 1px solid var(--cx-linea); border-radius: var(--cx-radio-caja); margin-bottom: 10px; }
+.cxe-nuevo-mirar { margin: 6px 0 0; padding-left: 18px; font-size: .88rem; }
+.cxe-nuevo-lista .cxe-confirmar-botones { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 10px; }
+.cxe-nuevo-estado { flex: 1; color: var(--cx-apoyo); font-size: .9rem; }

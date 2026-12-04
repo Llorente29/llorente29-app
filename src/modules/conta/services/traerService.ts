@@ -91,6 +91,8 @@ export async function leerUltima(accountId: string, companyId: string): Promise<
   const { data, error } = await tabla('import_run')
     .select('id, status, created_by_name, started_at, counts, detail')
     .eq('account_id', accountId).eq('company_id', companyId).eq('kind', 'carga').in('status', ['dada_por_buena', 'deshecha'])
+    // A21e · Lo traído con «Traer lo nuevo de ERP10» (Salida a ERP10, paso 3) no es una carga de «Traer de ERP10».
+    .is('detail->>lo_nuevo', null)
     .order('started_at', { ascending: false }).limit(1)
   if (error) throw new Error(mensaje('No se ha podido leer lo último traído', error))
   const r = (data ?? [])[0] as Record<string, unknown> | undefined
