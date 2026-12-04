@@ -1,0 +1,4 @@
+# A21b · QBO en ERP10 como en 2026: facturas a la serie 1, Contasimple a la 70500001, cobros a la serie 3. Cambia filas: con autorizo.
+# Rama conta/a21b-como-en-erp10. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a21b-como-en-erp10.sql
+supabase/migrations/20261209T2100_a21b_como_en_erp10.sql

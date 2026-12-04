@@ -437,7 +437,8 @@ export function asientoErp10(x: AsientoParaApi): { apunte: Record<string, unknow
   ])
   return {
     apunte: {
-      Ejercicio: x.fecha.slice(0, 4), Serie: SERIE_ASIENTOS, Fecha: aaaammdd(x.fecha), Descripcion: concepto,
+      // A21b · En la serie de ERP10 que diga la salida (QBO: la 3, Tesorería, como siempre); si no dice, la 1.
+      Ejercicio: x.fecha.slice(0, 4), Serie: (x.serieErp10 ?? '').trim() || SERIE_ASIENTOS, Fecha: aaaammdd(x.fecha), Descripcion: concepto,
       Detalles: lineas.map((l, i) => ({ Linea: i + 1, ...l })),
     },
   }

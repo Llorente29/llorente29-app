@@ -133,6 +133,7 @@ export function aAsientos(r: Record<string, unknown>): AsientosPorSalir {
   return {
     asientos: ((r.asientos ?? []) as Record<string, unknown>[]).map((a) => ({
       entryId: String(a.entryId), serie: n(a.serie), numero: a.numero == null ? null : Number(a.numero), fecha: String(a.fecha), concepto: String(a.concepto ?? ''), origen: String(a.origen ?? ''),
+      serieErp10: s(a.serieErp10),
       lineas: ((a.lineas ?? []) as Record<string, unknown>[]).map((l) => ({
         cuenta: String(l.cuenta), plantilla: String(l.plantilla), nombre: String(l.nombre ?? ''), concepto: s(l.concepto), debe: n(l.debe), haber: n(l.haber),
       })),

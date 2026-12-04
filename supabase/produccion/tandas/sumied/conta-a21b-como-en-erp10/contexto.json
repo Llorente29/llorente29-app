@@ -1,0 +1,32 @@
+{
+ "_que": "A21b · contexto de producción (2100), medido en SOLO LECTURA el 04/12 a las 14:00: noviembre de QBO, 216 de 217 facturas en ERP10 (las 10 de Contasimple en la serie 3 de ERP10 con la 70500000, borradas allí por Julio a las 13:45) y el cobro 4/283 en la 1/3135 (borrado). En lo traído de ERP10 de 2026: ventas en la serie 1, Contasimple en la 70500001 (123 de 123), cobros en la serie 3. Las cinco funciones son las medidas (cada texto que se cambia, una vez). La 2100 no está en el historial.",
+ "medido": "2026-12-04T13:00Z",
+ "tanda": {
+  "supabase/migrations/20261209T2100_a21b_como_en_erp10.sql": "5725863fe0de40b3fbdc390acf4562d6"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_envio",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_erp10_salida_partida",
+   "public.conta_gestoria_ajustes",
+   "public.customer_invoice_line",
+   "public.journal_line"
+  ],
+  "funciones": [
+   "public.conta_erp10_asientos_por_salir(uuid,date)",
+   "public.conta_erp10_emitidas_por_salir(uuid,date)",
+   "public.conta_qbo_emitir(uuid,text,text,jsonb,jsonb,boolean,text)",
+   "public.customer_invoice_line_inalterable()",
+   "public.journal_line_inalterable()"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
