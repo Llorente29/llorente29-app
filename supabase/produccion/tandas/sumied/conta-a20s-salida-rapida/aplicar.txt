@@ -1,0 +1,4 @@
+# A20s · «Salida a ERP10» se puede leer: conta_erp10_por_salir calcula «malas» una vez. Solo una función, con respaldo.
+# Rama conta/a20s-salida-rapida. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a20s-salida-rapida.sql
+supabase/migrations/20261209T1900_a20s_salida_rapida.sql

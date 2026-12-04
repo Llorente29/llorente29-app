@@ -1,0 +1,21 @@
+{
+ "_que": "A20s · contexto de producción (1900), medido en SOLO LECTURA el 04/12 a las 08:26: «Salida a ERP10» de noviembre de QBO, «Está tardando más de lo normal». conta_erp10_por_salir 3,1 s por llamada; con «malas as materialized» (copia temporal en pg_temp) 0,2 s y la misma salida (md5 50b68f95cca7acd8ac1591f553d0d160). La 1900 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-04T07:26Z",
+ "tanda": {
+  "supabase/migrations/20261209T1900_a20s_salida_rapida.sql": "5b4ba6ae5f67b97bcb61ca0d5ded155f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_erp10_por_salir(uuid,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
