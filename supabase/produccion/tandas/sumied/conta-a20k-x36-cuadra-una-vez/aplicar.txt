@@ -1,0 +1,5 @@
+# A20k · «Salida a ERP10» de QBO no se podía leer: el cuadre del X36 se calculaba una vez por factura (217) en vez de una
+# vez por lectura. _conta_x36_cuadra lo guarda en la transacción. Misma respuesta. Solo una función, con respaldo.
+# Rama conta/a20k-x36-cuadra-una-vez. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a20k-x36-cuadra-una-vez.sql
+supabase/migrations/20261209T1100_a20k_x36_cuadra_una_vez.sql
