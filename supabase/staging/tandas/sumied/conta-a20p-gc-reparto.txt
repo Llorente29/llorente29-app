@@ -1,0 +1,3 @@
+# A20p · la prueba en ROLLBACK de la 1600.
+supabase/migrations/20261209T1600_a20p_gc_reparto.sql
+supabase/staging/sql/20261209_a20p_gc_reparto_prueba.sql
