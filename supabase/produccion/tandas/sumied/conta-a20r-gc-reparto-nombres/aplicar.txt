@@ -1,0 +1,4 @@
+# A20r · El plan de GoCardless lee la factura del reparto con sus alias (la A20p fallaba al encontrarla). Solo una función, con respaldo.
+# Rama conta/a20r-gc-reparto-nombres. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a20r-gc-reparto-nombres.sql
+supabase/migrations/20261209T1800_a20r_gc_reparto_nombres.sql
