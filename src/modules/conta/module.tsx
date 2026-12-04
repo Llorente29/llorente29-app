@@ -70,6 +70,8 @@ import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
 import LiquidacionPlataformaPage from '@/modules/conta/ventas/LiquidacionPlataformaPage'
 import LiquidacionFichaPage from '@/modules/conta/ventas/LiquidacionFichaPage'
 import BancosPage from '@/modules/conta/bancos/BancosPage'
+// A22 · «Banco sin justificante».
+import BancoSinJustificantePage from '@/modules/conta/bancos/sinJustificante/BancoSinJustificante'
 import ImpuestosPage from '@/modules/conta/impuestos/ImpuestosPage'
 import IvaPeriodoPage from '@/modules/conta/impuestos/IvaPeriodoPage'
 import TrimestrePage from '@/modules/conta/impuestos/TrimestrePage'
@@ -159,6 +161,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.bancos, element: enMarco(<BancosSegun hoy={<BancosPage />} />, '¿Qué es la transferencia de 1.278,17?', true) },
     // X29 · Conciliar (Gestión de extractos bancarios): dentro del núcleo, la pantalla nueva; fuera, la de hoy.
     { path: CONTA.rutas.conciliar, element: enMarco(<ConciliarSegun hoy={<BancosPage />} />, '¿Qué es la transferencia de 1.278,17?', true) },
+    // A22 · «Banco sin justificante»: cada movimiento con su factura o su documento, y la tarea de Bitrix24.
+    { path: CONTA.rutas.sinJustificante, element: enMarco(<BancoSinJustificantePage />, '¿Qué pagos no tienen factura?', true) },
     { path: CONTA.rutas.bancosPestana, element: enMarco(<BancosPage />, '¿Qué es la transferencia de 1.278,17?', true) },
     // I01b · Impuestos (tableros 8, 9 y 10): el calendario, sus pestañas y el IVA de un periodo.
     // LS1 · Laboral (28/10): las pantallas de Folvy › Personal, dentro de Sumied.
