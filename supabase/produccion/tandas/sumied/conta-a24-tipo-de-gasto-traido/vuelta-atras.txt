@@ -1,0 +1,4 @@
+# A24 · la vuelta atrás de la 0210 y la 0200 (en este orden).
+cuenta: scripts/conta/produccion/cuentas/a24-tipo-de-gasto-traido.sql
+supabase/vuelta-atras/20261210T0210_a24_tipo_de_gasto_traido_datos.down.sql
+supabase/vuelta-atras/20261210T0200_a24_tipo_de_gasto_traido.down.sql

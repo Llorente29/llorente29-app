@@ -1,0 +1,6 @@
+# A24 · El tipo de gasto y la subcuenta de gasto de cada proveedor, sacados de sus facturas traídas (genérico: al dar por buena
+# una carga, cualquier empresa) y, con la 0210, los de QBO (143 proveedores). La 0210 cambia filas: con autorizo.
+# Rama conta/a24-tipo-de-gasto-traido. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a24-tipo-de-gasto-traido.sql
+supabase/migrations/20261210T0200_a24_tipo_de_gasto_traido.sql
+supabase/migrations/20261210T0210_a24_tipo_de_gasto_traido_datos.sql
