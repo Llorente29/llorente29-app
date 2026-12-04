@@ -333,7 +333,8 @@ export function SalidaErp10() {
     }
   }
   async function igualar() {
-    if (!mes || !subido || !fecha || !comparacion?.igualable || haciendo) return
+    // A20x · También la de prueba igual factura a factura (A20w): el botón se encendía y esto lo paraba.
+    if (!mes || !subido || !fecha || !comparacion || (!comparacion.igualable && !pruebaIgual) || haciendo) return
     setFallo(null); setDicho(null); setHaciendo('Apuntando…')
     try {
       setDicho(await ponerIgualado(L.companyId, { mes, fichero: subido.nombre, fecha, cuentas: comparacion.cuentas.length, conDiferencia: comparacion.noIgual.length, quien: L.quien }))
