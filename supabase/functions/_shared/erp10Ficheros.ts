@@ -668,6 +668,8 @@ export function columnasAsientos(xml = XML_ASIENTOS): Record<string, number> {
 export type LineaAsiento = { cuenta: string; nombre: string; concepto: string | null; debe: number; haber: number }
 export type AsientoParaErp10 = {
   entryId: string
+  /** A21b · La serie de ERP10 donde va (Ajustes de la salida; QBO: la 3, Tesorería). Sin ella, la de siempre. */
+  serieErp10?: string | null
   serie: number
   numero: number | null
   /** AAAA-MM-DD. */
@@ -677,7 +679,7 @@ export type AsientoParaErp10 = {
 }
 
 /** Lo que se ha leído de un asiento, en céntimos, con sus apuntes vivos. */
-export type AsientoLeido = { entryId: string; fecha: string; serie: number; numero: number | null; apuntes: { cuenta: string; nombre: string; concepto: string; debe: number; haber: number }[] }
+export type AsientoLeido = { entryId: string; fecha: string; serie: number; numero: number | null; serieErp10?: string | null; apuntes: { cuenta: string; nombre: string; concepto: string; debe: number; haber: number }[] }
 
 /** Lee un asiento. Lo que no puede ir en el fichero de ERP10 devuelve su porqué. */
 export function leerAsiento(a: AsientoParaErp10): AsientoLeido | NoSale {
@@ -690,7 +692,7 @@ export function leerAsiento(a: AsientoParaErp10): AsientoLeido | NoSale {
   if (apuntes.some((l) => l.debe < 0 || l.haber < 0)) return no('Lleva un importe en negativo, y ERP10 los quiere en positivo. Métela a mano en ERP10.')
   const d = apuntes.reduce((t, l) => t + l.debe, 0), h = apuntes.reduce((t, l) => t + l.haber, 0)
   if (d !== h) return no(`No cuadra: ${e(d)} al debe y ${e(h)} al haber.`)
-  return { entryId: a.entryId, fecha: a.fecha, serie: a.serie, numero: a.numero, apuntes }
+  return { entryId: a.entryId, fecha: a.fecha, serie: a.serie, numero: a.numero, serieErp10: a.serieErp10 ?? null, apuntes }
 }
 
 /**
@@ -730,11 +732,13 @@ export type AsientoParaApi = {
   numero: string
   /** AAAA-MM-DD */
   fecha: string
+  /** A21b · La serie de ERP10 (sin ella, la de siempre). */
+  serieErp10?: string | null
   apuntes: { cuenta: string; nombre: string; concepto: string; debe: number; haber: number }[]
 }
 export function asientoParaApi(x: AsientoLeido, erp: ReadonlyMap<string, string>): AsientoParaApi {
   return {
-    entryId: x.entryId, numero: `${x.serie}/${x.numero ?? ''}`, fecha: x.fecha,
+    entryId: x.entryId, numero: `${x.serie}/${x.numero ?? ''}`, fecha: x.fecha, serieErp10: x.serieErp10 ?? null,
     apuntes: x.apuntes.map((l) => ({ ...l, cuenta: erp.get(l.cuenta) ?? l.cuenta })),
   }
 }

@@ -1,0 +1,3 @@
+# A21b · la vuelta atrás de la 2100.
+cuenta: scripts/conta/produccion/cuentas/a21b-como-en-erp10.sql
+supabase/vuelta-atras/20261209T2100_a21b_como_en_erp10.down.sql
