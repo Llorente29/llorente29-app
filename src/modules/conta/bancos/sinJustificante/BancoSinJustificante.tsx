@@ -23,7 +23,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeerConservando } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import {
-  apuntarNoLleva, deshacerNoLleva, leerJustificantes, ponerRegla, ponerTarea, type DatosPantalla,
+  apuntarNoLleva, deshacerNoLleva, leerJustificantes, ponerCorreoFacturas, ponerRegla, ponerTarea, type DatosPantalla,
 } from '@/modules/conta/services/justificantesService'
 import {
   MOTIVOS, NOMBRE_ESTADO, REGLAS_DE_SERIE, clasificar, esPendiente, euros, fijosPrevistos, ordenar, resumir, diasHabiles,
@@ -114,7 +114,7 @@ export function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantall
                 <td className="a22-num a22-nowrap">{f.iva ? euros(f.iva) : '—'}</td>
                 <td className="a22-num">{f.dias}</td>
                 <td>
-                  <span className="a22-chip" data-tono={TONO[f.estado]}>{NOMBRE_ESTADO[f.estado]}</span>
+                  <span className="a22-chip" data-tono={TONO[f.estado]}>{f.motivo === 'Cargo devuelto' ? 'Cargo devuelto' : NOMBRE_ESTADO[f.estado]}</span>
                   {/* La frase de siempre («No hay factura…») no se repite en cada fila: el chip ya lo dice. */}
                   {!(f.estado === 'sin_justificante' && f.porque.startsWith('No hay factura')) && (
                     <span className="a22-porque">{f.motivo && f.estado === 'no_lleva' ? `${f.motivo}. ` : ''}{f.porque}{f.factura ? ` ${f.factura.nombre} · ${fecha(f.factura.fecha)}` : ''}</span>
@@ -136,6 +136,7 @@ export function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantall
 
       <Fijos fijos={fijos} hoy={hoy} />
       <Documentos documentos={documentos} hoy={hoy} />
+      <Correo datos={datos} quien={quien} hecho={hecho} fallo={fallo} />
       <Reglas datos={datos} quien={quien} hecho={hecho} fallo={fallo} />
       <Tarea datos={datos} filas={filas} resumen={resumen} hoy={hoy} quien={quien} hecho={hecho} fallo={fallo} />
 
@@ -265,6 +266,20 @@ function Documentos({ documentos, hoy }: { documentos: NonNullable<DatosPantalla
         </table>
       )}
       <p className="a22-gris">El Drive de la empresa aún no está conectado: lo que esté solo allí no sale aquí.</p>
+    </section>
+  )
+}
+
+function Correo({ datos, quien, hecho, fallo }: { datos: DatosPantalla; quien: string | null; hecho: (t: string) => void; fallo: (e: unknown) => void }) {
+  const [correo, setCorreo] = useState(datos.tarea?.correo_facturas ?? '')
+  return (
+    <section className="a22-bloque" aria-label="Adónde llegan las facturas" data-prueba="a22-correo">
+      <h2>Adónde llegan las facturas</h2>
+      <p className="a22-gris">Al pedir una factura, el correo pide al proveedor que la envíe a esta dirección.</p>
+      <div className="a22-fila-campos">
+        <label className="a22-campo">Dirección de facturas<input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} maxLength={120} placeholder="facturas@tuempresa.es" /></label>
+        <button type="button" className="a22-boton" onClick={() => { ponerCorreoFacturas(datos.empresa.id, correo.trim() || null, quien).then(hecho, fallo) }}>Guardar la dirección</button>
+      </div>
     </section>
   )
 }

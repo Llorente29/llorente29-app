@@ -146,6 +146,8 @@ export interface ReglaDeSerie {
   motivo: string
   /** Solo cuando tiene su devolución del mismo importe (la preautorización de Uber). */
   emparejar?: boolean
+  /** El cargo y su devolución: el mismo importe exacto, al revés, en 7 días, del mismo concepto o del mismo tercero. */
+  devuelto?: boolean
 }
 
 /** Las de serie, para cualquier empresa (encargo A22, punto 4). La empresa las amplía o apaga en su tabla. */
@@ -159,6 +161,9 @@ export const REGLAS_DE_SERIE: readonly ReglaDeSerie[] = [
   { texto: 'GOCARDLESS', busca: /GOCARDLESS/, signo: 1, motivo: 'Cobro de clientes por GoCardless' },
   { texto: 'COMERCIA GLOBAL PAYMENTS', busca: /COMERCIA GLOBAL PAYMENTS/, signo: 1, motivo: 'Cobros con tarjeta (TPV)' },
   { texto: 'UBER PENDING', busca: /\bUBER\b.*\bPENDING\b/, motivo: 'Preautorización de Uber (con su devolución)', emparejar: true },
+  // Julio, 04/12: un pago y un ingreso del mismo importe exacto, del mismo concepto o tercero, a 7 días o menos (la DEH, Decathlon).
+  // Si después aparece su factura, manda la factura (los pasos 1 a 3 van antes).
+  { texto: 'CARGO DEVUELTO', busca: /[\s\S]/, motivo: 'Cargo devuelto', devuelto: true },
 ]
 
 /** Los motivos que se eligen al decir «No lleva factura» a mano (y «Otro motivo»). */
@@ -167,7 +172,7 @@ export const MOTIVOS = [
   'Comisión o bonificación del banco', 'Devolución a un cliente', 'Cobro de clientes ya casado', 'Preautorización de Uber (con su devolución)',
 ] as const
 
-interface ReglaViva { texto: string; motivo: string; busca: (c: string) => boolean; signo?: -1 | 1; emparejar?: boolean; deLaEmpresa: boolean }
+interface ReglaViva { texto: string; motivo: string; busca: (c: string) => boolean; signo?: -1 | 1; emparejar?: boolean; devuelto?: boolean; deLaEmpresa: boolean }
 
 /** Las reglas que valen para la empresa: las suyas (activas) y las de serie que no ha apagado. */
 export function reglasVivas(deLaEmpresa: readonly ReglaEmpresa[] = []): ReglaViva[] {
@@ -177,7 +182,7 @@ export function reglasVivas(deLaEmpresa: readonly ReglaEmpresa[] = []): ReglaViv
     return { texto: t, motivo: r.motivo, busca: (c) => normal(c).includes(t), deLaEmpresa: true }
   })
   const serie = REGLAS_DE_SERIE.filter((r) => !apagadas.has(r.texto)).map((r): ReglaViva => ({
-    texto: r.texto, motivo: r.motivo, busca: (c) => r.busca.test(normal(c)), signo: r.signo, emparejar: r.emparejar, deLaEmpresa: false,
+    texto: r.texto, motivo: r.motivo, busca: (c) => r.busca.test(normal(c)), signo: r.signo, emparejar: r.emparejar, devuelto: r.devuelto, deLaEmpresa: false,
   }))
   return [...suyas, ...serie]
 }
@@ -242,6 +247,7 @@ const DIAS_ANTES_FACTURA = 60
 const DIAS_DESPUES_FACTURA = 7
 const DIAS_PAREJA = 15
 const DIAS_TRASPASO = 2
+const DIAS_DEVUELTO = 7
 
 function buscarFactura(m: MovimientoBanco, lista: readonly FacturaCandidata[], usadas: Set<string>): FacturaCandidata | null {
   const imp = Math.abs(cent(m.importe))
@@ -267,17 +273,27 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
   const usadasFactura = new Set<string>()
   const apuntes = d.apuntes ?? []
 
-  // Las parejas: el traspaso entre dos bancos de la empresa y la preautorización con su devolución.
+  // Pasos 1 a 3, en el orden de la base (lo casado, lo contabilizado y las facturas, cada uno se usa una vez).
+  const primeros = new Map(movs.map((m) => [m.id, antes(m)]))
+
+  // Las parejas, solo entre lo que aún no tiene justificante: el traspaso entre dos bancos de la empresa, la preautorización
+  // con su devolución y el cargo devuelto (si una de las dos ya tiene factura, no hay pareja).
   const pareja = new Map<string, string>()
-  const ordenados = [...movs].sort((a, b) => a.fecha.localeCompare(b.fecha))
-  for (const a of ordenados) {
-    if (pareja.has(a.id)) continue
-    for (const b of ordenados) {
-      if (b.id === a.id || pareja.has(b.id) || cent(a.importe) !== -cent(b.importe) || cent(a.importe) === 0) continue
-      const dias = Math.abs(diasEntre(a.fecha, b.fecha))
-      if (a.banco && b.banco && a.banco !== b.banco && dias <= DIAS_TRASPASO) { pareja.set(a.id, `traspaso:${b.id}`); pareja.set(b.id, `traspaso:${a.id}`); break }
-      const r = reglas.find((x) => x.emparejar && x.busca(a.concepto) && x.busca(b.concepto))
-      if (r && dias <= DIAS_PAREJA) { pareja.set(a.id, `regla:${b.id}`); pareja.set(b.id, `regla:${a.id}`); break }
+  const libres = movs.filter((m) => !primeros.get(m.id)).sort((a, b) => a.fecha.localeCompare(b.fecha))
+  const juntar = (a: MovimientoBanco, b: MovimientoBanco, tipo: string) => { pareja.set(a.id, `${tipo}:${b.id}`); pareja.set(b.id, `${tipo}:${a.id}`) }
+  const devuelto = reglas.some((x) => x.devuelto)
+  for (const tipo of ['traspaso', 'regla', 'devuelto'] as const) {
+    for (const a of libres) {
+      if (pareja.has(a.id)) continue
+      const otras = libres.filter((b) => b.id !== a.id && !pareja.has(b.id) && cent(a.importe) !== 0 && cent(a.importe) === -cent(b.importe))
+        .sort((x, y) => Math.abs(diasEntre(a.fecha, x.fecha)) - Math.abs(diasEntre(a.fecha, y.fecha)))
+      for (const b of otras) {
+        const dias = Math.abs(diasEntre(a.fecha, b.fecha))
+        if (tipo === 'traspaso' && a.banco && b.banco && a.banco !== b.banco && dias <= DIAS_TRASPASO) { juntar(a, b, tipo); break }
+        if (tipo === 'regla' && dias <= DIAS_PAREJA && reglas.some((x) => x.emparejar && x.busca(a.concepto) && x.busca(b.concepto))) { juntar(a, b, tipo); break }
+        if (tipo === 'devuelto' && devuelto && dias <= DIAS_DEVUELTO && (a.banco ?? '') === (b.banco ?? '')
+          && ((claveDe(a.concepto) !== '' && claveDe(a.concepto) === claveDe(b.concepto)) || mismoTercero(a.concepto, b.concepto))) { juntar(a, b, tipo); break }
+      }
     }
   }
 
@@ -288,7 +304,7 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
       dias: Math.max(0, diasEntre(m.fecha, hoy)), clave: claveDe(m.concepto), iva: null as number | null, tipoIva: null as number | null,
       proveedor: null as string | null, correo: null as string | null,
     }
-    const v = veredicto(m)
+    const v = primeros.get(m.id) ?? despues(m)
     const fila: FilaJustificante = { ...base, ...v }
     if (esPendiente(fila.estado) && fila.importe < 0) {
       const p = proveedorDe(m.concepto, proveedores)
@@ -302,7 +318,8 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
   }
   return filas
 
-  function veredicto(m: MovimientoBanco): Omit<FilaJustificante, 'id' | 'fecha' | 'concepto' | 'importe' | 'banco' | 'dias' | 'clave' | 'iva' | 'tipoIva' | 'proveedor' | 'correo'> {
+  /** Pasos 1 a 3 (y lo dicho a mano): su veredicto, o null si hay que mirar las reglas. */
+  function antes(m: MovimientoBanco): Veredicto2 | null {
     const dicho = decisiones.get(m.id)
     if (dicho) return { estado: 'no_lleva', porque: `Lo dijo ${dicho.quien}.`, motivo: dicho.motivo, aMano: { quien: dicho.quien, el: dicho.el } }
     if (m.estado === 'ignorado') return { estado: 'no_lleva', porque: 'Ignorado en Bancos.', motivo: m.ignorado || 'Ignorado en Bancos' }
@@ -339,6 +356,11 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
         ? { estado: 'falta_casar', porque: 'Tiene su factura: falta casarla en Bancos.', factura }
         : { estado: 'documento', porque: 'Ha llegado la factura, pero falta contabilizarla.', factura }
     }
+    return null
+  }
+
+  /** Pasos 4 y 5: las reglas de «no lleva factura» y, si ninguna vale, sin justificante. */
+  function despues(m: MovimientoBanco): Veredicto2 {
     // 4 · Las reglas de «no lleva factura».
     const p = pareja.get(m.id)
     if (p?.startsWith('traspaso:')) return { estado: 'no_lleva', porque: 'Va con otro movimiento igual en otro banco de la empresa.', motivo: 'Traspaso entre cuentas propias' }
@@ -347,12 +369,18 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
       if (r.signo && r.signo !== signo) continue
       if (!r.busca(m.concepto)) continue
       if (r.emparejar && !p?.startsWith('regla:')) continue
+      if (r.devuelto) {
+        if (!p?.startsWith('devuelto:')) continue
+        return { estado: 'no_lleva', porque: m.importe < 0 ? 'Lo devolvieron: hay un ingreso igual a 7 días o menos.' : 'Es la devolución de un cargo igual.', motivo: r.motivo }
+      }
       return { estado: 'no_lleva', porque: r.deLaEmpresa ? `Regla de la empresa: «${r.texto}».` : `Regla de serie: «${r.texto}».`, motivo: r.motivo }
     }
     // 5 · Sin justificante.
     return { estado: 'sin_justificante', porque: m.importe < 0 ? 'No hay factura ni documento de este pago.' : 'No hay factura de este cobro.' }
   }
 }
+
+type Veredicto2 = Omit<FilaJustificante, 'id' | 'fecha' | 'concepto' | 'importe' | 'banco' | 'dias' | 'clave' | 'iva' | 'tipoIva' | 'proveedor' | 'correo'>
 
 // ── El resumen y la línea de arriba ────────────────────────────────────────────────────────────────────────────────────
 
@@ -475,7 +503,7 @@ export function fijosPrevistos(d: DatosJustificantes, filas: readonly FilaJustif
     if (!(Number(c.i) < 0)) continue
     const k = claveDe(c.c)
     if (!k) continue
-    if (reglas.some((r) => (!r.signo || r.signo === -1) && r.busca(c.c))) continue
+    if (reglas.some((r) => !r.devuelto && (!r.signo || r.signo === -1) && r.busca(c.c))) continue
     grupos.set(k, [...(grupos.get(k) ?? []), c])
   }
   const recientes = d.recientes ?? []

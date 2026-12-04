@@ -18,12 +18,12 @@ describe('1 · El parte del día', () => {
 
   it('el primer día: crea la tarea, un punto por cada pendiente y el comentario', () => {
     const p = parteDelDia({ dia: HOY, filas, resumen, anterior: null, tarea })
-    // Los 77 pagos y 2 abonos sin pareja (la devolución de la DEH y la de Decathlon).
-    expect(p.pendientes).toHaveLength(79)
-    expect(p.nuevos).toHaveLength(79)
-    expect(p.comentario).toBe('Hoy: 79 nuevos, 0 resueltos, quedan 79 · 20.678,83 €')
+    // Los 75 pagos sin justificante (la DEH y Decathlon, con su devolución, ya no).
+    expect(p.pendientes).toHaveLength(75)
+    expect(p.nuevos).toHaveLength(75)
+    expect(p.comentario).toBe('Hoy: 75 nuevos, 0 resueltos, quedan 75 · 19.139,65 €')
     expect(p.llamadas[0]).toMatchObject({ metodo: 'tasks.task.add', cuerpo: { fields: { TITLE: TITULO_TAREA, RESPONSIBLE_ID: '#RESPONSABLE' } } })
-    expect(p.llamadas.filter((l) => l.metodo === 'task.checklistitem.add')).toHaveLength(79)
+    expect(p.llamadas.filter((l) => l.metodo === 'task.checklistitem.add')).toHaveLength(75)
     expect(p.llamadas.at(-1)).toMatchObject({ metodo: 'task.commentitem.add', cuerpo: { TASKID: '#TAREA', FIELDS: { POST_MESSAGE: p.comentario } } })
   })
   it('al día siguiente: solo los nuevos, y los resueltos se marcan solos', () => {
@@ -38,7 +38,7 @@ describe('1 · El parte del día', () => {
     expect(p.resueltos.map((x) => x.id)).toEqual([resuelto])
     expect(p.llamadas.map((l) => l.metodo)).toEqual(['task.checklistitem.add', 'task.checklistitem.complete', 'task.commentitem.add'])
     expect(p.llamadas[1].cuerpo).toEqual({ TASKID: '55', ITEMID: '1000' })
-    expect(p.comentario).toMatch(/^Hoy: 1 nuevo, 1 resuelto, quedan 79 · /)
+    expect(p.comentario).toMatch(/^Hoy: 1 nuevo, 1 resuelto, quedan 75 · /)
   })
   it('«Todo al día» cuando no queda nada', () => {
     expect(comentarioDelDia({ nuevos: 0, resueltos: 3, quedan: 0, importe: 0, alDia: true })).toBe('Todo al día')

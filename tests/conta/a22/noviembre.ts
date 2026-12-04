@@ -4,7 +4,8 @@
 // personas y los códigos cambiados por inventados (regla T11). Además, los abonos que hacen pareja con un pago (las
 // devoluciones de las preautorizaciones de Uber, la de la DEH y la de Decathlon), el historial de IVA de sus proveedores
 // y las facturas que podían casar por importe. Lo medido en producción (solo lectura) el 04/12: 92 pagos →
-// 13 «no lleva factura», 2 «falta casar» y 77 «sin justificante». Se lee con clasificar() como en la pantalla.
+// 15 «no lleva factura» (con el cargo devuelto), 2 «falta casar» y 75 «sin justificante»; con las dos reglas de anticipos de
+// QBO, 17, 2 y 73. Se lee con clasificar() como en la pantalla.
 
 import type { FacturaCandidata, MovimientoBanco, Proveedor } from '../../../supabase/functions/_shared/justificantes/clasificar.ts'
 

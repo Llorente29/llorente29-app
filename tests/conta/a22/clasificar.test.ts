@@ -19,14 +19,14 @@ describe('1 · Los pagos de noviembre (lo medido en producción el 04/12)', () =
   const pagos = filas.filter((f) => f.importe < 0)
   const cuenta = (e: string) => pagos.filter((f) => f.estado === e).length
 
-  it('92 pagos: 13 no llevan factura, 2 tienen factura sin casar y 77 sin justificante', () => {
+  it('92 pagos: 15 no llevan factura, 2 tienen factura sin casar y 75 sin justificante', () => {
     expect(pagos).toHaveLength(92)
     expect({ no_lleva: cuenta('no_lleva'), falta_casar: cuenta('falta_casar'), sin_justificante: cuenta('sin_justificante') })
-      .toEqual({ no_lleva: 13, falta_casar: 2, sin_justificante: 77 })
+      .toEqual({ no_lleva: 15, falta_casar: 2, sin_justificante: 75 })
   })
   it('la línea de arriba, con el importe y el IVA en riesgo de lo que falta', () => {
     const r = resumir(pagos, [], HOY)
-    expect(r.linea).toBe('Faltan 77 justificantes · 19.909,24 € · 2.388,51 € de IVA en riesgo')
+    expect(r.linea).toBe('Faltan 75 justificantes · 19.139,65 € · 2.382,44 € de IVA en riesgo')
     expect(r.alDia).toBe(false)
     expect(r.plazo).toEqual({ trimestre: '4T 2026', hasta: '2027-02-01' })
   })
@@ -52,8 +52,15 @@ describe('1 · Los pagos de noviembre (lo medido en producción el 04/12)', () =
     expect(porConcepto(pagos, 'TALL.DE INNOV.DES', -76.28)[0].estado).toBe('sin_justificante')
     expect(porConcepto(pagos, 'CAIXARENTING')[0].estado).toBe('sin_justificante')
   })
-  it('el cargo de la DEH devuelto el mismo día no es una regla de serie: sigue pidiendo justificante', () => {
-    expect(porConcepto(pagos, 'DEH NOTIFICACION.', -734.6)[0].estado).toBe('sin_justificante')
+  it('cargo devuelto (Julio, 04/12): la DEH devuelta el mismo día y Decathlon a los 3 días no llevan factura, ni su devolución', () => {
+    expect(porConcepto(filas, 'DEH NOTIFICACION.').map((f) => [f.importe, f.motivo])).toEqual([[-734.6, 'Cargo devuelto'], [734.6, 'Cargo devuelto']])
+    expect(porConcepto(filas, 'DECATHLON').map((f) => [f.importe, f.estado])).toEqual([[-38.98, 'sin_justificante'], [-34.99, 'no_lleva'], [34.99, 'no_lleva']])
+  })
+  it('con las reglas de QBO (los anticipos no llevan factura): 17, 2 y 73', () => {
+    const reglas = ['ANTICIPO DE CLIEN', 'ANTICIPO DE PROVE'].map((contiene, i) => ({ id: String(i), contiene, motivo: 'Anticipo (no lleva factura)', activa: true }))
+    const p = clasificar({ movimientos: MOVIMIENTOS, recibidas: RECIBIDAS, proveedores: PROVEEDORES, reglas }, HOY).filter((f) => f.importe < 0)
+    expect(['no_lleva', 'falta_casar', 'sin_justificante'].map((e) => p.filter((f) => f.estado === e).length)).toEqual([17, 2, 73])
+    expect(resumir(p, [], HOY).linea).toBe('Faltan 73 justificantes · 15.539,65 € · 2.382,44 € de IVA en riesgo')
   })
   it('el IVA en riesgo sale del historial del proveedor: Shine al 21 %, Uber al 10 %, sin historial no se inventa', () => {
     expect(porConcepto(pagos, 'SHINE SPAIN SMB')[0]).toMatchObject({ tipoIva: 21, iva: 162.75 })
@@ -63,7 +70,7 @@ describe('1 · Los pagos de noviembre (lo medido en producción el 04/12)', () =
   it('primero lo que más IVA pone en riesgo', () => {
     const o = ordenar(pagos)
     expect(o[0].concepto).toContain('fra 2026120 asesor')
-    expect(o.slice(0, 77).every((f) => esPendiente(f.estado))).toBe(true)
+    expect(o.slice(0, 75).every((f) => esPendiente(f.estado))).toBe(true)
   })
 })
 
@@ -136,6 +143,15 @@ describe('2 · Cada camino', () => {
     expect(clasificar({ movimientos }, HOY)[0].estado).toBe('no_lleva')
     expect(clasificar({ movimientos, reglas: [{ id: 'r', contiene: 'tgss', motivo: 'Seguridad Social', activa: false }] }, HOY)[0].estado).toBe('sin_justificante')
     expect(reglasVivas([{ id: 'r', contiene: 'TGSS', motivo: 'x', activa: false }]).some((r) => r.texto === 'TGSS')).toBe(false)
+  })
+  it('cargo devuelto: solo con el mismo importe exacto, 7 días o menos y el mismo concepto o tercero; si uno tiene factura, manda la factura', () => {
+    const c = (dias: number, concepto = 'TIENDA LUNA') => clasificar({ movimientos: [m('a', '2026-11-01', -50, 'TIENDA LUNA'), m('b', `2026-11-${String(1 + dias).padStart(2, '0')}`, 50, concepto)] }, HOY).map((x) => x.motivo ?? x.estado)
+    expect(c(7)).toEqual(['Cargo devuelto', 'Cargo devuelto'])
+    expect(c(8)).toEqual(['sin_justificante', 'sin_justificante'])
+    expect(c(2, 'OTRA COSA')).toEqual(['sin_justificante', 'sin_justificante'])
+    const conFactura = clasificar({ movimientos: [m('a', '2026-11-01', -50, 'TIENDA LUNA'), m('b', '2026-11-03', 50, 'TIENDA LUNA')],
+      recibidas: [{ id: 'f', fecha: '2026-10-30', total: 50, retencion: 0, nombre: 'TIENDA LUNA SL', contabilizada: true, pagada: false }] }, HOY)
+    expect(conFactura.map((x) => x.estado)).toEqual(['falta_casar', 'sin_justificante'])
   })
   it('ignorado en Bancos: no lleva, con el motivo que se dio allí', () => {
     const f = clasificar({ movimientos: [{ ...m('a', '2026-11-03', -1, 'X'), estado: 'ignorado', ignorado: 'Repetido' }] }, HOY)

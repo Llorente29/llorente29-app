@@ -2,7 +2,7 @@
 //
 // A22 · «Banco sin justificante»: lo que la pantalla pide a la base. Nombres de la base entre comillas (regla 40), de la
 // migración 20261210T0100_a22_banco_sin_justificante: conta_banco_justificantes_datos, conta_justificante_no_lleva,
-// conta_justificante_deshacer, conta_justificante_regla_poner y conta_justificante_tarea_poner.
+// conta_justificante_deshacer, conta_justificante_regla_poner, conta_justificante_tarea_poner y conta_justificante_correo_poner.
 
 import { rpc } from '@/modules/conta/services/bd'
 import type { DatosJustificantes } from '../../../../supabase/functions/_shared/justificantes/clasificar.ts'
@@ -17,6 +17,7 @@ export interface TareaBitrix {
   bitrix_tarea_id: string | null
   actualizar_bitrix: boolean
   puede_encender: boolean
+  correo_facturas: string | null
 }
 
 export interface ParteGuardado {
@@ -60,4 +61,9 @@ export async function ponerTarea(companyId: string, responsableId: string | null
   return frase(await rpc<{ frase?: string }>('conta_justificante_tarea_poner', {
     p_company: companyId, p_responsable_id: responsableId, p_responsable_nombre: responsableNombre, p_encender: encender, p_quien: quien,
   }))
+}
+
+/** La dirección de facturas de la empresa (a la que el borrador pide que envíen la factura). Vacía: sin dirección. */
+export async function ponerCorreoFacturas(companyId: string, correo: string | null, quien: string | null): Promise<string> {
+  return frase(await rpc<{ frase?: string }>('conta_justificante_correo_poner', { p_company: companyId, p_correo: correo, p_quien: quien }))
 }

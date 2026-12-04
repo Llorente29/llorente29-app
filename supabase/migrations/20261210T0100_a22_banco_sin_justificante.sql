@@ -4,6 +4,7 @@
 -- cambia: public.conta_justificante_deshacer(uuid) · prueba: supabase/staging/sql/20261210_a22_banco_sin_justificante_prueba.sql
 -- cambia: public.conta_justificante_regla_poner(uuid,text,text,boolean,text) · prueba: supabase/staging/sql/20261210_a22_banco_sin_justificante_prueba.sql
 -- cambia: public.conta_justificante_tarea_poner(uuid,text,text,boolean,text) · prueba: supabase/staging/sql/20261210_a22_banco_sin_justificante_prueba.sql
+-- cambia: public.conta_justificante_correo_poner(uuid,text,text) · prueba: supabase/staging/sql/20261210_a22_banco_sin_justificante_prueba.sql
 -- cambia: public.conta_justificante_parte_guardar(uuid,date,jsonb) · prueba: supabase/staging/sql/20261210_a22_banco_sin_justificante_prueba.sql
 -- cambia: public.conta_justificantes_empresas() · prueba: supabase/staging/sql/20261210_a22_banco_sin_justificante_prueba.sql
 -- cambia: public.conta_justificantes_despertar() · prueba: supabase/staging/sql/20261210_a22_banco_sin_justificante_prueba.sql
@@ -25,8 +26,11 @@
 --   · El parte del día (conta_justificante_parte): lo que se escribiría en Bitrix24 (el ensayo) o lo que se escribió.
 --   · Cada mañana (cron conta-justificantes-despertar, 05:35 UTC, después de la lectura del banco de las 05:02):
 --     llama a la función conta-banco-justificantes, que prepara el parte de cada empresa con tarea.
--- Solo añade: cuatro tablas nuevas, ocho funciones nuevas y un cron. Nada en el camino del pedido. La primera empresa,
--- QBO INTEGRITY: su tarea, apagada y con Julio de responsable (falta su número de usuario de Bitrix24).
+--   · La dirección de facturas de cada empresa (conta_justificante_tarea.correo_facturas, conta_justificante_correo_poner):
+--     a la que el borrador de «Pedir la factura» pide al proveedor que la envíe.
+-- Solo añade: cuatro tablas nuevas, nueve funciones nuevas y un cron. Nada en el camino del pedido. La primera empresa,
+-- QBO INTEGRITY (respuestas de Julio, 04/12): su tarea, apagada, con Julio Colon (usuario 2736 de su Bitrix24) de
+-- responsable; su dirección de facturas, contacto@asesoriaqbo.es; y sus dos reglas de anticipos que no llevan factura.
 -- Se puede pasar dos veces. Vuelta atrás: supabase/vuelta-atras/20261210T0100_a22_banco_sin_justificante.down.sql
 
 -- 1 · Las tablas -------------------------------------------------------------------------------------------------------
@@ -68,6 +72,10 @@ create table if not exists public.conta_justificante_tarea (
   cambiado_por text,
   cambiado_at timestamptz not null default now()
 );
+alter table public.conta_justificante_tarea add column if not exists correo_facturas text
+  check (correo_facturas is null or correo_facturas ~* '^[^@\s]+@[^@\s]+\.[a-z]{2,}$');
+comment on column public.conta_justificante_tarea.correo_facturas is
+  'A22 · La dirección de facturas de la empresa: el borrador de «Pedir la factura» pide al proveedor que la envíe aquí.';
 comment on table public.conta_justificante_tarea is
   'A22 · La tarea fija «Banco: movimientos sin justificante» de una empresa en Bitrix24: responsable (su número de usuario) e interruptor propio, APAGADO de serie. Lo enciende solo un administrador de la plataforma; además hace falta «Actualizar Bitrix24» (conta_crm.actualizar). Apagado, el parte de cada día se guarda como ensayo y no se llama a Bitrix24.';
 
@@ -129,7 +137,7 @@ begin
 
   return jsonb_build_object(
     'empresa', jsonb_build_object('id', v_c.id, 'nombre', coalesce(nullif(btrim(v_c.trade_name), ''), v_c.legal_name), 'inicio', v_inicio,
-                                  'correo', v_c.email),
+                                  'correo', (select t.correo_facturas from public.conta_justificante_tarea t where t.company_id = p_company)),
     'desde', v_desde, 'hasta', v_hasta, 'hoy', v_hoy,
     'movimientos', coalesce((
       select jsonb_agg(jsonb_build_object('id', m.id, 'banco', m.treasury_account_id, 'banco_nombre', coalesce(t.short_name, t.name),
@@ -236,7 +244,7 @@ begin
       select jsonb_build_object('responsable_id', t.responsable_id, 'responsable_nombre', t.responsable_nombre, 'encendido', t.encendido,
                'encendido_por', t.encendido_por, 'encendido_at', t.encendido_at, 'bitrix_tarea_id', t.bitrix_tarea_id,
                'actualizar_bitrix', coalesce((select c.actualizar from public.conta_crm c where c.account_id = v_c.account_id and c.crm = 'bitrix24'), false),
-               'puede_encender', public._conta_es_admin_plataforma())
+               'puede_encender', public._conta_es_admin_plataforma(), 'correo_facturas', t.correo_facturas)
         from public.conta_justificante_tarea t where t.company_id = p_company),
     -- El último parte de antes de hoy (con él se sabe qué es nuevo y qué se ha resuelto).
     'ultimo_parte', (
@@ -366,6 +374,29 @@ end $$;
 revoke all on function public.conta_justificante_tarea_poner(uuid, text, text, boolean, text) from public, anon;
 grant execute on function public.conta_justificante_tarea_poner(uuid, text, text, boolean, text) to authenticated;
 
+-- La dirección de facturas de la empresa (la administradora o la encargada; vacía, sin dirección).
+create or replace function public.conta_justificante_correo_poner(p_company uuid, p_correo text, p_quien text default null)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_c public.company;
+  v_correo text := nullif(lower(btrim(coalesce(p_correo, ''))), '');
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or not (public.current_user_is_admin_or_manager_of(v_c.account_id) or public._conta_es_admin_plataforma()) then
+    raise exception 'La dirección de facturas la cambia la administradora o la encargada de la cuenta.' using errcode = '42501';
+  end if;
+  if v_correo is not null and v_correo !~* '^[^@\s]+@[^@\s]+\.[a-z]{2,}$' then
+    raise exception 'Esa dirección de correo no es válida.' using errcode = '22023';
+  end if;
+  insert into public.conta_justificante_tarea (company_id, account_id, correo_facturas, cambiado_por, cambiado_at)
+  values (p_company, v_c.account_id, v_correo, coalesce(nullif(btrim(p_quien), ''), 'una persona de la cuenta'), now())
+  on conflict (company_id) do update set correo_facturas = excluded.correo_facturas, cambiado_por = excluded.cambiado_por, cambiado_at = now();
+  return jsonb_build_object('frase', case when v_correo is null then 'Sin dirección de facturas: el correo al proveedor no dirá adónde enviarla.'
+    else 'Guardado: los proveedores enviarán las facturas a ' || v_correo || '.' end);
+end $$;
+revoke all on function public.conta_justificante_correo_poner(uuid, text, text) from public, anon;
+grant execute on function public.conta_justificante_correo_poner(uuid, text, text) to authenticated;
+
 -- 5 · Para el servidor: las empresas con tarea y el parte del día --------------------------------------------------------
 create or replace function public.conta_justificantes_empresas()
 returns table(company_id uuid, account_id uuid, responsable_id text, responsable_nombre text, encendido boolean, bitrix_tarea_id text,
@@ -430,12 +461,21 @@ begin
   end if;
 end $$;
 
--- 7 · La primera empresa: QBO INTEGRITY, con su tarea apagada y Julio de responsable (falta su número de Bitrix24) ----------
-insert into public.conta_justificante_tarea (company_id, account_id, responsable_id, responsable_nombre, encendido, cambiado_por)
-select c.id, c.account_id, null, 'Julio', false, 'A22 (alta de la primera empresa)'
+-- 7 · La primera empresa: QBO INTEGRITY (respuestas de Julio, 04/12) --------------------------------------------------------
+--   · la tarea, APAGADA, con Julio Colon (usuario 2736 del Bitrix24 de QBO) de responsable;
+--   · su dirección de facturas, contacto@asesoriaqbo.es (la que usa y prefiere QBO);
+--   · los anticipos de su banco («ANTICIPO de CLIEN…», «ANTICIPO de PROVE…») no llevan factura.
+insert into public.conta_justificante_tarea (company_id, account_id, responsable_id, responsable_nombre, encendido, correo_facturas, cambiado_por)
+select c.id, c.account_id, '2736', 'Julio Colon', false, 'contacto@asesoriaqbo.es', 'A22 (alta de la primera empresa)'
   from public.company c
  where c.id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and c.account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655'
 on conflict (company_id) do nothing;
+insert into public.conta_justificante_regla (account_id, company_id, contiene, motivo, activa, quien)
+select c.id_cuenta, c.id, r.contiene, 'Anticipo (no lleva factura)', true, 'Julio (A22, 04/12)'
+  from (select id, account_id id_cuenta from public.company
+         where id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655') c
+ cross join (values ('ANTICIPO DE CLIEN'), ('ANTICIPO DE PROVE')) r(contiene)
+on conflict (company_id, contiene) do nothing;
 
 -- conta_lectura (los agentes) lee las tablas nuevas, si existe el rol.
 do $$

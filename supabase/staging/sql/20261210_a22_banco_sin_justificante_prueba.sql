@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING. Prueba de la 20261210T0100 (A22), con \i dentro de la transacción y ROLLBACK: staging no cambia.
 -- Lo que cambia (todo nuevo): conta_banco_justificantes_datos, conta_justificante_no_lleva, conta_justificante_deshacer,
--- conta_justificante_regla_poner, conta_justificante_tarea_poner, conta_justificante_parte_guardar,
+-- conta_justificante_regla_poner, conta_justificante_tarea_poner, conta_justificante_correo_poner, conta_justificante_parte_guardar,
 -- conta_justificantes_empresas y conta_justificantes_despertar, y sus cuatro tablas.
 --
 -- En una empresa de la cuenta A con movimientos del banco, como el administrador a1. Los caminos:
@@ -11,6 +11,7 @@
 --   3. «No lleva factura» con regla: la decisión y la regla, y la frase lo dice; sin motivo, no deja; deshacer la quita.
 --   4. Las reglas: apagar una de serie queda guardado como apagada.
 --   5. La tarea: el responsable se guarda apagada; encenderla, solo un administrador de la plataforma; un número raro, no.
+--      La dirección de facturas: se guarda en minúsculas, una mala no entra, y sale en la lectura.
 --   6. El parte: solo el servidor lo guarda; el de ayer sale en la lectura como el último; el de hoy escrito, «hoy_escrito».
 --   7. La vuelta atrás: todo fuera.
 
@@ -130,7 +131,17 @@ begin
   if (d->'tarea'->>'encendido')::boolean or d->'tarea'->>'responsable_id' <> '7' or (d->'tarea'->>'puede_encender')::boolean then
     raise exception 'PRUEBA A22 · 5: la tarea no es la de la prueba: %', d->'tarea';
   end if;
-  raise notice 'PRUEBA A22 · 5: la tarea, apagada, con su responsable; encenderla, solo Julio. OK';
+  -- La dirección de facturas.
+  r := public.conta_justificante_correo_poner(c, ' Facturas@Ejemplo.TEST ', 'Prueba A22');
+  if r->>'frase' <> 'Guardado: los proveedores enviarán las facturas a facturas@ejemplo.test.' then raise exception 'PRUEBA A22 · 5: %', r->>'frase'; end if;
+  ok := false;
+  begin perform public.conta_justificante_correo_poner(c, 'no es un correo', 'Prueba A22'); exception when others then ok := sqlerrm = 'Esa dirección de correo no es válida.'; end;
+  if not ok then raise exception 'PRUEBA A22 · 5: una dirección mala entra.'; end if;
+  d := public.conta_banco_justificantes_datos(c, pg_temp.p('fecha')::date - 30, pg_temp.p('fecha')::date);
+  if d->'empresa'->>'correo' <> 'facturas@ejemplo.test' or d->'tarea'->>'correo_facturas' <> 'facturas@ejemplo.test' or d->'tarea'->>'responsable_id' <> '7' then
+    raise exception 'PRUEBA A22 · 5: la dirección no está en la lectura: % / %', d->'empresa', d->'tarea';
+  end if;
+  raise notice 'PRUEBA A22 · 5: la tarea, apagada, con su responsable; encenderla, solo Julio; la dirección de facturas. OK';
 
   -- 6 · El parte: una sesión no lo guarda.
   ok := false;
@@ -167,7 +178,8 @@ reset role;
 \i supabase/vuelta-atras/20261210T0100_a22_banco_sin_justificante.down.sql
 do $$ begin
   if to_regclass('public.conta_justificante_decision') is not null or to_regclass('public.conta_justificante_parte') is not null
-     or to_regprocedure('public.conta_banco_justificantes_datos(uuid,date,date)') is not null then
+     or to_regprocedure('public.conta_banco_justificantes_datos(uuid,date,date)') is not null
+     or to_regprocedure('public.conta_justificante_correo_poner(uuid,text,text)') is not null then
     raise exception 'PRUEBA A22 · 7: la vuelta atrás no lo quita todo.';
   end if;
   raise notice 'PRUEBA A22 · 7: vuelta atrás. OK';

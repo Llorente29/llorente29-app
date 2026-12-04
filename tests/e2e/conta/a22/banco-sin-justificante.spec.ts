@@ -6,7 +6,7 @@
 //      tarea de Bitrix24 apagada con su ensayo. Si hay un movimiento sin justificante: «No lleva factura» con su motivo
 //      (la base lo confirma con su frase), y «Deshacer» lo devuelve (la base lo confirma). Nada más se escribe.
 //   2. Con los pagos de noviembre de una empresa real (tests/conta/a22/noviembre.ts, nombres inventados) en la lectura,
-//      simulada: «Faltan 77 justificantes · 19.909,24 € · 2.388,51 € de IVA en riesgo», primero lo que más IVA pone en
+//      simulada: «Faltan 75 justificantes · 19.139,65 € · 2.382,44 € de IVA en riesgo», el cargo devuelto, primero lo que más IVA pone en
 //      riesgo, «Pedir la factura» (Uber: su web; los demás, el borrador que no se envía solo) y las capturas a 1366 y 1920.
 // Ninguna prueba llama a Bitrix24 ni enciende nada.
 
@@ -73,7 +73,7 @@ async function simularNoviembre(page: Page) {
       .concat(['2026-08-05', '2026-09-05', '2026-10-06', '2026-11-06'].map((f) => ({ f, i: -76.28, c: 'TALL.DE INNOV.DES' })))
       .concat(['2026-08-03', '2026-09-03', '2026-10-03', '2026-11-03'].map((f) => ({ f, i: -355.82, c: 'LEGALITAS ASIST.' }))),
     decisiones: [], reglas: [],
-    tarea: { responsable_id: null, responsable_nombre: 'Julio', encendido: false, encendido_por: null, encendido_at: null, bitrix_tarea_id: null, actualizar_bitrix: false, puede_encender: false },
+    tarea: { responsable_id: null, responsable_nombre: 'Julio', encendido: false, encendido_por: null, encendido_at: null, bitrix_tarea_id: null, actualizar_bitrix: false, puede_encender: false, correo_facturas: 'facturas@ejemplo.test' },
     ultimo_parte: null, hoy_escrito: false,
   }
   await page.route(/\/rest\/v1\/rpc\/conta_banco_justificantes_datos/, (r) =>
@@ -91,7 +91,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     page.on('pageerror', (e) => { errores.push(e.message); console.log(`[error de la página] ${e.message}`) })
     await simularNoviembre(page)
     await abrir(page)
-    await expect(page.locator('[data-prueba="a22-estado"] [role="status"]')).toHaveText('Faltan 79 justificantes · 20.678,83 € · 2.388,51 € de IVA en riesgo · 1 documento sin contabilizar')
+    await expect(page.locator('[data-prueba="a22-estado"] [role="status"]')).toHaveText('Faltan 75 justificantes · 19.139,65 € · 2.382,44 € de IVA en riesgo · 1 documento sin contabilizar')
     await expect(page.locator('[data-prueba="a22-estado"]')).toContainText('IVA del 4T 2026: se presenta hasta el 01/02/2027')
     const filas = page.locator('[data-prueba="a22-fila"]')
     await expect(filas).toHaveCount(101)
@@ -114,9 +114,13 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await pedir.getByRole('button', { name: 'Cerrar' }).click()
     await page.locator('[data-prueba="a22-fila"]', { hasText: 'XAMACH' }).getByRole('button', { name: 'Pedir la factura' }).click()
     await expect(pedir).toContainText('No se envía solo:')
-    await expect(pedir.getByRole('textbox', { name: 'Texto del correo' })).toHaveValue(/con el concepto «XAMACH» y no tenemos su factura\./)
+    await expect(pedir.getByRole('textbox', { name: 'Texto del correo' })).toHaveValue(/con el concepto «XAMACH» y no tenemos su factura\.\n¿Nos la podéis enviar a facturas@ejemplo\.test\?/)
     await page.screenshot({ path: `${DIR}/a22-pedir-${ancho}.png` })
     await pedir.getByRole('button', { name: 'Cerrar' }).click()
+
+    // El cargo de la DEH y su devolución del mismo día: «Cargo devuelto», no pendientes.
+    await expect(page.locator('[data-prueba="a22-fila"]', { hasText: 'DEH NOTIFICACION.' }).first()).toContainText('Cargo devuelto')
+    await expect(page.locator('[data-prueba="a22-correo"]').getByLabel('Dirección de facturas')).toHaveValue('facturas@ejemplo.test')
 
     // Los fijos: el renting tiene su factura de diciembre; Legalitas, no (y es día 4: aún no toca avisar).
     const fijos = page.locator('[data-prueba="a22-fijos"]')
@@ -126,7 +130,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     // La tarea: apagada, con lo que escribiría hoy.
     const tarea = page.locator('[data-prueba="a22-tarea"]')
     await expect(tarea).toContainText('Apagada: Sumied no escribe en Bitrix24.')
-    await expect(tarea).toContainText('Comentario del día: Hoy: 79 nuevos, 0 resueltos, quedan 79 · 20.678,83 €')
+    await expect(tarea).toContainText('Comentario del día: Hoy: 75 nuevos, 0 resueltos, quedan 75 · 19.139,65 €')
     await tarea.scrollIntoViewIfNeeded()
     await page.screenshot({ path: `${DIR}/a22-tarea-${ancho}.png` })
     expect(errores, 'sin errores de la página').toEqual([])
