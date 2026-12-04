@@ -1,0 +1,6 @@
+{
+ "_que": "A20n · contexto de producción (1400), medido en SOLO LECTURA el 04/12 a las 07:25: asientos de GoCardless de noviembre de QBO, 231 preparados y 51 pendientes; 43 de ellos con su factura en conta_gc_cobro_factura y su ficha con código (3.142,65 €) pero sin conta_gc_cliente.party_id; 4 cobros devueltos sin factura (411,40 €) y sus 4 devoluciones. 56 clientes de GoCardless con más de una ficha en conta_cobro_cliente. La 1400 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-04T06:25Z",
+ "tanda": {"supabase/migrations/20261209T1400_a20n_gc_cliente_por_factura.sql": "200827702940a5b5df6cffaa1e7738be"},
+ "contexto": {"tablas": [], "funciones": ["public._conta_gc_asientos_plan(uuid,date)"], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
