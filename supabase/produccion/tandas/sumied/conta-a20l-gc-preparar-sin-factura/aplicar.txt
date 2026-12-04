@@ -1,0 +1,5 @@
+# A20l · «Preparar los asientos de GoCardless» fallaba con «record "v_f" is not assigned yet» en las líneas sin factura.
+# conta_gc_asientos_preparar deja v_f con sus campos a nulo. Solo una función, con respaldo.
+# Rama conta/a20l-gc-preparar-sin-factura. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a20l-gc-preparar-sin-factura.sql
+supabase/migrations/20261209T1200_a20l_gc_preparar_sin_factura.sql
