@@ -96,6 +96,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     elMesGestoria: 'clientesCuotas.clientesGestoria',
     // R23h · «Datos de los clientes», desde Clientes.
     datosClientes: 'clientesCuotas.clientesGestoria',
+    // A22 · «Banco sin justificante»: en la barra de antes, dentro de Bancos › Movimientos; en el núcleo, su botón en Tesorería.
+    sinJustificante: 'bancos.movimientos',
   }
   it('las de CONTA.rutas, todas, con lo suyo', () => {
     const rutas = Object.entries(CONTA.rutas) as [keyof typeof CONTA.rutas, string][]

@@ -33,6 +33,7 @@ import './libros.css'
 import './compras.css'
 import './documentos.css'
 import './bancos.css'
+import './justificantes.css' // A22 · «Banco sin justificante»
 import './impuestos.css'
 import './despacho.css'
 import './inicio.css'

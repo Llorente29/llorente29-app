@@ -1,0 +1,220 @@
+// tests/conta/a22/clasificar.test.ts
+//
+// A22 · «Banco sin justificante»: lo que decide cada movimiento (_shared/justificantes/clasificar.ts), contra los pagos
+// reales de noviembre (noviembre.ts, con nombres inventados) y contra casos de cada camino (casado, contabilizado,
+// factura, documento, reglas, a mano, traspasos). Regla 31: los casos de verdad primero.
+
+import { describe, expect, it } from 'vitest'
+import {
+  claveDe, clasificar, diasHabiles, esPendiente, euros, fijosPrevistos, ivaDentro, mismoTercero, ordenar, palabras, plazo303, porCuentas,
+  reglasVivas, resumir, tipoDelHistorial, type DatosJustificantes, type FilaJustificante,
+} from '../../../supabase/functions/_shared/justificantes/clasificar.ts'
+import { MOVIMIENTOS, PROVEEDORES, RECIBIDAS } from './noviembre'
+
+const HOY = '2026-12-04'
+const porConcepto = (filas: FilaJustificante[], c: string, imp?: number) => filas.filter((f) => f.concepto.includes(c) && (imp === undefined || f.importe === imp))
+
+describe('1 · Los pagos de noviembre (lo medido en producción el 04/12)', () => {
+  const filas = clasificar({ movimientos: MOVIMIENTOS, recibidas: RECIBIDAS, proveedores: PROVEEDORES }, HOY)
+  const pagos = filas.filter((f) => f.importe < 0)
+  const cuenta = (e: string) => pagos.filter((f) => f.estado === e).length
+
+  it('92 pagos: 15 no llevan factura, 2 tienen factura sin casar y 75 sin justificante', () => {
+    expect(pagos).toHaveLength(92)
+    expect({ no_lleva: cuenta('no_lleva'), falta_casar: cuenta('falta_casar'), sin_justificante: cuenta('sin_justificante') })
+      .toEqual({ no_lleva: 15, falta_casar: 2, sin_justificante: 75 })
+  })
+  it('la línea de arriba, con el importe y el IVA en riesgo de lo que falta', () => {
+    const r = resumir(pagos, [], HOY)
+    expect(r.linea).toBe('Faltan 75 justificantes · 19.139,65 € · 2.382,44 € de IVA en riesgo')
+    expect(r.alDia).toBe(false)
+    expect(r.plazo).toEqual({ trimestre: '4T 2026', hasta: '2027-02-01' })
+  })
+  it('nómina, Seguridad Social, préstamo, comisión del TPV y devolución a un cliente: no llevan factura', () => {
+    expect(porConcepto(pagos, 'Pago nomina')[0]).toMatchObject({ estado: 'no_lleva', motivo: 'Nómina' })
+    expect(porConcepto(pagos, 'TGSS').map((f) => f.motivo)).toEqual(['Seguridad Social', 'Seguridad Social'])
+    expect(porConcepto(pagos, 'V.NEGOCIOS CRED.')[0]).toMatchObject({ estado: 'no_lleva', motivo: 'Préstamo o crédito' })
+    expect(porConcepto(pagos, 'T.PlanaMyCommerce')[0]).toMatchObject({ estado: 'no_lleva', motivo: 'Comisión o bonificación del banco' })
+    expect(porConcepto(pagos, 'COBRO INDEBIDO')[0]).toMatchObject({ estado: 'no_lleva', motivo: 'Devolución a un cliente' })
+  })
+  it('la preautorización de Uber solo no lleva factura cuando tiene su devolución del mismo importe en 15 días (7 de 18)', () => {
+    const uber = porConcepto(pagos, 'UBER PENDING')
+    expect(uber).toHaveLength(18)
+    expect(uber.filter((f) => f.estado === 'no_lleva').map((f) => f.importe).sort()).toEqual([-11.98, -19.97, -19.98, -22.98, -25.98, -26.99, -28.99].sort())
+    // −20,99 del 02/11 no tiene devolución: es un cobro de verdad y pide su factura.
+    expect(porConcepto(pagos, 'UBER PENDING', -20.99)[0].estado).toBe('sin_justificante')
+  })
+  it('TeamViewer y Anthropic: su factura está en Sumied sin pagar, del mismo importe y proveedor → falta casarla', () => {
+    expect(porConcepto(pagos, 'TeamViewer')[0]).toMatchObject({ estado: 'falta_casar', factura: { nombre: 'TEAM VIEWER GERMANY GMBH', fecha: '2026-10-19' } })
+    expect(porConcepto(pagos, 'ANTHROPIC')[0]).toMatchObject({ estado: 'falta_casar', factura: { id: 'fact-r7' } })
+  })
+  it('una factura ya pagada no justifica otro pago del mismo importe (el alquiler de despacho de junio a octubre)', () => {
+    expect(porConcepto(pagos, 'TALL.DE INNOV.DES', -76.28)[0].estado).toBe('sin_justificante')
+    expect(porConcepto(pagos, 'CAIXARENTING')[0].estado).toBe('sin_justificante')
+  })
+  it('cargo devuelto (Julio, 04/12): la DEH devuelta el mismo día y Decathlon a los 3 días no llevan factura, ni su devolución', () => {
+    expect(porConcepto(filas, 'DEH NOTIFICACION.').map((f) => [f.importe, f.motivo])).toEqual([[-734.6, 'Cargo devuelto'], [734.6, 'Cargo devuelto']])
+    expect(porConcepto(filas, 'DECATHLON').map((f) => [f.importe, f.estado])).toEqual([[-38.98, 'sin_justificante'], [-34.99, 'no_lleva'], [34.99, 'no_lleva']])
+  })
+  it('con las reglas de QBO (los anticipos no llevan factura): 17, 2 y 73', () => {
+    const reglas = ['ANTICIPO DE CLIEN', 'ANTICIPO DE PROVE'].map((contiene, i) => ({ id: String(i), contiene, motivo: 'Anticipo (no lleva factura)', activa: true }))
+    const p = clasificar({ movimientos: MOVIMIENTOS, recibidas: RECIBIDAS, proveedores: PROVEEDORES, reglas }, HOY).filter((f) => f.importe < 0)
+    expect(['no_lleva', 'falta_casar', 'sin_justificante'].map((e) => p.filter((f) => f.estado === e).length)).toEqual([17, 2, 73])
+    expect(resumir(p, [], HOY).linea).toBe('Faltan 73 justificantes · 15.539,65 € · 2.382,44 € de IVA en riesgo')
+  })
+  it('el IVA en riesgo sale del historial del proveedor: Shine al 21 %, Uber al 10 %, sin historial no se inventa', () => {
+    expect(porConcepto(pagos, 'SHINE SPAIN SMB')[0]).toMatchObject({ tipoIva: 21, iva: 162.75 })
+    expect(porConcepto(pagos, 'UBER TRIP', -30.09)[0]).toMatchObject({ tipoIva: 10, iva: 2.74 })
+    expect(porConcepto(pagos, 'XAMACH')[0]).toMatchObject({ tipoIva: null, iva: null })
+  })
+  it('primero lo que más IVA pone en riesgo', () => {
+    const o = ordenar(pagos)
+    expect(o[0].concepto).toContain('fra 2026120 asesor')
+    expect(o.slice(0, 75).every((f) => esPendiente(f.estado))).toBe(true)
+  })
+})
+
+describe('2 · Cada camino', () => {
+  const m = (id: string, fecha: string, importe: number, concepto: string, banco = 'b1') => ({ id, banco, fecha, importe, concepto })
+  it('casado en Bancos con su factura o su liquidación: tiene su factura', () => {
+    const d: DatosJustificantes = { movimientos: [m('a', '2026-11-03', -10, 'X'), m('b', '2026-11-03', 50, 'Y')],
+      casados: [{ mov: 'a', tipo: 'factura_recibida', asiento: 'e1', recibida: true, emitida: false, liquidacion: false, otro_mov: false, impuesto: false, cuentas: ['40000001'] },
+        { mov: 'b', tipo: 'liquidacion', asiento: 'e2', recibida: false, emitida: false, liquidacion: true, otro_mov: false, impuesto: false, cuentas: [] }] }
+    expect(clasificar(d, HOY).map((f) => f.estado)).toEqual(['justificado', 'justificado'])
+  })
+  it('casado a una cuenta de gasto: contabilizado sin factura; a nóminas: no lleva', () => {
+    const d: DatosJustificantes = { movimientos: [m('a', '2026-11-03', -10, 'CAFETERIA'), m('b', '2026-11-03', -900, 'TRANSFERENCIA')],
+      casados: [{ mov: 'a', tipo: 'cuenta', asiento: 'e1', recibida: false, emitida: false, liquidacion: false, otro_mov: false, impuesto: false, cuentas: ['62900016'] },
+        { mov: 'b', tipo: 'cuenta', asiento: 'e2', recibida: false, emitida: false, liquidacion: false, otro_mov: false, impuesto: false, cuentas: ['46500000'] }] }
+    expect(clasificar(d, HOY).map((f) => [f.estado, f.motivo ?? null])).toEqual([['sin_factura', null], ['no_lleva', 'Nómina']])
+  })
+  it('contabilizado en ERP10 (apunte del banco): contra el proveedor, a gasto, a partidas pendientes o anticipo', () => {
+    const d: DatosJustificantes = {
+      movimientos: [m('a', '2026-10-02', -107.9, 'AMAZON'), m('b', '2026-10-02', -25.65, 'CAFETERIA VIPS'), m('c', '2026-10-22', -200, 'REG.MERC.DE MADRI'), m('d', '2026-10-24', -95.35, 'REPSOL WAYLET')],
+      apuntes: [
+        { asiento: 'e1', fecha: '2026-10-02', importe: -107.9, concepto: 'AEUD107,90-AMAZON EU SARL', cuentas: ['40000050'], factura: false },
+        { asiento: 'e2', fecha: '2026-10-02', importe: -25.65, concepto: 'CAFETERIA VIPS AZ', cuentas: ['62900016'], factura: false },
+        { asiento: 'e3', fecha: '2026-10-22', importe: -200, concepto: 'REG.MERC.DE MADRI', cuentas: ['55500000'], factura: false },
+        { asiento: 'e4', fecha: '2026-10-24', importe: -95.35, concepto: 'REPSOL WAYLET', cuentas: ['40700000'], factura: false },
+      ] }
+    expect(clasificar(d, HOY).map((f) => f.estado)).toEqual(['justificado', 'sin_factura', 'sin_justificante', 'sin_justificante'])
+  })
+  it('con varios apuntes del mismo importe y día, el del mismo tercero; si ninguno lo es, ninguno (con uno solo, ése)', () => {
+    const apuntes = [
+      { asiento: 'x', fecha: '2026-11-04', importe: 84.7, concepto: '2026/1/2805-CLIENTE ALFA', cuentas: ['43000393'], factura: false },
+      { asiento: 'y', fecha: '2026-11-04', importe: 84.7, concepto: '2026/1/2902-CLIENTE BETA PEREZ', cuentas: ['43000820'], factura: false },
+      { asiento: 'z', fecha: '2026-11-04', importe: 84.7, concepto: '2026/1/2903-CLIENTE GAMMA', cuentas: ['43000821'], factura: false },
+    ]
+    const f = clasificar({ movimientos: [m('a', '2026-11-04', 84.7, 'TRANSFER INMEDIATA, CLIENTE BETA PEREZ'), m('b', '2026-11-04', 84.7, 'TRANSFER INMEDIATA, OTRA PERSONA')], apuntes }, HOY)
+    expect(f.map((x) => x.estado)).toEqual(['justificado', 'sin_justificante'])
+  })
+  it('una factura recibida sin contabilizar del mismo importe y proveedor: factura sin contabilizar', () => {
+    const f = clasificar({ movimientos: [m('a', '2026-11-20', -60.5, 'RECIBO PAPELERIA LUNA')],
+      recibidas: [{ id: 'f1', fecha: '2026-11-15', total: 60.5, retencion: 0, nombre: 'PAPELERIA LUNA SL', contabilizada: false, pagada: false }] }, HOY)
+    expect(f[0]).toMatchObject({ estado: 'documento', factura: { id: 'f1' } })
+  })
+  it('el pago de una factura con retención casa por el total menos la retención', () => {
+    const f = clasificar({ movimientos: [m('a', '2026-11-30', -850, 'TRANSFERENCIA ASESORIA NORTE')],
+      recibidas: [{ id: 'f1', fecha: '2026-11-28', total: 1000, retencion: 150, nombre: 'ASESORIA NORTE SL', contabilizada: true, pagada: false }] }, HOY)
+    expect(f[0].estado).toBe('falta_casar')
+  })
+  it('un cobro casa con su factura emitida por importe y cliente', () => {
+    const f = clasificar({ movimientos: [m('a', '2026-11-12', 284, 'TRANSFER INMEDIATA, CONSORCIO K SL')],
+      emitidas: [{ id: 'e1', fecha: '2026-11-01', total: 284, retencion: 0, nombre: 'CONSORCIO K SL', contabilizada: true }] }, HOY)
+    expect(f[0].estado).toBe('falta_casar')
+  })
+  it('traspaso entre dos bancos de la empresa (el mismo importe, al revés, en dos días): no lleva factura', () => {
+    const f = clasificar({ movimientos: [m('a', '2026-10-06', -1500, 'TRASPASO A CUENTA SUR', 'b1'), m('b', '2026-10-06', 1500, 'TRASPASO DE CUENTA NORTE', 'b2')] }, HOY)
+    expect(f.map((x) => x.motivo)).toEqual(['Traspaso entre cuentas propias', 'Traspaso entre cuentas propias'])
+  })
+  it('GoCardless y el TPV de Comercia son cobros de clientes: no llevan factura (solo los abonos)', () => {
+    const f = clasificar({ movimientos: [m('a', '2026-11-06', 18860.75, 'TRANSFER INMEDIATA, GOCARDLESS SAS'), m('b', '2026-11-04', 120, 'WEB000000000 0311, Comercia Global Payments'),
+      m('c', '2026-11-04', -3.5, 'GOCARDLESS FEE')] }, HOY)
+    expect(f.map((x) => x.estado)).toEqual(['no_lleva', 'no_lleva', 'sin_justificante'])
+  })
+  it('lo dicho a mano manda, y una regla de la empresa vale para lo que diga su texto', () => {
+    const f = clasificar({ movimientos: [m('a', '2026-11-03', -60, 'XAMACH'), m('b', '2026-11-12', -300, 'PIANTAO CHAMBERI')],
+      decisiones: [{ mov: 'a', motivo: 'Otro: donativo', quien: 'Prueba', el: '2026-12-04T09:00:00Z' }],
+      reglas: [{ id: 'r1', contiene: 'PIANTAO', motivo: 'Cuenta con socios o administradores', activa: true }] }, HOY)
+    expect(f.map((x) => [x.estado, x.motivo, !!x.aMano])).toEqual([['no_lleva', 'Otro: donativo', true], ['no_lleva', 'Cuenta con socios o administradores', false]])
+  })
+  it('una regla de serie apagada por la empresa deja de valer', () => {
+    const movimientos = [m('a', '2026-11-30', -608.54, 'TGSS.COTIZACION 0')]
+    expect(clasificar({ movimientos }, HOY)[0].estado).toBe('no_lleva')
+    expect(clasificar({ movimientos, reglas: [{ id: 'r', contiene: 'tgss', motivo: 'Seguridad Social', activa: false }] }, HOY)[0].estado).toBe('sin_justificante')
+    expect(reglasVivas([{ id: 'r', contiene: 'TGSS', motivo: 'x', activa: false }]).some((r) => r.texto === 'TGSS')).toBe(false)
+  })
+  it('cargo devuelto: solo con el mismo importe exacto, 7 días o menos y el mismo concepto o tercero; si uno tiene factura, manda la factura', () => {
+    const c = (dias: number, concepto = 'TIENDA LUNA') => clasificar({ movimientos: [m('a', '2026-11-01', -50, 'TIENDA LUNA'), m('b', `2026-11-${String(1 + dias).padStart(2, '0')}`, 50, concepto)] }, HOY).map((x) => x.motivo ?? x.estado)
+    expect(c(7)).toEqual(['Cargo devuelto', 'Cargo devuelto'])
+    expect(c(8)).toEqual(['sin_justificante', 'sin_justificante'])
+    expect(c(2, 'OTRA COSA')).toEqual(['sin_justificante', 'sin_justificante'])
+    const conFactura = clasificar({ movimientos: [m('a', '2026-11-01', -50, 'TIENDA LUNA'), m('b', '2026-11-03', 50, 'TIENDA LUNA')],
+      recibidas: [{ id: 'f', fecha: '2026-10-30', total: 50, retencion: 0, nombre: 'TIENDA LUNA SL', contabilizada: true, pagada: false }] }, HOY)
+    expect(conFactura.map((x) => x.estado)).toEqual(['falta_casar', 'sin_justificante'])
+  })
+  it('ignorado en Bancos: no lleva, con el motivo que se dio allí', () => {
+    const f = clasificar({ movimientos: [{ ...m('a', '2026-11-03', -1, 'X'), estado: 'ignorado', ignorado: 'Repetido' }] }, HOY)
+    expect(f[0]).toMatchObject({ estado: 'no_lleva', motivo: 'Repetido' })
+  })
+})
+
+describe('3 · Las piezas', () => {
+  it('el texto: palabras que dicen de quién es, el mismo tercero y la clave', () => {
+    expect(palabras('TRANSFER INMEDIATA, GOCARDLESS SAS, GOCARDLESS S')).toEqual(['GOCARDLESS'])
+    expect(mismoTercero('TeamViewer GmbH', 'TEAM VIEWER GERMANY GMBH')).toBe(true)
+    expect(mismoTercero('TALL.DE INNOV.DES', 'CENTRO DE INNOVACIÓN DESPACHOS Y PYMES S')).toBe(true)
+    expect(mismoTercero('REG.MERC.DE MADRI', 'HUB DESPACHOS Y PYMES S.L.')).toBe(false)
+    expect(claveDe('CAIXARENTING ARV.')).toBe('CAIXARENTING ARV')
+    expect(claveDe('TGSS.COTIZACION 0 · Q0000000A001')).toBe('TGSS COTIZACION')
+  })
+  it('por cuentas', () => {
+    expect(porCuentas(['47500000']).motivo).toBe('Impuestos (Hacienda)')
+    expect(porCuentas(['52010001']).motivo).toBe('Préstamo o crédito')
+    expect(porCuentas(['66900000']).motivo).toBe('Comisión o bonificación del banco')
+    expect(porCuentas([]).motivo).toBe('Traspaso entre cuentas propias')
+    expect(porCuentas(['62900000', '47200000']).estado).toBe('justificado')
+    expect(porCuentas(['21800000']).estado).toBe('sin_factura')
+  })
+  it('el IVA: el tipo del historial y lo que va dentro del importe', () => {
+    expect(tipoDelHistorial({ nombre: 'x', base: 1184.5, iva: 118.52 })).toBe(10)
+    expect(tipoDelHistorial({ nombre: 'x', base: 0, iva: 0 })).toBeNull()
+    expect(ivaDentro(-121, 21)).toBe(21)
+    expect(ivaDentro(110, 10)).toBe(10)
+  })
+  it('el plazo del 303 (si cae en fin de semana, el lunes) y los días hábiles', () => {
+    expect(plazo303('2026-11-13')).toEqual({ trimestre: '4T 2026', hasta: '2027-02-01' })
+    expect(plazo303('2027-02-10')).toEqual({ trimestre: '1T 2027', hasta: '2027-04-20' })
+    expect(plazo303('2026-08-01')).toEqual({ trimestre: '3T 2026', hasta: '2026-10-20' })
+    expect(diasHabiles('2026-12-04T10:00:00Z', '2026-12-07')).toBe(1)
+    expect(diasHabiles('2026-12-01', '2026-12-04')).toBe(3)
+  })
+  it('euros, con el punto de los miles', () => {
+    expect(euros(5120.3)).toBe('5.120,30 €')
+    expect(euros(-152.79)).toBe('−152,79 €')
+  })
+  it('«Todo al día»: sin nada de más de 7 días ni documentos viejos; lo de esta semana se dice', () => {
+    const fila = (dias: number): FilaJustificante => ({ id: String(dias), fecha: '2026-12-01', concepto: 'X', importe: -10, banco: null, estado: 'sin_justificante', porque: '', iva: null, tipoIva: null, proveedor: null, correo: null, dias, clave: 'X' })
+    expect(resumir([], [], HOY).linea).toBe('Todo al día')
+    expect(resumir([fila(3)], [], HOY)).toMatchObject({ alDia: true, linea: 'Todo al día · 1 movimiento de esta semana aún sin justificante' })
+    expect(resumir([fila(8)], [], HOY)).toMatchObject({ alDia: false, linea: 'Faltan 1 justificante · 10,00 €' })
+    const doc = { id: 'd', tipo: 'factura' as const, llego: '2026-11-30T09:00:00Z', fecha: null, importe: 5, nombre: 'Y', estado: 'en_revision' }
+    expect(resumir([], [doc], HOY)).toMatchObject({ alDia: false, documentosViejos: 1 })
+  })
+})
+
+describe('4 · Los fijos de cada mes', () => {
+  const historial = ['2026-08-01', '2026-09-01', '2026-10-01', '2026-11-02'].map((f) => ({ f, i: -327.99, c: 'CAIXARENTING ARV.' }))
+    .concat(['2026-08-30', '2026-09-30', '2026-10-30', '2026-11-30'].map((f) => ({ f, i: -608.54, c: 'TGSS.COTIZACION 0' })))
+    .concat([{ f: '2026-10-05', i: -40, c: 'HUB DESPACHOS' }])
+  it('el renting de cada mes es un fijo; la Seguridad Social no (no lleva factura); lo de un mes, tampoco', () => {
+    const f = fijosPrevistos({ movimientos: [], historial }, [], '2026-12-04')
+    expect(f.map((x) => x.clave)).toEqual(['CAIXARENTING ARV'])
+    expect(f[0]).toMatchObject({ importe: 327.99, dia: 1, tieneFactura: false, aviso: false })
+  })
+  it('desde el día 5 sin factura del mes, aviso; con la factura (por el importe aunque el nombre sea otro), no', () => {
+    expect(fijosPrevistos({ movimientos: [], historial }, [], '2026-12-05')[0].aviso).toBe(true)
+    const recientes = [{ n: 'CAIXABANK EQUIPMENT FINANCE SA', m: '2026-12', t: 327.99 }]
+    expect(fijosPrevistos({ movimientos: [], historial, recientes }, [], '2026-12-05')[0]).toMatchObject({ tieneFactura: true, aviso: false })
+  })
+})

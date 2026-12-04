@@ -294,6 +294,8 @@ export const CONTA = {
     bancos: 'bancos',
     /** X29 · Conciliar: la Gestión de extractos bancarios de ERP10 (maqueta nucleo_23). */
     conciliar: 'bancos/conciliar',
+    /** A22 · «Banco sin justificante»: cada movimiento con su factura o su documento, y la tarea de Bitrix24. */
+    sinJustificante: 'bancos/sin-justificante',
     /** Una pestaña de Bancos, o una de sus acciones (subir, hecho-por-folvy). */
     bancosPestana: 'bancos/:pestana',
     /** M01 · La muestra de las tres piezas comunes, con datos inventados. Solo fuera de producción (module.tsx). */

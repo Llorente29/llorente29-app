@@ -1,0 +1,19 @@
+{
+ "_que": "A22 · contexto de producción (0100), medido en SOLO LECTURA el 04/12 a las 19:32 UTC con la consulta de analizar.mjs sql-contexto (CAMINO_TABLAS y CAMINO_FUNCIONES del workflow): no existe ninguna de las cuatro tablas ni de las nueve funciones (también conta_justificante_correo_poner, medida a las 20:38 UTC); nada en el camino del pedido; la 0100 no está en el historial. Lo que lee la función de datos (bank_movement, bank_match, journal_entry, supplier_invoice, customer_invoice, document_inbox, conta_crm…) no se toca.",
+ "medido": "2026-12-04T20:38Z",
+ "tanda": {
+  "supabase/migrations/20261210T0100_a22_banco_sin_justificante.sql": "9bb22d9e61641b03c40769ab57f436ac"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
