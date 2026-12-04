@@ -182,8 +182,8 @@ export class ClienteErp10 {
   private readonly empresa: EmpresaDeLaLista
   private token: string | null = null
   private nifVisto: string | null = null
-  /** A20t · Las subcuentas que tiene ERP10 (del listado, una vez por conexión). */
-  private subcuentasVistas: Set<string> | null = null
+  /** A20u · Las subcuentas que ya se sabe que tiene ERP10 (vistas o dadas de alta en esta conexión). */
+  private readonly subcuentasVistas = new Set<string>()
   /** X38 · El nombre de la empresa abierta, el que dice ERP10 (/api/parametros: NombreComercial o NombreFiscal). */
   private nombreVisto: string | null = null
   /** X38 · En la empresa de pruebas: el NIF de ERP10 no es el de la sociedad (no para; se dice). */
@@ -441,15 +441,24 @@ export class ClienteErp10 {
   }
   // ── X10b · Escribir (solo con `escribir`) ─────────────────────────────────────
   /** ¿Tiene ERP10 la subcuenta? */
-  // A20t (04/12) · «GET /api/subcuentas/{código}» no existe en ERP10 (contesta 405, la prueba de QBO de noviembre), y la
-  // ficha suelta («/api/subcuentas/subcuenta/{código}») contesta 500 a la que no tiene, como Diez. Lo fiable es el listado
-  // de la empresa: se lee una vez por conexión y se apunta lo que se da de alta.
+  // A20u (04/12) · Una subcuenta, una o dos preguntas. «GET /api/subcuentas/{código}» no existe en ERP10 (405) y leer el
+  // listado entero de QBO pasa de los 150 s de la función (A20t). Primero el listado filtrado por ese código (una página):
+  // si la trae, la tiene; si viene vacío, no. Si trae otras (ERP10 no ha filtrado), la ficha suelta
+  // («/api/subcuentas/subcuenta/{código}»): 200 con su código, la tiene; 404 o vacía, no; otra cosa, no se adivina: se para.
   async tieneSubcuenta(codigo: string): Promise<boolean> {
-    if (!this.subcuentasVistas) {
-      const xs = await this.todas<Record<string, unknown>>('/api/subcuentas')
-      this.subcuentasVistas = new Set(xs.map((x) => String(x.Codigo ?? '').trim()).filter(Boolean))
+    const k = codigo.trim()
+    if (this.subcuentasVistas.has(k)) return true
+    const l = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(`/api/subcuentas?${q({ $filter: `Codigo eq '${k}'`, $top: 5, $skip: 0 })}`)
+    const filas = l.status === 200 ? (Array.isArray(l.json) ? l.json : l.json?.Datos) : null
+    if (Array.isArray(filas)) {
+      if (filas.some((x) => String(x.Codigo ?? '').trim() === k)) { this.subcuentasVistas.add(k); return true }
+      if (filas.length === 0) return false
     }
-    return this.subcuentasVistas.has(codigo.trim())
+    const r = await this.get<unknown>(`/api/subcuentas/subcuenta/${encodeURIComponent(k)}`)
+    const ficha = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null | undefined
+    if (r.status === 200 && ficha && String(ficha.Codigo ?? '').trim() === k) { this.subcuentasVistas.add(k); return true }
+    if (r.status === 404 || r.status === 204 || (r.status === 200 && (ficha == null || Object.keys(ficha).length === 0))) return false
+    throw new ErrorErp10(`ERP10 no dice si tiene la subcuenta ${k} (listado ${l.status}, ficha ${r.status}): no se adivina`, r.status)
   }
   /** Da de alta una subcuenta (código y nombre; NIF si lo tiene). */
   async crearSubcuenta(sc: { Codigo: string; Descripcion: string; NIF?: string | null }): Promise<void> {
@@ -457,7 +466,7 @@ export class ClienteErp10 {
     const cuerpo = { Codigo: sc.Codigo, Descripcion: sc.Descripcion.slice(0, 60), ...(sc.NIF ? { NIF: sc.NIF.slice(0, 14) } : {}) }
     const r = await this.llamar('POST', '/api/subcuentas/add', undefined, cuerpo)
     if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha dado de alta la subcuenta ${sc.Codigo} (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
-    this.subcuentasVistas?.add(sc.Codigo.trim())
+    this.subcuentasVistas.add(sc.Codigo.trim())
   }
   /** Da de alta una factura (FacturaData); devuelve la que ERP10 guarda, con su Documento. */
   async altaFactura(fd: Record<string, unknown>): Promise<Record<string, unknown>> {
