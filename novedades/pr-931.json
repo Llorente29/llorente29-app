@@ -1,0 +1,11 @@
+[
+ {
+  "id": "931-1",
+  "pr": 931,
+  "fecha": "2026-12-04T05:32:06Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "cada factura entra en ERP10 en su serie (la 1, la 3, la S), con su PDF, y se puede probar antes en una empresa de pruebas de ERP10.",
+  "ruta": null
+ }
+]
