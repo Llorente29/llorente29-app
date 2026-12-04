@@ -1,0 +1,22 @@
+{
+ "_que": "A20p · contexto de producción (1600), medido en SOLO LECTURA el 04/12 a las 08:00: tras la 1400/1500 (A20n/A20o, real en verde), «Preparar» de GoCardless de noviembre de QBO deja 281 preparados y 1 pendiente: el cobro PM01XYP0ZD2W76R5TQ6BHPJ6YSPW (145,20) repartido entre la 2905 (Lelimar, 72,60) y la 2904 (Stefany, 72,60, «:reparto»), sin cobros apuntados en ninguna de las dos. Es el único cobro de GoCardless con reparto. La 1600 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-04T07:00Z",
+ "tanda": {
+  "supabase/migrations/20261209T1600_a20p_gc_reparto.sql": "9509468d72314227a09115b571a3abf9"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_gc_asientos_plan(uuid,date)",
+   "public.conta_gc_asientos_preparar(uuid,date,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
