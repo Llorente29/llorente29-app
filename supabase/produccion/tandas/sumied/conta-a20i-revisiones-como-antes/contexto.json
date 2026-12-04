@@ -1,0 +1,21 @@
+{
+ "_que": "A20i · contexto de producción (0900), medido en SOLO LECTURA el 03/12 a las 21:50: visto bueno vivo de la serie 1 203 · 24.931,81 (A20g); revisiones vivas de la serie 1 203 (el 1008 sin revisión, sustituida por la A20g; el 1266 con 1.284,00, de Julio a las 21:13); «Emitir» para con «Falta 1 factura por revisar de las 218». Nada emitido. La 0900 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-03T20:45Z",
+ "tanda": {
+  "supabase/migrations/20261209T0900_a20i_revisiones_como_antes.sql": "4b1ca14f0177902e998de3a990aa434b"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_factura_revision"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
