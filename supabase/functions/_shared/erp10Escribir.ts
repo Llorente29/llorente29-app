@@ -23,6 +23,7 @@
 //   4. El PDF, después: si no se sube, la factura sigue en ERP10 y se dice.
 
 import { descripcionRecibida, textoDiez } from './diezTexto.ts'
+import { pdfLigero } from './pdfLigero.ts'
 import type { AsientoParaApi, DiaParaApi, EmitidaParaApi, RecibidaParaApi } from './erp10Ficheros.ts'
 
 // X10c: la recibida y la emitida, como las lee la salida a ERP10 (erp10Ficheros.ts), con las cuentas
@@ -286,7 +287,16 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
   const v = t.envio
   if (!t.tomado) {
     if (v.estado === 'en_erp10') {
-      return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio ?? undefined, serie: v.erp10_serie ?? undefined, documento: v.erp10_documento ?? undefined, enlazada: v.enlazada, pdf: v.pdf, sinApuntar: !v.lote_id }
+      // A20v · La que entró y se quedó sin su PDF (lo escribió Sumied: no enlazada), con el PDF otra vez.
+      let pdfYa = v.pdf
+      let porquePdf: string | undefined
+      if (v.pdf === 'fallo' && pdf && !v.enlazada && v.erp10_ejercicio && v.erp10_serie && v.erp10_documento) {
+        const r = await subirPdf(pdf, v.erp10_ejercicio, v.erp10_serie, v.erp10_documento, p)
+        await p.poner(v.id, { pdf: r.estado, motivo: r.motivo })
+        pdfYa = r.estado
+        porquePdf = r.motivo ?? undefined
+      }
+      return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio ?? undefined, serie: v.erp10_serie ?? undefined, documento: v.erp10_documento ?? undefined, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: !v.lote_id, ...(porquePdf ? { porque: porquePdf } : {}) }
     }
     if (v.estado === 'duda') return { ...base, estado: 'duda', porque: v.motivo ?? undefined, ...(v.duda ? { duda: v.duda } : {}) }
     return { ...base, estado: 'en_marcha', porque: 'Otro envío la está metiendo en ERP10 ahora mismo (otra pestaña u otro clic). Espera un momento y vuelve a mirar.' }
@@ -322,16 +332,22 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
   let estadoPdf: 'subido' | 'fallo' | null = null
   let motivoPdf: string | null = null
   if (pdf && (!enlazada || e.propia)) {
-    try {
-      const bytes = await p.pdf(pdf.ruta)
-      const r = await p.erp10.subirDocumento({ Ejercicio: ejercicio, Serie: serie, Documento: documento, NombreArchivo: pdf.nombre, Archivo: base64(bytes) })
-      estadoPdf = r.status === 200 ? 'subido' : 'fallo'
-      motivoPdf = r.status === 200 ? null : `ERP10 no ha guardado el PDF (${r.status}): ${r.motivo ?? 'sin motivo'}`
-    } catch (err) { estadoPdf = 'fallo'; motivoPdf = `No se ha subido el PDF: ${mensaje(err)}` }
+    const r = await subirPdf(pdf, ejercicio, serie, documento, p)
+    estadoPdf = r.estado; motivoPdf = r.motivo
     await p.poner(v.id, { pdf: estadoPdf, motivo: motivoPdf })
   }
   if (otraSerie) return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, porque: otraSerie, parar: true }
   return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, ...(motivoPdf ? { porque: motivoPdf } : {}) }
+}
+
+/** El PDF de una factura a su asiento de ERP10. A20v · La copia que sube, comprimida sin perder nada (el logo sin comprimir
+ *  dejaba el PDF de QBO en 3,9 MB y ERP10 no lo guarda: 500). Nunca lanza: dice cómo ha ido. */
+async function subirPdf(pdf: { ruta: string; nombre: string }, ejercicio: string, serie: string, documento: number, p: PuertoEscribir): Promise<{ estado: 'subido' | 'fallo'; motivo: string | null }> {
+  try {
+    const bytes = await p.pdf(pdf.ruta)
+    const r = await p.erp10.subirDocumento({ Ejercicio: ejercicio, Serie: serie, Documento: documento, NombreArchivo: pdf.nombre, Archivo: base64(await pdfLigero(bytes)) })
+    return r.status === 200 ? { estado: 'subido', motivo: null } : { estado: 'fallo', motivo: `ERP10 no ha guardado el PDF (${r.status}): ${r.motivo ?? 'sin motivo'}` }
+  } catch (err) { return { estado: 'fallo', motivo: `No se ha subido el PDF: ${mensaje(err)}` } }
 }
 
 /** Las cuentas que ERP10 no tiene, de las que usa lo que va a entrar, antes de escribirlo. */
