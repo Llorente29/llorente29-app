@@ -1,0 +1,11 @@
+[
+ {
+  "id": "970-1",
+  "pr": 970,
+  "fecha": "2026-12-04T18:50:07Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "en el paso 3, si quedan diferencias, el botón **«Traer lo nuevo de ERP10»** busca lo que se ha metido a mano en ERP10 desde el día de inicio, lo enseña uno a uno y, si confirmas, lo trae a Sumied y vuelve a comparar.",
+  "ruta": null
+ }
+]
