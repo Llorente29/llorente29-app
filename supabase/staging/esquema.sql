@@ -52780,7 +52780,9 @@ begin
     if v_ya.entry_id is not null and exists (select 1 from public.journal_entry e where e.id = v_ya.entry_id and e.status in ('propuesto', 'borrador', 'validado')) then
       v_seguian := v_seguian + 1; continue;
     end if;
-    v_entry := null; v_nota := null; v_f := null;
+    v_entry := null; v_nota := null;
+    -- A20l · Sin factura (un ingreso en el banco, o un cobro sin cliente) v_f queda con sus campos a nulo, no «sin asignar».
+    select null::uuid as id, null::text as numero, null::numeric as cobrado, null::numeric as total into v_f;
     if v_x.clase = 'cobro' and v_x.party_id is not null then
       select * into v_f from public._conta_gc_factura_de_cobro(v_c.id, v_x.gc_id);
     end if;
