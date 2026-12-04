@@ -1,0 +1,4 @@
+# A21 · «Validarlos»: los cobros preparados del mes (GoCardless, o banco y tarjeta), validados de una vez. Solo añade una función.
+# Rama conta/a21-validar-cobros. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a21-validar-cobros.sql
+supabase/migrations/20261209T2000_a21_validar_cobros.sql

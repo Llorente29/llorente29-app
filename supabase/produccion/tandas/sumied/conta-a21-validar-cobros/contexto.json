@@ -1,0 +1,19 @@
+{
+ "_que": "A21 · contexto de producción (2000), medido en SOLO LECTURA el 04/12 a las 12:35: noviembre de QBO con las 217 facturas en ERP10; 282 asientos de GoCardless y 87 de banco y tarjeta preparados (propuestos). conta_x36_cobros_validar no está. La 2000 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-04T11:35Z",
+ "tanda": {
+  "supabase/migrations/20261209T2000_a21_validar_cobros.sql": "ef6faf414fd37ca340a8b5fbe67cc2b9"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -287,6 +287,24 @@ export async function prepararAsientosGc(companyId: string, mes: string, quien: 
   return rpc<Record<string, unknown>>('conta_gc_asientos_preparar', { p_company: companyId, p_mes: mes, p_quien_nombre: quien })
 }
 
+// ── A21 · Validar de una vez los cobros preparados del mes (conta_x36_cobros_validar, de la 20261209T2000) ──────────
+export type QueCobros = 'gocardless' | 'banco'
+/** Los valida por tandas hasta que no queda ninguno (o una tanda no avanza). Lanza si la base dice que no. */
+export async function validarCobrosX36(companyId: string, mes: string, que: QueCobros, quien: string | null,
+  alPaso: (hechos: number, quedan: number) => void = () => {}): Promise<{ validados: number; noPudo: { concepto: string | null; porque: string }[] }> {
+  let validados = 0
+  const noPudo = new Map<string, { concepto: string | null; porque: string }>()
+  for (let i = 0; i < 200; i++) {
+    const r = await rpc<{ validados: number; quedan: number; no_pudo: { entry_id: string; concepto: string | null; porque: string }[] }>(
+      'conta_x36_cobros_validar', { p_company: companyId, p_mes: mes, p_que: que, p_quien_nombre: quien })
+    validados += Number(r.validados ?? 0)
+    for (const x of r.no_pudo ?? []) noPudo.set(x.entry_id, { concepto: x.concepto, porque: x.porque })
+    alPaso(validados, Number(r.quedan ?? 0))
+    if (!Number(r.quedan) || !Number(r.validados)) break
+  }
+  return { validados, noPudo: [...noPudo.values()] }
+}
+
 // ── X36 · La contabilidad de noviembre de QBO, de Sumied a ERP10 ────────────────────────────────────────────────────
 // Funciones (regla 40, de la migración 20261129T1955): conta_x36_del_mes y conta_x36_cobros_preparar.
 

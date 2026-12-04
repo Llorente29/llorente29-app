@@ -13,6 +13,7 @@ import { importe } from '@/modules/conta/erp10/salida'
 import { fraseDePreparar } from '@/modules/conta/erp10/qbo'
 import { cobrosEnOrden, comoEstaCobro, queEsCobro, resumenCobros, type DelMesX36 } from '@/modules/conta/erp10/x36'
 import { prepararCobrosX36 } from '@/modules/conta/services/erp10Service'
+import { ValidarCobros } from '@/modules/conta/libros/ValidarCobros'
 
 const dia = (f: string) => (/^\d{4}-\d{2}-\d{2}/.test(f) ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : '—')
 
@@ -48,6 +49,7 @@ export function CobrosDelMes({ companyId, mes, mesTexto, quien, datos, preparado
         <button type="button" className={pendientes ? 'cxe-ambar' : 'cxe-enlace'} disabled={haciendo} onClick={() => { void preparar() }}>
           {haciendo ? 'Preparando…' : `Preparar los cobros de ${mesTexto}`}
         </button>
+        {!pendientes && filas.length > 0 && <ValidarCobros companyId={companyId} mes={mes} que={'banco'} quien={quien} alAcabar={() => { preparado() }} />}
         {filas.length > 0 && <button type="button" className={pendientes ? 'cxe-ambar-sec' : 'cxe-enlace'} aria-expanded={ver} onClick={() => setVer((v) => !v)}>
           {ver ? 'Ocultar la lista' : `Ver la lista${pendientes ? ` · ${pendientes} pendientes de revisar` : ''}`}
         </button>}
