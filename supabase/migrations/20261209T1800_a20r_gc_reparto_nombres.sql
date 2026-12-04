@@ -4,31 +4,11 @@
 -- conta_gc_asientos_del_mes: record "v_r" has no field "numero"». La A20p (1600) busca la factura del reparto con una
 -- consulta sin alias: cuando la encuentra (el cobro de Lelimar y Stefany), v_r toma la forma de la consulta y no tiene
 -- «numero» ni «nombre». Esta tanda: la misma consulta con sus alias. Nada más cambia.
--- Y la tabla conta_gc_devolucion «si no está» (en producción está, de la A20o; en staging la quitó la vuelta atrás de la
--- prueba de la A20o): sin ella el plan no se puede leer.
 -- Misma firma. Su respaldo, antes. No escribe en ninguna fila. Nada en el camino del pedido.
 --
 -- cambia: public._conta_gc_asientos_plan(uuid,date) · prueba: supabase/staging/sql/20261209_a20r_gc_reparto_nombres_prueba.sql
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261209T1800_a20r_gc_reparto_nombres.down.sql
-
-create table if not exists public.conta_gc_devolucion (
-  company_id uuid not null references public.company(id) on delete cascade,
-  account_id uuid not null references public.accounts(id) on delete cascade,
-  gc_id text not null,
-  fecha date not null,
-  payout_gc_id text,
-  origen text not null,
-  creado_en timestamptz not null default now(),
-  primary key (company_id, gc_id)
-);
-alter table public.conta_gc_devolucion enable row level security;
-drop policy if exists conta_gc_devolucion_leer on public.conta_gc_devolucion;
-create policy conta_gc_devolucion_leer on public.conta_gc_devolucion
-  for select to authenticated using (public.belongs_to_account(account_id));
-revoke all on public.conta_gc_devolucion from anon;
-grant select on public.conta_gc_devolucion to authenticated;
-grant all on public.conta_gc_devolucion to service_role;
 
 select public._respaldar_funcion('public._conta_gc_asientos_plan(uuid,date)', '20261209T1800_a20r_gc_reparto_nombres');
 

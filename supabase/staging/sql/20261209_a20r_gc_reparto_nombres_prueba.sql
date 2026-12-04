@@ -1,7 +1,7 @@
 -- supabase/staging/sql/20261209_a20r_gc_reparto_nombres_prueba.sql
 --
 -- SOLO STAGING. Prueba de la 20261209T1800 (A20r), con \i dentro de la transacción y ROLLBACK: staging no cambia.
---   1. La 1800: la factura del reparto se lee con sus alias, y el plan se puede llamar.
+--   1. La 1800: la factura del reparto se lee con sus alias.
 --   2. La vuelta atrás: el plan como estaba.
 
 \set ON_ERROR_STOP 1
@@ -17,9 +17,8 @@ declare v_n int;
 begin
   if strpos((select prosrc from pg_proc where oid = 'public._conta_gc_asientos_plan(uuid,date)'::regprocedure), 'concat_ws(''/'', ci.series_code, ci.number::text)) as numero') = 0 then
     raise exception 'PRUEBA A20r · 1: el plan no lee la factura del reparto con sus alias.'; end if;
-  select count(*) into v_n from public._conta_gc_asientos_plan('aaaaaaaa-0000-4000-8000-00000000a201', date '2026-11-01');
-  if v_n <> 0 then raise exception 'PRUEBA A20r · 1: una empresa que no existe da % filas.', v_n; end if;
-  raise notice 'PRUEBA A20r · 1: la factura del reparto con sus alias, y el plan se puede llamar. OK';
+  -- El plan no se llama aquí: en staging falta conta_gc_devolucion (la quitó la vuelta atrás de la prueba de la A20o).
+  raise notice 'PRUEBA A20r · 1: la factura del reparto con sus alias. OK';
 end $$;
 \i supabase/vuelta-atras/20261209T1800_a20r_gc_reparto_nombres.down.sql
 do $$ begin
