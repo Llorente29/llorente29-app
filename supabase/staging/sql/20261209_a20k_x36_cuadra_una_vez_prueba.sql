@@ -18,16 +18,16 @@ end $$;
 create temp table _antes on commit drop as select md5(pg_get_functiondef('public._conta_x36_cuadra(uuid,date)'::regprocedure)) h;
 \i supabase/migrations/20261209T1100_a20k_x36_cuadra_una_vez.sql
 do $$
-declare v_e constant uuid := 'aaaaaaaa-0000-4000-8000-0000000a20k1';
+declare v_e constant uuid := 'aaaaaaaa-0000-4000-8000-0000000a2001';
 begin
   if public._conta_x36_cuadra(v_e, date '2026-11-01') then raise exception 'PRUEBA A20k · 1: una empresa que no existe cuadra.'; end if;
-  if current_setting('conta_x36.cuadra_aaaaaaaa000040008000' || '0000000a20k1' || '_202611', true) is distinct from 'f' then
+  if current_setting('conta_x36.cuadra_aaaaaaaa000040008000' || '0000000a2001' || '_202611', true) is distinct from 'f' then
     raise exception 'PRUEBA A20k · 1: no ha guardado el cuadre en la transacción.'; end if;
   raise notice 'PRUEBA A20k · 1: no cuadra, como antes, y queda guardado. OK';
-  perform set_config('conta_x36.cuadra_aaaaaaaa0000400080000000000a20k1_202611', 't', true);
+  perform set_config('conta_x36.cuadra_aaaaaaaa0000400080000000000a2001_202611', 't', true);
   if not public._conta_x36_cuadra(v_e, date '2026-11-01') then raise exception 'PRUEBA A20k · 2: no ha leído lo guardado.'; end if;
   raise notice 'PRUEBA A20k · 2: la segunda llamada lee lo guardado. OK';
-  if public._conta_x36_cuadra(v_e, date '2026-12-01') or public._conta_x36_cuadra('aaaaaaaa-0000-4000-8000-0000000a20k2', date '2026-11-01') then
+  if public._conta_x36_cuadra(v_e, date '2026-12-01') or public._conta_x36_cuadra('aaaaaaaa-0000-4000-8000-0000000a2002', date '2026-11-01') then
     raise exception 'PRUEBA A20k · 3: otra empresa u otro mes leen lo guardado.'; end if;
   raise notice 'PRUEBA A20k · 3: otra empresa u otro mes calculan el suyo. OK';
 end $$;
