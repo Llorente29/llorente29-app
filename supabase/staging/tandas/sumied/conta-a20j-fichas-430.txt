@@ -1,0 +1,4 @@
+# A20j · la prueba en ROLLBACK de la 1000 (la cuenta, la empresa de QBO y los 8 clientes con sus fichas, inventados; la guarda,
+# la 1000, otra vez y la vuelta atrás exacta).
+supabase/migrations/20261209T1000_a20j_fichas_430.sql
+supabase/staging/sql/20261209_a20j_fichas_430_prueba.sql
