@@ -1,0 +1,4 @@
+# A24 · la prueba en ROLLBACK de la 0200 y la 0210.
+supabase/migrations/20261210T0200_a24_tipo_de_gasto_traido.sql
+supabase/migrations/20261210T0210_a24_tipo_de_gasto_traido_datos.sql
+supabase/staging/sql/20261210_a24_tipo_de_gasto_traido_prueba.sql
