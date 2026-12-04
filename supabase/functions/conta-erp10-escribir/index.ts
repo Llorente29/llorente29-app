@@ -41,6 +41,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOPE_MS = 40_000;
+const POR_LLAMADA = 3;
 const EN_LA_DEMO = "En la demo no se escribe en ERP10.";
 type Clase = "recibida" | "emitida" | "asiento" | "dia";
 const PRIMERA: Record<Clase, string> = {
@@ -119,7 +120,10 @@ Deno.serve(async (req) => {
     // X10f · La misma pieza que la cola (_shared/erp10Sacar.ts y erp10Puerto.ts): aquí, «a mano» y apuntado con la sesión de quien pulsa.
     const puertos = await puertosDelServidor(srv, { accountId: co.account_id, companyId, quien, como: "a_mano", apuntaCon: sb });
     if (!puertos) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
-    const { resultados, quedan, sinApuntar: apuntado } = await sacarYApuntar(base, puertos(mes), () => Date.now() - t0 > TOPE_MS);
+    // A20y · Además del tiempo, como mucho POR_LLAMADA facturas por llamada: cada PDF se lee y se comprime aquí, y con 7
+    // de 3,9 MB la función pasó de su límite de memoria y CPU (546 WORKER_LIMIT, QBO 04/12) y cortó una a medias.
+    let vistas = 0;
+    const { resultados, quedan, sinApuntar: apuntado } = await sacarYApuntar(base, puertos(mes), () => vistas++ >= POR_LLAMADA || Date.now() - t0 > TOPE_MS);
     console.log(JSON.stringify({ pedidas: pedidas.length, en_erp10: resultados.filter((r) => r.estado === "en_erp10").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, quedan: quedan.length }));
     return json({ ok: true, resultados, quedan, sinApuntar: apuntado, empresa: String(z.codigo_erp10).trim() });
   } catch (e) {

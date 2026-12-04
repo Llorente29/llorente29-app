@@ -287,10 +287,11 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
   const v = t.envio
   if (!t.tomado) {
     if (v.estado === 'en_erp10') {
-      // A20v · La que entró y se quedó sin su PDF (lo escribió Sumied: no enlazada), con el PDF otra vez.
+      // A20v · La que entró y se quedó sin su PDF (lo escribió Sumied: no enlazada), con el PDF otra vez. A20y: también la que
+      // se cortó antes de subirlo (pdf sin poner).
       let pdfYa = v.pdf
       let porquePdf: string | undefined
-      if (v.pdf === 'fallo' && pdf && !v.enlazada && v.erp10_ejercicio && v.erp10_serie && v.erp10_documento) {
+      if (v.pdf !== 'subido' && pdf && !v.enlazada && v.erp10_ejercicio && v.erp10_serie && v.erp10_documento) {
         const r = await subirPdf(pdf, v.erp10_ejercicio, v.erp10_serie, v.erp10_documento, p)
         await p.poner(v.id, { pdf: r.estado, motivo: r.motivo })
         pdfYa = r.estado
