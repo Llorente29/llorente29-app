@@ -49948,7 +49948,7 @@ begin
       join public.journal_entry e on e.id = l.entry_id and e.account_id = l.account_id
       join public.company_account a on a.id = l.company_account_id and a.account_id = l.account_id
      where l.account_id = v_c.account_id and l.company_id = v_c.id
-       and e.status in ('validado', 'anulado') and e.entry_date between v_y.starts_on and p_fecha
+       and e.status in ('validado', 'anulado') and e.entry_date between greatest(v_z.desde, v_y.starts_on) and p_fecha   -- A21f
      group by a.id, a.code, a.template_code, a.name
   ),
   mov as (
