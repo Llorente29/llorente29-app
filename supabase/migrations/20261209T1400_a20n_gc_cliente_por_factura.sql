@@ -8,7 +8,8 @@
 -- más de una ficha). Esta tanda: el cliente de un cobro es, primero, el de la factura en que se facturó; si no tiene factura,
 -- el de antes. Con eso los 43 se preparan contra la 430 de quien se facturó. Quedan pendientes, como deben, los 4 cobros
 -- devueltos sin factura (411,40 €) y sus 4 devoluciones.
--- Misma firma. Su respaldo, antes. No escribe en ninguna fila. Nada en el camino del pedido.
+-- Sobre la función de producción (la de la X33b: la factura de cada cobro por conta_gc_cobro_factura, «Sin factura atada»):
+-- solo cambia de dónde sale el cliente. Misma firma. Su respaldo, antes. No escribe en ninguna fila. Nada en el camino del pedido.
 --
 -- cambia: public._conta_gc_asientos_plan(uuid,date) · prueba: supabase/staging/sql/20261209_a20n_gc_cliente_por_factura_prueba.sql
 --
@@ -61,8 +62,8 @@ begin
     else
       v_cta := v_pre || lpad(v_x.codigo_cliente::text, v_d - length(v_pre), '0');
     end if;
-    v_num := case when v_x.party_id is null then null else public._conta_gc_factura_del_cobro(p_company, v_x.party_id, v_x.importe, v_x.fecha) end;
-    if v_num is null then v_pen := v_pen || 'Falta el número de factura'::text; end if;
+    v_num := case when v_x.party_id is null then null else (select f.numero from public._conta_gc_factura_de_cobro(p_company, v_x.gc_id) f) end;
+    if v_num is null then v_pen := v_pen || 'Sin factura atada'::text; end if;
     v_con := coalesce(v_num, '—') || '-' || coalesce(v_x.nombre, 'sin nombre');
     if v_x.importe is null or v_x.importe <= 0 then v_pen := v_pen || 'El cobro tiene que ser mayor que cero'::text; end if;
     clase := 'cobro'; gc_id := v_x.gc_id; fecha := v_x.fecha; importe := v_x.importe; party_id := v_x.party_id; nombre := v_x.nombre;

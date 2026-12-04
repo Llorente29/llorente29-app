@@ -1,5 +1,8 @@
 # A20n · Los asientos de GoCardless buscan el cliente de cada cobro por la factura en que se facturó (antes, solo por el
-# cliente de GoCardless, vacío en 43 cobros de noviembre de QBO). Solo una función, con respaldo.
+# cliente de GoCardless, vacío en 43 cobros de noviembre de QBO). Sobre la función de producción (X33b), con respaldo.
+# A20o · Los 4 cobros devueltos de MONTI (noviembre de QBO) y sus devoluciones, apuntados en su día: tabla
+# conta_gc_devolucion con sus 4 filas, el plan y «Preparar», con respaldo.
 # Rama conta/a20n-gc-cliente-por-factura. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 cuenta: scripts/conta/produccion/cuentas/a20n-gc-cliente-por-factura.sql
 supabase/migrations/20261209T1400_a20n_gc_cliente_por_factura.sql
+supabase/migrations/20261209T1500_a20o_gc_devoluciones.sql
