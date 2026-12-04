@@ -1,0 +1,21 @@
+{
+ "_que": "A21f · contexto de producción (0000), medido en SOLO LECTURA el 04/12 a las 20:20: conta_erp10_comprobar suma los saldos de Sumied desde el inicio del ejercicio (texto medido, una vez) y la lectura de ERP10 del paso 3 va desde conta_erp10_salida_empresa.desde (01/11/2026 en QBO). Lo traído de 2026 de QBO, dado por bueno a las 18:49. La 0000 no está en el historial.",
+ "medido": "2026-12-04T19:20Z",
+ "tanda": {
+  "supabase/migrations/20261210T0000_a21f_comparar_desde_el_inicio.sql": "9112cfdb928513d6aa019640178c6738"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_erp10_comprobar(uuid,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

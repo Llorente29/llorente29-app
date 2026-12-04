@@ -1,0 +1,3 @@
+# A21f · Paso 3 de Salida a ERP10: los saldos de Sumied desde el mismo día que los de ERP10. Solo cambia una función.
+# Rama conta/a21f-comparar-todo-el-ano. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+supabase/migrations/20261210T0000_a21f_comparar_desde_el_inicio.sql
