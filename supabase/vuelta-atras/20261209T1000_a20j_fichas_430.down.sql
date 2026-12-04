@@ -41,3 +41,5 @@ begin
   delete from public.conta_respaldo_a20j;
   raise notice 'A20j · 1000 vuelta atrás: los 8 clientes, como estaban.';
 end $vuelta$;
+-- La tabla de respaldo la creó la tanda: fuera, para que todo quede como estaba.
+drop table if exists public.conta_respaldo_a20j;
