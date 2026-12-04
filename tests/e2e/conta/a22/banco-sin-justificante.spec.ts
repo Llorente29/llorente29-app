@@ -42,6 +42,7 @@ test('A22 · 1366 × 768: con lo de staging, «No lleva factura» con su motivo 
 
   const pendiente = page.locator('[data-prueba="a22-fila"][data-estado="sin_justificante"]').first()
   if (await pendiente.count()) {
+    console.log('[A22] «No lleva factura» y «Deshacer», contra la base de staging.')
     await pendiente.getByRole('button', { name: 'No lleva factura' }).click()
     const dialogo = page.locator('[data-prueba="a22-no-lleva"]')
     await expect(dialogo.getByRole('button', { name: 'Apuntar' })).toBeDisabled()
@@ -54,6 +55,7 @@ test('A22 · 1366 × 768: con lo de staging, «No lleva factura» con su motivo 
     await deshacer.click()
     await expect(page.locator('[data-prueba="a22-frase"]')).toHaveText('Deshecho: el movimiento vuelve a buscar su justificante.', { timeout: 30_000 })
   } else {
+    console.log('[A22] En staging no hay ningún movimiento sin justificante: «No lleva factura» no se prueba contra la base.')
     test.info().annotations.push({ type: 'aviso', description: 'En staging no hay ningún movimiento sin justificante: «No lleva factura» no se ha probado contra la base.' })
   }
   expect(errores, 'sin errores de la página').toEqual([])

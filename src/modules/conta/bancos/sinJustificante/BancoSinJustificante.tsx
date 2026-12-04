@@ -60,7 +60,7 @@ export default function BancoSinJustificantePage() {
   return <Vista datos={d.datos} quien={userName ?? null} recargar={d.recargar} leyendo={d.cargando} />
 }
 
-function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantalla; quien: string | null; recargar: () => void; leyendo: boolean }) {
+export function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantalla; quien: string | null; recargar: () => void; leyendo: boolean }) {
   const hoy = datos.hoy ?? hoyEnMadrid()
   const filas = useMemo(() => ordenar(clasificar(datos, hoy)), [datos, hoy])
   const documentos = useMemo(() => datos.documentos ?? [], [datos])
@@ -115,7 +115,10 @@ function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantalla; quie
                 <td className="a22-num">{f.dias}</td>
                 <td>
                   <span className="a22-chip" data-tono={TONO[f.estado]}>{NOMBRE_ESTADO[f.estado]}</span>
-                  <span className="a22-porque">{f.motivo && f.estado === 'no_lleva' ? `${f.motivo}. ` : ''}{f.porque}{f.factura ? ` ${f.factura.nombre} · ${fecha(f.factura.fecha)}` : ''}</span>
+                  {/* La frase de siempre («No hay factura…») no se repite en cada fila: el chip ya lo dice. */}
+                  {!(f.estado === 'sin_justificante' && f.porque.startsWith('No hay factura')) && (
+                    <span className="a22-porque">{f.motivo && f.estado === 'no_lleva' ? `${f.motivo}. ` : ''}{f.porque}{f.factura ? ` ${f.factura.nombre} · ${fecha(f.factura.fecha)}` : ''}</span>
+                  )}
                 </td>
                 <td className="a22-acciones">
                   {esPendiente(f.estado) && <>
