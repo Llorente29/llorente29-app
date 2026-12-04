@@ -100,6 +100,14 @@ describe('un asiento que ya está en ERP10', () => {
     expect(await sacarAsiento(pago, [], m.p)).toMatchObject({ estado: 'duda', porque: 'Ya está en ERP10 (asiento 61).', duda: { que: 'asiento', documento: 61, fecha: '2026-11-05' } })
     expect(m.e.altasA).toBe(0)
   })
+  it('A21c · con apuntesDelDia mira solo su día, sin leer el mes entero', async () => {
+    const m = mundo({ apuntes: [{ Ejercicio: '2026', Serie: '1', Documento: 63, TipoAsiento: 0, Fecha: 20261105, Detalles: [{ Cuenta: '41000012', Debe: 100, Haber: 0 }] }] })
+    const dias: string[] = []
+    m.p.erp10.apuntesDelMes = async () => { throw new Error('no debería leer el mes') }
+    m.p.erp10.apuntesDelDia = async (d) => { dias.push(d); return m.e.apuntes.filter((a) => String(a.Fecha) === d.replaceAll('-', '')) }
+    expect(await sacarAsiento(pago, [], m.p)).toMatchObject({ estado: 'duda', duda: { documento: 63 } })
+    expect(dias).toEqual(['2026-11-05'])
+  })
   it('«Es otro, mándalo»: con la decisión de la persona, sale sin mirar', async () => {
     const m = mundo({ apuntes: [{ Ejercicio: '2026', Serie: '1', Documento: 62, TipoAsiento: 0, Fecha: 20261105, Detalles: [{ Cuenta: '41000012', Debe: 100, Haber: 0 }] }] })
     await sacarAsiento(pago, [], m.p)

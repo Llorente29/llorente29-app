@@ -213,6 +213,12 @@ export interface PuertoEscribir {
     /** X10d · Los apuntes (asientos) de un mes, y el alta de un asiento. */
     apuntesDelMes?(aaaa_mm: string): Promise<{ Ejercicio?: string; Serie?: string; Documento?: number; TipoAsiento?: number; Fecha?: number; Detalles?: { Cuenta?: string; Debe?: number; Haber?: number }[] }[]>
     altaApunte?(ap: Record<string, unknown>): Promise<Record<string, unknown>>
+    /**
+     * A21c · Los apuntes de un solo día (AAAA-MM-DD). Para ver si un asiento ya está, basta su día: leer el mes entero
+     * por cada asiento se hacía eterno con el mes ya lleno (QBO, 04/12: 600 asientos en noviembre; 46 de 74 cortados
+     * por «Signal timed out» y 400 al paginar /api/apuntes).
+     */
+    apuntesDelDia?(aaaa_mm_dd: string): Promise<{ Ejercicio?: string; Serie?: string; Documento?: number; TipoAsiento?: number; Fecha?: number; Detalles?: { Cuenta?: string; Debe?: number; Haber?: number }[] }[]>
   }
   /** X10d · Los números de ERP10 que ya son de otro asiento de Sumied (para no enlazar un asiento a su gemelo). */
   usados?(entryId: string): Promise<Set<string>>
@@ -499,7 +505,11 @@ async function apunteEnErp10(ap: Record<string, unknown>, entryId: string, p: Pu
     const usados = p.usados ? await p.usados(entryId) : new Set<string>()
     const principal = lineaPrincipal(detalles)
     const vistos = new Map<string, { Ejercicio?: string; Serie?: string; Documento?: number }>()
-    for (const d of await p.erp10.apuntesDelMes(`${fecha.slice(0, 4)}-${fecha.slice(4, 6)}`)) {
+    // A21c · Solo su día, si la conexión sabe: el filtro de abajo ya se queda con los de la misma fecha.
+    const delDia = p.erp10.apuntesDelDia
+      ? await p.erp10.apuntesDelDia(`${fecha.slice(0, 4)}-${fecha.slice(4, 6)}-${fecha.slice(6, 8)}`)
+      : await p.erp10.apuntesDelMes(`${fecha.slice(0, 4)}-${fecha.slice(4, 6)}`)
+    for (const d of delDia) {
       if (Number(d.TipoAsiento ?? 0) !== 0 || Number(d.Fecha) !== Number(ap.Fecha) || !principal) continue
       const encaja = (d.Detalles ?? []).some((l) => String(l.Cuenta ?? '').trim() === principal.cuenta && cent(l.Debe) === principal.debe && cent(l.Haber) === principal.haber)
       if (!encaja) continue
