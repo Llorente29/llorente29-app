@@ -39,3 +39,5 @@ begin
   delete from public.conta_respaldo_a20f;
   raise notice 'A20f · 0700 vuelta atrás: el 502, otra vez en la ficha de la sociedad; la ficha del titular, como estaba.';
 end $vuelta$;
+-- La tabla de respaldo la creó la tanda: fuera, para que todo quede como estaba.
+drop table if exists public.conta_respaldo_a20f;
