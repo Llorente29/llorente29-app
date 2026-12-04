@@ -22,3 +22,5 @@ begin
   delete from public.conta_respaldo_a20i;
   raise notice 'A20i · 0900 vuelta atrás: la revisión del 1008, como la dejó la A20g.';
 end $vuelta$;
+-- La tabla de respaldo la creó la tanda: fuera, para que todo quede como estaba.
+drop table if exists public.conta_respaldo_a20i;
