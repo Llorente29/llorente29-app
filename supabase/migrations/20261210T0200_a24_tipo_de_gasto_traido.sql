@@ -205,6 +205,7 @@ begin
 end $$;
 revoke all on function public._conta_gasto_traido_al_dar_por_buena() from public, anon, authenticated;
 
+drop trigger if exists a24_gasto_traido_al_dar_por_buena on public.import_run;
 create constraint trigger a24_gasto_traido_al_dar_por_buena after update of status on public.import_run
   deferrable initially deferred
   for each row when (new.kind = 'carga' and new.status = 'dada_por_buena' and old.status is distinct from new.status)

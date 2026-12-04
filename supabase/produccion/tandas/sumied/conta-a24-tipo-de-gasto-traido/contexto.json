@@ -2,7 +2,7 @@
  "_que": "A24 · contexto de producción (0200 y 0210), medido en SOLO LECTURA el 04/12 a las 21:25 UTC con la consulta de analizar.mjs sql-contexto (CAMINO_TABLAS y CAMINO_FUNCIONES del workflow): existen company_account_link, company_account_log, import_run y supplier (nada en el camino del pedido); no existe ninguna de las dos tablas ni de las tres funciones nuevas; ninguna de las dos está en el historial. QBO: 0 subcuentas de gasto de proveedor, 0 fichas con tipo de gasto, 13 recibidas en revisión sin subcuenta de gasto.",
  "medido": "2026-12-04T21:25Z",
  "tanda": {
-  "supabase/migrations/20261210T0200_a24_tipo_de_gasto_traido.sql": "43584b4b4c648d17f6bc0c689300ab76",
+  "supabase/migrations/20261210T0200_a24_tipo_de_gasto_traido.sql": "8ddc455dcb2dc50bc4fc6bf27bbe9ce2",
   "supabase/migrations/20261210T0210_a24_tipo_de_gasto_traido_datos.sql": "7ed68f220737b1b4fbd451784a728cd9"
  },
  "contexto": {
