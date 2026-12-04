@@ -346,9 +346,14 @@ export function SalidaErp10() {
   // X07 · Ya igualado (este mes, este fichero, esta fecha): el botón lo dice y se apaga; la pantalla se ve acabada.
   const g = comprobar.datos?.igualado
   const yaIgualado = !!g && !!subido && g.mes === mes && g.fichero === subido.nombre && g.fechaSaldos === fecha
+  // A20w · La de prueba (la primera de su clase) se da por buena cuando, factura a factura, está en ERP10 igual: el resto
+  // del mes aún no ha salido y los saldos no pueden cuadrar (QBO, 04/12: 225 cuentas «con diferencia» con una sola factura
+  // fuera, y sin poder sacar las demás). Sin esto, la prueba y el mes se esperaban el uno al otro.
+  const pruebaSinComprobar = !!escribir.datos && (['recibida', 'emitida', 'asiento', 'dia'] as const).some((c) => escribir.datos![c].primera && !escribir.datos![c].comprobada)
+  const pruebaIgual = pruebaSinComprobar && !!casadas && casadas.length > 0 && casadas.every((x) => x.estado === 'igual')
   const porQueNoIgualar = !subido ? 'Primero compara con ERP10 o sube su sumas y saldos.'
     : !comparacion ? 'Comparando…'
-    : !comparacion.igualable ? 'Queda alguna diferencia sin explicar o por hacer.' : undefined
+    : !comparacion.igualable && !pruebaIgual ? 'Queda alguna diferencia sin explicar o por hacer.' : undefined
 
   // X10b · Lo que sale por la conexión: las recibidas medidas (interior, sin retención, hasta tres IVA); X10c, y las emitidas
   // (hasta tres IVA). Por clase, la primera vez una sola; las demás, después de comprobarla. El servidor arma cada factura
@@ -449,7 +454,7 @@ export function SalidaErp10() {
             {yaIgualado
               ? <button type="button" className="cxe-grande cxe-igualado-hecho" disabled>✓ Igualado</button>
               : <button type="button" className="cxe-grande cxe-igualar" disabled={!!porQueNoIgualar || !!haciendo} title={porQueNoIgualar} onClick={() => { void igualar() }}>
-                  Darlo por igualado <kbd className="cxe-kbd">Intro</kbd>
+                  {pruebaIgual && comparacion && !comparacion.igualable ? 'Dar por buena la de prueba' : 'Darlo por igualado'} <kbd className="cxe-kbd">Intro</kbd>
                 </button>}
           </>}
         </div>
