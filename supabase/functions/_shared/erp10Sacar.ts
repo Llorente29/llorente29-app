@@ -34,10 +34,16 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
 }> {
   const resultados: Resultado[] = base.noSalen.map((x) => ({ entryId: x.entryId, numero: '', estado: 'no_pudo' as const, porque: x.porque }))
   const quedan: string[] = []
+  let parada: string | null = null
   for (const x of base.salen) {
+    // X38 · ERP10 no ha respetado la serie de una: las demás no se mandan (lo que ya ha entrado se apunta igual).
+    if (parada) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: x.clase, estado: 'no_pudo', porque: `No se ha mandado: ${parada}` }); continue }
     if (tope()) { quedan.push(x.entryId); continue }
     // Si uno falla, los demás siguen: cada uno dice lo suyo. Un día puede dar dos (su factura y su cobro, si va aparte).
-    resultados.push(...(await sacarUno(x, base.cuentasNuevas, p)))
+    const rs = await sacarUno(x, base.cuentasNuevas, p)
+    resultados.push(...rs)
+    const p0 = rs.find((r) => r.parar)
+    if (p0) parada = p0.porque ?? 'ERP10 no ha respetado la serie.'
   }
   // Lo que ha entrado (o ya estaba) y no está apuntado en la salida de Sumied: un lote, con la huella de su fila (de la base).
   const porApuntar = resultados.filter((r) => (r.estado === 'en_erp10' || r.estado === 'ya_estaba') && r.sinApuntar)

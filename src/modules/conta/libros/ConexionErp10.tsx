@@ -18,7 +18,7 @@
 
 import { useState } from 'react'
 import { tiposDelMes } from '@/modules/conta/erp10/conexion'
-import { guardarClavesErp10, guardarCodigoErp10, loQueFalta, medirParaTraerErp10, probarErp10, type ConexionErp10, type Medido, type Probado } from '@/modules/conta/services/erp10ApiService'
+import { guardarClavesErp10, guardarCodigoErp10, loQueFalta, medirParaTraerErp10, mirarFacturaErp10, probarErp10, type ConexionErp10, type Medido, type Probado } from '@/modules/conta/services/erp10ApiService'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const mesDe = (m: string) => `${MESES[Number(m.slice(5, 7)) - 1]} de ${m.slice(0, 4)}`
@@ -45,7 +45,11 @@ export function ConexionErp10Tarjeta({ accountId, companyId, quien, conexion, er
   const [baseEscrita, setBase] = useState<string | null>(null)
   const [codigoEscrito, setCodigo] = useState<string | null>(null)
   const base = baseEscrita ?? conexion?.nombreBd ?? ''
-  const codigo = codigoEscrito ?? conexion?.codigo ?? ''
+  // X38 · Con salida a ERP10, el código es el de Ajustes (el que usa la conexión): aquí se ve, no se cambia.
+  const deAjustes = conexion?.codigoAjustes ?? null
+  const codigo = deAjustes ?? codigoEscrito ?? conexion?.codigo ?? ''
+  const [mirar, setMirar] = useState({ ejercicio: '', serie: '', documento: '' })
+  const [mirado, setMirado] = useState<string | null>(null)
   const [haciendo, setHaciendo] = useState<string | null>(null)
   const [dicho, setDicho] = useState<{ ok: boolean; texto: string; probado?: Probado } | null>(null)
   const [cambiarClaves, setCambiarClaves] = useState(false)
@@ -72,6 +76,7 @@ export function ConexionErp10Tarjeta({ accountId, companyId, quien, conexion, er
     if (!c) { setDicho({ ok: false, texto: 'Falta el código de empresa.' }); return }
     setHaciendo('Entrando en ERP10…'); setDicho(null)
     try {
+      // X38 · La conexión de la sociedad, con el mismo código que Ajustes (la salida sola lo mira ahí).
       if (c !== conexion.codigo || !conexion.sociedadId) { await guardarCodigoErp10(accountId, companyId, conexion, c, quien); cambiada() }
       const p = await probarErp10(companyId)
       setDicho({ ok: true, texto: p.frase, probado: p })
@@ -95,6 +100,26 @@ export function ConexionErp10Tarjeta({ accountId, companyId, quien, conexion, er
       setDicho({ ok: false, texto: /[.!?]$/.test(t) ? t : `${t}.` })
     } finally { setHaciendo(null) }
   }
+  /** X38 · Una factura que ya está en ERP10, con su asiento: solo lee. Para comparar cómo guarda ERP10 la retención. */
+  async function mirarUna() {
+    const doc = Number(mirar.documento)
+    if (!/^\d{4}$/.test(mirar.ejercicio.trim()) || !mirar.serie.trim() || !Number.isInteger(doc) || doc <= 0) {
+      setDicho({ ok: false, texto: 'Pon el año (2026), la serie y el número de asiento de la factura en ERP10.' }); return
+    }
+    setHaciendo('Leyendo la factura en ERP10…'); setDicho(null); setMirado(null); setCopiado(null)
+    try {
+      setMirado(await mirarFacturaErp10(companyId, mirar.ejercicio.trim(), mirar.serie.trim(), doc))
+      setDicho({ ok: true, texto: 'Leída. No se ha escrito nada. Copia el texto y pégalo tal cual: no lleva nombres ni NIF.' })
+    } catch (e) {
+      const t = e instanceof Error ? e.message : 'No ha contestado.'
+      setDicho({ ok: false, texto: /[.!?]$/.test(t) ? t : `${t}.` })
+    } finally { setHaciendo(null) }
+  }
+  async function copiarMirado() {
+    if (!mirado) return
+    try { await navigator.clipboard.writeText(mirado); setCopiado('Copiado.') }
+    catch { setCopiado('No se ha podido copiar: selecciona el texto de abajo y cópialo.') }
+  }
   async function copiar() {
     if (!medido) return
     try { await navigator.clipboard.writeText(medido.texto); setCopiado('Copiado: pégalo tal cual, no lleva nombres, NIF ni importes.') }
@@ -105,7 +130,7 @@ export function ConexionErp10Tarjeta({ accountId, companyId, quien, conexion, er
     : !conexion ? 'Leyendo…'
     : falta ? falta.replace(/\.$/, '')
     : conexion.estado === 'down' ? 'La última vez no se pudo entrar'
-    : `Código de empresa ${conexion.codigo}`
+    : `Código de empresa ${deAjustes ?? conexion.codigo}`
 
   return (
     <section className={`cxe-conexion${abierta ? ' cxe-conexion-abierta' : ''}`} aria-labelledby="cxe-conexion-titulo" id="conexion-erp10">
@@ -141,12 +166,29 @@ export function ConexionErp10Tarjeta({ accountId, companyId, quien, conexion, er
               <div className="cxe-conexion-bloque" aria-label="Esta sociedad">
                 <h3>Esta sociedad <span className="cx-ayuda">· Sumied solo entra en las sociedades con su código: ninguna otra empresa del despacho</span></h3>
                 <div className="cxe-conexion-codigo">
-                  <label>Código de empresa en ERP10<input type="text" inputMode="numeric" value={codigo} onChange={(e) => setCodigo(e.target.value)} autoComplete="off" disabled={!!haciendo} /></label>
+                  <label>Código de empresa en ERP10<input type="text" inputMode="numeric" value={codigo} onChange={(e) => setCodigo(e.target.value)} autoComplete="off" disabled={!!haciendo || deAjustes !== null}
+                    title={deAjustes !== null ? 'Es el de Ajustes › Salida a ERP10: se cambia allí.' : undefined} /></label>
                   <button type="button" className="cxe-grande" onClick={() => { void probar() }} disabled={!!haciendo || !conexion.conClaves} title={conexion.conClaves ? undefined : 'Primero guarda las claves.'}>Probar</button>
                   <button type="button" className="cxe-sec" onClick={() => { void medir() }} disabled={!!haciendo || !conexion.conClaves || !conexion.codigo} title={conexion.conClaves && conexion.codigo ? 'Solo lee: no escribe nada en ERP10 ni en Sumied.' : 'Primero guarda las claves y prueba el código.'}>Medir lo que se puede traer</button>
                 </div>
+                {deAjustes !== null && <p className="cx-ayuda" style={{ margin: '4px 0 0' }}>Es el de Ajustes › Salida a ERP10, y se cambia allí. Para probar en una copia de la empresa, pon allí el código de la copia.</p>}
                 {!dicho && conexion.estado === 'down' && conexion.ultimoFallo && <p className="cxe-conexion-mal">La última vez no se pudo entrar: {conexion.ultimoFallo}</p>}
               </div>
+              {conexion.conClaves && (deAjustes ?? conexion.codigo) && (
+                <div className="cxe-conexion-bloque" aria-label="Mirar una factura de ERP10">
+                  <h3>Mirar una factura de ERP10 <span className="cx-ayuda">· solo lee: para ver cómo guarda ERP10 una factura metida a mano (por ejemplo, con retención)</span></h3>
+                  <div className="cxe-conexion-codigo">
+                    <label>Año<input type="text" inputMode="numeric" value={mirar.ejercicio} placeholder="2026" onChange={(e) => setMirar((m) => ({ ...m, ejercicio: e.target.value }))} autoComplete="off" disabled={!!haciendo} style={{ width: 80 }} /></label>
+                    <label>Serie<input type="text" value={mirar.serie} placeholder="1" onChange={(e) => setMirar((m) => ({ ...m, serie: e.target.value }))} autoComplete="off" disabled={!!haciendo} style={{ width: 60 }} /></label>
+                    <label>Número de asiento<input type="text" inputMode="numeric" value={mirar.documento} onChange={(e) => setMirar((m) => ({ ...m, documento: e.target.value }))} autoComplete="off" disabled={!!haciendo} style={{ width: 110 }} /></label>
+                    <button type="button" className="cxe-sec" onClick={() => { void mirarUna() }} disabled={!!haciendo}>Mirar</button>
+                  </div>
+                  {mirado && <>
+                    <div className="cxe-conexion-codigo"><button type="button" className="cxe-sec" onClick={() => { void copiarMirado() }}>Copiar</button>{copiado && <span className="cx-ayuda">{copiado}</span>}</div>
+                    <textarea className="cxe-conexion-medida" readOnly value={mirado} aria-label="Lo leído de la factura, para copiar" rows={10} />
+                  </>}
+                </div>
+              )}
               {haciendo && <p className="cx-ayuda" aria-busy="true">{haciendo}</p>}
               {dicho && <p className={dicho.ok ? 'cxe-conexion-bien' : 'cxe-conexion-mal'} role={dicho.ok ? 'status' : 'alert'}>{dicho.texto}</p>}
               {dicho?.probado && <LoQueHay p={dicho.probado} />}

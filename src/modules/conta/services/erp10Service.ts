@@ -47,11 +47,13 @@ export interface SalidaEmpresa {
   carpeta: string | null
   cambiadoPor: string | null
   cambiadoEn: string | null
-  /** Cuántas veces ha salido algo: con alguna, el código y las cifras ya no se cambian. */
+  /** Cuántas veces ha salido algo: con alguna, las cifras ya no se cambian (X38: el código sí, confirmándolo). */
   lotes: number
+  /** X38 · El código es el de la empresa de pruebas del despacho (otro NIF). */
+  pruebas?: boolean
 }
 
-const SIN_SALIDA: SalidaEmpresa = { encendida: false, codigo: null, largo: null, desde: null, carpeta: null, cambiadoPor: null, cambiadoEn: null, lotes: 0 }
+const SIN_SALIDA: SalidaEmpresa = { encendida: false, codigo: null, largo: null, desde: null, carpeta: null, cambiadoPor: null, cambiadoEn: null, lotes: 0, pruebas: false }
 const noExiste = (e: { code?: string; message: string }) => e.code === '42P01' || e.code === '42703' || /does not exist|could not find/i.test(e.message)
 
 /** La salida a ERP10 de la empresa. Sin fila (o en una base sin la X02), apagada. */
@@ -67,11 +69,20 @@ export async function leerSalidaEmpresa(accountId: string, companyId: string): P
   }
   const f = data as Record<string, unknown> | null
   if (!f) return SIN_SALIDA
+  // X38 · Aparte: una base sin la columna (staging antes de la tanda) no tumba la ficha.
+  const { data: pr } = await tabla('conta_erp10_salida_empresa').select('es_pruebas').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
   return {
+    pruebas: (pr as Record<string, unknown> | null)?.es_pruebas === true,
     encendida: f.encendida === true, codigo: s(f.codigo_erp10), largo: f.largo_subcuenta == null ? null : Number(f.largo_subcuenta),
     desde: s(f.desde), carpeta: s(f.carpeta_pdf), cambiadoPor: s(f.cambiado_por_nombre), cambiadoEn: s(f.cambiado_en),
     lotes: lotes.error ? 0 : lotes.count ?? 0,
   }
+}
+
+/** X38 · Marca (o desmarca) que la salida va a la empresa de pruebas de ERP10. Devuelve la frase de la base. */
+export async function ponerPruebas(companyId: string, pruebas: boolean, quien: string | null): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_erp10_salida_pruebas', { p_company: companyId, p_pruebas: pruebas, p_quien_nombre: quien })
+  return String(r.texto)
 }
 
 /** Enciende o apaga, con el código, las cifras y desde cuándo. Devuelve la frase de lo que ha quedado (regla 8). */

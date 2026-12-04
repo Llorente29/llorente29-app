@@ -30,6 +30,14 @@ export type EmpresaSimulada = {
   fallaFactura?: string
   /** X10e · La cuenta de IVA repercutido que pone ERP10 en el asiento de una emitida (la que tiene configurada). */
   ivaRepercutido?: string
+  /** X38 · Las series de la empresa (GET /api/series). Sin esto, /api/series da 404 (como si no se pudiera leer). */
+  series?: string[]
+  /** X38 · Para probar que la API no deja elegir la serie: ERP10 guarda toda factura en esta. */
+  ignoraSerie?: string
+  /** X38 · La cuenta de la retención que pone ERP10 en el asiento de una emitida (la de su tipo). */
+  retencionCuenta?: string
+  /** X38 · El nombre de la empresa que da /api/parametros. */
+  nombre?: string
 }
 
 export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; claves?: { client_id: string; password: string } }) {
@@ -63,7 +71,20 @@ export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; cl
     if (!cod) return r(500, { Message: 'Error al comprobar si la empresa tiene Contabilidad Estandard/Sociedades' })
     const e = o.empresas[cod]
     if (!e) return r(500, { Message: 'Error al comprobar si la empresa tiene Contabilidad Estandard/Sociedades' })
-    if (u.pathname === '/api/parametros') return r(200, { NombreFiscal: 'EMPRESA INVENTADA', CIF: e.cif, TipoContabilidad: 1, DigitosPlanContable: 8 })
+    if (u.pathname === '/api/parametros') return r(200, { NombreFiscal: e.nombre ?? 'EMPRESA INVENTADA', CIF: e.cif, TipoContabilidad: 1, DigitosPlanContable: 8 })
+    // X38 · Las series de la empresa, paginadas; y una factura con su asiento, por su número de asiento.
+    if (u.pathname === '/api/series' && metodo === 'GET') {
+      if (!e.series) return r(404, { Message: 'No encontrado' })
+      return r(200, pagina(e.series.map((Codigo) => ({ Codigo, Descripcion: `Serie ${Codigo}` })), u))
+    }
+    const porAsiento = /^\/api\/(facturas\/factura|apuntes\/asiento)\/(\d{4})\/([^/]+)\/(\d+)$/.exec(u.pathname)
+    if (porAsiento && metodo === 'GET') {
+      const [, que, , serie, doc] = porAsiento
+      const x = que === 'facturas/factura'
+        ? (e.facturas ?? []).find((f) => String(f.Serie) === decodeURIComponent(serie) && Number(f.Documento) === Number(doc))
+        : e.apuntes.find((a) => a.Serie === decodeURIComponent(serie) && a.Documento === Number(doc))
+      return x ? r(200, x) : r(404, { Message: 'No encontrado' })
+    }
     if (u.pathname === '/api/apuntes') {
       const m = /Fecha ge (\d+) and Fecha le (\d+)/.exec(u.searchParams.get('$filter') ?? '')
       const filas = e.apuntes.filter((a) => !m || (a.Fecha >= Number(m[1]) && a.Fecha <= Number(m[2])))
@@ -107,14 +128,20 @@ export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; cl
       const falta = usa.find((k) => !(e.subcuentas ?? usa).includes(k))
       if (falta) return r(400, { Message: `No existe la subcuenta ${falta}` })
       const documento = 1000 + (e.facturas?.length ?? 0) + e.apuntes.length
+      // X38 · Una serie que la empresa no tiene, 400 (si se dicen sus series); y si ERP10 «ignora» la serie, la suya.
+      if (e.series && !e.ignoraSerie && !e.series.includes(String(b.Serie))) return r(400, { Message: `No existe la serie ${b.Serie}` })
+      if (e.ignoraSerie) b.Serie = e.ignoraSerie
       const f = { ...b, Documento: documento }
       ;(e.facturas ??= []).push(f)
       // Como ERP10: el asiento de la factura, con el gasto al debe, el IVA (una sola 472) y el proveedor al haber.
       // X10e · Una emitida (serie 1), al revés: el cliente al debe; los ingresos y el IVA repercutido (una sola 477), al haber.
       const cuotas = Math.round([1, 2, 3].reduce((t, i) => t + Number(b[`CuotaIVA${i}`] ?? 0), 0) * 100) / 100
       const apuntes = (b.Apuntes ?? []) as { Cuenta: string; Importe: number }[]
-      e.apuntes.push({ Serie: String(b.Serie), Documento: documento, TipoAsiento: 1, Fecha: Number(b.Fecha ?? b.FechaFactura), Detalles: String(b.Serie) === '1' ? [
+      // X38 · La emitida se conoce por su TipoAsiento (1), no por la serie (puede ir en la 3). Con retención, la 473 al debe.
+      const ret = Number(b.CuotaRetencion ?? 0)
+      e.apuntes.push({ Serie: String(b.Serie), Documento: documento, TipoAsiento: 1, Fecha: Number(b.Fecha ?? b.FechaFactura), Detalles: Number(b.TipoAsiento) === 1 ? [
         { Cuenta: String(b.CuentaCliente), Debe: Number(b.TotalFactura), Haber: 0 },
+        ...(ret ? [{ Cuenta: e.retencionCuenta ?? '47300000', Debe: ret, Haber: 0 }] : []),
         ...apuntes.map((a) => ({ Cuenta: a.Cuenta, Debe: 0, Haber: a.Importe })),
         ...(cuotas ? [{ Cuenta: e.ivaRepercutido ?? '47700000', Debe: 0, Haber: cuotas }] : []),
       ] : [

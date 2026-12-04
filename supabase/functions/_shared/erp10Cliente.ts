@@ -54,8 +54,11 @@ export interface AlmacenToken {
   guardar(token: string, expiresAt: string): Promise<void>
   caida(error: string): Promise<void>
 }
-/** Una sociedad de la lista cerrada: su código en ERP10 y su NIF en Sumied. */
-export type EmpresaDeLaLista = { companyId: string; codEmpresa: string; nif: string | null }
+/**
+ * Una sociedad de la lista cerrada: su código en ERP10 y su NIF en Sumied. X38 · `pruebas`: el código es el de la empresa de
+ * pruebas del despacho (otro NIF): el NIF se mira y se dice, pero no para.
+ */
+export type EmpresaDeLaLista = { companyId: string; codEmpresa: string; nif: string | null; pruebas?: boolean }
 
 export type ConfigErp10 = {
   base: string
@@ -136,6 +139,38 @@ export function cifDeParametros(j: unknown): string | null {
   return mira(j)
 }
 
+/** X38 · El nombre de la empresa en /api/parametros (modelo Empresa del Swagger: NombreComercial y NombreFiscal). */
+export function nombreDeParametros(j: unknown): string | null {
+  const o = (Array.isArray(j) ? j[0] : j) as Record<string, unknown> | null
+  if (!o || typeof o !== 'object') return null
+  const n = [o.NombreComercial, o.NombreFiscal].map((x) => String(x ?? '').trim()).find(Boolean)
+  return n ? n.slice(0, 80) : null
+}
+
+/**
+ * X38 · Lo que dice ERP10 de una factura con su asiento, para compararlo con lo que manda Sumied: los campos de la
+ * retención, la serie, los tipos, los totales y cómo cuadran, y las cuentas del asiento con su lado. Sin nombres ni NIF.
+ */
+export function facturaEnTexto(f: Record<string, unknown> | null, a: Apunte | null): string {
+  if (!f) return 'ERP10 no da ninguna factura con ese asiento.'
+  const n = (x: unknown) => Number(x ?? 0)
+  const bases = [1, 2, 3, 4, 5, 6, 7, 8].reduce((t, i) => t + n(f[`BaseImponible${i}`]), 0)
+  const cuotas = [1, 2, 3, 4, 5, 6, 7, 8].reduce((t, i) => t + n(f[`CuotaIVA${i}`]), 0)
+  const r2 = (x: number) => Math.round(x * 100) / 100
+  const lineas = [
+    `Ejercicio ${f.Ejercicio ?? '—'} · Serie ${f.Serie ?? '—'} · Documento ${f.Documento ?? '—'}`,
+    `TipoAsiento ${f.TipoAsiento ?? '—'} · TipoFactura ${f.TipoFactura ?? '—'} · ClaveTipoFactura ${f.ClaveTipoFactura ?? '—'}`,
+    `TipoRetencion ${f.TipoRetencion ?? '—'} · BaseRetencion ${f.BaseRetencion ?? '—'} · PorcentajeRetencion ${f.PorcentajeRetencion ?? '—'} · CuotaRetencion ${f.CuotaRetencion ?? '—'}`,
+    `Bases ${r2(bases)} · Cuotas ${r2(cuotas)} · TotalFactura ${f.TotalFactura ?? '—'} · TotalGastosIngresos ${f.TotalGastosIngresos ?? '—'}`,
+    `TotalFactura = bases + cuotas − retención: ${r2(bases + cuotas - n(f.CuotaRetencion)) === r2(n(f.TotalFactura)) ? 'sí' : 'no'} · = bases + cuotas: ${r2(bases + cuotas) === r2(n(f.TotalFactura)) ? 'sí' : 'no'}`,
+  ]
+  if (a?.Detalles?.length) {
+    lineas.push('Su asiento:')
+    for (const l of a.Detalles) lineas.push(`  ${String(l.Cuenta ?? '').trim()} · debe ${n(l.Debe)} · haber ${n(l.Haber)}`)
+  } else lineas.push('Su asiento: ERP10 no lo da.')
+  return lineas.join('\n')
+}
+
 /** ¿Es el 500 de «sin cod_empresa» (medido el 19/11)? */
 const esSinEmpresa = (txt: string) => /error al comprobar/i.test(txt) && /empresa/i.test(txt)
 
@@ -147,6 +182,10 @@ export class ClienteErp10 {
   private readonly empresa: EmpresaDeLaLista
   private token: string | null = null
   private nifVisto: string | null = null
+  /** X38 · El nombre de la empresa abierta, el que dice ERP10 (/api/parametros: NombreComercial o NombreFiscal). */
+  private nombreVisto: string | null = null
+  /** X38 · En la empresa de pruebas: el NIF de ERP10 no es el de la sociedad (no para; se dice). */
+  private nifDistinto = false
   readonly metrica = { peticiones: 0 }
 
   constructor(cfg: ConfigErp10) {
@@ -234,8 +273,11 @@ export class ClienteErp10 {
     if (r.status !== 200) throw new ErrorErp10(`ERP10 no contesta a qué empresa ha abierto (${r.status})`, r.status)
     const cif = cifDeParametros(r.json)
     if (!cif || !nifLimpio(cif)) throw new FrenoErp10(FRASES.sinNif)
-    if (nifLimpio(cif) !== nifLimpio(this.empresa.nif)) throw new FrenoErp10(FRASES.nif)
+    // X38 · En la empresa de pruebas del despacho el NIF es otro: no para, y se dice (empresaAbierta).
+    this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
+    if (this.nifDistinto && !this.empresa.pruebas) throw new FrenoErp10(FRASES.nif)
     this.nifVisto = nifLimpio(cif)
+    this.nombreVisto = nombreDeParametros(r.json)
   }
 
   /**
@@ -265,6 +307,47 @@ export class ClienteErp10 {
     }
     await this.cfg.almacen.guardar(tokenConLaEmpresa(this.empresa.codEmpresa, n.token), n.expiresAt)
     return n.token
+  }
+
+  /** X38 · La empresa de ERP10 en la que se entra: su código y su nombre (el de ERP10; null si no lo dice). Entra y comprueba el NIF. */
+  async empresaAbierta(): Promise<{ codigo: string; nombre: string | null; pruebas: boolean; nifDistinto: boolean }> {
+    await this.asegurarToken()
+    if (this.nombreVisto === null || !this.nifVisto) {
+      // Con un token guardado no se ha pasado por comprobarNif en esta llamada: se lee lo que dice ERP10.
+      const r = await this.get<unknown>('/api/parametros')
+      if (r.status === 200) {
+        this.nombreVisto = nombreDeParametros(r.json)
+        const cif = cifDeParametros(r.json)
+        if (cif) this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
+      }
+    }
+    return { codigo: this.empresa.codEmpresa, nombre: this.nombreVisto, pruebas: this.empresa.pruebas === true, nifDistinto: this.nifDistinto }
+  }
+
+  /** X38 · Los códigos de las series de la empresa (GET /api/series). Null si ERP10 no las da. */
+  async series(): Promise<string[] | null> {
+    const r = await this.get<unknown>(`/api/series?${q({ $top: TAM_PAGINA, $skip: 0 })}`)
+    if (r.status !== 200) return null
+    const j = r.json as Paginada<Record<string, unknown>> | Record<string, unknown>[] | null
+    const d = Array.isArray(j) ? j : j?.Datos
+    if (!Array.isArray(d)) return null
+    return d.map((x) => String(x?.Codigo ?? '').trim()).filter(Boolean)
+  }
+
+  /**
+   * X38 · Una factura que ya está en ERP10, por su asiento (ejercicio, serie y documento), y las líneas de su asiento: para
+   * comparar cómo guarda ERP10 una emitida con retención metida a mano. SOLO LEE.
+   */
+  async facturaConSuAsiento(ejercicio: string, serie: string, documento: number): Promise<{ factura: Record<string, unknown> | null; asiento: Apunte | null; status: number }> {
+    const ruta = `${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`
+    const f = await this.get<unknown>(`/api/facturas/factura/${ruta}`)
+    const a = await this.get<unknown>(`/api/apuntes/asiento/${ruta}`)
+    const una = (j: unknown) => (Array.isArray(j) ? j[0] : j) as Record<string, unknown> | null
+    return {
+      status: f.status,
+      factura: f.status === 200 && una(f.json) && typeof una(f.json) === 'object' ? una(f.json) : null,
+      asiento: a.status === 200 && una(a.json) && typeof una(a.json) === 'object' ? una(a.json) as Apunte : null,
+    }
   }
 
   /** Entra y comprueba el NIF; devuelve el NIF visto (para decir «terminado en …»). */

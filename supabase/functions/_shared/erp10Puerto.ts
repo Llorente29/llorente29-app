@@ -43,6 +43,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
   if (!c) return null
   return (mes) => ({
     hoy: hoyMadrid(),
+    empresa: c.cliente.codEmpresa,
     tomar: async (entryId, clase) => {
       const { data, error } = await srv.rpc('conta_erp10_envio_tomar', { p_company: o.companyId, p_entry: entryId, p_clase: clase, p_quien_nombre: o.quien })
       if (error) throw new Error(`no se ha podido coger el asiento: ${error.message}`)
@@ -62,6 +63,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       crearSubcuenta: (sc) => c.cliente.crearSubcuenta(sc),
       facturasDelMes: (m) => c.cliente.facturasDelMes(m),
       altaFactura: (fd) => c.cliente.altaFactura(fd),
+      series: () => c.cliente.series(),
       subirDocumento: (d) => c.cliente.subirDocumento(d),
       apuntesDelMes: (m) => c.cliente.apuntesDelMes(m),
       altaApunte: (ap) => c.cliente.altaApunte(ap),

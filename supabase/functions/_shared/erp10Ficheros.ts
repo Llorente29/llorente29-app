@@ -586,8 +586,10 @@ export type EmitidaParaApi = {
   ingresos: { cuenta: string; importe: number }[]
   iva: { pct: number; base: number; cuota: number }[]
   total: number
-  /** X36c · Su serie de Sumied: para el libro (AN) y para repartir el fichero por serie. */
+  /** X36c · Su serie de Sumied: para el libro (AN) y para repartir el fichero por serie. X38: y la serie de ERP10 por la conexión. */
   serie?: string
+  /** X38 · La retención que le hace el cliente (la 473), con su cuenta YA en ERP10; en céntimos. Lo mismo que AQ a AU del Excel. */
+  retencion?: { cuenta: string; base: number; pct: number; cuota: number } | null
 }
 export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha' | 'cliente' | 'serie'>, erp: ReadonlyMap<string, string>): EmitidaParaApi {
   const a = (k: string) => erp.get(k) ?? k
@@ -595,6 +597,7 @@ export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha
     entryId: x.entryId, numero: x.numero, fechaFactura: x.fechaFactura, fechaAsiento: r.fecha, nif: r.cliente.nif ?? '', nombre: x.nombre,
     cliente: a(x.cliente), ingresos: x.ingresos.map((g) => ({ cuenta: a(g.cuenta), importe: g.importe })), iva: x.iva, total: x.total,
     ...(r.serie ? { serie: r.serie } : {}),
+    ...(x.retencion ? { retencion: { ...x.retencion, cuenta: a(x.retencion.cuenta) } } : {}),
   }
 }
 
