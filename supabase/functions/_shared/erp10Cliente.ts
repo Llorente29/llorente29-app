@@ -182,6 +182,8 @@ export class ClienteErp10 {
   private readonly empresa: EmpresaDeLaLista
   private token: string | null = null
   private nifVisto: string | null = null
+  /** A20t · Las subcuentas que tiene ERP10 (del listado, una vez por conexión). */
+  private subcuentasVistas: Set<string> | null = null
   /** X38 · El nombre de la empresa abierta, el que dice ERP10 (/api/parametros: NombreComercial o NombreFiscal). */
   private nombreVisto: string | null = null
   /** X38 · En la empresa de pruebas: el NIF de ERP10 no es el de la sociedad (no para; se dice). */
@@ -439,13 +441,15 @@ export class ClienteErp10 {
   }
   // ── X10b · Escribir (solo con `escribir`) ─────────────────────────────────────
   /** ¿Tiene ERP10 la subcuenta? */
+  // A20t (04/12) · «GET /api/subcuentas/{código}» no existe en ERP10 (contesta 405, la prueba de QBO de noviembre), y la
+  // ficha suelta («/api/subcuentas/subcuenta/{código}») contesta 500 a la que no tiene, como Diez. Lo fiable es el listado
+  // de la empresa: se lee una vez por conexión y se apunta lo que se da de alta.
   async tieneSubcuenta(codigo: string): Promise<boolean> {
-    const r = await this.get<unknown>(`/api/subcuentas/${encodeURIComponent(codigo)}`)
-    if (r.status === 404 || r.status === 204) return false
-    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al mirar la subcuenta ${codigo}`, r.status)
-    const j = r.json as Record<string, unknown> | unknown[] | null
-    if (Array.isArray(j)) return j.length > 0
-    return !!j && typeof j === 'object' && Object.keys(j).length > 0
+    if (!this.subcuentasVistas) {
+      const xs = await this.todas<Record<string, unknown>>('/api/subcuentas')
+      this.subcuentasVistas = new Set(xs.map((x) => String(x.Codigo ?? '').trim()).filter(Boolean))
+    }
+    return this.subcuentasVistas.has(codigo.trim())
   }
   /** Da de alta una subcuenta (código y nombre; NIF si lo tiene). */
   async crearSubcuenta(sc: { Codigo: string; Descripcion: string; NIF?: string | null }): Promise<void> {
@@ -453,6 +457,7 @@ export class ClienteErp10 {
     const cuerpo = { Codigo: sc.Codigo, Descripcion: sc.Descripcion.slice(0, 60), ...(sc.NIF ? { NIF: sc.NIF.slice(0, 14) } : {}) }
     const r = await this.llamar('POST', '/api/subcuentas/add', undefined, cuerpo)
     if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha dado de alta la subcuenta ${sc.Codigo} (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
+    this.subcuentasVistas?.add(sc.Codigo.trim())
   }
   /** Da de alta una factura (FacturaData); devuelve la que ERP10 guarda, con su Documento. */
   async altaFactura(fd: Record<string, unknown>): Promise<Record<string, unknown>> {

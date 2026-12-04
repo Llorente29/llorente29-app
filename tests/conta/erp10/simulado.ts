@@ -102,9 +102,14 @@ export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; cl
     }
     // X10b · Escribir.
     const cuerpo = () => JSON.parse(String(init?.body ?? 'null')) as Record<string, unknown>
-    if (u.pathname.startsWith('/api/subcuentas/') && metodo === 'GET') {
+    // A20t · Como ERP10 de verdad (QBO, 04/12): la ficha suelta es «/api/subcuentas/subcuenta/{código}» y contesta 500 a la
+    // que no tiene; «/api/subcuentas/{código}» no existe (405).
+    if (u.pathname.startsWith('/api/subcuentas/subcuenta/') && metodo === 'GET') {
       const k = decodeURIComponent(u.pathname.split('/').pop() ?? '')
-      return (e.subcuentas ?? []).includes(k) ? r(200, { Codigo: k, Descripcion: 'inventada' }) : r(404, { Message: 'No existe la subcuenta' })
+      return (e.subcuentas ?? []).includes(k) ? r(200, { Codigo: k, Descripcion: 'inventada' }) : r(500, { Message: 'Object reference not set to an instance of an object.' })
+    }
+    if (u.pathname.startsWith('/api/subcuentas/') && u.pathname !== '/api/subcuentas/add' && metodo === 'GET') {
+      return r(405, { Message: "The requested resource does not support http method 'GET'." })
     }
     if (u.pathname === '/api/subcuentas/add' && metodo === 'POST') {
       const b = cuerpo()
