@@ -119,7 +119,7 @@ export function SalidaErp10() {
   const fecha = subido && mes ? fechaDelSumas(subido.cabecera, mes) : null
   // X07: mientras vuelve a comparar (al igualar, al apuntar a mano, al volver a sacar), la tabla que había se queda a la vista.
   // A21e · El día de inicio (desde ahí lo nuevo de ERP10 se trae aquí; lo de antes, con «Traer de ERP10»).
-  const inicio = useLeer(paso === 3 ? () => diaDeInicio(L.companyId) : null, `${L.companyId}:inicio:${L.vuelta}`)
+  const inicio = useLeer(paso === 3 ? () => diaDeInicio(L.companyId) : null, `${L.companyId}:inicio:${paso === 3}:${L.vuelta}`)  // A21g · con el paso en la llave: si no, al llegar al paso 3 no se leía y el botón no salía
   const comprobar = useLeerConservando(paso === 3 && fecha ? () => leerComprobar(L.companyId, fecha) : null, `${L.companyId}:${fecha}:${vueltaC}:${L.vuelta}`,
     `${L.companyId}:${fecha}:${subido?.nombre ?? ''}`)
   // X10c · Lo que salió por la conexión, casado factura a factura con lo que ERP10 tiene con su número (al comparar con ERP10).
