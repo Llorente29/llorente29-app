@@ -81,7 +81,7 @@ export function facturaRecibidaErp10(x: RecibidaParaApi, o: { hoy: string }): { 
   const factura: Record<string, unknown> = {
     Ejercicio: x.fechaAsiento.slice(0, 4), Serie: SERIE_RECIBIDAS, TipoAsiento: 2, TipoFactura: 1,
     Fecha: fecha, FechaFactura: aaaammdd(x.fechaFactura), FechaIntroduccionFactura: aaaammdd(o.hoy),
-    CuentaCliente: x.proveedor, ...(x.nif.trim() ? { CifCliente: x.nif.trim() } : {}), NombreCliente: x.nombre.trim(),
+    CuentaCliente: x.proveedor, ...(x.nif.trim() ? { CifCliente: x.nif.trim() } : {}), NombreCliente: x.nombre.trim().slice(0, NOMBRE_MAX),
     NumeroFactura: numero, Descripcion: descripcion,
     ...tipos,
     TotalFactura: e(x.total), TotalGastosIngresos: e(bases),
@@ -130,7 +130,7 @@ export function facturaEmitidaErp10(x: EmitidaParaApi, o: { hoy: string }): { fa
     factura: {
       Ejercicio: x.fechaAsiento.slice(0, 4), Serie: serie, TipoAsiento: 1, TipoFactura: 1,
       Fecha: fecha, FechaFactura: aaaammdd(x.fechaFactura), FechaIntroduccionFactura: aaaammdd(o.hoy),
-      CuentaCliente: x.cliente, ...(x.nif.trim() ? { CifCliente: x.nif.trim() } : {}), NombreCliente: x.nombre.trim(),
+      CuentaCliente: x.cliente, ...(x.nif.trim() ? { CifCliente: x.nif.trim() } : {}), NombreCliente: x.nombre.trim().slice(0, NOMBRE_MAX),
       NumeroFactura: numero, Descripcion: descripcion,
       ...tipos,
       // X38 · La retención (AQ a AT del Excel). La subcuenta (AU, la 473) no tiene campo en FacturaData: la pone ERP10 por
@@ -143,6 +143,10 @@ export function facturaEmitidaErp10(x: EmitidaParaApi, o: { hoy: string }): { fa
 }
 
 /** Los meses (AAAAMM) desde el del asiento hasta hoy. */
+/** A20z · ERP10 guarda el nombre del cliente o proveedor de una factura en 40 letras: con más, contesta 500 sin decir por
+ *  qué (QBO, 04/12: las 2026/1/2786 y 2915, de 43 y 44 letras). Se corta como lo corta ERP10 en su ficha. */
+export const NOMBRE_MAX = 40
+
 export function mesesDeBusqueda(desde: string, hoy: string): string[] {
   const r: string[] = []
   let [a, m] = desde.slice(0, 7).split('-').map(Number)
