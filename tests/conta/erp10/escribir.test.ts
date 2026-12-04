@@ -79,6 +79,11 @@ describe('la factura de ERP10 de una recibida', () => {
       ],
     })
   })
+  it('A20z · el nombre del proveedor, como mucho 40 letras (con más, ERP10 contesta 500)', () => {
+    const largo = 'BERNAL ALCALA, VERIUSKA ALEXANDRA DEL CARMEN'
+    const r = facturaRecibidaErp10(recibida({ nombre: largo }), { hoy: HOY })
+    expect('factura' in r && r.factura.NombreCliente).toBe(largo.slice(0, 40))
+  })
   it('lo no medido no sale por aquí, y dice que sale con el Excel', () => {
     const porque = (x: Partial<RecibidaParaApi>) => { const r = facturaRecibidaErp10(recibida(x), { hoy: HOY }); return 'porque' in r ? r.porque : '' }
     expect(porque({ retencion: { tipo: 'PRO' } })).toContain('retención')
