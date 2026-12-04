@@ -1,0 +1,3 @@
+# A20k · la vuelta atrás de la 1100: _conta_x36_cuadra, desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/a20k-x36-cuadra-una-vez.sql
+supabase/vuelta-atras/20261209T1100_a20k_x36_cuadra_una_vez.down.sql

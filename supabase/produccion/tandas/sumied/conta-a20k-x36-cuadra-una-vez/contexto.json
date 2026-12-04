@@ -1,0 +1,6 @@
+{
+ "_que": "A20k · contexto de producción (1100), medido en SOLO LECTURA el 04/12 a las 06:50: conta_erp10_por_salir de QBO para noviembre se corta por tiempo (statement timeout) en conta_qbo_relacion_del_mes, llamada desde _conta_x36_cuadra por cada asiento vía _conta_erp10_factura_frenada; un cuadre tarda 0,65 s y hay 217 facturas de Sumied del mes. La 1100 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-04T05:50Z",
+ "tanda": {"supabase/migrations/20261209T1100_a20k_x36_cuadra_una_vez.sql": "b4314bcc72ba7ba190e50f9b419a0277"},
+ "contexto": {"tablas": [], "funciones": ["public._conta_x36_cuadra(uuid,date)"], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
