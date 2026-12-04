@@ -1,0 +1,5 @@
+# A22 · «Banco sin justificante», cada día, con su tarea en Bitrix24 (apagada). Solo añade: cuatro tablas, ocho funciones,
+# un cron y la tarea de QBO (apagada, sin número de Bitrix24). Rama conta/a22-banco-sin-justificante. Se ensaya y se
+# aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a22-banco-sin-justificante.sql
+supabase/migrations/20261210T0100_a22_banco_sin_justificante.sql

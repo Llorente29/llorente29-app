@@ -498,3 +498,9 @@ verify_jwt = false
 # permiso de Google, en el Vault.
 [functions.conta-envio-gmail]
 verify_jwt = true
+
+# A22 · conta-banco-justificantes: «Banco sin justificante» de cada mañana, con su tarea
+# en Bitrix24 (apagada de serie: entonces solo guarda el ensayo). La despierta el cron
+# conta-justificantes-despertar con x-cron-secret (CRON_SECRET), sin sesión.
+[functions.conta-banco-justificantes]
+verify_jwt = false
