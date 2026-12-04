@@ -15356,17 +15356,31 @@ CREATE FUNCTION public._conta_x36_cuadra(p_company uuid, p_mes date) RETURNS boo
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_r jsonb := public._conta_x36_relacion_resumen(public._conta_x36_relacion(p_company, p_mes)); v_s jsonb;
+declare
+  -- A20k · El cuadre de esta empresa y este mes, una vez por transacción.
+  v_k text := 'conta_x36.cuadra_' || replace(p_company::text, '-', '') || '_' || to_char(p_mes, 'YYYYMM');
+  v_c text := current_setting(v_k, true);
+  v_r jsonb; v_s jsonb; v_ok boolean;
 begin
-  if v_r is null then return false; end if;
-  v_s := public._conta_x36_lo_del_mes(p_company, p_mes);
-  return (v_s->>'pendientes')::int = 0
-     and jsonb_array_length(v_s->'sin_pdf') = 0
-     and (v_r->>'cuadra')::boolean and (v_r->>'pendiente_cent')::bigint = 0 and (v_r->>'por_emitir')::int = 0
-     and (v_r->'por_serie') = (v_s->'por_serie')
-     and (v_r->>'cobrado_cent')::bigint = (v_s->>'cobros_cent')::bigint;
-exception when others then
-  return false;   -- una relación que no se puede leer no cuadra: no se sube nada
+  if v_c in ('t', 'f') then return v_c = 't'; end if;
+  begin
+    v_r := public._conta_x36_relacion_resumen(public._conta_x36_relacion(p_company, p_mes));
+    if v_r is null then
+      v_ok := false;
+    else
+      v_s := public._conta_x36_lo_del_mes(p_company, p_mes);
+      v_ok := (v_s->>'pendientes')::int = 0
+         and jsonb_array_length(v_s->'sin_pdf') = 0
+         and (v_r->>'cuadra')::boolean and (v_r->>'pendiente_cent')::bigint = 0 and (v_r->>'por_emitir')::int = 0
+         and (v_r->'por_serie') = (v_s->'por_serie')
+         and (v_r->>'cobrado_cent')::bigint = (v_s->>'cobros_cent')::bigint;
+    end if;
+  exception when others then
+    v_ok := false;   -- una relación que no se puede leer no cuadra: no se sube nada
+  end;
+  v_ok := coalesce(v_ok, false);
+  perform set_config(v_k, case when v_ok then 't' else 'f' end, true);
+  return v_ok;
 end $$;
 
 
