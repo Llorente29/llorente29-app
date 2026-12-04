@@ -1,0 +1,6 @@
+{
+ "_que": "A20l · contexto de producción (1200), medido en SOLO LECTURA el 04/12 a las 07:12: conta_gc_asientos_preparar(QBO, noviembre) falla con «record \"v_f\" is not assigned yet» (282 por preparar, 0 preparados). La función de producción es la de la 20261125T1810 (mismo cuerpo). La 1200 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-04T06:12Z",
+ "tanda": {"supabase/migrations/20261209T1200_a20l_gc_preparar_sin_factura.sql": "f54389d60d9ea314a55e0460b27be8a3"},
+ "contexto": {"tablas": [], "funciones": ["public.conta_gc_asientos_preparar(uuid,date,text)"], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
