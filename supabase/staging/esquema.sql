@@ -7730,6 +7730,41 @@ end $$;
 
 
 --
+-- Name: _conta_factura_cuenta_ingreso_cambiar(uuid, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_factura_cuenta_ingreso_cambiar(p_invoice uuid, p_de text, p_a text, p_porque text, p_quien text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_f public.customer_invoice;
+  v_de uuid; v_a uuid; v_n int;
+begin
+  select * into v_f from public.customer_invoice where id = p_invoice for update;
+  if v_f.id is null or v_f.entry_id is null then raise exception 'Esa factura no está o no tiene asiento.' using errcode = 'P0002'; end if;
+  if coalesce(btrim(p_porque), '') = '' then raise exception 'Falta por qué se cambia la cuenta.' using errcode = '22023'; end if;
+  if exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = v_f.entry_id and p.estado = 'salida') then
+    raise exception 'La % ya salió a ERP10: su cuenta no se cambia aquí.', v_f.number_text using errcode = '23514';
+  end if;
+  select id into v_de from public.company_account where company_id = v_f.company_id and code = p_de;
+  select id into v_a from public.company_account where company_id = v_f.company_id and code = p_a;
+  if v_de is null or v_a is null then raise exception 'No están las cuentas % y %.', p_de, p_a using errcode = 'P0002'; end if;
+  if left(p_de, 1) <> '7' or left(p_a, 1) <> '7' then raise exception 'Solo se cambia una cuenta de ingreso por otra.' using errcode = '22023'; end if;
+  perform set_config('conta.cuenta_cambio', v_f.entry_id::text, true);
+  update public.journal_line set company_account_id = v_a where entry_id = v_f.entry_id and company_account_id = v_de;
+  get diagnostics v_n = row_count;
+  perform set_config('conta.cuenta_cambio', v_f.id::text, true);
+  update public.customer_invoice_line set revenue_account_id = v_a where invoice_id = v_f.id and revenue_account_id = v_de;
+  perform set_config('conta.cuenta_cambio', '', true);
+  if v_n = 0 then raise exception 'La % no tiene apuntes en la %.', v_f.number_text, p_de using errcode = '23514'; end if;
+  insert into public.conta_cuenta_cambio (account_id, company_id, invoice_id, entry_id, de_cuenta, a_cuenta, apuntes, porque, quien)
+  values (v_f.account_id, v_f.company_id, v_f.id, v_f.entry_id, p_de, p_a, v_n, btrim(p_porque), p_quien);
+  return v_n;
+end $$;
+
+
+--
 -- Name: _conta_factura_decidida(uuid, text, text, integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -49682,7 +49717,7 @@ begin
   select jsonb_build_object(
     'mes', v_ps -> 'mes', 'codigo', v_ps -> 'codigo', 'largo', v_ps -> 'largo',
     'asientos', coalesce((select jsonb_agg(jsonb_build_object(
-        'entryId', e.id, 'serie', e.series, 'numero', e.number, 'fecha', e.entry_date, 'concepto', e.concept, 'origen', e.source_type,
+        'entryId', e.id, 'serie', e.series, 'numero', e.number, 'fecha', e.entry_date, 'concepto', e.concept, 'origen', e.source_type, 'serieErp10', (select z.series_erp10->>'asientos' from public.conta_erp10_salida_empresa z where z.company_id = v_c.id),
         'lineas', (select jsonb_agg(jsonb_build_object('cuenta', l.code, 'plantilla', l.template_code, 'nombre', l.name, 'concepto', l.concept,
                       'debe', l.debit, 'haber', l.credit) order by l.position) from lineas l where l.entry_id = e.id))
         order by e.entry_date, e.series, e.number) from e), '[]'::jsonb),
@@ -50269,7 +50304,7 @@ begin
         'recargo', greatest(coalesce(ci.surcharge_amount, 0), coalesce(lb.recargo, 0)),
         'retencion', greatest(coalesce(ci.withholding_amount, 0), coalesce(lb.retencion, 0)),
         -- X36c · Su serie (la de Sumied, la misma que en Cegid) y la base y el % de su retención.
-        'serie', nullif(btrim(ci.series_code), ''),
+        'serie', coalesce((select z.series_erp10->'emitidas'->>btrim(ci.series_code) from public.conta_erp10_salida_empresa z where z.company_id = v_c.id), nullif(btrim(ci.series_code), '')),
         'retencionBase', ci.retencion_base,
         'retencionPct', lb.retencion_pct,
         'lineas', (select jsonb_agg(jsonb_build_object('cuenta', l.code, 'plantilla', l.template_code, 'debe', l.debit, 'haber', l.credit,
@@ -67950,7 +67985,7 @@ begin
 
   -- Emitir, una a una, con las piezas del cobro del G05.
   v_aj := public._conta_cobro_ajustes(p_company);
-  v_705 := public._conta_cobro_cuenta(p_company, v_aj->>'cuenta_ingresos', 'Prestaciones de servicios', v_quien);
+  v_705 := public._conta_cobro_cuenta(p_company, coalesce((select a.cuenta_ingresos_por_serie->>p_serie from public.conta_gestoria_ajustes a where a.company_id = p_company), v_aj->>'cuenta_ingresos'), 'Prestaciones de servicios', v_quien);
   select id into v_tipo from public.tax_rate where is_system and code = 'iva_general' and rate = 21 limit 1;
   if v_tipo is null then raise exception 'No encuentro el IVA general al 21 %%.' using errcode = '23514'; end if;
   insert into public.company_account_link (account_id, company_id, company_account_id, entity, entity_id, role, source)
@@ -80129,6 +80164,11 @@ begin
        and (to_jsonb(new) - 'tax_amount') = (to_jsonb(old) - 'tax_amount') then
       return new;
     end if;
+    -- A21b · El cambio de cuenta de ingreso de una factura (_conta_factura_cuenta_ingreso_cambiar): solo la cuenta.
+    if tg_op = 'UPDATE' and coalesce(current_setting('conta.cuenta_cambio', true), '') = new.invoice_id::text
+       and (to_jsonb(new) - 'revenue_account_id') = (to_jsonb(old) - 'revenue_account_id') then
+      return new;
+    end if;
     raise exception 'Las líneas de una factura emitida no se cambian.' using errcode = '23514';
   end if;
   return coalesce(new, old);
@@ -89936,6 +89976,11 @@ declare v_status text; v_entry uuid := coalesce(new.entry_id, old.entry_id);
 begin
   select status into v_status from public.journal_entry where id = v_entry;
   -- Al borrar un borrador, sus apuntes se van con él (el asiento ya no existe).
+  -- A21b · El cambio de cuenta de ingreso de una factura (_conta_factura_cuenta_ingreso_cambiar): solo la cuenta, solo ese asiento.
+  if tg_op = 'UPDATE' and coalesce(current_setting('conta.cuenta_cambio', true), '') = v_entry::text
+     and (to_jsonb(new) - 'company_account_id') = (to_jsonb(old) - 'company_account_id') then
+    return new;
+  end if;
   if v_status in ('validado', 'anulado') then
     raise exception 'Los apuntes de un asiento validado no se tocan: se anula con un contraasiento.' using errcode = '42501';
   end if;
@@ -132200,6 +132245,32 @@ COMMENT ON COLUMN public.conta_crm.escribir_ref IS 'R18 · La clave para escribi
 
 
 --
+-- Name: conta_cuenta_cambio; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cuenta_cambio (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    invoice_id uuid,
+    entry_id uuid NOT NULL,
+    de_cuenta text NOT NULL,
+    a_cuenta text NOT NULL,
+    apuntes integer NOT NULL,
+    porque text NOT NULL,
+    quien text,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_cuenta_cambio; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cuenta_cambio IS 'A21b · Cada cambio de la cuenta de ingreso de una factura emitida ya validada: de cuál a cuál, en qué asiento, por qué y quién.';
+
+
+--
 -- Name: conta_despacho_entrada; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -133033,6 +133104,7 @@ CREATE TABLE public.conta_erp10_salida_empresa (
     cambiado_en timestamp with time zone DEFAULT now() NOT NULL,
     carpeta_pdf text,
     es_pruebas boolean,
+    series_erp10 jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT conta_erp10_salida_empresa_codigo_erp10_check CHECK ((codigo_erp10 ~ '^[A-Za-z0-9]{1,10}$'::text)),
     CONSTRAINT conta_erp10_salida_empresa_largo_subcuenta_check CHECK (((largo_subcuenta >= 6) AND (largo_subcuenta <= 12)))
 );
@@ -133071,6 +133143,13 @@ COMMENT ON COLUMN public.conta_erp10_salida_empresa.carpeta_pdf IS 'X04 · La ca
 --
 
 COMMENT ON COLUMN public.conta_erp10_salida_empresa.es_pruebas IS 'X38 · El código de ERP10 es el de una empresa de pruebas del despacho (otro NIF, sin el plan de la sociedad): la conexión no para por el NIF, y lo dice. Nulo o falso: la empresa buena.';
+
+
+--
+-- Name: COLUMN conta_erp10_salida_empresa.series_erp10; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_erp10_salida_empresa.series_erp10 IS 'A21b · En qué serie de ERP10 va cada cosa: {"emitidas": {"<serie de Sumied>": "<serie de ERP10>"}, "asientos": "<serie de ERP10>"}. Sin decir, la misma serie (facturas) o la 1 (asientos).';
 
 
 --
@@ -134078,6 +134157,7 @@ CREATE TABLE public.conta_gestoria_ajustes (
     factura_sumied_at timestamp with time zone,
     factura_sumied_por text,
     cuenta_tpv text,
+    cuenta_ingresos_por_serie jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT conta_gestoria_ajustes_codigo_cliente_modo CHECK (((codigo_cliente_modo IS NULL) OR (codigo_cliente_modo = ANY (ARRAY['sumied'::text, 'programa_anterior'::text])))),
     CONSTRAINT conta_gestoria_ajustes_dias_cobro CHECK ((((dia_aviso IS NULL) OR ((dia_aviso >= 1) AND (dia_aviso <= 28))) AND ((dia_cargo IS NULL) OR ((dia_cargo >= 1) AND (dia_cargo <= 28))))),
     CONSTRAINT conta_gestoria_ajustes_mitad_de_mes_check CHECK ((mitad_de_mes = ANY (ARRAY['mes_entero'::text, 'proporcional'::text]))),
@@ -134167,6 +134247,13 @@ COMMENT ON COLUMN public.conta_gestoria_ajustes.factura_sumied_por IS 'R23 · Qu
 --
 
 COMMENT ON COLUMN public.conta_gestoria_ajustes.cuenta_tpv IS 'X36 · Dónde abona el TPV los cobros con tarjeta (vacío: 57200003, la de QBO, medida en sus libros de 2025).';
+
+
+--
+-- Name: COLUMN conta_gestoria_ajustes.cuenta_ingresos_por_serie; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_gestoria_ajustes.cuenta_ingresos_por_serie IS 'A21b · La cuenta de ingreso de cada serie: {"<serie>": "<cuenta>"}. Sin decir, cuenta_ingresos.';
 
 
 --
@@ -136808,6 +136895,37 @@ CREATE TABLE public.conta_respaldo_a20e (
 --
 
 COMMENT ON TABLE public.conta_respaldo_a20e IS 'A20e · Cómo estaban, antes de la 0500, la fila de customer_fiscal de la ficha del 1273 y el cobro de 338,80 € del 16/11; y la ficha que crea para el 1274 y el lote de sus apuntes: para la vuelta atrás.';
+
+
+--
+-- Name: conta_respaldo_a21b; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_respaldo_a21b (
+    id bigint NOT NULL,
+    tabla text NOT NULL,
+    fila jsonb NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: conta_respaldo_a21b_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.conta_respaldo_a21b_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: conta_respaldo_a21b_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.conta_respaldo_a21b_id_seq OWNED BY public.conta_respaldo_a21b.id;
 
 
 --
@@ -149705,6 +149823,13 @@ ALTER TABLE ONLY public.conta_asiento_borrado ALTER COLUMN id SET DEFAULT nextva
 
 
 --
+-- Name: conta_respaldo_a21b id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_respaldo_a21b ALTER COLUMN id SET DEFAULT nextval('public.conta_respaldo_a21b_id_seq'::regclass);
+
+
+--
 -- Name: mfa_amr_claims amr_id_pk; Type: CONSTRAINT; Schema: auth; Owner: -
 --
 
@@ -152073,6 +152198,14 @@ ALTER TABLE ONLY public.conta_crm
 
 
 --
+-- Name: conta_cuenta_cambio conta_cuenta_cambio_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cuenta_cambio
+    ADD CONSTRAINT conta_cuenta_cambio_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_despacho_entrada conta_despacho_entrada_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -153390,6 +153523,14 @@ ALTER TABLE ONLY public.conta_respaldo_a20d
 
 ALTER TABLE ONLY public.conta_respaldo_a20e
     ADD CONSTRAINT conta_respaldo_a20e_pkey PRIMARY KEY (tabla, fila);
+
+
+--
+-- Name: conta_respaldo_a21b conta_respaldo_a21b_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_respaldo_a21b
+    ADD CONSTRAINT conta_respaldo_a21b_pkey PRIMARY KEY (id);
 
 
 --
@@ -170022,6 +170163,30 @@ ALTER TABLE ONLY public.conta_crm
 
 
 --
+-- Name: conta_cuenta_cambio conta_cuenta_cambio_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cuenta_cambio
+    ADD CONSTRAINT conta_cuenta_cambio_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cuenta_cambio conta_cuenta_cambio_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cuenta_cambio
+    ADD CONSTRAINT conta_cuenta_cambio_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cuenta_cambio conta_cuenta_cambio_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cuenta_cambio
+    ADD CONSTRAINT conta_cuenta_cambio_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.customer_invoice(id) ON DELETE SET NULL;
+
+
+--
 -- Name: conta_despacho_entrada conta_despacho_entrada_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -183608,6 +183773,19 @@ CREATE POLICY conta_crm_leer ON public.conta_crm FOR SELECT TO authenticated USI
 
 
 --
+-- Name: conta_cuenta_cambio; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cuenta_cambio ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cuenta_cambio conta_cuenta_cambio_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cuenta_cambio_leer ON public.conta_cuenta_cambio FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_despacho_entrada; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -185152,6 +185330,12 @@ ALTER TABLE public.conta_respaldo_a20d ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.conta_respaldo_a20e ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_respaldo_a21b; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_respaldo_a21b ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_respaldo_d07_provisionales; Type: ROW SECURITY; Schema: public; Owner: -
@@ -193962,6 +194146,14 @@ GRANT ALL ON FUNCTION public._conta_es_sociedad(p text) TO service_role;
 
 REVOKE ALL ON FUNCTION public._conta_factura_apuntar(p_invoice uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_factura_apuntar(p_invoice uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_factura_cuenta_ingreso_cambiar(p_invoice uuid, p_de text, p_a text, p_porque text, p_quien text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_factura_cuenta_ingreso_cambiar(p_invoice uuid, p_de text, p_a text, p_porque text, p_quien text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_factura_cuenta_ingreso_cambiar(p_invoice uuid, p_de text, p_a text, p_porque text, p_quien text) TO service_role;
 
 
 --
@@ -216875,6 +217067,14 @@ GRANT SELECT ON TABLE public.conta_crm TO authenticated;
 
 
 --
+-- Name: TABLE conta_cuenta_cambio; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cuenta_cambio TO authenticated;
+GRANT ALL ON TABLE public.conta_cuenta_cambio TO service_role;
+
+
+--
 -- Name: TABLE conta_despacho_entrada; Type: ACL; Schema: public; Owner: -
 --
 
@@ -218037,6 +218237,22 @@ GRANT ALL ON TABLE public.conta_respaldo_a20d TO service_role;
 --
 
 GRANT ALL ON TABLE public.conta_respaldo_a20e TO service_role;
+
+
+--
+-- Name: TABLE conta_respaldo_a21b; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_respaldo_a21b TO service_role;
+
+
+--
+-- Name: SEQUENCE conta_respaldo_a21b_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON SEQUENCE public.conta_respaldo_a21b_id_seq TO anon;
+GRANT ALL ON SEQUENCE public.conta_respaldo_a21b_id_seq TO authenticated;
+GRANT ALL ON SEQUENCE public.conta_respaldo_a21b_id_seq TO service_role;
 
 
 --
