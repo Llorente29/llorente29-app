@@ -1,0 +1,4 @@
+# A17c · la prueba en ROLLBACK de la 0600 (la cuenta y la empresa de QBO, como en la prueba de la A17b, inventadas, con la 1010
+# de la A17b aplicada dentro de la transacción; la guarda, la 0600, otra vez y la vuelta atrás exacta).
+supabase/migrations/20261209T0600_a17c_revision_54_serie_3.sql
+supabase/staging/sql/20261209_a17c_revision_54_serie_3_prueba.sql
