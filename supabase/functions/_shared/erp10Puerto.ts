@@ -66,6 +66,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       series: () => c.cliente.series(),
       subirDocumento: (d) => c.cliente.subirDocumento(d),
       apuntesDelMes: (m) => c.cliente.apuntesDelMes(m),
+      apuntesDelDia: (d) => c.cliente.apuntesEntre(d, d),
       altaApunte: (ap) => c.cliente.altaApunte(ap),
     },
     // Los números de ERP10 que ya son de otro asiento de Sumied (y el cobro de un día de un solo asiento): un asiento no se enlaza a su gemelo.
