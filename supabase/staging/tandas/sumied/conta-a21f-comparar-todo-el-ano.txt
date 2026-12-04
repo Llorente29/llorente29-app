@@ -1,0 +1,3 @@
+# A21f · la prueba en ROLLBACK de la 0000.
+supabase/migrations/20261210T0000_a21f_comparar_desde_el_inicio.sql
+supabase/staging/sql/20261210_a21f_comparar_desde_el_inicio_prueba.sql
