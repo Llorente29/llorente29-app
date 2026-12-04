@@ -1,0 +1,3 @@
+# A21d · la prueba en ROLLBACK de la 2200.
+supabase/migrations/20261209T2200_a21d_fuera_dos_asientos.sql
+supabase/staging/sql/20261209_a21d_fuera_dos_asientos_prueba.sql
