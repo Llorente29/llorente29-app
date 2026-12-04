@@ -22,7 +22,7 @@
 // único que cambia arriba es con qué se ha comparado: «Comparado con ERP10 (leído
 // ahora, 19/11 13:40), a 30/11».
 
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { rutaAsiento, rutaMayor } from '@/config/navegacion'
 import { fechaLarga } from '@/modules/conta/lib/formato'
@@ -63,6 +63,8 @@ export function ComprobarErp10(p: {
   cargando?: boolean
   /** El mes que se compara (para saber si lo último igualado es este). */
   mes?: string | null
+  /** A21e · «Traer lo nuevo de ERP10», debajo de con qué se ha comparado, cuando quedan diferencias. */
+  loNuevo?: ReactNode
 }) {
   const entrada = useRef<HTMLInputElement | null>(null)
   const [hasta, setHasta] = useState(() => finDeMes(p.mes))
@@ -165,6 +167,7 @@ export function ComprobarErp10(p: {
           </span>
         </div>
         {p.subido.avisos.map((a) => <p key={a} className="cxe-aviso-linea" role="note">{a}</p>)}
+        {p.loNuevo}
         {p.casadas && p.casadas.length > 0 && <Casadas xs={p.casadas} />}
         {p.error && <p className="cxe-mal" role="alert">{p.error}</p>}
         {!c && !p.error && <div aria-busy="true" aria-label="Comparando" className="cxe-marco"><p className="cx-ayuda" style={{ padding: 12 }}>Comparando con lo de Sumied…</p></div>}

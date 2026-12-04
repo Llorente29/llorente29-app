@@ -53,6 +53,8 @@ import {
 } from '@/modules/conta/services/erp10Service'
 import { cuentaUrls, XML_EXPEDIDAS_CON_URL } from '@/modules/conta/erp10/urlDocumento'
 import { leerModoSalida } from '@/modules/conta/services/libroIngresosService'
+import { diaDeInicio } from '@/modules/conta/services/traerService'
+import { TraerLoNuevo } from '@/modules/conta/libros/TraerLoNuevo'
 import { SalidaLibroIngresos } from '@/modules/conta/libros/SalidaLibroIngresos'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
@@ -116,6 +118,8 @@ export function SalidaErp10() {
   const [vueltaC, setVueltaC] = useState(0)
   const fecha = subido && mes ? fechaDelSumas(subido.cabecera, mes) : null
   // X07: mientras vuelve a comparar (al igualar, al apuntar a mano, al volver a sacar), la tabla que había se queda a la vista.
+  // A21e · El día de inicio (desde ahí lo nuevo de ERP10 se trae aquí; lo de antes, con «Traer de ERP10»).
+  const inicio = useLeer(paso === 3 ? () => diaDeInicio(L.companyId) : null, `${L.companyId}:inicio:${L.vuelta}`)
   const comprobar = useLeerConservando(paso === 3 && fecha ? () => leerComprobar(L.companyId, fecha) : null, `${L.companyId}:${fecha}:${vueltaC}:${L.vuelta}`,
     `${L.companyId}:${fecha}:${subido?.nombre ?? ''}`)
   // X10c · Lo que salió por la conexión, casado factura a factura con lo que ERP10 tiene con su número (al comparar con ERP10).
@@ -305,6 +309,11 @@ export function SalidaErp10() {
       setErrorSubir(e instanceof Error ? e.message : 'No se ha podido entrar en ERP10.')
     } finally { setHaciendo(null) }
   }
+  /** A21e · Después de traer lo nuevo de ERP10: otra vez la comparación (con ERP10 leído otra vez, si se comparó con él). */
+  function recomparar() {
+    if (subido?.leidoEn && subido.fecha) void leerDeErp10(subido.fecha)
+    else setVueltaC((v) => v + 1)
+  }
   async function aMano(entryId: string) {
     setFallo(null); setDicho(null); setHaciendo('Apuntando…')
     try {
@@ -343,6 +352,14 @@ export function SalidaErp10() {
       setFallo(`No se ha dado por igualado: ${e instanceof Error ? e.message : 'no ha contestado'}`)
     } finally { setHaciendo(null) }
   }
+  // A21e · Desde qué día se trae lo nuevo de ERP10: el día de inicio (o desde que sale, si es después). Sin día de inicio, o
+  // comparando a una fecha de antes, no hay nada que traer aquí.
+  const loNuevoDesde = (() => {
+    const d = inicio.datos, sale = comprobar.datos?.desde
+    if (!d || !subido?.fecha) return null
+    const desde = sale && sale > d ? sale : d
+    return subido.fecha >= desde ? desde : null
+  })()
   const hayLotes = (datos.datos?.lotes.length ?? 0) > 0
   // X07 · Ya igualado (este mes, este fichero, esta fecha): el botón lo dice y se apaga; la pantalla se ve acabada.
   const g = comprobar.datos?.igualado
@@ -691,7 +708,9 @@ export function SalidaErp10() {
       )}
 
       {s && paso === 3 && (
-        <ComprobarErp10 subido={subido} base={comprobar.datos} comparacion={comparacion} error={errorSubir ?? comprobar.error}
+        <ComprobarErp10 loNuevo={loNuevoDesde && subido && comparacion && comparacion.noIgual.length > 0 && !faltaErp10 && conexion.datos
+          ? <TraerLoNuevo key={`${L.companyId}:${subido.fecha}`} companyId={L.companyId} quien={L.quien} desde={loNuevoDesde} hasta={subido.fecha} alTraer={recomparar} ocupado={!!haciendo} />
+          : null} subido={subido} base={comprobar.datos} comparacion={comparacion} error={errorSubir ?? comprobar.error}
           elegida={elegida} elegir={setElegida} subir={(f) => { void subir(f) }} leerErp10={(h) => { void leerDeErp10(h) }} casadas={casadas} faltaErp10={conexion.datos ? faltaErp10 : null} irALaConexion={irALaConexion} aMano={(id) => { void aMano(id) }} volver={(id) => { void volverASacarla(id) }}
           ocupado={!!haciendo} cargando={comprobar.cargando || datos.cargando} mes={mes} />
       )}
