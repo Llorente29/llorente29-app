@@ -7516,6 +7516,31 @@ CREATE FUNCTION public._conta_envio_marca_mala(p text) RETURNS text
 
 
 --
+-- Name: _conta_erp10_codigo_al_salir(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_erp10_codigo_al_salir() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.codigo_erp10 is null then
+    select z.codigo_erp10 into new.codigo_erp10
+      from public.conta_erp10_salida_empresa z
+     where z.company_id = new.company_id and z.account_id = new.account_id;
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_erp10_codigo_al_salir(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_erp10_codigo_al_salir() IS 'X38 · Al apuntar un envío o un lote de la salida a ERP10, el código de empresa de ERP10 al que sale (si no viene puesto).';
+
+
+--
 -- Name: _conta_erp10_factura_frenada(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -51056,6 +51081,11 @@ declare
   v_largo integer;
   v_desde date;
   v_lotes integer;
+  v_antes text;
+  v_envios integer := 0;
+  v_partidas integer := 0;
+  v_subcuentas integer := 0;
+  v_aparte text := '';
 begin
   select * into v_c from public.company where id = p_company;
   if v_c.id is null or not public.belongs_to_account(v_c.account_id) then
@@ -51089,18 +51119,64 @@ begin
     end if;
   end if;
 
-  -- Lo que ya salió se hizo con ese código y ese largo: no se cambian.
+  -- Lo que ya salió se hizo con ese largo: no se cambia.
   select count(*) into v_lotes from public.conta_erp10_salida_lote l where l.company_id = v_c.id;
-  if v_lotes > 0 and v_z.company_id is not null then
-    if v_largo is distinct from v_z.largo_subcuenta::integer then
-      raise exception 'Ya han salido cuentas con % cifras: el largo de la subcuenta no se puede cambiar.', v_z.largo_subcuenta using errcode = '23514';
-    end if;
-    if v_codigo is distinct from v_z.codigo_erp10 then
-      raise exception 'Ya ha salido algo con el código de empresa %: no se puede cambiar.', v_z.codigo_erp10 using errcode = '23514';
-    end if;
+  if v_lotes > 0 and v_z.company_id is not null and v_largo is distinct from v_z.largo_subcuenta::integer then
+    raise exception 'Ya han salido cuentas con % cifras: el largo de la subcuenta no se puede cambiar.', v_z.largo_subcuenta using errcode = '23514';
   end if;
 
   v_quien := nullif(btrim(coalesce(p_quien_nombre, public.conta_nombre_actor(), '')), '');
+
+  -- X38 · Otro código de empresa: lo que salió al de antes se aparta y deja de contar como salido.
+  v_antes := v_z.codigo_erp10;
+  if v_z.company_id is not null and v_antes is not null and v_codigo is distinct from v_antes then
+    if exists (select 1 from public.conta_erp10_envio e where e.company_id = v_c.id and e.account_id = v_c.account_id
+                 and e.estado = 'enviando' and e.cambiado_en > now() - interval '3 minutes') then
+      raise exception 'Ahora mismo se está metiendo algo en ERP10. Espera un par de minutos y vuelve a cambiar el código.' using errcode = '55006';
+    end if;
+    -- Los lotes de antes del X38 (sin código) salieron al de antes.
+    update public.conta_erp10_salida_lote set codigo_erp10 = v_antes
+     where company_id = v_c.id and account_id = v_c.account_id and codigo_erp10 is null;
+
+    with fuera as (
+      delete from public.conta_erp10_envio e
+       where e.company_id = v_c.id and e.account_id = v_c.account_id and coalesce(e.codigo_erp10, v_antes) = v_antes
+      returning e.*
+    ), apartado as (
+      insert into public.conta_erp10_salido_en_otra (account_id, company_id, codigo_erp10, que, entry_id, fila, apartado_por, apartado_por_nombre)
+      select v_c.account_id, v_c.id, v_antes, 'envio', f.entry_id, to_jsonb(f), auth.uid(), v_quien from fuera f
+      returning 1
+    ) select count(*) into v_envios from apartado;
+
+    with retiradas as (
+      update public.conta_erp10_salida_partida p set estado = 'retirada'
+        from public.conta_erp10_salida_lote l
+       where l.id = p.lote_id and l.company_id = v_c.id and l.codigo_erp10 = v_antes
+         and p.company_id = v_c.id and p.account_id = v_c.account_id and p.estado = 'salida'
+      returning p.*
+    ), apartado as (
+      insert into public.conta_erp10_salido_en_otra (account_id, company_id, codigo_erp10, que, entry_id, fila, apartado_por, apartado_por_nombre)
+      select v_c.account_id, v_c.id, v_antes, 'partida', r.entry_id, to_jsonb(r) || jsonb_build_object('estado', 'salida'), auth.uid(), v_quien from retiradas r
+      returning 1
+    ) select count(*) into v_partidas from apartado;
+
+    with fuera as (
+      delete from public.conta_erp10_subcuenta_salida s
+       using public.conta_erp10_salida_lote l
+       where l.id = s.lote_id and l.company_id = v_c.id and l.codigo_erp10 = v_antes
+         and s.company_id = v_c.id and s.account_id = v_c.account_id
+      returning s.*
+    ), apartado as (
+      insert into public.conta_erp10_salido_en_otra (account_id, company_id, codigo_erp10, que, entry_id, fila, apartado_por, apartado_por_nombre)
+      select v_c.account_id, v_c.id, v_antes, 'subcuenta', null, to_jsonb(f), auth.uid(), v_quien from fuera f
+      returning 1
+    ) select count(*) into v_subcuentas from apartado;
+
+    if v_envios + v_partidas + v_subcuentas > 0 then
+      v_aparte := format(' Lo que había salido a la empresa %s de ERP10 ya no cuenta como salido: vuelve a lo que sale, y la primera de cada clase vuelve a salir sola.', v_antes);
+    end if;
+  end if;
+
   if v_z.company_id is null then
     if not p_encender then
       return jsonb_build_object('encendida', false, 'codigo', null, 'largo', null, 'desde', null,
@@ -51119,10 +51195,12 @@ begin
   end if;
 
   return jsonb_build_object('encendida', v_z.encendida, 'codigo', v_z.codigo_erp10, 'largo', v_z.largo_subcuenta, 'desde', v_z.desde,
+    'apartado', jsonb_build_object('codigo', case when v_envios + v_partidas + v_subcuentas > 0 then v_antes end,
+                                   'envios', v_envios, 'partidas', v_partidas, 'subcuentas', v_subcuentas),
     'texto', case when v_z.encendida
       then format('Encendida: sale a ERP10 lo validado desde el %s, con el código de empresa %s y subcuentas de %s cifras.',
                   to_char(v_z.desde, 'DD/MM/YYYY'), v_z.codigo_erp10, v_z.largo_subcuenta)
-      else 'Apagada: no sale nada a ERP10. Lo que ya salió queda apuntado.' end);
+      else 'Apagada: no sale nada a ERP10. Lo que ya salió queda apuntado.' end || v_aparte);
 end $_$;
 
 
@@ -51131,6 +51209,51 @@ end $_$;
 --
 
 COMMENT ON FUNCTION public.conta_erp10_salida_poner(p_company uuid, p_encender boolean, p_codigo text, p_largo integer, p_desde date, p_quien_nombre text) IS 'X02 · Enciende o apaga la salida a ERP10 de una empresa. Solo un administrador; no con el envío a Diez encendido; con el código de la empresa en ERP10 y el largo de su subcuenta (6 a 12), que no cambian después del primer lote. «desde», si no se dice, el día de inicio de la empresa.';
+
+
+--
+-- Name: conta_erp10_salida_pruebas(uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_erp10_salida_pruebas(p_company uuid, p_pruebas boolean, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_c public.company;
+  v_z public.conta_erp10_salida_empresa;
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then
+    raise exception 'Esa empresa no está.' using errcode = 'P0002';
+  end if;
+  if not public.current_user_is_admin_of(v_c.account_id) then
+    raise exception 'Solo un administrador de la cuenta cambia la salida a ERP10.' using errcode = '42501';
+  end if;
+  if p_pruebas is null then raise exception 'Hay que decir si es la empresa de pruebas o no.' using errcode = '22023'; end if;
+  select * into v_z from public.conta_erp10_salida_empresa where company_id = v_c.id for update;
+  if v_z.company_id is null then
+    raise exception 'Primero pon el código de la empresa en ERP10 y guarda la salida.' using errcode = '22023';
+  end if;
+  if coalesce(v_z.es_pruebas, false) is distinct from p_pruebas then
+    update public.conta_erp10_salida_empresa
+       set es_pruebas = p_pruebas, cambiado_por = auth.uid(),
+           cambiado_por_nombre = nullif(btrim(coalesce(p_quien_nombre, public.conta_nombre_actor(), '')), ''), cambiado_en = now()
+     where company_id = v_c.id
+    returning * into v_z;
+  end if;
+  return jsonb_build_object('pruebas', coalesce(v_z.es_pruebas, false), 'codigo', v_z.codigo_erp10,
+    'texto', case when coalesce(v_z.es_pruebas, false)
+      then format('La empresa %s de ERP10 es la de pruebas: su NIF no tiene que ser el de esta sociedad, y lo que salga a ella no cuenta para la buena.', v_z.codigo_erp10)
+      else format('La empresa %s de ERP10 es la buena: su NIF tiene que ser el de esta sociedad.', v_z.codigo_erp10) end);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_erp10_salida_pruebas(p_company uuid, p_pruebas boolean, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_erp10_salida_pruebas(p_company uuid, p_pruebas boolean, p_quien_nombre text) IS 'X38 · Marca (o desmarca) que la salida a ERP10 de la sociedad va a la empresa de pruebas del despacho.';
 
 
 --
@@ -132521,6 +132644,7 @@ CREATE TABLE public.conta_erp10_envio (
     decision_por text,
     decision_en timestamp with time zone,
     alta_pedida_en timestamp with time zone,
+    codigo_erp10 text,
     CONSTRAINT conta_erp10_envio_check CHECK (((estado = 'en_erp10'::text) = (erp10_documento IS NOT NULL))),
     CONSTRAINT conta_erp10_envio_clase_check CHECK ((clase = ANY (ARRAY['recibida'::text, 'emitida'::text, 'asiento'::text]))),
     CONSTRAINT conta_erp10_envio_decision_valores CHECK (((decision IS NULL) OR (decision = ANY (ARRAY['la_misma'::text, 'otro'::text])))),
@@ -132585,6 +132709,13 @@ COMMENT ON COLUMN public.conta_erp10_envio.decision IS 'X31 · Lo que dijo una p
 --
 
 COMMENT ON COLUMN public.conta_erp10_envio.alta_pedida_en IS 'X31 · Cuándo pidió Sumied el alta en ERP10 (justo antes de escribir). Si el envío se cortó y vuelve, lo que encuentra es lo suyo: se enlaza.';
+
+
+--
+-- Name: COLUMN conta_erp10_envio.codigo_erp10; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_erp10_envio.codigo_erp10 IS 'X38 · El código de empresa de ERP10 al que salió (el de conta_erp10_salida_empresa al cogerlo). Nulo: de antes del X38.';
 
 
 --
@@ -132711,6 +132842,7 @@ CREATE TABLE public.conta_erp10_salida_empresa (
     cambiado_por_nombre text,
     cambiado_en timestamp with time zone DEFAULT now() NOT NULL,
     carpeta_pdf text,
+    es_pruebas boolean,
     CONSTRAINT conta_erp10_salida_empresa_codigo_erp10_check CHECK ((codigo_erp10 ~ '^[A-Za-z0-9]{1,10}$'::text)),
     CONSTRAINT conta_erp10_salida_empresa_largo_subcuenta_check CHECK (((largo_subcuenta >= 6) AND (largo_subcuenta <= 12)))
 );
@@ -132745,6 +132877,13 @@ COMMENT ON COLUMN public.conta_erp10_salida_empresa.carpeta_pdf IS 'X04 · La ca
 
 
 --
+-- Name: COLUMN conta_erp10_salida_empresa.es_pruebas; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_erp10_salida_empresa.es_pruebas IS 'X38 · El código de ERP10 es el de una empresa de pruebas del despacho (otro NIF, sin el plan de la sociedad): la conexión no para por el NIF, y lo dice. Nulo o falso: la empresa buena.';
+
+
+--
 -- Name: conta_erp10_salida_lote; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -132761,6 +132900,7 @@ CREATE TABLE public.conta_erp10_salida_lote (
     creado_por uuid,
     creado_por_nombre text,
     creado_en timestamp with time zone DEFAULT now() NOT NULL,
+    codigo_erp10 text,
     CONSTRAINT conta_erp10_salida_lote_asientos_check CHECK ((asientos >= 0)),
     CONSTRAINT conta_erp10_salida_lote_cuentas_nuevas_check CHECK ((cuentas_nuevas >= 0)),
     CONSTRAINT conta_erp10_salida_lote_emitidas_check CHECK ((emitidas >= 0)),
@@ -132775,6 +132915,13 @@ CREATE TABLE public.conta_erp10_salida_lote (
 --
 
 COMMENT ON TABLE public.conta_erp10_salida_lote IS 'X02 · Cada salida a ERP10: de qué empresa y mes, quién la sacó y cuándo, y sus ficheros ([{nombre, filas, huella}]). Lo apunta conta_erp10_lote_apuntar.';
+
+
+--
+-- Name: COLUMN conta_erp10_salida_lote.codigo_erp10; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_erp10_salida_lote.codigo_erp10 IS 'X38 · El código de empresa de ERP10 al que salió el lote (el de conta_erp10_salida_empresa al apuntarlo). Nulo: de antes del X38.';
 
 
 --
@@ -132812,6 +132959,32 @@ COMMENT ON TABLE public.conta_erp10_salida_partida IS 'X02 · Cada asiento que s
 --
 
 COMMENT ON COLUMN public.conta_erp10_salida_partida.huella IS 'La huella de la fila tal como salió (la calcula el navegador al hacer el fichero): si el asiento cambia, ya no coincide.';
+
+
+--
+-- Name: conta_erp10_salido_en_otra; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_erp10_salido_en_otra (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    codigo_erp10 text NOT NULL,
+    que text NOT NULL,
+    entry_id uuid,
+    fila jsonb NOT NULL,
+    apartado_en timestamp with time zone DEFAULT now() NOT NULL,
+    apartado_por uuid,
+    apartado_por_nombre text,
+    CONSTRAINT conta_erp10_salido_en_otra_que_check CHECK ((que = ANY (ARRAY['envio'::text, 'partida'::text, 'subcuenta'::text])))
+);
+
+
+--
+-- Name: TABLE conta_erp10_salido_en_otra; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_erp10_salido_en_otra IS 'X38 · Lo que salió a ERP10 con un código de empresa que ya no es el de la sociedad (una copia de pruebas, o el de antes): la fila tal cual estaba, apartada al cambiar el código en Ajustes. No cuenta como salido.';
 
 
 --
@@ -151998,6 +152171,14 @@ ALTER TABLE ONLY public.conta_erp10_salida_partida
 
 
 --
+-- Name: conta_erp10_salido_en_otra conta_erp10_salido_en_otra_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_salido_en_otra
+    ADD CONSTRAINT conta_erp10_salido_en_otra_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_erp10_subcuenta_salida conta_erp10_subcuenta_salida_company_id_codigo_erp10_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -158742,6 +158923,13 @@ CREATE UNIQUE INDEX conta_erp10_salida_partida_viva_uq ON public.conta_erp10_sal
 
 
 --
+-- Name: conta_erp10_salido_en_otra_empresa_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_erp10_salido_en_otra_empresa_idx ON public.conta_erp10_salido_en_otra USING btree (company_id, codigo_erp10);
+
+
+--
 -- Name: conta_factura_correccion_empresa; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -164080,6 +164268,20 @@ CREATE TRIGGER conta_diez_base_apuntar AFTER INSERT OR DELETE OR UPDATE OF nombr
 --
 
 CREATE TRIGGER conta_diez_base_guarda BEFORE INSERT OR UPDATE ON public.conta_diez_base FOR EACH ROW EXECUTE FUNCTION public.conta_diez_base_guarda();
+
+
+--
+-- Name: conta_erp10_envio conta_erp10_envio_codigo; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_erp10_envio_codigo BEFORE INSERT ON public.conta_erp10_envio FOR EACH ROW EXECUTE FUNCTION public._conta_erp10_codigo_al_salir();
+
+
+--
+-- Name: conta_erp10_salida_lote conta_erp10_salida_lote_codigo; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_erp10_salida_lote_codigo BEFORE INSERT ON public.conta_erp10_salida_lote FOR EACH ROW EXECUTE FUNCTION public._conta_erp10_codigo_al_salir();
 
 
 --
@@ -170123,6 +170325,22 @@ ALTER TABLE ONLY public.conta_erp10_salida_partida
 
 ALTER TABLE ONLY public.conta_erp10_salida_partida
     ADD CONSTRAINT conta_erp10_salida_partida_lote_id_fkey FOREIGN KEY (lote_id) REFERENCES public.conta_erp10_salida_lote(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: conta_erp10_salido_en_otra conta_erp10_salido_en_otra_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_salido_en_otra
+    ADD CONSTRAINT conta_erp10_salido_en_otra_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_erp10_salido_en_otra conta_erp10_salido_en_otra_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_salido_en_otra
+    ADD CONSTRAINT conta_erp10_salido_en_otra_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
 
 
 --
@@ -183520,6 +183738,19 @@ CREATE POLICY conta_erp10_salida_partida_leer ON public.conta_erp10_salida_parti
 
 
 --
+-- Name: conta_erp10_salido_en_otra; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_erp10_salido_en_otra ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_erp10_salido_en_otra conta_erp10_salido_en_otra_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_erp10_salido_en_otra_leer ON public.conta_erp10_salido_en_otra FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_erp10_subcuenta_salida; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -193485,6 +193716,14 @@ GRANT ALL ON FUNCTION public._conta_envio_marca_mala(p text) TO service_role;
 
 
 --
+-- Name: FUNCTION _conta_erp10_codigo_al_salir(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_erp10_codigo_al_salir() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_erp10_codigo_al_salir() TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_erp10_factura_frenada(p_company uuid, p_entry uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -202347,6 +202586,15 @@ GRANT ALL ON FUNCTION public.conta_erp10_salida_modo_poner(p_company uuid, p_mod
 REVOKE ALL ON FUNCTION public.conta_erp10_salida_poner(p_company uuid, p_encender boolean, p_codigo text, p_largo integer, p_desde date, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_erp10_salida_poner(p_company uuid, p_encender boolean, p_codigo text, p_largo integer, p_desde date, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_erp10_salida_poner(p_company uuid, p_encender boolean, p_codigo text, p_largo integer, p_desde date, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_erp10_salida_pruebas(p_company uuid, p_pruebas boolean, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_erp10_salida_pruebas(p_company uuid, p_pruebas boolean, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_erp10_salida_pruebas(p_company uuid, p_pruebas boolean, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_erp10_salida_pruebas(p_company uuid, p_pruebas boolean, p_quien_nombre text) TO service_role;
 
 
 --
@@ -216646,6 +216894,14 @@ GRANT SELECT ON TABLE public.conta_erp10_salida_lote TO authenticated;
 
 GRANT ALL ON TABLE public.conta_erp10_salida_partida TO service_role;
 GRANT SELECT ON TABLE public.conta_erp10_salida_partida TO authenticated;
+
+
+--
+-- Name: TABLE conta_erp10_salido_en_otra; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_erp10_salido_en_otra TO service_role;
+GRANT SELECT ON TABLE public.conta_erp10_salido_en_otra TO authenticated;
 
 
 --
