@@ -1,2 +1,3 @@
 # A21f · la vuelta atrás de la 0000.
+cuenta: scripts/conta/produccion/cuentas/a21f-comparar-todo-el-ano.sql
 supabase/vuelta-atras/20261210T0000_a21f_comparar_desde_el_inicio.down.sql
