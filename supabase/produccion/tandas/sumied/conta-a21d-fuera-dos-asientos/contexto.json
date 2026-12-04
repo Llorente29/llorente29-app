@@ -1,0 +1,23 @@
+{
+ "_que": "A21d · contexto de producción (2200), medido en SOLO LECTURA el 04/12 a las 18:20: la carga 8b1f275b de QBO en prueba (7.351 asientos en borrador, 01/01–29/10/2026); el sumas y saldos de ERP10 (subido otra vez a las 18:13) no cuadra en la 572 y la 62900015 por 75,70; el mayor de la 62900015 de ERP10 no trae los 3/2289 ni 3/2597, que sí están en la carga. Nadie más usa esos dos asientos. La 2200 no está en el historial.",
+ "medido": "2026-12-04T17:20Z",
+ "tanda": {
+  "supabase/migrations/20261209T2200_a21d_fuera_dos_asientos.sql": "2cf5b3c4dea74c001e9b027e069b4f31"
+ },
+ "contexto": {
+  "tablas": [
+   "public.import_run",
+   "public.journal_entry",
+   "public.journal_line"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
