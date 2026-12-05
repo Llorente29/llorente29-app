@@ -115,7 +115,9 @@ function PestanaVivaSinMemo({ id, llave, empresa, ubicacion, activa, visible = a
     <EmpresasContexto.Provider value={deSuEmpresa}>
     <PestanaContexto.Provider value={pestana}>
       <MarcoContexto.Provider value={marco}>
-        <main ref={zona} tabIndex={-1} className="cx-principal cxm-principal s-principal k-zona" hidden={!visible} inert={!activa} data-pestana={id} data-llave={llave}
+        {/* E1 · Una ventana de detrás se ve y se trae al frente con un clic (como ERP10), pero lo de dentro no se alcanza con el
+            teclado ni con Intro, ni lo lee el lector de pantalla, mientras otra es la activa (inert y aria-hidden). */}
+        <main ref={zona} tabIndex={-1} className="cx-principal cxm-principal s-principal k-zona" hidden={!visible} inert={!activa} aria-hidden={!activa || undefined} data-pestana={id} data-llave={llave}
           data-activa={activa ? 'si' : 'no'} onScroll={alRodar} onFocus={alEnfocar} aria-label={nombre}>
           <FranjaDemo />
           <div className="k-periodo" ref={setHuecoPeriodo} />
