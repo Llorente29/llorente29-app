@@ -560,7 +560,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                             gris={soloLeer || !primera} datos={!soloLeer && primera ? { 'data-casilla': '' } : undefined}
                             titulo={primera ? undefined : 'El local va en la primera línea'} poner={(r) => ponerVenta(i, { local: r ? r.id : '' })} />
                         </Caja>
-                        <Caja sitio="c2-2" gris><input aria-label={`Nombre del ${ejeLocal.nombre.toLowerCase()}${primera ? '' : ` ${i + 1}`}`} readOnly tabIndex={-1} value={registrosLocal.find((r) => r.id === (v.local ?? ''))?.descripcion ?? ''} /></Caja>
+                        <Caja sitio="c2-2" gris><input aria-label={`Nombre del ${ejeLocal.nombre.toLowerCase()}${primera ? '' : ` ${i + 1}`}`} readOnly tabIndex={-1} value={registrosLocal.find((r) => r.id === (v.local ?? ''))?.descripcion ?? ''} title={registrosLocal.find((r) => r.id === (v.local ?? ''))?.descripcion || undefined} /></Caja>
                         <Caja sitio="c2-7" rotulo={primera ? 'Importe' : undefined} para={`ke-reparto-${i}`} num mas={otraLinea}>
                           <input id={`ke-reparto-${i}`} aria-label={`Importe del reparto ${i + 1}`} readOnly tabIndex={-1} value={unaVenta ? importeEs(previa?.base ?? 0) : v.importe} />
                         </Caja>
