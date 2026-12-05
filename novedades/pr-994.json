@@ -1,0 +1,29 @@
+[
+ {
+  "id": "994-1",
+  "pr": 994,
+  "fecha": "2026-12-05T22:54:53Z",
+  "producto": "sumied",
+  "apartado": "Usuarios como en ERP10",
+  "frase": "en Administración › Usuarios, el administrador da de alta a cada persona con su número y una clave temporal. Al entrar por primera vez, la cambia.",
+  "ruta": null
+ },
+ {
+  "id": "994-2",
+  "pr": 994,
+  "fecha": "2026-12-05T22:54:53Z",
+  "producto": "sumied",
+  "apartado": "La dirección del despacho",
+  "frase": "cada despacho puede tener la suya (por ejemplo qbo.sumied.com), y allí se entra con el número o el nombre y la clave. También vale un enlace o QR de primera entrada, de un solo uso y 48 horas.",
+  "ruta": null
+ },
+ {
+  "id": "994-3",
+  "pr": 994,
+  "fecha": "2026-12-05T22:54:53Z",
+  "producto": "sumied",
+  "apartado": "¿No sabes tu despacho?",
+  "frase": "con tu correo, te llega la dirección y tu número. Tras varios fallos seguidos, la entrada se para 15 minutos.",
+  "ruta": null
+ }
+]
