@@ -133593,7 +133593,7 @@ CREATE TABLE public.conta_eje_analitico (
     posicion integer DEFAULT 0 NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by uuid,
-    CONSTRAINT conta_eje_analitico_eje_check CHECK ((eje = ANY (ARRAY['local'::text, 'marca'::text]))),
+    CONSTRAINT conta_eje_analitico_eje_check CHECK ((eje = ANY (ARRAY['local'::text, 'marca'::text, 'plataforma'::text]))),
     CONSTRAINT conta_eje_analitico_nombre_check CHECK (((length(btrim(nombre)) >= 1) AND (length(btrim(nombre)) <= 40))),
     CONSTRAINT conta_eje_analitico_nombre_plural_check CHECK (((nombre_plural IS NULL) OR ((length(btrim(nombre_plural)) >= 1) AND (length(btrim(nombre_plural)) <= 40))))
 );
@@ -133603,7 +133603,7 @@ CREATE TABLE public.conta_eje_analitico (
 -- Name: TABLE conta_eje_analitico; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.conta_eje_analitico IS 'S01 (17/10): los ejes de analítica de cada empresa (local → journal_line.location_id, marca → journal_line.brand_id). Sin fila = apagado: ni se pide ni se enseña, pero lo guardado se queda.';
+COMMENT ON TABLE public.conta_eje_analitico IS 'S01 (17/10): los ejes de analítica de cada empresa (local → journal_line.location_id, marca → journal_line.brand_id; K13r, 05/12: plataforma → la plataforma de cada línea de gasto de la recibida). Sin fila = apagado: ni se pide ni se enseña, pero lo guardado se queda.';
 
 
 --
