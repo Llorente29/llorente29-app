@@ -18,6 +18,7 @@
 //     la guarda).
 
 import { rpc, tabla } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
 import { cargarContexto } from '@/modules/conta/services/propuestasLibroService'
 import type { Apunte } from '@/modules/conta/lib/cuentasProveedor'
@@ -54,9 +55,10 @@ export interface DelProveedor {
 
 /** K08 · Las subcuentas de proveedores y acreedores de la empresa (400/410) y sus cifras: para decir cuál le tocará a uno nuevo. */
 export async function subcuentasDeProveedores(accountId: string, companyId: string): Promise<{ ocupados: Set<string>; digitos: number }> {
-  const { data, error } = await tabla('company_account').select('code').eq('account_id', accountId).eq('company_id', companyId).or('code.like.400%,code.like.410%')
-  if (error) throw new Error(`No se han podido leer las cuentas de proveedores: ${error.message}`)
-  const ocupados = new Set(((data ?? []) as Fila[]).map((x) => String(x.code)))
+  // A25: todas, aunque pasen de 1.000 (si no, la «siguiente libre» podría estar ya cogida).
+  const filas = await leerTodas<Fila>((a, b) => tabla('company_account').select('code').eq('account_id', accountId).eq('company_id', companyId).or('code.like.400%,code.like.410%')
+    .order('id').range(a, b), 'las cuentas de proveedores')
+  const ocupados = new Set(filas.map((x) => String(x.code)))
   const digitos = [...ocupados].find((c) => /^\d+$/.test(c))?.length ?? 8
   return { ocupados, digitos }
 }
@@ -226,9 +228,9 @@ export async function noEsLaMisma(invoiceId: string, otraId: string, motivo: str
  * (lo de siempre), después el resto (el inmovilizado 21x, la 480…). Sin grupos ni cerradas.
  */
 export async function cuentasDeContrapartida(accountId: string, companyId: string): Promise<{ codigo: string; nombre: string }[]> {
-  const { data, error } = await tabla('company_account').select('code, name, kind, status').eq('account_id', accountId).eq('company_id', companyId)
-  if (error) throw new Error(`No se han podido leer las cuentas: ${error.message}`)
-  return ((data ?? []) as Fila[])
+  // A25: el plan entero, aunque pase de 1.000 cuentas.
+  const filas = await leerTodas<Fila>((a, b) => tabla('company_account').select('code, name, kind, status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las cuentas')
+  return filas
     .filter((x) => x.kind !== 'group' && x.status !== 'cerrada' && String(x.code).length >= 8)
     .map((x) => ({ codigo: String(x.code), nombre: String(x.name) }))
     .sort((a, b) => Number(!a.codigo.startsWith('6')) - Number(!b.codigo.startsWith('6')) || a.codigo.localeCompare(b.codigo))
@@ -236,10 +238,9 @@ export async function cuentasDeContrapartida(accountId: string, companyId: strin
 
 /** K10 · El código de cada proveedor en la empresa (su subcuenta: company_account_link, papel «principal»), para buscarlo por él. */
 export async function codigosDeProveedores(accountId: string, companyId: string): Promise<Map<string, string>> {
-  const { data, error } = await tabla('company_account_link').select('entity_id, company_account:company_account_id(code)')
-    .eq('account_id', accountId).eq('company_id', companyId).eq('entity', 'supplier').eq('role', 'principal')
-  if (error) throw new Error(`No se han podido leer los códigos de los proveedores: ${error.message}`)
-  return new Map(((data ?? []) as Fila[]).map((x) => [String(x.entity_id), String((x.company_account as Fila | null)?.code ?? '')]))
+  const filas = await leerTodas<Fila>((a, b) => tabla('company_account_link').select('entity_id, company_account:company_account_id(code)')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('entity', 'supplier').eq('role', 'principal').order('id').range(a, b), 'los códigos de los proveedores')
+  return new Map(filas.map((x) => [String(x.entity_id), String((x.company_account as Fila | null)?.code ?? '')]))
 }
 
 // ── K10b · La cabecera de la recibida ─────────────────────────────────────────

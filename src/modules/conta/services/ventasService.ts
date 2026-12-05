@@ -16,6 +16,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { leerLibroRegistro } from '@/modules/conta/services/librosService'
 import { leerEnviosDiez, leerEnvioEmpresa } from '@/modules/conta/services/envioDiezService'
 import { MAX_FILAS, facturasDeAnotaciones, mesesDeLaVentana } from '@/modules/conta/facturacion/emitidas'
@@ -243,12 +244,13 @@ export interface Catalogos {
 
 export async function catalogosFactura(accountId: string, companyId: string): Promise<Catalogos> {
   const [papeles, partes, fiscales, contactos, tipos, cuentas, retenciones, formas] = await Promise.all([
-    leer(tabla('party_role').select('party_id, role').eq('account_id', accountId).eq('role', 'customer'), 'los clientes'),
-    leer(tabla('party').select('id, name, tax_id, archived_at').eq('account_id', accountId).is('archived_at', null).order('name'), 'los contactos'),
-    leer(tabla('customer_fiscal').select('party_id, legal_name, country_code, equivalence_surcharge, withholding_rate_id, payment_method, payment_terms_days').eq('account_id', accountId), 'los datos fiscales'),
+    // A25: clientes, contactos, datos fiscales y correos, enteros (pasan de 1.000 en una empresa grande).
+    leerTodas((a, b) => tabla('party_role').select('party_id, role').eq('account_id', accountId).eq('role', 'customer').order('id').range(a, b), 'los clientes'),
+    leerTodas((a, b) => tabla('party').select('id, name, tax_id, archived_at').eq('account_id', accountId).is('archived_at', null).order('name').order('id').range(a, b), 'los contactos'),
+    leerTodas((a, b) => tabla('customer_fiscal').select('party_id, legal_name, country_code, equivalence_surcharge, withholding_rate_id, payment_method, payment_terms_days').eq('account_id', accountId).order('party_id').range(a, b), 'los datos fiscales'),
     // Los clientes no tienen correo en su ficha: se propone el de su última factura.
-    leer(tabla('customer_invoice').select('party_id, email_to, created_at').eq('account_id', accountId).eq('company_id', companyId).not('email_to', 'is', null)
-      .order('created_at', { ascending: false }), 'los correos de las facturas'),
+    leerTodas((a, b) => tabla('customer_invoice').select('party_id, email_to, created_at').eq('account_id', accountId).eq('company_id', companyId).not('email_to', 'is', null)
+      .order('created_at', { ascending: false }).order('id').range(a, b), 'los correos de las facturas'),
     leer(tabla('tax_rate').select('id, name, rate, surcharge_rate, treatment, company_id, valid_to').in('treatment', ['taxed', 'exempt']).or(`company_id.is.null,company_id.eq.${companyId}`).order('rate', { ascending: false }), 'los tipos de IVA'),
     leer(tabla('company_account').select('id, code, name, plain_name').eq('company_id', companyId).like('code', '70%').order('code'), 'las cuentas de ventas'),
     // S01 · PR 3 (1103): la del trabajo es de las nóminas; un cliente no es un trabajador.

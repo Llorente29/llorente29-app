@@ -10,6 +10,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { rpc, hayBase } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { LecturaDia } from '@/modules/conta/lib/lectorRevo'
 import type { DiaYaGuardado, FormaCuenta } from '@/modules/conta/lib/subirTpv'
 import type { CuentaHoja } from '@/modules/conta/diseno/plantillas'
@@ -67,9 +68,9 @@ export interface CuentaElegible extends CuentaHoja { id: string }
 /** Las cuentas de la empresa que se pueden elegir (las de último nivel, abiertas), para el buscador de siempre. */
 export async function leerCuentasEmpresa(companyId: string): Promise<CuentaElegible[]> {
   hayBase()
-  const { data, error } = await supabase!.from('company_account').select('id, code, name').eq('company_id', companyId).neq('status', 'cerrada').order('code')
-  if (error) throw new Error(`No se han podido leer las cuentas: ${error.message}`)
-  const filas = (data ?? []) as { id: string; code: string; name: string }[]
+  // A25: el plan entero, aunque pase de 1.000 cuentas.
+  const filas = await leerTodas<{ id: string; code: string; name: string }>((a, b) => supabase!.from('company_account').select('id, code, name').eq('company_id', companyId).neq('status', 'cerrada')
+    .order('code').order('id').range(a, b), 'las cuentas')
   const largo = Math.max(0, ...filas.map((c) => c.code.length))
   return filas.filter((c) => c.code.length === largo).map((c) => ({ id: c.id, codigo: c.code, nombre: c.name }))
 }

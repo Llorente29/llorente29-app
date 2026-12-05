@@ -18,6 +18,7 @@
 //     guarda antes de validar, y al validarla la paga la base con su liquidación.
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { pagoAMano } from '@/modules/conta/services/pagosService'
 import { leerComision } from '@/modules/conta/services/comisionService'
 import { cuentasParaMover } from '@/modules/conta/lib/cuentasParaMover'
@@ -47,8 +48,9 @@ export interface CuentasDePago {
 /** Las cuentas del pago de la empresa, una vez por empresa. */
 export async function cuentasDePago(accountId: string, companyId: string): Promise<CuentasDePago> {
   const [plan, enlaces, roles] = await Promise.all([
-    leer(tabla('company_account').select('id, code, name, kind, status').eq('account_id', accountId).eq('company_id', companyId), 'el plan'),
-    leer(tabla('company_account_link').select('entity, entity_id, role, company_account_id').eq('account_id', accountId).eq('company_id', companyId).in('entity', ['bank_account', 'customer']).eq('role', 'principal'), 'los enlaces del plan'),
+    // A25: el plan y los enlaces, enteros (más de 1.000 en una empresa grande).
+    leerTodas((a, b) => tabla('company_account').select('id, code, name, kind, status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'el plan'),
+    leerTodas((a, b) => tabla('company_account_link').select('entity, entity_id, role, company_account_id').eq('account_id', accountId).eq('company_id', companyId).in('entity', ['bank_account', 'customer']).eq('role', 'principal').order('id').range(a, b), 'los enlaces del plan'),
     leer(tabla('party_role').select('party_id').eq('account_id', accountId).eq('role', 'platform'), 'las plataformas'),
   ])
   const porId = new Map(plan.map((c) => [String(c.id), c]))

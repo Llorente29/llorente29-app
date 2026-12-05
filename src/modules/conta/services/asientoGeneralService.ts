@@ -13,6 +13,7 @@
 //   · El ancho del documento de cada persona, en la base (conta_user_pref.reparto_documento).
 
 import { tabla, rpc, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { supabase } from '@/lib/supabase'
 import { ficheroAPdf } from '@/modules/conta/services/documentosService'
 import { MAX_BYTES_EXPEDIDA, nombreExpedida, rutaExpedida, tamano } from '@/modules/conta/lib/expedidaPdf'
@@ -46,9 +47,10 @@ export async function marcasDeLaCuenta(accountId: string): Promise<Opcion[]> {
 
 /** Los terceros (clientes, proveedores y acreedores) de la cuenta, para «Otros datos». */
 export async function tercerosDeLaCuenta(accountId: string): Promise<Opcion[]> {
-  const { data, error } = await tabla('party').select('id, name, tax_id, archived_at').eq('account_id', accountId).is('archived_at', null).order('name').limit(5000)
-  if (error) throw new Error(mensaje('No se han podido leer los terceros', error))
-  return ((data ?? []) as Fila[]).map((f) => ({ id: String(f.id), codigo: String(f.tax_id ?? ''), descripcion: String(f.name), nif: s(f.tax_id) }))
+  // A25: todos. El `.limit(5000)` de antes no servía: la base devuelve como mucho 1.000 por petición.
+  const filas = await leerTodas<Fila>((a, b) => tabla('party').select('id, name, tax_id, archived_at').eq('account_id', accountId).is('archived_at', null)
+    .order('name').order('id').range(a, b), 'los terceros')
+  return filas.map((f) => ({ id: String(f.id), codigo: String(f.tax_id ?? ''), descripcion: String(f.name), nif: s(f.tax_id) }))
 }
 
 /** El saldo de una cuenta a una fecha (debe − haber de lo validado y los borradores, como el mayor de la ficha). */

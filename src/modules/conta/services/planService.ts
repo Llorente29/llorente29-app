@@ -15,6 +15,7 @@
 // ai_suggestion; función company_plan_propuesta_responder.
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { CuentaPlan, CuentaSeriePlan, EnlacePlan } from '@/modules/conta/lib/planVista'
 import type { Entidad, HojaProveedor, Papel } from '@/modules/conta/lib/planEmpresa'
 import type { OpPlan, Propuesta, ProveedorPropuesta } from '@/modules/conta/lib/propuestasPlan'
@@ -60,8 +61,9 @@ export async function cargarPlan(accountId: string, companyId: string): Promise<
   const sistema = perfil?.tax_territory === 'canarias' ? 'igic' : 'iva'
   const [serie, cuentas, enlaces, registro, proveedores, bancos, gastos, tipos, contestadas, importacion] = await Promise.all([
     leer<Fila>(tabla('pgc_account').select('code, name, plain_name, boe_definition, group_code, parent_code, is_leaf').eq('plan', plan).is('valid_to', null).order('code'), 'el cuadro de cuentas'),
-    leer<Fila>(tabla('company_account').select('id, code, template_code, name, plain_name, keywords, kind, status, is_common, source, name_pending').eq('account_id', accountId).eq('company_id', companyId).order('code'), 'las cuentas de la empresa'),
-    leer<Fila>(tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId), 'los enlaces'),
+    // A25: el plan y los enlaces, enteros (más de 1.000 en una empresa grande).
+    leerTodas<Fila>((a, b) => tabla('company_account').select('id, code, template_code, name, plain_name, keywords, kind, status, is_common, source, name_pending').eq('account_id', accountId).eq('company_id', companyId).order('code').order('id').range(a, b), 'las cuentas de la empresa'),
+    leerTodas<Fila>((a, b) => tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'los enlaces'),
     leer<Fila>(tabla('company_account_log').select('id, que, code, detalle, done_at, done_by_name, source').eq('account_id', accountId).eq('company_id', companyId).order('done_at', { ascending: false }).limit(50), 'el historial del plan'),
     leer<Fila>(tabla('supplier').select('id, name, expense_category_id, vat_regime, country_code').eq('account_id', accountId).is('archived_at', null).order('name'), 'los proveedores'),
     leer<Fila>(tabla('treasury_account').select('id, name').eq('account_id', accountId).eq('company_id', companyId).eq('kind', 'bank').eq('is_active', true).order('name'), 'los bancos'),

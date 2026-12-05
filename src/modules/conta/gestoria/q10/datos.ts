@@ -11,6 +11,7 @@
 //     cliente (su última factura) y el último número de la serie.
 
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { traerPaginaErp10 } from '@/modules/conta/services/erp10ApiService'
 import type { CobroQ10, EnlaceQ10, FacturaErp10Q10, FichaQ10, MandatoQ10, SuscripcionQ10 } from './facturasDelMes'
 
@@ -19,17 +20,8 @@ const s = (v: unknown): string | null => (v === null || v === undefined || Strin
 /** R23f · El país de la dirección, en palabras (los más habituales; los demás, con su código ISO). */
 const PAISES: Record<string, string> = { VE: 'Venezuela', PT: 'Portugal', FR: 'Francia', AD: 'Andorra', CO: 'Colombia', AR: 'Argentina', MX: 'México', IT: 'Italia', DE: 'Alemania', GB: 'Reino Unido' }
 
-/** Todas las filas, de 1000 en 1000 (PostgREST corta en 1000). */
-async function todas(que: string, pedir: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Fila[]> {
-  const r: Fila[] = []
-  for (let i = 0; ; i += 1000) {
-    const { data, error } = await pedir(i, i + 999)
-    if (error) throw new Error(mensaje(`No se ha podido leer ${que}`, error as never))
-    const xs = (data ?? []) as Fila[]
-    r.push(...xs)
-    if (xs.length < 1000) return r
-  }
-}
+/** Todas las filas, de 1000 en 1000 (PostgREST corta en 1000): la lectura común (A25, lib/leerTodas). */
+const todas = (que: string, pedir: Parameters<typeof leerTodas>[0]): Promise<Fila[]> => leerTodas<Fila>(pedir, que)
 
 export interface DatosQ10 {
   empresa: Fila

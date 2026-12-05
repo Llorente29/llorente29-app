@@ -9,6 +9,7 @@
 // conta_traer_dar_avance (en la base local con la 20261129T2215; la pantalla ya no llama a conta_traer_dar_por_bueno).
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { normalizarNif } from '@/modules/conta/lib/nif'
 import type { DatosDeLaCarga, Diferencia, ResumenPagado, TerceroConPagos, YaEnSumied } from '@/modules/conta/lib/traer'
 import type { AvanceDarlo } from '@/modules/conta/lib/traer/darlo'
@@ -109,16 +110,17 @@ export async function leerUltima(accountId: string, companyId: string): Promise<
 
 /** Lo que ya está en Sumied: los códigos de cuenta de la empresa y los NIF de proveedores y clientes de la cuenta. */
 export async function leerYaEnSumied(accountId: string, companyId: string): Promise<YaEnSumied> {
+  // A25: todo, aunque pase de 1.000 filas (el plan y los clientes de una empresa grande pasan).
+  const que = 'lo que ya está en Sumied'
   const [c, s, p] = await Promise.all([
-    tabla('company_account').select('code').eq('account_id', accountId).eq('company_id', companyId),
-    tabla('supplier').select('tax_id').eq('account_id', accountId).is('archived_at', null).not('tax_id', 'is', null),
-    tabla('party').select('tax_id, party_role!inner(role)').eq('account_id', accountId).eq('party_role.role', 'customer').not('tax_id', 'is', null),
+    leerTodas((a, b) => tabla('company_account').select('code').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), que),
+    leerTodas((a, b) => tabla('supplier').select('tax_id').eq('account_id', accountId).is('archived_at', null).not('tax_id', 'is', null).order('id').range(a, b), que),
+    leerTodas((a, b) => tabla('party').select('tax_id, party_role!inner(role)').eq('account_id', accountId).eq('party_role.role', 'customer').not('tax_id', 'is', null).order('id').range(a, b), que),
   ])
-  for (const r of [c, s, p]) if (r.error) throw new Error(mensaje('No se ha podido leer lo que ya está en Sumied', r.error))
-  const nifs = (xs: unknown[] | null) => new Set((xs ?? []).map((x) => normalizarNif(String((x as Record<string, unknown>).tax_id ?? ''))).filter(Boolean))
+  const nifs = (xs: readonly Record<string, unknown>[]) => new Set(xs.map((x) => normalizarNif(String(x.tax_id ?? ''))).filter(Boolean))
   return {
-    cuentas: new Set(((c.data ?? []) as unknown[]).map((x: unknown) => String((x as Record<string, unknown>).code))),
-    nifsProveedores: nifs(s.data), nifsClientes: nifs(p.data),
+    cuentas: new Set(c.map((x) => String(x.code))),
+    nifsProveedores: nifs(s), nifsClientes: nifs(p),
   }
 }
 
