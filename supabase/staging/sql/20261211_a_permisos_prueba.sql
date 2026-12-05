@@ -43,6 +43,8 @@ insert into _p_antes values
 reset role;
 
 \i supabase/migrations/20261211T0200_a_permisos_anade.sql
+-- Un respaldo de esta migración que quedara de un ensayo anterior en staging (se queda el primero) no vale para esta prueba.
+delete from public.funcion_respaldo where migracion = '20261211T0210_a_permisos_cierra';
 \i supabase/migrations/20261211T0210_a_permisos_cierra.sql
 \i supabase/migrations/20261211T0220_a_permisos_puerta.sql
 
