@@ -46,6 +46,11 @@ reset role;
 \i supabase/migrations/20261211T0210_a_permisos_cierra.sql
 \i supabase/migrations/20261211T0220_a_permisos_puerta.sql
 
+-- Una función de contabilidad que cambia algo (para «Solo consulta», 4h); la tabla no se lee con sesión.
+create temp table _p_escribe on commit drop as
+  select recurso from public.conta_acceso_recurso where tipo = 'rpc' and modulo = 'contabilidad' and nivel = 2 order by recurso limit 1;
+grant select on _p_escribe to authenticated;
+
 -- La persona de prueba (solo en esta transacción), encargada en la cuenta D.
 insert into auth.users (instance_id, id, aud, role, email)
 values ('00000000-0000-0000-0000-000000000000', 'c01d0000-0000-4000-8000-0000000000e1', 'authenticated', 'authenticated', 'permisos.prueba@prueba.sumied.test');
@@ -198,8 +203,7 @@ select pg_temp.olvidar();
 set local role authenticated;
 do $$ begin
   if pg_temp.puerta('/rpc/conta_acceso_mio', 'POST') <> 'pasa' then raise exception 'PRUEBA PERMISOS 4g'; end if;
-  if exists (select 1 from public.conta_acceso_recurso where tipo = 'rpc' and modulo = 'contabilidad' and nivel = 2) and
-     pg_temp.puerta('/rpc/' || (select recurso from public.conta_acceso_recurso where tipo = 'rpc' and modulo = 'contabilidad' and nivel = 2 order by recurso limit 1), 'POST') <> 'no' then
+  if exists (select 1 from _p_escribe) and pg_temp.puerta('/rpc/' || (select recurso from _p_escribe), 'POST') <> 'no' then
     raise exception 'PRUEBA PERMISOS 4h: Solo consulta cambia la contabilidad.';
   end if;
   if pg_temp.puerta('/journal_entry', 'PATCH') <> 'no' or pg_temp.puerta('/journal_entry', 'DELETE') <> 'no' then
