@@ -77,7 +77,7 @@
 
 
 /* ── La ventana: el título de ERP10 (con los colores de Sumied) sobre la ficha Y el documento; la pestaña, abajo ── */
-.kf-ficha.kf-recibida.kr { --kf-min-form: 874px; }
+.kf-ficha.kf-recibida.kr, .kf-ficha.kf-emitida.kr { --kf-min-form: 874px; }
 .kf-ficha.kr .kf-cuerpo { display: flex; }
 .kr .kr-izquierda { flex: 1; min-width: 0; display: flex; }
 .kr .kr-izquierda > .kp-ventana { width: 100%; max-width: none; flex: 1; font-size: var(--kr-letra); background: #fff; border: 1px solid #9fb4d6; font-family: Tahoma, 'Segoe UI', Arial, sans-serif; }
@@ -273,3 +273,6 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 }
+
+/* E3 · La línea del asiento del cobro (X23) en la expedida: en su sitio, encima de la visualización, y en varias líneas si no cabe. */
+.kr .kr-nota-cobro { margin: 2px 0 4px; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
