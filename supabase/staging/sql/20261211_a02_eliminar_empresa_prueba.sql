@@ -2,12 +2,15 @@
 --
 -- SOLO STAGING. Prueba de la 20261211T1000 (A02 · Eliminar empresa), con \i dentro de la transacción y ROLLBACK.
 -- En una cuenta de prueba propia (con el administrador de las semillas de la cuenta A):
+--   0. Las tres guardas que la 1000 cambia (journal_entry_inalterable, journal_line_inalterable, _conta_iva_candado_libro)
+--      siguen en sus disparadores y llevan la puerta.
 --   1. Se importa una empresa inventada (A01: alta, ejercicio, subcuentas, dos asientos traídos, un banco, un tercero).
 --   2. «Ver» dice que se puede, con sus filas. Mal escrito el nombre, para. Una empresa de las semillas (no importada) no.
 --   3. Con un asiento hecho en Sumied, no: dice por qué. Quitado, sí.
 --   4. Se elimina: cero filas de esa empresa en todas las tablas con company_id; la otra empresa, igual que antes;
 --      la constancia en conta_empresa_eliminada; y el mismo código de ERP10 se puede volver a importar.
---   5. Fuera de su transacción, la puerta está cerrada: un asiento traído validado sigue sin poder borrarse.
+--   5. Fuera de su transacción, la puerta está cerrada: un asiento traído validado (y sus apuntes) sigue sin poder
+--      borrarse (1b), una fila «eliminando» con otro txid no la abre, y no se abre para otra empresa.
 
 \set ON_ERROR_STOP 1
 begin;
@@ -17,6 +20,24 @@ do $$ begin
   end if;
 end $$;
 \i supabase/migrations/20261211T1000_a02_eliminar_empresa.sql
+
+-- 0 · Las tres guardas que cambia la 1000 (su cabecera «cambia:»): siguen siendo las de sus disparadores y llevan la puerta.
+do $$
+declare g record;
+begin
+  for g in select * from (values
+      ('public.journal_entry_inalterable()'::regprocedure, 'public.journal_entry'::regclass),
+      ('public.journal_line_inalterable()'::regprocedure, 'public.journal_line'::regclass),
+      ('public._conta_iva_candado_libro()'::regprocedure, 'public.vat_book_entry'::regclass)) x(f, t)
+  loop
+    if not exists (select 1 from pg_trigger where tgrelid = g.t and tgfoid = g.f and not tgisinternal and tgenabled <> 'D') then
+      raise exception 'A02 0: % ya no es la guarda (disparador activo) de %', g.f, g.t;
+    end if;
+    if (select prosrc from pg_proc where oid = g.f) !~ '_conta_empresa_eliminando\(old\.company_id\)' then
+      raise exception 'A02 0: % no lleva la puerta de «Eliminar empresa»', g.f;
+    end if;
+  end loop;
+end $$;
 
 create temp table a02 (clave text primary key, valor text) on commit drop;
 
@@ -55,7 +76,23 @@ begin
     '[{"codigo":"40000001","nombre":"PROVEEDOR A02","nif":"B99101025"}]'::jsonb);
   perform public.conta_importar_empresa_erp10_fin(v_reg, true, 'Dada de alta, inactiva', '{}'::jsonb);
   select count(*) into v_n from public.journal_entry where company_id = v_emp and (number is not null or status = 'validado');
-  raise notice 'A02 1: % asientos traídos con número o validados (la puerta de las guardas se prueba con ellos)', v_n;
+  if v_n <> 2 then raise exception 'A02 1: los traídos tendrían que quedar validados y con número (hay %)', v_n; end if;
+
+  -- 1b · Fuera de «Eliminar empresa» la puerta está cerrada: journal_line_inalterable y journal_entry_inalterable
+  --      siguen sin dejar borrar un traído validado, y _conta_empresa_eliminando dice que no.
+  if public._conta_empresa_eliminando(v_emp) then raise exception 'A02 1b: la puerta está abierta sin eliminar'; end if;
+  v_ok := false;
+  begin delete from public.journal_line where company_id = v_emp;
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'A02 1b: journal_line_inalterable dejó borrar apuntes de un asiento validado'; end if;
+  v_ok := false;
+  begin delete from public.journal_entry where company_id = v_emp;
+  exception when insufficient_privilege then v_ok := true; end;
+  if not v_ok then raise exception 'A02 1b: journal_entry_inalterable dejó borrar un asiento validado'; end if;
+  -- La puerta es de ESTA transacción y de ESTA empresa: una fila «eliminando» con otro txid no la abre.
+  insert into public.conta_empresa_eliminada (account_id, company_id, nombre, txid) values (v_cuenta, v_emp, 'A02 puerta ajena', txid_current() + 1);
+  if public._conta_empresa_eliminando(v_emp) then raise exception 'A02 1b: la puerta se abre con el txid de otra transacción'; end if;
+  delete from public.conta_empresa_eliminada where company_id = v_emp;
 
   -- 2 · Ver
   v := public._conta_empresa_filas(v_emp);
