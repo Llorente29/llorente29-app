@@ -1,0 +1,5 @@
+# A01 · Administración › «Importación empresa» (como en ERP10): la tabla de lo importado, la de los terceros de ERP10
+# y las funciones del alta (inactiva), los bancos y terceros y el final. Solo añade: ni cambia ni borra nada.
+# Rama conta/a-importar-empresa. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a01-importar-empresa.sql
+supabase/migrations/20261211T0900_a01_importar_empresa.sql

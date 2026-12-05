@@ -27,6 +27,7 @@ import './clientesG04.css' // G04 · Clientes, ficha y «Tarifa y paquetes» (la
 import './cobroG05.css' // G05 · «Revisar el cobro» (la maqueta aprobada del 09/11)
 import './facturasQ10.css' // Q10 · «Las facturas de noviembre» (con el estilo de Clientes y cuotas)
 import './facturarMes.css' // R21 · «Facturar el mes», fiel a la maqueta aprobada
+import './administracion.css' // A01 · Administración › Importación empresa, calcada de ERP10 (maqueta 18a1)
 import './revisarFacturas.css' // R22a · «Revisar las N facturas» del paso 4; R22c · con la factura de QBO de la maqueta aprobada
 import './enviarFacturas.css' // R23i · «Enviar las facturas» a los clientes, después de emitir
 import './libros.css'

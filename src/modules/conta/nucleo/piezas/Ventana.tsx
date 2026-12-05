@@ -5,18 +5,26 @@
 // nombre en la línea y la casilla (el rótulo encima, en azul; blanca se escribe, gris la pone el programa).
 // Se hacen una vez y las usan todas las pantallas. Cada una lleva `data-pieza`: la e2e mide que cabe a 1366 × 768.
 
-import type { ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
+import { useVentanaDeTrabajo } from '../ventanas/contexto'
 import './piezas.css'
 
 /** 1 · La ventana: el título de ERP10 («Asiento general»…), su aspa, el cuerpo y la pestaña de abajo. */
 export function Ventana({ id, titulo, pestanas, activa, alPestana, alCerrar, children }: {
   id: string; titulo: string; pestanas: readonly string[]; activa?: string; alPestana?: (p: string) => void; alCerrar?: () => void; children: ReactNode
 }) {
+  // E1 · Dentro de una ventana de trabajo, esta barra es la de la ventana: se arrastra por ella y lleva minimizar,
+  // maximizar y cerrar (como ERP10); la ventana no pinta otra.
+  const ventana = useVentanaDeTrabajo()
+  const conTituloPropio = ventana?.conTituloPropio
+  useLayoutEffect(() => conTituloPropio?.(), [conTituloPropio])
   return (
     <section className="kp-ventana" aria-labelledby={`${id}-titulo`} data-pieza="ventana">
-      <header className="kp-ventana-titulo">
+      <header className="kp-ventana-titulo" onPointerDown={ventana?.arrastrar}>
         <h1 id={`${id}-titulo`}>{titulo}</h1>
-        {alCerrar && <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" title="Cerrar (Esc)" onClick={alCerrar}>✕</button>}
+        {ventana
+          ? ventana.botones
+          : alCerrar && <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" title="Cerrar (Esc)" onClick={alCerrar}>✕</button>}
       </header>
       <div className="kp-ventana-cuerpo">{children}</div>
       <div className="kp-ventana-pestanas" role="tablist" aria-label="Pestañas de la ventana">

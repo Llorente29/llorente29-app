@@ -1,0 +1,16 @@
+{
+ "_que": "A01 · contexto de producción (0900), medido en SOLO LECTURA el 05/12 a las 19:55 UTC: no existen conta_erp10_empresa_importada ni conta_erp10_tercero_importado ni las tres funciones conta_importar_empresa_erp10_*; existen las tablas que se referencian (accounts, company, import_run, company_tax_profile, treasury_account) y current_user_is_admin_or_manager_of y belongs_to_account. Nada en el camino del pedido. No está en el historial.",
+ "medido": "2026-12-05T19:55Z",
+ "tanda": {
+  "supabase/migrations/20261211T0900_a01_importar_empresa.sql": "9cbadbfbeff67b4f53c965a3ae25576c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

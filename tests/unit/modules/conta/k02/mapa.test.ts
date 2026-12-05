@@ -71,13 +71,15 @@ describe('K02 · el mapa del núcleo', () => {
   it('una factura recibida es de Contabilidad › Asientos › Recibidas (donde la pone la maqueta)', () => {
     const s = sitioDe('documentos/recibidas/abc')
     expect(s?.tipo === 'cinta' && [s.modulo.id, s.pestana.id, s.boton.id]).toEqual(['contabilidad', 'asientos', 'recibidas'])
-    expect(nombreDePestana(s)).toBe('Facturas recibidas')
+    // E1 · Como la ventana de ERP10.
+    expect(nombreDePestana(s)).toBe('Introducción de facturas recibidas')
   })
 
   it('un atajo solo se marca si la persona está en su módulo', () => {
-    const desde = sitioDe('documentos', '', 'facturacion')
+    // E1 · Las recibidas ya no están en F: el ejemplo, «Ventas del día» (atajo en F, botón en C).
+    const desde = sitioDe(R.cierres, '', 'facturacion')
     expect(desde?.tipo === 'cinta' && desde.modulo.id).toBe('facturacion')
-    const sin = sitioDe('documentos', '', 'personal')
+    const sin = sitioDe(R.cierres, '', 'personal')
     expect(sin?.tipo === 'cinta' && sin.modulo.id).toBe('contabilidad')
   })
 
@@ -107,10 +109,10 @@ describe('K02 · el mapa del núcleo', () => {
     const asientos = c?.pestanas.find((p) => p.id === 'asientos')
     expect(asientos?.grupos.map((g) => g.titulo)).toEqual(['Apuntes de diario', 'Cierre y apertura', 'Utilidades'])
     expect(asientos?.grupos[0].botones.filter((x) => !x.chico).map((x) => x.etiqueta)).toEqual(['Asientos', 'Expedidas', 'Recibidas', 'Tesorería'])
-    expect(MODULOS.map((m) => m.etiqueta)).toEqual(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Despacho'])
-    // Y la barra de la izquierda de ERP10: su letra y su nombre; A y S, sin módulo en Sumied (salen apagadas).
+    expect(MODULOS.map((m) => m.etiqueta)).toEqual(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Administración', 'Despacho'])
+    // Y la barra de la izquierda de ERP10: su letra y su nombre; S, sin módulo en Sumied (sale apagada). A01 · A, Administración (de un despacho).
     expect(LETRAS.map((x) => `${x.letra} ${x.nombre}`)).toEqual(['A Administración', 'D Despacho', 'L Laboral', 'C Contabilidad', 'F Facturación', 'O Obligaciones', 'S Servicios'])
-    expect(LETRAS.filter((x) => !x.modulo).map((x) => x.letra)).toEqual(['A', 'S'])
+    expect(LETRAS.filter((x) => !x.modulo).map((x) => x.letra)).toEqual(['S'])
   })
 
   it('lo que ERP10 tiene y Sumied aún no sale apagado en su sitio (Julio, 05/12; antes, decisión 7: no salía)', () => {
@@ -131,7 +133,7 @@ describe('K02 · el mapa del núcleo', () => {
   })
 
   it('lo que pide algo de la empresa sale solo si lo tiene', () => {
-    expect(modulosVisibles(TODO).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'impuestos', 'personal', 'despacho'])
+    expect(modulosVisibles(TODO).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'impuestos', 'personal', 'administracion', 'despacho'])
     expect(modulosVisibles(NADA).map((m) => m.id)).toEqual(['contabilidad', 'facturacion'])
     const conta = MODULOS[0]
     const sin = cintaVisible(conta, NADA, { produccion: true })
@@ -139,8 +141,8 @@ describe('K02 · el mapa del núcleo', () => {
     const botones = sin.flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))
     expect(botones).not.toContain('ventasDia')
     expect(botones).not.toContain('diez')
-    expect(botones).not.toContain('diseno')
-    expect(cintaVisible(conta, TODO).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))).toContain('diseno')
+    // E1 · «Muestra del diseño» sale de Utilidades (la auditoría: no es de producción), tampoco en pruebas.
+    expect(cintaVisible(conta, TODO).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))).not.toContain('diseno')
   })
 })
 
@@ -203,5 +205,14 @@ describe('N09a · ERP10 en Importaciones (regla 7: existían y no tenían botón
       expect(s?.tipo === 'cinta' && [s.modulo.id, s.pestana.id, s.boton.id]).toEqual(['contabilidad', 'importaciones', id])
       expect(nombreDePestana(s)).toBe(pestana)
     }
+  })
+
+  it('E1 · F sin recibidas ni emitidas; Utilidades con los grupos de ERP10', () => {
+    const f = MODULOS.find((m) => m.id === 'facturacion')!
+    const ids = f.pestanas.flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))
+    expect(ids).not.toContain('recibidas')
+    expect(ids).not.toContain('emitidas')
+    const util = MODULOS.find((m) => m.id === 'contabilidad')!.pestanas.find((p) => p.id === 'utilidades')!
+    expect(util.grupos.slice(0, 4).map((g) => g.titulo)).toEqual(['Gráficas', 'Conciliación', 'Procesos entre contabilidades', 'Generales'])
   })
 })
