@@ -283,7 +283,9 @@ do $$ begin
     raise exception 'PRUEBA PERMISOS 8a: la vuelta atrás deja algo.';
   end if;
   if exists (select 1 from _p_md5 m where md5(pg_get_functiondef(to_regprocedure(m.f))) <> m.h) then
-    raise exception 'PRUEBA PERMISOS 8b: una función no vuelve byte a byte.';
+    raise exception 'PRUEBA PERMISOS 8b: no vuelven byte a byte: %', (select string_agg(m.f || ' ' || m.h || '→' || md5(pg_get_functiondef(to_regprocedure(m.f)))
+      || ' (respaldo ' || coalesce((select string_agg(r.huella || '@' || r.migracion, ',') from public.funcion_respaldo r where r.firma = m.f), '-') || ')', '; ')
+      from _p_md5 m where md5(pg_get_functiondef(to_regprocedure(m.f))) <> m.h);
   end if;
   raise notice 'PRUEBA PERMISOS: todo en verde.';
 end $$;

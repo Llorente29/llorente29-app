@@ -42,6 +42,8 @@ begin
                      and a.atttypid = 'uuid'::regtype) as con_empresa
       from pg_class c
      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and c.relrowsecurity and not c.relispartition
+       -- Las de respaldo e internas (_backup_…, _…): no las lee nadie por la API.
+       and c.relname !~ '^_'
        and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'acc_limite')
      order by c.relname
   loop
@@ -54,15 +56,15 @@ begin
       v_expr := v_expr || ')';
     end if;
     -- Cada tabla pide su cerrojo como mucho 300 ms (menos que el deadlock_timeout de 1 s: no llega a haber abrazo
-    -- mortal): si una consulta en marcha lo tiene, se suelta solo esa tabla, se espera y se vuelve a intentar, hasta 20
+    -- mortal): si una consulta en marcha lo tiene, se suelta solo esa tabla, se espera y se vuelve a intentar, hasta 40
     -- veces; las ya hechas se quedan.
-    for v_vez in 1..20 loop
+    for v_vez in 1..40 loop
       begin
         execute format('create policy acc_limite on public.%I as restrictive for all to authenticated using (%s) with check (%s)',
                        t.relname, v_expr, v_expr);
         exit;
       exception when deadlock_detected or lock_not_available then
-        if v_vez = 20 then raise; end if;
+        if v_vez = 40 then raise; end if;
         perform pg_sleep(least(0.2 * v_vez, 2));
       end;
     end loop;
