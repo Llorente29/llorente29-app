@@ -1,0 +1,35 @@
+{
+ "_que": "K13r · contexto de producción (0930, 0940 y 0950), medido en SOLO LECTURA el 05/12: no existen conta_codigo_corto, supplier_invoice_expense_tramo (la 0001 del #796 no se aplicó ni se aplica) ni las funciones nuevas; ninguna de las tres está en el historial. conta_eje_analitico la leen _conta_factura_segura, _conta_plataforma_seguro y conta_motivos_para_validar, que miran el eje «local» por su nombre: una fila «plataforma» no les cambia nada.",
+ "medido": "2026-12-05T09:30Z",
+ "tanda": {
+  "supabase/migrations/20261205T0930_k13r_codigo_corto.sql": "14be6c7c080f32555dffa9d03d6e3a68",
+  "supabase/migrations/20261205T0940_k13r_eje_plataforma.sql": "19a3fdd53e4ac17531b137e3e74fea10",
+  "supabase/migrations/20261205T0950_k13r_prorrata.sql": "5744f3638954fc9133a73af597b3c0ff"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company",
+   "public.conta_eje_analitico",
+   "public.supplier_invoice"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company": 10,
+   "public.conta_eje_analitico": 0,
+   "public.supplier_invoice": 1946
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {
+   "public.conta_eje_analitico": [
+    "función _conta_factura_segura(uuid)",
+    "función _conta_plataforma_seguro(uuid)",
+    "función conta_motivos_para_validar(uuid)"
+   ]
+  },
+  "registro": []
+ }
+}

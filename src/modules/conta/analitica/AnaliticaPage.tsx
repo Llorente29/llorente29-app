@@ -1,9 +1,10 @@
 // src/modules/conta/analitica/AnaliticaPage.tsx
 //
 // S01 · Contabilidad › Definiciones › Analítica (inventario del paso 1, §4.2,
-// aprobado por Julio). Los dos ejes que ya guardan los apuntes (el local y la
+// aprobado por Julio). Los ejes que ya guardan los apuntes (el local y la
 // marca) se encienden o se apagan por empresa, y se llaman como la empresa
-// quiera («Proyecto», «Centro de coste»…).
+// quiera («Proyecto», «Centro de coste»…). K13r (Julio, 05/12): también la
+// plataforma; en la contrapartida de la recibida, cada uno sale solo encendido.
 //
 // Apagado, el eje ni se pide ni se enseña (el asiento a mano, subir una
 // factura, los bancos, el Mayor…), y la validación deja de pedir el local
@@ -20,11 +21,13 @@ import { refrescarContextoEsqueleto } from '@/modules/conta/esqueleto/useEsquele
 import { ErrorConReintento, TarjetaCargando, Vacio } from '@/modules/conta/ui/piezas'
 import { CabeceraEntradaMovil, MarcoAjustes } from '@/modules/conta/ajustes/MarcoAjustes'
 import { useAjustes } from '@/modules/conta/ajustes/contextoAjustes'
+import { CodigosCortos } from './CodigosCortos'
 
 const EJES: { eje: IdEje; deSerie: string; plural: string; queGuarda: string; donde: string }[] = [
   { eje: 'local', deSerie: 'Local', plural: 'Locales', queGuarda: 'el local de cada apunte',
     donde: 'el asiento a mano, al subir una factura, en cada banco y tarjeta, y en el Mayor y la cuenta de resultados' },
   { eje: 'marca', deSerie: 'Marca', plural: 'Marcas', queGuarda: 'la marca de cada apunte', donde: 'el Mayor y el libro diario' },
+  { eje: 'plataforma', deSerie: 'Plataforma', plural: 'Plataformas', queGuarda: 'la plataforma de cada apunte', donde: 'la contrapartida de la factura recibida' },
 ]
 
 // S01e: dentro del marco, como el plan y las tablas: «Definiciones» encima y
@@ -55,8 +58,8 @@ function Analitica() {
     <div className="s-pantalla s-pantalla-estrecha">
       {movil && <CabeceraEntradaMovil titulo="Analítica" antetitulo="Definiciones" atras={null} />}
       <p className="s-apoyo">
-        Los apuntes pueden llevar el local y la marca. Aquí decides si en {activa.nombre} se piden y se enseñan, y cómo se llaman.
-        Apagar uno de los dos no borra nada: lo guardado se queda y vuelve a salir si lo enciendes.
+        Los apuntes pueden llevar el local, la marca y la plataforma. Aquí decides si en {activa.nombre} se piden y se enseñan, y cómo se llaman.
+        Vienen apagados. Apagar uno no borra nada: lo guardado se queda y vuelve a salir si lo enciendes.
       </p>
       {error && <ErrorConReintento mensaje={error} reintentar={recargar} />}
       {!error && filas === undefined && <TarjetaCargando />}
@@ -69,6 +72,8 @@ function Analitica() {
         <Eje key={x.eje} def={x} fila={filas.find((f) => f.eje === x.eje) ?? null} accountId={accountId} companyId={activa.id}
           alGuardar={() => { recargar(); refrescarContextoEsqueleto() }} />
       ))}
+      {/* K13 · El código corto de cada local, marca y plataforma (se escribe en la analítica de la recibida). */}
+      {accountId && <CodigosCortos accountId={accountId} />}
     </div>
   )
 }

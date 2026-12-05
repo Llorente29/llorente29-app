@@ -218,9 +218,10 @@ const DE_SERIE_MARCA: EjeVista = { nombre: 'Marca', plural: 'Marcas' }
  * enseña; lo guardado se queda). Fuera del marco nuevo, o si aún no se sabe o
  * no se puede leer, los dos, como antes del S01.
  */
-export function useAnalitica(): { local: EjeVista | null; marca: EjeVista | null } {
+export function useAnalitica(): { local: EjeVista | null; marca: EjeVista | null; plataforma: EjeVista | null } {
   const marco = useContext(MarcoContexto)
   const a = marco?.analitica
-  if (!a) return { local: DE_SERIE_LOCAL, marca: DE_SERIE_MARCA }
-  return a
+  // K13r · La plataforma es un eje nuevo (Julio, 05/12: se enciende por empresa y viene apagada): sin saberlo, apagada.
+  if (!a) return { local: DE_SERIE_LOCAL, marca: DE_SERIE_MARCA, plataforma: null }
+  return { local: a.local, marca: a.marca, plataforma: a.plataforma ?? null }
 }
