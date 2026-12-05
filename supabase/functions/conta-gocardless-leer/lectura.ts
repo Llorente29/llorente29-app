@@ -5,7 +5,7 @@
 // tests/unit/modules/conta/gestoria/lecturaGocardless.test.ts). Solo GET.
 
 import {
-  BASES, cabeceras, casarMotivos, desdeHaceMeses, leerCliente, leerCobro, leerCuentaAbono, leerCuentaCliente, leerMandato, leerPayout, leerSuscripcion, leerTodo, urlDePagina,
+  BASES, cabeceras, casarDevoluciones, casarMotivos, desdeHaceMeses, leerCliente, leerCobro, leerCuentaAbono, leerCuentaCliente, leerMandato, leerPayout, leerSuscripcion, leerTodo, urlDePagina,
   type ClienteGc, type CobroGc, type CuentaAbonoGc, type CuentaClienteGc, type Entorno, type MandatoGc, type PayoutGc, type Recurso, type SuscripcionGc,
 } from './lector.ts'
 import { liquidacionesDeClientes, pagosDePartidas, type Fuera } from './liquidaciones.ts'
@@ -66,7 +66,8 @@ export async function leerCuentaGc(pedir: Pedir, entorno: Entorno, token: string
   ])
   const clientes = rc.map(leerCliente)
   const mandatos = rm.map(leerMandato)
-  const cobros = casarMotivos(rp.map(leerCobro), re)
+  // A31 · Y el día en que se devolvió un cobro que estaba cobrado, de su evento (conta_gc_cobro.devuelto_el).
+  const cobros = casarDevoluciones(casarMotivos(rp.map(leerCobro), re), re)
   const payouts = ro.map(leerPayout)
   // nº 76 · De las liquidaciones que ningún cobro leído nombra, sus partidas y, de los pagos que no se han leído, su mandato.
   const nombradas = new Set(cobros.map((c) => c.payoutId).filter(Boolean))
