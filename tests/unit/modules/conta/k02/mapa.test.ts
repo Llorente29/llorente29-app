@@ -141,8 +141,8 @@ describe('K02 · el mapa del núcleo', () => {
     const botones = sin.flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))
     expect(botones).not.toContain('ventasDia')
     expect(botones).not.toContain('diez')
-    expect(botones).not.toContain('diseno')
-    expect(cintaVisible(conta, TODO).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))).toContain('diseno')
+    // E1 · «Muestra del diseño» sale de Utilidades (la auditoría: no es de producción), tampoco en pruebas.
+    expect(cintaVisible(conta, TODO).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))).not.toContain('diseno')
   })
 })
 

@@ -168,7 +168,6 @@ const REGLAS = b('reglas', 'Reglas del banco', 'utilidades', `${R.bancos}/reglas
 // «Conexión del banco» está hoy en Cuentas y extractos.
 const CONCILIADOS = b('conciliados', 'Conciliados', 'hecho', `${R.bancos}/movimientos?ver=casados`, [`${R.bancos}/movimientos`], { pestana: 'Conciliados' })
 const CONEXION: Boton = { ...CUENTAS_BANCO, id: 'conexion', etiqueta: 'Conexión del banco', atajo: true }
-const DISENO = b('diseno', 'Muestra del diseño', 'diseno', R.sistemaDiseno, [R.sistemaDiseno], { pruebas: true, pestana: 'Muestra del diseño' })
 
 const CALENDARIO = b('calendario', 'Calendario', 'calendario', R.impuestos, [R.impuestos], { contador: 'impuestos.calendario', pestana: 'Impuestos' })
 const TRIMESTRE = b('trimestre', 'Trimestre', 'trimestre', `${R.impuestos}/trimestre`, [`${R.impuestos}/trimestre`, `${R.impuestos}/empresa`, `${R.impuestos}/iva`], { pestana: 'Trimestre' })
@@ -283,7 +282,6 @@ export const MODULOS: Modulo[] = [
             chico(apagado('bloquear', 'Bloquear movimientos', 'cierre'))] },
           { titulo: 'Cierre', botones: [EJERCICIOS, CERRAR_MES] },
           { titulo: 'Bancos', botones: [SIN_JUSTIFICANTE, BANCOS, atajo(EXTRACTO), CONCILIADOS, CUENTAS_BANCO, PRESTAMOS, REGLAS, CONEXION] },
-          { titulo: 'Diseño', botones: [DISENO] },
         ],
       },
       { id: 'financiera', etiqueta: 'Financiera', grupos: [{ titulo: 'Financiera', botones: [apagado('financiera', 'Análisis financiero', 'estados')] }] },
