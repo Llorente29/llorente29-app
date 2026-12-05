@@ -128,10 +128,6 @@ for (const e of EMPRESAS) for (const [ancho, alto] of [[1366, 768], [1920, 1080]
           return { lineas, marco: Math.round(marco.bottom), alto: window.innerHeight, rueda: document.documentElement.scrollHeight - window.innerHeight, bajada: window.scrollY }
         })
         console.log(`[K13 calco ${cual}] la página entera: ${JSON.stringify(v)}`)
-        // Diagnóstico (se quita en el push siguiente): dónde empieza y acaba cada pieza de arriba a la ventana.
-        console.log(`[K13 calco ${cual}] de la cinta a la ventana: ${JSON.stringify(await page.evaluate(() => Object.fromEntries(
-          ['.k-cinta-botones', '.k-cuerpo', '.k-trabajo', '.k-panel', '.s-esq-aviso', '.k-zona[data-activa="si"]', '.k-zona[data-activa="si"] .kf-ficha', '.k-zona[data-activa="si"] .kf-ficha > :first-child', '.k-zona[data-activa="si"] .kf-cuerpo', '.k-zona[data-activa="si"] .kp-ventana', '.k-zona[data-activa="si"] .kp-ventana-titulo']
-            .map((q) => { const el = document.querySelector(q); const r = el?.getBoundingClientRect(); return [q, r ? [Math.round(r.top), Math.round(r.bottom), el!.className.toString().slice(0, 40)] : null] }))))}`)
         expect(v.lineas.length, 'líneas del asiento (Debe)').toBeGreaterThanOrEqual(4)
         expect(v.rueda, 'la página no rueda').toBeLessThanOrEqual(0)
         expect(v.bajada, 'la página sin bajar').toBe(0)

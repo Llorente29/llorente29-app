@@ -262,3 +262,14 @@
 .kr .kf-panel-erp10-hueco { display: none; }
 .kr .kr-dos > .kf-panel .kf-panel-cuerpo { flex: 1; min-height: 0; margin: 3px 0 0 8px; border: 3px solid var(--kr-azul); border-bottom: 0; background: #fff; overflow: auto; }
 .kr .kf-panel-volver { margin: 0; padding: 3px 8px; background: #fff; font-size: 12px; }
+
+/* K13r · A 800 de alto o menos (1366 × 768), la nota de por qué no hay asiento («Falta la cuenta de gasto») no baja las
+ * líneas: va en la cabecera del recuadro, a la derecha, antes del ✎ (Julio: al menos 4 líneas del asiento a 1366 × 768,
+ * también con una duda). */
+@media (max-height: 800px) {
+  .kr .kr-visual-marco { position: relative; }
+  .kr .kr-visual-cuerpo > .kr-visual-nota:first-child {
+    position: absolute; top: 3px; right: 26px; max-width: 300px; height: 18px; padding: 0; line-height: 18px; font-size: 11px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+}
