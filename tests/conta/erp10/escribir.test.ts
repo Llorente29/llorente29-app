@@ -66,9 +66,9 @@ const PDF = { ruta: 'cuenta/x/f-0001.pdf', nombre: 'f-0001.pdf' }
 
 describe('la factura de ERP10 de una recibida', () => {
   it('la serie 2, con el proveedor, su NIF, el IVA y los gastos en Apuntes (las cuentas, las de ERP10)', () => {
-    const r = facturaRecibidaErp10(recibida({ iva: [{ pct: 10, base: 4000, cuota: 400 }, { pct: 21, base: 6000, cuota: 1260 }], total: 11660, gastos: [{ cuenta: '62900000', importe: 4000 }, { cuenta: '62300000', importe: 6000 }] }), { hoy: HOY })
+    const r = facturaRecibidaErp10(recibida({ iva: [{ pct: 10, base: 4000, cuota: 400 }, { pct: 21, base: 6000, cuota: 1260 }], total: 11660, gastos: [{ cuenta: '62900000', importe: 4000 }, { cuenta: '62300000', importe: 6000 }] }))
     expect('factura' in r && r.factura).toEqual({
-      Ejercicio: '2026', Serie: '2', TipoAsiento: 2, TipoFactura: 1, Fecha: 20261005, FechaFactura: 20261003, FechaIntroduccionFactura: 20261119,
+      Ejercicio: '2026', Serie: '2', TipoAsiento: 2, TipoFactura: 1, Fecha: 20261005, FechaFactura: 20261003, FechaIntroduccionFactura: 20261005,
       CuentaCliente: '40000009', CifCliente: 'B00000000', NombreCliente: 'Proveedor Inventado, S.L.', NumeroFactura: 'F-0001',
       Descripcion: 'F-0001-Proveedor Inventado, S.L.',
       BaseImponible1: 60, PorcentajeIVA1: 21, CuotaIVA1: 12.6, BaseImponible2: 40, PorcentajeIVA2: 10, CuotaIVA2: 4,
@@ -81,11 +81,11 @@ describe('la factura de ERP10 de una recibida', () => {
   })
   it('A20z · el nombre del proveedor, como mucho 40 letras (con más, ERP10 contesta 500)', () => {
     const largo = 'BERNAL ALCALA, VERIUSKA ALEXANDRA DEL CARMEN'
-    const r = facturaRecibidaErp10(recibida({ nombre: largo }), { hoy: HOY })
+    const r = facturaRecibidaErp10(recibida({ nombre: largo }))
     expect('factura' in r && r.factura.NombreCliente).toBe(largo.slice(0, 40))
   })
   it('lo no medido no sale por aquí, y dice que sale con el Excel', () => {
-    const porque = (x: Partial<RecibidaParaApi>) => { const r = facturaRecibidaErp10(recibida(x), { hoy: HOY }); return 'porque' in r ? r.porque : '' }
+    const porque = (x: Partial<RecibidaParaApi>) => { const r = facturaRecibidaErp10(recibida(x)); return 'porque' in r ? r.porque : '' }
     expect(porque({ retencion: { tipo: 'ALQ', cuenta: '47510000', base: 10000, pct: 19, cuota: 1900 }, total: 10200 })).toContain('Lleva una retención del 19 % (cuenta 47510000)')
     expect(porque({ tipoOperacion: 'ISP' })).toContain('Sácala con el Excel')
     expect(porque({ numero: ' ' })).toContain('número')

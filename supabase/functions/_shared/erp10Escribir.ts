@@ -75,7 +75,7 @@ const aaaammdd = (iso: string) => Number(iso.slice(0, 10).replaceAll('-', ''))
 export const numeroComparable = (x: unknown) => String(x ?? '').replace(/\s+/g, '').toUpperCase()
 
 /** La factura (FacturaData) de una recibida; o por qué no sale por aquí. */
-export function facturaRecibidaErp10(x: RecibidaParaApi, o: { hoy: string }): { factura: Record<string, unknown> } | { porque: string } {
+export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<string, unknown> } | { porque: string } {
   const numero = x.numero.trim()
   if (!numero) return { porque: 'No tiene número de factura, y por él se busca en ERP10 para no meterla dos veces.' }
   const ret = x.retencion ?? null
@@ -115,7 +115,10 @@ export function facturaRecibidaErp10(x: RecibidaParaApi, o: { hoy: string }): { 
   })
   const factura: Record<string, unknown> = {
     Ejercicio: x.fechaAsiento.slice(0, 4), Serie: SERIE_RECIBIDAS, TipoAsiento: 2, TipoFactura: 1,
-    Fecha: fecha, FechaFactura: aaaammdd(x.fechaFactura), FechaIntroduccionFactura: aaaammdd(o.hoy),
+    // A29 (medido el 05/12 en el ERP10 de QBO): en las recibidas, ERP10 apunta el asiento en la «Fecha introducción»
+    // (FechaIntroduccionFactura), no en `Fecha`. Con la de hoy, las 6 de noviembre quedaron con asiento del 05/12.
+    // Va la fecha del asiento de Sumied, la misma que pone QBO a mano.
+    Fecha: fecha, FechaFactura: aaaammdd(x.fechaFactura), FechaIntroduccionFactura: fecha,
     CuentaCliente: x.proveedor, ...(x.nif.trim() ? { CifCliente: x.nif.trim() } : {}), NombreCliente: x.nombre.trim().slice(0, NOMBRE_MAX),
     NumeroFactura: numero, Descripcion: descripcion,
     ...tipos,
@@ -309,7 +312,7 @@ const mensaje = (x: unknown) => (x instanceof Error ? x.message : String(x))
 
 /** Saca una recibida a ERP10, sin que pueda salir dos veces. */
 export function sacarRecibida(x: RecibidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
-  return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x, { hoy: p.hoy }), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])] }, cuentasNuevas, pdf, p)
+  return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])] }, cuentasNuevas, pdf, p)
 }
 /** X10c · Saca una emitida a ERP10, con las mismas protecciones. */
 export function sacarEmitida(x: EmitidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {

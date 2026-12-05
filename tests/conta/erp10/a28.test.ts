@@ -11,7 +11,6 @@ import { apartarSubclase } from '../../../supabase/functions/_shared/erp10Sacar'
 import { ClienteErp10, facturaEnTexto, type AlmacenToken } from '../../../supabase/functions/_shared/erp10Cliente'
 import { erp10Simulado, type EmpresaSimulada } from './simulado'
 
-const HOY = '2026-12-05'
 const L = (cuenta: string, debe: number, haber: number, o: Partial<LineaRecibida> = {}): LineaRecibida =>
   ({ cuenta, debe, haber, tipoIva: null, baseIva: null, deducible: null, recargo: null, modeloRetencion: null, ...o })
 const iva = (cuota: number, base: number) => L('47200021', cuota, 0, { tipoIva: 21, baseIva: base, deducible: 'yes' })
@@ -26,8 +25,8 @@ const api = (r: RecibidaParaErp10): RecibidaParaApi => {
   if (!('fechaAsiento' in x)) throw new Error(`no se lee: ${x.porque}`)
   return recibidaParaApi(x as RecibidaLeida, new Map())
 }
-const factura = (x: RecibidaParaApi) => { const r = facturaRecibidaErp10(x, { hoy: HOY }); if ('porque' in r) throw new Error(r.porque); return r.factura }
-const porque = (x: RecibidaParaApi) => { const r = facturaRecibidaErp10(x, { hoy: HOY }); return 'porque' in r ? r.porque : '' }
+const factura = (x: RecibidaParaApi) => { const r = facturaRecibidaErp10(x); if ('porque' in r) throw new Error(r.porque); return r.factura }
+const porque = (x: RecibidaParaApi) => { const r = facturaRecibidaErp10(x); return 'porque' in r ? r.porque : '' }
 
 // Las cuatro de noviembre de QBO con retención del 1 % (módulos), tal como están en Sumied.
 const NOVIEMBRE = [
