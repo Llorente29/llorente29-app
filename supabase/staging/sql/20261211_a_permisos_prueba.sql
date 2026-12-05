@@ -82,8 +82,14 @@ begin
   end loop;
   select count(*) into n_fuera from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.proname !~ '^_' and p.proname ~ '^(conta_|lab_|journal|bank)'
-     and has_function_privilege('authenticated', p.oid, 'execute')
+     and has_function_privilege('authenticated', p.oid, 'execute') and p.prorettype <> 'trigger'::regtype
      and not exists (select 1 from public.conta_acceso_recurso r where r.tipo = 'rpc' and r.recurso = p.proname);
+  if n_fuera > 0 then
+    raise notice 'Sin clasificar: %', (select string_agg(p.proname, ' ') from pg_proc p
+      where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.proname !~ '^_' and p.proname ~ '^(conta_|lab_|journal|bank)'
+        and has_function_privilege('authenticated', p.oid, 'execute') and p.prorettype <> 'trigger'::regtype
+        and not exists (select 1 from public.conta_acceso_recurso r where r.tipo = 'rpc' and r.recurso = p.proname));
+  end if;
   if n_fuera > 0 then raise exception 'PRUEBA PERMISOS 1b: % funciones de Sumied sin clasificar.', n_fuera; end if;
   raise notice 'PRUEBA PERMISOS 1: clasificadas % funciones y % tablas; sin clasificar (de Folvy, cerradas a quien tiene límites): %',
     (select count(*) from public.conta_acceso_recurso where tipo = 'rpc'), (select count(*) from public.conta_acceso_recurso where tipo = 'tabla'),
