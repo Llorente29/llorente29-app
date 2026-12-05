@@ -1,0 +1,20 @@
+{
+ "_que": "A02 · contexto de producción (1000), medido en SOLO LECTURA el 05/12 a las 21:10 UTC: no existen conta_empresa_eliminada, _conta_empresa_eliminando, _conta_empresa_filas, _conta_empresa_por_que_no_eliminar, conta_empresa_eliminar_ver ni conta_empresa_eliminar; existen las tres guardas que cambian, con los cuerpos de partida de la cabecera (journal_entry_inalterable e176780a…, journal_line_inalterable 07fb7809…, _conta_iva_candado_libro 3d7e3c7b…), y current_user_is_admin_of, belongs_to_account y conta_nombre_actor. Nada en el camino del pedido. No está en el historial. conta_erp10_empresa_importada: 0 filas.",
+ "medido": "2026-12-05T21:10Z",
+ "tanda": {
+  "supabase/migrations/20261211T1000_a02_eliminar_empresa.sql": "1d313006a659176dfd90c5121f480dc6"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_iva_candado_libro()",
+   "public.journal_entry_inalterable()",
+   "public.journal_line_inalterable()"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

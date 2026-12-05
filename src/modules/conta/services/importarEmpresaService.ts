@@ -22,10 +22,10 @@ export async function importarEmpresas(accountId: string, ficheros: File[], alCa
   }
 }
 
-export type Importada = { codigo: number; nombre: string; nif: string | null; aplicacion: string; estado: string; texto: string | null; creado_en: string }
+export type Importada = { codigo: number; company_id: string | null; nombre: string; nif: string | null; aplicacion: string; estado: string; texto: string | null; creado_en: string }
 
 export async function leerImportadas(accountId: string): Promise<Importada[]> {
-  const { data, error } = await tabla('conta_erp10_empresa_importada').select('codigo, nombre, nif, aplicacion, estado, texto, creado_en')
+  const { data, error } = await tabla('conta_erp10_empresa_importada').select('codigo, company_id, nombre, nif, aplicacion, estado, texto, creado_en')
     .eq('account_id', accountId).order('creado_en', { ascending: false }).limit(500)
   if (error) throw new Error(`No se ha podido leer lo importado: ${error.message}`)
   return (data ?? []) as Importada[]

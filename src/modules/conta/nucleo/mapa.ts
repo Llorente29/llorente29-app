@@ -195,6 +195,8 @@ const FACTURAR_MES = b('facturarMes', 'Facturar el mes', 'facturacion', R.factur
 const atajo = (x: Boton): Boton => ({ ...x, atajo: true })
 // A01 · Administración › «Importación empresa» (Julio, 05/12: de ERP10 a Sumied los ~200 clientes de QBO, inactivos).
 const IMPORTACION_EMPRESA = b('importacionEmpresa', 'Importación empresa', 'documentos', R.importarEmpresa, [R.importarEmpresa], { pestana: 'Importación empresa' })
+// A02 · «Eliminar empresa» (Julio, 05/12 21:52): no está en ERP10; va junto a «Importación empresa», en Utilidades empresas.
+const ELIMINAR_EMPRESA = b('eliminarEmpresa', 'Eliminar empresa', 'borrado', R.eliminarEmpresa, [R.eliminarEmpresa], { pestana: 'Eliminar empresa' })
 // K13r · La cinta de ERP10 (maqueta 17d, la tabla de dónde va cada botón aprobada por Julio el 05/12).
 const chico = (x: Boton): Boton => ({ ...x, chico: true })
 /** Lo que ERP10 tiene y Sumied aún no: en su sitio, apagado. */
@@ -313,13 +315,13 @@ export const MODULOS: Modulo[] = [
     pestanas: gruposDeLaboral().map((g) => ({ id: `laboral-${g.titulo.toLowerCase().replace(/\s+/g, '-')}`, etiqueta: g.titulo, grupos: [g] })),
   },
   {
-    // A01 · La cinta de Administración de ERP10 (capturas del 05/12, maqueta 18a1): solo «Importación empresa» funciona.
+    // A01 · La cinta de Administración de ERP10 (capturas del 05/12, maqueta 18a1): funcionan «Importación empresa» y «Eliminar empresa» (A02).
     id: 'administracion', etiqueta: 'Administración', letra: 'A', nombreErp10: 'Administración', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
     pestanas: [{
       id: 'administracion', etiqueta: 'Administración', grupos: [
         { titulo: 'Configuración', botones: [apagado('configuracionApp', 'Configuración', 'parametros')] },
         { titulo: 'Control de accesos', botones: [apagado('usuarios', 'Usuarios', 'personas'), apagado('informeAccesos', 'Informe accesos', 'documentos'), apagado('permisosUsuario', 'Permisos por usuario', 'personas'), apagado('permisosModulo', 'Permisos por módulo', 'tablas')] },
-        { titulo: 'Utilidades empresas', botones: [apagado('exportacionEmpresa', 'Exportación empresa', 'extracto'), IMPORTACION_EMPRESA, apagado('certificadosDigitales', 'Certificados digitales', 'certificados')] },
+        { titulo: 'Utilidades empresas', botones: [apagado('exportacionEmpresa', 'Exportación empresa', 'extracto'), IMPORTACION_EMPRESA, ELIMINAR_EMPRESA, apagado('certificadosDigitales', 'Certificados digitales', 'certificados')] },
         { titulo: 'Otras utilidades', botones: [apagado('asistenciaRemota', 'Asistencia remota', 'utilidades'), apagado('copiaSeguridad', 'Copia de seguridad', 'documentos'), apagado('procesarEmpresa', 'Procesar empresa', 'parametros')] },
       ],
     }],
