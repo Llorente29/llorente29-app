@@ -13,9 +13,6 @@
 
 .cx.cxm.s-esqueleto.k-nucleo {
   --k-noche: #1d242d;
-  --k-noche-caja: #2c343e;
-  --k-noche-borde: #3c4652;
-  --k-noche-apoyo: #9aa4ae;
   --k-azul: #0b5281;
   --k-azul-claro: #dce9f5;
   --k-azul-boton: #e3eef8;
@@ -42,41 +39,19 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 
 .k-nucleo button { font: inherit; }
 /* Los enlaces del marco con su color, no con el azul de los enlaces de las pantallas (.cx a). */
-.k-nucleo a.k-marca, .k-nucleo a.k-empresa { color: var(--k-blanco); }
+.k-nucleo a.k-empresa { color: #1d2735; }
 .k-nucleo a.k-menu-item { color: var(--k-tinta); }
 .k-oculto { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ── 1 · La barra de arriba ─────────────────────────────────────────── */
-.k-arriba {
-  flex-shrink: 0; height: 36px; display: flex; align-items: center; gap: 16px; padding: 0 14px;
-  background: var(--k-noche); color: var(--k-blanco);
-}
-.k-arriba-izquierda { display: flex; align-items: center; gap: 22px; min-width: 0; flex-shrink: 1; }
-.k-marca { color: var(--k-blanco); font-size: 17px; font-weight: 700; text-decoration: none; letter-spacing: -0.01em; }
-/* K10 · El logo en la barra: a su altura, sin deformar (el SVG lleva su proporción). */
-.k-marca { display: inline-flex; align-items: center; line-height: 0; }
-.k-nucleo .k-marca:focus-visible { outline: 2px solid var(--k-blanco); outline-offset: 2px; }
-.k-empresa {
-  display: inline-flex; align-items: center; gap: 8px; height: 28px; max-width: 420px; padding: 0 10px;
-  background: var(--k-noche); border: 1px solid var(--k-noche-borde); border-radius: 6px; color: var(--k-blanco);
-  font-size: 13px; cursor: pointer; text-decoration: none;
-}
-.k-empresa:hover { background: var(--k-noche-caja); }
-.k-empresa-nombre { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.k-empresa-ejercicio { color: var(--k-noche-apoyo); }
-.k-buscador {
-  flex: 0 1 584px; margin-left: auto; height: 28px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
-  background: var(--k-noche-caja); border: 1px solid var(--k-noche-caja); border-radius: 6px; color: var(--k-noche-apoyo);
-  font-size: 13px; cursor: text; text-align: left; min-width: 0;
-}
+/* ── 1 · La barra de arriba (sus colores y medidas, los de la 19s: abajo) ─── */
+.k-arriba { flex-shrink: 0; display: flex; align-items: center; }
+.k-arriba-izquierda { display: flex; align-items: center; min-width: 0; flex-shrink: 1; }
+.k-marca { display: inline-flex; align-items: center; line-height: 0; text-decoration: none; }
+.k-empresa { display: inline-flex; align-items: center; cursor: pointer; text-decoration: none; }
+.k-empresa-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-buscador { display: flex; align-items: center; cursor: text; text-align: left; min-width: 0; }
 .k-buscador span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.k-buscador:hover { border-color: var(--k-noche-borde); }
-.k-persona { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 2px; background: none; border: 0; color: var(--k-blanco); cursor: pointer; font-size: 14px; }
-.k-persona-inicial {
-  width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-  background: var(--k-azul); color: var(--k-blanco); font-weight: 700; font-size: 13px;
-}
-.k-arriba button:focus-visible, .k-arriba a:focus-visible { outline: 2px solid var(--k-blanco); outline-offset: 2px; }
+.k-persona { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer; }
 
 /* Los menús de la barra de arriba (empresa y ejercicio; la persona). */
 .k-desplegable { position: relative; display: inline-flex; }
@@ -228,79 +203,130 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-estado-frase:focus-visible { outline: 2px solid var(--k-azul); outline-offset: 2px; }
 
 /* ── K13r · El marco de ERP10 con los colores de Sumied (maqueta 17d, aprobada por Julio el 05/12) ─────────────
- * Arriba, la barra del título (22 px, en noche): la marca, la empresa con su ejercicio, el buscador y la persona.
- * Debajo, las pestañas con su forma de ERP10 (35 px) y la cinta con sus grupos (83 px): los botones grandes con el icono
- * y el nombre debajo, los pequeños de dos en dos, el nombre del grupo abajo. A la izquierda, los módulos con su letra
- * (75 px). Las medidas, las de ERP10 (erp10_cinta_asientos_1920.png). */
-.k-arriba { height: 22px; gap: 12px; padding: 0 8px; font-size: 12px; }
-.k-arriba-izquierda { gap: 12px; }
+ * 19s · Con la solidez de ERP10 (maqueta 19s, 2.ª vuelta, aprobada por Julio el 05/12): la forma de ERP10 con los colores
+ * de Sumied. Arriba, UNA franja fina y clara (24 px): el logo, la empresa, el ejercicio y el despacho, la lista de lo
+ * abierto, el buscador y la persona. Debajo, las pestañas (30 px) en marino apagado (#243349; blanco sobre él, 12,8:1) con
+ * la elegida en crema, y la cinta (84 px) en crema, con los iconos macizos (iconosMacizos.tsx) y la letra del sistema en
+ * negro a los tamaños de ERP10 (11 px; el pie de cada grupo, 10 px en mayúsculas). A la izquierda, los módulos: círculos
+ * rellenos con su letra, el elegido en turquesa. Lo de dentro de las ventanas no cambia de letra (la ficha calcada, K13). */
+.cx.cxm.s-esqueleto.k-nucleo {
+  --k-pestana: #243349;
+  --k-crema: #f7f6f1;
+  --k-crema-activa: #fbf6e4;
+  --k-crema-borde: #d9d6cc;
+  --k-tinta-19s: #14213d;
+  --k-turquesa: #06e6dc;
+  --k-circulo: #dce6f7;
+  --k-sistema: 'Segoe UI', 'Segoe UI Variable', Tahoma, 'Noto Sans', Arial, sans-serif;
+}
+.k-arriba, .k-cinta, .k-modulos { font-family: var(--k-sistema); }
+
+/* 1 · La franja de arriba. */
+.k-arriba {
+  height: 24px; gap: 12px; padding: 0 10px; font-size: 12px; white-space: nowrap;
+  background: #eef3f9; border-bottom: 1px solid #dde3ea; color: #1d2735;
+}
+.k-arriba-izquierda { gap: 8px; min-width: 0; }
+.k-arriba-derecha { margin-left: auto; display: flex; align-items: center; gap: 18px; flex-shrink: 0; }
+.k-sep { color: #9aa6b4; flex-shrink: 0; }
 .k-marca svg, .k-marca img { height: 14px; width: auto; }
-.k-empresa { height: 18px; padding: 0 8px; border-radius: 3px; font-size: 12px; }
-.k-buscador { height: 18px; flex-basis: 420px; border-radius: 3px; font-size: 12px; }
-.k-persona { height: 20px; font-size: 12px; }
-.k-persona-inicial { width: 16px; height: 16px; font-size: 10px; }
+.k-nucleo a.k-marca { color: #1d2735; }
+.k-arriba .k-marca:focus-visible, .k-arriba button:focus-visible, .k-arriba a:focus-visible { outline: 2px solid #0a5bf0; outline-offset: 1px; }
+.k-empresa {
+  height: 20px; max-width: 520px; gap: 8px; padding: 0 4px; border: 0; border-radius: 3px; background: none; color: #1d2735; font-size: 12px;
+}
+.k-empresa:hover { background: #dfe7f1; }
+.k-empresa-nombre { font-weight: 400; }
+.k-empresa-ejercicio { color: #1d2735; }
+.k-empresa svg { color: #5b6670; flex-shrink: 0; }
+.k-despacho { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.k-buscador {
+  flex: none; width: 320px; height: 18px; margin-left: 0; padding: 1px 6px; gap: 0;
+  background: #fff; border: 1px solid #c9d3de; border-radius: 3px; color: #7b8794; font-size: 11.5px;
+}
+.k-buscador:hover { border-color: #9aa6b4; }
+.k-persona { height: 20px; padding: 0 2px; color: #1d2735; font-size: 12px; }
+@media (max-width: 1500px) { .k-buscador { width: 220px; } }
 
-.k-cinta-pestanas { height: 35px; padding: 0; align-items: flex-end; background: var(--k-gris); }
-.k-cinta-lista { gap: 0; padding-left: 1px; }
+/* 2 · Las pestañas y la cinta. */
+.k-cinta-pestanas { height: 30px; padding: 0; align-items: flex-end; background: var(--k-crema); }
+.k-cinta-lista { gap: 0; padding-left: 4px; }
 .k-nucleo .k-cinta-pestana {
-  height: 27px; margin-right: -3px; padding: 0 22px 0 10px; border-radius: 0; background: var(--k-azul); color: var(--k-blanco);
-  font-size: 11px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+  height: 26px; margin-right: 2px; padding: 0 22px 0 12px; border-radius: 0; background: var(--k-pestana); color: #fff;
+  font-size: 11.5px; font-weight: 500; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%);
 }
-.k-cinta-pestana:hover { background: #0d5f95; }
-.k-nucleo .k-cinta-pestana[aria-selected="true"] { height: 31px; background: #f5f7f9; color: var(--k-azul); font-weight: 700; }
+.k-cinta-pestana:hover { background: #2f4260; }
+.k-nucleo .k-cinta-pestana[aria-selected="true"] { background: var(--k-crema-activa); color: var(--k-tinta-19s); font-weight: 700; }
+.k-cinta-pestanas button:focus-visible { outline: 2px solid var(--k-turquesa); outline-offset: -2px; }
 .k-cinta-derecha { display: flex; align-items: center; gap: 2px; height: 100%; padding-right: 160px; }
-.k-cinta-icono { width: 28px; height: 28px; padding: 0; border: 0; background: none; color: #7d8a96; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.k-cinta-icono:disabled { opacity: .45; cursor: default; }
+.k-cinta-icono { width: 28px; height: 28px; padding: 0; border: 0; background: none; color: #5b6670; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.k-cinta-icono:disabled { opacity: .38; cursor: default; }
 .k-cinta-icono-hueco { width: 24px; }
-.k-cinta-new { display: inline-block; padding: 1px 2px; background: var(--k-azul); color: var(--k-blanco); font-size: 9px; border-radius: 2px; }
+.k-cinta-new { display: inline-block; padding: 1px 2px; background: var(--k-pestana); color: #fff; font-size: 9px; border-radius: 2px; }
 .k-cinta-botones {
-  height: 83px; align-items: stretch; padding: 0 0 0 6px; gap: 0; background: #f5f7f9; border-bottom: 1px solid #a0a0a0; box-shadow: 0 1px 0 #696969;
+  height: 84px; align-items: stretch; padding: 4px 6px 0; gap: 0; background: var(--k-crema); border-bottom: 1px solid var(--k-crema-borde);
 }
-.k-cinta-grupo { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 4px 8px 0; border-right: 1px solid var(--k-raya); }
+.k-cinta-grupo { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 10px; border-right: 1px solid var(--k-crema-borde); }
 .k-cinta-grupo + .k-cinta-grupo { margin-left: 0; }
-.k-cinta-grupo-botones { flex: 1; display: flex; align-items: flex-start; gap: 4px; }
-.k-cinta-columna { display: flex; flex-direction: column; gap: 4px; }
-.k-cinta-columna[data-tam='chico'] { padding-top: 6px; }
-.k-cinta-grupo-nombre { height: 18px; display: block; text-align: center; font-size: 10px; letter-spacing: .02em; text-transform: uppercase; color: var(--k-apoyo); white-space: nowrap; }
-.k-cinta-grupo .k-boton { font-size: 11px; border-radius: 3px; }
-.k-cinta-grupo .k-boton[data-tam='grande'] { height: 56px; min-width: 58px; padding: 2px 6px; flex-direction: column; justify-content: flex-start; gap: 4px; }
-.k-cinta-grupo .k-boton[data-tam='chico'] { height: 21px; padding: 0 6px 0 2px; gap: 4px; }
+.k-cinta-grupo-botones { flex: 1; display: flex; align-items: flex-start; gap: 6px; }
+.k-cinta-columna { display: flex; flex-direction: column; gap: 9px; }
+.k-cinta-columna[data-tam='chico'] { padding-top: 5px; }
+.k-cinta-grupo-nombre { display: block; padding: 2px 0 3px; text-align: center; font-size: 10px; letter-spacing: .02em; text-transform: uppercase; color: #6f6a5c; white-space: nowrap; }
+.k-cinta-grupo .k-boton { position: relative; color: #000; font-size: 11px; border-radius: 2px; }
+.k-cinta-grupo .k-boton[data-tam='grande'] { height: auto; min-width: 64px; padding: 3px 4px; flex-direction: column; justify-content: flex-start; gap: 3px; line-height: 1.15; }
+.k-cinta-grupo .k-boton[data-tam='chico'] { height: 16px; padding: 0; gap: 5px; line-height: 16px; }
 .k-cinta-grupo > .k-cinta-grupo-botones .k-boton > svg { display: inline-block; color: var(--k-azul); }
-.k-cinta-grupo .k-boton:disabled { opacity: .4; cursor: default; background: none; }
+.k-nucleo .k-boton > .k-macizo { color: var(--k-tinta-19s); fill: var(--k-tinta-19s); flex-shrink: 0; }
+.k-cinta-grupo .k-boton:hover { background: #ecebe4; }
+.k-cinta-grupo .k-boton[aria-current='page'] { background: #e3ecfa; outline: 1px solid #bfd3f5; font-weight: 400; }
 .k-cinta-grupo .k-boton .k-contador { position: absolute; margin: -4px 0 0 24px; min-width: 16px; height: 16px; font-size: 10px; }
-.k-cinta-grupo .k-boton { position: relative; }
-
-.k-modulos { width: 75px; padding: 8px 0 0; background: #f5f7f9; border-right: 1px solid #a0a0a0; box-shadow: 1px 0 0 #696969; }
-.k-modulos-lista { gap: 5px; }
-.k-modulo { width: 73px; height: 62px; margin: 0 1px; padding: 3px 0 0; gap: 3px; border: 1px solid transparent; border-radius: 0; }
-.k-modulo:hover:not(:disabled) { background: var(--k-azul-claro); }
-.k-modulo-icono {
-  width: 40px; height: 40px; border-radius: 50%; background: var(--k-azul-claro); border: 2px solid var(--k-azul); color: var(--k-azul);
-  font: 700 23px/36px Arial, sans-serif; box-sizing: border-box;
+/* Lo que Sumied aún no tiene: el mismo icono macizo, apagado (38 %); nunca roto ni gris de línea. El aviso, al pasar el
+ * ratón o llegar con el teclado, debajo del botón, como en la maqueta. */
+.k-boton[aria-disabled='true'] { cursor: default; }
+.k-cinta-grupo .k-boton[aria-disabled='true']:hover { background: none; }
+.k-boton[aria-disabled='true'] > svg, .k-boton[aria-disabled='true'] > span { opacity: .38; }
+.k-boton[data-aviso]:hover::after, .k-boton[data-aviso]:focus-visible::after {
+  content: attr(data-aviso); position: absolute; left: -2px; top: calc(100% + 8px); z-index: 50; padding: 4px 8px;
+  background: #1d2735; color: #fff; font-size: 11px; font-weight: 400; line-height: 1.3; white-space: nowrap; border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .25); pointer-events: none;
 }
-.k-modulo-nombre { font-size: 10.5px; letter-spacing: -0.02em; white-space: nowrap; color: var(--k-tinta); }
-.k-modulo[aria-current='true'] { background: var(--k-azul-claro); border-color: #9fb4d6; }
-.k-modulo[aria-current='true'] .k-modulo-icono { background: var(--k-azul); color: var(--k-blanco); }
-.k-modulo[aria-current='true'] .k-modulo-nombre { color: var(--k-tinta); font-weight: 400; }
-.k-modulo:disabled { cursor: default; }
-.k-modulo:disabled .k-modulo-icono { background: #dfe3e8; border-color: #c3cad1; color: var(--k-blanco); }
-.k-modulo:disabled .k-modulo-nombre { color: var(--k-noche-apoyo); }
+.k-boton[data-aviso]:hover::before, .k-boton[data-aviso]:focus-visible::before {
+  content: ''; position: absolute; left: 8px; top: calc(100% + 4px); z-index: 50; border: 4px solid transparent; border-top: 0; border-bottom-color: #1d2735;
+}
 
-/* K13r · A 800 de alto o menos (1366 × 768), la ficha tiene el alto de la 17d: la fila de lo abierto sube a la barra de
- * arriba, entre la empresa y el buscador (22 px, en noche), y la línea de estado de abajo no ocupa sitio (MarcoNucleo). */
-.k-arriba > .k-trabajo-fila { flex: 1 1 0; min-width: 0; height: 22px; align-items: center; gap: 6px; }
-.k-arriba > .k-trabajo-fila .k-trabajo-pestanas { height: 22px; align-items: flex-end; gap: 2px; }
-.k-arriba > .k-trabajo-fila .k-trabajo-pestana { height: 19px; max-width: 200px; font-size: 11px; background: #2c343e; border: 0; border-radius: 3px 3px 0 0; color: #c9d3dd; }
-.k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-activa='si'] { background: #f5f7f9; color: var(--k-tinta); }
+/* 3 · Los módulos: círculos rellenos con su letra; el elegido, en turquesa. */
+.k-modulos { width: 82px; padding: 8px 0 0; background: var(--k-crema); border-right: 1px solid var(--k-crema-borde); }
+.k-modulos-lista { gap: 0; }
+.k-modulo { width: 100%; height: auto; margin: 0; padding: 6px 0 8px; gap: 3px; border: 0; border-radius: 0; color: #000; }
+.k-modulo:hover:not(:disabled) { background: #ecebe4; }
+.k-modulo-icono {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--k-circulo); color: var(--k-tinta-19s);
+  font: 600 22px/40px var(--k-sistema); box-sizing: border-box;
+}
+.k-modulo-nombre { font-size: 11px; letter-spacing: 0; white-space: nowrap; color: #000; }
+.k-modulo[aria-current='true'] { background: #e6f9f8; outline: 1px solid #9fe9e5; outline-offset: -1px; }
+.k-modulo[aria-current='true'] .k-modulo-icono { background: var(--k-turquesa); color: var(--k-tinta-19s); }
+.k-modulo[aria-current='true'] .k-modulo-nombre { color: #000; font-weight: 400; }
+.k-modulo:disabled { cursor: default; }
+.k-modulo:disabled .k-modulo-icono, .k-modulo:disabled .k-modulo-nombre { opacity: .38; }
+.k-modulos button:focus-visible { outline: 2px solid var(--k-tinta-19s); outline-offset: -2px; }
+
+/* K13r · La fila de lo abierto (E1), en la franja de arriba, entre la empresa y el buscador. */
+.k-arriba > .k-trabajo-fila { flex: 1 1 0; min-width: 0; height: 24px; align-items: center; gap: 6px; }
+.k-arriba > .k-trabajo-fila .k-trabajo-pestanas { height: 23px; align-items: flex-end; gap: 2px; }
+.k-arriba > .k-trabajo-fila .k-trabajo-pestana { height: 19px; max-width: 200px; font-size: 11px; background: #dde5ee; border: 0; border-radius: 3px 3px 0 0; color: #3b4456; }
+.k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-activa='si'] { background: #fff; color: var(--k-tinta-19s); box-shadow: inset 0 2px 0 var(--k-turquesa); }
 .k-arriba > .k-trabajo-fila .k-trabajo-ir { padding: 0 4px 0 8px; color: inherit; }
 .k-arriba > .k-trabajo-fila .k-trabajo-cerrar { color: inherit; padding: 1px; }
-.k-arriba > .k-trabajo-fila .k-trabajo-mas, .k-arriba > .k-trabajo-fila .k-trabajo-mas-pestanas { height: 19px; padding: 0 6px; color: var(--k-blanco); font-size: 11px; }
-.k-arriba > .k-trabajo-fila .k-trabajo-mayor { height: 18px; margin: 0; padding: 0 6px; font-size: 11px; background: none; border: 0; color: #c9d3dd; }
-.k-arriba > .k-trabajo-fila .k-trabajo-mayor svg { color: #c9d3dd; }
+.k-arriba > .k-trabajo-fila .k-trabajo-mas, .k-arriba > .k-trabajo-fila .k-trabajo-mas-pestanas { height: 19px; padding: 0 6px; color: #1d2735; font-size: 11px; }
+.k-arriba > .k-trabajo-fila .k-trabajo-mas-pestanas { background: #dde5ee; }
+.k-arriba > .k-trabajo-fila .k-trabajo-mayor { height: 18px; margin: 0; padding: 0 6px; font-size: 11px; background: none; border: 0; color: #3b4456; }
+.k-arriba > .k-trabajo-fila .k-trabajo-mayor svg { color: #3b4456; }
 .k-arriba > .k-trabajo-fila .k-tecla { display: none; }
 .k-trabajo-otras { display: inline-flex; gap: 8px; flex-shrink: 0; }
-.k-arriba .k-trabajo-otras .k-estado-frase { color: #fde7b0; font-size: 11px; }
-.k-arriba:has(> .k-trabajo-fila) .k-buscador { flex: 0 1 260px; min-width: 120px; }
+.k-arriba .k-trabajo-otras .k-estado-frase { color: #8a5a00; font-size: 11px; }
+.k-arriba:has(> .k-trabajo-fila) .k-buscador { width: 260px; min-width: 120px; }
+@media (max-width: 1500px) { .k-arriba:has(> .k-trabajo-fila) .k-buscador { width: 220px; } }
 
 /* ── E1 · Las ventanas de la zona de trabajo (maqueta 18e1, aprobada por Julio el 05/12): espejo de ERP10 con los colores
  * de Sumied. La zona, en el gris oscuro de la 17d; cada ventana, donde la deja la 17d (casi toda la zona) o donde la dejó
@@ -308,10 +334,16 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-trabajo { padding: 0; }
 .k-panel {
   position: relative; isolation: isolate; border: 0; border-radius: 0; overflow: hidden;
-  /* Julio (05/12 19:59): el fondo no plano; un degradado suave en los colores de Sumied, sobrio. */
-  background: radial-gradient(120% 90% at 85% 100%, #34404d 0%, transparent 60%), linear-gradient(160deg, #2f3844 0%, #2c343e 45%, #232a33 100%);
+  /* 19s · El azul de Sumied, de hondo a vivo, con el turquesa del logo encendiendo la esquina del dibujo (sustituye al #998). */
+  background:
+    radial-gradient(1200px 700px at 100% 100%, rgba(6, 230, 220, .22), rgba(6, 230, 220, 0) 60%),
+    linear-gradient(160deg, #0b2a66 0%, #0a3f9e 55%, #0a5bf0 100%);
 }
-.k-panel-logo { position: absolute; right: 36px; bottom: 28px; z-index: 0; opacity: .07; pointer-events: none; line-height: 0; }
+/* El dibujo a dos tintas y el logo grande, abajo a la derecha, detrás de las ventanas (z 0); por debajo de 1500, más pequeños. */
+.k-fondo { position: absolute; right: 48px; bottom: 36px; z-index: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 22px; pointer-events: none; line-height: 0; }
+.k-fondo-dibujo { width: 420px; height: 260px; }
+.k-fondo-logo img { height: 120px !important; }
+@media (max-width: 1500px) { .k-fondo-dibujo { width: 300px; height: 186px; } .k-fondo-logo img { height: 84px !important; } }
 .k-panel > .s-esq-aviso { z-index: 2000; }
 .k-ventana {
   position: absolute; left: 15px; top: 2px; right: 12px; bottom: 9px; display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -340,18 +372,18 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-ventana .kp-ventana-titulo .k-ventana-botones { margin-right: 0; }
 .k-ventana[data-maximizada='si'] .k-ventana-titulo, .k-ventana[data-maximizada='si'] .kp-ventana-titulo { cursor: default; }
 .k-ventana-asa { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; z-index: 100; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, #9fb4d6 50%); }
-/* La lista de las abiertas, en la barra oscura (también por encima de 800 de alto). */
+/* La lista de las abiertas, en la franja de arriba (también por encima de 800 de alto). */
 .k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-minimizada='si'] { font-style: italic; opacity: .7; }
 /* ── Sumied instalada como aplicación (05/12) ───────────────────────────
-   Con «window-controls-overlay» la barra oscura ocupa la barra de título de
+   Con «window-controls-overlay» la franja de arriba ocupa la barra de título de
    Windows: se arrastra la ventana desde ella, y los botones de la ventana
    (minimizar, maximizar, cerrar) quedan a la derecha sin tapar nada. En el
    navegador no aplica. Solo toca la altura mínima, los márgenes y el arrastre. */
 @media (display-mode: window-controls-overlay) {
   .k-arriba {
     min-height: env(titlebar-area-height, 36px);
-    padding-left: max(14px, env(titlebar-area-x, 0px));
-    padding-right: max(14px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+    padding-left: max(10px, env(titlebar-area-x, 0px));
+    padding-right: max(10px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
     -webkit-app-region: drag;
     app-region: drag;
   }

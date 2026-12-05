@@ -3,8 +3,9 @@
 // K02 · El marco del núcleo (maqueta aprobada por Julio el 16/11; encargo K02,
 // 17/11). Detrás del interruptor `conta_nucleo` (MarcoSegun.tsx). De arriba
 // abajo:
-//   1. la barra de arriba (Arriba): la marca, la empresa y su ejercicio, la
-//      caja del buscador y la persona;
+//   1. la barra de arriba (Arriba): la marca, la empresa y su ejercicio, el
+//      despacho, la lista de lo abierto, la caja del buscador y la persona (19s:
+//      una sola franja fina y clara);
 //   2. la cinta (Cinta): las pestañas del módulo y, debajo, sus botones en
 //      grupos, con sus contadores; se pliegan, y se recuerda;
 //   3. a la izquierda, los módulos (Modulos), plegables;
@@ -61,6 +62,7 @@ import type { Ejercicio } from '@/modules/conta/marco/periodo'
 import { BARRA_PREGUNTAR } from '@/modules/conta/marco/muyPronto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { baseDeDatos } from '@/services/versionApp'
+import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 import type { CambiosDePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import { cintaVisible, modulosVisibles, MODULOS, sitioDe, type Boton, type IdModulo, type Modulo } from './mapa'
 import { conEjercicio, ejercicioAEnsenar } from './ejercicio'
@@ -77,9 +79,9 @@ import { cuentaDe, teclaDelMarco } from './teclado'
 import { Arriba } from './Arriba'
 import { Cinta } from './Cinta'
 import { Modulos } from './Modulos'
-import { LogoHorizontal } from '@/marca/PiezasMarca'
 import { PestanasTrabajo } from './PestanasTrabajo'
 import { VentanaDeTrabajo } from './ventanas/VentanaDeTrabajo'
+import { FondoEscritorio } from './ventanas/FondoEscritorio'
 import { VentanasContexto, type ApiVentanas } from './ventanas/api'
 import { alternarMaximizada, guardarVentanas, leerVentanas, sinMinimizar, type EstadoVentanas } from './ventanas/estado'
 import { PestanaViva } from './PestanaViva'
@@ -114,6 +116,8 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   const { ctx: ctxBase, error: errorCtx, listo: ctxListo } = useContextoEsqueleto(accountId, activa?.id ?? null)
   const ctx = useMemo(() => ({ ...ctxBase, solo }), [ctxBase, solo])
   const produccion = baseDeDatos().tipo === 'produccion'
+  // 19s · La cuenta que se lleva (el despacho), en la franja de arriba: lo que decía la banda «Estás gestionando».
+  const despacho = useFeatureGate().account?.name ?? null
 
   const [buscando, setBuscando] = useState(false)
   const abrirBuscador = useCallback(() => setBuscando(true), [])
@@ -417,7 +421,7 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   if (fraseErp10) estadoFrases.push({ id: 'erp10', ...fraseErp10, ruta: rutaConta('libros/cierre/salida-erp10') })
   const actual = sitio?.tipo === 'cinta' ? sitio.boton.id : null
   const enFila = estado.abiertas.map((p) => ({ id: p.id, nombre: nombreDe(p.id), conCambios: !!cambios[llaveDe(empresaVista, p.id)], cerrable: p.id !== INICIO, minimizada: !!ventanas.minimizadas[llaveDe(empresaVista, p.id)] }))
-  // E1 · La lista de las ventanas abiertas, en la barra oscura de arriba (con lo abierto en otra empresa); la línea de estado,
+  // E1 · La lista de las ventanas abiertas, en la franja de arriba (con lo abierto en otra empresa); la línea de estado,
   // solo para el lector de pantalla: ERP10 no la tiene (lo mismo está en los contadores de la cinta y en Inicio).
   const otrasBotones = otras.map((o) => (
     <button key={o.empresa} type="button" className="k-estado-frase" data-prueba="abiertas-en-otra" onClick={() => elegirEmpresa(o.empresa)}>
@@ -431,7 +435,7 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   return (
     <div ref={raiz} className="cx cxm s-esqueleto s-marco k-nucleo" data-densidad={prefs.densidad} style={{ height: `calc(100dvh - ${encima}px)` }}>
       <Arriba marca={MARCA.nombre} ejercicios={listaEjercicios} ejercicio={ejercicio} elegirEjercicio={elegirEjercicio} abrirBuscador={abrirBuscador}
-        nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} centro={filaAbiertas} />
+        nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} centro={filaAbiertas} despacho={despacho} />
       <Cinta pestanas={cinta} elegida={pestanaActual} elegir={setPestanaCinta}
         actual={actual} contadores={contadores} pulsar={pulsar}
         derecha={<IconosDeArriba densidad={prefs.densidad} cambiarDensidad={(densidad) => cambiar({ densidad })}
@@ -442,8 +446,8 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
         <div className="k-trabajo">
           <div className="k-panel">
             <p className="s-esq-aviso" role="status" aria-live="polite" data-tono={avisoVisible?.tono}>{avisoVisible?.texto ?? ''}</p>
-            {/* E1 · Como ERP10 con el suyo: el logo de Sumied, grande y suave, abajo a la derecha, detrás de las ventanas. */}
-            <div className="k-panel-logo" aria-hidden="true"><LogoHorizontal blanco alto={88} /></div>
+            {/* 19s · Como ERP10 con el suyo: el dibujo a dos tintas y el logo de Sumied a todo color, abajo a la derecha, detrás de las ventanas. */}
+            <FondoEscritorio />
             {vivas.map(({ p, empresa, activa: vista }) => {
               const llave = llaveDe(empresa, p.id)
               const nombre = nombres[llave] ?? nombrePorDefecto(p)

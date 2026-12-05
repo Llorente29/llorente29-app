@@ -27,6 +27,7 @@
 import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import { PRODUCTOS, cumple, type Condicion, type Contexto, type Interruptor } from '@/modules/conta/esqueleto/productos'
 import type { IconoNucleo } from './iconos'
+import type { IconoMacizo } from './iconosMacizos'
 
 export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho' | 'administracion'
 
@@ -57,6 +58,8 @@ export interface Boton {
   chico?: boolean
   /** K13r · Lo que ERP10 tiene y Sumied aún no (Julio, 05/12): sale en su sitio, apagado; no lleva a ninguna parte. */
   apagado?: boolean
+  /** 19s · Su icono macizo (iconosMacizos.tsx), en las pestañas que ya lo tienen (Asientos y Definiciones); si no, el de línea. */
+  macizo?: IconoMacizo
 }
 
 export interface Grupo { titulo: string; botones: Boton[] }
@@ -201,6 +204,8 @@ const IMPORTACION_EMPRESA = b('importacionEmpresa', 'Importación empresa', 'doc
 const ELIMINAR_EMPRESA = b('eliminarEmpresa', 'Eliminar empresa', 'borrado', R.eliminarEmpresa, [R.eliminarEmpresa], { pestana: 'Eliminar empresa' })
 // K13r · La cinta de ERP10 (maqueta 17d, la tabla de dónde va cada botón aprobada por Julio el 05/12).
 const chico = (x: Boton): Boton => ({ ...x, chico: true })
+/** 19s · Con su icono macizo (maqueta 19s): solo en la pestaña donde se pone, sin tocar el botón de las demás. */
+const mz = (x: Boton, macizo: IconoMacizo): Boton => ({ ...x, macizo })
 /** Lo que ERP10 tiene y Sumied aún no: en su sitio, apagado. */
 const apagado = (id: string, etiqueta: string, icono: IconoNucleo, extra: Partial<Boton> = {}): Boton => ({ id: `erp10.${id}`, etiqueta, icono, ruta: null, prefijos: [], apagado: true, ...extra })
 const TESORERIA: Boton = { ...CONCILIAR, etiqueta: 'Tesorería', icono: 'tesoreria' }
@@ -240,21 +245,23 @@ export const MODULOS: Modulo[] = [
     pestanas: [
       {
         id: 'definiciones', etiqueta: 'Definiciones', grupos: [
-          { titulo: 'Empresas', botones: [TU_EMPRESA, PARAMETROS] },
-          { titulo: 'Tablas y ficheros', botones: [chico(PERIODOS), chico(IVA_RETENCION), chico(apagado('series', 'Series', 'asientoIs')), chico(apagado('conceptos', 'Conceptos', 'conceptos'))] },
-          { titulo: 'Plan de cuentas', botones: [SUBCUENTAS, chico(SITIO), chico(TESORERIA_DEF), chico(apagado('existenciasDef', 'Existencias', 'existencias')), apagado('inmovilizadoDef', 'Inmovilizado', 'amortizacion'), apagado('bienesDef', 'Bienes usados', 'documentos')] },
-          { titulo: 'Listados', botones: [CLIENTES_PROVEEDORES, chico(CLIENTES), chico(PROVEEDORES), chico(PLATAFORMAS), chico(SOCIOS)] },
-          { titulo: 'Configuración', botones: [chico(apagado('gruposDef', 'Grupos 8 y 9', 'grupos')), chico(apagado('predefinidosDef', 'Predefinidos', 'predefinidos')), chico(apagado('divisas', 'Divisas', 'divisas'))] },
+          { titulo: 'Empresas', botones: [mz(TU_EMPRESA, 'empresa'), mz(PARAMETROS, 'parametros')] },
+          { titulo: 'Tablas y ficheros', botones: [chico(mz(PERIODOS, 'periodos')), chico(mz(IVA_RETENCION, 'iva')), chico(apagado('series', 'Series', 'asientoIs', { macizo: 'series' })), chico(apagado('conceptos', 'Conceptos', 'conceptos', { macizo: 'conceptos' }))] },
+          { titulo: 'Plan de cuentas', botones: [mz(SUBCUENTAS, 'subcuentas'), chico(mz(SITIO, 'sitio')), chico(mz(TESORERIA_DEF, 'tesoreria')), chico(apagado('existenciasDef', 'Existencias', 'existencias', { macizo: 'existencias' })),
+            apagado('inmovilizadoDef', 'Inmovilizado', 'amortizacion', { macizo: 'inmovilizado' }), apagado('bienesDef', 'Bienes usados', 'documentos', { macizo: 'caja' })] },
+          { titulo: 'Listados', botones: [mz(CLIENTES_PROVEEDORES, 'personas'), chico(mz(CLIENTES, 'persona')), chico(mz(PROVEEDORES, 'camion')), chico(mz(PLATAFORMAS, 'tienda')), chico(mz(SOCIOS, 'socios'))] },
+          { titulo: 'Configuración', botones: [chico(apagado('gruposDef', 'Grupos 8 y 9', 'grupos', { macizo: 'grupos89' })), chico(apagado('predefinidosDef', 'Predefinidos', 'predefinidos', { macizo: 'predefinidos' })), chico(apagado('divisas', 'Divisas', 'divisas', { macizo: 'divisas' }))] },
         ],
       },
       {
         id: 'asientos', etiqueta: 'Asientos', grupos: [
-          { titulo: 'Apuntes de diario', botones: [ASIENTOS, EXPEDIDAS, RECIBIDAS, TESORERIA,
-            chico(apagado('predefinidos', 'Predefinidos', 'predefinidos')), chico(apagado('reparto', 'Reparto resultado', 'reparto')), chico(VENTAS_DIA), chico(HECHO)] },
-          { titulo: 'Cierre y apertura', botones: [chico(apagado('grupos', 'Grupos 8 y 9', 'grupos')), chico(apagado('existencias', 'Existencias', 'existencias')),
-            chico(apagado('amortizacion', 'Amortización', 'amortizacion')), chico(apagado('asientoIs', 'Asiento IS', 'asientoIs')),
-            chico(apagado('pyg', 'P. y G.', 'pyg')), chico(CIERRE), APERTURA] },
-          { titulo: 'Utilidades', botones: [chico(apagado('borrado', 'Borrado', 'borrado')), chico(BUSQUEDA), DIGITALIZACION] },
+          { titulo: 'Apuntes de diario', botones: [mz(ASIENTOS, 'asientos'), mz(EXPEDIDAS, 'expedidas'), mz(RECIBIDAS, 'recibidas'), mz(TESORERIA, 'tesoreria'),
+            chico(apagado('predefinidos', 'Predefinidos', 'predefinidos', { macizo: 'predefinidos' })), chico(apagado('reparto', 'Reparto resultado', 'reparto', { macizo: 'reparto' })),
+            chico(mz(VENTAS_DIA, 'ventas')), chico(mz(HECHO, 'hecho'))] },
+          { titulo: 'Cierre y apertura', botones: [chico(apagado('grupos', 'Grupos 8 y 9', 'grupos', { macizo: 'grupos89' })), chico(apagado('existencias', 'Existencias', 'existencias', { macizo: 'existencias' })),
+            chico(apagado('amortizacion', 'Amortización', 'amortizacion', { macizo: 'amortizacion' })), chico(apagado('asientoIs', 'Asiento IS', 'asientoIs', { macizo: 'asientois' })),
+            chico(apagado('pyg', 'P. y G.', 'pyg', { macizo: 'pyg' })), chico(mz(CIERRE, 'cierre')), mz(APERTURA, 'apertura')] },
+          { titulo: 'Utilidades', botones: [chico(apagado('borrado', 'Borrado', 'borrado', { macizo: 'borrado' })), chico(mz(BUSQUEDA, 'busqueda')), mz(DIGITALIZACION, 'digitalizacion')] },
         ],
       },
       {

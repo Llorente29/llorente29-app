@@ -127,13 +127,13 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await cargada(page, 'Recibidas')
     if (alto >= 800) await page.screenshot({ path: `${DIR}/marco-recibidas-${ancho}.png` })
 
-    // K13r (17d): la barra de arriba mide 22, la de las pestañas 35 y la cinta 83, como ERP10; y la página no rueda.
+    // 19s: la franja de arriba mide 24, la de las pestañas 30 y la cinta 84, como la maqueta 19s; y la página no rueda.
     const alturas = await page.evaluate(() => ['.k-arriba', '.k-cinta-pestanas', '#k-cinta-botones', '.k-trabajo-fila']
       .map((q) => Math.round(document.querySelector(q)?.getBoundingClientRect().height ?? -1)))
-    expect(alturas[0], 'la barra oscura').toBe(22)
-    expect(alturas[1], 'la fila de las pestañas').toBe(35)
-    expect(alturas[2], 'la cinta').toBe(83)
-    expect(alturas[3], 'la fila de las pestañas').toBeLessThanOrEqual(28)
+    expect(alturas[0], 'la franja de arriba').toBe(24)
+    expect(alturas[1], 'la fila de las pestañas').toBe(30)
+    expect(alturas[2], 'la cinta').toBe(84)
+    expect(alturas[3], 'la fila de lo abierto').toBeLessThanOrEqual(28)
     await noRueda(page, 'con los botones a la vista')
     await verBotones(page)
 
