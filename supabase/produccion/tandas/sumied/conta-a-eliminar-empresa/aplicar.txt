@@ -1,0 +1,5 @@
+# A02 · Administración › «Eliminar empresa»: la tabla de constancia, la puerta y las dos funciones (ver y eliminar), y
+# las tres guardas del diario y del libro de IVA con la puerta («esta transacción elimina ESTA empresa»).
+# No borra nada al aplicarse. Rama conta/a-eliminar-empresa. Se ensaya y se aplica desde main nombrando esta rama.
+cuenta: scripts/conta/produccion/cuentas/a02-eliminar-empresa.sql
+supabase/migrations/20261211T1000_a02_eliminar_empresa.sql

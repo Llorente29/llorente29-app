@@ -33,7 +33,7 @@
 // y «Es uno que ya tengo» (el foco al proveedor, con su lista abierta). Hasta
 // que tenga proveedor no se valida, y si se intenta, lo dice.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { rutaDocumentos, rutaFichaProveedor, rutaMayor, rutaRecibidaAMano, rutaRevisarFactura } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -45,7 +45,6 @@ import { calcularVencimiento } from '@/modules/conta/lib/cifras'
 import { LOCAL_COMUN } from '@/modules/conta/lib/recibidaAMano'
 import { guardarProrrataRecibida, leerProrrataEmpresa, textoPorcentaje } from '@/modules/conta/services/prorrataService'
 import { pctDeducibleDeLaFactura } from '@/modules/conta/lib/ivaDeducible'
-import { NOMBRE_SERIE, type Serie } from '@/modules/conta/lib/libro'
 import { useAvisoSalir, useCambiosSinGuardar, useNombreDePestana, usePestana, useSeVe } from '@/modules/conta/diseno/plantillas'
 import { conCambio, recordarLista } from '@/modules/conta/diseno/plantillas'
 import { LISTA_RECIBIDAS, filtrosDe, ventanaDe } from '@/modules/conta/documentos/recibidas'
@@ -69,12 +68,13 @@ import { Barra, BotonMas, Casilla as KCasilla, OtrosDatos, Ventana } from '../pi
 import { CasillaLupa } from '../piezas/Lupa'
 import { CasillaImporte } from '../piezas/Importe'
 import { MOTIVO_IMPORTE_DUDOSO, importeDudoso, leerImporte } from '../piezas/logica'
-import { aVisual, cambioDeLinea, conIvaDeducible, filasDePago, otroPago, pagoPorHacer, rotuloDeLaSuma, sumaDeContrapartidas } from './fichaErp10'
+import { aVisual, cambioDeLinea, conIvaDeducible, filasDePago, nombreDeSerie, otroPago, pagoPorHacer, rotuloDeLaSuma, sumaDeContrapartidas } from './fichaErp10'
 import { filasDeIva, loQueFalta, partirEnDosLineas } from './k13'
 import { apuntarUnPago, borrarPago, cambiarPago, leerPagos, sePuedeCambiarPago } from './pagosServicio'
 import { plataformasDeLaCuenta } from '@/modules/conta/services/asientoGeneralService'
 import './fichaErp10.css'
 import './ficha17d.css'
+import { AsientoVisto, BotonMas17, Caja, Calendario, LupaSola, Personas } from './piezas17d'
 import { accionDocumento, etiquetaValidado, franjaContabilizada, franjaDescartada, claveSePuedeModificar, franjaModificando, lineasQueCambian, porqueNoModificar, laAnterior, lineasDelHistorial, opcionesDeMas, textoCasillaProveedor, queFichaSeAbre, textoCambioAlGuardar, type ModoRecibida, type OpcionMas } from './contabilizada'
 import { cambiarDocumentoContabilizada, leerHistorial, salioAErp10 } from './documentoServicio'
 import { PanelDocumento } from '../ficha/PanelDocumento'
@@ -930,8 +930,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               extra={<>
                 {/* 17d · «Ficha proveedor» con su icono, como ERP10 (apagado sin proveedor). */}
                 {provId
-                  ? <Link className="kp-barra-texto kr-barra-prov" to={`/conta/proveedores/${provId}`} data-prueba="ficha-proveedor">Ficha proveedor {PERSONAS}</Link>
-                  : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el proveedor">Ficha proveedor {PERSONAS}</span>}
+                  ? <Link className="kp-barra-texto kr-barra-prov" to={`/conta/proveedores/${provId}`} data-prueba="ficha-proveedor">Ficha proveedor <Personas /></Link>
+                  : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el proveedor">Ficha proveedor <Personas /></span>}
                 {!cargando && modo === 'contabilizada' && !enModificar && (
                   <button type="button" className="kp-barra-texto" data-prueba="modificar" disabled={!sePuede.datos?.puede}
                     title={porqueNoModificar(sePuede.datos ?? (sePuede.error ? { puede: false, porque: sePuede.error } : null)) ?? 'Modificar las cuentas del asiento, con el mismo número'}
@@ -1555,72 +1555,5 @@ function MayorDelProveedor({ apuntes, subcuenta, hay }: { apuntes: { fecha: stri
   )
 }
 
-// ── K13 · Las piezas de la 17b ──
-
-/**
- * Una casilla de la maqueta 17b: su caja en su sitio (`data-sitio`; las medidas, en ficha17b.css) y, en la primera línea,
- * su `data-campo`, el de la maqueta (lo compara la e2e k13/calco). El rótulo encima, en azul; la caja, blanca; en gris el
- * texto de las que no se escriben; en ámbar, la que conviene mirar. La lupa, detrás (o delante, `lupa="antes"`); el ⊕, `mas`.
- */
-function Caja({ sitio, campo, rotulo, para, centro = false, rotuloGris = false, rotuloDos = false, gris = false, ambar = false, num = false, total = false, lupa, mas, title, datos, estilo, children }: {
-  sitio: string; campo?: string; rotulo?: string; para?: string; centro?: boolean; rotuloGris?: boolean; rotuloDos?: boolean; gris?: boolean; ambar?: boolean; num?: boolean; total?: boolean
-  lupa?: 'antes' | 'grande'; mas?: ReactNode; title?: string; datos?: Readonly<Record<`data-${string}`, string>>; estilo?: CSSProperties; children: ReactNode
-}) {
-  return (
-    <div className="kr-c" data-sitio={sitio} data-campo={campo ?? (sitio.startsWith('f') || sitio === 'obs-1' ? sitio : undefined)} data-gris={gris ? 'si' : undefined} data-ambar={ambar ? 'si' : undefined}
-      data-num={num ? 'si' : undefined} data-total={total ? 'si' : undefined} data-lupa={lupa} title={title} style={estilo} {...datos}>
-      {rotulo !== undefined && <label className="kr-rot" htmlFor={para} data-centro={centro ? 'si' : undefined} data-gris={rotuloGris ? 'si' : undefined} data-dos={rotuloDos ? 'si' : undefined}>{rotulo}</label>}
-      {children}
-      {mas}
-    </div>
-  )
-}
-
-const LUPA = <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" /><path d="M15.5 15.5l5 5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg>
-
-/** La lupa de una casilla que no se escribe (el documento, el saldo, el NIF): abre lo que se busca desde ella. */
-function LupaSola({ etiqueta, hacer, puede = true }: { etiqueta: string; hacer: () => void; puede?: boolean }) {
-  return <button type="button" className="kr-lupa-sola" tabIndex={-1} aria-label={etiqueta} title={etiqueta} disabled={!puede} onClick={hacer}>{LUPA}</button>
-}
-
-/** El calendario detrás de una fecha, como ERP10: lleva a su casilla, que se escribe como en ERP10 (01/07/2026). */
-function Calendario({ para }: { para: string }) {
-  return <button type="button" className="kr-cal" tabIndex={-1} aria-label="Ir a la fecha" title="Escribe la fecha: 01/07/2026, 1/7/26 o 01072026" onClick={() => document.getElementById(para)?.focus()} />
-}
-
-/** El ⊕ de la 17b detrás de su casilla: otra línea, otro pago u «Otros datos». Apagado, dice por qué. */
-function BotonMas17({ etiqueta, hacer, puede = true, abierto, titulo, lleno = false }: { etiqueta: string; hacer: () => void; puede?: boolean; abierto?: boolean; titulo?: string; lleno?: boolean }) {
-  // 17d · El ⊕ de «Tipo de operación» va relleno, como el de ERP10; los demás, en hueco.
-  return (
-    <button type="button" className="kr-mas" aria-label={etiqueta} title={titulo ?? etiqueta} aria-expanded={abierto} disabled={!puede} onClick={hacer} data-pieza="mas" data-lleno={lleno ? 'si' : undefined}>
-      {lleno
-        ? <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="currentColor" /><path d="M12 6.5v11M6.5 12h11" stroke="#fff" strokeWidth="2.4" /></svg>
-        : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M12 7v10M7 12h10" stroke="currentColor" strokeWidth="2.2" /></svg>}
-    </button>
-  )
-}
-
-/** 17d · El icono de «Ficha proveedor», como el de ERP10 (dos personas). */
-const PERSONAS = <svg viewBox="0 0 26 16" width="26" height="16" aria-hidden="true"><circle cx="8" cy="4.5" r="3.6" fill="currentColor" /><circle cx="18" cy="4.5" r="3.6" fill="currentColor" /><path d="M1 16c0-5 3-7 7-7s7 2 7 7zM11 16c0-5 3-7 7-7s7 2 7 7z" fill="currentColor" /></svg>
 /** 17d · La serie de las recibidas (la 2 de Diez y ERP10: «FACTURAS RECIBIDAS»). */
 const SERIE_RECIBIDAS = 2
-/** 17d · El nombre de una serie, en mayúsculas como ERP10 (las de Sumied: NOMBRE_SERIE). */
-const nombreDeSerie = (serie: number | null | undefined): string => (serie ? (NOMBRE_SERIE[serie as Serie] ?? `SERIE ${serie}`).toUpperCase() : '')
-
-/** K13 · La cuenta de un apunte, entre paréntesis; la que falta, «(falta)» en ámbar (Julio, 24/11: nunca «()»). */
-function Cuenta({ codigo }: { codigo: string }) {
-  return codigo ? <i className="kp-visual-cuenta">({codigo})</i> : <i className="kp-visual-cuenta kr-falta" data-prueba="cuenta-falta">(falta)</i>
-}
-
-/** Un asiento visto como en la 17b: el debe a la izquierda («importe (cuenta) nombre») y el haber a la derecha. */
-function AsientoVisto({ lineas, cifra: c }: { lineas: ReturnType<typeof aVisual>; cifra: (n: number) => string }) {
-  const debe = lineas.filter((l) => l.lado === 'debe')
-  const haber = lineas.filter((l) => l.lado === 'haber')
-  if (!debe.length && !haber.length) return null
-  return (
-    <div className="kr-visual-cols">
-      <div aria-label="Debe">{debe.map((l, i) => <div className="kr-al" key={i} data-falta={l.cuenta ? undefined : 'si'} title={`${l.cuenta || 'Falta la cuenta'} · ${l.nombre}`}><b className="kp-num">{c(l.importe)}</b> <Cuenta codigo={l.cuenta} /><span>{l.nombre}</span></div>)}</div>
-      <div aria-label="Haber">{haber.map((l, i) => <div className="kr-ar" key={i} data-falta={l.cuenta ? undefined : 'si'} title={`${l.cuenta || 'Falta la cuenta'} · ${l.nombre}`}><span>{l.nombre}</span><span><Cuenta codigo={l.cuenta} /> <span className="kp-num">{c(l.importe)}</span></span></div>)}</div>
-    </div>
-  )
-}

@@ -7,6 +7,7 @@
 //   · la «Visualización del asiento» (pieza 7): el de la factura y, debajo, el de cada pago, con su número;
 //   · la cuadrícula del IVA de ERP10: dos filas de dos tipos (base, %, cuota).
 
+import { NOMBRE_SERIE, type Serie } from '@/modules/conta/lib/libro'
 import type { LineaVisible } from '../piezas/Ventana'
 import { estadoDePagos, cuantosPagos } from './pagos'
 
@@ -166,3 +167,6 @@ export function cambioDeLinea(posicion: number, c: { concepto?: string | null; m
   if (c.plataforma !== undefined) r.plataforma = c.plataforma
   return r
 }
+
+/** 17d · El nombre de una serie, en mayúsculas como ERP10 (las de Sumied: NOMBRE_SERIE). */
+export const nombreDeSerie = (serie: number | null | undefined): string => (serie ? (NOMBRE_SERIE[serie as Serie] ?? `SERIE ${serie}`).toUpperCase() : '')

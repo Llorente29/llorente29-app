@@ -104,18 +104,20 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await expect(ficha(page).locator('#kf-nombre')).toHaveValue(CLIENTE(t))
     await page.keyboard.press('Enter') // al número
     await expect(ficha(page).locator('#kf-numero')).toBeFocused()
+    // E3 · Como ERP10 (maqueta 18e3), la fecha va arriba, en la primera fila: del número, Intro pasa a la base.
+    await ficha(page).locator('#kf-fecha').fill('01/10/2026')
+    await ficha(page).locator('#kf-numero').focus()
     await escribirEIntro(page, `K05A-${t}-1`)
-    await escribirEIntro(page, '01/10/2026') // la fecha
+    await expect(ficha(page).getByRole('textbox', { name: 'Base 1' })).toBeFocused()
     await escribirEIntro(page, '100') // la base del 21 %
     await expect(ficha(page).locator('[data-prueba="total"]')).toHaveText('121,00')
     // El resto, con Intro: el tipo, la otra base (vacía), su tipo, la retención, la cuenta de venta (la que se propone) y el cobro (el de su ficha).
     await expect(ficha(page).locator('#kf-venta-0')).toHaveValue('70000000', { timeout: 15_000 })
     await expect(ficha(page).locator('#kf-cobro')).toHaveValue('57200001')
-    // El origen, junto al título; y el nombre de la cuenta, entero (no se desborda de su casilla).
+    // El origen y el nombre de la cuenta: como ERP10 (18e3), no se ven en «Cobro factura»; van en el `title` de su casilla.
     await expect(ficha(page).locator('[data-prueba="origen-cobro"]')).toHaveText('de su ficha')
-    const nombreCobro = ficha(page).getByRole('textbox', { name: 'Nombre de la cuenta del cobro' })
-    await expect(nombreCobro).toHaveValue('Bancos · Cuenta principal')
-    expect(await nombreCobro.evaluate((el) => el.scrollWidth <= el.clientWidth), 'el nombre de la cuenta del cobro cabe entero').toBe(true)
+    await expect(ficha(page).getByRole('textbox', { name: 'Nombre de la cuenta del cobro' })).toHaveValue('Bancos · Cuenta principal')
+    await expect(ficha(page).locator('[data-prueba="cobro-cuenta"]')).toHaveAttribute('title', 'Bancos · Cuenta principal · de su ficha')
     // A 1456 y a 1366 no se corta nada (Julio, 19/11).
     expect(await loQueSeCorta(page, '[data-prueba="ficha-emitida-nucleo"]'), `lo que se corta a ${ancho} (a mano)`).toEqual([])
     await expect(ficha(page).locator('[data-prueba="cuadra"]')).toHaveText('Cuadra · 121,00')

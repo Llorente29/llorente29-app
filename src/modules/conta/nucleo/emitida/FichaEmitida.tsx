@@ -19,10 +19,11 @@
 // Hacer la factura (numerarla, emitirla) es de Facturación: la borrador y la
 // rectificativa de Facturación se abren con su ficha de hoy (`hoy`).
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as KE, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { rutaAsiento, rutaEmitidaAsiento, rutaFacturasVenta, rutaNuevaFacturaVenta, rutaConta, CONTA } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { useVentanas } from '@/modules/conta/nucleo/ventanas/api'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
@@ -31,15 +32,23 @@ import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useCambiosSinGuardar, useNombreDePestana, usePestana, useSeVe, useAvisoSalir } from '@/modules/conta/diseno/plantillas'
-import { ACEPTA_PAPEL, importeEs, rehacerCuota, rehacerRetencion, otroTipo, type LineaIva } from '@/modules/conta/documentos/fichaRecibida'
+import { ACEPTA_PAPEL, importeEs, rehacerCuota, rehacerRetencion, type LineaIva } from '@/modules/conta/documentos/fichaRecibida'
 import { guardarExpedidaPdf } from '@/modules/conta/services/documentosService'
 import { cambiarCuenta, leerAsiento, localesDeLaCuenta, validar } from '@/modules/conta/services/diarioService'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
-import { AsientoQueSale, AyudaTeclas, Casilla, CasillaFecha, Comprobaciones, Duda, EstadoFicha, NombreDeCuenta } from '../ficha/piezas'
+import { CasillaFecha, Duda, EstadoFicha, NombreDeCuenta } from '../ficha/piezas'
 import { Buscador } from '../ficha/Buscador'
 import { MayorEnElPanel } from '../ficha/MayorEnElPanel'
 import { PanelDocumento } from '../ficha/PanelDocumento'
-import { cifra, TECLAS_DE_LA_EMITIDA } from '../ficha/textos'
+import { Barra, Casilla as KCasilla, OtrosDatos, Ventana } from '../piezas/Ventana'
+import { CasillaLupa } from '../piezas/Lupa'
+import { aVisual, nombreDeSerie } from '../recibida/fichaErp10'
+import { filasDeIva } from '../recibida/k13'
+import { AsientoVisto, BotonMas17, Caja, Calendario, LupaSola, Personas } from '../recibida/piezas17d'
+import '../recibida/fichaErp10.css'
+import '../recibida/ficha17d.css'
+import { SERIE_EXPEDIDAS, conceptoDeLaExpedida, conceptoDelCobro, documentoQueSeVe, otrosDatosExpedida, serieDelCobro } from './expedida17d'
+import { cifra } from '../ficha/textos'
 import { useUltimo } from '../ficha/useUltimo'
 import { cuentasQueEncajan, queHaceIntro, type CuentaDelPlan } from '../ficha/teclas'
 import { dondeVaElFoco, dudaDelGasto, etiquetaDelAsiento, puedeGuardar, trimestreDe } from '../recibida/estado'
@@ -63,6 +72,9 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const { facturaId = '', entryId: entryParam = '' } = useParams()
   const { state } = useLocation()
   const navegar = useNavigate()
+  // E1 · Lo que se abre desde la ficha (otra factura, la nueva, su asiento) va en su ventana, como ERP10.
+  const ventanas = useVentanas()
+  const abrir = (ruta: string) => (ventanas ? ventanas.abrirVentana({ ruta }) : navegar(ruta))
   const pestana = usePestana()
   const seVe = useSeVe()
   const { accountId, userId, userName } = useCuentaConta()
@@ -90,7 +102,8 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const localesL = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}:locales`).datos
   const locales = useMemo(() => localesL ?? [], [localesL])
   const cola = useUltimo(useLeer(de === 'asiento' && accountId && empresa ? () => colaEmitidas(accountId, empresa) : null, `${accountId}:${empresa}:cola-emitidas:${vuelta}`).datos, empresa ?? '')
-  const doc = useLeer(accountId && entryId ? () => documentoDeLaEmitida(accountId, entryId) : null, `${accountId}:${entryId}:doc:${vuelta}`)
+  // E3 · Envuelto: datos null es «leyendo»; { r: null }, que no tiene documento (sin envolver, la que no lo tiene se quedaba «cargando»).
+  const doc = useLeer(accountId && entryId ? () => documentoDeLaEmitida(accountId, entryId).then((r) => ({ r })) : null, `${accountId}:${entryId}:doc-emitida:${vuelta}`)
 
   // ── El borrador ──
   const original = useMemo<BorradorEmitida>(() => (de === 'nueva' || !asiento ? borradorVacio(hoy) : borradorDesdeAsiento(asiento)), [de, asiento, hoy])
@@ -179,6 +192,9 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const aviso: Aviso | null = propio && propio.k === claveAviso ? propio.a : avisoDeAntes ? { tono: 'ok', texto: avisoDeAntes } : null
   const setAviso = (a: Aviso | null) => setPropio({ k: claveAviso, a })
   const [guardando, setGuardando] = useState(false)
+  // E3 · «Otros datos» (el ⊕ del tipo de operación) y el mayor del cliente en el lado del documento (la lupa del saldo).
+  const [otrosAbierto, setOtrosAbierto] = useState(false)
+  const [verMayor, setVerMayor] = useState(false)
 
   /** El cobro, si toca; si no, por qué queda pendiente. Siempre una frase (regla 8). */
   async function elCobro(cuenta430: string, numero: string, fechaFactura: string): Promise<string> {
@@ -301,7 +317,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   if (de === 'factura' && completa === facturaId) {
     return <><p className="kf-aviso" data-tono="ok"><button type="button" className="kf-enlace" onClick={() => setCompleta(null)}>‹ Volver a la ficha nueva</button></p>{deHoy}</>
   }
-  if (fac.error || asientoL.error || empL.error) return <div className="kf-ficha"><p className="kf-aviso" data-tono="mal">No se ha podido abrir la factura: {fac.error ?? asientoL.error ?? empL.error}</p></div>
+  if (fac.error || asientoL.error || empL.error) return <div className="kf-ficha" data-prueba="ficha-emitida-nucleo" data-error="si"><p className="kf-aviso" data-tono="mal" data-prueba="aviso-ficha">No se ha podido abrir la factura: {fac.error ?? asientoL.error ?? empL.error}</p></div>
   const cargando = !emp || (de !== 'nueva' && !asiento)
 
   // ── Lo que se pinta ──
@@ -324,9 +340,8 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const colaTexto = de === 'nueva' ? 'Nueva' : pos >= 0 ? `${pos + 1} de ${ids.length} por revisar` : ''
   const etiqueta = previa ? etiquetaDelAsiento({ debe: previa.debe, haber: previa.haber, cuadra: previa.cuadra, faltan: previa.faltan, lineas: previa.vista.length }) : { texto: 'Se forma al escribir', tono: 'vacio' as const }
   const documento = fichero ? { url: fichero.url, foto: !/pdf/i.test(fichero.file.type), titulo: fichero.file.name }
-    : de === 'nueva' ? null : doc.datos ? { url: doc.datos.url, foto: false, titulo: doc.datos.titulo } : doc.error ? null : entryId ? undefined : null
+    : de === 'nueva' ? null : doc.datos ? (doc.datos.r ? { url: doc.datos.r.url, foto: false, titulo: doc.datos.r.titulo } : null) : doc.error ? null : entryId ? undefined : null
   const puede = puedeGuardar({ guardando, validada: modo === 'hecha_sola' && !siguiente, descartada: false })
-  const concepto = cliente ? `Factura ${b.numero || ''} · ${cliente.nombre}`.replace('Factura  ·', 'Factura ·') : ''
   const nombreCobro = be.cobroCuenta ? emp?.nombres.get(be.cobroCuenta) ?? creadas.find((x) => x.codigo === be.cobroCuenta)?.nombre ?? 'Cuenta' : ''
   const nombreDelCobro = modo === 'hecha_sola' ? cobroApuntado?.nombre ?? '' : nombreCobro
   // X23 · Cualquier cuenta vale para cobrar; si no es un banco ni la caja, qué asiento hará al guardar (sin bloquear).
@@ -336,167 +351,333 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
       { nombre: (c) => emp?.nombres.get(c) ?? creadas.find((x) => x.codigo === c)?.nombre ?? '', cuentaCliente: sub?.codigo ?? null, importe: `${cifra(cobroImporte)} €` })
   const ejercicio = b.fecha.slice(0, 4)
 
+  // ── E3 · Lo que se pinta: la ventana «Introducción de facturas expedidas» (maqueta 18e3), calcada de ERP10 ──
+  const filasIva = soloLeer ? Math.max(2, Math.ceil(b.iva.length / 2)) : filasDeIva(b.iva.length)
+  const tipoLibre = () => String(tiposIva.find((t) => !b.iva.some((l) => l.tipo === String(t))) ?? 21)
+  const fechaCorta = (iso: string | null | undefined) => (iso ? iso.split('-').reverse().join('/') : '')
+  const docVisto = documentoQueSeVe({ asiento: asiento?.numero ?? null, envio: erp10.datos?.envio ?? null, conElExcel: erp10.datos?.conElExcel ?? null })
+  const conceptoVisto = asiento?.concepto ?? conceptoDeLaExpedida(b.numero, cliente?.nombre)
+  const unaVenta = be.ventas.length === 1
+  // El cobro: en la hecha sola, el apuntado (con su serie y su documento); si no, lo que se apuntará al guardar.
+  const queCobro = modo === 'hecha_sola' ? (cobroApuntado ? 'apuntado' : 'pendiente')
+    : queHaceElCobro({ cuenta: be.cobroCuenta ?? '', fecha: be.cobroFecha ?? '', hoy, importe: cobroImporte,
+        bancos: new Map((emp?.cobros ?? []).filter((c) => c.bancoId).map((c) => [c.codigo, c.bancoId!])), cuentaCliente: sub?.codigo ?? null }).que
+  const serieCobro = queCobro === 'apuntado' ? { serie: cobroApuntado?.serie ?? null, nombre: cobroApuntado?.serie ? nombreDeSerie(cobroApuntado.serie) : '' }
+    : serieDelCobro(queCobro)
+  const cuentaCobroVista = modo === 'hecha_sola' ? cobroApuntado?.cuenta ?? '' : be.cobroCuenta ?? ''
+  const fechaCobroVista = modo === 'hecha_sola' ? cobroApuntado?.fecha ?? '' : be.cobroFecha ?? ''
+  const importeCobroVisto = modo === 'hecha_sola' ? cobroApuntado?.importe ?? null : cobroImporte
+  const conceptoCobro = cuentaCobroVista ? conceptoDelCobro(b.numero, cliente?.nombre) : ''
+  // La visualización: el asiento de la factura y, si hay, el de su cobro (al debe la cuenta del cobro, al haber la 430).
+  const visualFactura = aVisual(previa && total !== 0 ? previa.vista : [])
+  const visualCobro = cuentaCobroVista && (importeCobroVisto ?? 0) > 0 && queCobro !== 'pendiente' && sub
+    ? aVisual([{ codigo: cuentaCobroVista, nombre: nombreDelCobro || 'Cuenta del cobro', debe: importeCobroVisto, haber: null },
+        { codigo: sub.codigo, nombre: cliente?.nombre ?? sub.nombre, debe: null, haber: importeCobroVisto }])
+    : []
+  const otros = otrosDatosExpedida({ fecha: b.fecha, fechaAsiento: asiento?.fecha ?? null, nifCliente: cliente?.nif ?? null, operacion: cliente?.operacion ?? null, recargo: !!cliente?.recargo })
+  const comprobacion = (id: string) => comprobaciones.find((c) => c.id === id && c.tono !== 'bien') ?? null
+  const marcaComprobacion = (id: string): { title?: string; datos?: Record<`data-${string}`, string> } => {
+    const c = comprobacion(id)
+    return c ? { title: c.texto, datos: { 'data-comprobacion': id } } : {}
+  }
+  const registrosRetencion = [...new Set([...(emp?.retenciones ?? []).map((r) => r.tipo), ...(b.retencion?.tipo ? [Number(b.retencion.tipo)] : [])])]
+    .map((t) => ({ id: String(t), codigo: String(t), descripcion: `${t} %` }))
+  const comunLocal = { id: '', codigo: ejeLocal ? '000' : '', descripcion: ejeLocal ? 'Común a todos los locales' : 'Sin locales' }
+  const registrosLocal = [comunLocal, ...locales.map((l) => ({ id: l.id, codigo: l.nombre, descripcion: l.nombre }))]
+
   return (
-    <div className="kf-ficha kf-emitida" ref={raiz} onKeyDown={(e) => { marcarTocada(); alPulsar(e) }} onPointerDown={marcarTocada} data-prueba="ficha-emitida-nucleo" data-modo={modo} aria-busy={cargando || undefined}>
-      <header className="kf-cabecera">
-        <h1>Factura emitida</h1>
-        <span className="kf-cola">{colaTexto}</span>
-        {!cargando && <EstadoFicha {...estado} />}
-        {!cargando && <LineaErp10 linea={erp10.linea} companyId={empresa} entryId={entryId || null} fecha={asiento?.fecha ?? null} quien={userName} releer={erp10.releer} />}
-        <div className="kf-cabecera-botones">
-          <button type="button" className="kf-flecha" aria-label="La anterior" disabled={!anterior} onClick={() => anterior && salida.pedirSalir(() => navegar(rutaEmitidaAsiento(anterior)))}>‹</button>
-          <button type="button" className="kf-flecha" aria-label="La siguiente" disabled={!siguiente} onClick={() => siguiente && salida.pedirSalir(() => navegar(rutaEmitidaAsiento(siguiente)))}>›</button>
-          <Mas de={de} entryId={entryId} abrirCompleta={() => setCompleta(facturaId)} />
-          <button type="button" className="kf-guardar" data-guardar-y-siguiente disabled={!puede || cargando} onClick={() => void guardarYSiguiente()}>
-            {guardando ? 'Guardando…' : 'Guardar y siguiente'} <kbd>Intro</kbd>
-          </button>
-        </div>
-      </header>
-      {aviso && <p className="kf-aviso" data-tono={aviso.tono} role="status" data-prueba="aviso-ficha">{aviso.texto}</p>}
+    <div className="kf-ficha kf-emitida kr" ref={raiz} onKeyDown={(e) => { marcarTocada(); alPulsar(e) }} onPointerDown={marcarTocada} data-prueba="ficha-emitida-nucleo" data-modo={modo} aria-busy={cargando || undefined}>
       {salida.aviso}
-      <div className="kf-cuerpo">
-        <div className="kf-izquierda">
-        <div className="kf-formulario">
-          {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : <>
-            <div className="kf-fila" style={{ gridTemplateColumns: '1.1fr 1.1fr 2.9fr 1.7fr' }}>
-              <Casilla rotulo="Cliente" htmlFor="kf-cliente">
-                {soloLeer ? <input id="kf-cliente" readOnly tabIndex={-1} value={sub?.codigo ?? cliente?.nombre ?? ''} data-cuenta={sub?.codigo} />
-                  : <Buscador id="kf-cliente" etiqueta="Cliente" cargando={!emp} valor={textoCliente ?? (b.clienteId ? sub?.codigo || cliente?.nombre || '' : '')} cuenta={sub?.codigo ?? null}
-                      placeholder="Código, nombre o NIF"
-                      ponerTexto={setTextoCliente} lista={(t) => { const q = t.toLowerCase(); return (emp?.clientes ?? []).filter((c) => !q || c.nombre.toLowerCase().includes(q) || (c.nif ?? '').toLowerCase().includes(q) || (c.subcuenta?.codigo ?? '').startsWith(q)) }}
-                      texto={(c) => `${c.subcuenta ? `${c.subcuenta.codigo} · ` : ''}${c.nombre}${c.nif ? ` · ${c.nif}` : ''}`} elegir={(c) => elegirCliente(c.id)} />}
-              </Casilla>
-              <Casilla rotulo="N.I.F." origen={cliente ? 'de su ficha' : null} htmlFor="kf-nif"><input id="kf-nif" readOnly tabIndex={-1} value={cliente?.nif ?? ''} /></Casilla>
-              <Casilla rotulo="Nombre" origen={cliente ? 'de su ficha' : null} htmlFor="kf-nombre"><input id="kf-nombre" readOnly tabIndex={-1} value={cliente?.nombre ?? ''} title={cliente?.nombre} /></Casilla>
-              <Casilla rotulo="Tipo de operación" origen={operacion ? 'de su ficha' : null} htmlFor="kf-operacion"><input id="kf-operacion" readOnly tabIndex={-1} value={operacion ?? ''} /></Casilla>
-            </div>
-            <div className="kf-fila" style={{ gridTemplateColumns: '1.7fr 1.1fr 1.1fr 1.1fr' }}>
-              <Casilla rotulo="N.º de factura" htmlFor="kf-numero"><input id="kf-numero" data-casilla={soloLeer ? undefined : ''} readOnly={soloLeer} value={b.numero} onChange={(e) => ed.poner('numero', e.target.value)} /></Casilla>
-              <Casilla rotulo="Fecha factura" htmlFor="kf-fecha">{soloLeer ? <input id="kf-fecha" readOnly tabIndex={-1} value={b.fecha.split('-').reverse().join('/')} /> : <CasillaFecha id="kf-fecha" etiqueta="Fecha factura" iso={b.fecha} hoy={hoy} poner={(x) => ed.poner('fecha', x)} />}</Casilla>
-              <Casilla rotulo="Se declara en" htmlFor="kf-declara"><input id="kf-declara" readOnly tabIndex={-1} value={trimestreDe(b.fecha)} /></Casilla>
-              <Casilla rotulo="Serie / documento" htmlFor="kf-serie"><input id="kf-serie" readOnly tabIndex={-1} value={asiento?.numero ? `1 / ${asiento.numero}` : '1 / —'} /></Casilla>
-            </div>
-            {/* El concepto, en su fila: a lo ancho cabe entero (Julio, 19/11: «a 1456 y a 1366 no se corta nada»). */}
-            <div className="kf-fila" style={{ gridTemplateColumns: '1fr' }}>
-              <Casilla rotulo="Concepto del asiento" origen={concepto ? 'Sumied' : null} htmlFor="kf-concepto"><input id="kf-concepto" readOnly tabIndex={-1} value={asiento?.concepto ?? concepto} title={asiento?.concepto ?? concepto} /></Casilla>
-            </div>
-            <div className="kf-saldo" data-prueba="saldo-cliente">
-              Saldo del cliente a hoy <strong>{mayor ? cifra(mayor.saldo) : '—'}</strong>
-              · con esta factura <strong>{conEstaFactura !== null ? cifra(conEstaFactura) : '—'}</strong>
-              {cliente && <Link className="kf-enlace" to={rutaConta(CONTA.rutas.tercero, { partyId: cliente.id })}>Ficha del cliente</Link>}
-            </div>
-            <Comprobaciones lista={comprobaciones} nota={modo === 'a_mano' ? 'Al escribir se comprueba que no esté repetida, el periodo y el NIF' : null} />
+      <div className="kf-cuerpo kr-cuerpo">
+        <div className="kf-izquierda kr-izquierda">
+          <Ventana id="ke" titulo={de === 'nueva' ? 'Introducción de facturas expedidas · nueva' : 'Introducción de facturas expedidas'} pestanas={['Datos factura']}
+            alCerrar={() => (pestana?.cerrar ? pestana.cerrar() : salida.pedirSalir(() => navegar(rutaFacturasVenta())))}>
+            <div className="kr-dos">
+            <div className="kr-ficha-col">
+            <Barra
+              guardar={{ hacer: () => void guardarYSiguiente(), puede: puede && !cargando, titulo: modo === 'hecha_sola' ? 'La siguiente (Intro)' : 'Guardar, validar y la siguiente (Intro)', datos: { 'data-guardar-y-siguiente': '' } }}
+              cancelar={{ hacer: () => ed.descartar(), puede: ed.hay, titulo: 'Cancelar lo escrito (Esc)' }}
+              nuevo={{ hacer: () => salida.pedirSalir(() => abrir(rutaNuevaFacturaVenta())), puede: de !== 'nueva', titulo: 'Factura nueva, a mano' }}
+              anterior={{ hacer: () => { if (anterior) salida.pedirSalir(() => abrir(rutaEmitidaAsiento(anterior))) }, puede: !!anterior, titulo: 'La anterior' }}
+              siguiente={{ hacer: () => { if (siguiente) salida.pedirSalir(() => abrir(rutaEmitidaAsiento(siguiente))) }, puede: !!siguiente, titulo: 'La siguiente' }}
+              documento={{ hacer: () => { if (documento) window.open(documento.url, '_blank', 'noopener') }, puede: !!documento, hay: !!documento, titulo: documento ? 'Abrir el documento' : 'Sin documento' }}
+              extra={<>
+                {cliente
+                  ? <Link className="kp-barra-texto kr-barra-prov" to={rutaConta(CONTA.rutas.tercero, { partyId: cliente.id })} data-prueba="ficha-cliente">Ficha cliente <Personas /></Link>
+                  : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el cliente">Ficha cliente <Personas /></span>}
+                <Mas de={de} entryId={entryId} abrirCompleta={() => setCompleta(facturaId)} />
+              </>}
+              aviso={<>
+                {!cargando && <span className="kr-oculto"><EstadoFicha {...estado} /></span>}
+                {!cargando && <span className="kr-oculto"><LineaErp10 linea={erp10.linea} companyId={empresa} entryId={entryId || null} fecha={asiento?.fecha ?? null} quien={userName} releer={erp10.releer} /></span>}
+                {aviso && <span className="kp-aviso" data-tono={aviso.tono === 'ok' ? 'bien' : 'ambar'} role="status" data-prueba="aviso-ficha" title={aviso.texto}>{aviso.texto}</span>}
+                {colaTexto && <span className="kf-cola">{colaTexto}</span>}
+              </>}
+            />
+            <div className="kr-pantalla">
+              {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : (
+              <div className="kr-lienzo" data-analitica={ejeLocal ? 'si' : 'no'} data-ejes={ejeLocal ? 'local' : ''} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2) } as CSSProperties}>
+              <fieldset className="kf-solo-lectura kr-campos" disabled={soloLeer} data-solo-lectura={soloLeer ? 'si' : undefined}>
+                {/* ── Datos factura: tres filas, como ERP10 ── */}
+                <h2 className="kr-hd" data-k="datos" data-pieza="bloque"><span>Datos factura</span></h2>
+                <Caja sitio="f1-1" rotulo="Tipo de introducción" para="ke-tipo" rotuloGris gris><input id="ke-tipo" readOnly tabIndex={-1} value="Factura expedida" /></Caja>
+                <Caja sitio="f1-2" rotulo="Periodo contable" para="ke-ejercicio" gris>
+                  <input id="ke-ejercicio" readOnly tabIndex={-1} value={ejercicio} />
+                  <LupaSola etiqueta="Los periodos" puede={false} hacer={() => undefined} />
+                </Caja>
+                <Caja sitio="f1-3" gris><input id="kf-declara" aria-label="Se declara en" readOnly tabIndex={-1} value={`Ejercicio ${ejercicio}`} title={`Se declara en el ${trimestreDe(b.fecha)}`} /></Caja>
+                <Caja sitio="f1-s1" rotulo="Serie" para="ke-serie" gris>
+                  <input id="ke-serie" readOnly tabIndex={-1} value={String(SERIE_EXPEDIDAS)} />
+                  <LupaSola etiqueta="Las series" puede={false} hacer={() => undefined} />
+                </Caja>
+                <Caja sitio="f1-s2" gris><input aria-label="Nombre de la serie" readOnly tabIndex={-1} value="FACTURAS EXPEDIDAS" /></Caja>
+                <Caja sitio="f1-4" rotulo="Documento" para="kf-serie" gris>
+                  <input id="kf-serie" readOnly tabIndex={-1} data-prueba="documento" value={docVisto.valor} title={docVisto.titulo} />
+                  <LupaSola etiqueta="Las facturas del cliente" puede={!!cliente} hacer={() => abrir(rutaFacturasVenta())} />
+                </Caja>
+                <Caja sitio="f1-5" rotulo="Fecha introducción" para="ke-contable" gris>
+                  <input id="ke-contable" readOnly tabIndex={-1} value={fechaCorta(asiento?.fecha ?? b.fecha)} />
+                  <Calendario para="ke-contable" />
+                </Caja>
+                <Caja sitio="f1-6" rotulo="Fecha factura" para="kf-fecha" ambar={!!comprobacion('periodo')} {...marcaComprobacion('periodo')}>
+                  {soloLeer ? <input id="kf-fecha" readOnly tabIndex={-1} value={fechaCorta(b.fecha)} />
+                    : <CasillaFecha id="kf-fecha" ayuda="" etiqueta="Fecha factura" iso={b.fecha} hoy={hoy} poner={(x) => ed.poner('fecha', x)} />}
+                  <Calendario para="kf-fecha" />
+                </Caja>
 
-            <div className="kf-importes">
-              <div className="kf-bloque">
-                <table className="kf-iva">
-                  <colgroup><col className="kf-col-base" /><col className="kf-col-tipo" /><col /><col className="kf-iva-quitar" /></colgroup>
-                  <thead><tr>
-                    <th><span className="kf-iva-cabeza"><span className="kf-titulo">IVA {!soloLeer && <button type="button" className="kf-enlace-plano" onClick={() => ed.poner('iva', [...b.iva, otroTipo(b.iva, tiposIva.length ? tiposIva : undefined)])}>+ Otro tipo</button>}</span><span>Base</span></span></th>
-                    <th>%</th><th>Cuota</th><th />
-                  </tr></thead>
-                  <tbody>
-                    {b.iva.map((l, i) => (
-                      <tr key={i}>
-                        <td><input className="kf-cifra" data-casilla={soloLeer ? undefined : ''} readOnly={soloLeer} aria-label={`Base ${i + 1}`} value={l.base} onChange={(e) => ponerIva(i, { base: e.target.value })} onBlur={() => { const n = num(l.base); if (n !== null && !soloLeer) ponerIva(i, { base: importeEs(n) }) }} /></td>
-                        <td><select data-casilla={soloLeer ? undefined : ''} disabled={soloLeer} aria-label={`Tipo de IVA ${i + 1}`} className="kf-cifra" value={l.tipo} onChange={(e) => ponerIva(i, { tipo: e.target.value })}>
-                          {[...new Set([...tiposIva.map(String), l.tipo])].filter(Boolean).map((t) => <option key={t} value={t}>{t}</option>)}
-                        </select></td>
-                        <td><input className="kf-cifra" aria-label={`Cuota ${i + 1}`} value={l.cuota} readOnly={soloLeer} tabIndex={-1} onChange={(e) => ponerIva(i, { cuota: e.target.value }, false)} /></td>
-                        <td>{!soloLeer && b.iva.length > 1 && <button type="button" className="kf-quitar" aria-label={`Quitar el tipo ${l.tipo} %`} tabIndex={-1} onClick={() => ed.poner('iva', b.iva.filter((_, j) => j !== i))}>×</button>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="kf-total">
-                <div className="kf-total-arriba"><span>Total factura</span><span className="kf-total-cifra" data-prueba="total">{cifra(total)}</span></div>
-                <label className="kf-total-retencion">Retención
-                  <select data-casilla={soloLeer ? undefined : ''} disabled={soloLeer} value={b.retencion?.tipo ?? ''} onChange={(e) => ed.poner('retencion', e.target.value ? rehacerRetencion({ tipo: e.target.value, importe: '' }, previa?.base ?? 0) : null)}>
-                    <option value="">Sin retención</option>
-                    {[...new Set([...(emp?.retenciones ?? []).map((r) => r.tipo), ...(b.retencion?.tipo ? [Number(b.retencion.tipo)] : [])])].map((t) => <option key={t} value={String(t)}>{t} % · {b.retencion?.tipo === String(t) ? b.retencion.importe : cifra(Math.round((previa?.base ?? 0) * t) / 100)}</option>)}
-                  </select>
-                </label>
-              </div>
-            </div>
+                <Caja sitio="f2-1" rotulo="Cliente" para="kf-cliente">
+                  {soloLeer ? <input id="kf-cliente" readOnly tabIndex={-1} value={sub?.codigo ?? cliente?.nombre ?? ''} data-cuenta={sub?.codigo} />
+                    : <Buscador id="kf-cliente" lupa etiqueta="Cliente" cargando={!emp} valor={textoCliente ?? (b.clienteId ? sub?.codigo || cliente?.nombre || '' : '')} cuenta={sub?.codigo ?? null}
+                        placeholder="Código o NIF"
+                        ponerTexto={setTextoCliente} lista={(t) => { const q = t.toLowerCase(); return (emp?.clientes ?? []).filter((c) => !q || c.nombre.toLowerCase().includes(q) || (c.nif ?? '').toLowerCase().includes(q) || (c.subcuenta?.codigo ?? '').startsWith(q)) }}
+                        texto={(c) => `${c.subcuenta ? `${c.subcuenta.codigo} · ` : ''}${c.nombre}${c.nif ? ` · ${c.nif}` : ''}`} elegir={(c) => elegirCliente(c.id)} />}
+                </Caja>
+                <Caja sitio="f2-2" rotulo="Saldo a la fecha" para="ke-saldo" gris num lupa="grande">
+                  <input id="ke-saldo" readOnly tabIndex={-1} data-prueba="saldo-cliente" value={mayor ? cifra(mayor.saldo) : ''}
+                    title={conEstaFactura !== null ? `Con esta factura: ${cifra(conEstaFactura)}` : undefined} />
+                  <LupaSola etiqueta="El mayor del cliente" puede={!!sub} hacer={() => setVerMayor((x) => !x)} />
+                </Caja>
+                <Caja sitio="f2-3" rotulo="N.I.F." para="kf-nif" ambar={!!comprobacion('nif')} {...marcaComprobacion('nif')}>
+                  <input id="kf-nif" readOnly tabIndex={-1} value={cliente?.nif ?? ''} />
+                  <LupaSola etiqueta="Buscar el cliente por su NIF" puede={!soloLeer} hacer={() => { setTextoCliente(cliente?.nif ?? ''); document.getElementById('kf-cliente')?.focus() }} />
+                </Caja>
+                <Caja sitio="f2-4" rotulo="Nombre" para="kf-nombre"><input id="kf-nombre" readOnly tabIndex={-1} value={cliente?.nombre ?? ''} title={cliente?.nombre} /></Caja>
 
-            <div className="kf-dos">
-              <div className="kf-bloque">
-                <h2 className="kf-titulo">A qué cuenta de venta va
-                  {!soloLeer && <span className="kf-titulo-derecha">
-                    <button type="button" className="kf-enlace-plano" onClick={() => ed.poner('ventas', [...be.ventas, { cuenta: '', local: be.ventas[0]?.local ?? '', importe: '' }])}>+ Otra cuenta</button>
-                    <button type="button" className="kf-enlace-plano" onClick={() => ed.poner('ventas', [...be.ventas, { cuenta: be.ventas[0]?.cuenta ?? '', local: '', importe: '' }])}>+ Repartir</button>
-                  </span>}
-                </h2>
-                {be.ventas.map((v, i) => (
-                  <div className="kf-gasto" key={i} data-una={be.ventas.length === 1 ? 'si' : undefined}>
-                    {modo === 'hecha_sola' ? <input readOnly tabIndex={-1} aria-label={`Cuenta de venta ${i + 1}`} value={v.cuenta} data-cuenta={v.cuenta || undefined} />
-                      : <Buscador id={`kf-venta-${i}`} etiqueta={`Cuenta de venta ${i + 1}`} cargando={!emp} valor={textoCuenta[i] ?? v.cuenta} cuenta={v.cuenta || null} duda={!!duda && i === 0}
-                          ponerTexto={(t) => setTextoCuenta((x) => ({ ...x, [i]: t }))} lista={(t) => cuentasQueEncajan(t, cuentasVenta, 8)}
-                          texto={(c) => `${c.codigo} · ${c.nombre}`} elegir={(c) => { ponerVenta(i, { cuenta: c.codigo }); setTextoCuenta((x) => { const y = { ...x }; delete y[i]; return y }) }}
-                          crear={crearCuenta((c) => { ponerVenta(i, { cuenta: c.codigo }); setTextoCuenta((x) => { const y = { ...x }; delete y[i]; return y }) }, 'solo van cuentas de venta (las del 70)')} />}
-                    <NombreDeCuenta etiqueta={`Nombre de la cuenta de venta ${i + 1}`} valor={v.cuenta ? nombreVenta(v.cuenta) : ''} duda={!!duda && i === 0} />
-                    <input className="kf-cifra" data-casilla={be.ventas.length > 1 && !soloLeer ? '' : undefined} aria-label={`Importe de la venta ${i + 1}`}
-                      value={be.ventas.length === 1 ? importeEs(previa?.base ?? 0) : v.importe} readOnly={be.ventas.length === 1 || soloLeer}
-                      tabIndex={be.ventas.length === 1 ? -1 : 0} onChange={(e) => ponerVenta(i, { importe: e.target.value })} />
-                    {!soloLeer && be.ventas.length > 1 ? <button type="button" className="kf-quitar" aria-label={`Quitar la cuenta ${i + 1}`} tabIndex={-1} onClick={() => ed.poner('ventas', be.ventas.filter((_, j) => j !== i))}>×</button> : <span />}
-                  </div>
-                ))}
-                <div className="kf-pareja">
-                  <select aria-label="Local" data-casilla={ejeLocal && !soloLeer ? '' : undefined} disabled={!ejeLocal || soloLeer} value={be.ventas[0]?.local ?? ''} onChange={(e) => ponerVenta(0, { local: e.target.value })}>
-                    <option value="">{ejeLocal ? 'Común a todos los locales' : 'Sin locales'}</option>
-                    {locales.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
-                  </select>
-                  <select aria-label="Marca" disabled title="La marca no se guarda en el asiento de una emitida escrita aquí." value="">
-                    <option value="">Sin repartir por marca</option>
-                  </select>
+                <Caja sitio="f3-1" rotulo="Nº Factura" para="kf-numero" ambar={!!comprobacion('repetida')} {...marcaComprobacion('repetida')}>
+                  <input id="kf-numero" data-casilla={soloLeer ? undefined : ''} readOnly={soloLeer} value={b.numero} onChange={(e) => ed.poner('numero', e.target.value)} />
+                </Caja>
+                <Caja sitio="f3-2" rotulo="Concepto asiento" para="kf-concepto">
+                  <input id="kf-concepto" readOnly tabIndex={-1} value={conceptoVisto} title={conceptoVisto} />
+                </Caja>
+                <Caja sitio="f3-3" rotulo="Tipo de operación" para="kf-operacion" lupa="antes" gris
+                  mas={<BotonMas17 etiqueta="Otros datos" lleno abierto={otrosAbierto} hacer={() => setOtrosAbierto((x) => !x)} />}>
+                  <input id="kf-operacion" readOnly tabIndex={-1} value={operacion ?? ''} title={operacion ? `${operacion} · de su ficha` : undefined} />
+                </Caja>
+                <div className="kr-sep" aria-hidden="true" />
+
+                {/* ── I.V.A. · Retención · Total factura ── */}
+                <h2 className="kr-hd3" data-k="iva" data-pieza="bloque"><span>I.V.A.</span></h2>
+                <h2 className="kr-hd3" data-k="ret"><span>Retención</span></h2>
+                <h2 className="kr-hd3" data-k="total"><span>Total factura</span></h2>
+                {Array.from({ length: filasIva * 2 }, (_, idx) => {
+                  const l = b.iva[idx] ?? null
+                  const fila = Math.floor(idx / 2)
+                  const g = idx % 2
+                  const libre = !l && idx === b.iva.length && !soloLeer
+                  const estilo = { ['--kr-iva-fila' as string]: String(fila) } as CSSProperties
+                  const rot = (t: string) => (fila === 0 ? t : undefined)
+                  const tocar = (c: Partial<LineaIva>) => {
+                    if (l) ponerIva(idx, c)
+                    else if (libre) ed.poner('iva', [...b.iva, rehacerCuota({ base: '', tipo: tipoLibre(), cuota: '', ...c })])
+                  }
+                  return (
+                    <div key={`iva-${idx}`} style={{ display: 'contents' }}>
+                      <Caja sitio={`iva-${g * 3 + 1}`} rotulo={rot('Base')} para={`ke-base-${idx}`} centro num estilo={estilo}>
+                        <input id={`ke-base-${idx}`} data-casilla={l && !soloLeer ? '' : undefined} aria-label={l ? `Base ${idx + 1}` : libre ? 'Otro tipo de IVA: base' : 'Hueco del IVA'} value={l?.base ?? ''} readOnly={soloLeer || (!l && !libre)} tabIndex={l || libre ? undefined : -1}
+                          onChange={(e) => tocar({ base: e.target.value })}
+                          onBlur={() => { if (!l || soloLeer) return; const n = num(l.base); if (n !== null) ponerIva(idx, { base: importeEs(n) }) }} />
+                      </Caja>
+                      <Caja sitio={`iva-${g * 3 + 2}`} rotulo={rot('%')} para={`ke-tipo-${idx}`} centro estilo={estilo}>
+                        <select id={`ke-tipo-${idx}`} data-casilla={l && !soloLeer ? '' : undefined} aria-label={l ? `Tipo de IVA ${idx + 1}` : libre ? 'Otro tipo de IVA: %' : 'Hueco del IVA: %'} value={l?.tipo ?? ''} disabled={soloLeer || (!l && !libre)} tabIndex={l || libre ? undefined : -1}
+                          onChange={(e) => { if (e.target.value) tocar({ tipo: e.target.value }) }}>
+                          {!l && <option value="" />}
+                          {[...new Set([...tiposIva.map(String), ...(l ? [l.tipo] : [])])].filter(Boolean).map((t) => <option key={t} value={t}>{t}</option>)}
+                        </select>
+                      </Caja>
+                      <Caja sitio={`iva-${g * 3 + 3}`} rotulo={rot('Cuota')} para={`ke-cuota-${idx}`} centro num estilo={estilo}>
+                        <input id={`ke-cuota-${idx}`} aria-label={l ? `Cuota ${idx + 1}` : libre ? 'Otro tipo de IVA: cuota' : 'Hueco del IVA: cuota'} value={l?.cuota ?? ''} tabIndex={-1} readOnly={!l || soloLeer} onChange={(e) => l && ponerIva(idx, { cuota: e.target.value }, false)} />
+                        {l && b.iva.length > 1 && !soloLeer && <button type="button" className="kr-quitar" aria-label={`Quitar el tipo ${l.tipo} %`} tabIndex={-1} onClick={() => ed.poner('iva', b.iva.filter((_, j) => j !== idx))}>×</button>}
+                      </Caja>
+                    </div>
+                  )
+                })}
+                <Caja sitio="iva-7" rotulo="Tipo de retención" para="ke-retencion">
+                  <CasillaLupa id="ke-retencion" etiqueta="Retención" registros={registrosRetencion} gris={soloLeer}
+                    valor={b.retencion?.tipo ?? null} vista={(r) => r.descripcion} datos={soloLeer ? undefined : { 'data-casilla': '' }}
+                    titulo={b.retencion ? `Retención del ${b.retencion.tipo} %` : 'Sin retención (F4 abre los tipos)'}
+                    poner={(r) => ed.poner('retencion', r ? rehacerRetencion({ tipo: r.id, importe: '' }, previa?.base ?? 0) : null)} />
+                </Caja>
+                <Caja sitio="iva-8" rotulo="Base" para="ke-ret-base" centro num gris><input id="ke-ret-base" readOnly tabIndex={-1} value={b.retencion ? cifra(previa?.base ?? 0) : ''} /></Caja>
+                <Caja sitio="iva-9" rotulo="%" para="ke-ret-tipo" centro gris><input id="ke-ret-tipo" readOnly tabIndex={-1} value={b.retencion?.tipo ?? ''} /></Caja>
+                <Caja sitio="iva-10" rotulo="Cuota" para="ke-ret-cuota" centro num gris><input id="ke-ret-cuota" readOnly tabIndex={-1} value={b.retencion?.importe ?? ''} /></Caja>
+                <Caja sitio="iva-11" num total ambar={!!comprobacion('suma')} {...marcaComprobacion('suma')}>
+                  <input id="ke-total" readOnly tabIndex={-1} aria-label="Total factura" value={cifra(total)} />
+                  <span className="kr-oculto" data-prueba="total">{cifra(total)}</span>
+                </Caja>
+              </fieldset>
+
+              {/* ── Contrapartida/s: la subcuenta de ingresos y su nombre, el concepto y el importe; con locales, la fila 2 ── */}
+              <h2 className="kr-hd" data-k="contra" data-pieza="bloque">
+                <span>Contrapartida/s</span>
+                <span className="kr-oculto"><span data-prueba="n-lineas">{be.ventas.length} {be.ventas.length === 1 ? 'línea' : 'líneas'}</span></span>
+              </h2>
+              <fieldset className="kf-solo-lectura kr-campos" disabled={modo === 'hecha_sola'} data-solo-lectura={modo === 'hecha_sola' ? 'si' : undefined}>
+              <div className="kr-lineas" role="table" aria-label="Las contrapartidas" data-analitica={ejeLocal ? 'si' : undefined}>
+                {be.ventas.map((v, i) => {
+                  const primera = i === 0
+                  const ultima = i === be.ventas.length - 1
+                  const otraLinea = ultima && modo !== 'hecha_sola'
+                    ? <BotonMas17 etiqueta="Otra línea" titulo="Otra contrapartida: su subcuenta y su importe"
+                        hacer={() => ed.poner('ventas', [...be.ventas, { cuenta: be.ventas[i]?.cuenta ?? '', local: '', importe: '' }])} />
+                    : undefined
+                  return (
+                    <div className="kr-linea" role="row" key={i} data-linea={i}>
+                      <Caja sitio="c1-1" rotulo={primera ? 'Subcuenta ingresos' : undefined} para={`kf-venta-${i}`} ambar={!!duda && primera} title={primera ? duda?.texto : undefined}>
+                        {modo === 'hecha_sola' ? <input id={`kf-venta-${i}`} readOnly tabIndex={-1} aria-label={`Cuenta de venta ${i + 1}`} value={v.cuenta} data-cuenta={v.cuenta || undefined} />
+                          : <Buscador id={`kf-venta-${i}`} lupa etiqueta={`Cuenta de venta ${i + 1}`} cargando={!emp} valor={textoCuenta[i] ?? v.cuenta} cuenta={v.cuenta || null} duda={!!duda && primera}
+                              ponerTexto={(t) => setTextoCuenta((x) => ({ ...x, [i]: t }))} lista={(t) => cuentasQueEncajan(t, cuentasVenta, 8)}
+                              texto={(c) => `${c.codigo} · ${c.nombre}`} elegir={(c) => { ponerVenta(i, { cuenta: c.codigo }); setTextoCuenta((x) => { const y = { ...x }; delete y[i]; return y }) }}
+                              crear={crearCuenta((c) => { ponerVenta(i, { cuenta: c.codigo }); setTextoCuenta((x) => { const y = { ...x }; delete y[i]; return y }) }, 'solo van cuentas de venta (las del 70)')} />}
+                      </Caja>
+                      <Caja sitio="c1-2" gris><NombreDeCuenta etiqueta={`Nombre de la cuenta de venta ${i + 1}`} valor={v.cuenta ? nombreVenta(v.cuenta).toUpperCase() : ''} /></Caja>
+                      <Caja sitio="c1-3" rotulo={primera ? 'Concepto de ingresos' : undefined} para={`ke-concepto-${i}`} gris>
+                        <input id={`ke-concepto-${i}`} aria-label={`Concepto de ingresos ${i + 1}`} readOnly tabIndex={-1} value={conceptoVisto} title={conceptoVisto || undefined} />
+                      </Caja>
+                      <Caja sitio="c1-4" rotulo={primera ? 'Importe' : undefined} para={`ke-importe-${i}`} num mas={ejeLocal ? undefined : otraLinea}>
+                        <input id={`ke-importe-${i}`} className="kf-cifra" data-casilla={!unaVenta && !soloLeer ? '' : undefined} aria-label={`Importe de la venta ${i + 1}`}
+                          value={unaVenta ? importeEs(previa?.base ?? 0) : v.importe} readOnly={unaVenta || soloLeer}
+                          tabIndex={unaVenta ? -1 : 0} onChange={(e) => ponerVenta(i, { importe: e.target.value })} />
+                        {!unaVenta && !soloLeer && <button type="button" className="kr-quitar" aria-label={`Quitar la cuenta ${i + 1}`} tabIndex={-1} onClick={() => ed.poner('ventas', be.ventas.filter((_, j) => j !== i))}>×</button>}
+                      </Caja>
+                      {ejeLocal && <>
+                        <Caja sitio="c2-1" rotulo={primera ? ejeLocal.nombre : undefined} para={`ke-local-${i}`}>
+                          <CasillaLupa id={`ke-local-${i}`} etiqueta={`${ejeLocal.nombre}${primera ? '' : ` ${i + 1}`}`} registros={registrosLocal} valor={v.local ?? ''}
+                            gris={soloLeer || !primera} datos={!soloLeer && primera ? { 'data-casilla': '' } : undefined}
+                            titulo={primera ? undefined : 'El local va en la primera línea'} poner={(r) => ponerVenta(i, { local: r ? r.id : '' })} />
+                        </Caja>
+                        <Caja sitio="c2-2" gris><input aria-label={`Nombre del ${ejeLocal.nombre.toLowerCase()}${primera ? '' : ` ${i + 1}`}`} readOnly tabIndex={-1} value={registrosLocal.find((r) => r.id === (v.local ?? ''))?.descripcion ?? ''} title={registrosLocal.find((r) => r.id === (v.local ?? ''))?.descripcion || undefined} /></Caja>
+                        <Caja sitio="c2-7" rotulo={primera ? 'Importe' : undefined} para={`ke-reparto-${i}`} num mas={otraLinea}>
+                          <input id={`ke-reparto-${i}`} aria-label={`Importe del reparto ${i + 1}`} readOnly tabIndex={-1} value={unaVenta ? importeEs(previa?.base ?? 0) : v.importe} />
+                        </Caja>
+                      </>}
+                    </div>
+                  )
+                })}
+              </div>
+              </fieldset>
+
+              {/* ── Cobro factura: el apuntado, o el que se apunta al guardar ── */}
+              <h2 className="kr-hd" data-k="pago" data-pieza="bloque">
+                <span>Cobro factura</span>
+                {modo !== 'hecha_sola' && origenCobro && <span className="kr-oculto" data-prueba="origen-cobro">{origenCobro}</span>}
+              </h2>
+              <div className="kr-pagos" role="table" aria-label="El cobro de la factura">
+                <div className="kr-pago-fila" role="row" data-propuesta={modo === 'hecha_sola' ? undefined : 'si'}>
+                  <Caja sitio="p1-1" rotulo="Periodo" para="ke-cobro-periodo" gris><input id="ke-cobro-periodo" aria-label="Periodo del cobro" readOnly tabIndex={-1} value={cuentaCobroVista ? (fechaCobroVista || b.fecha).slice(0, 4) : ''} /></Caja>
+                  <Caja sitio="p1-s1" rotulo="Serie" gris><input aria-label="Serie del cobro" readOnly tabIndex={-1} value={serieCobro.serie ? String(serieCobro.serie) : ''} /><LupaSola etiqueta="Las series" puede={false} hacer={() => undefined} /></Caja>
+                  <Caja sitio="p1-s2" gris><input aria-label="Nombre de la serie del cobro" readOnly tabIndex={-1} value={serieCobro.nombre} /></Caja>
+                  <Caja sitio="p1-3" rotulo="Docum." para="ke-cobro-doc" gris><input id="ke-cobro-doc" aria-label="Documento del cobro" readOnly tabIndex={-1} value={modo === 'hecha_sola' && cobroApuntado?.numero ? String(cobroApuntado.numero) : ''} title="Lo pone el programa al apuntarlo" /></Caja>
+                  <Caja sitio="p1-4" rotulo="Subcuenta cobro" para="kf-cobro" datos={{ 'data-prueba': 'cobro-cuenta' }} title={[nombreDelCobro, origenCobro].filter(Boolean).join(' · ') || 'Pendiente de cobrar'}>
+                    {modo === 'hecha_sola' ? <input readOnly tabIndex={-1} id="kf-cobro" aria-label="La cuenta del cobro" value={cobroApuntado?.cuenta ?? ''} data-cuenta={cobroApuntado?.cuenta} />
+                      : <Buscador id="kf-cobro" lupa etiqueta="La cuenta del cobro" cargando={!emp} valor={textoCobro ?? be.cobroCuenta ?? ''} cuenta={be.cobroCuenta || null}
+                          ponerTexto={(t) => { setTextoCobro(t); if (!t.trim()) ed.poner('cobroCuenta', '') }} lista={(t) => cuentasQueEncajan(t, cuentasCobro, 8)}
+                          texto={(c) => `${c.codigo} · ${c.nombre}`} elegir={(c) => { ed.poner('cobroCuenta', c.codigo); setTextoCobro(null) }}
+                          crear={crearCuenta((c) => { ed.poner('cobroCuenta', c.codigo); setTextoCobro(null) })} />}
+                  </Caja>
+                  <Caja sitio="p1-5" rotulo="Fecha" para="kf-cobro-fecha">
+                    {modo === 'hecha_sola' ? <input id="kf-cobro-fecha" readOnly tabIndex={-1} aria-label="La fecha del cobro" value={fechaCorta(cobroApuntado?.fecha)} />
+                      : <CasillaFecha id="kf-cobro-fecha" ayuda="" etiqueta="La fecha del cobro" iso={be.cobroCuenta ? be.cobroFecha ?? '' : ''} hoy={hoy} poner={(x) => ed.poner('cobroFecha', x)} />}
+                  </Caja>
+                  <Caja sitio="p1-6" rotulo="Concepto" para="ke-cobro-concepto" gris>
+                    <input id="ke-cobro-concepto" aria-label="Concepto del cobro" readOnly tabIndex={-1} value={conceptoCobro} title={[conceptoCobro, asientoDelCobro].filter(Boolean).join(' · ') || undefined} />
+                    {/* El nombre de la cuenta y el asiento que hará al guardar: ERP10 no los enseña aquí; para el lector de pantalla y el `title`. */}
+                    <span className="kr-oculto"><NombreDeCuenta etiqueta="Nombre de la cuenta del cobro" valor={nombreDelCobro} placeholder="Pendiente de cobrar" /></span>
+
+                  </Caja>
+                  <Caja sitio="p1-7" rotulo="Importe" para="ke-cobro-importe" num gris
+                    mas={<BotonMas17 etiqueta="Otro cobro" puede={false} titulo="Otro cobro: se apunta desde Cobros, una vez guardada la factura" hacer={() => undefined} />}>
+                    <input id="ke-cobro-importe" readOnly tabIndex={-1} aria-label="Importe del cobro" value={importeCobroVisto !== null && cuentaCobroVista ? cifra(importeCobroVisto) : ''} />
+                  </Caja>
                 </div>
               </div>
-              <div className="kf-bloque">
-                {/* «Cómo se cobra» (Julio, 19/11): la cuenta del cobro. Vacía quiere decir pendiente de cobrar. En la hecha sola, el cobro
-                    APUNTADO (o nada); en la a mano y la rellenada, lo que se propone, con su origen a la derecha, como una casilla. */}
-                <h2 className="kf-titulo">Cómo se cobra
-                  {modo !== 'hecha_sola' && origenCobro && <span className="kf-titulo-derecha kf-origen" data-prueba="origen-cobro">{origenCobro}</span>}
-                </h2>
-                <div className="kf-cobro">
-                  {modo === 'hecha_sola' ? <input readOnly tabIndex={-1} id="kf-cobro" aria-label="La cuenta del cobro" value={cobroApuntado?.cuenta ?? ''} data-cuenta={cobroApuntado?.cuenta} />
-                    : <Buscador id="kf-cobro" etiqueta="La cuenta del cobro" cargando={!emp} valor={textoCobro ?? be.cobroCuenta ?? ''} cuenta={be.cobroCuenta || null}
-                        ponerTexto={(t) => { setTextoCobro(t); if (!t.trim()) ed.poner('cobroCuenta', '') }} lista={(t) => cuentasQueEncajan(t, cuentasCobro, 8)}
-                        texto={(c) => `${c.codigo} · ${c.nombre}`} elegir={(c) => { ed.poner('cobroCuenta', c.codigo); setTextoCobro(null) }}
-                        crear={crearCuenta((c) => { ed.poner('cobroCuenta', c.codigo); setTextoCobro(null) })} />}
-                  {/* Sin cuenta, «Pendiente de cobrar» en la casilla ancha (en la de la cuenta no cabía entero). */}
-                  <NombreDeCuenta etiqueta="Nombre de la cuenta del cobro" valor={nombreDelCobro} placeholder="Pendiente de cobrar" />
+
+              {/* ── Observaciones: como ERP10 (la expedida de Sumied aún no las guarda) ── */}
+              <h2 className="kr-hd" data-k="obs" data-pieza="bloque"><span>Observaciones</span></h2>
+              <Caja sitio="obs-1" campo="obs-1" gris>
+                <input id="ke-observaciones" aria-label="Observaciones" readOnly tabIndex={-1} value="" title="Las observaciones de la expedida aún no se guardan en Sumied" />
+              </Caja>
+
+              {otrosAbierto && (
+                <OtrosDatos alCerrar={() => setOtrosAbierto(false)}>
+                  <KCasilla rotulo="Fecha contable" htmlFor="ke-fecha-contable"><input id="ke-fecha-contable" readOnly tabIndex={-1} value={fechaCorta(otros.fechaContable)} /></KCasilla>
+                  <KCasilla rotulo="Fecha fiscal" htmlFor="ke-fecha-fiscal"><input id="ke-fecha-fiscal" readOnly tabIndex={-1} value={fechaCorta(otros.fechaFiscal)} /></KCasilla>
+                  <KCasilla rotulo="Tipo de factura" htmlFor="ke-tipo-factura" className="kp-ancha"><input id="ke-tipo-factura" readOnly tabIndex={-1} value={`${otros.tipoFactura.codigo} · ${otros.tipoFactura.texto}`} /></KCasilla>
+                  <KCasilla rotulo="Clave régimen especial" htmlFor="ke-clave" className="kp-ancha"><input id="ke-clave" readOnly tabIndex={-1} value={`${otros.clave.codigo} · ${otros.clave.texto}`} /></KCasilla>
+                  <KCasilla rotulo="Desglose de I.V.A." htmlFor="ke-desglose" className="kp-ancha"><input id="ke-desglose" readOnly tabIndex={-1} value={`${otros.desglose.codigo} · ${otros.desglose.texto}`} /></KCasilla>
+                  <label className="kr-marca"><input type="checkbox" checked={false} disabled readOnly /> No incluir en declaración de I.V.A.</label>
+                  <label className="kr-marca"><input type="checkbox" checked={false} disabled readOnly /> Modificación de bases y cuotas</label>
+                  <label className="kr-marca"><input type="checkbox" checked={false} disabled readOnly /> Factura emitida por terceros</label>
+                  <h3 className="kp-ancha kr-otros-titulo">Datos modelo 347</h3>
+                  <label className="kr-marca kp-ancha"><input type="checkbox" checked={false} disabled readOnly /> No incluir en modelo 347</label>
+                  <label className="kr-marca kp-ancha"><input type="checkbox" checked={false} disabled readOnly /> Transmisión de inmuebles</label>
+                </OtrosDatos>
+              )}
+
+              {/* ── Abajo: la duda (si la hay) y la visualización del asiento: la factura y su cobro ── */}
+              <div className="kr-abajo">
+                <div className="kr-dudas">
+                  {/* X23 · Si el cobro no va a un banco ni a la caja, qué asiento hará al guardar, sin bloquear: a la vista, encima del asiento. */}
+                  {asientoDelCobro && <p className="kf-pago-asiento kr-nota-cobro" data-prueba="cobro-asiento">{asientoDelCobro}</p>}
+                  {duda && (
+                    <Duda texto={duda.texto}
+                      principal={{ texto: `Dejar ${duda.dejar.cuenta}`, hacer: () => { ponerVenta(0, { cuenta: duda.dejar.cuenta }); setDecidida(`${claveFicha}:${b.clienteId}`) } }}
+                      secundario={{ texto: `Cambiar a ${duda.cambiar.cuenta}`, hacer: () => { ponerVenta(0, { cuenta: duda.cambiar.cuenta }); setDecidida(`${claveFicha}:${b.clienteId}`) } }} />
+                  )}
                 </div>
-                {(modo !== 'hecha_sola' || cobroApuntado) && (
-                  <div className="kf-pareja">
-                    {modo === 'hecha_sola'
-                      ? <input readOnly tabIndex={-1} aria-label="La fecha del cobro" value={cobroApuntado ? cobroApuntado.fecha.split('-').reverse().join('/') : ''} />
-                      : <CasillaFecha id="kf-cobro-fecha" etiqueta="La fecha del cobro" iso={be.cobroFecha ?? ''} hoy={hoy} poner={(x) => ed.poner('cobroFecha', x)} />}
-                    <input className="kf-cifra" readOnly tabIndex={-1} aria-label="Importe del cobro" value={cifra(modo === 'hecha_sola' ? cobroApuntado?.importe ?? 0 : cobroImporte)} />
+                <h2 className="kr-hd" data-pieza="bloque" data-prueba="titulo-visual"><span>Visualización del asiento</span></h2>
+                <div className="kf-asiento kr-visual-marco" aria-label="El asiento que sale">
+                  <div className="kr-visual-cabeza">
+                    <span>Factura{modo === 'hecha_sola' && asiento?.numero ? ` · asiento 1 / ${asiento.numero}` : ''}</span>
+                    <span className="kf-etiqueta kr-oculto" data-tono={modo === 'hecha_sola' ? 'bien' : etiqueta.tono} data-prueba="cuadra">{etiqueta.texto}</span>
+                    <span className="kr-visual-fecha">{fechaCorta(asiento?.fecha ?? b.fecha)}</span>
+                    {entryId
+                      ? <button type="button" className="kr-visual-ed" title="Ver y retocar el asiento" aria-label="Abrir el asiento" onClick={() => abrir(rutaAsiento(entryId))}><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 1h7l3 3v11H3z" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M6 12l5-5 1.5 1.5-5 5H6z" fill="currentColor" /></svg></button>
+                      : <span className="kr-visual-ed" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M3 1h7l3 3v11H3z" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M6 12l5-5 1.5 1.5-5 5H6z" fill="currentColor" /></svg></span>}
                   </div>
-                )}
-                {asientoDelCobro && <p className="kf-pago-asiento" data-prueba="cobro-asiento">{asientoDelCobro}</p>}
+                  <div className="kr-visual-cuerpo">
+                    <AsientoVisto lineas={visualFactura} cifra={cifra} />
+                    {visualCobro.length > 0 && (
+                      <div className="kr-visual-asiento" data-asiento-cobro={modo === 'hecha_sola' ? 'apuntado' : 'por-hacer'}>
+                        <div className="kr-visual-cabeza"><span title={modo === 'hecha_sola' ? undefined : 'Se apunta al guardar la factura'}>Cobro{modo === 'hecha_sola' && cobroApuntado?.numero ? ` · asiento ${cobroApuntado.serie ?? ''} / ${cobroApuntado.numero}` : ''}</span><span className="kr-visual-fecha" style={{ marginLeft: 'auto' }}>{fechaCorta(fechaCobroVista)}</span></div>
+                        <AsientoVisto lineas={visualCobro} cifra={cifra} />
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
+              </div>
+              )}
             </div>
-
-            {duda && (
-              <Duda texto={duda.texto}
-                principal={{ texto: `Dejar ${duda.dejar.cuenta}`, hacer: () => { ponerVenta(0, { cuenta: duda.dejar.cuenta }); setDecidida(`${claveFicha}:${b.clienteId}`) } }}
-                secundario={{ texto: `Cambiar a ${duda.cambiar.cuenta}`, hacer: () => { ponerVenta(0, { cuenta: duda.cambiar.cuenta }); setDecidida(`${claveFicha}:${b.clienteId}`) } }} />
-            )}
-
-            <AsientoQueSale lineas={previa && total !== 0 ? previa.vista : []} etiqueta={etiqueta}
-              editar={entryId ? { texto: 'Editar el asiento', hacer: () => navegar(rutaAsiento(entryId)) } : null} />
-          </>}
+            </div>
+            <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor} alVolverDeOtra={() => setVerMayor(false)}
+              alElegir={modo === 'hecha_sola' && doc.datos?.r ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
+              otra={{ nombre: 'El mayor del cliente', contenido: (
+                <MayorEnElPanel nombre={cliente?.nombre ?? null} subcuenta={sub?.codigo ?? ''} ejercicio={ejercicio} apuntes={mayor?.apuntes ?? (sub ? null : [])} hay={!!cliente}
+                  estaFactura={modo === 'hecha_sola' || !total ? null : { fecha: b.fecha, numero: b.numero, importe: total }} signo={1} queDebe="nos debe" sinElegir="Elige el cliente y sale su mayor." />
+              ) }} />
+            </div>
+          </Ventana>
         </div>
-        <AyudaTeclas teclas={TECLAS_DE_LA_EMITIDA} />
-        </div>
-        <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} otraPrimero={modo !== 'a_mano'} raya={{ usuario: userId }}
-          alElegir={modo === 'hecha_sola' && doc.datos ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
-          otra={{ nombre: 'El mayor del cliente', contenido: (
-            <MayorEnElPanel nombre={cliente?.nombre ?? null} subcuenta={sub?.codigo ?? ''} ejercicio={ejercicio} apuntes={mayor?.apuntes ?? (sub ? null : [])} hay={!!cliente}
-              estaFactura={modo === 'hecha_sola' || !total ? null : { fecha: b.fecha, numero: b.numero, importe: total }} signo={1} queDebe="nos debe" sinElegir="Elige el cliente y sale su mayor." />
-          ) }} />
       </div>
     </div>
   )

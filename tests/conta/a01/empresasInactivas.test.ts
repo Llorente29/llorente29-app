@@ -61,10 +61,9 @@ describe('A01b · qué empresa queda abierta', () => {
 })
 
 describe('A01b · «Eliminar» lo hace A02', () => {
-  it('sin la ruta de «Eliminar empresa» en main, apagado; con ella, lleva a la empresa elegida', () => {
-    const r = (CONTA.rutas as Record<string, string>).eliminarEmpresa
-    if (r) expect(rutaEliminar('ca61')).toMatch(/eliminar-empresa\?empresa=ca61$/)
-    else expect(rutaEliminar('ca61')).toBeNull()
+  it('«Eliminar» lleva a «Eliminar empresa» con la empresa elegida', () => {
+    expect(CONTA.rutas.eliminarEmpresa).toBeTruthy()
+    expect(rutaEliminar('ca61')).toMatch(/eliminar-empresa\?empresa=ca61$/)
   })
 })
 

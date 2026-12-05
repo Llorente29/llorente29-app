@@ -166,7 +166,7 @@ export const PRODUCTOS: Producto[] = [
   {
     id: 'despacho', etiqueta: 'Clientes del despacho', icono: 'despacho', ruta: `${R.impuestos}/clientes`,
     // A01 · Administración › «Importación empresa» es también del despacho (en el marco nuevo, su módulo A).
-    prefijos: [`${R.impuestos}/clientes`, R.importarEmpresa], solo: 'asesoria', pestanas: [],
+    prefijos: [`${R.impuestos}/clientes`, R.importarEmpresa, R.eliminarEmpresa], solo: 'asesoria', pestanas: [],
   },
   {
     // V02 · Inicio › Documentos (tablero 19): la puerta, la única página del apartado (la portada es Inicio a secas).

@@ -85,13 +85,9 @@ export function fraseInactiva(importadaEl: string | null | undefined): string {
   return importadaEl ? `Empresa inactiva · importada de ERP10 el ${diaMes(importadaEl)}` : 'Empresa inactiva'
 }
 
-/**
- * A02 · «Eliminar» lo hace «Eliminar empresa» (conta/a-eliminar-empresa, #997). Mientras no esté en main, no hay
- * ruta: el botón sale apagado. Cuando llegue, se enciende solo y lleva a ella con la empresa elegida.
- */
-export function rutaEliminar(companyId: string): string | null {
-  const r = (CONTA.rutas as Record<string, string>).eliminarEmpresa
-  return r ? `${rutaConta(r)}?empresa=${companyId}` : null
+/** A02 · «Eliminar» lo hace «Eliminar empresa» (#997): lleva a esa ventana con la empresa ya elegida. */
+export function rutaEliminar(companyId: string): string {
+  return `${rutaConta(CONTA.rutas.eliminarEmpresa)}?empresa=${companyId}`
 }
 
 export async function leerEmpresasImportadas(accountId: string): Promise<EmpresaImportada[]> {

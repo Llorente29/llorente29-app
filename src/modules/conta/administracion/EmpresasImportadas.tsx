@@ -2,7 +2,7 @@
 //
 // A01b · Las empresas traídas de ERP10 con «Importación empresa», con su estado (inactiva, activa, importándose, no se
 // importó) y lo que se puede hacer con cada una: «Abrir» (para mirarla; si está inactiva, solo se lee), «Activar» (con
-// confirmación) y «Eliminar» (lo hace «Eliminar empresa», A02: apagado hasta que esté en main). Sale en Clientes del
+// confirmación) y «Eliminar» (abre «Eliminar empresa», A02, con ella elegida). Sale en Clientes del
 // despacho y en Administración › Importación empresa («ya importadas»).
 
 import { useCallback, useEffect, useState } from 'react'
@@ -48,7 +48,6 @@ export function EmpresasImportadas({ accountId, variante, vuelta = 0 }: {
       <thead><tr><th>Código</th><th>Empresa</th><th>N.I.F.</th><th>Importada</th><th>Estado</th><th><span className="cx-oculto">Acciones</span></th></tr></thead>
       <tbody>
         {filas.map((f) => {
-          const eliminar = f.companyId ? rutaEliminar(f.companyId) : null
           return (
             <tr key={f.codigo} data-estado={f.estado}>
               <td>{f.codigo}</td>
@@ -61,9 +60,9 @@ export function EmpresasImportadas({ accountId, variante, vuelta = 0 }: {
                 {f.companyId && f.estado === 'inactiva' && (
                   <button type="button" className="a01-link" onClick={() => setActivando(f)} data-prueba="importada-activar">Activar</button>
                 )}
-                {f.companyId && f.estado !== 'importando' && (eliminar
-                  ? <Link className="a01-link" to={eliminar}>Eliminar</Link>
-                  : <button type="button" className="a01-link" disabled title="Llega con «Eliminar empresa» (A02), aún sin fusionar">Eliminar</button>)}
+                {f.companyId && f.estado !== 'importando' && (
+                  <Link className="a01-link" to={rutaEliminar(f.companyId)} data-prueba="a02-eliminar-link">Eliminar</Link>
+                )}
               </td>
             </tr>
           )

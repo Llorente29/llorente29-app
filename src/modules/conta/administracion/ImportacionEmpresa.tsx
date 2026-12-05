@@ -11,9 +11,11 @@
 // empresas ya importadas con su estado y «Abrir», «Activar» y «Eliminar».
 
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { importarEmpresas } from '@/modules/conta/services/importarEmpresaService'
+import { rutaEliminar } from '@/modules/conta/services/empresasInactivasService'
 import { EmpresasImportadas } from './EmpresasImportadas'
 import { aplicarPaso, ficherosParaImportar, filaEnCola, resumen, textoFila, type FilaImportacion } from './progreso'
 
@@ -80,13 +82,14 @@ export default function ImportacionEmpresa() {
           </div>
           <div className="a01b-lista">
             <table>
-              <thead><tr><th>Fichero</th><th>Empresa</th><th>N.I.F.</th><th>Tipo</th><th className="a01b-col-barra">Progreso</th><th>Estado</th></tr></thead>
+              <thead><tr><th>Fichero</th><th>Empresa</th><th>N.I.F.</th><th>Tipo</th><th className="a01b-col-barra">Progreso</th><th>Estado</th><th><span className="cx-oculto">Acciones</span></th></tr></thead>
               <tbody>
                 {filas.map((f) => (
                   <tr key={f.fichero} data-estado={f.estado}>
                     <td>{f.fichero}</td><td>{f.empresa ?? ''}</td><td>{f.nif ?? ''}</td><td>{f.tipo ?? ''}</td>
                     <td className="a01b-col-barra"><Barra pct={f.pct} etiqueta={`Progreso de ${f.fichero}`} /></td>
                     <td className={f.estado === 'hecho' ? 'a01-ok' : f.estado === 'error' ? 'a01-no' : 'a01-esp'}>{textoFila(f)}</td>
+                    <td>{f.estado === 'hecho' && f.company_id ? <Link className="a01-link" to={rutaEliminar(f.company_id)} data-prueba="a02-eliminar-link">Eliminar</Link> : ''}</td>
                   </tr>
                 ))}
               </tbody>
