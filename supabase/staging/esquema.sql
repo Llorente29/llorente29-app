@@ -4560,6 +4560,7 @@ CREATE TABLE public.company (
     month_close_day smallint,
     payroll_pay_days smallint[],
     sector text,
+    vat_prorrata_pct numeric(5,2),
     CONSTRAINT company_alta_completa CHECK (((setup_completed_at IS NULL) OR ((legal_name IS NOT NULL) AND (tax_id IS NOT NULL) AND (entity_kind IS NOT NULL)))),
     CONSTRAINT company_color_formato CHECK (((color IS NULL) OR (color ~ '^#[0-9A-Fa-f]{6}$'::text))),
     CONSTRAINT company_dehu_email_valido CHECK (((dehu_email IS NULL) OR (dehu_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text))),
@@ -4570,7 +4571,8 @@ CREATE TABLE public.company (
     CONSTRAINT company_postal_code_es CHECK (((fiscal_postal_code IS NULL) OR (fiscal_country <> 'ES'::text) OR (fiscal_postal_code ~ '^[0-9]{5}$'::text))),
     CONSTRAINT company_sector_valido CHECK ((sector = ANY (ARRAY['general'::text, 'hosteleria'::text, 'gestoria'::text]))),
     CONSTRAINT company_setup_step_check CHECK ((setup_step = ANY (ARRAY['nif'::text, 'nombre'::text, 'actividad'::text, 'impuestos'::text, 'cuentas'::text, 'banco'::text, 'hecho'::text]))),
-    CONSTRAINT company_tax_id_type_check CHECK ((tax_id_type = ANY (ARRAY['nif_es'::text, 'vat_eu'::text, 'foreign'::text])))
+    CONSTRAINT company_tax_id_type_check CHECK ((tax_id_type = ANY (ARRAY['nif_es'::text, 'vat_eu'::text, 'foreign'::text]))),
+    CONSTRAINT company_vat_prorrata_pct_check CHECK (((vat_prorrata_pct >= (0)::numeric) AND (vat_prorrata_pct <= (100)::numeric)))
 );
 
 
@@ -4649,6 +4651,13 @@ COMMENT ON COLUMN public.company.payroll_pay_days IS 'S01p · Los días del mes 
 --
 
 COMMENT ON COLUMN public.company.sector IS 'G03. El sector de la empresa: general, hosteleria o gestoria. Decide qué se enciende (src/modules/conta/sectores/sectores.ts). Se propone en el alta según la actividad y se cambia en Ajustes › Tu empresa. is_hospitality se mantiene igual que él (company_sector_al_dia) hasta que se quite.';
+
+
+--
+-- Name: COLUMN company.vat_prorrata_pct; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.company.vat_prorrata_pct IS 'K13r · % de prorrata del IVA de la empresa (de 0 a 100). Vacío = sin prorrata (se deduce el 100 %). Lo aplica cada recibida con «Prorrata I.V.A.» marcada (supplier_invoice.vat_prorrata), salvo que tenga su propio % deducible.';
 
 
 --
@@ -8687,8 +8696,10 @@ begin
     select null::uuid as id, null::uuid as party_id, null::numeric as total, null::text as numero, null::int as codigo_cliente,
            null::text as nombre into v_r;
     v_rcta := null; v_parte := 0;
-    select ci.id, ci.party_id, ci.total, coalesce(nullif(btrim(ci.number_text), ''), concat_ws('/', ci.series_code, ci.number::text)),
-           rc.codigo_cliente, rp.name
+    -- A20r · Con sus nombres: una fila encontrada da a v_r la forma de la consulta, y sin alias no hay «numero» ni «nombre».
+    select ci.id as id, ci.party_id as party_id, ci.total as total,
+           coalesce(nullif(btrim(ci.number_text), ''), concat_ws('/', ci.series_code, ci.number::text)) as numero,
+           rc.codigo_cliente as codigo_cliente, rp.name as nombre
       into v_r
       from public.conta_gc_cobro_factura cf
       join public.customer_invoice ci on ci.id = cf.invoice_id and ci.company_id = cf.company_id
@@ -49132,6 +49143,48 @@ end $$;
 
 
 --
+-- Name: conta_empresa_prorrata(uuid, numeric); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_c public.company;
+  v_pct numeric := round(p_pct, 2);
+begin
+  select * into v_c from public.company where id = p_company for update;
+  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then
+    raise exception 'Esa empresa no es de tu cuenta.' using errcode = '42501';
+  end if;
+  if not public.current_user_is_admin_or_manager_of(v_c.account_id) then
+    raise exception 'La prorrata de la empresa la cambia quien administra la cuenta.' using errcode = '42501';
+  end if;
+  if v_pct is not null and (v_pct < 0 or v_pct > 100) then
+    raise exception 'La prorrata va de 0 a 100 (es %).', replace(rtrim(rtrim(v_pct::text, '0'), '.'), '.', ',') using errcode = '22023';
+  end if;
+  if v_pct = 100 then v_pct := null; end if;   -- el 100 % es no tener prorrata
+  if v_pct is not distinct from v_c.vat_prorrata_pct then
+    return jsonb_build_object('pct', v_pct, 'texto', 'No había nada que guardar: la prorrata ya estaba así.');
+  end if;
+  update public.company set vat_prorrata_pct = v_pct where id = v_c.id;
+  return jsonb_build_object('pct', v_pct, 'texto',
+    case when v_pct is null then format('Sin prorrata en %s: sus recibidas deducen todo su IVA.', coalesce(v_c.legal_name, 'la empresa'))
+         else format('Prorrata del %s %% en %s: las recibidas con «Prorrata I.V.A.» marcada deducen ese %% de su IVA; lo demás va a su cuenta de gasto.',
+                     replace(rtrim(rtrim(v_pct::text, '0'), '.'), '.', ','), coalesce(v_c.legal_name, 'la empresa')) end
+    || ' Las ya contabilizadas no cambian.');
+end $$;
+
+
+--
+-- Name: FUNCTION conta_empresa_prorrata(p_company uuid, p_pct numeric); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) IS 'K13r · Pone (o quita, con vacío o 100) el % de prorrata del IVA de una empresa de tu cuenta. Solo quien administra la cuenta.';
+
+
+--
 -- Name: conta_enlace_pago_cobrado(text, text, text, numeric, text, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -71301,26 +71354,20 @@ COMMENT ON FUNCTION public.conta_recibida_por_defecto(p_invoice uuid) IS 'K11a �
 
 
 --
--- Name: conta_recibida_reparto_linea(uuid, integer, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: conta_recibida_prorrata(uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.conta_recibida_reparto_linea(p_invoice uuid, p_posicion integer, p_tramos jsonb, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.conta_recibida_prorrata(p_invoice uuid, p_si boolean, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare
   v_f public.supplier_invoice;
   v_quien text := coalesce(nullif(trim(p_quien_nombre), ''), public.conta_nombre_actor(), 'una persona');
-  v_t jsonb;
-  v_i int := 0;
-  v_antes jsonb;
-  v_ahora jsonb := '[]'::jsonb;
-  v_uuid uuid;
-  v_imp numeric;
+  v_si boolean := coalesce(p_si, false);
+  v_pct numeric;
   v_quitados int := 0;
 begin
-  if p_posicion is null or p_posicion < 0 then raise exception 'La línea lleva su posición (desde 0).' using errcode = '22023'; end if;
-  if jsonb_typeof(coalesce(p_tramos, '[]'::jsonb)) <> 'array' then raise exception 'Los tramos van en una lista.' using errcode = '22023'; end if;
   select * into v_f from public.supplier_invoice where id = p_invoice for update;
   if v_f.id is null or not public.belongs_to_account(v_f.account_id) then
     raise exception 'Esa factura no es de tu cuenta.' using errcode = '42501';
@@ -71332,61 +71379,31 @@ begin
                 and e.source_id = v_f.id and e.status = 'validado') then
     raise exception 'Ya está contabilizada: para cambiarla, anula su asiento.' using errcode = '22023';
   end if;
-
-  -- Los tramos que vienen, comprobados; con menos de dos no hay reparto.
-  for v_t in select x from jsonb_array_elements(coalesce(p_tramos, '[]'::jsonb)) x loop
-    v_imp := nullif(v_t ->> 'importe', '')::numeric;
-    if v_imp is null or v_imp <= 0 then raise exception 'Cada tramo lleva su importe, mayor que cero.' using errcode = '22023'; end if;
-    v_uuid := nullif(v_t ->> 'local', '')::uuid;
-    if v_uuid is not null and not exists (select 1 from public.locations l where l.id = v_uuid and l.account_id = v_f.account_id) then
-      raise exception 'Ese local no es de esta cuenta.' using errcode = '42501';
-    end if;
-    v_uuid := nullif(v_t ->> 'marca', '')::uuid;
-    if v_uuid is not null and not exists (select 1 from public.brand b where b.id = v_uuid and b.account_id = v_f.account_id) then
-      raise exception 'Esa marca no es de esta cuenta.' using errcode = '42501';
-    end if;
-    v_uuid := nullif(v_t ->> 'plataforma', '')::uuid;
-    if v_uuid is not null and not exists (select 1 from public.sales_channel c where c.id = v_uuid and c.account_id = v_f.account_id) then
-      raise exception 'Esa plataforma no es de esta cuenta.' using errcode = '42501';
-    end if;
-    v_ahora := v_ahora || jsonb_build_object('tramo', v_i, 'local', nullif(v_t ->> 'local', '')::uuid, 'marca', nullif(v_t ->> 'marca', '')::uuid,
-                                             'plataforma', nullif(v_t ->> 'plataforma', '')::uuid, 'importe', round(v_imp, 2));
-    v_i := v_i + 1;
-  end loop;
-  if jsonb_array_length(v_ahora) < 2 then v_ahora := '[]'::jsonb; end if;
-
-  select coalesce(jsonb_agg(jsonb_build_object('tramo', t.tramo, 'local', t.location_id, 'marca', t.brand_id, 'plataforma', t.channel_id, 'importe', t.amount) order by t.tramo), '[]'::jsonb)
-    into v_antes
-    from public.supplier_invoice_expense_tramo t where t.supplier_invoice_id = v_f.id and t.position = p_posicion;
-  if v_antes = v_ahora then
-    return jsonb_build_object('guardado', false, 'texto', 'No había nada que guardar: el reparto estaba como está.', 'asiento_quitado', false);
+  if v_si = coalesce(v_f.vat_prorrata, false) then
+    return jsonb_build_object('guardado', false, 'texto', 'No había nada que guardar: la casilla ya estaba así.', 'asiento_quitado', false);
   end if;
-
-  delete from public.supplier_invoice_expense_tramo where supplier_invoice_id = v_f.id and position = p_posicion;
-  insert into public.supplier_invoice_expense_tramo (account_id, supplier_invoice_id, position, tramo, location_id, brand_id, channel_id, amount)
-  select v_f.account_id, v_f.id, p_posicion, (x ->> 'tramo')::int, (x ->> 'local')::uuid, (x ->> 'marca')::uuid, (x ->> 'plataforma')::uuid, (x ->> 'importe')::numeric
-    from jsonb_array_elements(v_ahora) x;
+  update public.supplier_invoice set vat_prorrata = case when v_si then true else null end, updated_at = now() where id = v_f.id;
   delete from public.journal_entry e
    where e.account_id = v_f.account_id and e.source_type = 'supplier_invoice' and e.source_id = v_f.id and e.status in ('propuesto', 'borrador');
   get diagnostics v_quitados = row_count;
   insert into public.supplier_invoice_change (account_id, supplier_invoice_id, by_name, what, cambios)
   values (v_f.account_id, v_f.id, v_quien, 'guardar',
-          jsonb_build_array(jsonb_build_object('campo', 'reparto', 'posicion', p_posicion, 'antes', v_antes, 'ahora', v_ahora)));
-  return jsonb_build_object(
-    'guardado', true,
-    'texto', case when jsonb_array_length(v_ahora) = 0 then format('Línea %s: sin reparto.', p_posicion + 1)
-                  else format('Línea %s: repartida en %s tramos (%s €).', p_posicion + 1, jsonb_array_length(v_ahora),
-                              replace(to_char((select sum((x ->> 'importe')::numeric) from jsonb_array_elements(v_ahora) x), 'FM999999990.00'), '.', ',')) end
-             || case when v_quitados > 0 then ' Su asiento propuesto se ha quitado para proponerlo otra vez con lo nuevo.' else '' end,
-    'asiento_quitado', v_quitados > 0);
+          jsonb_build_array(jsonb_build_object('campo', 'prorrata', 'antes', coalesce(v_f.vat_prorrata, false), 'ahora', v_si)));
+  select c.vat_prorrata_pct into v_pct from public.company c where c.id = v_f.company_id;
+  return jsonb_build_object('guardado', true, 'asiento_quitado', v_quitados > 0, 'texto',
+    case when not v_si then 'Guardado: sin prorrata en esta factura.'
+         when v_pct is null then 'Guardado: «Prorrata I.V.A.» marcada. Tu empresa no tiene prorrata, así que se deduce todo el IVA.'
+         when v_f.vat_deductible_pct is not null then format('Guardado: «Prorrata I.V.A.» marcada. Manda su propio %% deducible (%s %%), no la prorrata.', replace(rtrim(rtrim(v_f.vat_deductible_pct::text, '0'), '.'), '.', ','))
+         else format('Guardado: «Prorrata I.V.A.» marcada: se deduce el %s %% de su IVA y lo demás va a su cuenta de gasto.', replace(rtrim(rtrim(v_pct::text, '0'), '.'), '.', ',')) end
+    || case when v_quitados > 0 then ' Su asiento propuesto se ha quitado para proponerlo otra vez con lo nuevo.' else '' end);
 end $$;
 
 
 --
--- Name: FUNCTION conta_recibida_reparto_linea(p_invoice uuid, p_posicion integer, p_tramos jsonb, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+-- Name: FUNCTION conta_recibida_prorrata(p_invoice uuid, p_si boolean, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_recibida_reparto_linea(p_invoice uuid, p_posicion integer, p_tramos jsonb, p_quien_nombre text) IS 'K13 · Pone el reparto analítico de una línea de gasto de una recibida sin contabilizar (tramos con local, marca, plataforma e importe; con menos de dos, sin reparto). Deja su rastro en supplier_invoice_change y quita el asiento propuesto.';
+COMMENT ON FUNCTION public.conta_recibida_prorrata(p_invoice uuid, p_si boolean, p_quien_nombre text) IS 'K13r · Marca o desmarca «Prorrata I.V.A.» en una recibida sin contabilizar de tu cuenta; deja su rastro y quita el asiento propuesto.';
 
 
 --
@@ -137005,6 +137022,7 @@ END, ''::text)) STORED,
     exclude_from_347 boolean,
     vat_deductible_pct numeric(5,2),
     accounting_date date,
+    vat_prorrata boolean,
     CONSTRAINT supplier_invoice_arrival_channel_check CHECK ((arrival_channel = ANY (ARRAY['subida'::text, 'correo'::text, 'cocina'::text, 'portal'::text]))),
     CONSTRAINT supplier_invoice_before_start_answer_check CHECK (((before_start_answer IS NULL) OR (before_start_answer = ANY (ARRAY['ya_estaba'::text, 'es_nueva'::text])))),
     CONSTRAINT supplier_invoice_descartada_con_motivo CHECK (((status = 'descartada'::text) = ((discarded_at IS NOT NULL) AND (length(TRIM(BOTH FROM COALESCE(discard_reason, ''::text))) > 0) AND (status_before_discard IS NOT NULL)))),
@@ -137326,6 +137344,13 @@ COMMENT ON COLUMN public.supplier_invoice.vat_deductible_pct IS 'K11a · % de IV
 --
 
 COMMENT ON COLUMN public.supplier_invoice.accounting_date IS 'K11f1 · La fecha contable: el día del asiento, si se eligió en la factura. Nula = la de la factura (o el primer día abierto).';
+
+
+--
+-- Name: COLUMN supplier_invoice.vat_prorrata; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.supplier_invoice.vat_prorrata IS 'K13r · La casilla «Prorrata I.V.A.» (como ERP10): marcada, la factura deduce el % de prorrata de su empresa (company.vat_prorrata_pct). Su propio vat_deductible_pct manda. Vacío = sin marcar.';
 
 
 --
@@ -148674,33 +148699,6 @@ COMMENT ON TABLE public.supplier_invoice_expense_dato IS 'K11a · El concepto, l
 
 
 --
--- Name: supplier_invoice_expense_tramo; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.supplier_invoice_expense_tramo (
-    account_id uuid NOT NULL,
-    supplier_invoice_id uuid NOT NULL,
-    "position" integer NOT NULL,
-    tramo integer NOT NULL,
-    location_id uuid,
-    brand_id uuid,
-    channel_id uuid,
-    amount numeric(14,2) NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT supplier_invoice_expense_tramo_amount_check CHECK ((amount > (0)::numeric)),
-    CONSTRAINT supplier_invoice_expense_tramo_position_check CHECK (("position" >= 0)),
-    CONSTRAINT supplier_invoice_expense_tramo_tramo_check CHECK ((tramo >= 0))
-);
-
-
---
--- Name: TABLE supplier_invoice_expense_tramo; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.supplier_invoice_expense_tramo IS 'K13 · El reparto analítico de una línea de gasto de una recibida: un tramo por local, marca o plataforma con su importe. Los tramos de una línea suman su importe.';
-
-
---
 -- Name: supplier_invoice_line; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -158296,14 +158294,6 @@ ALTER TABLE ONLY public.supplier_invoice_expense_dato
 
 ALTER TABLE ONLY public.supplier_invoice_expense
     ADD CONSTRAINT supplier_invoice_expense_pkey PRIMARY KEY (id);
-
-
---
--- Name: supplier_invoice_expense_tramo supplier_invoice_expense_tramo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_invoice_expense_tramo
-    ADD CONSTRAINT supplier_invoice_expense_tramo_pkey PRIMARY KEY (supplier_invoice_id, "position", tramo);
 
 
 --
@@ -180341,46 +180331,6 @@ ALTER TABLE ONLY public.supplier_invoice_expense
 
 
 --
--- Name: supplier_invoice_expense_tramo supplier_invoice_expense_tramo_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_invoice_expense_tramo
-    ADD CONSTRAINT supplier_invoice_expense_tramo_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
-
-
---
--- Name: supplier_invoice_expense_tramo supplier_invoice_expense_tramo_brand_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_invoice_expense_tramo
-    ADD CONSTRAINT supplier_invoice_expense_tramo_brand_id_fkey FOREIGN KEY (brand_id) REFERENCES public.brand(id) ON DELETE SET NULL;
-
-
---
--- Name: supplier_invoice_expense_tramo supplier_invoice_expense_tramo_channel_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_invoice_expense_tramo
-    ADD CONSTRAINT supplier_invoice_expense_tramo_channel_id_fkey FOREIGN KEY (channel_id) REFERENCES public.sales_channel(id) ON DELETE SET NULL;
-
-
---
--- Name: supplier_invoice_expense_tramo supplier_invoice_expense_tramo_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_invoice_expense_tramo
-    ADD CONSTRAINT supplier_invoice_expense_tramo_location_id_fkey FOREIGN KEY (location_id) REFERENCES public.locations(id) ON DELETE SET NULL;
-
-
---
--- Name: supplier_invoice_expense_tramo supplier_invoice_expense_tramo_supplier_invoice_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.supplier_invoice_expense_tramo
-    ADD CONSTRAINT supplier_invoice_expense_tramo_supplier_invoice_id_fkey FOREIGN KEY (supplier_invoice_id) REFERENCES public.supplier_invoice(id) ON DELETE CASCADE;
-
-
---
 -- Name: supplier_invoice supplier_invoice_import_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -192769,19 +192719,6 @@ CREATE POLICY supplier_invoice_expense_leer ON public.supplier_invoice_expense F
 
 
 --
--- Name: supplier_invoice_expense_tramo; Type: ROW SECURITY; Schema: public; Owner: -
---
-
-ALTER TABLE public.supplier_invoice_expense_tramo ENABLE ROW LEVEL SECURITY;
-
---
--- Name: supplier_invoice_expense_tramo supplier_invoice_expense_tramo_leer; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY supplier_invoice_expense_tramo_leer ON public.supplier_invoice_expense_tramo FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
-
-
---
 -- Name: supplier_invoice_line; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -203851,6 +203788,15 @@ GRANT ALL ON FUNCTION public.conta_empresa_dias_guardar(p_company uuid, p_dia_ci
 
 
 --
+-- Name: FUNCTION conta_empresa_prorrata(p_company uuid, p_pct numeric); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_enlace_pago_cobrado(p_sesion text, p_stripe text, p_pago_ref text, p_importe numeric, p_metodo text, p_fecha date); Type: ACL; Schema: public; Owner: -
 --
 
@@ -207809,12 +207755,12 @@ GRANT ALL ON FUNCTION public.conta_recibida_por_defecto(p_invoice uuid) TO servi
 
 
 --
--- Name: FUNCTION conta_recibida_reparto_linea(p_invoice uuid, p_posicion integer, p_tramos jsonb, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION conta_recibida_prorrata(p_invoice uuid, p_si boolean, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.conta_recibida_reparto_linea(p_invoice uuid, p_posicion integer, p_tramos jsonb, p_quien_nombre text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.conta_recibida_reparto_linea(p_invoice uuid, p_posicion integer, p_tramos jsonb, p_quien_nombre text) TO authenticated;
-GRANT ALL ON FUNCTION public.conta_recibida_reparto_linea(p_invoice uuid, p_posicion integer, p_tramos jsonb, p_quien_nombre text) TO service_role;
+REVOKE ALL ON FUNCTION public.conta_recibida_prorrata(p_invoice uuid, p_si boolean, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_recibida_prorrata(p_invoice uuid, p_si boolean, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_recibida_prorrata(p_invoice uuid, p_si boolean, p_quien_nombre text) TO service_role;
 
 
 --
@@ -222980,14 +222926,6 @@ GRANT SELECT ON TABLE public.supplier_invoice_expense TO authenticated;
 
 GRANT ALL ON TABLE public.supplier_invoice_expense_dato TO service_role;
 GRANT SELECT ON TABLE public.supplier_invoice_expense_dato TO authenticated;
-
-
---
--- Name: TABLE supplier_invoice_expense_tramo; Type: ACL; Schema: public; Owner: -
---
-
-GRANT ALL ON TABLE public.supplier_invoice_expense_tramo TO service_role;
-GRANT SELECT ON TABLE public.supplier_invoice_expense_tramo TO authenticated;
 
 
 --
