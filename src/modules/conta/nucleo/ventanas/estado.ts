@@ -48,3 +48,13 @@ export function alternarMaximizada(v: EstadoVentanas, llave: string): EstadoVent
   if (maximizadas[llave]) delete maximizadas[llave]; else maximizadas[llave] = true
   return { ...v, maximizadas }
 }
+
+/**
+ * A01b · Dónde sale, por defecto, una ventana que pide su tamaño: centrada en la zona de trabajo (si no cabe, del
+ * ancho o alto de la zona, con su margen), sin subir por encima del borde.
+ */
+export function centrada(zona: { width: number; height: number }, t: { w: number; h: number }, margen = 12): Geometria {
+  const w = Math.max(0, Math.min(t.w, zona.width - 2 * margen))
+  const h = Math.max(0, Math.min(t.h, zona.height - 2 * margen))
+  return { x: Math.round((zona.width - w) / 2), y: Math.max(0, Math.round((zona.height - h) / 2)), w, h }
+}

@@ -13,6 +13,11 @@ export interface ValorVentana {
   arrastrar: (e: PE<HTMLElement>) => void
   /** Minimizar, maximizar y cerrar, para ponerlos en la barra de título propia. */
   botones: ReactNode
+  /**
+   * A01b · La pantalla pide su tamaño (como las ventanas pequeñas de ERP10, p. ej. «Importación empresa»): si la ventana
+   * no se ha movido ni maximizado, sale de ese tamaño y centrada en la zona de trabajo. Devuelve cómo quitarlo.
+   */
+  tamano?: (t: { w: number; h: number }) => () => void
 }
 
 export const VentanaContexto = createContext<ValorVentana | null>(null)

@@ -1,0 +1,3 @@
+# A01b · la vuelta atrás de la 0930: quita la tabla y la función (las empresas ya activadas siguen activas).
+cuenta: scripts/conta/produccion/cuentas/a01b-activar-empresa.sql
+supabase/vuelta-atras/20261211T0930_a01b_activar_empresa.down.sql

@@ -360,3 +360,7 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
     app-region: no-drag;
   }
 }
+
+/* A01b · «Inactivas» en el selector de empresa: debajo de las activas, separadas por una raya. */
+.k-menu-inactivas { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--k-gris); }
+.k-menu-inactivas-titulo { font-weight: 600; }

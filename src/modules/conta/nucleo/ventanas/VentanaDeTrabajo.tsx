@@ -10,6 +10,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
 import { VentanaContexto, type Geometria, type ValorVentana } from './contexto'
+import { centrada } from './estado'
 import type { ReactNode } from 'react'
 
 const MIN_ANCHO = 320
@@ -35,6 +36,25 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria,
   const caja = useRef<HTMLDivElement | null>(null)
   const [propios, setPropios] = useState(0)
   const conTituloPropio = useCallback(() => { setPropios((n) => n + 1); return () => setPropios((n) => n - 1) }, [])
+  // A01b · El tamaño que pide la pantalla: sin geometría guardada, la ventana sale de ese tamaño y centrada.
+  const [pedido, setPedido] = useState<{ w: number; h: number } | null>(null)
+  const tamano = useCallback((t: { w: number; h: number }) => {
+    setPedido((p) => (p && p.w === t.w && p.h === t.h ? p : t))
+    return () => setPedido(null)
+  }, [])
+  const [porDefecto, setPorDefecto] = useState<Geometria | null>(null)
+  useLayoutEffect(() => {
+    const el = caja.current
+    if (!el || !pedido || geometria) { setPorDefecto(null); return }
+    const medir = () => {
+      const r = el.parentElement!.getBoundingClientRect()
+      const g = centrada({ width: r.width, height: r.height }, pedido)
+      setPorDefecto((a) => (a && a.x === g.x && a.y === g.y && a.w === g.w && a.h === g.h ? a : g))
+    }
+    medir()
+    addEventListener('resize', medir)
+    return () => removeEventListener('resize', medir)
+  }, [pedido, geometria])
 
   // Arrastrar y cambiar el tamaño: con el puntero capturado; al soltar, se guarda dónde ha quedado.
   const mover = useCallback((e: PE<HTMLElement>, que: 'mover' | 'tamano') => {
@@ -73,7 +93,7 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria,
       )}
     </span>
   )
-  const valor: ValorVentana = { conTituloPropio, arrastrar, botones }
+  const valor: ValorVentana = { conTituloPropio, arrastrar, botones, tamano }
 
   // Si cambia el tamaño de la zona (la ventana del navegador), la geometría guardada no se sale.
   useLayoutEffect(() => {
@@ -84,7 +104,8 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria,
   }, [geometria, alMover])
 
   const estilo: CSSProperties = { zIndex: z }
-  if (geometria && !maximizada) Object.assign(estilo, { left: geometria.x, top: geometria.y, width: geometria.w, height: geometria.h, right: 'auto', bottom: 'auto' })
+  const g = geometria ?? porDefecto
+  if (g && !maximizada) Object.assign(estilo, { left: g.x, top: g.y, width: g.w, height: g.h, right: 'auto', bottom: 'auto' })
   return (
     <VentanaContexto.Provider value={valor}>
       <div ref={caja} className="k-ventana" data-ventana={llave} data-activa={activa ? 'si' : 'no'} data-maximizada={maximizada ? 'si' : undefined}
