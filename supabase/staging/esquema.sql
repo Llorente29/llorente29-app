@@ -268,6 +268,176 @@ COMMENT ON FUNCTION auth.uid() IS 'Deprecated. Use auth.jwt() -> ''sub'' instead
 
 
 --
+-- Name: _acc_clasificar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_clasificar() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare n int;
+begin
+  with f as (
+    select p.proname as recurso,
+           -- Lo que pide: borrar si lo dice el nombre, modificar si cambia algo (volatile), si no, ver.
+           max(case when p.proname ~ '(borrar|eliminar|quitar|anular|delete|remove|purge|retirar)' then 3
+                    when p.provolatile = 'v' then 2 else 1 end) as nivel
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.proname !~ '^_'
+       and p.prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', p.oid, 'execute')
+     group by p.proname),
+  t as (
+    select c.relname as recurso from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v') and not c.relispartition),
+  todo as (
+    select 'rpc'::text as tipo, f.recurso, f.nivel from f
+    union all select 'tabla', t.recurso, 1 from t),
+  casa as (
+    select distinct on (todo.tipo, todo.recurso) todo.tipo, todo.recurso, todo.nivel, r.modulo, r.apartado
+      from todo join public.conta_acceso_regla r on (r.tipo = todo.tipo or r.tipo = 'ambos') and todo.recurso ~ r.patron
+     where todo.recurso ~ '^[a-z_][a-z0-9_]*$'
+     order by todo.tipo, todo.recurso, r.orden)
+  insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel, origen)
+  select tipo, recurso, modulo, apartado, nivel, 'regla' from casa
+  on conflict (tipo, recurso) do update set modulo = excluded.modulo, apartado = excluded.apartado, nivel = excluded.nivel
+   where public.conta_acceso_recurso.origen = 'regla';
+  get diagnostics n = row_count;
+  return n;
+end $_$;
+
+
+--
+-- Name: _acc_empresa_ok(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_empresa_ok(p_company uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select public._acc_todas() or p_company = any (public._acc_empresas())
+$$;
+
+
+--
+-- Name: _acc_empresas(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_empresas() RETURNS uuid[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce((select array_agg(x::uuid) from jsonb_array_elements_text(public._acc_estado()->'empresas') x), '{}'::uuid[])
+$$;
+
+
+--
+-- Name: _acc_empresas_del_despacho(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_empresas_del_despacho(p_account_id uuid) RETURNS TABLE(id uuid, nombre text, nif text, lleva uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select c.id, coalesce(nullif(c.trade_name, ''), nullif(c.legal_name, ''), '—')::text, c.tax_id::text, a.user_id
+    from public.company c
+    left join public.tax_client_assignee a on a.account_id = p_account_id and a.company_id = c.id
+   where c.account_id = p_account_id
+      or exists (select 1 from public.company_tax_presenter t
+                  where t.company_id = c.id and t.mode = 'advisor' and t.consented_at is not null and t.revoked_at is null
+                    and t.advisor_account_id = p_account_id)
+$$;
+
+
+--
+-- Name: _acc_estado(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_estado() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_uid uuid := auth.uid();
+  v_cuenta uuid;
+  v_clave text;
+  v_memo text := current_setting('sumied.acceso', true);
+  v jsonb;
+begin
+  if v_uid is null then return null; end if;
+  v_cuenta := public._cuenta_activa();
+  if v_cuenta is null then return null; end if;
+  v_clave := v_uid::text || ':' || v_cuenta::text || '|';
+  if v_memo like v_clave || '%' then
+    return nullif(substr(v_memo, length(v_clave) + 1), '')::jsonb;
+  end if;
+  select jsonb_build_object('perfil', a.perfil, 'modulos', a.modulos, 'apartados', a.apartados,
+                            'todas', a.todas_empresas, 'empresas', to_jsonb(a.empresas))
+    into v
+    from public.conta_acceso a
+   where a.account_id = v_cuenta and a.user_id = v_uid and a.perfil <> 'administrador';
+  if v is not null and public.current_user_is_admin() then v := null; end if;
+  perform set_config('sumied.acceso', v_clave || coalesce(v::text, ''), true);
+  return v;
+end $$;
+
+
+--
+-- Name: _acc_lee_tabla(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_lee_tabla(p_tabla text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select public._acc_libre() or coalesce((
+    select public._acc_nivel(r.modulo, r.apartado) >= 1
+      from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.recurso = p_tabla), false)
+$$;
+
+
+--
+-- Name: _acc_libre(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_libre() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select public._acc_estado() is null
+$$;
+
+
+--
+-- Name: _acc_nivel(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_nivel(p_modulo text, p_apartado text DEFAULT NULL::text) RETURNS integer
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb := public._acc_estado();
+begin
+  if v is null or p_modulo = 'comun' then return 3; end if;
+  if p_apartado is not null and (v->'apartados') ? (p_modulo || '.' || p_apartado) then
+    return coalesce((v->'apartados'->>(p_modulo || '.' || p_apartado))::int, 0);
+  end if;
+  return coalesce((v->'modulos'->>p_modulo)::int, 0);
+end $$;
+
+
+--
+-- Name: _acc_todas(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_todas() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce((public._acc_estado()->>'todas')::boolean, true)
+$$;
+
+
+--
 -- Name: _account_of_employee(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -40272,6 +40442,247 @@ end $$;
 
 
 --
+-- Name: conta_acceso_apuntar(uuid, uuid, uuid, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_acceso_apuntar(p_account_id uuid, p_actor uuid, p_sujeto uuid, p_operacion text, p_detalle jsonb) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  insert into public.conta_acceso_evento (account_id, actor_user_id, sujeto_user_id, operacion, detalle)
+  values (p_account_id, p_actor, p_sujeto, p_operacion, coalesce(p_detalle, '{}'::jsonb))
+$$;
+
+
+--
+-- Name: conta_acceso_de(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_acceso_de(p_account_id uuid, p_user_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb; v_rol text;
+begin
+  if not public.current_user_es_admin_de(p_account_id) then
+    raise exception 'Solo un administrador del despacho ve los permisos.' using errcode = '42501';
+  end if;
+  select role into v_rol from public.user_profiles where account_id = p_account_id and user_id = p_user_id;
+  if v_rol is null then raise exception 'Esa persona no es de este despacho.' using errcode = 'P0002'; end if;
+  select jsonb_build_object('perfil', a.perfil, 'modulos', a.modulos, 'apartados', a.apartados, 'todas', a.todas_empresas,
+                            'empresas', to_jsonb(a.empresas), 'cambiado_at', a.cambiado_at)
+    into v from public.conta_acceso a where a.account_id = p_account_id and a.user_id = p_user_id;
+  if v is null then
+    -- Sin fila: lo de hoy. Administrador, o el perfil que más se parece (Contable) sin guardar.
+    v := jsonb_build_object('perfil', case when v_rol = 'admin' then 'administrador' else 'contable' end, 'todas', true,
+                            'empresas', '[]'::jsonb, 'sin_guardar', true)
+         || public.conta_acceso_perfil(case when v_rol = 'admin' then 'administrador' else 'contable' end);
+  end if;
+  return v || jsonb_build_object('rol', v_rol);
+end $$;
+
+
+--
+-- Name: conta_acceso_empresas(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_acceso_empresas(p_account_id uuid) RETURNS TABLE(id uuid, nombre text, nif text, lleva uuid)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not public.current_user_es_admin_de(p_account_id) then
+    raise exception 'Solo un administrador del despacho ve los permisos.' using errcode = '42501';
+  end if;
+  return query select e.id, e.nombre, e.nif, e.lleva from public._acc_empresas_del_despacho(p_account_id) e order by e.nombre;
+end $$;
+
+
+--
+-- Name: conta_acceso_guardar(uuid, uuid, text, jsonb, jsonb, boolean, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_acceso_guardar(p_account_id uuid, p_user_id uuid, p_perfil text, p_modulos jsonb, p_apartados jsonb, p_todas boolean, p_empresas uuid[]) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_mod text;
+  v_n jsonb;
+  v_antes jsonb;
+  v_rol text;
+  v_admin boolean := p_perfil = 'administrador';
+  v_modulos jsonb := '{}'::jsonb;
+  v_apartados jsonb := '{}'::jsonb;
+  v_empresas uuid[];
+begin
+  if not public.current_user_es_admin_de(p_account_id) then
+    raise exception 'Solo un administrador del despacho cambia los permisos.' using errcode = '42501';
+  end if;
+  if p_user_id = auth.uid() then
+    raise exception 'Tus propios permisos los cambia otro administrador.' using errcode = '42501';
+  end if;
+  select role into v_rol from public.user_profiles where account_id = p_account_id and user_id = p_user_id;
+  if v_rol is null then raise exception 'Esa persona no es de este despacho.' using errcode = 'P0002'; end if;
+  if p_perfil not in ('administrador', 'contable', 'laboral', 'consulta', 'facturacion', 'personalizado') then
+    raise exception 'Ese perfil no existe.' using errcode = '22023';
+  end if;
+  -- Solo los módulos y niveles que existen.
+  for v_mod, v_n in select * from jsonb_each(coalesce(p_modulos, '{}'::jsonb)) loop
+    if v_mod not in ('administracion', 'despacho', 'contabilidad', 'facturacion', 'impuestos', 'personal')
+       or jsonb_typeof(v_n) <> 'number' or (v_n::text)::int not between 0 and 3 then
+      raise exception 'Módulo o nivel no válido: %', v_mod using errcode = '22023';
+    end if;
+    v_modulos := v_modulos || jsonb_build_object(v_mod, (v_n::text)::int);
+  end loop;
+  for v_mod, v_n in select * from jsonb_each(coalesce(p_apartados, '{}'::jsonb)) loop
+    if v_mod !~ '^(administracion|despacho|contabilidad|facturacion|impuestos|personal)\.[a-z]{3,20}$'
+       or jsonb_typeof(v_n) <> 'number' or (v_n::text)::int not between 0 and 3 then
+      raise exception 'Apartado o nivel no válido: %', v_mod using errcode = '22023';
+    end if;
+    v_apartados := v_apartados || jsonb_build_object(v_mod, (v_n::text)::int);
+  end loop;
+  -- Solo empresas de este despacho: las suyas y las de sus clientes que le han dado los impuestos (conta_acceso_empresas).
+  select coalesce(array_agg(e.id order by e.id), '{}') into v_empresas
+    from public._acc_empresas_del_despacho(p_account_id) e where e.id = any (coalesce(p_empresas, '{}'));
+  if not coalesce(p_todas, true) and cardinality(v_empresas) = 0 then
+    raise exception 'Con «Solo estas», marca al menos una empresa.' using errcode = '22023';
+  end if;
+  -- Siempre queda un administrador activo.
+  if v_rol = 'admin' and not v_admin and not exists (
+       select 1 from public.user_profiles up
+        where up.account_id = p_account_id and up.role = 'admin' and up.active and up.user_id <> p_user_id) then
+    raise exception 'Es el único administrador del despacho: antes, haz administrador a otra persona.' using errcode = '42501';
+  end if;
+
+  select to_jsonb(a) - 'cambiado_por' - 'cambiado_at' into v_antes
+    from public.conta_acceso a where a.account_id = p_account_id and a.user_id = p_user_id;
+
+  insert into public.conta_acceso (account_id, user_id, perfil, modulos, apartados, todas_empresas, empresas, cambiado_por, cambiado_at)
+  values (p_account_id, p_user_id, p_perfil, v_modulos, v_apartados, coalesce(p_todas, true),
+          case when coalesce(p_todas, true) then '{}' else v_empresas end, auth.uid(), now())
+  on conflict (account_id, user_id) do update set perfil = excluded.perfil, modulos = excluded.modulos,
+    apartados = excluded.apartados, todas_empresas = excluded.todas_empresas, empresas = excluded.empresas,
+    cambiado_por = excluded.cambiado_por, cambiado_at = excluded.cambiado_at;
+
+  -- Su papel de siempre: administrador o encargado (los límites los pone esta fila, no el papel).
+  update public.user_profiles set role = case when v_admin then 'admin' else 'manager' end
+   where account_id = p_account_id and user_id = p_user_id
+     and role is distinct from (case when v_admin then 'admin' else 'manager' end);
+  -- Laboral: el permiso de ver lo laboral (lab_permiso) va con el módulo.
+  if v_admin or coalesce((v_modulos->>'personal')::int, 0) >= 1 then
+    insert into public.lab_permiso (account_id, user_id, dado_por, dado_at)
+    select p_account_id, p_user_id, auth.uid(), now()
+     where not exists (select 1 from public.lab_permiso where account_id = p_account_id and user_id = p_user_id);
+  else
+    delete from public.lab_permiso where account_id = p_account_id and user_id = p_user_id;
+  end if;
+
+  insert into public.conta_acceso_evento (account_id, actor_user_id, sujeto_user_id, operacion, detalle)
+  values (p_account_id, auth.uid(), p_user_id, 'permisos_cambiados',
+          jsonb_build_object('antes', v_antes, 'perfil', p_perfil, 'modulos', v_modulos, 'apartados', v_apartados,
+                             'todas', coalesce(p_todas, true), 'empresas', cardinality(v_empresas)));
+  return public.conta_acceso_de(p_account_id, p_user_id);
+end $_$;
+
+
+--
+-- Name: conta_acceso_informe(uuid, date, date, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_acceso_informe(p_account_id uuid, p_desde date DEFAULT NULL::date, p_hasta date DEFAULT NULL::date, p_user_id uuid DEFAULT NULL::uuid, p_operacion text DEFAULT NULL::text) RETURNS TABLE(cuando timestamp with time zone, user_id uuid, quien text, sujeto text, operacion text, detalle jsonb)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not public.current_user_es_admin_de(p_account_id) then
+    raise exception 'Solo un administrador del despacho ve el informe de accesos.' using errcode = '42501';
+  end if;
+  return query
+  with gente as (
+    select up.user_id, coalesce(nullif(up.display_name, ''), '—') as nombre from public.user_profiles up where up.account_id = p_account_id),
+  todo as (
+    select l.created_at as cuando, l.actor_user_id as uid, l.target_user_id as sujeto_uid, l.action as op,
+           coalesce(l.details, '{}'::jsonb) - 'email' - 'password' as det
+      from public.security_audit_log l
+     where (l.actor_user_id in (select g.user_id from gente g) or l.target_user_id in (select g.user_id from gente g))
+       and l.action in ('login_success', 'login_failed', 'logout', 'welcome_completed', 'password_reset_completed',
+                        'password_reset_requested', 'entrada_usuario', 'entrada_usuario_fallida')
+       and coalesce(l.details->>'account_id', p_account_id::text) = p_account_id::text
+    union all
+    select e.creado_at, e.actor_user_id, e.sujeto_user_id, e.operacion, e.detalle
+      from public.conta_acceso_evento e where e.account_id = p_account_id)
+  select t.cuando, t.uid, (select g.nombre from gente g where g.user_id = t.uid)::text,
+         (select g.nombre from gente g where g.user_id = t.sujeto_uid)::text, t.op::text, t.det
+    from todo t
+   where (p_desde is null or t.cuando >= (p_desde::timestamp at time zone 'Europe/Madrid'))
+     and (p_hasta is null or t.cuando < ((p_hasta + 1)::timestamp at time zone 'Europe/Madrid'))
+     and (p_user_id is null or t.uid = p_user_id or t.sujeto_uid = p_user_id)
+     and (p_operacion is null or t.op = p_operacion)
+   order by t.cuando desc
+   limit 2000;
+end $$;
+
+
+--
+-- Name: conta_acceso_mio(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_acceso_mio() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb := public._acc_estado();
+begin
+  if auth.uid() is null then return null; end if;
+  if v is null then return jsonb_build_object('libre', true); end if;
+  return v || jsonb_build_object('libre', false);
+end $$;
+
+
+--
+-- Name: conta_acceso_perfil(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_acceso_perfil(p_perfil text) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case p_perfil
+    when 'administrador' then '{"modulos": {"administracion": 3, "despacho": 3, "contabilidad": 3, "facturacion": 3, "impuestos": 3, "personal": 3}, "apartados": {}}'
+    when 'contable' then '{"modulos": {"administracion": 0, "despacho": 3, "contabilidad": 3, "facturacion": 3, "impuestos": 3, "personal": 0}, "apartados": {}}'
+    when 'laboral' then '{"modulos": {"administracion": 0, "despacho": 1, "contabilidad": 0, "facturacion": 0, "impuestos": 0, "personal": 3}, "apartados": {}}'
+    when 'consulta' then '{"modulos": {"administracion": 0, "despacho": 1, "contabilidad": 1, "facturacion": 1, "impuestos": 1, "personal": 1}, "apartados": {}}'
+    when 'facturacion' then '{"modulos": {"administracion": 0, "despacho": 1, "contabilidad": 0, "facturacion": 2, "impuestos": 0, "personal": 0}, "apartados": {"facturacion.emitir": 1}}'
+  end::jsonb
+$$;
+
+
+--
+-- Name: conta_acceso_por_modulo(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_acceso_por_modulo(p_account_id uuid) RETURNS TABLE(user_id uuid, nombre text, rol text, activo boolean, perfil text, modulos jsonb, apartados jsonb, todas boolean, empresas integer)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not public.current_user_es_admin_de(p_account_id) then
+    raise exception 'Solo un administrador del despacho ve los permisos.' using errcode = '42501';
+  end if;
+  return query
+  select up.user_id, coalesce(nullif(up.display_name, ''), '—')::text, up.role::text, up.active,
+         coalesce(a.perfil, case when up.role = 'admin' then 'administrador' else 'sin_limites' end),
+         coalesce(a.modulos, public.conta_acceso_perfil(case when up.role = 'admin' then 'administrador' else 'contable' end)->'modulos'),
+         coalesce(a.apartados, '{}'::jsonb), coalesce(a.todas_empresas, true), coalesce(cardinality(a.empresas), 0)
+    from public.user_profiles up
+    left join public.conta_acceso a on a.account_id = up.account_id and a.user_id = up.user_id
+   where up.account_id = p_account_id
+   order by up.active desc, up.display_name;
+end $$;
+
+
+--
 -- Name: conta_ajustes_compras_guardar(uuid, boolean, boolean, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -40307,6 +40718,49 @@ CREATE FUNCTION public.conta_al_dia() RETURNS trigger
 begin
   new.updated_at := now();
   return new;
+end $$;
+
+
+--
+-- Name: conta_antes_de_cada_peticion(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_antes_de_cada_peticion() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_ruta text;
+  v_metodo text;
+  v_recurso text;
+  v_r public.conta_acceso_recurso;
+  v_pide int;
+  v_ok boolean;
+begin
+  if auth.uid() is null then return; end if;
+  if public._acc_libre() then return; end if;
+  v_ruta := btrim(coalesce(current_setting('request.path', true), ''), '/');
+  v_metodo := upper(coalesce(current_setting('request.method', true), ''));
+  if v_ruta like 'rpc/%' then
+    v_recurso := lower(substr(v_ruta, 5));
+    select * into v_r from public.conta_acceso_recurso r where r.tipo = 'rpc' and r.recurso = v_recurso;
+    if found and public._acc_nivel(v_r.modulo, v_r.apartado) >= v_r.nivel then return; end if;
+  else
+    v_recurso := lower(regexp_replace(v_ruta, '^.*/', ''));
+    -- Nunca una tabla sin RLS (ni una vista que no sea security_invoker).
+    select true into v_ok from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relname = v_recurso
+       and (c.relrowsecurity or (c.relkind = 'v' and coalesce(array_to_string(c.reloptions, ','), '') ~ 'security_invoker=(true|on)'));
+    if coalesce(v_ok, false) then
+      -- Leer: decide la RLS (0210). Cambiar: modificar; borrar: borrar, en su módulo.
+      if v_metodo in ('GET', 'HEAD') then return; end if;
+      v_pide := case when v_metodo = 'DELETE' then 3 else 2 end;
+      select * into v_r from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.recurso = v_recurso;
+      if found and public._acc_nivel(v_r.modulo, v_r.apartado) >= v_pide then return; end if;
+    end if;
+  end if;
+  raise exception 'No tienes permiso para esto. Pídeselo al administrador de tu despacho.'
+    using errcode = '42501', hint = 'acceso: ' || coalesce(nullif(v_ruta, ''), '(sin ruta)');
 end $$;
 
 
@@ -130387,6 +130841,90 @@ CREATE TABLE public.connector (
 
 
 --
+-- Name: conta_acceso; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_acceso (
+    account_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    perfil text NOT NULL,
+    modulos jsonb DEFAULT '{}'::jsonb NOT NULL,
+    apartados jsonb DEFAULT '{}'::jsonb NOT NULL,
+    todas_empresas boolean DEFAULT true NOT NULL,
+    empresas uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    cambiado_por uuid,
+    cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_acceso_apartados_check CHECK ((jsonb_typeof(apartados) = 'object'::text)),
+    CONSTRAINT conta_acceso_modulos_check CHECK ((jsonb_typeof(modulos) = 'object'::text)),
+    CONSTRAINT conta_acceso_perfil_check CHECK ((perfil = ANY (ARRAY['administrador'::text, 'contable'::text, 'laboral'::text, 'consulta'::text, 'facturacion'::text, 'personalizado'::text])))
+);
+
+
+--
+-- Name: conta_acceso_evento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_acceso_evento (
+    id bigint NOT NULL,
+    account_id uuid NOT NULL,
+    actor_user_id uuid,
+    sujeto_user_id uuid,
+    operacion text NOT NULL,
+    detalle jsonb DEFAULT '{}'::jsonb NOT NULL,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_acceso_evento_operacion_check CHECK ((operacion ~ '^[a-z_]{2,40}$'::text))
+);
+
+
+--
+-- Name: conta_acceso_evento_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_acceso_evento ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.conta_acceso_evento_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: conta_acceso_recurso; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_acceso_recurso (
+    tipo text NOT NULL,
+    recurso text NOT NULL,
+    modulo text NOT NULL,
+    apartado text,
+    nivel smallint DEFAULT 1 NOT NULL,
+    origen text DEFAULT 'regla'::text NOT NULL,
+    CONSTRAINT conta_acceso_recurso_nivel_check CHECK (((nivel >= 1) AND (nivel <= 3))),
+    CONSTRAINT conta_acceso_recurso_origen_check CHECK ((origen = ANY (ARRAY['regla'::text, 'mano'::text]))),
+    CONSTRAINT conta_acceso_recurso_recurso_check CHECK ((recurso ~ '^[a-z_][a-z0-9_]*$'::text)),
+    CONSTRAINT conta_acceso_recurso_tipo_check CHECK ((tipo = ANY (ARRAY['rpc'::text, 'tabla'::text])))
+);
+
+
+--
+-- Name: conta_acceso_regla; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_acceso_regla (
+    orden integer NOT NULL,
+    tipo text NOT NULL,
+    patron text NOT NULL,
+    modulo text NOT NULL,
+    apartado text,
+    por_que text NOT NULL,
+    CONSTRAINT conta_acceso_regla_modulo_check CHECK ((modulo = ANY (ARRAY['comun'::text, 'administracion'::text, 'despacho'::text, 'contabilidad'::text, 'facturacion'::text, 'impuestos'::text, 'personal'::text]))),
+    CONSTRAINT conta_acceso_regla_tipo_check CHECK ((tipo = ANY (ARRAY['rpc'::text, 'tabla'::text, 'ambos'::text])))
+);
+
+
+--
 -- Name: conta_asiento_borrado; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -153229,6 +153767,38 @@ ALTER TABLE ONLY public.connector
 
 
 --
+-- Name: conta_acceso_evento conta_acceso_evento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_acceso_evento
+    ADD CONSTRAINT conta_acceso_evento_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_acceso conta_acceso_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_acceso
+    ADD CONSTRAINT conta_acceso_pkey PRIMARY KEY (account_id, user_id);
+
+
+--
+-- Name: conta_acceso_recurso conta_acceso_recurso_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_acceso_recurso
+    ADD CONSTRAINT conta_acceso_recurso_pkey PRIMARY KEY (tipo, recurso);
+
+
+--
+-- Name: conta_acceso_regla conta_acceso_regla_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_acceso_regla
+    ADD CONSTRAINT conta_acceso_regla_pkey PRIMARY KEY (orden, tipo);
+
+
+--
 -- Name: conta_asiento_borrado conta_asiento_borrado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -160501,6 +161071,13 @@ CREATE INDEX company_lease_account_idx ON public.company_lease USING btree (acco
 --
 
 CREATE UNIQUE INDEX company_nif_por_cuenta ON public.company USING btree (account_id, upper(regexp_replace(tax_id, '[^A-Za-z0-9]'::text, ''::text, 'g'::text))) WHERE (tax_id IS NOT NULL);
+
+
+--
+-- Name: conta_acceso_evento_cuenta_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_acceso_evento_cuenta_idx ON public.conta_acceso_evento USING btree (account_id, creado_at DESC);
 
 
 --
@@ -171024,6 +171601,22 @@ ALTER TABLE ONLY public.compliance_reminder_log
 
 ALTER TABLE ONLY public.compliance_reminder_log
     ADD CONSTRAINT compliance_reminder_log_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.compliance_document(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_acceso conta_acceso_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_acceso
+    ADD CONSTRAINT conta_acceso_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_acceso_evento conta_acceso_evento_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_acceso_evento
+    ADD CONSTRAINT conta_acceso_evento_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
 
 
 --
@@ -184920,6 +185513,30 @@ CREATE POLICY connector_write ON public.connector USING (public.current_user_is_
 
 
 --
+-- Name: conta_acceso; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_acceso ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_acceso_evento; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_acceso_evento ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_acceso_recurso; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_acceso_recurso ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_acceso_regla; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_acceso_regla ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: conta_asiento_borrado; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -194505,6 +195122,85 @@ GRANT ALL ON FUNCTION auth.uid() TO dashboard_user;
 
 
 --
+-- Name: FUNCTION _acc_clasificar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._acc_clasificar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._acc_clasificar() TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_empresa_ok(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._acc_empresa_ok(p_company uuid) TO anon;
+GRANT ALL ON FUNCTION public._acc_empresa_ok(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public._acc_empresa_ok(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_empresas(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._acc_empresas() TO anon;
+GRANT ALL ON FUNCTION public._acc_empresas() TO authenticated;
+GRANT ALL ON FUNCTION public._acc_empresas() TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_empresas_del_despacho(p_account_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._acc_empresas_del_despacho(p_account_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._acc_empresas_del_despacho(p_account_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_estado(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._acc_estado() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._acc_estado() TO authenticated;
+GRANT ALL ON FUNCTION public._acc_estado() TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_lee_tabla(p_tabla text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._acc_lee_tabla(p_tabla text) TO anon;
+GRANT ALL ON FUNCTION public._acc_lee_tabla(p_tabla text) TO authenticated;
+GRANT ALL ON FUNCTION public._acc_lee_tabla(p_tabla text) TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_libre(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._acc_libre() TO anon;
+GRANT ALL ON FUNCTION public._acc_libre() TO authenticated;
+GRANT ALL ON FUNCTION public._acc_libre() TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_nivel(p_modulo text, p_apartado text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._acc_nivel(p_modulo text, p_apartado text) TO anon;
+GRANT ALL ON FUNCTION public._acc_nivel(p_modulo text, p_apartado text) TO authenticated;
+GRANT ALL ON FUNCTION public._acc_nivel(p_modulo text, p_apartado text) TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_todas(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._acc_todas() TO anon;
+GRANT ALL ON FUNCTION public._acc_todas() TO authenticated;
+GRANT ALL ON FUNCTION public._acc_todas() TO service_role;
+
+
+--
 -- Name: FUNCTION _account_of_employee(p_employee_id uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -202510,6 +203206,77 @@ GRANT ALL ON FUNCTION public.conta_abonos_pasarela_pendientes(p_company uuid) TO
 
 
 --
+-- Name: FUNCTION conta_acceso_apuntar(p_account_id uuid, p_actor uuid, p_sujeto uuid, p_operacion text, p_detalle jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_acceso_apuntar(p_account_id uuid, p_actor uuid, p_sujeto uuid, p_operacion text, p_detalle jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_acceso_apuntar(p_account_id uuid, p_actor uuid, p_sujeto uuid, p_operacion text, p_detalle jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_acceso_de(p_account_id uuid, p_user_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_acceso_de(p_account_id uuid, p_user_id uuid) TO anon;
+GRANT ALL ON FUNCTION public.conta_acceso_de(p_account_id uuid, p_user_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_acceso_de(p_account_id uuid, p_user_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_acceso_empresas(p_account_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_acceso_empresas(p_account_id uuid) TO anon;
+GRANT ALL ON FUNCTION public.conta_acceso_empresas(p_account_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_acceso_empresas(p_account_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_acceso_guardar(p_account_id uuid, p_user_id uuid, p_perfil text, p_modulos jsonb, p_apartados jsonb, p_todas boolean, p_empresas uuid[]); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_acceso_guardar(p_account_id uuid, p_user_id uuid, p_perfil text, p_modulos jsonb, p_apartados jsonb, p_todas boolean, p_empresas uuid[]) TO anon;
+GRANT ALL ON FUNCTION public.conta_acceso_guardar(p_account_id uuid, p_user_id uuid, p_perfil text, p_modulos jsonb, p_apartados jsonb, p_todas boolean, p_empresas uuid[]) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_acceso_guardar(p_account_id uuid, p_user_id uuid, p_perfil text, p_modulos jsonb, p_apartados jsonb, p_todas boolean, p_empresas uuid[]) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_acceso_informe(p_account_id uuid, p_desde date, p_hasta date, p_user_id uuid, p_operacion text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_acceso_informe(p_account_id uuid, p_desde date, p_hasta date, p_user_id uuid, p_operacion text) TO anon;
+GRANT ALL ON FUNCTION public.conta_acceso_informe(p_account_id uuid, p_desde date, p_hasta date, p_user_id uuid, p_operacion text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_acceso_informe(p_account_id uuid, p_desde date, p_hasta date, p_user_id uuid, p_operacion text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_acceso_mio(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_acceso_mio() TO anon;
+GRANT ALL ON FUNCTION public.conta_acceso_mio() TO authenticated;
+GRANT ALL ON FUNCTION public.conta_acceso_mio() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_acceso_perfil(p_perfil text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_acceso_perfil(p_perfil text) TO anon;
+GRANT ALL ON FUNCTION public.conta_acceso_perfil(p_perfil text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_acceso_perfil(p_perfil text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_acceso_por_modulo(p_account_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_acceso_por_modulo(p_account_id uuid) TO anon;
+GRANT ALL ON FUNCTION public.conta_acceso_por_modulo(p_account_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_acceso_por_modulo(p_account_id uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_ajustes_compras_guardar(p_company uuid, p_recibe boolean, p_apuntar_seguro boolean, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -202525,6 +203292,15 @@ GRANT ALL ON FUNCTION public.conta_ajustes_compras_guardar(p_company uuid, p_rec
 GRANT ALL ON FUNCTION public.conta_al_dia() TO anon;
 GRANT ALL ON FUNCTION public.conta_al_dia() TO authenticated;
 GRANT ALL ON FUNCTION public.conta_al_dia() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_antes_de_cada_peticion(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_antes_de_cada_peticion() TO anon;
+GRANT ALL ON FUNCTION public.conta_antes_de_cada_peticion() TO authenticated;
+GRANT ALL ON FUNCTION public.conta_antes_de_cada_peticion() TO service_role;
 
 
 --
@@ -218414,6 +219190,43 @@ GRANT ALL ON TABLE public.compliance_reminder_log TO service_role;
 GRANT ALL ON TABLE public.connector TO anon;
 GRANT ALL ON TABLE public.connector TO authenticated;
 GRANT ALL ON TABLE public.connector TO service_role;
+
+
+--
+-- Name: TABLE conta_acceso; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_acceso TO service_role;
+
+
+--
+-- Name: TABLE conta_acceso_evento; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_acceso_evento TO service_role;
+
+
+--
+-- Name: SEQUENCE conta_acceso_evento_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON SEQUENCE public.conta_acceso_evento_id_seq TO anon;
+GRANT ALL ON SEQUENCE public.conta_acceso_evento_id_seq TO authenticated;
+GRANT ALL ON SEQUENCE public.conta_acceso_evento_id_seq TO service_role;
+
+
+--
+-- Name: TABLE conta_acceso_recurso; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_acceso_recurso TO service_role;
+
+
+--
+-- Name: TABLE conta_acceso_regla; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_acceso_regla TO service_role;
 
 
 --
