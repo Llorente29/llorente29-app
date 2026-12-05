@@ -1,0 +1,20 @@
+[
+ {
+  "id": "978-1",
+  "pr": 978,
+  "fecha": "2026-12-05T09:58:07Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "las facturas recibidas con retención del 1 % (módulos) o del 15 % (profesionales) ya entran en ERP10 por la conexión, sin Excel. La primera de cada empresa sale sola, para comprobarla.",
+  "ruta": null
+ },
+ {
+  "id": "978-2",
+  "pr": 978,
+  "fecha": "2026-12-05T09:58:07Z",
+  "producto": "sumied",
+  "apartado": "Conexión con ERP10",
+  "frase": "«Mirar una factura de ERP10» ya no se queda leyendo para siempre: si ERP10 no contesta, lo dice, y enseña más datos de la factura.",
+  "ruta": null
+ }
+]

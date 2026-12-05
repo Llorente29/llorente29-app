@@ -86,7 +86,7 @@ describe('la factura de ERP10 de una recibida', () => {
   })
   it('lo no medido no sale por aquí, y dice que sale con el Excel', () => {
     const porque = (x: Partial<RecibidaParaApi>) => { const r = facturaRecibidaErp10(recibida(x), { hoy: HOY }); return 'porque' in r ? r.porque : '' }
-    expect(porque({ retencion: { tipo: 'PRO' } })).toContain('retención')
+    expect(porque({ retencion: { tipo: 'ALQ', cuenta: '47510000', base: 10000, pct: 19, cuota: 1900 }, total: 10200 })).toContain('Lleva una retención del 19 % (cuenta 47510000)')
     expect(porque({ tipoOperacion: 'ISP' })).toContain('Sácala con el Excel')
     expect(porque({ numero: ' ' })).toContain('número')
     expect(porque({ total: 12000 })).toContain('No cuadra')

@@ -17,7 +17,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
-import { leerLaBase, puertosDelServidor } from "../_shared/erp10Puerto.ts";
+import { leerLaBase, puertosDelServidor, subclaseProbada } from "../_shared/erp10Puerto.ts";
 import { pasadaDeLaCola, type EnCola } from "../_shared/erp10Sacar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -50,7 +50,8 @@ Deno.serve(async (req) => {
         if (!(await cuentaPuedeSalir(srv, accountId))) return null;
         const puertos = await puertosDelServidor(srv, { accountId, companyId, quien: QUIEN, como: "sola", apuntaCon: srv });
         if (!puertos) return null;
-        return { base: (mes) => leerLaBase(srv, companyId, mes), puerto: puertos };
+        // A28 · Una recibida con retención sale sola solo si ya se probó una (con el botón) y se igualó en el paso 3.
+        return { base: (mes) => leerLaBase(srv, companyId, mes), puerto: puertos, probada: (sub) => subclaseProbada(srv, { accountId, companyId }, sub) };
       },
     }, { limite: POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS, aviso: () => console.error("conta-erp10-cola · una empresa no ha podido salir (apuntado en sus envíos)") });
     console.log(`conta-erp10-cola · ${JSON.stringify(r)}`);

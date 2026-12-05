@@ -10,7 +10,8 @@
 // _shared/diezRecibida.ts): TipoAsiento 2, TipoFactura 1, el proveedor con su NIF y su
 // nombre, hasta tres tipos de IVA y los gastos en Apuntes, que suman las bases.
 // Lo que no está medido por aquí no sale por aquí (sale por el Excel, que no cambia):
-// retención, inversión del sujeto pasivo, intracomunitaria, más de tres tipos de IVA.
+// inversión del sujeto pasivo, intracomunitaria, más de tres tipos de IVA, y una retención de un tipo sin medir.
+// A28 (05/12) · La retención medida en el ERP10 de QBO («Mirar una factura de ERP10»), sí: RETENCIONES_RECIBIDAS.
 //
 // LO QUE ENTRA EN ERP10 NO SE PUEDE BORRAR (no hay DELETE en la API). Por eso, nada sale
 // dos veces aunque se pulse dos veces o se corte a la mitad:
@@ -25,6 +26,7 @@
 import { descripcionRecibida, textoDiez } from './diezTexto.ts'
 import { pdfLigero } from './pdfLigero.ts'
 import type { AsientoParaApi, DiaParaApi, EmitidaParaApi, RecibidaParaApi } from './erp10Ficheros.ts'
+import { RETENCIONES_RECIBIDAS, retencionMedida } from './erp10Ficheros.ts'
 
 // X10c: la recibida y la emitida, como las lee la salida a ERP10 (erp10Ficheros.ts), con las cuentas
 // de ERP10 y los importes en céntimos. Las arma el servidor desde la base (erp10DesdeLaBase.ts).
@@ -44,6 +46,26 @@ export const SERIE_ASIENTOS = '1'
  * Julio con «Mirar una factura de ERP10» sobre una emitida con retención metida a mano en ERP10, antes de la de verdad.
  */
 export const TIPO_RETENCION_PROFESIONALES = 1
+// A28 · Las retenciones de recibidas medidas (con su TipoRetencion), en erp10Ficheros.ts: una sola lista para lo que decide si
+// sale (salePorLaConexion) y para lo que se escribe.
+export { RETENCIONES_RECIBIDAS, retencionMedida }
+/**
+ * A28 · Lo que sale por la conexión por primera vez en una sociedad sale solo y se comprueba en el paso 3 antes de los
+ * demás, como las clases (la primera recibida, la primera emitida…). Una recibida con retención es su propia clase de
+ * prueba: aunque ya hayan salido recibidas, la primera con retención sale sola.
+ */
+export type Subclase = 'recibida_retencion'
+export function subclaseDe(x: { clase: string; api?: unknown }): Subclase | null {
+  if (x.clase === 'recibida' && (x.api as RecibidaParaApi | undefined)?.retencion) return 'recibida_retencion'
+  return null
+}
+export const PRIMERA_SUBCLASE: Record<Subclase, string> = {
+  recibida_retencion: 'No se ha mandado: la primera factura recibida con retención de esta sociedad sale sola, para probar. Comprueba esa en el paso 3 (con su 4751) y después saca esta.',
+}
+export const SIN_COMPROBAR_SUBCLASE: Record<Subclase, string> = {
+  recibida_retencion: 'No se ha mandado: antes de sacar más facturas recibidas con retención, comprueba en el paso 3 la de prueba (con su 4751) y dala por igualada.',
+}
+
 /** X38 · Una serie de ERP10 tiene como mucho 5 letras o números (Swagger, Serie.Codigo). */
 export const serieValida = (x: string) => /^[A-Za-z0-9]{1,5}$/.test(x)
 const MESES_BUSQUEDA = 13
@@ -56,7 +78,14 @@ export const numeroComparable = (x: unknown) => String(x ?? '').replace(/\s+/g, 
 export function facturaRecibidaErp10(x: RecibidaParaApi, o: { hoy: string }): { factura: Record<string, unknown> } | { porque: string } {
   const numero = x.numero.trim()
   if (!numero) return { porque: 'No tiene número de factura, y por él se busca en ERP10 para no meterla dos veces.' }
-  if (x.retencion) return { porque: 'Lleva retención, y cómo la guarda ERP10 por aquí no está medido. Sácala con el Excel.' }
+  const ret = x.retencion ?? null
+  const medida = ret ? retencionMedida(ret) : null
+  if (ret && !medida) {
+    return { porque: `Lleva una retención del ${ret.pct} % (cuenta ${ret.cuenta}), y cómo la guarda ERP10 por aquí solo está medido para ${RETENCIONES_RECIBIDAS.map((m) => `${m.que}, en la ${m.cuenta}`).join(' y ')}. Sácala con el Excel.` }
+  }
+  if (ret && (ret.cuota <= 0 || ret.base <= 0)) return { porque: 'Lleva retención sin su base o su cuota. Sácala con el Excel.' }
+  // A28 · La inversión del sujeto pasivo, todavía no: «Mirar» no contestaba con la 2026/2/372 (se arregla en el mismo PR) y
+  // sin medirla no sale. Después de desplegar el lector: medir la 2026/2/372 y la 2026/2/349 (HUB).
   if (x.tipoOperacion !== 'OI') return { porque: 'Es de inversión del sujeto pasivo o intracomunitaria, y por aquí todavía no sale. Sácala con el Excel.' }
   if (!x.nombre.trim()) return { porque: 'Le falta el nombre del proveedor.' }
   if (!x.iva.length) return { porque: 'No lleva IVA, y ERP10 la guarda con su registro de IVA.' }
@@ -67,7 +96,13 @@ export function facturaRecibidaErp10(x: RecibidaParaApi, o: { hoy: string }): { 
   const cuotas = x.iva.reduce((t, i) => t + i.cuota, 0)
   const sumaGastos = gastos.reduce((t, g) => t + g.importe, 0)
   if (sumaGastos !== bases) return { porque: `El gasto (${e(sumaGastos)}) no es la suma de las bases (${e(bases)}): ERP10 lo exige.` }
-  if (bases + cuotas !== x.total) return { porque: `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} no son el total ${e(x.total)}.` }
+  // A28 · Con retención, TotalFactura es lo que se paga al proveedor: bases + cuotas − retención (medido: 2760 = 2300 + 483 − 23).
+  const retenido = ret?.cuota ?? 0
+  if (ret && ret.base !== bases) return { porque: `La base de la retención (${e(ret.base)}) no es la suma de las bases (${e(bases)}). Sácala con el Excel.` }
+  if (ret && Math.round((bases * ret.pct) / 100) !== ret.cuota) return { porque: `La retención (${e(ret.cuota)}) no es el ${ret.pct} % de la base (${e(bases)}). Sácala con el Excel.` }
+  if (bases + cuotas - retenido !== x.total) {
+    return { porque: ret ? `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} − retención ${e(retenido)} no son el total ${e(x.total)}.` : `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} no son el total ${e(x.total)}.` }
+  }
   if (x.total <= 0) return { porque: 'Es un abono (total negativo o cero), y por aquí no está medido. Sácalo con el Excel.' }
 
   const descripcion = descripcionRecibida(numero, x.nombre)
@@ -84,6 +119,8 @@ export function facturaRecibidaErp10(x: RecibidaParaApi, o: { hoy: string }): { 
     CuentaCliente: x.proveedor, ...(x.nif.trim() ? { CifCliente: x.nif.trim() } : {}), NombreCliente: x.nombre.trim().slice(0, NOMBRE_MAX),
     NumeroFactura: numero, Descripcion: descripcion,
     ...tipos,
+    // A28 · La retención, como la guarda ERP10 (medido): su TipoRetencion, base, % y cuota. La subcuenta la pone ERP10 por el tipo.
+    ...(ret && medida ? { TipoRetencion: medida.tipoRetencion, BaseRetencion: e(ret.base), PorcentajeRetencion: ret.pct, CuotaRetencion: e(ret.cuota) } : {}),
     TotalFactura: e(x.total), TotalGastosIngresos: e(bases),
     Apuntes: [...gastos].sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((g, i) => ({ Linea: i + 1, Cuenta: g.cuenta, Concepto: descripcion, Fecha: fecha, Importe: e(g.importe) })),
   }
@@ -272,7 +309,7 @@ const mensaje = (x: unknown) => (x instanceof Error ? x.message : String(x))
 
 /** Saca una recibida a ERP10, sin que pueda salir dos veces. */
 export function sacarRecibida(x: RecibidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
-  return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x, { hoy: p.hoy }), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta)] }, cuentasNuevas, pdf, p)
+  return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x, { hoy: p.hoy }), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])] }, cuentasNuevas, pdf, p)
 }
 /** X10c · Saca una emitida a ERP10, con las mismas protecciones. */
 export function sacarEmitida(x: EmitidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {

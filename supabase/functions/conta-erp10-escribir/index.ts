@@ -34,8 +34,9 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { loQueSaleDesdeLaBase, pedidasDelCuerpo } from "../_shared/erp10DesdeLaBase.ts";
-import { leerLaBase, puertosDelServidor } from "../_shared/erp10Puerto.ts";
-import { sacarYApuntar } from "../_shared/erp10Sacar.ts";
+import { leerLaBase, puertosDelServidor, subclaseProbada } from "../_shared/erp10Puerto.ts";
+import { apartarSubclase, sacarYApuntar } from "../_shared/erp10Sacar.ts";
+import { subclaseDe, type Subclase } from "../_shared/erp10Escribir.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -114,6 +115,16 @@ Deno.serve(async (req) => {
       const { data: ig } = await srv.from("conta_erp10_igualado").select("id").eq("company_id", companyId).eq("account_id", co.account_id).gt("igualado_en", primera).limit(1);
       if (!(ig ?? []).length) return json({ error: SIN_COMPROBAR[clase], sinComprobar: true, clase }, 409);
     }
+  }
+
+  // A28 · Y por subclase (una recibida con retención): la primera, sola entre las suyas, aunque ya hayan salido recibidas; las
+  // demás, después de comprobarla en el paso 3. Las apartadas vuelven sin mandarse, con su porqué; lo demás sale. Sin columna
+  // nueva: se reconoce por la 4751 de su asiento (_shared/erp10Puerto.ts).
+  for (const sub of new Set(base.salen.map((x) => subclaseDe(x)).filter((x): x is Subclase => !!x))) {
+    let a;
+    try { a = apartarSubclase(base.salen, sub, await subclaseProbada(srv, { accountId: co.account_id, companyId }, sub)); }
+    catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
+    base = { ...base, salen: a.salen, noSalen: [...base.noSalen, ...a.apartadas] };
   }
 
   try {

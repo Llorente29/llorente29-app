@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { ClienteErp10, type AlmacenToken } from '../../../supabase/functions/_shared/erp10Cliente'
 import { loQueSaleDesdeLaBase, type BaseCruda } from '../../../supabase/functions/_shared/erp10DesdeLaBase'
 import type { Envio, PuertoEscribir } from '../../../supabase/functions/_shared/erp10Escribir'
-import { pasadaDeLaCola, sacarYApuntar, type EnCola, type Partida, type PuertoApuntar } from '../../../supabase/functions/_shared/erp10Sacar'
+import { pasadaDeLaCola, PARADA_SUBCLASE, sacarYApuntar, type EnCola, type Partida, type Probada, type PuertoApuntar } from '../../../supabase/functions/_shared/erp10Sacar'
 import { erp10Simulado, type EmpresaSimulada } from './simulado'
 
 const EMPRESA = '00000000-0000-4000-8000-0000000010f0'
@@ -26,19 +26,26 @@ const recibida = (n: number, proveedor = '4000001') => ({
   entryId: id(n), fecha: `2026-10-0${n}`, factura: { numero: `X10F-${n}`, fecha: `2026-10-0${n}` }, proveedor: { nombre: 'Proveedor Inventado X10f, S.L.', nif: 'B00000000' },
   operacion: 'interior', lineas: [L('6290001', '629', 100, 0), L('47200000', '472', 21, 0, [21, 100]), L(proveedor, '400', 0, 121)], tienePdf: false, pdf: null,
 })
-/** Las recibidas 1, 2 y 3 salen; la 4 no puede salir (su aviso); la 5, ERP10 no la deja dar de alta (fallaFactura) hasta que se arregla. */
-function base(fuera: ReadonlySet<string>): BaseCruda {
+/** A28 · La 6: una recibida con retención del 1 % (módulos, modelo 111, en la 47510001), con las cifras de la 2026/1/21 de QBO. */
+const recibidaRet = (n: number) => ({
+  entryId: id(n), fecha: `2026-10-0${n}`, factura: { numero: `X10F-${n}`, fecha: `2026-10-0${n}` }, proveedor: { nombre: 'Proveedor Inventado X10f, S.L.', nif: 'B00000000' },
+  operacion: 'interior', lineas: [L('6290001', '629', 1600, 0), L('47200000', '472', 336, 0, [21, 1600]), { ...L('47510001', '475', 0, 16), modeloRetencion: '111' }, L('4000001', '400', 0, 1920)], tienePdf: false, pdf: null,
+})
+/** Las recibidas 1, 2 y 3 salen; la 4 no puede salir (su aviso); la 5, ERP10 no la deja dar de alta (fallaFactura) hasta que se arregla. A28: la 6, con retención. */
+function base(fuera: ReadonlySet<string>, conRetencion = false): BaseCruda {
   const quedan = <T extends { entryId?: string; entry_id?: string }>(xs: T[]) => xs.filter((x) => !fuera.has(String(x.entryId ?? x.entry_id)))
   return {
     carpeta: 'C:\\Sumied\\0007\\',
     porSalir: { mes: '2026-10-01', desde: '2026-10-01', codigo: '0007', largo: 8, cuentas_nuevas: [], partidas: quedan([
       partida(1), partida(2), partida(3), partida(4, { sale: false, avisos: ['Cae en un trimestre de I.V.A. ya presentado: no sale.'] }), partida(5),
+      ...(conRetencion ? [partida(6, { importe: 1920, base_iva: 1600 })] : []),
     ]) },
-    recibidas: { recibidas: quedan([recibida(1), recibida(2), recibida(3), recibida(5, '4000005')]), yaSalidas: {},
+    recibidas: { recibidas: quedan([recibida(1), recibida(2), recibida(3), recibida(5, '4000005'), ...(conRetencion ? [recibidaRet(6)] : [])]), yaSalidas: {},
       cuentas: [
         { codigo: '4000001', plantilla: '400', nombre: 'Proveedor Inventado X10f', nif: 'B00000000', gastoHabitual: null },
         { codigo: '4000005', plantilla: '400', nombre: 'Proveedor Inventado X10f 5', nif: 'B00000000', gastoHabitual: null },
         { codigo: '6290001', plantilla: '629', nombre: 'Otros servicios inventados', nif: null, gastoHabitual: null },
+        ...(conRetencion ? [{ codigo: '47510001', plantilla: '475', nombre: 'Retenciones inventadas', nif: null, gastoHabitual: null }] : []),
       ] },
     emitidas: { emitidas: [], cuentas: [], yaSalidas: {}, corregidas: [] },
     asientos: { asientos: [], cuentas: [], yaSalidas: {} },
@@ -50,8 +57,8 @@ function base(fuera: ReadonlySet<string>): BaseCruda {
  * La base de mentira: lo validado (en el orden en que se validó), el interruptor, la prueba, los envíos
  * (con las reglas de conta_erp10_envio_tomar) y lo apuntado; y la cola, con las reglas de conta_erp10_cola.
  */
-function mundo(o: { prueba?: boolean; encendida?: boolean } = {}) {
-  const empresa: EmpresaSimulada = { cif: 'B00000000', apuntes: [], subcuentas: ['40000001', '62900001', '47200000'], fallaFactura: 'X10F-5' }
+function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada } = {}) {
+  const empresa: EmpresaSimulada = { cif: 'B00000000', apuntes: [], subcuentas: ['40000001', '62900001', '47200000', '47510001'], fallaFactura: 'X10F-5' }
   const sim = erp10Simulado({ empresas: { 101: empresa } })
   const sinToken: AlmacenToken = { leer: async () => null, guardar: async () => {}, caida: async () => {} }
   const cliente = new ClienteErp10({
@@ -61,7 +68,7 @@ function mundo(o: { prueba?: boolean; encendida?: boolean } = {}) {
   let reloj = 0 // minutos
   const estado = { encendida: o.encendida ?? true, prueba: o.prueba ?? true }
   // Validadas en este orden (la 3 antes que la 1): la cola sigue el orden de validar, no el del número.
-  const validadas = [3, 1, 2, 4, 5].map((n) => ({ entry_id: id(n), account_id: CUENTA, company_id: EMPRESA, entry_date: `2026-10-0${n}` }))
+  const validadas = [3, 1, 2, 4, 5, ...(o.retencion ? [6] : [])].map((n) => ({ entry_id: id(n), account_id: CUENTA, company_id: EMPRESA, entry_date: `2026-10-0${n}` }))
   const envios = new Map<string, Envio & { cambiado: number }>()
   const apuntadas = new Set<string>()
   const lotes: Partida[][] = []
@@ -96,7 +103,9 @@ function mundo(o: { prueba?: boolean; encendida?: boolean } = {}) {
       return e.intentos < 3 && e.como !== 'excel' && reloj - e.cambiado >= 5
     }).slice(0, limite)
   }
-  const pasada = () => pasadaDeLaCola({ pendientes, empresa: async () => ({ base: async () => base(apuntadas), puerto: () => puerto('sola') }) })
+  const pasada = () => pasadaDeLaCola({ pendientes, empresa: async () => ({
+    base: async () => base(apuntadas, !!o.retencion), puerto: () => puerto('sola'), ...(o.retencion ? { probada: async () => o.retencion! } : {}),
+  }) })
   return { empresa, sim, envios, apuntadas, lotes, estado, puerto, pasada, pasan: (min: number) => { reloj += min } }
 }
 
@@ -153,6 +162,30 @@ describe('X10f · la cola: lo validado sale solo', () => {
     expect(await m.pasada()).toMatchObject({ cogidos: 0 })
     m.estado.encendida = true
     expect(await m.pasada()).toMatchObject({ cogidos: 5, en_erp10: 3 })
+  })
+})
+
+describe('A28 · una recibida con retención: la cola no hace la prueba de su subclase', () => {
+  it('sin una con retención probada (salida e igualada en el paso 3), la deja parada con su porqué y no la vuelve a coger; las demás salen', async () => {
+    const m = mundo({ retencion: { primera: null, igualada: false } })
+    const r = await m.pasada()
+    expect(r).toMatchObject({ cogidos: 6, en_erp10: 3, parados: 2 })
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).not.toContain('X10F-6')
+    expect(m.envios.get(id(6))).toMatchObject({ estado: 'no_pudo', motivo: PARADA_SUBCLASE.recibida_retencion, intentos: 3 })
+    m.pasan(60)
+    await m.pasada() // la 5 (la que falla en ERP10) sí vuelve; la 6, no
+    expect(m.envios.get(id(6))).toMatchObject({ estado: 'no_pudo', intentos: 3 })
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).not.toContain('X10F-6')
+  })
+  it('con la de prueba sin igualar, tampoco', async () => {
+    const m = mundo({ retencion: { primera: '2026-12-05T10:00:00Z', igualada: false } })
+    await m.pasada()
+    expect(m.envios.get(id(6))).toMatchObject({ estado: 'no_pudo', motivo: PARADA_SUBCLASE.recibida_retencion })
+  })
+  it('probada, sale sola como las demás, con su retención (TipoRetencion 5 del 1 %)', async () => {
+    const m = mundo({ retencion: { primera: '2026-12-05T10:00:00Z', igualada: true } })
+    expect(await m.pasada()).toMatchObject({ cogidos: 6, en_erp10: 4 })
+    expect(m.empresa.facturas!.find((f) => f.NumeroFactura === 'X10F-6')).toMatchObject({ TipoRetencion: 5, BaseRetencion: 1600, PorcentajeRetencion: 1, CuotaRetencion: 16, TotalFactura: 1920 })
   })
 })
 

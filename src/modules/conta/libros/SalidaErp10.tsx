@@ -373,7 +373,7 @@ export function SalidaErp10() {
     : !comparacion ? 'Comparando…'
     : !comparacion.igualable && !pruebaIgual ? 'Queda alguna diferencia sin explicar o por hacer.' : undefined
 
-  // X10b · Lo que sale por la conexión: las recibidas medidas (interior, sin retención, hasta tres IVA); X10c, y las emitidas
+  // X10b · Lo que sale por la conexión: las recibidas medidas (interior, hasta tres IVA; A28, y con una retención medida); X10c, y las emitidas
   // (hasta tres IVA). Por clase, la primera vez una sola; las demás, después de comprobarla. El servidor arma cada factura
   // desde la base: aquí solo se dice cuáles.
   type PorLaConexion = { clase: ClaseConexion; entryId: string; numero: string; tercero: string; total: number; serie?: string; retencion?: boolean; pdf?: boolean }
@@ -516,7 +516,7 @@ export function SalidaErp10() {
           })}</p>
           {intercalados.datos && <p className="cxe-aviso-linea" data-prueba="intercalados-erp10">{intercalados.datos}</p>}
           {intercalados.error && <p className="cx-ayuda">No se ha podido mirar si en ERP10 hay asientos de este mes metidos a mano: {intercalados.error}. Lo que ya esté en ERP10 se mira igual, una a una, antes de escribir.</p>}
-          {nPorExcel > 0 && <p className="cx-ayuda">{nPorExcel === 1 ? 'Una factura sale con el Excel' : `${nPorExcel} facturas salen con el Excel`} (recibidas con retención, inversión del sujeto pasivo, intracomunitaria o más de tres tipos de IVA).</p>}
+          {nPorExcel > 0 && <p className="cx-ayuda">{nPorExcel === 1 ? 'Una factura sale con el Excel' : `${nPorExcel} facturas salen con el Excel`} (recibidas con una retención que no es del 1 % ni del 15 %, inversión del sujeto pasivo, intracomunitaria o más de tres tipos de IVA).</p>}
           {nDiasPorExcel > 0 && <p className="cx-ayuda">{nDiasPorExcel === 1 ? 'Un día del TPV sale con el Excel' : `${nDiasPorExcel} días del TPV salen con el Excel`}: no se ha podido armar su factura o su cobro.</p>}
           {diasQueNoSalen.length > 0 && <p className="cx-ayuda">{diasQueNoSalen.length === 1 ? 'Un día del TPV no sale' : `${diasQueNoSalen.length} días del TPV no salen`}, ni por la conexión ni con el Excel: {diasQueNoSalen.slice(0, 3).map((x) => `${x.quien}, ${x.fecha.slice(8, 10)}/${x.fecha.slice(5, 7)} (${x.porque.replace(/\.$/, '')})`).join('; ')}{diasQueNoSalen.length > 3 ? `; y ${diasQueNoSalen.length - 3} más, en «Lo que hay que mirar»` : ''}.</p>}
           {!pruebaPrimero && sinComprobar.length > 0 && <p className="cx-ayuda">{sinComprobar.map((c) => (c === 'recibida' ? 'Las facturas recibidas' : c === 'emitida' ? 'Las facturas emitidas' : c === 'dia' ? 'Los días del TPV' : 'Los asientos')).join(', ')} esperan a que compruebes en el paso 3 lo de prueba.</p>}

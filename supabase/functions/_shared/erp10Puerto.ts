@@ -6,8 +6,8 @@
 
 import { clienteErp10 } from './erp10Despacho.ts'
 import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
-import type { Envio, PuertoEscribir } from './erp10Escribir.ts'
-import type { PuertoApuntar } from './erp10Sacar.ts'
+import type { Envio, PuertoEscribir, Subclase } from './erp10Escribir.ts'
+import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -90,4 +90,31 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       await srv.from('conta_erp10_envio').update({ lote_id: lote, cambiado_en: new Date().toISOString() }).eq('entry_id', r.entryId).eq('account_id', o.accountId)
     },
   })
+}
+
+/**
+ * A28 · ¿Ha salido ya a ERP10 una de esta subclase (una recibida con retención) y se ha dado por igualada después en el paso 3?
+ * Sin columna nueva: las recibidas de la sociedad que están en ERP10 y cuyo asiento lleva una 4751 (la retención), desde que la
+ * sociedad sale a ERP10. La primera, la más antigua; igualada, si hay un igualado posterior.
+ */
+export async function subclaseProbada(db: Db, o: { accountId: string; companyId: string }, sub: Subclase): Promise<Probada> {
+  if (sub !== 'recibida_retencion') return { primera: null, igualada: false }
+  const { data: z } = await db.from('conta_erp10_salida_empresa').select('desde').eq('company_id', o.companyId).eq('account_id', o.accountId).maybeSingle()
+  let q = db.from('journal_ledger').select('entry_id').eq('company_id', o.companyId).eq('account_id', o.accountId).like('account_code', '4751%')
+  if (z?.desde) q = q.gte('entry_date', z.desde)
+  const { data: ls, error: e1 } = await q.limit(5000)
+  if (e1) throw new Error(`no se ha podido leer qué recibidas llevan retención: ${e1.message}`)
+  const ids = [...new Set(((ls ?? []) as { entry_id: string }[]).map((l) => l.entry_id))]
+  let primera: string | null = null
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await db.from('conta_erp10_envio').select('creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
+      .eq('clase', 'recibida').eq('estado', 'en_erp10').in('entry_id', ids.slice(i, i + 100)).order('creado_en', { ascending: true }).limit(1)
+    if (error) throw new Error(`no se ha podido leer lo que ya ha salido a ERP10: ${error.message}`)
+    const c = ((data ?? []) as { creado_en: string }[])[0]?.creado_en ?? null
+    if (c && (!primera || c < primera)) primera = c
+  }
+  if (!primera) return { primera: null, igualada: false }
+  const { data: ig, error: e2 } = await db.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', primera).limit(1)
+  if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
+  return { primera, igualada: ((ig ?? []) as unknown[]).length > 0 }
 }

@@ -25,7 +25,8 @@
 //     Ajustes) y el nombre que le da ERP10, con el NIF comprobado. Solo GET. Cualquiera que vea la sociedad.
 //   · { company_id, accion: 'mirar', ejercicio, serie, documento }: X38 · una factura que ya está en ERP10 y su asiento,
 //     en texto para copiar (la retención, la serie, los tipos, cómo cuadra el total y las cuentas del asiento; sin nombres
-//     ni NIF): para comparar con lo que manda Sumied. Solo GET. Solo un administrador.
+//     ni NIF): para comparar con lo que manda Sumied. Solo GET. Solo un administrador. A28: cada lectura con su tope y su
+//     otro camino; lo que no contesta se dice en el texto (nunca un 502 a los 91 s, como con la 2026/2/372).
 //   · { company_id, accion: 'saldos', desde, hasta }: las líneas de los apuntes
 //     entre los dos días, sumadas por cuenta (el sumas y saldos del paso 3, sin
 //     Excel). Cualquiera que vea la sociedad.
@@ -116,8 +117,10 @@ Deno.serve(async (req) => {
       const doc = Number(b.documento);
       if (!ej || !serie || !Number.isInteger(doc) || doc <= 0) return json({ error: "Pon el año, la serie y el número de asiento de ERP10." }, 400);
       const { codigo } = await c.cliente.empresaAbierta();
-      const r = await c.cliente.facturaConSuAsiento(ej, serie, doc);
-      return json({ ok: true, texto: `Empresa ${codigo} de ERP10 · asiento ${ej}/${serie}/${doc}\n${facturaEnTexto(r.factura, r.asiento)}` });
+      // A28 · Cada lectura con su tope (25 s) y su otro camino: contesta siempre en menos de un minuto, con lo que haya podido leer.
+      const r = await c.cliente.facturaConSuAsiento(ej, serie, doc, { ms: 25_000 });
+      if (r.pasos.length) console.log(JSON.stringify({ accion, sinLeer: r.pasos.length }));
+      return json({ ok: true, texto: `Empresa ${codigo} de ERP10 · asiento ${ej}/${serie}/${doc}\n${facturaEnTexto(r.factura, r.asiento, r.pasos)}` });
     }
     if (accion === "traer" && pedida) {
       // Ninguna llamada pasa de un minuto: si ERP10 no ha contestado en 55 s, se dice y la pantalla vuelve a pedir esa misma página.
