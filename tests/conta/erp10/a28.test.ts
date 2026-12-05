@@ -75,11 +75,11 @@ describe('A28 · las cuatro de noviembre con retención salen por la conexión, 
 })
 
 describe('A28 · lo que sigue sin salir por la conexión, con su porqué', () => {
-  it('HUB STRIPE-1261, inversión del sujeto pasivo (62900003 D 40 · 47200021 D 8,40 · 47700021 H 8,40 · 40000017 H 40): no sale hasta medirla', () => {
+  it('HUB STRIPE-1261, inversión del sujeto pasivo, sin saber si es de España: no sale (A30: la de España, sí; tests/conta/erp10/a30.test.ts)', () => {
     const x = api(asiento('STRIPE-1261', [L('62900003', 40, 0), iva(8.40, 40), L('47700021', 0, 8.40), L('40000017', 0, 40)], 'isp'))
     expect(x.tipoOperacion).toBe('ISP')
     expect(salePorLaConexion(x)).toBe(false)
-    expect(porque(x)).toBe('Es de inversión del sujeto pasivo o intracomunitaria, y por aquí todavía no sale. Sácala con el Excel.')
+    expect(porque(x)).toBe('Es de inversión del sujeto pasivo y no se ha podido leer si es de España o de fuera de la UE. Sácala con el Excel.')
   })
   it('intracomunitaria de servicios: tampoco', () => {
     const x = api(asiento('UE-1', [L('62900003', 100, 0), iva(21, 100), L('47700021', 0, 21), L('40000017', 0, 100)], 'intra_servicios'))

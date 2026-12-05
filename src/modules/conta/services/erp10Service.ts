@@ -33,6 +33,7 @@ import {
 export * from '../../../../supabase/functions/_shared/erp10Lectura.ts'
 import type { Comprobar } from '@/modules/conta/erp10/comparar'
 import { urlDelPdf } from '@/modules/conta/erp10/urlDocumento'
+import { marcarIspInterior } from '../../../../supabase/functions/_shared/erp10IspInterior.ts'
 
 const s = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
 const n = (v: unknown): number => (v === null || v === undefined || v === '' ? 0 : Number(v))
@@ -112,7 +113,9 @@ export async function leerPorSalir(companyId: string, mes: string): Promise<PorS
 // ── Las recibidas, con lo que necesita su fila ──────────────────────────────────────────────
 
 export async function leerRecibidasPorSalir(companyId: string, mes: string): Promise<RecibidasPorSalir> {
-  return aRecibidas(await rpc<Record<string, unknown>>('conta_erp10_recibidas_por_salir', { p_company: companyId, p_mes: mes }))
+  // A30 · Las ISP, marcadas si son de España (las que salen por la conexión), igual que en el servidor.
+  const crudo = await rpc<Record<string, unknown>>('conta_erp10_recibidas_por_salir', { p_company: companyId, p_mes: mes })
+  return aRecibidas(await marcarIspInterior(supabase, companyId, crudo))
 }
 
 // ── Las emitidas, con lo que necesita su fila (X05) ──────────────────────────────────────────

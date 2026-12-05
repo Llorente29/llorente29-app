@@ -88,6 +88,7 @@ export function apartarSubclase<T extends { clase: string; entryId: string; api?
 /** A28 · Lo que la cola deja parado de una subclase sin probar: la prueba la hace una persona, con el botón. */
 export const PARADA_SUBCLASE: Record<Subclase, string> = {
   recibida_retencion: 'Lleva retención y es de las primeras de esta sociedad: no sale sola. Sácala con «Salida a ERP10» (la primera, sola), compruébala en el paso 3 y después saca las demás con el botón; las siguientes ya saldrán solas.',
+  recibida_isp: 'Es de inversión del sujeto pasivo y es de las primeras de esta sociedad: no sale sola. Sácala con «Salida a ERP10» (la primera, sola), compruébala en el paso 3 y después saca las demás con el botón; las siguientes ya saldrán solas.',
 }
 
 // ── La cola ─────────────────────────────────────────────────────────────────────────

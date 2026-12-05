@@ -113,6 +113,12 @@ export type RecibidaParaErp10 = {
   operacion: Operacion
   /** Si Sumied tiene su PDF. */
   tienePdf: boolean
+  /**
+   * A30 · En una inversión del sujeto pasivo (operacion «isp»), si es la de España (clase isp_nacional: el tipo de operación
+   * «isp_interior» de la factura, o el régimen de IVA de su ficha) y no la de fuera de la UE, que va con el mismo tipo de IVA.
+   * Lo pone quien lee la base (erp10Lectura.ts, marcarIspInterior). Sin saberlo, no sale por la conexión.
+   */
+  ispInterior?: boolean | null
 }
 
 export type NoSale = { entryId: string; numero: string; porque: string }
@@ -147,6 +153,8 @@ export type RecibidaLeida = {
   retencion: { tipo: 'ALQ' | 'PRO'; cuenta: string; base: number; pct: number; cuota: number } | null
   total: number
   tienePdf: boolean
+  /** A30 · Una inversión del sujeto pasivo de España (no de fuera de la UE); null, sin saberlo. Solo con tipoOperacion «ISP». */
+  ispInterior?: boolean | null
 }
 
 /** Lee el asiento de una recibida. Lo que no puede ir en el fichero de ERP10 devuelve su porqué. */
@@ -225,6 +233,7 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
     nif: String(r.proveedor.nif ?? '').trim(), nombre: r.proveedor.nombre, proveedor, tipoOperacion,
     gastos: gastosVivos.map(([cuenta, importe]) => ({ cuenta, importe })),
     iva: ivas, retencion, total, tienePdf: r.tienePdf,
+    ...(tipoOperacion === 'ISP' ? { ispInterior: typeof r.ispInterior === 'boolean' ? r.ispInterior : null } : {}),
   }
 }
 
@@ -313,6 +322,7 @@ export function recibidaParaApi(x: RecibidaLeida, erp: ReadonlyMap<string, strin
     entryId: x.entryId, numero: x.numero, fechaFactura: x.fechaFactura, fechaAsiento: x.fechaAsiento, nif: x.nif, nombre: x.nombre,
     proveedor: a(x.proveedor), tipoOperacion: x.tipoOperacion, gastos: x.gastos.map((g) => ({ cuenta: a(g.cuenta), importe: g.importe })),
     iva: x.iva, retencion: x.retencion ? { ...x.retencion, cuenta: a(x.retencion.cuenta) } : null, total: x.total,
+    ...(x.tipoOperacion === 'ISP' ? { ispInterior: x.ispInterior ?? null } : {}),
   }
 }
 /**
@@ -337,10 +347,13 @@ export function retencionMedida(r: NonNullable<RecibidaLeida['retencion']>) {
 }
 /**
  * X10b · ¿Sale por la conexión? Lo medido: operación interior, hasta tres tipos de IVA y, A28, sin retención o con una de las
- * medidas. Lo demás (inversión del sujeto pasivo, intracomunitaria, otra retención, más de tres tipos), con el Excel.
+ * medidas. A30, también la inversión del sujeto pasivo de España (ISP interior), sin retención. Lo demás (intracomunitaria,
+ * fuera de la UE, una ISP con retención, otra retención, más de tres tipos), con el Excel.
  */
 export function salePorLaConexion(x: RecibidaParaApi): boolean {
-  return x.tipoOperacion === 'OI' && (!x.retencion || !!retencionMedida(x.retencion)) && x.iva.length >= 1 && x.iva.length <= 3 && !!x.numero.trim()
+  const comun = x.iva.length >= 1 && x.iva.length <= 3 && !!x.numero.trim()
+  if (x.tipoOperacion === 'ISP') return comun && x.ispInterior === true && !x.retencion
+  return x.tipoOperacion === 'OI' && (!x.retencion || !!retencionMedida(x.retencion)) && comun
 }
 
 export type SalidaRecibidas = {
