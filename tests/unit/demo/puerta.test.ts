@@ -41,6 +41,7 @@ const NO_SALEN_POR_UNA_CUENTA: Record<string, string> = {
   'conta-vies-check': 'consulta pública del NIF europeo (VIES); no envía nada en nombre de la cuenta',
   'sports-events': 'consulta pública de partidos; no envía nada',
   'weather-events': 'consulta pública del tiempo; no envía nada',
+  'conta-importar-empresa': 'lee los .zip de ERP10 que sube el despacho; solo baja de jsDelivr el lector de SQLite (sql.js), no envía nada en nombre de la cuenta',
   'conta-justificante-csv': 'lee el justificante público de Hacienda por su CSV; no presenta nada',
   'conta-redsys': 'guarda los datos del TPV de la empresa y firma con su clave; no habla con el banco (cobrar es conta-pago, que lleva puerta)',
   'conta-redsys-aviso': 'RECIBE el aviso del banco cuando un cliente paga; no manda nada',
