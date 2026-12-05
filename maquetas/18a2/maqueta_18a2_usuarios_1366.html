@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Maqueta 18a2 · Entrada y Usuarios (calco de ERP10, colores de Sumied)</title>
+<style>
+/* Maqueta 18a2 · 05/12/2026. Calco de ERP10 «Identificación de entrada en el sistema» y Administración › «Mantenimiento de usuarios»
+   (capturas de Julio del 05/12). Lo único distinto: los colores de Sumied (#0b5281 azul, #1d242d barra, #dce9f5 cabeceras de grupo).
+   Estados: ?estado=entrada (por defecto) · ?estado=usuarios · ?estado=primera (cambio de clave) · ?estado=permisos (Permisos por usuario). */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Tahoma,"Segoe UI",Arial,sans-serif;font-size:12px;color:#000;background:#2c343e;width:1366px;height:768px;overflow:hidden;position:relative}
+.top{position:absolute;left:0;top:0;width:1366px;height:22px;background:#1d242d;color:#fff;font-size:12px;line-height:22px;padding-left:8px}
+.top b{background:#0b5281;padding:0 5px;margin-right:6px}
+.tabs{position:absolute;left:0;top:22px;width:1366px;height:34px;background:#eef1f4}
+.tab{position:absolute;top:6px;height:28px;background:#0b5281;color:#fff;padding:6px 14px;clip-path:polygon(0 0,88% 0,100% 100%,0 100%);font-size:12px}
+.tab.on{background:#eef1f4;color:#0b5281;font-weight:700}
+.cinta{position:absolute;left:0;top:56px;width:1366px;height:82px;background:#f5f7f9;border-bottom:1px solid #c3cad1}
+.rb{position:absolute;top:6px;width:68px;text-align:center;color:#0b5281;font-size:11px;line-height:12px}
+.rb .i{height:30px;display:flex;align-items:center;justify-content:center}
+.rb.off{color:#a0a0a0}
+.rcap{position:absolute;top:66px;font-size:10px;color:#9aa4ae;text-align:center}
+.rsep{position:absolute;top:6px;width:1px;height:70px;background:#c3cad1}
+.mods{position:absolute;left:0;top:139px;width:80px;height:629px;background:#f5f7f9;border-right:1px solid #c3cad1}
+.mod{width:80px;height:66px;text-align:center;font-size:11px;color:#1f2933;padding-top:4px}
+.mod .c{width:40px;height:40px;border-radius:50%;margin:0 auto 2px;border:2px solid #0b5281;color:#0b5281;font-size:22px;font-weight:700;line-height:36px}
+.mod.on{background:#dce9f5;outline:1px solid #9fb4d6}
+.mod.on .c{background:#0b5281;color:#fff}
+.mod.off .c{border-color:#c3cad1;color:#c3cad1}.mod.off{color:#a0a0a0}
+.area{position:absolute;left:80px;top:139px;width:1286px;height:629px;background:linear-gradient(160deg,#2c343e,#1d242d)}
+.logo{position:absolute;right:30px;bottom:20px;font:700 120px Arial;color:rgba(255,255,255,.05)}
+.win{position:absolute;background:#fff;border:1px solid #9fb4d6;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.wt{height:24px;background:linear-gradient(#dce9f5,#c9dcee);color:#000;font-size:13px;line-height:24px;padding-left:24px;position:relative}
+.wt:before{content:"S";position:absolute;left:5px;top:5px;width:14px;height:14px;background:#0b5281;color:#fff;font:700 10px/14px Arial;text-align:center}
+.x{position:absolute;right:4px;top:3px;width:30px;height:17px;background:#b42318;border-radius:3px;color:#fff;text-align:center;font:700 11px/17px Arial}
+.grp{border:1px solid #c3cad1;margin:6px;padding:0 6px 8px}
+.gh{background:#dce9f5;margin:0 -6px 6px;padding:2px 6px;font-size:13px;color:#1f2933}
+label{display:block;font-size:11px;color:#0b5281;margin-top:4px}
+label u{text-decoration:underline}
+input{border:1px solid #a0a0a0;height:20px;font:12px Tahoma,Arial;padding:0 3px;background:#fff}
+input.ro{background:#e3e3e3}
+.lupa{display:inline-block;width:16px;height:16px;vertical-align:middle;margin:0 3px}
+.ck{display:inline-block;width:12px;height:12px;border:1.5px solid #1f2933;vertical-align:middle;background:#fff}
+.ck.on:after{content:"✓";display:block;font-size:11px;line-height:10px;text-align:center;color:#0b5281}
+table{border-collapse:collapse;width:100%}
+th{background:#0b5281;color:#fff;font-weight:400;text-align:left;padding:2px 4px;font-size:12px}
+td{padding:2px 4px;font-size:12px;border-bottom:1px solid #f0f0f0}
+tr.sel td{background:#dce9f5}
+.tb{height:34px;padding:4px 6px;display:flex;gap:18px;align-items:center;color:#0b5281}
+.ic{width:22px;height:24px}
+.nota{position:absolute;left:10px;bottom:8px;right:10px;background:#fdf1d8;border:1px solid #e9c46a;padding:6px 8px;font-size:11px;color:#1f2933}
+.est{display:none}
+body[data-e="entrada"] .e-entrada,body[data-e="usuarios"] .e-usuarios,body[data-e="primera"] .e-primera,body[data-e="permisos"] .e-usuarios,body[data-e="permisos"] .e-permisos{display:block}
+body[data-e="permisos"] .w-usuarios{display:none}
+</style></head>
+<body data-e="entrada">
+<script>document.body.dataset.e=new URLSearchParams(location.search).get('estado')||'entrada'</script>
+
+<!-- ENTRADA: como ERP10, antes de abrir el programa -->
+<div class="est e-entrada e-primera">
+  <div class="area" style="left:0;top:0;width:1366px;height:768px"><div class="logo">SUMIED</div></div>
+  <div class="win" style="left:433px;top:250px;width:500px;height:216px">
+    <div class="wt">Identificación de entrada en el sistema<div class="x">✕</div></div>
+    <div style="display:flex">
+      <div class="grp" style="width:228px"><div class="gh">Fecha y hora de entrada</div>
+        <div style="display:flex;gap:6px;padding-left:20px"><div><label style="color:#1f2933;text-align:center">Fecha</label><input value="05/12/2026" style="width:86px"></div><div><label style="color:#1f2933;text-align:center">Hora</label><input value="20:13h" style="width:56px"></div></div></div>
+      <div class="grp" style="flex:1"><div class="gh">Entrada como administrador</div>
+        <div style="display:flex;gap:30px;align-items:flex-end;padding-left:40px"><span class="ck" style="margin-bottom:4px"></span><div><label style="color:#1f2933">Contraseña</label><input type="password" style="width:80px"></div></div></div>
+    </div>
+    <div class="grp"><div class="gh">Entrada como usuario</div>
+      <div style="display:flex;gap:6px;align-items:flex-end"><div><label style="color:#1f2933"><u>Número de usuario</u></label><input class="ro" value="6" style="width:30px"><svg class="lupa" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="#1f2933" stroke-width="2"/><path d="M10 10l4 4" stroke="#1f2933" stroke-width="2.4"/></svg><input value="JENNY" style="width:212px"></div>
+      <div style="margin-left:auto"><label style="color:#1f2933">Contraseña</label><input type="password" value="••••••" style="width:70px"></div></div></div>
+    <div style="position:absolute;left:6px;bottom:-20px;color:#dce9f5;font-size:11px">Despacho: Asesoría QBO · el número de usuario es el de este despacho</div>
+  </div>
+  <!-- PRIMERA ENTRADA: clave temporal -->
+  <div class="est e-primera">
+    <div class="win" style="left:483px;top:300px;width:400px;height:150px">
+      <div class="wt">Cambio de clave<div class="x">✕</div></div>
+      <div class="grp"><div class="gh">Tu clave es temporal: pon la tuya</div>
+        <div style="display:flex;gap:10px"><div><label style="color:#1f2933">Nueva contraseña</label><input type="password" style="width:150px"></div><div><label style="color:#1f2933">Repetir</label><input type="password" style="width:150px"></div></div>
+        <div style="font-size:11px;color:#1f2933;margin-top:6px">Al menos 10 caracteres. No puede ser la temporal.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- USUARIOS: Administración › Usuarios (Mantenimiento de usuarios) -->
+<div class="est e-usuarios">
+  <div class="top"><b>SUMIED</b>Asesoría QBO · [Usuario: 1. ANNY]</div>
+  <div class="tabs"><div class="tab on" style="left:1px;width:120px">Administración</div></div>
+  <div class="cinta">
+    <div class="rb" style="left:8px"><div class="i"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4 22l10-10M16 4a5 5 0 006 6l-3 3-6-6z" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>Configuración</div>
+    <div class="rsep" style="left:84px"></div>
+    <div class="rb" style="left:92px"><div class="i"><svg width="28" height="24" viewBox="0 0 28 24"><circle cx="10" cy="7" r="5" fill="currentColor"/><path d="M1 23a9 9 0 0118 0z" fill="currentColor"/><circle cx="20" cy="8" r="4" fill="currentColor"/><path d="M15 23a8 8 0 0113-6v6z" fill="currentColor"/></svg></div>Usuarios</div>
+    <div class="rb" style="left:164px"><div class="i"><svg width="20" height="24" viewBox="0 0 20 24"><path d="M2 1h11l5 5v17H2z" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>Informe<br>accesos</div>
+    <div class="rb" style="left:236px"><div class="i"><svg width="24" height="22" viewBox="0 0 24 22"><path d="M1 3h8l2 3h12v15H1z" fill="currentColor"/></svg></div>Permisos<br>por usuario</div>
+    <div class="rb" style="left:308px"><div class="i"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="2" fill="currentColor"/></svg></div>Permisos<br>por módulo</div>
+    <div class="rsep" style="left:382px"></div>
+    <div class="rb off" style="left:390px"><div class="i"><svg width="28" height="22" viewBox="0 0 28 22"><path d="M7 20a6 6 0 010-12 8 8 0 0115 2 5 5 0 010 10z" fill="currentColor"/></svg></div>Exportación<br>empresa</div>
+    <div class="rb" style="left:462px"><div class="i"><svg width="28" height="22" viewBox="0 0 28 22"><path d="M7 20a6 6 0 010-12 8 8 0 0115 2 5 5 0 010 10z" fill="currentColor"/><path d="M14 8v8M10 13l4 4 4-4" stroke="#fff" stroke-width="2" fill="none"/></svg></div>Importación<br>empresa</div>
+    <div class="rb off" style="left:534px"><div class="i"><svg width="24" height="24" viewBox="0 0 24 24"><text x="1" y="21" font-size="24" font-weight="700" font-family="Arial" fill="currentColor">@</text></svg></div>Certificados<br>digitales</div>
+    <div class="rsep" style="left:608px"></div>
+    <div class="rb off" style="left:616px"><div class="i"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="currentColor"/></svg></div>Asistencia<br>remota</div>
+    <div class="rb off" style="left:688px"><div class="i"><svg width="16" height="26" viewBox="0 0 16 26"><path d="M8 1v24M3 8h10" stroke="currentColor" stroke-width="3"/></svg></div>Copia de<br>seguridad</div>
+    <div class="rb off" style="left:760px"><div class="i"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="4"/></svg></div>Procesar<br>empresa</div>
+    <div class="rsep" style="left:834px"></div>
+    <div class="rcap" style="left:4px;width:80px">CONFIGURACIÓN</div><div class="rcap" style="left:86px;width:296px">CONTROL DE ACCESOS</div><div class="rcap" style="left:384px;width:224px">UTILIDADES EMPRESAS</div><div class="rcap" style="left:610px;width:224px">OTRAS UTILIDADES</div>
+  </div>
+  <div class="mods">
+    <div class="mod on"><div class="c">A</div>Administración</div><div class="mod"><div class="c">D</div>Despacho</div><div class="mod off"><div class="c">L</div>Laboral</div><div class="mod"><div class="c">C</div>Contabilidad</div><div class="mod"><div class="c">F</div>Facturación</div><div class="mod"><div class="c">O</div>Obligaciones</div><div class="mod off"><div class="c">S</div>Servicios</div>
+  </div>
+  <div class="area"><div class="logo">SUMIED</div>
+    
+    <div class="est e-permisos"><div class="win" style="left:250px;top:6px;width:820px;height:600px">
+      <div class="wt">Permisos por usuario<div class="x">✕</div></div>
+      <div class="tb"><svg class="ic" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="2" fill="currentColor"/><rect x="5" y="2" width="12" height="6" fill="#fff"/></svg><span style="color:#1f2933;font-size:11px">Copiar los permisos de otro usuario</span><svg class="ic" viewBox="0 0 20 24"><path d="M2 1h11l5 5v17H2z" fill="currentColor"/></svg></div>
+      <div class="grp"><div class="gh">Usuario</div><div style="display:flex;gap:6px;align-items:flex-end"><div><label><u>Usuario</u></label><input class="ro" value="6" style="width:40px"><svg class="lupa" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="#1f2933" stroke-width="2"/><path d="M10 10l4 4" stroke="#1f2933" stroke-width="2.4"/></svg><input value="JENNY" style="width:220px"></div>
+        <div style="margin-left:20px"><label style="color:#1f2933">Empresas</label><input value="Todas las del despacho" style="width:200px"></div></div></div>
+      <div style="margin:0 6px;border:1px solid #c3cad1;height:420px;overflow:hidden">
+      <table><tr><th>Módulo · pantalla</th><th style="width:70px;text-align:center">Entra</th><th style="width:90px;text-align:center">Solo lectura</th><th style="width:90px;text-align:center">Puede borrar</th></tr>
+      <tr><td><b>A · Administración</b></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
+      <tr><td><b>D · Despacho</b></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td></tr>
+      <tr><td><b>C · Contabilidad</b></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
+      <tr><td style="padding-left:22px">Asientos</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
+      <tr><td style="padding-left:22px">Expedidas · Recibidas</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
+      <tr><td style="padding-left:22px">Tesorería</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
+      <tr><td style="padding-left:22px">Borrado</td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
+      <tr><td style="padding-left:22px">Listados</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center>—</td></tr>
+      <tr><td style="padding-left:22px">Salida a ERP10</td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td><td align=center>—</td></tr>
+      <tr><td><b>F · Facturación</b> (Facturación y cobros)</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
+      <tr><td><b>O · Obligaciones</b></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center>—</td></tr>
+      <tr><td style="color:#a0a0a0"><b>L · Laboral</b> · S · Servicios (aún no en Sumied)</td><td align=center>—</td><td align=center>—</td><td align=center>—</td></tr>
+      </table></div>
+      <div style="padding:6px 8px;font-size:11px;color:#1f2933">«Permisos por módulo» es esta misma tabla vista al revés: un módulo y, debajo, qué usuarios entran. «Informe de accesos»: quién entró, cuándo y qué hizo (como ERP10: usuario, fechas, operación).</div>
+    </div></div>
+    <div class="win w-usuarios" style="left:330px;top:6px;width:900px;height:560px">
+      <div class="wt">Mantenimiento de usuarios<div class="x">✕</div></div>
+      <div class="tb"><svg class="ic" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="2" fill="currentColor"/><rect x="5" y="2" width="12" height="6" fill="#fff"/></svg><svg class="ic" viewBox="0 0 20 24" style="margin-left:30px"><path d="M2 1h11l5 5v17H2z" fill="currentColor"/><path d="M10 9v8M6 13h8" stroke="#fff" stroke-width="2.4"/></svg><svg class="ic" viewBox="0 0 20 24"><path d="M2 1h11l5 5v17H2z" fill="currentColor"/></svg></div>
+      <div style="height:300px;overflow:hidden;margin:0 4px;border:1px solid #c3cad1">
+        <table><tr><th style="width:52px">🔍 Código</th><th>Nombre</th><th>N.I.F.</th><th>Correo electrónico</th><th>Fecha alta</th><th>Fecha baja</th><th>Categoría</th></tr>
+        <tr><td style="text-align:right">1</td><td>ANNY</td><td>00000001R</td><td>consultas@asesoriaqbo.es</td><td>15/11/2023</td><td></td><td>Administrador</td></tr>
+        <tr><td style="text-align:right">2</td><td>CÉSAR BASTIDAS</td><td>12345678Z</td><td>cesarbastidas@asesoriaqbo.es</td><td>21/11/2023</td><td></td><td></td></tr>
+        <tr><td style="text-align:right">3</td><td>MARÍA ZUELEIMA</td><td>00123456S</td><td>mariazuleima@asesoriaqbo.es</td><td>21/11/2023</td><td></td><td></td></tr>
+        <tr><td style="text-align:right">4</td><td>KATTY</td><td>00123456S</td><td>lydia@asesoriaqbo.es</td><td>21/11/2023</td><td></td><td></td></tr>
+        <tr><td style="text-align:right">5</td><td>JESÚS</td><td>01234567L</td><td>anny@asesoriaqbo.es</td><td>21/11/2023</td><td></td><td></td></tr>
+        <tr class="sel"><td style="text-align:right">6</td><td>JENNY</td><td>12345678Z</td><td>sheila@asesoriaqbo.es</td><td>21/11/2023</td><td></td><td></td></tr>
+        <tr><td style="text-align:right">7</td><td>ROSI</td><td>32165498T</td><td></td><td>23/11/2023</td><td></td><td></td></tr>
+        </table></div>
+      <div style="display:flex;gap:6px;padding:6px 6px 0;align-items:flex-end">
+        <div><label style="color:#1f2933">Código</label><input class="ro" value="6" style="width:46px"></div>
+        <div><label><u>Nombre</u></label><input value="JENNY" style="width:120px"></div>
+        <div><label style="color:#1f2933">Apellidos</label><input style="width:170px"></div>
+        <div><label style="color:#1f2933">N.I.F.</label><input value="12345678Z" style="width:100px"></div>
+        <div><label style="color:#1f2933">Correo electrónico</label><input value="sheila@asesoriaqbo.es" style="width:260px"></div>
+        <div><label style="color:#1f2933">Notas agenda</label><span class="ck"></span></div>
+      </div>
+      <div class="grp"><div class="gh">Otros datos</div>
+        <div style="display:flex;gap:6px">
+          <div><label style="color:#1f2933">Categoría</label><input style="width:110px"></div>
+          <div><label style="color:#1f2933">Cargo</label><input style="width:220px"></div>
+          <div><label style="color:#1f2933">Área</label><input style="width:100px"></div>
+          <div><label style="color:#1f2933">Clave temporal</label><input value="Qbo-7h2k-91" style="width:92px"></div>
+          <div><label style="color:#1f2933">Cambio clave</label><input value="Sí, al entrar" style="width:80px"></div>
+          <div><label style="color:#1f2933">Caducidad</label><input style="width:72px"></div>
+          <div><label style="color:#1f2933">Fecha alta</label><input value="21/11/2023" style="width:72px"></div>
+          <div><label style="color:#1f2933">Fecha baja</label><input style="width:72px"></div>
+        </div></div>
+      <div style="display:flex">
+        <div class="grp" style="flex:1"><div class="gh">Permisos</div>
+          <div style="display:flex;gap:26px;font-size:11px;color:#1f2933;padding-top:4px">
+            <span>Administrador <span class="ck"></span></span><span>Solo lectura <span class="ck"></span></span><span>Creación de empresas <span class="ck"></span></span><span>No chequear actualización <span class="ck"></span></span><span>Ver otros usuarios <span class="ck on"></span></span></div></div>
+        <div class="grp" style="width:190px"><div class="gh">Configuración de módulos</div><div style="display:flex;gap:26px;justify-content:center;color:#0b5281;font-size:20px">☰ ⧉ ⊞</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>
