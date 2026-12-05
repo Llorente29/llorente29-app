@@ -23,6 +23,7 @@
 //   · f01_cambios_carta / f01_anadir_platos_nuevos / f01_guardar_extras / f01_poner_precios_de_last — Cambios de Last (F01 · PR 2)
 //   · f01_carta_marca / f01_preparar_receta / f01_destino_lectura / f01_colocar_recetas — la carta de una marca (F01 · PR 3)
 //   · f01_marcas_por_revisar / f01_decidir_marca / f01_aviso_visto — Marcas › Revisar (F01 · PR 3)
+//   · conta_despacho_por_direccion / conta_usuario_clave_cambiada — la entrada de un despacho y la bienvenida (usuarios y entrada, 05/12)
 //
 // Cuando se regenere el fichero de tipos: quitar la llamada de arriba, borrar
 // este fichero, y el compilador señalará solo lo que falte.

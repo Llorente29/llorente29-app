@@ -206,6 +206,8 @@ export const CONTA = {
     pendientesDiez: 'libros/diario/pendientes-diez',
     /** N07 · «Traer de ERP10»: ruta propia, como Pendientes de Diez, para no chocar con un asiento. */
     traerErp10: 'libros/diario/traer-erp10',
+    /** Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10). */
+    adminUsuarios: 'administracion/usuarios',
     /** Un área de Libros y su primera acción (C05). */
     librosArea: 'libros/:area',
     /** Una acción de un área de Libros (C05): balance, sumas y saldos, libro registro… */

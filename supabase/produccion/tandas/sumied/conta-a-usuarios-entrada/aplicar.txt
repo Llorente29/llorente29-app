@@ -1,0 +1,5 @@
+# Usuarios y entrada, como ERP10: la dirección propia del despacho (columna vacía), los usuarios del despacho, los
+# intentos de entrar y el enlace de primera entrada (tablas nuevas) y cinco funciones nuevas. No cambia ninguna fila.
+# Rama conta/a-usuarios-entrada. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a-usuarios-entrada.sql
+supabase/migrations/20261211T0100_a_usuarios_entrada.sql

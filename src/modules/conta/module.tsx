@@ -64,6 +64,7 @@ import { ClientesG04Page, FichaClienteG04Page, TarifaG04Page } from '@/modules/c
 import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
 import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
 import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
+import UsuariosPage from '@/modules/conta/administracion/UsuariosPage'
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
 import ImportacionEmpresa from '@/modules/conta/administracion/ImportacionEmpresa'
 import EliminarEmpresa from '@/modules/conta/administracion/EliminarEmpresa'
@@ -207,6 +208,8 @@ export const contaModule: ModuleDefinition = {
     { path: `${CONTA.rutas.clienteGestoria}/:cliente`, element: enMarco(<SoloGestoria><FichaClienteG04Page /></SoloGestoria>, '¿Qué le cobro a este cliente y cómo va?', true) },
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
+    // Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10).
+    { path: CONTA.rutas.adminUsuarios, element: enMarco(<UsuariosPage />, 'Mantenimiento de usuarios', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // A01 · Administración › «Importación empresa», como en ERP10 (los .zip de su «Exportación empresa»).
     { path: CONTA.rutas.importarEmpresa, element: enMarco(<ImportacionEmpresa />, 'Importación empresa', true) },

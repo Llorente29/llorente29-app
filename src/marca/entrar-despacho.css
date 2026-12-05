@@ -1,0 +1,26 @@
+/* src/marca/entrar-despacho.css · Usuarios y entrada (05/12): la «Identificación de entrada en el sistema» de ERP10,
+ * con los colores de Sumied, sobre el fondo del área de trabajo. */
+.ed-fondo { min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(160deg, #0b3a5c 0%, #0b5281 55%, #11679f 100%); font: 12px/1.35 Inter, system-ui, sans-serif; color: #1f2933; }
+.ed-ventana { width: 460px; max-width: calc(100vw - 24px); background: #fff; border: 1px solid #7a9bb8; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.35); overflow: hidden; }
+.ed-titulo { background: #dce9f5; padding: 6px 10px; font-size: 14px; }
+.ed-cuerpo { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ed-grupo { border: 1px solid #c9d6e2; padding: 4px 10px 8px; margin: 0; }
+.ed-grupo legend { background: #dce9f5; padding: 0 6px; font-size: 12px; }
+.ed-fila { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.ed-campo { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #0b5281; }
+.ed-campo input { height: 22px; border: 1px solid #a0a0a0; padding: 0 6px; font-size: 13px; color: #1f2933; width: 120px; }
+.ed-ancho input { width: 220px; }
+.ed-campo input[readonly] { background: #f3f4f6; width: 90px; }
+.ed-dir { display: inline-flex; align-items: center; gap: 4px; color: #1f2933; font-size: 13px; }
+.ed-dir input { width: 160px; }
+.ed-nombre { color: #1f2933; font-size: 12px; margin-top: 2px; }
+.ed-despacho { display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
+.ed-despacho strong { font-size: 14px; }
+.ed-despacho span { color: #6b7280; }
+.ed-fallo { background: #fdecea; border: 1px solid #e0908a; padding: 5px 8px; }
+.ed-hecho { background: #eaf6ec; border: 1px solid #8cc79a; padding: 5px 8px; }
+.ed-pie { display: flex; align-items: center; gap: 12px; }
+.ed-enlace { background: none; border: 0; color: #0b5281; text-decoration: underline; cursor: pointer; font-size: 12px; padding: 0; }
+.ed-boton { margin-left: auto; background: #0b5281; color: #fff; border: 0; border-radius: 4px; padding: 6px 18px; font-size: 13px; cursor: pointer; }
+.ed-boton:disabled { opacity: .5; cursor: default; }

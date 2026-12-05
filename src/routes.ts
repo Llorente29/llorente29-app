@@ -93,6 +93,8 @@ export const PUBLIC_AUTH_ROUTES: readonly string[] = [
   '/acceso',
   // L1a · PR 2 (28/10): el enlace para la Inspección (?t=<token>), con o sin sesión.
   '/inspeccion',
+  // Usuarios y entrada (05/12): la entrada de un despacho y su enlace de primera entrada (?e=<código>).
+  '/entrar',
 ] as const
 
 /**

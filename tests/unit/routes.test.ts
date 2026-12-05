@@ -84,7 +84,7 @@ describe('isPublicAuthRoute', () => {
     expect(isPublicAuthRoute('/inspeccion/otra')).toBe(false)
   })
 
-  it('PUBLIC_AUTH_ROUTES contiene exactamente 6 rutas', () => {
+  it('PUBLIC_AUTH_ROUTES contiene exactamente 7 rutas', () => {
     // Si alguien añade rutas nuevas, debe actualizar también los tests.
     //
     // DE 4 A 5 (13/09). `/acceso` se añadió y esta prueba se quedó en 4, así
@@ -98,7 +98,11 @@ describe('isPublicAuthRoute', () => {
     // DE 5 A 6 (28/10, L1a · PR 2): `/inspeccion`, el enlace de solo lectura
     // del registro de jornada para la Inspección. A propósito: sin sesión, con
     // un token que caduca solo (informe_por_enlace).
-    expect(PUBLIC_AUTH_ROUTES).toHaveLength(6)
+    //
+    // DE 6 A 7 (05/12, usuarios y entrada): `/entrar`, la entrada de un despacho con usuario y clave, y su enlace de
+    // primera entrada (?e=, un uso y 48 h). A propósito: sin sesión; la frontera está en conta-entrar.
+    expect(PUBLIC_AUTH_ROUTES).toHaveLength(7)
+    expect(PUBLIC_AUTH_ROUTES).toContain('/entrar')
     expect(PUBLIC_AUTH_ROUTES).toContain('/login')
     expect(PUBLIC_AUTH_ROUTES).toContain('/welcome')
     expect(PUBLIC_AUTH_ROUTES).toContain('/reset-password')
