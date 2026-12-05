@@ -136,7 +136,10 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
     tipos[`CuotaIVA${n + 1}`] = e(i.cuota)
   })
   const factura: Record<string, unknown> = {
-    // A30 · ISP interior: TipoFactura 6 (medido en la 2026/2/372). ProrrataIva no se manda (no se manda en ninguna recibida).
+    // A30 · ISP interior: TipoFactura 6 (medido en la 2026/2/372).
+    // A30b (05/12): la 2026/2/418 (HUB, la primera ISP por la conexión) quedó en ERP10 sin la 47700021 (asiento de 3 líneas,
+    // debe 48,40 · haber 40). La 2/372, metida a mano, lleva ProrrataIva true y sus 4 líneas; es el único dato que las
+    // distingue. Va ProrrataIva true en la ISP. Sin probar que baste: la próxima ISP vuelve a salir sola (ISP_PRUEBA_DESDE).
     Ejercicio: x.fechaAsiento.slice(0, 4), Serie: SERIE_RECIBIDAS, TipoAsiento: 2, TipoFactura: isp ? TIPO_FACTURA_ISP : 1,
     // A29 (medido el 05/12 en el ERP10 de QBO): en las recibidas, ERP10 apunta el asiento en la «Fecha introducción»
     // (FechaIntroduccionFactura), no en `Fecha`. Con la de hoy, las 6 de noviembre quedaron con asiento del 05/12.
@@ -147,6 +150,7 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
     ...tipos,
     // A28 · La retención, como la guarda ERP10 (medido): su TipoRetencion, base, % y cuota. La subcuenta la pone ERP10 por el tipo.
     ...(ret && medida ? { TipoRetencion: medida.tipoRetencion, BaseRetencion: e(ret.base), PorcentajeRetencion: ret.pct, CuotaRetencion: e(ret.cuota) } : {}),
+    ...(isp ? { ProrrataIva: true } : {}),
     TotalFactura: e(x.total), TotalGastosIngresos: e(bases),
     Apuntes: [...gastos].sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((g, i) => ({ Linea: i + 1, Cuenta: g.cuenta, Concepto: descripcion, Fecha: fecha, Importe: e(g.importe) })),
   }

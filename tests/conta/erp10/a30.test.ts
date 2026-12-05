@@ -11,6 +11,7 @@ import { facturaRecibidaErp10, PRIMERA_SUBCLASE, SIN_COMPROBAR_SUBCLASE, subclas
 import { apartarSubclase, PARADA_SUBCLASE } from '../../../supabase/functions/_shared/erp10Sacar'
 import { esIspInterior, marcarIspInterior } from '../../../supabase/functions/_shared/erp10IspInterior'
 import { aRecibidas } from '../../../supabase/functions/_shared/erp10Lectura'
+import { ISP_PRUEBA_DESDE, subclaseProbada } from '../../../supabase/functions/_shared/erp10Puerto'
 
 const L = (cuenta: string, debe: number, haber: number, o: Partial<LineaRecibida> = {}): LineaRecibida =>
   ({ cuenta, debe, haber, tipoIva: null, baseIva: null, deducible: null, recargo: null, modeloRetencion: null, ...o })
@@ -50,12 +51,14 @@ describe('A30 · HUB STRIPE-1261 (ISP interior) sale por la conexión, como la g
       Apuntes: [{ Linea: 1, Cuenta: '62900003', Importe: 40 }],
     })
     expect(f.Apuntes).toHaveLength(1)
-    // Ni retención, ni ProrrataIva (no se manda en ninguna recibida), ni un segundo tipo.
-    expect(Object.keys(f).filter((k) => /Retencion|Prorrata|Imponible2|IVA2/.test(k))).toEqual([])
+    // A30b · Con ProrrataIva true, como la 2/372 metida a mano (la 2/418 sin él quedó sin su 477). Ni retención ni un segundo tipo.
+    expect(f.ProrrataIva).toBe(true)
+    expect(Object.keys(f).filter((k) => /Retencion|Imponible2|IVA2/.test(k))).toEqual([])
   })
   it('una recibida interior sigue igual: TipoFactura 1, total con la cuota', () => {
     const x = api(asiento({ operacion: 'interior', ispInterior: undefined, lineas: [L('62900003', 40, 0), iva(8.40, 40), L('40000017', 0, 48.40)] }))
     expect(factura(x)).toMatchObject({ TipoFactura: 1, TotalFactura: 48.4, TotalGastosIngresos: 40 })
+    expect('ProrrataIva' in factura(x)).toBe(false)
     expect(subclaseDe({ clase: 'recibida', api: x })).toBeNull()
   })
 })
@@ -182,5 +185,44 @@ describe('A30 · la primera ISP sale sola y se comprueba en el paso 3 antes de l
     expect(PRIMERA_SUBCLASE.recibida_isp).toContain('con su 472 y su 477')
     expect(SIN_COMPROBAR_SUBCLASE.recibida_isp).toContain('dala por igualada')
     expect(PARADA_SUBCLASE.recibida_isp).toContain('«Salida a ERP10»')
+  })
+})
+
+describe('A30b · la prueba de la ISP vuelve a empezar con la forma nueva (ProrrataIva)', () => {
+  // Una base de mentira: cada tabla devuelve lo suyo y apunta los filtros de conta_erp10_envio.
+  const base = (envios: { entry_id: string; creado_en: string }[], igualados: { igualado_en: string }[]) => {
+    const filtros: { gte?: [string, string] } = {}
+    const tabla = (t: string) => {
+      let rows: Record<string, unknown>[] = t === 'conta_erp10_salida_empresa' ? [{ desde: null }]
+        : t === 'journal_ledger' ? [{ entry_id: 'e-418' }, { entry_id: 'e-nueva' }]
+        : t === 'conta_erp10_envio' ? [...envios].sort((a, b) => a.creado_en.localeCompare(b.creado_en))
+        : igualados
+      const q: Record<string, unknown> = {
+        select: () => q, eq: () => q, like: () => q, order: () => q,
+        in: (_c: string, ids: string[]) => { rows = rows.filter((r) => !('entry_id' in r) || ids.includes(r.entry_id as string) || t !== 'conta_erp10_envio'); return q },
+        gte: (c: string, v: string) => { if (t === 'conta_erp10_envio') { filtros.gte = [c, v]; rows = rows.filter((r) => (r.creado_en as string) >= v) } return q },
+        gt: (_c: string, v: string) => { rows = rows.filter((r) => (r.igualado_en as string) > v); return q },
+        limit: (n: number) => Promise.resolve({ data: rows.slice(0, n), error: null }),
+        maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
+      }
+      return q
+    }
+    return { db: { from: tabla } as never, filtros }
+  }
+  const o = { accountId: 'a', companyId: 'c' }
+
+  it('la 2/418 (mandada antes, igualada a mano) ya no cuenta: la próxima ISP sale sola', async () => {
+    const { db, filtros } = base([{ entry_id: 'e-418', creado_en: '2026-12-05T14:05:00Z' }], [{ igualado_en: '2026-12-05T16:08:00Z' }])
+    expect(await subclaseProbada(db, o, 'recibida_isp')).toEqual({ primera: null, igualada: false })
+    expect(filtros.gte).toEqual(['creado_en', ISP_PRUEBA_DESDE])
+  })
+  it('la primera ISP con la forma nueva, igualada después: las siguientes salen', async () => {
+    const { db } = base([{ entry_id: 'e-nueva', creado_en: '2026-12-10T10:00:00Z' }], [{ igualado_en: '2026-12-11T09:00:00Z' }])
+    expect(await subclaseProbada(db, o, 'recibida_isp')).toEqual({ primera: '2026-12-10T10:00:00Z', igualada: true })
+  })
+  it('la retención no cambia: su prueba de antes sigue valiendo', async () => {
+    const { db, filtros } = base([{ entry_id: 'e-418', creado_en: '2026-12-05T13:00:00Z' }], [{ igualado_en: '2026-12-05T16:08:00Z' }])
+    expect(await subclaseProbada(db, o, 'recibida_retencion')).toEqual({ primera: '2026-12-05T13:00:00Z', igualada: true })
+    expect(filtros.gte).toEqual(['creado_en', '1970-01-01T00:00:00Z'])
   })
 })

@@ -102,9 +102,14 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
  * es ISP no lleva 477 (leerRecibida no la deja salir), y la intracomunitaria no sale por la conexión: la que está en ERP10 con
  * 477 es una ISP interior.
  */
-const CUENTA_DE_LA_SUBCLASE: Record<Subclase, { cuenta: string; que: string }> = {
+/** A30b · Desde cuándo vale la prueba de la ISP (la forma con ProrrataIva). */
+export const ISP_PRUEBA_DESDE = '2026-12-05T17:30:00Z'
+
+const CUENTA_DE_LA_SUBCLASE: Record<Subclase, { cuenta: string; que: string; desde?: string }> = {
   recibida_retencion: { cuenta: '4751%', que: 'llevan retención' },
-  recibida_isp: { cuenta: '477%', que: 'son de inversión del sujeto pasivo' },
+  // A30b · Desde aquí la ISP se manda distinta (con ProrrataIva): la prueba de antes (la 2/418, que salió sin su 477 y QBO
+  // completó a mano) no vale para esta forma. Cuenta como primera la primera ISP mandada desde esta fecha.
+  recibida_isp: { cuenta: '477%', que: 'son de inversión del sujeto pasivo', desde: ISP_PRUEBA_DESDE },
 }
 export async function subclaseProbada(db: Db, o: { accountId: string; companyId: string }, sub: Subclase): Promise<Probada> {
   const marca = CUENTA_DE_LA_SUBCLASE[sub]
@@ -118,7 +123,7 @@ export async function subclaseProbada(db: Db, o: { accountId: string; companyId:
   let primera: string | null = null
   for (let i = 0; i < ids.length; i += 100) {
     const { data, error } = await db.from('conta_erp10_envio').select('creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
-      .eq('clase', 'recibida').eq('estado', 'en_erp10').in('entry_id', ids.slice(i, i + 100)).order('creado_en', { ascending: true }).limit(1)
+      .eq('clase', 'recibida').eq('estado', 'en_erp10').in('entry_id', ids.slice(i, i + 100)).gte('creado_en', marca.desde ?? '1970-01-01T00:00:00Z').order('creado_en', { ascending: true }).limit(1)
     if (error) throw new Error(`no se ha podido leer lo que ya ha salido a ERP10: ${error.message}`)
     const c = ((data ?? []) as { creado_en: string }[])[0]?.creado_en ?? null
     if (c && (!primera || c < primera)) primera = c
