@@ -516,7 +516,8 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 <Caja sitio="iva-9" rotulo="%" para="ke-ret-tipo" centro gris><input id="ke-ret-tipo" readOnly tabIndex={-1} value={b.retencion?.tipo ?? ''} /></Caja>
                 <Caja sitio="iva-10" rotulo="Cuota" para="ke-ret-cuota" centro num gris><input id="ke-ret-cuota" readOnly tabIndex={-1} value={b.retencion?.importe ?? ''} /></Caja>
                 <Caja sitio="iva-11" num total ambar={!!comprobacion('suma')} {...marcaComprobacion('suma')}>
-                  <input id="ke-total" readOnly tabIndex={-1} aria-label="Total factura" data-prueba="total" value={cifra(total)} />
+                  <input id="ke-total" readOnly tabIndex={-1} aria-label="Total factura" value={cifra(total)} />
+                  <span className="kr-oculto" data-prueba="total">{cifra(total)}</span>
                 </Caja>
               </fieldset>
 
