@@ -1,0 +1,10 @@
+# A20f · El 502 de QBO, atado a la ficha de su titular (la persona física de su Cegid, con su NIF), con el nombre y la dirección
+# de Cegid: sin NIF, «Emitir las facturas» de noviembre para por él. Decisión de Julio (03/12, 17:30).
+# Rama conta/a20f-ficha-502. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0700  Datos: la fila de cobro del 502 en QBO pasa a la ficha del titular; su «Atar» a mano; su ficha fiscal con los datos de
+#         Cegid, apuntados. Con su guarda y su respaldo. Pide autorizo.
+#
+# No manda ni emite. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a20f-ficha-502.sql
+supabase/migrations/20261209T0700_a20f_ficha_502.sql

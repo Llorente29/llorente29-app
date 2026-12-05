@@ -1,0 +1,10 @@
+# A17c · La revisión «bien» de la factura de Contasimple (serie 3) del 54 de noviembre queda sustituida: esa factura ya no existe
+# (A17b: su línea está en la 2026/3/123). Sin ella, «Todo correcto» de la serie 3 para con «hay 11 marcadas como bien, de 10».
+# Rama conta/a17c-revision-54-serie-3. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0600  Datos: 1 fila de conta_factura_revision (sustituido_at/sustituido_por). Con su guarda. Pide autorizo (update).
+#
+# No toca correcciones, ni lo mandado a Cegid, ni las decisiones, ni el visto bueno de la serie 1. No manda ni emite.
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a17c-revision-54-serie-3.sql
+supabase/migrations/20261209T0600_a17c_revision_54_serie_3.sql

@@ -1,0 +1,4 @@
+# A21d · Fuera de lo traído de 2026 de QBO los 3/2289 y 3/2597, que ERP10 no cuenta en su mayor. Cambia filas: con autorizo.
+# Rama conta/a21d-fuera-dos-asientos. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a21d-fuera-dos-asientos.sql
+supabase/migrations/20261209T2200_a21d_fuera_dos_asientos.sql

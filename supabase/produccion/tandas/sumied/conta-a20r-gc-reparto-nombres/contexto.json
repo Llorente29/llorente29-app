@@ -1,0 +1,21 @@
+{
+ "_que": "A20r · contexto de producción (1800), medido en SOLO LECTURA el 04/12 a las 08:10: «Salida a ERP10» de noviembre de QBO no lee los asientos de GoCardless: «record \"v_r\" has no field \"numero\"» (A20p, 1600, aplicada). conta_gc_devolucion está, con las 4 de MONTI. Probado en solo lectura: con alias, v_r.numero = 2026/1/2904, código 826, 72,60. La 1800 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-04T07:10Z",
+ "tanda": {
+  "supabase/migrations/20261209T1800_a20r_gc_reparto_nombres.sql": "70b827064e70a2ed17e0f63caeb7f5e1"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_gc_asientos_plan(uuid,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
