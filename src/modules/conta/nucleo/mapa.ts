@@ -28,7 +28,7 @@ import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import { PRODUCTOS, cumple, type Condicion, type Contexto, type Interruptor } from '@/modules/conta/esqueleto/productos'
 import type { IconoNucleo } from './iconos'
 
-export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho'
+export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho' | 'administracion'
 
 export interface Boton {
   id: string
@@ -190,6 +190,8 @@ const FACTURAS_MES = b('facturasMes', 'Facturas del mes', 'facturacion', R.factu
 const FACTURAR_MES = b('facturarMes', 'Facturar el mes', 'facturacion', R.facturarMes, [R.facturarMes], { solo: 'gestoria', pestana: 'Facturar el mes' })
 
 const atajo = (x: Boton): Boton => ({ ...x, atajo: true })
+// A01 · Administración › «Importación empresa» (Julio, 05/12: de ERP10 a Sumied los ~200 clientes de QBO, inactivos).
+const IMPORTACION_EMPRESA = b('importacionEmpresa', 'Importación empresa', 'documentos', R.importarEmpresa, [R.importarEmpresa], { pestana: 'Importación empresa' })
 // K13r · La cinta de ERP10 (maqueta 17d, la tabla de dónde va cada botón aprobada por Julio el 05/12).
 const chico = (x: Boton): Boton => ({ ...x, chico: true })
 /** Lo que ERP10 tiene y Sumied aún no: en su sitio, apagado. */
@@ -301,6 +303,18 @@ export const MODULOS: Modulo[] = [
     pestanas: gruposDeLaboral().map((g) => ({ id: `laboral-${g.titulo.toLowerCase().replace(/\s+/g, '-')}`, etiqueta: g.titulo, grupos: [g] })),
   },
   {
+    // A01 · La cinta de Administración de ERP10 (capturas del 05/12, maqueta 18a1): solo «Importación empresa» funciona.
+    id: 'administracion', etiqueta: 'Administración', letra: 'A', nombreErp10: 'Administración', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
+    pestanas: [{
+      id: 'administracion', etiqueta: 'Administración', grupos: [
+        { titulo: 'Configuración', botones: [apagado('configuracionApp', 'Configuración', 'parametros')] },
+        { titulo: 'Control de accesos', botones: [apagado('usuarios', 'Usuarios', 'personas'), apagado('informeAccesos', 'Informe accesos', 'documentos'), apagado('permisosUsuario', 'Permisos por usuario', 'personas'), apagado('permisosModulo', 'Permisos por módulo', 'tablas')] },
+        { titulo: 'Utilidades empresas', botones: [apagado('exportacionEmpresa', 'Exportación empresa', 'extracto'), IMPORTACION_EMPRESA, apagado('certificadosDigitales', 'Certificados digitales', 'certificados')] },
+        { titulo: 'Otras utilidades', botones: [apagado('asistenciaRemota', 'Asistencia remota', 'utilidades'), apagado('copiaSeguridad', 'Copia de seguridad', 'documentos'), apagado('procesarEmpresa', 'Procesar empresa', 'parametros')] },
+      ],
+    }],
+  },
+  {
     id: 'despacho', etiqueta: 'Despacho', letra: 'D', nombreErp10: 'Despacho', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
     pestanas: [{ id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
   },
@@ -312,7 +326,7 @@ export const MODULOS: Modulo[] = [
  * apagadas (Julio, 05/12, opción A).
  */
 export const LETRAS: { letra: string; nombre: string; modulo: IdModulo | null }[] = [
-  { letra: 'A', nombre: 'Administración', modulo: null },
+  { letra: 'A', nombre: 'Administración', modulo: 'administracion' },
   { letra: 'D', nombre: 'Despacho', modulo: 'despacho' },
   { letra: 'L', nombre: 'Laboral', modulo: 'personal' },
   { letra: 'C', nombre: 'Contabilidad', modulo: 'contabilidad' },

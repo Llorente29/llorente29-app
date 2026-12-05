@@ -65,6 +65,7 @@ import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
 import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
 import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
+import ImportacionEmpresa from '@/modules/conta/administracion/ImportacionEmpresa'
 import { DatosClientesPage } from '@/modules/conta/gestoria/r23h/pagina'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
 import LiquidacionPlataformaPage from '@/modules/conta/ventas/LiquidacionPlataformaPage'
@@ -206,6 +207,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
+    // A01 · Administración › «Importación empresa», como en ERP10 (los .zip de su «Exportación empresa»).
+    { path: CONTA.rutas.importarEmpresa, element: enMarco(<ImportacionEmpresa />, 'Importación empresa', true) },
     // A19c (03/12) · «Cobros del mes» (A19) se quitó: Julio la rechazó. Quien entre por su dirección cae en el Inicio de Clientes y cuotas.
     { path: CONTA.rutas.elMesGestoria, element: <LlevarAVentas a={CONTA.rutas.inicioGestoria} /> },
     // R23h · «Datos de los clientes» (sin entrada propia en el menú: se llega desde Clientes).

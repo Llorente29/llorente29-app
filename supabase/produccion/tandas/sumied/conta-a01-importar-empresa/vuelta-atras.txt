@@ -1,0 +1,3 @@
+# A01 · la vuelta atrás de la 0900: quita las dos tablas y las tres funciones (las empresas importadas se quedan).
+cuenta: scripts/conta/produccion/cuentas/a01-importar-empresa.sql
+supabase/vuelta-atras/20261211T0900_a01_importar_empresa.down.sql
