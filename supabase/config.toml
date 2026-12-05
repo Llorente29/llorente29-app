@@ -504,3 +504,8 @@ verify_jwt = true
 # conta-justificantes-despertar con x-cron-secret (CRON_SECRET), sin sesión.
 [functions.conta-banco-justificantes]
 verify_jwt = false
+
+# (05/12) conta-importar-empresa · A01. Administración › «Importación empresa»: los .zip de «Exportación
+# empresa» de ERP10, cada empresa dada de alta INACTIVA en el despacho. Con la sesión de quien importa.
+[functions.conta-importar-empresa]
+verify_jwt = true
