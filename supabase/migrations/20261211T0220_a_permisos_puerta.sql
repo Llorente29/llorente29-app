@@ -13,9 +13,20 @@
 --   · El analizador de la tanda NO clasifica «alter role»: este fichero va con «autorizo» por esta cabecera. Toca la
 --     entrada de TODAS las peticiones de la API, también las del pedido.
 --   · El aviso a la API (notify) sale al confirmar: en el ensayo (ROLLBACK) no sale nunca.
---   · Si la función fallase para todos, la vuelta atrás quita el ajuste y vuelve a avisar.
+--   · Si la función fallase para todos, la vuelta atrás quita el ajuste y vuelve a avisar. Es un punto único de fallo de
+--     la API entera: por eso, antes del real, el ensayo de staging DE VERDAD (.github/workflows/ensayo-permisos-staging.yml)
+--     la pone con COMMIT y hace peticiones HTTP reales (anon, clave de servicio, una persona de Folvy y una con límites), y
+--     la vuelta atrás de la 0200 se niega mientras la puerta siga puesta.
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261211T0220_a_permisos_puerta.down.sql
 
+-- Antes de engancharla: la función existe y, sin persona (como anon o la clave de servicio), sale sin error. Si no, este
+-- fichero para aquí y la API sigue como estaba.
+do $$ begin
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.path', '/rpc/una_prueba', true);
+  perform set_config('request.method', 'POST', true);
+  perform public.conta_antes_de_cada_peticion();
+end $$;
 alter role authenticator set pgrst.db_pre_request = 'public.conta_antes_de_cada_peticion';
 notify pgrst, 'reload config';

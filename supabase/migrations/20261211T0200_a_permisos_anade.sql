@@ -15,12 +15,16 @@
 --   1. La puerta de la API (conta_antes_de_cada_peticion, la engancha la 0220). A quien tiene fila:
 --      · una función solo si está en conta_acceso_recurso y su nivel en ese módulo/apartado llega (leer 1, cambiar 2,
 --        borrar 3). Las que no están clasificadas: no (403);
---      · una tabla: leer, si tiene RLS (decide la 0210); escribir o borrar, solo con nivel 2 o 3 en su módulo.
---   2. La RLS (0210): una política RESTRICTIVA en cada tabla: con fila, solo las tablas de los módulos que ve y, si tiene
---      «solo estas empresas», solo las filas de esas empresas. Sin fila, la política da sí sin leer nada más (memo por
---      transacción, como _cuenta_activa).
+--      · una tabla solo si está clasificada: leer con nivel 1 en su módulo; escribir 2 y borrar 3 en su módulo (lo común,
+--        en administración). Las no clasificadas (las de Folvy): no, tampoco leer.
+--   2. La RLS (0210): una política RESTRICTIVA SOLO en las tablas de Sumied («propia»): con fila, solo las de los
+--      módulos que ve y, con «solo estas empresas», solo las filas de esas empresas. Nunca en una tabla de Folvy ni en
+--      una común. Sin fila, da sí sin leer nada más.
 --   3. Las tres funciones que deciden si alguien puede con una empresa (_conta_gestoria_puede y las dos de impuestos)
 --      miran también «solo estas empresas» (0210).
+-- «Solo estas empresas» NO es todavía una frontera de seguridad: hay cientos de funciones que reciben una empresa y no
+-- lo miran, tablas que solo llevan account_id y Storage. Lo dice el PR.
+-- El perfil NO sube el papel (role) de nadie: un trabajador sigue trabajador. Solo «Administrador» es admin.
 -- Las funciones de la base son del dueño (postgres, BYPASSRLS): dentro de una función permitida por la puerta se lee lo
 -- que esa función enseña, como hoy.
 --
@@ -43,20 +47,35 @@ create table if not exists public.conta_acceso (
   cambiado_at timestamptz not null default now(),
   primary key (account_id, user_id)
 );
+-- Para la puerta y la política: ¿tiene esta persona alguna fila? (casi nadie: la salida rápida).
+create index if not exists conta_acceso_usuario_idx on public.conta_acceso (user_id);
 alter table public.conta_acceso enable row level security;
 -- Nadie la lee ni la escribe por la API: las funciones de abajo (y la puerta).
 revoke all on public.conta_acceso from anon, authenticated;
 
--- Las reglas: a qué módulo y apartado va cada función o tabla, por su nombre. La primera que casa (orden) manda.
+-- Las reglas: a qué módulo y apartado va cada función o tabla, por su nombre. La primera que casa (orden) manda. SOLO
+-- prefijos de Sumied (conta_, lab_, journal_, bank_, tax_…) y listas escritas a mano: una tabla o función de Folvy
+-- (pedidos, cocina, turnos, empleados, fichajes, nóminas, albaranes…) no casa con ninguna: a quien tiene límites la
+-- puerta se la niega (también leer), y nunca lleva la política acc_limite.
+--   · modulo 'comun': se LEE con cualquier perfil; escribir pide nivel 2 (borrar 3) en escribe_en (administración); sin
+--     escribe_en, no se escribe por la API.
+--   · modulo 'propio': lo de cada persona (su perfil, sus vistas guardadas): lo decide su RLS y el disparador de la 0210.
+--   · propia: tabla solo de Sumied, que lleva la política restrictiva acc_limite (_acc_politica_poner, 0210).
 create table if not exists public.conta_acceso_regla (
   orden int not null,
   tipo text not null check (tipo in ('rpc', 'tabla', 'ambos')),
   patron text not null,
-  modulo text not null check (modulo in ('comun', 'administracion', 'despacho', 'contabilidad', 'facturacion', 'impuestos', 'personal')),
+  modulo text not null constraint conta_acceso_regla_modulo_ok
+    check (modulo in ('comun', 'propio', 'administracion', 'despacho', 'contabilidad', 'facturacion', 'impuestos', 'personal')),
   apartado text,
   por_que text not null,
   primary key (orden, tipo)
 );
+-- Se puede pasar sobre una versión anterior de este fichero (staging): sin su lista de módulos de antes (no tenía
+-- «propio») y con las columnas nuevas, si faltan.
+alter table public.conta_acceso_regla drop constraint if exists conta_acceso_regla_modulo_check;
+alter table public.conta_acceso_regla add column if not exists escribe_en text;
+alter table public.conta_acceso_regla add column if not exists propia boolean default false;
 alter table public.conta_acceso_regla enable row level security;
 revoke all on public.conta_acceso_regla from anon, authenticated;
 
@@ -72,6 +91,10 @@ create table if not exists public.conta_acceso_recurso (
   origen text not null default 'regla' check (origen in ('regla', 'mano')),
   primary key (tipo, recurso)
 );
+-- En las tablas: el módulo en el que se pide nivel para escribir (null = el suyo). Lo común se escribe en administración.
+alter table public.conta_acceso_recurso add column if not exists escribe_en text;
+-- Tabla solo de Sumied: lleva acc_limite.
+alter table public.conta_acceso_recurso add column if not exists propia boolean default false;
 alter table public.conta_acceso_recurso enable row level security;
 revoke all on public.conta_acceso_recurso from anon, authenticated;
 
@@ -90,43 +113,62 @@ alter table public.conta_acceso_evento enable row level security;
 revoke all on public.conta_acceso_evento from anon, authenticated;
 
 -- ── Las reglas de hoy ──────────────────────────────────────────────────────────────────────────────────────────────────
-insert into public.conta_acceso_regla (orden, tipo, patron, modulo, apartado, por_que) values
-  -- Lo de arrancar y lo que no es de ningún módulo (el P01f, «arranque»).
-  (10, 'rpc', '^(mis_empresas|cambiar_empresa|get_effective_permissions|has_permission|current_user_[a-z_]+|conta_despacho_soy|conta_acceso_mio|conta_usuario_clave_cambiada|conta_despacho_por_direccion|conta_hoy|conta_nombre_[a-z_]+|conta_numero_texto|conta_pais_nombre|conta_paises_ue|conta_interruptores_de_cuenta|conta_json_seguro|conta_euros_exactos|conta_codigos_cortos|conta_novedades[a-z_]*|is_feature_enabled)$', 'comun', null, 'arranque y utilidades sin datos de un módulo'),
-  (10, 'tabla', '^(accounts|user_profiles|user_active_account|user_saved_view|user_item_unit_pref|feature_flags|account_gestoria_config|company|conta_user_pref|conta_usuario|tax_rate|withholding_rate|payment_method|payment_term|fiscal_year|fiscal_period_lock|conta_cp_municipio|conta_provincia_cp|conta_clave_regimen|conta_tipo_factura|tax_holiday|tax_holiday_year|conta_codigo_corto|security_audit_log)$', 'comun', null, 'arranque y tablas generales'),
+-- (orden, tipo, patrón, módulo, apartado, escribe_en, propia, por qué). Se reescriben si el fichero se pasa otra vez.
+insert into public.conta_acceso_regla (orden, tipo, patron, modulo, apartado, escribe_en, propia, por_que) values
+  -- Lo de arrancar (el P01f, «arranque»): funciones que solo leen o que solo tocan lo de la persona. Piden ver.
+  (10, 'rpc', '^(mis_empresas|cambiar_empresa|get_effective_permissions|has_permission|current_user_[a-z_]+|conta_despacho_soy|conta_acceso_mio|conta_usuario_clave_cambiada|conta_despacho_por_direccion|conta_hoy|conta_nombre_[a-z_]+|conta_numero_texto|conta_pais_nombre|conta_paises_ue|conta_interruptores_de_cuenta|conta_json_seguro|conta_euros_exactos|conta_codigos_cortos|conta_novedades[a-z_]*|is_feature_enabled)$', 'comun', null, null, false, 'arranque'),
+  -- Lo común de la cuenta y de la empresa: lo lee cualquiera; escribirlo pide modificar (borrar, borrar) en administración.
+  (10, 'tabla', '^(accounts|feature_flags|account_gestoria_config|company|tax_rate|withholding_rate|payment_method|payment_term|fiscal_year|fiscal_period_lock|conta_cp_municipio|conta_provincia_cp|conta_clave_regimen|conta_tipo_factura|tax_holiday|tax_holiday_year|conta_codigo_corto)$', 'comun', null, 'administracion', false, 'tablas comunes: se leen; se escriben con administración'),
+  -- Lo de cada persona: su RLS de siempre y el disparador de la 0210.
+  (11, 'tabla', '^(user_profiles|user_active_account|user_saved_view|user_item_unit_pref|conta_user_pref|security_audit_log)$', 'propio', null, null, false, 'lo de cada persona'),
   -- A · Administración.
-  (20, 'ambos', '^(conta_usuario[a-z_]*|conta_usuarios[a-z_]*|conta_acceso[a-z_]*|conta_despacho_direccion[a-z_]*|conta_entrada_[a-z_]+|invitar[a-z_]*|invite[a-z_]*|account_email_log|conta_contrasena_intento)$', 'administracion', 'usuarios', 'usuarios y permisos'),
-  -- L · Laboral.
-  (30, 'ambos', '^(lab_|laboral|empleado|employee|nomina|payroll|turno|shift|fichaje|fichar|clock_|vacacion|ausencia|absence|horario|schedule|rota_|timesheet|hr_|staff|trabajador|convenio|labor_model|conta_propuesta_nomina)', 'personal', 'laboral', 'Laboral'),
-  -- O · Obligaciones (impuestos).
-  (40, 'ambos', '^(conta_cert|tax_certificate|conta_certificado)', 'impuestos', 'certificados', 'certificados'),
-  (41, 'ambos', '^(conta_impuesto|aeat|modelo_|sii_|conta_sii|tax_|company_tax|conta_iva|conta_sociedades|conta_obligacion|conta_presenta|conta_modelo|conta_apunte_pago_modelo|conta_303|conta_390|conta_347|conta_349|conta_dl1_303|conta_s01p4_303|conta_s01p6_303|conta_s01q7_303)', 'impuestos', 'impuestos', 'impuestos'),
+  (20, 'ambos', '^(conta_usuario[a-z_]*|conta_usuarios[a-z_]*|conta_acceso[a-z_]*|conta_despacho_direccion[a-z_]*|conta_entrada_[a-z_]+|conta_contrasena_intento|conta_interruptor_cambiar)$', 'administracion', 'usuarios', null, true, 'usuarios y permisos'),
+  -- L · Laboral: solo lo de Sumied (lab_). Empleados, turnos, fichajes, PIN del quiosco y nóminas de Folvy no casan.
+  (30, 'ambos', '^(lab_[a-z0-9_]+|conta_propuesta_nomina[a-z_]*)$', 'personal', 'laboral', null, true, 'Laboral de Sumied'),
+  -- O · Obligaciones.
+  (40, 'ambos', '^(conta_cert[a-z_]*|tax_certificate[a-z_]*)$', 'impuestos', 'certificados', null, true, 'certificados'),
+  (41, 'ambos', '^(conta_impuesto|conta_sii|conta_iva|conta_sociedades|conta_obligacion|conta_presenta|conta_modelo|conta_apunte_pago_modelo|conta_303|conta_390|conta_347|conta_349|conta_dl1_303|conta_s01p4_303|conta_s01p6_303|conta_s01q7_303|company_tax_|tax_return|tax_form|tax_obligation|tax_advisor|tax_client)', 'impuestos', 'impuestos', null, true, 'impuestos'),
   -- D · Despacho.
-  (50, 'ambos', '^conta_portal', 'despacho', 'portal', 'el portal de los clientes'),
-  (51, 'ambos', '^(conta_gestoria|conta_despacho|conta_asesoria|conta_pantalla_(clientes|ficha|asignar)|conta_ficha_|conta_cartera|conta_crm|conta_cliente_juntar|conta_clientes_datos|conta_bitrix|conta_cliente_(dato|datos|cp|union|direccion)|conta_lista_clientes|conta_direccion_en_bitrix)', 'despacho', 'clientes', 'clientes del despacho'),
+  (50, 'ambos', '^conta_portal', 'despacho', 'portal', null, true, 'el portal de los clientes'),
+  (51, 'ambos', '^(conta_gestoria|conta_despacho|conta_asesoria|conta_pantalla_(clientes|ficha|asignar)|conta_ficha_|conta_cartera|conta_crm|conta_cliente_juntar|conta_clientes_datos|conta_bitrix|conta_cliente_(dato|datos|cp|union|direccion)|conta_lista_clientes|conta_direccion_en_bitrix)', 'despacho', 'clientes', null, true, 'clientes del despacho'),
   -- F · Facturación (el P01f «Facturación y cobros»).
-  (60, 'ambos', '^(conta_qbo_emision|conta_erp10|conta_x36|conta_numeracion_sumied|conta_numero_previsto)', 'facturacion', 'emitir', 'emitir y salida a ERP10'),
-  (61, 'ambos', '^(conta_envio|conta_factura_envio|conta_correo_facturas|conta_canal_de_factura|conta_recordatorio)', 'facturacion', 'envio', 'enviar las facturas'),
-  (62, 'ambos', '^(conta_linea|conta_servicio|conta_paquete|conta_tarifa|conta_cuota|conta_recibo|conta_qbo|conta_cegid|conta_gc_|conta_mandato|conta_cobro_cliente|conta_precio|conta_cambio_precios|conta_cliente|conta_lista_del_mes|conta_dia_cobro|conta_enlace_pago|conta_stripe|conta_redsys|conta_remesa|conta_cobro_remesa|conta_pantalla_(cobro|factura_recibo)|conta_cifras_del_cobro)', 'facturacion', 'cuotas', 'clientes y cuotas'),
-  (63, 'ambos', '^(customer_invoice|customer_fiscal|conta_factura|conta_cobro|conta_venta|conta_emitida|conta_tpv|conta_liquidacion|conta_resumen_ventas|conta_unidad_ventas|conta_devoluciones|conta_comision|party)', 'facturacion', 'ventas', 'ventas y cobros'),
-  (64, 'ambos', '^(supplier|conta_recibida|conta_proveedor|conta_pago|conta_compra|conta_gasto|conta_justificante|conta_repartidor|conta_esperadas|conta_esperan|conta_llegada|conta_reclamacion|conta_recibe_mercancia|conta_recepcion|invoice)', 'facturacion', 'compras', 'compras y pagos'),
+  (60, 'ambos', '^(conta_qbo_emision|conta_erp10|conta_x36|conta_numeracion_sumied|conta_numero_previsto)', 'facturacion', 'emitir', null, true, 'emitir y salida a ERP10'),
+  (61, 'ambos', '^(conta_envio|conta_factura_envio|conta_correo_facturas|conta_canal_de_factura|conta_recordatorio)', 'facturacion', 'envio', null, true, 'enviar las facturas'),
+  (62, 'ambos', '^(conta_linea|conta_servicio|conta_paquete|conta_tarifa|conta_cuota|conta_recibo|conta_qbo|conta_cegid|conta_gc_|conta_mandato|conta_cobro_cliente|conta_precio|conta_cambio_precios|conta_cliente|conta_lista_del_mes|conta_dia_cobro|conta_enlace_pago|conta_stripe|conta_redsys|conta_remesa|conta_cobro_remesa|conta_pantalla_(cobro|factura_recibo)|conta_cifras_del_cobro)', 'facturacion', 'cuotas', null, true, 'clientes y cuotas'),
+  (63, 'ambos', '^(customer_invoice[a-z_]*|conta_factura|conta_cobro|conta_venta|conta_emitida|conta_tpv|conta_liquidacion|conta_resumen_ventas|conta_unidad_ventas|conta_devoluciones|conta_comision)', 'facturacion', 'ventas', null, true, 'ventas y cobros de Sumied'),
+  -- Terceros (C04) y proveedores: compartidos con Folvy, ESCRITOS A MANO. La puerta los mira; no llevan acc_limite.
+  (64, 'ambos', '^(party|party_role|party_merge|customer_fiscal|party_add_role|party_merge_do|party_merge_undo|party_nif|party_save_customer|party_set_archived)$', 'facturacion', 'ventas', null, false, 'terceros, a mano (compartidos con Folvy)'),
+  (65, 'ambos', '^(conta_recibida|conta_proveedor|conta_pago|conta_compra|conta_gasto|conta_justificante|conta_repartidor|conta_esperadas|conta_esperan|conta_llegada|conta_reclamacion|conta_recibe_mercancia|conta_recepcion)', 'facturacion', 'compras', null, true, 'compras y pagos de Sumied'),
+  (66, 'ambos', '^(supplier|supplier_alias|supplier_contact|supplier_expected_invoice|supplier_invoice|supplier_invoice_(line|tax|payment|payment_log|expense|expense_dato|change|receipt|request|auto|no_es_la_misma)|supplier_invoice_(iban_decide|not_duplicate|repetida|repetidas_que_hay))$', 'facturacion', 'compras', null, false, 'proveedores y facturas recibidas, a mano (compartidos con Folvy)'),
   -- C · Contabilidad.
-  (70, 'ambos', '^(conta_cierre|conta_cerrar|conta_reabrir|conta_cerrado|conta_ultimo_dia_cerrado|conta_mes_|conta_por_cerrar|conta_vence_de_cierre|conta_ejercicio|conta_apertura|fiscal_year_closing)', 'contabilidad', 'cierre', 'cierre y apertura'),
-  (71, 'ambos', '^(bank|conta_banco|conta_tesoreria|conta_revolut|conta_gocardless|conta_conciliar|conta_regla|conta_abono|conta_catcher|conta_pasarela|conta_traspaso)', 'contabilidad', 'tesoreria', 'bancos y tesorería'),
-  (72, 'ambos', '^(conta_libro|conta_balance|conta_sumas|conta_mayor|conta_diario|conta_anuales|conta_estado|conta_cifras|conta_saldo|conta_resultado)', 'contabilidad', 'listados', 'listados'),
-  (73, 'ambos', '^(conta_import|conta_traer|conta_documento|conta_digitaliz|conta_puerta|conta_diez|conta_lote|conta_lectura|conta_subida|conta_programa_anterior)', 'contabilidad', 'importaciones', 'importaciones'),
-  (74, 'ambos', '^(company_chart|company_plan|conta_plan|conta_cuenta|account_chart|company_account|conta_mapeo|conta_empresa_|conta_eje_analitico)', 'contabilidad', 'definiciones', 'definiciones'),
-  (75, 'ambos', '^(journal|conta_asiento|conta_proponer|conta_propuesta|conta_borrador|conta_mirar|conta_no_propuesta|conta_hoja|conta_enlace|conta_apuntad|conta_pasada)', 'contabilidad', 'asientos', 'asientos'),
-  -- Lo demás de contabilidad (company_* y conta_*): el módulo, sin apartado.
-  (90, 'ambos', '^(conta_|company_)', 'contabilidad', null, 'el resto de contabilidad')
-on conflict do nothing;
+  (70, 'ambos', '^(conta_cierre|conta_cerrar|conta_reabrir|conta_cerrado|conta_ultimo_dia_cerrado|conta_mes_|conta_por_cerrar|conta_vence_de_cierre|conta_ejercicio|conta_apertura|fiscal_year_closing$)', 'contabilidad', 'cierre', null, true, 'cierre y apertura'),
+  (71, 'ambos', '^(bank_|conta_banco|conta_tesoreria|conta_revolut|conta_gocardless|conta_conciliar|conta_regla|conta_abono|conta_catcher|conta_pasarela|conta_traspaso)', 'contabilidad', 'tesoreria', null, true, 'bancos y tesorería'),
+  (72, 'ambos', '^(conta_libro|conta_balance|conta_sumas|conta_mayor|conta_diario|conta_anuales|conta_estado|conta_cifras|conta_saldo|conta_resultado)', 'contabilidad', 'listados', null, true, 'listados'),
+  (73, 'ambos', '^(conta_import|conta_traer|conta_documento|conta_digitaliz|conta_puerta|conta_diez|conta_lote|conta_lectura|conta_subida|conta_programa_anterior)', 'contabilidad', 'importaciones', null, true, 'importaciones'),
+  (74, 'ambos', '^(company_chart|company_plan|conta_plan|conta_cuenta|company_account|conta_mapeo|conta_empresa_|conta_eje_analitico)', 'contabilidad', 'definiciones', null, true, 'definiciones'),
+  (75, 'ambos', '^(journal_|conta_asiento|conta_proponer|conta_propuesta|conta_borrador|conta_mirar|conta_no_propuesta|conta_hoja|conta_enlace|conta_apuntad|conta_pasada)', 'contabilidad', 'asientos', null, true, 'asientos'),
+  -- Lo demás de Sumied: las tablas de empresa de Sumied, a mano, y el resto de conta_.
+  (89, 'tabla', '^company_(activity|doubt|relation|lease|person|inbound_address|inbound_sender)$', 'contabilidad', null, null, true, 'datos de la empresa de Sumied, a mano'),
+  (90, 'ambos', '^conta_', 'contabilidad', null, null, true, 'el resto de Sumied')
+on conflict (orden, tipo) do update set patron = excluded.patron, modulo = excluded.modulo, apartado = excluded.apartado,
+  escribe_en = excluded.escribe_en, propia = excluded.propia, por_que = excluded.por_que;
+-- Una regla de una versión anterior que ya no está (staging): fuera.
+delete from public.conta_acceso_regla r
+ where (r.orden, r.tipo) not in (values (10, 'rpc'), (10, 'tabla'), (11, 'tabla'), (20, 'ambos'), (30, 'ambos'), (40, 'ambos'),
+   (41, 'ambos'), (50, 'ambos'), (51, 'ambos'), (60, 'ambos'), (61, 'ambos'), (62, 'ambos'), (63, 'ambos'), (64, 'ambos'),
+   (65, 'ambos'), (66, 'ambos'), (70, 'ambos'), (71, 'ambos'), (72, 'ambos'), (73, 'ambos'), (74, 'ambos'), (75, 'ambos'),
+   (89, 'tabla'), (90, 'ambos'));
 
--- Clasifica lo que hay: cada función que puede llamar una persona con sesión y cada tabla con RLS. Lo nuevo de mañana se
--- clasifica volviendo a llamarla (la llama la prueba de staging y avisa de lo que queda fuera). No pisa lo puesto a mano.
+-- Clasifica lo que hay: cada función que puede llamar una persona con sesión y cada tabla o vista. Lo nuevo de mañana se
+-- clasifica volviendo a llamarla (la prueba de staging avisa de lo de Sumied que quede fuera). No pisa lo puesto a mano;
+-- lo que ya no casa con ninguna regla (y no es a mano) sale de la lista: a quien tiene límites, cerrado.
 create or replace function public._acc_clasificar()
 returns int language plpgsql volatile security definer set search_path = public as $$
 declare n int;
 begin
+  create temp table if not exists _acc_casa (tipo text, recurso text, nivel smallint, modulo text, apartado text,
+    escribe_en text, propia boolean) on commit drop;
+  truncate _acc_casa;
   with f as (
     select p.proname as recurso,
            -- Lo que pide: borrar si lo dice el nombre, modificar si cambia algo (volatile), si no, ver.
@@ -137,77 +179,84 @@ begin
        and p.prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', p.oid, 'execute')
      group by p.proname),
   t as (
-    select c.relname as recurso from pg_class c
-     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v') and not c.relispartition),
+    select c.relname as recurso, (c.relkind in ('r', 'p') and c.relrowsecurity) as con_rls from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v') and not c.relispartition and c.relname !~ '^_'),
   todo as (
-    select 'rpc'::text as tipo, f.recurso, f.nivel from f
-    union all select 'tabla', t.recurso, 1 from t),
-  casa as (
-    select distinct on (todo.tipo, todo.recurso) todo.tipo, todo.recurso, todo.nivel, r.modulo, r.apartado
-      from todo join public.conta_acceso_regla r on (r.tipo = todo.tipo or r.tipo = 'ambos') and todo.recurso ~ r.patron
-     where todo.recurso ~ '^[a-z_][a-z0-9_]*$'
-     order by todo.tipo, todo.recurso, r.orden)
-  insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel, origen)
-  select tipo, recurso, modulo, apartado, nivel, 'regla' from casa
-  on conflict (tipo, recurso) do update set modulo = excluded.modulo, apartado = excluded.apartado, nivel = excluded.nivel
+    select 'rpc'::text as tipo, f.recurso, f.nivel, false as con_rls from f
+    union all select 'tabla', t.recurso, 1, t.con_rls from t)
+  insert into _acc_casa
+  select distinct on (todo.tipo, todo.recurso) todo.tipo, todo.recurso,
+         -- Lo común solo se lee: sus funciones piden ver.
+         (case when r.modulo = 'comun' then 1 else todo.nivel end)::smallint,
+         r.modulo, r.apartado, r.escribe_en, (coalesce(r.propia, false) and todo.tipo = 'tabla' and todo.con_rls)
+    from todo join public.conta_acceso_regla r on (r.tipo = todo.tipo or r.tipo = 'ambos') and todo.recurso ~ r.patron
+   where todo.recurso ~ '^[a-z_][a-z0-9_]*$'
+   order by todo.tipo, todo.recurso, r.orden;
+  delete from public.conta_acceso_recurso x
+   where x.origen = 'regla' and not exists (select 1 from _acc_casa c where c.tipo = x.tipo and c.recurso = x.recurso);
+  insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel, escribe_en, propia, origen)
+  select tipo, recurso, modulo, apartado, nivel, escribe_en, propia, 'regla' from _acc_casa
+  on conflict (tipo, recurso) do update set modulo = excluded.modulo, apartado = excluded.apartado, nivel = excluded.nivel,
+    escribe_en = excluded.escribe_en, propia = excluded.propia
    where public.conta_acceso_recurso.origen = 'regla';
   get diagnostics n = row_count;
   return n;
 end $$;
 revoke all on function public._acc_clasificar() from public, anon, authenticated;
 
-select public._acc_clasificar();
-
--- A mano, como decidió el P01f: emitir pide modificar en «emitir»; los interruptores de Ajustes, administración.
-insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel, origen) values
-  ('rpc', 'conta_qbo_emision_pedir', 'facturacion', 'emitir', 2, 'mano'),
-  ('rpc', 'conta_qbo_emision_seguir', 'facturacion', 'emitir', 2, 'mano'),
-  ('rpc', 'conta_qbo_emision_avance', 'facturacion', 'emitir', 1, 'mano'),
-  ('rpc', 'conta_interruptor_cambiar', 'administracion', 'usuarios', 2, 'mano')
-on conflict (tipo, recurso) do update set modulo = excluded.modulo, apartado = excluded.apartado, nivel = excluded.nivel, origen = 'mano';
-
 -- ── Lo que se mira en cada petición ────────────────────────────────────────────────────────────────────────────────────
 
 -- Los permisos de la persona en el despacho abierto, o null si no tiene límites (sin fila, Administrador, o
--- superadministrador de la plataforma). Una vez por transacción, usuario y despacho (memo local, como _cuenta_activa).
+-- superadministrador de la plataforma). Lo primero, sin coste: ¿tiene alguna fila que no sea de Administrador? (casi
+-- nadie; índice por user_id). PARALLEL RESTRICTED y sin ajustes de sesión (set_config no se puede en una consulta en
+-- paralelo): por eso no usa _cuenta_activa (que guarda su memo con set_config) sino su misma consulta, solo leyendo. La
+-- política la llama como «(select …)»: una vez por consulta.
 create or replace function public._acc_estado()
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql stable parallel restricted security definer set search_path = public as $$
 declare
   v_uid uuid := auth.uid();
   v_cuenta uuid;
-  v_clave text;
-  v_memo text := current_setting('sumied.acceso', true);
   v jsonb;
 begin
   if v_uid is null then return null; end if;
-  v_cuenta := public._cuenta_activa();
-  if v_cuenta is null then return null; end if;
-  v_clave := v_uid::text || ':' || v_cuenta::text || '|';
-  if v_memo like v_clave || '%' then
-    return nullif(substr(v_memo, length(v_clave) + 1), '')::jsonb;
+  if not exists (select 1 from public.conta_acceso a where a.user_id = v_uid and a.perfil <> 'administrador') then
+    return null;
   end if;
+  -- El despacho abierto: lo mismo que _cuenta_activa, sin escribir su memo.
+  select coalesce(
+    (select a.account_id
+       from public.user_active_account a
+       join public.user_profiles up on up.user_id = a.user_id and up.account_id = a.account_id and up.active
+      where a.user_id = v_uid),
+    (select up.account_id
+       from public.user_profiles up
+      where up.user_id = v_uid and up.active and up.account_id is not null
+      order by up.created_at, up.account_id
+      limit 1)) into v_cuenta;
+  if v_cuenta is null then return null; end if;
   select jsonb_build_object('perfil', a.perfil, 'modulos', a.modulos, 'apartados', a.apartados,
                             'todas', a.todas_empresas, 'empresas', to_jsonb(a.empresas))
     into v
     from public.conta_acceso a
    where a.account_id = v_cuenta and a.user_id = v_uid and a.perfil <> 'administrador';
-  if v is not null and public.current_user_is_admin() then v := null; end if;
-  perform set_config('sumied.acceso', v_clave || coalesce(v::text, ''), true);
+  if v is not null and exists (select 1 from public.platform_admins p where p.user_id = v_uid and p.active) then v := null; end if;
   return v;
 end $$;
 
 -- ¿Sin límites? (lo primero que mira la política restrictiva: para casi todos, sí, y no lee nada más).
 create or replace function public._acc_libre()
-returns boolean language sql stable security definer set search_path = public as $$
+returns boolean language sql stable parallel restricted security definer set search_path = public as $$
   select public._acc_estado() is null
 $$;
 
--- Su nivel en un módulo y apartado: 3 sin límites o en lo común; el del apartado si lo tiene; si no, el del módulo.
+-- Su nivel en un módulo y apartado: 3 sin límites; en lo común, 1 (lo común solo se lee; escribirlo se pide en
+-- administración); el del apartado si lo tiene; si no, el del módulo.
 create or replace function public._acc_nivel(p_modulo text, p_apartado text default null)
-returns int language plpgsql stable security definer set search_path = public as $$
+returns int language plpgsql stable parallel restricted security definer set search_path = public as $$
 declare v jsonb := public._acc_estado();
 begin
-  if v is null or p_modulo = 'comun' then return 3; end if;
+  if v is null then return 3; end if;
+  if p_modulo = 'comun' then return 1; end if;
   if p_apartado is not null and (v->'apartados') ? (p_modulo || '.' || p_apartado) then
     return coalesce((v->'apartados'->>(p_modulo || '.' || p_apartado))::int, 0);
   end if;
@@ -216,26 +265,37 @@ end $$;
 
 -- ¿Puede leer esta tabla? Sin límites, sí; con límites, si está clasificada y llega a ver.
 create or replace function public._acc_lee_tabla(p_tabla text)
-returns boolean language sql stable security definer set search_path = public as $$
+returns boolean language sql stable parallel restricted security definer set search_path = public as $$
   select public._acc_libre() or coalesce((
-    select public._acc_nivel(r.modulo, r.apartado) >= 1
+    select r.modulo = 'propio' or public._acc_nivel(r.modulo, r.apartado) >= 1
       from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.recurso = p_tabla), false)
 $$;
 
 -- ¿Todas las empresas del despacho? Y, si no, cuáles.
 create or replace function public._acc_todas()
-returns boolean language sql stable security definer set search_path = public as $$
+returns boolean language sql stable parallel restricted security definer set search_path = public as $$
   select coalesce((public._acc_estado()->>'todas')::boolean, true)
 $$;
 create or replace function public._acc_empresas()
-returns uuid[] language sql stable security definer set search_path = public as $$
+returns uuid[] language sql stable parallel restricted security definer set search_path = public as $$
   select coalesce((select array_agg(x::uuid) from jsonb_array_elements_text(public._acc_estado()->'empresas') x), '{}'::uuid[])
 $$;
 -- ¿Puede con esta empresa? (las tres funciones que deciden por empresa, 0210).
 create or replace function public._acc_empresa_ok(p_company uuid)
-returns boolean language sql stable security definer set search_path = public as $$
+returns boolean language sql stable parallel restricted security definer set search_path = public as $$
   select public._acc_todas() or p_company = any (public._acc_empresas())
 $$;
+
+-- ¿Tienen ya acc_limite todas las tablas de Sumied (propia)? Hasta que sí, nadie recibe un perfil con límites
+-- (conta_acceso_guardar): las políticas se ponen tabla a tabla, fuera de la tanda (_acc_politicas_poner, 0210).
+create or replace function public._acc_politicas_completas()
+returns boolean language sql stable security definer set search_path = public as $$
+  select not exists (
+    select 1 from public.conta_acceso_recurso r
+     where r.tipo = 'tabla' and r.propia and to_regclass('public.' || quote_ident(r.recurso)) is not null
+       and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = r.recurso and p.policyname = 'acc_limite'))
+$$;
+revoke all on function public._acc_politicas_completas() from public, anon, authenticated;
 
 grant execute on function public._acc_libre(), public._acc_nivel(text, text), public._acc_lee_tabla(text),
   public._acc_todas(), public._acc_empresas(), public._acc_empresa_ok(uuid) to authenticated;
@@ -244,6 +304,8 @@ grant execute on function public._acc_estado() to authenticated;
 
 -- La puerta de la API (pgrst.db_pre_request, la engancha la 0220). Corre antes de CADA petición de todos: lo primero es
 -- salir sin coste para quien no tiene límites (sin sesión, la clave de servicio, y casi todas las personas).
+-- A quien tiene límites: solo lo clasificado. Funciones, con su nivel; tablas, leer con nivel 1 en su módulo, escribir
+-- con 2 y borrar con 3 (lo común, en administración); lo de cada persona («propio»), su RLS. Lo demás (todo Folvy): 403.
 create or replace function public.conta_antes_de_cada_peticion()
 returns void language plpgsql volatile security definer set search_path = public as $$
 declare
@@ -268,12 +330,17 @@ begin
     select true into v_ok from pg_class c
      where c.relnamespace = 'public'::regnamespace and c.relname = v_recurso
        and (c.relrowsecurity or (c.relkind = 'v' and coalesce(array_to_string(c.reloptions, ','), '') ~ 'security_invoker=(true|on)'));
-    if coalesce(v_ok, false) then
-      -- Leer: decide la RLS (0210). Cambiar: modificar; borrar: borrar, en su módulo.
-      if v_metodo in ('GET', 'HEAD') then return; end if;
-      v_pide := case when v_metodo = 'DELETE' then 3 else 2 end;
-      select * into v_r from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.recurso = v_recurso;
-      if found and public._acc_nivel(v_r.modulo, v_r.apartado) >= v_pide then return; end if;
+    select * into v_r from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.recurso = v_recurso;
+    if coalesce(v_ok, false) and found then
+      if v_r.modulo = 'propio' then return; end if;
+      v_pide := case when v_metodo in ('GET', 'HEAD') then 1 when v_metodo = 'DELETE' then 3 else 2 end;
+      if v_pide = 1 then
+        if public._acc_nivel(v_r.modulo, v_r.apartado) >= 1 then return; end if;
+      elsif v_r.escribe_en is not null then
+        if public._acc_nivel(v_r.escribe_en) >= v_pide then return; end if;
+      elsif v_r.modulo <> 'comun' then
+        if public._acc_nivel(v_r.modulo, v_r.apartado) >= v_pide then return; end if;
+      end if;
     end if;
   end if;
   raise exception 'No tienes permiso para esto. Pídeselo al administrador de tu despacho.'
@@ -299,7 +366,7 @@ grant execute on function public.conta_acceso_perfil(text) to authenticated;
 
 -- Los míos, en el despacho abierto (la cinta apaga lo que no puedo). Sin fila: Administrador si lo es, si no «sin límites».
 create or replace function public.conta_acceso_mio()
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql stable parallel restricted security definer set search_path = public as $$
 declare v jsonb := public._acc_estado();
 begin
   if auth.uid() is null then return null; end if;
@@ -403,6 +470,11 @@ begin
   if not coalesce(p_todas, true) and cardinality(v_empresas) = 0 then
     raise exception 'Con «Solo estas», marca al menos una empresa.' using errcode = '22023';
   end if;
+  -- Las políticas acc_limite se ponen tabla a tabla después de la tanda (_acc_politicas_poner, 0210). Hasta que estén
+  -- todas, nadie recibe límites: la puerta sola dejaría leer por la RLS de siempre lo que la política tiene que cerrar.
+  if p_perfil <> 'administrador' and not public._acc_politicas_completas() then
+    raise exception 'Los permisos por perfil aún no están listos en el servidor. Avisa al soporte de Sumied.' using errcode = '55000';
+  end if;
   -- Siempre queda un administrador activo.
   if v_rol = 'admin' and not v_admin and not exists (
        select 1 from public.user_profiles up
@@ -420,10 +492,11 @@ begin
     apartados = excluded.apartados, todas_empresas = excluded.todas_empresas, empresas = excluded.empresas,
     cambiado_por = excluded.cambiado_por, cambiado_at = excluded.cambiado_at;
 
-  -- Su papel de siempre: administrador o encargado (los límites los pone esta fila, no el papel).
+  -- Su papel (role) y el perfil, a la par, SIN SUBIR NUNCA a nadie: Administrador ⇔ admin. Quien deja de ser
+  -- Administrador baja a encargado; un trabajador o un encargado se quedan como están (los límites los pone esta fila).
   update public.user_profiles set role = case when v_admin then 'admin' else 'manager' end
    where account_id = p_account_id and user_id = p_user_id
-     and role is distinct from (case when v_admin then 'admin' else 'manager' end);
+     and ((v_admin and role is distinct from 'admin') or (not v_admin and role = 'admin'));
   -- Laboral: el permiso de ver lo laboral (lab_permiso) va con el módulo.
   if v_admin or coalesce((v_modulos->>'personal')::int, 0) >= 1 then
     insert into public.lab_permiso (account_id, user_id, dado_por, dado_at)
@@ -505,3 +578,37 @@ returns void language sql volatile security definer set search_path = public as 
 $$;
 revoke all on function public.conta_acceso_apuntar(uuid, uuid, uuid, text, jsonb) from public, anon, authenticated;
 grant execute on function public.conta_acceso_apuntar(uuid, uuid, uuid, text, jsonb) to service_role;
+
+-- Papel y perfil a la par cuando el papel cambia fuera de «Control de accesos» (conta-usuarios, «guardar» con rol, con la
+-- clave de servicio): admin ⇒ perfil Administrador (sin límites); deja de ser admin ⇒ su fila de Administrador se quita
+-- (vuelve a «sin fila», como hoy). Un perfil con límites no cambia por el papel.
+create or replace function public.conta_acceso_rol_cambiado(p_account_id uuid, p_user_id uuid, p_rol text, p_actor uuid)
+returns void language plpgsql volatile security definer set search_path = public as $$
+begin
+  if p_rol = 'admin' then
+    update public.conta_acceso set perfil = 'administrador', modulos = public.conta_acceso_perfil('administrador')->'modulos',
+           apartados = '{}'::jsonb, todas_empresas = true, empresas = '{}', cambiado_por = p_actor, cambiado_at = now()
+     where account_id = p_account_id and user_id = p_user_id and perfil <> 'administrador';
+  else
+    delete from public.conta_acceso where account_id = p_account_id and user_id = p_user_id and perfil = 'administrador';
+  end if;
+  if found then
+    insert into public.conta_acceso_evento (account_id, actor_user_id, sujeto_user_id, operacion, detalle)
+    values (p_account_id, p_actor, p_user_id, 'permisos_por_rol', jsonb_build_object('rol', p_rol));
+  end if;
+end $$;
+revoke all on function public.conta_acceso_rol_cambiado(uuid, uuid, text, uuid) from public, anon, authenticated;
+grant execute on function public.conta_acceso_rol_cambiado(uuid, uuid, text, uuid) to service_role;
+
+-- ── Clasificar lo que hay (al final: también las funciones de este fichero) ─────────────────────────────────────────────
+select public._acc_clasificar();
+
+-- A mano, como decidió el P01f: emitir pide modificar en «emitir».
+insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel, origen) values
+  ('rpc', 'conta_qbo_emision_pedir', 'facturacion', 'emitir', 2, 'mano'),
+  ('rpc', 'conta_qbo_emision_seguir', 'facturacion', 'emitir', 2, 'mano'),
+  ('rpc', 'conta_qbo_emision_avance', 'facturacion', 'emitir', 1, 'mano')
+on conflict (tipo, recurso) do update set modulo = excluded.modulo, apartado = excluded.apartado, nivel = excluded.nivel, origen = 'mano';
+-- conta_interruptor_cambiar ya no va a mano (lo clasifica la regla 20); si quedó de antes, vuelve a la regla.
+delete from public.conta_acceso_recurso where tipo = 'rpc' and recurso = 'conta_interruptor_cambiar' and origen = 'mano';
+select public._acc_clasificar();

@@ -4,12 +4,19 @@
 #
 #   0200  SOLO AÑADE: cuatro tablas (conta_acceso*), la clasificación de funciones y tablas por módulo, la puerta y las
 #         funciones de las pantallas. Nadie tiene fila: no cambia nada para nadie.
-#   0210  CAMBIA EN CALIENTE (AUTORIZO de Julio con el nombre del fichero): una política restrictiva acc_limite en cada
-#         tabla con RLS (con un DO y execute: el analizador lo lista como aviso), el disparador que impide cambiarse el
-#         papel a uno mismo, y tres funciones con respaldo (_conta_gestoria_puede, conta_impuesto_puede_ver y
-#         conta_impuesto_puede_gestionar: el cuerpo de producción y «solo estas empresas»).
+#   0210  CAMBIA EN CALIENTE (AUTORIZO de Julio con el nombre del fichero): el disparador de user_profiles (nadie cambia su
+#         propio papel ni se lleva un perfil a otro despacho), tres funciones con respaldo (_conta_gestoria_puede,
+#         conta_impuesto_puede_ver y conta_impuesto_puede_gestionar: el cuerpo de producción y «solo estas empresas») y
+#         las piezas para poner acc_limite TABLA A TABLA. NO pone ninguna política (una sola transacción sobre cientos de
+#         tablas apilaría cerrojos delante de los pedidos).
 #   0220  LA PUERTA (AUTORIZO de Julio con el nombre del fichero): alter role authenticator set pgrst.db_pre_request. El
 #         analizador no ve «alter role». Toca la entrada de todas las peticiones de la API, también las del pedido.
+#
+# DESPUÉS DEL REAL, las políticas acc_limite, SOLO en las tablas de Sumied (nunca de Folvy ni comunes), cada tabla en su
+# transacción, con lock_timeout de 300 ms y sin esperar con cerrojos cogidos: desde el editor SQL (fuera de una
+# transacción), «call public._acc_politicas_poner();» (si dice OCUPADAS, otra vez). Hasta que estén todas
+# (public._acc_politicas_completas()), nadie puede recibir un perfil con límites. Ensayado de verdad en staging, con la
+# puerta y peticiones HTTP, por .github/workflows/ensayo-permisos-staging.yml.
 #
 # Para quien no tiene fila en conta_acceso (todos al aplicar), nada cambia: lo comprueba la prueba con la administradora
 # de la cuenta D antes y después. El real lo lanza Julio, con autorizo: 20261211T0210_a_permisos_cierra.sql y

@@ -49,9 +49,11 @@ Deno.serve(async (req) => {
   if (ae) return json(500, { error: 'No se ha podido comprobar tu permiso.' });
   if (esAdmin !== true) return json(403, { error: 'Los usuarios los da de alta el administrador del despacho.' });
   // Permisos (05/12): con «Control de accesos», además, modificar en Administración (sin fila, como hoy).
-  const { data: mio } = await comoEl.rpc('conta_acceso_mio');
+  // Si no se puede saber (error o respuesta rara), NO: es mejor negar de más.
+  const { data: mio, error: me } = await comoEl.rpc('conta_acceso_mio');
   const m = mio as { libre?: boolean; modulos?: Record<string, number>; apartados?: Record<string, number> } | null;
-  if (m && m.libre === false && (m.apartados?.['administracion.usuarios'] ?? m.modulos?.administracion ?? 0) < 2) {
+  if (me || !m || typeof m.libre !== 'boolean') return json(500, { error: 'No se ha podido comprobar tu permiso.' });
+  if (m.libre === false && (m.apartados?.['administracion.usuarios'] ?? m.modulos?.administracion ?? 0) < 2) {
     return json(403, { error: 'No tienes permiso para esto. Pídeselo al administrador de tu despacho.' });
   }
   const actor = { id: quien.user.id, nombre: String(quien.user.user_metadata?.display_name ?? quien.user.email ?? 'el administrador') };
@@ -156,7 +158,11 @@ async function guardar(admin: Admin, cuenta: string, b: Record<string, unknown>,
     const rol = String(b.rol);
     if (!ROLES.has(rol)) return json(400, { error: 'Rol desconocido.' });
     if (f.user_id === actor.id && rol !== 'admin') return json(400, { error: 'No puedes quitarte a ti mismo el permiso de administrador.' });
-    await admin.from('user_profiles').update({ role: rol, updated_at: new Date().toISOString() }).eq('user_id', f.user_id).eq('account_id', cuenta);
+    const { error: re } = await admin.from('user_profiles').update({ role: rol, updated_at: new Date().toISOString() }).eq('user_id', f.user_id).eq('account_id', cuenta);
+    if (re) { console.error('[conta-usuarios] rol', re.code); return json(500, { error: 'No se ha podido cambiar el rol.' }); }
+    // Permisos (05/12): papel y perfil a la par (admin ⇒ Administrador; deja de serlo ⇒ fuera su fila de Administrador).
+    const { error: pe } = await admin.rpc('conta_acceso_rol_cambiado', { p_account_id: cuenta, p_user_id: f.user_id, p_rol: rol, p_actor: actor.id });
+    if (pe) console.error('[conta-usuarios] perfil por rol', pe.message);
   }
   if ('nombre' in campos || 'apellidos' in campos) {
     const nombre = [data.nombre, data.apellidos].filter(Boolean).join(' ');

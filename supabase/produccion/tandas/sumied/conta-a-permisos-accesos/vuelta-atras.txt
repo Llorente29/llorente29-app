@@ -1,4 +1,6 @@
 # Permisos · la vuelta atrás, en orden inverso: la puerta, el cierre (las tres funciones desde su respaldo) y lo añadido.
+# Si se pusieron las políticas acc_limite, ANTES, desde el editor SQL: «call public._acc_politicas_quitar();» (tabla a
+# tabla). La de la 0210 para si queda alguna, y la de la 0200 para si la puerta sigue puesta.
 supabase/vuelta-atras/20261211T0220_a_permisos_puerta.down.sql
 supabase/vuelta-atras/20261211T0210_a_permisos_cierra.down.sql
 supabase/vuelta-atras/20261211T0200_a_permisos_anade.down.sql

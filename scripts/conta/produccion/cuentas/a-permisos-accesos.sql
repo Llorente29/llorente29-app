@@ -2,8 +2,8 @@
 --
 -- Permisos como en ERP10 (05/12): lo que cuenta antes y después de la tanda conta-a-permisos-accesos. SOLO LEE y solo
 -- números (regla 9). La tanda no cambia ninguna fila de lo que existe: los papeles de las personas, los permisos de lo
--- laboral y las políticas de siempre, IGUAL antes y después. Lo nuevo (tablas, políticas acc_limite, disparador,
--- puerta), de «no» a «sí» con la tanda y de vuelta con la vuelta atrás. Corte fijo (W06): lo creado o dado antes del
+-- laboral y las políticas de siempre, IGUAL antes y después. Lo nuevo (tablas, disparador, puerta), de «no» a «sí» con
+-- la tanda y de vuelta con la vuelta atrás. Las políticas acc_limite siguen en 0: se ponen después, tabla a tabla. Corte fijo (W06): lo creado o dado antes del
 -- 05/12/2026 a las 21:00 de Madrid.
 select clave, valor from (
   select 1 o, 'personas por papel' clave,

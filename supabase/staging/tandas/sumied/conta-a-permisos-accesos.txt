@@ -1,7 +1,8 @@
-# A · Permisos como en ERP10 (05/12), detrás de Usuarios y entrada. La 0200 solo añade; la 0210 (políticas acc_limite,
-# disparador y tres funciones) y la 0220 (la puerta) cambian en caliente: desde la rama, en ROLLBACK (W05). Su prueba
-# (ROLLBACK): perfiles Laboral, Contable con una empresa y Solo consulta; la administradora igual antes y después; la
-# vuelta atrás byte a byte.
+# A · Permisos como en ERP10 (05/12), detrás de Usuarios y entrada. La 0200 añade; la 0210 (disparador, tres funciones
+# y las piezas de acc_limite) y la 0220 (la puerta) cambian en caliente: desde la rama, en ROLLBACK (W05). Su prueba
+# (ROLLBACK): clasificación sin tablas de Folvy, acc_limite solo en las de Sumied, perfiles Laboral, Contable con una
+# empresa y Solo consulta (lo común solo se lee; el papel no sube); la administradora igual antes y después; la vuelta
+# atrás byte a byte. La puerta, de verdad y con peticiones HTTP: .github/workflows/ensayo-permisos-staging.yml.
 supabase/migrations/20261211T0200_a_permisos_anade.sql
 supabase/migrations/20261211T0210_a_permisos_cierra.sql
 supabase/migrations/20261211T0220_a_permisos_puerta.sql
