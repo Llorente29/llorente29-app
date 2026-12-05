@@ -94,16 +94,17 @@ h+='<div class="rcap" style="left:4px;width:78px">CONFIGURACIÓN</div><div class
 document.getElementById('cinta').innerHTML=h;
 const est=new URLSearchParams(location.search).get('estado')||'vacia';
 if(est==='varias'){
- document.getElementById('w').style.left='470px';document.getElementById('w').style.width='880px';
- document.getElementById('fich').textContent='CONC01455.zip; ESTE00949.zip; CONC00689.zip; CONC01102.zip (4 ficheros)';
+ document.getElementById('w').style.left='400px';document.getElementById('w').style.width='950px';
+ document.getElementById('fich').textContent='CONC01455.zip; ESTE00949.zip; CONC00689.zip; CONC01102.zip; CONC00412.zip (5 ficheros)';
  document.getElementById('varios').style.display='block';
  const R=[['CONC01455.zip','EMPRESA DE EJEMPLO UNO, S.L.','B00001455','Contabilidad','<span class="ok">Dada de alta, inactiva · 2.418 asientos, 2019–2026</span>'],
   ['ESTE00949.zip','TITULAR DE EJEMPLO DOS','00000949X','Estimación','<span class="ok">Dada de alta, inactiva · 19 facturas, 2023–2025</span>'],
   ['CONC00689.zip','EMPRESA DE EJEMPLO TRES, S.L.','B00000689','Contabilidad','<span class="no">No se importa: ya existe en el despacho (mismo N.I.F.)</span>'],
-  ['CONC01102.zip','EMPRESA DE EJEMPLO CUATRO, S.L.','B00001102','Contabilidad','<span class="esp">Importando…</span>']];
+  ['CONC01102.zip','EMPRESA DE EJEMPLO CUATRO, S.L.','B00001102','Contabilidad','<span class="esp">Importando…</span>'],
+  ['CONC00412.zip','—','—','—','<span class="no">No se puede leer: está en InterBase. Vuelve a exportarla en ERP10 con «Tipo destino» SQLite.</span>']];
  document.getElementById('res').innerHTML=R.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
- document.getElementById('cuenta').textContent='4 ficheros · 2 dadas de alta · 1 ya estaba · 1 importando';
- document.getElementById('nota').innerHTML='<b>Añadido de Sumied</b> (lo único que no está en ERP10): el icono deja elegir varios ficheros a la vez, y debajo sale el resultado de cada empresa. Todas entran <b>inactivas</b>; se activan en Despacho cuando haga falta.';
+ document.getElementById('cuenta').textContent='5 ficheros · 2 dadas de alta · 1 ya estaba · 1 importando · 1 sin leer';
+ document.getElementById('nota').innerHTML='<b>Añadido de Sumied</b> (lo único que no está en ERP10): el icono deja elegir varios ficheros a la vez, y debajo sale el resultado de cada empresa. Todas entran <b>inactivas</b>; se activan en Despacho cuando haga falta. Se leen las exportaciones con «Tipo destino» <b>SQLite</b> (las .SDB); una en InterBase se avisa para volver a exportarla.';
 }else{
  document.getElementById('nota').innerHTML='Calcado de ERP10 › Administración (captura del 05/12): misma cinta, mismos grupos y misma ventana «Importación empresa». Solo cambia el color. Lo apagado aún no está en Sumied.';
 }
