@@ -32,7 +32,10 @@ do $$
 declare
   t record;
   v_expr text;
+  v_vez int;
+  v_antes text := current_setting('lock_timeout');
 begin
+  perform set_config('lock_timeout', '2s', true);
   for t in
     select c.relname,
            exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'company_id' and not a.attisdropped
@@ -40,6 +43,7 @@ begin
       from pg_class c
      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and c.relrowsecurity and not c.relispartition
        and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'acc_limite')
+     order by c.relname
   loop
     v_expr := format('(select public._acc_libre()) or ((select public._acc_lee_tabla(%L))', t.relname);
     if t.relname = 'company' then
@@ -49,9 +53,20 @@ begin
     else
       v_expr := v_expr || ')';
     end if;
-    execute format('create policy acc_limite on public.%I as restrictive for all to authenticated using (%s) with check (%s)',
-                   t.relname, v_expr, v_expr);
+    -- Cada tabla pide su cerrojo un momento: si choca con una consulta en marcha (un abrazo mortal o más de 2 s de
+    -- espera), se suelta solo esa tabla y se vuelve a intentar, hasta cinco veces; las ya hechas se quedan.
+    for v_vez in 1..5 loop
+      begin
+        execute format('create policy acc_limite on public.%I as restrictive for all to authenticated using (%s) with check (%s)',
+                       t.relname, v_expr, v_expr);
+        exit;
+      exception when deadlock_detected or lock_not_available then
+        if v_vez = 5 then raise; end if;
+        perform pg_sleep(0.3 * v_vez);
+      end;
+    end loop;
   end loop;
+  perform set_config('lock_timeout', v_antes, true);
 end $$;
 
 -- 2. Las tres que deciden por empresa: el cuerpo de producción (05/12) y «solo estas empresas».
