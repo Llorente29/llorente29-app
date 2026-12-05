@@ -135,17 +135,17 @@ describe('A01 · un autónomo (Estimación)', () => {
 
 import { LETRAS, MODULOS, sitioDe } from '../../../src/modules/conta/nucleo/mapa'
 describe('A01 · la cinta de Administración de ERP10', () => {
-  it('sus cuatro grupos y once botones; funcionan «Usuarios» (usuarios y entrada) e «Importación empresa»', () => {
+  it('sus cuatro grupos y doce botones; funcionan «Usuarios» (usuarios y entrada), «Importación empresa» y «Eliminar empresa» (A02)', () => {
     const a = MODULOS.find((m) => m.id === 'administracion')!
     expect(a.letra).toBe('A')
     expect(LETRAS.find((x) => x.letra === 'A')?.modulo).toBe('administracion')
     const g = a.pestanas[0].grupos
     expect(g.map((x) => x.titulo)).toEqual(['Configuración', 'Control de accesos', 'Utilidades empresas', 'Otras utilidades'])
     expect(g.flatMap((x) => x.botones.map((b) => b.etiqueta))).toEqual(['Configuración', 'Usuarios', 'Informe accesos', 'Permisos por usuario', 'Permisos por módulo',
-      'Exportación empresa', 'Importación empresa', 'Certificados digitales', 'Asistencia remota', 'Copia de seguridad', 'Procesar empresa'])
-    expect(g.flatMap((x) => x.botones).filter((b) => !b.apagado).map((b) => b.etiqueta)).toEqual(['Usuarios', 'Importación empresa'])
-    // «Importación empresa», solo de un despacho (asesoría o gestoría); el módulo sale para toda cuenta, por «Usuarios».
-    expect(g.flatMap((x) => x.botones).find((b) => b.id === 'importacionEmpresa')?.soloAlguna).toEqual(['asesoria', 'gestoria'])
+      'Exportación empresa', 'Importación empresa', 'Eliminar empresa', 'Certificados digitales', 'Asistencia remota', 'Copia de seguridad', 'Procesar empresa'])
+    expect(g.flatMap((x) => x.botones).filter((b) => !b.apagado).map((b) => b.etiqueta)).toEqual(['Usuarios', 'Importación empresa', 'Eliminar empresa'])
+    // «Importación empresa» y «Eliminar empresa», solo de un despacho (asesoría o gestoría); el módulo sale para toda cuenta, por «Usuarios».
+    expect(g.flatMap((x) => x.botones).filter((b) => b.soloAlguna).map((b) => b.id)).toEqual(['importacionEmpresa', 'eliminarEmpresa'])
     const s = sitioDe('administracion/importacion-empresa')
     expect(s?.tipo === 'cinta' && s.boton.id).toBe('importacionEmpresa')
   })

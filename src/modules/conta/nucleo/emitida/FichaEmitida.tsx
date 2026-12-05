@@ -45,6 +45,12 @@ import { CasillaLupa } from '../piezas/Lupa'
 import { aVisual, nombreDeSerie } from '../recibida/fichaErp10'
 import { filasDeIva } from '../recibida/k13'
 import { AsientoVisto, BotonMas17, Caja, Calendario, LupaSola, Personas } from '../recibida/piezas17d'
+import { FaltaEn } from '../recibida/faltaEn'
+import { LocalizacionRegistros } from '../serie/LocalizacionRegistros'
+import { BorradoDocumentos } from '../serie/BorradoDocumentos'
+import { ayudaDelDocumento, vecinos, type DocumentoSerie } from '../serie/serie'
+import { documentosDeLaSerie } from '../serie/servicio'
+import { campoQueFalta } from './serieExpedida'
 import '../recibida/fichaErp10.css'
 import '../recibida/ficha17d.css'
 import { SERIE_EXPEDIDAS, conceptoDeLaExpedida, conceptoDelCobro, documentoQueSeVe, otrosDatosExpedida, serieDelCobro } from './expedida17d'
@@ -61,7 +67,7 @@ import {
   apuntarCobro, asientoDeFacturacion, cobroDeLaFactura, colaEmitidas, deLaEmpresa, documentoDeLaEmitida, emitidaRepetida, guardarEmitida, mayorDelCliente, repartoDeVentas, ultimaCuentaDeCobro,
 } from './servicio'
 
-type Aviso = { tono: 'ok' | 'falta' | 'mal'; texto: string }
+type Aviso = { tono: 'ok' | 'falta' | 'mal'; texto: string; campo?: string }
 const num = (x: string): number | null => { const n = Number(x.replace(/\./g, '').replace(',', '.')); return x.trim() && Number.isFinite(n) ? n : null }
 
 function casillasDe(raiz: HTMLElement | null): HTMLElement[] {
@@ -184,7 +190,6 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const ids = cola ?? []
   const pos = de === 'asiento' ? ids.indexOf(entryParam) : -1
   const siguiente = pos >= 0 && pos < ids.length - 1 ? ids[pos + 1] : null
-  const anterior = pos > 0 ? ids[pos - 1] : null
 
   const avisoDeAntes = (state as { aviso?: string } | null)?.aviso ?? null
   const claveAviso = `${claveFicha}:${avisoDeAntes ?? ''}`
@@ -195,6 +200,16 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   // E3 · «Otros datos» (el ⊕ del tipo de operación) y el mayor del cliente en el lado del documento (la lupa del saldo).
   const [otrosAbierto, setOtrosAbierto] = useState(false)
   const [verMayor, setVerMayor] = useState(false)
+  // E2 · La serie 1 del ejercicio (las expedidas, por número; el de ERP10 si salió): ← →, la lupa del Documento
+  // («Localización de registros») y el Borrado, como en la recibida.
+  const anioSerie = Number((asiento?.fecha ?? b.fecha ?? hoy).slice(0, 4)) || Number(hoy.slice(0, 4))
+  const serieDocs = useUltimo(useLeer(empresa ? () => documentosDeLaSerie(empresa, SERIE_EXPEDIDAS, anioSerie) : null, `${empresa}:serie1:${anioSerie}:${vuelta}`).datos, `${empresa}:${anioSerie}`)
+  const [localizar, setLocalizar] = useState(false)
+  const [verBorrado, setVerBorrado] = useState(false)
+  const enSerie: DocumentoSerie | null = asiento ? (serieDocs ?? []).find((d) => d.id === asiento.id) ?? null : null
+  const vecinosSerie = vecinos(serieDocs ?? [], asiento?.estado === 'validado' ? asiento.numero ?? null : null)
+  // Como ERP10: las flechas cambian el documento de esta misma ventana.
+  const abrirDeLaSerie = (d: DocumentoSerie | null) => { if (d && d.id !== entryId) salida.pedirSalir(() => navegar(rutaEmitidaAsiento(d.id))) }
 
   /** El cobro, si toca; si no, por qué queda pendiente. Siempre una frase (regla 8). */
   async function elCobro(cuenta430: string, numero: string, fechaFactura: string): Promise<string> {
@@ -211,9 +226,9 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
     setGuardando(true); setAviso(null)
     try {
       if (modo === 'hecha_sola') { if (siguiente) navegar(rutaEmitidaAsiento(siguiente)); return }
-      if (vacias.length) { setAviso({ tono: 'falta', texto: `No se ha guardado: falta ${vacias.join(', ')}.` }); return }
-      if (previa.faltan.length) { setAviso({ tono: 'falta', texto: `No se ha guardado: falta ${previa.faltan.join(', ')}${previa.faltan.some((f) => /^la 477/.test(f)) ? ' en tu plan' : ''}.` }); return }
-      if (!previa.cuadra) { setAviso({ tono: 'falta', texto: `No se ha guardado: el asiento no cuadra (debe ${cifra(previa.debe)}, haber ${cifra(previa.haber)}).` }); return }
+      if (vacias.length) { setAviso({ tono: 'falta', campo: campoQueFalta(vacias[0]) ?? undefined, texto: `No se ha guardado: falta ${vacias.join(', ')}.` }); return }
+      if (previa.faltan.length) { setAviso({ tono: 'falta', campo: campoQueFalta(previa.faltan[0]) ?? undefined, texto: `No se ha guardado: falta ${previa.faltan.join(', ')}${previa.faltan.some((f) => /^la 477/.test(f)) ? ' en tu plan' : ''}.` }); return }
+      if (!previa.cuadra) { setAviso({ tono: 'falta', campo: 'c1-4', texto: `No se ha guardado: el asiento no cuadra (debe ${cifra(previa.debe)}, haber ${cifra(previa.haber)}).` }); return }
       if (!cliente) return
       if (modo === 'rellenada' && asiento && accountId) {
         // Como hoy en un propuesto: se cambia la cuenta de lo cambiado (cambiarCuenta) y se valida.
@@ -385,7 +400,9 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const comunLocal = { id: '', codigo: ejeLocal ? '000' : '', descripcion: ejeLocal ? 'Común a todos los locales' : 'Sin locales' }
   const registrosLocal = [comunLocal, ...locales.map((l) => ({ id: l.id, codigo: l.nombre, descripcion: l.nombre }))]
 
+  const faltaEn = aviso?.campo && aviso.tono !== 'ok' ? { sitio: aviso.campo, texto: aviso.texto } : null
   return (
+    <FaltaEn.Provider value={faltaEn}>
     <div className="kf-ficha kf-emitida kr" ref={raiz} onKeyDown={(e) => { marcarTocada(); alPulsar(e) }} onPointerDown={marcarTocada} data-prueba="ficha-emitida-nucleo" data-modo={modo} aria-busy={cargando || undefined}>
       {salida.aviso}
       <div className="kf-cuerpo kr-cuerpo">
@@ -398,14 +415,14 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
               guardar={{ hacer: () => void guardarYSiguiente(), puede: puede && !cargando, titulo: modo === 'hecha_sola' ? 'La siguiente (Intro)' : 'Guardar, validar y la siguiente (Intro)', datos: { 'data-guardar-y-siguiente': '' } }}
               cancelar={{ hacer: () => ed.descartar(), puede: ed.hay, titulo: 'Cancelar lo escrito (Esc)' }}
               nuevo={{ hacer: () => salida.pedirSalir(() => abrir(rutaNuevaFacturaVenta())), puede: de !== 'nueva', titulo: 'Factura nueva, a mano' }}
-              anterior={{ hacer: () => { if (anterior) salida.pedirSalir(() => abrir(rutaEmitidaAsiento(anterior))) }, puede: !!anterior, titulo: 'La anterior' }}
-              siguiente={{ hacer: () => { if (siguiente) salida.pedirSalir(() => abrir(rutaEmitidaAsiento(siguiente))) }, puede: !!siguiente, titulo: 'La siguiente' }}
+              anterior={{ hacer: () => abrirDeLaSerie(vecinosSerie.antes), puede: !!vecinosSerie.antes, titulo: vecinosSerie.antes ? `El documento anterior de la serie ${SERIE_EXPEDIDAS} (${vecinosSerie.antes.erp10Documento ?? vecinosSerie.antes.numero})` : `No hay anterior en la serie ${SERIE_EXPEDIDAS}` }}
+              siguiente={{ hacer: () => abrirDeLaSerie(vecinosSerie.despues), puede: !!vecinosSerie.despues, titulo: vecinosSerie.despues ? `El documento siguiente de la serie ${SERIE_EXPEDIDAS} (${vecinosSerie.despues.erp10Documento ?? vecinosSerie.despues.numero})` : `No hay siguiente en la serie ${SERIE_EXPEDIDAS}` }}
               documento={{ hacer: () => { if (documento) window.open(documento.url, '_blank', 'noopener') }, puede: !!documento, hay: !!documento, titulo: documento ? 'Abrir el documento' : 'Sin documento' }}
               extra={<>
                 {cliente
                   ? <Link className="kp-barra-texto kr-barra-prov" to={rutaConta(CONTA.rutas.tercero, { partyId: cliente.id })} data-prueba="ficha-cliente">Ficha cliente <Personas /></Link>
                   : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el cliente">Ficha cliente <Personas /></span>}
-                <Mas de={de} entryId={entryId} abrirCompleta={() => setCompleta(facturaId)} />
+                <Mas de={de} entryId={entryId} abrirCompleta={() => setCompleta(facturaId)} borrar={asiento ? () => setVerBorrado(true) : undefined} />
               </>}
               aviso={<>
                 {!cargando && <span className="kr-oculto"><EstadoFicha {...estado} /></span>}
@@ -414,6 +431,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 {colaTexto && <span className="kf-cola">{colaTexto}</span>}
               </>}
             />
+            {aviso && aviso.tono !== 'ok' && <p className="kr-falta-linea" role="alert" data-prueba="falta-linea">{aviso.texto}</p>}
             <div className="kr-pantalla">
               {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : (
               <div className="kr-lienzo" data-analitica={ejeLocal ? 'si' : 'no'} data-ejes={ejeLocal ? 'local' : ''} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2) } as CSSProperties}>
@@ -432,8 +450,10 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 </Caja>
                 <Caja sitio="f1-s2" gris><input aria-label="Nombre de la serie" readOnly tabIndex={-1} value="FACTURAS EXPEDIDAS" /></Caja>
                 <Caja sitio="f1-4" rotulo="Documento" para="kf-serie" gris>
-                  <input id="kf-serie" readOnly tabIndex={-1} data-prueba="documento" value={docVisto.valor} title={docVisto.titulo} />
-                  <LupaSola etiqueta="Las facturas del cliente" puede={!!cliente} hacer={() => abrir(rutaFacturasVenta())} />
+                  <input id="kf-serie" readOnly tabIndex={-1} data-prueba="documento" value={docVisto.valor}
+                    title={enSerie ? ayudaDelDocumento({ serie: SERIE_EXPEDIDAS, numero: enSerie.numero, erp10Serie: enSerie.erp10Serie, erp10Documento: enSerie.erp10Documento }) : docVisto.titulo} />
+                  {/* E2 · La lupa del Documento: «Localización de registros» de la serie 1, como ERP10. */}
+                  <LupaSola etiqueta="Localización de registros" puede={!!empresa} hacer={() => setLocalizar(true)} />
                 </Caja>
                 <Caja sitio="f1-5" rotulo="Fecha introducción" para="ke-contable" gris>
                   <input id="ke-contable" readOnly tabIndex={-1} value={fechaCorta(asiento?.fecha ?? b.fecha)} />
@@ -679,11 +699,21 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
           </Ventana>
         </div>
       </div>
+      {localizar && empresa && (
+        <LocalizacionRegistros companyId={empresa} serie={SERIE_EXPEDIDAS} anio={anioSerie}
+          alCerrar={() => setLocalizar(false)} alElegir={(d) => { setLocalizar(false); abrirDeLaSerie(d) }} />
+      )}
+      {verBorrado && empresa && accountId && asiento && (
+        <BorradoDocumentos accountId={accountId} companyId={empresa} quien={userName ?? null}
+          asiento={{ id: asiento.id, serie: SERIE_EXPEDIDAS, numero: asiento.numero ?? null, fecha: asiento.fecha ?? b.fecha, concepto: asiento.concepto ?? '', estado: asiento.estado }}
+          alCerrar={() => setVerBorrado(false)} alHecho={(texto) => { setVerBorrado(false); setAviso({ tono: 'ok', texto }); setVuelta((x) => x + 1) }} />
+      )}
     </div>
+    </FaltaEn.Provider>
   )
 }
 
-function Mas({ de, entryId, abrirCompleta }: { de: 'nueva' | 'factura' | 'asiento'; entryId: string; abrirCompleta: () => void }) {
+function Mas({ de, entryId, abrirCompleta, borrar }: { de: 'nueva' | 'factura' | 'asiento'; entryId: string; abrirCompleta: () => void; borrar?: () => void }) {
   const [abierto, setAbierto] = useState(false)
   return (
     <div className="kf-mas">
@@ -692,6 +722,8 @@ function Mas({ de, entryId, abrirCompleta }: { de: 'nueva' | 'factura' | 'asient
         <ul className="kf-mas-menu" onMouseLeave={() => setAbierto(false)}>
           {de === 'factura' && <li><button type="button" onClick={() => { setAbierto(false); abrirCompleta() }}>La ficha completa (cobros, PDF, corregir…)</button></li>}
           {entryId && <li><Link to={rutaAsiento(entryId)}>Su asiento</Link></li>}
+          {/* E2 · El Borrado, con sus precauciones (motivo, «borrar», ni cerrado ni declarado ni en ERP10; se deshace). */}
+          {borrar && <li><button type="button" data-mas="borrar" onClick={() => { setAbierto(false); borrar() }}>Borrar su asiento</button></li>}
           {de !== 'nueva' && <li><Link to={rutaNuevaFacturaVenta()}>Una nueva, a mano</Link></li>}
           <li><Link to={rutaFacturasVenta()}>Volver a la lista de emitidas</Link></li>
         </ul>

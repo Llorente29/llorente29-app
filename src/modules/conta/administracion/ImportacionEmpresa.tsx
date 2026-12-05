@@ -6,10 +6,15 @@
 // INACTIVAS. Lee las exportaciones con «Tipo destino» SQLite; una en InterBase se dice cómo rehacerla.
 
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { CONTA, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { importarEmpresas, leerImportadas, type Importada, type ResultadoImportacion } from '@/modules/conta/services/importarEmpresaService'
 
 type Fila = ResultadoImportacion & { estado: 'esperando' | 'importando' | 'hecho' }
+
+/** A02 · «Eliminar» junto a cada empresa dada de alta: lleva a «Eliminar empresa» con ella elegida. */
+const aEliminar = (id: string): string => `${rutaConta(CONTA.rutas.eliminarEmpresa)}?empresa=${id}`
 
 export default function ImportacionEmpresa() {
   const { accountId } = useCuentaConta()
@@ -64,12 +69,13 @@ export default function ImportacionEmpresa() {
         {filas.length > 0 && (
           <div className="a01-varias" data-anadido="sumied">
             <table>
-              <thead><tr><th>Fichero</th><th>Empresa</th><th>N.I.F.</th><th>Tipo</th><th>Resultado</th></tr></thead>
+              <thead><tr><th>Fichero</th><th>Empresa</th><th>N.I.F.</th><th>Tipo</th><th>Resultado</th><th /></tr></thead>
               <tbody>
                 {filas.map((f) => (
                   <tr key={f.fichero}>
                     <td>{f.fichero}</td><td>{f.empresa ?? ''}</td><td>{f.nif ?? ''}</td><td>{f.tipo ?? ''}</td>
                     <td className={f.estado !== 'hecho' ? 'a01-esp' : f.ok ? 'a01-ok' : 'a01-no'}>{f.estado === 'esperando' ? 'Por importar' : f.estado === 'importando' ? 'Importando…' : f.texto}</td>
+                    <td>{f.estado === 'hecho' && f.company_id ? <Link className="a01-link" to={aEliminar(f.company_id)} data-prueba="a02-eliminar-link">Eliminar</Link> : ''}</td>
                   </tr>
                 ))}
               </tbody>
@@ -80,8 +86,8 @@ export default function ImportacionEmpresa() {
         {antes && antes.length > 0 && filas.length === 0 && (
           <div className="a01-varias">
             <table>
-              <thead><tr><th>Código</th><th>Empresa ya importada</th><th>N.I.F.</th><th>Resultado</th></tr></thead>
-              <tbody>{antes.slice(0, 50).map((x) => <tr key={`${x.codigo}-${x.creado_en}`}><td>{x.codigo}</td><td>{x.nombre}</td><td>{x.nif ?? ''}</td><td className={x.estado === 'importada' ? 'a01-ok' : x.estado === 'fallida' ? 'a01-no' : 'a01-esp'}>{x.texto ?? x.estado}</td></tr>)}</tbody>
+              <thead><tr><th>Código</th><th>Empresa ya importada</th><th>N.I.F.</th><th>Resultado</th><th /></tr></thead>
+              <tbody>{antes.slice(0, 50).map((x) => <tr key={`${x.codigo}-${x.creado_en}`}><td>{x.codigo}</td><td>{x.nombre}</td><td>{x.nif ?? ''}</td><td className={x.estado === 'importada' ? 'a01-ok' : x.estado === 'fallida' ? 'a01-no' : 'a01-esp'}>{x.texto ?? x.estado}</td><td>{x.company_id && x.estado === 'importada' ? <Link className="a01-link" to={aEliminar(x.company_id)} data-prueba="a02-eliminar-link">Eliminar</Link> : ''}</td></tr>)}</tbody>
             </table>
           </div>
         )}

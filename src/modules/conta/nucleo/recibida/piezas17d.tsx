@@ -3,7 +3,8 @@
 // E3 · Las piezas de la maqueta 17d (K13), compartidas por la recibida y la expedida: la casilla en su sitio (Caja), la
 // lupa sola, el calendario, el ⊕, el icono de la ficha del tercero, el nombre de la serie y el asiento visto.
 
-import type { CSSProperties, ReactNode } from 'react'
+import { useContext, type CSSProperties, type ReactNode } from 'react'
+import { FaltaEn } from './faltaEn'
 import type { aVisual } from './fichaErp10'
 
 // ── K13 · Las piezas de la 17b ──
@@ -17,9 +18,11 @@ export function Caja({ sitio, campo, rotulo, para, centro = false, rotuloGris = 
   sitio: string; campo?: string; rotulo?: string; para?: string; centro?: boolean; rotuloGris?: boolean; rotuloDos?: boolean; gris?: boolean; ambar?: boolean; num?: boolean; total?: boolean
   lupa?: 'antes' | 'grande'; mas?: ReactNode; title?: string; datos?: Readonly<Record<`data-${string}`, string>>; estilo?: CSSProperties; children: ReactNode
 }) {
+  const falta = useContext(FaltaEn)
+  const aqui = falta?.sitio === sitio
   return (
-    <div className="kr-c" data-sitio={sitio} data-campo={campo ?? (sitio.startsWith('f') || sitio === 'obs-1' ? sitio : undefined)} data-gris={gris ? 'si' : undefined} data-ambar={ambar ? 'si' : undefined}
-      data-num={num ? 'si' : undefined} data-total={total ? 'si' : undefined} data-lupa={lupa} title={title} style={estilo} {...datos}>
+    <div className="kr-c" data-sitio={sitio} data-campo={campo ?? (sitio.startsWith('f') || sitio === 'obs-1' ? sitio : undefined)} data-gris={gris ? 'si' : undefined} data-ambar={ambar || aqui ? 'si' : undefined}
+      data-falta={aqui ? 'si' : undefined} data-num={num ? 'si' : undefined} data-total={total ? 'si' : undefined} data-lupa={lupa} title={aqui ? falta.texto : title} style={estilo} {...datos}>
       {rotulo !== undefined && <label className="kr-rot" htmlFor={para} data-centro={centro ? 'si' : undefined} data-gris={rotuloGris ? 'si' : undefined} data-dos={rotuloDos ? 'si' : undefined}>{rotulo}</label>}
       {children}
       {mas}
