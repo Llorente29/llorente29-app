@@ -1,0 +1,4 @@
+# A20q · El cobro por banco o tarjeta sin cliente toma el de la factura de Cegid que paga. Solo una función, con respaldo.
+# Rama conta/a20q-cobro-cliente-de-la-factura. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a20q-cobro-cliente-de-la-factura.sql
+supabase/migrations/20261209T1700_a20q_cobro_cliente_de_la_factura.sql
