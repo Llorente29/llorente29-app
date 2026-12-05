@@ -8663,7 +8663,7 @@ begin
   for v_x in
     -- El cliente de un cobro es, primero, el de la factura en que se facturó (conta_gc_cobro_factura); si no la
     -- tiene, el que GoCardless ata a su cliente (conta_gc_cliente). Así el asiento va a la 430 de quien se facturó.
-    select c.gc_id, c.estado, c.fecha, c.importe, coalesce(fi.party_id, k.party_id) as party_id, coalesce(p.name, k.nombre) as nombre, cc.codigo_cliente
+    select c.gc_id, c.estado, c.fecha, c.importe, c.devuelto_el, coalesce(fi.party_id, k.party_id) as party_id, coalesce(p.name, k.nombre) as nombre, cc.codigo_cliente
       from public.conta_gc_cobro c
       left join public.conta_gc_mandato m on m.company_id = c.company_id and m.gc_id = c.mandato_gc_id
       left join public.conta_gc_cliente k on k.company_id = c.company_id and k.gc_id = m.gc_cliente_id
@@ -8674,7 +8674,8 @@ begin
       left join public.party p on p.id = coalesce(fi.party_id, k.party_id)
       left join public.conta_cobro_cliente cc on cc.company_id = c.company_id and cc.party_id = coalesce(fi.party_id, k.party_id)
      where c.company_id = p_company and c.fecha >= v_ini and c.fecha < v_fin
-       and c.estado in ('confirmed', 'paid_out', 'charged_back')
+       -- A31 · También el que estaba cobrado y se devolvió o falló después (devuelto_el): su cobro se apuntó en su día.
+       and (c.estado in ('confirmed', 'paid_out', 'charged_back') or c.devuelto_el is not null)
      order by c.fecha, c.gc_id
   loop
     v_pen := '{}';
@@ -8688,7 +8689,8 @@ begin
     end if;
     v_num := case when v_x.party_id is null then null else (select f.numero from public._conta_gc_factura_de_cobro(p_company, v_x.gc_id) f) end;
     -- A20o · Un cobro devuelto por GoCardless no se factura: no le falta factura. Su asiento se anula con su devolución.
-    if v_num is null and v_x.estado <> 'charged_back' then v_pen := v_pen || 'Sin factura atada'::text; end if;
+    -- A31 · Tampoco uno que falló después de cobrado (devuelto_el): es lo mismo, una devolución.
+    if v_num is null and v_x.estado <> 'charged_back' and v_x.devuelto_el is null then v_pen := v_pen || 'Sin factura atada'::text; end if;
     v_con := coalesce(v_num, v_x.gc_id) || '-' || coalesce(v_x.nombre, 'sin nombre');
     if v_x.importe is null or v_x.importe <= 0 then v_pen := v_pen || 'El cobro tiene que ser mayor que cero'::text; end if;
     -- A20p · Un cobro repartido al facturar (R23k: «<cobro>:reparto») paga también la factura de otro cliente: esa parte
@@ -8732,7 +8734,9 @@ begin
         jsonb_build_object('cuenta', v_rcta, 'debe', 0, 'haber', v_parte, 'concepto', v_con, 'tercero_id', v_r.party_id)) end;
     return next;
     -- A20o · La devolución con su día (conta_gc_devolucion) sale en el mes de ese día, abajo. Sin su día, se dice.
-    if v_x.estado = 'charged_back' and not exists (select 1 from public.conta_gc_devolucion d where d.company_id = p_company and d.gc_id = v_x.gc_id) then
+    -- A31 · Su día es también el que guarda el cobro al devolverse (devuelto_el).
+    if v_x.estado not in ('confirmed', 'paid_out') and v_x.devuelto_el is null
+       and not exists (select 1 from public.conta_gc_devolucion d where d.company_id = p_company and d.gc_id = v_x.gc_id) then
       clase := 'devolucion'; concepto := 'Retrocedido ' || v_con; lineas := null;
       pendiente := v_pen || 'Falta el día de la devolución'::text;
       return next;
@@ -8741,10 +8745,12 @@ begin
 
   -- A20o · Las devoluciones del mes, en su día: el dinero vuelve al cliente y GoCardless lo descuenta de una liquidación.
   -- Deshace el cobro: 430 del cliente al debe, plataforma al haber.
+  -- A31 · Su día: el de conta_gc_devolucion (leído con su liquidación) o, si no está, el que guardó el cobro al devolverse
+  -- (devuelto_el). Un cobro con factura vuelve a «Te deben» (su 430 al debe); su cobro del mes en que se cobró no se toca.
   for v_x in
-    select c.gc_id, d.fecha, c.importe, coalesce(fi.party_id, k.party_id) as party_id, coalesce(p.name, k.nombre) as nombre, cc.codigo_cliente
-      from public.conta_gc_devolucion d
-      join public.conta_gc_cobro c on c.company_id = d.company_id and c.gc_id = d.gc_id
+    select c.gc_id, coalesce(d.fecha, c.devuelto_el) as fecha, c.importe, coalesce(fi.party_id, k.party_id) as party_id, coalesce(p.name, k.nombre) as nombre, cc.codigo_cliente
+      from public.conta_gc_cobro c
+      left join public.conta_gc_devolucion d on d.company_id = c.company_id and d.gc_id = c.gc_id
       left join public.conta_gc_mandato m on m.company_id = c.company_id and m.gc_id = c.mandato_gc_id
       left join public.conta_gc_cliente k on k.company_id = c.company_id and k.gc_id = m.gc_cliente_id
       left join lateral (select ci.party_id from public.conta_gc_cobro_factura cf
@@ -8753,8 +8759,9 @@ begin
                           order by ci.id limit 1) fi on true
       left join public.party p on p.id = coalesce(fi.party_id, k.party_id)
       left join public.conta_cobro_cliente cc on cc.company_id = c.company_id and cc.party_id = coalesce(fi.party_id, k.party_id)
-     where d.company_id = p_company and d.fecha >= v_ini and d.fecha < v_fin
-     order by d.fecha, c.gc_id
+     where c.company_id = p_company and c.estado not in ('confirmed', 'paid_out')
+       and coalesce(d.fecha, c.devuelto_el) >= v_ini and coalesce(d.fecha, c.devuelto_el) < v_fin
+     order by 2, c.gc_id
   loop
     v_pen := '{}';
     v_cta := null;
@@ -8768,11 +8775,44 @@ begin
     v_num := (select f.numero from public._conta_gc_factura_de_cobro(p_company, v_x.gc_id) f);
     v_con := 'Devuelto ' || coalesce(v_num, v_x.gc_id) || '-' || coalesce(v_x.nombre, 'sin nombre');
     if v_x.importe is null or v_x.importe <= 0 then v_pen := v_pen || 'El cobro tiene que ser mayor que cero'::text; end if;
+    -- A31 · Si el cobro pagó también la factura de otro cliente (reparto, A20p), esa parte vuelve a la 430 de ese cliente,
+    -- como se cobró.
+    select null::uuid as id, null::uuid as party_id, null::numeric as total, null::text as numero, null::int as codigo_cliente,
+           null::text as nombre into v_r;
+    v_rcta := null; v_parte := 0;
+    select ci.id as id, ci.party_id as party_id, ci.total as total,
+           coalesce(nullif(btrim(ci.number_text), ''), concat_ws('/', ci.series_code, ci.number::text)) as numero,
+           rc.codigo_cliente as codigo_cliente, rp.name as nombre
+      into v_r
+      from public.conta_gc_cobro_factura cf
+      join public.customer_invoice ci on ci.id = cf.invoice_id and ci.company_id = cf.company_id
+      left join public.party rp on rp.id = ci.party_id
+      left join public.conta_cobro_cliente rc on rc.company_id = ci.company_id and rc.party_id = ci.party_id
+     where cf.company_id = p_company and cf.gc_id = v_x.gc_id || ':reparto' and ci.status = 'emitida'
+     order by ci.id limit 1;
+    if v_r.id is not null then
+      v_parte := v_r.total;
+      if v_r.codigo_cliente is null then v_pen := v_pen || format('El cliente de la factura %s (reparto) no tiene su 430', v_r.numero);
+      elsif v_r.codigo_cliente <= 0 or length(v_r.codigo_cliente::text) > v_d - length(v_pre) then
+        v_pen := v_pen || format('El código de cliente %s no cabe en una subcuenta %s de %s cifras', v_r.codigo_cliente, v_pre, v_d);
+      else
+        v_rcta := v_pre || lpad(v_r.codigo_cliente::text, v_d - length(v_pre), '0');
+      end if;
+      if v_parte is null or v_parte <= 0 or v_parte >= v_x.importe then
+        v_pen := v_pen || format('El reparto (factura %s, %s €) no cabe en el cobro de %s €', v_r.numero, v_parte, v_x.importe);
+      end if;
+      v_con := 'Devuelto ' || coalesce(v_num, v_x.gc_id) || '+' || v_r.numero || '-' || coalesce(v_x.nombre, 'sin nombre');
+    end if;
     clase := 'devolucion'; gc_id := v_x.gc_id; fecha := v_x.fecha; importe := v_x.importe; party_id := v_x.party_id; nombre := v_x.nombre;
     cuenta := v_cta; concepto := v_con; pendiente := v_pen;
-    lineas := case when cardinality(v_pen) = 0 then jsonb_build_array(
-      jsonb_build_object('cuenta', v_cta, 'debe', v_x.importe, 'haber', 0, 'concepto', v_con, 'tercero_id', v_x.party_id),
-      jsonb_build_object('cuenta', v_pla, 'debe', 0, 'haber', v_x.importe, 'concepto', v_con, 'tercero_id', v_x.party_id)) end;
+    lineas := case when cardinality(v_pen) > 0 then null
+      when v_r.id is null then jsonb_build_array(
+        jsonb_build_object('cuenta', v_cta, 'debe', v_x.importe, 'haber', 0, 'concepto', v_con, 'tercero_id', v_x.party_id),
+        jsonb_build_object('cuenta', v_pla, 'debe', 0, 'haber', v_x.importe, 'concepto', v_con, 'tercero_id', v_x.party_id))
+      else jsonb_build_array(
+        jsonb_build_object('cuenta', v_cta, 'debe', v_x.importe - v_parte, 'haber', 0, 'concepto', v_con, 'tercero_id', v_x.party_id),
+        jsonb_build_object('cuenta', v_rcta, 'debe', v_parte, 'haber', 0, 'concepto', v_con, 'tercero_id', v_r.party_id),
+        jsonb_build_object('cuenta', v_pla, 'debe', 0, 'haber', v_x.importe, 'concepto', v_con, 'tercero_id', v_x.party_id)) end;
     return next;
   end loop;
 
@@ -8797,6 +8837,54 @@ begin
     return next;
   end loop;
 end $$;
+
+
+--
+-- Name: _conta_gc_cobrado_al(text, date, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_gc_cobrado_al(p_estado text, p_devuelto_el date, p_dia date) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select p_estado in ('confirmed', 'paid_out') or (p_devuelto_el is not null and p_devuelto_el >= p_dia)
+$$;
+
+
+--
+-- Name: FUNCTION _conta_gc_cobrado_al(p_estado text, p_devuelto_el date, p_dia date); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_gc_cobrado_al(p_estado text, p_devuelto_el date, p_dia date) IS 'A31 · ¿El cobro estaba cobrado al empezar ese día? Cobrado hoy (confirmed/paid_out) o devuelto ese día o después (devuelto_el). Un mes se cuenta con el día 1 del siguiente.';
+
+
+--
+-- Name: _conta_gc_cobro_devuelto_el(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_gc_cobro_devuelto_el() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.estado in ('confirmed', 'paid_out') then
+    new.devuelto_el := null;                                   -- cobrado hoy: no está devuelto
+  elsif new.devuelto_el is not null then
+    null;                                                      -- el día del evento de GoCardless (o el de la copia)
+  elsif tg_op = 'UPDATE' and old.estado in ('confirmed', 'paid_out') then
+    new.devuelto_el := (now() at time zone 'Europe/Madrid')::date;   -- sin evento: el día en que se ve devuelto
+  elsif tg_op = 'UPDATE' then
+    new.devuelto_el := old.devuelto_el;                        -- una lectura sin evento no borra el día que ya tenía
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_gc_cobro_devuelto_el(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_gc_cobro_devuelto_el() IS 'A31 · Pone conta_gc_cobro.devuelto_el: el del evento si llega; si no, el día en que el cobro deja de estar cobrado; nunca lo borra salvo si vuelve a estar cobrado.';
 
 
 --
@@ -53234,6 +53322,7 @@ declare
   v_ya_hay boolean;
   v_aj public.conta_gestoria_ajustes;
   v_pla text;
+  v_p record;
   v_preparados int := 0; v_seguian int := 0; v_pendientes int := 0;
 begin
   select * into v_c from public.company where id = p_company;
@@ -53271,7 +53360,9 @@ begin
     -- A20o · Un cobro devuelto que no se facturó, y su devolución: se apuntan (el dinero entró y salió de GoCardless),
     -- pero no son cobros de ninguna factura, y no cuentan en el cuadre con lo facturado.
     if v_x.clase in ('cobro', 'devolucion') and v_f.id is null
-       and exists (select 1 from public.conta_gc_cobro c where c.company_id = v_c.id and c.gc_id = v_x.gc_id and c.estado = 'charged_back')
+       -- A31 · Devuelto: retrocedido (charged_back) o fallido después de cobrado (devuelto_el).
+       and exists (select 1 from public.conta_gc_cobro c where c.company_id = v_c.id and c.gc_id = v_x.gc_id
+                     and (c.estado = 'charged_back' or (c.estado not in ('confirmed', 'paid_out') and c.devuelto_el is not null)))
        and not exists (select 1 from public.conta_gc_cobro_factura cf where cf.company_id = v_c.id and cf.gc_id = v_x.gc_id) then
       v_nota := 'Cobro devuelto por GoCardless, sin factura: se anula con su devolución y no cuenta en el cuadre con lo facturado.';
     end if;
@@ -53314,6 +53405,29 @@ begin
         perform public.conta_venta_cobrar(v_f.id, v_x.fecha, v_x.importe - v_parte, 'GoCardless', 'GoCardless ' || v_x.gc_id, v_quien);
         update public.customer_invoice_payment p set entry_id = v_entry
          where p.invoice_id = v_f.id and p.note = 'GoCardless ' || v_x.gc_id and p.entry_id is null;
+      end if;
+      -- A31 · La devolución de un cobro con factura: cada factura que cobró (la suya y la del reparto) vuelve a «Por cobrar»
+      -- con un cobro en negativo atado a este asiento, como un recibo devuelto (conta_recibo_devuelto). El cobro del mes en
+      -- que se cobró no se toca.
+      if v_x.clase = 'devolucion' then
+        for v_p in
+          select p.invoice_id, p.note, p.amount, ci.number_text from public.customer_invoice_payment p
+            join public.customer_invoice ci on ci.id = p.invoice_id
+           where p.company_id = v_c.id and p.amount > 0
+             and p.note in ('GoCardless ' || v_x.gc_id, 'GoCardless ' || v_x.gc_id || ':reparto', 'Domiciliación SEPA ' || v_x.gc_id)
+           order by p.created_at
+        loop
+          update public.customer_invoice_payment p set entry_id = v_entry
+           where p.invoice_id = v_p.invoice_id and p.note = v_p.note || ' · devuelto';
+          if not found then
+            insert into public.customer_invoice_payment (account_id, company_id, invoice_id, paid_on, amount, method, note, entry_id, created_by, created_by_name)
+            values (v_c.account_id, v_c.id, v_p.invoice_id, v_x.fecha, -v_p.amount, 'GoCardless', v_p.note || ' · devuelto', v_entry, auth.uid(), v_quien);
+            perform public._conta_venta_evento(v_p.invoice_id, 'cobro_devuelto',
+              format('GoCardless devolvió el cobro de %s el %s. La factura vuelve a «Por cobrar».',
+                translate(to_char(v_p.amount, 'FM999G999G990D00'), ',.', '.,') || ' €', to_char(v_x.fecha, 'DD/MM/YYYY')),
+              jsonb_build_object('gc_id', v_x.gc_id, 'asiento', v_entry), v_quien);
+          end if;
+        end loop;
       end if;
       -- A20p · Y la factura del reparto, cobrada con su parte, con el mismo asiento.
       if v_rf.id is not null and not exists (select 1 from public.customer_invoice_payment p
@@ -68748,7 +68862,9 @@ begin
              case when g.fecha < p_mes then date_trunc('month', g.fecha)::date end mes_origen,
              null::jsonb dpartes, null::uuid dcuenta, null::text dtitular, null::uuid dasiento
         from public.conta_gc_cobro g
-       where g.company_id = p_company and g.estado in ('confirmed', 'paid_out')
+       -- A31 · Cobrado al cerrar el mes: un cobro devuelto después (devuelto_el, del mes siguiente o más tarde) sigue
+       -- siendo de este mes. La devolución es un hecho de su día (_conta_gc_asientos_plan).
+       where g.company_id = p_company and public._conta_gc_cobrado_al(g.estado, g.devuelto_el, v_fin)
          and ((g.fecha >= p_mes and g.fecha < v_fin)
               -- A05 (Julio, 02/12) · Lo cobrado en el mes lleva factura del mes: también lo cobrado antes que GoCardless paga en
               -- una remesa de este mes y no tiene factura (_conta_gc_cobros_de_antes).
@@ -132056,7 +132172,8 @@ CREATE TABLE public.conta_gc_cobro (
     payout_gc_id text,
     causa text,
     motivo_es text,
-    descripcion text
+    descripcion text,
+    devuelto_el date
 );
 
 
@@ -132093,6 +132210,13 @@ COMMENT ON COLUMN public.conta_gc_cobro.motivo_es IS 'G05 · El motivo en palabr
 --
 
 COMMENT ON COLUMN public.conta_gc_cobro.descripcion IS 'Q10 · El texto del cobro en GoCardless (description); el de un cobro suelto va de texto a su incidencia de Cegid.';
+
+
+--
+-- Name: COLUMN conta_gc_cobro.devuelto_el; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_gc_cobro.devuelto_el IS 'A31 · El día (Madrid) en que el cobro pasó de cobrado (confirmed/paid_out) a devuelto o fallido: del evento de GoCardless o, si no, el día en que se vio. Null si nunca estuvo cobrado o si hoy lo está.';
 
 
 --
@@ -165532,6 +165656,13 @@ CREATE CONSTRAINT TRIGGER a24_gasto_traido_al_dar_por_buena AFTER UPDATE OF stat
 
 
 --
+-- Name: conta_gc_cobro a31_conta_gc_cobro_devuelto_el; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER a31_conta_gc_cobro_devuelto_el BEFORE INSERT OR UPDATE ON public.conta_gc_cobro FOR EACH ROW EXECUTE FUNCTION public._conta_gc_cobro_devuelto_el();
+
+
+--
 -- Name: accounts accounts_is_demo_solo_plataforma; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -195564,6 +195695,23 @@ GRANT ALL ON FUNCTION public._conta_gasto_traido_poner(p_company uuid, p_carga u
 
 REVOKE ALL ON FUNCTION public._conta_gc_asientos_plan(p_company uuid, p_mes date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_gc_asientos_plan(p_company uuid, p_mes date) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_gc_cobrado_al(p_estado text, p_devuelto_el date, p_dia date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_gc_cobrado_al(p_estado text, p_devuelto_el date, p_dia date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_gc_cobrado_al(p_estado text, p_devuelto_el date, p_dia date) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_gc_cobrado_al(p_estado text, p_devuelto_el date, p_dia date) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_gc_cobro_devuelto_el(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_gc_cobro_devuelto_el() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_gc_cobro_devuelto_el() TO service_role;
 
 
 --
