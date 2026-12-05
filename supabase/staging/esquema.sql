@@ -47095,6 +47095,43 @@ end $_$;
 
 
 --
+-- Name: conta_despacho_direccion_poner(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_despacho_direccion_poner(p_account uuid, p_direccion text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_d text := nullif(lower(trim(coalesce(p_direccion, ''))), ''); v_otra uuid;
+begin
+  if not public.current_user_es_admin_de(p_account) then
+    raise exception 'La dirección del despacho la cambia su administrador.' using errcode = '42501';
+  end if;
+  if v_d is not null then
+    if v_d !~ '^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$' or length(v_d) < 2 then
+      raise exception 'Solo letras sin tildes, cifras y guiones, de 2 a 30 (por ejemplo «qbo»).' using errcode = '22023';
+    end if;
+    if v_d in ('app','www','staging','entrada','api','mail','correo','admin','soporte','ayuda','blog','static','cdn','demo','pruebas','test','dev','sumied','folvy') then
+      raise exception '«%» está reservada: elige otra.', v_d using errcode = '22023';
+    end if;
+    select id into v_otra from public.accounts where despacho_direccion = v_d and id <> p_account;
+    if v_otra is not null then raise exception '«%» ya la usa otro despacho: elige otra.', v_d using errcode = '23505'; end if;
+  end if;
+  update public.accounts set despacho_direccion = v_d, updated_at = now() where id = p_account;
+  return jsonb_build_object('direccion', v_d,
+    'texto', case when v_d is null then 'El despacho ya no tiene dirección propia: se entra por app.sumied.com con correo.'
+                  else 'Desde ahora tu despacho entra por ' || v_d || '.sumied.com.' end);
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_despacho_direccion_poner(p_account uuid, p_direccion text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_despacho_direccion_poner(p_account uuid, p_direccion text) IS 'Usuarios y entrada · Pone, cambia o quita (vacía) la dirección propia del despacho. Solo su administrador. Reservadas y repetidas, no.';
+
+
+--
 -- Name: conta_despacho_donde(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -47272,6 +47309,31 @@ $$;
 --
 
 COMMENT ON FUNCTION public.conta_despacho_mis_clientes() IS 'G05 (08/11/2026). Los clientes con permiso vivo de las asesorías de quien llama (de su equipo), con su razón social y su despacho. Para «Cambiar de cliente» y el selector de la cabecera.';
+
+
+--
+-- Name: conta_despacho_por_direccion(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_despacho_por_direccion(p_direccion text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_d text := lower(trim(coalesce(p_direccion, ''))); v_a public.accounts;
+begin
+  if v_d !~ '^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$' then return null; end if;
+  select * into v_a from public.accounts a
+   where a.despacho_direccion = v_d and a.deleted_at is null and a.archived_at is null and coalesce(a.status, 'active') <> 'suspended';
+  if v_a.id is null then return null; end if;
+  return jsonb_build_object('direccion', v_a.despacho_direccion, 'nombre', coalesce(nullif(trim(v_a.name), ''), v_a.legal_name));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_despacho_por_direccion(p_direccion text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_despacho_por_direccion(p_direccion text) IS 'Usuarios y entrada · El nombre del despacho de una dirección (<dirección>.sumied.com), para la pantalla de entrada sin sesión. Nada más: ni usuarios ni empresas. Null si no hay.';
 
 
 --
@@ -78165,6 +78227,55 @@ end $$;
 
 
 --
+-- Name: conta_usuario_clave_cambiada(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_usuario_clave_cambiada() RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_n int;
+begin
+  if auth.uid() is null then raise exception 'Sin sesión.' using errcode = '42501'; end if;
+  update public.conta_usuario set clave_temporal = false, clave_cambiada_at = now(), actualizado_at = now()
+   where user_id = auth.uid();
+  get diagnostics v_n = row_count;
+  return jsonb_build_object('hecho', v_n > 0);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_usuario_clave_cambiada(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_usuario_clave_cambiada() IS 'Usuarios y entrada · El propio usuario, después de poner su clave (la primera vez o al cambiarla), quita la marca de clave temporal.';
+
+
+--
+-- Name: conta_usuarios_del_despacho(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_usuarios_del_despacho(p_account uuid) RETURNS TABLE(id uuid, numero integer, nombre text, apellidos text, nif text, correo text, categoria text, cargo text, area text, clave_temporal boolean, caduca_el date, alta_el date, baja_el date, notas_agenda boolean, rol text, ultima_entrada timestamp with time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select u.id, u.numero, u.nombre, u.apellidos, u.nif, u.correo, u.categoria, u.cargo, u.area, u.clave_temporal,
+         u.caduca_el, u.alta_el, u.baja_el, u.notas_agenda, p.role, p.last_login_at
+    from public.conta_usuario u
+    left join public.user_profiles p on p.user_id = u.user_id and p.account_id = u.account_id
+   where u.account_id = p_account and public.belongs_to_account(p_account)
+   order by u.numero
+$$;
+
+
+--
+-- Name: FUNCTION conta_usuarios_del_despacho(p_account uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_usuarios_del_despacho(p_account uuid) IS 'Usuarios y entrada · La lista de «Mantenimiento de usuarios» del despacho (los de su cuenta), con su rol y su última entrada.';
+
+
+--
 -- Name: conta_v01_historico_cierres(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -80558,6 +80669,28 @@ BEGIN
   END IF;
 END;
 $$;
+
+
+--
+-- Name: current_user_es_admin_de(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.current_user_es_admin_de(p_account uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select auth.uid() is not null and exists (
+    select 1 from public.user_profiles p
+     where p.user_id = auth.uid() and p.account_id = p_account and p.role = 'admin'
+       and coalesce(p.active, true) and p.suspended_at is null)
+$$;
+
+
+--
+-- Name: FUNCTION current_user_es_admin_de(p_account uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.current_user_es_admin_de(p_account uuid) IS 'Usuarios y entrada · ¿Es quien llama administrador activo de esa cuenta? (user_profiles, rol admin, activo, sin suspender).';
 
 
 --
@@ -126200,7 +126333,9 @@ CREATE TABLE public.accounts (
     tax_advisor_by uuid,
     firma_registro_mes boolean,
     is_demo boolean,
+    despacho_direccion text,
     CONSTRAINT accounts_business_type_check CHECK ((business_type = ANY (ARRAY['dark_kitchen'::text, 'bar'::text, 'restaurante'::text, 'cafeteria'::text, 'hotel'::text, 'otro'::text, 'otra_actividad'::text]))),
+    CONSTRAINT accounts_despacho_direccion_check CHECK (((despacho_direccion IS NULL) OR ((despacho_direccion ~ '^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$'::text) AND (length(despacho_direccion) >= 2)))),
     CONSTRAINT accounts_lifecycle_order CHECK (((deleted_at IS NULL) OR (archived_at IS NULL) OR (deleted_at >= archived_at))),
     CONSTRAINT accounts_product_brand_formato CHECK (((product_brand IS NULL) OR (product_brand ~ '^[a-z][a-z0-9_]{1,40}$'::text))),
     CONSTRAINT accounts_slug_format CHECK (((slug ~ '^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$'::text) OR ((length(slug) = 1) AND (slug ~ '^[a-z0-9]$'::text)))),
@@ -126312,6 +126447,13 @@ COMMENT ON COLUMN public.accounts.firma_registro_mes IS 'L1a-H (29/10/2026). «P
 --
 
 COMMENT ON COLUMN public.accounts.is_demo IS 'DM1 (31/10/2026). Cuenta de demostración: no manda nada fuera (cuenta_puede_salir) y se restaura con un botón. Solo la pone el superadministrador.';
+
+
+--
+-- Name: COLUMN accounts.despacho_direccion; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.accounts.despacho_direccion IS 'Usuarios y entrada · La dirección propia del despacho: <dirección>.sumied.com. Vacía = sin dirección (se entra por app.sumied.com con correo).';
 
 
 --
@@ -133819,6 +133961,65 @@ COMMENT ON TABLE public.conta_enlace_pago_intento IS 'S01 · Cada «Pagar» con 
 
 
 --
+-- Name: conta_entrada_enlace; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_entrada_enlace (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    usuario_id uuid NOT NULL,
+    codigo_huella text NOT NULL,
+    caduca_at timestamp with time zone NOT NULL,
+    usado_at timestamp with time zone,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid
+);
+
+
+--
+-- Name: TABLE conta_entrada_enlace; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_entrada_enlace IS 'Usuarios y entrada · El enlace o QR de primera entrada: un solo uso y 48 horas. Solo la huella del código. Solo las funciones de borde.';
+
+
+--
+-- Name: conta_entrada_intento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_entrada_intento (
+    id bigint NOT NULL,
+    account_id uuid,
+    usuario_huella text,
+    conexion_huella text,
+    ok boolean NOT NULL,
+    motivo text,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_entrada_intento; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_entrada_intento IS 'Usuarios y entrada · Cada intento de entrar con usuario y clave, para el bloqueo (5 fallos por usuario o 20 por conexión en 15 minutos). Sin la clave ni la IP: sus huellas. Solo la función de borde conta-entrar.';
+
+
+--
+-- Name: conta_entrada_intento_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_entrada_intento ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.conta_entrada_intento_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: conta_envio_aclarado; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -138867,6 +139068,44 @@ COMMENT ON COLUMN public.conta_user_pref.reparto_documento IS 'K12 · La parte d
 --
 
 COMMENT ON COLUMN public.conta_user_pref.casar_plegado IS 'X29 · Si el panel «Casar con facturas» de Gestión de extractos está plegado (true) o desplegado (false); sin valor, desplegado.';
+
+
+--
+-- Name: conta_usuario; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_usuario (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    numero integer NOT NULL,
+    user_id uuid NOT NULL,
+    nombre text NOT NULL,
+    apellidos text,
+    nif text,
+    correo text,
+    categoria text,
+    cargo text,
+    area text,
+    clave_temporal boolean DEFAULT true NOT NULL,
+    clave_cambiada_at timestamp with time zone,
+    caduca_el date,
+    alta_el date DEFAULT ((now() AT TIME ZONE 'Europe/Madrid'::text))::date NOT NULL,
+    baja_el date,
+    notas_agenda boolean DEFAULT false NOT NULL,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid,
+    creado_por_nombre text,
+    actualizado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_usuario_nombre_check CHECK (((length(TRIM(BOTH FROM nombre)) >= 1) AND (length(TRIM(BOTH FROM nombre)) <= 80))),
+    CONSTRAINT conta_usuario_numero_check CHECK ((numero >= 1))
+);
+
+
+--
+-- Name: TABLE conta_usuario; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_usuario IS 'Usuarios y entrada · Los usuarios del despacho, como «Mantenimiento de usuarios» de ERP10. Entran con su número o su nombre y su clave. Lo escriben solo las funciones de borde conta-usuarios y conta-entrar.';
 
 
 --
@@ -153622,6 +153861,30 @@ ALTER TABLE ONLY public.conta_enlace_pago
 
 
 --
+-- Name: conta_entrada_enlace conta_entrada_enlace_codigo_huella_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_entrada_enlace
+    ADD CONSTRAINT conta_entrada_enlace_codigo_huella_key UNIQUE (codigo_huella);
+
+
+--
+-- Name: conta_entrada_enlace conta_entrada_enlace_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_entrada_enlace
+    ADD CONSTRAINT conta_entrada_enlace_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_entrada_intento conta_entrada_intento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_entrada_intento
+    ADD CONSTRAINT conta_entrada_intento_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_envio_aclarado conta_envio_aclarado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -155123,6 +155386,30 @@ ALTER TABLE ONLY public.conta_traer_trozo
 
 ALTER TABLE ONLY public.conta_user_pref
     ADD CONSTRAINT conta_user_pref_pkey PRIMARY KEY (account_id, user_id);
+
+
+--
+-- Name: conta_usuario conta_usuario_numero_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_usuario
+    ADD CONSTRAINT conta_usuario_numero_key UNIQUE (account_id, numero);
+
+
+--
+-- Name: conta_usuario conta_usuario_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_usuario
+    ADD CONSTRAINT conta_usuario_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_usuario conta_usuario_user_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_usuario
+    ADD CONSTRAINT conta_usuario_user_key UNIQUE (account_id, user_id);
 
 
 --
@@ -159734,6 +160021,13 @@ CREATE UNIQUE INDEX account_discount_one_active ON public.account_discount USING
 
 
 --
+-- Name: accounts_despacho_direccion_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX accounts_despacho_direccion_key ON public.accounts USING btree (despacho_direccion) WHERE (despacho_direccion IS NOT NULL);
+
+
+--
 -- Name: ai_action_account_status_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -160497,6 +160791,20 @@ CREATE INDEX conta_enlace_pago_sesion_idx ON public.conta_enlace_pago USING btre
 
 
 --
+-- Name: conta_entrada_intento_conexion_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_entrada_intento_conexion_idx ON public.conta_entrada_intento USING btree (conexion_huella, at DESC);
+
+
+--
+-- Name: conta_entrada_intento_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_entrada_intento_usuario_idx ON public.conta_entrada_intento USING btree (account_id, usuario_huella, at DESC);
+
+
+--
 -- Name: conta_erp10_a_mano_empresa_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -161229,6 +161537,13 @@ CREATE INDEX conta_traer_dar_pedidos ON public.conta_traer_dar USING btree (pedi
 --
 
 CREATE INDEX conta_traer_trozo_clave_idx ON public.conta_traer_trozo USING btree (carga, clave) WHERE (clave IS NOT NULL);
+
+
+--
+-- Name: conta_usuario_nombre_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_usuario_nombre_idx ON public.conta_usuario USING btree (account_id, lower(nombre));
 
 
 --
@@ -171728,6 +172043,30 @@ ALTER TABLE ONLY public.conta_enlace_pago
 
 
 --
+-- Name: conta_entrada_enlace conta_entrada_enlace_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_entrada_enlace
+    ADD CONSTRAINT conta_entrada_enlace_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_entrada_enlace conta_entrada_enlace_usuario_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_entrada_enlace
+    ADD CONSTRAINT conta_entrada_enlace_usuario_id_fkey FOREIGN KEY (usuario_id) REFERENCES public.conta_usuario(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_entrada_intento conta_entrada_intento_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_entrada_intento
+    ADD CONSTRAINT conta_entrada_intento_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_envio_aclarado conta_envio_aclarado_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -174469,6 +174808,22 @@ ALTER TABLE ONLY public.conta_user_pref
 
 ALTER TABLE ONLY public.conta_user_pref
     ADD CONSTRAINT conta_user_pref_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_usuario conta_usuario_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_usuario
+    ADD CONSTRAINT conta_usuario_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_usuario conta_usuario_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_usuario
+    ADD CONSTRAINT conta_usuario_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 
 --
@@ -185324,6 +185679,18 @@ CREATE POLICY conta_enlace_pago_leer ON public.conta_enlace_pago FOR SELECT TO a
 
 
 --
+-- Name: conta_entrada_enlace; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_entrada_enlace ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_entrada_intento; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_entrada_intento ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: conta_envio_aclarado; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -187061,6 +187428,19 @@ CREATE POLICY conta_user_pref_select ON public.conta_user_pref FOR SELECT TO aut
 --
 
 CREATE POLICY conta_user_pref_update ON public.conta_user_pref FOR UPDATE TO authenticated USING (((user_id = ( SELECT auth.uid() AS uid)) AND (account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])))) WITH CHECK (((user_id = ( SELECT auth.uid() AS uid)) AND (account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[]))));
+
+
+--
+-- Name: conta_usuario; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_usuario ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_usuario conta_usuario_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_usuario_leer ON public.conta_usuario FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -203594,6 +203974,15 @@ GRANT ALL ON FUNCTION public.conta_despacho_correo_poner(p_account uuid, p_corre
 
 
 --
+-- Name: FUNCTION conta_despacho_direccion_poner(p_account uuid, p_direccion text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_despacho_direccion_poner(p_account uuid, p_direccion text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_despacho_direccion_poner(p_account uuid, p_direccion text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_despacho_direccion_poner(p_account uuid, p_direccion text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_despacho_donde(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -203636,6 +204025,16 @@ GRANT ALL ON FUNCTION public.conta_despacho_marcar(p_account uuid, p_es boolean)
 REVOKE ALL ON FUNCTION public.conta_despacho_mis_clientes() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_despacho_mis_clientes() TO authenticated;
 GRANT ALL ON FUNCTION public.conta_despacho_mis_clientes() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_despacho_por_direccion(p_direccion text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_despacho_por_direccion(p_direccion text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_despacho_por_direccion(p_direccion text) TO anon;
+GRANT ALL ON FUNCTION public.conta_despacho_por_direccion(p_direccion text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_despacho_por_direccion(p_direccion text) TO service_role;
 
 
 --
@@ -209083,6 +209482,24 @@ GRANT ALL ON FUNCTION public.conta_user_pref_al_dia() TO service_role;
 
 
 --
+-- Name: FUNCTION conta_usuario_clave_cambiada(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_usuario_clave_cambiada() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_usuario_clave_cambiada() TO authenticated;
+GRANT ALL ON FUNCTION public.conta_usuario_clave_cambiada() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_usuarios_del_despacho(p_account uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_usuarios_del_despacho(p_account uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_usuarios_del_despacho(p_account uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_usuarios_del_despacho(p_account uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_v01_historico_cierres(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -209535,6 +209952,15 @@ GRANT ALL ON FUNCTION public.current_user_account_ids() TO service_role;
 GRANT ALL ON FUNCTION public.current_user_can_approve_invoice(p_invoice_id uuid) TO anon;
 GRANT ALL ON FUNCTION public.current_user_can_approve_invoice(p_invoice_id uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.current_user_can_approve_invoice(p_invoice_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION current_user_es_admin_de(p_account uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.current_user_es_admin_de(p_account uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.current_user_es_admin_de(p_account uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.current_user_es_admin_de(p_account uuid) TO service_role;
 
 
 --
@@ -218742,6 +219168,33 @@ GRANT ALL ON TABLE public.conta_enlace_pago_intento TO service_role;
 
 
 --
+-- Name: TABLE conta_entrada_enlace; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_entrada_enlace TO anon;
+GRANT ALL ON TABLE public.conta_entrada_enlace TO authenticated;
+GRANT ALL ON TABLE public.conta_entrada_enlace TO service_role;
+
+
+--
+-- Name: TABLE conta_entrada_intento; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_entrada_intento TO anon;
+GRANT ALL ON TABLE public.conta_entrada_intento TO authenticated;
+GRANT ALL ON TABLE public.conta_entrada_intento TO service_role;
+
+
+--
+-- Name: SEQUENCE conta_entrada_intento_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON SEQUENCE public.conta_entrada_intento_id_seq TO anon;
+GRANT ALL ON SEQUENCE public.conta_entrada_intento_id_seq TO authenticated;
+GRANT ALL ON SEQUENCE public.conta_entrada_intento_id_seq TO service_role;
+
+
+--
 -- Name: TABLE conta_envio_aclarado; Type: ACL; Schema: public; Owner: -
 --
 
@@ -220026,6 +220479,15 @@ GRANT ALL ON TABLE public.conta_traer_trozo TO service_role;
 
 GRANT ALL ON TABLE public.conta_user_pref TO authenticated;
 GRANT ALL ON TABLE public.conta_user_pref TO service_role;
+
+
+--
+-- Name: TABLE conta_usuario; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_usuario TO anon;
+GRANT ALL ON TABLE public.conta_usuario TO authenticated;
+GRANT ALL ON TABLE public.conta_usuario TO service_role;
 
 
 --
