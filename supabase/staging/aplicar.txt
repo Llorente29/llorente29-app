@@ -523,8 +523,3 @@ supabase/staging/sql/20261208_d07a_diez_reenviar_prueba.sql
 # error en español; las demás listas; B no; y la vuelta atrás byte a byte.
 supabase/migrations/20261208T0830_d07c_prepago_en_todas_las_listas.sql
 supabase/staging/sql/20261208_d07c_prepago_listas_prueba.sql
-#
-# A · Usuarios y entrada, como ERP10 (05/12). La 0100 solo añade: la dirección del despacho (columna vacía), los usuarios
-# del despacho, los intentos y el enlace de primera entrada, y cinco funciones. Su prueba (ROLLBACK), con la vuelta atrás.
-supabase/migrations/20261211T0100_a_usuarios_entrada.sql
-supabase/staging/sql/20261211_a_usuarios_entrada_prueba.sql
