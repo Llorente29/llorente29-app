@@ -199,7 +199,8 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     await expect(ficha(page).locator('#kf-cuenta-0')).toHaveValue('62800001', { timeout: 30_000 })
     await ficha(page).getByRole('button', { name: 'Otra línea' }).click()
     await ficha(page).getByRole('button', { name: 'Otra línea' }).click()
-    await expect(ficha(page).getByRole('button', { name: 'Otra línea' })).toContainText('3 líneas')
+    // K13 (17b) · «N líneas» a la derecha del título, junto al ⊕ de otra línea.
+    await expect(ficha(page).locator('[data-prueba="n-lineas"]')).toHaveText('3 líneas')
     for (const [i, cuenta] of [[1, '60000001'], [2, '62900001']] as const) {
       await ficha(page).locator(`#kf-cuenta-${i}`).fill(cuenta)
       await page.getByRole('option', { name: new RegExp(`^${cuenta} · `) }).click()
@@ -211,27 +212,35 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     }
     await expect(ficha(page).locator('[data-prueba="suma-contrapartidas"]')).toHaveText('Suma 300,00 · cuadra con la base')
     // Local, marca y plataforma con su lupa (Respuesta K11b · 4): el nombre e Intro. La marca y la plataforma se guardan al
-    // momento; mientras se guardan, sus casillas se apagan (solo lectura).
+    // momento; mientras se guardan, sus casillas se apagan (solo lectura). K13 (17b): la casilla enseña el código corto y
+    // el nombre va en la gris de al lado.
+    const nombreDe: Record<string, string> = { Local: 'Nombre del local', Marca: 'Nombre de la marca', Plataforma: 'Nombre de la plataforma' }
     const poner = async (nombre: string, valor: string) => {
       const c = ficha(page).getByRole('textbox', { name: nombre, exact: true })
       await expect(c).toBeEditable({ timeout: 30_000 })
       await c.fill(valor)
       await c.press('Enter')
-      await expect(c).toHaveValue(valor, { timeout: 30_000 })
+      const [que, n = ''] = nombre.split(' ')
+      await expect(ficha(page).getByRole('textbox', { name: `${nombreDe[que]}${n ? ` ${n}` : ''}`, exact: true })).toHaveValue(valor, { timeout: 30_000 })
     }
+    // K13r · La plataforma solo sale si la empresa tiene el eje encendido (Definiciones › Analítica); en staging, hasta que
+    // la 0940 llegue por main, no se puede encender: sin ella, la plataforma de cada línea queda vacía.
+    const conPlataforma = ((await ficha(page).locator('.kr-lienzo').getAttribute('data-ejes')) ?? '').split(' ').includes('plataforma')
+    const PLAT = (n: number) => (conPlataforma ? PLATAFORMA(n) : null)
     for (const i of [0, 1, 2]) {
       const n = i + 1
       const sufijo = i === 0 ? '' : ` ${n}`
       await poner(`Local${sufijo}`, NOMBRE_LOCAL[n])
       await poner(`Marca${sufijo}`, NOMBRE_MARCA[i === 1 ? 2 : 1])
       await expect(aviso(page)).toContainText(/marca|Marca|Guardado/, { timeout: 30_000 })
+      if (!conPlataforma) continue
       await poner(`Plataforma${sufijo}`, NOMBRE_PLATAFORMA[i === 2 ? 2 : 1])
       await expect(ficha(page).getByRole('textbox', { name: `Plataforma${sufijo}`, exact: true })).toBeEditable({ timeout: 30_000 })
     }
     const datos = await rest<{ position: number; brand_id: string | null; channel_id: string | null }[]>(s,
       `supplier_invoice_expense_dato?select=position,brand_id,channel_id&account_id=eq.${NUCLEO.id}&supplier_invoice_id=eq.${factura(t, 1)}&order=position`)
     expect(datos.map((d) => [d.position, d.brand_id, d.channel_id]), 'la marca y la plataforma de cada línea, guardadas').toEqual([
-      [0, MARCA(1), PLATAFORMA(1)], [1, MARCA(2), PLATAFORMA(1)], [2, MARCA(1), PLATAFORMA(2)]])
+      [0, MARCA(1), PLAT(1)], [1, MARCA(2), PLAT(1)], [2, MARCA(1), PLAT(2)]])
     await expect(ficha(page).locator('.kf-asiento')).toContainText('(60000001)', { timeout: 30_000 })
     await expect(ficha(page).locator('.kf-asiento')).toContainText('(62900001)')
     expect(await loQueSeCorta(page, FICHA), `lo que se corta, tres líneas, a ${ancho}`).toEqual([])
@@ -272,9 +281,9 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     const a2 = await lineasDe(s, factura(t, 1))
     const gastos = a2.lineas.filter((l) => /^6/.test(l.company_account.code))
     expect(gastos.map((l) => [l.company_account.code, Number(l.debit), l.location_id, l.brand_id, l.channel_id]), 'las tres líneas del asiento, cada una con lo suyo').toEqual([
-      ['62800001', 100, LOCAL(1), MARCA(1), PLATAFORMA(1)],
-      ['60000001', 120, LOCAL(2), MARCA(2), PLATAFORMA(1)],
-      ['62900001', 80, LOCAL(3), MARCA(1), PLATAFORMA(2)],
+      ['62800001', 100, LOCAL(1), MARCA(1), PLAT(1)],
+      ['60000001', 120, LOCAL(2), MARCA(2), PLAT(1)],
+      ['62900001', 80, LOCAL(3), MARCA(1), PLAT(2)],
     ])
 
     // ── 3 · «Otros datos»: el IVA deducible al 50 % lleva la mitad de la cuota al gasto; y el 3T, presentado, no se guarda. ──
@@ -361,7 +370,8 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     expect(medida.alto, 'sin desplazar la página a lo alto').toBeLessThanOrEqual(alto)
     const bloques = await ficha(page).locator('.kr-pantalla [data-pieza="bloque"]').evaluateAll((x) => x.map((b) => Math.round(b.getBoundingClientRect().width)))
     expect(bloques.length).toBeGreaterThanOrEqual(5)
-    expect(Math.max(...bloques), `a ${ancho}, ningún bloque pasa de 760 px`).toBeLessThanOrEqual(760)
+    // K13r (17d): la columna de la ficha mide lo mismo a 1366 que a 1920 (872, como ERP10): ningún bloque pasa de ahí.
+    expect(Math.max(...bloques), `a ${ancho}, ningún bloque pasa del ancho de la ficha`).toBeLessThanOrEqual(872)
     expect(await loQueSeCorta(page, FICHA), `lo que se corta, con los pagos, a ${ancho}`).toEqual([])
     await cargada(page, 'los pagos')
     await page.screenshot({ path: `${DIR}/pagos-${ancho}.png` })

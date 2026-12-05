@@ -1,0 +1,8 @@
+# K13r · La recibida calcada de ERP10: el código corto de cada local, marca y plataforma (0930, la del #796 con su nombre
+# de hoy), la plataforma como eje de la analítica (0940: solo amplía la regla de los ejes) y la prorrata del IVA (0950:
+# dos columnas vacías y dos funciones nuevas). Ninguna cambia una fila que exista salvo el relleno de los códigos (tabla nueva).
+# Rama conta/k13r-recibida-calcada. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/k13r-recibida-calcada.sql
+supabase/migrations/20261205T0930_k13r_codigo_corto.sql
+supabase/migrations/20261205T0940_k13r_eje_plataforma.sql
+supabase/migrations/20261205T0950_k13r_prorrata.sql

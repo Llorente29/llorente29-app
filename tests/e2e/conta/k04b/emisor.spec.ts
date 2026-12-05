@@ -113,7 +113,8 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await expect(ficha(page).locator('#kf-nombre')).toHaveValue(EMISOR(t))
     // K11b · Sin frases: de dónde sale el NIF, al pasar el ratón por su casilla; y el NIF correcto no pone la casilla en
     // ámbar (antes, «NIF correcto» escrito debajo). Si fuera el de otra ficha, la casilla saldría en ámbar con el motivo.
-    await expect(ficha(page).locator('.kp-casilla', { has: page.locator('#kf-nif') })).toHaveAttribute('title', 'PDF')
+    // K13r · En la ficha de la 17d la casilla es `.kr-c` (la `.kp-casilla` era la de la K11b); lo que se mira es lo mismo.
+    await expect(ficha(page).locator('.kr-c', { has: page.locator('#kf-nif') })).toHaveAttribute('title', 'PDF')
     await expect(ficha(page).locator('[data-comprobacion="nif"]')).toHaveCount(0)
     await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · Emisor Desconocido de Prueba ${t}`) })).toBeVisible()
     const duda = ficha(page).locator('.kf-duda')

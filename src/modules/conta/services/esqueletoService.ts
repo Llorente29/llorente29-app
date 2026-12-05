@@ -130,7 +130,7 @@ export async function guardarColorEmpresa(accountId: string, companyId: string, 
 
 // ── S01 · La analítica de la empresa (conta_eje_analitico, 0130) ────────────
 
-export type IdEje = 'local' | 'marca'
+export type IdEje = 'local' | 'marca' | 'plataforma'
 export interface FilaEje { eje: IdEje; activo: boolean; nombre: string; nombrePlural: string | null; updatedAt: string | null }
 
 /** Los ejes guardados de la empresa. null si la tabla aún no está (la 0130 sin aplicar): entonces todo sale, como antes. */
@@ -153,7 +153,7 @@ export function analiticaDe(filas: readonly FilaEje[]): Analitica {
     const f = filas.find((x) => x.eje === eje && x.activo)
     return f ? { nombre: f.nombre, plural: f.nombrePlural ?? `${f.nombre}s` } : null
   }
-  return { local: de('local'), marca: de('marca') }
+  return { local: de('local'), marca: de('marca'), plataforma: de('plataforma') }
 }
 
 /** Enciende, apaga o renombra un eje (crea la fila si no la hay). Devuelve lo que quedó. */
@@ -162,7 +162,7 @@ export async function guardarEje(accountId: string, companyId: string, eje: IdEj
   if (!nombre) throw new Error('El eje necesita un nombre.')
   if (nombre.length > 40) throw new Error('El nombre del eje cabe en 40 letras.')
   const { data, error } = await tabla('conta_eje_analitico')
-    .upsert({ account_id: accountId, company_id: companyId, eje, activo: cambio.activo, nombre, nombre_plural: cambio.nombrePlural?.trim() || null, posicion: eje === 'local' ? 1 : 2 },
+    .upsert({ account_id: accountId, company_id: companyId, eje, activo: cambio.activo, nombre, nombre_plural: cambio.nombrePlural?.trim() || null, posicion: eje === 'local' ? 1 : eje === 'marca' ? 2 : 3 },
       { onConflict: 'company_id,eje' })
     .select('eje, activo, nombre, nombre_plural, updated_at').single()
   if (error) throw new Error(mensaje('No se ha guardado la analítica', error))

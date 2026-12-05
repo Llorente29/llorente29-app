@@ -5,10 +5,10 @@
 // persona inventada, el interruptor `conta_nucleo` encendido y dos empresas):
 //   · en el ordenador, a 1456 × 816 (la maqueta) y a 1366 × 768 (el mínimo,
 //     decisión 13): se ve la cinta con las palabras de la maqueta, se cambia de
-//     pestaña, se pliegan los botones (y se recuerda), se cambia de ejercicio
+//     pestaña, se miden las tres barras de arriba (K13), se cambia de ejercicio
 //     y de empresa, se abre una pantalla de cada módulo y LA PÁGINA NO RUEDA
 //     (el alto del documento es el de la ventana);
-//   · por debajo de 800 de alto, los botones nacen plegados;
+//   · los botones de la cinta, siempre a la vista (K13, 17b: antes nacían plegados por debajo de 800 de alto);
 //   · en el móvil sale el marco de hoy.
 // Las capturas, con la pantalla cargada y la empresa de gestoría abierta (la
 // que tiene datos): a 1456 × 816, Inicio, una lista (Recibidas), los botones
@@ -63,8 +63,8 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
     await expect(page.locator('.s-barra')).toHaveCount(0)
     const cinta = page.getByRole('tablist', { name: 'La cinta' })
-    // Con Tesorería (X28), como la fila del menú de la maqueta 17b.
-    await expect(cinta.getByRole('tab')).toHaveText(['Definiciones', 'Asientos', 'Tesorería', 'Importaciones', 'Listados', 'Utilidades', 'Impuestos'])
+    // K13r · Las pestañas de ERP10, en su orden (maqueta 17d, Julio, 05/12); Tesorería es un botón de Asientos.
+    await expect(cinta.getByRole('tab')).toHaveText(['Definiciones', 'Asientos', 'Importaciones', 'Listados', 'Utilidades', 'Financiera', 'R.Mercantil', 'Impuesto Sociedades', 'Favoritos'])
     // exact: «Inicio» está dentro de «Definiciones», y Playwright busca por trozo.
     await expect(page.getByRole('tab', { name: 'Inicio', exact: true })).toHaveAttribute('aria-selected', 'true')
     // El logo (K10, #773): una imagen; se comprueba por su nombre.
@@ -80,16 +80,19 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await elegirEnArriba(page, /^Ejercicio 2026/)
     await expect(page).toHaveURL(/ejercicio=2026/)
     // En la general no hay Despacho: lo enciende el sector de la empresa (o una cuenta que es asesoría).
-    await expect(modulos.locator('.k-modulo')).toHaveText(['Contabilidad', 'Facturación', 'Impuestos', 'Personal'])
+    // K13r · La barra de ERP10: las siete letras siempre; las que esta empresa no tiene (A, S y aquí D), apagadas.
+    await expect(modulos.locator('.k-modulo .k-modulo-icono')).toHaveText(['A', 'D', 'L', 'C', 'F', 'O', 'S'])
+    expect(await modulos.locator('.k-modulo:not([disabled])').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Personal', 'Contabilidad', 'Facturación', 'Impuestos'])
 
     // Cambiar de empresa: la de gestoría, como la verá una gestoría. Trae Despacho (arreglo 4) y los datos de la semilla.
     await elegirEnArriba(page, new RegExp(`^${GESTORIA}`))
     await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
-    await expect(modulos.locator('.k-modulo')).toHaveText(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Despacho'], { timeout: 30_000 })
+    await expect(modulos.getByRole('button', { name: 'Despacho', exact: true })).toBeEnabled({ timeout: 30_000 })
+    expect(await modulos.locator('.k-modulo:not([disabled])').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Despacho', 'Personal', 'Contabilidad', 'Facturación', 'Impuestos'])
     await cargada(page, 'Inicio')
 
-    // Por debajo de 800 de alto, los botones nacen plegados (decisión 13).
-    if (alto < 800) await expect(page.getByRole('button', { name: 'Ver los botones' })).toBeVisible()
+    // K13 (17b): los botones se ven siempre, también por debajo de 800 de alto; ya no hay «Ver los botones».
+    await expect(page.getByRole('button', { name: /Ver los botones|Plegar los botones/ })).toHaveCount(0)
     await verBotones(page)
 
     // Los contadores de la cinta y la línea de estado, con número (arreglos 2 y 3).
@@ -124,17 +127,14 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await cargada(page, 'Recibidas')
     if (alto >= 800) await page.screenshot({ path: `${DIR}/marco-recibidas-${ancho}.png` })
 
-    // Plegar los botones, y se recuerda (a 816 de alto; por debajo de 800 nacen plegados siempre).
-    await page.getByRole('button', { name: 'Plegar los botones' }).click()
-    await expect(page.locator('#k-cinta-botones')).toHaveCount(0)
-    await noRueda(page, 'con los botones plegados')
-    if (alto >= 800) {
-      await page.screenshot({ path: `${DIR}/marco-plegado-${ancho}.png` })
-      await page.reload()
-      await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
-      await expect(page.getByRole('button', { name: 'Ver los botones' })).toBeVisible({ timeout: 30_000 })
-      await cargada(page, 'Recibidas, recargada')
-    }
+    // K13r (17d): la barra de arriba mide 22, la de las pestañas 35 y la cinta 83, como ERP10; y la página no rueda.
+    const alturas = await page.evaluate(() => ['.k-arriba', '.k-cinta-pestanas', '#k-cinta-botones', '.k-trabajo-fila']
+      .map((q) => Math.round(document.querySelector(q)?.getBoundingClientRect().height ?? -1)))
+    expect(alturas[0], 'la barra oscura').toBe(22)
+    expect(alturas[1], 'la fila de las pestañas').toBe(35)
+    expect(alturas[2], 'la cinta').toBe(83)
+    expect(alturas[3], 'la fila de las pestañas').toBeLessThanOrEqual(28)
+    await noRueda(page, 'con los botones a la vista')
     await verBotones(page)
 
     // Arreglo 5 · lo diseñado sin maqueta, a 1456 × 816: los dos menús de arriba, los módulos plegados y «Más ▾».
@@ -147,16 +147,22 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       await expect(page.getByRole('list', { name: 'Ajustes' })).toBeVisible()
       await page.screenshot({ path: `${DIR}/marco-menu-persona-${ancho}.png` })
       await page.keyboard.press('Escape')
-      await page.getByRole('button', { name: 'Plegar los módulos' }).click()
-      await expect(page.getByRole('button', { name: 'Desplegar los módulos' })).toBeVisible()
-      await page.screenshot({ path: `${DIR}/marco-modulos-plegados-${ancho}.png` })
-      await page.getByRole('button', { name: 'Desplegar los módulos' }).click()
-      await expect(page.getByRole('button', { name: 'Plegar los módulos' })).toBeVisible()
+      // K13r · Sin «Plegar los módulos»: ERP10 no lo tiene (17d).
+      await expect(page.getByRole('button', { name: /Plegar los módulos|Desplegar los módulos/ })).toHaveCount(0)
       await cinta.getByRole('tab', { name: 'Listados' }).click()
-      await page.getByRole('button', { name: 'Más', exact: true }).click()
-      await expect(page.getByRole('group', { name: 'Más botones' })).toBeVisible()
-      await page.screenshot({ path: `${DIR}/marco-mas-listados-${ancho}.png` })
-      await page.keyboard.press('Escape')
+      // K13 (17b): con los botones solo con su nombre, a lo mejor caben todos y no hace falta «Más ▾». Si sale, abre lo
+      // que no cabe; si no sale, ningún botón se queda fuera de la fila (regla 7).
+      const mas = page.getByRole('button', { name: 'Más', exact: true })
+      if (await mas.count()) {
+        await mas.click()
+        await expect(page.getByRole('group', { name: 'Más botones' })).toBeVisible()
+        await page.screenshot({ path: `${DIR}/marco-mas-listados-${ancho}.png` })
+        await page.keyboard.press('Escape')
+      } else {
+        const fuera = await page.locator('#k-cinta-botones').evaluate((f) => [...f.querySelectorAll<HTMLElement>('.k-boton')]
+          .filter((b) => b.getBoundingClientRect().right > f.getBoundingClientRect().right + 1).map((b) => b.textContent))
+        expect(fuera, 'los botones de Listados que se salen de la fila').toEqual([])
+      }
       await cinta.getByRole('tab', { name: 'Asientos' }).click()
     }
 

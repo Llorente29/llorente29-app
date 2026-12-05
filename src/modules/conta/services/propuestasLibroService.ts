@@ -14,6 +14,7 @@ import { cuentaDeLaRetencion } from '@/modules/conta/lib/cuentaDeLaRetencion'
 import { hojaDelProveedor, siguienteLibre } from '@/modules/conta/lib/planEmpresa'
 import { leerNoDeducibles, type IvaNoDeducible } from '@/modules/conta/services/ivaNoDeducibleService'
 import { porQueNoDeducible } from '@/modules/conta/lib/ivaNoDeducible'
+import { pctDeducibleDeLaFactura } from '@/modules/conta/lib/ivaDeducible'
 import { aplicarAsientoAMano, aplicarDatosDeLineas, aplicarReparto, conSuplidos, cuentaDelReparto, lineasYCuotas, type LineaConCanal } from '@/modules/conta/lib/recibidaGuardada'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
@@ -43,6 +44,17 @@ async function leer(q: PromiseLike<{ data: unknown; error: { message: string } |
  * `.is('journal_entry_id', null)`, que no filtraba nada: esa columna no la
  * escribe nadie y se quitará en otra tanda.
  */
+/** K13r · El % de prorrata del IVA de la empresa (company.vat_prorrata_pct, 0950); null sin prorrata o sin la columna. */
+async function prorrataDeLaEmpresa(accountId: string, companyId: string): Promise<number | null> {
+  const { data, error } = await tabla('company').select('vat_prorrata_pct').eq('account_id', accountId).eq('id', companyId).maybeSingle()
+  if (error) {
+    if (/vat_prorrata_pct|does not exist|could not find/i.test(error.message)) return null
+    throw new Error(mensaje('No se ha podido leer la prorrata de la empresa', error))
+  }
+  const v = (data as Fila | null)?.vat_prorrata_pct
+  return v === null || v === undefined ? null : Number(v)
+}
+
 async function conAsientoVivo(companyId: string, tipo: 'supplier_invoice' | 'channel_settlement' | 'licensed_settlement', ids: readonly string[]): Promise<Set<string>> {
   const vivos = new Set<string>()
   for (let i = 0; i < ids.length; i += 100) {
@@ -339,6 +351,9 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     // K10b · 2150: el tipo de operación, el trimestre y el concepto de la factura. Sin ellos (antes de aplicarla), lo de antes.
     // K11a · 0839: el % de IVA deducible y los datos de cada línea (concepto, marca y plataforma).
     // K11f1 · 0921: la fecha contable (la del asiento).
+    // K13r · 0950: la casilla «Prorrata I.V.A.».
+    const k13r = await consulta(`${ficha}, vat_operation, deduct_from, accounting_date, entry_concept, vat_deductible_pct, vat_prorrata, supplier_invoice_expense_dato(position, concept, brand_id, channel_id)`)
+    if (!falta(k13r.error)) return leer(Promise.resolve(k13r), 'las facturas')
     const k11f = await consulta(`${ficha}, vat_operation, deduct_from, accounting_date, entry_concept, vat_deductible_pct, supplier_invoice_expense_dato(position, concept, brand_id, channel_id)`)
     if (!falta(k11f.error)) return leer(Promise.resolve(k11f), 'las facturas')
     const k11a = await consulta(`${ficha}, vat_operation, deduct_from, entry_concept, vat_deductible_pct, supplier_invoice_expense_dato(position, concept, brand_id, channel_id)`)
@@ -354,6 +369,8 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     conLaFicha(),
     leerTodas((a, b) => tabla('party_role').select('party_id, supplier_id, role').eq('account_id', accountId).order('id').range(a, b), 'los socios'),
   ])
+  // K13r · 0950: el % de prorrata de la empresa (vacío: sin prorrata). Sin la columna (antes de aplicarla), sin prorrata.
+  const prorrataEmpresa = await prorrataDeLaEmpresa(accountId, companyId)
   // «Cómo se apunta» (ver) enseña la propuesta aunque ya tenga asiento; al proponer, las que lo tienen ya estaban.
   const facturas = ver ? leidas : await sinAsientoVivo(companyId, 'supplier_invoice', leidas, r)
   const socioPorProveedor = new Set<string>()
@@ -514,7 +531,7 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
       } : {}),
       retencion: rr && f.withholding_amount !== null ? { tipoId: String(rr.id), porcentaje: n(rr.rate), base: 0, importe: imp(n(f.withholding_amount)), modelo: (String(rr.filed_in) as '111' | '115' | '123') } : null,
       ivaNoDeducible: f.vat_non_deductible === true,
-      ivaDeduciblePct: f.vat_deductible_pct === null || f.vat_deductible_pct === undefined ? null : n(f.vat_deductible_pct),
+      ivaDeduciblePct: pctDeducibleDeLaFactura({ propio: f.vat_deductible_pct === null || f.vat_deductible_pct === undefined ? null : n(f.vat_deductible_pct), prorrata: f.vat_prorrata === true, prorrataEmpresa }),
       motivoNoDeducible: porQueNoDeducible(noDeducibles.get(String(f.id))?.motivo, noDeducibles.get(String(f.id))?.texto),
       autoliquidacion: tipoAuto && f.vat_non_deductible !== true ? { tipo: tipoAuto, porque: `${nombreProv} ${porqueAutoliquida(clase, ficha.pais)}.` } : null,
     }, {

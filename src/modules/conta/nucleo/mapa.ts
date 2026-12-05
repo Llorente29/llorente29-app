@@ -53,6 +53,10 @@ export interface Boton {
   ver?: string
   /** «Llega en …» (Laboral): lo que aún no existe y dice cuándo. */
   llega?: string
+  /** K13r · Pequeño, como los de ERP10 que van de dos en dos en una columna (icono y nombre al lado); si no, grande (el icono y el nombre debajo). */
+  chico?: boolean
+  /** K13r · Lo que ERP10 tiene y Sumied aún no (Julio, 05/12): sale en su sitio, apagado; no lleva a ninguna parte. */
+  apagado?: boolean
 }
 
 export interface Grupo { titulo: string; botones: Boton[] }
@@ -67,6 +71,9 @@ export interface PestanaCinta {
 export interface Modulo {
   id: IdModulo
   etiqueta: string
+  /** K13r · Su letra y su nombre en la barra de la izquierda, como ERP10 (maqueta 17d). */
+  letra: string
+  nombreErp10: string
   icono: IconoNucleo
   pestanas: PestanaCinta[]
   interruptor?: Interruptor
@@ -183,6 +190,20 @@ const FACTURAS_MES = b('facturasMes', 'Facturas del mes', 'facturacion', R.factu
 const FACTURAR_MES = b('facturarMes', 'Facturar el mes', 'facturacion', R.facturarMes, [R.facturarMes], { solo: 'gestoria', pestana: 'Facturar el mes' })
 
 const atajo = (x: Boton): Boton => ({ ...x, atajo: true })
+// K13r · La cinta de ERP10 (maqueta 17d, la tabla de dónde va cada botón aprobada por Julio el 05/12).
+const chico = (x: Boton): Boton => ({ ...x, chico: true })
+/** Lo que ERP10 tiene y Sumied aún no: en su sitio, apagado. */
+const apagado = (id: string, etiqueta: string, icono: IconoNucleo, extra: Partial<Boton> = {}): Boton => ({ id: `erp10.${id}`, etiqueta, icono, ruta: null, prefijos: [], apagado: true, ...extra })
+const TESORERIA: Boton = { ...CONCILIAR, etiqueta: 'Tesorería', icono: 'tesoreria' }
+const EXPEDIDAS: Boton = { ...EMITIDAS_ASIENTOS, etiqueta: 'Expedidas' }
+const PARAMETROS: Boton = { ...ANALITICA, etiqueta: 'Parámetros', icono: 'parametros' }
+const PERIODOS: Boton = { ...EJERCICIO, etiqueta: 'Periodos contables' }
+const SUBCUENTAS: Boton = { ...PLAN, etiqueta: 'Subcuentas' }
+const IVA_RETENCION: Boton = { ...TABLAS, etiqueta: 'I.V.A. / retención' }
+const TESORERIA_DEF: Boton = { ...CUENTAS_BANCO, id: 'tesoreriaDef', etiqueta: 'Tesorería', atajo: true }
+const CLIENTES_PROVEEDORES: Boton = { ...TERCEROS, etiqueta: 'Clientes proveedores' }
+const DIGITALIZACION: Boton = { ...DOCUMENTOS, id: 'digitalizacion', etiqueta: 'Digitalización', icono: 'digitalizacion', atajo: true }
+const BUSQUEDA: Boton = { ...BUSCAR, etiqueta: 'Búsqueda' }
 
 /**
  * Personal: las páginas de Laboral de hoy (esqueleto/productos.ts, una sola
@@ -205,25 +226,26 @@ function gruposDeLaboral(): Grupo[] {
 
 export const MODULOS: Modulo[] = [
   {
-    id: 'contabilidad', etiqueta: 'Contabilidad', icono: 'contabilidad',
+    id: 'contabilidad', etiqueta: 'Contabilidad', letra: 'C', nombreErp10: 'Contabilidad', icono: 'contabilidad',
+    // K13r · Las pestañas de ERP10, en su orden (maqueta 17d). Tesorería deja de ser pestaña: es un botón de Asientos.
     pestanas: [
       {
         id: 'definiciones', etiqueta: 'Definiciones', grupos: [
-          { titulo: 'Empresa', botones: [TU_EMPRESA, EJERCICIO] },
-          { titulo: 'Plan', botones: [PLAN, SITIO, TABLAS, ANALITICA] },
-          { titulo: 'Terceros', botones: [TERCEROS, CLIENTES, PROVEEDORES, PLATAFORMAS, SOCIOS] },
+          { titulo: 'Empresas', botones: [TU_EMPRESA, PARAMETROS] },
+          { titulo: 'Tablas y ficheros', botones: [chico(PERIODOS), chico(IVA_RETENCION), chico(apagado('series', 'Series', 'asientoIs')), chico(apagado('conceptos', 'Conceptos', 'conceptos'))] },
+          { titulo: 'Plan de cuentas', botones: [SUBCUENTAS, chico(SITIO), chico(TESORERIA_DEF), chico(apagado('existenciasDef', 'Existencias', 'existencias')), apagado('inmovilizadoDef', 'Inmovilizado', 'amortizacion'), apagado('bienesDef', 'Bienes usados', 'documentos')] },
+          { titulo: 'Listados', botones: [CLIENTES_PROVEEDORES, chico(CLIENTES), chico(PROVEEDORES), chico(PLATAFORMAS), chico(SOCIOS)] },
+          { titulo: 'Configuración', botones: [chico(apagado('gruposDef', 'Grupos 8 y 9', 'grupos')), chico(apagado('predefinidosDef', 'Predefinidos', 'predefinidos')), chico(apagado('divisas', 'Divisas', 'divisas'))] },
         ],
       },
       {
         id: 'asientos', etiqueta: 'Asientos', grupos: [
-          { titulo: 'Asientos', botones: [ASIENTOS, EMITIDAS_ASIENTOS, VENTAS_DIA, RECIBIDAS, HECHO] },
-          { titulo: 'Cierre', botones: [CIERRE, APERTURA] },
-        ],
-      },
-      {
-        // E05 · Tesorería (la maqueta nueva de Bancos): Bancos vive aquí; lo demás son atajos a su sitio de siempre.
-        id: 'tesoreria', etiqueta: 'Tesorería', grupos: [
-          { titulo: 'Bancos', botones: [CONCILIAR, SIN_JUSTIFICANTE, BANCOS, atajo(EXTRACTO), CONCILIADOS, atajo(REGLAS), CONEXION] },
+          { titulo: 'Apuntes de diario', botones: [ASIENTOS, EXPEDIDAS, RECIBIDAS, TESORERIA,
+            chico(apagado('predefinidos', 'Predefinidos', 'predefinidos')), chico(apagado('reparto', 'Reparto resultado', 'reparto')), chico(VENTAS_DIA), chico(HECHO)] },
+          { titulo: 'Cierre y apertura', botones: [chico(apagado('grupos', 'Grupos 8 y 9', 'grupos')), chico(apagado('existencias', 'Existencias', 'existencias')),
+            chico(apagado('amortizacion', 'Amortización', 'amortizacion')), chico(apagado('asientoIs', 'Asiento IS', 'asientoIs')),
+            chico(apagado('pyg', 'P. y G.', 'pyg')), chico(CIERRE), APERTURA] },
+          { titulo: 'Utilidades', botones: [chico(apagado('borrado', 'Borrado', 'borrado')), chico(BUSQUEDA), DIGITALIZACION] },
         ],
       },
       {
@@ -238,52 +260,65 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'listados', etiqueta: 'Listados', grupos: [
-          // Q06 · Los grupos de ERP10 (Diario, Generales, Libros registro, Estados contables) en el orden de la
-          // maqueta nucleo_7. Acumulados, Formato AEAT, Patrimonio neto y Cuentas anuales tienen pantalla
-          // detrás: siguen, al final de su grupo (regla 7).
+          // Q06 · Los grupos de ERP10 (Diario, Generales, Libros registro, Estados contables). K13r · Cuentas anuales, a R.Mercantil.
           { titulo: 'Diario', botones: [RESUMIDO] },
           { titulo: 'Generales', botones: [MAYOR, SUMAS, ACUMULADOS] },
           { titulo: 'Libros registro', botones: [IVA, IVA_RECIBIDAS, RETENCIONES, AEAT] },
-          { titulo: 'Estados contables', botones: [BALANCE, PYG, ECPN, ANUALES] },
+          { titulo: 'Estados contables', botones: [BALANCE, PYG, ECPN] },
         ],
       },
       {
+        // K13r · Lo de la pestaña Tesorería de antes que no es el botón Tesorería: los bancos, aquí.
         id: 'utilidades', etiqueta: 'Utilidades', grupos: [
-          { titulo: 'Buscar', botones: [BUSCAR] },
           { titulo: 'Cierre', botones: [EJERCICIOS, CERRAR_MES] },
-          { titulo: 'Bancos', botones: [CUENTAS_BANCO, PRESTAMOS, REGLAS] },
+          { titulo: 'Bancos', botones: [SIN_JUSTIFICANTE, BANCOS, atajo(EXTRACTO), CONCILIADOS, CUENTAS_BANCO, PRESTAMOS, REGLAS, CONEXION] },
           { titulo: 'Diseño', botones: [DISENO] },
         ],
       },
-      {
-        id: 'impuestos', etiqueta: 'Impuestos', interruptor: 'conta_impuestos', grupos: [
-          { titulo: 'Impuestos', botones: [CALENDARIO, TRIMESTRE, PRESENTADOS, SOCIEDADES, CERTIFICADOS].map(atajo) },
-        ],
-      },
+      { id: 'financiera', etiqueta: 'Financiera', grupos: [{ titulo: 'Financiera', botones: [apagado('financiera', 'Análisis financiero', 'estados')] }] },
+      { id: 'mercantil', etiqueta: 'R.Mercantil', grupos: [{ titulo: 'Registro Mercantil', botones: [ANUALES] }] },
+      { id: 'sociedades', etiqueta: 'Impuesto Sociedades', interruptor: 'conta_impuestos', grupos: [{ titulo: 'Impuesto de sociedades', botones: [atajo(SOCIEDADES)] }] },
+      // Los favoritos de la persona: los pone el marco (MarcoNucleo, de sus preferencias).
+      { id: 'favoritos', etiqueta: 'Favoritos', grupos: [{ titulo: 'Favoritos', botones: [apagado('sinFavoritos', 'Sin favoritos', 'buscar', { chico: true })] }] },
     ],
   },
   {
-    id: 'facturacion', etiqueta: 'Facturación', icono: 'facturacion',
+    id: 'facturacion', etiqueta: 'Facturación', letra: 'F', nombreErp10: 'Facturación', icono: 'facturacion',
     pestanas: [
       { id: 'ventas', etiqueta: 'Ventas', grupos: [{ titulo: 'Ventas', botones: [atajo(EMITIDAS), COBROS, LIQUIDACIONES, atajo(VENTAS_DIA)] }] },
       { id: 'compras', etiqueta: 'Compras', grupos: [{ titulo: 'Compras', botones: [atajo(RECIBIDAS), MIRAR, PAGOS, REPARTIDORES] }] },
     ],
   },
   {
-    id: 'impuestos', etiqueta: 'Impuestos', icono: 'impuestos', interruptor: 'conta_impuestos',
+    id: 'impuestos', etiqueta: 'Impuestos', letra: 'O', nombreErp10: 'Obligaciones', icono: 'impuestos', interruptor: 'conta_impuestos',
     pestanas: [
       { id: 'impuestos', etiqueta: 'Impuestos', grupos: [{ titulo: 'Impuestos', botones: [CALENDARIO, TRIMESTRE, PRESENTADOS, SOCIEDADES, CERTIFICADOS] }] },
     ],
   },
   {
-    id: 'personal', etiqueta: 'Personal', icono: 'personal', interruptor: 'conta_laboral',
+    id: 'personal', etiqueta: 'Personal', letra: 'L', nombreErp10: 'Laboral', icono: 'personal', interruptor: 'conta_laboral',
     // Una pestaña por bloque de Laboral (Equipo, Tiempo, Turnos, Personas, Llega pronto): en una sola, sus 24 páginas no caben.
     pestanas: gruposDeLaboral().map((g) => ({ id: `laboral-${g.titulo.toLowerCase().replace(/\s+/g, '-')}`, etiqueta: g.titulo, grupos: [g] })),
   },
   {
-    id: 'despacho', etiqueta: 'Despacho', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
+    id: 'despacho', etiqueta: 'Despacho', letra: 'D', nombreErp10: 'Despacho', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
     pestanas: [{ id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
   },
+]
+
+/**
+ * K13r · La barra de la izquierda de ERP10 (maqueta 17d), con su letra y su nombre: A Administración, D Despacho, L Laboral,
+ * C Contabilidad, F Facturación, O Obligaciones y S Servicios. A y S aún no tienen módulo en Sumied: salen como en ERP10,
+ * apagadas (Julio, 05/12, opción A).
+ */
+export const LETRAS: { letra: string; nombre: string; modulo: IdModulo | null }[] = [
+  { letra: 'A', nombre: 'Administración', modulo: null },
+  { letra: 'D', nombre: 'Despacho', modulo: 'despacho' },
+  { letra: 'L', nombre: 'Laboral', modulo: 'personal' },
+  { letra: 'C', nombre: 'Contabilidad', modulo: 'contabilidad' },
+  { letra: 'F', nombre: 'Facturación', modulo: 'facturacion' },
+  { letra: 'O', nombre: 'Obligaciones', modulo: 'impuestos' },
+  { letra: 'S', nombre: 'Servicios', modulo: null },
 ]
 
 // ── El menú de la persona (decisión 5) ─────────────────────────────────

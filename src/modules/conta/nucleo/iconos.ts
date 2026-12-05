@@ -10,6 +10,7 @@ import {
   BadgeCheck, BookOpen, BriefcaseBusiness, Building2, Calculator, Calendar, ChartColumn, CircleCheck, Clock, FileDown, FileSpreadsheet,
   FileInput, FileOutput, FileText, FileUp, FolderInput, HandCoins, Handshake, Inbox, Landmark, Layers, ListChecks, Lock, LockOpen, Mail, Network, Palette,
   Percent, ReceiptText, Scale, ScrollText, Search, Store, Table, Truck, Upload, UserRound, Users, Wallet, Wrench,
+  ArrowDownUp, KeyRound, Archive, Car, Pencil, Euro, CircleX, ScanLine, Coins, ListPlus, FilePlus2, Settings,
 } from 'lucide-react'
 
 export const ICONOS_NUCLEO = {
@@ -65,6 +66,20 @@ export const ICONOS_NUCLEO = {
   personas: Users,
   utilidades: Wrench,
   diseno: Palette,
+  // K13r · Los de la cinta de ERP10 (maqueta 17d), también los de lo que Sumied aún no tiene (salen apagados).
+  tesoreria: Landmark,
+  parametros: Settings,
+  predefinidos: FilePlus2,
+  reparto: ArrowDownUp,
+  grupos: KeyRound,
+  existencias: Archive,
+  amortizacion: Car,
+  asientoIs: Pencil,
+  pyg: Euro,
+  borrado: CircleX,
+  digitalizacion: ScanLine,
+  divisas: Coins,
+  conceptos: ListPlus,
 } as const
 
 export type IconoNucleo = keyof typeof ICONOS_NUCLEO

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 // src/modules/conta/nucleo/Arriba.tsx
 //
 // K02 · La barra de arriba del núcleo (maqueta nucleo_1, 16/11): oscura, de
@@ -177,7 +178,7 @@ function Persona({ nombre, prefs, cambiar, solo, ctx, abrirBuscador }: {
   )
 }
 
-export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBuscador, nombre, prefs, cambiar, solo, ctx }: {
+export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBuscador, nombre, prefs, cambiar, solo, ctx, centro }: {
   marca: string
   ejercicios: readonly Ejercicio[]
   ejercicio: Ejercicio | null
@@ -188,6 +189,8 @@ export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBus
   cambiar: (c: Partial<Preferencias>, dicho: string) => void
   solo: boolean
   ctx: Contexto
+  /** K13r · A 800 de alto o menos, las pestañas de lo abierto, entre la empresa y el buscador (la fila de debajo no está). */
+  centro?: ReactNode
 }) {
   return (
     <header className="k-arriba">
@@ -196,6 +199,7 @@ export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBus
         <Link to={rutaConta('inicio')} className="k-marca" aria-label={`${marca}: al inicio`} data-prueba="logo-barra"><LogoHorizontal blanco alto={24} /></Link>
         <EmpresaYEjercicio ejercicios={ejercicios} ejercicio={ejercicio} elegirEjercicio={elegirEjercicio} />
       </div>
+      {centro}
       <button type="button" className="k-buscador" onClick={abrirBuscador} aria-keyshortcuts="Control+K">
         <Search size={15} aria-hidden="true" />
         <span>Buscar un proveedor, un número de factura, un importe…</span>

@@ -125,8 +125,8 @@ export interface Contexto {
 
 /** Un eje de analítica encendido, con el nombre que le da la empresa. */
 export interface EjeVista { nombre: string; plural: string }
-/** Los dos ejes; null = apagado (ni se pide ni se enseña; lo guardado se queda). */
-export interface Analitica { local: EjeVista | null; marca: EjeVista | null }
+/** Los ejes; null = apagado (ni se pide ni se enseña; lo guardado se queda). K13r · la plataforma, también por empresa. */
+export interface Analitica { local: EjeVista | null; marca: EjeVista | null; plataforma?: EjeVista | null }
 
 const R = CONTA.rutas
 

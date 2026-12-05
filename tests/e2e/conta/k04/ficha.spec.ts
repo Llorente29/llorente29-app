@@ -108,7 +108,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await abrirFicha(page, factura(t, 1))
     await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · ${PROVEEDOR(t).replace(/\./g, '\\.')}`) })).toBeVisible()
     // K11b · De dónde sale el proveedor, sin frase: al pasar el ratón por su casilla.
-    await expect(ficha(page).locator('.kp-casilla', { has: page.locator('#kf-proveedor') })).toHaveAttribute('title', /por NIF/)
+    await expect(ficha(page).locator('.kr-c', { has: page.locator('#kf-proveedor') })).toHaveAttribute('title', /por NIF/)
     if (grande) {
       await page.locator('body').press('Enter')
     } else {
@@ -146,13 +146,6 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await expect(ficha(page).getByRole('button', { name: 'Dejar 60000000' })).toBeFocused()
     await cargada(page, 'la rellenada con su duda')
     await page.screenshot({ path: `${DIR}/rellenada-duda-${ancho}.png` })
-    if (grande) {
-      // Con la cinta plegada (la maqueta nucleo_3).
-      await page.getByRole('button', { name: /Plegar los botones/ }).click()
-      await page.screenshot({ path: `${DIR}/cinta-plegada-${ancho}.png` })
-      await page.getByRole('button', { name: /Ver los botones/ }).click()
-      await ficha(page).getByRole('button', { name: 'Dejar 60000000' }).focus()
-    }
     await page.keyboard.press('Tab')
     await expect(ficha(page).getByRole('button', { name: 'Cambiar a 60200000' })).toBeFocused()
     await page.keyboard.press('Enter')
@@ -208,7 +201,8 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     if (grande) await page.screenshot({ path: `${DIR}/a-mano-escribiendo-${ancho}.png` })
     // El local, con su lupa (K11b · 4): se escribe «Común» y el Intro siguiente lo elige y pasa.
     const local = page.getByRole('textbox', { name: 'Local', exact: true })
-    if (await local.isEditable()) {
+    // K13r · El local solo sale si la empresa tiene el eje encendido: sin él, no se espera a una casilla que no hay.
+    if ((await local.count()) && (await local.isEditable())) {
       await page.keyboard.press('Enter')
       await expect(local).toBeFocused()
       await page.keyboard.type('Común')
@@ -236,14 +230,14 @@ test('guarda lo mismo: la factura validada con la ficha nueva y con la de hoy de
   expect(sinLaBase4(nueva)).toEqual(sinLaBase4(hoy))
 })
 
-test('las dos que faltaban del K03: «N más ▾» abierto y el rótulo de un módulo plegado', async ({ page }, info) => {
+test('las dos que faltaban del K03: «N más ▾» abierto y un módulo con su letra (K13r)', async ({ page }, info) => {
   test.skip(info.project.name === 'movil', 'El marco del núcleo es de ordenador')
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 1456, height: 816 })
   await entrarEnLaGestoria(page)
   const ver = page.getByRole('button', { name: 'Ver los botones' })
   if (await ver.isVisible()) await ver.click()
-  for (const [cinta, id] of [['Asientos', 'recibidas'], ['Tesorería', 'bancos'], ['Asientos', 'emitidas'], ['Asientos', 'asientos'], ['Listados', 'sumas'],
+  for (const [cinta, id] of [['Asientos', 'recibidas'], ['Utilidades', 'bancos'], ['Asientos', 'emitidas'], ['Asientos', 'asientos'], ['Listados', 'sumas'],
     ['Listados', 'mayor'], ['Listados', 'balance'], ['Listados', 'pyg'], ['Listados', 'iva'], ['Definiciones', 'plan'], ['Definiciones', 'tablas']] as const) {
     await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: cinta }).click()
     await page.locator(`[data-boton="${id}"]`).click()
@@ -256,12 +250,11 @@ test('las dos que faltaban del K03: «N más ▾» abierto y el rótulo de un m�
   await cargada(page, 'N más')
   await page.screenshot({ path: `${DIR_K03}/n-mas-abierto-1456.png` })
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Plegar los módulos' }).click()
-  const modulo = page.locator('.k-modulo').nth(1)
-  await modulo.hover()
+  // K13r · Sin «Plegar»: la barra de ERP10 lleva siempre la letra y el nombre de cada módulo (17d).
+  await expect(page.getByRole('button', { name: 'Plegar los módulos' })).toHaveCount(0)
+  await page.locator('.k-modulo').nth(1).hover()
   await page.waitForTimeout(300)
-  await page.screenshot({ path: `${DIR_K03}/modulo-plegado-rotulo-1456.png` })
-  await page.getByRole('button', { name: 'Desplegar los módulos' }).click()
+  await page.screenshot({ path: `${DIR_K03}/modulo-con-letra-1456.png` })
 })
 
 test('con el interruptor apagado, la pantalla de hoy (la cuenta A)', async ({ page }, info) => {

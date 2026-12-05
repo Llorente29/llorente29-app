@@ -412,13 +412,16 @@ describe('el logo de la empresa: lo que no vale se dice antes de subir', () => {
 describe('Definiciones › Analítica (0130): sin fila, apagado', () => {
   it('cada eje sale solo si está encendido, con el nombre que le da la empresa', async () => {
     const { analiticaDe } = await import('@/modules/conta/services/esqueletoService')
-    expect(analiticaDe([])).toEqual({ local: null, marca: null })
+    expect(analiticaDe([])).toEqual({ local: null, marca: null, plataforma: null })
     expect(analiticaDe([
       { eje: 'local', activo: true, nombre: 'Local', nombrePlural: 'Locales', updatedAt: null },
       { eje: 'marca', activo: false, nombre: 'Marca', nombrePlural: 'Marcas', updatedAt: null },
-    ])).toEqual({ local: { nombre: 'Local', plural: 'Locales' }, marca: null })
+    ])).toEqual({ local: { nombre: 'Local', plural: 'Locales' }, marca: null, plataforma: null })
     expect(analiticaDe([{ eje: 'marca', activo: true, nombre: 'Proyecto', nombrePlural: null, updatedAt: null }]))
-      .toEqual({ local: null, marca: { nombre: 'Proyecto', plural: 'Proyectos' } })
+      .toEqual({ local: null, marca: { nombre: 'Proyecto', plural: 'Proyectos' }, plataforma: null })
+    // K13r · La plataforma, eje como los otros dos (Julio, 05/12): sale solo encendida.
+    expect(analiticaDe([{ eje: 'plataforma', activo: true, nombre: 'Plataforma', nombrePlural: 'Plataformas', updatedAt: null }]))
+      .toEqual({ local: null, marca: null, plataforma: { nombre: 'Plataforma', plural: 'Plataformas' } })
   })
   it('la cinta de Definiciones: el plan, las nueve tablas y la analítica, y cada una lleva a su pestaña', () => {
     const c = cintaDe('contabilidad', 'definiciones', NADA)

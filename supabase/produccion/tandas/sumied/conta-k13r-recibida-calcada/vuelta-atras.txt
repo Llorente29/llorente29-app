@@ -1,0 +1,5 @@
+# K13r · la vuelta atrás de la 0950, la 0940 y la 0930 (en este orden).
+cuenta: scripts/conta/produccion/cuentas/k13r-recibida-calcada.sql
+supabase/vuelta-atras/20261205T0950_k13r_prorrata.down.sql
+supabase/vuelta-atras/20261205T0940_k13r_eje_plataforma.down.sql
+supabase/vuelta-atras/20261205T0930_k13r_codigo_corto.down.sql
