@@ -138647,6 +138647,23 @@ COMMENT ON TABLE public.conta_traer_dar IS 'X14m · «Darlo por bueno» en segun
 
 
 --
+-- Name: conta_traer_fuera; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_traer_fuera (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    company_id uuid NOT NULL,
+    carga uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    asiento jsonb NOT NULL,
+    lineas jsonb NOT NULL,
+    porque text NOT NULL,
+    quien text NOT NULL,
+    el timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: conta_traer_trozo; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -154958,6 +154975,14 @@ ALTER TABLE ONLY public.conta_tpv_subida
 
 ALTER TABLE ONLY public.conta_traer_dar
     ADD CONSTRAINT conta_traer_dar_pkey PRIMARY KEY (import_run_id);
+
+
+--
+-- Name: conta_traer_fuera conta_traer_fuera_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_traer_fuera
+    ADD CONSTRAINT conta_traer_fuera_pkey PRIMARY KEY (id);
 
 
 --
@@ -186867,6 +186892,12 @@ CREATE POLICY conta_tpv_subida_leer ON public.conta_tpv_subida FOR SELECT TO aut
 --
 
 ALTER TABLE public.conta_traer_dar ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_traer_fuera; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_traer_fuera ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_traer_trozo; Type: ROW SECURITY; Schema: public; Owner: -
@@ -219825,6 +219856,13 @@ GRANT SELECT ON TABLE public.conta_tpv_subida TO authenticated;
 --
 
 GRANT ALL ON TABLE public.conta_traer_dar TO service_role;
+
+
+--
+-- Name: TABLE conta_traer_fuera; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_traer_fuera TO service_role;
 
 
 --
