@@ -23,6 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { rutaAsiento, rutaEmitidaAsiento, rutaFacturasVenta, rutaNuevaFacturaVenta, rutaConta, CONTA } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { useVentanas } from '@/modules/conta/nucleo/ventanas/api'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
@@ -71,6 +72,9 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const { facturaId = '', entryId: entryParam = '' } = useParams()
   const { state } = useLocation()
   const navegar = useNavigate()
+  // E1 · Lo que se abre desde la ficha (otra factura, la nueva, su asiento) va en su ventana, como ERP10.
+  const ventanas = useVentanas()
+  const abrir = (ruta: string) => (ventanas ? ventanas.abrirVentana({ ruta }) : navegar(ruta))
   const pestana = usePestana()
   const seVe = useSeVe()
   const { accountId, userId, userName } = useCuentaConta()
@@ -99,7 +103,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const locales = useMemo(() => localesL ?? [], [localesL])
   const cola = useUltimo(useLeer(de === 'asiento' && accountId && empresa ? () => colaEmitidas(accountId, empresa) : null, `${accountId}:${empresa}:cola-emitidas:${vuelta}`).datos, empresa ?? '')
   // E3 · Envuelto: datos null es «leyendo»; { r: null }, que no tiene documento (sin envolver, la que no lo tiene se quedaba «cargando»).
-  const doc = useLeer(accountId && entryId ? () => documentoDeLaEmitida(accountId, entryId).then((r) => ({ r })) : null, `${accountId}:${entryId}:doc:${vuelta}`)
+  const doc = useLeer(accountId && entryId ? () => documentoDeLaEmitida(accountId, entryId).then((r) => ({ r })) : null, `${accountId}:${entryId}:doc-emitida:${vuelta}`)
 
   // ── El borrador ──
   const original = useMemo<BorradorEmitida>(() => (de === 'nueva' || !asiento ? borradorVacio(hoy) : borradorDesdeAsiento(asiento)), [de, asiento, hoy])
@@ -393,9 +397,9 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
             <Barra
               guardar={{ hacer: () => void guardarYSiguiente(), puede: puede && !cargando, titulo: modo === 'hecha_sola' ? 'La siguiente (Intro)' : 'Guardar, validar y la siguiente (Intro)', datos: { 'data-guardar-y-siguiente': '' } }}
               cancelar={{ hacer: () => ed.descartar(), puede: ed.hay, titulo: 'Cancelar lo escrito (Esc)' }}
-              nuevo={{ hacer: () => salida.pedirSalir(() => navegar(rutaNuevaFacturaVenta())), puede: de !== 'nueva', titulo: 'Factura nueva, a mano' }}
-              anterior={{ hacer: () => { if (anterior) salida.pedirSalir(() => navegar(rutaEmitidaAsiento(anterior))) }, puede: !!anterior, titulo: 'La anterior' }}
-              siguiente={{ hacer: () => { if (siguiente) salida.pedirSalir(() => navegar(rutaEmitidaAsiento(siguiente))) }, puede: !!siguiente, titulo: 'La siguiente' }}
+              nuevo={{ hacer: () => salida.pedirSalir(() => abrir(rutaNuevaFacturaVenta())), puede: de !== 'nueva', titulo: 'Factura nueva, a mano' }}
+              anterior={{ hacer: () => { if (anterior) salida.pedirSalir(() => abrir(rutaEmitidaAsiento(anterior))) }, puede: !!anterior, titulo: 'La anterior' }}
+              siguiente={{ hacer: () => { if (siguiente) salida.pedirSalir(() => abrir(rutaEmitidaAsiento(siguiente))) }, puede: !!siguiente, titulo: 'La siguiente' }}
               documento={{ hacer: () => { if (documento) window.open(documento.url, '_blank', 'noopener') }, puede: !!documento, hay: !!documento, titulo: documento ? 'Abrir el documento' : 'Sin documento' }}
               extra={<>
                 {cliente
@@ -429,7 +433,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 <Caja sitio="f1-s2" gris><input aria-label="Nombre de la serie" readOnly tabIndex={-1} value="FACTURAS EXPEDIDAS" /></Caja>
                 <Caja sitio="f1-4" rotulo="Documento" para="kf-serie" gris>
                   <input id="kf-serie" readOnly tabIndex={-1} data-prueba="documento" value={docVisto.valor} title={docVisto.titulo} />
-                  <LupaSola etiqueta="Las facturas del cliente" puede={!!cliente} hacer={() => navegar(rutaFacturasVenta())} />
+                  <LupaSola etiqueta="Las facturas del cliente" puede={!!cliente} hacer={() => abrir(rutaFacturasVenta())} />
                 </Caja>
                 <Caja sitio="f1-5" rotulo="Fecha introducción" para="ke-contable" gris>
                   <input id="ke-contable" readOnly tabIndex={-1} value={fechaCorta(asiento?.fecha ?? b.fecha)} />
@@ -647,7 +651,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                     <span className="kf-etiqueta kr-oculto" data-tono={modo === 'hecha_sola' ? 'bien' : etiqueta.tono} data-prueba="cuadra">{etiqueta.texto}</span>
                     <span className="kr-visual-fecha">{fechaCorta(asiento?.fecha ?? b.fecha)}</span>
                     {entryId
-                      ? <button type="button" className="kr-visual-ed" title="Ver y retocar el asiento" aria-label="Abrir el asiento" onClick={() => navegar(rutaAsiento(entryId))}><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 1h7l3 3v11H3z" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M6 12l5-5 1.5 1.5-5 5H6z" fill="currentColor" /></svg></button>
+                      ? <button type="button" className="kr-visual-ed" title="Ver y retocar el asiento" aria-label="Abrir el asiento" onClick={() => abrir(rutaAsiento(entryId))}><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 1h7l3 3v11H3z" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M6 12l5-5 1.5 1.5-5 5H6z" fill="currentColor" /></svg></button>
                       : <span className="kr-visual-ed" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M3 1h7l3 3v11H3z" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M6 12l5-5 1.5 1.5-5 5H6z" fill="currentColor" /></svg></span>}
                   </div>
                   <div className="kr-visual-cuerpo">
