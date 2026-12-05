@@ -5,6 +5,8 @@ drop function if exists public.conta_acceso_informe(uuid, date, date, uuid, text
 drop function if exists public.conta_acceso_por_modulo(uuid);
 drop function if exists public.conta_acceso_guardar(uuid, uuid, text, jsonb, jsonb, boolean, uuid[]);
 drop function if exists public.conta_acceso_de(uuid, uuid);
+drop function if exists public.conta_acceso_empresas(uuid);
+drop function if exists public._acc_empresas_del_despacho(uuid);
 drop function if exists public.conta_acceso_mio();
 drop function if exists public.conta_acceso_perfil(text);
 drop function if exists public._acc_empresa_ok(uuid);

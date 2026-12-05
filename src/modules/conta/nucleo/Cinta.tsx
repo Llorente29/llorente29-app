@@ -50,7 +50,7 @@ function BotonCinta({ x, actual, contadores, pulsar, enMenu = false }: {
   const tam = enMenu ? undefined : x.chico ? 'chico' : 'grande'
   return (
     <button type="button" className={enMenu ? 'k-boton k-boton-menu' : 'k-boton'} aria-current={x.id === actual ? 'page' : undefined} data-tam={tam}
-      data-boton={x.id} disabled={x.apagado} title={x.apagado ? `${x.etiqueta}: aún no está en Sumied` : x.llega ? `${x.etiqueta} · ${x.llega}` : undefined} onClick={() => pulsar(x)}>
+      data-boton={x.id} data-sin-permiso={x.sinPermiso ? "si" : undefined} disabled={x.apagado} title={x.sinPermiso ? `${x.etiqueta}: no tienes permiso. Pídeselo al administrador de tu despacho.` : x.apagado ? `${x.etiqueta}: aún no está en Sumied` : x.llega ? `${x.etiqueta} · ${x.llega}` : undefined} onClick={() => pulsar(x)}>
       <Dibujo size={tam === 'grande' ? 26 : 15} strokeWidth={tam === 'grande' ? 1.6 : 1.9} aria-hidden="true" />
       <span>{x.etiqueta}</span>
       <Contador c={c} />

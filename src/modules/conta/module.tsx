@@ -65,6 +65,9 @@ import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
 import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
 import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
 import UsuariosPage from '@/modules/conta/administracion/UsuariosPage'
+import ControlAccesosPage from '@/modules/conta/administracion/ControlAccesosPage'
+import PermisosModuloPage from '@/modules/conta/administracion/PermisosModuloPage'
+import InformeAccesosPage from '@/modules/conta/administracion/InformeAccesosPage'
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
 import { DatosClientesPage } from '@/modules/conta/gestoria/r23h/pagina'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
@@ -208,6 +211,10 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
     // Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10).
     { path: CONTA.rutas.adminUsuarios, element: enMarco(<UsuariosPage />, 'Mantenimiento de usuarios', true) },
+    // Permisos (05/12) · Las tres de «Control de accesos» de la cinta de Administración.
+    { path: CONTA.rutas.adminPermisos, element: enMarco(<ControlAccesosPage />, 'Permisos por usuario', true) },
+    { path: CONTA.rutas.adminPermisosModulo, element: enMarco(<PermisosModuloPage />, 'Permisos por módulo', true) },
+    { path: CONTA.rutas.adminInformeAccesos, element: enMarco(<InformeAccesosPage />, 'Informe de accesos', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // A19c (03/12) · «Cobros del mes» (A19) se quitó: Julio la rechazó. Quien entre por su dirección cae en el Inicio de Clientes y cuotas.
     { path: CONTA.rutas.elMesGestoria, element: <LlevarAVentas a={CONTA.rutas.inicioGestoria} /> },

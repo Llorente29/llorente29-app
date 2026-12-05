@@ -43,9 +43,9 @@ begin
   loop
     v_expr := format('(select public._acc_libre()) or ((select public._acc_lee_tabla(%L))', t.relname);
     if t.relname = 'company' then
-      v_expr := v_expr || ' and ((select public._acc_todas()) or id = any ((select public._acc_empresas()))))';
+      v_expr := v_expr || ' and ((select public._acc_todas()) or (select public._acc_empresas()) @> array[id]))';
     elsif t.con_empresa then
-      v_expr := v_expr || ' and (company_id is null or (select public._acc_todas()) or company_id = any ((select public._acc_empresas()))))';
+      v_expr := v_expr || ' and (company_id is null or (select public._acc_todas()) or (select public._acc_empresas()) @> array[company_id]))';
     else
       v_expr := v_expr || ')';
     end if;

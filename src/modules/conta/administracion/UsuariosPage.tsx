@@ -11,7 +11,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
 import { supabase } from '@/lib/supabase'
-import { rpc } from '@/modules/conta/services/bd'
+import { useNavigate } from 'react-router-dom'
+import { rpc, tabla } from '@/modules/conta/services/bd'
+import { CONTA, rutaConta } from '@/config/navegacion'
 import { VACIO, fecha, leerUsuarios, rolEnPalabras, type Borrador, type UsuarioDespacho } from './usuarios'
 import { useActiveAccount } from '@/modules/multitenancy/hooks/useActiveAccount'
 import { porQueNoValeLaDireccion, normalizarDireccion } from '../../../../supabase/functions/_shared/despacho.ts'
@@ -60,6 +62,14 @@ export default function UsuariosPage() {
   }, [activeAccountId])
 
   const actual = useMemo(() => lista.find((u) => u.id === elegido) ?? null, [lista, elegido])
+  const navegar = useNavigate()
+  // Permisos (05/12): «Control de accesos del usuario» del elegido (por su persona, no por su número).
+  const abrirPermisos = async () => {
+    if (!actual) return
+    const { data } = await tabla('conta_usuario').select('user_id').eq('id', actual.id).maybeSingle()
+    const id = (data as { user_id?: string } | null)?.user_id
+    navegar(id ? `${rutaConta(CONTA.rutas.adminPermisos)}?usuario=${id}` : rutaConta(CONTA.rutas.adminPermisos))
+  }
   function elegir(u: UsuarioDespacho | null) { setElegido(u?.id ?? null); setBorrador(u ? { ...u } : VACIO) }
 
   const poner = (k: keyof Borrador, v: unknown) => setBorrador((b) => ({ ...b, [k]: v }))
@@ -127,6 +137,7 @@ export default function UsuariosPage() {
         {actual?.baja_el
           ? <button type="button" className="adu-btn" disabled={soloVer || ocupado} onClick={() => { void accion('alta') }}>Dar de alta otra vez</button>
           : <button type="button" className="adu-btn" disabled={soloVer || ocupado || !actual} onClick={() => { void accion('baja') }}>Dar de baja</button>}
+        <button type="button" className="adu-btn" disabled={soloVer || !actual} onClick={() => { void abrirPermisos() }}>Control de accesos</button>
         <span className="adu-direccion">
           Dirección del despacho
           <input aria-label="Dirección del despacho" value={direccion} disabled={soloVer} onChange={(e) => setDireccion(e.target.value)} placeholder="qbo" />

@@ -48,16 +48,22 @@ Deno.serve(async (req) => {
   const { data: esAdmin, error: ae } = await comoEl.rpc('current_user_es_admin_de', { p_account: cuenta });
   if (ae) return json(500, { error: 'No se ha podido comprobar tu permiso.' });
   if (esAdmin !== true) return json(403, { error: 'Los usuarios los da de alta el administrador del despacho.' });
+  // Permisos (05/12): con «Control de accesos», además, modificar en Administración (sin fila, como hoy).
+  const { data: mio } = await comoEl.rpc('conta_acceso_mio');
+  const m = mio as { libre?: boolean; modulos?: Record<string, number>; apartados?: Record<string, number> } | null;
+  if (m && m.libre === false && (m.apartados?.['administracion.usuarios'] ?? m.modulos?.administracion ?? 0) < 2) {
+    return json(403, { error: 'No tienes permiso para esto. Pídeselo al administrador de tu despacho.' });
+  }
   const actor = { id: quien.user.id, nombre: String(quien.user.user_metadata?.display_name ?? quien.user.email ?? 'el administrador') };
 
   try {
     switch (b.accion) {
       case 'crear': return await crear(admin, cuenta, b, actor);
       case 'guardar': return await guardar(admin, cuenta, b, actor);
-      case 'clave': return await clave(admin, cuenta, String(b.id ?? ''));
+      case 'clave': return await clave(admin, cuenta, String(b.id ?? ''), actor);
       case 'enlace': return await enlace(admin, cuenta, String(b.id ?? ''), actor);
       case 'baja': return await baja(admin, cuenta, String(b.id ?? ''), b.fecha ? String(b.fecha) : null, actor);
-      case 'alta': return await alta(admin, cuenta, String(b.id ?? ''));
+      case 'alta': return await alta(admin, cuenta, String(b.id ?? ''), actor);
       default: return json(400, { error: 'Acción desconocida.' });
     }
   } catch (e) {
@@ -121,9 +127,16 @@ async function crear(admin: Admin, cuenta: string, b: Record<string, unknown>, a
       console.error('[conta-usuarios] fila', fe.code);
       return json(500, { error: 'No se ha podido guardar el usuario.' });
     }
+    await alInforme(admin, cuenta, actor.id, userId, 'usuario_alta', { numero, rol });
     return json(200, { usuario: { ...fila, rol }, clave_temporal: clave, texto: `Usuario ${numero} dado de alta. Dale su número y esta clave: la cambiará al entrar.` });
   }
   return json(409, { error: 'Otro administrador está dando de alta a la vez. Vuelve a pulsar.' });
+}
+
+// Permisos (05/12) · El informe de accesos: cada alta, cambio, clave, enlace, baja y alta otra vez (sin claves ni enlaces).
+async function alInforme(admin: Admin, cuenta: string, actor: string, sujeto: string, operacion: string, detalle: Record<string, unknown>): Promise<void> {
+  const { error } = await admin.rpc('conta_acceso_apuntar', { p_account_id: cuenta, p_actor: actor, p_sujeto: sujeto, p_operacion: operacion, p_detalle: detalle });
+  if (error) console.error('[conta-usuarios] informe', error.message);
 }
 
 async function suFila(admin: Admin, cuenta: string, id: string): Promise<Fila | null> {
@@ -149,10 +162,11 @@ async function guardar(admin: Admin, cuenta: string, b: Record<string, unknown>,
     const nombre = [data.nombre, data.apellidos].filter(Boolean).join(' ');
     await admin.from('user_profiles').update({ display_name: nombre }).eq('user_id', f.user_id).eq('account_id', cuenta);
   }
+  await alInforme(admin, cuenta, actor.id, f.user_id, 'usuario_guardado', { numero: f.numero, ...(b.rol !== undefined ? { rol: String(b.rol) } : {}) });
   return json(200, { usuario: data, texto: 'Guardado.' });
 }
 
-async function clave(admin: Admin, cuenta: string, id: string): Promise<Response> {
+async function clave(admin: Admin, cuenta: string, id: string, actor: { id: string }): Promise<Response> {
   const f = await suFila(admin, cuenta, id);
   if (!f) return json(404, { error: 'Ese usuario no es de tu despacho.' });
   const nueva = claveTemporal((n) => crypto.getRandomValues(new Uint8Array(n)));
@@ -161,6 +175,7 @@ async function clave(admin: Admin, cuenta: string, id: string): Promise<Response
   await admin.from('conta_usuario').update({ clave_temporal: true, actualizado_at: new Date().toISOString() }).eq('id', f.id);
   // Al entrar con ella, la cambia (la bienvenida otra vez).
   await admin.from('user_profiles').update({ welcome_completed_at: null, terms_accepted_at: null }).eq('user_id', f.user_id).eq('account_id', cuenta);
+  await alInforme(admin, cuenta, actor.id, f.user_id, 'clave_nueva', { numero: f.numero });
   return json(200, { clave_temporal: nueva, texto: `Clave nueva para el usuario ${f.numero}. La cambiará al entrar.` });
 }
 
@@ -180,6 +195,7 @@ async function enlace(admin: Admin, cuenta: string, id: string, actor: { id: str
   const { data: a } = await admin.from('accounts').select('despacho_direccion').eq('id', cuenta).maybeSingle();
   const dir = (a as { despacho_direccion: string | null } | null)?.despacho_direccion ?? null;
   const base = dir ? urlDelDespacho(dir) : (Deno.env.get('APP_BASE_URL_SUMIED') ?? 'https://app.sumied.com');
+  await alInforme(admin, cuenta, actor.id, f.user_id, 'enlace_primera_entrada', { numero: f.numero });
   return json(200, { url: `${base}/entrar?e=${codigo}`, caduca_at: caduca, texto: `Enlace de primera entrada del usuario ${f.numero}: vale una vez y 48 horas.` });
 }
 
@@ -194,15 +210,17 @@ async function baja(admin: Admin, cuenta: string, id: string, fecha: string | nu
     await admin.from('user_profiles').update({ active: false, updated_at: new Date().toISOString() }).eq('user_id', f.user_id).eq('account_id', cuenta);
     await admin.auth.admin.signOut(f.user_id, 'global').catch(() => undefined);
   }
+  await alInforme(admin, cuenta, actor.id, f.user_id, 'usuario_baja', { numero: f.numero, desde: dia });
   return json(200, { usuario: data, texto: `Usuario ${f.numero} de baja desde el ${dia.split('-').reverse().join('/')}. No se borra nada de lo que hizo.` });
 }
 
-async function alta(admin: Admin, cuenta: string, id: string): Promise<Response> {
+async function alta(admin: Admin, cuenta: string, id: string, actor: { id: string }): Promise<Response> {
   const f = await suFila(admin, cuenta, id);
   if (!f) return json(404, { error: 'Ese usuario no es de tu despacho.' });
   const { data, error } = await admin.from('conta_usuario').update({ baja_el: null, actualizado_at: new Date().toISOString() }).eq('id', f.id).select('*').single();
   if (error) return json(500, { error: 'No se ha podido dar de alta.' });
   await admin.from('user_profiles').update({ active: true, updated_at: new Date().toISOString() }).eq('user_id', f.user_id).eq('account_id', cuenta);
+  await alInforme(admin, cuenta, actor.id, f.user_id, 'usuario_vuelve', { numero: f.numero });
   return json(200, { usuario: data, texto: `Usuario ${f.numero} de alta otra vez.` });
 }
 

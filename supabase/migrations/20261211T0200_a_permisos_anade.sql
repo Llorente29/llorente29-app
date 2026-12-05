@@ -331,6 +331,32 @@ begin
 end $$;
 grant execute on function public.conta_acceso_de(uuid, uuid) to authenticated;
 
+-- Las empresas que puede tener un despacho en «Solo estas»: las de su cuenta y las de sus clientes que le han dado los
+-- impuestos (company_tax_presenter, modo asesor, en vigor). Con quién las lleva (tax_client_assignee): «Marcar las de su cartera».
+create or replace function public._acc_empresas_del_despacho(p_account_id uuid)
+returns table (id uuid, nombre text, nif text, lleva uuid)
+language sql stable security definer set search_path = public as $$
+  select c.id, coalesce(nullif(c.trade_name, ''), nullif(c.legal_name, ''), '—')::text, c.tax_id::text, a.user_id
+    from public.company c
+    left join public.tax_client_assignee a on a.account_id = p_account_id and a.company_id = c.id
+   where c.account_id = p_account_id
+      or exists (select 1 from public.company_tax_presenter t
+                  where t.company_id = c.id and t.mode = 'advisor' and t.consented_at is not null and t.revoked_at is null
+                    and t.advisor_account_id = p_account_id)
+$$;
+revoke all on function public._acc_empresas_del_despacho(uuid) from public, anon, authenticated;
+
+create or replace function public.conta_acceso_empresas(p_account_id uuid)
+returns table (id uuid, nombre text, nif text, lleva uuid)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.current_user_es_admin_de(p_account_id) then
+    raise exception 'Solo un administrador del despacho ve los permisos.' using errcode = '42501';
+  end if;
+  return query select e.id, e.nombre, e.nif, e.lleva from public._acc_empresas_del_despacho(p_account_id) e order by e.nombre;
+end $$;
+grant execute on function public.conta_acceso_empresas(uuid) to authenticated;
+
 -- Guardar los de una persona. Solo el administrador; nadie los suyos; siempre queda un administrador.
 create or replace function public.conta_acceso_guardar(
   p_account_id uuid, p_user_id uuid, p_perfil text, p_modulos jsonb, p_apartados jsonb, p_todas boolean, p_empresas uuid[])
@@ -371,9 +397,9 @@ begin
     end if;
     v_apartados := v_apartados || jsonb_build_object(v_mod, (v_n::text)::int);
   end loop;
-  -- Solo empresas de este despacho.
-  select coalesce(array_agg(c.id order by c.id), '{}') into v_empresas
-    from public.company c where c.account_id = p_account_id and c.id = any (coalesce(p_empresas, '{}'));
+  -- Solo empresas de este despacho: las suyas y las de sus clientes que le han dado los impuestos (conta_acceso_empresas).
+  select coalesce(array_agg(e.id order by e.id), '{}') into v_empresas
+    from public._acc_empresas_del_despacho(p_account_id) e where e.id = any (coalesce(p_empresas, '{}'));
   if not coalesce(p_todas, true) and cardinality(v_empresas) = 0 then
     raise exception 'Con «Solo estas», marca al menos una empresa.' using errcode = '22023';
   end if;

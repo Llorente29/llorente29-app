@@ -57,6 +57,8 @@ export interface Boton {
   chico?: boolean
   /** K13r · Lo que ERP10 tiene y Sumied aún no (Julio, 05/12): sale en su sitio, apagado; no lleva a ninguna parte. */
   apagado?: boolean
+  /** Permisos (05/12): apagado porque quien entra no tiene acceso (no porque falte en Sumied). */
+  sinPermiso?: boolean
 }
 
 export interface Grupo { titulo: string; botones: Boton[] }
@@ -180,6 +182,10 @@ const REPARTIDORES = b('repartidores', 'Repartidores', 'liquidaciones', R.repart
 
 // Usuarios y entrada (05/12) · Administración › Usuarios, como «Mantenimiento de usuarios» de ERP10.
 const USUARIOS = b('usuarios', 'Usuarios', 'personas', R.adminUsuarios, [R.adminUsuarios], { pestana: 'Mantenimiento de usuarios' })
+// Permisos (05/12) · «Control de accesos del usuario» (una sola ventana), la misma tabla vista desde el módulo y el informe.
+const INFORME_ACCESOS = b('informeAccesos', 'Informe accesos', 'mirar', R.adminInformeAccesos, [R.adminInformeAccesos], { pestana: 'Informe de accesos' })
+const PERMISOS_USUARIO = b('permisosUsuario', 'Permisos por usuario', 'personas', R.adminPermisos, [R.adminPermisos], { pestana: 'Permisos por usuario' })
+const PERMISOS_MODULO = b('permisosModulo', 'Permisos por módulo', 'conceptos', R.adminPermisosModulo, [R.adminPermisosModulo], { pestana: 'Permisos por módulo' })
 const DESPACHO = b('despacho', 'Clientes del despacho', 'despacho', `${R.impuestos}/clientes`, [`${R.impuestos}/clientes`], { solo: 'asesoria', pestana: 'Clientes del despacho' })
 // X35 · El Inicio de «Clientes y cuotas»: el mes de un vistazo.
 const INICIO_GESTORIA = b('inicioGestoria', 'El mes de un vistazo', 'clientes', R.inicioGestoria, [R.inicioGestoria], { solo: 'gestoria', pestana: 'Inicio' })
@@ -308,12 +314,11 @@ export const MODULOS: Modulo[] = [
   },
   {
     // Usuarios y entrada (05/12) · A Administración, con la cinta de ERP10 (capturas de Julio, 19:46): por ahora solo
-    // «Usuarios»; lo demás, en su sitio y apagado.
+    // «Usuarios»; lo demás, en su sitio y apagado. Permisos (05/12): encendidos los cuatro de «Control de accesos».
     id: 'administracion', etiqueta: 'Administración', letra: 'A', nombreErp10: 'Administración', icono: 'utilidades',
     pestanas: [{ id: 'administracion', etiqueta: 'Administración', grupos: [
       { titulo: 'Configuración', botones: [apagado('configuracionApp', 'Configuración', 'parametros')] },
-      { titulo: 'Control de accesos', botones: [USUARIOS, apagado('informeAccesos', 'Informe accesos', 'mirar'),
-        apagado('permisosUsuario', 'Permisos por usuario', 'personas'), apagado('permisosModulo', 'Permisos por módulo', 'conceptos')] },
+      { titulo: 'Control de accesos', botones: [USUARIOS, INFORME_ACCESOS, PERMISOS_USUARIO, PERMISOS_MODULO] },
       { titulo: 'Utilidades empresas', botones: [apagado('exportarEmpresa', 'Exportación empresa', 'salidaErp10'),
         apagado('importarEmpresa', 'Importación empresa', 'traerErp10'), apagado('certificadosAdmin', 'Certificados digitales', 'certificados')] },
       { titulo: 'Otras utilidades', botones: [apagado('asistencia', 'Asistencia remota', 'utilidades'), apagado('copia', 'Copia de seguridad', 'documentos'),
