@@ -158,11 +158,23 @@ async function guardar(admin: Admin, cuenta: string, b: Record<string, unknown>,
     const rol = String(b.rol);
     if (!ROLES.has(rol)) return json(400, { error: 'Rol desconocido.' });
     if (f.user_id === actor.id && rol !== 'admin') return json(400, { error: 'No puedes quitarte a ti mismo el permiso de administrador.' });
+    // El de antes, para dejarlo como estaba si el perfil no se puede poner a la par.
+    const { data: antes, error: ar } = await admin.from('user_profiles').select('role').eq('user_id', f.user_id).eq('account_id', cuenta).maybeSingle();
+    if (ar) { console.error('[conta-usuarios] rol de antes', ar.code); return json(500, { error: 'No se ha podido cambiar el rol.' }); }
     const { error: re } = await admin.from('user_profiles').update({ role: rol, updated_at: new Date().toISOString() }).eq('user_id', f.user_id).eq('account_id', cuenta);
     if (re) { console.error('[conta-usuarios] rol', re.code); return json(500, { error: 'No se ha podido cambiar el rol.' }); }
     // Permisos (05/12): papel y perfil a la par (admin ⇒ Administrador; deja de serlo ⇒ fuera su fila de Administrador).
+    // Si falla, el papel vuelve a como estaba y se dice: nunca un papel y unos permisos que no casan (segunda revisión).
     const { error: pe } = await admin.rpc('conta_acceso_rol_cambiado', { p_account_id: cuenta, p_user_id: f.user_id, p_rol: rol, p_actor: actor.id });
-    if (pe) console.error('[conta-usuarios] perfil por rol', pe.message);
+    if (pe) {
+      console.error('[conta-usuarios] perfil por rol', pe.message);
+      const previo = (antes as { role: string } | null)?.role;
+      if (previo) {
+        const { error: ve } = await admin.from('user_profiles').update({ role: previo, updated_at: new Date().toISOString() }).eq('user_id', f.user_id).eq('account_id', cuenta);
+        if (ve) console.error('[conta-usuarios] rol, volver', ve.code);
+      }
+      return json(500, { error: 'No se ha podido cambiar el rol: sus permisos no se han podido poner a la par. Se queda como estaba; vuelve a intentarlo.' });
+    }
   }
   if ('nombre' in campos || 'apellidos' in campos) {
     const nombre = [data.nombre, data.apellidos].filter(Boolean).join(' ');

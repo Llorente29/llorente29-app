@@ -17,8 +17,9 @@
 --      lleva un perfil a otro despacho (account_id).
 --   6. La administradora, IGUAL antes y después: los mismos números y las mismas respuestas.
 --   7. El informe de accesos: los cambios de permisos salen, con quién y a quién.
---   8. La vuelta atrás: la de la 0200 para con la puerta puesta; luego 0220, acc_limite tabla a tabla, 0210 y 0200: sin
---      políticas, sin el disparador y las tres funciones con su md5.
+--   8. La vuelta atrás: la de la 0200 para con la puerta puesta; quitar las políticas se niega con alguien con límites;
+--      luego 0220, acc_limite tabla a tabla, 0210 y 0200: sin políticas, sin el disparador y las tres funciones con su md5.
+--   Y nunca límites a quien trabaja en Folvy (su ficha de empleado, o locales de Folvy en su despacho).
 
 \set ON_ERROR_STOP 1
 begin;
@@ -100,6 +101,42 @@ begin
     perform public._acc_politica_poner('company');
     raise exception 'PRUEBA PERMISOS 0e: _acc_politica_poner acepta company.';
   exception when sqlstate '42501' then null; end;
+end $$;
+
+-- Nunca límites a quien trabaja en Folvy (segunda revisión, 05/12): la puerta le cerraría pedidos, personal y fichajes.
+-- Con su ficha de empleado (employee_id) y, aparte, con un local de Folvy en su despacho. Cada caso se deshace (P0099).
+do $$
+declare v_emp uuid;
+begin
+  begin
+    insert into public.employees (name) values ('Empleado Folvy de prueba') returning id into v_emp;
+    update public.user_profiles set employee_id = v_emp
+     where user_id = 'c01d0000-0000-4000-8000-0000000000e1' and account_id = 'c01d0000-0000-4000-8000-00000000000d';
+    begin
+      perform public.conta_acceso_guardar('c01d0000-0000-4000-8000-00000000000d', 'c01d0000-0000-4000-8000-0000000000e1', 'consulta',
+                public.conta_acceso_perfil('consulta')->'modulos', '{}'::jsonb, true, '{}');
+      raise exception 'PRUEBA PERMISOS 0f: dio límites a un empleado de Folvy.';
+    exception when sqlstate '42501' then
+      if sqlerrm not like '%Folvy%' then raise exception 'PRUEBA PERMISOS 0f2: otro motivo: %', sqlerrm; end if;
+    end;
+    raise exception using errcode = 'P0099', message = 'deshacer';
+  exception when sqlstate 'P0099' then null;
+  end;
+  begin
+    insert into public.locations (account_id, name) values ('c01d0000-0000-4000-8000-00000000000d', 'Local Folvy de prueba');
+    begin
+      perform public.conta_acceso_guardar('c01d0000-0000-4000-8000-00000000000d', 'c01d0000-0000-4000-8000-0000000000e1', 'personalizado',
+                '{"contabilidad": 1}'::jsonb, '{}'::jsonb, true, '{}');
+      raise exception 'PRUEBA PERMISOS 0g: dio límites en un despacho con locales de Folvy.';
+    exception when sqlstate '42501' then
+      if sqlerrm not like '%Folvy%' then raise exception 'PRUEBA PERMISOS 0g2: otro motivo: %', sqlerrm; end if;
+    end;
+    raise exception using errcode = 'P0099', message = 'deshacer';
+  exception when sqlstate 'P0099' then null;
+  end;
+  if exists (select 1 from public.conta_acceso where user_id = 'c01d0000-0000-4000-8000-0000000000e1') then
+    raise exception 'PRUEBA PERMISOS 0h: quedó una fila de permisos.';
+  end if;
 end $$;
 
 -- Un ayudante: la puerta como la llama la API (ruta y método), como ella.
@@ -388,6 +425,18 @@ rollback to savepoint antes_de_la_0210;
 \else
 do $$ begin raise exception 'PRUEBA PERMISOS 8d: la vuelta atrás de la 0210 no para con políticas puestas.'; end $$;
 \endif
+-- Quitar las políticas se niega mientras alguien tenga un perfil con límites (vería todo lo de Sumied sin ellas).
+do $$ begin
+  if not exists (select 1 from public.conta_acceso where perfil <> 'administrador') then
+    raise exception 'PRUEBA PERMISOS 8e: no queda nadie con límites para probarlo.';
+  end if;
+  begin
+    call public._acc_politicas_quitar();
+    raise exception 'PRUEBA PERMISOS 8e2: quitó las políticas con personas con límites.';
+  exception when sqlstate '55000' then null;
+  end;
+end $$;
+delete from public.conta_acceso where perfil <> 'administrador';
 -- Las políticas, tabla a tabla (de verdad, «call public._acc_politicas_quitar();»).
 select count(*) filter (where public._acc_politica_quitar(tablename)) as quitadas
   from pg_policies where schemaname = 'public' and policyname = 'acc_limite';

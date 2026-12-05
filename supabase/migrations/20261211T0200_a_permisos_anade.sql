@@ -297,6 +297,21 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public._acc_politicas_completas() from public, anon, authenticated;
 
+-- ¿Trabaja esta persona en Folvy? Entonces no se le dan límites (conta_acceso_guardar): la puerta le cerraría Folvy.
+-- Se mira en TODOS sus despachos, no solo en el que se le cambia (la puerta mira el despacho abierto, y una cuenta puede
+-- tener Folvy y Sumied a la vez):
+--   · es empleado de Folvy en alguno (user_profiles.employee_id: su ficha de personal, fichajes, turnos), o
+--   · alguno de sus despachos tiene locales de Folvy (locations: de ellos cuelgan el personal, los fichajes y los
+--     pedidos; Sumied no crea locales).
+create or replace function public._acc_trabaja_en_folvy(p_user_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_profiles up where up.user_id = p_user_id and up.employee_id is not null)
+      or exists (select 1 from public.user_profiles up
+                  join public.locations l on l.account_id = up.account_id
+                 where up.user_id = p_user_id)
+$$;
+revoke all on function public._acc_trabaja_en_folvy(uuid) from public, anon, authenticated;
+
 grant execute on function public._acc_libre(), public._acc_nivel(text, text), public._acc_lee_tabla(text),
   public._acc_todas(), public._acc_empresas(), public._acc_empresa_ok(uuid) to authenticated;
 revoke all on function public._acc_estado() from public, anon;
@@ -448,6 +463,12 @@ begin
   if v_rol is null then raise exception 'Esa persona no es de este despacho.' using errcode = 'P0002'; end if;
   if p_perfil not in ('administrador', 'contable', 'laboral', 'consulta', 'facturacion', 'personalizado') then
     raise exception 'Ese perfil no existe.' using errcode = '22023';
+  end if;
+  -- Nunca límites a quien trabaja en Folvy: la puerta (0220) niega a quien tiene límites todo lo no clasificado, también
+  -- LEER pedidos, personal o fichajes de Folvy. Se mira la persona en TODOS sus despachos (_acc_trabaja_en_folvy).
+  if p_perfil <> 'administrador' and public._acc_trabaja_en_folvy(p_user_id) then
+    raise exception 'Esta persona también trabaja con Folvy (restaurantes, personal o fichajes). Si le pones un perfil con límites, dejaría de poder trabajar allí. A quien trabaja en Folvy no se le ponen límites.'
+      using errcode = '42501';
   end if;
   -- Solo los módulos y niveles que existen.
   for v_mod, v_n in select * from jsonb_each(coalesce(p_modulos, '{}'::jsonb)) loop

@@ -10,8 +10,9 @@
 -- vuelva a leer su configuración. No pasan por aquí Storage ni Realtime (Realtime sí respeta la RLS de la 0210).
 --
 -- OJO, para el ensayo y para quien lo revise:
---   · El analizador de la tanda NO clasifica «alter role»: este fichero va con «autorizo» por esta cabecera. Toca la
---     entrada de TODAS las peticiones de la API, también las del pedido.
+--   · El analizador de la tanda marca AUTORIZO todo «alter role» (#995): este fichero va con «autorizo», y en su PROPIA
+--     tanda, después de la 0200 y la 0210 y de las políticas (aplicar.txt de la tanda). Toca la entrada de TODAS las
+--     peticiones de la API, también las del pedido.
 --   · El aviso a la API (notify) sale al confirmar: en el ensayo (ROLLBACK) no sale nunca.
 --   · Si la función fallase para todos, la vuelta atrás quita el ajuste y vuelve a avisar. Es un punto único de fallo de
 --     la API entera: por eso, antes del real, el ensayo de staging DE VERDAD (.github/workflows/ensayo-permisos-staging.yml)

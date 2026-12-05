@@ -127,6 +127,12 @@ declare
   v_t text;
   v_vuelta int;
 begin
+  -- Sin las políticas, quien tiene un perfil con límites vería todo lo de Sumied por la RLS de siempre (segunda revisión,
+  -- 05/12): antes, que nadie los tenga. Antes de cualquier COMMIT: si para, no ha tocado nada.
+  if exists (select 1 from public.conta_acceso a where a.perfil <> 'administrador') then
+    raise exception 'Hay % persona(s) con un perfil con límites: sin acc_limite verían todo lo de Sumied. Antes, quítaselos («delete from public.conta_acceso where perfil <> ''administrador'';») y vuelve a llamarlo.',
+      (select count(*) from public.conta_acceso a where a.perfil <> 'administrador') using errcode = '55000';
+  end if;
   select coalesce(array_agg(p.tablename::text order by p.tablename), '{}') into v_tablas
     from pg_policies p where p.schemaname = 'public' and p.policyname = 'acc_limite';
   commit;

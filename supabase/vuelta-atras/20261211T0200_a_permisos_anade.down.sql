@@ -14,6 +14,7 @@ do $$ begin
 end $$;
 drop function if exists public.conta_acceso_rol_cambiado(uuid, uuid, text, uuid);
 drop function if exists public._acc_politicas_completas();
+drop function if exists public._acc_trabaja_en_folvy(uuid);
 drop function if exists public.conta_antes_de_cada_peticion();
 drop function if exists public.conta_acceso_apuntar(uuid, uuid, uuid, text, jsonb);
 drop function if exists public.conta_acceso_informe(uuid, date, date, uuid, text);
