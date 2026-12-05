@@ -8,9 +8,11 @@ begin
     return;
   end if;
   alter table public.conta_gc_cobro disable trigger a31_conta_gc_cobro_devuelto_el;
-  update public.conta_gc_cobro c set devuelto_el = null
-    from public.conta_gc_devolucion d
-   where d.company_id = c.company_id and d.gc_id = c.gc_id and c.devuelto_el = d.fecha;
+  if to_regclass('public.conta_gc_devolucion') is not null then
+    update public.conta_gc_cobro c set devuelto_el = null
+      from public.conta_gc_devolucion d
+     where d.company_id = c.company_id and d.gc_id = c.gc_id and c.devuelto_el = d.fecha;
+  end if;
   update public.conta_gc_cobro c set devuelto_el = null
     from (select k.company_id, f.gc_id, (max(k.tomada_at) at time zone 'Europe/Madrid')::date dia
             from public.conta_gc_copia_fila f

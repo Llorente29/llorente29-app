@@ -12,11 +12,16 @@
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261210T0310_a31_devuelto_despues_datos.down.sql
 
--- 1 · Con su día leído en GoCardless.
-update public.conta_gc_cobro c set devuelto_el = d.fecha
-  from public.conta_gc_devolucion d
- where d.company_id = c.company_id and d.gc_id = c.gc_id
-   and c.estado not in ('confirmed', 'paid_out') and c.devuelto_el is null;
+-- 1 · Con su día leído en GoCardless (si está la tabla de la A20o: en staging no está).
+do $$
+begin
+  if to_regclass('public.conta_gc_devolucion') is not null then
+    update public.conta_gc_cobro c set devuelto_el = d.fecha
+      from public.conta_gc_devolucion d
+     where d.company_id = c.company_id and d.gc_id = c.gc_id
+       and c.estado not in ('confirmed', 'paid_out') and c.devuelto_el is null;
+  end if;
+end $$;
 
 -- 2 · De las copias de cada noche.
 update public.conta_gc_cobro c set devuelto_el = x.dia
