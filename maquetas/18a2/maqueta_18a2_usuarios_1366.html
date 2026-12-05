@@ -66,7 +66,7 @@ body[data-e="permisos"] .w-usuarios{display:none}
     <div class="grp"><div class="gh">Entrada como usuario</div>
       <div style="display:flex;gap:6px;align-items:flex-end"><div><label style="color:#1f2933"><u>Número de usuario</u></label><input class="ro" value="6" style="width:30px"><svg class="lupa" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="#1f2933" stroke-width="2"/><path d="M10 10l4 4" stroke="#1f2933" stroke-width="2.4"/></svg><input value="JENNY" style="width:212px"></div>
       <div style="margin-left:auto"><label style="color:#1f2933">Contraseña</label><input type="password" value="••••••" style="width:70px"></div></div></div>
-    <div style="position:absolute;left:6px;bottom:-20px;color:#dce9f5;font-size:11px">Despacho: Asesoría QBO · el número de usuario es el de este despacho</div>
+    <div style="position:absolute;left:0;top:-30px;color:#fff;font-size:13px">qbo.sumied.com · <b>Asesoría QBO</b> (despacho recordado en este ordenador)</div><div style="position:absolute;left:6px;bottom:-20px;color:#dce9f5;font-size:11px;text-decoration:underline">¿No sabes tu despacho?</div>
   </div>
   <!-- PRIMERA ENTRADA: clave temporal -->
   <div class="est e-primera">
@@ -106,27 +106,33 @@ body[data-e="permisos"] .w-usuarios{display:none}
   </div>
   <div class="area"><div class="logo">SUMIED</div>
     
-    <div class="est e-permisos"><div class="win" style="left:250px;top:6px;width:820px;height:600px">
-      <div class="wt">Permisos por usuario<div class="x">✕</div></div>
-      <div class="tb"><svg class="ic" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="2" fill="currentColor"/><rect x="5" y="2" width="12" height="6" fill="#fff"/></svg><span style="color:#1f2933;font-size:11px">Copiar los permisos de otro usuario</span><svg class="ic" viewBox="0 0 20 24"><path d="M2 1h11l5 5v17H2z" fill="currentColor"/></svg></div>
-      <div class="grp"><div class="gh">Usuario</div><div style="display:flex;gap:6px;align-items:flex-end"><div><label><u>Usuario</u></label><input class="ro" value="6" style="width:40px"><svg class="lupa" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="#1f2933" stroke-width="2"/><path d="M10 10l4 4" stroke="#1f2933" stroke-width="2.4"/></svg><input value="JENNY" style="width:220px"></div>
-        <div style="margin-left:20px"><label style="color:#1f2933">Empresas</label><input value="Todas las del despacho" style="width:200px"></div></div></div>
-      <div style="margin:0 6px;border:1px solid #c3cad1;height:420px;overflow:hidden">
-      <table><tr><th>Módulo · pantalla</th><th style="width:70px;text-align:center">Entra</th><th style="width:90px;text-align:center">Solo lectura</th><th style="width:90px;text-align:center">Puede borrar</th></tr>
-      <tr><td><b>A · Administración</b></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
-      <tr><td><b>D · Despacho</b></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td></tr>
-      <tr><td><b>C · Contabilidad</b></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
-      <tr><td style="padding-left:22px">Asientos</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
-      <tr><td style="padding-left:22px">Expedidas · Recibidas</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
-      <tr><td style="padding-left:22px">Tesorería</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
-      <tr><td style="padding-left:22px">Borrado</td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
-      <tr><td style="padding-left:22px">Listados</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center>—</td></tr>
-      <tr><td style="padding-left:22px">Salida a ERP10</td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td><td align=center>—</td></tr>
-      <tr><td><b>F · Facturación</b> (Facturación y cobros)</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr>
-      <tr><td><b>O · Obligaciones</b></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center>—</td></tr>
-      <tr><td style="color:#a0a0a0"><b>L · Laboral</b> · S · Servicios (aún no en Sumied)</td><td align=center>—</td><td align=center>—</td><td align=center>—</td></tr>
-      </table></div>
-      <div style="padding:6px 8px;font-size:11px;color:#1f2933">«Permisos por módulo» es esta misma tabla vista al revés: un módulo y, debajo, qué usuarios entran. «Informe de accesos»: quién entró, cuándo y qué hizo (como ERP10: usuario, fechas, operación).</div>
+    <div class="est e-permisos"><div class="win" style="left:200px;top:6px;width:900px;height:604px">
+      <div class="wt">Control de accesos del usuario<div class="x">✕</div></div>
+      <div class="tb"><svg class="ic" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="2" fill="currentColor"/><rect x="5" y="2" width="12" height="6" fill="#fff"/></svg></div>
+      <div style="display:flex;gap:6px;align-items:flex-end;padding:0 8px"><div><label style="color:#1f2933">Usuario</label><input class="ro" value="6" style="width:36px"><svg class="lupa" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="#1f2933" stroke-width="2"/><path d="M10 10l4 4" stroke="#1f2933" stroke-width="2.4"/></svg><input value="JENNY" style="width:200px"></div>
+        <div style="margin-left:16px"><label style="color:#1f2933">Perfil</label><select style="height:20px;width:190px;font:12px Tahoma"><option>Contable · personalizado</option></select></div>
+        <div style="margin-left:8px;font-size:11px;color:#1f2933;padding-bottom:3px">Administrador · Contable · Laboral · Solo consulta · Facturación</div></div>
+      <div style="margin:8px;padding:6px 8px;background:#dce9f5;border:1px solid #9fb4d6;font-size:13px"><b>Jenny:</b> Despacho, Contabilidad, Laboral y Obligaciones · 12 empresas · sin borrar</div>
+      <div style="display:flex;gap:2px;margin:0 8px;border-bottom:1px solid #9fb4d6">
+        <div style="padding:4px 14px;background:#0b5281;color:#fff">Módulos y empresas</div>
+        
+        <div style="padding:4px 14px;background:#fff;border:1px solid #9fb4d6;border-bottom:0;color:#0b5281">Dentro de cada módulo</div><div style="padding:4px 10px;font-size:11px;color:#1f2933">(a 1366 se ven a la vez; en pantallas pequeñas, una pestaña cada vez)</div></div>
+      <div style="display:flex;gap:8px;margin:0 8px;height:400px">
+        <div style="width:300px;border:1px solid #c3cad1;padding:6px">
+          <div style="font-size:12px;margin-bottom:4px"><b>Módulos</b></div>
+          <table><tr><th>Módulo</th><th style="width:60px;text-align:center">Acceso</th></tr><tr><td>Gestión Despacho</td><td align=center>✓</td></tr><tr><td>Gestión Laboral</td><td align=center>✓</td></tr><tr><td>Gestión Contable</td><td align=center>✓</td></tr><tr><td>Facturación</td><td align=center></td></tr><tr><td>Obligaciones Fiscales</td><td align=center>✓</td></tr><tr><td>Servicios</td><td align=center></td></tr></table>
+          <div style="font-size:12px;margin:12px 0 4px"><b>Empresas</b></div>
+          <div style="font-size:12px">( ) Todas las del despacho<br>(•) Solo estas: <b>12</b></div>
+          <div style="display:flex;gap:4px;margin-top:4px"><input value="Buscar empresa" style="width:150px;color:#9aa4ae"><button style="font-size:11px">Marcar las de su cartera</button></div>
+          <table style="margin-top:4px"><tr><th>Empresa</th><th style="width:50px">Acceso</th></tr>
+          <tr><td>1000 QBO INTEGRITY S.L.</td><td align=center>✓</td></tr><tr><td>0689 CENTRO CLÍNICO…</td><td align=center>✓</td></tr><tr><td>1455 …(10 más)</td><td align=center>✓</td></tr><tr><td>0949 ZERPA DÍAZ, ANNY</td><td align=center></td></tr></table>
+          <div style="font-size:11px;color:#0b5281;margin-top:4px;text-decoration:underline">Invertir selección</div></div>
+        <div style="flex:1;border:1px solid #c3cad1;padding:6px">
+          <div style="display:flex;gap:6px;align-items:flex-end"><div><label><u>Módulo</u></label><input value="Gestión Contable" style="width:200px"></div>
+            <div style="font-size:11px;color:#1f2933;padding-bottom:3px">Igual para todo el módulo: Ver <span class="ck on"></span> Modificar <span class="ck on"></span> Borrar <span class="ck"></span></div></div>
+          <table style="margin-top:6px"><tr><th>Opción de menú</th><th style="width:70px;text-align:center">Ver</th><th style="width:80px;text-align:center">Modificar</th><th style="width:70px;text-align:center">Borrar</th></tr><tr><td style="padding-left:14px">Asientos</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td></tr><tr><td style="padding-left:14px">Expedidas</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td></tr><tr><td style="padding-left:14px">Recibidas</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td></tr><tr><td style="padding-left:14px">Tesorería</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td></tr><tr><td style="padding-left:14px">Listados</td><td align=center><span class="ck on"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr><tr><td style="padding-left:14px">Borrado</td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr><tr><td style="padding-left:14px">Salida a ERP10</td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr><tr><td style="padding-left:14px">Cierre y apertura</td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td><td align=center><span class="ck"></span></td></tr></table>
+        </div></div>
+      <div style="padding:4px 10px;font-size:11px;color:#1f2933">En ERP10 son tres ventanas (accesos a los módulos, a las empresas y dentro de los módulos). Aquí van juntas, con el resumen arriba. El perfil se elige y se ajusta.</div>
     </div></div>
     <div class="win w-usuarios" style="left:330px;top:6px;width:900px;height:560px">
       <div class="wt">Mantenimiento de usuarios<div class="x">✕</div></div>
