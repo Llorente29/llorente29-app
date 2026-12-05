@@ -121,7 +121,10 @@ export function planLectura(empresa: string, cuenta: string, datos: DatosGc, ant
     causa: p.causa ?? null, motivo_es: p.motivoEs ?? null,
     // Q10 · respuesta 4 · El texto del cobro (columna de la 0653): el de un cobro suelto va de texto a la factura.
     descripcion: p.descripcion ?? null,
-    payout_gc_id: p.payoutId ?? null, leido_at: ahora }))
+    payout_gc_id: p.payoutId ?? null, leido_at: ahora,
+    // A31 · El día en que se devolvió, de su evento. Sin él, la base pone el día en que lo ve devuelto y no borra el que ya
+    // tenía (disparador de conta_gc_cobro, 20261210T0300).
+    devuelto_el: p.devueltoEl ?? null }))
   const payouts = (datos.payouts ?? []).map((o) => ({ company_id: empresa, gc_id: o.id, account_id: cuenta, estado: o.estado, llegada: o.llegada,
     importe: aEuros(o.importeCent), comision: o.comisionCent == null ? null : aEuros(o.comisionCent), moneda: o.moneda, referencia: o.referencia, leido_at: ahora }))
 

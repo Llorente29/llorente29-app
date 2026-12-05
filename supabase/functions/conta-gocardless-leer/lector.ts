@@ -227,6 +227,11 @@ export interface CobroGc {
   motivoEs?: string | null
   /** Q10 · respuesta 4 · El texto del cobro (description): en un cobro suelto, sin suscripción, dice qué se cobra. */
   descripcion?: string | null
+  /**
+   * A31 · El día (en Madrid, AAAA-MM-DD) en que un cobro ya cobrado se devolvió o falló, de su evento (/events): lo pone
+   * casarDevoluciones. Null si nunca llegó a estar cobrado o si GoCardless no da el evento.
+   */
+  devueltoEl?: string | null
 }
 
 export const COBRO_FALLIDO: readonly string[] = ['failed', 'charged_back', 'cancelled']
@@ -277,6 +282,39 @@ export function casarMotivos(cobros: CobroGc[], eventos: Record<string, unknown>
   return cobros.map((c) => {
     const m = motivo.get(c.id)
     return m ? { ...c, motivo: m.texto, causa: m.causa, motivoEs: motivoEnPalabras(m.causa, m.texto) } : c
+  })
+}
+
+/** A31 · El día de Madrid (AAAA-MM-DD) de una hora de GoCardless (created_at, en UTC). */
+export const diaDeMadrid = (utc: string): string | null => {
+  const d = new Date(utc)
+  return Number.isNaN(d.getTime()) ? null : new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(d)
+}
+
+/**
+ * A31 · El día en que un cobro que estaba cobrado se devolvió o falló, de sus eventos: el último «failed» o
+ * «charged_back» que llega después de un «confirmed» o «paid_out» del mismo cobro. Un «charged_back» siempre es de un
+ * cobro que llegó a cobrarse (el cliente lo reclama a su banco después), aunque su «confirmed» sea de antes de lo leído.
+ * Un cobro que hoy está cobrado (confirmed, paid_out) no lleva día: si se reclamó y se anuló, vuelve a contar.
+ */
+export function casarDevoluciones(cobros: CobroGc[], eventos: Record<string, unknown>[]): CobroGc[] {
+  const porPago = new Map<string, { cuando: string; accion: string }[]>()
+  for (const e of eventos) {
+    if (e.resource_type !== 'payments') continue
+    const pago = enlace(e, 'payment')
+    const cuando = texto(e.created_at)
+    if (!pago || !cuando) continue
+    porPago.set(pago, [...(porPago.get(pago) ?? []), { cuando, accion: String(e.action ?? '') }])
+  }
+  return cobros.map((c) => {
+    if (['confirmed', 'paid_out'].includes(c.estado)) return { ...c, devueltoEl: null }
+    let cobrado = false
+    let dia: string | null = null
+    for (const e of [...(porPago.get(c.id) ?? [])].sort((a, b) => a.cuando.localeCompare(b.cuando))) {
+      if (e.accion === 'confirmed' || e.accion === 'paid_out') cobrado = true
+      else if (e.accion === 'charged_back' || (e.accion === 'failed' && cobrado)) dia = diaDeMadrid(e.cuando)
+    }
+    return { ...c, devueltoEl: dia }
   })
 }
 

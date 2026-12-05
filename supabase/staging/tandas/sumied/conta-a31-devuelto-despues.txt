@@ -1,0 +1,4 @@
+# A31 · la prueba en ROLLBACK de la 0300 y la 0310.
+supabase/migrations/20261210T0300_a31_devuelto_despues.sql
+supabase/migrations/20261210T0310_a31_devuelto_despues_datos.sql
+supabase/staging/sql/20261210_a31_devuelto_despues_prueba.sql

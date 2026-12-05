@@ -20,6 +20,14 @@
 
 export const COBRADO_GC = ['confirmed', 'paid_out'] as const
 
+/**
+ * A31 (Julio, 05/12) · Un mes se cuenta con cómo estaba al cerrarse: un cobro está cobrado en su mes si GoCardless lo da
+ * por cobrado hoy, o si se devolvió o falló después de acabar ese mes (devueltoEl, AAAA-MM-DD, de conta_gc_cobro.devuelto_el).
+ * La devolución es un hecho del día en que pasa: va en el mes de ese día. Igual que _conta_gc_cobrado_al en la base.
+ */
+export const cobradoAlCerrar = (c: { estado: string; devueltoEl?: string | null }, mes: string): boolean =>
+  (COBRADO_GC as readonly string[]).includes(c.estado) || (!!c.devueltoEl && c.devueltoEl.slice(0, 7) > mes)
+
 const FAMILIAS: [RegExp, string][] = [
   // R23t (Julio, 01/12): los precontratos los factura QBO siempre con el 0011 (las 7 líneas de 2026 de conta_cegid_factura).
   [/PRE ?CONTRAT/, 'PRECONTRATO LABORAL'],
@@ -336,6 +344,8 @@ export interface CobroParaMandar {
    * remesa del mes y sin factura (_conta_gc_cobros_de_antes). Sin él, el de su fecha.
    */
   mesFactura?: string | null
+  /** A31 · El día en que se devolvió o falló después de cobrado (conta_gc_cobro.devuelto_el); null si no. */
+  devueltoEl?: string | null
 }
 
 /** A05 · El mes en que se factura un cobro: el suyo si lo trae (lo cobrado en el mes lleva factura del mes); si no, el de su fecha. */
@@ -436,8 +446,11 @@ export function planMandar(mes: string, cobros: readonly CobroParaMandar[], yaMa
     if (mesDelCobro(c) !== mes) continue
     const totalCent = Math.round(c.importe * 100)
     const no = (porque: PorQueNoSale, frase = FRASE_NO_SALE[porque]) => noSalen.push({ gcId: c.gcId, nombre: c.nombre, concepto: c.concepto, totalCent, porque, frase })
-    if (!(COBRADO_GC as readonly string[]).includes(c.estado)) { no('no_cobrado'); continue }
+    if (!cobradoAlCerrar(c, mes)) { no('no_cobrado'); continue }
     if (yaMandados.has(c.gcId)) { ya++; continue }
+    // A31 · Cobrado al cerrar el mes y devuelto después sin haberse mandado: no se factura ahora (A20o: un cobro devuelto
+    // sin factura se apunta con su devolución y no lleva factura). El servidor tampoco lo manda (conta-cegid-mandar).
+    if (!(COBRADO_GC as readonly string[]).includes(c.estado)) { no('no_cobrado'); continue }
     if (!c.partyId) { no('sin_cliente'); continue }
     if (c.codigoCegid === null) { no('sin_codigo'); continue }
     if (cuotaSinHasta.has(c.codigoCegid)) { no('cuota_sin_hasta'); continue }
@@ -545,7 +558,7 @@ export const serieDeIncidencia = (x: IncidenciaCegid): SerieVuelta => (x.factura
  */
 export function cuadreCegid(mes: string, cobros: readonly CobroParaMandar[], incidencias: readonly IncidenciaCegid[], mandadas: readonly MandadaCuadre[],
   nombresCegid: ReadonlyMap<number, string>): Cuadre {
-  const cobrados = cobros.filter((c) => mesDelCobro(c) === mes && (COBRADO_GC as readonly string[]).includes(c.estado))
+  const cobrados = cobros.filter((c) => mesDelCobro(c) === mes && cobradoAlCerrar(c, mes))
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))
   const libres = new Map(incidencias.map((x) => [`${x.cliente}/${x.incidencia}`, x]))
   const deSumied = new Map(mandadas.filter((m) => m.incidencia != null && ['mandada', 'facturada'].includes(m.estado)).map((m) => [m.gcCobroId, `${m.cliente}/${m.incidencia}`]))
