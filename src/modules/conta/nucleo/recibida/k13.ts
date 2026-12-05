@@ -10,6 +10,26 @@ export function filasDeIva(usados: number): number {
   return Math.max(2, Math.floor(n / 2) + 1)
 }
 
+const cent = (x: number) => Math.round(x * 100)
+
+/**
+ * K13r · Intro en el importe de la única línea (Julio, 05/12, como ERP10): con menos que la base, la línea se queda con lo
+ * escrito y sale otra con lo que falta. null si no hay que partir (vacío, cero, la base entera o más).
+ */
+export function partirEnDosLineas(base: number, escrito: number): [number, number] | null {
+  if (!Number.isFinite(escrito) || escrito <= 0) return null
+  const falta = cent(base) - cent(escrito)
+  if (falta <= 0) return null
+  return [cent(escrito) / 100, falta / 100]
+}
+
+/** K13r · Intro en el importe de la última línea: lo que falta para la base, o null si ya suman la base (o más, o hay alguna sin leer). */
+export function loQueFalta(base: number, importes: readonly (number | null)[]): number | null {
+  if (importes.some((x) => x === null || !Number.isFinite(x))) return null
+  const falta = cent(base) - importes.reduce<number>((t, x) => t + cent(x ?? 0), 0)
+  return falta > 0 ? falta / 100 : null
+}
+
 export interface ConCodigo { id: string; nombre: string; codigo: string | null }
 
 /** Lo que elige el código escrito al pulsar Intro: el que tiene ese código exacto (sin mirar mayúsculas), o ninguno. */

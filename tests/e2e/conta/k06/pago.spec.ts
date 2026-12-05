@@ -203,41 +203,10 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     expect(await loQueSeCorta(page, FICHA), 'lo que se corta, por la 430').toEqual([])
     await page.screenshot({ path: `${DIR}/por-la-430-${ancho}.png` })
 
-    // ── 4 · La raya: se arrastra, se recuerda al volver y no pasa del mínimo del formulario. ──
-    const panel = ficha(page).locator('.kf-panel')
-    const formulario = ficha(page).locator('.kf-izquierda')
-    const raya = ficha(page).locator('[data-prueba="raya-panel"]')
-    const antes = (await panel.boundingBox())!.width
-    const r = (await raya.boundingBox())!
-    await page.mouse.move(r.x + r.width / 2, r.y + 200)
-    await page.mouse.down()
-    // A la derecha: más sitio para el formulario (a 1366 el formulario ya va casi en su mínimo, y a la izquierda no habría sitio).
-    // K13 (17b): con la ficha de 860 px, a 1366 al panel le quedan unos 116 px hasta su mínimo de 240: se arrastra lo que cabe.
-    const tramo = Math.min(120, Math.floor(antes - 240 - 8))
-    await page.mouse.move(r.x + r.width / 2 + tramo / 2, r.y + 200, { steps: 4 })
-    await page.mouse.move(r.x + r.width / 2 + tramo, r.y + 200, { steps: 4 })
-    await page.mouse.up()
-    const movida = (await panel.boundingBox())!.width
-    expect(Math.abs(movida - (antes - tramo)), `el panel, de ${antes} a ${movida} (arrastrado ${tramo})`).toBeLessThan(4)
-    await page.reload({ timeout: 30_000 })
-    await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
-    await expect(ficha(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 })
-    await expect.poll(async () => Math.round((await panel.boundingBox())!.width), { timeout: 15_000 }).toBeLessThan(Math.round(movida) + 4)
-    expect(Math.abs((await panel.boundingBox())!.width - movida), 'al volver, el mismo reparto').toBeLessThan(4)
-    const r2 = (await raya.boundingBox())!
-    await page.mouse.move(r2.x + r2.width / 2, r2.y + 200)
-    await page.mouse.down()
-    await page.mouse.move(r2.x - 1200, r2.y + 200, { steps: 6 })
-    await page.mouse.up()
-    const minimo = await ficha(page).evaluate((x) => parseFloat(getComputedStyle(x).getPropertyValue('--kf-min-form')))
-    expect((await formulario.boundingBox())!.width, `el formulario no baja de su mínimo (${minimo})`).toBeGreaterThan(minimo - 2)
-    expect(await loQueSeCorta(page, FICHA), 'lo que se corta, con el formulario en su mínimo').toEqual([])
-    if (grande) await page.screenshot({ path: `${DIR}/raya-al-minimo-${ancho}.png` })
-    // La raya vuelve a su sitio con el teclado (y se recuerda así para lo que sigue).
-    await raya.focus()
-    for (let i = 0; i < 60 && (await panel.boundingBox())!.width > antes + 12; i++) await page.keyboard.press('ArrowRight')
-    expect(Math.abs((await panel.boundingBox())!.width - antes), 'con las flechas, de vuelta').toBeLessThan(26)
-    await page.evaluate(() => { for (const k of Object.keys(window.localStorage)) if (k.startsWith('folvy.conta.nucleo.reparto.')) window.localStorage.removeItem(k) })
+    // ── 4 · K13r (17d, Julio, 05/12): la ficha mide 872 px, fija, como en ERP10, y el documento lo que queda: ya no hay raya. ──
+    await expect(ficha(page).locator('[data-prueba="raya-panel"]')).toHaveCount(0)
+    const fichaCol = await ficha(page).locator('.kr-ficha-col').boundingBox()
+    expect(Math.round(fichaCol!.width), 'la ficha, 872 px y su raya de 3').toBe(875)
 
     // Validada: pagada por compensación con su liquidación. Después de recargar, la propuesta del pago tiene que
     // haber llegado antes de validar (la e2e #1641 validó con la casilla aún vacía: la ficha ya no se deja).

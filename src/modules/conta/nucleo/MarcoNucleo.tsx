@@ -54,7 +54,7 @@ import type { Marco as ValorMarco } from '@/modules/conta/marco/nuevo/contexto'
 import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { useContadoresPestanas } from '@/modules/conta/marco/nuevo/useContadoresPestanas'
 import { relativa } from '@/modules/conta/esqueleto/productos'
-import { conConsulta } from '@/modules/conta/esqueleto/ordenes'
+import { conConsulta, favoritosDe } from '@/modules/conta/esqueleto/ordenes'
 import { usePreferenciasEsqueleto, useContextoEsqueleto } from '@/modules/conta/esqueleto/useEsqueleto'
 import { leerEjercicios } from '@/modules/conta/services/esqueletoService'
 import type { Ejercicio } from '@/modules/conta/marco/periodo'
@@ -214,7 +214,11 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   const visibles = modulosVisibles(ctx)
   const modulos = visibles.some((m) => m.id === modulo) ? visibles : MODULOS.filter((m) => m.id === modulo || visibles.includes(m))
   const moduloActual = MODULOS.find((m) => m.id === modulo) ?? MODULOS[0]
+  // K13r · La pestaña Favoritos de la cinta (17d): los de la persona, como botones pequeños (si no hay, su hueco apagado).
+  const favoritos = favoritosDe(prefs.favoritos, ctx).flatMap((f): Boton[] => (f.orden && f.disponible && 'ruta' in f.orden.a
+    ? [{ id: `fav.${f.id}`, etiqueta: f.orden.etiqueta, icono: 'documentos', ruta: f.orden.a.ruta, prefijos: [], atajo: true, chico: true }] : []))
   const cinta = cintaVisible(moduloActual, ctx, { produccion })
+    .map((p) => (p.id === 'favoritos' && favoritos.length ? { ...p, grupos: [{ titulo: 'Favoritos', botones: favoritos }] } : p))
   const pestanaActual = cinta.some((p) => p.id === pestanaCinta) ? pestanaCinta : cinta[0]?.id ?? ''
   const conImpuestos = modulo === 'impuestos' || pestanaActual === 'impuestos'
   const contadores = useContadoresPestanas(conImpuestos ? 'impuestos' : null, activa?.id ?? null, cuentas)
@@ -252,8 +256,6 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
     if (primero) pulsar(primero)
   }
 
-  const plegados = !prefs.barraDesplegada
-  const alternarModulos = () => cambiar({ barraDesplegada: !prefs.barraDesplegada })
 
   // ── El alto: el de la ventana menos lo que haya encima (la franja del entorno de pruebas, la de la plataforma).
   const raiz = useRef<HTMLDivElement | null>(null)
@@ -392,9 +394,11 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
       <Arriba marca={MARCA.nombre} ejercicios={listaEjercicios} ejercicio={ejercicio} elegirEjercicio={elegirEjercicio} abrirBuscador={abrirBuscador}
         nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} />
       <Cinta pestanas={cinta} elegida={pestanaActual} elegir={setPestanaCinta}
-        actual={actual} contadores={contadores} pulsar={pulsar} />
+        actual={actual} contadores={contadores} pulsar={pulsar}
+        derecha={<IconosDeArriba densidad={prefs.densidad} cambiarDensidad={(densidad) => cambiar({ densidad })}
+          novedades={() => navegar(rutaConta('ayuda/novedades'))} documentos={() => navegar(rutaPuerta())} />} />
       <div className="k-cuerpo">
-        <Modulos modulos={modulos} elegido={modulo} elegir={elegirModulo} plegados={plegados} alternar={alternarModulos} />
+        <Modulos modulos={modulos} elegido={modulo} elegir={elegirModulo} />
         <div className="k-trabajo">
           <PestanasTrabajo pestanas={enFila} activa={estado.activa} ir={irA} cerrar={pedirCerrarVista} abrirOtra={abrirBuscador}
             cuenta={cuenta} abrirMayor={() => abrirMayor(cuenta)} />
@@ -428,5 +432,30 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
       )}
       {buscando && <Buscador cerrar={() => setBuscando(false)} solo={solo} conPregunta={BARRA_PREGUNTAR && !solo && !sinPregunta} ctx={ctxListo ? ctx : undefined} />}
     </div>
+  )
+}
+
+/**
+ * K13r · Los iconos a la derecha de las pestañas, donde ERP10 pone los suyos (maqueta 17d): la letra más pequeña y más
+ * grande (la densidad), enviar por correo y llevar a Excel (desde cada listado: aquí, apagados), Novedades, Documentos y
+ * recargar.
+ */
+function IconosDeArriba({ densidad, cambiarDensidad, novedades, documentos }: {
+  densidad: 'comoda' | 'compacta'; cambiarDensidad: (d: 'comoda' | 'compacta') => void; novedades: () => void; documentos: () => void
+}) {
+  const i = (d: string, w = 24) => <svg viewBox={`0 0 ${w} 24`} width={w} height="24" aria-hidden="true">{d.split('|').map((x, k) => <path key={k} d={x} fill="none" stroke="currentColor" strokeWidth="2" />)}</svg>
+  return (
+    <>
+      <button type="button" className="k-cinta-icono" title="Letra más pequeña" aria-label="Letra más pequeña" disabled={densidad === 'compacta'} onClick={() => cambiarDensidad('compacta')}>{i('M12 2a10 10 0 100 20 10 10 0 000-20z|M7 12h10')}</button>
+      <button type="button" className="k-cinta-icono" title="Letra más grande" aria-label="Letra más grande" disabled={densidad === 'comoda'} onClick={() => cambiarDensidad('comoda')}>{i('M12 2a10 10 0 100 20 10 10 0 000-20z|M7 12h10M12 7v10')}</button>
+      <span className="k-cinta-icono-hueco" />
+      <button type="button" className="k-cinta-icono" title="Enviar por correo: desde cada listado" aria-label="Enviar por correo" disabled>{i('M16 12a4 4 0 10-1 2.6V14a2 2 0 004 0v-2a7 7 0 10-3 5.7')}</button>
+      <button type="button" className="k-cinta-icono" title="Llevar a Excel: desde cada listado" aria-label="Llevar a Excel" disabled>{i('M4 4l16 16M20 4L4 20')}</button>
+      <span className="k-cinta-icono-hueco" />
+      <button type="button" className="k-cinta-icono" title="Novedades" aria-label="Novedades" onClick={novedades}><b className="k-cinta-new">NEW</b></button>
+      <button type="button" className="k-cinta-icono" title="Documentos" aria-label="Documentos" onClick={documentos}>{i('M2 6h8l3 3h9v11H2z')}</button>
+      <span className="k-cinta-icono-hueco" />
+      <button type="button" className="k-cinta-icono" title="Recargar" aria-label="Recargar" onClick={() => window.location.reload()}>{i('M20 9A8.5 8.5 0 104 16|M21 3v6h-6')}</button>
+    </>
   )
 }

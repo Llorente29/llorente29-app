@@ -14,8 +14,13 @@
 //
 // Lo que no cabe en la fila no se esconde (regla 7): va a «Más ▾», al final,
 // con el título de su grupo. Se mide al pintar y cada vez que cambia el ancho.
+//
+// K13r (maqueta 17d, aprobada por Julio el 05/12): la cinta de ERP10 con los colores de Sumied. Las pestañas, con su
+// forma de ERP10 (el lado derecho en diagonal) y la elegida en claro; a su derecha, los iconos de lo de Sumied que tiene
+// su sitio ahí. Debajo, los botones en grupos, como ERP10: los grandes con el icono y el nombre debajo, los pequeños de
+// dos en dos en una columna, y el nombre del grupo abajo, en mayúsculas. Lo que ERP10 tiene y Sumied aún no, apagado.
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { ContadoresPestanas } from '@/modules/conta/esqueleto/contadoresPestanas'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
@@ -42,10 +47,11 @@ function BotonCinta({ x, actual, contadores, pulsar, enMenu = false }: {
 }) {
   const Dibujo = ICONOS_NUCLEO[x.icono]
   const c = x.contador ? contadores[x.contador] : undefined
+  const tam = enMenu ? undefined : x.chico ? 'chico' : 'grande'
   return (
-    <button type="button" className={enMenu ? 'k-boton k-boton-menu' : 'k-boton'} aria-current={x.id === actual ? 'page' : undefined}
-      data-boton={x.id} title={x.llega ? `${x.etiqueta} · ${x.llega}` : undefined} onClick={() => pulsar(x)}>
-      <Dibujo size={16} strokeWidth={1.75} aria-hidden="true" />
+    <button type="button" className={enMenu ? 'k-boton k-boton-menu' : 'k-boton'} aria-current={x.id === actual ? 'page' : undefined} data-tam={tam}
+      data-boton={x.id} disabled={x.apagado} title={x.apagado ? `${x.etiqueta}: aún no está en Sumied` : x.llega ? `${x.etiqueta} · ${x.llega}` : undefined} onClick={() => pulsar(x)}>
+      <Dibujo size={tam === 'grande' ? 26 : 15} strokeWidth={tam === 'grande' ? 1.6 : 1.9} aria-hidden="true" />
       <span>{x.etiqueta}</span>
       <Contador c={c} />
       {x.llega && <span className="k-contador" data-tono="llega">{x.llega}</span>}
@@ -53,7 +59,7 @@ function BotonCinta({ x, actual, contadores, pulsar, enMenu = false }: {
   )
 }
 
-export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar }: {
+export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar, derecha }: {
   pestanas: PestanaCinta[]
   elegida: string
   elegir: (id: string) => void
@@ -61,6 +67,8 @@ export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar }:
   actual: string | null
   contadores: ContadoresPestanas
   pulsar: (b: Boton) => void
+  /** K13r · Lo que va a la derecha de las pestañas (los iconos de ERP10 que tienen función en Sumied). */
+  derecha?: ReactNode
 }) {
   const pestana = pestanas.find((p) => p.id === elegida) ?? pestanas[0]
   const fila = useRef<HTMLDivElement | null>(null)
@@ -75,9 +83,9 @@ export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar }:
   useLayoutEffect(() => {
     const el = fila.current
     if (!el || caben !== null) return
-    const botones = [...el.querySelectorAll<HTMLElement>('.k-cinta-grupo > .k-boton')]
+    const botones = [...el.querySelectorAll<HTMLElement>('.k-cinta-grupo .k-boton')]
     const ancho = el.clientWidth
-    const derecha = (b: HTMLElement) => b.offsetLeft + b.offsetWidth
+    const derecha = (b: HTMLElement) => b.getBoundingClientRect().right - el.getBoundingClientRect().left
     if (botones.every((b) => derecha(b) <= ancho)) return
     setCaben(Math.max(0, botones.findIndex((b) => derecha(b) > ancho - SITIO_DEL_MAS)))
   }, [caben, clave])
@@ -117,12 +125,20 @@ export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar }:
               aria-controls="k-cinta-botones" className="k-cinta-pestana" onClick={() => elegir(p.id)}>{p.etiqueta}</button>
           ))}
         </div>
+        {derecha && <div className="k-cinta-derecha">{derecha}</div>}
       </div>
       {pestana && (
         <div id="k-cinta-botones" role="tabpanel" aria-labelledby={`k-cinta-${pestana.id}`} className="k-cinta-botones" ref={fila}>
           {enFila.map((g) => (
             <div key={g.titulo} role="group" aria-label={g.titulo} className="k-cinta-grupo">
-              {g.botones.map((x) => <BotonCinta key={x.id} x={x} actual={actual} contadores={contadores} pulsar={pulsar} />)}
+              <div className="k-cinta-grupo-botones">
+                {columnas(g.botones).map((col, k) => (
+                  <div key={k} className="k-cinta-columna" data-tam={col[0].chico ? 'chico' : 'grande'}>
+                    {col.map((x) => <BotonCinta key={x.id} x={x} actual={actual} contadores={contadores} pulsar={pulsar} />)}
+                  </div>
+                ))}
+              </div>
+              <span className="k-cinta-grupo-nombre" aria-hidden="true">{g.titulo}</span>
             </div>
           ))}
           {enMas.length > 0 && (
@@ -149,4 +165,15 @@ export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar }:
       )}
     </div>
   )
+}
+
+/** K13r · Los botones de un grupo en columnas, como ERP10: cada grande, la suya; los pequeños, de dos en dos. */
+function columnas(botones: readonly Boton[]): Boton[][] {
+  const out: Boton[][] = []
+  for (const x of botones) {
+    const ultima = out[out.length - 1]
+    if (x.chico && ultima && ultima[0].chico && ultima.length < 2) ultima.push(x)
+    else out.push([x])
+  }
+  return out
 }

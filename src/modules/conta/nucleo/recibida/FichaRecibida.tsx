@@ -43,6 +43,9 @@ import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { calcularVencimiento } from '@/modules/conta/lib/cifras'
 import { LOCAL_COMUN } from '@/modules/conta/lib/recibidaAMano'
+import { guardarProrrataRecibida, leerProrrataEmpresa, textoPorcentaje } from '@/modules/conta/services/prorrataService'
+import { pctDeducibleDeLaFactura } from '@/modules/conta/lib/ivaDeducible'
+import { NOMBRE_SERIE, type Serie } from '@/modules/conta/lib/libro'
 import { useAvisoSalir, useCambiosSinGuardar, useNombreDePestana, usePestana, useSeVe } from '@/modules/conta/diseno/plantillas'
 import { conCambio, recordarLista } from '@/modules/conta/diseno/plantillas'
 import { LISTA_RECIBIDAS, filtrosDe, ventanaDe } from '@/modules/conta/documentos/recibidas'
@@ -67,11 +70,11 @@ import { CasillaLupa } from '../piezas/Lupa'
 import { CasillaImporte } from '../piezas/Importe'
 import { MOTIVO_IMPORTE_DUDOSO, importeDudoso, leerImporte } from '../piezas/logica'
 import { aVisual, cambioDeLinea, conIvaDeducible, filasDePago, otroPago, pagoPorHacer, rotuloDeLaSuma, sumaDeContrapartidas } from './fichaErp10'
-import { filasDeIva } from './k13'
+import { filasDeIva, loQueFalta, partirEnDosLineas } from './k13'
 import { apuntarUnPago, borrarPago, cambiarPago, leerPagos, sePuedeCambiarPago } from './pagosServicio'
 import { plataformasDeLaCuenta } from '@/modules/conta/services/asientoGeneralService'
 import './fichaErp10.css'
-import './ficha17b.css'
+import './ficha17d.css'
 import { accionDocumento, etiquetaValidado, franjaContabilizada, franjaDescartada, claveSePuedeModificar, franjaModificando, lineasQueCambian, porqueNoModificar, laAnterior, lineasDelHistorial, opcionesDeMas, textoCasillaProveedor, queFichaSeAbre, textoCambioAlGuardar, type ModoRecibida, type OpcionMas } from './contabilizada'
 import { cambiarDocumentoContabilizada, leerHistorial, salioAErp10 } from './documentoServicio'
 import { PanelDocumento } from '../ficha/PanelDocumento'
@@ -196,6 +199,14 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const catalogos = useLeer(accountId ? () => catalogosDeLaRecibida() : null, `${accountId}:catalogos-recibida`).datos ?? null
   const plataformas = useLeer(accountId && ejePlataforma ? () => plataformasDeLaCuenta(accountId) : null, `${accountId}:plataformas:${ejePlataforma ? 'si' : 'no'}`).datos ?? null
   const [otrosAbierto, setOtrosAbierto] = useState<string | null>(null)
+  // 17d · El mayor del proveedor, en el lado del documento (lo abre la lupa grande del saldo, como ERP10).
+  const [verMayorDe, setVerMayorDe] = useState<string | null>(null)
+  // 17d · Lo que se escribe en el importe de la única línea (Intro con menos que la base la parte en dos).
+  const [textoUnaLinea, setTextoUnaLinea] = useState<{ k: string; v: string } | null>(null)
+  const verMayor = !!invoiceId && verMayorDe === invoiceId
+  // K13r · La prorrata de la empresa (Tus impuestos) y la casilla de la factura (0950).
+  const prorrataEmpresa = useLeer(accountId && empresa ? () => leerProrrataEmpresa(accountId, empresa) : null, `${accountId}:${empresa}:prorrata`).datos
+  const [guardandoProrrata, setGuardandoProrrata] = useState(false)
   const [guardandoOtros, setGuardandoOtros] = useState(false)
   // K13 · El código corto de cada local, marca y plataforma.
   const codigos = useLeer(accountId ? () => leerCodigosCortos(accountId) : null, `${accountId}:codigos-cortos`).datos ?? null
@@ -670,6 +681,14 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     catch (e) { setAviso({ tono: 'mal', texto: `No se ha guardado: ${msg(e)}.` }) }
     finally { setGuardandoOtros(false) }
   }
+  /** K13r · Marca o desmarca «Prorrata I.V.A.» (conta_recibida_prorrata, 0950): lo dice con contenido (regla 8). */
+  async function ponerProrrata(si: boolean) {
+    if (!fac || guardandoProrrata) return
+    setGuardandoProrrata(true)
+    try { const r = await guardarProrrataRecibida(fac.id, si, userName ?? null); setAviso({ tono: 'ok', texto: r.texto }); setVuelta((v) => v + 1) }
+    catch (e) { setAviso({ tono: 'mal', texto: `No se ha guardado la prorrata: ${msg(e)}.` }) }
+    finally { setGuardandoProrrata(false) }
+  }
   const datoDe = (i: number) => otrosL?.lineas.find((l) => l.posicion === i) ?? null
   /** La marca de la línea: la suya (K11a); en la primera, si no tiene, la de la factura (K10b, la que lleva su asiento). */
   const marcaDe = (i: number) => datoDe(i)?.marcaId ?? (i === 0 ? cab?.marcaId ?? null : null)
@@ -838,7 +857,12 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const conceptoTexto = propuesta?.concepto ?? (prov ? `${b.numero || 'Factura'}-${prov.nombre}` : '')
 
   // ── K11b · La ficha como ERP10 (maqueta nucleo_17a): lo que se calcula para pintarla ──
-  const pct = otrosL?.ivaDeducible ?? 100
+  // K13r · El % deducible: el propio de la factura; si no y con «Prorrata I.V.A.», el de la empresa; si no, el 100 %.
+  const pct = otrosL ? pctDeducibleDeLaFactura({ propio: otrosL.ivaDeduciblePropio, prorrata: otrosL.prorrata, prorrataEmpresa: prorrataEmpresa ?? null }) ?? 100 : 100
+  const textoProrrata = otrosL?.prorrata === null ? 'La prorrata llega con la tanda de la K13r'
+    : prorrataEmpresa === null || prorrataEmpresa === undefined ? 'Tu empresa no tiene prorrata (Ajustes › Tus impuestos): marcarla no cambia nada'
+      : otrosL?.ivaDeduciblePropio !== null && otrosL?.ivaDeduciblePropio !== undefined ? `Manda su propio % deducible (${textoPorcentaje(otrosL.ivaDeduciblePropio)} %), no la prorrata del ${textoPorcentaje(prorrataEmpresa)} %`
+        : `Marcada, deduce el ${textoPorcentaje(prorrataEmpresa)} % de su IVA (la prorrata de tu empresa)`
   // Las contrapartidas suman la base (con su recargo); lo que no se deduce del IVA (al 50 %, la mitad de la cuota) va al
   // gasto en el asiento, repartido por línea (conIvaDeducible), y en una sola línea se ve en su importe.
   const baseGasto = totales.base + (totales.recargo ?? 0)
@@ -894,6 +918,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
         <div className="kf-izquierda kr-izquierda">
           <Ventana id="kr" titulo={aMano ? 'Introducción de facturas recibidas · nueva' : 'Introducción de facturas recibidas'} pestanas={['Datos factura']}
             alCerrar={() => (pestana?.cerrar ? pestana.cerrar() : salida.pedirSalir(() => navegar(rutaDocumentos('por-revisar'))))}>
+            <div className="kr-dos">
+            <div className="kr-ficha-col">
             <Barra
               guardar={{ hacer: () => void guardarYSiguiente(), puede: puede && !cargando, titulo: enModificar ? 'Guardar lo modificado (Intro)' : 'Guardar, validar y la siguiente (Intro)', datos: { 'data-guardar-y-siguiente': '' } }}
               cancelar={{ hacer: () => (enModificar ? cancelarModificacion() : ed.descartar()), puede: ed.hay || enModificar, titulo: 'Cancelar lo escrito (Esc)' }}
@@ -902,7 +928,10 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               siguiente={{ hacer: () => { if (siguiente) salida.pedirSalir(() => ir(siguiente)) }, puede: !aMano && !!siguiente, titulo: 'La siguiente' }}
               documento={{ hacer: () => alPulsarMas({ id: 'abrir', texto: '' } as OpcionMas), puede: !!documento, hay: !!documento, titulo: documento ? 'Abrir el documento' : 'Sin documento' }}
               extra={<>
-                {provId && <Link className="kp-barra-texto" to={`/conta/proveedores/${provId}`} data-prueba="ficha-proveedor">Ficha proveedor</Link>}
+                {/* 17d · «Ficha proveedor» con su icono, como ERP10 (apagado sin proveedor). */}
+                {provId
+                  ? <Link className="kp-barra-texto kr-barra-prov" to={`/conta/proveedores/${provId}`} data-prueba="ficha-proveedor">Ficha proveedor {PERSONAS}</Link>
+                  : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el proveedor">Ficha proveedor {PERSONAS}</span>}
                 {!cargando && modo === 'contabilizada' && !enModificar && (
                   <button type="button" className="kp-barra-texto" data-prueba="modificar" disabled={!sePuede.datos?.puede}
                     title={porqueNoModificar(sePuede.datos ?? (sePuede.error ? { puede: false, porque: sePuede.error } : null)) ?? 'Modificar las cuentas del asiento, con el mismo número'}
@@ -912,7 +941,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 <Mas aMano={aMano} opciones={opciones} alPulsar={alPulsarMas} abrirCompleta={() => setCompleta(true)} />
               </>}
               aviso={<>
-                {!cargando && <EstadoFicha {...franja} />}
+                {/* 17d · Sin la pastilla «Rellenada por Sumied» (ERP10 no la tiene): su texto, solo para el lector de pantalla. */}
+                {!cargando && <span className="kr-oculto"><EstadoFicha {...franja} /></span>}
                 {aviso && <span className="kp-aviso" data-tono={aviso.tono === 'ok' ? 'bien' : 'ambar'} role="status" data-prueba="aviso-ficha" title={aviso.texto}>{aviso.texto}</span>}
                 {cola && <span className="kf-cola">{cola}</span>}
               </>}
@@ -933,10 +963,10 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
             )}
             <div className="kr-pantalla">
               {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : (
-              <div className="kr-lienzo" data-analitica={conAnalitica ? 'si' : 'no'} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2) } as CSSProperties}>
+              <div className="kr-lienzo" data-analitica={conAnalitica ? 'si' : 'no'} data-ejes={[ejeLocal && 'local', ejeMarca && 'marca', ejePlataforma && 'plataforma'].filter(Boolean).join(' ')} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2) } as CSSProperties}>
               <fieldset className="kf-solo-lectura kr-campos" disabled={soloLectura} data-solo-lectura={soloLectura ? 'si' : undefined}>
                 {/* ── Datos factura (17b: tres filas) ── */}
-                <h2 className="kr-hd" style={{ top: 0 }} data-pieza="bloque"><span>Datos factura</span></h2>
+                <h2 className="kr-hd" data-k="datos" data-pieza="bloque"><span>Datos factura</span></h2>
                 <Caja sitio="f1-1" rotulo="Tipo de introducción" para="kr-tipo" rotuloGris gris><input id="kr-tipo" readOnly tabIndex={-1} value="Factura recibida" /></Caja>
                 {/* El periodo: el ejercicio con su lupa (elige el trimestre en que se deduce; los presentados no salen) y su descripción. */}
                 <Caja sitio="f1-2" rotulo="Periodo contable" para="kr-ejercicio" ambar={!!comprobacion('periodo')} {...marcaComprobacion('periodo')}>
@@ -945,7 +975,14 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                     titulo={trim?.elegido ? 'Elegido en esta factura (F4 abre los trimestres)' : 'El de su fecha (F4 abre los trimestres)'}
                     poner={(r) => { if (r) void ponerCabecera({ deduce_en: r.id }) }} />
                 </Caja>
-                <Caja sitio="f1-3" gris><input id="kf-deduce" aria-label="Se deduce en" readOnly tabIndex={-1} value={trim?.trimestre?.texto ?? trimestreDe(b.fecha)} /></Caja>
+                {/* 17d · «Ejercicio 2026», como ERP10; el trimestre en que se deduce, en su `title` (y lo elige la lupa del periodo). */}
+                <Caja sitio="f1-3" gris><input id="kf-deduce" aria-label="Se deduce en" readOnly tabIndex={-1} value={`Ejercicio ${ejercicio}`} title={`Se deduce en el ${trim?.trimestre?.texto ?? trimestreDe(b.fecha)}`} /></Caja>
+                {/* 17d · La serie, como ERP10: la de las recibidas, la 2 («FACTURAS RECIBIDAS»); la del asiento si ya lo tiene. */}
+                <Caja sitio="f1-s1" rotulo="Serie" para="kr-serie" gris>
+                  <input id="kr-serie" readOnly tabIndex={-1} value={String(SERIE_RECIBIDAS)} />
+                  <LupaSola etiqueta="Las series" puede={false} hacer={() => undefined} />
+                </Caja>
+                <Caja sitio="f1-s2" gris><input aria-label="Nombre de la serie" readOnly tabIndex={-1} value="FACTURAS RECIBIDAS" /></Caja>
                 {/* El documento: el número del asiento (lo pone el programa al validarla); su lupa, las otras facturas del proveedor. */}
                 <Caja sitio="f1-4" rotulo="Documento" para="kf-serie" gris>
                   <input id="kf-serie" readOnly tabIndex={-1} value={fac?.asiento?.numero ? String(fac.asiento.numero) : ''} title={fac?.asiento?.numero ? `Serie 2 · asiento ${fac.asiento.numero}` : 'Lo pone el programa al validarla'} />
@@ -973,10 +1010,11 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   <button type="button" className="kr-nuevo-proveedor" data-prueba="nuevo-proveedor" aria-label="Nuevo proveedor" title="Nuevo proveedor" onClick={() => setNuevo({ nif: '', nombre: textoProv?.trim() ?? '', fallo: null, ocupado: false })}>+ Nuevo</button>
                 )}
                 {/* El saldo a la fecha; su lupa, el mayor del proveedor. */}
-                <Caja sitio="f2-2" rotulo="Saldo a la fecha" para="kr-saldo" gris num>
+                <Caja sitio="f2-2" rotulo="Saldo a la fecha" para="kr-saldo" gris num lupa="grande">
                   <input id="kr-saldo" readOnly tabIndex={-1} data-prueba="saldo-proveedor" value={mayor ? cifra(mayor.saldo) : ''}
                     title={conEstaFactura !== null ? `Con esta factura: ${cifra(conEstaFactura)}` : undefined} />
-                  <LupaSola etiqueta="El mayor del proveedor" puede={!!subcuenta} hacer={() => subcuenta && navegar(rutaMayor(subcuenta))} />
+                  {/* 17d · El mayor del proveedor, en el lado del documento (como ERP10, desde la lupa del saldo). */}
+                  <LupaSola etiqueta="El mayor del proveedor" puede={!!subcuenta} hacer={() => setVerMayorDe(verMayor ? null : invoiceId)} />
                 </Caja>
                 {nuevo ? (<>
                   <Caja sitio="f2-3" rotulo="N.I.F." para="kf-nif"><input id="kf-nif" data-casilla autoCapitalize="characters" autoFocus value={nuevo.nif}
@@ -1009,7 +1047,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 </Caja>
                 {/* El tipo de operación: la lupa delante y el ⊕ («Otros datos») detrás, como la 17b. */}
                 <Caja sitio="f3-3" rotulo="Tipo de operación" para="kf-operacion" lupa="antes" gris ambar={origenOp === 'Cambiado en esta factura'}
-                  mas={!aMano && otrosL ? <BotonMas17 etiqueta="Otros datos" abierto={otrosAbiertos} hacer={() => setOtrosAbierto((x) => (x === invoiceId ? null : invoiceId))} /> : undefined}>
+                  mas={!aMano && otrosL ? <BotonMas17 etiqueta="Otros datos" lleno abierto={otrosAbiertos} hacer={() => setOtrosAbierto((x) => (x === invoiceId ? null : invoiceId))} /> : undefined}>
                   {cabEscribible ? (
                     <CasillaLupa id="kf-operacion" etiqueta="Tipo de operación" registros={OPERACIONES.map((o) => ({ id: o.valor, codigo: o.corto, descripcion: o.texto }))}
                       valor={opFactura ?? opFicha ?? null} vista={(r) => r.descripcion} gris={guardandoCab} titulo={`${textoDeOperacion(opFactura ?? opFicha)}${origenOp ? ` · ${origenOp}` : ''}` || undefined}
@@ -1018,10 +1056,19 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   {origenOp && <span className="kf-origen kr-oculto" data-prueba="origen-operacion" title={origenOp}>{origenOp === 'De su ficha' ? 'De su ficha' : 'Cambiado'}</span>}
                 </Caja>
 
+                {/* 17d · «Prorrata I.V.A.», como ERP10 (Julio, 05/12): marcada, la factura deduce el % de prorrata de su empresa (Tus
+                    impuestos); su propio % deducible («Otros datos») manda; sin prorrata en la empresa, no cambia nada. */}
+                <Caja sitio="f3-p" rotulo="Prorrata I.V.A." rotuloDos para="kr-prorrata" title={textoProrrata}>
+                  <input id="kr-prorrata" type="checkbox" data-prueba="prorrata" checked={otrosL?.prorrata === true}
+                    disabled={!cabEscribible || !otrosL || otrosL.prorrata === null || guardandoProrrata}
+                    onChange={(e) => void ponerProrrata(e.currentTarget.checked)} />
+                </Caja>
+                <div className="kr-sep" aria-hidden="true" />
+
                 {/* ── I.V.A. · Retención · Total factura: tres títulos; el IVA, dos grupos por fila, y crece sin ⊕ ── */}
-                <h2 className="kr-hd3" style={{ left: '0.59%', width: '46.96%' }} data-pieza="bloque"><span>I.V.A.</span></h2>
-                <h2 className="kr-hd3" style={{ left: '48.48%', width: '38.88%' }}><span>Retención</span></h2>
-                <h2 className="kr-hd3" style={{ left: '88.06%', width: '9.37%' }} data-subrayado="si"><span>Total factura</span></h2>
+                <h2 className="kr-hd3" data-k="iva" data-pieza="bloque"><span>I.V.A.</span></h2>
+                <h2 className="kr-hd3" data-k="ret"><span>Retención</span></h2>
+                <h2 className="kr-hd3" data-k="total"><span>Total factura</span></h2>
                 {Array.from({ length: filasIva * 2 }, (_, idx) => {
                   const l = b.iva[idx] ?? null
                   const fila = Math.floor(idx / 2)
@@ -1082,9 +1129,10 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               </fieldset>
 
               {/* ── Contrapartida/s: fila 1, la subcuenta y su nombre, el concepto y el importe; fila 2, la analítica encendida ── */}
-              <h2 className="kr-hd" style={{ top: 'calc(var(--kr-hd-contra) + var(--kr-extra))' }} data-pieza="bloque">
+              <h2 className="kr-hd" data-k="contra" data-pieza="bloque">
                 <span>Contrapartida/s</span>
-                <span className="kr-hd-der" data-ambar={rotuloSuma.motivo ? 'si' : undefined} title={rotuloSuma.motivo ?? undefined}>
+                {/* 17d · ERP10 no dice aquí cuántas líneas ni la suma: solo para el lector de pantalla. */}
+                <span className="kr-oculto">
                   {!unaLinea ? <span data-prueba="suma-contrapartidas">{rotuloSuma.texto}</span> : null}
                   <span data-prueba="n-lineas">{b.gastos.length} {b.gastos.length === 1 ? 'línea' : 'líneas'}</span>
                 </span>
@@ -1126,10 +1174,36 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur() } }}
                           onBlur={(e) => { const v = e.currentTarget.value.trim() || null; if (v !== (d?.concepto ?? null)) ponerDatoLinea(i, { concepto: v }) }} />
                       </Caja>
-                      <Caja sitio="c1-4" campo={c('c1-4')} rotulo={primera ? 'Importe' : undefined} para={`kr-importe-${i}`} num mas={conAnalitica ? undefined : otraLinea}>
+                      {/* 17d · Sin ⊕: otra línea, con Intro en el importe (Julio, 05/12, como ERP10): si las líneas suman menos que la
+                          base, sale otra con lo que falta. */}
+                      <Caja sitio="c1-4" campo={c('c1-4')} rotulo={primera ? 'Importe' : undefined} para={`kr-importe-${i}`} num>
                         {unaLinea
-                          ? <input id={`kr-importe-${i}`} aria-label={`Importe del gasto ${i + 1}`} readOnly tabIndex={-1} value={importeEs(baseGasto + noDeducible)} title={pct < 100 ? `La base y el ${100 - pct} % del IVA que no se deduce` : undefined} />
-                          : <CasillaImporte id={`kr-importe-${i}`} etiqueta={`Importe del gasto ${i + 1}`} valor={g.importe} poner={(t) => ponerGasto(i, { importe: t })} />}
+                          ? (soloLectura || pct < 100
+                            ? <input id={`kr-importe-${i}`} aria-label={`Importe del gasto ${i + 1}`} readOnly tabIndex={-1} value={importeEs(baseGasto + noDeducible)} title={pct < 100 ? `La base y el ${100 - pct} % del IVA que no se deduce` : undefined} />
+                            : <span style={{ display: 'contents' }} onBlur={() => setTextoUnaLinea(null)}>
+                                <CasillaImporte id={`kr-importe-${i}`} etiqueta={`Importe del gasto ${i + 1}`}
+                                  valor={textoUnaLinea?.k === invoiceId ? textoUnaLinea.v : importeEs(baseGasto)}
+                                  poner={(t) => setTextoUnaLinea({ k: invoiceId ?? '', v: t })}
+                                  teclas={(e) => {
+                                    if (e.key !== 'Enter') return
+                                    const n = leerImporte(textoUnaLinea?.k === invoiceId ? textoUnaLinea.v : '')
+                                    const partir = partirEnDosLineas(baseGasto, n)
+                                    if (!partir) return
+                                    e.preventDefault(); e.stopPropagation()
+                                    ed.poner('gastos', [{ ...g, importe: importeEs(partir[0]) }, { cuenta: g.cuenta, local: g.local ?? '', importe: importeEs(partir[1]) }])
+                                    setTextoUnaLinea(null)
+                                    window.setTimeout(() => document.getElementById('kf-cuenta-1')?.focus(), 0)
+                                  }} />
+                              </span>)
+                          : <CasillaImporte id={`kr-importe-${i}`} etiqueta={`Importe del gasto ${i + 1}`} valor={g.importe} poner={(t) => ponerGasto(i, { importe: t })}
+                              teclas={ultima && !soloLectura ? (e) => {
+                                if (e.key !== 'Enter') return
+                                const falta = loQueFalta(baseGasto, b.gastos.map((x, j) => (j === i ? leerImporte(x.importe) : num(x.importe))))
+                                if (falta === null) return
+                                e.preventDefault(); e.stopPropagation()
+                                ed.poner('gastos', [...b.gastos, { cuenta: g.cuenta, local: g.local ?? '', importe: importeEs(falta) }])
+                                window.setTimeout(() => document.getElementById(`kf-cuenta-${i + 1}`)?.focus(), 0)
+                              } : undefined} />}
                         {!unaLinea && !soloLectura && <button type="button" className="kr-quitar" aria-label={`Quitar la cuenta ${i + 1}`} tabIndex={-1} onClick={() => ed.poner('gastos', b.gastos.filter((_, j) => j !== i))}>×</button>}
                       </Caja>
                       {conAnalitica && <>
@@ -1173,7 +1247,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               )}
 
               {/* ── Pago factura: una fila por pago (K10c); el ⊕, apagado hasta validar ── */}
-              <h2 className="kr-hd" style={{ top: 'calc(var(--kr-hd-pago) + var(--kr-extra2))' }} data-pieza="bloque">
+              <h2 className="kr-hd" data-k="pago" data-pieza="bloque">
                 <span>Pago factura</span>
                 {modo === 'contabilizada' && (
                   <span className="kr-hd-der" data-ambar={pagos.ambar ? 'si' : undefined} title={pagos.motivo ?? undefined}>
@@ -1198,7 +1272,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                     return (
                       <div className="kr-pago-fila" role="row" key="propuesta" data-propuesta="si">
                         <Caja sitio="p1-1" campo={c('p1-1')} rotulo={r('Periodo')} para="kr-pago-periodo" gris><input id="kr-pago-periodo" aria-label="Periodo del pago" readOnly tabIndex={-1} value={f.ejercicio} /></Caja>
-                        <Caja sitio="p1-2" campo={c('p1-2')} gris><input aria-label="Descripción del periodo del pago" readOnly tabIndex={-1} value={trimestreDe(pagoFecha || b.fecha)} /></Caja>
+                        {/* 17d · La serie del pago, como ERP10 (la de su asiento; la General, la 4, la del que se apunta). */}
+                        <Caja sitio="p1-s1" campo={c('p1-s1')} rotulo={r('Serie')} gris><input aria-label="Serie del pago" readOnly tabIndex={-1} value={String(f.serie ?? '')} /><LupaSola etiqueta="Las series" puede={false} hacer={() => undefined} /></Caja>
+                        <Caja sitio="p1-s2" campo={c('p1-s2')} gris><input aria-label="Nombre de la serie del pago" readOnly tabIndex={-1} value={nombreDeSerie(f.serie)} /></Caja>
                         <Caja sitio="p1-3" campo={c('p1-3')} rotulo={r('Docum.')} para="kr-pago-doc" gris><input id="kr-pago-doc" aria-label="Documento del pago" readOnly tabIndex={-1} value="" title="Lo pone el programa al apuntarlo" /></Caja>
                         <Caja sitio="p1-4" campo={c('p1-4')} rotulo={r('Subcuenta pago')} para="kf-pago" ambar={!!dudaPago} datos={{ 'data-prueba': 'pago-cuenta' }}
                           title={dudaPago ? textoDudaPago(dudaPago, (x) => cuentasPago?.nombres.get(x) ?? '').texto : [nombrePago, origenPago].filter(Boolean).join(' · ') || undefined}>
@@ -1223,7 +1299,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                     return (
                       <div className="kr-pago-fila" role="row" key={f.id} data-editando="si">
                         <Caja sitio="p1-1" campo={c('p1-1')} rotulo={r('Periodo')} gris><input aria-label="Periodo del pago" readOnly tabIndex={-1} value={enEdicion.fecha.slice(0, 4)} /></Caja>
-                        <Caja sitio="p1-2" campo={c('p1-2')} gris><input aria-label="Descripción del periodo del pago" readOnly tabIndex={-1} value={trimestreDe(enEdicion.fecha)} /></Caja>
+                        {/* 17d · La serie del pago, como ERP10 (la de su asiento; la General, la 4, la del que se apunta). */}
+                        <Caja sitio="p1-s1" campo={c('p1-s1')} rotulo={r('Serie')} gris><input aria-label="Serie del pago" readOnly tabIndex={-1} value="4" /><LupaSola etiqueta="Las series" puede={false} hacer={() => undefined} /></Caja>
+                        <Caja sitio="p1-s2" campo={c('p1-s2')} gris><input aria-label="Nombre de la serie del pago" readOnly tabIndex={-1} value={nombreDeSerie(4)} /></Caja>
                         <Caja sitio="p1-3" campo={c('p1-3')} rotulo={r('Docum.')} gris><input aria-label="Documento del pago" readOnly tabIndex={-1} value={f.documento} /></Caja>
                         <Caja sitio="p1-4" campo={c('p1-4')} rotulo={r('Subcuenta pago')} para={`kr-pago-cuenta-${i}`}>
                           <CasillaLupa id={`kr-pago-cuenta-${i}`} etiqueta="Subcuenta pago" registros={registrosPago} valor={enEdicion.cuenta || null} poner={(x) => setPagoEdit({ ...enEdicion, cuenta: x?.codigo ?? '' })} />
@@ -1245,7 +1323,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   return (
                     <div className="kr-pago-fila" role="row" key={f.id} data-pago={f.id}>
                       <Caja sitio="p1-1" campo={c('p1-1')} rotulo={r('Periodo')} gris><input aria-label="Periodo del pago" readOnly tabIndex={-1} value={f.ejercicio} /></Caja>
-                      <Caja sitio="p1-2" campo={c('p1-2')} gris><input aria-label="Descripción del periodo del pago" readOnly tabIndex={-1} value={trimestreDe(f.fecha)} /></Caja>
+                      {/* 17d · La serie del pago, como ERP10 (la de su asiento; la General, la 4, la del que se apunta). */}
+                      <Caja sitio="p1-s1" campo={c('p1-s1')} rotulo={r('Serie')} gris><input aria-label="Serie del pago" readOnly tabIndex={-1} value={String(f.serie ?? '')} /><LupaSola etiqueta="Las series" puede={false} hacer={() => undefined} /></Caja>
+                      <Caja sitio="p1-s2" campo={c('p1-s2')} gris><input aria-label="Nombre de la serie del pago" readOnly tabIndex={-1} value={nombreDeSerie(f.serie)} /></Caja>
                       <Caja sitio="p1-3" campo={c('p1-3')} rotulo={r('Docum.')} gris><input aria-label="Documento del pago" readOnly tabIndex={-1} value={f.documento} /></Caja>
                       <Caja sitio="p1-4" campo={c('p1-4')} rotulo={r('Subcuenta pago')} gris><input aria-label="Subcuenta pago" readOnly tabIndex={-1} value={f.cuenta} title={pagosHechos.find((p) => p.id === f.id)?.nombreCuenta ?? undefined} /></Caja>
                       <Caja sitio="p1-5" campo={c('p1-5')} rotulo={r('Fecha')} gris><input aria-label="Fecha del pago" readOnly tabIndex={-1} value={fechaCorta(f.fecha)} /></Caja>
@@ -1267,7 +1347,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 {enEdicion && enEdicion.id === null && (
                   <div className="kr-pago-fila" role="row" data-editando="si" data-nuevo="si">
                     <Caja sitio="p1-1" gris><input aria-label="Periodo del pago" readOnly tabIndex={-1} value={enEdicion.fecha.slice(0, 4)} /></Caja>
-                    <Caja sitio="p1-2" gris><input aria-label="Descripción del periodo del pago" readOnly tabIndex={-1} value={trimestreDe(enEdicion.fecha)} /></Caja>
+                    {/* 17d · La serie del pago, como ERP10 (la de su asiento; la General, la 4, la del que se apunta). */}
+                    <Caja sitio="p1-s1" gris><input aria-label="Serie del pago" readOnly tabIndex={-1} value="4" /><LupaSola etiqueta="Las series" puede={false} hacer={() => undefined} /></Caja>
+                    <Caja sitio="p1-s2" gris><input aria-label="Nombre de la serie del pago" readOnly tabIndex={-1} value={nombreDeSerie(4)} /></Caja>
                     <Caja sitio="p1-3" gris><input aria-label="Documento del pago" readOnly tabIndex={-1} value="" /></Caja>
                     <Caja sitio="p1-4" para="kr-pago-cuenta-nuevo"><CasillaLupa id="kr-pago-cuenta-nuevo" etiqueta="Subcuenta pago" registros={registrosPago} valor={enEdicion.cuenta || null} poner={(x) => setPagoEdit({ ...enEdicion, cuenta: x?.codigo ?? '' })} /></Caja>
                     <Caja sitio="p1-5"><CasillaFecha id="kr-pago-fecha-nuevo" ayuda="" etiqueta="Fecha del pago" iso={enEdicion.fecha} hoy={hoy} poner={(x) => setPagoEdit({ ...enEdicion, fecha: x })} /></Caja>
@@ -1285,7 +1367,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               </div>
 
               {/* ── Observaciones, de todo el ancho: con la factura, no van al asiento ── */}
-              <h2 className="kr-hd" style={{ top: 'calc(var(--kr-hd-obs) + var(--kr-extra2))' }} data-pieza="bloque"><span>Observaciones</span></h2>
+              <h2 className="kr-hd" data-k="obs" data-pieza="bloque"><span>Observaciones</span></h2>
               <Caja sitio="obs-1" campo="obs-1">
                 <input id="kf-observaciones" aria-label="Observaciones" maxLength={2000} readOnly={!cabEscribible} title="Se guardan con la factura; no van al asiento"
                   value={textoObs?.k === invoiceId ? textoObs.v : cab?.observaciones ?? ''}
@@ -1392,11 +1474,12 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   <div className="kf-asiento kr-visual-marco" aria-label="El asiento que sale">
                     <div className="kr-visual-cabeza">
                       <span>Factura{modo === 'contabilizada' && fac?.asiento?.numero ? ` · asiento 2 / ${fac.asiento.numero}` : ''}</span>
-                      <span className="kf-etiqueta" data-tono={modo === 'contabilizada' ? 'bien' : etiqueta.tono} data-prueba="cuadra" title={porqueSinPropuesta ?? undefined}>
+                      {/* 17d · La cabecera de ERP10: «Factura», la fecha y el ✎. Si cuadra, solo para el lector de pantalla. */}
+                      <span className="kf-etiqueta kr-oculto" data-tono={modo === 'contabilizada' ? 'bien' : etiqueta.tono} data-prueba="cuadra" title={porqueSinPropuesta ?? undefined}>
                         {modo === 'contabilizada' ? etiquetaValidado(fac?.asiento?.numero ?? null) : etiqueta.texto}
                       </span>
-                      <span>{fechaCorta(otrosL?.fechaContable ?? b.fecha)}</span>
-                      <span className="kr-visual-ed" aria-hidden="true" title="Ver y retocar el asiento: llega con la ventana del asiento (K13, PR 2)">✎</span>
+                      <span className="kr-visual-fecha">{fechaCorta(otrosL?.fechaContable ?? b.fecha)}</span>
+                      <span className="kr-visual-ed" aria-hidden="true" title="Ver y retocar el asiento: llega con la ventana del asiento (K13, PR 2)"><svg viewBox="0 0 16 16" width="15" height="15"><path d="M3 1h7l3 3v11H3z" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M6 12l5-5 1.5 1.5-5 5H6z" fill="currentColor" /></svg></span>
                     </div>
                     <div className="kr-visual-cuerpo">
                       {porqueSinPropuesta && <p className="kr-visual-nota" data-prueba="sin-propuesta">{porqueSinPropuesta}</p>}
@@ -1425,13 +1508,16 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               </div>
               )}
             </div>
-          </Ventana>
-        </div>
-        <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} raya={{ usuario: userId }}
+            </div>
+            <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 verOtra={verMayor} alVolverDeOtra={() => setVerMayorDe(null)}
           sinDocumento={soloLectura ? undefined : { marcado: b.sinPdf, motivo: b.motivoSinPdf, poner: (m, motivo) => { ed.poner('sinPdf', m); ed.poner('motivoSinPdf', m ? motivo : '') } }}
           alElegir={docAccion?.que === 'poner' ? (file) => { if (modo === 'contabilizada') { setConfirmarDoc({ de: invoiceId, file }); return } setFichero({ file, url: URL.createObjectURL(file) }); ed.poner('documento', file.name) } : undefined}
           alCambiar={docAccion && docAccion.que !== 'poner' ? alCambiarDocumento : undefined} cambiando={cambiandoDoc}
           otra={{ nombre: 'El mayor del proveedor', contenido: <MayorDelProveedor apuntes={mayor?.apuntes ?? null} subcuenta={subcuenta} hay={!!provId} /> }} />
+            </div>
+          </Ventana>
+        </div>
+
       </div>
     </div>
   )
@@ -1476,14 +1562,14 @@ function MayorDelProveedor({ apuntes, subcuenta, hay }: { apuntes: { fecha: stri
  * su `data-campo`, el de la maqueta (lo compara la e2e k13/calco). El rótulo encima, en azul; la caja, blanca; en gris el
  * texto de las que no se escriben; en ámbar, la que conviene mirar. La lupa, detrás (o delante, `lupa="antes"`); el ⊕, `mas`.
  */
-function Caja({ sitio, campo, rotulo, para, centro = false, rotuloGris = false, gris = false, ambar = false, num = false, total = false, lupa, mas, title, datos, estilo, children }: {
-  sitio: string; campo?: string; rotulo?: string; para?: string; centro?: boolean; rotuloGris?: boolean; gris?: boolean; ambar?: boolean; num?: boolean; total?: boolean
-  lupa?: 'antes'; mas?: ReactNode; title?: string; datos?: Readonly<Record<`data-${string}`, string>>; estilo?: CSSProperties; children: ReactNode
+function Caja({ sitio, campo, rotulo, para, centro = false, rotuloGris = false, rotuloDos = false, gris = false, ambar = false, num = false, total = false, lupa, mas, title, datos, estilo, children }: {
+  sitio: string; campo?: string; rotulo?: string; para?: string; centro?: boolean; rotuloGris?: boolean; rotuloDos?: boolean; gris?: boolean; ambar?: boolean; num?: boolean; total?: boolean
+  lupa?: 'antes' | 'grande'; mas?: ReactNode; title?: string; datos?: Readonly<Record<`data-${string}`, string>>; estilo?: CSSProperties; children: ReactNode
 }) {
   return (
     <div className="kr-c" data-sitio={sitio} data-campo={campo ?? (sitio.startsWith('f') || sitio === 'obs-1' ? sitio : undefined)} data-gris={gris ? 'si' : undefined} data-ambar={ambar ? 'si' : undefined}
       data-num={num ? 'si' : undefined} data-total={total ? 'si' : undefined} data-lupa={lupa} title={title} style={estilo} {...datos}>
-      {rotulo !== undefined && <label className="kr-rot" htmlFor={para} data-centro={centro ? 'si' : undefined} data-gris={rotuloGris ? 'si' : undefined}>{rotulo}</label>}
+      {rotulo !== undefined && <label className="kr-rot" htmlFor={para} data-centro={centro ? 'si' : undefined} data-gris={rotuloGris ? 'si' : undefined} data-dos={rotuloDos ? 'si' : undefined}>{rotulo}</label>}
       {children}
       {mas}
     </div>
@@ -1503,13 +1589,23 @@ function Calendario({ para }: { para: string }) {
 }
 
 /** El ⊕ de la 17b detrás de su casilla: otra línea, otro pago u «Otros datos». Apagado, dice por qué. */
-function BotonMas17({ etiqueta, hacer, puede = true, abierto, titulo }: { etiqueta: string; hacer: () => void; puede?: boolean; abierto?: boolean; titulo?: string }) {
+function BotonMas17({ etiqueta, hacer, puede = true, abierto, titulo, lleno = false }: { etiqueta: string; hacer: () => void; puede?: boolean; abierto?: boolean; titulo?: string; lleno?: boolean }) {
+  // 17d · El ⊕ de «Tipo de operación» va relleno, como el de ERP10; los demás, en hueco.
   return (
-    <button type="button" className="kr-mas" aria-label={etiqueta} title={titulo ?? etiqueta} aria-expanded={abierto} disabled={!puede} onClick={hacer} data-pieza="mas">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M12 7v10M7 12h10" stroke="currentColor" strokeWidth="2.2" /></svg>
+    <button type="button" className="kr-mas" aria-label={etiqueta} title={titulo ?? etiqueta} aria-expanded={abierto} disabled={!puede} onClick={hacer} data-pieza="mas" data-lleno={lleno ? 'si' : undefined}>
+      {lleno
+        ? <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="currentColor" /><path d="M12 6.5v11M6.5 12h11" stroke="#fff" strokeWidth="2.4" /></svg>
+        : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M12 7v10M7 12h10" stroke="currentColor" strokeWidth="2.2" /></svg>}
     </button>
   )
 }
+
+/** 17d · El icono de «Ficha proveedor», como el de ERP10 (dos personas). */
+const PERSONAS = <svg viewBox="0 0 26 16" width="26" height="16" aria-hidden="true"><circle cx="8" cy="4.5" r="3.6" fill="currentColor" /><circle cx="18" cy="4.5" r="3.6" fill="currentColor" /><path d="M1 16c0-5 3-7 7-7s7 2 7 7zM11 16c0-5 3-7 7-7s7 2 7 7z" fill="currentColor" /></svg>
+/** 17d · La serie de las recibidas (la 2 de Diez y ERP10: «FACTURAS RECIBIDAS»). */
+const SERIE_RECIBIDAS = 2
+/** 17d · El nombre de una serie, en mayúsculas como ERP10 (las de Sumied: NOMBRE_SERIE). */
+const nombreDeSerie = (serie: number | null | undefined): string => (serie ? (NOMBRE_SERIE[serie as Serie] ?? `SERIE ${serie}`).toUpperCase() : '')
 
 /** K13 · La cuenta de un apunte, entre paréntesis; la que falta, «(falta)» en ámbar (Julio, 24/11: nunca «()»). */
 function Cuenta({ codigo }: { codigo: string }) {

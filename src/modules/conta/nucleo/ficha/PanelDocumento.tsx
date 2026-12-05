@@ -25,6 +25,9 @@
 //   · K07 · «Cambiar el documento» cuando ya hay uno (alCambiar): un enlace
 //     pequeño junto a «Pantalla completa», y soltar un fichero encima del que
 //     hay. Qué hace con él lo decide la ficha (al guardar, o ya, confirmando).
+//   · K13r · La barra de ERP10 (barraErp10, maqueta 17d, la recibida): sus iconos, en su orden y tamaño: escanear (subir
+//     el documento), adjuntar (cambiarlo), añadir otro documento, imprimir, alejar, acercar y el PDF entero. Sin pestañas
+//     ni «100 %»: lo otro (el mayor del proveedor) lo abre la ficha (verOtra) desde la lupa del saldo, como ERP10.
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
@@ -34,7 +37,7 @@ const ZOOM = [50, 75, 100, 125, 150, 200] as const
 
 export interface SinDocumento { marcado: boolean; motivo: string; poner: (marcado: boolean, motivo: string) => void }
 
-export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar, tituloSoltar, sinDocumento, otraPrimero = false, accion, sinDocumentoTexto, raya, alCambiar, cambiando = false }: {
+export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar, tituloSoltar, sinDocumento, otraPrimero = false, accion, sinDocumentoTexto, raya, alCambiar, cambiando = false, barraErp10 = false, verOtra = false, alVolverDeOtra }: {
   /** El documento: su dirección y si es una foto; null = sin documento; undefined = cargando. */
   documento: { url: string; foto: boolean; titulo: string } | null | undefined
   /** La segunda pestaña: su nombre y lo que enseña. */
@@ -59,8 +62,13 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
   alCambiar?: (f: File) => void
   /** K07 · Mientras se sube el nuevo (el enlace lo dice y no se puede pulsar otra vez). */
   cambiando?: boolean
+  /** K13r · La barra de iconos de ERP10 (17d) en vez de las pestañas y la lupa; lo otro lo abre la ficha (verOtra). */
+  barraErp10?: boolean
+  verOtra?: boolean
+  alVolverDeOtra?: () => void
 }) {
-  const [ver, setVer] = useState<'documento' | 'otra'>(otraPrimero ? 'otra' : 'documento')
+  const [verPestana, setVer] = useState<'documento' | 'otra'>(otraPrimero ? 'otra' : 'documento')
+  const ver = barraErp10 ? (verOtra ? 'otra' : 'documento') : verPestana
   const [zoom, setZoom] = useState<(typeof ZOOM)[number]>(100)
   // Otro documento se abre ajustado al ancho de su hueco: la lupa, al 100 %.
   const url = documento?.url ?? ''
@@ -78,6 +86,23 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
   return (
     <aside className="kf-panel" aria-label="El documento" ref={caja}>
       {raya && <Raya usuario={raya.usuario} />}
+      {barraErp10 ? (
+        <div className="kf-panel-erp10" role="toolbar" aria-label="La barra del documento">
+          <button type="button" title="Escanear o subir el documento" aria-label="Escanear (subir el documento)" disabled={!alElegir && !alCambiar}
+            onClick={() => (alElegir ? elegir.current?.click() : cambiar.current?.click())}>{ICONO_DOC.escanear}</button>
+          <button type="button" title={cambiando ? 'Cambiando el documento…' : 'Adjuntar otro documento en su lugar'} aria-label="Cambiar el documento" disabled={!alCambiar || !documento || cambiando}
+            onClick={() => cambiar.current?.click()}>{ICONO_DOC.adjuntar}</button>
+          <button type="button" title="Añadir otro documento a la factura: llega más adelante (K13r-b)" aria-label="Añadir otro documento" disabled>{ICONO_DOC.anadir}</button>
+          <button type="button" title="Imprimir (abre el documento para imprimirlo)" aria-label="Imprimir" disabled={!documento} onClick={() => documento && window.open(documento.url, '_blank', 'noopener')}>{ICONO_DOC.imprimir}</button>
+          <span className="kf-panel-erp10-hueco" />
+          <button type="button" title={`Alejar (${zoom} %)`} aria-label="Reducir" disabled={i <= 0 || ver !== 'documento'} onClick={() => setZoom(ZOOM[i - 1])}>{ICONO_DOC.menos}</button>
+          <button type="button" title={`Acercar (${zoom} %)`} aria-label="Ampliar" disabled={i >= ZOOM.length - 1 || ver !== 'documento'} onClick={() => setZoom(ZOOM[i + 1])}>{ICONO_DOC.mas}</button>
+          <span className="kf-panel-erp10-hueco" />
+          <button type="button" title="El PDF entero, en otra pestaña" aria-label="Pantalla completa" onClick={completa}>{ICONO_DOC.pdf}</button>
+          {alCambiar && <input ref={cambiar} type="file" accept={acepta} hidden aria-label="El documento nuevo" data-prueba="cambiar-documento"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) alCambiar(f); e.target.value = '' }} />}
+        </div>
+      ) : (<>
       <div className="kf-panel-arriba">
         <div className="kf-segmentos" role="tablist" aria-label="Qué se ve">
           {otraPrimero && <button type="button" role="tab" aria-selected={ver === 'otra'} onClick={() => setVer('otra')}>{otra.nombre}</button>}
@@ -99,6 +124,10 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
           onChange={(e) => { const f = e.target.files?.[0]; if (f) alCambiar(f); e.target.value = '' }} />}
         <button type="button" className="kf-boton-hueco" onClick={completa}>Pantalla completa</button>
       </div>
+      </>)}
+      {barraErp10 && verOtra && (
+        <p className="kf-panel-volver"><button type="button" className="kf-enlace" onClick={alVolverDeOtra}>‹ Volver al documento</button> · {otra.nombre}</p>
+      )}
       <div className="kf-panel-cuerpo" data-ver={ver}>
         {ver === 'otra' ? otra.contenido
           : documento === undefined ? <p className="kf-panel-nota" aria-busy="true">Cargando el documento…</p>
@@ -201,4 +230,15 @@ function Raya({ usuario }: { usuario: string | null }) {
       title="Arrástrala para dar más sitio al documento o al formulario" data-prueba="raya-panel"
       onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={alSoltar} onKeyDown={alPulsar} />
   )
+}
+
+/** K13r · Los iconos de la barra del documento de ERP10 (maqueta 17d), en el azul de Sumied. */
+const ICONO_DOC = {
+  escanear: <svg viewBox="0 0 22 18" width="22" height="18" aria-hidden="true"><path d="M1 4l18-4 .6 2.4L1.6 6.4z" fill="currentColor" /><rect x="1" y="9" width="21" height="8" rx="2" fill="currentColor" /><rect x="4" y="12" width="5" height="2" fill="#fff" /></svg>,
+  adjuntar: <svg viewBox="0 0 13 24" width="13" height="24" aria-hidden="true"><path d="M3 7v11a3.5 3.5 0 007 0V5a2.3 2.3 0 00-4.6 0v12" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>,
+  anadir: <svg viewBox="0 0 20 24" width="20" height="24" aria-hidden="true"><path d="M1 1h12l6 6v16H1z" fill="currentColor" /><path d="M10 10v9M5.5 14.5h9" stroke="#fff" strokeWidth="2.4" /></svg>,
+  imprimir: <svg viewBox="0 0 24 22" width="24" height="22" aria-hidden="true"><rect x="6" y="1" width="12" height="5" fill="currentColor" /><path d="M1 8h22v9h-4v-4H5v4H1z" fill="currentColor" /><rect x="6" y="15" width="12" height="6" fill="none" stroke="currentColor" strokeWidth="2" /></svg>,
+  menos: <svg viewBox="0 0 21 21" width="21" height="21" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M5 8h6" stroke="currentColor" strokeWidth="2.2" /><path d="M13 13l6.5 6.5" stroke="currentColor" strokeWidth="2.6" /></svg>,
+  mas: <svg viewBox="0 0 21 21" width="21" height="21" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M5 8h6M8 5v6" stroke="currentColor" strokeWidth="2.2" /><path d="M13 13l6.5 6.5" stroke="currentColor" strokeWidth="2.6" /></svg>,
+  pdf: <svg viewBox="0 0 23 24" width="23" height="24" aria-hidden="true"><path d="M1 1h11l6 6v6H1z" fill="currentColor" /><text x="5" y="23" fontSize="9" fontWeight="700" fontFamily="Arial" fill="currentColor">PDF</text></svg>,
 }

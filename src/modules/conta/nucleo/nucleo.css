@@ -107,7 +107,7 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 /* K13 · La 17b: la fila del menú, 32 px; la elegida, en claro. */
 .k-cinta-pestanas { height: 32px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 8px; background: var(--k-azul); }
 .k-cinta-lista { display: flex; align-items: flex-end; gap: 2px; height: 100%; }
-.k-cinta-pestana {
+.k-nucleo .k-cinta-pestana {
   height: 28px; padding: 0 14px; background: none; border: 0; border-radius: 4px 4px 0 0; color: var(--k-blanco);
   font-size: 13px; cursor: pointer; white-space: nowrap;
 }
@@ -226,3 +226,62 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 /* K08 · Gris: algo que espera a alguien (la primera salida a ERP10), no un fallo. */
 .k-estado-frase[data-tono='gris'] .k-estado-punto { background: var(--k-gris, #98a2b3); }
 .k-estado-frase:focus-visible { outline: 2px solid var(--k-azul); outline-offset: 2px; }
+
+/* ── K13r · El marco de ERP10 con los colores de Sumied (maqueta 17d, aprobada por Julio el 05/12) ─────────────
+ * Arriba, la barra del título (22 px, en noche): la marca, la empresa con su ejercicio, el buscador y la persona.
+ * Debajo, las pestañas con su forma de ERP10 (35 px) y la cinta con sus grupos (83 px): los botones grandes con el icono
+ * y el nombre debajo, los pequeños de dos en dos, el nombre del grupo abajo. A la izquierda, los módulos con su letra
+ * (75 px). Las medidas, las de ERP10 (erp10_cinta_asientos_1920.png). */
+.k-arriba { height: 22px; gap: 12px; padding: 0 8px; font-size: 12px; }
+.k-arriba-izquierda { gap: 12px; }
+.k-marca svg, .k-marca img { height: 14px; width: auto; }
+.k-empresa { height: 18px; padding: 0 8px; border-radius: 3px; font-size: 12px; }
+.k-buscador { height: 18px; flex-basis: 420px; border-radius: 3px; font-size: 12px; }
+.k-persona { height: 20px; font-size: 12px; }
+.k-persona-inicial { width: 16px; height: 16px; font-size: 10px; }
+
+.k-cinta-pestanas { height: 35px; padding: 0; align-items: flex-end; background: var(--k-gris); }
+.k-cinta-lista { gap: 0; padding-left: 1px; }
+.k-nucleo .k-cinta-pestana {
+  height: 27px; margin-right: -3px; padding: 0 22px 0 10px; border-radius: 0; background: var(--k-azul); color: var(--k-blanco);
+  font-size: 11px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+}
+.k-cinta-pestana:hover { background: #0d5f95; }
+.k-nucleo .k-cinta-pestana[aria-selected="true"] { height: 31px; background: #f5f7f9; color: var(--k-azul); font-weight: 700; }
+.k-cinta-derecha { display: flex; align-items: center; gap: 2px; height: 100%; padding-right: 160px; }
+.k-cinta-icono { width: 28px; height: 28px; padding: 0; border: 0; background: none; color: #7d8a96; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.k-cinta-icono:disabled { opacity: .45; cursor: default; }
+.k-cinta-icono-hueco { width: 24px; }
+.k-cinta-new { display: inline-block; padding: 1px 2px; background: var(--k-azul); color: var(--k-blanco); font-size: 9px; border-radius: 2px; }
+.k-cinta-botones {
+  height: 83px; align-items: stretch; padding: 0 0 0 6px; gap: 0; background: #f5f7f9; border-bottom: 1px solid #a0a0a0; box-shadow: 0 1px 0 #696969;
+}
+.k-cinta-grupo { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 4px 8px 0; border-right: 1px solid var(--k-raya); }
+.k-cinta-grupo + .k-cinta-grupo { margin-left: 0; }
+.k-cinta-grupo-botones { flex: 1; display: flex; align-items: flex-start; gap: 4px; }
+.k-cinta-columna { display: flex; flex-direction: column; gap: 4px; }
+.k-cinta-columna[data-tam='chico'] { padding-top: 6px; }
+.k-cinta-grupo-nombre { height: 18px; display: block; text-align: center; font-size: 10px; letter-spacing: .02em; text-transform: uppercase; color: var(--k-apoyo); white-space: nowrap; }
+.k-cinta-grupo .k-boton { font-size: 11px; border-radius: 3px; }
+.k-cinta-grupo .k-boton[data-tam='grande'] { height: 56px; min-width: 58px; padding: 2px 6px; flex-direction: column; justify-content: flex-start; gap: 4px; }
+.k-cinta-grupo .k-boton[data-tam='chico'] { height: 21px; padding: 0 6px 0 2px; gap: 4px; }
+.k-cinta-grupo > .k-cinta-grupo-botones .k-boton > svg { display: inline-block; color: var(--k-azul); }
+.k-cinta-grupo .k-boton:disabled { opacity: .4; cursor: default; background: none; }
+.k-cinta-grupo .k-boton .k-contador { position: absolute; margin: -4px 0 0 24px; min-width: 16px; height: 16px; font-size: 10px; }
+.k-cinta-grupo .k-boton { position: relative; }
+
+.k-modulos { width: 75px; padding: 8px 0 0; background: #f5f7f9; border-right: 1px solid #a0a0a0; box-shadow: 1px 0 0 #696969; }
+.k-modulos-lista { gap: 5px; }
+.k-modulo { width: 73px; height: 62px; margin: 0 1px; padding: 3px 0 0; gap: 3px; border: 1px solid transparent; border-radius: 0; }
+.k-modulo:hover:not(:disabled) { background: var(--k-azul-claro); }
+.k-modulo-icono {
+  width: 40px; height: 40px; border-radius: 50%; background: var(--k-azul-claro); border: 2px solid var(--k-azul); color: var(--k-azul);
+  font: 700 23px/36px Arial, sans-serif; box-sizing: border-box;
+}
+.k-modulo-nombre { font-size: 10.5px; letter-spacing: -0.02em; white-space: nowrap; color: var(--k-tinta); }
+.k-modulo[aria-current='true'] { background: var(--k-azul-claro); border-color: #9fb4d6; }
+.k-modulo[aria-current='true'] .k-modulo-icono { background: var(--k-azul); color: var(--k-blanco); }
+.k-modulo[aria-current='true'] .k-modulo-nombre { color: var(--k-tinta); font-weight: 400; }
+.k-modulo:disabled { cursor: default; }
+.k-modulo:disabled .k-modulo-icono { background: #dfe3e8; border-color: #c3cad1; color: var(--k-blanco); }
+.k-modulo:disabled .k-modulo-nombre { color: var(--k-noche-apoyo); }

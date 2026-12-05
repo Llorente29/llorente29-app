@@ -42,3 +42,25 @@ describe('K13 · el código corto', () => {
     expect(buscarPorCodigoYNombre(locales, '').map((x) => x.id)).toEqual(['a', 'b', 'c'])
   })
 })
+
+describe('K13r · otra línea con Intro en el importe (Julio, 05/12, como ERP10)', () => {
+  it('la única línea, con menos que la base, se parte en dos: lo escrito y lo que falta', async () => {
+    const { partirEnDosLineas } = await import('@/modules/conta/nucleo/recibida/k13')
+    expect(partirEnDosLineas(5427.66, 5000)).toEqual([5000, 427.66])
+    expect(partirEnDosLineas(0.3, 0.1)).toEqual([0.1, 0.2])
+  })
+  it('con la base entera, más, cero o nada, no se parte', async () => {
+    const { partirEnDosLineas } = await import('@/modules/conta/nucleo/recibida/k13')
+    expect(partirEnDosLineas(100, 100)).toBeNull()
+    expect(partirEnDosLineas(100, 120)).toBeNull()
+    expect(partirEnDosLineas(100, 0)).toBeNull()
+    expect(partirEnDosLineas(100, Number.NaN)).toBeNull()
+  })
+  it('en la última línea, lo que falta para la base; nada si ya suman o falta leer alguna', async () => {
+    const { loQueFalta } = await import('@/modules/conta/nucleo/recibida/k13')
+    expect(loQueFalta(1000, [600, 300])).toBe(100)
+    expect(loQueFalta(1000, [600, 400])).toBeNull()
+    expect(loQueFalta(1000, [600, 500])).toBeNull()
+    expect(loQueFalta(1000, [600, null])).toBeNull()
+  })
+})
