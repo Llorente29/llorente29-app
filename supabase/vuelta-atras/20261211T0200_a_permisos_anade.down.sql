@@ -1,0 +1,21 @@
+-- Vuelta atrás de supabase/migrations/20261211T0200_a_permisos_anade.sql (después de la de la 0210 y la 0220).
+drop function if exists public.conta_antes_de_cada_peticion();
+drop function if exists public.conta_acceso_apuntar(uuid, uuid, uuid, text, jsonb);
+drop function if exists public.conta_acceso_informe(uuid, date, date, uuid, text);
+drop function if exists public.conta_acceso_por_modulo(uuid);
+drop function if exists public.conta_acceso_guardar(uuid, uuid, text, jsonb, jsonb, boolean, uuid[]);
+drop function if exists public.conta_acceso_de(uuid, uuid);
+drop function if exists public.conta_acceso_mio();
+drop function if exists public.conta_acceso_perfil(text);
+drop function if exists public._acc_empresa_ok(uuid);
+drop function if exists public._acc_empresas();
+drop function if exists public._acc_todas();
+drop function if exists public._acc_lee_tabla(text);
+drop function if exists public._acc_nivel(text, text);
+drop function if exists public._acc_libre();
+drop function if exists public._acc_estado();
+drop function if exists public._acc_clasificar();
+drop table if exists public.conta_acceso_evento;
+drop table if exists public.conta_acceso_recurso;
+drop table if exists public.conta_acceso_regla;
+drop table if exists public.conta_acceso;

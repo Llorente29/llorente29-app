@@ -1,0 +1,4 @@
+# Permisos · la vuelta atrás, en orden inverso: la puerta, el cierre (las tres funciones desde su respaldo) y lo añadido.
+supabase/vuelta-atras/20261211T0220_a_permisos_puerta.down.sql
+supabase/vuelta-atras/20261211T0210_a_permisos_cierra.down.sql
+supabase/vuelta-atras/20261211T0200_a_permisos_anade.down.sql
