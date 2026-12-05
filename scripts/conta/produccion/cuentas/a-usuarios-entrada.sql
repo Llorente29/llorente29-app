@@ -4,11 +4,12 @@
 -- números (regla 9): la 0100 solo añade (una columna vacía, tres tablas y cinco funciones) y no cambia ninguna fila.
 --
 -- Lo que tiene que pasar: la columna, las tablas y las funciones, de «no existen» a «existen» (y de vuelta, con la vuelta
--- atrás). Los despachos y las personas, IGUAL antes y después.
+-- atrás). Los despachos y las personas, IGUAL antes y después. Corte fijo (W06): lo creado antes del 05/12/2026 a las 21:00
+-- de Madrid, para que un alta a mitad del ensayo no lo pare.
 select clave, valor from (
-  select 1 o, 'despachos (cuentas)' clave, (select count(*)::text from public.accounts) valor union all
-  select 2, 'personas (perfiles), activas', (select count(*) || ' · ' || count(*) filter (where active) from public.user_profiles) union all
-  select 3, 'perfiles con la bienvenida por hacer', (select count(*)::text from public.user_profiles where welcome_completed_at is null) union all
+  select 1 o, 'despachos (cuentas)' clave, (select count(*)::text from public.accounts where created_at < timestamptz '2026-12-05 21:00:00+01') valor union all
+  select 2, 'personas (perfiles), activas', (select count(*) || ' · ' || count(*) filter (where active) from public.user_profiles where created_at < timestamptz '2026-12-05 21:00:00+01') union all
+  select 3, 'perfiles con la bienvenida por hacer', (select count(*)::text from public.user_profiles where welcome_completed_at is null and created_at < timestamptz '2026-12-05 21:00:00+01') union all
   select 4, 'columna accounts.despacho_direccion',
     case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'accounts'
                         and column_name = 'despacho_direccion') then 'existe' else 'no existe' end union all
