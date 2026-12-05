@@ -98,6 +98,21 @@ function ubicacionDe(url: string, id: string): Location {
   return { pathname, search: search ? `?${search}` : '', hash: '', state: null, key: `k03-${id}` }
 }
 
+/** K13r · ¿La ventana mide 800 de alto o menos? (1366 × 768: la ficha necesita el alto de la 17d). */
+const ALTO_BAJO = '(max-height: 800px)'
+function useAlturaBaja(): boolean {
+  const [bajo, setBajo] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(ALTO_BAJO).matches)
+  useEffect(() => {
+    const m = window.matchMedia?.(ALTO_BAJO)
+    if (!m) return
+    const cambio = () => setBajo(m.matches)
+    cambio()
+    m.addEventListener('change', cambio)
+    return () => m.removeEventListener('change', cambio)
+  }, [])
+  return bajo
+}
+
 export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sinPregunta?: boolean }) {
   const solo = useProductoSolo()
   const { accountId, userId, userName } = useCuentaConta()
@@ -259,6 +274,7 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
 
   // ── El alto: el de la ventana menos lo que haya encima (la franja del entorno de pruebas, la de la plataforma).
   const raiz = useRef<HTMLDivElement | null>(null)
+  const bajo = useAlturaBaja()
   const [encima, setEncima] = useState(0)
   useLayoutEffect(() => {
     const medir = () => { if (raiz.current) setEncima(Math.max(0, Math.round(raiz.current.getBoundingClientRect().top + window.scrollY))) }
@@ -389,10 +405,22 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   if (fraseErp10) estadoFrases.push({ id: 'erp10', ...fraseErp10, ruta: rutaConta('libros/cierre/salida-erp10') })
   const actual = sitio?.tipo === 'cinta' ? sitio.boton.id : null
   const enFila = estado.abiertas.map((p) => ({ id: p.id, nombre: nombreDe(p.id), conCambios: !!cambios[llaveDe(empresaVista, p.id)], cerrable: p.id !== INICIO }))
+  // K13r · A 800 de alto o menos (1366 × 768), la ficha necesita el alto de la 17d: la fila de lo abierto sube a la barra de
+  // arriba (con lo abierto en otra empresa) y la línea de estado queda solo para el lector de pantalla (lo mismo está en los
+  // contadores de la cinta y en Inicio).
+  const otrasBotones = otras.map((o) => (
+    <button key={o.empresa} type="button" className="k-estado-frase" data-prueba="abiertas-en-otra" onClick={() => elegirEmpresa(o.empresa)}>
+      {fraseAbiertasEn(o.n, resumenDe(o.empresa)?.nombre ?? 'otra empresa')}
+    </button>
+  ))
+  const filaAbiertas = (
+    <PestanasTrabajo pestanas={enFila} activa={estado.activa} ir={irA} cerrar={pedirCerrarVista} abrirOtra={abrirBuscador}
+      cuenta={cuenta} abrirMayor={() => abrirMayor(cuenta)} extra={bajo ? <span className="k-trabajo-otras">{otrasBotones}</span> : null} />
+  )
   return (
     <div ref={raiz} className="cx cxm s-esqueleto s-marco k-nucleo" data-densidad={prefs.densidad} style={{ height: `calc(100dvh - ${encima}px)` }}>
       <Arriba marca={MARCA.nombre} ejercicios={listaEjercicios} ejercicio={ejercicio} elegirEjercicio={elegirEjercicio} abrirBuscador={abrirBuscador}
-        nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} />
+        nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} centro={bajo ? filaAbiertas : null} />
       <Cinta pestanas={cinta} elegida={pestanaActual} elegir={setPestanaCinta}
         actual={actual} contadores={contadores} pulsar={pulsar}
         derecha={<IconosDeArriba densidad={prefs.densidad} cambiarDensidad={(densidad) => cambiar({ densidad })}
@@ -400,8 +428,7 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
       <div className="k-cuerpo">
         <Modulos modulos={modulos} elegido={modulo} elegir={elegirModulo} />
         <div className="k-trabajo">
-          <PestanasTrabajo pestanas={enFila} activa={estado.activa} ir={irA} cerrar={pedirCerrarVista} abrirOtra={abrirBuscador}
-            cuenta={cuenta} abrirMayor={() => abrirMayor(cuenta)} />
+          {!bajo && filaAbiertas}
           <div className="k-panel">
             <p className="s-esq-aviso" role="status" aria-live="polite" data-tono={avisoVisible?.tono}>{avisoVisible?.texto ?? ''}</p>
             {vivas.map(({ p, empresa, activa: vista }) => {
@@ -415,17 +442,13 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
           </div>
         </div>
       </div>
-      <footer className="k-estado" aria-label="Cómo va la empresa">
+      <footer className={bajo ? 'k-estado k-oculto' : 'k-estado'} aria-label="Cómo va la empresa">
         {estadoFrases.map((f) => (
           <button key={f.id} type="button" className="k-estado-frase" data-tono={f.tono} onClick={() => navegar(f.ruta)}>
             <span className="k-estado-punto" aria-hidden="true" /><strong>{f.fuerte}</strong> {f.resto}
           </button>
         ))}
-        {otras.map((o) => (
-          <button key={o.empresa} type="button" className="k-estado-frase" data-prueba="abiertas-en-otra" onClick={() => elegirEmpresa(o.empresa)}>
-            {fraseAbiertasEn(o.n, resumenDe(o.empresa)?.nombre ?? 'otra empresa')}
-          </button>
-        ))}
+        {!bajo && otrasBotones}
       </footer>
       {preguntando && cambios[preguntando] && (
         <DialogoCerrar nombre={nombres[preguntando] ?? nombreDe(preguntando.slice(preguntando.indexOf('|') + 1))} c={cambios[preguntando]} alCerrar={() => hacerCerrar(preguntando)} alSeguir={() => setPreguntando(null)} />

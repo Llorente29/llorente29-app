@@ -90,6 +90,14 @@ for (const e of EMPRESAS) for (const [ancho, alto] of [[1366, 768], [1920, 1080]
       const errores: string[] = []
       page.on('pageerror', (e) => errores.push(e.message))
       await page.setViewportSize({ width: ancho, height: alto })
+      // La franja amarilla de staging («NO ES PRODUCCIÓN») no está en producción: fuera, para medir la página como la verá Julio.
+      await page.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          const st = document.createElement('style')
+          st.textContent = 'div[role="status"].bg-warning.sticky { display: none !important; }'
+          document.head.appendChild(st)
+        })
+      })
       await entrarEn(page, e.nombre)
       await page.goto(`/conta/documentos/recibidas/${duda ? e.conDuda : e.sinDuda}?ver=por-revisar`, { timeout: 30_000 })
       // La variante de la maqueta va por lo que la empresa tiene encendido: si no cuadra con la que se esperaba, se dice.
@@ -109,6 +117,24 @@ for (const e of EMPRESAS) for (const [ancho, alto] of [[1366, 768], [1920, 1080]
         expect(faltan, 'cuentas que faltan en el asiento, sin duda').toBe(0)
       }
       await page.waitForTimeout(500)
+      // K13r (Julio, 05/12) · A 1366 × 768, con analítica y con una duda, la PÁGINA ENTERA (no solo la ficha): la 4.ª línea
+      // del asiento se ve entera, dentro de la pantalla y del recuadro rojo, sin que la página ruede. El calco mide dentro
+      // de la ficha y no lo veía: la fila de lo abierto y la línea de estado se comían el alto. La franja de staging no
+      // cuenta (en producción no está): se quita antes de entrar (arriba).
+      if (e.clave === 'con-analitica' && ancho === 1366 && duda) {
+        const v = await ficha(page).evaluate((f) => {
+          const marco = f.querySelector('.kr-visual-marco')!.getBoundingClientRect()
+          const lineas = [...f.querySelectorAll('.kr-visual-marco .kr-al')].map((l) => Math.round(l.getBoundingClientRect().bottom))
+          return { lineas, marco: Math.round(marco.bottom), alto: window.innerHeight, rueda: document.documentElement.scrollHeight - window.innerHeight, bajada: window.scrollY }
+        })
+        console.log(`[K13 calco ${cual}] la página entera: ${JSON.stringify(v)}`)
+        expect(v.lineas.length, 'líneas del asiento (Debe)').toBeGreaterThanOrEqual(4)
+        expect(v.rueda, 'la página no rueda').toBeLessThanOrEqual(0)
+        expect(v.bajada, 'la página sin bajar').toBe(0)
+        expect(v.lineas[3], 'la 4.ª línea, dentro del recuadro rojo').toBeLessThanOrEqual(v.marco)
+        expect(v.lineas[3], 'la 4.ª línea, dentro de la pantalla').toBeLessThanOrEqual(v.alto)
+        await page.screenshot({ path: `${DIR}/calco-pagina-entera-${cual}.png` })
+      }
       const sumied = await medir(page, `.k-zona[data-activa="si"] ${FICHA}`, '.kp-ventana-cuerpo', '.kp-ventana-titulo', '.kr-hd', '.kr-rot')
       // K13r · La maqueta con analítica o sin ella: la que corresponde a lo que la empresa tiene encendido.
       const variante = sumied.analitica === 'no' ? 'sin_analitica' : 'con_analitica'

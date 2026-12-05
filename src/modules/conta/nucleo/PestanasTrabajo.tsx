@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 // src/modules/conta/nucleo/PestanasTrabajo.tsx
 //
 // K03 · Las pestañas de trabajo (maqueta nucleo_1, nucleo_5, nucleo_6): la
@@ -23,7 +24,7 @@ export interface PestanaEnFila { id: string; nombre: string; conCambios: boolean
 
 const SITIO_DEL_MAS = 96
 
-export function PestanasTrabajo({ pestanas, activa, ir, cerrar, abrirOtra, cuenta, abrirMayor }: {
+export function PestanasTrabajo({ pestanas, activa, ir, cerrar, abrirOtra, cuenta, abrirMayor, extra }: {
   pestanas: PestanaEnFila[]
   activa: string
   ir: (id: string) => void
@@ -32,6 +33,8 @@ export function PestanasTrabajo({ pestanas, activa, ir, cerrar, abrirOtra, cuent
   /** La cuenta elegida en la pantalla (F5), o null. */
   cuenta: string | null
   abrirMayor: () => void
+  /** K13r · A 800 de alto o menos, la fila va en la barra de arriba y trae lo que tienes abierto en otra empresa. */
+  extra?: ReactNode
 }) {
   const fila = useRef<HTMLDivElement | null>(null)
   const [enMenu, setEnMenu] = useState<string[]>([])
@@ -117,6 +120,7 @@ export function PestanasTrabajo({ pestanas, activa, ir, cerrar, abrirOtra, cuent
         <span>{cuenta ? `El mayor de la ${cuenta}` : 'El mayor'}</span>
         <kbd className="k-tecla">F5</kbd>
       </button>
+      {extra}
     </div>
   )
 }

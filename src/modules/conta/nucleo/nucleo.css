@@ -285,3 +285,19 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-modulo:disabled { cursor: default; }
 .k-modulo:disabled .k-modulo-icono { background: #dfe3e8; border-color: #c3cad1; color: var(--k-blanco); }
 .k-modulo:disabled .k-modulo-nombre { color: var(--k-noche-apoyo); }
+
+/* K13r · A 800 de alto o menos (1366 × 768), la ficha tiene el alto de la 17d: la fila de lo abierto sube a la barra de
+ * arriba, entre la empresa y el buscador (22 px, en noche), y la línea de estado de abajo no ocupa sitio (MarcoNucleo). */
+.k-arriba > .k-trabajo-fila { flex: 1 1 0; min-width: 0; height: 22px; align-items: center; gap: 6px; }
+.k-arriba > .k-trabajo-fila .k-trabajo-pestanas { height: 22px; align-items: flex-end; gap: 2px; }
+.k-arriba > .k-trabajo-fila .k-trabajo-pestana { height: 19px; max-width: 200px; font-size: 11px; background: #2c343e; border: 0; border-radius: 3px 3px 0 0; color: #c9d3dd; }
+.k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-activa='si'] { background: #f5f7f9; color: var(--k-tinta); }
+.k-arriba > .k-trabajo-fila .k-trabajo-ir { padding: 0 4px 0 8px; color: inherit; }
+.k-arriba > .k-trabajo-fila .k-trabajo-cerrar { color: inherit; padding: 1px; }
+.k-arriba > .k-trabajo-fila .k-trabajo-mas, .k-arriba > .k-trabajo-fila .k-trabajo-mas-pestanas { height: 19px; padding: 0 6px; color: var(--k-blanco); font-size: 11px; }
+.k-arriba > .k-trabajo-fila .k-trabajo-mayor { height: 18px; margin: 0; padding: 0 6px; font-size: 11px; background: none; border: 0; color: #c9d3dd; }
+.k-arriba > .k-trabajo-fila .k-trabajo-mayor svg { color: #c9d3dd; }
+.k-arriba > .k-trabajo-fila .k-tecla { display: none; }
+.k-trabajo-otras { display: inline-flex; gap: 8px; flex-shrink: 0; }
+.k-arriba .k-trabajo-otras .k-estado-frase { color: #fde7b0; font-size: 11px; }
+.k-arriba:has(> .k-trabajo-fila) .k-buscador { flex: 0 1 260px; min-width: 120px; }
