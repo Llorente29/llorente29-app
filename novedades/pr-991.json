@@ -1,0 +1,29 @@
+[
+ {
+  "id": "991-1",
+  "pr": 991,
+  "fecha": "2026-12-05T20:37:47Z",
+  "producto": "sumied",
+  "apartado": "Administración › Importación empresa",
+  "frase": "como en ERP10, se eligen los .zip de «Exportación empresa» (varios a la vez) y cada empresa entra en el despacho inactiva, lista para activarla.",
+  "ruta": null
+ },
+ {
+  "id": "991-2",
+  "pr": 991,
+  "fecha": "2026-12-05T20:37:47Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "trae ejercicios, subcuentas, asientos, bancos y la ficha de sus terceros; no duplica una empresa ya importada ni un N.I.F. que ya está.",
+  "ruta": null
+ },
+ {
+  "id": "991-3",
+  "pr": 991,
+  "fecha": "2026-12-05T20:37:47Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "una exportación en InterBase se avisa para volver a sacarla con «Tipo destino» SQLite.",
+  "ruta": null
+ }
+]

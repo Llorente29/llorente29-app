@@ -91,7 +91,9 @@ const b = (id: string, etiqueta: string, icono: IconoNucleo, ruta: string, prefi
 const ASIENTOS = b('asientos', 'Asientos', 'asientos', R.nuevoAsiento, [R.nuevoAsiento, R.libroDiario], { contador: 'contabilidad.asientos', pestana: 'Asiento' })
 // K05 · En la cinta de Asientos, «Emitidas» es la ficha (ERP10, «Introducción de facturas expedidas»): la primera por revisar o una a mano.
 // E1 · La lista de emitidas sale de C y de F (maqueta 18e1).
-const EMITIDAS_ASIENTOS = b('emitidas', 'Emitidas', 'emitidas', R.emitidasPorRevisar, [R.facturasVenta], { pestana: 'Facturas emitidas' })
+// E3 (maqueta 18e3) · Como «Recibidas» en el E1: «Expedidas» abre «Introducción de facturas expedidas» con una nueva (ERP10); se
+// marca también en la de cada asiento. Las por revisar siguen en su ruta (emitidasPorRevisar).
+const EMITIDAS_ASIENTOS = b('emitidas', 'Emitidas', 'emitidas', R.emitidaAMano, [R.facturasVenta], { pestana: 'Introducción de facturas expedidas' })
 // «Ventas» a secas (lo de antes) lleva aquí, como en la barra de hoy.
 // R05 (decisión 9): con hostelería o con «ventas por día» encendido, como Cierres del día en la barra de hoy.
 const VENTAS_DIA = b('ventasDia', 'Ventas del día', 'ventasDia', R.cierres, [R.cierres, R.ventas], { solo: 'ventas_por_dia', pestana: 'Ventas del día' })
