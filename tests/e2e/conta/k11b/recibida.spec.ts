@@ -223,19 +223,24 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
       const [que, n = ''] = nombre.split(' ')
       await expect(ficha(page).getByRole('textbox', { name: `${nombreDe[que]}${n ? ` ${n}` : ''}`, exact: true })).toHaveValue(valor, { timeout: 30_000 })
     }
+    // K13r · La plataforma solo sale si la empresa tiene el eje encendido (Definiciones › Analítica); en staging, hasta que
+    // la 0940 llegue por main, no se puede encender: sin ella, la plataforma de cada línea queda vacía.
+    const conPlataforma = ((await ficha(page).locator('.kr-lienzo').getAttribute('data-ejes')) ?? '').split(' ').includes('plataforma')
+    const PLAT = (n: number) => (conPlataforma ? PLATAFORMA(n) : null)
     for (const i of [0, 1, 2]) {
       const n = i + 1
       const sufijo = i === 0 ? '' : ` ${n}`
       await poner(`Local${sufijo}`, NOMBRE_LOCAL[n])
       await poner(`Marca${sufijo}`, NOMBRE_MARCA[i === 1 ? 2 : 1])
       await expect(aviso(page)).toContainText(/marca|Marca|Guardado/, { timeout: 30_000 })
+      if (!conPlataforma) continue
       await poner(`Plataforma${sufijo}`, NOMBRE_PLATAFORMA[i === 2 ? 2 : 1])
       await expect(ficha(page).getByRole('textbox', { name: `Plataforma${sufijo}`, exact: true })).toBeEditable({ timeout: 30_000 })
     }
     const datos = await rest<{ position: number; brand_id: string | null; channel_id: string | null }[]>(s,
       `supplier_invoice_expense_dato?select=position,brand_id,channel_id&account_id=eq.${NUCLEO.id}&supplier_invoice_id=eq.${factura(t, 1)}&order=position`)
     expect(datos.map((d) => [d.position, d.brand_id, d.channel_id]), 'la marca y la plataforma de cada línea, guardadas').toEqual([
-      [0, MARCA(1), PLATAFORMA(1)], [1, MARCA(2), PLATAFORMA(1)], [2, MARCA(1), PLATAFORMA(2)]])
+      [0, MARCA(1), PLAT(1)], [1, MARCA(2), PLAT(1)], [2, MARCA(1), PLAT(2)]])
     await expect(ficha(page).locator('.kf-asiento')).toContainText('(60000001)', { timeout: 30_000 })
     await expect(ficha(page).locator('.kf-asiento')).toContainText('(62900001)')
     expect(await loQueSeCorta(page, FICHA), `lo que se corta, tres líneas, a ${ancho}`).toEqual([])
@@ -276,9 +281,9 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     const a2 = await lineasDe(s, factura(t, 1))
     const gastos = a2.lineas.filter((l) => /^6/.test(l.company_account.code))
     expect(gastos.map((l) => [l.company_account.code, Number(l.debit), l.location_id, l.brand_id, l.channel_id]), 'las tres líneas del asiento, cada una con lo suyo').toEqual([
-      ['62800001', 100, LOCAL(1), MARCA(1), PLATAFORMA(1)],
-      ['60000001', 120, LOCAL(2), MARCA(2), PLATAFORMA(1)],
-      ['62900001', 80, LOCAL(3), MARCA(1), PLATAFORMA(2)],
+      ['62800001', 100, LOCAL(1), MARCA(1), PLAT(1)],
+      ['60000001', 120, LOCAL(2), MARCA(2), PLAT(1)],
+      ['62900001', 80, LOCAL(3), MARCA(1), PLAT(2)],
     ])
 
     // ── 3 · «Otros datos»: el IVA deducible al 50 % lleva la mitad de la cuota al gasto; y el 3T, presentado, no se guarda. ──

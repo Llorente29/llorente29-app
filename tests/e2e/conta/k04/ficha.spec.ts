@@ -201,7 +201,8 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     if (grande) await page.screenshot({ path: `${DIR}/a-mano-escribiendo-${ancho}.png` })
     // El local, con su lupa (K11b · 4): se escribe «Común» y el Intro siguiente lo elige y pasa.
     const local = page.getByRole('textbox', { name: 'Local', exact: true })
-    if (await local.isEditable()) {
+    // K13r · El local solo sale si la empresa tiene el eje encendido: sin él, no se espera a una casilla que no hay.
+    if ((await local.count()) && (await local.isEditable())) {
       await page.keyboard.press('Enter')
       await expect(local).toBeFocused()
       await page.keyboard.type('Común')

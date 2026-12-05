@@ -97,7 +97,8 @@ for (const e of EMPRESAS) for (const [ancho, alto] of [[1366, 768], [1920, 1080]
       await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
       await expect(ficha(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 })
       // 17d · «Cuadra» ya no se ve en la cabecera del asiento (ERP10 no lo pone); sigue ahí para el lector de pantalla.
-      await expect(ficha(page).locator('[data-prueba="cuadra"]')).toHaveText(/Cuadra/, { timeout: 30_000 })
+      // Sin duda, cuadra; con la duda, dice qué falta (la de la maqueta es la cuenta de gasto).
+      await expect(ficha(page).locator('[data-prueba="cuadra"]')).toHaveText(duda ? /\S/ : /Cuadra/, { timeout: 30_000 })
       if (duda) await expect(ficha(page).locator('.kr-dudas .kf-duda')).toHaveCount(1, { timeout: 30_000 })
       else {
         await expect(ficha(page).locator('.kr-dudas > *')).toHaveCount(0)
