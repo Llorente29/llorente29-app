@@ -965,8 +965,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               guardar={{ hacer: () => void guardarYSiguiente(), puede: puede && !cargando, titulo: enModificar ? 'Guardar lo modificado (Intro)' : 'Guardar, validar y la siguiente (Intro)', datos: { 'data-guardar-y-siguiente': '' } }}
               cancelar={{ hacer: () => (enModificar ? cancelarModificacion() : ed.descartar()), puede: ed.hay || enModificar, titulo: 'Cancelar lo escrito (Esc)' }}
               nuevo={{ hacer: () => salida.pedirSalir(() => navegar(rutaRecibidaAMano())), puede: !aMano, titulo: 'Factura nueva, a mano' }}
-              anterior={{ hacer: () => abrirDeLaSerie(vecinosSerie.antes), puede: !!vecinosSerie.antes, titulo: vecinosSerie.antes ? `El documento anterior de la serie ${SERIE_RECIBIDAS} (${numeroQueSeVe(vecinosSerie.antes)})` : 'No hay anterior en la serie' }}
-              siguiente={{ hacer: () => abrirDeLaSerie(vecinosSerie.despues), puede: !!vecinosSerie.despues, titulo: vecinosSerie.despues ? `El documento siguiente de la serie ${SERIE_RECIBIDAS} (${numeroQueSeVe(vecinosSerie.despues)})` : 'No hay siguiente en la serie' }}
+              anterior={{ hacer: () => abrirDeLaSerie(vecinosSerie.antes), puede: !!vecinosSerie.antes, titulo: vecinosSerie.antes ? `El documento anterior de la serie ${SERIE_RECIBIDAS} (${numeroQueSeVe(vecinosSerie.antes)})` : `No hay anterior en la serie ${SERIE_RECIBIDAS}` }}
+              siguiente={{ hacer: () => abrirDeLaSerie(vecinosSerie.despues), puede: !!vecinosSerie.despues, titulo: vecinosSerie.despues ? `El documento siguiente de la serie ${SERIE_RECIBIDAS} (${numeroQueSeVe(vecinosSerie.despues)})` : `No hay siguiente en la serie ${SERIE_RECIBIDAS}` }}
               documento={{ hacer: () => alPulsarMas({ id: 'abrir', texto: '' } as OpcionMas), puede: !!documento, hay: !!documento, titulo: documento ? 'Abrir el documento' : 'Sin documento' }}
               extra={<>
                 {/* 17d · «Ficha proveedor» con su icono, como ERP10 (apagado sin proveedor). */}

@@ -64,7 +64,7 @@ test('E2 · documento, localización, flechas por la serie y el borrado con sus 
   await expect(ficha(page), 'Esc en la Localización no deja la ficha').toBeVisible()
 
   // 3 · Las flechas dicen que van por la serie.
-  await expect(ficha(page).locator('.kp-barra [data-boton="siguiente"]')).toHaveAttribute('title', /serie 2/)
+  await expect(ficha(page).locator('.kp-barra [data-boton="siguiente"]')).toHaveAttribute('title', /(de|en) la serie 2\b/)
   const titulos = await ficha(page).locator('.kp-barra button[title]').evaluateAll((bs) => bs.map((b) => b.getAttribute('title') ?? ''))
   expect(titulos.some((t) => /serie 2|en la serie/.test(t)), `las flechas, por la serie: ${titulos.join(' | ')}`).toBe(true)
 
