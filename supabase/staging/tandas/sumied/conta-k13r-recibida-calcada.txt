@@ -1,4 +1,7 @@
-# K13r · la prueba en ROLLBACK de la 0930, la 0940 y la 0950 (y sus vueltas atrás).
+# K13r · las semillas de la e2e de calco (solo añaden: van de verdad, delante para no quedarse en ROLLBACK detrás de la 0940)
+# y la prueba en ROLLBACK de la 0930, la 0940 y la 0950 (y sus vueltas atrás).
+supabase/seeds/conta/seed_k13_calco_staging.sql
+supabase/seeds/conta/seed_k13r_calco_sin_analitica_staging.sql
 supabase/migrations/20261205T0930_k13r_codigo_corto.sql
 supabase/migrations/20261205T0940_k13r_eje_plataforma.sql
 supabase/migrations/20261205T0950_k13r_prorrata.sql
