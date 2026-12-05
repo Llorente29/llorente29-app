@@ -98,7 +98,8 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const localesL = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}:locales`).datos
   const locales = useMemo(() => localesL ?? [], [localesL])
   const cola = useUltimo(useLeer(de === 'asiento' && accountId && empresa ? () => colaEmitidas(accountId, empresa) : null, `${accountId}:${empresa}:cola-emitidas:${vuelta}`).datos, empresa ?? '')
-  const doc = useLeer(accountId && entryId ? () => documentoDeLaEmitida(accountId, entryId) : null, `${accountId}:${entryId}:doc:${vuelta}`)
+  // E3 · Envuelto: datos null es «leyendo»; { r: null }, que no tiene documento (sin envolver, la que no lo tiene se quedaba «cargando»).
+  const doc = useLeer(accountId && entryId ? () => documentoDeLaEmitida(accountId, entryId).then((r) => ({ r })) : null, `${accountId}:${entryId}:doc:${vuelta}`)
 
   // ── El borrador ──
   const original = useMemo<BorradorEmitida>(() => (de === 'nueva' || !asiento ? borradorVacio(hoy) : borradorDesdeAsiento(asiento)), [de, asiento, hoy])
@@ -335,7 +336,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const colaTexto = de === 'nueva' ? 'Nueva' : pos >= 0 ? `${pos + 1} de ${ids.length} por revisar` : ''
   const etiqueta = previa ? etiquetaDelAsiento({ debe: previa.debe, haber: previa.haber, cuadra: previa.cuadra, faltan: previa.faltan, lineas: previa.vista.length }) : { texto: 'Se forma al escribir', tono: 'vacio' as const }
   const documento = fichero ? { url: fichero.url, foto: !/pdf/i.test(fichero.file.type), titulo: fichero.file.name }
-    : de === 'nueva' ? null : doc.datos ? { url: doc.datos.url, foto: false, titulo: doc.datos.titulo } : doc.error ? null : entryId ? undefined : null
+    : de === 'nueva' ? null : doc.datos ? (doc.datos.r ? { url: doc.datos.r.url, foto: false, titulo: doc.datos.r.titulo } : null) : doc.error ? null : entryId ? undefined : null
   const puede = puedeGuardar({ guardando, validada: modo === 'hecha_sola' && !siguiente, descartada: false })
   const nombreCobro = be.cobroCuenta ? emp?.nombres.get(be.cobroCuenta) ?? creadas.find((x) => x.codigo === be.cobroCuenta)?.nombre ?? 'Cuenta' : ''
   const nombreDelCobro = modo === 'hecha_sola' ? cobroApuntado?.nombre ?? '' : nombreCobro
@@ -597,7 +598,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                     <input id="ke-cobro-concepto" aria-label="Concepto del cobro" readOnly tabIndex={-1} value={conceptoCobro} title={[conceptoCobro, asientoDelCobro].filter(Boolean).join(' · ') || undefined} />
                     {/* El nombre de la cuenta y el asiento que hará al guardar: ERP10 no los enseña aquí; para el lector de pantalla y el `title`. */}
                     <span className="kr-oculto"><NombreDeCuenta etiqueta="Nombre de la cuenta del cobro" valor={nombreDelCobro} placeholder="Pendiente de cobrar" /></span>
-                    {asientoDelCobro && <span className="kr-oculto" data-prueba="cobro-asiento">{asientoDelCobro}</span>}
+
                   </Caja>
                   <Caja sitio="p1-7" rotulo="Importe" para="ke-cobro-importe" num gris
                     mas={<BotonMas17 etiqueta="Otro cobro" puede={false} titulo="Otro cobro: se apunta desde Cobros, una vez guardada la factura" hacer={() => undefined} />}>
@@ -631,6 +632,8 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
               {/* ── Abajo: la duda (si la hay) y la visualización del asiento: la factura y su cobro ── */}
               <div className="kr-abajo">
                 <div className="kr-dudas">
+                  {/* X23 · Si el cobro no va a un banco ni a la caja, qué asiento hará al guardar, sin bloquear: a la vista, encima del asiento. */}
+                  {asientoDelCobro && <p className="kf-pago-asiento kr-nota-cobro" data-prueba="cobro-asiento">{asientoDelCobro}</p>}
                   {duda && (
                     <Duda texto={duda.texto}
                       principal={{ texto: `Dejar ${duda.dejar.cuenta}`, hacer: () => { ponerVenta(0, { cuenta: duda.dejar.cuenta }); setDecidida(`${claveFicha}:${b.clienteId}`) } }}
@@ -663,7 +666,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
             </div>
             </div>
             <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor} alVolverDeOtra={() => setVerMayor(false)}
-              alElegir={modo === 'hecha_sola' && doc.datos ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
+              alElegir={modo === 'hecha_sola' && doc.datos?.r ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
               otra={{ nombre: 'El mayor del cliente', contenido: (
                 <MayorEnElPanel nombre={cliente?.nombre ?? null} subcuenta={sub?.codigo ?? ''} ejercicio={ejercicio} apuntes={mayor?.apuntes ?? (sub ? null : [])} hay={!!cliente}
                   estaFactura={modo === 'hecha_sola' || !total ? null : { fecha: b.fecha, numero: b.numero, importe: total }} signo={1} queDebe="nos debe" sinElegir="Elige el cliente y sale su mayor." />

@@ -273,3 +273,6 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 }
+
+/* E3 · La línea del asiento del cobro (X23) en la expedida: en su sitio, encima de la visualización, y en varias líneas si no cabe. */
+.kr .kr-nota-cobro { margin: 2px 0 4px; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
