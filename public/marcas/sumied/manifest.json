@@ -1,14 +1,19 @@
 {
   "name": "Sumied",
   "short_name": "Sumied",
+  "id": "/conta/inicio",
   "description": "Tu contabilidad al día, sin saber de cuentas.",
   "start_url": "/conta/inicio",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
   "background_color": "#FFFFFF",
   "theme_color": "#0B1F3B",
   "icons": [
+    { "src": "/marcas/sumied/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/marcas/sumied/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/marcas/sumied/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "/marcas/sumied/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }

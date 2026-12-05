@@ -26,6 +26,8 @@ import type { Contexto } from '@/modules/conta/esqueleto/productos'
 import { menuPersonaVisible } from './mapa'
 import { ejerciciosEnOrden } from './ejercicio'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
+import { CON_MARCA, MARCA } from '@/marca/marca'
+import { PISTA_SAFARI, useInstalarAplicacion, usePantallaCompleta } from './aplicacion'
 
 function EmpresaYEjercicio({ ejercicios, ejercicio, elegirEjercicio }: {
   ejercicios: readonly Ejercicio[]; ejercicio: Ejercicio | null; elegirEjercicio: (codigo: string) => void
@@ -117,6 +119,9 @@ function Persona({ nombre, prefs, cambiar, solo, ctx, abrirBuscador }: {
     navegar('/login')
   }
   const ajustes = menuPersonaVisible(ctx).filter((e) => e.id !== 'novedades')
+  // Sumied como aplicación (05/12): instalarla en este ordenador, o pantalla completa en el navegador.
+  const app = useInstalarAplicacion()
+  const pantalla = usePantallaCompleta()
   const favoritos = favoritosDe(prefs.favoritos, ctx)
   return (
     <div className="k-desplegable" ref={caja}>
@@ -165,6 +170,17 @@ function Persona({ nombre, prefs, cambiar, solo, ctx, abrirBuscador }: {
               <button key={v} type="button" className="k-menu-item" aria-pressed={prefs.densidad === v}
                 onClick={() => elegir({ densidad: v }, `Densidad: ${t.toLowerCase()}, ${nota}.`)}>{t}<span className="k-menu-nota">{nota}</span></button>
             ))}
+            {CON_MARCA && app.estado === 'instalable' && (
+              <button type="button" className="k-menu-item" onClick={() => { setAbierto(false); void app.instalar() }}>
+                {`Instalar ${MARCA.nombre} en este ordenador`}<span className="k-menu-nota">Con su icono, en su propia ventana</span>
+              </button>
+            )}
+            {CON_MARCA && app.estado === 'safari' && <p className="k-menu-nota">{PISTA_SAFARI}</p>}
+            {pantalla.puede && app.estado !== 'instalada' && (
+              <button type="button" className="k-menu-item" aria-pressed={pantalla.activa} onClick={() => { setAbierto(false); pantalla.alternar() }}>
+                {pantalla.activa ? 'Salir de pantalla completa' : 'Pantalla completa'}
+              </button>
+            )}
             <div className="k-menu-separador" />
             {!solo && <Link to="/" className="k-menu-item">Volver a Folvy</Link>}
             <button type="button" className="k-menu-item" onClick={() => void salir()} disabled={saliendo}>
