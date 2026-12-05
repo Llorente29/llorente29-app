@@ -46,7 +46,7 @@ export type ParaEscribir =
 export type NoSale = { entryId: string; porque: string; parado?: 'recibida' | 'emitida' | 'asiento' }
 
 /** X10f · Una recibida o emitida que no sale por la conexión (las reglas de salePorLaConexion y de las emitidas): sale con el Excel. */
-export const CON_EL_EXCEL = 'No sale por la conexión (retención, inversión del sujeto pasivo, intracomunitaria o más de tres tipos de I.V.A.): sale con el Excel.'
+export const CON_EL_EXCEL = 'No sale por la conexión (una retención sin medir, inversión del sujeto pasivo, intracomunitaria o más de tres tipos de I.V.A.): sale con el Excel.'
 
 /** La carpeta de los PDF de la salida (la misma regla que la pantalla). */
 export const carpetaDe = (carpeta: string | null | undefined, codigo: string | null | undefined) => carpeta ?? `C:\\Sumied\\${codigo ?? ''}\\`

@@ -315,9 +315,32 @@ export function recibidaParaApi(x: RecibidaLeida, erp: ReadonlyMap<string, strin
     iva: x.iva, retencion: x.retencion ? { ...x.retencion, cuenta: a(x.retencion.cuenta) } : null, total: x.total,
   }
 }
-/** X10b · ¿Sale por la conexión? Lo medido: operación interior, sin retención, hasta tres tipos de IVA. Lo demás, con el Excel. */
+/**
+ * A28 (05/12) · Las retenciones de las RECIBIDAS que salen por la conexión: solo las medidas, cada una con su TipoRetencion de
+ * FacturaData y la subcuenta (de ERP10) que pone ERP10 en el asiento por ese tipo (FacturaData no tiene campo para ella).
+ * Medidas con «Mirar una factura de ERP10» en el ERP10 de QBO INTEGRITY (empresa 1000), solo leyendo:
+ *   · 2026/2/385 (módulos, 1 %): TipoRetencion 5 · BaseRetencion 2300 · PorcentajeRetencion 1 · CuotaRetencion 23;
+ *     TotalFactura 2760 = bases 2300 + cuotas 483 − retención 23; asiento 62300000 D 2300 · 47200021 D 483 ·
+ *     47510001 H 23 · 40000333 H 2760.
+ *   · 2026/2/368 (profesionales, 15 %): TipoRetencion 1 · BaseRetencion 3288,35 · PorcentajeRetencion 15 ·
+ *     CuotaRetencion 493,25; TotalFactura 3485,65 = bases + cuotas − retención (su asiento, traído a Sumied: la 47510015).
+ * Cada una por su modelo (el de la línea de la 4751: 111 → «PRO»), su % y su subcuenta. Otra (alquileres, 115; el 7 %; el
+ * 19 %…) no sale por aquí hasta medirla: sale con el Excel, como siempre.
+ */
+export const RETENCIONES_RECIBIDAS: readonly { tipo: 'PRO' | 'ALQ'; pct: number; cuenta: string; tipoRetencion: number; que: string }[] = [
+  { tipo: 'PRO', pct: 1, cuenta: '47510001', tipoRetencion: 5, que: 'actividades en módulos (1 %)' },
+  { tipo: 'PRO', pct: 15, cuenta: '47510015', tipoRetencion: 1, que: 'profesionales (15 %)' },
+]
+/** A28 · La retención medida que corresponde a la de una recibida (con las cuentas de ERP10); o null (sin medir). */
+export function retencionMedida(r: NonNullable<RecibidaLeida['retencion']>) {
+  return RETENCIONES_RECIBIDAS.find((m) => m.tipo === r.tipo && m.pct === r.pct && m.cuenta === r.cuenta) ?? null
+}
+/**
+ * X10b · ¿Sale por la conexión? Lo medido: operación interior, hasta tres tipos de IVA y, A28, sin retención o con una de las
+ * medidas. Lo demás (inversión del sujeto pasivo, intracomunitaria, otra retención, más de tres tipos), con el Excel.
+ */
 export function salePorLaConexion(x: RecibidaParaApi): boolean {
-  return x.tipoOperacion === 'OI' && !x.retencion && x.iva.length >= 1 && x.iva.length <= 3 && !!x.numero.trim()
+  return x.tipoOperacion === 'OI' && (!x.retencion || !!retencionMedida(x.retencion)) && x.iva.length >= 1 && x.iva.length <= 3 && !!x.numero.trim()
 }
 
 export type SalidaRecibidas = {

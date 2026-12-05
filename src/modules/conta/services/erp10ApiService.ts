@@ -15,7 +15,7 @@ import { deLaFila, type DudaVista } from '@/modules/conta/erp10/dudas'
 import { aSalidoHoy, type DatosLinea, type EnvioDeUnAsiento, type SalidoHoy } from '@/modules/conta/erp10/salidaSola'
 import { getConnectorCredentialsStatus, saveConnectorCredentials } from '@/modules/integrations/services/connectorCredentialsService'
 
-type Fila = Record<string, unknown>
+export type Fila = Record<string, unknown>
 const str = (x: unknown) => (typeof x === 'string' && x.trim() ? x : null)
 
 /**
@@ -187,9 +187,18 @@ export async function leerEmpresaErp10(companyId: string): Promise<EmpresaErp10>
 }
 
 /** X38 · Una factura que ya está en ERP10 y su asiento, en texto para copiar (sin nombres ni NIF). Solo lee. */
-export async function mirarFacturaErp10(companyId: string, ejercicio: string, serie: string, documento: number): Promise<string> {
-  const d = await invocar({ company_id: companyId, accion: 'mirar', ejercicio, serie, documento })
-  return String(d.texto ?? '')
+/** A28 · Lo más que espera la pantalla a «Mirar» (la función contesta en menos de un minuto; con margen). */
+export const MIRAR_ESPERA_MS = 100_000
+export async function mirarFacturaErp10(companyId: string, ejercicio: string, serie: string, documento: number, o: { esperaMs?: number; invocar?: (b: Fila) => Promise<Fila> } = {}): Promise<string> {
+  // A28 · Nunca «Leyendo la factura en ERP10…» para siempre: si no contesta a tiempo, se dice.
+  let reloj: ReturnType<typeof setTimeout> | undefined
+  const tope = new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error('ERP10 no ha contestado a tiempo. No se ha escrito nada: vuelve a pulsar «Mirar» dentro de un rato.')), o.esperaMs ?? MIRAR_ESPERA_MS) })
+  try {
+    const d = await Promise.race([(o.invocar ?? invocar)({ company_id: companyId, accion: 'mirar', ejercicio, serie, documento }), tope])
+    const texto = String(d.texto ?? '').trim()
+    if (!texto) throw new Error('ERP10 no ha devuelto nada de esa factura.')
+    return texto
+  } finally { clearTimeout(reloj) }
 }
 
 /**

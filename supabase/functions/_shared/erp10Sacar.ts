@@ -13,7 +13,7 @@
 // Los dos, con puertos: sin red ni base aquí (las pruebas, con el ERP10 simulado).
 
 import { loQueSaleDesdeLaBase, type BaseCruda } from './erp10DesdeLaBase.ts'
-import { partidasDeLoQueSale, sacarUno, type PuertoEscribir, type Resultado } from './erp10Escribir.ts'
+import { partidasDeLoQueSale, PRIMERA_SUBCLASE, sacarUno, SIN_COMPROBAR_SUBCLASE, subclaseDe, type PuertoEscribir, type Resultado, type Subclase } from './erp10Escribir.ts'
 
 export type Partida = { entry_id: string; clase: 'recibida' | 'emitida' | 'asiento'; huella: string }
 
@@ -61,12 +61,45 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
   return { resultados, quedan, sinApuntar }
 }
 
+// ── A28 · La primera de una subclase (una recibida con retención), sola ─────────────────────
+
+/** Si ya ha salido una de la subclase (la más antigua) y si se ha dado por igualada después en el paso 3. */
+export type Probada = { primera: string | null; igualada: boolean }
+
+/**
+ * A28 · El botón: la primera de una subclase (una recibida con retención) sale sola, y las demás de esa subclase después de
+ * comprobarla en el paso 3. Lo demás de la salida sigue su camino. Sin probar: sale la primera y las otras vuelven sin
+ * mandarse («sale sola, para probar»); con la de prueba sin igualar: no sale ninguna de la subclase. Nada se escribe de las
+ * que se apartan (ni en ERP10 ni en su envío): vuelven a salir al pulsar otra vez.
+ */
+export function apartarSubclase<T extends { clase: string; entryId: string; api?: unknown }>(salen: readonly T[], sub: Subclase, p: Probada):
+  { salen: T[]; apartadas: { entryId: string; porque: string }[] } {
+  if (p.primera && p.igualada) return { salen: [...salen], apartadas: [] }
+  const quedan: T[] = []
+  const apartadas: { entryId: string; porque: string }[] = []
+  let primeraDentro = false
+  for (const x of salen) {
+    if (subclaseDe(x) !== sub) { quedan.push(x); continue }
+    if (!p.primera && !primeraDentro) { primeraDentro = true; quedan.push(x); continue }
+    apartadas.push({ entryId: x.entryId, porque: p.primera ? SIN_COMPROBAR_SUBCLASE[sub] : PRIMERA_SUBCLASE[sub] })
+  }
+  return { salen: quedan, apartadas }
+}
+/** A28 · Lo que la cola deja parado de una subclase sin probar: la prueba la hace una persona, con el botón. */
+export const PARADA_SUBCLASE: Record<Subclase, string> = {
+  recibida_retencion: 'Lleva retención y es de las primeras de esta sociedad: no sale sola. Sácala con «Salida a ERP10» (la primera, sola), compruébala en el paso 3 y después saca las demás con el botón; las siguientes ya saldrán solas.',
+}
+
 // ── La cola ─────────────────────────────────────────────────────────────────────────
 
 export type EnCola = { entry_id: string; account_id: string; company_id: string; entry_date: string }
 
 /** Lo de una empresa para la cola: su base de un mes y sus puertos de ese mes (o null: ya no está conectada). */
-export type EmpresaEnCola = { base(mes: string): Promise<BaseCruda>; puerto(mes: string): PuertoEscribir & PuertoApuntar }
+export type EmpresaEnCola = {
+  base(mes: string): Promise<BaseCruda>; puerto(mes: string): PuertoEscribir & PuertoApuntar
+  /** A28 · Si la subclase ya está probada (salió una y se igualó después). Sin esto, ninguna subclase sale sola. */
+  probada?(sub: Subclase): Promise<Probada>
+}
 
 export interface PuertoCola {
   pendientes(limite: number): Promise<EnCola[]>
@@ -108,7 +141,21 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; tope?:
           await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: x.porque, como: 'excel' })
           r.parados++
         }
-        const hecho = await sacarYApuntar({ ...base, noSalen: [] }, puerto, tope)
+        // A28 · Una subclase sin probar (una recibida con retención antes de que una se haya comprobado en el paso 3): la cola
+        // no la saca; se queda parada con su porqué (no la vuelve a coger) y la saca una persona con el botón.
+        const probadas = new Map<Subclase, boolean>()
+        const salen = []
+        for (const x of base.salen) {
+          const sub = subclaseDe(x)
+          if (!sub) { salen.push(x); continue }
+          if (!probadas.has(sub)) { const pr = e.probada ? await e.probada(sub) : null; probadas.set(sub, !!pr?.primera && pr.igualada) }
+          if (probadas.get(sub)) { salen.push(x); continue }
+          const t = await puerto.tomar(x.entryId, 'recibida')
+          if (!t.tomado) continue
+          await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: PARADA_SUBCLASE[sub], intentos: Math.max(3, t.envio.intentos) })
+          r.parados++
+        }
+        const hecho = await sacarYApuntar({ ...base, salen, noSalen: [] }, puerto, tope)
         r.en_erp10 += hecho.resultados.filter((x) => x.estado === 'en_erp10').length
         r.ya_estaban += hecho.resultados.filter((x) => x.estado === 'ya_estaba').length
         r.no_pudo += hecho.resultados.filter((x) => x.estado === 'no_pudo').length
