@@ -1,50 +1,61 @@
 // src/modules/conta/nucleo/ventanas/FondoEscritorio.tsx
 //
-// E1 · Lo que se ve detrás de las ventanas, abajo a la derecha (Julio, 05/12 22:14: «algo más colorido que le dé
-// alegría»): un dibujo nuestro, de línea, con los colores de Sumied (una factura con su ✓, un libro mayor abierto y unos
-// documentos), y el logo de Sumied a todo color. Las ventanas lo tapan; no se pulsa ni lo lee el lector de pantalla.
+// E1 · Lo que se ve detrás de las ventanas, abajo a la derecha, como el «Shine Despachos» de ERP10 pero nuestro (Julio,
+// 05/12 22:14 y 22:31: «algo más colorido que le dé alegría», «el logo más grande y los dibujos más alegres»): un dibujo
+// plano y amable, con el azul y el turquesa de Sumied y acentos cálidos (amarillo sol, coral, verde claro): una carpeta, un
+// libro mayor, una factura con su ✓, una gráfica que sube, una moneda y unos destellos. Debajo, el logo de Sumied a todo
+// color y grande. Las ventanas lo tapan; no se pulsa ni lo lee el lector de pantalla.
 
 import { LogoHorizontal } from '@/marca/PiezasMarca'
 
-const BLANCO = 'rgba(255,255,255,.92)'
-const SUAVE = 'rgba(255,255,255,.55)'
+const AZUL = '#0A5BF0'
+const AZUL_CLARO = '#0A8EFF'
 const TURQUESA = '#06E6DC'
-const AZUL = '#0A8EFF'
+const AMARILLO = '#FFC93C'
+const NARANJA = '#FFB020'
+const CORAL = '#FF7A6B'
+const VERDE = '#7BE0A0'
+const BLANCO = '#FFFFFF'
+const TINTA = '#172443'
 
 function Dibujo() {
   return (
-    <svg className="k-fondo-dibujo" viewBox="0 0 340 210" width="340" height="210" aria-hidden="true" focusable="false"
-      fill="none" strokeLinecap="round" strokeLinejoin="round">
-      {/* Los documentos de detrás, apilados */}
-      <g stroke={SUAVE} strokeWidth="2.5">
-        <path d="M24 46 l70 -14 l22 104 l-70 14 z" />
-        <path d="M40 30 l70 -10 l15 96" />
+    <svg className="k-fondo-dibujo" viewBox="0 0 420 260" width="420" height="260" aria-hidden="true" focusable="false" strokeLinecap="round" strokeLinejoin="round">
+      {/* La sombra en el suelo */}
+      <ellipse cx="215" cy="240" rx="190" ry="13" fill="rgba(0,0,0,.18)" />
+      {/* La carpeta amarilla, detrás */}
+      <path d="M40 92 q0 -12 12 -12 h52 l14 14 h76 q12 0 12 12 v118 q0 12 -12 12 h-142 q-12 0 -12 -12 z" fill={AMARILLO} />
+      <path d="M40 112 h166 v104 q0 12 -12 12 h-142 q-12 0 -12 -12 z" fill={NARANJA} />
+      {/* El libro mayor, abierto, encima de la carpeta */}
+      <path d="M86 128 q42 -18 84 0 v92 q-42 -18 -84 0 z" fill={BLANCO} />
+      <path d="M170 128 q42 -18 84 0 v92 q-42 -18 -84 0 z" fill="#EAF3FF" />
+      <path d="M170 128 v92" stroke={AZUL} strokeWidth="3" />
+      <g stroke={AZUL_CLARO} strokeWidth="4">
+        <path d="M100 146 h54 M100 162 h54 M100 178 h40 M100 194 h48" />
+        <path d="M186 146 h54 M186 162 h40 M186 178 h54 M186 194 h30" />
       </g>
-      {/* El libro mayor, abierto: dos páginas con sus rayas y la columna del debe y el haber */}
-      <g stroke={BLANCO} strokeWidth="3">
-        <path d="M92 150 q38 -16 76 0 v-92 q-38 -16 -76 0 z" />
-        <path d="M168 150 q38 -16 76 0 v-92 q-38 -16 -76 0" />
-        <path d="M168 58 v92" />
+      {/* La gráfica que sube: verde, turquesa y azul */}
+      <rect x="18" y="156" width="60" height="74" rx="12" fill={BLANCO} />
+      <rect x="28" y="200" width="11" height="20" rx="3" fill={VERDE} />
+      <rect x="43" y="186" width="11" height="34" rx="3" fill={TURQUESA} />
+      <rect x="58" y="170" width="11" height="50" rx="3" fill={AZUL} />
+      {/* La factura, delante, con su total en coral y su ✓ */}
+      <path d="M262 50 q0 -12 12 -12 h84 q12 0 12 12 v156 l-12 -8 l-12 8 l-12 -8 l-12 8 l-12 -8 l-12 8 l-12 -8 l-12 8 z" fill={BLANCO} />
+      <rect x="278" y="62" width="46" height="10" rx="5" fill={TINTA} />
+      <g stroke="#C9D7EA" strokeWidth="6">
+        <path d="M278 92 h74 M278 112 h74 M278 132 h56" />
       </g>
-      <g stroke={SUAVE} strokeWidth="2">
-        <path d="M104 74 h52 M104 88 h52 M104 102 h52 M104 116 h40 M104 130 h46" />
-        <path d="M180 74 h52 M180 88 h52 M180 102 h52 M180 116 h52 M180 130 h34" />
-        <path d="M136 66 v72 M212 66 v72" stroke={AZUL} strokeWidth="2" />
-      </g>
-      {/* La factura, delante, con sus líneas, el total y su ✓ */}
-      <g>
-        <path d="M232 40 h66 l16 16 v110 l-9 -6 l-9 6 l-9 -6 l-9 6 l-9 -6 l-9 6 l-9 -6 l-9 6 z" fill="rgba(10,91,240,.35)" stroke={BLANCO} strokeWidth="3" />
-        <path d="M298 40 v16 h16" stroke={BLANCO} strokeWidth="3" />
-        <path d="M246 66 h34 M246 80 h52 M246 94 h52 M246 108 h40" stroke={SUAVE} strokeWidth="2.2" />
-        <path d="M270 128 h30" stroke={TURQUESA} strokeWidth="3.2" />
-        <circle cx="306" cy="58" r="22" fill="#0A5BF0" stroke={TURQUESA} strokeWidth="3.4" />
-        <path d="M295 58 l8 8 l14 -16" stroke="#FFFFFF" strokeWidth="4" />
-      </g>
-      {/* Un brillo, para que no sea solo línea */}
-      <g stroke={TURQUESA} strokeWidth="2.4">
-        <path d="M60 176 v12 M54 182 h12" />
-        <path d="M330 120 v8 M326 124 h8" />
-      </g>
+      <rect x="278" y="160" width="76" height="22" rx="11" fill={CORAL} />
+      <circle cx="368" cy="46" r="30" fill={TURQUESA} />
+      <path d="M353 46 l11 11 l19 -22" fill="none" stroke={BLANCO} strokeWidth="7" />
+      {/* La moneda, amarilla */}
+      <circle cx="232" cy="214" r="24" fill={AMARILLO} stroke={NARANJA} strokeWidth="5" />
+      <text x="232" y="224" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="26" fill="#B86E00">€</text>
+      {/* Destellos */}
+      <path d="M214 26 l5 13 l13 5 l-13 5 l-5 13 l-5 -13 l-13 -5 l13 -5 z" fill={AMARILLO} />
+      <path d="M404 120 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z" fill={VERDE} />
+      <circle cx="120" cy="60" r="7" fill={CORAL} />
+      <circle cx="402" cy="196" r="5" fill={TURQUESA} />
     </svg>
   )
 }
@@ -53,7 +64,7 @@ export function FondoEscritorio() {
   return (
     <div className="k-fondo" aria-hidden="true">
       <Dibujo />
-      <LogoHorizontal blanco alto={54} />
+      <div className="k-fondo-logo"><LogoHorizontal blanco alto={120} /></div>
     </div>
   )
 }
