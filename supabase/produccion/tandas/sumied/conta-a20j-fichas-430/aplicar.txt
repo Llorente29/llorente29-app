@@ -1,0 +1,9 @@
+# A20j · 8 clientes de QBO con su 430 atada a otra ficha del mismo cliente: «Emitir» paraba con «Esa subcuenta ya es de otro
+# tercero». 6: la 430, a la ficha de su código (la del NIF de hoy). 220 y 1013: el código, a la ficha con el NIF de Cegid.
+# Rama conta/a20j-fichas-430. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1000  Datos: 6 enlaces de 430, 2 filas de cobro, 2 fichas fiscales (de Cegid) y 2 «Atar». Con guarda y respaldo. Pide autorizo.
+#
+# No manda ni emite. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a20j-fichas-430.sql
+supabase/migrations/20261209T1000_a20j_fichas_430.sql

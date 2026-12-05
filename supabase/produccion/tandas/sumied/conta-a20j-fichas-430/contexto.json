@@ -1,0 +1,25 @@
+{
+ "_que": "A20j · contexto de producción (1000), medido en SOLO LECTURA el 03/12 a las 22:30: «Emitir» de noviembre de QBO para con «Esa subcuenta ya es de otro tercero» (0 de 213 emitidas). 8 clientes con su 4300XXXX atada a otra ficha: 144, 146, 263, 359, 418 y 521 (ficha de cobro con el NIF de Cegid; 430 en la ficha migrada con el NIE antiguo); 220 y 1013 (ficha de cobro sin el NIF de Cegid; 430 en la ficha que lo lleva). La 1000 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-03T21:30Z",
+ "tanda": {
+  "supabase/migrations/20261209T1000_a20j_fichas_430.sql": "bef057b87ff0cabf0222d9cf729584f0"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company_account_link",
+   "public.conta_cobro_cliente",
+   "public.customer_fiscal",
+   "public.conta_cegid_atado",
+   "public.conta_cliente_dato_cambio"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
