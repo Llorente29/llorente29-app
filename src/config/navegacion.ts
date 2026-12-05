@@ -283,6 +283,8 @@ export const CONTA = {
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
     /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
     importarEmpresa: 'administracion/importacion-empresa',
+    /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */
+    eliminarEmpresa: 'administracion/eliminar-empresa',
     /** A19 · «Cobros del mes», quitada en A19c (03/12): la dirección de antes lleva al Inicio de Clientes y cuotas (module.tsx). */
     elMesGestoria: 'ventas/clientes-y-cuotas/el-mes',
     // R23h · «Datos de los clientes»: la ficha de cada cliente, comparando Bitrix24, Cegid y GoCardless (desde Clientes).

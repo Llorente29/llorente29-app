@@ -19,3 +19,14 @@
 .a01-pie{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:11px;color:#1f2933}
 .a01-boton{border:1px solid #0b5281;background:#0b5281;color:#fff;padding:2px 12px;font-size:11px;cursor:pointer}
 .a01-boton:disabled{opacity:.45;cursor:default}
+/* A02 · Eliminar empresa: la misma ventana, solo cambia el color. */
+.a02-lista{flex:1;height:21px;border:1px solid #a0a0a0;background:#fff;font:inherit;padding:0 2px}
+.a02-frase{margin:6px 10px;font-size:11.5px}
+.a02-num{text-align:right;width:90px}
+.a02-total td{border-top:1px solid #c5ced6;font-weight:700}
+.a02-motivo{padding:6px;font-size:11.5px}
+.a02-motivo ul{margin:4px 0 0 18px;padding:0}
+.a02-confirmar{padding:0 0 8px}
+.a02-campo{height:21px}
+.a02-eliminar{background:#a0521d;border-color:#a0521d}
+.a01-link{background:none;border:0;padding:0;color:#0b5281;text-decoration:underline;cursor:pointer;font:inherit}
