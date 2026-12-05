@@ -1,0 +1,29 @@
+[
+ {
+  "id": "990-1",
+  "pr": 990,
+  "fecha": "2026-12-05T21:18:49Z",
+  "producto": "sumied",
+  "apartado": "Facturas expedidas",
+  "frase": "la ficha es la ventana «Introducción de facturas expedidas» de ERP10 (maqueta 18e3), con los colores de Sumied: serie 1, Cliente, Subcuenta ingresos y Cobro factura.",
+  "ruta": null
+ },
+ {
+  "id": "990-2",
+  "pr": 990,
+  "fecha": "2026-12-05T21:18:49Z",
+  "producto": "sumied",
+  "apartado": "Facturas expedidas",
+  "frase": "el Documento es el número de ERP10 en cuanto la factura está allí; la visualización enseña el asiento de la factura y el de su cobro.",
+  "ruta": null
+ },
+ {
+  "id": "990-3",
+  "pr": 990,
+  "fecha": "2026-12-05T21:18:49Z",
+  "producto": "sumied",
+  "apartado": "Facturas expedidas",
+  "frase": "el ⊕ de «Tipo de operación» abre «Otros datos»: fechas, tipo de factura, clave de régimen y desglose del IVA.",
+  "ruta": null
+ }
+]
