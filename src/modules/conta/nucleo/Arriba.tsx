@@ -52,7 +52,7 @@ function EmpresaYEjercicio({ ejercicios, ejercicio, elegirEjercicio }: {
       <button type="button" ref={boton} className="k-empresa" aria-expanded={abierto} aria-haspopup="true"
         aria-label={`${nombre}${ejercicio ? `, ejercicio ${ejercicio.codigo}` : ''}. Cambiar de empresa o de ejercicio`}
         onClick={() => { setBusca(''); alternar() }}>
-        <span className="k-empresa-nombre">{nombre}</span>
+        <span className="k-empresa-nombre" title={nombre}>{nombre}</span>
         {ejercicio && <><span className="k-sep" aria-hidden="true">·</span><span className="k-empresa-ejercicio">Ejercicio {ejercicio.codigo}</span></>}
         <ChevronDown size={12} aria-hidden="true" />
       </button>
@@ -224,7 +224,7 @@ export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBus
         {despacho && (
           <>
             <span className="k-sep" aria-hidden="true">·</span>
-            <span className="k-despacho" data-prueba="despacho">{esDespacho ? 'Despacho' : 'Cuenta'}: {despacho}</span>
+            <span className="k-despacho" data-prueba="despacho" title={despacho}>{esDespacho ? 'Despacho' : 'Cuenta'}: {despacho}</span>
           </>
         )}
       </div>

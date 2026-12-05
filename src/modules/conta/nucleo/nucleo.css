@@ -48,7 +48,7 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-arriba-izquierda { display: flex; align-items: center; min-width: 0; flex-shrink: 1; }
 .k-marca { display: inline-flex; align-items: center; line-height: 0; text-decoration: none; }
 .k-empresa { display: inline-flex; align-items: center; cursor: pointer; text-decoration: none; }
-.k-empresa-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-empresa-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k-buscador { display: flex; align-items: center; cursor: text; text-align: left; min-width: 0; }
 .k-buscador span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k-persona { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer; }
@@ -325,8 +325,20 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-arriba > .k-trabajo-fila .k-tecla { display: none; }
 .k-trabajo-otras { display: inline-flex; gap: 8px; flex-shrink: 0; }
 .k-arriba .k-trabajo-otras .k-estado-frase { color: #8a5a00; font-size: 11px; }
-.k-arriba:has(> .k-trabajo-fila) .k-buscador { width: 260px; min-width: 120px; }
-@media (max-width: 1500px) { .k-arriba:has(> .k-trabajo-fila) .k-buscador { width: 220px; } }
+/* Con la lista, lo abierto manda: tiene al menos 640 px (a 1366 caben cuatro ventanas); si falta sitio, encoge primero el
+ * despacho, luego el nombre de la empresa (con «…»; entero en su menú y al pasar el ratón) y el buscador. */
+.k-arriba > .k-trabajo-fila { min-width: 640px; }
+.k-arriba:has(> .k-trabajo-fila) .k-arriba-izquierda > * { flex-shrink: 0; }
+.k-arriba:has(> .k-trabajo-fila) .k-arriba-izquierda > .k-despacho { flex-shrink: 4; min-width: 0; }
+.k-arriba:has(> .k-trabajo-fila) .k-arriba-izquierda > .k-desplegable { flex-shrink: 1; min-width: 120px; }
+.k-arriba .k-desplegable > .k-empresa { max-width: 100%; min-width: 0; }
+.k-arriba:has(> .k-trabajo-fila) .k-arriba-derecha { flex-shrink: 1; min-width: 0; }
+.k-arriba:has(> .k-trabajo-fila) .k-buscador { flex: 0 1 260px; width: auto; min-width: 120px; }
+.k-persona-nombre { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1500px) {
+  .k-arriba:has(> .k-trabajo-fila) .k-buscador { flex-basis: 220px; }
+  .k-arriba > .k-trabajo-fila .k-trabajo-pestana { max-width: 150px; }
+}
 
 /* ── E1 · Las ventanas de la zona de trabajo (maqueta 18e1, aprobada por Julio el 05/12): espejo de ERP10 con los colores
  * de Sumied. La zona, en el gris oscuro de la 17d; cada ventana, donde la deja la 17d (casi toda la zona) o donde la dejó
