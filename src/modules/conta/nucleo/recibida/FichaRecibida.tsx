@@ -33,7 +33,7 @@
 // y «Es uno que ya tengo» (el foco al proveedor, con su lista abierta). Hasta
 // que tenga proveedor no se valida, y si se intenta, lo dice.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { rutaDocumentos, rutaFichaProveedor, rutaMayor, rutaRecibidaAMano, rutaRevisarFactura } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -45,7 +45,6 @@ import { calcularVencimiento } from '@/modules/conta/lib/cifras'
 import { LOCAL_COMUN } from '@/modules/conta/lib/recibidaAMano'
 import { guardarProrrataRecibida, leerProrrataEmpresa, textoPorcentaje } from '@/modules/conta/services/prorrataService'
 import { pctDeducibleDeLaFactura } from '@/modules/conta/lib/ivaDeducible'
-import { NOMBRE_SERIE, type Serie } from '@/modules/conta/lib/libro'
 import { useAvisoSalir, useCambiosSinGuardar, useNombreDePestana, usePestana, useSeVe } from '@/modules/conta/diseno/plantillas'
 import { conCambio, recordarLista } from '@/modules/conta/diseno/plantillas'
 import { LISTA_RECIBIDAS, filtrosDe, ventanaDe } from '@/modules/conta/documentos/recibidas'
@@ -69,15 +68,25 @@ import { Barra, BotonMas, Casilla as KCasilla, OtrosDatos, Ventana } from '../pi
 import { CasillaLupa } from '../piezas/Lupa'
 import { CasillaImporte } from '../piezas/Importe'
 import { MOTIVO_IMPORTE_DUDOSO, importeDudoso, leerImporte } from '../piezas/logica'
-import { aVisual, cambioDeLinea, conIvaDeducible, filasDePago, otroPago, pagoPorHacer, rotuloDeLaSuma, sumaDeContrapartidas } from './fichaErp10'
+import { aVisual, cambioDeLinea, conIvaDeducible, filasDePago, nombreDeSerie, otroPago, pagoPorHacer, rotuloDeLaSuma, sumaDeContrapartidas } from './fichaErp10'
 import { filasDeIva, loQueFalta, partirEnDosLineas } from './k13'
 import { apuntarUnPago, borrarPago, cambiarPago, leerPagos, sePuedeCambiarPago } from './pagosServicio'
 import { plataformasDeLaCuenta } from '@/modules/conta/services/asientoGeneralService'
 import './fichaErp10.css'
 import './ficha17d.css'
-import { accionDocumento, etiquetaValidado, franjaContabilizada, franjaDescartada, claveSePuedeModificar, franjaModificando, lineasQueCambian, porqueNoModificar, laAnterior, lineasDelHistorial, opcionesDeMas, textoCasillaProveedor, queFichaSeAbre, textoCambioAlGuardar, type ModoRecibida, type OpcionMas } from './contabilizada'
+import { AsientoVisto, BotonMas17, Caja, Calendario, LupaSola, Personas } from './piezas17d'
+import { FaltaEn } from './faltaEn'
+import { accionDocumento, etiquetaValidado, franjaContabilizada, franjaDescartada, claveSePuedeModificar, franjaModificando, lineasQueCambian, porqueNoModificar, lineasDelHistorial, opcionesDeMas, textoCasillaProveedor, queFichaSeAbre, textoCambioAlGuardar, type ModoRecibida, type OpcionMas } from './contabilizada'
 import { cambiarDocumentoContabilizada, leerHistorial, salioAErp10 } from './documentoServicio'
 import { PanelDocumento } from '../ficha/PanelDocumento'
+// E2 · Serie, documento, flechas, «Localización de registros», «Borrado» y la norma de los tickets sin nuestro nombre.
+import { ayudaDelDocumento, numeroQueSeVe, vecinos, type DocumentoSerie } from '../serie/serie'
+import { documentosDeLaSerie } from '../serie/servicio'
+import { LocalizacionRegistros } from '../serie/LocalizacionRegistros'
+import { BorradoDocumentos } from '../serie/BorradoDocumentos'
+import { seOfreceTicket } from '../serie/ticket'
+import { ticketAGasto } from '../serie/ticketServicio'
+import { leerDeQuien } from '@/modules/conta/services/deQuienService'
 import { cifra } from '../ficha/textos'
 import { useUltimo } from '../ficha/useUltimo'
 import { modificarRecibida, sePuedeModificar } from './modificarServicio'
@@ -116,7 +125,8 @@ const vacioAMano = (hoy: string): BorradorNucleo => ({ ...VACIO, fecha: hoy, iva
 const NO_SE_GUARDA = new Set(['documento', 'sinPdf', 'motivoSinPdf', 'estadoPago', 'pagoCuenta', 'pagoFecha'])
 const num = (x: string): number | null => { const n = Number(x.replace(/\./g, '').replace(',', '.')); return x.trim() && Number.isFinite(n) ? n : null }
 
-type Aviso = { tono: 'ok' | 'falta' | 'mal'; texto: string }
+/** E2 · `campo`: la casilla (su `sitio`) donde está lo que falta; el aviso se dice entero, debajo de la barra, y la casilla sale en ámbar. */
+type Aviso = { tono: 'ok' | 'falta' | 'mal'; texto: string; campo?: string }
 
 /**
  * Las casillas que cuentan para Intro, en el orden de la página (data-casilla): K11b, como ERP10 (concepto ERP10, K11
@@ -170,6 +180,14 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const ids = useMemo(() => listaDatos ?? [], [listaDatos])
   const pos = ids.indexOf(invoiceId)
   const ficha = useUltimo(useLeer(accountId && id ? () => leerFichaRecibida(accountId, id) : null, `${accountId}:${id}:ficha:${vuelta}`).datos, id)
+  // E2 · La serie 2 del ejercicio de la factura, por número (con el de ERP10 si salió): «Documento», ← → y la lupa.
+  const anioSerie = Number((fac?.fecha ?? hoy).slice(0, 4))
+  const serieLeida = useLeer(empresa ? () => documentosDeLaSerie(empresa, SERIE_RECIBIDAS, anioSerie) : null, `${empresa}:serie2:${anioSerie}:${vuelta}`)
+  const serieDocs = useUltimo(serieLeida.datos, `${empresa}:${anioSerie}`)
+  const [localizar, setLocalizar] = useState(false)
+  const [verBorrado, setVerBorrado] = useState<string | null>(null)
+  // E2 · ¿A nombre de quién va? (para ofrecer «Es un ticket sin nuestro nombre»).
+  const deQuien = useLeer(id ? () => leerDeQuien(id) : null, `${id}:de-quien:${vuelta}`)
   const localPropuesto = ficha ? ficha.localId ?? ficha.recepcion?.localId ?? null : undefined
   const papel = useLeer(fac && ficha ? async () => ({ url: await urlDelPapel(fac, ficha.lectura?.ruta ?? null) }) : null, `${id}:papel:${ficha ? 'f' : '-'}:${fac?.llegada?.ruta ?? fac?.papel ?? ''}`)
   const plazo = useLeer(fac?.proveedor?.id && accountId ? () => plazoDeLaFicha(accountId, fac.proveedor!.id) : null, `${accountId}:${fac?.proveedor?.id}:plazo`).datos
@@ -425,7 +443,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // K07 · ‹ después de validar y pasar vuelve a la que se acaba de validar (ya no está en la cola), y › desde ella, aquí.
   const deDonde = state as { vieneDe?: string; despues?: string } | null
   const siguiente = pos >= 0 && pos < ids.length - 1 ? ids[pos + 1] : pos < 0 && deDonde?.despues && deDonde.despues !== invoiceId ? deDonde.despues : null
-  const anterior = laAnterior({ vieneDe: deDonde?.vieneDe ?? null, actual: invoiceId, enLaCola: pos > 0 ? ids[pos - 1] : null })
+  // E2 · ← y → van por la serie (vecinosSerie); la cola de por revisar sigue con Intro («Guardar y siguiente»).
   const ir = useCallback((destino: string, aviso?: string, mas?: { vieneDe?: string; despues?: string }) => {
     const q = conCambio(search, { fila: destino })
     recordarLista(LISTA_RECIBIDAS, `${rutaDocumentos()}${q}`)
@@ -578,15 +596,15 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
       if (g !== true) { setAviso({ tono: 'mal', texto: g }); return }
       // K04b · Sin proveedor no se valida: se dice, y no se pasa.
       if (!b.proveedorId && !fac.proveedor?.id) {
-        setAviso({ tono: 'falta', texto: `${ed.hay ? 'Guardada, sin validar' : 'Sin validar'}: no conozco al que la emite${emisor?.nombre ? ` (${emisor.nombre})` : ''}. Dalo de alta o elige uno que ya tengas. No paso a la siguiente.` }); return
+        setAviso({ tono: 'falta', campo: 'f2-1', texto: `${ed.hay ? 'Guardada, sin validar' : 'Sin validar'}: no conozco al que la emite${emisor?.nombre ? ` (${emisor.nombre})` : ''}. Dalo de alta o elige uno que ya tengas. No paso a la siguiente.` }); return
       }
       const a = await leerAntesDelInicio(fac.id).catch(() => null)
       if (a?.preguntar || a?.traida || a?.respuesta === 'ya_estaba') {
-        setAviso({ tono: 'falta', texto: 'Guardada. Es de antes del día de inicio de Sumied: contesta si ya estaba contabilizada en «Más › La ficha completa». No paso a la siguiente.' }); return
+        setAviso({ tono: 'falta', campo: 'f1-5', texto: 'Guardada. Es de antes del día de inicio de Sumied: contesta si ya estaba contabilizada en «Más › La ficha completa». No paso a la siguiente.' }); return
       }
       const fresca = await leerFactura(fac.id)
       const faltaDoc = faltaDocumento({ tieneDocumento: !!(fresca.llegada || fresca.papel || ficha?.lectura?.ruta || fichero), sinPdf: b.sinPdf, fuente: ficha?.fuente ?? null })
-      if (faltaDoc) { setAviso({ tono: 'falta', texto: `Guardada, sin validar: ${faltaDoc} No paso a la siguiente.` }); setVuelta((v) => v + 1); return }
+      if (faltaDoc) { setAviso({ tono: 'falta', campo: 'f1-4', texto: `Guardada, sin validar: ${faltaDoc} No paso a la siguiente.` }); setVuelta((v) => v + 1); return }
       const r = await apuntarFactura(fresca, userName, userId, localPropuesto ?? null)
       refrescarCuentasMenu()
       if (!r.validado) { setAviso({ tono: 'falta', texto: `Guardada, sin validar: ${r.texto.replace(/^Apuntada y validada\.\s*/, '')} No paso a la siguiente.` }); setVuelta((v) => v + 1); return }
@@ -844,14 +862,36 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     : modo === 'descartada' ? franjaDescartada({ motivo: descarte?.motivo ?? null, quien: descarte?.quien ?? null }) : estado
   const lineasValidado = (asientoReal?.apuntes ?? []).map((x) => ({ codigo: x.cuenta, nombre: x.nombreCuenta, debe: x.debe || null, haber: x.haber || null }))
   const hayDocumento = !!documento
-  const opciones = opcionesDeMas({ modo, aMano, hayDocumento, porPagar: modo === 'contabilizada' && !pagada })
+  // E2 · Más › «Es un ticket sin nuestro nombre» (norma de Julio, 05/12) y «Borrar su asiento» (Borrado).
+  const ofreceTicket = !aMano && seOfreceTicket({ caso: deQuien.datos?.caso ?? null, contabilizada: modo === 'contabilizada', descartada: modo === 'descartada' })
+  const opciones = opcionesDeMas({ modo, aMano, hayDocumento, porPagar: modo === 'contabilizada' && !pagada, hayAsiento: !!fac?.asiento && modo !== 'descartada', ticket: ofreceTicket })
   const docAccion = accionDocumento({ modo, hayDocumento })
   const lineasHistorial = historial.datos ? lineasDelHistorial(historial.datos, validada ? { numero: fac?.asiento?.numero ?? null, cuando: asientoReal?.validadoEn ?? null, quien: asientoReal?.validadoPor ?? null } : null) : []
+  /** E2 · El ticket sin nuestro nombre: su pago del banco, como gasto contra el banco, y la recibida apartada. */
+  async function comoTicket() {
+    if (!fac || !empresa) return
+    const cuenta = b.gastos.find((g) => /^6/.test(g.cuenta.trim()))?.cuenta.trim() ?? ''
+    try {
+      const texto = await ticketAGasto({ invoiceId: fac.id, companyId: empresa, fecha: b.fecha || fac.fecha || hoy, totalCent: Math.round(totales.total * 100),
+        cuenta, concepto: `${b.numero || 'Ticket'}-${prov?.nombre ?? fac.propuesto?.nombre ?? ''}`.trim(), quien: userName ?? null })
+      setAviso({ tono: 'ok', texto }); setVuelta((v) => v + 1)
+    } catch (e) {
+      setAviso({ tono: 'falta', campo: 'c1-1', texto: `No se ha hecho: ${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}.` })
+    }
+  }
+  // E2 · El documento en la serie: el número que se ve (el de ERP10 si salió) y adónde llevan ← y →.
+  const enSerie: DocumentoSerie | null = fac?.asiento?.id ? (serieDocs ?? []).find((d) => d.id === fac.asiento!.id) ?? null : null
+  const numeroDoc = numeroQueSeVe({ numero: fac?.asiento?.numero ?? null, erp10Documento: enSerie?.erp10Documento ?? null })
+  const ayudaDoc = ayudaDelDocumento({ serie: SERIE_RECIBIDAS, numero: fac?.asiento?.numero ?? null, erp10Serie: enSerie?.erp10Serie ?? null, erp10Documento: enSerie?.erp10Documento ?? null })
+  const vecinosSerie = vecinos((serieDocs ?? []).filter((d) => d.origen === 'supplier_invoice' && !!d.origenId), modo === 'contabilizada' ? fac?.asiento?.numero ?? null : null)
+  const abrirDeLaSerie = (d: DocumentoSerie | null) => { if (d?.origenId && d.origenId !== invoiceId) salida.pedirSalir(() => ir(d.origenId!)) }
   const alPulsarMas = (o: OpcionMas) => {
     if (o.hace === 'completa') { setCompleta(true); return }
     if (o.id === 'historial') setVerHistorial(invoiceId)
     else if (o.id === 'abrir' && documento) window.open(documento.url, '_blank', 'noopener')
     else if (o.id === 'recuperar') void recuperarla()
+    else if (o.id === 'borrar' && fac?.asiento) setVerBorrado(invoiceId)
+    else if (o.id === 'ticket') void comoTicket()
     else if (o.id === 'documento') raiz.current?.querySelector<HTMLInputElement>(docAccion?.que === 'poner' ? '.kf-soltar input[type=file]' : '[data-prueba="cambiar-documento"]')?.click()
   }
   const conceptoTexto = propuesta?.concepto ?? (prov ? `${b.numero || 'Factura'}-${prov.nombre}` : '')
@@ -911,7 +951,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const visualFactura = aVisual(modo === 'contabilizada' ? lineasValidado : previa && totales.total !== 0 ? conIvaDeducible(previa.lineas, pct) : [])
 
 
+  const faltaEn = aviso?.campo && aviso.tono !== 'ok' ? { sitio: aviso.campo, texto: aviso.texto } : null
   return (
+    <FaltaEn.Provider value={faltaEn}>
     <div className="kf-ficha kf-recibida kr" ref={raiz} onKeyDown={(e) => { marcarTocada(); alPulsar(e) }} onPointerDown={marcarTocada} data-prueba="ficha-recibida-nucleo" aria-busy={cargando || leyendoPago || leyendoPropuesta || undefined}>
       {salida.aviso}
       <div className="kf-cuerpo kr-cuerpo">
@@ -924,14 +966,14 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               guardar={{ hacer: () => void guardarYSiguiente(), puede: puede && !cargando, titulo: enModificar ? 'Guardar lo modificado (Intro)' : 'Guardar, validar y la siguiente (Intro)', datos: { 'data-guardar-y-siguiente': '' } }}
               cancelar={{ hacer: () => (enModificar ? cancelarModificacion() : ed.descartar()), puede: ed.hay || enModificar, titulo: 'Cancelar lo escrito (Esc)' }}
               nuevo={{ hacer: () => salida.pedirSalir(() => navegar(rutaRecibidaAMano())), puede: !aMano, titulo: 'Factura nueva, a mano' }}
-              anterior={{ hacer: () => { if (anterior) salida.pedirSalir(() => ir(anterior, undefined, anterior === deDonde?.vieneDe ? { despues: invoiceId } : undefined)) }, puede: !aMano && !!anterior, titulo: 'La anterior' }}
-              siguiente={{ hacer: () => { if (siguiente) salida.pedirSalir(() => ir(siguiente)) }, puede: !aMano && !!siguiente, titulo: 'La siguiente' }}
+              anterior={{ hacer: () => abrirDeLaSerie(vecinosSerie.antes), puede: !!vecinosSerie.antes, titulo: vecinosSerie.antes ? `El documento anterior de la serie ${SERIE_RECIBIDAS} (${numeroQueSeVe(vecinosSerie.antes)})` : `No hay anterior en la serie ${SERIE_RECIBIDAS}` }}
+              siguiente={{ hacer: () => abrirDeLaSerie(vecinosSerie.despues), puede: !!vecinosSerie.despues, titulo: vecinosSerie.despues ? `El documento siguiente de la serie ${SERIE_RECIBIDAS} (${numeroQueSeVe(vecinosSerie.despues)})` : `No hay siguiente en la serie ${SERIE_RECIBIDAS}` }}
               documento={{ hacer: () => alPulsarMas({ id: 'abrir', texto: '' } as OpcionMas), puede: !!documento, hay: !!documento, titulo: documento ? 'Abrir el documento' : 'Sin documento' }}
               extra={<>
                 {/* 17d · «Ficha proveedor» con su icono, como ERP10 (apagado sin proveedor). */}
                 {provId
-                  ? <Link className="kp-barra-texto kr-barra-prov" to={`/conta/proveedores/${provId}`} data-prueba="ficha-proveedor">Ficha proveedor {PERSONAS}</Link>
-                  : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el proveedor">Ficha proveedor {PERSONAS}</span>}
+                  ? <Link className="kp-barra-texto kr-barra-prov" to={`/conta/proveedores/${provId}`} data-prueba="ficha-proveedor">Ficha proveedor <Personas /></Link>
+                  : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el proveedor">Ficha proveedor <Personas /></span>}
                 {!cargando && modo === 'contabilizada' && !enModificar && (
                   <button type="button" className="kp-barra-texto" data-prueba="modificar" disabled={!sePuede.datos?.puede}
                     title={porqueNoModificar(sePuede.datos ?? (sePuede.error ? { puede: false, porque: sePuede.error } : null)) ?? 'Modificar las cuentas del asiento, con el mismo número'}
@@ -947,6 +989,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 {cola && <span className="kf-cola">{cola}</span>}
               </>}
             />
+            {/* E2 · Lo que falta, entero (no cortado en la barra): debajo, y su casilla en ámbar. */}
+            {aviso && aviso.tono !== 'ok' && <p className="kr-falta-linea" role="alert" data-prueba="falta-linea">{aviso.texto}</p>}
             {confirmarDoc?.de === invoiceId && (
               <div data-prueba="confirmar-documento"><Duda fuerte="Confirma." texto={<>{docAccion?.que === 'cambiar_contabilizada' ? docAccion.confirmar : ''} El nuevo: «{confirmarDoc.file.name}». El asiento no cambia.</>}
                 principal={{ texto: 'Cambiarlo', hacer: () => void cambiarYa(confirmarDoc.file) }}
@@ -984,9 +1028,10 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 </Caja>
                 <Caja sitio="f1-s2" gris><input aria-label="Nombre de la serie" readOnly tabIndex={-1} value="FACTURAS RECIBIDAS" /></Caja>
                 {/* El documento: el número del asiento (lo pone el programa al validarla); su lupa, las otras facturas del proveedor. */}
+                {/* E2 · El documento en la serie: el número de ERP10 si salió, si no el de la serie 2; la lupa, «Localización de registros». */}
                 <Caja sitio="f1-4" rotulo="Documento" para="kf-serie" gris>
-                  <input id="kf-serie" readOnly tabIndex={-1} value={fac?.asiento?.numero ? String(fac.asiento.numero) : ''} title={fac?.asiento?.numero ? `Serie 2 · asiento ${fac.asiento.numero}` : 'Lo pone el programa al validarla'} />
-                  <LupaSola etiqueta="Las facturas del proveedor" puede={!!provId} hacer={() => provId && navegar(`${rutaDocumentos('todas')}${rutaDocumentos('todas').includes('?') ? '&' : '?'}proveedor=${encodeURIComponent(provId)}`)} />
+                  <input id="kf-serie" readOnly tabIndex={-1} value={modo === 'contabilizada' ? numeroDoc : ''} title={ayudaDoc} data-prueba="documento-serie" />
+                  <LupaSola etiqueta="Localización de registros" puede={!!empresa} hacer={() => setLocalizar(true)} />
                 </Caja>
                 <Caja sitio="f1-5" rotulo="Fecha introducción" para="kr-contable" gris={!cabEscribible} title={otrosL?.fechaContable ? 'La fecha contable escrita en «Otros datos»' : 'La de la factura'}>
                   {cabEscribible && otrosL
@@ -1519,7 +1564,17 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
         </div>
 
       </div>
+      {localizar && empresa && (
+        <LocalizacionRegistros companyId={empresa} serie={SERIE_RECIBIDAS} anio={anioSerie}
+          alCerrar={() => setLocalizar(false)} alElegir={(d) => { setLocalizar(false); abrirDeLaSerie(d) }} />
+      )}
+      {verBorrado === invoiceId && empresa && accountId && fac?.asiento && (
+        <BorradoDocumentos accountId={accountId} companyId={empresa} quien={userName ?? null}
+          asiento={{ id: fac.asiento.id, serie: SERIE_RECIBIDAS, numero: fac.asiento.numero, fecha: b.fecha || fac.fecha || '', concepto: conceptoTexto, estado: fac.asiento.estado }}
+          alCerrar={() => setVerBorrado(null)} alHecho={(texto) => { setVerBorrado(null); setAviso({ tono: 'ok', texto }); setVuelta((v) => v + 1) }} />
+      )}
     </div>
+    </FaltaEn.Provider>
   )
 }
 
@@ -1555,72 +1610,5 @@ function MayorDelProveedor({ apuntes, subcuenta, hay }: { apuntes: { fecha: stri
   )
 }
 
-// ── K13 · Las piezas de la 17b ──
-
-/**
- * Una casilla de la maqueta 17b: su caja en su sitio (`data-sitio`; las medidas, en ficha17b.css) y, en la primera línea,
- * su `data-campo`, el de la maqueta (lo compara la e2e k13/calco). El rótulo encima, en azul; la caja, blanca; en gris el
- * texto de las que no se escriben; en ámbar, la que conviene mirar. La lupa, detrás (o delante, `lupa="antes"`); el ⊕, `mas`.
- */
-function Caja({ sitio, campo, rotulo, para, centro = false, rotuloGris = false, rotuloDos = false, gris = false, ambar = false, num = false, total = false, lupa, mas, title, datos, estilo, children }: {
-  sitio: string; campo?: string; rotulo?: string; para?: string; centro?: boolean; rotuloGris?: boolean; rotuloDos?: boolean; gris?: boolean; ambar?: boolean; num?: boolean; total?: boolean
-  lupa?: 'antes' | 'grande'; mas?: ReactNode; title?: string; datos?: Readonly<Record<`data-${string}`, string>>; estilo?: CSSProperties; children: ReactNode
-}) {
-  return (
-    <div className="kr-c" data-sitio={sitio} data-campo={campo ?? (sitio.startsWith('f') || sitio === 'obs-1' ? sitio : undefined)} data-gris={gris ? 'si' : undefined} data-ambar={ambar ? 'si' : undefined}
-      data-num={num ? 'si' : undefined} data-total={total ? 'si' : undefined} data-lupa={lupa} title={title} style={estilo} {...datos}>
-      {rotulo !== undefined && <label className="kr-rot" htmlFor={para} data-centro={centro ? 'si' : undefined} data-gris={rotuloGris ? 'si' : undefined} data-dos={rotuloDos ? 'si' : undefined}>{rotulo}</label>}
-      {children}
-      {mas}
-    </div>
-  )
-}
-
-const LUPA = <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" /><path d="M15.5 15.5l5 5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg>
-
-/** La lupa de una casilla que no se escribe (el documento, el saldo, el NIF): abre lo que se busca desde ella. */
-function LupaSola({ etiqueta, hacer, puede = true }: { etiqueta: string; hacer: () => void; puede?: boolean }) {
-  return <button type="button" className="kr-lupa-sola" tabIndex={-1} aria-label={etiqueta} title={etiqueta} disabled={!puede} onClick={hacer}>{LUPA}</button>
-}
-
-/** El calendario detrás de una fecha, como ERP10: lleva a su casilla, que se escribe como en ERP10 (01/07/2026). */
-function Calendario({ para }: { para: string }) {
-  return <button type="button" className="kr-cal" tabIndex={-1} aria-label="Ir a la fecha" title="Escribe la fecha: 01/07/2026, 1/7/26 o 01072026" onClick={() => document.getElementById(para)?.focus()} />
-}
-
-/** El ⊕ de la 17b detrás de su casilla: otra línea, otro pago u «Otros datos». Apagado, dice por qué. */
-function BotonMas17({ etiqueta, hacer, puede = true, abierto, titulo, lleno = false }: { etiqueta: string; hacer: () => void; puede?: boolean; abierto?: boolean; titulo?: string; lleno?: boolean }) {
-  // 17d · El ⊕ de «Tipo de operación» va relleno, como el de ERP10; los demás, en hueco.
-  return (
-    <button type="button" className="kr-mas" aria-label={etiqueta} title={titulo ?? etiqueta} aria-expanded={abierto} disabled={!puede} onClick={hacer} data-pieza="mas" data-lleno={lleno ? 'si' : undefined}>
-      {lleno
-        ? <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="currentColor" /><path d="M12 6.5v11M6.5 12h11" stroke="#fff" strokeWidth="2.4" /></svg>
-        : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M12 7v10M7 12h10" stroke="currentColor" strokeWidth="2.2" /></svg>}
-    </button>
-  )
-}
-
-/** 17d · El icono de «Ficha proveedor», como el de ERP10 (dos personas). */
-const PERSONAS = <svg viewBox="0 0 26 16" width="26" height="16" aria-hidden="true"><circle cx="8" cy="4.5" r="3.6" fill="currentColor" /><circle cx="18" cy="4.5" r="3.6" fill="currentColor" /><path d="M1 16c0-5 3-7 7-7s7 2 7 7zM11 16c0-5 3-7 7-7s7 2 7 7z" fill="currentColor" /></svg>
 /** 17d · La serie de las recibidas (la 2 de Diez y ERP10: «FACTURAS RECIBIDAS»). */
 const SERIE_RECIBIDAS = 2
-/** 17d · El nombre de una serie, en mayúsculas como ERP10 (las de Sumied: NOMBRE_SERIE). */
-const nombreDeSerie = (serie: number | null | undefined): string => (serie ? (NOMBRE_SERIE[serie as Serie] ?? `SERIE ${serie}`).toUpperCase() : '')
-
-/** K13 · La cuenta de un apunte, entre paréntesis; la que falta, «(falta)» en ámbar (Julio, 24/11: nunca «()»). */
-function Cuenta({ codigo }: { codigo: string }) {
-  return codigo ? <i className="kp-visual-cuenta">({codigo})</i> : <i className="kp-visual-cuenta kr-falta" data-prueba="cuenta-falta">(falta)</i>
-}
-
-/** Un asiento visto como en la 17b: el debe a la izquierda («importe (cuenta) nombre») y el haber a la derecha. */
-function AsientoVisto({ lineas, cifra: c }: { lineas: ReturnType<typeof aVisual>; cifra: (n: number) => string }) {
-  const debe = lineas.filter((l) => l.lado === 'debe')
-  const haber = lineas.filter((l) => l.lado === 'haber')
-  if (!debe.length && !haber.length) return null
-  return (
-    <div className="kr-visual-cols">
-      <div aria-label="Debe">{debe.map((l, i) => <div className="kr-al" key={i} data-falta={l.cuenta ? undefined : 'si'} title={`${l.cuenta || 'Falta la cuenta'} · ${l.nombre}`}><b className="kp-num">{c(l.importe)}</b> <Cuenta codigo={l.cuenta} /><span>{l.nombre}</span></div>)}</div>
-      <div aria-label="Haber">{haber.map((l, i) => <div className="kr-ar" key={i} data-falta={l.cuenta ? undefined : 'si'} title={`${l.cuenta || 'Falta la cuenta'} · ${l.nombre}`}><span>{l.nombre}</span><span><Cuenta codigo={l.cuenta} /> <span className="kp-num">{c(l.importe)}</span></span></div>)}</div>
-    </div>
-  )
-}

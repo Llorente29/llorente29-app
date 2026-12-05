@@ -77,7 +77,7 @@
 
 
 /* ── La ventana: el título de ERP10 (con los colores de Sumied) sobre la ficha Y el documento; la pestaña, abajo ── */
-.kf-ficha.kf-recibida.kr { --kf-min-form: 874px; }
+.kf-ficha.kf-recibida.kr, .kf-ficha.kf-emitida.kr { --kf-min-form: 874px; }
 .kf-ficha.kr .kf-cuerpo { display: flex; }
 .kr .kr-izquierda { flex: 1; min-width: 0; display: flex; }
 .kr .kr-izquierda > .kp-ventana { width: 100%; max-width: none; flex: 1; font-size: var(--kr-letra); background: #fff; border: 1px solid #9fb4d6; font-family: Tahoma, 'Segoe UI', Arial, sans-serif; }
@@ -273,3 +273,33 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 }
+
+/* E2 · Lo que falta, entero, debajo de la barra (no cortado); la casilla, en ámbar (data-falta). */
+.kr .kr-falta-linea { margin: 2px 8px 4px; padding: 3px 8px; font-size: 12px; line-height: 1.35; white-space: normal;
+  background: #fff7e0; border: 1px solid #e3b341; color: #5c4400; }
+.kr .kr-c[data-falta='si'] { outline: 2px solid #e3b341; outline-offset: -1px; }
+
+/* E2 · «Localización de registros», calcada de ERP10 (captura del 05/12): ventana estrecha y alta, título con ✕, una lupa
+   arriba y la lista con la cabecera de color. Solo cambia el color (el de Sumied). */
+.kr-localizar { width: 340px; height: min(78vh, 840px); display: flex; flex-direction: column; background: #fff; border: 1px solid #9aa9b8;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .25); font-size: 12px; }
+.kr-localizar-titulo { display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 4px 0 8px; background: #f3f6f9; }
+.kr-localizar-aspa { border: 0; background: none; font-size: 14px; cursor: pointer; padding: 0 6px; }
+.kr-localizar-lupa { display: flex; align-items: center; gap: 6px; padding: 4px 6px; color: var(--kr-azul, #1f4e79); }
+.kr-localizar-lupa button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; }
+.kr-localizar-lupa input { flex: 1; height: 22px; font-size: 12px; }
+.kr-localizar-lista { flex: 1; overflow: auto; margin: 0 6px 6px; border-right: 1px solid #c9d3dc; }
+.kr-localizar-lista table { width: 100%; border-collapse: collapse; }
+.kr-localizar-lista th { background: #cfe0f1; text-align: left; font-weight: 400; padding: 2px 4px; position: sticky; top: 0; }
+.kr-localizar-lista td { padding: 2px 4px; border-bottom: 1px solid #e6ecf1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.kr-localizar-lista tr[aria-selected='true'] td { background: #e3eef8; }
+.kr-localizar-lista tr[data-anulado='si'] td { color: #8a96a3; }
+
+/* E2 · «Borrado de documentos contables» (maqueta 18e2). */
+.kr-borrado { width: min(760px, 94vw); }
+.kr-borrado-uno { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #c9d3dc; }
+.kr-borrado-uno label { display: flex; flex-direction: column; gap: 2px; max-width: 420px; }
+.kr-borrado-uno input { height: 22px; font-size: 12px; }
+
+/* E3 · La línea del asiento del cobro (X23) en la expedida: en su sitio, encima de la visualización, y en varias líneas si no cabe. */
+.kr .kr-nota-cobro { margin: 2px 0 4px; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }

@@ -1,0 +1,8 @@
+{
+ "_que": "E2 · contexto de producción (0400), medido en SOLO LECTURA el 05/12 con la consulta de analizar.mjs sql-contexto (CAMINO_TABLAS y CAMINO_FUNCIONES del workflow): existe conta_factura_descartar (cuerpo de partida de la cabecera, md5 de prosrc 98793672…); no existen conta_documento_borrado ni las cuatro funciones nuevas (la tabla del borrado de las tandas, conta_asiento_borrado, es otra y no se toca); nada en el camino del pedido; no está en el historial.",
+ "medido": "2026-12-05T19:06Z",
+ "tanda": {
+  "supabase/migrations/20261210T0400_e2_serie_borrado.sql": "aeb6d1ea6b04aa7c7fedd4bc21163324"
+ },
+ "contexto": {"tablas":[],"funciones":["public.conta_factura_descartar(uuid,text,text)"],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

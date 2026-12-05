@@ -1,0 +1,20 @@
+[
+ {
+  "id": "989-1",
+  "pr": 989,
+  "fecha": "2026-12-05T20:36:45Z",
+  "producto": "sumied",
+  "apartado": "Contabilidad",
+  "frase": "cada pantalla se abre en su ventana, como en ERP10: se mueve, cambia de tamaño, se minimiza, se maximiza y se apilan; las abiertas salen en la barra de arriba.",
+  "ruta": null
+ },
+ {
+  "id": "989-2",
+  "pr": 989,
+  "fecha": "2026-12-05T20:36:45Z",
+  "producto": "sumied",
+  "apartado": "Recibidas",
+  "frase": "el botón de Asientos abre «Introducción de facturas recibidas» con una factura nueva; Utilidades trae los grupos de ERP10.",
+  "ruta": null
+ }
+]

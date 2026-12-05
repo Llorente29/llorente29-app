@@ -40,6 +40,8 @@ export interface Boton {
   /** Las direcciones que son suyas (gana la más larga). */
   prefijos: string[]
   solo?: Condicion
+  /** Sale si la empresa o la cuenta cumple ALGUNA (Importación empresa: asesoría o gestoría). */
+  soloAlguna?: Condicion[]
   interruptor?: Interruptor
   /** La clave de su contador (esqueleto/contadoresPestanas.ts), si lo lleva. */
   contador?: string
@@ -91,14 +93,17 @@ const b = (id: string, etiqueta: string, icono: IconoNucleo, ruta: string, prefi
 
 // N08: «Asientos», como en ERP10, abre la introducción de asientos (la ficha del asiento); se marca también en el diario y en cada asiento.
 const ASIENTOS = b('asientos', 'Asientos', 'asientos', R.nuevoAsiento, [R.nuevoAsiento, R.libroDiario], { contador: 'contabilidad.asientos', pestana: 'Asiento' })
-const EMITIDAS = b('emitidas', 'Emitidas', 'emitidas', R.facturasVenta, [R.facturasVenta], { pestana: 'Facturas emitidas' })
 // K05 · En la cinta de Asientos, «Emitidas» es la ficha (ERP10, «Introducción de facturas expedidas»): la primera por revisar o una a mano.
-// En Facturación sigue siendo la lista (EMITIDAS).
-const EMITIDAS_ASIENTOS = b('emitidas', 'Emitidas', 'emitidas', R.emitidasPorRevisar, [R.facturasVenta], { pestana: 'Facturas emitidas' })
+// E1 · La lista de emitidas sale de C y de F (maqueta 18e1).
+// E3 (maqueta 18e3) · Como «Recibidas» en el E1: «Expedidas» abre «Introducción de facturas expedidas» con una nueva (ERP10); se
+// marca también en la de cada asiento. Las por revisar siguen en su ruta (emitidasPorRevisar).
+const EMITIDAS_ASIENTOS = b('emitidas', 'Emitidas', 'emitidas', R.emitidaAMano, [R.facturasVenta], { pestana: 'Introducción de facturas expedidas' })
 // «Ventas» a secas (lo de antes) lleva aquí, como en la barra de hoy.
 // R05 (decisión 9): con hostelería o con «ventas por día» encendido, como Cierres del día en la barra de hoy.
 const VENTAS_DIA = b('ventasDia', 'Ventas del día', 'ventasDia', R.cierres, [R.cierres, R.ventas], { solo: 'ventas_por_dia', pestana: 'Ventas del día' })
-const RECIBIDAS = b('recibidas', 'Recibidas', 'recibidas', R.documentos, [R.documentos], { contador: 'compras.recibidas', pestana: 'Facturas recibidas' })
+// E1 (maqueta 18e1) · «Recibidas», como en ERP10, abre «Introducción de facturas recibidas» con una nueva (no la lista); se
+// marca también en la ficha de cada recibida. La lista de recibidas sale de C (y de F).
+const RECIBIDAS = b('recibidas', 'Recibidas', 'recibidas', R.recibidaAMano, [R.recibidaAMano, 'documentos/recibidas'], { contador: 'compras.recibidas', pestana: 'Introducción de facturas recibidas' })
 // X29 · Julio (23/11): «Conciliar» (la Gestión de extractos bancarios de ERP10), la primera; la Introducción de asientos
 // por tesorería del X28 se llama «Asiento manual».
 const CONCILIAR = b('conciliar', 'Conciliar', 'bancos', `${R.bancos}/conciliar`, [`${R.bancos}/conciliar`], { contador: 'bancos.movimientos', pestana: 'Conciliar' })
@@ -124,6 +129,9 @@ const PLATAFORMAS = b('plataformas', 'Plataformas', 'plataformas', `${R.terceros
 const SOCIOS = b('socios', 'Socios de marca', 'clientes', `${R.terceros}?ver=socios`, [R.terceros], { ver: 'socios', solo: 'hosteleria', pestana: 'Socios de marca' })
 
 const DOCUMENTOS = b('documentos', 'Documentos', 'documentos', R.puerta, [R.puerta], { pestana: 'Documentos' })
+// E1 · La lista de las recibidas leídas por revisar sale de C › Asientos (allí, «Recibidas» abre la ficha nueva, como ERP10):
+// queda en Importaciones, con lo que llega (regla 7: toda pantalla tiene su sitio). Por decidir con la K13r-b.
+const POR_REVISAR = b('porRevisar', 'Leídas por revisar', 'recibidas', R.documentos, [R.documentos], { pestana: 'Facturas leídas por revisar' })
 const ESPERAS = b('esperas', 'Qué esperas cada mes', 'esperas', R.queEsperas, [R.queEsperas], { pestana: 'Qué esperas cada mes' })
 const EXTRACTO = b('extracto', 'Traer el extracto', 'extracto', `${R.bancos}/subir`, [`${R.bancos}/subir`], { pestana: 'Traer el extracto' })
 // N09a · ERP10, como su «Importación desde fichero»: traer de ERP10 (N07) y la salida a ERP10 (X04). Las
@@ -166,7 +174,6 @@ const REGLAS = b('reglas', 'Reglas del banco', 'utilidades', `${R.bancos}/reglas
 // «Conexión del banco» está hoy en Cuentas y extractos.
 const CONCILIADOS = b('conciliados', 'Conciliados', 'hecho', `${R.bancos}/movimientos?ver=casados`, [`${R.bancos}/movimientos`], { pestana: 'Conciliados' })
 const CONEXION: Boton = { ...CUENTAS_BANCO, id: 'conexion', etiqueta: 'Conexión del banco', atajo: true }
-const DISENO = b('diseno', 'Muestra del diseño', 'diseno', R.sistemaDiseno, [R.sistemaDiseno], { pruebas: true, pestana: 'Muestra del diseño' })
 
 const CALENDARIO = b('calendario', 'Calendario', 'calendario', R.impuestos, [R.impuestos], { contador: 'impuestos.calendario', pestana: 'Impuestos' })
 const TRIMESTRE = b('trimestre', 'Trimestre', 'trimestre', `${R.impuestos}/trimestre`, [`${R.impuestos}/trimestre`, `${R.impuestos}/empresa`, `${R.impuestos}/iva`], { pestana: 'Trimestre' })
@@ -198,6 +205,11 @@ const FACTURAS_MES = b('facturasMes', 'Facturas del mes', 'facturacion', R.factu
 const FACTURAR_MES = b('facturarMes', 'Facturar el mes', 'facturacion', R.facturarMes, [R.facturarMes], { solo: 'gestoria', pestana: 'Facturar el mes' })
 
 const atajo = (x: Boton): Boton => ({ ...x, atajo: true })
+// A01 · Administración › «Importación empresa» (Julio, 05/12: de ERP10 a Sumied los ~200 clientes de QBO, inactivos).
+const IMPORTACION_EMPRESA = b('importacionEmpresa', 'Importación empresa', 'documentos', R.importarEmpresa, [R.importarEmpresa], { soloAlguna: ['asesoria', 'gestoria'], pestana: 'Importación empresa' })
+// A02 · «Eliminar empresa» (Julio, 05/12 21:52): no está en ERP10; va junto a «Importación empresa», en Utilidades empresas.
+// Como ella, solo de un despacho (asesoría o gestoría): el módulo A sale para toda cuenta, por «Usuarios».
+const ELIMINAR_EMPRESA = b('eliminarEmpresa', 'Eliminar empresa', 'borrado', R.eliminarEmpresa, [R.eliminarEmpresa], { soloAlguna: ['asesoria', 'gestoria'], pestana: 'Eliminar empresa' })
 // K13r · La cinta de ERP10 (maqueta 17d, la tabla de dónde va cada botón aprobada por Julio el 05/12).
 const chico = (x: Boton): Boton => ({ ...x, chico: true })
 /** Lo que ERP10 tiene y Sumied aún no: en su sitio, apagado. */
@@ -258,7 +270,7 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'importaciones', etiqueta: 'Importaciones', grupos: [
-          { titulo: 'Documentos', botones: [DOCUMENTOS, ESPERAS] },
+          { titulo: 'Documentos', botones: [DOCUMENTOS, POR_REVISAR, ESPERAS] },
           { titulo: 'Bancos', botones: [EXTRACTO] },
           { titulo: 'Diez', botones: [DIEZ] },
           { titulo: 'ERP10', botones: [TRAER_ERP10, SALIDA_ERP10] },
@@ -276,11 +288,17 @@ export const MODULOS: Modulo[] = [
         ],
       },
       {
-        // K13r · Lo de la pestaña Tesorería de antes que no es el botón Tesorería: los bancos, aquí.
+        // E1 (maqueta 18e1) · Los grupos de ERP10, en su orden; lo que Sumied aún no tiene, apagado. Detrás, lo de Sumied que ya
+        // estaba aquí (el cierre y los bancos, K13r), para no perderlo.
         id: 'utilidades', etiqueta: 'Utilidades', grupos: [
+          { titulo: 'Gráficas', botones: [apagado('graficas', 'Gráficas', 'estados')] },
+          { titulo: 'Conciliación', botones: [{ ...CONCILIAR, id: 'conciliacion', etiqueta: 'Conciliación', atajo: true }, apagado('punteo', 'Punteo', 'hecho')] },
+          { titulo: 'Procesos entre contabilidades', botones: [apagado('traspasos', 'Traspasos', 'documentos'), apagado('consolidacion', 'Consolidación', 'documentos')] },
+          { titulo: 'Generales', botones: [chico(apagado('renumerar', 'Renumerar', 'asientos')), chico(apagado('errores', 'Búsqueda de errores', 'buscar')),
+            chico(apagado('duplicadas', 'Facturas duplicadas', 'recibidas')), chico(apagado('cambioSubcuentas', 'Cambio de subcuentas', 'asientos')),
+            chico(apagado('bloquear', 'Bloquear movimientos', 'cierre'))] },
           { titulo: 'Cierre', botones: [EJERCICIOS, CERRAR_MES] },
           { titulo: 'Bancos', botones: [SIN_JUSTIFICANTE, BANCOS, atajo(EXTRACTO), CONCILIADOS, CUENTAS_BANCO, PRESTAMOS, REGLAS, CONEXION] },
-          { titulo: 'Diseño', botones: [DISENO] },
         ],
       },
       { id: 'financiera', etiqueta: 'Financiera', grupos: [{ titulo: 'Financiera', botones: [apagado('financiera', 'Análisis financiero', 'estados')] }] },
@@ -293,8 +311,9 @@ export const MODULOS: Modulo[] = [
   {
     id: 'facturacion', etiqueta: 'Facturación', letra: 'F', nombreErp10: 'Facturación', icono: 'facturacion',
     pestanas: [
-      { id: 'ventas', etiqueta: 'Ventas', grupos: [{ titulo: 'Ventas', botones: [atajo(EMITIDAS), COBROS, LIQUIDACIONES, atajo(VENTAS_DIA)] }] },
-      { id: 'compras', etiqueta: 'Compras', grupos: [{ titulo: 'Compras', botones: [atajo(RECIBIDAS), MIRAR, PAGOS, REPARTIDORES] }] },
+      // E1 · Sin recibidas ni emitidas: lo contable entra por C (Asientos › Recibidas y Expedidas). F se audita aparte.
+      { id: 'ventas', etiqueta: 'Ventas', grupos: [{ titulo: 'Ventas', botones: [COBROS, LIQUIDACIONES, atajo(VENTAS_DIA)] }] },
+      { id: 'compras', etiqueta: 'Compras', grupos: [{ titulo: 'Compras', botones: [MIRAR, PAGOS, REPARTIDORES] }] },
     ],
   },
   {
@@ -309,21 +328,22 @@ export const MODULOS: Modulo[] = [
     pestanas: gruposDeLaboral().map((g) => ({ id: `laboral-${g.titulo.toLowerCase().replace(/\s+/g, '-')}`, etiqueta: g.titulo, grupos: [g] })),
   },
   {
-    id: 'despacho', etiqueta: 'Despacho', letra: 'D', nombreErp10: 'Despacho', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
-    pestanas: [{ id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
+    // A01 · La cinta de Administración de ERP10 (capturas del 05/12, maqueta 18a1). Funcionan «Importación empresa» (A01) y
+    // «Eliminar empresa» (A02), solo de un despacho (asesoría o gestoría), y «Usuarios» (usuarios y entrada, 05/12, para toda
+    // cuenta); lo demás, apagado. Permisos (05/12, #995): encendidos los cuatro de «Control de accesos».
+    id: 'administracion', etiqueta: 'Administración', letra: 'A', nombreErp10: 'Administración', icono: 'despacho',
+    pestanas: [{
+      id: 'administracion', etiqueta: 'Administración', grupos: [
+        { titulo: 'Configuración', botones: [apagado('configuracionApp', 'Configuración', 'parametros')] },
+        { titulo: 'Control de accesos', botones: [USUARIOS, INFORME_ACCESOS, PERMISOS_USUARIO, PERMISOS_MODULO] },
+        { titulo: 'Utilidades empresas', botones: [apagado('exportacionEmpresa', 'Exportación empresa', 'extracto'), IMPORTACION_EMPRESA, ELIMINAR_EMPRESA, apagado('certificadosDigitales', 'Certificados digitales', 'certificados')] },
+        { titulo: 'Otras utilidades', botones: [apagado('asistenciaRemota', 'Asistencia remota', 'utilidades'), apagado('copiaSeguridad', 'Copia de seguridad', 'documentos'), apagado('procesarEmpresa', 'Procesar empresa', 'parametros')] },
+      ],
+    }],
   },
   {
-    // Usuarios y entrada (05/12) · A Administración, con la cinta de ERP10 (capturas de Julio, 19:46): por ahora solo
-    // «Usuarios»; lo demás, en su sitio y apagado. Permisos (05/12): encendidos los cuatro de «Control de accesos».
-    id: 'administracion', etiqueta: 'Administración', letra: 'A', nombreErp10: 'Administración', icono: 'utilidades',
-    pestanas: [{ id: 'administracion', etiqueta: 'Administración', grupos: [
-      { titulo: 'Configuración', botones: [apagado('configuracionApp', 'Configuración', 'parametros')] },
-      { titulo: 'Control de accesos', botones: [USUARIOS, INFORME_ACCESOS, PERMISOS_USUARIO, PERMISOS_MODULO] },
-      { titulo: 'Utilidades empresas', botones: [apagado('exportarEmpresa', 'Exportación empresa', 'salidaErp10'),
-        apagado('importarEmpresa', 'Importación empresa', 'traerErp10'), apagado('certificadosAdmin', 'Certificados digitales', 'certificados')] },
-      { titulo: 'Otras utilidades', botones: [apagado('asistencia', 'Asistencia remota', 'utilidades'), apagado('copia', 'Copia de seguridad', 'documentos'),
-        apagado('procesar', 'Procesar empresa', 'parametros')] },
-    ] }],
+    id: 'despacho', etiqueta: 'Despacho', letra: 'D', nombreErp10: 'Despacho', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
+    pestanas: [{ id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
   },
 ]
 
@@ -373,6 +393,7 @@ export function moduloVisible(m: Modulo, ctx: Contexto): boolean {
 export function botonVisible(x: Boton, ctx: Contexto, o: Opciones = {}): boolean {
   if (x.pruebas && o.produccion) return false
   if (x.interruptor && !ctx.interruptores.has(x.interruptor)) return false
+  if (x.soloAlguna && !x.soloAlguna.some((c) => cumple(c, ctx))) return false
   return cumple(x.solo, ctx)
 }
 

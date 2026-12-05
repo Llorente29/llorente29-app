@@ -71,7 +71,11 @@ export const textoCambioAlGuardar = (nombre: string) =>
 /** Una opción de «Más»: lo hace esta ficha, o abre «La ficha completa» (lo que de verdad aún no está aquí). */
 export interface OpcionMas { id: string; texto: string; dato?: string; hace: 'aqui' | 'completa' }
 
-export function opcionesDeMas(o: { modo: ModoRecibida; aMano: boolean; hayDocumento: boolean; porPagar: boolean }): OpcionMas[] {
+export function opcionesDeMas(o: { modo: ModoRecibida; aMano: boolean; hayDocumento: boolean; porPagar: boolean
+  /** E2 · Tiene asiento (propuesto o validado): «Borrar su asiento» (Borrado, con sus precauciones). */
+  hayAsiento?: boolean
+  /** E2 · No va a nombre de la empresa: «Es un ticket sin nuestro nombre» (gasto desde el banco). */
+  ticket?: boolean }): OpcionMas[] {
   if (o.aMano) return []
   const fuera = 'en la ficha completa'
   const doc = accionDocumento({ modo: o.modo, hayDocumento: o.hayDocumento })
@@ -84,6 +88,8 @@ export function opcionesDeMas(o: { modo: ModoRecibida; aMano: boolean; hayDocume
     return l
   }
   if (o.modo === 'contabilizada' && o.porPagar) l.push({ id: 'pagar', texto: 'Pagarla', dato: fuera, hace: 'completa' })
+  if (o.ticket) l.push({ id: 'ticket', texto: 'Es un ticket sin nuestro nombre', dato: 'gasto desde el banco, sin IVA', hace: 'aqui' })
+  if (o.hayAsiento) l.push({ id: 'borrar', texto: 'Borrar su asiento', dato: 'Borrado', hace: 'aqui' })
   l.push({ id: 'duplicada', texto: 'Marcar como duplicada', dato: fuera, hace: 'completa' })
   l.push({ id: 'descartar', texto: 'Descartarla con su motivo', dato: fuera, hace: 'completa' })
   l.push({ id: 'iva', texto: 'IVA no deducible', dato: fuera, hace: 'completa' })

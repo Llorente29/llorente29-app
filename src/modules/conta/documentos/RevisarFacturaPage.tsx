@@ -53,6 +53,7 @@ import { MARCA } from '@/modules/conta/cuenta/marca'
 import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
 import { IvaNoDeducibleFicha } from '@/modules/conta/documentos/IvaNoDeducibleFicha'
 import { PreguntaDeQuien } from '@/modules/conta/documentos/PreguntaDeQuien'
+import { ticketAGasto } from '@/modules/conta/nucleo/serie/ticketServicio'
 import { leerDeQuien } from '@/modules/conta/services/deQuienService'
 import { PasadaSola } from '@/modules/conta/documentos/PasadaSola'
 import { leerPasadaSola } from '@/modules/conta/services/pasadaSolaService'
@@ -714,7 +715,9 @@ export default function RevisarFacturaPage() {
         alDevolver={(t) => { refrescarCuentasMenu(); decir(t) }} />}
       {!descartada && <PreguntaDeQuien invoiceId={invoiceId} q={deQuien.datos ?? null} quien={userName ?? null}
         sociedades={empresas.map((e) => ({ id: e.id, nombre: e.nombre }))} actual={fac.company_id ?? null}
-        alContestar={(t) => decir(t)} alPasar={(t) => { refrescarCuentasMenu(); if (siguiente) ir(siguiente, t, true); else decir(t) }} />}
+        alContestar={(t) => decir(t)} alPasar={(t) => { refrescarCuentasMenu(); if (siguiente) ir(siguiente, t, true); else decir(t) }}
+        ticket={fac.company_id ? () => ticketAGasto({ invoiceId, companyId: fac.company_id!, fecha: b.fecha || fac.fecha || '', totalCent: Math.round(totales.total * 100),
+          cuenta: b.gastos.find((g) => /^6/.test(g.cuenta.trim()))?.cuenta.trim() ?? '', concepto: `${b.numero || 'Ticket'}-${fac.proveedor?.nombre ?? fac.propuesto?.nombre ?? ''}`, quien: userName ?? null }) : undefined} />}
       {!soloLectura && <div className="cxf-barra"><BarraCambios cambios={ed.cambios} onDescartar={() => { ed.descartar(); setMensaje(null) }} onGuardar={() => void guardar()} guardando={guardando} mensaje={mensaje} /></div>}
       {descartada && (
         <section className="s-bloque-ficha" aria-label="No es una factura">

@@ -20,7 +20,7 @@ import { BookOpen, ChevronDown, Plus, X } from 'lucide-react'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { cuantasCaben } from './pestanas'
 
-export interface PestanaEnFila { id: string; nombre: string; conCambios: boolean; cerrable: boolean }
+export interface PestanaEnFila { id: string; nombre: string; conCambios: boolean; cerrable: boolean; minimizada?: boolean }
 
 const SITIO_DEL_MAS = 96
 
@@ -68,7 +68,7 @@ export function PestanasTrabajo({ pestanas, activa, ir, cerrar, abrirOtra, cuent
         {pestanas.map((p) => {
           const sel = p.id === activa
           return (
-            <span key={p.id} className="k-trabajo-pestana" data-pestana-trabajo={p.id} data-activa={sel ? "si" : "no"} data-cambios={p.conCambios ? 'si' : 'no'}
+            <span key={p.id} className="k-trabajo-pestana" data-pestana-trabajo={p.id} data-activa={sel ? "si" : "no"} data-cambios={p.conCambios ? 'si' : 'no'} data-minimizada={p.minimizada ? 'si' : undefined}
               data-en-menu={enMenu.includes(p.id) ? 'si' : undefined} inert={enMenu.includes(p.id) || undefined}>
               <button type="button" role="tab" className="k-trabajo-ir" aria-selected={sel} aria-label={etiqueta(p)}
                 title={etiqueta(p)} onClick={() => ir(p.id)}>
