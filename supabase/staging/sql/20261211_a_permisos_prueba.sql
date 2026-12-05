@@ -19,7 +19,7 @@
 --   7. El informe de accesos: los cambios de permisos salen, con quién y a quién.
 --   8. La vuelta atrás: la de la 0200 para con la puerta puesta; quitar las políticas se niega con alguien con límites;
 --      luego 0220, acc_limite tabla a tabla, 0210 y 0200: sin políticas, sin el disparador y las tres funciones con su md5.
---   Y nunca límites a quien trabaja en Folvy (su ficha de empleado, o locales de Folvy en su despacho).
+--   Y nunca límites a quien trabaja en Folvy (su ficha de empleado, o personal o locales de Folvy en su despacho).
 
 \set ON_ERROR_STOP 1
 begin;
@@ -104,12 +104,16 @@ begin
 end $$;
 
 -- Nunca límites a quien trabaja en Folvy (segunda revisión, 05/12): la puerta le cerraría pedidos, personal y fichajes.
--- Con su ficha de empleado (employee_id) y, aparte, con un local de Folvy en su despacho. Cada caso se deshace (P0099).
+-- Con su ficha de empleado (employee_id), con un local de Folvy y con personal de Folvy en su despacho. Cada caso se
+-- deshace (P0099).
 do $$
 declare v_emp uuid;
 begin
   begin
-    insert into public.employees (name) values ('Empleado Folvy de prueba') returning id into v_emp;
+    -- Su ficha está en OTRO despacho: lo que cuenta aquí es su employee_id.
+    insert into public.employees (name, account_id)
+    values ('Empleado Folvy de prueba', (select id from public.accounts where id <> 'c01d0000-0000-4000-8000-00000000000d' order by id limit 1))
+    returning id into v_emp;
     update public.user_profiles set employee_id = v_emp
      where user_id = 'c01d0000-0000-4000-8000-0000000000e1' and account_id = 'c01d0000-0000-4000-8000-00000000000d';
     begin
@@ -130,6 +134,18 @@ begin
       raise exception 'PRUEBA PERMISOS 0g: dio límites en un despacho con locales de Folvy.';
     exception when sqlstate '42501' then
       if sqlerrm not like '%Folvy%' then raise exception 'PRUEBA PERMISOS 0g2: otro motivo: %', sqlerrm; end if;
+    end;
+    raise exception using errcode = 'P0099', message = 'deshacer';
+  exception when sqlstate 'P0099' then null;
+  end;
+  begin
+    insert into public.employees (name, account_id) values ('Personal Folvy de prueba', 'c01d0000-0000-4000-8000-00000000000d');
+    begin
+      perform public.conta_acceso_guardar('c01d0000-0000-4000-8000-00000000000d', 'c01d0000-0000-4000-8000-0000000000e1', 'laboral',
+                public.conta_acceso_perfil('laboral')->'modulos', '{}'::jsonb, true, '{}');
+      raise exception 'PRUEBA PERMISOS 0i: dio límites en un despacho con personal de Folvy.';
+    exception when sqlstate '42501' then
+      if sqlerrm not like '%Folvy%' then raise exception 'PRUEBA PERMISOS 0i2: otro motivo: %', sqlerrm; end if;
     end;
     raise exception using errcode = 'P0099', message = 'deshacer';
   exception when sqlstate 'P0099' then null;

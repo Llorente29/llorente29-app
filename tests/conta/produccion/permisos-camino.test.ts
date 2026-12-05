@@ -60,6 +60,7 @@ describe('Permisos · lo que pidió la segunda revisión, en el SQL', () => {
     expect(niega).toBeGreaterThan(0)
     expect(niega).toBeLessThan(cuerpo.indexOf('insert into public.conta_acceso '))
     expect(a0200).toMatch(/employee_id is not null/)
+    expect(a0200).toMatch(/join public\.employees e on e\.account_id = up\.account_id/)
     expect(a0200).toMatch(/join public\.locations l on l\.account_id = up\.account_id/)
   })
   it('_acc_politicas_quitar se niega con alguien con límites, antes de su primer COMMIT', () => {

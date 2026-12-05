@@ -301,11 +301,14 @@ revoke all on function public._acc_politicas_completas() from public, anon, auth
 -- Se mira en TODOS sus despachos, no solo en el que se le cambia (la puerta mira el despacho abierto, y una cuenta puede
 -- tener Folvy y Sumied a la vez):
 --   · es empleado de Folvy en alguno (user_profiles.employee_id: su ficha de personal, fichajes, turnos), o
---   · alguno de sus despachos tiene locales de Folvy (locations: de ellos cuelgan el personal, los fichajes y los
---     pedidos; Sumied no crea locales).
+--   · alguno de sus despachos tiene personal de Folvy (employees.account_id) o locales de Folvy (locations: de ellos
+--     cuelgan el personal, los fichajes y los pedidos; Sumied no crea locales).
 create or replace function public._acc_trabaja_en_folvy(p_user_id uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.user_profiles up where up.user_id = p_user_id and up.employee_id is not null)
+      or exists (select 1 from public.user_profiles up
+                  join public.employees e on e.account_id = up.account_id
+                 where up.user_id = p_user_id)
       or exists (select 1 from public.user_profiles up
                   join public.locations l on l.account_id = up.account_id
                  where up.user_id = p_user_id)
