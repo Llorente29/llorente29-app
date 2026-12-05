@@ -317,7 +317,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   if (de === 'factura' && completa === facturaId) {
     return <><p className="kf-aviso" data-tono="ok"><button type="button" className="kf-enlace" onClick={() => setCompleta(null)}>‹ Volver a la ficha nueva</button></p>{deHoy}</>
   }
-  if (fac.error || asientoL.error || empL.error) return <div className="kf-ficha"><p className="kf-aviso" data-tono="mal">No se ha podido abrir la factura: {fac.error ?? asientoL.error ?? empL.error}</p></div>
+  if (fac.error || asientoL.error || empL.error) return <div className="kf-ficha" data-prueba="ficha-emitida-nucleo" data-error="si"><p className="kf-aviso" data-tono="mal" data-prueba="aviso-ficha">No se ha podido abrir la factura: {fac.error ?? asientoL.error ?? empL.error}</p></div>
   const cargando = !emp || (de !== 'nueva' && !asiento)
 
   // ── Lo que se pinta ──
