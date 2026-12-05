@@ -277,6 +277,9 @@ CREATE FUNCTION public._acc_clasificar() RETURNS integer
     AS $_$
 declare n int;
 begin
+  create temp table if not exists _acc_casa (tipo text, recurso text, nivel smallint, modulo text, apartado text,
+    escribe_en text, propia boolean) on commit drop;
+  truncate _acc_casa;
   with f as (
     select p.proname as recurso,
            -- Lo que pide: borrar si lo dice el nombre, modificar si cambia algo (volatile), si no, ver.
@@ -287,19 +290,25 @@ begin
        and p.prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', p.oid, 'execute')
      group by p.proname),
   t as (
-    select c.relname as recurso from pg_class c
-     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v') and not c.relispartition),
+    select c.relname as recurso, (c.relkind in ('r', 'p') and c.relrowsecurity) as con_rls from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v') and not c.relispartition and c.relname !~ '^_'),
   todo as (
-    select 'rpc'::text as tipo, f.recurso, f.nivel from f
-    union all select 'tabla', t.recurso, 1 from t),
-  casa as (
-    select distinct on (todo.tipo, todo.recurso) todo.tipo, todo.recurso, todo.nivel, r.modulo, r.apartado
-      from todo join public.conta_acceso_regla r on (r.tipo = todo.tipo or r.tipo = 'ambos') and todo.recurso ~ r.patron
-     where todo.recurso ~ '^[a-z_][a-z0-9_]*$'
-     order by todo.tipo, todo.recurso, r.orden)
-  insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel, origen)
-  select tipo, recurso, modulo, apartado, nivel, 'regla' from casa
-  on conflict (tipo, recurso) do update set modulo = excluded.modulo, apartado = excluded.apartado, nivel = excluded.nivel
+    select 'rpc'::text as tipo, f.recurso, f.nivel, false as con_rls from f
+    union all select 'tabla', t.recurso, 1, t.con_rls from t)
+  insert into _acc_casa
+  select distinct on (todo.tipo, todo.recurso) todo.tipo, todo.recurso,
+         -- Lo común solo se lee: sus funciones piden ver.
+         (case when r.modulo = 'comun' then 1 else todo.nivel end)::smallint,
+         r.modulo, r.apartado, r.escribe_en, (coalesce(r.propia, false) and todo.tipo = 'tabla' and todo.con_rls)
+    from todo join public.conta_acceso_regla r on (r.tipo = todo.tipo or r.tipo = 'ambos') and todo.recurso ~ r.patron
+   where todo.recurso ~ '^[a-z_][a-z0-9_]*$'
+   order by todo.tipo, todo.recurso, r.orden;
+  delete from public.conta_acceso_recurso x
+   where x.origen = 'regla' and not exists (select 1 from _acc_casa c where c.tipo = x.tipo and c.recurso = x.recurso);
+  insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel, escribe_en, propia, origen)
+  select tipo, recurso, modulo, apartado, nivel, escribe_en, propia, 'regla' from _acc_casa
+  on conflict (tipo, recurso) do update set modulo = excluded.modulo, apartado = excluded.apartado, nivel = excluded.nivel,
+    escribe_en = excluded.escribe_en, propia = excluded.propia
    where public.conta_acceso_recurso.origen = 'regla';
   get diagnostics n = row_count;
   return n;
@@ -311,7 +320,7 @@ end $_$;
 --
 
 CREATE FUNCTION public._acc_empresa_ok(p_company uuid) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
+    LANGUAGE sql STABLE SECURITY DEFINER PARALLEL RESTRICTED
     SET search_path TO 'public'
     AS $$
   select public._acc_todas() or p_company = any (public._acc_empresas())
@@ -323,7 +332,7 @@ $$;
 --
 
 CREATE FUNCTION public._acc_empresas() RETURNS uuid[]
-    LANGUAGE sql STABLE SECURITY DEFINER
+    LANGUAGE sql STABLE SECURITY DEFINER PARALLEL RESTRICTED
     SET search_path TO 'public'
     AS $$
   select coalesce((select array_agg(x::uuid) from jsonb_array_elements_text(public._acc_estado()->'empresas') x), '{}'::uuid[])
@@ -353,30 +362,36 @@ $$;
 --
 
 CREATE FUNCTION public._acc_estado() RETURNS jsonb
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    LANGUAGE plpgsql STABLE SECURITY DEFINER PARALLEL RESTRICTED
     SET search_path TO 'public'
     AS $$
 declare
   v_uid uuid := auth.uid();
   v_cuenta uuid;
-  v_clave text;
-  v_memo text := current_setting('sumied.acceso', true);
   v jsonb;
 begin
   if v_uid is null then return null; end if;
-  v_cuenta := public._cuenta_activa();
-  if v_cuenta is null then return null; end if;
-  v_clave := v_uid::text || ':' || v_cuenta::text || '|';
-  if v_memo like v_clave || '%' then
-    return nullif(substr(v_memo, length(v_clave) + 1), '')::jsonb;
+  if not exists (select 1 from public.conta_acceso a where a.user_id = v_uid and a.perfil <> 'administrador') then
+    return null;
   end if;
+  -- El despacho abierto: lo mismo que _cuenta_activa, sin escribir su memo.
+  select coalesce(
+    (select a.account_id
+       from public.user_active_account a
+       join public.user_profiles up on up.user_id = a.user_id and up.account_id = a.account_id and up.active
+      where a.user_id = v_uid),
+    (select up.account_id
+       from public.user_profiles up
+      where up.user_id = v_uid and up.active and up.account_id is not null
+      order by up.created_at, up.account_id
+      limit 1)) into v_cuenta;
+  if v_cuenta is null then return null; end if;
   select jsonb_build_object('perfil', a.perfil, 'modulos', a.modulos, 'apartados', a.apartados,
                             'todas', a.todas_empresas, 'empresas', to_jsonb(a.empresas))
     into v
     from public.conta_acceso a
    where a.account_id = v_cuenta and a.user_id = v_uid and a.perfil <> 'administrador';
-  if v is not null and public.current_user_is_admin() then v := null; end if;
-  perform set_config('sumied.acceso', v_clave || coalesce(v::text, ''), true);
+  if v is not null and exists (select 1 from public.platform_admins p where p.user_id = v_uid and p.active) then v := null; end if;
   return v;
 end $$;
 
@@ -386,11 +401,11 @@ end $$;
 --
 
 CREATE FUNCTION public._acc_lee_tabla(p_tabla text) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
+    LANGUAGE sql STABLE SECURITY DEFINER PARALLEL RESTRICTED
     SET search_path TO 'public'
     AS $$
   select public._acc_libre() or coalesce((
-    select public._acc_nivel(r.modulo, r.apartado) >= 1
+    select r.modulo = 'propio' or public._acc_nivel(r.modulo, r.apartado) >= 1
       from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.recurso = p_tabla), false)
 $$;
 
@@ -400,7 +415,7 @@ $$;
 --
 
 CREATE FUNCTION public._acc_libre() RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
+    LANGUAGE sql STABLE SECURITY DEFINER PARALLEL RESTRICTED
     SET search_path TO 'public'
     AS $$
   select public._acc_estado() is null
@@ -412,12 +427,13 @@ $$;
 --
 
 CREATE FUNCTION public._acc_nivel(p_modulo text, p_apartado text DEFAULT NULL::text) RETURNS integer
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    LANGUAGE plpgsql STABLE SECURITY DEFINER PARALLEL RESTRICTED
     SET search_path TO 'public'
     AS $$
 declare v jsonb := public._acc_estado();
 begin
-  if v is null or p_modulo = 'comun' then return 3; end if;
+  if v is null then return 3; end if;
+  if p_modulo = 'comun' then return 1; end if;
   if p_apartado is not null and (v->'apartados') ? (p_modulo || '.' || p_apartado) then
     return coalesce((v->'apartados'->>(p_modulo || '.' || p_apartado))::int, 0);
   end if;
@@ -426,11 +442,26 @@ end $$;
 
 
 --
+-- Name: _acc_politicas_completas(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_politicas_completas() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select not exists (
+    select 1 from public.conta_acceso_recurso r
+     where r.tipo = 'tabla' and r.propia and to_regclass('public.' || quote_ident(r.recurso)) is not null
+       and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = r.recurso and p.policyname = 'acc_limite'))
+$$;
+
+
+--
 -- Name: _acc_todas(); Type: FUNCTION; Schema: public; Owner: -
 --
 
 CREATE FUNCTION public._acc_todas() RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
+    LANGUAGE sql STABLE SECURITY DEFINER PARALLEL RESTRICTED
     SET search_path TO 'public'
     AS $$
   select coalesce((public._acc_estado()->>'todas')::boolean, true)
@@ -40548,6 +40579,11 @@ begin
   if not coalesce(p_todas, true) and cardinality(v_empresas) = 0 then
     raise exception 'Con «Solo estas», marca al menos una empresa.' using errcode = '22023';
   end if;
+  -- Las políticas acc_limite se ponen tabla a tabla después de la tanda (_acc_politicas_poner, 0210). Hasta que estén
+  -- todas, nadie recibe límites: la puerta sola dejaría leer por la RLS de siempre lo que la política tiene que cerrar.
+  if p_perfil <> 'administrador' and not public._acc_politicas_completas() then
+    raise exception 'Los permisos por perfil aún no están listos en el servidor. Avisa al soporte de Sumied.' using errcode = '55000';
+  end if;
   -- Siempre queda un administrador activo.
   if v_rol = 'admin' and not v_admin and not exists (
        select 1 from public.user_profiles up
@@ -40565,10 +40601,11 @@ begin
     apartados = excluded.apartados, todas_empresas = excluded.todas_empresas, empresas = excluded.empresas,
     cambiado_por = excluded.cambiado_por, cambiado_at = excluded.cambiado_at;
 
-  -- Su papel de siempre: administrador o encargado (los límites los pone esta fila, no el papel).
+  -- Su papel (role) y el perfil, a la par, SIN SUBIR NUNCA a nadie: Administrador ⇔ admin. Quien deja de ser
+  -- Administrador baja a encargado; un trabajador o un encargado se quedan como están (los límites los pone esta fila).
   update public.user_profiles set role = case when v_admin then 'admin' else 'manager' end
    where account_id = p_account_id and user_id = p_user_id
-     and role is distinct from (case when v_admin then 'admin' else 'manager' end);
+     and ((v_admin and role is distinct from 'admin') or (not v_admin and role = 'admin'));
   -- Laboral: el permiso de ver lo laboral (lab_permiso) va con el módulo.
   if v_admin or coalesce((v_modulos->>'personal')::int, 0) >= 1 then
     insert into public.lab_permiso (account_id, user_id, dado_por, dado_at)
@@ -40629,7 +40666,7 @@ end $$;
 --
 
 CREATE FUNCTION public.conta_acceso_mio() RETURNS jsonb
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    LANGUAGE plpgsql STABLE SECURITY DEFINER PARALLEL RESTRICTED
     SET search_path TO 'public'
     AS $$
 declare v jsonb := public._acc_estado();
@@ -40679,6 +40716,29 @@ begin
     left join public.conta_acceso a on a.account_id = up.account_id and a.user_id = up.user_id
    where up.account_id = p_account_id
    order by up.active desc, up.display_name;
+end $$;
+
+
+--
+-- Name: conta_acceso_rol_cambiado(uuid, uuid, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_acceso_rol_cambiado(p_account_id uuid, p_user_id uuid, p_rol text, p_actor uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if p_rol = 'admin' then
+    update public.conta_acceso set perfil = 'administrador', modulos = public.conta_acceso_perfil('administrador')->'modulos',
+           apartados = '{}'::jsonb, todas_empresas = true, empresas = '{}', cambiado_por = p_actor, cambiado_at = now()
+     where account_id = p_account_id and user_id = p_user_id and perfil <> 'administrador';
+  else
+    delete from public.conta_acceso where account_id = p_account_id and user_id = p_user_id and perfil = 'administrador';
+  end if;
+  if found then
+    insert into public.conta_acceso_evento (account_id, actor_user_id, sujeto_user_id, operacion, detalle)
+    values (p_account_id, p_actor, p_user_id, 'permisos_por_rol', jsonb_build_object('rol', p_rol));
+  end if;
 end $$;
 
 
@@ -40751,12 +40811,17 @@ begin
     select true into v_ok from pg_class c
      where c.relnamespace = 'public'::regnamespace and c.relname = v_recurso
        and (c.relrowsecurity or (c.relkind = 'v' and coalesce(array_to_string(c.reloptions, ','), '') ~ 'security_invoker=(true|on)'));
-    if coalesce(v_ok, false) then
-      -- Leer: decide la RLS (0210). Cambiar: modificar; borrar: borrar, en su módulo.
-      if v_metodo in ('GET', 'HEAD') then return; end if;
-      v_pide := case when v_metodo = 'DELETE' then 3 else 2 end;
-      select * into v_r from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.recurso = v_recurso;
-      if found and public._acc_nivel(v_r.modulo, v_r.apartado) >= v_pide then return; end if;
+    select * into v_r from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.recurso = v_recurso;
+    if coalesce(v_ok, false) and found then
+      if v_r.modulo = 'propio' then return; end if;
+      v_pide := case when v_metodo in ('GET', 'HEAD') then 1 when v_metodo = 'DELETE' then 3 else 2 end;
+      if v_pide = 1 then
+        if public._acc_nivel(v_r.modulo, v_r.apartado) >= 1 then return; end if;
+      elsif v_r.escribe_en is not null then
+        if public._acc_nivel(v_r.escribe_en) >= v_pide then return; end if;
+      elsif v_r.modulo <> 'comun' then
+        if public._acc_nivel(v_r.modulo, v_r.apartado) >= v_pide then return; end if;
+      end if;
     end if;
   end if;
   raise exception 'No tienes permiso para esto. Pídeselo al administrador de tu despacho.'
@@ -130901,6 +130966,8 @@ CREATE TABLE public.conta_acceso_recurso (
     apartado text,
     nivel smallint DEFAULT 1 NOT NULL,
     origen text DEFAULT 'regla'::text NOT NULL,
+    escribe_en text,
+    propia boolean DEFAULT false,
     CONSTRAINT conta_acceso_recurso_nivel_check CHECK (((nivel >= 1) AND (nivel <= 3))),
     CONSTRAINT conta_acceso_recurso_origen_check CHECK ((origen = ANY (ARRAY['regla'::text, 'mano'::text]))),
     CONSTRAINT conta_acceso_recurso_recurso_check CHECK ((recurso ~ '^[a-z_][a-z0-9_]*$'::text)),
@@ -130919,7 +130986,8 @@ CREATE TABLE public.conta_acceso_regla (
     modulo text NOT NULL,
     apartado text,
     por_que text NOT NULL,
-    CONSTRAINT conta_acceso_regla_modulo_check CHECK ((modulo = ANY (ARRAY['comun'::text, 'administracion'::text, 'despacho'::text, 'contabilidad'::text, 'facturacion'::text, 'impuestos'::text, 'personal'::text]))),
+    escribe_en text,
+    propia boolean DEFAULT false,
     CONSTRAINT conta_acceso_regla_tipo_check CHECK ((tipo = ANY (ARRAY['rpc'::text, 'tabla'::text, 'ambos'::text])))
 );
 
@@ -161078,6 +161146,13 @@ CREATE UNIQUE INDEX company_nif_por_cuenta ON public.company USING btree (accoun
 --
 
 CREATE INDEX conta_acceso_evento_cuenta_idx ON public.conta_acceso_evento USING btree (account_id, creado_at DESC);
+
+
+--
+-- Name: conta_acceso_usuario_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_acceso_usuario_idx ON public.conta_acceso USING btree (user_id);
 
 
 --
@@ -195192,6 +195267,14 @@ GRANT ALL ON FUNCTION public._acc_nivel(p_modulo text, p_apartado text) TO servi
 
 
 --
+-- Name: FUNCTION _acc_politicas_completas(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._acc_politicas_completas() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._acc_politicas_completas() TO service_role;
+
+
+--
 -- Name: FUNCTION _acc_todas(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -203274,6 +203357,14 @@ GRANT ALL ON FUNCTION public.conta_acceso_perfil(p_perfil text) TO service_role;
 GRANT ALL ON FUNCTION public.conta_acceso_por_modulo(p_account_id uuid) TO anon;
 GRANT ALL ON FUNCTION public.conta_acceso_por_modulo(p_account_id uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_acceso_por_modulo(p_account_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_acceso_rol_cambiado(p_account_id uuid, p_user_id uuid, p_rol text, p_actor uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_acceso_rol_cambiado(p_account_id uuid, p_user_id uuid, p_rol text, p_actor uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_acceso_rol_cambiado(p_account_id uuid, p_user_id uuid, p_rol text, p_actor uuid) TO service_role;
 
 
 --
