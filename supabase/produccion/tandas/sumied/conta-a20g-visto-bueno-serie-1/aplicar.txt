@@ -1,0 +1,10 @@
+# A20g · El visto bueno de QBO de la serie 1 de noviembre, con lo que de verdad se factura (203 facturas, 24.931,81 €), sin las
+# 2 líneas que «No se factura» (1.060,00 €): «Emitir» paraba porque el lote no daba el visto bueno de 204 · 25.991,81.
+# Rama conta/a20g-visto-bueno-serie-1. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0800  Datos: la revisión del 1008 sustituida (sin factura); la del 1266, por otra de 284,00 €; el visto bueno de la serie 1,
+#         por otro de 203 · 24.931,81. Con su guarda. Pide autorizo.
+#
+# No toca correcciones, ni lo mandado, ni la serie 3. No manda ni emite. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a20g-visto-bueno-serie-1.sql
+supabase/migrations/20261209T0800_a20g_visto_bueno_serie_1.sql
