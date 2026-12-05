@@ -9,8 +9,9 @@ select clave, valor from (
   union all
   select 3, 'Funciones conta_importar_empresa_erp10_*', (select count(*)::text from pg_proc where proname like 'conta_importar_empresa_erp10_%')
   union all
-  -- quieta: el alta solo la hace la función conta-importar-empresa, después
-  select 4, 'Empresas (todas las cuentas)', (select count(*)::text from public.company)
+  select 4, 'Empresas (todas las cuentas, creadas antes del 05/12 a las 20:00 UTC)',
+         (select count(*)::text from public.company where created_at < timestamptz '2026-12-05 20:00:00+00')
   union all
-  select 5, 'Empresas inactivas (todas las cuentas)', (select count(*)::text from public.company where not coalesce(is_active, true))
+  select 5, 'Empresas inactivas (todas las cuentas, creadas antes del 05/12 a las 20:00 UTC)',
+         (select count(*)::text from public.company where created_at < timestamptz '2026-12-05 20:00:00+00' and not coalesce(is_active, true))
 ) x order by o;

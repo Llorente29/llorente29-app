@@ -29,7 +29,7 @@ import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import type { NombreIcono } from '@/modules/conta/diseno/iconos'
 import type { Sector } from '@/modules/conta/sectores/sectores'
 
-export type IdProducto = 'despacho' | 'administracion' | 'inicio' | 'contabilidad' | 'clientesCuotas' | 'facturacion' | 'compras' | 'bancos' | 'laboral' | 'impuestos' | 'contactos' | 'ajustes'
+export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuotas' | 'facturacion' | 'compras' | 'bancos' | 'laboral' | 'impuestos' | 'contactos' | 'ajustes'
 
 /**
  * Lo que solo sale si la empresa (o la cuenta) lo tiene. `hosteleria` y
@@ -165,12 +165,8 @@ export const PRODUCTOS: Producto[] = [
   // S02 · Solo en una cuenta que es asesoría: la cartera de sus clientes, arriba del todo.
   {
     id: 'despacho', etiqueta: 'Clientes del despacho', icono: 'despacho', ruta: `${R.impuestos}/clientes`,
-    prefijos: [`${R.impuestos}/clientes`], solo: 'asesoria', pestanas: [],
-  },
-  {
-    // A01 · Administración › «Importación empresa» (como en ERP10): de un despacho.
-    id: 'administracion', etiqueta: 'Importación empresa', icono: 'despacho', ruta: R.importarEmpresa,
-    prefijos: [R.importarEmpresa], solo: 'asesoria', pestanas: [],
+    // A01 · Administración › «Importación empresa» es también del despacho (en el marco nuevo, su módulo A).
+    prefijos: [`${R.impuestos}/clientes`, R.importarEmpresa], solo: 'asesoria', pestanas: [],
   },
   {
     // V02 · Inicio › Documentos (tablero 19): la puerta, la única página del apartado (la portada es Inicio a secas).
