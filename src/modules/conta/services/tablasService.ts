@@ -16,6 +16,7 @@
 // company_account y company_account_link.
 
 import { tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { AjusteSerie, CuentaEditable, DefinicionTabla, FilaGeneral, Valores } from '@/modules/conta/tablas/registro'
 import { TABLAS_GENERALES } from '@/modules/conta/tablas/registro'
 import type { ContextoUso, ProveedorParaUso } from '@/modules/conta/tablas/usadas'
@@ -111,10 +112,11 @@ export async function cargarContextoUso(accountId: string, companyId: string, ho
       .eq('account_id', accountId),
     tabla('company_account_link').select('company_account_id, entity_id, role')
       .eq('account_id', accountId).eq('company_id', companyId).in('entity', ['tax_rate', 'withholding_rate', 'bank_account', 'expense_category']),
-    tabla('company_account').select('id, code, name').eq('account_id', accountId).eq('company_id', companyId),
+    // A25: el plan entero, aunque pase de 1.000 cuentas.
+    leerTodas<Fila>((a, b) => tabla('company_account').select('id, code, name').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'el plan'),
   ])
-  for (const r of [perfil, empresa, prov, enlaces, cuentas]) if (r.error) throw new Error(mensaje('No se ha podido saber qué usas', r.error))
-  const codigo = new Map(((cuentas.data ?? []) as Fila[]).map((c) => [String(c.id), `${String(c.code)} · ${String(c.name)}`]))
+  for (const r of [perfil, empresa, prov, enlaces]) if (r.error) throw new Error(mensaje('No se ha podido saber qué usas', r.error))
+  const codigo = new Map(cuentas.map((c) => [String(c.id), `${String(c.code)} · ${String(c.name)}`]))
   const p = (perfil.data ?? null) as Fila | null
   const e = (empresa.data ?? null) as Fila | null
   const proveedores: ProveedorParaUso[] = ((prov.data ?? []) as Fila[])

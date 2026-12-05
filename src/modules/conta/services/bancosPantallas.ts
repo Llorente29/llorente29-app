@@ -9,6 +9,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { bancos, type BancoFolvy, type ResultadoConciliar } from '@/modules/conta/services/bancosService'
 import type { FacturaParaCasar } from '@/modules/conta/lib/conciliarVista'
 import { reglasQuePropongo, type Casado, type MovRegla, type NoLaPropongo, type ReglaPropuesta } from '@/modules/conta/lib/reglasBanco'
@@ -78,14 +79,15 @@ export async function leerDatosBancos(accountId: string, companyId: string): Pro
     leer(tabla('bank_statement').select('id, treasury_account_id, file_name, format, period_from, period_to, opening_balance, closing_balance, movements_count, new_count, repeated_count, balanced, unchecked_reason, continuity, continuity_gap, imported_at, imported_by_name')
       .eq('account_id', accountId).eq('company_id', companyId).order('period_to', { ascending: false }).order('imported_at', { ascending: false }).limit(200), 'los extractos'),
     leer(tabla('locations').select('id, name').eq('account_id', accountId).order('name'), 'los locales'),
-    leer(tabla('company_account').select('code, name, plain_name').eq('account_id', accountId).eq('company_id', companyId), 'el plan'),
+    // A25: el plan entero y todos los movimientos que piden algo, aunque pasen de 1.000.
+    leerTodas((a, b) => tabla('company_account').select('code, name, plain_name').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'el plan'),
     leer(tabla('bank_movement').select('op_date').eq('account_id', accountId).eq('company_id', companyId).order('op_date', { ascending: true }).limit(1), 'el primer movimiento'),
-    leer(tabla('bank_movement').select('treasury_account_id').eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'por_aclarar', 'posible_repetido']), 'las dudas'),
+    leerTodas((a, b) => tabla('bank_movement').select('treasury_account_id').eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'por_aclarar', 'posible_repetido']).order('id').range(a, b), 'las dudas'),
     // S02 · PR 2: lo casado cuyo asiento sigue propuesto también pide algo (se valida en «Por validar»).
-    leer(tabla('bank_movement').select('treasury_account_id, bank_match!inner(status, journal_entry!inner(status))')
+    leerTodas((a, b) => tabla('bank_movement').select('treasury_account_id, bank_match!inner(status, journal_entry!inner(status))')
       .eq('account_id', accountId).eq('company_id', companyId).eq('status', 'casado')
-      .eq('bank_match.status', 'vivo').eq('bank_match.journal_entry.status', 'propuesto'), 'lo que falta por validar'),
-    leer(tabla('bank_rule').select('status').eq('account_id', accountId).eq('company_id', companyId), 'las reglas'),
+      .eq('bank_match.status', 'vivo').eq('bank_match.journal_entry.status', 'propuesto').order('id').range(a, b), 'lo que falta por validar'),
+    leerTodas((a, b) => tabla('bank_rule').select('status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las reglas'),
     leer(tabla('bank_settings').select('cutover_date').eq('account_id', accountId).eq('company_id', companyId).limit(1), 'los ajustes del banco'),
     // B01c · Las cuentas conectadas con el banco y cómo fue su última pasada. Si no se puede leer,
     // Bancos sigue sin la línea de la conexión (y lo dice la consola): nada de lo demás depende de ella.
@@ -149,9 +151,8 @@ export async function leerMovimientos(accountId: string, bancoId: string, mes: s
  * para no quedarse en el tope de una sola lectura. `subiendo`: del más antiguo al más nuevo, como la rejilla de ERP10.
  */
 export async function leerMovimientosEntre(accountId: string, bancoId: string, desde: string, hasta: string, subiendo = false, conValidado = false): Promise<MovimientoBanco[]> {
-  const PAGINA = 1000
-  const filas: Fila[] = []
-  for (let i = 0; ; i += PAGINA) {
+  // A25: de 1.000 en 1.000, con la lectura común (lib/leerTodas).
+  const filas = await leerTodas<Fila>((desdeFila, hastaFila) => {
     let q = tabla('bank_movement')
       .select((conValidado ? 'id, treasury_account_id, op_date, amount, bank_concept, clean_concept, counterparty, movement_type, status, confidence, reason, proposal, ignored_reason, receipt_path, before_cutover, validated_at, validated_by_name, position, bank_card(last4, holder_name), bank_match(id, kind, reason, by_who, status, created_at, confidence_pct, rule_id, journal_entry_id, journal_entry(concept, status))'
         : 'id, treasury_account_id, op_date, amount, bank_concept, clean_concept, counterparty, movement_type, status, confidence, reason, proposal, ignored_reason, receipt_path, bank_card(last4, holder_name), bank_match(id, kind, reason, by_who, status, journal_entry_id, journal_entry(concept, status))'))
@@ -161,10 +162,8 @@ export async function leerMovimientosEntre(accountId: string, bancoId: string, d
     // (position, 2051). Lo importado antes del X30 no tiene orden: como siempre.
     q = q.order('created_at', { ascending: subiendo })
     if (conValidado) q = q.order('position', { ascending: subiendo, nullsFirst: subiendo })
-    const pagina = await leer(q.order('id').range(i, i + PAGINA - 1), 'los movimientos')
-    filas.push(...pagina)
-    if (pagina.length < PAGINA) break
-  }
+    return q.order('id').range(desdeFila, hastaFila)
+  }, 'los movimientos')
   return filas.map((m) => {
     const vivo = ((m.bank_match as Fila[] | null) ?? []).find((x) => x.status === 'vivo') ?? null
     const tarjeta = m.bank_card as Fila | null

@@ -18,6 +18,7 @@
 // la tomó, sin migración nueva.
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { anadirPapel, archivarTercero, asegurarCuentaLiquidacion, enlazarCuentaCliente, guardarCliente } from '@/modules/conta/services/tercerosService'
 import type { Canal430, Cuenta430, Propuesta430 } from '@/modules/conta/lib/revision430'
 import { queHace } from '@/modules/conta/lib/revision430'
@@ -47,8 +48,9 @@ export interface DatosRevision430 {
 
 export async function cargarRevision430(accountId: string, companyId: string): Promise<DatosRevision430> {
   const [cuentas, enlaces, importacion, decididas, canales, plataformas] = await Promise.all([
-    leer(tabla('company_account').select('id, code, name, template_code, source, status').eq('account_id', accountId).eq('company_id', companyId), 'las cuentas'),
-    leer(tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId), 'los enlaces'),
+    // A25: el plan y los enlaces, enteros (más de 1.000 en una empresa grande).
+    leerTodas((a, b) => tabla('company_account').select('id, code, name, template_code, source, status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las cuentas'),
+    leerTodas((a, b) => tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'los enlaces'),
     leer(tabla('company_chart_import').select('review, program').eq('account_id', accountId).eq('company_id', companyId).eq('status', 'traida'), 'lo traído'),
     leer(tabla('ai_suggestion').select('reason_key').eq('account_id', accountId).eq('company_id', companyId).eq('kind', 'plan').like('reason_key', `${CLAVE_PROPIA}%`), 'lo decidido'),
     leer(tabla('sales_channel').select('id, name, slug').eq('account_id', accountId), 'los canales de venta'),

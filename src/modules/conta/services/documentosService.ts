@@ -18,6 +18,7 @@
 import { fraseDe, falloDeLlamada, FRASE_DOCUMENTO, type ClaseFallo } from '../../../../supabase/functions/_shared/lecturaFallo'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, hayBase, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { validar } from '@/modules/conta/services/diarioService'
 import { enviarADiez, urlDocumento } from '@/modules/conta/services/conDiezService'
 import { leerEnvioEmpresa } from '@/modules/conta/services/envioDiezService'
@@ -702,9 +703,10 @@ export async function leerFichaRecibida(accountId: string, invoiceId: string): P
 
 /** Las cuentas de gasto (6…) de la empresa, para F4. */
 export async function cuentasDeGasto(accountId: string, companyId: string): Promise<{ codigo: string; nombre: string }[]> {
-  const { data, error } = await tabla('company_account').select('code, name').eq('account_id', accountId).eq('company_id', companyId).like('code', '6%').order('code')
-  if (error) throw new Error(mensaje('No se han podido leer las cuentas de gasto', error))
-  return ((data ?? []) as Fila[]).map((x) => ({ codigo: String(x.code), nombre: String(x.name) }))
+  // A25: todas, aunque pasen de 1.000.
+  const filas = await leerTodas<Fila>((a, b) => tabla('company_account').select('code, name').eq('account_id', accountId).eq('company_id', companyId).like('code', '6%')
+    .order('code').order('id').range(a, b), 'las cuentas de gasto')
+  return filas.map((x) => ({ codigo: String(x.code), nombre: String(x.name) }))
 }
 
 // ── «Guardar cambios» con la tanda D03 · 0790 ──────────────────────────────

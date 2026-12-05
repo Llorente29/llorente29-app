@@ -14,6 +14,7 @@
 //     subcuenta no se crea, el tercero ya existe: se abre su ficha y se dice por qué (nunca otro alta al reintentar).
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { actualizarContacto, crearContacto, crearProveedor, guardarFicha, listarContactos, obtenerFicha } from '@/modules/conta/services/proveedorService'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
 import { leerEjercicios, localesDeLaCuenta, type EjercicioLibro } from '@/modules/conta/services/diarioService'
@@ -52,7 +53,8 @@ export interface BaseFicha {
 export async function baseDeLaFicha(accountId: string, companyId: string): Promise<BaseFicha> {
   const sistemaOCuenta = `is_system.eq.true,account_id.eq.${accountId}`
   const [cuentas, tasas, retenciones, locales, marcas, plataformas, tesorerias, enlacesBanco, ejercicios] = await Promise.all([
-    leer(tabla('company_account').select('id, code, name, status').eq('account_id', accountId).eq('company_id', companyId).order('code'), 'las subcuentas'),
+    // A25: el plan entero, aunque pase de 1.000 cuentas.
+    leerTodas((a, b) => tabla('company_account').select('id, code, name, status').eq('account_id', accountId).eq('company_id', companyId).order('code').order('id').range(a, b), 'las subcuentas'),
     leer(tabla('tax_rate').select('id, name, rate').or(sistemaOCuenta).order('rate', { ascending: false }), 'los tipos de IVA'),
     leer(tabla('withholding_rate').select('id, name, rate').or(sistemaOCuenta).neq('code', 'trabajo').order('rate'), 'las retenciones'),
     localesDeLaCuenta(accountId), marcasDeLaCuenta(accountId), plataformasDeLaCuenta(accountId),
@@ -158,8 +160,8 @@ export async function leerCliente(accountId: string, companyId: string, partyId:
 
 /** Los vecinos (← →): las fichas de la empresa por su subcuenta, como ERP10. */
 export async function vecinos(accountId: string, companyId: string, tipo: TipoTercero, id: string | null): Promise<{ antes: string | null; despues: string | null }> {
-  const ls = await leer(tabla('company_account_link').select('entity_id, company_account:company_account_id(code)')
-    .eq('account_id', accountId).eq('company_id', companyId).eq('entity', tipo === 'proveedor' ? 'supplier' : 'customer').eq('role', 'principal'), 'los vecinos')
+  const ls = await leerTodas((a, b) => tabla('company_account_link').select('entity_id, company_account:company_account_id(code)')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('entity', tipo === 'proveedor' ? 'supplier' : 'customer').eq('role', 'principal').order('id').range(a, b), 'los vecinos')
   const orden = ls.map((l) => ({ id: s(l.entity_id), code: s((l.company_account as Fila | null)?.code) })).sort((a, b) => a.code.localeCompare(b.code))
   const i = id ? orden.findIndex((x) => x.id === id) : orden.length
   return { antes: i > 0 ? orden[i - 1].id : null, despues: i >= 0 && i < orden.length - 1 ? orden[i + 1].id : null }

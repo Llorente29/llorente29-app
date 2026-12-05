@@ -16,6 +16,7 @@
 // company_account_link_unset (0160).
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { CuentaPlan } from '@/modules/conta/lib/planVista'
 import type { Entidad, Papel } from '@/modules/conta/lib/planEmpresa'
 import type { BancoConta, EnlaceCuenta, FilaConNorma, PerfilConta, RetencionConta, TasaConta } from '@/modules/conta/lib/cuentasProveedor'
@@ -47,8 +48,9 @@ export async function cargarCuentasProveedor(accountId: string, companyId: strin
   const sistemaOCuenta = `is_system.eq.true,account_id.eq.${accountId}`
   const [perfiles, cuentas, enlaces, tasas, retenciones, bancos, regimenes, modelos, ejercicios] = await Promise.all([
     leer(tabla('company_tax_profile').select('vat_prorata, vat_prorata_pct, vat_surcharge, vat_cash_basis, sii, tax_forms').eq('account_id', accountId).eq('company_id', companyId), 'el perfil fiscal'),
-    leer(tabla('company_account').select('id, code, template_code, name, plain_name, kind, status, is_common, source').eq('account_id', accountId).eq('company_id', companyId).order('code'), 'las cuentas de la empresa'),
-    leer(tabla('company_account_link').select('company_account_id, entity, entity_id, role, source').eq('account_id', accountId).eq('company_id', companyId), 'los enlaces'),
+    // A25: el plan y los enlaces, enteros (más de 1.000 en una empresa grande).
+    leerTodas((a, b) => tabla('company_account').select('id, code, template_code, name, plain_name, kind, status, is_common, source').eq('account_id', accountId).eq('company_id', companyId).order('code').order('id').range(a, b), 'las cuentas de la empresa'),
+    leerTodas((a, b) => tabla('company_account_link').select('company_account_id, entity, entity_id, role, source').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'los enlaces'),
     leer(tabla('tax_rate').select('id, name, rate, surcharge_rate').or(sistemaOCuenta), 'los tipos de IVA'),
     // S01 · PR 3 (1103): la del trabajo es de las nóminas; un proveedor no es un trabajador.
     leer(tabla('withholding_rate').select('id, name, rate').or(sistemaOCuenta).neq('code', 'trabajo'), 'las retenciones'),

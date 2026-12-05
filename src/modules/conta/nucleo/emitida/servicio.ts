@@ -20,6 +20,7 @@
 // treasury_account, vat_book_entry, customer_invoice).
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
 import { crearCuentaCliente } from '@/modules/conta/services/tercerosService'
 import { validar } from '@/modules/conta/services/diarioService'
@@ -70,11 +71,12 @@ export interface DeLaEmpresa {
 /** Lo que la ficha necesita de la empresa, una vez por empresa. */
 export async function deLaEmpresa(accountId: string, companyId: string, hoy: string): Promise<DeLaEmpresa> {
   const [roles, partes, fiscales, enlaces, plan, tasas, rets, tesos] = await Promise.all([
-    leer(tabla('party_role').select('party_id').eq('account_id', accountId).eq('role', 'customer'), 'los clientes'),
-    leer(tabla('party').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null), 'los contactos'),
-    leer(tabla('customer_fiscal').select('party_id, legal_name, operation_scope, equivalence_surcharge, withholding_rate_id, payment_terms_days, collection_treasury_id').eq('account_id', accountId), 'los datos fiscales'),
-    leer(tabla('company_account_link').select('entity, entity_id, role, company_account_id').eq('account_id', accountId).eq('company_id', companyId).in('entity', ['customer', 'tax_rate', 'bank_account']), 'los enlaces del plan'),
-    leer(tabla('company_account').select('id, code, name, plain_name, kind, template_code, status').eq('account_id', accountId).eq('company_id', companyId), 'el plan'),
+    // A25: clientes, contactos, datos fiscales, enlaces y plan, enteros (pasan de 1.000 en una empresa grande).
+    leerTodas((a, b) => tabla('party_role').select('party_id').eq('account_id', accountId).eq('role', 'customer').order('id').range(a, b), 'los clientes'),
+    leerTodas((a, b) => tabla('party').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null).order('id').range(a, b), 'los contactos'),
+    leerTodas((a, b) => tabla('customer_fiscal').select('party_id, legal_name, operation_scope, equivalence_surcharge, withholding_rate_id, payment_terms_days, collection_treasury_id').eq('account_id', accountId).order('party_id').range(a, b), 'los datos fiscales'),
+    leerTodas((a, b) => tabla('company_account_link').select('entity, entity_id, role, company_account_id').eq('account_id', accountId).eq('company_id', companyId).in('entity', ['customer', 'tax_rate', 'bank_account']).order('id').range(a, b), 'los enlaces del plan'),
+    leerTodas((a, b) => tabla('company_account').select('id, code, name, plain_name, kind, template_code, status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'el plan'),
     leer(tabla('tax_rate').select('id, rate, treatment, valid_to, tax_system, company_id').eq('treatment', 'taxed').or(`company_id.is.null,company_id.eq.${companyId}`), 'los tipos de IVA'),
     leer(tabla('withholding_rate').select('id, name, rate, code, company_id').or(`company_id.is.null,company_id.eq.${companyId}`).neq('code', 'trabajo').order('rate', { ascending: false }), 'las retenciones'),
     leer(tabla('treasury_account').select('id, name, kind').eq('account_id', accountId).eq('company_id', companyId), 'las cuentas de tesorería'),
