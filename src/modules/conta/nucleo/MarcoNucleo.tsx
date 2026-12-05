@@ -77,9 +77,9 @@ import { cuentaDe, teclaDelMarco } from './teclado'
 import { Arriba } from './Arriba'
 import { Cinta } from './Cinta'
 import { Modulos } from './Modulos'
-import { LogoHorizontal } from '@/marca/PiezasMarca'
 import { PestanasTrabajo } from './PestanasTrabajo'
 import { VentanaDeTrabajo } from './ventanas/VentanaDeTrabajo'
+import { FondoEscritorio } from './ventanas/FondoEscritorio'
 import { VentanasContexto, type ApiVentanas } from './ventanas/api'
 import { alternarMaximizada, guardarVentanas, leerVentanas, sinMinimizar, type EstadoVentanas } from './ventanas/estado'
 import { PestanaViva } from './PestanaViva'
@@ -442,8 +442,8 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
         <div className="k-trabajo">
           <div className="k-panel">
             <p className="s-esq-aviso" role="status" aria-live="polite" data-tono={avisoVisible?.tono}>{avisoVisible?.texto ?? ''}</p>
-            {/* E1 · Como ERP10 con el suyo: el logo de Sumied, grande y suave, abajo a la derecha, detrás de las ventanas. */}
-            <div className="k-panel-logo" aria-hidden="true"><LogoHorizontal blanco alto={88} /></div>
+            {/* E1 · Como ERP10 con el suyo: el dibujo y el logo de Sumied, a todo color, abajo a la derecha, detrás de las ventanas. */}
+            <FondoEscritorio />
             {vivas.map(({ p, empresa, activa: vista }) => {
               const llave = llaveDe(empresa, p.id)
               const nombre = nombres[llave] ?? nombrePorDefecto(p)

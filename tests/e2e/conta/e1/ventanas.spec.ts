@@ -43,6 +43,16 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
     await abierta(page, 'Inicio')
 
+    // ── 0 · El escritorio sin ventanas (Inicio minimizada): el fondo, el dibujo y el logo de Sumied (Julio, 05/12 22:14). ──
+    await page.locator('.k-ventana[data-activa="si"]').getByRole('button', { name: /^Minimizar / }).click()
+    await expect(page.locator('.k-ventana:not([hidden])')).toHaveCount(0)
+    await expect(page.locator('.k-fondo .k-fondo-dibujo')).toBeVisible()
+    await page.waitForTimeout(600)
+    fs.mkdirSync(DIR, { recursive: true })
+    await page.screenshot({ path: `${DIR}/escritorio-${ancho}.png` })
+    await page.locator('.k-arriba').getByRole('tablist', { name: 'Lo que tienes abierto' }).getByRole('tab').first().click()
+    await expect(page.locator('.k-ventana:not([hidden])')).toHaveCount(1)
+
     // ── 1 · Tres ventanas: Sumas y saldos, Asiento general y, delante, la recibida NUEVA. ──
     await boton(page, 'Listados', 'sumas')
     await abierta(page, 'Sumas y saldos')

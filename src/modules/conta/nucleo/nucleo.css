@@ -308,10 +308,17 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-trabajo { padding: 0; }
 .k-panel {
   position: relative; isolation: isolate; border: 0; border-radius: 0; overflow: hidden;
-  /* Julio (05/12 19:59): el fondo no plano; un degradado suave en los colores de Sumied, sobrio. */
-  background: radial-gradient(120% 90% at 85% 100%, #34404d 0%, transparent 60%), linear-gradient(160deg, #2f3844 0%, #2c343e 45%, #232a33 100%);
+  /* Julio (05/12 22:14): «algo más colorido que le dé alegría». El azul de Sumied, de oscuro a vivo, con el turquesa del
+   * logo encendiendo la esquina del dibujo; sin gris. */
+  background:
+    radial-gradient(60% 70% at 92% 100%, rgba(6, 230, 220, .30) 0%, transparent 70%),
+    radial-gradient(70% 90% at 0% 0%, rgba(10, 142, 255, .22) 0%, transparent 60%),
+    linear-gradient(150deg, #0f2a63 0%, #0d3f9a 55%, #0a5be0 100%);
 }
-.k-panel-logo { position: absolute; right: 36px; bottom: 28px; z-index: 0; opacity: .07; pointer-events: none; line-height: 0; }
+/* El dibujo y el logo, abajo a la derecha, detrás de las ventanas (z 0); a 1366, más pequeños. */
+.k-fondo { position: absolute; right: 40px; bottom: 30px; z-index: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; pointer-events: none; line-height: 0; }
+.k-fondo-dibujo { width: 340px; height: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .25)); }
+@media (max-width: 1400px) { .k-fondo { right: 28px; bottom: 22px; gap: 10px; } .k-fondo-dibujo { width: 250px; } .k-fondo img { height: 40px !important; } }
 .k-panel > .s-esq-aviso { z-index: 2000; }
 .k-ventana {
   position: absolute; left: 15px; top: 2px; right: 12px; bottom: 9px; display: flex; flex-direction: column; min-width: 0; min-height: 0;
