@@ -10,6 +10,7 @@
 // (después de lo traído y de los meses cerrados): lo de antes es del programa
 // anterior o ya está cerrado.
 
+import { cuentaDeLaRetencion } from '@/modules/conta/lib/cuentaDeLaRetencion'
 import { hojaDelProveedor, siguienteLibre } from '@/modules/conta/lib/planEmpresa'
 import { leerNoDeducibles, type IvaNoDeducible } from '@/modules/conta/services/ivaNoDeducibleService'
 import { porQueNoDeducible } from '@/modules/conta/lib/ivaNoDeducible'
@@ -377,7 +378,7 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
   for (const x of socios) if (x.role === 'supplier' && x.supplier_id) partyPorProveedor.set(String(x.supplier_id), String(x.party_id))
   const esSocio = new Set(socios.filter((x) => x.role === 'brand_partner').map((x) => String(x.party_id)))
   for (const [sup, party] of partyPorProveedor) if (esSocio.has(party)) socioPorProveedor.add(sup)
-  const ret = await leer(tabla('withholding_rate').select('id, rate, filed_in'), 'las retenciones')
+  const ret = await leer(tabla('withholding_rate').select('id, rate, filed_in, pgc_hint'), 'las retenciones')
   // Compras (10/10): la factura de una liquidación mensual la propone su liquidación, no aquí.
   const deLiquidacion = new Set((await leer(tabla('licensed_settlement').select('received_invoice_id').eq('account_id', accountId)
     .not('received_invoice_id', 'is', null), 'las facturas de las liquidaciones')).map((x) => String(x.received_invoice_id)))
@@ -534,7 +535,9 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
       motivoNoDeducible: porQueNoDeducible(noDeducibles.get(String(f.id))?.motivo, noDeducibles.get(String(f.id))?.texto),
       autoliquidacion: tipoAuto && f.vat_non_deductible !== true ? { tipo: tipoAuto, porque: `${nombreProv} ${porqueAutoliquida(clase, ficha.pais)}.` } : null,
     }, {
-      proveedor: cuentaProv, retencion: ctx.hoja('4751') ?? '47510000',
+      proveedor: cuentaProv,
+      // A26 · La de su tipo de retención (como en ERP10); si no tiene, la primera 4751.
+      retencion: cuentaDeLaRetencion({ tipo: rr ? { id: String(rr.id), pgcHint: s(rr.pgc_hint) } : null, enlace: ctx.enlace, codigos: ctx.codigos, hoja4751: ctx.hoja('4751') }),
       ivaSoportado: (pct) => { const t = ctx.tipos.find((x) => x.rate === pct && x.code.startsWith('iva_')); const c = t ? ctx.enlace('tax_rate', t.id, 'soportado') : null; return c && t ? { cuenta: c, tipoId: t.id } : null },
       // La 472 y la 477 del tipo autoliquidado; si la empresa no las tiene propias, las del IVA al mismo %.
       autoliquidada: (codigo) => {

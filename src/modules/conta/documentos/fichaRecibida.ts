@@ -380,15 +380,24 @@ export interface CuentasFicha {
   abono?: boolean
   /** S01h · 1 · Las cuentas del Haber de un abono que no son IVA ni retención: la 608x de cada compra (o la compra misma). */
   devoluciones?: readonly Cuenta[]
+  /**
+   * A27 · La compra cuyo IVA declaras tú (inversión del sujeto pasivo o intracomunitaria: el tipo de operación de la
+   * factura o su ficha): su factura no trae IVA, y el asiento lleva la 472 y la 477 por la misma cuota, al tipo de la
+   * propuesta. Sin esto la vista previa salía sin ellas (STRIPE-1261 de QBO: solo 629 y 400).
+   */
+  autoliquidacion?: { porcentaje: number; soportado: Cuenta; repercutido: Cuenta }
 }
 
 export interface LineaPropuestaVista {
   cuenta: string
   debe: number
   haber: number
-  iva?: { tipo: number } | null
+  iva?: { tipo: number; deducible?: string } | null
   retencion?: unknown
 }
+
+/** A27 · La 477 de la autorrepercusión: sin tipo ni libro (la validación la casa con la 472), al lado contrario de la 472. */
+const esAutorrepercusion = (l: LineaPropuestaVista, abono: boolean) => !l.iva && !l.retencion && /^477/.test(l.cuenta) && (abono ? l.debe > 0 : l.haber > 0)
 
 /** Las cuentas de la propuesta (verPropuestaFactura): la 400 del proveedor, la 472 de cada tipo y la 4751. */
 export function cuentasDeLaPropuesta(lineas: readonly LineaPropuestaVista[], nombre: (codigo: string) => string): CuentasFicha {
@@ -401,14 +410,24 @@ export function cuentasDeLaPropuesta(lineas: readonly LineaPropuestaVista[], nom
   // abono no había 472 y la 608 salía de «proveedor».
   const abono = lineas.some((l) => l.iva && l.haber > 0 && !(l.debe > 0))
   const devoluciones: Cuenta[] = []
+  // A27 · Con la 477 de la autorrepercusión, la 472 de su tipo es la de la autoliquidación, no la de un IVA de la factura.
+  const auto477 = lineas.find((l) => esAutorrepercusion(l, abono))
+  let autoliquidacion: CuentasFicha['autoliquidacion']
   for (const l of lineas) {
     const c = { codigo: l.cuenta, nombre: nombre(l.cuenta) }
-    if (l.iva && (abono ? l.haber > 0 : l.debe > 0)) iva.set(Number(l.iva.tipo), c)
-    else if (l.retencion) retencion = c
+    // La parte no deducible del IVA va a la cuenta de gasto con su tipo: no es la 472 de ese tipo.
+    if (l.iva && l.iva.deducible === 'no') continue
+    if (l.iva && (abono ? l.haber > 0 : l.debe > 0)) {
+      if (auto477) { if (!autoliquidacion) autoliquidacion = { porcentaje: Number(l.iva.tipo), soportado: c, repercutido: { codigo: auto477.cuenta, nombre: nombre(auto477.cuenta) } } }
+      else iva.set(Number(l.iva.tipo), c)
+    } else if (l === auto477) {
+      // La 477 de la autoliquidación: no es el proveedor ni una devolución.
+    } else if (l.retencion) retencion = c
     else if (abono ? l.debe > 0 : l.haber > 0) { if (!proveedor) proveedor = c }
     else if (abono && l.haber > 0 && !devoluciones.some((d) => d.codigo === c.codigo)) devoluciones.push(c)
   }
-  return abono ? { proveedor, iva, retencion, abono, devoluciones } : { proveedor, iva, retencion }
+  const base = abono ? { proveedor, iva, retencion, abono, devoluciones } : { proveedor, iva, retencion }
+  return autoliquidacion ? { ...base, autoliquidacion } : base
 }
 
 /** S01h · 1 · La cuenta del Haber de un abono para una compra: su 608x si la propuesta la trae; si no, la misma compra. */
@@ -470,6 +489,16 @@ export function asientoVistaPrevia(b: BorradorFicha, c: CuentasFicha, nombreGast
     debe.push({ codigo: g, nombre: 'Recargo de equivalencia (más gasto)', debe: t.recargo, haber: null })
   }
   const haber: LineaVista[] = []
+  // A27 · La autoliquidación (ISP o intracomunitaria): la 472 al Debe y la 477 al Haber por la misma cuota, la de la
+  // base que hay en pantalla al tipo de la propuesta (como asientosPropuestos.autoliquidada). El total no cambia: la
+  // factura no trae IVA. Van en el orden de la propuesta (gasto, 472, 477, retención, proveedor): el asiento a mano se
+  // guarda por posición.
+  const auto = c.autoliquidacion
+  const cuotaAuto = auto ? cuotaIva(t.base, auto.porcentaje) : 0
+  if (auto && cent(cuotaAuto) !== 0) {
+    debe.push({ codigo: auto.soportado.codigo, nombre: auto.soportado.nombre, debe: cuotaAuto, haber: null })
+    haber.push({ codigo: auto.repercutido.codigo, nombre: auto.repercutido.nombre, debe: null, haber: cuotaAuto })
+  }
   if (t.retencion) {
     if (!c.retencion) faltan.push('la cuenta de la retención')
     haber.push({ codigo: c.retencion?.codigo ?? '', nombre: c.retencion?.nombre ?? 'Retenciones (IRPF)', debe: null, haber: t.retencion })
