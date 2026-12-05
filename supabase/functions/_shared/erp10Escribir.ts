@@ -10,7 +10,8 @@
 // _shared/diezRecibida.ts): TipoAsiento 2, TipoFactura 1, el proveedor con su NIF y su
 // nombre, hasta tres tipos de IVA y los gastos en Apuntes, que suman las bases.
 // Lo que no está medido por aquí no sale por aquí (sale por el Excel, que no cambia):
-// inversión del sujeto pasivo, intracomunitaria, más de tres tipos de IVA, y una retención de un tipo sin medir.
+// intracomunitaria, fuera de la UE, más de tres tipos de IVA, y una retención de un tipo sin medir.
+// A30 (05/12) · La inversión del sujeto pasivo de España, medida en el ERP10 de QBO, sí (TipoFactura 6).
 // A28 (05/12) · La retención medida en el ERP10 de QBO («Mirar una factura de ERP10»), sí: RETENCIONES_RECIBIDAS.
 //
 // LO QUE ENTRA EN ERP10 NO SE PUEDE BORRAR (no hay DELETE en la API). Por eso, nada sale
@@ -54,16 +55,22 @@ export { RETENCIONES_RECIBIDAS, retencionMedida }
  * demás, como las clases (la primera recibida, la primera emitida…). Una recibida con retención es su propia clase de
  * prueba: aunque ya hayan salido recibidas, la primera con retención sale sola.
  */
-export type Subclase = 'recibida_retencion'
+export type Subclase = 'recibida_retencion' | 'recibida_isp'
+/** A30 · Y una recibida con inversión del sujeto pasivo (ISP interior), otra: la primera, sola, aunque ya hayan salido recibidas. */
 export function subclaseDe(x: { clase: string; api?: unknown }): Subclase | null {
-  if (x.clase === 'recibida' && (x.api as RecibidaParaApi | undefined)?.retencion) return 'recibida_retencion'
+  if (x.clase !== 'recibida') return null
+  const a = x.api as RecibidaParaApi | undefined
+  if (a?.retencion) return 'recibida_retencion'
+  if (a?.tipoOperacion === 'ISP') return 'recibida_isp'
   return null
 }
 export const PRIMERA_SUBCLASE: Record<Subclase, string> = {
   recibida_retencion: 'No se ha mandado: la primera factura recibida con retención de esta sociedad sale sola, para probar. Comprueba esa en el paso 3 (con su 4751) y después saca esta.',
+  recibida_isp: 'No se ha mandado: la primera factura recibida con inversión del sujeto pasivo de esta sociedad sale sola, para probar. Comprueba esa en el paso 3 (con su 472 y su 477) y después saca esta.',
 }
 export const SIN_COMPROBAR_SUBCLASE: Record<Subclase, string> = {
   recibida_retencion: 'No se ha mandado: antes de sacar más facturas recibidas con retención, comprueba en el paso 3 la de prueba (con su 4751) y dala por igualada.',
+  recibida_isp: 'No se ha mandado: antes de sacar más facturas recibidas con inversión del sujeto pasivo, comprueba en el paso 3 la de prueba (con su 472 y su 477) y dala por igualada.',
 }
 
 /** X38 · Una serie de ERP10 tiene como mucho 5 letras o números (Swagger, Serie.Codigo). */
@@ -73,6 +80,9 @@ const e = (cent: number) => Math.round(cent) / 100
 const aaaammdd = (iso: string) => Number(iso.slice(0, 10).replaceAll('-', ''))
 /** El número de factura para comparar: sin espacios, en mayúsculas. */
 export const numeroComparable = (x: unknown) => String(x ?? '').replace(/\s+/g, '').toUpperCase()
+
+/** A30 · El TipoFactura de una recibida con inversión del sujeto pasivo de España (medido en la 2026/2/372 del ERP10 de QBO). */
+export const TIPO_FACTURA_ISP = 6
 
 /** La factura (FacturaData) de una recibida; o por qué no sale por aquí. */
 export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<string, unknown> } | { porque: string } {
@@ -84,9 +94,17 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
     return { porque: `Lleva una retención del ${ret.pct} % (cuenta ${ret.cuenta}), y cómo la guarda ERP10 por aquí solo está medido para ${RETENCIONES_RECIBIDAS.map((m) => `${m.que}, en la ${m.cuenta}`).join(' y ')}. Sácala con el Excel.` }
   }
   if (ret && (ret.cuota <= 0 || ret.base <= 0)) return { porque: 'Lleva retención sin su base o su cuota. Sácala con el Excel.' }
-  // A28 · La inversión del sujeto pasivo, todavía no: «Mirar» no contestaba con la 2026/2/372 (se arregla en el mismo PR) y
-  // sin medirla no sale. Después de desplegar el lector: medir la 2026/2/372 y la 2026/2/349 (HUB).
-  if (x.tipoOperacion !== 'OI') return { porque: 'Es de inversión del sujeto pasivo o intracomunitaria, y por aquí todavía no sale. Sácala con el Excel.' }
+  // A30 · La inversión del sujeto pasivo de España, sí: medida el 05/12 con «Mirar una factura de ERP10» en la 2026/2/372 del
+  // ERP10 de QBO (HUB, 07/10/2026, metida a mano): TipoFactura 6, el IVA autoliquidado en BaseImponible1/PorcentajeIVA1/CuotaIVA1
+  // (40 · 21 · 8,4), TotalFactura 40 = las bases, sin la cuota, y en Apuntes solo el gasto (62900003 40); el 472/477 lo pone
+  // ERP10 (asiento 62900003 D 40 · 47200021 D 8,4 · 47700021 H 8,4 · 40000017 H 40). La intracomunitaria y la de fuera de la
+  // UE, no (sin medir).
+  if (x.tipoOperacion === 'AIS') return { porque: 'Es intracomunitaria, y por aquí todavía no sale. Sácala con el Excel.' }
+  if (x.tipoOperacion === 'ISP' && x.ispInterior === false) return { porque: 'Es de fuera de la UE (inversión del sujeto pasivo), y por aquí todavía no sale. Sácala con el Excel.' }
+  if (x.tipoOperacion === 'ISP' && x.ispInterior !== true) return { porque: 'Es de inversión del sujeto pasivo y no se ha podido leer si es de España o de fuera de la UE. Sácala con el Excel.' }
+  if (x.tipoOperacion !== 'OI' && x.tipoOperacion !== 'ISP') return { porque: `Su tipo de operación («${x.tipoOperacion}») no sale por aquí. Sácala con el Excel.` }
+  const isp = x.tipoOperacion === 'ISP'
+  if (isp && ret) return { porque: 'Es de inversión del sujeto pasivo y lleva retención, y eso por aquí no está medido. Sácala con el Excel.' }
   if (!x.nombre.trim()) return { porque: 'Le falta el nombre del proveedor.' }
   if (!x.iva.length) return { porque: 'No lleva IVA, y ERP10 la guarda con su registro de IVA.' }
   if (x.iva.length > 3) return { porque: `Lleva ${x.iva.length} tipos de IVA, y por aquí salen hasta tres. Sácala con el Excel.` }
@@ -100,7 +118,11 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
   const retenido = ret?.cuota ?? 0
   if (ret && ret.base !== bases) return { porque: `La base de la retención (${e(ret.base)}) no es la suma de las bases (${e(bases)}). Sácala con el Excel.` }
   if (ret && Math.round((bases * ret.pct) / 100) !== ret.cuota) return { porque: `La retención (${e(ret.cuota)}) no es el ${ret.pct} % de la base (${e(bases)}). Sácala con el Excel.` }
-  if (bases + cuotas - retenido !== x.total) {
+  if (isp) {
+    // A30 · En la ISP el proveedor cobra la base: el total son las bases; la cuota la autoliquidas tú (472/477).
+    if (cuotas <= 0) return { porque: 'Es de inversión del sujeto pasivo y no lleva el IVA que autoliquidas (472/477). Míralo en Sumied.' }
+    if (bases !== x.total) return { porque: `No cuadra: en una inversión del sujeto pasivo el total (${e(x.total)}) son las bases (${e(bases)}), sin la cuota.` }
+  } else if (bases + cuotas - retenido !== x.total) {
     return { porque: ret ? `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} − retención ${e(retenido)} no son el total ${e(x.total)}.` : `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} no son el total ${e(x.total)}.` }
   }
   if (x.total <= 0) return { porque: 'Es un abono (total negativo o cero), y por aquí no está medido. Sácalo con el Excel.' }
@@ -114,7 +136,8 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
     tipos[`CuotaIVA${n + 1}`] = e(i.cuota)
   })
   const factura: Record<string, unknown> = {
-    Ejercicio: x.fechaAsiento.slice(0, 4), Serie: SERIE_RECIBIDAS, TipoAsiento: 2, TipoFactura: 1,
+    // A30 · ISP interior: TipoFactura 6 (medido en la 2026/2/372). ProrrataIva no se manda (no se manda en ninguna recibida).
+    Ejercicio: x.fechaAsiento.slice(0, 4), Serie: SERIE_RECIBIDAS, TipoAsiento: 2, TipoFactura: isp ? TIPO_FACTURA_ISP : 1,
     // A29 (medido el 05/12 en el ERP10 de QBO): en las recibidas, ERP10 apunta el asiento en la «Fecha introducción»
     // (FechaIntroduccionFactura), no en `Fecha`. Con la de hoy, las 6 de noviembre quedaron con asiento del 05/12.
     // Va la fecha del asiento de Sumied, la misma que pone QBO a mano.

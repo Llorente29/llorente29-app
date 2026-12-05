@@ -1,0 +1,186 @@
+// tests/conta/erp10/a30.test.ts — A30 (05/12) · Las recibidas con inversión del sujeto pasivo de España (ISP interior), por la
+// conexión con ERP10, como las guarda ERP10. Lo medido con «Mirar una factura de ERP10» (solo leyendo) en la 2026/2/372 del
+// ERP10 de QBO INTEGRITY (HUB, 07/10/2026, metida a mano): TipoAsiento 2 · TipoFactura 6 · Bases 40 · PorcentajeIVA1 21 ·
+// Cuotas 8,4 · TotalFactura 40 (las bases, sin la cuota) · TotalGastosIngresos 40 · Apuntes: 62900003 40; su asiento,
+// 62900003 D 40 · 47200021 D 8,4 · 47700021 H 8,4 · 40000017 H 40. Con las cifras exactas de la que está parada: HUB
+// STRIPE-1261, 07/11/2026. Datos de proveedor inventados (T11).
+
+import { describe, expect, it } from 'vitest'
+import { leerRecibida, recibidaParaApi, salePorLaConexion, type LineaRecibida, type RecibidaLeida, type RecibidaParaErp10 } from '../../../supabase/functions/_shared/erp10Ficheros'
+import { facturaRecibidaErp10, PRIMERA_SUBCLASE, SIN_COMPROBAR_SUBCLASE, subclaseDe, TIPO_FACTURA_ISP, type RecibidaParaApi } from '../../../supabase/functions/_shared/erp10Escribir'
+import { apartarSubclase, PARADA_SUBCLASE } from '../../../supabase/functions/_shared/erp10Sacar'
+import { esIspInterior, marcarIspInterior } from '../../../supabase/functions/_shared/erp10IspInterior'
+import { aRecibidas } from '../../../supabase/functions/_shared/erp10Lectura'
+
+const L = (cuenta: string, debe: number, haber: number, o: Partial<LineaRecibida> = {}): LineaRecibida =>
+  ({ cuenta, debe, haber, tipoIva: null, baseIva: null, deducible: null, recargo: null, modeloRetencion: null, ...o })
+const iva = (cuota: number, base: number) => L('47200021', cuota, 0, { tipoIva: 21, baseIva: base, deducible: 'yes' })
+const HUB_LINEAS = [L('62900003', 40, 0), iva(8.40, 40), L('47700021', 0, 8.40), L('40000017', 0, 40)]
+const asiento = (o: Partial<RecibidaParaErp10> = {}): RecibidaParaErp10 => ({
+  entryId: 'a30-hub', fecha: '2026-11-07', factura: { numero: 'STRIPE-1261', fecha: '2026-11-07' }, proveedor: { nombre: 'HUB INVENTADO, S.L.', nif: 'B00000000' },
+  lineas: HUB_LINEAS, operacion: 'isp', ispInterior: true, tienePdf: false, ...o,
+})
+const api = (r: RecibidaParaErp10): RecibidaParaApi => {
+  const x = leerRecibida(r)
+  if (!('fechaAsiento' in x)) throw new Error(`no se lee: ${x.porque}`)
+  return recibidaParaApi(x as RecibidaLeida, new Map())
+}
+const factura = (x: RecibidaParaApi) => { const r = facturaRecibidaErp10(x); if ('porque' in r) throw new Error(r.porque); return r.factura }
+const porque = (x: RecibidaParaApi) => { const r = facturaRecibidaErp10(x); return 'porque' in r ? r.porque : '' }
+
+describe('A30 · HUB STRIPE-1261 (ISP interior) sale por la conexión, como la guarda ERP10', () => {
+  it('lo que lee Sumied de su asiento: el IVA autoliquidado como IVA (de la 472), la 477 fuera de los gastos, total 40', () => {
+    const x = api(asiento())
+    expect(x).toMatchObject({
+      tipoOperacion: 'ISP', ispInterior: true, proveedor: '40000017', total: 4000, retencion: null,
+      gastos: [{ cuenta: '62900003', importe: 4000 }], iva: [{ pct: 21, base: 4000, cuota: 840 }],
+    })
+    expect(salePorLaConexion(x)).toBe(true)
+    expect(subclaseDe({ clase: 'recibida', api: x })).toBe('recibida_isp')
+  })
+  it('la factura: TipoFactura 6, el 21 % en el hueco 1, TotalFactura = bases (40), solo el gasto en Apuntes, Fecha introducción 07/11/2026', () => {
+    const f = factura(api(asiento()))
+    expect(TIPO_FACTURA_ISP).toBe(6)
+    expect(f).toMatchObject({
+      Ejercicio: '2026', Serie: '2', TipoAsiento: 2, TipoFactura: 6,
+      Fecha: 20261107, FechaFactura: 20261107, FechaIntroduccionFactura: 20261107,
+      CuentaCliente: '40000017', NumeroFactura: 'STRIPE-1261',
+      BaseImponible1: 40, PorcentajeIVA1: 21, CuotaIVA1: 8.4,
+      TotalFactura: 40, TotalGastosIngresos: 40,
+      Apuntes: [{ Linea: 1, Cuenta: '62900003', Importe: 40 }],
+    })
+    expect(f.Apuntes).toHaveLength(1)
+    // Ni retención, ni ProrrataIva (no se manda en ninguna recibida), ni un segundo tipo.
+    expect(Object.keys(f).filter((k) => /Retencion|Prorrata|Imponible2|IVA2/.test(k))).toEqual([])
+  })
+  it('una recibida interior sigue igual: TipoFactura 1, total con la cuota', () => {
+    const x = api(asiento({ operacion: 'interior', ispInterior: undefined, lineas: [L('62900003', 40, 0), iva(8.40, 40), L('40000017', 0, 48.40)] }))
+    expect(factura(x)).toMatchObject({ TipoFactura: 1, TotalFactura: 48.4, TotalGastosIngresos: 40 })
+    expect(subclaseDe({ clase: 'recibida', api: x })).toBeNull()
+  })
+})
+
+describe('A30 · lo que sigue sin salir por la conexión, con su porqué', () => {
+  it('ISP de fuera de la UE (el mismo tipo de IVA): no', () => {
+    const x = api(asiento({ ispInterior: false }))
+    expect(salePorLaConexion(x)).toBe(false)
+    expect(porque(x)).toBe('Es de fuera de la UE (inversión del sujeto pasivo), y por aquí todavía no sale. Sácala con el Excel.')
+  })
+  it('ISP sin saber si es de España: no', () => {
+    const x = api(asiento({ ispInterior: null }))
+    expect(salePorLaConexion(x)).toBe(false)
+    expect(porque(x)).toContain('no se ha podido leer si es de España o de fuera de la UE')
+  })
+  it('intracomunitaria: no', () => {
+    const x = api(asiento({ operacion: 'intra_servicios', ispInterior: undefined }))
+    expect(x.tipoOperacion).toBe('AIS')
+    expect(salePorLaConexion(x)).toBe(false)
+    expect(porque(x)).toBe('Es intracomunitaria, y por aquí todavía no sale. Sácala con el Excel.')
+  })
+  it('importación e intracomunitaria de bienes: ni siquiera se leen (con el Excel tampoco)', () => {
+    expect('porque' in leerRecibida(asiento({ operacion: 'importacion' }))).toBe(true)
+    expect('porque' in leerRecibida(asiento({ operacion: 'intra_bienes' }))).toBe(true)
+  })
+  it('ISP con retención: no', () => {
+    const x = api(asiento({ lineas: [L('62300000', 1000, 0), iva(210, 1000), L('47700021', 0, 210), L('47510001', 0, 10, { modeloRetencion: '111' }), L('40000017', 0, 990)] }))
+    expect(x.retencion).not.toBeNull()
+    expect(salePorLaConexion(x)).toBe(false)
+    expect(porque(x)).toBe('Es de inversión del sujeto pasivo y lleva retención, y eso por aquí no está medido. Sácala con el Excel.')
+  })
+  it('ISP con más de tres tipos de IVA: no', () => {
+    const x: RecibidaParaApi = { ...api(asiento()), iva: [1, 2, 3, 4].map((p) => ({ pct: p, base: 1000, cuota: 10 })), gastos: [{ cuenta: '62900003', importe: 4000 }], total: 4000 }
+    expect(salePorLaConexion(x)).toBe(false)
+    expect(porque(x)).toContain('hasta tres')
+  })
+  it('ISP cuyo total no son las bases: no cuadra', () => {
+    expect(porque({ ...api(asiento()), total: 4840 })).toBe('No cuadra: en una inversión del sujeto pasivo el total (48.4) son las bases (40), sin la cuota.')
+  })
+})
+
+describe('A30 · ¿de España o de fuera de la UE? (como la regla 11)', () => {
+  it('la factura manda; sin tipo en ella, la ficha', () => {
+    expect(esIspInterior({ operacion: 'isp_interior', pais: 'US', regimen: null })).toBe(true)
+    expect(esIspInterior({ operacion: 'fuera_ue', pais: 'ES', regimen: 'inversion_sujeto_pasivo' })).toBe(false)
+    expect(esIspInterior({ operacion: null, pais: 'ES', regimen: 'inversion_sujeto_pasivo' })).toBe(true)
+    expect(esIspInterior({ operacion: null, pais: null, regimen: 'inversion_sujeto_pasivo' })).toBe(true)
+    expect(esIspInterior({ operacion: null, pais: 'US', regimen: null })).toBe(false)
+    expect(esIspInterior({ operacion: null, pais: 'ES', regimen: 'general' })).toBe(false)
+  })
+
+  /** Una base de mentira: journal_entry y supplier_invoice, con la forma de la consulta de supabase-js. */
+  const base = (o: { entradas: Record<string, unknown>[]; facturas: Record<string, unknown>[]; falla?: boolean }) => {
+    const consultas: string[] = []
+    const db = {
+      from: (t: string) => {
+        const filtros: [string, string, unknown][] = []
+        const q = {
+          select: () => q,
+          eq: (c: string, v: unknown) => { filtros.push(['eq', c, v]); return q },
+          in: (c: string, v: unknown[]) => {
+            filtros.push(['in', c, v]); consultas.push(`${t}.${c}`)
+            if (o.falla) return Promise.resolve({ data: null, error: { message: 'caída' } })
+            const filas = (t === 'journal_entry' ? o.entradas : o.facturas)
+              .filter((f) => filtros.every(([k, col, val]) => (k === 'eq' ? f[col] === val : (val as unknown[]).includes(f[col]))))
+            return Promise.resolve({ data: filas, error: null })
+          },
+        }
+        return q
+      },
+    }
+    return { db, consultas }
+  }
+  const crudo = { recibidas: [
+    { entryId: 'e-hub', operacion: 'isp', fecha: '2026-11-07', factura: {}, proveedor: {}, lineas: [] },
+    { entryId: 'e-us', operacion: 'isp', fecha: '2026-11-07', factura: {}, proveedor: {}, lineas: [] },
+    { entryId: 'e-int', operacion: 'interior', fecha: '2026-11-07', factura: {}, proveedor: {}, lineas: [] },
+  ] }
+
+  it('marca las ISP de la base: HUB (isp_interior en la factura) de España; la de EE. UU. por su ficha, no; la interior, sin tocar', async () => {
+    const { db, consultas } = base({
+      entradas: [
+        { id: 'e-hub', company_id: 'co', source_type: 'supplier_invoice', source_id: 'f-hub' },
+        { id: 'e-us', company_id: 'co', source_type: 'manual', source_id: null },
+      ],
+      facturas: [
+        { id: 'f-hub', journal_entry_id: null, vat_operation: 'isp_interior', supplier: { country_code: 'ES', vat_regime: 'general' } },
+        { id: 'f-us', journal_entry_id: 'e-us', vat_operation: null, supplier: { country_code: 'US', vat_regime: null } },
+      ],
+    })
+    const r = aRecibidas(await marcarIspInterior(db, 'co', crudo))
+    expect(r.recibidas.map((x) => [x.entryId, x.ispInterior])).toEqual([['e-hub', true], ['e-us', false], ['e-int', undefined]])
+    expect(consultas).toEqual(['journal_entry.id', 'supplier_invoice.journal_entry_id', 'supplier_invoice.id'])
+  })
+  it('si la base no contesta, no marca ninguna: no salen por la conexión (salen con el Excel)', async () => {
+    const r = aRecibidas(await marcarIspInterior(base({ entradas: [], facturas: [], falla: true }).db, 'co', crudo))
+    expect(r.recibidas.map((x) => x.ispInterior)).toEqual([undefined, undefined, undefined])
+  })
+  it('sin ninguna ISP, ni pregunta', async () => {
+    const b = base({ entradas: [], facturas: [] })
+    const solo = { recibidas: [crudo.recibidas[2]] }
+    expect(await marcarIspInterior(b.db, 'co', solo)).toBe(solo)
+    expect(b.consultas).toEqual([])
+  })
+})
+
+describe('A30 · la primera ISP sale sola y se comprueba en el paso 3 antes de las demás (como A28)', () => {
+  const sale = (n: number, isp: boolean) => ({ clase: 'recibida', entryId: `e${n}`, api: { retencion: null, tipoOperacion: isp ? 'ISP' : 'OI' } })
+  const salen = [sale(1, false), sale(2, true), sale(3, true), sale(4, false)]
+  it('sin ninguna probada: sale la primera ISP; la otra vuelve sin mandarse; las demás salen', () => {
+    const a = apartarSubclase(salen, 'recibida_isp', { primera: null, igualada: false })
+    expect(a.salen.map((x) => x.entryId)).toEqual(['e1', 'e2', 'e4'])
+    expect(a.apartadas).toEqual([{ entryId: 'e3', porque: PRIMERA_SUBCLASE.recibida_isp }])
+  })
+  it('la de prueba fuera y sin igualar: no sale ninguna ISP', () => {
+    const a = apartarSubclase(salen, 'recibida_isp', { primera: '2026-12-05T10:00:00Z', igualada: false })
+    expect(a.salen.map((x) => x.entryId)).toEqual(['e1', 'e4'])
+    expect(a.apartadas.map((x) => x.porque)).toEqual(Array(2).fill(SIN_COMPROBAR_SUBCLASE.recibida_isp))
+  })
+  it('igualada: salen todas', () => {
+    expect(apartarSubclase(salen, 'recibida_isp', { primera: '2026-12-05T10:00:00Z', igualada: true })).toEqual({ salen, apartadas: [] })
+  })
+  it('los textos dicen qué mirar (472 y 477) y la cola la deja parada para el botón', () => {
+    expect(PRIMERA_SUBCLASE.recibida_isp).toContain('con su 472 y su 477')
+    expect(SIN_COMPROBAR_SUBCLASE.recibida_isp).toContain('dala por igualada')
+    expect(PARADA_SUBCLASE.recibida_isp).toContain('«Salida a ERP10»')
+  })
+})

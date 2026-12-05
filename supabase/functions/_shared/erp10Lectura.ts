@@ -55,6 +55,8 @@ export interface RecibidaDeLaBase {
   lineas: (LineaRecibida & { plantilla: string })[]
   tienePdf: boolean
   pdf: { ruta: string; nombre: string } | null
+  /** A30 · ISP de España (no de fuera de la UE): lo pone marcarIspInterior (erp10IspInterior.ts) antes de leerla. */
+  ispInterior?: boolean | null
 }
 export interface CuentaDeLaBase { codigo: string; plantilla: string; nombre: string; nif: string | null; gastoHabitual: string | null }
 export interface RecibidasPorSalir { recibidas: RecibidaDeLaBase[]; cuentas: CuentaDeLaBase[]; yaSalidas: Map<string, string> }
@@ -76,6 +78,7 @@ export function aRecibidas(r: Record<string, unknown>): RecibidasPorSalir {
           modeloRetencion: (s(l.modeloRetencion) as LineaRecibida['modeloRetencion']) ?? null,
         })),
         tienePdf: x.tienePdf === true, pdf: pdf ? { ruta: String(pdf.ruta), nombre: String(pdf.nombre) } : null,
+        ...(typeof x.ispInterior === 'boolean' ? { ispInterior: x.ispInterior } : {}),
       }
     }),
     cuentas: ((r.cuentas ?? []) as Record<string, unknown>[]).map((c) => ({

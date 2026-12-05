@@ -6,6 +6,7 @@
 
 import { clienteErp10 } from './erp10Despacho.ts'
 import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
+import { marcarIspInterior } from './erp10IspInterior.ts'
 import type { Envio, PuertoEscribir, Subclase } from './erp10Escribir.ts'
 import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
@@ -29,7 +30,8 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
     leer('conta_erp10_por_salir'), leer('conta_erp10_recibidas_por_salir'), leer('conta_erp10_emitidas_por_salir'),
     leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'),
   ])
-  return { porSalir, recibidas, emitidas, asientos, dias, libroDias, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+  // A30 · Las ISP, si son de España (las únicas que salen por la conexión).
+  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
 }
 
 /**
@@ -96,14 +98,22 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
  * A28 · ¿Ha salido ya a ERP10 una de esta subclase (una recibida con retención) y se ha dado por igualada después en el paso 3?
  * Sin columna nueva: las recibidas de la sociedad que están en ERP10 y cuyo asiento lleva una 4751 (la retención), desde que la
  * sociedad sale a ERP10. La primera, la más antigua; igualada, si hay un igualado posterior.
+ * A30 · La recibida con inversión del sujeto pasivo, igual: por la 477 de su asiento (el IVA autoliquidado). Una recibida que no
+ * es ISP no lleva 477 (leerRecibida no la deja salir), y la intracomunitaria no sale por la conexión: la que está en ERP10 con
+ * 477 es una ISP interior.
  */
+const CUENTA_DE_LA_SUBCLASE: Record<Subclase, { cuenta: string; que: string }> = {
+  recibida_retencion: { cuenta: '4751%', que: 'llevan retención' },
+  recibida_isp: { cuenta: '477%', que: 'son de inversión del sujeto pasivo' },
+}
 export async function subclaseProbada(db: Db, o: { accountId: string; companyId: string }, sub: Subclase): Promise<Probada> {
-  if (sub !== 'recibida_retencion') return { primera: null, igualada: false }
+  const marca = CUENTA_DE_LA_SUBCLASE[sub]
+  if (!marca) return { primera: null, igualada: false }
   const { data: z } = await db.from('conta_erp10_salida_empresa').select('desde').eq('company_id', o.companyId).eq('account_id', o.accountId).maybeSingle()
-  let q = db.from('journal_ledger').select('entry_id').eq('company_id', o.companyId).eq('account_id', o.accountId).like('account_code', '4751%')
+  let q = db.from('journal_ledger').select('entry_id').eq('company_id', o.companyId).eq('account_id', o.accountId).like('account_code', marca.cuenta)
   if (z?.desde) q = q.gte('entry_date', z.desde)
   const { data: ls, error: e1 } = await q.limit(5000)
-  if (e1) throw new Error(`no se ha podido leer qué recibidas llevan retención: ${e1.message}`)
+  if (e1) throw new Error(`no se ha podido leer qué recibidas ${marca.que}: ${e1.message}`)
   const ids = [...new Set(((ls ?? []) as { entry_id: string }[]).map((l) => l.entry_id))]
   let primera: string | null = null
   for (let i = 0; i < ids.length; i += 100) {
