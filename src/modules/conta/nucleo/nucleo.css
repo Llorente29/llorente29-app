@@ -301,3 +301,22 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-trabajo-otras { display: inline-flex; gap: 8px; flex-shrink: 0; }
 .k-arriba .k-trabajo-otras .k-estado-frase { color: #fde7b0; font-size: 11px; }
 .k-arriba:has(> .k-trabajo-fila) .k-buscador { flex: 0 1 260px; min-width: 120px; }
+
+/* ── Sumied instalada como aplicación (05/12) ───────────────────────────
+   Con «window-controls-overlay» la barra oscura ocupa la barra de título de
+   Windows: se arrastra la ventana desde ella, y los botones de la ventana
+   (minimizar, maximizar, cerrar) quedan a la derecha sin tapar nada. En el
+   navegador no aplica. Solo toca la altura mínima, los márgenes y el arrastre. */
+@media (display-mode: window-controls-overlay) {
+  .k-arriba {
+    min-height: env(titlebar-area-height, 36px);
+    padding-left: max(14px, env(titlebar-area-x, 0px));
+    padding-right: max(14px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  .k-arriba button, .k-arriba a, .k-arriba input, .k-arriba select, .k-arriba [role='button'], .k-arriba .k-menu {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+}
