@@ -1,7 +1,7 @@
 // Usuarios y entrada (05/12): lo puro de la entrada de un despacho (_shared/despacho.ts) y la marca por su dirección.
 import { describe, expect, it } from 'vitest'
 import {
-  FALLOS_POR_USUARIO, MENSAJE_NO_ENTRA, claveTemporal, correoInterno, direccionDeHost, esCorreoInterno, esDireccionValida,
+  FALLOS_POR_USUARIO, MENSAJE_NO_ENTRA, MINIMO_CLAVE, claveRechazada, correoInterno, direccionDeHost, esCorreoInterno, esDireccionValida,
   leerUsuario, normalizarNombre, paradoHasta, porQueNoValeLaClave, porQueNoValeLaDireccion, puedeEntrar, urlDelDespacho,
 } from '../../../../../supabase/functions/_shared/despacho'
 import { resolverMarca, esHostDeProduccion } from '../../../../../supabase/functions/_shared/marcas'
@@ -62,18 +62,25 @@ describe('el usuario y su clave', () => {
     expect(leerUsuario('')).toBeNull()
     expect(normalizarNombre('  César   Abán ')).toBe('cesar aban')
   })
-  it('la clave: 8 o más, con letras y cifras, sin el nombre', () => {
-    expect(porQueNoValeLaClave('corta1')).toMatch(/8/)
-    expect(porQueNoValeLaClave('soloLetrasLargas')).toMatch(/letras y cifras/)
-    expect(porQueNoValeLaClave('jenny2026x', 'Jenny')).toMatch(/nombre/)
-    expect(porQueNoValeLaClave('Montaña2026')).toBeNull()
+  it('la contraseña, simple (Julio 05/12 00:22): solo el mínimo de Supabase, sin mayúsculas ni cifras', () => {
+    expect(MINIMO_CLAVE).toBe(6)
+    expect(porQueNoValeLaClave('')).toBe('Escribe la contraseña.')
+    expect(porQueNoValeLaClave('abc12')).toBe('Mínimo 6 caracteres.')
+    expect(porQueNoValeLaClave('julio1')).toBeNull()
+    expect(porQueNoValeLaClave('qbo2026')).toBeNull()
+    expect(porQueNoValeLaClave('solominusculas')).toBeNull()
+    expect(porQueNoValeLaClave('123456')).toBeNull()
+    expect(porQueNoValeLaClave('ñañaña')).toBeNull()
+    expect(porQueNoValeLaClave('x'.repeat(73))).toMatch(/72/)
   })
-  it('la clave temporal: 10 caracteres, fácil de dictar, con dos cifras', () => {
-    const c = claveTemporal((n) => Uint8Array.from({ length: n }, (_, i) => i * 37))
-    expect(c).toHaveLength(10)
-    expect(c).not.toMatch(/[01OolIi]/)
-    expect(c.replace(/\D/g, '')).toHaveLength(2)
-    expect(porQueNoValeLaClave(c)).toBeNull()
+  it('si Supabase Auth pide más que Sumied, se dice en castellano llano', () => {
+    expect(claveRechazada({ code: 'weak_password', message: 'Password should be at least 8 characters.' })).toBe('Mínimo 8 caracteres.')
+    expect(claveRechazada({ code: 'weak_password', message: 'Password should contain at least one character of each: abcdefghijklmnopqrstuvwxyz, ABCDEFGHIJKLMNOPQRSTUVWXYZ, 0123456789.' }))
+      .toMatch(/mayúsculas, minúsculas y números/)
+    expect(claveRechazada({ code: 'weak_password', message: 'Password is known to be weak and easy to guess, please choose a different one.' })).toMatch(/más usadas/)
+    expect(claveRechazada({ code: 'weak_password', message: '' })).toMatch(/no se admite/)
+    expect(claveRechazada({ code: 'unexpected_failure', message: 'Database error' })).toBeNull()
+    expect(claveRechazada(null)).toBeNull()
   })
   it('de baja o caducado no entra; la víspera de la baja, sí', () => {
     expect(puedeEntrar({ baja_el: null, caduca_el: null }, '2026-12-05')).toBe(true)

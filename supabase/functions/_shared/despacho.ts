@@ -93,30 +93,37 @@ export function leerUsuario(raw: string): { numero: number } | { nombre: string 
 }
 
 // ── Claves ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+//
+// Julio, 05/12 00:22: «prefiero poner una contraseña en la pantalla de usuario y ya está. Y la contraseña simple».
+// La pone el administrador en Administración › Usuarios; Sumied no añade reglas propias (ni mayúsculas, ni cifras): solo
+// el mínimo de Supabase Auth (6 por defecto). Si el proyecto pide más, lo dice Supabase y se traduce (claveRechazada).
 
-/** Una clave vale con 8 o más caracteres, al menos una letra y una cifra. */
-export function porQueNoValeLaClave(clave: string, nombre?: string | null): string | null {
-  if (!clave || clave.length < 8) return 'La clave tiene que tener al menos 8 caracteres.'
-  if (clave.length > 72) return 'La clave no puede pasar de 72 caracteres.'
-  if (!/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(clave) || !/\d/.test(clave)) return 'La clave tiene que llevar letras y cifras.'
-  if (nombre) {
-    const n = normalizarNombre(nombre).split(' ')[0]
-    if (n && n.length >= 3 && normalizarNombre(clave).includes(n)) return 'La clave no puede llevar tu nombre.'
-  }
+/** Lo mínimo que se pide a una contraseña: lo mismo que Supabase Auth por defecto. */
+export const MINIMO_CLAVE = 6
+/** Lo máximo que admite Supabase Auth. */
+export const MAXIMO_CLAVE = 72
+
+/** Por qué no vale una contraseña, en palabras; null si vale. Solo largo: nada de mayúsculas ni cifras. */
+export function porQueNoValeLaClave(clave: string | null | undefined): string | null {
+  const c = clave ?? ''
+  if (!c) return 'Escribe la contraseña.'
+  if ([...c].length < MINIMO_CLAVE) return `Mínimo ${MINIMO_CLAVE} caracteres.`
+  if (c.length > MAXIMO_CLAVE) return `Máximo ${MAXIMO_CLAVE} caracteres.`
   return null
 }
 
-/** Una clave temporal de 10 caracteres, fácil de dictar (sin 0/O ni 1/l/I). */
-export function claveTemporal(aleatorio: (n: number) => Uint8Array): string {
-  const letras = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ'
-  const cifras = '23456789'
-  const b = aleatorio(10)
-  let s = ''
-  for (let i = 0; i < 10; i++) {
-    const juego = i === 3 || i === 7 ? cifras : letras
-    s += juego[b[i] % juego.length]
-  }
-  return s
+/**
+ * Si Supabase Auth no acepta la contraseña (la política del proyecto pide más que Sumied), qué decirle al administrador.
+ * null si el fallo no es de la contraseña.
+ */
+export function claveRechazada(fallo: { code?: string | null; message?: string | null } | null | undefined): string | null {
+  const m = fallo?.message ?? ''
+  const largo = /at least (\d+) characters/i.exec(m)
+  if (largo) return `Mínimo ${largo[1]} caracteres.`
+  if (/contain at least one character/i.test(m)) return 'Ahora mismo el sistema pide mayúsculas, minúsculas y números en la contraseña.'
+  if (/known to be weak|easy to guess|pwned/i.test(m)) return 'Esa contraseña es de las más usadas y no se admite. Escribe otra.'
+  if (fallo?.code === 'weak_password') return 'Esa contraseña no se admite. Escribe otra.'
+  return null
 }
 
 // ── Bloqueo por intentos ──────────────────────────────────────────────────────────────────────────────────────────────

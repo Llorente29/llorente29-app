@@ -33,3 +33,32 @@ export async function leerUsuarios(cuenta: string): Promise<{ lista: UsuarioDesp
   ])
   return { lista: lista ?? [], esAdmin: esAdmin === true, direccion: (cuentaFila as { despacho_direccion?: string | null } | null)?.despacho_direccion ?? null }
 }
+
+/**
+ * Permisos · «Administrador», como ERP10: marcado, el rol de administrador; desmarcado, el que tenía si no era
+ * administrador (un «Encargado» de antes sigue siéndolo) y, si lo era, usuario normal.
+ */
+export function rolAlMarcar(administrador: boolean, rolAnterior: string | null | undefined): string {
+  if (administrador) return 'admin'
+  return rolAnterior === 'manager' ? 'manager' : 'worker'
+}
+
+/**
+ * Dar de baja como ERP10: con la Fecha baja de la ficha. Qué hay que hacer al guardar (null: nada): poner la fecha nueva
+ * («baja») o, si se ha quitado, volver a darle de alta («alta»).
+ */
+export function cambiosDeBaja(antes: string | null | undefined, ahora: string | null | undefined): { accion: 'baja'; fecha: string } | { accion: 'alta'; fecha?: undefined } | null {
+  const a = antes || null, b = ahora || null
+  if (a === b) return null
+  if (b) return { accion: 'baja', fecha: b }
+  return { accion: 'alta' }
+}
+
+/** Administración › Configuración: la dirección del despacho y si quien mira es administrador. */
+export async function leerDireccion(cuenta: string): Promise<{ esAdmin: boolean; direccion: string | null }> {
+  const [esAdmin, { data }] = await Promise.all([
+    rpc<boolean>('current_user_es_admin_de', { p_account: cuenta }),
+    tabla('accounts').select('despacho_direccion').eq('id', cuenta).maybeSingle(),
+  ])
+  return { esAdmin: esAdmin === true, direccion: (data as { despacho_direccion?: string | null } | null)?.despacho_direccion ?? null }
+}

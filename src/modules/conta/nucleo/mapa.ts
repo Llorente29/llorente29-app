@@ -187,6 +187,8 @@ const REPARTIDORES = b('repartidores', 'Repartidores', 'liquidaciones', R.repart
 
 // Usuarios y entrada (05/12) · Administración › Usuarios, como «Mantenimiento de usuarios» de ERP10.
 const USUARIOS = b('usuarios', 'Usuarios', 'personas', R.adminUsuarios, [R.adminUsuarios], { pestana: 'Mantenimiento de usuarios' })
+// Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho (sale de «Mantenimiento de usuarios»).
+const CONFIGURACION_APP = b('configuracion', 'Configuración', 'parametros', R.adminConfiguracion, [R.adminConfiguracion], { pestana: 'Configuración' })
 const DESPACHO = b('despacho', 'Clientes del despacho', 'despacho', `${R.impuestos}/clientes`, [`${R.impuestos}/clientes`], { solo: 'asesoria', pestana: 'Clientes del despacho' })
 // X35 · El Inicio de «Clientes y cuotas»: el mes de un vistazo.
 const INICIO_GESTORIA = b('inicioGestoria', 'El mes de un vistazo', 'clientes', R.inicioGestoria, [R.inicioGestoria], { solo: 'gestoria', pestana: 'Inicio' })
@@ -323,12 +325,12 @@ export const MODULOS: Modulo[] = [
   },
   {
     // A01 · La cinta de Administración de ERP10 (capturas del 05/12, maqueta 18a1). Funcionan «Importación empresa» (A01) y
-    // «Eliminar empresa» (A02), solo de un despacho (asesoría o gestoría), y «Usuarios» (usuarios y entrada, 05/12, para toda
-    // cuenta); lo demás, apagado.
+    // «Eliminar empresa» (A02), solo de un despacho (asesoría o gestoría), y «Configuración» y «Usuarios» (usuarios y entrada,
+    // 05/12 y 06/12, para toda cuenta); lo demás, apagado.
     id: 'administracion', etiqueta: 'Administración', letra: 'A', nombreErp10: 'Administración', icono: 'despacho',
     pestanas: [{
       id: 'administracion', etiqueta: 'Administración', grupos: [
-        { titulo: 'Configuración', botones: [apagado('configuracionApp', 'Configuración', 'parametros')] },
+        { titulo: 'Configuración', botones: [CONFIGURACION_APP] },
         { titulo: 'Control de accesos', botones: [USUARIOS, apagado('informeAccesos', 'Informe accesos', 'documentos'), apagado('permisosUsuario', 'Permisos por usuario', 'personas'), apagado('permisosModulo', 'Permisos por módulo', 'tablas')] },
         { titulo: 'Utilidades empresas', botones: [apagado('exportacionEmpresa', 'Exportación empresa', 'extracto'), IMPORTACION_EMPRESA, ELIMINAR_EMPRESA, apagado('certificadosDigitales', 'Certificados digitales', 'certificados')] },
         { titulo: 'Otras utilidades', botones: [apagado('asistenciaRemota', 'Asistencia remota', 'utilidades'), apagado('copiaSeguridad', 'Copia de seguridad', 'documentos'), apagado('procesarEmpresa', 'Procesar empresa', 'parametros')] },

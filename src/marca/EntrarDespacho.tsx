@@ -7,8 +7,8 @@
 // correo» para quien entra como hasta hoy.
 //
 // La comprobación es de la función de borde conta-entrar (bloqueo, el mismo mensaje siempre). Aquí solo se pone la
-// sesión que devuelve y se mira la cuenta como en la entrada con correo (check-account-status). La clave temporal la
-// cambia la bienvenida (/welcome), que App.tsx ya obliga mientras no esté hecha.
+// sesión que devuelve y se mira la cuenta como en la entrada con correo (check-account-status). La contraseña la pone el
+// administrador en Administración › Usuarios (Julio, 05/12 00:22): se entra directo, sin «Activa tu cuenta».
 
 import './tema.css'
 import './entrar-despacho.css'
