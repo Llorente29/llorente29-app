@@ -3,7 +3,7 @@
 // E2 · «Borrado de documentos contables» (maqueta 18e2). Lo que se borra, si se puede y por qué no; el motivo y la
 // palabra «borrar» (las precauciones de Julio, 05/12 19:28); y lo ya borrado, con «Deshacer el borrado».
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PALABRA_BORRAR, puedeBorrar, queHaceElBorrado } from './serie'
 import { borrarAsiento, deshacerBorrado, leerBorrados, porQueNoBorrar, type Borrado } from './servicio'
 
@@ -36,6 +36,13 @@ export function BorradoDocumentos({ accountId, companyId, asiento, quien, alHech
     leerBorrados(accountId, companyId).then((lista) => { if (vivo) setBorrados({ vuelta, lista }) }).catch(() => { if (vivo) setBorrados({ vuelta, lista: [] }) })
     return () => { vivo = false }
   }, [accountId, companyId, vuelta])
+  // La ventana se queda con el foco al abrirse (su Esc es suyo, no de la ficha); al cerrarse, vuelve a donde estaba.
+  const ventana = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const antes = document.activeElement as HTMLElement | null
+    ventana.current?.focus()
+    return () => { if (antes?.isConnected) antes.focus() }
+  }, [])
   const no = asiento && porqueNo?.de === asiento.id ? porqueNo.texto : null
   const leyendo = !!asiento && porqueNo?.de !== asiento.id
   const hacer = async (que: () => Promise<string>) => {
@@ -44,7 +51,7 @@ export function BorradoDocumentos({ accountId, companyId, asiento, quien, alHech
   }
   return (
     <div className="kp-lupa-velo" onMouseDown={(e) => { if (e.target === e.currentTarget) alCerrar() }}>
-      <div className="kp-lupa kr-borrado" role="dialog" aria-modal="true" aria-label="Borrado de documentos contables" data-prueba="borrado"
+      <div className="kp-lupa kr-borrado" role="dialog" aria-modal="true" aria-label="Borrado de documentos contables" data-prueba="borrado" ref={ventana} tabIndex={-1}
         onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); alCerrar() } }}>
         <header className="kp-lupa-titulo"><strong>Borrado de documentos contables</strong>
           <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" onClick={alCerrar}>✕</button></header>

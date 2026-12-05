@@ -22,6 +22,14 @@ export function LocalizacionRegistros({ companyId, serie, anio, alElegir, alCerr
   const [buscando, setBuscando] = useState(false)
   const [sel, setSel] = useState(0)
   const caja = useRef<HTMLInputElement>(null)
+  // Como en ERP10, la ventana se queda con el foco al abrirse: sus teclas (Esc, flechas, Intro) son suyas y no de la
+  // ficha de debajo, aunque se haya abierto con el ratón desde la lupa del Documento. Al cerrarse, vuelve a la lupa.
+  const ventana = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const antes = document.activeElement as HTMLElement | null
+    ventana.current?.focus()
+    return () => { if (antes?.isConnected) antes.focus() }
+  }, [])
   const clave = `${companyId}:${serie}:${anio}`
   useEffect(() => {
     let vivo = true
@@ -36,7 +44,7 @@ export function LocalizacionRegistros({ companyId, serie, anio, alElegir, alCerr
   const elegir = (d: DocumentoSerie | undefined) => { if (d) alElegir(d) }
   return (
     <div className="kp-lupa-velo" onMouseDown={(e) => { if (e.target === e.currentTarget) alCerrar() }}>
-      <div className="kr-localizar" role="dialog" aria-modal="true" aria-label="Localización de registros" data-prueba="localizacion"
+      <div className="kr-localizar" role="dialog" aria-modal="true" aria-label="Localización de registros" data-prueba="localizacion" ref={ventana} tabIndex={-1}
         onKeyDown={(e) => {
           // Las teclas de la ventana no llegan a la ficha de debajo (su Esc la dejaría; su Intro guardaría).
           e.stopPropagation()

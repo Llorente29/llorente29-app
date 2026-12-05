@@ -47,6 +47,8 @@ test('E2 · documento, localización, flechas por la serie y el borrado con sus 
   await ficha(page).getByRole('button', { name: 'Localización de registros' }).click()
   const loc = page.getByRole('dialog', { name: 'Localización de registros' })
   await expect(loc).toBeVisible()
+  // Se queda con el foco (como ERP10): su Esc es suyo, no deja la ficha de debajo.
+  await expect(loc).toBeFocused()
   await expect(loc.getByRole('table', { name: 'Documentos de la serie 2' })).toBeVisible()
   // Antes de aplicar la tanda de la E2 en la base (staging, hasta fusionar), lo dice en palabras; con ella, filtra.
   const sinTanda = loc.getByText('La serie y el Borrado llegan con la tanda de la E2.')
@@ -59,8 +61,10 @@ test('E2 · documento, localización, flechas por la serie y el borrado con sus 
   }
   await page.keyboard.press('Escape')
   await expect(loc).toHaveCount(0)
+  await expect(ficha(page), 'Esc en la Localización no deja la ficha').toBeVisible()
 
   // 3 · Las flechas dicen que van por la serie.
+  await expect(ficha(page).locator('.kp-barra [data-boton="siguiente"]')).toHaveAttribute('title', /serie 2/)
   const titulos = await ficha(page).locator('.kp-barra button[title]').evaluateAll((bs) => bs.map((b) => b.getAttribute('title') ?? ''))
   expect(titulos.some((t) => /serie 2|en la serie/.test(t)), `las flechas, por la serie: ${titulos.join(' | ')}`).toBe(true)
 
@@ -71,6 +75,7 @@ test('E2 · documento, localización, flechas por la serie y el borrado con sus 
     await borrar.first().click()
     const dlg = page.getByRole('dialog', { name: 'Borrado de documentos contables' })
     await expect(dlg).toBeVisible()
+    await expect(dlg).toBeFocused()
     const boton = dlg.getByRole('button', { name: 'Borrar' })
     if (await boton.count()) {
       await expect(boton).toBeDisabled()
@@ -83,6 +88,7 @@ test('E2 · documento, localización, flechas por la serie y el borrado con sus 
     }
     await page.keyboard.press('Escape')
     await expect(dlg).toHaveCount(0)
+    await expect(ficha(page), 'Esc en el Borrado no deja la ficha').toBeVisible()
   } else {
     await ficha(page).getByRole('button', { name: 'Más', exact: true }).click()
   }
