@@ -1,0 +1,20 @@
+[
+ {
+  "id": "993-1",
+  "pr": 993,
+  "fecha": "2026-12-05T19:24:22Z",
+  "producto": "sumied",
+  "apartado": "Sumied como aplicación",
+  "frase": "se puede instalar en el ordenador desde el menú de tu nombre, «Instalar Sumied en este ordenador». Se abre con su icono, en su propia ventana y sin la barra del navegador.",
+  "ruta": null
+ },
+ {
+  "id": "993-2",
+  "pr": 993,
+  "fecha": "2026-12-05T19:24:22Z",
+  "producto": "sumied",
+  "apartado": "Pantalla completa",
+  "frase": "desde el mismo menú, para quien la usa en el navegador.",
+  "ruta": null
+ }
+]

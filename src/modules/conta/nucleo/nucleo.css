@@ -342,3 +342,21 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-ventana-asa { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; z-index: 100; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, #9fb4d6 50%); }
 /* La lista de las abiertas, en la barra oscura (también por encima de 800 de alto). */
 .k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-minimizada='si'] { font-style: italic; opacity: .7; }
+/* ── Sumied instalada como aplicación (05/12) ───────────────────────────
+   Con «window-controls-overlay» la barra oscura ocupa la barra de título de
+   Windows: se arrastra la ventana desde ella, y los botones de la ventana
+   (minimizar, maximizar, cerrar) quedan a la derecha sin tapar nada. En el
+   navegador no aplica. Solo toca la altura mínima, los márgenes y el arrastre. */
+@media (display-mode: window-controls-overlay) {
+  .k-arriba {
+    min-height: env(titlebar-area-height, 36px);
+    padding-left: max(14px, env(titlebar-area-x, 0px));
+    padding-right: max(14px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  .k-arriba button, .k-arriba a, .k-arriba input, .k-arriba select, .k-arriba [role='button'], .k-arriba .k-menu {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+}
