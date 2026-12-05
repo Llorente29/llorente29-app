@@ -18,7 +18,7 @@ import { Boton } from '@/modules/conta/diseno'
 import { botonesDeQuien, eligeSociedad, SOLO_SUMIED, type DeQuien, type RespuestaDeQuien } from '@/modules/conta/lib/deQuienEs'
 import { contestarDeQuien, pasarALaOtra } from '@/modules/conta/services/deQuienService'
 
-export function PreguntaDeQuien({ invoiceId, q, quien, sociedades, actual, alContestar, alPasar }: {
+export function PreguntaDeQuien({ invoiceId, q, quien, sociedades, actual, alContestar, alPasar, ticket }: {
   invoiceId: string
   q: DeQuien | null
   quien: string | null
@@ -30,6 +30,11 @@ export function PreguntaDeQuien({ invoiceId, q, quien, sociedades, actual, alCon
   alContestar: (texto: string) => void
   /** Pasada a la otra sociedad: ya no es de esta lista. */
   alPasar: (texto: string) => void
+  /**
+   * E2 · Norma de Julio (05/12): un ticket sin el nombre de la empresa no es una factura recibida; va como gasto desde su
+   * pago del banco. Si se da, se ofrece en «fuera» y «sin leer» como tercer botón; devuelve la frase o lanza con el porqué.
+   */
+  ticket?: () => Promise<string>
 }) {
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -42,10 +47,13 @@ export function PreguntaDeQuien({ invoiceId, q, quien, sociedades, actual, alCon
   const conSelector = eligeSociedad(q.caso, sociedades.length) && !!actual
   const es = elegida?.factura === invoiceId ? elegida.id : actual
   const otra = conSelector && es && es !== actual ? sociedades.find((s) => s.id === es) ?? null : null
-  const hacer = async (que: RespuestaDeQuien | 'pasar' | 'pasar_elegida') => {
+  const hacer = async (que: RespuestaDeQuien | 'pasar' | 'pasar_elegida' | 'ticket') => {
     setOcupado(que); setFallo(null)
     try {
-      if (que === 'pasar' || que === 'pasar_elegida') {
+      if (que === 'ticket') {
+        if (!ticket) throw new Error('No se puede desde aquí.')
+        alPasar(await ticket())
+      } else if (que === 'pasar' || que === 'pasar_elegida') {
         const destino = que === 'pasar' ? q.sociedadId : otra?.id ?? null
         if (!destino) throw new Error('No sé a qué sociedad pasarla.')
         alPasar(await pasarALaOtra(invoiceId, destino, quien))
@@ -81,6 +89,11 @@ export function PreguntaDeQuien({ invoiceId, q, quien, sociedades, actual, alCon
               {ocupado === b.que ? (b.que === 'pasar' ? 'Pasándola…' : 'Guardando…') : b.texto}
             </Boton>
           ))}
+          {ticket && (q.caso === 'fuera' || q.caso === 'sin_leer') && (
+            <Boton variante="secundario" onClick={() => void hacer('ticket')} disabled={!!ocupado} data-prueba="es-ticket">
+              {ocupado === 'ticket' ? 'Buscando su pago…' : 'Es un ticket sin nuestro nombre: gasto desde el banco'}
+            </Boton>
+          )}
         </div>
       )}
       {fallo && <p className="s-apoyo" role="alert" style={{ margin: '8px 0 0' }}>{fallo}</p>}

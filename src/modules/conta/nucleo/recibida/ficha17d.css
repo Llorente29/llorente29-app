@@ -273,3 +273,21 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 }
+
+/* E2 · Lo que falta, entero, debajo de la barra (no cortado); la casilla, en ámbar (data-falta). */
+.kr .kr-falta-linea { margin: 2px 8px 4px; padding: 3px 8px; font-size: 12px; line-height: 1.35; white-space: normal;
+  background: #fff7e0; border: 1px solid #e3b341; color: #5c4400; }
+.kr .kr-c[data-falta='si'] { outline: 2px solid #e3b341; outline-offset: -1px; }
+
+/* E2 · «Localización de registros» y «Borrado de documentos contables» (maqueta 18e2). */
+.kr-localizar, .kr-borrado { width: min(760px, 94vw); }
+.kr-localizar-filtro { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; padding: 8px 10px; font-size: 12px; }
+.kr-localizar-filtro label { display: flex; flex-direction: column; gap: 2px; }
+.kr-localizar-filtro fieldset { display: flex; gap: 10px; border: 1px solid #c9d3dc; padding: 2px 8px; margin: 0; }
+.kr-localizar-filtro fieldset label { flex-direction: row; align-items: center; }
+.kr-localizar-filtro input[type='text'], .kr-localizar-filtro input[type='date'], .kr-localizar-filtro input[readonly] { height: 22px; font-size: 12px; }
+.kr-localizar tr[aria-selected='true'] td { background: #dbe8f4; }
+.kr-localizar-pie { display: flex; justify-content: flex-end; padding: 6px 10px; }
+.kr-borrado-uno { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #c9d3dc; }
+.kr-borrado-uno label { display: flex; flex-direction: column; gap: 2px; max-width: 420px; }
+.kr-borrado-uno input { height: 22px; font-size: 12px; }
