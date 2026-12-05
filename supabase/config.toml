@@ -514,3 +514,8 @@ verify_jwt = false
 # Usuarios y entrada (05/12): Administración › Usuarios. Con la sesión del administrador del despacho.
 [functions.conta-usuarios]
 verify_jwt = true
+
+# (05/12) conta-importar-empresa · A01. Administración › «Importación empresa»: los .zip de «Exportación
+# empresa» de ERP10, cada empresa dada de alta INACTIVA en el despacho. Con la sesión de quien importa.
+[functions.conta-importar-empresa]
+verify_jwt = true

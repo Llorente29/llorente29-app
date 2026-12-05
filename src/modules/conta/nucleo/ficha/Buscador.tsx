@@ -38,6 +38,19 @@ export function Buscador<T>({ id, valor, ponerTexto, lista, texto, elegir, etiqu
   if (enfocar !== enfocadaCon) { setEnfocadaCon(enfocar); if (enfocar) { setAbierta(true); setSel(0) } }
   useEffect(() => { if (enfocar) document.getElementById(id)?.focus() }, [enfocar, id])
   const opciones = abierta ? (!valor.trim() && conLupa && inicial ? inicial() : lista(valor)).slice(0, 12) : []
+  // E1 · Intro con lo escrito mientras la lista aún no ha llegado («600» e Intro, como en ERP10): se recuerda y, en cuanto
+  // llega, elige la primera que encaja; si no encaja ninguna, se queda aquí, como siempre. Escribir otra cosa lo olvida.
+  const [introPendiente, setIntroPendiente] = useState(false)
+  const pendiente = useRef(false)
+  const primera = introPendiente && !cargando ? (opciones[0] ?? null) : null
+  useEffect(() => {
+    if (!introPendiente || cargando || !pendiente.current) return
+    pendiente.current = false
+    queueMicrotask(() => {
+      setIntroPendiente(false)
+      if (primera) { elegir(primera); setAbierta(false) }
+    })
+  }, [introPendiente, cargando, primera, elegir])
   const teclas = (e: KE<HTMLInputElement>) => {
     if (e.key === 'F4' || (e.key === 'ArrowDown' && !abierta)) { e.preventDefault(); setAbierta(true); setConLupa(true); setSel(0); return }
     if (!abierta) return
@@ -46,13 +59,13 @@ export function Buscador<T>({ id, valor, ponerTexto, lista, texto, elegir, etiqu
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setAbierta(false) }
     else if (e.key === 'Enter' && opciones[sel]) { e.preventDefault(); e.stopPropagation(); elegir(opciones[sel]); setAbierta(false) }
     // Escrito y sin nada que elegir (la lista aún no ha llegado, o no encaja nada): Intro se queda aquí y lo dice.
-    else if (e.key === 'Enter' && valor.trim()) { e.preventDefault(); e.stopPropagation() }
+    else if (e.key === 'Enter' && valor.trim()) { e.preventDefault(); e.stopPropagation(); if (cargando) { pendiente.current = true; setIntroPendiente(true) } }
   }
   return (
     <div className={`kf-con-sugerencias${lupa ? ' kp-con-lupa' : ''}`} ref={caja} onBlur={crear ? alSalir : undefined}>
       <input id={id} data-casilla value={valor} aria-label={etiqueta} data-cuenta={cuenta ?? undefined} data-duda={duda ? 'si' : undefined} placeholder={placeholder}
         autoComplete="off" role="combobox" aria-expanded={abierta} aria-controls={`${id}-lista`}
-        onChange={(e) => { ponerTexto(e.target.value); setAbierta(true); setConLupa(false); setSel(0) }} onKeyDown={teclas} onBlur={crear ? undefined : () => setTimeout(() => setAbierta(false), 150)} />
+        onChange={(e) => { ponerTexto(e.target.value); setAbierta(true); setConLupa(false); setSel(0); pendiente.current = false; setIntroPendiente(false) }} onKeyDown={teclas} onBlur={crear ? undefined : () => setTimeout(() => setAbierta(false), 150)} />
       {lupa && (
         <button type="button" className="kp-lupa-boton" tabIndex={-1} aria-label={`Buscar ${etiqueta.toLowerCase()}`}
           onMouseDown={(e) => e.preventDefault()} onClick={() => { setAbierta(true); setConLupa(true); setSel(0); document.getElementById(id)?.focus() }}>

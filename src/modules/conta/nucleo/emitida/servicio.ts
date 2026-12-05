@@ -282,9 +282,9 @@ export async function documentoDeLaEmitida(accountId: string, entryId: string): 
  * (desde el X23, cualquiera que no sea la del propio cliente). null si no hay ninguno: está pendiente de cobrar (Julio, 19/11:
  * «vacío quiere decir pendiente de cobrar»; nunca la propuesta de su ficha).
  */
-export async function cobroDeLaFactura(accountId: string, companyId: string, subcuentaId: string, numero: string): Promise<{ cuenta: string; nombre: string; fecha: string; importe: number } | null> {
+export async function cobroDeLaFactura(accountId: string, companyId: string, subcuentaId: string, numero: string): Promise<{ cuenta: string; nombre: string; fecha: string; importe: number; serie: number | null; numero: number | null } | null> {
   if (!numero.trim()) return null
-  const haber = await leer(tabla('journal_line').select('entry_id, credit, journal_entry!inner(entry_date, status)')
+  const haber = await leer(tabla('journal_line').select('entry_id, credit, journal_entry!inner(entry_date, status, series, number)')
     .eq('account_id', accountId).eq('company_id', companyId).eq('company_account_id', subcuentaId).gt('credit', 0)
     // El número en el documento (el cobro en efectivo, el de Facturación) o en el concepto (conta_banco_a_mano no pone documento).
     .or(`document_ref.eq."${numero.trim()}",concept.eq."Cobro factura ${numero.trim()}"`)
@@ -295,5 +295,8 @@ export async function cobroDeLaFactura(accountId: string, companyId: string, sub
   // X23 · Se cobra con cualquier cuenta (no solo las 57): la del debe que no es la del propio cliente.
   const c = debe.filter((x) => String(x.company_account_id) !== subcuentaId).map((x) => x.company_account as Fila | null).find((x) => x && String(x.code))
   if (!c) return null
-  return { cuenta: String(c.code), nombre: String(c.name ?? ''), fecha: String((ultimo.journal_entry as Fila).entry_date), importe: n(ultimo.credit) }
+  const je = ultimo.journal_entry as Fila
+  // E3 · La serie y el documento del cobro, para su fila de «Cobro factura» (como ERP10).
+  return { cuenta: String(c.code), nombre: String(c.name ?? ''), fecha: String(je.entry_date), importe: n(ultimo.credit),
+    serie: je.series === null || je.series === undefined ? null : n(je.series), numero: je.number === null || je.number === undefined ? null : n(je.number) }
 }
