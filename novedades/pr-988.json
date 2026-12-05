@@ -1,0 +1,29 @@
+[
+ {
+  "id": "988-1",
+  "pr": 988,
+  "fecha": "2026-12-05T22:24:48Z",
+  "producto": "sumied",
+  "apartado": "Factura recibida",
+  "frase": "«Documento» lleva su número en la serie 2 (el de ERP10 si ya salió); ← y → recorren la serie por número, y su lupa abre «Localización de registros».",
+  "ruta": null
+ },
+ {
+  "id": "988-2",
+  "pr": 988,
+  "fecha": "2026-12-05T22:24:48Z",
+  "producto": "sumied",
+  "apartado": "Factura recibida",
+  "frase": "«Más › Borrar su asiento» abre el «Borrado de documentos contables», con motivo, la palabra «borrar», lo que no se puede borrar y por qué, y «Deshacer el borrado».",
+  "ruta": null
+ },
+ {
+  "id": "988-3",
+  "pr": 988,
+  "fecha": "2026-12-05T22:24:48Z",
+  "producto": "sumied",
+  "apartado": "Factura recibida",
+  "frase": "un ticket sin el nombre de la empresa se pasa a gasto desde su pago del banco y la recibida se aparta; lo que falta al guardar se dice entero y en su casilla.",
+  "ruta": null
+ }
+]
