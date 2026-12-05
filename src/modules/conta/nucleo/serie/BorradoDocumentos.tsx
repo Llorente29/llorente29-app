@@ -45,7 +45,7 @@ export function BorradoDocumentos({ accountId, companyId, asiento, quien, alHech
   return (
     <div className="kp-lupa-velo" onMouseDown={(e) => { if (e.target === e.currentTarget) alCerrar() }}>
       <div className="kp-lupa kr-borrado" role="dialog" aria-modal="true" aria-label="Borrado de documentos contables" data-prueba="borrado"
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); alCerrar() } }}>
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); alCerrar() } }}>
         <header className="kp-lupa-titulo"><strong>Borrado de documentos contables</strong>
           <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" onClick={alCerrar}>✕</button></header>
         {asiento && (

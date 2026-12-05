@@ -36,6 +36,8 @@ export function LocalizacionRegistros({ companyId, serie, nombreSerie, anio, alE
     <div className="kp-lupa-velo" onMouseDown={(e) => { if (e.target === e.currentTarget) alCerrar() }}>
       <div className="kp-lupa kr-localizar" role="dialog" aria-modal="true" aria-label="Localización de registros" data-prueba="localizacion"
         onKeyDown={(e) => {
+          // Las teclas de la ventana no llegan a la ficha de debajo (su Esc la dejaría; su Intro guardaría).
+          e.stopPropagation()
           if (e.key === 'Escape') { e.preventDefault(); alCerrar() }
           if (!lista?.length) return
           if (e.key === 'ArrowDown') { e.preventDefault(); setSel((x) => Math.min(x + 1, lista.length - 1)) }
