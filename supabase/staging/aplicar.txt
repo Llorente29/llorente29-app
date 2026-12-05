@@ -523,17 +523,3 @@ supabase/staging/sql/20261208_d07a_diez_reenviar_prueba.sql
 # error en español; las demás listas; B no; y la vuelta atrás byte a byte.
 supabase/migrations/20261208T0830_d07c_prepago_en_todas_las_listas.sql
 supabase/staging/sql/20261208_d07c_prepago_listas_prueba.sql
-#
-# A · Usuarios y entrada, como ERP10 (05/12). La 0100 solo añade: la dirección del despacho (columna vacía), los usuarios
-# del despacho, los intentos y el enlace de primera entrada, y cinco funciones. Su prueba (ROLLBACK), con la vuelta atrás.
-supabase/migrations/20261211T0100_a_usuarios_entrada.sql
-supabase/staging/sql/20261211_a_usuarios_entrada_prueba.sql
-#
-# A · Permisos como en ERP10 (05/12), detrás de Usuarios y entrada. La 0200 solo añade; la 0210 (políticas acc_limite,
-# disparador y tres funciones) y la 0220 (la puerta) cambian en caliente: desde la rama, en ROLLBACK (W05). Su prueba
-# (ROLLBACK): perfiles Laboral, Contable con una empresa y Solo consulta; la administradora igual antes y después; la
-# vuelta atrás byte a byte.
-supabase/migrations/20261211T0200_a_permisos_anade.sql
-supabase/migrations/20261211T0210_a_permisos_cierra.sql
-supabase/migrations/20261211T0220_a_permisos_puerta.sql
-supabase/staging/sql/20261211_a_permisos_prueba.sql
