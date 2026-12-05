@@ -84,3 +84,6 @@ begin
   end if;
   raise notice 'Semilla K13r OK: en la gestoría (sin analítica), por revisar, K13R-CALCO-5 (sin duda) y K13R-CALCO-6 (de un emisor que no se conoce).';
 end $$;
+
+-- Los disparadores diferidos, ya: así una migración de la misma tanda puede cambiar supplier_invoice detrás (si no, «pending trigger events»).
+set constraints all immediate;

@@ -105,3 +105,6 @@ begin
   end if;
   raise notice 'Semilla K13 OK: el proveedor 40000113 y, por revisar, K13-CALCO-1 y K13-CALCO-3 (sin duda) y K13-CALCO-2 y K13-CALCO-4 (de un emisor que no se conoce).';
 end $$;
+
+-- Los disparadores diferidos, ya: así una migración de la misma tanda puede cambiar supplier_invoice detrás (si no, «pending trigger events»).
+set constraints all immediate;
