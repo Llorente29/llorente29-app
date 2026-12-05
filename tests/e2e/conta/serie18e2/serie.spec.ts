@@ -1,4 +1,4 @@
-// tests/e2e/conta/e2/serie.spec.ts
+// tests/e2e/conta/serie18e2/serie.spec.ts
 //
 // E2 · Serie, documento, flechas, «Localización de registros» y «Borrado» en la recibida 17d (maqueta 18e2, aprobada
 // por Julio el 05/12). Con las recibidas de las semillas de la K13 (la del Restaurante de Ejemplo Núcleo, sin duda):
@@ -48,10 +48,14 @@ test('E2 · documento, localización, flechas por la serie y el borrado con sus 
   const loc = page.getByRole('dialog', { name: 'Localización de registros' })
   await expect(loc).toBeVisible()
   await expect(loc.getByRole('table', { name: 'Documentos de la serie 2' })).toBeVisible()
-  await expect(loc.locator('tbody tr').first()).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 })
-  await loc.getByLabel('Desde').fill('9999')
-  await loc.getByRole('button', { name: 'Localizar' }).click()
-  await expect(loc.getByText('No hay documentos con ese filtro.')).toBeVisible({ timeout: 30_000 })
+  // Antes de aplicar la tanda de la E2 en la base (staging, hasta fusionar), lo dice en palabras; con ella, filtra.
+  const sinTanda = loc.getByText('La serie y el Borrado llegan con la tanda de la E2.')
+  await expect(loc.locator('tbody td:not([aria-busy])').first().or(sinTanda)).toBeVisible({ timeout: 30_000 })
+  if (!(await sinTanda.count())) {
+    await loc.getByLabel('Desde').fill('9999')
+    await loc.getByRole('button', { name: 'Localizar' }).click()
+    await expect(loc.getByText('No hay documentos con ese filtro.')).toBeVisible({ timeout: 30_000 })
+  }
   await page.keyboard.press('Escape')
   await expect(loc).toHaveCount(0)
 
