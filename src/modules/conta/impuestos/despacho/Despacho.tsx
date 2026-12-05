@@ -30,6 +30,7 @@ import { enviarResumen, leerEquipo, leerSoyAsesoria, leerTrimestre, ponerRespons
 import type { Puerta } from '@/modules/conta/impuestos/declaracion'
 import { empresasDelDespacho, type EmpresaDelDespacho } from '@/modules/conta/services/verifactuService'
 import { DialogoComprobarHacienda } from '@/modules/conta/verifactu/ComprobarConHacienda'
+import { EmpresasImportadas } from '@/modules/conta/administracion/EmpresasImportadas'
 import {
   SIN_FILTROS, chipDeCertificado, chipDeModelo, filtrar, hayFiltros, hoyDeLaPantalla, lineaDelTrimestre, loteDe, modelosDelTrimestre, nombreTrimestre,
   porQueNoPresenta, resumenLote, textoPresentar, tipoDeCliente, trimestreDe, trimestresParaElegir,
@@ -222,6 +223,9 @@ export function Despacho({ accountId }: { accountId: string }) {
           )}
         </>
       )}
+
+      {/* A01b · Las traídas de ERP10 (inactivas hasta activarlas): aquí se ven, se abren y se activan. */}
+      <EmpresasImportadas accountId={accountId} variante="sumied" />
 
       {confirmar && datos && (
         <ConfirmarPresentar lote={lote} puerta={puerta} puedeGestionar={datos.puede_gestionar}

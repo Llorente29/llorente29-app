@@ -6,6 +6,10 @@
 // sus asientos (Contabilidad), sus bancos y la ficha de sus terceros. Devuelve el resultado de cada fichero.
 // La lectura es pura (_shared/erp10Exportacion.ts); lo que escribe, las funciones de la base
 // (20261211T0900 y las de la traída de Diez). Solo un administrador o gestor de la cuenta.
+//
+// A01b · Con «progreso=1» (Julio, 05/12 22:09: «que se vea cómo va»), contesta según avanza, en eventos
+// (text/event-stream, una línea «data: {…}» por paso): leyendo, dando de alta (con la empresa), los asientos
+// por tandas de 200 (hechos de cuántos) y, al final, el resultado de cada fichero. Sin «progreso», como antes.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
@@ -27,6 +31,13 @@ const MAX_BYTES = 40 * 1024 * 1024;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 type Resultado = { fichero: string; ok: boolean; texto: string; codigo?: number; empresa?: string; nif?: string; tipo?: string; company_id?: string };
+/** A01b · Cómo va un fichero (lo que la pantalla pinta en su barra). */
+type Paso =
+  | { fichero: string; fase: "leyendo" }
+  | { fichero: string; fase: "dando_de_alta"; empresa: string; nif?: string; tipo: string; asientos: number }
+  | { fichero: string; fase: "asientos"; hechos: number; total: number }
+  | { fichero: string; fase: "terceros" }
+  | { fichero: string; fase: "fin"; resultado: Resultado };
 
 let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null;
 async function sqlite() {
@@ -78,11 +89,11 @@ Deno.serve(async (req) => {
     return data;
   };
 
-  const resultados: Resultado[] = [];
-  for (const f of ficheros) {
+  async function importarUno(f: File, avisar: (p: Paso) => void): Promise<Resultado> {
     const r: Resultado = { fichero: f.name, ok: false, texto: "" };
     let registro: string | null = null;
     try {
+      avisar({ fichero: f.name, fase: "leyendo" });
       if (f.size > MAX_BYTES) throw new ErrorExportacion("Pasa de 40 MB: impórtala sola o pide ayuda.");
       let z: Record<string, Uint8Array>;
       try { z = unzipSync(new Uint8Array(await f.arrayBuffer())); } catch { throw new ErrorExportacion("No es un .zip de exportación de empresa de ERP10."); }
@@ -94,6 +105,7 @@ Deno.serve(async (req) => {
       let e: EmpresaLeida;
       try { e = leerExportacion(cab, consulta(db)); } finally { db.close(); }
       r.empresa = e.nombre; r.nif = e.nif; r.tipo = e.cabecera.aplicacion === "estimacion" ? "Estimación" : "Contabilidad";
+      avisar({ fichero: f.name, fase: "dando_de_alta", empresa: e.nombre, nif: e.nif ?? undefined, tipo: r.tipo, asientos: e.apuntes.length });
 
       const alta = await rpc("conta_importar_empresa_erp10_alta", { p_account: cuenta, p_datos: datosDeAlta(e, f.name), p_quien: u.user.id, p_quien_nombre: quien }) as { company_id: string; run_id: string; registro_id: string };
       registro = alta.registro_id; r.company_id = alta.company_id;
@@ -105,11 +117,15 @@ Deno.serve(async (req) => {
       const rechazados = convertidos.flatMap((c) => ("rechazo" in c ? [c.rechazo] : []));
       const plan = aImportar(e, asientos);
       if (plan.subcuentas.length) await rpc("conta_diez_subcuentas", { p_company: alta.company_id, p_run: alta.run_id, p_cuentas: plan.subcuentas });
-      let traidos = 0, yaEstaban = 0; const rechazosBase: { clave: string; motivo: string }[] = [];
+      let traidos = 0, yaEstaban = 0, hechos = 0; const rechazosBase: { clave: string; motivo: string }[] = [];
+      avisar({ fichero: f.name, fase: "asientos", hechos: 0, total: asientos.length });
       for (const tanda of enTandas(asientos, 200)) {
         const x = await rpc("conta_diez_importar", { p_company: alta.company_id, p_run: alta.run_id, p_asientos: tanda.map(paraLaBase) }) as { traidos: number; yaEstaban: number; rechazados: { clave: string; motivo: string }[] };
         traidos += x.traidos; yaEstaban += x.yaEstaban; rechazosBase.push(...x.rechazados);
+        hechos += tanda.length;
+        avisar({ fichero: f.name, fase: "asientos", hechos, total: asientos.length });
       }
+      avisar({ fichero: f.name, fase: "terceros" });
       const tb = await rpc("conta_importar_empresa_erp10_terceros", { p_company: alta.company_id, p_run: alta.run_id, p_bancos: e.bancos, p_terceros: plan.terceros }) as { bancos: number; bancosSinIban: number; terceros: number };
 
       const fallos = rechazados.length + rechazosBase.length;
@@ -126,7 +142,24 @@ Deno.serve(async (req) => {
       if (registro) { try { await rpc("conta_importar_empresa_erp10_fin", { p_registro: registro, p_ok: false, p_texto: r.texto, p_resultado: {} }); } catch { /* lo dice r */ } }
       console.log(JSON.stringify({ fichero: f.name, error: r.texto }));
     }
-    resultados.push(r);
+    avisar({ fichero: f.name, fase: "fin", resultado: r });
+    return r;
   }
+
+  // A01b · Con progreso: cada paso sale en cuanto pasa (la pantalla mueve su barra); el último de cada fichero, su resultado.
+  if (String(form.get("progreso") ?? "") === "1") {
+    const cod = new TextEncoder();
+    const cuerpo = new ReadableStream<Uint8Array>({
+      async start(c) {
+        const avisar = (p: Paso) => { try { c.enqueue(cod.encode(`data: ${JSON.stringify(p)}\n\n`)); } catch { /* la pantalla se ha ido: se sigue importando */ } };
+        for (const f of ficheros) await importarUno(f, avisar);
+        try { c.close(); } catch { /* ya cerrado */ }
+      },
+    });
+    return new Response(cuerpo, { headers: { ...corsHeaders, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache" } });
+  }
+
+  const resultados: Resultado[] = [];
+  for (const f of ficheros) resultados.push(await importarUno(f, () => {}));
   return json({ ok: true, resultados });
 });

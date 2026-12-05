@@ -1,0 +1,5 @@
+# A01b · Las empresas inactivas (las traídas de ERP10) se ven y se activan: la tabla de quién activó y cuándo y la
+# función conta_activar_empresa. Solo añade: ni cambia ni borra nada.
+# Rama conta/a-importar-progreso. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a01b-activar-empresa.sql
+supabase/migrations/20261211T0930_a01b_activar_empresa.sql

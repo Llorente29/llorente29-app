@@ -105,7 +105,7 @@ function ubicacionDe(url: string, id: string): Location {
 export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sinPregunta?: boolean }) {
   const solo = useProductoSolo()
   const { accountId, userId, userName } = useCuentaConta()
-  const { activa, empresas, elegir: elegirEmpresa } = useEmpresas()
+  const { activa, empresas, inactivas, elegir: elegirEmpresa } = useEmpresas()
   const ubicacion = useLocation()
   const { pathname, search } = ubicacion
   const navegar = useNavigate()
@@ -394,7 +394,8 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   // K05 · 0b · Una pestaña aparcada sigue con lo del marco de SU empresa (los ejercicios, la analítica…), no con lo de la de arriba.
   const [bases, setBases] = useState<Record<string, typeof base>>({})
   if (empresaVista && activa?.id === empresaVista && bases[empresaVista] !== base) setBases((b) => ({ ...b, [empresaVista]: base }))
-  const resumenDe = (id: string | null) => empresas.find((e) => e.id === id) ?? null
+  // A01b · También una inactiva abierta para mirarla.
+  const resumenDe = (id: string | null) => empresas.find((e) => e.id === id) ?? inactivas?.find((e) => e.id === id) ?? null
   const vivas = [
     ...estado.abiertas.filter((p) => p.montada).map((p) => ({ p, empresa: empresaVista, activa: p.id === estado.activa })),
     ...Object.entries(todas.aparcadas).flatMap(([empresa, e]) => e.abiertas.filter((p) => p.montada).map((p) => ({ p, empresa, activa: false }))),
