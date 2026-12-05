@@ -63,6 +63,7 @@ const NO_SALEN_POR_UNA_CUENTA: Record<string, string> = {
   // El acceso de la propia persona: también en una demo hace falta entrar.
   'invitar-persona': 'el correo para entrar a la persona invitada: en una demo también se invita (la asesoría a Casa Lola)',
   'conta-contrasena': 'el correo de la contraseña a la propia persona: en una demo también se entra',
+  'conta-entrar': '«¿No sabes tu despacho?»: la dirección de su despacho a la propia persona, que la pide sin sesión; en una demo también se entra',
   'create-account': 'el alta de una cuenta nueva, a quien la crea: una cuenta nueva no es de demo',
   'conta-crear-cuenta': 'el alta de una cuenta nueva de Sumied, a quien la crea: una cuenta nueva no es de demo',
   'shop-customer-auth': 'el código de entrada de un cliente a la tienda, a la propia persona',

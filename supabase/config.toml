@@ -504,3 +504,13 @@ verify_jwt = true
 # conta-justificantes-despertar con x-cron-secret (CRON_SECRET), sin sesión.
 [functions.conta-banco-justificantes]
 verify_jwt = false
+
+# Usuarios y entrada (05/12): la entrada de un despacho con usuario y clave, el enlace de primera entrada y
+# «¿No sabes tu despacho?». Quien llama aún NO tiene sesión: su frontera está en la propia función (el mismo mensaje
+# siempre, bloqueo por fallos y por conexión, espera mínima igual para todos).
+[functions.conta-entrar]
+verify_jwt = false
+
+# Usuarios y entrada (05/12): Administración › Usuarios. Con la sesión del administrador del despacho.
+[functions.conta-usuarios]
+verify_jwt = true

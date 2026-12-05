@@ -367,6 +367,26 @@ export function avisoPago(m: Marca, data: Record<string, unknown>): CorreoMarca 
   };
 }
 
+/**
+ * Usuarios y entrada (05/12) · «¿No sabes tu despacho?»: a la persona, las direcciones de los despachos donde tiene
+ * usuario, con su número. Nunca la clave. data: { despachos: [{ nombre, url, numero }] }
+ */
+export function despachos(m: Marca, data: Record<string, unknown>): CorreoMarca {
+  const c = coloresDe(m);
+  const lista = (Array.isArray(data.despachos) ? data.despachos : []) as { nombre?: unknown; url?: unknown; numero?: unknown }[];
+  const filas = lista.map((d) => ({ nombre: String(d.nombre ?? '').trim(), url: urlSegura(d.url), numero: Number(d.numero) }))
+    .filter((d) => d.url && Number.isInteger(d.numero) && d.numero > 0);
+  const html = filas.map((d) => p(`<strong>${esc(d.nombre)}</strong>: entra por <a href="${d.url}" style="color:${c.azul};">${esc(d.url.replace(/^https:\/\//, ''))}</a> con tu usuario número <strong>${d.numero}</strong>.`, c)).join('');
+  const cuerpo = `${h1('Dónde entrar', c)}${p('Has pedido la dirección de tu despacho. Es esta:', c)}${html}
+    ${nota('Tu clave no va en este correo. Si no la recuerdas, pide a tu administrador que te ponga una nueva.', c)}`;
+  return {
+    subject: `${m.nombre} · Dónde entrar`,
+    html: marco(m, 'Dónde entrar', cuerpo, `Te llega porque se ha pedido desde la entrada de ${m.nombre} («¿No sabes tu despacho?»).`),
+    text: `Has pedido la dirección de tu despacho:\n\n${filas.map((d) => `${d.nombre}: ${d.url} · tu usuario número ${d.numero}`).join('\n')}\n\n` +
+      `Tu clave no va en este correo. Si no la recuerdas, pide a tu administrador que te ponga una nueva.\n\n${m.nombre}`,
+  };
+}
+
 export const PLANTILLAS_MARCA: Record<string, (m: Marca, d: Record<string, unknown>) => CorreoMarca> = {
   codigo_pago_conta: codigoPago,
   aviso_pago_conta: avisoPago,
@@ -374,5 +394,6 @@ export const PLANTILLAS_MARCA: Record<string, (m: Marca, d: Record<string, unkno
   invitacion_conta: invitacion,
   contrasena_conta: contrasena,
   contrasena_cambiada_conta: contrasenaCambiada,
+  despachos_conta: despachos,
   resumen_trimestre: resumenTrimestre,
 };

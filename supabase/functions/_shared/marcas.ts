@@ -22,6 +22,8 @@
 //     el NIF, el domicilio y el correo), y el build los deja como páginas
 //     estáticas, sin iniciar sesión (build/paginasLegales.ts, vercel.json).
 
+import { direccionDeHost } from './despacho.ts'
+
 export type IdMarca = 'folvy' | 'contabilidad' | 'sumied'
 
 /**
@@ -283,9 +285,15 @@ export function esIdMarca(x: unknown): x is IdMarca {
 }
 
 /** Hosts de producción de Folvy: por ellos nunca se fuerza una marca con ?marca=. */
+/** Usuarios y entrada (05/12): ¿es <dirección>.sumied.com (un despacho), sin contar app.sumied.com ni las reservadas? */
+export function esHostDeDespachoSumied(host: string): boolean {
+  return direccionDeHost(host) !== null
+}
+
 export function esHostDeProduccion(host: string): boolean {
   const h = host.toLowerCase()
   if (h === 'folvy.app' || h.endsWith('.folvy.app')) return true
+  if (esHostDeDespachoSumied(h)) return true
   return Object.values(MARCAS).some((m) => m.dominios.includes(h))
 }
 
@@ -319,6 +327,8 @@ export function resolverMarca({ host, buscar, recordada }: EntradaResolver): Mar
   const h = host.toLowerCase()
   const porDominio = Object.values(MARCAS).find((m) => m.dominios.includes(h))
   if (porDominio) return { id: porDominio.id, recordar: undefined, por: 'dominio' }
+  // Usuarios y entrada (05/12): <dirección>.sumied.com es la entrada de un despacho, con la marca de Sumied.
+  if (esHostDeDespachoSumied(h)) return { id: 'sumied', recordar: undefined, por: 'dominio' }
   if (esHostDeProduccion(h)) return { id: MARCA_POR_DEFECTO, recordar: undefined, por: 'defecto' }
   const pedida = new URLSearchParams(buscar).get('marca')
   if (pedida !== null) {

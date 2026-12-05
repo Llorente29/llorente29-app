@@ -28,7 +28,7 @@ import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import { PRODUCTOS, cumple, type Condicion, type Contexto, type Interruptor } from '@/modules/conta/esqueleto/productos'
 import type { IconoNucleo } from './iconos'
 
-export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho'
+export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho' | 'administracion'
 
 export interface Boton {
   id: string
@@ -178,6 +178,8 @@ const MIRAR = b('mirar', 'Qué tienes que mirar', 'mirar', R.compras, [R.compras
 const PAGOS = b('pagos', 'Pagos', 'pagos', R.pagos, [R.pagos], { pestana: 'Pagos' })
 const REPARTIDORES = b('repartidores', 'Repartidores', 'liquidaciones', R.repartidores, [R.repartidores, `${R.documentos}/catcher`], { solo: 'hosteleria', pestana: 'Repartidores' })
 
+// Usuarios y entrada (05/12) · Administración › Usuarios, como «Mantenimiento de usuarios» de ERP10.
+const USUARIOS = b('usuarios', 'Usuarios', 'personas', R.adminUsuarios, [R.adminUsuarios], { pestana: 'Mantenimiento de usuarios' })
 const DESPACHO = b('despacho', 'Clientes del despacho', 'despacho', `${R.impuestos}/clientes`, [`${R.impuestos}/clientes`], { solo: 'asesoria', pestana: 'Clientes del despacho' })
 // X35 · El Inicio de «Clientes y cuotas»: el mes de un vistazo.
 const INICIO_GESTORIA = b('inicioGestoria', 'El mes de un vistazo', 'clientes', R.inicioGestoria, [R.inicioGestoria], { solo: 'gestoria', pestana: 'Inicio' })
@@ -304,6 +306,20 @@ export const MODULOS: Modulo[] = [
     id: 'despacho', etiqueta: 'Despacho', letra: 'D', nombreErp10: 'Despacho', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
     pestanas: [{ id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
   },
+  {
+    // Usuarios y entrada (05/12) · A Administración, con la cinta de ERP10 (capturas de Julio, 19:46): por ahora solo
+    // «Usuarios»; lo demás, en su sitio y apagado.
+    id: 'administracion', etiqueta: 'Administración', letra: 'A', nombreErp10: 'Administración', icono: 'utilidades',
+    pestanas: [{ id: 'administracion', etiqueta: 'Administración', grupos: [
+      { titulo: 'Configuración', botones: [apagado('configuracionApp', 'Configuración', 'parametros')] },
+      { titulo: 'Control de accesos', botones: [USUARIOS, apagado('informeAccesos', 'Informe accesos', 'mirar'),
+        apagado('permisosUsuario', 'Permisos por usuario', 'personas'), apagado('permisosModulo', 'Permisos por módulo', 'conceptos')] },
+      { titulo: 'Utilidades empresas', botones: [apagado('exportarEmpresa', 'Exportación empresa', 'salidaErp10'),
+        apagado('importarEmpresa', 'Importación empresa', 'traerErp10'), apagado('certificadosAdmin', 'Certificados digitales', 'certificados')] },
+      { titulo: 'Otras utilidades', botones: [apagado('asistencia', 'Asistencia remota', 'utilidades'), apagado('copia', 'Copia de seguridad', 'documentos'),
+        apagado('procesar', 'Procesar empresa', 'parametros')] },
+    ] }],
+  },
 ]
 
 /**
@@ -312,7 +328,7 @@ export const MODULOS: Modulo[] = [
  * apagadas (Julio, 05/12, opción A).
  */
 export const LETRAS: { letra: string; nombre: string; modulo: IdModulo | null }[] = [
-  { letra: 'A', nombre: 'Administración', modulo: null },
+  { letra: 'A', nombre: 'Administración', modulo: 'administracion' },
   { letra: 'D', nombre: 'Despacho', modulo: 'despacho' },
   { letra: 'L', nombre: 'Laboral', modulo: 'personal' },
   { letra: 'C', nombre: 'Contabilidad', modulo: 'contabilidad' },

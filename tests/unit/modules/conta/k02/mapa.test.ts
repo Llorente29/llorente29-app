@@ -107,10 +107,11 @@ describe('K02 · el mapa del núcleo', () => {
     const asientos = c?.pestanas.find((p) => p.id === 'asientos')
     expect(asientos?.grupos.map((g) => g.titulo)).toEqual(['Apuntes de diario', 'Cierre y apertura', 'Utilidades'])
     expect(asientos?.grupos[0].botones.filter((x) => !x.chico).map((x) => x.etiqueta)).toEqual(['Asientos', 'Expedidas', 'Recibidas', 'Tesorería'])
-    expect(MODULOS.map((m) => m.etiqueta)).toEqual(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Despacho'])
-    // Y la barra de la izquierda de ERP10: su letra y su nombre; A y S, sin módulo en Sumied (salen apagadas).
+    expect(MODULOS.map((m) => m.etiqueta)).toEqual(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Despacho', 'Administración'])
+    // Y la barra de la izquierda de ERP10: su letra y su nombre; S, sin módulo en Sumied (sale apagada). A, desde usuarios
+    // y entrada (05/12), con Administración › Usuarios.
     expect(LETRAS.map((x) => `${x.letra} ${x.nombre}`)).toEqual(['A Administración', 'D Despacho', 'L Laboral', 'C Contabilidad', 'F Facturación', 'O Obligaciones', 'S Servicios'])
-    expect(LETRAS.filter((x) => !x.modulo).map((x) => x.letra)).toEqual(['A', 'S'])
+    expect(LETRAS.filter((x) => !x.modulo).map((x) => x.letra)).toEqual(['S'])
   })
 
   it('lo que ERP10 tiene y Sumied aún no sale apagado en su sitio (Julio, 05/12; antes, decisión 7: no salía)', () => {
@@ -131,8 +132,8 @@ describe('K02 · el mapa del núcleo', () => {
   })
 
   it('lo que pide algo de la empresa sale solo si lo tiene', () => {
-    expect(modulosVisibles(TODO).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'impuestos', 'personal', 'despacho'])
-    expect(modulosVisibles(NADA).map((m) => m.id)).toEqual(['contabilidad', 'facturacion'])
+    expect(modulosVisibles(TODO).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'impuestos', 'personal', 'despacho', 'administracion'])
+    expect(modulosVisibles(NADA).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'administracion'])
     const conta = MODULOS[0]
     const sin = cintaVisible(conta, NADA, { produccion: true })
     expect(sin.map((p) => p.id)).toEqual(['definiciones', 'asientos', 'importaciones', 'listados', 'utilidades', 'financiera', 'mercantil', 'favoritos'])
