@@ -77,7 +77,11 @@ import { cuentaDe, teclaDelMarco } from './teclado'
 import { Arriba } from './Arriba'
 import { Cinta } from './Cinta'
 import { Modulos } from './Modulos'
+import { LogoHorizontal } from '@/marca/PiezasMarca'
 import { PestanasTrabajo } from './PestanasTrabajo'
+import { VentanaDeTrabajo } from './ventanas/VentanaDeTrabajo'
+import { VentanasContexto, type ApiVentanas } from './ventanas/api'
+import { alternarMaximizada, guardarVentanas, leerVentanas, sinMinimizar, type EstadoVentanas } from './ventanas/estado'
 import { PestanaViva } from './PestanaViva'
 import { DialogoCerrar } from './DialogoCerrar'
 import './nucleo.css'
@@ -96,21 +100,6 @@ function leerGuardadas(): unknown {
 function ubicacionDe(url: string, id: string): Location {
   const [pathname, search = ''] = url.split('?')
   return { pathname, search: search ? `?${search}` : '', hash: '', state: null, key: `k03-${id}` }
-}
-
-/** K13r · ¿La ventana mide 800 de alto o menos? (1366 × 768: la ficha necesita el alto de la 17d). */
-const ALTO_BAJO = '(max-height: 800px)'
-function useAlturaBaja(): boolean {
-  const [bajo, setBajo] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(ALTO_BAJO).matches)
-  useEffect(() => {
-    const m = window.matchMedia?.(ALTO_BAJO)
-    if (!m) return
-    const cambio = () => setBajo(m.matches)
-    cambio()
-    m.addEventListener('change', cambio)
-    return () => m.removeEventListener('change', cambio)
-  }, [])
-  return bajo
 }
 
 export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sinPregunta?: boolean }) {
@@ -205,10 +194,32 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   useEffect(() => { cambiosAhora.current = cambios }, [cambios])
   const pedirCerrar = useCallback((llave: string) => (cambiosAhora.current[llave] ? setPreguntando(llave) : hacerCerrar(llave)), [hacerCerrar])
   const pedirCerrarVista = useCallback((id: string) => pedirCerrar(llaveDe(empresaAhora.current, id)), [pedirCerrar])
+  // ── E1 · Las ventanas (maqueta 18e1): dónde está cada una, maximizada o minimizada; se recuerda al recargar.
+  const [ventanas, setVentanas] = useState<EstadoVentanas>(() => leerVentanas())
+  useEffect(() => { guardarVentanas(ventanas) }, [ventanas])
+  const llaveActiva = llaveDe(empresaVista, estado.activa)
+  // La que se abre o se trae (un botón, la lista, un enlace) deja de estar minimizada.
+  const [activaAntes, setActivaAntes] = useState(llaveActiva)
+  if (activaAntes !== llaveActiva) {
+    setActivaAntes(llaveActiva)
+    if (ventanas.minimizadas[llaveActiva]) setVentanas((v) => sinMinimizar(v, llaveActiva))
+  }
   const irA = (id: string) => {
     const p = estado.abiertas.find((x) => x.id === id)
+    setVentanas((v) => sinMinimizar(v, llaveDe(empresaAhora.current, id)))
     if (p && p.url !== url) navegar(p.url)
   }
+  const minimizar = (id: string) => {
+    const llave = llaveDe(empresaVista, id)
+    setVentanas((v) => ({ ...v, minimizadas: { ...v.minimizadas, [llave]: true } }))
+    if (id !== estado.activa) return
+    // La activa se minimiza: viene al frente la última que se miró de las que se ven.
+    const otra = [...estado.abiertas].filter((p) => p.id !== id && p.montada && !ventanas.minimizadas[llaveDe(empresaVista, p.id)]).sort((a, b) => b.uso - a.uso)[0]
+    if (otra) navegar(otra.url)
+  }
+  const ventanaApi: ApiVentanas = useMemo(() => ({
+    abrirVentana: ({ ruta }) => navegar(ruta.startsWith('/') ? ruta : rutaConta(ruta)),
+  }), [navegar])
 
   // ── Dónde está la dirección en el mapa: el módulo y la pestaña de la cinta.
   const rel = relativa(pathname)
@@ -274,7 +285,6 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
 
   // ── El alto: el de la ventana menos lo que haya encima (la franja del entorno de pruebas, la de la plataforma).
   const raiz = useRef<HTMLDivElement | null>(null)
-  const bajo = useAlturaBaja()
   const [encima, setEncima] = useState(0)
   useLayoutEffect(() => {
     const medir = () => { if (raiz.current) setEncima(Math.max(0, Math.round(raiz.current.getBoundingClientRect().top + window.scrollY))) }
@@ -390,6 +400,8 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
     ...Object.entries(todas.aparcadas).flatMap(([empresa, e]) => e.abiertas.filter((p) => p.montada).map((p) => ({ p, empresa, activa: false }))),
   ]
   const otras = abiertasEnOtras(todas)
+  // E1 · Delante, la activa; detrás, por la última vez que se miraron.
+  const orden: Record<string, number> = Object.fromEntries([...estado.abiertas].sort((a, b) => a.uso - b.uso).map((p, i) => [p.id, p.id === estado.activa ? 1000 : i + 1]))
 
   const avisoVisible = aviso ?? (errorCtx ? { texto: `${errorCtx}. Mientras, no sale lo que depende de la empresa (hostelería, Diez).`, tono: 'falta' as const } : null)
   // E05 · «Bancos cuadrados», con la misma regla que la cabecera de Bancos; se vuelve a contar cuando cambia lo que hay por revisar.
@@ -404,10 +416,9 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   const fraseErp10 = salidaEmpresa ? fraseErp10Barra({ atascados, salida: salidaEmpresa.salida, pruebaHecha: salidaEmpresa.pruebaHecha }) : null
   if (fraseErp10) estadoFrases.push({ id: 'erp10', ...fraseErp10, ruta: rutaConta('libros/cierre/salida-erp10') })
   const actual = sitio?.tipo === 'cinta' ? sitio.boton.id : null
-  const enFila = estado.abiertas.map((p) => ({ id: p.id, nombre: nombreDe(p.id), conCambios: !!cambios[llaveDe(empresaVista, p.id)], cerrable: p.id !== INICIO }))
-  // K13r · A 800 de alto o menos (1366 × 768), la ficha necesita el alto de la 17d: la fila de lo abierto sube a la barra de
-  // arriba (con lo abierto en otra empresa) y la línea de estado queda solo para el lector de pantalla (lo mismo está en los
-  // contadores de la cinta y en Inicio).
+  const enFila = estado.abiertas.map((p) => ({ id: p.id, nombre: nombreDe(p.id), conCambios: !!cambios[llaveDe(empresaVista, p.id)], cerrable: p.id !== INICIO, minimizada: !!ventanas.minimizadas[llaveDe(empresaVista, p.id)] }))
+  // E1 · La lista de las ventanas abiertas, en la barra oscura de arriba (con lo abierto en otra empresa); la línea de estado,
+  // solo para el lector de pantalla: ERP10 no la tiene (lo mismo está en los contadores de la cinta y en Inicio).
   const otrasBotones = otras.map((o) => (
     <button key={o.empresa} type="button" className="k-estado-frase" data-prueba="abiertas-en-otra" onClick={() => elegirEmpresa(o.empresa)}>
       {fraseAbiertasEn(o.n, resumenDe(o.empresa)?.nombre ?? 'otra empresa')}
@@ -415,40 +426,55 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   ))
   const filaAbiertas = (
     <PestanasTrabajo pestanas={enFila} activa={estado.activa} ir={irA} cerrar={pedirCerrarVista} abrirOtra={abrirBuscador}
-      cuenta={cuenta} abrirMayor={() => abrirMayor(cuenta)} extra={bajo ? <span className="k-trabajo-otras">{otrasBotones}</span> : null} />
+      cuenta={cuenta} abrirMayor={() => abrirMayor(cuenta)} extra={<span className="k-trabajo-otras">{otrasBotones}</span>} />
   )
   return (
     <div ref={raiz} className="cx cxm s-esqueleto s-marco k-nucleo" data-densidad={prefs.densidad} style={{ height: `calc(100dvh - ${encima}px)` }}>
       <Arriba marca={MARCA.nombre} ejercicios={listaEjercicios} ejercicio={ejercicio} elegirEjercicio={elegirEjercicio} abrirBuscador={abrirBuscador}
-        nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} centro={bajo ? filaAbiertas : null} />
+        nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} centro={filaAbiertas} />
       <Cinta pestanas={cinta} elegida={pestanaActual} elegir={setPestanaCinta}
         actual={actual} contadores={contadores} pulsar={pulsar}
         derecha={<IconosDeArriba densidad={prefs.densidad} cambiarDensidad={(densidad) => cambiar({ densidad })}
           novedades={() => navegar(rutaConta('ayuda/novedades'))} documentos={() => navegar(rutaPuerta())} />} />
+      <VentanasContexto.Provider value={ventanaApi}>
       <div className="k-cuerpo">
         <Modulos modulos={modulos} elegido={modulo} elegir={elegirModulo} />
         <div className="k-trabajo">
-          {!bajo && filaAbiertas}
           <div className="k-panel">
             <p className="s-esq-aviso" role="status" aria-live="polite" data-tono={avisoVisible?.tono}>{avisoVisible?.texto ?? ''}</p>
+            {/* E1 · Como ERP10 con el suyo: el logo de Sumied, grande y suave, abajo a la derecha, detrás de las ventanas. */}
+            <div className="k-panel-logo" aria-hidden="true"><LogoHorizontal blanco alto={88} /></div>
             {vivas.map(({ p, empresa, activa: vista }) => {
               const llave = llaveDe(empresa, p.id)
-              return (
-                <PestanaViva key={llave} id={p.id} llave={llave} empresa={resumenDe(empresa)} ubicacion={ubicaciones[llave] ?? ubicacionDe(p.url, p.id)} activa={vista}
+              const nombre = nombres[llave] ?? nombrePorDefecto(p)
+              const deEsta = empresa === empresaVista
+              const visible = deEsta && !ventanas.minimizadas[llave]
+              const viva = (
+                <PestanaViva key={llave} id={p.id} llave={llave} empresa={resumenDe(empresa)} ubicacion={ubicaciones[llave] ?? ubicacionDe(p.url, p.id)} activa={vista} visible={visible}
                   base={(empresa && bases[empresa]) || base} ctx={ctx} cuentas={cuentas} abrirBuscador={abrirBuscador} ponerNombre={ponerNombre} ponerCambios={ponerCambios} cerrar={pedirCerrar}
-                  nombre={nombres[llave] ?? nombrePorDefecto(p)} />
+                  nombre={nombre} />
+              )
+              // Las aparcadas (de otra empresa) siguen vivas, sin ventana: no se ven.
+              if (!deEsta) return viva
+              return (
+                <VentanaDeTrabajo key={llave} llave={llave} titulo={nombre} activa={vista} visible={visible} z={orden[p.id] ?? 1}
+                  geometria={ventanas.geometria[llave] ?? null} maximizada={!!ventanas.maximizadas[llave]} cerrable={p.id !== INICIO}
+                  alActivar={() => irA(p.id)} alMover={(g) => setVentanas((v) => ({ ...v, geometria: { ...v.geometria, [llave]: g } }))}
+                  alMinimizar={() => minimizar(p.id)} alMaximizar={() => setVentanas((v) => alternarMaximizada(v, llave))} alCerrar={() => pedirCerrar(llave)}>
+                  {viva}
+                </VentanaDeTrabajo>
               )
             })}
           </div>
         </div>
       </div>
-      <footer className={bajo ? 'k-estado k-oculto' : 'k-estado'} aria-label="Cómo va la empresa">
+      </VentanasContexto.Provider>
+      <footer className="k-estado k-oculto" aria-label="Cómo va la empresa">
         {estadoFrases.map((f) => (
           <button key={f.id} type="button" className="k-estado-frase" data-tono={f.tono} onClick={() => navegar(f.ruta)}>
             <span className="k-estado-punto" aria-hidden="true" /><strong>{f.fuerte}</strong> {f.resto}
           </button>
         ))}
-        {!bajo && otrasBotones}
       </footer>
       {preguntando && cambios[preguntando] && (
         <DialogoCerrar nombre={nombres[preguntando] ?? nombreDe(preguntando.slice(preguntando.indexOf('|') + 1))} c={cambios[preguntando]} alCerrar={() => hacerCerrar(preguntando)} alSeguir={() => setPreguntando(null)} />

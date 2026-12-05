@@ -12,7 +12,7 @@ const ids = (e: { abiertas: { id: string }[] }) => e.abiertas.map((p) => p.id)
 
 describe('K03 · de qué pestaña es cada dirección', () => {
   it('la de su botón de la cinta', () => {
-    expect(claveDe('/conta/documentos?ver=por-revisar')).toBe('boton:recibidas')
+    expect(claveDe('/conta/documentos?ver=por-revisar')).toBe('boton:porRevisar')
     expect(claveDe('/conta/bancos')).toBe('boton:bancos')
     expect(claveDe('/conta/libros/mayor/sumas-saldos')).toBe('boton:sumas')
     expect(claveDe('/conta/inicio')).toBe(INICIO)
@@ -42,7 +42,7 @@ describe('K03 · de qué pestaña es cada dirección', () => {
     expect(nombrePorDefecto({ id: 'mayor:40000007', url: '/conta/plan/40000007' })).toBe('Mayor · 40000007')
   })
   it('el nombre, si la pantalla no dice el suyo: el de la pantalla', () => {
-    expect(nombrePorDefecto({ id: 'boton:recibidas', url: '/conta/documentos' })).toBe('Facturas recibidas')
+    expect(nombrePorDefecto({ id: 'boton:porRevisar', url: '/conta/documentos' })).toBe('Facturas leídas por revisar')
     expect(nombrePorDefecto({ id: 'ficha:recibida', url: '/conta/documentos/recibidas/x' })).toBe('Factura recibida')
     expect(nombrePorDefecto({ id: INICIO, url: '/conta/inicio' })).toBe('Inicio')
   })
@@ -58,15 +58,15 @@ describe('K03 · abrir, volver y cerrar', () => {
     let e = alNavegar(e0, '/conta/documentos', 1)
     e = alNavegar(e, '/conta/bancos', 2)
     e = alNavegar(e, '/conta/libros/mayor/sumas-saldos', 3)
-    expect(ids(e)).toEqual([INICIO, 'boton:recibidas', 'boton:bancos', 'boton:sumas'])
+    expect(ids(e)).toEqual([INICIO, 'boton:porRevisar', 'boton:bancos', 'boton:sumas'])
     expect(e.activa).toBe('boton:sumas')
   })
   it('volver a una abierta (un botón, atrás, un enlace) la activa, con la dirección nueva, sin abrir otra', () => {
     let e = alNavegar(e0, '/conta/documentos', 1)
     e = alNavegar(e, '/conta/bancos', 2)
     e = alNavegar(e, '/conta/documentos?ver=por-aclarar', 3)
-    expect(ids(e)).toEqual([INICIO, 'boton:recibidas', 'boton:bancos'])
-    expect(e.activa).toBe('boton:recibidas')
+    expect(ids(e)).toEqual([INICIO, 'boton:porRevisar', 'boton:bancos'])
+    expect(e.activa).toBe('boton:porRevisar')
     expect(e.abiertas[1].url).toBe('/conta/documentos?ver=por-aclarar')
   })
   it('cerrar la activa vuelve a la última que se miró', () => {
@@ -75,14 +75,14 @@ describe('K03 · abrir, volver y cerrar', () => {
     e = alNavegar(e, '/conta/documentos', 3)
     e = alNavegar(e, '/conta/libros/diario', 4)
     const r = cerrar(e, 'boton:asientos')
-    expect(ids(r.estado)).toEqual([INICIO, 'boton:recibidas', 'boton:bancos'])
-    expect(r.estado.activa).toBe('boton:recibidas')
+    expect(ids(r.estado)).toEqual([INICIO, 'boton:porRevisar', 'boton:bancos'])
+    expect(r.estado.activa).toBe('boton:porRevisar')
     expect(r.ir).toBe('/conta/documentos')
   })
   it('cerrar otra que no es la activa no mueve nada', () => {
     let e = alNavegar(e0, '/conta/documentos', 1)
     e = alNavegar(e, '/conta/bancos', 2)
-    const r = cerrar(e, 'boton:recibidas')
+    const r = cerrar(e, 'boton:porRevisar')
     expect(r.estado.activa).toBe('boton:bancos')
     expect(r.ir).toBeNull()
   })
@@ -101,7 +101,7 @@ describe('K03 · abrir, volver y cerrar', () => {
     let e = alNavegar(e0, '/conta/documentos', 1)
     e = alNavegar(e, '/conta/bancos', 2)
     expect(deAlLado(e, 1).id).toBe(INICIO)
-    expect(deAlLado(e, -1).id).toBe('boton:recibidas')
+    expect(deAlLado(e, -1).id).toBe('boton:porRevisar')
   })
 })
 
@@ -112,15 +112,15 @@ describe('K03 · recargar no pierde las pestañas', () => {
     e = alNavegar(e, '/conta/plan/40000007', 3)
     const guardado = JSON.parse(JSON.stringify(aGuardar(e)))
     const r = pestanasGuardadas(guardado, '/conta/plan/40000007', 10)
-    expect(ids(r)).toEqual([INICIO, 'boton:recibidas', 'boton:bancos', 'mayor:40000007'])
+    expect(ids(r)).toEqual([INICIO, 'boton:porRevisar', 'boton:bancos', 'mayor:40000007'])
     expect(r.activa).toBe('mayor:40000007')
     expect(r.abiertas.map((p) => p.montada)).toEqual([false, false, false, true])
   })
   it('un enlace directo a otra cosa: las de antes siguen, y se abre la suya', () => {
     const e = alNavegar(estadoInicial(0), '/conta/bancos', 1)
     const r = pestanasGuardadas(aGuardar(e), '/conta/documentos', 5)
-    expect(ids(r)).toEqual([INICIO, 'boton:bancos', 'boton:recibidas'])
-    expect(r.activa).toBe('boton:recibidas')
+    expect(ids(r)).toEqual([INICIO, 'boton:bancos', 'boton:porRevisar'])
+    expect(r.activa).toBe('boton:porRevisar')
   })
   it('lo guardado que no se entiende se ignora: lo de hoy no se rompe', () => {
     for (const raro of [null, 'texto', { abiertas: 3 }, { abiertas: [{ url: 'https://otra.cosa/x' }, { url: 7 }] }]) {
