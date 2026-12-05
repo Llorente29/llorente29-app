@@ -469,6 +469,24 @@ $$;
 
 
 --
+-- Name: _acc_trabaja_en_folvy(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_trabaja_en_folvy(p_user_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from public.user_profiles up where up.user_id = p_user_id and up.employee_id is not null)
+      or exists (select 1 from public.user_profiles up
+                  join public.employees e on e.account_id = up.account_id
+                 where up.user_id = p_user_id)
+      or exists (select 1 from public.user_profiles up
+                  join public.locations l on l.account_id = up.account_id
+                 where up.user_id = p_user_id)
+$$;
+
+
+--
 -- Name: _account_of_employee(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -40557,6 +40575,12 @@ begin
   if v_rol is null then raise exception 'Esa persona no es de este despacho.' using errcode = 'P0002'; end if;
   if p_perfil not in ('administrador', 'contable', 'laboral', 'consulta', 'facturacion', 'personalizado') then
     raise exception 'Ese perfil no existe.' using errcode = '22023';
+  end if;
+  -- Nunca límites a quien trabaja en Folvy: la puerta (0220) niega a quien tiene límites todo lo no clasificado, también
+  -- LEER pedidos, personal o fichajes de Folvy. Se mira la persona en TODOS sus despachos (_acc_trabaja_en_folvy).
+  if p_perfil <> 'administrador' and public._acc_trabaja_en_folvy(p_user_id) then
+    raise exception 'Esta persona también trabaja con Folvy (restaurantes, personal o fichajes). Si le pones un perfil con límites, dejaría de poder trabajar allí. A quien trabaja en Folvy no se le ponen límites.'
+      using errcode = '42501';
   end if;
   -- Solo los módulos y niveles que existen.
   for v_mod, v_n in select * from jsonb_each(coalesce(p_modulos, '{}'::jsonb)) loop
@@ -195281,6 +195305,14 @@ GRANT ALL ON FUNCTION public._acc_politicas_completas() TO service_role;
 GRANT ALL ON FUNCTION public._acc_todas() TO anon;
 GRANT ALL ON FUNCTION public._acc_todas() TO authenticated;
 GRANT ALL ON FUNCTION public._acc_todas() TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_trabaja_en_folvy(p_user_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._acc_trabaja_en_folvy(p_user_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._acc_trabaja_en_folvy(p_user_id uuid) TO service_role;
 
 
 --
