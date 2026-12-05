@@ -35,7 +35,7 @@ declare
   v_vez int;
   v_antes text := current_setting('lock_timeout');
 begin
-  perform set_config('lock_timeout', '2s', true);
+  perform set_config('lock_timeout', '300ms', true);
   for t in
     select c.relname,
            exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'company_id' and not a.attisdropped
@@ -53,16 +53,17 @@ begin
     else
       v_expr := v_expr || ')';
     end if;
-    -- Cada tabla pide su cerrojo un momento: si choca con una consulta en marcha (un abrazo mortal o más de 2 s de
-    -- espera), se suelta solo esa tabla y se vuelve a intentar, hasta cinco veces; las ya hechas se quedan.
-    for v_vez in 1..5 loop
+    -- Cada tabla pide su cerrojo como mucho 300 ms (menos que el deadlock_timeout de 1 s: no llega a haber abrazo
+    -- mortal): si una consulta en marcha lo tiene, se suelta solo esa tabla, se espera y se vuelve a intentar, hasta 20
+    -- veces; las ya hechas se quedan.
+    for v_vez in 1..20 loop
       begin
         execute format('create policy acc_limite on public.%I as restrictive for all to authenticated using (%s) with check (%s)',
                        t.relname, v_expr, v_expr);
         exit;
       exception when deadlock_detected or lock_not_available then
-        if v_vez = 5 then raise; end if;
-        perform pg_sleep(0.3 * v_vez);
+        if v_vez = 20 then raise; end if;
+        perform pg_sleep(least(0.2 * v_vez, 2));
       end;
     end loop;
   end loop;
