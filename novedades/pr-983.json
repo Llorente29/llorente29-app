@@ -1,0 +1,20 @@
+[
+ {
+  "id": "983-1",
+  "pr": 983,
+  "fecha": "2026-12-05T18:10:14Z",
+  "producto": "sumied",
+  "apartado": "Facturas del mes y Salida a ERP10",
+  "frase": "un cobro de GoCardless devuelto después de cerrar el mes sigue contando como cobrado en su mes. Noviembre de QBO vuelve a cuadrar.",
+  "ruta": null
+ },
+ {
+  "id": "983-2",
+  "pr": 983,
+  "fecha": "2026-12-05T18:10:14Z",
+  "producto": "sumied",
+  "apartado": "GoCardless",
+  "frase": "la devolución sale en el mes en que pasa, con su día. Si el cobro tenía factura, la factura vuelve a «Por cobrar» y el cliente a «Te deben».",
+  "ruta": null
+ }
+]
