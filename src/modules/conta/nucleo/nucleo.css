@@ -339,6 +339,6 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-ventana .kp-ventana-titulo { cursor: move; user-select: none; }
 .k-ventana .kp-ventana-titulo .k-ventana-botones { margin-right: 0; }
 .k-ventana[data-maximizada='si'] .k-ventana-titulo, .k-ventana[data-maximizada='si'] .kp-ventana-titulo { cursor: default; }
-.k-ventana-asa { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; z-index: 5; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, #9fb4d6 50%); }
+.k-ventana-asa { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; z-index: 100; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, #9fb4d6 50%); }
 /* La lista de las abiertas, en la barra oscura (también por encima de 800 de alto). */
 .k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-minimizada='si'] { font-style: italic; opacity: .7; }

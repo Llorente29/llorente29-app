@@ -28,7 +28,8 @@ async function boton(page: Page, pestana: string, id: string) {
 }
 
 for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
-  test(`las ventanas como ERP10 a ${ancho} × ${alto}: abrir, apilar, mover, cambiar el tamaño, minimizar, maximizar y cerrar`, async ({ page }) => {
+  test(`las ventanas como ERP10 a ${ancho} × ${alto}: abrir, apilar, mover, cambiar el tamaño, minimizar, maximizar y cerrar`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Las ventanas son del marco de ordenador; en el móvil, el de hoy')
     test.setTimeout(240_000)
     const errores: string[] = []
     page.on('pageerror', (e) => errores.push(e.message))
@@ -76,6 +77,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const movida = await caja(rec)
     expect([movida.x - antes.x, movida.y - antes.y], 'movida 60 a la derecha y 40 abajo').toEqual([60, 40])
     const asa = await caja(rec.locator('.k-ventana-asa'))
+    const encima = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName}.${e.className}` : null }, [asa.x + 7, asa.y + 7])
+    expect(encima, 'lo que hay en la esquina de la ventana').toContain('k-ventana-asa')
     await page.mouse.move(asa.x + 7, asa.y + 7)
     await page.mouse.down()
     await page.mouse.move(asa.x - 93, asa.y - 53, { steps: 6 })
