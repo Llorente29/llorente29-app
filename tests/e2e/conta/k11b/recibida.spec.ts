@@ -370,8 +370,8 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     expect(medida.alto, 'sin desplazar la página a lo alto').toBeLessThanOrEqual(alto)
     const bloques = await ficha(page).locator('.kr-pantalla [data-pieza="bloque"]').evaluateAll((x) => x.map((b) => Math.round(b.getBoundingClientRect().width)))
     expect(bloques.length).toBeGreaterThanOrEqual(5)
-    // K13 (17b): los bloques van de lado a lado de la ficha (840 a 1366, 868 a 1920), y la ficha no se estira.
-    expect(Math.max(...bloques), `a ${ancho}, ningún bloque pasa del ancho de la ficha`).toBeLessThanOrEqual(ancho >= 1600 ? 868 : 840)
+    // K13r (17d): la columna de la ficha mide lo mismo a 1366 que a 1920 (872, como ERP10): ningún bloque pasa de ahí.
+    expect(Math.max(...bloques), `a ${ancho}, ningún bloque pasa del ancho de la ficha`).toBeLessThanOrEqual(872)
     expect(await loQueSeCorta(page, FICHA), `lo que se corta, con los pagos, a ${ancho}`).toEqual([])
     await cargada(page, 'los pagos')
     await page.screenshot({ path: `${DIR}/pagos-${ancho}.png` })
