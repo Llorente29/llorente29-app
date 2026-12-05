@@ -30,7 +30,13 @@ type Resultado = { fichero: string; ok: boolean; texto: string; codigo?: number;
 
 let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null;
 async function sqlite() {
-  SQL ??= await initSqlJs({ locateFile: (f: string) => `https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/${f}` });
+  // En el edge runtime, locateFile con una URL se lee como ruta local («path not found»): el .wasm se descarga
+  // aquí y se le pasa en binario (wasmBinary), una vez por instancia.
+  if (!SQL) {
+    const r = await fetch("https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.wasm");
+    if (!r.ok) throw new Error(`no se ha podido cargar el lector de SQLite (HTTP ${r.status})`);
+    SQL = await initSqlJs({ wasmBinary: new Uint8Array(await r.arrayBuffer()) });
+  }
   return SQL;
 }
 
