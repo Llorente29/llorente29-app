@@ -3,7 +3,7 @@
 // E2 · Serie, documento, flechas, «Localización de registros» y «Borrado» en la recibida 17d (maqueta 18e2, aprobada
 // por Julio el 05/12). Con las recibidas de las semillas de la K13 (la del Restaurante de Ejemplo Núcleo, sin duda):
 //   1. «Documento» sin número mientras no está contabilizada, y su ayuda lo dice.
-//   2. La lupa del Documento abre «Localización de registros» (periodo, serie, por fecha o por documento) y Esc la cierra.
+//   2. La lupa del Documento abre «Localización de registros» (como ERP10: una lupa arriba y la lista) y Esc la cierra.
 //   3. ← y → van por la serie (su ayuda lo dice), no por la cola de por revisar.
 //   4. «Más › Borrar su asiento», si tiene asiento: el Borrado pide motivo y «borrar» antes de dejar borrar. No se borra nada.
 
@@ -52,8 +52,9 @@ test('E2 · documento, localización, flechas por la serie y el borrado con sus 
   const sinTanda = loc.getByText('La serie y el Borrado llegan con la tanda de la E2.')
   await expect(loc.locator('tbody td:not([aria-busy])').first().or(sinTanda)).toBeVisible({ timeout: 30_000 })
   if (!(await sinTanda.count())) {
-    await loc.getByLabel('Desde').fill('9999')
-    await loc.getByRole('button', { name: 'Localizar' }).click()
+    // Como ERP10: la lupa de arriba busca en la lista.
+    await loc.getByRole('button', { name: 'Buscar' }).click()
+    await loc.getByRole('textbox', { name: 'Buscar' }).fill('no-existe-e2')
     await expect(loc.getByText('No hay documentos con ese filtro.')).toBeVisible({ timeout: 30_000 })
   }
   await page.keyboard.press('Escape')

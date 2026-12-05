@@ -1564,7 +1564,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
 
       </div>
       {localizar && empresa && (
-        <LocalizacionRegistros companyId={empresa} serie={SERIE_RECIBIDAS} nombreSerie="FACTURAS RECIBIDAS" anio={anioSerie}
+        <LocalizacionRegistros companyId={empresa} serie={SERIE_RECIBIDAS} anio={anioSerie}
           alCerrar={() => setLocalizar(false)} alElegir={(d) => { setLocalizar(false); abrirDeLaSerie(d) }} />
       )}
       {verBorrado === invoiceId && empresa && accountId && fac?.asiento && (

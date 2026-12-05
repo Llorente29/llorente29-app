@@ -91,3 +91,18 @@ export const PALABRA_BORRAR = 'borrar'
 /** ¿Se puede pulsar «Borrar»? */
 export const puedeBorrar = (o: { motivo: string; palabra: string; porqueNo: string | null }) =>
   !o.porqueNo && o.motivo.trim().length > 0 && o.palabra.trim().toLowerCase() === PALABRA_BORRAR
+
+/**
+ * «Localización de registros», como ERP10 (captura de Julio, 05/12): una lupa arriba y la lista. Lo escrito en la lupa
+ * busca en el documento (solo cifras: el número que se ve, el de ERP10, o el de la serie), la fecha (dd/mm/aaaa) y el concepto.
+ */
+export function filtrarSerie(lista: readonly DocumentoSerie[], texto: string): DocumentoSerie[] {
+  const t = texto.trim().toLowerCase()
+  if (!t) return [...lista]
+  // Solo cifras: es un número de documento (el que se ve o el de la serie), no un trozo de fecha.
+  if (/^\d+$/.test(t)) return lista.filter((d) => numeroQueSeVe(d) === t || String(d.numero) === t)
+  return lista.filter((d) => {
+    const fecha = d.fecha ? d.fecha.slice(0, 10).split('-').reverse().join('/') : ''
+    return numeroQueSeVe(d) === t || String(d.numero) === t || fecha.includes(t) || d.concepto.toLowerCase().includes(t)
+  })
+}

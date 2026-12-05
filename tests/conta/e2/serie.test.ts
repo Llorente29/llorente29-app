@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { argumentosDelFiltro, ayudaDelDocumento, documentosDe, numeroQueSeVe, puedeBorrar, queHaceElBorrado, vecinos } from '../../../src/modules/conta/nucleo/serie/serie'
+import { argumentosDelFiltro, ayudaDelDocumento, documentosDe, filtrarSerie, numeroQueSeVe, puedeBorrar, queHaceElBorrado, vecinos } from '../../../src/modules/conta/nucleo/serie/serie'
 import { elMovimientoDelTicket, motivoTicket, seOfreceTicket } from '../../../src/modules/conta/nucleo/serie/ticket'
 import { opcionesDeMas } from '../../../src/modules/conta/nucleo/recibida/contabilizada'
 
@@ -38,6 +38,13 @@ describe('E2 · ← y → por la serie', () => {
 })
 
 describe('E2 · Localización de registros', () => {
+  it('la lupa, como ERP10: busca en el número (el de ERP10 si salió), la fecha y el concepto', () => {
+    const l = documentosDe([fila(1, { concepto: 'HUB STRIPE-1261', erp10_serie: '2', erp10_documento: 418 }), fila(2, { concepto: 'INTERPARKING' })])
+    expect(filtrarSerie(l, '418').map((d) => d.numero)).toEqual([1])
+    expect(filtrarSerie(l, '2').map((d) => d.numero)).toEqual([2])
+    expect(filtrarSerie(l, 'parking').map((d) => d.numero)).toEqual([2])
+    expect(filtrarSerie(l, '').length).toBe(2)
+  })
   it('por documento, entre dos números', () => {
     expect(argumentosDelFiltro({ por: 'documento', desde: '400', hasta: '420' })).toMatchObject({ docDesde: 400, docHasta: 420, porque: null })
     expect(argumentosDelFiltro({ por: 'documento', desde: '420', hasta: '400' }).porque).toMatch(/mayor/)
