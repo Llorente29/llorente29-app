@@ -22,6 +22,8 @@ export function Ventana({ id, titulo, pestanas, activa, alPestana, alCerrar, chi
     <section className="kp-ventana" aria-labelledby={`${id}-titulo`} data-pieza="ventana">
       <header className="kp-ventana-titulo" onPointerDown={ventana?.arrastrar}>
         <h1 id={`${id}-titulo`}>{titulo}</h1>
+        {/* D3 · La etiqueta de estado que pone la pantalla (solo con el aspecto nuevo; sin él, nada). */}
+        {ventana?.estado}
         {ventana
           ? ventana.botones
           : alCerrar && <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" title="Cerrar (Esc)" onClick={alCerrar}>✕</button>}

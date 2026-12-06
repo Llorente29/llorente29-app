@@ -96,6 +96,12 @@ export function useAspecto(): Aspecto {
 /** ¿Lleva esta persona el aspecto nuevo? (Lo que leen las piezas detrás del interruptor.) */
 export const useAspectoNuevo = (): boolean => useAspecto() === 'nuevo'
 
+/**
+ * D3 · Lo mismo, leído solo del almacén (sin mirar la dirección): para las piezas del marco que no necesitan el router
+ * (la barra de título de la ventana, la franja). La dirección ya la aplica el marco (ConPiel, con useAspecto).
+ */
+export const useAspectoDelMarco = (): boolean => useSyncExternalStore(suscribir, () => estado.aspecto, () => estado.aspecto) === 'nuevo'
+
 /** Si la cinta está fija para esta persona (al entrar). */
 export const useCintaGuardada = (): 'fija' | 'plegada' => useSyncExternalStore(suscribir, () => estado.cinta, () => estado.cinta)
 

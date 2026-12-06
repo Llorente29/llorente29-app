@@ -116,6 +116,8 @@ import { BarraTeclas, ConPdf } from '@/modules/conta/piel/piezas'
 import { AsientoQueSeGenera, BandejaYContabilizar } from '@/modules/conta/piel/recibidas/FichaPiel'
 import { bandeja, gastoPropuesto as gastoAPiel, leidoDe } from '@/modules/conta/piel/recibidas/ficha'
 import '@/modules/conta/piel/recibidas/ficha.css'
+import { estadoDeLaRecibida } from '@/modules/conta/piel/marco'
+import { useEstadoDeVentana } from '../ventanas/contexto'
 
 /**
  * K06 · El borrador de esta ficha: el de la ficha de hoy y la cuenta del pago con su fecha. null = lo que
@@ -441,6 +443,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const emisor = fac ? emisorDesconocido({ aMano, proveedorId: provId, leido: leidoEmisor, proveedores }) : null
   const vacias = aMano ? [] : casillasVacias({ proveedor: !!provId, numero: b.numero, fecha: b.fecha, total: totales.total, cuentaGasto: b.gastos.some((g) => g.cuenta.trim() !== '') })
   const estado = estadoDeLaFicha({ aMano, leida: !!fac?.lectura, comprobaciones, hayDudaGasto: !!duda || !!dudaPago, desconocido: emisor?.que === 'alta', vacias })
+  // D3 · En la barra de título de su ventana, en pastilla (solo con el aspecto nuevo): «Leída por Sumied · revisar»…
+  useEstadoDeVentana(estadoDeLaRecibida({ aMano, cargada: !!fac, modo, leida: !!fac?.lectura }))
   const [altaAbierta, setAltaAbierta] = useState<string | null>(null)
   const franjaSolo = franjaProveedorSolo({ aMano, solo, proveedorId: provId, nombre: prov?.nombre ?? fac?.proveedor?.nombre ?? null, validada: !!fac?.asiento })
   const [abrirProveedor, setAbrirProveedor] = useState(0)
@@ -1658,4 +1662,5 @@ function MayorDelProveedor({ apuntes, subcuenta, hay }: { apuntes: { fecha: stri
 const SERIE_RECIBIDAS = 2
 
 /** D2 · Las teclas de la ficha, en la línea de abajo (piel nueva): las que la ficha ya atiende, y Ctrl+Intro. */
-const TECLAS_PIEL: readonly [string, string][] = [['Tab / Intro', 'siguiente campo'], ['F4', 'lupa'], ['Esc', 'cerrar'], ['Ctrl ↵', 'contabilizar']]
+// D3 · F5 (el mayor de la cuenta de la casilla, del marco) como en la maqueta: la franja ya no lo dice con letras.
+const TECLAS_PIEL: readonly [string, string][] = [['Tab / Intro', 'siguiente campo'], ['F4', 'lupa'], ['F5', 'mayor'], ['Esc', 'cerrar'], ['Ctrl ↵', 'contabilizar']]
