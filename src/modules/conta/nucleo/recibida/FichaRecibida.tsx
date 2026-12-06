@@ -997,7 +997,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     : modo === 'escribir' ? { texto: aMano ? 'Contabilizar y nueva' : 'Contabilizar y siguiente', tecla: 'Ctrl ↵', hacer: () => void guardarYSiguiente(), puede: puede && !cargando,
       titulo: aMano ? 'Guardar, contabilizar y abrir otra nueva (Ctrl+Intro)' : 'Guardar, contabilizar y pasar a la siguiente de la bandeja (Ctrl+Intro)' } : null
   const gruposPiel = [
-    { titulo: modo === 'contabilizada' && fac?.asiento?.numero ? `Factura · ${SERIE_RECIBIDAS}/${fac.asiento.numero}${enModificar ? ' · modificándola (el mismo asiento)' : ''}` : 'Factura', lineas: visualFactura.map((l) => ({ ...l, concepto: conceptoTexto })) },
+    { titulo: modo === 'contabilizada' && fac?.asiento?.numero ? `Factura · ${SERIE_RECIBIDAS}/${fac.asiento.numero}` : 'Factura', lineas: visualFactura.map((l) => ({ ...l, concepto: conceptoTexto })) },
     ...(pagoSinHacer && visualPago.length > 0 ? [{ titulo: 'Pago · nuevo', lineas: visualPago.map((l) => ({ ...l, concepto: pagoSinHacer.concepto })) }] : []),
     ...pagosHechos.map((p) => ({ titulo: `Pago${p.numero !== null ? ` · ${p.serie ?? 4}/${p.numero}` : ''}`,
       lineas: aVisual(p.apuntes.map((a) => ({ codigo: a.cuenta, nombre: a.nombre, debe: a.debe || null, haber: a.haber || null }))).map((l) => ({ ...l, concepto: p.concepto })) })),
@@ -1568,7 +1568,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
 
                 {/* ── Visualización del asiento (17b): recuadro rojo hasta abajo; la cabecera fija y las líneas que se desplazan ── */}
                 {(piel ? (
-                  <AsientoQueSeGenera grupos={gruposPiel} nota={porqueSinPropuesta} vivo={modo === 'escribir' || enModificar} fecha={fechaCorta(otrosL?.fechaContable ?? b.fecha)}
+                  <AsientoQueSeGenera grupos={gruposPiel} nota={porqueSinPropuesta} vivo={modo === 'escribir' || enModificar} aviso={enModificar ? 'Modificándola: el mismo asiento' : undefined} fecha={fechaCorta(otrosL?.fechaContable ?? b.fecha)}
                     editar={editarPiel} />
                 ) : (<>
                   <h2 className="kr-hd" data-pieza="bloque" data-prueba="titulo-visual"><span>Visualización del asiento</span></h2>
