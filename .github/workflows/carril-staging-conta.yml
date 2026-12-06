@@ -31,6 +31,8 @@ on:
 
 permissions:
   contents: read
+  # carril.sh coger: el id de este job y si siguen en marcha los dueños de los carriles.
+  actions: read
 
 env:
   # W09: psql y pg_dump dejan de esperar a conectar a los 15 s (el #728 esperó casi una hora).
@@ -97,6 +99,7 @@ jobs:
         timeout-minutes: 20
         env:
           DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           scripts/e2e/carril.sh coger
@@ -134,6 +137,7 @@ jobs:
         timeout-minutes: 20
         env:
           DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+          GH_TOKEN: ${{ github.token }}
           CARRIL_DIR: ${{ runner.temp }}/huerfano
           CARRIL_YO: "run ${{ github.run_id }} huerfano"
         run: |
@@ -141,7 +145,8 @@ jobs:
           PSQL=/usr/lib/postgresql/17/bin/psql
           scripts/e2e/carril.sh coger
           bpid=$(grep -m1 '^pid ' "$CARRIL_DIR/guardian.log" | awk '{print $2}')
-          kill -9 "$(cat "$CARRIL_DIR/guardian.pid")"
+          # Como si muriera el runner: el vigilante (que rehace el guardián) y el guardián.
+          kill -9 "$(cat "$CARRIL_DIR/vigilante.pid")" "$(cat "$CARRIL_DIR/guardian.pid")"
           t0=$(date +%s)
           until [ "$("$PSQL" "$DB_URL" -X -A -t -c "select count(*) from pg_locks where locktype = 'advisory' and classid in (4202, 4203) and pid = $bpid")" = 0 ]; do
             if [ $(( $(date +%s) - t0 )) -ge 180 ]; then
@@ -152,6 +157,9 @@ jobs:
             sleep 2
           done
           echo "Cerrojos del guardián muerto sueltos solos a los $(( $(date +%s) - t0 )) s." | tee -a "$GITHUB_STEP_SUMMARY"
+          # La fila del carril (e2e_carril.dueno) sigue: su job está en marcha y nadie
+          # la toca. Se suelta aquí (rehace el guardián, borra y quita la fila).
+          scripts/e2e/carril.sh soltar
 
       - name: Carril · borrar y soltar (pase lo que pase)
         if: always() && (github.event_name == 'push' || inputs.de_verdad)
