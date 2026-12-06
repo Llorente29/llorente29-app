@@ -242,7 +242,9 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kr-pago-fila + .kr-pago-fila .kr-c { top: 2px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-1'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-s2'] { display: none; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-4'] { left: var(--krp-g); width: 120px; }
-:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-6'] { left: calc(var(--krp-g) + 128px); right: calc(var(--krp-d) + 358px); width: auto; }
+/* D3 · «Nombre» de la cuenta del pago al lado de la subcuenta (como la maqueta); el concepto del pago, en lo que queda. */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-n'] { left: calc(var(--krp-g) + 128px); width: calc((100% - var(--krp-g) - var(--krp-d) - 128px - 366px) * .5); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-6'] { left: calc(var(--krp-g) + 136px + (100% - var(--krp-g) - var(--krp-d) - 128px - 366px) * .5); right: calc(var(--krp-d) + 358px); width: auto; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-5'] { right: calc(var(--krp-d) + 260px); left: auto; width: 92px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-7'] { right: calc(var(--krp-d) + 160px); left: auto; width: 92px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-s1'] { right: calc(var(--krp-d) + 64px); left: auto; width: 54px; }
@@ -291,3 +293,13 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento { padding: 0 14px; font-family: var(--pl-letra); font-size: 12.5px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento label { justify-content: flex-start; }
 :root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento input[type='checkbox'] { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--pl-azul); }
+
+/* ── D3 · «De dónde lo he leído»: las marcas sobre el PDF (invisibles hasta que se señalan) y la casilla señalada ────── */
+.pl-pdf-pista { margin: 0 0 2px; display: flex; gap: 6px; align-items: flex-start; font-family: var(--pl-letra, system-ui); font-size: 11.5px; line-height: 1.35; color: var(--pl-gris, #5F6B7A); }
+.pl-pdf-pista::before { content: '✦'; color: var(--pl-turquesa-hondo, #0B8A7E); }
+.pl-pdf-paginas { display: flex; flex-direction: column; gap: 8px; }
+.pl-pdf-pagina { position: relative; }
+.pl-pdf-pagina > canvas { display: block; width: 100%; height: auto; }
+.pl-pdf-marca { position: absolute; margin: -1px -2px; padding: 1px 2px; box-sizing: content-box; border-radius: 2px; cursor: help; transition: background .12s, box-shadow .12s; }
+.pl-pdf-marca[data-encendida='si'] { background: rgba(18, 191, 174, .26); box-shadow: 0 0 0 2px var(--pl-turquesa, #12BFAE); }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-senalado='si'] input:not([type='checkbox']):not([type='file']) { background: #C9F2EB; border-color: var(--pl-turquesa, #12BFAE); box-shadow: 0 0 0 2px var(--pl-turquesa, #12BFAE); }

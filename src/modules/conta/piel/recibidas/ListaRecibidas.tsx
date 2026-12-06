@@ -9,23 +9,39 @@
 // «Por revisar», «Deshacer» en «Apuntadas solas». Solo cambia el aspecto. La pinta DocumentosPage cuando la persona
 // lleva el aspecto nuevo y está en una ventana del núcleo; si no, la de hoy, sin un cambio.
 //
-// Lo que la maqueta enseña y el servicio de esta lista no da, fuera (no se inventa): el documento de la serie («Doc.»),
-// el NIF, el tipo de operación, los tipos de IVA, la retención, lo pagado en parte y el número del asiento.
+// D3 · Las columnas de la maqueta que la lista de hoy no tenía, de lo que ya se guarda (servicioLista.ts): Doc. y Asiento
+// (la serie 2), la cuenta y el NIF del proveedor, la operación, los tipos de IVA («autorep.» si se autorrepercute), la
+// retención con su %, el pago en parte («Parcial · 343,12»); los filtros «por fecha de» y «Operación»; las casillas de
+// marcar en todos los segmentos (validar en bloque en «Por revisar»; en todos, «Exportar libro registro» de las marcadas).
 
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Download, FilePlus2, MoreHorizontal, Upload } from 'lucide-react'
+import type { DocumentoSerie } from '@/modules/conta/nucleo/serie/serie'
 import type { FilaDocumento } from '@/modules/conta/documentos/documentos'
 import type { ExtraFactura } from '@/modules/conta/services/documentosService'
 import type { GrupoDeAcciones } from '@/modules/conta/marco/acciones'
 import type { PestanaEstado } from '@/modules/conta/diseno/plantillas'
-import { BarraTeclas, Boton, CabeceraLista, Estado, Filtro, FilaFiltros, Rejilla, Segmentos, type Columna, type MarcasRejilla } from '../piezas'
-import { SEGMENTOS, contabilizadas, pagoDeLaFila, pendienteDePago, textoDelEstado, tonoDelEstado, type SegmentoRecibidas } from './lista'
+import { BarraTeclas, Boton, CabeceraLista, Estado, Filtro, FilaFiltros, Pastilla, Rejilla, Segmentos, type Columna, type MarcasRejilla } from '../piezas'
+import {
+  SEGMENTOS, contabilizadas, documentoDeLaFila, fechaDeIntroduccion, pagoDeLaFila, pendienteDePago, textoDelEstado, tonoDelEstado,
+  type DetalleRecibida, type OperacionRecibida, type SegmentoRecibidas,
+} from './lista'
 import './recibidas.css'
 
 const euros = (n: number | null | undefined) => (n === null || n === undefined ? null : n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const fecha = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '')
 const Raya = () => <span className="pl-raya">—</span>
+const trimestre = (iso: string) => Math.ceil(Number(iso.slice(5, 7)) / 3)
+const TONO_OPERACION: Record<OperacionRecibida, 'neutro' | 'azul'> = { Interior: 'neutro', ISP: 'azul', 'Intracom.': 'azul' }
+
+/** D3 · Lo que la lista lee además (servicioLista.ts) para las columnas de la maqueta; mientras llega, «—». */
+export interface MasDeLaLista {
+  enSerie: ReadonlyMap<string, DocumentoSerie>
+  detalle: ReadonlyMap<string, DetalleRecibida>
+  pagados: ReadonlyMap<string, number>
+  proveedores: ReadonlyMap<string, { nif: string | null; cuenta: string | null }>
+}
 
 export interface PropsListaRecibidas {
   /** «Serie 2 Facturas recibidas · 3 por revisar», debajo del título. */
@@ -61,6 +77,10 @@ export interface PropsListaRecibidas {
   vacio: ReactNode
   totales: { n: number; base: number; iva: number; total: number; sinImporte: number }
   acciones: { exportar: () => void; puedeExportar: boolean; subir: () => void; subiendo: boolean; nueva: string; mas: GrupoDeAcciones[] }
+  /** D3 · Lo leído para las columnas de la maqueta. */
+  mas3: MasDeLaLista
+  /** D3 · «Exportar libro registro»: el de las marcadas, o el de las que se ven. */
+  libro: { exportar: () => void; puede: boolean; titulo: string; marcadas: number }
 }
 
 export function ListaRecibidas(p: PropsListaRecibidas) {
@@ -70,26 +90,67 @@ export function ListaRecibidas(p: PropsListaRecibidas) {
   // Las pestañas de hoy que la maqueta no pone en los segmentos (Por aclarar, Apuntadas solas, Pagadas, Apartadas): en «Ver
   // también», con su número. Ninguna se pierde (regla 7).
   const demas = p.pestanas.filter((x) => !SEGMENTOS.some((s) => s.clave === x.id))
-  const pendiente = pendienteDePago(p.filas, p.extras)
+  const pendiente = pendienteDePago(p.filas, p.extras, p.mas3.pagados)
 
+  const det = (x: FilaDocumento) => (x.asiento?.id ? p.mas3.detalle.get(x.asiento.id) : undefined)
+  const doc = (x: FilaDocumento) => documentoDeLaFila(x, p.mas3.enSerie)
+  // En «Por revisar» ninguna tiene asiento todavía: sin Doc. ni Asiento (siempre «—»), para que quepan «Por qué la miras tú» y «¿Lista?».
+  const conAsiento = !p.lista
+  const retencion = Math.round(p.filas.reduce((t, x) => t + Math.round((det(x)?.retencion ?? 0) * 100), 0)) / 100
   const columnas: Columna<FilaDocumento>[] = [
-    { id: 'llego', titulo: 'F. introd.', mono: true, ancho: 82, celda: (x) => fecha(x.llego.slice(0, 10)) },
-    { id: 'fecha', titulo: 'F. factura', mono: true, ancho: 82, ordenable: true, celda: (x) => (x.fecha ? fecha(x.fecha) : <Raya />) },
-    { id: 'numero', titulo: 'Nº factura', mono: true, ordenable: true, ancho: 128, maximo: 120, celda: (x) => <span title={x.numero ?? undefined}>{x.numero ?? <Raya />}</span> },
+    ...(conAsiento ? [{ id: 'doc', titulo: 'Doc.', mono: true, ancho: 50, celda: (x: FilaDocumento) => doc(x).doc || <Raya /> }] : []),
     {
-      id: 'proveedor', titulo: 'Proveedor', ordenable: true, maximo: 300,
-      celda: (x) => <><b className="pl-lr-nombre" title={p.nombre(x)}>{p.nombre(x)}</b><span className="pl-lr-debajo">{p.debajoDelProveedor(x)}</span></>,
+      id: 'llego', titulo: 'F. introd.', mono: true, ancho: 82,
+      celda: (x) => { const d = doc(x); return <span title={d.fecha ? 'La fecha de su asiento' : 'El día que llegó a Sumied (aún sin asiento)'}>{fecha(fechaDeIntroduccion(x, p.mas3.enSerie))}</span> },
     },
-    ...(p.local ? [{ id: 'local', titulo: p.local.nombre, maximo: 120, celda: (x: FilaDocumento) => p.local!.de(x) ?? 'Común' }] : []),
-    { id: 'base', titulo: 'Base', numero: true, ancho: 92, celda: (x) => euros(p.extras.get(x.id)?.base) ?? <Raya />, total: euros(p.totales.base) },
-    { id: 'iva', titulo: 'IVA', numero: true, ancho: 84, celda: (x) => euros(p.extras.get(x.id)?.iva) ?? <Raya />, total: euros(p.totales.iva) },
-    { id: 'total', titulo: 'Total', numero: true, ancho: 96, ordenable: true, celda: (x) => (x.total === null ? <Raya /> : <b>{euros(x.total)}</b>), total: euros(p.totales.total) },
-    { id: 'pago', titulo: 'Pago', numero: true, ancho: 104, celda: (x) => <Pago fila={x} extra={p.extras.get(x.id)} /> },
-    ...(p.porqueSola ? [{ id: 'porque', titulo: 'Por qué se apuntó sola', maximo: 280, celda: (x: FilaDocumento) => p.porqueSola!(x) }] : []),
-    ...(p.motivo ? [{ id: 'motivo', titulo: 'Por qué la miras tú', maximo: 260, celda: (x: FilaDocumento) => p.motivo!(x) }] : []),
+    {
+      id: 'fecha', titulo: 'F. factura', mono: true, ancho: 104, ordenable: true,
+      celda: (x) => {
+        if (!x.fecha) return <Raya />
+        const intro = fechaDeIntroduccion(x, p.mas3.enSerie)
+        const otro = x.fecha.slice(0, 4) !== intro.slice(0, 4) || trimestre(x.fecha) !== trimestre(intro)
+        return <>{fecha(x.fecha)}{otro && <span className="pl-lr-trim" title={`Factura del ${trimestre(x.fecha)}T ${x.fecha.slice(0, 4)}, registrada en el ${trimestre(intro)}T ${intro.slice(0, 4)}`}>{trimestre(x.fecha)}T</span>}</>
+      },
+    },
+    { id: 'numero', titulo: 'Nº factura', mono: true, ordenable: true, maximo: 124, celda: (x) => <span title={x.numero ?? undefined}>{x.numero ?? <Raya />}</span> },
+    {
+      id: 'proveedor', titulo: 'Proveedor', ordenable: true, maximo: 230,
+      celda: (x) => {
+        const pr = x.proveedor.id ? p.mas3.proveedores.get(x.proveedor.id) : undefined
+        const sub = [pr?.cuenta, pr?.nif ?? det(x)?.nif].filter(Boolean).join(' · ')
+        const debajo = p.debajoDelProveedor(x)
+        return <><b className="pl-lr-nombre" title={p.nombre(x)}>{p.nombre(x)}</b>{sub ? <span className="pl-sub pl-lr-cuenta" title={sub}>{sub}</span> : <span className="pl-lr-debajo">{debajo}</span>}</>
+      },
+    },
+    ...(p.local ? [{ id: 'local', titulo: p.local.nombre, maximo: 110, celda: (x: FilaDocumento) => p.local!.de(x) ?? 'Común' }] : []),
+    {
+      id: 'op', titulo: 'Operación', ancho: 86,
+      celda: (x) => { const o = det(x)?.operacion; return o ? <Pastilla tono={TONO_OPERACION[o]}>{o}</Pastilla> : <span className="pl-raya" title={x.asiento ? 'Su asiento aún no está en el libro de recibidas' : 'Aún sin contabilizar: la operación sale con su asiento'}>—</span> },
+    },
+    { id: 'base', titulo: 'Base', numero: true, ancho: 82, celda: (x) => euros(p.extras.get(x.id)?.base) ?? <Raya />, total: euros(p.totales.base) },
+    {
+      id: 'iva', titulo: 'IVA', numero: true, ancho: 92,
+      celda: (x) => {
+        const t = det(x)
+        return <>{euros(p.extras.get(x.id)?.iva) ?? <Raya />}{t && (t.tipos.length > 0 || t.autorep) && (
+          <span className="pl-lr-tipos">{t.autorep && <i title="La cuota la autorrepercutes tú (soportado y repercutido): el total no cambia">autorep.</i>}{t.tipos.map((n) => <i key={n}>{n.toLocaleString('es-ES')}%</i>)}</span>
+        )}</>
+      },
+      total: euros(p.totales.iva),
+    },
+    {
+      id: 'ret', titulo: 'Retención', numero: true, ancho: 76,
+      celda: (x) => { const t = det(x); return t?.retencion ? <>{euros(t.retencion)}{t.retencionTipo ? <span className="pl-sub">{t.retencionTipo.toLocaleString('es-ES')}%</span> : null}</> : <Raya /> },
+      total: euros(retencion),
+    },
+    { id: 'total', titulo: 'Total', numero: true, ancho: 88, ordenable: true, celda: (x) => (x.total === null ? <Raya /> : <b>{euros(x.total)}</b>), total: euros(p.totales.total) },
+    { id: 'pago', titulo: 'Pago', numero: true, ancho: 116, celda: (x) => <Pago fila={x} extra={p.extras.get(x.id)} pagado={p.mas3.pagados.get(x.id)} /> },
+    ...(p.porqueSola ? [{ id: 'porque', titulo: 'Por qué se apuntó sola', maximo: 240, celda: (x: FilaDocumento) => p.porqueSola!(x) }] : []),
+    ...(p.motivo ? [{ id: 'motivo', titulo: 'Por qué la miras tú', maximo: 220, celda: (x: FilaDocumento) => p.motivo!(x) }] : []),
     p.lista
-      ? { id: 'lista', titulo: '¿Lista para validar?', maximo: 220, celda: (x) => p.lista!(x) }
-      : { id: 'estado', titulo: 'Estado', ancho: 132, celda: (x) => { const e = p.estado(x); return <Estado tono={tonoDelEstado(x, e.tono)}>{textoDelEstado(x, e, !!p.extras.get(x.id)?.sola)}</Estado> } },
+      ? { id: 'lista', titulo: '¿Lista para validar?', maximo: 200, celda: (x) => p.lista!(x) }
+      : { id: 'estado', titulo: 'Estado', ancho: 124, celda: (x) => { const e = p.estado(x); return <Estado tono={tonoDelEstado(x, e.tono)}>{textoDelEstado(x, e, !!p.extras.get(x.id)?.sola)}</Estado> } },
+    ...(conAsiento ? [{ id: 'asiento', titulo: 'Asiento', numero: true, ancho: 58, celda: (x: FilaDocumento) => doc(x).asiento || <Raya /> }] : []),
   ]
   const pie = (
     <>
@@ -102,9 +163,11 @@ export function ListaRecibidas(p: PropsListaRecibidas) {
     <div className="pl-lr" data-prueba="lista-recibidas-piel">
       <CabeceraLista titulo="Facturas recibidas" debajo={p.debajo} acciones={
         <>
-          <Boton icono={<Download />} onClick={p.acciones.exportar} disabled={!p.acciones.puedeExportar}>Exportar</Boton>
+          <Boton icono={<Download />} onClick={p.libro.exportar} disabled={!p.libro.puede} title={p.libro.titulo} data-prueba="exportar-libro">
+            Exportar libro registro{p.libro.marcadas > 0 ? ` (${p.libro.marcadas})` : ''}
+          </Boton>
           <Boton icono={<Upload />} onClick={p.acciones.subir} disabled={p.acciones.subiendo}>Subir factura</Boton>
-          <Mas grupos={p.acciones.mas} />
+          <Mas grupos={[...p.acciones.mas, ...(p.acciones.puedeExportar ? [{ titulo: 'La lista', acciones: [{ id: 'csv', etiqueta: 'Exportar la lista (CSV)', dato: 'Lo que se ve, con sus filtros', alPulsar: p.acciones.exportar, grupo: '' }] }] : [])]} />
           <Link className="pl-boton" data-tipo="primario" to={p.acciones.nueva}><FilePlus2 />Nueva factura</Link>
         </>
       } />
@@ -135,14 +198,16 @@ export function ListaRecibidas(p: PropsListaRecibidas) {
   )
 }
 
-/** El pago de la fila: «Pagada» con la barra llena, o «Pend.» y lo que falta con la barra vacía. Sin importe, nada. */
-function Pago({ fila, extra }: { fila: FilaDocumento; extra: ExtraFactura | undefined }) {
-  const q = pagoDeLaFila(fila, extra)
+/** El pago de la fila: «Pagada» con la barra llena; «Parcial ·» y lo que falta con la barra a medias; o «Pend.» y lo que falta. */
+function Pago({ fila, extra, pagado }: { fila: FilaDocumento; extra: ExtraFactura | undefined; pagado: number | undefined }) {
+  const q = pagoDeLaFila(fila, extra, pagado)
   if (!q) return <Raya />
+  const parte = q.pagada ? 1 : q.pagado && fila.total ? Math.min(1, q.pagado / Math.abs(fila.total)) : 0
+  const titulo = q.pagada ? `Pagada el ${fecha(q.cuando)}` : q.pagado ? `Pagados ${euros(q.pagado)} de ${euros(fila.total)}: quedan ${euros(q.pendiente)}` : 'Sin pagar'
   return (
-    <span className="pl-lr-pago" data-pago={q.pagada ? 'si' : 'no'} title={q.pagada ? `Pagada el ${fecha(q.cuando)}` : 'Sin pagar'}>
-      {q.pagada ? <span className="pl-lr-pagada">Pagada</span> : <span><em>Pend.</em> {euros(q.pendiente)}</span>}
-      <i aria-hidden="true"><i style={{ width: q.pagada ? '100%' : '0%' }} /></i>
+    <span className="pl-lr-pago" data-pago={q.pagada ? 'si' : q.pagado ? 'parte' : 'no'} title={titulo}>
+      {q.pagada ? <span className="pl-lr-pagada">Pagada</span> : <span><em>{q.pagado ? 'Parcial ·' : 'Pend.'}</em> {euros(q.pendiente)}</span>}
+      <i aria-hidden="true"><i style={{ width: `${Math.round(parte * 100)}%` }} /></i>
     </span>
   )
 }
