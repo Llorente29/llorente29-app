@@ -7,6 +7,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { listarEmpresas } from '@/modules/conta/services/empresaService'
+import { listarInactivas } from '@/modules/conta/services/empresasInactivasService'
 import {
   EmpresasContexto, claveEmpresaElegida, empresaQueQuedaActiva,
   type EmpresaResumen, type EstadoEmpresas,
@@ -19,7 +20,7 @@ function recordar(accountId: string, id: string): void {
   try { window.localStorage.setItem(claveEmpresaElegida(accountId), id) } catch { /* sin almacén: se queda la primera */ }
 }
 
-interface Carga { accountId: string | null; empresas: EmpresaResumen[]; error: string | null }
+interface Carga { accountId: string | null; empresas: EmpresaResumen[]; inactivas: EmpresaResumen[]; error: string | null }
 
 /**
  * K03 · Si ya hay empresas por encima (una pestaña de trabajo del marco del
@@ -35,16 +36,17 @@ export function EmpresasProveedor({ children }: { children: ReactNode }) {
 
 function EmpresasProveedorPropio({ children }: { children: ReactNode }) {
   const { accountId, cargando: cargandoCuenta } = useCuentaConta()
-  const [carga, setCarga] = useState<Carga>({ accountId: null, empresas: [], error: null })
+  const [carga, setCarga] = useState<Carga>({ accountId: null, empresas: [], inactivas: [], error: null })
   const [vuelta, setVuelta] = useState(0)
   const [elegida, setElegida] = useState<string | null>(null)
 
   useEffect(() => {
     if (!accountId) return
     let vivo = true
-    listarEmpresas(accountId)
-      .then((empresas) => { if (vivo) setCarga({ accountId, empresas, error: null }) })
-      .catch((e: unknown) => { if (vivo) setCarga({ accountId, empresas: [], error: e instanceof Error ? e.message : String(e) }) })
+    // A01b · Las inactivas, aparte: si no se pueden leer, las activas salen igual.
+    Promise.all([listarEmpresas(accountId), listarInactivas(accountId).catch(() => [] as EmpresaResumen[])])
+      .then(([empresas, inactivas]) => { if (vivo) setCarga({ accountId, empresas, inactivas, error: null }) })
+      .catch((e: unknown) => { if (vivo) setCarga({ accountId, empresas: [], inactivas: [], error: e instanceof Error ? e.message : String(e) }) })
     return () => { vivo = false }
   }, [accountId, vuelta])
 
@@ -57,12 +59,14 @@ function EmpresasProveedorPropio({ children }: { children: ReactNode }) {
   const valor = useMemo<EstadoEmpresas>(() => {
     const alDia = carga.accountId === accountId
     const empresas = alDia ? carga.empresas : []
+    const inactivas = alDia ? carga.inactivas : []
     const recordada = elegida ?? (accountId ? leerRecordada(accountId) : null)
     return {
       cargando: cargandoCuenta || !accountId || !alDia,
       error: alDia ? carga.error : null,
       empresas,
-      activa: empresaQueQuedaActiva(empresas, recordada),
+      inactivas,
+      activa: empresaQueQuedaActiva(empresas, recordada, inactivas),
       elegir,
       recargar,
     }

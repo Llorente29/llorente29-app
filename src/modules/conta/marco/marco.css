@@ -284,6 +284,16 @@ p.s-menu-nota, li.s-menu-nota { padding: var(--s-1) var(--s-2); }
   border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque);
 }
 .cx-franja-demo-punto { opacity: .7; }
+/* A01b · La franja de una empresa inactiva (abierta para mirarla): clara, en ámbar suave, con «Activar». Debajo, la
+   pantalla solo para leer (un fieldset apagado que no ocupa sitio). */
+.cx-franja-inactiva {
+  margin: 0 0 var(--s-3); padding: var(--s-1) var(--s-3);
+  font-size: var(--s-t-s); line-height: 1.4; text-align: center; font-weight: 600;
+  color: var(--s-duda); background: var(--s-duda-fondo);
+  border: var(--s-linea) solid color-mix(in srgb, var(--s-duda) 25%, var(--s-duda-fondo)); border-radius: var(--s-radio-bloque);
+}
+.cx-franja-inactiva-activar { background: none; border: 0; padding: 0; font: inherit; color: var(--s-accion); text-decoration: underline; cursor: pointer; }
+.cx-solo-leer { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
 
 /* Lo que se enfoca o se lleva a la vista no queda debajo de la cabecera fija (WCAG 2.4.11). */
 html:has(.s-cabecera) { scroll-padding-top: 72px; }   /* 3 + 56 + aire: los tokens viven en .cx, no en html */

@@ -15,6 +15,7 @@ import { ChevronDown, LogOut, Search } from 'lucide-react'
 import { rutaAltaEmpresa, rutaConta } from '@/config/navegacion'
 import { signOut } from '@/services/authService'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { fraseInactiva } from '@/modules/conta/services/empresasInactivasService'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { VariasEmpresas } from '@/modules/conta/marco/VariasEmpresas'
 import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
@@ -32,7 +33,8 @@ import { PISTA_SAFARI, useInstalarAplicacion, usePantallaCompleta } from './apli
 function EmpresaYEjercicio({ ejercicios, ejercicio, elegirEjercicio }: {
   ejercicios: readonly Ejercicio[]; ejercicio: Ejercicio | null; elegirEjercicio: (codigo: string) => void
 }) {
-  const { activa, empresas, elegir, cargando } = useEmpresas()
+  const { activa, empresas, inactivas = [], elegir, cargando } = useEmpresas()
+  const [verInactivas, setVerInactivas] = useState(false)
   const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
   const cuentas = useMisEmpresas()
   const [busca, setBusca] = useState('')
@@ -79,6 +81,28 @@ function EmpresaYEjercicio({ ejercicios, ejercicio, elegirEjercicio }: {
                   <Link to={rutaAltaEmpresa()} className="k-menu-item" onClick={() => setAbierto(false)}>+ Dar de alta otra empresa</Link>
                 </>
               )}
+            {/* A01b · Las inactivas (las traídas de ERP10, hasta activarlas): aparte, con cuántas son; se abren para mirarlas. */}
+            {inactivas.length > 0 && (
+              <div className="k-menu-inactivas" data-prueba="selector-inactivas">
+                <button type="button" className="k-menu-item k-menu-inactivas-titulo" aria-expanded={verInactivas || activa.inactiva === true}
+                  onClick={() => setVerInactivas((v) => !v)}>
+                  <span>Inactivas</span><span className="k-menu-nota">{inactivas.length}</span>
+                </button>
+                {(verInactivas || activa.inactiva === true) && (
+                  <ul className="k-menu-lista" aria-label="Empresas inactivas">
+                    {inactivas.map((e) => (
+                      <li key={e.id}>
+                        <button type="button" className="k-menu-item" aria-current={e.id === activa.id ? 'true' : undefined}
+                          onClick={() => { elegir(e.id); setAbierto(false) }}>
+                          <span>{e.razonSocial ?? e.nombre}</span>
+                          <span className="k-menu-nota">{fraseInactiva(e.importadaEl).replace('Empresa inactiva', 'Inactiva')}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
           <div className="k-menu-columna">
             <span className="k-menu-titulo">Ejercicio</span>

@@ -1,0 +1,16 @@
+{
+ "_que": "A01b · contexto de producción (0930), medido en SOLO LECTURA el 05/12 a las 21:20 UTC: no existen conta_empresa_activada ni conta_activar_empresa; existen las que se referencian (accounts, company, conta_erp10_empresa_importada, current_user_is_admin_or_manager_of, belongs_to_account, conta_nombre_actor). En company hay dos disparadores (company_al_dia, BEFORE UPDATE; company_sector_al_dia, solo de sector e is_hospitality): poner is_active no los cambia. Una empresa inactiva: la importada de ERP10 (código 1455). Nada en el camino del pedido. No está en el historial.",
+ "medido": "2026-12-05T21:20Z",
+ "tanda": {
+  "supabase/migrations/20261211T0930_a01b_activar_empresa.sql": "e3126d216cec174545980328d6b3b633"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

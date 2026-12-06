@@ -22,6 +22,7 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { UNSAFE_RouteContext, useRoutes, type Location } from 'react-router-dom'
 import { FranjaDemo } from '@/modules/conta/cuenta/FranjaDemo'
+import { SiEstaInactiva } from '@/modules/conta/empresa/ActivarEmpresa'
 import { TeTocaHoy } from '@/modules/conta/ui/marco/TeTocaHoy'
 import { chipsDelInicio } from '@/modules/conta/marco/nuevo/teTocaHoy'
 import { MarcoContexto, type DatosCinta, type EntradasCinta, type Marco as ValorMarco, type Propias } from '@/modules/conta/marco/nuevo/contexto'
@@ -125,9 +126,12 @@ function PestanaVivaSinMemo({ id, llave, empresa, ubicacion, activa, visible = a
             <AccionesDePagina grupos={grupos} conBarra={propias === 'barra'} hueco={setHuecoAcciones} etiqueta={`Acciones de ${nombre}`} />
           )}
           {id === INICIO && <TeTocaHoy chips={chipsDelInicio(cuentas)} />}
-          <UNSAFE_RouteContext.Provider value={SIN_RUTA}>
-            <Pantalla ubicacion={ubicacion} />
-          </UNSAFE_RouteContext.Provider>
+          {/* A01b · Una empresa inactiva se mira: su franja, con «Activar», y la pantalla solo para leer. */}
+          <SiEstaInactiva>
+            <UNSAFE_RouteContext.Provider value={SIN_RUTA}>
+              <Pantalla ubicacion={ubicacion} />
+            </UNSAFE_RouteContext.Provider>
+          </SiEstaInactiva>
         </main>
       </MarcoContexto.Provider>
     </PestanaContexto.Provider>

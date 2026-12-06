@@ -1,0 +1,29 @@
+[
+ {
+  "id": "999-1",
+  "pr": 999,
+  "fecha": "2026-12-05T22:56:32Z",
+  "producto": "sumied",
+  "apartado": "Empresas inactivas",
+  "frase": "se ven en el selector («Inactivas») y se abren solo para mirar. En Clientes del despacho y en Importación empresa, cada importada con su estado y «Abrir», «Activar» y «Eliminar».",
+  "ruta": null
+ },
+ {
+  "id": "999-2",
+  "pr": 999,
+  "fecha": "2026-12-05T22:56:32Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "mientras importa, una barra por fichero y otra de todo («Importando 3 de 12…»), con el estado de cada fila (en cola, leyendo, dando de alta, hecho, error) e «Importar» apagado hasta que acaba.",
+  "ruta": null
+ },
+ {
+  "id": "999-3",
+  "pr": 999,
+  "fecha": "2026-12-05T22:56:32Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "la ventana sale de su tamaño y centrada en la zona de trabajo, como en ERP10.",
+  "ruta": null
+ }
+]
