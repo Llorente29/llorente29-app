@@ -8,10 +8,15 @@ import type { ReactNode } from 'react'
 // de factura, un importe…»), que abre el buscador de hoy (decisión 9); a la
 // derecha, la persona, con su menú: Ajustes, Novedades y Favoritos (decisión
 // 5), su nivel y su densidad, y cerrar sesión.
+//
+// 19s (maqueta 19s, 2.ª vuelta, aprobada por Julio el 05/12): UNA sola franja fina y clara, como la barra de título de
+// ERP10: el logo, la empresa, el ejercicio y el despacho, separados por «·»; la lista de lo abierto (E1); y a la derecha
+// el buscador y la persona. Lo que decía la banda «Estás gestionando» (el despacho, la cuenta) va aquí (Shell ya no la
+// pone encima del núcleo). Instalada como aplicación (#993), sigue siendo la barra de título de la ventana (nucleo.css).
 
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronDown, LogOut, Search } from 'lucide-react'
+import { ChevronDown, LogOut } from 'lucide-react'
 import { rutaAltaEmpresa, rutaConta } from '@/config/navegacion'
 import { signOut } from '@/services/authService'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -20,7 +25,6 @@ import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { VariasEmpresas } from '@/modules/conta/marco/VariasEmpresas'
 import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
 import { estadoDelEjercicio, type Ejercicio } from '@/modules/conta/marco/periodo'
-import { iniciales } from '@/modules/conta/lib/formato'
 import { NIVELES, NOMBRE_NIVEL, type Densidad, type Preferencias } from '@/modules/conta/esqueleto/preferencias'
 import { favoritosDe } from '@/modules/conta/esqueleto/ordenes'
 import type { Contexto } from '@/modules/conta/esqueleto/productos'
@@ -50,9 +54,9 @@ function EmpresaYEjercicio({ ejercicios, ejercicio, elegirEjercicio }: {
       <button type="button" ref={boton} className="k-empresa" aria-expanded={abierto} aria-haspopup="true"
         aria-label={`${nombre}${ejercicio ? `, ejercicio ${ejercicio.codigo}` : ''}. Cambiar de empresa o de ejercicio`}
         onClick={() => { setBusca(''); alternar() }}>
-        <span className="k-empresa-nombre">{nombre}</span>
-        {ejercicio && <span className="k-empresa-ejercicio">{ejercicio.codigo}</span>}
-        <ChevronDown size={14} aria-hidden="true" />
+        <span className="k-empresa-nombre" title={nombre}>{nombre}</span>
+        {ejercicio && <><span className="k-sep" aria-hidden="true">·</span><span className="k-empresa-ejercicio">Ejercicio {ejercicio.codigo}</span></>}
+        <ChevronDown size={12} aria-hidden="true" />
       </button>
       {abierto && (
         <div className="k-menu k-menu-empresa" role="group" aria-label="Empresa y ejercicio">
@@ -151,7 +155,6 @@ function Persona({ nombre, prefs, cambiar, solo, ctx, abrirBuscador }: {
     <div className="k-desplegable" ref={caja}>
       <button ref={boton} type="button" className="k-persona" aria-expanded={abierto} aria-haspopup="true"
         aria-label={`${nombre}. Ajustes, Novedades, Favoritos y tus preferencias`} onClick={alternar}>
-        <span className="k-persona-inicial" aria-hidden="true">{iniciales(nombre).slice(0, 1)}</span>
         <span className="k-persona-nombre">{nombre}</span>
       </button>
       {abierto && (
@@ -218,7 +221,7 @@ function Persona({ nombre, prefs, cambiar, solo, ctx, abrirBuscador }: {
   )
 }
 
-export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBuscador, nombre, prefs, cambiar, solo, ctx, centro }: {
+export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBuscador, nombre, prefs, cambiar, solo, ctx, centro, despacho }: {
   marca: string
   ejercicios: readonly Ejercicio[]
   ejercicio: Ejercicio | null
@@ -229,22 +232,33 @@ export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBus
   cambiar: (c: Partial<Preferencias>, dicho: string) => void
   solo: boolean
   ctx: Contexto
-  /** K13r · A 800 de alto o menos, las pestañas de lo abierto, entre la empresa y el buscador (la fila de debajo no está). */
+  /** E1 · La lista de las ventanas abiertas, entre la empresa y el buscador. */
   centro?: ReactNode
+  /** 19s · La cuenta que se está llevando (lo que decía «Estás gestionando»): «Despacho: …» si lleva clientes; si no, «Cuenta: …». */
+  despacho?: string | null
 }) {
+  const esDespacho = ctx.asesoria === true || ctx.gestoria === true
   return (
     <header className="k-arriba">
       <div className="k-arriba-izquierda">
-        {/* K10 · El logo aprobado (el SVG blanco de la marca), nunca el nombre escrito con una fuente (Julio, 21/11). */}
-        <Link to={rutaConta('inicio')} className="k-marca" aria-label={`${marca}: al inicio`} data-prueba="logo-barra"><LogoHorizontal blanco alto={24} /></Link>
+        {/* K10 · El logo aprobado (el SVG de la marca, aquí en color sobre la franja clara), nunca el nombre escrito con una fuente (Julio, 21/11). */}
+        <Link to={rutaConta('inicio')} className="k-marca" aria-label={`${marca}: al inicio`} data-prueba="logo-barra"><LogoHorizontal alto={14} /></Link>
+        <span className="k-sep" aria-hidden="true">·</span>
         <EmpresaYEjercicio ejercicios={ejercicios} ejercicio={ejercicio} elegirEjercicio={elegirEjercicio} />
+        {despacho && (
+          <>
+            <span className="k-sep" aria-hidden="true">·</span>
+            <span className="k-despacho" data-prueba="despacho" title={despacho}>{esDespacho ? 'Despacho' : 'Cuenta'}: {despacho}</span>
+          </>
+        )}
       </div>
       {centro}
-      <button type="button" className="k-buscador" onClick={abrirBuscador} aria-keyshortcuts="Control+K">
-        <Search size={15} aria-hidden="true" />
-        <span>Buscar un proveedor, un número de factura, un importe…</span>
-      </button>
-      <Persona nombre={nombre} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} abrirBuscador={abrirBuscador} />
+      <div className="k-arriba-derecha">
+        <button type="button" className="k-buscador" onClick={abrirBuscador} aria-keyshortcuts="Control+K">
+          <span>Buscar un proveedor, un número de factura, un importe…</span>
+        </button>
+        <Persona nombre={nombre} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} abrirBuscador={abrirBuscador} />
+      </div>
     </header>
   )
 }
