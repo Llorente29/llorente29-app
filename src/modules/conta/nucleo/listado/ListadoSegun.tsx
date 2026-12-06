@@ -9,17 +9,20 @@
 //     las demás acciones (balance, retenciones, acumulados…), las de hoy.
 //   · libros/diario/resumido → el diario.
 //   · plan/:codigo (lo que abre F5) → el mayor de esa cuenta.
+//   · E4 · libros/balances/balance?ver=listado y libros/balances/pyg?ver=listado → el balance y la PyG con comparativas;
+//     libros/diario/diario-detallado → el diario detallado; libros/registro/libro-iva → el libro de I.V.A.
 
 import type { ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { usePestana } from '@/modules/conta/diseno/plantillas'
 import { ListadoNucleo } from './ListadoNucleo'
-import { queDeLaAccion, type QueListado } from './rutas'
+import { queDelListado, type QueListado } from './rutas'
 
 export default function ListadoSegun({ hoy, que }: { hoy: ReactNode; que?: QueListado }) {
   const enPestana = usePestana() !== null
   const params = useParams()
-  const elQue = que ?? queDeLaAccion(params.accion)
+  const [busca] = useSearchParams()
+  const elQue = que ?? queDelListado(params.accion, busca.get('ver'))
   if (!enPestana || !elQue) return <>{hoy}</>
   return <ListadoNucleo que={elQue} cuentaDada={params.codigo ?? null} />
 }

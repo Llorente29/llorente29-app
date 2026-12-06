@@ -13,6 +13,16 @@ const DE_LA_ACCION: Record<string, QueListado> = {
   'diario-resumido': 'diario',
   expedidas: 'emitidas',
   recibidas: 'recibidas',
+  // E4 (06/12) · Diario › Detallado y Generales › I.V.A. (el libro con «Tipo de facturas»), como ERP10.
+  'diario-detallado': 'detallado',
+  'libro-iva': 'iva',
 }
+
+/**
+ * E4 (06/12) · Generales › Balance y P. y G. son los listados con comparativas: la misma dirección que el balance y la
+ * PyG oficiales (Estados contables abreviados), con «?ver=listado».
+ */
+export const queDelListado = (accion: string | undefined, ver: string | null): QueListado | null =>
+  ver === 'listado' && (accion === 'balance' || accion === 'pyg') ? accion : queDeLaAccion(accion)
 
 export const queDeLaAccion = (accion: string | undefined): QueListado | null => (accion ? DE_LA_ACCION[accion] ?? null : null)
