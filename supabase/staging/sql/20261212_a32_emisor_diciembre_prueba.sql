@@ -183,6 +183,8 @@ begin
 end $$;
 
 -- 3 · Segunda factura del mismo cliente en diciembre ------------------------------------------------------------------------
+-- En una transacción now() no avanza: el trabajo de antes, pedido «antes» (como sería de verdad), para que el último sea el nuevo.
+update public.conta_qbo_emision set pedido_en = pedido_en - interval '1 hour' where company_id = pg_temp.v('q')::uuid;
 insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, incidencia, concepto, serie, texto, base, total, estado, mandada_por)
 select pg_temp.v('q')::uuid, pg_temp.v('acc')::uuid, 'tpv:a32-2', '2026-12', 901, 9322, '0039', '1', 'Asesoria', 100, 121.00, 'mandada', 'Prueba A32';
 set local role authenticated;
@@ -252,6 +254,7 @@ end $$;
 
 -- 6 · Enero: lo de diciembre, con fecha 31/12/2026 y la numeración de 2026 -------------------------------------------------------
 select set_config('a32.hoy', '2027-01-08', true);
+update public.conta_qbo_emision set pedido_en = pedido_en - interval '1 hour' where company_id = pg_temp.v('q')::uuid;
 insert into public.conta_cegid_factura (company_id, account_id, ejercicio, serie, codigo, cliente, total, fecha_cegid, leido_at)
 select pg_temp.v('q')::uuid, pg_temp.v('acc')::uuid, 2027, '1', 1, 901, 10, 20270105, now();
 update public.conta_cegid_serie_leida set leido_at = now() where company_id = pg_temp.v('q')::uuid and ejercicio = 2026 and serie = '1';
