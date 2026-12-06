@@ -211,8 +211,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
     // Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10).
     { path: CONTA.rutas.adminUsuarios, element: enMarco(<UsuariosPage />, 'Mantenimiento de usuarios', true) },
-    // Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho.
-    { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración', true) },
+    // Usuarios y entrada (06/12) · Administración › Configuración: «Configuración de la aplicación» de ERP10 (con la dirección del despacho).
+    { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración de la aplicación', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // A01 · Administración › «Importación empresa», como en ERP10 (los .zip de su «Exportación empresa»).
     { path: CONTA.rutas.importarEmpresa, element: enMarco(<ImportacionEmpresa />, 'Importación empresa', true) },
