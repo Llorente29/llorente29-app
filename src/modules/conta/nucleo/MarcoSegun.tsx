@@ -15,13 +15,16 @@ import { Marco } from '@/modules/conta/marco/Marco'
 import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import { cualMarco, useNucleoEncendido } from './interruptor'
 import { MarcoNucleo } from './MarcoNucleo'
+import { ConPiel } from '@/modules/conta/piel/Piel'
 
 export function MarcoSegun({ children, sinPregunta = false }: { children: ReactNode; sinPregunta?: boolean }) {
   const enPestana = usePestana() !== null
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
   if (enPestana) return <>{children}</>
-  return cualMarco({ encendido, movil }) === 'nucleo'
+  const marco = cualMarco({ encendido, movil }) === 'nucleo'
     ? <MarcoNucleo sinPregunta={sinPregunta}>{children}</MarcoNucleo>
     : <Marco sinPregunta={sinPregunta}>{children}</Marco>
+  // D1 · Con el núcleo, la piel nueva si esta persona la lleva (interruptor «aspecto nuevo», por persona); si no, nada cambia.
+  return marco.type === MarcoNucleo ? <ConPiel>{marco}</ConPiel> : marco
 }
