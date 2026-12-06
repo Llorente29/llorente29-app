@@ -216,6 +216,32 @@ begin
   if public.current_user_is_admin_of(old.account_id) or public.current_user_is_admin() then return new; end if;
   raise exception 'Solo un administrador de la empresa cambia el permiso de una persona.' using errcode = '42501';
 end $$;
-drop trigger if exists acc_perfil_guardado on public.user_profiles;
-create trigger acc_perfil_guardado before update on public.user_profiles
-  for each row execute function public._acc_perfil_guardado();
+-- Ponerlo, SIN parar la API (como la vuelta atrás): «drop trigger»/«create trigger» piden un cerrojo de user_profiles,
+-- que lee cada petición; en cola detrás de una consulta larga, pararían a todos detrás de ellos. Por eso lock_timeout de
+-- 300 ms y hasta tres intentos (un segundo entre intentos, sin nada de user_profiles cogido: el intento fallido se
+-- deshace entero). Si la tabla está ocupada las tres veces, este fichero FALLA LIMPIO: la tanda va en una transacción,
+-- no queda nada a medias, y se vuelve a pasar.
+do $$
+declare
+  v_antes text := current_setting('lock_timeout');
+  v_puesto boolean := false;
+  v_intento int;
+begin
+  perform set_config('lock_timeout', '300ms', true);
+  for v_intento in 1..3 loop
+    begin
+      drop trigger if exists acc_perfil_guardado on public.user_profiles;
+      create trigger acc_perfil_guardado before update on public.user_profiles
+        for each row execute function public._acc_perfil_guardado();
+      v_puesto := true;
+    exception when lock_not_available then
+      perform pg_sleep(1);
+    end;
+    exit when v_puesto;
+  end loop;
+  perform set_config('lock_timeout', v_antes, true);
+  if not v_puesto then
+    raise exception 'user_profiles ocupada (tres intentos de 300 ms): el disparador acc_perfil_guardado no se ha puesto y no ha cambiado nada. Vuelve a pasar este fichero.'
+      using errcode = '55P03';
+  end if;
+end $$;

@@ -79,4 +79,15 @@ describe('Permisos · lo que pidió la segunda revisión, en el SQL', () => {
     // Ningún «drop trigger» suelto, fuera del bloque que lo intenta con lock_timeout.
     expect(d0210.split('\n').filter((l) => /^drop trigger/.test(l))).toEqual([])
   })
+  it('la 0210 de ida pone el disparador con lock_timeout de 300 ms, reintentos, y si no puede falla limpio', () => {
+    const bloque = a0210.slice(a0210.indexOf("perform set_config('lock_timeout', '300ms', true);"))
+    expect(bloque.length).toBeLessThan(a0210.length)
+    expect(bloque.indexOf('drop trigger if exists acc_perfil_guardado on public.user_profiles;')).toBeGreaterThan(0)
+    expect(bloque.indexOf('create trigger acc_perfil_guardado before update on public.user_profiles')).toBeGreaterThan(0)
+    expect(bloque).toMatch(/exception when lock_not_available/)
+    expect(bloque).toMatch(/for v_intento in 1\.\.3 loop/)
+    expect(bloque).toMatch(/raise exception 'user_profiles ocupada/)
+    // Ningún «drop trigger» ni «create trigger» suelto, fuera del bloque con lock_timeout.
+    expect(a0210.split('\n').filter((l) => /^(drop|create) trigger/.test(l))).toEqual([])
+  })
 })
