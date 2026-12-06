@@ -163,7 +163,7 @@ begin
        jsonb_build_object('facturas', jsonb_build_array(pg_temp.factura('tpv:a32-n1', 5000)), 'fuera', '[]'::jsonb)), 'Antes de emitir, se retira de Cegid lo mandado de 2026-11%') then
     raise exception 'PRUEBA A32 · 2: noviembre se pide sin retirar de Cegid.';
   end if;
-  if extract(day from public._conta_qbo_hoy()) <= 15 then
+  if extract(day from current_setting('a32.hoy')::date) <= 15 then
     c := public.conta_qbo_comprobar(pg_temp.v('q')::uuid, '2026-11', '1', jsonb_build_array(pg_temp.factura('tpv:a32-n1', 5000)), '[]', 'Prueba A32');
     if (c->>'ok')::boolean or coalesce(c->'fallos'->0->>'porque', '') not like 'Falta el visto bueno de QBO de la serie 1 de 2026-11%' then
       raise exception 'PRUEBA A32 · 2: comprobar noviembre no pide el visto bueno del mes (%).', c;
