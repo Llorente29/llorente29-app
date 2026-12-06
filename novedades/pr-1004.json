@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1004-1",
+  "pr": 1004,
+  "fecha": "2026-12-06T12:38:48Z",
+  "producto": "sumied",
+  "apartado": "Configuración",
+  "frase": "la ventana de Administración › Configuración es ahora igual que la de ERP10: mismo tamaño y los mismos apartados y campos en el mismo sitio.",
+  "ruta": null
+ },
+ {
+  "id": "1004-2",
+  "pr": 1004,
+  "fecha": "2026-12-06T12:38:48Z",
+  "producto": "sumied",
+  "apartado": "Configuración",
+  "frase": "la dirección del despacho va en «Datos de la instalación», y ya salen la empresa del despacho, el administrador y los datos del despacho como presentante.",
+  "ruta": null
+ },
+ {
+  "id": "1004-3",
+  "pr": 1004,
+  "fecha": "2026-12-06T12:38:48Z",
+  "producto": "sumied",
+  "apartado": "Configuración",
+  "frase": "lo que Sumied aún no hace se ve en su sitio, más claro, con el aviso «Aún no está en Sumied».",
+  "ruta": null
+ }
+]

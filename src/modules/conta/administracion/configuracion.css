@@ -1,0 +1,57 @@
+/* src/modules/conta/administracion/configuracion.css
+ * Administración › Configuración: calco de «Configuración de la aplicación» de ERP10 (06/12). Todo en su sitio de la
+ * captura de ERP10, en píxeles (posición absoluta en un lienzo de 1191 × 815). Letra de 12 px, campos de 19 px, bordes
+ * grises de 1 px a los lados y abajo de cada recuadro, y su nombre en una cabecera clara. El único cambio respecto de
+ * ERP10, el color aprobado (19s / #1001): la cabecera azul claro de Sumied y los iconos en su azul oscuro, en lugar de
+ * los verdes de ERP10. Lo que Sumied aún no tiene, al 38 % con «Aún no está en Sumied».
+ */
+.acf { --acf-banda: #dce8f4; --acf-borde: #a0a0a0; --acf-campo: #a3adb8; --acf-azul: #0b4f7c; --acf-tinta: #1f2933;
+  position: relative; height: 100%; min-height: 0; overflow: auto; background: #fff; color: var(--acf-tinta);
+  font: 11px/14px Tahoma, "Liberation Sans", Arial, sans-serif; }
+.acf * { box-sizing: border-box; }
+.acf-lienzo { position: relative; flex: none; }
+.acf-lienzo > .acf-barra, .acf-seccion, .acf-caja, .acf-rotulo, .acf-campo, .acf-combo, .acf-casilla, .acf-interruptor, .acf-radio, .acf-icono,
+.acf-regla { position: absolute; }
+
+/* La barra: el disquete y, debajo, la raya de lado a lado, como ERP10. */
+.acf-barra { display: flex; align-items: center; gap: 6px; padding-left: 4px; border-bottom: 1px solid var(--acf-borde); }
+.acf-barra .adu-icono { width: 30px; height: 30px; }
+.acf-barra .adu-aviso { margin-left: 12px; }
+
+/* Los bloques grandes y los recuadros: sin raya arriba (la cabecera clara hace de techo), bordes a los lados y abajo. */
+.acf-seccion, .acf-caja { margin: 0; border: 1px solid var(--acf-borde); border-top: 0; background: transparent; pointer-events: none; }
+.acf-cabecera { position: absolute; top: 0; left: 5px; right: 4px; height: 17px; margin: 0; padding: 0 0 0 1px; background: var(--acf-banda);
+  font: 12px/17px Tahoma, "Liberation Sans", Arial, sans-serif; font-weight: 400; color: var(--acf-tinta); white-space: nowrap; overflow: hidden; }
+.acf-cabecera-seccion { left: 5px; right: 4px; padding-left: 2px; font-size: 11.5px; }
+.acf-caja-dentro .acf-cabecera { left: 6px; }
+.acf-caja[data-apagada='si'] .acf-cabecera { color: var(--acf-tinta); }
+
+/* Rótulos, campos, desplegables, casillas e interruptores, a las medidas de ERP10. */
+.acf-rotulo { height: 14px; white-space: nowrap; font-size: 11px; line-height: 14px; }
+.acf-rotulo[data-dos='si'] { white-space: normal; height: auto; line-height: 12px; }
+.acf-rotulo[data-centro='si'] { text-align: center; white-space: normal; height: auto; line-height: 13px; }
+.acf-rotulo[data-gris='si'] { color: #8a96a3; }
+.acf-rotulo u { text-decoration: underline; }
+.acf-campo { height: 19px; margin: 0; padding: 0 3px; border: 1px solid var(--acf-campo); border-radius: 0; background: #fff; color: var(--acf-tinta);
+  font: 12px Tahoma, "Liberation Sans", Arial, sans-serif; letter-spacing: .25px; }
+.acf-campo[data-gris='si'] { color: #7d8790; }
+.acf-campo:focus { outline: 1px solid #5a8fc4; outline-offset: -1px; border-color: #5a8fc4; }
+.acf-dir:disabled { background: #fafbfc; color: var(--acf-tinta); }
+.acf-combo { display: block; border: 1px solid var(--acf-campo); background: #fff; }
+.acf-combo-flecha { position: absolute; right: 1px; top: 1px; width: 14px; height: 14px; border: 1px solid #b9c2cc; background: linear-gradient(#fdfdfd, #e7ebef);
+  color: #2b3640; display: flex; align-items: center; justify-content: center; }
+.acf-casilla { width: 12px; height: 12px; margin: 0; appearance: none; -webkit-appearance: none; border: 1px solid #333; background: #fff; }
+.acf-interruptor { width: 24px; height: 12px; border: 2px solid #1f2933; border-radius: 7px; background: #fff; }
+.acf-interruptor::before { content: ''; position: absolute; left: 1px; top: 1px; width: 6px; height: 6px; border-radius: 50%; background: #1f2933; }
+.acf-radio { width: 24px; height: 24px; border: 2px solid #1f2933; border-radius: 50%; background: #fff; }
+.acf-icono { display: inline-flex; align-items: center; justify-content: center; color: var(--acf-azul); line-height: 0; }
+.acf-regla { border: 1px solid #8fa3b6; border-radius: 2px; background: #f4f7fa; }
+.acf-marca { position: absolute; top: 7px; width: 1px; height: 3px; background: #5b6670; }
+.acf-tirador { position: absolute; left: -3px; top: -4px; width: 8px; height: 13px; border: 1px solid #5b7fa6; border-radius: 2px 2px 4px 4px; background: #e6eef7; }
+
+/* 19s · Lo que Sumied aún no tiene: en su sitio, al 38 %, con el aviso al pasar el ratón. */
+.acf [data-apagado='si'] { opacity: .38; cursor: default; }
+.acf-campo[data-apagado='si'] { background: #fff; }
+
+/* Dentro de la ventana de trabajo (E1), sin el margen de las pantallas de siempre, como «Mantenimiento de usuarios». */
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.acf) { padding: 0; overflow: hidden; }
