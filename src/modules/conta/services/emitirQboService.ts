@@ -46,6 +46,22 @@ export async function leerEmitidasQbo(companyId: string, mes: string): Promise<E
   })
 }
 
+/**
+ * A32 · De estos cobros (las líneas del mes), los que ya están en una factura emitida (conta_gc_cobro_factura). Desde diciembre de
+ * 2026, lo ya facturado no se vuelve a revisar ni a emitir: «Emitir lo nuevo» es lo demás. Por tandas de 100 (la dirección de la
+ * consulta no puede crecer sin fin); si una falla, falla entera: nunca una lista a medias.
+ */
+export async function leerCobrosFacturados(companyId: string, claves: readonly string[]): Promise<Set<string>> {
+  const hay = new Set<string>()
+  const todas = [...new Set(claves)]
+  for (let i = 0; i < todas.length; i += 100) {
+    const { data, error } = await tabla('conta_gc_cobro_factura').select('gc_id').eq('company_id', companyId).in('gc_id', todas.slice(i, i + 100))
+    if (error) throw new Error(`No se ha podido leer qué cobros ya tienen factura: ${error.message}. Sin eso no se emite.`)
+    for (const x of (data ?? []) as Fila[]) hay.add(String(x.gc_id))
+  }
+  return hay
+}
+
 export interface Emitidas { emitidas: { cliente: number; factura: string; numero: string; fecha: string; total_cent: number }[]; frase: string }
 /**
  * Emite un lote. `cuentas521`: la 521 elegida en pantalla para los suplidos de cada cliente (sin elegir, la decide la base:

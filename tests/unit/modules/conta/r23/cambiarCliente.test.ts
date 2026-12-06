@@ -25,6 +25,7 @@ function base(tablas: Record<string, Fila[]>, rpcs: Record<string, (a: Fila) => 
       select: () => q,
       eq: (k: string, v: unknown) => { filtros.push((f) => f[k] === v); return q },
       in: (k: string, vs: unknown[]) => { filtros.push((f) => vs.includes(f[k])); return q },
+      limit: () => q,
       update: (c: Fila) => { cambio = c; return q },
       maybeSingle: () => Promise.resolve({ data: (tablas[t] ?? []).filter((f) => filtros.every((p) => p(f)))[0] ?? null, error: null }),
       then: (ok: (r: unknown) => unknown) => {

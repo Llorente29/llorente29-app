@@ -1,0 +1,5 @@
+# A32 · la vuelta atrás: primero las funciones (0110) y después la clave (0100). La de la clave para si algún cliente tiene ya dos
+# facturas del mismo mes y serie (las facturas emitidas no se borran).
+cuenta: scripts/conta/produccion/cuentas/a32-emisor-diciembre.sql
+supabase/vuelta-atras/20261212T0110_a32_emisor_diciembre.down.sql
+supabase/vuelta-atras/20261212T0100_a32_varias_facturas_del_mes.down.sql

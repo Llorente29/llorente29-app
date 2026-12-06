@@ -10,6 +10,9 @@
 // R23u (01/12): no se emite con alguna factura del mes sin revisar (de cualquier serie: la 1, Contasimple y las simplificadas).
 // R23g (Julio, 30/11): no hay «Emitir solo esta para probar»: el mes se emite de una vez, nunca una factura suelta.
 // A20a (03/12): las facturas llevan la fecha del último día del mes (la pone la base); aquí se dice, y en la confirmación.
+// A32 (Julio, 06/12): desde diciembre de 2026, el botón es «Emitir lo nuevo: N facturas, X €» y se puede pulsar tantas veces como
+// haga falta en el mes (lo cobrado o resuelto después): sin retirar de Cegid, sin visto bueno del mes entero y sin volver a
+// revisar lo ya emitido. Lo de diciembre se emite también en enero (hasta el 15), con fecha 31/12 y la numeración de 2026.
 // Respuesta 6 · Antes de retirar de Cegid, el lote ENTERO se comprueba en seco
 // en la base: si algo falla, no se retira nada y se dice qué falla y de qué clientes.
 // R23g · Emitir el mes de una vez, con las series de Cegid y en segundo plano (Julio, 30/11):
@@ -29,7 +32,7 @@ import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { cuentaDeSuplido, loteAEmitir, type CuentaDeSuplido } from './emitir'
 import { puedeEmitir, type NumeracionSumied } from './numeracion'
-import { datosDeEmitida, fechaDeEmision, fechaEnPalabras, fraseConfirmar, fueraParaPedir, lineaDeAvance, nombreSerie, paraPedir, porcentaje, tramo, type AvanceEmision } from './lote'
+import { anioDeNumeracion, datosDeEmitida, fechaDeEmision, fechaEnPalabras, fraseConfirmar, fueraParaPedir, lineaDeAvance, mesSinCegid, nombreSerie, paraPedir, porcentaje, textoEmitirLoNuevo, tramo, type AvanceEmision } from './lote'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
 import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
@@ -64,6 +67,11 @@ export interface PropsEmitirQbo {
 }
 
 export function EmitirQbo(p: PropsEmitirQbo) {
+  // A32 (Julio, 06/12) · Desde diciembre de 2026, «Emitir lo nuevo»: sin retirar de Cegid ni visto bueno del mes entero, tantas
+  // veces como haga falta (la revisión ya llega sin lo facturado), y lo de diciembre también en enero, con la numeración de 2026.
+  const sinCegid = mesSinCegid(p.mes)
+  const anioNum = anioDeNumeracion(p.mes, hoyEnMadrid())
+  const nadaHecho = sinCegid ? 'No se ha emitido nada' : 'No se ha retirado nada de Cegid ni se ha emitido nada'
   const [n, setN] = useState<NumeracionSumied | null>(null)
   const [m, setM] = useState<MesQbo | null>(null)
   const [emitidas, setEmitidas] = useState<EmitidaQbo[] | null>(null)
@@ -93,11 +101,11 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   useEffect(() => {
     let sigue = true
     // El visto bueno se lee aquí, cada vez que se abre: el que leyó «Facturar el mes» al entrar puede ser de antes de darlo.
-    Promise.all([leerNumeracionSumied(p.empresa.id), leerMesQbo(p.empresa.id, p.mes), leerEmitidasQbo(p.empresa.id, p.mes), leerVistoBueno(p.empresa.id, p.mes, p.serie),
+    Promise.all([leerNumeracionSumied(p.empresa.id, anioNum), leerMesQbo(p.empresa.id, p.mes), leerEmitidasQbo(p.empresa.id, p.mes), leerVistoBueno(p.empresa.id, p.mes, p.serie),
       leerCuentasSuplido(p.empresa.id, conSuplidos), leerContasimple(p.empresa.id, p.mes), leerAvanceEmision(p.empresa.id, p.mes), leerRelacion(p.empresa.id, p.mes)])
       .then(([a, b, c, d, e, f, g, h]) => { if (sigue) { setN(a); setM(b); setEmitidas(c); setVb(d); setCs(e); setCsMes(f); setTrabajo(g); setRel(h); setError(null) } }, (e: unknown) => { if (sigue) setError(msg(e)) })
     return () => { sigue = false }
-  }, [p.empresa.id, p.mes, p.serie, vuelta, conSuplidos])
+  }, [p.empresa.id, p.mes, p.serie, vuelta, conSuplidos, anioNum])
 
   /** Los PDF de las emitidas que aún no lo tienen, con lo guardado en cada una (nunca con la revisión del navegador). */
   const hacerPdfs = useCallback(async (): Promise<{ hechos: number; de: number }> => {
@@ -136,8 +144,10 @@ export function EmitirQbo(p: PropsEmitirQbo) {
     return () => clearInterval(t)
   }, [enMarcha, p.empresa.id, p.mes, alAcabar])
 
-  const ya = useMemo(() => new Set((emitidas ?? []).filter((e) => e.serie === p.serie).map((e) => e.cliente)), [emitidas, p.serie])
-  const ya3 = useMemo(() => new Set((emitidas ?? []).filter((e) => e.serie === '3').map((e) => e.cliente)), [emitidas])
+  // Hasta noviembre, una factura por cliente: el que ya la tiene no sale. A32 · Desde diciembre, la revisión y Contasimple ya
+  // llegan sin lo facturado, y un cliente ya facturado que paga algo más lleva otra factura.
+  const ya = useMemo(() => new Set(sinCegid ? [] : (emitidas ?? []).filter((e) => e.serie === p.serie).map((e) => e.cliente)), [emitidas, p.serie, sinCegid])
+  const ya3 = useMemo(() => new Set(sinCegid ? [] : (emitidas ?? []).filter((e) => e.serie === '3').map((e) => e.cliente)), [emitidas, sinCegid])
   const lote = useMemo(() => {
     const l = loteAEmitir(p.revision.facturas)
     const facturas = l.facturas.filter((f) => !ya.has(f.cliente))
@@ -148,7 +158,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   // R23g · La comprobación en seco del lote, al abrir (y cada vez que cambia algo): lo que falla sale en una lista, cada factura
   // con qué le pasa en palabras y un enlace a donde se arregla. Mientras haya algo, «Emitir» no se puede pulsar (Julio, 30/11).
   // La facturación del mes sale de una vez: no hay «emitir solo las que están bien» (Julio, 27/11).
-  const listo = !!n && !!m && !!vb && !!cs && lote.facturas.length > 0 && trabajo?.estado !== 'comprobando' && trabajo?.estado !== 'emitiendo'
+  const listo = !!n && !!m && (sinCegid || !!vb) && !!cs && lote.facturas.length > 0 && trabajo?.estado !== 'comprobando' && trabajo?.estado !== 'emitiendo'
   useEffect(() => {
     if (!listo) return
     let sigue = true
@@ -191,7 +201,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const bloqueo = faltanRevisar > 0 ? `${faltanRevisar === 1 ? 'Falta 1 factura' : `Faltan ${faltanRevisar} facturas`} por revisar de las ${p.sinRevisar!.de}: revísalas en «Revisar las facturas» («Sin revisar»). Hasta que estén todas, no se emite.`
     : !numeracion.puede ? numeracion.porque : !numeracion3.puede ? numeracion3.porque
     : !rel.cuadra ? `Los cobros y las facturas del mes no cuadran (${lineaCuadre(rel)}): míralo en «Cobros y facturas del mes». Hasta que la diferencia sea 0,00 €, no se emite.`
-    : lote.facturas.length > 0 && !vb ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).'
+    : !sinCegid && lote.facturas.length > 0 && !vb ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).'
     : sinElegir ? `${sinElegir.nombre} tiene más de una cuenta de suplidos (521) y ninguna cuadra con su saldo: elige a cuál va su suplido, abajo en «Lo que se emite».`
     : lote.facturas.length > 0 && incidencias === null ? 'Comprobando las facturas antes de emitir…'
     : incidencias && incidencias.length > 0 ? `${incidencias.length === 1 ? 'Hay 1 factura' : `Hay ${incidencias.length} facturas`} con algo que arreglar (arriba, cada una con dónde se arregla). La facturación del mes sale de una vez: hasta que no quede ninguna, no se emite.` : null
@@ -201,7 +211,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const conPdf = () => paraPedir(lote.facturas, p.revision.facturas, elegidas).map((x, i) => ({ ...lote.facturas[i], pdf: x.pdf }))
 
   async function retirarSiFalta(): Promise<string | null> {
-    if (m!.retiradaAt && m!.quedanEnCegid === 0) return null
+    if (sinCegid || (m!.retiradaAt && m!.quedanEnCegid === 0)) return null
     setAvance(`Retirando de Cegid lo mandado de ${nombreMes(p.mes)} y comprobando que no queda nada…`)
     return await retirarDeCegid(p.empresa.id, p.mes)
   }
@@ -217,16 +227,16 @@ export function EmitirQbo(p: PropsEmitirQbo) {
     setOcupado(true); setHecho(null); setFallo(null); setConfirmar(null)
     try {
       setAvance('Leyendo de Cegid la última factura de cada serie…')
-      await leerUltimasCegid(p.empresa.id, series.filter((s) => s.facturas > 0).map((s) => s.serie))
-      const n2 = await leerNumeracionSumied(p.empresa.id)
+      await leerUltimasCegid(p.empresa.id, series.filter((s) => s.facturas > 0).map((s) => s.serie), anioNum)
+      const n2 = await leerNumeracionSumied(p.empresa.id, anioNum)
       setN(n2)
       for (const s of series.filter((x) => x.facturas > 0)) {
         const k = puedeEmitir(n2, s.serie)
-        if (!k.puede) { setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${k.porque}`); return }
+        if (!k.puede) { setFallo(`${nadaHecho}: ${k.porque}`); return }
       }
-      setAvance('Comprobando todas las facturas antes de tocar Cegid…')
+      setAvance(sinCegid ? 'Comprobando todas las facturas antes de emitir…' : 'Comprobando todas las facturas antes de tocar Cegid…')
       const mal = await comprobarTodo()
-      if (mal) { setFallo(`No se ha retirado nada de Cegid ni se ha emitido nada: ${mal}`); return }
+      if (mal) { setFallo(`${nadaHecho}: ${mal}`); return }
       setConfirmar({ frase: fraseConfirmar(n2, series, fecha) })
     } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null) }
   }
@@ -246,7 +256,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
     setOcupado(true); setHecho(null); setFallo(null)
     try {
       setAvance('Leyendo de Cegid la última factura de cada serie…')
-      await leerUltimasCegid(p.empresa.id, trabajo!.series.filter((s) => s.hechas < s.n).map((s) => s.serie))
+      await leerUltimasCegid(p.empresa.id, trabajo!.series.filter((s) => s.hechas < s.n).map((s) => s.serie), anioNum)
       acabando.current = false
       setTrabajo(await seguirEmision(p.empresa.id, p.mes))
     } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null) }
@@ -276,7 +286,9 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       {(total > 0 || seVe) && (
         <div className="cx-tarjeta" style={{ marginTop: 16, padding: 18 }}>
           <p className="cxt-ambar" style={{ margin: '0 0 10px', fontWeight: 600 }} data-prueba="aviso-sin-vuelta">
-            Al emitir, las facturas de {nombreMes(p.mes)} las hace Sumied y ya no se pueden volver a mandar a Cegid.
+            {sinCegid
+              ? `Aquí sale solo lo nuevo de ${nombreMes(p.mes)}: lo ya emitido no se vuelve a revisar ni a emitir. Lo que se cobre o se resuelva después, se emite otra vez desde aquí.`
+              : `Al emitir, las facturas de ${nombreMes(p.mes)} las hace Sumied y ya no se pueden volver a mandar a Cegid.`}
           </p>
           {lote.facturas.length > 0 && (
             <p style={{ margin: '0 0 4px', fontSize: 17 }} data-prueba="resumen-emitir">
@@ -310,7 +322,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
           {total > 0 && !seVe && !confirmar && (
             <button type="button" className="cx-boton cx-boton-grande" style={{ fontSize: 18, padding: '12px 22px', marginTop: 10 }} disabled={ocupado || !!bloqueo}
               onClick={() => { void preparar() }} data-prueba="emitir-todo">
-              Emitir {total} {total === 1 ? 'factura' : 'facturas'}
+              {textoEmitirLoNuevo(total, lote.totalCent + cent3)}
             </button>
           )}
           {confirmar && (
@@ -318,7 +330,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
               style={{ marginTop: 12, padding: 16, borderRadius: 10, background: '#f2f7f6', border: '1px solid #dce6e5' }}>
               <p style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 600 }} data-prueba="frase-confirmar">{confirmar.frase}</p>
               <p style={{ margin: '0 0 12px', color: '#475569', fontSize: 14 }}>
-                {m.retiradaAt && m.quedanEnCegid === 0 ? '' : `Primero se retira de Cegid lo mandado de ${nombreMes(p.mes)}. `}
+                {sinCegid || (m.retiradaAt && m.quedanEnCegid === 0) ? '' : `Primero se retira de Cegid lo mandado de ${nombreMes(p.mes)}. `}
                 Se emiten en segundo plano: puedes cerrar esta pantalla y, al volver, verás por dónde van.
                 Emitir no manda nada al cliente: el correo con el PDF es otro paso.
               </p>
@@ -380,7 +392,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
         <div style={{ marginTop: 20 }} data-prueba="tabla-contasimple">
           <h2 style={{ fontSize: 18 }}>Contasimple · serie 3 · {contasimple.length}</h2>
           <p style={{ margin: '0 0 8px', color: '#64748b', fontSize: 13 }}>
-            Los cobros de Contasimple de GoCardless de {nombreMes(p.mes)}, en la serie 3, como los facturaba Cegid. Míralos antes de emitir: al pulsar «Sí, emitir», QBO les da su visto bueno.
+            Los cobros de Contasimple de GoCardless de {nombreMes(p.mes)}, en la serie 3, como los facturaba Cegid. Míralos antes de emitir{sinCegid ? '.' : ': al pulsar «Sí, emitir», QBO les da su visto bueno.'}
           </p>
           <table className="cxl-tabla" aria-label="Contasimple que se emite">
             <thead><tr><th>Cliente</th><th>Línea</th><th className="cxl-der">Base</th><th className="cxl-der">IVA</th></tr></thead>

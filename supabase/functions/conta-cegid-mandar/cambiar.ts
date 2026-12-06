@@ -63,8 +63,10 @@ async function comprobar(c: ContextoCambio, serie: string, clientes: number[], a
   if (e0) return `no se ha podido leer el mes: ${e0.message}`;
   if (m?.emitida_at) return `Sumied ya ha emitido facturas de ${c.mes}: ya no se cambia nada de este mes.`;
   for (const k of clientes) {
-    const { data: em } = await c.srv.from("conta_factura_sumied_emitida").select("cliente").eq("company_id", c.companyId).eq("mes", c.mes).eq("serie", serie).eq("cliente", k).maybeSingle();
-    if (em) return `El cliente ${k} ya tiene su factura emitida de ${c.mes}: no se cambia.`;
+    // A32 · Desde diciembre de 2026 un cliente puede tener varias facturas del mes: se mira si tiene alguna (no «una sola»).
+    const { data: em, error: e1 } = await c.srv.from("conta_factura_sumied_emitida").select("cliente").eq("company_id", c.companyId).eq("mes", c.mes).eq("serie", serie).eq("cliente", k).limit(1);
+    if (e1) return `no se ha podido leer si el cliente ${k} ya tiene factura: ${e1.message}`;
+    if ((em ?? []).length) return `El cliente ${k} ya tiene factura emitida de ${c.mes}: no se cambia.`;
   }
   const { data: cc } = await c.srv.from("conta_cobro_cliente").select("party_id").eq("company_id", c.companyId).eq("codigo_cliente", a).maybeSingle();
   if (!cc) return `El cliente ${a} no tiene ficha en Sumied con ese código: ponle el código en su ficha («Atar al ${a}») y vuelve a probar.`;

@@ -12,6 +12,9 @@
 //     cifras y lo guardado al emitir), nunca de la revisión del navegador. Con el periodo del servicio. A14 (02/12): la
 //     retención con su porcentaje de verdad (el de la factura o el de sus líneas, de conta_qbo_pdf_de_emitidas); antes iba
 //     un 0 escrito a mano y el PDF decía «Retención IRPF 0 %». Sin porcentaje, o con dos distintos, no hay PDF.
+//   · A32 (Julio, 06/12) · mesSinCegid, anioDeNumeracion, soloLoNuevo y textoEmitirLoNuevo: desde diciembre de 2026, «Emitir lo
+//     nuevo» del mes tantas veces como haga falta, sin retirar de Cegid ni visto bueno del mes entero; lo de diciembre, también
+//     en enero (con la numeración de 2026).
 // Lo prueba tests/unit/modules/conta/r23/lote.test.ts.
 
 import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
@@ -67,6 +70,23 @@ export function fechaDeEmision(mes: string, hoy: string): string {
   const fin = `${mes}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`
   return hoy < fin ? hoy : fin
 }
+/**
+ * A32 (Julio, 06/12) · Desde diciembre de 2026 «Facturar el mes» emite sin el plan Cegid (la base: _conta_qbo_sin_cegid): sin
+ * retirar de Cegid, sin visto bueno del mes entero y «Emitir lo nuevo» tantas veces como haga falta, con varias facturas de un
+ * cliente en el mes. Hasta noviembre, como era.
+ */
+export const DESDE_SIN_CEGID = '2026-12'
+export const mesSinCegid = (mes: string) => mes >= DESDE_SIN_CEGID
+/**
+ * A32 · El ejercicio de la numeración con que se emite el mes `mes` (AAAA-MM) emitido `hoy` (AAAA-MM-DD): desde diciembre de 2026,
+ * el del mes (lo de diciembre emitido en enero va con la numeración de 2026 y fecha 31/12); hasta noviembre, el de hoy.
+ */
+export const anioDeNumeracion = (mes: string, hoy: string) => Number((mesSinCegid(mes) ? mes : hoy).slice(0, 4))
+/** A32 · Lo nuevo del mes: las líneas cuyo cobro aún no está en ninguna factura (lo ya emitido no se vuelve a revisar ni a emitir). */
+export const soloLoNuevo = <T extends { gcCobroId: string }>(lineas: readonly T[], facturados: ReadonlySet<string>): T[] => lineas.filter((l) => !facturados.has(l.gcCobroId))
+/** A32 · El botón: «Emitir lo nuevo: 3 facturas, 1.234,50 €» (cuántas y por cuánto, antes de confirmar). */
+export const textoEmitirLoNuevo = (n: number, cent: number) => `Emitir lo nuevo: ${n} ${n === 1 ? 'factura' : 'facturas'}, ${euros(cent)}`
+
 /** «30/11/2026». */
 export const fechaEnPalabras = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 

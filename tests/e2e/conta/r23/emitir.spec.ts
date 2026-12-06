@@ -9,7 +9,7 @@
 //   3. «Volver a mandar a Cegid» (discreto) sale mientras no se haya emitido nada, y lo pide;
 //   4. R23g (Julio, 30/11): ya no hay «Emitir solo esta para probar»: el mes se emite de una vez. (Antes: emitía UNA y su PDF; después
 //      ya no sale «Volver a mandar a Cegid» y la emitida está en la lista con su número y su PDF;
-//   5. R23g · «Emitir 4 facturas»: vuelve a leer Cegid, comprueba en seco y pregunta («Vas a emitir 4 facturas, de la
+//   5. R23g · «Emitir lo nuevo: 5 facturas, 665,50 €» (A32): vuelve a leer Cegid, comprueba en seco y pregunta («Vas a emitir 4 facturas, de la
 //      2026/1/2751 a la 2026/1/2753 y la 2026/3/135, por 544,50 €. ¿Emitir?»); con el sí, retira y lo pide a la base, que emite
 //      en segundo plano: la barra dice por dónde va y, al acabar, se hacen los PDF con lo guardado. Con Contasimple (serie 3).
 // R23o · Con «Facturar con Sumied» encendido desde noviembre, los pasos 3 a 5 son «Revisar las facturas», «Emitir las facturas»
@@ -342,7 +342,7 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     // R23g · Contasimple, en la serie 3, con su numeración.
     await expect(page.locator('[data-prueba="resumen-contasimple"]')).toHaveText('Contasimple: 1 factura · 36,30 € · La 2026/3/135')
     await expect(page.getByRole('table', { name: 'Contasimple que se emite' })).toContainText('Contasimple · octubre 2026')
-    await expect(page.locator('[data-prueba="emitir-todo"]')).toHaveText('Emitir 5 facturas')
+    await expect(page.locator('[data-prueba="emitir-todo"]')).toHaveText('Emitir lo nuevo: 5 facturas, 665,50 €')
     await expect(page.locator('[data-prueba="emitir-todo"]')).toBeEnabled()
     // QBO cobra a mes vencido: las facturas de noviembre son del servicio de octubre, igual que en la revisión.
     const seEmite = page.getByRole('table', { name: 'Lo que se emite' })

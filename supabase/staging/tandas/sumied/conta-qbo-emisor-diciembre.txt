@@ -1,0 +1,5 @@
+# A32 · El emisor de diciembre (06/12). La 0100 cambia la clave de las facturas emitidas de «Facturar el mes»; la 0110, el emisor
+# (diez funciones, con respaldo, y dos nuevas). Su prueba (ROLLBACK), con las dos vueltas atrás.
+supabase/migrations/20261212T0100_a32_varias_facturas_del_mes.sql
+supabase/migrations/20261212T0110_a32_emisor_diciembre.sql
+supabase/staging/sql/20261212_a32_emisor_diciembre_prueba.sql
