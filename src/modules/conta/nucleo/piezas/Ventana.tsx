@@ -10,8 +10,10 @@ import { useVentanaDeTrabajo } from '../ventanas/contexto'
 import './piezas.css'
 
 /** 1 · La ventana: el título de ERP10 («Asiento general»…), su aspa, el cuerpo y la pestaña de abajo. */
-export function Ventana({ id, titulo, pestanas, activa, alPestana, alCerrar, children }: {
+export function Ventana({ id, titulo, pestanas, activa, alPestana, alCerrar, children, etiqueta }: {
   id: string; titulo: string; pestanas: readonly string[]; activa?: string; alPestana?: (p: string) => void; alCerrar?: () => void; children: ReactNode
+  /** D2c · La etiqueta junto al título (la piel nueva: «Asiento manual»). Sin ella, la barra de siempre. */
+  etiqueta?: ReactNode
 }) {
   // E1 · Dentro de una ventana de trabajo, esta barra es la de la ventana: se arrastra por ella y lleva minimizar,
   // maximizar y cerrar (como ERP10); la ventana no pinta otra.
@@ -22,6 +24,7 @@ export function Ventana({ id, titulo, pestanas, activa, alPestana, alCerrar, chi
     <section className="kp-ventana" aria-labelledby={`${id}-titulo`} data-pieza="ventana">
       <header className="kp-ventana-titulo" onPointerDown={ventana?.arrastrar}>
         <h1 id={`${id}-titulo`}>{titulo}</h1>
+        {etiqueta && <span className="kp-ventana-etiqueta">{etiqueta}</span>}
         {ventana
           ? ventana.botones
           : alCerrar && <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" title="Cerrar (Esc)" onClick={alCerrar}>✕</button>}

@@ -54,6 +54,10 @@ import {
   type Filtros, type Linea, type Tri,
 } from './conciliar'
 import './conciliar.css'
+import { Ban, Check, FileUp, RotateCcw, Settings2, SquareCheck, Square, Trash2 } from 'lucide-react'
+import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
+import { BarraTeclas } from '@/modules/conta/piel/piezas'
+import './conciliarPiel.css'
 
 /** Por debajo de este ancho de la lista (a 1366, unos 790 px), las columnas estrechas: los conceptos, al menos 150 px. */
 const ANCHO_ESTRECHA = 1100
@@ -105,6 +109,10 @@ export default function PantallaConciliar() {
   const companyId = activa?.id ?? ''
   const pestana = usePestana()
   const seVe = useSeVe()
+  // D2c · La piel nueva (el interruptor de cada persona): los iconos de la barra y las teclas abajo; el resto, su CSS
+  // (conciliarPiel.css). Sin él, lo de hoy tal cual (el mismo texto: el signo de siempre delante de cada botón).
+  const pielNueva = useAspectoNuevo()
+  const ico = (hoy: string, icono: ReactNode): ReactNode => (pielNueva ? icono : hoy)
   const [query, setQuery] = useSearchParams()
   const hoy = hoyEnMadrid()
   const [vuelta, setVuelta] = useState(0)
@@ -375,18 +383,18 @@ export default function PantallaConciliar() {
   const barra = (
     <div className="kp-barra cn-barra" role="toolbar" aria-label="La barra" data-pieza="barra">
       <button type="button" className="cn-principal" data-boton="contabilizar" disabled={ocupado} onClick={() => contabilizarMarcados()} title="Contabiliza los marcados (o el elegido) en el diario, serie 3">
-        ✔ Contabilizar {marcadas.length ? 'los marcados' : 'el elegido'} <kbd>Intro</kbd>
+        {ico('✔ ', <Check aria-hidden="true" />)}Contabilizar {marcadas.length ? 'los marcados' : 'el elegido'} <kbd>Intro</kbd>
       </button>
-      <button type="button" data-boton="validar" disabled={ocupado} onClick={validarMarcados}>☑ Validar <kbd>F5</kbd></button>
-      <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}>☐ Quitar validación</button>
+      <button type="button" data-boton="validar" disabled={ocupado} onClick={validarMarcados}>{ico('☑ ', <SquareCheck aria-hidden="true" />)}Validar <kbd>F5</kbd></button>
+      <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}>{ico('☐ ', <Square aria-hidden="true" />)}Quitar validación</button>
       <span className="cn-sep" aria-hidden="true" />
-      <button type="button" data-boton="no-contabilizar" disabled={ocupado} onClick={noContabilizar}>⊘ No contabilizar</button>
-      <button type="button" data-boton="permitir" disabled={ocupado || !objetivo().some((x) => x.m.estado === 'ignorado')} onClick={permitir}>↺ Permitir contabilizar</button>
+      <button type="button" data-boton="no-contabilizar" disabled={ocupado} onClick={noContabilizar}>{ico('⊘ ', <Ban aria-hidden="true" />)}No contabilizar</button>
+      <button type="button" data-boton="permitir" disabled={ocupado || !objetivo().some((x) => x.m.estado === 'ignorado')} onClick={permitir}>{ico('↺ ', <RotateCcw aria-hidden="true" />)}Permitir contabilizar</button>
       <button type="button" data-boton="borrar" disabled={ocupado} onClick={borrar} data-confirma={confirmaBorrar ? 'si' : undefined}>
-        {confirmaBorrar ? `¿Borrar ${objetivo().length === 1 ? 'la línea' : `las ${objetivo().length}`}? Sí, borrar` : '🗑 Borrar líneas'}
+        {confirmaBorrar ? `¿Borrar ${objetivo().length === 1 ? 'la línea' : `las ${objetivo().length}`}? Sí, borrar` : <>{ico('🗑 ', <Trash2 aria-hidden="true" />)}Borrar líneas</>}
       </button>
       <span className="cn-sep" aria-hidden="true" />
-      <button type="button" data-boton="traer" disabled={ocupado} onClick={() => fichero.current?.click()} title="Norma 43 o Excel">⇪ Traer el extracto</button>
+      <button type="button" data-boton="traer" disabled={ocupado} onClick={() => fichero.current?.click()} title="Norma 43 o Excel">{ico('⇪ ', <FileUp aria-hidden="true" />)}Traer el extracto</button>
       <input ref={fichero} type="file" hidden accept=".n43,.q43,.aeb,.txt,.csv,.xls,.xlsx,text/plain,text/csv" aria-label="Fichero del extracto" data-prueba="fichero-extracto"
         onChange={(e) => { const x = e.target.files?.[0]; if (x) leerFichero(x); e.target.value = '' }} />
       <span className="cn-sep" aria-hidden="true" />
@@ -402,7 +410,7 @@ export default function PantallaConciliar() {
           {[3, 5, 7, 10, 15, 20, 30].map((v) => <option key={v} value={v}>{v} días</option>)}
         </select>
       </label>
-      <button type="button" data-boton="reglas" disabled={ocupado} onClick={() => setVentana({ que: 'lista' })} title="Las reglas del banco: cuántas veces ha saltado cada una, corregirlas, apagarlas o borrarlas">⚙ Reglas ({activas})</button>
+      <button type="button" data-boton="reglas" disabled={ocupado} onClick={() => setVentana({ que: 'lista' })} title="Las reglas del banco: cuántas veces ha saltado cada una, corregirlas, apagarlas o borrarlas">{ico('⚙ ', <Settings2 aria-hidden="true" />)}Reglas ({activas})</button>
       {m?.casado && <button type="button" data-boton="deshacer" disabled={ocupado} onClick={deshacer} title="Lo quita del diario y vuelve a estar sin contabilizar">Deshacer</button>}
       {aviso && <div className="kp-barra-aviso"><span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-conciliar">{aviso.texto}</span></div>}
     </div>
@@ -523,6 +531,8 @@ export default function PantallaConciliar() {
               plegar={() => plegar(true)} hacer={(q) => hacer(q, () => bajar(sel))} />
           )}
         </div>
+        {pielNueva && <BarraTeclas teclas={[['↑ ↓', 'moverse'], ['Espacio', 'marca'], ['Intro', 'contabiliza'], ['F5', 'valida'], ['F4', 'lupa'], ['Esc', 'cerrar']]}
+          derecha={banco ? `${nombreCorto(banco)} · ${banco.cuenta} · Serie ${serie} Tesorería` : undefined} />}
       </Ventana>
       {ventana?.que === 'regla' && (
         <VentanaRegla key={ventana.regla.id ?? `${m?.id}`} inicial={ventana.regla} pendientes={pendientesTodos ?? null} bancos={bancos} cuentas={registrosCuenta} nombreDe={nombreDe}
