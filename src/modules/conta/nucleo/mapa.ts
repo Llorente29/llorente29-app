@@ -62,6 +62,10 @@ export interface Boton {
   apagado?: boolean
   /** 19s · Su icono macizo (iconosMacizos.tsx), en las pestañas que ya lo tienen (Asientos y Definiciones); si no, el de línea. */
   macizo?: IconoMacizo
+  /** E4 · El nombre en dos líneas debajo del icono, como ERP10 («Balance / oficial», «E-Facturas / expedidas»). */
+  dosLineas?: boolean
+  /** E4 · Solo es suyo su prefijo tal cual (la lista), no lo que cuelga de él (las fichas, de otro botón). */
+  exacto?: boolean
 }
 
 export interface Grupo { titulo: string; botones: Boton[] }
@@ -132,7 +136,9 @@ const SOCIOS = b('socios', 'Socios de marca', 'clientes', `${R.terceros}?ver=soc
 const DOCUMENTOS = b('documentos', 'Documentos', 'documentos', R.puerta, [R.puerta], { pestana: 'Documentos' })
 // E1 · La lista de las recibidas leídas por revisar sale de C › Asientos (allí, «Recibidas» abre la ficha nueva, como ERP10):
 // queda en Importaciones, con lo que llega (regla 7: toda pantalla tiene su sitio). Por decidir con la K13r-b.
-const POR_REVISAR = b('porRevisar', 'Leídas por revisar', 'recibidas', R.documentos, [R.documentos], { pestana: 'Facturas leídas por revisar' })
+// E4 · Es la lista «Facturas recibidas» (DocumentosPage), con su «por revisar»: pasa a Listados › Generales, junto a la de
+// emitidas (el listado de Facturación de ERP10). Mismo id: las ventanas guardadas siguen siendo la suya.
+const POR_REVISAR = b('porRevisar', 'Facturas recibidas', 'recibidas', R.documentos, [R.documentos], { pestana: 'Facturas recibidas' })
 const ESPERAS = b('esperas', 'Qué esperas cada mes', 'esperas', R.queEsperas, [R.queEsperas], { pestana: 'Qué esperas cada mes' })
 const EXTRACTO = b('extracto', 'Traer el extracto', 'extracto', `${R.bancos}/subir`, [`${R.bancos}/subir`], { pestana: 'Traer el extracto' })
 // N09a · ERP10, como su «Importación desde fichero»: traer de ERP10 (N07) y la salida a ERP10 (X04). Las
@@ -146,20 +152,44 @@ const lib = (area: string, accion: string) => `${R.libros}/${area}/${accion}`
 // Q06 · Los nombres de la cinta de Listados, los de la maqueta nucleo_7 y ERP10: Diario, Mayor, Sumas y saldos,
 // Libro de emitidas, Libro de recibidas, Retenciones, Balance y Pérdidas y ganancias. El diario, en su pestaña de
 // trabajo, sigue llamándose «Diario resumido» (Julio, 20/11: el botón dice «Diario» y la pestaña lo que es).
-const RESUMIDO = b('resumido', 'Diario', 'diario', R.diarioResumido, [R.diarioResumido, lib('diario', 'diario-resumido')], { pestana: 'Diario resumido' })
+// E4 · Con el «Detallado» de ERP10 al lado (apagado), el botón se llama como en ERP10: «Resumido», en el grupo Diario.
+const RESUMIDO = b('resumido', 'Resumido', 'diario', R.diarioResumido, [R.diarioResumido, lib('diario', 'diario-resumido')], { pestana: 'Diario resumido' })
+// E4 (06/12) · El «Detallado» de ERP10: el diario asiento por asiento, con todos sus apuntes (listado del núcleo).
+const DETALLADO = b('detallado', 'Detallado', 'diario', lib('diario', 'diario-detallado'), undefined, { pestana: 'Diario detallado' })
 // El índice de Libros (libros a secas) y la cuenta del plan (plan/:codigo) son del Mayor.
 const MAYOR = b('mayor', 'Mayor', 'mayor', lib('mayor', 'libro-mayor'), [R.libros, `${R.libros}/mayor`, lib('mayor', 'libro-mayor'), 'plan'], { pestana: 'Mayor' })
 const SUMAS = b('sumas', 'Sumas y saldos', 'sumas', lib('mayor', 'sumas-saldos'), undefined, { pestana: 'Sumas y saldos' })
 const ACUMULADOS = b('acumulados', 'Acumulados', 'acumulados', lib('mayor', 'acumulados'), undefined, { pestana: 'Acumulados' })
-const BALANCE = b('balance', 'Balance', 'estados', lib('balances', 'balance'), [`${R.libros}/balances`, lib('balances', 'balance')], { pestana: 'Balance de situación' })
-const PYG = b('pyg', 'Pérdidas y ganancias', 'estados', lib('balances', 'pyg'), undefined, { pestana: 'Pérdidas y ganancias' })
-const ECPN = b('ecpn', 'Patrimonio neto', 'estados', lib('balances', 'ecpn'), undefined, { pestana: 'Cambios en el patrimonio neto' })
+// E4 (06/12) · Estados contables abreviados, como ERP10: el balance y la PyG del modelo oficial, cada uno en su vista
+// (Oficial o Detallado: ?ver=detallado) y el ECPN (el estado de cambios en el patrimonio neto). Mismos ids que antes
+// para el balance y la PyG oficiales: las ventanas guardadas siguen siendo las suyas.
+const BALANCE_OFICIAL = b('balance', 'Balance oficial', 'estados', lib('balances', 'balance'), [`${R.libros}/balances`, lib('balances', 'balance')], { pestana: 'Balance oficial' })
+const BALANCE_DETALLADO = b('balanceDetallado', 'Balance detallado', 'estados', `${lib('balances', 'balance')}?ver=detallado`, [lib('balances', 'balance')], { ver: 'detallado', pestana: 'Balance detallado' })
+const PYG_OFICIAL = b('pyg', 'P. y G. oficial', 'pyg', lib('balances', 'pyg'), undefined, { pestana: 'P. y G. oficial' })
+const PYG_DETALLADO = b('pygDetallado', 'P. y G. detallado', 'pyg', `${lib('balances', 'pyg')}?ver=detallado`, [lib('balances', 'pyg')], { ver: 'detallado', pestana: 'P. y G. detallado' })
+const ECPN = b('ecpn', 'ECPN', 'estados', lib('balances', 'ecpn'), undefined, { pestana: 'Estado de cambios en el patrimonio neto' })
+// E4 (06/12) · Generales › Balance y P. y G.: los listados del núcleo con comparativas (?ver=listado), lo que Julio pidió
+// («en P y G comparativa mensual y/o anual, que nadie se quede sin opciones de configuración»).
+const BALANCE_LISTADO = b('balanceListado', 'Balance', 'estados', `${lib('balances', 'balance')}?ver=listado`, [lib('balances', 'balance')], { ver: 'listado', pestana: 'Balance' })
+const PYG_LISTADO = b('pygListado', 'P. y G.', 'pyg', `${lib('balances', 'pyg')}?ver=listado`, [lib('balances', 'pyg')], { ver: 'listado', pestana: 'P. y G.' })
+// E4 (06/12) · Generales › I.V.A., como ERP10 («Libro de I.V.A.»): el libro registro con «Tipo de facturas» (Expedidas o
+// Recibidas) en sus datos del informe.
+const IVA_LISTADO = b('ivaListado', 'I.V.A.', 'iva', lib('registro', 'libro-iva'), undefined, { pestana: 'Libro de I.V.A.' })
 // Q06 · El libro de IVA en dos botones, como la maqueta (y ERP10: E-Facturas expedidas, R-Facturas recibidas).
 // Lo demás del registro (intracomunitarias, bienes de inversión, suplidos), del de emitidas, como antes del de IVA.
-const IVA = b('iva', 'Libro de emitidas', 'emitidas', lib('registro', 'expedidas'), [`${R.libros}/registro`], { pestana: 'Libro de emitidas' })
-const IVA_RECIBIDAS = b('ivaRecibidas', 'Libro de recibidas', 'recibidas', lib('registro', 'recibidas'), undefined, { pestana: 'Libro de recibidas' })
+// E4 (06/12) · Con los nombres de ERP10: «E-Facturas expedidas» y «R-Facturas recibidas».
+const IVA = b('iva', 'E-Facturas expedidas', 'emitidas', lib('registro', 'expedidas'), [`${R.libros}/registro`], { pestana: 'E-Facturas expedidas' })
+const IVA_RECIBIDAS = b('ivaRecibidas', 'R-Facturas recibidas', 'recibidas', lib('registro', 'recibidas'), undefined, { pestana: 'R-Facturas recibidas' })
 const RETENCIONES = b('retenciones', 'Retenciones', 'retenciones', lib('registro', 'retenciones'), undefined, { pestana: 'Retenciones' })
 const AEAT = b('aeat', 'Formato AEAT', 'aeat', lib('registro', 'formato-aeat'), undefined, { pestana: 'Formato AEAT' })
+// E4 · Suplidos ya estaba en Sumied (Libros › Suplidos: el mayor de cada cuenta de suplidos) pero sin botón: entraba por la
+// dirección del libro de emitidas. Su botón, en Libros registro, como ERP10.
+const SUPLIDOS = b('suplidos', 'Suplidos', 'documentos', lib('registro', 'suplidos'), undefined, { pestana: 'Suplidos' })
+// E4 · Las listas de facturas (la de emitidas, sin botón desde el E1; la de recibidas, «Leídas por revisar» en
+// Importaciones) son el listado de «Facturación» de ERP10: una entrada cada una, en Listados › Generales. La de emitidas
+// es solo la lista (exacto): la ficha de cada una sigue siendo de Asientos › Expedidas.
+// E4 (06/12) · Con el nombre de ERP10: «Facturación» (la lista de facturas emitidas).
+const FACTURAS_EMITIDAS = b('facturasEmitidas', 'Facturación', 'emitidas', R.facturasVenta, [R.facturasVenta], { exacto: true, pestana: 'Facturación' })
 const ANUALES = b('anuales', 'Cuentas anuales', 'anuales', lib('anuales', 'cuentas-anuales'), [`${R.libros}/anuales`], { pestana: 'Cuentas anuales' })
 
 const BUSCAR: Boton = { id: 'buscar', etiqueta: 'Búsqueda', icono: 'buscar', ruta: null, accion: 'buscar', prefijos: [] }
@@ -211,6 +241,8 @@ const IMPORTACION_EMPRESA = b('importacionEmpresa', 'Importación empresa', 'doc
 const ELIMINAR_EMPRESA = b('eliminarEmpresa', 'Eliminar empresa', 'borrado', R.eliminarEmpresa, [R.eliminarEmpresa], { soloAlguna: ['asesoria', 'gestoria'], pestana: 'Eliminar empresa' })
 // K13r · La cinta de ERP10 (maqueta 17d, la tabla de dónde va cada botón aprobada por Julio el 05/12).
 const chico = (x: Boton): Boton => ({ ...x, chico: true })
+/** E4 · Con el nombre en dos líneas, como ERP10 (solo en la cinta de Listados). */
+const dos = (x: Boton): Boton => ({ ...x, dosLineas: true })
 /** 19s · Con su icono macizo (maqueta 19s): solo en la pestaña donde se pone, sin tocar el botón de las demás. */
 const mz = (x: Boton, macizo: IconoMacizo): Boton => ({ ...x, macizo })
 /** Lo que ERP10 tiene y Sumied aún no: en su sitio, apagado. */
@@ -273,7 +305,8 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'importaciones', etiqueta: 'Importaciones', grupos: [
-          { titulo: 'Documentos', botones: [DOCUMENTOS, POR_REVISAR, ESPERAS] },
+          // E4 · «Leídas por revisar» (la lista de recibidas) pasa a Listados › Generales, como «Facturas recibidas».
+          { titulo: 'Documentos', botones: [DOCUMENTOS, ESPERAS] },
           { titulo: 'Bancos', botones: [EXTRACTO] },
           { titulo: 'Diez', botones: [DIEZ] },
           { titulo: 'ERP10', botones: [TRAER_ERP10, SALIDA_ERP10] },
@@ -283,11 +316,21 @@ export const MODULOS: Modulo[] = [
       },
       {
         id: 'listados', etiqueta: 'Listados', grupos: [
-          // Q06 · Los grupos de ERP10 (Diario, Generales, Libros registro, Estados contables). K13r · Cuentas anuales, a R.Mercantil.
-          { titulo: 'Diario', botones: [RESUMIDO] },
-          { titulo: 'Generales', botones: [MAYOR, SUMAS, ACUMULADOS] },
-          { titulo: 'Libros registro', botones: [IVA, IVA_RECIBIDAS, RETENCIONES, AEAT] },
-          { titulo: 'Estados contables', botones: [BALANCE, PYG, ECPN] },
+          // E4 (06/12, captura de Julio cinta_listados.png) · La cinta de Listados de ERP10, con sus nombres y su orden:
+          // DIARIO (Detallado, Resumido) · GENERALES (I.V.A., Mayor, Sumas y saldos, Acumulados, Facturación, Retenciones,
+          // Balance, P. y G., pequeños de dos en dos) · ESTADOS CONTABLES ABREVIADOS (Balance oficial, Balance detallado,
+          // P. y G. oficial, P. y G. detallado, IGRPN, ECPN) · OTROS PLANES (Configuración, Impresión, Detallado) ·
+          // LIBROS REGISTRO (E-Facturas expedidas, R-Facturas recibidas, Suplidos). Lo que Sumied aún no tiene, apagado.
+          // Lo que Sumied tiene además, detrás de lo de ERP10, al final de Libros registro y en una columna de pequeños (para
+          // que a 1366 quepa sin «Más»): «Facturas recibidas» (la lista, con su «por revisar») y «Formato AEAT».
+          // Balance y P. y G. de Generales son los listados con comparativas (por meses, trimestres, año y periodo
+          // anterior); los de Estados contables, los modelos oficiales (la pantalla de Estados, en Oficial o Detallado).
+          { titulo: 'Diario', botones: [DETALLADO, RESUMIDO] },
+          { titulo: 'Generales', botones: [chico(IVA_LISTADO), chico(MAYOR), chico(SUMAS), chico(ACUMULADOS), chico(FACTURAS_EMITIDAS), chico(RETENCIONES),
+            chico(BALANCE_LISTADO), chico(PYG_LISTADO)] },
+          { titulo: 'Estados contables abreviados', botones: [dos(BALANCE_OFICIAL), dos(BALANCE_DETALLADO), dos(PYG_OFICIAL), dos(PYG_DETALLADO), apagado('igrpn', 'IGRPN', 'estados'), ECPN] },
+          { titulo: 'Otros planes', botones: [apagado('otrosConfiguracion', 'Configuración', 'parametros'), apagado('otrosImpresion', 'Impresión', 'estados'), apagado('otrosDetallado', 'Detallado', 'diario')] },
+          { titulo: 'Libros registro', botones: [dos(IVA), dos(IVA_RECIBIDAS), SUPLIDOS, chico(POR_REVISAR), chico(AEAT)] },
         ],
       },
       {
@@ -441,7 +484,8 @@ export function sitioDe(rel: string, search = '', modulo: IdModulo | null = null
           for (const pre of x.prefijos) {
             if (!casa(limpia, pre)) continue
             if (x.ver && (x.ver !== ver || limpia !== pre)) continue
-            const largo = pre.length + (x.ver ? 0.5 : 0) + (x.atajo ? 0.25 : 0)
+            if (x.exacto && limpia !== pre) continue
+            const largo = pre.length + (x.ver || x.exacto ? 0.5 : 0) + (x.atajo ? 0.25 : 0)
             if (!mejor || largo > mejor.largo) mejor = { sitio: { tipo: 'cinta', modulo: m, pestana: p, boton: x }, largo }
           }
         }

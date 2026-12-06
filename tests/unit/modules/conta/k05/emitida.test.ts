@@ -147,6 +147,7 @@ describe('K05 · de su ficha, el nombre y dónde se abre', () => {
   it('F8 lleva a la emitida a mano (la contable), y sus direcciones son de la pestaña de la emitida', () => {
     expect(VUELTA_F8[1]).toBe('ventas/facturas/a-mano')
     for (const u of ['/conta/ventas/facturas/a-mano', '/conta/ventas/facturas/asiento/abc', '/conta/ventas/facturas/revisar', '/conta/ventas/facturas/f1']) expect(claveDe(u)).toBe('ficha:emitida')
-    expect(claveDe('/conta/ventas/facturas')).toBe('boton:emitidas')
+    // E4 · La lista, de Listados › Facturas emitidas.
+    expect(claveDe('/conta/ventas/facturas')).toBe('boton:facturasEmitidas')
   })
 })
