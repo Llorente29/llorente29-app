@@ -1,39 +1,80 @@
 /* src/modules/conta/administracion/usuarios.css
- * Usuarios y entrada (05/12) · «Mantenimiento de usuarios» como ERP10 (captura de Julio, maqueta 18a2): la forma de
- * ERP10, los colores de Sumied (los de la ficha 17d).
+ * Usuarios y entrada (05/12) · «Mantenimiento de usuarios», fiel a la maqueta 18a2 aprobada: ventana de tamaño fijo,
+ * iconos macizos, cabecera de la lista en azul oscuro con letra blanca, filas de 20 px, letra de 13 px, recuadros con su
+ * nombre en una banda azul clara. También la ventana de Administración › Configuración (la dirección del despacho).
  */
-.adu { --adu-azul: #0b5281; --adu-azul-claro: #dce9f5; --adu-tinta: #1f2933; --adu-borde: #a0a0a0;
-  font: 12px/1.3 Inter, system-ui, sans-serif; color: var(--adu-tinta); background: #fff; display: flex; flex-direction: column; min-height: 100%; }
-.adu-titulo { background: var(--adu-azul-claro); padding: 4px 8px; font-size: 13px; }
-.adu-barra { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--adu-borde-claro, #e3e3e3); flex-wrap: wrap; }
-.adu-ico { font-size: 18px; background: none; border: 0; cursor: pointer; color: var(--adu-azul); padding: 2px 6px; }
-.adu-ico:disabled, .adu-btn:disabled { opacity: .45; cursor: default; }
-.adu-btn { border: 1px solid var(--adu-borde); background: #fff; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 12px; }
-.adu-sep { width: 1px; height: 20px; background: var(--adu-borde); margin: 0 4px; }
-.adu-direccion { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
-.adu-direccion input { width: 110px; height: 19px; border: 1px solid var(--adu-borde); padding: 0 4px; font-size: 12px; }
-.adu-aviso { margin: 4px 8px; padding: 4px 8px; background: #fff8e1; border: 1px solid #e6c766; }
+.adu { --adu-azul: #0b4f7c; --adu-banda: #dce8f4; --adu-linea: #b9c7d4; --adu-tinta: #1f2933; --adu-gris: #e6e8eb;
+  font: 13px/1.25 Inter, "Segoe UI", system-ui, sans-serif; color: var(--adu-tinta); background: #fff;
+  display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 0 6px 6px; box-sizing: border-box; }
+.adu * { box-sizing: border-box; }
+
+/* La barra: los iconos macizos de la maqueta y, a su derecha, lo que acaba de pasar. */
+.adu-barra { display: flex; align-items: center; gap: 6px; height: 34px; flex: none; }
+.adu-icono { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0;
+  background: none; color: var(--adu-azul); cursor: pointer; border-radius: 3px; }
+.adu-icono:hover:not(:disabled) { background: var(--adu-banda); }
+.adu-icono:disabled { color: #9aa8b5; cursor: default; }
+.adu-hueco { width: 34px; }
+.adu-aviso { margin-left: auto; max-width: 560px; padding: 3px 10px; border-radius: 3px; background: #fff8e1; border: 1px solid #e6c766;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adu-aviso.adu-bien { background: #eaf6ec; border-color: #8cc79a; }
 .adu-aviso.adu-mal { background: #fdecea; border-color: #e0908a; }
-.adu-lista { width: calc(100% - 16px); margin: 6px 8px; border-collapse: collapse; }
-.adu-lista th { background: var(--adu-azul-claro); text-align: left; font-weight: 500; padding: 2px 6px; border-bottom: 1px solid var(--adu-borde); }
-.adu-lista td { padding: 1px 6px; border-bottom: 1px solid #f0f0f0; height: 19px; cursor: pointer; }
-.adu-lista tr[data-elegido='si'] td { background: var(--adu-azul-claro); }
-.adu-lista tr[data-baja='si'] td { color: #8a8a8a; }
-.adu-num { text-align: right; width: 50px; }
-.adu-vacio { color: #6b7280; text-align: center; padding: 16px; cursor: default; }
-.adu-ficha { border-top: 1px solid var(--adu-borde); padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
-.adu-fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
-.adu-fila label { display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: #4b5563; }
-.adu-fila input:not([type='checkbox']):not([type='radio']) { height: 19px; border: 1px solid var(--adu-borde); padding: 0 4px; font-size: 12px; width: 110px; color: var(--adu-tinta); }
-.adu-fila .adu-ancho input { width: 220px; }
-.adu-fila input[readonly] { background: #f3f4f6; }
-.adu-check { flex-direction: row !important; align-items: center; gap: 6px !important; }
-.adu-grupo { border: 1px solid #e3e3e3; padding: 4px 8px 6px; }
-.adu-grupo legend { background: var(--adu-azul-claro); padding: 0 6px; font-size: 12px; color: var(--adu-tinta); }
-.adu-nota { font-size: 11px; color: #6b7280; margin-left: auto; }
-.adu-entrega { position: absolute; right: 24px; top: 80px; width: 360px; background: #fff; border: 1px solid var(--adu-azul); box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 0 12px 12px; z-index: 5; }
-.adu-entrega-titulo { margin: 0 -12px 8px; background: var(--adu-azul); color: #fff; padding: 4px 8px; display: flex; justify-content: space-between; }
-.adu-entrega-titulo button { background: none; border: 0; color: #fff; cursor: pointer; }
-.adu-clave { font-family: ui-monospace, monospace; font-size: 15px; letter-spacing: 1px; }
-.adu-url { word-break: break-all; font-size: 11px; color: #4b5563; }
+
+/* La lista: cabecera azul oscuro, letra blanca; filas de 20 px; la elegida, resaltada. */
+.adu-lista { flex: 1 1 auto; min-height: 120px; overflow: auto; border: 1px solid var(--adu-linea); }
+.adu-lista table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.adu-lista thead th { position: sticky; top: 0; z-index: 1; background: var(--adu-azul); color: #fff; font-weight: 400; text-align: left;
+  padding: 0 5px; height: 34px; vertical-align: bottom; padding-bottom: 6px; }
+.adu-lista th.adu-num { width: 56px; text-align: left; position: sticky; }
+.adu-lupa { display: block; padding: 0; margin: 0 0 1px; border: 0; background: none; color: #fff; cursor: pointer; line-height: 0; }
+.adu-lista .adu-buscar th { height: 28px; padding: 3px 5px; background: var(--adu-banda); top: 34px; }
+.adu-buscar input { width: 260px; height: 21px; border: 1px solid var(--adu-linea); padding: 0 6px; font: inherit; }
+.adu-lista td { height: 20px; padding: 0 5px; border-bottom: 1px solid #edf0f3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.adu-lista td.adu-num { text-align: right; padding-right: 10px; }
+.adu-lista tbody tr:hover td { background: #f2f6fa; }
+.adu-lista tr[data-elegido='si'] td { background: var(--adu-banda); }
+.adu-lista tr[data-baja='si'] td { color: #8a96a3; }
+.adu-vacio { color: #5b6670; text-align: center; padding: 18px 0 !important; height: auto !important; cursor: default !important; white-space: normal !important; }
+
+/* La ficha. */
+.adu-ficha { flex: none; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+.adu-fila { display: flex; align-items: flex-end; gap: 6px; flex-wrap: nowrap; }
+.adu-campo { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.adu-rotulo { font-size: 13px; color: var(--adu-tinta); white-space: nowrap; }
+.adu-subrayado { color: var(--adu-azul); text-decoration: underline; }
+.adu-campo input:not([type='checkbox']) { width: 100%; height: 22px; border: 1px solid #a7b3bf; border-radius: 2px; padding: 0 5px;
+  font: inherit; color: var(--adu-tinta); background: #fff; }
+.adu-campo input[type='date'] { padding: 0 2px; }
+.adu-campo input:focus { outline: 2px solid #7fb0db; outline-offset: -1px; }
+.adu-campo input:disabled { background: #fafbfc; color: var(--adu-tinta); }
+.adu-campo input.adu-gris, .adu-campo input[readonly] { background: var(--adu-gris); color: #3c4650; }
+.adu-notas { align-items: flex-start; margin-left: 6px; }
+.adu-notas input { width: 15px; height: 15px; margin: 4px 0 2px; }
+
+/* Los recuadros con su nombre en una banda azul clara (Otros datos, Permisos, Configuración de módulos). */
+.adu-recuadro { margin: 0; padding: 0 6px 7px; border: 1px solid var(--adu-linea); min-width: 0; }
+.adu-recuadro > legend { float: left; width: calc(100% + 12px); margin: 0 -6px 6px; padding: 3px 6px; background: var(--adu-banda); font-size: 13px; }
+.adu-recuadro > legend + * { clear: both; }
+.adu-pista { margin-top: 5px; font-size: 12px; color: #5b6670; }
+.adu-pie { display: flex; gap: 10px; align-items: stretch; }
+.adu-permisos { flex: 1 1 auto; }
+.adu-casillas { gap: 10px; align-items: center; height: 24px; }
+.adu-casilla { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: pointer; }
+.adu-casilla input { width: 14px; height: 14px; margin: 0; }
+.adu-casilla[data-apagada='si'] { color: #8a96a3; cursor: default; }
+.adu-modulos { flex: none; }
+.adu-modulos > legend { white-space: nowrap; }
+.adu-modulos-iconos { display: flex; justify-content: center; gap: 4px; height: 24px; align-items: center; }
+.adu-chico { width: 24px; height: 24px; }
+
+/* Fuera del núcleo (móvil o con las ventanas apagadas): su propia ventana. */
+.adu-fondo { min-height: calc(100vh - 160px); background: #1d2b3a; padding: 24px; display: flex; justify-content: center; align-items: flex-start; }
+.adu-ventana { max-width: 100%; height: 560px; display: flex; flex-direction: column; background: #fff; border: 1px solid #9fb4d6; outline: 1px solid #0d1720; }
+.adu-titulo { position: relative; height: 26px; flex: none; background: linear-gradient(#c9dcef, #dce9f5); padding: 5px 0 0 26px; font: 13px Inter, system-ui, sans-serif; }
+.adu-logo { position: absolute; left: 5px; top: 5px; width: 16px; height: 16px; background: #0b4f7c; color: #fff; font: 700 11px/16px Arial; text-align: center; }
+
+/* Administración › Configuración: la dirección del despacho. */
+.adu-conf .adu-recuadro { margin-top: 4px; }
+.adu-dir { display: flex; align-items: center; gap: 4px; }
+.adu-campo .adu-dir input { width: 180px; height: 22px; border: 1px solid #a7b3bf; border-radius: 2px; padding: 0 5px; font: inherit; }
+.adu-dir span { color: #3c4650; }

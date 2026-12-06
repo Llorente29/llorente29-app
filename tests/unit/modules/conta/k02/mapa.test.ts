@@ -138,8 +138,8 @@ describe('K02 · el mapa del núcleo', () => {
     expect(modulosVisibles(NADA).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'administracion'])
     // Administración: «Usuarios» para toda cuenta; «Importación empresa» y «Eliminar empresa», solo de un despacho (asesoría o gestoría).
     const vivos = (ctx: typeof TODO) => cintaVisible(MODULOS.find((m) => m.id === 'administracion')!, ctx).flatMap((p) => p.grupos.flatMap((g) => g.botones)).filter((x) => !x.apagado).map((x) => x.id)
-    expect(vivos(TODO)).toEqual(['usuarios', 'importacionEmpresa', 'eliminarEmpresa'])
-    expect(vivos(NADA)).toEqual(['usuarios'])
+    expect(vivos(TODO)).toEqual(['configuracion', 'usuarios', 'importacionEmpresa', 'eliminarEmpresa'])
+    expect(vivos(NADA)).toEqual(['configuracion', 'usuarios'])
     const conta = MODULOS[0]
     const sin = cintaVisible(conta, NADA, { produccion: true })
     expect(sin.map((p) => p.id)).toEqual(['definiciones', 'asientos', 'importaciones', 'listados', 'utilidades', 'financiera', 'mercantil', 'favoritos'])

@@ -470,6 +470,12 @@ function translatePasswordError(supabaseError: string): string {
   if (msg.includes('lowercase') || msg.includes('uppercase') || msg.includes('digits')) {
     return 'La contraseña debe incluir mayúsculas, minúsculas y números.'
   }
+  // Con «pedir la contraseña actual» encendido en Supabase Auth, quien entró con contraseña (no con un enlace de
+  // recuperación) no puede cambiarla aquí sin escribir la actual (error current_password_required; lo que pasó en
+  // producción el 05/12 con un usuario de despacho).
+  if (msg.includes('current password')) {
+    return 'Para cambiar la contraseña hace falta la actual. Pide a tu administrador que te la ponga.'
+  }
   if (msg.includes('auth session missing')) {
     return 'Tu sesión ha caducado. Vuelve a abrir el enlace del email.'
   }

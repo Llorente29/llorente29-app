@@ -80,9 +80,10 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await elegirEnArriba(page, /^Ejercicio 2026/)
     await expect(page).toHaveURL(/ejercicio=2026/)
     // En la general no hay Despacho: lo enciende el sector de la empresa (o una cuenta que es asesoría).
-    // K13r · La barra de ERP10: las siete letras siempre; las que esta empresa no tiene (A, S y aquí D), apagadas.
+    // K13r · La barra de ERP10: las siete letras siempre; las que esta empresa no tiene (S y aquí D), apagadas.
+    // Usuarios y entrada (#994): Administración (Usuarios) está en toda cuenta, también en la general.
     await expect(modulos.locator('.k-modulo .k-modulo-icono')).toHaveText(['A', 'D', 'L', 'C', 'F', 'O', 'S'])
-    expect(await modulos.locator('.k-modulo:not([disabled])').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Personal', 'Contabilidad', 'Facturación', 'Impuestos'])
+    expect(await modulos.locator('.k-modulo:not([disabled])').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Administración', 'Personal', 'Contabilidad', 'Facturación', 'Impuestos'])
 
     // Cambiar de empresa: la de gestoría, como la verá una gestoría. Trae Despacho (arreglo 4) y los datos de la semilla.
     await elegirEnArriba(page, new RegExp(`^${GESTORIA}`))

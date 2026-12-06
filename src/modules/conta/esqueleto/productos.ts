@@ -156,7 +156,7 @@ const PAGINAS_AJUSTES: Pestana[] = INDICE_AJUSTES.flatMap((g) => g.entradas)
     ruta: e.ruta,
     // «Tu empresa» es también la portada de Ajustes (la dirección «ajustes» a secas).
     // Usuarios y entrada (05/12): Administración › Usuarios (los de despacho) es de la misma pestaña que Usuarios.
-    prefijos: e.id === 'empresa' ? [R.empresa, e.ruta] : e.id === 'personas' ? [e.ruta, R.adminUsuarios] : [e.ruta],
+    prefijos: e.id === 'empresa' ? [R.empresa, e.ruta] : e.id === 'personas' ? [e.ruta, R.adminUsuarios, R.adminConfiguracion] : [e.ruta],
     hueco: !!e.hueco,
     ...(e.soloDemo ? { solo: 'demo' as const } : {}),
     ...(e.soloVentasPorDia ? { solo: 'tpv' as const } : {}),
