@@ -52,8 +52,12 @@ describe('las celdas calculan', () => {
     expect(r?.retencion).toEqual({ tipo: '15', importe: '18,06' })
     expect(totalesDe({ iva: r!.iva, retencion: r!.retencion, recargo: null }).total).toBe(127.66)
   })
-  it('con varios tipos de IVA no se adivina el reparto', () => {
-    expect(desdeElTotal({ iva: [{ base: '', tipo: '21', cuota: '' }, { base: '', tipo: '10', cuota: '' }], retencion: null, recargo: null }, 100)).toBeNull()
+  it('con varios tipos y ninguna base: todo al primero, los demás vacíos (como ERP10)', () => {
+    const r = desdeElTotal({ iva: [{ base: '', tipo: '21', cuota: '' }, { base: '', tipo: '10', cuota: '' }], retencion: null, recargo: null }, 1000)
+    expect(r?.iva).toEqual([{ base: '826,45', tipo: '21', cuota: '173,55' }, { base: '', tipo: '10', cuota: '' }])
+  })
+  it('con varios tipos y alguna base ya puesta, no se adivina el reparto', () => {
+    expect(desdeElTotal({ iva: [{ base: '50,00', tipo: '21', cuota: '10,50' }, { base: '', tipo: '10', cuota: '' }], retencion: null, recargo: null }, 100)).toBeNull()
   })
   it('la retención con tipo se rehace sobre la base nueva; sin tipo, se deja', () => {
     expect(rehacerRetencion({ tipo: '19', importe: '1,00' }, 716)).toEqual({ tipo: '19', importe: '136,04' })

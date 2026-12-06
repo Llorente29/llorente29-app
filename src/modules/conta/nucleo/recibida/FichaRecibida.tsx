@@ -1217,7 +1217,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   {aMano
                     ? <input id="kr-total" data-casilla aria-label="Total factura" placeholder="0,00"
                         value={textoTotal ?? (totales.total ? importeEs(totales.total) : '')}
-                        title="Escríbelo y sale la base, con un solo tipo de IVA y la retención de su ficha"
+                        title="Escríbelo y sale la base con el primer tipo de IVA y la retención de su ficha (si aún no hay bases)"
                         onFocus={(e) => { setTextoTotal(totales.total ? importeEs(totales.total) : ''); e.target.select() }}
                         onChange={(e) => setTextoTotal(e.target.value)}
                         onBlur={() => {
