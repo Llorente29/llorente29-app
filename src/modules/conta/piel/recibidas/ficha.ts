@@ -38,3 +38,17 @@ export function bandeja(ids: readonly string[], id: string): { pos: number | nul
   if (i < 0) return { pos: null, total: ids.length, antes: null, despues: null }
   return { pos: i + 1, total: ids.length, antes: i > 0 ? ids[i - 1] : null, despues: i < ids.length - 1 ? ids[i + 1] : null }
 }
+
+/**
+ * D3 · «De dónde lo he leído»: la clave (la de dondeEnElPdf) de cada casilla de la ficha, por el id de su casilla, y al
+ * revés. El proveedor (su código) y su nombre señalan lo mismo: el nombre en el PDF.
+ */
+const CASILLAS: Record<string, readonly string[]> = {
+  numero: ['kf-numero'], nif: ['kf-nif'], fecha: ['kf-fecha'], proveedor: ['kf-proveedor', 'kf-nombre'], total: ['kr-total'],
+}
+export function campoDeLaCasilla(id: string): string | null {
+  for (const [k, ids] of Object.entries(CASILLAS)) if (ids.includes(id)) return k
+  const m = /^kr-(base|cuota)-(\d+)$/.exec(id)
+  return m ? `${m[1]}-${m[2]}` : null
+}
+export const casillasDelCampo = (clave: string): readonly string[] => CASILLAS[clave] ?? (/^(base|cuota)-\d+$/.test(clave) ? [`kr-${clave}`] : [])

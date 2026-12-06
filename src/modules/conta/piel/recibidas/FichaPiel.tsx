@@ -11,15 +11,17 @@
 // La ficha (FichaRecibida) las pinta solo con el aspecto nuevo; sin él, la de hoy, igual.
 
 import type { ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { Boton, Caja, Pastilla, Rejilla, type Columna } from '../piezas'
 import { totalesDelAsiento, type GrupoAsiento, type LineaAsientoPiel } from './ficha'
 
-export function BandejaYContabilizar({ pos, total, antes, despues, primario }: {
+export function BandejaYContabilizar({ pos, total, antes, despues, primario, descartar = null }: {
   /** La posición en la cola (desde 1) y cuántas hay; sin cola (a mano, o abierta desde otro sitio), sin bandeja. */
   pos: number | null; total: number
   antes: (() => void) | null; despues: (() => void) | null
   primario: { texto: string; tecla?: string; hacer: () => void; puede: boolean; titulo?: string } | null
+  /** D3 · «Descartar» (no es una factura, está repetida…), con su motivo; solo en una por contabilizar leída. */
+  descartar?: { hacer: () => void; puede: boolean } | null
 }) {
   return (
     <span className="pl-fr-der">
@@ -30,6 +32,11 @@ export function BandejaYContabilizar({ pos, total, antes, despues, primario }: {
           <b>{pos} / {total}</b>
           <button type="button" aria-label="La siguiente de la bandeja" disabled={!despues} onClick={despues ?? undefined}><ChevronRight /></button>
         </span>
+      )}
+      {descartar && (
+        <Boton icono={<Trash2 />} onClick={descartar.hacer} disabled={!descartar.puede} title="Descartarla con su motivo: no es una factura, está repetida… (se puede deshacer)" data-prueba="descartar-piel">
+          Descartar
+        </Boton>
       )}
       {primario && (
         <Boton tipo="primario" tecla={primario.tecla} onClick={primario.hacer} disabled={!primario.puede} title={primario.titulo} data-prueba="contabilizar-piel">

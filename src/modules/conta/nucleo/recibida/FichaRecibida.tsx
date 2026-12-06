@@ -33,7 +33,7 @@
 // y «Es uno que ya tengo» (el foco al proveedor, con su lista abierta). Hasta
 // que tenga proveedor no se valida, y si se intenta, lo dice.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type KeyboardEvent as KE, type MouseEvent as ReactMouseEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { rutaDocumentos, rutaFichaProveedor, rutaMayor, rutaRecibidaAMano, rutaRevisarFactura } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -58,7 +58,7 @@ import {
 } from '@/modules/conta/documentos/fichaRecibida'
 import {
   apuntarFactura, guardarCambiosRecibida, leerExtrasFacturas, leerFactura, leerFichaRecibida, plazoDeLaFicha, ponerPapelRecibida,
-  proveedoresDeLaCuenta, urlDelPapel, verPropuestaFactura, leerAntesDelInicio, sinPapelRecibida, leerDescarte, recuperarFactura,
+  proveedoresDeLaCuenta, urlDelPapel, verPropuestaFactura, leerAntesDelInicio, sinPapelRecibida, leerDescarte, recuperarFactura, descartarFactura,
 } from '@/modules/conta/services/documentosService'
 import { leerAsiento, localesDeLaCuenta } from '@/modules/conta/services/diarioService'
 import { guardarRecibidaAMano, tiposDeIvaRecibida } from '@/modules/conta/services/recibidaAManoService'
@@ -106,7 +106,7 @@ import { proveedoresQueEncajan } from './buscarProveedor'
 import { OPERACIONES, esOperacion, origenOperacion, textoDeOperacion, trimestrePropuesto, trimestresParaElegir } from './cabecera'
 import { PAGO_VACIO, cuentaDeLaCasilla, fechaDelPago, primerasDeLaLupa, propuestaDelPago, queHaceElPago, textoAsientoDelPago, textoDudaPago, textoPendiente, type QueHaceElPago } from './pago'
 import { apuntarPago, cuentasDePago, hayLiquidacion, pagoDelProveedor } from './pagoServicio'
-import RevisarFacturaPage from '@/modules/conta/documentos/RevisarFacturaPage'
+import RevisarFacturaPage, { NoEsFactura } from '@/modules/conta/documentos/RevisarFacturaPage'
 import { AltaDesdeFactura } from '@/modules/conta/documentos/ProveedorDesdeFactura'
 import { fraseAltaEnFactura } from '@/modules/conta/lib/altaProveedor'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
@@ -114,7 +114,9 @@ import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { BarraTeclas, ConPdf } from '@/modules/conta/piel/piezas'
 import { AsientoQueSeGenera, BandejaYContabilizar } from '@/modules/conta/piel/recibidas/FichaPiel'
-import { bandeja, gastoPropuesto as gastoAPiel, leidoDe } from '@/modules/conta/piel/recibidas/ficha'
+import { bandeja, campoDeLaCasilla, casillasDelCampo, gastoPropuesto as gastoAPiel, leidoDe } from '@/modules/conta/piel/recibidas/ficha'
+import type { CampoLeido } from '@/modules/conta/piel/recibidas/dondeEnElPdf'
+import { colaRecibidasPiel } from '@/modules/conta/piel/recibidas/servicioLista'
 import '@/modules/conta/piel/recibidas/ficha.css'
 import { estadoDeLaRecibida } from '@/modules/conta/piel/marco'
 import { useEstadoDeVentana } from '../ventanas/contexto'
@@ -200,7 +202,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const empresa = activa?.id ?? fac?.company_id ?? null
   const filtros = filtrosDe(query)
   const { desde, hasta } = ventanaDe(filtros.mes, hoy)
-  const lista = useLeer(empresa && accountId ? () => colaRecibidas(accountId, empresa, desde, hasta, filtros) : null, `${accountId}:${empresa}:${desde}:${hasta}:${search}:${vuelta}`)
+  // D3 · Con la piel, la bandeja es la de la lista de la piel: también con «por fecha de» y «Operación» (colaRecibidasPiel).
+  const lista = useLeer(empresa && accountId ? () => (piel ? colaRecibidasPiel(accountId, empresa, hoy, query) : colaRecibidas(accountId, empresa, desde, hasta, filtros)) : null, `${accountId}:${empresa}:${desde}:${hasta}:${search}:${vuelta}${piel ? ':piel' : ''}`)
   const listaDatos = useUltimo(lista.datos, `${empresa}:${search}`)
   const ids = useMemo(() => listaDatos ?? [], [listaDatos])
   const pos = ids.indexOf(invoiceId)
@@ -559,6 +562,25 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
       setAviso({ tono: 'mal', texto: `No se ha cambiado el documento: ${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}. Sigue el de antes.` })
     } finally { setCambiandoDoc(false) }
   }
+  // D3 · «Descartar» de la barra (piel nueva): lo mismo que «Descartar con motivo» de la ficha completa (conta_factura_descartar),
+  // con su ventana de motivos; después, la siguiente de la bandeja. Se deshace con «Más › Recuperarla».
+  const [descartando, setDescartando] = useState<string | null>(null)
+  // D3 · «De dónde lo he leído» (piel nueva): la casilla por la que pasa el ratón, la que tiene el foco y la marca del PDF.
+  const [porRaton, setPorRaton] = useState<string | null>(null)
+  const [porFoco, setPorFoco] = useState<string | null>(null)
+  const [porPdf, setPorPdf] = useState<string | null>(null)
+  const [falloDescarte, setFalloDescarte] = useState<string | null>(null)
+  async function descartarla(motivo: string) {
+    if (!fac) return
+    setFalloDescarte(null)
+    try {
+      await descartarFactura(fac.id, motivo, userName ?? null)
+      setDescartando(null); ed.descartar(); refrescarCuentasMenu()
+      const texto = `Descartada: «${motivo}». No se contabiliza y sale de «Por revisar»; la tienes en «Apartadas», y «Más › Recuperarla» la devuelve.`
+      if (siguiente) { ir(siguiente, texto, { vieneDe: fac.id }); return }
+      setAviso({ tono: 'ok', texto }); setVuelta((v) => v + 1)
+    } catch (e) { setFalloDescarte(e instanceof Error ? e.message : String(e)) }
+  }
   async function recuperarla() {
     if (!fac) return
     try {
@@ -867,6 +889,15 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     focoPuesto.current = claveFicha
   }, [claveFicha, pintada, aMano, duda, emisor, seVe])
 
+  // D3 · Al pasar por una marca del PDF, su casilla se enciende (data-senalado, solo con la piel; el CSS es de la piel).
+  useEffect(() => {
+    const r = raiz.current
+    if (!piel || !r) return
+    r.querySelectorAll('.kr-c[data-senalado]').forEach((x) => x.removeAttribute('data-senalado'))
+    if (!porPdf) return
+    for (const id of casillasDelCampo(porPdf)) r.querySelector(`#${CSS.escape(id)}`)?.closest('.kr-c')?.setAttribute('data-senalado', 'si')
+  }, [piel, porPdf])
+
   // ── Lo que no es de esta ficha: la de hoy, dentro de la pestaña ──
   const esUnAbono = !!fac && esAbono(fac)
   if (queFichaSeAbre({ aMano, completa, abono: esUnAbono }) === 'completa') {
@@ -968,6 +999,11 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     nombreCuenta: cuentasPago?.nombres.get(pagoSinHacer.cuenta.trim()) ?? '', importe: pagoSinHacer.importe }) : []
   const enEdicion = pagoEdit?.de === invoiceId ? pagoEdit : null
   const registrosPago = (cuentasPago?.lista ?? []).map((c) => ({ id: c.codigo, codigo: c.codigo, descripcion: c.nombre }))
+  /** D3 · El nombre de la cuenta del pago (piel nueva: «Nombre», al lado de la subcuenta, como la maqueta). */
+  const nombreCuentaPago = (cuenta: string | null | undefined) => {
+    const k = (cuenta ?? '').trim()
+    return k ? cuentasPago?.nombres.get(k) ?? creadas.find((x) => x.codigo === k)?.nombre ?? '' : ''
+  }
   // K13 · Local, marca y plataforma por su código corto (003, MIL, GLO; 2347): con Intro, el código elige; la lupa busca
   // por código y por nombre. Sin código (la base aún sin la 2347), el nombre, como hasta ahora.
   const codigoDe = (tabla: 'locations' | 'brand' | 'sales_channel', id: string) => codigos?.find((c) => c.tabla === tabla && c.id === id)?.codigo ?? null
@@ -1006,6 +1042,26 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const faltaEn = aviso?.campo && aviso.tono !== 'ok' ? { sitio: aviso.campo, texto: aviso.texto } : null
   // D2 · Con la piel nueva: la bandeja (la cola de la lista), el botón de contabilizar, el asiento de abajo y «Editar el asiento».
   const enBandeja = bandeja(ids, invoiceId)
+  // D3 · Lo que se busca en el PDF: el valor de cada casilla (y, si es otro, el leído), sin tocar la lectura (dondeEnElPdf).
+  const conMarcasPdf = piel && !!documento && !documento.foto
+  const camposPdf: CampoLeido[] = conMarcasPdf ? [
+    { clave: 'numero', clase: 'codigo', valores: [b.numero, leido?.numero] },
+    { clave: 'nif', clase: 'nif', valores: [prov?.nif ?? emisor?.nif, leido?.proveedor?.nif] },
+    { clave: 'fecha', clase: 'fecha', valores: [b.fecha, leido?.fecha] },
+    { clave: 'proveedor', clase: 'texto', valores: [prov?.nombre ?? emisor?.nombre, leido?.proveedor?.nombre] },
+    ...b.iva.flatMap((l, i): CampoLeido[] => [{ clave: `base-${i}`, clase: 'importe', valores: [l.base] }, { clave: `cuota-${i}`, clase: 'importe', valores: [l.cuota] }]),
+    { clave: 'total', clase: 'importe', valores: [totales.total] },
+  ] : []
+  const campoDe = (el: EventTarget | null) => {
+    const c = el instanceof Element ? el.closest('.kr-c') : null
+    return c ? campoDeLaCasilla(c.querySelector('input, select')?.id ?? '') : null
+  }
+  const senalarDesdeLaFicha = conMarcasPdf ? {
+    onMouseOver: (e: ReactMouseEvent) => setPorRaton(campoDe(e.target)),
+    onMouseLeave: () => setPorRaton(null),
+    onFocus: (e: ReactFocusEvent) => setPorFoco(campoDe(e.target)),
+    onBlur: () => setPorFoco(null),
+  } : {}
   const primarioPiel = enModificar ? { texto: 'Guardar cambios', tecla: 'Ctrl ↵', hacer: () => void guardarYSiguiente(), puede: puede && !cargando }
     : modo === 'escribir' ? { texto: aMano ? 'Contabilizar y nueva' : 'Contabilizar y siguiente', tecla: 'Ctrl ↵', hacer: () => void guardarYSiguiente(), puede: puede && !cargando,
       titulo: aMano ? 'Guardar, contabilizar y abrir otra nueva (Ctrl+Intro)' : 'Guardar, contabilizar y pasar a la siguiente de la bandeja (Ctrl+Intro)' } : null
@@ -1049,6 +1105,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 {cola && <span className="kf-cola">{cola}</span>}
                 {piel && (
                   <BandejaYContabilizar pos={enBandeja.pos} total={enBandeja.total} primario={primarioPiel}
+                    descartar={!aMano && modo === 'escribir' && fac ? { hacer: () => { setFalloDescarte(null); setDescartando(invoiceId) }, puede: !cargando && !guardando } : null}
                     antes={enBandeja.antes ? () => { const x = enBandeja.antes!; salida.pedirSalir(() => ir(x)) } : null}
                     despues={enBandeja.despues ? () => { const x = enBandeja.despues!; salida.pedirSalir(() => ir(x)) } : null} />
                 )}
@@ -1072,7 +1129,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
             )}
             <div className="kr-pantalla">
               {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : (
-              <div className="kr-lienzo" data-analitica={conAnalitica ? 'si' : 'no'} data-ejes={[ejeLocal && 'local', ejeMarca && 'marca', ejePlataforma && 'plataforma'].filter(Boolean).join(' ')} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2), ...(piel ? { ['--krp-iva-mas' as string]: String(Math.max(0, b.iva.length + (soloLectura ? 0 : 1) - 1)) } : {}) } as CSSProperties}>
+              <div {...senalarDesdeLaFicha} className="kr-lienzo" data-analitica={conAnalitica ? 'si' : 'no'} data-ejes={[ejeLocal && 'local', ejeMarca && 'marca', ejePlataforma && 'plataforma'].filter(Boolean).join(' ')} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2), ...(piel ? { ['--krp-iva-mas' as string]: String(Math.max(0, b.iva.length + (soloLectura ? 0 : 1) - 1)) } : {}) } as CSSProperties}>
               <fieldset className="kf-solo-lectura kr-campos" disabled={soloLectura} data-solo-lectura={soloLectura ? 'si' : undefined}>
                 {/* ── Datos factura (17b: tres filas) ── */}
                 <h2 className="kr-hd" data-k="datos" data-pieza="bloque"><span>{piel ? 'Factura' : 'Datos factura'}</span></h2>
@@ -1226,7 +1283,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   {aMano
                     ? <input id="kr-total" data-casilla aria-label="Total factura" placeholder="0,00"
                         value={textoTotal ?? (totales.total ? importeEs(totales.total) : '')}
-                        title="Escríbelo y sale la base, con un solo tipo de IVA y la retención de su ficha"
+                        title="Escríbelo y sale la base con el primer tipo de IVA y la retención de su ficha (si aún no hay bases)"
                         onFocus={(e) => { setTextoTotal(totales.total ? importeEs(totales.total) : ''); e.target.select() }}
                         onChange={(e) => setTextoTotal(e.target.value)}
                         onBlur={() => {
@@ -1395,6 +1452,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                             texto={(x) => `${x.codigo} · ${x.nombre}`} elegir={(x) => { ed.poner('pagoCuenta', x.codigo); setTextoPago(null) }}
                             crear={crearCuenta((x) => { ed.poner('pagoCuenta', x.codigo); setTextoPago(null) })} />
                         </Caja>
+                        {piel && <NombreDelPago valor={nombreCuentaPago(textoPago === null ? pagoCuenta : '')} />}
                         <Caja sitio="p1-5" campo={c('p1-5')} rotulo={r('Fecha')} para="kf-pago-fecha"><CasillaFecha id="kf-pago-fecha" ayuda="" etiqueta="La fecha del pago" iso={pagoCuenta ? pagoFecha : ''} hoy={hoy} poner={(x) => ed.poner('pagoFecha', x)} /></Caja>
                         <Caja sitio="p1-6" campo={c('p1-6')} rotulo={r('Concepto')} para="kr-pago-concepto" gris>
                           <input id="kr-pago-concepto" aria-label="Concepto del pago" readOnly tabIndex={-1} value={pagoCuenta ? f.concepto : ''} title={[pagoCuenta ? f.concepto : '', asientoDelPago].filter(Boolean).join(' · ') || undefined} data-prueba="pago-asiento" />
@@ -1417,6 +1475,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                         <Caja sitio="p1-4" campo={c('p1-4')} rotulo={r('Subcuenta pago')} para={`kr-pago-cuenta-${i}`}>
                           <CasillaLupa id={`kr-pago-cuenta-${i}`} etiqueta="Subcuenta pago" registros={registrosPago} valor={enEdicion.cuenta || null} poner={(x) => setPagoEdit({ ...enEdicion, cuenta: x?.codigo ?? '' })} />
                         </Caja>
+                        {piel && <NombreDelPago valor={nombreCuentaPago(enEdicion.cuenta)} />}
                         <Caja sitio="p1-5" campo={c('p1-5')} rotulo={r('Fecha')} para={`kr-pago-fecha-${i}`}><CasillaFecha id={`kr-pago-fecha-${i}`} ayuda="" etiqueta="Fecha del pago" iso={enEdicion.fecha} hoy={hoy} poner={(x) => setPagoEdit({ ...enEdicion, fecha: x })} /></Caja>
                         <Caja sitio="p1-6" campo={c('p1-6')} rotulo={r('Concepto')}><input aria-label="Concepto del pago" value={enEdicion.concepto} onChange={(e) => setPagoEdit({ ...enEdicion, concepto: e.target.value })} /></Caja>
                         <Caja sitio="p1-7" campo={c('p1-7')} rotulo={r('Importe')} para={`kr-pago-importe-${i}`} num>
@@ -1439,6 +1498,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                       <Caja sitio="p1-s2" campo={c('p1-s2')} gris><input aria-label="Nombre de la serie del pago" readOnly tabIndex={-1} value={nombreDeSerie(f.serie)} /></Caja>
                       <Caja sitio="p1-3" campo={c('p1-3')} rotulo={r('Docum.')} gris><input aria-label="Documento del pago" readOnly tabIndex={-1} value={f.documento} /></Caja>
                       <Caja sitio="p1-4" campo={c('p1-4')} rotulo={r('Subcuenta pago')} gris><input aria-label="Subcuenta pago" readOnly tabIndex={-1} value={f.cuenta} title={pagosHechos.find((p) => p.id === f.id)?.nombreCuenta ?? undefined} /></Caja>
+                      {piel && <NombreDelPago valor={pagosHechos.find((p) => p.id === f.id)?.nombreCuenta ?? nombreCuentaPago(f.cuenta)} />}
                       <Caja sitio="p1-5" campo={c('p1-5')} rotulo={r('Fecha')} gris><input aria-label="Fecha del pago" readOnly tabIndex={-1} value={fechaCorta(f.fecha)} /></Caja>
                       <Caja sitio="p1-6" campo={c('p1-6')} rotulo={r('Concepto')} gris><input aria-label="Concepto del pago" readOnly tabIndex={-1} value={f.concepto} title={f.concepto} /></Caja>
                       <Caja sitio="p1-7" campo={c('p1-7')} rotulo={r('Importe')} num gris>
@@ -1463,6 +1523,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                     <Caja sitio="p1-s2" gris><input aria-label="Nombre de la serie del pago" readOnly tabIndex={-1} value={nombreDeSerie(4)} /></Caja>
                     <Caja sitio="p1-3" gris><input aria-label="Documento del pago" readOnly tabIndex={-1} value="" /></Caja>
                     <Caja sitio="p1-4" para="kr-pago-cuenta-nuevo"><CasillaLupa id="kr-pago-cuenta-nuevo" etiqueta="Subcuenta pago" registros={registrosPago} valor={enEdicion.cuenta || null} poner={(x) => setPagoEdit({ ...enEdicion, cuenta: x?.codigo ?? '' })} /></Caja>
+                    {piel && <NombreDelPago valor={nombreCuentaPago(enEdicion.cuenta)} />}
                     <Caja sitio="p1-5"><CasillaFecha id="kr-pago-fecha-nuevo" ayuda="" etiqueta="Fecha del pago" iso={enEdicion.fecha} hoy={hoy} poner={(x) => setPagoEdit({ ...enEdicion, fecha: x })} /></Caja>
                     <Caja sitio="p1-6"><input aria-label="Concepto del pago" value={enEdicion.concepto} onChange={(e) => setPagoEdit({ ...enEdicion, concepto: e.target.value })} /></Caja>
                     <Caja sitio="p1-7" num>
@@ -1626,7 +1687,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
           sinDocumento={soloLectura || enModificar ? undefined : { marcado: b.sinPdf, motivo: b.motivoSinPdf, poner: (m, motivo) => { ed.poner('sinPdf', m); ed.poner('motivoSinPdf', m ? motivo : '') } }}
           alElegir={docAccion?.que === 'poner' ? (file) => { if (modo === 'contabilizada') { setConfirmarDoc({ de: invoiceId, file }); return } setFichero({ file, url: URL.createObjectURL(file) }); ed.poner('documento', file.name) } : undefined}
           alCambiar={docAccion && docAccion.que !== 'poner' ? alCambiarDocumento : undefined} cambiando={cambiandoDoc}
-          otra={{ nombre: 'El mayor del proveedor', contenido: <MayorDelProveedor apuntes={mayor?.apuntes ?? null} subcuenta={subcuenta} hay={!!provId} /> }} />
+          otra={{ nombre: 'El mayor del proveedor', contenido: <MayorDelProveedor apuntes={mayor?.apuntes ?? null} subcuenta={subcuenta} hay={!!provId} /> }}
+          marcasPdf={conMarcasPdf ? { campos: camposPdf, senalado: porRaton ?? porFoco ?? porPdf, alSenalar: setPorPdf } : undefined} />
   )
   return (
     <FaltaEn.Provider value={faltaEn}>
@@ -1649,6 +1711,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
         </div>
 
       </div>
+      {piel && descartando === invoiceId && (
+        <NoEsFactura inicial="" alCerrar={() => setDescartando(null)} alDescartar={(m) => descartarla(m)} fallo={falloDescarte} />
+      )}
       {localizar && empresa && (
         <LocalizacionRegistros companyId={empresa} serie={SERIE_RECIBIDAS} anio={anioSerie}
           alCerrar={() => setLocalizar(false)} alElegir={(d) => { setLocalizar(false); abrirDeLaSerie(d) }} />
@@ -1697,6 +1762,11 @@ function MayorDelProveedor({ apuntes, subcuenta, hay }: { apuntes: { fecha: stri
 
 /** Nada tecleado en los buscadores de cuenta (el mismo objeto siempre). */
 const SIN_TEXTO: Record<number, string> = {}
+
+/** D3 · «Nombre» de la cuenta del pago, en gris (lo pone el programa), solo con la piel nueva. */
+function NombreDelPago({ valor }: { valor: string }) {
+  return <Caja sitio="p1-n" rotulo="Nombre" gris><input aria-label="Nombre de la cuenta del pago" readOnly tabIndex={-1} value={valor} title={valor || undefined} data-prueba="nombre-cuenta-pago" /></Caja>
+}
 
 /** 17d · La serie de las recibidas (la 2 de Diez y ERP10: «FACTURAS RECIBIDAS»). */
 const SERIE_RECIBIDAS = 2
