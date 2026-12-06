@@ -49,6 +49,9 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     pendientesDiez: 'contabilidad.importar',
     traerErp10: 'contabilidad.importar',   // N07
     adminUsuarios: 'ajustes.personas',     // usuarios y entrada (05/12)
+    adminPermisos: 'ajustes.personas',     // permisos (05/12)
+    adminPermisosModulo: 'ajustes.personas',
+    adminInformeAccesos: 'ajustes.personas',
     adminConfiguracion: 'ajustes.personas', // la dirección del despacho (06/12)
     terceros: 'contactos.todos', tercero: 'contactos.todos', terceroApartado: 'contactos.todos',
     comoTeFactura: 'contactos.todos', fichaProveedor: 'contactos.todos', fichaProveedorApartado: 'contactos.todos',
