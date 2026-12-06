@@ -12,7 +12,7 @@ import { cifra } from '../ficha/textos'
 import { columnasHoja, lineasDeLaHoja, paginar, SUMA_Y_SIGUE, TITULO_HOJA, type Arbol, type Celda, type Columna, type Pagina, type QueListado } from './arbol'
 
 /** El mayor y el libro de IVA, apaisados (más columnas); sumas y saldos y el diario, en vertical. */
-export const APAISADA: Record<QueListado, boolean> = { sumas: false, diario: false, mayor: true, emitidas: true, recibidas: true, iva: true, detallado: true, balance: false, pyg: false }
+export const APAISADA: Record<QueListado, boolean> = { sumas: false, diario: false, mayor: true, emitidas: true, recibidas: true, iva: true, detallado: true, balance: false, pyg: false, acumulados: true, retenciones: true, suplidos: true }
 
 /** Líneas por página: las mismas en la pantalla, el PDF y la impresora. E4: con letra más pequeña, más líneas (a 8, las de siempre). */
 export const LINEAS_POR_PAGINA = (que: QueListado, apaisada = APAISADA[que], letra = 8): number => Math.floor((apaisada ? 26 : 40) * 8 / letra)
@@ -28,6 +28,10 @@ const ANCHOS: Record<QueListado, number[]> = {
   detallado: [16, 18, 62, 84, 25, 32, 32],
   balance: [22, 100, 60],
   pyg: [22, 100, 60],
+  // E4c · Las de Libros traen sus anchos en el árbol (cambian con las opciones); estos, por si no.
+  acumulados: [24, 60],
+  retenciones: [20, 18, 24, 26, 80, 40, 30, 30],
+  suplidos: [20, 18, 24, 100, 34, 34, 34],
 }
 export const anchosDeLaHoja = (que: QueListado): number[] => ANCHOS[que]
 

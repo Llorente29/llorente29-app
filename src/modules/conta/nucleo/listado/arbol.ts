@@ -28,7 +28,8 @@ import { cuadreConDiario, esNoDeducible, faltaParaCompletar, type AnotacionLibro
 
 // E4 (06/12) · Más los de la cinta de ERP10: el diario detallado, el libro de I.V.A. (con «Tipo de facturas») y el
 // balance y la PyG con comparativas.
-export type QueListado = 'sumas' | 'mayor' | 'diario' | 'emitidas' | 'recibidas' | 'detallado' | 'iva' | 'balance' | 'pyg'
+// E4c (06/12) · Y las de Libros con su ventana de ERP10: Acumulados, Retenciones y Suplidos.
+export type QueListado = 'sumas' | 'mayor' | 'diario' | 'emitidas' | 'recibidas' | 'detallado' | 'iva' | 'balance' | 'pyg' | 'acumulados' | 'retenciones' | 'suplidos'
 
 export type Celda = string | number | null
 
@@ -112,6 +113,9 @@ export const COLUMNAS: Record<QueListado, Columna[]> = {
   detallado: [],
   balance: [],
   pyg: [],
+  acumulados: [],
+  retenciones: [],
+  suplidos: [],
 }
 COLUMNAS.recibidas = COLUMNAS.emitidas
 COLUMNAS.iva = COLUMNAS.emitidas
@@ -504,10 +508,13 @@ export const TITULO_HOJA: Record<QueListado, string> = {
   detallado: 'Libro de diario',
   balance: 'Balance de situación',
   pyg: 'Cuenta de pérdidas y ganancias',
+  acumulados: 'Listado de acumulados mensuales',
+  retenciones: 'Listado de retenciones',
+  suplidos: 'Libro registro de suplidos',
 }
 
 /** Las columnas que se suman en «Suma y sigue»: Debe y Haber; en el libro de IVA, base, cuota y total. */
-export const SUMA_Y_SIGUE: Record<QueListado, number[]> = { sumas: [2, 3], mayor: [3, 4], diario: [2, 3], emitidas: [4, 6, 7], recibidas: [4, 6, 7], iva: [4, 6, 7], detallado: [5, 6], balance: [], pyg: [] }
+export const SUMA_Y_SIGUE: Record<QueListado, number[]> = { sumas: [2, 3], mayor: [3, 4], diario: [2, 3], emitidas: [4, 6, 7], recibidas: [4, 6, 7], iva: [4, 6, 7], detallado: [5, 6], balance: [], pyg: [], acumulados: [], retenciones: [], suplidos: [] }
 
 /** Las columnas de la hoja impresa: las del listado (en el mayor y el diario, igual). */
 export const columnasHoja = (que: QueListado): Columna[] => COLUMNAS[que]
@@ -529,6 +536,23 @@ export function lineasDeLaHoja(a: Arbol, que: QueListado, cortes: { porCuenta?: 
       const celdas = x.junta === 2 ? ['', texto, ...x.celdas.slice(2)] : [x.celdas[0], `${'  '.repeat(x.nivel)}${String(x.celdas[1] ?? '')}`, ...x.celdas.slice(2)]
       fuera.push({ celdas, clase: x.clase === 'grupo' ? 'cabecera' : 'linea' })
       x.hijos.forEach(ir)
+    }
+    a.raiz.forEach(ir)
+  } else if (que === 'acumulados' || que === 'retenciones' || que === 'suplidos') {
+    // E4c · Las de Libros: el árbol entero, en su orden; los grupos (cuenta, resumen) en negrita y sus sumas debajo. El
+    // texto de una fila de grupo (en pantalla, sus celdas juntas) va en la columna de texto más ancha de la hoja.
+    const anchos = a.hoja?.anchos ?? []
+    const ancha = anchos.reduce((m, w, i) => (!a.columnas[i]?.cifra && w > (anchos[m] ?? 0) ? i : m), 0)
+    const enAncha = (texto: string, x: Fila, conCifras: boolean): Celda[] => a.columnas.map((k, i) => (i === ancha ? texto : k.cifra ? (conCifras ? x.celdas[i] ?? null : null) : ''))
+    const ir = (id: string) => {
+      const x = f(id)
+      const grupo = x.hijos.length > 0
+      const junta = (x.junta ?? 1) > 1
+      const celdas = junta ? enAncha(String(x.celdas[0] ?? ''), x, !grupo) : x.celdas
+      fuera.push({ celdas: grupo && !junta ? celdas.map((v, i) => (a.columnas[i]?.cifra ? null : v)) : celdas, clase: grupo ? 'cabecera' : x.clase === 'resumen' ? 'suma' : 'linea',
+        ...(cortes.porCuenta && grupo && x.nivel === 0 && fuera.length ? { nueva: true } : {}) })
+      x.hijos.forEach(ir)
+      if (grupo && x.clase !== 'resumen') fuera.push({ celdas: enAncha('Suma', x, true), clase: 'suma' })
     }
     a.raiz.forEach(ir)
   } else if (que === 'sumas') {
@@ -596,7 +620,7 @@ export function paginar(lineas: readonly LineaHoja[], porPagina: number, sumar: 
 /** «Del 01/01/2026 al 31/07/2026 · todas las cuentas» (o «de la 4300 a la 4309»). */
 export function subtituloHoja(desde: string, hasta: string, rango: { desde: string; hasta: string }, que: QueListado): string {
   const fechas = `Del ${ddmmaaaa(desde)} al ${ddmmaaaa(hasta)}`
-  if (que === 'emitidas' || que === 'recibidas' || que === 'iva' || que === 'detallado' || que === 'balance' || que === 'pyg') return fechas
+  if (que === 'emitidas' || que === 'recibidas' || que === 'iva' || que === 'detallado' || que === 'balance' || que === 'pyg' || que === 'retenciones' || que === 'suplidos') return fechas
   if (!rango.desde && !rango.hasta) return `${fechas} · todas las cuentas`
   return `${fechas} · ${rango.desde ? `de la ${rango.desde}` : 'desde la primera'} ${rango.hasta ? `a la ${rango.hasta}` : 'a la última'}`
 }

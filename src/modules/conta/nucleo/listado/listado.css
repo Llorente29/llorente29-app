@@ -175,3 +175,8 @@
 /* E4 · La hoja con muchas columnas (comparativas): más ancha y más prieta, como sale en el PDF apaisado. */
 .kl-hoja[data-compacta] { max-width: 1180px; padding: 24px 22px 18px; }
 .kl-hoja[data-compacta] .kl-hoja-tabla th, .kl-hoja[data-compacta] .kl-hoja-tabla td { padding: 3px 2px; text-overflow: clip; }
+
+/* E4c · «Descarga de documentos» (E-/R-Facturas): aparte de las cinco salidas, como en ERP10. */
+.kl-salida-documentos { margin-left: 14px; }
+/* E4c · Lo fijo de ERP10 (Tipo de libro registro): se ve en gris y no se cambia, sin «Aún no está en Sumied». */
+.kl-op select[data-fijo] { color: #6b7680; background: #f2f4f5; }

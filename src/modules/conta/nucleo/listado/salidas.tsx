@@ -6,8 +6,8 @@
 //
 //   · El listado del núcleo (ListadoNucleo) pone las suyas (useSalidasPropias): su hoja, con la configuración del
 //     informe. Pantalla es «Ver como se imprime».
-//   · Las pantallas de Libros que aún no son del molde (Acumulados, Retenciones, Balance y P. y G. oficiales, ECPN,
-//     Suplidos, Formato AEAT, Facturación, Facturas recibidas) salen de lo que se ve: las tablas de la ventana, tal cual
+//   · Las pantallas de Libros que aún no son del molde (Balance y P. y G. oficiales, ECPN, Formato AEAT, Facturación,
+//     Facturas recibidas; E4c: Acumulados, Retenciones y Suplidos ya lo son) salen de lo que se ve: las tablas de la ventana, tal cual
 //     (tablaDeLaPantalla), en la misma hoja que los listados (hoja.ts). Pantalla abre esa hoja en otra pestaña.
 //   · Correo: con el «Compartir» del equipo si deja mandar ficheros; si no, baja el PDF y abre el correo para adjuntarlo
 //     (Sumied aún no manda correos por sí mismo desde aquí: se dice).
@@ -30,6 +30,9 @@ const ICONOS: Record<'pantalla' | 'imprimir' | 'pdf' | 'xls' | 'correo', ReactNo
 }
 const NOMBRES = { pantalla: 'Pantalla', imprimir: 'Imprimir', pdf: 'PDF', xls: 'XLS', correo: 'Correo' } as const
 
+/** E4c · El icono de ERP10 de «Descarga de documentos» (la carpeta con la flecha hacia abajo del libro de requerimientos). */
+const ICONO_DOCUMENTOS: ReactNode = <><path d="M5 4h7l2 3h9v17H5z" fill="currentColor" /><path d="M14 10v9m-4-4 4 4 4-4" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></>
+
 export function BarraSalidas({ s, extra }: { s: Salidas | null; extra?: ReactNode }) {
   return (
     <div className="kl-salidas" role="toolbar" aria-label="Salidas del listado">
@@ -39,6 +42,12 @@ export function BarraSalidas({ s, extra }: { s: Salidas | null; extra?: ReactNod
           <svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">{ICONOS[k]}</svg>
         </button>
       ))}
+      {s?.documentos && (
+        <button type="button" className="kl-salida kl-salida-documentos" title="Descarga de documentos (un ZIP con los PDF de las facturas del listado)" aria-label="Descarga de documentos"
+          disabled={!s.listo} onClick={() => void s.documentos?.()}>
+          <svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">{ICONO_DOCUMENTOS}</svg>
+        </button>
+      )}
       {extra}
     </div>
   )

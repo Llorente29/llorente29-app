@@ -16,6 +16,11 @@ export interface Salidas {
   listo: boolean
   /** «Ver como se imprime» encendido (Pantalla marcada). */
   enPantalla?: boolean
+  /**
+   * E4c · La «Descarga de documentos» del libro de requerimientos de ERP10 (E-/R-Facturas): un ZIP con los documentos
+   * guardados de las facturas del listado. Solo en esos dos listados.
+   */
+  documentos?: () => void | Promise<void>
 }
 
 export const CtxSalidas = createContext<((s: Salidas | null) => void) | null>(null)
@@ -24,12 +29,14 @@ export const CtxSalidas = createContext<((s: Salidas | null) => void) | null>(nu
 export function useSalidasPropias(s: Salidas): boolean {
   const poner = useContext(CtxSalidas)
   const ref = useRef(s)
+  const conDocumentos = !!s.documentos
   useLayoutEffect(() => { ref.current = s })
   useEffect(() => {
     if (!poner) return
-    poner({ ...ref.current, pantalla: () => ref.current.pantalla(), imprimir: () => ref.current.imprimir(), pdf: () => ref.current.pdf(), xls: () => ref.current.xls(), correo: () => ref.current.correo() })
+    poner({ ...ref.current, pantalla: () => ref.current.pantalla(), imprimir: () => ref.current.imprimir(), pdf: () => ref.current.pdf(), xls: () => ref.current.xls(), correo: () => ref.current.correo(),
+      ...(ref.current.documentos ? { documentos: () => ref.current.documentos?.() } : {}) })
     return () => poner(null)
-  }, [poner, s.listo, s.enPantalla])
+  }, [poner, s.listo, s.enPantalla, conDocumentos])
   return !!poner
 }
 

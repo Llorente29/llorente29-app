@@ -49,7 +49,8 @@ import { OPCIONES_POR_DEFECTO, sumasYSaldos, type SaldoPartido } from '@/modules
 import { cuadreConDiario, type AnotacionLibro, type Libro } from '@/modules/conta/lib/libroRegistro'
 import { calcularEstado, mapeoEfectivo, type Modelo } from '@/modules/conta/lib/cuentasAnuales'
 import {
-  aSaldoCuenta, cuentasConSaldo, datosFiscales, leerEjerciciosLibros, leerLibroRegistro, leerLineas, leerMapeo, movimientoIva, movimientos, nombresPgc, planDeEmpresa, saldosCuentas,
+  aSaldoCuenta, cuentasConSaldo, cuentasDeSuplidos, datosFiscales, leerEjerciciosLibros, leerLibroRegistro, leerLineas, leerMapeo, movimientoIva, movimientos, nombresPgc, planDeEmpresa,
+  retenciones, saldosCuentas,
   type Movimiento,
 } from '@/modules/conta/services/librosService'
 import { EstadoFicha, CasillaFecha } from '../ficha/piezas'
@@ -59,13 +60,15 @@ import {
   abrirHasta, camino, colgar, filasDeMovimientos, periodosDe, queMirar, subtituloHoja, visibles,
   type ApunteIva, type Arbol, type Celda, type Columna, type Hasta, type QueListado,
 } from './arbol'
-import { arbolDetallado, arbolDiarioCon, arbolEstado, arbolIvaCon, arbolMayorCon, arbolSumasComparado, arbolSumasCon, ocultar } from './arbolOpciones'
+import { arbolDetallado, arbolDiarioCon, arbolEstado, arbolIvaCon, arbolMayorCon, arbolSumasComparado, arbolSumasCon, filtrarIva, ocultar } from './arbolOpciones'
 import { excelDeLaHoja, hojaDe, nombreDeFichero, pdfDeLaHoja, textoCelda, textoPagina, textoSigue, type Hoja } from './hoja'
 import {
   AUN, OPCIONES, TITULO_POR_DEFECTO, borrarConfiguracion, columnasDeComparar, guardarConfiguracion, leerConfiguraciones, marcada, texto, valoresPorDefecto,
   type ColumnaPeriodo, type ConfiguracionGuardada, type Opcion, type ValoresOpciones,
 } from './opciones'
-import { apuntesIva, documentoDelAsiento } from './servicio'
+import { apuntesIva, documentoDelAsiento, documentosGuardados, lineasDeLosAsientos, tiposDeRetencion, type DocumentoGuardado } from './servicio'
+import { arbolAcumulados, arbolRetenciones, arbolSuplidos, mesesDe, terceroDe, type ApRetencion, type ApSuplido, type TipoRet } from './arbolLibros'
+import { bajarDocumentos } from './documentos'
 import { BarraSalidas } from './salidas'
 import { mandarPorCorreo, useSalidasPropias, type Salidas } from './salidasNucleo'
 import './listado.css'
@@ -78,6 +81,7 @@ import './listado.css'
 const NOMBRE: Record<QueListado, string> = {
   sumas: 'Sumas y saldos', mayor: 'Mayor', diario: 'Diario resumido', emitidas: 'E-Facturas expedidas', recibidas: 'R-Facturas recibidas',
   detallado: 'Diario detallado', iva: 'Libro de I.V.A.', balance: 'Balance', pyg: 'P. y G.',
+  acumulados: 'Acumulados', retenciones: 'Retenciones', suplidos: 'Suplidos',
 }
 
 /** El ancho de cada columna en pantalla (%), el mismo en el listado y en su total (si el árbol no trae los suyos). */
@@ -91,14 +95,23 @@ const ANCHOS: Record<QueListado, number[]> = {
   detallado: [8, 8, 24, 30, 10, 10, 10],
   balance: [60, 4, 36],
   pyg: [60, 4, 36],
+  // E4c · Las de Libros traen sus anchos en el árbol.
+  acumulados: [10, 90],
+  retenciones: [9, 7, 10, 10, 30, 14, 10, 10],
+  suplidos: [13, 8, 11, 35, 11, 11, 11],
 }
 
 const LIBROS: Record<'emitidas' | 'recibidas', Libro[]> = { emitidas: ['issued'], recibidas: ['received', 'investment'] }
-const conCuentas = (q: QueListado) => q === 'sumas' || q === 'mayor'
+const conCuentas = (q: QueListado) => q === 'sumas' || q === 'mayor' || q === 'acumulados'
+/** E4c · Acumulados no lleva fechas (ERP10: Periodo contable y Mes): el ejercicio entero. */
+const sinFechas = (q: QueListado) => q === 'acumulados'
+/** ¿El panel tiene alguna cuenta que escribir (con la lupa)? */
+const conLupa = (q: QueListado) => conCuentas(q) || OPCIONES[q].some((g) => g.opciones.some((o) => o.tipo === 'cuenta' && !o.aun))
 const esIva = (q: QueListado): q is 'emitidas' | 'recibidas' | 'iva' => q === 'emitidas' || q === 'recibidas' || q === 'iva'
 const cuantasTexto = (q: QueListado, n: number) =>
   q === 'diario' || q === 'detallado' ? `${n} ${n === 1 ? 'asiento' : 'asientos'}` : esIva(q) ? `${n} ${n === 1 ? 'factura' : 'facturas'}`
-    : q === 'balance' || q === 'pyg' ? `${n} ${n === 1 ? 'partida' : 'partidas'}` : `${n} ${n === 1 ? 'cuenta' : 'cuentas'}`
+    : q === 'balance' || q === 'pyg' ? `${n} ${n === 1 ? 'partida' : 'partidas'}` : q === 'retenciones' ? `${n} ${n === 1 ? 'apunte' : 'apuntes'}`
+      : q === 'suplidos' ? `${n} ${n === 1 ? 'movimiento' : 'movimientos'}` : `${n} ${n === 1 ? 'cuenta' : 'cuentas'}`
 
 /** Las opciones que solo cambian la hoja impresa: no rehacen el árbol ni cierran lo abierto. */
 const DE_IMPRESION = new Set(Object.values(OPCIONES).flat().flatMap((g) => g.opciones).filter((o) => o.impresion).map((o) => o.id))
@@ -110,7 +123,10 @@ type Crudo =
   | { que: 'sumas'; saldos: SaldoPartido[]; nombres: Map<string, string>; columnas: { col: ColumnaPeriodo; saldos: SaldoPartido[] | null }[] | null }
   | { que: 'mayor'; ms: Mov[]; contrapartida: Set<string> | null }
   | { que: 'diario' | 'detallado'; ms: Mov[] }
-  | { que: 'iva'; libro: 'issued' | 'received'; anot: AnotacionLibro[]; diario: number | null; apuntes: ApunteIva[] | undefined }
+  | { que: 'iva'; libro: 'issued' | 'received'; anot: AnotacionLibro[]; diario: number | null; apuntes: ApunteIva[] | undefined; conSubcuenta: Set<string> | null; documentos: Map<string, DocumentoGuardado> | null }
+  | { que: 'acumulados'; ms: Mov[]; meses: string[]; nombres: Map<string, string>; anterior: { ms: Mov[]; meses: string[] } | null }
+  | { que: 'retenciones'; rs: ApRetencion[]; terceros: Map<string, { cuenta: string; nombre: string }>; tipos: Map<string, TipoRet> }
+  | { que: 'suplidos'; cuentas: { code: string; name: string }[]; ms: ApSuplido[]; libroDe: Map<string, 'expedidas' | 'recibidas'> }
   | { que: 'balance' | 'pyg'; columnas: { col: ColumnaPeriodo; saldos: SaldoPartido[] | null }[]; lineas: Awaited<ReturnType<typeof leerLineas>>; mapeo: Awaited<ReturnType<typeof leerMapeo>> }
 
 export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada?: string | null }) {
@@ -148,7 +164,9 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   // ── Los datos del informe.
   const porDefecto = () => {
     if (!ejercicio) return null
-    if (esIva(que)) {
+    if (sinFechas(que)) return periodos.find((p) => p.id === 'ejercicio') ?? null
+    if (que === 'suplidos') return periodos.find((p) => p.id === 'ejercicio') ?? null
+    if (esIva(que) || que === 'retenciones') {
       const t = periodos.find((p) => p.id.endsWith('T') && p.desde <= hoy && hoy <= p.hasta)
       if (t) return t
     }
@@ -167,9 +185,12 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   const [todas, setTodas] = useState(false)
   const faltaCuenta = que === 'mayor' && !rango.desde && !rango.hasta && !todas
   const contrapartida = que === 'mayor' ? texto(vals, 'contrapartida').trim() : ''
+  // E4c · E-/R-Facturas y el libro de I.V.A.: la Subcuenta (los asientos que la tocan) y la Gestión documental se leen.
+  const ivaSubcuenta = esIva(que) ? texto(vals, 'subcuenta').trim() : ''
+  const gestion = (que === 'emitidas' || que === 'recibidas') && marcada(vals, 'gestionDocumental')
 
   // ── Leer: con las funciones de los listados de hoy. Lo que cambia la lectura va en la clave; lo demás se pinta al momento.
-  const clave = `${que}:${ef}:${accountId}:${activa?.id}:${ejercicio?.id}:${desde}:${hasta}:${conCuentas(que) ? `${rango.desde}-${rango.hasta}${todas ? ':todas' : ''}` : ''}:${comparar}:${contrapartida}`
+  const clave = `${que}:${ef}:${accountId}:${activa?.id}:${ejercicio?.id}:${desde}:${hasta}:${conCuentas(que) ? `${rango.desde}-${rango.hasta}${todas ? ':todas' : ''}` : ''}:${comparar}:${contrapartida}:${ivaSubcuenta}:${gestion ? 'docs' : ''}`
   const listo = !!(accountId && activa && ejercicio && desde && hasta) && !faltaCuenta
   const crudo = useLeer<Crudo>(listo ? async () => {
     const empresa = activa!.id
@@ -191,6 +212,37 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       return { que: 'mayor', ms, contrapartida: cp }
     }
     if (que === 'diario' || que === 'detallado') return { que, ms: await movimientos(accountId!, empresa, desde, hasta) }
+    if (que === 'acumulados') {
+      // E4c · Los movimientos del ejercicio entero (por páginas: la pantalla de antes cortaba en 1.000 filas) y, para
+      // comparar, los del ejercicio anterior si está en Sumied.
+      const ant = comparar === 'anio' ? (ejs.datos ?? []).filter((e) => e.fin < ejercicio!.inicio).sort((x, y) => y.fin.localeCompare(x.fin))[0] ?? null : null
+      const [ms, plan, msAnt] = await Promise.all([movimientos(accountId!, empresa, ejercicio!.inicio, ejercicio!.fin), planDeEmpresa(accountId!, empresa),
+        ant ? movimientos(accountId!, empresa, ant.inicio, ant.fin) : Promise.resolve(null)])
+      // Los nombres de los grupos, subgrupos y cuentas (Nivel del listado), de una vez: cambiar el nivel no vuelve a leer.
+      const prefijos = [...new Set([...ms, ...(msAnt ?? [])].flatMap((m) => [1, 2, 3].map((n) => m.cuenta.slice(0, n))))]
+      const nombres = await nombresPgc(plan, prefijos)
+      return { que: 'acumulados', ms, meses: mesesDe(ejercicio!.inicio, ejercicio!.fin), nombres, anterior: ant && msAnt ? { ms: msAnt, meses: mesesDe(ant.inicio, ant.fin) } : null }
+    }
+    if (que === 'retenciones') {
+      const rs = await retenciones(accountId!, empresa, desde, hasta)
+      const [lineas, tipos] = await Promise.all([lineasDeLosAsientos(accountId!, rs.map((r) => r.entryId)), tiposDeRetencion(rs.map((r) => r.tipoId).filter((x): x is string => !!x))])
+      const terceros = new Map<string, { cuenta: string; nombre: string }>()
+      for (const [e, ls] of lineas) { const t = terceroDe(ls); if (t) terceros.set(e, t) }
+      return { que: 'retenciones', rs, terceros, tipos }
+    }
+    if (que === 'suplidos') {
+      // Como la pantalla de siempre: el mayor de cada cuenta de suplidos, desde el primer día del ejercicio (el saldo inicial).
+      const cuentasSup = await cuentasDeSuplidos(accountId!, empresa)
+      const ms = (await Promise.all(cuentasSup.map((x) => movimientos(accountId!, empresa, ejercicio!.inicio, hasta, x.code)))).flat()
+      const lineas = await lineasDeLosAsientos(accountId!, ms.filter((m) => m.fecha >= desde).map((m) => m.entryId))
+      const libroDe = new Map<string, 'expedidas' | 'recibidas'>()
+      for (const [e, ls] of lineas) {
+        const l = ls.find((x) => x.libro)?.libro
+        if (l === 'issued') libroDe.set(e, 'expedidas')
+        else if (l === 'received' || l === 'investment') libroDe.set(e, 'recibidas')
+      }
+      return { que: 'suplidos', cuentas: cuentasSup, ms, libroDe }
+    }
     if (que === 'balance' || que === 'pyg') {
       const plan = await planDeEmpresa(accountId!, empresa)
       const modelo: Modelo = ejercicio!.modelo?.elegido ?? (plan === 'pymes' ? 'pymes' : 'abreviado')
@@ -203,7 +255,10 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
     const diario = await movimientoIva(accountId!, empresa, libro, desde, hasta)
     // E4 · Los apuntes uno a uno solo para decir por qué no cuadra (el cuadre es el de hoy).
     const apuntes = cuadreConDiario(anot, libro, diario).cuadra ? undefined : await apuntesIva(accountId!, empresa, libro, desde, hasta)
-    return { que: 'iva', libro, anot, diario, apuntes }
+    // E4c · Subcuenta: los asientos que tocan esa cuenta (o las que empiezan así), como la Contrapartida del mayor.
+    const conSubcuenta = ivaSubcuenta ? new Set((await movimientos(accountId!, empresa, desde, hasta, ivaSubcuenta)).map((m) => m.entryId)) : null
+    const documentos = gestion ? await documentosGuardados(accountId!, anot) : null
+    return { que: 'iva', libro, anot, diario, apuntes, conSubcuenta, documentos }
   } : null, clave)
 
   // ── El árbol, con las opciones: se rehace al cambiar una (sin volver a leer).
@@ -223,8 +278,11 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
         : s.map((y) => ({ code: y.code, name: y.name, templateCode: y.templateCode, debe: y.periodoDebe, haber: y.periodoHaber })))
       return arbolEstado(x.que, x.columnas.map(({ col, saldos }) => ({ col, r: saldos ? calcularEstado(x.que, x.lineas, mapeo, conv(saldos)) : null })), valsArbol)
     }
+    if (x.que === 'acumulados') return arbolAcumulados(x.ms, x.meses, valsArbol, rango, x.nombres, x.anterior)
+    if (x.que === 'retenciones') return arbolRetenciones(x.rs, x.terceros, x.tipos, valsArbol)
+    if (x.que === 'suplidos') return arbolSuplidos(x.cuentas, x.ms, x.libroDe, desde, hasta, valsArbol)
     if (x.que !== 'iva') return null
-    return arbolIvaCon(x.anot, x.libro, x.diario, x.apuntes, valsArbol)
+    return arbolIvaCon(x.anot, x.libro, x.diario, x.apuntes, valsArbol, x.conSubcuenta, x.documentos ? new Set(x.documentos.keys()) : null)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [crudo.datos, valsArbol])
 
@@ -238,6 +296,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   const ab = useMemo(() => {
     if (abiertas?.clave === claveArbol) return abiertas.ids
     if (!a) return new Set<string>()
+    if (que === 'retenciones' || que === 'suplidos') return abrirHasta(a, 'todo')
     if (que === 'balance' || que === 'pyg') return new Set([...a.filas.values()].filter((f) => f.hijos.some((h) => a.filas.get(h)?.clase !== 'movimiento')).map((f) => f.id))
     return abrirHasta(a, que === 'sumas' || esIva(que) || que === 'detallado' ? 3 : que === 'mayor' && a.raiz.length === 1 ? 'todo' : 1)
   }, [abiertas, claveArbol, a, que])
@@ -245,7 +304,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   const [sel, setSel] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
 
-  const cuentas = useLeer(conCuentas(que) && activa && ejercicio ? () => cuentasConSaldo(activa.id, ejercicio.inicio, ejercicio.fin) : null, `${activa?.id}:${ejercicio?.id}`)
+  const cuentas = useLeer(conLupa(que) && activa && ejercicio ? () => cuentasConSaldo(activa.id, ejercicio.inicio, ejercicio.fin) : null, `${activa?.id}:${ejercicio?.id}`)
 
   /** Lee y cuelga los movimientos de unas subcuentas de sumas y saldos (de una en una, o todas de una vez). */
   const leerMovimientos = async (base: Arbol, ids: string[]): Promise<Arbol> => {
@@ -369,7 +428,26 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   }
   // E4 · Las cinco salidas de ERP10 (Pantalla, Imprimir, PDF, XLS, Correo), arriba a la izquierda de la ventana: las pone
   // la ventana de Listados (SalidasDeLaVentana); sin ella (fuera del marco), el listado las pinta él.
-  const salidas: Salidas = { listo: !!a, enPantalla: imprimiendo, pantalla: () => { setPagina(0); setImprimiendo((x) => !x) }, imprimir, pdf: bajarPdf, xls: bajarExcel, correo }
+  /**
+   * E4c · «Descarga de documentos» (E-/R-Facturas, como el libro de requerimientos de ERP10): un ZIP con los documentos
+   * guardados de las facturas que salen en el listado (el periodo y los filtros puestos).
+   */
+  const [bajando, setBajando] = useState(false)
+  const documentos = async () => {
+    const x = crudo.datos
+    if (!x || x.que !== 'iva' || !accountId || bajando) return
+    setBajando(true)
+    try {
+      const facturas = filtrarIva(x.anot, vals, x.conSubcuenta)
+      setHecho('Buscando los documentos guardados…')
+      const docs = x.documentos ?? await documentosGuardados(accountId, facturas)
+      setHecho(await bajarDocumentos({ titulo: NOMBRE[que], desde, hasta, facturas, docs, avance: setHecho }))
+    } catch (e) {
+      setHecho(`No se ha podido hacer el ZIP: ${e instanceof Error ? e.message : String(e)}`)
+    } finally { setBajando(false) }
+  }
+  const salidas: Salidas = { listo: !!a, enPantalla: imprimiendo, pantalla: () => { setPagina(0); setImprimiendo((x) => !x) }, imprimir, pdf: bajarPdf, xls: bajarExcel, correo,
+    ...(que === 'emitidas' || que === 'recibidas' ? { documentos } : {}) }
   const enVentana = useSalidasPropias(salidas)
 
   // ── Las configuraciones guardadas (ERP10: la lista de al lado del correo).
@@ -405,7 +483,8 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   const pc = primeraCifra(columnas)
   // E4 · Con muchas columnas (comparativas) y en el balance y la PyG (sus filas no tienen documento), el listado a todo el
   // ancho, sin el panel del documento.
-  const anchoEntero = que === 'balance' || que === 'pyg' || columnas.length > 8
+  // E4c · Acumulados (un mes por columna) y Retenciones (8 columnas con el tercero y el modelo), también a todo el ancho.
+  const anchoEntero = que === 'balance' || que === 'pyg' || que === 'acumulados' || que === 'retenciones' || columnas.length > 8
 
   return (
     <div className="kl-listado" ref={raiz} data-prueba="listado-nucleo" data-listado={que} aria-busy={cargando || undefined}
@@ -480,19 +559,26 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
                 <button type="button" className="kl-plegar" aria-expanded={panel} aria-controls="kl-panel-opciones" onClick={() => setPanel(!panel)}>
                   <span aria-hidden="true">{panel ? '⌄' : '›'}</span> Datos del informe
                 </button>
-                <select aria-label="Periodo" value={elegido} onChange={(e) => { const p = periodos.find((x) => x.id === e.target.value); if (p) ponerFechas(p.desde, p.hasta) }}>
-                  {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-                  {elegido === 'otras' && <option value="otras">Otras fechas</option>}
-                </select>
-                <span className="kl-apoyo">del</span>
-                <CasillaFecha id="kl-desde" etiqueta="Desde" iso={desde} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f, f > hasta ? f : hasta)} />
-                <span className="kl-apoyo">al</span>
-                <CasillaFecha id="kl-hasta" etiqueta="Hasta" iso={hasta} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f < desde ? f : desde, f)} />
+                {sinFechas(que) ? (
+                  // E4c · Acumulados, como ERP10: el Periodo contable (el ejercicio de arriba) y el «Mes» del panel; sin fechas.
+                  <span className="kl-apoyo" data-prueba="periodo-contable">Periodo contable <strong>{ejercicio ? `Ejercicio ${ejercicio.code}` : ''}</strong></span>
+                ) : (
+                  <>
+                    <select aria-label="Periodo" value={elegido} onChange={(e) => { const p = periodos.find((x) => x.id === e.target.value); if (p) ponerFechas(p.desde, p.hasta) }}>
+                      {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                      {elegido === 'otras' && <option value="otras">Otras fechas</option>}
+                    </select>
+                    <span className="kl-apoyo">del</span>
+                    <CasillaFecha id="kl-desde" etiqueta="Desde" iso={desde} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f, f > hasta ? f : hasta)} />
+                    <span className="kl-apoyo">al</span>
+                    <CasillaFecha id="kl-hasta" etiqueta="Hasta" iso={hasta} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f < desde ? f : desde, f)} />
+                  </>
+                )}
                 {conCuentas(que) && (
                   <>
-                    <span className="kl-apoyo">De la cuenta</span>
+                    <span className="kl-apoyo">{que === 'acumulados' ? 'Subcuenta inicial' : 'De la cuenta'}</span>
                     <CasillaCuenta id="kl-cuenta-desde" etiqueta="De la cuenta" valor={rango.desde} marca="primera" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, desde: v }))} />
-                    <span className="kl-apoyo">a la</span>
+                    <span className="kl-apoyo">{que === 'acumulados' ? 'final' : 'a la'}</span>
                     <CasillaCuenta id="kl-cuenta-hasta" etiqueta="A la cuenta" valor={rango.hasta} marca="última" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, hasta: v }))} />
                   </>
                 )}
@@ -538,9 +624,9 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
                     <tr>
                       <td colSpan={pc}>
                         <strong>{av?.totalNombre ?? 'Total'}</strong>
-                        <span className="kl-abrir">Abrir: {(['todo', 3, 1] as Hasta[]).map((h, i) => (
+                        {que !== 'acumulados' && <span className="kl-abrir">Abrir: {(['todo', 3, 1] as Hasta[]).map((h, i) => (
                           <span key={String(h)}>{i > 0 && ' · '}<button type="button" className="kf-enlace" onClick={() => a && void abrir(abrirHasta(a, h))}>{h === 'todo' ? 'todo' : h === 3 ? 'a 3 cifras' : 'a 1 cifra'}</button></span>
-                        ))}</span>
+                        ))}</span>}
                       </td>
                       {av?.total.slice(pc).map((v, k) => <td key={k} className="kl-der" data-prueba={`total-${columnas[pc + k]?.titulo}`}>{columnas[pc + k] ? textoCelda(v, columnas[pc + k]) : ''}</td>)}
                     </tr>
@@ -593,7 +679,7 @@ function PanelOpciones({ que, vals, poner, cuentas, empresa }: { que: QueListado
   const grupos = OPCIONES[que]
   return (
     <div className="kl-panel" id="kl-panel-opciones" role="region" aria-label="Datos del informe">
-      {que === 'iva' && (
+      {(que === 'iva' || que === 'emitidas' || que === 'recibidas') && (
         <fieldset className="kl-grupo">
           <legend>Seleccione la empresa</legend>
           <label className="kl-op"><span>Empresa</span><input value={empresa} readOnly aria-readonly="true" /></label>
@@ -624,7 +710,7 @@ function ControlOpcion({ o, valor, poner, cuentas }: { o: Opcion; valor: string 
     <label className="kl-op" htmlFor={id} title={o.aun ? AUN : o.ayuda} data-aun={o.aun || undefined} data-tipo={o.tipo}>
       <span>{o.etiqueta}{marca}</span>
       {o.tipo === 'lista' ? (
-        <select id={id} value={typeof valor === 'string' ? valor : ''} disabled={o.aun} onChange={(e) => poner(e.target.value)}>
+        <select id={id} value={typeof valor === 'string' ? valor : ''} disabled={o.aun || o.fijo} data-fijo={o.fijo || undefined} onChange={(e) => poner(e.target.value)}>
           {o.elecciones!.map((x) => <option key={x.valor} value={x.valor} disabled={x.aun}>{x.texto}{x.aun ? ` (${AUN.toLowerCase()})` : ''}</option>)}
         </select>
       ) : o.tipo === 'cuenta' && !o.aun ? (

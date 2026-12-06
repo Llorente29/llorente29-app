@@ -16,6 +16,10 @@ const DE_LA_ACCION: Record<string, QueListado> = {
   // E4 (06/12) · Diario › Detallado y Generales › I.V.A. (el libro con «Tipo de facturas»), como ERP10.
   'diario-detallado': 'detallado',
   'libro-iva': 'iva',
+  // E4c (06/12) · Las de Libros con su ventana de ERP10 (capturas de Julio): Acumulados, Retenciones y Suplidos.
+  acumulados: 'acumulados',
+  retenciones: 'retenciones',
+  suplidos: 'suplidos',
 }
 
 /**

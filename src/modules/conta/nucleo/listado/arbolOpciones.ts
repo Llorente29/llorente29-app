@@ -402,14 +402,43 @@ const trimestre = (f: string) => `${Math.floor((Number(f.slice(5, 7)) - 1) / 3) 
  * orden delante), Totales por trimestre (los grupos, por trimestre y no por mes), Imprimir sólo resumen y No imprimir
  * resumen (el resumen por tipo de I.V.A., al final). El cuadre con el diario es el de siempre (todo el libro).
  */
-export function arbolIvaCon(anotaciones: readonly AnotacionLibro[], libro: 'issued' | 'received', diario: number | null, apuntes: readonly ApunteIva[] | undefined, v: ValoresOpciones): Arbol {
+/**
+ * E4c · Las facturas que pasan los filtros del listado (Modificación de bases y cuotas, Serie, N.I.F., Actividad y, desde
+ * el E4c, Subcuenta: las de los asientos que tocan esa cuenta). Las mismas que salen en el listado y en el ZIP.
+ */
+export function filtrarIva(anotaciones: readonly AnotacionLibro[], v: ValoresOpciones, conSubcuenta: ReadonlySet<string> | null = null): AnotacionLibro[] {
   const serie = texto(v, 'serieFactura').trim().toLowerCase()
   const nif = texto(v, 'nif').trim().toUpperCase().replace(/[\s.-]/g, '')
   const actividad = texto(v, 'actividadIva').trim()
   const vale = (a: AnotacionLibro) => (!marcada(v, 'modificacion') || a.invoiceType.startsWith('R') || !!a.correctsRef)
     && (!serie || (a.series ?? '').toLowerCase() === serie) && (!nif || (a.counterpartTaxId ?? '').toUpperCase().replace(/[\s.-]/g, '') === nif)
-    && (!actividad || a.activityCode === actividad)
-  const filtrado = anotaciones.filter(vale)
+    && (!actividad || a.activityCode === actividad) && (!conSubcuenta || conSubcuenta.has(a.entryId))
+  return anotaciones.filter(vale)
+}
+
+/**
+ * El libro de I.V.A. con sus opciones. E4c · `conSubcuenta`: los asientos que tocan la Subcuenta pedida (null: sin ese
+ * filtro). `documentos`: con «Gestión documental» marcada, qué asientos tienen su documento guardado en Sumied (una
+ * columna «Documento» al final: Sí / No).
+ */
+export function arbolIvaCon(anotaciones: readonly AnotacionLibro[], libro: 'issued' | 'received', diario: number | null, apuntes: readonly ApunteIva[] | undefined, v: ValoresOpciones,
+  conSubcuenta: ReadonlySet<string> | null = null, documentos: ReadonlySet<string> | null = null): Arbol {
+  const a = arbolIvaSinDocumentos(anotaciones, libro, diario, apuntes, v, conSubcuenta)
+  if (!marcada(v, 'gestionDocumental') || !documentos) return a
+  const filas = new Map<string, Fila>()
+  for (const [id, f] of a.filas) filas.set(id, { ...f, celdas: [...f.celdas, f.clase === 'factura' && f.entryId ? (documentos.has(f.entryId) ? 'Sí' : 'No') : ''] })
+  const anchos = a.anchos ?? [11, 15, 12, 20, 11, 6, 12, 13]
+  const mm = a.hoja?.anchos ?? [22, 34, 26, 85, 28, 14, 28, 32]
+  return {
+    ...a, filas, columnas: [...a.columnas, col('Documento', false)], total: [...a.total, null],
+    // El sitio de la columna nueva sale del nombre (la columna más ancha).
+    anchos: anchos.map((x, i) => (i === anchos.indexOf(Math.max(...anchos)) ? x - 7 : x)).concat(7),
+    hoja: { ...(a.hoja ?? { apaisada: true, sumar: [4, 6, 7], soloHojas: false }), anchos: mm.map((x, i) => (i === mm.indexOf(Math.max(...mm)) ? x - 18 : x)).concat(18) },
+  }
+}
+
+function arbolIvaSinDocumentos(anotaciones: readonly AnotacionLibro[], libro: 'issued' | 'received', diario: number | null, apuntes: readonly ApunteIva[] | undefined, v: ValoresOpciones, conSubcuenta: ReadonlySet<string> | null): Arbol {
+  const filtrado = filtrarIva(anotaciones, v, conSubcuenta)
   const base = arbolIva(filtrado, libro, filtrado.length === anotaciones.length ? diario : null, apuntes)
   let a: Arbol = filtrado.length === anotaciones.length ? base : { ...base, avisos: [...base.avisos, 'Con filtros: el libro no se compara con el diario (solo cuadra el libro entero).'] }
   // Ordenación y trimestres: se rehacen los grupos con las mismas facturas.

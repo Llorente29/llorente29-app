@@ -33,6 +33,8 @@ export interface Opcion {
   mejora?: boolean
   /** Una frase de ayuda, en palabras de la calle. */
   ayuda?: string
+  /** E4c · Fijo, en gris, como en ERP10 (se ve, no se cambia: «Tipo de libro registro» del libro de requerimientos). */
+  fijo?: boolean
 }
 
 export interface GrupoOpciones { titulo: string; opciones: Opcion[] }
@@ -59,6 +61,14 @@ export const COMPARAR: Eleccion[] = [
 const comparar: Opcion = { id: 'comparar', etiqueta: 'Comparar', tipo: 'lista', elecciones: COMPARAR, mejora: true, ayuda: 'Columnas por meses o por trimestres, o al lado el año anterior o el periodo anterior con la diferencia.' }
 const diferencia: Opcion = { id: 'diferencia', etiqueta: 'Diferencia en € y %', tipo: 'casilla', mejora: true, ayuda: 'Al comparar con el año o el periodo anterior: lo que cambia, en euros y en tanto por ciento.' }
 const conTotal: Opcion = { id: 'conTotal', etiqueta: 'Columna de total', tipo: 'casilla', mejora: true, ayuda: 'Por meses o por trimestres: la suma de todas las columnas al final.' }
+
+/** Los meses de ERP10 (el «Mes» de Acumulados: 12 · Diciembre). */
+const MESES_ERP10: Eleccion[] = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'].map((m, i) => ({ valor: String(i + 1), texto: `${i + 1} · ${m}` }))
+
+/** Qué es cada modelo de retenciones, en llano (los mismos nombres que la pantalla de Retenciones de siempre). */
+export const MODELOS_RETENCION: Record<string, string> = {
+  '111': 'trabajadores y profesionales', '115': 'alquileres', '123': 'intereses y dividendos', '216': 'no residentes',
+}
 
 /** Las opciones de cada listado, en los grupos y con los nombres de su ventana de ERP10. */
 export const OPCIONES: Record<QueListado, GrupoOpciones[]> = {
@@ -150,7 +160,53 @@ export const OPCIONES: Record<QueListado, GrupoOpciones[]> = {
     { titulo: 'Otros datos', opciones: [ACTIVIDAD] },
   ],
   iva: [], emitidas: [], recibidas: [],
+  // E4c (06/12) · Las de Libros, con su ventana de ERP10 (capturas de Julio del 06/12: acumulados, retenciones, suplidos).
+  acumulados: [
+    { titulo: 'Datos del informe', opciones: [
+      { id: 'nivel', etiqueta: 'Nivel del listado', tipo: 'lista', elecciones: [{ valor: 'subcuenta', texto: 'Subcuenta' }, { valor: '3', texto: 'Cuenta' }, { valor: '2', texto: 'Subgrupo' }, { valor: '1', texto: 'Grupo' }] },
+      { id: 'tipoListado', etiqueta: 'Tipo de listado', tipo: 'lista', elecciones: [{ valor: 'acumulados', texto: 'Saldos acumulados' }, { valor: 'mes', texto: 'Movimiento de cada mes' }],
+        ayuda: 'Saldos acumulados: el saldo de cada cuenta al final de cada mes. Movimiento de cada mes: lo que se movió solo en ese mes (Debe − Haber).' },
+      { id: 'mes', etiqueta: 'Mes', tipo: 'lista', elecciones: MESES_ERP10, ayuda: 'Hasta qué mes salen las columnas.' },
+      { id: 'comparar', etiqueta: 'Comparar', tipo: 'lista', elecciones: [{ valor: 'no', texto: 'Sin comparar' }, { valor: 'anio', texto: 'Con el año anterior' }], mejora: true,
+        ayuda: 'Al final, lo mismo en el año anterior (al mismo mes) y la diferencia en € y %.' },
+      { id: 'conTotal', etiqueta: 'Columna de total', tipo: 'casilla', mejora: true, ayuda: 'Con «Movimiento de cada mes»: la suma de los meses al final.' },
+    ] },
+    { titulo: 'Configuración del informe', opciones: [titulo, fechaListado] },
+  ],
+  retenciones: [
+    { titulo: 'Datos del informe', opciones: [
+      { id: 'tipoMovimientos', etiqueta: 'Tipo de movimientos', tipo: 'lista', elecciones: [{ valor: 'todos', texto: 'Recibidas y expedidas' }, { valor: 'recibidas', texto: 'Facturas recibidas' }, { valor: 'expedidas', texto: 'Facturas expedidas' }],
+        ayuda: 'Facturas recibidas: lo que tú retienes (la 4751), lo que ingresas con el 111 o el 115. Facturas expedidas: lo que te retienen a ti (la 473).' },
+      { id: 'ordenacion', etiqueta: 'Ordenación', tipo: 'lista', elecciones: [{ valor: 'documento', texto: 'Serie.Documento' }, { valor: 'fecha', texto: 'Fecha' }, { valor: 'subcuenta', texto: 'Subcuenta' }] },
+    ] },
+    { titulo: 'Filtrado de datos', opciones: [
+      { id: 'tipoRetencion', etiqueta: 'Tipo de retención', tipo: 'lista', elecciones: [{ valor: '', texto: 'Todas' }, ...Object.entries(MODELOS_RETENCION).map(([m, t]) => ({ valor: m, texto: `${m} · ${t}` }))] },
+      { id: 'subcuenta', etiqueta: 'Subcuenta', tipo: 'cuenta', ayuda: 'Solo las de ese proveedor, trabajador o cliente (o las cuentas que empiezan así).' },
+      serie,
+      { id: 'agrupar', etiqueta: 'Agrupar por subcuenta', tipo: 'casilla', ayuda: 'Las retenciones de cada proveedor, trabajador o cliente juntas, con su suma.' },
+      { id: 'territoriales', etiqueta: 'Mostrar datos territoriales', tipo: 'casilla', aun: true },
+    ] },
+    { titulo: 'Configuración del informe', opciones: [
+      titulo, fechaListado,
+      { id: 'porModelo', etiqueta: 'Totales por modelo y trimestre', tipo: 'casilla', mejora: true, ayuda: 'Al final, lo retenido de cada modelo (111, 115…) en cada trimestre: lo que va en cada declaración.' },
+      { id: 'porClave', etiqueta: 'Totales por clave del 190', tipo: 'casilla', mejora: true, ayuda: 'Al final, la base y lo retenido de cada clave y subclave del 190 (y del 180 en los alquileres): lo del resumen anual.' },
+    ] },
+  ],
+  suplidos: [
+    { titulo: 'Datos del informe', opciones: [
+      { id: 'tipoMovimientos', etiqueta: 'Tipo de movimientos', tipo: 'lista', elecciones: [{ valor: 'todos', texto: 'Todos' }, { valor: 'expedidas', texto: 'Expedidas' }, { valor: 'recibidas', texto: 'Recibidas' }],
+        ayuda: 'Expedidas: los suplidos de las facturas que haces. Recibidas: los de las facturas que te llegan. Todos: también lo apuntado a mano.' },
+      { id: 'ordenacion', etiqueta: 'Ordenación', tipo: 'lista', elecciones: [{ valor: 'fecha', texto: 'Fecha' }, { valor: 'documento', texto: 'Serie.Documento' }] },
+    ] },
+    { titulo: 'Filtrado de datos', opciones: [
+      { id: 'subcuenta', etiqueta: 'Subcuenta', tipo: 'cuenta', ayuda: 'Solo esa cuenta de suplidos (o las que empiezan así).' },
+      serie,
+      { id: 'agrupar', etiqueta: 'Agrupar por subcuenta', tipo: 'casilla', ayuda: 'Cada cuenta de suplidos con sus movimientos y su saldo, como el mayor.' },
+    ] },
+    { titulo: 'Configuración del informe', opciones: [titulo, fechaListado] },
+  ],
 }
+
 
 const OPCIONES_IVA = (conTipo: boolean): GrupoOpciones[] => [
   { titulo: 'Datos del informe', opciones: [
@@ -161,7 +217,7 @@ const OPCIONES_IVA = (conTipo: boolean): GrupoOpciones[] => [
     { id: 'tipoLibro', etiqueta: 'Tipo de libro de I.V.A.', tipo: 'texto', aun: true },
     { id: 'modificacion', etiqueta: 'Modificación de bases y cuotas', tipo: 'casilla', ayuda: 'Solo las rectificativas.' },
     { id: 'serieFactura', etiqueta: 'Serie', tipo: 'texto', ayuda: 'Solo las facturas de esa serie (vacío: todas).' },
-    { id: 'subcuenta', etiqueta: 'Subcuenta', tipo: 'cuenta', aun: true },
+    { id: 'subcuenta', etiqueta: 'Subcuenta', tipo: 'cuenta', ayuda: 'Solo las facturas cuyo asiento toca esa cuenta (el cliente o el proveedor, o las que empiezan así).' },
     { id: 'nif', etiqueta: 'N.I.F.', tipo: 'texto', ayuda: 'Solo las de ese cliente o proveedor.' },
   ] },
   { titulo: 'Configuración del informe', opciones: [
@@ -176,8 +232,37 @@ const OPCIONES_IVA = (conTipo: boolean): GrupoOpciones[] => [
   { titulo: 'Descarga de documentos', opciones: [{ id: 'ruta', etiqueta: 'Ruta de descarga de documentos', tipo: 'texto', aun: true }] },
 ]
 OPCIONES.iva = OPCIONES_IVA(true)
-OPCIONES.emitidas = OPCIONES_IVA(false)
-OPCIONES.recibidas = OPCIONES_IVA(false)
+
+/**
+ * E4c (06/12) · E-Facturas expedidas y R-Facturas recibidas abren en ERP10 el «Libro de requerimientos de facturas»
+ * (captura de Julio del 06/12): «Seleccione la empresa» (la pone el panel), «Datos del informe» (Tipo de libro registro,
+ * fijo y en gris como en ERP10; las fechas, en la fila de arriba; Subcuenta, N.I.F., Gestión documental) y «Descarga de
+ * documentos». Lo que estos dos listados ya hacían (del libro de I.V.A.) sigue, como «Más de Sumied».
+ */
+const OPCIONES_REQUERIMIENTOS = (libro: 'emitidas' | 'recibidas'): GrupoOpciones[] => [
+  { titulo: 'Datos del informe', opciones: [
+    { id: 'tipoLibro', etiqueta: 'Tipo de libro registro', tipo: 'lista', fijo: true,
+      elecciones: [libro === 'emitidas' ? { valor: 'E', texto: 'E. Facturas expedidas - IVA -' } : { valor: 'R', texto: 'R. Facturas recibidas - IVA -' }] },
+    { id: 'subcuenta', etiqueta: 'Subcuenta', tipo: 'cuenta', ayuda: 'Solo las facturas cuyo asiento toca esa cuenta (el cliente o el proveedor, o las que empiezan así).' },
+    { id: 'nif', etiqueta: 'N.I.F.', tipo: 'texto', ayuda: 'Solo las de ese cliente o proveedor.' },
+    { id: 'gestionDocumental', etiqueta: 'Gestión documental', tipo: 'casilla', ayuda: 'Una columna «Documento» que dice si Sumied tiene guardado el PDF de cada factura (lo que baja «Descarga de documentos»).' },
+  ] },
+  { titulo: 'Descarga de documentos', opciones: [
+    { id: 'ruta', etiqueta: 'Ruta de descarga de documentos', tipo: 'texto', aun: true, ayuda: 'El ZIP va a la carpeta de descargas del navegador.' },
+  ] },
+  { titulo: 'Configuración del informe', opciones: [
+    titulo, fechaListado,
+    { id: 'ordenacion', etiqueta: 'Ordenación', tipo: 'lista', mejora: true, elecciones: [{ valor: 'fecha', texto: 'Fecha' }, { valor: 'numero', texto: 'Número' }, { valor: 'nif', texto: 'N.I.F.' }] },
+    { id: 'serieFactura', etiqueta: 'Serie', tipo: 'texto', mejora: true, ayuda: 'Solo las facturas de esa serie (vacío: todas).' },
+    { id: 'numeroDocumento', etiqueta: 'Imprimir nº documento', tipo: 'casilla', mejora: true, ayuda: 'La columna «Número» de la factura.' },
+    { id: 'soloResumen', etiqueta: 'Imprimir sólo resumen', tipo: 'casilla', mejora: true, ayuda: 'Solo el resumen por tipo de I.V.A., sin las facturas.' },
+    { id: 'sinResumen', etiqueta: 'No imprimir resumen', tipo: 'casilla', mejora: true },
+    { id: 'renumerar', etiqueta: 'Renumerar documentos', tipo: 'casilla', mejora: true, ayuda: 'Un número de orden 1, 2, 3… delante de cada factura.' },
+    { id: 'porTrimestre', etiqueta: 'Totales por trimestre', tipo: 'casilla', mejora: true, ayuda: 'Las facturas por trimestre (si no, por mes).' },
+  ] },
+]
+OPCIONES.emitidas = OPCIONES_REQUERIMIENTOS('emitidas')
+OPCIONES.recibidas = OPCIONES_REQUERIMIENTOS('recibidas')
 
 /** El título de la hoja por defecto: el de ERP10. */
 export const TITULO_POR_DEFECTO: Record<QueListado, string> = {
@@ -190,6 +275,9 @@ export const TITULO_POR_DEFECTO: Record<QueListado, string> = {
   iva: 'Libro registro de facturas expedidas',
   emitidas: 'Libro registro de facturas expedidas',
   recibidas: 'Libro registro de facturas recibidas',
+  acumulados: 'Listado de acumulados mensuales',
+  retenciones: 'Listado de retenciones',
+  suplidos: 'Libro registro de suplidos',
 }
 
 /**
@@ -206,7 +294,12 @@ export function valoresPorDefecto(que: QueListado, hoy: string): ValoresOpciones
     case 'balance': case 'pyg': return { ...comun, vista: 'cuentas', comparar: 'no', diferencia: true, conTotal: true, saldosACero: false }
     case 'detallado': return { ...comun, acotacion: 'fecha', asientoDesde: '', asientoHasta: '', ordenacion: 'fecha', serie: '', matricial: false, paginaPorMes: false, numeroDocumento: true, totalizar: false }
     case 'diario': return { ...comun, agrupacion: 'subcuenta', serie: '', paginaPorPeriodo: false, repetirCabecera: false }
-    default: return { ...comun, tipoFacturas: que === 'recibidas' ? 'recibidas' : 'emitidas', ordenacion: 'fecha', tipoLibro: '', modificacion: false, serieFactura: '', subcuenta: '', nif: '',
+    // E4c · Las de Libros: lo de la pantalla de siempre donde ERP10 marca otra cosa (Retenciones con las dos clases y con
+    // los totales por modelo y trimestre; Suplidos con todos los movimientos y agrupados por cuenta, como el mayor).
+    case 'acumulados': return { ...comun, nivel: 'subcuenta', tipoListado: 'acumulados', mes: '12', comparar: 'no', conTotal: true }
+    case 'retenciones': return { ...comun, tipoMovimientos: 'todos', ordenacion: 'fecha', tipoRetencion: '', subcuenta: '', serie: '', agrupar: false, territoriales: false, porModelo: true, porClave: false }
+    case 'suplidos': return { ...comun, tipoMovimientos: 'todos', ordenacion: 'fecha', subcuenta: '', serie: '', agrupar: true }
+    default: return { ...comun, tipoFacturas: que === 'recibidas' ? 'recibidas' : 'emitidas', ordenacion: 'fecha', tipoLibro: que === 'emitidas' ? 'E' : que === 'recibidas' ? 'R' : '', modificacion: false, serieFactura: '', subcuenta: '', nif: '', gestionDocumental: false,
       numeroDocumento: true, soloResumen: false, sinResumen: false, renumerar: false, porTrimestre: false, actividadIva: '', ruta: '' }
   }
 }
@@ -220,7 +313,10 @@ export const QUE_LEE: Partial<Record<QueListado, string[]>> = {
   sumas: ['comparar'],
   balance: ['comparar'],
   pyg: ['comparar'],
-  iva: ['tipoFacturas'],
+  iva: ['tipoFacturas', 'subcuenta'],
+  emitidas: ['subcuenta', 'gestionDocumental'],
+  recibidas: ['subcuenta', 'gestionDocumental'],
+  acumulados: ['comparar'],
 }
 
 // ── Las comparativas ──────────────────────────────────────────────────────

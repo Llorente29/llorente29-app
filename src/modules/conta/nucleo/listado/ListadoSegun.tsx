@@ -11,6 +11,8 @@
 //   · plan/:codigo (lo que abre F5) → el mayor de esa cuenta.
 //   · E4 · libros/balances/balance?ver=listado y libros/balances/pyg?ver=listado → el balance y la PyG con comparativas;
 //     libros/diario/diario-detallado → el diario detallado; libros/registro/libro-iva → el libro de I.V.A.
+//   · E4c · libros/mayor/acumulados, libros/registro/retenciones y libros/registro/suplidos → sus listados con la ventana
+//     de ERP10 (fuera del núcleo, las pantallas de siempre).
 
 import type { ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'

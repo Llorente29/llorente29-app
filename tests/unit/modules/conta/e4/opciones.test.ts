@@ -60,7 +60,9 @@ describe('E4 · las opciones de cada listado, con los nombres de su ventana de E
   })
   it('lo que Sumied aún no hace sale, apagado (nunca quitado)', () => {
     const aun = Object.values(OPCIONES).flat().flatMap((g) => g.opciones).filter((o) => o.aun).map((o) => o.etiqueta)
-    expect(new Set(aun)).toEqual(new Set(['Actividad', 'Opción de punteo', 'Agrupar contrapartidas', 'Cuenta auxiliar', 'Formato matricial', 'Tipo de libro de I.V.A.', 'Subcuenta', 'Ruta de descarga de documentos']))
+    expect(new Set(aun)).toEqual(new Set(['Actividad', 'Opción de punteo', 'Agrupar contrapartidas', 'Cuenta auxiliar', 'Formato matricial', 'Tipo de libro de I.V.A.', 'Ruta de descarga de documentos',
+      // E4c · De Retenciones; la Subcuenta del libro de I.V.A. ya funciona (los asientos que tocan esa cuenta).
+      'Mostrar datos territoriales']))
     expect(AUN).toBe('Aún no está en Sumied')
   })
 })
