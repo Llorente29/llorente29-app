@@ -148,7 +148,7 @@ describe('al acabar', () => {
     expect(pastillaUnBoton(e)?.tono).toBe('ambar')
     expect(filasUnBoton(e).find((f) => f.tipo === 'sumas_saldos')).toMatchObject({
       icono: 'mira', cifra: 'No cuadra', linea: '1 cuenta no queda igual',
-      verlos: { lista: ['57200001 · Banco de ejemplo: en ERP10, 4.900,00; en Sumied, 4.890,00.'] },
+      verlos: { lista: ['57200001 · Banco de ejemplo: en ERP10, 4.900,00; en Sumied, 4.890,00: 10,00 de diferencia (en ERP10, 6.100,00 al debe y 1.200,00 al haber; en Sumied, 6.090,00 al debe y 1.200,00 al haber).'] },
     })
     expect(confirmarDarlo(e)).toEqual({ texto: antes.texto, boton: 'Darlo por bueno', puede: false })
     expect(loQueMirar(e, filasUnBoton(e))?.titulo).toBe('3 cosas que mirar')

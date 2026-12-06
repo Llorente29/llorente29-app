@@ -22,6 +22,8 @@ export interface EnPrueba {
   quien: string | null
   desde: string | null
   hasta: string | null
+  /** X14p · El día en que empieza Sumied, como lo dejó la carga (detail.dia_de_inicio): lo de antes es de ERP10. */
+  diaDeInicio?: string | null
   cuentas: Record<string, number>
   soloCuentas: boolean
   texto: string | null
@@ -45,6 +47,7 @@ export async function leerEnPrueba(accountId: string, companyId: string): Promis
   return {
     id: String(r.id), programa: String(r.program), cuando: String(r.started_at), quien: r.created_by_name ? String(r.created_by_name) : null,
     desde: r.period_from ? String(r.period_from) : null, hasta: r.period_to ? String(r.period_to) : null,
+    diaDeInicio: typeof d.dia_de_inicio === 'string' && d.dia_de_inicio ? d.dia_de_inicio : null,
     cuentas: (r.counts ?? {}) as Record<string, number>, soloCuentas: d.solo_plan === true, texto: d.texto ? String(d.texto) : null,
     sumas: Array.isArray(d.sumas) ? (d.sumas as EnPrueba['sumas']) : [],
     mirar: Array.isArray(d.mirar) ? (d.mirar as EnPrueba['mirar']) : [],
