@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1003-1",
+  "pr": 1003,
+  "fecha": "2026-12-06T08:03:15Z",
+  "producto": "sumied",
+  "apartado": "Usuarios",
+  "frase": "la ventana «Mantenimiento de usuarios» sale siempre de su tamaño y centrada, aunque el navegador recuerde cómo estaba la versión de antes (que ocupaba toda la pantalla).",
+  "ruta": null
+ },
+ {
+  "id": "1003-2",
+  "pr": 1003,
+  "fecha": "2026-12-06T08:03:15Z",
+  "producto": "sumied",
+  "apartado": "Usuarios",
+  "frase": "más parecida a ERP10: iconos más grandes, la lista con la columna Código resaltada, filas más juntas y rayas entre columnas, y Categoría y Área como desplegables.",
+  "ruta": null
+ }
+]
