@@ -78,6 +78,7 @@ import {
 import { cuentaDe, teclaDelMarco } from './teclado'
 import { Arriba } from './Arriba'
 import { Cinta } from './Cinta'
+import { CintaSegunPiel } from '@/modules/conta/piel/Piel'
 import { Modulos } from './Modulos'
 import { PestanasTrabajo } from './PestanasTrabajo'
 import { VentanaDeTrabajo } from './ventanas/VentanaDeTrabajo'
@@ -437,10 +438,13 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
     <div ref={raiz} className="cx cxm s-esqueleto s-marco k-nucleo" data-densidad={prefs.densidad} style={{ height: `calc(100dvh - ${encima}px)` }}>
       <Arriba marca={MARCA.nombre} ejercicios={listaEjercicios} ejercicio={ejercicio} elegirEjercicio={elegirEjercicio} abrirBuscador={abrirBuscador}
         nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} centro={filaAbiertas} despacho={despacho} />
+      {/* D1 · Con el aspecto nuevo, la cinta se pliega como en Office (piel/Piel.tsx); sin él, la de siempre, tal cual. */}
+      <CintaSegunPiel>
       <Cinta pestanas={cinta} elegida={pestanaActual} elegir={setPestanaCinta}
         actual={actual} contadores={contadores} pulsar={pulsar}
         derecha={<IconosDeArriba densidad={prefs.densidad} cambiarDensidad={(densidad) => cambiar({ densidad })}
           novedades={() => navegar(rutaConta('ayuda/novedades'))} documentos={() => navegar(rutaPuerta())} />} />
+      </CintaSegunPiel>
       <VentanasContexto.Provider value={ventanaApi}>
       <div className="k-cuerpo">
         <Modulos modulos={modulos} elegido={modulo} elegir={elegirModulo} />
