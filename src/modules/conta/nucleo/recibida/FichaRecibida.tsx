@@ -165,11 +165,20 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const [completaDe, setCompletaDe] = useState<string | null>(null)
   const completa = !aMano && completaDe === invoiceId
   const setCompleta = (si: boolean) => setCompletaDe(si ? invoiceId : null)
-  const [textoProv, setTextoProv] = useState<string | null>(null)
-  const [textoCuenta, setTextoCuenta] = useState<Record<number, string>>({})
+  // Lo tecleado en los buscadores es de ESTA factura: al pasar a otra con ← → no se arrastra (Julio, 06/12: escribió
+  // 40010 en una nueva, fue hacia atrás y todas salían con 40010 en «Proveedor»).
+  const [textoProvDe, setTextoProvDe] = useState<{ de: string; v: string | null }>({ de: '', v: null })
+  const textoProv = textoProvDe.de === invoiceId ? textoProvDe.v : null
+  const setTextoProv = (v: string | null) => setTextoProvDe({ de: invoiceId, v })
+  const [textoCuentaDe, setTextoCuentaDe] = useState<{ de: string; m: Record<number, string> }>({ de: '', m: {} })
+  const textoCuenta = textoCuentaDe.de === invoiceId ? textoCuentaDe.m : SIN_TEXTO
+  const setTextoCuenta = (f: Record<number, string> | ((x: Record<number, string>) => Record<number, string>)) =>
+    setTextoCuentaDe((s) => { const antes = s.de === invoiceId ? s.m : {}; return { de: invoiceId, m: typeof f === 'function' ? f(antes) : f } })
   // X21 · Las subcuentas creadas desde los buscadores de esta ficha («No está: crear la …»): ya elegibles y con su nombre.
   const [creadas, setCreadas] = useState<CuentaDelPlan[]>([])
-  const [textoTotal, setTextoTotal] = useState<string | null>(null)
+  const [textoTotalDe, setTextoTotalDe] = useState<{ de: string; v: string | null }>({ de: '', v: null })
+  const textoTotal = textoTotalDe.de === invoiceId ? textoTotalDe.v : null
+  const setTextoTotal = (v: string | null) => setTextoTotalDe({ de: invoiceId, v })
   const [fichero, setFichero] = useState<{ file: File; url: string } | null>(null)
 
   // ── Lo que se lee: lo mismo que la ficha de hoy ──
@@ -1750,6 +1759,9 @@ function MayorDelProveedor({ apuntes, subcuenta, hay }: { apuntes: { fecha: stri
     </>
   )
 }
+
+/** Nada tecleado en los buscadores de cuenta (el mismo objeto siempre). */
+const SIN_TEXTO: Record<number, string> = {}
 
 /** D3 · «Nombre» de la cuenta del pago, en gris (lo pone el programa), solo con la piel nueva. */
 function NombreDelPago({ valor }: { valor: string }) {
