@@ -14,6 +14,7 @@
 //     del ejercicio de hoy, leída en ese momento de Cegid (una llamada por serie). Se guarda en conta_cegid_serie_leida (con
 //     la hora: la base no deja emitir con una lectura de hace más de 30 minutos) y la factura, en conta_cegid_factura. La
 //     base numera desde el mayor de lo leído. Un administrador o un encargado de la cuenta (los que emiten).
+//     A32 · { …, ejercicio }: el de la numeración con que se emite (el de hoy o el anterior: lo de diciembre, en enero).
 // Lo demás, solo un administrador de la cuenta. En una cuenta de demostración, no se entra (puerta.ts).
 // Contesta 200 con el resultado o { error } en palabras (regla 8): 401 sin sesión, 403 sin permiso, 404 sin
 // conexión, 409 si faltan claves o el código, 502 si Cegid falla. En el registro, nada de lo leído ni las claves.
@@ -125,7 +126,14 @@ Deno.serve(async (req) => {
 
     if (accion === "ultimas") {
       // R23g · La última factura de cada serie, leída ahora. Si Cegid falla en una, no se guarda nada a medias de esa serie y se dice.
-      const ejercicio = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date()).slice(0, 4));
+      // A32 (06/12) · Con «ejercicio», el de la numeración con que se emite: el de hoy o el anterior (lo de diciembre emitido en
+      // enero va con la numeración de diciembre). Otro, no. Sin él, el de hoy, como siempre.
+      const hoyAnio = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date()).slice(0, 4));
+      const pedido = b.ejercicio == null ? hoyAnio : Number(b.ejercicio);
+      if (!Number.isInteger(pedido) || (pedido !== hoyAnio && pedido !== hoyAnio - 1)) {
+        return json({ error: `El ejercicio ${String(b.ejercicio)} no se lee aquí: solo el de hoy (${hoyAnio}) o el anterior.` }, 400);
+      }
+      const ejercicio = pedido;
       const leidas: { serie: string; ultimo: number | null }[] = [];
       for (const serie of series) {
         const r = await api.get(rutaUltimaFactura(ejercicio, serie));

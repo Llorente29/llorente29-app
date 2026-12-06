@@ -12,6 +12,9 @@
 //     cifras y lo guardado al emitir), nunca de la revisión del navegador. Con el periodo del servicio. A14 (02/12): la
 //     retención con su porcentaje de verdad (el de la factura o el de sus líneas, de conta_qbo_pdf_de_emitidas); antes iba
 //     un 0 escrito a mano y el PDF decía «Retención IRPF 0 %». Sin porcentaje, o con dos distintos, no hay PDF.
+//   · A32 (Julio, 06/12) · mesSinCegid, anioDeNumeracion, soloLoNuevo y textoEmitirLoNuevo: desde diciembre de 2026, «Emitir lo
+//     nuevo» del mes tantas veces como haga falta, sin retirar de Cegid ni visto bueno del mes entero; lo de diciembre, también
+//     en enero (con la numeración de 2026).
 // Lo prueba tests/unit/modules/conta/r23/lote.test.ts.
 
 import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
@@ -20,6 +23,7 @@ import { euros } from '../../../../../supabase/functions/_shared/factura/factura
 import { periodoDelServicio, type DatosFacturaQbo, type FilaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import type { FacturaAEmitir, FacturaFuera } from './emitir'
 import { numeroQbo, type NumeracionSumied } from './numeracion'
+import { DESDE_SIN_CEGID, mesSinCegid } from '../../../../../supabase/functions/_shared/cegidMandar'
 
 /** Lo que pinta el PDF de una factura y se guarda con ella al emitirla. */
 export interface PdfGuardado { filas: FilaQbo[]; pago: DatosFacturaQbo['pago']; pagado: DatosFacturaQbo['pagado'] }
@@ -67,18 +71,64 @@ export function fechaDeEmision(mes: string, hoy: string): string {
   const fin = `${mes}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`
   return hoy < fin ? hoy : fin
 }
+/**
+ * A32 (Julio, 06/12) · Desde diciembre de 2026 «Facturar el mes» emite sin el plan Cegid (la base: _conta_qbo_sin_cegid): sin
+ * retirar de Cegid, sin visto bueno del mes entero y «Emitir lo nuevo» tantas veces como haga falta, con varias facturas de un
+ * cliente en el mes. Hasta noviembre, como era. El corte está en un solo sitio (_shared/cegidMandar.ts), el de las funciones.
+ */
+export { DESDE_SIN_CEGID, mesSinCegid }
+/**
+ * A32 · El ejercicio de la numeración con que se emite el mes `mes` (AAAA-MM) emitido `hoy` (AAAA-MM-DD): desde diciembre de 2026,
+ * el del mes (lo de diciembre emitido en enero va con la numeración de 2026 y fecha 31/12); hasta noviembre, el de hoy.
+ */
+export const anioDeNumeracion = (mes: string, hoy: string) => Number((mesSinCegid(mes) ? mes : hoy).slice(0, 4))
+/** A32 · Lo nuevo del mes: las líneas cuyo cobro aún no está en ninguna factura (lo ya emitido no se vuelve a revisar ni a emitir). */
+export const soloLoNuevo = <T extends { gcCobroId: string }>(lineas: readonly T[], facturados: ReadonlySet<string>): T[] => lineas.filter((l) => !facturados.has(l.gcCobroId))
+/** A32 · El botón: «Emitir lo nuevo: 3 facturas, 1.234,50 €» (cuántas y por cuánto, antes de confirmar). */
+export const textoEmitirLoNuevo = (n: number, cent: number) => `Emitir lo nuevo: ${n} ${n === 1 ? 'factura' : 'facturas'}, ${euros(cent)}`
+
 /** «30/11/2026». */
 export const fechaEnPalabras = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
 /** Lo que se pregunta antes de emitir, en una frase. A20a · Con la fecha que llevarán las facturas. */
-export function fraseConfirmar(n: NumeracionSumied, series: readonly SerieDelLote[], fecha?: string): string {
+export function fraseConfirmar(n: NumeracionSumied, series: readonly SerieDelLote[], fecha?: string, fechas?: readonly FechasDeSerie[]): string {
   const con = series.filter((s) => s.facturas > 0)
   const total = con.reduce((t, s) => t + s.facturas, 0)
   const cent = con.reduce((t, s) => t + s.cent, 0)
   const tramos = con.map((s) => tramo(n, s.serie, s.facturas)).filter((x): x is string => !!x)
   const lista = tramos.length <= 1 ? tramos.join('') : `${tramos.slice(0, -1).join(', ')} y ${tramos.at(-1)}`
+  // A32 · Desde diciembre de 2026, con la fecha de su cobro (lo que dice la base, conta_qbo_fechas_del_lote).
+  if (fechas) {
+    const f = frasesDeFechas(fechas)
+    return `Vas a emitir ${total} ${total === 1 ? 'factura' : 'facturas'}, ${lista}, por ${euros(cent)}${f.fechas}.${f.aviso ? ` ${f.aviso}` : ''} ¿Emitir?`
+  }
   return `Vas a emitir ${total} ${total === 1 ? 'factura' : 'facturas'}, ${lista}, por ${euros(cent)}${fecha ? `, con fecha ${fechaEnPalabras(fecha)}` : ''}. ¿Emitir?`
 }
+
+/**
+ * A32 (Julio, 06/12, decisión 2) · Las fechas de una serie del lote, como las da la base (conta_qbo_fechas_del_lote): cada factura
+ * lleva la fecha de su cobro (la del último, si junta varios); en cada serie los números van en el orden de las fechas, así que la
+ * que tiene un cobro anterior a la última factura de la serie lleva la fecha de esa última (`arrastradas`, con fecha `ultima`).
+ */
+export interface FechasDeSerie { serie: string; n: number; desde: string; hasta: string; arrastradas: number; ultima: string | null }
+/** «06/12». */
+const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+/**
+ * A32 · Lo que se dice de las fechas antes de confirmar, en palabras llanas: «, con la fecha de su cobro (del 02/12/2026 al
+ * 05/12/2026)» y, si hace falta, «3 facturas llevan fecha 06/12 y no la de su cobro, porque ya hay facturas de esa serie con fecha
+ * 06/12.» (con varias series, cuál).
+ */
+export function frasesDeFechas(fechas: readonly FechasDeSerie[]): { fechas: string; aviso: string | null } {
+  const con = fechas.filter((s) => s.n > 0)
+  if (!con.length) return { fechas: '', aviso: null }
+  const desde = con.map((s) => s.desde).sort()[0], hasta = con.map((s) => s.hasta).sort().at(-1)!
+  const rango = desde === hasta ? `, con fecha ${fechaEnPalabras(desde)}` : `, con la fecha de su cobro (del ${fechaEnPalabras(desde)} al ${fechaEnPalabras(hasta)})`
+  const avisos = con.filter((s) => s.arrastradas > 0 && s.ultima).map((s) =>
+    `${s.arrastradas === 1 ? '1 factura' : `${s.arrastradas} facturas`}${con.length > 1 ? ` de la serie ${s.serie}` : ''} ${s.arrastradas === 1 ? 'lleva' : 'llevan'} fecha ${diaMes(s.ultima!)} y no la de su cobro, porque ya hay facturas de esa serie con fecha ${diaMes(s.ultima!)}.`)
+  return { fechas: rango, aviso: avisos.length ? avisos.join(' ') : null }
+}
+/** A32 · Lo que dice la pantalla de la fecha antes de pulsar, desde diciembre de 2026. */
+export const TEXTO_FECHA_DEL_COBRO = 'Cada factura lleva la fecha de su cobro (si junta varios, la del último). Si alguna no puede llevarla, porque ya hay facturas de su serie con una fecha posterior, lleva la de esa última, y se dice antes de emitir.'
 
 /** Cómo va el trabajo de emitir, como lo da la base. */
 export type EstadoEmision = 'nada' | 'comprobando' | 'emitiendo' | 'hecho' | 'fallo'
