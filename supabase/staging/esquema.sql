@@ -128438,6 +128438,7 @@ CREATE TABLE public.bank_aggregator_connection (
     last_run_at timestamp with time zone,
     last_error text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    read_from date,
     CONSTRAINT bank_aggregator_connection_bank_name_check CHECK ((length(TRIM(BOTH FROM bank_name)) > 0)),
     CONSTRAINT bank_aggregator_connection_provider_check CHECK ((provider ~ '^[a-z0-9-]+$'::text)),
     CONSTRAINT bank_aggregator_connection_renew_url_check CHECK (((renew_url IS NULL) OR (renew_url ~ '^https://'::text))),
@@ -128450,6 +128451,13 @@ CREATE TABLE public.bank_aggregator_connection (
 --
 
 COMMENT ON TABLE public.bank_aggregator_connection IS 'B01c. Qué empresa trae los movimientos de sus bancos sola, por qué proveedor, con qué secreto de las funciones (el credentials.json; aquí solo su NOMBRE) y dónde se renueva el permiso. Solo la escribe una migración: no se ofrece a otros clientes todavía. last_error: por qué no se pudo ni abrir la conexión la última noche (null si se abrió).';
+
+
+--
+-- Name: COLUMN bank_aggregator_connection.read_from; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bank_aggregator_connection.read_from IS 'B·QBO. El primer día que se lee de esta conexión, y nunca antes: ni la primera vez ni al releer los últimos días. Null: sin suelo (desde el último extracto subido, como siempre).';
 
 
 --
