@@ -136,11 +136,11 @@ describe('K02 · el mapa del núcleo', () => {
   it('lo que pide algo de la empresa sale solo si lo tiene', () => {
     expect(modulosVisibles(TODO).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'impuestos', 'personal', 'administracion', 'despacho'])
     expect(modulosVisibles(NADA).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'administracion'])
-    // Administración: «Usuarios» y los tres de permisos (#995) para toda cuenta; «Importación empresa» y «Eliminar empresa»,
+    // Administración: «Configuración», «Usuarios» y los tres de permisos (#995) para toda cuenta; «Importación empresa» y «Eliminar empresa»,
     // solo de un despacho (asesoría o gestoría).
     const vivos = (ctx: typeof TODO) => cintaVisible(MODULOS.find((m) => m.id === 'administracion')!, ctx).flatMap((p) => p.grupos.flatMap((g) => g.botones)).filter((x) => !x.apagado).map((x) => x.id)
-    expect(vivos(TODO)).toEqual(['usuarios', 'informeAccesos', 'permisosUsuario', 'permisosModulo', 'importacionEmpresa', 'eliminarEmpresa'])
-    expect(vivos(NADA)).toEqual(['usuarios', 'informeAccesos', 'permisosUsuario', 'permisosModulo'])
+    expect(vivos(TODO)).toEqual(['configuracion', 'usuarios', 'informeAccesos', 'permisosUsuario', 'permisosModulo', 'importacionEmpresa', 'eliminarEmpresa'])
+    expect(vivos(NADA)).toEqual(['configuracion', 'usuarios', 'informeAccesos', 'permisosUsuario', 'permisosModulo'])
     const conta = MODULOS[0]
     const sin = cintaVisible(conta, NADA, { produccion: true })
     expect(sin.map((p) => p.id)).toEqual(['definiciones', 'asientos', 'importaciones', 'listados', 'utilidades', 'financiera', 'mercantil', 'favoritos'])

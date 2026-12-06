@@ -169,6 +169,6 @@ export const OPERACIONES: Record<string, string> = {
   password_reset_requested: 'Pide nueva contraseña', password_reset_completed: 'Contraseña repuesta',
   entrada_usuario: 'Entrada con usuario', entrada_usuario_fallida: 'Entrada con usuario fallida',
   permisos_cambiados: 'Permisos cambiados', usuario_alta: 'Alta de usuario', usuario_baja: 'Baja de usuario',
-  usuario_vuelve: 'Vuelve a dar de alta', usuario_guardado: 'Ficha del usuario cambiada', clave_nueva: 'Clave temporal nueva',
+  usuario_vuelve: 'Vuelve a dar de alta', usuario_guardado: 'Ficha del usuario cambiada', clave_nueva: 'Clave nueva',
   enlace_primera_entrada: 'Enlace de primera entrada',
 }

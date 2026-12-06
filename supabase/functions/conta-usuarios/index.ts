@@ -8,12 +8,18 @@
 // sumied.app, el patrón de Folvy con sus trabajadores, manage-employee) y su fila en user_profiles (rol, activo) y en
 // conta_usuario (lo de ERP10). Entra con su número o su nombre y su clave (conta-entrar).
 //
+// La contraseña la pone el administrador en la ficha, como en ERP10 (Julio, 05/12 00:22: «prefiero poner una contraseña
+// en la pantalla de usuario y ya está. Y la contraseña simple»): sin correo de activación ni «Activa tu cuenta». Por eso,
+// al ponerla, el perfil queda con la bienvenida hecha y los términos aceptados por el administrador en nombre del
+// usuario (el patrón de Folvy con sus trabajadores, manage-employee, R4). Sumied solo pide el mínimo (MINIMO_CLAVE); si
+// la política de Supabase Auth del proyecto pide más, su motivo se dice en castellano (claveRechazada).
+//
 // Acciones (POST, JSON, siempre con account_id):
-//   crear     { account_id, nombre, apellidos?, nif?, correo?, categoria?, cargo?, area?, caduca_el?, notas_agenda?, rol? }
-//             → { usuario, clave_temporal }   (la clave se enseña UNA vez; la cambia el usuario al entrar)
-//   guardar   { account_id, id, …los mismos campos }  → { usuario }
-//   clave     { account_id, id }               → { clave_temporal }  (clave nueva; al entrar la cambia)
-//   enlace    { account_id, id }               → { url, caduca_at }  (primera entrada, un uso, 48 h)
+//   crear     { account_id, clave, nombre, apellidos?, nif?, correo?, categoria?, cargo?, area?, caduca_el?, notas_agenda?, rol? }
+//             → { usuario }   (ya puede entrar con su número o su nombre y esa contraseña)
+//   guardar   { account_id, id, clave?, …los mismos campos }  → { usuario }  (con clave, se la cambia)
+//   enlace    { account_id, id }               → { url, caduca_at }  (primera entrada, un uso, 48 h; ya no lo ofrece
+//             la pantalla de Usuarios, se mantiene para quien lo llame y para los enlaces ya dados)
 //   baja      { account_id, id, fecha? }       → { usuario }  (no entra desde esa fecha; no se borra nada)
 //   alta      { account_id, id }               → { usuario }  (vuelve a entrar)
 // Nunca toca a un usuario que no sea de esa cuenta. Nadie se da de baja ni se quita el rol de administrador a sí mismo.
@@ -21,7 +27,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { corsHeaders } from '../_shared/cors.ts';
-import { HORAS_ENLACE, claveTemporal, correoInterno, hoyMadrid, urlDelDespacho } from '../_shared/despacho.ts';
+import { HORAS_ENLACE, claveRechazada, correoInterno, hoyMadrid, porQueNoValeLaClave, urlDelDespacho } from '../_shared/despacho.ts';
 
 const ROLES = new Set(['worker', 'manager', 'admin']);
 const CAMPOS = ['nombre', 'apellidos', 'nif', 'correo', 'categoria', 'cargo', 'area', 'caduca_el', 'notas_agenda'] as const;
@@ -62,7 +68,6 @@ Deno.serve(async (req) => {
     switch (b.accion) {
       case 'crear': return await crear(admin, cuenta, b, actor);
       case 'guardar': return await guardar(admin, cuenta, b, actor);
-      case 'clave': return await clave(admin, cuenta, String(b.id ?? ''), actor);
       case 'enlace': return await enlace(admin, cuenta, String(b.id ?? ''), actor);
       case 'baja': return await baja(admin, cuenta, String(b.id ?? ''), b.fecha ? String(b.fecha) : null, actor);
       case 'alta': return await alta(admin, cuenta, String(b.id ?? ''), actor);
@@ -97,30 +102,37 @@ async function crear(admin: Admin, cuenta: string, b: Record<string, unknown>, a
   const { campos, fallo } = limpiar(b);
   if (fallo) return json(400, { error: fallo });
   if (!campos.nombre) return json(400, { error: 'Escribe el nombre.' });
+  const clave = typeof b.clave === 'string' ? b.clave : '';
+  const malClave = porQueNoValeLaClave(clave);
+  if (malClave) return json(400, { error: `Clave: ${malClave}` });
   const rol = ROLES.has(String(b.rol ?? '')) ? String(b.rol) : 'worker';
   // El número siguiente del despacho (1, 2, 3…). Si dos administradores dan de alta a la vez, el segundo reintenta.
   for (let intento = 0; intento < 3; intento++) {
     const { data: ult } = await admin.from('conta_usuario').select('numero').eq('account_id', cuenta).order('numero', { ascending: false }).limit(1);
     const numero = (((ult ?? []) as { numero: number }[])[0]?.numero ?? 0) + 1;
-    const clave = claveTemporal((n) => crypto.getRandomValues(new Uint8Array(n)));
     const { data: nuevo, error: ce } = await admin.auth.admin.createUser({
       email: correoInterno(cuenta, numero), password: clave, email_confirm: true,
       user_metadata: { display_name: [campos.nombre, campos.apellidos].filter(Boolean).join(' '), despacho_numero: numero },
     });
     if (ce || !nuevo?.user) {
       if (/already|registered|exists/i.test(ce?.message ?? '')) continue;
+      const porque = claveRechazada(ce);
+      if (porque) return json(400, { error: `Clave: ${porque}` });
       console.error('[conta-usuarios] createUser', ce?.message);
       return json(500, { error: 'No se ha podido crear el usuario.' });
     }
     const userId = nuevo.user.id;
+    const ahora = new Date().toISOString();
+    // Sin «Activa tu cuenta»: la bienvenida hecha y los términos aceptados por el administrador (el check
+    // user_profiles_welcome_requires_terms pide terms <= welcome: los dos a la vez).
     const { error: pe } = await admin.from('user_profiles').insert({
       user_id: userId, account_id: cuenta, role: rol, active: true,
       display_name: [campos.nombre, campos.apellidos].filter(Boolean).join(' '),
-      welcome_completed_at: null, terms_accepted_at: null,
+      welcome_completed_at: ahora, terms_accepted_at: ahora,
     });
     if (pe) { await admin.auth.admin.deleteUser(userId); console.error('[conta-usuarios] perfil', pe.code); return json(500, { error: 'No se ha podido dar acceso al usuario.' }); }
     const { data: fila, error: fe } = await admin.from('conta_usuario').insert({
-      ...campos, account_id: cuenta, numero, user_id: userId, clave_temporal: true, creado_por: actor.id, creado_por_nombre: actor.nombre,
+      ...campos, account_id: cuenta, numero, user_id: userId, clave_temporal: false, clave_cambiada_at: ahora, creado_por: actor.id, creado_por_nombre: actor.nombre,
     }).select('*').single();
     if (fe) {
       await admin.from('user_profiles').delete().eq('user_id', userId).eq('account_id', cuenta);
@@ -130,7 +142,7 @@ async function crear(admin: Admin, cuenta: string, b: Record<string, unknown>, a
       return json(500, { error: 'No se ha podido guardar el usuario.' });
     }
     await alInforme(admin, cuenta, actor.id, userId, 'usuario_alta', { numero, rol });
-    return json(200, { usuario: { ...fila, rol }, clave_temporal: clave, texto: `Usuario ${numero} dado de alta. Dale su número y esta clave: la cambiará al entrar.` });
+    return json(200, { usuario: { ...fila, rol }, texto: `Usuario ${numero} dado de alta. Dale su número y esta clave.` });
   }
   return json(409, { error: 'Otro administrador está dando de alta a la vez. Vuelve a pulsar.' });
 }
@@ -152,6 +164,14 @@ async function guardar(admin: Admin, cuenta: string, b: Record<string, unknown>,
   if (!f) return json(404, { error: 'Ese usuario no es de tu despacho.' });
   const { campos, fallo } = limpiar(b);
   if (fallo) return json(400, { error: fallo });
+  // La contraseña, lo primero: si no se admite, no se guarda nada y se dice por qué.
+  const clave = typeof b.clave === 'string' && b.clave !== '' ? b.clave : null;
+  if (clave !== null) {
+    const malClave = porQueNoValeLaClave(clave);
+    if (malClave) return json(400, { error: `Clave: ${malClave}` });
+    const puesta = await ponerClave(admin, cuenta, f, clave);
+    if (puesta) return puesta;
+  }
   const { data, error } = await admin.from('conta_usuario').update({ ...campos, actualizado_at: new Date().toISOString() }).eq('id', f.id).select('*').single();
   if (error) return json(500, { error: 'No se ha podido guardar.' });
   if (b.rol !== undefined) {
@@ -181,20 +201,25 @@ async function guardar(admin: Admin, cuenta: string, b: Record<string, unknown>,
     await admin.from('user_profiles').update({ display_name: nombre }).eq('user_id', f.user_id).eq('account_id', cuenta);
   }
   await alInforme(admin, cuenta, actor.id, f.user_id, 'usuario_guardado', { numero: f.numero, ...(b.rol !== undefined ? { rol: String(b.rol) } : {}) });
-  return json(200, { usuario: data, texto: 'Guardado.' });
+  if (clave !== null) await alInforme(admin, cuenta, actor.id, f.user_id, 'clave_nueva', { numero: f.numero });
+  return json(200, { usuario: data, texto: clave !== null ? `Guardado. El usuario ${f.numero} ya entra con su clave nueva.` : 'Guardado.' });
 }
 
-async function clave(admin: Admin, cuenta: string, id: string, actor: { id: string }): Promise<Response> {
-  const f = await suFila(admin, cuenta, id);
-  if (!f) return json(404, { error: 'Ese usuario no es de tu despacho.' });
-  const nueva = claveTemporal((n) => crypto.getRandomValues(new Uint8Array(n)));
-  const { error } = await admin.auth.admin.updateUserById(f.user_id, { password: nueva });
-  if (error) return json(500, { error: 'No se ha podido poner la clave.' });
-  await admin.from('conta_usuario').update({ clave_temporal: true, actualizado_at: new Date().toISOString() }).eq('id', f.id);
-  // Al entrar con ella, la cambia (la bienvenida otra vez).
-  await admin.from('user_profiles').update({ welcome_completed_at: null, terms_accepted_at: null }).eq('user_id', f.user_id).eq('account_id', cuenta);
-  await alInforme(admin, cuenta, actor.id, f.user_id, 'clave_nueva', { numero: f.numero });
-  return json(200, { clave_temporal: nueva, texto: `Clave nueva para el usuario ${f.numero}. La cambiará al entrar.` });
+/** Pone la contraseña que ha escrito el administrador. null si ha ido bien; si no, la respuesta con el porqué. */
+async function ponerClave(admin: Admin, cuenta: string, f: Fila, clave: string): Promise<Response | null> {
+  const { error } = await admin.auth.admin.updateUserById(f.user_id, { password: clave });
+  if (error) {
+    const porque = claveRechazada(error);
+    if (porque) return json(400, { error: `Clave: ${porque}` });
+    console.error('[conta-usuarios] clave', error.message);
+    return json(500, { error: 'No se ha podido poner la clave.' });
+  }
+  const ahora = new Date().toISOString();
+  await admin.from('conta_usuario').update({ clave_temporal: false, clave_cambiada_at: ahora, actualizado_at: ahora }).eq('id', f.id);
+  // Quien tenía pendiente «Activa tu cuenta» (dados de alta antes de esto) ya no pasa por ella.
+  await admin.from('user_profiles').update({ terms_accepted_at: ahora, welcome_completed_at: ahora })
+    .eq('user_id', f.user_id).eq('account_id', cuenta).is('welcome_completed_at', null);
+  return null;
 }
 
 async function enlace(admin: Admin, cuenta: string, id: string, actor: { id: string }): Promise<Response> {
