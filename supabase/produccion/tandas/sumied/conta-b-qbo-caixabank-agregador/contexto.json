@@ -1,0 +1,16 @@
+{
+ "_que": "B·QBO (1100) · contexto de producción medido en SOLO LECTURA el 06/12 a las 08:30 UTC: bank_aggregator_connection tiene una fila, la de Foodint (43980b99…, empresa 658728c0…, BBVA, OPEN_BANKING_IO_CREDENTIALS, encendida, última pasada 06/12 02:02 UTC sin error), y no tiene la columna read_from. QBO INTEGRITY S.L. (58e574ec…, cuenta f4e8032d…) activa, con un solo banco: CaixaBank (0094f430…, IBAN ···7181), 869 movimientos del 01/06 al 30/11 y dos extractos por fichero (01/06–25/11 de Diez y 01/11–30/11 de CaixaBank, saldo final 69.779,02). Ningún otro banco de ninguna empresa con ese IBAN. Foodint: 2.492 movimientos (no se tocan). La 1100 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-06T08:30Z",
+ "tanda": {
+  "supabase/migrations/20261211T1100_b_qbo_caixabank_agregador.sql": "35f73bd0f8229e78fd1d44e9535256f0"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}
