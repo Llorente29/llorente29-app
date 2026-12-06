@@ -408,6 +408,8 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   const otras = abiertasEnOtras(todas)
   // E1 · Delante, la activa; detrás, por la última vez que se miraron.
   const orden: Record<string, number> = Object.fromEntries([...estado.abiertas].sort((a, b) => a.uso - b.uso).map((p, i) => [p.id, p.id === estado.activa ? 1000 : i + 1]))
+  // D3 · Las ventanas a la vista, en el orden en que se abrieron: con el aspecto nuevo y sitio, van en escalera (maqueta).
+  const aLaVista = estado.abiertas.filter((p) => p.montada && !ventanas.minimizadas[llaveDe(empresaVista, p.id)]).map((p) => p.id)
 
   const avisoVisible = aviso ?? (errorCtx ? { texto: `${errorCtx}. Mientras, no sale lo que depende de la empresa (hostelería, Diez).`, tono: 'falta' as const } : null)
   // E05 · «Bancos cuadrados», con la misma regla que la cabecera de Bancos; se vuelve a contar cuando cambia lo que hay por revisar.
@@ -467,6 +469,7 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
               if (!deEsta) return viva
               return (
                 <VentanaDeTrabajo key={llave} llave={llave} titulo={nombre} activa={vista} visible={visible} z={orden[p.id] ?? 1}
+                  escalon={visible ? { n: aLaVista.indexOf(p.id), de: aLaVista.length } : undefined}
                   guardada={ventanas.geometria[llave] ?? null} maximizadaGuardada={ventanas.maximizadas[llave]} cerrable={p.id !== INICIO}
                   alActivar={() => irA(p.id)} alMover={(g) => setVentanas((v) => ({ ...v, geometria: { ...v.geometria, [llave]: g } }))}
                   alMinimizar={() => minimizar(p.id)} alMaximizar={(m) => setVentanas((v) => alternarMaximizada(v, llave, m))} alCerrar={() => pedirCerrar(llave)}>
