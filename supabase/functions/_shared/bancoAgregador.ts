@@ -295,6 +295,14 @@ export interface OpcionesLectura {
    * que rellena). BBVA: 7.
    */
   releerDias?: number
+  /**
+   * B·QBO (06/12) · El primer día que se lee de esta conexión, y nunca antes:
+   * ni la primera vez (aunque el último extracto subido empiece antes), ni al
+   * releer los últimos días. Es bank_aggregator_connection.read_from: QBO
+   * Integrity, el 01/12/2026, porque noviembre ya está entero por fichero hasta
+   * el 30/11 (la continuidad se mide contra ese extracto). Null: sin suelo.
+   */
+  noAntesDe?: string | null
 }
 
 /** Cola 1b · Los días que vuelve a leer cada noche la conexión de BBVA. */
@@ -336,7 +344,8 @@ export function quitarLoQueYaEsta(delBanco: readonly MovimientoAgregador[], enFo
  * siguiente al último. Si no, desde el día que pidió la persona (si lo hay) o
  * desde el principio del último extracto subido (así lo ya subido por Norma 43
  * se reconoce y la continuidad se mide contra el de antes); sin ninguno, los
- * últimos 30 días. Nunca más de `diasAtras` (89) días atrás.
+ * últimos 30 días. Nunca más de `diasAtras` (89) días atrás, ni antes de
+ * `noAntesDe` (el primer día de la conexión, si lo tiene).
  */
 export function desdeCuando(extractos: readonly { fuente: string; desde: string; hasta: string }[], hoy: string, o: OpcionesLectura = {}): string {
   const fuente = o.fuente ?? FUENTE_OBI
@@ -344,7 +353,8 @@ export function desdeCuando(extractos: readonly { fuente: string; desde: string;
   const suyos = extractos.filter((e) => e.fuente === fuente).sort((a, b) => b.hasta.localeCompare(a.hasta))
   const d = suyos[0] ? masDias(suyos[0].hasta, o.releerUltimoDia ? 0 : 1)
     : o.desdeInicial ?? [...extractos].sort((a, b) => b.hasta.localeCompare(a.hasta))[0]?.desde ?? masDias(hoy, -30)
-  return d < tope ? tope : d
+  const conTope = d < tope ? tope : d
+  return o.noAntesDe && conTope < o.noAntesDe ? o.noAntesDe : conTope
 }
 
 // ── Lo de cada noche ────────────────────────────────────────────────────────
@@ -464,7 +474,9 @@ export async function sincronizarEmpresa(base: BaseAgregador, p: ProveedorAgrega
       if (o.releerDias && base.movimientosEnFolvy && extractos.some((x) => x.fuente === (o.fuente ?? FUENTE_OBI))) {
         const tope = masDias(hoy, -(o.diasAtras ?? DIAS_ATRAS))
         const r = masDias(hoy, -o.releerDias)
-        const d = r < tope ? tope : r
+        const d0 = r < tope ? tope : r
+        // B·QBO: releer tampoco va antes del primer día de la conexión.
+        const d = o.noAntesDe && d0 < o.noAntesDe ? o.noAntesDe : d0
         if (d < desde) desdeLeer = d
       }
       parte.desde = desde; parte.hasta = ayer

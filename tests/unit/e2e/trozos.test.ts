@@ -131,10 +131,10 @@ describe('el workflow de la e2e (W02)', () => {
     expect(wf).toContain("CARRIL_MAX: ${{ vars.E2E_CARRILES || '2' }}")
     const sh = readFileSync('scripts/e2e/carril.sh', 'utf8')
     expect(sh).toContain('MAX=${CARRIL_MAX:-2}')
-    // Con los carriles cogidos, espera su turno: no falla al momento.
-    const g = readFileSync('scripts/e2e/carril/guardian_e2e.sql', 'utf8')
-    expect(g).toMatch(/pg_temp\.coger_carril\(:max, :'espera'\)/)
-    expect(g).toMatch(/perform pg_sleep/)
+    // Con los carriles cogidos, espera su turno (cada COLA_S) hasta ESPERA_MIN: no falla al momento.
+    const coger = sh.slice(sh.indexOf('\ncoger() {'), sh.indexOf('\nperdido()'))
+    expect(coger).toContain('sleep "$COLA_S"')
+    expect(coger).toContain('-ge $(( ESPERA_MIN * 60 ))')
   })
 
   it('cada trozo coge su carril, lo clona y lo suelta pase lo que pase', () => {

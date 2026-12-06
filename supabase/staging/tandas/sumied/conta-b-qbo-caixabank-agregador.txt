@@ -1,0 +1,4 @@
+# B·QBO · El CaixaBank de QBO entra solo (06/12). La 1100 añade read_from; la fila de QBO y apagar Foodint no hacen
+# nada aquí (no existen esas empresas). Su prueba (ROLLBACK), con la vuelta atrás.
+supabase/migrations/20261211T1100_b_qbo_caixabank_agregador.sql
+supabase/staging/sql/20261211_b_qbo_caixabank_agregador_prueba.sql
