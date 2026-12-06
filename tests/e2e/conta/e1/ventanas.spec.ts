@@ -7,7 +7,7 @@
 //   · la de delante se arrastra por su título y cambia de tamaño por la esquina; se minimiza (sale en la lista de arriba,
 //     y desde ella vuelve), se maximiza (llena la zona) y se cierra: la de debajo queda como estaba;
 //   · Utilidades lleva los grupos de ERP10 (lo que Sumied aún no tiene, apagado); F, sin recibidas ni emitidas;
-//   · las capturas: las tres ventanas, con el fondo y el logo de la zona de trabajo (Julio, 05/12 19:59).
+//   · las capturas: el escritorio vacío (19s: el fondo, el dibujo y el logo) y las tres ventanas encima (Julio, 05/12).
 // No escribe nada en la base: la recibida nueva se deja sin guardar.
 
 import { test, expect, type Page, type Locator } from '@playwright/test'
@@ -43,6 +43,26 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
     await abierta(page, 'Inicio')
 
+    // ── 0 · El escritorio sin ventanas (Inicio minimizada), como la maqueta 19s: el azul de Sumied, el dibujo a dos tintas y
+    // el logo grande; una sola franja arriba (con el despacho, sin la banda «Estás gestionando») y la cinta con sus iconos macizos. ──
+    await page.locator('.k-ventana[data-activa="si"]').getByRole('button', { name: /^Minimizar / }).click()
+    await expect(page.locator('.k-ventana:not([hidden])')).toHaveCount(0)
+    await expect(page.locator('.k-fondo .k-fondo-dibujo')).toBeVisible()
+    await expect(page.locator('.k-arriba [data-prueba="despacho"]')).toContainText(/^(Despacho|Cuenta): \S/)
+    await expect(page.getByText(/^Estás gestionando:/)).toHaveCount(0)
+    // Los botones de Asientos, con su icono macizo; lo que aún no está, apagado y con su aviso.
+    await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Asientos', exact: true }).click()
+    await expect(page.locator('[data-boton="recibidas"] .k-macizo')).toBeVisible()
+    const asientoIs = page.locator('[data-boton="erp10.asientoIs"]')
+    await expect(asientoIs).toBeDisabled()
+    await expect(asientoIs).toHaveAttribute('data-aviso', 'Aún no está en Sumied')
+    await asientoIs.hover()
+    await page.waitForTimeout(600)
+    fs.mkdirSync(DIR, { recursive: true })
+    await page.screenshot({ path: `${DIR}/escritorio-${ancho}.png` })
+    await page.locator('.k-arriba').getByRole('tablist', { name: 'Lo que tienes abierto' }).getByRole('tab').first().click()
+    await expect(page.locator('.k-ventana:not([hidden])')).toHaveCount(1)
+
     // ── 1 · Tres ventanas: Sumas y saldos, Asiento general y, delante, la recibida NUEVA. ──
     await boton(page, 'Listados', 'sumas')
     await abierta(page, 'Sumas y saldos')
@@ -53,7 +73,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(page).toHaveURL(/\/conta\/documentos\/nueva/)
     await expect(delante(page).locator('.kp-ventana-titulo h1')).toHaveText(/^Introducción de facturas recibidas/)
     await expect(delante(page).locator('#kf-proveedor')).toHaveValue('')
-    // La lista de las abiertas, en la barra oscura de arriba; delante, la activa (la más alta).
+    // La lista de las abiertas, en la franja de arriba; delante, la activa (la más alta).
     const lista = page.locator('.k-arriba').getByRole('tablist', { name: 'Lo que tienes abierto' })
     await expect(lista.getByRole('tab')).toHaveCount(4)
     const z = await page.locator('.k-ventana:not([hidden])').evaluateAll((vs) => vs.map((v) => [v.getAttribute('data-activa'), Number((v as HTMLElement).style.zIndex)] as const))

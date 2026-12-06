@@ -19,13 +19,24 @@
 // forma de ERP10 (el lado derecho en diagonal) y la elegida en claro; a su derecha, los iconos de lo de Sumied que tiene
 // su sitio ahí. Debajo, los botones en grupos, como ERP10: los grandes con el icono y el nombre debajo, los pequeños de
 // dos en dos en una columna, y el nombre del grupo abajo, en mayúsculas. Lo que ERP10 tiene y Sumied aún no, apagado.
+//
+// 19s (maqueta 19s, 2.ª vuelta, aprobada por Julio el 05/12): la solidez de ERP10. Las pestañas en marino apagado
+// (#243349) con la letra en blanco y la elegida en crema; los iconos de Asientos y Definiciones, macizos y propios
+// (iconosMacizos.tsx); la letra del sistema, en negro, a los tamaños de ERP10; lo que aún no está, el mismo icono al 38 %
+// con el aviso «Aún no está en Sumied».
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { ContadoresPestanas } from '@/modules/conta/esqueleto/contadoresPestanas'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { ICONOS_NUCLEO } from './iconos'
+import { Macizo } from './iconosMacizos'
 import type { Boton, PestanaCinta } from './mapa'
+
+/** 19s · El aviso de lo que ERP10 tiene y Sumied aún no. */
+const AUN_NO = 'Aún no está en Sumied'
+/** Permisos (05/12): el aviso de lo que quien entra no tiene permitido. */
+const SIN_PERMISO = 'No tienes permiso. Pídeselo al administrador de tu despacho.'
 
 /** Lo que se deja libre a la derecha para «Más ▾» cuando hace falta. */
 const SITIO_DEL_MAS = 96
@@ -48,10 +59,16 @@ function BotonCinta({ x, actual, contadores, pulsar, enMenu = false }: {
   const Dibujo = ICONOS_NUCLEO[x.icono]
   const c = x.contador ? contadores[x.contador] : undefined
   const tam = enMenu ? undefined : x.chico ? 'chico' : 'grande'
+  const lado = tam === 'grande' ? 32 : 16
+  // 19s · Lo que Sumied aún no tiene: el mismo icono, apagado, en su sitio de ERP10, con el aviso «Aún no está en Sumied»
+  // al pasar el ratón o llegar con el teclado (aria-disabled, no disabled: un botón desactivado no enseña su aviso).
   return (
     <button type="button" className={enMenu ? 'k-boton k-boton-menu' : 'k-boton'} aria-current={x.id === actual ? 'page' : undefined} data-tam={tam}
-      data-boton={x.id} data-sin-permiso={x.sinPermiso ? "si" : undefined} disabled={x.apagado} title={x.sinPermiso ? `${x.etiqueta}: no tienes permiso. Pídeselo al administrador de tu despacho.` : x.apagado ? `${x.etiqueta}: aún no está en Sumied` : x.llega ? `${x.etiqueta} · ${x.llega}` : undefined} onClick={() => pulsar(x)}>
-      <Dibujo size={tam === 'grande' ? 26 : 15} strokeWidth={tam === 'grande' ? 1.6 : 1.9} aria-hidden="true" />
+      data-boton={x.id} data-sin-permiso={x.sinPermiso ? 'si' : undefined} aria-disabled={x.apagado || undefined}
+      aria-describedby={x.sinPermiso ? 'k-sin-permiso' : x.apagado ? 'k-aun-no' : undefined}
+      data-aviso={x.sinPermiso ? SIN_PERMISO : x.apagado ? AUN_NO : undefined} title={!x.apagado && x.llega ? `${x.etiqueta} · ${x.llega}` : undefined}
+      onClick={() => { if (!x.apagado) pulsar(x) }}>
+      {x.macizo ? <Macizo nombre={x.macizo} tam={lado} /> : <Dibujo size={tam === 'grande' ? 26 : 15} strokeWidth={tam === 'grande' ? 1.6 : 1.9} aria-hidden="true" />}
       <span>{x.etiqueta}</span>
       <Contador c={c} />
       {x.llega && <span className="k-contador" data-tono="llega">{x.llega}</span>}
@@ -118,6 +135,8 @@ export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar, d
 
   return (
     <div className="k-cinta">
+      <span id="k-aun-no" className="k-oculto">{AUN_NO}</span>
+      <span id="k-sin-permiso" className="k-oculto">{SIN_PERMISO}</span>
       <div className="k-cinta-pestanas">
         <div role="tablist" aria-label="La cinta" className="k-cinta-lista">
           {pestanas.map((p) => (
