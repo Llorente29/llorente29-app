@@ -1,0 +1,5 @@
+# X40 · la vuelta atrás, al revés: «¿se puede?» vuelve a la del X26 (1201) y se quitan la función nueva y las cuatro
+# columnas (1200).
+cuenta: scripts/conta/produccion/cuentas/x40-modificar-recibida-entera.sql
+supabase/vuelta-atras/20261211T1201_x40_se_puede_modificar_erp10.down.sql
+supabase/vuelta-atras/20261211T1200_x40_modificar_recibida_entera.down.sql
