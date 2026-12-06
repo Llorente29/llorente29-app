@@ -13,9 +13,9 @@
 -- Los caminos:
 --   0. La vuelta atrás de las dos (al principio, sin facturas dobles; deshecha con un punto de guardado): la clave de antes y las
 --      funciones de antes.
+--   2. Noviembre intacto (antes de emitir diciembre): pedir noviembre sigue pidiendo retirar de Cegid; comprobarlo, el visto
+--      bueno; y una segunda factura del mismo cliente en noviembre la sigue parando conta_qbo_emitir.
 --   1. Diciembre (hoy, en diciembre): se pide y se emite SIN retirar de Cegid y SIN visto bueno del mes: la 2026/1/2750 del 901.
---   2. Noviembre intacto: pedir noviembre sigue pidiendo retirar de Cegid; comprobarlo, el visto bueno; y un segundo cliente…
---      una segunda factura del mismo cliente en noviembre la sigue parando la base.
 --   3. Segunda factura del mismo cliente en diciembre: el 901 paga algo más → la 2026/1/2751, otra factura de diciembre. El avance
 --      del segundo trabajo cuenta solo la suya.
 --   4. Un cobro no se factura dos veces: comprobarlo otra vez lo para; meterlo a mano en otra factura, la base lo impide.
@@ -127,33 +127,7 @@ begin
 end $$;
 grant execute on function pg_temp.v(text), pg_temp.para(text, text), pg_temp.factura(text, bigint) to authenticated;
 
--- 1 · Diciembre: pedir sin retirar de Cegid y sin visto bueno, y emitir -----------------------------------------------------------
-set local role authenticated;
-select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
-do $$
-declare a jsonb;
-begin
-  a := public.conta_qbo_emision_pedir(pg_temp.v('q')::uuid, '2026-12', jsonb_build_object('facturas', jsonb_build_array(pg_temp.factura('tpv:a32-1', 5000)), 'fuera', '[]'::jsonb), false, 'Prueba A32');
-  if a->>'estado' <> 'comprobando' or (a->>'n')::int <> 1 then raise exception 'PRUEBA A32 · 1: pedir diciembre no queda pedido (%).', a; end if;
-end $$;
-reset role;
-do $$
-declare r text; i public.customer_invoice;
-begin
-  r := pg_temp.trabajar();
-  if r not like 'hecho%' then raise exception 'PRUEBA A32 · 1: el trabajo de diciembre no acaba (%).', r; end if;
-  select ci.* into i from public.conta_factura_sumied_emitida e join public.customer_invoice ci on ci.id = e.invoice_id
-   where e.company_id = pg_temp.v('q')::uuid and e.mes = '2026-12' and e.cliente = 901;
-  if i.number_text <> '2026/1/2750' or i.total <> 60.50 or i.issue_date <> current_setting('a32.hoy')::date then
-    raise exception 'PRUEBA A32 · 1: la de diciembre no es la 2026/1/2750 de 60,50 € con fecha % (%, %, %).', current_setting('a32.hoy'), i.number_text, i.total, i.issue_date;
-  end if;
-  if exists (select 1 from public.conta_factura_sumied_mes where company_id = pg_temp.v('q')::uuid) or exists (select 1 from public.conta_factura_visto_bueno where company_id = pg_temp.v('q')::uuid) then
-    raise exception 'PRUEBA A32 · 1: diciembre ha necesitado retirar de Cegid o un visto bueno.';
-  end if;
-  raise notice 'PRUEBA A32 · 1: diciembre, sin retirar de Cegid ni visto bueno: % de % € con fecha %.', i.number_text, i.total, i.issue_date;
-end $$;
-
--- 2 · Noviembre, como estaba -------------------------------------------------------------------------------------------------
+-- 2 · Noviembre, como estaba (antes de emitir nada de diciembre: si no, la fecha posterior ya lo pararía) -------------------------------------------------------------------------------------------------
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
 do $$
@@ -180,6 +154,32 @@ do $$ begin
      or public._conta_qbo_sin_cegid('2026-11') or not public._conta_qbo_sin_cegid('2026-12') or not public._conta_qbo_sin_cegid('2027-01') then
     raise exception 'PRUEBA A32 · 2: noviembre ya no para la segunda factura de un cliente, o el mes de corte no es diciembre de 2026.';
   end if;
+end $$;
+
+-- 1 · Diciembre: pedir sin retirar de Cegid y sin visto bueno, y emitir -----------------------------------------------------------
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+do $$
+declare a jsonb;
+begin
+  a := public.conta_qbo_emision_pedir(pg_temp.v('q')::uuid, '2026-12', jsonb_build_object('facturas', jsonb_build_array(pg_temp.factura('tpv:a32-1', 5000)), 'fuera', '[]'::jsonb), false, 'Prueba A32');
+  if a->>'estado' <> 'comprobando' or (a->>'n')::int <> 1 then raise exception 'PRUEBA A32 · 1: pedir diciembre no queda pedido (%).', a; end if;
+end $$;
+reset role;
+do $$
+declare r text; i public.customer_invoice;
+begin
+  r := pg_temp.trabajar();
+  if r not like 'hecho%' then raise exception 'PRUEBA A32 · 1: el trabajo de diciembre no acaba (%).', r; end if;
+  select ci.* into i from public.conta_factura_sumied_emitida e join public.customer_invoice ci on ci.id = e.invoice_id
+   where e.company_id = pg_temp.v('q')::uuid and e.mes = '2026-12' and e.cliente = 901;
+  if i.number_text <> '2026/1/2750' or i.total <> 60.50 or i.issue_date <> current_setting('a32.hoy')::date then
+    raise exception 'PRUEBA A32 · 1: la de diciembre no es la 2026/1/2750 de 60,50 € con fecha % (%, %, %).', current_setting('a32.hoy'), i.number_text, i.total, i.issue_date;
+  end if;
+  if exists (select 1 from public.conta_factura_sumied_mes where company_id = pg_temp.v('q')::uuid) or exists (select 1 from public.conta_factura_visto_bueno where company_id = pg_temp.v('q')::uuid) then
+    raise exception 'PRUEBA A32 · 1: diciembre ha necesitado retirar de Cegid o un visto bueno.';
+  end if;
+  raise notice 'PRUEBA A32 · 1: diciembre, sin retirar de Cegid ni visto bueno: % de % € con fecha %.', i.number_text, i.total, i.issue_date;
 end $$;
 
 -- 3 · Segunda factura del mismo cliente en diciembre ------------------------------------------------------------------------
