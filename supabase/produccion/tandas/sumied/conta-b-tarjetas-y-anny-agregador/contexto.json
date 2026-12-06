@@ -1,0 +1,16 @@
+{
+ "_que": "B·Tarjetas (1110) · contexto de producción medido en SOLO LECTURA el 06/12: la 1100 aún NO está aplicada (bank_aggregator_connection sin read_from, sin fila de QBO; Foodint encendida). treasury_account no tiene card_last4. QBO INTEGRITY S.L. (58e574ec…, cuenta f4e8032d…): un solo banco, CaixaBank ···7181 (0094f430…, enlazado a la 57200000), 869 movimientos hasta el 30/11; ninguna tarjeta; su 57200001 «TARJETA DE CREDITO CAIXABANK» (7158fc3e…, propia, activa) sin enlace a ningún banco. Anny Zerpa (dc43e21d…, misma cuenta f4e8032d…): un solo banco, CaixaBank ···4336 (52cff7d8…, enlazado a SU 57200001 «Bancos · CaixaBank»), 63 movimientos, el último del 25/11; extractos por fichero 01/11–12/11 (sin saldos) y 01/11–25/11 (saldo final 4.988,26); sin conexión. bank_agregador_apuntar: huella 954cb4eba6f76e143ecf2c6f99bb5218 (la de la 20261029T0752). Nada en el camino del pedido.",
+ "medido": "2026-12-06T11:30Z",
+ "tanda": {
+  "supabase/migrations/20261211T1110_b_tarjetas_y_anny_agregador.sql": "1d30823d200a79b37ce0929288c6890d"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}
