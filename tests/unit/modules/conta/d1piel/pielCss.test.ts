@@ -29,13 +29,20 @@ describe('D1 · piel.css solo pinta con el aspecto nuevo', () => {
   it.each(todos)('«%s» va detrás del interruptor o es de una pieza nueva', (s) => {
     expect(s.startsWith(":root[data-piel='nueva']") || /^\.pl-[a-z]/.test(s)).toBe(true)
   })
-  it('ninguna pantalla de hoy usa las clases .pl-* (solo la piel)', () => {
+  // D2 · En la fase 2 las pantallas pasan a la piel: puede usar las clases .pl-* el código que tira de la piel (importa de
+  // piel/, que es lo que va detrás del interruptor) y el CSS cuyas reglas son todas de la piel (ver d2expedidas). Lo demás, no.
+  it('ninguna pantalla de hoy usa las clases .pl-* (solo la piel y lo que va detrás del interruptor)', () => {
     const usadas = new Set<string>()
     const recorrer = (dir: string) => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         const p = resolve(dir, e.name)
         if (e.isDirectory()) { if (!p.endsWith('/piel')) recorrer(p) } else if (/\.(tsx?|css)$/.test(e.name)) {
-          for (const x of readFileSync(p, 'utf8').matchAll(/["'\s.]pl-[a-z][a-z-]*/g)) usadas.add(`${p}: ${x[0]}`)
+          const texto = readFileSync(p, 'utf8')
+          const dePiel = e.name.endsWith('.css')
+            ? selectores(texto).every((x) => x.startsWith(":root[data-piel='nueva']") || /^\.pl-[a-z]/.test(x))
+            : /from '@\/modules\/conta\/piel\//.test(texto)
+          if (dePiel) continue
+          for (const x of texto.matchAll(/["'\s.]pl-[a-z][a-z-]*/g)) usadas.add(`${p}: ${x[0]}`)
         }
       }
     }
