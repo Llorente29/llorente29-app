@@ -10,26 +10,32 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
 import { VentanaContexto, type Geometria, type ValorVentana } from './contexto'
-import { centrada } from './estado'
+import { centrada, conMarca, geometriaQueVale, marcaDeTamano, maximizadaQueVale, type GeometriaGuardada } from './estado'
 import type { ReactNode } from 'react'
 
 const MIN_ANCHO = 320
 const MIN_ALTO = 140
 
-export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria, maximizada, cerrable, alActivar, alMover, alMinimizar, alMaximizar, alCerrar, children }: {
+export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, guardada, maximizadaGuardada, cerrable, alActivar, alMover, alMinimizar, alMaximizar, alCerrar, children }: {
   llave: string
   titulo: string
   activa: boolean
   visible: boolean
   z: number
-  /** Dónde está y qué mide; null: la de siempre (como la 17d: casi toda la zona de trabajo). */
-  geometria: Geometria | null
-  maximizada: boolean
+  /**
+   * Dónde quedó guardada (con la marca del tamaño pedido, si era de tamaño fijo); null: la de siempre (como la 17d: casi
+   * toda la zona de trabajo) o, si la pantalla pide tamaño, de ese tamaño y centrada.
+   */
+  guardada: GeometriaGuardada | null
+  /** Lo guardado de «maximizada» (true, o la marca del tamaño pedido); undefined: no lo está. */
+  maximizadaGuardada: true | string | undefined
   cerrable: boolean
   alActivar: () => void
-  alMover: (g: Geometria) => void
+  /** Guarda dónde ha quedado (ya con la marca del tamaño pedido, si lo hay). */
+  alMover: (g: GeometriaGuardada) => void
   alMinimizar: () => void
-  alMaximizar: () => void
+  /** Maximizar o restaurar; lleva la marca del tamaño pedido, si lo hay. */
+  alMaximizar: (marca: string | undefined) => void
   alCerrar: () => void
   children: ReactNode
 }) {
@@ -42,6 +48,12 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria,
     setPedido((p) => (p && p.w === t.w && p.h === t.h ? p : t))
     return () => setPedido(null)
   }, [])
+  // A01c · Lo guardado solo vale si se guardó con el tamaño que pide hoy la pantalla (lo de otra versión, no).
+  const marca = marcaDeTamano(pedido)
+  const geometria = geometriaQueVale(guardada, marca)
+  const maximizada = maximizadaQueVale(maximizadaGuardada, marca)
+  const alMoverConMarca = useCallback((g: Geometria) => alMover(conMarca(g, marca)), [alMover, marca])
+  const maximizar = useCallback(() => alMaximizar(marca), [alMaximizar, marca])
   const [porDefecto, setPorDefecto] = useState<Geometria | null>(null)
   useLayoutEffect(() => {
     const el = caja.current
@@ -54,7 +66,7 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria,
     medir()
     addEventListener('resize', medir)
     return () => removeEventListener('resize', medir)
-  }, [pedido, geometria])
+  }, [pedido, geometria?.x, geometria?.y, geometria?.w, geometria?.h]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Arrastrar y cambiar el tamaño: con el puntero capturado; al soltar, se guarda dónde ha quedado.
   const mover = useCallback((e: PE<HTMLElement>, que: 'mover' | 'tamano') => {
@@ -73,11 +85,11 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria,
         : { ...g0, w: Math.max(MIN_ANCHO, g0.w + dx), h: Math.max(MIN_ALTO, g0.h + dy) }
       Object.assign(el.style, { left: `${g.x}px`, top: `${g.y}px`, width: `${g.w}px`, height: `${g.h}px`, right: 'auto', bottom: 'auto' })
     }
-    const soltar = () => { removeEventListener('pointermove', alMoverPuntero); removeEventListener('pointerup', soltar); if (g !== g0) alMover(g) }
+    const soltar = () => { removeEventListener('pointermove', alMoverPuntero); removeEventListener('pointerup', soltar); if (g !== g0) alMoverConMarca(g) }
     addEventListener('pointermove', alMoverPuntero)
     addEventListener('pointerup', soltar)
     e.preventDefault()
-  }, [alMover])
+  }, [alMoverConMarca])
   const arrastrar = useCallback((e: PE<HTMLElement>) => { if (!maximizada) mover(e, 'mover') }, [mover, maximizada])
 
   const botones = (
@@ -85,7 +97,7 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria,
       <button type="button" className="k-ventana-boton" aria-label={`Minimizar ${titulo}`} title="Minimizar" onClick={alMinimizar}>
         <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M1 8h8" stroke="currentColor" strokeWidth="2" /></svg>
       </button>
-      <button type="button" className="k-ventana-boton" aria-label={maximizada ? `Restaurar ${titulo}` : `Maximizar ${titulo}`} title={maximizada ? 'Restaurar' : 'Maximizar'} onClick={alMaximizar}>
+      <button type="button" className="k-ventana-boton" aria-label={maximizada ? `Restaurar ${titulo}` : `Maximizar ${titulo}`} title={maximizada ? 'Restaurar' : 'Maximizar'} onClick={maximizar}>
         <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><rect x="1" y="1.5" width="8" height="7" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
       </button>
       {cerrable && (
@@ -100,8 +112,8 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria,
     const el = caja.current
     if (!el || !geometria) return
     const zona = el.parentElement!.getBoundingClientRect()
-    if (geometria.x > zona.width - 80 || geometria.y > zona.height - 25) alMover({ ...geometria, x: Math.max(0, zona.width - geometria.w), y: 0 })
-  }, [geometria, alMover])
+    if (geometria.x > zona.width - 80 || geometria.y > zona.height - 25) alMoverConMarca({ ...geometria, x: Math.max(0, zona.width - geometria.w), y: 0 })
+  }, [geometria?.x, geometria?.y, geometria?.w, geometria?.h, alMoverConMarca]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const estilo: CSSProperties = { zIndex: z }
   const g = geometria ?? porDefecto
@@ -112,7 +124,7 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, geometria,
         data-titulo-propio={propios > 0 ? 'si' : undefined} hidden={!visible} style={estilo}
         onPointerDownCapture={() => { if (!activa) alActivar() }}>
         {propios === 0 && (
-          <header className="k-ventana-titulo" onPointerDown={arrastrar} onDoubleClick={alMaximizar}>
+          <header className="k-ventana-titulo" onPointerDown={arrastrar} onDoubleClick={maximizar}>
             <span className="k-ventana-logo" aria-hidden="true">S</span>
             <h2 className="k-ventana-nombre">{titulo}</h2>
             {botones}
