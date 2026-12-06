@@ -24,9 +24,16 @@ import { etiquetaSoporte, faltaElPdf, limites, ventanaParaRevisar, type Canal, t
 import type { ExtraFactura } from '@/modules/conta/services/documentosService'
 import { etiquetaYaContabilizada } from './antesDelInicio'
 
-export type IdPestana = 'todas' | 'por-revisar' | 'solas' | 'por-aclarar' | 'por-pagar' | 'pagadas' | 'otras'
+export type IdPestana = 'todas' | 'por-revisar' | 'solas' | 'por-aclarar' | 'por-pagar' | 'pagadas' | 'otras' | 'contabilizadas'
 
-export const PESTANAS: { id: Exclude<IdPestana, 'todas'>; etiqueta: string; siempre: boolean }[] = [
+/**
+ * D2 · «Contabilizadas», el segmento de la lista con la piel nueva: las de las pestañas de hoy con el asiento hecho
+ * (Apuntadas solas, Por pagar y Pagadas), juntas. No es una pestaña de la lista de hoy (no sale en sus pestañas): solo
+ * un filtro de la dirección (?ver=contabilizadas), para la lista y la cola de la ficha.
+ */
+export const PESTANAS_CONTABILIZADAS: readonly IdPestana[] = ['solas', 'por-pagar', 'pagadas']
+
+export const PESTANAS: { id: Exclude<IdPestana, 'todas' | 'contabilizadas'>; etiqueta: string; siempre: boolean }[] = [
   { id: 'por-revisar', etiqueta: 'Por revisar', siempre: true },
   // S01o · Las que Sumied apuntó solas (estaban seguras al 100 %), con su porqué y «Deshacer». Solo si hay alguna.
   { id: 'solas', etiqueta: 'Apuntadas solas', siempre: false },
@@ -39,19 +46,19 @@ export const PESTANAS: { id: Exclude<IdPestana, 'todas'>; etiqueta: string; siem
 
 /** D04 · Lo que cuenta la cola de la ficha («1 de 77 por revisar»): el nombre de su pestaña, en minúscula. */
 export function queCuentaLaCola(p: IdPestana): string {
-  return p === 'todas' ? 'en total' : (PESTANAS.find((x) => x.id === p)?.etiqueta ?? '').toLowerCase()
+  return p === 'todas' ? 'en total' : p === 'contabilizadas' ? 'contabilizadas' : (PESTANAS.find((x) => x.id === p)?.etiqueta ?? '').toLowerCase()
 }
 
 /** La pestaña de la dirección; las de antes del S02 (?ver=para-mirar…) caen en la suya. */
 export function pestanaDe(ver: string | null): IdPestana {
   if (ver === 'para-mirar') return 'por-revisar'
   if (ver === 'apuntadas') return 'todas'
-  if (ver === 'todas' || PESTANAS.some((p) => p.id === ver)) return ver as IdPestana
+  if (ver === 'todas' || ver === 'contabilizadas' || PESTANAS.some((p) => p.id === ver)) return ver as IdPestana
   return 'por-revisar'
 }
 
 /** En qué pestaña cae una fila. Una sola. */
-export function pestanaDeFila(f: FilaDocumento, extra: ExtraFactura | undefined): Exclude<IdPestana, 'todas'> {
+export function pestanaDeFila(f: FilaDocumento, extra: ExtraFactura | undefined): Exclude<IdPestana, 'todas' | 'contabilizadas'> {
   if (f.estado === 'para_mirar') return 'por-revisar'
   if (f.estado === 'por_aclarar') return 'por-aclarar'
   if (f.estado === 'apuntada') return extra?.sola ? 'solas' : extra?.pagada ? 'pagadas' : 'por-pagar'
@@ -168,7 +175,9 @@ export function opcionesOtras(filas: readonly FilaDocumento[], extras: ReadonlyM
 /** Las filas de la lista, ya filtradas y ordenadas. */
 export function filasDeLaLista(filas: readonly FilaDocumento[], extras: ReadonlyMap<string, ExtraFactura>, f: Filtros): FilaDocumento[] {
   const base = filtrarSinPestana(filas, extras, f)
-  const enPestana = f.pestana === 'todas' ? base : base.filter((x) => pestanaDeFila(x, extras.get(x.id)) === f.pestana)
+  const enPestana = f.pestana === 'todas' ? base
+    : f.pestana === 'contabilizadas' ? base.filter((x) => PESTANAS_CONTABILIZADAS.includes(pestanaDeFila(x, extras.get(x.id))))
+      : base.filter((x) => pestanaDeFila(x, extras.get(x.id)) === f.pestana)
   // S01g · El filtro «Qué es», solo en «Otras»: se elige entre las etiquetas que hay (regla 30) y la fila nunca se esconde sin él (regla 7).
   const deLaPestana = f.pestana === 'otras' && f.que ? enPestana.filter((x) => queEsOtra(x) === f.que) : enPestana
   const valor = (x: FilaDocumento): string | number | null => {

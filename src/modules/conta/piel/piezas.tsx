@@ -135,34 +135,66 @@ export interface Columna<T> {
   celda: (fila: T) => ReactNode
   /** Lo que va en el pie (los totales). */
   total?: ReactNode
+  /** D2 · Se ordena pulsando su título (la lista dice cómo: `orden` y `alOrdenar` de la rejilla). */
+  ordenable?: boolean
 }
 
-export function Rejilla<T>({ columnas, filas, clave, elegida, alAbrir, pie, vacia = 'No hay nada con estos filtros.', etiqueta, conMarcas }: {
+/** D2 · Las filas marcadas de una rejilla (validar en bloque): cuáles, y qué pasa al marcar una o todas. */
+export interface MarcasRejilla {
+  marcadas: ReadonlySet<string>
+  alMarcar: (clave: string, si: boolean) => void
+  alMarcarTodas: (si: boolean) => void
+}
+
+export function Rejilla<T>({ columnas, filas, clave, elegida, alAbrir, alElegir, pie, vacia = 'No hay nada con estos filtros.', etiqueta, conMarcas, marcas, orden, alOrdenar }: {
   columnas: Columna<T>[]; filas: T[]; clave: (f: T) => string; elegida?: string | null; alAbrir?: (f: T) => void
+  /** D2 · Un clic elige la fila (doble clic o Intro la abren, como ERP10). */
+  alElegir?: (f: T) => void
   pie?: ReactNode; vacia?: ReactNode; etiqueta: string; conMarcas?: boolean
+  /** D2 · Las casillas de marcar, de verdad (sin esto, `conMarcas` las pinta solo de muestra). */
+  marcas?: MarcasRejilla
+  orden?: { columna: string; sentido: 'asc' | 'desc' }; alOrdenar?: (columna: string) => void
 }) {
+  const conCasillas = conMarcas || !!marcas
+  const todasMarcadas = !!marcas && filas.length > 0 && filas.every((f) => marcas.marcadas.has(clave(f)))
   const conTotales = columnas.some((c) => c.total !== undefined)
   const primerTotal = columnas.findIndex((c) => c.total !== undefined)
   const desdeTotales = primerTotal < 0 ? columnas.length : primerTotal
+  const titulo = (c: Columna<T>) => {
+    if (!c.ordenable || !alOrdenar) return c.titulo
+    const aqui = orden?.columna === c.id
+    return (
+      <button type="button" className="pl-orden" onClick={() => alOrdenar(c.id)} data-orden={aqui ? orden?.sentido : undefined}
+        title={`Ordenar por ${c.titulo.toLowerCase()}`}>{c.titulo}{aqui && <span aria-hidden="true">{orden?.sentido === 'asc' ? ' ↑' : ' ↓'}</span>}</button>
+    )
+  }
   return (
     <div className="pl-rejilla-caja">
       <table className="pl-rejilla" aria-label={etiqueta}>
-        <colgroup>{conMarcas && <col style={{ width: 34 }} />}{columnas.map((c) => <col key={c.id} style={c.ancho !== undefined ? { width: c.ancho } : undefined} />)}</colgroup>
+        <colgroup>{conCasillas && <col style={{ width: 34 }} />}{columnas.map((c) => <col key={c.id} style={c.ancho !== undefined ? { width: c.ancho } : undefined} />)}</colgroup>
         <thead>
           <tr>
-            {conMarcas && <th scope="col"><input type="checkbox" aria-label="Marcar todas" /></th>}
-            {columnas.map((c) => <th key={c.id} scope="col" data-numero={c.numero ? 'si' : undefined}>{c.titulo}</th>)}
+            {conCasillas && <th scope="col"><input type="checkbox" aria-label="Marcar todas" checked={marcas ? todasMarcadas : undefined} onChange={marcas ? (e) => marcas.alMarcarTodas(e.target.checked) : undefined} /></th>}
+            {columnas.map((c) => (
+              <th key={c.id} scope="col" data-numero={c.numero ? 'si' : undefined}
+                aria-sort={orden?.columna === c.id ? (orden.sentido === 'asc' ? 'ascending' : 'descending') : undefined}>{titulo(c)}</th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {filas.length === 0 && <tr><td className="pl-rejilla-vacia" colSpan={columnas.length + (conMarcas ? 1 : 0)}>{vacia}</td></tr>}
+          {filas.length === 0 && <tr><td className="pl-rejilla-vacia" colSpan={columnas.length + (conCasillas ? 1 : 0)}>{vacia}</td></tr>}
           {filas.map((f) => {
             const k = clave(f)
             return (
-              <tr key={k} aria-selected={elegida === k || undefined} tabIndex={alAbrir ? 0 : undefined}
-                onDoubleClick={alAbrir ? () => alAbrir(f) : undefined}
-                onKeyDown={alAbrir ? (e) => { if (e.key === 'Enter') alAbrir(f) } : undefined}>
-                {conMarcas && <td><input type="checkbox" aria-label="Marcar" /></td>}
+              <tr key={k} aria-selected={elegida === k || undefined} tabIndex={alAbrir ? 0 : undefined} data-fila={k}
+                onClick={alElegir ? (e) => { if (!(e.target as HTMLElement).closest('input, button, a')) alElegir(f) } : undefined}
+                onDoubleClick={alAbrir ? (e) => { if (!(e.target as HTMLElement).closest('input, button, a')) alAbrir(f) } : undefined}
+                onKeyDown={alAbrir ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) alAbrir(f) } : undefined}>
+                {conCasillas && (
+                  <td>{marcas
+                    ? <input type="checkbox" aria-label="Marcar" checked={marcas.marcadas.has(k)} onChange={(e) => marcas.alMarcar(k, e.target.checked)} />
+                    : <input type="checkbox" aria-label="Marcar" />}</td>
+                )}
                 {columnas.map((c) => (
                   <td key={c.id} data-numero={c.numero ? 'si' : undefined} data-mono={c.mono || c.numero ? 'si' : undefined}>
                     {c.maximo ? <div className="pl-corta" style={{ maxWidth: c.maximo }}>{c.celda(f)}</div> : c.celda(f)}
@@ -175,7 +207,7 @@ export function Rejilla<T>({ columnas, filas, clave, elegida, alAbrir, pie, vaci
         {(conTotales || pie) && filas.length > 0 && (
           <tfoot>
             <tr>
-              {conMarcas && <td />}
+              {conCasillas && <td />}
               {/* El pie («7 facturas · pendiente de pago…») ocupa las columnas de antes del primer total, sin ensanchar ninguna. */}
               {pie && <td colSpan={Math.max(1, desdeTotales)}>{pie}</td>}
               {columnas.slice(pie ? Math.max(1, desdeTotales) : 0).map((c) => (
