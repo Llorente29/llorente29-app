@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1016-1",
+  "pr": 1016,
+  "fecha": "2026-12-06T20:22:10Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo (en pruebas)",
+  "frase": "la lista de facturas recibidas enseña el documento, el NIF, la operación, los tipos de IVA, la retención y lo pagado en parte; filtra por fecha y por operación, y baja el libro registro.",
+  "ruta": null
+ },
+ {
+  "id": "1016-2",
+  "pr": 1016,
+  "fecha": "2026-12-06T20:22:10Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo (en pruebas)",
+  "frase": "en la factura recibida, al pasar el ratón por el número, el NIF, la fecha o un importe, se señala en el PDF de dónde sale; y «Descartar» en la barra.",
+  "ruta": null
+ }
+]
