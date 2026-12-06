@@ -9,6 +9,9 @@
 //   · si Cegid para a mitad, la línea queda «mandando» sin número y el siguiente intento la acaba;
 //   · repartir: la línea se queda con su parte (la misma incidencia, cambiada en Cegid) y la otra va al otro cliente;
 //     partes que no salen al céntimo, no; las cuentas puras (repartoCobro.ts).
+//   · A32 (Julio, 06/12, decisión 3) · desde diciembre de 2026: las dos se permiten en lo aún sin factura aunque el mes ya tenga
+//     facturas y el cliente ya esté facturado; lo facturado se queda con su factura y no se reparte; una línea apuntada solo en
+//     Sumied cambia solo en Sumied (nada a Cegid). Las de arriba son de noviembre (como eran).
 
 import { describe, expect, it } from 'vitest'
 import { cambiarCliente, repartir, type ContextoCambio } from '../../../../../supabase/functions/conta-cegid-mandar/cambiar'
@@ -59,7 +62,7 @@ function cegid(inicial: { cliente: number; incidencia: number; facturada?: boole
 }
 
 const EMP = 'empresa-prueba'
-const MES = '2031-11'
+const MES = '2026-11'
 function tablas(extra: Partial<Record<string, Fila[]>> = {}): Record<string, Fila[]> {
   return {
     conta_factura_sumied_mes: [],
@@ -75,8 +78,8 @@ function tablas(extra: Partial<Record<string, Fila[]>> = {}): Record<string, Fil
     ...extra,
   } as Record<string, Fila[]>
 }
-const ctx = (srv: unknown, api: unknown, ficha: { existe: boolean; nif: string | null; cuotas: number } = { existe: true, nif: 'B00000802', cuotas: 0 }): ContextoCambio =>
-  ({ srv, api: api as ContextoCambio['api'], companyId: EMP, accountId: 'cuenta', mes: MES, quien: 'Prueba', ficha: async () => ficha })
+const ctx = (srv: unknown, api: unknown, ficha: { existe: boolean; nif: string | null; cuotas: number } = { existe: true, nif: 'B00000802', cuotas: 0 }, mes = MES): ContextoCambio =>
+  ({ srv, api: api as ContextoCambio['api'], companyId: EMP, accountId: 'cuenta', mes, quien: 'Prueba', ficha: async () => ficha })
 const leer = async (r: Response) => ({ status: r.status, j: await r.json() as Fila })
 
 describe('R23k · cambiar el cliente', () => {
@@ -95,7 +98,7 @@ describe('R23k · cambiar el cliente', () => {
   })
 
   it('una línea ya retirada de Cegid solo cambia de cliente en Sumied', async () => {
-    const t = tablas(); t.conta_cegid_incidencia[0].retirada_at = '2031-11-30T10:00:00Z'; t.conta_cegid_incidencia[0].incidencia = null
+    const t = tablas(); t.conta_cegid_incidencia[0].retirada_at = '2026-11-30T10:00:00Z'; t.conta_cegid_incidencia[0].incidencia = null
     const b = base(t); const cg = cegid([{ cliente: 801, incidencia: 12 }])
     const { status } = await leer(await cambiarCliente(ctx(b.srv, cg.api), { serie: '1', de: 801, a: 802 }))
     expect(status).toBe(200)
@@ -107,7 +110,7 @@ describe('R23k · cambiar el cliente', () => {
   it('no toca nada si una línea ya está facturada en Cegid, si el mes ya se emitió, o si el cliente nuevo no cuadra', async () => {
     const casos: [string, Partial<Record<string, Fila[]>>, Parameters<typeof cegid>[0], { existe: boolean; nif: string | null; cuotas: number } | undefined, RegExp][] = [
       ['facturada', {}, [{ cliente: 801, incidencia: 11, facturada: true }, { cliente: 801, incidencia: 12 }], undefined, /ya está facturada/],
-      ['emitido', { conta_factura_sumied_mes: [{ company_id: EMP, mes: MES, emitida_at: '2031-11-30' }] }, [], undefined, /ya ha emitido/],
+      ['emitido', { conta_factura_sumied_mes: [{ company_id: EMP, mes: MES, emitida_at: '2026-11-30' }] }, [], undefined, /ya ha emitido/],
       ['otro NIF', {}, [], { existe: true, nif: 'B99999999', cuotas: 0 }, /otro NIF/],
       ['sin ficha', { conta_cobro_cliente: [] }, [], undefined, /no tiene ficha en Sumied/],
       ['cuota fija', {}, [], { existe: true, nif: 'B00000802', cuotas: 1 }, /Facturar hasta/],
@@ -173,5 +176,62 @@ describe('R23k · repartir un cobro entre dos clientes', () => {
     expect(mitad(14520, 12000)).toBe(7260)
     expect(mitad(14521, 12001)).toBeNull()
     expect(claveDelCobro('PRU-G1:reparto')).toBe('PRU-G1')
+  })
+})
+
+describe('A32 · diciembre de 2026: cambiar y repartir lo aún sin factura', () => {
+  const DIC = '2026-12'
+  // Las líneas de diciembre, apuntadas solo en Sumied (sin número de Cegid). La del cobro PRU-G1 ya está en la 2026/1/2750; el mes
+  // ya tiene facturas y el 801 ya tiene la suya.
+  const dic = (extra: Partial<Record<string, Fila[]>> = {}) => {
+    const t = tablas({
+      conta_factura_sumied_mes: [{ company_id: EMP, mes: DIC, emitida_at: '2026-12-02' }],
+      conta_factura_sumied_emitida: [{ company_id: EMP, mes: DIC, serie: '1', cliente: 801 }],
+      conta_gc_cobro_factura: [{ company_id: EMP, gc_id: 'PRU-G1', invoice_id: 'f2750' }],
+      ...extra,
+    })
+    for (const l of t.conta_cegid_incidencia) Object.assign(l, { mes: DIC, incidencia: null, solo_sumied: true })
+    return t
+  }
+
+  it('cambiar: lleva al nuevo solo lo sin factura, solo en Sumied; lo facturado se queda con su factura', async () => {
+    const t = dic(); const b = base(t); const cg = cegid([])
+    const { status, j } = await leer(await cambiarCliente(ctx(b.srv, cg.api, undefined, DIC), { serie: '1', de: 801, a: 802 }))
+    expect(status).toBe(200)
+    expect(j.frase).toMatch(/lo que aún no tenía factura .* es ahora del cliente 802; 1 línea ya facturada se queda con su factura/)
+    expect(t.conta_cegid_incidencia.find((x) => x.id === 'l1')).toMatchObject({ cliente: 801 })
+    expect(t.conta_cegid_incidencia.find((x) => x.id === 'l2')).toMatchObject({ cliente: 802, estado: 'mandada', incidencia: null })
+    expect(cg.borradas).toEqual([]); expect(cg.creadas).toEqual([])
+    expect(b.llamadas).toEqual([{ fn: '_conta_qbo_cambio_apuntar', args: expect.objectContaining({ p_claves: ['PRU-G2'], p_cent: 2420 }) }])
+  })
+
+  it('cambiar: si todo lo del cliente ya está facturado, no se cambia nada', async () => {
+    const t = dic({ conta_gc_cobro_factura: [{ company_id: EMP, gc_id: 'PRU-G1', invoice_id: 'f2750' }, { company_id: EMP, gc_id: 'PRU-G2', invoice_id: 'f2750' }] })
+    const b = base(t); const cg = cegid([])
+    const { status, j } = await leer(await cambiarCliente(ctx(b.srv, cg.api, undefined, DIC), { serie: '1', de: 801, a: 802 }))
+    expect(status).toBe(409)
+    expect(String(j.error)).toMatch(/ya está en una factura emitida/)
+    expect(t.conta_cegid_incidencia.every((x) => x.cliente === 801)).toBe(true)
+    expect(b.llamadas).toEqual([])
+  })
+
+  it('repartir: lo facturado no; lo sin factura sí, sin tocar Cegid', async () => {
+    const t = dic(); const cg = cegid([])
+    const b = base(t, {
+      _conta_qbo_partir_linea: (a) => {
+        const l = t.conta_cegid_incidencia.find((x) => x.id === a.p_id)!
+        Object.assign(l, { base: Number(a.p_base_queda) / 100, total: Number(a.p_cent_queda) / 100 })
+        t.conta_cegid_incidencia.push({ ...l, id: 'l2r', gc_cobro_id: 'PRU-G2:reparto', cliente: a.p_a, estado: 'mandada', base: Number(a.p_base_otra) / 100, total: Number(a.p_cent_otra) / 100 })
+        return 'l2r'
+      },
+    })
+    const no = await leer(await repartir(ctx(b.srv, cg.api, undefined, DIC), { clave: 'PRU-G1', a: 802, cent: 7260 }))
+    expect(no.status).toBe(409)
+    expect(String(no.j.error)).toMatch(/ya está en una factura emitida: no se reparte/)
+    const si = await leer(await repartir(ctx(b.srv, cg.api, undefined, DIC), { clave: 'PRU-G2', a: 802, cent: 1210 }))
+    expect(si.status).toBe(200)
+    expect(t.conta_cegid_incidencia.find((x) => x.id === 'l2r')).toMatchObject({ cliente: 802, estado: 'mandada', solo_sumied: true })
+    expect(cg.modificadas).toEqual([]); expect(cg.creadas).toEqual([])
+    expect(b.llamadas.map((x) => x.fn)).toEqual(['_conta_qbo_partir_linea', '_conta_qbo_cambio_apuntar'])
   })
 })

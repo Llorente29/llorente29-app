@@ -1,9 +1,13 @@
 # A32 · El emisor de diciembre (Julio, 06/12): desde diciembre de 2026, «Emitir lo nuevo» del mes tantas veces como haga falta,
-# sin retirar de Cegid ni visto bueno del mes entero, varias facturas de un cliente en el mes (nunca un cobro en dos) y lo de
-# diciembre también en enero (hasta el 15, con fecha 31/12/2026). Noviembre y antes, igual.
-# La 0100 cambia la clave de conta_factura_sumied_emitida (quita una restricción: pide «autorizo»). La 0110 cambia diez funciones
-# (con respaldo) y añade dos. No cambia ninguna fila de datos. Nada en el camino del pedido. No toca tablas de Folvy.
+# sin retirar de Cegid ni visto bueno del mes entero, varias facturas de un cliente en el mes (nunca un cobro en dos), los cobros de
+# la serie 1 apuntados solo en Sumied (no van a Cegid), cada factura con la fecha de su cobro (los números, en el orden de las
+# fechas), «Cambiar el cliente» y «Repartir» en lo aún sin factura, y lo de diciembre también en enero (hasta el 15). Noviembre y
+# antes, igual.
+# La 0100 cambia la clave de conta_factura_sumied_emitida (quita una restricción: pide «autorizo»). La 0105 añade a
+# conta_cegid_incidencia la marca «solo en Sumied» (con su restricción) y el disparador que impide tocar lo facturado. La 0110 cambia
+# once funciones (con respaldo) y añade ocho. No cambia ninguna fila de datos. Nada en el camino del pedido. No toca tablas de Folvy.
 # Rama conta/qbo-emisor-diciembre. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 cuenta: scripts/conta/produccion/cuentas/a32-emisor-diciembre.sql
 supabase/migrations/20261212T0100_a32_varias_facturas_del_mes.sql
+supabase/migrations/20261212T0105_a32_cobros_solo_en_sumied.sql
 supabase/migrations/20261212T0110_a32_emisor_diciembre.sql

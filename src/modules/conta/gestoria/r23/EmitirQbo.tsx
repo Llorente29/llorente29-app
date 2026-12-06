@@ -12,7 +12,10 @@
 // A20a (03/12): las facturas llevan la fecha del último día del mes (la pone la base); aquí se dice, y en la confirmación.
 // A32 (Julio, 06/12): desde diciembre de 2026, el botón es «Emitir lo nuevo: N facturas, X €» y se puede pulsar tantas veces como
 // haga falta en el mes (lo cobrado o resuelto después): sin retirar de Cegid, sin visto bueno del mes entero y sin volver a
-// revisar lo ya emitido. Lo de diciembre se emite también en enero (hasta el 15), con fecha 31/12 y la numeración de 2026.
+// revisar lo ya emitido. Lo de diciembre se emite también en enero (hasta el 15), con la numeración de 2026.
+// A32 (Julio, 06/12, 11:13, decisión 2): desde diciembre de 2026, cada factura lleva la fecha de su cobro (la del último, si junta
+// varios). Antes de confirmar, la base dice de qué fecha a qué fecha salen y cuántas llevan la de la última factura de su serie
+// porque su cobro es anterior (conta_qbo_fechas_del_lote): la confirmación lo dice en palabras llanas.
 // Respuesta 6 · Antes de retirar de Cegid, el lote ENTERO se comprueba en seco
 // en la base: si algo falla, no se retira nada y se dice qué falla y de qué clientes.
 // R23g · Emitir el mes de una vez, con las series de Cegid y en segundo plano (Julio, 30/11):
@@ -32,12 +35,12 @@ import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { cuentaDeSuplido, loteAEmitir, type CuentaDeSuplido } from './emitir'
 import { puedeEmitir, type NumeracionSumied } from './numeracion'
-import { anioDeNumeracion, datosDeEmitida, fechaDeEmision, fechaEnPalabras, fraseConfirmar, fueraParaPedir, lineaDeAvance, mesSinCegid, nombreSerie, paraPedir, porcentaje, textoEmitirLoNuevo, tramo, type AvanceEmision } from './lote'
+import { anioDeNumeracion, datosDeEmitida, fechaDeEmision, fechaEnPalabras, fraseConfirmar, fueraParaPedir, lineaDeAvance, mesSinCegid, nombreSerie, paraPedir, porcentaje, TEXTO_FECHA_DEL_COBRO, textoEmitirLoNuevo, tramo, type AvanceEmision } from './lote'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
 import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { leerUltimasCegid, retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
-import { comprobarQbo, guardarPdfQbo, leerAvanceEmision, leerContasimple, leerCuentasSuplido, leerEmitidasGuardadas, leerEmitidasQbo, leerMesQbo, pedirEmision, seguirEmision,
+import { comprobarQbo, guardarPdfQbo, leerAvanceEmision, leerContasimple, leerFechasDelLote, leerCuentasSuplido, leerEmitidasGuardadas, leerEmitidasQbo, leerMesQbo, pedirEmision, seguirEmision,
   type ContasimpleMes, type CuentasSuplido, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
 import { leerRelacion } from '@/modules/conta/services/relacionService'
 import { tabla } from '@/modules/conta/services/bd'
@@ -237,7 +240,12 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       setAvance(sinCegid ? 'Comprobando todas las facturas antes de emitir…' : 'Comprobando todas las facturas antes de tocar Cegid…')
       const mal = await comprobarTodo()
       if (mal) { setFallo(`${nadaHecho}: ${mal}`); return }
-      setConfirmar({ frase: fraseConfirmar(n2, series, fecha) })
+      // A32 · Desde diciembre de 2026, con la fecha de su cobro: la base dice cuáles no pueden llevarla y por qué.
+      if (sinCegid) {
+        setAvance('Mirando la fecha de cada factura…')
+        const fechas = await leerFechasDelLote(p.empresa.id, p.mes, lote.facturas, contasimple.length > 0)
+        setConfirmar({ frase: fraseConfirmar(n2, series, undefined, fechas) })
+      } else setConfirmar({ frase: fraseConfirmar(n2, series, fecha) })
     } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null) }
   }
   /** Con el sí: retira de Cegid si falta y pide a la base que emita, en segundo plano. */
@@ -300,10 +308,11 @@ export function EmitirQbo(p: PropsEmitirQbo) {
               <strong>Contasimple: {contasimple.length} {contasimple.length === 1 ? 'factura' : 'facturas'} · {euros(cent3)}</strong>{rango3 ? ` · ${mayuscula(rango3)}` : ''}
             </p>
           )}
-          {/* A20a · La fecha que llevan: la del último día del mes, la misma en la factura, su asiento y su PDF. */}
+          {/* A20a · La fecha que llevan: la del último día del mes, la misma en la factura, su asiento y su PDF. A32 · Desde diciembre de
+              2026, la de su cobro. */}
           {total > 0 && !seVe && (
             <p style={{ margin: '4px 0 0', color: '#475569' }} data-prueba="fecha-emitir">
-              Se emiten con fecha {fechaEnPalabras(fecha)}{fecha !== hoyEnMadrid() ? `, el último día de ${nombreMes(p.mes)}` : ''}.
+              {sinCegid ? TEXTO_FECHA_DEL_COBRO : `Se emiten con fecha ${fechaEnPalabras(fecha)}${fecha !== hoyEnMadrid() ? `, el último día de ${nombreMes(p.mes)}` : ''}.`}
             </p>
           )}
           {incidencias && incidencias.length > 0 && !seVe && (

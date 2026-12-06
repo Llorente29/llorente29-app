@@ -1,6 +1,6 @@
 -- supabase/migrations/20261212T0100_a32_varias_facturas_del_mes.sql
 --
--- A32 · El emisor de diciembre (Julio, 06/12) · 1 de 2: LA CLAVE DE LAS FACTURAS EMITIDAS DE «FACTURAR EL MES».
+-- A32 · El emisor de diciembre (Julio, 06/12) · 1 de 3: LA CLAVE DE LAS FACTURAS EMITIDAS DE «FACTURAR EL MES».
 -- Decisión de Julio: si un cliente ya facturado en diciembre paga algo más ese mes, lleva OTRA factura de diciembre al cobrarse.
 -- Hasta hoy, conta_factura_sumied_emitida tenía como clave (empresa, mes, serie, cliente): una sola factura por cliente, serie y
 -- mes, y la base no dejaba apuntar la segunda. Desde esta tanda:

@@ -1,7 +1,8 @@
 -- scripts/conta/produccion/cuentas/a32-emisor-diciembre.sql
 --
 -- A32 · El emisor de diciembre · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 0100 cambia la clave de conta_factura_sumied_emitida; la 0110, diez funciones del emisor (y añade dos). Ninguna escribe en
+-- La 0100 cambia la clave de conta_factura_sumied_emitida; la 0105 añade a conta_cegid_incidencia la marca «solo en Sumied» y el
+-- disparador de lo facturado; la 0110, once funciones del emisor (y añade ocho). Ninguna escribe en
 -- filas de datos. Se mide, de QBO y de la autónoma (regla 9: por empresa), que las facturas ya emitidas por Sumied (número, fecha,
 -- total y su asiento), sus cobros y los trabajos de emitir no se mueven, y que no hay ningún trabajo de emitir en marcha.
 select clave, valor from (
