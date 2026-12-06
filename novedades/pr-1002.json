@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1002-1",
+  "pr": 1002,
+  "fecha": "2026-12-06T07:13:41Z",
+  "producto": "sumied",
+  "apartado": "Usuarios",
+  "frase": "el administrador escribe la clave en la ficha y guarda: la persona ya entra en la dirección del despacho con su código o su nombre. Sin correo, sin «Activa tu cuenta» y con clave simple (mínimo 6).",
+  "ruta": null
+ },
+ {
+  "id": "1002-2",
+  "pr": 1002,
+  "fecha": "2026-12-06T07:13:41Z",
+  "producto": "sumied",
+  "apartado": "Usuarios",
+  "frase": "la ventana como la maqueta aprobada: de su tamaño y centrada, con iconos, la lista en azul oscuro, los permisos de ERP10 y la baja poniendo la «Fecha baja».",
+  "ruta": null
+ },
+ {
+  "id": "1002-3",
+  "pr": 1002,
+  "fecha": "2026-12-06T07:13:41Z",
+  "producto": "sumied",
+  "apartado": "Administración › Configuración",
+  "frase": "ahí está ahora la dirección del despacho (antes, en la barra de Usuarios).",
+  "ruta": null
+ }
+]
