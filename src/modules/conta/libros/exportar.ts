@@ -64,6 +64,22 @@ export function excelAeat(nombreFichero: string, expedidas: AnotacionLibro[], re
   return true
 }
 
+/**
+ * D3 · El libro registro de las facturas recibidas, solo él (la hoja RECIBIDAS del diseño de la AEAT, con sus dos filas de
+ * cabecera), de las anotaciones que se le pasan: lo que baja «Exportar libro registro» de la lista de recibidas.
+ */
+export function excelLibroRecibidas(nombreFichero: string, recibidas: AnotacionLibro[]): boolean {
+  const vivas = recibidas.filter((a) => !a.voidedAt)
+  if (!vivas.length) return false
+  const [a, b] = cabeceraDoble(COLUMNAS_RECIBIDAS)
+  const ws = XLSX.utils.aoa_to_sheet([a, b, ...vivas.map(filaRecibidas)])
+  ws['!cols'] = COLUMNAS_RECIBIDAS.map(() => ({ wch: 16 }))
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, HOJAS.received)
+  XLSX.writeFile(wb, nombreFichero)
+  return true
+}
+
 /** Un PDF sencillo y legible de una tabla (balance, PyG, sumas y saldos, mayor). */
 export function pdfTabla(nombreFichero: string, titulo: string, subtitulo: string, cabecera: string[], filas: FilaTabla[], anchos?: number[], pie?: string): boolean {
   if (!filas.length) return false

@@ -15,10 +15,19 @@
 //     al cambiar la ventana (ResizeObserver);
 //   · al abrir, ocupa todo el ancho del panel;
 //   · todas las páginas, una debajo de otra: se recorren con el scroll.
+//
+// D3 · Con `marcas` (solo la ficha de recibidas con la piel nueva): «de dónde lo he leído». Se lee la capa de texto de
+// cada página (getTextContent, con su posición), se busca en ella el valor de cada casilla (piel/recibidas/dondeEnElPdf)
+// y se pone encima un recuadro invisible en cada sitio: se enciende al pasar por la casilla, y al pasar por él se enciende
+// la casilla. Un PDF escaneado no tiene texto: ninguna marca. Sin `marcas`, el PDF se pinta como siempre (ni un cambio).
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { pdfjs } from '@/modules/conta/plan/leerFicheros'
 import { escalaParaPintar } from '@/modules/conta/documentos/escalaPdf'
+import { dondeEnElPdf, type CampoLeido, type PaginaTexto } from '@/modules/conta/piel/recibidas/dondeEnElPdf'
+
+/** D3 · Las casillas que se buscan en el PDF, la que está señalada y qué hacer al pasar por una marca. */
+export interface MarcasPdf { campos: readonly CampoLeido[]; senalado: string | null; alSenalar: (clave: string | null) => void }
 
 /** Lo que se usa de pdfjs para pintar (el tipo compartido solo describe la lectura de celdas). */
 interface PdfParaPintar {
@@ -29,11 +38,12 @@ interface PdfParaPintar {
 }
 interface DocPdf { numPages: number; getPage: (n: number) => Promise<Pagina> }
 interface Pagina {
-  getViewport: (o: { scale: number }) => { width: number; height: number }
+  getViewport: (o: { scale: number }) => { width: number; height: number; convertToViewportPoint?: (x: number, y: number) => number[] }
+  getTextContent?: () => Promise<{ items: readonly { str?: string; transform?: number[]; width?: number; height?: number }[] }>
   render: (o: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void>; cancel?: () => void }
 }
 
-export function PapelPdf({ url, titulo }: { url: string; titulo: string }) {
+export function PapelPdf({ url, titulo, marcas }: { url: string; titulo: string; marcas?: MarcasPdf }) {
   const caja = useRef<HTMLDivElement>(null)
   const lienzos = useRef<(HTMLCanvasElement | null)[]>([])
   const [doc, setDoc] = useState<{ url: string; doc: DocPdf | null; fallo: string | null }>({ url: '', doc: null, fallo: null })
@@ -110,8 +120,57 @@ export function PapelPdf({ url, titulo }: { url: string; titulo: string }) {
     return () => { vivo = false; for (const t of tareas) t.cancel?.() }
   }, [d, medida])
 
+  // D3 · La capa de texto de cada página (una vez por documento), solo si se piden marcas. Si falla, sin marcas.
+  const conMarcas = !!marcas
+  const [texto, setTexto] = useState<{ de: DocPdf | null; paginas: PaginaTexto[] }>({ de: null, paginas: [] })
+  useEffect(() => {
+    if (!conMarcas || !d) return
+    let vivo = true
+    ;(async () => {
+      const r: PaginaTexto[] = []
+      for (let n = 1; n <= d.numPages && vivo; n++) {
+        const p = await d.getPage(n)
+        const c = await p.getTextContent?.().catch(() => null)
+        r.push(textoDeLaPagina(p, c?.items))
+      }
+      if (vivo) setTexto({ de: d, paginas: r })
+    })().catch(() => { if (vivo) setTexto({ de: d, paginas: [] }) })
+    return () => { vivo = false }
+  }, [conMarcas, d])
+  const camposClave = marcas ? JSON.stringify(marcas.campos) : ''
+  const paginasTexto = texto.de === d ? texto.paginas : null
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- los campos cambian de objeto en cada pintada; su contenido, en camposClave
+  const sitios = useMemo(() => (marcas && paginasTexto ? dondeEnElPdf(paginasTexto, marcas.campos) : []), [paginasTexto, camposClave])
+  const senalado = marcas?.senalado ?? null
+  const cajaMarcas = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!senalado) return
+    cajaMarcas.current?.querySelector<HTMLElement>(`[data-campo-pdf="${CSS.escape(senalado)}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [senalado])
+
   const paginas = d?.numPages ?? 1
   const noSePinta = (doc.url === url ? doc.fallo : null) ?? fallo
+  if (marcas) {
+    const alSenalar = marcas.alSenalar
+    return (
+      <div ref={caja} className="s-papel-pdf" data-prueba="papel-pdf" data-paginas={d?.numPages ?? undefined}>
+        {sitios.length > 0 && <p className="pl-pdf-pista">Verde = leído del PDF. Pasa el ratón por un campo: te enseño de dónde.</p>}
+        <div ref={cajaMarcas} className="pl-pdf-paginas">
+          {Array.from({ length: paginas }, (_, i) => (
+            <div key={i} className="pl-pdf-pagina">
+              <canvas ref={(el) => { lienzos.current[i] = el }} className="cxr-papel-lienzo" role="img" aria-label={i === 0 ? titulo : `Página ${i + 1} de ${paginas}`} />
+              {sitios.filter((m) => m.pagina === i).map((m, k) => (
+                <span key={k} className="pl-pdf-marca" data-campo-pdf={m.clave} data-encendida={senalado === m.clave ? 'si' : undefined} aria-hidden="true"
+                  style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: `${m.ancho * 100}%`, height: `${m.alto * 100}%` }}
+                  onMouseEnter={() => alSenalar(m.clave)} onMouseLeave={() => alSenalar(null)} />
+              ))}
+            </div>
+          ))}
+        </div>
+        {noSePinta && <p className="cx-ayuda">No he podido pintar el PDF ({noSePinta}). Ábrelo con «Abrir».</p>}
+      </div>
+    )
+  }
   return (
     <div ref={caja} className="s-papel-pdf" data-prueba="papel-pdf" data-paginas={d?.numPages ?? undefined}>
       {Array.from({ length: paginas }, (_, i) => (
@@ -121,4 +180,21 @@ export function PapelPdf({ url, titulo }: { url: string; titulo: string }) {
       {noSePinta && <p className="cx-ayuda">No he podido pintar el PDF ({noSePinta}). Ábrelo con «Abrir».</p>}
     </div>
   )
+}
+
+/**
+ * D3 · La capa de texto de una página en las unidades de la página a escala 1 (origen arriba a la izquierda): cada trozo
+ * con su punto de partida (la línea base, que pdf.js da en `transform`), su ancho y su alto (el cuerpo de la letra).
+ */
+function textoDeLaPagina(p: Pagina, items?: readonly { str?: string; transform?: number[]; width?: number; height?: number }[]): PaginaTexto {
+  const v = p.getViewport({ scale: 1 })
+  if (!items) return { ancho: v.width, alto: v.height, trozos: [] }
+  const trozos = items.flatMap((it) => {
+    const t = it.transform
+    if (!it.str || !t || t.length < 6) return []
+    const [x, base] = v.convertToViewportPoint ? v.convertToViewportPoint(t[4], t[5]) : [t[4], v.height - t[5]]
+    const alto = Math.hypot(t[2], t[3]) || it.height || 10
+    return [{ str: it.str, x, y: base - alto * 0.86, ancho: it.width ?? 0, alto: alto * 1.12 }]
+  })
+  return { ancho: v.width, alto: v.height, trozos }
 }

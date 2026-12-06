@@ -9,8 +9,10 @@
 .pl-lr > .pl-lista-cabeza { flex-wrap: nowrap; }
 .pl-lr .pl-lista-acciones { align-items: center; }
 .pl-lr a.pl-boton { text-decoration: none; }
-.pl-lr .pl-filtros { flex-wrap: nowrap; min-width: 0; }
-.pl-lr .pl-filtro { flex-shrink: 1; min-width: 0; }
+/* D3 · Con «por fecha de» y «Operación» no caben en una línea a 1366: van en dos, cada filtro con lo elegido a la vista. */
+.pl-lr .pl-filtros { flex-wrap: wrap; row-gap: 6px; min-width: 0; }
+.pl-lr .pl-filtro { flex-shrink: 0; min-width: 0; }
+.pl-lr .pl-filtro[data-crece='si'] { flex: 1 1 150px; }
 .pl-lr .pl-filtro > span { flex-shrink: 0; }
 .pl-lr .pl-filtro select { min-width: 0; width: 100%; max-width: 140px; text-overflow: ellipsis; }
 .pl-lr .pl-segmentos { flex-shrink: 0; }
@@ -56,3 +58,14 @@
 }
 .pl-lr-mas a:hover, .pl-lr-mas li > button:hover { background: var(--pl-fondo, #EEF2F6); }
 .pl-lr-mas small { font-size: 11px; color: var(--pl-gris, #5F6B7A); }
+
+/* D3 · Las columnas de la maqueta: la cuenta y el NIF debajo del proveedor, el trimestre de otra fecha, los tipos de IVA
+   (y «autorep.») debajo de la cuota, el pago en parte. */
+.pl-lr-cuenta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-lr-trim { margin-left: 4px; padding: 0 3px; border-radius: 3px; background: var(--pl-azul-suave, #E7F0F8); color: var(--pl-azul, #0B4F7C); font: 500 10px/14px var(--pl-mono, ui-monospace, monospace); vertical-align: 1px; }
+.pl-lr-tipos { display: flex; justify-content: flex-end; gap: 3px; margin-top: 1px; }
+.pl-lr-tipos i { padding: 0 4px; border-radius: 3px; background: var(--pl-fondo, #EEF2F6); color: var(--pl-gris, #5F6B7A); font: 500 10.5px/15px var(--pl-mono, ui-monospace, monospace); font-style: normal; }
+.pl-lr-pago[data-pago='parte'] { color: var(--pl-tinta, #16202E); }
+.pl-lr-pago[data-pago='parte'] em { color: var(--pl-gris, #5F6B7A); }
+.pl-lr-pago[data-pago='parte'] > i > i { background: var(--pl-azul, #0B4F7C); }
+.pl-lr-pago span { white-space: nowrap; }
