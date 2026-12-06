@@ -33,6 +33,8 @@ case "$1" in
     echo "\${ESPERA:-0}" > "$CARRIL_DIR/barrera.espera"
     if [ -n "\${FALLA_BARRERA:-}" ] && [ "$BARRERA_QUE" = "$FALLA_BARRERA" ]; then exit 1; fi ;;
   barrera-salir) echo "salir" >> "${dir}/log" ;;
+  comprobar) c=$(( $(cat "${dir}/comprobado" 2>/dev/null || echo 0) + 1 )); echo "$c" > "${dir}/comprobado"
+    if [ -n "\${PIERDE_EN:-}" ] && [ "$c" -ge "$PIERDE_EN" ]; then echo "::error title=Carril perdido::El carril 1 ya no es de este trozo."; exit 1; fi ;;
 esac
 `)
   chmodSync(f, 0o755)
@@ -111,6 +113,21 @@ describe('la barrera es por fichero (por-fichero.sh)', () => {
     expect(readFileSync(join(dir, 'resumen.md'), 'utf8')).not.toContain('Lo que había en pantalla')
   })
 
+  // 06/12: el trozo 3/3 de la entera 47623942727 perdió su carril a las 08:23 y
+  // siguió 7 min más: 41 ficheros en rojo, 522 «No se pudo entrar … HTTP 400».
+  it('si pierde el carril, para: no corre nada más, los que quedan salen «sin correr» y el trozo en rojo con el motivo', () => {
+    const r = correr(['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts', 'tests/e2e/c.spec.ts'], { PIERDE_EN: '2' })
+    expect(r.status).toBe(1)
+    expect(log().filter((x) => x.startsWith('test'))).toEqual([expect.stringMatching(/^test tests\/e2e\/a\.spec\.ts /)])
+    expect(r.stdout).toContain('::error title=Carril perdido::El carril 1 ya no es de este trozo.')
+    expect(r.stdout).toContain('::error::Parado antes de acabar: el carril ya no era de este trozo (o staging no contestaba). 2 de 3 ficheros sin correr')
+    const tsv = readFileSync(join(dir, 'por-fichero.tsv'), 'utf8')
+    expect(tsv).toContain('tests/e2e/b.spec.ts\t0\t0\tsin correr: el carril ya no era de este trozo')
+    expect(tsv).toContain('tests/e2e/c.spec.ts\t0\t0\tsin correr: el carril ya no era de este trozo')
+    // Se pregunta antes de cada fichero, no solo una vez.
+    expect(readFileSync(join(dir, 'comprobado'), 'utf8').trim()).toBe('2')
+  })
+
   it('sin la barrera (se acaba la espera): ese fichero no corre, cuenta como rojo, y los demás sí', () => {
     const r = correr(['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts'], { FALLA_BARRERA: 'tests/e2e/a.spec.ts', ESPERA: '7' })
     expect(r.status).toBe(1)
@@ -167,8 +184,8 @@ describe('fuera de la zona, el tiempo no bloquea (solo en el push)', () => {
 describe('los cerrojos: quién coge qué, y cuánto espera cada uno', () => {
   const sql = (f: string) => readFileSync(`scripts/e2e/carril/${f}`, 'utf8').replace(/--[^\n]*/g, '')
   it('el carril ya no coge la barrera; el fichero la coge compartida; la aplicación, exclusiva', () => {
-    expect(sql('guardian_e2e.sql')).not.toMatch(/4202/)
-    expect(sql('guardian_e2e.sql')).toMatch(/pg_try_advisory_lock\(4203, c\)/)
+    expect(sql('guardian_uno.sql')).not.toMatch(/4202/)
+    expect(sql('guardian_uno.sql')).toMatch(/pg_try_advisory_lock\(4203, :'uno'::int\)/)
     // Respuesta 4 al V04 (27/10): la barrera es una reserva con latido, no un
     // cerrojo sujeto por una conexión (lo prueba barrera.test.ts contra un Postgres).
     expect(existsSync('scripts/e2e/carril/guardian_barrera.sql')).toBe(false)
@@ -195,6 +212,8 @@ describe('los cerrojos: quién coge qué, y cuánto espera cada uno', () => {
     const coger = sh.slice(sh.indexOf('\ncoger() {'), sh.indexOf('\nbarrera_yo()'))
     expect(coger).not.toContain('migrar-libre')
     expect(coger).toContain("esperar_linea 'carril '")
+    // 06/12: el carril es de quien está en e2e_carril.dueno (lo prueba carril-perdido.test.ts).
+    expect(coger).toContain('dueno tomar "$n" "$previo"')
   })
 
   it('el clon, con la barrera; las pruebas, por por-fichero.sh; soltar suelta también la barrera', () => {

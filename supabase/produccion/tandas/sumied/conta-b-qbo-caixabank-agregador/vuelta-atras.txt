@@ -1,0 +1,4 @@
+# B·QBO · la vuelta atrás de la 1100: Foodint encendida otra vez, la fila de QBO fuera y la columna read_from fuera.
+# Lo que la conexión de QBO haya traído ya (movimientos y extractos) se queda.
+cuenta: scripts/conta/produccion/cuentas/b-qbo-caixabank-agregador.sql
+supabase/vuelta-atras/20261211T1100_b_qbo_caixabank_agregador.down.sql

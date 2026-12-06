@@ -469,9 +469,9 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
               if (!deEsta) return viva
               return (
                 <VentanaDeTrabajo key={llave} llave={llave} titulo={nombre} activa={vista} visible={visible} z={orden[p.id] ?? 1}
-                  geometria={ventanas.geometria[llave] ?? null} maximizada={!!ventanas.maximizadas[llave]} cerrable={p.id !== INICIO}
+                  guardada={ventanas.geometria[llave] ?? null} maximizadaGuardada={ventanas.maximizadas[llave]} cerrable={p.id !== INICIO}
                   alActivar={() => irA(p.id)} alMover={(g) => setVentanas((v) => ({ ...v, geometria: { ...v.geometria, [llave]: g } }))}
-                  alMinimizar={() => minimizar(p.id)} alMaximizar={() => setVentanas((v) => alternarMaximizada(v, llave))} alCerrar={() => pedirCerrar(llave)}>
+                  alMinimizar={() => minimizar(p.id)} alMaximizar={(m) => setVentanas((v) => alternarMaximizada(v, llave, m))} alCerrar={() => pedirCerrar(llave)}>
                   {viva}
                 </VentanaDeTrabajo>
               )

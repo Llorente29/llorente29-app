@@ -50,18 +50,18 @@ describe('Mantenimiento de usuarios, fiel a la maqueta 18a2', () => {
     for (const d of ['guardar', 'nuevo', 'documento']) expect(pantalla).toContain(`<Dibujo d="${d}"`)
     expect(pantalla).not.toMatch(/>(Clave nueva|Enlace de primera entrada|Dar de baja|Dar de alta otra vez)</)
   })
-  it('la lista: cabecera azul oscuro con letra blanca, filas de 20 px, lupa en Código y sus siete columnas', () => {
+  it('la lista: cabecera azul oscuro con letra blanca, filas de 19 px como ERP10 (A01c), lupa en Código y sus siete columnas', () => {
     expect(css).toMatch(/--adu-azul: #0b4f7c/)
     expect(css).toMatch(/thead th \{[^}]*background: var\(--adu-azul\); color: #fff/)
-    expect(css).toMatch(/\.adu-lista td \{ height: 20px/)
+    expect(css).toMatch(/\.adu-lista td \{ height: 19px/)
     expect(pantalla).toMatch(/<Dibujo d="lupa"/)
     const cab = pantalla.slice(pantalla.indexOf('<thead>'), pantalla.indexOf('</thead>'))
     const orden = ['Código', 'Nombre', 'N.I.F.', 'Correo electrónico', 'Fecha alta', 'Fecha baja', 'Categoría'].map((x) => cab.indexOf(x))
     expect(orden.every((x) => x > -1)).toBe(true)
     expect([...orden].sort((a, b) => a - b)).toEqual(orden)
   })
-  it('letra de 13 px; nada de 11 px', () => {
-    expect(css).toMatch(/font: 13px/)
+  it('letra de 12 px como ERP10 (A01c); nada de 10 ni 11 px', () => {
+    expect(css).toMatch(/font: 12px/)
     expect(css).not.toMatch(/font-size: 1[01]px/)
   })
   it('«Otros datos»: Categoría, Cargo, Área, Clave, Caducidad, Fecha alta, Fecha baja; sin «Cambio clave» ni «Clave temporal»', () => {
@@ -120,5 +120,31 @@ describe('Administración › Usuarios: la clave', () => {
   it('al crear se manda la clave; al guardar, solo si se ha escrito', () => {
     expect(pantalla).toMatch(/llamar<[^>]*>\('crear', \{ account_id: activeAccountId, \.\.\.campos, clave \}\)/)
     expect(pantalla).toMatch(/\.\.\.\(clave \? \{ clave \} : \{\}\)/)
+  })
+})
+
+describe('A01c · Mantenimiento de usuarios calcado de ERP10 (captura de Julio, 06/12)', () => {
+  const leer = (p: string) => readFileSync(resolve(__dirname, '../../../../..', p), 'utf8')
+  const pantalla = leer('src/modules/conta/administracion/UsuariosPage.tsx')
+  const css = leer('src/modules/conta/administracion/usuarios.css')
+  it('iconos de la barra de 24 px y los de «Configuración de módulos» grandes', () => {
+    for (const d of ['guardar', 'nuevo', 'documento']) expect(pantalla).toContain(`<Dibujo d="${d}" tam={24} />`)
+    for (const d of ['lista', 'copiar', 'modulos']) expect(pantalla).toContain(`<Dibujo d="${d}" tam={30} />`)
+  })
+  it('rejilla: anchos de ERP10, banda clara en Código y rayas verticales finas', () => {
+    expect(pantalla).toMatch(/<colgroup><col style=\{\{ width: 62 \}\} \/><col style=\{\{ width: 206 \}\} \/>/)
+    expect(css).toMatch(/td\.adu-num \{[^}]*background: var\(--adu-codigo\)/)
+    expect(css).toMatch(/\.adu-lista td \{[^}]*border-right: 1px solid var\(--adu-raya\)/)
+  })
+  it('campos de 19 px con borde recto; Categoría y Área, desplegables', () => {
+    expect(css).toMatch(/input:not\(\[type='checkbox'\]\) \{ width: 100%; height: 19px;[^}]*border-radius: 0/)
+    expect(pantalla).toMatch(/<Combo etiqueta="Categoría"/)
+    expect(pantalla).toMatch(/<Combo etiqueta="Área"/)
+  })
+  it('sin sobre junto al correo: Sumied no manda nada desde aquí', () => {
+    expect(pantalla).not.toMatch(/d="sobre"|adu-sobre/)
+  })
+  it('dentro de la ventana de trabajo, sin el margen de las pantallas de siempre', () => {
+    expect(css).toMatch(/\.k-ventana > \.k-zona\.cx-principal:not\(\[hidden\]\):has\(\.adu\) \{ padding: 0; overflow: hidden; \}/)
   })
 })
