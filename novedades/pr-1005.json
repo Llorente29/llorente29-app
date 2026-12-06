@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1005-1",
+  "pr": 1005,
+  "fecha": "2026-12-06T09:01:31Z",
+  "producto": "sumied",
+  "apartado": "Bancos de QBO Integrity",
+  "frase": "los movimientos del CaixaBank entran solos cada noche, desde el 01/12/2026. Noviembre no se vuelve a meter: ya está entero hasta el 30/11 y diciembre empieza donde acabó ese extracto.",
+  "ruta": null
+ },
+ {
+  "id": "1005-2",
+  "pr": 1005,
+  "fecha": "2026-12-06T09:01:31Z",
+  "producto": "sumied",
+  "apartado": "Bancos de Foodint",
+  "frase": "dejan de leerse cada noche, porque ha cesado la actividad. No se borra nada de lo que ya hay.",
+  "ruta": null
+ }
+]
