@@ -2,8 +2,11 @@
 //
 // B01c · LOS MOVIMIENTOS DEL BANCO ENTRAN SOLOS, cada noche, por la conexión
 // directa de open-banking.io (sobre Enable Banking). Solo para las empresas
-// que tienen su fila en bank_aggregator_connection: hoy, Foodint (las tres
-// cuentas de BBVA de Llorente29 Food). No se ofrece a nadie más todavía.
+// que tienen su fila ENCENDIDA en bank_aggregator_connection: desde el 07/12,
+// QBO Integrity (su CaixaBank, desde el 01/12/2026: read_from); Foodint (las
+// tres cuentas de BBVA de Llorente29 Food) queda apagada al cesar la actividad.
+// Las dos con la misma cuenta de open-banking.io (el mismo secreto): cada
+// empresa solo trae las cuentas cuyo IBAN es de uno de SUS bancos.
 //
 // La despierta el cron conta-banco-agregador-despertar a las 03:00 de Madrid
 // (cabecera x-cron-secret = CRON_SECRET, sin sesión). Por cada empresa:
@@ -84,7 +87,18 @@ function baseDe(srv: SupabaseClient): BaseAgregador {
   };
 }
 
-interface Conexion { id: string; account_id: string; company_id: string; provider: string; bank_name: string; secret_name: string; renew_url: string | null }
+interface Conexion { id: string; account_id: string; company_id: string; provider: string; bank_name: string; secret_name: string; renew_url: string | null
+  /** B·QBO (06/12) · El primer día que se lee (QBO: 2026-12-01). Puede no venir: la función se despliega antes que la columna. */
+  read_from?: string | null }
+
+/**
+ * B·QBO · Las conexiones encendidas. Con «*» para que la función nueva valga
+ * con la columna read_from y sin ella (se despliega ANTES que la tanda que la
+ * añade: así la primera noche de QBO ya respeta su primer día).
+ */
+async function conexionesEncendidas(srv: SupabaseClient) {
+  return await srv.from("bank_aggregator_connection").select("*").eq("enabled", true)
+}
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
@@ -98,8 +112,7 @@ Deno.serve(async (req) => {
   const hoy = diaMadrid(ahora);
   const ayer = diaMadrid(new Date(ahora.getTime() - 24 * 3600 * 1000));
 
-  const { data: filas, error } = await srv.from("bank_aggregator_connection")
-    .select("id, account_id, company_id, provider, bank_name, secret_name, renew_url").eq("enabled", true);
+  const { data: filas, error } = await conexionesEncendidas(srv);
   if (error) return json({ error: `No se han podido leer las conexiones: ${error.message}` }, 500);
 
   const partes: { empresa: string; banco: string; cuentas: ParteCuenta[]; error: string | null; refresco?: unknown }[] = [];
@@ -120,7 +133,7 @@ Deno.serve(async (req) => {
       const proveedor = proveedorOpenBankingIo(cliente, hoy);
       cuentas = await sincronizarEmpresa(baseDe(srv), proveedor,
         { accountId: c.account_id, companyId: c.company_id, banco: c.bank_name, renovar: c.renew_url }, hoy, ayer,
-        { releerDias: RELEER_DIAS_OBI });
+        { releerDias: RELEER_DIAS_OBI, noAntesDe: c.read_from ?? null });
       refrescos.set(c.id, proveedor.ultimoRefresco());
     } catch (e) {
       fallo = e instanceof Error ? e.message : String(e);
@@ -154,8 +167,7 @@ async function mirar(srv: SupabaseClient, m: { desde?: string; hasta?: string })
   if (!m.desde || !m.hasta || !DIA.test(m.desde) || !DIA.test(m.hasta) || m.desde > m.hasta) {
     return json({ error: "mirar: hacen falta desde y hasta, AAAA-MM-DD, con desde ≤ hasta." }, 400);
   }
-  const { data: filas, error } = await srv.from("bank_aggregator_connection")
-    .select("id, account_id, company_id, provider, bank_name, secret_name, renew_url").eq("enabled", true);
+  const { data: filas, error } = await conexionesEncendidas(srv);
   if (error) return json({ error: `No se han podido leer las conexiones: ${error.message}` }, 500);
   const out: unknown[] = [];
   for (const c of (filas ?? []) as Conexion[]) {

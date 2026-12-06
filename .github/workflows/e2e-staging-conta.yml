@@ -470,6 +470,9 @@ jobs:
         timeout-minutes: 60
         env:
           DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+          # 06/12: para apuntar el id de este job con el carril y preguntar si
+          # sigue en marcha el dueño de un carril que no late (carril.sh).
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           scripts/e2e/carril.sh coger
