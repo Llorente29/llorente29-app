@@ -4,10 +4,10 @@
 // nucleo_7 y nucleo_8, aprobadas por Julio el 17/11; ERP10, «Listado: Libro
 // mayor de cuenta»). De arriba abajo:
 //
-//   1. Los listados de su grupo («Sumas y saldos · Mayor · Diario»; en el libro
-//      de IVA, «Emitidas · Recibidas»), «Cuadra. 212 cuentas», «3 cosas que
-//      mirar» y «Ver como se imprime». Sin «Entregar» ni «Comparar con 2025»:
-//      no hay nada detrás (decisión de Julio, 19/11).
+//   1. «Cuadra. 212 cuentas», «3 cosas que mirar» y «Ver como se imprime». Sin
+//      «Entregar» ni «Comparar con 2025»: no hay nada detrás (decisión de Julio,
+//      19/11). E4: sin el segmento de los listados del grupo (cada botón de la
+//      cinta abre el suyo, en su ventana).
 //   2. Los datos del informe: el periodo, del … al …, y de la cuenta … a la …
 //      (con la lupa: F4 o escribir, cuentasQueEncajan de la K04).
 //   3. El listado, que se abre hacia abajo (arbol.ts), con lo que Sumied ha
@@ -32,7 +32,7 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { rutaAsiento, rutaLibros } from '@/config/navegacion'
+import { rutaAsiento } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { usePestana, usePestanaActiva } from '@/modules/conta/diseno/plantillas'
@@ -41,7 +41,7 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { resumir } from '@/modules/conta/lib/extractos'
 import { OPCIONES_POR_DEFECTO, sumasYSaldos } from '@/modules/conta/lib/sumasSaldos'
-import type { Libro } from '@/modules/conta/lib/libroRegistro'
+import { cuadreConDiario, type Libro } from '@/modules/conta/lib/libroRegistro'
 import {
   cuentasConSaldo, datosFiscales, leerEjerciciosLibros, leerLibroRegistro, movimientoIva, movimientos, nombresPgc, planDeEmpresa, saldosCuentas,
   type Movimiento,
@@ -49,28 +49,20 @@ import {
 import { EstadoFicha, CasillaFecha } from '../ficha/piezas'
 import { PanelDocumento } from '../ficha/PanelDocumento'
 import { cuentasQueEncajan } from '../ficha/teclas'
-import { conEjercicio } from '../ejercicio'
 import {
   abrirHasta, arbolDiario, arbolIva, arbolMayor, arbolSumas, camino, colgar, filasDeMovimientos, periodosDe, queMirar, subtituloHoja, visibles,
   type Arbol, type Celda, type Columna, type Hasta, type QueListado,
 } from './arbol'
 import { excelDeLaHoja, hojaDe, nombreDeFichero, pdfDeLaHoja, textoCelda, textoPagina, textoSigue, anchosDeLaHoja } from './hoja'
-import { documentoDelAsiento } from './servicio'
+import { apuntesIva, documentoDelAsiento } from './servicio'
 import './listado.css'
 
-/** Los listados de cada grupo, como la maqueta: el segmento de arriba. */
-const GRUPO: Record<QueListado, { que: QueListado; nombre: string; ruta: string }[]> = (() => {
-  const generales = [
-    { que: 'sumas' as const, nombre: 'Sumas y saldos', ruta: rutaLibros('mayor', 'sumas-saldos') },
-    { que: 'mayor' as const, nombre: 'Mayor', ruta: rutaLibros('mayor', 'libro-mayor') },
-    { que: 'diario' as const, nombre: 'Diario', ruta: rutaLibros('diario', 'diario-resumido') },
-  ]
-  const iva = [
-    { que: 'emitidas' as const, nombre: 'Emitidas', ruta: rutaLibros('registro', 'expedidas') },
-    { que: 'recibidas' as const, nombre: 'Recibidas', ruta: rutaLibros('registro', 'recibidas') },
-  ]
-  return { sumas: generales, mayor: generales, diario: generales, emitidas: iva, recibidas: iva }
-})()
+/**
+ * E4 · El nombre de cada listado (el de su botón de la cinta). Sin el segmento de antes («Sumas y saldos · Mayor ·
+ * Diario» arriba): cada botón de Listados abre su listado en su ventana, como ERP10, y el Mayor ya no parece una pestaña
+ * de Sumas y saldos.
+ */
+const NOMBRE: Record<QueListado, string> = { sumas: 'Sumas y saldos', mayor: 'Mayor', diario: 'Diario resumido', emitidas: 'Libro de emitidas', recibidas: 'Libro de recibidas' }
 
 /** El ancho de cada columna en pantalla (%), el mismo en el listado y en su total. */
 const ANCHOS: Record<QueListado, number[]> = {
@@ -122,10 +114,14 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   const elegido = periodos.find((p) => p.desde === desde && p.hasta === hasta)?.id ?? 'otras'
   const deLaDireccion = cuentaDada ?? params.get('cuenta') ?? ''
   const [rango, setRango] = useState({ desde: deLaDireccion, hasta: deLaDireccion })
+  // E4 · El mayor, como ERP10, se pide para una cuenta o un rango: sin ninguno no lista las 842 cuentas de golpe (parecía
+  // sumas y saldos). «Todas las cuentas» lo pide entero, como antes.
+  const [todas, setTodas] = useState(false)
+  const faltaCuenta = que === 'mayor' && !rango.desde && !rango.hasta && !todas
 
   // ── Leer: con las funciones de los listados de hoy.
-  const clave = `${que}:${accountId}:${activa?.id}:${ejercicio?.id}:${desde}:${hasta}:${conCuentas(que) ? `${rango.desde}-${rango.hasta}` : ''}`
-  const listo = !!(accountId && activa && ejercicio && desde && hasta)
+  const clave = `${que}:${accountId}:${activa?.id}:${ejercicio?.id}:${desde}:${hasta}:${conCuentas(que) ? `${rango.desde}-${rango.hasta}${todas ? ':todas' : ''}` : ''}`
+  const listo = !!(accountId && activa && ejercicio && desde && hasta) && !faltaCuenta
   const datos = useLeer<Arbol>(listo ? async () => {
     const empresa = activa!.id
     if (que === 'sumas') {
@@ -144,9 +140,12 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       const ms = await movimientos(accountId!, empresa, desde, hasta)
       return arbolDiario(resumir(ms, null), ms)
     }
+    const libro = que === 'emitidas' ? 'issued' : 'received'
     const anot = await leerLibroRegistro(accountId!, empresa, LIBROS[que], desde, hasta)
-    const diario = await movimientoIva(accountId!, empresa, que === 'emitidas' ? 'issued' : 'received', desde, hasta)
-    return arbolIva(anot, que === 'emitidas' ? 'issued' : 'received', diario)
+    const diario = await movimientoIva(accountId!, empresa, libro, desde, hasta)
+    // E4 · Los apuntes uno a uno solo para decir por qué no cuadra (el cuadre es el de hoy).
+    const apuntes = cuadreConDiario(anot, libro, diario).cuadra ? undefined : await apuntesIva(accountId!, empresa, libro, desde, hasta)
+    return arbolIva(anot, libro, diario, apuntes)
   } : null, clave)
 
   // El árbol de esta lectura, con lo que se va colgando (los movimientos de cada subcuenta, al abrirla).
@@ -284,22 +283,14 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
     return () => window.removeEventListener('keydown', f)
   }, [viva, imprimiendo, pestana])
 
-  const ir = (q: QueListado) => {
-    const destino = GRUPO[que].find((x) => x.que === q)
-    if (!destino || q === que) return
-    navegar(`${destino.ruta}${pedido ? conEjercicio('', pedido) : ''}`)
-  }
   const ponerFechas = (d: string, h: string) => { if (ejercicio) setFechas({ ejercicio: ejercicio.id, desde: d, hasta: h }) }
   const anchos = ANCHOS[que]
   const columnas = a?.columnas ?? []
-  const cargando = !datos.datos && !datos.error
+  const cargando = !faltaCuenta && !datos.datos && !datos.error
 
   return (
     <div className="kl-listado" ref={raiz} data-prueba="listado-nucleo" data-listado={que} aria-busy={cargando || undefined}>
       <header className="kl-cabecera">
-        <div className="kf-segmentos kl-segmentos" role="tablist" aria-label="Listados">
-          {GRUPO[que].map((x) => <button key={x.que} type="button" role="tab" aria-selected={x.que === que} onClick={() => ir(x.que)}>{x.nombre}</button>)}
-        </div>
         {a && (a.cuadra === null
           ? <EstadoFicha tono="gris" fuerte={cuantasTexto(que, a.cuantas)} resto="" />
           : a.cuadra
@@ -367,7 +358,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
               </div>
               <div className="kl-caja">
                 <div className="kl-rueda">
-                  <table className="kl-tabla" role="treegrid" aria-label={GRUPO[que].find((x) => x.que === que)?.nombre ?? 'Listado'}>
+                  <table className="kl-tabla" role="treegrid" aria-label={NOMBRE[que]}>
                     <colgroup>{anchos.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
                     <thead><tr>{columnas.map((c) => <th key={c.titulo} className={c.cifra ? 'kl-der' : undefined}>{c.titulo}</th>)}</tr></thead>
                     <tbody ref={tabla} onKeyDown={tecla}>
@@ -389,9 +380,14 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
                       })}
                     </tbody>
                   </table>
+                  {faltaCuenta && (
+                    <p className="kl-nota" data-prueba="mayor-sin-cuenta">
+                      Escribe la cuenta en «De la cuenta» (o un rango: de la … a la …) y sale su mayor. <button type="button" className="kf-enlace" onClick={() => setTodas(true)}>Todas las cuentas</button>
+                    </p>
+                  )}
                   {cargando && <p className="kl-nota" aria-busy="true">Leyendo el listado…</p>}
                   {datos.error && <p className="kl-nota" data-tono="mal" role="alert">No se ha podido leer el listado: {datos.error} <button type="button" className="kf-enlace" onClick={datos.recargar}>Volver a intentarlo</button></p>}
-                  {a && !filas.length && <p className="kl-nota">Sin movimientos entre el {desde.split('-').reverse().join('/')} y el {hasta.split('-').reverse().join('/')}.</p>}
+                  {a && !faltaCuenta && !filas.length && <p className="kl-nota">Sin movimientos entre el {desde.split('-').reverse().join('/')} y el {hasta.split('-').reverse().join('/')}.</p>}
                   {fallo && <p className="kl-nota" data-tono="mal" role="alert">{fallo}</p>}
                 </div>
                 <table className="kl-tabla kl-total" aria-label="Total">

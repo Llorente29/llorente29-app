@@ -10,10 +10,12 @@
 // information_schema el 19/11: journal_entry (id, account_id, source_type,
 // source_id), supplier_invoice (id, account_id, raw_document_url),
 // journal_entry_document (entry_id, account_id, storage_path, file_name).
+// E4 · journal_ledger (vista: line_id, entry_id, debit, credit, source_type, template_code, entry_date), comprobada el 06/12.
 
 import { tabla, mensaje } from '@/modules/conta/services/bd'
 import { urlDocumento } from '@/modules/conta/services/conDiezService'
 import { getReceiptFileUrl } from '@/modules/supply/services/goodsReceiptService'
+import type { ApunteIva } from './arbol'
 
 export interface DocumentoDelMovimiento { url: string; foto: boolean; titulo: string }
 
@@ -45,4 +47,28 @@ export async function documentoDelAsiento(accountId: string, entryId: string): P
   const doc = ((d ?? []) as { storage_path: string; file_name: string }[])[0]
   if (!doc) return null
   return { url: await urlDocumento(doc.storage_path), foto: esFoto(doc.file_name), titulo }
+}
+
+/**
+ * E4 · Los apuntes de la 477 (emitidas) o la 472 (recibidas) de unas fechas, uno a uno, para decir por qué el libro no
+ * cuadra con el diario (porQueNoCuadra). Los mismos que suma movimientoIva (sin la liquidación del IVA), con el signo
+ * del libro: en la 477, lo del haber en positivo. Por páginas: la base corta en 1.000 filas sin avisar.
+ */
+export async function apuntesIva(accountId: string, companyId: string, libro: 'issued' | 'received', desde: string, hasta: string): Promise<ApunteIva[]> {
+  const fuera: ApunteIva[] = []
+  const POR_PAGINA = 1000
+  for (let a = 0; ; a += POR_PAGINA) {
+    const { data, error } = await tabla('journal_ledger').select('line_id, entry_id, debit, credit, source_type')
+      .eq('account_id', accountId).eq('company_id', companyId).gte('entry_date', desde).lte('entry_date', hasta)
+      .like('template_code', libro === 'issued' ? '477%' : '472%').neq('source_type', 'vat_settlement')
+      .order('line_id').range(a, a + POR_PAGINA - 1)
+    if (error) throw new Error(mensaje('No se han podido leer los apuntes del IVA', error))
+    const pagina = (data ?? []) as { entry_id: string; debit: number | string | null; credit: number | string | null; source_type: string | null }[]
+    for (const f of pagina) {
+      const d = Math.round(Number(f.debit ?? 0) * 100), h = Math.round(Number(f.credit ?? 0) * 100)
+      fuera.push({ entryId: String(f.entry_id), importe: (libro === 'issued' ? h - d : d - h) / 100, origen: String(f.source_type ?? '') })
+    }
+    if (pagina.length < POR_PAGINA) break
+  }
+  return fuera
 }

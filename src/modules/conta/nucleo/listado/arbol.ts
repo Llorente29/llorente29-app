@@ -14,6 +14,8 @@
 //     a sumar nada que no sea la suma de lo ya calculado.
 //   · Lo que Sumied ha mirado («Mira esto.»): reglas sobre lo listado, con su
 //     frase. Ninguna esconde nada (regla 7): marcan la fila, no la quitan.
+//     E4 · Pocos y con su porqué: en el libro de IVA, lo que falta se cuenta
+//     junto (faltasDelLibro) y el descuadre dice de dónde sale (porQueNoCuadra).
 //   · Qué filas se ven con lo abierto, y «Abrir: todo · a 3 cifras · a 1 cifra».
 //   · La hoja impresa: las líneas y las páginas, una sola paginación para la
 //     pantalla, el PDF y la impresora (maqueta 8: «Suma y sigue», «Página 1 de 6»).
@@ -22,7 +24,7 @@
 
 import { extracto, type ApunteMayor, type MesResumido } from '@/modules/conta/lib/extractos'
 import type { FilaSumas } from '@/modules/conta/lib/sumasSaldos'
-import { cuadreConDiario, faltaParaCompletar, type AnotacionLibro } from '@/modules/conta/lib/libroRegistro'
+import { cuadreConDiario, esNoDeducible, faltaParaCompletar, type AnotacionLibro } from '@/modules/conta/lib/libroRegistro'
 
 export type QueListado = 'sumas' | 'mayor' | 'diario' | 'emitidas' | 'recibidas'
 
@@ -100,9 +102,16 @@ COLUMNAS.recibidas = COLUMNAS.emitidas
 
 // ── Lo que Sumied ha mirado ───────────────────────────────────────────────
 
-/** Lo que dice una subcuenta por el signo de su saldo, si no es el suyo. Null: nada que mirar. */
+/**
+ * Lo que dice una subcuenta por el signo de su saldo, si no es el suyo. Null: nada que mirar.
+ *
+ * E4 · Los anticipos tienen el saldo al revés que su grupo, y es su saldo de siempre: la 407 (anticipos a proveedores)
+ * es deudora y la 438 (anticipos de clientes) acreedora. Marcarlas era un aviso falso (en QBO, 2 de las 12 «cosas que
+ * mirar» del mayor del 05/12).
+ */
 export function mirarSaldo(cuenta: string, saldo: number): string | null {
   const s = c(saldo)
+  if (cuenta.startsWith('407') || cuenta.startsWith('438')) return null
   if (cuenta.startsWith('43') && s < 0) return 'Un cliente con saldo a su favor: suele ser un cobro apuntado dos veces.'
   if ((cuenta.startsWith('40') || cuenta.startsWith('41')) && s > 0) return 'Un proveedor con saldo a tu favor: suele ser un pago apuntado dos veces.'
   if (cuenta.startsWith('570') && s < 0) return 'La caja en negativo: falta apuntar una entrada o sobra una salida.'
@@ -285,7 +294,7 @@ export function arbolDiario(meses: readonly MesResumido[], apuntes: readonly (Ap
  * factura, el suyo. Lo que falta para completar una anotación y el cuadre con
  * el diario (la 477 o la 472), con las frases de hoy.
  */
-export function arbolIva(anotaciones: readonly AnotacionLibro[], libro: 'issued' | 'received', movimientoDiario: number | null): Arbol {
+export function arbolIva(anotaciones: readonly AnotacionLibro[], libro: 'issued' | 'received', movimientoDiario: number | null, apuntes?: readonly ApunteIva[]): Arbol {
   const vivas = anotaciones.filter((a) => !a.voidedAt).sort((a, b) => a.issueDate.localeCompare(b.issueDate) || (a.number ?? '').localeCompare(b.number ?? '') || a.id.localeCompare(b.id))
   const filas = new Map<string, Fila>()
   const raiz: string[] = []
@@ -298,13 +307,12 @@ export function arbolIva(anotaciones: readonly AnotacionLibro[], libro: 'issued'
       filas.set(idm, m)
       raiz.push(idm)
     }
-    const falta = faltaParaCompletar(a)
     const numero = [a.series, a.number].filter(Boolean).join('-') + (a.numberTo ? `–${a.numberTo}` : '')
     const id = `f:${a.id}`
+    // E4 · Sin «Mira esto.» en cada factura: lo que falta se cuenta junto, una frase por cosa y por su origen (faltasDelLibro).
     filas.set(id, {
       id, padre: idm, nivel: 1, clase: 'factura', hijos: [], entryId: a.entryId,
       celdas: [ddmm(a.issueDate), numero, a.counterpartTaxId ?? '', a.counterpartName ?? '', a.taxBase, a.taxRate, a.taxAmount, a.total],
-      mirar: falta.length ? `Le falta para un requerimiento: ${falta.join(', ')}.` : undefined,
     })
     m.hijos.push(id)
     m.celdas[4] = (c(m.celdas[4] as number) + c(a.taxBase)) / 100
@@ -316,10 +324,94 @@ export function arbolIva(anotaciones: readonly AnotacionLibro[], libro: 'issued'
   const cuota = vivas.reduce((x, a) => x + c(a.taxAmount), 0) / 100
   const total = vivas.reduce((x, a) => x + c(a.total ?? 0), 0) / 100
   const cuadre = movimientoDiario === null ? null : cuadreConDiario([...anotaciones], libro, movimientoDiario)
+  // E4 · El descuadre con su porqué: qué apuntes de la 477 (o la 472) no tienen factura en el libro, y al revés.
+  const porque = cuadre && !cuadre.cuadra && apuntes ? porQueNoCuadra(apuntes, anotaciones, libro) : []
   return {
     raiz, filas, columnas: COLUMNAS.emitidas, total: [null, null, null, null, base, null, cuota, total], cuantas: vivas.length,
-    cuadra: cuadre ? cuadre.cuadra : true, avisos: cuadre && !cuadre.cuadra ? [cuadre.frase] : [],
+    cuadra: cuadre ? cuadre.cuadra : true,
+    // Una sola cosa que mirar por el descuadre: la frase de hoy y, si se sabe, de dónde sale (en lugar del «Suele ser…»).
+    avisos: [...(cuadre && !cuadre.cuadra ? [porque.length ? `${cuadre.frase.split(' Suele ser')[0]} De dónde sale: ${porque.join(' ')}` : cuadre.frase] : []), ...faltasDelLibro(vivas)],
   }
+}
+
+/** E4 · El origen de una anotación, en palabras de la calle (para decir de dónde viene lo que falta). */
+const ORIGEN: Record<string, [string, string]> = {
+  migrated: ['traída de ERP10', 'traídas de ERP10'], manual: ['apuntada a mano', 'apuntadas a mano'], sales_adjustment: ['de un ajuste de ventas', 'de ajustes de ventas'],
+  sales_day: ['de las ventas del día', 'de las ventas del día'], customer_invoice: ['hecha en Sumied', 'hechas en Sumied'],
+  supplier_invoice: ['leída de la factura del proveedor', 'leídas de la factura del proveedor'], licensed_settlement: ['de una liquidación de marca', 'de liquidaciones de marcas'],
+}
+/** Por qué suele faltar cada cosa según de dónde viene la factura (lo que se sabe; si no, nada). */
+const POR_QUE: Record<string, string> = {
+  migrated: 'la importación de ERP10 no trajo ese dato',
+  manual: 'no se escribió al apuntarla',
+}
+
+/**
+ * E4 · Lo que falta para un requerimiento, contado junto: una frase por cosa que falta y por origen («246 facturas
+ * traídas de ERP10 sin NIF del destinatario: la importación de ERP10 no trajo ese dato»), en vez de un «Mira esto.» en
+ * cada fila (239 de 239 en el libro de emitidas del 05/12). La regla de qué falta es la de hoy (faltaParaCompletar: a
+ * una simplificada —F2, F4, R5— no se le pide el NIF).
+ */
+export function faltasDelLibro(vivas: readonly AnotacionLibro[]): string[] {
+  const cuenta = new Map<string, { falta: string; origen: string; n: number }>()
+  for (const a of vivas) {
+    for (const falta of faltaParaCompletar(a)) {
+      const k = `${falta}|${a.sourceType}`
+      const x = cuenta.get(k) ?? { falta, origen: a.sourceType, n: 0 }
+      x.n++
+      cuenta.set(k, x)
+    }
+  }
+  return [...cuenta.values()].sort((x, y) => y.n - x.n || x.falta.localeCompare(y.falta)).map(({ falta, origen, n }) => {
+    const de = ORIGEN[origen] ? ` ${ORIGEN[origen][n === 1 ? 0 : 1]}` : ''
+    const por = POR_QUE[origen] ? `: ${POR_QUE[origen]}` : ''
+    return `${n} ${n === 1 ? 'factura' : 'facturas'}${de} sin ${falta}${por}. Hace falta si Hacienda pide el libro.`
+  })
+}
+
+/** Un apunte de la 477 o la 472 en las fechas del libro (para explicar un descuadre). */
+export interface ApunteIva { entryId: string; importe: number; origen: string }
+
+const ORIGEN_APUNTE: Record<string, [string, string]> = {
+  reversal: ['contraasiento', 'contraasientos'], migrated: ['asiento traído de ERP10', 'asientos traídos de ERP10'], manual: ['asiento a mano', 'asientos a mano'],
+  sales_day: ['asiento de ventas del día', 'asientos de ventas del día'], sales_adjustment: ['ajuste de ventas', 'ajustes de ventas'],
+  supplier_invoice: ['factura recibida', 'facturas recibidas'], customer_invoice: ['factura emitida', 'facturas emitidas'],
+}
+const euros = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+
+/**
+ * E4 · Por qué el libro no cuadra con el diario, con lo que hay: los apuntes de la 477 (o la 472) cuyo asiento no tiene
+ * factura viva en el libro de estas fechas, por su origen («16 contraasientos con IVA en la 477 y sin factura en el
+ * libro: 33.003,46 €»), y las facturas del libro cuyo asiento no toca la 477 en estas fechas. No vuelve a calcular el
+ * cuadre (es el de cuadreConDiario): solo dice de dónde sale la diferencia.
+ */
+export function porQueNoCuadra(apuntes: readonly ApunteIva[], anotaciones: readonly AnotacionLibro[], libro: 'issued' | 'received'): string[] {
+  const cuentaDe = libro === 'issued' ? '477' : '472'
+  // Las mismas que cuenta cuadreConDiario: sin las anuladas y, en recibidas, sin las de IVA no deducible (no van a la 472).
+  const cuentan = anotaciones.filter((a) => !a.voidedAt && !esNoDeducible(a))
+  const enLibro = new Set(cuentan.map((a) => a.entryId))
+  const enDiario = new Set(apuntes.map((x) => x.entryId))
+  const porOrigen = new Map<string, { asientos: Set<string>; importe: number }>()
+  for (const x of apuntes) {
+    if (enLibro.has(x.entryId)) continue
+    const g = porOrigen.get(x.origen) ?? { asientos: new Set<string>(), importe: 0 }
+    g.asientos.add(x.entryId)
+    g.importe += c(x.importe)
+    porOrigen.set(x.origen, g)
+  }
+  const fuera: string[] = []
+  for (const [origen, g] of [...porOrigen.entries()].sort((a, b) => Math.abs(b[1].importe) - Math.abs(a[1].importe))) {
+    if (g.importe === 0) continue
+    const n = g.asientos.size
+    const [uno, varios] = ORIGEN_APUNTE[origen] ?? ['asiento', 'asientos']
+    fuera.push(`${n} ${n === 1 ? uno : varios} con IVA en la ${cuentaDe} y sin factura en el libro: ${euros(g.importe / 100)}.`)
+  }
+  const sinApunte = cuentan.filter((a) => !enDiario.has(a.entryId) && c(a.taxAmount) !== 0)
+  if (sinApunte.length) {
+    const s = sinApunte.reduce((x, a) => x + c(a.taxAmount), 0) / 100
+    fuera.push(`${sinApunte.length} ${sinApunte.length === 1 ? 'factura del libro cuyo asiento no toca' : 'facturas del libro cuyos asientos no tocan'} la ${cuentaDe} en estas fechas: ${euros(s)} de cuota.`)
+  }
+  return fuera
 }
 
 // ── Lo que se ve ──────────────────────────────────────────────────────────
