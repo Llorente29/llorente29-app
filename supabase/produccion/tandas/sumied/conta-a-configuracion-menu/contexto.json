@@ -1,0 +1,23 @@
+{
+ "_que": "E6 · Configuración › Datos e imagen del despacho · contexto medido en PRODUCCIÓN en solo lectura (por el conector). La 0100 añade ocho columnas a public.accounts (ninguna existe aún; tres con su restricción, que tampoco existe: la única accounts_despacho_* es la de la dirección) y dos funciones nuevas (ninguna existe); current_user_es_admin_de, a la que llaman, sí existe. No escribe en filas. accounts no está en el camino del pedido.",
+ "medido": "2026-12-07T23:36Z",
+ "tanda": {
+  "supabase/migrations/20261215T0100_a_configuracion_despacho.sql": "06c2424d62572ec2f06e18f5ceb53360"
+ },
+ "contexto": {
+  "tablas": [
+   "public.accounts"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.accounts": 9
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
