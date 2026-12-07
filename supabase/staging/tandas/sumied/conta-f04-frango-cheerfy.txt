@@ -1,0 +1,2 @@
+# F04 · FRANGO (0200): en staging no hace nada (FRANGO no está). Se prueba en el ensayo de producción, con ROLLBACK.
+supabase/migrations/20261214T0200_f04_frango_cheerfy.sql

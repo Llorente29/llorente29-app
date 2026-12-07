@@ -1,0 +1,5 @@
+# F04 · FRANGO: las ventas de Cheerfy a su 70500001 Ingresos Cheerfy, aparte del local (70500000), y los días de
+# octubre con Cheerfy rehechos con la función de la F03 (respaldo y cadena de huellas). Julio, 07/12: «si me parece
+# bien tu organizacion». DATOS: AUTORIZO con su nombre. Para si FRANGO no está como lo dejó la F03.
+cuenta: scripts/conta/produccion/cuentas/f04-frango-cheerfy.sql
+supabase/migrations/20261214T0200_f04_frango_cheerfy.sql
