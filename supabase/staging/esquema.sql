@@ -12987,7 +12987,9 @@ CREATE FUNCTION public._conta_qbo_cobrado_de(p_company uuid, p_mes text, p_serie
     AS $$
   select (coalesce(a.n, 0) + coalesce(b.n, 0))::int, coalesce(a.cent, 0) + coalesce(b.cent, 0)
     from (select count(*) n, sum(round(i.total * 100))::bigint cent from public.conta_cegid_incidencia i
-           where i.company_id = p_company and i.mes = p_mes and i.estado = 'mandada' and (i.retirada_at is not null or p_seco)
+           where i.company_id = p_company and i.mes = p_mes and i.estado = 'mandada'
+             -- A32 · Desde diciembre de 2026, sin «retirar de Cegid».
+             and (i.retirada_at is not null or p_seco or public._conta_qbo_sin_cegid(p_mes))
              and i.cliente = p_cliente and i.serie = p_serie and i.gc_cobro_id = any (p_cobros)) a,
          (select count(*) n, sum(k.cent)::bigint cent from public._conta_qbo_contasimple_cobros(p_company, p_mes) k
            where p_serie = '3' and k.porque is null and k.cliente = p_cliente and k.gc_id = any (p_cobros)) b
@@ -13213,9 +13215,11 @@ CREATE FUNCTION public._conta_qbo_emision_hechas(p_e public.conta_qbo_emision) R
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
+  -- A32 · Las del lote emitidas: con sus cobros en una factura de ese mes y serie (no la de prueba).
   select count(*)::int from jsonb_array_elements(p_e.plan->'series') s, jsonb_array_elements(s->'facturas') f
-   where exists (select 1 from public.conta_factura_sumied_emitida m where m.company_id = p_e.company_id and m.mes = p_e.mes and m.serie = s->>'serie'
-                   and m.cliente = (f->>'cliente')::int and not m.prueba)
+   where exists (select 1 from public.conta_gc_cobro_factura cf join public.conta_factura_sumied_emitida m on m.invoice_id = cf.invoice_id
+                  where cf.company_id = p_e.company_id and cf.gc_id in (select jsonb_array_elements_text(f->'cobros'))
+                    and m.company_id = p_e.company_id and m.mes = p_e.mes and m.serie = s->>'serie' and not m.prueba)
 $$;
 
 
@@ -13227,11 +13231,12 @@ CREATE FUNCTION public._conta_qbo_emision_quedan(p_e public.conta_qbo_emision, p
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
+  -- A32 · Una factura del lote queda por emitir si ninguno de sus cobros tiene factura (se emite entera o nada).
   select coalesce(jsonb_agg(f order by o), '[]'::jsonb)
     from jsonb_array_elements(p_e.plan->'series') s, jsonb_array_elements(s->'facturas') with ordinality x(f, o)
    where s->>'serie' = p_serie
-     and not exists (select 1 from public.conta_factura_sumied_emitida m where m.company_id = p_e.company_id and m.mes = p_e.mes and m.serie = p_serie
-                       and m.cliente = (f->>'cliente')::int)
+     and not exists (select 1 from public.conta_gc_cobro_factura cf
+                      where cf.company_id = p_e.company_id and cf.gc_id in (select jsonb_array_elements_text(f->'cobros')))
 $$;
 
 
@@ -13284,6 +13289,49 @@ CREATE FUNCTION public._conta_qbo_eur(p_cent bigint) RETURNS text
 
 
 --
+-- Name: _conta_qbo_fecha_de_cobros(uuid, text, text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_fecha_de_cobros(p_company uuid, p_mes text, p_cobros text[]) RETURNS date
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when count(*) = 0 or bool_or(f is null) then null else max(f) end
+    from (select public._conta_qbo_fecha_del_cobro(p_company, p_mes, c) f from unnest(p_cobros) c) x
+$$;
+
+
+--
+-- Name: _conta_qbo_fecha_del_cobro(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_fecha_del_cobro(p_company uuid, p_mes text, p_clave text) RETURNS date
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_ini date := (p_mes || '-01')::date; v_origen text; v_k text; v_f date;
+begin
+  select i.origen_clave into v_origen from public.conta_cegid_incidencia i
+   where i.company_id = p_company and i.mes = p_mes and i.gc_cobro_id = p_clave and i.estado in ('mandando', 'mandada', 'facturada') limit 1;
+  v_k := regexp_replace(coalesce(v_origen, p_clave), '(:(recargo|reparto|l\d+))+$', '');
+  if v_k like 'tpv:%' then
+    if substr(v_k, 5) ~ '^\d{4}-\d{2}-\d{2}T' then
+      v_f := (split_part(substr(v_k, 5), '|', 1)::timestamptz at time zone 'Europe/Madrid')::date;
+    end if;
+  elsif v_k like 'mov:%' then
+    if substr(v_k, 5) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      select max(b.fecha) into v_f from public.conta_banco_cobro b where b.company_id = p_company and b.movement_id = substr(v_k, 5)::uuid;
+    end if;
+  else
+    select case when g.fecha >= v_ini then g.fecha else coalesce(p.llegada, g.fecha) end into v_f
+      from public.conta_gc_cobro g left join public.conta_gc_payout p on p.company_id = g.company_id and p.gc_id = g.payout_gc_id
+     where g.company_id = p_company and g.gc_id = v_k;
+  end if;
+  return v_f;
+end $_$;
+
+
+--
 -- Name: _conta_qbo_fecha_emision(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -13292,7 +13340,7 @@ CREATE FUNCTION public._conta_qbo_fecha_emision(p_company uuid, p_mes text, p_se
     SET search_path TO 'public'
     AS $_$
 declare
-  v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+  v_hoy date := public._conta_qbo_hoy();
   v_ini date; v_fin date; v_limite date; v_fecha date; v_num text; v_dia date;
 begin
   if p_mes is null or p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
@@ -13309,12 +13357,15 @@ begin
   end if;
   v_fecha := least(v_hoy, v_fin);
   -- Una factura de la serie con fecha posterior: la de Sumied (emitida o anulada) o la de Cegid (leída).
+  -- A32 · Dentro del mismo ejercicio (cada año lleva su numeración): en enero, la 2027/1/1 no para lo de diciembre de 2026.
   select i.number_text, i.issue_date into v_num, v_dia from public.customer_invoice i
    where i.company_id = p_company and i.series_code = p_serie and i.status <> 'borrador' and i.issue_date > v_fecha
+     and i.fiscal_year = extract(year from v_fecha)::int
    order by i.issue_date, i.number limit 1;
   if v_num is null then
     select f.ejercicio || '/' || f.serie || '/' || f.codigo, to_date(f.fecha_cegid::text, 'YYYYMMDD') into v_num, v_dia from public.conta_cegid_factura f
      where f.company_id = p_company and f.serie = p_serie and f.fecha_cegid > to_char(v_fecha, 'YYYYMMDD')::bigint
+       and f.ejercicio = extract(year from v_fecha)::int
      order by f.fecha_cegid, f.codigo limit 1;
   end if;
   if v_num is not null then
@@ -13331,6 +13382,79 @@ end $_$;
 --
 
 COMMENT ON FUNCTION public._conta_qbo_fecha_emision(p_company uuid, p_mes text, p_serie text) IS 'A20a · La fecha con que se emiten las facturas del mes p_mes en la serie p_serie: el último día del mes (o hoy, si aún no ha acabado). Para con su frase desde el día 16 del mes siguiente o si la serie ya tiene una factura de fecha posterior.';
+
+
+--
+-- Name: _conta_qbo_fecha_factura(uuid, text, text, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_fecha_factura(p_company uuid, p_mes text, p_serie text, p_fecha_cobro date) RETURNS date
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_tope date; v_f date; v_ult date;
+begin
+  v_tope := public._conta_qbo_fecha_emision(p_company, p_mes, p_serie);
+  if p_fecha_cobro is null then
+    raise exception 'No se sabe la fecha de algún cobro de esta factura de la serie %: no se emite.', p_serie using errcode = '23514', hint = 'fecha';
+  end if;
+  v_f := least(v_tope, greatest(p_fecha_cobro, (p_mes || '-01')::date));
+  v_ult := public._conta_qbo_ultima_fecha_serie(p_company, p_serie, extract(year from v_f)::int);
+  return greatest(v_f, coalesce(v_ult, v_f));
+end $$;
+
+
+--
+-- Name: _conta_qbo_hoy(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_hoy() RETURNS date
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select (now() at time zone 'Europe/Madrid')::date
+$$;
+
+
+--
+-- Name: FUNCTION _conta_qbo_hoy(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_qbo_hoy() IS 'A32 · El día de hoy en Madrid, el que usan la fecha y el año de las facturas de «Facturar el mes» (un solo sitio).';
+
+
+--
+-- Name: _conta_qbo_linea_facturada(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_linea_facturada() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_num text;
+begin
+  select i.number_text into v_num from public.conta_gc_cobro_factura cf join public.customer_invoice i on i.id = cf.invoice_id
+   where cf.company_id = old.company_id and cf.gc_id = old.gc_cobro_id limit 1;
+  if v_num is null then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if tg_op = 'DELETE' then
+    raise exception 'Esa línea ya está en una factura emitida (la %): no se borra.', v_num using errcode = '23514';
+  end if;
+  if (new.company_id, new.gc_cobro_id, new.mes, new.cliente, new.serie, new.concepto, new.texto, new.base, new.total, new.cantidad, new.precio, new.retencion_cent)
+     is distinct from (old.company_id, old.gc_cobro_id, old.mes, old.cliente, old.serie, old.concepto, old.texto, old.base, old.total, old.cantidad, old.precio, old.retencion_cent)
+     or (new.estado in ('deshecha', 'fallo') and new.estado is distinct from old.estado) then
+    raise exception 'Esa línea ya está en una factura emitida (la %): ya no se cambia. Para corregirla, se hace una rectificativa.', v_num using errcode = '23514';
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_qbo_linea_facturada(); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_qbo_linea_facturada() IS 'A32 (Julio, 06/12) · Una línea de «Facturar el mes» cuyo cobro ya está en una factura emitida no cambia de cliente, serie, concepto, texto, importe, cobro ni mes, no se deshace y no se borra.';
 
 
 --
@@ -13410,6 +13534,10 @@ declare v_l public.conta_cegid_incidencia; v_id uuid; v_mes date;
 begin
   select * into v_l from public.conta_cegid_incidencia where id = p_id for update;
   if v_l.id is null or v_l.estado <> 'mandada' then raise exception 'Esa línea no está mandada: no se reparte.' using errcode = 'P0002'; end if;
+  -- A32 (Julio, 06/12) · Lo ya facturado no se reparte (el cliente puede tener otra factura del mes: lo suyo sin factura, sí).
+  if exists (select 1 from public.conta_gc_cobro_factura where company_id = v_l.company_id and gc_id = v_l.gc_cobro_id) then
+    raise exception 'Esa línea ya está en una factura emitida: no se reparte. Para corregirla, se hace una rectificativa.' using errcode = '23514';
+  end if;
   if v_l.gc_cobro_id like '%:reparto' then raise exception 'Esa línea ya es la parte de otro cobro: no se reparte otra vez.' using errcode = '23514'; end if;
   if coalesce(p_a, 0) <= 0 or p_a = v_l.cliente then raise exception 'Falta el otro cliente.' using errcode = '22023'; end if;
   if exists (select 1 from public.conta_cegid_incidencia where company_id = v_l.company_id and gc_cobro_id = v_l.gc_cobro_id || ':reparto' and estado in ('mandando', 'mandada', 'facturada')) then
@@ -13427,9 +13555,11 @@ begin
   end if;
   update public.conta_cegid_incidencia set base = p_base_queda / 100.0, total = p_cent_queda / 100.0 where id = v_l.id;
   insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado, mandada_por, mandada_at,
-                                             movement_id, origen_clave, parte, retirada_at, retirada_por)
+                                             movement_id, origen_clave, parte, retirada_at, retirada_por, solo_sumied)
   values (v_l.company_id, v_l.account_id, v_l.gc_cobro_id || ':reparto', v_l.mes, p_a, v_l.concepto, v_l.serie, v_l.texto, p_base_otra / 100.0, p_cent_otra / 100.0,
-          case when v_l.retirada_at is null then 'mandando' else 'mandada' end, p_quien, now(), v_l.movement_id, v_l.origen_clave, v_l.parte, v_l.retirada_at, v_l.retirada_por)
+          case when v_l.retirada_at is null and not v_l.solo_sumied then 'mandando' else 'mandada' end, p_quien, now(), v_l.movement_id, v_l.origen_clave, v_l.parte, v_l.retirada_at, v_l.retirada_por,
+          -- A32 · La parte del otro cliente de una línea apuntada solo en Sumied nace igual: viva y sin ir a Cegid.
+          v_l.solo_sumied)
   returning id into v_id;
   -- Ya retirada de Cegid: el mes cuenta una línea retirada más (los céntimos, los mismos), para que «Volver a mandar» cuadre.
   if v_l.retirada_at is not null then
@@ -13444,6 +13574,20 @@ end $$;
 --
 
 COMMENT ON FUNCTION public._conta_qbo_partir_linea(p_id uuid, p_cent_queda bigint, p_base_queda bigint, p_a integer, p_cent_otra bigint, p_base_otra bigint, p_quien text) IS 'R23k · Interna (conta-cegid-mandar, cambiar.ts): «Repartir un cobro entre dos clientes». La línea se queda con una parte y la otra va al otro cliente en una línea nueva («<clave>:reparto»), al céntimo y con su base al 21 %.';
+
+
+--
+-- Name: _conta_qbo_por_fecha(uuid, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_por_fecha(p_company uuid, p_mes text, p_facturas jsonb) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when jsonb_typeof(p_facturas) <> 'array' then p_facturas else
+    (select coalesce(jsonb_agg(f order by public._conta_qbo_fecha_de_cobros(p_company, p_mes, array(select jsonb_array_elements_text(f->'cobros'))) nulls last, o), '[]'::jsonb)
+       from jsonb_array_elements(p_facturas) with ordinality x(f, o)) end
+$$;
 
 
 --
@@ -13506,6 +13650,25 @@ CREATE FUNCTION public._conta_qbo_simplificadas(p_company uuid, p_mes date) RETU
    where d.company_id = p_company and d.decision = 'simplificada'
    order by c.fecha, d.clave
 $$;
+
+
+--
+-- Name: _conta_qbo_sin_cegid(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_sin_cegid(p_mes text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(p_mes >= '2026-12', false)
+$$;
+
+
+--
+-- Name: FUNCTION _conta_qbo_sin_cegid(p_mes text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_qbo_sin_cegid(p_mes text) IS 'A32 (Julio, 06/12) · Desde diciembre de 2026 («2026-12» y siguientes), «Facturar el mes» emite sin el plan Cegid: sin retirar de Cegid, sin visto bueno del mes entero, «Emitir lo nuevo» varias veces y varias facturas de un cliente en el mes. Hasta noviembre, false: como era.';
 
 
 --
@@ -13580,6 +13743,23 @@ COMMENT ON FUNCTION public._conta_qbo_suplido_asiento_quitar(p_entry uuid) IS 'R
 
 
 --
+-- Name: _conta_qbo_ultima_fecha_serie(uuid, text, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_qbo_ultima_fecha_serie(p_company uuid, p_serie text, p_anio integer) RETURNS date
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select nullif(greatest(
+    coalesce((select max(i.issue_date) from public.customer_invoice i
+               where i.company_id = p_company and i.series_code = p_serie and i.status <> 'borrador' and i.fiscal_year = p_anio), date '0001-01-01'),
+    coalesce((select to_date(max(f.fecha_cegid)::text, 'YYYYMMDD') from public.conta_cegid_factura f
+               where f.company_id = p_company and f.serie = p_serie and f.ejercicio = p_anio and f.fecha_cegid is not null), date '0001-01-01')),
+    date '0001-01-01')
+$$;
+
+
+--
 -- Name: _conta_qbo_ultimo_cegid(uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -13601,8 +13781,21 @@ CREATE FUNCTION public._conta_qbo_ya_emitida() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_num text;
+declare v_num text; v_clave text;
 begin
+  -- A32 · Desde diciembre de 2026 un cliente puede tener varias facturas del mes: lo que no se toca es una línea ya facturada. Lo
+  -- nuevo de ese cliente (su revisión, sus correcciones y suplidos) sí, para la factura siguiente.
+  if public._conta_qbo_sin_cegid(to_char(new.mes, 'YYYY-MM')) then
+    v_clave := to_jsonb(new)->>'clave';
+    if v_clave is not null then
+      select i.number_text into v_num from public.conta_gc_cobro_factura cf join public.customer_invoice i on i.id = cf.invoice_id
+       where cf.company_id = new.company_id and cf.gc_id = v_clave limit 1;
+      if v_num is not null then
+        raise exception 'Esa línea ya está en una factura emitida (la %): ya no se cambia. Para corregirla, se hace una rectificativa.', v_num using errcode = '23514';
+      end if;
+    end if;
+    return new;
+  end if;
   select i.number_text into v_num from public.conta_factura_sumied_emitida m join public.customer_invoice i on i.id = m.invoice_id
    where m.company_id = new.company_id and m.mes = to_char(new.mes, 'YYYY-MM') and m.serie = new.serie and m.cliente = new.cliente limit 1;
   if v_num is not null then
@@ -68860,10 +69053,12 @@ begin
   select * into e from public.conta_qbo_emision where company_id = p_company and mes = p_mes order by pedido_en desc limit 1;
   if e.id is null then return jsonb_build_object('estado', 'nada'); end if;
   for s in select * from jsonb_array_elements(e.plan->'series') loop
+    -- A32 · Las facturas de ESTE trabajo: las que llevan sus cobros (un segundo trabajo del mes no cuenta lo del primero).
     select count(*) n, min(i.number) primera, max(i.number) ultima, min(i.fiscal_year) anio, coalesce(sum(round(i.total * 100)), 0) cent into v_r
       from public.conta_factura_sumied_emitida m join public.customer_invoice i on i.id = m.invoice_id
      where m.company_id = p_company and m.mes = p_mes and m.serie = s->>'serie' and not m.prueba
-       and (m.cliente::text) in (select x->>'cliente' from jsonb_array_elements(s->'facturas') x);
+       and exists (select 1 from public.conta_gc_cobro_factura cf where cf.company_id = m.company_id and cf.invoice_id = m.invoice_id
+                     and cf.gc_id in (select jsonb_array_elements_text(x->'cobros') from jsonb_array_elements(s->'facturas') x));
     v_hechas := v_hechas + v_r.n;
     v_series := v_series || jsonb_build_object('serie', s->>'serie', 'n', jsonb_array_length(s->'facturas'), 'hechas', v_r.n, 'cent', v_r.cent,
       'primera', case when v_r.n > 0 then v_r.anio || '/' || (s->>'serie') || '/' || v_r.primera end,
@@ -68902,26 +69097,40 @@ begin
   if exists (select 1 from public.conta_qbo_emision where company_id = p_company and mes = p_mes and estado = 'pedido') then
     return public.conta_qbo_emision_avance(p_company, p_mes);
   end if;
-  select * into v_m from public.conta_factura_sumied_mes where company_id = p_company and mes = p_mes;
-  if v_m.retirada_at is null or coalesce(v_m.quedan_en_cegid, 1) <> 0 then
-    raise exception 'Antes de emitir, se retira de Cegid lo mandado de % y se comprueba que no queda nada.', p_mes using errcode = '23514';
+  -- A32 (Julio, 06/12) · Desde diciembre de 2026 no se pide retirar nada de Cegid (resto del plan Cegid). Hasta noviembre, como era.
+  if not public._conta_qbo_sin_cegid(p_mes) then
+    select * into v_m from public.conta_factura_sumied_mes where company_id = p_company and mes = p_mes;
+    if v_m.retirada_at is null or coalesce(v_m.quedan_en_cegid, 1) <> 0 then
+      raise exception 'Antes de emitir, se retira de Cegid lo mandado de % y se comprueba que no queda nada.', p_mes using errcode = '23514';
+    end if;
   end if;
   -- La serie 1, la de la pantalla, con su visto bueno.
   if jsonb_typeof(p_serie1->'facturas') = 'array' and jsonb_array_length(p_serie1->'facturas') > 0 then
-    select * into v_vb from public.conta_factura_visto_bueno where company_id = p_company and mes = (p_mes || '-01')::date and serie = '1' and sustituido_at is null;
-    if v_vb.id is null then raise exception 'Falta el visto bueno de QBO de la serie 1 de %.', p_mes using errcode = '23514'; end if;
-    v_series := v_series || jsonb_build_object('serie', '1', 'facturas', p_serie1->'facturas', 'fuera', coalesce(p_serie1->'fuera', '[]'::jsonb), 'vb_id', v_vb.id);
+    -- A32 · Desde diciembre de 2026, «Emitir lo nuevo»: sin visto bueno del mes entero (lo ya emitido no se vuelve a revisar).
+    if not public._conta_qbo_sin_cegid(p_mes) then
+      select * into v_vb from public.conta_factura_visto_bueno where company_id = p_company and mes = (p_mes || '-01')::date and serie = '1' and sustituido_at is null;
+      if v_vb.id is null then raise exception 'Falta el visto bueno de QBO de la serie 1 de %.', p_mes using errcode = '23514'; end if;
+    end if;
+    -- A32 (Julio, 06/12) · Desde diciembre de 2026, por la fecha de su cobro: así se numeran (los números, en el orden de las fechas).
+    v_series := v_series || jsonb_build_object('serie', '1', 'facturas',
+      case when public._conta_qbo_sin_cegid(p_mes) then public._conta_qbo_por_fecha(p_company, p_mes, p_serie1->'facturas') else p_serie1->'facturas' end, 'fuera', coalesce(p_serie1->'fuera', '[]'::jsonb), 'vb_id', v_vb.id);
   end if;
   -- La serie 3, la de Contasimple, la arma la base.
   if p_contasimple then
     v_cs := public.conta_qbo_contasimple_del_mes(p_company, p_mes);
     if (v_cs->>'n')::int > 0 then
-      select * into v_vb from public.conta_factura_visto_bueno where company_id = p_company and mes = (p_mes || '-01')::date and serie = '3' and sustituido_at is null;
-      if v_vb.id is null or v_vb.facturas <> (v_cs->>'n')::int or round(v_vb.total * 100) <> (v_cs->>'cent')::bigint then
-        perform public.conta_factura_visto_bueno_dar(p_company, (p_mes || '-01')::date, '3', (v_cs->>'cent')::numeric / 100, (v_cs->>'n')::int);
+      -- A32 · Desde diciembre de 2026, sin visto bueno del mes entero: la serie 3 va con lo que se confirma en pantalla.
+      v_vb := null;
+      if not public._conta_qbo_sin_cegid(p_mes) then
         select * into v_vb from public.conta_factura_visto_bueno where company_id = p_company and mes = (p_mes || '-01')::date and serie = '3' and sustituido_at is null;
+        if v_vb.id is null or v_vb.facturas <> (v_cs->>'n')::int or round(v_vb.total * 100) <> (v_cs->>'cent')::bigint then
+          perform public.conta_factura_visto_bueno_dar(p_company, (p_mes || '-01')::date, '3', (v_cs->>'cent')::numeric / 100, (v_cs->>'n')::int);
+          select * into v_vb from public.conta_factura_visto_bueno where company_id = p_company and mes = (p_mes || '-01')::date and serie = '3' and sustituido_at is null;
+        end if;
       end if;
-      v_series := v_series || jsonb_build_object('serie', '3', 'facturas', v_cs->'facturas', 'fuera', '[]'::jsonb, 'vb_id', v_vb.id, 'sin_factura', v_cs->'fuera');
+      -- A32 · Desde diciembre de 2026, también por la fecha de su cobro.
+      v_series := v_series || jsonb_build_object('serie', '3', 'facturas',
+        case when public._conta_qbo_sin_cegid(p_mes) then public._conta_qbo_por_fecha(p_company, p_mes, v_cs->'facturas') else v_cs->'facturas' end, 'fuera', '[]'::jsonb, 'vb_id', v_vb.id, 'sin_factura', v_cs->'fuera');
     end if;
   end if;
   if jsonb_array_length(v_series) = 0 then raise exception 'No hay ninguna factura que emitir.' using errcode = '22023'; end if;
@@ -68930,7 +69139,8 @@ begin
     perform public._conta_qbo_fecha_emision(p_company, p_mes, s->>'serie');
   end loop;
   -- Cegid, leído ahora (en los últimos 30 minutos) en cada serie.
-  v_anio := extract(year from (now() at time zone 'Europe/Madrid'))::int;
+  -- A32 · Desde diciembre de 2026, el ejercicio de la numeración es el del mes (lo de diciembre, también en enero).
+  v_anio := case when public._conta_qbo_sin_cegid(p_mes) then left(p_mes, 4)::int else extract(year from (now() at time zone 'Europe/Madrid'))::int end;
   for s in select * from jsonb_array_elements(v_series) loop
     select leido_at into v_lei from public.conta_cegid_serie_leida where company_id = p_company and ejercicio = v_anio and serie = s->>'serie';
     if v_lei is null or v_lei < now() - interval '30 minutes' then
@@ -69084,7 +69294,7 @@ CREATE FUNCTION public.conta_qbo_emitir(p_company uuid, p_mes text, p_serie text
     AS $_$
 declare
   v_cuenta uuid; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor()); v_m public.conta_factura_sumied_mes;
-  v_vb public.conta_factura_visto_bueno; v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_anio int;
+  v_vb public.conta_factura_visto_bueno; v_hoy date := public._conta_qbo_hoy(); v_anio int;
   v_aj jsonb; v_705 uuid; v_tipo uuid; v_x jsonb; v_l jsonb; v_cli int; v_party uuid; v_fis record; v_cobros text[]; v_lin jsonb; v_fact jsonb;
   v_suma bigint; v_base bigint; v_iva bigint; v_n_ya int; v_cent_ya bigint; v_n_fuera int; v_cent_fuera bigint; v_n int; v_cent bigint;
   v_g jsonb; v_id uuid; v_total numeric; v_e jsonb; v_numero text; v_hechas jsonb := '[]'::jsonb; v_k jsonb;
@@ -69096,6 +69306,8 @@ declare
   v_exacta numeric; v_hay_partida boolean; v_linea_ok boolean;
   -- A20a · La fecha de las facturas: el último día del mes que se factura (_conta_qbo_fecha_emision).
   v_fecha date;
+  -- A32 (Julio, 06/12) · Desde diciembre de 2026, la de cada factura: la de su cobro (_conta_qbo_fecha_factura).
+  v_fecha_f date;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
@@ -69110,24 +69322,40 @@ begin
   end if;
   -- R23g · El año de la numeración (respuesta 6, punto 13): el de hoy, que tiene que ser el del mes que se factura. Si no, no se
   -- sabe con qué numeración va (QBO lo dice) y no se emite.
-  v_anio := extract(year from v_hoy)::int;
-  if v_anio <> left(p_mes, 4)::int then
-    raise exception 'Hoy es de % y el mes que se factura, de %: no se emite hasta que QBO diga con qué numeración va.', v_anio, left(p_mes, 4) using errcode = '23514', hint = 'anio';
+  -- A32 (Julio, 06/12) · Desde diciembre de 2026, el año de la numeración es el del mes que se factura, que es el de la fecha de
+  -- la factura (_conta_qbo_fecha_emision): lo de diciembre de 2026 se emite también en enero de 2027 (hasta el 15), con fecha
+  -- 31/12/2026 y la numeración de 2026. Hasta noviembre, como era: el año de hoy tiene que ser el del mes.
+  if public._conta_qbo_sin_cegid(p_mes) then
+    v_anio := left(p_mes, 4)::int;
+  else
+    v_anio := extract(year from v_hoy)::int;
+    if v_anio <> left(p_mes, 4)::int then
+      raise exception 'Hoy es de % y el mes que se factura, de %: no se emite hasta que QBO diga con qué numeración va.', v_anio, left(p_mes, 4) using errcode = '23514', hint = 'anio';
+    end if;
   end if;
+  -- A32 · Dos emisiones del mismo mes se esperan (el cerrojo del mes, haya o no fila de Cegid).
+  perform pg_advisory_xact_lock(hashtextextended('conta_qbo_emitir:' || p_company::text || ':' || p_mes, 0));
   -- El mes, retirado de Cegid y comprobado. El bloqueo de la fila del mes: dos emisiones (o emitir y volver a mandar) se esperan.
-  select * into v_m from public.conta_factura_sumied_mes where company_id = p_company and mes = p_mes for update;
-  if v_seco then null;
-  elsif v_m.retirada_at is null then raise exception 'Antes de emitir, se retira de Cegid lo mandado de %: «Retirar de Cegid y emitir».', p_mes using errcode = '23514'; end if;
-  if not v_seco and coalesce(v_m.quedan_en_cegid, 1) <> 0 then
-    raise exception 'En Cegid siguen % líneas de % sin retirar: no se emite hasta que no quede ninguna.', coalesce(v_m.quedan_en_cegid, 0), p_mes using errcode = '23514';
+  -- A32 (Julio, 06/12) · Desde diciembre de 2026, no: retirar de Cegid es resto del plan Cegid. Hasta noviembre, como era.
+  if not public._conta_qbo_sin_cegid(p_mes) then
+    select * into v_m from public.conta_factura_sumied_mes where company_id = p_company and mes = p_mes for update;
+    if v_seco then null;
+    elsif v_m.retirada_at is null then raise exception 'Antes de emitir, se retira de Cegid lo mandado de %: «Retirar de Cegid y emitir».', p_mes using errcode = '23514'; end if;
+    if not v_seco and coalesce(v_m.quedan_en_cegid, 1) <> 0 then
+      raise exception 'En Cegid siguen % líneas de % sin retirar: no se emite hasta que no quede ninguna.', coalesce(v_m.quedan_en_cegid, 0), p_mes using errcode = '23514';
+    end if;
   end if;
   -- A03 · La empresa que factura con retención (la autónoma, persona física): sus líneas pueden llevar la del 15 %.
   v_retiene := public._conta_qbo_empresa_retiene(p_company);
   select id into v_ret15 from public.withholding_rate where is_system and code = 'profesional' and rate = 15 limit 1;
   if v_retiene and v_ret15 is null then raise exception 'No encuentro la retención del 15 %% de profesionales.' using errcode = '23514'; end if;
   -- El visto bueno de QBO de esa serie y mes.
-  select * into v_vb from public.conta_factura_visto_bueno where company_id = p_company and mes = (p_mes || '-01')::date and serie = p_serie and sustituido_at is null;
-  if v_vb.id is null then raise exception 'Falta el visto bueno de QBO de la serie % de %.', p_serie, p_mes using errcode = '23514'; end if;
+  -- A32 · Desde diciembre de 2026, «Emitir lo nuevo» no pide otra vez el visto bueno de todo el mes (lo ya emitido no se vuelve a
+  -- revisar): lo que se emite es lo que la persona confirma en pantalla (cuántas y por cuánto), guardado en el trabajo.
+  if not public._conta_qbo_sin_cegid(p_mes) then
+    select * into v_vb from public.conta_factura_visto_bueno where company_id = p_company and mes = (p_mes || '-01')::date and serie = p_serie and sustituido_at is null;
+    if v_vb.id is null then raise exception 'Falta el visto bueno de QBO de la serie % de %.', p_serie, p_mes using errcode = '23514'; end if;
+  end if;
   -- R23g (Julio, 30/11) · No se emite una factura suelta: fuera de la comprobación en seco, solo emite el trabajo de emitir el mes
   -- entero (conta_qbo_emision_pedir, con su confirmación en pantalla). Ni «la de prueba» ni una llamada directa.
   if not v_seco and v_trabajo is null then
@@ -69145,7 +69373,7 @@ begin
     if v_job.id is null or v_job.estado <> 'pedido' or v_job.comprobado is null or v_plan is null then
       raise exception 'Este lote no es el que se pidió y se comprobó: no se emite.' using errcode = '23514';
     end if;
-    if (v_plan->>'vb_id')::uuid <> v_vb.id then
+    if not public._conta_qbo_sin_cegid(p_mes) and (v_plan->>'vb_id')::uuid <> v_vb.id then
       raise exception 'El visto bueno de QBO de la serie % ha cambiado desde que se pidió emitir: vuelve a darlo y pide emitir otra vez.', p_serie using errcode = '23514', hint = 'visto_bueno';
     end if;
     if exists (select 1 from jsonb_array_elements(p_facturas) x
@@ -69162,17 +69390,25 @@ begin
     if not v_retiene and exists (select 1 from jsonb_array_elements(coalesce(v_x->'lineas', '[]'::jsonb)) l where coalesce((l->>'retencion_cent')::bigint, 0) <> 0) then
       raise exception 'Una línea de la factura del cliente % lleva retención y esta empresa no factura con retención: no se emite.', v_cli using errcode = '23514';
     end if;
-    if exists (select 1 from public.conta_factura_sumied_emitida where company_id = p_company and mes = p_mes and serie = p_serie and cliente = v_cli) then
+    -- A32 (Julio, 06/12) · Desde diciembre de 2026, un cliente ya facturado en el mes que paga algo más lleva OTRA factura del mes:
+    -- lo que no puede es facturarse dos veces un cobro (abajo, y la clave de conta_gc_cobro_factura). Hasta noviembre, una.
+    if not public._conta_qbo_sin_cegid(p_mes)
+       and exists (select 1 from public.conta_factura_sumied_emitida where company_id = p_company and mes = p_mes and serie = p_serie and cliente = v_cli) then
       raise exception 'El cliente % ya tiene su factura de la serie % de %.', v_cli, p_serie, p_mes using errcode = '23505';
     end if;
     select array_agg(value) into v_cobros from jsonb_array_elements_text(v_x->'cobros');
     if coalesce(array_length(v_cobros, 1), 0) = 0 then raise exception 'La factura del cliente % no tiene cobros.', v_cli using errcode = '22023'; end if;
+    -- A32 (Julio, 06/12) · Desde diciembre de 2026 la factura lleva la fecha de su cobro: sin saberla, no se emite.
+    if public._conta_qbo_sin_cegid(p_mes) and public._conta_qbo_fecha_de_cobros(p_company, p_mes, v_cobros) is null then
+      raise exception 'No se sabe la fecha de algún cobro de la factura del cliente %: no se emite.', v_cli using errcode = '23514', hint = 'fecha';
+    end if;
     -- Sus cobros: líneas retiradas de Cegid de ese mes, cliente y serie o, en la serie 3, cobros de Contasimple de ese cliente; y
     -- aún sin factura.
     select c.n, c.cent into v_n_ya, v_suma from public._conta_qbo_cobrado_de(p_company, p_mes, p_serie, v_cli, v_cobros, v_seco) c;
     if v_n_ya <> array_length(v_cobros, 1) then
       raise exception 'Algún cobro de la factura del cliente % no es %: no se emite.', v_cli,
-        format('una línea retirada de Cegid de %s, de ese cliente y de la serie %s', p_mes, p_serie)
+        format(case when public._conta_qbo_sin_cegid(p_mes) then 'una línea de %s, de ese cliente y de la serie %s'
+                    else 'una línea retirada de Cegid de %s, de ese cliente y de la serie %s' end, p_mes, p_serie)
         || case when p_serie = '3' then ', ni un cobro de Contasimple de ese cliente' else '' end using errcode = '23514';
     end if;
     if exists (select 1 from public.conta_gc_cobro_factura where company_id = p_company and gc_id = any (v_cobros)) then
@@ -69267,7 +69503,8 @@ begin
 
   -- El lote contra el visto bueno de QBO (salvo la prueba y salvo en el trabajo, que lo comprobó entero al empezar): lo emitido,
   -- este lote y lo que queda fuera dan lo mismo.
-  if not p_prueba and v_trabajo is null then
+  -- A32 · Desde diciembre de 2026, sin visto bueno del mes entero: no se compara (lo confirmado es el lote que se pide).
+  if not p_prueba and v_trabajo is null and not public._conta_qbo_sin_cegid(p_mes) then
     select count(*), coalesce(sum(round(i.total * 100)), 0) into v_n_ya, v_cent_ya
       from public.conta_factura_sumied_emitida e join public.customer_invoice i on i.id = e.invoice_id
      where e.company_id = p_company and e.mes = p_mes and e.serie = p_serie;
@@ -69314,7 +69551,13 @@ begin
         'retencion_id', case when coalesce((v_l->>'retencion_cent')::bigint, 0) <> 0 then v_ret15 end));
       v_fact := jsonb_set(v_fact, '{lineas}', (v_fact->'lineas') || jsonb_build_array(jsonb_build_object('ivaCent', (v_l->>'iva_cent')::bigint)));
     end loop;
-    v_g := public.conta_venta_guardar(p_company, null, jsonb_build_object('cliente_id', v_party, 'fecha', v_fecha, 'serie', p_serie,
+    -- A32 (Julio, 06/12) · Desde diciembre de 2026, la fecha de su cobro (la del último, si junta varios); si es anterior a la de la
+    -- última factura de la serie, la de esa última (los números, en el orden de las fechas). Hasta noviembre, la del mes (A20a).
+    v_fecha_f := case when public._conta_qbo_sin_cegid(p_mes)
+                      then public._conta_qbo_fecha_factura(p_company, p_mes, p_serie,
+                             public._conta_qbo_fecha_de_cobros(p_company, p_mes, array(select jsonb_array_elements_text(v_x->'cobros'))))
+                      else v_fecha end;
+    v_g := public.conta_venta_guardar(p_company, null, jsonb_build_object('cliente_id', v_party, 'fecha', v_fecha_f, 'serie', p_serie,
       'notas', v_nota), v_lin, v_quien);
     v_id := (v_g->>'id')::uuid;
     v_total := public._conta_cobro_cuota_exacta(v_id, v_fact, (v_g->>'total')::numeric);
@@ -69348,7 +69591,7 @@ begin
                                'suplidos', coalesce(v_x->'suplidos', '[]'::jsonb), 'mes_servicio', public._conta_qbo_mes_palabras(v_mes_serv)));
     insert into public.conta_gc_cobro_factura (company_id, account_id, gc_id, invoice_id)
     select p_company, v_cuenta, c, v_id from jsonb_array_elements_text(v_x->'cobros') c;
-    v_hechas := v_hechas || jsonb_build_array(jsonb_build_object('cliente', v_cli, 'factura', v_id, 'numero', v_numero, 'fecha', v_fecha, 'total_cent', round(v_total * 100)));
+    v_hechas := v_hechas || jsonb_build_array(jsonb_build_object('cliente', v_cli, 'factura', v_id, 'numero', v_numero, 'fecha', v_fecha_f, 'total_cent', round(v_total * 100)));
   end loop;
   update public.conta_factura_sumied_mes set emitida_at = coalesce(emitida_at, now()), emitida_por = coalesce(emitida_por, v_quien) where company_id = p_company and mes = p_mes;
   return jsonb_build_object('emitidas', v_hechas, 'n', jsonb_array_length(v_hechas),
@@ -69356,6 +69599,53 @@ begin
       case when jsonb_array_length(v_hechas) = 1 then 'factura' else 'facturas' end, p_serie, p_mes,
       v_hechas->0->>'numero', v_hechas->-1->>'numero', public._conta_qbo_eur(v_cent)));
 end $_$;
+
+
+--
+-- Name: conta_qbo_fechas_del_lote(uuid, text, jsonb, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_qbo_fechas_del_lote(p_company uuid, p_mes text, p_serie1 jsonb, p_contasimple boolean DEFAULT true) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_cuenta uuid; v_series jsonb := '[]'::jsonb; v_lotes jsonb := '[]'::jsonb; s jsonb; v_ult date; v_tope date; v_r record; v_ini date;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if p_mes is null or p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
+  if not public._conta_qbo_sin_cegid(p_mes) then raise exception 'Hasta noviembre de 2026, las facturas llevan la fecha del mes, no la de su cobro.' using errcode = '22023'; end if;
+  v_ini := (p_mes || '-01')::date;
+  if jsonb_typeof(p_serie1->'facturas') = 'array' and jsonb_array_length(p_serie1->'facturas') > 0 then
+    v_lotes := v_lotes || jsonb_build_object('serie', '1', 'facturas', p_serie1->'facturas');
+  end if;
+  if p_contasimple then
+    v_lotes := v_lotes || jsonb_build_object('serie', '3', 'facturas', coalesce(public.conta_qbo_contasimple_del_mes(p_company, p_mes)->'facturas', '[]'::jsonb));
+  end if;
+  for s in select * from jsonb_array_elements(v_lotes) where jsonb_array_length(value->'facturas') > 0 loop
+    v_tope := public._conta_qbo_fecha_emision(p_company, p_mes, s->>'serie');
+    v_ult := public._conta_qbo_ultima_fecha_serie(p_company, s->>'serie', left(p_mes, 4)::int);
+    select count(*) n, count(*) filter (where c is null) sin, count(*) filter (where least(v_tope, greatest(c, v_ini)) < v_ult) arrastradas,
+           min(greatest(least(v_tope, greatest(c, v_ini)), coalesce(v_ult, v_ini))) desde, max(greatest(least(v_tope, greatest(c, v_ini)), coalesce(v_ult, v_ini))) hasta
+      into v_r
+      from (select public._conta_qbo_fecha_de_cobros(p_company, p_mes, array(select jsonb_array_elements_text(f->'cobros'))) c
+              from jsonb_array_elements(s->'facturas') f) x;
+    if v_r.sin > 0 then
+      raise exception 'No se sabe la fecha del cobro de % % de la serie %: no se emite.', v_r.sin, case when v_r.sin = 1 then 'factura' else 'facturas' end, s->>'serie'
+        using errcode = '23514', hint = 'fecha';
+    end if;
+    v_series := v_series || jsonb_build_object('serie', s->>'serie', 'n', v_r.n, 'desde', v_r.desde, 'hasta', v_r.hasta,
+      'arrastradas', v_r.arrastradas, 'ultima', v_ult);
+  end loop;
+  return jsonb_build_object('series', v_series);
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_qbo_fechas_del_lote(p_company uuid, p_mes text, p_serie1 jsonb, p_contasimple boolean); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_qbo_fechas_del_lote(p_company uuid, p_mes text, p_serie1 jsonb, p_contasimple boolean) IS 'A32 (Julio, 06/12) · Antes de confirmar «Emitir lo nuevo»: por serie, de qué fecha a qué fecha salen las facturas (la de su cobro) y cuántas llevan la de la última factura de la serie porque su cobro es anterior. Solo lee.';
 
 
 --
@@ -69735,13 +70025,13 @@ begin
       from public.conta_cegid_incidencia i
      where i.company_id = p_company and i.mes = v_m and i.estado in ('mandando', 'mandada') and i.numero_factura is null
        and not exists (select 1 from public.conta_gc_cobro_factura gf where gf.company_id = i.company_id and gf.gc_id = i.gc_cobro_id)
-       and not exists (select 1 from public.conta_factura_sumied_emitida e where e.company_id = i.company_id and e.mes = v_m and e.serie = i.serie and e.cliente = i.cliente)
+       and (public._conta_qbo_sin_cegid(v_m) or not exists (select 1 from public.conta_factura_sumied_emitida e where e.company_id = i.company_id and e.mes = v_m and e.serie = i.serie and e.cliente = i.cliente))
        and not exists (select 1 from public.conta_factura_correccion c where c.company_id = i.company_id and c.mes = p_mes and c.serie = i.serie and c.cliente = i.cliente
                          and c.clave = i.gc_cobro_id and c.tipo = 'no_se_factura' and c.deshecho_at is null)
             union all
             select k.cliente, k.cent, '3' from public._conta_qbo_contasimple_cobros(p_company, v_m) k
              where k.porque is null
-               and not exists (select 1 from public.conta_factura_sumied_emitida e where e.company_id = p_company and e.mes = v_m and e.serie = '3' and e.cliente = k.cliente)) x
+               and (public._conta_qbo_sin_cegid(v_m) or not exists (select 1 from public.conta_factura_sumied_emitida e where e.company_id = p_company and e.mes = v_m and e.serie = '3' and e.cliente = k.cliente))) x
      group by x.serie, x.cliente
   ), cegid as (
     select f.ejercicio || '/' || f.serie || '/' || f.codigo numero, to_date(f.fecha_cegid::text, 'YYYYMMDD') fecha, f.cliente, round(coalesce(f.total, 0) * 100)::bigint total_cent,
@@ -69880,11 +70170,13 @@ CREATE FUNCTION public.conta_qbo_simplificadas_emitir(p_company uuid, p_mes text
     SET search_path TO 'public'
     AS $_$
 declare
-  v_cuenta uuid; v_quien text := coalesce(nullif(btrim(p_quien_nombre), ''), public.conta_nombre_actor()); v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+  v_cuenta uuid; v_quien text := coalesce(nullif(btrim(p_quien_nombre), ''), public.conta_nombre_actor()); v_hoy date := public._conta_qbo_hoy();
   v_anio int; v_pedidas text[]; v_quedan text[]; v_cont int; v_max int; v_party uuid; s record; v_aj jsonb; v_705 uuid; v_tipo uuid;
   v_base bigint; v_iva bigint; v_g jsonb; v_id uuid; v_total numeric; v_k jsonb; v_e jsonb; v_numero text; v_hechas jsonb := '[]'::jsonb; v_cent bigint := 0;
   -- A20a · La fecha de las simplificadas: la del mes que se factura, como las demás (_conta_qbo_fecha_emision).
   v_fecha date;
+  -- A32 (Julio, 06/12) · Desde diciembre de 2026, la de cada simplificada: la de su cobro (_conta_qbo_fecha_factura).
+  v_fecha_f date;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
@@ -69895,9 +70187,16 @@ begin
   if not exists (select 1 from public.conta_gestoria_ajustes where company_id = p_company and factura_sumied_desde is not null) then
     raise exception 'Esta empresa no factura con Sumied: enciende «Facturar con Sumied» en Ajustes › Ejercicio.' using errcode = '23514';
   end if;
-  v_anio := extract(year from v_hoy)::int;
-  if v_anio <> left(p_mes, 4)::int then
-    raise exception 'Hoy es de % y el mes que se factura, de %: no se emite hasta que QBO diga con qué numeración va.', v_anio, left(p_mes, 4) using errcode = '23514', hint = 'anio';
+  -- A32 (Julio, 06/12) · Desde diciembre de 2026, el año de la numeración es el del mes que se factura, que es el de la fecha de
+  -- la factura (_conta_qbo_fecha_emision): lo de diciembre de 2026 se emite también en enero de 2027 (hasta el 15), con fecha
+  -- 31/12/2026 y la numeración de 2026. Hasta noviembre, como era: el año de hoy tiene que ser el del mes.
+  if public._conta_qbo_sin_cegid(p_mes) then
+    v_anio := left(p_mes, 4)::int;
+  else
+    v_anio := extract(year from v_hoy)::int;
+    if v_anio <> left(p_mes, 4)::int then
+      raise exception 'Hoy es de % y el mes que se factura, de %: no se emite hasta que QBO diga con qué numeración va.', v_anio, left(p_mes, 4) using errcode = '23514', hint = 'anio';
+    end if;
   end if;
   if not exists (select 1 from public.invoice_series i where i.company_id = p_company and i.code = 'S' and i.is_active and i.doc_type = 'simplified'
                    and i.formato = '{año}/{serie}/{número}') then
@@ -69942,7 +70241,10 @@ begin
   -- Emitir, en el orden de los cobros: el IVA, dentro del importe cobrado (21 %).
   for s in select * from public._conta_qbo_simplificadas(p_company, (p_mes || '-01')::date) q where q.invoice_id is null and q.abonado order by q.fecha, q.clave loop
     v_base := round(s.cent / 1.21); v_iva := s.cent - v_base;
-    v_g := public.conta_venta_guardar(p_company, null, jsonb_build_object('cliente_id', v_party, 'fecha', v_fecha, 'serie', 'S'),
+    -- A32 (Julio, 06/12) · Desde diciembre de 2026, la fecha de su cobro (van en el orden de los cobros); si es anterior a la de la
+    -- última simplificada, la de esa última. Hasta noviembre, la del mes (A20a).
+    v_fecha_f := case when public._conta_qbo_sin_cegid(p_mes) then public._conta_qbo_fecha_factura(p_company, p_mes, 'S', s.fecha) else v_fecha end;
+    v_g := public.conta_venta_guardar(p_company, null, jsonb_build_object('cliente_id', v_party, 'fecha', v_fecha_f, 'serie', 'S'),
       jsonb_build_array(jsonb_build_object('concepto', s.texto, 'cantidad', 1, 'precio', v_base / 100.0, 'descuento', 0, 'tipo_id', v_tipo, 'cuenta_id', v_705)), v_quien);
     v_id := (v_g->>'id')::uuid;
     -- Sin destinatario: la factura no lleva los datos de «Clientes varios» (solo su 430).
@@ -69967,7 +70269,7 @@ begin
       'filas', jsonb_build_array(jsonb_build_object('tipo', 'linea', 'nombre', s.texto, 'mes', null, 'explicacion', null, 'cantidad', 1, 'precioCent', v_base, 'importeCent', v_base)),
       'pago', jsonb_build_object('forma', case when s.via = 'Tarjeta' then 'Tarjeta' else 'Transferencia bancaria' end, 'detalle', null),
       'pagado', jsonb_build_object('fecha', s.fecha, 'cent', s.cent)), v_quien);
-    v_hechas := v_hechas || jsonb_build_array(jsonb_build_object('clave', s.clave, 'factura', v_id, 'numero', v_numero, 'fecha', v_fecha, 'total_cent', s.cent));
+    v_hechas := v_hechas || jsonb_build_array(jsonb_build_object('clave', s.clave, 'factura', v_id, 'numero', v_numero, 'fecha', v_fecha_f, 'total_cent', s.cent));
     v_cent := v_cent + s.cent;
   end loop;
   return jsonb_build_object('emitidas', v_hechas, 'n', jsonb_array_length(v_hechas),
@@ -132494,10 +132796,12 @@ CREATE TABLE public.conta_cegid_incidencia (
     cantidad numeric(12,3),
     precio numeric(14,4),
     retencion_cent bigint,
+    solo_sumied boolean DEFAULT false NOT NULL,
     CONSTRAINT conta_cegid_incidencia_estado_check CHECK ((estado = ANY (ARRAY['mandando'::text, 'mandada'::text, 'facturada'::text, 'deshecha'::text, 'fallo'::text]))),
     CONSTRAINT conta_cegid_incidencia_mes_check CHECK ((mes ~ '^\d{4}-(0[1-9]|1[0-2])$'::text)),
     CONSTRAINT conta_cegid_incidencia_parte_check CHECK ((parte = ANY (ARRAY['recibo'::text, 'recargo'::text, 'decision'::text]))),
-    CONSTRAINT conta_cegid_incidencia_retencion_cent_check CHECK (((retencion_cent IS NULL) OR (retencion_cent >= 0)))
+    CONSTRAINT conta_cegid_incidencia_retencion_cent_check CHECK (((retencion_cent IS NULL) OR (retencion_cent >= 0))),
+    CONSTRAINT conta_cegid_incidencia_solo_sumied_ck CHECK (((NOT solo_sumied) OR ((incidencia IS NULL) AND (retirada_at IS NULL) AND (retirada_incidencia IS NULL))))
 );
 
 
@@ -132548,6 +132852,13 @@ COMMENT ON COLUMN public.conta_cegid_incidencia.precio IS 'A09 · Una línea par
 --
 
 COMMENT ON COLUMN public.conta_cegid_incidencia.retencion_cent IS 'A09 · Una línea partida como Cegid: su retención, en céntimos (total = base + su parte del IVA − retención).';
+
+
+--
+-- Name: COLUMN conta_cegid_incidencia.solo_sumied; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_cegid_incidencia.solo_sumied IS 'A32 (Julio, 06/12) · La línea se apuntó solo en Sumied: desde diciembre de 2026 los cobros de la serie 1 no se mandan a Cegid. Nunca tuvo incidencia en Cegid (sin número ni retirada).';
 
 
 --
@@ -136120,7 +136431,7 @@ CREATE TABLE public.conta_factura_sumied_emitida (
 -- Name: TABLE conta_factura_sumied_emitida; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.conta_factura_sumied_emitida IS 'R23 · La factura de Sumied que salió de cada cliente, serie y mes de la revisión de QBO (y si fue la de prueba). La lista de QBO lee de aquí su número y su fecha. Solo la escribe conta_qbo_emitir.';
+COMMENT ON TABLE public.conta_factura_sumied_emitida IS 'R23 · Cada factura emitida por Sumied desde «Facturar el mes» (QBO y la autónoma): su mes, serie y cliente, y lo que pinta su PDF. A32 (06/12): la clave es la factura; desde diciembre de 2026 un cliente puede tener varias del mismo mes y serie (una por emisión de «Emitir lo nuevo»). Un cobro nunca está en dos (conta_gc_cobro_factura).';
 
 
 --
@@ -155254,19 +155565,11 @@ ALTER TABLE ONLY public.conta_factura_revision_r23u
 
 
 --
--- Name: conta_factura_sumied_emitida conta_factura_sumied_emitida_invoice_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.conta_factura_sumied_emitida
-    ADD CONSTRAINT conta_factura_sumied_emitida_invoice_id_key UNIQUE (invoice_id);
-
-
---
 -- Name: conta_factura_sumied_emitida conta_factura_sumied_emitida_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.conta_factura_sumied_emitida
-    ADD CONSTRAINT conta_factura_sumied_emitida_pkey PRIMARY KEY (company_id, mes, serie, cliente);
+    ADD CONSTRAINT conta_factura_sumied_emitida_pkey PRIMARY KEY (invoice_id);
 
 
 --
@@ -162119,6 +162422,13 @@ CREATE UNIQUE INDEX conta_factura_revision_vivo ON public.conta_factura_revision
 
 
 --
+-- Name: conta_factura_sumied_emitida_cliente; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_factura_sumied_emitida_cliente ON public.conta_factura_sumied_emitida USING btree (company_id, mes, serie, cliente);
+
+
+--
 -- Name: conta_factura_suplido_empresa; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -167408,6 +167718,13 @@ CREATE TRIGGER company_tax_profile_tax_forms BEFORE INSERT OR UPDATE OF tax_form
 --
 
 CREATE TRIGGER conta_banco_decision_simplificada_fija BEFORE DELETE OR UPDATE ON public.conta_banco_decision FOR EACH ROW EXECUTE FUNCTION public._conta_qbo_simplificada_fija();
+
+
+--
+-- Name: conta_cegid_incidencia conta_cegid_incidencia_ya_facturada; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_cegid_incidencia_ya_facturada BEFORE DELETE OR UPDATE ON public.conta_cegid_incidencia FOR EACH ROW EXECUTE FUNCTION public._conta_qbo_linea_facturada();
 
 
 --
@@ -198388,11 +198705,51 @@ GRANT ALL ON FUNCTION public._conta_qbo_eur(p_cent bigint) TO service_role;
 
 
 --
+-- Name: FUNCTION _conta_qbo_fecha_de_cobros(p_company uuid, p_mes text, p_cobros text[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_fecha_de_cobros(p_company uuid, p_mes text, p_cobros text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_fecha_de_cobros(p_company uuid, p_mes text, p_cobros text[]) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_fecha_del_cobro(p_company uuid, p_mes text, p_clave text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_fecha_del_cobro(p_company uuid, p_mes text, p_clave text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_fecha_del_cobro(p_company uuid, p_mes text, p_clave text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_qbo_fecha_emision(p_company uuid, p_mes text, p_serie text); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public._conta_qbo_fecha_emision(p_company uuid, p_mes text, p_serie text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_qbo_fecha_emision(p_company uuid, p_mes text, p_serie text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_fecha_factura(p_company uuid, p_mes text, p_serie text, p_fecha_cobro date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_fecha_factura(p_company uuid, p_mes text, p_serie text, p_fecha_cobro date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_fecha_factura(p_company uuid, p_mes text, p_serie text, p_fecha_cobro date) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_hoy(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_hoy() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_hoy() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_linea_facturada(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_linea_facturada() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_linea_facturada() TO service_role;
 
 
 --
@@ -198429,6 +198786,14 @@ GRANT ALL ON FUNCTION public._conta_qbo_partir_linea(p_id uuid, p_cent_queda big
 
 
 --
+-- Name: FUNCTION _conta_qbo_por_fecha(p_company uuid, p_mes text, p_facturas jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_por_fecha(p_company uuid, p_mes text, p_facturas jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_por_fecha(p_company uuid, p_mes text, p_facturas jsonb) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_qbo_relacion_no_cambia(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -198453,6 +198818,14 @@ GRANT ALL ON FUNCTION public._conta_qbo_simplificadas(p_company uuid, p_mes date
 
 
 --
+-- Name: FUNCTION _conta_qbo_sin_cegid(p_mes text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_sin_cegid(p_mes text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_sin_cegid(p_mes text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_qbo_suplido_asiento(p_company uuid, p_clave text, p_cent bigint, p_cta555 uuid, p_titular text, p_quien text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -198466,6 +198839,14 @@ GRANT ALL ON FUNCTION public._conta_qbo_suplido_asiento(p_company uuid, p_clave 
 
 REVOKE ALL ON FUNCTION public._conta_qbo_suplido_asiento_quitar(p_entry uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_qbo_suplido_asiento_quitar(p_entry uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_qbo_ultima_fecha_serie(p_company uuid, p_serie text, p_anio integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_qbo_ultima_fecha_serie(p_company uuid, p_serie text, p_anio integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_qbo_ultima_fecha_serie(p_company uuid, p_serie text, p_anio integer) TO service_role;
 
 
 --
@@ -209403,6 +209784,15 @@ GRANT ALL ON FUNCTION public.conta_qbo_emision_trabajar(p_id uuid) TO service_ro
 REVOKE ALL ON FUNCTION public.conta_qbo_emitir(p_company uuid, p_mes text, p_serie text, p_facturas jsonb, p_fuera jsonb, p_prueba boolean, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_qbo_emitir(p_company uuid, p_mes text, p_serie text, p_facturas jsonb, p_fuera jsonb, p_prueba boolean, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_qbo_emitir(p_company uuid, p_mes text, p_serie text, p_facturas jsonb, p_fuera jsonb, p_prueba boolean, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_qbo_fechas_del_lote(p_company uuid, p_mes text, p_serie1 jsonb, p_contasimple boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_qbo_fechas_del_lote(p_company uuid, p_mes text, p_serie1 jsonb, p_contasimple boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_qbo_fechas_del_lote(p_company uuid, p_mes text, p_serie1 jsonb, p_contasimple boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_qbo_fechas_del_lote(p_company uuid, p_mes text, p_serie1 jsonb, p_contasimple boolean) TO service_role;
 
 
 --
