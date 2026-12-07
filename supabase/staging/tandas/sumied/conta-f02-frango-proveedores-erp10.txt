@@ -1,0 +1,2 @@
+# F02 · FRANGO (0300): en staging no hace nada (FRANGO no está). Se prueba en el ensayo de producción, con ROLLBACK.
+supabase/migrations/20261213T0300_f02_frango_proveedores_erp10.sql

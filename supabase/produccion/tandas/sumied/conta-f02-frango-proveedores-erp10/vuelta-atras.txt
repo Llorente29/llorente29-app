@@ -1,0 +1,4 @@
+# Vuelta atrás de la F02: fuera las cuentas de gasto, las subcuentas traídas sin apuntes y los proveedores nuevos que no
+# use nadie; Avícola y Glovo, a su número de antes.
+cuenta: scripts/conta/produccion/cuentas/f02-frango-proveedores-erp10.sql
+supabase/vuelta-atras/20261213T0300_f02_frango_proveedores_erp10.down.sql
