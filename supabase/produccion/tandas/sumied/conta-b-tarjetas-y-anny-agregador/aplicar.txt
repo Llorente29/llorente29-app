@@ -1,0 +1,15 @@
+# B·Tarjetas · La tarjeta llega del banco y entra en su tarjeta de Sumied (por sus 4 últimos números); Anny Zerpa,
+# conectada (su CaixaBank, desde el 26/11/2026). Rama conta/b-tarjetas-y-anny-agregador.
+#
+#   1110  Añade treasury_account.card_last4; bank_agregador_apuntar deja conectar una tarjeta (con su respaldo); la
+#         conexión de Anny (open-banking.io, CaixaBank, el mismo secreto, encendida, desde el 26/11); y la tarjeta de
+#         crédito CaixaBank de QBO enlazada a su 57200001, SIN los 4 últimos (no se saben: hasta que Julio los dé, no
+#         se trae nada de la tarjeta). No cambia ni borra ninguna fila: sin AUTORIZO.
+#
+# ORDEN: DESPUÉS de la tanda conta-b-qbo-caixabank-agregador (1100: read_from); sin ella, la 1110 para sola. Se
+# FUSIONA el PR (despliega conta-banco-agregador, que ya sabe de tarjetas; sin la columna funciona como hoy) → Anny
+# conecta su CaixaBank en open-banking.io (la misma cuenta que QBO) → ensayo y real desde main con tanda =
+# conta-b-tarjetas-y-anny-agregador → «mirar» del 26/11 a ayer, sin importar (dice también las tarjetas y sus 4
+# últimos) → la primera lectura real, a las 03:00. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/b-tarjetas-y-anny-agregador.sql
+supabase/migrations/20261211T1110_b_tarjetas_y_anny_agregador.sql

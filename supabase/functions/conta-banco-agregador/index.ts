@@ -7,6 +7,10 @@
 // tres cuentas de BBVA de Llorente29 Food) queda apagada al cesar la actividad.
 // Las dos con la misma cuenta de open-banking.io (el mismo secreto): cada
 // empresa solo trae las cuentas cuyo IBAN es de uno de SUS bancos.
+// B·Tarjetas (06/12) · Y Anny Zerpa (su CaixaBank, desde el 26/11). Las
+// tarjetas, que no tienen IBAN, entran si son de una tarjeta de la empresa en
+// Sumied: por sus 4 últimos números (treasury_account.card_last4) o por el id
+// con que ya se emparejaron (bank_aggregator_link). Si no, «sin banco».
 //
 // La despierta el cron conta-banco-agregador-despertar a las 03:00 de Madrid
 // (cabecera x-cron-secret = CRON_SECRET, sin sesión). Por cada empresa:
@@ -37,7 +41,7 @@
 import { cuentaPuedeSalir, EN_LA_DEMO } from "../_shared/puerta.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { OpenBankingClient } from "npm:@open-banking-io/client@1.3.0";
-import { ibanLimpio, mirarCuenta, proveedorOpenBankingIo, RELEER_DIAS_OBI, sincronizarEmpresa, type BaseAgregador, type ParteCuenta } from "../_shared/bancoAgregador.ts";
+import { esTarjeta, ibanLimpio, mirarCuenta, ultimos4DeTarjeta, proveedorOpenBankingIo, RELEER_DIAS_OBI, sincronizarEmpresa, type BaseAgregador, type ParteCuenta } from "../_shared/bancoAgregador.ts";
 import { pasarElMotor, type PasadaServidor } from "../_shared/bancos/agente.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -51,11 +55,21 @@ const diaMadrid = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Eur
 function baseDe(srv: SupabaseClient): BaseAgregador {
   const fallo = (que: string, e: { message: string }) => new Error(`${que}: ${e.message}`);
   return {
+    // B·Tarjetas (06/12) · Los bancos y las tarjetas. Con «*»: card_last4 llega con la tanda, y la función va antes.
     async bancos(accountId, companyId) {
-      const { data, error } = await srv.from("treasury_account").select("id, name, iban")
-        .eq("account_id", accountId).eq("company_id", companyId).eq("kind", "bank").eq("is_active", true);
+      const { data, error } = await srv.from("treasury_account").select("*")
+        .eq("account_id", accountId).eq("company_id", companyId).in("kind", ["bank", "card"]).eq("is_active", true);
       if (error) throw fallo("No se han podido leer los bancos", error);
-      return (data ?? []).map((t) => ({ id: String(t.id), nombre: String(t.name), iban: t.iban ? String(t.iban) : null }));
+      return ((data ?? []) as Record<string, unknown>[]).map((t) => ({ id: String(t.id), nombre: String(t.name), iban: t.iban ? String(t.iban) : null,
+        tipo: t.kind === "card" ? "card" as const : "bank" as const, ultimos4: t.card_last4 ? String(t.card_last4) : null }));
+    },
+    // B·Tarjetas · Lo ya emparejado de esta empresa con este proveedor (bank_aggregator_link lo guarda con «_»).
+    async enlazadas(companyId, proveedor) {
+      const { data, error } = await srv.from("bank_aggregator_link").select("external_account_id, treasury_account_id")
+        .eq("company_id", companyId).eq("provider", proveedor.replace(/-/g, "_"));
+      if (error) throw fallo("No se han podido leer las cuentas ya conectadas", error);
+      return Object.fromEntries(((data ?? []) as { external_account_id: string; treasury_account_id: string }[])
+        .map((l) => [String(l.external_account_id), String(l.treasury_account_id)]));
     },
     async extractos(treasuryId) {
       const { data, error } = await srv.from("bank_statement").select("source, period_from, period_to").eq("treasury_account_id", treasuryId);
@@ -155,7 +169,7 @@ Deno.serve(async (req) => {
   const mal = partes.some((p) => p.error || p.cuentas.some((x) => x.estado === "fallo")) || pasadas.some((p) => p.error);
   // B01·14 · También lo que trajo del banco al ponerse al día (syncAll) y lo que dio de los días releídos.
   console.log(`[conta-banco-agregador] ${hoy}: ${JSON.stringify(partes.map((p) => ({ banco: p.banco, error: p.error, refresco: p.refresco,
-    cuentas: p.cuentas.map((x) => ({ iban4: x.iban4, estado: x.estado, leidos: x.leidos, nuevos: x.nuevos, repetidos: x.repetidos, continuidad: x.continuidad,
+    cuentas: p.cuentas.map((x) => ({ iban4: x.iban4, tipo: x.tipo ?? "cuenta", estado: x.estado, leidos: x.leidos, nuevos: x.nuevos, repetidos: x.repetidos, continuidad: x.continuidad,
       pendientes: x.pendientes, tarde: x.tarde, releidoDesde: x.desdeReleido, releidosDelBanco: x.releidosDelBanco ?? null, releidosDelBancoCent: x.releidosDelBancoCent ?? null })) })))}`);
   return json({ hoy, ayer, partes, motor: pasadas }, mal ? 500 : 200);
 });
@@ -180,8 +194,11 @@ async function mirar(srv: SupabaseClient, m: { desde?: string; hasta?: string })
       const cuentas = [];
       for (const a of await cliente.getAccounts()) {
         const iban = ibanLimpio(a.iban);
+        // B·Tarjetas · Si es tarjeta, sus 4 últimos (los que hay que poner a su tarjeta en Sumied) y el tipo que da el banco. Nunca el número entero.
+        const tarjeta = esTarjeta(a);
         // B01·16 · Con su id en open-banking.io: el de bank_aggregator_link.external_account_id, para ver si un permiso renovado lo cambia.
-        cuentas.push({ iban4: iban ? iban.slice(-4) : null, id: a.id, pideReconectar: a.needsReconnect, ...(await mirarCuenta(cliente, a.id, m.desde, m.hasta)) });
+        cuentas.push({ iban4: iban ? iban.slice(-4) : null, tarjeta, ultimos4: tarjeta ? ultimos4DeTarjeta(a) : null, tipoDelBanco: a.accountType ?? null,
+          id: a.id, pideReconectar: a.needsReconnect, ...(await mirarCuenta(cliente, a.id, m.desde, m.hasta)) });
       }
       const conexiones = (await cliente.getConnections()).map((x) => ({ permiso: x.sessionId, estado: x.status, viva: x.isLive, valeHasta: x.validUntil,
         ultimaPuestaAlDia: x.lastSyncedAt, cuentas: x.accountIds }));
