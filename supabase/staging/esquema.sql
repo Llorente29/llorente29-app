@@ -32007,7 +32007,8 @@ begin
   select * into v_t from public.treasury_account where id = p_treasury;
   if v_t.id is null then raise exception 'Esa cuenta del banco no existe.' using errcode = 'P0002'; end if;
   v_cuenta := public._bank_cuenta_de_empresa(v_t.company_id);
-  if v_t.kind <> 'bank' then raise exception 'Solo un banco se conecta: «%» no lo es.', v_t.name using errcode = '23514'; end if;
+  -- B·Tarjetas (06/12): un banco o una tarjeta (la de QBO llega por la misma conexión que su CaixaBank).
+  if v_t.kind not in ('bank', 'card') then raise exception 'Solo un banco o una tarjeta se conectan: «%» no lo es.', v_t.name using errcode = '23514'; end if;
   if p_estado in ('fallo', 'permiso_caducado') and coalesce(trim(p_mensaje), '') = '' then
     raise exception 'Un fallo o un permiso caducado se apuntan con su porqué.' using errcode = '23514';
   end if;
@@ -32037,7 +32038,7 @@ end $$;
 -- Name: FUNCTION bank_agregador_apuntar(p_treasury uuid, p_proveedor text, p_cuenta_proveedor text, p_conexion text, p_banco text, p_caduca timestamp with time zone, p_renovar text, p_estado text, p_mensaje text, p_saldo_banco numeric, p_saldo_fecha date, p_nuevos integer, p_repetidos integer, p_desde date, p_hasta date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.bank_agregador_apuntar(p_treasury uuid, p_proveedor text, p_cuenta_proveedor text, p_conexion text, p_banco text, p_caduca timestamp with time zone, p_renovar text, p_estado text, p_mensaje text, p_saldo_banco numeric, p_saldo_fecha date, p_nuevos integer, p_repetidos integer, p_desde date, p_hasta date) IS 'B01c. Cómo ha ido la pasada de una cuenta conectada (la escribe conta-banco-agregador cada noche). Un fallo o un permiso caducado llevan siempre su porqué.';
+COMMENT ON FUNCTION public.bank_agregador_apuntar(p_treasury uuid, p_proveedor text, p_cuenta_proveedor text, p_conexion text, p_banco text, p_caduca timestamp with time zone, p_renovar text, p_estado text, p_mensaje text, p_saldo_banco numeric, p_saldo_fecha date, p_nuevos integer, p_repetidos integer, p_desde date, p_hasta date) IS 'B01c. Cómo ha ido la pasada de una cuenta conectada, banco o tarjeta (la escribe conta-banco-agregador cada noche). Un fallo o un permiso caducado llevan siempre su porqué.';
 
 
 --
@@ -131872,6 +131873,8 @@ CREATE TABLE public.treasury_account (
     iban_review jsonb,
     short_name text,
     sepa_suffix text,
+    card_last4 text,
+    CONSTRAINT treasury_account_card_last4_check CHECK (((card_last4 IS NULL) OR ((kind = 'card'::text) AND (card_last4 ~ '^[0-9]{4}$'::text)))),
     CONSTRAINT treasury_account_iban_check CHECK (((iban IS NULL) OR (iban ~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$'::text))),
     CONSTRAINT treasury_account_iban_si_banco CHECK (((kind <> 'bank'::text) OR (iban IS NOT NULL))),
     CONSTRAINT treasury_account_kind_check CHECK ((kind = ANY (ARRAY['bank'::text, 'card'::text, 'cash'::text, 'pasarela'::text]))),
@@ -131913,6 +131916,13 @@ COMMENT ON COLUMN public.treasury_account.short_name IS 'B01 (respuesta 4). El n
 --
 
 COMMENT ON COLUMN public.treasury_account.sepa_suffix IS 'PC01 · E2 · El sufijo del banco (tres cifras) detrás del NIF en los ficheros SEPA. Sin rellenar = 000.';
+
+
+--
+-- Name: COLUMN treasury_account.card_last4; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.treasury_account.card_last4 IS 'B·Tarjetas. Los 4 últimos números de una tarjeta (solo kind = card). Con ellos la lectura de cada noche reconoce la tarjeta que llega del banco sin IBAN. Null: no se sabe, y no se trae.';
 
 
 --
