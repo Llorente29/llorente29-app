@@ -14445,6 +14445,114 @@ $$;
 
 
 --
+-- Name: _conta_subcuentas_renumerar(uuid, jsonb, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_subcuentas_renumerar(p_company uuid, p_cambios jsonb, p_motivo text, p_quien text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_cuenta uuid; v_lote uuid := gen_random_uuid(); v_plan text; v_d int; x jsonb; r record; v_prev text;
+  v_de text; v_a text; v_hoja text; v_ids uuid[] := '{}'; v_desde bigint; v_cadena jsonb := '[]'; v_n int := 0; v_salido int;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null then raise exception 'F01: no existe la empresa %.', p_company using errcode = 'P0002'; end if;
+  if coalesce(btrim(p_motivo), '') = '' or coalesce(btrim(p_quien), '') = '' then raise exception 'F01: falta el motivo o quién.' using errcode = '22023'; end if;
+  if jsonb_typeof(p_cambios) <> 'array' or jsonb_array_length(p_cambios) = 0 then raise exception 'F01: no hay cambios.' using errcode = '22023'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || p_company, 0));
+  if public._conta_cadena_rota(p_company) <> 0 then
+    raise exception 'F01: la cadena de huellas de la empresa ya estaba rota: no se cambia nada.' using errcode = '23514';
+  end if;
+  select plan, length(code) into v_plan, v_d from public.company_account where company_id = p_company limit 1;
+
+  -- Comprobar el lote entero antes de tocar nada.
+  if (select count(distinct e->>'de') from jsonb_array_elements(p_cambios) e) <> jsonb_array_length(p_cambios)
+     or (select count(distinct e->>'a') from jsonb_array_elements(p_cambios) e) <> jsonb_array_length(p_cambios) then
+    raise exception 'F01: un número sale dos veces en el lote.' using errcode = '22023';
+  end if;
+  for x in select * from jsonb_array_elements(p_cambios) loop
+    v_de := btrim(x->>'de'); v_a := btrim(x->>'a');
+    select * into r from public.company_account where company_id = p_company and code = v_de;
+    if r.id is null then raise exception 'F01: la % no existe en la empresa.', v_de using errcode = 'P0002'; end if;
+    if v_a !~ '^[0-9]+$' or length(v_a) <> v_d then raise exception 'F01: el código son % cifras («%» no).', v_d, v_a using errcode = '22023'; end if;
+    if exists (select 1 from public.company_account where company_id = p_company and code = v_a)
+       and not exists (select 1 from jsonb_array_elements(p_cambios) e where btrim(e->>'de') = v_a) then
+      raise exception 'F01: la % ya existe y el lote no la deja libre.', v_a using errcode = '23505';
+    end if;
+    select p.code into v_hoja from public.pgc_account p
+     where p.plan = v_plan and p.is_leaf and p.valid_to is null and length(p.code) < length(v_a) and left(v_a, length(p.code)) = p.code
+     order by length(p.code) desc limit 1;
+    if v_hoja is null then raise exception 'F01: la % no cuelga de ninguna cuenta del plan.', v_a using errcode = '22023'; end if;
+    v_ids := v_ids || r.id;
+  end loop;
+  select count(*) into v_salido from public.conta_erp10_subcuenta_salida s where s.company_id = p_company and s.codigo = any (select btrim(e->>'de') from jsonb_array_elements(p_cambios) e);
+  if v_salido > 0 then raise exception 'F01: % de estas subcuentas ya salieron a ERP10 con su número: allí se cambian primero.', v_salido using errcode = '23514'; end if;
+  if exists (select 1 from public.conta_erp10_envio v join public.journal_line l on l.entry_id = v.entry_id
+              where v.company_id = p_company and l.company_account_id = any (v_ids)) then
+    raise exception 'F01: hay asientos de estas subcuentas que ya salieron a ERP10.' using errcode = '23514';
+  end if;
+
+  -- El primer eslabón afectado y la cadena de antes, desde él.
+  select min(e.chain_seq) into v_desde from public.journal_entry e
+   where e.company_id = p_company and e.chain_seq is not null
+     and exists (select 1 from public.journal_line l where l.entry_id = e.id and l.company_account_id = any (v_ids));
+  if v_desde is not null then
+    select coalesce(jsonb_agg(jsonb_build_object('entry_id', o.id, 'chain_seq', o.chain_seq, 'prev_hash', o.prev_hash, 'hash', o.hash) order by o.chain_seq), '[]')
+      into v_cadena from public.journal_entry o where o.company_id = p_company and o.chain_seq >= v_desde;
+  end if;
+
+  -- Respaldo y, en dos pasos, el número: primero a uno provisional (deja libres los del lote), luego al definitivo.
+  for x in select * from jsonb_array_elements(p_cambios) loop
+    select * into r from public.company_account where company_id = p_company and code = btrim(x->>'de');
+    insert into public.conta_subcuenta_renumerada (account_id, company_id, lote, subcuenta_id, de, a, fila_antes, cadena_antes, motivo, quien)
+    values (v_cuenta, p_company, v_lote, r.id, btrim(x->>'de'), btrim(x->>'a'), to_jsonb(r), case when v_n = 0 then v_cadena else '[]'::jsonb end, btrim(p_motivo), btrim(p_quien));
+    v_n := v_n + 1;
+    -- Provisional: 12 cifras que empiezan por su madre (los CHECK de company_account) y que ninguna de 8 puede tener.
+    update public.company_account set code = r.template_code || '9' || lpad(v_n::text, 11 - length(r.template_code), '0') where id = r.id;
+  end loop;
+  for x in select * from jsonb_array_elements(p_cambios) loop
+    v_a := btrim(x->>'a');
+    select p.code into v_hoja from public.pgc_account p
+     where p.plan = v_plan and p.is_leaf and p.valid_to is null and length(p.code) < length(v_a) and left(v_a, length(p.code)) = p.code
+     order by length(p.code) desc limit 1;
+    update public.company_account a set code = v_a, template_code = v_hoja,
+           name = coalesce(nullif(btrim(x->>'nombre'), ''), a.name), updated_at = now()
+     where a.company_id = p_company and a.id = (select s.subcuenta_id from public.conta_subcuenta_renumerada s where s.lote = v_lote and s.de = btrim(x->>'de'));
+    insert into public.company_account_log (account_id, company_id, que, code, detalle, antes, despues, source, done_by, done_by_name)
+    values (v_cuenta, p_company, 'subcuenta_renumerada', v_a, format('La %s pasa a ser la %s. %s', btrim(x->>'de'), v_a, btrim(p_motivo)),
+            jsonb_build_object('code', btrim(x->>'de')), jsonb_build_object('code', v_a, 'name', coalesce(nullif(btrim(x->>'nombre'), ''), null)),
+            'manual', null, btrim(p_quien));
+  end loop;
+
+  -- La cadena: desde el primer asiento afectado, con la función de siempre (como el K12). Candados solo en esta transacción.
+  if v_desde is not null then
+    set constraints public.trg_journal_entry_valida_con_pdf immediate;
+    alter table public.journal_entry disable trigger trg_journal_entry_inalterable;
+    select hash into v_prev from public.journal_entry where company_id = p_company and chain_seq is not null and chain_seq < v_desde order by chain_seq desc limit 1;
+    for r in select o.id from public.journal_entry o where o.company_id = p_company and o.chain_seq >= v_desde order by o.chain_seq loop
+      update public.journal_entry set prev_hash = v_prev where id = r.id;
+      update public.journal_entry set hash = public.journal_huella(v_prev, public.journal_entry_canonico(r.id)) where id = r.id returning hash into v_prev;
+    end loop;
+    alter table public.journal_entry enable trigger trg_journal_entry_inalterable;
+    set constraints public.trg_journal_entry_valida_con_pdf deferred;
+  end if;
+  if public._conta_cadena_rota(p_company) <> 0 then
+    raise exception 'F01: después del cambio la cadena de huellas no cuadra: no se cambia nada.' using errcode = '23514';
+  end if;
+  return jsonb_build_object('lote', v_lote, 'subcuentas', v_n,
+                            'reencadenados', (select count(*) from public.journal_entry where company_id = p_company and v_desde is not null and chain_seq >= v_desde));
+end $_$;
+
+
+--
+-- Name: FUNCTION _conta_subcuentas_renumerar(p_company uuid, p_cambios jsonb, p_motivo text, p_quien text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_subcuentas_renumerar(p_company uuid, p_cambios jsonb, p_motivo text, p_quien text) IS 'F01 · Cambiar el número de subcuentas de una empresa (como ERP10): [{de, a, nombre?}], todo o nada, se pueden cruzar; nunca lo que ya salió a ERP10; respaldo en conta_subcuenta_renumerada y company_account_log; la cadena de huellas, vuelta a encadenar desde el primer asiento afectado y comprobada íntegra. Solo desde una tanda.';
+
+
+--
 -- Name: _conta_suelto_mes(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -131099,7 +131207,7 @@ CREATE TABLE public.company_account_log (
     done_at timestamp with time zone DEFAULT now() NOT NULL,
     done_by uuid,
     done_by_name text,
-    CONSTRAINT company_account_log_que_check CHECK ((que = ANY (ARRAY['activado'::text, 'subcuenta_creada'::text, 'oculta'::text, 'visible'::text, 'enlace_cambiado'::text, 'longitud_cambiada'::text, 'borrada_duplicada'::text, 'fusionada'::text, 'cerrada'::text, 'palabras_clave'::text, 'subcuenta_deshecha'::text, 'plan_cambiado'::text, 'enlace_quitado'::text, 'renombrada'::text, 'importado'::text, 'importacion_deshecha'::text]))),
+    CONSTRAINT company_account_log_que_check CHECK ((que = ANY (ARRAY['activado'::text, 'subcuenta_creada'::text, 'oculta'::text, 'visible'::text, 'enlace_cambiado'::text, 'longitud_cambiada'::text, 'borrada_duplicada'::text, 'fusionada'::text, 'cerrada'::text, 'palabras_clave'::text, 'subcuenta_deshecha'::text, 'plan_cambiado'::text, 'enlace_quitado'::text, 'renombrada'::text, 'importado'::text, 'importacion_deshecha'::text, 'subcuenta_renumerada'::text]))),
     CONSTRAINT company_account_log_source_check CHECK ((source = ANY (ARRAY['serie'::text, 'manual'::text, 'ai_accepted'::text, 'migrated'::text])))
 );
 
@@ -140062,6 +140170,33 @@ COMMENT ON COLUMN public.conta_solicitud.horas_semana IS 'GP · Horas a la seman
 --
 
 COMMENT ON COLUMN public.conta_solicitud.portal_acceso_id IS 'GP · Si la pidió una persona desde el portal, quién.';
+
+
+--
+-- Name: conta_subcuenta_renumerada; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_subcuenta_renumerada (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    lote uuid NOT NULL,
+    subcuenta_id uuid NOT NULL,
+    de text NOT NULL,
+    a text NOT NULL,
+    fila_antes jsonb NOT NULL,
+    cadena_antes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    motivo text NOT NULL,
+    quien text NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_subcuenta_renumerada; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_subcuenta_renumerada IS 'F01 · Cada subcuenta a la que se le cambió el número (de → a): su fila antes y, en la primera del lote, la cadena de huellas de antes de cada asiento que se volvió a encadenar.';
 
 
 --
@@ -156669,6 +156804,14 @@ ALTER TABLE ONLY public.conta_solicitud
 
 
 --
+-- Name: conta_subcuenta_renumerada conta_subcuenta_renumerada_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_subcuenta_renumerada
+    ADD CONSTRAINT conta_subcuenta_renumerada_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_tarifa conta_tarifa_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -164155,6 +164298,13 @@ CREATE INDEX idx_conta_proveedor_solo_cuenta ON public.conta_proveedor_solo USIN
 --
 
 CREATE INDEX idx_conta_recibida_modificada_factura ON public.conta_recibida_modificada USING btree (invoice_id, at DESC);
+
+
+--
+-- Name: idx_conta_subcuenta_renumerada_empresa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_conta_subcuenta_renumerada_empresa ON public.conta_subcuenta_renumerada USING btree (company_id, at DESC);
 
 
 --
@@ -188719,6 +188869,19 @@ CREATE POLICY conta_solicitud_leer ON public.conta_solicitud FOR SELECT TO authe
 
 
 --
+-- Name: conta_subcuenta_renumerada; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_subcuenta_renumerada ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_subcuenta_renumerada conta_subcuenta_renumerada_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_subcuenta_renumerada_leer ON public.conta_subcuenta_renumerada FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_tarifa; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -199070,6 +199233,13 @@ GRANT ALL ON FUNCTION public._conta_sin_tildes(p text) TO service_role;
 
 REVOKE ALL ON FUNCTION public._conta_socio_pendiente(p_company uuid, p_party uuid, p_local uuid, p_excluir uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_socio_pendiente(p_company uuid, p_party uuid, p_local uuid, p_excluir uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_subcuentas_renumerar(p_company uuid, p_cambios jsonb, p_motivo text, p_quien text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_subcuentas_renumerar(p_company uuid, p_cambios jsonb, p_motivo text, p_quien text) FROM PUBLIC;
 
 
 --
@@ -222187,6 +222357,14 @@ GRANT SELECT ON TABLE public.conta_servicio_nivel TO authenticated;
 
 GRANT ALL ON TABLE public.conta_solicitud TO service_role;
 GRANT SELECT ON TABLE public.conta_solicitud TO authenticated;
+
+
+--
+-- Name: TABLE conta_subcuenta_renumerada; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_subcuenta_renumerada TO service_role;
+GRANT SELECT ON TABLE public.conta_subcuenta_renumerada TO authenticated;
 
 
 --
