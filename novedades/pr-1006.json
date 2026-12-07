@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1006-1",
+  "pr": 1006,
+  "fecha": "2026-12-07T05:39:57Z",
+  "producto": "sumied",
+  "apartado": "Listados",
+  "frase": "la cinta y los nombres de ERP10, con Diario detallado y Libro de IVA. Cada listado, también Acumulados, Retenciones y Suplidos, trae las opciones de su ventana de ERP10.",
+  "ruta": null
+ },
+ {
+  "id": "1006-2",
+  "pr": 1006,
+  "fecha": "2026-12-07T05:39:57Z",
+  "producto": "sumied",
+  "apartado": "Listados",
+  "frase": "comparar por meses, trimestres o con el año anterior en Sumas y saldos, Balance, Pérdidas y ganancias y Acumulados; Retenciones suma por modelo y por clave del 190.",
+  "ruta": null
+ },
+ {
+  "id": "1006-3",
+  "pr": 1006,
+  "fecha": "2026-12-07T05:39:57Z",
+  "producto": "sumied",
+  "apartado": "Listados",
+  "frase": "Pantalla, Imprimir, PDF, XLS y Correo en todas las ventanas; en E- y R-Facturas, «Descarga de documentos» baja en un ZIP los PDF guardados de las facturas.",
+  "ruta": null
+ }
+]
