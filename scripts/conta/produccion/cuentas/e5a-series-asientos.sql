@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/e5a-series-asientos.sql
 --
--- E5a · Series de asientos por empresa · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. Cambian: la tabla nueva
--- conta_serie_asiento (antes no existe; después, las cinco de ERP10 por empresa). No cambian: los asientos (cuántos hay
+-- E5a · Series de asientos por empresa · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. Cambian: la tabla de
+-- series que crea la tanda (antes no existe; después, las cinco de ERP10 por empresa). No cambian: los asientos (cuántos hay
 -- de cada serie), el CHECK de journal_entry.series ni el número de empresas. Corte fijo: lo creado antes del 08/12/2026
 -- a las 00:00 de Madrid (la tabla nueva, sin corte: es lo que la tanda crea).
 select clave, valor from (
@@ -14,6 +14,6 @@ select clave, valor from (
   union all
   -- La tabla la crea la tanda: antes no existe, así que se lee con query_to_xml (solo cuando ya está).
   select 4, 'series por empresa (empresas · filas · nombres)', coalesce(case when to_regclass('public.conta_serie_asiento') is not null then
-    (xpath('//s/text()', query_to_xml($q$select count(distinct company_id) || ' · ' || count(*) || ' · ' ||
-       string_agg(distinct codigo || ' ' || descripcion, ' | ') as s from public.conta_serie_asiento$q$, false, true, '')))[1]::text end, '—') -- quieta: lo que la tanda crea (sin corte a propósito)
+    (xpath('//s/text()', query_to_xml('select count(distinct company_id) || '' · '' || count(*) || '' · '' ||
+       string_agg(distinct codigo || '' '' || descripcion, '' | '') as s from public.conta_serie_asiento', false, true, '')))[1]::text end, '—') -- quieta: lo que la tanda crea (sin corte a propósito)
 ) t order by o, clave;
