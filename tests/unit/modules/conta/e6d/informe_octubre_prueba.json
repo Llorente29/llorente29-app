@@ -574,12 +574,13 @@
             "ingreso": 75879.85,
             "gasto_comun": 13685.28,
             "ingreso_comun": 0.00,
-            "gasto_sin_local": 13810.77,
+            "gasto_sin_local": 27496.05,
             "pct_gasto_comun": 25.7,
+            "comun_se_reparte": false,
             "ingreso_sin_local": 33800.31,
             "ingreso_sin_marca": 33800.31,
             "pct_ingreso_comun": 0.0,
-            "pct_gasto_sin_local": 25.9,
+            "pct_gasto_sin_local": 51.6,
             "pct_ingreso_sin_local": 44.5,
             "pct_ingreso_sin_marca": 44.5
         },
@@ -1435,9 +1436,9 @@
             },
             {
                 "id": null,
-                "tipo": "comun",
+                "tipo": "comun_sin_repartir",
                 "gastos": 13685.28,
-                "nombre": "Común",
+                "nombre": "Común sin repartir",
                 "ingresos": 0.00,
                 "personal": 0.00,
                 "resultado": -13685.28

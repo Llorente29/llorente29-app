@@ -12,10 +12,12 @@
 --   1. Octubre de 2026: la PyG abreviada del mes, del año y del año anterior, al céntimo; los grupos; el balance cuadra y
 --      los fondos propios llevan el resultado del año (la suma de los grupos 1 a 5 es −39.158,17).
 --   2. Ratios: con fondos propios negativos, ROE y autonomía en null con su motivo; liquidez y fondo de maniobra.
---   3. La serie de 12 meses (sin regularización ni cierre) y la analítica del mes por local, marca y canal: lo común y lo
---      sin asignar aparte, y cada eje suma el resultado del mes.
+--   3. La serie de 12 meses (sin regularización ni cierre) y la analítica del mes por local, marca y canal: lo común sin
+--      repartir y lo sin asignar aparte, y cada eje suma el resultado del mes.
 --   4. Los avisos: compras bajas (noviembre y diciembre de 2025, septiembre de 2026), nóminas que faltan (febrero),
---      sin amortizaciones con inmovilizado, un local con ingresos y sin personal, y el gasto sin local y común.
+--      sin amortizaciones con inmovilizado, un local con ingresos y sin personal, y el gasto sin local, que incluye lo
+--      común sin regla de reparto (Julio, 08/12: «común» sin reparto es un hueco). 4b: con regla que suma 100, lo común
+--      es común y sale de lo sin local.
 --   5. Diciembre de 2025: la regularización y el cierre traídos de ERP10 no vacían ni la PyG del año ni el balance.
 --   6. Quien no ve la empresa no lee nada (RLS); su administrador, sí.
 --   7. La vuelta atrás quita las cuatro funciones.
@@ -209,7 +211,7 @@ begin
   end loop;
   select string_agg((f ->> 'nombre') || ':' || (f ->> 'tipo') || ':' || (f ->> 'ingresos') || '/' || (f ->> 'gastos'), ' | ') into v
     from jsonb_array_elements(j -> 'analitica' -> 'por_local') f;
-  if v is distinct from 'Local E6d dos:asignado:2000.00/1591.00 | Local E6d uno:asignado:40079.54/24172.11 | Común:comun:0.00/13685.28 | Sin asignar:sin_asignar:33800.31/13810.77' then
+  if v is distinct from 'Local E6d dos:asignado:2000.00/1591.00 | Local E6d uno:asignado:40079.54/24172.11 | Común sin repartir:comun_sin_repartir:0.00/13685.28 | Sin asignar:sin_asignar:33800.31/13810.77' then
     raise exception 'PRUEBA E6d · 3: por local: %.', v;
   end if;
   select string_agg((f ->> 'nombre') || ':' || (f ->> 'ingresos'), ' | ') into v from jsonb_array_elements(j -> 'analitica' -> 'por_canal') f;
@@ -233,11 +235,28 @@ begin
   execute de into x using a, 'local_sin_personal';
   if (x -> 'locales' -> 0 ->> 'nombre') is distinct from 'Local E6d dos' or jsonb_array_length(x -> 'locales') <> 1 then raise exception 'PRUEBA E6d · 4: local sin personal: %.', x; end if;
   execute de into x using a, 'sin_local';
-  if (x ->> 'gasto_sin_local')::numeric <> 13810.77 or (x ->> 'gasto_comun')::numeric <> 13685.28 or (x ->> 'pct_gasto_sin_local')::numeric <> 25.9
-     or x ->> 'nivel' <> 'aviso' or (x ->> 'ingreso_sin_marca')::numeric <> 33800.31 then
+  -- Sin regla de reparto, lo común es un hueco: cuenta como sin local (13.810,77 sin nada + 13.685,28 común).
+  if (x ->> 'gasto_sin_local')::numeric <> 27496.05 or (x ->> 'gasto_comun')::numeric <> 13685.28 or (x ->> 'pct_gasto_sin_local')::numeric <> 51.6
+     or (x ->> 'comun_se_reparte')::boolean or x ->> 'nivel' <> 'aviso' or (x ->> 'ingreso_sin_marca')::numeric <> 33800.31 then
     raise exception 'PRUEBA E6d · 4: sin local: %.', x;
   end if;
-  raise notice '4 OK: compras bajas, nóminas que faltan, sin amortizaciones, local sin personal y gasto sin local (lo común aparte).';
+  raise notice '4 OK: compras bajas, nóminas que faltan, sin amortizaciones, local sin personal y gasto sin local (lo común sin repartir, dentro).';
+end $$;
+
+-- 4b · Con regla de reparto (60 % y 40 %), lo común es común: fuera de lo sin local y aparte en la analítica ---------------
+reset role;
+insert into public.allocation_rule (account_id, company_id, location_id, pct, valid_from) values
+  ('e6d00000-0000-4000-8000-000000000010', 'e6d00000-0000-4000-8000-000000000011', 'e6d00000-0000-4000-8000-000000000021', 60, date '2026-01-01'),
+  ('e6d00000-0000-4000-8000-000000000010', 'e6d00000-0000-4000-8000-000000000011', 'e6d00000-0000-4000-8000-000000000022', 40, date '2026-01-01');
+set local role authenticated;
+do $$
+declare j jsonb := public.conta_informe_cliente('e6d00000-0000-4000-8000-000000000011', date '2026-10-01'); x jsonb; v text;
+begin
+  select a into x from jsonb_array_elements(j -> 'avisos') a where a ->> 'tipo' = 'sin_local';
+  if (x ->> 'gasto_sin_local')::numeric <> 13810.77 or not (x ->> 'comun_se_reparte')::boolean then raise exception 'PRUEBA E6d · 4b: sin local con reparto: %.', x; end if;
+  select string_agg(f ->> 'tipo', ' ') into v from jsonb_array_elements(j -> 'analitica' -> 'por_local') f;
+  if v is distinct from 'asignado asignado comun sin_asignar' then raise exception 'PRUEBA E6d · 4b: por local con reparto: %.', v; end if;
+  raise notice '4b OK: con regla de reparto que suma 100, lo común es común y no cuenta como sin local.';
 end $$;
 
 -- 5 · Diciembre de 2025: la regularización y el cierre de ERP10 no vacían nada --------------------------------------------

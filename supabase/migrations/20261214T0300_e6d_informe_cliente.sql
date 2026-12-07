@@ -23,7 +23,9 @@
 --      hijos; en el balance, los totales son la suma de su lado; en la PyG, cada total con su fórmula («(1 + … + 11)»
 --      suma las líneas desde el total anterior; «(A + B)» suma totales).
 --   4. conta_informe_cliente(empresa, mes, modelo = 'abreviado'): un JSON con los bloques del informe (ver el comentario
---      de la función). El mes es cualquier día del mes; el año anterior es el mismo mes del año anterior.
+--      de la función). El mes es cualquier día del mes; el año anterior es el mismo mes del año anterior. Lo marcado
+--      «común» solo es común si la empresa tiene regla de reparto (allocation_rule) que sume 100 el último día del mes;
+--      si no, es «común sin repartir» y cuenta como sin asignar, también en el aviso de gasto sin local (Julio, 08/12).
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261214T0300_e6d_informe_cliente.down.sql
 
@@ -197,6 +199,7 @@ declare
   ac numeric; pc numeric; pn numeric; fp numeric; pasivo numeric; activo numeric; clientes numeric; proveedores numeric;
   res_anio numeric; res_expl numeric; ventas numeric; aprov numeric; dias int; v_ini_corte date; v_hasta_corte date; v_k text;
   v_motivo text;
+  v_reparto boolean;   -- lo común se reparte: hay regla de reparto que suma 100 el último día del mes
 begin
   if p_mes is null then raise exception 'Falta el mes del informe.' using errcode = '22023'; end if;
   if not exists (select 1 from public.annual_accounts_line where model = p_modelo and statement = 'pyg') then
@@ -213,6 +216,10 @@ begin
     raise exception 'El ejercicio de esta empresa no empieza el día 1 de un mes: el informe mensual no sabe partirlo.' using errcode = '22023';
   end if;
   v_lee_desde := least(v_ini_aa, v_serie_desde, v_desde_aa);
+  -- Lo común solo es común si hay con qué repartirlo (la misma regla que conta_resultado_por_local). Sin regla que sume
+  -- 100, lo marcado común es un hueco: «común sin repartir», que cuenta como sin asignar (Julio, 08/12).
+  select coalesce(sum(r.pct), 0) = 100 into v_reparto from public.allocation_rule r
+   where r.company_id = p_company and v_hasta between r.valid_from and coalesce(r.valid_to, v_hasta);
 
   -- Todo lo que se lee, una vez.
   select coalesce(jsonb_agg(to_jsonb(x)), '[]') into v_base from public._conta_informe_apuntes(p_company, v_lee_desde, v_hasta) x;
@@ -353,7 +360,8 @@ begin
      where b.tc ~ '^[67]' and b.clase not in ('regularizacion', 'cierre') and b.mes = v_desde_mes
   ), dim as (
     select 'local' as eje, b.location_id as id,
-           case when b.location_id is not null then 'asignado' when b.is_common then 'comun' else 'sin_asignar' end as tipo, b.tc, b.debe, b.haber from b
+           case when b.location_id is not null then 'asignado' when b.is_common and v_reparto then 'comun'
+                when b.is_common then 'comun_sin_repartir' else 'sin_asignar' end as tipo, b.tc, b.debe, b.haber from b
     union all
     select 'marca', b.brand_id, case when b.brand_id is not null then 'asignado' else 'sin_asignar' end, b.tc, b.debe, b.haber from b
     union all
@@ -371,10 +379,11 @@ begin
     'por_canal', coalesce(jsonb_agg(x.fila order by x.orden, x.nombre) filter (where x.eje = 'canal'), '[]'))
     into v_analitica
     from (
-      select a.eje, case a.tipo when 'asignado' then 0 when 'comun' then 1 else 2 end as orden,
+      select a.eje, case a.tipo when 'asignado' then 0 when 'comun' then 1 when 'comun_sin_repartir' then 2 else 3 end as orden,
              coalesce(lo.name, br.name, ch.name, '') as nombre,
              jsonb_build_object('id', a.id, 'tipo', a.tipo,
-               'nombre', case a.tipo when 'comun' then 'Común' when 'sin_asignar' then 'Sin asignar' else coalesce(lo.name, br.name, ch.name) end,
+               'nombre', case a.tipo when 'comun' then 'Común' when 'comun_sin_repartir' then 'Común sin repartir' when 'sin_asignar' then 'Sin asignar'
+                                     else coalesce(lo.name, br.name, ch.name) end,
                'ingresos', a.ingresos, 'gastos', a.gastos, 'personal', a.personal, 'resultado', round(a.ingresos - a.gastos, 2)) as fila
         from agg a
         left join public.locations lo on a.eje = 'local' and lo.id = a.id
@@ -383,15 +392,16 @@ begin
        where a.ingresos <> 0 or a.gastos <> 0) x;
 
   -- ── Avisos de calidad del dato ──
-  -- 1. Gasto e ingresos del mes sin local, lo común aparte (nivel «aviso» si lo sin local llega al 10 % del gasto), e ingresos sin marca.
+  -- 1. Gasto e ingresos del mes sin local (lo común sin regla de reparto cuenta como sin local; Julio, 08/12), lo común
+  --    aparte (dentro o no de lo sin local, según comun_se_reparte), e ingresos sin marca. Nivel «aviso» desde el 10 %.
   with b as (
     select * from jsonb_to_recordset(v_base) b(tc text, mes date, clase text, location_id uuid, brand_id uuid, is_common boolean, debe numeric, haber numeric)
      where b.tc ~ '^[67]' and b.clase not in ('regularizacion', 'cierre') and b.mes = v_desde_mes
   ), s as (
     select coalesce(sum(debe - haber) filter (where tc like '6%'), 0) as gasto,
-           coalesce(sum(debe - haber) filter (where tc like '6%' and location_id is null and not is_common), 0) as gasto_sin,
+           coalesce(sum(debe - haber) filter (where tc like '6%' and location_id is null and (not is_common or not v_reparto)), 0) as gasto_sin,
            coalesce(sum(haber - debe) filter (where tc like '7%'), 0) as ingreso,
-           coalesce(sum(haber - debe) filter (where tc like '7%' and location_id is null and not is_common), 0) as ingreso_sin,
+           coalesce(sum(haber - debe) filter (where tc like '7%' and location_id is null and (not is_common or not v_reparto)), 0) as ingreso_sin,
            coalesce(sum(haber - debe) filter (where tc like '7%' and brand_id is null), 0) as ingreso_sin_marca,
            coalesce(sum(debe - haber) filter (where tc like '6%' and location_id is null and is_common), 0) as gasto_comun,
            coalesce(sum(haber - debe) filter (where tc like '7%' and location_id is null and is_common), 0) as ingreso_comun
@@ -405,7 +415,8 @@ begin
            'ingreso_sin_marca', round(ingreso_sin_marca, 2),
            'pct_ingreso_sin_marca', case when ingreso > 0 then round(ingreso_sin_marca / ingreso * 100, 1) end,
            'gasto_comun', round(gasto_comun, 2), 'pct_gasto_comun', case when gasto > 0 then round(gasto_comun / gasto * 100, 1) end,
-           'ingreso_comun', round(ingreso_comun, 2), 'pct_ingreso_comun', case when ingreso > 0 then round(ingreso_comun / ingreso * 100, 1) end)
+           'ingreso_comun', round(ingreso_comun, 2), 'pct_ingreso_comun', case when ingreso > 0 then round(ingreso_comun / ingreso * 100, 1) end,
+           'comun_se_reparte', v_reparto)
     into v_aviso from s where gasto_sin <> 0 or ingreso_sin <> 0 or ingreso_sin_marca <> 0 or gasto_comun <> 0 or ingreso_comun <> 0;
   if v_aviso is not null then v_avisos := v_avisos || jsonb_build_array(v_aviso); end if;
 
@@ -476,7 +487,7 @@ begin
     'avisos', v_avisos);
 end $$;
 comment on function public.conta_informe_cliente(uuid, date, text) is
-  'E6d. Los datos del «Informe para el cliente» y de «Análisis» de un mes, en un JSON: pyg (modelo oficial —abreviado por defecto— del mes, del mismo mes del año anterior, del año y del año anterior a la misma fecha; y por grupos y subgrupos), balance (a fin de mes y a la misma fecha del año anterior, con el resultado del año en los fondos propios), ratios (null con su motivo cuando no tienen sentido), serie (12 meses, sin regularización ni cierre), analitica (del mes, por local, marca y canal, con lo común y lo sin asignar aparte) y avisos (huecos del dato). Solo lee; con la RLS de quien lee.';
+  'E6d. Los datos del «Informe para el cliente» y de «Análisis» de un mes, en un JSON: pyg (modelo oficial —abreviado por defecto— del mes, del mismo mes del año anterior, del año y del año anterior a la misma fecha; y por grupos y subgrupos), balance (a fin de mes y a la misma fecha del año anterior, con el resultado del año en los fondos propios), ratios (null con su motivo cuando no tienen sentido), serie (12 meses, sin regularización ni cierre), analitica (del mes, por local, marca y canal, con lo común —solo si hay regla de reparto; si no, «común sin repartir»— y lo sin asignar aparte) y avisos (huecos del dato). Solo lee; con la RLS de quien lee.';
 revoke all on function public.conta_informe_cliente(uuid, date, text) from public, anon;
 grant execute on function public.conta_informe_cliente(uuid, date, text) to authenticated;
 

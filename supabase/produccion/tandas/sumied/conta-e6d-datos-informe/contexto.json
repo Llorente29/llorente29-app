@@ -1,8 +1,8 @@
 {
  "_que": "E6d · datos del informe para el cliente · contexto medido en PRODUCCIÓN en solo lectura (por el conector).",
- "medido": "2026-12-07T22:44Z",
+ "medido": "2026-12-07T23:23Z",
  "tanda": {
-  "supabase/migrations/20261214T0300_e6d_informe_cliente.sql": "b9344e27d42bf459845ebb2d770a4d77"
+  "supabase/migrations/20261214T0300_e6d_informe_cliente.sql": "d2daf4df96b03a26aeffd0872a4475df"
  },
  "contexto": {
   "tablas": [],

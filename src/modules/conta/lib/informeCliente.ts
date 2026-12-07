@@ -39,13 +39,19 @@ export interface Ratios {
 
 export interface MesSerie { mes: string; ingresos: number; gastos: number; resultado: number; compras: number; personal: number; sueldos: number; amortizaciones: number }
 
-export type TipoAnalitica = 'asignado' | 'comun' | 'sin_asignar'
+/**
+ * «comun»: marcado común y la empresa tiene regla de reparto que suma 100. «comun_sin_repartir»: marcado común sin esa
+ * regla; es un hueco y cuenta como sin asignar, también en el aviso de gasto sin local (Julio, 08/12).
+ */
+export type TipoAnalitica = 'asignado' | 'comun' | 'comun_sin_repartir' | 'sin_asignar'
 export interface FilaAnalitica { id: string | null; tipo: TipoAnalitica; nombre: string; ingresos: number; gastos: number; personal: number; resultado: number }
 
 export type Aviso =
   | { tipo: 'sin_local'; nivel: 'aviso' | 'info'; gasto: number; gastoSinLocal: number; pctGastoSinLocal: number | null; gastoComun: number; pctGastoComun: number | null
       ingreso: number; ingresoSinLocal: number; pctIngresoSinLocal: number | null; ingresoComun: number; pctIngresoComun: number | null
-      ingresoSinMarca: number; pctIngresoSinMarca: number | null }
+      ingresoSinMarca: number; pctIngresoSinMarca: number | null
+      /** false: lo común no tiene regla de reparto y ya está dentro de lo sin local. */
+      comunSeReparte: boolean }
   | { tipo: 'compras_bajas'; nivel: 'aviso'; mediana: number; meses: { mes: string; compras: number }[] }
   | { tipo: 'nominas_faltan'; nivel: 'aviso'; meses: string[] }
   | { tipo: 'sin_amortizaciones'; nivel: 'aviso'; inmovilizado: number }
@@ -99,7 +105,7 @@ function aviso(a: J): Aviso | null {
       tipo: 'sin_local', nivel: a.nivel === 'aviso' ? 'aviso' : 'info', gasto: n(a.gasto), gastoSinLocal: n(a.gasto_sin_local), pctGastoSinLocal: nO(a.pct_gasto_sin_local),
       gastoComun: n(a.gasto_comun), pctGastoComun: nO(a.pct_gasto_comun), ingreso: n(a.ingreso), ingresoSinLocal: n(a.ingreso_sin_local),
       pctIngresoSinLocal: nO(a.pct_ingreso_sin_local), ingresoComun: n(a.ingreso_comun), pctIngresoComun: nO(a.pct_ingreso_comun),
-      ingresoSinMarca: n(a.ingreso_sin_marca), pctIngresoSinMarca: nO(a.pct_ingreso_sin_marca),
+      ingresoSinMarca: n(a.ingreso_sin_marca), pctIngresoSinMarca: nO(a.pct_ingreso_sin_marca), comunSeReparte: a.comun_se_reparte === true,
     }
     case 'compras_bajas': return { tipo: 'compras_bajas', nivel: 'aviso', mediana: n(a.mediana), meses: arr(a.meses).map((m) => ({ mes: String(m.mes), compras: n(m.compras) })) }
     case 'nominas_faltan': return { tipo: 'nominas_faltan', nivel: 'aviso', meses: (Array.isArray(a.meses) ? a.meses : []).map(String) }

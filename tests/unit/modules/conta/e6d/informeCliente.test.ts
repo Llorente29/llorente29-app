@@ -47,9 +47,12 @@ describe('E6d · el JSON de la base, leído', () => {
     expect(r.liquidez.valor).not.toBeNull()
   })
 
-  it('la analítica con lo común y lo sin asignar aparte; los avisos, con su tipo', () => {
+  it('la analítica con lo común sin repartir y lo sin asignar aparte; los avisos, con su tipo', () => {
     const i = inf()
-    expect(i.analitica.porLocal.map((f) => f.tipo)).toEqual(['asignado', 'asignado', 'comun', 'sin_asignar'])
+    expect(i.analitica.porLocal.map((f) => f.tipo)).toEqual(['asignado', 'asignado', 'comun_sin_repartir', 'sin_asignar'])
+    // Sin regla de reparto, lo común es un hueco: dentro del gasto sin local (Julio, 08/12).
+    const sinLocal = i.avisos.find((a) => a.tipo === 'sin_local')
+    expect(sinLocal && sinLocal.tipo === 'sin_local' ? [sinLocal.gastoSinLocal, sinLocal.gastoComun, sinLocal.comunSeReparte] : null).toEqual([27496.05, 13685.28, false])
     expect(i.avisos.map((a) => a.tipo).sort()).toEqual(['compras_bajas', 'local_sin_personal', 'nominas_faltan', 'sin_amortizaciones', 'sin_local'])
     const nominas = i.avisos.find((a) => a.tipo === 'nominas_faltan')
     expect(nominas && nominas.tipo === 'nominas_faltan' ? nominas.meses : null).toEqual(['2026-02'])
