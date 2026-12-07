@@ -11,15 +11,17 @@
 // La ficha (FichaRecibida) las pinta solo con el aspecto nuevo; sin él, la de hoy, igual.
 
 import type { ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { Boton, Caja, Pastilla, Rejilla, type Columna } from '../piezas'
 import { totalesDelAsiento, type GrupoAsiento, type LineaAsientoPiel } from './ficha'
 
-export function BandejaYContabilizar({ pos, total, antes, despues, primario }: {
+export function BandejaYContabilizar({ pos, total, antes, despues, primario, descartar = null }: {
   /** La posición en la cola (desde 1) y cuántas hay; sin cola (a mano, o abierta desde otro sitio), sin bandeja. */
   pos: number | null; total: number
   antes: (() => void) | null; despues: (() => void) | null
   primario: { texto: string; tecla?: string; hacer: () => void; puede: boolean; titulo?: string } | null
+  /** D3 · «Descartar» (no es una factura, está repetida…), con su motivo; solo en una por contabilizar leída. */
+  descartar?: { hacer: () => void; puede: boolean } | null
 }) {
   return (
     <span className="pl-fr-der">
@@ -30,6 +32,11 @@ export function BandejaYContabilizar({ pos, total, antes, despues, primario }: {
           <b>{pos} / {total}</b>
           <button type="button" aria-label="La siguiente de la bandeja" disabled={!despues} onClick={despues ?? undefined}><ChevronRight /></button>
         </span>
+      )}
+      {descartar && (
+        <Boton icono={<Trash2 />} onClick={descartar.hacer} disabled={!descartar.puede} title="Descartarla con su motivo: no es una factura, está repetida… (se puede deshacer)" data-prueba="descartar-piel">
+          Descartar
+        </Boton>
       )}
       {primario && (
         <Boton tipo="primario" tecla={primario.tecla} onClick={primario.hacer} disabled={!primario.puede} title={primario.titulo} data-prueba="contabilizar-piel">
@@ -42,7 +49,7 @@ export function BandejaYContabilizar({ pos, total, antes, despues, primario }: {
 
 const cifra = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export function AsientoQueSeGenera({ grupos, nota, vivo, editar, fecha }: {
+export function AsientoQueSeGenera({ grupos, nota, vivo, editar, fecha, aviso }: {
   grupos: readonly GrupoAsiento[]
   /** Por qué aún no hay asiento (falta la cuenta de gasto…), si no lo hay. */
   nota: ReactNode
@@ -50,12 +57,15 @@ export function AsientoQueSeGenera({ grupos, nota, vivo, editar, fecha }: {
   vivo: boolean
   editar: { puede: boolean; titulo: string; hacer: () => void }
   fecha: string
+  /** X40 · Lo que se dice al lado del título mientras se rehace (al modificar una contabilizada: que sigue siendo el mismo asiento). */
+  aviso?: string
 }) {
   const filas: (LineaAsientoPiel & { clave: string; grupo: string | null })[] = grupos.flatMap((g, i) =>
     g.lineas.map((l, j) => ({ ...l, clave: `${i}-${j}`, grupo: j === 0 ? g.titulo : null })))
   const t = totalesDelAsiento(grupos)
   const columnas: Columna<(typeof filas)[number]>[] = [
-    { id: 'asiento', titulo: 'Asiento', ancho: 96, celda: (l) => (l.grupo ? <span className="pl-fr-grupo">{l.grupo}</span> : null) },
+    // X40 · Con «…» si no cabe: un título largo no puede echar fuera el Debe y el Haber.
+    { id: 'asiento', titulo: 'Asiento', ancho: 96, maximo: 96, celda: (l) => (l.grupo ? <span className="pl-fr-grupo" title={l.grupo}>{l.grupo}</span> : null) },
     { id: 'cuenta', titulo: 'Cuenta', mono: true, ancho: 92, celda: (l) => (l.cuenta || <span className="pl-fr-falta" data-prueba="cuenta-falta">falta</span>) },
     { id: 'nombre', titulo: 'Nombre', maximo: 260, celda: (l) => <span title={l.nombre}>{l.nombre}</span> },
     { id: 'concepto', titulo: 'Concepto', maximo: 260, celda: (l) => <span title={l.concepto}>{l.concepto}</span> },
@@ -64,7 +74,7 @@ export function AsientoQueSeGenera({ grupos, nota, vivo, editar, fecha }: {
   ]
   return (
     <div className="pl-fr-asiento" data-prueba="asiento-que-se-genera">
-      <Caja titulo="El asiento que se genera" nota={vivo ? <><span className="pl-fr-punto" aria-hidden="true" />se rehace al teclear</> : undefined}
+      <Caja titulo="El asiento que se genera" nota={vivo ? <><span className="pl-fr-punto" aria-hidden="true" />{aviso ? <span data-prueba="asiento-aviso">{aviso} · </span> : null}se rehace al teclear</> : undefined}
         acciones={<Boton icono={<Pencil />} onClick={editar.hacer} disabled={!editar.puede} title={editar.titulo} data-prueba="editar-asiento">Editar el asiento</Boton>}
         pie={<>
           <span className="pl-fr-pie-izq">{fecha}{filas.length ? ` · ${filas.length} ${filas.length === 1 ? 'apunte' : 'apuntes'}` : ''}</span>

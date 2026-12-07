@@ -10,7 +10,7 @@
 //     ancho de la hoja y PapelPdf la vuelve a pintar.
 //   · Sin documento, la zona de soltar: «Arrastra aquí el PDF o una foto», que
 //     también se pulsa (y se llega con el teclado) para elegirlo.
-//   · El resaltado de lo leído no entra (decisión 14).
+//   · El resaltado de lo leído no entra (decisión 14); con la piel nueva, sí: «de dónde lo he leído» (D3, marcasPdf).
 //   · E05 · Bancos: «Qué es» va primero y se abre en ella (otraPrimero), y sin
 //     justificante la zona de soltar dice «Falta el justificante» (tituloSoltar).
 //   · K06 · La raya entre el formulario y el documento (Julio, 19/11), en la
@@ -30,14 +30,14 @@
 //     ni «100 %»: lo otro (el mayor del proveedor) lo abre la ficha (verOtra) desde la lupa del saldo, como ERP10.
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
+import { PapelPdf, type MarcasPdf } from '@/modules/conta/documentos/PapelPdf'
 import { anchoDelDocumento, guardarReparto, leerReparto, repartoDeSalida } from './reparto'
 
 const ZOOM = [50, 75, 100, 125, 150, 200] as const
 
 export interface SinDocumento { marcado: boolean; motivo: string; poner: (marcado: boolean, motivo: string) => void }
 
-export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar, tituloSoltar, sinDocumento, otraPrimero = false, accion, sinDocumentoTexto, raya, alCambiar, cambiando = false, barraErp10 = false, verOtra = false, alVolverDeOtra }: {
+export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar, tituloSoltar, sinDocumento, otraPrimero = false, accion, sinDocumentoTexto, raya, alCambiar, cambiando = false, barraErp10 = false, verOtra = false, alVolverDeOtra, deSalida, marcasPdf }: {
   /** El documento: su dirección y si es una foto; null = sin documento; undefined = cargando. */
   documento: { url: string; foto: boolean; titulo: string } | null | undefined
   /** La segunda pestaña: su nombre y lo que enseña. */
@@ -66,6 +66,11 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
   barraErp10?: boolean
   verOtra?: boolean
   alVolverDeOtra?: () => void
+  /** D2 · La parte del documento al abrir si esta persona nunca ha movido la raya (la piel nueva: ~420 px a 1366 y la ficha a
+   *  su ancho por encima, piel/aspecto.ts); sin esto, la de siempre (la mitad desde 1600 px; por debajo, la de la maqueta). */
+  deSalida?: (anchoNavegador: number) => number
+  /** D3 · «De dónde lo he leído» (la recibida con la piel nueva): las casillas que se buscan en el PDF y la señalada. Sin esto, nada. */
+  marcasPdf?: MarcasPdf
 }) {
   const [verPestana, setVer] = useState<'documento' | 'otra'>(otraPrimero ? 'otra' : 'documento')
   const ver = barraErp10 ? (verOtra ? 'otra' : 'documento') : verPestana
@@ -85,7 +90,7 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
   }
   return (
     <aside className="kf-panel" aria-label="El documento" ref={caja}>
-      {raya && <Raya usuario={raya.usuario} />}
+      {raya && <Raya usuario={raya.usuario} deSalida={deSalida} />}
       {barraErp10 ? (
         <div className="kf-panel-erp10" role="toolbar" aria-label="La barra del documento">
           <button type="button" title="Escanear o subir el documento" aria-label="Escanear (subir el documento)" disabled={!alElegir && !alCambiar}
@@ -135,7 +140,7 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
             <div className="kf-hoja" style={{ width: `${zoom}%` }} data-encima={alCambiar && encima ? 'si' : undefined}
               onDragOver={alCambiar && !cambiando ? (e) => { e.preventDefault(); setEncima(true) } : undefined} onDragLeave={alCambiar ? () => setEncima(false) : undefined}
               onDrop={alCambiar && !cambiando ? (e) => { e.preventDefault(); setEncima(false); const f = e.dataTransfer.files[0]; if (f) alCambiar(f) } : undefined}>
-              {documento.foto ? <img src={documento.url} alt={documento.titulo} /> : <PapelPdf url={documento.url} titulo={documento.titulo} />}
+              {documento.foto ? <img src={documento.url} alt={documento.titulo} /> : <PapelPdf url={documento.url} titulo={documento.titulo} marcas={marcasPdf} />}
             </div>
           ) : alElegir ? (
             <button type="button" className="kf-soltar" data-encima={encima ? 'si' : undefined}
@@ -180,18 +185,19 @@ function aplicar(raya: HTMLElement | null, x: number | null) {
  * la parte del documento (--kf-doc) y el CSS la sujeta: el formulario nunca por debajo de su mínimo (--kf-min-form).
  * La parte vive en la rejilla y en un ref: arrastrar no vuelve a pintar la ficha.
  */
-function Raya({ usuario }: { usuario: string | null }) {
+function Raya({ usuario, deSalida }: { usuario: string | null; deSalida?: (anchoNavegador: number) => number }) {
   const yo = useRef<HTMLDivElement>(null)
   const parte = useRef<number | null>(null)
   const poner = (x: number | null) => { parte.current = x; aplicar(yo.current, x) }
   // Al abrir: lo que recuerda de este usuario; si nunca la ha movido, la mitad desde 1600 px y, por debajo, la maqueta.
   useLayoutEffect(() => {
     const raya = yo.current
-    const x = repartoDeSalida(leerReparto(usuario), window.innerWidth)
+    const recordada = leerReparto(usuario)
+    const x = recordada === null && deSalida ? deSalida(window.innerWidth) : repartoDeSalida(recordada, window.innerWidth)
     parte.current = x
     aplicar(raya, x)
     return () => aplicar(raya, null)
-  }, [usuario])
+  }, [usuario, deSalida])
   /** La parte del documento que cabe, para un ancho del documento en píxeles (la sujeta el mínimo del formulario). */
   const sujetar = (doc: number) => {
     const c = cuerpoDe(yo.current)

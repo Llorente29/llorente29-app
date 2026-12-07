@@ -34,6 +34,7 @@ import { LogoHorizontal } from '@/marca/PiezasMarca'
 import { CON_MARCA, MARCA } from '@/marca/marca'
 import { PISTA_SAFARI, useInstalarAplicacion, usePantallaCompleta } from './aplicacion'
 import { InterruptorAspecto } from '@/modules/conta/piel/Piel'
+import { iniciales } from '@/modules/conta/piel/marco'
 
 function EmpresaYEjercicio({ ejercicios, ejercicio, elegirEjercicio }: {
   ejercicios: readonly Ejercicio[]; ejercicio: Ejercicio | null; elegirEjercicio: (codigo: string) => void
@@ -154,7 +155,8 @@ function Persona({ nombre, prefs, cambiar, solo, ctx, abrirBuscador }: {
   const favoritos = favoritosDe(prefs.favoritos, ctx)
   return (
     <div className="k-desplegable" ref={caja}>
-      <button ref={boton} type="button" className="k-persona" aria-expanded={abierto} aria-haspopup="true"
+      {/* D3 · data-iniciales: el círculo con las iniciales que pinta el aspecto nuevo (piel.css); sin él, no se ve. */}
+      <button ref={boton} type="button" className="k-persona" data-iniciales={iniciales(nombre)} aria-expanded={abierto} aria-haspopup="true"
         aria-label={`${nombre}. Ajustes, Novedades, Favoritos y tus preferencias`} onClick={alternar}>
         <span className="k-persona-nombre">{nombre}</span>
       </button>

@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1017-1",
+  "pr": 1017,
+  "fecha": "2026-12-06T19:14:58Z",
+  "producto": "sumied",
+  "apartado": "Facturas recibidas",
+  "frase": "«Modificar» una contabilizada abre la factura entera, como en ERP10: importes, IVA, fechas, proveedor y cuentas. Al guardar sigue siendo el mismo asiento, con su número, y queda en su historial.",
+  "ruta": null
+ }
+]

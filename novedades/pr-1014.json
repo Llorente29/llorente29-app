@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1014-1",
+  "pr": 1014,
+  "fecha": "2026-12-06T19:45:50Z",
+  "producto": "sumied",
+  "apartado": "Facturas recibidas a mano",
+  "frase": "escribir el total reparte la base y el IVA aunque el proveedor traiga varios tipos de IVA sin rellenar; todo va al primer tipo, como en ERP10.",
+  "ruta": null
+ }
+]
