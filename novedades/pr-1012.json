@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1012-1",
+  "pr": 1012,
+  "fecha": "2026-12-06T17:48:49Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo (en pruebas)",
+  "frase": "la lista de facturas expedidas se ve como las listas nuevas, con pestañas con su número, filtros, el IVA con sus tipos, lo cobrado con una barrita y los totales abajo.",
+  "ruta": null
+ },
+ {
+  "id": "1012-2",
+  "pr": 1012,
+  "fecha": "2026-12-06T17:48:49Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo (en pruebas)",
+  "frase": "la ficha de facturas expedidas se ve entera en un portátil, con el asiento que se genera siempre a la vista y la factura a la derecha. Sin el aspecto nuevo, todo igual que hoy.",
+  "ruta": null
+ }
+]

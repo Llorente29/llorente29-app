@@ -1,0 +1,14 @@
+# X40 · «Modificar» una recibida contabilizada abre la factura ENTERA, como ERP10 (decisión de Julio, 06/12).
+# Rama conta/x40-modificar-recibida-entera. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1200  AÑADE: cuatro columnas que admiten nulos en conta_recibida_modificada y conta_recibida_modificar_entera (la
+#         factura entera en el MISMO asiento: mismo id, número y eslabón; líneas y libro de IVA rehechos, cadena de
+#         huellas vuelta a encadenar y comprobada; los pagos se quedan). No cambia nada de lo que existe.
+#   1201  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_recibida_se_puede_modificar (la
+#         misma firma; también para si salió a ERP10 o está en un modelo, y devuelve lo pagado). Respaldo antes.
+#
+# Nada en el camino del pedido: ninguna de las dos debería pedir «autorizo». Ninguna cambia filas al aplicarse.
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/x40-modificar-recibida-entera.sql
+supabase/migrations/20261211T1200_x40_modificar_recibida_entera.sql
+supabase/migrations/20261211T1201_x40_se_puede_modificar_erp10.sql

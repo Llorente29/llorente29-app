@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  abrirHasta, arbolDiario, arbolIva, arbolMayor, arbolSumas, camino, colgar, deudorAcreedor, enRango, filasDeMovimientos, lineasDeLaHoja, mirarSaldo,
+  abrirHasta, arbolDiario, arbolIva, arbolMayor, arbolSumas, camino, colgar, deudorAcreedor, enRango, filasDeMovimientos, lineasDeLaHoja, mirarSaldo, porQueNoCuadra,
   paginar, periodosDe, queMirar, subtituloHoja, visibles,
 } from '@/modules/conta/nucleo/listado/arbol'
 import { hojaDe, textoPagina, textoSigue, LINEAS_POR_PAGINA } from '@/modules/conta/nucleo/listado/hoja'
@@ -202,12 +202,56 @@ describe('Q06 · el libro de IVA: el de hoy, mes › factura', () => {
     expect(a.filas.get('mes:2026-07')!.celdas[0]).toBe('Julio 2026 · 2 facturas')
     expect(a.filas.get('f:0131')).toMatchObject({ entryId: 'e-0131', celdas: ['03/06', 'A-0131', 'B00000002', 'Restaurante Cliente Ejemplo, S.L.', 458.43, 10, 45.84, 504.27] })
   })
-  it('lo que le falta para un requerimiento, y el cuadre con el diario, con las frases de hoy', () => {
-    expect(a.filas.get('f:0160')!.mirar).toBe('Le falta para un requerimiento: NIF del destinatario.')
+  it('lo que le falta para un requerimiento, contado junto (E4: sin «Mira esto.» en cada fila), y el cuadre con el diario', () => {
+    expect(a.filas.get('f:0160')!.mirar).toBeUndefined()
+    expect(a.avisos).toEqual(['1 factura apuntada a mano sin NIF del destinatario: no se escribió al apuntarla. Hace falta si Hacienda pide el libro.'])
     expect(a.cuadra).toBe(true)
     const mal = arbolIva(lista, 'issued', 100)
     expect(mal.cuadra).toBe(false)
     expect(mal.avisos[0]).toMatch(/^No cuadra con el diario/)
+  })
+})
+
+describe('E4 · avisos de verdad, pocos y con su porqué', () => {
+  it('una simplificada (F2, F4, R5) no pide el NIF; las F1 sin él, una sola frase por origen', () => {
+    const libro = [
+      ...Array.from({ length: 239 }, (_, i) => anot(`m${i}`, '2026-11-05', 50, 10.5, { counterpartTaxId: null, counterpartName: null, sourceType: 'migrated' })),
+      anot('t1', '2026-11-05', 100, 10, { invoiceType: 'F2', counterpartTaxId: null }),
+      anot('t2', '2026-11-05', 100, 10, { invoiceType: 'F4', counterpartTaxId: null, numberTo: '0009' }),
+      anot('t3', '2026-11-05', -10, -1, { invoiceType: 'R5', counterpartTaxId: null }),
+    ]
+    const x = arbolIva(libro, 'issued', null)
+    expect(x.avisos).toEqual(['239 facturas traídas de ERP10 sin NIF del destinatario: la importación de ERP10 no trajo ese dato. Hace falta si Hacienda pide el libro.'])
+    expect([...x.filas.values()].some((f) => f.mirar)).toBe(false)
+  })
+  it('el descuadre dice de dónde sale: los apuntes de la 477 sin factura en el libro, por su origen, y las facturas sin apunte', () => {
+    const libro = [anot('1', '2026-10-02', 100, 21), anot('2', '2026-10-03', 100, 21)]
+    const apuntes = [
+      { entryId: 'e-1', importe: 21, origen: 'manual' },
+      { entryId: 'r1', importe: 15878.78, origen: 'reversal' }, { entryId: 'r2', importe: 17124.68, origen: 'reversal' },
+      { entryId: 'm1', importe: 203.64, origen: 'migrated' },
+    ]
+    const diario = apuntes.reduce((s, x) => s + x.importe, 0)
+    const x = arbolIva(libro, 'issued', Math.round(diario * 100) / 100, apuntes)
+    expect(x.cuadra).toBe(false)
+    expect(x.avisos).toHaveLength(1)
+    expect(x.avisos[0]).toMatch(/^No cuadra con el diario: .* de diferencia\)\. De dónde sale: /)
+    expect(x.avisos[0]).not.toMatch(/Suele ser/)
+    expect(porQueNoCuadra(apuntes, libro, 'issued')).toEqual([
+      '2 contraasientos con IVA en la 477 y sin factura en el libro: 33.003,46 €.',
+      '1 asiento traído de ERP10 con IVA en la 477 y sin factura en el libro: 203,64 €.',
+      '1 factura del libro cuyo asiento no toca la 477 en estas fechas: 21,00 € de cuota.',
+    ])
+  })
+  it('sin los apuntes, la frase de hoy tal cual', () => {
+    const x = arbolIva([anot('1', '2026-10-02', 100, 21)], 'issued', 0)
+    expect(x.avisos).toEqual([expect.stringMatching(/Suele ser un apunte de IVA sin libro registro/)])
+  })
+  it('los anticipos tienen su saldo al revés y no son nada que mirar (407 deudora, 438 acreedora)', () => {
+    expect(mirarSaldo('40700001', 500)).toBeNull()
+    expect(mirarSaldo('43800001', -500)).toBeNull()
+    expect(mirarSaldo('40000001', 500)).toMatch(/^Un proveedor con saldo a tu favor/)
+    expect(mirarSaldo('43000001', -500)).toMatch(/^Un cliente con saldo a su favor/)
   })
 })
 

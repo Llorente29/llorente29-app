@@ -61,12 +61,15 @@ export function DocumentoDerecha({ documento, alAdjuntar, acepta = 'application/
  * 11 · La pantalla y el documento, con el separador en medio. `minimo`: lo menos que ocupa la pantalla sin plegar
  * (lo que tiene a 1366 sin cortar nada). `persona`: de quién es el ancho que se recuerda (sin ella, no se recuerda).
  */
-export function ConDocumento({ izquierda, derecha, persona, minimo }: {
+export function ConDocumento({ izquierda, derecha, persona, minimo, deSalida }: {
   izquierda: ReactNode; derecha: ReactNode; persona: { cuenta: string; usuario: string } | null; minimo: number
+  /** D1 · La parte del documento al abrir sin nada recordado (la piel nueva la pide más ancha); si no, la de siempre. */
+  deSalida?: (anchoVentana: number) => number
 }) {
   const caja = useRef<HTMLDivElement>(null)
-  const [parte, setParte] = useState<number>(() => parteDeSalida(null, typeof window === 'undefined' ? 1366 : window.innerWidth))
-  const antes = useRef<number>(parte < PLEGADO ? parte : parteDeSalida(null, 1366))
+  const salida = (w: number) => (deSalida ? deSalida(w) : parteDeSalida(null, w))
+  const [parte, setParte] = useState<number>(() => salida(typeof window === 'undefined' ? 1366 : window.innerWidth))
+  const antes = useRef<number>(parte < PLEGADO ? parte : salida(1366))
   const cuenta = persona?.cuenta ?? null
   const usuario = persona?.usuario ?? null
   useEffect(() => {

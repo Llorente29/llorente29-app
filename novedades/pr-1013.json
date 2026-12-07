@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1013-1",
+  "pr": 1013,
+  "fecha": "2026-12-07T06:45:29Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo (en pruebas)",
+  "frase": "«Introducción de asientos» como la maqueta: apuntes a todo el alto y la línea que escribes abajo. Si no cuadra, te dice cuánto falta y la línea nueva ya lo trae.",
+  "ruta": null
+ },
+ {
+  "id": "1013-2",
+  "pr": 1013,
+  "fecha": "2026-12-07T06:45:29Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo",
+  "frase": "el libro diario se ve como las listas nuevas, con cómo va el mes arriba, las vistas con su número y la lista a todo el alto.",
+  "ruta": null
+ },
+ {
+  "id": "1013-3",
+  "pr": 1013,
+  "fecha": "2026-12-07T06:45:29Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo",
+  "frase": "la Tesorería se ve más clara: bancos en tarjetas, movimientos en lista, sus datos abajo y «Casar con facturas» a la derecha. Sin el aspecto nuevo, todo igual que hoy.",
+  "ruta": null
+ }
+]

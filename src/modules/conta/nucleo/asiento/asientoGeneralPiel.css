@@ -1,0 +1,114 @@
+/* src/modules/conta/nucleo/asiento/asientoGeneralPiel.css
+ *
+ * D2c · La cara nueva del asiento general (la pestaña «Asiento manual» de la maqueta aprobada el 06/12). Las piezas
+ * comunes vienen de piel/piel.css (piezas.tsx); aquí solo cómo se colocan en esta ventana.
+ * REGLA (la vigila tests/unit/modules/conta/d2c/pielCss.test.ts): todo debajo de :root[data-piel='nueva'], que solo
+ * pone ConPiel a quien lleva el aspecto nuevo. Sin el interruptor, este fichero no pinta nada.
+ */
+
+/* La etiqueta junto al título de la ventana («Asiento manual»): la de cualquier ventana con la piel. */
+:root[data-piel='nueva'] .kp-ventana-etiqueta {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, .16);
+  color: #fff; font-size: 11px; font-weight: 500; white-space: nowrap;
+}
+
+:root[data-piel='nueva'] .agp { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+:root[data-piel='nueva'] .agp .kp-ventana-cuerpo { display: flex; flex-direction: column; min-height: 0; background: #fff; }
+:root[data-piel='nueva'] .agp-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 6px 12px 5px 0; }
+
+/* La barra: «Documento» con su casilla, como la maqueta. */
+:root[data-piel='nueva'] .agp-documento { display: inline-flex; align-items: center; gap: 6px; margin: 0 4px 0 2px; font-size: 12px; color: var(--pl-gris); }
+:root[data-piel='nueva'] .agp-documento > span:last-child { width: 90px; }
+
+/* Los avisos (guardado, validado, lo que falla), en una franja fina debajo de la barra. */
+:root[data-piel='nueva'] .agp-avisos { flex-shrink: 0; display: flex; gap: 8px; align-items: center; padding: 4px 12px; border-bottom: 1px solid var(--pl-linea-suave); background: #FAFBFC; min-width: 0; }
+:root[data-piel='nueva'] .agp-avisos .kp-aviso { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 5px; padding: 2px 8px; font-size: 12px; }
+
+/* El recuadro «Asiento». */
+:root[data-piel='nueva'] .agp-cuerpo > section:first-child { border-bottom: 0; padding-bottom: 6px; flex-shrink: 0; }
+:root[data-piel='nueva'] .agp-cabecera { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+:root[data-piel='nueva'] .agp-serie { display: grid; grid-template-columns: 52px minmax(0, 1fr); }
+:root[data-piel='nueva'] .agp-serie > span:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+:root[data-piel='nueva'] .agp-serie > span:last-child { border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+:root[data-piel='nueva'] .agp-otros { position: relative; align-self: end; height: 26px; display: flex; align-items: center; }
+:root[data-piel='nueva'] .agp-otros .kp-mas { color: var(--pl-azul); }
+:root[data-piel='nueva'] .agp-otros .kp-otros { right: 0; left: auto; top: 30px; }
+
+/* Los apuntes: la caja a todo el alto, con su cabecera, la rejilla, la línea que se edita y el pie. */
+:root[data-piel='nueva'] .agp-apuntes {
+  flex: 1; min-height: 120px; display: flex; flex-direction: column; margin-left: 76px; border: 1px solid #C9D5E2; border-radius: 7px; overflow: hidden; background: #fff;
+}
+:root[data-piel='nueva'] .agp-apuntes-cabeza { height: 30px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: #F3F7FB; border-bottom: 1px solid #DCE5EE; }
+:root[data-piel='nueva'] .agp-apuntes-cabeza h3 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--pl-azul-hondo); }
+:root[data-piel='nueva'] .agp-pista { font-size: 11px; color: var(--pl-gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-piel='nueva'] .agp-rejilla { flex: 1; min-height: 0; overflow: auto; }
+:root[data-piel='nueva'] .agp-tabla { width: 100%; border-collapse: collapse; table-layout: fixed; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .agp-tabla th {
+  position: sticky; top: 0; z-index: 1; padding: 4px 8px; background: #fff; border-bottom: 1px solid var(--pl-linea); text-align: left;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--pl-gris); white-space: nowrap;
+}
+:root[data-piel='nueva'] .agp-tabla td { height: 21px; padding: 0 8px; border-bottom: 1px solid #F0F3F6; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-piel='nueva'] .agp-tabla [data-numero='si'] { text-align: right; }
+:root[data-piel='nueva'] .agp-tabla td[data-mono='si'] { font-family: var(--pl-mono); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+:root[data-piel='nueva'] .agp-tabla td.agp-n { color: var(--pl-gris-claro); font-family: var(--pl-mono); font-size: 11px; }
+:root[data-piel='nueva'] .agp-tabla tbody tr { cursor: default; }
+:root[data-piel='nueva'] .agp-tabla tbody tr:hover td { background: #F7FAFD; }
+:root[data-piel='nueva'] .agp-tabla tbody tr[aria-selected='true'] td { background: #EAF2FA; }
+:root[data-piel='nueva'] .agp-tabla tbody tr[data-corrigiendo='si'] td { background: var(--pl-ambar-suave); }
+:root[data-piel='nueva'] .agp-tabla tbody tr:focus-visible { outline: 2px solid var(--pl-azul); outline-offset: -2px; }
+:root[data-piel='nueva'] .agp-raya { color: #B0B7C3; }
+:root[data-piel='nueva'] .agp-vacia { height: 60px !important; text-align: center; color: var(--pl-gris); white-space: normal !important; }
+:root[data-piel='nueva'] .agp-tabla td.agp-td-quitar { padding: 0 4px; text-overflow: clip; }
+:root[data-piel='nueva'] .agp-quitar {
+  width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 4px;
+  background: none; color: var(--pl-gris-claro); cursor: pointer; visibility: hidden;
+}
+:root[data-piel='nueva'] .agp-tabla tbody tr:hover .agp-quitar, :root[data-piel='nueva'] .agp-tabla tbody tr[aria-selected='true'] .agp-quitar { visibility: visible; }
+:root[data-piel='nueva'] .agp-quitar:hover { background: var(--pl-rojo-suave); color: var(--pl-rojo); }
+
+/* La línea que se edita, abajo (como ERP10): los rótulos encima y las casillas de 26 px. */
+:root[data-piel='nueva'] .agp-linea { flex-shrink: 0; border-top: 1px solid #C9D5E2; background: #FBFCFE; padding: 5px 8px 7px; }
+:root[data-piel='nueva'] .agp-linea-fila { display: grid; gap: 6px; align-items: center; min-width: 0; }
+:root[data-piel='nueva'] .agp-linea-fila { row-gap: 2px; }
+:root[data-piel='nueva'] .agp-rotulo {
+  font-size: 11px; line-height: 13px; font-weight: 500; color: var(--pl-gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+:root[data-piel='nueva'] .agp-rotulo[data-numero='si'] { text-align: right; }
+:root[data-piel='nueva'] .agp-linea button[data-tipo] { height: 26px; }
+
+/* Las casillas de siempre (la de la lupa y la del importe) dentro de una caja con el aspecto de la casilla de la piel. */
+:root[data-piel='nueva'] .agp-caja {
+  display: flex; align-items: center; height: var(--pl-alto-casilla); min-width: 0; border: 1px solid var(--pl-casilla); border-radius: var(--pl-radio-casilla);
+  background: #fff; transition: border-color .12s, box-shadow .12s;
+}
+:root[data-piel='nueva'] .agp-caja:hover { border-color: #9AA8B8; }
+:root[data-piel='nueva'] .agp-caja:focus-within { border-color: var(--pl-azul); box-shadow: var(--pl-foco); }
+:root[data-piel='nueva'] .agp-caja[data-viene='propuesto'] { background: var(--pl-propuesto-fondo); border-color: var(--pl-propuesto-borde); border-style: dashed; }
+:root[data-piel='nueva'] .agp-caja > input,
+:root[data-piel='nueva'] .agp-caja .kp-con-lupa input {
+  flex: 1; min-width: 0; width: 100%; height: 100%; padding: 0 7px; border: 0; outline: 0; background: transparent; box-shadow: none;
+  color: var(--pl-tinta); font: inherit; font-size: 12.5px;
+}
+:root[data-piel='nueva'] .agp-caja > input.kp-num { text-align: right; font-family: var(--pl-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+:root[data-piel='nueva'] .agp-caja > input[data-ambar='si'] { color: var(--pl-ambar); }
+:root[data-piel='nueva'] .agp-con-lupa .kp-con-lupa { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; border: 0; background: none; }
+:root[data-piel='nueva'] #ag-ed-subcuenta { font-family: var(--pl-mono); font-size: 12px; }
+:root[data-piel='nueva'] .agp-con-lupa .kp-lupa-boton {
+  position: static; width: 24px; height: 24px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0;
+  border: 0; border-left: 1px solid #E6EBF1; border-radius: 0; background: none; color: var(--pl-gris); cursor: pointer;
+}
+:root[data-piel='nueva'] .agp-con-lupa .kp-lupa-boton:hover { color: var(--pl-azul); background: #F1F6FB; }
+
+/* El pie: la frase a la izquierda; los totales y el descuadre (en rojo si no cuadra; en verde si cuadra). */
+:root[data-piel='nueva'] .agp-pie {
+  height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 0 10px;
+  border-top: 1px solid #DCE5EE; background: #FAFBFD; font-size: 11.5px; color: var(--pl-gris); white-space: nowrap;
+}
+:root[data-piel='nueva'] .agp-pie b { margin-left: 6px; font-family: var(--pl-mono); font-size: 12.5px; font-weight: 600; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .agp-frase { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root[data-piel='nueva'] .agp-frase[data-tono='falta'] { color: var(--pl-ambar); }
+:root[data-piel='nueva'] .agp-frase[data-tono='cuadra'] { color: var(--pl-bien); }
+:root[data-piel='nueva'] .agp-descuadre { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; }
+:root[data-piel='nueva'] .agp-descuadre[data-tono='cuadra'] { background: var(--pl-bien-suave); color: var(--pl-bien); }
+:root[data-piel='nueva'] .agp-descuadre[data-tono='falta'] { background: var(--pl-rojo-suave); color: var(--pl-rojo); }
+:root[data-piel='nueva'] .agp-descuadre b { color: inherit; }

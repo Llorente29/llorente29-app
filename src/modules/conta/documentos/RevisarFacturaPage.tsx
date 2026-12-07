@@ -919,7 +919,8 @@ const NOMBRE_ESTADO: Record<string, string> = { borrador: 'borrador', en_revisio
 const MOTIVOS = ['Es un albarán', 'Es un presupuesto', 'Es un extracto o un recibo', 'Está repetida'] as const
 
 /** «Descartar con motivo» (y «Marcar como duplicada», con «Está repetida» elegido): sin motivo no se descarta (la base tampoco lo deja). */
-function NoEsFactura({ inicial, alCerrar, alDescartar, fallo }: { inicial: string; alCerrar: () => void; alDescartar: (motivo: string) => Promise<void>; fallo: string | null }) {
+/** «Descartar con motivo» (y «Marcar como duplicada»): la usa también la barra de la ficha con la piel nueva (D3). */
+export function NoEsFactura({ inicial, alCerrar, alDescartar, fallo }: { inicial: string; alCerrar: () => void; alDescartar: (motivo: string) => Promise<void>; fallo: string | null }) {
   const [motivo, setMotivo] = useState(inicial)
   const [ocupado, setOcupado] = useState(false)
   const listo = motivo.trim().length > 0

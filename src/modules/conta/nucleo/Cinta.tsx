@@ -62,7 +62,7 @@ function BotonCinta({ x, actual, contadores, pulsar, enMenu = false }: {
   // al pasar el ratón o llegar con el teclado (aria-disabled, no disabled: un botón desactivado no enseña su aviso).
   return (
     <button type="button" className={enMenu ? 'k-boton k-boton-menu' : 'k-boton'} aria-current={x.id === actual ? 'page' : undefined} data-tam={tam}
-      data-boton={x.id} aria-disabled={x.apagado || undefined} aria-describedby={x.apagado ? 'k-aun-no' : undefined}
+      data-boton={x.id} data-dos-lineas={(!enMenu && x.dosLineas) || undefined} aria-disabled={x.apagado || undefined} aria-describedby={x.apagado ? 'k-aun-no' : undefined}
       data-aviso={x.apagado ? AUN_NO : undefined} title={!x.apagado && x.llega ? `${x.etiqueta} · ${x.llega}` : undefined}
       onClick={() => { if (!x.apagado) pulsar(x) }}>
       {x.macizo ? <Macizo nombre={x.macizo} tam={lado} /> : <Dibujo size={tam === 'grande' ? 26 : 15} strokeWidth={tam === 'grande' ? 1.6 : 1.9} aria-hidden="true" />}
