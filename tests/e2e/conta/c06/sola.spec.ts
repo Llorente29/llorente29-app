@@ -189,7 +189,9 @@ test('el alta conversada (N1b) con la marca: sin una palabra de Folvy', async ({
     await expect(page).toHaveURL(/\/conta\/alta$/)
     const log = page.getByRole('log', { name: 'Conversación del alta' })
     await expect(log.getByText(/NIF/).last()).toBeVisible()
-    await expect(page.locator('.cx-alta-logo')).toHaveText('Contabilidad')
+    // Desde K10 (#773) la cabecera lleva el logo (LogoHorizontal), no el nombre escrito: se mira su nombre accesible.
+    // Su texto no vale: sin fichero de logo, el cuadrado con la inicial («C») va delante del nombre («CContabilidad»).
+    await expect(page.locator('.cx-alta-logo').getByRole('img', { name: 'Contabilidad', exact: true })).toBeVisible()
     await sinFolvy(page, 'el alta')
     await capturar(page, 'alta', null)
   } finally {
