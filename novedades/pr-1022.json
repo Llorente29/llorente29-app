@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1022-1",
+  "pr": 1022,
+  "fecha": "2026-12-07T15:53:49Z",
+  "producto": "sumied",
+  "apartado": "Ventas por día",
+  "frase": "las ventas de cada canal (local, Glovo, Uber, Just Eat…) van a su propia cuenta de ingresos, como en ERP10, y se eligen en «A qué cuenta va cada forma de pago».",
+  "ruta": null
+ },
+ {
+  "id": "1022-2",
+  "pr": 1022,
+  "fecha": "2026-12-07T15:53:49Z",
+  "producto": "sumied",
+  "apartado": "FRANGO",
+  "frase": "octubre, con las ventas en la 705 de cada canal.",
+  "ruta": null
+ }
+]
