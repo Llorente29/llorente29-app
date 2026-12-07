@@ -109,9 +109,9 @@ CADUCA_S=${CARRIL_CADUCA_S:-60}
 LATIDO_S=${CARRIL_LATIDO_S:-15}
 MAX=${CARRIL_MAX:-2}
 # El carril (dueno.sql): una fila sin latir más de esto se pregunta a GitHub;
-# si GitHub no sabe, se toca pasado HUERFANO_MIN (más que el tope de un trozo, 120).
+# si GitHub no sabe, se toca pasado HUERFANO_MIN (más que el tope de un trozo, 180 desde el #1025).
 CADUCA_CARRIL_S=${CARRIL_CADUCA_CARRIL_S:-120}
-HUERFANO_MIN=${CARRIL_HUERFANO_MIN:-150}
+HUERFANO_MIN=${CARRIL_HUERFANO_MIN:-210}
 SIN_CONTACTO_MIN=${CARRIL_SIN_CONTACTO_MIN:-10}
 COLA_S=${CARRIL_COLA_S:-15}
 GH=${CARRIL_GH:-gh}
