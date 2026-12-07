@@ -114,11 +114,13 @@ export interface DiaEjemplo {
   factura: AsientoDelDia | null; cobro: AsientoDelDia | null; sinCuenta: number
 }
 
-/** «Cómo quedan los asientos de un día» con las cuentas que se están eligiendo: lo propone la base, sin guardar nada. */
-export async function diaEjemplo(diaId: string, elecciones: Eleccion[], facturaId: string | null): Promise<DiaEjemplo> {
+/** «Cómo quedan los asientos de un día» con las cuentas que se están eligiendo: lo propone la base, sin guardar nada.
+ *  F03: también con las cuentas de ventas de cada canal que se eligen (van en p_cuentas con que = ventas). */
+export async function diaEjemplo(diaId: string, elecciones: Eleccion[], facturaId: string | null, ventas: EleccionVentas[] = []): Promise<DiaEjemplo> {
   type A = { lineas: LineaDiaEjemplo[]; debe: number; haber: number } | null
+  const cuentas = [...elecciones, ...ventas.map((v) => ({ que: 'ventas', canal: v.canal, cuenta_id: v.cuenta_id }))]
   const r = await rpc<{ dia: string; motivo: string | null; primero: number | string | null; ultimo: number | string | null; facturas: number | null; factura: A; cobro: A; sin_cuenta?: number }>(
-    'conta_tpv_dia_ejemplo', { p_dia: diaId, p_cuentas: elecciones, p_factura: facturaId })
+    'conta_tpv_dia_ejemplo', { p_dia: diaId, p_cuentas: cuentas, p_factura: facturaId })
   const asiento = (a: A): AsientoDelDia | null => (a ? {
     lineas: (a.lineas ?? []).map((l) => ({ ...l, debe: Number(l.debe), haber: Number(l.haber), contado: !!l.contado })), debe: Number(a.debe ?? 0), haber: Number(a.haber ?? 0),
   } : null)
@@ -126,6 +128,25 @@ export async function diaEjemplo(diaId: string, elecciones: Eleccion[], facturaI
     dia: r.dia, motivo: r.motivo, primero: r.primero == null ? null : String(r.primero), ultimo: r.ultimo == null ? null : String(r.ultimo), facturas: r.facturas == null ? null : Number(r.facturas),
     factura: asiento(r.factura), cobro: asiento(r.cobro), sinCuenta: Number(r.sin_cuenta ?? 0),
   }
+}
+
+// ── F03 · Las ventas de cada canal, a su cuenta ──────────────────────────────────────
+// Nombres dentro de cadenas (regla 40): conta_tpv_canales y conta_tpv_canales_guardar son del F03 (20261214T0100).
+
+/** Un canal de las ventas del TPV (el de sus facturas; «local» si no lo trae), lo vendido sin IVA en el mes y su cuenta. */
+export interface CanalVentas { canal: string; en_mes: number; cuenta_id: string | null; cuenta: string | null; nombre: string | null }
+export interface CanalesVentas { mes: string; canales: CanalVentas[]; porDefecto: { cuenta_id: string; cuenta: string; nombre: string } | null }
+export type EleccionVentas = { canal: string; cuenta_id: string | null }
+
+export async function leerCanales(companyId: string, mes: string | null): Promise<CanalesVentas> {
+  const r = await rpc<{ mes: string; canales: CanalVentas[] | null; por_defecto: { cuenta_id: string; cuenta: string; nombre: string } | null }>('conta_tpv_canales', { p_company: companyId, p_mes: mes })
+  return { mes: r.mes, canales: (r.canales ?? []).map((c) => ({ ...c, en_mes: Number(c.en_mes) })), porDefecto: r.por_defecto ?? null }
+}
+
+/** Guardar a qué cuenta van las ventas de cada canal (cuenta_id vacía: la de ventas de siempre). Devuelve la frase de la base. */
+export async function guardarCanales(companyId: string, elecciones: EleccionVentas[], quien: string | null): Promise<{ texto: string }> {
+  const r = await rpc<{ texto: string }>('conta_tpv_canales_guardar', { p_company: companyId, p_canales: elecciones, p_quien_nombre: quien })
+  return { texto: r.texto }
 }
 
 // ── R15 · La subida, la ficha del día y los días en «Facturas emitidas» ─────────────

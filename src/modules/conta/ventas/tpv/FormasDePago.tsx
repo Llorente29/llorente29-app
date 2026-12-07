@@ -9,6 +9,8 @@
 //   · «La factura del día»: una fila, «La factura del día va a», con su cuenta (el buscador
 //     de siempre; si no hay ninguna, Sumied propone la 430 que ya se llame «contado», o se
 //     da de alta desde aquí) y lo que suma en el mes; y desde cuándo va cada día en dos.
+//   · F03 · «Las ventas de cada canal» (maqueta F03, aprobada por Julio el 07/12): cada canal de las facturas del
+//     TPV, a su cuenta de ingresos (grupo 7), como en ERP10; el que no tiene, a la 700 de siempre.
 //   · «Cómo se ha cobrado»: la forma como la escribe el TPV (Deliverect, partida por
 //     plataforma), la cuenta y lo que suma en el mes.
 //   · A la derecha, «Cómo quedan los asientos de un día», en vivo: la factura del día y su
@@ -21,11 +23,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Boton, Chip } from '@/modules/conta/diseno'
 import { BuscarCuentaHoja } from '@/modules/conta/diseno/plantillas'
 import {
-  avisoFormasNuevas, cifra, desdeDosAsientos, diaCorto, enElMes, esDeliverect, faltaParaGuardar, nombreCanal, rangoTickets, saldoContado, type FormaCuenta,
+  avisoFormasNuevas, canalesCambiados, cifra, desdeDosAsientos, diaCorto, enElMes, esDeliverect, etiquetaCanalVentas, faltaParaGuardar, mesSinIva, nombreCanal, rangoTickets,
+  saldoContado, type FormaCuenta,
 } from '@/modules/conta/lib/subirTpv'
 import {
-  altaClientesDeContado, diaEjemplo, guardarFacturaDelDia, guardarFormas, leerCuentasEmpresa, leerFacturaDelDia, leerFormas,
-  type AsientoDelDia, type CuentaElegible, type DiaEjemplo, type Eleccion, type FacturaDelDia, type Formas, type LineaDiaEjemplo,
+  altaClientesDeContado, diaEjemplo, guardarCanales, guardarFacturaDelDia, guardarFormas, leerCanales, leerCuentasEmpresa, leerFacturaDelDia, leerFormas,
+  type AsientoDelDia, type CanalesVentas, type CuentaElegible, type DiaEjemplo, type Eleccion, type EleccionVentas, type FacturaDelDia, type Formas,
+  type LineaDiaEjemplo,
 } from '@/modules/conta/services/tpvSubirService'
 import { VentanaAncha } from './VentanaAncha'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
@@ -34,6 +38,7 @@ import type { CuentaHoja } from '@/modules/conta/diseno/plantillas/valores'
 
 const clave = (f: Pick<FormaCuenta, 'forma' | 'canal'>) => `${f.forma.trim().toLowerCase()}|${f.canal ?? ''}`
 const FACTURA = '__factura_del_dia__'
+const VENTAS = (canal: string) => `__ventas__|${canal}`
 
 /** Como en la maqueta: lo del local, las plataformas, lo que no tiene cuenta, «Clientes de contado», y después ventas e IVA. */
 function ordenAsiento(l: LineaDiaEjemplo): number {
@@ -87,6 +92,9 @@ export function FormasDePago({ companyId, quien, diaId = null, alCerrar, alGuard
   /** La factura del día: lo guardado y lo que se elige (el código de la cuenta). */
   const [factura, setFactura] = useState<FacturaDelDia | null>(null)
   const [facturaElegida, setFacturaElegida] = useState<string | null>(null)
+  /** F03 · Las ventas de cada canal: lo guardado y lo que se elige (el id de la cuenta; null = la 700 de siempre). */
+  const [canales, setCanales] = useState<CanalesVentas | null>(null)
+  const [ventas, setVentas] = useState<Record<string, string | null>>({})
   const [ejemplo, setEjemplo] = useState<DiaEjemplo | null>(null)
   const [buscando, setBuscando] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -106,9 +114,10 @@ export function FormasDePago({ companyId, quien, diaId = null, alCerrar, alGuard
     let vivo = true
     Promise.all([leerFormas(companyId, diaId), leerCuentasEmpresa(companyId)])
       .then(async ([f, c]) => {
-        const fd = await leerFacturaDelDia(companyId, f.mes)
+        const [fd, cv] = await Promise.all([leerFacturaDelDia(companyId, f.mes), leerCanales(companyId, f.mes)])
         if (!vivo) return
-        setDatos(f); setCuentas(c); setFactura(fd)
+        setDatos(f); setCuentas(c); setFactura(fd); setCanales(cv)
+        setVentas(Object.fromEntries(cv.canales.map((x) => [x.canal, x.cuenta_id])))
         setEleccion(Object.fromEntries(f.formas.map((x) => [clave(x), x.cuenta_id])))
         // Sin ninguna elegida, Sumied propone la 430 que ya se llama «contado».
         setFacturaElegida(fd.factura?.cuenta ?? fd.propuesta?.cuenta ?? null)
@@ -122,20 +131,24 @@ export function FormasDePago({ companyId, quien, diaId = null, alCerrar, alGuard
   const faltan = elecciones.filter((x) => !x.cuenta_id).length
   const nuevas = formas.filter((f) => f.nueva)
   const facturaId = cuentas.find((x) => x.codigo === facturaElegida)?.id ?? null
+  const eleccionesVentas: EleccionVentas[] = useMemo(() => (canales?.canales ?? []).map((c) => ({ canal: c.canal, cuenta_id: ventas[c.canal] ?? null })), [canales, ventas])
+  const ventasCambiadas = canalesCambiados(canales?.canales ?? [], ventas)
+  /** Para las ventas: solo las cuentas de ingresos (grupo 7). */
+  const cuentasVentas = useMemo(() => cuentas.filter((c) => c.codigo.startsWith('7')), [cuentas])
 
   // Los dos asientos de ejemplo, en vivo (los propone la base con lo que se está eligiendo).
   const ejemploDia = datos?.ejemplo ?? null
-  const firma = JSON.stringify([elecciones, facturaId])
+  const firma = JSON.stringify([elecciones, facturaId, eleccionesVentas])
   useEffect(() => {
     if (!ejemploDia) return
     let vivo = true
     const t = setTimeout(() => {
-      diaEjemplo(ejemploDia, elecciones.filter((x) => x.cuenta_id), facturaId)
+      diaEjemplo(ejemploDia, elecciones.filter((x) => x.cuenta_id), facturaId, eleccionesVentas)
         .then((r) => { if (vivo) setEjemplo(r) })
         .catch((e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
     }, 150)
     return () => { vivo = false; clearTimeout(t) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `firma` resume `elecciones` y la factura
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `firma` resume `elecciones`, la factura y las ventas de cada canal
   }, [ejemploDia, firma])
 
   // Hasta que la base no parte el día en dos (antes de aplicar el R07), la factura del día no se exige.
@@ -149,7 +162,11 @@ export function FormasDePago({ companyId, quien, diaId = null, alCerrar, alGuard
     try {
       const textos: string[] = []
       const cambiadas = elecciones.filter((x) => x.cuenta_id && x.cuenta_id !== formas.find((f) => clave(f) === clave(x))?.cuenta_id)
-      if (formas.length && (cambiadas.length || !facturaCambia)) textos.push((await guardarFormas(companyId, cambiadas.length ? cambiadas : elecciones, quien)).texto)
+      if (ventasCambiadas.length) {
+        textos.push((await guardarCanales(companyId, ventasCambiadas, quien)).texto)
+        setCanales(await leerCanales(companyId, datos?.mes ?? null))
+      }
+      if (formas.length && (cambiadas.length || (!facturaCambia && !ventasCambiadas.length))) textos.push((await guardarFormas(companyId, cambiadas.length ? cambiadas : elecciones, quien)).texto)
       if (facturaCambia && facturaElegida) {
         textos.push((await guardarFacturaDelDia(companyId, facturaElegida, quien)).texto)
         setFactura(await leerFacturaDelDia(companyId, datos?.mes ?? null))
@@ -231,6 +248,51 @@ export function FormasDePago({ companyId, quien, diaId = null, alCerrar, alGuard
         </section>
       )}
 
+      {canales && canales.canales.length > 0 && (
+        <section className="tpv-seccion" aria-label="Las ventas de cada canal" data-prueba="ventas-por-canal">
+          <h3 className="tpv-seccion-titulo">Las ventas de cada canal
+            {!canales.canales.some((c) => c.cuenta_id) && <> <Chip tono="seguro">Nuevo</Chip></>}</h3>
+          <p className="tpv-nota">Como en ERP10: cada canal, a su cuenta de ingresos. Si un canal no tiene, va a la {canales.porDefecto?.cuenta ?? '700'} de siempre.</p>
+          <div className="tpv-tabla-caja tpv-caja-abierta">
+            <table className="tpv-formas" aria-label="A qué cuenta van las ventas de cada canal">
+              <colgroup><col className="tpv-col-forma" /><col className="tpv-col-cuenta" /><col className="tpv-col-mes" /></colgroup>
+              <thead><tr>
+                <th>Canal <span className="tpv-fila-apoyo">· como lo escribe Revo</span></th>
+                <th>Sus ventas van a</th>
+                <th className="tpv-cifra">{mesSinIva(canales.mes)}</th>
+              </tr></thead>
+              <tbody>
+                {canales.canales.map((c) => {
+                  const k = VENTAS(c.canal)
+                  const elegida = ventas[c.canal] ?? null
+                  const etiqueta = etiquetaCanalVentas(c.canal)
+                  return (
+                    <tr key={k} data-prueba={`ventas-${c.canal}`}>
+                      <td><span className="tpv-forma-nombre">{etiqueta}</span></td>
+                      <td className="tpv-elegir">
+                        <button type="button" className="tpv-elegir-boton" aria-label={`Cuenta de las ventas de ${etiqueta}`}
+                          onClick={() => setBuscando(buscando === k ? null : k)}>
+                          {elegida
+                            ? <span>{nombreCuenta(elegida)}</span>
+                            : <span className="tpv-fila-apoyo">{canales.porDefecto ? `${canales.porDefecto.cuenta} · ${canales.porDefecto.nombre} · la de siempre` : 'La de ventas de siempre'}</span>}
+                          <span aria-hidden="true">▾</span>
+                        </button>
+                        {buscando === k && (
+                          <BuscarCuentaHoja cuentas={cuentasVentas} inicial=""
+                            alElegir={(x) => { setVentas((v) => ({ ...v, [c.canal]: idDe(x) })); setBuscando(null); setHecho(null) }}
+                            alCerrar={() => setBuscando(null)} crear={crear} />
+                        )}
+                      </td>
+                      <td className="tpv-cifra">{cifra(c.en_mes)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <h3 className="tpv-seccion-titulo">Cómo se ha cobrado</h3>
       {datos && formas.length === 0 && <p className="tpv-nota">Todavía no hay ninguna forma de pago: salen aquí cuando subes las ventas de un día.</p>}
       {formas.length > 0 && (
@@ -303,7 +365,7 @@ export function FormasDePago({ companyId, quien, diaId = null, alCerrar, alGuard
     </>
   )
 
-  const cambiaAlgo = facturaCambia || elecciones.some((x) => x.cuenta_id !== formas.find((f) => clave(f) === clave(x))?.cuenta_id) || formas.length > 0
+  const cambiaAlgo = facturaCambia || ventasCambiadas.length > 0 || elecciones.some((x) => x.cuenta_id !== formas.find((f) => clave(f) === clave(x))?.cuenta_id) || formas.length > 0
   return (
     <VentanaAncha titulo="A qué cuenta va cada forma de pago" alCerrar={alCerrar} reparto="formas"
       izquierda={izquierda} derecha={derecha}

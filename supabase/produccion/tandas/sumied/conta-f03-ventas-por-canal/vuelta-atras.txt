@@ -1,0 +1,5 @@
+# Vuelta atrás de la F03: primero FRANGO (octubre con sus líneas de antes, la cadena vuelta a encadenar; fuera sus
+# cuentas de canal y las 705 sin apuntes); después la propuesta y el ejemplo como estaban y fuera lo nuevo.
+cuenta: scripts/conta/produccion/cuentas/f03-frango-ventas-por-canal.sql
+supabase/vuelta-atras/20261214T0101_f03_frango_ventas_por_canal.down.sql
+supabase/vuelta-atras/20261214T0100_f03_ventas_por_canal.down.sql
