@@ -1,0 +1,305 @@
+/* src/modules/conta/piel/recibidas/ficha.css
+ *
+ * D2 · «Introducción de facturas recibidas» con la piel nueva (maqueta aprobada del marco, 06/12). La ficha es la de hoy
+ * (FichaRecibida: las mismas casillas, en el mismo orden de Intro, con las mismas lupas y F4); aquí cambia el aspecto:
+ *   · los bloques Factura · Importes · Contrapartidas · Pago · Observaciones, con su nombre a la izquierda;
+ *   · las casillas de 26 px con el rótulo encima en gris, la lupa dentro; lo leído del PDF en verde, lo propuesto por
+ *     Sumied a trazos;
+ *   · la ficha ocupa lo que deja el PDF (a la derecha, 420 px a 1366, con su separador) y se ve entera a 1366 × 768;
+ *   · «El asiento que se genera», abajo y siempre a la vista; la línea de las teclas debajo de todo.
+ *
+ * REGLA (la vigila tests/unit/modules/conta/d2recibidas/pielCss.test.ts): toda regla va debajo de :root[data-piel='nueva']
+ * o es de una pieza nueva .pl-*. Sin el interruptor, este fichero no pinta nada y la ficha queda como hoy.
+ *
+ * Las medidas: el lienzo de la ficha (debajo de la barra) es la caja de las casillas, que siguen colocadas una a una
+ * (data-sitio). A la izquierda, 84 px para el nombre del bloque; a la derecha, 12 px. Las casillas de cada fila van
+ * pegadas a la izquierda o a la derecha, y la que crece (el nombre, el concepto) ocupa lo que queda: así la misma ficha
+ * vale a 1366 (≈ 850 px) y a 1920 (1116 px).
+ */
+
+/* ── La ventana: sin la pestaña de abajo («Datos factura»); la ficha y el PDF, y las teclas ───────────────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida {
+  --krp-g: 84px; --krp-d: 12px; --krp-c: 26px;
+  --krp-r1: 20px; --krp-r2: 66px; --krp-r3: 112px;
+  --krp-iva: 170px; --krp-iva-paso: 32px;
+  font-family: var(--pl-letra);
+}
+/* Lo de debajo del IVA baja una fila por cada tipo de más (--krp-iva-mas, lo pone la ficha en el lienzo), y lo de debajo
+   de la contrapartida, la fila de la analítica si está encendida. Se calcula en el lienzo, que es quien lo sabe. */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo {
+  --krp-x: calc(var(--krp-iva-mas, 0) * var(--krp-iva-paso));
+  --krp-y: 0px;
+  --krp-contra: calc(226px + var(--krp-x));
+  --krp-pago: calc(282px + var(--krp-x) + var(--krp-y));
+  --krp-obs: calc(338px + var(--krp-x) + var(--krp-y));
+  --krp-abajo: calc(374px + var(--krp-x) + var(--krp-y));
+}
+:root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo[data-analitica='si'] {
+  --krp-y: 34px;
+  --krp-pago: calc(282px + var(--krp-x) + var(--krp-y));
+  --krp-obs: calc(338px + var(--krp-x) + var(--krp-y));
+  --krp-abajo: calc(374px + var(--krp-x) + var(--krp-y));
+}
+:root[data-piel='nueva'] .kr.kf-recibida .kr-izquierda > .kp-ventana { border: 0; font-family: var(--pl-letra); font-size: 12.5px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana-pestanas { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana-cuerpo > .pl-con-pdf { flex: 1; min-height: 0; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-con-documento-izq { display: flex; min-width: 0; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-ficha-col { flex: 1 1 auto; width: auto; min-width: 0; border-right: 0; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana-cuerpo > .pl-teclas { flex-shrink: 0; }
+
+/* ── La barra (40 px): los iconos de la piel; a la derecha, la bandeja y «Contabilizar y siguiente» ────────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra { height: 40px; padding: 0 8px; gap: 2px; background: #FAFBFC; border-bottom: 1px solid var(--pl-linea); }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-icono { width: 30px; height: 30px; border-radius: var(--pl-radio); color: #2E3B4C; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-icono:hover:not(:disabled) { background: #E9EEF4; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-icono:disabled { color: #B7C0CA; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-icono svg { width: 18px; height: 18px; stroke-width: 1.9; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-icono[data-boton='guardar'] { color: var(--pl-azul); }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-icono[data-boton='anterior'] { margin-left: 13px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto { height: 30px; padding: 0 8px; border-radius: var(--pl-radio); color: #2E3B4C; font-family: var(--pl-letra); font-size: 12.5px; gap: 6px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto:hover:not([aria-disabled='true']):not(:disabled) { background: #E9EEF4; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto[data-boton='documento'], :root[data-piel='nueva'] .kr.kf-recibida .kr-barra-doc { margin-left: 13px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-barra-prov { margin-left: 2px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto svg { color: #2E3B4C; width: 20px; height: 14px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-hoja { width: 12px; height: 15px; border-width: 1.6px; border-color: #2E3B4C; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-hoja::after { border-color: #2E3B4C; }
+:root[data-piel='nueva'] .kr.kf-recibida .kf-mas > .kf-boton-hueco { height: 28px; padding: 0 10px; border: 1px solid var(--pl-linea); border-radius: var(--pl-radio); background: #fff; font-family: var(--pl-letra); font-size: 12.5px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-aviso { flex: 1; min-width: 0; margin-left: 8px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-aviso .kf-cola { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-aviso .kp-aviso { font-family: var(--pl-letra); font-size: 12px; border-radius: var(--pl-radio); }
+.pl-fr-der { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
+.pl-fr-bandeja { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 2px 0 8px; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: var(--pl-radio, 6px); background: #fff; font-size: 12.5px; color: var(--pl-tinta, #16202E); white-space: nowrap; }
+.pl-fr-bandeja-nombre { margin-right: 4px; color: var(--pl-gris, #5F6B7A); }
+.pl-fr-bandeja > b { padding: 0 4px; font-family: var(--pl-mono, ui-monospace, monospace); font-weight: 500; font-size: 12px; }
+.pl-fr-bandeja > button { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--pl-gris, #5F6B7A); cursor: pointer; }
+.pl-fr-bandeja > button:hover:not(:disabled) { background: #E9EEF4; color: var(--pl-tinta, #16202E); }
+.pl-fr-bandeja > button:disabled { color: #C3CBD5; cursor: default; }
+.pl-fr-bandeja svg { width: 15px; height: 15px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-falta-linea { margin: 6px 12px 0 var(--krp-g); border-radius: var(--pl-radio); font-family: var(--pl-letra); }
+
+/* ── El lienzo: la letra de la piel; los nombres de los bloques a la izquierda y una raya fina entre ellos ──────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo { font-family: var(--pl-letra); font-size: 12.5px; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-sep { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd, :root[data-piel='nueva'] .kr.kf-recibida .kr-hd3[data-k='iva'] {
+  left: 0; right: 0; width: auto; height: 1px; display: block; background: var(--pl-linea-suave); justify-content: initial;
+}
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd::before, :root[data-piel='nueva'] .kr.kf-recibida .kr-hd::after,
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd3::before, :root[data-piel='nueva'] .kr.kf-recibida .kr-hd3::after { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd > span:first-child, :root[data-piel='nueva'] .kr.kf-recibida .kr-hd3[data-k='iva'] > span {
+  position: absolute; left: 4px; width: 68px; top: 21px; text-align: right; font-size: 10.5px; font-weight: 600; line-height: 1.25; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--pl-gris-claro); white-space: normal; overflow-wrap: normal; hyphens: manual;
+}
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='datos'] { top: 0; background: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd3[data-k='iva'] { top: calc(var(--krp-iva) - 22px); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd3[data-k='ret'] { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd3[data-k='total'] { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='contra'] { top: calc(var(--krp-contra) - 22px); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] { top: calc(var(--krp-pago) - 22px); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='obs'] { top: calc(var(--krp-obs) - 8px); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='obs'] > span:first-child { top: 14px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd > .kr-hd-der { position: absolute; right: var(--krp-d); top: 6px; padding: 0; font-size: 11.5px; color: var(--pl-gris); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd > .kr-hd-der[data-ambar='si'] { color: var(--pl-ambar); }
+
+/* ── Una casilla: 26 px, el rótulo encima en gris, la lupa dentro a la derecha ───────────────────────────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c { height: var(--krp-c); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-rot { top: -15px; font-family: var(--pl-letra); font-size: 11px; line-height: 13px; font-weight: 500; color: var(--pl-gris); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-rot[data-gris='si'] { color: var(--pl-gris-claro); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-num='si'] > .kr-rot[data-centro='si'] { text-align: right; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-num='si'] > .kr-rot { left: auto; right: 0; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c select,
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c textarea {
+  height: 100%; padding: 0 7px; border: 1px solid var(--pl-casilla); border-radius: var(--pl-radio-casilla); box-shadow: none; background: #fff;
+  font-family: var(--pl-letra); font-size: 12.5px; line-height: 24px; color: var(--pl-tinta);
+}
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c input:hover:not([readonly]):not(:disabled) { border-color: #9AA8B8; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c input:focus, :root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c select:focus {
+  outline: 0; border-color: var(--pl-azul); box-shadow: var(--pl-foco);
+}
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-num='si'] input:not([type='checkbox']):not([type='file']) { font-family: var(--pl-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* Lo que no se escribe: gris, como en la v0. */
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c input[readonly]:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-gris='si'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c select:disabled { background: #F4F6F9; border-color: #DFE5EC; color: #4A5565; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-total='si'] input:not([type='checkbox']):not([type='file']) { background: var(--pl-azul-suave); border-color: #BFD3E6; color: var(--pl-azul-hondo); font-size: 15px; font-weight: 600; }
+/* Leído del PDF (verde) y propuesto por Sumied (azul, a trazos). La de mirar (ámbar) manda sobre las dos. */
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-viene='leido'] input:not([type='checkbox']):not([type='file']) { background: var(--pl-leido-fondo); border-color: var(--pl-leido-borde); }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-viene='propuesto'] input:not([type='checkbox']):not([type='file']) { background: var(--pl-propuesto-fondo); border-color: var(--pl-propuesto-borde); border-style: dashed; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-viene='leido'] > .kr-rot::after { content: ' ✦'; color: var(--pl-turquesa-hondo); font-size: 9px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-ambar='si'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c input[data-ambar='si'],
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c input[data-duda='si'] { background: #FFF6E5; border-color: #E0A84A; border-style: solid; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-falta='si'] { outline: 0; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-falta='si'] input:not([type='checkbox']) { border-color: var(--pl-rojo); box-shadow: 0 0 0 2px var(--pl-rojo-suave); }
+/* La lupa, dentro de la casilla a la derecha (como .pl-lupa); la de «antes» y la grande, también. Sin el calendario. */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c .kp-lupa-boton, :root[data-piel='nueva'] .kr.kf-recibida .kr-lupa-sola,
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-lupa='grande'] .kr-lupa-sola, :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-lupa='antes'] .kp-lupa-boton,
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-lupa='antes'] .kr-lupa-sola, :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-7'] .kp-lupa-boton {
+  left: auto; right: 1px; top: 1px; width: 24px; height: 24px; border-left: 1px solid #E6EBF1; border-radius: 0 4px 4px 0; background: none; color: var(--pl-gris); z-index: 1;
+}
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c .kp-lupa-boton:hover:not(:disabled), :root[data-piel='nueva'] .kr.kf-recibida .kr-lupa-sola:hover:not(:disabled) { color: var(--pl-azul); background: #F1F6FB; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c .kp-lupa-boton svg, :root[data-piel='nueva'] .kr.kf-recibida .kr-lupa-sola svg { display: block; width: 13px; height: 13px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c:has(.kp-lupa-boton) input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c:has(.kr-lupa-sola) input:not([type='checkbox']):not([type='file']) { padding-right: 30px; }
+/* El hueco para otro tipo de IVA: a trazos y sin fondo, hasta que se escribe en él. */
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio^='iva-'] input[aria-label^='Otro tipo']:not(:focus), :root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio^='iva-'] select[aria-label^='Otro tipo']:not(:focus) { background: transparent; border-style: dashed; border-color: #D3DBE4; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-cal { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c > .kr-mas { top: 4px; left: calc(100% + 5px); color: var(--pl-azul); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c > .kr-mas[data-lleno='si'] { top: 3px; left: calc(100% + 5px); width: 20px; height: 20px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c > .kr-mas[data-lleno='si'] svg { width: 20px; height: 20px; }
+
+
+/* Los códigos, las fechas y los números, en Geist Mono (como la maqueta): se leen y se comparan mejor. */
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-2'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-s1'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-4'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-5'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-6'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f2-1'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f2-3'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f3-1'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='c1-1'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='c2-1'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='c2-3'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='c2-5'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='p1-4'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='p1-5'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='p1-s1'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='p1-3'] input:not([type='checkbox']):not([type='file']) { font-family: var(--pl-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ── FACTURA ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio^='f1-'] { top: var(--krp-r1); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-1'] { left: var(--krp-g); width: 108px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-2'] { left: calc(var(--krp-g) + 116px); width: 92px; }
+/* «Ejercicio 2026»: lo mismo que dice el periodo (el trimestre en que se deduce, en su `title` y en la lupa del periodo). */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-3'] { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s1'] { left: calc(var(--krp-g) + 216px); width: 52px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s2'] { left: calc(var(--krp-g) + 272px); right: calc(var(--krp-d) + 308px); width: auto; max-width: 260px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-4'] { right: calc(var(--krp-d) + 216px); left: auto; width: 84px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-5'] { right: calc(var(--krp-d) + 108px); left: auto; width: 100px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-6'] { right: var(--krp-d); left: auto; width: 100px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio^='f2-'] { top: var(--krp-r2); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f2-1'] { left: var(--krp-g); width: 120px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f2-4'] { left: calc(var(--krp-g) + 128px); right: calc(var(--krp-d) + 228px); width: auto; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f2-3'] { right: calc(var(--krp-d) + 108px); left: auto; width: 112px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f2-2'] { right: var(--krp-d); left: auto; width: 100px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-nuevo-proveedor { top: calc(var(--krp-r2) - 16px); left: calc(var(--krp-g) + 66px); height: 14px; font-family: var(--pl-letra); color: var(--pl-azul); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio^='f3-'] { top: var(--krp-r3); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f3-1'] { left: var(--krp-g); width: 156px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f3-2'] { left: calc(var(--krp-g) + 164px); right: calc(var(--krp-d) + 318px); width: auto; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f3-3'] { right: calc(var(--krp-d) + 118px); left: auto; width: 192px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f3-p'] { right: var(--krp-d); left: auto; top: var(--krp-r3); width: 88px; height: var(--krp-c); display: flex; align-items: center; justify-content: center; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f3-p'] > .kr-rot[data-dos='si'] { top: -15px; left: 0; width: 100%; text-align: center; white-space: nowrap; font-size: 11px; line-height: 13px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f3-p'] > input { width: 16px; height: 16px; border-color: var(--pl-casilla); border-radius: 4px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f3-p'] > input:checked { background-color: var(--pl-azul); border-color: var(--pl-azul); }
+
+/* ── IMPORTES: un tipo de IVA por fila (y el hueco para otro), la retención y el total a la derecha ───────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida [data-hueco='si'] > .kr-c { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio^='iva-'] { top: calc(var(--krp-iva) + var(--krp-iva-n, 0) * var(--krp-iva-paso)); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-1'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-4'] { left: var(--krp-g); width: 98px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-2'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-5'] { left: calc(var(--krp-g) + 106px); width: 58px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-3'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-6'] { left: calc(var(--krp-g) + 172px); width: 86px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-4'] > .kr-rot, :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-5'] > .kr-rot,
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-6'] > .kr-rot { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-2'] select, :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-5'] select { padding: 0 4px; text-align: right; font-family: var(--pl-mono); font-size: 12px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-7'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-8'],
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-9'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-10'],
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-11'] { top: var(--krp-iva); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-7'] { left: calc(var(--krp-g) + 282px); width: 110px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-8'] { left: calc(var(--krp-g) + 400px); width: 80px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-9'] { left: calc(var(--krp-g) + 488px); width: 40px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-10'] { left: calc(var(--krp-g) + 536px); width: 76px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-11'] { right: var(--krp-d); left: auto; width: 118px; top: calc(var(--krp-iva) - 15px); height: 41px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-11']::before { content: 'Total factura'; position: absolute; left: 0; right: 0; top: 4px; padding-right: 9px; text-align: right; z-index: 1; font-size: 11px; font-weight: 500; color: #3B5872; pointer-events: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='iva-11'] input:not([type='checkbox']):not([type='file']) { padding: 14px 9px 0; line-height: 24px; text-align: right; font-size: 16px; }
+
+/* ── CONTRAPARTIDAS: cada línea, su fila (y la de la analítica, si está encendida) ──────────────────────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-lineas { top: calc(var(--krp-contra) - 15px); height: calc(44px + var(--krp-y)); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-linea { height: calc(44px + var(--krp-y)); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-linea + .kr-linea { height: calc(30px + var(--krp-y)); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-linea .kr-c[data-sitio^='c1-'] { top: 15px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-linea + .kr-linea .kr-c[data-sitio^='c1-'] { top: 2px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-linea .kr-c[data-sitio^='c2-'] { top: calc(15px + 34px); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c1-1'] { left: var(--krp-g); width: 120px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c1-2'] { left: calc(var(--krp-g) + 128px); width: calc((100% - var(--krp-g) - var(--krp-d) - 128px - 138px) * .45); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c1-3'] { left: calc(var(--krp-g) + 136px + (100% - var(--krp-g) - var(--krp-d) - 128px - 138px) * .45); right: calc(var(--krp-d) + 138px); width: auto; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c1-4'] { right: calc(var(--krp-d) + 30px); left: auto; width: 100px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c1-4'] > .kr-rot, :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-7'] > .kr-rot,
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-5'] > .kr-rot, :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-7'] > .kr-rot { left: auto; right: 0; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-1'] { left: var(--krp-g); width: 64px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-2'] { left: calc(var(--krp-g) + 70px); width: 124px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-3'] { left: calc(var(--krp-g) + 204px); width: 64px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-4'] { left: calc(var(--krp-g) + 274px); width: 124px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-5'] { left: calc(var(--krp-g) + 408px); width: 64px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-6'] { left: calc(var(--krp-g) + 478px); width: 124px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-7'] { right: calc(var(--krp-d) + 30px); left: auto; width: 100px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c .kr-quitar { right: -22px; top: 5px; }
+
+/* ── PAGO: la subcuenta, el concepto, la fecha, el importe y el asiento de pago (serie y documento) ──────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-pagos { top: calc(var(--krp-pago) - 15px); height: 44px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-fila { height: 44px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-fila .kr-c { top: 15px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-fila + .kr-pago-fila { height: 30px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-fila + .kr-pago-fila .kr-c { top: 2px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-1'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-s2'] { display: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-4'] { left: var(--krp-g); width: 120px; }
+/* D3 · «Nombre» de la cuenta del pago al lado de la subcuenta (como la maqueta); el concepto del pago, en lo que queda. */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-n'] { left: calc(var(--krp-g) + 128px); width: calc((100% - var(--krp-g) - var(--krp-d) - 128px - 366px) * .5); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-6'] { left: calc(var(--krp-g) + 136px + (100% - var(--krp-g) - var(--krp-d) - 128px - 366px) * .5); right: calc(var(--krp-d) + 358px); width: auto; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-5'] { right: calc(var(--krp-d) + 260px); left: auto; width: 92px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-7'] { right: calc(var(--krp-d) + 160px); left: auto; width: 92px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-s1'] { right: calc(var(--krp-d) + 64px); left: auto; width: 54px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-3'] { right: var(--krp-d); left: auto; width: 58px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-botones { left: calc(100% + 4px); top: 1px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-botones .kr-boton { width: 20px; height: 24px; border: 1px solid var(--pl-linea); border-radius: 4px; background: #fff; }
+
+/* ── OBSERVACIONES, de todo el ancho ──────────────────────────────────────────────────────────────────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='obs-1'] { top: var(--krp-obs); left: var(--krp-g); right: var(--krp-d); width: auto; }
+
+/* ── Abajo: la duda (si la hay) y «El asiento que se genera», hasta abajo ──────────────────────────────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-abajo { top: var(--krp-abajo); left: var(--krp-g); right: var(--krp-d); width: auto; bottom: 10px; gap: 6px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-abajo:has(.kr-dudas > *) { top: var(--krp-abajo); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-dudas { margin: 0; gap: 4px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-dudas .kf-duda { width: auto; height: 28px; margin: 0; border-radius: var(--pl-radio); font-family: var(--pl-letra); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-dudas .kf-duda button { height: 20px; border-radius: 4px; font-family: var(--pl-letra); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-abajo > .kp-modificar, :root[data-piel='nueva'] .kr.kf-recibida .kr-abajo > section { font-family: var(--pl-letra); }
+.pl-fr-asiento { flex: 1; min-height: 0; display: flex; }
+.pl-fr-asiento .pl-caja-cuerpo { position: relative; }
+.pl-fr-asiento .pl-rejilla th { padding: 4px 8px; }
+.pl-fr-asiento .pl-rejilla td { padding: 3px 8px; }
+.pl-fr-asiento .pl-rejilla tbody tr:hover td { background: none; }
+.pl-fr-grupo { font-size: 11.5px; color: var(--pl-gris, #5F6B7A); white-space: nowrap; }
+.pl-fr-falta { padding: 0 4px; border-radius: 3px; background: #FFF1DC; color: #8A4B00; font-family: var(--pl-letra, system-ui); font-size: 11px; font-weight: 600; }
+.pl-fr-nota { margin: 0; padding: 4px 10px; font-size: 12px; color: #8A4B00; background: #FFF8EC; border-bottom: 1px solid #F3E2C3; }
+.pl-fr-punto { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--pl-turquesa, #12BFAE); }
+.pl-fr-asiento .pl-caja-panel > footer { gap: 16px; font-size: 12px; color: var(--pl-gris, #5F6B7A); }
+.pl-fr-asiento .pl-caja-panel > footer b { margin-left: 4px; font-family: var(--pl-mono, ui-monospace, monospace); font-weight: 600; color: var(--pl-tinta, #16202E); }
+.pl-fr-pie-izq { margin-right: auto; font-family: var(--pl-mono, ui-monospace, monospace); font-size: 11.5px; }
+
+/* ── El PDF: la barra de la piel (DocumentoDerecha), sin el marco de ERP10 ─────────────────────────────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kp-con-documento-der > .kf-panel { height: 100%; display: flex; flex-direction: column; border: 0; border-radius: 0; background: #E4E9EF; padding: 0; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-con-documento-der .kf-panel-cuerpo { flex: 1; min-height: 0; margin: 0; border: 0; background: #E4E9EF; overflow: auto; }
+
+/* ── A 1366 la ficha mide ~850 px (el PDF se lleva 420): la barra se aprieta sin perder nada ────────────────────────── */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-ficha-col { container-type: inline-size; }
+@container (max-width: 940px) {
+  :root[data-piel='nueva'] .kr.kf-recibida .pl-fr-bandeja-nombre { display: none; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto { padding: 0 5px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-icono[data-boton='anterior'], :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto[data-boton='documento'] { margin-left: 6px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .pl-fr-der { gap: 6px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .pl-fr-der .pl-boton[data-tipo='primario'] { padding: 0 9px; gap: 6px; }
+}
+
+/* «Guardarla sin documento», debajo de la zona de soltar: la casilla pegada a su texto. */
+:root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento { padding: 0 14px; font-family: var(--pl-letra); font-size: 12.5px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento label { justify-content: flex-start; }
+:root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento input[type='checkbox'] { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--pl-azul); }
+
+/* ── D3 · «De dónde lo he leído»: las marcas sobre el PDF (invisibles hasta que se señalan) y la casilla señalada ────── */
+.pl-pdf-pista { margin: 0 0 2px; display: flex; gap: 6px; align-items: flex-start; font-family: var(--pl-letra, system-ui); font-size: 11.5px; line-height: 1.35; color: var(--pl-gris, #5F6B7A); }
+.pl-pdf-pista::before { content: '✦'; color: var(--pl-turquesa-hondo, #0B8A7E); }
+.pl-pdf-paginas { display: flex; flex-direction: column; gap: 8px; }
+.pl-pdf-pagina { position: relative; }
+.pl-pdf-pagina > canvas { display: block; width: 100%; height: auto; }
+.pl-pdf-marca { position: absolute; margin: -1px -2px; padding: 1px 2px; box-sizing: content-box; border-radius: 2px; cursor: help; transition: background .12s, box-shadow .12s; }
+.pl-pdf-marca[data-encendida='si'] { background: rgba(18, 191, 174, .26); box-shadow: 0 0 0 2px var(--pl-turquesa, #12BFAE); }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-senalado='si'] input:not([type='checkbox']):not([type='file']) { background: #C9F2EB; border-color: var(--pl-turquesa, #12BFAE); box-shadow: 0 0 0 2px var(--pl-turquesa, #12BFAE); }

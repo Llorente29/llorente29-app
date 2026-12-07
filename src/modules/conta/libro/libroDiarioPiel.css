@@ -1,0 +1,113 @@
+/* src/modules/conta/libro/libroDiarioPiel.css
+ *
+ * D2c · El libro diario con la piel nueva: la lista como las de la v0 (la lista de recibidas de la maqueta aprobada el
+ * 06/12): la cabecera con su título y lo que hay, las vistas en segmentos con su número, los filtros en una fila, la
+ * tabla a todo el alto con la cabecera fija en blanco, filas de 30 px, fechas y cifras en Geist Mono, el estado con su
+ * punto, el pie fijo con el cuadre y las teclas abajo. «Lo que he hecho yo» y el cierre del mes, a la derecha, en sus
+ * cajas. La tabla es la de siempre (TablaDensa): aquí solo su aspecto en esta pantalla (.cxdp).
+ * REGLA (la vigila tests/unit/modules/conta/d2c/pielCss.test.ts): todo debajo de :root[data-piel='nueva'].
+ */
+
+/* La ventana: sin márgenes ni barra de desplazamiento propia; la lista se desplaza por dentro. */
+:root[data-piel='nueva'] .k-zona.cx-principal:has(> .cxdp) { padding: 0; overflow: hidden; display: flex; flex-direction: column; background: #fff; }
+:root[data-piel='nueva'] .cxdp { flex: 1; min-height: 0; gap: 0; background: #fff; font-family: var(--pl-letra); color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cxdp > header:first-child { padding: 10px 14px 6px; }
+:root[data-piel='nueva'] .cxdp > .cx-ayuda, :root[data-piel='nueva'] .cxdp > .cx-error, :root[data-piel='nueva'] .cxdp > [role='status'] { margin: 0 14px 6px; font-size: 12px; }
+:root[data-piel='nueva'] .cxdp > .cxd-franja { margin: 0 14px 6px; padding: 6px 10px; border-radius: 7px; font-size: 12px; box-shadow: none; }
+
+/* El cuerpo: la lista a la izquierda, lo de la derecha en 280 px. */
+:root[data-piel='nueva'] .cxdp .cxd-cuerpo { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 280px; gap: 0; border-top: 1px solid var(--pl-linea); }
+:root[data-piel='nueva'] .cxdp .cxd-diario { min-height: 0; overflow: auto; padding: 0; }
+:root[data-piel='nueva'] .cxdp .cxd-lado { align-self: stretch; min-height: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; border-left: 1px solid var(--pl-linea); background: #FAFBFC; }
+
+/* Lo de encima de la tabla: «Te toca hoy», las vistas en segmentos y Exportar; los filtros en una fila. */
+:root[data-piel='nueva'] .cxdp .cxt { gap: 0; font-family: var(--pl-letra); color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cxdp .cxt-barra { gap: 6px 10px; padding: 8px 14px 6px; }
+:root[data-piel='nueva'] .cxdp .cxt-vistas { gap: 3px; flex: 0 1 auto; padding: 3px; border-radius: 8px; background: var(--pl-fondo); }
+:root[data-piel='nueva'] .cxdp .cxt-vista {
+  height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--pl-gris); font-family: var(--pl-letra); font-size: 12.5px; font-weight: 500;
+}
+:root[data-piel='nueva'] .cxdp .cxt-vista:hover { color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cxdp .cxt-vista[aria-pressed='true'] { background: #fff; color: var(--pl-tinta); font-weight: 500; box-shadow: 0 1px 2px rgba(14, 23, 38, .1); }
+:root[data-piel='nueva'] .cxdp .cxt-vista-nueva { color: var(--pl-azul); }
+:root[data-piel='nueva'] .cxdp .cxt-exportar { margin-left: auto; gap: 4px; }
+:root[data-piel='nueva'] .cxdp .cxt-exportar-titulo { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--pl-gris); margin-right: 2px; }
+:root[data-piel='nueva'] .cxdp .cxt-boton {
+  height: 28px; padding: 0 10px; border: 1px solid var(--pl-linea); border-radius: var(--pl-radio); background: #fff; color: var(--pl-tinta); font-family: var(--pl-letra); font-size: 12.5px; font-weight: 500;
+}
+:root[data-piel='nueva'] .cxdp .cxt-boton:hover:not(:disabled) { background: #F1F4F8; }
+:root[data-piel='nueva'] .cxdp .cxt-filtros { gap: 6px 8px; align-items: center; padding: 0 14px 8px; border-bottom: 1px solid var(--pl-linea); }
+:root[data-piel='nueva'] .cxdp .cxt-filtro {
+  flex-direction: row; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 1px solid var(--pl-linea); border-radius: var(--pl-radio); background: #fff;
+}
+:root[data-piel='nueva'] .cxdp .cxt-filtro:focus-within { border-color: var(--pl-azul); box-shadow: var(--pl-foco); }
+:root[data-piel='nueva'] .cxdp .cxt-filtro-etiqueta { font-size: 12.5px; color: var(--pl-gris); white-space: nowrap; }
+:root[data-piel='nueva'] .cxdp .cxt-campo {
+  height: 24px; min-width: 0; padding: 0 2px; border: 0; outline: 0; background: transparent; box-shadow: none; color: var(--pl-tinta); font-family: var(--pl-letra); font-size: 12.5px;
+}
+:root[data-piel='nueva'] .cxdp .cxt-filtro-opciones .cxt-campo { min-width: 90px; }
+:root[data-piel='nueva'] .cxdp .cxt-filtro-desde .cx-fecha, :root[data-piel='nueva'] .cxdp .cxt-filtro-hasta .cx-fecha { width: 124px; }
+:root[data-piel='nueva'] .cxdp .cxt-filtro-desde input, :root[data-piel='nueva'] .cxdp .cxt-filtro-hasta input { font-family: var(--pl-mono); font-size: 12px; border: 0; box-shadow: none; }
+:root[data-piel='nueva'] .cxdp .cxt-filtro-texto { margin-left: auto; flex: 0 1 260px; min-width: 160px; }
+:root[data-piel='nueva'] .cxdp .cxt-filtro-texto .cxt-campo { width: 100%; }
+:root[data-piel='nueva'] .cxdp .cxt-enlace { color: var(--pl-azul); font-family: var(--pl-letra); font-size: 12.5px; }
+
+/* La tabla, como la v0: cabecera fija en blanco, filas de 30 px con raya suave, cifras en Geist Mono a la derecha. */
+:root[data-piel='nueva'] .cxdp .cxt-tabla { border: 0; border-radius: 0; font-size: 12.5px; }
+:root[data-piel='nueva'] .cxdp .cxt-tabla thead th {
+  top: 0; height: 30px; padding: 0 6px; background: #fff; border-bottom: 1px solid var(--pl-linea); border-radius: 0 !important;
+  font-size: 11.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--pl-gris);
+}
+:root[data-piel='nueva'] .cxdp .cxt-tabla td { height: 30px; padding: 0 6px; border-bottom: 1px solid var(--pl-linea-suave); font-size: 12.5px; }
+:root[data-piel='nueva'] .cxdp .cxt-tabla thead th:first-child, :root[data-piel='nueva'] .cxdp .cxt-tabla td:first-child { padding-left: 14px; }
+:root[data-piel='nueva'] .cxdp .cxt-tabla .cxt-cifra { font-family: var(--pl-mono); font-size: 12px; }
+:root[data-piel='nueva'] .cxdp .cxt-tabla .cxt-marca { padding: 0 0 0 12px !important; text-overflow: clip; }
+:root[data-piel='nueva'] .cxdp .cxt-tabla .cxt-marca input { width: 14px; height: 14px; accent-color: var(--pl-azul); }
+:root[data-piel='nueva'] .cxdp .cxt-fila:hover > td { background: #F7FAFD; }
+:root[data-piel='nueva'] .cxdp .cxt-fila.cxt-activa > td { background: var(--pl-azul-suave); }
+:root[data-piel='nueva'] .cxdp .cxt-fila.cxt-marcada > td { background: #EAF2FA; }
+:root[data-piel='nueva'] .cxdp .cxt-detalle > td { background: #F7FAFD; }
+:root[data-piel='nueva'] .cxdp .cxd-fecha { font-family: var(--pl-mono); font-size: 12px; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cxdp .cxd-num { font-family: var(--pl-letra); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cxdp .cxd-importe { font-family: var(--pl-mono); font-size: 12px; font-weight: 600; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cxdp .cxd-linea-libro .cxd-concepto-titulo { font-size: 12.5px; font-weight: 500; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cxdp .cxd-linea-libro .cxd-sale { font-size: 11.5px; color: var(--pl-gris); }
+:root[data-piel='nueva'] .cxdp .cx-chip { padding: 0 7px; border: 1px solid var(--pl-linea); border-radius: 999px; background: #fff; color: var(--pl-gris); font-size: 11px; font-weight: 500; line-height: 17px; }
+:root[data-piel='nueva'] .cxdp .cx-chip-azul, :root[data-piel='nueva'] .cxdp .cx-chip-blanco { border-color: #BFD3E6; background: var(--pl-azul-suave); color: var(--pl-azul); }
+:root[data-piel='nueva'] .cxdp .cx-chip-ambar { border-color: #F0C98A; background: var(--pl-ambar-suave); color: #8A4B00; }
+:root[data-piel='nueva'] .cxdp .cx-chip-ia { border-color: var(--pl-leido-borde); background: var(--pl-turquesa-suave); color: #08665D; }
+/* El estado, como en la v0: su punto de color y el texto, sin pastilla (la penúltima columna). */
+:root[data-piel='nueva'] .cxdp .cxt-tabla td:nth-last-child(2) .cx-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 500; line-height: 1;
+}
+:root[data-piel='nueva'] .cxdp .cxt-tabla td:nth-last-child(2) .cx-chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+:root[data-piel='nueva'] .cxdp .cxt-tabla td:nth-last-child(2) .cx-chip-ambar { color: var(--pl-azul); }
+:root[data-piel='nueva'] .cxdp .cxt-tabla td:nth-last-child(2) .cx-chip-ia { color: var(--pl-turquesa-hondo); }
+:root[data-piel='nueva'] .cxdp .cxt-tabla td:nth-last-child(2) .cxd-chip-gris .cx-chip { color: var(--pl-gris-claro); }
+:root[data-piel='nueva'] .cxdp .cxd-flecha { color: var(--pl-gris-claro); }
+
+/* El pie: fijo abajo de la lista, como el de la v0 (cuántos, el cuadre). Las teclas van en la línea de abajo. */
+:root[data-piel='nueva'] .cxdp .cxt-pie {
+  position: sticky; bottom: 0; z-index: 2; gap: 4px 16px; padding: 7px 14px; border: 0; border-top: 1px solid var(--pl-linea); border-radius: 0;
+  flex-direction: row; flex-wrap: nowrap; justify-content: space-between; text-align: left; background: var(--pl-fondo); color: var(--pl-tinta); font-size: 12.5px; font-weight: 600;
+}
+:root[data-piel='nueva'] .cxdp .cxt-cuadre { font-family: var(--pl-mono); font-size: 12px; }
+:root[data-piel='nueva'] .cxdp .cxt-teclas { display: none; }
+:root[data-piel='nueva'] .cxdp .cxt-vacio { margin: 14px; border-color: var(--pl-linea); border-radius: 7px; }
+
+/* «Lo que he hecho yo» y el cierre del mes, en sus cajas. */
+:root[data-piel='nueva'] .cxdp .cxd-ia, :root[data-piel='nueva'] .cxdp .cxd-cierre {
+  margin: 0; padding: 10px 12px; border: 1px solid #C9D5E2; border-radius: 7px; background: #fff; box-shadow: none; font-size: 12.5px;
+}
+:root[data-piel='nueva'] .cxdp .cxd-ia-titulo, :root[data-piel='nueva'] .cxdp .cxd-cierre .cx-tarjeta-titulo { font-size: 12.5px; font-weight: 600; color: var(--pl-azul-hondo); }
+:root[data-piel='nueva'] .cxdp .cxd-ia-fila { padding: 6px 0; font-size: 12.5px; }
+:root[data-piel='nueva'] .cxdp .cxd-ia-hecho { color: var(--pl-azul); }
+:root[data-piel='nueva'] .cxdp .cxd-pasos li { padding: 6px 0; font-size: 12px; border-top-color: var(--pl-linea-suave); }
+:root[data-piel='nueva'] .cxdp .cxd-cierre { gap: 8px; }
+:root[data-piel='nueva'] .cxdp .cxd-cierre p { font-size: 11.5px; }
+:root[data-piel='nueva'] .cxdp .cxd-cierre button { height: 30px; font-size: 12.5px; border-radius: var(--pl-radio); }
+
+/* «Te toca hoy»: en una línea fina, con su margen. */
+:root[data-piel='nueva'] .cxdp .cxm-te-toca { margin: 0; padding: 8px 14px 0; gap: 8px; }
+:root[data-piel='nueva'] .cxdp .cxm-te-toca-titulo { font-size: 10.5px; letter-spacing: .04em; color: var(--pl-gris-claro); }
+:root[data-piel='nueva'] .cxdp .cxm-te-toca-lista button { height: 24px; padding: 0 10px; font-size: 12px; }

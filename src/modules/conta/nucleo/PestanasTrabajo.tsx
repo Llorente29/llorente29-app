@@ -19,6 +19,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { BookOpen, ChevronDown, Plus, X } from 'lucide-react'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { cuantasCaben } from './pestanas'
+import { tipoDePestana } from '@/modules/conta/piel/marco'
+import { IconoPestana } from '@/modules/conta/piel/PiezasMarco'
 
 export interface PestanaEnFila { id: string; nombre: string; conCambios: boolean; cerrable: boolean; minimizada?: boolean }
 
@@ -72,6 +74,8 @@ export function PestanasTrabajo({ pestanas, activa, ir, cerrar, abrirOtra, cuent
               data-en-menu={enMenu.includes(p.id) ? 'si' : undefined} inert={enMenu.includes(p.id) || undefined}>
               <button type="button" role="tab" className="k-trabajo-ir" aria-selected={sel} aria-label={etiqueta(p)}
                 title={etiqueta(p)} onClick={() => ir(p.id)}>
+                {/* D3 · Con el aspecto nuevo, el icono de lo que es (lista, ficha, mayor, inicio), como la maqueta; sin él, nada. */}
+                <IconoPestana tipo={tipoDePestana(p.id)} />
                 {p.conCambios && <span className="k-trabajo-punto" aria-hidden="true" />}
                 <span className="k-trabajo-nombre">{p.nombre}</span>
               </button>
@@ -114,7 +118,7 @@ export function PestanasTrabajo({ pestanas, activa, ir, cerrar, abrirOtra, cuent
           <Plus size={16} aria-hidden="true" />
         </button>
       </div>
-      <button type="button" className="k-trabajo-mayor" onClick={abrirMayor} aria-keyshortcuts="F5"
+      <button type="button" className="k-trabajo-mayor" data-cuenta={cuenta ? 'si' : 'no'} onClick={abrirMayor} aria-keyshortcuts="F5"
         title={cuenta ? `Abre el mayor de la ${cuenta} en otra pestaña` : 'Elige una cuenta (una fila o una casilla con cuenta) para abrir su mayor'}>
         <BookOpen size={14} aria-hidden="true" />
         <span>{cuenta ? `El mayor de la ${cuenta}` : 'El mayor'}</span>

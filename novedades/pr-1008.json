@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1008-1",
+  "pr": 1008,
+  "fecha": "2026-12-07T07:53:03Z",
+  "producto": "sumied",
+  "apartado": "Emitir lo nuevo",
+  "frase": "desde diciembre se emite varias veces en el mes, solo lo que aún no tiene factura, y un cliente que paga algo más lleva otra factura. Lo de diciembre se puede emitir hasta el 15 de enero.",
+  "ruta": null
+ },
+ {
+  "id": "1008-2",
+  "pr": 1008,
+  "fecha": "2026-12-07T07:53:03Z",
+  "producto": "sumied",
+  "apartado": "Los cobros ya no van a Cegid",
+  "frase": "desde diciembre, «Añadir N cobros a las facturas» los apunta solo en Sumied. Cambiar el cliente o repartir un cobro se puede en lo que aún no tiene factura.",
+  "ruta": null
+ },
+ {
+  "id": "1008-3",
+  "pr": 1008,
+  "fecha": "2026-12-07T07:53:03Z",
+  "producto": "sumied",
+  "apartado": "Fecha del cobro",
+  "frase": "cada factura lleva la fecha de su cobro; si su serie ya tiene una factura posterior, lleva la de esa, y antes de emitir se dice cuántas.",
+  "ruta": null
+ }
+]

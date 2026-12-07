@@ -1,0 +1,137 @@
+/* src/modules/conta/nucleo/conciliar/conciliarPiel.css
+ *
+ * D2c · La cara nueva de «Gestión de extractos bancarios» (Tesorería en la cinta), con la piel de la maqueta aprobada el
+ * 06/12: la barra como las de la piel, los bancos en tarjetas, la rejilla como las listas de la v0 (cabecera blanca en
+ * gris, filas de 24 px, cifras en Geist Mono), «Datos del movimiento» abajo y «Casar con facturas» a la derecha, en su
+ * caja. Los colores de cada fila (verde contabilizado, amarillo pendiente, ámbar lo que propone Sumied, gris lo de
+ * antes del inicio) siguen: dicen cómo está cada movimiento, más suaves.
+ * REGLA (la vigila tests/unit/modules/conta/d2c/pielCss.test.ts): todo debajo de :root[data-piel='nueva'].
+ */
+
+:root[data-piel='nueva'] .cn .kp-ventana-cuerpo { background: #fff; }
+
+/* La barra: 40 px, los botones como los de la barra de la piel; el principal, el azul de la piel con su tecla. */
+:root[data-piel='nueva'] .cn-barra { min-height: 40px; padding: 4px 8px; gap: 2px; row-gap: 2px; background: #FAFBFC; border-bottom: 1px solid var(--pl-linea); }
+:root[data-piel='nueva'] .cn-barra > button {
+  height: 30px; gap: 6px; padding: 0 8px; border-radius: var(--pl-radio); color: #2E3B4C; font-family: var(--pl-letra); font-size: 12.5px;
+}
+:root[data-piel='nueva'] .cn-barra > button svg { width: 16px; height: 16px; flex-shrink: 0; }
+:root[data-piel='nueva'] .cn-barra > button:hover:not(:disabled) { background: #E9EEF4; }
+:root[data-piel='nueva'] .cn-barra > button:disabled { color: #B7C0CA; }
+:root[data-piel='nueva'] .cn-barra > button[data-confirma='si'] { background: var(--pl-ambar-suave); border: 1px solid #F0C98A; color: #8A4B00; }
+:root[data-piel='nueva'] .cn-barra kbd, :root[data-piel='nueva'] .cn-principal kbd {
+  font-family: var(--pl-mono); font-size: 10.5px; line-height: 16px; padding: 0 5px; border: 1px solid var(--pl-linea); border-radius: 4px; background: #fff; color: var(--pl-gris); opacity: 1;
+}
+:root[data-piel='nueva'] .cn-principal { background: var(--pl-azul) !important; color: #fff !important; border-radius: var(--pl-radio); font-weight: 600; padding: 0 12px !important; }
+:root[data-piel='nueva'] .cn-principal:hover:not(:disabled) { background: var(--pl-azul-hover) !important; }
+:root[data-piel='nueva'] .cn-principal kbd { background: transparent; color: #BFD6E8; border-color: #3F77A0; }
+:root[data-piel='nueva'] .cn-sep { height: 20px; margin: 0 6px; background: var(--pl-linea); }
+:root[data-piel='nueva'] .cn-umbral { height: 30px; gap: 6px; padding: 0 6px; color: var(--pl-gris); font-size: 12px; }
+:root[data-piel='nueva'] .cn-umbral select {
+  height: 26px; padding: 0 4px; border: 1px solid var(--pl-casilla); border-radius: var(--pl-radio-casilla); background: #fff; color: var(--pl-tinta); font-family: var(--pl-letra); font-size: 12px;
+}
+
+/* Las franjas: lo hecho hoy y los avisos, con los colores de la piel. */
+:root[data-piel='nueva'] .cn-franja { padding: 4px 12px; font-size: 12px; border-bottom: 1px solid var(--pl-linea-suave); }
+:root[data-piel='nueva'] .cn-franja[data-tono='verde'] { background: var(--pl-turquesa-suave); color: #08665D; }
+:root[data-piel='nueva'] .cn-franja[data-tono='ambar'] { background: var(--pl-ambar-suave); color: #8A4B00; }
+:root[data-piel='nueva'] .cn-enlace { color: var(--pl-azul); font-weight: 600; font-family: var(--pl-letra); }
+
+/* Los bancos a la izquierda, en tarjetas · el centro · el panel de la derecha en su caja. */
+:root[data-piel='nueva'] .cn-cuerpo { grid-template-columns: 150px minmax(0, 1fr) 260px; gap: 0 10px; padding: 8px 10px 8px 8px; background: #fff; }
+:root[data-piel='nueva'] .cn-cuerpo[data-plegado='si'] { grid-template-columns: 150px minmax(0, 1fr) 26px; }
+:root[data-piel='nueva'] .cn-bancos { gap: 6px; }
+:root[data-piel='nueva'] .cn-banco { gap: 3px; padding: 8px 9px; border: 1px solid var(--pl-linea); border-radius: 7px; font-family: var(--pl-letra); font-size: 12px; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cn-banco:hover { border-color: #B9C6D4; background: #FAFCFE; }
+:root[data-piel='nueva'] .cn-banco[aria-current='true'] { border-color: var(--pl-azul); background: var(--pl-azul-suave); box-shadow: inset 3px 0 0 var(--pl-azul); }
+:root[data-piel='nueva'] .cn-banco > strong { font-weight: 600; }
+:root[data-piel='nueva'] .cn-banco-cuenta { color: var(--pl-azul); font-family: var(--pl-mono); font-weight: 500; font-size: 12px; }
+:root[data-piel='nueva'] .cn-banco-estado { color: var(--pl-gris); font-size: 11px; }
+:root[data-piel='nueva'] .cn-banco-cuantos { color: var(--pl-gris); font-size: 11px; }
+:root[data-piel='nueva'] .cn-banco-cuantos b { color: var(--pl-ambar); font-weight: 600; }
+:root[data-piel='nueva'] .cn-barrita { height: 4px; border-radius: 2px; background: var(--pl-linea); }
+:root[data-piel='nueva'] .cn-barrita > span { background: var(--pl-turquesa); }
+
+/* Los filtros, en una fila, con las casillas de 26 px. */
+:root[data-piel='nueva'] .cn-centro { gap: 6px; }
+:root[data-piel='nueva'] .cn-filtros { grid-template-columns: 196px auto auto auto minmax(110px, 1fr) 118px; gap: 0 8px; }
+:root[data-piel='nueva'] .cn-filtros .kp-rotulo { font-size: 11px; font-weight: 500; color: var(--pl-gris); }
+:root[data-piel='nueva'] .cn-filtros input {
+  height: 26px; border: 1px solid var(--pl-casilla); border-radius: var(--pl-radio-casilla); background: #fff; font-family: var(--pl-letra); font-size: 12.5px; padding: 0 7px;
+}
+:root[data-piel='nueva'] .cn-filtros input:focus { border-color: var(--pl-azul); box-shadow: var(--pl-foco); outline: 0; }
+:root[data-piel='nueva'] .cn-fechas input { font-family: var(--pl-mono); font-size: 12px; }
+:root[data-piel='nueva'] .cn-filtros input[readonly] { background: #F4F6F9; border-color: #DFE5EC; color: #4A5565; }
+:root[data-piel='nueva'] .cn-tres { height: 26px; padding: 2px; gap: 2px; border: 0; border-radius: 7px; background: var(--pl-fondo); }
+:root[data-piel='nueva'] .cn-tres button { padding: 0 9px; border-radius: 5px; background: none; color: var(--pl-gris); font-family: var(--pl-letra); font-size: 12px; font-weight: 500; }
+:root[data-piel='nueva'] .cn-tres button[aria-pressed='true'] { background: #fff; color: var(--pl-tinta); box-shadow: 0 1px 2px rgba(14, 23, 38, .1); }
+
+/* La rejilla, como la v0: cabecera blanca en gris y mayúsculas pequeñas, filas de 24 px, cifras en Geist Mono. */
+:root[data-piel='nueva'] .cn .kp-lineas-marco { border: 1px solid var(--pl-linea); border-radius: 7px; overflow: hidden; }
+:root[data-piel='nueva'] .cn .kp-lineas th {
+  height: 28px; padding: 0 6px; background: #fff; border-bottom: 1px solid var(--pl-linea); color: var(--pl-gris);
+  font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase;
+}
+:root[data-piel='nueva'] .cn .kp-lineas td { height: 24px; padding: 0 6px; border-bottom: 1px solid #F0F3F6; font-size: 12px; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cn .kp-lineas td:nth-child(2),
+:root[data-piel='nueva'] .cn .kp-lineas td.kp-num,
+:root[data-piel='nueva'] .cn .kp-lineas td [data-cuenta] { font-family: var(--pl-mono); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+:root[data-piel='nueva'] .cn .kp-lineas tbody tr[data-color='verde'] td { background: #F1FAF6; }
+:root[data-piel='nueva'] .cn .kp-lineas tbody tr[data-color='amarillo'] td { background: #FFFDF3; }
+:root[data-piel='nueva'] .cn .kp-lineas tbody tr[data-color='ambar'] td { background: #FFFDF3; }
+:root[data-piel='nueva'] .cn .kp-lineas tbody tr[data-color='ambar'] td:nth-child(7) { background: var(--pl-propuesto-fondo); color: var(--pl-azul); font-weight: 600; box-shadow: inset 0 0 0 1px var(--pl-propuesto-borde); }
+:root[data-piel='nueva'] .cn .kp-lineas tbody tr[data-color='gris'] td { background: #F6F7F9; color: #9AA3AE; }
+:root[data-piel='nueva'] .cn .kp-lineas tbody tr:hover td { background: #F7FAFD; }
+:root[data-piel='nueva'] .cn .kp-lineas tbody tr[aria-selected='true'] td { background: #EAF2FA; }
+:root[data-piel='nueva'] .cn .kp-lineas tbody tr[data-marcado='si'] td:first-child { box-shadow: inset 3px 0 0 var(--pl-azul); }
+:root[data-piel='nueva'] .cn .kp-lineas td [data-signo='menos'] { color: var(--pl-rojo); }
+:root[data-piel='nueva'] .cn .kp-lineas td input[type='checkbox'] { width: 14px; height: 14px; accent-color: var(--pl-azul); }
+:root[data-piel='nueva'] .cn-porque { padding: 1px 7px; border-radius: 999px; font-family: var(--pl-letra); font-size: 11px; font-weight: 500; line-height: 15px; }
+:root[data-piel='nueva'] .cn-porque[data-tono='regla'] { background: var(--pl-azul-suave); color: var(--pl-azul); }
+:root[data-piel='nueva'] .cn-porque[data-tono='factura'] { background: var(--pl-turquesa-suave); color: #08665D; }
+:root[data-piel='nueva'] .cn-porque[data-tono='falta'] { background: var(--pl-rojo-suave); color: var(--pl-rojo); }
+:root[data-piel='nueva'] .cn-porque[data-tono='hecho'] { background: transparent; color: var(--pl-turquesa-hondo); }
+:root[data-piel='nueva'] .cn-porque[data-tono='solo'] { background: var(--pl-turquesa-suave); color: #08665D; }
+:root[data-piel='nueva'] .cn .kp-lineas-pie { padding: 0 10px; height: 30px; align-items: center; border-top: 1px solid #DCE5EE; background: #FAFBFD; }
+:root[data-piel='nueva'] .cn-pie { font-size: 11.5px; color: var(--pl-gris); }
+:root[data-piel='nueva'] .cn-pie-cuenta > span[data-parte='0'] { color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cn-pie-cuenta > span[data-parte='1'] { color: var(--pl-ambar); }
+
+/* Datos del movimiento, abajo: en su caja, con el nombre del bloque y las casillas de 26 px. */
+:root[data-piel='nueva'] .cn-datos { padding: 6px 10px 8px; border: 1px solid #C9D5E2; border-radius: 7px; background: #FBFCFE; }
+:root[data-piel='nueva'] .cn-datos .kp-bloque-titulo { margin: 0 0 4px; border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--pl-azul-hondo); }
+:root[data-piel='nueva'] .cn-datos .kp-bloque-titulo::before, :root[data-piel='nueva'] .cn-datos .kp-bloque-titulo::after { display: none; }
+:root[data-piel='nueva'] .cn-datos-uno, :root[data-piel='nueva'] .cn-datos-dos { gap: 0 6px; }
+:root[data-piel='nueva'] .cn-datos .kp-rotulo { font-size: 11px; font-weight: 500; color: var(--pl-gris); }
+:root[data-piel='nueva'] .cn-datos input:not([type='checkbox']) {
+  height: 26px; border: 1px solid var(--pl-casilla); border-radius: var(--pl-radio-casilla); background: #fff; font-family: var(--pl-letra); font-size: 12.5px; padding: 0 7px;
+}
+:root[data-piel='nueva'] .cn-datos input[readonly] { background: #F4F6F9; border-color: #DFE5EC; color: #4A5565; }
+:root[data-piel='nueva'] .cn-datos input.kp-num, :root[data-piel='nueva'] .cn-datos #cn-ed-fecha, :root[data-piel='nueva'] .cn-datos #cn-ed-subcuenta { font-family: var(--pl-mono); font-size: 12px; }
+:root[data-piel='nueva'] .cn-datos input[data-ambar='si'] { background: var(--pl-propuesto-fondo); border: 1px dashed var(--pl-propuesto-borde); color: var(--pl-azul); }
+:root[data-piel='nueva'] .cn-datos input:focus { border-color: var(--pl-azul); box-shadow: var(--pl-foco); outline: 0; }
+:root[data-piel='nueva'] .cn-datos input[type='checkbox'] { width: 16px; height: 16px; margin: 5px 0; accent-color: var(--pl-azul); }
+:root[data-piel='nueva'] .cn-cuadra { font-family: var(--pl-mono); }
+
+/* «Casar con facturas», a la derecha, en una caja como «El asiento que se genera». */
+:root[data-piel='nueva'] .cn-panel { padding: 0; gap: 0; border: 1px solid #C9D5E2; border-radius: 7px; background: #fff; font-family: var(--pl-letra); font-size: 12px; }
+:root[data-piel='nueva'] .cn-panel > header { height: 30px; flex-shrink: 0; padding: 0 6px 0 10px; background: #F3F7FB; border-bottom: 1px solid #DCE5EE; }
+:root[data-piel='nueva'] .cn-panel > header strong { font-size: 12.5px; font-weight: 600; color: var(--pl-azul-hondo); }
+:root[data-piel='nueva'] .cn-panel > :not(header) { margin-left: 10px; margin-right: 10px; }
+:root[data-piel='nueva'] .cn-panel > :nth-child(2) { margin-top: 8px; }
+:root[data-piel='nueva'] .cn-panel-nota { color: var(--pl-gris); font-size: 11.5px; }
+:root[data-piel='nueva'] .cn-facturas { gap: 2px; margin-top: 6px; margin-bottom: 6px; }
+:root[data-piel='nueva'] .cn-facturas label { padding: 4px 6px; border-radius: 5px; }
+:root[data-piel='nueva'] .cn-facturas label:hover { background: #F7FAFD; }
+:root[data-piel='nueva'] .cn-facturas label:has(input:checked) { background: var(--pl-azul-suave); }
+:root[data-piel='nueva'] .cn-facturas input[type='radio'] { accent-color: var(--pl-azul); }
+:root[data-piel='nueva'] .cn-facturas b { font-family: var(--pl-mono); font-weight: 600; font-size: 11.5px; }
+:root[data-piel='nueva'] .cn-panel-buscar { height: 26px; width: auto; border: 1px solid var(--pl-casilla); border-radius: var(--pl-radio-casilla); padding: 0 7px; font-family: var(--pl-letra); font-size: 12px; }
+:root[data-piel='nueva'] .cn-panel-buscar:focus { border-color: var(--pl-azul); box-shadow: var(--pl-foco); outline: 0; }
+:root[data-piel='nueva'] .cn-panel-cuentas { margin-top: 10px; margin-bottom: 8px; padding-top: 8px; border-top-color: var(--pl-linea); color: var(--pl-gris); }
+:root[data-piel='nueva'] .cn-panel-cuentas dd { font-family: var(--pl-mono); color: var(--pl-tinta); }
+:root[data-piel='nueva'] .cn-panel-cuentas dd[data-tono='ambar'] { color: var(--pl-ambar); }
+:root[data-piel='nueva'] .cn-panel .cn-principal { height: 28px; margin-bottom: 10px; }
+:root[data-piel='nueva'] .cn-panel-plegado { border: 1px solid var(--pl-linea); border-radius: 7px; background: var(--pl-azul-suave); color: var(--pl-azul); font-family: var(--pl-letra); }
+:root[data-piel='nueva'] .cn-plegar { color: var(--pl-gris); border-radius: 4px; }
+:root[data-piel='nueva'] .cn-plegar:hover { background: #E9EEF4; color: var(--pl-tinta); }

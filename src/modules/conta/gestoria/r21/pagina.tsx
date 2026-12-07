@@ -43,7 +43,8 @@ import { EmitirQbo } from '../r23/EmitirQbo'
 import { RelacionDelMes } from '../r23/RelacionDelMes'
 import { EnviarFacturas } from '../r23i/EnviarFacturas'
 import { ResumenDelMes } from '../r23n/ResumenDelMes'
-import { leerAvanceEmision, leerContasimple, leerEmitidasQbo, leerSimplificadas } from '@/modules/conta/services/emitirQboService'
+import { leerAvanceEmision, leerCobrosFacturados, leerContasimple, leerEmitidasQbo, leerSimplificadas } from '@/modules/conta/services/emitirQboService'
+import { mesSinCegid, soloLoNuevo } from '../r23/lote'
 import { borradoresContasimple, borradoresSimplificadas, datosDeLaVista, desglose, emitidasPorClave, notasDeSimplificadas, revisionesDeSimplificadas } from '../r23u/otrasSeries'
 import { sinRevisar } from '../r22/revision'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
@@ -89,6 +90,12 @@ export function FacturarMesPage() {
   const [viendoRelacion, setViendoRelacion] = useState<string | null>(null)
   // R23i · «Enviar las facturas» emitidas a los clientes.
   const [enviando, setEnviando] = useState<string | null>(null)
+  // A32 (Julio, 06/12) · Desde diciembre de 2026, «Emitir lo nuevo»: las líneas cuyo cobro ya está en una factura no se vuelven a
+  // revisar ni a emitir. Se lee qué cobros del mes ya tienen factura (otra vez al abrir y al volver de revisar o emitir).
+  const sinCegid = mesSinCegid(mes)
+  const clavesMes = useMemo(() => (md.datos ?? []).map((x) => x.gcCobroId), [md.datos])
+  const fc = useLeer(listo && sinCegid && md.datos ? () => leerCobrosFacturados(empresa.id, clavesMes) : null,
+    `${empresa?.id}:${mes}:${clavesMes.length}:${revisando ?? ''}:${emitiendo ?? ''}:a32-facturados`)
   const abierto = revisando ?? emitiendo
   const ns = useLeer(listo ? () => leerNumeracionSumied(empresa.id) : null, `${empresa?.id}:r23-numeracion:${emitiendo ? 'emitiendo' : 'no'}`)
   // R23o · «Facturar con Sumied» encendido y el mes es el de su fecha «desde» o posterior: los pasos 3 a 5 son los de
@@ -298,7 +305,7 @@ export function FacturarMesPage() {
   if (empresa && cg.datos && !cg.datos.clientes.length) return <ErrorConReintento mensaje={`${empresa.nombre} aún no tiene nada leído de Cegid. Léelo en «Facturas del mes» (Volver a leer de Cegid) y vuelve aquí; si no está conectada a Cegid, hay que conectarla primero.`} reintentar={() => cg.recargar()} />
   if (!empresa || !todo || !plan || !pd.datos || !rs.datos || !ns.datos || (mesSumied && !em.datos)) return <TarjetaCargando />
 
-  const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); ra.recargar() }
+  const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); ra.recargar(); fc.recargar() }
 
   // R23f · «Cobros y facturas del mes»: lo lee todo la base (conta_qbo_relacion_del_mes), no hace falta nada de lo de aquí.
   // R23i · «Enviar las facturas»: lo lee todo la base (conta_envio_facturas_del_mes).
@@ -309,9 +316,12 @@ export function FacturarMesPage() {
   // revisión, la emisión y, desde el paso 3, el PDF de las facturas y el Excel para QBO.
   const armarLaRevision = (incluye: ReadonlyMap<string, string>, anterioresAntes: readonly { serie: string; cliente: number | null; fecha: number | null; total: number | null }[]) => {
     if (!d.datos || !md.datos || !cg.datos || !sp.datos || !cr.datos) return null
+    // A32 · Desde diciembre de 2026, solo lo nuevo: sin las líneas ya facturadas (sin saber cuáles son, no se arma).
+    if (sinCegid && !fc.datos) return null
+    const lineasMes = sinCegid ? soloLoNuevo(md.datos, fc.datos!) : md.datos
     const de = datosDeLaRevision(d.datos, bk.datos?.cobros ?? [])
     const revision = armarRevision({ mes, serie: '1',
-      mandado: md.datos.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
+      mandado: lineasMes.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
         // A09 · Una línea partida como Cegid, con su cantidad, su precio y su retención.
         cantidad: x.cantidad ?? null, precio: x.precio ?? null, retencionCent: x.retencionCent ?? null,
         fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
@@ -327,7 +337,9 @@ export function FacturarMesPage() {
   // R23v · El PDF con todas las facturas (el de «Revisar las facturas»): una ya emitida, con su número y su fecha; las demás, como borrador.
   const nombreFicheroFacturas = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
   // R23u · Las ya emitidas de todas las series, por la clave de su factura en la revisión (la simplificada, por su cobro).
-  const emitidasDeTodas = async () => emitidasPorClave(await leerEmitidasQbo(empresa.id, mes), mesSumied ? sS.datos : null)
+  // A32 · Desde diciembre de 2026 la revisión es solo lo nuevo (sin factura todavía): ninguna de sus facturas lleva número; el de
+  // otra factura del mismo cliente no es el suyo.
+  const emitidasDeTodas = async () => emitidasPorClave(sinCegid ? [] : await leerEmitidasQbo(empresa.id, mes), mesSumied ? sS.datos : null)
   // R23u · Todas las facturas que se revisan, en el orden de la revisión: la serie 1 (las que se emiten), Contasimple y las
   // simplificadas.
   const todasDeLaRevision = (revision: ReturnType<typeof armarRevision>) => [...revision.facturas.filter((f) => f.lineas.length), ...(otras?.facturas ?? [])]
@@ -385,6 +397,9 @@ export function FacturarMesPage() {
     // R22f · Sin las correcciones tampoco: la factura saldría como viene. Si no se pueden leer, lo dice.
     if (cr.error) return <ErrorConReintento mensaje={`No se han podido leer las correcciones: ${msg(cr.error)}`} reintentar={() => cr.recargar()} />
     if (!cr.datos) return <TarjetaCargando />
+    // A32 · Desde diciembre de 2026, sin saber qué cobros ya tienen factura no se revisa ni se emite: lo dice.
+    if (sinCegid && fc.error) return <ErrorConReintento mensaje={`No se ha podido leer qué cobros ya tienen factura: ${msg(fc.error)}`} reintentar={() => fc.recargar()} />
+    if (sinCegid && !fc.datos) return <TarjetaCargando />
     // R22c · De cada línea, el día de su cobro y la cuenta de su mandato; de cada cliente, la dirección de su ficha.
     const { de, revision } = armarLaRevision(inc.datos ?? new Map(), cgAntes.datos?.facturas ?? [])!
     // R22f · Los trabajadores de cada cliente, por su código de Cegid. Si no se pueden leer, no se proponen (se escriben).

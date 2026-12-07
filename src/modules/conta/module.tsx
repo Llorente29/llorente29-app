@@ -38,6 +38,8 @@ import EmitidaSegun, { EmitidasPorRevisar, LlevarAlAsiento } from '@/modules/con
 import BancosSegun from '@/modules/conta/nucleo/bancos/BancosSegun'
 import ConciliarSegun from '@/modules/conta/nucleo/conciliar/ConciliarSegun'
 import FacturasPage from '@/modules/conta/ventas/FacturasPage'
+import ListaExpedidas from '@/modules/conta/nucleo/emitida/ListaExpedidas'
+import { EnPielNueva } from '@/modules/conta/piel/EnPielNueva'
 import FacturaVentaPage from '@/modules/conta/ventas/FacturaVentaPage'
 import LlevarAVentas from '@/modules/conta/ventas/LlevarAVentas'
 import LoteCatcherPage from '@/modules/conta/documentos/LoteCatcherPage'
@@ -218,8 +220,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.adminPermisos, element: enMarco(<ControlAccesosPage />, 'Permisos por usuario', true) },
     { path: CONTA.rutas.adminPermisosModulo, element: enMarco(<PermisosModuloPage />, 'Permisos por módulo', true) },
     { path: CONTA.rutas.adminInformeAccesos, element: enMarco(<InformeAccesosPage />, 'Informe de accesos', true) },
-    // Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho.
-    { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración', true) },
+    // Usuarios y entrada (06/12) · Administración › Configuración: «Configuración de la aplicación» de ERP10 (con la dirección del despacho).
+    { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración de la aplicación', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // A01 · Administración › «Importación empresa», como en ERP10 (los .zip de su «Exportación empresa»).
     { path: CONTA.rutas.importarEmpresa, element: enMarco(<ImportacionEmpresa />, 'Importación empresa', true) },
@@ -240,7 +242,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.recibidaAMano, element: enMarco(<RecibidaSegun aMano hoy={<RecibidaAMano />} />, '¿A qué cuenta va esta factura?', true) },
     // S02 · PR 2: Facturación › Facturas emitidas, y una nueva (la hoja del asiento, tipo expedida).
     // V01 · Ventas › Facturas: la lista, una nueva y la ficha. Lo de antes (Facturación › Facturas emitidas) lleva aquí.
-    { path: CONTA.rutas.facturasVenta, element: enMarco(<FacturasPage />, '¿Cuánto he facturado este mes?', true) },
+    // D2 · En una pestaña del núcleo y con el aspecto nuevo, la lista de expedidas de la piel (la v0); si no, la de hoy, tal cual.
+    { path: CONTA.rutas.facturasVenta, element: enMarco(<EnPielNueva hoy={<FacturasPage />} nueva={<ListaExpedidas />} />, '¿Cuánto he facturado este mes?', true) },
     { path: CONTA.rutas.nuevaFacturaVenta, element: enMarco(<FacturaVentaPage />, '¿Qué IVA lleva esta factura?', true) },
     // K05 · Dentro del núcleo, la emitida de Facturación con su asiento sale en la ficha nueva («hecha sola»); la borrador y la
     // rectificativa, y fuera del núcleo todas, con la de hoy (EmitidaSegun).

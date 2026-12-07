@@ -17,7 +17,7 @@
 // a todo el ancho (TablaInforme). El activo y el pasivo, uno debajo del otro.
 
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { rutaLibros, rutaMayor } from '@/config/navegacion'
 import { Boton, Chip } from '@/modules/conta/diseno'
 import { ComprobacionInforme, ControlesInforme, FiltroSelector, TablaInforme, VistaInforme, type ColumnaInforme, type LineaInforme } from '@/modules/conta/diseno/plantillas'
@@ -59,7 +59,10 @@ export function Estados({ estado, salida }: { estado: 'balance' | 'pyg' | 'ecpn'
   const hoy = new Date().toISOString().slice(0, 10)
   const fechas = finesDeMes(L.ejercicio.inicio, L.ejercicio.fin, hoy)
   const [fecha, setFecha] = useState(fechas[0])
-  const [vista, setVista] = useState<Vista>('oficial')
+  // E4 (06/12) · «Balance detallado» y «P. y G. detallado» de la cinta (Estados contables abreviados, como ERP10) la abren
+  // en su vista Detallado (?ver=detallado); «oficial», en la Oficial, como antes.
+  const [busca] = useSearchParams()
+  const [vista, setVista] = useState<Vista>(busca.get('ver') === 'detallado' && estado !== 'ecpn' ? 'detallado' : 'oficial')
   const [hecho, setHecho] = useState<string | null>(null)
 
   const d = useLeer(async () => {

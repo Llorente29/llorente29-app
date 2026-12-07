@@ -64,7 +64,7 @@ function BotonCinta({ x, actual, contadores, pulsar, enMenu = false }: {
   // al pasar el ratón o llegar con el teclado (aria-disabled, no disabled: un botón desactivado no enseña su aviso).
   return (
     <button type="button" className={enMenu ? 'k-boton k-boton-menu' : 'k-boton'} aria-current={x.id === actual ? 'page' : undefined} data-tam={tam}
-      data-boton={x.id} data-sin-permiso={x.sinPermiso ? 'si' : undefined} aria-disabled={x.apagado || undefined}
+      data-boton={x.id} data-dos-lineas={(!enMenu && x.dosLineas) || undefined} data-sin-permiso={x.sinPermiso ? 'si' : undefined} aria-disabled={x.apagado || undefined}
       aria-describedby={x.sinPermiso ? 'k-sin-permiso' : x.apagado ? 'k-aun-no' : undefined}
       data-aviso={x.sinPermiso ? SIN_PERMISO : x.apagado ? AUN_NO : undefined} title={!x.apagado && x.llega ? `${x.etiqueta} · ${x.llega}` : undefined}
       onClick={() => { if (!x.apagado) pulsar(x) }}>

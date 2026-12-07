@@ -1,0 +1,5 @@
+# F03 · Las ventas de cada canal a su cuenta (0100, añade la tabla y las funciones; cambia la propuesta del día y el
+# ejemplo) y FRANGO (0101, que en staging no hace nada: FRANGO no está). La prueba, detrás.
+supabase/migrations/20261214T0100_f03_ventas_por_canal.sql
+supabase/migrations/20261214T0101_f03_frango_ventas_por_canal.sql
+supabase/staging/sql/20261214_f03_ventas_por_canal_prueba.sql

@@ -105,7 +105,11 @@ async function leerDiasTpvEmitidos(companyId: string, desde: string, hasta: stri
   }
 }
 
-export interface DatosFacturas { facturas: FacturaVenta[]; cobros: { fecha: string; importe: number }[]; envioEncendido: boolean; alTope: string[] }
+export interface DatosFacturas {
+  facturas: FacturaVenta[]; cobros: { fecha: string; importe: number }[]; envioEncendido: boolean; alTope: string[]
+  /** D2 · Las anotaciones del libro de expedidas de la ventana, ya leídas: la lista de la piel nueva saca de ellas los tipos de IVA, la retención y la operación. */
+  anotaciones: AnotacionLibro[]
+}
 
 /** La lista entera: las de Sumied y, de la ventana (un mes o los últimos 12), las del libro. */
 export async function leerFacturasVenta(accountId: string, companyId: string, desde: string, hasta: string): Promise<DatosFacturas> {
@@ -143,6 +147,7 @@ export async function leerFacturasVenta(accountId: string, companyId: string, de
     cobros: sumied.cobros.map((c) => ({ fecha: c.fecha, importe: c.importe })),
     envioEncendido: envio.encendido,
     alTope,
+    anotaciones: libro,
   }
 }
 

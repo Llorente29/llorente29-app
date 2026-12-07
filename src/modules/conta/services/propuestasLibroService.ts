@@ -334,7 +334,8 @@ async function fechaEnLaBase(companyId: string, fecha: string, cache: Map<string
 }
 
 async function facturasDeProveedor(accountId: string, companyId: string, desde: string, hasta: string, ctx: ContextoLibro, r: ResultadoProponer,
-  quien: string | null, abierto: (f: string) => boolean, soloFactura?: string, ver?: (p: Propuesta) => void, localPropuesto?: string | null) {
+  quien: string | null, abierto: (f: string) => boolean, soloFactura?: string, ver?: (p: Propuesta) => void, localPropuesto?: string | null,
+  sobre?: (f: Fila) => Fila) {
   // ── Facturas de proveedor aprobadas, sin asiento (regla 8) ──
   // D03 · 0790: lo que guarda la ficha (el gasto repartido y el asiento a mano). Mientras
   // la base no lo tenga (staging antes de aplicarla), se lee lo de siempre.
@@ -366,7 +367,8 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
   }
   const [leidas, socios] = await Promise.all([
     // Compras (10/10): las de esta empresa, y las de antes que no dicen de cuál.
-    conLaFicha(),
+    // X40 · «Modificar» una contabilizada: la factura leída con lo escrito en la ficha encima (sobre), sin guardarlo.
+    conLaFicha().then((fs) => (sobre ? fs.map(sobre) : fs)),
     leerTodas((a, b) => tabla('party_role').select('party_id, supplier_id, role').eq('account_id', accountId).order('id').range(a, b), 'los socios'),
   ])
   // K13r · 0950: el % de prorrata de la empresa (vacío: sin prorrata). Sin la columna (antes de aplicarla), sin prorrata.
@@ -626,6 +628,23 @@ export async function verPropuestaFactura(accountId: string, companyId: string, 
   const codigos = [...new Set(p.lineas.map((l) => l.cuenta))]
   const filas = await leer(tabla('company_account').select('code, name').eq('company_id', companyId).in('code', codigos), 'los nombres de las cuentas')
   return { propuesta: p, nombres: new Map(filas.map((x) => [String(x.code), String(x.name)])) }
+}
+
+/**
+ * X40 · El asiento de una recibida contabilizada que se está modificando: la MISMA propuesta que al validarla
+ * (facturasDeProveedor, en «ver»), con la factura leída y lo escrito en la ficha encima (`sobre`), sin escribir nada.
+ * `fechaLeida`: la fecha de la factura guardada (con ella se encuentra). Devuelve lo que espera la base
+ * (conta_recibida_modificar_entera: la entrada y las líneas de journal_entry_proponer), o por qué no sale.
+ */
+export async function asientoDeLaModificada(accountId: string, companyId: string, invoiceId: string, fechaLeida: string, sobre: (f: Fila) => Fila,
+  localPropuesto?: string | null): Promise<{ asiento: ReturnType<typeof aJson> } | { porque: string }> {
+  const ctx = await cargarContexto(accountId, companyId)
+  const r: ResultadoProponer = { propuestas: 0, yaEstaban: 0, descartadas: 0, sinPropuesta: [], validadasSolas: 0, mesVentas: null, quedanDias: 0 }
+  let vista: Propuesta | null = null
+  await facturasDeProveedor(accountId, companyId, fechaLeida, fechaLeida, ctx, r, null, (f) => diaAbierto(f, ctx.calendario), invoiceId, (p) => { vista = p }, localPropuesto, sobre)
+  const p = vista as Propuesta | null
+  if (!p) return { porque: r.sinPropuesta[0]?.porque ?? 'No sale el asiento de esta factura con lo escrito.' }
+  return { asiento: aJson(p) }
 }
 
 /**

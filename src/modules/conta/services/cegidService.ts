@@ -101,8 +101,9 @@ export const leerPaginaCegid = (companyId: string, que: 'clientes' | 'conceptos'
 export const detalleCegid = (companyId: string, que: 'clientes' | 'conceptos', desde: number) =>
   invocar({ company_id: companyId, accion: 'detalle', que, desde }) as Promise<{ hechos: number; ultima: boolean }>
 /** R23g · Justo antes de emitir: la última factura de cada serie, leída ahora de Cegid (la base no emite sin esto). Su frase. */
-export async function leerUltimasCegid(companyId: string, series: readonly string[]): Promise<string> {
-  const d = await invocar({ company_id: companyId, accion: 'ultimas', series: [...series] })
+// A32 · `ejercicio`: el de la numeración con que se emite (lo de diciembre emitido en enero, el del año anterior). Sin él, el de hoy.
+export async function leerUltimasCegid(companyId: string, series: readonly string[], ejercicio?: number): Promise<string> {
+  const d = await invocar({ company_id: companyId, accion: 'ultimas', series: [...series], ...(ejercicio ? { ejercicio } : {}) })
   return String(d.frase ?? 'Leído de Cegid.')
 }
 

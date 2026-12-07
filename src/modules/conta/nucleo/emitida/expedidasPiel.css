@@ -1,0 +1,146 @@
+/* src/modules/conta/nucleo/emitida/expedidasPiel.css
+ *
+ * D2 · Las expedidas con la piel nueva: la lista (v0) y la ficha «Introducción de facturas expedidas» con las piezas
+ * .pl-*. Como piel.css: toda regla es de una pieza propia (.pl-exp-*) o va debajo de :root[data-piel='nueva']; sin el
+ * aspecto nuevo no pinta nada (ninguna pantalla de hoy usa estas clases).
+ */
+
+/* ── La lista ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-piel='nueva'] .cx.cxm .k-ventana > .k-zona.cx-principal:has(> .pl-exp-lista),
+:root[data-piel='nueva'] .cx.cxm .k-ventana > .k-zona.cx-principal:has(> .pl-exp-ficha) {
+  padding: 0; display: flex; flex-direction: column; overflow: hidden; background: #fff;
+}
+.pl-exp-lista { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; font-family: var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif); color: var(--pl-tinta, #16202E); }
+.pl-exp-lista .pl-filtros { flex-wrap: wrap; row-gap: 6px; }
+.pl-exp-lista .pl-filtro select { max-width: 150px; }
+.pl-exp-lista .pl-rejilla { table-layout: auto; }
+.pl-exp-lista .pl-rejilla td { line-height: 1.25; }
+.pl-exp-lista .pl-rejilla tbody td { height: 34px; }
+.pl-exp-nombre { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.pl-exp-gris { color: var(--pl-gris, #5F6B7A); font-style: normal; }
+.pl-exp-rojo, .pl-sub[data-tono='rojo'] { color: var(--pl-rojo, #C2362B) !important; }
+.pl-exp-mono { font-family: var(--pl-mono, ui-monospace, monospace); }
+.pl-exp-tipos { display: flex; justify-content: flex-end; gap: 3px; margin-top: 1px; }
+.pl-exp-tipos i { padding: 0 4px; border-radius: 3px; background: var(--pl-fondo, #EEF2F6); color: var(--pl-gris, #5F6B7A); font: 500 10.5px/15px var(--pl-mono, ui-monospace, monospace); font-style: normal; }
+.pl-exp-cobro { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 96px; }
+.pl-exp-cobro-texto { white-space: nowrap; }
+.pl-exp-cobro-texto em { font: 400 11.5px var(--pl-letra, system-ui); font-style: normal; color: var(--pl-gris, #5F6B7A); }
+.pl-exp-cobro[data-tono='bien'] .pl-exp-cobro-texto { color: var(--pl-turquesa-hondo, #0B8A7E); font-family: var(--pl-letra, system-ui); font-weight: 500; }
+.pl-exp-cobro[data-tono='vencida'] .pl-exp-cobro-texto, .pl-exp-cobro[data-tono='vencida'] .pl-exp-cobro-texto em { color: var(--pl-rojo, #C2362B); }
+.pl-exp-barra { display: block; width: 56px; height: 4px; border-radius: 2px; background: var(--pl-linea, #DCE3EB); overflow: hidden; }
+.pl-exp-barra > span { display: block; height: 100%; border-radius: 2px; background: var(--pl-turquesa, #12BFAE); }
+.pl-exp-cobro[data-tono='vencida'] .pl-exp-barra > span { background: var(--pl-rojo, #C2362B); }
+.pl-exp-cobro[data-tono='parte'] .pl-exp-barra > span { background: var(--pl-azul, #0B4F7C); }
+.pl-exp-enlace { padding: 0; border: 0; background: none; color: var(--pl-azul, #0B4F7C); font: inherit; text-decoration: underline; cursor: pointer; }
+.pl-exp-cargando { padding: 30px; text-align: center; color: var(--pl-gris, #5F6B7A); font-size: 12.5px; }
+.pl-exp-avisos:empty { display: none; }
+.pl-exp-avisos { flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 14px 8px; }
+.pl-exp-aviso { margin: 0; padding: 5px 10px; border-radius: 6px; background: var(--pl-ambar-suave, #FFF1DC); color: #6B3B00; font-size: 12px; line-height: 1.4; }
+.pl-exp-aviso[data-tono='mal'] { background: var(--pl-rojo-suave, #FDECEA); color: #8E2219; }
+.pl-exp-avisos .s-aviso-lista { margin: 0; padding: 5px 10px; border-radius: 6px; font-size: 12px; }
+
+/* ── La ficha ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.pl-exp-ficha { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; font-family: var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif); color: var(--pl-tinta, #16202E); }
+.pl-exp-ficha .kp-ventana { flex: 1; min-height: 0; border: 0; }
+.pl-exp-ficha .kp-ventana-cuerpo { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.pl-exp-ficha .kp-ventana-pestanas:empty { display: none; }
+.pl-exp-dos { flex: 1; min-height: 0; display: flex; }
+.pl-exp-izq { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.pl-exp-dos > .kf-panel {
+  flex: 0 0 auto; width: clamp(240px, var(--kf-doc, 420px), calc(100% - 850px)); min-height: 0; display: flex; flex-direction: column;
+  background: #E4E9EF; border-left: 1px solid var(--pl-linea, #DCE3EB);
+}
+.pl-exp-dos > .kf-panel .kf-panel-erp10 { position: relative; flex-shrink: 0; height: 34px; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #fff; border-bottom: 1px solid var(--pl-linea, #DCE3EB); }
+.pl-exp-dos > .kf-panel .kf-panel-erp10 > button { position: static; width: 28px; height: 26px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--pl-gris, #5F6B7A); cursor: pointer; }
+.pl-exp-dos > .kf-panel .kf-panel-erp10 > button svg { width: 16px; height: 16px; }
+.pl-exp-dos > .kf-panel .kf-panel-erp10 > button:hover:not(:disabled) { background: var(--pl-fondo, #EEF2F6); color: var(--pl-tinta, #16202E); }
+.pl-exp-dos > .kf-panel .kf-panel-erp10 > button:disabled { color: #C2CAD3; cursor: default; }
+.pl-exp-dos > .kf-panel .kf-panel-erp10-hueco { flex: 1; }
+.pl-exp-dos > .kf-panel .kf-panel-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: 10px; }
+.pl-exp-dos > .kf-panel .kf-hoja { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); margin: 0 auto; }
+.pl-exp-dos > .kf-panel .kf-soltar { width: 100%; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px; border: 1.5px dashed #AFC0D2; border-radius: 8px; background: #F6F9FC; color: var(--pl-gris, #5F6B7A); font: inherit; font-size: 12.5px; text-align: center; cursor: pointer; }
+.pl-exp-dos > .kf-panel .kf-soltar strong { color: var(--pl-tinta, #16202E); font-weight: 600; }
+.pl-exp-dos > .kf-panel .kf-soltar[data-encima='si'] { border-color: var(--pl-azul, #0B4F7C); background: var(--pl-azul-suave, #E7F0F7); }
+
+/* La ficha a la izquierda: las líneas de aviso, los recuadros y el asiento siempre a la vista abajo. */
+.pl-exp-form { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 2px 12px 6px 0; overflow: hidden; }
+.pl-exp-form > .pl-recuadro { flex-shrink: 0; }
+.pl-exp-aviso-linea { flex-shrink: 0; margin: 0; padding: 5px 12px; font-size: 12px; line-height: 1.35; border-bottom: 1px solid var(--pl-linea, #DCE3EB); }
+.pl-exp-aviso-linea[data-tono='ok'] { background: var(--pl-turquesa-suave, #E6F8F5); color: #08665D; }
+.pl-exp-aviso-linea[data-tono='falta'] { background: var(--pl-ambar-suave, #FFF1DC); color: #7A4300; }
+.pl-exp-aviso-linea[data-tono='mal'] { background: var(--pl-rojo-suave, #FDECEA); color: #8E2219; }
+.pl-exp-form .pl-recuadro-nombre h2 { padding-top: 15px; }
+.pl-exp-form .pl-recuadro-nombre .pl-exp-mas { margin-top: 2px; }
+.pl-exp-mas { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--pl-azul, #0B4F7C); font: inherit; font-size: 11.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.pl-exp-mas:disabled { color: #B0B9C4; cursor: default; }
+.pl-exp-mas small { display: block; font-size: 10px; color: var(--pl-gris-claro, #8A95A3); font-weight: 400; }
+.pl-exp-total { align-self: stretch; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; padding: 3px 10px; border-radius: 6px; background: var(--pl-azul-suave, #E7F0F7); }
+.pl-exp-total small { font-size: 11px; color: #3B5872; }
+.pl-exp-total b { font: 600 17px/1.15 var(--pl-mono, ui-monospace, monospace); color: var(--pl-azul-hondo, #243349); }
+.pl-exp-total[data-ambar='si'] { background: var(--pl-ambar-suave, #FFF1DC); }
+.pl-exp-nota { display: flex; gap: 6px; margin: 0; font-size: 11.5px; line-height: 1.35; color: var(--pl-gris, #5F6B7A); }
+.pl-exp-enlace-barra { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 7px; border-radius: 6px; color: var(--pl-azul, #0B4F7C); font-size: 12.5px; text-decoration: none; white-space: nowrap; }
+.pl-exp-enlace-barra:hover { background: #E9EEF4; }
+.pl-exp-enlace-barra[aria-disabled='true'] { color: #B7C0CA; pointer-events: none; }
+.pl-exp-doc { display: flex; align-items: center; gap: 6px; margin: 0 4px; font-size: 12px; color: var(--pl-gris, #5F6B7A); }
+.pl-exp-doc .pl-caja { width: 86px; }
+.pl-exp-barra-estado { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--pl-gris, #5F6B7A); }
+.pl-exp-barra-estado .kf-cola { white-space: nowrap; }
+.pl-exp-oculto { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Lo de hoy que vive dentro de una casilla de la piel (el buscador con su lista, la casilla con lupa, la fecha). */
+.pl-exp-ficha .pl-caja > .kf-con-sugerencias,
+.pl-exp-ficha .pl-caja > .kp-con-lupa,
+.pl-exp-ficha .pl-caja .kp-con-lupa { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; }
+.pl-exp-ficha .pl-caja .kf-con-sugerencias input,
+.pl-exp-ficha .pl-caja .kp-con-lupa input { flex: 1; min-width: 0; height: 100%; padding: 0 7px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 12.5px; box-shadow: none; }
+.pl-exp-ficha .pl-caja .kp-lupa-boton,
+.pl-exp-ficha .pl-caja .kp-con-lupa > button { position: static; width: 24px; height: 24px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-left: 1px solid #E6EBF1; border-radius: 0; background: none; color: var(--pl-gris, #5F6B7A); cursor: pointer; }
+.pl-exp-ficha .pl-caja .kf-sugerencias { position: absolute; top: calc(100% + 2px); left: -1px; z-index: 40; min-width: 280px; max-height: 260px; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid #B9C6D4; border-radius: 6px; box-shadow: 0 10px 24px rgba(22, 32, 46, .18); font-size: 12.5px; }
+.pl-exp-ficha .pl-caja .kf-sugerencias li { padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+.pl-exp-ficha .pl-caja .kf-sugerencias li[aria-selected='true'] { background: var(--pl-azul-suave, #E7F0F7); }
+.pl-exp-ficha .pl-caja[data-ambar='si'] { border-color: #E0A84E; background: #FFFBEF; }
+.pl-exp-ficha .pl-caja select:disabled { color: #4A5565; cursor: default; }
+
+/* «El asiento que se genera», abajo, siempre a la vista: crece con el sitio que queda. */
+.pl-exp-asiento { flex: 1 1 0; min-height: 118px; display: flex; margin: 6px 0 0 76px; }
+.pl-exp-asiento .pl-caja-panel { min-height: 0; }
+.pl-exp-asiento .pl-rejilla td, .pl-exp-asiento .pl-rejilla th { padding-top: 3px; padding-bottom: 3px; }
+.pl-exp-asiento .pl-rejilla tbody td { height: 22px; }
+.pl-exp-asiento tr[data-grupo='cobro'] td { background: #FAFCFE; }
+.pl-exp-asiento .pl-exp-grupo { color: var(--pl-gris, #5F6B7A); font-size: 11.5px; }
+.pl-exp-asiento-pie { display: flex; align-items: center; gap: 16px; width: 100%; font-size: 12px; color: var(--pl-gris, #5F6B7A); }
+.pl-exp-asiento-pie > :first-child { margin-right: auto; }
+.pl-exp-asiento-pie b { font-family: var(--pl-mono, ui-monospace, monospace); color: var(--pl-tinta, #16202E); }
+
+/* «Otros datos»: el desglose del IVA (tipo de factura, clave, desglose), en su recuadro, plegable. */
+.pl-exp-otros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+.pl-exp-otros .pl-campo { min-width: 0; }
+.pl-exp-marcas { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11.5px; color: var(--pl-gris, #5F6B7A); }
+.pl-exp-marcas label { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Ajustes de la ficha: los fieldset sin marco; menos aire entre recuadros para que el asiento se vea entero a 1366 × 768. */
+.pl-exp-campos { min-width: 0; margin: 0; padding: 0; border: 0; }
+.pl-exp-form .pl-recuadro { padding: 3px 0 4px; }
+.pl-exp-form .pl-recuadro-filas { gap: 3px; }
+.pl-exp-form .pl-campo { gap: 1px; }
+.pl-exp-mas-chico { width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: var(--pl-azul, #0B4F7C); color: #fff; font: 600 12px/1 var(--pl-letra, system-ui); cursor: pointer; }
+.pl-exp-mas-chico[aria-expanded='true'] { background: var(--pl-gris, #5F6B7A); }
+.pl-exp-total small { white-space: nowrap; }
+.pl-exp-quitar { align-self: center; }
+.pl-exp-duda { flex-shrink: 0; margin: 4px 0 0 76px; }
+
+/* La ficha de la piel usa todo el ancho de su ventana (como la maqueta a 1920: la ficha y el PDF reparten el sitio). */
+.pl-exp-ficha .kp-ventana { max-width: none; width: 100%; }
+/* Las casillas de hoy (.kf-ficha input) dentro de la caja de la piel: sin su marco; la caja pone el marco. */
+.pl-exp-ficha .pl-caja input:not([type='checkbox']):not([type='file']), .pl-exp-ficha .pl-caja select {
+  height: 100%; padding: 0 7px; border: 0; border-radius: 0; outline: 0; background: transparent; color: var(--pl-tinta, #16202E); font: inherit; font-size: 12.5px;
+}
+.pl-exp-ficha .pl-caja select { padding: 0 3px; }
+.pl-exp-ficha .pl-caja input:focus, .pl-exp-ficha .pl-caja select:focus { outline: 0; border: 0; }
+.pl-exp-ficha .pl-caja input[readonly]:not([type='checkbox']) { background: transparent; }
+.pl-exp-ficha .pl-caja[data-viene='gris'] input:not([type='checkbox']):not([type='file']), .pl-exp-ficha .pl-caja[data-viene='gris'] select { color: #4A5565; }
+.pl-exp-ficha .pl-caja input.pl-num:not([type='checkbox']) { text-align: right; font-family: var(--pl-mono, ui-monospace, monospace); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pl-exp-ficha .pl-caja input.pl-codigo:not([type='checkbox']) { font-family: var(--pl-mono, ui-monospace, monospace); font-size: 12px; }
+.pl-exp-ficha .pl-caja input[aria-invalid='true'] { color: var(--pl-rojo, #C2362B); }
+.pl-exp-ficha .pl-caja input[data-duda='si']:not([type='checkbox']) { border: 0; background: transparent; }

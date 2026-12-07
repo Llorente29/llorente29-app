@@ -115,3 +115,68 @@
 
 /* «Abrir el asiento» sin movimiento marcado: se ve, pero apagado. */
 .kl-listado .kf-enlace:disabled { color: var(--k-apoyo); text-decoration: none; cursor: default; }
+
+/* ── E4 (06/12) · Los botones de ERP10 y el panel «Datos del informe» ─── */
+.kl-cabecera { flex-wrap: wrap; }
+.kl-cabecera-botones { align-items: center; flex-wrap: wrap; }
+.kl-cabecera-botones .kf-boton-hueco { height: 28px; }
+.kl-guardadas { height: 28px; padding: 0 6px; border: 1px solid var(--kf-casilla-borde); border-radius: 4px; background: var(--k-blanco); color: var(--k-tinta); font: inherit; }
+.kl-nombrar { display: inline-flex; gap: 6px; }
+.kl-nombrar input { height: 26px; width: 150px; padding: 0 8px; border: 1px solid var(--kf-casilla-borde); border-radius: 4px; font: inherit; }
+.kl-hecho { margin: 0 14px 4px; color: var(--k-apoyo); font-size: 12px; }
+
+.kl-plegar { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 1px solid var(--k-borde); border-radius: 4px; background: #f3f5f7; color: var(--k-tinta); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.kl-plegar[aria-expanded='true'] { background: var(--k-azul-claro); border-color: var(--k-azul); }
+.kl-plegar span { width: 12px; color: var(--k-apoyo); }
+
+.kl-panel {
+  flex-shrink: 0; max-height: 46vh; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px;
+  margin: 0 0 8px; padding: 8px; border: 1px solid var(--k-borde); border-radius: 4px; background: #fafbfc;
+}
+.kl-grupo { margin: 0; padding: 4px 10px 8px; border: 1px solid var(--k-borde); border-radius: 4px; background: var(--k-blanco); display: flex; flex-direction: column; gap: 5px; }
+.kl-grupo legend { padding: 0 4px; color: var(--k-tinta); font-weight: 700; font-size: 12.5px; }
+.kl-op { display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 12px; color: var(--k-tinta); }
+.kl-op > span { display: flex; gap: 6px; align-items: baseline; color: var(--k-apoyo); }
+.kl-op select, .kl-op input:not([type='checkbox']) {
+  height: 26px; padding: 0 8px; border: 1px solid var(--kf-casilla-borde); border-radius: 4px; background: var(--k-blanco); color: var(--k-tinta); font: inherit; min-width: 0;
+}
+.kl-op .kf-con-sugerencias input { width: 100%; }
+.kl-op-casilla { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.kl-op-casilla > span { color: var(--k-tinta); }
+.kl-op[data-aun] { opacity: 0.62; cursor: default; }
+.kl-op[data-aun] select, .kl-op[data-aun] input { background: #f3f5f7; }
+.kl-aun, .kl-mejora, .kl-impresion { font-style: normal; font-size: 10.5px; padding: 0 5px; border-radius: 8px; white-space: nowrap; }
+.kl-aun { background: #eef0f2; color: var(--k-apoyo); }
+.kl-mejora { background: var(--k-azul-claro); color: var(--k-azul); }
+.kl-impresion { color: var(--k-apoyo); }
+
+/* El balance y la PyG: las partidas sin subrayar (no son cuentas); el resumen del libro de IVA, como los grupos. */
+.kl-tabla tr[data-clase='partida'] { font-weight: 600; }
+.kl-tabla tr[data-clase='resumen'] { background: #f3f5f7; font-weight: 700; }
+.kl-tabla tr[data-clase='resumen'][data-nivel='1'] { background: transparent; font-weight: 600; }
+
+/* E4 · Las cinco salidas de ERP10 (Pantalla, Imprimir, PDF, XLS, Correo): arriba a la izquierda de cada ventana de Listados. */
+.kl-salidas-ventana { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 4px 8px 2px; background: #fff; }
+.kl-salidas { flex-shrink: 0; display: flex; align-items: center; gap: 2px; }
+.kl-listado > .kl-salidas { padding: 4px 6px 0; }
+.kl-salida { display: inline-grid; place-items: center; width: 32px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: none; color: #0f3d2e; cursor: pointer; }
+.kl-salida:hover:not(:disabled) { background: var(--k-azul-claro, #e8f1fb); border-color: #b9cde3; }
+.kl-salida[aria-pressed='true'] { background: var(--k-azul-claro, #e8f1fb); border-color: var(--k-azul, #0b5281); }
+.kl-salida:disabled { color: #b8c0c8; cursor: default; }
+.kl-salidas-aviso { color: var(--k-apoyo, #5b6670); font-size: 12px; }
+
+/* E4 · A todo el ancho (comparativas, balance, PyG) y prieto con muchas columnas. */
+.kl-listado[data-ancho] .kl-cuerpo { grid-template-columns: minmax(0, 1fr); }
+.kl-listado[data-compacta] .kl-tabla { font-size: 12px; }
+.kl-listado[data-compacta] .kl-tabla th, .kl-listado[data-compacta] .kl-tabla td { padding: 0 4px; }
+.kl-listado[data-compacta] .kl-tabla { font-size: 11.5px; }
+.kl-listado[data-compacta] .kl-tabla th, .kl-listado[data-compacta] .kl-tabla td { padding: 0 3px; text-overflow: clip; }
+.kl-listado[data-compacta] .kl-total .kl-abrir { display: none; }
+/* E4 · La hoja con muchas columnas (comparativas): más ancha y más prieta, como sale en el PDF apaisado. */
+.kl-hoja[data-compacta] { max-width: 1180px; padding: 24px 22px 18px; }
+.kl-hoja[data-compacta] .kl-hoja-tabla th, .kl-hoja[data-compacta] .kl-hoja-tabla td { padding: 3px 2px; text-overflow: clip; }
+
+/* E4c · «Descarga de documentos» (E-/R-Facturas): aparte de las cinco salidas, como en ERP10. */
+.kl-salida-documentos { margin-left: 14px; }
+/* E4c · Lo fijo de ERP10 (Tipo de libro registro): se ve en gris y no se cambia, sin «Aún no está en Sumied». */
+.kl-op select[data-fijo] { color: #6b7680; background: #f2f4f5; }

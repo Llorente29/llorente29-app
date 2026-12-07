@@ -65,6 +65,13 @@ import {
   ventanaDe,
 } from '@/modules/conta/documentos/recibidas'
 import { FichaSoporte } from '@/modules/conta/documentos/FichaSoporte'
+import { usePestana } from '@/modules/conta/diseno/plantillas'
+import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
+import { Filtro } from '@/modules/conta/piel/piezas'
+import { ListaRecibidas } from '@/modules/conta/piel/recibidas/ListaRecibidas'
+import { OPERACIONES_FILTRO, detalleDelLibroRecibidas, filtrarPiel, filtrosPielDe, mesPorIntroduccion, ventanaPiel } from '@/modules/conta/piel/recibidas/lista'
+import { libroDeRecibidas, pagadoDeFacturas, proveedoresConCuenta, serieDeRecibidas } from '@/modules/conta/piel/recibidas/servicioLista'
+import { excelLibroRecibidas } from '@/modules/conta/libros/exportar'
 import { AclararDocumento } from '@/modules/conta/documentos/AclararDocumento'
 
 const ACEPTA = 'application/pdf,image/jpeg,image/png,image/webp'
@@ -74,6 +81,10 @@ export default function DocumentosPage() {
   const { accountId, cargando, userName, userId } = useCuentaConta()
   const { activa } = useEmpresas()
   const movil = useIsMobile()
+  // D2 · La piel nueva: la persona la lleva encendida y la lista está en una ventana del núcleo (en el ordenador).
+  const aspectoNuevo = useAspectoNuevo()
+  const enPestana = usePestana() !== null
+  const piel = aspectoNuevo && enPestana && !movil
   const solo = useProductoSolo()
   const producto = productoDeDocumentos(solo, MARCA.nombre)
   const { local: ejeLocal } = useAnalitica()
@@ -83,7 +94,9 @@ export default function DocumentosPage() {
   const hoy = hoyEnMadrid()
   const f = filtrosDe(query)
   const fila = query.get('fila')
-  const { desde, hasta } = ventanaDe(f.mes, hoy)
+  // D3 · Con la piel, «por fecha de» y «Operación» (?por= ?op=); por introducción con un mes, se lee también lo de antes.
+  const fp = filtrosPielDe(query)
+  const { desde, hasta } = piel ? ventanaPiel(f.mes, hoy, fp) : ventanaDe(f.mes, hoy)
   const [vuelta, setVuelta] = useState(0)
   const datos = useLeer(activa ? () => leerDocumentos(activa.id, desde, hasta) : null, `${activa?.id}:${desde}:${hasta}:${vuelta}`)
   const ids = useMemo(() => (datos.datos?.filas ?? []).filter((x) => x.tipo === 'factura').map((x) => x.id), [datos.datos])
@@ -107,6 +120,13 @@ export default function DocumentosPage() {
     }
     return m
   }, [extras.datos, sol])
+  // D3 · Solo con la piel: el libro de recibidas, la serie 2, los pagos y el NIF y la cuenta de cada proveedor (servicioLista.ts).
+  const libro = useLeer(piel && accountId && activa ? () => libroDeRecibidas(accountId, activa.id, desde, hasta) : null, `${accountId}:${activa?.id}:${desde}:${hasta}:${vuelta}:libro-recibidas`)
+  const serie = useLeer(piel && activa ? () => serieDeRecibidas(activa.id, desde, hasta) : null, `${activa?.id}:${desde}:${hasta}:${vuelta}:serie2`)
+  const pagados = useLeer(piel && accountId && ids.length ? () => pagadoDeFacturas(accountId, ids) : null, `${accountId}:${ids.join(',')}:${vuelta}:pagados`)
+  const provs = useLeer(piel && accountId && activa ? () => proveedoresConCuenta(accountId, activa.id) : null, `${accountId}:${activa?.id}:proveedores-cuenta`)
+  const detalle = useMemo(() => detalleDelLibroRecibidas(libro.datos ?? []), [libro.datos])
+  const enSerie = useMemo(() => new Map((serie.datos ?? []).map((x) => [x.id, x])), [serie.datos])
   const [deshaciendo, setDeshaciendo] = useState<string | null>(null)
   // D06 · Validar en bloque (tablero 2b): en «Por revisar», el veredicto de cada fila (el de su ficha), y las que se marcan.
   const enBloque = f.pestana === 'por-revisar'
@@ -167,9 +187,13 @@ export default function DocumentosPage() {
   const d = datos.datos
   const todasLasFilas = (d?.filas ?? []).map((x) => (correos.datos?.has(x.id) ? { ...x, correo: correos.datos.get(x.id)! } : x))
     .filter((x) => !soloPasadas || (pasadas.datos?.ids.includes(x.id) ?? true))
-  const base = filtrarSinPestana(todasLasFilas, mapa, f)
+  // D3 · Con la piel, los filtros de la piel antes (el mes por la fecha de introducción, la operación); sin ella, nada cambia.
+  const porIntro = piel && mesPorIntroduccion(f.mes, fp)
+  const fl = porIntro ? { ...f, mes: '' } : f
+  const enLaLista = piel ? filtrarPiel(todasLasFilas, f.mes, fp, { enSerie, detalle }) : todasLasFilas
+  const base = filtrarSinPestana(enLaLista, mapa, fl)
   const pestanas = pestanasConNumero(base, mapa)
-  const filas = filasDeLaLista(todasLasFilas, mapa, f)
+  const filas = filasDeLaLista(enLaLista, mapa, fl)
   const t = totales(filas, mapa)
   const nombrePestana = pestanas.find((p) => p.id === f.pestana)?.etiqueta ?? 'Todas'
   const pv = listas.datos
@@ -332,21 +356,17 @@ export default function DocumentosPage() {
   const botonSubir = (
     <Boton variante="principal" icono="nuevo" onClick={() => ficheros.current?.click()} disabled={!!subiendo}>Subir factura</Boton>
   )
-  return (
-    <div className="s-pagina cxso-documentos">
-      <EncabezadoPagina
-        titulo="Facturas recibidas"
-        frase={fraseDeLaLista({ correo: !!d?.correo.activo, recibeMercancia: !!d?.recibe_mercancia, solo: producto.solo })}
-        secundarios={!movil && <Boton icono="descargar" onClick={exportar} disabled={filas.length === 0}>Exportar</Boton>}
-        masAcciones={mas}
-        principal={botonSubir}
-      />
+  const avisoCaida = <>
       <AvisoLecturaCaida companyId={activa?.id} />
+    </>
+  const entradas = <>
       <input ref={ficheros} type="file" multiple accept={ACEPTA} className="s-oculto" aria-label="Elegir facturas para subir"
         onChange={(e) => void subir(e.target.files)} data-prueba="subir-ficheros" />
       <input ref={camara} type="file" accept="image/*" capture="environment" className="s-oculto" aria-label="Hacer una foto a una factura"
         onChange={(e) => void subir(e.target.files)} />
 
+    </>
+  const avisosArriba = <>
       <div role="status" aria-live="polite">
         {subiendo && <p className="s-aviso-lista">Subiendo y leyendo {subiendo.de === 1 ? 'la factura' : `${subiendo.i + 1} de ${subiendo.de}`}…</p>}
         {subidas && <ResultadoSubida subidas={subidas} />}
@@ -382,25 +402,8 @@ export default function DocumentosPage() {
       <AsientosDeCompras />
       <LoQueNoHePodido donde={DONDE.recibidas} />
 
-      <PestanasEstado etiqueta="Estado de las facturas" pestanas={pestanas} actual={f.pestana} alCambiar={(id) => cambiar({ ver: id })} sinNumeros={!d}
-        derecha={!movil && porRevisar > 0 && <button type="button" className="s-boton s-boton-enlace" onClick={revisarUnaAUna}>Revisarlas de una en una <Icono nombre="siguiente" /></button>} />
-
-      <FiltrosLista etiqueta="Filtros de las facturas">
-        <FiltroBuscar valor={f.q} alCambiar={(q) => cambiar({ q })} placeholder="Proveedor, número o importe" etiqueta="Buscar factura" />
-        <FiltroSelector etiqueta="Fecha" valor={f.mes} alCambiar={(mes) => cambiar({ mes })}
-          opciones={[{ valor: '', texto: 'Últimos 12 meses' }, ...meses(hoy).map((m) => ({ valor: m.valor, texto: m.nombre }))]} />
-        <FiltroSelector etiqueta="Proveedor" valor={f.prov} alCambiar={(prov) => cambiar({ prov })}
-          opciones={[{ valor: '', texto: 'Todos' }, ...proveedores.map(([id, n]) => ({ valor: id, texto: n }))]} />
-        {ejeLocal && (
-          <FiltroSelector etiqueta={ejeLocal.nombre} valor={f.local} alCambiar={(local) => cambiar({ local })}
-            opciones={[{ valor: '', texto: 'Todos' }, { valor: 'comun', texto: 'Común' }, ...locales.map((l) => ({ valor: l, texto: l }))]} />
-        )}
-        {masFiltros
-          ? <FiltroSelector etiqueta="Cómo llegó" valor={f.canal} alCambiar={(canal) => cambiar({ canal })}
-              opciones={[{ valor: '', texto: 'De cualquier forma' }, ...canales.map((c) => ({ valor: c, texto: NOMBRE_CANAL[c] ?? c }))]} />
-          : <button type="button" className="s-boton s-boton-enlace" onClick={() => setMasFiltros(true)}>Más filtros</button>}
-      </FiltrosLista>
-
+    </>
+  const avisosAbajo = <>
       {otras.length > 1 && (
         <div className="cxso-que" role="group" aria-label="Qué es">
           <span>Qué es:</span>
@@ -421,6 +424,8 @@ export default function DocumentosPage() {
         <p className="s-aviso-lista" role="status">La factura que mirabas ya no sale en «{nombrePestana}» con estos filtros{f.pestana === 'por-revisar' ? ': la validaste o cambió de estado' : ''}. La tienes en «Todas».</p>
       )}
 
+    </>
+  const enBloqueArriba = <>
       {enBloque && d && filas.length > 0 && (
         <div className="s-bloque-acciones">
           {listas.error && <span className="s-aviso-lista" data-tono="falta" role="alert">No he podido comprobar cuáles están listas: {listas.error} <button type="button" className="s-boton s-boton-enlace" onClick={listas.recargar}>Reintentar</button></span>}
@@ -437,6 +442,125 @@ export default function DocumentosPage() {
           facturas={marcadasListas.map((id) => { const x = filas.find((y) => y.id === id)!; return { cuenta: pv?.get(id)?.cuenta ?? null, base: mapa.get(id)?.base ?? null, total: x.total, local: localDeFila(x, mapa.get(id)) } })}
           alCancelar={() => setConfirmando(false)} alValidar={() => void validarMarcadas()} />
       )}
+    </>
+  // D3 · «Exportar libro registro»: las anotaciones del libro de recibidas de las marcadas (o, sin marcar, de las que se ven).
+  const deEstas = new Set(filas.filter((x) => (marcadasVivas.length ? marcadasVivas.includes(x.id) : true)).map((x) => x.asiento?.id).filter((x): x is string => !!x))
+  const anotacionesExportables = (libro.datos ?? []).filter((a) => a.book === 'received' && deEstas.has(a.entryId) && !a.voidedAt)
+  const libroExportable = {
+    marcadas: marcadasVivas.length,
+    puede: anotacionesExportables.length > 0,
+    titulo: !libro.datos ? 'Leyendo el libro de recibidas…'
+      : anotacionesExportables.length ? `El libro registro de ${marcadasVivas.length ? 'las marcadas' : 'las que se ven'} (formato AEAT, hoja RECIBIDAS): ${plural(new Set(anotacionesExportables.map((a) => a.entryId)).size, 'factura contabilizada', 'facturas contabilizadas')}`
+        : `${marcadasVivas.length ? 'Las marcadas' : 'Las que se ven'} no tienen anotación en el libro: solo están las contabilizadas`,
+    exportar: () => { excelLibroRecibidas(`libro-registro-recibidas-${f.mes || 'ultimos-12-meses'}.xlsx`, anotacionesExportables) },
+  }
+  const falloPiel = [libro.error && `el libro de recibidas (${libro.error})`, serie.error && `la serie 2 (${serie.error})`, pagados.error && `los pagos (${pagados.error})`, provs.error && `los proveedores (${provs.error})`].filter(Boolean)
+  const avisoPiel = falloPiel.length > 0 && (
+    <p className="s-aviso-lista" data-tono="falta" role="alert">No he podido leer {falloPiel.join(', ')}: lo que sale de ahí va con «—». <button type="button" className="s-boton s-boton-enlace" onClick={() => setVuelta((v) => v + 1)}>Reintentar</button></p>
+  )
+  // D2 · Con el aspecto nuevo y en una ventana del núcleo, la misma lista con la piel nueva (la v0); si no, la de hoy, igual.
+  if (piel) {
+    return (
+      <>
+        {entradas}
+        <ListaRecibidas
+          debajo={<>Serie 2 Facturas recibidas · {f.mes ? meses(hoy).find((m) => m.valor === f.mes)?.nombre ?? f.mes : 'Últimos 12 meses'}{porRevisar > 0 ? ` · ${porRevisar.toLocaleString('es-ES')} por revisar` : ''}</>}
+          avisos={<div className="cxso-documentos">{avisoCaida}{avisosArriba}{avisoPiel}{avisosAbajo}</div>}
+          encima={<div className="cxso-documentos">{enBloqueArriba}</div>}
+          filas={filas} extras={mapa} nombre={nombre}
+          cargando={(!d && !datos.error) || (porIntro && !serie.datos && !serie.error) || (!!fp.op && !libro.datos && !libro.error)}
+          mas3={{ enSerie, detalle, pagados: pagados.datos ?? new Map(), proveedores: provs.datos ?? new Map() }}
+          libro={libroExportable}
+          debajoDelProveedor={(x) => <>{propuesto(x)}{porqueDelCorreo(x)}</>}
+          estado={(x) => estadoDeFila(x, mapa.get(x.id))}
+          pestanas={pestanas} actual={f.pestana} elegirPestana={(id) => cambiar({ ver: id })}
+          motivo={enBloque && filas.some((x) => mapa.get(x.id)?.motivo) ? (x) => <MotivoRevisar x={x} motivo={mapa.get(x.id)?.motivo} /> : undefined}
+          lista={enBloque ? (x) => <ListaParaValidar p={pv?.get(x.id)} cargando={!pv && !listas.error} /> : undefined}
+          porqueSola={f.pestana === 'solas' ? (x) => <span>{mapa.get(x.id)?.sola}{' '}
+            <button type="button" className="s-boton s-boton-enlace" disabled={deshaciendo === x.id} data-prueba="deshacer-sola"
+              onClick={(ev) => { ev.stopPropagation(); void deshacer(x) }}>{deshaciendo === x.id ? 'Deshaciendo…' : 'Deshacer'}</button></span> : undefined}
+          marcas={{
+            marcadas: new Set(marcadasVivas),
+            alMarcar: (id, si) => setMarcadas((m) => { const n = new Set(m); if (si) n.add(id); else n.delete(id); return n }),
+            alMarcarTodas: (si) => setMarcadas(si ? new Set(filas.map((x) => x.id)) : new Set()),
+          }}
+          local={ejeLocal ? { nombre: ejeLocal.nombre, de: (x) => localDeFila(x, mapa.get(x.id)) } : null}
+          filtros={<>
+            <Filtro nombre="Periodo"><select aria-label="Periodo" value={f.mes} onChange={(e) => cambiar({ mes: e.target.value })}>
+              <option value="">Últimos 12 meses</option>{meses(hoy).map((m) => <option key={m.valor} value={m.valor}>{m.nombre}</option>)}</select></Filtro>
+            <Filtro nombre="por fecha de"><select aria-label="Periodo por fecha de" value={fp.por} onChange={(e) => cambiar({ por: e.target.value === 'factura' ? 'factura' : null })}
+              title="El periodo, por la fecha de introducción (la del asiento; sin asiento, el día que llegó) o por la de la factura">
+              <option value="introduccion">Introducción</option><option value="factura">Factura</option></select></Filtro>
+            <Filtro nombre="Operación"><select aria-label="Operación" value={fp.op} onChange={(e) => cambiar({ op: e.target.value || null })}
+              title="La del libro de recibidas: las que aún no están contabilizadas no tienen operación">
+              <option value="">Todas</option>{OPERACIONES_FILTRO.map((o) => <option key={o.clave} value={o.clave}>{o.texto}</option>)}</select></Filtro>
+            <Filtro nombre="Proveedor"><select aria-label="Proveedor" value={f.prov} onChange={(e) => cambiar({ prov: e.target.value })}>
+              <option value="">Todos</option>{proveedores.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></Filtro>
+            {ejeLocal && <Filtro nombre={ejeLocal.nombre}><select aria-label={ejeLocal.nombre} value={f.local} onChange={(e) => cambiar({ local: e.target.value })}>
+              <option value="">Todos</option><option value="comun">Común</option>{locales.map((l) => <option key={l} value={l}>{l}</option>)}</select></Filtro>}
+            {masFiltros
+              ? <Filtro nombre="Cómo llegó"><select aria-label="Cómo llegó" value={f.canal} onChange={(e) => cambiar({ canal: e.target.value })}>
+                <option value="">De cualquier forma</option>{canales.map((c) => <option key={c} value={c}>{NOMBRE_CANAL[c] ?? c}</option>)}</select></Filtro>
+              : <button type="button" className="s-boton s-boton-enlace" onClick={() => setMasFiltros(true)}>Más filtros</button>}
+            <Filtro crece><input aria-label="Buscar factura" placeholder="Proveedor, número o importe" defaultValue={f.q} key={f.q}
+              onKeyDown={(e) => { if (e.key === 'Enter') cambiar({ q: e.currentTarget.value }) }} onBlur={(e) => { if (e.currentTarget.value !== f.q) cambiar({ q: e.currentTarget.value }) }} /></Filtro>
+          </>}
+          orden={f.orden} alOrdenar={(c) => cambiar({ orden: escribirOrden({ columna: c, sentido: f.orden.columna === c && f.orden.sentido === 'desc' ? 'asc' : 'desc' }) })}
+          fila={fila} alElegir={(x) => setQuery(new URLSearchParams(conCambio(search, { fila: x.id })), { replace: true })} alAbrir={abrir}
+          vacio={f.pestana === 'por-revisar' && !f.q && !f.prov && !f.local && !f.canal && !fp.op
+            ? <><strong>Todo al día.</strong> No queda ninguna factura por revisar{f.mes ? ' este mes' : ''}.</>
+            : <>Ninguna factura con estos filtros. <button type="button" className="s-boton s-boton-enlace" onClick={() => cambiar({ q: null, prov: null, local: null, canal: null, que: null, op: null })}>Quitar los filtros</button></>}
+          totales={t}
+          acciones={{ exportar, puedeExportar: filas.length > 0, subir: () => ficheros.current?.click(), subiendo: !!subiendo, nueva: rutaRecibidaAMano(), mas }}
+        />
+        {aclarando && accountId && (
+          <AclararDocumento fila={aclarando} accountId={accountId} companyId={activa.id} quien={userName ?? null} alCerrar={() => setAclarando(null)}
+            alSubirFactura={() => { setAclarando(null); ficheros.current?.click() }}
+            alHecho={(m) => { setAclarando(null); setHecho(m); setVuelta((v) => v + 1); refrescarCuentasMenu() }} />
+        )}
+        {pidiendo && d && (
+          <Pedirselas companyId={activa.id} esperadas={faltan} quien={userName}
+            alCerrar={() => setPidiendo(false)} alPedir={() => setVuelta((v) => v + 1)} />
+        )}
+      </>
+    )
+  }
+  return (
+    <div className="s-pagina cxso-documentos">
+      <EncabezadoPagina
+        titulo="Facturas recibidas"
+        frase={fraseDeLaLista({ correo: !!d?.correo.activo, recibeMercancia: !!d?.recibe_mercancia, solo: producto.solo })}
+        secundarios={!movil && <Boton icono="descargar" onClick={exportar} disabled={filas.length === 0}>Exportar</Boton>}
+        masAcciones={mas}
+        principal={botonSubir}
+      />
+      {avisoCaida}
+      {entradas}
+
+      {avisosArriba}
+
+      <PestanasEstado etiqueta="Estado de las facturas" pestanas={pestanas} actual={f.pestana} alCambiar={(id) => cambiar({ ver: id })} sinNumeros={!d}
+        derecha={!movil && porRevisar > 0 && <button type="button" className="s-boton s-boton-enlace" onClick={revisarUnaAUna}>Revisarlas de una en una <Icono nombre="siguiente" /></button>} />
+
+      <FiltrosLista etiqueta="Filtros de las facturas">
+        <FiltroBuscar valor={f.q} alCambiar={(q) => cambiar({ q })} placeholder="Proveedor, número o importe" etiqueta="Buscar factura" />
+        <FiltroSelector etiqueta="Fecha" valor={f.mes} alCambiar={(mes) => cambiar({ mes })}
+          opciones={[{ valor: '', texto: 'Últimos 12 meses' }, ...meses(hoy).map((m) => ({ valor: m.valor, texto: m.nombre }))]} />
+        <FiltroSelector etiqueta="Proveedor" valor={f.prov} alCambiar={(prov) => cambiar({ prov })}
+          opciones={[{ valor: '', texto: 'Todos' }, ...proveedores.map(([id, n]) => ({ valor: id, texto: n }))]} />
+        {ejeLocal && (
+          <FiltroSelector etiqueta={ejeLocal.nombre} valor={f.local} alCambiar={(local) => cambiar({ local })}
+            opciones={[{ valor: '', texto: 'Todos' }, { valor: 'comun', texto: 'Común' }, ...locales.map((l) => ({ valor: l, texto: l }))]} />
+        )}
+        {masFiltros
+          ? <FiltroSelector etiqueta="Cómo llegó" valor={f.canal} alCambiar={(canal) => cambiar({ canal })}
+              opciones={[{ valor: '', texto: 'De cualquier forma' }, ...canales.map((c) => ({ valor: c, texto: NOMBRE_CANAL[c] ?? c }))]} />
+          : <button type="button" className="s-boton s-boton-enlace" onClick={() => setMasFiltros(true)}>Más filtros</button>}
+      </FiltrosLista>
+
+      {avisosAbajo}
+
+      {enBloqueArriba}
       {!d && !datos.error && <div className="s-lista" aria-busy="true" aria-label="Cargando las facturas"><div className="s-lista-cargando" /></div>}
       {d && (
         <TablaLista<FilaDocumento>

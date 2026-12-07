@@ -387,19 +387,36 @@ export async function documentosDeFacturas(accountId: string, sourceIds: string[
 
 // ── Retenciones y suplidos ──────────────────────────────────────────────────
 
-export interface ApunteRetencion { entryId: string; fecha: string; modelo: string; base: number; importe: number; cuenta: string; concepto: string; terceroId: string | null }
+export interface ApunteRetencion {
+  entryId: string; fecha: string; modelo: string; base: number; importe: number; cuenta: string; concepto: string; terceroId: string | null
+  /** E4c · Para el listado de ERP10: la serie y el número del asiento, el documento y el tipo de retención (su clave del 190). */
+  serie?: number; numero?: number | null; documento?: string | null; tipoId?: string | null
+}
 
-/** Los apuntes con retención (base y modelo) del periodo; el importe es lo de la 4751/4730 del apunte. */
+/**
+ * Los apuntes con retención (base y modelo) del periodo; el importe es lo de la 4751/4730 del apunte. E4c · Por páginas
+ * (la base corta en 1.000 filas sin avisar) y con la serie, el número, el documento y el tipo de retención; las cifras,
+ * las mismas.
+ */
 export async function retenciones(accountId: string, companyId: string, desde: string, hasta: string): Promise<ApunteRetencion[]> {
-  const { data, error } = await tabla('journal_ledger').select('entry_id, entry_date, withholding_model, withholding_base, debit, credit, account_code, concept, party_id')
-    .eq('account_id', accountId).eq('company_id', companyId).not('withholding_model', 'is', null).gte('entry_date', desde).lte('entry_date', hasta).order('entry_date')
-  if (error) throw new Error(mensaje('No se han podido leer las retenciones', error))
-  return ((data ?? []) as Fila[]).map((f) => ({
-    entryId: String(f.entry_id), fecha: String(f.entry_date), modelo: String(f.withholding_model), base: num(f.withholding_base),
-    // X14 · 2 · Con su signo: una retención en negativo (una devolución o una regularización) resta, no suma. La 4730 (la
-    // que nos retienen) va al debe; la 4751 (la que retenemos), al haber.
-    importe: String(f.account_code).startsWith('473') ? num(f.debit) - num(f.credit) : num(f.credit) - num(f.debit), cuenta: String(f.account_code), concepto: String(f.concept ?? ''), terceroId: txt(f.party_id),
-  }))
+  const fuera: ApunteRetencion[] = []
+  const lote = 1000
+  for (let desdeFila = 0; ; desdeFila += lote) {
+    const { data, error } = await tabla('journal_ledger').select('line_id, entry_id, entry_date, withholding_model, withholding_base, withholding_rate_id, debit, credit, account_code, concept, party_id, series, number, document_ref')
+      .eq('account_id', accountId).eq('company_id', companyId).not('withholding_model', 'is', null).gte('entry_date', desde).lte('entry_date', hasta)
+      .order('entry_date').order('line_id').range(desdeFila, desdeFila + lote - 1)
+    if (error) throw new Error(mensaje('No se han podido leer las retenciones', error))
+    const filas = (data ?? []) as Fila[]
+    for (const f of filas) fuera.push({
+      entryId: String(f.entry_id), fecha: String(f.entry_date), modelo: String(f.withholding_model), base: num(f.withholding_base),
+      // X14 · 2 · Con su signo: una retención en negativo (una devolución o una regularización) resta, no suma. La 4730 (la
+      // que nos retienen) va al debe; la 4751 (la que retenemos), al haber.
+      importe: String(f.account_code).startsWith('473') ? num(f.debit) - num(f.credit) : num(f.credit) - num(f.debit), cuenta: String(f.account_code), concepto: String(f.concept ?? ''), terceroId: txt(f.party_id),
+      serie: num(f.series), numero: numO(f.number), documento: txt(f.document_ref), tipoId: txt(f.withholding_rate_id),
+    })
+    if (filas.length < lote) break
+  }
+  return fuera
 }
 
 /** Las cuentas que la empresa usa para suplidos (enlace con papel «suplidos», C03). */

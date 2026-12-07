@@ -1,0 +1,29 @@
+{
+ "_que": "F02 · FRANGO, proveedores de ERP10 · contexto medido en PRODUCCIÓN en solo lectura (por el conector).",
+ "medido": "2026-12-07T13:45Z",
+ "tanda": {
+  "supabase/migrations/20261213T0300_f02_frango_proveedores_erp10.sql": "ea62457d2472f836a0eb3a0abee3273b"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company_account",
+   "public.company_account_link",
+   "public.company_account_log",
+   "public.supplier"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company_account": 6851,
+   "public.company_account_link": 1707,
+   "public.company_account_log": 285,
+   "public.supplier": 407
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
