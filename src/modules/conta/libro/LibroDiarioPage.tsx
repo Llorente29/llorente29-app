@@ -76,6 +76,11 @@ import { borrarVista, cumpleFiltros, guardarVista, leerVistas, miles, type Campo
 import { useAnalitica, useHosteleria } from '@/modules/conta/marco/nuevo/contexto'
 import type { EjeVista } from '@/modules/conta/esqueleto/productos'
 import { useSeVe } from '@/modules/conta/diseno/plantillas/pestana'
+import { Plus } from 'lucide-react'
+import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
+import { BarraTeclas, Boton, CabeceraLista } from '@/modules/conta/piel/piezas'
+import { subtituloDelLibro } from '@/modules/conta/libro/libroDiarioPiel'
+import '@/modules/conta/libro/libroDiarioPiel.css'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
 
@@ -186,6 +191,9 @@ export default function LibroDiarioPage() {
   const ejes = { local: !!analitica.local, marca: !!analitica.marca }
   const { activa } = useEmpresas()
   const movil = useIsMobile()
+  // D2c · La piel nueva (el interruptor de cada persona): la cabecera y la lista como las de la v0, las teclas abajo; la
+  // misma lógica y los mismos datos. Sin él, lo de hoy tal cual. En el móvil, siempre lo de hoy.
+  const pielNueva = useAspectoNuevo() && !movil
   // S01: sin hostelería, los textos no hablan de plataformas ni de liquidaciones.
   const hosteleria = useHosteleria()
   const navegar = useNavigate()
@@ -376,7 +384,15 @@ export default function LibroDiarioPage() {
   ] : []
 
   return (
-    <div className="cxd-pagina cxd-en-marco">
+    <div className={pielNueva ? 'cxd-pagina cxd-en-marco cxdp' : 'cxd-pagina cxd-en-marco'}>
+      {pielNueva ? (
+        <CabeceraLista titulo="Libro diario"
+          debajo={datos?.ejercicio && c ? subtituloDelLibro({ ejercicio: datos.ejercicio.code, mes: nombreMes(datos.mes), asientosMes: c.asientosMes, estadoMes: c.mes.texto, apoyoMes: c.mes.apoyo, sinValidar: c.mes.cerrado ? sinValidarTexto : '', resultado: c.resultado, revisar: revisables }) : undefined}
+          acciones={<>
+            {alMomento && candidatosDiez.length > 0 && <Boton onClick={() => setEnviarDiez(true)}>Validar y enviar a Diez{propuestosDiez ? ` · ${propuestosDiez}` : ''}</Boton>}
+            <Boton tipo="primario" icono={<Plus />} tecla="Ins" onClick={() => navegar(rutaNuevoAsiento())} disabled={!puedeNuevo}>Nuevo asiento</Boton>
+          </>} />
+      ) : <>
       <h2 className="cx-oculto">Libro diario</h2>
       <AccionesPantalla etiqueta="Acciones del libro diario">
         <BotonAccion principal tecla="Ins" atajo="Insert" onClick={() => navegar(rutaNuevoAsiento())} disabled={!puedeNuevo}>+ Nuevo asiento</BotonAccion>
@@ -384,11 +400,12 @@ export default function LibroDiarioPage() {
           <BotonAccion onClick={() => setEnviarDiez(true)}>Validar y enviar a Diez{propuestosDiez ? ` · ${propuestosDiez}` : ''}</BotonAccion>
         )}
       </AccionesPantalla>
+      </>}
       <Guardado texto={hecho} />
       {fallo && <div className="cx-error" role="alert">{fallo}</div>}
       {encendido && datos?.conDiezError && <p className="cx-ayuda cxt-ambar" role="note">No he podido leer cómo están con Diez las ventas por plataforma: {datos.conDiezError}</p>}
       {datos?.esperanError && <p className="cx-ayuda cxt-ambar" role="note">No he podido leer qué asientos esperan (lo que la validación pararía): {datos.esperanError}. Mientras tanto, todo lo propuesto cuenta como para revisar.</p>}
-      {datos?.ejercicio && hoyEnMadrid() >= datos.ejercicio.inicio && hoyEnMadrid() <= datos.ejercicio.fin && (
+      {!pielNueva && datos?.ejercicio && hoyEnMadrid() >= datos.ejercicio.inicio && hoyEnMadrid() <= datos.ejercicio.fin && (
         // Información, no un aviso: el día en curso no se propone hasta su cierre.
         <p className="cx-ayuda cxd-dia-en-curso" role="note">{textoDiaEnCurso(datos.horaCierre)}</p>
       )}
@@ -406,14 +423,16 @@ export default function LibroDiarioPage() {
 
       {datos?.ejercicio && c && (
         <>
-          {/* El mes, en una línea: las cifras de N11, en pequeño (lo que espera revisión va en «Te toca hoy»). */}
-          <dl className="cxd-resumen" aria-label={`Cómo va ${nombreMes(datos.mes)}`}>
+          {/* El mes, en una línea: las cifras de N11, en pequeño (lo que espera revisión va en «Te toca hoy»). D2c · Con la
+              piel, en la cabecera (subtituloDelLibro). */}
+          {!pielNueva && <dl className="cxd-resumen" aria-label={`Cómo va ${nombreMes(datos.mes)}`}>
             <div><dt>Asientos en {nombreMes(datos.mes)}</dt><dd className="cxd-resumen-cifra">{miles(c.asientosMes)}</dd><dd className="cxd-resumen-apoyo">{c.apoyoAsientos}</dd></div>
             <div><dt>{capital(nombreMes(datos.mes))}</dt><dd className="cxd-resumen-cifra">{c.mes.texto}{(() => { const p = mesPresentado(datos.mes, iva.presentados); return p ? <> <CandadoIva {...textosCandado(p)} /></> : null })()}</dd><dd className={c.mes.cerrado ? 'cxd-resumen-apoyo cxt-ambar' : 'cxd-resumen-apoyo cxt-verde'}>{c.mes.cerrado && sinValidarTexto ? `${c.mes.apoyo} · ${sinValidarTexto}` : c.mes.apoyo}</dd></div>
             <div><dt>Resultado de {nombreMes(datos.mes)}</dt>
               <dd className="cxd-resumen-cifra">{c.resultado === null ? '—' : `${c.resultado >= 0 ? '+' : ''}${euros(c.resultado)}`}</dd>
               <dd className={datos.resultadoError ? 'cxd-resumen-apoyo cxt-ambar' : 'cxd-resumen-apoyo'}>{datos.resultadoError ? `No se ha podido calcular: ${datos.resultadoError}` : c.apoyoResultado}</dd></div>
-          </dl>
+          </dl>}
+          {pielNueva && datos.resultadoError && <p className="cx-ayuda cxt-ambar" role="note">El resultado de {nombreMes(datos.mes)} no se ha podido calcular: {datos.resultadoError}</p>}
 
           {mesCerrado && (
             <div className="cx-tarjeta cxd-franja" role="status">
@@ -495,6 +514,10 @@ export default function LibroDiarioPage() {
       {enviarDiez && (
         <EnviarADiezDialogo candidatos={candidatosDiez} quien={userName} alCerrar={() => { setEnviarDiez(false); recargar() }}
           alTerminar={(t) => setHecho(`Validar y enviar a Diez: ${t}`)} />
+      )}
+      {pielNueva && (
+        <BarraTeclas teclas={[['Ins', 'asiento nuevo'], ['↑ ↓', 'moverse'], ['Intro', 'abre sus apuntes'], ['Espacio', 'marca']]}
+          derecha={datos?.ejercicio && hoyEnMadrid() >= datos.ejercicio.inicio && hoyEnMadrid() <= datos.ejercicio.fin ? textoDiaEnCurso(datos.horaCierre) : undefined} />
       )}
       {desbloqueo && datos && activa && (
         <PedirDesbloqueo mes={datos.mes} companyId={activa.id} alCerrar={() => setDesbloqueo(false)}
