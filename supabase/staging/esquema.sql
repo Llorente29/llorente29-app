@@ -14787,6 +14787,38 @@ $$;
 
 
 --
+-- Name: _conta_tpv_canal_cuenta_de(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_tpv_canal_cuenta_de(p_company uuid, p_canal text) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select k.company_account_id from public.conta_tpv_canal_cuenta k join public.company_account a on a.id = k.company_account_id and a.company_id = k.company_id
+   where k.company_id = p_company and k.canal = p_canal and a.status is distinct from 'cerrada'
+$$;
+
+
+--
+-- Name: _conta_tpv_canal_cuenta_valida(uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_tpv_canal_cuenta_valida(p_company uuid, p_cuenta uuid, p_canal text) RETURNS void
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if coalesce(btrim(p_canal), '') = '' then raise exception 'Falta el canal.' using errcode = '22023'; end if;
+  if not exists (select 1 from public.company_account where id = p_cuenta and company_id = p_company and status is distinct from 'cerrada') then
+    raise exception 'La cuenta elegida para las ventas de «%» no es de esta empresa, o está cerrada.', p_canal using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.company_account where id = p_cuenta and code like '7%') then
+    raise exception 'Las ventas de «%» van a una cuenta de ventas (del grupo 7).', p_canal using errcode = '22023';
+  end if;
+end $$;
+
+
+--
 -- Name: _conta_tpv_cliente_cuenta(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -15037,12 +15069,12 @@ $$;
 CREATE FUNCTION public._conta_tpv_propuesta(p_dia uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
-    AS $$
+    AS $_$
 declare
   v_d public.conta_tpv_dia; v_programa text; v_ventas text; v_faltan text[] := '{}';
   v_lineas jsonb := '[]'::jsonb; v_t record; v_c record; v_tasa uuid; v_477 text;
   v_debe bigint := 0; v_haber bigint := 0; v_base bigint := 0; v_nif int; v_dev int; v_c_dev bigint; v_razones jsonb;
-  v_rango text; v_contado text; v_partido jsonb;
+  v_rango text; v_contado text; v_partido jsonb; v_v record; v_sin_cuenta boolean;
   linea constant text := '{"local_id": null, "comun": true, "marca_id": null, "tercero_id": null, "documento": null, "iva": null, "retencion": null}';
 begin
   select * into v_d from public.conta_tpv_dia where id = p_dia;
@@ -15058,7 +15090,10 @@ begin
   -- La 700 de la hoja, como la propuesta de Folvy.
   select min(a.code) into v_ventas from public.company_account a
    where a.company_id = v_d.company_id and a.kind = 'template' and a.template_code = '700' and a.status is distinct from 'cerrada';
-  if v_ventas is null then v_faltan := v_faltan || 'Falta la cuenta de ventas (700) en el plan de la empresa.'::text; end if;
+  -- F03: la 700 solo hace falta si algún canal del día no tiene su cuenta de ventas.
+  select exists (select 1 from public.conta_tpv_documento d where d.dia_id = p_dia
+                  and public._conta_tpv_canal_cuenta_de(v_d.company_id, coalesce(d.canal, 'local')) is null) into v_sin_cuenta;
+  if v_ventas is null and v_sin_cuenta then v_faltan := v_faltan || 'Falta la cuenta de ventas (700) en el plan de la empresa.'::text; end if;
 
   -- Los cobros, por forma de pago y por el canal de su orden. «Deliverect» va siempre por canal.
   for v_c in
@@ -15128,10 +15163,27 @@ begin
     return jsonb_build_object('sin_propuesta', (select string_agg(x, ' ' order by o) from (select x, min(o) as o from unnest(v_faltan) with ordinality as u(x, o) group by x) z));
   end if;
 
-  v_lineas := v_lineas || (linea::jsonb || jsonb_build_object(
-    'cuenta', v_ventas, 'debe', round(greatest(-v_base, 0) / 100.0, 2), 'haber', round(greatest(v_base, 0) / 100.0, 2),
-    'concepto', 'Ventas del día · TPV ' || v_programa));
-  v_haber := v_haber + greatest(v_base, 0); v_debe := v_debe + greatest(-v_base, 0);
+  -- F03 · Las ventas, a la cuenta de su canal (conta_tpv_canal_cuenta); el canal sin cuenta, a la 700 de la hoja.
+  --       Una línea por cuenta; sin ninguna cuenta por canal, la misma línea de siempre. La base de cada canal sale de
+  --       sus facturas (conta_tpv_impuesto), la misma que suma el IVA: el total no cambia.
+  for v_v in
+    with c as (
+      select coalesce(d.canal, 'local') as canal, sum(i.base) as base
+        from public.conta_tpv_impuesto i join public.conta_tpv_documento d on d.id = i.documento_id
+       where d.dia_id = p_dia group by 1
+    )
+    select coalesce(a.code, v_ventas) as cuenta, round(sum(c.base) * 100)::bigint as b,
+           string_agg(case when c.canal = 'local' then 'en el local' else c.canal end, ', ' order by (c.canal <> 'local'), c.canal) as canales
+      from c left join public.company_account a on a.id = public._conta_tpv_canal_cuenta_de(v_d.company_id, c.canal)
+     group by 1 order by 1
+  loop
+    continue when v_v.b = 0;
+    v_lineas := v_lineas || (linea::jsonb || jsonb_build_object(
+      'cuenta', v_v.cuenta, 'debe', round(greatest(-v_v.b, 0) / 100.0, 2), 'haber', round(greatest(v_v.b, 0) / 100.0, 2),
+      'concepto', 'Ventas del día · ' || case when exists (select 1 from public.conta_tpv_canal_cuenta k where k.company_id = v_d.company_id)
+                                              then regexp_replace(v_v.canales, ', ([^,]*)$', ' y \1') || ' · ' else '' end || 'TPV ' || v_programa));
+    v_haber := v_haber + greatest(v_v.b, 0); v_debe := v_debe + greatest(-v_v.b, 0);
+  end loop;
   if v_debe <> v_haber then
     return jsonb_build_object('sin_propuesta', format('Lo cobrado (%s) y lo vendido (%s) no dan lo mismo: vuelve a subir los ficheros de ese día.',
                                                      public.conta_euros_exactos(v_debe / 100.0), public.conta_euros_exactos(v_haber / 100.0)));
@@ -15167,7 +15219,7 @@ begin
         'documento', v_d.primer_numero || case when v_d.primer_numero = v_d.ultimo_numero then '' else '-' || v_d.ultimo_numero end),
       'lineas', v_partido->'cobro'));
 end
-$$;
+$_$;
 
 
 --
@@ -15175,6 +15227,143 @@ $$;
 --
 
 COMMENT ON FUNCTION public._conta_tpv_propuesta(p_dia uuid) IS 'R05: el asiento de un día del TPV (cobros por forma de pago, ventas e IVA por tipo), o por qué no se puede proponer. Solo lee.';
+
+
+--
+-- Name: _conta_tpv_ventas_canal_rehacer(uuid, date, date, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_tpv_ventas_canal_rehacer(p_company uuid, p_desde date, p_hasta date, p_motivo text, p_quien text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_cuenta uuid; v_lote uuid := gen_random_uuid(); r record; v_p jsonb; v_nuevas jsonb; v_antes jsonb; v_resto_p jsonb; v_resto_a jsonb;
+  v_l jsonb; v_pos int; v_tpl public.journal_line; v_desde bigint; v_cadena jsonb := '[]'; v_n int := 0; v_prev text; v_ids uuid[] := '{}';
+begin
+  if coalesce(btrim(p_motivo), '') = '' or coalesce(btrim(p_quien), '') = '' then raise exception 'F03: faltan el motivo y quién.' using errcode = '22023'; end if;
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null then raise exception 'F03: esa empresa no está.' using errcode = 'P0002'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || p_company, 0));
+  if public._conta_cadena_rota(p_company) <> 0 then
+    raise exception 'F03: la cadena de huellas de la empresa ya estaba rota: no se cambia nada.' using errcode = '23514';
+  end if;
+
+  for r in
+    select e.id, e.source_id, e.entry_date, e.chain_seq from public.journal_entry e
+     where e.company_id = p_company and e.source_type = 'sales_day' and e.status = 'validado'
+       and e.entry_date between p_desde and p_hasta
+     order by e.entry_date
+  loop
+    if exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = r.id and p.estado = 'salida')
+       or exists (select 1 from public.conta_erp10_envio v where v.entry_id = r.id) then
+      raise exception 'F03: la factura del día del % ya salió a ERP10: no se cambia nada.', to_char(r.entry_date, 'DD/MM/YYYY') using errcode = '23514';
+    end if;
+    if public.conta_iva_presentado(p_company, r.entry_date) is not null then
+      raise exception 'F03: el IVA del % ya está presentado: no se cambia nada.', to_char(r.entry_date, 'DD/MM/YYYY') using errcode = '23514';
+    end if;
+    v_p := public._conta_tpv_propuesta(r.source_id);
+    if v_p ? 'sin_propuesta' then
+      raise exception 'F03: el % no tiene propuesta (%): no se cambia nada.', to_char(r.entry_date, 'DD/MM/YYYY'), v_p ->> 'sin_propuesta' using errcode = '23514';
+    end if;
+    select coalesce(jsonb_agg(l order by l ->> 'cuenta'), '[]') into v_nuevas from jsonb_array_elements(v_p -> 'lineas') l where l ->> 'cuenta' like '7%';
+    -- El resto de la factura del día tiene que ser el que propone hoy la base: si no, el día cambió y no se toca.
+    select coalesce(jsonb_agg(jsonb_build_array(l ->> 'cuenta', (l ->> 'debe')::numeric, (l ->> 'haber')::numeric) order by l ->> 'cuenta', l ->> 'debe', l ->> 'haber'), '[]')
+      into v_resto_p from jsonb_array_elements(v_p -> 'lineas') l where l ->> 'cuenta' not like '7%';
+    select coalesce(jsonb_agg(jsonb_build_array(a.code, j.debit, j.credit) order by a.code, j.debit::text, j.credit::text), '[]')
+      into v_resto_a from public.journal_line j join public.company_account a on a.id = j.company_account_id
+     where j.entry_id = r.id and a.code not like '7%';
+    if v_resto_p <> v_resto_a then
+      raise exception 'F03: la factura del día del % no es la que propone hoy la base (fuera de las ventas): no se cambia nada.', to_char(r.entry_date, 'DD/MM/YYYY') using errcode = '23514';
+    end if;
+    select coalesce(jsonb_agg(to_jsonb(j) order by j.position), '[]') into v_antes
+      from public.journal_line j join public.company_account a on a.id = j.company_account_id where j.entry_id = r.id and a.code like '7%';
+    if (select coalesce(jsonb_agg(jsonb_build_array(a.code, j.debit, j.credit) order by a.code), '[]') from public.journal_line j join public.company_account a on a.id = j.company_account_id where j.entry_id = r.id and a.code like '7%')
+       = (select coalesce(jsonb_agg(jsonb_build_array(l ->> 'cuenta', (l ->> 'debe')::numeric, (l ->> 'haber')::numeric) order by l ->> 'cuenta'), '[]') from jsonb_array_elements(v_nuevas) l) then
+      continue;   -- ya está como propone la base
+    end if;
+    if (select sum(j.credit - j.debit) from public.journal_line j where j.id in (select (x ->> 'id')::uuid from jsonb_array_elements(v_antes) x))
+       <> (select sum((l ->> 'haber')::numeric - (l ->> 'debe')::numeric) from jsonb_array_elements(v_nuevas) l) then
+      raise exception 'F03: las ventas del % no suman lo mismo: no se cambia nada.', to_char(r.entry_date, 'DD/MM/YYYY') using errcode = '23514';
+    end if;
+    v_ids := v_ids || r.id;
+    insert into public.conta_tpv_ventas_rehecha (account_id, company_id, lote, entry_id, lineas_antes, lineas_despues, motivo, quien)
+    values (v_cuenta, p_company, v_lote, r.id, v_antes, v_nuevas, btrim(p_motivo), btrim(p_quien));
+  end loop;
+
+  if cardinality(v_ids) = 0 then
+    return jsonb_build_object('lote', null, 'asientos', 0, 'reencadenados', 0);
+  end if;
+
+  -- La cadena de antes, desde el primer asiento cambiado.
+  select min(chain_seq) into v_desde from public.journal_entry where id = any (v_ids);
+  if v_desde is not null then
+    select coalesce(jsonb_agg(jsonb_build_object('entry_id', o.id, 'chain_seq', o.chain_seq, 'prev_hash', o.prev_hash, 'hash', o.hash) order by o.chain_seq), '[]')
+      into v_cadena from public.journal_entry o where o.company_id = p_company and o.chain_seq >= v_desde;
+    update public.conta_tpv_ventas_rehecha set cadena_antes = v_cadena
+     where id = (select id from public.conta_tpv_ventas_rehecha where lote = v_lote order by created_at, id limit 1);
+  end if;
+
+  -- Las líneas: fuera las de ventas de antes y dentro las de la base, detrás del resto, con lo demás de la primera de antes.
+  alter table public.journal_line disable trigger trg_journal_line_inalterable;
+  for r in select x.entry_id, x.lineas_antes, x.lineas_despues from public.conta_tpv_ventas_rehecha x where x.lote = v_lote loop
+    v_tpl := jsonb_populate_record(null::public.journal_line, r.lineas_antes -> 0);
+    delete from public.journal_line where id in (select (x ->> 'id')::uuid from jsonb_array_elements(r.lineas_antes) x);
+    select coalesce(max(position), 0) into v_pos from public.journal_line where entry_id = r.entry_id;
+    for v_l in select * from jsonb_array_elements(r.lineas_despues) loop
+      v_pos := v_pos + 1;
+      insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit, concept,
+                                       location_id, is_common, brand_id, party_id, document_ref, document_date, channel_id)
+      values (v_tpl.account_id, v_tpl.company_id, r.entry_id, v_pos,
+              (select id from public.company_account where company_id = p_company and code = v_l ->> 'cuenta'),
+              (v_l ->> 'debe')::numeric, (v_l ->> 'haber')::numeric, v_l ->> 'concepto',
+              v_tpl.location_id, v_tpl.is_common, v_tpl.brand_id, v_tpl.party_id, v_tpl.document_ref, v_tpl.document_date, v_tpl.channel_id);
+      v_n := v_n + 1;
+    end loop;
+  end loop;
+  alter table public.journal_line enable trigger trg_journal_line_inalterable;
+
+  -- La cadena: desde el primer asiento cambiado, con la función de siempre (como la F01).
+  if v_desde is not null then
+    set constraints public.trg_journal_entry_valida_con_pdf immediate;
+    alter table public.journal_entry disable trigger trg_journal_entry_inalterable;
+    select hash into v_prev from public.journal_entry where company_id = p_company and chain_seq is not null and chain_seq < v_desde order by chain_seq desc limit 1;
+    for r in select o.id from public.journal_entry o where o.company_id = p_company and o.chain_seq >= v_desde order by o.chain_seq loop
+      update public.journal_entry set prev_hash = v_prev where id = r.id;
+      update public.journal_entry set hash = public.journal_huella(v_prev, public.journal_entry_canonico(r.id)) where id = r.id returning hash into v_prev;
+    end loop;
+    alter table public.journal_entry enable trigger trg_journal_entry_inalterable;
+    set constraints public.trg_journal_entry_valida_con_pdf deferred;
+  end if;
+  if public._conta_cadena_rota(p_company) <> 0 then
+    raise exception 'F03: después del cambio la cadena de huellas no cuadra: no se cambia nada.' using errcode = '23514';
+  end if;
+  if exists (select 1 from public.journal_entry e where e.id = any (v_ids)
+              and (select sum(debit) - sum(credit) from public.journal_line where entry_id = e.id) <> 0) then
+    raise exception 'F03: un asiento rehecho no cuadra: no se cambia nada.' using errcode = '23514';
+  end if;
+  return jsonb_build_object('lote', v_lote, 'asientos', cardinality(v_ids), 'lineas', v_n,
+                            'reencadenados', (select count(*) from public.journal_entry where company_id = p_company and v_desde is not null and chain_seq >= v_desde));
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_tpv_ventas_canal_rehacer(p_company uuid, p_desde date, p_hasta date, p_motivo text, p_quien text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_tpv_ventas_canal_rehacer(p_company uuid, p_desde date, p_hasta date, p_motivo text, p_quien text) IS 'F03 · Rehace las líneas de ventas de las facturas del día ya validadas (entre dos fechas) con la cuenta de su canal, como las propone hoy la base. Nunca lo que salió a ERP10 ni con el IVA presentado; respaldo en conta_tpv_ventas_rehecha; la cadena de huellas, vuelta a encadenar y comprobada íntegra. Solo desde una tanda.';
+
+
+--
+-- Name: _conta_tpv_ventas_de(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_tpv_ventas_de(p_canal text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case when p_canal = 'local' then 'las ventas del local' else 'las ventas de ' || p_canal end
+$$;
 
 
 --
@@ -76669,6 +76858,92 @@ COMMENT ON FUNCTION public.conta_tpv_asiento_ejemplo(p_dia uuid, p_cuentas jsonb
 
 
 --
+-- Name: conta_tpv_canales(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_tpv_canales(p_company uuid, p_mes date DEFAULT NULL::date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_acc uuid; v_mes date; v_r jsonb; v_700 record;
+begin
+  select account_id into v_acc from public.company where id = p_company;
+  if v_acc is null or not (coalesce(auth.role(), '') = 'service_role' or public.belongs_to_account(v_acc)) then
+    raise exception 'Esa empresa no está.' using errcode = 'P0002';
+  end if;
+  v_mes := date_trunc('month', coalesce(p_mes, (select max(dia) from public.conta_tpv_dia where company_id = p_company), current_date))::date;
+  select a.id, a.code, a.name into v_700 from public.company_account a
+   where a.company_id = p_company and a.kind = 'template' and a.template_code = '700' and a.status is distinct from 'cerrada' order by a.code limit 1;
+  with v as (
+    select coalesce(d.canal, 'local') as canal,
+           sum(i.base) filter (where t.dia >= v_mes and t.dia < v_mes + interval '1 month') as en_mes
+      from public.conta_tpv_dia t join public.conta_tpv_documento d on d.dia_id = t.id join public.conta_tpv_impuesto i on i.documento_id = d.id
+     where t.company_id = p_company and t.account_id = v_acc
+     group by 1
+    union all
+    select k.canal, null from public.conta_tpv_canal_cuenta k
+     where k.company_id = p_company and not exists (select 1 from public.conta_tpv_documento d where d.company_id = p_company and coalesce(d.canal, 'local') = k.canal)
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('canal', v.canal, 'en_mes', coalesce(v.en_mes, 0),
+           'cuenta_id', a.id, 'cuenta', a.code, 'nombre', a.name) order by (v.canal <> 'local'), v.canal), '[]'::jsonb) into v_r
+    from v left join public.company_account a on a.id = public._conta_tpv_canal_cuenta_de(p_company, v.canal);
+  return jsonb_build_object('mes', v_mes, 'canales', v_r,
+           'por_defecto', case when v_700.id is null then null else jsonb_build_object('cuenta_id', v_700.id, 'cuenta', v_700.code, 'nombre', v_700.name) end);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_tpv_canales(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_tpv_canales(p_company uuid, p_mes date) IS 'F03 · Los canales de las ventas del TPV de una empresa (de sus facturas), lo vendido sin IVA en el mes y la cuenta de ventas de cada uno (sin cuenta: por_defecto, la 700).';
+
+
+--
+-- Name: conta_tpv_canales_guardar(uuid, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_tpv_canales_guardar(p_company uuid, p_canales jsonb, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_acc uuid; v_c jsonb; v_cta uuid; v_quien text; v_hechas text[] := '{}'; v_n int := 0;
+begin
+  select account_id into v_acc from public.company where id = p_company;
+  if v_acc is null or not public.belongs_to_account(v_acc) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_acc) then
+    raise exception 'Solo un administrador o un encargado de la cuenta dice a qué cuenta van las ventas de cada canal.' using errcode = '42501';
+  end if;
+  if jsonb_typeof(coalesce(p_canales, 'null'::jsonb)) <> 'array' or jsonb_array_length(p_canales) = 0 then
+    raise exception 'No hay ninguna cuenta que guardar.' using errcode = '22023';
+  end if;
+  v_quien := coalesce(nullif(trim(p_quien_nombre), ''), (select display_name from public.user_profiles where user_id = auth.uid() and account_id = v_acc limit 1));
+  for v_c in select * from jsonb_array_elements(p_canales) loop
+    v_cta := nullif(v_c ->> 'cuenta_id', '')::uuid;
+    delete from public.conta_tpv_canal_cuenta where company_id = p_company and canal = v_c ->> 'canal';
+    if v_cta is null then
+      v_hechas := v_hechas || (public._conta_tpv_ventas_de(v_c ->> 'canal') || ' a la de ventas de siempre');
+    else
+      perform public._conta_tpv_canal_cuenta_valida(p_company, v_cta, v_c ->> 'canal');
+      insert into public.conta_tpv_canal_cuenta (account_id, company_id, canal, company_account_id, created_by_name)
+      values (v_acc, p_company, v_c ->> 'canal', v_cta, v_quien);
+      v_hechas := v_hechas || (public._conta_tpv_ventas_de(v_c ->> 'canal') || ' a la ' || (select code || ' · ' || name from public.company_account where id = v_cta));
+    end if;
+    v_n := v_n + 1;
+  end loop;
+  return jsonb_build_object('guardadas', v_n,
+           'texto', format('Guardado: %s.', array_to_string(v_hechas, '; ')) || ' Vale para los días que aún no están validados.');
+end $$;
+
+
+--
+-- Name: FUNCTION conta_tpv_canales_guardar(p_company uuid, p_canales jsonb, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_tpv_canales_guardar(p_company uuid, p_canales jsonb, p_quien_nombre text) IS 'F03 · Guarda a qué cuenta de ventas (grupo 7) van las ventas de cada canal: [{canal, cuenta_id}]; cuenta_id vacía = la 700 de siempre.';
+
+
+--
 -- Name: conta_tpv_dia_ejemplo(uuid, jsonb, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -76687,7 +76962,7 @@ begin
     raise exception 'La cuenta elegida para la factura del día no es de esta empresa.' using errcode = '22023';
   end if;
   begin
-    for v_c in select * from jsonb_array_elements(coalesce(p_cuentas, '[]'::jsonb)) loop
+    for v_c in select * from jsonb_array_elements(coalesce(p_cuentas, '[]'::jsonb)) where coalesce(value ->> 'que', '') <> 'ventas' loop
       delete from public.conta_tpv_forma_cuenta
        where company_id = v_d.company_id and lower(forma) = lower(v_c ->> 'forma') and canal is not distinct from nullif(v_c ->> 'canal', '');
       v_cta := nullif(v_c ->> 'cuenta_id', '')::uuid;
@@ -76697,6 +76972,17 @@ begin
         end if;
         insert into public.conta_tpv_forma_cuenta (account_id, company_id, forma, canal, company_account_id, created_by_name)
         values (v_d.account_id, v_d.company_id, v_c ->> 'forma', nullif(v_c ->> 'canal', ''), v_cta, 'ejemplo');
+      end if;
+    end loop;
+    -- F03 · Las cuentas de ventas de cada canal que se están eligiendo ({que: 'ventas', canal, cuenta_id} en p_cuentas),
+    --       como si estuvieran guardadas (sin cuenta = la 700).
+    for v_c in select * from jsonb_array_elements(coalesce(p_cuentas, '[]'::jsonb)) where value ->> 'que' = 'ventas' loop
+      delete from public.conta_tpv_canal_cuenta where company_id = v_d.company_id and canal = v_c ->> 'canal';
+      v_cta := nullif(v_c ->> 'cuenta_id', '')::uuid;
+      if v_cta is not null then
+        perform public._conta_tpv_canal_cuenta_valida(v_d.company_id, v_cta, v_c ->> 'canal');
+        insert into public.conta_tpv_canal_cuenta (account_id, company_id, canal, company_account_id, created_by_name)
+        values (v_d.account_id, v_d.company_id, v_c ->> 'canal', v_cta, 'ejemplo');
       end if;
     end loop;
     select id into v_ventas from public.company_account
@@ -76774,7 +77060,7 @@ end $$;
 -- Name: FUNCTION conta_tpv_dia_ejemplo(p_dia uuid, p_cuentas jsonb, p_factura uuid); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_tpv_dia_ejemplo(p_dia uuid, p_cuentas jsonb, p_factura uuid) IS 'R07: «Cómo quedan los asientos de un día» (la factura del día y su cobro) con las cuentas que se están eligiendo, sin guardar nada.';
+COMMENT ON FUNCTION public.conta_tpv_dia_ejemplo(p_dia uuid, p_cuentas jsonb, p_factura uuid) IS 'R07 + F03 · Los dos asientos de un día de ejemplo con las cuentas que se están eligiendo (formas de pago; ventas de cada canal con que = ventas; y la factura del día), sin guardar nada.';
 
 
 --
@@ -140267,6 +140553,29 @@ COMMENT ON TABLE public.conta_tipo_factura IS 'K11a · Tipos de factura de la AE
 
 
 --
+-- Name: conta_tpv_canal_cuenta; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_tpv_canal_cuenta (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    canal text NOT NULL,
+    company_account_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by_name text,
+    CONSTRAINT conta_tpv_canal_cuenta_canal_check CHECK ((btrim(canal) <> ''::text))
+);
+
+
+--
+-- Name: TABLE conta_tpv_canal_cuenta; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_tpv_canal_cuenta IS 'F03: a qué cuenta de ventas (grupo 7) van las ventas del TPV de cada canal (el de la factura; «local» si no lo trae), por empresa. Sin fila, a la 700 de la hoja.';
+
+
+--
 -- Name: conta_tpv_cobro; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -140497,6 +140806,32 @@ CREATE TABLE public.conta_tpv_subida (
 --
 
 COMMENT ON TABLE public.conta_tpv_subida IS 'R15. Cada subida de ventas del TPV, con su identificador: los días que entraron en ella llevan conta_tpv_dia.subida_id (y sus asientos, por el día). Para deshacer en grupo lo que entró en una subida.';
+
+
+--
+-- Name: conta_tpv_ventas_rehecha; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_tpv_ventas_rehecha (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    lote uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    lineas_antes jsonb NOT NULL,
+    lineas_despues jsonb NOT NULL,
+    cadena_antes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    motivo text NOT NULL,
+    quien text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_tpv_ventas_rehecha; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_tpv_ventas_rehecha IS 'F03 · Cada factura del día cuyas ventas se rehicieron por canal: sus líneas de ventas antes y después y, en la primera del lote, la cadena de huellas de antes de cada asiento vuelto a encadenar.';
 
 
 --
@@ -156844,6 +157179,22 @@ ALTER TABLE ONLY public.conta_tipo_factura
 
 
 --
+-- Name: conta_tpv_canal_cuenta conta_tpv_canal_cuenta_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_tpv_canal_cuenta
+    ADD CONSTRAINT conta_tpv_canal_cuenta_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_tpv_canal_cuenta conta_tpv_canal_cuenta_uno; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_tpv_canal_cuenta
+    ADD CONSTRAINT conta_tpv_canal_cuenta_uno UNIQUE (company_id, canal);
+
+
+--
 -- Name: conta_tpv_cobro conta_tpv_cobro_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -156953,6 +157304,14 @@ ALTER TABLE ONLY public.conta_tpv_libro_antes
 
 ALTER TABLE ONLY public.conta_tpv_subida
     ADD CONSTRAINT conta_tpv_subida_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_tpv_ventas_rehecha conta_tpv_ventas_rehecha_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_tpv_ventas_rehecha
+    ADD CONSTRAINT conta_tpv_ventas_rehecha_pkey PRIMARY KEY (id);
 
 
 --
@@ -168816,6 +169175,13 @@ CREATE TRIGGER trg_conta_pago_remesa_linea_n06b_en_prueba BEFORE INSERT ON publi
 
 
 --
+-- Name: conta_tpv_canal_cuenta trg_conta_tpv_canal_cuenta_misma_cuenta; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_conta_tpv_canal_cuenta_misma_cuenta BEFORE INSERT OR UPDATE ON public.conta_tpv_canal_cuenta FOR EACH ROW EXECUTE FUNCTION public.conta_misma_cuenta();
+
+
+--
 -- Name: conta_tpv_cobro trg_conta_tpv_cobro_misma_cuenta; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -176221,6 +176587,30 @@ ALTER TABLE ONLY public.conta_tesoreria_modificada
 
 
 --
+-- Name: conta_tpv_canal_cuenta conta_tpv_canal_cuenta_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_tpv_canal_cuenta
+    ADD CONSTRAINT conta_tpv_canal_cuenta_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_tpv_canal_cuenta conta_tpv_canal_cuenta_company_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_tpv_canal_cuenta
+    ADD CONSTRAINT conta_tpv_canal_cuenta_company_account_id_fkey FOREIGN KEY (company_account_id) REFERENCES public.company_account(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: conta_tpv_canal_cuenta conta_tpv_canal_cuenta_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_tpv_canal_cuenta
+    ADD CONSTRAINT conta_tpv_canal_cuenta_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_tpv_cobro conta_tpv_cobro_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -176410,6 +176800,30 @@ ALTER TABLE ONLY public.conta_tpv_subida
 
 ALTER TABLE ONLY public.conta_tpv_subida
     ADD CONSTRAINT conta_tpv_subida_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_tpv_ventas_rehecha conta_tpv_ventas_rehecha_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_tpv_ventas_rehecha
+    ADD CONSTRAINT conta_tpv_ventas_rehecha_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_tpv_ventas_rehecha conta_tpv_ventas_rehecha_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_tpv_ventas_rehecha
+    ADD CONSTRAINT conta_tpv_ventas_rehecha_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_tpv_ventas_rehecha conta_tpv_ventas_rehecha_entry_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_tpv_ventas_rehecha
+    ADD CONSTRAINT conta_tpv_ventas_rehecha_entry_id_fkey FOREIGN KEY (entry_id) REFERENCES public.journal_entry(id) ON DELETE CASCADE;
 
 
 --
@@ -188927,6 +189341,19 @@ CREATE POLICY conta_tipo_factura_leer ON public.conta_tipo_factura FOR SELECT TO
 
 
 --
+-- Name: conta_tpv_canal_cuenta; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_tpv_canal_cuenta ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_tpv_canal_cuenta conta_tpv_canal_cuenta_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_tpv_canal_cuenta_select ON public.conta_tpv_canal_cuenta FOR SELECT USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
 -- Name: conta_tpv_cobro; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -189071,6 +189498,12 @@ ALTER TABLE public.conta_tpv_subida ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY conta_tpv_subida_leer ON public.conta_tpv_subida FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
+
+--
+-- Name: conta_tpv_ventas_rehecha; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_tpv_ventas_rehecha ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_traer_dar; Type: ROW SECURITY; Schema: public; Owner: -
@@ -199361,6 +199794,22 @@ GRANT ALL ON FUNCTION public._conta_tipo_iva(p_cuenta uuid, p_rate numeric) TO s
 
 
 --
+-- Name: FUNCTION _conta_tpv_canal_cuenta_de(p_company uuid, p_canal text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_tpv_canal_cuenta_de(p_company uuid, p_canal text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_tpv_canal_cuenta_de(p_company uuid, p_canal text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_tpv_canal_cuenta_valida(p_company uuid, p_cuenta uuid, p_canal text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_tpv_canal_cuenta_valida(p_company uuid, p_cuenta uuid, p_canal text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_tpv_canal_cuenta_valida(p_company uuid, p_cuenta uuid, p_canal text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_tpv_cliente_cuenta(p_company uuid, p_nif text, p_nombre text, p_quien text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -199422,6 +199871,21 @@ GRANT ALL ON FUNCTION public._conta_tpv_lista(p text[]) TO service_role;
 
 REVOKE ALL ON FUNCTION public._conta_tpv_propuesta(p_dia uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_tpv_propuesta(p_dia uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_tpv_ventas_canal_rehacer(p_company uuid, p_desde date, p_hasta date, p_motivo text, p_quien text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_tpv_ventas_canal_rehacer(p_company uuid, p_desde date, p_hasta date, p_motivo text, p_quien text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION _conta_tpv_ventas_de(p_canal text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_tpv_ventas_de(p_canal text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_tpv_ventas_de(p_canal text) TO service_role;
 
 
 --
@@ -211060,6 +211524,24 @@ GRANT ALL ON FUNCTION public.conta_tpv_asiento_ejemplo(p_dia uuid, p_cuentas jso
 
 
 --
+-- Name: FUNCTION conta_tpv_canales(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_tpv_canales(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_tpv_canales(p_company uuid, p_mes date) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_tpv_canales(p_company uuid, p_mes date) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_tpv_canales_guardar(p_company uuid, p_canales jsonb, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_tpv_canales_guardar(p_company uuid, p_canales jsonb, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_tpv_canales_guardar(p_company uuid, p_canales jsonb, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_tpv_canales_guardar(p_company uuid, p_canales jsonb, p_quien_nombre text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_tpv_dia_ejemplo(p_dia uuid, p_cuentas jsonb, p_factura uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -222393,6 +222875,14 @@ GRANT SELECT ON TABLE public.conta_tipo_factura TO authenticated;
 
 
 --
+-- Name: TABLE conta_tpv_canal_cuenta; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_tpv_canal_cuenta TO service_role;
+GRANT SELECT ON TABLE public.conta_tpv_canal_cuenta TO authenticated;
+
+
+--
 -- Name: TABLE conta_tpv_cobro; Type: ACL; Schema: public; Owner: -
 --
 
@@ -222454,6 +222944,13 @@ GRANT SELECT ON TABLE public.conta_tpv_libro_antes TO authenticated;
 
 GRANT ALL ON TABLE public.conta_tpv_subida TO service_role;
 GRANT SELECT ON TABLE public.conta_tpv_subida TO authenticated;
+
+
+--
+-- Name: TABLE conta_tpv_ventas_rehecha; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_tpv_ventas_rehecha TO service_role;
 
 
 --
