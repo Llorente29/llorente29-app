@@ -6,12 +6,14 @@
 -- grupo; y la cadena de huellas de FRANGO, íntegra. Corte fijo: lo creado antes del 08/12/2026 a las 00:00 de Madrid
 -- (lo que la tanda crea queda fuera del corte, así que «subcuentas» y «proveedores» se cuentan también sin corte).
 select clave, valor from (
-  select 1 o, 'FRANGO · subcuentas (todas)' clave, count(*)::text valor from public.company_account where company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065'
+  select 1 o, 'FRANGO · subcuentas (todas)' clave, count(*)::text valor from public.company_account -- quieta: es lo que la tanda crea (sin corte a propósito); FRANGO solo la toca quien da de alta proveedores, y en el ensayo nadie
+   where company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065'
   union all
   select 2, 'FRANGO · enlaces de proveedor (principal · gasto)', count(*) filter (where role = 'principal') || ' · ' || count(*) filter (where role = 'gasto')
-    from public.company_account_link where company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065' and entity = 'supplier'
+    from public.company_account_link -- quieta: lo que la tanda crea (sin corte a propósito), solo de FRANGO
+   where company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065' and entity = 'supplier'
   union all
-  select 3, 'cuenta de FRANGO · proveedores (todos)', count(*)::text from public.supplier
+  select 3, 'cuenta de FRANGO · proveedores (todos)', count(*)::text from public.supplier -- quieta: lo que la tanda crea (sin corte a propósito), solo de la cuenta de FRANGO
    where account_id = (select account_id from public.company where id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065')
   union all
   select 4, 'FRANGO · asientos validados', count(*)::text from public.journal_entry
