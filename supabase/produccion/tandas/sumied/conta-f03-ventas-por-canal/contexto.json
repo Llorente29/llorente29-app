@@ -1,0 +1,27 @@
+{
+ "_que": "F03 · Ventas por canal y FRANGO octubre · contexto medido en PRODUCCIÓN en solo lectura (por el conector).",
+ "medido": "2026-12-07T18:30Z",
+ "tanda": {
+  "supabase/migrations/20261214T0100_f03_ventas_por_canal.sql": "66ff1603833d6d2df1beb9d1a6f514fd",
+  "supabase/migrations/20261214T0101_f03_frango_ventas_por_canal.sql": "aa7fd5f8f583a9286f07ae79e3445b5b"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company_account"
+  ],
+  "funciones": [
+   "public._conta_tpv_propuesta(uuid)",
+   "public.conta_tpv_dia_ejemplo(uuid,jsonb,uuid)"
+  ],
+  "filas": {
+   "public.company_account": 6431
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
