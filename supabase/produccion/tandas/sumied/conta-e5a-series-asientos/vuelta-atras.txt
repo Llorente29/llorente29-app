@@ -1,0 +1,4 @@
+# Vuelta atrás de la E5a: fuera la tabla conta_serie_asiento y sus funciones. Los nombres cambiados en la ventana se
+# pierden (Sumied vuelve a los de su código). No toca ningún asiento.
+cuenta: scripts/conta/produccion/cuentas/e5a-series-asientos.sql
+supabase/vuelta-atras/20261214T0400_e5a_series_asientos.down.sql

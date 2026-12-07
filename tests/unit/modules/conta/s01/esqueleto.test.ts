@@ -96,6 +96,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     facturarMes: 'clientesCuotas.facturarMes',
     importarEmpresa: 'despacho',
     eliminarEmpresa: 'despacho',
+    // E5a · Definiciones › Series.
+    seriesAsiento: 'contabilidad.definiciones',
     // A19c · «Cobros del mes» se quitó: su dirección de antes lleva al Inicio.
     elMesGestoria: 'clientesCuotas.clientesGestoria',
     // R23h · «Datos de los clientes», desde Clientes.

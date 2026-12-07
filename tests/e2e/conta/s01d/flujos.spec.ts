@@ -275,7 +275,7 @@ test('S01d · PDF de la expedida (cuenta A): se adjunta, se ve al lado (o debajo
     if (await fallo.count() > 0) console.log(`[aviso del asiento] ${await fallo.first().textContent()}`)
     // Regla 8: validado, con su número, y la factura adjunta con su nombre.
     await expect(page.getByRole('status').filter({ hasText: 'Guardado y validado' }))
-      .toHaveText(new RegExp(`^Guardado y validado: Ventas nº \\d+\\. Factura adjunta: ${NOMBRE_PDF.replace(/\./g, '\\.')}\\.$`))
+      .toHaveText(new RegExp(`^Guardado y validado: (?:Ventas|Facturas expedidas) nº \\d+\\. Factura adjunta: ${NOMBRE_PDF.replace(/\./g, '\\.')}\\.$`))
     // La tarjeta «Factura» del asiento: el fichero con su nombre, cuándo y que ya no se cambia.
     const tarjeta = page.getByRole('region', { name: 'Factura', exact: true })
     await expect(tarjeta.getByText(NOMBRE_PDF, { exact: true }).first()).toBeVisible()

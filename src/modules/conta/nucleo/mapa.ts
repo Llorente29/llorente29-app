@@ -258,6 +258,8 @@ const TESORERIA_DEF: Boton = { ...CUENTAS_BANCO, id: 'tesoreriaDef', etiqueta: '
 const CLIENTES_PROVEEDORES: Boton = { ...TERCEROS, etiqueta: 'Clientes proveedores' }
 const DIGITALIZACION: Boton = { ...DOCUMENTOS, id: 'digitalizacion', etiqueta: 'Digitalización', icono: 'digitalizacion', atajo: true }
 const BUSQUEDA: Boton = { ...BUSCAR, etiqueta: 'Búsqueda' }
+// E5a · Definiciones › Series: la ventana «Series de asientos» de ERP10 (antes, apagado).
+const SERIES_ASIENTO = b('series', 'Series', 'asientoIs', R.seriesAsiento, [R.seriesAsiento], { pestana: 'Series de asientos' })
 
 /**
  * Personal: las páginas de Laboral de hoy (esqueleto/productos.ts, una sola
@@ -286,7 +288,7 @@ export const MODULOS: Modulo[] = [
       {
         id: 'definiciones', etiqueta: 'Definiciones', grupos: [
           { titulo: 'Empresas', botones: [mz(TU_EMPRESA, 'empresa'), mz(PARAMETROS, 'parametros')] },
-          { titulo: 'Tablas y ficheros', botones: [chico(mz(PERIODOS, 'periodos')), chico(mz(IVA_RETENCION, 'iva')), chico(apagado('series', 'Series', 'asientoIs', { macizo: 'series' })), chico(apagado('conceptos', 'Conceptos', 'conceptos', { macizo: 'conceptos' }))] },
+          { titulo: 'Tablas y ficheros', botones: [chico(mz(PERIODOS, 'periodos')), chico(mz(IVA_RETENCION, 'iva')), chico(mz(SERIES_ASIENTO, 'series')), chico(apagado('conceptos', 'Conceptos', 'conceptos', { macizo: 'conceptos' }))] },
           { titulo: 'Plan de cuentas', botones: [mz(SUBCUENTAS, 'subcuentas'), chico(mz(SITIO, 'sitio')), chico(mz(TESORERIA_DEF, 'tesoreria')), chico(apagado('existenciasDef', 'Existencias', 'existencias', { macizo: 'existencias' })),
             apagado('inmovilizadoDef', 'Inmovilizado', 'amortizacion', { macizo: 'inmovilizado' }), apagado('bienesDef', 'Bienes usados', 'documentos', { macizo: 'caja' })] },
           { titulo: 'Listados', botones: [mz(CLIENTES_PROVEEDORES, 'personas'), chico(mz(CLIENTES, 'persona')), chico(mz(PROVEEDORES, 'camion')), chico(mz(PLATAFORMAS, 'tienda')), chico(mz(SOCIOS, 'socios'))] },
