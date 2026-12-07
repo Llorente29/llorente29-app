@@ -1,10 +1,14 @@
 /// <reference lib="dom" />
 // tests/e2e/conta/x26/modificar.spec.ts — X26 · «Modificar» una recibida contabilizada, como en ERP10, contra staging, a
 // 1456 × 816 y a 1366 × 768, en la gestoría de ejemplo del núcleo (semillas K02 y K04):
-//   una recibida a mano del Proveedor de Prueba Ficha Uno, a la 62800000, validada («Contabilizada · asiento N»).
-//   «Modificar»: la franja dice «Modificando el asiento N»; la cuenta de gasto pasa a una 628 nueva («Electricidad»,
-//   inventada) e Intro. Sigue «Contabilizada · asiento N» con el MISMO N, y en el asiento está la cuenta nueva; la del
-//   proveedor y el IVA, igual (regla 31: el número de asientos y el saldo de su cuenta, antes y después).
+//   una recibida a mano del Proveedor de Prueba Ficha Uno, a la 62800000, del 20/10, 100 + 21 %, validada
+//   («Contabilizada · asiento N»).
+//   X40 (Julio, 06/12) · «Modificar» abre la factura ENTERA: la franja dice «Modificando la factura del asiento N»; la
+//   cuenta de gasto pasa a una 628 nueva («Electricidad», inventada), la base a 200 (la cuota se rehace: 42) y la fecha
+//   al 22/10; el asiento de abajo se rehace mientras se escribe; «Guardar cambios». Sigue «Contabilizada · asiento N» con
+//   el MISMO N (el mismo asiento: id, serie y número), con su fecha nueva, la cuenta nueva y 242 al proveedor, y su
+//   historial dice antes y después (conta_recibida_modificada). Regla 31: los asientos validados de la gestoría, los
+//   mismos; el saldo del proveedor, 121 más (el total nuevo).
 // Números y nombres inventados (T11).
 
 import { test, expect, type Page } from '@playwright/test'
@@ -53,7 +57,7 @@ async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
 }
 
 for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
-  test(`X26 · ${ancho} × ${alto}: «Modificar» la cuenta de gasto de una recibida contabilizada: el mismo asiento, la cuenta nueva`, async ({ page }, info) => {
+  test(`X26 · ${ancho} × ${alto}: «Modificar» una recibida contabilizada entera (cuenta, base y fecha): el mismo asiento y su historial`, async ({ page }, info) => {
     test.skip(info.project.name === 'movil', 'El marco del núcleo es de ordenador')
     test.setTimeout(240_000)
     const errores: string[] = []
@@ -98,7 +102,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     // La cuenta nueva: una 628 inventada («Electricidad»), en la gestoría.
     const nueva = await pedir<{ code: string }>(s, 'rpc/company_account_add', { p_company: EMPRESA(), p_hoja: '628', p_nombre: `Electricidad X26 ${n}`, p_plain_name: null, p_entity: null, p_entity_id: null, p_quien_nombre: 'Prueba e2e X26', p_source: 'manual' })
 
-    // «Modificar»: la franja, la cuenta nueva e Intro.
+    // «Modificar»: la factura entera.
     await page.goto(`/conta/documentos/recibidas/${fac.id}`, { timeout: 30_000 })
     await expect(franja(page)).toContainText(`Contabilizada · asiento ${antes.number}.`, { timeout: 30_000 })
     // Lo que dice la base de esta factura, en el registro (e2e 44962297448: el botón salió apagado sin saber por qué),
@@ -111,27 +115,43 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(ficha(page).locator('[data-prueba="no-se-modifica"]')).toHaveCount(0, { timeout: 30_000 })
     await expect(modificar).toBeEnabled({ timeout: 30_000 })
     await modificar.click()
-    await expect(franja(page)).toContainText(`Modificando el asiento ${antes.number}.`)
-    const casilla = ficha(page).locator('[data-prueba="modificar-asiento"] tr[data-cuenta="62800000"] input')
-    await casilla.fill(nueva.code)
+    await expect(franja(page)).toContainText(`Modificando la factura del asiento ${antes.number}.`)
+    // Las casillas, abiertas como en una nueva: la cuenta de gasto, la base (la cuota se rehace) y la fecha.
+    const cuenta = ficha(page).locator('#kf-cuenta-0')
+    await expect(cuenta).toBeEditable({ timeout: 30_000 })
+    await cuenta.fill(nueva.code)
     await page.getByRole('option', { name: new RegExp(`^${nueva.code} · `) }).click()
-    // Elegida, la fila ya es la de la cuenta nueva: Intro, en su casilla.
-    const elegida = ficha(page).locator(`[data-prueba="modificar-asiento"] tr[data-cuenta="${nueva.code}"] input`)
-    await expect(elegida).toHaveValue(nueva.code)
+    await ficha(page).getByRole('textbox', { name: 'Base 1' }).fill('200')
+    await ficha(page).getByRole('textbox', { name: 'Base 1' }).press('Tab')
+    await ficha(page).locator('#kf-fecha').fill('22/10/2026')
+    await ficha(page).locator('#kf-fecha').press('Tab')
+    // El asiento de abajo, rehecho mientras se escribe: 242 al proveedor.
+    await expect(ficha(page).locator('[aria-label="El asiento que sale"]').first()).toContainText('242,00', { timeout: 30_000 })
     await page.screenshot({ path: `${DIR}/modificando-${ancho}.png` })
-    await elegida.press('Enter')
-    await expect(aviso(page)).toContainText(`Modificado: el asiento ${antes.number} sigue siendo el ${antes.number}, con 62800000 → ${nueva.code}.`, { timeout: 60_000 })
+    await ficha(page).locator('[data-guardar-y-siguiente]').click()
+    await expect(aviso(page)).toContainText(`Modificada: sigue siendo el asiento ${antes.series}/${antes.number}`, { timeout: 90_000 })
     await expect(franja(page)).toContainText(`Contabilizada · asiento ${antes.number}.`, { timeout: 30_000 })
 
-    // El mismo asiento, con la cuenta nueva; la regla 31.
-    const [despues] = await pedir<{ id: string; series: number; number: number; status: string; journal_line: { position: number; company_account: { code: string } }[] }[]>(s,
-      `journal_entry?select=id,series,number,status,journal_line(position,company_account(code))&id=eq.${fac.journal_entry_id}`)
-    expect({ serie: despues.series, numero: despues.number, estado: despues.status }).toEqual({ serie: antes.series, numero: antes.number, estado: 'validado' })
-    expect(despues.journal_line.map((l) => l.company_account.code)).toContain(nueva.code)
-    expect(despues.journal_line.map((l) => l.company_account.code)).not.toContain('62800000')
+    // El MISMO asiento (id, serie y número), con su fecha nueva, la cuenta nueva y el total nuevo; y su historial.
+    const [despues] = await pedir<{ id: string; series: number; number: number; status: string; entry_date: string; journal_line: { debit: number; credit: number; company_account: { code: string } }[] }[]>(s,
+      `journal_entry?select=id,series,number,status,entry_date,journal_line(debit,credit,company_account(code))&id=eq.${fac.journal_entry_id}`)
+    expect({ id: despues.id, serie: despues.series, numero: despues.number, estado: despues.status, fecha: despues.entry_date })
+      .toEqual({ id: fac.journal_entry_id, serie: antes.series, numero: antes.number, estado: 'validado', fecha: '2026-10-22' })
+    const codigos = despues.journal_line.map((l) => l.company_account.code)
+    expect(codigos).toContain(nueva.code)
+    expect(codigos).not.toContain('62800000')
+    expect(despues.journal_line.find((l) => l.company_account.code === '40000071')?.credit, 'el proveedor, con el total nuevo').toBe(242)
+    const [factura] = await pedir<{ journal_entry_id: string; invoice_date: string; grand_total: number }[]>(s, `supplier_invoice?select=journal_entry_id,invoice_date,grand_total&id=eq.${fac.id}`)
+    expect(factura).toEqual({ journal_entry_id: fac.journal_entry_id, invoice_date: '2026-10-22', grand_total: 242 })
+    const historial = await pedir<{ numero: number; quien: string; cambios: { campo: string }[]; factura_antes: { factura: { grand_total: number } } }[]>(s,
+      `conta_recibida_modificada?select=numero,quien,cambios,factura_antes&invoice_id=eq.${fac.id}`)
+    expect(historial.length, 'una fila en su historial').toBe(1)
+    expect(historial[0].numero).toBe(antes.number)
+    expect(Number(historial[0].factura_antes.factura.grand_total)).toBe(121)
+    expect(historial[0].cambios.map((c) => c.campo)).toEqual(expect.arrayContaining(['fecha', 'iva', 'gasto']))
     const varaDespues = await vara(s)
     console.log(`[X26] regla 31 · antes ${JSON.stringify(varaAntes)} · después ${JSON.stringify(varaDespues)}`)
-    expect(varaDespues).toEqual(varaAntes)
+    expect(varaDespues).toEqual({ asientos: varaAntes.asientos, saldoProveedor: Math.round((varaAntes.saldoProveedor - 121) * 100) / 100 })
     expect(errores).toEqual([])
   })
 }

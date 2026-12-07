@@ -33,6 +33,8 @@ import { ejerciciosEnOrden } from './ejercicio'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
 import { CON_MARCA, MARCA } from '@/marca/marca'
 import { PISTA_SAFARI, useInstalarAplicacion, usePantallaCompleta } from './aplicacion'
+import { InterruptorAspecto } from '@/modules/conta/piel/Piel'
+import { iniciales } from '@/modules/conta/piel/marco'
 
 function EmpresaYEjercicio({ ejercicios, ejercicio, elegirEjercicio }: {
   ejercicios: readonly Ejercicio[]; ejercicio: Ejercicio | null; elegirEjercicio: (codigo: string) => void
@@ -153,7 +155,8 @@ function Persona({ nombre, prefs, cambiar, solo, ctx, abrirBuscador }: {
   const favoritos = favoritosDe(prefs.favoritos, ctx)
   return (
     <div className="k-desplegable" ref={caja}>
-      <button ref={boton} type="button" className="k-persona" aria-expanded={abierto} aria-haspopup="true"
+      {/* D3 · data-iniciales: el círculo con las iniciales que pinta el aspecto nuevo (piel.css); sin él, no se ve. */}
+      <button ref={boton} type="button" className="k-persona" data-iniciales={iniciales(nombre)} aria-expanded={abierto} aria-haspopup="true"
         aria-label={`${nombre}. Ajustes, Novedades, Favoritos y tus preferencias`} onClick={alternar}>
         <span className="k-persona-nombre">{nombre}</span>
       </button>
@@ -197,6 +200,8 @@ function Persona({ nombre, prefs, cambiar, solo, ctx, abrirBuscador }: {
               <button key={v} type="button" className="k-menu-item" aria-pressed={prefs.densidad === v}
                 onClick={() => elegir({ densidad: v }, `Densidad: ${t.toLowerCase()}, ${nota}.`)}>{t}<span className="k-menu-nota">{nota}</span></button>
             ))}
+            {/* D1 · El aspecto nuevo, por persona: solo lo ven quien administra la plataforma y quien ya lo lleva. */}
+            <InterruptorAspecto alCambiar={() => setAbierto(false)} />
             {CON_MARCA && app.estado === 'instalable' && (
               <button type="button" className="k-menu-item" onClick={() => { setAbierto(false); void app.instalar() }}>
                 {`Instalar ${MARCA.nombre} en este ordenador`}<span className="k-menu-nota">Con su icono, en su propia ventana</span>

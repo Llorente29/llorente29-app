@@ -14,7 +14,9 @@ import type { aVisual } from './fichaErp10'
  * su `data-campo`, el de la maqueta (lo compara la e2e k13/calco). El rótulo encima, en azul; la caja, blanca; en gris el
  * texto de las que no se escriben; en ámbar, la que conviene mirar. La lupa, detrás (o delante, `lupa="antes"`); el ⊕, `mas`.
  */
-export function Caja({ sitio, campo, rotulo, para, centro = false, rotuloGris = false, rotuloDos = false, gris = false, ambar = false, num = false, total = false, lupa, mas, title, datos, estilo, children }: {
+export function Caja({ sitio, campo, rotulo, para, centro = false, rotuloGris = false, rotuloDos = false, gris = false, ambar = false, num = false, total = false, lupa, mas, title, datos, estilo, viene, children }: {
+  /** D2 · Con la piel nueva: leído del PDF (`leido`, en verde) o propuesto por Sumied (`propuesto`, a trazos). Sin ella, nada. */
+  viene?: 'leido' | 'propuesto'
   sitio: string; campo?: string; rotulo?: string; para?: string; centro?: boolean; rotuloGris?: boolean; rotuloDos?: boolean; gris?: boolean; ambar?: boolean; num?: boolean; total?: boolean
   lupa?: 'antes' | 'grande'; mas?: ReactNode; title?: string; datos?: Readonly<Record<`data-${string}`, string>>; estilo?: CSSProperties; children: ReactNode
 }) {
@@ -22,7 +24,7 @@ export function Caja({ sitio, campo, rotulo, para, centro = false, rotuloGris = 
   const aqui = falta?.sitio === sitio
   return (
     <div className="kr-c" data-sitio={sitio} data-campo={campo ?? (sitio.startsWith('f') || sitio === 'obs-1' ? sitio : undefined)} data-gris={gris ? 'si' : undefined} data-ambar={ambar || aqui ? 'si' : undefined}
-      data-falta={aqui ? 'si' : undefined} data-num={num ? 'si' : undefined} data-total={total ? 'si' : undefined} data-lupa={lupa} title={aqui ? falta.texto : title} style={estilo} {...datos}>
+      data-falta={aqui ? 'si' : undefined} data-num={num ? 'si' : undefined} data-total={total ? 'si' : undefined} data-lupa={lupa} data-viene={viene} title={aqui ? falta.texto : title} style={estilo} {...datos}>
       {rotulo !== undefined && <label className="kr-rot" htmlFor={para} data-centro={centro ? 'si' : undefined} data-gris={rotuloGris ? 'si' : undefined} data-dos={rotuloDos ? 'si' : undefined}>{rotulo}</label>}
       {children}
       {mas}

@@ -221,7 +221,8 @@ const REPARTIDORES = b('repartidores', 'Repartidores', 'liquidaciones', R.repart
 // Usuarios y entrada (05/12) · Administración › Usuarios, como «Mantenimiento de usuarios» de ERP10.
 const USUARIOS = b('usuarios', 'Usuarios', 'personas', R.adminUsuarios, [R.adminUsuarios], { pestana: 'Mantenimiento de usuarios' })
 // Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho (sale de «Mantenimiento de usuarios»).
-const CONFIGURACION_APP = b('configuracion', 'Configuración', 'parametros', R.adminConfiguracion, [R.adminConfiguracion], { pestana: 'Configuración' })
+// Calco (06/12): la ventana se llama como en ERP10, «Configuración de la aplicación»; el botón de la cinta, «Configuración».
+const CONFIGURACION_APP = b('configuracion', 'Configuración', 'parametros', R.adminConfiguracion, [R.adminConfiguracion], { pestana: 'Configuración de la aplicación' })
 const DESPACHO = b('despacho', 'Clientes del despacho', 'despacho', `${R.impuestos}/clientes`, [`${R.impuestos}/clientes`], { solo: 'asesoria', pestana: 'Clientes del despacho' })
 // X35 · El Inicio de «Clientes y cuotas»: el mes de un vistazo.
 const INICIO_GESTORIA = b('inicioGestoria', 'El mes de un vistazo', 'clientes', R.inicioGestoria, [R.inicioGestoria], { solo: 'gestoria', pestana: 'Inicio' })

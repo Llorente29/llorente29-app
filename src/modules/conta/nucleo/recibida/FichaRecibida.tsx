@@ -33,7 +33,7 @@
 // y «Es uno que ya tengo» (el foco al proveedor, con su lista abierta). Hasta
 // que tenga proveedor no se valida, y si se intenta, lo dice.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type KeyboardEvent as KE, type MouseEvent as ReactMouseEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { rutaDocumentos, rutaFichaProveedor, rutaMayor, rutaRecibidaAMano, rutaRevisarFactura } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -58,7 +58,7 @@ import {
 } from '@/modules/conta/documentos/fichaRecibida'
 import {
   apuntarFactura, guardarCambiosRecibida, leerExtrasFacturas, leerFactura, leerFichaRecibida, plazoDeLaFicha, ponerPapelRecibida,
-  proveedoresDeLaCuenta, urlDelPapel, verPropuestaFactura, leerAntesDelInicio, sinPapelRecibida, leerDescarte, recuperarFactura,
+  proveedoresDeLaCuenta, urlDelPapel, verPropuestaFactura, leerAntesDelInicio, sinPapelRecibida, leerDescarte, recuperarFactura, descartarFactura,
 } from '@/modules/conta/services/documentosService'
 import { leerAsiento, localesDeLaCuenta } from '@/modules/conta/services/diarioService'
 import { guardarRecibidaAMano, tiposDeIvaRecibida } from '@/modules/conta/services/recibidaAManoService'
@@ -76,7 +76,7 @@ import './fichaErp10.css'
 import './ficha17d.css'
 import { AsientoVisto, BotonMas17, Caja, Calendario, LupaSola, Personas } from './piezas17d'
 import { FaltaEn } from './faltaEn'
-import { accionDocumento, etiquetaValidado, franjaContabilizada, franjaDescartada, claveSePuedeModificar, franjaModificando, lineasQueCambian, porqueNoModificar, lineasDelHistorial, opcionesDeMas, textoCasillaProveedor, queFichaSeAbre, textoCambioAlGuardar, type ModoRecibida, type OpcionMas } from './contabilizada'
+import { accionDocumento, etiquetaValidado, franjaContabilizada, franjaDescartada, claveSePuedeModificar, franjaModificando, porqueNoModificar, lineasDelHistorial, opcionesDeMas, textoCasillaProveedor, queFichaSeAbre, textoCambioAlGuardar, type ModoRecibida, type OpcionMas } from './contabilizada'
 import { cambiarDocumentoContabilizada, leerHistorial, salioAErp10 } from './documentoServicio'
 import { PanelDocumento } from '../ficha/PanelDocumento'
 // E2 · Serie, documento, flechas, «Localización de registros», «Borrado» y la norma de los tickets sin nuestro nombre.
@@ -89,8 +89,8 @@ import { ticketAGasto } from '../serie/ticketServicio'
 import { leerDeQuien } from '@/modules/conta/services/deQuienService'
 import { cifra } from '../ficha/textos'
 import { useUltimo } from '../ficha/useUltimo'
-import { modificarRecibida, sePuedeModificar } from './modificarServicio'
-import { ModificarAsiento } from './ModificarAsiento'
+import { modificarRecibidaEntera, sePuedeModificar } from './modificarServicio'
+import { avisoDePagos, cabeceraVista, cambiosDeLaFicha, repartoDelAsiento, type CabeceraModificada } from './modificarEntera'
 import { Buscador } from '../ficha/Buscador'
 import { cuentasQueEncajan, queHaceIntro, type CuentaDelPlan } from '../ficha/teclas'
 import { origenes } from './origen'
@@ -106,10 +106,20 @@ import { proveedoresQueEncajan } from './buscarProveedor'
 import { OPERACIONES, esOperacion, origenOperacion, textoDeOperacion, trimestrePropuesto, trimestresParaElegir } from './cabecera'
 import { PAGO_VACIO, cuentaDeLaCasilla, fechaDelPago, primerasDeLaLupa, propuestaDelPago, queHaceElPago, textoAsientoDelPago, textoDudaPago, textoPendiente, type QueHaceElPago } from './pago'
 import { apuntarPago, cuentasDePago, hayLiquidacion, pagoDelProveedor } from './pagoServicio'
-import RevisarFacturaPage from '@/modules/conta/documentos/RevisarFacturaPage'
+import RevisarFacturaPage, { NoEsFactura } from '@/modules/conta/documentos/RevisarFacturaPage'
 import { AltaDesdeFactura } from '@/modules/conta/documentos/ProveedorDesdeFactura'
 import { fraseAltaEnFactura } from '@/modules/conta/lib/altaProveedor'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
+// D2 · La piel nueva (solo con el interruptor de la persona; sin él, la ficha de hoy, igual).
+import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
+import { BarraTeclas, ConPdf } from '@/modules/conta/piel/piezas'
+import { AsientoQueSeGenera, BandejaYContabilizar } from '@/modules/conta/piel/recibidas/FichaPiel'
+import { bandeja, campoDeLaCasilla, casillasDelCampo, gastoPropuesto as gastoAPiel, leidoDe } from '@/modules/conta/piel/recibidas/ficha'
+import type { CampoLeido } from '@/modules/conta/piel/recibidas/dondeEnElPdf'
+import { colaRecibidasPiel } from '@/modules/conta/piel/recibidas/servicioLista'
+import '@/modules/conta/piel/recibidas/ficha.css'
+import { estadoDeLaRecibida } from '@/modules/conta/piel/marco'
+import { useEstadoDeVentana } from '../ventanas/contexto'
 
 /**
  * K06 · El borrador de esta ficha: el de la ficha de hoy y la cuenta del pago con su fecha. null = lo que
@@ -143,6 +153,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const navegar = useNavigate()
   const pestana = usePestana()
   const seVe = useSeVe()
+  const piel = useAspectoNuevo()
   const { accountId, userId, userName } = useCuentaConta()
   const { activa } = useEmpresas()
   // K13r · Local, Marca y Plataforma salen en la contrapartida solo encendidos en la empresa (Julio, 05/12; Definiciones › Analítica).
@@ -154,11 +165,20 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const [completaDe, setCompletaDe] = useState<string | null>(null)
   const completa = !aMano && completaDe === invoiceId
   const setCompleta = (si: boolean) => setCompletaDe(si ? invoiceId : null)
-  const [textoProv, setTextoProv] = useState<string | null>(null)
-  const [textoCuenta, setTextoCuenta] = useState<Record<number, string>>({})
+  // Lo tecleado en los buscadores es de ESTA factura: al pasar a otra con ← → no se arrastra (Julio, 06/12: escribió
+  // 40010 en una nueva, fue hacia atrás y todas salían con 40010 en «Proveedor»).
+  const [textoProvDe, setTextoProvDe] = useState<{ de: string; v: string | null }>({ de: '', v: null })
+  const textoProv = textoProvDe.de === invoiceId ? textoProvDe.v : null
+  const setTextoProv = (v: string | null) => setTextoProvDe({ de: invoiceId, v })
+  const [textoCuentaDe, setTextoCuentaDe] = useState<{ de: string; m: Record<number, string> }>({ de: '', m: {} })
+  const textoCuenta = textoCuentaDe.de === invoiceId ? textoCuentaDe.m : SIN_TEXTO
+  const setTextoCuenta = (f: Record<number, string> | ((x: Record<number, string>) => Record<number, string>)) =>
+    setTextoCuentaDe((s) => { const antes = s.de === invoiceId ? s.m : {}; return { de: invoiceId, m: typeof f === 'function' ? f(antes) : f } })
   // X21 · Las subcuentas creadas desde los buscadores de esta ficha («No está: crear la …»): ya elegibles y con su nombre.
   const [creadas, setCreadas] = useState<CuentaDelPlan[]>([])
-  const [textoTotal, setTextoTotal] = useState<string | null>(null)
+  const [textoTotalDe, setTextoTotalDe] = useState<{ de: string; v: string | null }>({ de: '', v: null })
+  const textoTotal = textoTotalDe.de === invoiceId ? textoTotalDe.v : null
+  const setTextoTotal = (v: string | null) => setTextoTotalDe({ de: invoiceId, v })
   const [fichero, setFichero] = useState<{ file: File; url: string } | null>(null)
 
   // ── Lo que se lee: lo mismo que la ficha de hoy ──
@@ -171,11 +191,19 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const descartada = fac?.estado === 'descartada'
   // Sin llamar a una función: el compilador de React daría por hecho que lo que sale de ella puede ser «fac» (lo mismo que modoDeLaRecibida).
   const modo: ModoRecibida = aMano ? 'escribir' : descartada ? 'descartada' : validada ? 'contabilizada' : 'escribir'
-  const soloLectura = modo !== 'escribir'
+  // X40 · «Modificar» la contabilizada abre la factura ENTERA (Julio, 06/12): mientras se modifica, se escribe como una nueva
+  // (las casillas abiertas y el asiento de abajo rehecho al teclear), y lo de la cabecera espera aquí a «Guardar cambios».
+  const [modificando, setModificando] = useState<{ de: string; cab: CabeceraModificada } | null>(null)
+  const enModificar = validada && modificando?.de === invoiceId
+  const soloLectura = modo !== 'escribir' && !enModificar
+  // K07 · Su asiento validado (X40: de él salen las contrapartidas de la ficha, las que de verdad están en el asiento).
+  const asientoId = validada ? fac?.asiento?.id ?? null : null
+  const asientoReal = useLeer(accountId && asientoId ? () => leerAsiento(accountId, asientoId) : null, `${accountId}:${asientoId}:asiento-real:${vuelta}`).datos ?? null
   const empresa = activa?.id ?? fac?.company_id ?? null
   const filtros = filtrosDe(query)
   const { desde, hasta } = ventanaDe(filtros.mes, hoy)
-  const lista = useLeer(empresa && accountId ? () => colaRecibidas(accountId, empresa, desde, hasta, filtros) : null, `${accountId}:${empresa}:${desde}:${hasta}:${search}:${vuelta}`)
+  // D3 · Con la piel, la bandeja es la de la lista de la piel: también con «por fecha de» y «Operación» (colaRecibidasPiel).
+  const lista = useLeer(empresa && accountId ? () => (piel ? colaRecibidasPiel(accountId, empresa, hoy, query) : colaRecibidas(accountId, empresa, desde, hasta, filtros)) : null, `${accountId}:${empresa}:${desde}:${hasta}:${search}:${vuelta}${piel ? ':piel' : ''}`)
   const listaDatos = useUltimo(lista.datos, `${empresa}:${search}`)
   const ids = useMemo(() => listaDatos ?? [], [listaDatos])
   const pos = ids.indexOf(invoiceId)
@@ -209,11 +237,15 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const dup = useLeer(accountId && fac ? () => duplicadaDe(accountId, fac.id, fac.proveedor?.id ?? null) : null, `${accountId}:${id}:${fac?.numero}:${fac?.total}:dup:${vuelta}`).datos ?? null
   const calendario = useLeer(accountId && empresa ? () => calendarioDe(accountId, empresa) : null, `${accountId}:${empresa}:calendario`).datos ?? null
   // K10b · La cabecera como ERP10: el tipo de operación, el trimestre, el concepto, las observaciones y la marca.
-  const cab = useUltimo(useLeer(accountId && id && !aMano ? () => cabeceraDeLaFactura(accountId, id) : null, `${accountId}:${id}:cabecera:${vuelta}`).datos, id ?? '')
+  const cabLeida = useUltimo(useLeer(accountId && id && !aMano ? () => cabeceraDeLaFactura(accountId, id) : null, `${accountId}:${id}:cabecera:${vuelta}`).datos, id ?? '')
+  // X40 · Modificando, lo escrito en la cabecera (tipo de operación, concepto, observaciones) se ve encima de lo leído.
+  const cab = enModificar && modificando ? cabeceraVista(cabLeida, modificando.cab) : cabLeida
   const marcas = useLeer(accountId ? () => marcasParaPoner(accountId) : null, `${accountId}:marcas`).datos ?? []
   const presentados = useLeer(accountId && empresa ? () => trimestresPresentados(accountId, empresa) : null, `${accountId}:${empresa}:303-presentados`).datos ?? null
   // K11b · «Otros datos» y lo de cada línea (K11a, 0839; las fechas, K11f1), las plataformas (hostelería) y sus catálogos.
-  const otrosL = useUltimo(useLeer(accountId && id ? () => otrosDatosDeLaFactura(accountId, id) : null, `${accountId}:${id}:otros:${vuelta}`).datos, id)
+  const otrosLeidos = useUltimo(useLeer(accountId && id ? () => otrosDatosDeLaFactura(accountId, id) : null, `${accountId}:${id}:otros:${vuelta}`).datos, id)
+  // X40 · Modificando, la fecha contable escrita (aún sin guardar) encima de la leída.
+  const otrosL = otrosLeidos && enModificar && modificando && modificando.cab.fechaContable !== undefined ? { ...otrosLeidos, fechaContable: modificando.cab.fechaContable } : otrosLeidos
   const catalogos = useLeer(accountId ? () => catalogosDeLaRecibida() : null, `${accountId}:catalogos-recibida`).datos ?? null
   const plataformas = useLeer(accountId && ejePlataforma ? () => plataformasDeLaCuenta(accountId) : null, `${accountId}:plataformas:${ejePlataforma ? 'si' : 'no'}`).datos ?? null
   const [otrosAbierto, setOtrosAbierto] = useState<string | null>(null)
@@ -248,10 +280,12 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
       retencion: fac.retencion, recargo: fac.recargo, gasto: gastoPropuesto, local: localPropuesto ?? null,
       formaPago: guardado?.formaPago ?? extra?.comoPagada ?? ficha?.formaPagoFicha ?? null, pagada: !!extra?.pagada,
       tipos: fac.tipos, lineas: fac.lineas, base: fac.base, cuota: fac.cuota,
-      reparto: guardado?.reparto.length ? guardado.reparto.map((g) => ({ cuenta: g.cuenta, local: g.comun ? null : g.local, importe: g.importe })) : null,
+      // X40 · En la contabilizada, las contrapartidas de su asiento (si suman la base); si no, las guardadas.
+      reparto: (validada ? repartoDelAsiento(asientoReal?.apuntes ?? [], fac.base) : null)
+        ?? (guardado?.reparto.length ? guardado.reparto.map((g) => ({ cuenta: g.cuenta, local: g.comun ? null : g.local, importe: g.importe })) : null),
       sinPdf: guardado?.sinPdf ? { motivo: guardado.sinPdf.motivo } : null,
     }) }
-  }, [aMano, hoy, fac, venceFicha, gastoPropuesto, localPropuesto, extra, ficha, guardado])
+  }, [aMano, hoy, fac, venceFicha, gastoPropuesto, localPropuesto, extra, ficha, guardado, validada, asientoReal])
   const nombreProveedor = useCallback((pid: string) => proveedores.find((p) => p.id === pid)?.nombre ?? (fac?.proveedor?.id === pid ? fac.proveedor.nombre : 'otro proveedor'), [proveedores, fac])
   const nombreLocal = useCallback((lid: string) => locales.find((l) => l.id === lid)?.nombre ?? null, [locales])
   const formato = useMemo(() => {
@@ -300,12 +334,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // (la e2e #1641 pulsó antes de que llegara la 430 de su liquidación). Si la lectura falla, no se espera: queda lo que haya.
   const leyendoPago = (leePagoProv && !pagoProv && !pagoProvLeido.error) || (!!id && !!pagoProv?.plataforma && liquidacionLeida.datos === null && !liquidacionLeida.error)
 
-  // ── K07 · La contabilizada y la descartada: su asiento validado, si salió a ERP10, su descarte y el historial ──
-  const asientoId = validada ? fac?.asiento?.id ?? null : null
-  const asientoReal = useLeer(accountId && asientoId ? () => leerAsiento(accountId, asientoId) : null, `${accountId}:${asientoId}:asiento-real:${vuelta}`).datos ?? null
-  // X26 · «Modificar» la contabilizada: si se puede (la base dice por qué no) y, mientras se modifica, las cuentas elegidas por línea.
-  const [modificando, setModificando] = useState<{ de: string; elegidas: Record<number, string> } | null>(null)
-  const enModificar = modificando?.de === invoiceId
+  // ── K07 · La contabilizada y la descartada: si se puede modificar, si salió a ERP10, su descarte y el historial ──
+  // X26 · «Modificar» la contabilizada: si se puede (la base dice por qué no; X40: y lo pagado).
   const asientoValidado = !aMano && invoiceId && fac?.asiento?.estado === 'validado' ? fac.asiento.id : null
   const sePuede = useLeer(asientoValidado ? () => sePuedeModificar(invoiceId) : null, claveSePuedeModificar({ invoiceId, asientoValidado, vuelta }))
   const enErp10 = useLeer(accountId && asientoId ? () => salioAErp10(accountId, asientoId) : null, `${accountId}:${asientoId}:erp10:${vuelta}`).datos ?? false
@@ -408,6 +438,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const trim = presentados && b.fecha ? trimestrePropuesto({ fecha: b.fecha, deduceEn: cab?.deduceEn ?? null, presentados }) : null
   const trimestres = presentados && b.fecha ? trimestresParaElegir(b.fecha, presentados) : []
   const cabEscribible = !aMano && !soloLectura && !!fac && !!cab?.disponible
+  // X40 · Lo que «Modificar» no cambia (el trimestre, la marca, los datos de cada línea y la prorrata se guardan al
+  // momento y no van en su asiento): en una contabilizada, siguen sin poder escribirse.
+  const cabAlMomento = cabEscribible && !enModificar
   if (trim?.aviso) {
     // En la franja ámbar, con una frase: sustituye a la del periodo («El 3T está cerrado»), no se suma.
     const x = { id: 'periodo', tono: 'ambar' as const, texto: trim.aviso.replace(/\.$/, '') }
@@ -420,6 +453,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   /** Guarda en el momento lo cambiado en la cabecera (conta_recibida_cabecera) y lo dice (regla 8). */
   async function ponerCabecera(c: Parameters<typeof guardarCabecera>[1]) {
     if (!fac || guardandoCab) return
+    if (enModificar) { modificarCabecera({ ...('operacion' in c ? { operacion: c.operacion ?? null } : {}), ...('concepto' in c ? { concepto: c.concepto ?? null } : {}), ...('observaciones' in c ? { observaciones: c.observaciones ?? null } : {}) }); return }
     setGuardandoCab(true)
     try {
       const r = await guardarCabecera(fac.id, c, userName ?? null)
@@ -434,6 +468,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const emisor = fac ? emisorDesconocido({ aMano, proveedorId: provId, leido: leidoEmisor, proveedores }) : null
   const vacias = aMano ? [] : casillasVacias({ proveedor: !!provId, numero: b.numero, fecha: b.fecha, total: totales.total, cuentaGasto: b.gastos.some((g) => g.cuenta.trim() !== '') })
   const estado = estadoDeLaFicha({ aMano, leida: !!fac?.lectura, comprobaciones, hayDudaGasto: !!duda || !!dudaPago, desconocido: emisor?.que === 'alta', vacias })
+  // D3 · En la barra de título de su ventana, en pastilla (solo con el aspecto nuevo): «Leída por Sumied · revisar»…
+  useEstadoDeVentana(estadoDeLaRecibida({ aMano, cargada: !!fac, modo, leida: !!fac?.lectura }))
   const [altaAbierta, setAltaAbierta] = useState<string | null>(null)
   const franjaSolo = franjaProveedorSolo({ aMano, solo, proveedorId: provId, nombre: prov?.nombre ?? fac?.proveedor?.nombre ?? null, validada: !!fac?.asiento })
   const [abrirProveedor, setAbrirProveedor] = useState(0)
@@ -525,6 +561,25 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     } catch (e) {
       setAviso({ tono: 'mal', texto: `No se ha cambiado el documento: ${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}. Sigue el de antes.` })
     } finally { setCambiandoDoc(false) }
+  }
+  // D3 · «Descartar» de la barra (piel nueva): lo mismo que «Descartar con motivo» de la ficha completa (conta_factura_descartar),
+  // con su ventana de motivos; después, la siguiente de la bandeja. Se deshace con «Más › Recuperarla».
+  const [descartando, setDescartando] = useState<string | null>(null)
+  // D3 · «De dónde lo he leído» (piel nueva): la casilla por la que pasa el ratón, la que tiene el foco y la marca del PDF.
+  const [porRaton, setPorRaton] = useState<string | null>(null)
+  const [porFoco, setPorFoco] = useState<string | null>(null)
+  const [porPdf, setPorPdf] = useState<string | null>(null)
+  const [falloDescarte, setFalloDescarte] = useState<string | null>(null)
+  async function descartarla(motivo: string) {
+    if (!fac) return
+    setFalloDescarte(null)
+    try {
+      await descartarFactura(fac.id, motivo, userName ?? null)
+      setDescartando(null); ed.descartar(); refrescarCuentasMenu()
+      const texto = `Descartada: «${motivo}». No se contabiliza y sale de «Por revisar»; la tienes en «Apartadas», y «Más › Recuperarla» la devuelve.`
+      if (siguiente) { ir(siguiente, texto, { vieneDe: fac.id }); return }
+      setAviso({ tono: 'ok', texto }); setVuelta((v) => v + 1)
+    } catch (e) { setFalloDescarte(e instanceof Error ? e.message : String(e)) }
   }
   async function recuperarla() {
     if (!fac) return
@@ -676,24 +731,41 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const salida = useAvisoSalir({ hay: ed.hay, cambios: ed.cambios, donde: prov ? `${prov.nombre}${b.numero ? ` ${b.numero}` : ''}` : 'la factura nueva',
     onGuardar: async () => { const g = await guardarCambios(); return g === true ? true : g }, onDescartar: ed.descartar })
 
-  // X26 · Guardar lo modificado: solo las líneas de gasto cuya cuenta ha cambiado; la base lo hace en el mismo asiento.
+  // X40 · Guardar lo modificado: la factura entera y su asiento (sacado con la misma propuesta que al validarla), en el
+  // MISMO asiento; la base lo comprueba todo y lo hace en una transacción, o no hace nada y dice por qué (regla 8).
   async function guardarModificacion() {
-    if (!modificando || !asientoReal) return
-    const lineas = lineasQueCambian(asientoReal.apuntes.map((a) => ({ posicion: a.posicion, cuenta: a.cuenta })), modificando.elegidas)
-    if (!lineas.length) { setAviso({ tono: 'falta', texto: 'No has cambiado ninguna cuenta. Esc lo deja como estaba.' }); return }
-    setGuardando(true)
+    if (!fac || !accountId || !empresa || !modificando || guardando) return
+    if (!fac.fecha) { setAviso({ tono: 'falta', texto: 'La factura guardada no tiene fecha: no puedo sacar su asiento.' }); return }
+    const pagosAhora = avisoDePagos(totales.total, sePuede.datos?.pagado ?? 0, fac.total ?? totales.total)
+    if (pagosAhora?.no) { setAviso({ tono: 'falta', campo: 'f3-1', texto: `${pagosAhora.texto} No he guardado nada.` }); return }
+    setGuardando(true); setAviso(null)
     try {
-      const texto = await modificarRecibida(invoiceId, lineas, userName ?? null)
-      setModificando(null); setAviso({ tono: 'ok', texto }); setVuelta((v) => v + 1)
-    } catch (e) { setAviso({ tono: 'mal', texto: `No se ha modificado: ${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}.` }) }
+      const cambios = cambiosDeLaFicha(b, {
+        operacion: cab?.operacion ?? null, concepto: cab?.concepto ?? null, observaciones: cab?.observaciones ?? null, fechaContable: otrosL?.fechaContable ?? null,
+      }, { retencionTipoId: b.retencion && original.retencion && b.retencion.tipo === original.retencion.tipo ? ficha?.retencionId ?? null : null })
+      const texto = await modificarRecibidaEntera({ accountId, companyId: empresa, invoiceId, fechaLeida: fac.fecha, proveedorLeido: fac.proveedor?.id ?? null,
+        cambios, aMano: b.aMano, localPropuesto: localPropuesto ?? null, quien: userName ?? null })
+      ed.descartar(); setModificando(null); setAviso({ tono: 'ok', texto }); setVuelta((v) => v + 1); refrescarCuentasMenu()
+    } catch (e) { setAviso({ tono: 'mal', texto: `No se ha modificado: ${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}. La factura y su asiento siguen como estaban.` }) }
     finally { setGuardando(false) }
   }
-  const cancelarModificacion = () => { setModificando(null); setAviso({ tono: 'ok', texto: 'Sin modificar: la factura y su asiento se quedan como estaban.' }) }
+  /** X40 · Lo escrito en la cabecera o en la fecha contable mientras se modifica: se guarda con lo demás. */
+  function modificarCabecera(c: CabeceraModificada) {
+    setModificando((m) => (m && m.de === invoiceId ? { ...m, cab: { ...m.cab, ...c } } : m))
+  }
+  const empezarModificacion = () => { setModificando({ de: invoiceId, cab: {} }); setAviso(null) }
+  const cancelarModificacion = () => { ed.descartar(); setModificando(null); setAviso({ tono: 'ok', texto: 'Sin modificar: la factura y su asiento se quedan como estaban.' }) }
 
   // ── K11b · «Otros datos» y los datos de cada línea: se guardan al momento, como la cabecera (conta_recibida_otros_datos) ──
   const msg = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\.$/, '')
   async function ponerOtros(c: Parameters<typeof guardarOtrosDatos>[1]) {
     if (!fac || guardandoOtros) return
+    // X40 · Modificando, la fecha contable espera a «Guardar cambios» con lo demás.
+    if (enModificar) {
+      if ('fecha_contable' in c) modificarCabecera({ fechaContable: c.fecha_contable ?? null })
+      if (Object.keys(c).some((k) => k !== 'fecha_contable')) setAviso({ tono: 'falta', texto: 'Al modificar una contabilizada, de «Otros datos» cambia la fecha contable; lo demás se queda como está.' })
+      return
+    }
     setGuardandoOtros(true)
     try { const r = await guardarOtrosDatos(fac.id, c, userName ?? null); setAviso({ tono: 'ok', texto: r.texto }); setVuelta((v) => v + 1) }
     catch (e) { setAviso({ tono: 'mal', texto: `No se ha guardado: ${msg(e)}.` }) }
@@ -761,12 +833,11 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const alPulsar = (e: KE<HTMLDivElement>) => {
     if (e.defaultPrevented || e.nativeEvent.isComposing) return
     const t = e.target as HTMLElement
+    // D2 · Con la piel nueva, Ctrl+Intro contabiliza desde cualquier casilla (el botón «Contabilizar y siguiente»).
+    if (piel && e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey) { e.preventDefault(); void guardarYSiguiente(); return }
     if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey) {
       const lista = casillasDe(raiz.current)
       const sobre = t.closest('button, a, summary') ? 'boton' : t.closest('textarea') ? 'texto' : null
-      // X26 · Modificando, Intro guarda (lo dice la franja), esté donde esté el foco: las casillas apagadas de la
-      // contabilizada también cuentan en el orden, y la del asiento no sería la última.
-      if (enModificar && sobre !== 'boton') { e.preventDefault(); void guardarYSiguiente(); return }
       const que = queHaceIntro({ orden: lista.length, actual: lista.indexOf(t), sobre })
       if (!que) return
       e.preventDefault()
@@ -818,6 +889,15 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     focoPuesto.current = claveFicha
   }, [claveFicha, pintada, aMano, duda, emisor, seVe])
 
+  // D3 · Al pasar por una marca del PDF, su casilla se enciende (data-senalado, solo con la piel; el CSS es de la piel).
+  useEffect(() => {
+    const r = raiz.current
+    if (!piel || !r) return
+    r.querySelectorAll('.kr-c[data-senalado]').forEach((x) => x.removeAttribute('data-senalado'))
+    if (!porPdf) return
+    for (const id of casillasDelCampo(porPdf)) r.querySelector(`#${CSS.escape(id)}`)?.closest('.kr-c')?.setAttribute('data-senalado', 'si')
+  }, [piel, porPdf])
+
   // ── Lo que no es de esta ficha: la de hoy, dentro de la pestaña ──
   const esUnAbono = !!fac && esAbono(fac)
   if (queFichaSeAbre({ aMano, completa, abono: esUnAbono }) === 'completa') {
@@ -853,7 +933,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     ? (fichero ? { url: fichero.url, foto: !/pdf/i.test(fichero.file.type), titulo: fichero.file.name } : null)
     : fichero ? { url: fichero.url, foto: !/pdf/i.test(fichero.file.type), titulo: fichero.file.name }
     : papel.datos ? (papel.datos.url ? { url: papel.datos.url, foto: /^image\//i.test(fac?.llegada?.tipo ?? '') || /\.(jpe?g|png)$/i.test(fac?.llegada?.archivo ?? fac?.papel ?? ''), titulo: `El documento de la ${fac?.numero ?? 'factura'}` } : null) : undefined
-  const puede = puedeGuardar({ guardando, validada, descartada })
+  const puede = puedeGuardar({ guardando, validada, descartada }) || (enModificar && !guardando)
   // K07 · La franja, el asiento y «Más» de la contabilizada y la descartada.
   const pagada = fac?.estado === 'pagada' || !!extra?.pagada
   const franja = repetida ? { tono: 'ambar' as const, fuerte: 'Mira esto ·', resto: `Repetida: ${textoRepetida(repetida)}` }
@@ -919,6 +999,11 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     nombreCuenta: cuentasPago?.nombres.get(pagoSinHacer.cuenta.trim()) ?? '', importe: pagoSinHacer.importe }) : []
   const enEdicion = pagoEdit?.de === invoiceId ? pagoEdit : null
   const registrosPago = (cuentasPago?.lista ?? []).map((c) => ({ id: c.codigo, codigo: c.codigo, descripcion: c.nombre }))
+  /** D3 · El nombre de la cuenta del pago (piel nueva: «Nombre», al lado de la subcuenta, como la maqueta). */
+  const nombreCuentaPago = (cuenta: string | null | undefined) => {
+    const k = (cuenta ?? '').trim()
+    return k ? cuentasPago?.nombres.get(k) ?? creadas.find((x) => x.codigo === k)?.nombre ?? '' : ''
+  }
   // K13 · Local, marca y plataforma por su código corto (003, MIL, GLO; 2347): con Intro, el código elige; la lupa busca
   // por código y por nombre. Sin código (la base aún sin la 2347), el nombre, como hasta ahora.
   const codigoDe = (tabla: 'locations' | 'brand' | 'sales_channel', id: string) => codigos?.find((c) => c.tabla === tabla && c.id === id)?.codigo ?? null
@@ -948,22 +1033,52 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   }
   const fechaCorta = (iso: string | null | undefined) => (iso ? iso.split('-').reverse().join('/') : '')
   const otrosAbiertos = otrosAbierto === invoiceId
-  const visualFactura = aVisual(modo === 'contabilizada' ? lineasValidado : previa && totales.total !== 0 ? conIvaDeducible(previa.lineas, pct) : [])
+  // X40 · Modificando, el asiento de abajo se rehace mientras se escribe (como en una nueva); si no, el validado.
+  const visualFactura = aVisual(modo === 'contabilizada' && !enModificar ? lineasValidado : previa && totales.total !== 0 ? conIvaDeducible(previa.lineas, pct) : [])
+  // X40 · Los pagos se quedan: si el total nuevo ya no los cubre (o queda por debajo), se dice en ámbar mientras se escribe.
+  const pagosAlModificar = enModificar ? avisoDePagos(totales.total, sePuede.datos?.pagado ?? 0, fac?.total ?? totales.total) : null
 
 
   const faltaEn = aviso?.campo && aviso.tono !== 'ok' ? { sitio: aviso.campo, texto: aviso.texto } : null
-  return (
-    <FaltaEn.Provider value={faltaEn}>
-    <div className="kf-ficha kf-recibida kr" ref={raiz} onKeyDown={(e) => { marcarTocada(); alPulsar(e) }} onPointerDown={marcarTocada} data-prueba="ficha-recibida-nucleo" aria-busy={cargando || leyendoPago || leyendoPropuesta || undefined}>
-      {salida.aviso}
-      <div className="kf-cuerpo kr-cuerpo">
-        <div className="kf-izquierda kr-izquierda">
-          <Ventana id="kr" titulo={aMano ? 'Introducción de facturas recibidas · nueva' : 'Introducción de facturas recibidas'} pestanas={['Datos factura']}
-            alCerrar={() => (pestana?.cerrar ? pestana.cerrar() : salida.pedirSalir(() => navegar(rutaDocumentos('por-revisar'))))}>
-            <div className="kr-dos">
+  // D2 · Con la piel nueva: la bandeja (la cola de la lista), el botón de contabilizar, el asiento de abajo y «Editar el asiento».
+  const enBandeja = bandeja(ids, invoiceId)
+  // D3 · Lo que se busca en el PDF: el valor de cada casilla (y, si es otro, el leído), sin tocar la lectura (dondeEnElPdf).
+  const conMarcasPdf = piel && !!documento && !documento.foto
+  const camposPdf: CampoLeido[] = conMarcasPdf ? [
+    { clave: 'numero', clase: 'codigo', valores: [b.numero, leido?.numero] },
+    { clave: 'nif', clase: 'nif', valores: [prov?.nif ?? emisor?.nif, leido?.proveedor?.nif] },
+    { clave: 'fecha', clase: 'fecha', valores: [b.fecha, leido?.fecha] },
+    { clave: 'proveedor', clase: 'texto', valores: [prov?.nombre ?? emisor?.nombre, leido?.proveedor?.nombre] },
+    ...b.iva.flatMap((l, i): CampoLeido[] => [{ clave: `base-${i}`, clase: 'importe', valores: [l.base] }, { clave: `cuota-${i}`, clase: 'importe', valores: [l.cuota] }]),
+    { clave: 'total', clase: 'importe', valores: [totales.total] },
+  ] : []
+  const campoDe = (el: EventTarget | null) => {
+    const c = el instanceof Element ? el.closest('.kr-c') : null
+    return c ? campoDeLaCasilla(c.querySelector('input, select')?.id ?? '') : null
+  }
+  const senalarDesdeLaFicha = conMarcasPdf ? {
+    onMouseOver: (e: ReactMouseEvent) => setPorRaton(campoDe(e.target)),
+    onMouseLeave: () => setPorRaton(null),
+    onFocus: (e: ReactFocusEvent) => setPorFoco(campoDe(e.target)),
+    onBlur: () => setPorFoco(null),
+  } : {}
+  const primarioPiel = enModificar ? { texto: 'Guardar cambios', tecla: 'Ctrl ↵', hacer: () => void guardarYSiguiente(), puede: puede && !cargando }
+    : modo === 'escribir' ? { texto: aMano ? 'Contabilizar y nueva' : 'Contabilizar y siguiente', tecla: 'Ctrl ↵', hacer: () => void guardarYSiguiente(), puede: puede && !cargando,
+      titulo: aMano ? 'Guardar, contabilizar y abrir otra nueva (Ctrl+Intro)' : 'Guardar, contabilizar y pasar a la siguiente de la bandeja (Ctrl+Intro)' } : null
+  const gruposPiel = [
+    { titulo: modo === 'contabilizada' && fac?.asiento?.numero ? `Factura · ${SERIE_RECIBIDAS}/${fac.asiento.numero}` : 'Factura', lineas: visualFactura.map((l) => ({ ...l, concepto: conceptoTexto })) },
+    ...(pagoSinHacer && visualPago.length > 0 ? [{ titulo: 'Pago · nuevo', lineas: visualPago.map((l) => ({ ...l, concepto: pagoSinHacer.concepto })) }] : []),
+    ...pagosHechos.map((p) => ({ titulo: `Pago${p.numero !== null ? ` · ${p.serie ?? 4}/${p.numero}` : ''}`,
+      lineas: aVisual(p.apuntes.map((a) => ({ codigo: a.cuenta, nombre: a.nombre, debe: a.debe || null, haber: a.haber || null }))).map((l) => ({ ...l, concepto: p.concepto })) })),
+  ].filter((g) => g.lineas.length > 0)
+  const editarPiel = modo === 'contabilizada' && !enModificar
+    ? { puede: !!sePuede.datos?.puede, titulo: porqueNoModificar(sePuede.datos ?? (sePuede.error ? { puede: false, porque: sePuede.error } : null)) ?? TITULO_MODIFICAR,
+      hacer: empezarModificacion }
+    : { puede: false, titulo: 'Aún no está en Sumied: retocar a mano el asiento de una factura sin contabilizar', hacer: () => undefined }
+  const columnaFicha = (
             <div className="kr-ficha-col">
             <Barra
-              guardar={{ hacer: () => void guardarYSiguiente(), puede: puede && !cargando, titulo: enModificar ? 'Guardar lo modificado (Intro)' : 'Guardar, validar y la siguiente (Intro)', datos: { 'data-guardar-y-siguiente': '' } }}
+              guardar={{ hacer: () => void guardarYSiguiente(), puede: puede && !cargando, titulo: enModificar ? 'Guardar cambios: la factura y su asiento, con el mismo número' : 'Guardar, validar y la siguiente (Intro)', datos: { 'data-guardar-y-siguiente': '' } }}
               cancelar={{ hacer: () => (enModificar ? cancelarModificacion() : ed.descartar()), puede: ed.hay || enModificar, titulo: 'Cancelar lo escrito (Esc)' }}
               nuevo={{ hacer: () => salida.pedirSalir(() => navegar(rutaRecibidaAMano())), puede: !aMano, titulo: 'Factura nueva, a mano' }}
               anterior={{ hacer: () => abrirDeLaSerie(vecinosSerie.antes), puede: !!vecinosSerie.antes, titulo: vecinosSerie.antes ? `El documento anterior de la serie ${SERIE_RECIBIDAS} (${numeroQueSeVe(vecinosSerie.antes)})` : `No hay anterior en la serie ${SERIE_RECIBIDAS}` }}
@@ -976,10 +1091,11 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el proveedor">Ficha proveedor <Personas /></span>}
                 {!cargando && modo === 'contabilizada' && !enModificar && (
                   <button type="button" className="kp-barra-texto" data-prueba="modificar" disabled={!sePuede.datos?.puede}
-                    title={porqueNoModificar(sePuede.datos ?? (sePuede.error ? { puede: false, porque: sePuede.error } : null)) ?? 'Modificar las cuentas del asiento, con el mismo número'}
-                    onClick={() => { setModificando({ de: invoiceId, elegidas: {} }); setAviso(null) }}>Modificar</button>
+                    title={porqueNoModificar(sePuede.datos ?? (sePuede.error ? { puede: false, porque: sePuede.error } : null)) ?? TITULO_MODIFICAR}
+                    onClick={empezarModificacion}>Modificar</button>
                 )}
                 {enModificar && <span className="kf-modificar" data-prueba="modificando" />}
+                {pagosAlModificar && <span className="kp-aviso" data-tono="ambar" data-prueba="modificar-pagos" role="status">{pagosAlModificar.texto}</span>}
                 <Mas aMano={aMano} opciones={opciones} alPulsar={alPulsarMas} abrirCompleta={() => setCompleta(true)} />
               </>}
               aviso={<>
@@ -987,6 +1103,12 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 {!cargando && <span className="kr-oculto"><EstadoFicha {...franja} /></span>}
                 {aviso && <span className="kp-aviso" data-tono={aviso.tono === 'ok' ? 'bien' : 'ambar'} role="status" data-prueba="aviso-ficha" title={aviso.texto}>{aviso.texto}</span>}
                 {cola && <span className="kf-cola">{cola}</span>}
+                {piel && (
+                  <BandejaYContabilizar pos={enBandeja.pos} total={enBandeja.total} primario={primarioPiel}
+                    descartar={!aMano && modo === 'escribir' && fac ? { hacer: () => { setFalloDescarte(null); setDescartando(invoiceId) }, puede: !cargando && !guardando } : null}
+                    antes={enBandeja.antes ? () => { const x = enBandeja.antes!; salida.pedirSalir(() => ir(x)) } : null}
+                    despues={enBandeja.despues ? () => { const x = enBandeja.despues!; salida.pedirSalir(() => ir(x)) } : null} />
+                )}
               </>}
             />
             {/* E2 · Lo que falta, entero (no cortado en la barra): debajo, y su casilla en ámbar. */}
@@ -1007,15 +1129,15 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
             )}
             <div className="kr-pantalla">
               {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : (
-              <div className="kr-lienzo" data-analitica={conAnalitica ? 'si' : 'no'} data-ejes={[ejeLocal && 'local', ejeMarca && 'marca', ejePlataforma && 'plataforma'].filter(Boolean).join(' ')} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2) } as CSSProperties}>
+              <div {...senalarDesdeLaFicha} className="kr-lienzo" data-analitica={conAnalitica ? 'si' : 'no'} data-ejes={[ejeLocal && 'local', ejeMarca && 'marca', ejePlataforma && 'plataforma'].filter(Boolean).join(' ')} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2), ...(piel ? { ['--krp-iva-mas' as string]: String(Math.max(0, b.iva.length + (soloLectura ? 0 : 1) - 1)) } : {}) } as CSSProperties}>
               <fieldset className="kf-solo-lectura kr-campos" disabled={soloLectura} data-solo-lectura={soloLectura ? 'si' : undefined}>
                 {/* ── Datos factura (17b: tres filas) ── */}
-                <h2 className="kr-hd" data-k="datos" data-pieza="bloque"><span>Datos factura</span></h2>
+                <h2 className="kr-hd" data-k="datos" data-pieza="bloque"><span>{piel ? 'Factura' : 'Datos factura'}</span></h2>
                 <Caja sitio="f1-1" rotulo="Tipo de introducción" para="kr-tipo" rotuloGris gris><input id="kr-tipo" readOnly tabIndex={-1} value="Factura recibida" /></Caja>
                 {/* El periodo: el ejercicio con su lupa (elige el trimestre en que se deduce; los presentados no salen) y su descripción. */}
                 <Caja sitio="f1-2" rotulo="Periodo contable" para="kr-ejercicio" ambar={!!comprobacion('periodo')} {...marcaComprobacion('periodo')}>
                   <CasillaLupa id="kr-ejercicio" etiqueta="Ejercicio" registros={trimestres.filter((t) => !t.presentado).map((t) => ({ id: t.inicio, codigo: ejercicio, descripcion: t.texto }))}
-                    valor={trim?.trimestre?.inicio ?? null} vista={() => ejercicio} gris={!cabEscribible || trimestres.length === 0 || guardandoCab}
+                    valor={trim?.trimestre?.inicio ?? null} vista={() => ejercicio} gris={!cabAlMomento || trimestres.length === 0 || guardandoCab}
                     titulo={trim?.elegido ? 'Elegido en esta factura (F4 abre los trimestres)' : 'El de su fecha (F4 abre los trimestres)'}
                     poner={(r) => { if (r) void ponerCabecera({ deduce_en: r.id }) }} />
                 </Caja>
@@ -1040,12 +1162,12 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                     : <input id="kr-contable" readOnly tabIndex={-1} value={fechaCorta(otrosL?.fechaContable ?? b.fecha)} />}
                   <Calendario para="kr-contable" />
                 </Caja>
-                <Caja sitio="f1-6" rotulo="Fecha factura" para="kf-fecha" title={origen.fecha ?? undefined}>
+                <Caja sitio="f1-6" rotulo="Fecha factura" para="kf-fecha" title={origen.fecha ?? undefined} viene={piel ? leidoDe(origen.fecha) : undefined}>
                   <CasillaFecha id="kf-fecha" ayuda="" etiqueta="Fecha factura" iso={b.fecha} hoy={hoy} poner={(x) => ed.poner('fecha', x)} />
                   <Calendario para="kf-fecha" />
                 </Caja>
 
-                <Caja sitio="f2-1" rotulo="Proveedor" para="kf-proveedor" ambar={!!emisor} title={emisor ? `No conozco al que la emite${emisor.nombre ? `: ${emisor.nombre}` : ''}` : origen.proveedor ?? undefined}>
+                <Caja sitio="f2-1" rotulo="Proveedor" para="kf-proveedor" ambar={!!emisor} viene={piel ? leidoDe(origen.proveedor) : undefined} title={emisor ? `No conozco al que la emite${emisor.nombre ? `: ${emisor.nombre}` : ''}` : origen.proveedor ?? undefined}>
                   <Buscador id="kf-proveedor" lupa etiqueta="Proveedor" cargando={proveedoresL === null} enfocar={abrirProveedor} duda={!!emisor} valor={textoProv ?? (provId ? textoCasillaProveedor({ subcuenta, futura: cuentasAsiento?.proveedor?.codigo ?? '', nombre: prov?.nombre ?? null }) : '')} cuenta={subcuenta || null}
                     placeholder={aMano ? 'Código o NIF' : undefined}
                     ponerTexto={setTextoProv} lista={(t) => proveedoresQueEncajan(t, proveedores, codigosProv ?? new Map())}
@@ -1068,14 +1190,14 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                     onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value, fallo: null })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); void crearNuevo() } }} /></Caja>
                 </>) : (<>
                   {/* El NIF; su lupa busca el proveedor por su NIF. */}
-                  <Caja sitio="f2-3" rotulo="N.I.F." para="kf-nif" ambar={!!comprobacion('nif')} {...marcaComprobacion('nif', origen.nif)}>
+                  <Caja sitio="f2-3" rotulo="N.I.F." para="kf-nif" ambar={!!comprobacion('nif')} {...marcaComprobacion('nif', origen.nif)} viene={piel ? leidoDe(origen.nif) : undefined}>
                     <input id="kf-nif" readOnly tabIndex={-1} value={prov?.nif ?? emisor?.nif ?? ''} />
                     <LupaSola etiqueta="Buscar el proveedor por su NIF" puede={!soloLectura} hacer={() => { setTextoProv(prov?.nif ?? emisor?.nif ?? ''); setAbrirProveedor((n) => n + 1) }} />
                   </Caja>
-                  <Caja sitio="f2-4" rotulo="Nombre" para="kf-nombre"><input id="kf-nombre" readOnly tabIndex={-1} value={prov?.nombre ?? emisor?.nombre ?? ''} title={prov?.nombre ?? emisor?.nombre ?? undefined} /></Caja>
+                  <Caja sitio="f2-4" rotulo="Nombre" para="kf-nombre" viene={piel ? leidoDe(origen.nombre) : undefined}><input id="kf-nombre" readOnly tabIndex={-1} value={prov?.nombre ?? emisor?.nombre ?? ''} title={prov?.nombre ?? emisor?.nombre ?? undefined} /></Caja>
                 </>)}
 
-                <Caja sitio="f3-1" rotulo="Nº Factura" para="kf-numero" ambar={!!comprobacion('repetida')} {...marcaComprobacion('repetida', origen.numero)}>
+                <Caja sitio="f3-1" rotulo="Nº Factura" para="kf-numero" ambar={!!comprobacion('repetida')} {...marcaComprobacion('repetida', origen.numero)} viene={piel ? leidoDe(origen.numero) : undefined}>
                   <input id="kf-numero" data-casilla value={b.numero} onChange={(e) => ed.poner('numero', e.target.value)} />
                 </Caja>
                 <Caja sitio="f3-2" rotulo="Concepto asiento" para="kf-concepto" title={cab?.concepto ? 'Escrito en esta factura' : origen.concepto ?? undefined}>
@@ -1105,13 +1227,13 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                     impuestos); su propio % deducible («Otros datos») manda; sin prorrata en la empresa, no cambia nada. */}
                 <Caja sitio="f3-p" rotulo="Prorrata I.V.A." rotuloDos para="kr-prorrata" title={textoProrrata}>
                   <input id="kr-prorrata" type="checkbox" data-prueba="prorrata" checked={otrosL?.prorrata === true}
-                    disabled={!cabEscribible || !otrosL || otrosL.prorrata === null || guardandoProrrata}
+                    disabled={!cabAlMomento || !otrosL || otrosL.prorrata === null || guardandoProrrata}
                     onChange={(e) => void ponerProrrata(e.currentTarget.checked)} />
                 </Caja>
                 <div className="kr-sep" aria-hidden="true" />
 
                 {/* ── I.V.A. · Retención · Total factura: tres títulos; el IVA, dos grupos por fila, y crece sin ⊕ ── */}
-                <h2 className="kr-hd3" data-k="iva" data-pieza="bloque"><span>I.V.A.</span></h2>
+                <h2 className="kr-hd3" data-k="iva" data-pieza="bloque"><span>{piel ? 'Importes' : 'I.V.A.'}</span></h2>
                 <h2 className="kr-hd3" data-k="ret"><span>Retención</span></h2>
                 <h2 className="kr-hd3" data-k="total"><span>Total factura</span></h2>
                 {Array.from({ length: filasIva * 2 }, (_, idx) => {
@@ -1120,14 +1242,14 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   const g = idx % 2
                   const libre = !l && idx === b.iva.length && !soloLectura
                   const campo = (k: number) => (fila < 2 ? `iva${fila + 1}-${g * 3 + k}` : undefined)
-                  const estilo = { ['--kr-iva-fila' as string]: String(fila) } as CSSProperties
+                  const estilo = { ['--kr-iva-fila' as string]: String(fila), ...(piel ? { ['--krp-iva-n' as string]: String(idx) } : {}) } as CSSProperties
                   const rot = (t: string) => (fila === 0 ? t : undefined)
                   const tocar = (c: Partial<LineaIva>) => {
                     if (l) ponerIva(idx, c)
                     else if (libre) ed.poner('iva', [...b.iva, rehacerCuota({ base: '', tipo: tipoLibre(), cuota: '', ...c })])
                   }
                   return (
-                    <div key={`iva-${idx}`} style={{ display: 'contents' }}>
+                    <div key={`iva-${idx}`} style={{ display: 'contents' }} data-hueco={piel && !l && !libre ? 'si' : undefined}>
                       <Caja sitio={`iva-${g * 3 + 1}`} campo={campo(1)} rotulo={rot('Base')} para={`kr-base-${idx}`} centro num estilo={estilo}>
                         <input id={`kr-base-${idx}`} data-casilla={l ? '' : undefined} aria-label={l ? `Base ${idx + 1}` : libre ? 'Otro tipo de IVA: base' : 'Hueco del IVA'} value={l?.base ?? ''} readOnly={!l && !libre} tabIndex={l || libre ? undefined : -1}
                           onChange={(e) => tocar({ base: e.target.value })}
@@ -1161,7 +1283,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   {aMano
                     ? <input id="kr-total" data-casilla aria-label="Total factura" placeholder="0,00"
                         value={textoTotal ?? (totales.total ? importeEs(totales.total) : '')}
-                        title="Escríbelo y sale la base, con un solo tipo de IVA y la retención de su ficha"
+                        title="Escríbelo y sale la base con el primer tipo de IVA y la retención de su ficha (si aún no hay bases)"
                         onFocus={(e) => { setTextoTotal(totales.total ? importeEs(totales.total) : ''); e.target.select() }}
                         onChange={(e) => setTextoTotal(e.target.value)}
                         onBlur={() => {
@@ -1175,7 +1297,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
 
               {/* ── Contrapartida/s: fila 1, la subcuenta y su nombre, el concepto y el importe; fila 2, la analítica encendida ── */}
               <h2 className="kr-hd" data-k="contra" data-pieza="bloque">
-                <span>Contrapartida/s</span>
+                <span>{piel ? 'Contra\u00ADpartidas' : 'Contrapartida/s'}</span>
                 {/* 17d · ERP10 no dice aquí cuántas líneas ni la suma: solo para el lector de pantalla. */}
                 <span className="kr-oculto">
                   {!unaLinea ? <span data-prueba="suma-contrapartidas">{rotuloSuma.texto}</span> : null}
@@ -1206,7 +1328,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                   return (
                     <div className="kr-linea" role="row" key={i} data-linea={i}>
                       <Caja sitio="c1-1" campo={c('c1-1')} rotulo={primera ? 'Subcuenta gasto' : undefined} para={`kf-cuenta-${i}`}
-                        ambar={(!!duda && primera) || (primera && !!comprobacion('gasto-propuesto'))} title={primera ? (duda?.texto ?? comprobacion('gasto-propuesto')?.texto) : undefined}>
+                        ambar={(!!duda && primera) || (primera && !!comprobacion('gasto-propuesto'))} title={primera ? (duda?.texto ?? comprobacion('gasto-propuesto')?.texto) : undefined}
+                        viene={piel ? gastoAPiel({ escribir: modo === 'escribir', cuenta: g.cuenta, propuesta: gastoPropuesto, tocada: ed.cambios.some((x) => x.campo === 'gastos') }) : undefined}>
                         <Buscador id={`kf-cuenta-${i}`} lupa etiqueta={`Cuenta de gasto ${i + 1}`} cargando={cuentasGastoL === null} valor={textoCuenta[i] ?? g.cuenta} cuenta={g.cuenta || null} duda={!!duda && primera}
                           ponerTexto={(t) => { setTextoCuenta((x) => ({ ...x, [i]: t })); if (!t.trim()) ponerGasto(i, { cuenta: '' }) }} lista={(t) => cuentasQueEncajan(t, cuentasPlan, 8)}
                           texto={(x) => `${x.codigo} · ${x.nombre}`} elegir={(x) => { ponerGasto(i, { cuenta: x.codigo }); setTextoCuenta((y) => { const z = { ...y }; delete z[i]; return z }) }}
@@ -1214,7 +1337,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                       </Caja>
                       <Caja sitio="c1-2" campo={c('c1-2')} gris><NombreDeCuenta etiqueta={`Nombre de la cuenta ${i + 1}`} valor={g.cuenta ? nombreGasto(g.cuenta) : ''} /></Caja>
                       <Caja sitio="c1-3" campo={c('c1-3')} rotulo={primera ? 'Concepto de gastos' : undefined} para={`kr-concepto-${i}`}>
-                        <input id={`kr-concepto-${i}`} aria-label={`Concepto de gastos ${i + 1}`} maxLength={200} disabled={aMano || !cabEscribible} key={`${invoiceId}:c:${i}:${d?.concepto ?? ''}`} defaultValue={d?.concepto ?? ''}
+                        <input id={`kr-concepto-${i}`} aria-label={`Concepto de gastos ${i + 1}`} maxLength={200} disabled={aMano || !cabAlMomento} key={`${invoiceId}:c:${i}:${d?.concepto ?? ''}`} defaultValue={d?.concepto ?? ''}
                           placeholder={conceptoTexto} title={d?.concepto || conceptoTexto || undefined}
                           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur() } }}
                           onBlur={(e) => { const v = e.currentTarget.value.trim() || null; if (v !== (d?.concepto ?? null)) ponerDatoLinea(i, { concepto: v }) }} />
@@ -1263,7 +1386,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                         {ejeMarca && <>
                           <Caja sitio="c2-3" campo={c('c2-3')} rotulo={primera ? ejeMarca.nombre : undefined} para={idMarca}>
                             <CasillaLupa id={idMarca} etiqueta={`${ejeMarca.nombre}${sufijo}`} registros={marcasLupa} valor={marcaId ?? null}
-                              gris={!cabEscribible || durante} datos={cabEscribible ? { 'data-casilla': '' } : undefined} alIntro={() => pasarDe(idMarca)}
+                              gris={!cabAlMomento || durante} datos={cabAlMomento ? { 'data-casilla': '' } : undefined} alIntro={() => pasarDe(idMarca)}
                               titulo={marcasLupa.find((m) => m.id === marcaId)?.descripcion ?? 'Sin marca'}
                               poner={(r) => ponerDatoLinea(i, { marca: r?.id ?? null })} />
                           </Caja>
@@ -1272,7 +1395,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                         {ejePlataforma && <>
                           <Caja sitio="c2-5" campo={c('c2-5')} rotulo={primera ? ejePlataforma.nombre : undefined} para={idCanal}>
                             <CasillaLupa id={idCanal} etiqueta={`${ejePlataforma.nombre}${sufijo}`} registros={plataformasLupa} valor={canalId}
-                              gris={!cabEscribible || durante} datos={cabEscribible ? { 'data-casilla': '' } : undefined} alIntro={() => pasarDe(idCanal)}
+                              gris={!cabAlMomento || durante} datos={cabAlMomento ? { 'data-casilla': '' } : undefined} alIntro={() => pasarDe(idCanal)}
                               titulo={plataformasLupa.find((x) => x.id === canalId)?.descripcion ?? 'Sin plataforma'}
                               poner={(r) => ponerDatoLinea(i, { plataforma: r?.id ?? null })} />
                           </Caja>
@@ -1293,7 +1416,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
 
               {/* ── Pago factura: una fila por pago (K10c); el ⊕, apagado hasta validar ── */}
               <h2 className="kr-hd" data-k="pago" data-pieza="bloque">
-                <span>Pago factura</span>
+                <span>{piel ? 'Pago' : 'Pago factura'}</span>
                 {modo === 'contabilizada' && (
                   <span className="kr-hd-der" data-ambar={pagos.ambar ? 'si' : undefined} title={pagos.motivo ?? undefined}>
                     <span data-prueba="pendiente" data-ambar={pagos.ambar ? 'si' : undefined} title={pagos.motivo ?? undefined}>{pagos.pendiente > 0.005 ? `Pendiente ${cifra(pagos.pendiente)}` : 'Pagada'}</span>
@@ -1321,7 +1444,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                         <Caja sitio="p1-s1" campo={c('p1-s1')} rotulo={r('Serie')} gris><input aria-label="Serie del pago" readOnly tabIndex={-1} value={String(f.serie ?? '')} /><LupaSola etiqueta="Las series" puede={false} hacer={() => undefined} /></Caja>
                         <Caja sitio="p1-s2" campo={c('p1-s2')} gris><input aria-label="Nombre de la serie del pago" readOnly tabIndex={-1} value={nombreDeSerie(f.serie)} /></Caja>
                         <Caja sitio="p1-3" campo={c('p1-3')} rotulo={r('Docum.')} para="kr-pago-doc" gris><input id="kr-pago-doc" aria-label="Documento del pago" readOnly tabIndex={-1} value="" title="Lo pone el programa al apuntarlo" /></Caja>
-                        <Caja sitio="p1-4" campo={c('p1-4')} rotulo={r('Subcuenta pago')} para="kf-pago" ambar={!!dudaPago} datos={{ 'data-prueba': 'pago-cuenta' }}
+                        <Caja sitio="p1-4" campo={c('p1-4')} rotulo={r('Subcuenta pago')} para="kf-pago" ambar={!!dudaPago} datos={{ 'data-prueba': 'pago-cuenta' }} viene={piel && origenPago && pagoCuenta ? 'propuesto' : undefined}
                           title={dudaPago ? textoDudaPago(dudaPago, (x) => cuentasPago?.nombres.get(x) ?? '').texto : [nombrePago, origenPago].filter(Boolean).join(' · ') || undefined}>
                           <Buscador id="kf-pago" lupa etiqueta="La cuenta del pago" cargando={!cuentasPago} valor={textoPago ?? pagoCuenta} cuenta={pagoCuenta || null} duda={!!dudaPago}
                             ponerTexto={(t) => { setTextoPago(t); if (!t.trim()) ed.poner('pagoCuenta', PAGO_VACIO) }} lista={(t) => cuentasQueEncajan(t, [...(cuentasPago?.lista ?? []), ...creadas], 8)}
@@ -1329,6 +1452,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                             texto={(x) => `${x.codigo} · ${x.nombre}`} elegir={(x) => { ed.poner('pagoCuenta', x.codigo); setTextoPago(null) }}
                             crear={crearCuenta((x) => { ed.poner('pagoCuenta', x.codigo); setTextoPago(null) })} />
                         </Caja>
+                        {piel && <NombreDelPago valor={nombreCuentaPago(textoPago === null ? pagoCuenta : '')} />}
                         <Caja sitio="p1-5" campo={c('p1-5')} rotulo={r('Fecha')} para="kf-pago-fecha"><CasillaFecha id="kf-pago-fecha" ayuda="" etiqueta="La fecha del pago" iso={pagoCuenta ? pagoFecha : ''} hoy={hoy} poner={(x) => ed.poner('pagoFecha', x)} /></Caja>
                         <Caja sitio="p1-6" campo={c('p1-6')} rotulo={r('Concepto')} para="kr-pago-concepto" gris>
                           <input id="kr-pago-concepto" aria-label="Concepto del pago" readOnly tabIndex={-1} value={pagoCuenta ? f.concepto : ''} title={[pagoCuenta ? f.concepto : '', asientoDelPago].filter(Boolean).join(' · ') || undefined} data-prueba="pago-asiento" />
@@ -1351,6 +1475,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                         <Caja sitio="p1-4" campo={c('p1-4')} rotulo={r('Subcuenta pago')} para={`kr-pago-cuenta-${i}`}>
                           <CasillaLupa id={`kr-pago-cuenta-${i}`} etiqueta="Subcuenta pago" registros={registrosPago} valor={enEdicion.cuenta || null} poner={(x) => setPagoEdit({ ...enEdicion, cuenta: x?.codigo ?? '' })} />
                         </Caja>
+                        {piel && <NombreDelPago valor={nombreCuentaPago(enEdicion.cuenta)} />}
                         <Caja sitio="p1-5" campo={c('p1-5')} rotulo={r('Fecha')} para={`kr-pago-fecha-${i}`}><CasillaFecha id={`kr-pago-fecha-${i}`} ayuda="" etiqueta="Fecha del pago" iso={enEdicion.fecha} hoy={hoy} poner={(x) => setPagoEdit({ ...enEdicion, fecha: x })} /></Caja>
                         <Caja sitio="p1-6" campo={c('p1-6')} rotulo={r('Concepto')}><input aria-label="Concepto del pago" value={enEdicion.concepto} onChange={(e) => setPagoEdit({ ...enEdicion, concepto: e.target.value })} /></Caja>
                         <Caja sitio="p1-7" campo={c('p1-7')} rotulo={r('Importe')} para={`kr-pago-importe-${i}`} num>
@@ -1373,6 +1498,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                       <Caja sitio="p1-s2" campo={c('p1-s2')} gris><input aria-label="Nombre de la serie del pago" readOnly tabIndex={-1} value={nombreDeSerie(f.serie)} /></Caja>
                       <Caja sitio="p1-3" campo={c('p1-3')} rotulo={r('Docum.')} gris><input aria-label="Documento del pago" readOnly tabIndex={-1} value={f.documento} /></Caja>
                       <Caja sitio="p1-4" campo={c('p1-4')} rotulo={r('Subcuenta pago')} gris><input aria-label="Subcuenta pago" readOnly tabIndex={-1} value={f.cuenta} title={pagosHechos.find((p) => p.id === f.id)?.nombreCuenta ?? undefined} /></Caja>
+                      {piel && <NombreDelPago valor={pagosHechos.find((p) => p.id === f.id)?.nombreCuenta ?? nombreCuentaPago(f.cuenta)} />}
                       <Caja sitio="p1-5" campo={c('p1-5')} rotulo={r('Fecha')} gris><input aria-label="Fecha del pago" readOnly tabIndex={-1} value={fechaCorta(f.fecha)} /></Caja>
                       <Caja sitio="p1-6" campo={c('p1-6')} rotulo={r('Concepto')} gris><input aria-label="Concepto del pago" readOnly tabIndex={-1} value={f.concepto} title={f.concepto} /></Caja>
                       <Caja sitio="p1-7" campo={c('p1-7')} rotulo={r('Importe')} num gris>
@@ -1397,6 +1523,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                     <Caja sitio="p1-s2" gris><input aria-label="Nombre de la serie del pago" readOnly tabIndex={-1} value={nombreDeSerie(4)} /></Caja>
                     <Caja sitio="p1-3" gris><input aria-label="Documento del pago" readOnly tabIndex={-1} value="" /></Caja>
                     <Caja sitio="p1-4" para="kr-pago-cuenta-nuevo"><CasillaLupa id="kr-pago-cuenta-nuevo" etiqueta="Subcuenta pago" registros={registrosPago} valor={enEdicion.cuenta || null} poner={(x) => setPagoEdit({ ...enEdicion, cuenta: x?.codigo ?? '' })} /></Caja>
+                    {piel && <NombreDelPago valor={nombreCuentaPago(enEdicion.cuenta)} />}
                     <Caja sitio="p1-5"><CasillaFecha id="kr-pago-fecha-nuevo" ayuda="" etiqueta="Fecha del pago" iso={enEdicion.fecha} hoy={hoy} poner={(x) => setPagoEdit({ ...enEdicion, fecha: x })} /></Caja>
                     <Caja sitio="p1-6"><input aria-label="Concepto del pago" value={enEdicion.concepto} onChange={(e) => setPagoEdit({ ...enEdicion, concepto: e.target.value })} /></Caja>
                     <Caja sitio="p1-7" num>
@@ -1412,7 +1539,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               </div>
 
               {/* ── Observaciones, de todo el ancho: con la factura, no van al asiento ── */}
-              <h2 className="kr-hd" data-k="obs" data-pieza="bloque"><span>Observaciones</span></h2>
+              <h2 className="kr-hd" data-k="obs" data-pieza="bloque"><span>{piel ? 'Observa\u00ADciones' : 'Observaciones'}</span></h2>
               <Caja sitio="obs-1" campo="obs-1">
                 <input id="kf-observaciones" aria-label="Observaciones" maxLength={2000} readOnly={!cabEscribible} title="Se guardan con la factura; no van al asiento"
                   value={textoObs?.k === invoiceId ? textoObs.v : cab?.observaciones ?? ''}
@@ -1514,11 +1641,16 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 )}
 
                 {/* ── Visualización del asiento (17b): recuadro rojo hasta abajo; la cabecera fija y las líneas que se desplazan ── */}
-                {!(modo === 'contabilizada' && enModificar && asientoReal) && (<>
+                {(piel ? (
+                  <AsientoQueSeGenera grupos={gruposPiel} nota={porqueSinPropuesta} vivo={modo === 'escribir' || enModificar} aviso={enModificar ? 'Modificándola: el mismo asiento' : undefined} fecha={fechaCorta(otrosL?.fechaContable ?? b.fecha)}
+                    editar={editarPiel} />
+                ) : (<>
                   <h2 className="kr-hd" data-pieza="bloque" data-prueba="titulo-visual"><span>Visualización del asiento</span></h2>
                   <div className="kf-asiento kr-visual-marco" aria-label="El asiento que sale">
                     <div className="kr-visual-cabeza">
                       <span>Factura{modo === 'contabilizada' && fac?.asiento?.numero ? ` · asiento 2 / ${fac.asiento.numero}` : ''}</span>
+                      {/* X40 · Que se vea que se está modificando, y que sigue siendo el mismo asiento. */}
+                      {enModificar && <span className="kf-etiqueta" data-tono="ambar" data-prueba="modificandola" title="Se rehace mientras escribes; al guardar, sigue siendo el mismo número">Modificándola · el mismo asiento</span>}
                       {/* 17d · La cabecera de ERP10: «Factura», la fecha y el ✎. Si cuadra, solo para el lector de pantalla. */}
                       <span className="kf-etiqueta kr-oculto" data-tono={modo === 'contabilizada' ? 'bien' : etiqueta.tono} data-prueba="cuadra" title={porqueSinPropuesta ?? undefined}>
                         {modo === 'contabilizada' ? etiquetaValidado(fac?.asiento?.numero ?? null) : etiqueta.texto}
@@ -1543,27 +1675,45 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                       ))}
                     </div>
                   </div>
-                </>)}
-                {modo === 'contabilizada' && enModificar && asientoReal && (
-                  <ModificarAsiento apuntes={asientoReal.apuntes.map((a) => ({ posicion: a.posicion, cuenta: a.cuenta, nombre: a.nombreCuenta, debe: a.debe, haber: a.haber }))}
-                    plan={cuentasPago?.lista ?? []} nombre={(x) => cuentasPago?.nombres.get(x) ?? asientoReal.apuntes.find((a) => a.cuenta === x)?.nombreCuenta ?? ''}
-                    elegidas={modificando?.elegidas ?? {}} elegir={(pos, x) => setModificando((m) => (m ? { ...m, elegidas: { ...m.elegidas, [pos]: x } } : m))} />
-                )}
+                </>))}
               </div>
               </div>
               )}
             </div>
             </div>
-            <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 verOtra={verMayor} alVolverDeOtra={() => setVerMayorDe(null)}
-          sinDocumento={soloLectura ? undefined : { marcado: b.sinPdf, motivo: b.motivoSinPdf, poner: (m, motivo) => { ed.poner('sinPdf', m); ed.poner('motivoSinPdf', m ? motivo : '') } }}
+  )
+  const panelDocumento = (
+            <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10={!piel} verOtra={verMayor} alVolverDeOtra={() => setVerMayorDe(null)}
+          sinDocumento={soloLectura || enModificar ? undefined : { marcado: b.sinPdf, motivo: b.motivoSinPdf, poner: (m, motivo) => { ed.poner('sinPdf', m); ed.poner('motivoSinPdf', m ? motivo : '') } }}
           alElegir={docAccion?.que === 'poner' ? (file) => { if (modo === 'contabilizada') { setConfirmarDoc({ de: invoiceId, file }); return } setFichero({ file, url: URL.createObjectURL(file) }); ed.poner('documento', file.name) } : undefined}
           alCambiar={docAccion && docAccion.que !== 'poner' ? alCambiarDocumento : undefined} cambiando={cambiandoDoc}
-          otra={{ nombre: 'El mayor del proveedor', contenido: <MayorDelProveedor apuntes={mayor?.apuntes ?? null} subcuenta={subcuenta} hay={!!provId} /> }} />
+          otra={{ nombre: 'El mayor del proveedor', contenido: <MayorDelProveedor apuntes={mayor?.apuntes ?? null} subcuenta={subcuenta} hay={!!provId} /> }}
+          marcasPdf={conMarcasPdf ? { campos: camposPdf, senalado: porRaton ?? porFoco ?? porPdf, alSenalar: setPorPdf } : undefined} />
+  )
+  return (
+    <FaltaEn.Provider value={faltaEn}>
+    <div className="kf-ficha kf-recibida kr" ref={raiz} onKeyDown={(e) => { marcarTocada(); alPulsar(e) }} onPointerDown={marcarTocada} data-prueba="ficha-recibida-nucleo" aria-busy={cargando || leyendoPago || leyendoPropuesta || undefined}>
+      {salida.aviso}
+      <div className="kf-cuerpo kr-cuerpo">
+        <div className="kf-izquierda kr-izquierda">
+          <Ventana id="kr" titulo={aMano ? 'Introducción de facturas recibidas · nueva' : 'Introducción de facturas recibidas'} pestanas={['Datos factura']}
+            alCerrar={() => (pestana?.cerrar ? pestana.cerrar() : salida.pedirSalir(() => navegar(rutaDocumentos('por-revisar'))))}>
+            {piel ? (<>
+              <ConPdf persona={accountId && userId ? { cuenta: accountId, usuario: userId } : null} ficha={columnaFicha} pdf={panelDocumento} />
+              <BarraTeclas teclas={TECLAS_PIEL} derecha={`Periodo ${ejercicio} · Serie ${SERIE_RECIBIDAS} Facturas recibidas${modo === 'contabilizada' && numeroDoc ? ` · Documento ${numeroDoc}` : ''}`} />
+            </>) : (
+            <div className="kr-dos">
+            {columnaFicha}
+            {panelDocumento}
             </div>
+            )}
           </Ventana>
         </div>
 
       </div>
+      {piel && descartando === invoiceId && (
+        <NoEsFactura inicial="" alCerrar={() => setDescartando(null)} alDescartar={(m) => descartarla(m)} fallo={falloDescarte} />
+      )}
       {localizar && empresa && (
         <LocalizacionRegistros companyId={empresa} serie={SERIE_RECIBIDAS} anio={anioSerie}
           alCerrar={() => setLocalizar(false)} alElegir={(d) => { setLocalizar(false); abrirDeLaSerie(d) }} />
@@ -1610,5 +1760,19 @@ function MayorDelProveedor({ apuntes, subcuenta, hay }: { apuntes: { fecha: stri
   )
 }
 
+/** Nada tecleado en los buscadores de cuenta (el mismo objeto siempre). */
+const SIN_TEXTO: Record<number, string> = {}
+
+/** D3 · «Nombre» de la cuenta del pago, en gris (lo pone el programa), solo con la piel nueva. */
+function NombreDelPago({ valor }: { valor: string }) {
+  return <Caja sitio="p1-n" rotulo="Nombre" gris><input aria-label="Nombre de la cuenta del pago" readOnly tabIndex={-1} value={valor} title={valor || undefined} data-prueba="nombre-cuenta-pago" /></Caja>
+}
+
 /** 17d · La serie de las recibidas (la 2 de Diez y ERP10: «FACTURAS RECIBIDAS»). */
 const SERIE_RECIBIDAS = 2
+/** X40 · Lo que dice «Modificar» al pasar el ratón cuando se puede. */
+const TITULO_MODIFICAR = 'Modificar la factura entera (proveedor, fechas, importes, IVA, contrapartidas…): sigue siendo el mismo asiento, con el mismo número'
+
+/** D2 · Las teclas de la ficha, en la línea de abajo (piel nueva): las que la ficha ya atiende, y Ctrl+Intro. */
+// D3 · F5 (el mayor de la cuenta de la casilla, del marco) como en la maqueta: la franja ya no lo dice con letras.
+const TECLAS_PIEL: readonly [string, string][] = [['Tab / Intro', 'siguiente campo'], ['F4', 'lupa'], ['F5', 'mayor'], ['Esc', 'cerrar'], ['Ctrl ↵', 'contabilizar']]

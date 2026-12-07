@@ -272,13 +272,16 @@ export function rehacerRetencion(r: Adicional | null, base: number): Adicional |
  * null (con varios tipos no se sabe cómo repartirlo).
  */
 export function desdeElTotal(b: { iva: readonly LineaIva[]; retencion: Adicional | null; recargo: Adicional | null }, total: number): { iva: LineaIva[]; retencion: Adicional | null } | null {
-  if (b.iva.length !== 1 || b.recargo) return null
+  if (!b.iva.length || b.recargo) return null
+  // Con varios tipos, solo si aún no hay ninguna base: todo va al primero y los demás quedan vacíos (como ERP10).
+  // Si ya hay bases, no se adivina el reparto.
+  if (b.iva.length > 1 && b.iva.some((l) => l.base.trim() !== '' && importeEs(0) !== l.base.trim())) return null
   const tipo = b.iva[0].tipo === '' ? null : Number(b.iva[0].tipo)
   if (tipo === null || !Number.isFinite(tipo)) return null
   const ret = b.retencion && b.retencion.tipo !== '' && Number.isFinite(Number(b.retencion.tipo)) ? Number(b.retencion.tipo) : 0
   const base = deCent(Math.round(cent(total) / (1 + tipo / 100 - ret / 100)))
   return {
-    iva: [{ ...b.iva[0], base: importeEs(base), cuota: importeEs(cuotaIva(base, tipo)) }],
+    iva: [{ ...b.iva[0], base: importeEs(base), cuota: importeEs(cuotaIva(base, tipo)) }, ...b.iva.slice(1).map((l) => ({ ...l, base: '', cuota: '' }))],
     retencion: rehacerRetencion(b.retencion, base),
   }
 }

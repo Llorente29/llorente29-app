@@ -1,0 +1,453 @@
+/* src/modules/conta/piel/piel.css
+ *
+ * D1 · La piel nueva de Sumied (maqueta del marco completo aprobada por Julio el 06/12: «piel nueva + forma de trabajar
+ * de ERP10»). Lo de ERP10 que no cambia: los módulos A·D·L·C·F·O·S, la cinta con sus pestañas, grupos, botones y nombres
+ * en su sitio, cada cosa en su ventana, las series y el documento, las flechas, las lupas y F4, el orden de los campos,
+ * las teclas y el asiento siempre a la vista. Lo que cambia es el aspecto: la letra (Geist; los números en Geist Mono,
+ * alineados), los colores de Sumied, la densidad y las listas de la v0, y fichas compactas que se ven enteras a 1366.
+ * Nunca iconos, dibujos ni logos de ERP10, ni ventanas copiadas al píxel.
+ *
+ * REGLA DE ESTE FICHERO (la vigila tests/unit/modules/conta/d1piel/pielCss.test.ts): toda regla va debajo de
+ * :root[data-piel='nueva'] (lo pone ConPiel solo a quien lleva el aspecto nuevo) o es de una pieza nueva .pl-*, que no
+ * usa ninguna pantalla de hoy. Sin el interruptor, este fichero no pinta nada: Sumied queda exactamente como hoy.
+ *
+ * Fase 1: los colores, la letra y las piezas comunes; el marco (franja, pestañas, cinta plegable, módulos, escritorio) y
+ * la ventana (su barra de título). Por dentro, las pantallas de hoy solo cambian de colores y de letra (sus medidas no:
+ * las fichas calcadas de ERP10 van colocadas al píxel). Cada pantalla pasa a las piezas .pl-* en la fase 2.
+ */
+
+/* ── 0 · Los colores y las medidas de la piel (tokens) ─────────────────────────────────────────────────────────────── */
+:root[data-piel='nueva'] {
+  --pl-azul: #0B4F7C;           /* el azul de Sumied: barra de título, botón primario, foco */
+  --pl-azul-hondo: #243349;     /* las pestañas de la cinta, las cifras importantes */
+  --pl-azul-hover: #093F63;
+  --pl-azul-suave: #E7F0F7;
+  --pl-crema: #F7F6F1;          /* la cinta y los módulos */
+  --pl-crema-activa: #FBF6E4;   /* la pestaña elegida */
+  --pl-crema-borde: #D9D6CC;
+  --pl-crema-hover: #ECEAE2;
+  --pl-turquesa: #12BFAE;       /* el módulo elegido, «leído por Sumied», lo hecho */
+  --pl-turquesa-hondo: #0B8A7E;
+  --pl-turquesa-suave: #E6F8F5;
+  --pl-fondo: #EEF2F6;
+  --pl-blanco: #FFFFFF;
+  --pl-tinta: #16202E;
+  --pl-tinta-marco: #14213D;
+  --pl-gris: #5F6B7A;
+  --pl-gris-claro: #8A95A3;
+  --pl-linea: #DCE3EB;
+  --pl-linea-suave: #EDF1F5;
+  --pl-casilla: #C3CDD9;
+  --pl-leido-fondo: #EEFAF7; --pl-leido-borde: #7FD3C6;
+  --pl-propuesto-fondo: #F3F8FD; --pl-propuesto-borde: #8DB4D6;
+  --pl-rojo: #C2362B; --pl-rojo-suave: #FDECEA;
+  --pl-ambar: #C27C0E; --pl-ambar-suave: #FFF1DC;
+  --pl-bien: #1E7B4E; --pl-bien-suave: #E6F4EA;
+
+  --pl-letra: 'Geist Variable', 'Geist', Inter, system-ui, sans-serif;
+  --pl-mono: 'Geist Mono Variable', 'Geist Mono', 'JetBrains Mono', ui-monospace, monospace;
+  --pl-alto-casilla: 26px;
+  --pl-radio: 6px;
+  --pl-radio-casilla: 5px;
+  --pl-radio-ventana: 8px;
+  --pl-sombra-ventana: 0 6px 24px rgba(22, 32, 46, .14);
+  --pl-sombra-flota: 0 10px 24px rgba(10, 30, 60, .28);
+  --pl-foco: 0 0 0 3px #D6E6F2;
+}
+
+/* ── 1 · El marco: la letra y los colores del núcleo, los de la piel ───────────────────────────────────────────────── */
+:root[data-piel='nueva'] .cx.cxm.s-esqueleto.k-nucleo {
+  --k-letra: var(--pl-letra);
+  --k-sistema: var(--pl-letra);
+  --k-azul: var(--pl-azul);
+  --k-pestana: var(--pl-azul-hondo);
+  --k-crema: var(--pl-crema);
+  --k-crema-activa: var(--pl-crema-activa);
+  --k-crema-borde: var(--pl-crema-borde);
+  --k-tinta-19s: var(--pl-tinta-marco);
+  --k-turquesa: var(--pl-turquesa);
+  --k-mira: var(--pl-ambar);
+  --k-rojo: var(--pl-rojo);
+  font-family: var(--pl-letra);
+  color: var(--pl-tinta);
+}
+
+/* 1a · La franja de arriba (24 px): la de la solidez, con la letra nueva y lo abierto como en la maqueta. */
+:root[data-piel='nueva'] .k-nucleo .k-arriba { gap: 9px; padding-left: 8px; font-size: 12px; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba-izquierda { gap: 9px; }
+:root[data-piel='nueva'] .k-nucleo .k-empresa-nombre { font-weight: 400; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila { border-left: 1px solid #D3DBE5; padding-left: 10px; margin-left: 2px; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestanas { align-items: center; gap: 2px; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana {
+  height: 19px; border: 1px solid transparent; border-radius: 4px; background: none; color: #3B4656; font-size: 11.5px; box-shadow: none;
+}
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana:hover { background: #E1E8F0; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-activa='si'] {
+  background: var(--pl-blanco); border-color: #C3CEDA; color: var(--pl-tinta); font-weight: 600; box-shadow: 0 1px 0 rgba(22, 32, 46, .05);
+}
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-cerrar { border-radius: 3px; color: var(--pl-gris-claro); }
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-cerrar:hover { background: #E3E8EE; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .k-nucleo .k-trabajo-punto { background: var(--pl-ambar); width: 6px; height: 6px; }
+:root[data-piel='nueva'] .k-nucleo .k-buscador { border-radius: 3px; font-size: 11.5px; }
+
+/* 1a2 · D3 · La franja, igual que la maqueta (Julio la vio en producción, 06/12). */
+/* El logo: el de Sumied de siempre (no el de la maqueta), más grande, para que se lea en la franja de 24 px (el «Sumied»
+ * de la maqueta, de referencia). LogoHorizontal le pone el alto en línea: por eso el !important. */
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-marca img,
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-marca svg { height: 20px !important; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-marca { padding: 0 1px; border-radius: 3px; }
+/* La empresa entera, como en la maqueta: encoge antes la lista de lo abierto (que lleva lo que no cabe a «N más ▾»). */
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila { min-width: 200px; margin-left: 8px; }
+:root[data-piel='nueva'] .k-nucleo .k-empresa svg { color: #9AA6B4; }
+/* Las ventanas abiertas: con su icono (lista, ficha, mayor, inicio); la minimizada, igual que las demás (no en gris ni en
+ * cursiva: en la maqueta no se distinguen). */
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana { padding: 0 3px 0 0; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-ir { display: inline-flex; align-items: center; gap: 5px; padding: 0 3px 0 7px; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-minimizada='si'] { font-style: normal; opacity: 1; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-cerrar { width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-cerrar svg { width: 11px; height: 11px; }
+.pl-pestana-icono { width: 12px; height: 12px; flex-shrink: 0; color: var(--pl-gris, #5F6B7A); }
+:root[data-piel='nueva'] .k-nucleo .k-trabajo-pestana[data-activa='si'] .pl-pestana-icono { color: var(--pl-azul); }
+/* «+» (abrir otra cosa) hace lo mismo que la caja del buscador, que está al lado: con el aspecto nuevo, solo la caja. */
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mas { display: none; }
+/* «El mayor» (F5): discreto. Sin cuenta elegida, solo su icono (con su pista); con cuenta, «El mayor de la 62900003».
+ * F5 sigue igual, y la línea de teclas de la ficha lo dice. */
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mayor { gap: 4px; padding: 0 5px; border-radius: 3px; color: var(--pl-gris); }
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mayor:hover { background: #E1E8F0; color: var(--pl-tinta); }
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mayor svg { width: 13px; height: 13px; color: var(--pl-gris-claro); }
+:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mayor[data-cuenta='no'] span { display: none; }
+/* «N pestañas abiertas en otra empresa»: sigue (lleva a esa empresa), en pequeño y en gris. */
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-otras .k-estado-frase { color: var(--pl-gris); font-size: 11px; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-otras .k-estado-frase:hover { color: var(--pl-tinta); }
+/* El buscador, con su lupa y el ancho de la maqueta (300 px; 210 por debajo de 1500). */
+:root[data-piel='nueva'] .k-nucleo .k-arriba-derecha { gap: 14px; }
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-buscador {
+  flex: 0 1 300px; width: auto; height: 18px; padding: 0 6px 0 22px; overflow: hidden;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237B8794' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 6px center / 12px 12px;
+}
+:root[data-piel='nueva'] .k-nucleo .k-arriba .k-buscador > span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1500px) { :root[data-piel='nueva'] .k-nucleo .k-arriba .k-buscador { flex-basis: 210px; } }
+/* La persona: el círculo con sus iniciales y su nombre completo. */
+:root[data-piel='nueva'] .k-nucleo .k-persona { gap: 6px; padding: 0 2px; border-radius: 3px; }
+:root[data-piel='nueva'] .k-nucleo .k-persona:hover { background: #DFE7F1; }
+:root[data-piel='nueva'] .k-nucleo .k-persona[data-iniciales]:not([data-iniciales=''])::before {
+  content: attr(data-iniciales); width: 16px; height: 16px; flex-shrink: 0; border-radius: 50%; background: var(--pl-azul); color: #fff;
+  font: 600 9px/16px var(--pl-letra); text-align: center; letter-spacing: 0;
+}
+:root[data-piel='nueva'] .k-nucleo .k-persona-nombre { max-width: 200px; }
+
+/* 1b · La fila de las pestañas de la cinta (28 px) y sus pestañas (24 px), con la forma de ERP10 y los colores de Sumied. */
+:root[data-piel='nueva'] .k-nucleo .k-cinta-pestanas { height: 28px; background: var(--pl-crema); border-bottom: 1px solid var(--pl-crema-borde); }
+:root[data-piel='nueva'] .k-nucleo .k-cinta-pestana {
+  height: 24px; margin-right: 2px; padding: 0 21px 0 11px; font-size: 11.5px; font-weight: 500; background: var(--pl-azul-hondo); color: #fff;
+}
+:root[data-piel='nueva'] .k-nucleo .k-cinta-pestana:hover { background: #33465F; }
+:root[data-piel='nueva'] .k-nucleo .k-cinta-pestana[aria-selected='true'] { background: var(--pl-crema-activa); color: var(--pl-tinta-marco); font-weight: 700; }
+:root[data-piel='nueva'] .k-nucleo .k-cinta-pestanas button:focus-visible { outline-color: var(--pl-turquesa); }
+/* D3 · Los iconos de hoy a la derecha de las pestañas (−, +, correo, Excel, NEW, carpeta, recargar) no están en la
+ * maqueta: con el aspecto nuevo no se ven. Lo que hacen sigue a mano: la letra (densidad) y Novedades, en el menú de la
+ * persona; Documentos, en la cinta (Importaciones › Documentos); correo y Excel ya estaban apagados («desde cada listado»);
+ * recargar, la del navegador. */
+:root[data-piel='nueva'] .k-nucleo .k-cinta-derecha { display: none; }
+
+/* 1c · La cinta plegable (como Office): plegada, solo las pestañas; un clic la despliega FLOTANDO encima de la ventana;
+ *      fija con la chincheta (o Ctrl+F1). La caja .pl-cinta la pone CintaSegunPiel alrededor de la cinta de siempre. */
+.pl-cinta { position: relative; z-index: 30; flex-shrink: 0; }
+:root[data-piel='nueva'] .pl-cinta[data-modo='fija'] .k-cinta-pestanas,
+:root[data-piel='nueva'] .pl-cinta[data-modo='flotando'] .k-cinta-pestanas { border-bottom-color: transparent; }
+:root[data-piel='nueva'] .pl-cinta[data-modo='plegada'] .k-cinta-botones { display: none; }
+:root[data-piel='nueva'] .pl-cinta[data-modo='plegada'] .k-cinta-pestana[aria-selected='true'] { box-shadow: inset 0 -2px 0 #D9CFA8; }
+:root[data-piel='nueva'] .pl-cinta[data-modo='flotando'] .k-cinta-botones {
+  position: absolute; left: 0; right: 0; top: 28px; z-index: 31; box-shadow: var(--pl-sombra-flota), 0 1px 0 var(--pl-crema-borde);
+}
+:root[data-piel='nueva'] .k-nucleo .k-cinta-botones { height: 84px; padding: 4px 6px 0; background: var(--pl-crema); border-bottom: 1px solid var(--pl-crema-borde); }
+:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo { padding: 0 10px; border-right-color: var(--pl-crema-borde); }
+:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo-nombre { font-size: 10px; letter-spacing: .02em; color: #6F6A5C; }
+:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo .k-boton { font-size: 11px; border-radius: 3px; color: #000; }
+:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo .k-boton[data-tam='grande'] { min-width: 60px; }
+:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo .k-boton:hover { background: var(--pl-crema-hover); }
+:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo .k-boton[aria-current='page'] { background: #E3ECFA; outline: 1px solid #BFD3F5; }
+:root[data-piel='nueva'] .k-nucleo .k-contador { background: var(--pl-azul-hondo); font-family: var(--pl-mono); font-weight: 600; }
+:root[data-piel='nueva'] .k-nucleo .k-contador[data-tono='vence'] { background: var(--pl-rojo); }
+.pl-ver-cinta {
+  position: absolute; right: 6px; top: 4px; z-index: 32; height: 21px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 8px;
+  border: 0; border-radius: 4px; background: none; color: #3B4656; font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer;
+}
+.pl-ver-cinta:hover { background: var(--pl-crema-hover, #ECEAE2); color: var(--pl-tinta, #16202E); }
+.pl-ver-cinta:focus-visible, .pl-chincheta:focus-visible { outline: 2px solid var(--pl-azul, #0B4F7C); outline-offset: 0; }
+@media (max-width: 1599px) { .pl-ver-cinta-texto { display: none; } .pl-ver-cinta { padding: 0 4px; } }
+.pl-chincheta {
+  position: absolute; right: 6px; top: calc(28px + 84px - 26px); z-index: 33; height: 22px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 0 7px; border: 0; border-radius: 4px; background: none; color: #5E5949; font: inherit; font-size: 11px; cursor: pointer;
+}
+.pl-chincheta:hover { background: var(--pl-crema-hover, #ECEAE2); color: var(--pl-tinta, #16202E); }
+
+/* 1d · Los módulos, a la izquierda (76 px): círculos con su letra; el elegido, en turquesa. */
+:root[data-piel='nueva'] .k-nucleo .k-modulos { width: 76px; padding-top: 6px; background: var(--pl-crema); border-right-color: var(--pl-crema-borde); }
+:root[data-piel='nueva'] .k-nucleo .k-modulos-lista { gap: 2px; }
+:root[data-piel='nueva'] .k-nucleo .k-modulo { padding: 5px 0 6px; gap: 3px; }
+:root[data-piel='nueva'] .k-nucleo .k-modulo:hover:not(:disabled) { background: var(--pl-crema-hover); }
+:root[data-piel='nueva'] .k-nucleo .k-modulo-icono { width: 36px; height: 36px; font: 600 19px/36px var(--pl-letra); background: #DCE6F7; color: var(--pl-tinta-marco); }
+:root[data-piel='nueva'] .k-nucleo .k-modulo-nombre { font-size: 10.5px; letter-spacing: -.01em; color: #1D2735; }
+:root[data-piel='nueva'] .k-nucleo .k-modulo[aria-current='true'] { background: #E3F7F4; outline: 0; box-shadow: inset 0 0 0 1px #9FDCD3; }
+:root[data-piel='nueva'] .k-nucleo .k-modulo[aria-current='true'] .k-modulo-icono { background: var(--pl-turquesa); color: var(--pl-tinta-marco); }
+:root[data-piel='nueva'] .k-nucleo .k-modulo:disabled .k-modulo-icono { background: #E6E4DC; color: #B4AF9F; opacity: 1; }
+:root[data-piel='nueva'] .k-nucleo .k-modulo:disabled .k-modulo-nombre { color: #A39E8E; opacity: 1; }
+
+/* 1e · El escritorio: el azul de Sumied con el turquesa en la esquina, y solo el logo (sin el dibujo), abajo a la derecha. */
+:root[data-piel='nueva'] .k-nucleo .k-panel {
+  background:
+    radial-gradient(1200px 700px at 100% 100%, rgba(18, 191, 174, .22), rgba(18, 191, 174, 0) 60%),
+    linear-gradient(160deg, #0B2A66 0%, #0A3F9E 55%, #0A5BF0 100%);
+}
+:root[data-piel='nueva'] .k-nucleo .k-fondo { right: 40px; bottom: 30px; }
+:root[data-piel='nueva'] .k-nucleo .k-fondo-dibujo { display: none; }
+:root[data-piel='nueva'] .k-nucleo .k-fondo-logo img { height: 84px !important; opacity: .95; }
+
+/* ── 2 · La ventana (E1): redondeada, con su sombra; la barra de título en el azul de Sumied ─────────────────────────── */
+:root[data-piel='nueva'] .k-nucleo .k-ventana {
+  left: 8px; top: 6px; right: 8px; bottom: 6px;
+  border: 1px solid #B9C6D4; outline: 0; border-radius: var(--pl-radio-ventana); overflow: hidden; box-shadow: var(--pl-sombra-ventana);
+}
+:root[data-piel='nueva'] .k-nucleo .k-ventana[data-maximizada='si'] { border-radius: 0; }
+/* D3 · Con sitio (900 px de alto o más) y dos ventanas o más a la vista, en escalera como la maqueta a 1920 × 1080 (la
+ * lista detrás y la ficha delante, desplazadas): los márgenes los pone VentanaDeTrabajo (enEscalera). */
+@media (min-height: 900px) {
+  :root[data-piel='nueva'] .k-nucleo .k-ventana[data-escalera='si'] {
+    top: var(--pl-escalera-arriba); left: var(--pl-escalera-izquierda); right: var(--pl-escalera-derecha); bottom: var(--pl-escalera-abajo);
+  }
+}
+:root[data-piel='nueva'] .k-nucleo .k-ventana-titulo,
+:root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-titulo {
+  height: 28px; gap: 8px; padding: 0 4px 0 10px; border-bottom: 0;
+  background: linear-gradient(#0E5A8C, var(--pl-azul)); color: #fff; font-family: var(--pl-letra);
+}
+:root[data-piel='nueva'] .k-nucleo .k-ventana-logo {
+  width: 18px; height: 18px; border-radius: 4px; background: #fff; color: var(--pl-azul); font: 800 11px/18px var(--pl-letra);
+}
+/* D3 · La barra de título propia de las fichas (la pieza Ventana), con el icono «S» a la izquierda del título, como la de
+ * la ventana y la maqueta. */
+:root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-titulo::before {
+  content: 'S'; width: 18px; height: 18px; flex-shrink: 0; border-radius: 4px; background: #fff; color: var(--pl-azul); font: 800 11px/18px var(--pl-letra); text-align: center;
+}
+:root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-titulo h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* La etiqueta de estado que pone la pantalla (useEstadoDeVentana), en pastilla a la derecha del título. */
+.pl-ventana-estado {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex-shrink: 1; overflow: hidden; padding: 1px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, .16); color: #fff; font: 500 11px/1.35 var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif); white-space: nowrap;
+}
+.pl-ventana-estado[data-tono='leida'] { background: #D9F6F1; color: #08665D; }
+.pl-ventana-estado svg { width: 12px; height: 12px; flex-shrink: 0; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana-nombre,
+:root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-titulo h1 { font-size: 13px; font-weight: 600; letter-spacing: -.01em; color: #fff; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana-boton {
+  width: 36px; height: 26px; border: 0; border-radius: 4px; background: none; color: #DCE8F2; font: 600 12px/26px var(--pl-letra);
+}
+:root[data-piel='nueva'] .k-nucleo .k-ventana-boton:hover { background: rgba(255, 255, 255, .14); color: #fff; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana-boton svg { width: 12px; height: 12px; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana-boton svg path, :root[data-piel='nueva'] .k-nucleo .k-ventana-boton svg rect { stroke-width: 1.3; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana-boton.k-ventana-cerrar { font-weight: 400; font-size: 13px; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana-boton.k-ventana-cerrar { width: 36px; background: none; border: 0; color: #DCE8F2; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana-boton.k-ventana-cerrar:hover { background: var(--pl-rojo); color: #fff; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana[data-activa='no'] .k-ventana-titulo,
+:root[data-piel='nueva'] .k-nucleo .k-ventana[data-activa='no'] .kp-ventana-titulo { background: linear-gradient(#7F98B1, #6F88A2); color: #fff; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana[data-activa='no'] .kp-ventana-titulo h1 { color: #fff; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-aspa { color: #DCE8F2; }
+:root[data-piel='nueva'] .k-nucleo .k-ventana-asa { background: linear-gradient(135deg, transparent 50%, #B9C6D4 50%); }
+
+/* 2b · Por dentro, las piezas de hoy (kp-*) cambian de colores, no de medidas: los rótulos en gris, la cabecera de las
+ *      rejillas en blanco como la v0, la fila elegida en azul suave, el foco en el azul de Sumied. */
+:root[data-piel='nueva'] .k-nucleo,
+:root[data-piel='nueva'] .kp-ventana {
+  --kp-titulo-fondo: #F3F7FB;
+  --kp-titulo-borde: var(--pl-linea);
+  --kp-rotulo: var(--pl-gris);
+  --kp-casilla-borde: var(--pl-casilla);
+  --kp-gris-fondo: #F4F6F9;
+  --kp-gris-tinta: #4A5565;
+  --kp-cabeza-fondo: #FFFFFF;
+  --kp-cabeza-tinta: var(--pl-gris);
+  --kp-elegida: var(--pl-azul-suave);
+  --kp-raya: var(--pl-linea);
+  --kp-ambar-fondo: #FFFBEF;
+  --kp-tinta: var(--pl-tinta);
+  --kp-pestana: var(--pl-azul);
+}
+:root[data-piel='nueva'] .kp-ventana { font-family: var(--pl-letra); }
+:root[data-piel='nueva'] .kp-ventana .kp-num,
+:root[data-piel='nueva'] .kp-ventana input.kp-num { font-family: var(--pl-mono); font-variant-numeric: tabular-nums; }
+:root[data-piel='nueva'] .kp-ventana :focus-visible { outline-color: var(--pl-azul); }
+:root[data-piel='nueva'] .kp-barra { background: #FAFBFC; border-bottom-color: var(--pl-linea); }
+:root[data-piel='nueva'] .kp-barra-icono { border-radius: var(--pl-radio); color: #2E3B4C; }
+:root[data-piel='nueva'] .kp-barra-icono:hover:not(:disabled) { background: #E9EEF4; }
+:root[data-piel='nueva'] .kp-barra-texto { border-radius: var(--pl-radio); color: #2E3B4C; }
+:root[data-piel='nueva'] .kp-lineas th { border-right: 0; border-bottom: 1px solid var(--pl-linea); font-weight: 500; font-size: 11.5px; }
+:root[data-piel='nueva'] .kp-lineas td { border-bottom: 1px solid var(--pl-linea-suave); }
+:root[data-piel='nueva'] .kp-lineas tbody tr:hover td { background: #F7FAFD; }
+:root[data-piel='nueva'] .kp-lineas tbody tr[aria-selected='true'] td { background: var(--pl-azul-suave); }
+:root[data-piel='nueva'] .kp-lupa { border-radius: var(--pl-radio-ventana); overflow: hidden; border-color: #B9C6D4; box-shadow: 0 10px 30px rgba(22, 32, 46, .2); font-family: var(--pl-letra); }
+:root[data-piel='nueva'] .kp-lupa .kp-lupa-lista tbody tr[aria-selected='true'] td { background: var(--pl-azul-suave); color: var(--pl-tinta); }
+:root[data-piel='nueva'] .kp-lupa-titulo { height: 28px; background: linear-gradient(#0E5A8C, var(--pl-azul)); color: #fff; border-bottom: 0; }
+:root[data-piel='nueva'] .kp-aviso[data-tono='bien'] { background: var(--pl-turquesa-suave); color: #08665D; }
+:root[data-piel='nueva'] .kp-aviso[data-tono='ambar'] { background: var(--pl-ambar-suave); color: #8A4B00; }
+
+/* 2c · El separador entre la ficha y el PDF: fino, y se ve al acercarse. */
+:root[data-piel='nueva'] .kp-separador { background: var(--pl-linea); }
+:root[data-piel='nueva'] .kp-separador:hover, :root[data-piel='nueva'] .kp-separador:focus-visible { background: var(--pl-azul); }
+:root[data-piel='nueva'] .kp-plegar { border-radius: 4px; border-color: var(--pl-linea); color: var(--pl-azul); }
+:root[data-piel='nueva'] .kp-documento { background: #E4E9EF; }
+:root[data-piel='nueva'] .kp-documento-barra { min-height: 32px; background: #fff; border-bottom-color: var(--pl-linea); color: var(--pl-gris); font-size: 12px; }
+:root[data-piel='nueva'] .kp-documento-barra > button { border-radius: 5px; color: var(--pl-gris); font-size: 12px; }
+:root[data-piel='nueva'] .kp-documento-barra > button:hover:not(:disabled) { background: var(--pl-fondo); color: var(--pl-tinta); }
+:root[data-piel='nueva'] .kp-documento-cuerpo { padding: 10px; }
+:root[data-piel='nueva'] .kp-hoja { box-shadow: 0 1px 3px rgba(0, 0, 0, .12); background: #fff; }
+
+/* ── 3 · Las piezas nuevas (.pl-*): las que usará cada pantalla al pasarla a la piel (fase 2) ──────────────────────── */
+.pl-pieza, .pl-lista-cabeza, .pl-segmentos, .pl-filtros, .pl-caja-panel, .pl-teclas, .pl-barra, .pl-boton, .pl-campo, .pl-caja, .pl-recuadro, .pl-rejilla-caja, .pl-pastilla, .pl-estado, .pl-con-pdf {
+  font-family: var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif);
+}
+
+/* 3a · La barra de herramientas de la ventana (40 px). */
+.pl-barra { height: 40px; flex-shrink: 0; display: flex; align-items: center; gap: 2px; padding: 0 8px; background: #FAFBFC; border-bottom: 1px solid var(--pl-linea, #DCE3EB); }
+.pl-bbarra {
+  position: relative; height: 30px; min-width: 30px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 0; border-radius: var(--pl-radio, 6px); background: none; color: #2E3B4C; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer;
+}
+.pl-bbarra:hover:not(:disabled) { background: #E9EEF4; }
+.pl-bbarra:disabled { color: #B7C0CA; cursor: default; }
+.pl-bbarra svg { width: 17px; height: 17px; }
+.pl-bbarra[data-destacado='si'] svg { color: var(--pl-azul, #0B4F7C); }
+.pl-bbarra:focus-visible { outline: 2px solid var(--pl-azul, #0B4F7C); outline-offset: -2px; }
+.pl-barra-sep { width: 1px; height: 20px; margin: 0 6px; background: var(--pl-linea, #DCE3EB); }
+.pl-barra-der { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+
+/* 3b · Los botones: el primario (azul, con su tecla) y el secundario (blanco). */
+.pl-boton {
+  height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: var(--pl-radio, 6px);
+  background: #fff; color: var(--pl-tinta, #16202E); font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.pl-boton:hover:not(:disabled) { background: #F1F4F8; }
+.pl-boton svg { width: 14px; height: 14px; }
+.pl-boton[data-tipo='primario'] { gap: 8px; padding: 0 12px; border-color: var(--pl-azul, #0B4F7C); background: var(--pl-azul, #0B4F7C); color: #fff; font-weight: 600; }
+.pl-boton[data-tipo='primario']:hover:not(:disabled) { background: var(--pl-azul-hover, #093F63); }
+.pl-boton:disabled { opacity: .5; cursor: default; }
+.pl-boton:focus-visible { outline: 0; box-shadow: var(--pl-foco, 0 0 0 3px #D6E6F2); }
+.pl-tecla { font-family: var(--pl-mono, ui-monospace, monospace); font-size: 10.5px; line-height: 16px; padding: 0 5px; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 4px; background: #fff; color: var(--pl-gris, #5F6B7A); }
+.pl-boton[data-tipo='primario'] .pl-tecla { background: transparent; color: #BFD6E8; border-color: #3F77A0; }
+
+/* 3c · El campo: el rótulo encima (11 px, gris) y la casilla de 26 px, con su lupa y su unidad. */
+.pl-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pl-rotulo { display: flex; align-items: center; gap: 4px; font-size: 11px; line-height: 13px; font-weight: 500; color: var(--pl-gris, #5F6B7A); white-space: nowrap; }
+.pl-caja {
+  display: flex; align-items: center; height: var(--pl-alto-casilla, 26px); min-width: 0; border: 1px solid var(--pl-casilla, #C3CDD9); border-radius: var(--pl-radio-casilla, 5px);
+  background: #fff; transition: border-color .12s, box-shadow .12s;
+}
+.pl-caja:hover { border-color: #9AA8B8; }
+.pl-caja:focus-within { border-color: var(--pl-azul, #0B4F7C); box-shadow: var(--pl-foco, 0 0 0 3px #D6E6F2); }
+.pl-caja input, .pl-caja select {
+  flex: 1; min-width: 0; width: 100%; height: 100%; padding: 0 7px; border: 0; outline: 0; background: transparent; color: var(--pl-tinta, #16202E); font: inherit; font-size: 12.5px;
+}
+.pl-caja select { padding: 0 3px; cursor: pointer; }
+.pl-caja input.pl-num { text-align: right; font-family: var(--pl-mono, ui-monospace, monospace); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pl-caja input.pl-codigo { font-family: var(--pl-mono, ui-monospace, monospace); font-size: 12px; }
+.pl-unidad { padding-right: 6px; color: var(--pl-gris-claro, #8A95A3); font-size: 11px; }
+.pl-lupa {
+  width: 24px; height: 24px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0;
+  border: 0; border-left: 1px solid #E6EBF1; background: none; color: var(--pl-gris, #5F6B7A); cursor: pointer;
+}
+.pl-lupa:hover { color: var(--pl-azul, #0B4F7C); background: #F1F6FB; }
+.pl-caja[data-solo-lectura='si'], .pl-caja[data-viene='gris'] { background: #F4F6F9; border-color: #DFE5EC; }
+.pl-caja[data-solo-lectura='si'] input, .pl-caja[data-viene='gris'] input { color: #4A5565; }
+.pl-caja[data-viene='leido'] { background: var(--pl-leido-fondo, #EEFAF7); border-color: var(--pl-leido-borde, #7FD3C6); }
+.pl-caja[data-viene='propuesto'] { background: var(--pl-propuesto-fondo, #F3F8FD); border-color: var(--pl-propuesto-borde, #8DB4D6); border-style: dashed; }
+.pl-caja[data-viene='falta'] { border-color: #E3A29B; }
+
+/* 3d · El recuadro de la ficha: el nombre del bloque a la izquierda, en mayúsculas pequeñas; las filas a la derecha. */
+.pl-recuadro { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 0 10px; padding: 5px 0 6px; border-bottom: 1px solid var(--pl-linea-suave, #EDF1F5); }
+.pl-recuadro-nombre { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.pl-recuadro-nombre h2 { margin: 0; padding-top: 16px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; line-height: 1.2; text-transform: uppercase; text-align: right; color: var(--pl-gris-claro, #8A95A3); }
+.pl-recuadro-filas { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pl-fila { display: grid; gap: 8px; align-items: end; min-width: 0; }
+
+/* 3e · Pastillas y estados. */
+.pl-pastilla { display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 999px; font-size: 11.5px; font-weight: 500; color: var(--pl-gris, #5F6B7A); white-space: nowrap; }
+.pl-pastilla[data-tono='azul'] { border-color: #BFD3E6; background: var(--pl-azul-suave, #E7F0F7); color: var(--pl-azul, #0B4F7C); }
+.pl-pastilla[data-tono='turquesa'] { border-color: var(--pl-leido-borde, #7FD3C6); background: var(--pl-turquesa-suave, #E6F8F5); color: #08665D; }
+.pl-pastilla[data-tono='ambar'] { border-color: #F0C98A; background: var(--pl-ambar-suave, #FFF1DC); color: #8A4B00; }
+.pl-pastilla[data-tono='rojo'] { border-color: #F0B7B1; background: var(--pl-rojo-suave, #FDECEA); color: var(--pl-rojo, #C2362B); }
+.pl-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.pl-estado::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pl-estado[data-tono='revisar'] { color: var(--pl-azul, #0B4F7C); }
+.pl-estado[data-tono='hecho'] { color: var(--pl-turquesa-hondo, #0B8A7E); }
+.pl-estado[data-tono='aviso'] { color: var(--pl-rojo, #C2362B); }
+.pl-estado[data-tono='gris'] { color: var(--pl-gris, #5F6B7A); }
+
+/* 3f · La rejilla, como las listas de la v0: cabecera fija en blanco y gris, filas de 30 px con raya suave, números en
+ *      Geist Mono a la derecha, la fila abierta en azul suave y los totales abajo, fijos. */
+.pl-rejilla-caja { flex: 1; min-height: 0; overflow: auto; background: #fff; }
+.pl-rejilla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; color: var(--pl-tinta, #16202E); }
+.pl-rejilla th {
+  position: sticky; top: 0; z-index: 1; padding: 7px 5px; background: #fff; border-bottom: 1px solid var(--pl-linea, #DCE3EB);
+  text-align: left; font-size: 11.5px; font-weight: 500; color: var(--pl-gris, #5F6B7A); white-space: nowrap;
+}
+.pl-rejilla td { padding: 5px; border-bottom: 1px solid var(--pl-linea-suave, #EDF1F5); white-space: nowrap; vertical-align: middle; }
+.pl-rejilla th:first-child, .pl-rejilla td:first-child { padding-left: 14px; }
+.pl-rejilla th:last-child, .pl-rejilla td:last-child { padding-right: 14px; }
+.pl-rejilla [data-numero='si'] { text-align: right; }
+.pl-rejilla td[data-mono='si'] { font-family: var(--pl-mono, ui-monospace, monospace); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pl-rejilla tbody tr[tabindex] { cursor: pointer; }
+.pl-rejilla tbody tr:hover td { background: #F7FAFD; }
+.pl-rejilla tbody tr[aria-selected='true'] td { background: var(--pl-azul-suave, #E7F0F7); }
+.pl-rejilla tbody tr:focus-visible { outline: 2px solid var(--pl-azul, #0B4F7C); outline-offset: -2px; }
+.pl-rejilla input[type='checkbox'] { width: 14px; height: 14px; accent-color: var(--pl-azul, #0B4F7C); }
+.pl-rejilla tfoot td { position: sticky; bottom: 0; background: var(--pl-fondo, #EEF2F6); border-top: 1px solid var(--pl-linea, #DCE3EB); border-bottom: 0; font-weight: 600; }
+.pl-rejilla-vacia { padding: 30px !important; text-align: center; color: var(--pl-gris, #5F6B7A); }
+.pl-corta, .pl-corta > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-corta > b, .pl-corta > span { display: block; }
+.pl-sub { display: block; font-family: var(--pl-mono, ui-monospace, monospace); font-size: 11px; color: var(--pl-gris, #5F6B7A); }
+.pl-raya { color: #B0B7C3; }
+
+/* 3g · La ficha y su PDF: el separador de siempre (ConDocumento), con el aspecto de la piel. */
+.pl-con-pdf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pl-con-pdf .kp-separador { background: var(--pl-linea, #DCE3EB); }
+.pl-con-pdf .kp-documento { background: #E4E9EF; }
+
+/* 3h · Lo de encima de una lista (la v0): el título y lo que hay; los segmentos con su número; los filtros en pastilla. */
+.pl-lista-cabeza { flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 10px 14px 8px; }
+.pl-lista-cabeza h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; color: var(--pl-tinta, #16202E); }
+.pl-lista-cabeza p { margin: 0; font-size: 12.5px; color: var(--pl-gris, #5F6B7A); }
+.pl-lista-acciones { margin-left: auto; display: flex; gap: 6px; }
+.pl-filtros { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px 9px; border-bottom: 1px solid var(--pl-linea, #DCE3EB); }
+.pl-segmentos { display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: var(--pl-fondo, #EEF2F6); }
+.pl-segmento {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 0; border-radius: 6px; background: none;
+  color: var(--pl-gris, #5F6B7A); font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.pl-segmento b { padding: 0 6px; border-radius: 999px; background: var(--pl-linea, #DCE3EB); color: var(--pl-tinta, #16202E); font-size: 11px; font-weight: 500; font-family: var(--pl-mono, ui-monospace, monospace); }
+.pl-segmento[aria-pressed='true'] { background: #fff; color: var(--pl-tinta, #16202E); box-shadow: 0 1px 2px rgba(14, 23, 38, .1); }
+.pl-segmento[aria-pressed='true'] b { background: var(--pl-azul-hondo, #243349); color: #fff; }
+.pl-filtro {
+  flex-shrink: 0; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: var(--pl-radio, 6px);
+  background: #fff; font-size: 12.5px; white-space: nowrap;
+}
+.pl-filtro > span { color: var(--pl-gris, #5F6B7A); }
+.pl-filtro select, .pl-filtro input { border: 0; outline: 0; background: transparent; font: inherit; color: var(--pl-tinta, #16202E); }
+.pl-filtro[data-crece='si'] { margin-left: auto; flex: 0 1 230px; min-width: 150px; flex-shrink: 1; }
+.pl-filtro[data-crece='si'] input { flex: 1; min-width: 0; }
+.pl-filtro:focus-within { border-color: var(--pl-azul, #0B4F7C); box-shadow: var(--pl-foco, 0 0 0 3px #D6E6F2); }
+
+/* 3i · Un panel con su título (30 px) y su pie: el asiento que se genera, siempre a la vista. */
+.pl-caja-panel { flex: 1; min-height: 96px; display: flex; flex-direction: column; border: 1px solid #C9D5E2; border-radius: 7px; overflow: hidden; background: #fff; }
+.pl-caja-panel > header { height: 30px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 10px; background: #F3F7FB; border-bottom: 1px solid #DCE5EE; }
+.pl-caja-panel > header h3 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--pl-azul-hondo, #243349); }
+.pl-caja-nota { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--pl-turquesa-hondo, #0B8A7E); }
+.pl-caja-acciones { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.pl-caja-cuerpo { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.pl-caja-panel > footer { height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 0 10px; border-top: 1px solid #DCE5EE; background: #FAFBFD; font-size: 11.5px; color: var(--pl-gris, #5F6B7A); white-space: nowrap; }
+.pl-caja-panel .pl-rejilla th { padding: 4px 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+.pl-caja-panel .pl-rejilla td { padding: 0 8px; height: 21px; font-size: 12px; border-bottom-color: #F0F3F6; }
+
+/* 3j · La línea de las teclas, abajo de la ventana (22 px). */
+.pl-teclas { height: 22px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 10px; border-top: 1px solid var(--pl-linea, #DCE3EB); background: #F6F8FA; font-size: 11px; color: var(--pl-gris, #5F6B7A); white-space: nowrap; overflow: hidden; }
+.pl-teclas .pl-tecla { font-size: 10px; line-height: 14px; padding: 0 4px; }
+.pl-teclas-der { margin-left: auto; }

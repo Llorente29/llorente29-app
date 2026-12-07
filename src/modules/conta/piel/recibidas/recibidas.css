@@ -1,0 +1,71 @@
+/* src/modules/conta/piel/recibidas/recibidas.css
+ *
+ * D2 · La lista de recibidas con la piel nueva (ListaRecibidas). Como piel.css: solo clases nuevas .pl-* o reglas debajo de
+ * :root[data-piel='nueva'] (lo vigila tests/unit/modules/conta/d2recibidas/pielCss.test.ts). Sin el interruptor, nada.
+ */
+
+/* La lista ocupa la ventana entera: la cabecera, los avisos, los filtros, la rejilla (que crece) y las teclas. */
+.pl-lr { height: 100%; min-height: 0; display: flex; flex-direction: column; background: #fff; overflow: hidden; }
+.pl-lr > .pl-lista-cabeza { flex-wrap: nowrap; }
+.pl-lr .pl-lista-acciones { align-items: center; }
+.pl-lr a.pl-boton { text-decoration: none; }
+/* D3 · Con «por fecha de» y «Operación» no caben en una línea a 1366: van en dos, cada filtro con lo elegido a la vista. */
+.pl-lr .pl-filtros { flex-wrap: wrap; row-gap: 6px; min-width: 0; }
+.pl-lr .pl-filtro { flex-shrink: 0; min-width: 0; }
+.pl-lr .pl-filtro[data-crece='si'] { flex: 1 1 150px; }
+.pl-lr .pl-filtro > span { flex-shrink: 0; }
+.pl-lr .pl-filtro select { min-width: 0; width: 100%; max-width: 140px; text-overflow: ellipsis; }
+.pl-lr .pl-segmentos { flex-shrink: 0; }
+.pl-lr .pl-filtros > .s-boton-enlace { flex-shrink: 0; white-space: nowrap; font-size: 12.5px; }
+.pl-lr > .pl-rejilla-caja { flex: 1; min-height: 0; }
+.pl-lr > .pl-teclas { flex-shrink: 0; }
+
+/* Los avisos de hoy, con su aspecto de hoy, sin ensanchar ni empujar la lista más de lo que dicen. */
+.pl-lr > .cxso-documentos { flex-shrink: 0; padding: 0 14px; max-height: 30%; overflow: auto; }
+.pl-lr > .cxso-documentos:empty { display: none; }
+.pl-lr > .cxso-documentos > * { margin-top: 0; margin-bottom: 6px; }
+
+/* La celda del proveedor: el nombre y, debajo, en gris, lo propuesto (la cuenta) o el porqué. */
+.pl-lr-nombre { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-lr-debajo { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--pl-gris, #5F6B7A); }
+.pl-lr-debajo:empty { display: none; }
+.pl-lr-debajo .s-lista-propuesto { font-size: 11px; color: inherit; }
+.pl-lr-debajo svg { width: 11px; height: 11px; vertical-align: -1px; margin-right: 2px; }
+.pl-lr-cifra { font-family: var(--pl-mono, ui-monospace, monospace); }
+
+/* El pago: «Pagada» en turquesa o «Pend.» y lo que falta, con su barra debajo (llena o vacía). */
+.pl-lr-pago { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.pl-lr-pago em { font-family: var(--pl-letra, system-ui); font-size: 11.5px; font-style: normal; color: var(--pl-rojo, #C2362B); }
+.pl-lr-pago[data-pago='no'] { color: var(--pl-rojo, #C2362B); }
+.pl-lr-pagada { font-family: var(--pl-letra, system-ui); font-weight: 500; color: var(--pl-turquesa-hondo, #0B8A7E); }
+.pl-lr-pago > i { display: block; width: 56px; height: 3px; border-radius: 2px; background: var(--pl-linea, #DCE3EB); overflow: hidden; }
+.pl-lr-pago > i > i { display: block; height: 100%; background: var(--pl-turquesa, #12BFAE); }
+
+/* La rejilla de esta lista: el título de la columna se pulsa para ordenar. */
+.pl-orden { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.pl-orden:hover, .pl-orden[data-orden] { color: var(--pl-tinta, #16202E); }
+.pl-rejilla th[data-numero='si'] .pl-orden { text-align: right; }
+
+/* «Más»: el menú de las otras formas de traerlas. */
+.pl-lr-mas { position: relative; }
+.pl-lr-mas > ul {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 260px; margin: 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 8px; box-shadow: 0 10px 24px rgba(22, 32, 46, .16);
+}
+.pl-lr-mas a, .pl-lr-mas li > button {
+  display: flex; flex-direction: column; width: 100%; padding: 6px 8px; border: 0; border-radius: 5px; background: none; text-align: left;
+  color: var(--pl-tinta, #16202E); font: inherit; font-size: 12.5px; text-decoration: none; cursor: pointer;
+}
+.pl-lr-mas a:hover, .pl-lr-mas li > button:hover { background: var(--pl-fondo, #EEF2F6); }
+.pl-lr-mas small { font-size: 11px; color: var(--pl-gris, #5F6B7A); }
+
+/* D3 · Las columnas de la maqueta: la cuenta y el NIF debajo del proveedor, el trimestre de otra fecha, los tipos de IVA
+   (y «autorep.») debajo de la cuota, el pago en parte. */
+.pl-lr-cuenta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-lr-trim { margin-left: 4px; padding: 0 3px; border-radius: 3px; background: var(--pl-azul-suave, #E7F0F8); color: var(--pl-azul, #0B4F7C); font: 500 10px/14px var(--pl-mono, ui-monospace, monospace); vertical-align: 1px; }
+.pl-lr-tipos { display: flex; justify-content: flex-end; gap: 3px; margin-top: 1px; }
+.pl-lr-tipos i { padding: 0 4px; border-radius: 3px; background: var(--pl-fondo, #EEF2F6); color: var(--pl-gris, #5F6B7A); font: 500 10.5px/15px var(--pl-mono, ui-monospace, monospace); font-style: normal; }
+.pl-lr-pago[data-pago='parte'] { color: var(--pl-tinta, #16202E); }
+.pl-lr-pago[data-pago='parte'] em { color: var(--pl-gris, #5F6B7A); }
+.pl-lr-pago[data-pago='parte'] > i > i { background: var(--pl-azul, #0B4F7C); }
+.pl-lr-pago span { white-space: nowrap; }
