@@ -9,9 +9,11 @@ select clave, valor from (
   select 1 o, 'FRANGO · subcuentas 705' clave, string_agg(code, ' · ' order by code) valor from public.company_account -- quieta: es lo que la tanda crea (sin corte a propósito); FRANGO solo la toca quien da de alta cuentas, y en el ensayo nadie
    where company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065' and code like '705%'
   union all
-  select 2, 'FRANGO · cuentas de canal', coalesce((select string_agg(k.canal || ' ' || a.code, ' · ' order by k.canal)
-    from public.conta_tpv_canal_cuenta k join public.company_account a on a.id = k.company_account_id -- quieta: lo que la tanda crea (sin corte a propósito), solo de FRANGO
-   where to_regclass('public.conta_tpv_canal_cuenta') is not null and k.company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065'), '—')
+  -- La tabla la crea la tanda: antes no existe, así que se lee con query_to_xml (solo cuando ya está).
+  select 2, 'FRANGO · cuentas de canal', coalesce(case when to_regclass('public.conta_tpv_canal_cuenta') is not null then
+    (xpath('//s/text()', query_to_xml($q$select string_agg(k.canal || ' ' || a.code, ' · ' order by k.canal) as s
+       from public.conta_tpv_canal_cuenta k join public.company_account a on a.id = k.company_account_id -- quieta: lo que la tanda crea (sin corte a propósito), solo de FRANGO
+      where k.company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065'$q$, false, true, '')))[1]::text end, '—')
   union all
   select 3, 'FRANGO · asientos validados', count(*)::text from public.journal_entry
    where company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065' and status = 'validado' and created_at < timestamptz '2026-12-08 00:00:00+01'
