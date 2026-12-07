@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase'
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { facturaQboPdf, type DatosFacturaQbo } from '../../../../supabase/functions/_shared/facturaQboPdf'
 import type { Cuenta521, FacturaAEmitir, FacturaFuera } from '@/modules/conta/gestoria/r23/emitir'
-import { avanceDeLaBase, emitidaDeLaBase, type AvanceEmision, type EmitidaGuardada, type FacturaParaPedir } from '@/modules/conta/gestoria/r23/lote'
+import { avanceDeLaBase, emitidaDeLaBase, type AvanceEmision, type EmitidaGuardada, type FacturaParaPedir, type FechasDeSerie } from '@/modules/conta/gestoria/r23/lote'
 import { simplificadasDeLaBase, type SimplificadasMes } from '@/modules/conta/gestoria/r23n/simplificadas'
 
 type Fila = Record<string, unknown>
@@ -44,6 +44,22 @@ export async function leerEmitidasQbo(companyId: string, mes: string): Promise<E
     return { cliente: Number(x.cliente), serie: String(x.serie), invoiceId: String(x.invoice_id), numero: (f.number_text as string | null) ?? null, fecha: (f.issue_date as string | null) ?? null,
       totalCent: Math.round(Number(f.total ?? 0) * 100), prueba: x.prueba === true, conPdf: !!f.pdf_path }
   })
+}
+
+/**
+ * A32 · De estos cobros (las líneas del mes), los que ya están en una factura emitida (conta_gc_cobro_factura). Desde diciembre de
+ * 2026, lo ya facturado no se vuelve a revisar ni a emitir: «Emitir lo nuevo» es lo demás. Por tandas de 100 (la dirección de la
+ * consulta no puede crecer sin fin); si una falla, falla entera: nunca una lista a medias.
+ */
+export async function leerCobrosFacturados(companyId: string, claves: readonly string[]): Promise<Set<string>> {
+  const hay = new Set<string>()
+  const todas = [...new Set(claves)]
+  for (let i = 0; i < todas.length; i += 100) {
+    const { data, error } = await tabla('conta_gc_cobro_factura').select('gc_id').eq('company_id', companyId).in('gc_id', todas.slice(i, i + 100))
+    if (error) throw new Error(`No se ha podido leer qué cobros ya tienen factura: ${error.message}. Sin eso no se emite.`)
+    for (const x of (data ?? []) as Fila[]) hay.add(String(x.gc_id))
+  }
+  return hay
 }
 
 export interface Emitidas { emitidas: { cliente: number; factura: string; numero: string; fecha: string; total_cent: number }[]; frase: string }
@@ -112,6 +128,17 @@ export async function leerContasimple(companyId: string, mes: string): Promise<C
   return { facturas: ((r.facturas ?? []) as ContasimpleMes['facturas']).map((f) => ({ ...f, cliente: Number(f.cliente), total_cent: Number(f.total_cent) })),
     fuera: ((r.fuera ?? []) as ContasimpleMes['fuera']).map((f) => ({ ...f, total_cent: Number(f.total_cent) })), n: Number(r.n ?? 0), cent: Number(r.cent ?? 0),
     mesServicio: (r.mes_servicio as string | null) ?? null }
+}
+
+/**
+ * A32 (Julio, 06/12) · Desde diciembre de 2026, antes de confirmar «Emitir lo nuevo»: por serie, de qué fecha a qué fecha salen
+ * (la de su cobro) y cuántas llevan la de la última factura de la serie (conta_qbo_fechas_del_lote, solo lee). La serie 1, la de
+ * la pantalla (sus cobros); la 3, la que arma la base.
+ */
+export async function leerFechasDelLote(companyId: string, mes: string, serie1: readonly { cobros: readonly string[] }[], contasimple: boolean): Promise<FechasDeSerie[]> {
+  const r = await rpc<Fila>('conta_qbo_fechas_del_lote', { p_company: companyId, p_mes: mes, p_serie1: { facturas: serie1.map((f) => ({ cobros: [...f.cobros] })) }, p_contasimple: contasimple })
+  return ((r.series ?? []) as Fila[]).map((s) => ({ serie: String(s.serie), n: Number(s.n ?? 0), desde: String(s.desde), hasta: String(s.hasta),
+    arrastradas: Number(s.arrastradas ?? 0), ultima: s.ultima == null ? null : String(s.ultima) }))
 }
 
 /** Cómo va el trabajo de emitir del mes. */

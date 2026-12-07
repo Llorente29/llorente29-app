@@ -50,6 +50,12 @@
 // retención según lo cobrado (tablaDeEmpresa y baseConRetencion de _shared/cegidMandar.ts). Lo del banco, igual (A09: con sus
 // conceptos y la retención de cada uno, con una línea o partido como Cegid, _shared/factura/partirCobro.ts); «Repartir» entre
 // dos clientes, aún no. Una persona física sin su tabla de conceptos, nada.
+// A32 (Julio, 06/12, decisión 1) · Desde diciembre de 2026 (mesSinCegid), los cobros de la serie 1 NO se mandan a Cegid: «mandar» y
+// «mandar_banco» los apuntan solo en Sumied, con las mismas comprobaciones (la ficha de Cegid se sigue leyendo, solo leyendo), ya
+// «mandada» (viva para la revisión y el emisor), sin número de Cegid y con solo_sumied (la 20261212T0105). Contasimple (serie 3) ya
+// salía de GoCardless sin pasar por aquí: «mandar» con la serie 3 no se hace desde diciembre. «retirar» y «volver_a_mandar» no
+// tienen nada que hacer desde diciembre; «deshacer» quita una línea apuntada solo en Sumied sin tocar Cegid (la ya facturada, no:
+// la base lo impide); «leer_mes» no las busca en Cegid. Noviembre y antes, como estaban.
 // Solo un administrador de la cuenta. En una cuenta de demostración, no se escribe (puerta.ts).
 // verify_jwt = true (config.toml).
 
@@ -59,7 +65,7 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { ClienteDiezRec, FalloDiezRec, rutaCliente } from "../_shared/diezRec.ts";
 import { planCobro } from "../_shared/cegidBanco.ts";
 import { cargarBanco, mesesFacturados } from "./banco.ts";
-import { baseConRetencion, COBRADO_GC, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, aceptada, retencionDistinta, retencionesDe2026, tablaDeEmpresa, type Aceptadas, type LineaIncidencia, type Retenciones2026 } from "../_shared/cegidMandar.ts";
+import { baseConRetencion, COBRADO_GC, mesSinCegid, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, aceptada, retencionDistinta, retencionesDe2026, tablaDeEmpresa, type Aceptadas, type LineaIncidencia, type Retenciones2026 } from "../_shared/cegidMandar.ts";
 import { retirarOVolver } from "./retirar.ts";
 import { cambiarCliente, repartir } from "./cambiar.ts";
 
@@ -141,6 +147,8 @@ Deno.serve(async (req) => {
   if ("error" in c) return json({ error: c.error }, c.status);
   const api = c.cliente;
   const quien = String((u.user.user_metadata as Fila | undefined)?.full_name ?? u.user.email ?? "alguien");
+  // A32 · Desde diciembre de 2026, los cobros se apuntan solo en Sumied: nada se escribe en Cegid.
+  const sinCegid = mesSinCegid(mes);
 
   try {
     if (accion === "leer_mes") {
@@ -152,7 +160,8 @@ Deno.serve(async (req) => {
         if (p.ultima) break;
       }
       // Lo que mandó Sumied y Cegid ya facturó: «facturada», con su factura.
-      const { data: vivas } = await srv.from("conta_cegid_incidencia").select("id, cliente, incidencia").eq("company_id", companyId).eq("mes", mes).eq("estado", "mandada").is("retirada_at", null);
+      const { data: vivas } = await srv.from("conta_cegid_incidencia").select("id, cliente, incidencia").eq("company_id", companyId).eq("mes", mes).eq("estado", "mandada").is("retirada_at", null)
+        .eq("solo_sumied", false);
       const porClave = new Map(filas.map((x) => [`${x.cliente}/${x.incidencia}`, x]));
       let facturadas = 0;
       for (const v of (vivas ?? []) as Fila[]) {
@@ -207,7 +216,8 @@ Deno.serve(async (req) => {
       for (const l of p.lineas) {
         const { data: fila, error: e3 } = await srv.from("conta_cegid_incidencia").insert({
           company_id: companyId, account_id: co.account_id, gc_cobro_id: l.clave, mes, cliente, concepto: l.concepto.codigo, serie: l.concepto.serie, texto: l.texto,
-          base: l.baseCent / 100, total: l.totalCent / 100, estado: "mandando", mandada_por: quien, movement_id: c.movementId, origen_clave: c.clave, parte: l.parte,
+          // A32 · Desde diciembre de 2026, apuntada solo en Sumied: viva («mandada») y sin ir a Cegid.
+          base: l.baseCent / 100, total: l.totalCent / 100, estado: sinCegid ? "mandada" : "mandando", solo_sumied: sinCegid, mandada_por: quien, movement_id: c.movementId, origen_clave: c.clave, parte: l.parte,
           // A09 · Una línea partida como Cegid: su cantidad, su precio y su retención (la revisión y la emisión los usan).
           ...(l.precio != null ? { cantidad: l.cantidad ?? 1, precio: l.precio, retencion_cent: l.retencionCent ?? 0 } : {}),
         }).select("id").single();
@@ -215,6 +225,7 @@ Deno.serve(async (req) => {
           if (String(e3.code) === "23505") continue; // ya mandado: nada sale dos veces.
           return json({ error: `no se ha podido apuntar la incidencia: ${e3.message}` }, 500);
         }
+        if (sinCegid) { hechas++; totalCent += l.totalCent; continue; }
         try {
           const r = await api.crearIncidencia(cuerpoIncidencia(cliente, l, mes));
           await srv.from("conta_cegid_incidencia").update({ incidencia: r.incidencia, estado: "mandada" }).eq("id", fila.id);
@@ -225,9 +236,12 @@ Deno.serve(async (req) => {
           return json({ error: `Mandadas ${hechas} de ${p.lineas.length} líneas de este cobro al cliente ${cliente}; paró: ${m}`, hechas }, 502);
         }
       }
-      return json({ ok: true, hechas, frase: `Mandado a Cegid el cliente ${cliente}: ${hechas} ${hechas === 1 ? "línea" : "líneas"}, ${eur(totalCent)}${p.porque ? `. ${p.porque.replace(/\.$/, "")}` : ""}.` });
+      return json({ ok: true, hechas, frase: `${sinCegid ? "Apuntado en Sumied (no va a Cegid)" : "Mandado a Cegid"} el cliente ${cliente}: ${hechas} ${hechas === 1 ? "línea" : "líneas"}, ${eur(totalCent)}${p.porque ? `. ${p.porque.replace(/\.$/, "")}` : ""}.` });
     }
 
+    if ((accion === "retirar" || accion === "volver_a_mandar") && sinCegid) {
+      return json({ error: `Desde diciembre de 2026 los cobros no se mandan a Cegid: de ${mes} no hay nada que ${accion === "retirar" ? "retirar de" : "volver a mandar a"} Cegid.` }, 409);
+    }
     if (accion === "retirar" || accion === "volver_a_mandar") return await retirarOVolver(accion, { srv, sb, api, companyId, accountId: co.account_id, mes, quien });
     // R23k · «Cambiar el cliente» de una factura y «Repartir un cobro entre dos clientes» (cambiar.ts).
     if (accion === "cambiar_cliente" || accion === "repartir") {
@@ -238,6 +252,8 @@ Deno.serve(async (req) => {
     if (accion === "mandar") {
       const serie = b.serie === "3" ? "3" : b.serie === "1" ? "1" : "";
       if (!serie) return json({ error: "mandar necesita la serie de la vuelta (1 o 3)" }, 400);
+      // A32 · Desde diciembre de 2026, Contasimple (serie 3) sale de GoCardless sin apuntarse aquí, como ya hacía.
+      if (serie === "3" && sinCegid) return json({ error: "Desde diciembre de 2026, Contasimple (serie 3) se factura desde GoCardless: no se apunta aquí." }, 409);
       // La vuelta 3 (Contasimple), solo con todo lo de la vuelta 1 del mes ya facturado en la serie 1.
       if (serie === "3") {
         const { data: s1 } = await srv.from("conta_cegid_incidencia").select("estado, serie_factura").eq("company_id", companyId).eq("mes", mes).eq("serie", "1").in("estado", ["mandando", "mandada", "facturada"]);
@@ -337,12 +353,14 @@ Deno.serve(async (req) => {
       for (const l of lineas) {
         const { data: fila, error: e3 } = await srv.from("conta_cegid_incidencia").insert({
           company_id: companyId, account_id: co.account_id, gc_cobro_id: l.gcId, mes, cliente, concepto: l.concepto.codigo, serie: l.concepto.serie, texto: l.texto,
-          base: l.baseCent / 100, total: l.totalCent / 100, estado: "mandando", mandada_por: quien,
+          // A32 · Desde diciembre de 2026, apuntada solo en Sumied: viva («mandada») y sin ir a Cegid.
+          base: l.baseCent / 100, total: l.totalCent / 100, estado: sinCegid ? "mandada" : "mandando", solo_sumied: sinCegid, mandada_por: quien,
         }).select("id").single();
         if (e3) {
           if (String(e3.code) === "23505") continue; // ya mandado: nada sale dos veces.
           return json({ error: `no se ha podido apuntar la incidencia: ${e3.message}` }, 500);
         }
+        if (sinCegid) { hechas++; totalCent += l.totalCent; continue; }
         try {
           const r = await api.crearIncidencia(cuerpoIncidencia(cliente, l, mes));
           await srv.from("conta_cegid_incidencia").update({ incidencia: r.incidencia, estado: "mandada" }).eq("id", fila.id);
@@ -354,16 +372,29 @@ Deno.serve(async (req) => {
         }
       }
       const ya = lineas.length - hechas;
-      return json({ ok: true, hechas, frase: `Mandado a Cegid el cliente ${cliente}: ${hechas} ${hechas === 1 ? "cobro" : "cobros"}, ${eur(totalCent)}${ya ? ` (${ya} ya estaban mandados)` : ""}.` });
+      return json({ ok: true, hechas, frase: `${sinCegid ? "Apuntado en Sumied (no va a Cegid)" : "Mandado a Cegid"} el cliente ${cliente}: ${hechas} ${hechas === 1 ? "cobro" : "cobros"}, ${eur(totalCent)}${ya ? ` (${ya} ya estaban ${sinCegid ? "apuntados" : "mandados"})` : ""}.` });
     }
 
     // deshacer: las mandadas y aún no facturadas, fuera de Cegid.
-    let q = srv.from("conta_cegid_incidencia").select("id, cliente, incidencia").eq("company_id", companyId).eq("mes", mes).eq("estado", "mandada").is("retirada_at", null);
+    let q = srv.from("conta_cegid_incidencia").select("id, cliente, incidencia, gc_cobro_id, solo_sumied").eq("company_id", companyId).eq("mes", mes).eq("estado", "mandada").is("retirada_at", null);
     if (b.cliente != null) q = q.eq("cliente", Number(b.cliente));
     const { data: vivas, error: e4 } = await q;
     if (e4) return json({ error: `no se ha podido leer lo mandado: ${e4.message}` }, 500);
-    let borradas = 0, facturadas = 0;
-    for (const v of (vivas ?? []) as Fila[]) {
+    let borradas = 0, facturadas = 0, quitadas = 0;
+    // A32 · Las apuntadas solo en Sumied: se quitan sin tocar Cegid; las que ya están en una factura emitida, no (la base lo impide).
+    const solo = ((vivas ?? []) as Fila[]).filter((v) => v.solo_sumied === true);
+    if (solo.length) {
+      const { data: cf, error: e5 } = await srv.from("conta_gc_cobro_factura").select("gc_id").eq("company_id", companyId).in("gc_id", solo.map((v) => String(v.gc_cobro_id)));
+      if (e5) return json({ error: `no se ha podido leer qué cobros ya tienen factura: ${e5.message}` }, 500);
+      const conFactura = new Set(((cf ?? []) as Fila[]).map((x) => String(x.gc_id)));
+      for (const v of solo) {
+        if (conFactura.has(String(v.gc_cobro_id))) { facturadas++; continue; }
+        const { error: e6 } = await srv.from("conta_cegid_incidencia").update({ estado: "deshecha", deshecha_at: new Date().toISOString(), deshecha_por: quien }).eq("id", v.id);
+        if (e6) return json({ error: `Quitadas ${quitadas} líneas de Sumied; paró: ${e6.message}` }, 500);
+        quitadas++;
+      }
+    }
+    for (const v of ((vivas ?? []) as Fila[]).filter((x) => x.solo_sumied !== true)) {
       const inc = await api.leerIncidencia(Number(v.cliente), Number(v.incidencia));
       if (inc && inc.estaFacturado === true) {
         await srv.from("conta_cegid_incidencia").update({ estado: "facturada", ano_factura: inc.anoFactura ?? null, serie_factura: inc.serieFactura ?? null, numero_factura: inc.numeroFactura ?? null }).eq("id", v.id);
@@ -373,7 +404,7 @@ Deno.serve(async (req) => {
       await srv.from("conta_cegid_incidencia").update({ estado: "deshecha", deshecha_at: new Date().toISOString(), deshecha_por: quien }).eq("id", v.id);
       borradas++;
     }
-    return json({ ok: true, borradas, facturadas, frase: `Deshecho: ${borradas} ${borradas === 1 ? "incidencia borrada" : "incidencias borradas"} en Cegid${facturadas ? `; ${facturadas} ya estaban facturadas y no se tocan` : ""}.` });
+    return json({ ok: true, borradas, facturadas, quitadas, frase: `Deshecho: ${[borradas || !quitadas ? `${borradas} ${borradas === 1 ? "incidencia borrada" : "incidencias borradas"} en Cegid` : "", quitadas ? `${quitadas} ${quitadas === 1 ? "línea quitada" : "líneas quitadas"} de Sumied` : ""].filter(Boolean).join(" y ")}${facturadas ? `; ${facturadas} ya estaban facturadas y no se tocan` : ""}.` });
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     return json({ error: m }, e instanceof FalloDiezRec ? 502 : 500);

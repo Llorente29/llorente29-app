@@ -1,0 +1,34 @@
+{
+ "_que": "A32 · contexto de producción (0100, 0105 y 0110), medido en SOLO LECTURA el 06/12 (09:30Z y, con la 0105 y la fecha del cobro, 10:34Z): conta_factura_sumied_emitida existe (259 filas estimadas; 272 contadas: noviembre, 261 de la serie 1 y 11 de la 3, una por cliente, serie y mes), con clave (company_id, mes, serie, cliente), la factura única y ninguna tabla que la referencie. conta_gc_cobro_factura con clave (company_id, gc_id): 419 cobros, 419 distintos. Las diez funciones que cambian son las de main (huella de prosrc medida: conta_qbo_emitir ee8d369c…, la de la A21b; conta_qbo_emision_pedir 6e57fef1…; conta_qbo_simplificadas_emitir b09ede1a…; conta_qbo_relacion_del_mes d17eed08…, la de la A31; _conta_qbo_fecha_emision 2f7dc677…; _conta_qbo_cobrado_de bf817ce5…; _conta_qbo_ya_emitida 3d29adf7…; _conta_qbo_emision_quedan 5c8096eb…; _conta_qbo_emision_hechas bc67d781…; conta_qbo_emision_avance e6186b85…). No existen _conta_qbo_hoy ni _conta_qbo_sin_cegid. Ningún trabajo de emitir en marcha; de diciembre, ni factura ni trabajo. Ninguna está en el camino del pedido ni la llama un cron. Medido también: con los dos trabajos de noviembre, contar por cobros da lo mismo que por cliente (58+1 y 203+10 hechas, 0 por emitir), y en noviembre no hay ninguna línea sin factura de un cliente ya facturado (la relación del mes sale igual). No está en el historial. Medido también a las 10:34Z: conta_cegid_incidencia, 1236 filas, ningún disparador de la A32 ni columna solo_sumied; de diciembre (2026-12 y después), 0 líneas mandadas a Cegid y 0 facturas emitidas; ningún trabajo de emitir en marcha. _conta_qbo_partir_linea (huella de prosrc 6c29f290…) y cada trozo nuevo de conta_qbo_emitir, conta_qbo_emision_pedir, conta_qbo_simplificadas_emitir y _conta_qbo_partir_linea, una vez en su texto de producción. No existen las seis funciones nuevas de la fecha ni _conta_qbo_linea_facturada.",
+ "medido": "2026-12-06T10:34Z",
+ "tanda": {
+  "supabase/migrations/20261212T0100_a32_varias_facturas_del_mes.sql": "2b05b10530e0563981473f68394802ca",
+  "supabase/migrations/20261212T0105_a32_cobros_solo_en_sumied.sql": "b97e7e0d9279b88fbd9bfc7f3266e46a",
+  "supabase/migrations/20261212T0110_a32_emisor_diciembre.sql": "2f4dae6336ebde3aba4876848c1de134"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cegid_incidencia",
+   "public.conta_factura_sumied_emitida"
+  ],
+  "funciones": [
+   "public._conta_qbo_cobrado_de(uuid,text,text,int,text[],boolean)",
+   "public._conta_qbo_emision_hechas(public.conta_qbo_emision)",
+   "public._conta_qbo_emision_quedan(public.conta_qbo_emision,text)",
+   "public._conta_qbo_fecha_emision(uuid,text,text)",
+   "public._conta_qbo_ya_emitida()",
+   "public.conta_qbo_emision_avance(uuid,text)"
+  ],
+  "filas": {
+   "public.conta_cegid_incidencia": 1236,
+   "public.conta_factura_sumied_emitida": 259
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

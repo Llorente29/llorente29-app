@@ -417,6 +417,15 @@ const eur = (c: number) => `${FORMATO_EUR.format(c / 100)} €`
 
 /** Respuesta 6 · La frase de la guarda de las cuotas fijas, la misma en la pantalla y en el servidor. */
 export const FRASE_CUOTA_SIN_HASTA = FRASE_NO_SALE.cuota_sin_hasta
+
+/**
+ * A32 (Julio, 06/12) · Desde diciembre de 2026 «Facturar el mes» va sin el plan Cegid (en la base, _conta_qbo_sin_cegid): los cobros
+ * de la serie 1 se apuntan solo en Sumied (no se mandan a Cegid como incidencias), sin retirar de Cegid ni visto bueno del mes
+ * entero, «Emitir lo nuevo» tantas veces como haga falta y la fecha de cada factura, la de su cobro. Hasta noviembre, como era.
+ * Un solo sitio para las funciones y la pantalla (r23/lote.ts lo reexporta).
+ */
+export const DESDE_SIN_CEGID = '2026-12'
+export const mesSinCegid = (mes: string) => mes >= DESDE_SIN_CEGID
 /**
  * Respuesta 6 · Los clientes de Cegid con cuotas fijas en su ficha que no están entre los revisados (los que ya
  * llevan «Facturar hasta»): a ellos no se les manda nada.
