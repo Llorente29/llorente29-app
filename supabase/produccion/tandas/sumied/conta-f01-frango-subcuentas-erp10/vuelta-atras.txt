@@ -1,0 +1,5 @@
+# Vuelta atrás de la F01, en orden inverso: las subcuentas de FRANGO con su número de antes (desde el respaldo, con la
+# cadena otra vez encadenada) y, después, fuera la función, el respaldo y el CHECK ampliado.
+cuenta: scripts/conta/produccion/cuentas/f01-frango-subcuentas-erp10.sql
+supabase/vuelta-atras/20261213T0201_f01_frango_subcuentas_erp10.down.sql
+supabase/vuelta-atras/20261213T0200_f01_subcuentas_renumerar.down.sql

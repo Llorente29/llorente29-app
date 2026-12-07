@@ -1,0 +1,11 @@
+# F01 · FRANGO TAKEAWAY: sus subcuentas en Sumied con el número de ERP10 (empresa 1557). Julio, 07/12 12:22: «ok a tu
+# propuesta, prepara y ejecuta en sumied» (mandan las de ERP10; un cliente por plataforma; el banco de los cobros,
+# Sabadell 6556; el TPV, como hoy). Plan: claude/plan_frango_erp10_a_sumied_07-12.md (proyecto).
+#   1. 0200 — AÑADE la función _conta_subcuentas_renumerar y su respaldo; CAMBIA (solo amplía) el CHECK de
+#      company_account_log con «subcuenta_renumerada», declarado con su prueba.
+#   2. 0201 — DATOS de FRANGO: 29 subcuentas a su número de ERP10, la cadena de huellas vuelta a encadenar y comprobada.
+#      AUTORIZO con su nombre. Para si FRANGO no está como se midió el 07/12.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/f01-frango-subcuentas-erp10.sql
+supabase/migrations/20261213T0200_f01_subcuentas_renumerar.sql
+supabase/migrations/20261213T0201_f01_frango_subcuentas_erp10.sql

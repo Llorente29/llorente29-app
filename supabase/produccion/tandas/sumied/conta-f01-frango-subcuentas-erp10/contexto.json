@@ -1,0 +1,24 @@
+{
+ "_que": "F01 · FRANGO, subcuentas con el número de ERP10 · contexto medido en PRODUCCIÓN en solo lectura (consulta sql-contexto del analizador, por el conector).",
+ "medido": "2026-12-07T13:10Z",
+ "tanda": {
+  "supabase/migrations/20261213T0200_f01_subcuentas_renumerar.sql": "da8f3d87734538d3fc9f22d85576b5e9",
+  "supabase/migrations/20261213T0201_f01_frango_subcuentas_erp10.sql": "560eea0f153394f03f512523e327fb70"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company_account_log"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company_account_log": 285
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

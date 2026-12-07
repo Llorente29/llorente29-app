@@ -1,0 +1,5 @@
+# F01 · Renumerar subcuentas (0200, añade la función y el respaldo; su CHECK solo se amplía) y FRANGO (0201, que en staging
+# no hace nada: FRANGO no está). La prueba, detrás.
+supabase/migrations/20261213T0200_f01_subcuentas_renumerar.sql
+supabase/migrations/20261213T0201_f01_frango_subcuentas_erp10.sql
+supabase/staging/sql/20261213_f01_subcuentas_renumerar_prueba.sql
