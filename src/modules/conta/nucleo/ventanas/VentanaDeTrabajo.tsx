@@ -12,11 +12,14 @@ import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, typ
 import { VentanaContexto, type Geometria, type ValorVentana } from './contexto'
 import { centrada, conMarca, geometriaQueVale, marcaDeTamano, maximizadaQueVale, type GeometriaGuardada } from './estado'
 import type { ReactNode } from 'react'
+import { enEscalera, type EstadoVentana } from '@/modules/conta/piel/marco'
+import { PastillaVentana } from '@/modules/conta/piel/PiezasMarco'
+import { useAspectoDelMarco } from '@/modules/conta/piel/useAspecto'
 
 const MIN_ANCHO = 320
 const MIN_ALTO = 140
 
-export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, guardada, maximizadaGuardada, cerrable, alActivar, alMover, alMinimizar, alMaximizar, alCerrar, children }: {
+export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, guardada, maximizadaGuardada, cerrable, escalon, alActivar, alMover, alMinimizar, alMaximizar, alCerrar, children }: {
   llave: string
   titulo: string
   activa: boolean
@@ -30,6 +33,12 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, guardada, 
   /** Lo guardado de «maximizada» (true, o la marca del tamaño pedido); undefined: no lo está. */
   maximizadaGuardada: true | string | undefined
   cerrable: boolean
+  /**
+   * D3 · Con el aspecto nuevo, su sitio en la escalera de las ventanas a la vista (maqueta a 1920 × 1080: la lista detrás y
+   * la ficha delante, desplazadas): la n.º `n` (0, la primera abierta) de `de`. Solo con sitio (900 px de alto o más, en
+   * piel.css) y si la persona no la ha movido. Sin el aspecto nuevo no cambia nada.
+   */
+  escalon?: { n: number; de: number }
   alActivar: () => void
   /** Guarda dónde ha quedado (ya con la marca del tamaño pedido, si lo hay). */
   alMover: (g: GeometriaGuardada) => void
@@ -105,7 +114,16 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, guardada, 
       )}
     </span>
   )
-  const valor: ValorVentana = { conTituloPropio, arrastrar, botones, tamano }
+  // D3 · El estado que dice la pantalla («Leída por Sumied · revisar»), en pastilla a la derecha del título (aspecto nuevo).
+  const [estadoPantalla, setEstadoPantalla] = useState<EstadoVentana | null>(null)
+  const ponerEstado = useCallback((e: EstadoVentana) => {
+    setEstadoPantalla((a) => (a && a.texto === e.texto && a.tono === e.tono ? a : e))
+    return () => setEstadoPantalla(null)
+  }, [])
+  const nuevo = useAspectoDelMarco()
+  const pastilla = nuevo ? <PastillaVentana estado={estadoPantalla} /> : null
+  // Sin el aspecto nuevo, la ventana ni se entera del estado (nada cambia, ni un repintado).
+  const valor: ValorVentana = { conTituloPropio, arrastrar, botones, tamano, estado: pastilla, ponerEstado: nuevo ? ponerEstado : undefined }
 
   // Si cambia el tamaño de la zona (la ventana del navegador), la geometría guardada no se sale.
   useLayoutEffect(() => {
@@ -116,17 +134,21 @@ export function VentanaDeTrabajo({ llave, titulo, activa, visible, z, guardada, 
   }, [geometria?.x, geometria?.y, geometria?.w, geometria?.h, alMoverConMarca]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const estilo: CSSProperties = { zIndex: z }
+  // D3 · La escalera (solo con el aspecto nuevo): sus márgenes van en variables que piel.css usa a partir de 900 px de alto.
+  const escalera = nuevo && escalon ? enEscalera(escalon.n, escalon.de) : null
+  if (escalera) Object.assign(estilo, { '--pl-escalera-arriba': `${escalera.top}px`, '--pl-escalera-izquierda': `${escalera.left}px`, '--pl-escalera-derecha': `${escalera.right}px`, '--pl-escalera-abajo': `${escalera.bottom}px` })
   const g = geometria ?? porDefecto
   if (g && !maximizada) Object.assign(estilo, { left: g.x, top: g.y, width: g.w, height: g.h, right: 'auto', bottom: 'auto' })
   return (
     <VentanaContexto.Provider value={valor}>
       <div ref={caja} className="k-ventana" data-ventana={llave} data-activa={activa ? 'si' : 'no'} data-maximizada={maximizada ? 'si' : undefined}
-        data-titulo-propio={propios > 0 ? 'si' : undefined} hidden={!visible} style={estilo}
+        data-titulo-propio={propios > 0 ? 'si' : undefined} data-escalera={escalera ? 'si' : undefined} hidden={!visible} style={estilo}
         onPointerDownCapture={() => { if (!activa) alActivar() }}>
         {propios === 0 && (
           <header className="k-ventana-titulo" onPointerDown={arrastrar} onDoubleClick={maximizar}>
             <span className="k-ventana-logo" aria-hidden="true">S</span>
             <h2 className="k-ventana-nombre">{titulo}</h2>
+            {pastilla}
             {botones}
           </header>
         )}

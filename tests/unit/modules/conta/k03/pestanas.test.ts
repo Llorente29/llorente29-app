@@ -23,7 +23,8 @@ describe('K03 · de qué pestaña es cada dirección', () => {
     expect(claveDe('/conta/documentos/recibidas/def')).toBe('ficha:recibida')
     expect(claveDe('/conta/documentos/nueva')).toBe('ficha:recibida')
     expect(claveDe('/conta/ventas/facturas/nueva')).toBe('ficha:emitida')
-    expect(claveDe('/conta/ventas/facturas')).toBe('boton:emitidas')
+    // E4 · La lista de emitidas es de Listados › Facturas emitidas; sus fichas, de la suya.
+    expect(claveDe('/conta/ventas/facturas')).toBe('boton:facturasEmitidas')
     expect(claveDe('/conta/libros/diario/123')).toBe('ficha:asiento')
     expect(claveDe('/conta/libros/diario')).toBe('boton:asientos')
     expect(claveDe('/conta/libros/diario/resumido')).toBe('boton:resumido')
@@ -42,7 +43,7 @@ describe('K03 · de qué pestaña es cada dirección', () => {
     expect(nombrePorDefecto({ id: 'mayor:40000007', url: '/conta/plan/40000007' })).toBe('Mayor · 40000007')
   })
   it('el nombre, si la pantalla no dice el suyo: el de la pantalla', () => {
-    expect(nombrePorDefecto({ id: 'boton:porRevisar', url: '/conta/documentos' })).toBe('Facturas leídas por revisar')
+    expect(nombrePorDefecto({ id: 'boton:porRevisar', url: '/conta/documentos' })).toBe('Facturas recibidas')
     expect(nombrePorDefecto({ id: 'ficha:recibida', url: '/conta/documentos/recibidas/x' })).toBe('Factura recibida')
     expect(nombrePorDefecto({ id: INICIO, url: '/conta/inicio' })).toBe('Inicio')
   })

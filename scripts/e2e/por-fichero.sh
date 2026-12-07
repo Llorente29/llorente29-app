@@ -29,6 +29,13 @@
 # Sale en rojo si falló algún fichero (o no pudo coger la barrera); sigue con
 # los demás igualmente, como haría Playwright con la lista entera.
 #
+# SI PIERDE EL CARRIL, PARA (06/12). Antes de cada fichero pregunta a
+# carril.sh comprobar si el carril sigue siendo suyo. Si ya es de otro (el
+# 06/12 otra e2e lo cogió, lo borró y le cambió las claves, y este trozo siguió
+# dando 522 «No se pudo entrar … HTTP 400»), o staging lleva demasiado sin
+# contestar, no corre nada más: los que quedan salen como «sin correr» y el
+# trozo, en rojo con el motivo.
+#
 # FUERA DE LA ZONA, EL TIEMPO NO BLOQUEA (Julio, 26/10). En la e2e de un push
 # (E2E_ZONA=1), un fichero que no es de la zona del PR (E2E_PROPIAS: la carpeta
 # de la rama, las que cambia el PR…; las demás son el juego común y la rápida
@@ -95,8 +102,17 @@ propia() {
 POR_TIEMPO='Test timeout of [0-9]+ms exceeded|Timeout [0-9]+ms exceeded|TimeoutError|element\(s\) not found'
 # Lo que no es tiempo: otra cosa que se ve y no cuadra (un texto, un número) o un error de la página.
 NO_TIEMPO='Expected( string| pattern| value)?: |Received string: |\[error de la página\]'
+parado=
 for f in "${FICHEROS[@]}"; do
   i=$((i + 1)); n=$(printf '%03d' "$i")
+  if [ -n "$parado" ]; then
+    printf '%s\t0\t0\tsin correr: %s\n' "$f" "$parado" >> "$TSV"; continue
+  fi
+  if ! "$CARRIL" comprobar; then
+    parado='el carril ya no era de este trozo (o staging no contestaba)'
+    printf '%s\t0\t0\tsin correr: %s\n' "$f" "$parado" >> "$TSV"
+    fallos=$((fallos + 1)); continue
+  fi
   echo "::group::[$i/${#FICHEROS[@]}] $f"
   rm -f "$CARRIL_DIR/barrera.espera"
   if ! BARRERA_QUE="$f" "$CARRIL" barrera-entrar; then
@@ -174,6 +190,10 @@ total = sum(num(f['espera_s']) for f in filas)
 detalle = '; '.join(f"{f['fichero'].removeprefix('tests/e2e/')} {f['espera_s']} s" for f in filas if num(f['espera_s']) >= 5)
 print(f"::notice title=Esperas a la barrera::{len(filas)} ficheros, total {total} s, la mayor {mayor['espera_s'] if mayor else 0} s{' (' + detalle + ')' if detalle else ''}.")
 PY2
+if [ -n "$parado" ]; then
+  echo "::error::Parado antes de acabar: $parado. $(grep -c $'\tsin correr: ' "$TSV") de ${#FICHEROS[@]} ficheros sin correr; lo que falló antes puede ser por lo mismo. Hay que relanzar la e2e."
+  exit 1
+fi
 if [ "$fallos" -gt 0 ]; then echo "::error::$fallos de ${#FICHEROS[@]} ficheros en rojo."; exit 1; fi
 if [ "$avisos" -gt 0 ]; then echo "$avisos fuera de la zona por tiempo: apuntados, no bloquean."; fi
 echo "Los ${#FICHEROS[@]} ficheros en verde."
