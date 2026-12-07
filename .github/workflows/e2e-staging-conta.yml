@@ -375,7 +375,9 @@ jobs:
     # una de aquellas deje de escribir en la plantilla (carril.sh plantilla-coger).
     # Y, con el tope de carriles (ver LA COLA), hasta 15 más esperando su turno.
     # Y cada fichero, lo que tarde en acabar de aplicarse algo (por-fichero.sh).
-    timeout-minutes: 120
+    # Tope subido de 120 a 180 (07/12): la noche de main ya iba a 86, 114 y
+    # 104 min, y las ramas con más pruebas se cortaban sin terminar.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -508,7 +510,7 @@ jobs:
       # (scripts/e2e/por-fichero.sh): si se está aplicando algo a staging, el
       # fichero siguiente espera a que acabe, y lo apunta en el resumen.
       - name: Pruebas (ordenador y móvil)
-        timeout-minutes: 120
+        timeout-minutes: 170
         env:
           DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
         run: |
