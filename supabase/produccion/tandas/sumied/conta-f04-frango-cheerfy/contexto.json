@@ -1,0 +1,25 @@
+{
+ "_que": "F04 · FRANGO Cheerfy aparte · contexto medido en PRODUCCIÓN en solo lectura (por el conector).",
+ "medido": "2026-12-07T16:20Z",
+ "tanda": {
+  "supabase/migrations/20261214T0200_f04_frango_cheerfy.sql": "1c6d863ced92dcba7d1da3eb58c19177"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company_account",
+   "public.conta_tpv_canal_cuenta"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company_account": 6431,
+   "public.conta_tpv_canal_cuenta": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
