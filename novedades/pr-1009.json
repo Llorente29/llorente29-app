@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1009-1",
+  "pr": 1009,
+  "fecha": "2026-12-07T06:47:19Z",
+  "producto": "sumied",
+  "apartado": "Bancos de Anny Zerpa",
+  "frase": "los movimientos de su CaixaBank entran solos cada noche, desde el 26/11/2026 (lo de antes ya está subido por fichero hasta el 25/11).",
+  "ruta": null
+ },
+ {
+  "id": "1009-2",
+  "pr": 1009,
+  "fecha": "2026-12-07T06:47:19Z",
+  "producto": "sumied",
+  "apartado": "Tarjetas del banco",
+  "frase": "una tarjeta conectada al banco entra sola en su tarjeta de Sumied, reconocida por sus 4 últimos números. Si no se sabe de quién es, no entra y se dice por qué.",
+  "ruta": null
+ },
+ {
+  "id": "1009-3",
+  "pr": 1009,
+  "fecha": "2026-12-07T06:47:19Z",
+  "producto": "sumied",
+  "apartado": "Tarjeta de QBO Integrity",
+  "frase": "queda dada de alta la tarjeta de crédito CaixaBank, con su cuenta 57200001 (la de ERP10). Empieza a entrar cuando se sepan sus 4 últimos números.",
+  "ruta": null
+ }
+]
