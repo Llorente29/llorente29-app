@@ -8,8 +8,9 @@ import { describe, expect, it, vi } from 'vitest'
 const { filas } = vi.hoisted(() => ({ filas: [] as Record<string, unknown>[] }))
 vi.mock('@/modules/conta/services/bd', () => {
   const cadena: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'not', 'gte', 'lte']) cadena[m] = () => cadena
-  cadena.order = async () => ({ data: filas, error: null })
+  for (const m of ['select', 'eq', 'not', 'gte', 'lte', 'order']) cadena[m] = () => cadena
+  // E4c · retenciones() lee por páginas (.range): una sola página aquí.
+  cadena.range = async () => ({ data: filas, error: null })
   return { tabla: () => cadena, mensaje: (x: string) => x, rpc: vi.fn(), hayBase: () => undefined }
 })
 vi.mock('@/lib/supabase', () => ({ supabase: null }))

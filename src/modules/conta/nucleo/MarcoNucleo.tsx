@@ -82,6 +82,7 @@ import { CintaSegunPiel } from '@/modules/conta/piel/Piel'
 import { Modulos } from './Modulos'
 import { PestanasTrabajo } from './PestanasTrabajo'
 import { VentanaDeTrabajo } from './ventanas/VentanaDeTrabajo'
+import { SalidasDeLaVentana } from './listado/salidas'
 import { FondoEscritorio } from './ventanas/FondoEscritorio'
 import { VentanasContexto, type ApiVentanas } from './ventanas/api'
 import { alternarMaximizada, guardarVentanas, leerVentanas, sinMinimizar, type EstadoVentanas } from './ventanas/estado'
@@ -90,6 +91,11 @@ import { DialogoCerrar } from './DialogoCerrar'
 import './nucleo.css'
 
 /** Donde se guardan las pestañas abiertas para recargar (la sesión de esta pestaña del navegador). */
+
+/** E4 · Las ventanas de los botones de Contabilidad › Listados (las que llevan las cinco salidas de ERP10). */
+const DE_LISTADOS: ReadonlySet<string> = new Set(MODULOS.find((m) => m.id === 'contabilidad')?.pestanas.find((x) => x.id === 'listados')?.grupos
+  .flatMap((g) => g.botones).filter((x) => !x.apagado).map((x) => `boton:${x.id}`) ?? [])
+
 export const CLAVE_PESTANAS = 'folvy.conta.nucleo.pestanas'
 
 /** El módulo y la pestaña de la cinta por los que se entra a cada módulo al pulsarlo. */
@@ -473,7 +479,8 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
                   guardada={ventanas.geometria[llave] ?? null} maximizadaGuardada={ventanas.maximizadas[llave]} cerrable={p.id !== INICIO}
                   alActivar={() => irA(p.id)} alMover={(g) => setVentanas((v) => ({ ...v, geometria: { ...v.geometria, [llave]: g } }))}
                   alMinimizar={() => minimizar(p.id)} alMaximizar={(m) => setVentanas((v) => alternarMaximizada(v, llave, m))} alCerrar={() => pedirCerrar(llave)}>
-                  {viva}
+                  {/* E4 · Toda ventana de la cinta Listados lleva arriba a la izquierda las cinco salidas de ERP10. */}
+                  {DE_LISTADOS.has(p.id) ? <SalidasDeLaVentana titulo={nombre}>{viva}</SalidasDeLaVentana> : viva}
                 </VentanaDeTrabajo>
               )
             })}
