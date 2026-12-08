@@ -6,7 +6,7 @@
 
 import { Fragment, type ReactNode } from 'react'
 import { ChevronDown, Search, Star, User } from 'lucide-react'
-import { AUN_NO, claveDe, resaltar, rotulo, siglas, type Despacho, type EmpresaLista, type Filtros, type Grupo } from './modelo'
+import { AUN_NO, claveDe, resaltar, rotulo, siglas, type Despacho, type EmpresaLista, type Filtros, type Grupo, type Pestana } from './modelo'
 import type { Persona } from '@/modules/conta/services/seleccionEmpresaService'
 
 /** Un interruptor de la barra. Apagado (sin datos aún): se ve, no hace nada y dice por qué. */
@@ -151,3 +151,28 @@ export function Contador({ n, texto }: { n: number; texto: string }) {
   return <span className="e7-cuenta" data-prueba="contador-empresas" role="status"><b>{n}</b> <span>{texto}</span></span>
 }
 
+/**
+ * Arreglo E7a (08/12) · Las cuentas de quien está en varias: una pestaña por cuenta, arriba de la ventana (los chips de la
+ * maqueta E7). La elegida enseña sus empresas; la que está abierta ahora lleva un punto. Con una sola cuenta no sale.
+ */
+export function PestanasCuentas({ pestanas, vista, alElegir, movil = false }: {
+  pestanas: Pestana[]
+  vista: string | null
+  alElegir: (id: string) => void
+  movil?: boolean
+}) {
+  return (
+    <div className={movil ? 'e7-cuentasm' : 'e7-cuentas'} role="group" aria-label="Tus cuentas" data-prueba="cuentas-seleccion">
+      {!movil && <span className="e7-cuentas-rotulo">Tus cuentas</span>}
+      <div className="e7-lchips">
+        {pestanas.map((p) => (
+          <button key={p.id} type="button" className="e7-lchip" aria-pressed={p.id === vista} data-prueba="cuenta-seleccion"
+            title={p.abierta ? `${p.nombre} · la que tienes abierta` : `Ver las empresas de ${p.nombre}`} onClick={() => alElegir(p.id)}>
+            {p.abierta && <span className="e7-punto" aria-label="abierta" />}
+            {p.nombre}<b>{p.n}</b>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}

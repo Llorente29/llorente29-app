@@ -4,6 +4,10 @@
 // ni base. La lista viene de conta_seleccion_empresas (migración 20261216T0100): con despacho, sus empresas; sin despacho,
 // las de las cuentas de quien entra. Aquí: buscar por código, nombre o NIF; los filtros; las fijadas, las últimas y todas;
 // el contador; moverse con las flechas; y lo que se resalta de lo buscado.
+// Arreglo E7a (08/12): quien está en varias cuentas (mis_empresas) elige arriba de la ventana la cuenta cuyas empresas ve,
+// con una pestaña por cuenta (vistaDeFabrica, pestanas, filasDeLaVista), como dejaba el desplegable de antes.
+
+import type { CuentaMia } from '@/modules/multitenancy/lib/misEmpresas'
 
 /** Una empresa de la lista (una fila de conta_seleccion_empresas, en camelCase). */
 export interface EmpresaLista {
@@ -223,3 +227,53 @@ export function siglas(nombre: string): string {
 
 /** La línea de las teclas de la ventana (maqueta E7). */
 export const TECLAS: readonly [string, string][] = [['↑ ↓', 'moverse'], ['Intro', 'abre'], ['F', 'fija la marcada arriba'], ['Esc', 'cierra']]
+
+// ── Varias cuentas (arreglo E7a, 08/12) ─────────────────────────────────────────────────────────────────────────────
+// conta_seleccion_empresas da un solo despacho (el de la cuenta abierta o el primero de los suyos). Quien está en varias
+// cuentas ve arriba una pestaña por cuenta: la del despacho, con su lista; las demás, con sus empresas de Sumied (las de
+// mis_empresas). Abrir una de otra cuenta abre esa cuenta entera, como el desplegable de antes. Con una sola cuenta, nada.
+
+export interface Pestana { id: string; nombre: string; n: number; abierta: boolean }
+
+/** ¿Sale la fila de pestañas? Con más de una cuenta. */
+export const conPestanas = (cuentas: CuentaMia[]): boolean => cuentas.length > 1
+
+/** Las pestañas: una por cuenta, en el orden de mis_empresas; la del despacho cuenta las de su lista. */
+export function pestanas(cuentas: CuentaMia[], lista: ListaSeleccion | null): Pestana[] {
+  const desp = lista?.despacho?.id ?? null
+  return cuentas.map((c) => ({
+    id: c.account_id, nombre: c.nombre, abierta: c.activa,
+    n: c.account_id === desp ? lista!.empresas.filter((e) => e.activa).length : c.sociedades.length,
+  }))
+}
+
+/** La pestaña al abrir la ventana: la cuenta abierta; si no está entre las suyas, la del despacho; si no, la primera. */
+export function vistaDeFabrica(cuentas: CuentaMia[], cuentaAbierta: string | null, lista: ListaSeleccion | null): string | null {
+  if (cuentaAbierta && cuentas.some((c) => c.account_id === cuentaAbierta)) return cuentaAbierta
+  return lista?.despacho?.id ?? cuentas[0]?.account_id ?? null
+}
+
+/** ¿La pestaña es la lista que da la base tal cual (con sus fijadas, últimas, códigos y responsables)? */
+export function esLaDeLaBase(vista: string | null, cuentas: CuentaMia[], lista: ListaSeleccion | null): boolean {
+  return !conPestanas(cuentas) || !vista || vista === (lista?.despacho?.id ?? null)
+}
+
+/**
+ * Las empresas de la pestaña. La del despacho (o con una sola cuenta): la lista de la base tal cual. Otra cuenta: las
+ * filas de la base de esa cuenta (sin despacho, la base ya las trae con su NIF y su estrella) y, las que no vengan, de
+ * mis_empresas (nombre y razón social; se abren igual).
+ */
+export function filasDeLaVista(vista: string | null, cuentas: CuentaMia[], lista: ListaSeleccion | null): EmpresaLista[] {
+  if (esLaDeLaBase(vista, cuentas, lista)) return lista?.empresas ?? []
+  const c = cuentas.find((x) => x.account_id === vista)
+  if (!c) return []
+  const deLaBase = (lista?.despacho ? [] : lista?.empresas ?? []).filter((e) => e.cuenta === c.account_id)
+  const ya = new Set(deLaBase.map((e) => e.empresa))
+  const resto: EmpresaLista[] = c.sociedades.filter((so) => !ya.has(so.id)).map((so) => ({
+    registro: null, codigo: null, origen: 'sumied', empresa: so.id, cuenta: c.account_id, cuentaNombre: c.nombre,
+    nombre: so.razon_social || so.nombre, comercial: so.nombre || null, nif: null, poblacion: null, provincia: null,
+    activa: true, puedeAbrir: true, contabilidadDesde: null, ejercicioAbierto: null, responsable: null, responsableNombre: null,
+    fijada: false, abiertaEn: null, ultimaEn: null, ultimaQuien: null,
+  }))
+  return [...deLaBase, ...resto]
+}

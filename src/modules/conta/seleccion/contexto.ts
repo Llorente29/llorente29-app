@@ -5,6 +5,7 @@
 
 import { createContext, useContext } from 'react'
 import type { Persona } from '@/modules/conta/services/seleccionEmpresaService'
+import type { CuentaMia } from '@/modules/multitenancy/lib/misEmpresas'
 import type { EmpresaLista, ListaSeleccion } from './modelo'
 
 export interface ValorSeleccion {
@@ -19,6 +20,8 @@ export interface ValorSeleccion {
   /** La estrella. */
   fijar: (e: EmpresaLista) => Promise<void>
   personas: Persona[]
+  /** Las cuentas de quien entra (mis_empresas). Con más de una, la ventana lleva una pestaña por cuenta. */
+  cuentas: CuentaMia[]
 }
 
 export const SeleccionContexto = createContext<ValorSeleccion | null>(null)
