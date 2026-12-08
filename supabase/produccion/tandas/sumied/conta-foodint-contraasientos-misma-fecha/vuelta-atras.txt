@@ -1,0 +1,4 @@
+# La vuelta atrás: los dos contraasientos otra vez al 13/11 y al 19/11 desde el respaldo, la cadena con las huellas de antes
+# (se comprueba) y fuera el respaldo.
+cuenta: scripts/conta/produccion/cuentas/foodint-contraasientos-misma-fecha.sql
+supabase/vuelta-atras/20261216T0300_foodint_contraasientos_misma_fecha.down.sql
