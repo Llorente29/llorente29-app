@@ -12,6 +12,7 @@
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { encender } from './comun'
 
 const DIR = 'docs/conta/capturas/d5'
 test.describe.configure({ mode: 'serial' })
@@ -19,6 +20,7 @@ const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType
 
 async function preparar(page: Page) {
   await entrarComo(page, CUENTA_A.email)
+  await encender(page, ['conta_nucleo'])
   const ahora = new Date().toISOString()
   await page.route(/\/rest\/v1\/bank_aggregator_link\?/, (r) => json(r, [{ bank_name: 'Banco de Prueba', status: 'activo', last_status: 'al_dia', last_message: null,
     last_sync_at: ahora, last_run_at: ahora, consent_valid_until: new Date(Date.now() + 90 * 86_400_000).toISOString(), renew_url: null }]))
