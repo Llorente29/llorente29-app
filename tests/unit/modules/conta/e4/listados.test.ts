@@ -13,7 +13,7 @@ const boton = (sitio: ReturnType<typeof sitioDe>) => (sitio?.tipo === 'cinta' ? 
 
 describe('E4 · Listados con los grupos y el orden de ERP10', () => {
   it('Diario · Generales · Estados contables abreviados · Otros planes · Libros registro (captura de ERP10 del 06/12)', () => {
-    expect(listados.grupos.map((g) => g.titulo)).toEqual(['Diario', 'Generales', 'Estados contables abreviados', 'Otros planes', 'Libros registro'])
+    expect(listados.grupos.map((g) => g.titulo)).toEqual(['Diario', 'Generales', 'Estados contables abreviados', 'Otros planes', 'Libros registro', 'Analítica'])
   })
   it('cada grupo con los botones de ERP10, con sus nombres y en su orden; lo de Sumied, detrás', () => {
     expect(grupo('Diario').botones.map((x) => x.etiqueta)).toEqual(['Detallado', 'Resumido'])
