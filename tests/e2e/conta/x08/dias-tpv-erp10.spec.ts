@@ -191,7 +191,11 @@ test('X08 · contra staging: dos días del TPV validados salen como una factura 
     expect(dias.ws[`G${r}`].v, 'el cliente, «Clientes de contado»').toBe(hecho.contado)
     expect(dias.ws[`I${r}`], 'la I (nº factura), vacía').toBeUndefined()
     expect(dias.ws[`Z${r}`], 'sin PDF').toBeUndefined()
-    const delDia = Array.from({ length: dias.filas }, (_, k) => k + 1).filter((k) => k > 1 && fechaDe(dias.ws[`E${k}`]?.v) === DIAS[i].dia)
+    // Las del día: las que llevan la misma fecha que su fila de «Clientes de contado» (la misma celda de fecha).
+    const fecha = String(dias.ws[`E${r}`].v instanceof Date ? (dias.ws[`E${r}`].v as Date).getTime() : dias.ws[`E${r}`].v)
+    const delDia = Array.from({ length: dias.filas }, (_, k) => k + 1)
+      .filter((k) => dias.ws[`E${k}`] && String(dias.ws[`E${k}`].v instanceof Date ? (dias.ws[`E${k}`].v as Date).getTime() : dias.ws[`E${k}`].v) === fecha)
+    console.log(`[X08] ${DIAS[i].dia}: ${delDia.length} filas en dias-tpv.xlsx (${delDia.map((k) => `${dias.ws[`G${k}`]?.v}·${dias.ws[`AJ${k}`]?.v ?? 1}·${dias.ws[`AB${k}`]?.v}`).join(' | ')})`)
     expect(delDia.reduce((t, k) => t + (dias.ws[`AJ${k}`] ? Number(dias.ws[`AJ${k}`].v) : 1), 0), 'las facturas del día, entre todas sus filas').toBe(48)
     expect(delDia.reduce((t, k) => t + num(dias.ws[`AB${k}`]?.v), 0), 'el total del día').toBe(110000)
     expect([delDia.reduce((t, k) => t + num(dias.ws[`J${k}`]?.v), 0), delDia.reduce((t, k) => t + num(dias.ws[`L${k}`]?.v), 0)], 'base y cuota del día').toEqual([99999, 10001])
