@@ -312,6 +312,8 @@ export const CONTA = {
     sistemaDiseno: 'ajustes/sistema-diseno',
     /** S01 · Contabilidad › Definiciones › Analítica: los ejes de la empresa (conta_eje_analitico). */
     analitica: 'ajustes/analitica',
+    /** E5b · Contabilidad › Definiciones › Parámetros: «Parámetros de empresa» de ERP10, con sus tres pestañas. */
+    parametros: 'ajustes/parametros',
     /** I01b · Impuestos › Calendario (tablero 8). */
     impuestos: 'impuestos',
     /** I01b · Una pestaña de Impuestos: presentados, sociedades, certificados. */
@@ -440,6 +442,9 @@ export const rutaTablasGenerales = (tabla?: string): string =>
 export const rutaAltaEmpresa = (): string => rutaConta(CONTA.rutas.alta)
 export const rutaAjustes = (entrada?: string): string => (entrada ? rutaConta(CONTA.rutas.ajustesEntrada, { entrada }) : rutaConta(CONTA.rutas.empresa))
 export const rutaPlan = (): string => rutaConta(CONTA.rutas.plan)
+/** E5b · «Parámetros de empresa», en su pestaña Parametrización (o la que se pida). */
+export const rutaParametros = (pestana?: 'parametrizacion' | 'predefinidas' | 'asignacion'): string =>
+  `${rutaConta(CONTA.rutas.parametros)}${pestana ? `?pestana=${pestana}` : ''}`
 export const rutaPlanSitio = (): string => rutaConta(CONTA.rutas.planSitio)
 export const rutaMayor = (codigo: string): string => rutaConta(CONTA.rutas.mayor, { codigo })
 export const rutaTerceros = (filtro?: string): string => `${rutaConta(CONTA.rutas.terceros)}${filtro ? `?ver=${encodeURIComponent(filtro)}` : ''}`

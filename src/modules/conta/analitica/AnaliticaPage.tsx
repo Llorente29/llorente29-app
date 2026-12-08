@@ -10,14 +10,17 @@
 // factura, los bancos, el Mayor…), y la validación deja de pedir el local
 // (0140). Lo guardado se queda: encenderlo otra vez lo enseña como estaba.
 //
-// Regla 8: cada cambio dice lo que ha pasado y qué cambia en las pantallas.
+// E5b (regla 2 de Julio, 07/12: cada dato en un solo sitio): los niveles se encienden, se apagan y se nombran en
+// Definiciones › Parámetros › Parametrización, como en ERP10. Aquí se ven como están, con el enlace, y los códigos cortos.
 
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { rutaParametros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { Boton, Campo, Chip, Tarjeta, Texto } from '@/modules/conta/diseno'
-import { guardarEje, leerEjes, type FilaEje, type IdEje } from '@/modules/conta/services/esqueletoService'
-import { refrescarContextoEsqueleto } from '@/modules/conta/esqueleto/useEsqueleto'
+import { Chip, Tarjeta } from '@/modules/conta/diseno'
+import { useNombreDePestana } from '@/modules/conta/diseno/plantillas/pestana'
+import { leerEjes, type FilaEje, type IdEje } from '@/modules/conta/services/esqueletoService'
 import { ErrorConReintento, TarjetaCargando, Vacio } from '@/modules/conta/ui/piezas'
 import { CabeceraEntradaMovil, MarcoAjustes } from '@/modules/conta/ajustes/MarcoAjustes'
 import { useAjustes } from '@/modules/conta/ajustes/contextoAjustes'
@@ -37,6 +40,8 @@ export default function AnaliticaPage() {
 }
 
 function Analitica() {
+  // E5b · Su dirección es del botón «Parámetros» (mapa.ts): la ventana se llama como la página.
+  useNombreDePestana('Analítica')
   const { movil } = useAjustes()
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
@@ -58,8 +63,9 @@ function Analitica() {
     <div className="s-pantalla s-pantalla-estrecha">
       {movil && <CabeceraEntradaMovil titulo="Analítica" antetitulo="Definiciones" atras={null} />}
       <p className="s-apoyo">
-        Los apuntes pueden llevar el local, la marca y la plataforma. Aquí decides si en {activa.nombre} se piden y se enseñan, y cómo se llaman.
-        Vienen apagados. Apagar uno no borra nada: lo guardado se queda y vuelve a salir si lo enciendes.
+        Los apuntes pueden llevar el local, la marca y la plataforma. Si en {activa.nombre} se piden y se enseñan, y cómo se llaman, se
+        decide en <Link to={rutaParametros('parametrizacion')} className="cx-enlace">Definiciones › Parámetros › Parametrización</Link>, como
+        en ERP10. Apagar uno no borra nada: lo guardado se queda y vuelve a salir si lo enciendes.
       </p>
       {error && <ErrorConReintento mensaje={error} reintentar={recargar} />}
       {!error && filas === undefined && <TarjetaCargando />}
@@ -69,8 +75,7 @@ function Analitica() {
         </Tarjeta>
       )}
       {!error && filas && accountId && EJES.map((x) => (
-        <Eje key={x.eje} def={x} fila={filas.find((f) => f.eje === x.eje) ?? null} accountId={accountId} companyId={activa.id}
-          alGuardar={() => { recargar(); refrescarContextoEsqueleto() }} />
+        <Eje key={x.eje} def={x} fila={filas.find((f) => f.eje === x.eje) ?? null} />
       ))}
       {/* K13 · El código corto de cada local, marca y plataforma (se escribe en la analítica de la recibida). */}
       {accountId && <CodigosCortos accountId={accountId} />}
@@ -78,49 +83,16 @@ function Analitica() {
   )
 }
 
-function Eje({ def, fila, accountId, companyId, alGuardar }: {
-  def: (typeof EJES)[number]; fila: FilaEje | null; accountId: string; companyId: string; alGuardar: () => void
-}) {
+function Eje({ def, fila }: { def: (typeof EJES)[number]; fila: FilaEje | null }) {
   const encendido = fila?.activo ?? false
-  const [nombre, setNombre] = useState(fila?.nombre ?? def.deSerie)
-  const [plural, setPlural] = useState(fila?.nombrePlural ?? (fila ? '' : def.plural))
-  const [guardando, setGuardando] = useState(false)
-  const [hecho, setHecho] = useState<string | null>(null)
-  const [fallo, setFallo] = useState<string | null>(null)
-
-  const guardar = async (activo: boolean, que: 'encender' | 'apagar' | 'nombre') => {
-    setGuardando(true); setHecho(null); setFallo(null)
-    try {
-      const f = await guardarEje(accountId, companyId, def.eje, { activo, nombre, nombrePlural: plural || null })
-      setHecho(que === 'apagar'
-        ? `«${f.nombre}» apagado: ya no se pide ni se enseña en ${def.donde}. Lo guardado se queda.`
-        : que === 'encender'
-          ? `«${f.nombre}» encendido: se pide y se enseña en ${def.donde}.`
-          : `Guardado: ahora se llama «${f.nombre}»${f.nombrePlural ? ` («${f.nombrePlural}» en plural)` : ''}.`)
-      alGuardar()
-    } catch (e) {
-      setFallo(e instanceof Error ? e.message : String(e))
-    } finally {
-      setGuardando(false)
-    }
-  }
-  const cambiado = nombre.trim() !== (fila?.nombre ?? def.deSerie) || plural.trim() !== (fila?.nombrePlural ?? (fila ? '' : def.plural))
-
   return (
     <Tarjeta titulo={fila?.nombre ?? def.deSerie} apoyo={`Guarda ${def.queGuarda}. Sale en ${def.donde}.`}
       accion={<Chip tono={encendido ? 'seguro' : 'neutro'}>{encendido ? 'Encendido' : 'Apagado'}</Chip>}>
-      <div className="s-fila-campos">
-        <Campo etiqueta="Cómo se llama">{(p) => <Texto {...p} valor={nombre} alCambiar={setNombre} maxLength={40} />}</Campo>
-        <Campo etiqueta="En plural" ayuda="Para las columnas y los totales.">{(p) => <Texto {...p} valor={plural} alCambiar={setPlural} maxLength={40} />}</Campo>
-      </div>
-      <div className="s-pie">
+      <p className="s-apoyo">
         {encendido
-          ? <Boton variante="secundario" disabled={guardando} onClick={() => void guardar(false, 'apagar')}>Apagar</Boton>
-          : <Boton disabled={guardando} onClick={() => void guardar(true, 'encender')}>Encender</Boton>}
-        {encendido && <Boton variante="secundario" disabled={guardando || !cambiado} onClick={() => void guardar(true, 'nombre')}>Guardar el nombre</Boton>}
-      </div>
-      <div role="status" aria-live="polite">{hecho && <p className="s-hecho">{hecho}</p>}</div>
-      {fallo && <p className="s-fallo" role="alert">{fallo}</p>}
+          ? <>Se llama «{fila?.nombre}»{fila?.nombrePlural ? <> («{fila.nombrePlural}» en el menú)</> : null}.</>
+          : 'Apagado: no se pide ni se enseña.'}
+      </p>
     </Tarjeta>
   )
 }
