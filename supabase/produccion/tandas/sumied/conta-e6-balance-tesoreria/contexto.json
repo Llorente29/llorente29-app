@@ -1,0 +1,19 @@
+{
+ "_que": "E6t · la tesorería de Análisis · contexto medido en PRODUCCIÓN en solo lectura (por el conector): la función no existe (to_regprocedure nulo); la 0310 solo la añade. Nada en el camino del pedido.",
+ "medido": "2026-12-08T09:44Z",
+ "tanda": {
+  "supabase/migrations/20261215T0310_e6t_tesoreria_prevision.sql": "60b5dc65db52ea73fcf4c50b643fdfc8"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

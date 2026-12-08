@@ -1,0 +1,24 @@
+/* src/modules/conta/analisis/balanceTesoreria.css
+ *
+ * E6b y E6t · «Balance y ratios» y «Tesorería» de Análisis (maqueta E6, estados b y c): lo que no está ya en
+ * analisis.css. Todo bajo .an. */
+
+/* Balance y ratios: dos cajas iguales (la maqueta: grid-template-columns 1fr 1fr). */
+.an .an-fila-mitad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.an .an-bal td:first-child { min-width: 0; }
+.an .an-ratios td.an-ref { font-family: var(--pl-letra, inherit); }
+.an .an-ratios td:first-child { white-space: normal; }
+.an .an-rat td[data-neg], .an .an-viene td[data-neg] { color: var(--pl-rojo, #C2362B); }
+.an .an-palabras { border-top: 1px solid var(--pl-linea, #DCE3EB); }
+
+/* Tesorería: el mínimo previsto en ámbar (en rojo si baja de cero), las barras más altas (110 px). */
+.an .an-kpi > div[data-tono='vigilar'] b { color: #C77700; }
+.an .an-evo-tes { min-height: 110px; }
+.an .an-viene td { padding: 6px 8px; }
+.an .an-viene td:nth-child(2) { color: var(--pl-tinta, #16202E); }
+.an .an-est { color: var(--pl-gris, #5F6B7A); font-family: var(--pl-letra, inherit); font-size: 10.5px; }
+.an .an-margen { margin: 8px 10px; }
+
+@media (max-width: 1100px) {
+  .an .an-fila-mitad { grid-template-columns: minmax(0, 1fr); }
+}

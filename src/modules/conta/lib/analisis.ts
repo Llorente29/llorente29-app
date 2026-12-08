@@ -17,8 +17,8 @@ export type IdPestana = 'resumen' | 'pyg' | 'balance' | 'tesoreria' | 'analitica
 export const PESTANAS: readonly { id: IdPestana; nombre: string; lista: boolean }[] = [
   { id: 'resumen', nombre: 'Resumen', lista: true },
   { id: 'pyg', nombre: 'Cuenta de resultados', lista: true },
-  { id: 'balance', nombre: 'Balance y ratios', lista: false },
-  { id: 'tesoreria', nombre: 'Tesorería', lista: false },
+  { id: 'balance', nombre: 'Balance y ratios', lista: true },
+  { id: 'tesoreria', nombre: 'Tesorería', lista: true },
   { id: 'analitica', nombre: 'Analítica', lista: false },
   { id: 'impuestos', nombre: 'Impuestos', lista: true },
   { id: 'comparar', nombre: 'Comparar años', lista: true },

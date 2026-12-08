@@ -55,7 +55,7 @@ async function preparar() {
   const base = await baseDeA()
   await base.deshacerTodo('Limpieza antes de los tableros S01d')
   await quitarLoMio(base)
-  const asientosAntes = await base.contarAsientosA()
+  const libroAntes = await base.libroDeA()
   const bancos = crearBancos(base.bd)
   const mios = await bancos.bancosDeLaEmpresa(CUENTA_A.id, EMPRESA_A)
   for (const [nombre, texto] of [['b01-tres-cuentas.n43', FICHERO], [NOMBRE, EXTRACTO]] as const) {
@@ -67,7 +67,7 @@ async function preparar() {
     p_condicion: { contiene: 'RECARGA S01D' }, p_destino: { cuenta: '40700001' }, p_origen: 'persona', p_estado: 'activa' })
   const r = await bancos.conciliarPendientes(CUENTA_A.id, EMPRESA_A, '2026-10-15')
   expect(r.fallos).toEqual([])
-  return { ...base, asientosAntes }
+  return { ...base, libroAntes }
 }
 
 /** El extracto de prueba y su regla, fuera (después de deshacer los casados). */
@@ -135,7 +135,7 @@ test.describe('S01d · los cuatro tableros de Bancos', () => {
     }, async () => {
       await base.deshacerTodo('Limpieza después de repartir S01d')
       await quitarLoMio(base)
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes)
+      expect(await base.libroDeA()).toEqual(base.libroAntes)
     })
   })
 
@@ -194,7 +194,7 @@ test.describe('S01d · los cuatro tableros de Bancos', () => {
       await base.deshacerTodo('Limpieza después del tablero 4 S01d')
       await quitarLoMio(base)
       // Deshecho del último al primero, lo validado se quita del diario: el libro de A queda como estaba.
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes)
+      expect(await base.libroDeA()).toEqual(base.libroAntes)
     })
   })
 })

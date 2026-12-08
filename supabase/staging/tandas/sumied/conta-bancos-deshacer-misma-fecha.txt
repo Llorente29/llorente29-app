@@ -1,0 +1,4 @@
+# Bancos · deshacer lo conciliado deja el saldo como si no hubiera pasado nada (Julio, 08/12): la 0200 cambia
+# bank_deshacer en caliente (desde la rama, solo en ROLLBACK). La prueba, detrás.
+supabase/migrations/20261216T0200_bancos_deshacer_contraasiento_misma_fecha.sql
+supabase/staging/sql/20261216_bancos_deshacer_misma_fecha_prueba.sql

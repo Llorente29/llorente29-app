@@ -56,17 +56,55 @@ export async function baseDeA() {
       return data as T
     },
   }
-  const contarAsientosA = async () => {
-    const { count, error } = await cliente.from('journal_entry').select('id', { count: 'exact', head: true }).eq('company_id', EMPRESA_A)
-    if (error) throw new Error(error.message)
-    return count ?? 0
+  /**
+   * El libro de A, para comparar antes y después de una prueba de Bancos («como estaba»):
+   *   · asientos: cuántos hay, sin los anulados ni sus contraasientos. Deshacer lo conciliado quita el asiento del
+   *     diario si es el último de su serie y de la cadena; si no (otro detrás, o un deshacer de la propia prueba en
+   *     medio), lo anula con su contraasiento (R08, #747), y ese par se queda en el diario, como debe;
+   *   · saldos: el saldo de cada cuenta (en céntimos) en cada fecha con apuntes (journal_ledger: validado y anulado, la vara del
+   *     Mayor y del cuadre de Bancos). Un anulado con su contraasiento deja el saldo como si no hubiera pasado nada
+   *     en CUALQUIER fecha (Julio, 08/12: 20261216T0200, el contraasiento lleva la fecha del anulado). Con el
+   *     contraasiento de hoy, la 572 de octubre contaba el movimiento dos veces y aquí sale distinto.
+   */
+  const libroDeA = async (): Promise<{ asientos: number; saldos: Record<string, string> }> => {
+    const filas: Fila[] = []
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await cliente.from('journal_entry').select('id, status, source_type, reverses_entry_id').eq('company_id', EMPRESA_A)
+        .order('id').range(desde, desde + 999)
+      if (error) throw new Error(`los asientos de A: ${error.message}`)
+      filas.push(...((data ?? []) as Fila[]))
+      if ((data ?? []).length < 1000) break
+    }
+    const anulados = new Set(filas.filter((e) => e.status === 'anulado').map((e) => String(e.id)))
+    const asientos = filas.filter((e) => !anulados.has(String(e.id)) && !(e.source_type === 'reversal' && anulados.has(String(e.reverses_entry_id)))).length
+    const suma = new Map<string, number>()
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await cliente.from('journal_ledger').select('line_id, account_code, entry_date, debit, credit').eq('company_id', EMPRESA_A)
+        .order('line_id').range(desde, desde + 999)
+      if (error) throw new Error(`el libro de A: ${error.message}`)
+      for (const l of (data ?? []) as Fila[]) {
+        const k = `${String(l.account_code)} ${String(l.entry_date)}`
+        suma.set(k, (suma.get(k) ?? 0) + Math.round(Number(l.debit) * 100) - Math.round(Number(l.credit) * 100))
+      }
+      if ((data ?? []).length < 1000) break
+    }
+    // El saldo de cada cuenta a cada fecha: lo acumulado, por cuenta y en orden de fecha; solo las fechas con apuntes.
+    const saldos: Record<string, string> = {}
+    const porCuenta = new Map<string, [string, number][]>()
+    for (const [k, v] of suma) { const [c, d] = k.split(' '); porCuenta.set(c, [...(porCuenta.get(c) ?? []), [d, v]]) }
+    for (const [c, dias] of [...porCuenta].sort(([a], [b]) => a.localeCompare(b))) {
+      let acumulado = 0
+      for (const [d, v] of dias.sort(([a], [b]) => a.localeCompare(b))) { acumulado += v; if (v !== 0) saldos[`${c} ${d}`] = `${acumulado} céntimos` }
+    }
+    return { asientos, saldos }
   }
   /**
    * Sin casados vivos ni propuestas en los bancos B01, y sin tarjetas dadas de alta en ellos.
    * Desde el R08 (#747, 20/11) conciliar deja el asiento VALIDADO, y deshacer lo quita del diario solo si es el
    * último de su serie y de la cadena; si no, lo anula con su contraasiento (dos asientos más). Así que se deshace
    * del último al primero (cadena de huellas, de mayor a menor): cada uno es el último cuando le toca y el libro
-   * de A queda como estaba. En el orden de la base, quedaban anulados (s01d: 174 antes, 182 después).
+   * de A queda como estaba. En el orden de la base, quedaban anulados (s01d: 174 antes, 182 después). Lo que no es
+   * el último cuando le toca (porque la prueba deshizo algo en medio) se anula, y libroDeA lo cuenta como debe.
    */
   const deshacerTodo = async (motivo: string) => {
     const { data: vivos } = await cliente.from('bank_match').select('id, movement_id, kind, journal_entry_id, bank_movement!inner(treasury_account_id)')
@@ -89,7 +127,7 @@ export async function baseDeA() {
     const { data: tarjetas } = await cliente.from('bank_card').select('id').in('treasury_account_id', BANCOS_B01).eq('is_active', true)
     for (const t of (tarjetas ?? []) as Fila[]) await bd.rpc('bank_tarjeta_baja', { p_id: t.id })
   }
-  return { cliente, bd, contarAsientosA, deshacerTodo }
+  return { cliente, bd, libroDeA, deshacerTodo }
 }
 
 /**
