@@ -10,6 +10,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { entrarComo, enCarril } from '../sesion'
 import { abierta, NUCLEO } from '../k02/comun'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -22,9 +23,8 @@ async function entrar(page: Page) {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${RESTAURANTE}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${RESTAURANTE}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${RESTAURANTE}`))
+  await expect(empresaAbierta(page)).toContainText(RESTAURANTE, { timeout: 30_000 })
   await abierta(page, 'Inicio')
 }
 
