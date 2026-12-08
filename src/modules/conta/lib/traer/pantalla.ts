@@ -10,6 +10,7 @@
 import type { Carga } from './index'
 import type { DatosDeLaCarga } from './paraLaBase'
 import type { TipoFichero } from './reconocer'
+import { diaYHora } from '@/lib/fechas'
 
 export type Modo = 'nueva' | 'ejercicio'
 export type EstadoFila = 'leido' | 'mira' | 'falta'
@@ -259,8 +260,7 @@ export function filasPaso3(sumas: readonly { cuenta: string; nombre: string; deb
 
 /** La línea de siempre arriba mientras está en prueba: qué, cuándo y quién, y que no se paga ni cobra. */
 export function lineaEnPrueba(quien: string | null, cuando: Date, que: string): string {
-  const f = cuando.toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' a las')
-  return `Traído en prueba el ${f}${quien ? ` por ${quien}` : ''}: ${que}. Lo traído no se puede pagar ni cobrar hasta darlo por bueno.`
+  return `Traído en prueba el ${cuandoEs(cuando)}${quien ? ` por ${quien}` : ''}: ${que}. Lo traído no se puede pagar ni cobrar hasta darlo por bueno.`
 }
 
 /**
@@ -282,8 +282,9 @@ export function conLoDeLaTabla(frase: string, que: string): string {
 }
 
 /** «el 18/11 a las 18:40»: cuándo, en Madrid. */
-const cuandoEs = (cuando: Date) =>
-  cuando.toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' a las')
+function cuandoEs(cuando: Date): string {
+  return diaYHora(cuando).replace(' ', ' a las ')
+}
 
 /**
  * La confirmación de «Darlo por bueno», tal como queda: lo que guardó la base al darlo por bueno (su

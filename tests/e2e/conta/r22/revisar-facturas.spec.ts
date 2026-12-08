@@ -460,7 +460,7 @@ for (const ancho of [1366, 1920]) {
     await darVisto.click()
     await expect(page.locator('[data-prueba="frase-visto-bueno"]')).toHaveText('QBO da el visto bueno a las 4 facturas. Apuntado: Cegid da 629,20 € en 4 facturas de la serie 1 de noviembre. Listado para QBO.')
     expect(llamadas.at(-1)).toEqual({ que: 'todo_correcto', cuerpo: { p_company: Q, p_mes: `${MES}-01`, p_serie: '1', p_total: '629.20', p_facturas: 4 } })
-    await expect(page.locator('[data-prueba="todo-correcto"]')).toContainText('El visto bueno ya está dado: Persona de Prueba, el 28/11, 11:20.')
+    await expect(page.locator('[data-prueba="todo-correcto"]')).toContainText('El visto bueno ya está dado: Persona de Prueba, el 28/11 11:20.')
 
     // El visto bueno es el del paso 4: al volver, «Facturar el mes» está en el paso 5.
     await page.locator('[data-prueba="volver"]').click()
