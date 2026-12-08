@@ -67,9 +67,9 @@ begin
   insert into public.company_tax_profile (company_id, account_id, chart_kind, account_digits, sales_tax_rate_code) values (e, x, 'pymes', 8, 'iva_reducido');
   insert into public.company_account (account_id, company_id, plan, code, template_code, name, kind, source)
   select x, e, 'pymes', c.code, c.t, c.n, 'own', 'manual' from (values
-    ('40000001', '4000', 'Proveedor E6t'), ('41000001', '410', 'Arrendador E6t'), ('43000001', '4300', 'Cliente E6t'),
+    ('40000001', '4000', 'Proveedor E6t'), ('41000001', '4100', 'Arrendador E6t'), ('43000001', '4300', 'Cliente E6t'),
     ('46500000', '465', 'Remuneraciones pendientes'), ('47200000', '472', 'IVA soportado'), ('47510000', '4751', 'Retenciones'),
-    ('47600000', '476', 'Seguridad Social acreedora'), ('47700000', '477', 'IVA repercutido'), ('52000001', '520', 'Préstamo E6t'),
+    ('47600000', '476', 'Seguridad Social acreedora'), ('47700000', '477', 'IVA repercutido'), ('52000001', '5200', 'Préstamo E6t'),
     ('57200001', '572', 'Banco uno'), ('57200002', '572', 'Banco dos'), ('60000000', '600', 'Compras'), ('62100000', '621', 'Arrendamientos'),
     ('64000000', '640', 'Sueldos y salarios'), ('64200000', '642', 'Seguridad Social'), ('66230000', '6623', 'Intereses'),
     ('70000000', '700', 'Ventas')) c(code, t, n);
