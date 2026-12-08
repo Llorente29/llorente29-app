@@ -138,3 +138,6 @@
   .an-tb { height: auto; flex-wrap: wrap; padding: 6px 8px; }
   .an-der { margin-left: 0; }
 }
+/* E6i · Lo que dicen PDF y Excel al bajar, en la barra de abajo. */
+.an-st [data-tono="bien"] { color: #0E7A6B; font-weight: 500; }
+.an-st [data-tono="mal"] { color: #B42318; font-weight: 500; }
