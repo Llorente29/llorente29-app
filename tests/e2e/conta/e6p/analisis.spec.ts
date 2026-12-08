@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { NUCLEO } from '../k02/comun'
+import { TESORERIA_FOODINT } from '../../../unit/modules/conta/e6p/datosBalanceTesoreria'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -234,7 +235,8 @@ test('E6i · sin despacho, el PDF sale con el nombre de la propia empresa', asyn
 // staging (lo que hace la función lo prueba supabase/staging/sql/20261215_e6pdf_informe_plataformas_prueba.sql).
 //   6. El PDF: diagnóstico, cuenta de resultados con «Lo bueno» y «Lo que pesa», balance con indicadores, marcas,
 //      plataformas (24.145,81 = 45 % de 53.279,68, sin el reparto), por local con lo común sin repartir, recomendaciones y glosario.
-//   7. Sin la función de plataformas en la base, el PDF sale igual y dice que esa tabla falta.
+//   7. Sin las funciones de plataformas y de caja en la base, el PDF sale igual (sin la página de caja) y dice que
+//      la tabla de plataformas falta.
 
 const COMPLETO = JSON.parse(readFileSync('tests/unit/modules/conta/e6pdf/informe_completo.json', 'utf8')) as unknown
 const PLATAFORMAS = JSON.parse(readFileSync('tests/unit/modules/conta/e6pdf/plataformas_completo.json', 'utf8')) as unknown
@@ -273,6 +275,8 @@ test('E6pdf · el informe completo: diagnóstico, balance, marcas y plataformas,
   const pedidos: Record<string, unknown>[] = []
   await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, COMPLETO))
   await page.route('**/rest/v1/rpc/conta_informe_plataformas', (r) => { pedidos.push(r.request().postDataJSON()); return json(r, PLATAFORMAS) })
+  // La previsión de caja, la de Foodint a 08/12 (la de la prueba de #1053), para no depender de la empresa de staging.
+  await page.route('**/rest/v1/rpc/conta_tesoreria_prevision', (r) => json(r, TESORERIA_FOODINT))
   await conDespachoE6pdf(page)
 
   const t = await bajarPdfCompleto(page)
@@ -280,28 +284,31 @@ test('E6pdf · el informe completo: diagnóstico, balance, marcas y plataformas,
   expect(t[0]).toContain('Asesoría E2E E6pdf')
   expect(t[0]).toContain('En resumen, es un momento delicado:')
   expect(t[0]).toContain('casi el triple que octubre del año pasado (27.350 €)')
-  expect(t[0]).toMatch(/Cuenta de pérdidas y ganancias 2 Balance y salud financiera 3 Marcas, locales y plataformas 4 Lo que conviene revisar 5/)
+  expect(t[0]).toMatch(/Cuenta de pérdidas y ganancias 2 Balance y salud financiera 3 Caja: lo que entra y lo que sale 4 Marcas, locales y plataformas 5 Lo que conviene revisar 6/)
   expect(t[1]).toContain('D) Resultado del ejercicio 22.620,69')
   expect(t[1]).toContain('Lo que pesa')
   expect(t[2]).toContain('Fondos propios (incluye el resultado del año) –37.569 15.314')
   expect(t[2]).toContain('Los indicadores')
-  expect(t[3]).toContain('Total 13.331,36 10.814,45 24.145,81')
-  expect(t[3]).toContain('el 45 % de lo que venden las marcas')
-  expect(t[3]).toContain('Uber Eats')
-  expect(t[3]).toContain('Ventas de marcas (antes de promociones) 53.279,68')
-  expect(t[3]).toContain('Común (sin repartir entre locales)')
-  const fin = t.slice(4).join(' ')
+  expect(t[3]).toContain('Caja: lo que entra y lo que sale')
+  expect(t[3]).toContain('hecha hoy (08/12/2026)')
+  expect(t[4]).toContain('Total 13.331,36 10.814,45 24.145,81')
+  expect(t[4]).toContain('el 45 % de lo que venden las marcas')
+  expect(t[4]).toContain('Uber Eats')
+  expect(t[4]).toContain('Ventas de marcas (antes de promociones) 53.279,68')
+  expect(t[4]).toContain('Común (sin repartir entre locales)')
+  const fin = t.slice(5).join(' ')
   expect(fin).toContain('Reforzar los fondos propios.')
   expect(fin).toContain('Revisar lo que cuestan las plataformas.')
   expect(fin).toContain('Las palabras de este informe')
 })
 
-test('E6pdf · sin la función de plataformas en la base, el informe sale y dice que falta esa tabla', async ({ page }, info) => {
+test('E6pdf · sin las funciones de plataformas y de caja en la base, el informe sale y dice que falta esa tabla', async ({ page }, info) => {
   test.skip(info.project.name === 'movil', 'El informe se baja en el ordenador')
   test.setTimeout(180_000)
   await entrarComo(page, CUENTA_A.email)
   await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, COMPLETO))
   await page.route('**/rest/v1/rpc/conta_informe_plataformas', (r) => json(r, { code: 'PGRST202', message: 'Could not find the function' }, 404))
+  await page.route('**/rest/v1/rpc/conta_tesoreria_prevision', (r) => json(r, { code: 'PGRST202', message: 'Could not find the function' }, 404))
   await conDespachoE6pdf(page)
 
   const t = await bajarPdfCompleto(page)
