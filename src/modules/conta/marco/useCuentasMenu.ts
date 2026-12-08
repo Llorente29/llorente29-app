@@ -14,9 +14,9 @@
 //     no las contaba nadie, y esperan una acción («Aclarar»).
 //   · libros: los asientos por validar, menos lo que se decide en su sitio y
 //     menos lo que espera (asientos_por_validar).
-//   · bancos: para confirmar + por aclarar + por validar, con sus tres partes
-//     al lado (bancosConfirmar, bancosAclarar, bancosValidar) para que el chip
-//     diga qué son.
+//   · bancos: para confirmar + por aclarar, con sus dos partes al lado
+//     (bancosConfirmar, bancosAclarar) para que el chip diga qué son. Sin
+//     «por validar» (Julio, 08/12): desde el R08 (#747) conciliar valida.
 //   · terceros (Clientes y proveedores): las cuentas 430 traídas sin revisar y
 //     los acuerdos de cesión sin socio. Sigue contado AQUÍ: la regla hecha()
 //     vive en el cliente (contrato del PR 3).
@@ -122,13 +122,10 @@ async function contarComoHoy(accountId: string, companyId: string | null): Promi
           return esperan ? ids.filter((id) => !esperan.has(id)).length : ids.length
         })()
       : Promise.resolve(0)),
-    // S02 · PR 2: y lo casado cuyo asiento espera en «Por validar» (la misma vara que leerDatosBancos).
+    // Para confirmar y por aclarar (la misma vara que leerDatosBancos). Lo conciliado ya está validado (R08, #747).
     seguro(companyId
-      ? Promise.all([
-          tabla('bank_movement').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'por_aclarar', 'posible_repetido']),
-          tabla('bank_movement').select('id, bank_match!inner(status, journal_entry!inner(status))', { count: 'exact', head: true })
-            .eq('account_id', accountId).eq('company_id', companyId).eq('status', 'casado').eq('bank_match.status', 'vivo').eq('bank_match.journal_entry.status', 'propuesto'),
-        ]).then((rs: { count: number | null; error: { message: string } | null }[]) => rs.reduce((t, { count, error }) => { if (error) throw new Error(error.message); return t + (count ?? 0) }, 0))
+      ? Promise.resolve(tabla('bank_movement').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'por_aclarar', 'posible_repetido']))
+          .then(({ count, error }: { count: number | null; error: { message: string } | null }) => { if (error) throw new Error(error.message); return count ?? 0 })
       : Promise.resolve(0)),
     recibidas,
   ])

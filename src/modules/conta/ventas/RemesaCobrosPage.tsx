@@ -192,7 +192,7 @@ export default function RemesaCobrosPage() {
             </dl>
           </BloqueFicha>
           <AsientoQueSeCrea titulo={dev ? 'Su asiento, la devolución' : r.estado === 'plazo' || r.estado === 'cerrada' ? 'Su asiento, el abono' : 'Su asiento, al llegar el abono'} lineas={lineas}
-            nota={dev ? 'Hecho solo al casar en Bancos la devolución del banco.' : 'Se hace con el abono del banco, al casarlo en Bancos, y espera en «Por validar».'} />
+            nota={dev ? 'Hecho solo al casar en Bancos la devolución del banco.' : 'Se hace con el abono del banco, al casarlo en Bancos: su asiento queda contabilizado.'} />
           {mandatoDe && <BloqueMandato x={mandatoDe} />}
           <BloqueFicha titulo="Historial">
             <ul className="pg-historial">

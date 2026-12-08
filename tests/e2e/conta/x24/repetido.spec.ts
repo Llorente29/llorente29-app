@@ -58,7 +58,9 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     // Si en el carril está archivado, lo dice («(archivado)»): la base cuenta también los archivados.
     await expect(frase).toHaveText(new RegExp(`^Mira esto · Ya tienes a ${NOMBRE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\(archivado\\))? con este NIF\\. Abrirlo$`), { timeout: 30_000 })
     console.log(`[X24] ${await frase.textContent()}`)
-    await expect(frase).toHaveAttribute('data-tono', 'falta')
+    // K13r (#981, 05/12): la ficha calcada de ERP10 lo dice en la línea de la duda («Mira esto ·», en ámbar), sin data-tono.
+    await expect(frase).toHaveAttribute('role', 'alert')
+    await expect(frase.locator('xpath=ancestor::*[contains(@class,"kf-duda")]')).toHaveCount(1)
     await expect(ficha(page).locator('.kf-error')).toHaveCount(0)
     const cabe = await frase.evaluate((e) => e.getBoundingClientRect().right <= window.innerWidth + 1 && e.scrollWidth <= e.clientWidth + 1)
     expect(cabe, `la frase cabe a ${ancho}`).toBe(true)
@@ -67,8 +69,11 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
 
     await frase.getByRole('link', { name: 'Abrirlo' }).click()
     await expect(page).toHaveURL(new RegExp(`/proveedor/${PROVEEDOR()}|/proveedores/${PROVEEDOR()}`), { timeout: 30_000 })
-    // El título de su ficha (la pestaña de la recibida sigue montada, escondida, con el mismo nombre: e2e 44930800302).
-    await expect(page.getByRole('heading', { level: 1, name: NOMBRE })).toBeVisible({ timeout: 30_000 })
+    // X27 (#785, 22/11): en el núcleo se abre la ficha calcada de ERP10, sin título: su casilla «Nombre» dice quién es
+    // (la de la ventana activa: la pestaña de la recibida sigue montada, escondida, e2e 44930800302).
+    const suFicha = page.locator('.k-zona[data-activa="si"] [data-prueba="ficha-proveedor-nucleo"]')
+    await expect(suFicha).toBeVisible({ timeout: 30_000 })
+    await expect(suFicha.locator('#ft-nombre')).toHaveValue(NOMBRE, { timeout: 30_000 })
     expect(errores).toEqual([])
   })
 }

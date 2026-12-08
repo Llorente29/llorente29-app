@@ -247,65 +247,52 @@ test.describe('B02 · Bancos, conciliar', () => {
     })
   })
 
-  // S02 · PR 2 (Julio, 22/10): el asiento de lo casado se valida en Bancos › Movimientos › «Por validar»,
-  // uno a uno («Validar y siguiente» o Intro) y en bloque («Validar los N»); Contabilidad › Asientos ya no lo enseña.
-  test('Por validar: el asiento de lo casado se valida aquí, con Intro y en bloque, y no sale en Asientos', async ({ page }) => {
-    test.skip(lado(page) !== 'ordenador', 'El teclado y el bloque, en el ordenador.')
+  // Julio (08/12): sin «Por validar». Desde el R08 (#747, 20/11) conciliar deja el asiento validado en el mismo paso: lo que
+  // se confirma ya está contabilizado, lo dice así, y Bancos ya no tiene esa bandeja (su dirección vieja lleva a Movimientos).
+  test('Confirmar deja los asientos contabilizados: lo dice, la base lo confirma y «Por validar» ya no está', async ({ page }) => {
+    test.skip(lado(page) !== 'ordenador', 'El bloque, en el ordenador.')
     const base = await preparar()
-    let validados = 0
     await conLimpieza(page, async () => {
       await entrarComo(page, CUENTA_A.email)
       vigilar(page)
       await page.goto(`/conta/bancos?banco=${MERCADO}&mes=2026-10`)
       await expect(page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
-      // Confirmar las 3 recargas: sus asientos quedan propuestos y lo dice dónde esperan.
+      await expect(page.getByRole('group', { name: 'Bandejas' }).getByRole('button')).toHaveText([/^Para confirmar \d+$/, /^Por aclarar \d+$/, /^Casados solos \d+$/, /^Todos \d+$/])
+      await expect(page.getByTestId('contador-validar')).toHaveCount(0)
+      // Confirmar las 3 recargas: dice que ya están contabilizadas (no que esperan en ninguna parte).
       await page.getByRole('region', { name: 'Confirmar en bloque' }).getByRole('button', { name: 'Confirmar los 3' }).click()
-      await expect(page.locator('.cx-guardado, .cx-error').first()).toContainText('Confirmados los 3: sus asientos esperan en «Por validar».')
+      await expect(page.locator('.cx-guardado, .cx-error').first()).toHaveText('Confirmados los 3: sus asientos ya están contabilizados.')
+      await expect(page.getByTestId('frase')).not.toContainText('por validar')
+      await capturar(page, 'confirmados-contabilizados')
 
-      const contador = async () => Number(await page.getByTestId('contador-validar').textContent())
-      await expect.poll(contador).toBeGreaterThanOrEqual(3)
-      const n = await contador()
-      await page.getByRole('button', { name: `Por validar ${n}`, exact: true }).click()
-      const lista = page.getByRole('grid', { name: /^Por validar de octubre en / })
-      const filas = lista.getByRole('row')
-      await expect(filas).toHaveCount(n)
-      // Cada uno con su veredicto y su porqué: las recargas las confirmaste tú.
-      const recarga = filas.filter({ hasText: 'Lo casaste tú al confirmarlo' }).first()
-      await expect(recarga).toContainText('Lista para contabilizar.')
-      const concepto = ((await recarga.getByText(/^Casado con /).textContent()) ?? '').replace(/^Casado con /, '').trim()
-      expect(concepto.length).toBeGreaterThan(0)
-      const bloque = page.getByRole('region', { name: 'Validar en bloque' })
-      await expect(bloque).toContainText(`${n} listas para contabilizar`)
-      await capturar(page, 'por-validar')
+      // Y es verdad: los tres asientos, validados en la base (las recargas del 14/10 de Mercado, con su casado vivo).
+      type Asiento = { id: string; concept: string; status: string }
+      type Fila = { status: string; bank_match: { status: string; journal_entry: Asiento | Asiento[] | null }[] }
+      const { data, error } = await base.cliente.from('bank_movement').select('id, status, bank_match(status, journal_entry(id, concept, status))')
+        .eq('treasury_account_id', MERCADO).gte('op_date', '2026-10-01').lte('op_date', '2026-10-31')
+      expect(error).toBeNull()
+      const filas = (data ?? []) as unknown as Fila[]
+      // El asiento de cada casado vivo (PostgREST lo da como objeto; el tipo, como lista). Las recargas, por el concepto de su
+      // asiento: el Norma 43 de prueba deja vacío bank_concept (el texto va al concepto limpio).
+      const asientos = filas.flatMap((m) => m.bank_match.filter((x) => x.status === 'vivo').flatMap((x) => (x.journal_entry ? [x.journal_entry].flat() : [])))
+        .filter((a) => a.concept.toUpperCase().includes('RECARGA MONEDERO'))
+      expect(asientos.map((a) => a.status), JSON.stringify(filas)).toEqual(['validado', 'validado', 'validado'])
 
-      // Contabilidad › Asientos, «Para revisar»: los del banco ya no salen (se deciden aquí).
+      // Contabilidad › Asientos, «Para revisar»: no están (ya son libro).
       await page.goto('/conta/libros/diario?ver=revisar')
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-      await expect(page.getByText(concepto, { exact: true })).toHaveCount(0)
+      await expect(page.getByText(asientos[0].concept, { exact: true })).toHaveCount(0)
 
-      // Intro valida la elegida y pasa a la siguiente; lo dice con su número de asiento (regla 8).
+      // La dirección vieja de «Por validar» lleva a Movimientos, sin esa bandeja en la dirección.
       await page.goto(`/conta/bancos?banco=${MERCADO}&mes=2026-10&ver=validar`)
-      await expect(filas).toHaveCount(n)
-      await lista.focus()
-      await page.keyboard.press('Enter')
-      await expect(page.locator('.cx-guardado, .cx-error').first()).toContainText(/^Validado: .+ es el asiento \d+\. Ya está en el libro diario\.$/)
-      validados++
-      await expect(filas).toHaveCount(n - 1)
-      await expect(filas.first()).toHaveAttribute('aria-selected', 'true')
-
-      // «Validar los N»: el resto, cada uno como si fuera solo, y dice cuántos y qué números.
-      if (n - 1 > 0) {
-        await bloque.getByRole('button', { name: n - 1 === 1 ? 'Validar la 1' : `Validar los ${n - 1}` }).click()
-        await expect(page.locator('.cx-guardado, .cx-error').first()).toContainText(n - 1 === 1 ? 'Validado el 1' : `Validados los ${n - 1}`)
-        validados += n - 1
-      }
-      await expect(page.getByText('Nada por validar de octubre en')).toBeVisible()
-      await expect.poll(contador).toBe(0)
+      await expect(page).not.toHaveURL(/ver=validar/)
+      await expect(page.getByRole('group', { name: 'Bandejas' }).getByRole('button', { name: /^Todos \d+$/ })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByRole('grid', { name: /^Movimientos de octubre de / })).toBeVisible()
     }, async () => {
-      await base.deshacerTodo('Limpieza después de Por validar B02')
+      await base.deshacerTodo('Limpieza después de Confirmar B02')
       await quitarLoMio(base)
-      // Lo validado no se borra: deshacerlo lo anula con su contraasiento (dos asientos por cada uno).
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes + 2 * validados)
+      // Deshecho del último al primero, lo validado se quita del diario: el libro de A queda como estaba.
+      expect(await base.contarAsientosA()).toBe(base.asientosAntes)
     })
   })
 

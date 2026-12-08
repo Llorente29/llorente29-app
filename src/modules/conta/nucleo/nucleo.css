@@ -407,7 +407,8 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 /* A01b · «Inactivas» en el selector de empresa: debajo de las activas, separadas por una raya. */
 /* E4 · Los nombres largos de la cinta de Listados, en dos líneas debajo del icono, como ERP10 («Balance / oficial»). */
 .k-cinta-grupo .k-boton[data-tam='grande'][data-dos-lineas] > span { max-width: 62px; white-space: normal; text-align: center; line-height: 1.05; }
-/* E4 · La cinta de Listados de ERP10 (30 botones) a 1366 sin «Más»: los grupos y los botones grandes, más prietos. */
-#k-cinta-botones[aria-labelledby='k-cinta-listados'] .k-cinta-grupo { padding: 0 5px; }
+/* E4 · La cinta de Listados de ERP10 (30 botones) a 1366 sin «Más»: los grupos y los botones grandes, más prietos.
+   E6p (08/12) · Grupos a 3 px: con «Análisis» siempre a la vista, a 1366 solo pasan a «Más ▾» Formato AEAT y Facturas recibidas. */
+#k-cinta-botones[aria-labelledby='k-cinta-listados'] .k-cinta-grupo { padding: 0 3px; }
 #k-cinta-botones[aria-labelledby='k-cinta-listados'] .k-cinta-grupo-botones { gap: 3px; }
 #k-cinta-botones[aria-labelledby='k-cinta-listados'] .k-boton[data-tam='grande'] { min-width: 54px; padding: 3px 2px; }

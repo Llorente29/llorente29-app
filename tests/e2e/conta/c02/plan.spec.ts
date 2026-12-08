@@ -7,10 +7,10 @@
 //
 // El plan se activa la primera vez y se queda activado (las pruebas de la
 // ficha de proveedor de la tarea 6 lo usan). Lo que se añade en la prueba se
-// deshace en la misma prueba («Deshacer», ocultar y volver a enseñar).
+// deshace en la misma prueba (por la base desde el X20, ocultar y volver a enseñar).
 
 import { test, expect, type Page } from '@playwright/test'
-import { CUENTA_A, CUENTA_B, entrarComo } from '../sesion'
+import { CUENTA_A, CUENTA_B, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
 
@@ -32,9 +32,33 @@ async function planActivado(page: Page) {
 /** Una fila del árbol por su número (la fila lleva delante la flecha y, al buscar, la ruta). */
 const fila = (page: Page, numero: string) => page.getByRole('treegrid', { name: 'Plan contable' }).locator(`[role="row"][data-numero="${numero}"]`)
 
+/**
+ * X20 (#765, 21/11) · Crea con la línea «Añadir subcuenta» del plan (Código y Nombre, como ERP10) la siguiente
+ * 629 libre, hace con ella lo que pida la prueba y la quita al acabar por la base (recién creada y sin enlaces,
+ * se deshace): lo que se crea en la prueba se quita en la prueba.
+ */
+async function conUna629(page: Page, sesion: Sesion, nombre: string, hacer: (creada: string) => Promise<void>) {
+  const linea = page.getByRole('form', { name: 'Añadir subcuenta' })
+  const frase = page.locator('#cx-subcuenta-frase')
+  await linea.getByRole('textbox', { name: 'Código' }).fill('629')
+  await expect(frase).toHaveText(/^Será la 629\d{5}, bajo la 629\d* · /)
+  await linea.getByRole('textbox', { name: 'Código' }).press('Enter')
+  await linea.getByRole('textbox', { name: 'Nombre' }).fill(nombre)
+  await linea.getByRole('button', { name: 'Añadir', exact: true }).click()
+  const esc = nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  await expect(frase).toHaveText(new RegExp(`^Creada la 629\\d{5} · ${esc}, bajo la 629\\d* · `), { timeout: 30_000 })
+  const creada = (await frase.textContent())!.match(/629\d{5}/)![0]
+  const id = (await rest<{ id: string }[]>(sesion, 'GET', `company_account?select=id&code=eq.${creada}&kind=eq.own`)).datos[0].id
+  try {
+    await hacer(creada)
+  } finally {
+    await rest(sesion, 'POST', 'rpc/company_account_undo_add', { p_id: id, p_quien_nombre: null })
+  }
+}
+
 test('cuenta A: el árbol, «qué se apunta aquí», buscar, añadir y deshacer, ocultar y volver a enseñar', async ({ page }, info) => {
   test.skip(info.project.name === 'movil', 'Escribe: solo en un tamaño')
-  await entrarComo(page, CUENTA_A.email)
+  const sesion = await entrarComo(page, CUENTA_A.email)
   await planActivado(page)
 
   // S01e: el plan es Contabilidad › Definiciones (la miga, el título y el menú dicen lo mismo).
@@ -122,19 +146,10 @@ test('cuenta A: el árbol, «qué se apunta aquí», buscar, añadir y deshacer,
   await expect(fila(page, '403')).toHaveAttribute('aria-expanded', 'true')
   await expect(fila(page, '62100000')).toHaveCount(0)
 
-  // Añadir una subcuenta: la siguiente libre, y «Deshacer».
+  // Añadir una subcuenta: la siguiente libre. X20 (#765, 21/11): la línea de ERP10 (Código y Nombre,
+  // encima del árbol) y una sola frase debajo; ya no hay «Deshacer» en pantalla: se quita por la base.
   await page.getByRole('button', { name: 'Añadir subcuenta' }).click()
-  const form = page.getByRole('form', { name: 'Añadir subcuenta' })
-  await form.getByLabel('De qué cuenta cuelga (busca por nombre o número)').fill('629')
-  await form.getByLabel('Cuenta', { exact: true }).selectOption('629')
-  await expect(form.getByText(/^Será la 629\d{5}: el siguiente número libre\.$/)).toBeVisible()
-  const nombre = `Prueba e2e ${Date.now()}`
-  await form.getByLabel('Nombre', { exact: true }).fill(nombre)
-  await form.getByRole('button', { name: 'Añadir', exact: true }).click()
-  await expect(form.getByRole('status').getByText(new RegExp(`^Creada 629\\d{5} · ${nombre}, bajo la 629\\.$`))).toBeVisible()
-  await form.getByRole('button', { name: 'Deshacer' }).click()
-  await expect(form.getByRole('status').getByText(/^Deshecho: ya no está la 629\d{5}\.$/)).toBeVisible()
-  await form.getByRole('button', { name: 'Cerrar' }).click()
+  await conUna629(page, sesion, `Prueba e2e ${Date.now()}`, async () => {})
 
   // Ocultar una sin enlaces desde su «···», y volver a enseñarla (grupo 6).
   await page.getByRole('button', { name: /^6 · Compras y gastos/ }).click()
@@ -203,17 +218,8 @@ test('cuenta A: pinchar en una cuenta lleva a su Mayor; en una con hijas, abre e
 
   // Una subcuenta tuya: Cambiar nombre (y se deja como estaba).
   await page.goto('/conta/ajustes/plan')
-  await page.getByRole('button', { name: 'Añadir subcuenta' }).click()
-  const form = page.getByRole('form', { name: 'Añadir subcuenta' })
-  await form.getByLabel('De qué cuenta cuelga (busca por nombre o número)').fill('629')
-  await form.getByLabel('Cuenta', { exact: true }).selectOption('629')
   const nombre = `Mayor e2e ${Date.now()}`
-  await form.getByLabel('Nombre', { exact: true }).fill(nombre)
-  await form.getByRole('button', { name: 'Añadir', exact: true }).click()
-  await expect(form.getByRole('status')).toContainText(/^Creada 629\d{5}/)
-  const creada = (await form.getByRole('status').textContent())!.match(/629\d{5}/)![0]
-  const id = (await rest<{ id: string }[]>(sesion, 'GET', `company_account?select=id&code=eq.${creada}&kind=eq.own`)).datos[0].id
-  try {
+  await conUna629(page, sesion, nombre, async (creada) => {
     await page.goto(`/conta/plan/${creada}`)
     await expect(mayor.getByRole('button', { name: 'Ocultar' })).toBeVisible()
     await mayor.getByRole('button', { name: 'Cambiar nombre' }).click()
@@ -221,10 +227,7 @@ test('cuenta A: pinchar en una cuenta lleva a su Mayor; en una con hijas, abre e
     await mayor.getByRole('button', { name: 'Guardar el nombre' }).click()
     await expect(mayor.getByRole('status').getByText(`${creada} se llama ahora ${nombre} bis. Queda en el historial del plan.`)).toBeVisible()
     await expect(mayor.getByRole('heading', { name: `${creada} · ${nombre} bis` })).toBeVisible()
-  } finally {
-    // Lo que se crea en la prueba se quita en la prueba: recién creada y sin enlaces, se deshace.
-    await rest(sesion, 'POST', 'rpc/company_account_undo_add', { p_id: id, p_quien_nombre: null })
-  }
+  })
 })
 
 test('cuenta A: «Qué va a cada sitio» responde con sus palabras', async ({ page }, info) => {
@@ -256,7 +259,8 @@ test('cuenta A: el índice de Ajustes (N6), con «aún no» donde aún no hay pa
   const indice = barra.getByRole('list', { name: 'Páginas de Ajustes' })
   // V03 E2 (26/10): entra Facturación › Verifactu. PC01 E4 (27/10): Cobros. S01c (29/10): Correo de facturas.
   // DM1 · PR 1 (30/10): «Personas y asesor» ya tiene pantalla y se llama «Usuarios».
-  await expect(indice.locator('.s-barra-nombre')).toHaveText(['Tu empresa', 'Tus impuestos', 'Socios y cargos', 'Ejercicio', 'Certificados y accesos', 'Correo de facturas', 'Verifactu', 'Cobros', 'Usuarios', 'Avisos', /^Lo que ha hecho /])
+  // S01o (#433, 01/11): «Apuntar solo lo seguro». R06 (#717, 18/11): «Ventas por día» (la A es de hostelería: le sale siempre).
+  await expect(indice.locator('.s-barra-nombre')).toHaveText(['Tu empresa', 'Tus impuestos', 'Socios y cargos', 'Ejercicio', 'Apuntar solo lo seguro', 'Certificados y accesos', 'Correo de facturas', 'Verifactu', 'Cobros', 'Ventas por día', 'Usuarios', 'Avisos', /^Lo que ha hecho /])
   await expect(indice.getByRole('link', { name: 'Certificados y accesos', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByText('Aún no.')).toBeVisible()
   for (const deDefiniciones of ['Plan contable', 'Tablas generales', 'Numeración']) await expect(indice.getByRole('link', { name: deDefiniciones })).toHaveCount(0)

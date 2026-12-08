@@ -44,6 +44,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     tablas: 'contabilidad.definiciones', tabla: 'contabilidad.definiciones', analitica: 'contabilidad.definiciones',
     plan: 'contabilidad.definiciones', planSitio: 'contabilidad.definiciones', planCuenta: 'contabilidad.definiciones',
     mayor: 'contabilidad.listados',
+    // E6p · Listados › Analítica › Análisis: en la barra de antes, con los libros y listados.
+    analisis: 'contabilidad.listados',
     libroDiario: 'contabilidad.asientos', nuevoAsiento: 'contabilidad.asientos', asiento: 'contabilidad.asientos',
     libros: 'contabilidad.listados', diarioResumido: 'contabilidad.listados', librosArea: 'contabilidad.listados', librosAccion: 'contabilidad.listados',
     pendientesDiez: 'contabilidad.importar',
