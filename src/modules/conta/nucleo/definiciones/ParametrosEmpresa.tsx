@@ -54,8 +54,10 @@ export default function ParametrosEmpresa() {
     if (!accountId || !activa) return
     let vivo = true
     leerParametros(accountId, activa.id)
-      .then((d) => { if (vivo) { setDatos({ clave, d }); setBorrador({ clave, b: borradorDe(d) }); setError(null) } })
-      .catch((e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
+      // Después de guardar, la ventana sigue «guardando» (todo quieto) hasta tener lo que hay en la base: así lo que se
+      // escribe mientras tanto no lo borra la lectura que llega detrás.
+      .then((d) => { if (vivo) { setDatos({ clave, d }); setBorrador({ clave, b: borradorDe(d) }); setError(null); setGuardando(false) } })
+      .catch((e: unknown) => { if (vivo) { setError(e instanceof Error ? e.message : String(e)); setGuardando(false) } })
     return () => { vivo = false }
   }, [accountId, activa, clave, vuelta])
 
@@ -79,7 +81,7 @@ export default function ParametrosEmpresa() {
       setAviso({ tono: 'mal', texto: e instanceof Error ? e.message : 'No se ha podido guardar.' })
       return false
     } finally {
-      setGuardando(false)
+      // Vuelve a leer; «guardando» se apaga cuando llega lo leído (arriba).
       setVuelta((n) => n + 1)
     }
   }, [accountId, activa, b, d, guardando, userId])
