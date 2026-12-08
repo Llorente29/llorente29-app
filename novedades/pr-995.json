@@ -1,0 +1,29 @@
+[
+ {
+  "id": "995-1",
+  "pr": 995,
+  "fecha": "2026-12-08T07:30:40Z",
+  "producto": "sumied",
+  "apartado": "Permisos por usuario, como en ERP10",
+  "frase": "en Administración, una sola ventana con cinco perfiles (Administrador, Contable, Laboral, Solo consulta y Facturación), módulos, empresas y Ver, Modificar o Borrar.",
+  "ruta": null
+ },
+ {
+  "id": "995-2",
+  "pr": 995,
+  "fecha": "2026-12-08T07:30:40Z",
+  "producto": "sumied",
+  "apartado": "Lo que no puedes, no se pulsa",
+  "frase": "la cinta apaga los botones sin permiso y esconde los módulos en los que no entras. Lo comprueba el servidor en cada petición.",
+  "ruta": null
+ },
+ {
+  "id": "995-3",
+  "pr": 995,
+  "fecha": "2026-12-08T07:30:40Z",
+  "producto": "sumied",
+  "apartado": "Informe de accesos",
+  "frase": "quién entró, cuándo y qué hizo con los usuarios y permisos, con filtros y salida a Excel, PDF o correo.",
+  "ruta": null
+ }
+]
