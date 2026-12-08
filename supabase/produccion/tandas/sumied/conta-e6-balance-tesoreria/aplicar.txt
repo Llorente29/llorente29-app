@@ -1,0 +1,4 @@
+# E6t · La tesorería de Análisis (pestaña «Tesorería», maqueta E6 estado c): una función nueva que SOLO LEE (security
+# invoker, con la RLS de quien lee). No cambia ninguna tabla ni ninguna función que ya exista: el analizador dice «sigue».
+cuenta: scripts/conta/produccion/cuentas/e6t-tesoreria-prevision.sql
+supabase/migrations/20261215T0310_e6t_tesoreria_prevision.sql

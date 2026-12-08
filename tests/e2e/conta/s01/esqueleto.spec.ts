@@ -553,7 +553,20 @@ test('Ajustes › Empresa: el logo de la empresa sale en la cabecera; lo que no 
   expect(errores).toEqual([])
 })
 
-test('Definiciones › Analítica: apagar el local lo quita del asiento a mano; encenderlo lo devuelve, y lo dice', async ({ page }) => {
+// E5b (regla 2 de Julio, 07/12: cada dato en un solo sitio): los niveles de la analítica se encienden y se apagan en
+// Definiciones › Parámetros › Parametrización, como en ERP10; la página «Analítica» los enseña como están.
+async function nivelLocal(page: Page) {
+  await page.goto('/conta/ajustes/parametros')
+  const v = page.locator('[data-pantalla="parametros-empresa"]').last()
+  await expect(v.getByText('Leyendo los parámetros de la empresa…')).toHaveCount(0, { timeout: 30_000 })
+  return v
+}
+async function guardarParametros(v: Locator, texto: RegExp) {
+  await v.getByRole('button', { name: 'Guardar' }).click()
+  await expect(v.getByRole('status')).toHaveText(texto, { timeout: 30_000 })
+}
+
+test('Definiciones › Parámetros: apagar el local lo quita del asiento a mano; encenderlo lo devuelve, y lo dice', async ({ page }) => {
   const errores: string[] = []
   await entrarComo(page, CUENTA_A.email)
   vigilar(page, errores)
@@ -565,24 +578,39 @@ test('Definiciones › Analítica: apagar el local lo quita del asiento a mano; 
   if (lado(page) === 'ordenador') await expect(fila(page, 'Definiciones').getByRole('button', { name: 'Ver: Analítica. Cambiar' })).toBeVisible()
   const local = page.getByRole('region', { name: 'Local' })
   await expect(local.getByText('Encendido', { exact: true })).toBeVisible({ timeout: 30_000 })
+  // La página dice dónde se cambia (y ya no tiene «Apagar»).
+  await expect(page.getByRole('link', { name: 'Definiciones › Parámetros › Parametrización' })).toBeVisible()
+  await expect(local.getByRole('button', { name: 'Apagar' })).toHaveCount(0)
   await page.goto('/conta/libros/diario/nuevo')
   await expect(page.getByLabel('Local del apunte 1')).toBeVisible({ timeout: 30_000 })
   try {
+    const v = await nivelLocal(page)
+    await v.getByRole('switch', { name: /^Nivel 1: / }).click()
+    await v.getByRole('button', { name: 'Guardar' }).click()
+    // Si el local era el único encendido, se apaga la analítica entera (la ventana lo pide así).
+    const estado = v.getByRole('status').or(v.getByRole('alert'))
+    await expect(estado).toHaveText(/./, { timeout: 30_000 })
+    if (await v.getByRole('alert').filter({ hasText: 'enciende al menos un nivel' }).count()) {
+      await v.getByRole('switch', { name: 'Contabilidad analítica' }).click()
+      await guardarParametros(v, /«Local» apagado: ya no se pide ni se enseña \(lo guardado se queda\)/)
+    } else {
+      // Regla 8: dice qué deja de salir y que lo guardado se queda.
+      await expect(v.getByRole('status')).toHaveText(/«Local» apagado: ya no se pide ni se enseña \(lo guardado se queda\)/)
+    }
     await page.goto('/conta/ajustes/analitica')
-    await local.getByRole('button', { name: 'Apagar' }).click()
-    // Regla 8: dice qué deja de salir y que lo guardado se queda.
-    await expect(local.getByText(/^«Local» apagado: ya no se pide ni se enseña en el asiento a mano.*Lo guardado se queda\.$/)).toBeVisible()
-    await expect(local.getByText('Apagado', { exact: true })).toBeVisible()
+    await expect(local.getByText('Apagado', { exact: true })).toBeVisible({ timeout: 30_000 })
     await page.goto('/conta/libros/diario/nuevo')
     await expect(page.getByLabel('Cuenta del apunte 1')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByLabel('Local del apunte 1')).toHaveCount(0)
     await capturar(page, 'analitica-asiento-sin-local')
   } finally {
-    await page.goto('/conta/ajustes/analitica')
-    await expect(local.getByText(/^(Encendido|Apagado)$/)).toBeVisible({ timeout: 30_000 })
-    if (await local.getByRole('button', { name: 'Encender' }).count()) {
-      await local.getByRole('button', { name: 'Encender' }).click()
-      await expect(local.getByText(/^«Local» encendido: se pide y se enseña/)).toBeVisible()
+    const v = await nivelLocal(page)
+    const analitica = v.getByRole('switch', { name: 'Contabilidad analítica' })
+    if ((await analitica.getAttribute('aria-checked')) !== 'true') await analitica.click()
+    const nivel = v.getByRole('switch', { name: /^Nivel 1: / })
+    if ((await nivel.getAttribute('aria-checked')) !== 'true') {
+      await nivel.click()
+      await guardarParametros(v, /«Local» encendido: se pide y se enseña/)
     }
   }
   await page.goto('/conta/libros/diario/nuevo')
