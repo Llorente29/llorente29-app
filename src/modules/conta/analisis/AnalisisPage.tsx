@@ -30,6 +30,8 @@ import {
   frasesDeAvisos, mesPorDefecto, mesSolo, mesesParaElegir, nombreMes, porCanal, punto, sobreVentas, textoReferencia, variacion, ventasDe,
   type Eje, type FraseAviso, type IdPestana, type VistaPyg,
 } from '@/modules/conta/lib/analisis'
+import CompararAniosConDatos from './CompararAnios'
+import ImpuestosConDatos from './ImpuestosAnalisis'
 import './analisis.css'
 
 const AVISO_SALIDAS = `${AUN_NO}: llega con el «Informe para el cliente», con la imagen del despacho. Mientras, las salidas de arriba a la izquierda sacan lo que se ve.`
@@ -104,7 +106,7 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
         )}
         {selectorMes(pestana === 'resumen' ? 'Mes' : 'Periodo')}
         <div className="an-der">
-          {pestana === 'pyg' && <>{apagado(<Printer aria-hidden="true" />, 'PDF')}{apagado(<FileSpreadsheet aria-hidden="true" />, 'Excel')}</>}
+          {pestana !== 'resumen' && <>{apagado(<Printer aria-hidden="true" />, 'PDF')}{apagado(<FileSpreadsheet aria-hidden="true" />, 'Excel')}</>}
           {apagado(<FileText aria-hidden="true" />, 'Enviar al cliente')}
         </div>
       </div>
@@ -127,13 +129,17 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
           )
           : !leido.datos ? <p className="an-vacio" role="status">Leyendo la contabilidad de {nombreMes(mes)}…</p>
           : pestana === 'resumen' ? <Resumen inf={leido.datos} eje={eje} nombreEje={nombreEje} />
+          : pestana === 'comparar' ? <CompararAniosConDatos inf={leido.datos} />
+          : pestana === 'impuestos' ? <ImpuestosConDatos inf={leido.datos} />
           : <CuentaDeResultados inf={leido.datos} vista={vista} setVista={ponerVista} />}
       </div>
 
       <div className="an-st">
         {pestana === 'resumen' && <span>Referencias por defecto: el despacho aún no puede fijar las suyas</span>}
         {pestana === 'pyg' && <span>{vista === 'grupos' ? 'Un clic en una cifra abre el mayor de esas cuentas' : 'En el modelo oficial las cifras aún no abren sus apuntes: en «Por grupos de cuentas», sí'}</span>}
-        <span className="an-st-der">{pestana === 'pyg' ? `${DONDE} · Cuenta de resultados` : DONDE}</span>
+        {pestana === 'comparar' && <span>Un clic en Ventas o en Personal abre el mayor de ese año</span>}
+        {pestana === 'impuestos' && <span>Las cifras salen de Impuestos: lo presentado y, lo que no, estimado con la contabilidad</span>}
+        <span className="an-st-der">{pestana === 'resumen' ? DONDE : `${DONDE} · ${PESTANAS.find((p) => p.id === pestana)?.nombre ?? ''}`}</span>
       </div>
     </div>
   )

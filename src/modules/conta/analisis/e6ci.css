@@ -1,0 +1,23 @@
+/* src/modules/conta/analisis/e6ci.css
+ *
+ * E6ci · «Comparar años» e «Impuestos» de «Análisis» (maqueta E6, estados 13 y 14). Sobre lo de analisis.css. */
+
+/* Comparar años: las columnas de los años, iguales; la primera, la que queda. */
+.an-pyg.e6ci-cmp td:first-child { min-width: 200px; }
+.an-pyg.e6ci-cmp th:not(:first-child), .an-pyg.e6ci-cmp td:not(:first-child) { width: 16%; }
+
+/* Ingresos mes a mes: dos barras por mes, el año pasado claro y este oscuro. */
+.e6ci-barras { display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 0; }
+.e6ci-par { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: 9.5px; color: var(--pl-gris, #5F6B7A); }
+.e6ci-dos { display: flex; align-items: flex-end; gap: 2px; }
+.e6ci-dos i { display: block; width: 10px; min-height: 1px; border-radius: 2px 2px 0 0; background: #BFD3E6; }
+.e6ci-dos i[data-anio='ahora'] { background: var(--pl-azul, #0B4F7C); }
+.e6ci-par > span { margin-top: 3px; }
+
+/* Impuestos: la lista de modelos. */
+.an-pyg.e6ci-imp th:nth-child(1), .an-pyg.e6ci-imp td:nth-child(1) { width: 26%; min-width: 0; }
+.an-pyg.e6ci-imp td:nth-child(5), .an-pyg.e6ci-imp td:nth-child(6) { font-family: var(--pl-mono, ui-monospace, monospace); }
+.e6ci-enlace { border: 0; background: none; padding: 0; font: inherit; color: var(--pl-azul, #0B4F7C); cursor: pointer; }
+.e6ci-enlace:hover, .e6ci-enlace:focus-visible { text-decoration: underline; outline: none; }
+.e6ci-nada { text-align: left !important; color: var(--pl-gris, #5F6B7A); font-family: var(--pl-letra, inherit) !important; }
+.e6ci-pie { padding: 0 2px; }
