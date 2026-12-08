@@ -7,7 +7,8 @@
    "comision": 8813.3,
    "promociones": 5737.61,
    "canal_id": "c-glovo",
-   "cuentas": []
+   "cuentas": [],
+   "slug": "glovo"
   },
   {
    "clave": "c-uber",
@@ -15,15 +16,8 @@
    "comision": 4220.7,
    "promociones": 5020.55,
    "canal_id": "c-uber",
-   "cuentas": []
-  },
-  {
-   "clave": "cuenta:catcher",
-   "nombre": "Reparto Rápido, S.L.",
-   "comision": 353.92,
-   "promociones": 0,
-   "canal_id": null,
-   "cuentas": []
+   "cuentas": [],
+   "slug": "uber"
   },
   {
    "clave": "c-justeat",
@@ -31,7 +25,8 @@
    "comision": 297.36,
    "promociones": 56.29,
    "canal_id": "c-justeat",
-   "cuentas": []
+   "cuentas": [],
+   "slug": "justeat"
   }
  ],
  "marcas": [
@@ -84,6 +79,13 @@
    "id": "m1",
    "nombre": "Marca B",
    "ventas": 51.82
+  }
+ ],
+ "otros_623": [
+  {
+   "cuenta": "62300004",
+   "nombre": "Reparto Rápido, S.L.",
+   "importe": 353.92
   }
  ]
 }

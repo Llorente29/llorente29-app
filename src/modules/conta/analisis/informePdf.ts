@@ -112,7 +112,7 @@ export function informePdf(JsPDF: JsPdfCtor, c: ContenidoInforme, imagen: Imagen
     let x = M
     const tam = imagen.logo ? tamanoDelLogo(medidasDelLogo(imagen.logo), ALTO_LOGO, 60) : null
     if (imagen.logo && tam) {
-      try { doc.addImage(imagen.logo.base64, imagen.logo.formato, M, 15 + (ALTO_LOGO - tam.alto) / 2, tam.ancho, tam.alto); x = M + tam.ancho + 3.5 } catch { /* un logotipo que jsPDF no lee: sin él */ }
+      try { doc.addImage(imagen.logo.base64, imagen.logo.formato, M, 15 + (ALTO_LOGO - tam.alto) / 2, tam.ancho, tam.alto, 'logo-informe', 'FAST'); x = M + tam.ancho + 3.5 } catch { /* un logotipo que jsPDF no lee: sin él */ }
     }
     letra('InterBold', 15, P)
     const nombre = (doc.splitTextToSize(imagen.nombre, 105 - (x - M)) as string[])[0] ?? ''
@@ -382,7 +382,7 @@ export function informePdf(JsPDF: JsPdfCtor, c: ContenidoInforme, imagen: Imagen
     enLlano(cj.llano)
     const cifras4: [string, number, string, boolean][] = [
       ['Hoy en el banco', cj.saldoHoy, `a ${hoyTxt.slice(0, 5)}`, cj.saldoHoy < 0], ['Entrará en 90 días', cj.entra, 'al ritmo de las 12 semanas', false],
-      ['Saldrá en 90 días', cj.sale, 'pagos previstos', false], ['Día más justo', cj.minimo.saldo, `${cj.minimo.fecha.slice(8, 10)}/${cj.minimo.fecha.slice(5, 7)}`, cj.minimo.saldo < 0],
+      ['Saldrá en 90 días', Math.abs(cj.sale), 'pagos previstos', false], ['Día más justo', cj.minimo.saldo, `${cj.minimo.fecha.slice(8, 10)}/${cj.minimo.fecha.slice(5, 7)}`, cj.minimo.saldo < 0],
     ]
     cifras4.forEach(([t, v, nota, mal], i) => {
       const x = M + i * (wk + gap)
@@ -414,6 +414,11 @@ export function informePdf(JsPDF: JsPdfCtor, c: ContenidoInforme, imagen: Imagen
       cj.salidas.map((s) => ({ celdas: [`${s.concepto}${s.estimado ? ' · estimado' : ''}`, `${s.fecha.slice(8, 10)}/${s.fecha.slice(5, 7)}`, conSigno(s.importe, enPdf(cifra(s.importe)))] })), 8.2)
     y += 3
     parrafo([{ t: '«Estimado»: sale de la media de los últimos meses (nóminas, seguros sociales) o de lo apuntado en el trimestre (impuestos); lo demás, de los contratos y los cuadros de préstamos.' }], M, UTIL, 7.3, SUAVE, 1.4)
+    y += 5
+    sitio(18)
+    const fecha = `${cj.minimo.fecha.slice(8, 10)}/${cj.minimo.fecha.slice(5, 7)}`
+    if (cj.minimo.saldo >= 0) recuadro([{ t: 'Tranquilidad: ', b: true }, { t: `en los próximos 90 días la previsión no baja de ${euros(cj.minimo.saldo, 0)} (el ${fecha}).` }], M, UTIL, VERDE_CLARO, VERDE_BORDE)
+    else recuadro([{ t: 'Atención: ', b: true }, { t: `el ${fecha} la previsión baja a ${euros(cj.minimo.saldo, 0)}. Lo que conviene hacer antes está en «Lo que conviene revisar».` }], M, UTIL, AMBAR_CLARO, AMBAR_BORDE)
   }
 
   // ══ 4. Marcas, locales y plataformas ══
@@ -438,6 +443,7 @@ export function informePdf(JsPDF: JsPdfCtor, c: ContenidoInforme, imagen: Imagen
       })), 8.3)
     y += 1.5
     parrafo(ml.plataformas.frase, M, UTIL, 9.2)
+    if (ml.plataformas.fuera) { y += 1; parrafo(ml.plataformas.fuera, M, UTIL, 7.6, SUAVE, 1.4) }
     y += 5
   } else if (ml.sinPlataformas) {
     parrafo([{ t: ml.sinPlataformas }], M, UTIL, 7.5, SUAVE, 1.4); y += 4

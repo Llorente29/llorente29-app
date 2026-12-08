@@ -276,6 +276,7 @@ export async function informeExcel(inf: InformeCliente, c: ContenidoInforme, ima
       f++
     }
     f = frase(rep, f, ml.plataformas.frase, 4)
+    if (ml.plataformas.fuera) f = frase(rep, f, ml.plataformas.fuera, 4)
     f++
   } else if (ml.sinPlataformas) { rep.getCell(`A${f}`).value = ml.sinPlataformas; rep.getCell(`A${f}`).font = { italic: true, color: { argb: 'FF555555' } }; f += 2 }
   if (ml.locales) {

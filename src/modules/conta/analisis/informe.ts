@@ -69,7 +69,7 @@ export interface ContenidoInforme {
   marcasLocales: {
     llano: Trozo[]
     marcas: { titulo: string; nombreEje: string; columnaPct: string; filas: FilaMarca[] } | null
-    plataformas: { titulo: string; filas: FilaPlataforma[]; frase: Trozo[] } | null
+    plataformas: { titulo: string; filas: FilaPlataforma[]; frase: Trozo[]; fuera: Trozo[] | null } | null
     /** Sin conta_informe_plataformas (la tanda aún no está): lo dice en lugar de la tabla. */
     sinPlataformas: string | null
     locales: { titulo: string; nombreEje: string; filas: FilaLocal[] } | null
@@ -228,7 +228,12 @@ function plataformas(inf: InformeCliente, plat: InformePlataformas | null, nombr
   const frase: Trozo[] = [{ t: 'Comisiones y promociones juntas son ' }, { t: euros0(total), b: true }]
   if (ventas > 0) frase.push({ t: `: el ${cifra((total / ventas) * 100, 0)} % de lo que venden las ${nombreMarca.toLowerCase()}s.` })
   else frase.push({ t: '.' })
-  return { titulo: `Lo que cuestan las plataformas en ${mesLargo(inf.mes)}`, filas, frase }
+  // La 623 que no es de una plataforma (reparto, otros servicios): no cuenta aquí, pero se dice cuánto es.
+  const otros = plat.otros623
+  const fuera: Trozo[] | null = otros.length
+    ? [{ t: `No cuenta aquí lo que no es de una plataforma: ${otros.map((o) => `${o.nombre} (${cifra(o.importe)} €)`).join(', ')}, apuntado también en servicios profesionales (623).` }]
+    : null
+  return { titulo: `Lo que cuestan las plataformas en ${mesLargo(inf.mes)}`, filas, frase, fuera }
 }
 
 /** Todo lo que dice el informe. `ejes`: cómo llama la empresa a sus locales y marcas («Local», «Tienda», «Marca»…). */

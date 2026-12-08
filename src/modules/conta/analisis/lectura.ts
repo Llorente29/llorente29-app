@@ -100,7 +100,8 @@ export function claves(inf: InformeCliente, plat: InformePlataformas | null): Cl
   const partidas = [
     partida('compras', 'la materia prima', compras),
     partida('personal', 'el personal', personal),
-    ...(sub('623') ? [partida('plataformas', hayPlat ? 'las plataformas' : 'los servicios profesionales', p623)] : []),
+    // La 623 entera: las plataformas y, si los hay, otros servicios (el reparto de Catcher, en Foodint).
+    ...(sub('623') ? [partida('plataformas', hayPlat ? (plat!.otros623.length ? 'las plataformas y otros servicios' : 'las plataformas') : 'los servicios profesionales', p623)] : []),
     ...(sub('621') ? [partida('alquiler', 'los alquileres', p621)] : []),
     partida('otros', 'otros gastos', { anio: otrosExpl.anio - (sub('623') ? p623.anio : 0) - (sub('621') ? p621.anio : 0), anioAnterior: otrosExpl.anioAnterior - (sub('623') ? p623.anioAnterior : 0) - (sub('621') ? p621.anioAnterior : 0) }),
   ].filter((p) => cent(p.anio) !== 0 || cent(p.anioAnterior) !== 0)

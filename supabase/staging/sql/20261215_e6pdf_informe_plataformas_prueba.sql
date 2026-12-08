@@ -5,7 +5,7 @@
 --
 -- Una cuenta y una empresa INVENTADAS, octubre de 2026. Por sus caminos:
 --   1. Comisión: la 623 de la plataforma «Canal uno» sale con el nombre del canal (su tercero tiene papel de plataforma);
---      la 623 de un tercero sin canal sale con el nombre del tercero.
+--      la 623 de un tercero sin canal (el reparto) NO es plataforma: sale aparte, en «otros_623», con el nombre del tercero.
 --   2. Promociones: la subcuenta de promociones del canal suma a su fila, en positivo.
 --   3. Marcas: las 700 sin la de promociones, por marca; lo sin marca aparte; un apunte de septiembre no cuenta.
 --   4. Quien no ve la empresa no lee nada (RLS).
@@ -97,11 +97,12 @@ declare
   f jsonb;
 begin
   -- 1 y 2 · Plataformas
-  if jsonb_array_length(r -> 'plataformas') <> 2 then raise exception 'PRUEBA E6pdf · 1: % plataformas (%).', jsonb_array_length(r -> 'plataformas'), r; end if;
+  if jsonb_array_length(r -> 'plataformas') <> 1 then raise exception 'PRUEBA E6pdf · 1: % plataformas (%).', jsonb_array_length(r -> 'plataformas'), r; end if;
   select p into f from jsonb_array_elements(r -> 'plataformas') p where p ->> 'nombre' = 'Canal uno';
-  if f is null or (f ->> 'comision')::numeric <> 200 or (f ->> 'promociones')::numeric <> 150 then raise exception 'PRUEBA E6pdf · 1-2: canal uno %.', f; end if;
-  select p into f from jsonb_array_elements(r -> 'plataformas') p where p ->> 'nombre' = 'Reparto Rápido, S.L.';
-  if f is null or (f ->> 'comision')::numeric <> 50 or (f ->> 'promociones')::numeric <> 0 then raise exception 'PRUEBA E6pdf · 1: el reparto %.', f; end if;
+  if f is null or (f ->> 'comision')::numeric <> 200 or (f ->> 'promociones')::numeric <> 150 or f ->> 'slug' <> 'canal-uno-e6pdf' then raise exception 'PRUEBA E6pdf · 1-2: canal uno %.', f; end if;
+  if jsonb_array_length(r -> 'otros_623') <> 1 then raise exception 'PRUEBA E6pdf · 1: otros 623 %.', r -> 'otros_623'; end if;
+  f := r -> 'otros_623' -> 0;
+  if f ->> 'nombre' <> 'Reparto Rápido, S.L.' or (f ->> 'importe')::numeric <> 50 or f ->> 'cuenta' <> '62300002' then raise exception 'PRUEBA E6pdf · 1: el reparto %.', f; end if;
   raise notice '1-2 OK: comisión y promociones por plataforma (%).', r -> 'plataformas';
   -- 3 · Marcas
   if jsonb_array_length(r -> 'marcas') <> 3 then raise exception 'PRUEBA E6pdf · 3: % marcas (%).', jsonb_array_length(r -> 'marcas'), r -> 'marcas'; end if;

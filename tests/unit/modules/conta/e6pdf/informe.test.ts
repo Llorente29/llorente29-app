@@ -5,7 +5,8 @@
 // 2026 de una empresa de hostelería real (las de la maqueta, leídas en producción en solo lectura el 08/12), con los
 // nombres cambiados: locales «Local Norte/Sur/Este», marcas «Marca A…I», empresa inventada.
 //   1. Las cifras que pide la maqueta: ingresos 75.803,36; resultado 22.620,69; ene–oct −39.158,17; 2025 −5.410,69;
-//      fondos propios −37.569; plataformas 24.499,73 = 46 % de 53.279,68.
+//      fondos propios −37.569. Plataformas: la maqueta daba 24.499,73 = 46 % de 53.279,68 contando Catcher; Julio (08/12):
+//      Catcher es reparto, no plataforma → 24.145,81 = 45 %, y Catcher (353,92) aparte.
 //   2. La lectura por reglas: el diagnóstico, los tres párrafos, «Lo bueno» / «Lo que pesa», los indicadores, las
 //      recomendaciones y el glosario; y que cambian con las cifras (una empresa sana no recibe alarmas).
 //   3. El PDF leído de vuelta, página a página; sin las plataformas, lo dice.
@@ -18,6 +19,7 @@ import completo from './informe_completo.json'
 import plataformasJson from './plataformas_completo.json'
 import { aInformeCliente, type InformeCliente } from '@/modules/conta/lib/informeCliente'
 import { aInformePlataformas } from '@/modules/conta/lib/informePlataformas'
+import { nombreComercialCanal } from '@/modules/conta/lib/plataformas'
 import type { ImagenInforme } from '@/modules/conta/analisis/imagen'
 import { contenidoInforme, SECCIONES, textosDe } from '@/modules/conta/analisis/informe'
 import { informePdf } from '@/modules/conta/analisis/informePdf'
@@ -67,11 +69,13 @@ describe('E6pdf · las cifras de la maqueta', () => {
     expect(c.balance.financia.at(-1)).toMatchObject({ texto: 'Total', actual: 140780.4 })
     expect(c.balance.indicadores.find((i) => i.id === 'fondosPropios')).toMatchObject({ actual: -37569.17, punto: 'corregir' })
   })
-  it('plataformas 24.499,73 = 46 % de las ventas de marcas (53.279,68), con comisión y promociones', () => {
+  it('plataformas 24.145,81 = 45 % de las ventas de marcas (53.279,68), sin el reparto (Catcher) y con su nombre comercial', () => {
     const p = c.marcasLocales.plataformas!
-    expect(p.filas.at(-1)).toEqual({ nombre: 'Total', comision: 13685.28, promociones: 10814.45, total: 24499.73, tipo: 'total' })
+    expect(p.filas.at(-1)).toEqual({ nombre: 'Total', comision: 13331.36, promociones: 10814.45, total: 24145.81, tipo: 'total' })
+    expect(p.filas.map((f) => f.nombre)).toEqual(['Glovo', 'Uber Eats', 'Just Eat', 'Total'])
+    expect(tr(p.fuera)).toBe('No cuenta aquí lo que no es de una plataforma: Reparto Rápido, S.L. (353,92 €), apuntado también en servicios profesionales (623).')
     expect(p.filas[0]).toMatchObject({ nombre: 'Glovo', comision: 8813.3, promociones: 5737.61, total: 14550.91 })
-    expect(tr(p.frase)).toBe('Comisiones y promociones juntas son 24.500 €: el 46 % de lo que venden las marcas.')
+    expect(tr(p.frase)).toBe('Comisiones y promociones juntas son 24.146 €: el 45 % de lo que venden las marcas.')
     const m = c.marcasLocales.marcas!
     expect(m.filas.at(-1)).toMatchObject({ nombre: 'Ventas de marcas (antes de promociones)', ventas: 53279.68, pct: 100 })
     expect(m.columnaPct).toBe('% de las ventas de marcas')
@@ -100,7 +104,7 @@ describe('E6pdf · la lectura, por reglas', () => {
   it('la cuenta de resultados en llano, «Lo bueno» y «Lo que pesa»', () => {
     expect(tr(c.pyg.llano)).toBe('De cada 100 € que ha ingresado de enero a octubre, 35 € se van en materia prima, 31 € en personal y 42 € en el resto de gastos; faltan 8 € para cubrirlo todo.')
     expect(tr(c.pyg.bueno)).toBe('Los ingresos han crecido un 45 % y la materia prima baja un 5 %: pasa del 54 % al 35 % de lo ingresado. Octubre demuestra que el negocio puede ganar dinero.')
-    expect(tr(c.pyg.pesa)).toBe('Otros gastos (×3,9), personal (+97 %), alquileres (+93 %) y plataformas (+50 %) crecen más que los ingresos (+45 %). Juntos se llevan el 71 % de lo ingresado en el año.')
+    expect(tr(c.pyg.pesa)).toBe('Otros gastos (×3,9), personal (+97 %), alquileres (+93 %) y plataformas y otros servicios (+50 %) crecen más que los ingresos (+45 %). Juntos se llevan el 71 % de lo ingresado en el año.')
     // El punto del «% ingresos» frente a la referencia de la pantalla.
     expect(c.pyg.filas.filter((f) => f.punto).map((f) => [f.texto, f.punto])).toEqual([['4. Aprovisionamientos', 'vigilar'], ['6. Gastos de personal', 'bien'], ['D) Resultado del ejercicio', 'corregir']])
   })
@@ -114,7 +118,7 @@ describe('E6pdf · la lectura, por reglas', () => {
     expect(tr(c.balance.resumen)).toBe('En resumen: la empresa tiene hoy más caja que hace un año, pero también más deuda y los fondos propios son negativos. Es un punto para revisar con la asesoría.')
   })
   it('marcas, locales y plataformas en llano', () => {
-    expect(tr(c.marcasLocales.llano)).toBe('Las marcas venden 53.280 € en octubre, y las plataformas se quedan 24.500 € en comisiones y promociones: el 46 % de lo que venden. Por local, el que más deja es Local Sur (13.793 €), aunque no tiene personal apuntado y su resultado real es menor.')
+    expect(tr(c.marcasLocales.llano)).toBe('Las marcas venden 53.280 € en octubre, y las plataformas se quedan 24.146 € en comisiones y promociones: el 45 % de lo que venden. Por local, el que más deja es Local Sur (13.793 €), aunque no tiene personal apuntado y su resultado real es menor.')
   })
   it('las recomendaciones: lo delicado primero, cada una con su cifra', () => {
     const r = c.revisar.recomendaciones
@@ -123,8 +127,8 @@ describe('E6pdf · la lectura, por reglas', () => {
     expect(tr(r[0].resto)).toContain('causa de disolución')
     expect(tr(r[1].resto)).toContain('(120.277 €) supera lo que tiene a corto (92.581 €)')
     expect(tr(r[2].resto)).toContain('97 %')
-    expect(tr(r[3].resto)).toContain('46 % de lo que venden las marcas (24.500 € en octubre)')
-    expect(tr(r[3].resto)).toContain('en Glovo y Uber')
+    expect(tr(r[3].resto)).toContain('45 % de lo que venden las marcas (24.146 € en octubre)')
+    expect(tr(r[3].resto)).toContain('en Glovo y Uber Eats:')
     expect(tr(r[4].resto)).toContain('92 días')
   })
   it('los avisos de la contabilidad, con los gastos excepcionales del mes (678), como la maqueta', () => {
@@ -148,13 +152,20 @@ describe('E6pdf · la lectura, por reglas', () => {
     expect(ids).not.toContain('liquidez')
     expect(ids).not.toContain('personal')
     expect(ids).not.toContain('diasPago')
-    expect(ids).toContain('plataformas')   // las plataformas siguen llevándose el 46 %
+    expect(ids).toContain('plataformas')   // las plataformas siguen llevándose el 45 %
   })
   it('los umbrales mandan: con el de plataformas al 50 % no se recomienda revisarlas', () => {
     const antes = UMBRALES.plataformasSobreVentas
     ;(UMBRALES as { plataformasSobreVentas: number }).plataformasSobreVentas = 50
     try { expect(recomendaciones(claves(inf(), plat()), plat()).map((r) => r.id)).not.toContain('plataformas') }
     finally { (UMBRALES as { plataformasSobreVentas: number }).plataformasSobreVentas = antes }
+  })
+  it('el nombre comercial de cada plataforma, sin tocar el canal de Folvy', () => {
+    expect(nombreComercialCanal('Uber', 'uber')).toBe('Uber Eats')
+    expect(nombreComercialCanal('JustEat', 'justeat')).toBe('Just Eat')
+    expect(nombreComercialCanal('Glovo', 'glovo')).toBe('Glovo')
+    expect(nombreComercialCanal('Mostrador', 'tpv-mostrador')).toBe('Mostrador')
+    expect(nombreComercialCanal('Uber', null)).toBe('Uber')
   })
   it('las palabras de las comparaciones', () => {
     expect(cuantoMas(75803.36, 27349.52)).toBe('casi el triple que')
@@ -217,8 +228,10 @@ describe('E6pdf · el PDF', () => {
     expect(t[2]).toContain('En resumen:')
     expect(t[3]).toContain(SECCIONES.marcas)
     expect(t[3]).toContain('Ventas de marcas (antes de promociones) 53.279,68 100,0 %')
-    expect(t[3]).toContain('Total 13.685,28 10.814,45 24.499,73')
-    expect(t[3]).toContain('el 46 % de lo que venden las marcas')
+    expect(t[3]).toContain('Total 13.331,36 10.814,45 24.145,81')
+    expect(t[3]).toContain('el 45 % de lo que venden las marcas')
+    expect(t[3]).toContain('Uber Eats')
+    expect(t[3]).toContain('Reparto Rápido, S.L. (353,92 €)')
     expect(t[3]).toContain('Común (sin repartir entre locales) 16.578,35 –15.896,51 681,84')
     const fin = t.slice(4).join(' ')
     expect(fin).toContain(SECCIONES.avisos)
@@ -252,7 +265,7 @@ describe('E6pdf · el Excel', () => {
     let tot = 0, glovo = 0
     ml.eachRow((row, n) => { const v = String(row.getCell(1).value); if (v === 'Glovo') glovo = n; if (v === 'Total' && glovo && !tot) tot = n })
     expect(ml.getCell(`D${glovo}`).value).toMatchObject({ formula: `B${glovo}+C${glovo}`, result: 14550.91 })
-    expect(ml.getCell(`D${tot}`).value).toMatchObject({ formula: `SUM(D${glovo}:D${tot - 1})`, result: 24499.73 })
+    expect(ml.getCell(`D${tot}`).value).toMatchObject({ formula: `SUM(D${glovo}:D${tot - 1})`, result: 24145.81 })
     const bal = wb.getWorksheet('Balance y salud financiera')!
     let fp = 0
     bal.eachRow((row, n) => { if (String(row.getCell(1).value).startsWith('Fondos propios (incluye')) fp = n })

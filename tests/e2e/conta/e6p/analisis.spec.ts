@@ -233,7 +233,7 @@ test('E6i · sin despacho, el PDF sale con el nombre de la propia empresa', asyn
 // cambiados: tests/unit/modules/conta/e6pdf), así la e2e no depende de que la tanda «conta-e6-informe-pdf» esté en
 // staging (lo que hace la función lo prueba supabase/staging/sql/20261215_e6pdf_informe_plataformas_prueba.sql).
 //   6. El PDF: diagnóstico, cuenta de resultados con «Lo bueno» y «Lo que pesa», balance con indicadores, marcas,
-//      plataformas (24.499,73 = 46 % de 53.279,68), por local con lo común sin repartir, recomendaciones y glosario.
+//      plataformas (24.145,81 = 45 % de 53.279,68, sin el reparto), por local con lo común sin repartir, recomendaciones y glosario.
 //   7. Sin la función de plataformas en la base, el PDF sale igual y dice que esa tabla falta.
 
 const COMPLETO = JSON.parse(readFileSync('tests/unit/modules/conta/e6pdf/informe_completo.json', 'utf8')) as unknown
@@ -285,8 +285,9 @@ test('E6pdf · el informe completo: diagnóstico, balance, marcas y plataformas,
   expect(t[1]).toContain('Lo que pesa')
   expect(t[2]).toContain('Fondos propios (incluye el resultado del año) –37.569 15.314')
   expect(t[2]).toContain('Los indicadores')
-  expect(t[3]).toContain('Total 13.685,28 10.814,45 24.499,73')
-  expect(t[3]).toContain('el 46 % de lo que venden las marcas')
+  expect(t[3]).toContain('Total 13.331,36 10.814,45 24.145,81')
+  expect(t[3]).toContain('el 45 % de lo que venden las marcas')
+  expect(t[3]).toContain('Uber Eats')
   expect(t[3]).toContain('Ventas de marcas (antes de promociones) 53.279,68')
   expect(t[3]).toContain('Común (sin repartir entre locales)')
   const fin = t.slice(4).join(' ')
