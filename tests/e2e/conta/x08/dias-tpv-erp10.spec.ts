@@ -191,10 +191,7 @@ test('X08 · contra staging: dos días del TPV validados salen como una factura 
     expect(dias.ws[`G${r}`].v, 'el cliente, «Clientes de contado»').toBe(hecho.contado)
     expect(dias.ws[`I${r}`], 'la I (nº factura), vacía').toBeUndefined()
     expect(dias.ws[`Z${r}`], 'sin PDF').toBeUndefined()
-    // Las del día: las que llevan la misma fecha que su fila de «Clientes de contado» (la misma celda de fecha).
-    const fecha = String(dias.ws[`E${r}`].v instanceof Date ? (dias.ws[`E${r}`].v as Date).getTime() : dias.ws[`E${r}`].v)
-    const delDia = Array.from({ length: dias.filas }, (_, k) => k + 1)
-      .filter((k) => dias.ws[`E${k}`] && String(dias.ws[`E${k}`].v instanceof Date ? (dias.ws[`E${k}`].v as Date).getTime() : dias.ws[`E${k}`].v) === fecha)
+    const delDia = Array.from({ length: dias.filas }, (_, k) => k + 1).filter((k) => fechaDe(dias.ws[`E${k}`]?.v) === DIAS[i].dia)
     console.log(`[X08] ${DIAS[i].dia}: ${delDia.length} filas en dias-tpv.xlsx (${delDia.map((k) => `${dias.ws[`G${k}`]?.v}·${dias.ws[`AJ${k}`]?.v ?? 1}·${dias.ws[`AB${k}`]?.v}`).join(' | ')})`)
     expect(delDia.reduce((t, k) => t + (dias.ws[`AJ${k}`] ? Number(dias.ws[`AJ${k}`].v) : 1), 0), 'las facturas del día, entre todas sus filas').toBe(48)
     expect(delDia.reduce((t, k) => t + num(dias.ws[`AB${k}`]?.v), 0), 'el total del día').toBe(110000)
@@ -203,9 +200,11 @@ test('X08 · contra staging: dos días del TPV validados salen como una factura 
   const as = await hoja('asientos.xlsx')
   const filas = Array.from({ length: as.filas }, (_, k) => k + 1).map((r) => ({ a: as.ws[`A${r}`]?.v as number, fecha: fechaDe(as.ws[`B${r}`]?.v), debe: as.ws[`C${r}`]?.v as string | undefined, haber: as.ws[`G${r}`]?.v as string | undefined,
     f: as.ws[`F${r}`]?.v as number | undefined, j: as.ws[`J${r}`]?.v as number | undefined }))
-  // Los cobros de los días del X08: los asientos de ese día cuyo haber es «Clientes de contado» por 1.100, uno por día; cada uno cuadra.
-  // (Del mismo mes pueden salir también los días de otras pruebas de esta empresa: no cuentan aquí.)
-  const cobros = [...new Set(filas.filter((x) => x.haber === hecho.contado && x.j === 1100 && DIAS.some((d) => d.dia === x.fecha)).map((x) => x.a))]
+  // Los cobros de los días del X08: los asientos de ese día con «Clientes de contado» al haber y 1.100 al haber entre todas
+  // sus líneas, uno por día; cada uno cuadra. R16 (#780): el cobro descarga a cada cliente con NIF lo suyo y a «Clientes de
+  // contado» el resto. (Del mismo mes pueden salir también los días de otras pruebas de esta empresa: no cuentan aquí.)
+  const haberDe = (n: number) => Math.round(filas.filter((x) => x.a === n && x.haber).reduce((t, x) => t + (x.j ?? 0), 0) * 100)
+  const cobros = [...new Set(filas.filter((x) => x.haber === hecho.contado && DIAS.some((d) => d.dia === x.fecha)).map((x) => x.a))].filter((n) => haberDe(n) === 110000)
   expect(cobros, 'un cobro por día').toHaveLength(2)
   for (const n of cobros) {
     const g = filas.filter((x) => x.a === n)
