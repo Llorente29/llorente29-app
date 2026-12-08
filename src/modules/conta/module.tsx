@@ -71,6 +71,7 @@ import ControlAccesosPage from '@/modules/conta/administracion/ControlAccesosPag
 import PermisosModuloPage from '@/modules/conta/administracion/PermisosModuloPage'
 import InformeAccesosPage from '@/modules/conta/administracion/InformeAccesosPage'
 import ConfiguracionDespacho from '@/modules/conta/administracion/ConfiguracionDespacho'
+import EmpresasDespacho from '@/modules/conta/seleccion/EmpresasDespacho'
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
 import ImportacionEmpresa from '@/modules/conta/administracion/ImportacionEmpresa'
 import EliminarEmpresa from '@/modules/conta/administracion/EliminarEmpresa'
@@ -223,6 +224,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.adminInformeAccesos, element: enMarco(<InformeAccesosPage />, 'Informe de accesos', true) },
     // E6 (07/12) · Administración › Configuración, con el menú a la izquierda: Datos e imagen del despacho (y su dirección).
     { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración', true) },
+    // E7a (08/12) · Despacho › Empresas: la lista de las empresas del despacho con su ficha (maqueta E7, estado 3).
+    { path: CONTA.rutas.despachoEmpresas, element: enMarco(<EmpresasDespacho />, 'Empresas', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // A01 · Administración › «Importación empresa», como en ERP10 (los .zip de su «Exportación empresa»).
     { path: CONTA.rutas.importarEmpresa, element: enMarco(<ImportacionEmpresa />, 'Importación empresa', true) },

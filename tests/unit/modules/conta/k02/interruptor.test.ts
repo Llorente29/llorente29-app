@@ -31,7 +31,9 @@ describe('K02 · qué marco se pinta', () => {
     const modulo = readFileSync('src/modules/conta/module.tsx', 'utf8')
     expect(modulo).toMatch(/<EmpresasProveedor><MarcoSegun sinPregunta=\{sinPregunta\}>\{pagina\}<\/MarcoSegun><\/EmpresasProveedor>/)
     const segun = readFileSync('src/modules/conta/nucleo/MarcoSegun.tsx', 'utf8')
-    expect(segun).toMatch(/=== 'nucleo'\s*\?\s*<MarcoNucleo[\s\S]*:\s*<Marco sinPregunta=\{sinPregunta\}>\{children\}<\/Marco>/)
+    // E7a: los dos, dentro de «Selección de empresa»; el núcleo, con su piel.
+    expect(segun).toMatch(/=== 'nucleo'/)
+    expect(segun).toMatch(/<SeleccionEmpresaProveedor alEntrar=\{nucleo\}>\s*\{nucleo\s*\?\s*<ConPiel><MarcoNucleo[\s\S]*:\s*<Marco sinPregunta=\{sinPregunta\}>\{children\}<\/Marco>\}/)
   })
 })
 
