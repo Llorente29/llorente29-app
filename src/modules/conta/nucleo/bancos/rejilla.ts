@@ -8,7 +8,7 @@
 // lib/bancosVista): no cambia ninguna regla de la conciliación. Núcleo puro: lo
 // prueba tests/conta/e05-bancos.
 
-import { asientoQueSeCrea, bandejaDe, porValidar, preseleccionado } from '@/modules/conta/lib/conciliarVista'
+import { asientoQueSeCrea, bandejaDe, preseleccionado } from '@/modules/conta/lib/conciliarVista'
 import type { Destino } from '@/modules/conta/lib/conciliacion'
 import type { MovimientoBanco } from '@/modules/conta/lib/bancosVista'
 
@@ -41,12 +41,12 @@ export function etiquetaDe(m: MovimientoBanco): Etiqueta {
 
 /**
  * Los que esperan a una persona («14 por revisar»), con la MISMA regla que la cinta y la línea de
- * estado (conta_pendientes) y que las bandejas de hoy (cuadreDe): por confirmar, por aclarar y lo
- * casado cuyo asiento sigue propuesto (por validar). Si no, la cabecera y la línea de abajo dirían
- * dos números distintos en la misma pantalla.
+ * estado y que las bandejas de hoy (cuadreDe): por confirmar y por aclarar. Lo conciliado ya está
+ * validado (R08, #747): no espera a nadie. Si no, la cabecera y la línea de abajo dirían dos números
+ * distintos en la misma pantalla.
  */
 export const porRevisar = (movs: readonly MovimientoBanco[]): number =>
-  movs.filter((m) => bandejaDe(m) === 'confirmar' || bandejaDe(m) === 'aclarar' || porValidar(m)).length
+  movs.filter((m) => bandejaDe(m) === 'confirmar' || bandejaDe(m) === 'aclarar').length
 
 /**
  * Los seguros, ya marcados para confirmar en bloque: los mismos que preselecciona

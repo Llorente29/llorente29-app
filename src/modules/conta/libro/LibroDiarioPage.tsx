@@ -486,7 +486,7 @@ export default function LibroDiarioPage() {
                 vacio={enEsperan
                   ? <Vacio titulo="Nada esperando." explicacion={`Aquí sale lo que todavía no se puede validar o enviar, con su motivo: un mes cerrado, un envío por aclarar${hosteleria ? ', una plataforma sin su factura medida en Diez' : ''}…`} />
                   : filtro === 'revisar' && !soloSinDiez
-                  ? <Vacio titulo="Nada que revisar." explicacion={`Lo que propongo sale aquí. Lo propongo solo, en cuanto llega lo que lo origina (${hosteleria ? 'el cierre de cada día, cada liquidación, cada nómina' : 'cada nómina'}), y cada noche repaso lo que falte. Las facturas recibidas se revisan en ${NOMBRE_SITIO.recibidas}, y lo del banco en ${NOMBRE_SITIO.bancos}.`} />
+                  ? <Vacio titulo="Nada que revisar." explicacion={`Lo que propongo sale aquí. Lo propongo solo, en cuanto llega lo que lo origina (${hosteleria ? 'el cierre de cada día, cada liquidación, cada nómina' : 'cada nómina'}), y cada noche repaso lo que falte. Las facturas recibidas se revisan en ${NOMBRE_SITIO.recibidas}.`} />
                   : datos.asientos.length === 0
                     ? <Vacio titulo="Aún no hay asientos en este ejercicio." explicacion="Los preparo solos, con su porqué, en cuanto llega lo que los origina y cada noche; o haz uno a mano con «+ Nuevo asiento»." />
                     : <Vacio titulo="Ningún asiento con lo que hay puesto." explicacion="Prueba con «Todos» o quita los filtros: el libro tiene más." />}

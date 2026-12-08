@@ -153,11 +153,9 @@ export function filtrosVisibles(asientos: readonly AsientoDiario[]): { id: Filtr
 //     Compras y gastos › Facturas recibidas (en «Por revisar» o «Por aclarar»:
 //     la base la pinta así mientras su asiento no está validado), y «Validar»
 //     de la ficha valida ESE asiento (documentosService.apuntarFactura).
-//   · bank: SÍ (Julio, 22/10). El asiento que sale de casar un movimiento queda
-//     propuesto y espera en Bancos › Movimientos › «Por validar», que lo enseña
-//     con su veredicto y lo valida (uno a uno con «Validar y siguiente» e Intro,
-//     o «Validar los N» los listos). Medido en producción el 22/10: los 25
-//     propuestos del banco (Foodint, 1–14/10) tienen su movimiento casado.
+//   · bank: NO (Julio, 08/12). Desde el R08 (#747, 20/11) conciliar deja el
+//     asiento validado en la misma transacción, y Bancos ya no tiene «Por
+//     validar». Si quedara alguno propuesto de antes, se decide en Asientos.
 //   · supplier_payment, purchase_accrual y su contrario: SÍ desde la S01 · PR 3
 //     (PC01, entrega 5, punto 6). Se proponen solos (la provisión al cerrar el
 //     mes, en la base) y Facturas recibidas los enseña todos, de cualquier
@@ -175,7 +173,7 @@ export function filtrosVisibles(asientos: readonly AsientoDiario[]): { id: Filtr
 // validado o anulado es libro.
 
 /** El apartado donde se decide lo propuesto de un origen. */
-export type SitioPropio = 'recibidas' | 'bancos' | 'cierres' | 'liquidaciones'
+export type SitioPropio = 'recibidas' | 'cierres' | 'liquidaciones'
 
 const SE_DECIDE_EN: Partial<Record<OrigenAsiento, SitioPropio>> = {
   supplier_invoice: 'recibidas',
@@ -183,7 +181,6 @@ const SE_DECIDE_EN: Partial<Record<OrigenAsiento, SitioPropio>> = {
   purchase_accrual: 'recibidas',
   purchase_accrual_reversal: 'recibidas',
   supplier_payment: 'recibidas',
-  bank: 'bancos',
   sales_day: 'cierres',
   // V01 · Entrega 3: lo propuesto de una liquidación (de plataforma o del socio
   // de marca) se decide en Ventas › Liquidaciones, en la ficha de la suya.
@@ -194,7 +191,6 @@ const SE_DECIDE_EN: Partial<Record<OrigenAsiento, SitioPropio>> = {
 /** Dónde está, en las palabras del menú (para los avisos y el cierre). */
 export const NOMBRE_SITIO: Record<SitioPropio, string> = {
   recibidas: 'Compras y gastos › Facturas recibidas',
-  bancos: 'Bancos › Movimientos › Por validar',
   cierres: 'Ventas › Cierres del día',
   liquidaciones: 'Ventas › Liquidaciones',
 }
