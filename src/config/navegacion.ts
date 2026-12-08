@@ -214,6 +214,8 @@ export const CONTA = {
     adminInformeAccesos: 'administracion/informe-accesos',
     /** Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho (<dirección>.sumied.com). */
     adminConfiguracion: 'administracion/configuracion',
+    /** E7a · Despacho › Empresas: las empresas del despacho, con su ficha (maqueta E7, estado 3). */
+    despachoEmpresas: 'despacho/empresas',
     /** Un área de Libros y su primera acción (C05). */
     librosArea: 'libros/:area',
     /** Una acción de un área de Libros (C05): balance, sumas y saldos, libro registro… */

@@ -130,3 +130,20 @@
 /* En su ventana del núcleo: la barra pegada al título, como la maqueta y ERP10 (sin el margen de la zona). */
 .cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.e5p) { padding: 0; display: flex; flex-direction: column; overflow: hidden; background: #fff; }
 .cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.e5p) .e5p { flex: 1; }
+
+/* E5c · «Aplicar prorrata I.V.A.» (ERP10) y, marcada, su % (lo añade Sumied): debajo de la casilla, con la raya turquesa
+   de lo que pone Sumied (como el «+» de la analítica). Ocupa su celda de la rejilla de dos columnas. */
+.e5p-prorrata { display: flex; flex-direction: column; gap: 4px; }
+.e5p-prorrata-pct { display: grid; grid-template-columns: auto 84px auto; align-items: center; gap: 4px 8px; margin: 0 0 4px; padding: 6px 10px;
+  border-left: 2px solid var(--pl-turquesa, #12BFAE); background: var(--pl-turquesa-suave, #E6F8F5); border-radius: 0 6px 6px 0; }
+.e5p-prorrata-pct > label { font-size: 12px; color: var(--pl-tinta, #16202E); }
+.e5p-pct-caja { position: relative; display: flex; align-items: center; }
+.e5p-pct-caja input { width: 100%; text-align: right; padding-right: 20px; font-variant-numeric: tabular-nums; }
+.e5p-pct-signo { position: absolute; right: 7px; font-size: 12px; color: var(--pl-gris, #5F6B7A); pointer-events: none; }
+.e5p-pct-caja[data-fallo='si'] { box-shadow: 0 0 0 1px var(--pl-rojo, #C2362B); border-radius: 5px; }
+.e5p-sumied { justify-self: start; font-size: 10px; font-weight: 500; padding: 0 6px; border-radius: 999px; line-height: 15px;
+  background: #fff; color: var(--pl-turquesa-hondo, #0B8A7E); border: 1px solid var(--pl-turquesa, #12BFAE); white-space: nowrap; }
+.e5p-prorrata-pct .e5p-nota { grid-column: 1 / -1; }
+.e5p-nota[data-tono='mal'] { color: var(--pl-rojo, #C2362B); }
+/* Con el % abierto, la casilla de al lado se queda arriba, a la altura de «Aplicar prorrata I.V.A.». */
+.e5p-opc { align-items: start; }

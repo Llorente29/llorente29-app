@@ -44,15 +44,13 @@ async function leer(q: PromiseLike<{ data: unknown; error: { message: string } |
  * `.is('journal_entry_id', null)`, que no filtraba nada: esa columna no la
  * escribe nadie y se quitará en otra tanda.
  */
-/** K13r · El % de prorrata del IVA de la empresa (company.vat_prorrata_pct, 0950); null sin prorrata o sin la columna. */
+/** El % de prorrata del IVA de la empresa (E5c: company_tax_profile, vat_prorata y su vat_prorata_pct); null sin prorrata. */
 async function prorrataDeLaEmpresa(accountId: string, companyId: string): Promise<number | null> {
-  const { data, error } = await tabla('company').select('vat_prorrata_pct').eq('account_id', accountId).eq('id', companyId).maybeSingle()
-  if (error) {
-    if (/vat_prorrata_pct|does not exist|could not find/i.test(error.message)) return null
-    throw new Error(mensaje('No se ha podido leer la prorrata de la empresa', error))
-  }
-  const v = (data as Fila | null)?.vat_prorrata_pct
-  return v === null || v === undefined ? null : Number(v)
+  const { data, error } = await tabla('company_tax_profile').select('vat_prorata, vat_prorata_pct')
+    .eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
+  if (error) throw new Error(mensaje('No se ha podido leer la prorrata de la empresa', error))
+  const f = data as Fila | null
+  return f?.vat_prorata === true && f.vat_prorata_pct !== null && f.vat_prorata_pct !== undefined ? Number(f.vat_prorata_pct) : null
 }
 
 async function conAsientoVivo(companyId: string, tipo: 'supplier_invoice' | 'channel_settlement' | 'licensed_settlement', ids: readonly string[]): Promise<Set<string>> {

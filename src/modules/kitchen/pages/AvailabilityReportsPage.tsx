@@ -31,6 +31,7 @@ import {
 import { REASON_OPTIONS } from '@/modules/kds/lib/reasonCode'
 import AvailabilityHeatmap from '@/modules/kitchen/components/AvailabilityHeatmap'
 import KpiCard from '@/components/KpiCard'
+import { diaYHora } from '@/lib/fechas'
 
 // ─── paleta de origen (validada con dataviz/scripts/validate_palette.js —
 // adjacent + wraparound, ALL CHECKS PASS en modo claro) ─────────────────────
@@ -64,9 +65,6 @@ function fmtPct(v: number | null | undefined): string {
 }
 function fmtHours(v: number | null | undefined): string {
   return v === null || v === undefined || !Number.isFinite(v) ? '—' : `${v.toFixed(1)} h`
-}
-function fmtDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 function fmtDuration(min: number): string {
   if (min < 60) return `${Math.round(min)} min`
@@ -145,7 +143,7 @@ export default function AvailabilityReportsPage() {
       Qué: `${scopeLabel(r.scope)} · ${r.target_label ?? '—'}`,
       Origen: ORIGIN_LABELS[r.origin] ?? r.origin,
       Motivo: reasonLabel(r.reason_code),
-      Inicio: fmtDateTime(r.started_at),
+      Inicio: diaYHora(r.started_at),
       'Duración (min)': Math.round(r.duration_min),
       'Pérdida estimada (€)': Math.round(r.lost_revenue_est * 100) / 100,
       Quién: r.actor ?? (r.origin === 'cocina' ? 'Tablet' : r.origin === 'sistema' ? 'Sistema' : '—'),
@@ -380,7 +378,7 @@ export default function AvailabilityReportsPage() {
                         </td>
                         <td className="py-2 pr-3 text-text-secondary">{ORIGIN_LABELS[r.origin] ?? r.origin}</td>
                         <td className="py-2 pr-3 text-text-secondary">{reasonLabel(r.reason_code)}</td>
-                        <td className="py-2 pr-3 text-text-secondary">{fmtDateTime(r.started_at)}</td>
+                        <td className="py-2 pr-3 text-text-secondary">{diaYHora(r.started_at)}</td>
                         <td className="py-2 pr-3 text-right font-mono text-text-secondary">{fmtDuration(r.duration_min)}</td>
                         <td className="py-2 pr-3 text-right font-mono text-danger">{fmtEur(r.lost_revenue_est)}</td>
                         <td className="py-2 text-text-secondary">{r.actor ?? (r.origin === 'cocina' ? 'Tablet' : r.origin === 'sistema' ? 'Sistema' : '—')}</td>

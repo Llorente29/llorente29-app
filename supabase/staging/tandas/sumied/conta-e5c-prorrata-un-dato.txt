@@ -1,0 +1,5 @@
+# E5c · La prorrata en un solo dato: la 1500 mueve datos y cambia dos funciones y el perfil fiscal (desde la rama, solo
+# en ROLLBACK). La e2e no la necesita: el front lee y guarda company_tax_profile, que ya tiene sus dos columnas. La prueba,
+# detrás.
+supabase/migrations/20261216T1500_e5c_prorrata_un_dato.sql
+supabase/staging/sql/20261216_e5c_prorrata_un_dato_prueba.sql
