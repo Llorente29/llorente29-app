@@ -24,6 +24,7 @@ const mil: EmpresaLista[] = Array.from({ length: 1000 }, (_, k) => ({
   fijada: k < 3, abiertaEn: k >= 3 && k < 7 ? `2026-12-08T0${k}:00:00Z` : null, ultimaEn: null, ultimaQuien: null,
 }))
 
+const dec = (x: number, d: number) => String(Math.round(x * 10 ** d) / 10 ** d)
 const ms = (f: () => void, veces = 1) => { const t = performance.now(); for (let k = 0; k < veces; k++) f(); return (performance.now() - t) / veces }
 
 describe('E7a2 · 1.000 empresas', () => {
@@ -34,7 +35,7 @@ describe('E7a2 · 1.000 empresas', () => {
     grupos(mil, 'x', FILTROS_DE_FABRICA, true)
     const porTecla = ms(() => { for (const q of escritos) grupos(mil, q, FILTROS_DE_FABRICA, true) }) / escritos.length
     const sinBuscar = ms(() => grupos(mil, '', FILTROS_DE_FABRICA, true), 20)
-    console.info(`[E7a2 · 1.000 empresas] buscar: ${porTecla.toFixed(2)} ms por tecla (${escritos.length} teclas); la lista sin buscar: ${sinBuscar.toFixed(2)} ms`)
+    console.info(`[E7a2 · 1.000 empresas] buscar: ${dec(porTecla, 2)} ms por tecla (${escritos.length} teclas); la lista sin buscar: ${dec(sinBuscar, 2)} ms`)
     expect(porTecla).toBeLessThan(16)
     expect(sinBuscar).toBeLessThan(16)
     // Y encuentra lo que tiene que encontrar.
@@ -53,7 +54,7 @@ describe('E7a2 · 1.000 empresas', () => {
     let html = ''
     const t = ms(() => { html = renderToStaticMarkup(<Rejilla grupos={gs} marcada={3} busca="" abiertaId={null} alMarcar={() => {}} alAbrir={() => {}} vacia="—" />) })
     const pintadas = (html.match(/data-fila="/g) ?? []).length
-    console.info(`[E7a2 · 1.000 empresas] la rejilla pinta ${pintadas} de ${enFila(gs).length} filas, en ${t.toFixed(1)} ms`)
+    console.info(`[E7a2 · 1.000 empresas] la rejilla pinta ${pintadas} de ${enFila(gs).length} filas, en ${dec(t, 1)} ms`)
     expect(html).toContain('data-virtual="si"')
     expect(html).toContain(`aria-rowcount="${enFila(gs).length}"`)
     expect(pintadas).toBeLessThan(70)
