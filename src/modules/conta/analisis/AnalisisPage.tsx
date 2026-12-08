@@ -25,8 +25,9 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useAnalitica, useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useEstadoDeVentana } from '@/modules/conta/nucleo/ventanas/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { leerImagenInforme, leerInformeCliente } from '@/modules/conta/services/informeClienteService'
+import { leerImagenInforme, leerInformeCliente, leerInformePlataformas } from '@/modules/conta/services/informeClienteService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { leerTesoreria } from '@/modules/conta/services/tesoreriaService'
 import { contenidoInforme, ficheroInforme } from './informe'
 import type { InformeCliente } from '@/modules/conta/lib/informeCliente'
 import {
@@ -34,6 +35,7 @@ import {
   frasesDeAvisos, mesPorDefecto, mesSolo, mesesParaElegir, nombreMes, porCanal, punto, sobreVentas, textoReferencia, variacion, ventasDe,
   type Eje, type FraseAviso, type IdPestana, type VistaPyg,
 } from '@/modules/conta/lib/analisis'
+import { BalanceYRatios, PestanaTesoreria } from './PestanasBalanceTesoreria'
 import CompararAniosConDatos from './CompararAnios'
 import ImpuestosConDatos from './ImpuestosAnalisis'
 import './analisis.css'
@@ -94,8 +96,11 @@ export default function AnalisisPage() {
   const salidas = useMemo<Salidas | undefined>(() => {
     if (!datos || !accountId || !empresaId) return undefined
     const preparar = async () => {
-      const imagen = await leerImagenInforme(accountId, empresaId)
-      return { imagen, contenido: contenidoInforme(datos, imagen, { local, marca }) }
+      // E6pdf · Lo que cuestan las plataformas y lo que vende cada marca (null si la base aún no lo da: sale sin esa tabla).
+      // y la previsión de caja de hoy (conta_tesoreria_prevision, pestaña «Tesorería»): sin ella, el informe sale sin ese bloque.
+      const [imagen, plataformas, tesoreria] = await Promise.all([leerImagenInforme(accountId, empresaId), leerInformePlataformas(empresaId, datos.mes),
+        leerTesoreria(empresaId, hoy).catch(() => null)])
+      return { imagen, contenido: contenidoInforme(datos, imagen, { local, marca }, plataformas, tesoreria) }
     }
     return {
       pdf: async () => {
@@ -111,16 +116,16 @@ export default function AnalisisPage() {
         return fichero
       },
     }
-  }, [datos, accountId, empresaId, local, marca])
+  }, [datos, accountId, empresaId, local, marca, hoy])
   return (
-    <PantallaAnalisis conEmpresa={!!activa} leido={inf} mes={mes} meses={meses} ponerMes={setMes} pestana={pestana} ponerPestana={setPestana}
+    <PantallaAnalisis conEmpresa={!!activa} empresa={activa?.id} hoy={hoy} leido={inf} mes={mes} meses={meses} ponerMes={setMes} pestana={pestana} ponerPestana={setPestana}
       eje={eje} ponerEje={setEje} vista={vista} ponerVista={setVista} nombreEje={nombreEje} salidas={salidas} />
   )
 }
 
 /** Lo que se ve, sin leer nada (se prueba pintado: tests/unit/modules/conta/e6p/analisis.test.tsx). */
-export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pestana, ponerPestana, eje, ponerEje, vista, ponerVista, nombreEje, salidas }: {
-  conEmpresa: boolean; leido: { datos: InformeCliente | null; error: string | null; recargar: () => void }
+export function PantallaAnalisis({ conEmpresa, empresa, hoy, leido, mes, meses, ponerMes, pestana, ponerPestana, eje, ponerEje, vista, ponerVista, nombreEje, salidas }: {
+  conEmpresa: boolean; empresa?: string; hoy?: string; leido: { datos: InformeCliente | null; error: string | null; recargar: () => void }
   mes: string; meses: readonly string[]; ponerMes: (m: string) => void; pestana: IdPestana; ponerPestana: (p: IdPestana) => void
   eje: Eje; ponerEje: (e: Eje) => void; vista: VistaPyg; ponerVista: (v: VistaPyg) => void; nombreEje: (e: Eje) => string
   /** E6i · Sin ellas (aún sin datos), PDF y Excel se ven apagados. */
@@ -182,6 +187,7 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
 
       <div className="an-cuerpo" role="tabpanel" aria-label={PESTANAS.find((p) => p.id === pestana)?.nombre}>
         {!conEmpresa ? <p className="an-vacio">Elige una empresa arriba para ver su análisis.</p>
+          : pestana === 'tesoreria' ? (empresa && hoy ? <PestanaTesoreria empresa={empresa} hoy={hoy} /> : null)
           : leido.error ? (
             <div className="an-error" role="alert">
               <XCircle aria-hidden="true" />
@@ -191,6 +197,7 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
           )
           : !leido.datos ? <p className="an-vacio" role="status">Leyendo la contabilidad de {nombreMes(mes)}…</p>
           : pestana === 'resumen' ? <Resumen inf={leido.datos} eje={eje} nombreEje={nombreEje} />
+          : pestana === 'balance' ? <BalanceYRatios inf={leido.datos} />
           : pestana === 'comparar' ? <CompararAniosConDatos inf={leido.datos} />
           : pestana === 'impuestos' ? <ImpuestosConDatos inf={leido.datos} />
           : <CuentaDeResultados inf={leido.datos} vista={vista} setVista={ponerVista} />}
@@ -200,6 +207,8 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
         {frase ? <span role="status" data-tono={frase.tono}>{frase.texto}</span> : <>
         {pestana === 'resumen' && <span>Referencias por defecto: el despacho aún no puede fijar las suyas</span>}
         {pestana === 'pyg' && <span>{vista === 'grupos' ? 'Un clic en una cifra abre el mayor de esas cuentas' : 'En el modelo oficial las cifras aún no abren sus apuntes: en «Por grupos de cuentas», sí'}</span>}
+        {pestana === 'balance' && <span>Referencias por defecto: el despacho aún no puede fijar las suyas · Un clic en «Bancos y caja» abre sus apuntes</span>}
+        {pestana === 'tesoreria' && <span>La tesorería es la de hoy: no cambia con el periodo · Un clic en una salida abre sus apuntes</span>}
         {pestana === 'comparar' && <span>Un clic en Ventas o en Personal abre el mayor de ese año</span>}
         {pestana === 'impuestos' && <span>Las cifras salen de Impuestos: lo presentado y, lo que no, estimado con la contabilidad</span>}
         </>}

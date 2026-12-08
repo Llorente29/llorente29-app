@@ -181,7 +181,7 @@ describe('K03 · el menú de la persona trae todo Ajustes de hoy (respuesta K02 
   }
   it('Tu empresa y Ejercicio están en el menú y también en Definiciones (decisión 5; K13r, como ERP10: Empresas y Periodos contables)', () => {
     const def = MODULOS[0].pestanas.find((p) => p.id === 'definiciones')!.grupos
-    expect(def.find((g) => g.titulo === 'Empresas')!.botones.map((b) => b.id)).toEqual(['empresa', 'analitica'])
+    expect(def.find((g) => g.titulo === 'Empresas')!.botones.map((b) => b.id)).toEqual(['empresa', 'parametros'])
     expect(def.find((g) => g.titulo === 'Tablas y ficheros')!.botones.map((b) => b.id)).toContain('ejercicio')
     const menu = menuPersonaVisible({ hosteleria: false, diez: false, interruptores: new Set(), solo: true }).map((e) => e.etiqueta)
     expect(menu).toContain('Tu empresa')

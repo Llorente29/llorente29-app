@@ -6,6 +6,7 @@
 
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { aInformeCliente, type InformeCliente, type Modelo } from '@/modules/conta/lib/informeCliente'
+import { aInformePlataformas, type InformePlataformas } from '@/modules/conta/lib/informePlataformas'
 import { hayDespacho, imagenDelInforme, type ImagenInforme, type OrigenLogoInforme } from '@/modules/conta/analisis/imagen'
 import { logoDeBlob, logoParaPdf } from '@/modules/conta/services/ventasService'
 
@@ -60,4 +61,17 @@ export async function leerImagenInforme(cuenta: string, companyId: string): Prom
     empresa: { nombre: txt(e.legal_name) ?? txt(e.trade_name) ?? '', correo: txt(e.email), telefono: txt(e.phone), color: txt(e.color), logoPath: txt(e.logo_path) },
   })
   return { ...imagen, logo: await bajarLogo(logo) }
+}
+
+/**
+ * E6pdf · Lo que cuestan las plataformas y lo que vende cada marca en el mes (conta_informe_plataformas, migración
+ * 20261215T0320; solo lee). null si la base aún no tiene la función (la tanda no está aplicada) o no contesta: el
+ * informe sale igual, con las ventas por marca de conta_informe_cliente y sin la tabla de plataformas, y lo dice.
+ */
+export async function leerInformePlataformas(companyId: string, mes: string): Promise<InformePlataformas | null> {
+  try {
+    return aInformePlataformas(await rpc<unknown>('conta_informe_plataformas', { p_company: companyId, p_mes: primerDiaDelMes(mes) }))
+  } catch {
+    return null
+  }
 }

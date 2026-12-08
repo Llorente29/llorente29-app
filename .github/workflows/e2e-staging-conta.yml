@@ -790,6 +790,48 @@ jobs:
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$T" > /dev/null; echo "Comentario en el PR #$PR."
           fi
 
+  # 08/12 · Lo que la noche ha medido y no tenía tiempo, a main, solo. Hasta hoy había
+  # que copiar a mano el artefacto «tiempos-propuestos» de una e2e en verde; nadie
+  # lo hacía y «sin medir» pasó de una cuarta parte (trozos.test.ts en rojo en
+  # main y en todos los PR). Solo los ficheros que han salido en verde
+  # (inflacion.mjs --nuevos), aunque la noche salga en rojo; nunca el techo: si con
+  # ellos no pasan las unitarias de los trozos, no empuja y sale en rojo
+  # (scripts/e2e/tiempos-a-main.sh).
+  tiempos:
+    needs: [plan, entera]
+    if: always() && github.event_name == 'schedule' && needs.plan.outputs.toca == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/**/capturas/**/*.png
+            !/docs/**/capturas/**/*.jpg
+
+      - name: Los tiempos propuestos de esta noche
+        id: bajar
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: tiempos-propuestos
+          path: ${{ runner.temp }}/tiempos-propuestos
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dependencias (para las unitarias de los trozos)
+        run: npm ci --ignore-scripts > /dev/null
+
+      - name: A main (solo si con ellos pasan las unitarias de los trozos)
+        run: scripts/e2e/tiempos-a-main.sh "$RUNNER_TEMP/tiempos-propuestos" "$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # LA NOCHE: verde, repetir o avisar (scripts/e2e/noche.mjs, Julio, 21/10).
   #   · verde: si había una incidencia abierta, lo dice en ella y la cierra;
   #   · repetir: todo lo que falló parece de staging (sesión, 520, una página

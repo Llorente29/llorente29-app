@@ -144,7 +144,6 @@ const EJERCICIO = b('ejercicio', 'Ejercicio', 'ejercicio', 'ajustes/ejercicio', 
 const PLAN = b('plan', 'Plan contable', 'plan', R.plan, [R.plan], { pestana: 'Plan contable' })
 const SITIO = b('sitio', 'Qué va a cada sitio', 'plan', R.planSitio, [R.planSitio], { pestana: 'Qué va a cada sitio' })
 const TABLAS = b('tablas', 'Tablas generales', 'tablas', R.tablas, [R.tablas], { pestana: 'Tablas generales' })
-const ANALITICA = b('analitica', 'Analítica', 'analitica', R.analitica, [R.analitica], { pestana: 'Analítica' })
 const TERCEROS = b('terceros', 'Clientes y proveedores', 'terceros', R.terceros, [R.terceros], { contador: 'contactos.todos', pestana: 'Clientes y proveedores' })
 const CLIENTES = b('clientes', 'Clientes', 'clientes', `${R.terceros}?ver=clientes`, [R.terceros], { ver: 'clientes', pestana: 'Clientes' })
 const PROVEEDORES = b('proveedores', 'Proveedores', 'proveedores', `${R.terceros}?ver=proveedores`, [R.terceros], { ver: 'proveedores', pestana: 'Proveedores' })
@@ -281,7 +280,9 @@ const mz = (x: Boton, macizo: IconoMacizo): Boton => ({ ...x, macizo })
 const apagado = (id: string, etiqueta: string, icono: IconoNucleo, extra: Partial<Boton> = {}): Boton => ({ id: `erp10.${id}`, etiqueta, icono, ruta: null, prefijos: [], apagado: true, ...extra })
 const TESORERIA: Boton = { ...CONCILIAR, etiqueta: 'Tesorería', icono: 'tesoreria' }
 const EXPEDIDAS: Boton = { ...EMITIDAS_ASIENTOS, etiqueta: 'Expedidas' }
-const PARAMETROS: Boton = { ...ANALITICA, etiqueta: 'Parámetros', icono: 'parametros' }
+// E5b · «Parámetros» abre la ventana «Parámetros de empresa» de ERP10 (antes abría Analítica). La página «Analítica» es
+// suya: sus niveles se encienden y se nombran en Parámetros › Parametrización; al entrar por su dirección, se marca aquí.
+const PARAMETROS = b('parametros', 'Parámetros', 'parametros', R.parametros, [R.parametros, R.analitica], { pestana: 'Parámetros de empresa' })
 const PERIODOS: Boton = { ...EJERCICIO, etiqueta: 'Periodos contables' }
 const SUBCUENTAS: Boton = { ...PLAN, etiqueta: 'Subcuentas' }
 const IVA_RETENCION: Boton = { ...TABLAS, etiqueta: 'I.V.A. / retención' }

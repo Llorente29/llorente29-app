@@ -22,6 +22,7 @@
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_D, entrarComo } from '../sesion'
 import { barraAbiertaSiPlegada } from '../barra'
+import { semillaD01ANombreDeLaEmpresa } from '../semillaD01'
 
 const DIR = 'docs/conta/capturas/s01'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -81,6 +82,12 @@ async function paginas(page: Page, apartado: string) {
 }
 /** Los nombres de las páginas, sin el número de su contador. */
 const nombres = (lista: Locator) => lista.locator('.s-barra-nombre')
+/**
+ * Un apartado de la barra (en el móvil, del cajón, que paginas() deja abierto), por su nombre exacto.
+ * G04 (maqueta del 08/11): «Clientes y cuotas» es un apartado propio de la gestoría, no una página de Ventas.
+ */
+const apartado = (page: Page, nombre: string) => page.getByRole('navigation', { name: 'Menú de contabilidad' })
+  .locator('.s-barra-item .s-barra-nombre').filter({ hasText: new RegExp(`^${nombre}$`), visible: true })
 async function abrirUsuario(page: Page) { await enElCajon(page); await page.getByRole('button', { name: /\. Tus preferencias$/ }).click() }
 // exact: con el menú abierto, «Quitar «…» de Favoritos» también lleva la palabra.
 /** G03 · La densidad, en el menú del usuario; lo dice (regla 8). */
@@ -477,7 +484,9 @@ test('G03 · Ajustes › Tu empresa: el sector se cambia con su aviso antes y de
       /^Hecho: tu negocio es ahora del sector Gestoría o asesoría\. Ya salen: Clientes y cuotas/, 'g03-aviso-a-gestoria')
     await capturarSector(page, 'g03-ajustes-gestoria')
     await page.goto('/conta/ventas/facturas')
-    await expect(nombres(await paginas(page, 'Ventas'))).toHaveText(['Facturas', 'Cobros', 'Clientes y cuotas', 'Liquidaciones'])
+    // G04: Ventas se queda con sus páginas de siempre y «Clientes y cuotas» sale como apartado propio, a su lado.
+    await expect(nombres(await paginas(page, 'Ventas'))).toHaveText(['Facturas', 'Cobros', 'Liquidaciones'])
+    await expect(apartado(page, 'Clientes y cuotas')).toHaveCount(1)
     await capturar(page, 'g03-menu-gestoria')
     await cerrarCajon(page)
     // Y su dirección ya abre la pantalla (sin el aviso).
@@ -504,6 +513,7 @@ test('G03 · Ajustes › Tu empresa: el sector se cambia con su aviso antes y de
   await expect(nombres(await paginas(page, 'Compras y gastos'))).toHaveText(['Facturas recibidas', 'Pagos'])
   await page.goto('/conta/ventas/facturas')
   await expect(nombres(await paginas(page, 'Ventas'))).toHaveText(['Facturas', 'Cobros', 'Liquidaciones'])
+  await expect(apartado(page, 'Clientes y cuotas')).toHaveCount(0)
   expect(errores).toEqual([])
 })
 
@@ -553,7 +563,20 @@ test('Ajustes › Empresa: el logo de la empresa sale en la cabecera; lo que no 
   expect(errores).toEqual([])
 })
 
-test('Definiciones › Analítica: apagar el local lo quita del asiento a mano; encenderlo lo devuelve, y lo dice', async ({ page }) => {
+// E5b (regla 2 de Julio, 07/12: cada dato en un solo sitio): los niveles de la analítica se encienden y se apagan en
+// Definiciones › Parámetros › Parametrización, como en ERP10; la página «Analítica» los enseña como están.
+async function nivelLocal(page: Page) {
+  await page.goto('/conta/ajustes/parametros')
+  const v = page.locator('[data-pantalla="parametros-empresa"]').last()
+  await expect(v.getByText('Leyendo los parámetros de la empresa…')).toHaveCount(0, { timeout: 30_000 })
+  return v
+}
+async function guardarParametros(v: Locator, texto: RegExp) {
+  await v.getByRole('button', { name: 'Guardar' }).click()
+  await expect(v.getByRole('status')).toHaveText(texto, { timeout: 30_000 })
+}
+
+test('Definiciones › Parámetros: apagar el local lo quita del asiento a mano; encenderlo lo devuelve, y lo dice', async ({ page }) => {
   const errores: string[] = []
   await entrarComo(page, CUENTA_A.email)
   vigilar(page, errores)
@@ -565,24 +588,39 @@ test('Definiciones › Analítica: apagar el local lo quita del asiento a mano; 
   if (lado(page) === 'ordenador') await expect(fila(page, 'Definiciones').getByRole('button', { name: 'Ver: Analítica. Cambiar' })).toBeVisible()
   const local = page.getByRole('region', { name: 'Local' })
   await expect(local.getByText('Encendido', { exact: true })).toBeVisible({ timeout: 30_000 })
+  // La página dice dónde se cambia (y ya no tiene «Apagar»).
+  await expect(page.getByRole('link', { name: 'Definiciones › Parámetros › Parametrización' })).toBeVisible()
+  await expect(local.getByRole('button', { name: 'Apagar' })).toHaveCount(0)
   await page.goto('/conta/libros/diario/nuevo')
   await expect(page.getByLabel('Local del apunte 1')).toBeVisible({ timeout: 30_000 })
   try {
+    const v = await nivelLocal(page)
+    await v.getByRole('switch', { name: /^Nivel 1: / }).click()
+    await v.getByRole('button', { name: 'Guardar' }).click()
+    // Si el local era el único encendido, se apaga la analítica entera (la ventana lo pide así).
+    const estado = v.getByRole('status').or(v.getByRole('alert'))
+    await expect(estado).toHaveText(/./, { timeout: 30_000 })
+    if (await v.getByRole('alert').filter({ hasText: 'enciende al menos un nivel' }).count()) {
+      await v.getByRole('switch', { name: 'Contabilidad analítica' }).click()
+      await guardarParametros(v, /«Local» apagado: ya no se pide ni se enseña \(lo guardado se queda\)/)
+    } else {
+      // Regla 8: dice qué deja de salir y que lo guardado se queda.
+      await expect(v.getByRole('status')).toHaveText(/«Local» apagado: ya no se pide ni se enseña \(lo guardado se queda\)/)
+    }
     await page.goto('/conta/ajustes/analitica')
-    await local.getByRole('button', { name: 'Apagar' }).click()
-    // Regla 8: dice qué deja de salir y que lo guardado se queda.
-    await expect(local.getByText(/^«Local» apagado: ya no se pide ni se enseña en el asiento a mano.*Lo guardado se queda\.$/)).toBeVisible()
-    await expect(local.getByText('Apagado', { exact: true })).toBeVisible()
+    await expect(local.getByText('Apagado', { exact: true })).toBeVisible({ timeout: 30_000 })
     await page.goto('/conta/libros/diario/nuevo')
     await expect(page.getByLabel('Cuenta del apunte 1')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByLabel('Local del apunte 1')).toHaveCount(0)
     await capturar(page, 'analitica-asiento-sin-local')
   } finally {
-    await page.goto('/conta/ajustes/analitica')
-    await expect(local.getByText(/^(Encendido|Apagado)$/)).toBeVisible({ timeout: 30_000 })
-    if (await local.getByRole('button', { name: 'Encender' }).count()) {
-      await local.getByRole('button', { name: 'Encender' }).click()
-      await expect(local.getByText(/^«Local» encendido: se pide y se enseña/)).toBeVisible()
+    const v = await nivelLocal(page)
+    const analitica = v.getByRole('switch', { name: 'Contabilidad analítica' })
+    if ((await analitica.getAttribute('aria-checked')) !== 'true') await analitica.click()
+    const nivel = v.getByRole('switch', { name: /^Nivel 1: / })
+    if ((await nivel.getAttribute('aria-checked')) !== 'true') {
+      await nivel.click()
+      await guardarParametros(v, /«Local» encendido: se pide y se enseña/)
     }
   }
   await page.goto('/conta/libros/diario/nuevo')
@@ -710,7 +748,9 @@ test('Ctrl K es la paleta de órdenes: «cobro» abre Tesorería y «mayor 57200
 
 test('Recibida (maqueta 3): el porqué de la IA, corregir en Compras, y «No es una factura» con su motivo, que se deshace', async ({ page }) => {
   const errores: string[] = []
-  await entrarComo(page, CUENTA_A.email)
+  // E03 (#727): la de la semilla D01 está «Por revisar» solo si su lectura dice a nombre de quién va; sin eso
+  // pregunta «¿De quién es?» (Por aclarar). Como en d01/documentos (#1046): a nombre de la empresa, como hoy.
+  await semillaD01ANombreDeLaEmpresa(await entrarComo(page, CUENTA_A.email))
   vigilar(page, errores)
   // La de la semilla de la D01 (en revisión, sin asiento: la e2e de Documentos la abre y no la apunta).
   // S02: la lista es Facturas recibidas (`para-mirar` lleva a «Por revisar»); cada

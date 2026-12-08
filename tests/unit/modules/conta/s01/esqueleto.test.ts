@@ -102,6 +102,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     importarEmpresa: 'despacho',
     despachoEmpresas: 'despacho', // E7a · Despacho › Empresas (08/12)
     eliminarEmpresa: 'despacho',
+    // E5b · Definiciones › Parámetros.
+    parametros: 'contabilidad.definiciones',
     // E5a · Definiciones › Series.
     seriesAsiento: 'contabilidad.definiciones',
     // A19c · «Cobros del mes» se quitó: su dirección de antes lleva al Inicio.

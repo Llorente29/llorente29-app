@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1056-1",
+  "pr": 1056,
+  "fecha": "2026-12-08T12:33:04Z",
+  "producto": "sumied",
+  "apartado": "Fechas con hora",
+  "frase": "en bancos, remesas, Facturar el mes, Revisar las facturas, Traer de ERP10 y Hacienda, el día sale siempre con dos cifras, también del 1 al 9 («08/12 10:02», no «8/12 10:02»).",
+  "ruta": null
+ },
+ {
+  "id": "1056-2",
+  "pr": 1056,
+  "fecha": "2026-12-08T12:33:04Z",
+  "producto": "folvy",
+  "apartado": "Informes de disponibilidad y aviso de cierres de cocina",
+  "frase": "la fecha y la hora salen como «08/12 10:02», siempre en hora de Madrid.",
+  "ruta": null
+ }
+]

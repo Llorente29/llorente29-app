@@ -6,8 +6,12 @@
 import { describe, it, expect } from 'vitest'
 import {
   diaNatural, diasNaturalesEntre, diaDelNegocio, diaEspejo, diaAnterior,
-  lunesDeLaSemana, semanasEntre, fechaHoraDelNegocio,
+  lunesDeLaSemana, semanasEntre, fechaHoraDelNegocio, diaYHora,
 } from '@/lib/fechas'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { lineaEnPrueba } from '@/modules/conta/lib/traer/pantalla'
+import { modeloMensajes } from '@/publicas/bitrixPestanaModelo'
 
 describe('diaNatural', () => {
   it('las 23:30 UTC del 1 son ya el día 2 en Madrid', () => {
@@ -126,5 +130,44 @@ describe('fechaHoraDelNegocio', () => {
   })
   it('una cadena que no es fecha se devuelve tal cual: se ve, no se disfraza', () => {
     expect(fechaHoraDelNegocio('mañana')).toBe('mañana')
+  })
+})
+
+// #1047 y 08/12 · Intl en español, con la hora y sin el año, da el día con UNA cifra aunque se pida «2-digit»
+// («8/12, 10:02»): solo del 1 al 9 de cada mes. Un solo formateador para todas las pantallas.
+describe('diaYHora: el día y la hora del negocio, siempre con dos cifras', () => {
+  it('del 1 al 9 también con dos cifras («08/12», no «8/12»), en la hora de Madrid', () => {
+    expect(diaYHora('2026-12-08T09:02:09Z')).toBe('08/12 10:02')
+    expect(diaYHora('2026-12-01T08:00:00Z')).toBe('01/12 09:00')
+    expect(diaYHora('2026-03-01T00:05:00Z')).toBe('01/03 01:05')
+    expect(diaYHora('2026-09-09T22:59:00Z')).toBe('10/09 00:59')
+    expect(diaYHora(new Date('2026-07-05T06:30:00Z'))).toBe('05/07 08:30')
+    expect(diaYHora('2026-10-31T22:59:00Z')).toBe('31/10 23:59')
+  })
+  it('a medianoche, 00 (no 24)', () => {
+    expect(diaYHora('2026-02-03T23:00:00Z')).toBe('04/02 00:00')
+  })
+  it('lo dicen así las pantallas que lo usan (traer de ERP10, la pestaña de Bitrix24)', () => {
+    expect(lineaEnPrueba('Ana', new Date('2026-12-08T09:02:00Z'), '10 asientos')).toMatch(/^Traído en prueba el 08\/12 a las 10:02 por Ana: /)
+    const m = modeloMensajes({ lista: [{ id: 1, de: 'cliente', texto: 'Hola', cuando: '2026-11-03T09:55:00Z' }] })
+    expect(m?.lista[0].cuando).toBe('03/11 · 10:55')
+  })
+
+  // Que no vuelva: ninguna pantalla arma el día y la hora sin el año con Intl/toLocaleString en español.
+  it('ningún otro formateador de día y hora sin el año en src (todos con diaYHora)', () => {
+    const malos: string[] = []
+    const andar = (d: string) => {
+      for (const e of readdirSync(d)) {
+        const f = join(d, e)
+        if (statSync(f).isDirectory()) andar(f)
+        else if (/\.(ts|tsx)$/.test(f) && f !== join('src', 'lib', 'fechas.ts')) {
+          readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+            if (/'es-ES'/.test(l) && /day: '2-digit'/.test(l) && /month: '2-digit'/.test(l) && /hour:/.test(l) && !/year:/.test(l)) malos.push(`${f}:${i + 1}`)
+          })
+        }
+      }
+    }
+    andar('src')
+    expect(malos, `formatean el día y la hora a mano: ${malos.join(', ')}. Usa diaYHora de src/lib/fechas.ts.`).toEqual([])
   })
 })
