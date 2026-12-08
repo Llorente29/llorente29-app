@@ -121,7 +121,10 @@ async function laValidada(page: Page, donde: string) {
   await expect(ficha(page).locator('#kf-proveedor')).toBeDisabled()
   await expect(ficha(page).locator('[data-guardar-y-siguiente]')).toBeDisabled()
   await expect(ficha(page).locator('[data-prueba="cuadra"]')).toHaveText(/^Validado · asiento \d+$/, { timeout: 30_000 })
-  await expect(ficha(page).locator('.kf-asiento tbody tr').first()).toBeVisible({ timeout: 30_000 })
+  // K13r (#981): el asiento, como la «Visualización del asiento» de ERP10 (17d): cada apunte, «importe (cuenta) nombre», al
+  // debe o al haber; ya no es una tabla. La validada tiene los dos lados.
+  await expect(ficha(page).locator('.kf-asiento [aria-label="Debe"] .kr-al').first()).toBeVisible({ timeout: 30_000 })
+  await expect(ficha(page).locator('.kf-asiento [aria-label="Haber"] .kr-ar').first()).toBeVisible()
   expect(await loQueSeCorta(page, FICHA), `lo que se corta, ${donde}`).toEqual([])
 }
 

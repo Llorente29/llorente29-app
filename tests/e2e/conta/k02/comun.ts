@@ -54,3 +54,11 @@ export async function cargada(page: Page, donde: string) {
   }
   await expect(zona.locator(CARGANDO), `${donde}: sigue cargando`).toHaveCount(0, { timeout: 30_000 })
 }
+
+/** Pulsa un botón de la pestaña de la cinta que se ve; si no cabe y está en «Más ▾» (Listados a 1366), desde ahí. */
+export async function botonDeLaCinta(page: Page, id: string) {
+  const fila = page.locator(`#k-cinta-botones [data-boton="${id}"]`)
+  if (await fila.isVisible()) { await fila.click(); return }
+  await page.getByRole('button', { name: 'Más', exact: true }).click()
+  await page.getByRole('group', { name: 'Más botones' }).locator(`[data-boton="${id}"]`).click()
+}
