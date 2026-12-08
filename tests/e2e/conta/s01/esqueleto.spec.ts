@@ -22,6 +22,7 @@
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_D, entrarComo } from '../sesion'
 import { barraAbiertaSiPlegada } from '../barra'
+import { semillaD01ANombreDeLaEmpresa } from '../semillaD01'
 
 const DIR = 'docs/conta/capturas/s01'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -81,6 +82,12 @@ async function paginas(page: Page, apartado: string) {
 }
 /** Los nombres de las páginas, sin el número de su contador. */
 const nombres = (lista: Locator) => lista.locator('.s-barra-nombre')
+/**
+ * Un apartado de la barra (en el móvil, del cajón, que paginas() deja abierto), por su nombre exacto.
+ * G04 (maqueta del 08/11): «Clientes y cuotas» es un apartado propio de la gestoría, no una página de Ventas.
+ */
+const apartado = (page: Page, nombre: string) => page.getByRole('navigation', { name: 'Menú de contabilidad' })
+  .locator('.s-barra-item .s-barra-nombre').filter({ hasText: new RegExp(`^${nombre}$`), visible: true })
 async function abrirUsuario(page: Page) { await enElCajon(page); await page.getByRole('button', { name: /\. Tus preferencias$/ }).click() }
 // exact: con el menú abierto, «Quitar «…» de Favoritos» también lleva la palabra.
 /** G03 · La densidad, en el menú del usuario; lo dice (regla 8). */
@@ -477,7 +484,9 @@ test('G03 · Ajustes › Tu empresa: el sector se cambia con su aviso antes y de
       /^Hecho: tu negocio es ahora del sector Gestoría o asesoría\. Ya salen: Clientes y cuotas/, 'g03-aviso-a-gestoria')
     await capturarSector(page, 'g03-ajustes-gestoria')
     await page.goto('/conta/ventas/facturas')
-    await expect(nombres(await paginas(page, 'Ventas'))).toHaveText(['Facturas', 'Cobros', 'Clientes y cuotas', 'Liquidaciones'])
+    // G04: Ventas se queda con sus páginas de siempre y «Clientes y cuotas» sale como apartado propio, a su lado.
+    await expect(nombres(await paginas(page, 'Ventas'))).toHaveText(['Facturas', 'Cobros', 'Liquidaciones'])
+    await expect(apartado(page, 'Clientes y cuotas')).toHaveCount(1)
     await capturar(page, 'g03-menu-gestoria')
     await cerrarCajon(page)
     // Y su dirección ya abre la pantalla (sin el aviso).
@@ -504,6 +513,7 @@ test('G03 · Ajustes › Tu empresa: el sector se cambia con su aviso antes y de
   await expect(nombres(await paginas(page, 'Compras y gastos'))).toHaveText(['Facturas recibidas', 'Pagos'])
   await page.goto('/conta/ventas/facturas')
   await expect(nombres(await paginas(page, 'Ventas'))).toHaveText(['Facturas', 'Cobros', 'Liquidaciones'])
+  await expect(apartado(page, 'Clientes y cuotas')).toHaveCount(0)
   expect(errores).toEqual([])
 })
 
@@ -710,7 +720,9 @@ test('Ctrl K es la paleta de órdenes: «cobro» abre Tesorería y «mayor 57200
 
 test('Recibida (maqueta 3): el porqué de la IA, corregir en Compras, y «No es una factura» con su motivo, que se deshace', async ({ page }) => {
   const errores: string[] = []
-  await entrarComo(page, CUENTA_A.email)
+  // E03 (#727): la de la semilla D01 está «Por revisar» solo si su lectura dice a nombre de quién va; sin eso
+  // pregunta «¿De quién es?» (Por aclarar). Como en d01/documentos (#1046): a nombre de la empresa, como hoy.
+  await semillaD01ANombreDeLaEmpresa(await entrarComo(page, CUENTA_A.email))
   vigilar(page, errores)
   // La de la semilla de la D01 (en revisión, sin asiento: la e2e de Documentos la abre y no la apunta).
   // S02: la lista es Facturas recibidas (`para-mirar` lleva a «Por revisar»); cada
