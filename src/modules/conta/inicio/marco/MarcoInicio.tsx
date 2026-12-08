@@ -207,7 +207,7 @@ export function Lineas({ lineas, etiqueta }: { lineas: readonly Linea[]; etiquet
       {lineas.map((l) => (
         <li key={l.id} data-linea={l.id}>
           <span className="ip-num" data-tono={l.tono}>{l.marca ?? (l.n === null ? '—' : l.n.toLocaleString('es-ES'))}</span>
-          <span className="ip-linea-texto"><b>{l.titulo}</b><small>{l.apoyo}</small></span>
+          <span className="ip-linea-texto"><b title={l.titulo}>{l.titulo}</b><small title={l.apoyo}>{l.apoyo}</small></span>
           <Boton onClick={l.ir}>{l.boton}</Boton>
         </li>
       ))}
