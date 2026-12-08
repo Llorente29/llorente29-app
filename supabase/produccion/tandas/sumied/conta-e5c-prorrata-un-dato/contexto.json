@@ -1,0 +1,30 @@
+{
+ "_que": "E5c · la prorrata en un solo dato · contexto medido en PRODUCCIÓN en SOLO LECTURA el 08/12 a las 11:37 UTC (Supabase, execute_sql), con la consulta de analizar.mjs sql-contexto y el CAMINO_TABLAS/CAMINO_FUNCIONES del workflow. Existen las tres tablas y las dos funciones (md5 de pg_get_functiondef: conta_empresa_prorrata cf348faa1b4f461209f5e0b65896d1aa, conta_recibida_prorrata eca284861800cd693d216248bb64996f, las de la 0950). Prorrata: 10 empresas, ninguna con company.vat_prorrata_pct ni con company_tax_profile.vat_prorata/vat_prorata_pct (una, la demo Talleres Ruiz, sin perfil); ninguna recibida con «Prorrata I.V.A.» marcada. La 1500 no mueve ninguna fila. Nada en el camino del pedido; la 1500 no está en el historial.",
+ "medido": "2026-12-08T11:37Z",
+ "tanda": {
+  "supabase/migrations/20261216T1500_e5c_prorrata_un_dato.sql": "588da3f861e7e33ec9c5b59b487b2d72"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company",
+   "public.company_tax_profile",
+   "public.supplier_invoice"
+  ],
+  "funciones": [
+   "public.conta_empresa_prorrata(uuid,numeric)",
+   "public.conta_recibida_prorrata(uuid,boolean,text)"
+  ],
+  "filas": {
+   "public.company": 10,
+   "public.company_tax_profile": 8,
+   "public.supplier_invoice": 1946
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
