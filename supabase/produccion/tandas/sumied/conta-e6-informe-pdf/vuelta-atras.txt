@@ -1,0 +1,3 @@
+# Vuelta atrás del E6pdf: fuera la función nueva (no había nada antes que restaurar).
+cuenta: scripts/conta/produccion/cuentas/e6pdf-informe-plataformas.sql
+supabase/vuelta-atras/20261215T0320_e6pdf_informe_plataformas.down.sql

@@ -25,8 +25,9 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useAnalitica, useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useEstadoDeVentana } from '@/modules/conta/nucleo/ventanas/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { leerImagenInforme, leerInformeCliente } from '@/modules/conta/services/informeClienteService'
+import { leerImagenInforme, leerInformeCliente, leerInformePlataformas } from '@/modules/conta/services/informeClienteService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { leerTesoreria } from '@/modules/conta/services/tesoreriaService'
 import { contenidoInforme, ficheroInforme } from './informe'
 import type { InformeCliente } from '@/modules/conta/lib/informeCliente'
 import {
@@ -95,8 +96,11 @@ export default function AnalisisPage() {
   const salidas = useMemo<Salidas | undefined>(() => {
     if (!datos || !accountId || !empresaId) return undefined
     const preparar = async () => {
-      const imagen = await leerImagenInforme(accountId, empresaId)
-      return { imagen, contenido: contenidoInforme(datos, imagen, { local, marca }) }
+      // E6pdf · Lo que cuestan las plataformas y lo que vende cada marca (null si la base aún no lo da: sale sin esa tabla).
+      // y la previsión de caja de hoy (conta_tesoreria_prevision, pestaña «Tesorería»): sin ella, el informe sale sin ese bloque.
+      const [imagen, plataformas, tesoreria] = await Promise.all([leerImagenInforme(accountId, empresaId), leerInformePlataformas(empresaId, datos.mes),
+        leerTesoreria(empresaId, hoy).catch(() => null)])
+      return { imagen, contenido: contenidoInforme(datos, imagen, { local, marca }, plataformas, tesoreria) }
     }
     return {
       pdf: async () => {
@@ -112,7 +116,7 @@ export default function AnalisisPage() {
         return fichero
       },
     }
-  }, [datos, accountId, empresaId, local, marca])
+  }, [datos, accountId, empresaId, local, marca, hoy])
   return (
     <PantallaAnalisis conEmpresa={!!activa} empresa={activa?.id} hoy={hoy} leido={inf} mes={mes} meses={meses} ponerMes={setMes} pestana={pestana} ponerPestana={setPestana}
       eje={eje} ponerEje={setEje} vista={vista} ponerVista={setVista} nombreEje={nombreEje} salidas={salidas} />

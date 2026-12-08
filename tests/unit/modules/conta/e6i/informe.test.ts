@@ -71,14 +71,14 @@ describe('E6i · lo que dice el informe', () => {
   const frase = (i: number) => c.portada.parrafos[i].map((t) => t.t).join('')
   it('en pocas palabras: los ingresos, el resultado, el año y cuántos puntos revisar', () => {
     expect(c.portada.titulo).toBe('Octubre, en pocas palabras')
-    expect(frase(0)).toBe('Octubre cierra con 75.803 € de ingresos (×75,8 frente a octubre 2025) y un beneficio de 22.621 €: el mejor de los últimos 12 meses.')
-    expect(frase(1)).toBe('De enero a octubre la empresa pierde 39.158 € (en 2025, a la misma fecha, perdía 5.411 €).')
-    expect(frase(2)).toBe('Hay 4 puntos que conviene revisar antes de dar las cifras por definitivas: están al final del informe.')
+    expect(frase(0)).toBe('Octubre cierra con 75.803 € de ingresos, 75,8 veces lo de octubre del año pasado (1.000 €), y un beneficio de 22.621 €: el mejor mes del año.')
+    expect(frase(1)).toBe('Aun así, el año va en pérdidas: de enero a octubre la empresa pierde 39.158 € (el año pasado, en las mismas fechas, perdía 5.411 €). Los ingresos se han multiplicado por 160,3, y ningún gasto crece más que ellos.')
+    expect(frase(2)).toMatch(/^Lo más delicado está en el balance: .* Al final del informe están 4 recomendaciones concretas\.$/)
     expect(c.portada.cifras.map((k) => k.valor)).toEqual([75803.36, 22620.69, -39158.17, expect.any(Number)])
     expect(c.portada.cifras[2].nota).toBe('2025: −5.411 €')
     expect(c.portada.barras).toHaveLength(12)
     expect(c.pie).toBe('Asesoría de Prueba E6i · hola@asesoria-prueba.invalid · contabilidad a 31/10/2026')
-    expect(c.indice).toEqual([SECCIONES.pyg, SECCIONES.reparto, SECCIONES.avisos])
+    expect(c.indice).toEqual([SECCIONES.pyg, SECCIONES.balance, SECCIONES.marcas, SECCIONES.avisos])
   })
   it('la cuenta de resultados: sin las líneas a cero, con sus columnas y la variación que mejora o empeora', () => {
     expect(c.pyg.columnas).toEqual(['Oct. 2026', 'Oct. 2025', 'Ene–oct 2026', '% ingresos', 'Ene–oct 2025', 'Variación'])
@@ -91,29 +91,29 @@ describe('E6i · lo que dice el informe', () => {
     expect(c.pyg.filas[1].mejora).toBe(false)   // las compras crecen: empeora
   })
   it('quién se lleva cada cosa: por local (con lo común sin repartir y lo sin local) y por marca, con sus totales', () => {
-    expect(c.reparto.columnas.map((k) => k.nombre)).toEqual(['Local E6d dos', 'Local E6d uno', 'Sin asignar', 'Total'])
-    expect(c.locales?.filas.map((f) => [f.nombre, f.ingresos, f.gastos, f.resultado])).toEqual([
-      ['Local E6d uno', 40079.54, -24172.11, 15907.43], ['Local E6d dos', 2000, -1591, 409], ['Común (sin repartir)', 0, -13685.28, -13685.28],
+    expect(c.marcasLocales.reparto.columnas.map((k) => k.nombre)).toEqual(['Local E6d dos', 'Local E6d uno', 'Sin asignar', 'Total'])
+    expect(c.marcasLocales.locales?.filas.map((f) => [f.nombre, f.ingresos, f.gastos, f.resultado])).toEqual([
+      ['Local E6d uno', 40079.54, -24172.11, 15907.43], ['Local E6d dos', 2000, -1591, 409], ['Común (sin repartir entre locales)', 0, -13685.28, -13685.28],
       ['Sin local', 33800.31, -13810.77, 19989.54], ['Total', 75879.85, -53259.16, 22620.69]])
-    expect(c.marcas?.titulo).toBe('Ventas de octubre por marca')
-    expect(c.marcas?.filas.map((f) => [f.nombre, f.ventas, Math.round((f.pct ?? 0) * 10) / 10])).toEqual([['Marca E6d', 42079.54, 55.5], ['Sin marca', 33800.31, 44.5], ['Total', 75879.85, 100]])
-    expect(c.canales).toBeNull()   // las ventas llevan canal y los gastos no: no se enseña lo que «deja» cada canal
+    expect(c.marcasLocales.marcas?.titulo).toBe('Ventas de octubre por marca')
+    expect(c.marcasLocales.marcas?.filas.map((f) => [f.nombre, f.ventas, Math.round((f.pct ?? 0) * 10) / 10])).toEqual([['Marca E6d', 42079.54, 55.5], ['Sin marca', 33800.31, 44.5], ['Total', 75879.85, 100]])
+    expect(c.marcasLocales.canales).toBeNull()   // las ventas llevan canal y los gastos no: no se enseña lo que «deja» cada canal
   })
   it('sin locales: solo la columna del total; sin marcas, sin su tabla', () => {
     const x = inf()
     x.analitica.porLocal = x.analitica.porLocal.filter((f) => f.tipo !== 'asignado')
     x.analitica.porMarca = x.analitica.porMarca.filter((f) => f.tipo !== 'asignado')
     const s = contenidoInforme(x, DESPACHO)
-    expect(s.reparto.columnas.map((k) => k.nombre)).toEqual(['Total'])
-    expect(s.reparto.filas.every((f) => f.valores.length === 1)).toBe(true)
-    expect(s.locales).toBeNull()
-    expect(s.marcas).toBeNull()
+    expect(s.marcasLocales.reparto.columnas.map((k) => k.nombre)).toEqual(['Total'])
+    expect(s.marcasLocales.reparto.filas.every((f) => f.valores.length === 1)).toBe(true)
+    expect(s.marcasLocales.locales).toBeNull()
+    expect(s.marcasLocales.marcas).toBeNull()
   })
   it('los avisos, en frases; quién los revisa depende de si hay despacho', () => {
-    expect(c.avisos.frases[0]).toMatchObject({ fuerte: '27.496,05 € de gasto sin local.' })
-    expect(c.avisos.intro).toContain('la asesoría revisa estos puntos')
-    expect(contenidoInforme(inf(), { ...DESPACHO, deQuien: 'empresa' }).avisos.intro).toContain('conviene revisar estos puntos')
-    expect(c.avisos.incoherencias).toBe(0)
+    expect(c.revisar.frases[0]).toMatchObject({ fuerte: '27.496,05 € de gasto sin local.' })
+    expect(c.revisar.intro).toContain('la asesoría recomienda')
+    expect(contenidoInforme(inf(), { ...DESPACHO, deQuien: 'empresa' }).revisar.intro).toContain('conviene mirar esto primero')
+    expect(c.revisar.incoherencias).toBe(0)
   })
   it('el valor corto bajo las barras y los colores', () => {
     expect(corto(22620.69)).toBe('+22,6k')
@@ -125,10 +125,10 @@ describe('E6i · lo que dice el informe', () => {
 })
 
 describe('E6i · el PDF', () => {
-  it('lleva el nombre del despacho, las cifras de arriba, la cuenta de resultados, quién se lleva cada cosa y los avisos', async () => {
+  it('lleva el nombre del despacho, las cifras de arriba, la cuenta de resultados, el balance, los locales y los avisos', async () => {
     const pdf = informePdf(jsPDF as never, contenidoInforme(inf(), DESPACHO), DESPACHO)
     const t = await textos(pdf)
-    expect(t).toHaveLength(4)
+    expect(t.length).toBeGreaterThanOrEqual(5)
     expect(t[0]).toContain('Asesoría de Prueba E6i')
     expect(t[0]).toContain('Prueba E6d Informe, S.L.')
     expect(t[0]).toContain('Informe de gestión · octubre 2026')
@@ -136,17 +136,18 @@ describe('E6i · el PDF', () => {
     expect(t[0]).toContain('75.803 €')
     expect(t[0]).toContain('–39.158 €')
     expect(t[0]).toContain('Resultado mes a mes')
-    expect(t[0]).toMatch(/Cuenta de pérdidas y ganancias 2 Quién se lleva cada cosa 3 Lo que conviene revisar 4/)
+    expect(t[0]).toMatch(/Cuenta de pérdidas y ganancias 2 Balance y salud financiera 3 Marcas, locales y plataformas 4 Lo que conviene revisar 5/)
     expect(t[0]).toContain('contabilidad a 31/10/2026')
-    expect(t[0]).toContain('página 1 de 4')
+    expect(t[0]).toContain(`página 1 de ${t.length}`)
     expect(t[1]).toContain('75.803,36')
     expect(t[1]).toContain('D) Resultado del ejercicio 22.620,69')
     expect(t[1]).toContain('–39.158,17')
-    expect(t[2]).toContain('Quién se lleva cada cosa')
-    expect(t[2]).toContain('Local E6d uno')
-    expect(t[2]).toContain('Ventas de octubre por marca')
-    expect(t[3]).toContain('27.496,05 € de gasto sin local.')
-    expect(t[3]).toContain('Faltan las nóminas de febrero 2026.')
+    expect(t[2]).toContain('Balance y salud financiera')
+    expect(t[3]).toContain('Local E6d uno')
+    expect(t[3]).toContain('Ventas de octubre por marca')
+    const fin = t.slice(4).join(' ')
+    expect(fin).toContain('27.496,05 € de gasto sin local.')
+    expect(fin).toContain('Faltan las nóminas de febrero 2026.')
     expect(t.join(' ')).not.toContain('−')   // el signo que no está en las letras no se cuela
   })
   it('con logotipo: va la imagen; sin despacho: arriba sale la propia empresa', async () => {
@@ -156,7 +157,7 @@ describe('E6i · el PDF', () => {
     const t = await textos(informePdf(jsPDF as never, contenidoInforme(inf(), sinDespacho), sinDespacho))
     expect(t[0]).not.toContain('Asesoría')
     expect(t[0].match(/Prueba E6d Informe, S\.L\./g)?.length).toBeGreaterThanOrEqual(2)   // arriba a la izquierda y a la derecha
-    expect(t[3]).toContain('conviene revisar estos puntos')
+    expect(t.slice(4).join(' ')).toContain('conviene mirar esto primero')
   })
 })
 
@@ -180,7 +181,7 @@ describe('E6i · el Excel', () => {
     const ExcelJS = (await import('exceljs')).default
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(bytes.buffer as ArrayBuffer)
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Resumen', 'Cuenta de resultados', 'Quién se lleva cada cosa', 'Lo que conviene revisar'])
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Resumen', 'Cuenta de resultados', 'Balance y salud financiera', 'Marcas, locales y plataformas', 'Lo que conviene revisar'])
     const pyg = wb.getWorksheet('Cuenta de resultados')!
     expect(String(pyg.getCell('A1').value)).toBe('Prueba E6d Informe, S.L. · Informe de octubre 2026')
     expect(String(pyg.getCell('A2').value)).toBe('Asesoría de Prueba E6i · contabilidad a 31/10/2026')
@@ -190,9 +191,10 @@ describe('E6i · el Excel', () => {
     expect(pyg.getCell(`D${fila('C)')}`).value).toMatchObject({ formula: `D${fila('A)')}+D${fila('B)')}`, result: -39158.17 })
     expect(pyg.getCell(`B${fila('D)')}`).value).toMatchObject({ formula: `B${fila('C)')}`, result: 22620.69 })
 
-    const rep = wb.getWorksheet('Quién se lleva cada cosa')!
+    const rep = wb.getWorksheet('Marcas, locales y plataformas')!
     let total = 0, marca = 0
-    rep.eachRow((row, n) => { const v = String(row.getCell(1).value); if (v === 'Total' && !total) total = n; if (v === 'Marca E6d') marca = n })
+    let uno = 0
+    rep.eachRow((row, n) => { const v = String(row.getCell(1).value); if (v === 'Local E6d uno') uno = n; if (v === 'Total' && uno && !total) total = n; if (v === 'Marca E6d') marca = n })
     expect(rep.getCell(`B${total}`).value).toMatchObject({ formula: expect.stringMatching(/^SUM\(B\d+:B\d+\)$/), result: 75879.85 })
     expect(rep.getCell(`D${total}`).value).toMatchObject({ result: 22620.69 })
     expect(rep.getCell(`D${total - 1}`).value).toMatchObject({ formula: `B${total - 1}+C${total - 1}`, result: 19989.54 })
@@ -203,6 +205,8 @@ describe('E6i · el Excel', () => {
     res.eachRow((row, n) => { if (String(row.getCell(1).value) === 'Total 12 meses') doce = n })
     expect(res.getCell(`D${doce}`).value).toMatchObject({ formula: `SUM(D${doce - 12}:D${doce - 1})` })
     const av = wb.getWorksheet('Lo que conviene revisar')!
-    expect(String(av.getCell('B7').value)).toContain('27.496,05 € de gasto sin local.')
+    const todo: string[] = []
+    av.eachRow((row) => todo.push(String(row.getCell(2).value)))
+    expect(todo.join(' ')).toContain('27.496,05 € de gasto sin local.')
   })
 })

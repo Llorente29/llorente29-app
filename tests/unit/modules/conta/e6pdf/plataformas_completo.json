@@ -1,0 +1,89 @@
+{
+ "mes": "2026-10",
+ "plataformas": [
+  {
+   "clave": "c-glovo",
+   "nombre": "Glovo",
+   "comision": 8813.3,
+   "promociones": 5737.61,
+   "canal_id": "c-glovo",
+   "cuentas": []
+  },
+  {
+   "clave": "c-uber",
+   "nombre": "Uber",
+   "comision": 4220.7,
+   "promociones": 5020.55,
+   "canal_id": "c-uber",
+   "cuentas": []
+  },
+  {
+   "clave": "cuenta:catcher",
+   "nombre": "Reparto Rápido, S.L.",
+   "comision": 353.92,
+   "promociones": 0,
+   "canal_id": null,
+   "cuentas": []
+  },
+  {
+   "clave": "c-justeat",
+   "nombre": "JustEat",
+   "comision": 297.36,
+   "promociones": 56.29,
+   "canal_id": "c-justeat",
+   "cuentas": []
+  }
+ ],
+ "marcas": [
+  {
+   "id": null,
+   "nombre": null,
+   "ventas": 22005.81
+  },
+  {
+   "id": "m2",
+   "nombre": "Marca C",
+   "ventas": 12436.97
+  },
+  {
+   "id": "m5",
+   "nombre": "Marca F",
+   "ventas": 6523.72
+  },
+  {
+   "id": "m3",
+   "nombre": "Marca D",
+   "ventas": 6030.28
+  },
+  {
+   "id": "m7",
+   "nombre": "Marca H",
+   "ventas": 2726.6
+  },
+  {
+   "id": "m0",
+   "nombre": "Marca A",
+   "ventas": 1694.02
+  },
+  {
+   "id": "m4",
+   "nombre": "Marca E",
+   "ventas": 1281.14
+  },
+  {
+   "id": "m8",
+   "nombre": "Marca I",
+   "ventas": 308.68
+  },
+  {
+   "id": "m6",
+   "nombre": "Marca G",
+   "ventas": 220.64
+  },
+  {
+   "id": "m1",
+   "nombre": "Marca B",
+   "ventas": 51.82
+  }
+ ]
+}

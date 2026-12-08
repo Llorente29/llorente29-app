@@ -7,6 +7,10 @@
 //     mienta).
 //   · Resultado mes a mes, por local y por marca: el resultado de cada fila (ingresos + gastos), la fila «Total» (SUMA) y el
 //     % de cada marca sobre su total.
+//   · E6pdf: las plataformas (comisión + promociones = total, y su SUMA) y las hojas nuevas: «Balance y salud
+//     financiera» (lo que tiene, cómo se financia, los indicadores con «qué significa») y «Marcas, locales y
+//     plataformas»; en cada hoja, las frases llanas del PDF, y en «Lo que conviene revisar», las recomendaciones y el
+//     glosario.
 // Cada fórmula lleva también su resultado (lo calculado por la base), para que se vea bien sin recalcular. exceljs se carga
 // solo al bajar (como excelQbo.ts). Lo prueba tests/unit/modules/conta/e6i/informe.test.ts, que abre el libro y lee sus
 // fórmulas.
@@ -14,7 +18,7 @@
 import { medidasDelLogo, tamanoDelLogo } from '../../../../supabase/functions/_shared/factura/logo'
 import { nombreMes, textoReferencia } from '@/modules/conta/lib/analisis'
 import type { InformeCliente } from '@/modules/conta/lib/informeCliente'
-import type { ContenidoInforme, FilaPygInforme } from './informe'
+import type { ContenidoInforme, FilaPygInforme, Trozo } from './informe'
 import type { ImagenInforme } from './imagen'
 
 const EUROS = '#,##0.00 "€";-#,##0.00 "€"'
@@ -22,6 +26,7 @@ const CIFRA = '#,##0.00;-#,##0.00'
 const PCT = '0.0%'
 const ALTO_LOGO = 40
 const centimos = (n: number) => Math.round(n * 100)
+const plano = (ts: readonly Trozo[]) => ts.map((x) => x.t).join('')
 
 /**
  * Pura · De qué filas es suma cada total de la cuenta de resultados (índices en `filas`), o null si no es total o no cuadra.
@@ -85,6 +90,17 @@ export async function informeExcel(inf: InformeCliente, c: ContenidoInforme, ima
     row.font = { bold: true }
     for (let i = 1; i <= n; i++) { row.getCell(i).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fondo } }; row.getCell(i).border = { top: { style: 'thin', color: { argb: COLOR } } } }
   }
+  /** Una frase del informe en una fila (celdas unidas, con el alto que pide su largo); devuelve la fila siguiente. */
+  const frase = (ws: Ws, fila: number, trozos: readonly Trozo[], ancho: number, negrita = false) => {
+    if (!trozos.length) return fila
+    ws.mergeCells(fila, 1, fila, ancho)
+    const cell = ws.getCell(`A${fila}`)
+    cell.value = plano(trozos)
+    cell.alignment = { wrapText: true, vertical: 'top' }
+    if (negrita) cell.font = { bold: true }
+    ws.getRow(fila).height = Math.max(18, Math.ceil(plano(trozos).length / 105) * 15)
+    return fila + 1
+  }
   const formula = (f: string, result: number) => ({ formula: f, result: Math.round(result * 100) / 100 })
 
   // ── Resumen: las cifras de arriba y el resultado mes a mes ──
@@ -93,13 +109,8 @@ export async function informeExcel(inf: InformeCliente, c: ContenidoInforme, ima
   arriba(res, true)
   let f = 4
   apartado(res, f, c.portada.titulo); f++
-  for (const p of c.portada.parrafos) {
-    res.mergeCells(f, 1, f, 4)
-    res.getCell(`A${f}`).value = p.map((x) => x.t).join('')
-    res.getCell(`A${f}`).alignment = { wrapText: true, vertical: 'top' }
-    res.getRow(f).height = 30
-    f++
-  }
+  f = frase(res, f, c.portada.diagnostico.trozos, 4, true)
+  for (const p of c.portada.parrafos) f = frase(res, f, p, 4)
   f++
   cabecera(res, f, ['Cifras del mes', 'Importe', 'Nota']); res.mergeCells(f, 3, f, 4); f++
   for (const k of c.portada.cifras) {
@@ -164,31 +175,114 @@ export async function informeExcel(inf: InformeCliente, c: ContenidoInforme, ima
   const notaPyg = primera + c.pyg.filas.length + 1
   pyg.getCell(`A${notaPyg}`).value = c.pyg.subtitulo
   pyg.getCell(`A${notaPyg}`).font = { italic: true, color: { argb: 'FF555555' } }
+  f = notaPyg + 2
+  f = frase(pyg, f, c.pyg.llano, 7)
+  if (c.pyg.bueno) f = frase(pyg, f, [{ t: 'Lo bueno: ', b: true }, ...c.pyg.bueno], 7)
+  if (c.pyg.pesa) f = frase(pyg, f, [{ t: 'Lo que pesa: ', b: true }, ...c.pyg.pesa], 7)
 
-  // ── Quién se lleva cada cosa ──
-  const rep = wb.addWorksheet('Quién se lleva cada cosa', { views: [{ showGridLines: false }] })
-  const nCol = c.reparto.columnas.length
-  rep.columns = [{ width: 40 }, ...c.reparto.columnas.map(() => ({ width: 16 })), { width: 16 }]
-  arriba(rep)
+  // ── Balance y salud financiera ──
+  const bal = wb.addWorksheet('Balance y salud financiera', { views: [{ showGridLines: false }] })
+  bal.columns = [{ width: 46 }, { width: 16 }, { width: 16 }, { width: 70 }]
+  arriba(bal)
   f = 4
-  apartado(rep, f, 'Lo que se lleva cada cosa, en % de los ingresos del mes'); f++
-  cabecera(rep, f, ['', ...c.reparto.columnas.map((k) => k.nombre), 'Referencia']); f++
-  for (const x of c.reparto.filas) {
-    const row = rep.getRow(f)
-    row.getCell(1).value = x.texto
-    x.valores.forEach((v, i) => { const cell = row.getCell(i + 2); cell.value = v === null ? '—' : v / 100; cell.numFmt = PCT; cell.alignment = { horizontal: 'right' } })
-    row.getCell(nCol + 2).value = x.referencia ? textoReferencia(x.referencia) : ''
-    row.getCell(nCol + 2).alignment = { horizontal: 'right' }
-    if (x.fuerte) fuerte(rep, f, nCol + 2)
+  f = frase(bal, f, c.balance.llano, 4)
+  f++
+  for (const [t, filas] of [['Lo que tiene', c.balance.tiene], ['Cómo se financia', c.balance.financia]] as const) {
+    cabecera(bal, f, [t, c.balance.fechas[0], c.balance.fechas[1]]); f++
+    for (const x of filas) {
+      const row = bal.getRow(f)
+      row.getCell(1).value = x.clase === 'parte' ? `   ${x.texto}` : x.texto
+      row.getCell(2).value = x.actual; row.getCell(3).value = x.anterior
+      for (const i of [2, 3]) row.getCell(i).numFmt = CIFRA
+      if (x.clase !== 'parte') fuerte(bal, f, 3, x.clase === 'total' ? 'FFE6F4F4' : 'FFF3F6F9')
+      f++
+    }
     f++
   }
-  rep.getCell(`A${f}`).value = c.reparto.nota; rep.getCell(`A${f}`).font = { italic: true, color: { argb: 'FF555555' } }
-  f += 2
-  if (c.locales) {
-    apartado(rep, f, c.locales.titulo); f++
-    cabecera(rep, f, [c.locales.nombreEje, 'Ingresos', 'Gastos', 'Resultado']); f++
+  apartado(bal, f, 'Los indicadores'); f++
+  cabecera(bal, f, ['', c.balance.anios[0], c.balance.anios[1], 'Qué significa']); f++
+  const PUNTO_TXT: Record<string, string> = { bien: 'bien', vigilar: 'a vigilar', corregir: 'a corregir', sinDato: 'sin dato' }
+  for (const i of c.balance.indicadores) {
+    const row = bal.getRow(f)
+    row.getCell(1).value = `${i.texto}${i.punto ? ` (${PUNTO_TXT[i.punto]})` : ''}`
+    const fmt = i.unidad === 'veces' ? '0.00' : i.unidad === 'pct' ? '0%' : i.unidad === 'dias' ? '0' : '#,##0;-#,##0'
+    for (const [col, v] of [[2, i.actual], [3, i.anterior]] as const) {
+      if (v === null) row.getCell(col).value = '—'
+      else { row.getCell(col).value = i.unidad === 'pct' ? v / 100 : v; row.getCell(col).numFmt = fmt }
+      row.getCell(col).alignment = { horizontal: 'right' }
+    }
+    row.getCell(4).value = i.significa; row.getCell(4).alignment = { wrapText: true, vertical: 'top' }
+    f++
+  }
+  f++
+  f = frase(bal, f, c.balance.resumen, 4)
+  if (c.balance.caja) {
+    const cj = c.balance.caja
+    f++
+    apartado(bal, f, `Caja: lo que viene (previsión de 90 días desde ${cj.hoy.slice(8, 10)}/${cj.hoy.slice(5, 7)}/${cj.hoy.slice(0, 4)})`); f++
+    f = frase(bal, f, cj.llano, 4)
+    cabecera(bal, f, ['Los pagos grandes que vienen', 'Fecha', 'Importe']); f++
+    for (const x of cj.salidas) {
+      const row = bal.getRow(f)
+      row.getCell(1).value = `${x.concepto}${x.estimado ? ' · estimado' : ''}`
+      row.getCell(2).value = `${x.fecha.slice(8, 10)}/${x.fecha.slice(5, 7)}/${x.fecha.slice(0, 4)}`; row.getCell(2).alignment = { horizontal: 'right' }
+      row.getCell(3).value = x.importe; row.getCell(3).numFmt = EUROS
+      f++
+    }
+  }
+
+  // ── Marcas, locales y plataformas ──
+  const ml = c.marcasLocales
+  const rep = wb.addWorksheet('Marcas, locales y plataformas', { views: [{ showGridLines: false }] })
+  const nCol = ml.reparto.columnas.length
+  rep.columns = [{ width: 46 }, ...Array.from({ length: Math.max(3, nCol + 1) }, () => ({ width: 16 }))]
+  arriba(rep)
+  f = 4
+  f = frase(rep, f, ml.llano, Math.max(4, nCol + 2))
+  f++
+  if (ml.marcas) {
+    apartado(rep, f, ml.marcas.titulo); f++
+    cabecera(rep, f, [ml.marcas.nombreEje, 'Ventas', ml.marcas.columnaPct]); f++
     const desde = f
-    for (const x of c.locales.filas) {
+    const filaTotal = desde + ml.marcas.filas.length - 1
+    for (const x of ml.marcas.filas) {
+      const row = rep.getRow(f)
+      row.getCell(1).value = x.nombre
+      row.getCell(2).value = x.tipo === 'total' ? formula(`SUM(B${desde}:B${f - 1})`, x.ventas) : x.ventas
+      row.getCell(2).numFmt = EUROS
+      if (x.pct !== null) { row.getCell(3).value = formula(`B${f}/B$${filaTotal}`, x.pct / 100); row.getCell(3).numFmt = PCT }
+      if (x.tipo === 'total') fuerte(rep, f, 3)
+      f++
+    }
+    f++
+  }
+  if (ml.plataformas) {
+    apartado(rep, f, ml.plataformas.titulo); f++
+    cabecera(rep, f, ['Plataforma', 'Comisión', 'Promociones', 'Total']); f++
+    const desde = f
+    for (const x of ml.plataformas.filas) {
+      const row = rep.getRow(f)
+      row.getCell(1).value = x.nombre
+      if (x.tipo === 'total') {
+        row.getCell(2).value = formula(`SUM(B${desde}:B${f - 1})`, x.comision)
+        row.getCell(3).value = formula(`SUM(C${desde}:C${f - 1})`, x.promociones)
+        row.getCell(4).value = formula(`SUM(D${desde}:D${f - 1})`, x.total)
+        fuerte(rep, f, 4)
+      } else {
+        row.getCell(2).value = x.comision; row.getCell(3).value = x.promociones
+        row.getCell(4).value = formula(`B${f}+C${f}`, x.total)
+      }
+      for (const i of [2, 3, 4]) row.getCell(i).numFmt = EUROS
+      f++
+    }
+    f = frase(rep, f, ml.plataformas.frase, 4)
+    f++
+  } else if (ml.sinPlataformas) { rep.getCell(`A${f}`).value = ml.sinPlataformas; rep.getCell(`A${f}`).font = { italic: true, color: { argb: 'FF555555' } }; f += 2 }
+  if (ml.locales) {
+    apartado(rep, f, ml.locales.titulo); f++
+    cabecera(rep, f, [ml.locales.nombreEje, 'Ingresos', 'Gastos', 'Resultado']); f++
+    const desde = f
+    for (const x of ml.locales.filas) {
       const row = rep.getRow(f)
       row.getCell(1).value = x.nombre
       if (x.tipo === 'total') {
@@ -206,45 +300,60 @@ export async function informeExcel(inf: InformeCliente, c: ContenidoInforme, ima
     }
     f++
   }
-  if (c.marcas) {
-    apartado(rep, f, c.marcas.titulo); f++
-    cabecera(rep, f, [c.marcas.nombreEje, 'Ventas', '% de las ventas']); f++
-    const desde = f
-    const filaTotal = desde + c.marcas.filas.length - 1
-    for (const x of c.marcas.filas) {
-      const row = rep.getRow(f)
-      row.getCell(1).value = x.nombre
-      row.getCell(2).value = x.tipo === 'total' ? formula(`SUM(B${desde}:B${f - 1})`, x.ventas) : x.ventas
-      row.getCell(2).numFmt = EUROS
-      if (x.pct !== null) { row.getCell(3).value = formula(`B${f}/B$${filaTotal}`, x.pct / 100); row.getCell(3).numFmt = PCT }
-      if (x.tipo === 'total') fuerte(rep, f, 3)
-      f++
-    }
+  apartado(rep, f, ml.reparto.titulo); f++
+  cabecera(rep, f, ['', ...ml.reparto.columnas.map((k) => k.nombre), 'Referencia']); f++
+  for (const x of ml.reparto.filas) {
+    const row = rep.getRow(f)
+    row.getCell(1).value = x.texto
+    x.valores.forEach((v, i) => { const cell = row.getCell(i + 2); cell.value = v === null ? '—' : v / 100; cell.numFmt = PCT; cell.alignment = { horizontal: 'right' } })
+    row.getCell(nCol + 2).value = x.referencia ? textoReferencia(x.referencia) : ''
+    row.getCell(nCol + 2).alignment = { horizontal: 'right' }
+    if (x.fuerte) fuerte(rep, f, nCol + 2)
     f++
   }
-  if (c.canales) {
-    apartado(rep, f, c.canales.titulo); f++
+  rep.getCell(`A${f}`).value = ml.reparto.nota; rep.getCell(`A${f}`).font = { italic: true, color: { argb: 'FF555555' } }
+  f += 2
+  if (ml.canales) {
+    apartado(rep, f, ml.canales.titulo); f++
     cabecera(rep, f, ['Canal', 'Lo que queda de cada 100 €']); f++
-    for (const x of c.canales.filas) { rep.getRow(f).getCell(1).value = x.nombre; rep.getRow(f).getCell(2).value = x.queda; rep.getRow(f).getCell(2).numFmt = EUROS; f++ }
+    for (const x of ml.canales.filas) { rep.getRow(f).getCell(1).value = x.nombre; rep.getRow(f).getCell(2).value = x.queda; rep.getRow(f).getCell(2).numFmt = EUROS; f++ }
   }
 
   // ── Lo que conviene revisar ──
   const av = wb.addWorksheet('Lo que conviene revisar', { views: [{ showGridLines: false }] })
   av.columns = [{ width: 16 }, { width: 110 }]
   arriba(av)
-  av.mergeCells(4, 1, 4, 2); av.getCell('A4').value = c.avisos.intro; av.getCell('A4').alignment = { wrapText: true }
-  cabecera(av, 6, ['', 'Qué mirar'])
-  const TONO: Record<string, string> = { mal: 'No cuadra', aviso: 'A revisar', info: 'Para saber', bien: 'Bien' }
-  c.avisos.frases.forEach((x, i) => {
-    const row = av.getRow(7 + i)
-    row.getCell(1).value = TONO[x.tono]
-    row.getCell(1).font = { bold: true, color: { argb: x.tono === 'mal' ? 'FFB42318' : x.tono === 'aviso' ? 'FFB86E00' : x.tono === 'bien' ? 'FF0E8A7A' : 'FF555555' } }
-    row.getCell(2).value = `${x.fuerte} ${x.resto}`
-    row.getCell(2).alignment = { wrapText: true, vertical: 'top' }
-    row.getCell(1).alignment = { vertical: 'top' }
-  })
-  const cierre = 8 + c.avisos.frases.length
-  av.getCell(`B${cierre}`).value = c.avisos.cierre; av.getCell(`B${cierre}`).font = { italic: true, color: { argb: 'FF555555' } }
+  av.mergeCells(4, 1, 4, 2); av.getCell('A4').value = c.revisar.intro; av.getCell('A4').alignment = { wrapText: true }
+  f = 6
+  const TONO: Record<string, string> = { mal: 'No cuadra', aviso: 'A revisar', info: 'Para saber', bien: 'Bien', delicado: 'Prioritario', vigilar: 'A vigilar' }
+  const COLOR_TONO: Record<string, string> = { mal: 'FFB42318', delicado: 'FFB42318', aviso: 'FFB86E00', vigilar: 'FFB86E00', bien: 'FF0E8A7A', info: 'FF555555' }
+  const linea = (tono: string, t: string) => {
+    const row = av.getRow(f)
+    row.getCell(1).value = TONO[tono]; row.getCell(1).font = { bold: true, color: { argb: COLOR_TONO[tono] } }; row.getCell(1).alignment = { vertical: 'top' }
+    row.getCell(2).value = t; row.getCell(2).alignment = { wrapText: true, vertical: 'top' }
+    row.height = Math.max(15, Math.ceil(t.length / 120) * 15)
+    f++
+  }
+  if (c.revisar.recomendaciones.length) {
+    cabecera(av, f, ['', 'Para el negocio']); f++
+    for (const r of c.revisar.recomendaciones) linea(r.tono, `${r.fuerte} ${plano(r.resto)}`)
+    f++
+  }
+  cabecera(av, f, ['', 'En la contabilidad']); f++
+  for (const x of c.revisar.frases) linea(x.tono, `${x.fuerte} ${x.resto}`)
+  f++
+  av.getCell(`B${f}`).value = plano(c.revisar.sumied); av.getCell(`B${f}`).alignment = { wrapText: true }; av.getRow(f).height = 30; f++
+  av.getCell(`B${f}`).value = c.revisar.cierre; av.getCell(`B${f}`).font = { italic: true, color: { argb: 'FF555555' } }
+  f += 2
+  if (c.glosario.length) {
+    cabecera(av, f, ['', 'Las palabras de este informe']); f++
+    for (const g of c.glosario) {
+      const row = av.getRow(f)
+      row.getCell(1).value = g.termino; row.getCell(1).font = { bold: true }; row.getCell(1).alignment = { vertical: 'top', wrapText: true }
+      row.getCell(2).value = g.definicion; row.getCell(2).alignment = { wrapText: true, vertical: 'top' }
+      f++
+    }
+  }
 
   const buf = await wb.xlsx.writeBuffer()
   return new Uint8Array(buf as ArrayBuffer)
