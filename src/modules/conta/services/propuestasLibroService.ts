@@ -10,6 +10,7 @@
 // (después de lo traído y de los meses cerrados): lo de antes es del programa
 // anterior o ya está cerrado.
 
+import { leerProrrataEmpresa } from '@/modules/conta/services/prorrataService'
 import { cuentaDeLaRetencion } from '@/modules/conta/lib/cuentaDeLaRetencion'
 import { hojaDelProveedor, siguienteLibre } from '@/modules/conta/lib/planEmpresa'
 import { leerNoDeducibles, type IvaNoDeducible } from '@/modules/conta/services/ivaNoDeducibleService'
@@ -44,13 +45,9 @@ async function leer(q: PromiseLike<{ data: unknown; error: { message: string } |
  * `.is('journal_entry_id', null)`, que no filtraba nada: esa columna no la
  * escribe nadie y se quitará en otra tanda.
  */
-/** El % de prorrata del IVA de la empresa (E5c: company_tax_profile, vat_prorata y su vat_prorata_pct); null sin prorrata. */
+/** El % de prorrata EFECTIVO de la empresa (E5b2: el suyo o el del despacho, de conta_parametros_efectivos); null sin prorrata. */
 async function prorrataDeLaEmpresa(accountId: string, companyId: string): Promise<number | null> {
-  const { data, error } = await tabla('company_tax_profile').select('vat_prorata, vat_prorata_pct')
-    .eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
-  if (error) throw new Error(mensaje('No se ha podido leer la prorrata de la empresa', error))
-  const f = data as Fila | null
-  return f?.vat_prorata === true && f.vat_prorata_pct !== null && f.vat_prorata_pct !== undefined ? Number(f.vat_prorata_pct) : null
+  return leerProrrataEmpresa(accountId, companyId)
 }
 
 async function conAsientoVivo(companyId: string, tipo: 'supplier_invoice' | 'channel_settlement' | 'licensed_settlement', ids: readonly string[]): Promise<Set<string>> {

@@ -147,3 +147,21 @@
 .e5p-nota[data-tono='mal'] { color: var(--pl-rojo, #C2362B); }
 /* Con el % abierto, la casilla de al lado se queda arriba, a la altura de «Aplicar prorrata I.V.A.». */
 .e5p-opc { align-items: start; }
+
+/* E5b2 · Valores del despacho: «N distintos del despacho», de dónde sale cada valor y la vista del despacho. */
+.e5p-difs { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--pl-turquesa-hondo, #0B8A7E); margin-left: 10px; white-space: nowrap; }
+.e5p-difs b { background: var(--pl-turquesa-hondo, #0B8A7E); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 11px; }
+.e5p-difs[data-ninguno='si'] { color: var(--pl-gris, #5F6B7A); }
+.e5p-difs[data-ninguno='si'] b { background: #C5CED8; }
+.e5p-difs label { color: var(--pl-gris, #5F6B7A); display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; }
+.e5p-difs input { width: 13px; height: 13px; margin: 0; accent-color: var(--pl-turquesa-hondo, #0B8A7E); }
+.e5p-de { margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
+.e5p-de[data-de='empresa'] { background: #DDF4F0; color: var(--pl-turquesa-hondo, #0B8A7E); display: inline-flex; gap: 4px; align-items: center; }
+.e5p-volver { border: 0; background: none; padding: 0 1px; font: inherit; font-weight: 700; color: inherit; cursor: pointer; line-height: 15px; }
+.e5p-volver:hover { color: var(--pl-azul, #0B4F7C); }
+.e5p-volver:focus-visible { outline: 2px solid var(--pl-turquesa, #12BFAE); outline-offset: 1px; border-radius: 3px; }
+.e5p-desp-nota { margin: 0; padding: 8px 12px; border-radius: 8px; background: #EEF7F6; border: 1px solid #CDEBE7; color: #24534E; font-size: 12px; line-height: 1.4; }
+.e5p-distintos { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; font-size: 12.5px; max-width: 760px; }
+.e5p-distintos-fila { display: contents; }
+.e5p-suyo { color: var(--pl-turquesa-hondo, #0B8A7E); font-weight: 600; }
+.e5p-gris { color: var(--pl-gris, #5F6B7A); }

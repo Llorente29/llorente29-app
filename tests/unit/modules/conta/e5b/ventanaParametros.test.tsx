@@ -12,6 +12,7 @@ import { borradorDe, type DatosParametros, type PestanaParametros } from '@/modu
 
 const DATOS: DatosParametros = {
   conPerfil: true, criterioCaja: true, sii: false, planPymes: true, digitos: 8, prorrata: 80,
+  origen: { criterioCaja: 'empresa', sii: 'empresa', prorrata: 'empresa' }, despacho: null,
   niveles: [
     { eje: 'local', existe: true, activo: true, nombre: 'Local', plural: 'Locales' },
     { eje: 'marca', existe: false, activo: false, nombre: 'Marca', plural: 'Marcas' },
@@ -33,9 +34,10 @@ describe('E5b · la ventana «Parámetros de empresa»', () => {
     const tabs = [...html.matchAll(/role="tab" aria-selected="(true|false)"[^>]*>([^<]+)</g)].map((m) => [m[2], m[1]])
     expect(tabs).toEqual([['Facturas predefinidas', 'false'], ['Asignación de cuentas', 'false'], ['Parametrización', 'true']])
   })
-  it('la barra: guardar y deshacer apagados sin cambios; el despacho, Revisar y Cambios apagados (aún no están)', () => {
+  it('la barra: guardar y deshacer apagados sin cambios; Revisar y Cambios apagados (aún no están); sin despacho, ni «Valores del despacho»', () => {
     expect(html).toMatch(/<button[^>]*title="Guardar \(F2\)"[^>]*disabled=""/)
-    expect(html).toMatch(/disabled=""[^>]*title="Valores del despacho: Aún no está en Sumied\."/)
+    expect(html).not.toContain('Valores del despacho')
+    expect(html).not.toContain('distintos del despacho')
     expect(html).toContain('title="Revisar: Aún no está en Sumied."')
     expect(html).toContain('Definiciones › Parámetros · EMPRESA DE EJEMPLO S.L.')
   })

@@ -6709,14 +6709,14 @@ export type Database = {
           chart_kind: string
           company_id: string
           sales_tax_rate_code: string | null
-          sii: boolean
+          sii: boolean | null
           tax_forms: string[]
           tax_territory: string
           updated_at: string
           updated_by: string | null
-          vat_cash_basis: boolean
+          vat_cash_basis: boolean | null
           vat_period: string
-          vat_prorata: boolean
+          vat_prorata: boolean | null
           vat_prorata_pct: number | null
           vat_scheme_code: string | null
           vat_surcharge: boolean
@@ -6727,14 +6727,14 @@ export type Database = {
           chart_kind?: string
           company_id: string
           sales_tax_rate_code?: string | null
-          sii?: boolean
+          sii?: boolean | null
           tax_forms?: string[]
           tax_territory?: string
           updated_at?: string
           updated_by?: string | null
-          vat_cash_basis?: boolean
+          vat_cash_basis?: boolean | null
           vat_period?: string
-          vat_prorata?: boolean
+          vat_prorata?: boolean | null
           vat_prorata_pct?: number | null
           vat_scheme_code?: string | null
           vat_surcharge?: boolean
@@ -6745,14 +6745,14 @@ export type Database = {
           chart_kind?: string
           company_id?: string
           sales_tax_rate_code?: string | null
-          sii?: boolean
+          sii?: boolean | null
           tax_forms?: string[]
           tax_territory?: string
           updated_at?: string
           updated_by?: string | null
-          vat_cash_basis?: boolean
+          vat_cash_basis?: boolean | null
           vat_period?: string
-          vat_prorata?: boolean
+          vat_prorata?: boolean | null
           vat_prorata_pct?: number | null
           vat_scheme_code?: string | null
           vat_surcharge?: boolean
