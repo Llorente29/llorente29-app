@@ -230,7 +230,7 @@ test('E6i · sin despacho, el PDF sale con el nombre de la propia empresa', asyn
 
 // ── E6pdf · El informe completo, como la maqueta (Informe_octubre_2026_LLORENTE29_FOOD.pdf) ──────────────────────────────
 // conta_informe_cliente y conta_informe_plataformas se contestan con las cifras de octubre de 2026 de la maqueta (nombres
-// cambiados: tests/unit/modules/conta/e6pdf), así la e2e no depende de que la tanda «conta-e6-informe-pdf» esté en
+// cambiados: tests/unit/modules/conta/e6pdf), así la e2e no depende de que la tanda «conta-e6-informe-pdf-completo» esté en
 // staging (lo que hace la función lo prueba supabase/staging/sql/20261215_e6pdf_informe_plataformas_prueba.sql).
 //   6. El PDF: diagnóstico, cuenta de resultados con «Lo bueno» y «Lo que pesa», balance con indicadores, marcas,
 //      plataformas (24.145,81 = 45 % de 53.279,68, sin el reparto), por local con lo común sin repartir, recomendaciones y glosario.
@@ -305,7 +305,7 @@ test('E6pdf · sin la función de plataformas en la base, el informe sale y dice
   await conDespachoE6pdf(page)
 
   const t = await bajarPdfCompleto(page)
-  expect(t[3]).toContain('saldrá aquí cuando la base lo dé')
+  expect(t[3]).toContain('saldrá aquí en cuanto Sumied lo tenga')
   expect(t[3]).toContain('Común (sin repartir entre locales)')
   expect(t.slice(4).join(' ')).toContain('Reforzar los fondos propios.')
 })

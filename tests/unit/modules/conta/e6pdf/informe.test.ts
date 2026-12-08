@@ -248,7 +248,7 @@ describe('E6pdf · el PDF', () => {
     expect(c.marcasLocales.sinPlataformas).toContain('saldrá aquí')
     expect(c.marcasLocales.marcas?.filas.at(-1)).toMatchObject({ nombre: 'Total', ventas: 75879.85 })
     const t = await textos(informePdf(jsPDF as never, c, DESPACHO))
-    expect(t[3]).toContain('saldrá aquí cuando la base lo dé')
+    expect(t[3]).toContain('saldrá aquí en cuanto Sumied lo tenga')
   })
 })
 

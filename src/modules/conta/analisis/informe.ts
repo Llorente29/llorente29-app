@@ -310,7 +310,7 @@ export function contenidoInforme(inf: InformeCliente, imagen: Pick<ImagenInforme
       llano: marcasEnLlano(k, (locs?.filas ?? []).filter((f) => f.tipo === 'asignado').map((f) => ({ nombre: f.nombre, resultado: f.resultado, sinPersonal: sinPersonal.has(f.nombre) })), local),
       marcas: marcas(inf, plat, ejes.marca),
       plataformas: plataformas(inf, plat, ejes.marca),
-      sinPlataformas: plat ? null : 'Lo que cuestan las plataformas (comisión y promociones) saldrá aquí cuando la base lo dé (tanda «conta-e6-informe-pdf»).',
+      sinPlataformas: plat ? null : 'Lo que cuestan las plataformas (comisión y promociones) saldrá aquí en cuanto Sumied lo tenga para esta empresa.',
       locales: locs,
       reparto: {
         titulo: `Quién se lleva cada cosa, por ${local}`,
