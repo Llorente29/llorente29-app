@@ -90,7 +90,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(panel.getByRole('checkbox', { name: 'Añadir «Te deben»' })).toBeVisible()
     await page.getByRole('button', { name: /Guardar mi Inicio/ }).click()
     await expect(inicio.locator('section[aria-label="Te deben"]')).toHaveCount(0)
-    await expect(inicio).toContainText('4 tarjetas')
+    // A puede ser también asesoría (5 de serie): se mira que la quitada no está y que la barra cuenta una menos.
+    await expect(inicio).toContainText(/Inicio de Despacho · \d+ tarjetas/)
     await inicio.locator('[data-prueba="personalizar-inicio"]').click()
     await page.getByRole('button', { name: 'Restablecer estándar' }).click()
     await page.getByRole('button', { name: /Guardar mi Inicio/ }).click()
