@@ -73,8 +73,8 @@ begin
     ('e6f00000-0000-4000-8000-000000000031', x, 'Marca uno', 'marca-uno-e6pdf'), ('e6f00000-0000-4000-8000-000000000032', x, 'Marca dos', 'marca-dos-e6pdf');
   insert into public.party (id, account_id, name) values
     ('e6f00000-0000-4000-8000-000000000051', x, 'Plataforma Uno, S.L.'), ('e6f00000-0000-4000-8000-000000000052', x, 'Reparto Rápido, S.L.');
-  insert into public.party_role (account_id, party_id, role, channel_id) values
-    (x, 'e6f00000-0000-4000-8000-000000000051', 'platform', ch), (x, 'e6f00000-0000-4000-8000-000000000052', 'supplier', null);
+  -- La plataforma, con su canal; el reparto, sin papel de plataforma (como Catcher en Foodint).
+  insert into public.party_role (account_id, party_id, role, channel_id) values (x, 'e6f00000-0000-4000-8000-000000000051', 'platform', ch);
   insert into public.conta_ventas_canal_cuenta (company_id, account_id, channel_id, papel, company_account_id)
   select e, x, ch, 'promociones', id from public.company_account where company_id = e and code = '70009001';
 end $$;
