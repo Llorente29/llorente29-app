@@ -190,6 +190,9 @@ const SUPLIDOS = b('suplidos', 'Suplidos', 'documentos', lib('registro', 'suplid
 // es solo la lista (exacto): la ficha de cada una sigue siendo de Asientos › Expedidas.
 // E4 (06/12) · Con el nombre de ERP10: «Facturación» (la lista de facturas emitidas).
 const FACTURAS_EMITIDAS = b('facturasEmitidas', 'Facturación', 'emitidas', R.facturasVenta, [R.facturasVenta], { exacto: true, pestana: 'Facturación' })
+// E6p (maqueta E6, estado 7, aprobada el 07/12) · Listados › Analítica › «Análisis»: Resumen y Cuenta de resultados de la
+// empresa, con lo que se le dará al cliente. Lo de Sumied que no está en ERP10, detrás de lo de ERP10.
+const ANALISIS = b('analisis', 'Análisis', 'analitica', R.analisis, [R.analisis], { pestana: 'Análisis' })
 const ANUALES = b('anuales', 'Cuentas anuales', 'anuales', lib('anuales', 'cuentas-anuales'), [`${R.libros}/anuales`], { pestana: 'Cuentas anuales' })
 
 const BUSCAR: Boton = { id: 'buscar', etiqueta: 'Búsqueda', icono: 'buscar', ruta: null, accion: 'buscar', prefijos: [] }
@@ -332,6 +335,7 @@ export const MODULOS: Modulo[] = [
           { titulo: 'Estados contables abreviados', botones: [dos(BALANCE_OFICIAL), dos(BALANCE_DETALLADO), dos(PYG_OFICIAL), dos(PYG_DETALLADO), apagado('igrpn', 'IGRPN', 'estados'), ECPN] },
           { titulo: 'Otros planes', botones: [apagado('otrosConfiguracion', 'Configuración', 'parametros'), apagado('otrosImpresion', 'Impresión', 'estados'), apagado('otrosDetallado', 'Detallado', 'diario')] },
           { titulo: 'Libros registro', botones: [dos(IVA), dos(IVA_RECIBIDAS), SUPLIDOS, chico(POR_REVISAR), chico(AEAT)] },
+          { titulo: 'Analítica', botones: [ANALISIS] },
         ],
       },
       {

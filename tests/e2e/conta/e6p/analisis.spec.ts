@@ -1,0 +1,108 @@
+/// <reference lib="dom" />
+// tests/e2e/conta/e6p/analisis.spec.ts
+//
+// E6p · Contabilidad › Listados › Analítica › «Análisis» (maqueta E6, estados 7 y a), con la cuenta A (hostelería).
+// conta_informe_cliente (E6d, #1026) se contesta aquí con lo que devuelve para la empresa inventada de su prueba de
+// staging (las cifras de octubre de 2026 de Llorente29 Food): así la e2e no depende de que la tanda del #1026 esté en
+// staging. Lo que hace la función lo prueba su propia prueba SQL (supabase/staging/sql/20261214_e6d_informe_cliente_prueba.sql).
+//   1. Resumen: las cifras de arriba, «¿Cuánto se lleva cada cosa?», los avisos, los 12 meses y que falta el canal; las
+//      pestañas que aún no están, apagadas; la función se pide para la empresa activa, el mes anterior y el modelo abreviado.
+//   2. Cuenta de resultados: las columnas de la maqueta, el oficial y por grupos; «Hasta subcuenta», PDF, Excel y «Enviar
+//      al cliente», apagados; una cifra de «Por grupos» abre el mayor de esas cuentas.
+//   3. Si la base no contesta, lo dice y deja volver a leer.
+
+import { readFileSync } from 'node:fs'
+import { test, expect, type Page, type Route } from '@playwright/test'
+import { CUENTA_A, entrarComo } from '../sesion'
+
+test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
+
+const RUTA = '/conta/listados/analitica/analisis'
+const OCTUBRE = JSON.parse(readFileSync('tests/unit/modules/conta/e6d/informe_octubre_prueba.json', 'utf8')) as unknown
+const json = (r: Route, cuerpo: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(cuerpo) })
+const mesAnterior = () => {
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+  const t = Number(hoy.slice(0, 4)) * 12 + Number(hoy.slice(5, 7)) - 2
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}-01`
+}
+
+async function abrir(page: Page) {
+  await page.goto(RUTA, { waitUntil: 'load' })
+  const tabs = page.getByRole('tablist', { name: 'Pestañas del análisis' })
+  await expect(tabs).toBeVisible({ timeout: 40_000 })
+  return tabs
+}
+
+test('E6p · Resumen con las cifras de octubre; las pestañas que aún no están, apagadas', async ({ page }) => {
+  test.setTimeout(120_000)
+  await entrarComo(page, CUENTA_A.email)
+  const pedidos: Record<string, unknown>[] = []
+  await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => { pedidos.push(r.request().postDataJSON()); return json(r, OCTUBRE) })
+  const tabs = await abrir(page)
+
+  await expect(tabs.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true')
+  for (const n of ['Balance y ratios', 'Tesorería', 'Analítica', 'Impuestos', 'Comparar años', 'Presupuesto']) {
+    const t = tabs.getByRole('tab', { name: n })
+    await expect(t).toBeDisabled()
+    await expect(t).toHaveAttribute('title', 'Aún no está en Sumied')
+  }
+  const cifras = page.getByRole('list', { name: 'Cifras del mes' })
+  await expect(cifras).toContainText('75.803,36 €', { timeout: 40_000 })
+  await expect(cifras).toContainText('22.620,69 €')
+  await expect(cifras).toContainText('29,8 % de lo ingresado')
+  expect(pedidos.length).toBeGreaterThan(0)
+  expect(pedidos[0]).toMatchObject({ p_mes: mesAnterior(), p_modelo: 'abreviado' })
+  expect(typeof pedidos[0].p_company).toBe('string')
+
+  const reparto = page.getByRole('table', { name: 'Cuánto se lleva cada cosa' })
+  await expect(reparto).toContainText('Local E6d uno')
+  await expect(reparto).toContainText('Sin asignar')
+  await expect(reparto).toContainText('Materia prima + personal')
+  await expect(page.getByRole('list', { name: 'Avisos del mes' })).toContainText('27.496,05 € de gasto sin local.')
+  await expect(page.getByRole('list', { name: 'Avisos del mes' })).toContainText('Faltan las nóminas de febrero 2026.')
+  await expect(page.getByRole('img', { name: /Resultado de los últimos 12 meses/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: '¿Qué deja cada 100 € vendidos?' }).getByRole('note')).toContainText('Falta el canal en los gastos')
+  await expect(page.getByRole('button', { name: 'Enviar al cliente (Aún no está en Sumied)' })).toBeDisabled()
+
+  await page.getByRole('group', { name: 'Ver por' }).getByRole('button', { name: /^Por marca$/ }).click()
+  await expect(reparto).toContainText('Marca E6d')
+})
+
+test('E6p · Cuenta de resultados: oficial y por grupos; lo que aún no está, apagado; una cifra abre su mayor', async ({ page }) => {
+  test.setTimeout(120_000)
+  await entrarComo(page, CUENTA_A.email)
+  await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, OCTUBRE))
+  const tabs = await abrir(page)
+  await expect(page.getByRole('list', { name: 'Cifras del mes' })).toContainText('75.803,36 €', { timeout: 40_000 })
+  await tabs.getByRole('tab', { name: 'Cuenta de resultados' }).click()
+
+  const pyg = page.getByRole('table', { name: 'Cuenta de pérdidas y ganancias' })
+  await expect(pyg.locator('thead th')).toHaveText(['Cuenta de pérdidas y ganancias', 'Octubre', '% ventas', 'Acumulado 2026', '% ventas', 'Acumulado 2025', 'Variación'])
+  await expect(pyg.getByRole('row', { name: /1\. Importe neto de la cifra de negocios/ })).toContainText('75.803,36')
+  await expect(pyg.getByRole('row', { name: /D\) Resultado del ejercicio/ })).toContainText('22.620,69')
+  await expect(pyg.getByRole('row', { name: /D\) Resultado del ejercicio/ })).toContainText('−39.158,17')
+  for (const n of ['PDF', 'Excel', 'Enviar al cliente']) await expect(page.getByRole('button', { name: `${n} (Aún no está en Sumied)` })).toBeDisabled()
+  const vistas = page.getByRole('group', { name: 'Cómo se ve la cuenta de resultados' })
+  await expect(vistas.getByRole('button', { name: 'Hasta subcuenta' })).toBeDisabled()
+  await expect(pyg.locator('button.an-cifra')).toHaveCount(0)
+
+  await vistas.getByRole('button', { name: 'Por grupos de cuentas' }).click()
+  await expect(pyg.getByRole('row', { name: /^60 Compras/ })).toContainText('−11.560,13')
+  await pyg.getByRole('button', { name: '−11.560,13' }).first().click()
+  await expect(page).toHaveURL(/\/conta\/libros\/mayor\/libro-mayor\?cuenta=60&ejercicio=2026/, { timeout: 20_000 })
+})
+
+test('E6p · si la base no contesta, lo dice y deja volver a leer', async ({ page }) => {
+  test.setTimeout(120_000)
+  await entrarComo(page, CUENTA_A.email)
+  let veces = 0
+  await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => {
+    veces++
+    return veces === 1 ? json(r, { code: 'P0001', message: 'Prueba E6p: la base no contesta.' }, 400) : json(r, OCTUBRE)
+  })
+  await abrir(page)
+  const alerta = page.getByRole('alert').filter({ hasText: 'No se ha podido leer el análisis' })
+  await expect(alerta).toBeVisible({ timeout: 40_000 })
+  await alerta.getByRole('button', { name: 'Volver a leer' }).click()
+  await expect(page.getByRole('list', { name: 'Cifras del mes' })).toContainText('75.803,36 €', { timeout: 40_000 })
+})

@@ -312,6 +312,8 @@ export const CONTA = {
     sistemaDiseno: 'ajustes/sistema-diseno',
     /** S01 · Contabilidad › Definiciones › Analítica: los ejes de la empresa (conta_eje_analitico). */
     analitica: 'ajustes/analitica',
+    /** E6p · Contabilidad › Listados › Analítica › Análisis (maqueta E6, estados 7 y a): Resumen y Cuenta de resultados. */
+    analisis: 'listados/analitica/analisis',
     /** I01b · Impuestos › Calendario (tablero 8). */
     impuestos: 'impuestos',
     /** I01b · Una pestaña de Impuestos: presentados, sociedades, certificados. */
