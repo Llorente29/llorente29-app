@@ -84,7 +84,9 @@ test('N05c · sin decidir, la confirmación y «Empezar ya»', async ({ page }) 
   const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
   const hoyDma = `${hoy.slice(8, 10)}/${hoy.slice(5, 7)}/${hoy.slice(0, 4)}`
   const decididoAhora = page.getByTestId('sin-historico-decidido')
-  await expect(decididoAhora).toHaveText(`Se trabaja sin lo anterior al 01/11/2026 desde el ${hoyDma} (lo decidió ${QUIEN}). Cuando lo tengas, tráelo.`, { timeout: 20_000 })
+  // N07 (#721): donde dice que lo anterior no se ha traído, el camino para traerlo («Traerlo ahora»).
+  await expect(decididoAhora).toHaveText(`Se trabaja sin lo anterior al 01/11/2026 desde el ${hoyDma} (lo decidió ${QUIEN}). Cuando lo tengas, tráelo. Traerlo ahora`, { timeout: 20_000 })
+  await expect(decididoAhora.getByRole('link', { name: 'Traerlo ahora' })).toHaveAttribute('href', /traer-erp10/)
   await expect(sin).toHaveCount(0)
   await decididoAhora.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${DIR}/decidido-${lado(page)}.png`, fullPage: true })
