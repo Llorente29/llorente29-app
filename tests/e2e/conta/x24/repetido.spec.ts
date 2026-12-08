@@ -58,7 +58,9 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     // Si en el carril está archivado, lo dice («(archivado)»): la base cuenta también los archivados.
     await expect(frase).toHaveText(new RegExp(`^Mira esto · Ya tienes a ${NOMBRE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\(archivado\\))? con este NIF\\. Abrirlo$`), { timeout: 30_000 })
     console.log(`[X24] ${await frase.textContent()}`)
-    await expect(frase).toHaveAttribute('data-tono', 'falta')
+    // K13r (#981, 05/12): la ficha calcada de ERP10 lo dice en la línea de la duda («Mira esto ·», en ámbar), sin data-tono.
+    await expect(frase).toHaveAttribute('role', 'alert')
+    await expect(frase.locator('xpath=ancestor::*[contains(@class,"kf-duda")]')).toHaveCount(1)
     await expect(ficha(page).locator('.kf-error')).toHaveCount(0)
     const cabe = await frase.evaluate((e) => e.getBoundingClientRect().right <= window.innerWidth + 1 && e.scrollWidth <= e.clientWidth + 1)
     expect(cabe, `la frase cabe a ${ancho}`).toBe(true)
