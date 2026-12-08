@@ -1,0 +1,8 @@
+# E7a · Selección de empresa: la 0100 solo añade (una columna con valor por defecto en accounts, dos tablas y funciones
+# nuevas: puede ir de verdad desde la rama) y la 0101 solo inserta en la tabla nueva (on conflict do nothing: se puede
+# pasar dos veces). La 0102 pone el ajuste de QBO, que en staging no está: no cambia nada. La prueba, detrás, en ROLLBACK.
+# La e2e SÍ la necesita: la ventana lee conta_seleccion_empresas.
+supabase/migrations/20261216T0100_e7a_empresas_del_despacho.sql
+supabase/migrations/20261216T0101_e7a_empresas_del_despacho_datos.sql
+supabase/migrations/20261216T0102_e7a_qbo_empresas_de_erp10.sql
+supabase/staging/sql/20261216_e7a_empresas_del_despacho_prueba.sql

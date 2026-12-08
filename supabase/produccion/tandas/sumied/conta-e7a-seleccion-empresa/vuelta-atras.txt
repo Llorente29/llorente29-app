@@ -1,0 +1,7 @@
+# Vuelta atrás de la E7a: primero la 0102 (el ajuste de QBO, otra vez el de fábrica), después la 0101 (fuera las filas que
+# puso y nadie ha cambiado) y la 0100 (fuera las funciones, las dos tablas —con lo fijado, lo abierto y los responsables
+# puestos— y la columna). conta_gestoria_cliente no se toca en ningún paso.
+cuenta: scripts/conta/produccion/cuentas/e7a-seleccion-empresa.sql
+supabase/vuelta-atras/20261216T0102_e7a_qbo_empresas_de_erp10.down.sql
+supabase/vuelta-atras/20261216T0101_e7a_empresas_del_despacho_datos.down.sql
+supabase/vuelta-atras/20261216T0100_e7a_empresas_del_despacho.down.sql
