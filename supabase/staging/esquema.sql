@@ -8061,6 +8061,27 @@ $$;
 
 
 --
+-- Name: _conta_es_mi_despacho(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_es_mi_despacho(p_account uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from public.accounts a
+                  where a.id = p_account and a.tax_advisor_since is not null and a.deleted_at is null)
+     and public._conta_es_de_la_cuenta(p_account)
+$$;
+
+
+--
+-- Name: FUNCTION _conta_es_mi_despacho(p_account uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_es_mi_despacho(p_account uuid) IS 'E7a2 · ¿Es esta cuenta un despacho (vivo) del que es quien entra (activo y sin suspender)?';
+
+
+--
 -- Name: _conta_es_provincia(text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -42314,6 +42335,52 @@ end $$;
 
 
 --
+-- Name: conta_asiento_borrar(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_asiento_borrar(p_entry uuid, p_motivo text, p_confirmo text, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_e public.journal_entry; v_no text; v_copia jsonb; v_quien text; v_r jsonb; v_id uuid; v_clave text;
+begin
+  if lower(trim(coalesce(p_confirmo, ''))) <> 'borrar' then raise exception 'Para borrar, escribe «borrar».' using errcode = '22023'; end if;
+  if length(trim(coalesce(p_motivo, ''))) = 0 then raise exception 'Para borrar hay que decir por qué.' using errcode = '22023'; end if;
+  select * into v_e from public.journal_entry where id = p_entry for update;
+  v_no := public.conta_asiento_por_que_no_borrar(p_entry);
+  if v_no is not null then raise exception '%', v_no using errcode = '23514'; end if;
+  v_quien := coalesce(nullif(trim(p_quien_nombre), ''), public.conta_nombre_actor(), 'una persona');
+  v_copia := jsonb_build_object('asiento', to_jsonb(v_e),
+               'lineas', coalesce((select jsonb_agg(to_jsonb(l) order by l.position) from public.journal_line l where l.entry_id = v_e.id), '[]'::jsonb));
+  if v_e.status in ('propuesto', 'borrador') then
+    v_clave := v_e.source_id::text;
+    if v_clave is not null and v_e.source_type <> 'sales_day' then
+      insert into public.journal_dismissal (account_id, company_id, source_type, source_key, reason, created_by, created_by_name)
+      values (v_e.account_id, v_e.company_id, v_e.source_type, v_clave, trim(p_motivo), auth.uid(), v_quien)
+      on conflict (company_id, source_type, source_key) do update set reason = excluded.reason;
+    end if;
+    begin
+      delete from public.journal_entry where id = v_e.id;
+    exception when foreign_key_violation then
+      raise exception 'Esta propuesta ya tiene algo atado (su documento o su envío): no se borra aquí.' using errcode = '23514';
+    end;
+    insert into public.conta_documento_borrado (account_id, company_id, entry_id, serie, numero, fecha, que, motivo, copia, borrado_por, borrado_por_nombre)
+    values (v_e.account_id, v_e.company_id, v_e.id, v_e.series, v_e.number, v_e.entry_date, 'descartado', trim(p_motivo), v_copia, auth.uid(), v_quien)
+    returning id into v_id;
+    return jsonb_build_object('borrado', v_id, 'que', 'descartado',
+      'texto', format('Propuesta borrada: %s. Se puede deshacer desde «Borrado».', trim(p_motivo)));
+  end if;
+  v_r := public.journal_entry_anular(v_e.id, trim(p_motivo), null, v_quien);
+  insert into public.conta_documento_borrado (account_id, company_id, entry_id, serie, numero, fecha, que, contraasiento_id, motivo, copia, borrado_por, borrado_por_nombre)
+  values (v_e.account_id, v_e.company_id, v_e.id, v_e.series, v_e.number, v_e.entry_date, 'anulado', (v_r->>'contraasiento')::uuid, trim(p_motivo), v_copia, auth.uid(), v_quien)
+  returning id into v_id;
+  return jsonb_build_object('borrado', v_id, 'que', 'anulado', 'contraasiento', v_r->'contraasiento',
+    'texto', format('Asiento %s/%s borrado: queda anulado con su contraasiento %s/%s del %s. Se puede deshacer desde «Borrado».',
+                    v_e.series, v_e.number, v_r->>'serie', v_r->>'numero', to_char((v_r->>'fecha')::date, 'DD/MM/YYYY')));
+end $$;
+
+
+--
 -- Name: conta_asiento_envio(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -42502,6 +42569,48 @@ end $_$;
 --
 
 COMMENT ON FUNCTION public.conta_asiento_modificar(p_entry uuid, p_cabecera jsonb, p_lineas jsonb, p_quien_nombre text) IS 'K12 · Cambiar un asiento manual validado (el asiento general), en el mismo asiento y con el mismo número: cabecera {fecha, concepto, notas, tercero, documento, fecha_documento} y líneas [{cuenta, concepto, debe, haber, local?: uuid | ''comun'', marca?, plataforma?}]. Respaldo, candados quitados solo en la transacción, las reglas de validar, cadena vuelta a encadenar y comprobada.';
+
+
+--
+-- Name: conta_asiento_por_que_no_borrar(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_asiento_por_que_no_borrar(p_entry uuid) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_e public.journal_entry; v_iva jsonb; v_erp record; v_factura text;
+begin
+  select * into v_e from public.journal_entry where id = p_entry;
+  if v_e.id is null or not public.belongs_to_account(v_e.account_id) then return 'Ese asiento no está.'; end if;
+  if v_e.status in ('anulado') then return 'Ya está anulado.'; end if;
+  if v_e.source_type = 'reversal' then return 'Es un contraasiento: no se borra. Si hace falta, se hace el asiento bueno.'; end if;
+  select number_text into v_factura from public.customer_invoice where entry_id = v_e.id and status <> 'borrador' limit 1;
+  if v_factura is not null then return format('Es el asiento de la factura emitida %s: se corrige desde la factura, no se borra aquí.', v_factura); end if;
+  if public.conta_mes_cerrado(v_e.company_id, v_e.entry_date) then
+    return format('El mes de %s está cerrado (por el corte o por un impuesto presentado): no se borra.', to_char(v_e.entry_date, 'MM/YYYY'));
+  end if;
+  v_iva := public.conta_iva_presentado(v_e.company_id, v_e.entry_date);
+  if v_iva is not null and v_e.status = 'validado' then
+    return format('El %s de %s ya tiene el IVA presentado: no se borra. Si hay que corregir, se hace en el periodo abierto.', v_iva->>'periodo', v_iva->>'ejercicio');
+  end if;
+  select x.erp10_serie, x.erp10_documento into v_erp from public.conta_erp10_envio x
+   where x.entry_id = v_e.id and x.estado = 'en_erp10' order by x.creado_en desc limit 1;
+  if found then
+    return format('Ya está en ERP10 (%s/%s): bórralo primero en ERP10 y después aquí, para que los dos sigan iguales.',
+                  coalesce(v_erp.erp10_serie::text, '?'), coalesce(v_erp.erp10_documento::text, '?'));
+  end if;
+  if exists (select 1 from public.external_send s where s.entry_id = v_e.id and s.status in ('enviado', 'enlazado')) then
+    return 'Ya salió a Diez: bórralo primero allí y después aquí, para que los dos sigan iguales.';
+  end if;
+  if v_e.status = 'validado' and not public.current_user_is_admin_of(v_e.account_id) then
+    return 'Solo un administrador de la cuenta borra un asiento validado.';
+  end if;
+  if v_e.status in ('propuesto', 'borrador') and not public.current_user_is_admin_or_manager_of(v_e.account_id) then
+    return 'Solo un administrador o un encargado de la cuenta borra una propuesta.';
+  end if;
+  return null;
+end $$;
 
 
 --
@@ -50490,6 +50599,58 @@ COMMENT ON FUNCTION public.conta_direccion_partir(p_texto text, p_cp text) IS 'R
 
 
 --
+-- Name: conta_documento_borrado_deshacer(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_documento_borrado_deshacer(p_borrado uuid, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_b public.conta_documento_borrado; v_e public.journal_entry; v_nuevo uuid; v_quien text; v_r jsonb;
+begin
+  select * into v_b from public.conta_documento_borrado where id = p_borrado for update;
+  if v_b.id is null or not public.belongs_to_account(v_b.account_id) then raise exception 'Ese borrado no está.' using errcode = 'P0002'; end if;
+  if v_b.deshecho_en is not null then raise exception 'Ya estaba deshecho.' using errcode = '22023'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_b.account_id) then
+    raise exception 'Solo un administrador o un encargado de la cuenta deshace un borrado.' using errcode = '42501';
+  end if;
+  v_quien := coalesce(nullif(trim(p_quien_nombre), ''), public.conta_nombre_actor(), 'una persona');
+  v_e := jsonb_populate_record(null::public.journal_entry, v_b.copia->'asiento');
+  if v_b.que = 'descartado' then
+    if exists (select 1 from public.journal_entry where id = v_e.id) then raise exception 'Ese asiento ya existe otra vez.' using errcode = '22023'; end if;
+    insert into public.journal_entry select (jsonb_populate_record(null::public.journal_entry, v_b.copia->'asiento')).*;
+    insert into public.journal_line select * from jsonb_populate_recordset(null::public.journal_line, v_b.copia->'lineas');
+    delete from public.journal_dismissal where company_id = v_e.company_id and source_type = v_e.source_type and source_key = v_e.source_id::text;
+    v_nuevo := v_e.id;
+  else
+    if public.conta_mes_cerrado(v_e.company_id, greatest(v_e.entry_date, current_date)) then
+      raise exception 'El mes está cerrado: no se puede rehacer aquí.' using errcode = '23514';
+    end if;
+    insert into public.journal_entry (account_id, company_id, fiscal_year_id, series, entry_date, concept, source_type, source_id,
+                                      status, party_id, document_ref, document_date, document_url, created_by, created_by_name, notes)
+    values (v_e.account_id, v_e.company_id, v_e.fiscal_year_id, v_e.series, v_e.entry_date, v_e.concept, 'manual', null,
+            'borrador', v_e.party_id, v_e.document_ref, v_e.document_date, v_e.document_url, auth.uid(), v_quien,
+            format('Rehecho al deshacer el borrado del %s/%s.', v_e.series, v_e.number))
+    returning id into v_nuevo;
+    insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit, concept,
+                                     location_id, is_common, brand_id, party_id, document_ref, document_date,
+                                     tax_rate_id, tax_base, vat_book, vat_deductible, tax_documents, withholding_rate_id, withholding_base, withholding_model,
+                                     channel_id)
+    select l.account_id, l.company_id, v_nuevo, l.position, l.company_account_id, l.debit, l.credit, l.concept,
+           l.location_id, l.is_common, l.brand_id, l.party_id, l.document_ref, l.document_date,
+           l.tax_rate_id, l.tax_base, l.vat_book, l.vat_deductible, l.tax_documents, l.withholding_rate_id, l.withholding_base, l.withholding_model,
+           l.channel_id
+      from jsonb_populate_recordset(null::public.journal_line, v_b.copia->'lineas') l;
+    v_r := public.journal_entry_validar(v_nuevo, v_quien);
+  end if;
+  update public.conta_documento_borrado set deshecho_en = now(), deshecho_por_nombre = v_quien, rehecho_entry_id = v_nuevo where id = v_b.id;
+  return jsonb_build_object('asiento', v_nuevo,
+    'texto', case when v_b.que = 'descartado' then 'Deshecho: la propuesta vuelve como estaba.'
+                  else format('Deshecho: el asiento vuelve como %s/%s.', v_r->>'serie', v_r->>'numero') end);
+end $$;
+
+
+--
 -- Name: conta_documento_expedida_guardar(uuid, text, text, text, integer, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -54191,6 +54352,7 @@ CREATE FUNCTION public.conta_factura_descartar(p_invoice uuid, p_motivo text, p_
     SET search_path TO 'public'
     AS $$
 declare v_f public.supplier_invoice; v_act uuid; v_quien text := coalesce(nullif(trim(p_quien_nombre), ''), public.conta_nombre_actor(), 'una persona');
+        v_prop public.journal_entry; v_propuestas int := 0;
 begin
   select * into v_f from public.supplier_invoice where id = p_invoice for update;
   if v_f.id is null or not public.belongs_to_account(v_f.account_id) then
@@ -54201,23 +54363,37 @@ begin
   if v_f.status in ('pagada', 'anulada') then
     raise exception 'Está %: no se descarta.', v_f.status using errcode = '22023';
   end if;
+  -- E2 · Lo validado no se descarta: se anula antes. Una propuesta (o un borrador) se descarta con la factura.
   if exists (select 1 from public.journal_entry e where e.account_id = v_f.account_id and e.source_type = 'supplier_invoice' and e.source_id = v_f.id
-              and e.status in ('propuesto', 'borrador', 'validado')) then
-    raise exception 'Tiene su asiento: anúlalo o descártalo en el libro antes.' using errcode = '22023';
+              and e.status = 'validado') then
+    raise exception 'Tiene su asiento validado: anúlalo antes («Borrado»).' using errcode = '22023';
   end if;
   if exists (select 1 from public.bank_match_item i join public.bank_match b on b.id = i.match_id
               where i.supplier_invoice_id = v_f.id and b.status = 'vivo') then
     raise exception 'Tiene un pago casado en Bancos: deshazlo allí antes.' using errcode = '22023';
   end if;
+  for v_prop in select * from public.journal_entry e where e.account_id = v_f.account_id and e.source_type = 'supplier_invoice'
+                   and e.source_id = v_f.id and e.status in ('propuesto', 'borrador') loop
+    insert into public.journal_dismissal (account_id, company_id, source_type, source_key, reason, created_by, created_by_name)
+    values (v_prop.account_id, v_prop.company_id, v_prop.source_type, v_prop.source_id::text, trim(p_motivo), auth.uid(), v_quien)
+    on conflict (company_id, source_type, source_key) do update set reason = excluded.reason;
+    begin
+      delete from public.journal_entry where id = v_prop.id;
+    exception when foreign_key_violation then
+      raise exception 'Su propuesta de asiento ya tiene algo atado (su documento o su envío): no se descarta aquí.' using errcode = '23514';
+    end;
+    v_propuestas := v_propuestas + 1;
+  end loop;
   update public.supplier_invoice
      set status_before_discard = status, status = 'descartada', discarded_at = now(), discarded_by = auth.uid(),
          discarded_by_name = v_quien, discard_reason = trim(p_motivo), updated_at = now()
    where id = v_f.id;
   insert into public.document_activity (account_id, company_id, inbox_id, supplier_invoice_id, actor, actor_name, action, text, detail)
   values (v_f.account_id, v_f.company_id, v_f.inbox_id, v_f.id, 'persona', v_quien, 'descartada',
-          'No es una factura: ' || trim(p_motivo) || '.', jsonb_build_object('antes', v_f.status))
+          'No es una factura: ' || trim(p_motivo) || '.' || case when v_propuestas > 0 then ' Su propuesta de asiento se ha descartado con ella.' else '' end,
+          jsonb_build_object('antes', v_f.status, 'propuestas_descartadas', v_propuestas))
   returning id into v_act;
-  return jsonb_build_object('id', v_f.id, 'antes', v_f.status, 'actividad', v_act);
+  return jsonb_build_object('id', v_f.id, 'antes', v_f.status, 'actividad', v_act, 'propuestas_descartadas', v_propuestas);
 end $$;
 
 
@@ -77136,6 +77312,138 @@ COMMENT ON FUNCTION public.conta_seleccion_empresas() IS 'E7a · La lista de «S
 
 
 --
+-- Name: conta_seleccion_empresas_de(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_seleccion_empresas_de(p_despacho uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_uid uuid := auth.uid();
+  v_desp uuid;
+  v_filas jsonb;
+begin
+  if v_uid is null then raise exception 'Hay que entrar para elegir empresa.' using errcode = '42501'; end if;
+  if p_despacho is not null then
+    if not public._conta_es_mi_despacho(p_despacho) then
+      raise exception 'No eres de ese despacho.' using errcode = '42501';
+    end if;
+    v_desp := p_despacho;
+  else
+    v_desp := public._conta_mi_despacho();
+  end if;
+
+  with base as (
+    -- Con despacho: sus filas y las empresas de su propia cuenta que aún no tienen fila.
+    select d.id registro, d.codigo, d.origen, d.company_id, d.party_id, d.responsable_id
+      from public.conta_despacho_empresa d where v_desp is not null and d.account_id = v_desp
+    union all
+    select null, null, 'sumied', c.id, null, null
+      from public.company c
+     where v_desp is not null and c.account_id = v_desp
+       and not exists (select 1 from public.conta_despacho_empresa d where d.account_id = v_desp and d.company_id = c.id)
+    union all
+    -- Sin despacho: las empresas de las cuentas de quien entra (como mis_empresas).
+    select null, null, 'sumied', c.id, null, null
+      from public.company c join public.user_profiles up on up.account_id = c.account_id
+     where v_desp is null and up.user_id = v_uid and coalesce(up.active, true) and up.suspended_at is null
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'registro', b.registro,
+      'codigo', b.codigo,
+      'origen', b.origen,
+      'empresa', c.id,
+      'cuenta', c.account_id,
+      'cuenta_nombre', a.name,
+      'nombre', coalesce(nullif(c.legal_name, ''), nullif(c.trade_name, ''), p.name),
+      'comercial', nullif(c.trade_name, ''),
+      'nif', coalesce(c.tax_id, p.tax_id),
+      'poblacion', c.fiscal_city,
+      'provincia', c.fiscal_province,
+      'activa', coalesce(c.is_active, true),
+      'puede_abrir', c.id is not null and public._conta_es_de_la_cuenta(c.account_id),
+      'contabilidad_desde', (select min(f.starts_on) from public.fiscal_year f where f.company_id = c.id),
+      'ejercicio_abierto', (select max(f.code) from public.fiscal_year f where f.company_id = c.id and f.status <> 'closed'),
+      -- El responsable, solo si sigue siendo del despacho (si se fue, la empresa sale sin responsable).
+      'responsable', (select up.user_id from public.user_profiles up where up.user_id = b.responsable_id and up.account_id = v_desp limit 1),
+      'responsable_nombre', (select coalesce(nullif(up.display_name, ''), 'Sin nombre') from public.user_profiles up where up.user_id = b.responsable_id and up.account_id = v_desp limit 1),
+      'fijada', coalesce(eu.fijada, false),
+      'abierta_en', eu.abierta_en,
+      'ultima_en', ult.abierta_en,
+      'ultima_quien', ult.quien)
+    order by b.codigo nulls last, coalesce(nullif(c.legal_name, ''), nullif(c.trade_name, ''), p.name)), '[]'::jsonb)
+    into v_filas
+    from base b
+    left join public.company c on c.id = b.company_id
+    left join public.accounts a on a.id = c.account_id
+    left join public.party p on p.id = b.party_id
+    left join public.conta_empresa_usuario eu on eu.user_id = v_uid and eu.company_id = c.id
+    left join lateral (
+      select x.abierta_en, coalesce(up.display_name, 'otra persona') quien
+        from public.conta_empresa_usuario x
+        left join public.user_profiles up on up.user_id = x.user_id and up.account_id = coalesce(v_desp, c.account_id)
+       where x.company_id = c.id and x.abierta_en is not null
+       order by x.abierta_en desc limit 1) ult on true
+   where a.deleted_at is null or c.id is null;
+
+  return jsonb_build_object(
+    'despacho', case when v_desp is null then null else (
+      select jsonb_build_object('id', a.id, 'nombre', a.name, 'logo', a.logo_url, 'empresas_de', a.despacho_empresas_de,
+                                'administrador', public.current_user_es_admin_de(a.id))
+        from public.accounts a where a.id = v_desp) end,
+    'empresas', v_filas,
+    -- Los despachos de quien entra, con las empresas activas de su lista (las mismas que la lista: sus filas, sin las de
+    -- una cuenta borrada, y las de su propia cuenta que aún no tienen fila).
+    'despachos', coalesce((
+      select jsonb_agg(jsonb_build_object('id', a.id, 'nombre', a.name, 'activas', (
+               select count(*) from (
+                 select coalesce(c.is_active, true) activa
+                   from public.conta_despacho_empresa d
+                   left join public.company c on c.id = d.company_id
+                   left join public.accounts ca on ca.id = c.account_id
+                  where d.account_id = a.id and (c.id is null or ca.deleted_at is null)
+                 union all
+                 select coalesce(c.is_active, true)
+                   from public.company c
+                  where c.account_id = a.id
+                    and not exists (select 1 from public.conta_despacho_empresa d where d.account_id = a.id and d.company_id = c.id)) t
+                where t.activa)) order by a.name)
+        from public.accounts a
+       where a.tax_advisor_since is not null and a.deleted_at is null and public._conta_es_de_la_cuenta(a.id)), '[]'::jsonb),
+    -- Sus cuentas que no son despacho y cuyas empresas (una o más) están todas en la lista de un despacho suyo: se abren
+    -- desde esa lista. El despacho, el que lleva más de sus empresas (y a igualdad, por nombre).
+    'cuentas_en_despacho', coalesce((
+      select jsonb_agg(jsonb_build_object('cuenta', x.cuenta, 'despacho', x.despacho) order by x.cuenta)
+        from (
+          select up.account_id cuenta,
+                 (select d.account_id
+                    from public.conta_despacho_empresa d
+                    join public.company c2 on c2.id = d.company_id
+                    join public.accounts da on da.id = d.account_id
+                   where c2.account_id = up.account_id and public._conta_es_mi_despacho(d.account_id)
+                   group by d.account_id order by count(*) desc, min(da.name) limit 1) despacho
+            from public.user_profiles up
+            join public.accounts ac on ac.id = up.account_id
+           where up.user_id = v_uid and coalesce(up.active, true) and up.suspended_at is null
+             and ac.deleted_at is null and ac.tax_advisor_since is null
+             and exists (select 1 from public.company c where c.account_id = up.account_id)
+             and not exists (
+               select 1 from public.company c
+                where c.account_id = up.account_id
+                  and not exists (select 1 from public.conta_despacho_empresa d
+                                   where d.company_id = c.id and public._conta_es_mi_despacho(d.account_id)))) x), '[]'::jsonb));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_seleccion_empresas_de(p_despacho uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_seleccion_empresas_de(p_despacho uuid) IS 'E7a2 · La lista de «Selección de empresa» de UN despacho de quien entra (p_despacho; nulo: el de la cuenta abierta o el primero de los suyos; sin despacho, las empresas de sus cuentas), con lo de cada persona (fijada, última vez abierta). Y, para las pestañas: sus despachos con cuántas empresas activas tienen y sus cuentas cuyas empresas cuelgan todas de la lista de un despacho suyo.';
+
+
+--
 -- Name: conta_serie_asiento_borrar(uuid, smallint); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -77208,6 +77516,37 @@ end $$;
 --
 
 COMMENT ON FUNCTION public.conta_serie_asiento_guardar(p_company uuid, p_codigo smallint, p_descripcion text, p_quien_nombre text) IS 'E5a · Cambia el nombre de una serie de asientos de la empresa (solo la 1, 2, 3, 4 y 9: las que admite journal_entry.series). Administrador o encargado.';
+
+
+--
+-- Name: conta_serie_documentos(uuid, smallint, integer, date, date, integer, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_serie_documentos(p_company uuid, p_serie smallint, p_anio integer, p_desde date DEFAULT NULL::date, p_hasta date DEFAULT NULL::date, p_doc_desde integer DEFAULT NULL::integer, p_doc_hasta integer DEFAULT NULL::integer) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'id', e.id, 'numero', e.number, 'fecha', e.entry_date, 'concepto', e.concept, 'estado', e.status,
+             'origen', e.source_type, 'origen_id', e.source_id, 'documento', e.document_ref,
+             'total', (select sum(l.debit) from public.journal_line l where l.entry_id = e.id),
+             'erp10_serie', v.erp10_serie, 'erp10_documento', v.erp10_documento)
+           order by e.number)
+      from public.journal_entry e
+      join public.fiscal_year y on y.id = e.fiscal_year_id
+      left join lateral (select x.erp10_serie, x.erp10_documento from public.conta_erp10_envio x
+                          where x.entry_id = e.id and x.estado = 'en_erp10' order by x.creado_en desc limit 1) v on true
+     where e.company_id = p_company and e.series = p_serie and e.number is not null
+       and extract(year from y.starts_on)::int = p_anio
+       and e.status in ('validado', 'anulado')
+       and (p_desde is null or e.entry_date >= p_desde) and (p_hasta is null or e.entry_date <= p_hasta)
+       and (p_doc_desde is null or e.number >= p_doc_desde) and (p_doc_hasta is null or e.number <= p_doc_hasta)), '[]'::jsonb);
+end $$;
 
 
 --
@@ -137497,6 +137836,40 @@ COMMENT ON TABLE public.conta_dl1_303_4t_antes IS 'DL1 (13/11). Copia del borrad
 
 
 --
+-- Name: conta_documento_borrado; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_documento_borrado (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    serie smallint NOT NULL,
+    numero integer,
+    fecha date NOT NULL,
+    que text NOT NULL,
+    contraasiento_id uuid,
+    motivo text NOT NULL,
+    copia jsonb NOT NULL,
+    borrado_en timestamp with time zone DEFAULT now() NOT NULL,
+    borrado_por uuid,
+    borrado_por_nombre text,
+    deshecho_en timestamp with time zone,
+    deshecho_por_nombre text,
+    rehecho_entry_id uuid,
+    CONSTRAINT conta_documento_borrado_motivo_check CHECK ((length(TRIM(BOTH FROM motivo)) > 0)),
+    CONSTRAINT conta_documento_borrado_que_check CHECK ((que = ANY (ARRAY['descartado'::text, 'anulado'::text])))
+);
+
+
+--
+-- Name: TABLE conta_documento_borrado; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_documento_borrado IS 'E2 · El Borrado de documentos contables: qué se borró (descartado o anulado con su contraasiento), quién, cuándo, el motivo y una copia del asiento y sus líneas para deshacerlo.';
+
+
+--
 -- Name: conta_e03_respaldo; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -157802,6 +158175,14 @@ ALTER TABLE ONLY public.conta_diez_traspaso
 
 
 --
+-- Name: conta_documento_borrado conta_documento_borrado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_documento_borrado
+    ADD CONSTRAINT conta_documento_borrado_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_e03_respaldo conta_e03_respaldo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -164835,6 +165216,13 @@ CREATE UNIQUE INDEX conta_diez_autorizo_empresa_uq ON public.conta_diez_autorizo
 --
 
 CREATE INDEX conta_diez_base_registro_empresa ON public.conta_diez_base_registro USING btree (company_id, en);
+
+
+--
+-- Name: conta_documento_borrado_empresa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_documento_borrado_empresa ON public.conta_documento_borrado USING btree (company_id, borrado_en DESC);
 
 
 --
@@ -176146,6 +176534,38 @@ ALTER TABLE ONLY public.conta_diez_traspaso
 
 ALTER TABLE ONLY public.conta_diez_traspaso
     ADD CONSTRAINT conta_diez_traspaso_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_documento_borrado conta_documento_borrado_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_documento_borrado
+    ADD CONSTRAINT conta_documento_borrado_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_documento_borrado conta_documento_borrado_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_documento_borrado
+    ADD CONSTRAINT conta_documento_borrado_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_documento_borrado conta_documento_borrado_contraasiento_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_documento_borrado
+    ADD CONSTRAINT conta_documento_borrado_contraasiento_id_fkey FOREIGN KEY (contraasiento_id) REFERENCES public.journal_entry(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_documento_borrado conta_documento_borrado_rehecho_entry_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_documento_borrado
+    ADD CONSTRAINT conta_documento_borrado_rehecho_entry_id_fkey FOREIGN KEY (rehecho_entry_id) REFERENCES public.journal_entry(id) ON DELETE SET NULL;
 
 
 --
@@ -189922,6 +190342,19 @@ CREATE POLICY conta_diez_traspaso_leer ON public.conta_diez_traspaso FOR SELECT 
 ALTER TABLE public.conta_dl1_303_4t_antes ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: conta_documento_borrado; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_documento_borrado ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_documento_borrado conta_documento_borrado_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_documento_borrado_leer ON public.conta_documento_borrado FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_e03_respaldo; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -200443,6 +200876,15 @@ GRANT ALL ON FUNCTION public._conta_es_de_la_cuenta(p_account uuid) TO service_r
 
 
 --
+-- Name: FUNCTION _conta_es_mi_despacho(p_account uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_es_mi_despacho(p_account uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_es_mi_despacho(p_account uuid) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_es_mi_despacho(p_account uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_es_provincia(p text, p_cp text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -207461,6 +207903,15 @@ GRANT ALL ON FUNCTION public.conta_asesoria_vincular(i public.tax_advisor_invita
 
 
 --
+-- Name: FUNCTION conta_asiento_borrar(p_entry uuid, p_motivo text, p_confirmo text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_asiento_borrar(p_entry uuid, p_motivo text, p_confirmo text, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_asiento_borrar(p_entry uuid, p_motivo text, p_confirmo text, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_asiento_borrar(p_entry uuid, p_motivo text, p_confirmo text, p_quien_nombre text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_asiento_envio(p_entry uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -207476,6 +207927,15 @@ GRANT ALL ON FUNCTION public.conta_asiento_envio(p_entry uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.conta_asiento_modificar(p_entry uuid, p_cabecera jsonb, p_lineas jsonb, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_asiento_modificar(p_entry uuid, p_cabecera jsonb, p_lineas jsonb, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_asiento_modificar(p_entry uuid, p_cabecera jsonb, p_lineas jsonb, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_asiento_por_que_no_borrar(p_entry uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_asiento_por_que_no_borrar(p_entry uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_asiento_por_que_no_borrar(p_entry uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_asiento_por_que_no_borrar(p_entry uuid) TO service_role;
 
 
 --
@@ -209142,6 +209602,15 @@ GRANT ALL ON FUNCTION public.conta_direccion_facturas(p_company uuid, p_quien_no
 GRANT ALL ON FUNCTION public.conta_direccion_partir(p_texto text, p_cp text) TO anon;
 GRANT ALL ON FUNCTION public.conta_direccion_partir(p_texto text, p_cp text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_direccion_partir(p_texto text, p_cp text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_documento_borrado_deshacer(p_borrado uuid, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_documento_borrado_deshacer(p_borrado uuid, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_documento_borrado_deshacer(p_borrado uuid, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_documento_borrado_deshacer(p_borrado uuid, p_quien_nombre text) TO service_role;
 
 
 --
@@ -213835,6 +214304,15 @@ GRANT ALL ON FUNCTION public.conta_seleccion_empresas() TO service_role;
 
 
 --
+-- Name: FUNCTION conta_seleccion_empresas_de(p_despacho uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_seleccion_empresas_de(p_despacho uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_seleccion_empresas_de(p_despacho uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_seleccion_empresas_de(p_despacho uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_serie_asiento_borrar(p_company uuid, p_codigo smallint); Type: ACL; Schema: public; Owner: -
 --
 
@@ -213850,6 +214328,15 @@ GRANT ALL ON FUNCTION public.conta_serie_asiento_borrar(p_company uuid, p_codigo
 REVOKE ALL ON FUNCTION public.conta_serie_asiento_guardar(p_company uuid, p_codigo smallint, p_descripcion text, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_serie_asiento_guardar(p_company uuid, p_codigo smallint, p_descripcion text, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_serie_asiento_guardar(p_company uuid, p_codigo smallint, p_descripcion text, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_serie_documentos(p_company uuid, p_serie smallint, p_anio integer, p_desde date, p_hasta date, p_doc_desde integer, p_doc_hasta integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_serie_documentos(p_company uuid, p_serie smallint, p_anio integer, p_desde date, p_hasta date, p_doc_desde integer, p_doc_hasta integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_serie_documentos(p_company uuid, p_serie smallint, p_anio integer, p_desde date, p_hasta date, p_doc_desde integer, p_doc_hasta integer) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_serie_documentos(p_company uuid, p_serie smallint, p_anio integer, p_desde date, p_hasta date, p_doc_desde integer, p_doc_hasta integer) TO service_role;
 
 
 --
@@ -224185,6 +224672,15 @@ GRANT SELECT ON TABLE public.conta_diez_traspaso TO authenticated;
 --
 
 GRANT ALL ON TABLE public.conta_dl1_303_4t_antes TO service_role;
+
+
+--
+-- Name: TABLE conta_documento_borrado; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_documento_borrado TO anon;
+GRANT ALL ON TABLE public.conta_documento_borrado TO authenticated;
+GRANT ALL ON TABLE public.conta_documento_borrado TO service_role;
 
 
 --
