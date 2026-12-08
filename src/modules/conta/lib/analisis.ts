@@ -20,8 +20,8 @@ export const PESTANAS: readonly { id: IdPestana; nombre: string; lista: boolean 
   { id: 'balance', nombre: 'Balance y ratios', lista: false },
   { id: 'tesoreria', nombre: 'Tesorería', lista: false },
   { id: 'analitica', nombre: 'Analítica', lista: false },
-  { id: 'impuestos', nombre: 'Impuestos', lista: false },
-  { id: 'comparar', nombre: 'Comparar años', lista: false },
+  { id: 'impuestos', nombre: 'Impuestos', lista: true },
+  { id: 'comparar', nombre: 'Comparar años', lista: true },
   { id: 'presupuesto', nombre: 'Presupuesto', lista: false },
 ]
 
@@ -295,6 +295,8 @@ export interface FilaPyg {
   /** El prefijo de cuentas para abrir su mayor (solo por grupos: el modelo oficial lo coloca la base). */
   cuenta: string | null
   mes: number; anio: number; anioAnterior: number; vacia: boolean
+  /** El mismo mes del año anterior (lo enseña el informe para el cliente, E6i). */
+  mesAnioAnterior: number
 }
 
 /** «A) RESULTADO DE EXPLOTACIÓN (1 + 2 + …)» → «A) Resultado de explotación»; «1. Importe neto….» → «1. Importe neto…». */
@@ -321,13 +323,13 @@ export function filasPyg(inf: InformeCliente, vista: VistaPyg): FilaPyg[] {
     // Primero los ingresos (7) y luego los gastos (6), como la cuenta de resultados.
     const orden = (c: string) => `${c.startsWith('7') ? 0 : 1}${c}`
     for (const g of [...inf.pyg.grupos].sort((a, b) => orden(a.codigo).localeCompare(orden(b.codigo)))) {
-      filas.push({ clave: g.codigo, texto: nombreCuenta(g.nombre, g.codigo), clase: 'grupo', cuenta: g.codigo, mes: g.mes, anio: g.anio, anioAnterior: g.anioAnterior, vacia: cero(g.mes, g.anio, g.anioAnterior) })
+      filas.push({ clave: g.codigo, texto: nombreCuenta(g.nombre, g.codigo), clase: 'grupo', cuenta: g.codigo, mes: g.mes, mesAnioAnterior: g.mesAnioAnterior, anio: g.anio, anioAnterior: g.anioAnterior, vacia: cero(g.mes, g.anio, g.anioAnterior) })
       for (const s of inf.pyg.subgrupos.filter((x) => x.codigo.startsWith(g.codigo)).sort((a, b) => a.codigo.localeCompare(b.codigo))) {
-        filas.push({ clave: s.codigo, texto: nombreCuenta(s.nombre, s.codigo), clase: 'subgrupo', cuenta: s.codigo, mes: s.mes, anio: s.anio, anioAnterior: s.anioAnterior, vacia: cero(s.mes, s.anio, s.anioAnterior) })
+        filas.push({ clave: s.codigo, texto: nombreCuenta(s.nombre, s.codigo), clase: 'subgrupo', cuenta: s.codigo, mes: s.mes, mesAnioAnterior: s.mesAnioAnterior, anio: s.anio, anioAnterior: s.anioAnterior, vacia: cero(s.mes, s.anio, s.anioAnterior) })
       }
     }
-    const sum = (k: 'mes' | 'anio' | 'anioAnterior') => Math.round(inf.pyg.grupos.reduce((a, g) => a + g[k], 0) * 100) / 100
-    filas.push({ clave: 'resultado', texto: 'Resultado', clase: 'resultado', cuenta: null, mes: sum('mes'), anio: sum('anio'), anioAnterior: sum('anioAnterior'), vacia: false })
+    const sum = (k: 'mes' | 'mesAnioAnterior' | 'anio' | 'anioAnterior') => Math.round(inf.pyg.grupos.reduce((a, g) => a + g[k], 0) * 100) / 100
+    filas.push({ clave: 'resultado', texto: 'Resultado', clase: 'resultado', cuenta: null, mes: sum('mes'), mesAnioAnterior: sum('mesAnioAnterior'), anio: sum('anio'), anioAnterior: sum('anioAnterior'), vacia: false })
     return filas
   }
   const totales = inf.pyg.lineas.filter((l) => l.total)
@@ -335,7 +337,7 @@ export function filasPyg(inf: InformeCliente, vista: VistaPyg): FilaPyg[] {
   return inf.pyg.lineas.map((l) => ({
     clave: l.codigo, texto: textoLinea(l.texto), cuenta: null,
     clase: !l.total ? 'linea' : l.codigo === ultimo || l.codigo === '=C' ? 'resultado' : 'total',
-    mes: l.mes, anio: l.anio, anioAnterior: l.anioAnterior, vacia: !l.total && cero(l.mes, l.anio, l.anioAnterior),
+    mes: l.mes, mesAnioAnterior: l.mesAnioAnterior, anio: l.anio, anioAnterior: l.anioAnterior, vacia: !l.total && cero(l.mes, l.anio, l.anioAnterior),
   }))
 }
 

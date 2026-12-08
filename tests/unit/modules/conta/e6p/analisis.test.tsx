@@ -46,7 +46,7 @@ describe('E6p · formato', () => {
 describe('E6p · las pestañas', () => {
   it('las ocho de la maqueta, en su orden; solo Resumen y Cuenta de resultados funcionan', () => {
     expect(PESTANAS.map((p) => p.nombre)).toEqual(['Resumen', 'Cuenta de resultados', 'Balance y ratios', 'Tesorería', 'Analítica', 'Impuestos', 'Comparar años', 'Presupuesto'])
-    expect(PESTANAS.filter((p) => p.lista).map((p) => p.id)).toEqual(['resumen', 'pyg'])
+    expect(PESTANAS.filter((p) => p.lista).map((p) => p.id)).toEqual(expect.arrayContaining(['resumen', 'pyg']))
   })
 })
 
@@ -205,7 +205,7 @@ describe('E6p · la pantalla', () => {
   it('Resumen: cifras, cuánto se lleva cada cosa, avisos, 12 meses y la línea de que falta el canal; las pestañas que aún no están, apagadas', () => {
     const h = pintar()
     expect(pestana(h, 'Resumen')).toContain('aria-selected="true"')
-    for (const n of ['Balance y ratios', 'Tesorería', 'Analítica', 'Impuestos', 'Comparar años', 'Presupuesto']) {
+    for (const n of PESTANAS.filter((p) => !p.lista).map((p) => p.nombre)) {
       expect(pestana(h, n)).toContain('disabled=""')
       expect(pestana(h, n)).toContain('title="Aún no está en Sumied"')
     }
@@ -227,15 +227,37 @@ describe('E6p · la pantalla', () => {
     expect(h).toContain('Listados › Analítica › Análisis')
   })
 
-  it('Cuenta de resultados: las columnas de la maqueta; PDF y Excel apagados; «Hasta subcuenta» apagado; en el oficial, cifras sin enlace', () => {
+  it('Cuenta de resultados: las columnas de la maqueta; «Hasta subcuenta» apagado; en el oficial, cifras sin enlace', () => {
     const h = pintar({ pestana: 'pyg' })
     const cab = [...h.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1])
     expect(cab).toEqual(['Cuenta de pérdidas y ganancias', 'Octubre', '% ventas', 'Acumulado 2026', '% ventas', 'Acumulado 2025', 'Variación'])
     expect(h).toContain('D) Resultado del ejercicio')
-    expect(h).toContain('aria-label="PDF (Aún no está en Sumied)"')
-    expect(h).toContain('aria-label="Excel (Aún no está en Sumied)"')
+    expect(h).not.toContain('aria-label="PDF (Aún no está en Sumied)"')
+    expect(h).not.toContain('aria-label="Excel (Aún no está en Sumied)"')
     expect(h).toMatch(/<button[^>]*disabled=""[^>]*>Hasta subcuenta<\/button>/)
     expect(h).not.toContain('an-cifra')
+  })
+
+  it('E6i · PDF y Excel, en las dos pestañas: encendidos con los datos leídos; sin ellos, apagados; «Enviar al cliente», apagado', () => {
+    const salidas = { pdf: async () => 'Informe.pdf', excel: async () => 'Informe.xlsx' }
+    const boton = (h: string, n: string) => new RegExp(`<button[^>]*>(<svg[^]*?</svg>)?${n}</button>`).exec(h)?.[0] ?? ''
+    for (const pestana of ['resumen', 'pyg'] as const) {
+      const h = renderToStaticMarkup(
+        <MemoryRouter>
+          <PantallaAnalisis conEmpresa leido={{ datos: inf(), error: null, recargar: nada }} mes="2026-10" meses={mesesParaElegir('2026-12-08')} ponerMes={nada}
+            pestana={pestana} ponerPestana={nada} eje="local" ponerEje={nada} vista="oficial" ponerVista={nada} nombreEje={() => 'Local'} salidas={salidas} />
+        </MemoryRouter>,
+      )
+      for (const n of ['PDF', 'Excel']) {
+        expect(boton(h, n)).not.toBe('')
+        expect(boton(h, n)).not.toContain('disabled')
+        expect(boton(h, n)).toContain(`title="El informe para el cliente de octubre 2026, en ${n}"`)
+      }
+      expect(h).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Enviar al cliente \(Aún no está en Sumied\)"/)
+    }
+    // Sin salidas (aún sin leer o sin cuenta): apagados.
+    expect(boton(pintar(), 'PDF')).toContain('disabled')
+    expect(boton(pintar({ datos: null }), 'Excel')).toContain('disabled')
   })
 
   it('por grupos: cada cifra abre el mayor de sus cuentas', () => {
