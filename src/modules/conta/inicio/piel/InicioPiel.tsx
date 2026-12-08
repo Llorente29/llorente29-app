@@ -11,9 +11,9 @@
 // Cada cifra sale de lo que ya se lee en otro sitio (y lo dice su pie): nada inventado. Lo que no se ha podido leer dice
 // que no se ha podido, con «Reintentar»; nunca un 0.
 
-import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowDown, ArrowUp, EyeOff, FilePlus2, GripVertical, Plus, RotateCcw, SlidersHorizontal, Check } from 'lucide-react'
+import { Check, FilePlus2, Plus } from 'lucide-react'
 import {
   rutaAsiento, rutaBancos, rutaCompras, rutaDocumentos, rutaImpuestos, rutaLibroDiario, rutaNuevoAsiento, rutaRecibidaAMano, rutaTerceros,
 } from '@/config/navegacion'
@@ -21,9 +21,8 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
-import { useEstadoDeVentana } from '@/modules/conta/nucleo/ventanas/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { diaDeHoy, horaEnMadrid, primerNombre, saludo, trimestreDe } from '@/modules/conta/lib/inicio'
+import { trimestreDe } from '@/modules/conta/lib/inicio'
 import { nombreMes } from '@/modules/conta/lib/diario'
 import { leerCierres, leerEjercicios } from '@/modules/conta/services/diarioService'
 import { ivaDelTrimestre } from '@/modules/conta/services/inicioService'
@@ -32,33 +31,18 @@ import { cifrasTerceros } from '@/modules/conta/lib/cifrasLibro'
 import { useImpuestoEmpresa } from '@/modules/conta/hooks/useImpuestoEmpresa'
 import { formatoImporte as cifra } from '@/modules/conta/nucleo/piezas/logica'
 import { fechaVista } from '@/modules/conta/nucleo/ficha/teclas'
-import { BarraTeclas, Boton } from '@/modules/conta/piel/piezas'
-import {
-  COLUMNAS, ESTANDAR, TAMANOS, TARJETAS, anadir, cambiarTamano, esEstandar, estadoDelAnio, fraseDelAnio, mesesDelEjercicio, moverA, moverUno, quePuedesAnadir, quitar,
-  type ConfigInicio, type IdTarjeta, type MesDelAnio, type Tamano,
-} from './inicioPiel'
+import { Boton } from '@/modules/conta/piel/piezas'
+import { CATALOGO, estadoDelAnio, fraseDelAnio, mesesDelEjercicio, type IdTarjeta, type MesDelAnio } from './inicioPiel'
 import { origenCorto, porRevisarPorMes, ultimosAsientos } from './servicioInicioPiel'
-import { useConfigInicio } from './useConfigInicio'
-import './inicioPiel.css'
-
-const veces = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`
+import { Fallo, Leyendo, MarcoInicio, Tarjeta } from '../marco/MarcoInicio'
+import { veces } from '../marco/configInicio'
 
 /** `avisos`: los del Inicio de hoy que interrumpen (alta a medias, traer de Diez o de ERP10, la factura de comisión que falta). */
 export default function InicioPiel({ avisos }: { avisos?: ReactNode }) {
-  const { accountId, userName } = useCuentaConta()
+  const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
   const navegar = useNavigate()
   const hoy = hoyEnMadrid()
-  const { config, guardar } = useConfigInicio()
-  // Personalizando: lo que se va cambiando (no se guarda hasta «Guardar mi Inicio»).
-  const [borrador, setBorrador] = useState<ConfigInicio | null>(null)
-  const [elegida, setElegida] = useState<IdTarjeta | null>(null)
-  const [arrastrando, setArrastrando] = useState<IdTarjeta | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
-  const viendo = borrador ?? config
-  useEstadoDeVentana(borrador
-    ? { texto: 'Personalizando · solo lo ves tú hasta guardar', tono: 'mano' }
-    : { texto: esEstandar(config) ? 'Configuración estándar' : 'Tu Inicio', tono: 'normal' })
 
   // El año: el ejercicio de hoy, sus cierres y lo que queda por revisar en cada mes.
   const companyId = activa?.id ?? null
@@ -69,35 +53,7 @@ export default function InicioPiel({ avisos }: { avisos?: ReactNode }) {
   const meses = useMemo(() => (ejercicio && cierres.datos && revisar.datos ? estadoDelAnio(mesesDelEjercicio(ejercicio.inicio, ejercicio.fin), hoy, cierres.datos, revisar.datos) : null),
     [ejercicio, cierres.datos, revisar.datos, hoy])
 
-  function empezar() { setBorrador(config); setElegida(null); setAviso(null) }
-  function cancelar() { setBorrador(null); setElegida(null) }
-  async function guardarMiInicio() {
-    if (!borrador) return
-    const donde = await guardar(esEstandar(borrador) ? null : borrador)
-    setBorrador(null); setElegida(null)
-    setAviso(donde === 'perfil' ? 'Guardado: así verás tu Inicio en cualquier ordenador.' : 'Guardado en este navegador (no he podido guardarlo en tu perfil).')
-  }
-  useEffect(() => {
-    if (!borrador) return
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); cancelar() }
-      else if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); void guardarMiInicio() }
-      else if (elegida && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); setBorrador((b) => (b ? moverUno(b, elegida, e.key === 'ArrowUp' ? -1 : 1) : b)) }
-      else if (elegida && e.key === 'Delete') { e.preventDefault(); setBorrador((b) => (b ? quitar(b, elegida) : b)); setElegida(null) }
-    }
-    window.addEventListener('keydown', tecla)
-    return () => window.removeEventListener('keydown', tecla)
-  })
-
   if (!accountId || !activa || !companyId) return <div className="ip"><p className="ip-nada">Elige una empresa para ver su Inicio.</p></div>
-
-  const soltar = (destino: IdTarjeta | null) => (e: DragEvent) => {
-    e.preventDefault()
-    const id = (e.dataTransfer.getData('text/plain') || arrastrando) as IdTarjeta | null
-    if (id && borrador) setBorrador(moverA(borrador, id, destino))
-    setArrastrando(null)
-  }
-  const arrastrar = (id: IdTarjeta) => (e: DragEvent) => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setArrastrando(id) }
 
   const contenido = (id: IdTarjeta): ReactNode => {
     switch (id) {
@@ -112,113 +68,16 @@ export default function InicioPiel({ avisos }: { avisos?: ReactNode }) {
   }
 
   return (
-    <div className="ip" data-prueba="inicio-piel" data-personalizando={borrador ? 'si' : undefined}>
-      <header className="ip-cabeza">
-        <div>
-          <h2>{saludo(horaEnMadrid())}{primerNombre(userName) ? `, ${primerNombre(userName)}` : ''}</h2>
-          <p>{diaDeHoy(hoy)}{meses ? ` · ${fraseDelAnio(meses, hoy, nombreMes)}` : ''}</p>
-        </div>
-        <div className="ip-acciones">
-          {borrador ? <>
-            <Boton icono={<RotateCcw />} onClick={() => setBorrador(ESTANDAR)} disabled={esEstandar(borrador)} title="Vuelve a las tarjetas de serie (no se guarda hasta «Guardar mi Inicio»)">Restablecer estándar</Boton>
-            <Boton onClick={cancelar} tecla="Esc">Cancelar</Boton>
-            <Boton tipo="primario" icono={<Check />} onClick={() => void guardarMiInicio()} tecla="Ctrl ↵">Guardar mi Inicio</Boton>
-          </> : <>
-            <Boton icono={<SlidersHorizontal />} onClick={empezar} className="ip-personalizar" data-prueba="personalizar-inicio" title="Elige qué tarjetas ves, su orden y su tamaño">Personalizar</Boton>
-            <Link className="pl-boton" to={rutaRecibidaAMano()}><FilePlus2 />Nueva factura recibida</Link>
-            <Link className="pl-boton" data-tipo="primario" to={rutaNuevoAsiento()}><Plus />Nuevo asiento</Link>
-          </>}
-        </div>
-      </header>
-      {avisos && !borrador && <div className="ip-avisos">{avisos}</div>}
-      {aviso && !borrador && <p className="ip-aviso" role="status">{aviso} <button type="button" onClick={() => setAviso(null)}>Vale</button></p>}
-      <div className="ip-cuerpo">
-        <div className="ip-rejilla" onDragOver={borrador ? (e) => e.preventDefault() : undefined} onDrop={borrador ? soltar(null) : undefined}>
-          {viendo.tarjetas.length === 0 && <p className="ip-nada">No tienes ninguna tarjeta. {borrador ? 'Añade alguna desde la derecha.' : <button type="button" className="ip-enlace" onClick={empezar}>Personalizar</button>}</p>}
-          {viendo.tarjetas.map((t) => (
-            <section key={t.id} className="ip-tarjeta" data-tarjeta={t.id} data-tamano={t.tamano} style={{ gridColumn: `span ${COLUMNAS[t.tamano]}` }}
-              aria-label={TARJETAS.find((x) => x.id === t.id)?.titulo} data-elegida={borrador && elegida === t.id ? 'si' : undefined} data-arrastrando={arrastrando === t.id ? 'si' : undefined}
-              draggable={!!borrador} onDragStart={borrador ? arrastrar(t.id) : undefined} onDragEnd={() => setArrastrando(null)}
-              onDragOver={borrador ? (e) => { e.preventDefault(); e.stopPropagation() } : undefined} onDrop={borrador ? (e) => { e.stopPropagation(); soltar(t.id)(e) } : undefined}
-              onClick={borrador ? () => setElegida(t.id) : undefined}>
-              {contenido(t.id)}
-              {borrador && (
-                <div className="ip-encima">
-                  <span className="ip-asa"><GripVertical aria-hidden="true" />{TARJETAS.find((x) => x.id === t.id)?.titulo}</span>
-                  <span className="ip-encima-botones">
-                    <span className="pl-segmentos" role="group" aria-label="Tamaño">
-                      {TAMANOS.map((z) => <button key={z.clave} type="button" className="pl-segmento" aria-pressed={t.tamano === z.clave}
-                        onClick={(e) => { e.stopPropagation(); setBorrador(cambiarTamano(borrador, t.id, z.clave as Tamano)) }}>{z.texto}</button>)}
-                    </span>
-                    <Boton icono={<EyeOff />} onClick={(e) => { e.stopPropagation(); setBorrador(quitar(borrador, t.id)) }}>Quitar</Boton>
-                  </span>
-                </div>
-              )}
-            </section>
-          ))}
-        </div>
-        {borrador && (
-          <aside className="ip-panel" aria-label="Personalizar el Inicio">
-            <h3>Personalizar el Inicio</h3>
-            <p className="ip-panel-sub">Marca las tarjetas que quieres ver y ordénalas.</p>
-            <p className="ip-panel-nota">Lo de serie sirve para casi todos. Si no quieres complicarte, no toques nada: siempre puedes volver a ello con «Restablecer estándar». Lo que guardes es solo tuyo.</p>
-            <h4>En tu Inicio <small>arrastra o usa las flechas</small></h4>
-            <ul className="ip-panel-lista" onDragOver={(e) => e.preventDefault()} onDrop={soltar(null)}>
-              {borrador.tarjetas.map((t, i) => {
-                const d = TARJETAS.find((x) => x.id === t.id)!
-                return (
-                  <li key={t.id} draggable onDragStart={arrastrar(t.id)} onDragEnd={() => setArrastrando(null)} data-elegida={elegida === t.id ? 'si' : undefined}
-                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation() }} onDrop={(e) => { e.stopPropagation(); soltar(t.id)(e) }}>
-                    <GripVertical className="ip-asa-i" aria-hidden="true" />
-                    <input type="checkbox" checked aria-label={`Quitar «${d.titulo}»`} onChange={() => setBorrador(quitar(borrador, t.id))} />
-                    <button type="button" className="ip-panel-nombre" onClick={() => setElegida(t.id)}><b>{d.titulo}</b><small>{d.dice}</small></button>
-                    <span className="ip-flechas">
-                      <button type="button" aria-label={`Subir «${d.titulo}»`} disabled={i === 0} onClick={() => setBorrador(moverUno(borrador, t.id, -1))}><ArrowUp aria-hidden="true" /></button>
-                      <button type="button" aria-label={`Bajar «${d.titulo}»`} disabled={i === borrador.tarjetas.length - 1} onClick={() => setBorrador(moverUno(borrador, t.id, 1))}><ArrowDown aria-hidden="true" /></button>
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-            {quePuedesAnadir(borrador).length > 0 && <>
-              <h4>Puedes añadir</h4>
-              <ul className="ip-panel-lista ip-panel-anadir">
-                {quePuedesAnadir(borrador).map((d) => (
-                  <li key={d.id}>
-                    <input type="checkbox" checked={false} aria-label={`Añadir «${d.titulo}»`} onChange={() => setBorrador(anadir(borrador, d.id))} />
-                    <button type="button" className="ip-panel-nombre" onClick={() => setBorrador(anadir(borrador, d.id))}><b>{d.titulo}</b><small>{d.dice}</small></button>
-                  </li>
-                ))}
-              </ul>
-            </>}
-          </aside>
-        )}
-      </div>
-      <BarraTeclas
-        teclas={borrador
-          ? [['Clic', 'elegir tarjeta'], ['Alt ↑ ↓', 'mover'], ['Supr', 'quitar'], ['Ctrl ↵', 'guardar'], ['Esc', 'cancelar']]
-          : [['Intro', 'abre'], ['Tab', 'siguiente'], ['Ctrl F1', 'cinta']]}
-        derecha={`Inicio de Contabilidad · ${veces(viendo.tarjetas.length, 'tarjeta', 'tarjetas')}${ejercicio ? ` · ejercicio ${ejercicio.code}` : ''}`} />
-    </div>
+    <MarcoInicio clave="conta" modulo="Contabilidad" catalogo={CATALOGO} contenido={contenido} avisos={avisos}
+      frase={meses ? fraseDelAnio(meses, hoy, nombreMes) : null} pie={ejercicio ? `ejercicio ${ejercicio.code}` : null}
+      acciones={<>
+        <Link className="pl-boton" to={rutaRecibidaAMano()}><FilePlus2 />Nueva factura recibida</Link>
+        <Link className="pl-boton" data-tipo="primario" to={rutaNuevoAsiento()}><Plus />Nuevo asiento</Link>
+      </>} />
   )
 }
 
 // ── Las tarjetas ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-function Tarjeta({ titulo, nota, accion, pie, children }: { titulo: string; nota?: ReactNode; accion?: ReactNode; pie?: ReactNode; children: ReactNode }) {
-  return (
-    <>
-      <header className="ip-t-cabeza"><h3>{titulo}</h3>{nota && <span className="ip-t-nota">{nota}</span>}{accion}</header>
-      <div className="ip-t-cuerpo">{children}</div>
-      {pie && <footer className="ip-t-pie">{pie}</footer>}
-    </>
-  )
-}
-
-function Fallo({ texto, reintentar }: { texto: string; reintentar: () => void }) {
-  return <p className="ip-fallo" role="alert">No he podido leerlo: {texto} <button type="button" className="ip-enlace" onClick={reintentar}>Reintentar</button></p>
-}
-const Leyendo = () => <p className="ip-leyendo" aria-busy="true">Leyendo…</p>
 
 function TarjetaAnio({ meses, codigo, fallo, sinEjercicio, reintentar, alAbrir }: {
   meses: MesDelAnio[] | null; codigo: string | null; fallo: string | null; sinEjercicio: boolean; reintentar: () => void; alAbrir: () => void

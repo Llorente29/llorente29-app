@@ -81,6 +81,8 @@ import { Cinta } from './Cinta'
 import { useMiAcceso } from '@/modules/conta/administracion/useMiAcceso'
 import { puedeBoton, puedeModulo } from '@/modules/conta/administracion/permisos'
 import { CintaSegunPiel } from '@/modules/conta/piel/Piel'
+import { useAspectoDelMarco } from '@/modules/conta/piel/useAspecto'
+import { CON_INICIO, ModuloDelMarcoContexto, type ModuloDelMarco } from './moduloDelMarco'
 import { Modulos } from './Modulos'
 import { PestanasTrabajo } from './PestanasTrabajo'
 import { VentanaDeTrabajo } from './ventanas/VentanaDeTrabajo'
@@ -289,10 +291,15 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
     if (x.accion === 'buscar') { setBuscando(true); return }
     if (x.ruta) navegar(conConsulta(rutaConta(x.ruta), consulta))
   }
+  // D5 · Con el aspecto nuevo, cada módulo tiene su Inicio: al elegir un módulo que ya lo tiene, su cinta y su Inicio (la ventana de Inicio
+  // enseña el del módulo elegido). Sin el aspecto nuevo, como siempre: la primera pantalla de su cinta.
+  const aspectoNuevo = useAspectoDelMarco()
+  const moduloDelMarco: ModuloDelMarco = useMemo(() => ({ modulo, ctx: ctxListo ? ctx : null }), [modulo, ctxListo, ctx])
   const elegirModulo = (m: Modulo) => {
     setModulo(m.id)
     const suya = cintaVisible(m, ctx, { produccion })
     const p = suya.find((x) => x.id === ENTRADA[m.id]) ?? suya[0]
+    if (aspectoNuevo && CON_INICIO.has(m.id)) { if (p) setPestanaCinta(p.id); irA(INICIO); return }
     if (!p) return
     setPestanaCinta(p.id)
     const primero = p.grupos.flatMap((g) => g.botones).find((x) => x.ruta)
@@ -460,6 +467,7 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
           novedades={() => navegar(rutaConta('ayuda/novedades'))} documentos={() => navegar(rutaPuerta())} />} />
       </CintaSegunPiel>
       <VentanasContexto.Provider value={ventanaApi}>
+      <ModuloDelMarcoContexto.Provider value={moduloDelMarco}>
       <div className="k-cuerpo">
         <Modulos modulos={modulos} elegido={modulo} elegir={elegirModulo} />
         <div className="k-trabajo">
@@ -493,6 +501,7 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
           </div>
         </div>
       </div>
+      </ModuloDelMarcoContexto.Provider>
       </VentanasContexto.Provider>
       <footer className="k-estado k-oculto" aria-label="Cómo va la empresa">
         {estadoFrases.map((f) => (
