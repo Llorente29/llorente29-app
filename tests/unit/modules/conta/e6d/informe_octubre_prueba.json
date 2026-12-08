@@ -1,0 +1,1477 @@
+{
+    "mes": "2026-10",
+    "pyg": {
+        "grupos": [
+            {
+                "mes": -11560.13,
+                "anio": -92060.13,
+                "codigo": "60",
+                "nombre": "COMPRAS",
+                "anio_anterior": -1000.00,
+                "mes_anio_anterior": -1000.00
+            },
+            {
+                "mes": -21207.18,
+                "anio": -82986.04,
+                "codigo": "62",
+                "nombre": "SERVICIOS EXTERIORES",
+                "anio_anterior": -5410.69,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": -12611.98,
+                "anio": -16611.98,
+                "codigo": "64",
+                "nombre": "GASTOS DE PERSONAL",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": -1071.84,
+                "anio": -1071.84,
+                "codigo": "66",
+                "nombre": "GASTOS FINANCIEROS",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": -6808.03,
+                "anio": -6808.03,
+                "codigo": "67",
+                "nombre": "PÉRDIDAS PROCEDENTES DE ACTIVOS NO CORRIENTES Y GASTOS EXCEPCIONALES",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": 75803.36,
+                "anio": 160303.36,
+                "codigo": "70",
+                "nombre": "VENTAS DE MERCADERÍAS, DE PRODUCCIÓN PROPIA, DE SERVICIOS, ETC",
+                "anio_anterior": 1000.00,
+                "mes_anio_anterior": 1000.00
+            },
+            {
+                "mes": 12.98,
+                "anio": 12.98,
+                "codigo": "76",
+                "nombre": "INGRESOS FINANCIEROS",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": 63.51,
+                "anio": 63.51,
+                "codigo": "77",
+                "nombre": "BENEFICIOS PROCEDENTES DE ACTIVOS NO CORRIENTES E INGRESOS EXCEPCIONALES",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            }
+        ],
+        "lineas": [
+            {
+                "mes": 75803.36,
+                "anio": 160303.36,
+                "nivel": 2,
+                "padre": null,
+                "texto": "1. Importe neto de la cifra de negocios.",
+                "total": false,
+                "codigo": "1",
+                "a_crear": false,
+                "anio_anterior": 1000.00,
+                "mes_anio_anterior": 1000.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "2. Variación de existencias de productos terminados y en curso de fabricación.",
+                "total": false,
+                "codigo": "2",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "3. Trabajos realizados por la empresa para su activo.",
+                "total": false,
+                "codigo": "3",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": -11560.13,
+                "anio": -92060.13,
+                "nivel": 2,
+                "padre": null,
+                "texto": "4. Aprovisionamientos.",
+                "total": false,
+                "codigo": "4",
+                "a_crear": false,
+                "anio_anterior": -1000.00,
+                "mes_anio_anterior": -1000.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "5. Otros ingresos de explotación.",
+                "total": false,
+                "codigo": "5",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": -12611.98,
+                "anio": -16611.98,
+                "nivel": 2,
+                "padre": null,
+                "texto": "6. Gastos de personal.",
+                "total": false,
+                "codigo": "6",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": -21207.18,
+                "anio": -82986.04,
+                "nivel": 2,
+                "padre": null,
+                "texto": "7. Otros gastos de explotación.",
+                "total": false,
+                "codigo": "7",
+                "a_crear": false,
+                "anio_anterior": -5410.69,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "8. Amortización del inmovilizado.",
+                "total": false,
+                "codigo": "8",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "9. Imputación de subvenciones de inmovilizado no financiero y otras.",
+                "total": false,
+                "codigo": "9",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "10. Excesos de provisiones.",
+                "total": false,
+                "codigo": "10",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "11. Deterioro y resultado por enajenaciones del inmovilizado.",
+                "total": false,
+                "codigo": "11",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "Diferencia negativa de combinaciones de negocio.",
+                "total": false,
+                "codigo": "DN",
+                "a_crear": true,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": -6744.52,
+                "anio": -6744.52,
+                "nivel": 2,
+                "padre": null,
+                "texto": "Otros resultados.",
+                "total": false,
+                "codigo": "OR",
+                "a_crear": true,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 23679.55,
+                "anio": -38099.31,
+                "nivel": 1,
+                "padre": null,
+                "texto": "A) RESULTADO DE EXPLOTACIÓN (1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11)",
+                "total": true,
+                "codigo": "=A",
+                "a_crear": false,
+                "anio_anterior": -5410.69,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 12.98,
+                "anio": 12.98,
+                "nivel": 2,
+                "padre": null,
+                "texto": "12. Ingresos financieros.",
+                "total": false,
+                "codigo": "12",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": -1071.84,
+                "anio": -1071.84,
+                "nivel": 2,
+                "padre": null,
+                "texto": "13. Gastos financieros.",
+                "total": false,
+                "codigo": "13",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "14. Variación de valor razonable en instrumentos financiero.",
+                "total": false,
+                "codigo": "14",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "15. Diferencias de cambio.",
+                "total": false,
+                "codigo": "15",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "16. Deterioro y resultado por enajenaciones de instrumentos financieros.",
+                "total": false,
+                "codigo": "16",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": -1058.86,
+                "anio": -1058.86,
+                "nivel": 1,
+                "padre": null,
+                "texto": "B) RESULTADO FINANCIERO (12 + 13 + 14 + 15 + 16)",
+                "total": true,
+                "codigo": "=B",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 22620.69,
+                "anio": -39158.17,
+                "nivel": 1,
+                "padre": null,
+                "texto": "C) RESULTADO ANTES DE IMPUESTOS (A + B)",
+                "total": true,
+                "codigo": "=C",
+                "a_crear": false,
+                "anio_anterior": -5410.69,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 0.00,
+                "anio": 0.00,
+                "nivel": 2,
+                "padre": null,
+                "texto": "17. Impuestos sobre beneficios.",
+                "total": false,
+                "codigo": "17",
+                "a_crear": false,
+                "anio_anterior": 0.00,
+                "mes_anio_anterior": 0.00
+            },
+            {
+                "mes": 22620.69,
+                "anio": -39158.17,
+                "nivel": 1,
+                "padre": null,
+                "texto": "D) RESULTADO DEL EJERCICIO (C + 17)",
+                "total": true,
+                "codigo": "=D",
+                "a_crear": false,
+                "anio_anterior": -5410.69,
+                "mes_anio_anterior": 0.00
+            }
+        ],
+        "subgrupos": [
+            {
+                "mes": -11560.13,
+                "anio": -92060.13,
+                "codigo": "600",
+                "nombre": "Compras de mercaderías",
+                "anio_anterior": -1000.00,
+                "mes_anio_anterior": -1000.00
+            },
+            {
+                "mes": -1591.00,
+                "anio": -1591.00,
+                "codigo": "621",
+                "nombre": "Arrendamientos y cánones",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": -13685.28,
+                "anio": -13685.28,
+                "codigo": "623",
+                "nombre": "Servicios de profesionales independientes",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": -5930.90,
+                "anio": -67709.76,
+                "codigo": "629",
+                "nombre": "Otros servicios",
+                "anio_anterior": -5410.69,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": -9000.00,
+                "anio": -13000.00,
+                "codigo": "640",
+                "nombre": "Sueldos y salarios",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": -3611.98,
+                "anio": -3611.98,
+                "codigo": "642",
+                "nombre": "Seguridad Social a cargo de la empresa",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": -1071.84,
+                "anio": -1071.84,
+                "codigo": "662",
+                "nombre": "Intereses de deudas",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": -6808.03,
+                "anio": -6808.03,
+                "codigo": "678",
+                "nombre": "Gastos excepcionales",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": 42079.54,
+                "anio": 42079.54,
+                "codigo": "700",
+                "nombre": "Ventas de mercaderías",
+                "anio_anterior": 1000.00,
+                "mes_anio_anterior": 1000.00
+            },
+            {
+                "mes": 33723.82,
+                "anio": 118223.82,
+                "codigo": "705",
+                "nombre": "Prestaciones de servicios",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": 12.98,
+                "anio": 12.98,
+                "codigo": "769",
+                "nombre": "Otros ingresos financieros",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            },
+            {
+                "mes": 63.51,
+                "anio": 63.51,
+                "codigo": "778",
+                "nombre": "Ingresos excepcionales",
+                "anio_anterior": 0,
+                "mes_anio_anterior": 0
+            }
+        ]
+    },
+    "serie": [
+        {
+            "mes": "2025-11",
+            "gastos": 1000.00,
+            "compras": 0.00,
+            "sueldos": 0.00,
+            "ingresos": 0.00,
+            "personal": 0.00,
+            "resultado": -1000.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2025-12",
+            "gastos": 0.00,
+            "compras": 0.00,
+            "sueldos": 0.00,
+            "ingresos": 0.00,
+            "personal": 0.00,
+            "resultado": 0.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-01",
+            "gastos": 10500.00,
+            "compras": 10000.00,
+            "sueldos": 500.00,
+            "ingresos": 10500.00,
+            "personal": 500.00,
+            "resultado": 0.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-02",
+            "gastos": 10000.00,
+            "compras": 10000.00,
+            "sueldos": 0.00,
+            "ingresos": 10000.00,
+            "personal": 0.00,
+            "resultado": 0.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-03",
+            "gastos": 72278.86,
+            "compras": 10000.00,
+            "sueldos": 500.00,
+            "ingresos": 10500.00,
+            "personal": 500.00,
+            "resultado": -61778.86,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-04",
+            "gastos": 10500.00,
+            "compras": 10000.00,
+            "sueldos": 500.00,
+            "ingresos": 10500.00,
+            "personal": 500.00,
+            "resultado": 0.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-05",
+            "gastos": 10500.00,
+            "compras": 10000.00,
+            "sueldos": 500.00,
+            "ingresos": 10500.00,
+            "personal": 500.00,
+            "resultado": 0.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-06",
+            "gastos": 10500.00,
+            "compras": 10000.00,
+            "sueldos": 500.00,
+            "ingresos": 10500.00,
+            "personal": 500.00,
+            "resultado": 0.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-07",
+            "gastos": 10500.00,
+            "compras": 10000.00,
+            "sueldos": 500.00,
+            "ingresos": 10500.00,
+            "personal": 500.00,
+            "resultado": 0.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-08",
+            "gastos": 10500.00,
+            "compras": 10000.00,
+            "sueldos": 500.00,
+            "ingresos": 10500.00,
+            "personal": 500.00,
+            "resultado": 0.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-09",
+            "gastos": 1000.00,
+            "compras": 500.00,
+            "sueldos": 500.00,
+            "ingresos": 1000.00,
+            "personal": 500.00,
+            "resultado": 0.00,
+            "amortizaciones": 0.00
+        },
+        {
+            "mes": "2026-10",
+            "gastos": 53259.16,
+            "compras": 11560.13,
+            "sueldos": 9000.00,
+            "ingresos": 75879.85,
+            "personal": 12611.98,
+            "resultado": 22620.69,
+            "amortizaciones": 0.00
+        }
+    ],
+    "avisos": [
+        {
+            "tipo": "sin_local",
+            "gasto": 53259.16,
+            "nivel": "aviso",
+            "ingreso": 75879.85,
+            "gasto_comun": 13685.28,
+            "ingreso_comun": 0.00,
+            "gasto_sin_local": 27496.05,
+            "pct_gasto_comun": 25.7,
+            "comun_se_reparte": false,
+            "ingreso_sin_local": 33800.31,
+            "ingreso_sin_marca": 33800.31,
+            "pct_ingreso_comun": 0.0,
+            "pct_gasto_sin_local": 51.6,
+            "pct_ingreso_sin_local": 44.5,
+            "pct_ingreso_sin_marca": 44.5
+        },
+        {
+            "tipo": "compras_bajas",
+            "meses": [
+                {
+                    "mes": "2025-11",
+                    "compras": 0.00
+                },
+                {
+                    "mes": "2025-12",
+                    "compras": 0.00
+                },
+                {
+                    "mes": "2026-09",
+                    "compras": 500.00
+                }
+            ],
+            "nivel": "aviso",
+            "mediana": 10000.00
+        },
+        {
+            "tipo": "nominas_faltan",
+            "meses": [
+                "2026-02"
+            ],
+            "nivel": "aviso"
+        },
+        {
+            "tipo": "sin_amortizaciones",
+            "nivel": "aviso",
+            "inmovilizado": 4496.00
+        },
+        {
+            "tipo": "local_sin_personal",
+            "nivel": "info",
+            "locales": [
+                {
+                    "id": "e6d00000-0000-4000-8000-000000000022",
+                    "nombre": "Local E6d dos",
+                    "ingresos": 2000.00
+                }
+            ]
+        }
+    ],
+    "modelo": "abreviado",
+    "ratios": {
+        "actual": {
+            "roa": {
+                "valor": -0.2256,
+                "motivo": null
+            },
+            "roe": {
+                "valor": null,
+                "motivo": "El patrimonio neto es negativo o cero: no tiene sentido."
+            },
+            "dias": 304,
+            "activo": 168875.85,
+            "pasivo": 211444.71,
+            "clientes": 161303.36,
+            "liquidez": {
+                "valor": 0.78,
+                "motivo": null
+            },
+            "autonomia": {
+                "valor": null,
+                "motivo": "El patrimonio neto es negativo o cero: no tiene sentido."
+            },
+            "dias_pago": {
+                "valor": 698,
+                "motivo": null
+            },
+            "resultado": -39158.17,
+            "dias_cobro": {
+                "valor": 306,
+                "motivo": null
+            },
+            "proveedores": 211444.71,
+            "endeudamiento": {
+                "valor": 1.2521,
+                "motivo": null
+            },
+            "cifra_negocios": 160303.36,
+            "fondo_maniobra": {
+                "valor": -47064.86,
+                "motivo": null
+            },
+            "fondos_propios": -42568.86,
+            "patrimonio_neto": -42568.86,
+            "activo_corriente": 164379.85,
+            "pasivo_corriente": 211444.71,
+            "aprovisionamientos": 92060.13,
+            "resultado_explotacion": -38099.31
+        },
+        "anterior": {
+            "roa": {
+                "valor": -1.3527,
+                "motivo": null
+            },
+            "roe": {
+                "valor": null,
+                "motivo": "El patrimonio neto es negativo o cero: no tiene sentido."
+            },
+            "dias": 304,
+            "activo": 4000.00,
+            "pasivo": 6410.69,
+            "clientes": 1000.00,
+            "liquidez": {
+                "valor": 0.62,
+                "motivo": null
+            },
+            "autonomia": {
+                "valor": null,
+                "motivo": "El patrimonio neto es negativo o cero: no tiene sentido."
+            },
+            "dias_pago": {
+                "valor": 1949,
+                "motivo": null
+            },
+            "resultado": -5410.69,
+            "dias_cobro": {
+                "valor": 304,
+                "motivo": null
+            },
+            "proveedores": 6410.69,
+            "endeudamiento": {
+                "valor": 1.6027,
+                "motivo": null
+            },
+            "cifra_negocios": 1000.00,
+            "fondo_maniobra": {
+                "valor": -2410.69,
+                "motivo": null
+            },
+            "fondos_propios": -2410.69,
+            "patrimonio_neto": -2410.69,
+            "activo_corriente": 4000.00,
+            "pasivo_corriente": 6410.69,
+            "aprovisionamientos": 1000.00,
+            "resultado_explotacion": -5410.69
+        }
+    },
+    "balance": {
+        "lineas": [
+            {
+                "lado": "activo",
+                "nivel": 1,
+                "padre": null,
+                "texto": "A) ACTIVO NO CORRIENTE",
+                "total": false,
+                "actual": 4496.00,
+                "codigo": "ACT.A",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.A",
+                "texto": "I. Inmovilizado intangible.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.A.I",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.A",
+                "texto": "II. Inmovilizado material.",
+                "total": false,
+                "actual": 4496.00,
+                "codigo": "ACT.A.II",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.A",
+                "texto": "III. Inversiones inmobiliarias.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.A.III",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.A",
+                "texto": "IV. Inversiones en empresas del grupo y asociadas a largo plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.A.IV",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.A",
+                "texto": "V. Inversiones financieras a largo plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.A.V",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.A",
+                "texto": "VI. Activos por Impuesto diferido.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.A.VI",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 1,
+                "padre": null,
+                "texto": "B) ACTIVO CORRIENTE",
+                "total": false,
+                "actual": 164379.85,
+                "codigo": "ACT.B",
+                "a_crear": false,
+                "anterior": 4000.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.B",
+                "texto": "I. Activos no corrientes mantenidos para la venta.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.B.I",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.B",
+                "texto": "II. Existencias.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.B.II",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.B",
+                "texto": "III. Deudores comerciales y otras cuentas a cobrar.",
+                "total": false,
+                "actual": 161303.36,
+                "codigo": "ACT.B.III",
+                "a_crear": false,
+                "anterior": 1000.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 3,
+                "padre": "ACT.B.III",
+                "texto": "1. Clientes por ventas y prestaciones de servicios.",
+                "total": false,
+                "actual": 161303.36,
+                "codigo": "ACT.B.III.1",
+                "a_crear": false,
+                "anterior": 1000.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 3,
+                "padre": "ACT.B.III",
+                "texto": "2. Accionistas (socios) por desembolsos exigidos.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.B.III.2",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 3,
+                "padre": "ACT.B.III",
+                "texto": "3. Otros deudores.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.B.III.3",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.B",
+                "texto": "IV. Inversiones en empresas del grupo y asociadas a corto plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.B.IV",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.B",
+                "texto": "V. Inversiones financieras a corto plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.B.V",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.B",
+                "texto": "VI. Periodificaciones a corto plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "ACT.B.VI",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 2,
+                "padre": "ACT.B",
+                "texto": "VII. Efectivo y otros activos líquidos equivalentes.",
+                "total": false,
+                "actual": 3076.49,
+                "codigo": "ACT.B.VII",
+                "a_crear": false,
+                "anterior": 3000.00
+            },
+            {
+                "lado": "activo",
+                "nivel": 1,
+                "padre": null,
+                "texto": "TOTAL ACTIVO (A + B)",
+                "total": true,
+                "actual": 168875.85,
+                "codigo": "=ACT.TOTAL",
+                "a_crear": false,
+                "anterior": 4000.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 1,
+                "padre": null,
+                "texto": "A) PATRIMONIO NETO",
+                "total": false,
+                "actual": -42568.86,
+                "codigo": "PNP.A",
+                "a_crear": false,
+                "anterior": -2410.69
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.A",
+                "texto": "A-1) Fondos propios.",
+                "total": false,
+                "actual": -42568.86,
+                "codigo": "PNP.A.A1",
+                "a_crear": false,
+                "anterior": -2410.69
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.A.A1",
+                "texto": "I. Capital.",
+                "total": false,
+                "actual": 3000.00,
+                "codigo": "PNP.A.A1.I",
+                "a_crear": false,
+                "anterior": 3000.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 4,
+                "padre": "PNP.A.A1.I",
+                "texto": "1. Capital escriturado.",
+                "total": false,
+                "actual": 3000.00,
+                "codigo": "PNP.A.A1.I.1",
+                "a_crear": false,
+                "anterior": 3000.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 4,
+                "padre": "PNP.A.A1.I",
+                "texto": "2. (Capital no exigido).",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.A.A1.I.2",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.A.A1",
+                "texto": "II. Prima de emisión.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.A.A1.II",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.A.A1",
+                "texto": "III. Reservas.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.A.A1.III",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.A.A1",
+                "texto": "IV. (Acciones y participaciones en patrimonio propias).",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.A.A1.IV",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.A.A1",
+                "texto": "V. Resultados de ejercicios anteriores.",
+                "total": false,
+                "actual": -6410.69,
+                "codigo": "PNP.A.A1.V",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.A.A1",
+                "texto": "VI. Otras aportaciones de socios.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.A.A1.VI",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.A.A1",
+                "texto": "VII. Resultado del ejercicio.",
+                "total": false,
+                "actual": -39158.17,
+                "codigo": "PNP.A.A1.VII",
+                "a_crear": false,
+                "anterior": -5410.69
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.A.A1",
+                "texto": "VIII. (Dividendo a cuenta).",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.A.A1.VIII",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.A.A1",
+                "texto": "IX. Otros instrumentos de patrimonio neto.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.A.A1.IX",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.A",
+                "texto": "A-2) Ajustes por cambios de valor.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.A.A2",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.A",
+                "texto": "A-3) Subvenciones, donaciones y legados recibidos.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.A.A3",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 1,
+                "padre": null,
+                "texto": "B) PASIVO NO CORRIENTE",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.B",
+                "texto": "I. Provisiones a largo plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B.I",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.B",
+                "texto": "II. Deudas a largo plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B.II",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.B.II",
+                "texto": "1. Deudas con entidades de crédito.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B.II.1",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.B.II",
+                "texto": "2. Acreedores por arrendamiento financiero",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B.II.2",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.B.II",
+                "texto": "3. Otras deudas a largo plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B.II.3",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.B",
+                "texto": "III. Deudas con empresas del grupo y asociadas a largo plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B.III",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.B",
+                "texto": "IV. Pasivos por impuesto diferido.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B.IV",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.B",
+                "texto": "V. Periodificaciones a largo plazo",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B.V",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.B",
+                "texto": "Deuda con características especiales a largo plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.B.DCE",
+                "a_crear": true,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 1,
+                "padre": null,
+                "texto": "C) PASIVO CORRIENTE",
+                "total": false,
+                "actual": 211444.71,
+                "codigo": "PNP.C",
+                "a_crear": false,
+                "anterior": 6410.69
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.C",
+                "texto": "I. Pasivos vinculados con activos no corrientes mantenidos para la venta.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.I",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.C",
+                "texto": "II. Provisiones a corto plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.II",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.C",
+                "texto": "III. Deudas a corto plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.III",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.C.III",
+                "texto": "1. Deudas con entidades de crédito.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.III.1",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.C.III",
+                "texto": "2. Acreedores por arrendamiento financiero.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.III.2",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.C.III",
+                "texto": "3. Otras deudas a corto plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.III.3",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.C",
+                "texto": "IV. Deudas con empresas del grupo y asociadas a corto plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.IV",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.C",
+                "texto": "V. Acreedores comerciales y otras cuentas a pagar.",
+                "total": false,
+                "actual": 211444.71,
+                "codigo": "PNP.C.V",
+                "a_crear": false,
+                "anterior": 6410.69
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.C.V",
+                "texto": "1. Proveedores.",
+                "total": false,
+                "actual": 211444.71,
+                "codigo": "PNP.C.V.1",
+                "a_crear": false,
+                "anterior": 6410.69
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 3,
+                "padre": "PNP.C.V",
+                "texto": "2. Otros acreedores.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.V.2",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.C",
+                "texto": "VI. Periodificaciones a corto plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.VI",
+                "a_crear": false,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 2,
+                "padre": "PNP.C",
+                "texto": "Deuda con características especiales a corto plazo.",
+                "total": false,
+                "actual": 0.00,
+                "codigo": "PNP.C.DCE",
+                "a_crear": true,
+                "anterior": 0.00
+            },
+            {
+                "lado": "pn_pasivo",
+                "nivel": 1,
+                "padre": null,
+                "texto": "TOTAL PATRIMONIO NETO Y PASIVO (A + B + C)",
+                "total": true,
+                "actual": 168875.85,
+                "codigo": "=PNP.TOTAL",
+                "a_crear": false,
+                "anterior": 4000.00
+            }
+        ],
+        "sin_sitio": {
+            "actual": [
+            ],
+            "anterior": [
+            ]
+        }
+    },
+    "empresa": {
+        "id": "e6d00000-0000-4000-8000-000000000011",
+        "nombre": "Prueba E6d Informe, S.L."
+    },
+    "periodos": {
+        "mes": {
+            "desde": "2026-10-01",
+            "hasta": "2026-10-31"
+        },
+        "anio": {
+            "desde": "2026-01-01",
+            "hasta": "2026-10-31"
+        },
+        "anio_anterior": {
+            "desde": "2025-01-01",
+            "hasta": "2025-10-31"
+        },
+        "mes_anio_anterior": {
+            "desde": "2025-10-01",
+            "hasta": "2025-10-31"
+        }
+    },
+    "analitica": {
+        "por_canal": [
+            {
+                "id": "e6d00000-0000-4000-8000-000000000041",
+                "tipo": "asignado",
+                "gastos": 0.00,
+                "nombre": "Canal E6d",
+                "ingresos": 42079.54,
+                "personal": 0.00,
+                "resultado": 42079.54
+            },
+            {
+                "id": null,
+                "tipo": "sin_asignar",
+                "gastos": 53259.16,
+                "nombre": "Sin asignar",
+                "ingresos": 33800.31,
+                "personal": 12611.98,
+                "resultado": -19458.85
+            }
+        ],
+        "por_local": [
+            {
+                "id": "e6d00000-0000-4000-8000-000000000022",
+                "tipo": "asignado",
+                "gastos": 1591.00,
+                "nombre": "Local E6d dos",
+                "ingresos": 2000.00,
+                "personal": 0.00,
+                "resultado": 409.00
+            },
+            {
+                "id": "e6d00000-0000-4000-8000-000000000021",
+                "tipo": "asignado",
+                "gastos": 24172.11,
+                "nombre": "Local E6d uno",
+                "ingresos": 40079.54,
+                "personal": 12611.98,
+                "resultado": 15907.43
+            },
+            {
+                "id": null,
+                "tipo": "comun_sin_repartir",
+                "gastos": 13685.28,
+                "nombre": "Común sin repartir",
+                "ingresos": 0.00,
+                "personal": 0.00,
+                "resultado": -13685.28
+            },
+            {
+                "id": null,
+                "tipo": "sin_asignar",
+                "gastos": 13810.77,
+                "nombre": "Sin asignar",
+                "ingresos": 33800.31,
+                "personal": 0.00,
+                "resultado": 19989.54
+            }
+        ],
+        "por_marca": [
+            {
+                "id": "e6d00000-0000-4000-8000-000000000031",
+                "tipo": "asignado",
+                "gastos": 0.00,
+                "nombre": "Marca E6d",
+                "ingresos": 42079.54,
+                "personal": 0.00,
+                "resultado": 42079.54
+            },
+            {
+                "id": null,
+                "tipo": "sin_asignar",
+                "gastos": 53259.16,
+                "nombre": "Sin asignar",
+                "ingresos": 33800.31,
+                "personal": 12611.98,
+                "resultado": -19458.85
+            }
+        ]
+    }
+}

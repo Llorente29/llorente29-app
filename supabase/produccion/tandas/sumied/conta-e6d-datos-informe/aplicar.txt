@@ -1,0 +1,4 @@
+# E6d · Los datos del «Informe para el cliente» y de «Análisis»: cuatro funciones nuevas que SOLO LEEN (security invoker,
+# con la RLS de quien lee). No cambia ninguna tabla ni ninguna función que ya exista: el analizador dice «sigue».
+cuenta: scripts/conta/produccion/cuentas/e6d-informe-cliente.sql
+supabase/migrations/20261214T0300_e6d_informe_cliente.sql
