@@ -8,12 +8,14 @@ import type { Contexto } from '@/modules/conta/esqueleto/productos'
 import InicioDespacho from './despacho/InicioDespacho'
 import InicioObligaciones from './obligaciones/InicioObligaciones'
 import InicioFacturacion from './facturacion/InicioFacturacion'
+import InicioLaboral from './laboral/InicioLaboral'
 
 export default function InicioDelModulo({ modulo, ctx }: { modulo: IdModulo; ctx: Contexto | null }) {
   switch (modulo) {
     case 'despacho': return <InicioDespacho ctx={ctx} />
     case 'impuestos': return <InicioObligaciones ctx={ctx} />
     case 'facturacion': return <InicioFacturacion ctx={ctx} />
+    case 'personal': return <InicioLaboral ctx={ctx} />
     default: return null
   }
 }

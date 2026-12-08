@@ -15,7 +15,7 @@ export interface ModuloDelMarco {
 }
 
 /** Los módulos que ya tienen su Inicio (inicio/modulos). Los demás, al elegirlos, abren la primera pantalla de su cinta. */
-export const CON_INICIO: ReadonlySet<IdModulo> = new Set<IdModulo>(['contabilidad', 'despacho', 'impuestos', 'facturacion'])
+export const CON_INICIO: ReadonlySet<IdModulo> = new Set<IdModulo>(['contabilidad', 'despacho', 'impuestos', 'facturacion', 'personal'])
 
 /** ¿Tiene este módulo su propio Inicio (distinto del de Contabilidad)? */
 export const conInicioPropio = (m: IdModulo | null | undefined): boolean => !!m && m !== 'contabilidad' && CON_INICIO.has(m)
