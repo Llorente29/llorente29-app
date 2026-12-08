@@ -15,6 +15,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { dia } from '../g04/siembra'
+import { encender } from './comun'
 
 const DIR = 'docs/conta/capturas/d5'
 test.describe.configure({ mode: 'serial' })
@@ -41,13 +42,8 @@ function calendario() {
 
 async function preparar(page: Page) {
   await entrarComo(page, CUENTA_A.email)
-  // Impuestos encendido para esta prueba, solo en lo que lee el navegador (nada se escribe en el carril).
-  await page.route(/\/rest\/v1\/feature_flags\?/, async (r) => {
-    if (r.request().method() !== 'GET') return r.fallback()
-    const resp = await r.fetch().catch(() => null)
-    const filas = ((resp ? await resp.json().catch(() => []) : []) as Record<string, unknown>[]).filter((f) => f.feature_key !== 'conta_impuestos')
-    return json(r, [...filas, { feature_key: 'conta_impuestos', enabled: true, expires_at: null }])
-  })
+  // El marco del núcleo e Impuestos, encendidos solo en lo que lee el navegador (nada se escribe en el carril).
+  await encender(page, ['conta_nucleo', 'conta_impuestos'])
   await page.route(/\/rest\/v1\/rpc\/conta_impuesto_calendario/, (r) => json(r, calendario()))
 }
 const obligaciones = (page: Page) => page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Impuestos', exact: true })
