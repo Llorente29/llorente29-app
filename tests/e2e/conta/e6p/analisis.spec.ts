@@ -11,6 +11,9 @@
 //      al cliente», apagados; una cifra de «Por grupos» abre el mayor de esas cuentas.
 //   3. Si la base no contesta, lo dice y deja volver a leer.
 //   4. (Julio, 08/12) A 1366, «Análisis» se ve siempre en la cinta de Listados; a «Más ▾» pasa antes «Formato AEAT».
+//   5. E6i · PDF baja «el informe para el cliente» del mes: con el nombre del despacho y la cifra de ingresos; sin despacho,
+//      con el de la empresa. Excel baja el libro con el mismo nombre. La fila de la cuenta se contesta con la de staging
+//      cambiando solo lo del despacho (nombre, colores, logotipo), para no depender de cómo esté puesta en staging.
 
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
@@ -83,7 +86,8 @@ test('E6p · Cuenta de resultados: oficial y por grupos; lo que aún no está, a
   await expect(pyg.getByRole('row', { name: /1\. Importe neto de la cifra de negocios/ })).toContainText('75.803,36')
   await expect(pyg.getByRole('row', { name: /D\) Resultado del ejercicio/ })).toContainText('22.620,69')
   await expect(pyg.getByRole('row', { name: /D\) Resultado del ejercicio/ })).toContainText('−39.158,17')
-  for (const n of ['PDF', 'Excel', 'Enviar al cliente']) await expect(page.getByRole('button', { name: `${n} (Aún no está en Sumied)` })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Enviar al cliente (Aún no está en Sumied)' })).toBeDisabled()
+  for (const n of ['PDF', 'Excel']) await expect(page.getByRole('button', { name: n, exact: true })).toBeEnabled()
   const vistas = page.getByRole('group', { name: 'Cómo se ve la cuenta de resultados' })
   await expect(vistas.getByRole('button', { name: 'Hasta subcuenta' })).toBeDisabled()
   await expect(pyg.locator('button.an-cifra')).toHaveCount(0)
@@ -137,4 +141,88 @@ test('E6p · a 1366, «Análisis» se ve siempre en la cinta de Listados; a «M�
     // Lo primero que pasa a «Más ▾» es «Formato AEAT».
     await expect(enMas).toContainText('Formato AEAT')
   }
+})
+
+// ── E6i · El informe para el cliente, en PDF y en Excel ──────────────────────────────────────────────────────────────────
+
+/** El texto de un PDF, por pdfjs (el mismo lector que usa Sumied). */
+async function textoDelPdf(b: Buffer): Promise<string> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(b), useSystemFonts: false }).promise
+  let t = ''
+  for (let i = 1; i <= doc.numPages; i++) t += (await (await doc.getPage(i)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join(' ') + '\n'
+  return t.replace(/\s+/g, ' ')
+}
+
+/** Las filas de una tabla leídas con select=* (la cuenta o la empresa): las de staging, con lo que se dice cambiado. */
+async function filaCambiada(page: Page, tabla: 'accounts' | 'company', cambio: Record<string, unknown>) {
+  await page.route(new RegExp(`/rest/v1/${tabla}\\?.*select=(\\*|%2A)`), async (r) => {
+    const resp = await r.fetch()
+    const cuerpo = await resp.json().catch(() => null) as unknown
+    const cambiar = (f: unknown) => (f && typeof f === 'object' ? { ...(f as Record<string, unknown>), ...cambio } : f)
+    return r.fulfill({ response: resp, json: Array.isArray(cuerpo) ? cuerpo.map(cambiar) : cambiar(cuerpo) })
+  })
+}
+
+/** La fila de la cuenta (accounts, select=*), la de staging con lo del despacho cambiado. */
+async function cuentaConDespacho(page: Page, despacho: Record<string, unknown>) {
+  await filaCambiada(page, 'accounts', despacho)
+}
+
+async function bajarPdf(page: Page) {
+  const bajada = page.waitForEvent('download', { timeout: 60_000 })
+  await page.getByRole('button', { name: 'PDF', exact: true }).click()
+  const d = await bajada
+  const ruta = await d.path()
+  return { nombre: d.suggestedFilename(), texto: await textoDelPdf(readFileSync(ruta)) }
+}
+
+test('E6i · PDF: el informe para el cliente de octubre, con el nombre del despacho y los ingresos; Excel, el libro', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'El informe se baja en el ordenador')
+  test.setTimeout(180_000)
+  await entrarComo(page, CUENTA_A.email)
+  await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, OCTUBRE))
+  await cuentaConDespacho(page, { name: 'Asesoría E2E E6i', despacho_color_principal: '#00828a', despacho_color_acento: '#12bfae', contacto_email: 'hola@asesoria-e2e.invalid',
+    logo_url: null, despacho_empresa_id: null, despacho_pie: null })
+  await abrir(page)
+  await expect(page.getByRole('list', { name: 'Cifras del mes' })).toContainText('75.803,36 €', { timeout: 40_000 })
+
+  const pdf = await bajarPdf(page)
+  expect(pdf.nombre).toBe('Informe_octubre_2026_PRUEBA_E6D_INFORME.pdf')
+  expect(pdf.texto).toContain('Asesoría E2E E6i')
+  expect(pdf.texto).toContain('Octubre, en pocas palabras')
+  expect(pdf.texto).toContain('75.803 €')
+  expect(pdf.texto).toContain('75.803,36')
+  expect(pdf.texto).toContain('D) Resultado del ejercicio 22.620,69')
+  expect(pdf.texto).toContain('27.496,05 € de gasto sin local.')
+  expect(pdf.texto).toContain('hola@asesoria-e2e.invalid')
+  await expect(page.getByRole('status').filter({ hasText: 'Bajado: Informe_octubre_2026_PRUEBA_E6D_INFORME.pdf' })).toBeVisible()
+
+  const bajada = page.waitForEvent('download', { timeout: 60_000 })
+  await page.getByRole('button', { name: 'Excel', exact: true }).click()
+  const x = await bajada
+  expect(x.suggestedFilename()).toBe('Informe_octubre_2026_PRUEBA_E6D_INFORME.xlsx')
+  expect(readFileSync(await x.path()).subarray(0, 2).toString('latin1')).toBe('PK')
+})
+
+test('E6i · sin despacho, el PDF sale con el nombre de la propia empresa', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'El informe se baja en el ordenador')
+  test.setTimeout(180_000)
+  await entrarComo(page, CUENTA_A.email)
+  await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, OCTUBRE))
+  await cuentaConDespacho(page, { name: 'Cuenta E2E sin despacho', logo_url: null, despacho_empresa_id: null, despacho_color_principal: null, despacho_color_acento: null, despacho_pie: null })
+  // La empresa, con un nombre conocido y sin logotipo (el de staging puede ser cualquiera).
+  await filaCambiada(page, 'company', { legal_name: 'Empresa E2E E6i, S.L.', logo_path: null })
+  const tabs = await abrir(page)
+  await expect(page.getByRole('list', { name: 'Cifras del mes' })).toContainText('75.803,36 €', { timeout: 40_000 })
+  // Ya pintado el marco: desde aquí, la cuenta no es una asesoría.
+  await page.route('**/rest/v1/rpc/conta_despacho_soy', (r) => json(r, { asesoria: false, clientes: 0 }))
+  await tabs.getByRole('tab', { name: 'Cuenta de resultados' }).click()
+
+  const pdf = await bajarPdf(page)
+  expect(pdf.texto).not.toContain('Cuenta E2E sin despacho')
+  expect(pdf.texto).not.toContain('Asesoría')
+  expect(pdf.texto).toContain('Empresa E2E E6i, S.L.')
+  expect(pdf.texto).toContain('75.803,36')
+  expect(pdf.texto).toContain('conviene revisar estos puntos')
 })
