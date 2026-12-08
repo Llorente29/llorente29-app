@@ -1,0 +1,6 @@
+# E5a · Definiciones › Series, calcada de «Series de asientos» de ERP10 (plan claude/plan_e5_parametros_series_07-12.md,
+# maqueta E5 estado 4). SOLO AÑADE: la tabla conta_serie_asiento sembrada con las cinco de ERP10 para todas las
+# empresas y sus funciones (listar, guardar, borrar). No cambia journal_entry ni ninguna función que exista.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/e5a-series-asientos.sql
+supabase/migrations/20261214T0400_e5a_series_asientos.sql

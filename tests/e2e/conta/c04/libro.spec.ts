@@ -100,7 +100,8 @@ test('A · libro diario (N11) en el marco: vistas que existen, el mes, estados, 
   await expect(contra).toBeVisible()
   if (lado(page) === 'ordenador') {
     await expect(contra.locator('.cxd-num')).toHaveText('General 3')
-    await expect(filaDe(page, /Nóminas de septiembre/).locator('.cxd-num')).toHaveText('Nóminas 1')
+    // E5a · El nombre de la serie es de la empresa (Definiciones › Series): con la tanda E5a, el de ERP10.
+    await expect(filaDe(page, /Nóminas de septiembre/).locator('.cxd-num')).toHaveText(/^(Nóminas|Asientos automáticos) 1$/)
     // C07 (Julio, 22/10): A tiene «Enviar a Diez» apagado, así que el libro no habla de Diez: ni su columna.
     // La columna con «Enviar a Diez» encendido la prueba c06/diezTodo.spec.ts.
     await expect(page.getByRole('columnheader', { name: 'Diez' })).toHaveCount(0)
@@ -232,7 +233,7 @@ test('A · asiento (N12): por qué lo propongo así, cuadre y detalle contable',
   await page.goto(`/conta/libros/diario/${liq.datos[0].id}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Liquidación Plataforma Norte · 16–30 sep' })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Propuesto por Folvy · Seguro')).toBeVisible()
-  await expect(page.getByText('Serie Banco')).toBeVisible()
+  await expect(page.getByText(/^Serie (Banco|Tesorería)$/)).toBeVisible()
   const porque = page.getByRole('region', { name: 'Por qué lo propongo así' })
   await expect(porque.getByText('Brasa Prestada va al socio, no a tus ventas')).toBeVisible()
   await expect(porque.getByText(/NRV 16\.ª/)).toBeVisible()
