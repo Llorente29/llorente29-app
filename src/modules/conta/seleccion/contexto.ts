@@ -22,6 +22,12 @@ export interface ValorSeleccion {
   personas: Persona[]
   /** Las cuentas de quien entra (mis_empresas). Con más de una, la ventana lleva una pestaña por cuenta. */
   cuentas: CuentaMia[]
+  /**
+   * E7a2 · La lista completa de OTRO despacho de quien entra (su pestaña): null mientras no se ha leído; 'error' si no se
+   * ha podido leer. pedirLista la lee (una vez cada vez que se abre la ventana).
+   */
+  listaDe: (despacho: string) => ListaSeleccion | 'error' | null
+  pedirLista: (despacho: string) => void
 }
 
 export const SeleccionContexto = createContext<ValorSeleccion | null>(null)

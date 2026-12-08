@@ -112,7 +112,7 @@ async function conDespacho(page: Page) {
   // Las dos empresas del núcleo van con sus ids de verdad (las lee la primera vez); las demás son inventadas y no se abren.
   let lista: ReturnType<typeof listaDespacho> | null = null
   let responsable: string | null = null
-  await page.route('**/rest/v1/rpc/conta_seleccion_empresas', async (r) => {
+  await page.route('**/rest/v1/rpc/conta_seleccion_empresas_de', async (r) => {
     if (!lista) {
       const real = await (await r.fetch()).json() as { empresas: { empresa: string; nombre: string }[] }
       const g = real.empresas.find((e) => e.nombre === GESTORIA)?.empresa ?? ''

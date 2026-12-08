@@ -10,9 +10,13 @@
 //     marcada (con la rejilla elegida), Esc cierra.
 //   · Abrir una de la cuenta abierta la cambia sin recargar; una de otra cuenta abre esa cuenta entera (como antes).
 //   · Quien está en varias cuentas (arreglo E7a, 08/12): arriba, una pestaña por cuenta; de fábrica, la abierta.
+//   · E7a2 (08/12): la pestaña de un despacho enseña su lista completa aunque no sea la cuenta abierta; las cuentas de
+//     clientes que ya están en la lista de un despacho tuyo no tienen pestaña (se abren desde la lista); más de cinco
+//     pestañas, un desplegable «Cuenta» con buscador. Con 1.000 empresas: la rejilla pinta solo lo que se ve, el buscador
+//     no espera a la lista (useDeferredValue) y en el móvil las tarjetas llegan de 60 en 60 al rodar.
 // En el móvil, la misma lista en tarjetas (estado 5).
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ExternalLink, Minus, Search, Square, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { rutaAltaEmpresa, rutaConta } from '@/config/navegacion'
@@ -24,10 +28,11 @@ import { useIsMobile } from '@/shell/useIsMobile'
 import { apuntarAbierta, fijarEmpresa, leerResponsables, leerSeleccion, type Persona } from '@/modules/conta/services/seleccionEmpresaService'
 import { SeleccionContexto, esCtrlE, useSeleccionEmpresa, type ValorSeleccion } from './contexto'
 import {
-  AUN_NO, FILTROS_DE_FABRICA, conPestanas, contador, enFila, esLaDeLaBase, filasDeLaVista, grupos as hacerGrupos, marcadaAlEmpezar,
-  mover, pestanas as hacerPestanas, porQueNoSeAbre, rotulo, TECLAS, vistaDeFabrica, type EmpresaLista, type Filtros, type ListaSeleccion,
+  AUN_NO, FILTROS_DE_FABRICA, conDesplegable, conPestanas, contador, enFila, filasDeCuenta, grupos as hacerGrupos, marcadaAlEmpezar,
+  mover, pestanas as hacerPestanas, porQueNoSeAbre, queLista, rotulo, TECLAS, vistaDeFabrica, type EmpresaLista, type Filtros, type Grupo,
+  type ListaSeleccion,
 } from './modelo'
-import { BarraFiltros, Contador, PestanasCuentas, Rejilla } from './piezas'
+import { BarraFiltros, Contador, DesplegableCuentas, PestanasCuentas, Rejilla } from './piezas'
 import './seleccion.css'
 
 type Aviso = { tono: 'bien' | 'mal'; texto: string } | null
@@ -62,6 +67,11 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
   const [personas, setPersonas] = useState<Persona[]>([])
   const [deEntrada, setDeEntrada] = useState(false)
   const cuentas = useMisEmpresas()
+  // E7a2 · Las listas de los OTROS despachos de quien entra (las pestañas que no son la cuenta abierta), por su id. Se
+  // leen al elegir su pestaña y se vuelven a leer cada vez que se abre la ventana (como la de la base).
+  const [otras, setOtras] = useState<{ vuelta: number; listas: Record<string, ListaSeleccion | 'error'> }>({ vuelta: 0, listas: {} })
+  const listasOtras = useMemo(() => (otras.vuelta === vuelta ? otras.listas : {}), [otras, vuelta])
+  const pidiendo = useRef(new Set<string>())
 
   useEffect(() => {
     if (!userId) return
@@ -106,6 +116,17 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
   }, [])
 
   const recargar = useCallback(() => setVuelta((n) => n + 1), [])
+  const listaDe = useCallback((despacho: string): ListaSeleccion | 'error' | null => listasOtras[despacho] ?? null, [listasOtras])
+  const pedirLista = useCallback((despacho: string) => {
+    const clave = `${vuelta}:${despacho}`
+    if (pidiendo.current.has(clave)) return
+    pidiendo.current.add(clave)
+    const guardar = (x: ListaSeleccion | 'error') => setOtras((o) => ({ vuelta, listas: { ...(o.vuelta === vuelta ? o.listas : {}), [despacho]: x } }))
+    leerSeleccion(despacho).then(guardar).catch((e: unknown) => {
+      console.error('[selección] no se ha podido leer la lista del despacho', e)
+      guardar('error')
+    })
+  }, [vuelta])
   const elegir = empresas?.elegir
   const abrir = useCallback(async (e: EmpresaLista): Promise<string | null> => {
     const no = porQueNoSeAbre(e)
@@ -128,10 +149,15 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
   const fijar = useCallback(async (e: EmpresaLista) => {
     if (!e.empresa) return
     const id = e.empresa
-    // Se ve al momento; si la base dice que no, vuelve como estaba.
-    setLista((l) => l && { ...l, empresas: l.empresas.map((x) => (x.empresa === id ? { ...x, fijada: !e.fijada } : x)) })
+    // Se ve al momento (en la lista de la base y en las de los otros despachos); si la base dice que no, vuelve como estaba.
+    const poner = (fijada: boolean) => {
+      const en = (l: ListaSeleccion): ListaSeleccion => ({ ...l, empresas: l.empresas.map((x) => (x.empresa === id ? { ...x, fijada } : x)) })
+      setLista((l) => l && en(l))
+      setOtras((o) => ({ ...o, listas: Object.fromEntries(Object.entries(o.listas).map(([k, l]) => [k, l === 'error' ? l : en(l)])) }))
+    }
+    poner(!e.fijada)
     try { await fijarEmpresa(id, !e.fijada) } catch (x) {
-      setLista((l) => l && { ...l, empresas: l.empresas.map((y) => (y.empresa === id ? { ...y, fijada: e.fijada } : y)) })
+      poner(e.fijada)
       throw x
     }
   }, [])
@@ -139,8 +165,8 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
   const cerrarVentana = useCallback(() => setAbierta(false), [])
   // Cada vez que se abre, la lista se vuelve a leer: una empresa dada de alta hace un momento ya sale.
   const abrirVentana = useCallback(() => { setDeEntrada(false); setAbierta(true); setVuelta((n) => n + 1) }, [])
-  const valor = useMemo<ValorSeleccion>(() => ({ abrirVentana, abierta, lista, error, recargar, abrir, fijar, personas, cuentas }),
-    [abrirVentana, abierta, lista, error, recargar, abrir, fijar, personas, cuentas])
+  const valor = useMemo<ValorSeleccion>(() => ({ abrirVentana, abierta, lista, error, recargar, abrir, fijar, personas, cuentas, listaDe, pedirLista }),
+    [abrirVentana, abierta, lista, error, recargar, abrir, fijar, personas, cuentas, listaDe, pedirLista])
 
   return (
     <SeleccionContexto.Provider value={valor}>
@@ -178,25 +204,50 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
     try { window.localStorage.setItem(claveFiltros(userId), JSON.stringify(f)) } catch { /* sin almacén: no se recuerdan */ }
   }
   const lista = sel.lista
-  // Varias cuentas: la pestaña elegida (de fábrica, la cuenta abierta). Con una sola, la lista de la base tal cual.
+  // Varias cuentas: la pestaña elegida (de fábrica, la cuenta abierta o el despacho del que cuelga). Con una sola, la lista
+  // de la base tal cual.
+  const pestanas = useMemo(() => hacerPestanas(sel.cuentas, lista), [sel.cuentas, lista])
   const [vistaElegida, setVista] = useState<string | null>(null)
-  const vista = vistaElegida ?? vistaDeFabrica(sel.cuentas, accountId, lista)
-  const deLaBase = esLaDeLaBase(vista, sel.cuentas, lista)
+  const vista = vistaElegida ?? vistaDeFabrica(pestanas, accountId, lista)
+  const que = queLista(vista, pestanas, lista)
   const cuentaVista = sel.cuentas.find((c) => c.account_id === vista) ?? null
-  const despacho = deLaBase ? lista?.despacho ?? null : null
+  // La lista de la pestaña: la de la base; la de otro despacho (se lee al elegirla); o la de una cuenta sin despacho.
+  const otra = que === 'despacho' && vista ? sel.listaDe(vista) : null
+  const pedirLista = sel.pedirLista
+  useEffect(() => { if (que === 'despacho' && vista) pedirLista(vista) }, [que, vista, pedirLista])
+  const listaVista: ListaSeleccion | null = que === 'base' ? lista : que === 'despacho' ? (otra === 'error' ? null : otra) : lista
+  const despacho = que === 'cuenta' ? null : listaVista?.despacho ?? null
   const conDespacho = !!despacho
-  // El responsable es del despacho: en otra cuenta no filtra.
-  const filtrosVista = useMemo(() => (conDespacho ? filtros : { ...filtros, responsable: null }), [conDespacho, filtros])
-  const filasVista = useMemo(() => filasDeLaVista(vista, sel.cuentas, lista), [vista, sel.cuentas, lista])
-  const gs = useMemo(() => hacerGrupos(filasVista, busca, filtrosVista, conDespacho).map((g) => (
-    g.id === 'todas' && !deLaBase && cuentaVista ? { ...g, titulo: `Todas las empresas de ${cuentaVista.nombre}` } : g
-  )), [filasVista, busca, filtrosVista, conDespacho, deLaBase, cuentaVista])
+  // Las personas del despacho de la pestaña (para el filtro de responsable): las del de la base ya están; las de otro, se leen.
+  const [personasOtro, setPersonasOtro] = useState<{ id: string; personas: Persona[] } | null>(null)
+  useEffect(() => {
+    if (que !== 'despacho' || !vista || personasOtro?.id === vista) return
+    let vivo = true
+    leerResponsables(vista).then((p) => { if (vivo) setPersonasOtro({ id: vista, personas: p }) }).catch(() => { if (vivo) setPersonasOtro({ id: vista, personas: [] }) })
+    return () => { vivo = false }
+  }, [que, vista, personasOtro?.id])
+  const personasSel = sel.personas
+  const personas = useMemo(() => (que === 'despacho' ? (personasOtro?.id === vista ? personasOtro.personas : []) : personasSel),
+    [que, personasOtro, vista, personasSel])
+  // El responsable es de un despacho: en otra cuenta no filtra, y en otro despacho solo si la persona es de él.
+  const filtrosVista = useMemo(() => {
+    const r = filtros.responsable
+    const vale = conDespacho && (r === null || r === 'sin' || personas.some((p) => p.id === r))
+    return vale ? filtros : { ...filtros, responsable: null }
+  }, [conDespacho, filtros, personas])
+  const filasVista = useMemo(() => (que === 'cuenta' ? filasDeCuenta(cuentaVista, lista) : listaVista?.empresas ?? []),
+    [que, cuentaVista, lista, listaVista])
+  // Lo buscado, sin hacer esperar al buscador: con 1.000 empresas la lista se rehace detrás de la tecla, no delante.
+  const buscaLista = useDeferredValue(busca)
+  const gs = useMemo(() => hacerGrupos(filasVista, buscaLista, filtrosVista, conDespacho).map((g) => (
+    g.id === 'todas' && que === 'cuenta' && cuentaVista ? { ...g, titulo: `Todas las empresas de ${cuentaVista.nombre}` } : g
+  )), [filasVista, buscaLista, filtrosVista, conDespacho, que, cuentaVista])
   // La estrella, donde la base la recuerda (las filas sacadas de mis_empresas no la traen: sin estrella).
-  const conEstrella = deLaBase || !lista?.despacho
-  const pestanas = useMemo(() => (conPestanas(sel.cuentas) ? hacerPestanas(sel.cuentas, lista) : []), [sel.cuentas, lista])
+  const conEstrella = que !== 'cuenta' || !lista?.despacho
+  const verPestanas = conPestanas(pestanas)
   const filas = useMemo(() => enFila(gs), [gs])
   const [marcada, setMarcada] = useState<{ para: string; i: number } | null>(null)
-  const clave = `${vista}|${busca}|${JSON.stringify(filtros)}|${lista ? 'si' : 'no'}`
+  const clave = `${vista}|${buscaLista}|${JSON.stringify(filtros)}|${listaVista || que === 'cuenta' ? 'si' : 'no'}`
   const i = marcada && marcada.para === clave ? marcada.i : marcadaAlEmpezar(gs)
   const fila = i >= 0 ? filas[i]?.fila ?? null : null
   const [aviso, setAviso] = useState<Aviso>(null)
@@ -216,9 +267,6 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [cerrar])
-  useEffect(() => {
-    rejilla.current?.querySelector(`tr[data-fila="${i}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [i])
 
   const marcar = (n: number) => { setMarcada({ para: clave, i: n }); setAviso(null) }
   const abrirFila = async (n: number) => {
@@ -260,9 +308,11 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
     }
   }
 
-  const cuenta = contador(filasVista, gs, busca, filtrosVista)
-  const sinEmpresas = !!lista && !deLaBase && !!cuentaVista && filasVista.length === 0
-  const vacia: ReactNode = !lista ? (sel.error ? `No se ha podido leer la lista: ${sel.error}` : 'Leyendo las empresas…')
+  const cuenta = contador(filasVista, gs, buscaLista, filtrosVista)
+  const sinEmpresas = !!lista && que === 'cuenta' && !!cuentaVista && filasVista.length === 0
+  const leyendo = que === 'despacho' ? !listaVista : !lista
+  const errorLeer = que === 'despacho' ? (otra === 'error' ? 'vuelve a abrir la ventana para intentarlo otra vez.' : null) : sel.error
+  const vacia: ReactNode = leyendo ? (errorLeer ? `No se ha podido leer la lista: ${errorLeer}` : 'Leyendo las empresas…')
     : sinEmpresas ? (
       <>
         {cuentaVista!.nombre} aún no tiene empresas en Sumied.<br />
@@ -274,7 +324,10 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
       </>
     )
     : busca.trim() ? 'Ninguna empresa encaja con lo que buscas.' : 'No hay empresas con estos filtros.'
-  const titulo = conDespacho ? despacho!.nombre : pestanas.length ? cuentaVista?.nombre ?? null : null
+  const titulo = conDespacho ? despacho!.nombre : verPestanas ? cuentaVista?.nombre ?? null : null
+  const cuentas = !verPestanas ? null : conDesplegable(pestanas)
+    ? <DesplegableCuentas pestanas={pestanas} vista={vista} alElegir={elegirVista} movil={movil} />
+    : <PestanasCuentas pestanas={pestanas} vista={vista} alElegir={elegirVista} movil={movil} />
 
   if (movil) {
     return (
@@ -287,23 +340,9 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
               <input ref={busqueda} type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Código, nombre o NIF…" aria-label="Buscar empresa por código, nombre o NIF" />
             </label>
           </div>
-          {pestanas.length > 0 && <PestanasCuentas pestanas={pestanas} vista={vista} alElegir={elegirVista} movil />}
+          {cuentas}
           {aviso && <p className="e7-aviso" data-tono={aviso.tono} role="alert" style={{ margin: '6px 14px 0', whiteSpace: 'normal' }}>{aviso.texto}</p>}
-          <div className="e7-lm" aria-label="Empresas">
-            {filas.length === 0 && <div className="e7-vacia">{vacia}</div>}
-            {gs.map((g) => (
-              <div key={g.id} role="group" aria-label={g.titulo || 'Encontradas'} style={{ display: 'contents' }}>
-                {g.titulo && <h2>{g.titulo === 'Últimas que has abierto' ? 'Últimas' : g.titulo}</h2>}
-                {g.filas.map((e) => (
-                  <button key={`${g.id}:${e.empresa ?? e.registro}`} type="button" className="e7-it" data-prueba="fila-empresa" aria-current={e.empresa === abiertaId || undefined}
-                    aria-label={rotulo(e)} onClick={() => void abrirFila(filas.findIndex((x) => x.fila === e && x.grupo === g.id))}>
-                    <span className="e7-l1">{e.codigo && <span className="e7-mono">{e.codigo}</span>}<span className="e7-n">{e.nombre}</span></span>
-                    <span className="e7-l2">{[e.nif, e.poblacion].filter(Boolean).join(' · ') || '—'}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
+          <ListaMovil grupos={gs} filas={filas} abiertaId={abiertaId} vacia={vacia} clave={clave} alAbrir={(n) => void abrirFila(n)} />
         </section>
       </div>
     )
@@ -321,11 +360,11 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
             <button type="button" className="e7-cerrar" aria-label="Cerrar la selección de empresa" title="Cerrar (Esc)" onClick={cerrar}><X aria-hidden="true" /></button>
           </span>
         </header>
-        {pestanas.length > 0 && <PestanasCuentas pestanas={pestanas} vista={vista} alElegir={elegirVista} />}
-        <BarraFiltros busca={busca} alBuscar={setBusca} filtros={filtros} alFiltrar={setFiltros} despacho={despacho}
-          personas={sel.personas} refBusca={busqueda} />
+        {cuentas}
+        <BarraFiltros busca={busca} alBuscar={setBusca} filtros={filtrosVista} alFiltrar={setFiltros} despacho={despacho}
+          personas={personas} refBusca={busqueda} />
         <div className="e7-selw" ref={rejilla} tabIndex={-1}>
-          <Rejilla grupos={gs} marcada={i} busca={busca} abiertaId={abiertaId} alMarcar={(n) => { marcar(n); rejilla.current?.focus() }}
+          <Rejilla grupos={gs} marcada={i} busca={buscaLista} abiertaId={abiertaId} alMarcar={(n) => { marcar(n); rejilla.current?.focus() }}
             alAbrir={(n) => void abrirFila(n)} alFijar={conEstrella ? (e) => void fijar(e) : undefined} vacia={vacia} />
         </div>
         <div className="e7-selpie">
@@ -351,6 +390,53 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
           </span>
         </div>
       </section>
+    </div>
+  )
+}
+
+/** Las tarjetas del móvil (estado 5). E7a2: de 60 en 60; al llegar abajo salen las siguientes (todas existen: el contador las cuenta). */
+const TARJETAS = 60
+function ListaMovil({ grupos, filas, abiertaId, vacia, clave, alAbrir }: {
+  grupos: Grupo[]
+  filas: { grupo: Grupo['id']; fila: EmpresaLista }[]
+  abiertaId: string | null
+  vacia: ReactNode
+  clave: string
+  alAbrir: (n: number) => void
+}) {
+  const [cuantas, setCuantas] = useState({ clave, n: TARJETAS })
+  const n = cuantas.clave === clave ? cuantas.n : TARJETAS
+  const fin = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = fin.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) setCuantas({ clave, n: n + TARJETAS }) }, { rootMargin: '400px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [clave, n])
+  // Los grupos, cortados para que entre todos no pasen de n tarjetas.
+  const cortados = grupos.reduce<{ g: Grupo; estas: EmpresaLista[] }[]>((out, g) => {
+    const ya = out.reduce((k, x) => k + x.estas.length, 0)
+    return ya >= n ? out : [...out, { g, estas: g.filas.slice(0, n - ya) }]
+  }, [])
+  return (
+    <div className="e7-lm" aria-label="Empresas">
+      {filas.length === 0 && <div className="e7-vacia">{vacia}</div>}
+      {cortados.map(({ g, estas }) => {
+        return (
+          <div key={g.id} role="group" aria-label={g.titulo || 'Encontradas'} style={{ display: 'contents' }}>
+            {g.titulo && <h2>{g.titulo === 'Últimas que has abierto' ? 'Últimas' : g.titulo}</h2>}
+            {estas.map((e) => (
+              <button key={`${g.id}:${e.empresa ?? e.registro}`} type="button" className="e7-it" data-prueba="fila-empresa" aria-current={e.empresa === abiertaId || undefined}
+                aria-label={rotulo(e)} onClick={() => alAbrir(filas.findIndex((x) => x.fila === e && x.grupo === g.id))}>
+                <span className="e7-l1">{e.codigo && <span className="e7-mono">{e.codigo}</span>}<span className="e7-n">{e.nombre}</span></span>
+                <span className="e7-l2">{[e.nif, e.poblacion].filter(Boolean).join(' · ') || '—'}</span>
+              </button>
+            ))}
+          </div>
+        )
+      })}
+      {n < filas.length && <div ref={fin} className="e7-vacia" style={{ padding: 10 }}>Cargando más empresas… ({n} de {filas.length})</div>}
     </div>
   )
 }

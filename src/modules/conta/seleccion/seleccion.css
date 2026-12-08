@@ -213,3 +213,31 @@
   .e7-mant { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .e7-izq { border-right: 0; border-bottom: 1px solid var(--e7-linea); }
 }
+
+/* E7a2 (08/12) · Muchas empresas: los huecos de lo que no se pinta; los despachos con su maletín; el desplegable «Cuenta» */
+.e7-se tr.e7-hueco td { padding: 0; border: 0; background: transparent !important; box-shadow: none !important; }
+.e7-se tbody tr.e7-hueco { cursor: default; }
+.e7-maletin { width: 13px; height: 13px; color: var(--e7-azul); flex-shrink: 0; }
+.e7-lchip[aria-pressed='true'] .e7-maletin { color: var(--e7-azul-osc); }
+.e7-cuentasm .e7-lchip[aria-pressed='true'] .e7-maletin { color: #fff; }
+.e7-dcta { position: relative; min-width: 0; }
+.e7 .e7-dcta-btn { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border: 1px solid var(--e7-campo); border-radius: 7px; background: #fff; font-size: 12.5px; font-weight: 600; color: var(--e7-tinta); max-width: 520px; }
+.e7 .e7-dcta-btn:hover { border-color: var(--e7-azul); }
+.e7-dcta-btn[aria-expanded='true'] { border-color: var(--e7-azul); box-shadow: 0 0 0 3px #D6E6F2; }
+.e7-dcta-btn > svg:last-child { width: 14px; height: 14px; color: var(--e7-gris); }
+.e7-dcta-btn b, .e7-dcta-pop li b { font-weight: 500; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--e7-linea); color: var(--e7-tinta); }
+.e7-dcta-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.e7-dcta-pop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: 360px; max-width: 86vw; background: #fff; border: 1px solid var(--e7-linea); border-radius: 10px; box-shadow: 0 12px 32px rgba(14, 23, 38, .18); padding: 8px; }
+.e7-dcta-q { display: flex; align-items: center; gap: 7px; height: 32px; border: 1.5px solid var(--e7-azul); border-radius: 7px; padding: 0 9px; margin-bottom: 6px; }
+.e7-dcta-q svg { width: 14px; height: 14px; color: var(--e7-azul); }
+.e7-dcta-q input { flex: 1; min-width: 0; border: 0; outline: 0; font: inherit; font-size: 13px; background: transparent; }
+.e7-dcta-pop ul { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
+.e7-dcta-pop li[role='option'] { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
+.e7-dcta-pop li[data-marcada='si'] { background: #EEF5FB; }
+.e7-dcta-pop li[aria-selected='true'] { font-weight: 600; }
+.e7-dcta-pop li[aria-selected='true']::after { content: '✓'; margin-left: 2px; color: var(--e7-azul); }
+.e7-dcta-pop li .e7-dcta-n { flex: 1; }
+.e7-dcta-tit { font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: var(--e7-gris2); font-weight: 600; padding: 8px 8px 3px; }
+.e7-dcta-nada { padding: 10px 8px; color: var(--e7-gris); font-size: 12.5px; }
+.e7-punto-no { width: 6px; flex-shrink: 0; }
+.e7-cuentasm .e7-dcta-btn { width: 100%; max-width: none; }
