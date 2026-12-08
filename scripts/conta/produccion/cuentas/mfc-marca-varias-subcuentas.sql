@@ -8,7 +8,7 @@
 -- cuántos validados, con corte fijo (lo creado antes del 08/12/2026 a las 00:00 de Madrid).
 -- Sin la empresa (staging), el informe no se pide (diría «No ves esa empresa»): las dos cifras salen 0.
 with inf as (
-  select case when exists (select 1 from public.company where id = '658728c0-fcd7-46ef-a860-d4e5e6eb21d9')
+  select case when exists (select 1 from public.company where id = '658728c0-fcd7-46ef-a860-d4e5e6eb21d9' and created_at < timestamptz '2026-12-08 00:00:00+01')
               then public.conta_informe_cliente('658728c0-fcd7-46ef-a860-d4e5e6eb21d9', date '2026-10-01') -> 'analitica' -> 'por_marca'
               else '[]'::jsonb end as m
 )
