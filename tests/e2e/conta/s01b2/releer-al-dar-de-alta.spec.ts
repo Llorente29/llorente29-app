@@ -85,6 +85,10 @@ test('S01b2 · una factura leída antes del 28/10: «Dar de alta a …» la vuel
   })
   expect(f.status, `la factura de prueba: ${JSON.stringify(f.datos).slice(0, 300)}`).toBe(201)
   const id = f.datos[0].id
+  // R14 (#766, 21/11): en staging, el disparador da de alta solo al proveedor de una recibida leída sin proveedor.
+  // Esta prueba mira el camino de cuando no lo ha hecho (o se ha deshecho): se deshace como con su «Deshacer».
+  const des = await rest(s, 'POST', 'rpc/conta_proveedor_solo_deshacer', { p_invoice: id, p_quien_nombre: 'Prueba e2e S01b2' })
+  expect(des.status < 300 || /nada que deshacer/.test(JSON.stringify(des.datos)), `deshacer el alta sola de la R14: ${JSON.stringify(des.datos).slice(0, 300)}`).toBe(true)
   // La sesión que dejaría ocr-albaran al volver a leer ESE PDF con el lector de hoy.
   const sesion = await rest<{ id: string }[]>(s, 'POST', 'goods_receipt_ai_session', {
     account_id: CUENTA_A.id, kind: 'pdf', input_files: [{ path: ruta, bucket: 'receipt-uploads' }], status: 'pending_review',
