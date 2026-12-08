@@ -10,7 +10,7 @@
 //   4. el botón de una línea lleva a su ventana («Facturar el mes»);
 //   5. sin el aspecto nuevo, elegir «Despacho» abre, como siempre, la primera pantalla de su cinta, sin Inicio de Despacho.
 // La sesión, el marco y la cuenta son staging y el código de verdad; lo que se lee de la gestoría se simula como en la
-// e2e de la X35 (../x35/siembra.ts). Todo inventado (T11). Solo se escribe la configuración del Inicio de la persona.
+// e2e de la X35 (../x35/siembra.ts); el marco del núcleo se enciende en la lectura (comun.ts). Todo inventado (T11). Solo se escribe la configuración del Inicio de la persona.
 
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
@@ -18,6 +18,7 @@ import { CUENTA_A, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { dia } from '../g04/siembra'
 import { simularCuenta, simularQ10 } from '../x35/siembra'
+import { encender } from './comun'
 
 const DIR = 'docs/conta/capturas/d5'
 // El aspecto se guarda en el perfil de la persona: las pruebas de este fichero, una detrás de otra.
@@ -39,6 +40,8 @@ async function preparar(page: Page) {
   const MES = dia(0).slice(0, 7)
   await simularCuenta(page, Q, A)
   await simularQ10(page, Q, A, MES)
+  // El marco del núcleo (donde está la barra de módulos), encendido en la lectura.
+  await encender(page, ['conta_nucleo'])
   return { Q, MES }
 }
 
