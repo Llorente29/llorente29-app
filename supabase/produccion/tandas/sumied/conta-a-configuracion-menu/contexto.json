@@ -1,0 +1,24 @@
+{
+ "_que": "E6 · Configuración › Datos e imagen del despacho · contexto medido en PRODUCCIÓN en solo lectura (por el conector). La 0100 añade diez columnas a public.accounts (ninguna existe aún; cinco con su restricción, que tampoco existe: la única accounts_despacho_* es la de la dirección) y dos funciones nuevas (ninguna existe); current_user_es_admin_de, a la que llaman, sí existe. La 0101 cambia UNA fila de accounts (Asesoría QBO, f4e8032d-…), solo si su empresa del despacho sigue vacía: la empresa 58e574ec-… existe, es de esa cuenta y se llama QBO INTEGRITY S.L. (código ERP10 1000). accounts no está en el camino del pedido.",
+ "medido": "2026-12-08T00:05Z",
+ "tanda": {
+  "supabase/migrations/20261215T0100_a_configuracion_despacho.sql": "1ddf27d6820303eb6e16f438f1537897",
+  "supabase/migrations/20261215T0101_a_qbo_empresa_del_despacho.sql": "6bdd1d343f287560174ae4ee688721ca"
+ },
+ "contexto": {
+  "tablas": [
+   "public.accounts"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.accounts": 9
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

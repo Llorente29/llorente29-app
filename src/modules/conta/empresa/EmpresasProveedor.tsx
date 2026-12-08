@@ -8,6 +8,8 @@ import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode }
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { listarEmpresas } from '@/modules/conta/services/empresaService'
 import { listarInactivas } from '@/modules/conta/services/empresasInactivasService'
+import { cargarNombresDeSerie } from '@/modules/conta/services/seriesAsientoService'
+import { escucharNombresDeSerie } from '@/modules/conta/lib/seriesAsiento'
 import {
   EmpresasContexto, claveEmpresaElegida, empresaQueQuedaActiva,
   type EmpresaResumen, type EstadoEmpresas,
@@ -56,6 +58,11 @@ function EmpresasProveedorPropio({ children }: { children: ReactNode }) {
   }, [accountId])
   const recargar = useCallback(() => setVuelta((v) => v + 1), [])
 
+  // E5a · Los nombres de las series son de cada empresa (Definiciones › Series): al cambiar de empresa se leen y van a
+  // NOMBRE_SERIE; cuando cambian (al leerlos o al guardar uno en la ventana), el contexto cambia y se vuelve a pintar.
+  const [versionSeries, setVersionSeries] = useState(0)
+  useEffect(() => escucharNombresDeSerie(() => setVersionSeries((v) => v + 1)), [])
+
   const valor = useMemo<EstadoEmpresas>(() => {
     const alDia = carga.accountId === accountId
     const empresas = alDia ? carga.empresas : []
@@ -69,8 +76,12 @@ function EmpresasProveedorPropio({ children }: { children: ReactNode }) {
       activa: empresaQueQuedaActiva(empresas, recordada, inactivas),
       elegir,
       recargar,
+      versionSeries,
     }
-  }, [carga, accountId, cargandoCuenta, elegida, elegir, recargar])
+  }, [carga, accountId, cargandoCuenta, elegida, elegir, recargar, versionSeries])
+
+  const activaId = valor.activa?.id ?? null
+  useEffect(() => { if (activaId) void cargarNombresDeSerie(activaId) }, [activaId])
 
   return <EmpresasContexto.Provider value={valor}>{children}</EmpresasContexto.Provider>
 }

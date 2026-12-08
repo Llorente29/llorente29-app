@@ -74,6 +74,7 @@ import ConfiguracionDespacho from '@/modules/conta/administracion/ConfiguracionD
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
 import ImportacionEmpresa from '@/modules/conta/administracion/ImportacionEmpresa'
 import EliminarEmpresa from '@/modules/conta/administracion/EliminarEmpresa'
+import SeriesAsientos from '@/modules/conta/nucleo/definiciones/SeriesAsientos'
 import { DatosClientesPage } from '@/modules/conta/gestoria/r23h/pagina'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
 import LiquidacionPlataformaPage from '@/modules/conta/ventas/LiquidacionPlataformaPage'
@@ -220,13 +221,15 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.adminPermisos, element: enMarco(<ControlAccesosPage />, 'Permisos por usuario', true) },
     { path: CONTA.rutas.adminPermisosModulo, element: enMarco(<PermisosModuloPage />, 'Permisos por módulo', true) },
     { path: CONTA.rutas.adminInformeAccesos, element: enMarco(<InformeAccesosPage />, 'Informe de accesos', true) },
-    // Usuarios y entrada (06/12) · Administración › Configuración: «Configuración de la aplicación» de ERP10 (con la dirección del despacho).
-    { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración de la aplicación', true) },
+    // E6 (07/12) · Administración › Configuración, con el menú a la izquierda: Datos e imagen del despacho (y su dirección).
+    { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // A01 · Administración › «Importación empresa», como en ERP10 (los .zip de su «Exportación empresa»).
     { path: CONTA.rutas.importarEmpresa, element: enMarco(<ImportacionEmpresa />, 'Importación empresa', true) },
     // A02 · Administración › «Eliminar empresa»: la que se trajo con «Importación empresa» y nadie ha tocado.
     { path: CONTA.rutas.eliminarEmpresa, element: enMarco(<EliminarEmpresa />, 'Eliminar empresa', true) },
+    // E5a · Contabilidad › Definiciones › Series: «Series de asientos» de ERP10, en la piel de Sumied (maqueta E5, estado 4).
+    { path: CONTA.rutas.seriesAsiento, element: enMarco(<SeriesAsientos />, 'Series de asientos', true) },
     // A19c (03/12) · «Cobros del mes» (A19) se quitó: Julio la rechazó. Quien entre por su dirección cae en el Inicio de Clientes y cuotas.
     { path: CONTA.rutas.elMesGestoria, element: <LlevarAVentas a={CONTA.rutas.inicioGestoria} /> },
     // R23h · «Datos de los clientes» (sin entrada propia en el menú: se llega desde Clientes).

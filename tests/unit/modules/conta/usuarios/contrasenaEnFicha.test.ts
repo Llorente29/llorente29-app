@@ -39,6 +39,7 @@ describe('conta-usuarios: la contraseña la pone el administrador', () => {
 
 const usuarios = leer('src/modules/conta/administracion/usuarios.ts')
 const configuracion = leer('src/modules/conta/administracion/ConfiguracionDespacho.tsx')
+const despachoConfig = leer('src/modules/conta/administracion/despacho.ts')
 const css = leer('src/modules/conta/administracion/usuarios.css')
 
 describe('Mantenimiento de usuarios, fiel a la maqueta 18a2', () => {
@@ -88,8 +89,8 @@ describe('Mantenimiento de usuarios, fiel a la maqueta 18a2', () => {
   })
   it('la dirección del despacho no está aquí: va en Administración › Configuración', () => {
     expect(pantalla).not.toMatch(/Dirección del despacho/)
-    expect(configuracion).toMatch(/Dirección del despacho/)
-    expect(configuracion).toMatch(/conta_despacho_direccion_poner/)
+    expect(configuracion).toMatch(/rotulo="Dirección de Sumied"/)
+    expect(despachoConfig).toMatch(/conta_despacho_direccion_poner/)
   })
 })
 

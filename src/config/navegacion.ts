@@ -316,6 +316,8 @@ export const CONTA = {
     sistemaDiseno: 'ajustes/sistema-diseno',
     /** S01 · Contabilidad › Definiciones › Analítica: los ejes de la empresa (conta_eje_analitico). */
     analitica: 'ajustes/analitica',
+    /** E5a · Contabilidad › Definiciones › Series: «Series de asientos» de ERP10 (conta_serie_asiento). */
+    seriesAsiento: 'ajustes/series',
     /** I01b · Impuestos › Calendario (tablero 8). */
     impuestos: 'impuestos',
     /** I01b · Una pestaña de Impuestos: presentados, sociedades, certificados. */

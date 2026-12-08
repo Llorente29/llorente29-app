@@ -1,0 +1,17 @@
+/* src/modules/conta/nucleo/definiciones/seriesAsientos.css
+ *
+ * E5a · «Series de asientos» (maqueta E5, estado 4): la barra, la rejilla, la línea de edición abajo y la de las teclas.
+ * Las piezas son las de la piel (.pl-*); aquí solo lo propio de esta ventana (.e5s-*).
+ */
+.e5s { height: 100%; min-height: 0; display: flex; flex-direction: column; background: #fff; font-family: var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif); }
+.e5s table th { text-transform: uppercase; letter-spacing: .03em; font-size: 11px; }
+.e5s table td { padding-top: 3px; padding-bottom: 3px; }
+.e5s-gris { color: var(--pl-gris, #5F6B7A); }
+.e5s-aviso { max-width: 460px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.e5s-aviso[data-tono='bien'] { color: var(--pl-bien, #1E7B4E); }
+.e5s-aviso[data-tono='mal'] { color: var(--pl-rojo, #C2362B); }
+.e5s button[data-apagado='si'] { color: #B7C0CA; }
+.e5s-error { margin: 0; padding: 8px 14px; font-size: 12px; color: var(--pl-rojo, #C2362B); background: var(--pl-rojo-suave, #FDECEA); }
+.e5s-linea { flex-shrink: 0; padding: 8px 8px 6px; border-top: 1px solid var(--pl-linea, #DCE3EB); background: #FAFBFC; }
+.e5s-campos { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 8px; align-items: end; }
+.e5s-nota { margin: 5px 0 0; font-size: 11px; line-height: 1.35; color: var(--pl-gris, #5F6B7A); }
