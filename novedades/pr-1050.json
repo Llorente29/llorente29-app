@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1050-1",
+  "pr": 1050,
+  "fecha": "2026-12-08T10:45:14Z",
+  "producto": "sumied",
+  "apartado": "Bancos",
+  "frase": "deshacer algo ya conciliado ya no descuadra el saldo del banco: si el asiento no se puede quitar, su contraasiento lleva la misma fecha y el saldo queda como si no hubiera pasado nada.",
+  "ruta": null
+ }
+]

@@ -1,0 +1,3 @@
+# La vuelta atrás: bank_deshacer vuelve a la del R08 desde su respaldo (el contraasiento, con la fecha de hoy).
+cuenta: scripts/conta/produccion/cuentas/bancos-deshacer-misma-fecha.sql
+supabase/vuelta-atras/20261216T0200_bancos_deshacer_contraasiento_misma_fecha.down.sql
