@@ -208,6 +208,10 @@ export const CONTA = {
     traerErp10: 'libros/diario/traer-erp10',
     /** Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10). */
     adminUsuarios: 'administracion/usuarios',
+    /** Permisos (05/12) · «Control de accesos del usuario», «Permisos por módulo» e «Informe de accesos». */
+    adminPermisos: 'administracion/permisos',
+    adminPermisosModulo: 'administracion/permisos-modulo',
+    adminInformeAccesos: 'administracion/informe-accesos',
     /** Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho (<dirección>.sumied.com). */
     adminConfiguracion: 'administracion/configuracion',
     /** Un área de Libros y su primera acción (C05). */

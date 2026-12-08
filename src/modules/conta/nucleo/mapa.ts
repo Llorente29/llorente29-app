@@ -60,6 +60,8 @@ export interface Boton {
   chico?: boolean
   /** K13r · Lo que ERP10 tiene y Sumied aún no (Julio, 05/12): sale en su sitio, apagado; no lleva a ninguna parte. */
   apagado?: boolean
+  /** Permisos (05/12): apagado porque quien entra no tiene acceso (no porque falte en Sumied). */
+  sinPermiso?: boolean
   /** 19s · Su icono macizo (iconosMacizos.tsx), en las pestañas que ya lo tienen (Asientos y Definiciones); si no, el de línea. */
   macizo?: IconoMacizo
   /** E4 · El nombre en dos líneas debajo del icono, como ERP10 («Balance / oficial», «E-Facturas / expedidas»). */
@@ -220,6 +222,10 @@ const REPARTIDORES = b('repartidores', 'Repartidores', 'liquidaciones', R.repart
 
 // Usuarios y entrada (05/12) · Administración › Usuarios, como «Mantenimiento de usuarios» de ERP10.
 const USUARIOS = b('usuarios', 'Usuarios', 'personas', R.adminUsuarios, [R.adminUsuarios], { pestana: 'Mantenimiento de usuarios' })
+// Permisos (05/12) · «Control de accesos del usuario» (una sola ventana), la misma tabla vista desde el módulo y el informe.
+const INFORME_ACCESOS = b('informeAccesos', 'Informe accesos', 'mirar', R.adminInformeAccesos, [R.adminInformeAccesos], { pestana: 'Informe de accesos' })
+const PERMISOS_USUARIO = b('permisosUsuario', 'Permisos por usuario', 'personas', R.adminPermisos, [R.adminPermisos], { pestana: 'Permisos por usuario' })
+const PERMISOS_MODULO = b('permisosModulo', 'Permisos por módulo', 'conceptos', R.adminPermisosModulo, [R.adminPermisosModulo], { pestana: 'Permisos por módulo' })
 // Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho (sale de «Mantenimiento de usuarios»).
 // E6 (07/12): la ventana «Configuración», con el menú a la izquierda (maqueta aprobada); antes, el calco de ERP10.
 const CONFIGURACION_APP = b('configuracion', 'Configuración', 'parametros', R.adminConfiguracion, [R.adminConfiguracion], { pestana: 'Configuración' })
@@ -379,12 +385,12 @@ export const MODULOS: Modulo[] = [
   {
     // A01 · La cinta de Administración de ERP10 (capturas del 05/12, maqueta 18a1). Funcionan «Importación empresa» (A01) y
     // «Eliminar empresa» (A02), solo de un despacho (asesoría o gestoría), y «Configuración» y «Usuarios» (usuarios y entrada,
-    // 05/12 y 06/12, para toda cuenta); lo demás, apagado.
+    // 05/12 y 06/12, para toda cuenta); lo demás, apagado. Permisos (05/12, #995): encendidos los cuatro de «Control de accesos».
     id: 'administracion', etiqueta: 'Administración', letra: 'A', nombreErp10: 'Administración', icono: 'despacho',
     pestanas: [{
       id: 'administracion', etiqueta: 'Administración', grupos: [
         { titulo: 'Configuración', botones: [CONFIGURACION_APP] },
-        { titulo: 'Control de accesos', botones: [USUARIOS, apagado('informeAccesos', 'Informe accesos', 'documentos'), apagado('permisosUsuario', 'Permisos por usuario', 'personas'), apagado('permisosModulo', 'Permisos por módulo', 'tablas')] },
+        { titulo: 'Control de accesos', botones: [USUARIOS, INFORME_ACCESOS, PERMISOS_USUARIO, PERMISOS_MODULO] },
         { titulo: 'Utilidades empresas', botones: [apagado('exportacionEmpresa', 'Exportación empresa', 'extracto'), IMPORTACION_EMPRESA, ELIMINAR_EMPRESA, apagado('certificadosDigitales', 'Certificados digitales', 'certificados')] },
         { titulo: 'Otras utilidades', botones: [apagado('asistenciaRemota', 'Asistencia remota', 'utilidades'), apagado('copiaSeguridad', 'Copia de seguridad', 'documentos'), apagado('procesarEmpresa', 'Procesar empresa', 'parametros')] },
       ],

@@ -27,6 +27,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase'
+import { useNavigate } from 'react-router-dom'
+import { tabla } from '@/modules/conta/services/bd'
+import { CONTA, rutaConta } from '@/config/navegacion'
 import { useActiveAccount } from '@/modules/multitenancy/hooks/useActiveAccount'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { VACIO, cambiosDeBaja, fecha, leerUsuarios, rolAlMarcar, type Borrador, type UsuarioDespacho } from './usuarios'
@@ -134,6 +137,14 @@ export default function UsuariosPage() {
   }, [activeAccountId])
 
   const actual = useMemo(() => lista.find((u) => u.id === elegido) ?? null, [lista, elegido])
+  const navegar = useNavigate()
+  // Permisos (05/12, #995): «Control de accesos del usuario» del elegido (por su persona, no por su número).
+  const abrirPermisos = async () => {
+    if (!actual) return
+    const { data } = await tabla('conta_usuario').select('user_id').eq('id', actual.id).maybeSingle()
+    const id = (data as { user_id?: string } | null)?.user_id
+    navegar(id ? `${rutaConta(CONTA.rutas.adminPermisos)}?usuario=${id}` : rutaConta(CONTA.rutas.adminPermisos))
+  }
   const visibles = useMemo(() => {
     const q = (buscar ?? '').trim().toLowerCase()
     if (!q) return lista
@@ -259,10 +270,11 @@ export default function UsuariosPage() {
             </div>
           </fieldset>
           <fieldset className="adu-recuadro adu-modulos"><legend>Configuración de módulos</legend>
-            <div className="adu-modulos-iconos" title={`Control de accesos del usuario · ${AUN_NO}`}>
-              <button type="button" className="adu-icono adu-grande" aria-label={`Módulos del usuario (${AUN_NO})`} disabled><Dibujo d="lista" tam={30} /></button>
-              <button type="button" className="adu-icono adu-grande" aria-label={`Copiar los permisos de otro usuario (${AUN_NO})`} disabled><Dibujo d="copiar" tam={30} /></button>
-              <button type="button" className="adu-icono adu-grande" aria-label={`Permisos dentro de cada módulo (${AUN_NO})`} disabled><Dibujo d="modulos" tam={30} /></button>
+            {/* Permisos (#995): los tres abren «Control de accesos del usuario» del elegido (módulos, copiar y apartados, en una ventana). */}
+            <div className="adu-modulos-iconos" title="Control de accesos del usuario">
+              <button type="button" className="adu-icono adu-grande" title="Módulos del usuario" aria-label="Módulos del usuario" disabled={soloVer || !actual} onClick={() => { void abrirPermisos() }}><Dibujo d="lista" tam={30} /></button>
+              <button type="button" className="adu-icono adu-grande" title="Copiar los permisos de otro usuario" aria-label="Copiar los permisos de otro usuario" disabled={soloVer || !actual} onClick={() => { void abrirPermisos() }}><Dibujo d="copiar" tam={30} /></button>
+              <button type="button" className="adu-icono adu-grande" title="Permisos dentro de cada módulo" aria-label="Permisos dentro de cada módulo" disabled={soloVer || !actual} onClick={() => { void abrirPermisos() }}><Dibujo d="modulos" tam={30} /></button>
             </div>
           </fieldset>
         </div>

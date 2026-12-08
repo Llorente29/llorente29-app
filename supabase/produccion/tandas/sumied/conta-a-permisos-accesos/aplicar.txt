@@ -1,0 +1,33 @@
+# Permisos como en ERP10: «Control de accesos del usuario» (cinco perfiles, módulos, empresas y apartados con Ver,
+# Modificar y Borrar), cerrado en el servidor. Generaliza el P01f (#909). Rama conta/a-permisos-accesos (va detrás de
+# conta-a-usuarios-entrada). Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0200  SOLO AÑADE: cuatro tablas (conta_acceso*), la clasificación de funciones y tablas por módulo, la puerta y las
+#         funciones de las pantallas. Nadie tiene fila: no cambia nada para nadie.
+#   0210  CAMBIA EN CALIENTE (AUTORIZO de Julio con el nombre del fichero): el disparador de user_profiles (nadie cambia su
+#         propio papel ni se lleva un perfil a otro despacho), tres funciones con respaldo (_conta_gestoria_puede,
+#         conta_impuesto_puede_ver y conta_impuesto_puede_gestionar: el cuerpo de producción y «solo estas empresas») y
+#         las piezas para poner acc_limite TABLA A TABLA. NO pone ninguna política (una sola transacción sobre cientos de
+#         tablas apilaría cerrojos delante de los pedidos).
+#   0220  LA PUERTA (AUTORIZO de Julio con el nombre del fichero, en su propia tanda: ver abajo): alter role authenticator
+#         set pgrst.db_pre_request. El analizador marca AUTORIZO todo «alter role». Toca la entrada de todas las peticiones
+#         de la API, también las del pedido.
+#
+# DESPUÉS DEL REAL, las políticas acc_limite, SOLO en las tablas de Sumied (nunca de Folvy ni comunes), cada tabla en su
+# transacción, con lock_timeout de 300 ms y sin esperar con cerrojos cogidos: desde el editor SQL (fuera de una
+# transacción), «call public._acc_politicas_poner();» (si dice OCUPADAS, otra vez). Hasta que estén todas
+# (public._acc_politicas_completas()), nadie puede recibir un perfil con límites. Ensayado de verdad en staging, con la
+# puerta y peticiones HTTP, por .github/workflows/ensayo-permisos-staging.yml.
+#
+# Para quien no tiene fila en conta_acceso (todos al aplicar), nada cambia: lo comprueba la prueba con la administradora
+# de la cuenta D antes y después.
+#
+# LA 0220 VA EN SU PROPIA TANDA (segunda revisión, 05/12). Primer real: 0200 + 0210, con autorizo de
+# 20261211T0210_a_permisos_cierra.sql. Después, las políticas, conta-usuarios, conta-entrar y el front. Solo entonces, en
+# un commit aparte de esta rama, se añade aquí la línea de la 0220 (supabase/migrations/20261211T0220_a_permisos_puerta.sql)
+# debajo de la 0210: la 0200 y la 0210 salen solas de la tanda («ya aplicado con la misma huella») y la 0220 va sola, con
+# su ensayo del mismo commit y su real con autorizo de 20261211T0220_a_permisos_puerta.sql (el analizador marca AUTORIZO
+# todo «alter role»). Si estuviera aquí desde el principio, el primer real pararía pidiendo su autorizo.
+cuenta: scripts/conta/produccion/cuentas/a-permisos-accesos.sql
+supabase/migrations/20261211T0200_a_permisos_anade.sql
+supabase/migrations/20261211T0210_a_permisos_cierra.sql
