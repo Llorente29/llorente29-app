@@ -54,3 +54,25 @@ export async function cargada(page: Page, donde: string) {
   }
   await expect(zona.locator(CARGANDO), `${donde}: sigue cargando`).toHaveCount(0, { timeout: 30_000 })
 }
+
+/** Pulsa un botón de la pestaña de la cinta que se ve; si no cabe y está en «Más ▾» (Listados a 1366), desde ahí. */
+export async function botonDeLaCinta(page: Page, id: string) {
+  const fila = page.locator(`#k-cinta-botones [data-boton="${id}"]`)
+  if (await fila.isVisible()) { await fila.click(); return }
+  await page.locator('#k-cinta-botones').getByRole('button', { name: 'Más', exact: true }).click()
+  await page.getByRole('group', { name: 'Más botones' }).locator(`[data-boton="${id}"]`).click()
+}
+
+/**
+ * Una pestaña de trabajo que puede no caber en la fila: desde el E1 (#989) la fila va arriba y lo que no cabe pasa a «N más»,
+ * donde se elige o se cierra. `que`: «ir» (la pestaña) o «cerrar» (su aspa).
+ */
+export async function enPestanaDeTrabajo(page: Page, nombre: RegExp, que: 'ir' | 'cerrar') {
+  const enFila = page.locator('[data-pestana-trabajo]:not([data-en-menu="si"])')
+  const aqui = que === 'ir' ? enFila.getByRole('tab', { name: nombre }) : enFila.getByRole('button', { name: new RegExp(`^Cerrar ${nombre.source.replace(/^\^/, '')}`) })
+  if (await aqui.count()) { await aqui.first().click(); return }
+  await page.locator('.k-trabajo-mas-pestanas').click()
+  const menu = page.getByRole('group', { name: 'Las demás pestañas' })
+  if (que === 'ir') await menu.locator('.k-menu-item', { hasText: nombre }).first().click()
+  else await menu.getByRole('button', { name: new RegExp(`^Cerrar ${nombre.source.replace(/^\^/, '')}`) }).first().click()
+}
