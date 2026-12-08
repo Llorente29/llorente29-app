@@ -17,6 +17,15 @@ como los da el paso «Medidos ahora, que no tenían tiempo» de una e2e en verde
 (artefacto «tiempos-propuestos»: los ficheros nuevos, con su ruta, para copiar
 aquí tal cual). En `medido`, de qué run y commit sale.
 
+**Cómo llegan aquí (08/12):** solos. La e2e de la noche sobre main mide lo que
+no tenía tiempo y ha salido EN VERDE (aunque la noche salga en rojo: un fichero
+rojo o «flaky» no se mide, sus reintentos inflan el tiempo), y su job «tiempos»
+lo deja en main en un commit «Tiempos medidos · e2e <run>»
+(`scripts/e2e/tiempos-a-main.sh`; Vercel no lo construye). Solo añade, y solo si
+con ellos pasan las unitarias de los trozos; si no (casi siempre, el techo), no
+empuja y sale en rojo: subir el techo es una decisión, a mano. Hasta el 08/12 se
+copiaban a mano y nadie lo hacía: «sin medir» llegó a 60 de 238.
+
 **El techo** (`_techo.json`): el trozo más largo de 4 con lo medido. Solo
 cambia cuando cambia lo medido, y lo comprueba `tests/unit/e2e/trozos.test.ts`.
 

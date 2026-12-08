@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { capturasEn, comentarioCapturas, esCaptura, ramaDeCapturas, tableroDe } from '../../scripts/conta/capturas.mjs'
-import { MARCA, REF_STAGING, saltarBuild, saltarVistaPrevia } from '../../scripts/vercel/saltar-build.mjs'
+import { MARCA, MARCA_TIEMPOS, REF_STAGING, saltarBuild, saltarVistaPrevia } from '../../scripts/vercel/saltar-build.mjs'
 
 const CERRAR = readFileSync('.github/workflows/capturas-al-cerrar.yml', 'utf8')
 
@@ -73,6 +73,18 @@ describe('Vercel no despliega el commit de capturas a main', () => {
     for (const c of ['f32eb834', '7eb12f5b', 'ab09f0f8']) expect(saltarBuild({ mensaje: `${MARCA} #x`, ficheros: ficherosDe(c) }), c).toBe(false)
     // Y lo que dejaría el bot de esas mismas fusiones (solo sus PNG), sí se salta.
     expect(saltarBuild({ mensaje: `${MARCA} #370`, ficheros: ficherosDe('f32eb834').filter(esCaptura) })).toBe(true)
+  })
+  // 08/12: el commit de los tiempos que mide la noche (scripts/e2e/tiempos-a-main.sh) tampoco cambia la app.
+  it('se salta el de los tiempos de la noche: con su marca y solo tiempos de una prueba (ni el techo ni nada más)', () => {
+    const t = 'tests/e2e/tiempos/conta/e6p/analisis.spec.ts.json'
+    expect(saltarBuild({ mensaje: `${MARCA_TIEMPOS} e2e 123 (2)`, ficheros: [t, 'tests/e2e/tiempos/laboral/l0-pantallas.spec.ts.json'] })).toBe(true)
+    expect(saltarBuild({ mensaje: `${MARCA_TIEMPOS} e2e 123`, ficheros: [t, 'tests/e2e/tiempos/_techo.json'] })).toBe(false)
+    expect(saltarBuild({ mensaje: `${MARCA_TIEMPOS} e2e 123`, ficheros: [t, 'src/main.tsx'] })).toBe(false)
+    expect(saltarBuild({ mensaje: `${MARCA_TIEMPOS} e2e 123`, ficheros: ['docs/conta/capturas/c00/a.png'] })).toBe(false)
+    expect(saltarBuild({ mensaje: `${MARCA} #1`, ficheros: [t] })).toBe(false)
+    expect(saltarBuild({ mensaje: 'Tiempos de las e2e a mano', ficheros: [t] })).toBe(false)
+    expect(saltarBuild({ mensaje: `${MARCA_TIEMPOS} e2e 123`, ficheros: [] })).toBe(false)
+    expect(readFileSync('scripts/e2e/tiempos-a-main.sh', 'utf8')).toContain(`commit -q -m "${MARCA_TIEMPOS} e2e $RUN`)
   })
   it('vercel.json lo usa como ignoreCommand', () => {
     expect(JSON.parse(readFileSync('vercel.json', 'utf8')).ignoreCommand).toBe('node scripts/vercel/saltar-build.mjs')
