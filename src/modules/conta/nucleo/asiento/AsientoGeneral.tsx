@@ -48,7 +48,8 @@ import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { NOMBRE_SERIE } from '@/modules/conta/lib/libro'
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Campo, Casilla as CasillaPiel, ConPdf, Fila, Recuadro, SeparadorBarra } from '@/modules/conta/piel/piezas'
-import { ejesDelApunte, frasePie, MAYOR_TECLA } from './asientoGeneralPiel'
+import { ejesDelApunte, frasePie, fraseDePuesto, MAYOR_TECLA, type Puesto } from './asientoGeneralPiel'
+import { PredefinidosYCopiar } from './PredefinidosYCopiar'
 import './asientoGeneralPiel.css'
 
 /** Lo menos que ocupa la pantalla sin plegar: lo que tiene a 1366 sin cortar ningún rótulo (la maqueta: 871 px; medido con el banco de pruebas). */
@@ -79,6 +80,8 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
   const analitica = useAnalitica()
   const ficheroPiel = useRef<HTMLInputElement>(null)
   const [filaPiel, setFilaPiel] = useState<number | null>(null)
+  // D4a · «Predefinidos» y «Copiar» (solo con la piel, en uno nuevo): cuál está abierto.
+  const [eligiendo, setEligiendo] = useState<'predefinido' | 'copiar' | null>(null)
 
   const [base, setBase] = useState<Base | null>(null)
   const [existente, setExistente] = useState<Asiento | null | 'no'>(entryId ? null : 'no')
@@ -407,7 +410,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
 
   /**
    * D2c · La cara nueva (la pestaña «Asiento manual» de la maqueta aprobada el 06/12): «Introducción de asientos»; la
-   * barra con guardar, cancelar, nuevo, ← →, el documento, Predefinidos y Copiar (apagados: aún no están en Sumied) y
+   * barra con guardar, cancelar, nuevo, ← →, el documento, Predefinidos y Copiar (D4a: en uno nuevo, ponen sus apuntes) y
    * Mayor (F5); el recuadro «Asiento» (tipo F8, periodo, serie, documento, fecha, concepto, documento externo y
    * observaciones); los apuntes a todo el alto; la línea que se edita abajo (cuenta con lupa, nombre, saldo, concepto,
    * la analítica encendida, debe, haber y «Añadir ↵»); los totales con el descuadre; y las teclas. La misma lógica: lo
@@ -425,7 +428,6 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
     const columnasEd = `118px minmax(110px, 1.1fr) 96px minmax(130px, 1fr)${ejes.map(() => ' 118px').join('')} 104px 104px 96px`
     const fecha = (x: string) => { const f = fechaEscrita(x, hoy); if (f) setCab((c) => ({ ...c, fecha: f })); setFechaTexto(null) }
     const avisos = estado || aviso || fallo
-    const apagado = (texto: string) => `${texto}: aún no está en Sumied`
     const filaDe = (t: EventTarget): number | null => { const tr = (t as HTMLElement).closest<HTMLElement>('tr[data-fila]'); return tr ? Number(tr.dataset.fila) : null }
 
     const cuerpo = (
@@ -602,8 +604,10 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
             <BotonBarra icono={<ArrowRight />} etiqueta="El asiento de después" disabled={!lado.despues} onClick={() => ir(lado.despues)} />
             <SeparadorBarra />
             <span className="agp-documento"><span>Documento</span><CasillaPiel codigo readOnly tabIndex={-1} aria-label="Documento" value={numero} /></span>
-            <BotonBarra icono={<FileText />} etiqueta={apagado('Asientos predefinidos')} texto="Predefinidos" disabled />
-            <BotonBarra icono={<Copy />} etiqueta={apagado('Copiar de otro asiento')} texto="Copiar" disabled />
+            <BotonBarra icono={<FileText />} etiqueta={modo === 'nuevo' ? 'Asientos predefinidos: pone sus apuntes' : 'Asientos predefinidos: en un asiento nuevo'} texto="Predefinidos"
+              disabled={modo !== 'nuevo'} onClick={() => setEligiendo('predefinido')} />
+            <BotonBarra icono={<Copy />} etiqueta={modo === 'nuevo' ? 'Copiar de otro asiento: pone sus apuntes' : 'Copiar de otro asiento: en un asiento nuevo'} texto="Copiar"
+              disabled={modo !== 'nuevo'} onClick={() => setEligiendo('copiar')} />
             <BotonBarra icono={<BookOpen />} etiqueta="Mayor de la cuenta de la línea" tecla={MAYOR_TECLA} texto="Mayor" data-cuenta={cuentaMayor} disabled={!cuentaMayor}
               onClick={(e) => { const b = e.currentTarget; b.focus(); b.dispatchEvent(new KeyboardEvent('keydown', { key: MAYOR_TECLA, bubbles: true })) }} />
           </BarraHerramientas>
@@ -623,8 +627,21 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
         </Ventana>
         {dialogoAnular}
         {dialogoSalir}
+        {eligiendo && accountId && activa && (
+          <PredefinidosYCopiar que={eligiendo} accountId={accountId} companyId={activa.id} codigoDe={new Map((base?.cuentas ?? []).map((c) => [c.id, c.code]))}
+            alCerrar={() => { setEligiendo(null); enfocar('#ag-concepto') }} alPoner={poner} />
+        )}
       </div>
     )
+  }
+
+  /** D4a · Lo elegido en «Predefinidos» o «Copiar», al asiento nuevo: sus apuntes y su concepto (si aún no tiene). */
+  function poner(p: Puesto, que: string) {
+    setApuntes(p.apuntes); setEd(apunteVacio(cab.concepto.trim() ? cab.concepto : p.concepto)); setEn(null); setPropuesto(null); setFilaPiel(null)
+    if (!cab.concepto.trim()) setCab((c) => ({ ...c, concepto: p.concepto }))
+    setAviso({ texto: fraseDePuesto(que, p), tono: p.sinCuenta || p.sinImporte ? 'ambar' : 'bien' })
+    setEligiendo(null)
+    enfocar('#ag-fecha')
   }
 
   if (pielNueva) return pintarConPiel()
