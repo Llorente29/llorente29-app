@@ -8,8 +8,8 @@
 --   2. El ritmo de las 12 semanas: un cobro y un pago a proveedor cuentan; un traspaso entre bancos propios, el pago de
 --      la nómina y la cuota del préstamo, no.
 --   3. Lo que sale con fecha: nóminas (la 465 del asiento con 640) y seguros sociales (la 476 de esos asientos) a fin
---      de mes, por la media de septiembre a noviembre; retenciones del 4.º trimestre (la 4751) el 20/01; el IVA del 4.º
---      (la 477 menos la 472) el día del modelo en Obligaciones; la cuota del préstamo de su cuadro (no la ya pasada ni
+--      de mes, por la media de septiembre a noviembre; retenciones del 4.º trimestre (la 4751 apuntada, estimado) el
+--      20/01; el IVA del 4.º con el importe ya calculado del modelo en Obligaciones, su día (no estimado); la cuota del préstamo de su cuadro (no la ya pasada ni
 --      la de fuera de los 90 días); el alquiler con su IVA y su retención el día del contrato.
 --   4. Un modelo ya pagado no vuelve a salir.
 --   5. Quien no ve la empresa no lee nada (RLS).
@@ -24,7 +24,7 @@ do $$ begin
 end $$;
 set local statement_timeout = '180s';
 
--- Un asiento validado: lineas = [[cuenta, debe, haber]]
+-- Un asiento validado: lineas = [[cuenta, debe, haber, base de la retención (solo la 4751: tipo «trabajo», modelo 111)]]
 create function pg_temp.asiento(p_fecha date, p_concepto text, p_lineas jsonb) returns uuid
 language plpgsql as $$
 declare
@@ -37,8 +37,11 @@ begin
   values (x, e, v_y, 1, p_fecha, p_concepto, 'manual', 'borrador', 'Prueba E6t') returning id into v;
   for l in select * from jsonb_array_elements(p_lineas) loop
     n := n + 1;
-    insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
-    select x, e, v, n, c.id, (l ->> 1)::numeric, (l ->> 2)::numeric from public.company_account c where c.company_id = e and c.code = l ->> 0;
+    insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit, withholding_rate_id, withholding_base, withholding_model)
+    select x, e, v, n, c.id, (l ->> 1)::numeric, (l ->> 2)::numeric,
+           case when l ->> 3 is not null then (select id from public.withholding_rate where code = 'trabajo' and is_system and valid_to is null limit 1) end,
+           (l ->> 3)::numeric, case when l ->> 3 is not null then '111' end
+      from public.company_account c where c.company_id = e and c.code = l ->> 0;
     if not found then raise exception 'PRUEBA E6t: no existe la cuenta %.', l ->> 0; end if;
   end loop;
   perform public.journal_entry_validar(v, 'Prueba E6t');
@@ -94,8 +97,9 @@ begin
   values (x, e, 'alquiler', 'Alquiler E6t', 'ALQUILER', 1000, '62100000', '41000001', 5,
           (select id from public.tax_rate where code = 'iva_general' and rate = 21 limit 1),
           (select id from public.withholding_rate where code = 'alquiler' and is_system and valid_to is null limit 1), true);
-  insert into public.tax_return (account_id, company_id, form_code, fiscal_year, cadence, period, due_date, status)
-  values (x, e, '303', 2026, 'quarterly', '4T', '2027-02-01', 'draft');
+  -- El IVA del 4.º trimestre ya calculado en Obligaciones (160 a ingresar): sale ese importe, el día del modelo.
+  insert into public.tax_return (account_id, company_id, form_code, fiscal_year, cadence, period, due_date, status, result_kind, amount)
+  values (x, e, '303', 2026, 'quarterly', '4T', '2027-02-01', 'draft', 'to_pay', 160);
 end $$;
 
 -- Los asientos (los valida el administrador de la cuenta) ------------------------------------------------------------
@@ -105,7 +109,7 @@ declare m date;
 begin
   -- Las nóminas de septiembre, octubre y noviembre: 465 700 (neto), 476 500 (trabajador y empresa), 4751 100.
   foreach m in array array[date '2026-09-30', date '2026-10-31', date '2026-11-30'] loop
-    perform pg_temp.asiento(m, 'Nómina', '[["64000000",1000,0],["64200000",300,0],["46500000",0,700],["47600000",0,500],["47510000",0,100]]');
+    perform pg_temp.asiento(m, 'Nómina', '[["64000000",1000,0],["64200000",300,0],["46500000",0,700],["47600000",0,500],["47510000",0,100,1000]]');
   end loop;
   -- En el banco, dentro de las 12 semanas: un cobro y un pago a proveedor (cuentan); un traspaso, el pago de la nómina
   -- y la cuota del préstamo (no).
@@ -116,9 +120,6 @@ begin
   perform pg_temp.asiento('2026-11-03', 'Cuota del préstamo', '[["52000001",280,0],["66230000",20,0],["57200001",0,300]]');
   -- Fuera de las 12 semanas: no cuenta.
   perform pg_temp.asiento('2026-09-01', 'Cobro viejo', '[["57200001",9999,0],["43000001",0,9999]]');
-  -- El IVA del 4.º trimestre: 210 repercutido y 50 soportado.
-  perform pg_temp.asiento('2026-11-15', 'Venta', '[["43000001",1210,0],["70000000",0,1000],["47700000",0,210]]');
-  perform pg_temp.asiento('2026-11-16', 'Compra', '[["60000000",250,0],["47200000",50,0],["40000001",0,300]]');
 end $$;
 
 set local role authenticated;
@@ -158,7 +159,7 @@ begin
     raise exception 'PRUEBA E6t · 3: retenciones %.', s;
   end if;
   if not exists (select 1 from jsonb_array_elements(s) x where x ->> 'tipo' = 'hacienda' and x ->> 'cuenta' = '477' and x ->> 'fecha' = '2027-02-01'
-                   and (x ->> 'importe')::numeric = -160 and x ->> 'concepto' = 'Modelo 303 · 4.º trimestre') then
+                   and (x ->> 'importe')::numeric = -160 and x ->> 'concepto' = 'Modelo 303 · 4.º trimestre' and not (x ->> 'estimado')::boolean) then
     raise exception 'PRUEBA E6t · 3: IVA %.', s;
   end if;
   if (select count(*) from jsonb_array_elements(s) x where x ->> 'tipo' = 'prestamo') <> 1
@@ -178,7 +179,7 @@ end $$;
 reset role;
 
 -- 4 · Un modelo ya pagado no vuelve a salir ---------------------------------------------------------------------------
-update public.tax_return set status = 'paid', result_kind = 'to_pay', amount = 160, filed_at = now(), filed_via = 'outside', aeat_csv = 'PRUEBAE6T'
+update public.tax_return set status = 'paid', filed_at = now(), filed_via = 'outside', aeat_csv = 'PRUEBAE6T'
  where company_id = 'e6700000-0000-4000-8000-000000000011' and form_code = '303';
 set local role authenticated;
 do $$ begin
