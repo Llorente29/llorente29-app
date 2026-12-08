@@ -56,7 +56,8 @@ create table if not exists public.conta_despacho_empresa (
   origen text not null default 'sumied' check (origen in ('erp10', 'sumied')),
   company_id uuid references public.company(id) on delete set null,
   party_id uuid references public.party(id) on delete set null,
-  responsable_id uuid references auth.users(id) on delete set null,
+  -- Sin clave ajena a auth.users (como cambiado_por): con ella, crear o quitar la tabla bloquea la de las entradas.
+  responsable_id uuid,
   creado_en timestamptz not null default now(),
   creado_por uuid,
   cambiado_en timestamptz not null default now(),
@@ -77,7 +78,7 @@ grant select on public.conta_despacho_empresa to authenticated;
 
 -- 3 · Fijadas y últimas, por persona ───────────────────────────────────────────────────────────────────────────────────
 create table if not exists public.conta_empresa_usuario (
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null,
   company_id uuid not null references public.company(id) on delete cascade,
   fijada boolean not null default false,
   abierta_en timestamptz,
@@ -156,8 +157,9 @@ begin
       'puede_abrir', c.id is not null and public._conta_es_de_la_cuenta(c.account_id),
       'contabilidad_desde', (select min(f.starts_on) from public.fiscal_year f where f.company_id = c.id),
       'ejercicio_abierto', (select max(f.code) from public.fiscal_year f where f.company_id = c.id and f.status <> 'closed'),
-      'responsable', b.responsable_id,
-      'responsable_nombre', (select up.display_name from public.user_profiles up where up.user_id = b.responsable_id and up.account_id = v_desp limit 1),
+      -- El responsable, solo si sigue siendo del despacho (si se fue, la empresa sale sin responsable).
+      'responsable', (select up.user_id from public.user_profiles up where up.user_id = b.responsable_id and up.account_id = v_desp limit 1),
+      'responsable_nombre', (select coalesce(nullif(up.display_name, ''), 'Sin nombre') from public.user_profiles up where up.user_id = b.responsable_id and up.account_id = v_desp limit 1),
       'fijada', coalesce(eu.fijada, false),
       'abierta_en', eu.abierta_en,
       'ultima_en', ult.abierta_en,

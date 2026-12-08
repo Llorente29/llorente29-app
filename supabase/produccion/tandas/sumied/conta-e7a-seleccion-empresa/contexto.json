@@ -2,7 +2,7 @@
  "_que": "E7a · Selección de empresa y Despacho › Empresas · contexto medido en PRODUCCIÓN en solo lectura (por el conector). La 0100 añade una columna con valor por defecto a public.accounts (despacho_empresas_de, no existe aún), dos tablas nuevas (conta_despacho_empresa y conta_empresa_usuario, no existen) y once funciones nuevas (ninguna existe ni tiene otra firma). La 0101 solo inserta en la tabla nueva: medido con sus mismas consultas, 9 filas (6 del despacho Asesoría QBO, 3 con código de ERP10; y 3 del despacho de demostración). La 0102 cambia UNA fila de accounts (Asesoría QBO, f4e8032d-…, despacho), solo si sigue con lo de fábrica. Nada en el camino del pedido.",
  "medido": "2026-12-08T09:06Z",
  "tanda": {
-  "supabase/migrations/20261216T0100_e7a_empresas_del_despacho.sql": "97ecc618a7ea042ad89c88cf93238824",
+  "supabase/migrations/20261216T0100_e7a_empresas_del_despacho.sql": "101b0df35bd8e7c15914f26770782cd6",
   "supabase/migrations/20261216T0101_e7a_empresas_del_despacho_datos.sql": "87db7f0d5c8478a7058a5f6d23905405",
   "supabase/migrations/20261216T0102_e7a_qbo_empresas_de_erp10.sql": "63f1a7a8f878413248e6ca54f675e9f8"
  },
