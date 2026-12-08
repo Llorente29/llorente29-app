@@ -45,8 +45,18 @@ test('cuenta A: Sus cuentas, le pagas desde su banco (y se quita), el 347 y el e
   // Respuesta 3: la pestaña es solo N7. Ni un desplegable ni un campo fuera de
   // las tarjetas, y «Sus facturas se apuntan en» una sola vez. Local habitual
   // y el registro sanitario editable ya no están aquí.
+  // S01o·2 (#440, 02/11) y B01 cola 1e (#453, 03/11) añadieron su tarjeta
+  // «Cómo le compras» a esta pestaña, con sus tres: «Entrega mercancía»,
+  // «Mandar el justificante al pagar» y «Local por defecto». Fuera de ella, nada.
   const pestana = page.locator('.cxp-cuentas')
-  await expect(pestana.locator('select, input, textarea')).toHaveCount(0)
+  const comoLeCompras = pestana.locator('[data-prueba="como-le-compras"]')
+  await expect(cuentas.locator('select, input, textarea')).toHaveCount(0)
+  // Los tres de la pestaña son los de su tarjeta: fuera de ella, ninguno.
+  await expect(comoLeCompras.locator('select, input, textarea')).toHaveCount(3)
+  await expect(pestana.locator('select, input, textarea')).toHaveCount(3)
+  await expect(comoLeCompras.getByRole('switch', { name: 'Entrega mercancía' })).toBeVisible()
+  await expect(comoLeCompras.getByRole('checkbox', { name: 'Mandar el justificante al pagar' })).toBeVisible()
+  await expect(comoLeCompras.getByRole('combobox', { name: 'Local por defecto' })).toBeVisible()
   await expect(page.getByText('Sus facturas se apuntan en', { exact: true })).toHaveCount(1)
   await expect(page.getByLabel('Local habitual')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Qué tipos de gasto usa tu negocio' })).toBeVisible()
