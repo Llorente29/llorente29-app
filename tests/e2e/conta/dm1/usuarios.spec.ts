@@ -7,8 +7,8 @@
 //   1. El administrador de A abre Ajustes › Usuarios: «Quién entra» con sus
 //      usuarios y «Invitar a una persona» con su empresa marcada y el permiso.
 //      Sin correo, el botón lo dice en palabras y no manda nada (regla 8).
-//   2. Con una sola cuenta, el botón de empresa enseña su lista de siempre: la
-//      de varias cuentas no sale.
+//   2. Con una sola cuenta, el botón de empresa abre «Selección de empresa» sin
+//      las pestañas de las cuentas (arreglo E7a, 08/12).
 // No invita a nadie de verdad: en staging la marca de pruebas no tiene remitente.
 
 import { test, expect } from '@playwright/test'
@@ -33,8 +33,10 @@ test('Ajustes › Usuarios: quién entra e «Invitar a una persona»; con una cu
   await invitar.locator('[data-prueba="invitar-enviar"]').click()
   await expect(invitar.getByRole('alert')).toHaveText('Escribe el correo de la persona.')
 
-  // Con una sola cuenta, la lista de varias empresas no sale.
+  // Con una sola cuenta, «Selección de empresa» sin las pestañas de las cuentas (E7a: la ventana sustituye al desplegable).
   await page.locator('.s-empresa').first().click()
-  await expect(page.locator('.s-menu-empresas')).toBeVisible()
-  await expect(page.locator('[data-prueba="varias-empresas"]')).toHaveCount(0)
+  const ventana = page.getByRole('dialog', { name: 'Selección de empresa' })
+  await expect(ventana).toBeVisible({ timeout: 30_000 })
+  await expect(ventana.locator('[data-prueba="fila-empresa"]').first()).toBeVisible({ timeout: 30_000 })
+  await expect(ventana.locator('[data-prueba="cuentas-seleccion"]')).toHaveCount(0)
 })
