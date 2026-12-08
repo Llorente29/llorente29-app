@@ -12,6 +12,7 @@
 import { modeloFicha, type Tono } from '../modules/conta/gestoria/g04/modelo'
 import type { DatosClientes, DatosFicha, Fila } from '../modules/conta/gestoria/g04/datos'
 import { mesSiguiente, totalDelRecibo } from '../../supabase/functions/conta-bitrix-pestana/escribir'
+import { diaYHora } from '../lib/fechas'
 
 export type Estado = 'ok' | 'sin_acceso' | 'sin_enlazar' | 'portal_desconocido' | 'portal_no_permitido' | 'portal_sin_unir' | 'cuenta_sin_administradora' | 'no_es_sumied' | 'ficha_rara' | 'varias_cuentas' | 'solo_lectura' | 'no_disponible' | 'error'
 
@@ -367,11 +368,7 @@ export interface Mensajes {
 }
 
 /** «10/11 · 10:55», en hora de Madrid (regla 4: lo que guarda la base está en UTC). */
-function horaDeMadrid(c: string): string {
-  const t = Object.fromEntries(new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Madrid' })
-    .formatToParts(new Date(c)).map((x) => [x.type, x.value]))
-  return `${t.day.padStart(2, '0')}/${t.month.padStart(2, '0')} · ${t.hour.padStart(2, '0')}:${t.minute.padStart(2, '0')}`
-}
+const horaDeMadrid = (c: string) => diaYHora(c).replace(' ', ' · ')
 
 export function modeloMensajes(x: unknown): Mensajes | null {
   const d = objeto(x)

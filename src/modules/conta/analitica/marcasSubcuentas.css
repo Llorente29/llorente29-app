@@ -1,0 +1,69 @@
+/* src/modules/conta/analitica/marcasSubcuentas.css
+ *
+ * MFC · «Marcas y sus subcuentas de ventas» (Definiciones › Analítica). La forma de la maqueta E6 «Locales» (aprobada):
+ * la lista a la izquierda y la marca elegida a la derecha. Las piezas son las de la piel (.pl-*); aquí solo lo propio
+ * (.ms-*), con fallbacks en cada color: fuera del aspecto nuevo (sin los tokens de la piel) se ve igual.
+ */
+.ms { margin-top: 16px; background: #fff; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 8px; color: var(--pl-tinta, #16202E);
+  font-family: var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif); font-size: 12.5px; }
+.ms-cabeza { padding: 10px 14px 8px; border-bottom: 1px solid var(--pl-linea-suave, #EDF1F5); }
+.ms-cabeza h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
+.ms-cabeza p { margin: 4px 0 0; max-width: 860px; color: var(--pl-gris, #5F6B7A); line-height: 1.45; }
+.ms-apoyo { margin: 8px 0 0; color: var(--pl-gris, #5F6B7A); font-size: 12px; line-height: 1.45; }
+.ms > .ms-apoyo, .ms > .ms-fallo { padding: 0 14px 12px; }
+.ms-fallo { margin: 8px 0 0; color: var(--pl-rojo, #C2362B); }
+.ms-fallo button { margin-left: 6px; border: 0; background: none; color: var(--pl-azul, #0B4F7C); text-decoration: underline; cursor: pointer; }
+
+.ms-cuerpo { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 12px; padding: 12px 14px 14px; align-items: start; }
+@media (max-width: 820px) { .ms-cuerpo { grid-template-columns: 1fr; } }
+/* En el móvil la tabla de la marca no cabe entera: sin la columna del nombre de la subcuenta (su código basta) y, si
+   aun así no cabe, rueda ella sola (nunca la página). */
+.ms-tabla-caja { overflow-x: auto; max-width: 100%; }
+@media (max-width: 640px) {
+  .ms-col-nombre { display: none; }
+  .ms-cuerpo { padding: 10px 8px 12px; }
+  .ms-ficha { padding: 8px; }
+  .ms-lista th, .ms-tabla th, .ms-lista td, .ms-tabla td { padding-left: 5px; padding-right: 5px; }
+}
+
+/* Las tablas: cabecera en versalitas grises, filas de 28 px, números en mono a la derecha. */
+.ms-lista, .ms-tabla { width: 100%; border-collapse: collapse; }
+.ms-lista { border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 6px; overflow: hidden; }
+.ms-lista th, .ms-tabla th { height: 26px; padding: 0 8px; text-align: left; font-size: 10.5px; font-weight: 600; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--pl-gris-claro, #8A95A3); border-bottom: 1px solid var(--pl-linea, #DCE3EB); white-space: nowrap; }
+.ms-lista td, .ms-tabla td { height: 28px; padding: 3px 8px; border-bottom: 1px solid var(--pl-linea-suave, #EDF1F5); vertical-align: middle; }
+.ms-lista tr:last-child td, .ms-tabla tr:last-child td { border-bottom: 0; }
+.ms-lista tbody tr { cursor: pointer; }
+.ms-lista tbody tr:hover { background: var(--pl-fondo, #EEF2F6); }
+.ms-lista tbody tr[data-elegida='si'] { background: var(--pl-azul-suave, #E7F0F7); }
+.ms-lista small { display: block; font-size: 11px; color: var(--pl-gris, #5F6B7A); }
+.ms-num { text-align: right !important; white-space: nowrap; }
+.ms-como { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ms-sin-libres { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--pl-linea-suave, #EDF1F5); }
+.ms-codigo, .ms-cifra { font-family: var(--pl-mono, 'Geist Mono Variable', ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+.ms-enlace { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ms-lista tr[data-elegida='si'] .ms-enlace { font-weight: 600; color: var(--pl-azul, #0B4F7C); }
+
+/* La ficha de la marca elegida. */
+.ms-ficha { border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 6px; padding: 10px 12px 12px; min-width: 0; }
+.ms-ficha-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.ms-ficha-cabeza h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.ms-total { color: var(--pl-gris, #5F6B7A); font-size: 12px; }
+.ms-total b { color: var(--pl-azul-hondo, #243349); }
+.ms-tabla tr[data-principal='si'] td { background: #FAFCFE; }
+.ms-quitar { width: 34px; text-align: right; }
+.ms-x { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid transparent; border-radius: 5px;
+  background: none; color: var(--pl-gris, #5F6B7A); cursor: pointer; }
+.ms-x:hover { border-color: #F0B7B1; background: var(--pl-rojo-suave, #FDECEA); color: var(--pl-rojo, #C2362B); }
+.ms-x:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Añadir: la subcuenta, el nombre comercial y el botón, en una fila. */
+.ms-anadir { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--pl-linea-suave, #EDF1F5); }
+.ms-anadir h5 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; }
+.ms-anadir-fila { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.ms-campo-cuenta { flex: 1 1 300px; min-width: 240px; }
+.ms-campo-nombre { flex: 1 1 240px; min-width: 200px; }
+.ms-campo-cuenta select, .ms-campo-nombre input { width: 100%; }
+.ms-aviso { margin: 10px 0 0; padding: 7px 10px; border-radius: 6px; font-size: 12.5px; line-height: 1.4; }
+.ms-aviso[data-tono='bien'] { background: var(--pl-turquesa-suave, #E6F8F5); color: #08665D; }
+.ms-aviso[data-tono='mal'] { background: var(--pl-rojo-suave, #FDECEA); color: var(--pl-rojo, #C2362B); }

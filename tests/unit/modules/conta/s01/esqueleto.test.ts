@@ -100,6 +100,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     // R21 · «Facturar el mes», en Clientes y cuotas.
     facturarMes: 'clientesCuotas.facturarMes',
     importarEmpresa: 'despacho',
+    despachoEmpresas: 'despacho', // E7a · Despacho › Empresas (08/12)
     eliminarEmpresa: 'despacho',
     // E5b · Definiciones › Parámetros.
     parametros: 'contabilidad.definiciones',

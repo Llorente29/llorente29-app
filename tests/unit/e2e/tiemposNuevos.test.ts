@@ -11,13 +11,14 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { nuevos, porFichero } from '../../../scripts/e2e/inflacion.mjs'
+import { enVerde, nuevos, porFichero } from '../../../scripts/e2e/inflacion.mjs'
 import { escribirTiempo, ficheros, tiemposDelRepo } from '../../../scripts/e2e/trozos.mjs'
 
-// Un informe JSON de Playwright, con la forma que deja merge-reports.
-const informe = (pruebas: Record<string, number[]>) => ({
+// Un informe JSON de Playwright, con la forma que deja merge-reports. `estados`: cómo acabó cada prueba
+// (por defecto, todas «expected»: verde a la primera).
+const informe = (pruebas: Record<string, number[]>, estados: Record<string, string[]> = {}) => ({
   suites: Object.entries(pruebas).map(([file, ms]) => ({
-    file, specs: [{ file: `tests/e2e/${file}`, tests: ms.map((d) => ({ results: [{ duration: d }] })) }],
+    file, specs: [{ file: `tests/e2e/${file}`, tests: ms.map((d, i) => ({ status: estados[file]?.[i] ?? 'expected', results: [{ duration: d }] })) }],
   })),
 })
 
@@ -48,8 +49,30 @@ describe('la entera propone los tiempos de lo que no estaba medido', () => {
   const medido = Object.keys(repo).find((k) => typeof repo[k] === 'number' && !k.startsWith('_'))!
 
   it('solo lo que no tenía tiempo, con la misma vara (los dos tamaños sumados)', () => {
-    const ahora = porFichero(informe({ 'conta/zz/nueva.spec.ts': [12_000, 13_500], [medido]: [999_000] }))
-    expect(nuevos(ahora, repo).nuevos).toEqual({ 'conta/zz/nueva.spec.ts': 25.5 })
+    const inf = informe({ 'conta/zz/nueva.spec.ts': [12_000, 13_500], [medido]: [999_000] })
+    expect(nuevos(porFichero(inf), repo, enVerde(inf)).nuevos).toEqual({ 'conta/zz/nueva.spec.ts': 25.5 })
+  })
+
+  // 08/12: la noche casi nunca sale entera en verde; lo que pasó se mide igual, lo rojo no (sus reintentos y
+  // esperas hasta el límite inflan el tiempo: k07 dio 853 s en rojo y 106 s en verde).
+  it('solo lo que ha salido en verde: ni rojo ni «flaky»; lo saltado cuenta como verde', () => {
+    const inf = informe(
+      { 'conta/zz/verde.spec.ts': [5_000, 6_000], 'conta/zz/roja.spec.ts': [90_000, 4_000], 'conta/zz/flaky.spec.ts': [30_000], 'conta/zz/saltada.spec.ts': [3_000, 0] },
+      { 'conta/zz/roja.spec.ts': ['expected', 'unexpected'], 'conta/zz/flaky.spec.ts': ['flaky'], 'conta/zz/saltada.spec.ts': ['expected', 'skipped'] },
+    )
+    expect([...enVerde(inf)].sort()).toEqual(['conta/zz/saltada.spec.ts', 'conta/zz/verde.spec.ts'])
+    expect(nuevos(porFichero(inf), repo, enVerde(inf)).nuevos).toEqual({ 'conta/zz/saltada.spec.ts': 3, 'conta/zz/verde.spec.ts': 11 })
+  })
+
+  it('el job «tiempos» de la noche los deja en main solo (tiempos-a-main.sh), sin tocar nunca el techo', () => {
+    const wf = readFileSync('.github/workflows/e2e-staging-conta.yml', 'utf8')
+    const job = wf.slice(wf.indexOf('\n  tiempos:'), wf.indexOf('\n  aviso:'))
+    expect(job).toContain("github.event_name == 'schedule'")
+    expect(job).toContain('scripts/e2e/tiempos-a-main.sh "$RUNNER_TEMP/tiempos-propuestos" "$GITHUB_RUN_ID"')
+    const sh = readFileSync('scripts/e2e/tiempos-a-main.sh', 'utf8')
+    expect(sh).toContain('npx vitest run tests/unit/e2e/trozos.test.ts tests/unit/e2e/tiemposNuevos.test.ts')
+    expect(sh).toContain('[ -e "$dest" ] && continue')
+    expect(sh).not.toMatch(/_techo\.json"?\s*$/m)
   })
 
   it('la orden deja un fichero por prueba nueva, con su ruta, y dice qué ha medido', () => {

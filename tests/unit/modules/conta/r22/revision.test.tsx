@@ -73,7 +73,7 @@ describe('R22b · los botones de cada factura', () => {
     const h = pinta({ revisiones: new Map([bien(101, 12100)]) })
     expect(h).toContain('data-prueba="avance-texto">Revisadas 1 de 2<')
     expect(h).toContain('data-estado="bien"')
-    expect(h).toContain('<strong>Está bien.</strong> Lo dijo Persona de Prueba el 28/11, 11:15.')
+    expect(h).toContain('<strong>Está bien.</strong> Lo dijo Persona de Prueba el 28/11 11:15.')
   })
   it('«Hay un error»: la factura lo dice con su frase, sale en Pendientes y no deja dar el visto bueno', () => {
     const h = pinta({ revisiones: new Map([bien(102, 18150), mal(101, 12100, 'El texto dice octubre y es noviembre.')]) })
@@ -99,7 +99,7 @@ describe('R22b · los botones de cada factura', () => {
     // Si lo revisado no es lo del paso 4, no.
     expect(pinta({ revisiones: todas, paso4: { totalCent: 30251, facturas: 2 } })).not.toContain('data-prueba="dar-visto-bueno"')
     // Con el visto bueno ya dado, lo dice (y se puede volver a dar: el nuevo sustituye al de antes).
-    expect(pinta({ revisiones: todas, vistoBueno: { quien: 'Persona de Prueba', at: AT } })).toContain('El visto bueno ya está dado: Persona de Prueba, el 28/11, 11:15.')
+    expect(pinta({ revisiones: todas, vistoBueno: { quien: 'Persona de Prueba', at: AT } })).toContain('El visto bueno ya está dado: Persona de Prueba, el 28/11 11:15.')
   })
   it('desde Pendientes, abre en la factura con error; y el logo de la empresa (sin él, ningún logo)', () => {
     expect(pinta({ inicial: '1|102' })).toContain('Factura 2 de 2')

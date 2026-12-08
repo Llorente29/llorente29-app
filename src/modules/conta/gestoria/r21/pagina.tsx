@@ -48,6 +48,7 @@ import { mesSinCegid, soloLoNuevo } from '../r23/lote'
 import { borradoresContasimple, borradoresSimplificadas, datosDeLaVista, desglose, emitidasPorClave, notasDeSimplificadas, revisionesDeSimplificadas } from '../r23u/otrasSeries'
 import { sinRevisar } from '../r22/revision'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
+import { diaYHora } from '@/lib/fechas'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
 /** R23t · Lo guardó Sumied solo en Pendientes porque quedó fuera de lo mandado (no lo dejó nadie a propósito). */
@@ -470,7 +471,6 @@ export function FacturarMesPage() {
     if (g && esFueraDeLoMandado(g.motivo)) await deshacerPendiente(g.id)
     return dejar(c, motivo)
   }
-  const fechaHora = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
   const vista = (c: (typeof todo.casos)[number]): CasoVista => {
     const acciones = armarAcciones(c.clave)
     const aMano = acciones.some((a) => a.efecto.que === 'facturar_a_mano' && a.efecto.cliente == null) ? 'concepto_cliente' as const
@@ -482,7 +482,7 @@ export function FacturarMesPage() {
     // R23t · Lo que espera al banco no tiene botones: no hay nada que decidir hasta que entre el abono.
     if (c.estado === 'esperando') return { ...c, acciones: [], resuelto: false, aMano: null, deshacer: false, hecho: null }
     return { ...c, acciones, resuelto: false, aMano, deshacer: !!g && !fueraDeLoMandado,
-      hecho: c.estado === 'pendiente' && g ? `En Pendientes: lo dejó ${g.dejadoPor ?? 'alguien'} el ${fechaHora(g.dejadoAt)}.` : null }
+      hecho: c.estado === 'pendiente' && g ? `En Pendientes: lo dejó ${g.dejadoPor ?? 'alguien'} el ${diaYHora(g.dejadoAt)}.` : null }
   }
   const armarAcciones = (k: string) => todo.acciones.get(k) ?? []
 

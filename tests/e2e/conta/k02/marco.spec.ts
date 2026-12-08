@@ -18,6 +18,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
 import { abierta, cargada, EMPRESA, GESTORIA, noRueda, NUCLEO } from './comun'
+import { abrirSeleccion, elegirEmpresa, empresaAbierta, ventanaSeleccion } from '../empresa'
 
 const DIR = 'docs/conta/capturas/k02'
 
@@ -43,8 +44,13 @@ async function asientosPorRevisar(s: Sesion, empresa: string): Promise<number | 
 }
 
 async function elegirEnArriba(page: Page, nombre: RegExp) {
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: nombre }).click()
+  await elegirEmpresa(page, nombre)
+}
+
+/** E7a · El ejercicio, en su propio desplegable al lado de la empresa. */
+async function elegirEjercicio(page: Page, nombre: RegExp) {
+  await page.getByRole('button', { name: /Cambiar de ejercicio$/ }).click()
+  await page.getByRole('group', { name: 'Ejercicio' }).getByRole('button', { name: nombre }).click()
 }
 
 for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
@@ -69,15 +75,16 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(page.getByRole('tab', { name: 'Inicio', exact: true })).toHaveAttribute('aria-selected', 'true')
     // El logo (K10, #773): una imagen; se comprueba por su nombre.
     await expect(page.getByRole('link', { name: 'Sumied: al inicio' })).toBeVisible()
-    await expect(page.getByRole('button', { name: new RegExp(`^${EMPRESA}, ejercicio 2026`) })).toBeVisible()
+    await expect(empresaAbierta(page)).toContainText(EMPRESA)
+    await expect(page.getByRole('button', { name: 'Ejercicio 2026. Cambiar de ejercicio' })).toBeVisible()
     await abierta(page, 'Inicio')
     const modulos = page.getByRole('navigation', { name: 'Módulos' })
 
     // El ejercicio, arriba, en la empresa general (la que tiene 2025 y 2026): se cambia y queda escrito en la dirección.
-    await elegirEnArriba(page, /^Ejercicio 2025/)
+    await elegirEjercicio(page, /^Ejercicio 2025/)
     await expect(page).toHaveURL(/ejercicio=2025/)
-    await expect(page.getByRole('button', { name: new RegExp(`^${EMPRESA}, ejercicio 2025`) })).toBeVisible()
-    await elegirEnArriba(page, /^Ejercicio 2026/)
+    await expect(page.getByRole('button', { name: 'Ejercicio 2025. Cambiar de ejercicio' })).toBeVisible()
+    await elegirEjercicio(page, /^Ejercicio 2026/)
     await expect(page).toHaveURL(/ejercicio=2026/)
     // En la general no hay Despacho: lo enciende el sector de la empresa (o una cuenta que es asesoría).
     // K13r · La barra de ERP10: las siete letras siempre; las que esta empresa no tiene (S y aquí D), apagadas.
@@ -87,7 +94,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
 
     // Cambiar de empresa: la de gestoría, como la verá una gestoría. Trae Despacho (arreglo 4) y los datos de la semilla.
     await elegirEnArriba(page, new RegExp(`^${GESTORIA}`))
-    await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
     await expect(modulos.getByRole('button', { name: 'Despacho', exact: true })).toBeEnabled({ timeout: 30_000 })
     // A01 (#991): la gestoría es una asesoría, así que también lleva A, Administración (Importación empresa).
     expect(await modulos.locator('.k-modulo:not([disabled])').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Administración', 'Despacho', 'Personal', 'Contabilidad', 'Facturación', 'Impuestos'])
@@ -141,10 +148,11 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
 
     // Arreglo 5 · lo diseñado sin maqueta, a 1456 × 816: los dos menús de arriba, los módulos plegados y «Más ▾».
     if (alto >= 800) {
-      await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-      await expect(page.getByRole('group', { name: 'Empresa y ejercicio' })).toBeVisible()
+      // E7a: la empresa se elige en «Selección de empresa» (el botón de las dos flechas); el ejercicio, en su desplegable.
+      await abrirSeleccion(page)
       await page.screenshot({ path: `${DIR}/marco-menu-empresa-${ancho}.png` })
       await page.keyboard.press('Escape')
+      await expect(ventanaSeleccion(page)).toHaveCount(0)
       await page.getByRole('button', { name: /Ajustes, Novedades, Favoritos y tus preferencias/ }).click()
       await expect(page.getByRole('list', { name: 'Ajustes' })).toBeVisible()
       await page.screenshot({ path: `${DIR}/marco-menu-persona-${ancho}.png` })
@@ -178,7 +186,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
 
     // Y se vuelve a la general.
     await elegirEnArriba(page, new RegExp(`^${EMPRESA}`))
-    await expect(page.getByRole('button', { name: new RegExp(`^${EMPRESA}`) })).toBeVisible({ timeout: 30_000 })
+    await expect(empresaAbierta(page)).toContainText(EMPRESA, { timeout: 30_000 })
 
     expect(errores, 'errores de la página').toEqual([])
   })

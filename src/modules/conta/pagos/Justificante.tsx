@@ -22,15 +22,10 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import { caducaEn, haCaducado, enlaceJustificante, enlaceWhatsApp, textoWhatsApp } from '@/modules/conta/lib/justificante'
 import { leerJustificantes, mandarJustificanteAlProveedor } from '@/modules/conta/pagos/justificanteService'
+import { diaYHora } from '@/lib/fechas'
 
 const URL_BASE = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''
 const diaMes = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
-/** «02/11 13:04», en la hora de Madrid. */
-function diaHora(iso: string): string {
-  const p = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(iso))
-  const v = (t: string) => p.find((x) => x.type === t)?.value ?? ''
-  return `${v('day').padStart(2, '0')}/${v('month').padStart(2, '0')} ${v('hour')}:${v('minute')}`
-}
 
 export function BloqueJustificantes({ facturaId, numero, empresa, quien }: { facturaId: string; numero: string | null; empresa: string; quien: string | null }) {
   const [vuelta, setVuelta] = useState(0)
@@ -61,7 +56,7 @@ export function BloqueJustificantes({ facturaId, numero, empresa, quien }: { fac
         return (
           <div key={j.id} className="pg-justificante" data-prueba="justificante">
             <dl className="pg-justificante-datos">
-              <div><dt>Salió</dt><dd>{diaHora(j.pagadoAt)}</dd></div>
+              <div><dt>Salió</dt><dd>{diaYHora(j.pagadoAt)}</dd></div>
               <div><dt>Desde</dt><dd>{[j.banco ?? 'el banco', j.desdeIban4 ? `···${j.desdeIban4}` : null].filter(Boolean).join(' ')}</dd></div>
               <div><dt>Importe</dt><dd className="s-cifra">{eurosExactos(j.importe)}</dd></div>
             </dl>

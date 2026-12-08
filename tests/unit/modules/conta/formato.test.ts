@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diaMes, diaMesCorto, diaYHora, euros, eurosExactos, hoyEnMadrid, iniciales, listaPorcentajes } from '@/modules/conta/lib/formato'
+import { diaMes, diaMesCorto, euros, eurosExactos, hoyEnMadrid, iniciales, listaPorcentajes } from '@/modules/conta/lib/formato'
 
 // Los casos son los de las maquetas aprobadas (docs/conta/maquetas/): así es
 // como tiene que verse, no como lo escribiría Intl.
@@ -29,13 +29,5 @@ describe('formato de la ficha, igual que la maqueta', () => {
   it('hoy es el día de Madrid, no el de UTC', () => {
     // 23:30 UTC del 30/09 son las 01:30 del 01/10 en Madrid (horario de verano).
     expect(hoyEnMadrid(new Date('2026-09-30T23:30:00Z'))).toBe('2026-10-01')
-  })
-})
-
-describe('diaYHora: el día y la hora de Madrid, con sus dos cifras', () => {
-  it('del 1 al 9 también con dos cifras («08/12», no «8/12»), como la fecha de al lado', () => {
-    expect(diaYHora('2026-12-08T09:02:09Z')).toBe('08/12 10:02')
-    expect(diaYHora('2026-03-01T00:05:00Z')).toBe('01/03 01:05')
-    expect(diaYHora('2026-10-31T22:59:00Z')).toBe('31/10 23:59')
   })
 })

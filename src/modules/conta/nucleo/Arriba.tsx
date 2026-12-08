@@ -13,8 +13,12 @@ import type { ReactNode } from 'react'
 // ERP10: el logo, la empresa, el ejercicio y el despacho, separados por «·»; la lista de lo abierto (E1); y a la derecha
 // el buscador y la persona. Lo que decía la banda «Estás gestionando» (el despacho, la cuenta) va aquí (Shell ya no la
 // pone encima del núcleo). Instalada como aplicación (#993), sigue siendo la barra de título de la ventana (nucleo.css).
+//
+// E7a (maqueta E7, estado 2): la empresa con su código y, al lado, el botón de las dos flechas, que abre «Selección de
+// empresa» (también Ctrl E); el ejercicio, en su propio desplegable. Las inactivas están en la ventana («Incluir no
+// activas»), y dar de alta otra empresa, en su línea de abajo.
 
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronDown, LogOut } from 'lucide-react'
 import { rutaAltaEmpresa, rutaConta } from '@/config/navegacion'
@@ -22,8 +26,8 @@ import { signOut } from '@/services/authService'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { fraseInactiva } from '@/modules/conta/services/empresasInactivasService'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
-import { VariasEmpresas } from '@/modules/conta/marco/VariasEmpresas'
-import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
+import { BotonCambiarEmpresa } from '@/modules/conta/seleccion/SeleccionEmpresa'
+import { useSeleccionEmpresa } from '@/modules/conta/seleccion/contexto'
 import { estadoDelEjercicio, type Ejercicio } from '@/modules/conta/marco/periodo'
 import { NIVELES, NOMBRE_NIVEL, type Densidad, type Preferencias } from '@/modules/conta/esqueleto/preferencias'
 import { favoritosDe } from '@/modules/conta/esqueleto/ordenes'
@@ -36,100 +40,59 @@ import { PISTA_SAFARI, useInstalarAplicacion, usePantallaCompleta } from './apli
 import { InterruptorAspecto } from '@/modules/conta/piel/Piel'
 import { iniciales } from '@/modules/conta/piel/marco'
 
+/**
+ * E7a · La empresa y su ejercicio, como la maqueta E7 (estado 2): «[1522] NOMBRE», el botón de las dos flechas (abre
+ * «Selección de empresa», también con Ctrl E) y «Ejercicio 2026 ▾», que cambia de ejercicio. El desplegable de empresas
+ * de antes ya no está: elegir empresa es la ventana.
+ */
 function EmpresaYEjercicio({ ejercicios, ejercicio, elegirEjercicio }: {
   ejercicios: readonly Ejercicio[]; ejercicio: Ejercicio | null; elegirEjercicio: (codigo: string) => void
 }) {
-  const { activa, empresas, inactivas = [], elegir, cargando } = useEmpresas()
-  const [verInactivas, setVerInactivas] = useState(false)
+  const { activa, cargando } = useEmpresas()
+  const sel = useSeleccionEmpresa()
   const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
-  const cuentas = useMisEmpresas()
-  const [busca, setBusca] = useState('')
-  const lista = useMemo(() => {
-    const q = busca.trim().toLowerCase()
-    return q ? empresas.filter((e) => [e.nombre, e.razonSocial ?? '', e.nif ?? ''].some((x) => x.toLowerCase().includes(q))) : empresas
-  }, [busca, empresas])
   if (cargando) return <span className="k-empresa" aria-hidden="true" />
   if (!activa) return <Link to={rutaAltaEmpresa()} className="k-empresa"><span className="k-empresa-nombre">Tu empresa · darla de alta</span></Link>
   const nombre = activa.razonSocial ?? activa.nombre
+  const codigo = sel?.lista?.empresas.find((e) => e.empresa === activa.id)?.codigo ?? null
+  const texto = codigo ? `[${codigo}] ${nombre}` : nombre
   return (
-    <div className="k-desplegable" ref={caja}>
-      <button type="button" ref={boton} className="k-empresa" aria-expanded={abierto} aria-haspopup="true"
-        aria-label={`${nombre}${ejercicio ? `, ejercicio ${ejercicio.codigo}` : ''}. Cambiar de empresa o de ejercicio`}
-        onClick={() => { setBusca(''); alternar() }}>
-        <span className="k-empresa-nombre" title={nombre}>{nombre}</span>
-        {ejercicio && <><span className="k-sep" aria-hidden="true">·</span><span className="k-empresa-ejercicio">Ejercicio {ejercicio.codigo}</span></>}
-        <ChevronDown size={12} aria-hidden="true" />
-      </button>
-      {abierto && (
-        <div className="k-menu k-menu-empresa" role="group" aria-label="Empresa y ejercicio">
-          <div className="k-menu-columna">
-            <span className="k-menu-titulo">Empresa</span>
-            {cuentas.length > 1
-              ? <VariasEmpresas cuentas={cuentas} sociedadAbierta={activa.id} elegirEnEsta={elegir} cerrar={() => setAbierto(false)} />
-              : (
-                <>
-                  {empresas.length > 1 && (
-                    <input type="search" className="k-menu-buscar" value={busca} onChange={(e) => setBusca(e.target.value)}
-                      placeholder="Buscar por nombre o NIF" aria-label="Buscar empresa" autoFocus />
-                  )}
-                  <ul className="k-menu-lista" aria-label="Tus empresas">
-                    {lista.map((e) => (
-                      <li key={e.id}>
-                        <button type="button" className="k-menu-item" aria-current={e.id === activa.id ? 'true' : undefined}
-                          onClick={() => { elegir(e.id); setAbierto(false) }}>
-                          <span>{e.razonSocial ?? e.nombre}</span>
-                          {e.nif && <span className="k-menu-nota">{e.nif}</span>}
-                        </button>
-                      </li>
-                    ))}
-                    {lista.length === 0 && <li className="k-menu-nota">Ninguna empresa se llama así.</li>}
-                  </ul>
-                  <Link to={rutaAltaEmpresa()} className="k-menu-item" onClick={() => setAbierto(false)}>+ Dar de alta otra empresa</Link>
-                </>
-              )}
-            {/* A01b · Las inactivas (las traídas de ERP10, hasta activarlas): aparte, con cuántas son; se abren para mirarlas. */}
-            {inactivas.length > 0 && (
-              <div className="k-menu-inactivas" data-prueba="selector-inactivas">
-                <button type="button" className="k-menu-item k-menu-inactivas-titulo" aria-expanded={verInactivas || activa.inactiva === true}
-                  onClick={() => setVerInactivas((v) => !v)}>
-                  <span>Inactivas</span><span className="k-menu-nota">{inactivas.length}</span>
-                </button>
-                {(verInactivas || activa.inactiva === true) && (
-                  <ul className="k-menu-lista" aria-label="Empresas inactivas">
-                    {inactivas.map((e) => (
-                      <li key={e.id}>
-                        <button type="button" className="k-menu-item" aria-current={e.id === activa.id ? 'true' : undefined}
-                          onClick={() => { elegir(e.id); setAbierto(false) }}>
-                          <span>{e.razonSocial ?? e.nombre}</span>
-                          <span className="k-menu-nota">{fraseInactiva(e.importadaEl).replace('Empresa inactiva', 'Inactiva')}</span>
+    <>
+      <span className="k-empresa" data-prueba="empresa-abierta" title={texto}>
+        <span className="k-empresa-nombre">{texto}</span>
+        {activa.inactiva && <span className="k-menu-nota">{fraseInactiva(activa.importadaEl).replace('Empresa inactiva', 'Inactiva')}</span>}
+      </span>
+      <BotonCambiarEmpresa />
+      {ejercicio && (
+        <>
+          <span className="k-sep" aria-hidden="true">·</span>
+          <div className="k-desplegable" ref={caja}>
+            <button type="button" ref={boton} className="k-empresa" aria-expanded={abierto} aria-haspopup="true"
+              aria-label={`Ejercicio ${ejercicio.codigo}. Cambiar de ejercicio`} onClick={alternar}>
+              <span className="k-empresa-ejercicio">Ejercicio {ejercicio.codigo}</span>
+              <ChevronDown size={12} aria-hidden="true" />
+            </button>
+            {abierto && (
+              <div className="k-menu k-menu-empresa" role="group" aria-label="Ejercicio">
+                <div className="k-menu-columna">
+                  <span className="k-menu-titulo">Ejercicio</span>
+                  <ul className="k-menu-lista" aria-label="Ejercicios">
+                    {ejerciciosEnOrden(ejercicios).map((x) => (
+                      <li key={x.codigo}>
+                        <button type="button" className="k-menu-item" aria-current={x.codigo === ejercicio.codigo ? 'true' : undefined}
+                          onClick={() => { elegirEjercicio(x.codigo); setAbierto(false) }}>
+                          <span>Ejercicio {x.codigo}</span><span className="k-menu-nota">{estadoDelEjercicio(x)}</span>
                         </button>
                       </li>
                     ))}
                   </ul>
-                )}
+                </div>
               </div>
             )}
           </div>
-          <div className="k-menu-columna">
-            <span className="k-menu-titulo">Ejercicio</span>
-            {ejercicios.length === 0
-              ? <p className="k-menu-nota">Esta empresa no tiene ningún ejercicio dado de alta.</p>
-              : (
-                <ul className="k-menu-lista" aria-label="Ejercicios">
-                  {ejerciciosEnOrden(ejercicios).map((x) => (
-                    <li key={x.codigo}>
-                      <button type="button" className="k-menu-item" aria-current={x.codigo === ejercicio?.codigo ? 'true' : undefined}
-                        onClick={() => { elegirEjercicio(x.codigo); setAbierto(false) }}>
-                        <span>Ejercicio {x.codigo}</span><span className="k-menu-nota">{estadoDelEjercicio(x)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-          </div>
-        </div>
+        </>
       )}
-    </div>
+    </>
   )
 }
 
