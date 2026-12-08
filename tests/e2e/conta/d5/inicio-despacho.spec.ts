@@ -85,7 +85,9 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     // 3. Personalizar: quitar «Te deben», guardar; restablecer.
     await inicio.locator('[data-prueba="personalizar-inicio"]').click()
     const panel = page.getByRole('complementary', { name: 'Personalizar el Inicio' })
-    await panel.getByRole('checkbox', { name: 'Quitar «Te deben»' }).uncheck()
+    // Al desmarcarla, la tarjeta sale de «En tu Inicio» (su casilla desaparece): un clic, no «uncheck».
+    await panel.getByRole('checkbox', { name: 'Quitar «Te deben»' }).click()
+    await expect(panel.getByRole('checkbox', { name: 'Añadir «Te deben»' })).toBeVisible()
     await page.getByRole('button', { name: /Guardar mi Inicio/ }).click()
     await expect(inicio.locator('section[aria-label="Te deben"]')).toHaveCount(0)
     await expect(inicio).toContainText('4 tarjetas')
