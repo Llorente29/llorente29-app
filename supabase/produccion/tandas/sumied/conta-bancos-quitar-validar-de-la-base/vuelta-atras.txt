@@ -1,0 +1,3 @@
+# La vuelta atrás: conta_pendientes vuelve a la de la 0490 desde su respaldo (con bancos_validar), byte a byte.
+cuenta: scripts/conta/produccion/cuentas/bancos-quitar-validar-de-la-base.sql
+supabase/vuelta-atras/20261216T0100_bancos_quitar_validar_de_la_base.down.sql

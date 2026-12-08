@@ -170,11 +170,15 @@ export async function guardarSector(accountId: string, companyId: string, userId
 
 // ── Tus impuestos y detalle contable ────────────────────────────────────────
 
+/**
+ * E5b (regla 2 de Julio, 07/12: cada dato en un solo sitio): el criterio de caja (vat_cash_basis) y el SII (sii) ya no se
+ * escriben aquí: se cambian en Definiciones › Parámetros › Parametrización. Así «Tu empresa» no pisa lo que se cambió allí.
+ */
 export async function guardarPerfil(accountId: string, companyId: string, userId: string | null, p: PerfilFiscal): Promise<void> {
   const { error } = await tabla('company_tax_profile').upsert({
     company_id: companyId, account_id: accountId, tax_territory: p.taxTerritory, vat_scheme_code: p.vatSchemeCode,
-    vat_cash_basis: p.vatCashBasis, vat_surcharge: p.vatSurcharge, vat_period: p.vatPeriod, vat_prorata: p.vatProrata,
-    vat_prorata_pct: p.vatProrata ? p.vatProrataPct : null, sii: p.sii, chart_kind: p.chartKind,
+    vat_surcharge: p.vatSurcharge, vat_period: p.vatPeriod, vat_prorata: p.vatProrata,
+    vat_prorata_pct: p.vatProrata ? p.vatProrataPct : null, chart_kind: p.chartKind,
     account_digits: p.accountDigits, tax_forms: p.taxForms, sales_tax_rate_code: p.salesTaxRateCode, updated_by: userId,
   }, { onConflict: 'company_id' })
   if (error) throw new Error(mensaje('No se ha guardado', error))
