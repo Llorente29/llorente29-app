@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // tests/e2e/conta/d5/inicio-administracion.spec.ts
 //
-// D5 · El Inicio de Administración con el aspecto nuevo (el mismo marco que el de Contabilidad), con la cuenta A:
+// D5 · El Inicio de Administración con el aspecto nuevo (el mismo marco que el de Contabilidad), con la cuenta del núcleo (k02):
 //   1. con el aspecto nuevo, elegir «Administración» abre su Inicio: usuarios, permisos y conexiones (ERP10 y bancos);
 //   2. los usuarios y permisos son los de staging (sus pantallas); el banco conectado se contesta inventado y sale con las
 //      palabras de Bancos;
@@ -11,7 +11,8 @@
 
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
-import { CUENTA_A, entrarComo } from '../sesion'
+import { entrarComo } from '../sesion'
+import { NUCLEO } from '../k02/comun'
 import { encender } from './comun'
 
 const DIR = 'docs/conta/capturas/d5'
@@ -19,7 +20,8 @@ test.describe.configure({ mode: 'serial' })
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cuerpo) })
 
 async function preparar(page: Page) {
-  await entrarComo(page, CUENTA_A.email)
+  // La persona del núcleo de k02: administradora de su cuenta (con la A, Administración no le sale en la barra).
+  await entrarComo(page, NUCLEO.email)
   await encender(page, ['conta_nucleo'])
   const ahora = new Date().toISOString()
   await page.route(/\/rest\/v1\/bank_aggregator_link\?/, (r) => json(r, [{ bank_name: 'Banco de Prueba', status: 'activo', last_status: 'al_dia', last_message: null,
