@@ -1,0 +1,10 @@
+# Bancos · deshacer lo conciliado deja el saldo como si no hubiera pasado nada (Julio, 08/12).
+# Rama conta/bancos-deshacer-misma-fecha. Se ensaya y se aplica desde main nombrando esta rama.
+#
+#   0200  CAMBIA EN CALIENTE, por un trozo exacto, declarado en su cabecera con su prueba de staging: bank_deshacer
+#         (la misma firma y permisos): el contraasiento de lo que no se puede quitar lleva la fecha del asiento que
+#         anula, no la de hoy. Respaldo antes. No cambia ninguna fila al aplicarse.
+#
+# Nada en el camino del pedido: no debería pedir «autorizo». El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/bancos-deshacer-misma-fecha.sql
+supabase/migrations/20261216T0200_bancos_deshacer_contraasiento_misma_fecha.sql

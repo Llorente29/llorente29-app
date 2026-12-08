@@ -57,7 +57,7 @@ async function preparar() {
   const base = await baseDeA()
   await base.deshacerTodo('Limpieza antes de Conciliar B02')
   await quitarLoMio(base)
-  const asientosAntes = await base.contarAsientosA()
+  const libroAntes = await base.libroDeA()
   const bancos = crearBancos(base.bd)
   const mios = await bancos.bancosDeLaEmpresa(CUENTA_A.id, EMPRESA_A)
   for (const [nombre, texto] of [['b01-tres-cuentas.n43', FICHERO], ['b02-recargas.n43', RECARGAS]] as const) {
@@ -69,7 +69,7 @@ async function preparar() {
     p_condicion: { contiene: 'RECARGA MONEDERO' }, p_destino: { cuenta: '40700001' }, p_origen: 'persona', p_estado: 'activa' })
   const r = await bancos.conciliarPendientes(CUENTA_A.id, EMPRESA_A, '2026-10-15')
   expect(r.fallos).toEqual([])
-  return { ...base, asientosAntes }
+  return { ...base, libroAntes }
 }
 
 /** El extracto de las recargas y la regla de prueba, fuera (después de deshacer los casados). */
@@ -243,7 +243,7 @@ test.describe('B02 · Bancos, conciliar', () => {
     }, async () => {
       await base.deshacerTodo('Limpieza después de Conciliar B02')
       await quitarLoMio(base)
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes)
+      expect(await base.libroDeA()).toEqual(base.libroAntes)
     })
   })
 
@@ -292,7 +292,7 @@ test.describe('B02 · Bancos, conciliar', () => {
       await base.deshacerTodo('Limpieza después de Confirmar B02')
       await quitarLoMio(base)
       // Deshecho del último al primero, lo validado se quita del diario: el libro de A queda como estaba.
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes)
+      expect(await base.libroDeA()).toEqual(base.libroAntes)
     })
   })
 
@@ -320,7 +320,7 @@ test.describe('B02 · Bancos, conciliar', () => {
     }, async () => {
       await base.deshacerTodo('Limpieza después de Conciliar B02 (móvil)')
       await quitarLoMio(base)
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes)
+      expect(await base.libroDeA()).toEqual(base.libroAntes)
     })
   })
 })

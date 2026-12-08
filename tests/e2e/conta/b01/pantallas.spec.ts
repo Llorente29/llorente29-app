@@ -67,7 +67,7 @@ function vigilar(page: Page) {
 async function preparar() {
   const base = await baseDeA()
   await base.deshacerTodo('Limpieza antes de las pantallas B01')
-  const asientosAntes = await base.contarAsientosA()
+  const libroAntes = await base.libroDeA()
   const bancos = crearBancos(base.bd)
   const abierto = { nombre: 'b01-tres-cuentas.n43', sha256: createHash('sha256').update(FICHERO).digest('hex'), contenido: { texto: FICHERO } }
   const { extracto, cuadre } = leerYCuadrar(abierto)
@@ -79,7 +79,7 @@ async function preparar() {
   // Como «Subir extracto»: la pasada del agente queda registrada con su resumen (la banda la enseña).
   await base.bd.rpc('bank_agente_registrar', { p_company: EMPRESA_A, p_disparo: 'extracto',
     p_resultado: { casados: r.casadosSolos, propuestos: r.propuestos, por_aclarar: r.porAclarar, antes_corte: r.antesDelCorte, fallos: 0 } })
-  return { ...base, asientosAntes }
+  return { ...base, libroAntes }
 }
 
 test.describe('B01 · Bancos, las pantallas', () => {
@@ -254,7 +254,7 @@ test.describe('B01 · Bancos, las pantallas', () => {
       await capturar(page, 'hecho-por-folvy')
     }, async () => {
       await base.deshacerTodo('Limpieza después de las pantallas B01')
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes)
+      expect(await base.libroDeA()).toEqual(base.libroAntes)
     })
   })
 
@@ -309,7 +309,7 @@ test.describe('B01 · Bancos, las pantallas', () => {
       await capturar(page, 'cierre')
     }, async () => {
       await base.deshacerTodo('Limpieza después de las pantallas B01 (móvil)')
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes)
+      expect(await base.libroDeA()).toEqual(base.libroAntes)
     })
   })
 })

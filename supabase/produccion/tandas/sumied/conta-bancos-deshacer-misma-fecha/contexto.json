@@ -1,0 +1,19 @@
+{
+ "_que": "Bancos · deshacer con el contraasiento en la fecha del anulado. Medido en PRODUCCIÓN en solo lectura el 08/12 (analizar.mjs sql-contexto). La 0200 cambia bank_deshacer por un trozo exacto con ejecución dinámica (como el R08), así que el analizador no ve objetos: lo declara su cabecera. bank_deshacer en producción: md5 de pg_get_functiondef 2b6a4519274d7686886ded5e8d85c33f, con el trozo una sola vez; _respaldar_funcion está. 2 pares anulado + contraasiento del banco en Foodint (05/11 → 13/11 y 16/11 → 19/11), que no se tocan. No escribe en ninguna fila. Nada en el camino del pedido.",
+ "medido": "2026-12-08T09:43Z",
+ "tanda": {
+  "supabase/migrations/20261216T0200_bancos_deshacer_contraasiento_misma_fecha.sql": "a27ca70924b0677238eff0170e5b9d66"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -33,12 +33,12 @@ test.describe('B01 · motor de conciliación en staging', () => {
 
   test('Norma 43 de tres cuentas: leer, importar, conciliar, capturar y deshacer', async ({ page }) => {
     test.setTimeout(180_000)
-    const { cliente, bd, contarAsientosA, deshacerTodo } = await baseDeA()
+    const { cliente, bd, libroDeA, deshacerTodo } = await baseDeA()
     const bancos = crearBancos(bd)
 
     // 0 · Como estaba: sin casados vivos de la demostración anterior.
     await deshacerTodo('Limpieza antes de la demostración B01')
-    const asientosAntes = await contarAsientosA()
+    const libroAntes = await libroDeA()
 
     // 1 · Leer y cuadrar, como «Subir extracto».
     const abierto = { nombre: 'b01-tres-cuentas.n43', sha256: createHash('sha256').update(FICHERO).digest('hex'), contenido: { texto: FICHERO } }
@@ -117,15 +117,15 @@ test.describe('B01 · motor de conciliación en staging', () => {
       `Importación: ${importacion.join(' · ')}.`, '',
       '| Banco | Fecha | Lo que dice el banco | Importe | Estado | Lo que Folvy cree que es | Porqué |', '|---|---|---|---:|---|---|---|',
       ...filas.map((f) => `| ${nombreBanco.get(String(f.treasury_account_id)) ?? ''} | ${f.op_date} | ${f.clean_concept} | ${eurosCent(Math.round(Number(f.amount) * 100))} | ${f.status === 'casado' ? 'casado solo' : f.status === 'propuesto' ? 'para confirmar' : 'por aclarar'} | ${que(f)} | ${String(f.reason ?? '').replace(/\|/g, '/')} |`),
-      '', `Asientos de la empresa A antes: ${asientosAntes}.`,
+      '', `Asientos de la empresa A antes: ${libroAntes.asientos}.`,
     ].join('\n') + '\n')
 
-    // 5 · Deshacer todo: el libro de A, como estaba (mismo recuento, misma vara).
+    // 5 · Deshacer todo: el libro de A, como estaba (los mismos asientos y el mismo saldo de cada cuenta en cada fecha).
     await deshacerTodo('Limpieza después de la demostración B01')
-    const asientosDespues = await contarAsientosA()
-    expect(asientosDespues).toBe(asientosAntes)
+    const libroDespues = await libroDeA()
+    expect(libroDespues).toEqual(libroAntes)
     const otra = await cliente.from('supplier_invoice').select('status').eq('id', enCarril('b0100000-0000-4000-8000-000000000f77')).single()
     expect(otra.data).toMatchObject({ status: 'aprobada' })
-    writeFileSync(`${DIR}/motor.md`, `Asientos de la empresa A después de deshacer: ${asientosDespues} (antes ${asientosAntes}).\n`, { flag: 'a' })
+    writeFileSync(`${DIR}/motor.md`, `Asientos de la empresa A después de deshacer: ${libroDespues.asientos} (antes ${libroAntes.asientos}).\n`, { flag: 'a' })
   })
 })
