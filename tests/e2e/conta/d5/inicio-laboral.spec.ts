@@ -29,7 +29,8 @@ async function preparar(page: Page) {
   await page.route(/\/rest\/v1\/payroll_cost\?/, (r) => json(r, [
     { period_year: 2026, period_month: 1, status: 'definitiva', total_cost: 1000, needs_review: false },
   ].map((x) => { const [a, m] = hoy.split('-').map(Number); return { ...x, period_year: m === 1 ? a - 1 : a, period_month: m === 1 ? 12 : m - 1 } })))
-  await page.route(/\/rest\/v1\/payroll_inbox\?/, (r) => json(r, [], { 'content-range': '*/2' }))
+  // La cuenta va en Content-Range, que el navegador solo deja leer si se expone (como hace la base).
+  await page.route(/\/rest\/v1\/payroll_inbox\?/, (r) => json(r, [], { 'content-range': '*/2', 'access-control-expose-headers': 'Content-Range' }))
 }
 const laboral = (page: Page) => page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Personal', exact: true })
 
