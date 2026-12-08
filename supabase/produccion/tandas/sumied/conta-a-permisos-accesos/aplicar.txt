@@ -31,3 +31,4 @@
 cuenta: scripts/conta/produccion/cuentas/a-permisos-accesos.sql
 supabase/migrations/20261211T0200_a_permisos_anade.sql
 supabase/migrations/20261211T0210_a_permisos_cierra.sql
+supabase/migrations/20261211T0220_a_permisos_puerta.sql
