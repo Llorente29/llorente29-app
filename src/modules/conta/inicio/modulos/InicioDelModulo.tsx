@@ -9,6 +9,7 @@ import InicioDespacho from './despacho/InicioDespacho'
 import InicioObligaciones from './obligaciones/InicioObligaciones'
 import InicioFacturacion from './facturacion/InicioFacturacion'
 import InicioLaboral from './laboral/InicioLaboral'
+import InicioAdministracion from './administracion/InicioAdministracion'
 
 export default function InicioDelModulo({ modulo, ctx }: { modulo: IdModulo; ctx: Contexto | null }) {
   switch (modulo) {
@@ -16,6 +17,7 @@ export default function InicioDelModulo({ modulo, ctx }: { modulo: IdModulo; ctx
     case 'impuestos': return <InicioObligaciones ctx={ctx} />
     case 'facturacion': return <InicioFacturacion ctx={ctx} />
     case 'personal': return <InicioLaboral ctx={ctx} />
+    case 'administracion': return <InicioAdministracion ctx={ctx} />
     default: return null
   }
 }
