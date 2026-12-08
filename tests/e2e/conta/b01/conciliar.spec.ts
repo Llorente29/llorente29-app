@@ -269,11 +269,12 @@ test.describe('B02 · Bancos, conciliar', () => {
       type Asiento = { id: string; concept: string; status: string }
       type Fila = { bank_concept: string | null; status: string; bank_match: { status: string; journal_entry: Asiento | Asiento[] | null }[] }
       const { data, error } = await base.cliente.from('bank_movement').select('id, status, bank_concept, bank_match(status, journal_entry(id, concept, status))')
-        .eq('treasury_account_id', MERCADO).eq('op_date', '2026-10-14')
+        .eq('treasury_account_id', MERCADO).gte('op_date', '2026-10-01').lte('op_date', '2026-10-31')
       expect(error).toBeNull()
-      const filas = ((data ?? []) as unknown as Fila[]).filter((m) => (m.bank_concept ?? '').includes('RECARGA MONEDERO'))
+      const filas = ((data ?? []) as unknown as Fila[]).filter((m) => (m.bank_concept ?? '').toUpperCase().includes('RECARGA MONEDERO'))
       // El asiento de cada casado vivo (PostgREST lo da como objeto; el tipo, como lista).
       const asientos = filas.flatMap((m) => m.bank_match.filter((x) => x.status === 'vivo').flatMap((x) => (x.journal_entry ? [x.journal_entry].flat() : [])))
+      if (!asientos.length) console.log(`[e2e] movimientos de Mercado en octubre: ${JSON.stringify(data).slice(0, 3000)}`)
       expect(asientos.map((a) => a.status), JSON.stringify(filas)).toEqual(['validado', 'validado', 'validado'])
 
       // Contabilidad › Asientos, «Para revisar»: no están (ya son libro).
