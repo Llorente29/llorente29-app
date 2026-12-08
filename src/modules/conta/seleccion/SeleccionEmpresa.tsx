@@ -303,7 +303,10 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
           <span><span className="e7-mejora">mejora</span> = no está en ERP10</span>
           <span className="e7-der" style={{ display: 'inline-flex', gap: 14 }}>
             {lista?.despacho?.empresasDe === 'erp10' && <span className="e7-sync" data-apagado="si" title={AUN_NO}>Leer la lista de ERP10: {AUN_NO.toLowerCase().replace('sumied', 'Sumied')}</span>}
-            <Link to={rutaAltaEmpresa()} className="e7-lk" onClick={cerrar}>+ Dar de alta otra empresa</Link>
+            {/* Con «vienen de ERP10», las empresas se dan de alta allí: aquí, apagado con su porqué. */}
+            {lista?.despacho?.empresasDe === 'erp10'
+              ? <span className="e7-sync" data-apagado="si" title="Las empresas del despacho vienen de ERP10: se dan de alta allí.">+ Dar de alta otra empresa</span>
+              : <Link to={rutaAltaEmpresa()} className="e7-lk" onClick={cerrar}>+ Dar de alta otra empresa</Link>}
           </span>
         </div>
       </section>

@@ -13,6 +13,7 @@
 --   3. Lo que hoy dice conta_gestoria_cliente.cuenta_propia_account_id (por cuenta), cuando esa cuenta tiene UNA sola
 --      empresa: la misma, ahora por empresa (hoy, solo la cuenta de demostración). Con varias, no se adivina.
 --   El origen es 'erp10' si la empresa tiene código de ERP10; si no, 'sumied'.
+--   4. Dos códigos de ERP10 de QBO que Sumied aún no tiene (paso 4, abajo).
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261216T0101_e7a_empresas_del_despacho_datos.down.sql (borra solo las filas que
 -- esta tanda puso y nadie ha tocado después).
@@ -62,3 +63,12 @@ select g.account_id, 'sumied', (select min(c.id::text)::uuid from public.company
  where g.cuenta_propia_account_id is not null
    and (select count(*) from public.company c where c.account_id = g.cuenta_propia_account_id) = 1
 on conflict do nothing;
+
+-- 4 · Los códigos de ERP10 que aún no están en Sumied (vistos el 08/12 en la «Selección de empresa» del ERP10 de QBO), de
+--     dos empresas de una cuenta propia ya enlazadas en el paso 2; solo si siguen sin código. Por ids, sin nombres.
+--     La de la otra cuenta propia no sale en esa lista: se queda sin código hasta que se lea la lista de ERP10 (E7b).
+update public.conta_despacho_empresa d
+   set codigo = k.codigo
+  from (values ('328360db-736f-4d45-b4ee-ecf1ca96fa15'::uuid, '1558'), ('86d8022d-7a92-4f9d-9cf9-d53729e96ef1'::uuid, '1559')) k(empresa, codigo)
+ where d.account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655' and d.company_id = k.empresa and d.codigo is null
+   and not exists (select 1 from public.conta_despacho_empresa x where x.account_id = d.account_id and x.codigo = k.codigo);
