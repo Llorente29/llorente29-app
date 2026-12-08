@@ -1,0 +1,5 @@
+# K13r · conta_motivos_para_validar llama otra vez a conta_de_quien_es (cambia en caliente: desde la rama, en ROLLBACK; de
+# verdad desde main al fusionar). Su prueba: una persona cuenta los asientos de una empresa con una recibida sin validar
+# (con la función de antes, null), y la vuelta atrás.
+supabase/migrations/20261208T0900_k13r_motivos_de_quien_otra_vez.sql
+supabase/staging/sql/20261208_k13r_motivos_de_quien_prueba.sql
