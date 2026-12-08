@@ -32,7 +32,9 @@ describe('E6ci · las pestañas', () => {
       expect(tab(h, 'Comparar años')).not.toContain('disabled')
       expect(h).toContain(p === 'comparar' ? 'Listados › Analítica › Análisis · Comparar años' : 'Listados › Analítica › Análisis · Impuestos')
       expect(h).toContain('role="status"')
-      expect(h).toContain('aria-label="PDF (Aún no está en Sumied)"')
+      // #1051: el PDF y el Excel son el informe del mes, el mismo en todas las pestañas: no salen apagados.
+      expect(h).not.toContain('aria-label="PDF (Aún no está en Sumied)"')
+      expect(h).toContain('se baja el informe en PDF')
     }
   })
 

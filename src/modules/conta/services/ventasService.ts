@@ -439,6 +439,11 @@ export async function logoParaPdf(ruta: string): Promise<{ base64: string; forma
   if (!supabase) return null
   const { data, error } = await supabase.storage.from('company-logos').download(ruta)
   if (error || !data) return null
+  return logoDeBlob(data)
+}
+
+/** E6i · Una imagen ya bajada (de company-logos o de la URL pública de account-logos), para el PDF: PNG o JPEG tal cual; lo demás, a PNG. */
+export async function logoDeBlob(data: Blob): Promise<{ base64: string; formato: 'PNG' | 'JPEG' } | null> {
   const aBase64 = (b: Blob) => new Promise<string>((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => mal(r.error); r.readAsDataURL(b) })
   try {
     if (data.type === 'image/png') return { base64: await aBase64(data), formato: 'PNG' }

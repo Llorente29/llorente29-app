@@ -12,8 +12,10 @@
 //     grupos de cuentas. «Hasta subcuenta», apagado: la base da grupos y subgrupos, no subcuentas.
 //   · Un clic en una cifra de «Por grupos» abre el Mayor de esas cuentas (el del año). En el modelo oficial aún no: la
 //     base coloca cada cuenta en su línea y la pantalla no sabe cuáles son.
-//   · PDF, Excel y «Enviar al cliente», apagados con su aviso (llegan con el «Informe para el cliente»). Las cinco
-//     salidas de ERP10 de toda ventana de Listados (arriba a la izquierda, las pone el marco) sí sacan lo que se ve.
+//   · E6i · PDF y Excel, en las dos pestañas: bajan el «Informe para el cliente» del mes elegido (informe.ts, informePdf.ts,
+//     informeExcel.ts), con la imagen del despacho (o de la empresa, sin despacho: imagen.ts). Se hacen en el navegador y
+//     se cargan solo al pulsar. «Enviar al cliente», apagado con su aviso. Las cinco salidas de ERP10 de toda ventana de
+//     Listados (arriba a la izquierda, las pone el marco) siguen sacando lo que se ve.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -23,7 +25,9 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useAnalitica, useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useEstadoDeVentana } from '@/modules/conta/nucleo/ventanas/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { leerInformeCliente } from '@/modules/conta/services/informeClienteService'
+import { leerImagenInforme, leerInformeCliente } from '@/modules/conta/services/informeClienteService'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { contenidoInforme, ficheroInforme } from './informe'
 import type { InformeCliente } from '@/modules/conta/lib/informeCliente'
 import {
   AUN_NO, PESTANAS, REFERENCIAS_POR_DEFECTO, TEXTO_PUNTO, VISTAS_PYG, barrasSerie, cifra, cifrasDeArriba, columnasDelEje, comoVaElMes, filasPyg, filasReparto,
@@ -34,7 +38,18 @@ import CompararAniosConDatos from './CompararAnios'
 import ImpuestosConDatos from './ImpuestosAnalisis'
 import './analisis.css'
 
-const AVISO_SALIDAS = `${AUN_NO}: llega con el «Informe para el cliente», con la imagen del despacho. Mientras, las salidas de arriba a la izquierda sacan lo que se ve.`
+const AVISO_ENVIAR = `${AUN_NO}: mientras, el informe se baja en PDF y se manda a mano.`
+
+/** Lo que hacen los botones PDF y Excel: bajan el informe y devuelven el nombre del fichero. */
+export interface Salidas { pdf: () => Promise<string>; excel: () => Promise<string> }
+
+function bajar(bytes: Uint8Array, fichero: string, tipo: string) {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }))
+  const a = document.createElement('a')
+  a.href = url; a.download = fichero
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 const DONDE = 'Listados › Analítica › Análisis'
 
 /** Lo leído, por empresa, mes y modelo (cambiar de pestaña no vuelve a leer). */
@@ -65,24 +80,71 @@ export default function AnalisisPage() {
   const [eje, setEje] = useState<Eje>('local')
   const [vista, setVista] = useState<VistaPyg>('oficial')
   const inf = useInforme(activa?.id ?? null, mes)
+  const { accountId } = useCuentaConta()
 
   // Su barra es la suya (la de la maqueta): sin el «Ver: …» que el marco pone a las pantallas de hoy.
   useConPropias()
   useEstadoDeVentana(activa ? { texto: activa.razonSocial || activa.nombre, tono: 'normal' } : null)
 
   const nombreEje = (e: Eje) => (e === 'local' ? ejes.local?.nombre ?? 'Local' : e === 'marca' ? ejes.marca?.nombre ?? 'Marca' : ejes.plataforma?.nombre ?? 'Plataforma')
+  // E6i · El informe para el cliente: la imagen (despacho o empresa) se lee al pulsar; el PDF y el Excel se cargan entonces.
+  const datos = inf.datos
+  const empresaId = activa?.id ?? null
+  const local = ejes.local?.nombre ?? 'Local', marca = ejes.marca?.nombre ?? 'Marca'
+  const salidas = useMemo<Salidas | undefined>(() => {
+    if (!datos || !accountId || !empresaId) return undefined
+    const preparar = async () => {
+      const imagen = await leerImagenInforme(accountId, empresaId)
+      return { imagen, contenido: contenidoInforme(datos, imagen, { local, marca }) }
+    }
+    return {
+      pdf: async () => {
+        const [{ imagen, contenido }, { jsPDF }, { informePdf }] = await Promise.all([preparar(), import('jspdf'), import('./informePdf')])
+        const fichero = ficheroInforme(datos.mes, contenido.empresa, 'pdf')
+        bajar(informePdf(jsPDF as never, contenido, imagen), fichero, 'application/pdf')
+        return fichero
+      },
+      excel: async () => {
+        const [{ imagen, contenido }, { informeExcel }] = await Promise.all([preparar(), import('./informeExcel')])
+        const fichero = ficheroInforme(datos.mes, contenido.empresa, 'xlsx')
+        bajar(await informeExcel(datos, contenido, imagen), fichero, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        return fichero
+      },
+    }
+  }, [datos, accountId, empresaId, local, marca])
   return (
     <PantallaAnalisis conEmpresa={!!activa} leido={inf} mes={mes} meses={meses} ponerMes={setMes} pestana={pestana} ponerPestana={setPestana}
-      eje={eje} ponerEje={setEje} vista={vista} ponerVista={setVista} nombreEje={nombreEje} />
+      eje={eje} ponerEje={setEje} vista={vista} ponerVista={setVista} nombreEje={nombreEje} salidas={salidas} />
   )
 }
 
 /** Lo que se ve, sin leer nada (se prueba pintado: tests/unit/modules/conta/e6p/analisis.test.tsx). */
-export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pestana, ponerPestana, eje, ponerEje, vista, ponerVista, nombreEje }: {
+export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pestana, ponerPestana, eje, ponerEje, vista, ponerVista, nombreEje, salidas }: {
   conEmpresa: boolean; leido: { datos: InformeCliente | null; error: string | null; recargar: () => void }
   mes: string; meses: readonly string[]; ponerMes: (m: string) => void; pestana: IdPestana; ponerPestana: (p: IdPestana) => void
   eje: Eje; ponerEje: (e: Eje) => void; vista: VistaPyg; ponerVista: (v: VistaPyg) => void; nombreEje: (e: Eje) => string
+  /** E6i · Sin ellas (aún sin datos), PDF y Excel se ven apagados. */
+  salidas?: Salidas
 }) {
+  const [haciendo, setHaciendo] = useState<'pdf' | 'excel' | null>(null)
+  const [frase, setFrase] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
+  const hacer = async (que: 'pdf' | 'excel') => {
+    if (!salidas || haciendo) return
+    setHaciendo(que); setFrase(null)
+    try { setFrase({ tono: 'bien', texto: `Bajado: ${await salidas[que]()}` }) }
+    catch (e) { setFrase({ tono: 'mal', texto: `No se ha podido hacer el ${que === 'pdf' ? 'PDF' : 'Excel'}: ${e instanceof Error ? e.message : String(e)}` }) }
+    finally { setHaciendo(null) }
+  }
+  const salida = (que: 'pdf' | 'excel', icono: ReactNode) => {
+    const nombre = que === 'pdf' ? 'PDF' : 'Excel'
+    const listo = !!salidas && !!leido.datos
+    return (
+      <button type="button" className="an-btn" disabled={!listo || !!haciendo} onClick={() => void hacer(que)}
+        title={listo ? `El informe para el cliente de ${nombreMes(mes)}, en ${nombre}` : `Cuando se lea ${nombreMes(mes)}, se baja el informe en ${nombre}`}>
+        {icono}{haciendo === que ? `Haciendo el ${nombre}…` : nombre}
+      </button>
+    )
+  }
   const selectorMes = (rotulo: string) => (
     <label className="an-sel"><span>{rotulo}</span>
       <select value={mes} onChange={(e) => ponerMes(e.target.value)} aria-label={rotulo}>
@@ -91,7 +153,7 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
     </label>
   )
   const apagado = (icono: ReactNode, texto: string) => (
-    <button type="button" className="an-btn" disabled title={AVISO_SALIDAS} aria-label={`${texto} (${AUN_NO})`}>{icono}{texto}</button>
+    <button type="button" className="an-btn" disabled title={AVISO_ENVIAR} aria-label={`${texto} (${AUN_NO})`}>{icono}{texto}</button>
   )
 
   return (
@@ -106,7 +168,7 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
         )}
         {selectorMes(pestana === 'resumen' ? 'Mes' : 'Periodo')}
         <div className="an-der">
-          {pestana !== 'resumen' && <>{apagado(<Printer aria-hidden="true" />, 'PDF')}{apagado(<FileSpreadsheet aria-hidden="true" />, 'Excel')}</>}
+          {salida('pdf', <Printer aria-hidden="true" />)}{salida('excel', <FileSpreadsheet aria-hidden="true" />)}
           {apagado(<FileText aria-hidden="true" />, 'Enviar al cliente')}
         </div>
       </div>
@@ -135,10 +197,12 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
       </div>
 
       <div className="an-st">
+        {frase ? <span role="status" data-tono={frase.tono}>{frase.texto}</span> : <>
         {pestana === 'resumen' && <span>Referencias por defecto: el despacho aún no puede fijar las suyas</span>}
         {pestana === 'pyg' && <span>{vista === 'grupos' ? 'Un clic en una cifra abre el mayor de esas cuentas' : 'En el modelo oficial las cifras aún no abren sus apuntes: en «Por grupos de cuentas», sí'}</span>}
         {pestana === 'comparar' && <span>Un clic en Ventas o en Personal abre el mayor de ese año</span>}
         {pestana === 'impuestos' && <span>Las cifras salen de Impuestos: lo presentado y, lo que no, estimado con la contabilidad</span>}
+        </>}
         <span className="an-st-der">{pestana === 'resumen' ? DONDE : `${DONDE} · ${PESTANAS.find((p) => p.id === pestana)?.nombre ?? ''}`}</span>
       </div>
     </div>

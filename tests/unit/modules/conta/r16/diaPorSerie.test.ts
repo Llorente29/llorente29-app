@@ -13,7 +13,7 @@ import {
   FRASE_SALE_POR_EL_FICHERO, columnasAsientos, prepararDiasTpv, seReparte, type CuentaContado, type DiaParaErp10, type FilaLibroErp10, type LineaDia,
 } from '@/modules/conta/erp10/ficheros'
 import { XML_EXPEDIDAS } from '@/modules/conta/erp10/configuracion'
-import { armarSalida } from '@/modules/conta/erp10/salida'
+import { armarSalida, queLlevanLosDias } from '@/modules/conta/erp10/salida'
 import { aAsientos, aDias, aEmitidas, aPorSalir, aRecibidas } from '@/modules/conta/services/erp10Service'
 
 const PLAN = new Map(Object.entries({
@@ -155,5 +155,17 @@ describe('en la salida del mes: el cobro repartido y los clientes en las fichas 
     expect(s.listas.cuentas.filter((c) => c.codigo.startsWith('4300010')).map((c) => [c.codigo, c.nombre, c.nif])).toEqual([
       ['43000101', 'Cliente de ejemplo 7', '00000000T'], ['43000102', 'Cliente de ejemplo 20', '00000001R'],
     ])
+  })
+})
+
+describe('R16 · El paso 2 de la salida dice lo mismo que el paso 1', () => {
+  it('con días que salen como su libro de IVA: no dice «una factura por día»', () => {
+    const t = queLlevanLosDias(2, true)
+    expect(t).toBe('2 días de ventas: cada día como su libro de IVA: los tickets de cada serie a «Clientes de contado», con su primer y su último número; cada factura con NIF, a su cliente; y cada devolución. Antes, carga otra vez ConfiguracionExpedidas.XML (lleva cuántas facturas, la primera y la última)')
+    expect(t).not.toContain('una factura por día')
+    expect(queLlevanLosDias(1, true)).toMatch(/^1 día de ventas: sale como su libro de IVA: /)
+  })
+  it('sin ninguno repartido, sigue siendo una factura por día (como el paso 1)', () => {
+    expect(queLlevanLosDias(3, false)).toBe('3 días de ventas: una factura por día, con su primera y su última factura del TPV. Antes, carga otra vez ConfiguracionExpedidas.XML (lleva cuántas facturas, la primera y la última)')
   })
 })

@@ -19,7 +19,7 @@
 //      fila de «Clientes de contado» en G con su primera factura en AK y la I vacía, y entre
 //      todas las filas del día sus 48 facturas, su total (AB) y su base y cuota (J y L); asientos.xlsx lleva el cobro de cada día: lo
 //      cobrado a cada cuenta al debe, «Clientes de contado» al haber, el mismo número en A.
-//   4. Paso 2: su instrucción, con la de volver a cargar la configuración de expedidas.
+//   4. Paso 2: su instrucción, «cada día como su libro de IVA» como en el paso 1, con la de volver a cargar la configuración de expedidas.
 //   5. Paso 3: el sumas y saldos con los saldos de Sumied (lo que ERP10 tendría con todo
 //      importado): las cuentas de los días quedan igual, ninguna en «todavía no salen», y
 //      se da por igualado.
@@ -118,7 +118,7 @@ async function sumas(s: Sesion, fecha: string): Promise<Buffer> {
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer
 }
 
-test('X08 · contra staging: dos días del TPV validados salen como una factura por día, con su rango y su cobro, y en el paso 3 sus cuentas se comparan', async ({ page }) => {
+test('X08 · contra staging: dos días del TPV validados salen cada uno como su libro de IVA, con su rango y su cobro, y en el paso 3 sus cuentas se comparan', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 1440) < 768, 'En el ordenador (encargo X08).')
   test.setTimeout(420_000)
   await page.setViewportSize({ width: 1456, height: 816 })
@@ -216,6 +216,9 @@ test('X08 · contra staging: dos días del TPV validados salen como una factura 
   const orden = page.getByRole('table', { name: 'Los ficheros, en el orden en que se importan' })
   const suya = orden.getByRole('row').filter({ hasText: 'dias-tpv.xlsx' })
   await expect(suya).toContainText('Facturas, eligiendo «Facturas emitidas»')
+  // Lo mismo que el paso 1: cada día como su libro de IVA, no «una factura por día» (R16).
+  await expect(suya).toContainText('cada día como su libro de IVA')
+  await expect(suya).not.toContainText('una factura por día')
   await expect(suya).toContainText('carga otra vez ConfiguracionExpedidas.XML')
   await expect(page.getByText('Primero las cuentas; después las emitidas, los días de ventas, las recibidas y los asientos.')).toBeVisible()
   await page.screenshot({ path: `${DIR}/paso2-dias.png` })
