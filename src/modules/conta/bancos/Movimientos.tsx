@@ -27,15 +27,19 @@
 //
 // S02 · PR 3 («las cifras»): las palabras del Inicio. «Según el banco, a
 // dd/mm» es el extracto (antes «En el banco», que en el Inicio era el libro).
-// «En contabilidad» sigue siendo la 572 con lo propuesto, porque lo casado
-// crea su asiento propuesto y sin él el cuadre contaría lo ya casado como por
-// casar; debajo, de conta_saldo_bancos, cuánto está validado y cuánto por
-// validar (solo si suma lo mismo: desgloseContable).
+// «En contabilidad» es la 572 con lo propuesto; debajo, de conta_saldo_bancos,
+// cuánto está validado y cuánto por validar (solo si suma lo mismo:
+// desgloseContable).
+//
+// Sin «Por validar» (Julio, 08/12): desde el R08 (#747, 20/11) conciliar deja
+// el asiento ya validado, así que lo conciliado ya está contabilizado y lo dice
+// así. Quien entra por la dirección vieja de esa bandeja (?ver=validar) llega a
+// Movimientos.
 //
 // Todo lo que se pulsa confirma con contenido o dice el fallo (regla 8). Las
 // bandejas filtran porque se piden; «Todos» enseña todas las filas (regla 7).
 
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaAsiento, rutaBancos } from '@/config/navegacion'
 import { Dialogo } from '@/modules/conta/proveedor/piezas'
@@ -56,19 +60,14 @@ import { textoDesapartado, textoEsBueno, textoQuitado, type AvisoAnulado } from 
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { useBancos } from '@/modules/conta/bancos/contexto'
 import { DialogoCuenta, DialogoFactura, DialogoTercero, type Eleccion } from '@/modules/conta/bancos/dialogos'
-import { nombreConCuenta } from '@/modules/conta/lib/validarBanco'
 import { PanelMovimiento } from '@/modules/conta/bancos/PanelMovimiento'
 import { casarRemesa, remesasParaCasar } from '@/modules/conta/services/pagosService'
 import { casarAbono, cobrosParaCasar, reciboDevuelto } from '@/modules/conta/services/cobrosService'
 import { PARAM_NUEVO, VALOR_NUEVO } from '@/modules/conta/bancos/bancoNuevo'
 import { LO_HECHO } from '@/modules/conta/bancos/marca'
-import { PorValidar } from '@/modules/conta/bancos/PorValidar'
-import { conVeredicto, textoValidados } from '@/modules/conta/lib/validarBanco'
-import { validar } from '@/modules/conta/services/diarioService'
-import { leerEsperan } from '@/modules/conta/services/esperanService'
+import { YA_CONTABILIZADO, textoConfirmados } from '@/modules/conta/bancos/textosBancos'
 import { leerSaldoBancosSiEsta } from '@/modules/conta/services/cifrasService'
 import { desgloseContable } from '@/modules/conta/lib/cifrasLibro'
-import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 
 const VISIBLES = 60
 const euros = (c: number) => eurosExactos(c / 100)
@@ -79,10 +78,16 @@ const hoja = (nombres: Readonly<Record<string, string>>, prefijo: string, porDef
 export function Movimientos() {
   const ctx = useBancos()
   const { accountId, companyId, banco, mes, movil, vuelta, recargar } = ctx
-  const { userName } = useCuentaConta()
   const [query, setQuery] = useSearchParams()
   const navegar = useNavigate()
   const pedida = query.get('ver') === 'todo' ? 'todos' : query.get('ver')
+  // La dirección vieja de «Por validar» (?ver=validar), que ya no existe: a Movimientos, sin esa bandeja en la dirección.
+  useEffect(() => {
+    if (query.get('ver') !== 'validar') return
+    const p = new URLSearchParams(query)
+    p.delete('ver')
+    setQuery(p, { replace: true })
+  }, [query, setQuery])
   const bandeja = (BANDEJAS.some((b) => b.id === pedida) ? pedida : movil ? 'confirmar' : 'todos') as Bandeja
   const [busca, setBusca] = useState('')
   const [todas, setTodas] = useState(false)
@@ -105,7 +110,7 @@ export function Movimientos() {
   const fotoDe = useRef<string | null>(null)
   const inputFoto = useRef<HTMLInputElement>(null)
 
-  const { desde, hasta } = limitesMes(mes)
+  const { hasta } = limitesMes(mes)
   const corte = hasta < ctx.hoy ? hasta : ctx.hoy
   // Conserva lo leído mientras vuelve a leer (la pasada del agente recarga): la lista no se vacía.
   // Con fecha de corte (antes, la contabilidad está cerrada y casi sin conciliar), también la 572 a la víspera:
@@ -114,15 +119,12 @@ export function Movimientos() {
   const vispera = fechaCorte ? new Date(Date.parse(`${fechaCorte}T12:00:00Z`) - 86400000).toISOString().slice(0, 10) : null
   const lectura = useLeerConservando(banco ? async () => {
     const cuentas = banco.cuenta ? [banco.cuenta] : []
-    const [movs, saldos, antes, pasada, facturas, esperan, unaFuente, remesas, cobros, anulados] = await Promise.all([
+    const [movs, saldos, antes, pasada, facturas, unaFuente, remesas, cobros, anulados] = await Promise.all([
       leerMovimientos(accountId, banco.id, mes),
       saldosContables(companyId, corte, cuentas),
       vispera && corte >= (fechaCorte ?? '') ? saldosContables(companyId, vispera, cuentas) : Promise.resolve(null),
       ultimaPasada(accountId, companyId),
       facturasParaCasar(companyId),
-      // S02 · PR 2: lo que la validación pararía (conta_esperan), para el veredicto de «Por validar».
-      // Si no se puede leer, el veredicto no lo sabe y la validación lo dirá al pulsar.
-      leerEsperan(companyId, desde, hasta).catch((e: unknown) => { console.warn('[bancos] no se pudo leer lo que espera', e); return new Map() }),
       // S02 · PR 3: la fila de este banco en conta_saldo_bancos, la misma que lee el Inicio.
       leerSaldoBancosSiEsta(companyId, corte),
       // PC01 · E2: las remesas de pagos que esperan su cargo (Compras › Pagos), para casar un cargo con ellas.
@@ -132,9 +134,8 @@ export function Movimientos() {
       // B01·20 · Los cargos que el banco anuló, de este banco (la base decide cuándo hay aviso).
       cargosAnulados(companyId).catch((e: unknown) => { console.warn('[bancos] no se pudieron leer los cargos anulados', e); return [] as AvisoAnulado[] }),
     ])
-    const espera = new Map<string, string>([...esperan].map(([id, ms]) => [id, ms[0]?.motivo || 'La base no lo validaría todavía.']))
     const fila = unaFuente?.find((f) => (banco.cuenta && f.cuenta === banco.cuenta) || f.treasuryAccountId === banco.id) ?? null
-    return { movs, libroCent: banco.cuenta ? saldos[banco.cuenta] ?? 0 : null, libroAntesCent: banco.cuenta && antes ? antes[banco.cuenta] ?? 0 : null, pasada, facturas, espera, fila, remesas, cobros,
+    return { movs, libroCent: banco.cuenta ? saldos[banco.cuenta] ?? 0 : null, libroAntesCent: banco.cuenta && antes ? antes[banco.cuenta] ?? 0 : null, pasada, facturas, fila, remesas, cobros,
       anulados: anulados.filter((a) => a.banco === banco.id) }
   } : null, `${banco?.id}:${mes}`, String(vuelta))
 
@@ -191,7 +192,7 @@ export function Movimientos() {
       try { await confirmarPropuesta(m); bien++ } catch (e) { mal.push(`${quien(m)}: ${e instanceof Error ? e.message : String(e)}`) }
     }
     if (mal.length) { setAviso({ tipo: 'error', texto: `Confirmados ${bien} de ${ms.length}. No he podido: ${mal.join(' · ')}` }); refrescarCuentasMenu(); recargar(); lectura.recargar() }
-    else hecho(`Confirmados ${bien === 1 ? 'el 1' : `los ${bien}`}: sus asientos esperan en «Por validar».`)
+    else hecho(textoConfirmados(bien))
   })
 
   const pulsar = (m: MovimientoBanco, b: Boton) => {
@@ -201,7 +202,7 @@ export function Movimientos() {
       case 'desapartar': return desapartarM(m)
       case 'si': case 'si-sin-ticket': return con(m.id, async () => {
         await confirmarPropuesta(m)
-        hecho(`Casado: ${m.propuesta?.que ?? 'el movimiento'} (${quien(m)}). Su asiento espera en «Por validar»${b === 'si-sin-ticket' ? ', sin ticket' : ''}.`)
+        hecho(`Casado: ${m.propuesta?.que ?? 'el movimiento'} (${quien(m)}). ${YA_CONTABILIZADO}${b === 'si-sin-ticket' ? ', sin ticket' : ''}.`)
       })
       case 'subir-foto': fotoDe.current = m.id; inputFoto.current?.click(); return
       case 'otra-cosa': case 'decirlo-yo': setDialogo({ que: 'cuenta', m }); return
@@ -237,25 +238,6 @@ export function Movimientos() {
     hecho(`Deshecho: el movimiento del ${quien(m)} vuelve a estar sin casar, y su asiento se ha quitado de contabilidad (o anulado, si estaba validado).`)
   })
 
-  // S02 · PR 2: validar el asiento de lo casado, aquí («Por validar»), uno a uno o en bloque.
-  const validarUno = async (m: MovimientoBanco): Promise<number | null> => {
-    let ok: number | null = null
-    await con(m.id, async () => {
-      const r = await validar(m.casado!.asientoId!, userName)
-      ok = r.numero
-      hecho(`Validado: ${m.casado?.asientoConcepto ?? quien(m)} (${quien(m)}) es el asiento ${r.numero}. Ya está en el libro diario.`)
-    })
-    return ok
-  }
-  const validarLos = (ms: readonly MovimientoBanco[]) => con('validar-bloque', async () => {
-    const numeros: number[] = []
-    const mal: string[] = []
-    for (const m of ms) {
-      try { numeros.push((await validar(m.casado!.asientoId!, userName)).numero) } catch (e) { mal.push(`${quien(m)}: ${e instanceof Error ? e.message : String(e)}`) }
-    }
-    setAviso(textoValidados(numeros, mal, ms.length)); refrescarCuentasMenu(); recargar(); lectura.recargar()
-  })
-
   const alFoto = async (file: File | undefined) => {
     const id = fotoDe.current
     if (!file || !id) return
@@ -288,7 +270,7 @@ export function Movimientos() {
     const l = e.lineas[0]
     const destino: Destino = { tipo: 'cuenta', concepto: e.concepto, lineas: [{ cuenta: l.cuenta, importe: l.importeCent / 100 }] }
     await nucleo.confirmar(m.id, `Lo dijiste tú: ${e.concepto.toLowerCase()} · ${l.cuenta}.`, destino, 'probable', null)
-    hecho(`Casado: ${e.concepto.charAt(0).toLowerCase()}${e.concepto.slice(1)} · ${l.cuenta} (${quien(m)}). Su asiento espera en «Por validar».`)
+    hecho(`Casado: ${e.concepto.charAt(0).toLowerCase()}${e.concepto.slice(1)} · ${l.cuenta} (${quien(m)}). ${YA_CONTABILIZADO}.`)
   }
   const apartar = (m: MovimientoBanco) => async (motivo: string) => {
     await ignorar(m.id, motivo)
@@ -326,7 +308,6 @@ export function Movimientos() {
   const seleccionables = seleccion.filter((id) => porId.has(id) && confirmable(porId.get(id)!))
   const bloque = textoBloque(seleccionables, cuadre.preseleccionados)
   const elegidoM = elegido ? porId.get(elegido) ?? null : null
-  const paraValidar = conVeredicto(vistos, lectura.datos.espera).map((x) => ({ ...x, espera: lectura.datos!.espera.has(x.m.casado!.asientoId!) }))
   // S01e: lo que queda por decidir en este banco, de todos los meses (la misma cuenta que la cinta: datos.dudas).
   const pendientesBanco = ctx.datos.dudas[banco.id] ?? 0
   const total = cuadre.cuenta.casados + cuadre.cuenta.confirmar + cuadre.cuenta.aclarar
@@ -339,7 +320,7 @@ export function Movimientos() {
       alConfirmarPropuesta={() => pulsar(elegidoM, 'si')}
       alConfirmar={(d, porque, que) => con(elegidoM.id, async () => {
         await nucleo.confirmar(elegidoM.id, porque, d, 'probable', null)
-        hecho(`Casado: ${que} (${quien(elegidoM)}). Su asiento espera en «Por validar».`)
+        hecho(`Casado: ${que} (${quien(elegidoM)}). ${YA_CONTABILIZADO}.`)
       })}
       alCasarRemesa={(remesaId, lineas) => con(elegidoM.id, async () => { hecho((await casarRemesa(elegidoM.id, remesaId, lineas)).frase) })}
       alCasarAbono={(remesaId, lineas) => con(elegidoM.id, async () => { hecho((await casarAbono(elegidoM.id, remesaId, lineas)).frase) })}
@@ -435,7 +416,7 @@ export function Movimientos() {
 
       {aviso && !(aviso.tipo === 'ok' && avisoArriba) && <div className={aviso.tipo === 'ok' ? 'cx-guardado' : 'cx-error'} role={aviso.tipo === 'ok' ? 'status' : 'alert'}>{aviso.texto}</div>}
 
-      {bandeja !== 'casados' && bandeja !== 'aclarar' && bandeja !== 'validar' && seleccionables.length > 0 && (
+      {bandeja !== 'casados' && bandeja !== 'aclarar' && seleccionables.length > 0 && (
         <div className="cxn-bloque-barra" role="region" aria-label="Confirmar en bloque">
           <span><strong>{bloque.etiqueta}</strong>{!movil && <span className="cx-ayuda"> · las casillas quitan o añaden; cada uno se confirma como si fuera solo</span>}</span>
           <button type="button" className="cx-boton" disabled={!!ocupado} onClick={() => confirmarVarios(seleccionables, 'bloque')}>
@@ -445,14 +426,7 @@ export function Movimientos() {
       )}
 
       <div className={`cxn-cuerpo${panel && !movil ? ' cxn-con-panel' : ''}`}>
-        {bandeja === 'validar' ? (
-          <PorValidar key={`${banco.id}:${mes}`} filas={paraValidar} donde={`de ${nombreMes(mes).toLowerCase()} en ${banco.nombre}`} movil={movil} ocupado={ocupado}
-            banco={nombreConCuenta(banco)}
-            otros={ctx.datos.bancos.filter((b) => b.id !== banco.id).map((b) => ({ id: b.id, nombre: nombreConCuenta(b), n: ctx.datos.porValidar[b.id] ?? 0 }))}
-            alSeguir={(id) => ctx.elegirBanco(id)}
-            alValidar={validarUno} alValidarLos={validarLos} alDeshacer={deshacer}
-            alVerAsiento={(m) => m.casado?.asientoId && navegar(rutaAsiento(m.casado.asientoId))} />
-        ) : bandeja === 'casados' ? (
+        {bandeja === 'casados' ? (
           <CasadosSolos movs={vistos} donde={`de ${nombreMes(mes).toLowerCase()} en ${banco.nombre}`} ocupado={ocupado} alAbrir={(m) => setElegido(m.id)} alDeshacer={deshacer}
             alVerAsiento={(m) => m.casado?.asientoId && navegar(rutaAsiento(m.casado.asientoId))} />
         ) : (
