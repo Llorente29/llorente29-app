@@ -42,6 +42,16 @@ export function useEmpresas(): EstadoEmpresas {
   return v
 }
 
+/**
+ * Lo mismo, pero sin exigir EmpresasProveedor: null fuera de él. Para las piezas
+ * que también se montan fuera de contabilidad (la ficha del proveedor se abre
+ * desde Cocina, /kitchen/proveedores/:id, sin empresa elegida): lo que cuelga
+ * de la empresa activa no sale allí, en vez de tirar la pantalla entera.
+ */
+export function useEmpresasSiHay(): EstadoEmpresas | null {
+  return useContext(EmpresasContexto)
+}
+
 /** Clave del almacén local donde se recuerda la empresa elegida, por cuenta. */
 export function claveEmpresaElegida(accountId: string): string {
   return `folvy.conta.empresa.${accountId}`

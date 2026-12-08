@@ -5,10 +5,13 @@
 // cambia desde aquí. «Una regla que solo aparece cuando el caso se repite es
 // una regla escondida.» Sale en los proveedores que liquidan cada mes (los
 // únicos con liquidación, y por eso con reglas), aunque aún no tengan ninguna.
+//
+// Las reglas son de una empresa: la ficha abierta desde Cocina (sin
+// EmpresasProveedor, sin empresa elegida) no la tiene, y ahí no sale.
 
 import { useEffect, useState } from 'react'
 import { useFicha } from '@/modules/conta/proveedor/contexto'
-import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
 import { Guardado } from '@/modules/conta/ui/piezas'
 import { useAvisoGuardado } from '@/modules/conta/hooks/useAvisoGuardado'
 import { tabla } from '@/modules/conta/services/bd'
@@ -22,7 +25,7 @@ function fechaCorta(iso: string): string {
 
 export function LineasDeSuLiquidacion() {
   const { datos } = useFicha()
-  const { activa } = useEmpresas()
+  const empresa = useEmpresasSiHay()?.activa?.id ?? null
   const proveedor = datos.ficha.id
   const [liquida, setLiquida] = useState<boolean | null>(null)
   const [reglas, setReglas] = useState<ReglaSocio[] | null>(null)
@@ -33,27 +36,28 @@ export function LineasDeSuLiquidacion() {
 
   // Solo los que liquidan cada mes traen esas líneas: las reglas se guardan desde su liquidación.
   useEffect(() => {
+    if (!empresa) return
     let vivo = true
     void tabla('supplier').select('invoicing_mode').eq('id', proveedor).maybeSingle()
       .then(({ data }: { data: { invoicing_mode: string | null } | null }) => {
         if (!vivo) return
         const si = data?.invoicing_mode === 'monthly_settlement'
         setLiquida(si)
-        if (si && activa?.id) {
-          leerReglasSocio(activa.id, proveedor).then((r) => { if (vivo) setReglas(r ?? []) })
+        if (si) {
+          leerReglasSocio(empresa, proveedor).then((r) => { if (vivo) setReglas(r ?? []) })
             .catch((e: unknown) => { if (vivo) setFallo(`No he podido leer lo que sé de sus líneas: ${e instanceof Error ? e.message : String(e)}`) })
         }
       })
     return () => { vivo = false }
-  }, [proveedor, activa?.id])
+  }, [proveedor, empresa])
 
-  if (!liquida) return null
+  if (!empresa || !liquida) return null
 
   async function cambiar(r: ReglaSocio, q: QueEsLinea | null) {
-    if (!activa?.id) return
+    if (!empresa) return
     setOcupado(true); setFallo(null)
     try {
-      const nueva = await guardarReglaSocio(activa.id, proveedor, r.concepto, q)
+      const nueva = await guardarReglaSocio(empresa, proveedor, r.concepto, q)
       setReglas((rs) => (rs ?? []).flatMap((x) => (x.clave !== r.clave ? [x] : nueva ? [nueva] : [])))
       setCambiando(null)
       avisar(q ? `Cambiado: «${r.concepto}» ahora ${FRASE_QUE_ES[q]}.` : `Olvidado: la próxima vez que traiga «${r.concepto}», te preguntaré qué es.`)
