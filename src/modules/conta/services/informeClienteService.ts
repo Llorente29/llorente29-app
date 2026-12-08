@@ -7,6 +7,7 @@
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { aInformeCliente, type InformeCliente, type Modelo } from '@/modules/conta/lib/informeCliente'
 import { aInformePlataformas, type InformePlataformas } from '@/modules/conta/lib/informePlataformas'
+import { aAnaliticaMeses, type AnaliticaMeses } from '@/modules/conta/lib/analiticaMeses'
 import { hayDespacho, imagenDelInforme, type ImagenInforme, type OrigenLogoInforme } from '@/modules/conta/analisis/imagen'
 import { logoDeBlob, logoParaPdf } from '@/modules/conta/services/ventasService'
 
@@ -74,4 +75,12 @@ export async function leerInformePlataformas(companyId: string, mes: string): Pr
   } catch {
     return null
   }
+}
+
+/**
+ * E6an · La analítica por local y por marca de los 24 meses hasta el mes (conta_analitica_meses, migración
+ * 20261216T0410; solo lee), para la pestaña «Analítica» de Análisis. Lanza con su porqué si la base no contesta.
+ */
+export async function leerAnaliticaMeses(companyId: string, mes: string): Promise<AnaliticaMeses> {
+  return aAnaliticaMeses(await rpc<unknown>('conta_analitica_meses', { p_company: companyId, p_mes: primerDiaDelMes(mes) }))
 }
