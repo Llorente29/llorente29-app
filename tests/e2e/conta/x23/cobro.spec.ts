@@ -16,6 +16,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, enCarril, type Sesion, entrarComo } from '../sesion'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -55,9 +56,8 @@ async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
   await abierta(page, 'Inicio')
   return s
 }

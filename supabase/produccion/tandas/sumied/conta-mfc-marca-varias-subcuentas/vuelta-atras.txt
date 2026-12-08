@@ -1,0 +1,5 @@
+# MFC · la vuelta atrás, al revés: fuera las dos filas de la 1131 y, después, lo de la 1130 (_conta_informe_apuntes
+# vuelve a la del E6d desde su respaldo). Lo que el disparador escribió al validar mientras estuvo puesto se queda.
+cuenta: scripts/conta/produccion/cuentas/mfc-marca-varias-subcuentas.sql
+supabase/vuelta-atras/20261216T1131_mfc_subcuentas_de_la_70000011.down.sql
+supabase/vuelta-atras/20261216T1130_mfc_marca_varias_subcuentas.down.sql

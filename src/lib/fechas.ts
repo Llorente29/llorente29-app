@@ -165,6 +165,18 @@ export function semanasEntre(lunesA: string, lunesB: string): number {
 }
 
 /**
+ * Un instante → «08/12 10:02»: el día, el mes y la hora del negocio, siempre con dos cifras. Para cualquier
+ * pantalla que diga cuándo pasó algo sin el año (con el año, fechaHoraDelNegocio). Se arma a mano porque Intl
+ * en español, al llevar la hora y sin el año, da el día con UNA cifra aunque se pida «2-digit» («8/12, 10:02»,
+ * ICU): solo del 1 al 9 de cada mes, así que en una prueba de otro día no se ve (#1047).
+ */
+export function diaYHora(iso: string | Date): string {
+  const p = new Intl.DateTimeFormat('es-ES', { timeZone: ZONA_NEGOCIO, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso))
+  const v = (t: string) => (p.find((x) => x.type === t)?.value ?? '').padStart(2, '0')
+  return `${v('day')}/${v('month')} ${v('hour')}:${v('minute')}`
+}
+
+/**
  * Un instante de la base (UTC) pintado en hora del negocio: '09/09/2026, 23:39'.
  *
  * Para enseñar timestamps a alguien — regla 4. La constante del huso está

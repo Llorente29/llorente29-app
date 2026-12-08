@@ -130,6 +130,6 @@ export async function activarEmpresa(companyId: string): Promise<{ nombre: strin
     const r = await rpc<{ nombre: string; ya: boolean }>('conta_activar_empresa', { p_company: companyId })
     return { nombre: r?.nombre ?? '', ya: !!r?.ya }
   } catch (e) {
-    throw new Error(String(e instanceof Error ? e.message : e).replace(/^conta_activar_empresa: /, ''))
+    throw new Error(String(e instanceof Error ? e.message : e).replace(/^conta_activar_empresa: /, ''), { cause: e })
   }
 }

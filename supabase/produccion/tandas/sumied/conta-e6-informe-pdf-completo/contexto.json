@@ -1,0 +1,19 @@
+{
+ "_que": "E6pdf · las plataformas y las marcas del informe · contexto medido en PRODUCCIÓN en solo lectura (por el conector): la función no existe (to_regprocedure nulo); la 0320 solo la añade. Nada en el camino del pedido.",
+ "medido": "2026-12-08T11:18Z",
+ "tanda": {
+  "supabase/migrations/20261215T0320_e6pdf_informe_plataformas.sql": "7d6c5172087039d3665a7c93b2783f10"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

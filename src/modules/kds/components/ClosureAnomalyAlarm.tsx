@@ -49,6 +49,7 @@ import {
   type AnomalousBrandClosure,
 } from '../services/kdsService'
 import { filaId, textoReabrir } from '../lib/closureScope'
+import { diaYHora } from '@/lib/fechas'
 
 const POLL_MS = 30_000
 const IDLE_MS = 120_000
@@ -68,7 +69,7 @@ interface Props {
 }
 
 function fechaCorta(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '?'
+  return iso ? diaYHora(iso) : '?'
 }
 
 function horaCorta(iso: string | null): string {
