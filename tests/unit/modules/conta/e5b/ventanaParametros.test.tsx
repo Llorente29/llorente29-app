@@ -39,10 +39,11 @@ describe('E5b · la ventana «Parámetros de empresa»', () => {
     expect(html).toContain('title="Revisar: Aún no está en Sumied."')
     expect(html).toContain('Definiciones › Parámetros · EMPRESA DE EJEMPLO S.L.')
   })
-  it('Parametrización: el criterio de caja marcado y editable; la prorrata con su % y de dónde sale', () => {
+  it('Parametrización: el criterio de caja y la prorrata (E5c) marcados y editables', () => {
     expect(html).toMatch(/Empresa acogida al criterio de caja <small>· mismo dato que usa el 303<\/small><\/span><input type="checkbox" checked=""\/>/)
-    expect(html).toContain('80 %; se cambia en')
-    expect(html).toContain('href="/conta/ajustes/empresa/impuestos"')
+    expect(html).toMatch(/Aplicar prorrata I\.V\.A\. <small>[^<]*<\/small><\/span><input type="checkbox" checked=""\/>/)
+    expect(html).toMatch(/id="e5p-prorrata-pct"[^>]*value="80"/)
+    expect(html).not.toContain('href="/conta/ajustes/empresa/impuestos"')
     expect(html).toMatch(/title="Validar NIF censados: Aún no está en Sumied\."/)
   })
   it('opciones activas: la analítica encendida con sus niveles; el SII apagado; lo de ERP10 que no hay, gris', () => {

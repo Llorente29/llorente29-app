@@ -1,0 +1,5 @@
+# MFC · Una marca con varias subcuentas: la 1130 (esquema; va de verdad desde la rama: la e2e necesita la tabla y las
+# funciones de la pantalla) y la 1131 (datos: en staging no hace nada). La prueba, detrás de las dos.
+supabase/migrations/20261216T1130_mfc_marca_varias_subcuentas.sql
+supabase/migrations/20261216T1131_mfc_subcuentas_de_la_70000011.sql
+supabase/staging/sql/20261216_mfc_marca_varias_subcuentas_prueba.sql

@@ -19,7 +19,7 @@ export const PESTANAS: readonly { id: IdPestana; nombre: string; lista: boolean 
   { id: 'pyg', nombre: 'Cuenta de resultados', lista: true },
   { id: 'balance', nombre: 'Balance y ratios', lista: true },
   { id: 'tesoreria', nombre: 'Tesorería', lista: true },
-  { id: 'analitica', nombre: 'Analítica', lista: false },
+  { id: 'analitica', nombre: 'Analítica', lista: true },
   { id: 'impuestos', nombre: 'Impuestos', lista: true },
   { id: 'comparar', nombre: 'Comparar años', lista: true },
   { id: 'presupuesto', nombre: 'Presupuesto', lista: false },

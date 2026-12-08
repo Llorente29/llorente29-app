@@ -17,6 +17,7 @@
 import type { MovimientoBanco } from '@/modules/conta/lib/bancosVista'
 import { formatoImporte } from '../piezas/logica'
 import { sinContabilizar } from '../tesoreria/tesoreria'
+import { diaYHora } from '@/lib/fechas'
 
 /** Una línea del extracto: el movimiento, si es de antes del día de inicio y si está validada (revisada). */
 export interface Linea { m: MovimientoBanco; antes: boolean; validado: boolean; subcuenta: string | null }
@@ -66,13 +67,6 @@ function seguridadTexto(m: MovimientoBanco): string | null {
   return m.confianza ? SEGURIDAD[m.confianza] ?? m.confianza : null
 }
 
-/** «23/11 08:12», en hora de Madrid. */
-export function cuandoCorto(iso: string): string {
-  const f = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(iso))
-  const v = (t: string) => f.find((x) => x.type === t)?.value ?? ''
-  return `${v('day')}/${v('month')} ${v('hour')}:${v('minute')}`
-}
-
 /** `reglas`: el nombre de cada regla por su id (lo conciliado con una regla dice «Regla» y, en el title, cuál). */
 export function porQueDe(l: Linea, reglas?: ReadonlyMap<string, string>): PorQue | null {
   const m = l.m
@@ -85,11 +79,11 @@ export function porQueDe(l: Linea, reglas?: ReadonlyMap<string, string>): PorQue
     const deRegla = c.reglaId ? `Regla «${regla ?? 'sin nombre'}»` : null
     // X30 · Lo que concilió Sumied solo se ve: «Sumied · 23/11 08:12»; el porqué, su porcentaje y qué era, en el title.
     if (c.porQuien === 'folvy') {
-      return { texto: `Sumied${c.cuando ? ` · ${cuandoCorto(c.cuando)}` : ''}`, tono: 'solo',
-        title: [`Lo concilió Sumied solo${c.cuando ? ` el ${cuandoCorto(c.cuando)}` : ''}${typeof c.seguridad === 'number' ? ` con un ${c.seguridad} %` : ''}`, deRegla ?? que, c.porque].filter(Boolean).join(' · ') }
+      return { texto: `Sumied${c.cuando ? ` · ${diaYHora(c.cuando)}` : ''}`, tono: 'solo',
+        title: [`Lo concilió Sumied solo${c.cuando ? ` el ${diaYHora(c.cuando)}` : ''}${typeof c.seguridad === 'number' ? ` con un ${c.seguridad} %` : ''}`, deRegla ?? que, c.porque].filter(Boolean).join(' · ') }
     }
     // Lo conciliado al aplicar una regla (hacia atrás o al confirmar lo que proponía): «Regla», y cuál en el title.
-    return { texto: que, tono: 'hecho', title: [deRegla, c.porque, c.cuando ? `el ${cuandoCorto(c.cuando)}` : null].filter(Boolean).join(' · ') }
+    return { texto: que, tono: 'hecho', title: [deRegla, c.porque, c.cuando ? `el ${diaYHora(c.cuando)}` : null].filter(Boolean).join(' · ') }
   }
   if (l.antes || m.estado === 'ignorado') return null
   const p = m.propuesta

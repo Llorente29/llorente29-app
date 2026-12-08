@@ -19,6 +19,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, EMPRESA, GESTORIA, NUCLEO } from '../k02/comun'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -63,10 +64,9 @@ async function fichaLista(page: Page) {
   await expect(ficha(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 })
 }
 
-async function elegirEmpresa(page: Page, nombre: string) {
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${nombre}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${nombre}`) })).toBeVisible({ timeout: 30_000 })
+async function abrirEmpresa(page: Page, nombre: string) {
+  await elegirEmpresa(page, new RegExp(`^${nombre}`))
+  await expect(empresaAbierta(page)).toContainText(nombre, { timeout: 30_000 })
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
@@ -74,7 +74,7 @@ async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await elegirEmpresa(page, GESTORIA)
+  await abrirEmpresa(page, GESTORIA)
   await abierta(page, 'Inicio')
   return s
 }
@@ -202,7 +202,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await expect(ficha(page).locator('#kf-numero')).toHaveValue(escrito)
 
     // A la otra empresa: la factura no se ve; sale su Inicio, y abajo lo que queda abierto en la gestoría.
-    await elegirEmpresa(page, EMPRESA)
+    await abrirEmpresa(page, EMPRESA)
     await expect(page.getByRole('tab', { name: /^Factura recibida/ })).toHaveCount(0, { timeout: 30_000 })
     await expect(page).toHaveURL(/\/conta\/inicio/)
     await abierta(page, 'Inicio de la otra empresa')
@@ -223,7 +223,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
 
     // Se vuelve a la gestoría desde la línea de abajo: está la primera, con lo escrito.
     await abajo.click()
-    await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
     await expect(page).toHaveURL(new RegExp(factura(t, 3)))
     await fichaLista(page)
     await expect(ficha(page).locator('#kf-numero')).toHaveValue(escrito)

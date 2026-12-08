@@ -330,12 +330,6 @@ export function revisarQuienEres(c: CambiosQuienEres, pais: string): Record<stri
   return f
 }
 
-export function revisarPorcentajeProrrata(pct: string): string | null {
-  if (pct.trim() === '') return 'Di qué porcentaje de prorrata aplicas.'
-  const n = Number(pct.replace(',', '.'))
-  return Number.isFinite(n) && n >= 0 && n <= 100 ? null : 'La prorrata va de 0 a 100.'
-}
-
 export function revisarDigitos(d: string): string | null {
   const n = Number(d)
   return Number.isInteger(n) && n >= DIGITOS_MINIMOS && n <= DIGITOS_MAXIMOS ? null : `Las cuentas van de ${DIGITOS_MINIMOS} a ${DIGITOS_MAXIMOS} dígitos.`

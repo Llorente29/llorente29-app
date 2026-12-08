@@ -12,6 +12,8 @@
 //
 // E5b (regla 2 de Julio, 07/12: cada dato en un solo sitio): los niveles se encienden, se apagan y se nombran en
 // Definiciones › Parámetros › Parametrización, como en ERP10. Aquí se ven como están, con el enlace, y los códigos cortos.
+//
+// MFC (Julio, 07–08/12): y las subcuentas de ventas de cada marca, con las de sus nombres comerciales (MarcasSubcuentas).
 
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -25,6 +27,7 @@ import { ErrorConReintento, TarjetaCargando, Vacio } from '@/modules/conta/ui/pi
 import { CabeceraEntradaMovil, MarcoAjustes } from '@/modules/conta/ajustes/MarcoAjustes'
 import { useAjustes } from '@/modules/conta/ajustes/contextoAjustes'
 import { CodigosCortos } from './CodigosCortos'
+import { MarcasSubcuentas } from './MarcasSubcuentas'
 
 const EJES: { eje: IdEje; deSerie: string; plural: string; queGuarda: string; donde: string }[] = [
   { eje: 'local', deSerie: 'Local', plural: 'Locales', queGuarda: 'el local de cada apunte',
@@ -43,7 +46,7 @@ function Analitica() {
   // E5b · Su dirección es del botón «Parámetros» (mapa.ts): la ventana se llama como la página.
   useNombreDePestana('Analítica')
   const { movil } = useAjustes()
-  const { accountId } = useCuentaConta()
+  const { accountId, userName } = useCuentaConta()
   const { activa } = useEmpresas()
   const [filas, setFilas] = useState<FilaEje[] | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -77,6 +80,8 @@ function Analitica() {
       {!error && filas && accountId && EJES.map((x) => (
         <Eje key={x.eje} def={x} fila={filas.find((f) => f.eje === x.eje) ?? null} />
       ))}
+      {/* MFC · Las subcuentas de ventas de cada marca, con las de sus nombres comerciales. */}
+      {accountId && <MarcasSubcuentas accountId={accountId} companyId={activa.id} quien={userName} />}
       {/* K13 · El código corto de cada local, marca y plataforma (se escribe en la analítica de la recibida). */}
       {accountId && <CodigosCortos accountId={accountId} />}
     </div>

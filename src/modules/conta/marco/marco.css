@@ -329,9 +329,3 @@ html:has(.s-cabecera) { scroll-padding-top: 72px; }   /* 3 + 56 + aire: los toke
 .s-varias-fila[aria-current='true'] { background: var(--s-accion-suave); }
 .s-varias-abierta { font-size: var(--s-t-xs); color: var(--s-accion); font-weight: var(--s-peso-medio); }
 .s-varias-error { color: var(--s-falta); }
-.s-menu-empresas.s-menu-hoja {
-  position: fixed; left: 0; right: 0; bottom: 0; top: auto; min-width: 0; max-height: 80vh; overflow-y: auto;
-  border-radius: var(--s-radio-bloque) var(--s-radio-bloque) 0 0; padding: var(--s-5) var(--s-4) calc(var(--s-5) + env(safe-area-inset-bottom, 0px));
-  box-shadow: var(--s-sombra); z-index: 60;
-}
-.s-hoja-titulo { font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); padding: 0 var(--s-2) var(--s-3); }

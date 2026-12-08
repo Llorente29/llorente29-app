@@ -8,6 +8,9 @@
 //
 // K03 · Dentro de una pestaña de trabajo del núcleo (que vuelve a pintar la
 // ruta entera, con su `enMarco`), ya hay marco: solo la pantalla.
+//
+// E7a · Los dos marcos van dentro de «Selección de empresa» (seleccion/SeleccionEmpresa.tsx): la ventana, su Ctrl E y la
+// lista que comparte con Despacho › Empresas.
 
 import type { ReactNode } from 'react'
 import { useIsMobile } from '@/shell/useIsMobile'
@@ -16,15 +19,21 @@ import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import { cualMarco, useNucleoEncendido } from './interruptor'
 import { MarcoNucleo } from './MarcoNucleo'
 import { ConPiel } from '@/modules/conta/piel/Piel'
+import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
 
 export function MarcoSegun({ children, sinPregunta = false }: { children: ReactNode; sinPregunta?: boolean }) {
   const enPestana = usePestana() !== null
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
   if (enPestana) return <>{children}</>
-  const marco = cualMarco({ encendido, movil }) === 'nucleo'
-    ? <MarcoNucleo sinPregunta={sinPregunta}>{children}</MarcoNucleo>
-    : <Marco sinPregunta={sinPregunta}>{children}</Marco>
+  const nucleo = cualMarco({ encendido, movil }) === 'nucleo'
   // D1 · Con el núcleo, la piel nueva si esta persona la lleva (interruptor «aspecto nuevo», por persona); si no, nada cambia.
-  return marco.type === MarcoNucleo ? <ConPiel>{marco}</ConPiel> : marco
+  // E7a · Los dos marcos, con «Selección de empresa» (Ctrl E y el botón de las dos flechas); un despacho la ve al entrar en el del núcleo.
+  return (
+    <SeleccionEmpresaProveedor alEntrar={nucleo}>
+      {nucleo
+        ? <ConPiel><MarcoNucleo sinPregunta={sinPregunta}>{children}</MarcoNucleo></ConPiel>
+        : <Marco sinPregunta={sinPregunta}>{children}</Marco>}
+    </SeleccionEmpresaProveedor>
+  )
 }

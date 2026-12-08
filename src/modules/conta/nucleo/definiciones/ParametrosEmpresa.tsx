@@ -4,9 +4,9 @@
 // Sumied (maqueta E5, estados 1 a 3), con sus tres pestañas abajo, como ERP10: Facturas predefinidas, Asignación de
 // cuentas y Parametrización. Las reglas que aprobó Julio el 07/12 están en lib/parametrosEmpresa.ts.
 //
-//   · Parametrización: lee y guarda lo que ya existe. El criterio de caja y el SII (company_tax_profile) y los niveles de
-//     la analítica (conta_eje_analitico: nombre, nombre en el menú y encendido) se cambian aquí; la prorrata y el plan se
-//     enseñan con de dónde salen; lo que Sumied hace siempre igual, en la franja «Siempre así en Sumied»; lo que ERP10
+//   · Parametrización: lee y guarda lo que ya existe. El criterio de caja, el SII y la prorrata (company_tax_profile; la
+//     prorrata, E5c: la casilla de ERP10 y, marcada, su %) y los niveles de la analítica (conta_eje_analitico: nombre,
+//     nombre en el menú y encendido) se cambian aquí; el plan se enseña con de dónde sale; lo que Sumied hace siempre igual, en la franja «Siempre así en Sumied»; lo que ERP10
 //     tiene y Sumied no, en su sitio y apagado.
 //   · Facturas predefinidas y Asignación de cuentas: con la forma de la maqueta, apagadas («Aún no está en Sumied»).
 //
@@ -14,9 +14,8 @@
 // aún no están. Guardar dice lo que ha pasado (regla 8); salir con cambios pregunta (avisoSalir).
 
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle, FilePlus2, History, Save, Search, Undo2, X } from 'lucide-react'
-import { rutaApartadoEmpresa } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useAvisoSalir } from '@/modules/conta/diseno/plantillas/avisoSalir'
@@ -25,7 +24,7 @@ import { refrescarContextoEsqueleto } from '@/modules/conta/esqueleto/useEsquele
 import { BarraHerramientas, BarraTeclas, BotonBarra, SeparadorBarra } from '@/modules/conta/piel/piezas'
 import {
   ANALITICA_FIJA, AUN_NO, NIVELES, OPCIONES_ACTIVAS, OPCIONES_FUNCIONAMIENTO, borradorDe, cuantosCambios, hayCambios,
-  PESTANAS_PARAMETROS, porQueNoSeGuarda, siempreAsi, textoGuardado, textoPct, type Borrador, type DatosParametros, type NivelBorrador,
+  leerPctProrrata, PESTANAS_PARAMETROS, porQueNoSeGuarda, siempreAsi, textoGuardado, type Borrador, type DatosParametros, type NivelBorrador,
   type PestanaParametros,
 } from '@/modules/conta/lib/parametrosEmpresa'
 import { guardarParametros, leerParametros } from '@/modules/conta/services/parametrosEmpresaService'
@@ -55,8 +54,10 @@ export default function ParametrosEmpresa() {
     if (!accountId || !activa) return
     let vivo = true
     leerParametros(accountId, activa.id)
-      .then((d) => { if (vivo) { setDatos({ clave, d }); setBorrador({ clave, b: borradorDe(d) }); setError(null) } })
-      .catch((e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
+      // Después de guardar, la ventana sigue «guardando» (todo quieto) hasta tener lo que hay en la base: así lo que se
+      // escribe mientras tanto no lo borra la lectura que llega detrás.
+      .then((d) => { if (vivo) { setDatos({ clave, d }); setBorrador({ clave, b: borradorDe(d) }); setError(null); setGuardando(false) } })
+      .catch((e: unknown) => { if (vivo) { setError(e instanceof Error ? e.message : String(e)); setGuardando(false) } })
     return () => { vivo = false }
   }, [accountId, activa, clave, vuelta])
 
@@ -80,7 +81,7 @@ export default function ParametrosEmpresa() {
       setAviso({ tono: 'mal', texto: e instanceof Error ? e.message : 'No se ha podido guardar.' })
       return false
     } finally {
-      setGuardando(false)
+      // Vuelve a leer; «guardando» se apaga cuando llega lo leído (arriba).
       setVuelta((n) => n + 1)
     }
   }, [accountId, activa, b, d, guardando, userId])
@@ -173,6 +174,12 @@ function Interruptor({ etiqueta, encendido, alCambiar, aunNo, deshabilitado }: {
   )
 }
 
+/** Lo que falla en el % de prorrata escrito; null si vale. */
+function porQueNoProrrata(texto: string): string | null {
+  const r = leerPctProrrata(texto)
+  return 'fallo' in r ? r.fallo : null
+}
+
 function Parametrizacion({ datos, borrador: b, guardando, alCambiar }: {
   datos: DatosParametros | null; borrador: Borrador | null; guardando: boolean; alCambiar: (f: (b: Borrador) => Borrador) => void
 }) {
@@ -184,22 +191,40 @@ function Parametrizacion({ datos, borrador: b, guardando, alCambiar }: {
       <Caja titulo="Opciones de funcionamiento del programa">
         <div className="e5p-opc">
           {OPCIONES_FUNCIONAMIENTO.map((o) => {
+            if (o.como === 'aqui' && o.id === 'prorrata') {
+              // E5c · «Aplicar prorrata I.V.A.» de ERP10; al marcarla, Sumied pide su % (ERP10 no lo pide aquí).
+              const fallo = b.prorrata ? porQueNoProrrata(b.prorrataPct) : null
+              return (
+                <div key={o.id} className="e5p-prorrata" data-on={b.prorrata ? 'si' : undefined}>
+                  <label className="e5p-ck">
+                    <span>{o.etiqueta} <small>· {o.nota}</small></span>
+                    <input type="checkbox" checked={b.prorrata} disabled={guardando}
+                      onChange={(e) => { const v = e.target.checked; alCambiar((x) => ({ ...x, prorrata: v })) }} />
+                  </label>
+                  {b.prorrata && (
+                    <div className="e5p-prorrata-pct" role="group" aria-label="% de prorrata">
+                      <label htmlFor="e5p-prorrata-pct">% de prorrata</label>
+                      <span className="pl-caja e5p-pct-caja" data-fallo={fallo ? 'si' : undefined}>
+                        <input id="e5p-prorrata-pct" inputMode="decimal" value={b.prorrataPct} maxLength={6} disabled={guardando} placeholder="80"
+                          aria-invalid={fallo ? true : undefined} aria-describedby="e5p-prorrata-ayuda"
+                          onChange={(e) => { const v = e.target.value; alCambiar((x) => ({ ...x, prorrataPct: v })) }} />
+                        <span className="e5p-pct-signo" aria-hidden="true">%</span>
+                      </span>
+                      <span className="e5p-sumied" title="ERP10 no pide el % en Parámetros: Sumied lo pide para aplicarlo en las recibidas.">lo añade Sumied</span>
+                      <span id="e5p-prorrata-ayuda" className="e5p-nota" data-tono={fallo ? 'mal' : undefined}>
+                        {fallo ?? 'El % que deduces este año. Lo aplican las recibidas con «Prorrata I.V.A.» marcada; lo demás va a su cuenta de gasto.'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )
+            }
             if (o.como === 'aqui') {
               return (
                 <label key={o.id} className="e5p-ck">
                   <span>{o.etiqueta} <small>· {o.nota}</small></span>
                   <input type="checkbox" checked={b.criterioCaja} disabled={guardando}
                     onChange={(e) => { const v = e.target.checked; alCambiar((x) => ({ ...x, criterioCaja: v })) }} />
-                </label>
-              )
-            }
-            if (o.como === 'deOtroSitio') {
-              const pct = datos.prorrata
-              return (
-                <label key={o.id} className="e5p-ck">
-                  <span>{o.etiqueta} <small>· {pct === undefined ? 'sin leer' : pct === null ? 'sin prorrata' : `${textoPct(pct)} %`}; se cambia en{' '}
-                    <Link to={rutaApartadoEmpresa('impuestos')} className="e5p-enlace">Tu empresa › Tus impuestos</Link></small></span>
-                  <input type="checkbox" checked={typeof pct === 'number'} disabled readOnly />
                 </label>
               )
             }

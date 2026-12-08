@@ -16,6 +16,7 @@ import { enCarril, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
 import { escribirNorma43 } from '@/modules/conta/lib/norma43'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -80,9 +81,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
     await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
     await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-    await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-    await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-    await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+    await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
     await abierta(page, 'Inicio')
     await page.goto(`/conta/bancos?banco=${BANCO()}`, { timeout: 30_000 })
     await expect(pantalla(page)).toBeVisible({ timeout: 30_000 })

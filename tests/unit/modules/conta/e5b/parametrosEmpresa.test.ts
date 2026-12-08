@@ -19,9 +19,8 @@ const DATOS: DatosParametros = {
 }
 
 describe('E5b · lo que se enseña (reglas 1 y 4)', () => {
-  it('las opciones de ERP10: el criterio de caja se cambia aquí; la prorrata viene de otro sitio; el resto, aún no', () => {
-    expect(OPCIONES_FUNCIONAMIENTO.filter((o) => o.como === 'aqui').map((o) => o.id)).toEqual(['criterioCaja'])
-    expect(OPCIONES_FUNCIONAMIENTO.filter((o) => o.como === 'deOtroSitio').map((o) => o.id)).toEqual(['prorrata'])
+  it('las opciones de ERP10: la prorrata (E5c) y el criterio de caja se cambian aquí; el resto, aún no', () => {
+    expect(OPCIONES_FUNCIONAMIENTO.filter((o) => o.como === 'aqui').map((o) => o.id)).toEqual(['prorrata', 'criterioCaja'])
     // Las que Sumied hace siempre igual no salen como casilla: van en la franja.
     const etiquetas = OPCIONES_FUNCIONAMIENTO.map((o) => o.etiqueta)
     for (const fuera of ['Admitir asientos descuadrados', 'Utilización de series de asientos', 'Número de dígitos auxiliares', 'Chequear nº de factura en introducción', 'Saldo en asientos']) {

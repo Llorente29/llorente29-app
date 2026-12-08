@@ -20,7 +20,7 @@ import { EmpresasImportadas } from './EmpresasImportadas'
 import { aplicarPaso, ficherosParaImportar, filaEnCola, resumen, textoFila, type FilaImportacion } from './progreso'
 
 /** El tamaño de la ventana de ERP10 (capturas del 05/12), en la zona de trabajo. */
-export const TAMANO_VENTANA = { w: 960, h: 600 } as const
+const TAMANO_VENTANA = { w: 960, h: 600 } as const
 
 function Barra({ pct, etiqueta, fuerte = false }: { pct: number; etiqueta: string; fuerte?: boolean }) {
   return (
