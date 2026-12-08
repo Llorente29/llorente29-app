@@ -1,0 +1,19 @@
+{
+ "_que": "E6an · la analítica mes a mes · contexto medido en PRODUCCIÓN en solo lectura (por el conector): la función no existe (to_regprocedure nulo) y la que lee, _conta_informe_apuntes, sí; la 0410 solo la añade. Nada en el camino del pedido.",
+ "medido": "2026-12-08T11:42Z",
+ "tanda": {
+  "supabase/migrations/20261216T0410_e6an_analitica_meses.sql": "0a276ffea02c0741c4ae4382c3978505"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

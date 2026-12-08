@@ -1,0 +1,4 @@
+# E6an · La pestaña «Analítica» de Análisis: una función nueva que SOLO LEE (security invoker, con la RLS de quien lee).
+# No cambia ninguna tabla ni ninguna función que ya exista: el analizador dice «sigue».
+cuenta: scripts/conta/produccion/cuentas/e6an-analitica-meses.sql
+supabase/migrations/20261216T0410_e6an_analitica_meses.sql
