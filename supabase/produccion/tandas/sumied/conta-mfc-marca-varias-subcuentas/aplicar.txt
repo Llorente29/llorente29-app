@@ -4,8 +4,9 @@
 #   1130  ESQUEMA. AÑADE la tabla hermana conta_marca_subcuenta (las subcuentas de los nombres comerciales de cada marca),
 #         la vista conta_subcuenta_marca, conta_marca_de_apunte (LA marca de un apunte) y las tres funciones de la
 #         pantalla. CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: _conta_informe_apuntes (misma
-#         firma; la marca del apunte o, si no lleva, la de su subcuenta; respaldo antes) y un disparador nuevo en
-#         journal_entry (al validar, el apunte sin marca toma la de su subcuenta). No cambia ningún dato.
+#         firma; la marca del apunte o, si no lleva, la de su subcuenta; respaldo antes) y _journal_entry_validar (misma
+#         firma, respaldo antes: al validar, el apunte sin marca toma la de su subcuenta). No cierra ninguna tabla
+#         que exista ni cambia ningún dato.
 #   1131  DATOS. INSERTA dos filas en la tabla nueva: la 70000012 y la 70800012 de la empresa medida, a la marca de su
 #         70000011. Por ids y códigos medidos; si no están como se midieron, no hace nada. No toca ningún apunte.
 #

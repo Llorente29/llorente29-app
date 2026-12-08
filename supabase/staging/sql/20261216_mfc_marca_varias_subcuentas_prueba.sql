@@ -2,8 +2,8 @@
 --
 -- SOLO STAGING. Prueba de la MFC (20261216T1130_mfc_marca_varias_subcuentas y 20261216T1131_mfc_subcuentas_de_la_70000011),
 -- que el ensayo pone delante en la misma sesión. Todo en una transacción con ROLLBACK: staging no cambia. Nombra lo que
--- cambia: public._conta_informe_apuntes (la marca de cada apunte) y public.journal_entry (el disparador al validar); y lo
--- nuevo: public.conta_marca_subcuenta, public.conta_subcuenta_marca, public.conta_marca_de_apunte,
+-- cambia: public._conta_informe_apuntes (la marca de cada apunte) y public._journal_entry_validar (la marca al validar);
+-- y lo nuevo: public._conta_marca_al_validar, public.conta_marca_subcuenta, public.conta_subcuenta_marca, public.conta_marca_de_apunte,
 -- public.conta_marcas_subcuentas, public.conta_marca_subcuenta_poner y public.conta_marca_subcuenta_quitar.
 --
 -- Una cuenta INVENTADA (X, con su administrador U) y su empresa E, con dos marcas: L (principal 70000011 / 70800011 en
@@ -18,7 +18,7 @@
 --   5. Quitar: la principal no; la 70000012 sí, y el apunte del paso 1 vuelve a «sin marca» (el del 4 conserva L).
 --   6. Quién: V (otra cuenta) no ve las filas, ni lee ni escribe las de E; sin sesión no se llama.
 --   7. La 1131 en staging no hace nada (su empresa no está).
---   8. La vuelta atrás (1131 y 1130): todo fuera y _conta_informe_apuntes como la del E6d; y otra vez delante.
+--   8. La vuelta atrás (1131 y 1130): todo fuera y _conta_informe_apuntes y _journal_entry_validar como antes; y otra vez delante.
 
 begin;
 do $$ begin
@@ -272,7 +272,8 @@ end $$;
 do $$ begin
   if to_regclass('public.conta_marca_subcuenta') is not null or to_regclass('public.conta_subcuenta_marca') is not null
      or to_regprocedure('public.conta_marca_de_apunte(uuid,uuid,uuid)') is not null
-     or exists (select 1 from pg_trigger where tgname = 'trg_journal_entry_marca_al_validar')
+     or strpos((select prosrc from pg_proc where oid = 'public._journal_entry_validar(uuid,text)'::regprocedure), '_conta_marca_al_validar') > 0
+     or to_regprocedure('public._conta_marca_al_validar(uuid)') is not null
      or strpos((select prosrc from pg_proc where oid = 'public._conta_informe_apuntes(uuid,date,date)'::regprocedure), 'conta_subcuenta_marca') > 0 then
     raise exception 'PRUEBA MFC · 8: la vuelta atrás no lo deja todo como antes.';
   end if;

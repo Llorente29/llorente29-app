@@ -23,42 +23,17 @@
 --      subcuenta; si tampoco, ninguna. Es la función que leen el informe (#1057), la analítica (#1061) y quien venga.
 --   4. _conta_informe_apuntes (E6d), misma firma: la marca de cada apunte con esa regla. De ahí la leen
 --      conta_informe_cliente (informe y «Análisis»), conta_informe_plataformas (#1057) y conta_analitica_meses (#1061).
---   5. Al validar (va lo primero del fichero): un disparador nuevo en journal_entry escribe, en los apuntes SIN marca del asiento que se valida, la
---      marca de su subcuenta. Va ANTES de la actualización (el asiento sigue en borrador: los apuntes aún se tocan) y la
---      huella se calcula después (_journal_entry_validar), así que la cadena no se rompe. Lo ya validado no se toca: lo
+--   5. Al validar: _journal_entry_validar (misma firma, respaldo antes) escribe, en los apuntes SIN marca del asiento que
+--      se valida, la marca de su subcuenta (_conta_marca_al_validar), antes de numerarlo: el asiento sigue en borrador
+--      (los apuntes aún se tocan) y la huella se calcula después, así que la cadena no se rompe. Lo ya validado no se toca: lo
 --      resuelve la lectura (punto 3).
 --   6. La pantalla: conta_marcas_subcuentas (leer) y conta_marca_subcuenta_poner / _quitar (Definiciones › Analítica ›
 --      «Marcas y sus subcuentas de ventas»). Solo un administrador o un encargado de la cuenta.
 --
 -- No toca ninguna tabla de Folvy ni ningún dato: los datos (70000012/70800012 a la marca de la 70000011) van en la 1131.
 -- cambia: public._conta_informe_apuntes · prueba: supabase/staging/sql/20261216_mfc_marca_varias_subcuentas_prueba.sql
--- cambia: public.journal_entry · prueba: supabase/staging/sql/20261216_mfc_marca_varias_subcuentas_prueba.sql
+-- cambia: public._journal_entry_validar · prueba: supabase/staging/sql/20261216_mfc_marca_varias_subcuentas_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261216T1130_mfc_marca_varias_subcuentas.down.sql
-
--- 0 · Al validar: el apunte sin marca toma la de su subcuenta (lo PRIMERO del fichero: así lo primero que se cierra es
---     journal_entry, antes que las tablas madre de la tabla nueva; la función lee la vista de abajo al ejecutarse) ---------------------------------------------------------
-create or replace function public._tg_conta_marca_al_validar()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  -- El asiento aún está en borrador en la tabla (disparador ANTES): los apuntes se pueden tocar. La huella se calcula
-  -- después de esta actualización (_journal_entry_validar), con la marca ya puesta.
-  update public.journal_line l
-     set brand_id = s.brand_id
-    from public.conta_subcuenta_marca s
-    join public.company_account a on a.id = s.company_account_id and a.status is distinct from 'cerrada'
-   where l.entry_id = new.id and l.brand_id is null
-     and s.company_id = new.company_id and s.company_account_id = l.company_account_id;
-  return new;
-end $$;
-comment on function public._tg_conta_marca_al_validar() is
-  'MFC: al validar un asiento, sus apuntes sin marca en una subcuenta de marca (conta_subcuenta_marca) toman esa marca. Antes de la actualización y antes de la huella.';
-revoke all on function public._tg_conta_marca_al_validar() from public, anon, authenticated;
-
--- Sin «drop trigger»: quitarlo cierra journal_entry entera (AccessExclusive) y, con quien lee el informe a la vez, chocó
--- en staging (deadlock, run 48067349139). Crearlo solo pide ShareRowExclusive, que no para a quien lee.
-create or replace trigger trg_journal_entry_marca_al_validar before update of status on public.journal_entry
-  for each row when (new.status = 'validado' and old.status is distinct from 'validado')
-  execute function public._tg_conta_marca_al_validar();
 
 -- 1 · La tabla -------------------------------------------------------------------------------------------------------
 create table if not exists public.conta_marca_subcuenta (
@@ -215,6 +190,74 @@ language sql stable security invoker set search_path = public as $$
 $$;
 comment on function public._conta_informe_apuntes(uuid, date, date) is
   'E6d. Lo validado (y lo anulado, que su contraasiento compensa) de una empresa entre dos fechas, sumado por cuenta, mes, local, marca, canal y común, con la clase del asiento: apertura, regularización, cierre o normal (también la regularización y el cierre traídos de ERP10). MFC: la marca es la del apunte o, si no lleva, la de su subcuenta (conta_marca_de_apunte). Con la RLS de quien lee.';
+
+-- 5 · Al validar: el apunte sin marca toma la de su subcuenta -------------------------------------------------------
+-- En _journal_entry_validar (por donde pasa toda validación, salvo lo traído de Diez), justo antes de numerar: el asiento
+-- aún está en borrador (los apuntes se tocan) y la huella se calcula después, con la marca ya puesta. Sin disparador en
+-- journal_entry: ponerlo y quitarlo cierra la tabla y, con el informe leyéndola a la vez, chocó en staging (deadlocks,
+-- runs 48067349139 y 48069456178). Reemplazar la función no cierra ninguna tabla.
+create or replace function public._conta_marca_al_validar(p_entry uuid)
+returns integer language plpgsql security definer set search_path = public as $$
+declare v_n integer;
+begin
+  update public.journal_line l
+     set brand_id = s.brand_id
+    from public.conta_subcuenta_marca s
+    join public.company_account a on a.id = s.company_account_id and a.status is distinct from 'cerrada'
+   where l.entry_id = p_entry and l.brand_id is null
+     and s.company_id = l.company_id and s.company_account_id = l.company_account_id;
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+comment on function public._conta_marca_al_validar(uuid) is
+  'MFC: al validar un asiento (desde _journal_entry_validar, antes de numerarlo y de su huella), sus apuntes sin marca en una subcuenta de marca (conta_subcuenta_marca) toman esa marca. Devuelve cuántos.';
+revoke all on function public._conta_marca_al_validar(uuid) from public, anon, authenticated;
+
+select public._respaldar_funcion('public._journal_entry_validar(uuid,text)', '20261216T1130_mfc_marca_varias_subcuentas');
+CREATE OR REPLACE FUNCTION public._journal_entry_validar(p_entry uuid, p_quien_nombre text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_e public.journal_entry;
+  v_numero int; v_seq bigint; v_prev text; v_hash text; v_mal text;
+begin
+  select * into v_e from public.journal_entry where id = p_entry for update;
+  if v_e.id is null then raise exception 'Ese asiento no existe.' using errcode = 'P0002'; end if;
+  if v_e.status not in ('propuesto', 'borrador') then
+    raise exception 'El asiento ya está %.', v_e.status using errcode = '23514';
+  end if;
+
+  -- Reglas 1, 4 y 5 y el envío por aclarar: el primer motivo, con su texto.
+  -- La regla vive en conta_motivos_para_validar (M01, 16/10).
+  select m.motivo into v_mal from public.conta_motivos_para_validar(p_entry) m order by m.orden limit 1;
+  if v_mal is not null then raise exception '%', v_mal using errcode = '23514'; end if;
+
+  -- MFC (20261216T1130): el apunte sin marca en una subcuenta de marca toma esa marca, antes de la huella.
+  perform public._conta_marca_al_validar(p_entry);
+
+  -- Regla 2: número siguiente de su serie en el ejercicio, sin huecos. Huella encadenada.
+  perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || v_e.company_id, 0));
+  select coalesce(max(number), 0) + 1 into v_numero from public.journal_entry
+   where company_id = v_e.company_id and fiscal_year_id = v_e.fiscal_year_id and series = v_e.series and number is not null;
+  select chain_seq, hash into v_seq, v_prev from public.journal_entry
+   where company_id = v_e.company_id and chain_seq is not null order by chain_seq desc limit 1;
+  v_seq := coalesce(v_seq, 0) + 1;
+
+  update public.journal_entry set number = v_numero, status = 'validado', validated_at = now(), validated_by = auth.uid(),
+         validated_by_name = coalesce(p_quien_nombre, public.conta_nombre_actor()), chain_seq = v_seq, prev_hash = v_prev,
+         hash = 'pendiente'
+   where id = p_entry;
+  v_hash := public.journal_huella(v_prev, public.journal_entry_canonico(p_entry));
+  -- La huella se escribe en la misma transacción: el disparador deja pasar este
+  -- cambio porque el asiento acaba de validarse (journal_entry_inalterable, 0100).
+  perform set_config('folvy.journal_huella', p_entry::text, true);
+  update public.journal_entry set hash = v_hash where id = p_entry;
+  perform set_config('folvy.journal_huella', '', true);
+  return jsonb_build_object('id', p_entry, 'serie', v_e.series, 'numero', v_numero, 'huella', v_hash);
+end $function$;
 
 -- 6 · La pantalla -----------------------------------------------------------------------------------------------------
 create or replace function public.conta_marcas_subcuentas(p_company uuid)

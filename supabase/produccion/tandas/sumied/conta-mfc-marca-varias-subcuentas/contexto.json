@@ -1,20 +1,17 @@
 {
- "_que": "MFC · una marca con varias subcuentas de ventas · contexto medido en PRODUCCIÓN en solo lectura (por el conector, con la consulta de analizar.mjs sql-contexto): existen journal_entry (≈37.220 filas; la 1130 le pone un disparador) y _conta_informe_apuntes (la 1130 la cambia con la misma firma, con respaldo; md5 de su definición f5102ad0…, igual que en main); lo demás no existe. La 1131 solo inserta en la tabla nueva. Nada en el camino del pedido.",
- "medido": "2026-12-08T13:30Z",
+ "_que": "MFC · una marca con varias subcuentas de ventas · contexto medido en PRODUCCIÓN en solo lectura (por el conector, con la consulta de analizar.mjs sql-contexto): existen _conta_informe_apuntes (md5 de su definición f5102ad0…, igual que en main) y _journal_entry_validar (6bd160df…), que la 1130 cambia con la misma firma y respaldo; lo demás no existe. Ninguna tabla que exista se cierra. La 1131 solo inserta en la tabla nueva. Nada en el camino del pedido.",
+ "medido": "2026-12-08T13:40Z",
  "tanda": {
-  "supabase/migrations/20261216T1130_mfc_marca_varias_subcuentas.sql": "5d8e572cc3b8169271edd22bbbdc335b",
+  "supabase/migrations/20261216T1130_mfc_marca_varias_subcuentas.sql": "0cea67f61d2dfc2c78f5891edfcf282d",
   "supabase/migrations/20261216T1131_mfc_subcuentas_de_la_70000011.sql": "446fca82b6dfddc6fbb8b2a773d45cf1"
  },
  "contexto": {
-  "tablas": [
-   "public.journal_entry"
-  ],
+  "tablas": [],
   "funciones": [
-   "public._conta_informe_apuntes(uuid,date,date)"
+   "public._conta_informe_apuntes(uuid,date,date)",
+   "public._journal_entry_validar(uuid,text)"
   ],
-  "filas": {
-   "public.journal_entry": 37220
-  },
+  "filas": {},
   "otras": {},
   "camino": {
    "tablas": [],
