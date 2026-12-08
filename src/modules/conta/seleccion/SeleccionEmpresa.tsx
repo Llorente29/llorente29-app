@@ -9,6 +9,7 @@
 //   · La rejilla: Fijadas (la estrella), Últimas que has abierto y Todas. ↑ ↓ mueven, Intro o doble clic abre, F fija la
 //     marcada (con la rejilla elegida), Esc cierra.
 //   · Abrir una de la cuenta abierta la cambia sin recargar; una de otra cuenta abre esa cuenta entera (como antes).
+//   · Quien está en varias cuentas (arreglo E7a, 08/12): arriba, una pestaña por cuenta; de fábrica, la abierta.
 // En el móvil, la misma lista en tarjetas (estado 5).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -18,14 +19,15 @@ import { rutaAltaEmpresa, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
 import { abrirEmpresa } from '@/modules/multitenancy/services/empresasService'
+import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { apuntarAbierta, fijarEmpresa, leerResponsables, leerSeleccion, type Persona } from '@/modules/conta/services/seleccionEmpresaService'
 import { SeleccionContexto, esCtrlE, useSeleccionEmpresa, type ValorSeleccion } from './contexto'
 import {
-  AUN_NO, FILTROS_DE_FABRICA, contador, enFila, grupos as hacerGrupos, marcadaAlEmpezar, mover, porQueNoSeAbre, rotulo,
-  TECLAS, type EmpresaLista, type Filtros, type ListaSeleccion,
+  AUN_NO, FILTROS_DE_FABRICA, conPestanas, contador, enFila, esLaDeLaBase, filasDeLaVista, grupos as hacerGrupos, marcadaAlEmpezar,
+  mover, pestanas as hacerPestanas, porQueNoSeAbre, rotulo, TECLAS, vistaDeFabrica, type EmpresaLista, type Filtros, type ListaSeleccion,
 } from './modelo'
-import { BarraFiltros, Contador, Rejilla } from './piezas'
+import { BarraFiltros, Contador, PestanasCuentas, Rejilla } from './piezas'
 import './seleccion.css'
 
 type Aviso = { tono: 'bien' | 'mal'; texto: string } | null
@@ -59,6 +61,7 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
   const [vuelta, setVuelta] = useState(0)
   const [personas, setPersonas] = useState<Persona[]>([])
   const [deEntrada, setDeEntrada] = useState(false)
+  const cuentas = useMisEmpresas()
 
   useEffect(() => {
     if (!userId) return
@@ -136,8 +139,8 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
   const cerrarVentana = useCallback(() => setAbierta(false), [])
   // Cada vez que se abre, la lista se vuelve a leer: una empresa dada de alta hace un momento ya sale.
   const abrirVentana = useCallback(() => { setDeEntrada(false); setAbierta(true); setVuelta((n) => n + 1) }, [])
-  const valor = useMemo<ValorSeleccion>(() => ({ abrirVentana, abierta, lista, error, recargar, abrir, fijar, personas }),
-    [abrirVentana, abierta, lista, error, recargar, abrir, fijar, personas])
+  const valor = useMemo<ValorSeleccion>(() => ({ abrirVentana, abierta, lista, error, recargar, abrir, fijar, personas, cuentas }),
+    [abrirVentana, abierta, lista, error, recargar, abrir, fijar, personas, cuentas])
 
   return (
     <SeleccionContexto.Provider value={valor}>
@@ -164,7 +167,7 @@ export function BotonCambiarEmpresa({ className = '' }: { className?: string }) 
 /** La ventana (en el móvil, la hoja con tarjetas). */
 function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada: boolean }) {
   const sel = useSeleccionEmpresa()!
-  const { userId } = useCuentaConta()
+  const { userId, accountId } = useCuentaConta()
   const empresas = useEmpresasSiHay()
   const movil = useIsMobile()
   const abiertaId = empresas?.activa?.id ?? null
@@ -175,11 +178,25 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
     try { window.localStorage.setItem(claveFiltros(userId), JSON.stringify(f)) } catch { /* sin almacén: no se recuerdan */ }
   }
   const lista = sel.lista
-  const conDespacho = !!lista?.despacho
-  const gs = useMemo(() => hacerGrupos(lista?.empresas ?? [], busca, filtros, conDespacho), [lista, busca, filtros, conDespacho])
+  // Varias cuentas: la pestaña elegida (de fábrica, la cuenta abierta). Con una sola, la lista de la base tal cual.
+  const [vistaElegida, setVista] = useState<string | null>(null)
+  const vista = vistaElegida ?? vistaDeFabrica(sel.cuentas, accountId, lista)
+  const deLaBase = esLaDeLaBase(vista, sel.cuentas, lista)
+  const cuentaVista = sel.cuentas.find((c) => c.account_id === vista) ?? null
+  const despacho = deLaBase ? lista?.despacho ?? null : null
+  const conDespacho = !!despacho
+  // El responsable es del despacho: en otra cuenta no filtra.
+  const filtrosVista = useMemo(() => (conDespacho ? filtros : { ...filtros, responsable: null }), [conDespacho, filtros])
+  const filasVista = useMemo(() => filasDeLaVista(vista, sel.cuentas, lista), [vista, sel.cuentas, lista])
+  const gs = useMemo(() => hacerGrupos(filasVista, busca, filtrosVista, conDespacho).map((g) => (
+    g.id === 'todas' && !deLaBase && cuentaVista ? { ...g, titulo: `Todas las empresas de ${cuentaVista.nombre}` } : g
+  )), [filasVista, busca, filtrosVista, conDespacho, deLaBase, cuentaVista])
+  // La estrella, donde la base la recuerda (las filas sacadas de mis_empresas no la traen: sin estrella).
+  const conEstrella = deLaBase || !lista?.despacho
+  const pestanas = useMemo(() => (conPestanas(sel.cuentas) ? hacerPestanas(sel.cuentas, lista) : []), [sel.cuentas, lista])
   const filas = useMemo(() => enFila(gs), [gs])
   const [marcada, setMarcada] = useState<{ para: string; i: number } | null>(null)
-  const clave = `${busca}|${JSON.stringify(filtros)}|${lista ? 'si' : 'no'}`
+  const clave = `${vista}|${busca}|${JSON.stringify(filtros)}|${lista ? 'si' : 'no'}`
   const i = marcada && marcada.para === clave ? marcada.i : marcadaAlEmpezar(gs)
   const fila = i >= 0 ? filas[i]?.fila ?? null : null
   const [aviso, setAviso] = useState<Aviso>(null)
@@ -229,13 +246,35 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
     }
     if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(e.key)) { e.preventDefault(); marcar(mover(i, filas.length, e.key)); return }
     const enBuscador = (e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'SELECT'
-    if (!enBuscador && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && fila) { e.preventDefault(); void fijar(fila) }
+    if (!enBuscador && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && fila && conEstrella) { e.preventDefault(); void fijar(fila) }
   }
 
-  const cuenta = contador(lista?.empresas ?? [], gs, busca, filtros)
-  const vacia = !lista ? (sel.error ? `No se ha podido leer la lista: ${sel.error}` : 'Leyendo las empresas…')
+  const elegirVista = (id: string) => { setVista(id); setAviso(null); busqueda.current?.focus() }
+  // Una cuenta sin empresas en Sumied (solo Folvy): se abre la cuenta entera, como el desplegable de antes.
+  const abrirCuentaSinEmpresas = async () => {
+    if (!cuentaVista || abriendo) return
+    setAbriendo(true)
+    try { await abrirEmpresa(cuentaVista.account_id, null, rutaConta('inicio')) } catch (x) {
+      setAbriendo(false)
+      setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : 'No se ha podido abrir esa cuenta.' })
+    }
+  }
+
+  const cuenta = contador(filasVista, gs, busca, filtrosVista)
+  const sinEmpresas = !!lista && !deLaBase && !!cuentaVista && filasVista.length === 0
+  const vacia: ReactNode = !lista ? (sel.error ? `No se ha podido leer la lista: ${sel.error}` : 'Leyendo las empresas…')
+    : sinEmpresas ? (
+      <>
+        {cuentaVista!.nombre} aún no tiene empresas en Sumied.<br />
+        {cuentaVista!.account_id !== accountId && (
+          <button type="button" className="e7-prim" data-prueba="abrir-cuenta" disabled={abriendo} onClick={() => void abrirCuentaSinEmpresas()}>
+            {abriendo ? 'Abriendo…' : `Abrir ${cuentaVista!.nombre}`}
+          </button>
+        )}
+      </>
+    )
     : busca.trim() ? 'Ninguna empresa encaja con lo que buscas.' : 'No hay empresas con estos filtros.'
-  const titulo = conDespacho ? lista!.despacho!.nombre : null
+  const titulo = conDespacho ? despacho!.nombre : pestanas.length ? cuentaVista?.nombre ?? null : null
 
   if (movil) {
     return (
@@ -248,9 +287,10 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
               <input ref={busqueda} type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Código, nombre o NIF…" aria-label="Buscar empresa por código, nombre o NIF" />
             </label>
           </div>
+          {pestanas.length > 0 && <PestanasCuentas pestanas={pestanas} vista={vista} alElegir={elegirVista} movil />}
           {aviso && <p className="e7-aviso" data-tono={aviso.tono} role="alert" style={{ margin: '6px 14px 0', whiteSpace: 'normal' }}>{aviso.texto}</p>}
           <div className="e7-lm" aria-label="Empresas">
-            {filas.length === 0 && <p className="e7-vacia">{vacia}</p>}
+            {filas.length === 0 && <div className="e7-vacia">{vacia}</div>}
             {gs.map((g) => (
               <div key={g.id} role="group" aria-label={g.titulo || 'Encontradas'} style={{ display: 'contents' }}>
                 {g.titulo && <h2>{g.titulo === 'Últimas que has abierto' ? 'Últimas' : g.titulo}</h2>}
@@ -281,11 +321,12 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
             <button type="button" className="e7-cerrar" aria-label="Cerrar la selección de empresa" title="Cerrar (Esc)" onClick={cerrar}><X aria-hidden="true" /></button>
           </span>
         </header>
-        <BarraFiltros busca={busca} alBuscar={setBusca} filtros={filtros} alFiltrar={setFiltros} despacho={lista?.despacho ?? null}
+        {pestanas.length > 0 && <PestanasCuentas pestanas={pestanas} vista={vista} alElegir={elegirVista} />}
+        <BarraFiltros busca={busca} alBuscar={setBusca} filtros={filtros} alFiltrar={setFiltros} despacho={despacho}
           personas={sel.personas} refBusca={busqueda} />
         <div className="e7-selw" ref={rejilla} tabIndex={-1}>
           <Rejilla grupos={gs} marcada={i} busca={busca} abiertaId={abiertaId} alMarcar={(n) => { marcar(n); rejilla.current?.focus() }}
-            alAbrir={(n) => void abrirFila(n)} alFijar={(e) => void fijar(e)} vacia={vacia} />
+            alAbrir={(n) => void abrirFila(n)} alFijar={conEstrella ? (e) => void fijar(e) : undefined} vacia={vacia} />
         </div>
         <div className="e7-selpie">
           <Contador n={cuenta.n} texto={cuenta.texto} />
@@ -302,9 +343,9 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
           <span>Doble clic también abre, como en ERP10</span>
           <span><span className="e7-mejora">mejora</span> = no está en ERP10</span>
           <span className="e7-der" style={{ display: 'inline-flex', gap: 14 }}>
-            {lista?.despacho?.empresasDe === 'erp10' && <span className="e7-sync" data-apagado="si" title={AUN_NO}>Leer la lista de ERP10: {AUN_NO.toLowerCase().replace('sumied', 'Sumied')}</span>}
+            {despacho?.empresasDe === 'erp10' && <span className="e7-sync" data-apagado="si" title={AUN_NO}>Leer la lista de ERP10: {AUN_NO.toLowerCase().replace('sumied', 'Sumied')}</span>}
             {/* Con «vienen de ERP10», las empresas se dan de alta allí: aquí, apagado con su porqué. */}
-            {lista?.despacho?.empresasDe === 'erp10'
+            {despacho?.empresasDe === 'erp10'
               ? <span className="e7-sync" data-apagado="si" title="Las empresas del despacho vienen de ERP10: se dan de alta allí.">+ Dar de alta otra empresa</span>
               : <Link to={rutaAltaEmpresa()} className="e7-lk" onClick={cerrar}>+ Dar de alta otra empresa</Link>}
           </span>
