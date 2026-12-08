@@ -16,6 +16,7 @@ import { CUENTA_A, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { EMPRESA, NUCLEO } from '../k02/comun'
 import { MOTOR_BANCOS } from '../../../../supabase/functions/_shared/bancos/conciliacion'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -56,9 +57,8 @@ async function entrarEnLaEmpresa(page: Page): Promise<Sesion> {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${EMPRESA}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${EMPRESA}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${EMPRESA}`))
+  await expect(empresaAbierta(page)).toContainText(EMPRESA, { timeout: 30_000 })
   return s
 }
 

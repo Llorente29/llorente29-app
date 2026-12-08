@@ -4,15 +4,15 @@
 // tableros 1 a 9): blanca, de 56 px, con una franja de 3 px del color de la
 // empresa activa encima (--s-franja-empresa).
 //   · A la izquierda, el botón de empresa (el cuadrado con su inicial en ese
-//     mismo color, el nombre comercial y la razón social, ▾; abre el cambio de
-//     empresa, con buscador) y, SOLO en las pantallas que lo leen, el botón del
+//     mismo color, el nombre comercial y la razón social, ▾; E7a: abre
+//     «Selección de empresa», también con Ctrl E) y, SOLO en las pantallas que lo leen, el botón del
 //     periodo (BotonPeriodo, que la pantalla pone en su hueco).
 //   · A la derecha, «Buscar o hacer algo» con Ctrl K, la Ayuda y el usuario.
 // En el móvil (tablero 4): el botón del menú, el logo de 30 px y Buscar; la
 // empresa y el periodo, en una fila debajo. La banda del entorno de pruebas
 // es la de toda la aplicación (FranjaEntorno, src/main.tsx): no se repite.
 
-import { useMemo, useState, type ReactNode, type RefCallback } from 'react'
+import type { ReactNode, RefCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { rutaAltaEmpresa, rutaConta, rutaNovedades } from '@/config/navegacion'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
@@ -20,8 +20,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { Icono, Tecla } from '@/modules/conta/diseno'
 import { colorDeEmpresa, inicialDeEmpresa } from './colorEmpresa'
-import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
-import { VariasEmpresas } from './VariasEmpresas'
+import { useSeleccionEmpresa } from '@/modules/conta/seleccion/contexto'
 
 /** El cuadrado de la empresa: su logo si lo subió; si no, su inicial en su color. */
 export function CuadradoEmpresa({ nombre, color, logo }: { nombre: string; color: string; logo: string | null }) {
@@ -29,19 +28,13 @@ export function CuadradoEmpresa({ nombre, color, logo }: { nombre: string; color
   return <span className="s-empresa-cuadrado" style={{ background: color }} aria-hidden="true">{inicialDeEmpresa(nombre)}</span>
 }
 
-/** El botón de empresa, con el cambio de empresa y su buscador. */
+/**
+ * El botón de empresa: el cuadrado, el nombre y la razón social. E7a: al pulsarlo (o con Ctrl E) se abre «Selección de
+ * empresa» (seleccion/SeleccionEmpresa.tsx), la misma ventana que en el marco del núcleo; el desplegable de antes ya no está.
+ */
 function BotonEmpresa({ logo, colorElegido, movil }: { logo: string | null; colorElegido: string | null; movil: boolean }) {
-  const { activa, empresas, elegir, cargando } = useEmpresas()
-  const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
-  // DM1 · PR 1: con varias cuentas (una asesoría), sus sociedades agrupadas por cuenta.
-  const cuentas = useMisEmpresas()
-  const varias = cuentas.length > 1
-  const [busca, setBusca] = useState('')
-  const lista = useMemo(() => {
-    const q = busca.trim().toLowerCase()
-    if (!q) return empresas
-    return empresas.filter((e) => [e.nombre, e.razonSocial ?? '', e.nif ?? ''].some((x) => x.toLowerCase().includes(q)))
-  }, [busca, empresas])
+  const { activa, cargando } = useEmpresas()
+  const sel = useSeleccionEmpresa()
   if (cargando) return <span className="s-empresa" aria-hidden="true"><span className="s-empresa-cuadrado" /></span>
   if (!activa) {
     return <Link to={rutaAltaEmpresa()} className="s-empresa"><span className="s-empresa-nombre">Tu empresa · darla de alta</span></Link>
@@ -49,10 +42,10 @@ function BotonEmpresa({ logo, colorElegido, movil }: { logo: string | null; colo
   const color = colorDeEmpresa(colorElegido, activa.nombre)
   const razon = activa.razonSocial && activa.razonSocial !== activa.nombre ? activa.razonSocial : null
   return (
-    <div className="s-desplegable s-empresa-caja" ref={caja}>
-      <button type="button" ref={boton} className="s-empresa" aria-expanded={abierto} aria-haspopup="true"
-        aria-label={`${activa.nombre}${razon ? `, ${razon}` : ''}. Cambiar de empresa`} title={movil ? undefined : [activa.nombre, razon].filter(Boolean).join(' · ')}
-        onClick={() => { setBusca(''); alternar() }}>
+    <div className="s-desplegable s-empresa-caja">
+      <button type="button" className="s-empresa" aria-haspopup="dialog" aria-expanded={sel?.abierta ?? false} aria-keyshortcuts="Control+E"
+        aria-label={`${activa.nombre}${razon ? `, ${razon}` : ''}. Cambiar de empresa`} title={movil ? undefined : [activa.nombre, razon, 'Cambiar de empresa (Ctrl E)'].filter(Boolean).join(' · ')}
+        onClick={() => sel?.abrirVentana()} disabled={!sel}>
         <CuadradoEmpresa nombre={activa.nombre} color={color} logo={logo} />
         <span className="s-empresa-textos">
           <span className="s-empresa-nombre">{activa.nombre}</span>
@@ -60,39 +53,6 @@ function BotonEmpresa({ logo, colorElegido, movil }: { logo: string | null; colo
         </span>
         <Icono nombre="desplegar" />
       </button>
-      {abierto && varias && (
-        <div className={`s-menu s-menu-empresas${movil ? ' s-menu-hoja' : ''}`} role="group" aria-label={movil ? 'Cambiar de empresa' : 'Tus empresas'}>
-          <span className={movil ? 's-hoja-titulo' : 's-menu-titulo'}>{movil ? 'Cambiar de empresa' : 'Tus empresas'}</span>
-          <VariasEmpresas cuentas={cuentas} sociedadAbierta={activa.id} elegirEnEsta={elegir} cerrar={() => setAbierto(false)} />
-        </div>
-      )}
-      {abierto && !varias && (
-        <div className="s-menu s-menu-empresas" role="group" aria-label="Tus empresas">
-          <span className="s-menu-titulo">Tus empresas</span>
-          {empresas.length > 1 && (
-            <label className="s-menu-buscar">
-              <Icono nombre="buscar" />
-              <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre o NIF" aria-label="Buscar empresa" autoFocus />
-            </label>
-          )}
-          <ul className="s-barra-lista" aria-label="Tus empresas">
-            {lista.map((e) => (
-              <li key={e.id}>
-                <button type="button" className="s-menu-item" aria-current={e.id === activa.id ? 'true' : undefined}
-                  onClick={() => { elegir(e.id); setAbierto(false) }}>
-                  <span className="s-menu-texto">
-                    <span>{e.nombre}</span>
-                    {(e.razonSocial || e.nif) && <span className="s-menu-nota">{[e.razonSocial !== e.nombre ? e.razonSocial : null, e.nif].filter(Boolean).join(' · ')}</span>}
-                  </span>
-                </button>
-              </li>
-            ))}
-            {lista.length === 0 && <li className="s-menu-nota">Ninguna empresa se llama así.</li>}
-          </ul>
-          <div className="s-menu-separador" />
-          <Link to={rutaAltaEmpresa()} className="s-menu-item" onClick={() => setAbierto(false)}>+ Dar de alta otra empresa</Link>
-        </div>
-      )}
     </div>
   )
 }
@@ -110,6 +70,7 @@ function Ayuda() {
           <span className="s-menu-titulo">Con el teclado</span>
           <dl className="s-ayuda-teclas">
             <dt><Tecla>Ctrl K</Tecla></dt><dd>Buscar o hacer algo, desde cualquier página</dd>
+            <dt><Tecla>Ctrl E</Tecla></dt><dd>Cambiar de empresa, desde cualquier página</dd>
             <dt><Tecla>Intro</Tecla></dt><dd>En una cola de revisión: validar y pasar a la siguiente</dd>
             <dt><Tecla>← →</Tecla></dt><dd>La anterior y la siguiente</dd>
             <dt><Tecla>Esc</Tecla></dt><dd>Volver a la lista, como la dejaste</dd>
