@@ -12,6 +12,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { dia } from '../g04/siembra'
+import { encender } from './comun'
 
 const DIR = 'docs/conta/capturas/d5'
 test.describe.configure({ mode: 'serial' })
@@ -19,12 +20,7 @@ const json = (r: Route, cuerpo: unknown, cabeceras: Record<string, string> = {})
 
 async function preparar(page: Page) {
   await entrarComo(page, CUENTA_A.email)
-  await page.route(/\/rest\/v1\/feature_flags\?/, async (r) => {
-    if (r.request().method() !== 'GET') return r.fallback()
-    const resp = await r.fetch().catch(() => null)
-    const filas = ((resp ? await resp.json().catch(() => []) : []) as Record<string, unknown>[]).filter((f) => f.feature_key !== 'conta_laboral')
-    return json(r, [...filas, { feature_key: 'conta_laboral', enabled: true, expires_at: null }])
-  })
+  await encender(page, ['conta_nucleo', 'conta_laboral'])
   const hoy = dia(0)
   await page.route(/\/rest\/v1\/lab_contrato\?/, (r) => json(r, [
     { employee_id: 'e2e-1', fecha_alta: `${hoy.slice(0, 7)}-01`, fecha_baja: null, motivo_baja: null, employees: { name: 'Persona Prueba Alta' } },

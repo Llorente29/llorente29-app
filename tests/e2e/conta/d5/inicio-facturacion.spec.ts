@@ -13,6 +13,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { dia } from '../g04/siembra'
+import { encender } from './comun'
 
 const DIR = 'docs/conta/capturas/d5'
 test.describe.configure({ mode: 'serial' })
@@ -22,6 +23,7 @@ const fila = (id: string, cliente: string, total: number, pendiente: number, est
 
 async function preparar(page: Page) {
   await entrarComo(page, CUENTA_A.email)
+  await encender(page, ['conta_nucleo'])
   await page.route(/\/rest\/v1\/rpc\/conta_cobros_lista(\?|$)/, (r) => json(r, {
     filas: [fila('F-1', 'Cliente Prueba Uno', 1210, 1210, 'vencida', dia(-10)), fila('F-2', 'Cliente Prueba Dos', 605, 605, 'por_cobrar', dia(20))],
     cobrado_mes: 31240.55, cobradas_mes: 218, remesas: 0, sin_mandato: [],
