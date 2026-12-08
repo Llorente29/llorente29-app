@@ -15,7 +15,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
-import { abierta, botonDeLaCinta, cargada, GESTORIA, noRueda, NUCLEO, zonaActiva } from '../k02/comun'
+import { abierta, botonDeLaCinta, cargada, enPestanaDeTrabajo, GESTORIA, noRueda, NUCLEO, zonaActiva } from '../k02/comun'
 
 const DIR = 'docs/conta/capturas/k03'
 /** La casilla del número en la ficha de la recibida (K13r, #981: «Nº Factura», calcada de ERP10; una sola ficha en todo Sumied). */
@@ -141,16 +141,17 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       await cargada(page, 'el asiento manual, con la factura cambiada al lado')
       await page.screenshot({ path: `${DIR}/pestanas-con-cambios-${ancho}.png` })
     }
-    await ficha.getByRole('button', { name: /^Cerrar Factura recibida/ }).click()
+    // E1 · Con el plan y el mayor abiertos, la ficha puede no caber en la fila: se cierra desde «N más».
+    await enPestanaDeTrabajo(page, /^Factura recibida/, 'cerrar')
     const dialogo = page.getByRole('dialog')
     await expect(dialogo).toContainText('Tienes cambios sin guardar en')
     for (const b of ['Guardar y cerrar', 'Cerrar sin guardar', 'Seguir aquí']) await expect(dialogo.getByRole('button', { name: b })).toBeVisible()
     if (alto >= 800) await page.screenshot({ path: `${DIR}/pestanas-cerrar-${ancho}.png` })
     await dialogo.getByRole('button', { name: 'Seguir aquí' }).click()
     await expect(ficha).toHaveCount(1)
-    await pestana(page, /^Factura recibida/).click()
+    await enPestanaDeTrabajo(page, /^Factura recibida/, 'ir')
     await expect(zonaActiva(page).locator(NUMERO)).toHaveValue('F-2026/0411-B')
-    await ficha.getByRole('button', { name: /^Cerrar Factura recibida/ }).click()
+    await enPestanaDeTrabajo(page, /^Factura recibida/, 'cerrar')
     await page.getByRole('dialog').getByRole('button', { name: 'Cerrar sin guardar' }).click()
     await expect(ficha).toHaveCount(0)
 
