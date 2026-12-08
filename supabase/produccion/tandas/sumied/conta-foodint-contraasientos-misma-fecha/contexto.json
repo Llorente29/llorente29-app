@@ -1,0 +1,23 @@
+{
+ "_que": "Foodint · los 2 contraasientos del banco de antes de la 0200, con la fecha del asiento que anulan. Medido en PRODUCCIÓN en solo lectura el 08/12 (analizar.mjs sql-contexto y consultas de la cabecera). Los dos (nº 3459 del 13/11 que anula el 3381 del 05/11; nº 3706 del 19/11 que anula el 3704 del 16/11), serie 4, validados, sin IVA, sin envíos, sin nada que los nombre salvo sus 4 apuntes y el voided_by_entry_id de su anulado; son los únicos pares del banco con otra fecha en la empresa. Noviembre abierto (solo octubre cerrado a mano), sin IVA presentado, corte 01/10; cadena sin romper; 540 asientos desde el eslabón 15661 (de 16.206 de la empresa). bank_deshacer ya con la 0200 en producción. La 0300 cambia la fecha de los dos y rehace la huella de los de detrás, con su respaldo. Nada en el camino del pedido.",
+ "medido": "2026-12-08T10:51Z",
+ "tanda": {
+  "supabase/migrations/20261216T0300_foodint_contraasientos_misma_fecha.sql": "5c625401576067bdf88038e50272d223"
+ },
+ "contexto": {
+  "tablas": [
+   "public.journal_entry"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.journal_entry": 37220
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
