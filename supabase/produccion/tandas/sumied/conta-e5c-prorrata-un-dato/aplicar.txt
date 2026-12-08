@@ -1,0 +1,13 @@
+# E5c · La prorrata del IVA en UN solo dato, como ERP10 (decisión de Julio, 08/12).
+# Rama conta/e5c-prorrata-un-dato. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1500  Pasa company.vat_prorrata_pct a company_tax_profile (vat_prorata + vat_prorata_pct) y PARA si una empresa los
+#         tiene distintos (medido en producción el 08/12: ninguna con prorrata en ningún sitio, mueve 0 filas); pone la
+#         restricción «la casilla y su %, a la par»; conta_recibida_prorrata y conta_empresa_prorrata leen y escriben el
+#         perfil (misma firma, respaldo antes). Lleva update e insert sobre lo que existe: AUTORIZO con su nombre.
+#
+# La columna vieja (company.vat_prorrata_pct) y conta_empresa_prorrata se borran en la tanda SIGUIENTE (E5c-2), cuando
+# el front de esta rama esté publicado (READY en Vercel): borrar va en dos pasos.
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e5c-prorrata-un-dato.sql
+supabase/migrations/20261216T1500_e5c_prorrata_un_dato.sql

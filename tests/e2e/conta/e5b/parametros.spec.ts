@@ -7,6 +7,8 @@
 //   · las tres pestañas abajo, como ERP10; Facturas predefinidas y Asignación de cuentas, apagadas con su porqué;
 //   · Parametrización: el criterio de caja y el SII se cambian; Esc deshace; guardar manda a company_tax_profile SOLO lo
 //     cambiado (la escritura se contesta aquí: no se toca la base) y dice lo guardado; la franja «Siempre así en Sumied».
+//   · E5c: «Aplicar prorrata I.V.A.» y, marcada, su %: sin % o con el 100 % no se guarda; con el 80 % manda las dos
+//     columnas juntas (vat_prorata y vat_prorata_pct) y lo dice.
 // La página no rueda y no hay errores.
 
 import { test, expect, type Page } from '@playwright/test'
@@ -83,6 +85,39 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const cuerpo = mandado[0] as Record<string, unknown>
     expect(cuerpo.vat_cash_basis).toBe(!antesCaja)
     expect(Object.keys(cuerpo).sort()).toEqual(['account_id', 'company_id', 'updated_by', 'vat_cash_basis'])
+
+    // E5c · La prorrata, un solo dato: la casilla de ERP10 y, marcada, su % (lo añade Sumied). Se guarda en
+    // company_tax_profile (vat_prorata y vat_prorata_pct, juntos), el mismo dato que leen las recibidas y el 303.
+    const prorrata = v.getByRole('checkbox', { name: /Aplicar prorrata I\.V\.A\./ })
+    const pct = v.getByRole('group', { name: '% de prorrata' })
+    if (await prorrata.isChecked()) {
+      // Ya tenía prorrata (staging): desmarcarla manda las dos columnas vacías.
+      await prorrata.click()
+      await expect(pct).toHaveCount(0)
+      await guardar.click()
+      await expect(v.getByRole('status')).toContainText('ya no aplica prorrata', { timeout: 30_000 })
+      expect(mandado).toHaveLength(2)
+      expect(mandado[1]).toMatchObject({ vat_prorata: false, vat_prorata_pct: null })
+    } else {
+      await expect(pct).toHaveCount(0)
+      await prorrata.click()
+      await expect(pct).toBeVisible()
+      await expect(pct.getByText('lo añade Sumied')).toBeVisible()
+      // Sin % no se guarda; con el 100 %, tampoco: lo dice al lado.
+      await expect(guardar).toBeDisabled()
+      const caja2 = pct.getByRole('textbox', { name: '% de prorrata' })
+      await caja2.fill('100')
+      await expect(pct.getByText('Con el 100 % no hay prorrata: desmarca «Aplicar prorrata I.V.A.».')).toBeVisible()
+      await expect(guardar).toBeDisabled()
+      await caja2.fill('80')
+      await expect(guardar).toBeEnabled()
+      await guardar.click()
+      await expect(v.getByRole('status')).toContainText('aplica prorrata del 80 %', { timeout: 30_000 })
+      expect(mandado).toHaveLength(2)
+      const c2 = mandado[1] as Record<string, unknown>
+      expect(c2).toMatchObject({ vat_prorata: true, vat_prorata_pct: 80 })
+      expect(Object.keys(c2).sort()).toEqual(['account_id', 'company_id', 'updated_by', 'vat_prorata', 'vat_prorata_pct'])
+    }
 
     // Las otras dos pestañas: su forma, apagadas.
     await pestanas.nth(0).click()

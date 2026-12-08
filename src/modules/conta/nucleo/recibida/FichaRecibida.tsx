@@ -254,7 +254,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // 17d · Lo que se escribe en el importe de la única línea (Intro con menos que la base la parte en dos).
   const [textoUnaLinea, setTextoUnaLinea] = useState<{ k: string; v: string } | null>(null)
   const verMayor = !!invoiceId && verMayorDe === invoiceId
-  // K13r · La prorrata de la empresa (Tus impuestos) y la casilla de la factura (0950).
+  // K13r · La prorrata de la empresa (E5c: Definiciones › Parámetros, el mismo dato que el 303) y la casilla de la factura.
   const prorrataEmpresa = useLeer(accountId && empresa ? () => leerProrrataEmpresa(accountId, empresa) : null, `${accountId}:${empresa}:prorrata`).datos
   const [guardandoProrrata, setGuardandoProrrata] = useState(false)
   const [guardandoOtros, setGuardandoOtros] = useState(false)
@@ -980,7 +980,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // K13r · El % deducible: el propio de la factura; si no y con «Prorrata I.V.A.», el de la empresa; si no, el 100 %.
   const pct = otrosL ? pctDeducibleDeLaFactura({ propio: otrosL.ivaDeduciblePropio, prorrata: otrosL.prorrata, prorrataEmpresa: prorrataEmpresa ?? null }) ?? 100 : 100
   const textoProrrata = otrosL?.prorrata === null ? 'La prorrata llega con la tanda de la K13r'
-    : prorrataEmpresa === null || prorrataEmpresa === undefined ? 'Tu empresa no tiene prorrata (Ajustes › Tus impuestos): marcarla no cambia nada'
+    : prorrataEmpresa === null || prorrataEmpresa === undefined ? 'Tu empresa no tiene prorrata (Definiciones › Parámetros): marcarla no cambia nada'
       : otrosL?.ivaDeduciblePropio !== null && otrosL?.ivaDeduciblePropio !== undefined ? `Manda su propio % deducible (${textoPorcentaje(otrosL.ivaDeduciblePropio)} %), no la prorrata del ${textoPorcentaje(prorrataEmpresa)} %`
         : `Marcada, deduce el ${textoPorcentaje(prorrataEmpresa)} % de su IVA (la prorrata de tu empresa)`
   // Las contrapartidas suman la base (con su recargo); lo que no se deduce del IVA (al 50 %, la mitad de la cuota) va al
