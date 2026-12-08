@@ -15,9 +15,9 @@
 //      estaban ya en este carril).
 //   2. La salida, encendida desde el día 1 del mes. Paso 1: la fila «Días de ventas del TPV»
 //      sale, y su lista enseña los dos días con su rango.
-//   3. «Descargar los ficheros»: dias-tpv.xlsx lleva una fila por día con «Clientes de
-//      contado» en G, el total en AB, el I.V.A. en J a L y el rango (48 facturas, primera y
-//      última) en AJ, AK y AL, la I vacía; asientos.xlsx lleva el cobro de cada día: lo
+//   3. «Descargar los ficheros»: dias-tpv.xlsx lleva cada día como su libro de IVA (R16): la
+//      fila de «Clientes de contado» en G con su primera factura en AK y la I vacía, y entre
+//      todas las filas del día sus 48 facturas, su total (AB) y su base y cuota (J y L); asientos.xlsx lleva el cobro de cada día: lo
 //      cobrado a cada cuenta al debe, «Clientes de contado» al haber, el mismo número en A.
 //   4. Paso 2: su instrucción, con la de volver a cargar la configuración de expedidas.
 //   5. Paso 3: el sumas y saldos con los saldos de Sumied (lo que ERP10 tendría con todo
@@ -154,7 +154,8 @@ test('X08 · contra staging: dos días del TPV validados salen como una factura 
   await expect(tabla.getByRole('row')).toHaveCount(7, { timeout: 40_000 })
   const fila = tabla.getByRole('row').filter({ hasText: 'Días de ventas del TPV' })
   await expect(fila).not.toContainText('Todavía no sale por aquí')
-  await expect(fila).toContainText(/\d+ facturas del TPV, una factura por día/)
+  // R16 (#780, 22/11): el día sale como su libro de IVA (una expedida por serie, más las de NIF y las devoluciones).
+  await expect(fila).toContainText(/\d+ facturas del TPV, cada día como su libro de IVA/)
   await fila.click()
   const lista = page.getByRole('table', { name: 'Días de ventas del TPV' })
   for (const d of DIAS) await expect(lista.getByRole('row').filter({ hasText: rango(d).join('–') })).toContainText('48')
@@ -177,26 +178,33 @@ test('X08 · contra staging: dos días del TPV validados salen como una factura 
     return { ws, filas: XLSX.utils.decode_range(ws['!ref'] ?? 'A1').e.r + 1 }
   }
   const dias = await hoja('dias-tpv.xlsx')
+  const fechaDe = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? '').slice(0, 10))
   const filaDe = (primero: string) => Array.from({ length: dias.filas }, (_, k) => k + 1).find((r) => String(dias.ws[`AK${r}`]?.v) === primero)
-  for (const [primero, ultimo] of DIAS.map(rango)) {
+  const num = (v: unknown) => Math.round(Number(v ?? 0) * 100)
+  // R16 (#780, 22/11): el día sale como su libro de IVA. La fila de «Clientes de contado» lleva los tickets (con su
+  // primera factura en AK y cuántas en AJ); cada factura con NIF y cada devolución, la suya. Entre todas: las 48
+  // facturas del día y su total, base y cuota al céntimo (regla 31). El reparto fino lo prueba la e2e del R16.
+  for (const [i, [primero]] of DIAS.map(rango).entries()) {
     const r = filaDe(primero)
     expect(r, `la fila del día con la ${primero}`).toBeDefined()
     expect(dias.ws[`E${r}`].t, 'la fecha, como fecha').toBe('d')
     expect(dias.ws[`G${r}`].v, 'el cliente, «Clientes de contado»').toBe(hecho.contado)
     expect(dias.ws[`I${r}`], 'la I (nº factura), vacía').toBeUndefined()
-    expect(dias.ws[`AJ${r}`].v, 'cuántas facturas').toBe(48)
-    expect(String(dias.ws[`AL${r}`].v), 'la última').toBe(ultimo)
-    expect(dias.ws[`AB${r}`].v, 'el total del día').toBe(1100)
-    expect([dias.ws[`J${r}`].v, dias.ws[`K${r}`].v, dias.ws[`L${r}`].v], 'base, % y cuota').toEqual([999.99, 10, 100.01])
     expect(dias.ws[`Z${r}`], 'sin PDF').toBeUndefined()
+    const delDia = Array.from({ length: dias.filas }, (_, k) => k + 1).filter((k) => fechaDe(dias.ws[`E${k}`]?.v) === DIAS[i].dia)
+    console.log(`[X08] ${DIAS[i].dia}: ${delDia.length} filas en dias-tpv.xlsx (${delDia.map((k) => `${dias.ws[`G${k}`]?.v}·${dias.ws[`AJ${k}`]?.v ?? 1}·${dias.ws[`AB${k}`]?.v}`).join(' | ')})`)
+    expect(delDia.reduce((t, k) => t + (dias.ws[`AJ${k}`] ? Number(dias.ws[`AJ${k}`].v) : 1), 0), 'las facturas del día, entre todas sus filas').toBe(48)
+    expect(delDia.reduce((t, k) => t + num(dias.ws[`AB${k}`]?.v), 0), 'el total del día').toBe(110000)
+    expect([delDia.reduce((t, k) => t + num(dias.ws[`J${k}`]?.v), 0), delDia.reduce((t, k) => t + num(dias.ws[`L${k}`]?.v), 0)], 'base y cuota del día').toEqual([99999, 10001])
   }
   const as = await hoja('asientos.xlsx')
-  const fechaDe = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? '').slice(0, 10))
   const filas = Array.from({ length: as.filas }, (_, k) => k + 1).map((r) => ({ a: as.ws[`A${r}`]?.v as number, fecha: fechaDe(as.ws[`B${r}`]?.v), debe: as.ws[`C${r}`]?.v as string | undefined, haber: as.ws[`G${r}`]?.v as string | undefined,
     f: as.ws[`F${r}`]?.v as number | undefined, j: as.ws[`J${r}`]?.v as number | undefined }))
-  // Los cobros de los días del X08: los asientos de ese día cuyo haber es «Clientes de contado» por 1.100, uno por día; cada uno cuadra.
-  // (Del mismo mes pueden salir también los días de otras pruebas de esta empresa: no cuentan aquí.)
-  const cobros = [...new Set(filas.filter((x) => x.haber === hecho.contado && x.j === 1100 && DIAS.some((d) => d.dia === x.fecha)).map((x) => x.a))]
+  // Los cobros de los días del X08: los asientos de ese día con «Clientes de contado» al haber y 1.100 al haber entre todas
+  // sus líneas, uno por día; cada uno cuadra. R16 (#780): el cobro descarga a cada cliente con NIF lo suyo y a «Clientes de
+  // contado» el resto. (Del mismo mes pueden salir también los días de otras pruebas de esta empresa: no cuentan aquí.)
+  const haberDe = (n: number) => Math.round(filas.filter((x) => x.a === n && x.haber).reduce((t, x) => t + (x.j ?? 0), 0) * 100)
+  const cobros = [...new Set(filas.filter((x) => x.haber === hecho.contado && DIAS.some((d) => d.dia === x.fecha)).map((x) => x.a))].filter((n) => haberDe(n) === 110000)
   expect(cobros, 'un cobro por día').toHaveLength(2)
   for (const n of cobros) {
     const g = filas.filter((x) => x.a === n)

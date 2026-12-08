@@ -44,6 +44,9 @@ test('N05c · sin decidir, la confirmación y «Empezar ya»', async ({ page }) 
       works_without_history_at: decidido, works_without_history_by_name: decidido ? QUIEN : null }
     return r.fulfill({ response: res, json: filas })
   })
+  // N06a (#713) y X14 (#808): el día de inicio ya no sale de imported_until en la pantalla, lo dice la base
+  // (conta_empresa_dia_de_inicio). Con el ejercicio simulado hasta el 31/10, la base diría el 01/11.
+  await page.route(/\/rest\/v1\/rpc\/conta_empresa_dia_de_inicio(\?|$)/, (r) => json(r, '2026-11-01'))
   await page.route(/\/rest\/v1\/rpc\/conta_trabajar_sin_historico(\?|$)/, (r) => {
     llamadas.push(r.request().postDataJSON())
     decidido = new Date().toISOString()
@@ -81,7 +84,9 @@ test('N05c · sin decidir, la confirmación y «Empezar ya»', async ({ page }) 
   const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
   const hoyDma = `${hoy.slice(8, 10)}/${hoy.slice(5, 7)}/${hoy.slice(0, 4)}`
   const decididoAhora = page.getByTestId('sin-historico-decidido')
-  await expect(decididoAhora).toHaveText(`Se trabaja sin lo anterior al 01/11/2026 desde el ${hoyDma} (lo decidió ${QUIEN}). Cuando lo tengas, tráelo.`, { timeout: 20_000 })
+  // N07 (#721): donde dice que lo anterior no se ha traído, el camino para traerlo («Traerlo ahora»).
+  await expect(decididoAhora).toHaveText(`Se trabaja sin lo anterior al 01/11/2026 desde el ${hoyDma} (lo decidió ${QUIEN}). Cuando lo tengas, tráelo. Traerlo ahora`, { timeout: 20_000 })
+  await expect(decididoAhora.getByRole('link', { name: 'Traerlo ahora' })).toHaveAttribute('href', /traer-erp10/)
   await expect(sin).toHaveCount(0)
   await decididoAhora.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${DIR}/decidido-${lado(page)}.png`, fullPage: true })
