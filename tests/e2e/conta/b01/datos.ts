@@ -61,12 +61,25 @@ export async function baseDeA() {
     if (error) throw new Error(error.message)
     return count ?? 0
   }
-  /** Sin casados vivos ni propuestas en los bancos B01, y sin tarjetas dadas de alta en ellos. */
+  /**
+   * Sin casados vivos ni propuestas en los bancos B01, y sin tarjetas dadas de alta en ellos.
+   * Desde el R08 (#747, 20/11) conciliar deja el asiento VALIDADO, y deshacer lo quita del diario solo si es el
+   * último de su serie y de la cadena; si no, lo anula con su contraasiento (dos asientos más). Así que se deshace
+   * del último al primero (cadena de huellas, de mayor a menor): cada uno es el último cuando le toca y el libro
+   * de A queda como estaba. En el orden de la base, quedaban anulados (s01d: 174 antes, 182 después).
+   */
   const deshacerTodo = async (motivo: string) => {
-    const { data: vivos } = await cliente.from('bank_match').select('id, movement_id, kind, bank_movement!inner(treasury_account_id)')
+    const { data: vivos } = await cliente.from('bank_match').select('id, movement_id, kind, journal_entry_id, bank_movement!inner(treasury_account_id)')
       .eq('status', 'vivo').in('bank_movement.treasury_account_id', BANCOS_B01)
+    const asientos = [...new Set(((vivos ?? []) as Fila[]).map((v) => v.journal_entry_id).filter(Boolean).map(String))]
+    const { data: cadena, error: errCadena } = asientos.length
+      ? await cliente.from('journal_entry').select('id, chain_seq').in('id', asientos)
+      : { data: [], error: null }
+    if (errCadena) throw new Error(`la cadena de los asientos de Bancos: ${errCadena.message}`)
+    const seq = new Map(((cadena ?? []) as Fila[]).map((e) => [String(e.id), e.chain_seq == null ? -1 : Number(e.chain_seq)]))
+    const enOrden = [...((vivos ?? []) as Fila[])].sort((a, b) => (seq.get(String(b.journal_entry_id)) ?? -1) - (seq.get(String(a.journal_entry_id)) ?? -1))
     const hechos = new Set<string>()
-    for (const v of (vivos ?? []) as Fila[]) {
+    for (const v of enOrden) {
       if (hechos.has(String(v.id))) continue
       const r = await bd.rpc<{ deshechos: string[] }>('bank_deshacer', { p_match: v.id, p_motivo: motivo })
       for (const d of r.deshechos ?? []) hechos.add(String(d))
