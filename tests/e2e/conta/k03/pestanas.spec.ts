@@ -16,6 +16,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { abierta, cargada, GESTORIA, noRueda, NUCLEO, zonaActiva } from '../k02/comun'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 const DIR = 'docs/conta/capturas/k03'
 /** La casilla del número en la ficha de la recibida: «N.º de factura» (la del núcleo, K04) o «Nº de factura» (la de hoy). */
@@ -48,9 +49,8 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
     // Que no quede nada de una prueba anterior en la sesión del navegador.
     await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-    await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-    await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-    await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+    await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
     await abierta(page, 'Inicio')
     await verBotones(page)
 

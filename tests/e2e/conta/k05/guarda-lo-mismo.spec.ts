@@ -15,6 +15,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from './nadaCortado'
+import { elegirEmpresa } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -73,8 +74,7 @@ test('guarda lo mismo: la misma emitida por Facturación y por la ficha nueva de
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
   await abierta(page, 'Inicio')
   await page.goto('/conta/ventas/facturas/a-mano', { timeout: 30_000 })
   await expect(ficha(page)).toBeVisible({ timeout: 30_000 })

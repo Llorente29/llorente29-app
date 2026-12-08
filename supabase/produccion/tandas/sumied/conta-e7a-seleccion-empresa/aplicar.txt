@@ -1,0 +1,19 @@
+# E7a · Selección de empresa y Despacho › Empresas (maqueta E7 aprobada por Julio, 08/12). Rama conta/e7a-seleccion-empresa.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0100  AÑADE: una columna con valor por defecto en accounts (despacho_empresas_de, 'sumied'), dos tablas nuevas
+#         (conta_despacho_empresa: las empresas del despacho, por EMPRESA; conta_empresa_usuario: fijadas y últimas por
+#         persona) con su RLS (solo leer), y once funciones nuevas. No cambia ninguna fila ni ninguna función que exista.
+#         accounts no está en el camino del pedido.
+#
+#   0101  AÑADE (datos): rellena la tabla nueva con lo que ya hay, casando por ids y por NIF dentro de la base (ningún
+#         NIF ni nombre en el fichero). Medido: 9 filas (6 de Asesoría QBO y 3 del despacho de demostración).
+#
+#   0102  DATOS: «Asesoría QBO» → «las empresas vienen de ERP10». Una fila de accounts, solo si sigue con lo de
+#         fábrica. AUTORIZO con su nombre.
+#
+# La 0100 y la 0101 no piden «autorizo»; la 0102, sí. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e7a-seleccion-empresa.sql
+supabase/migrations/20261216T0100_e7a_empresas_del_despacho.sql
+supabase/migrations/20261216T0101_e7a_empresas_del_despacho_datos.sql
+supabase/migrations/20261216T0102_e7a_qbo_empresas_de_erp10.sql
