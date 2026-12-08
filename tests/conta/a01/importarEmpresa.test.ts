@@ -143,7 +143,7 @@ describe('A01 · la cinta de Administración de ERP10', () => {
     expect(g.map((x) => x.titulo)).toEqual(['Configuración', 'Control de accesos', 'Utilidades empresas', 'Otras utilidades'])
     expect(g.flatMap((x) => x.botones.map((b) => b.etiqueta))).toEqual(['Configuración', 'Usuarios', 'Informe accesos', 'Permisos por usuario', 'Permisos por módulo',
       'Exportación empresa', 'Importación empresa', 'Eliminar empresa', 'Certificados digitales', 'Asistencia remota', 'Copia de seguridad', 'Procesar empresa'])
-    expect(g.flatMap((x) => x.botones).filter((b) => !b.apagado).map((b) => b.etiqueta)).toEqual(['Configuración', 'Usuarios', 'Importación empresa', 'Eliminar empresa'])
+    expect(g.flatMap((x) => x.botones).filter((b) => !b.apagado).map((b) => b.etiqueta)).toEqual(['Configuración', 'Usuarios', 'Informe accesos', 'Permisos por usuario', 'Permisos por módulo', 'Importación empresa', 'Eliminar empresa'])
     // «Importación empresa» y «Eliminar empresa», solo de un despacho (asesoría o gestoría); el módulo sale para toda cuenta, por «Usuarios».
     expect(g.flatMap((x) => x.botones).filter((b) => b.soloAlguna).map((b) => b.id)).toEqual(['importacionEmpresa', 'eliminarEmpresa'])
     const s = sitioDe('administracion/importacion-empresa')

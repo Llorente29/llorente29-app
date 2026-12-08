@@ -55,7 +55,7 @@ describe('nunca «papel» en lo que se ve', () => {
     expect(textosDe(codigo, 'x.tsx').map((x) => x.texto)).toEqual(['papel', 'papeles', 'papeles', 'papel'])
   })
 
-  it('solo queda fuera el papel impreso: tres frases de impresora, la hoja impresa del listado (Q06) y el «Efecto papel pijama» de los informes (calco de ERP10), y cada una sigue existiendo', () => {
+  it('solo queda fuera el papel impreso: tres frases de impresora, la hoja impresa del listado (Q06) y las filas alternas («papel pijama») de Configuración (E6), y cada una sigue existiendo', () => {
     expect(IMPRESO).toHaveLength(5)
     const sitios = ['src/modules/printing/components/PrintersSettingsPage.tsx', 'src/modules/pase/PaseBoard.tsx', 'src/modules/pos/pages/TpvSalePage.tsx', 'src/modules/conta/nucleo/listado/ListadoNucleo.tsx', 'src/modules/conta/administracion/ConfiguracionDespacho.tsx']
     for (const [i, f] of sitios.entries()) expect(IMPRESO[i].test(readFileSync(f, 'utf8').replace(/\s+/g, ' ')), f).toBe(true)

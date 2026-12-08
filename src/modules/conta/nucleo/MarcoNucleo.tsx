@@ -78,6 +78,8 @@ import {
 import { cuentaDe, teclaDelMarco } from './teclado'
 import { Arriba } from './Arriba'
 import { Cinta } from './Cinta'
+import { useMiAcceso } from '@/modules/conta/administracion/useMiAcceso'
+import { puedeBoton, puedeModulo } from '@/modules/conta/administracion/permisos'
 import { CintaSegunPiel } from '@/modules/conta/piel/Piel'
 import { Modulos } from './Modulos'
 import { PestanasTrabajo } from './PestanasTrabajo'
@@ -248,7 +250,9 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   }
 
   // ── Los módulos y la cinta que salen. El elegido sale aunque la empresa no lo tenga (se llega por la dirección).
-  const visibles = modulosVisibles(ctx)
+  // Permisos (05/12): los módulos en los que no entra no salen, y los botones que no puede, apagados (lo cierra el servidor).
+  const mio = useMiAcceso(accountId)
+  const visibles = modulosVisibles(ctx).filter((m) => puedeModulo(mio, m.id))
   const modulos = visibles.some((m) => m.id === modulo) ? visibles : MODULOS.filter((m) => m.id === modulo || visibles.includes(m))
   const moduloActual = MODULOS.find((m) => m.id === modulo) ?? MODULOS[0]
   // K13r · La pestaña Favoritos de la cinta (17d): los de la persona, como botones pequeños (si no hay, su hueco apagado).
@@ -256,6 +260,8 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
     ? [{ id: `fav.${f.id}`, etiqueta: f.orden.etiqueta, icono: 'documentos', ruta: f.orden.a.ruta, prefijos: [], atajo: true, chico: true }] : []))
   const cinta = cintaVisible(moduloActual, ctx, { produccion })
     .map((p) => (p.id === 'favoritos' && favoritos.length ? { ...p, grupos: [{ titulo: 'Favoritos', botones: favoritos }] } : p))
+    .map((p) => ({ ...p, grupos: p.grupos.map((g) => ({ ...g, botones: g.botones.map((x) => (x.apagado || puedeBoton(mio, moduloActual.id, p.id, g.titulo, x.id)
+      ? x : { ...x, apagado: true, sinPermiso: true })) })) }))
   const pestanaActual = cinta.some((p) => p.id === pestanaCinta) ? pestanaCinta : cinta[0]?.id ?? ''
   const conImpuestos = modulo === 'impuestos' || pestanaActual === 'impuestos'
   const contadores = useContadoresPestanas(conImpuestos ? 'impuestos' : null, activa?.id ?? null, cuentas)

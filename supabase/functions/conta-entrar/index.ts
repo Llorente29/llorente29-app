@@ -93,15 +93,18 @@ async function entrar(admin: Admin, url: string, anon: string, b: Record<string,
   const { data: s, error } = await cliente.auth.signInWithPassword({ email: correoInterno(despacho.id, fila.numero), password: clave });
   if (error || !s?.session) {
     await apuntar(admin, despacho.id, usuarioH, conexionH, false, 'clave');
+    await alInforme(admin, fila, false, 'usuario', 'clave');
     return json(200, { ok: false, mensaje: MENSAJE_NO_ENTRA });
   }
   // Ha demostrado quién es: ya se le puede decir por qué no entra.
   if (!puedeEntrar(fila, hoyMadrid())) {
     await cliente.auth.signOut().catch(() => undefined);
     await apuntar(admin, despacho.id, usuarioH, conexionH, false, 'baja');
+    await alInforme(admin, fila, false, 'usuario', 'baja');
     return json(200, { ok: false, mensaje: 'Tu usuario está de baja o ha caducado. Habla con el administrador de tu despacho.' });
   }
   await apuntar(admin, despacho.id, usuarioH, conexionH, true, 'ok');
+  await alInforme(admin, fila, true, 'usuario');
   return json(200, {
     ok: true,
     sesion: { access_token: s.session.access_token, refresh_token: s.session.refresh_token },
@@ -109,6 +112,16 @@ async function entrar(admin: Admin, url: string, anon: string, b: Record<string,
     numero: fila.numero, nombre: fila.nombre,
     despacho: { direccion: despacho.direccion, nombre: despacho.nombre },
   });
+}
+
+// Permisos (05/12) · El informe de accesos: las entradas de un usuario conocido, en security_audit_log (como las de
+// correo). Sin la clave, sin el correo interno y sin la conexión. Si no se puede apuntar, la entrada sigue.
+async function alInforme(admin: Admin, fila: FilaUsuario, ok: boolean, via: 'usuario' | 'enlace', motivo?: string): Promise<void> {
+  const { error } = await admin.from('security_audit_log').insert({
+    actor_user_id: fila.user_id, target_user_id: fila.user_id, action: ok ? 'login_success' : 'login_failed',
+    details: { via, account_id: fila.account_id, numero: fila.numero, ...(motivo ? { motivo } : {}) },
+  });
+  if (error) console.error('[conta-entrar] informe', error.message);
 }
 
 async function buscarUsuario(admin: Admin, cuenta: string, u: { numero: number } | { nombre: string }): Promise<FilaUsuario | null> {
@@ -146,6 +159,7 @@ async function enlace(admin: Admin, url: string, anon: string, codigo: string, c
   const { data: a } = await admin.from('accounts').select('name, legal_name, despacho_direccion').eq('id', fila.account_id).maybeSingle();
   const cuenta = a as { name: string | null; legal_name: string | null; despacho_direccion: string | null } | null;
   await apuntar(admin, fila.account_id, null, conexionH, true, 'enlace');
+  await alInforme(admin, fila, true, 'enlace');
   return json(200, {
     ok: true,
     sesion: { access_token: s.session.access_token, refresh_token: s.session.refresh_token },

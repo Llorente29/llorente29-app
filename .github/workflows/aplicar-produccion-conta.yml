@@ -33,6 +33,9 @@ name: Aplicar SQL en PRODUCCIÓN (contabilidad)
 #   · CAMINO DEL PEDIDO = tablas que EXISTEN y están en CAMINO_TABLAS, las
 #     funciones de CAMINO_FUNCIONES y las que esas tablas disparan o llama un
 #     cron. Una tabla que crea la propia tanda no lo es, se llame como se llame.
+#     Los permisos (#995) van en el camino: conta_acceso, conta_acceso_recurso,
+#     las _acc_* y conta_antes_de_cada_peticion deciden, antes de CADA
+#     petición de la API (también los pedidos de Folvy), si se deja pasar.
 #   · Modo «ensayo»: TODO en una transacción (con el registro en el historial),
 #     D1 y recuento dentro, y ROLLBACK. Luego, en otra transacción que también
 #     se deshace, ensaya la vuelta atrás: la tanda y sus .down.sql al revés.
@@ -272,8 +275,8 @@ jobs:
       # tanda no está en el camino. Ampliarla es cambiar esta línea, a la vista.
       # fiscal_for_print, desde el 27/10 (Respuesta 1 al V04): la tablet la
       # llama al imprimir cada bolsa.
-      CAMINO_TABLAS: '^public\.(sale|sale_.*|sales_.*|order_.*|delivery_.*|dispatch_.*|courier.*|brand_delivery_policy|kds_.*|kitchen_.*|pase_.*|stock_.*|recipe_.*|modifier_.*)$'
-      CAMINO_FUNCIONES: '^public\.(_?sale_.*|tg_sale.*|compute_sale.*|_?consum.*|resolve_(dispatch|delivery).*|dispatch.*|delivery.*|courier.*|orders_feed.*|kds_.*|kitchen_.*|pase_.*|_?stock_.*|recipe_.*|modifier_.*|hubrise.*|lastapp.*|fiscal_for_print)(\(|$)'
+      CAMINO_TABLAS: '^public\.(sale|sale_.*|sales_.*|order_.*|delivery_.*|dispatch_.*|courier.*|brand_delivery_policy|kds_.*|kitchen_.*|pase_.*|stock_.*|recipe_.*|modifier_.*|conta_acceso|conta_acceso_recurso)$'
+      CAMINO_FUNCIONES: '^public\.(_?sale_.*|tg_sale.*|compute_sale.*|_?consum.*|resolve_(dispatch|delivery).*|dispatch.*|delivery.*|courier.*|orders_feed.*|kds_.*|kitchen_.*|pase_.*|_?stock_.*|recipe_.*|modifier_.*|hubrise.*|lastapp.*|fiscal_for_print|_acc_.*|conta_antes_de_cada_peticion)(\(|$)'
     steps:
       - uses: actions/checkout@v4
 

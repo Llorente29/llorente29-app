@@ -1,0 +1,28 @@
+{
+ "_que": "#995 · Permisos como en ERP10 (0200 + 0210) · contexto medido en PRODUCCIÓN en solo lectura (por el conector), con CAMINO_TABLAS y CAMINO_FUNCIONES del workflow.",
+ "medido": "2026-12-07T18:05Z",
+ "tanda": {
+  "supabase/migrations/20261211T0200_a_permisos_anade.sql": "3eda8c19e1886b61d307d75669574c0c",
+  "supabase/migrations/20261211T0210_a_permisos_cierra.sql": "59a6e0a718e730e6d678bf8e8b3ca96f"
+ },
+ "contexto": {
+  "tablas": [
+   "public.user_profiles"
+  ],
+  "funciones": [
+   "public._conta_gestoria_puede(uuid)",
+   "public.conta_impuesto_puede_gestionar(uuid)",
+   "public.conta_impuesto_puede_ver(uuid)"
+  ],
+  "filas": {
+   "public.user_profiles": 5
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

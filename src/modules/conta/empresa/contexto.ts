@@ -32,6 +32,8 @@ export interface EstadoEmpresas {
   activa: EmpresaResumen | null
   elegir: (id: string) => void
   recargar: () => void
+  /** E5a · Cambia cuando cambian los nombres de las series de la empresa (NOMBRE_SERIE): para volver a pintar. */
+  versionSeries?: number
 }
 
 export const EmpresasContexto = createContext<EstadoEmpresas | null>(null)
@@ -40,6 +42,16 @@ export function useEmpresas(): EstadoEmpresas {
   const v = useContext(EmpresasContexto)
   if (!v) throw new Error('useEmpresas fuera de EmpresasProveedor')
   return v
+}
+
+/**
+ * Lo mismo, pero sin exigir EmpresasProveedor: null fuera de él. Para las piezas
+ * que también se montan fuera de contabilidad (la ficha del proveedor se abre
+ * desde Cocina, /kitchen/proveedores/:id, sin empresa elegida): lo que cuelga
+ * de la empresa activa no sale allí, en vez de tirar la pantalla entera.
+ */
+export function useEmpresasSiHay(): EstadoEmpresas | null {
+  return useContext(EmpresasContexto)
 }
 
 /** Clave del almacén local donde se recuerda la empresa elegida, por cuenta. */

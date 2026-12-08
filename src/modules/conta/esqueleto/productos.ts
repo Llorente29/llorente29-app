@@ -156,7 +156,7 @@ const PAGINAS_AJUSTES: Pestana[] = INDICE_AJUSTES.flatMap((g) => g.entradas)
     ruta: e.ruta,
     // «Tu empresa» es también la portada de Ajustes (la dirección «ajustes» a secas).
     // Usuarios y entrada (05/12): Administración › Usuarios (los de despacho) es de la misma pestaña que Usuarios.
-    prefijos: e.id === 'empresa' ? [R.empresa, e.ruta] : e.id === 'personas' ? [e.ruta, R.adminUsuarios, R.adminConfiguracion] : [e.ruta],
+    prefijos: e.id === 'empresa' ? [R.empresa, e.ruta] : e.id === 'personas' ? [e.ruta, R.adminUsuarios, R.adminConfiguracion, R.adminPermisos, R.adminPermisosModulo, R.adminInformeAccesos] : [e.ruta],
     hueco: !!e.hueco,
     ...(e.soloDemo ? { solo: 'demo' as const } : {}),
     ...(e.soloVentasPorDia ? { solo: 'tpv' as const } : {}),
@@ -182,7 +182,7 @@ export const PRODUCTOS: Producto[] = [
         id: 'listados', etiqueta: 'Libros y listados', icono: 'listados', ruta: `${R.libros}/mayor/libro-mayor`,
         prefijos: [R.libros, R.diarioResumido, `${R.libros}/mayor`, `${R.libros}/registro`, `${R.libros}/balances`, 'plan', R.analisis],
       },
-      { id: 'definiciones', etiqueta: 'Definiciones', icono: 'definiciones', ruta: R.plan, prefijos: [R.plan, R.tablas, R.analitica] },
+      { id: 'definiciones', etiqueta: 'Definiciones', icono: 'definiciones', ruta: R.plan, prefijos: [R.plan, R.tablas, R.analitica, R.seriesAsiento] },
       // S02 · PR 2: el cierre del mes del banco vive aquí, junto al de la contabilidad (bancos/cierre lleva aquí).
       { id: 'cierre', etiqueta: 'Cierre y Registro', icono: 'cierre', ruta: `${R.libros}/cierre/ejercicios`, prefijos: [`${R.libros}/cierre`, `${R.libros}/anuales`, `${R.bancos}/cierre`] },
       // N07: Importar ya no es solo de Diez: abre «Traer de ERP10», que es para cualquier empresa que venga de
