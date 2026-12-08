@@ -6,8 +6,11 @@
 -- de «sin marca» (Sin asignar). Antes 12231.10 y 44911.80; después 17745.82 y 39397.08 (la 70000012, 5.594,59, y la
 -- 70800012, −79,87, pasan a la marca). Y que los apuntes no se mueven: cuántos apuntes de la empresa hay sin marca y
 -- cuántos validados, con corte fijo (lo creado antes del 08/12/2026 a las 00:00 de Madrid).
+-- Sin la empresa (staging), el informe no se pide (diría «No ves esa empresa»): las dos cifras salen 0.
 with inf as (
-  select public.conta_informe_cliente('658728c0-fcd7-46ef-a860-d4e5e6eb21d9', date '2026-10-01') -> 'analitica' -> 'por_marca' as m
+  select case when exists (select 1 from public.company where id = '658728c0-fcd7-46ef-a860-d4e5e6eb21d9')
+              then public.conta_informe_cliente('658728c0-fcd7-46ef-a860-d4e5e6eb21d9', date '2026-10-01') -> 'analitica' -> 'por_marca'
+              else '[]'::jsonb end as m
 )
 select clave, valor from (
   select 1 o, 'empresa 658728c0 · octubre 2026 · ingresos de la marca 99dff23e' clave,
