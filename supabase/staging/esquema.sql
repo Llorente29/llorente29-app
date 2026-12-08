@@ -9664,15 +9664,19 @@ CREATE FUNCTION public._conta_informe_apuntes(p_company uuid, p_desde date, p_ha
              else 'normal'
            end as clase
       from e left join fin f on f.entry_id = e.id
+  ), sm as (
+    -- MFC · La marca de la subcuenta, para el apunte que no lleva marca (la misma regla que conta_marca_de_apunte).
+    select s.company_account_id, s.brand_id from public.conta_subcuenta_marca s where s.company_id = p_company
   )
   select l.company_account_id, a.code, a.name, coalesce(a.template_code, a.code) as tc,
          date_trunc('month', e.entry_date)::date as mes, k.clase,
-         l.location_id, l.brand_id, l.channel_id, coalesce(l.is_common, false) as is_common,
+         l.location_id, coalesce(l.brand_id, sm.brand_id) as brand_id, l.channel_id, coalesce(l.is_common, false) as is_common,
          sum(l.debit) as debe, sum(l.credit) as haber
     from public.journal_line l
     join e on e.id = l.entry_id
     join clase k on k.id = e.id
     join public.company_account a on a.id = l.company_account_id
+    left join sm on sm.company_account_id = l.company_account_id
    group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 $$;
 
@@ -9681,7 +9685,7 @@ $$;
 -- Name: FUNCTION _conta_informe_apuntes(p_company uuid, p_desde date, p_hasta date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public._conta_informe_apuntes(p_company uuid, p_desde date, p_hasta date) IS 'E6d. Lo validado (y lo anulado, que su contraasiento compensa) de una empresa entre dos fechas, sumado por cuenta, mes, local, marca, canal y común, con la clase del asiento: apertura, regularización, cierre o normal (también la regularización y el cierre traídos de ERP10). Con la RLS de quien lee.';
+COMMENT ON FUNCTION public._conta_informe_apuntes(p_company uuid, p_desde date, p_hasta date) IS 'E6d. Lo validado (y lo anulado, que su contraasiento compensa) de una empresa entre dos fechas, sumado por cuenta, mes, local, marca, canal y común, con la clase del asiento: apertura, regularización, cierre o normal (también la regularización y el cierre traídos de ERP10). MFC: la marca es la del apunte o, si no lleva, la de su subcuenta (conta_marca_de_apunte). Con la RLS de quien lee.';
 
 
 --
@@ -11002,6 +11006,69 @@ begin
   end loop;
   return null;
 end $_$;
+
+
+--
+-- Name: _conta_marca_al_validar(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_marca_al_validar(p_entry uuid) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_n integer;
+begin
+  update public.journal_line l
+     set brand_id = s.brand_id
+    from public.conta_subcuenta_marca s
+    join public.company_account a on a.id = s.company_account_id and a.status is distinct from 'cerrada'
+   where l.entry_id = p_entry and l.brand_id is null
+     and s.company_id = l.company_id and s.company_account_id = l.company_account_id;
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
+
+--
+-- Name: FUNCTION _conta_marca_al_validar(p_entry uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_marca_al_validar(p_entry uuid) IS 'MFC: al validar un asiento (desde _journal_entry_validar, antes de numerarlo y de su huella), sus apuntes sin marca en una subcuenta de marca (conta_subcuenta_marca) toman esa marca. Devuelve cuántos.';
+
+
+--
+-- Name: _conta_marca_subcuenta_valida(uuid, uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_marca_subcuenta_valida(p_company uuid, p_brand uuid, p_cuenta uuid, p_papel text) RETURNS void
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_a public.company_account; v_acc uuid; v_m text;
+begin
+  select account_id into v_acc from public.company where id = p_company;
+  select * into v_a from public.company_account where id = p_cuenta;
+  if v_a.id is null or v_a.company_id is distinct from p_company then
+    raise exception 'Esa subcuenta no es de esta empresa.' using errcode = '22023';
+  end if;
+  if v_a.status = 'cerrada' then
+    raise exception 'La subcuenta % está cerrada.', v_a.code using errcode = '22023';
+  end if;
+  if p_papel = 'ventas' and not (v_a.code ~ '^70' and v_a.code !~ '^708') then
+    raise exception 'La % no es de ventas: una subcuenta de ventas de una marca es del grupo 70 (no la 708).', v_a.code using errcode = '22023';
+  end if;
+  if p_papel = 'devoluciones' and v_a.code !~ '^708' then
+    raise exception 'La % no es de devoluciones: las devoluciones de una marca van a la 708.', v_a.code using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.brand b where b.id = p_brand and b.account_id = v_acc) then
+    raise exception 'Esa marca no es de esta cuenta.' using errcode = '22023';
+  end if;
+  select b.name into v_m from public.conta_ventas_marca m join public.brand b on b.id = m.brand_id
+   where m.company_id = p_company and m.company_account_id = p_cuenta limit 1;
+  if v_m is not null then
+    raise exception 'La % ya es la subcuenta principal de %: no puede ser además de otra marca.', v_a.code, v_m using errcode = '23505';
+  end if;
+end $$;
 
 
 --
@@ -20242,6 +20309,9 @@ begin
   select m.motivo into v_mal from public.conta_motivos_para_validar(p_entry) m order by m.orden limit 1;
   if v_mal is not null then raise exception '%', v_mal using errcode = '23514'; end if;
 
+  -- MFC (20261216T1130): el apunte sin marca en una subcuenta de marca toma esa marca, antes de la huella.
+  perform public._conta_marca_al_validar(p_entry);
+
   -- Regla 2: número siguiente de su serie en el ejercicio, sin huecos. Huella encadenada.
   perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || v_e.company_id, 0));
   select coalesce(max(number), 0) + 1 into v_numero from public.journal_entry
@@ -26331,6 +26401,20 @@ CREATE FUNCTION public._tg_bank_inicio_cambia() RETURNS trigger
 begin
   perform public._bank_antes_del_inicio_recalcular(coalesce(new.company_id, old.company_id));
   return null;
+end $$;
+
+
+--
+-- Name: _tg_conta_marca_subcuenta_valida(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._tg_conta_marca_subcuenta_valida() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  perform public._conta_marca_subcuenta_valida(new.company_id, new.brand_id, new.company_account_id, new.papel);
+  return new;
 end $$;
 
 
@@ -64616,6 +64700,26 @@ end $$;
 
 
 --
+-- Name: conta_marca_de_apunte(uuid, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_marca_de_apunte(p_company uuid, p_company_account uuid, p_brand uuid) RETURNS uuid
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(p_brand, (select s.brand_id from public.conta_subcuenta_marca s
+                             where s.company_id = p_company and s.company_account_id = p_company_account))
+$$;
+
+
+--
+-- Name: FUNCTION conta_marca_de_apunte(p_company uuid, p_company_account uuid, p_brand uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_marca_de_apunte(p_company uuid, p_company_account uuid, p_brand uuid) IS 'MFC: LA MARCA DE UN APUNTE: la que lleva (journal_line.brand_id); si no lleva, la de su subcuenta (conta_subcuenta_marca: la principal o la de un nombre comercial); si tampoco, null. En consultas grandes, el mismo left join sobre conta_subcuenta_marca (como _conta_informe_apuntes).';
+
+
+--
 -- Name: conta_marca_de_tienda(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -64649,6 +64753,144 @@ end $_$;
 --
 
 COMMENT ON FUNCTION public.conta_marca_de_tienda(p_account uuid, p_texto text) IS 'S01q · La marca de una tienda de plataforma por su nombre («S.L.  Meraki Pita - MAD - Camichi 4 (…)» → Meraki Pita): una sola marca de la cuenta con ese nombre, o null.';
+
+
+--
+-- Name: conta_marca_subcuenta_poner(uuid, uuid, uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_marca_subcuenta_poner(p_company uuid, p_brand uuid, p_cuenta uuid, p_nombre_comercial text, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_acc uuid; v_a public.company_account; v_papel text; v_quien text; v_marca text; v_n int;
+begin
+  select account_id into v_acc from public.company where id = p_company;
+  if v_acc is null or not public.belongs_to_account(v_acc) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_acc) then
+    raise exception 'Solo un administrador o un encargado de la cuenta cambia las subcuentas de una marca.' using errcode = '42501';
+  end if;
+  if coalesce(btrim(p_nombre_comercial), '') = '' then
+    raise exception 'Falta el nombre comercial (con el que se vende por esa subcuenta).' using errcode = '22023';
+  end if;
+  select * into v_a from public.company_account where id = p_cuenta and company_id = p_company;
+  if v_a.id is null then raise exception 'Esa subcuenta no es de esta empresa.' using errcode = '22023'; end if;
+  v_papel := case when v_a.code ~ '^708' then 'devoluciones' else 'ventas' end;
+  select b.name into v_marca from public.conta_marca_subcuenta s join public.brand b on b.id = s.brand_id
+   where s.company_id = p_company and s.company_account_id = p_cuenta and s.brand_id <> p_brand;
+  if v_marca is not null then
+    raise exception 'La % ya es de %: quítala de allí antes.', v_a.code, v_marca using errcode = '23505';
+  end if;
+  v_quien := coalesce(nullif(trim(p_quien_nombre), ''), (select display_name from public.user_profiles where user_id = auth.uid() and account_id = v_acc limit 1));
+  delete from public.conta_marca_subcuenta where company_id = p_company and company_account_id = p_cuenta;
+  insert into public.conta_marca_subcuenta (account_id, company_id, brand_id, papel, company_account_id, nombre_comercial, created_by_name)
+  values (v_acc, p_company, p_brand, v_papel, p_cuenta, btrim(p_nombre_comercial), v_quien);
+  select b.name into v_marca from public.brand b where b.id = p_brand;
+  select count(*) into v_n from public.journal_line l join public.journal_entry e on e.id = l.entry_id
+   where l.company_id = p_company and l.company_account_id = p_cuenta and l.brand_id is null and e.status = 'validado';
+  return jsonb_build_object('papel', v_papel,
+    'texto', format('Guardado: la %s · %s (%s) cuenta ahora como %s de %s.', v_a.code, v_a.name, btrim(p_nombre_comercial),
+                    case v_papel when 'ventas' then 'ventas' else 'devoluciones' end, v_marca)
+             || case when v_n > 0 then format(' Sus %s apuntes ya validados sin marca salen en %s en el informe y la analítica.', v_n, v_marca) else '' end);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_marca_subcuenta_poner(p_company uuid, p_brand uuid, p_cuenta uuid, p_nombre_comercial text, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_marca_subcuenta_poner(p_company uuid, p_brand uuid, p_cuenta uuid, p_nombre_comercial text, p_quien_nombre text) IS 'MFC · Añade a una marca una subcuenta de ventas (grupo 70) o de devoluciones (708) con su nombre comercial. Solo administrador o encargado.';
+
+
+--
+-- Name: conta_marca_subcuenta_quitar(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_marca_subcuenta_quitar(p_company uuid, p_cuenta uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_acc uuid; v_r record;
+begin
+  select account_id into v_acc from public.company where id = p_company;
+  if v_acc is null or not public.belongs_to_account(v_acc) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_acc) then
+    raise exception 'Solo un administrador o un encargado de la cuenta cambia las subcuentas de una marca.' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.conta_ventas_marca where company_id = p_company and company_account_id = p_cuenta) then
+    raise exception 'Es la subcuenta principal de la marca (la que usa el motor de ventas): no se quita aquí.' using errcode = '22023';
+  end if;
+  delete from public.conta_marca_subcuenta s using public.company_account a, public.brand b
+   where s.company_id = p_company and s.company_account_id = p_cuenta and a.id = s.company_account_id and b.id = s.brand_id
+  returning a.code, a.name, b.name as marca, s.nombre_comercial into v_r;
+  if v_r.code is null then raise exception 'Esa subcuenta no era de ninguna marca.' using errcode = 'P0002'; end if;
+  return jsonb_build_object('texto', format('Quitada: la %s (%s) ya no es de %s. Lo que ya se validó con la marca puesta, la conserva; lo que no la lleva vuelve a «Sin marca».',
+                                            v_r.code, v_r.nombre_comercial, v_r.marca));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_marca_subcuenta_quitar(p_company uuid, p_cuenta uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_marca_subcuenta_quitar(p_company uuid, p_cuenta uuid) IS 'MFC · Quita una subcuenta adicional de su marca (la principal no). Solo administrador o encargado.';
+
+
+--
+-- Name: conta_marcas_subcuentas(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_marcas_subcuentas(p_company uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_acc uuid; v_ini date; v_marcas jsonb; v_libres jsonb;
+begin
+  select account_id into v_acc from public.company where id = p_company;
+  if v_acc is null or not (coalesce(auth.role(), '') = 'service_role' or public.belongs_to_account(v_acc)) then
+    raise exception 'Esa empresa no está.' using errcode = 'P0002';
+  end if;
+  v_ini := date_trunc('year', current_date)::date;
+  with s as (
+    select x.* from public.conta_subcuenta_marca x where x.company_id = p_company
+  ), uso as (
+    -- Lo que pasa por cada subcuenta en el año (validado): cuántos apuntes y cuánto vende (haber − debe).
+    select l.company_account_id, count(*) as apuntes, round(sum(l.credit - l.debit), 2) as importe
+      from public.journal_line l join public.journal_entry e on e.id = l.entry_id
+     where l.company_id = p_company and e.status = 'validado' and e.entry_date >= v_ini
+       and l.company_account_id in (select company_account_id from s)
+     group by 1
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'nombre', b.name, 'activa', b.is_active and b.archived_at is null,
+           'subcuentas', (select jsonb_agg(jsonb_build_object('cuenta_id', a.id, 'cuenta', a.code, 'nombre', a.name, 'papel', s.papel,
+                                    'principal', s.principal, 'nombre_comercial', s.nombre_comercial,
+                                    'apuntes', coalesce(u.apuntes, 0), 'importe', coalesce(u.importe, 0))
+                                  order by s.principal desc, s.papel desc, a.code)
+                           from s join public.company_account a on a.id = s.company_account_id
+                           left join uso u on u.company_account_id = s.company_account_id
+                          where s.brand_id = b.id))
+         order by b.name), '[]'::jsonb)
+    into v_marcas
+    from public.brand b
+   where b.account_id = v_acc and exists (select 1 from s where s.brand_id = b.id);
+  select coalesce(jsonb_agg(jsonb_build_object('cuenta_id', a.id, 'cuenta', a.code, 'nombre', a.name,
+           'papel', case when a.code ~ '^708' then 'devoluciones' else 'ventas' end) order by a.code), '[]'::jsonb)
+    into v_libres
+    from public.company_account a
+   where a.company_id = p_company and a.kind <> 'template' and a.status is distinct from 'cerrada' and a.code ~ '^70'
+     and not exists (select 1 from public.conta_subcuenta_marca s where s.company_id = p_company and s.company_account_id = a.id)
+     -- Las de promociones de un canal no son de ninguna marca.
+     and not exists (select 1 from public.conta_ventas_canal_cuenta v where v.company_id = p_company and v.company_account_id = a.id);
+  return jsonb_build_object('desde', v_ini, 'marcas', v_marcas, 'libres', v_libres,
+           'puede', coalesce(auth.role(), '') = 'service_role' or public.current_user_is_admin_or_manager_of(v_acc));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_marcas_subcuentas(p_company uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_marcas_subcuentas(p_company uuid) IS 'MFC · Las marcas de una empresa con sus subcuentas de ventas y devoluciones (la principal y las de sus nombres comerciales), lo que ha pasado por cada una en el año, las subcuentas del grupo 70 que aún no son de ninguna marca (libres) y si quien lee puede cambiarlas.';
 
 
 --
@@ -139621,6 +139863,39 @@ COMMENT ON COLUMN public.conta_mandato.gc_estado IS 'G01 · Su estado en GoCardl
 
 
 --
+-- Name: conta_marca_subcuenta; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_marca_subcuenta (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    brand_id uuid NOT NULL,
+    papel text NOT NULL,
+    company_account_id uuid NOT NULL,
+    nombre_comercial text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by_name text,
+    CONSTRAINT conta_marca_subcuenta_nombre_comercial_check CHECK (((btrim(nombre_comercial) <> ''::text) AND (length(nombre_comercial) <= 120))),
+    CONSTRAINT conta_marca_subcuenta_papel_check CHECK ((papel = ANY (ARRAY['ventas'::text, 'devoluciones'::text])))
+);
+
+
+--
+-- Name: TABLE conta_marca_subcuenta; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_marca_subcuenta IS 'MFC: las subcuentas ADICIONALES de una marca (las de sus nombres comerciales), por empresa. La principal, la que usa el motor de ventas, sigue en conta_ventas_marca. Un apunte sin marca en una de estas subcuentas cuenta como de su marca (conta_marca_de_apunte).';
+
+
+--
+-- Name: COLUMN conta_marca_subcuenta.nombre_comercial; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_marca_subcuenta.nombre_comercial IS 'MFC: el nombre comercial con el que se vende por esta subcuenta.';
+
+
+--
 -- Name: conta_mes_cambio; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -142176,6 +142451,68 @@ COMMENT ON COLUMN public.conta_solicitud.portal_acceso_id IS 'GP · Si la pidió
 
 
 --
+-- Name: conta_ventas_marca; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_ventas_marca (
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    brand_id uuid NOT NULL,
+    papel text NOT NULL,
+    company_account_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by_name text,
+    CONSTRAINT conta_ventas_marca_papel_check CHECK ((papel = ANY (ARRAY['ventas'::text, 'devoluciones'::text])))
+);
+
+
+--
+-- Name: TABLE conta_ventas_marca; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_ventas_marca IS 'C04b R5: la subcuenta de ventas (7000000x) y la de reembolsos (7080000x) de cada marca propia, por empresa.';
+
+
+--
+-- Name: conta_subcuenta_marca; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.conta_subcuenta_marca WITH (security_invoker='true') AS
+ SELECT DISTINCT ON (company_id, company_account_id) company_id,
+    account_id,
+    company_account_id,
+    brand_id,
+    papel,
+    principal,
+    nombre_comercial
+   FROM ( SELECT m.company_id,
+            m.account_id,
+            m.company_account_id,
+            m.brand_id,
+            m.papel,
+            true AS principal,
+            NULL::text AS nombre_comercial
+           FROM public.conta_ventas_marca m
+        UNION ALL
+         SELECT s.company_id,
+            s.account_id,
+            s.company_account_id,
+            s.brand_id,
+            s.papel,
+            false,
+            s.nombre_comercial
+           FROM public.conta_marca_subcuenta s) x
+  ORDER BY company_id, company_account_id, principal DESC;
+
+
+--
+-- Name: VIEW conta_subcuenta_marca; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON VIEW public.conta_subcuenta_marca IS 'MFC: todas las subcuentas de marca de cada empresa: la principal (conta_ventas_marca, la del motor de ventas) y las de sus nombres comerciales (conta_marca_subcuenta). Una fila por empresa y subcuenta. Con la RLS de quien lee.';
+
+
+--
 -- Name: conta_subcuenta_renumerada; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -142761,29 +143098,6 @@ CREATE TABLE public.conta_ventas_canal_cuenta (
 --
 
 COMMENT ON TABLE public.conta_ventas_canal_cuenta IS 'C06b (16/10): la subcuenta de promociones (7000900x, resta) y la de envíos cobrados (70500001) de cada plataforma, por empresa. La leen la propuesta de ventas del día, su resumen y la factura de Diez.';
-
-
---
--- Name: conta_ventas_marca; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.conta_ventas_marca (
-    company_id uuid NOT NULL,
-    account_id uuid NOT NULL,
-    brand_id uuid NOT NULL,
-    papel text NOT NULL,
-    company_account_id uuid NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    created_by_name text,
-    CONSTRAINT conta_ventas_marca_papel_check CHECK ((papel = ANY (ARRAY['ventas'::text, 'devoluciones'::text])))
-);
-
-
---
--- Name: TABLE conta_ventas_marca; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON TABLE public.conta_ventas_marca IS 'C04b R5: la subcuenta de ventas (7000000x) y la de reembolsos (7080000x) de cada marca propia, por empresa.';
 
 
 --
@@ -158184,6 +158498,22 @@ ALTER TABLE ONLY public.conta_mandato
 
 
 --
+-- Name: conta_marca_subcuenta conta_marca_subcuenta_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_marca_subcuenta
+    ADD CONSTRAINT conta_marca_subcuenta_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_marca_subcuenta conta_marca_subcuenta_una_marca; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_marca_subcuenta
+    ADD CONSTRAINT conta_marca_subcuenta_una_marca UNIQUE (company_id, company_account_id);
+
+
+--
 -- Name: conta_mes_cambio conta_mes_cambio_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -164928,6 +165258,13 @@ CREATE INDEX conta_mandato_tercero_idx ON public.conta_mandato USING btree (part
 
 
 --
+-- Name: conta_marca_subcuenta_marca; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_marca_subcuenta_marca ON public.conta_marca_subcuenta USING btree (company_id, brand_id);
+
+
+--
 -- Name: conta_mes_cambio_mes; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -170945,6 +171282,20 @@ CREATE TRIGGER trg_conta_eje_analitico_al_dia BEFORE INSERT OR UPDATE ON public.
 --
 
 CREATE TRIGGER trg_conta_envio_aclarado_misma_cuenta BEFORE INSERT OR UPDATE ON public.conta_envio_aclarado FOR EACH ROW EXECUTE FUNCTION public.conta_misma_cuenta();
+
+
+--
+-- Name: conta_marca_subcuenta trg_conta_marca_subcuenta_misma_cuenta; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_conta_marca_subcuenta_misma_cuenta BEFORE INSERT OR UPDATE ON public.conta_marca_subcuenta FOR EACH ROW EXECUTE FUNCTION public.conta_misma_cuenta();
+
+
+--
+-- Name: conta_marca_subcuenta trg_conta_marca_subcuenta_valida; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_conta_marca_subcuenta_valida BEFORE INSERT OR UPDATE ON public.conta_marca_subcuenta FOR EACH ROW EXECUTE FUNCTION public._tg_conta_marca_subcuenta_valida();
 
 
 --
@@ -177083,6 +177434,14 @@ ALTER TABLE ONLY public.conta_mandato
 
 ALTER TABLE ONLY public.conta_mandato
     ADD CONSTRAINT conta_mandato_party_id_fkey FOREIGN KEY (party_id) REFERENCES public.party(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_marca_subcuenta conta_marca_subcuenta_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_marca_subcuenta
+    ADD CONSTRAINT conta_marca_subcuenta_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
 
 
 --
@@ -190372,6 +190731,19 @@ CREATE POLICY conta_lote_relectura_leer ON public.conta_lote_relectura FOR SELEC
 ALTER TABLE public.conta_mandato ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: conta_marca_subcuenta; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_marca_subcuenta ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_marca_subcuenta conta_marca_subcuenta_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_marca_subcuenta_select ON public.conta_marca_subcuenta FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
 -- Name: conta_mes_cambio; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -200673,6 +201045,22 @@ GRANT ALL ON FUNCTION public._conta_local_de_texto(p_account uuid, p_textos text
 
 
 --
+-- Name: FUNCTION _conta_marca_al_validar(p_entry uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_marca_al_validar(p_entry uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_marca_al_validar(p_entry uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_marca_subcuenta_valida(p_company uuid, p_brand uuid, p_cuenta uuid, p_papel text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_marca_subcuenta_valida(p_company uuid, p_brand uuid, p_cuenta uuid, p_papel text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_marca_subcuenta_valida(p_company uuid, p_brand uuid, p_cuenta uuid, p_papel text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_mi_despacho(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -203966,6 +204354,14 @@ GRANT ALL ON FUNCTION public._supplier_merge_undo(p_merge uuid, p_quien_nombre t
 
 REVOKE ALL ON FUNCTION public._tg_bank_inicio_cambia() FROM PUBLIC;
 GRANT ALL ON FUNCTION public._tg_bank_inicio_cambia() TO service_role;
+
+
+--
+-- Name: FUNCTION _tg_conta_marca_subcuenta_valida(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._tg_conta_marca_subcuenta_valida() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._tg_conta_marca_subcuenta_valida() TO service_role;
 
 
 --
@@ -211205,12 +211601,48 @@ GRANT ALL ON FUNCTION public.conta_mapeo_volver_al_estandar(p_company uuid, p_mo
 
 
 --
+-- Name: FUNCTION conta_marca_de_apunte(p_company uuid, p_company_account uuid, p_brand uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_marca_de_apunte(p_company uuid, p_company_account uuid, p_brand uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_marca_de_apunte(p_company uuid, p_company_account uuid, p_brand uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_marca_de_apunte(p_company uuid, p_company_account uuid, p_brand uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_marca_de_tienda(p_account uuid, p_texto text); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.conta_marca_de_tienda(p_account uuid, p_texto text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_marca_de_tienda(p_account uuid, p_texto text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_marca_de_tienda(p_account uuid, p_texto text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_marca_subcuenta_poner(p_company uuid, p_brand uuid, p_cuenta uuid, p_nombre_comercial text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_marca_subcuenta_poner(p_company uuid, p_brand uuid, p_cuenta uuid, p_nombre_comercial text, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_marca_subcuenta_poner(p_company uuid, p_brand uuid, p_cuenta uuid, p_nombre_comercial text, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_marca_subcuenta_poner(p_company uuid, p_brand uuid, p_cuenta uuid, p_nombre_comercial text, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_marca_subcuenta_quitar(p_company uuid, p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_marca_subcuenta_quitar(p_company uuid, p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_marca_subcuenta_quitar(p_company uuid, p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_marca_subcuenta_quitar(p_company uuid, p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_marcas_subcuentas(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_marcas_subcuentas(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_marcas_subcuentas(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_marcas_subcuentas(p_company uuid) TO service_role;
 
 
 --
@@ -224319,6 +224751,14 @@ GRANT ALL ON TABLE public.conta_mandato TO service_role;
 
 
 --
+-- Name: TABLE conta_marca_subcuenta; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_marca_subcuenta TO service_role;
+GRANT SELECT ON TABLE public.conta_marca_subcuenta TO authenticated;
+
+
+--
 -- Name: TABLE conta_mes_cambio; Type: ACL; Schema: public; Owner: -
 --
 
@@ -225006,6 +225446,22 @@ GRANT SELECT ON TABLE public.conta_solicitud TO authenticated;
 
 
 --
+-- Name: TABLE conta_ventas_marca; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_ventas_marca TO authenticated;
+GRANT ALL ON TABLE public.conta_ventas_marca TO service_role;
+
+
+--
+-- Name: TABLE conta_subcuenta_marca; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_subcuenta_marca TO authenticated;
+GRANT ALL ON TABLE public.conta_subcuenta_marca TO service_role;
+
+
+--
 -- Name: TABLE conta_subcuenta_renumerada; Type: ACL; Schema: public; Owner: -
 --
 
@@ -225169,14 +225625,6 @@ GRANT ALL ON TABLE public.conta_ventas_canal TO service_role;
 
 GRANT ALL ON TABLE public.conta_ventas_canal_cuenta TO authenticated;
 GRANT ALL ON TABLE public.conta_ventas_canal_cuenta TO service_role;
-
-
---
--- Name: TABLE conta_ventas_marca; Type: ACL; Schema: public; Owner: -
---
-
-GRANT ALL ON TABLE public.conta_ventas_marca TO authenticated;
-GRANT ALL ON TABLE public.conta_ventas_marca TO service_role;
 
 
 --
