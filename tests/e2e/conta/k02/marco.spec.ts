@@ -185,9 +185,9 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       await cinta.getByRole('tab', { name: 'Asientos' }).click()
     }
 
-    // Una pantalla de cada módulo (en la gestoría, Despacho lleva a Clientes y cuotas). E1 (#989): Facturación ya no lleva
-    // recibidas ni emitidas (entran por C › Asientos); su primera pantalla es Ventas › Cobros.
-    for (const [modulo, url] of [['Facturación', /\/conta\/ventas\/cobros/], ['Impuestos', /\/conta\/impuestos/], ['Personal', /\/conta\/laboral/], ['Despacho', /\/conta\/ventas\/clientes-y-cuotas/], ['Contabilidad', /\/conta\/libros\/diario/]] as const) {
+    // Una pantalla de cada módulo. E1 (#989): Facturación ya no lleva recibidas ni emitidas (entran por C › Asientos); su
+    // primera pantalla es Ventas › Cobros. E7a (#1048): la primera pestaña de Despacho es «Despacho», con sus Empresas.
+    for (const [modulo, url] of [['Facturación', /\/conta\/ventas\/cobros/], ['Impuestos', /\/conta\/impuestos/], ['Personal', /\/conta\/laboral/], ['Despacho', /\/conta\/despacho\/empresas/], ['Contabilidad', /\/conta\/libros\/diario/]] as const) {
       await modulos.getByRole('button', { name: modulo }).click()
       await expect(page).toHaveURL(url)
       await expect(modulos.getByRole('button', { name: modulo })).toHaveAttribute('aria-current', 'true')
