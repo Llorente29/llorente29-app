@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1058-1",
+  "pr": 1058,
+  "fecha": "2026-12-08T12:07:40Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo (en pruebas)",
+  "frase": "la lista de facturas expedidas se marca con casillas, baja el libro registro de las marcadas, filtra «por fecha de» introducción o factura y por operación, y se ordena pulsando la fecha, el número, el cliente o el total.",
+  "ruta": null
+ },
+ {
+  "id": "1058-2",
+  "pr": 1058,
+  "fecha": "2026-12-08T12:07:40Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo (en pruebas)",
+  "frase": "en el asiento, «Predefinidos» y «Copiar» ya funcionan: ponen los apuntes de un asiento predefinido o de otro asiento (por su número) en el asiento nuevo.",
+  "ruta": null
+ }
+]
