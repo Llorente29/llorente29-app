@@ -24,11 +24,13 @@ export async function ponerSubcuenta(companyId: string, marcaId: string, cuentaI
   const r = await rpc<{ texto: string }>('conta_marca_subcuenta_poner', {
     p_company: companyId, p_brand: marcaId, p_cuenta: cuentaId, p_nombre_comercial: nombreComercial.trim(), p_quien_nombre: quien,
   })
+  if (!r?.texto) throw new Error('La base no ha dicho qué ha pasado: vuelve a leer la lista antes de seguir.')
   return r.texto
 }
 
 /** Quitar una subcuenta de un nombre comercial (la principal no). Devuelve la frase de la base. */
 export async function quitarSubcuenta(companyId: string, cuentaId: string): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_marca_subcuenta_quitar', { p_company: companyId, p_cuenta: cuentaId })
+  if (!r?.texto) throw new Error('La base no ha dicho qué ha pasado: vuelve a leer la lista antes de seguir.')
   return r.texto
 }

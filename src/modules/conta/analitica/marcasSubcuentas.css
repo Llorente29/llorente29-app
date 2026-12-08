@@ -16,6 +16,15 @@
 
 .ms-cuerpo { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 12px; padding: 12px 14px 14px; align-items: start; }
 @media (max-width: 820px) { .ms-cuerpo { grid-template-columns: 1fr; } }
+/* En el móvil la tabla de la marca no cabe entera: sin la columna del nombre de la subcuenta (su código basta) y, si
+   aun así no cabe, rueda ella sola (nunca la página). */
+.ms-tabla-caja { overflow-x: auto; max-width: 100%; }
+@media (max-width: 640px) {
+  .ms-col-nombre { display: none; }
+  .ms-cuerpo { padding: 10px 8px 12px; }
+  .ms-ficha { padding: 8px; }
+  .ms-lista th, .ms-tabla th, .ms-lista td, .ms-tabla td { padding-left: 5px; padding-right: 5px; }
+}
 
 /* Las tablas: cabecera en versalitas grises, filas de 28 px, números en mono a la derecha. */
 .ms-lista, .ms-tabla { width: 100%; border-collapse: collapse; }

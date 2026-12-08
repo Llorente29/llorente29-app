@@ -115,15 +115,16 @@ export function FichaMarca({ marca, datos, companyId, quien, aviso, alCambiar }:
         <h4>{marca.nombre}</h4>
         <span className="ms-total">En {anio}: <b className="ms-cifra">{euros(totalMarca(marca))}</b> por todas sus subcuentas</span>
       </div>
+      <div className="ms-tabla-caja">
       <table className="ms-tabla" aria-label={`Subcuentas de ${marca.nombre}`}>
         <thead>
-          <tr><th>Subcuenta</th><th>Nombre</th><th>Se vende como</th><th>Para</th><th className="ms-num">En {anio}</th>{datos.puede && <th aria-label="Quitar" />}</tr>
+          <tr><th>Subcuenta</th><th className="ms-col-nombre">Nombre</th><th>Se vende como</th><th>Para</th><th className="ms-num">En {anio}</th>{datos.puede && <th aria-label="Quitar" />}</tr>
         </thead>
         <tbody>
           {marca.subcuentas.map((s) => (
             <tr key={s.cuentaId} data-principal={s.principal ? 'si' : undefined}>
               <td className="ms-codigo">{s.cuenta}</td>
-              <td>{s.nombre}</td>
+              <td className="ms-col-nombre">{s.nombre}</td>
               <td>{s.principal ? <span className="ms-como">{marca.nombre} <Pastilla tono="azul">La de cada día</Pastilla></span> : s.nombreComercial}</td>
               <td><Pastilla tono={s.papel === 'ventas' ? 'turquesa' : 'ambar'}>{s.papel === 'ventas' ? 'Ventas' : 'Devoluciones'}</Pastilla></td>
               <td className="ms-num ms-cifra">{euros(s.importe)}</td>
@@ -141,6 +142,7 @@ export function FichaMarca({ marca, datos, companyId, quien, aviso, alCambiar }:
           ))}
         </tbody>
       </table>
+      </div>
 
       {datos.puede && !datos.libres.length && (
         <p className="ms-apoyo ms-sin-libres">No queda ninguna subcuenta del grupo 70 sin marca. Para otro nombre comercial, crea antes su subcuenta en el plan contable.</p>
