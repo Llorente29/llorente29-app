@@ -38,14 +38,15 @@ import { euros, eurosExactos } from '@/modules/conta/lib/formato'
 const PENDIENTES_22_10 = {
   compras_decidir: null, compras_filas: { recepciones: [], sin_camino: [], fichas: [] },
   facturas_para_mirar: 78, facturas_por_aclarar: 22, asientos_por_validar: 0,
-  bancos_confirmar: 5, bancos_aclarar: 57, bancos_validar: 2,
+  bancos_confirmar: 5, bancos_aclarar: 57,
 }
 
 describe('conta_pendientes: una lista y un total, la misma vara', () => {
   const c = { ...cuentasDePendientes(dePendientes(PENDIENTES_22_10)), terceros: 0 }
 
-  // Julio (08/12): bancos_validar ya no cuenta (desde el R08, #747, conciliar valida; Bancos no tiene «Por validar»).
-  it('lee las claves del contrato y Bancos es 5 + 57 = 62 (bancos_validar ya no suma)', () => {
+  // Julio (08/12): sin bancos_validar (desde el R08, #747, conciliar valida; Bancos no tiene «Por validar»; la base ya
+  // no la devuelve desde la 20261216T0100).
+  it('lee las claves del contrato y Bancos es 5 + 57 = 62', () => {
     expect(c).toMatchObject({ compras: 0, recibidas: 78, aclarar: 22, libros: 0, bancos: 62, bancosConfirmar: 5, bancosAclarar: 57 })
     expect(c).not.toHaveProperty('bancosValidar')
   })
