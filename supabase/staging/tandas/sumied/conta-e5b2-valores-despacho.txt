@@ -1,0 +1,6 @@
+# E5b2 · Valores del despacho: la 1610 crea la tabla del despacho y la función del valor efectivo, deja que los tres
+# parámetros admitan NULL («hereda») y cambia en caliente cinco funciones que los leen. Va DETRÁS de la 1500 de la E5c
+# (su tanda la pasa primero). La e2e la necesita: Parámetros y las recibidas leen conta_parametros_efectivos. La prueba,
+# detrás.
+supabase/migrations/20261216T1610_e5b2_valores_del_despacho.sql
+supabase/staging/sql/20261216_e5b2_valores_del_despacho_prueba.sql

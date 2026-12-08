@@ -1,0 +1,33 @@
+{
+ "_que": "E5b2 · valores del despacho · contexto medido en PRODUCCIÓN en SOLO LECTURA el 08/12 a las 12:37 UTC (Supabase, execute_sql). No existen conta_parametros_despacho ni conta_parametros_efectivos; la 1610 no está en el historial ni tiene respaldos. md5 de pg_get_functiondef: conta_impuesto_303_calcular 0a46d84b3b62f72b23339619defd901d, conta_impuesto_303_fichero cdb56ab5c2fe9f5a11156c8e90567553, conta_impuesto_reglas 9e4657f5669317fb815219d5b075471e, conta_despacho_trimestre f335fe903da0a3b26da8252e4bd61fe8, conta_recibida_prorrata eca284861800cd693d216248bb64996f (la de la K13r: la E5c la cambia antes). 9 cuentas, 10 empresas, 9 perfiles fiscales, ninguno con NULL en los tres. 2 cuentas despacho (tax_advisor_since). Ninguna vista lee company_tax_profile. La 1610 no mueve ninguna fila.",
+ "medido": "2026-12-08T12:37Z",
+ "tanda": {
+  "supabase/migrations/20261216T1610_e5b2_valores_del_despacho.sql": "9d751195d9ba56c59356c9ccf8131fe5"
+ },
+ "contexto": {
+  "tablas": [
+   "public.accounts",
+   "public.company",
+   "public.company_tax_profile"
+  ],
+  "funciones": [
+   "public.conta_despacho_trimestre(uuid,integer,text,date)",
+   "public.conta_impuesto_303_calcular(uuid,integer,text)",
+   "public.conta_impuesto_303_fichero(uuid)",
+   "public.conta_impuesto_reglas(uuid)",
+   "public.conta_recibida_prorrata(uuid,boolean,text)"
+  ],
+  "filas": {
+   "public.accounts": 9,
+   "public.company": 10,
+   "public.company_tax_profile": 9
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

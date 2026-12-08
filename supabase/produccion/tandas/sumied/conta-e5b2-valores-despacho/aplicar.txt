@@ -1,0 +1,14 @@
+# E5b2 · Valores del despacho que heredan las empresas (regla 3 de Julio, 07/12).
+# Rama conta/e5b2-valores-despacho, ENCIMA de conta/e5c-prorrata-un-dato: la 1500 (E5c) tiene que estar aplicada antes
+# (la 1610 cambia la conta_recibida_prorrata que deja la 1500 y la restricción «a la par»). Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   1610  Tabla conta_parametros_despacho (vacía), company_tax_profile.vat_cash_basis / sii / vat_prorata admiten NULL
+#         («hereda») sin cambiar ninguna fila (medido el 08/12: 9 perfiles, ninguno con NULL: quedan propios), la función
+#         única conta_parametros_efectivos y conta_parametros_despacho_poner; y cinco funciones que leen esos parámetros
+#         pasan a leer el efectivo (cambio en caliente contado, con respaldo antes). No hace update ni insert sobre lo que
+#         existe: no lleva AUTORIZO.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e5b2-valores-despacho.sql
+supabase/migrations/20261216T1610_e5b2_valores_del_despacho.sql
