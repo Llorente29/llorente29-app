@@ -51,3 +51,15 @@ export async function asientosDeAlLado(accountId: string, companyId: string, act
   const i = todos.findIndex((f) => String(f.id) === actual.id)
   return { antes: i > 0 ? String(todos[i - 1].id) : null, despues: i >= 0 && i < todos.length - 1 ? String(todos[i + 1].id) : null }
 }
+
+/**
+ * D4a · «Copiar» del asiento (como ERP10): los asientos de la empresa con ese número (uno por serie y ejercicio), los
+ * más nuevos antes, sin los anulados. Solo lectura: lo que se copia lo lee después leerAsientoGeneral.
+ */
+export async function asientosConNumero(accountId: string, companyId: string, numero: number): Promise<{ id: string; serie: number; numero: number; fecha: string; concepto: string }[]> {
+  const { data, error } = await tabla('journal_entry').select('id, entry_date, series, number, concept')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('number', numero).neq('status', 'anulado')
+    .order('entry_date', { ascending: false }).limit(12)
+  if (error) throw new Error(mensaje('No se han podido buscar los asientos con ese número', error))
+  return ((data ?? []) as Fila[]).map((f) => ({ id: String(f.id), serie: Number(f.series), numero: Number(f.number), fecha: String(f.entry_date), concepto: String(f.concept ?? '') }))
+}
