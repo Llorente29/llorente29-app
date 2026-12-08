@@ -62,7 +62,8 @@ update public.company_tax_profile tp
  where c.id = tp.company_id and c.vat_prorrata_pct is not null and c.vat_prorrata_pct < 100
    and (not tp.vat_prorata or tp.vat_prorata_pct is distinct from c.vat_prorrata_pct);
 
--- 2 · La casilla y su %, a la par.
+-- 2 · La casilla y su %, a la par. (Se quita antes por si el fichero pasa dos veces: la prueba de staging lo vuelve a pasar.)
+alter table public.company_tax_profile drop constraint if exists company_tax_profile_prorrata_a_la_par;
 alter table public.company_tax_profile add constraint company_tax_profile_prorrata_a_la_par
   check ((not vat_prorata and vat_prorata_pct is null) or (vat_prorata and vat_prorata_pct is not null and vat_prorata_pct < 100));
 comment on column public.company_tax_profile.vat_prorata is
