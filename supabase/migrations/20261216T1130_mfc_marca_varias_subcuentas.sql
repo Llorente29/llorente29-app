@@ -38,11 +38,11 @@
 -- 1 · La tabla -------------------------------------------------------------------------------------------------------
 create table if not exists public.conta_marca_subcuenta (
   id                 uuid primary key default gen_random_uuid(),
-  account_id         uuid not null references public.accounts(id) on delete cascade,
+  account_id         uuid not null,
   company_id         uuid not null references public.company(id) on delete cascade,
-  brand_id           uuid not null references public.brand(id) on delete cascade,
+  brand_id           uuid not null,
   papel              text not null check (papel in ('ventas', 'devoluciones')),
-  company_account_id uuid not null references public.company_account(id) on delete restrict,
+  company_account_id uuid not null,
   nombre_comercial   text not null check (btrim(nombre_comercial) <> '' and length(nombre_comercial) <= 120),
   created_at         timestamptz not null default now(),
   created_by_name    text,
@@ -51,6 +51,11 @@ create table if not exists public.conta_marca_subcuenta (
 create index if not exists conta_marca_subcuenta_marca on public.conta_marca_subcuenta (company_id, brand_id);
 comment on table public.conta_marca_subcuenta is
   'MFC: las subcuentas ADICIONALES de una marca (las de sus nombres comerciales), por empresa. La principal, la que usa el motor de ventas, sigue en conta_ventas_marca. Un apunte sin marca en una de estas subcuentas cuenta como de su marca (conta_marca_de_apunte).';
+-- Una sola clave ajena, la de la empresa (al eliminarla, conta_empresa_eliminar, se van con ella). La cuenta, la marca y
+-- la subcuenta las comprueba el disparador al escribir (misma cuenta, marca de la cuenta, subcuenta de la empresa). Sin
+-- más claves ajenas a propósito: quitar una tabla cierra en exclusiva cada tabla madre, y esta la lee el informe junto
+-- con ellas; con cuatro madres, la vuelta atrás chocaba en staging con quien leía el informe (deadlocks). Y con la de
+-- company_account (restrict) «Eliminar empresa» no podía borrar sus subcuentas, que van antes que la empresa.
 comment on column public.conta_marca_subcuenta.nombre_comercial is 'MFC: el nombre comercial con el que se vende por esta subcuenta.';
 
 -- Qué subcuenta vale: de la empresa, abierta, del grupo 70 (devoluciones: la 708) y que no sea la principal de nadie.
