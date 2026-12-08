@@ -67,14 +67,18 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
       .then((l) => {
         if (!vivo) return
         setLista(l); setError(null)
-        // Al entrar (estado 1): un despacho la ve una vez por sesión del navegador, en el marco del núcleo.
-        if (alEntrar && l.despacho && l.empresas.length > 1 && !vistaAlEntrar()) { setDeEntrada(true); setAbierta(true) }
       })
       .catch((e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }
-    // alEntrar: solo cuenta la primera lectura; vistaAlEntrar() ya impide la segunda.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, accountId, vuelta])
+
+  // Al entrar (estado 1): un despacho la ve una vez por sesión del navegador, en el marco del núcleo. Se mira una sola
+  // vez, cuando ya se sabe el marco y se ha leído la lista (el marco se sabe después de la primera lectura).
+  const [mirado, setMirado] = useState(false)
+  if (!mirado && alEntrar && lista) {
+    setMirado(true)
+    if (lista.despacho && lista.empresas.length > 1 && !vistaAlEntrar()) { setDeEntrada(true); setAbierta(true) }
+  }
 
   const despachoId = lista?.despacho?.id ?? null
   useEffect(() => {
@@ -129,6 +133,7 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
     }
   }, [])
 
+  const cerrarVentana = useCallback(() => setAbierta(false), [])
   // Cada vez que se abre, la lista se vuelve a leer: una empresa dada de alta hace un momento ya sale.
   const abrirVentana = useCallback(() => { setDeEntrada(false); setAbierta(true); setVuelta((n) => n + 1) }, [])
   const valor = useMemo<ValorSeleccion>(() => ({ abrirVentana, abierta, lista, error, recargar, abrir, fijar, personas }),
@@ -137,7 +142,7 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
   return (
     <SeleccionContexto.Provider value={valor}>
       {children}
-      {abierta && <VentanaSeleccion deEntrada={deEntrada} cerrar={() => setAbierta(false)} />}
+      {abierta && <VentanaSeleccion deEntrada={deEntrada} cerrar={cerrarVentana} />}
     </SeleccionContexto.Provider>
   )
 }
@@ -183,6 +188,17 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
   const rejilla = useRef<HTMLDivElement>(null)
 
   useEffect(() => { busqueda.current?.focus() }, [])
+  // Esc cierra aunque el foco se haya ido de la ventana (p. ej. la estrella que se pulsó ya no está en su grupo).
+  useEffect(() => {
+    const tecla = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (document.activeElement && document.activeElement.closest('.e7-capa')) return
+      e.preventDefault()
+      cerrar()
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [cerrar])
   useEffect(() => {
     rejilla.current?.querySelector(`tr[data-fila="${i}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [i])
@@ -197,6 +213,7 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
     if (no) setAviso({ tono: 'mal', texto: no })
   }
   const fijar = async (e: EmpresaLista) => {
+    rejilla.current?.focus()
     try { await sel.fijar(e) } catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : 'No se ha podido fijar.' }) }
   }
   const enOtraVentana = () => setAviso({ tono: 'mal', texto: `Abrir en otra ventana: ${AUN_NO}` })
