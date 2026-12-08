@@ -265,14 +265,16 @@ test.describe('B02 · Bancos, conciliar', () => {
       await expect(page.getByTestId('frase')).not.toContainText('por validar')
       await capturar(page, 'confirmados-contabilizados')
 
-      // Y es verdad: los tres asientos, validados en la base.
-      const { data, error } = await base.cliente.from('bank_movement').select('id, bank_match!inner(status, journal_entry!inner(id, concept, status))')
-        .eq('treasury_account_id', MERCADO).eq('status', 'casado').ilike('bank_concept', '%RECARGA MONEDERO INVENTADO%').eq('bank_match.status', 'vivo')
-      expect(error).toBeNull()
+      // Y es verdad: los tres asientos, validados en la base (las recargas del 14/10 de Mercado, con su casado vivo).
       type Asiento = { id: string; concept: string; status: string }
+      type Fila = { bank_concept: string | null; status: string; bank_match: { status: string; journal_entry: Asiento | Asiento[] | null }[] }
+      const { data, error } = await base.cliente.from('bank_movement').select('id, status, bank_concept, bank_match(status, journal_entry(id, concept, status))')
+        .eq('treasury_account_id', MERCADO).eq('op_date', '2026-10-14')
+      expect(error).toBeNull()
+      const filas = ((data ?? []) as unknown as Fila[]).filter((m) => (m.bank_concept ?? '').includes('RECARGA MONEDERO'))
       // El asiento de cada casado vivo (PostgREST lo da como objeto; el tipo, como lista).
-      const asientos = ((data ?? []) as unknown as { bank_match: { journal_entry: Asiento | Asiento[] }[] }[]).flatMap((m) => m.bank_match.flatMap((x) => x.journal_entry))
-      expect(asientos.map((a) => a.status)).toEqual(['validado', 'validado', 'validado'])
+      const asientos = filas.flatMap((m) => m.bank_match.filter((x) => x.status === 'vivo').flatMap((x) => (x.journal_entry ? [x.journal_entry].flat() : [])))
+      expect(asientos.map((a) => a.status), JSON.stringify(filas)).toEqual(['validado', 'validado', 'validado'])
 
       // Contabilidad › Asientos, «Para revisar»: no están (ya son libro).
       await page.goto('/conta/libros/diario?ver=revisar')
