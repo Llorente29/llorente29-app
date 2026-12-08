@@ -44,6 +44,9 @@ test('N05c · sin decidir, la confirmación y «Empezar ya»', async ({ page }) 
       works_without_history_at: decidido, works_without_history_by_name: decidido ? QUIEN : null }
     return r.fulfill({ response: res, json: filas })
   })
+  // N06a (#713) y X14 (#808): el día de inicio ya no sale de imported_until en la pantalla, lo dice la base
+  // (conta_empresa_dia_de_inicio). Con el ejercicio simulado hasta el 31/10, la base diría el 01/11.
+  await page.route(/\/rest\/v1\/rpc\/conta_empresa_dia_de_inicio(\?|$)/, (r) => json(r, '2026-11-01'))
   await page.route(/\/rest\/v1\/rpc\/conta_trabajar_sin_historico(\?|$)/, (r) => {
     llamadas.push(r.request().postDataJSON())
     decidido = new Date().toISOString()

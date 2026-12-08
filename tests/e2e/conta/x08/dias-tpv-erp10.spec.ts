@@ -154,7 +154,8 @@ test('X08 · contra staging: dos días del TPV validados salen como una factura 
   await expect(tabla.getByRole('row')).toHaveCount(7, { timeout: 40_000 })
   const fila = tabla.getByRole('row').filter({ hasText: 'Días de ventas del TPV' })
   await expect(fila).not.toContainText('Todavía no sale por aquí')
-  await expect(fila).toContainText(/\d+ facturas del TPV, una factura por día/)
+  // R16 (#780, 22/11): el día sale como su libro de IVA (una expedida por serie, más las de NIF y las devoluciones).
+  await expect(fila).toContainText(/\d+ facturas del TPV, cada día como su libro de IVA/)
   await fila.click()
   const lista = page.getByRole('table', { name: 'Días de ventas del TPV' })
   for (const d of DIAS) await expect(lista.getByRole('row').filter({ hasText: rango(d).join('–') })).toContainText('48')
