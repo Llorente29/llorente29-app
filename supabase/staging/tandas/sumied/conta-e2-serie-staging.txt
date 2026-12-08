@@ -1,0 +1,7 @@
+# E2 · Serie, documento, flechas y Borrado como ERP10 (maqueta 18e2, #988): la 0400 nunca entró en staging. El #988
+# dejó su tanda de producción (conta-e2-serie) y ninguna de staging, así que staging-conta no tiene
+# conta_serie_documentos ni el Borrado: las flechas ← → de la recibida no tienen vecinos (k07:129, «El anterior» apagado)
+# y cada ficha pide la serie con un 404 (k02, k04b, k08 en la e2e 48063332806). Aquí, la misma 0400 y su prueba.
+# Cambia en caliente conta_factura_descartar: desde la rama va en ROLLBACK (W05); de verdad, al fusionar en main.
+supabase/migrations/20261210T0400_e2_serie_borrado.sql
+supabase/staging/sql/20261210_e2_serie_borrado_prueba.sql
