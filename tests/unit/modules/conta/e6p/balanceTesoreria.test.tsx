@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import octubre from '../e6d/informe_octubre_prueba.json'
 import { aInformeCliente, type InformeCliente } from '@/modules/conta/lib/informeCliente'
-import { enPalabras, filasBalance, filasRatios, puntoRatio, REFERENCIAS_RATIOS, textoRatio } from '@/modules/conta/lib/balanceRatios'
+import { balanceYRatios, enPalabras, filasBalance, filasRatios, puntoRatio, REFERENCIAS_RATIOS, textoRatio } from '@/modules/conta/lib/balanceRatios'
 import { aTesoreria, barrasSaldo, fraseMinimo, loQueViene, motivoCorto, prevision, textoSalida } from '@/modules/conta/lib/tesoreria'
 import { BalanceYRatios, PantallaTesoreria } from '@/modules/conta/analisis/PestanasBalanceTesoreria'
 import { informeFoodint, TESORERIA_FOODINT } from './datosBalanceTesoreria'
@@ -74,6 +74,13 @@ describe('E6b · los ratios de la maqueta', () => {
     expect(puntoRatio(0, R.roe)).toBe('sinDato')
     expect(puntoRatio(null, R.roe)).toBeNull()
     expect(puntoRatio(31540.2, R.fondoManiobra)).toBeNull()
+  })
+  it('todo junto para el PDF o el Excel: cabecera, balance, ratios y palabras', () => {
+    const b = balanceYRatios(foodint())
+    expect(b.cabecera).toEqual({ fecha: '2026-10-31', anio: '2026', anioAnterior: '2025' })
+    expect(b.balance).toEqual(filasBalance(foodint()))
+    expect(b.ratios).toHaveLength(10)
+    expect(b.palabras).toMatch(/^En palabras: /)
   })
   it('en palabras, solo con lo que dicen los ratios', () => {
     expect(enPalabras(filasRatios(foodint()))).toBe('En palabras: con lo que tiene, la empresa no llega a pagar todo lo que vence este año, debe más de lo que tiene: el patrimonio neto es negativo y pierde dinero con lo que tiene invertido.')

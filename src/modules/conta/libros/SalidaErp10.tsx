@@ -29,10 +29,10 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { Link } from 'react-router-dom'
 import { rutaAjustes, rutaAsiento, rutaCierres, rutaFacturasCuotas } from '@/config/navegacion'
 import { useLeer, useLeerConservando, useLibros } from '@/modules/conta/libros/contexto'
-import { fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { diaYHora, fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
 import { XML_ASIENTOS, XML_RECIBIDAS, XML_SUBCUENTAS } from '@/modules/conta/erp10/configuracion'
-import { armarSalida, comprimirPdfs, importe, mesEnPalabras, mesesDesde, prepararDescarga, soloUna, type Clase, type FilaQueSale, type Salida } from '@/modules/conta/erp10/salida'
+import { armarSalida, comprimirPdfs, importe, mesEnPalabras, mesesDesde, prepararDescarga, queLlevanLosDias, soloUna, type Clase, type FilaQueSale, type Salida } from '@/modules/conta/erp10/salida'
 import { comparar, fechaDelSumas } from '@/modules/conta/erp10/comparar'
 import { abrirExcel, leerSumasYSaldos, reconocer, texto as textoDe, type FilaSumas } from '@/modules/conta/lib/traer'
 import { ComprobarErp10, type Subido } from '@/modules/conta/libros/ComprobarErp10'
@@ -68,8 +68,11 @@ const XLSX_TIPO = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 
 const ETIQUETA: Record<FilaQueSale['estado'], string> = { Listo: 'cxe-etq-listo', 'Mira esto': 'cxe-etq-mira', 'Todavía no sale por aquí': 'cxe-etq-gris', Nada: 'cxe-etq-gris' }
 
-/** X36c · `expedidas`: los libros de emitidas, uno por serie (expedidas.xlsx si todas son de la misma). */
-type Descargado = { cuentas: number; emitidas: number; expedidas: { nombre: string; filas: number }[]; recibidas: number; asientos: number; dias: number; pdfs: number; zips: string[]; texto: string }
+/**
+ * X36c · `expedidas`: los libros de emitidas, uno por serie (expedidas.xlsx si todas son de la misma).
+ * `diasComoLibro`: algún día sale como su libro de IVA (R16), como dice el paso 1.
+ */
+type Descargado = { cuentas: number; emitidas: number; expedidas: { nombre: string; filas: number }[]; recibidas: number; asientos: number; dias: number; diasComoLibro: boolean; pdfs: number; zips: string[]; texto: string }
 
 const facturas = (n: number, clase: Clase | 'dia') => clase === 'asiento' ? `${n} ${n === 1 ? 'asiento' : 'asientos'}`
   : clase === 'dia' ? `${n} ${n === 1 ? 'día' : 'días'} de ventas`
@@ -265,7 +268,7 @@ export function SalidaErp10() {
         + (zips.length ? ` Los PDF, en ${zips.length === 1 ? 'un fichero comprimido' : `${zips.length} ficheros comprimidos`}.` : '')
         + (nE ? ` Emitidas: ${conUrl.con} con su PDF por «Url documento»${conUrl.sin.length ? `; ${conUrl.sin.length} sin su PDF en Sumied (${conUrl.sin.slice(0, 5).join(', ')}${conUrl.sin.length > 5 ? '…' : ''}): adjúntalo en ERP10` : ''}.` : '')
         + ' Queda apuntado.'
-      setHecho({ cuentas, emitidas: nE, expedidas, recibidas: nR, asientos: s.ficheros.asientos.length, dias: nD, pdfs: pdfs.length, zips: zips.map((z) => z.nombre), texto })
+      setHecho({ cuentas, emitidas: nE, expedidas, recibidas: nR, asientos: s.ficheros.asientos.length, dias: nD, diasComoLibro: s.listas.tpv.some((d) => !!d.partes), pdfs: pdfs.length, zips: zips.map((z) => z.nombre), texto })
       setPaso(2)
     } catch (e) {
       setFallo(`No se ha descargado nada: ${e instanceof Error ? e.message : 'no ha contestado'}`)
@@ -301,7 +304,7 @@ export function SalidaErp10() {
       const [base, envios] = await Promise.all([leerComprobar(L.companyId, hasta), leerEnviosErp10(L.accountId, L.companyId)])
       const r = await leerSaldosErp10(L.companyId, base.desde, hasta, documentosACasar(envios))
       setCasar({ envios, docs: r.documentos })
-      const hora = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(r.leidoEn)).replace(',', '')
+      const hora = diaYHora(r.leidoEn)
       setSubido({ nombre: `ERP10, leído el ${hora}`, fecha: hasta, avisos: [], cabecera: [`hasta ${hasta.slice(8, 10)}/${hasta.slice(5, 7)}/${hasta.slice(0, 4)}`], filas: r.filas, leidoEn: hora })
       setElegida(null)
       setVueltaC((v) => v + 1)
@@ -663,7 +666,7 @@ export function SalidaErp10() {
                         b: serieDelLibro(l.nombre) ? `Facturas, eligiendo «Facturas emitidas», en la serie ${serieDelLibro(l.nombre)}` : 'Facturas, eligiendo «Facturas emitidas»',
                         q: facturas(l.filas, 'emitida') })),
                       ...(hecho.dias ? [{ f: 'dias-tpv.xlsx', b: 'Facturas, eligiendo «Facturas emitidas»',
-                        q: `${facturas(hecho.dias, 'dia')}: una factura por día, con su primera y su última factura del TPV. Antes, carga otra vez ConfiguracionExpedidas.XML (lleva el resumen del día)` }] : []),
+                        q: queLlevanLosDias(hecho.dias, hecho.diasComoLibro) }] : []),
                       ...(hecho.recibidas ? [{ f: 'recibidas.xlsx', b: 'Facturas, eligiendo «Facturas recibidas»', q: facturas(hecho.recibidas, 'recibida') }] : []),
                       ...(hecho.asientos ? [{ f: 'asientos.xlsx', b: 'Asientos', q: `${facturas(hecho.asientos, 'asiento')}: nóminas, pagos y cobros, bancos${hecho.dias ? ', y el cobro de cada día de ventas' : ''}` }] : []),
                       ...hecho.zips.map((z) => ({ f: z, b: 'Su carpeta de documentos', q: `Descomprímelos en ${carpeta} antes de importar las facturas.` })),

@@ -55,7 +55,7 @@ test('E6b · Balance y ratios con las cifras de Foodint; «Bancos y caja» abre 
   await expect(rat.getByRole('row', { name: /^Días de cobro/ }).getByRole('img', { name: 'dentro de la referencia' })).toBeVisible()
   await expect(rat.getByRole('row', { name: /^Endeudamiento/ })).toContainText('—')
   await expect(page.getByRole('region', { name: 'Ratios' })).toContainText('En palabras: con lo que tiene, la empresa no llega a pagar')
-  for (const n of ['PDF', 'Excel', 'Enviar al cliente']) await expect(page.getByRole('button', { name: `${n} (Aún no está en Sumied)` })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Enviar al cliente (Aún no está en Sumied)' })).toBeDisabled()
 
   await bal.getByRole('button', { name: '15.426,11' }).click()
   await expect(page).toHaveURL(/\/conta\/libros\/mayor\/libro-mayor\?cuenta=57&ejercicio=\d{4}/, { timeout: 20_000 })

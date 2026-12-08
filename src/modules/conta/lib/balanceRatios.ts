@@ -4,6 +4,18 @@
 // de los datos de conta_informe_cliente (E6d, lib/informeCliente.ts). Núcleo puro: se prueba sin React
 // (tests/unit/modules/conta/e6p/balanceRatios.test.ts).
 //
+// REUTILIZABLE (pantalla, PDF y Excel del «Informe para el cliente»): todo sale de un InformeCliente ya leído
+// (aInformeCliente(conta_informe_cliente(...))), sin leer nada más ni depender de React. Para una página de Balance:
+//   const b = balanceYRatios(inf)
+//   b.cabecera  → { fecha: '2026-10-31', anio: '2026', anioAnterior: '2025' } («Balance a 31/10», columnas 2026 y 2025)
+//   b.balance   → FilaBalance[]: { texto, clase: 'masa' | 'parte' | 'total', actual, anterior, cuenta }, en el orden de la
+//                 maqueta (masas en negrita; 'total' = Total activo / Total pasivo y patrimonio, con raya arriba)
+//   b.ratios    → FilaRatio[]: { texto, unidad, actual, anterior: { valor | null, motivo }, referencia: { texto } | null,
+//                 ayuda }; el texto de cada cifra con textoRatio(valor, unidad, id) y su color con puntoRatio(valor, ref)
+//                 ('bien' verde #12A08F, 'vigilar' ámbar #F0A43A, 'corregir' rojo #D64545, 'sinDato' gris #B8C0CC)
+//   b.palabras  → «En palabras: …» (vacío si no hay nada que decir)
+// Lo prueban tests/unit/modules/conta/e6p/balanceTesoreria.test.tsx (con las cifras de Foodint a 31/10/2026).
+//
 // Las cifras salen de la base; aquí solo se eligen las líneas del balance que enseña la maqueta y se dividen las
 // magnitudes que la base ya da para los ratios. Lo que no tiene sentido (p. ej. con el patrimonio neto negativo) sale
 // «—» con su porqué, nunca un número inventado.
@@ -203,4 +215,15 @@ export function enPalabras(filas: readonly FilaRatio[]): string {
   if (!frases.length) return ''
   const t = frases.length === 1 ? frases[0] : `${frases.slice(0, -1).join(', ')} y ${frases[frases.length - 1]}`
   return `En palabras: ${t}.`
+}
+
+/** Todo lo de la pestaña «Balance y ratios» de una vez, para el PDF o el Excel (ver la cabecera del fichero). */
+export function balanceYRatios(inf: InformeCliente) {
+  const ratios = filasRatios(inf)
+  return {
+    cabecera: { fecha: inf.periodos.mes.hasta, anio: inf.mes.slice(0, 4), anioAnterior: inf.periodos.anioAnterior.desde.slice(0, 4) },
+    balance: filasBalance(inf),
+    ratios,
+    palabras: enPalabras(ratios),
+  }
 }
