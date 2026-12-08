@@ -6,7 +6,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { rutaPlan } from '@/config/navegacion'
+import { rutaParametros, rutaPlan } from '@/config/navegacion'
 import { Chip, Dato } from '@/modules/conta/ui/piezas'
 import { validarNifEs } from '@/modules/conta/lib/nif'
 import { cuentaDeApunte } from '@/modules/conta/lib/pgc'
@@ -201,7 +201,8 @@ export function TusImpuestos({ d, quien, alCambiar, movil }: Props) {
               <Marca origenes={d.ia.origenes} tabla="company_tax_profile" fila={d.empresa.id} campos={[['sales_tax_rate_code', p.salesTaxRateCode]]} />
             </Dato>
           )}
-          <Dato etiqueta="Criterio de caja">{p.vatCashBasis ? 'Sí' : 'No'}<Marca origenes={d.ia.origenes} tabla="company_tax_profile" fila={d.empresa.id} campos={[['vat_cash_basis', p.vatCashBasis]]} /></Dato>
+          <Dato etiqueta="Criterio de caja">{p.vatCashBasis ? 'Sí' : 'No'}<Marca origenes={d.ia.origenes} tabla="company_tax_profile" fila={d.empresa.id} campos={[['vat_cash_basis', p.vatCashBasis]]} />
+            {' · '}<Link to={rutaParametros('parametrizacion')} className="cx-enlace">se cambia en Parámetros</Link></Dato>
           <Dato etiqueta="Recargo de equivalencia">{p.vatSurcharge ? 'Sí' : 'No'}<Marca origenes={d.ia.origenes} tabla="company_tax_profile" fila={d.empresa.id} campos={[['vat_surcharge', p.vatSurcharge]]} /></Dato>
           <div className="cx-dato" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
             <span className="cx-dato-etiqueta">Presentas <Marca origenes={d.ia.origenes} tabla="company_tax_profile" fila={d.empresa.id} campos={[['tax_forms', p.taxForms]]} /></span>
@@ -247,9 +248,10 @@ function FormImpuestos({ d, guardando, cancelar, guardar }: {
             opciones={[{ valor: '', texto: 'Sin decir' }, ...Object.entries(TEXTO_IVA_VENTAS).map(([valor, texto]) => ({ valor, texto }))]}
             ayuda="Comidas y bebidas para consumir en el acto, también a domicilio: 10 % (Ley 37/1992, art. 91.Uno.2.2.º)." />
           <div className="cx-formulario-fila">
-            <CampoSiNo etiqueta="Criterio de caja" valor={p.vatCashBasis} cambiar={pon('vatCashBasis')} deshabilitado={guardando} />
             <CampoSiNo etiqueta="Recargo de equivalencia" valor={p.vatSurcharge} cambiar={pon('vatSurcharge')} deshabilitado={guardando} />
           </div>
+          {/* E5b · El criterio de caja se cambia en un solo sitio: Definiciones › Parámetros (el de ERP10). */}
+          <p className="cx-ayuda">El criterio de caja se cambia en <Link to={rutaParametros('parametrizacion')} className="cx-enlace">Definiciones › Parámetros</Link>.</p>
         </>
       )}
       <fieldset className="cx-fieldset" disabled={guardando}>
@@ -314,7 +316,7 @@ export function DetalleContable({ d, quien, alCambiar, movil, planActivo = false
           <Dato etiqueta="Retenciones">{cuentaDeApunte('4751', p.accountDigits)}</Dato>
           <Dato etiqueta="Resultado">{cuentaDeApunte('129', p.accountDigits)}</Dato>
           <Dato etiqueta="Prorrata">{p.vatProrata ? `Sí · ${String(p.vatProrataPct ?? '').replace('.', ',')} %` : 'No'}</Dato>
-          <Dato etiqueta="SII (libros del IVA al día)">{p.sii ? 'Sí' : 'No'}</Dato>
+          <Dato etiqueta="SII (libros del IVA al día)">{p.sii ? 'Sí' : 'No'}{' · '}<Link to={rutaParametros('parametrizacion')} className="cx-enlace">se cambia en Parámetros</Link></Dato>
           <p className="cx-ayuda">Viene puesto; lo normal es no tocarlo.</p>
           <p className="cx-ayuda">
             {planActivo ? 'Tu plan contable está activado: sus cuentas, la longitud y el cambio de plan están en ' : 'El plan de cuentas de tu empresa está en '}
@@ -358,7 +360,8 @@ function FormDetalle({ p: inicial, planActivo, guardando, cancelar, guardar }: {
         <CampoSiNo etiqueta="Prorrata" valor={p.vatProrata} cambiar={(v) => setP((x) => ({ ...x, vatProrata: v }))} deshabilitado={guardando} />
         {p.vatProrata && <CampoTexto etiqueta="Porcentaje de prorrata" valor={prorrata} cambiar={setProrrata} modo="decimal" fallo={fallos.prorrata} deshabilitado={guardando} />}
       </div>
-      <CampoSiNo etiqueta="SII (libros del IVA al día)" valor={p.sii} cambiar={(v) => setP((x) => ({ ...x, sii: v }))} deshabilitado={guardando} />
+      {/* E5b · El SII se cambia en un solo sitio: Definiciones › Parámetros (el de ERP10). */}
+      <p className="cx-ayuda">El SII se cambia en <Link to={rutaParametros('parametrizacion')} className="cx-enlace">Definiciones › Parámetros</Link>.</p>
       <PieFormulario guardando={guardando} cancelar={cancelar} />
     </form>
   )
