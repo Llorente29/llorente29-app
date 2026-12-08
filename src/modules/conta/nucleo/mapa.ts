@@ -68,9 +68,25 @@ export interface Boton {
   dosLineas?: boolean
   /** E4 · Solo es suyo su prefijo tal cual (la lista), no lo que cuelga de él (las fichas, de otro botón). */
   exacto?: boolean
+  /** E6p (Julio, 08/12) · Si la fila no cabe, este botón pasa a «Más ▾» ANTES que los demás: lo de menos uso. El 1, el primero.
+   *  Los que no lo llevan pasan después, del último al primero, como siempre. */
+  aMasAntes?: number
+  /** E6p (Julio, 08/12) · Nunca pasa a «Más ▾»: lo que vende Sumied («Análisis») se ve siempre en su pestaña. */
+  siempreALaVista?: boolean
 }
 
 export interface Grupo { titulo: string; botones: Boton[] }
+
+/**
+ * E6p (Julio, 08/12) · El orden en que los botones pasan a «Más ▾» cuando la fila no cabe: primero lo de menos uso
+ * (`aMasAntes`, el 1 el primero); luego los demás, del último al primero. Lo que va siempre a la vista no sale.
+ */
+export function ordenDeSalida(grupos: readonly { botones: readonly Boton[] }[]): Boton[] {
+  const todos = grupos.flatMap((g) => g.botones)
+  const antes = todos.filter((b) => b.aMasAntes !== undefined).sort((a, b) => (a.aMasAntes ?? 0) - (b.aMasAntes ?? 0))
+  const resto = todos.filter((b) => b.aMasAntes === undefined && !b.siempreALaVista).reverse()
+  return [...antes, ...resto]
+}
 
 export interface PestanaCinta {
   id: string
@@ -194,7 +210,9 @@ const SUPLIDOS = b('suplidos', 'Suplidos', 'documentos', lib('registro', 'suplid
 const FACTURAS_EMITIDAS = b('facturasEmitidas', 'Facturación', 'emitidas', R.facturasVenta, [R.facturasVenta], { exacto: true, pestana: 'Facturación' })
 // E6p (maqueta E6, estado 7, aprobada el 07/12) · Listados › Analítica › «Análisis»: Resumen y Cuenta de resultados de la
 // empresa, con lo que se le dará al cliente. Lo de Sumied que no está en ERP10, detrás de lo de ERP10.
-const ANALISIS = b('analisis', 'Análisis', 'analitica', R.analisis, [R.analisis], { pestana: 'Análisis' })
+// Julio (08/12): «Análisis» es lo que vende Sumied y nunca acaba escondido en «Más ▾»; si a 1366 algo no cabe, pasa lo de
+// menos uso (Formato AEAT y, si hace falta, Facturas recibidas: ver Libros registro).
+const ANALISIS = b('analisis', 'Análisis', 'analitica', R.analisis, [R.analisis], { pestana: 'Análisis', siempreALaVista: true })
 const ANUALES = b('anuales', 'Cuentas anuales', 'anuales', lib('anuales', 'cuentas-anuales'), [`${R.libros}/anuales`], { pestana: 'Cuentas anuales' })
 
 const BUSCAR: Boton = { id: 'buscar', etiqueta: 'Búsqueda', icono: 'buscar', ruta: null, accion: 'buscar', prefijos: [] }
@@ -251,6 +269,8 @@ const IMPORTACION_EMPRESA = b('importacionEmpresa', 'Importación empresa', 'doc
 const ELIMINAR_EMPRESA = b('eliminarEmpresa', 'Eliminar empresa', 'borrado', R.eliminarEmpresa, [R.eliminarEmpresa], { soloAlguna: ['asesoria', 'gestoria'], pestana: 'Eliminar empresa' })
 // K13r · La cinta de ERP10 (maqueta 17d, la tabla de dónde va cada botón aprobada por Julio el 05/12).
 const chico = (x: Boton): Boton => ({ ...x, chico: true })
+/** E6p · Lo de menos uso de una pestaña: si no cabe, a «Más ▾» antes que lo demás (el 1, el primero). */
+const antesAMas = (x: Boton, orden: number): Boton => ({ ...x, aMasAntes: orden })
 /** E4 · Con el nombre en dos líneas, como ERP10 (solo en la cinta de Listados). */
 const dos = (x: Boton): Boton => ({ ...x, dosLineas: true })
 /** 19s · Con su icono macizo (maqueta 19s): solo en la pestaña donde se pone, sin tocar el botón de las demás. */
@@ -335,6 +355,8 @@ export const MODULOS: Modulo[] = [
           // LIBROS REGISTRO (E-Facturas expedidas, R-Facturas recibidas, Suplidos). Lo que Sumied aún no tiene, apagado.
           // Lo que Sumied tiene además, detrás de lo de ERP10, al final de Libros registro y en una columna de pequeños (para
           // que a 1366 quepa sin «Más»): «Facturas recibidas» (la lista, con su «por revisar») y «Formato AEAT».
+          // E6p (Julio, 08/12) · Y al final, Analítica › «Análisis», que se ve siempre: si a 1366 no cabe todo, a «Más ▾»
+          // pasan primero «Formato AEAT» y luego «Facturas recibidas», nunca «Análisis».
           // Balance y P. y G. de Generales son los listados con comparativas (por meses, trimestres, año y periodo
           // anterior); los de Estados contables, los modelos oficiales (la pantalla de Estados, en Oficial o Detallado).
           { titulo: 'Diario', botones: [DETALLADO, RESUMIDO] },
@@ -342,7 +364,7 @@ export const MODULOS: Modulo[] = [
             chico(BALANCE_LISTADO), chico(PYG_LISTADO)] },
           { titulo: 'Estados contables abreviados', botones: [dos(BALANCE_OFICIAL), dos(BALANCE_DETALLADO), dos(PYG_OFICIAL), dos(PYG_DETALLADO), apagado('igrpn', 'IGRPN', 'estados'), ECPN] },
           { titulo: 'Otros planes', botones: [apagado('otrosConfiguracion', 'Configuración', 'parametros'), apagado('otrosImpresion', 'Impresión', 'estados'), apagado('otrosDetallado', 'Detallado', 'diario')] },
-          { titulo: 'Libros registro', botones: [dos(IVA), dos(IVA_RECIBIDAS), SUPLIDOS, chico(POR_REVISAR), chico(AEAT)] },
+          { titulo: 'Libros registro', botones: [dos(IVA), dos(IVA_RECIBIDAS), SUPLIDOS, antesAMas(chico(POR_REVISAR), 2), antesAMas(chico(AEAT), 1)] },
           { titulo: 'Analítica', botones: [ANALISIS] },
         ],
       },

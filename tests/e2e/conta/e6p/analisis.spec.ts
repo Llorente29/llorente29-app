@@ -10,6 +10,7 @@
 //   2. Cuenta de resultados: las columnas de la maqueta, el oficial y por grupos; «Hasta subcuenta», PDF, Excel y «Enviar
 //      al cliente», apagados; una cifra de «Por grupos» abre el mayor de esas cuentas.
 //   3. Si la base no contesta, lo dice y deja volver a leer.
+//   4. (Julio, 08/12) A 1366, «Análisis» se ve siempre en la cinta de Listados; a «Más ▾» pasa antes «Formato AEAT».
 
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
@@ -105,4 +106,24 @@ test('E6p · si la base no contesta, lo dice y deja volver a leer', async ({ pag
   await expect(alerta).toBeVisible({ timeout: 40_000 })
   await alerta.getByRole('button', { name: 'Volver a leer' }).click()
   await expect(page.getByRole('list', { name: 'Cifras del mes' })).toContainText('75.803,36 €', { timeout: 40_000 })
+})
+
+test('E6p · a 1366, «Análisis» se ve siempre en la cinta de Listados; a «Más ▾» pasa antes lo de menos uso', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await entrarComo(page, CUENTA_A.email)
+  await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, OCTUBRE))
+  await abrir(page)
+  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Listados' }).click()
+  const botones = page.locator('#k-cinta-botones')
+  await expect(botones.getByRole('group', { name: 'Analítica' }).getByRole('button', { name: /^Análisis/ })).toBeInViewport()
+  const mas = botones.getByRole('button', { name: 'Más', exact: true })
+  if (await mas.count()) {
+    await mas.click()
+    const enMas = page.getByRole('group', { name: 'Más botones' })
+    await expect(enMas).toBeVisible()
+    await expect(enMas).not.toContainText('Análisis')
+    // Lo primero que pasa a «Más ▾» es «Formato AEAT».
+    await expect(enMas).toContainText('Formato AEAT')
+  }
 })

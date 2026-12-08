@@ -80,16 +80,21 @@ export function textoReferencia(r: Referencia): string {
   return `desde ${cifra(r.desde ?? 0, 0)} %`
 }
 
-export type Punto = 'bien' | 'vigilar' | 'corregir'
-/** Menos de 2 puntos fuera de la referencia, a vigilar (ámbar); más, a corregir (rojo). */
+export type Punto = 'bien' | 'vigilar' | 'corregir' | 'sinDato'
+/**
+ * Menos de 2 puntos fuera de la referencia, a vigilar (ámbar); más, a corregir (rojo).
+ * Julio (08/12): quedarse por debajo con un 0 (lo que se ve como «0,0 %») no es ir mal, es que no hay dato (p. ej. el
+ * personal de un local sin nóminas): sin dato, en gris.
+ */
 export const MARGEN_VIGILAR = 2
 export function punto(valor: number | null, r: Referencia | null): Punto | null {
   if (valor === null || !r) return null
+  if (Math.abs(valor) < 0.05 && r.desde !== undefined && r.desde > 0) return 'sinDato'
   const fuera = Math.max(r.desde !== undefined ? r.desde - valor : 0, r.hasta !== undefined ? valor - r.hasta : 0)
   if (fuera <= 0) return 'bien'
   return fuera < MARGEN_VIGILAR ? 'vigilar' : 'corregir'
 }
-export const TEXTO_PUNTO: Record<Punto, string> = { bien: 'dentro de la referencia', vigilar: 'a vigilar', corregir: 'a corregir' }
+export const TEXTO_PUNTO: Record<Punto, string> = { bien: 'dentro de la referencia', vigilar: 'a vigilar', corregir: 'a corregir', sinDato: 'sin dato' }
 
 // ── ¿Cuánto se lleva cada cosa de lo que vende? ───────────────────────────────────────────────────────────────────────
 

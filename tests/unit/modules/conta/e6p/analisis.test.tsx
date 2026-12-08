@@ -102,6 +102,12 @@ describe('E6p · Resumen con las cifras de octubre', () => {
     expect(punto(9.0, { desde: 10 })).toBe('vigilar')
     expect(punto(null, { desde: 10 })).toBeNull()
     expect(punto(10, null)).toBeNull()
+    // Julio (08/12): por debajo con un 0 no es ir mal, es que no hay dato (el personal de un local sin nóminas): gris.
+    expect(punto(0, { desde: 25, hasta: 32 })).toBe('sinDato')
+    expect(punto(0.04, { desde: 25, hasta: 32 })).toBe('sinDato')
+    expect(punto(0, { desde: 10 })).toBe('sinDato')
+    expect(punto(0.1, { desde: 25, hasta: 32 })).toBe('corregir')
+    expect(punto(0, { hasta: 10 })).toBe('bien')
     expect(textoReferencia({ desde: 28, hasta: 35 })).toBe('28 – 35 %')
     expect(textoReferencia({ hasta: 60 })).toBe('hasta 60 %')
     expect(textoReferencia({ desde: 10 })).toBe('desde 10 %')
@@ -208,6 +214,12 @@ describe('E6p · la pantalla', () => {
     expect(h).toContain('22.620,69 €')
     expect(h).toContain('¿Cuánto se lleva cada cosa de lo que vende?')
     expect(h).toContain('Sin asignar')
+    // El personal del local dos (sin nóminas) está al 0,0 %: en gris, «sin dato», no en rojo («Sin asignar» no lleva punto).
+    const personal = /<tr[^>]*><td>Personal<\/td>.*?<\/tr>/.exec(h)?.[0] ?? ''
+    expect(personal.match(/data-punto="sinDato"[^>]*aria-label="sin dato"/g)).toHaveLength(1)
+    expect(personal).toMatch(/^<tr><td>Personal<\/td><td data-tipo="asignado">0,0 %<span class="an-sem" data-punto="sinDato"/)
+    // El total (16,6 %, con dato y por debajo de 25 – 32 %) sigue en rojo, como antes.
+    expect(personal).toMatch(/16,6 %<span class="an-sem" data-punto="corregir"/)
     expect(h).toContain('27.496,05 € de gasto sin local.')
     expect(h).toContain('el mejor de los últimos 12 meses')
     expect(h).toContain('Falta el canal en los gastos')
