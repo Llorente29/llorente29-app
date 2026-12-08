@@ -23,7 +23,7 @@
 --      subcuenta; si tampoco, ninguna. Es la función que leen el informe (#1057), la analítica (#1061) y quien venga.
 --   4. _conta_informe_apuntes (E6d), misma firma: la marca de cada apunte con esa regla. De ahí la leen
 --      conta_informe_cliente (informe y «Análisis»), conta_informe_plataformas (#1057) y conta_analitica_meses (#1061).
---   5. Al validar: un disparador nuevo en journal_entry escribe, en los apuntes SIN marca del asiento que se valida, la
+--   5. Al validar (va lo primero del fichero): un disparador nuevo en journal_entry escribe, en los apuntes SIN marca del asiento que se valida, la
 --      marca de su subcuenta. Va ANTES de la actualización (el asiento sigue en borrador: los apuntes aún se tocan) y la
 --      huella se calcula después (_journal_entry_validar), así que la cadena no se rompe. Lo ya validado no se toca: lo
 --      resuelve la lectura (punto 3).
@@ -34,6 +34,31 @@
 -- cambia: public._conta_informe_apuntes · prueba: supabase/staging/sql/20261216_mfc_marca_varias_subcuentas_prueba.sql
 -- cambia: public.journal_entry · prueba: supabase/staging/sql/20261216_mfc_marca_varias_subcuentas_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261216T1130_mfc_marca_varias_subcuentas.down.sql
+
+-- 0 · Al validar: el apunte sin marca toma la de su subcuenta (lo PRIMERO del fichero: así lo primero que se cierra es
+--     journal_entry, antes que las tablas madre de la tabla nueva; la función lee la vista de abajo al ejecutarse) ---------------------------------------------------------
+create or replace function public._tg_conta_marca_al_validar()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  -- El asiento aún está en borrador en la tabla (disparador ANTES): los apuntes se pueden tocar. La huella se calcula
+  -- después de esta actualización (_journal_entry_validar), con la marca ya puesta.
+  update public.journal_line l
+     set brand_id = s.brand_id
+    from public.conta_subcuenta_marca s
+    join public.company_account a on a.id = s.company_account_id and a.status is distinct from 'cerrada'
+   where l.entry_id = new.id and l.brand_id is null
+     and s.company_id = new.company_id and s.company_account_id = l.company_account_id;
+  return new;
+end $$;
+comment on function public._tg_conta_marca_al_validar() is
+  'MFC: al validar un asiento, sus apuntes sin marca en una subcuenta de marca (conta_subcuenta_marca) toman esa marca. Antes de la actualización y antes de la huella.';
+revoke all on function public._tg_conta_marca_al_validar() from public, anon, authenticated;
+
+-- Sin «drop trigger»: quitarlo cierra journal_entry entera (AccessExclusive) y, con quien lee el informe a la vez, chocó
+-- en staging (deadlock, run 48067349139). Crearlo solo pide ShareRowExclusive, que no para a quien lee.
+create or replace trigger trg_journal_entry_marca_al_validar before update of status on public.journal_entry
+  for each row when (new.status = 'validado' and old.status is distinct from 'validado')
+  execute function public._tg_conta_marca_al_validar();
 
 -- 1 · La tabla -------------------------------------------------------------------------------------------------------
 create table if not exists public.conta_marca_subcuenta (
@@ -190,29 +215,6 @@ language sql stable security invoker set search_path = public as $$
 $$;
 comment on function public._conta_informe_apuntes(uuid, date, date) is
   'E6d. Lo validado (y lo anulado, que su contraasiento compensa) de una empresa entre dos fechas, sumado por cuenta, mes, local, marca, canal y común, con la clase del asiento: apertura, regularización, cierre o normal (también la regularización y el cierre traídos de ERP10). MFC: la marca es la del apunte o, si no lleva, la de su subcuenta (conta_marca_de_apunte). Con la RLS de quien lee.';
-
--- 5 · Al validar: el apunte sin marca toma la de su subcuenta ---------------------------------------------------------
-create or replace function public._tg_conta_marca_al_validar()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  -- El asiento aún está en borrador en la tabla (disparador ANTES): los apuntes se pueden tocar. La huella se calcula
-  -- después de esta actualización (_journal_entry_validar), con la marca ya puesta.
-  update public.journal_line l
-     set brand_id = s.brand_id
-    from public.conta_subcuenta_marca s
-    join public.company_account a on a.id = s.company_account_id and a.status is distinct from 'cerrada'
-   where l.entry_id = new.id and l.brand_id is null
-     and s.company_id = new.company_id and s.company_account_id = l.company_account_id;
-  return new;
-end $$;
-comment on function public._tg_conta_marca_al_validar() is
-  'MFC: al validar un asiento, sus apuntes sin marca en una subcuenta de marca (conta_subcuenta_marca) toman esa marca. Antes de la actualización y antes de la huella.';
-revoke all on function public._tg_conta_marca_al_validar() from public, anon, authenticated;
-
-drop trigger if exists trg_journal_entry_marca_al_validar on public.journal_entry;
-create trigger trg_journal_entry_marca_al_validar before update of status on public.journal_entry
-  for each row when (new.status = 'validado' and old.status is distinct from 'validado')
-  execute function public._tg_conta_marca_al_validar();
 
 -- 6 · La pantalla -----------------------------------------------------------------------------------------------------
 create or replace function public.conta_marcas_subcuentas(p_company uuid)
