@@ -69,8 +69,11 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
 
     await frase.getByRole('link', { name: 'Abrirlo' }).click()
     await expect(page).toHaveURL(new RegExp(`/proveedor/${PROVEEDOR()}|/proveedores/${PROVEEDOR()}`), { timeout: 30_000 })
-    // El título de su ficha (la pestaña de la recibida sigue montada, escondida, con el mismo nombre: e2e 44930800302).
-    await expect(page.getByRole('heading', { level: 1, name: NOMBRE })).toBeVisible({ timeout: 30_000 })
+    // X27 (#785, 22/11): en el núcleo se abre la ficha calcada de ERP10, sin título: su casilla «Nombre» dice quién es
+    // (la de la ventana activa: la pestaña de la recibida sigue montada, escondida, e2e 44930800302).
+    const suFicha = page.locator('.k-zona[data-activa="si"] [data-prueba="ficha-proveedor-nucleo"]')
+    await expect(suFicha).toBeVisible({ timeout: 30_000 })
+    await expect(suFicha.locator('#ft-nombre')).toHaveValue(NOMBRE, { timeout: 30_000 })
     expect(errores).toEqual([])
   })
 }
