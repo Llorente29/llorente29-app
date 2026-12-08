@@ -18,15 +18,10 @@ import { lineaDeTiempo, porQueRechazo } from '@/modules/conta/lib/verifactu/esta
 import { historiaHacienda, reenviarAHacienda } from '@/modules/conta/services/verifactuService'
 import { PorqueSinIva } from '@/modules/conta/ventas/FacturaVentaBloques'
 import { MeHeEquivocado } from './MeHeEquivocado'
+import { diaYHora } from '@/lib/fechas'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const hora = (iso: string | null) => {
-  if (!iso) return 'pendiente de ti'
-  const d = new Date(iso)
-  const f = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(d)
-  const p = (t: string) => f.find((x) => x.type === t)?.value ?? ''
-  return `${p('day')}/${p('month')} ${p('hour')}:${p('minute')}`
-}
+const hora = (iso: string | null) => (iso ? diaYHora(iso) : 'pendiente de ti')
 
 export function HaciendaDeFactura({ accountId, factura, quien, alRectificar, alCambiar }: {
   accountId: string
