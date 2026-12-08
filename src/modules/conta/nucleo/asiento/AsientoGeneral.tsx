@@ -20,6 +20,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { rutaAsiento, rutaLibroDiario, rutaNuevoAsiento } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useAvisoSalir } from '@/modules/conta/diseno/plantillas/avisoSalir'
 import { useNombreDePestana, useSeVe } from '@/modules/conta/diseno/plantillas/pestana'
@@ -153,6 +154,18 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
   const digitos = base?.cuentas[0]?.code.length ?? 8
   const plan = useMemo(() => (base?.cuentas ?? []).map((c) => ({ code: c.code, nombre: c.oficial })), [base])
   const registrosCuenta = useMemo(() => (base?.cuentas ?? []).map((c) => ({ id: c.id, codigo: c.code, descripcion: c.oficial })), [base])
+  /**
+   * X21 · «No está: crear la …» en la lupa de la cuenta (F4): las dos casillas de «Añadir subcuenta» sin salir del asiento.
+   * La creada entra en la lista de esta pantalla y queda elegida en el apunte (se había perdido con el asiento de ERP10, K12).
+   */
+  const crearCuenta = (q: string, elegir: (r: { id: string; codigo: string; descripcion: string }) => void) => (activa
+    ? <CrearDesdeBuscador accountId={accountId} companyId={activa.id} q={q} quien={userName ?? null}
+        alCrear={(c) => {
+          setBase((x) => (x && !x.cuentas.some((y) => y.id === c.id)
+            ? { ...x, cuentas: [...x.cuentas, { id: c.id, code: c.code, nombre: c.name, oficial: c.name }].sort((a, b) => a.code.localeCompare(b.code)) } : x))
+          elegir({ id: c.id, codigo: c.code, descripcion: c.name })
+        }} />
+    : null)
   const nombreDe = (lista: readonly Opcion[] | undefined, id: string | null) => (id ? lista?.find((o) => o.id === id)?.descripcion ?? '' : '')
 
   const t = totalesDe(apuntes)
@@ -548,6 +561,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
                   <CasillaLupa id="ag-ed-subcuenta" etiqueta="Cuenta" registros={registrosCuenta} valor={ed.cuentaId}
                     resolver={(texto) => { const a = atajoDeSubcuenta(texto, digitos, plan); const c = a.codigo ? registrosCuenta.find((r) => r.codigo === a.codigo) ?? null : null; return { registro: c, abrir: !c } }}
                     poner={(r) => cambiaEd({ cuentaId: r?.id ?? null, codigo: r?.codigo ?? '' })} alIntro={() => siguienteEd('subcuenta')}
+                    crear={crearCuenta}
                     teclas={(e) => teclaEd('subcuenta', e)} />
                 </span>
                 <CasillaPiel id="ag-ed-nombre" readOnly tabIndex={-1} aria-label="Nombre de la cuenta" value={ed1?.oficial ?? ''} title={ed1?.oficial} />
@@ -716,6 +730,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
                   <CasillaLupa id="ag-ed-subcuenta" etiqueta="Subcuenta" registros={registrosCuenta} valor={ed.cuentaId}
                     resolver={(texto) => { const a = atajoDeSubcuenta(texto, digitos, plan); const c = a.codigo ? registrosCuenta.find((r) => r.codigo === a.codigo) ?? null : null; return { registro: c, abrir: !c } }}
                     poner={(r) => cambiaEd({ cuentaId: r?.id ?? null, codigo: r?.codigo ?? '' })} alIntro={() => siguienteEd('subcuenta')}
+                    crear={crearCuenta}
                     teclas={(e) => teclaEd('subcuenta', e)} />
                 </Casilla>
                 <Casilla rotulo="" htmlFor="ag-ed-nombre" gris><input id="ag-ed-nombre" readOnly tabIndex={-1} aria-label="Nombre de la subcuenta" value={ed1?.oficial ?? ''} /></Casilla>

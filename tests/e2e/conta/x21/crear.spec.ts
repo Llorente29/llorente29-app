@@ -2,7 +2,9 @@
 // staging, a 1456 × 816 y a 1366 × 768, en la gestoría de ejemplo del núcleo (la de las K06):
 //   1. La factura recibida, «A qué cuenta de gasto va»: un código de la 602 que no está (lo que Julio quiso hacer
 //      con la 60200001), «No está: crear la …», el nombre e Intro; queda elegida, con su nombre, sin salir de la ficha.
-//   2. Un asiento nuevo, F4 en la cuenta (el otro buscador, BuscarCuentaHoja): lo mismo, sin salir del asiento.
+//   2. Un asiento nuevo, F4 en la cuenta del apunte: desde el K12 (#783) el asiento es el de ERP10 y su F4 abre
+//      «Localización de registros»; si no encaja ninguna, «No está: crear la …» dentro de esa ventana, el nombre e
+//      Intro: la lista se cierra y la cuenta queda elegida en el apunte, con su nombre, sin salir del asiento.
 // No se guarda ni la factura ni el asiento. Los códigos, los siguientes libres de staging en cada pasada; los nombres,
 // inventados con un número (T11).
 
@@ -74,23 +76,27 @@ for (const tam of TAMANOS) {
     await expect(crear).toHaveCount(0)
     await page.screenshot({ path: `${DIR}/recibida-elegida-${tam.width}.png` })
 
-    // 2 · Un asiento nuevo: F4 en la cuenta de la primera línea, un código de la 629 que no está.
+    // 2 · Un asiento nuevo: F4 en la cuenta del apunte (la lupa de ERP10), un código de la 629 que no está.
     await page.goto('/conta/libros/diario/nuevo', { timeout: 30_000 })
-    const linea = zona(page).getByRole('textbox', { name: 'Cuenta de la línea 1' })
-    await expect(linea).toBeVisible({ timeout: 30_000 })
+    const cuenta = zona(page).locator('#ag-ed-subcuenta')
+    await expect(cuenta).toBeVisible({ timeout: 30_000 })
     const otra = await libre(s, '629')
-    await linea.fill(otra)
-    await linea.press('F4')
-    const buscar = zona(page).getByRole('dialog', { name: 'Buscar la cuenta' })
+    await cuenta.fill(otra)
+    await cuenta.press('F4')
+    const buscar = zona(page).getByRole('dialog', { name: 'Localización de registros' })
     await expect(buscar).toBeVisible()
+    await expect(buscar.getByLabel('Buscar')).toHaveValue(otra)
+    await expect(buscar).toContainText(`Ninguno encaja con «${otra}».`)
     await buscar.getByRole('button', { name: `No está: crear la ${otra}` }).click()
     const crear2 = buscar.getByRole('form', { name: 'Añadir subcuenta' })
+    await expect(crear2.getByRole('textbox', { name: 'Código' })).toHaveValue(otra)
     await crear2.getByRole('textbox', { name: 'Nombre' }).fill(`Otros servicios X21 ${n}`)
     await page.screenshot({ path: `${DIR}/asiento-crear-${tam.width}.png` })
     await crear2.getByRole('textbox', { name: 'Nombre' }).press('Enter')
     await expect(buscar).toHaveCount(0, { timeout: 30_000 })
-    await expect(linea).toHaveValue(otra)
-    await expect(zona(page).locator(`tr[data-cuenta="${otra}"]`)).toContainText(`Otros servicios X21 ${n}`, { timeout: 30_000 })
+    await expect(cuenta).toHaveValue(otra)
+    await expect(zona(page).locator('#ag-ed-nombre')).toHaveValue(`Otros servicios X21 ${n}`, { timeout: 30_000 })
+    await expect(zona(page).locator(`[data-cuenta="${otra}"]`).first()).toBeVisible()
     await page.screenshot({ path: `${DIR}/asiento-elegida-${tam.width}.png` })
     expect(errores).toEqual([])
   })

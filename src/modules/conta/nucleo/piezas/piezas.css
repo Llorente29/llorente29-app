@@ -136,6 +136,9 @@
 .kp-lupa-nada { color: var(--kp-gris-tinta); }
 .kp-lupa-alta { margin: 6px 10px 10px; align-self: flex-start; padding: 3px 8px; border: 1px solid transparent; background: none; color: var(--kp-rotulo); cursor: pointer; }
 .kp-lupa-alta[aria-selected='true'] { border-color: var(--kp-rotulo); }
+/* X21 · «No está: crear la …» debajo de la lista, cuando no encaja ninguna cuenta: el enlace y, al pulsarlo, las dos casillas. */
+.kp-lupa-crear { margin: 8px 10px 10px; white-space: normal; }
+.kp-lupa-crear .cx-subcuenta { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
 
 /* ── 6 · El ⊕ y «Otros datos» ───────────────────────────────────────────────────────────────────── */
 .kp-mas { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--kp-rotulo); cursor: pointer; font-size: 13px; flex-shrink: 0; }
