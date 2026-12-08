@@ -1,0 +1,5 @@
+# QBO · Los cuatro clientes de «Asesoría QBO» que tienen su propia cuenta en Sumied (las tres sociedades de «Piri Piri»
+# y la de «Foodint»), enlazados a ella. Julio, 08/12. DATOS: AUTORIZO con su nombre. Solo pone
+# conta_gestoria_cliente.cuenta_propia_account_id en esas cuatro filas; para si alguna no está o ya tiene otra cuenta.
+cuenta: scripts/conta/produccion/cuentas/qbo-enlaza-clientes-con-cuenta.sql
+supabase/migrations/20261215T0200_qbo_enlaza_clientes_con_cuenta.sql

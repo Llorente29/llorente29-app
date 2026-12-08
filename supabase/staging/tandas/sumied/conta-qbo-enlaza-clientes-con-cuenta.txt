@@ -1,0 +1,2 @@
+# QBO enlaza clientes (0200): en staging no hace nada (el despacho no está). Se prueba en el ensayo de producción, con ROLLBACK.
+supabase/migrations/20261215T0200_qbo_enlaza_clientes_con_cuenta.sql

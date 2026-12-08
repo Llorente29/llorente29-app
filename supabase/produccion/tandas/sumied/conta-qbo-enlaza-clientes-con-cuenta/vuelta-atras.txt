@@ -1,0 +1,3 @@
+# Vuelta atrás: los cuatro clientes de «Asesoría QBO» otra vez sin enlace a su cuenta en Sumied.
+cuenta: scripts/conta/produccion/cuentas/qbo-enlaza-clientes-con-cuenta.sql
+supabase/vuelta-atras/20261215T0200_qbo_enlaza_clientes_con_cuenta.down.sql

@@ -1,0 +1,23 @@
+{
+ "_que": "QBO · Enlaza cuatro clientes del despacho a su cuenta propia en Sumied · contexto medido en PRODUCCIÓN en solo lectura (por el conector). Cambia cuatro filas de conta_gestoria_cliente; ninguna tabla ni función. Nada en el camino del pedido.",
+ "medido": "2026-12-08T08:17Z",
+ "tanda": {
+  "supabase/migrations/20261215T0200_qbo_enlaza_clientes_con_cuenta.sql": "469a7046e7acf58e05a8eff0e11fe5a4"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_gestoria_cliente"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_gestoria_cliente": 1592
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
