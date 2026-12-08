@@ -11,7 +11,7 @@
 --      de mes, por la media de septiembre a noviembre; retenciones del 4.º trimestre (la 4751 apuntada, estimado) el
 --      20/01; el IVA del 4.º con el importe ya calculado del modelo en Obligaciones, su día (no estimado); la cuota del préstamo de su cuadro (no la ya pasada ni
 --      la de fuera de los 90 días); el alquiler con su IVA y su retención el día del contrato.
---   4. Un modelo ya pagado no vuelve a salir.
+--   4. Un modelo que no hay que pagar (sin obligación) no sale.
 --   5. Quien no ve la empresa no lee nada (RLS).
 --   6. La vuelta atrás quita la función.
 
@@ -178,16 +178,16 @@ begin
 end $$;
 reset role;
 
--- 4 · Un modelo ya pagado no vuelve a salir ---------------------------------------------------------------------------
-update public.tax_return set status = 'paid', filed_at = now(), filed_via = 'outside', aeat_csv = 'PRUEBAE6T'
- where company_id = 'e6700000-0000-4000-8000-000000000011' and form_code = '303';
+-- 4 · Un modelo que no hay que pagar no sale: el 111 del 4.º, «sin obligación» en Obligaciones ------------------------
+insert into public.tax_return (account_id, company_id, form_code, fiscal_year, cadence, period, due_date, status, not_required_reason)
+values ('e6700000-0000-4000-8000-000000000010', 'e6700000-0000-4000-8000-000000000011', '111', 2026, 'quarterly', '4T', '2027-01-20', 'not_required', 'Prueba E6t');
 set local role authenticated;
 do $$ begin
   if exists (select 1 from jsonb_array_elements(public.conta_tesoreria_prevision('e6700000-0000-4000-8000-000000000011', date '2026-12-08') -> 'salidas') x
-              where x ->> 'cuenta' = '477') then
-    raise exception 'PRUEBA E6t · 4: el 303 pagado sigue saliendo.';
+              where x ->> 'cuenta' = '4751') then
+    raise exception 'PRUEBA E6t · 4: las retenciones sin obligación siguen saliendo.';
   end if;
-  raise notice '4 OK: el modelo pagado no sale.';
+  raise notice '4 OK: el modelo sin obligación no sale.';
 end $$;
 reset role;
 
