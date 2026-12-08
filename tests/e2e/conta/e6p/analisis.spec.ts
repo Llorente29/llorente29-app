@@ -47,7 +47,7 @@ test('E6p · Resumen con las cifras de octubre; las pestañas que aún no están
 
   await expect(tabs.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true')
   // Las que aún no están (las que se encienden las prueban sus e2e: e6ci, …).
-  for (const n of ['Balance y ratios', 'Tesorería', 'Analítica', 'Presupuesto']) {
+  for (const n of ['Analítica', 'Presupuesto']) {
     const t = tabs.getByRole('tab', { name: n })
     await expect(t).toBeDisabled()
     await expect(t).toHaveAttribute('title', 'Aún no está en Sumied')
