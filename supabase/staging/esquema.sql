@@ -33629,7 +33629,10 @@ begin
       if v_porque is null then
         v_quitar := true;
       else
-        perform public.journal_entry_anular(v_e.id, 'Deshecho en Bancos: ' || trim(p_motivo), current_date, public.conta_nombre_actor());
+        -- 0200 (Julio, 08/12): el contraasiento, con la fecha del asiento que anula: el par deja el saldo del banco
+        -- como si no hubiera pasado nada, en cualquier fecha. Con el mes cerrado, journal_entry_anular lo lleva al
+        -- primer día abierto.
+        perform public.journal_entry_anular(v_e.id, 'Deshecho en Bancos: ' || trim(p_motivo), v_e.entry_date, public.conta_nombre_actor());
         v_que := format('su asiento %s/%s se anula con un contraasiento: %s', v_e.series, v_e.number, v_porque);
       end if;
     end if;
