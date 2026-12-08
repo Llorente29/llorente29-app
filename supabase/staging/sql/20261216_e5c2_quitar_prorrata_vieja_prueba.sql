@@ -15,6 +15,12 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '120s';
+-- El manifiesto de staging pasa la 1510 antes que esta prueba, en la misma sesión: si ya está, se deshace primero (con su
+-- vuelta atrás) para probarla desde el principio; y si staging aún no tiene la 1500 (la E5c), se pasa antes.
+select (to_regprocedure('public.conta_empresa_prorrata(uuid,numeric)') is null) as ya_1510 \gset
+\if :ya_1510
+\i supabase/vuelta-atras/20261216T1510_e5c2_quitar_prorrata_vieja.down.sql
+\endif
 select not exists (select 1 from pg_constraint where conname = 'company_tax_profile_prorrata_a_la_par') as falta_1500 \gset
 \if :falta_1500
 \i supabase/migrations/20261216T1500_e5c_prorrata_un_dato.sql
