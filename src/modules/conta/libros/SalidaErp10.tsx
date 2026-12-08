@@ -29,7 +29,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { Link } from 'react-router-dom'
 import { rutaAjustes, rutaAsiento, rutaCierres, rutaFacturasCuotas } from '@/config/navegacion'
 import { useLeer, useLeerConservando, useLibros } from '@/modules/conta/libros/contexto'
-import { fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { diaYHora, fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
 import { XML_ASIENTOS, XML_RECIBIDAS, XML_SUBCUENTAS } from '@/modules/conta/erp10/configuracion'
 import { armarSalida, comprimirPdfs, importe, mesEnPalabras, mesesDesde, prepararDescarga, soloUna, type Clase, type FilaQueSale, type Salida } from '@/modules/conta/erp10/salida'
@@ -301,7 +301,7 @@ export function SalidaErp10() {
       const [base, envios] = await Promise.all([leerComprobar(L.companyId, hasta), leerEnviosErp10(L.accountId, L.companyId)])
       const r = await leerSaldosErp10(L.companyId, base.desde, hasta, documentosACasar(envios))
       setCasar({ envios, docs: r.documentos })
-      const hora = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(r.leidoEn)).replace(',', '')
+      const hora = diaYHora(r.leidoEn)
       setSubido({ nombre: `ERP10, leído el ${hora}`, fecha: hasta, avisos: [], cabecera: [`hasta ${hasta.slice(8, 10)}/${hasta.slice(5, 7)}/${hasta.slice(0, 4)}`], filas: r.filas, leidoEn: hora })
       setElegida(null)
       setVueltaC((v) => v + 1)
