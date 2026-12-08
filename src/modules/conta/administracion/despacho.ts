@@ -84,13 +84,16 @@ export interface Presentador {
 const txt = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
 const color = (v: unknown): string => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : '')
 
-/** Pura: de la fila de `accounts`, lo que pinta «Datos e imagen». Sin inventar nada. */
+/**
+ * Pura: de la fila de `accounts`, lo GUARDADO de «Datos e imagen». Sin inventar nada. El correo y el teléfono son los
+ * de contacto del despacho (contacto_email, contacto_telefono), aparte de los de cobro (Julio, 08/12).
+ */
 export function datosDeLaFila(f: Record<string, unknown> | null): DatosDespacho {
   const x = f ?? {}
   const si = (v: unknown, defecto: boolean) => (typeof v === 'boolean' ? v : defecto)
   return {
-    nombre: txt(x.name) ?? '', razonSocial: txt(x.legal_name) ?? '', nif: txt(x.cif) ?? '', correo: txt(x.billing_email) ?? '',
-    telefono: txt(x.billing_phone) ?? '', direccion: txt(x.despacho_direccion) ?? '',
+    nombre: txt(x.name) ?? '', razonSocial: txt(x.legal_name) ?? '', nif: txt(x.cif) ?? '', correo: txt(x.contacto_email) ?? '',
+    telefono: txt(x.contacto_telefono) ?? '', direccion: txt(x.despacho_direccion) ?? '',
     empresaId: txt(x.despacho_empresa_id),
     colorPrincipal: color(x.despacho_color_principal), colorAcento: color(x.despacho_color_acento), pie: txt(x.despacho_pie) ?? '',
     listadoFecha: si(x.despacho_listado_fecha, true), listadoHora: si(x.despacho_listado_hora, true),
@@ -98,13 +101,29 @@ export function datosDeLaFila(f: Record<string, unknown> | null): DatosDespacho 
   }
 }
 
-/** Pura: el presentador del depósito, de la fila de `accounts` (lo de antes). */
+/**
+ * Pura · Lo que sale al abrir: lo guardado y, si el correo o el teléfono de contacto están vacíos, los de cobro
+ * (billing_email, billing_phone) PROPUESTOS (Julio, 08/12: «la primera vez se proponen rellenadas con billing_email/
+ * billing_phone, pero se guardan en las suyas»). Al guardar van a contacto_*; los de cobro no se tocan nunca.
+ */
+export function inicialDeLaFila(f: Record<string, unknown> | null): { datos: DatosDespacho; propuestos: { correo: boolean; telefono: boolean } } {
+  const x = f ?? {}
+  const datos = datosDeLaFila(f)
+  const correo = !datos.correo && !!txt(x.billing_email)
+  const telefono = !datos.telefono && !!txt(x.billing_phone)
+  return {
+    datos: { ...datos, correo: correo ? String(txt(x.billing_email)) : datos.correo, telefono: telefono ? String(txt(x.billing_phone)) : datos.telefono },
+    propuestos: { correo, telefono },
+  }
+}
+
+/** Pura: el presentador del depósito, de la fila de `accounts` (lo de antes); correo y teléfono, los de contacto o, sin ellos, los de cobro. */
 export function presentadorDeLaFila(f: Record<string, unknown> | null): Presentador {
   const x = f ?? {}
   const b = x.billing_address && typeof x.billing_address === 'object' ? x.billing_address as Record<string, unknown> : {}
   return {
     nif: txt(x.cif), nombre: txt(x.legal_name), domicilio: txt(b.street), codigoPostal: txt(b.postalCode), poblacion: txt(b.city),
-    provincia: txt(b.province), telefono: txt(x.billing_phone), correo: txt(x.billing_email),
+    provincia: txt(b.province), telefono: txt(x.contacto_telefono) ?? txt(x.billing_phone), correo: txt(x.contacto_email) ?? txt(x.billing_email),
   }
 }
 
@@ -153,7 +172,11 @@ export function lineaDelListado(d: Pick<DatosDespacho, 'listadoFecha' | 'listado
 
 export interface Configuracion {
   esAdmin: boolean
+  /** Lo guardado. */
   datos: DatosDespacho
+  /** Lo que sale al abrir (lo guardado y, si faltan, el correo y el teléfono de cobro propuestos) y qué es propuesto. */
+  inicial: DatosDespacho
+  propuestos: { correo: boolean; telefono: boolean }
   presentador: Presentador
   administrador: string | null
   empresas: EmpresaDeLaCuenta[]
@@ -192,7 +215,8 @@ export async function leerConfiguracion(cuenta: string): Promise<Configuracion> 
   ])
   if (fila.error) throw new Error(mensaje('No se ha podido leer la configuración', fila.error))
   const f = (fila.data as Record<string, unknown> | null) ?? null
-  return { esAdmin: esAdmin === true, datos: datosDeLaFila(f), presentador: presentadorDeLaFila(f), administrador: administradorDe(usuarios ?? []), empresas, logoDespacho: txt(f?.logo_url) }
+  const ini = inicialDeLaFila(f)
+  return { esAdmin: esAdmin === true, datos: datosDeLaFila(f), inicial: ini.datos, propuestos: ini.propuestos, presentador: presentadorDeLaFila(f), administrador: administradorDe(usuarios ?? []), empresas, logoDespacho: txt(f?.logo_url) }
 }
 
 /** Guarda los datos y la imagen; si la dirección ha cambiado, también la dirección (con su función de siempre). */

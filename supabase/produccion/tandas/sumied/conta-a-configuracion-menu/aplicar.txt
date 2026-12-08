@@ -1,11 +1,16 @@
 # E6 · Configuración con el menú a la izquierda · primera parte, «Datos e imagen del despacho» (decisión de Julio,
 # 07/12 23:50). Rama conta/a-configuracion-menu. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   0100  AÑADE: ocho columnas en accounts (nulas o con valor por defecto: la empresa del despacho, dos colores, el pie y
-#         las cuatro casillas de los listados; tres con su restricción junto a la columna) y dos funciones nuevas
+#   0100  AÑADE: diez columnas en accounts (nulas o con valor por defecto: el correo y el teléfono de contacto, aparte de
+#         los de cobro; la empresa del despacho, dos colores, el pie y las cuatro casillas de los listados; cinco con su
+#         restricción junto a la columna) y dos funciones nuevas
 #         (conta_despacho_datos_poner y conta_despacho_logo_poner, solo para el administrador del despacho). No cambia
 #         ninguna fila ni ninguna función que exista. accounts no está en el camino del pedido.
 #
-# No debería pedir «autorizo». El real lo lanza Julio.
+#   0101  DATOS (Julio, 08/12 01:00): la empresa del despacho de «Asesoría QBO» es QBO INTEGRITY S.L. (código 1000).
+#         Una fila de accounts, solo si sigue vacía y si la empresa es de la cuenta y se llama así. AUTORIZO con su nombre.
+#
+# La 0100 no pide «autorizo»; la 0101, sí. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/a-configuracion-menu.sql
 supabase/migrations/20261215T0100_a_configuracion_despacho.sql
+supabase/migrations/20261215T0101_a_qbo_empresa_del_despacho.sql

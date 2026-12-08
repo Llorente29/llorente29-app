@@ -9,7 +9,7 @@ vi.mock('@/lib/supabase', () => ({ supabase: null, isSupabaseEnabled: false }))
 
 const {
   APARTADOS, MENU, aLaBase, administradorDe, apartadoQueSeAbre, coloresDeLaImagen, datosDeLaFila, elegirLogo, hayCambios,
-  lineaDelListado, motivoLogoNoValido, porQueNoSeGuarda, presentadorDeLaFila, rutaDeUrl,
+  inicialDeLaFila, lineaDelListado, motivoLogoNoValido, porQueNoSeGuarda, presentadorDeLaFila, rutaDeUrl,
 } = await import('@/modules/conta/administracion/despacho')
 
 const leer = (p: string) => readFileSync(resolve(__dirname, '../../../../..', p), 'utf8')
@@ -19,6 +19,10 @@ const estilo = leer('src/modules/conta/administracion/configuracion.css')
 const mapa = leer('src/modules/conta/nucleo/mapa.ts')
 const sql = leer('supabase/migrations/20261215T0100_a_configuracion_despacho.sql')
 const vuelta = leer('supabase/vuelta-atras/20261215T0100_a_configuracion_despacho.down.sql')
+const qbo = leer('supabase/migrations/20261215T0101_a_qbo_empresa_del_despacho.sql')
+const qboVuelta = leer('supabase/vuelta-atras/20261215T0101_a_qbo_empresa_del_despacho.down.sql')
+const tanda = leer('supabase/produccion/tandas/sumied/conta-a-configuracion-menu/aplicar.txt')
+const tandaVuelta = leer('supabase/produccion/tandas/sumied/conta-a-configuracion-menu/vuelta-atras.txt')
 
 const base = () => datosDeLaFila({ name: 'Asesoría Ejemplo', despacho_direccion: 'ejemplo' })
 
@@ -47,14 +51,28 @@ describe('los datos del despacho', () => {
     const d = datosDeLaFila(null)
     expect(d).toMatchObject({ nombre: '', razonSocial: '', nif: '', correo: '', telefono: '', direccion: '', empresaId: null, colorPrincipal: '', colorAcento: '', pie: '' })
     expect([d.listadoFecha, d.listadoHora, d.listadoUsuario, d.listadoFilasAlternas]).toEqual([true, true, false, false])
-    const e = datosDeLaFila({ name: ' Asesoría ', legal_name: 'ASESORÍA S.L.', cif: 'B00000000', billing_email: 'a@b.es', billing_phone: '910000000',
+    const e = datosDeLaFila({ name: ' Asesoría ', legal_name: 'ASESORÍA S.L.', cif: 'B00000000', contacto_email: 'a@b.es', contacto_telefono: '910000000', billing_email: 'cobro@b.es', billing_phone: '600000000',
       despacho_direccion: 'ase', despacho_empresa_id: 'e1', despacho_color_principal: '#0B4F7C', despacho_color_acento: 'rojo', despacho_pie: 'Pie',
       despacho_listado_fecha: false, despacho_listado_hora: true, despacho_listado_usuario: true, despacho_listado_filas_alternas: true })
     expect(e).toEqual({ nombre: 'Asesoría', razonSocial: 'ASESORÍA S.L.', nif: 'B00000000', correo: 'a@b.es', telefono: '910000000', direccion: 'ase', empresaId: 'e1',
       colorPrincipal: '#0b4f7c', colorAcento: '', pie: 'Pie', listadoFecha: false, listadoHora: true, listadoUsuario: true, listadoFilasAlternas: true })
   })
+  it('el correo y el teléfono de contacto, aparte de los de cobro: vacíos, se proponen los de cobro (Julio, 08/12)', () => {
+    const vacio = inicialDeLaFila({ name: 'X', billing_email: 'cobro@b.es', billing_phone: '600000000' })
+    expect([vacio.datos.correo, vacio.datos.telefono]).toEqual(['cobro@b.es', '600000000'])
+    expect(vacio.propuestos).toEqual({ correo: true, telefono: true })
+    expect(datosDeLaFila({ name: 'X', billing_email: 'cobro@b.es' }).correo).toBe('')
+    const suyo = inicialDeLaFila({ name: 'X', contacto_email: 'hola@b.es', billing_email: 'cobro@b.es' })
+    expect(suyo.datos.correo).toBe('hola@b.es')
+    expect(suyo.propuestos).toEqual({ correo: false, telefono: false })
+    // Guardar los manda como correo y teléfono (la base los pone en contacto_*), y la base no toca los de cobro.
+    expect(aLaBase(vacio.datos)).toMatchObject({ correo: 'cobro@b.es', telefono: '600000000' })
+    expect(sql).toMatch(/contacto_email = v_correo, contacto_telefono = v_tel/)
+    const funcion = sql.slice(sql.indexOf('create or replace function public.conta_despacho_datos_poner'), sql.indexOf('create or replace function public.conta_despacho_logo_poner'))
+    expect(funcion).not.toMatch(/billing_email\s*=|billing_phone\s*=/)
+  })
   it('el presentador del depósito: los datos de la cuenta, como antes', () => {
-    expect(presentadorDeLaFila({ cif: 'B00000000', legal_name: 'EJEMPLO S.L.', billing_phone: '910000000', billing_email: 'a@b.es',
+    expect(presentadorDeLaFila({ cif: 'B00000000', legal_name: 'EJEMPLO S.L.', billing_phone: '600000000', contacto_telefono: '910000000', billing_email: 'a@b.es',
       billing_address: { street: 'Calle 1', postalCode: '28000', city: 'Madrid', province: 'Madrid' } }))
       .toEqual({ nif: 'B00000000', nombre: 'EJEMPLO S.L.', domicilio: 'Calle 1', codigoPostal: '28000', poblacion: 'Madrid', provincia: 'Madrid', telefono: '910000000', correo: 'a@b.es' })
     expect(Object.values(presentadorDeLaFila(null)).every((v) => v === null)).toBe(true)
@@ -181,8 +199,8 @@ describe('la pantalla: fiel a la maqueta E6', () => {
 })
 
 describe('la migración: solo añade', () => {
-  it('ocho columnas nulas o con valor por defecto (sus restricciones, con la columna) y dos funciones nuevas; fuera de las funciones, sin update, delete ni drop', () => {
-    expect(sql.match(/add column if not exists/g)?.length).toBe(8)
+  it('diez columnas nulas o con valor por defecto (sus restricciones, con la columna) y dos funciones nuevas; fuera de las funciones, sin update, delete ni drop', () => {
+    expect(sql.match(/add column if not exists/g)?.length).toBe(10)
     const fuera = sql.replace(/--[^\n]*/g, '').replace(/\$\$[\s\S]*?\$\$/g, '')
     expect(fuera).not.toMatch(/^\s*(update|delete|drop|truncate)\b/im)
     expect(fuera).toMatch(/add column if not exists despacho_listado_fecha boolean not null default true/)
@@ -195,9 +213,23 @@ describe('la migración: solo añade', () => {
     expect(sql).toMatch(/'\/storage\/v1\/object\/public\/account-logos\/' \|\| p_account::text \|\| '\/'/)
   })
   it('la vuelta atrás quita lo que añade', () => {
-    for (const c of ['despacho_empresa_id', 'despacho_color_principal', 'despacho_color_acento', 'despacho_pie', 'despacho_listado_fecha', 'despacho_listado_hora', 'despacho_listado_usuario', 'despacho_listado_filas_alternas'])
+    for (const c of ['contacto_email', 'contacto_telefono', 'despacho_empresa_id', 'despacho_color_principal', 'despacho_color_acento', 'despacho_pie', 'despacho_listado_fecha', 'despacho_listado_hora', 'despacho_listado_usuario', 'despacho_listado_filas_alternas'])
       expect(vuelta).toContain(`drop column if exists ${c};`)
     expect(vuelta).toMatch(/drop function if exists public\.conta_despacho_datos_poner\(uuid, jsonb\)/)
     expect(vuelta).toMatch(/drop function if exists public\.conta_despacho_logo_poner\(uuid, text\)/)
+  })
+})
+
+describe('la 0101: la empresa del despacho de «Asesoría QBO» (Julio, 08/12)', () => {
+  it('QBO INTEGRITY S.L., solo si sigue vacía y si la empresa es de la cuenta y se llama así', () => {
+    expect(qbo).toMatch(/set despacho_empresa_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'/)
+    expect(qbo).toMatch(/where a\.id = 'f4e8032d-510a-4e57-914c-4b67732d8655'/)
+    expect(qbo).toMatch(/and a\.despacho_empresa_id is null/)
+    expect(qbo).toMatch(/c\.account_id = a\.id and c\.legal_name = 'QBO INTEGRITY S\.L\.'/)
+  })
+  it('su vuelta atrás la vacía solo si sigue siendo la suya, y va antes que la de la 0100', () => {
+    expect(qboVuelta).toMatch(/and despacho_empresa_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'/)
+    expect(tanda.indexOf('20261215T0100')).toBeLessThan(tanda.indexOf('20261215T0101'))
+    expect(tandaVuelta.indexOf('20261215T0101')).toBeLessThan(tandaVuelta.indexOf('20261215T0100_a_configuracion_despacho.down'))
   })
 })

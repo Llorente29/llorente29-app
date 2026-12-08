@@ -1,5 +1,7 @@
-# E6 · Configuración › Datos e imagen del despacho: la 0100 solo añade (ocho columnas nulas o con valor por defecto en
-# accounts, con sus restricciones, y dos funciones nuevas: puede ir de verdad desde la rama). La prueba, detrás, en ROLLBACK.
+# E6 · Configuración › Datos e imagen del despacho: la 0100 solo añade (diez columnas nulas o con valor por defecto en
+# accounts, con sus restricciones, y dos funciones nuevas: puede ir de verdad desde la rama). La 0101 pone la empresa del
+# despacho de QBO, que en staging no está: no cambia nada. La prueba, detrás, en ROLLBACK.
 # La e2e no la necesita: la pantalla lee accounts con «*» y las escrituras se simulan.
 supabase/migrations/20261215T0100_a_configuracion_despacho.sql
+supabase/migrations/20261215T0101_a_qbo_empresa_del_despacho.sql
 supabase/staging/sql/20261215_a_configuracion_despacho_prueba.sql

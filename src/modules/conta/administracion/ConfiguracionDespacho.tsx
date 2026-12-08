@@ -29,6 +29,7 @@ import './configuracion.css'
 
 type Aviso = { tono: 'bien' | 'mal'; texto: string } | null
 
+const PROPUESTO = 'Propuesto: el de cobro de la cuenta. Al guardar queda como el de contacto del despacho; el de cobro no cambia.'
 const NOTA_BARRA = 'Lo del despacho es para todo el despacho; lo de cada empresa va en su ficha.'
 
 export default function ConfiguracionDespacho() {
@@ -41,14 +42,14 @@ export default function ConfiguracionDespacho() {
 
   const leer = useCallback(async (cuenta: string) => {
     const c = await leerConfiguracion(cuenta)
-    setConf(c); setDatos(c.datos)
+    setConf(c); setDatos(c.inicial)
     return c
   }, [])
 
   useEffect(() => {
     let vivo = true
     if (activeAccountId) {
-      leerConfiguracion(activeAccountId).then((c) => { if (vivo) { setConf(c); setDatos(c.datos) } })
+      leerConfiguracion(activeAccountId).then((c) => { if (vivo) { setConf(c); setDatos(c.inicial) } })
         .catch(() => { if (vivo) setAviso({ tono: 'mal', texto: 'No se ha podido leer la configuración.' }) })
     }
     return () => { vivo = false }
@@ -76,12 +77,12 @@ export default function ConfiguracionDespacho() {
 
   function deshacer() {
     if (!conf) return
-    setDatos(conf.datos); setAviso(null)
+    setDatos(conf.inicial); setAviso(null)
   }
 
   function teclas(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'F2') { e.preventDefault(); void guardar() }
-    else if (e.key === 'Escape' && cambiado && !e.defaultPrevented) { e.preventDefault(); deshacer() }
+    else if (e.key === 'Escape' && conf && hayCambios(datos, conf.inicial) && !e.defaultPrevented) { e.preventDefault(); deshacer() }
   }
 
   const grupo = MENU.find((g) => g.apartados.some((a) => a.id === apartado))?.nombre ?? 'Despacho'
@@ -90,7 +91,7 @@ export default function ConfiguracionDespacho() {
     <div className="acg" data-pantalla="configuracion" onKeyDown={teclas}>
       <BarraHerramientas etiqueta="Configuración">
         <BotonBarra icono={<Save aria-hidden="true" />} etiqueta="Guardar" tecla="F2" destacado disabled={!esAdmin || !cambiado || ocupado} onClick={() => { void guardar() }} />
-        <BotonBarra icono={<Undo2 aria-hidden="true" />} etiqueta="Deshacer los cambios" tecla="Esc" destacado disabled={!cambiado || ocupado} onClick={deshacer} />
+        <BotonBarra icono={<Undo2 aria-hidden="true" />} etiqueta="Deshacer los cambios" tecla="Esc" destacado disabled={!conf || !hayCambios(datos, conf.inicial) || ocupado} onClick={deshacer} />
         <SeparadorBarra />
         {aviso
           ? <span className={`acg-nota acg-${aviso.tono}`} role={aviso.tono === 'mal' ? 'alert' : 'status'}>{aviso.texto}</span>
@@ -143,6 +144,8 @@ function DatosEImagen({ cuenta, conf, datos, setDatos, esAdmin, alAviso, alCambi
 }) {
   const poner = <K extends keyof DatosDespacho>(k: K, v: DatosDespacho[K]) => setDatos((d) => ({ ...d, [k]: v }))
   const solo = !esAdmin
+  // El correo y el teléfono de cobro, propuestos mientras sigan como se propusieron (al guardar van a los de contacto).
+  const propuesto = (k: 'correo' | 'telefono') => !!conf?.propuestos[k] && datos[k] === conf.inicial[k]
   const empresas = conf?.empresas ?? []
   const empresa = empresas.find((e) => e.id === datos.empresaId) ?? null
   const principal = datos.colorPrincipal || COLOR_PRINCIPAL
@@ -214,8 +217,14 @@ function DatosEImagen({ cuenta, conf, datos, setDatos, esAdmin, alAviso, alCambi
             </Campo>
           </div>
           <div className="acg-dos">
-            <Campo rotulo="Correo de contacto"><Casilla type="email" value={datos.correo} readOnly={solo} onChange={(e) => poner('correo', e.target.value)} /></Campo>
-            <Campo rotulo="Teléfono"><Casilla codigo type="tel" value={datos.telefono} readOnly={solo} onChange={(e) => poner('telefono', e.target.value)} /></Campo>
+            <Campo rotulo="Correo de contacto">
+              <Casilla type="email" value={datos.correo} readOnly={solo} viene={propuesto('correo') ? 'propuesto' : undefined}
+                title={propuesto('correo') ? PROPUESTO : undefined} onChange={(e) => poner('correo', e.target.value)} />
+            </Campo>
+            <Campo rotulo="Teléfono">
+              <Casilla codigo type="tel" value={datos.telefono} readOnly={solo} viene={propuesto('telefono') ? 'propuesto' : undefined}
+                title={propuesto('telefono') ? PROPUESTO : undefined} onChange={(e) => poner('telefono', e.target.value)} />
+            </Campo>
           </div>
           <EmpresaDelDespacho empresas={empresas} empresa={empresa} solo={solo} elegir={(id) => poner('empresaId', id)} alAviso={alAviso} />
         </Tarjeta>

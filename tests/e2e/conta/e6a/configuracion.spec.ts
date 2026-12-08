@@ -50,7 +50,10 @@ test('E6 · con lo de staging: el menú, «Datos e imagen» con los datos de la 
   await expect(page.getByLabel('Empresa del despacho', { exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Cómo sale un listado' })).toContainText('Balance de sumas y saldos')
   await expect(page.getByRole('checkbox', { name: 'Fecha en los listados' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  // «Guardar» empieza apagado salvo que se propongan el correo o el teléfono de cobro (contacto vacío, Julio 08/12).
+  const propuestos = await page.locator('.acg [data-viene="propuesto"]').count()
+  if (propuestos === 0) await expect(page.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  else await expect(page.getByRole('button', { name: 'Guardar' })).toBeEnabled()
 
   await menu.getByRole('button', { name: 'Modelos y depósito' }).click()
   await expect(page.getByRole('region', { name: 'Presentador del depósito de cuentas' })).toBeVisible()
@@ -76,7 +79,7 @@ test('E6 · simulado: cambiar el pie enciende «Guardar»; F2 manda los datos y 
 
   await page.getByRole('button', { name: 'Deshacer los cambios' }).click()
   await expect(pie).toHaveValue(antes)
-  await expect(guardar).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Deshacer los cambios' })).toBeDisabled()
 
   await pie.fill('Pie de prueba E6')
   await page.getByRole('checkbox', { name: 'Usuario' }).check()
