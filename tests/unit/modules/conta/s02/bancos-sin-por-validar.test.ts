@@ -4,6 +4,7 @@
 // bandeja, sin su número en ninguna parte y con el texto que dice la verdad («ya están contabilizados»).
 // Sustituye a pr2-bancos-validar.test.ts (S02 · PR 2, 22/10), que probaba la bandeja.
 
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { MovimientoBanco } from '@/modules/conta/lib/bancosVista'
 import { BANDEJAS, bandejaDe, cuadreDe, enBandeja } from '@/modules/conta/lib/conciliarVista'
@@ -56,7 +57,7 @@ describe('lo que dice al conciliar: ya está contabilizado', () => {
 })
 
 describe('el número de Bancos en el menú y el Inicio: para confirmar y por aclarar', () => {
-  it('bancos_validar de la base ya no suma ni sale en el chip', () => {
+  it('el chip: para confirmar y por aclarar, sin «por validar»', () => {
     const c = cuentasDePendientes({ comprasDecidir: 0, facturasParaMirar: 0, facturasPorAclarar: 0, asientosPorValidar: 0, bancosConfirmar: 5, bancosAclarar: 57 })
     expect(c.bancos).toBe(62)
     expect(c).not.toHaveProperty('bancosValidar')
@@ -68,5 +69,36 @@ describe('un asiento del banco que quedara propuesto (de antes del R08) se decid
   it('no tiene otro sitio: Bancos ya no lo valida', () => {
     expect(seDecideEnSuSitio({ estado: 'propuesto', origen: 'bank' })).toBeNull()
     expect(Object.keys(NOMBRE_SITIO)).not.toContain('bancos')
+  })
+})
+
+// La base, igual (20261216T0100, Julio, 08/12): conta_pendientes sin bancos_validar, y el contador de Asientos ya no
+// aparta lo propuesto del banco (lo mismo que dice lib/diario: se decide en Asientos).
+describe('la base: conta_pendientes sin «Por validar» de Bancos', () => {
+  const MIG = 'supabase/migrations/20261216T0100_bancos_quitar_validar_de_la_base.sql'
+  const DOWN = 'supabase/vuelta-atras/20261216T0100_bancos_quitar_validar_de_la_base.down.sql'
+  const sinComentarios = (s: string) => s.replace(/--.*$/gm, '')
+  const t = readFileSync(MIG, 'utf8')
+  const cuerpo = sinComentarios(t.slice(t.indexOf('create or replace function public.conta_pendientes'), t.indexOf('end $$;')))
+
+  it('devuelve sus siete claves, sin bancos_validar, y no mira los casados', () => {
+    const ret = cuerpo.slice(cuerpo.indexOf('return jsonb_build_object('))
+    expect([...ret.matchAll(/'([a-z_]+)', /g)].map((m) => m[1])).toEqual(['compras_decidir', 'compras_filas', 'facturas_para_mirar', 'facturas_por_aclarar',
+      'asientos_por_validar', 'bancos_confirmar', 'bancos_aclarar'])
+    expect(cuerpo).not.toMatch(/bancos_validar|v_validar|bank_match|'casado'/)
+  })
+  it('asientos_por_validar solo aparta lo propuesto de una recibida (no el banco), como seDecideEnSuSitio', () => {
+    expect(cuerpo).toContain("and not (e.status = 'propuesto' and e.source_type = 'supplier_invoice')")
+    expect(cuerpo).not.toMatch(/source_type in \(/)
+    expect(seDecideEnSuSitio({ estado: 'propuesto', origen: 'bank' })).toBeNull()
+    expect(seDecideEnSuSitio({ estado: 'propuesto', origen: 'supplier_invoice' })).toBe('recibidas')
+  })
+  it('cambia en caliente, declarado, con respaldo antes y su vuelta atrás desde el respaldo', () => {
+    expect(t.split('\n').filter((l) => /^-- cambia:/.test(l))).toEqual([
+      '-- cambia: public.conta_pendientes · prueba: supabase/staging/sql/20261216_bancos_quitar_validar_de_la_base_prueba.sql'])
+    expect(t.indexOf("select public._respaldar_funcion('public.conta_pendientes(uuid)', '20261216T0100_bancos_quitar_validar_de_la_base');"))
+      .toBeLessThan(t.indexOf('create or replace function public.conta_pendientes'))
+    expect(readFileSync(DOWN, 'utf8')).toContain("select public._restaurar_funcion('public.conta_pendientes(uuid)', '20261216T0100_bancos_quitar_validar_de_la_base');")
+    expect(sinComentarios(t)).not.toMatch(/\b(insert\s+into|update\s+public\.|delete\s+from|grant|revoke|drop\s+)/i)
   })
 })
