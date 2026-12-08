@@ -193,6 +193,23 @@ describe.skipIf(!listo)('el carril perdido (en un Postgres de verdad)', () => {
     expect(c.status).toBe(1)
     expect(c.salida).toMatch(/::error title=Staging no contesta::Staging no contesta desde las \d\d:\d\d:\d\d UTC \(0 min\)/)
   }, 30_000)
+
+  // 08/12 · El cuelgue de la #995 y de la noche de main del 06/12: staging cae con un psql
+  // a medias dentro de asegurar, ese psql no vuelve nunca y el trozo espera 3 h. Con el tope
+  // de las llamadas cortas (CARRIL_Q_MAX_S) y del flock, sale en rojo diciendo que no contesta.
+  it('un psql que se queda colgado (staging caído a mitad): comprobar no espera para siempre', () => {
+    const a = carpeta()
+    expect(carril('coger', 'run 10 · trozo 3/3', a, '901').status).toBe(0)
+    matar(a, 'vigilante.pid')
+    const colgado = join(a, 'psql-colgado')
+    writeFileSync(colgado, '#!/usr/bin/env bash\nsleep 600\n')
+    chmodSync(colgado, 0o755)
+    const t0 = Date.now()
+    const c = carril('comprobar', 'run 10 · trozo 3/3', a, '901', { PSQL: colgado, CARRIL_Q_MAX_S: '2', CARRIL_FLOCK_MAX_S: '5' })
+    expect(Date.now() - t0).toBeLessThan(20_000)
+    expect(c.status).toBe(1)
+    expect(c.salida).toMatch(/Staging no contesta/)
+  }, 40_000)
 })
 
 describe('el carril perdido: los tiempos de verdad', () => {

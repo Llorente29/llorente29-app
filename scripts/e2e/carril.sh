@@ -121,6 +121,13 @@ mkdir -p "$CARRIL_DIR"
 
 # psql de un tiro contra staging, con quién es en application_name.
 q() { PGAPPNAME="e2e-carril · ${CARRIL_YO:-?}" "$PSQL" "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
+# Las llamadas CORTAS (dueno, reserva) con tope: si staging cae a mitad de una,
+# el psql no vuelve nunca y, dentro de asegurar, se quedaba con el flock cogido
+# y colgaba el trozo hasta su tope de 3 h (08/12: así se colgaron la #995 y la
+# noche de main del 06/12). Con el tope, la llamada falla y asegurar dice
+# «staging no contesta» (2), como cuando no conecta.
+Q_MAX_S=${CARRIL_Q_MAX_S:-60}
+qc() { timeout --kill-after=5 "$Q_MAX_S" "$PSQL" "$DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
 
 numero() {
   [ -s "$CARRIL_DIR/numero" ] || { echo "::error::No hay carril cogido (falta $CARRIL_DIR/numero)." >&2; exit 1; }
@@ -144,10 +151,12 @@ guardian() {
   echo $! > "$CARRIL_DIR/$nombre.pid"
 }
 
-# Espera a que el guardián <nombre> diga «$1 …» (o muera). Devuelve la línea.
+# Espera a que el guardián <nombre> diga «$1 …» (o muera, o pasen <max> s si se
+# da). Devuelve la línea.
 esperar_linea() {
-  local que=$1 nombre=${2:-guardian} linea pid
+  local que=$1 nombre=${2:-guardian} max=${3:-0} linea pid t0
   pid=$(cat "$CARRIL_DIR/$nombre.pid")
+  t0=$(date +%s)
   while :; do
     linea=$(grep -m1 "^$que" "$CARRIL_DIR/$nombre.log" || true)
     [ -n "$linea" ] && { echo "$linea"; return 0; }
@@ -155,6 +164,10 @@ esperar_linea() {
       echo "::error::El guardián «$nombre» se ha parado sin «$que»:" >&2
       cat "$CARRIL_DIR/$nombre.log" >&2
       return 1
+    fi
+    if [ "$max" -gt 0 ] && [ $(( $(date +%s) - t0 )) -ge "$max" ]; then
+      echo "::warning::El guardián «$nombre» no ha dicho «$que» en $max s." >&2
+      return 2
     fi
     sleep 1
   done
@@ -171,7 +184,7 @@ quien_hay() {
 reserva() {
   local i out
   for i in 1 2 3; do
-    if out=$(q -A -t -v op="$1" -v id="$2" -v quien="$3" -v modo="$4" -v caduca="$CADUCA_S" -f "$SQL/barrera.sql" 2>&1); then
+    if out=$(PGAPPNAME="e2e-carril · ${CARRIL_YO:-?}" qc -A -t -v op="$1" -v id="$2" -v quien="$3" -v modo="$4" -v caduca="$CADUCA_S" -f "$SQL/barrera.sql" 2>&1); then
       printf '%s\n' "$out"; return 0
     fi
     [ "$i" -lt 3 ] && sleep "$i"
@@ -259,7 +272,7 @@ matar_guardian() {
 token() { cat "$CARRIL_DIR/token" 2>/dev/null || true; }
 # dueno <op> <n> [previo] [bpid]: una llamada corta a dueno.sql.
 dueno() {
-  q -A -t -v op="$1" -v n="$2" -v previo="${3:-}" -v bpid="${4:-}" -v max="$MAX" -v token="$(token)" \
+  PGAPPNAME="e2e-carril · ${CARRIL_YO:-?}" qc -A -t -v op="$1" -v n="$2" -v previo="${3:-}" -v bpid="${4:-}" -v max="$MAX" -v token="$(token)" \
     -v quien="e2e-carril ${CARRIL_YO:-?}" -v trabajo="$(cat "$CARRIL_DIR/trabajo" 2>/dev/null || true)" -f "$SQL/dueno.sql" | sed '/^$/d'
 }
 
@@ -347,9 +360,11 @@ perdido() { echo "$(date -u +%H:%M:%S) UTC · $1" > "$CARRIL_DIR/carril.perdido"
 # 2 staging no contesta. Si la fila es mía pero el guardián perdió su conexión
 # (y con ella el cerrojo), lo rehace; si el cerrojo ya lo tiene otro, perdido.
 # Uno cada vez (flock): lo llaman el vigilante y comprobar.
+FLOCK_MAX_S=${CARRIL_FLOCK_MAX_S:-300}
 asegurar() {
   (
-    flock 9
+    # Con tope: si otra llamada se quedara dentro, esta no espera para siempre.
+    flock -w "$FLOCK_MAX_S" 9 || exit 2
     [ -s "$CARRIL_DIR/carril.perdido" ] && exit 1
     n=$(numero)
     bpid=$(grep -m1 '^pid ' "$CARRIL_DIR/guardian.log" 2>/dev/null | awk '{print $2}' || true)
@@ -364,7 +379,10 @@ asegurar() {
       sin-cerrojo)
         matar_guardian > /dev/null 2>&1 || true
         CARRIL_UNO=$n guardian uno "e2e-carril ${CARRIL_YO:-?}"
-        got=$(esperar_linea 'carril ' 2>/dev/null | awk '{print $2}') || got=0
+        rc=0; linea=$(esperar_linea 'carril ' guardian "$(( Q_MAX_S * 2 ))" 2>/dev/null) || rc=$?
+        # Sin respuesta en el plazo: staging no contesta (2), no «perdido».
+        if [ "$rc" = 2 ]; then matar_guardian > /dev/null 2>&1 || true; exit 2; fi
+        got=$(printf '%s\n' "$linea" | awk '{print $2}'); [ "$rc" = 0 ] && [ -n "$got" ] || got=0
         if [ "$got" = "$n" ]; then
           echo "$(date -u +%H:%M:%S) UTC · el guardián del carril $n había perdido su conexión: rehecho." >> "$CARRIL_DIR/carril.eventos"
           exit 0
@@ -395,7 +413,7 @@ parar_vigilante() {
   kill "$(cat "$CARRIL_DIR/vigilante.pid")" 2>/dev/null || true
   rm -f "$CARRIL_DIR/vigilante.pid"
   # Que no se quede a medias dentro de asegurar.
-  ( flock 9; true ) 9> "$CARRIL_DIR/carril.flock"
+  ( flock -w "$FLOCK_MAX_S" 9; true ) 9> "$CARRIL_DIR/carril.flock"
 }
 
 # comprobar: lo pregunta por-fichero.sh antes de cada fichero. Sin carril
