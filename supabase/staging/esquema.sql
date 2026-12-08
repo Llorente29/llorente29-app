@@ -442,6 +442,91 @@ end $$;
 
 
 --
+-- Name: _acc_perfil_guardado(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_perfil_guardado() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then return new; end if;   -- el servidor (service_role, tareas): como antes
+  -- El despacho y la persona de un perfil no se cambian desde la API (solo un superadministrador de la plataforma).
+  if (new.account_id is distinct from old.account_id or new.user_id is distinct from old.user_id)
+     and not public.current_user_is_admin() then
+    raise exception 'El despacho y la persona de un usuario no se cambian así.' using errcode = '42501';
+  end if;
+  if new.role is not distinct from old.role and new.employee_id is not distinct from old.employee_id
+     and new.active is not distinct from old.active and new.suspended_at is not distinct from old.suspended_at
+     and new.suspended_by is not distinct from old.suspended_by then
+    return new;
+  end if;
+  -- Nadie cambia su propio papel, ni se activa ni se suspende (tampoco un administrador: lo hace otro).
+  if old.user_id = v_uid and (new.role is distinct from old.role or new.active is distinct from old.active
+       or new.suspended_at is distinct from old.suspended_at or new.suspended_by is distinct from old.suspended_by) then
+    raise exception 'Tu propio papel lo cambia otro administrador.' using errcode = '42501';
+  end if;
+  if public.current_user_is_admin_of(old.account_id) or public.current_user_is_admin() then return new; end if;
+  raise exception 'Solo un administrador de la empresa cambia el permiso de una persona.' using errcode = '42501';
+end $$;
+
+
+--
+-- Name: _acc_politica_poner(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_politica_poner(p_tabla text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    SET lock_timeout TO '300ms'
+    AS $$
+declare
+  v_expr text;
+  v_empresa boolean;
+begin
+  if not exists (select 1 from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.recurso = p_tabla and r.propia) then
+    raise exception 'acc_limite solo va en tablas de Sumied («propia»): % no lo es.', p_tabla using errcode = '42501';
+  end if;
+  if not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname = p_tabla
+                    and c.relkind in ('r', 'p') and c.relrowsecurity and not c.relispartition) then
+    return false;
+  end if;
+  if exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = p_tabla and p.policyname = 'acc_limite') then
+    return false;
+  end if;
+  select exists (select 1 from pg_attribute a where a.attrelid = ('public.' || quote_ident(p_tabla))::regclass
+                   and a.attname = 'company_id' and not a.attisdropped and a.atttypid = 'uuid'::regtype)
+    into v_empresa;
+  v_expr := format('(select public._acc_libre()) or ((select public._acc_lee_tabla(%L))', p_tabla)
+         || case when v_empresa
+                 then ' and (company_id is null or (select public._acc_todas()) or (select public._acc_empresas()) @> array[company_id]))'
+                 else ')' end;
+  execute format('create policy acc_limite on public.%I as restrictive for all to authenticated using (%s) with check (%s)',
+                 p_tabla, v_expr, v_expr);
+  return true;
+end $$;
+
+
+--
+-- Name: _acc_politica_quitar(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._acc_politica_quitar(p_tabla text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    SET lock_timeout TO '300ms'
+    AS $$
+begin
+  if not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = p_tabla and p.policyname = 'acc_limite') then
+    return false;
+  end if;
+  execute format('drop policy acc_limite on public.%I', p_tabla);
+  return true;
+end $$;
+
+
+--
 -- Name: _acc_politicas_completas(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -454,6 +539,92 @@ CREATE FUNCTION public._acc_politicas_completas() RETURNS boolean
      where r.tipo = 'tabla' and r.propia and to_regclass('public.' || quote_ident(r.recurso)) is not null
        and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = r.recurso and p.policyname = 'acc_limite'))
 $$;
+
+
+--
+-- Name: _acc_politicas_poner(); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public._acc_politicas_poner()
+    LANGUAGE plpgsql
+    AS $$
+declare
+  v_tablas text[];
+  v_pendientes text[];
+  v_t text;
+  v_puestas int := 0;
+  v_vuelta int;
+begin
+  select coalesce(array_agg(r.recurso order by r.recurso), '{}') into v_tablas
+    from public.conta_acceso_recurso r
+   where r.tipo = 'tabla' and r.propia
+     and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = r.recurso and p.policyname = 'acc_limite');
+  commit;
+  for v_vuelta in 1..3 loop
+    v_pendientes := '{}';
+    foreach v_t in array v_tablas loop
+      begin
+        if public._acc_politica_poner(v_t) then v_puestas := v_puestas + 1; end if;
+      exception when lock_not_available or deadlock_detected then
+        v_pendientes := v_pendientes || v_t;
+      end;
+      commit;
+    end loop;
+    exit when cardinality(v_pendientes) = 0;
+    v_tablas := v_pendientes;
+    -- Entre vueltas, sin ningún cerrojo cogido (todo confirmado).
+    perform pg_sleep(1);
+    commit;
+  end loop;
+  if cardinality(v_pendientes) > 0 then
+    raise warning 'acc_limite: puestas %, OCUPADAS (vuelve a llamarlo): %', v_puestas, array_to_string(v_pendientes, ', ');
+  else
+    raise notice 'acc_limite: puestas %; completas: %', v_puestas, public._acc_politicas_completas();
+  end if;
+end $$;
+
+
+--
+-- Name: _acc_politicas_quitar(); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public._acc_politicas_quitar()
+    LANGUAGE plpgsql
+    AS $$
+declare
+  v_tablas text[];
+  v_pendientes text[];
+  v_t text;
+  v_vuelta int;
+begin
+  -- Sin las políticas, quien tiene un perfil con límites vería todo lo de Sumied por la RLS de siempre (segunda revisión,
+  -- 05/12): antes, que nadie los tenga. Antes de cualquier COMMIT: si para, no ha tocado nada.
+  if exists (select 1 from public.conta_acceso a where a.perfil <> 'administrador') then
+    raise exception 'Hay % persona(s) con un perfil con límites: sin acc_limite verían todo lo de Sumied. Antes, quítaselos («delete from public.conta_acceso where perfil <> ''administrador'';») y vuelve a llamarlo.',
+      (select count(*) from public.conta_acceso a where a.perfil <> 'administrador') using errcode = '55000';
+  end if;
+  select coalesce(array_agg(p.tablename::text order by p.tablename), '{}') into v_tablas
+    from pg_policies p where p.schemaname = 'public' and p.policyname = 'acc_limite';
+  commit;
+  for v_vuelta in 1..3 loop
+    v_pendientes := '{}';
+    foreach v_t in array v_tablas loop
+      begin
+        perform public._acc_politica_quitar(v_t);
+      exception when lock_not_available or deadlock_detected then
+        v_pendientes := v_pendientes || v_t;
+      end;
+      commit;
+    end loop;
+    exit when cardinality(v_pendientes) = 0;
+    v_tablas := v_pendientes;
+    perform pg_sleep(1);
+    commit;
+  end loop;
+  if cardinality(v_pendientes) > 0 then
+    raise warning 'acc_limite: OCUPADAS, sin quitar (vuelve a llamarlo): %', array_to_string(v_pendientes, ', ');
+  end if;
+end $$;
 
 
 --
@@ -9383,6 +9554,10 @@ begin
   if v_cuenta is null then raise exception 'La empresa no existe.' using errcode = 'P0002'; end if;
   if not public.current_user_is_admin_or_manager_of(v_cuenta) then
     raise exception 'Solo un administrador o un encargado de la cuenta cambia lo que se cobra a un cliente.' using errcode = '42501';
+  end if;
+  -- Permisos (A): «solo estas empresas».
+  if not public._acc_empresa_ok(p_company) then
+    raise exception 'No tienes permiso para esta empresa. Pídeselo al administrador de tu despacho.' using errcode = '42501';
   end if;
   return v_cuenta;
 end $$;
@@ -48345,7 +48520,7 @@ begin
   if v_pie is not null and char_length(v_pie) > 200 then raise exception 'El texto al pie no puede pasar de 200 letras.' using errcode = '22023'; end if;
 
   update public.accounts set
-    name = v_nombre, legal_name = v_razon, cif = v_nif, billing_email = v_correo, billing_phone = v_tel,
+    name = v_nombre, legal_name = v_razon, cif = v_nif, contacto_email = v_correo, contacto_telefono = v_tel,
     despacho_empresa_id = v_empresa, despacho_color_principal = v_c1, despacho_color_acento = v_c2, despacho_pie = v_pie,
     despacho_listado_fecha = coalesce((d->>'listado_fecha')::boolean, despacho_listado_fecha),
     despacho_listado_hora = coalesce((d->>'listado_hora')::boolean, despacho_listado_hora),
@@ -48362,7 +48537,7 @@ end $_$;
 -- Name: FUNCTION conta_despacho_datos_poner(p_account uuid, p_datos jsonb); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_despacho_datos_poner(p_account uuid, p_datos jsonb) IS 'Configuración › Datos e imagen (E6): nombre comercial, razón social, NIF, correo y teléfono de la cuenta, la empresa del despacho, sus colores, el pie y las casillas de los listados. Solo su administrador. Dice por qué no vale cada dato.';
+COMMENT ON FUNCTION public.conta_despacho_datos_poner(p_account uuid, p_datos jsonb) IS 'Configuración › Datos e imagen (E6): nombre comercial, razón social y NIF de la cuenta, el correo y el teléfono de contacto (no los de cobro), la empresa del despacho, sus colores, el pie y las casillas de los listados. Solo su administrador. Dice por qué no vale cada dato.';
 
 
 --
@@ -59303,10 +59478,11 @@ CREATE FUNCTION public.conta_impuesto_puede_gestionar(p_company uuid) RETURNS bo
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select exists (select 1 from public.company c where c.id = p_company and public.current_user_is_admin_or_manager_of(c.account_id))
+  select (exists (select 1 from public.company c where c.id = p_company and public.current_user_is_admin_or_manager_of(c.account_id))
       or exists (select 1 from public.company_tax_presenter t
                   where t.company_id = p_company and t.mode = 'advisor' and t.consented_at is not null and t.revoked_at is null
-                    and public.current_user_is_admin_or_manager_of(t.advisor_account_id))
+                    and public.current_user_is_admin_or_manager_of(t.advisor_account_id)))
+     and public._acc_empresa_ok(p_company)   -- Permisos (A): «solo estas empresas»
 $$;
 
 
@@ -59318,10 +59494,11 @@ CREATE FUNCTION public.conta_impuesto_puede_ver(p_company uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select exists (select 1 from public.company c where c.id = p_company and public.belongs_to_account(c.account_id))
+  select (exists (select 1 from public.company c where c.id = p_company and public.belongs_to_account(c.account_id))
       or exists (select 1 from public.company_tax_presenter t
                   where t.company_id = p_company and t.mode = 'advisor' and t.consented_at is not null and t.revoked_at is null
-                    and t.advisor_account_id = any (public.current_user_account_ids()))
+                    and t.advisor_account_id = any (public.current_user_account_ids())))
+     and public._acc_empresa_ok(p_company)   -- Permisos (A): «solo estas empresas»
 $$;
 
 
@@ -128735,7 +128912,11 @@ CREATE TABLE public.accounts (
     despacho_listado_hora boolean DEFAULT true NOT NULL,
     despacho_listado_usuario boolean DEFAULT false NOT NULL,
     despacho_listado_filas_alternas boolean DEFAULT false NOT NULL,
+    contacto_email text,
+    contacto_telefono text,
     CONSTRAINT accounts_business_type_check CHECK ((business_type = ANY (ARRAY['dark_kitchen'::text, 'bar'::text, 'restaurante'::text, 'cafeteria'::text, 'hotel'::text, 'otro'::text, 'otra_actividad'::text]))),
+    CONSTRAINT accounts_contacto_email_check CHECK ((contacto_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text)),
+    CONSTRAINT accounts_contacto_telefono_check CHECK ((contacto_telefono ~ '^[0-9 +().\-]{1,30}$'::text)),
     CONSTRAINT accounts_despacho_color_acento_check CHECK ((despacho_color_acento ~ '^#[0-9a-f]{6}$'::text)),
     CONSTRAINT accounts_despacho_color_principal_check CHECK ((despacho_color_principal ~ '^#[0-9a-f]{6}$'::text)),
     CONSTRAINT accounts_despacho_direccion_check CHECK (((despacho_direccion IS NULL) OR ((despacho_direccion ~ '^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$'::text) AND (length(despacho_direccion) >= 2)))),
@@ -128914,6 +129095,20 @@ COMMENT ON COLUMN public.accounts.despacho_listado_usuario IS 'Configuración �
 --
 
 COMMENT ON COLUMN public.accounts.despacho_listado_filas_alternas IS 'Configuración › Datos e imagen (E6): filas alternas en los listados (ERP10: «Efecto papel pijama»).';
+
+
+--
+-- Name: COLUMN accounts.contacto_email; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.accounts.contacto_email IS 'Configuración › Datos e imagen (E6, Julio 08/12): el correo de contacto del despacho. Aparte de billing_email, que es el del cobro (Folvy, Stripe).';
+
+
+--
+-- Name: COLUMN accounts.contacto_telefono; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.accounts.contacto_telefono IS 'Configuración › Datos e imagen (E6, Julio 08/12): el teléfono de contacto del despacho. Aparte de billing_phone, que es el del cobro.';
 
 
 --
@@ -168792,6 +168987,13 @@ CREATE TRIGGER a31_conta_gc_cobro_devuelto_el BEFORE INSERT OR UPDATE ON public.
 
 
 --
+-- Name: user_profiles acc_perfil_guardado; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER acc_perfil_guardado BEFORE UPDATE ON public.user_profiles FOR EACH ROW EXECUTE FUNCTION public._acc_perfil_guardado();
+
+
+--
 -- Name: accounts accounts_is_demo_solo_plataforma; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -197567,11 +197769,52 @@ GRANT ALL ON FUNCTION public._acc_nivel(p_modulo text, p_apartado text) TO servi
 
 
 --
+-- Name: FUNCTION _acc_perfil_guardado(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._acc_perfil_guardado() TO anon;
+GRANT ALL ON FUNCTION public._acc_perfil_guardado() TO authenticated;
+GRANT ALL ON FUNCTION public._acc_perfil_guardado() TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_politica_poner(p_tabla text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._acc_politica_poner(p_tabla text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._acc_politica_poner(p_tabla text) TO service_role;
+
+
+--
+-- Name: FUNCTION _acc_politica_quitar(p_tabla text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._acc_politica_quitar(p_tabla text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._acc_politica_quitar(p_tabla text) TO service_role;
+
+
+--
 -- Name: FUNCTION _acc_politicas_completas(); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public._acc_politicas_completas() FROM PUBLIC;
 GRANT ALL ON FUNCTION public._acc_politicas_completas() TO service_role;
+
+
+--
+-- Name: PROCEDURE _acc_politicas_poner(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON PROCEDURE public._acc_politicas_poner() FROM PUBLIC;
+GRANT ALL ON PROCEDURE public._acc_politicas_poner() TO service_role;
+
+
+--
+-- Name: PROCEDURE _acc_politicas_quitar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON PROCEDURE public._acc_politicas_quitar() FROM PUBLIC;
+GRANT ALL ON PROCEDURE public._acc_politicas_quitar() TO service_role;
 
 
 --
