@@ -26,6 +26,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { CUENTA_A, STAGING_URL, anonKey, entrarComo, type Sesion, enCarril } from '../sesion'
 import { rest } from '../api'
+import { semillaD01ANombreDeLaEmpresa } from '../semillaD01'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
 
 const DIR = 'docs/conta/capturas/d01'
@@ -49,28 +50,6 @@ async function ponerPapelDeLaSemilla(s: Sesion) {
   expect(r.ok || /exists|duplicate/i.test(t), `subir el papel de la semilla: ${r.status} ${t.slice(0, 200)}`).toBe(true)
   const p = await rest(s, 'PATCH', `supplier_invoice?id=eq.${enCarril('d0100000-0000-4000-8000-0000000000f1')}`, { raw_document_url: ruta })
   expect(p.status, JSON.stringify(p.datos)).toBe(200)
-}
-
-/**
- * E03 (#727, 18/11): una recibida leída sin «a nombre de quién va» (sin destinatario en la lectura) ya no está
- * «Por revisar»: Sumied pregunta («¿De quién es?», en «Por aclarar»). Las dos de la semilla D01 (F-2026-1022 y
- * 2026/0512) son de antes del E03 y su lectura no lo traía. El papel dice «Cliente: Taberna de Prueba Norte, S.L.»:
- * se pone en su lectura, con el NIF de la empresa, como lo leería hoy. Si ya lo tiene, sigue.
- */
-async function semillaANombreDeLaEmpresa(s: Sesion) {
-  for (const id of ['d0100000-0000-4000-8000-0000000000f1', 'd0100000-0000-4000-8000-0000000000f2'].map((x) => enCarril(x))) {
-    const r = await rest<{ reading: { factura?: Record<string, unknown> } | null; company: { legal_name: string; tax_id: string } }[]>(s, 'GET',
-      `supplier_invoice?id=eq.${id}&select=reading,company:company_id(legal_name,tax_id)`)
-    expect(r.status, JSON.stringify(r.datos)).toBe(200)
-    const [f] = r.datos
-    expect(f?.company?.tax_id, `la empresa de la factura ${id}, con su NIF`).toBeTruthy()
-    const factura = f.reading?.factura ?? {}
-    const dest = factura.destinatario as { nif?: string } | undefined
-    if (dest?.nif === f.company.tax_id) continue
-    const reading = { ...(f.reading ?? {}), factura: { ...factura, destinatario: { nombre: f.company.legal_name, nif: f.company.tax_id } } }
-    const p = await rest(s, 'PATCH', `supplier_invoice?id=eq.${id}`, { reading })
-    expect(p.status, JSON.stringify(p.datos)).toBe(200)
-  }
 }
 
 async function capturar(page: Page, nombre: string) {
@@ -148,7 +127,7 @@ async function documentoALaVista(page: Page) {
 test('Cuenta A: N22 con sus filas y su porqué, N23 con el papel y «Validar y siguiente»', async ({ page }) => {
   const sesion = await entrarComo(page, CUENTA_A.email)
   await ponerPapelDeLaSemilla(sesion)
-  await semillaANombreDeLaEmpresa(sesion)
+  await semillaD01ANombreDeLaEmpresa(sesion)
   const errores = vigilar(page)
   const movil = lado(page) === 'movil'
   await page.goto(`/conta/documentos?mes=${MES}`)
@@ -375,7 +354,7 @@ test('Cuenta A: subir una factura con la lectura cortada dice que no ha entrado 
 
 test('Móvil: se sube con la cámara y «Validar y siguiente» queda bajo el pulgar', async ({ page }) => {
   test.skip(lado(page) !== 'movil', 'Solo en el móvil.')
-  await semillaANombreDeLaEmpresa(await entrarComo(page, CUENTA_A.email))
+  await semillaD01ANombreDeLaEmpresa(await entrarComo(page, CUENTA_A.email))
   vigilar(page)
   await page.goto(`/conta/documentos?mes=${MES}`)
   // S02: «Hacer foto» es ahora el principal de abajo, bajo el pulgar: «Subir
@@ -396,7 +375,7 @@ test('Móvil: se sube con la cámara y «Validar y siguiente» queda bajo el pul
 test('Frente C (?marca=contabilidad): ni Cocina ni «Folvy» en Documentos', async ({ page }) => {
   const sesion = await entrarComo(page, CUENTA_A.email)
   await ponerPapelDeLaSemilla(sesion)
-  await semillaANombreDeLaEmpresa(sesion)
+  await semillaD01ANombreDeLaEmpresa(sesion)
   const errores = vigilar(page)
   await page.addInitScript(() => { window.sessionStorage.setItem('producto.marca', 'contabilidad') })
   await page.goto(`/conta/documentos?mes=${MES}&marca=contabilidad`)

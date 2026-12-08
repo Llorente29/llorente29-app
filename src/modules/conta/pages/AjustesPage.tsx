@@ -38,7 +38,6 @@ import { CorreoFacturasAjustes } from '@/modules/conta/compras/CorreoFacturas'
 import { ApuntarSoloAjustes } from '@/modules/conta/compras/ApuntarSoloAjustes'
 import { VentasPorDiaAjustes } from '@/modules/conta/ventas/tpv/VentasPorDiaAjustes'
 import { ApartadoRoi } from '@/modules/conta/empresa/ApartadoRoi'
-import { ApartadoProrrata } from '@/modules/conta/empresa/ApartadoProrrata'
 import { Resultado } from '@/modules/conta/empresa/campos'
 import { ejercicioActual } from '@/modules/conta/empresa/datosEmpresa'
 import { ApartadoSector } from '@/modules/conta/empresa/ApartadoSector'
@@ -117,8 +116,6 @@ function Entrada({ id }: { id: string }) {
           <TusImpuestos {...p} />
           {/* S01o·2 · ¿Estás en el ROI? */}
           <ApartadoRoi quien={quien} movil={movil} />
-          {/* K13r · La prorrata del IVA de la empresa (en ERP10, Definiciones › Parámetros). */}
-          <ApartadoProrrata quien={quien} movil={movil} />
           {/* P01 · La marca de la CUENTA: con ella sale Impuestos › Tus clientes. */}
           <ApartadoAsesoria quien={quien} movil={movil} />
           <ParaPresentar d={d} movil={movil} hoy={hoy} />

@@ -6,15 +6,17 @@
 //
 //   1. Solo se enseña lo que Sumied hace. Lo que Sumied hace siempre igual va en la franja «Siempre así en Sumied, no se
 //      configura». Lo que ERP10 tiene y Sumied aún no, en su sitio y apagado («Aún no está en Sumied»), como la cinta.
-//   2. Cada dato en un solo sitio: el criterio de caja y el SII se cambian aquí (company_tax_profile, el mismo dato que
-//      leen el 303 y el calendario de impuestos); «Tu empresa» los enseña y lleva aquí. Los niveles de la analítica, aquí
-//      (conta_eje_analitico); la página «Analítica» los enseña y lleva aquí. La prorrata sigue donde está hasta ordenarla.
+//   2. Cada dato en un solo sitio: el criterio de caja, el SII y la prorrata se cambian aquí (company_tax_profile, el mismo
+//      dato que leen el 303, el calendario de impuestos y las recibidas); «Tu empresa» los enseña y lleva aquí. Los niveles
+//      de la analítica, aquí (conta_eje_analitico); la página «Analítica» los enseña y lleva aquí.
+//      E5c (Julio, 08/12): la prorrata es UN dato, como ERP10: la casilla «Aplicar prorrata I.V.A.» (vat_prorata) y, al
+//      marcarla, su % (vat_prorata_pct; lo pide Sumied, ERP10 no). Antes había otro % en company.vat_prorrata_pct.
 //   3. Los valores del despacho (que heredan las empresas) aún no están: el botón sale apagado.
 //   4. De dónde sale cada valor: cada fila que no se cambia aquí dice de dónde viene.
 
 import type { IdEje } from '@/modules/conta/services/esqueletoService'
 
-/** Lo que se lee de la empresa (company_tax_profile, company.vat_prorrata_pct y conta_eje_analitico). */
+/** Lo que se lee de la empresa (company_tax_profile y conta_eje_analitico). */
 export interface DatosParametros {
   /** false si la empresa aún no tiene fila en company_tax_profile (se crea al guardar, con los valores de siempre). */
   conPerfil: boolean
@@ -22,8 +24,8 @@ export interface DatosParametros {
   sii: boolean
   planPymes: boolean
   digitos: number
-  /** El % de prorrata que aplican las recibidas (company.vat_prorrata_pct); null sin prorrata; undefined sin leer. */
-  prorrata: number | null | undefined
+  /** La prorrata (company_tax_profile: vat_prorata y su vat_prorata_pct): el %; null sin prorrata. */
+  prorrata: number | null
   /** null: la tabla de la analítica aún no está en esta base. */
   niveles: NivelGuardado[] | null
 }
@@ -37,6 +39,10 @@ export interface NivelBorrador { eje: IdEje; activo: boolean; nombre: string; pl
 export interface Borrador {
   criterioCaja: boolean
   sii: boolean
+  /** «Aplicar prorrata I.V.A.» (ERP10). */
+  prorrata: boolean
+  /** Su %, tal como se escribe («80», «33,5»); solo cuenta con la casilla marcada. */
+  prorrataPct: string
   /** «Contabilidad analítica» (ERP10): apagada, ningún nivel se pide ni se enseña. */
   analitica: boolean
   niveles: NivelBorrador[]
@@ -60,8 +66,7 @@ export type PestanaParametros = (typeof PESTANAS_PARAMETROS)[number]
  * y viene de otro sitio, o si Sumied aún no la tiene. Las que Sumied hace siempre igual no están: van en la franja.
  */
 export type Opcion =
-  | { id: 'criterioCaja'; etiqueta: string; nota: string; como: 'aqui' }
-  | { id: 'prorrata'; etiqueta: string; como: 'deOtroSitio' }
+  | { id: 'criterioCaja' | 'prorrata'; etiqueta: string; nota: string; como: 'aqui' }
   | { id: string; etiqueta: string; como: 'aunNo' }
 
 export const OPCIONES_FUNCIONAMIENTO: readonly Opcion[] = [
@@ -69,7 +74,7 @@ export const OPCIONES_FUNCIONAMIENTO: readonly Opcion[] = [
   { id: 'numeroJustificante', etiqueta: 'Introducción de número de justificante', como: 'aunNo' },
   { id: 'recordarProveedor', etiqueta: 'Recordar último proveedor en introducción', como: 'aunNo' },
   { id: 'recordarCliente', etiqueta: 'Recordar último cliente en introducción', como: 'aunNo' },
-  { id: 'prorrata', etiqueta: 'Aplicar prorrata I.V.A.', como: 'deOtroSitio' },
+  { id: 'prorrata', etiqueta: 'Aplicar prorrata I.V.A.', nota: 'mismo dato que usan las recibidas y el 303', como: 'aqui' },
   { id: 'criterioCaja', etiqueta: 'Empresa acogida al criterio de caja', nota: 'mismo dato que usa el 303', como: 'aqui' },
   { id: 'validarNif', etiqueta: 'Validar NIF censados', como: 'aunNo' },
 ]
@@ -111,7 +116,27 @@ export function borradorDe(d: DatosParametros): Borrador {
     const g = d.niveles?.find((x) => x.eje === n.eje)
     return { eje: n.eje, activo: g?.activo ?? false, nombre: g?.nombre ?? n.deSerie, plural: g?.plural ?? n.plural }
   })
-  return { criterioCaja: d.criterioCaja, sii: d.sii, analitica: niveles.some((n) => n.activo), niveles }
+  return { criterioCaja: d.criterioCaja, sii: d.sii, prorrata: d.prorrata !== null, prorrataPct: d.prorrata === null ? '' : textoPct(d.prorrata), analitica: niveles.some((n) => n.activo), niveles }
+}
+
+/**
+ * El % de prorrata escrito («80», «33,5», «80 %»): el número, o por qué no vale. De 0 a 100 sin llegar a 100 (el 100 % es
+ * no tener prorrata), con dos decimales como mucho, como guarda la base (numeric(5,2)).
+ */
+export function leerPctProrrata(texto: string): { pct: number } | { fallo: string } {
+  const t = texto.trim().replace(/\s*%$/, '').replace(',', '.')
+  if (!t) return { fallo: 'Escribe el % de prorrata (el que deduces este año), o desmarca «Aplicar prorrata I.V.A.».' }
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return { fallo: `El % de prorrata es un número de 0 a 99,99 (has escrito «${texto.trim()}»).` }
+  const n = Number(t)
+  if (n >= 100) return { fallo: 'Con el 100 % no hay prorrata: desmarca «Aplicar prorrata I.V.A.».' }
+  return { pct: n }
+}
+
+/** La prorrata del borrador: null sin marcar; el % si se puede leer; undefined si lo escrito no vale. */
+function prorrataDe(b: Borrador): number | null | undefined {
+  if (!b.prorrata) return null
+  const r = leerPctProrrata(b.prorrataPct)
+  return 'pct' in r ? r.pct : undefined
 }
 
 /** Activo de verdad: con la analítica apagada, ninguno. */
@@ -127,15 +152,30 @@ export function porQueNoSeGuarda(b: Borrador): string | null {
     if (n.plural.trim().length > 40) return `El nombre en el menú del nivel ${def.nivel} cabe en 40 letras.`
   }
   if (b.analitica && !b.niveles.some((n) => n.activo)) return 'Con la contabilidad analítica encendida, enciende al menos un nivel (o apágala).'
+  if (b.prorrata) { const r = leerPctProrrata(b.prorrataPct); if ('fallo' in r) return r.fallo }
   return null
 }
 
-/** Lo que se guarda en company_tax_profile: solo lo que ha cambiado (null: nada). */
-export function perfilAGuardar(d: DatosParametros, b: Borrador): { vat_cash_basis?: boolean; sii?: boolean } | null {
-  const out: { vat_cash_basis?: boolean; sii?: boolean } = {}
+export interface PerfilAGuardar { vat_cash_basis?: boolean; sii?: boolean; vat_prorata?: boolean; vat_prorata_pct?: number | null }
+
+/**
+ * Lo que se guarda en company_tax_profile: solo lo que ha cambiado (null: nada). La prorrata va siempre con sus dos
+ * columnas juntas (la base exige que la casilla y el % vayan a la par). Con un % que no vale, no se guarda (lo dice
+ * porQueNoSeGuarda).
+ */
+export function perfilAGuardar(d: DatosParametros, b: Borrador): PerfilAGuardar | null {
+  const out: PerfilAGuardar = {}
   if (b.criterioCaja !== d.criterioCaja) out.vat_cash_basis = b.criterioCaja
   if (b.sii !== d.sii) out.sii = b.sii
+  const pr = prorrataDe(b)
+  if (pr !== undefined && pr !== d.prorrata) { out.vat_prorata = pr !== null; out.vat_prorata_pct = pr }
   return Object.keys(out).length ? out : null
+}
+
+/** ¿Ha cambiado la prorrata? (También con un % a medio escribir: hay algo sin guardar.) */
+const prorrataCambiada = (d: DatosParametros, b: Borrador) => {
+  const pr = prorrataDe(b)
+  return pr === undefined ? true : pr !== d.prorrata
 }
 
 /**
@@ -161,11 +201,12 @@ export function nivelesAGuardar(d: DatosParametros, b: Borrador): { eje: IdEje; 
 }
 
 /** ¿Hay algo que guardar? */
-export const hayCambios = (d: DatosParametros, b: Borrador) => perfilAGuardar(d, b) !== null || nivelesAGuardar(d, b).length > 0
+export const hayCambios = (d: DatosParametros, b: Borrador) => perfilAGuardar(d, b) !== null || prorrataCambiada(d, b) || nivelesAGuardar(d, b).length > 0
 
 /** Cuántos campos se han tocado (para la barra: «2 cambios sin guardar»). */
 export function cuantosCambios(d: DatosParametros, b: Borrador): number {
-  return Object.keys(perfilAGuardar(d, b) ?? {}).length + nivelesAGuardar(d, b).length
+  const p = perfilAGuardar(d, b) ?? {}
+  return (p.vat_cash_basis !== undefined ? 1 : 0) + (p.sii !== undefined ? 1 : 0) + (prorrataCambiada(d, b) ? 1 : 0) + nivelesAGuardar(d, b).length
 }
 
 /** La frase de lo guardado (regla 8): qué ha cambiado y qué cambia en las pantallas. */
@@ -174,6 +215,13 @@ export function textoGuardado(d: DatosParametros, b: Borrador): string {
   const p = perfilAGuardar(d, b)
   if (p?.vat_cash_basis !== undefined) partes.push(p.vat_cash_basis ? 'la empresa está en el criterio de caja' : 'la empresa ya no está en el criterio de caja')
   if (p?.sii !== undefined) partes.push(p.sii ? 'lleva el SII' : 'ya no lleva el SII')
+  if (p?.vat_prorata !== undefined) {
+    partes.push(p.vat_prorata_pct === null || p.vat_prorata_pct === undefined
+      ? 'ya no aplica prorrata: sus recibidas deducen todo su IVA'
+      : d.prorrata === null
+        ? `aplica prorrata del ${textoPct(p.vat_prorata_pct)} %: las recibidas con «Prorrata I.V.A.» marcada deducen ese % de su IVA y lo demás va a su cuenta de gasto`
+        : `la prorrata es del ${textoPct(p.vat_prorata_pct)} % (antes ${textoPct(d.prorrata)} %)`)
+  }
   for (const n of nivelesAGuardar(d, b)) {
     const def = NIVELES.find((x) => x.eje === n.eje)!
     const g = d.niveles?.find((x) => x.eje === n.eje)
@@ -183,7 +231,8 @@ export function textoGuardado(d: DatosParametros, b: Borrador): string {
     else partes.push(`el nivel ${def.nivel} sale en el menú como «${n.nombrePlural ?? n.nombre}»`)
   }
   if (!partes.length) return 'No había nada que guardar.'
-  return `Guardado: ${partes.join('; ')}.`
+  const yaContabilizadas = p?.vat_prorata !== undefined ? ' Las recibidas ya contabilizadas no cambian.' : ''
+  return `Guardado: ${partes.join('; ')}.${yaContabilizadas}`
 }
 
 /** El % de prorrata, como en España («80», «33,5»). */

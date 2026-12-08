@@ -15,7 +15,8 @@ import type { Opcion } from '@/modules/conta/services/asientoGeneralService'
 import { fechaVista } from '../ficha/teclas'
 import { CasillaLupa } from '../piezas/Lupa'
 import { formatoImporte } from '../piezas/logica'
-import { cuandoCorto, type Linea } from './conciliar'
+import { type Linea } from './conciliar'
+import { diaYHora } from '@/lib/fechas'
 import { aCuantosAplica, faltaEnRegla, fraseDeRegla, type ModoImporte, type ReglaEd, type ReglaVista, type Signo } from './reglas'
 
 type Registro = { id: string; codigo: string; descripcion: string }
@@ -163,7 +164,7 @@ export function VentanaListaReglas({ reglas, nombreDe, bancos, ocupado, corregir
                     <td><span className="cn-corto" title={f}>{f.replace(/^Si /, '')}</span>
                       {x.partida && <span className="cn-etiqueta" title="La pone Sumied en toda empresa: propone en ámbar hasta que la confirmes">de partida</span>}</td>
                     <td className="kp-num">{x.veces}</td>
-                    <td>{x.ultima ? cuandoCorto(x.ultima) : '—'}</td>
+                    <td>{x.ultima ? diaYHora(x.ultima) : '—'}</td>
                     <td title={x.desde ? `Mira lo que entra desde el ${fechaVista(x.desde.slice(0, 10))}` : 'Mira también lo que ya estaba'}>
                       {x.estado === 'activa' ? (x.confirmaciones >= 3 ? 'concilia sola' : 'propone') : x.estado === 'apagada' ? 'apagada' : 'por guardar'}
                     </td>

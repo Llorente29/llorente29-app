@@ -32,10 +32,10 @@ import {
   confirmarIban, datosFichero, ficheroDescargado, huellaFichero, leerRemesa, sacarDeRemesa, type PagoRemesa, type Remesa,
 } from '@/modules/conta/services/pagosService'
 import { DialogoRechazado } from './DialogosPagos'
+import { diaYHora } from '@/lib/fechas'
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const fechaLarga = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); return `${DIAS[d.getUTCDay()]}, ${iso.split('-').reverse().join('/')}` }
-const horaMadrid = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ',')
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
 function fraseDe(r: Remesa): string {
@@ -197,8 +197,8 @@ export default function RemesaPagosPage() {
               <dt>Fecha de pago</dt><dd>{fechaLarga(r.fechaPago)}</dd>
               <dt>Total</dt><dd className="s-cifra">{eurosExactos(r.total)}</dd>
               {r.porBanco && <><dt>Cómo sale</dt><dd>Por la API del banco (Pagar con Revolut), sin fichero</dd></>}
-              {!sinFichero && <><dt>Fichero</dt><dd>SEPA de transferencias · {plural(r.vivas, 'pago', 'pagos')}{r.ficheroAt ? ` · descargado ${horaMadrid(r.ficheroAt)}` : ''}</dd></>}
-              <dt>Hecha por</dt><dd>{r.creadaPor ?? '—'} · {horaMadrid(r.creada)}</dd>
+              {!sinFichero && <><dt>Fichero</dt><dd>SEPA de transferencias · {plural(r.vivas, 'pago', 'pagos')}{r.ficheroAt ? ` · descargado ${diaYHora(r.ficheroAt)}` : ''}</dd></>}
+              <dt>Hecha por</dt><dd>{r.creadaPor ?? '—'} · {diaYHora(r.creada)}</dd>
               {r.estado === 'pagada' && <><dt>Su asiento</dt><dd>{r.validadoSolo ? 'Validado solo: el cargo cuadra con la remesa' : 'Contabilizado'}</dd></>}
             </dl>
           </BloqueFicha>
@@ -206,7 +206,7 @@ export default function RemesaPagosPage() {
             nota="Se hace con el cargo del banco, al casarlo en Bancos: su asiento queda contabilizado." />
           <BloqueFicha titulo="Historial">
             <ul className="pg-historial">
-              {r.historial.map((h, i) => <li key={i}>{horaMadrid(h.at)} · {h.por ? `${h.por}: ` : ''}{h.texto}</li>)}
+              {r.historial.map((h, i) => <li key={i}>{diaYHora(h.at)} · {h.por ? `${h.por}: ` : ''}{h.texto}</li>)}
             </ul>
           </BloqueFicha>
         </div>

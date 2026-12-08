@@ -1,0 +1,4 @@
+# E5c · la vuelta atrás: las dos funciones, desde su respaldo (las de la K13r), y fuera la restricción «a la par».
+# Lo pasado al perfil se queda (es el mismo % que sigue en la columna vieja; en producción, 0 filas).
+cuenta: scripts/conta/produccion/cuentas/e5c-prorrata-un-dato.sql
+supabase/vuelta-atras/20261216T1500_e5c_prorrata_un_dato.down.sql

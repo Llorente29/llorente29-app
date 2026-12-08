@@ -13,7 +13,7 @@ import { cuentaDeApunte } from '@/modules/conta/lib/pgc'
 import { TEXTO_IVA_VENTAS } from '@/modules/conta/lib/ivaVentas'
 import { fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import {
-  NOMBRE_CORTO_MODELO, TERRITORIOS, direccionEnUnaLinea, revisarDigitos, revisarPorcentajeProrrata, revisarQuienEres,
+  NOMBRE_CORTO_MODELO, TERRITORIOS, direccionEnUnaLinea, revisarDigitos, revisarQuienEres,
   textoIva, textoRegistro, type CambiosQuienEres, type DatosEmpresa, type PerfilFiscal,
 } from '@/modules/conta/empresa/datosEmpresa'
 import type { Quien } from '@/modules/conta/empresa/apartados'
@@ -315,7 +315,8 @@ export function DetalleContable({ d, quien, alCambiar, movil, planActivo = false
           <Dato etiqueta="IVA que cobras">{cuentaDeApunte('477', p.accountDigits)}</Dato>
           <Dato etiqueta="Retenciones">{cuentaDeApunte('4751', p.accountDigits)}</Dato>
           <Dato etiqueta="Resultado">{cuentaDeApunte('129', p.accountDigits)}</Dato>
-          <Dato etiqueta="Prorrata">{p.vatProrata ? `Sí · ${String(p.vatProrataPct ?? '').replace('.', ',')} %` : 'No'}</Dato>
+          {/* E5c · La prorrata es un solo dato y se cambia en un solo sitio: Definiciones › Parámetros (el de ERP10). */}
+          <Dato etiqueta="Prorrata">{p.vatProrata && p.vatProrataPct !== null ? `Sí · ${String(p.vatProrataPct).replace('.', ',')} %` : 'No'}{' · '}<Link to={rutaParametros('parametrizacion')} className="cx-enlace">se cambia en Parámetros</Link></Dato>
           <Dato etiqueta="SII (libros del IVA al día)">{p.sii ? 'Sí' : 'No'}{' · '}<Link to={rutaParametros('parametrizacion')} className="cx-enlace">se cambia en Parámetros</Link></Dato>
           <p className="cx-ayuda">Viene puesto; lo normal es no tocarlo.</p>
           <p className="cx-ayuda">
@@ -337,17 +338,15 @@ function FormDetalle({ p: inicial, planActivo, guardando, cancelar, guardar }: {
 }) {
   const [p, setP] = useState(inicial)
   const [digitos, setDigitos] = useState(String(inicial.accountDigits))
-  const [prorrata, setProrrata] = useState(inicial.vatProrataPct === null ? '' : String(inicial.vatProrataPct).replace('.', ','))
   const [fallos, setFallos] = useState<Record<string, string>>({})
   return (
     <form className="cx-formulario" noValidate aria-label="Cambiar el detalle contable" onSubmit={(e) => {
       e.preventDefault()
       const f: Record<string, string> = {}
       const fd = revisarDigitos(digitos); if (fd) f.digitos = fd
-      if (p.vatProrata) { const fp = revisarPorcentajeProrrata(prorrata); if (fp) f.prorrata = fp }
       setFallos(f)
       if (Object.keys(f).length === 0) {
-        guardar({ ...p, accountDigits: Number(digitos), vatProrataPct: p.vatProrata ? Number(prorrata.replace(',', '.')) : null })
+        guardar({ ...p, accountDigits: Number(digitos) })
       }
     }}>
       <div className="cx-aviso">Viene puesto para lo normal. Cámbialo solo si tu asesor te lo dice.</div>
@@ -356,12 +355,8 @@ function FormDetalle({ p: inicial, planActivo, guardando, cancelar, guardar }: {
         cambiar={(v) => setP((x) => ({ ...x, chartKind: v as PerfilFiscal['chartKind'] }))}
         opciones={[{ valor: 'pymes', texto: 'Plan de pymes' }, { valor: 'normal', texto: 'Plan general (grandes empresas)' }]} />
       <CampoTexto etiqueta="Dígitos de las cuentas" valor={digitos} cambiar={setDigitos} modo="numeric" fallo={fallos.digitos} deshabilitado={guardando || planActivo} />
-      <div className="cx-formulario-fila">
-        <CampoSiNo etiqueta="Prorrata" valor={p.vatProrata} cambiar={(v) => setP((x) => ({ ...x, vatProrata: v }))} deshabilitado={guardando} />
-        {p.vatProrata && <CampoTexto etiqueta="Porcentaje de prorrata" valor={prorrata} cambiar={setProrrata} modo="decimal" fallo={fallos.prorrata} deshabilitado={guardando} />}
-      </div>
-      {/* E5b · El SII se cambia en un solo sitio: Definiciones › Parámetros (el de ERP10). */}
-      <p className="cx-ayuda">El SII se cambia en <Link to={rutaParametros('parametrizacion')} className="cx-enlace">Definiciones › Parámetros</Link>.</p>
+      {/* E5b/E5c · El SII y la prorrata se cambian en un solo sitio: Definiciones › Parámetros (el de ERP10). */}
+      <p className="cx-ayuda">El SII y la prorrata se cambian en <Link to={rutaParametros('parametrizacion')} className="cx-enlace">Definiciones › Parámetros</Link>.</p>
       <PieFormulario guardando={guardando} cancelar={cancelar} />
     </form>
   )
