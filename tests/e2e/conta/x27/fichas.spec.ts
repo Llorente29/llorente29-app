@@ -92,7 +92,8 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await page.keyboard.press('Enter')
     await expect(fichaProv(page).getByRole('textbox', { name: 'Subcuenta de gasto: su nombre' })).toHaveValue(`Electricidad X27 ${n}`)
     await fichaProv(page).locator('[data-boton="guardar"]').click()
-    await expect(aviso).toContainText(`Guardado: ${nombre}.`, { timeout: 30_000 })
+    // X27c (#788): el nombre que acaba en punto no lleva otro («S.L.», no «S.L..»); y dice cuántas casillas han cambiado.
+    await expect(aviso).toContainText(`Guardado: ${nombre} Una casilla cambiada.`, { timeout: 30_000 })
     await cabe(page, '[data-prueba="ficha-proveedor-nucleo"]', ancho)
     await page.screenshot({ path: `${DIR}/proveedor-${ancho}.png` })
 

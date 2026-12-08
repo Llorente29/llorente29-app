@@ -59,11 +59,12 @@ async function fichaLista(page: Page) {
   await expect(laDeAntes(page)).toHaveCount(0)
 }
 
-/** El logo: la imagen del SVG blanco aprobado, cargada, sin deformar y a la altura de la barra. */
+/** El logo: la imagen del SVG aprobado, cargada, sin deformar y a la altura de la barra. 19s (#1001, 06/12): la franja de
+ * arriba es clara y el logo va en color (el blanco queda para el escritorio azul, detrás de las ventanas). */
 async function logoBien(page: Page, donde: string) {
   const img = page.locator(`${donde} img`).first()
   await expect(img).toBeVisible({ timeout: 30_000 })
-  await expect(img).toHaveAttribute('src', /sumied-logo-horizontal-blanco\.svg/)
+  await expect(img).toHaveAttribute('src', /sumied-logo-horizontal\.svg/)
   const m = await img.evaluate((el) => {
     const i = el as HTMLImageElement
     const r = i.getBoundingClientRect()

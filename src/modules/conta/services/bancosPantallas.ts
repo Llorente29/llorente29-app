@@ -54,8 +54,6 @@ export interface DatosBancos {
   primerMovimiento: string | null
   /** Por banco: los movimientos que piden una decisión (para confirmar + por aclarar). */
   dudas: Record<string, number>
-  /** S01d · Por banco: lo casado cuyo asiento sigue propuesto («Por validar»). */
-  porValidar: Record<string, number>
   reglas: { activas: number; nuevas: number }
   /** La fecha de corte de los bancos de la empresa (bank_settings): antes, la contabilidad está cerrada. */
   corte: string | null
@@ -73,7 +71,7 @@ function conexionDe(c: Fila | undefined): ConexionCuenta | null {
 
 /** Lo de arriba de todas las pestañas: los bancos, sus tarjetas y extractos, los locales y el plan. */
 export async function leerDatosBancos(accountId: string, companyId: string): Promise<DatosBancos> {
-  const [bs, tarjetas, extractos, locales, cuentas, primero, dudas, porValidar, reglas, ajustes, conexiones] = await Promise.all([
+  const [bs, tarjetas, extractos, locales, cuentas, primero, dudas, reglas, ajustes, conexiones] = await Promise.all([
     bancos.bancosDeLaEmpresa(accountId, companyId),
     leer(tabla('bank_card').select('id, treasury_account_id, last4, holder_name, location_id').eq('account_id', accountId).eq('company_id', companyId).eq('is_active', true).order('created_at', { ascending: true }), 'las tarjetas'),
     leer(tabla('bank_statement').select('id, treasury_account_id, file_name, format, period_from, period_to, opening_balance, closing_balance, movements_count, new_count, repeated_count, balanced, unchecked_reason, continuity, continuity_gap, imported_at, imported_by_name')
@@ -83,10 +81,6 @@ export async function leerDatosBancos(accountId: string, companyId: string): Pro
     leerTodas((a, b) => tabla('company_account').select('code, name, plain_name').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'el plan'),
     leer(tabla('bank_movement').select('op_date').eq('account_id', accountId).eq('company_id', companyId).order('op_date', { ascending: true }).limit(1), 'el primer movimiento'),
     leerTodas((a, b) => tabla('bank_movement').select('treasury_account_id').eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'por_aclarar', 'posible_repetido']).order('id').range(a, b), 'las dudas'),
-    // S02 · PR 2: lo casado cuyo asiento sigue propuesto también pide algo (se valida en «Por validar»).
-    leerTodas((a, b) => tabla('bank_movement').select('treasury_account_id, bank_match!inner(status, journal_entry!inner(status))')
-      .eq('account_id', accountId).eq('company_id', companyId).eq('status', 'casado')
-      .eq('bank_match.status', 'vivo').eq('bank_match.journal_entry.status', 'propuesto').order('id').range(a, b), 'lo que falta por validar'),
     leerTodas((a, b) => tabla('bank_rule').select('status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las reglas'),
     leer(tabla('bank_settings').select('cutover_date').eq('account_id', accountId).eq('company_id', companyId).limit(1), 'los ajustes del banco'),
     // B01c · Las cuentas conectadas con el banco y cómo fue su última pasada. Si no se puede leer,
@@ -119,9 +113,7 @@ export async function leerDatosBancos(accountId: string, companyId: string): Pro
   }
   const tjs: Tarjeta[] = tarjetas.map((t) => ({ id: String(t.id), cuentaId: String(t.treasury_account_id), ultimos4: String(t.last4), titular: String(t.holder_name), localId: s(t.location_id) }))
   const porBanco: Record<string, number> = {}
-  for (const d of [...dudas, ...porValidar]) porBanco[String(d.treasury_account_id)] = (porBanco[String(d.treasury_account_id)] ?? 0) + 1
-  const validarPorBanco: Record<string, number> = {}
-  for (const d of porValidar) validarPorBanco[String(d.treasury_account_id)] = (validarPorBanco[String(d.treasury_account_id)] ?? 0) + 1
+  for (const d of dudas) porBanco[String(d.treasury_account_id)] = (porBanco[String(d.treasury_account_id)] ?? 0) + 1
   return {
     bancos: bs.filter((b) => b.kind === 'bank').map((b) => ({
       ...b, cuentaNombre: b.cuenta ? nombres[b.cuenta] ?? null : null,
@@ -134,7 +126,6 @@ export async function leerDatosBancos(accountId: string, companyId: string): Pro
     nombres,
     primerMovimiento: primero[0] ? String(primero[0].op_date) : null,
     dudas: porBanco,
-    porValidar: validarPorBanco,
     reglas: { activas: reglas.filter((r) => r.status === 'activa').length, nuevas: reglas.filter((r) => r.status === 'propuesta').length },
     corte: s(ajustes[0]?.cutover_date),
   }

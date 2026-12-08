@@ -339,7 +339,8 @@ test('Cuenta A: subir una factura con la lectura cortada dice que no ha entrado 
   await page.route('**/functions/v1/ocr-albaran', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"lectura cortada por la prueba"}' }))
   await page.goto(`/conta/documentos?mes=${MES}`)
   await page.locator('input[data-prueba="subir-ficheros"]').setInputFiles('tests/conta/d01/facturas-inventadas/f01-mercancia.pdf')
-  await expect(page.getByRole('status').filter({ hasText: 'f01-mercancia.pdf' })).toContainText(/no ha entrado: no se ha podido leer/, { timeout: 30_000 })
+  // E02 (#723, 18/11): un 500 sin clase es la lectura caída: lo dice y dice que la factura está guardada.
+  await expect(page.getByRole('status').filter({ hasText: 'f01-mercancia.pdf' })).toContainText(/no ha entrado: Ahora mismo no puedo leer facturas\. No has perdido ninguna: están guardadas\./, { timeout: 30_000 })
   expect(errores).toEqual([])
 })
 

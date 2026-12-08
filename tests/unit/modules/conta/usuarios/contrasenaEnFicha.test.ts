@@ -39,6 +39,7 @@ describe('conta-usuarios: la contraseña la pone el administrador', () => {
 
 const usuarios = leer('src/modules/conta/administracion/usuarios.ts')
 const configuracion = leer('src/modules/conta/administracion/ConfiguracionDespacho.tsx')
+const despachoConfig = leer('src/modules/conta/administracion/despacho.ts')
 const css = leer('src/modules/conta/administracion/usuarios.css')
 
 describe('Mantenimiento de usuarios, fiel a la maqueta 18a2', () => {
@@ -79,15 +80,17 @@ describe('Mantenimiento de usuarios, fiel a la maqueta 18a2', () => {
     expect(permisos.match(/titulo=\{AUN_NO\}/g)).toHaveLength(3)
     expect(pantalla).not.toMatch(/type="radio"/)
   })
-  it('«Configuración de módulos» en su sitio, apagada: el Control de accesos aún no está en Sumied', () => {
+  it('«Configuración de módulos» en su sitio: con permisos (#995) sus tres iconos abren «Control de accesos del usuario» del elegido', () => {
     const mod = pantalla.slice(pantalla.indexOf('<legend>Configuración de módulos</legend>'))
-    expect(mod.match(/disabled>/g)?.length).toBeGreaterThanOrEqual(3)
-    expect(mod).toMatch(/AUN_NO/)
+    for (const x of ['Módulos del usuario', 'Copiar los permisos de otro usuario', 'Permisos dentro de cada módulo']) expect(mod).toContain(`aria-label="${x}"`)
+    expect(mod.match(/disabled=\{soloVer \|\| !actual\} onClick=\{\(\) => \{ void abrirPermisos\(\) \}\}/g)).toHaveLength(3)
+    expect(mod).not.toMatch(/AUN_NO/)
+    expect(pantalla).toMatch(/rutaConta\(CONTA\.rutas\.adminPermisos\)\}\?usuario=\$\{id\}/)
   })
   it('la dirección del despacho no está aquí: va en Administración › Configuración', () => {
     expect(pantalla).not.toMatch(/Dirección del despacho/)
-    expect(configuracion).toMatch(/Dirección del despacho/)
-    expect(configuracion).toMatch(/conta_despacho_direccion_poner/)
+    expect(configuracion).toMatch(/rotulo="Dirección de Sumied"/)
+    expect(despachoConfig).toMatch(/conta_despacho_direccion_poner/)
   })
 })
 

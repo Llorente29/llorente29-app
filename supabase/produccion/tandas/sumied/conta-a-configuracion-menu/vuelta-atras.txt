@@ -1,0 +1,6 @@
+# Vuelta atrás de la E6 (Datos e imagen): primero la 0101 (la empresa del despacho de QBO, otra vez vacía si sigue siendo
+# la que puso), después la 0100 (fuera las dos funciones y las diez columnas, con sus restricciones). Lo que el
+# administrador haya cambiado con la pantalla en name, legal_name, cif y logo_url (columnas de antes) se queda como esté.
+cuenta: scripts/conta/produccion/cuentas/a-configuracion-menu.sql
+supabase/vuelta-atras/20261215T0101_a_qbo_empresa_del_despacho.down.sql
+supabase/vuelta-atras/20261215T0100_a_configuracion_despacho.down.sql

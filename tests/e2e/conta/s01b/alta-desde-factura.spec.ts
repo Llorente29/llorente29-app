@@ -83,6 +83,10 @@ async function preparar(s: Sesion, numero: string, p: Papel): Promise<Preparada>
   })
   expect(f.status, `la factura de prueba ${numero}: ${JSON.stringify(f.datos).slice(0, 300)}`).toBe(201)
   const id = f.datos[0].id
+  // R14 (#766, 21/11): en staging, el disparador da de alta solo al proveedor de una recibida leída sin proveedor.
+  // Esta prueba mira el camino de cuando no lo ha hecho (o se ha deshecho): se deshace como con su «Deshacer».
+  const des = await rest(s, 'POST', 'rpc/conta_proveedor_solo_deshacer', { p_invoice: id, p_quien_nombre: QUIEN })
+  expect(des.status < 300 || /nada que deshacer/.test(JSON.stringify(des.datos)), `deshacer el alta sola de la R14: ${JSON.stringify(des.datos).slice(0, 300)}`).toBe(true)
   const l = await rest(s, 'POST', 'supplier_invoice_line', [{ supplier_invoice_id: id, raw_text: 'Material de limpieza', qty: 1, unit_price: 100, line_amount: 100, vat_pct: 21, position: 0 }])
   expect(l.status, `su línea: ${JSON.stringify(l.datos).slice(0, 300)}`).toBe(201)
   return { id, numero, ruta }

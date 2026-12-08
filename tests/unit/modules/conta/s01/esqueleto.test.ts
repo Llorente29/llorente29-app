@@ -44,11 +44,16 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     tablas: 'contabilidad.definiciones', tabla: 'contabilidad.definiciones', analitica: 'contabilidad.definiciones',
     plan: 'contabilidad.definiciones', planSitio: 'contabilidad.definiciones', planCuenta: 'contabilidad.definiciones',
     mayor: 'contabilidad.listados',
+    // E6p · Listados › Analítica › Análisis: en la barra de antes, con los libros y listados.
+    analisis: 'contabilidad.listados',
     libroDiario: 'contabilidad.asientos', nuevoAsiento: 'contabilidad.asientos', asiento: 'contabilidad.asientos',
     libros: 'contabilidad.listados', diarioResumido: 'contabilidad.listados', librosArea: 'contabilidad.listados', librosAccion: 'contabilidad.listados',
     pendientesDiez: 'contabilidad.importar',
     traerErp10: 'contabilidad.importar',   // N07
     adminUsuarios: 'ajustes.personas',     // usuarios y entrada (05/12)
+    adminPermisos: 'ajustes.personas',     // permisos (05/12)
+    adminPermisosModulo: 'ajustes.personas',
+    adminInformeAccesos: 'ajustes.personas',
     adminConfiguracion: 'ajustes.personas', // la dirección del despacho (06/12)
     terceros: 'contactos.todos', tercero: 'contactos.todos', terceroApartado: 'contactos.todos',
     comoTeFactura: 'contactos.todos', fichaProveedor: 'contactos.todos', fichaProveedorApartado: 'contactos.todos',
@@ -98,6 +103,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     eliminarEmpresa: 'despacho',
     // E5b · Definiciones › Parámetros.
     parametros: 'contabilidad.definiciones',
+    // E5a · Definiciones › Series.
+    seriesAsiento: 'contabilidad.definiciones',
     // A19c · «Cobros del mes» se quitó: su dirección de antes lleva al Inicio.
     elMesGestoria: 'clientesCuotas.clientesGestoria',
     // R23h · «Datos de los clientes», desde Clientes.

@@ -60,15 +60,33 @@ export interface Boton {
   chico?: boolean
   /** K13r · Lo que ERP10 tiene y Sumied aún no (Julio, 05/12): sale en su sitio, apagado; no lleva a ninguna parte. */
   apagado?: boolean
+  /** Permisos (05/12): apagado porque quien entra no tiene acceso (no porque falte en Sumied). */
+  sinPermiso?: boolean
   /** 19s · Su icono macizo (iconosMacizos.tsx), en las pestañas que ya lo tienen (Asientos y Definiciones); si no, el de línea. */
   macizo?: IconoMacizo
   /** E4 · El nombre en dos líneas debajo del icono, como ERP10 («Balance / oficial», «E-Facturas / expedidas»). */
   dosLineas?: boolean
   /** E4 · Solo es suyo su prefijo tal cual (la lista), no lo que cuelga de él (las fichas, de otro botón). */
   exacto?: boolean
+  /** E6p (Julio, 08/12) · Si la fila no cabe, este botón pasa a «Más ▾» ANTES que los demás: lo de menos uso. El 1, el primero.
+   *  Los que no lo llevan pasan después, del último al primero, como siempre. */
+  aMasAntes?: number
+  /** E6p (Julio, 08/12) · Nunca pasa a «Más ▾»: lo que vende Sumied («Análisis») se ve siempre en su pestaña. */
+  siempreALaVista?: boolean
 }
 
 export interface Grupo { titulo: string; botones: Boton[] }
+
+/**
+ * E6p (Julio, 08/12) · El orden en que los botones pasan a «Más ▾» cuando la fila no cabe: primero lo de menos uso
+ * (`aMasAntes`, el 1 el primero); luego los demás, del último al primero. Lo que va siempre a la vista no sale.
+ */
+export function ordenDeSalida(grupos: readonly { botones: readonly Boton[] }[]): Boton[] {
+  const todos = grupos.flatMap((g) => g.botones)
+  const antes = todos.filter((b) => b.aMasAntes !== undefined).sort((a, b) => (a.aMasAntes ?? 0) - (b.aMasAntes ?? 0))
+  const resto = todos.filter((b) => b.aMasAntes === undefined && !b.siempreALaVista).reverse()
+  return [...antes, ...resto]
+}
 
 export interface PestanaCinta {
   id: string
@@ -189,6 +207,11 @@ const SUPLIDOS = b('suplidos', 'Suplidos', 'documentos', lib('registro', 'suplid
 // es solo la lista (exacto): la ficha de cada una sigue siendo de Asientos › Expedidas.
 // E4 (06/12) · Con el nombre de ERP10: «Facturación» (la lista de facturas emitidas).
 const FACTURAS_EMITIDAS = b('facturasEmitidas', 'Facturación', 'emitidas', R.facturasVenta, [R.facturasVenta], { exacto: true, pestana: 'Facturación' })
+// E6p (maqueta E6, estado 7, aprobada el 07/12) · Listados › Analítica › «Análisis»: Resumen y Cuenta de resultados de la
+// empresa, con lo que se le dará al cliente. Lo de Sumied que no está en ERP10, detrás de lo de ERP10.
+// Julio (08/12): «Análisis» es lo que vende Sumied y nunca acaba escondido en «Más ▾»; si a 1366 algo no cabe, pasa lo de
+// menos uso (Formato AEAT y, si hace falta, Facturas recibidas: ver Libros registro).
+const ANALISIS = b('analisis', 'Análisis', 'analitica', R.analisis, [R.analisis], { pestana: 'Análisis', siempreALaVista: true })
 const ANUALES = b('anuales', 'Cuentas anuales', 'anuales', lib('anuales', 'cuentas-anuales'), [`${R.libros}/anuales`], { pestana: 'Cuentas anuales' })
 
 const BUSCAR: Boton = { id: 'buscar', etiqueta: 'Búsqueda', icono: 'buscar', ruta: null, accion: 'buscar', prefijos: [] }
@@ -219,9 +242,13 @@ const REPARTIDORES = b('repartidores', 'Repartidores', 'liquidaciones', R.repart
 
 // Usuarios y entrada (05/12) · Administración › Usuarios, como «Mantenimiento de usuarios» de ERP10.
 const USUARIOS = b('usuarios', 'Usuarios', 'personas', R.adminUsuarios, [R.adminUsuarios], { pestana: 'Mantenimiento de usuarios' })
+// Permisos (05/12) · «Control de accesos del usuario» (una sola ventana), la misma tabla vista desde el módulo y el informe.
+const INFORME_ACCESOS = b('informeAccesos', 'Informe accesos', 'mirar', R.adminInformeAccesos, [R.adminInformeAccesos], { pestana: 'Informe de accesos' })
+const PERMISOS_USUARIO = b('permisosUsuario', 'Permisos por usuario', 'personas', R.adminPermisos, [R.adminPermisos], { pestana: 'Permisos por usuario' })
+const PERMISOS_MODULO = b('permisosModulo', 'Permisos por módulo', 'conceptos', R.adminPermisosModulo, [R.adminPermisosModulo], { pestana: 'Permisos por módulo' })
 // Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho (sale de «Mantenimiento de usuarios»).
-// Calco (06/12): la ventana se llama como en ERP10, «Configuración de la aplicación»; el botón de la cinta, «Configuración».
-const CONFIGURACION_APP = b('configuracion', 'Configuración', 'parametros', R.adminConfiguracion, [R.adminConfiguracion], { pestana: 'Configuración de la aplicación' })
+// E6 (07/12): la ventana «Configuración», con el menú a la izquierda (maqueta aprobada); antes, el calco de ERP10.
+const CONFIGURACION_APP = b('configuracion', 'Configuración', 'parametros', R.adminConfiguracion, [R.adminConfiguracion], { pestana: 'Configuración' })
 const DESPACHO = b('despacho', 'Clientes del despacho', 'despacho', `${R.impuestos}/clientes`, [`${R.impuestos}/clientes`], { solo: 'asesoria', pestana: 'Clientes del despacho' })
 // X35 · El Inicio de «Clientes y cuotas»: el mes de un vistazo.
 const INICIO_GESTORIA = b('inicioGestoria', 'El mes de un vistazo', 'clientes', R.inicioGestoria, [R.inicioGestoria], { solo: 'gestoria', pestana: 'Inicio' })
@@ -241,6 +268,8 @@ const IMPORTACION_EMPRESA = b('importacionEmpresa', 'Importación empresa', 'doc
 const ELIMINAR_EMPRESA = b('eliminarEmpresa', 'Eliminar empresa', 'borrado', R.eliminarEmpresa, [R.eliminarEmpresa], { soloAlguna: ['asesoria', 'gestoria'], pestana: 'Eliminar empresa' })
 // K13r · La cinta de ERP10 (maqueta 17d, la tabla de dónde va cada botón aprobada por Julio el 05/12).
 const chico = (x: Boton): Boton => ({ ...x, chico: true })
+/** E6p · Lo de menos uso de una pestaña: si no cabe, a «Más ▾» antes que lo demás (el 1, el primero). */
+const antesAMas = (x: Boton, orden: number): Boton => ({ ...x, aMasAntes: orden })
 /** E4 · Con el nombre en dos líneas, como ERP10 (solo en la cinta de Listados). */
 const dos = (x: Boton): Boton => ({ ...x, dosLineas: true })
 /** 19s · Con su icono macizo (maqueta 19s): solo en la pestaña donde se pone, sin tocar el botón de las demás. */
@@ -259,6 +288,8 @@ const TESORERIA_DEF: Boton = { ...CUENTAS_BANCO, id: 'tesoreriaDef', etiqueta: '
 const CLIENTES_PROVEEDORES: Boton = { ...TERCEROS, etiqueta: 'Clientes proveedores' }
 const DIGITALIZACION: Boton = { ...DOCUMENTOS, id: 'digitalizacion', etiqueta: 'Digitalización', icono: 'digitalizacion', atajo: true }
 const BUSQUEDA: Boton = { ...BUSCAR, etiqueta: 'Búsqueda' }
+// E5a · Definiciones › Series: la ventana «Series de asientos» de ERP10 (antes, apagado).
+const SERIES_ASIENTO = b('series', 'Series', 'asientoIs', R.seriesAsiento, [R.seriesAsiento], { pestana: 'Series de asientos' })
 
 /**
  * Personal: las páginas de Laboral de hoy (esqueleto/productos.ts, una sola
@@ -287,7 +318,7 @@ export const MODULOS: Modulo[] = [
       {
         id: 'definiciones', etiqueta: 'Definiciones', grupos: [
           { titulo: 'Empresas', botones: [mz(TU_EMPRESA, 'empresa'), mz(PARAMETROS, 'parametros')] },
-          { titulo: 'Tablas y ficheros', botones: [chico(mz(PERIODOS, 'periodos')), chico(mz(IVA_RETENCION, 'iva')), chico(apagado('series', 'Series', 'asientoIs', { macizo: 'series' })), chico(apagado('conceptos', 'Conceptos', 'conceptos', { macizo: 'conceptos' }))] },
+          { titulo: 'Tablas y ficheros', botones: [chico(mz(PERIODOS, 'periodos')), chico(mz(IVA_RETENCION, 'iva')), chico(mz(SERIES_ASIENTO, 'series')), chico(apagado('conceptos', 'Conceptos', 'conceptos', { macizo: 'conceptos' }))] },
           { titulo: 'Plan de cuentas', botones: [mz(SUBCUENTAS, 'subcuentas'), chico(mz(SITIO, 'sitio')), chico(mz(TESORERIA_DEF, 'tesoreria')), chico(apagado('existenciasDef', 'Existencias', 'existencias', { macizo: 'existencias' })),
             apagado('inmovilizadoDef', 'Inmovilizado', 'amortizacion', { macizo: 'inmovilizado' }), apagado('bienesDef', 'Bienes usados', 'documentos', { macizo: 'caja' })] },
           { titulo: 'Listados', botones: [mz(CLIENTES_PROVEEDORES, 'personas'), chico(mz(CLIENTES, 'persona')), chico(mz(PROVEEDORES, 'camion')), chico(mz(PLATAFORMAS, 'tienda')), chico(mz(SOCIOS, 'socios'))] },
@@ -325,6 +356,8 @@ export const MODULOS: Modulo[] = [
           // LIBROS REGISTRO (E-Facturas expedidas, R-Facturas recibidas, Suplidos). Lo que Sumied aún no tiene, apagado.
           // Lo que Sumied tiene además, detrás de lo de ERP10, al final de Libros registro y en una columna de pequeños (para
           // que a 1366 quepa sin «Más»): «Facturas recibidas» (la lista, con su «por revisar») y «Formato AEAT».
+          // E6p (Julio, 08/12) · Y al final, Analítica › «Análisis», que se ve siempre: si a 1366 no cabe todo, a «Más ▾»
+          // pasan primero «Formato AEAT» y luego «Facturas recibidas», nunca «Análisis».
           // Balance y P. y G. de Generales son los listados con comparativas (por meses, trimestres, año y periodo
           // anterior); los de Estados contables, los modelos oficiales (la pantalla de Estados, en Oficial o Detallado).
           { titulo: 'Diario', botones: [DETALLADO, RESUMIDO] },
@@ -332,7 +365,8 @@ export const MODULOS: Modulo[] = [
             chico(BALANCE_LISTADO), chico(PYG_LISTADO)] },
           { titulo: 'Estados contables abreviados', botones: [dos(BALANCE_OFICIAL), dos(BALANCE_DETALLADO), dos(PYG_OFICIAL), dos(PYG_DETALLADO), apagado('igrpn', 'IGRPN', 'estados'), ECPN] },
           { titulo: 'Otros planes', botones: [apagado('otrosConfiguracion', 'Configuración', 'parametros'), apagado('otrosImpresion', 'Impresión', 'estados'), apagado('otrosDetallado', 'Detallado', 'diario')] },
-          { titulo: 'Libros registro', botones: [dos(IVA), dos(IVA_RECIBIDAS), SUPLIDOS, chico(POR_REVISAR), chico(AEAT)] },
+          { titulo: 'Libros registro', botones: [dos(IVA), dos(IVA_RECIBIDAS), SUPLIDOS, antesAMas(chico(POR_REVISAR), 2), antesAMas(chico(AEAT), 1)] },
+          { titulo: 'Analítica', botones: [ANALISIS] },
         ],
       },
       {
@@ -378,12 +412,12 @@ export const MODULOS: Modulo[] = [
   {
     // A01 · La cinta de Administración de ERP10 (capturas del 05/12, maqueta 18a1). Funcionan «Importación empresa» (A01) y
     // «Eliminar empresa» (A02), solo de un despacho (asesoría o gestoría), y «Configuración» y «Usuarios» (usuarios y entrada,
-    // 05/12 y 06/12, para toda cuenta); lo demás, apagado.
+    // 05/12 y 06/12, para toda cuenta); lo demás, apagado. Permisos (05/12, #995): encendidos los cuatro de «Control de accesos».
     id: 'administracion', etiqueta: 'Administración', letra: 'A', nombreErp10: 'Administración', icono: 'despacho',
     pestanas: [{
       id: 'administracion', etiqueta: 'Administración', grupos: [
         { titulo: 'Configuración', botones: [CONFIGURACION_APP] },
-        { titulo: 'Control de accesos', botones: [USUARIOS, apagado('informeAccesos', 'Informe accesos', 'documentos'), apagado('permisosUsuario', 'Permisos por usuario', 'personas'), apagado('permisosModulo', 'Permisos por módulo', 'tablas')] },
+        { titulo: 'Control de accesos', botones: [USUARIOS, INFORME_ACCESOS, PERMISOS_USUARIO, PERMISOS_MODULO] },
         { titulo: 'Utilidades empresas', botones: [apagado('exportacionEmpresa', 'Exportación empresa', 'extracto'), IMPORTACION_EMPRESA, ELIMINAR_EMPRESA, apagado('certificadosDigitales', 'Certificados digitales', 'certificados')] },
         { titulo: 'Otras utilidades', botones: [apagado('asistenciaRemota', 'Asistencia remota', 'utilidades'), apagado('copiaSeguridad', 'Copia de seguridad', 'documentos'), apagado('procesarEmpresa', 'Procesar empresa', 'parametros')] },
       ],

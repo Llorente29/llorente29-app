@@ -54,7 +54,6 @@ const PARTES: Readonly<Record<string, (n: number) => string>> = {
   libros: (n) => `${n} ${n === 1 ? 'asiento por validar' : 'asientos por validar'}`,
   bancosConfirmar: (n) => `${n} para confirmar`,
   bancosAclarar: (n) => `${n} por aclarar`,
-  bancosValidar: (n) => `${n} por validar`,
   terceros: (n) => `${n} por revisar`,
 }
 
@@ -72,12 +71,12 @@ export function frasePartes(c: CuentasMenu, claves: readonly string[]): string |
 /**
  * S02 · PR 3 · Lo que dice el chip de cada apartado al lector y al pasar el
  * ratón: QUÉ son las que cuenta, no solo cuántas («Compras y gastos · 9
- * facturas para mirar, 91 facturas por aclarar»). Bancos, con sus tres partes
+ * facturas para mirar, 91 facturas por aclarar»). Bancos, con sus dos partes
  * si se saben. Sin partes que decir, la frase de siempre.
  */
 export function frasesDeLaBarra(c: CuentasMenu): Partial<Record<IdProducto, string>> {
   const fuera: Partial<Record<IdProducto, string>> = {}
-  const de: Partial<Record<IdProducto, readonly string[]>> = { ...CUENTAS_DE, bancos: ['bancosConfirmar', 'bancosAclarar', 'bancosValidar'] }
+  const de: Partial<Record<IdProducto, readonly string[]>> = { ...CUENTAS_DE, bancos: ['bancosConfirmar', 'bancosAclarar'] }
   for (const [p, claves] of Object.entries(de) as [IdProducto, readonly string[]][]) {
     const f = frasePartes(c, claves)
     if (f) fuera[p] = f

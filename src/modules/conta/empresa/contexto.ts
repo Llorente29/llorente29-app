@@ -32,6 +32,8 @@ export interface EstadoEmpresas {
   activa: EmpresaResumen | null
   elegir: (id: string) => void
   recargar: () => void
+  /** E5a · Cambia cuando cambian los nombres de las series de la empresa (NOMBRE_SERIE): para volver a pintar. */
+  versionSeries?: number
 }
 
 export const EmpresasContexto = createContext<EstadoEmpresas | null>(null)

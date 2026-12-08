@@ -1,0 +1,126 @@
+name: Ensayo de verdad de la puerta (permisos) en staging-conta
+
+# A · Permisos (05/12) · LA PUERTA DE LA API, ENSAYADA DE VERDAD ANTES DEL REAL.
+# La 0220 («alter role authenticator set pgrst.db_pre_request») toca la entrada de TODAS las peticiones de la API, también
+# las de los pedidos de Folvy: es un punto único de fallo. El ensayo de producción y la prueba de staging van en ROLLBACK,
+# y en ROLLBACK el aviso a la API nunca sale: no la prueban. Este workflow, en staging-conta y CON COMMIT, aplica la 0200
+# y la 0210, pone las políticas acc_limite tabla a tabla (como en producción), engancha la puerta y hace peticiones HTTP
+# de verdad (anon, una persona sin límites, una con «Solo consulta»; la clave de servicio no: pide un secreto que solo tiene
+# main, y para la puerta es el camino de anon, sin persona); después, pase lo que pase, la
+# quita y deja staging sin puerta y sin políticas (scripts/conta/staging/ensayo-permisos.sh).
+#
+# CUÁNDO: un push a conta/a-permisos-accesos que cambie sus ficheros. Va DETRÁS del «Aplicar SQL en staging-conta» del
+# mismo commit (lo espera) y con el cerrojo de migrar (no empieza a mitad de un fichero de pruebas de la e2e).
+# Mismas tres guardas que «Aplicar SQL en staging-conta»: nunca toca producción.
+
+on:
+  push:
+    branches: ['conta/a-permisos-accesos']
+    paths:
+      - 'supabase/migrations/20261211T02*_a_permisos_*.sql'
+      - 'supabase/vuelta-atras/20261211T02*_a_permisos_*.down.sql'
+      - 'scripts/conta/staging/ensayo-permisos.sh'
+      - '.github/workflows/ensayo-permisos-staging.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PGCONNECT_TIMEOUT: '15'
+
+jobs:
+  ensayo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: ensayo-permisos-staging
+      cancel-in-progress: false
+    env:
+      STAGING_REF: oseymswjlzplqoxrfjzi
+      PROD_REF: xzmpnchlguibclvxyynt
+      PSQL: /usr/lib/postgresql/17/bin/psql
+      API: https://oseymswjlzplqoxrfjzi.supabase.co
+      # La clave pública (anon) de staging-conta: la misma que e2e-staging-conta.yml.
+      CLAVE_ANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9zZXltc3dqbHpwbHFveHJmanppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4ODYzNzUsImV4cCI6MjEwNjQ2MjM3NX0.xszvWohb2R7MWidy1ZsIL0IZg2E55aQSFRc1WX8A4js
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Esperar al «Aplicar SQL en staging-conta» de este commit
+        timeout-minutes: 65
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 120); do
+            r=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aplicar-staging-conta.yml/runs?head_sha=${GITHUB_SHA}&event=push" \
+                  --jq '[.workflow_runs[] | {status, conclusion}] | if length == 0 then "ninguno" elif all(.status == "completed") then "acabado" else "en marcha" end')
+            echo "Aplicar SQL en staging-conta de ${GITHUB_SHA::7}: $r"
+            [ "$r" = "en marcha" ] || break
+            sleep 30
+          done
+
+      - name: Guarda 1 y 2 · el secreto apunta a staging-conta y no a producción
+        timeout-minutes: 15
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+        run: |
+          set -euo pipefail
+          [ -n "${DB_URL:-}" ] || { echo "::error::Falta STAGING_CONTA_DB_URL."; exit 1; }
+          python3 - <<'PY'
+          import os, urllib.parse
+          u = urllib.parse.urlsplit(os.environ["DB_URL"])
+          for parte in (os.environ["DB_URL"], u.password, u.username, u.hostname):
+              if parte:
+                  print(f"::add-mask::{parte}")
+          PY
+          case "$DB_URL" in *"$PROD_REF"*) echo "::error::La URL apunta a PRODUCCIÓN. Abortado sin conectar."; exit 1 ;; esac
+          case "$DB_URL" in *"$STAGING_REF"*) echo "La URL es de staging-conta." ;; *) echo "::error::La URL no es de staging-conta."; exit 1 ;; esac
+
+      - name: Instalar psql 17
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+
+      - name: Guarda 3 · al otro lado no hay producción
+        timeout-minutes: 15
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+        run: |
+          set -euo pipefail
+          r=$("$PSQL" "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "
+            select count(*) from public.accounts
+            where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')")
+          [ "$r" = "0" ] || { echo "::error::La base tiene cuentas de producción. NO es staging-conta."; exit 1; }
+
+      - name: Cerrojo de migrar · esperar a que acaben los ficheros de prueba en marcha
+        timeout-minutes: 35
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+          CARRIL_YO: "run ${{ github.run_id }} · ensayo-permisos · ${{ github.ref_name }}"
+          CERROJO_YO: "run ${{ github.run_id }} · ensayo-permisos · ${{ github.ref_name }}"
+          CERROJO_INTENTOS: '30'
+        run: |
+          set -euo pipefail
+          scripts/e2e/carril.sh migrar-coger
+          scripts/e2e/cerrojo.sh coger
+
+      - name: Ensayo de verdad (y su vuelta atrás, pase lo que pase)
+        timeout-minutes: 15
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+        run: bash scripts/conta/staging/ensayo-permisos.sh
+
+      - name: Cerrojo de migrar · soltarlo (pase lo que pase)
+        if: always()
+        timeout-minutes: 15
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+          CERROJO_YO: "run ${{ github.run_id }} · ensayo-permisos · ${{ github.ref_name }}"
+        run: |
+          scripts/e2e/carril.sh migrar-soltar || true
+          scripts/e2e/cerrojo.sh soltar

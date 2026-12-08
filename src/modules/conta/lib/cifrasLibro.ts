@@ -30,7 +30,6 @@ export interface Pendientes {
   asientosPorValidar: number | null
   bancosConfirmar: number | null
   bancosAclarar: number | null
-  bancosValidar: number | null
 }
 
 /** Las claves del menú que salen de conta_pendientes (Contactos, «terceros», se cuenta en el cliente). */
@@ -44,7 +43,7 @@ export function sumaEntera(partes: readonly (number | null | undefined)[]): numb
 
 /**
  * Las cuentas del menú de lo que dice conta_pendientes. Bancos es una sola
- * cuenta (confirmar + aclarar + validar) y lleva sus partes al lado, para que
+ * cuenta (confirmar + aclarar) y lleva sus partes al lado, para que
  * el chip diga qué son.
  */
 export function cuentasDePendientes(p: Pendientes): CuentasMenu {
@@ -53,10 +52,9 @@ export function cuentasDePendientes(p: Pendientes): CuentasMenu {
     recibidas: p.facturasParaMirar,
     aclarar: p.facturasPorAclarar,
     libros: p.asientosPorValidar,
-    bancos: sumaEntera([p.bancosConfirmar, p.bancosAclarar, p.bancosValidar]),
+    bancos: sumaEntera([p.bancosConfirmar, p.bancosAclarar]),
     bancosConfirmar: p.bancosConfirmar,
     bancosAclarar: p.bancosAclarar,
-    bancosValidar: p.bancosValidar,
   }
 }
 

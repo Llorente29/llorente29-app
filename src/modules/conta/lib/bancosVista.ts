@@ -65,7 +65,7 @@ export interface MovimientoBanco {
   porque: string | null
   propuesta: PropuestaGuardada | null
   casado: { id: string; tipo: string; porque: string; porQuien: 'folvy' | 'persona'; asientoId: string | null; asientoConcepto: string | null
-    /** S02 · PR 2: el estado de su asiento (propuesto: espera en «Por validar»; validado; anulado). */
+    /** S02 · PR 2: el estado de su asiento (desde el R08, #747, lo conciliado queda validado; anulado si se deshizo). */
     asientoEstado?: 'propuesto' | 'borrador' | 'validado' | 'anulado' | null
     /** X30 · Cuándo se concilió y con qué porcentaje (Conciliar). */
     cuando?: string | null; seguridad?: number | null

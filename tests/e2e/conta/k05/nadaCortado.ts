@@ -18,6 +18,8 @@ export async function loQueSeCorta(page: Page, ficha: string): Promise<string[]>
     const sel = 'input, textarea, select, label, .kf-estado, .kf-origen, h1, h2, th, td, button, .kf-saldo, .kf-comprobaciones li, .kf-ayuda span, .kf-cola'
     for (const el of raiz.querySelectorAll<HTMLElement>(sel)) {
       if (el.offsetParent === null) continue
+      // E3 (#990): lo que va escondido a propósito para el lector de pantalla (.kr-oculto, 1 × 1 px) no se ve: no se corta.
+      if (el.closest('.kr-oculto')) continue
       let corta = el.scrollWidth > el.clientWidth + 1
       // K06 · Un nombre de cuenta (textarea) puede ir en dos líneas: se corta si no le caben (más alto que su caja).
       if (el instanceof HTMLTextAreaElement) corta = corta || el.scrollHeight > el.clientHeight + 1

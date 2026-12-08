@@ -54,7 +54,7 @@ function fraseDe(r: Remesa): string {
     case 'preparada': return `${cuantas} ${n === 1 ? 'pagada' : 'pagadas'} de una vez desde ${desde}. Antes de descargar el fichero, confirma el IBAN que ha cambiado; después Sumied hace el resto cuando llegue el cargo.`
     case 'fichero': return `${cuantas} ${n === 1 ? 'pagada' : 'pagadas'} de una vez desde ${desde}. Descarga el fichero y súbelo a la banca de tu banco; cuando llegue el cargo, Sumied hace el resto.`
     case 'en_banco': return `El fichero ya está para el banco. Cuando llegue el cargo (${eurosExactos(r.porCargar)}), cásalo en Bancos con esta remesa: las facturas quedan pagadas con su asiento.`
-    case 'pagada': return `Pagada: el cargo del banco está casado y ${n === 1 ? 'la factura tiene' : `las ${n} facturas tienen`} su asiento${r.validadoSolo ? ', validado solo porque el cargo cuadra con la remesa' : ', en «Por validar»'}.`
+    case 'pagada': return `Pagada: el cargo del banco está casado y ${n === 1 ? 'la factura tiene' : `las ${n} facturas tienen`} su asiento${r.validadoSolo ? ', validado solo porque el cargo cuadra con la remesa' : ', ya contabilizado'}.`
     default: return 'Esta remesa ya no tiene pagos: se sacaron o el banco los rechazó.'
   }
 }
@@ -199,12 +199,11 @@ export default function RemesaPagosPage() {
               {r.porBanco && <><dt>Cómo sale</dt><dd>Por la API del banco (Pagar con Revolut), sin fichero</dd></>}
               {!sinFichero && <><dt>Fichero</dt><dd>SEPA de transferencias · {plural(r.vivas, 'pago', 'pagos')}{r.ficheroAt ? ` · descargado ${horaMadrid(r.ficheroAt)}` : ''}</dd></>}
               <dt>Hecha por</dt><dd>{r.creadaPor ?? '—'} · {horaMadrid(r.creada)}</dd>
-              {r.estado === 'pagada' && <><dt>Su asiento</dt><dd>{r.validadoSolo ? 'Validado solo: el cargo cuadra con la remesa' : 'En «Por validar»'}</dd></>}
+              {r.estado === 'pagada' && <><dt>Su asiento</dt><dd>{r.validadoSolo ? 'Validado solo: el cargo cuadra con la remesa' : 'Contabilizado'}</dd></>}
             </dl>
           </BloqueFicha>
           <AsientoQueSeCrea titulo={r.estado === 'pagada' ? 'Su asiento' : 'Su asiento, al llegar el cargo'} lineas={lineas}
-            nota={r.aMano ? 'Se hace con el cargo del banco, al casarlo en Bancos, y se valida en «Por validar».'
-              : 'Se hace con el cargo del banco, al casarlo en Bancos. Se valida solo si el cargo es la remesa entera y sus IBAN están confirmados.'} />
+            nota="Se hace con el cargo del banco, al casarlo en Bancos: su asiento queda contabilizado." />
           <BloqueFicha titulo="Historial">
             <ul className="pg-historial">
               {r.historial.map((h, i) => <li key={i}>{horaMadrid(h.at)} · {h.por ? `${h.por}: ` : ''}{h.texto}</li>)}

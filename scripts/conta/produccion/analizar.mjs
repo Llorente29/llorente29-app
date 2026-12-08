@@ -221,6 +221,11 @@ export function clasificar(s, dentroDeDo = false) {
     for (const x of t.matchAll(new RegExp(`\\bupdate (?:only )?${ID}(?: (?:as )?[A-Za-z_][A-Za-z0-9_]*)? set\\b`, 'gi'))) add('cambia_datos', 'tabla', nombre(x[1]), 'update (dentro de un with)')
     for (const x of t.matchAll(new RegExp(`\\bdelete from (?:only )?${ID}`, 'gi'))) add('cambia_datos', 'tabla', nombre(x[1]), 'delete (dentro de un with)')
   }
+  // Permisos (#995): «alter role … set/reset», «alter database … set» y «alter system» cambian la configuración de TODAS
+  // las conexiones (p. ej. pgrst.db_pre_request: la puerta de la API, también la de los pedidos). No hay objeto que
+  // mirar en producción: siempre con «autorizo».
+  else if (/^alter system\b/i.test(t)) add('configura', 'configuracion', 'system', t.slice(0, 160))
+  else if ((m = t.match(/^alter (role|user|database) ("?[A-Za-z_][A-Za-z0-9_]*"?)/i))) add('configura', 'configuracion', `${m[1].toLowerCase()} ${m[2].replace(/"/g, '')}`, t.slice(0, 160))
   else if (/^(grant|revoke)\b/i.test(t)) add('permiso', 'permiso', low.slice(0, 120))
   else if (/^(begin|commit|rollback|end|start transaction)\b/i.test(low) && !dentroDeDo) add('transaccion', 'control', low)
   else if (!dentroDeDo && /^(select|set|reset|notify|analyze)\b/i.test(low)) add('otro', 'otro', low.slice(0, 80))
@@ -395,6 +400,7 @@ export function categoria(o, ctx) {
   if (o.accion === 'transaccion') return { cat: 'bloquea', motivo: 'el fichero no puede llevar su propio control de transacción' }
   if (o.accion === 'psql') return { cat: 'bloquea', motivo: 'una orden de psql (línea que empieza por «\\»): se saltaría la transacción del ensayo' }
   if (o.accion === 'dinamico') return { cat: 'aviso', motivo: 'execute dinámico: que lo mire una persona' }
+  if (o.accion === 'configura') return { cat: 'destruye', motivo: `cambia la configuración de ${o.objeto}: entra en todas sus conexiones (con pgrst.db_pre_request, en cada petición de la API)`, bloqueo: 'ninguno: entra al recargar la configuración' }
   const ex = ctx.existe(o)
   if (o.tipo === 'funcion' && ['crea', 'reemplaza'].includes(o.accion) && !ex) {
     const otras = ctx.otrasFirmas?.(o) ?? []

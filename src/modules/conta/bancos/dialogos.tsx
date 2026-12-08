@@ -298,7 +298,7 @@ export function DialogoTercero({ m, alCerrar, alElegir }: {
         )}
         {tercero && (
           <p className="cx-ayuda" role="note">
-            {cobro ? `Entra ${eurosExactos(m.importeCent / 100)} de ${tercero.nombre}` : `Sale ${eurosExactos(Math.abs(m.importeCent) / 100)} a ${tercero.nombre}`}: el banco contra su cuenta ({tercero.codigo}). Su asiento queda propuesto, en «Por validar».
+            {cobro ? `Entra ${eurosExactos(m.importeCent / 100)} de ${tercero.nombre}` : `Sale ${eurosExactos(Math.abs(m.importeCent) / 100)} a ${tercero.nombre}`}: el banco contra su cuenta ({tercero.codigo}). Al confirmarlo, su asiento queda contabilizado.
           </p>
         )}
         {error && <p className="cx-error" role="alert">{error}</p>}

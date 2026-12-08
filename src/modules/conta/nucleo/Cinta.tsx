@@ -14,6 +14,8 @@
 //
 // Lo que no cabe en la fila no se esconde (regla 7): va a «Más ▾», al final,
 // con el título de su grupo. Se mide al pintar y cada vez que cambia el ancho.
+// E6p (Julio, 08/12): pasa primero lo de menos uso que marca el mapa (aMasAntes); lo que vende Sumied
+// (siempreALaVista, «Análisis») no pasa nunca.
 //
 // K13r (maqueta 17d, aprobada por Julio el 05/12): la cinta de ERP10 con los colores de Sumied. Las pestañas, con su
 // forma de ERP10 (el lado derecho en diagonal) y la elegida en claro; a su derecha, los iconos de lo de Sumied que tiene
@@ -31,13 +33,15 @@ import type { ContadoresPestanas } from '@/modules/conta/esqueleto/contadoresPes
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { ICONOS_NUCLEO } from './iconos'
 import { Macizo } from './iconosMacizos'
-import type { Boton, PestanaCinta } from './mapa'
+import { ordenDeSalida, type Boton, type PestanaCinta } from './mapa'
 
 /** 19s · El aviso de lo que ERP10 tiene y Sumied aún no. */
 const AUN_NO = 'Aún no está en Sumied'
+/** Permisos (05/12): el aviso de lo que quien entra no tiene permitido. */
+const SIN_PERMISO = 'No tienes permiso. Pídeselo al administrador de tu despacho.'
 
-/** Lo que se deja libre a la derecha para «Más ▾» cuando hace falta. */
-const SITIO_DEL_MAS = 96
+/** Lo que se deja libre entre el último botón de la fila y «Más ▾». */
+const HUECO_ANTES_DEL_MAS = 4
 
 function Contador({ c }: { c: ContadoresPestanas[string] }) {
   if (!c) return null
@@ -62,8 +66,9 @@ function BotonCinta({ x, actual, contadores, pulsar, enMenu = false }: {
   // al pasar el ratón o llegar con el teclado (aria-disabled, no disabled: un botón desactivado no enseña su aviso).
   return (
     <button type="button" className={enMenu ? 'k-boton k-boton-menu' : 'k-boton'} aria-current={x.id === actual ? 'page' : undefined} data-tam={tam}
-      data-boton={x.id} data-dos-lineas={(!enMenu && x.dosLineas) || undefined} aria-disabled={x.apagado || undefined} aria-describedby={x.apagado ? 'k-aun-no' : undefined}
-      data-aviso={x.apagado ? AUN_NO : undefined} title={!x.apagado && x.llega ? `${x.etiqueta} · ${x.llega}` : undefined}
+      data-boton={x.id} data-dos-lineas={(!enMenu && x.dosLineas) || undefined} data-sin-permiso={x.sinPermiso ? 'si' : undefined} aria-disabled={x.apagado || undefined}
+      aria-describedby={x.sinPermiso ? 'k-sin-permiso' : x.apagado ? 'k-aun-no' : undefined}
+      data-aviso={x.sinPermiso ? SIN_PERMISO : x.apagado ? AUN_NO : undefined} title={!x.apagado && x.llega ? `${x.etiqueta} · ${x.llega}` : undefined}
       onClick={() => { if (!x.apagado) pulsar(x) }}>
       {x.macizo ? <Macizo nombre={x.macizo} tam={lado} /> : <Dibujo size={tam === 'grande' ? 26 : 15} strokeWidth={tam === 'grande' ? 1.6 : 1.9} aria-hidden="true" />}
       <span>{x.etiqueta}</span>
@@ -86,24 +91,30 @@ export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar, d
 }) {
   const pestana = pestanas.find((p) => p.id === elegida) ?? pestanas[0]
   const fila = useRef<HTMLDivElement | null>(null)
-  // Cuántos botones caben en la fila (null: todos, sin medir todavía).
-  const [caben, setCaben] = useState<number | null>(null)
+  // Cuántos botones, en su orden de salida, están en «Más ▾» (0: todos en la fila). Se mide al pintar y se vuelve a medir
+  // cada vez que cambia el ancho (`vuelta`).
+  const [fuera, setFuera] = useState(0)
+  const [vuelta, setVuelta] = useState(0)
   const { abierto: masAbierto, setAbierto: setMasAbierto, alternar: alternarMas, caja: masCaja, boton: masBoton } = useDesplegable()
   const clave = `${pestana?.id}|${pestana?.grupos.map((g) => g.botones.map((b) => b.id).join(',')).join('|')}`
   const [medida, setMedida] = useState(clave)
-  if (medida !== clave) { setMedida(clave); setCaben(null) }
+  if (medida !== clave) { setMedida(clave); setFuera(0) }
+  const orden = ordenDeSalida(pestana?.grupos ?? [])
 
-  // Medir con todos pintados (caben null): el primero que se sale, y desde él, a «Más ▾».
+  // Si algo se sale, el siguiente en el orden de salida pasa a «Más ▾» y se vuelve a medir, hasta que quepa. Lo de menos uso
+  // (aMasAntes), de uno en uno; luego, del último al primero, tantos como se salen. Lo que va siempre a la vista, nunca.
   useLayoutEffect(() => {
     const el = fila.current
-    if (!el || caben !== null) return
+    if (!el) return
     const botones = [...el.querySelectorAll<HTMLElement>('.k-cinta-grupo .k-boton')]
-    const ancho = el.clientWidth
-    const derecha = (b: HTMLElement) => b.getBoundingClientRect().right - el.getBoundingClientRect().left
-    if (botones.every((b) => derecha(b) <= ancho)) return
-    setCaben(Math.max(0, botones.findIndex((b) => derecha(b) > ancho - SITIO_DEL_MAS)))
-  }, [caben, clave])
-  // Si cambia el ancho de la fila (la ventana, los módulos plegados), se vuelve a medir.
+    // El sitio de la fila: hasta su borde, menos lo que mide de verdad «Más ▾» cuando ya está puesto.
+    const mas = el.querySelector<HTMLElement>('.k-cinta-mas')
+    const limite = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight || '0') - (mas ? mas.offsetWidth + HUECO_ANTES_DEL_MAS : 0)
+    const sobran = botones.filter((b) => b.getBoundingClientRect().right > limite).length
+    if (sobran === 0 || fuera >= orden.length) return
+    setFuera(Math.min(orden.length, fuera + (orden[fuera].aMasAntes !== undefined ? 1 : sobran)))
+  }, [fuera, vuelta, clave]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Si cambia el ancho de la fila (la ventana, los módulos plegados), se vuelve a medir desde todos en la fila.
   const anchoVisto = useRef(0)
   useLayoutEffect(() => {
     const el = fila.current
@@ -112,20 +123,20 @@ export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar, d
     const ro = new ResizeObserver(() => {
       if (el.clientWidth === anchoVisto.current) return
       anchoVisto.current = el.clientWidth
-      setCaben(null)
+      setFuera(0)
+      setVuelta((v) => v + 1)
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [pestana?.id])
 
-  // Los grupos, partidos entre la fila y «Más ▾».
-  let i = 0
+  // Los grupos, partidos entre la fila y «Más ▾» (en «Más», con su grupo y en el orden de la cinta).
+  const aMas = new Set(orden.slice(0, fuera))
   const enFila: { titulo: string; botones: Boton[] }[] = []
   const enMas: { titulo: string; botones: Boton[] }[] = []
   for (const g of pestana?.grupos ?? []) {
-    const aqui: Boton[] = []
-    const alla: Boton[] = []
-    for (const b of g.botones) { (caben === null || i < caben ? aqui : alla).push(b); i += 1 }
+    const aqui = g.botones.filter((b) => !aMas.has(b))
+    const alla = g.botones.filter((b) => aMas.has(b))
     if (aqui.length) enFila.push({ titulo: g.titulo, botones: aqui })
     if (alla.length) enMas.push({ titulo: g.titulo, botones: alla })
   }
@@ -133,6 +144,7 @@ export function Cinta({ pestanas, elegida, elegir, actual, contadores, pulsar, d
   return (
     <div className="k-cinta">
       <span id="k-aun-no" className="k-oculto">{AUN_NO}</span>
+      <span id="k-sin-permiso" className="k-oculto">{SIN_PERMISO}</span>
       <div className="k-cinta-pestanas">
         <div role="tablist" aria-label="La cinta" className="k-cinta-lista">
           {pestanas.map((p) => (
