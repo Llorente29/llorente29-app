@@ -1,0 +1,11 @@
+# E5c-2 · Segundo paso de la E5c: se borran la columna vieja de la prorrata (company.vat_prorrata_pct) y
+# conta_empresa_prorrata, que la E5c (#1060) dejó sin uso. Rama conta/e5c2-quitar-prorrata-vieja.
+#
+# ¡ORDEN!: primero se aplica la tanda de la E5c (1500), se fusiona el #1060 y Vercel dice READY; DESPUÉS se ensaya y se
+# aplica ésta, desde main nombrando esta rama. Antes, el front publicado aún lee la columna y llama a la función.
+#
+#   1510  DESTRUYE: drop de conta_empresa_prorrata (respaldo antes) y de company.vat_prorrata_pct. Para si alguna empresa
+#         tiene en la columna un % que no está en su perfil. AUTORIZO con su nombre.
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e5c2-quitar-prorrata-vieja.sql
+supabase/migrations/20261216T1510_e5c2_quitar_prorrata_vieja.sql

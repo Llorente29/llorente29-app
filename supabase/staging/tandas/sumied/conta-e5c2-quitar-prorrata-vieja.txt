@@ -1,0 +1,4 @@
+# E5c-2 · borra la columna vieja de la prorrata y conta_empresa_prorrata (desde la rama, solo en ROLLBACK). La prueba
+# aplica antes la 1500 si staging aún no la tiene.
+supabase/migrations/20261216T1510_e5c2_quitar_prorrata_vieja.sql
+supabase/staging/sql/20261216_e5c2_quitar_prorrata_vieja_prueba.sql

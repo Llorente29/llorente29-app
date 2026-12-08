@@ -1,0 +1,16 @@
+{
+ "_que": "E5c-2 · borrar la columna vieja de la prorrata y conta_empresa_prorrata · contexto medido en PRODUCCIÓN en SOLO LECTURA el 08/12 a las 11:37 UTC (el de la E5c, con la misma consulta de analizar.mjs sql-contexto): existen company (10 filas), company_tax_profile y conta_empresa_prorrata(uuid,numeric); ninguna empresa con % en company.vat_prorrata_pct. ANTES DEL ENSAYO hay que volver a medirlo con la 1500 ya aplicada (el workflow lo mide solo). Nada en el camino del pedido; la 1510 no está en el historial.",
+ "medido": "2026-12-08T11:37Z",
+ "tanda": {
+  "supabase/migrations/20261216T1510_e5c2_quitar_prorrata_vieja.sql": "abc2d910b73d5413cbada169e3241933"
+ },
+ "contexto": {
+  "tablas": ["public.company", "public.company_tax_profile"],
+  "funciones": ["public.conta_empresa_prorrata(uuid,numeric)"],
+  "filas": {"public.company": 10, "public.company_tax_profile": 8},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}
