@@ -60,7 +60,7 @@ export interface DatosBancos {
 }
 
 /** B01c · Una fila de bank_aggregator_link, como la pinta Bancos. */
-function conexionDe(c: Fila | undefined): ConexionCuenta | null {
+export function conexionDe(c: Fila | undefined): ConexionCuenta | null {
   if (!c) return null
   const estado = s(c.last_status) as ConexionCuenta['estado']
   return {
