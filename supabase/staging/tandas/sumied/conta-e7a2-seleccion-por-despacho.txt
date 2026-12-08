@@ -1,0 +1,5 @@
+# E7a2 · Selección de empresa por despacho: la 1610 añade dos funciones y cambia dos con la misma firma (con respaldo):
+# puede ir de verdad desde la rama. La prueba, detrás, en ROLLBACK. La e2e SÍ la necesita: la ventana lee
+# conta_seleccion_empresas_de.
+supabase/migrations/20261216T1610_e7a2_seleccion_por_despacho.sql
+supabase/staging/sql/20261216_e7a2_seleccion_por_despacho_prueba.sql
