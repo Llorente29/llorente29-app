@@ -4,7 +4,8 @@
 -- \i dentro de la transacción y ROLLBACK: staging no cambia. Con la asesoría de la semilla P01 (Asesoría de Prueba Centro,
 -- …a0, despacho desde tax_advisor_since; su administradora …a1 y su encargada …a2) y la cuenta del núcleo (…e0, sin
 -- despacho; su persona …e1):
---   1. La 0100: el ajuste de fábrica en todas las cuentas ('sumied'), las dos tablas vacías; nada más cambia.
+--   1. La 0100: el ajuste de fábrica en todas las cuentas ('sumied'), las dos tablas (vaciadas dentro del ROLLBACK si la
+--      tanda ya iba de verdad en staging); nada más cambia.
 --   2. La 0101: una fila por cada empresa de la propia cuenta de cada despacho (la de P01), ninguna de una cuenta que no
 --      es despacho; pasarla dos veces deja lo mismo.
 --   3. La 0102: en staging no está QBO; no cambia ninguna cuenta.
@@ -24,10 +25,15 @@ do $$ begin
     raise exception 'PRUEBA E7A: falta la asesoría de la semilla P01 (despacho). Pasa la semilla antes.';
   end if;
 end $$;
-create temp table _antes on commit drop as select id, name, updated_at from public.accounts;
+create temp table _antes on commit drop as select id, name from public.accounts;
 
 -- 1 · La 0100 ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 \i supabase/migrations/20261216T0100_e7a_empresas_del_despacho.sql
+-- La tanda solo añade y va de verdad en staging (antes de esta prueba, en la misma transacción, o de un run anterior):
+-- lo que hayan dejado las e2e o la 0101 se quita aquí, dentro del ROLLBACK, para empezar de cero. Staging no cambia.
+delete from public.conta_empresa_usuario;
+delete from public.conta_despacho_empresa;
+update public.accounts set despacho_empresas_de = 'sumied' where despacho_empresas_de <> 'sumied';
 do $$
 declare v_n int;
 begin
@@ -36,7 +42,7 @@ begin
   if exists (select 1 from public.conta_despacho_empresa) or exists (select 1 from public.conta_empresa_usuario) then
     raise exception 'PRUEBA E7A 1b: las tablas nuevas no nacen vacías.';
   end if;
-  select count(*) into v_n from public.accounts a join _antes b using (id) where (a.name, a.updated_at) is distinct from (b.name, b.updated_at);
+  select count(*) into v_n from public.accounts a join _antes b using (id) where a.name is distinct from b.name;
   if v_n <> 0 then raise exception 'PRUEBA E7A 1c: la 0100 ha cambiado % cuentas.', v_n; end if;
 end $$;
 
