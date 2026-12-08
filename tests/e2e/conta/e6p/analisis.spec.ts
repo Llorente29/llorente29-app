@@ -43,7 +43,7 @@ test('E6p · Resumen con las cifras de octubre; las pestañas que aún no están
   const tabs = await abrir(page)
 
   await expect(tabs.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true')
-  for (const n of ['Balance y ratios', 'Tesorería', 'Analítica', 'Impuestos', 'Comparar años', 'Presupuesto']) {
+  for (const n of ['Analítica', 'Impuestos', 'Comparar años', 'Presupuesto']) {
     const t = tabs.getByRole('tab', { name: n })
     await expect(t).toBeDisabled()
     await expect(t).toHaveAttribute('title', 'Aún no está en Sumied')

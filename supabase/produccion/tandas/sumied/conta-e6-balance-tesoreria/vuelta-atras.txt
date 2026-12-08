@@ -1,0 +1,3 @@
+# Vuelta atrás del E6t: fuera la función nueva (no había nada antes que restaurar).
+cuenta: scripts/conta/produccion/cuentas/e6t-tesoreria-prevision.sql
+supabase/vuelta-atras/20261215T0310_e6t_tesoreria_prevision.down.sql

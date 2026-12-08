@@ -30,6 +30,7 @@ import {
   frasesDeAvisos, mesPorDefecto, mesSolo, mesesParaElegir, nombreMes, porCanal, punto, sobreVentas, textoReferencia, variacion, ventasDe,
   type Eje, type FraseAviso, type IdPestana, type VistaPyg,
 } from '@/modules/conta/lib/analisis'
+import { BalanceYRatios, PestanaTesoreria } from './PestanasBalanceTesoreria'
 import './analisis.css'
 
 const AVISO_SALIDAS = `${AUN_NO}: llega con el «Informe para el cliente», con la imagen del despacho. Mientras, las salidas de arriba a la izquierda sacan lo que se ve.`
@@ -70,14 +71,14 @@ export default function AnalisisPage() {
 
   const nombreEje = (e: Eje) => (e === 'local' ? ejes.local?.nombre ?? 'Local' : e === 'marca' ? ejes.marca?.nombre ?? 'Marca' : ejes.plataforma?.nombre ?? 'Plataforma')
   return (
-    <PantallaAnalisis conEmpresa={!!activa} leido={inf} mes={mes} meses={meses} ponerMes={setMes} pestana={pestana} ponerPestana={setPestana}
+    <PantallaAnalisis conEmpresa={!!activa} empresa={activa?.id} hoy={hoy} leido={inf} mes={mes} meses={meses} ponerMes={setMes} pestana={pestana} ponerPestana={setPestana}
       eje={eje} ponerEje={setEje} vista={vista} ponerVista={setVista} nombreEje={nombreEje} />
   )
 }
 
 /** Lo que se ve, sin leer nada (se prueba pintado: tests/unit/modules/conta/e6p/analisis.test.tsx). */
-export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pestana, ponerPestana, eje, ponerEje, vista, ponerVista, nombreEje }: {
-  conEmpresa: boolean; leido: { datos: InformeCliente | null; error: string | null; recargar: () => void }
+export function PantallaAnalisis({ conEmpresa, empresa, hoy, leido, mes, meses, ponerMes, pestana, ponerPestana, eje, ponerEje, vista, ponerVista, nombreEje }: {
+  conEmpresa: boolean; empresa?: string; hoy?: string; leido: { datos: InformeCliente | null; error: string | null; recargar: () => void }
   mes: string; meses: readonly string[]; ponerMes: (m: string) => void; pestana: IdPestana; ponerPestana: (p: IdPestana) => void
   eje: Eje; ponerEje: (e: Eje) => void; vista: VistaPyg; ponerVista: (v: VistaPyg) => void; nombreEje: (e: Eje) => string
 }) {
@@ -104,7 +105,7 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
         )}
         {selectorMes(pestana === 'resumen' ? 'Mes' : 'Periodo')}
         <div className="an-der">
-          {pestana === 'pyg' && <>{apagado(<Printer aria-hidden="true" />, 'PDF')}{apagado(<FileSpreadsheet aria-hidden="true" />, 'Excel')}</>}
+          {(pestana === 'pyg' || pestana === 'balance' || pestana === 'tesoreria') && <>{apagado(<Printer aria-hidden="true" />, 'PDF')}{apagado(<FileSpreadsheet aria-hidden="true" />, 'Excel')}</>}
           {apagado(<FileText aria-hidden="true" />, 'Enviar al cliente')}
         </div>
       </div>
@@ -118,6 +119,7 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
 
       <div className="an-cuerpo" role="tabpanel" aria-label={PESTANAS.find((p) => p.id === pestana)?.nombre}>
         {!conEmpresa ? <p className="an-vacio">Elige una empresa arriba para ver su análisis.</p>
+          : pestana === 'tesoreria' ? (empresa && hoy ? <PestanaTesoreria empresa={empresa} hoy={hoy} /> : null)
           : leido.error ? (
             <div className="an-error" role="alert">
               <XCircle aria-hidden="true" />
@@ -127,13 +129,16 @@ export function PantallaAnalisis({ conEmpresa, leido, mes, meses, ponerMes, pest
           )
           : !leido.datos ? <p className="an-vacio" role="status">Leyendo la contabilidad de {nombreMes(mes)}…</p>
           : pestana === 'resumen' ? <Resumen inf={leido.datos} eje={eje} nombreEje={nombreEje} />
+          : pestana === 'balance' ? <BalanceYRatios inf={leido.datos} />
           : <CuentaDeResultados inf={leido.datos} vista={vista} setVista={ponerVista} />}
       </div>
 
       <div className="an-st">
         {pestana === 'resumen' && <span>Referencias por defecto: el despacho aún no puede fijar las suyas</span>}
         {pestana === 'pyg' && <span>{vista === 'grupos' ? 'Un clic en una cifra abre el mayor de esas cuentas' : 'En el modelo oficial las cifras aún no abren sus apuntes: en «Por grupos de cuentas», sí'}</span>}
-        <span className="an-st-der">{pestana === 'pyg' ? `${DONDE} · Cuenta de resultados` : DONDE}</span>
+        {pestana === 'balance' && <span>Referencias por defecto: el despacho aún no puede fijar las suyas · Un clic en «Bancos y caja» abre sus apuntes</span>}
+        {pestana === 'tesoreria' && <span>La tesorería es la de hoy: no cambia con el periodo · Un clic en una salida abre sus apuntes</span>}
+        <span className="an-st-der">{pestana === 'resumen' ? DONDE : `${DONDE} · ${PESTANAS.find((p) => p.id === pestana)?.nombre}`}</span>
       </div>
     </div>
   )

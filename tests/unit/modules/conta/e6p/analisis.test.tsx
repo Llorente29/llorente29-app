@@ -46,7 +46,7 @@ describe('E6p · formato', () => {
 describe('E6p · las pestañas', () => {
   it('las ocho de la maqueta, en su orden; solo Resumen y Cuenta de resultados funcionan', () => {
     expect(PESTANAS.map((p) => p.nombre)).toEqual(['Resumen', 'Cuenta de resultados', 'Balance y ratios', 'Tesorería', 'Analítica', 'Impuestos', 'Comparar años', 'Presupuesto'])
-    expect(PESTANAS.filter((p) => p.lista).map((p) => p.id)).toEqual(['resumen', 'pyg'])
+    expect(PESTANAS.filter((p) => p.lista).map((p) => p.id)).toEqual(['resumen', 'pyg', 'balance', 'tesoreria'])
   })
 })
 
@@ -205,7 +205,7 @@ describe('E6p · la pantalla', () => {
   it('Resumen: cifras, cuánto se lleva cada cosa, avisos, 12 meses y la línea de que falta el canal; las pestañas que aún no están, apagadas', () => {
     const h = pintar()
     expect(pestana(h, 'Resumen')).toContain('aria-selected="true"')
-    for (const n of ['Balance y ratios', 'Tesorería', 'Analítica', 'Impuestos', 'Comparar años', 'Presupuesto']) {
+    for (const n of ['Analítica', 'Impuestos', 'Comparar años', 'Presupuesto']) {
       expect(pestana(h, n)).toContain('disabled=""')
       expect(pestana(h, n)).toContain('title="Aún no está en Sumied"')
     }
