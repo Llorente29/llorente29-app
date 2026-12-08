@@ -41711,6 +41711,84 @@ end $$;
 
 
 --
+-- Name: conta_analitica_meses(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_analitica_meses(p_company uuid, p_mes date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_mes     date := date_trunc('month', p_mes)::date;
+  v_hasta   date := (date_trunc('month', p_mes) + interval '1 month' - interval '1 day')::date;
+  v_desde   date := (date_trunc('month', p_mes) - interval '23 months')::date;
+  v_reparto boolean;
+  v_filas   jsonb;
+  v_local   date;
+  v_marca   date;
+begin
+  if p_mes is null then raise exception 'Falta el mes.' using errcode = '22023'; end if;
+  if not exists (select 1 from public.company where id = p_company) then
+    raise exception 'No ves esa empresa.' using errcode = '42501';
+  end if;
+
+  -- La misma regla que conta_informe_cliente: lo común solo es común si hay con qué repartirlo.
+  select coalesce(sum(r.pct), 0) = 100 into v_reparto from public.allocation_rule r
+   where r.company_id = p_company and v_hasta between r.valid_from and coalesce(r.valid_to, v_hasta);
+
+  with b as (
+    select a.tc, a.mes, a.location_id, a.brand_id, a.is_common, a.debe, a.haber
+      from public._conta_informe_apuntes(p_company, v_desde, v_hasta) a
+     where a.tc ~ '^[67]' and a.clase not in ('regularizacion', 'cierre')
+  ), dim as (
+    select 'local' as eje, b.location_id as id,
+           case when b.location_id is not null then 'asignado' when b.is_common and v_reparto then 'comun'
+                when b.is_common then 'comun_sin_repartir' else 'sin_asignar' end as tipo, b.mes, b.tc, b.debe, b.haber from b
+    union all
+    select 'marca', b.brand_id, case when b.brand_id is not null then 'asignado' else 'sin_asignar' end, b.mes, b.tc, b.debe, b.haber from b
+  ), agg as (
+    select d.eje, d.id, d.tipo, d.mes,
+           round(coalesce(sum(d.haber - d.debe) filter (where d.tc like '7%'), 0), 2) as ingresos,
+           round(coalesce(sum(d.debe - d.haber) filter (where d.tc like '60%' or d.tc like '61%'), 0), 2) as materia_prima,
+           round(coalesce(sum(d.debe - d.haber) filter (where d.tc like '64%'), 0), 2) as personal,
+           round(coalesce(sum(d.debe - d.haber) filter (where d.tc like '621%'), 0), 2) as alquiler,
+           round(coalesce(sum(d.debe - d.haber) filter (where d.tc like '623%'), 0), 2) as comisiones,
+           round(coalesce(sum(d.debe - d.haber) filter (where d.tc like '6%'), 0), 2) as gastos
+      from dim d group by d.eje, d.id, d.tipo, d.mes
+  )
+  select (select min(a.mes) from agg a where a.eje = 'local' and a.tipo = 'asignado' and (a.ingresos <> 0 or a.gastos <> 0)),
+         (select min(a.mes) from agg a where a.eje = 'marca' and a.tipo = 'asignado' and (a.ingresos <> 0 or a.gastos <> 0)),
+         coalesce(jsonb_agg(jsonb_build_object(
+           'eje', a.eje, 'id', a.id, 'tipo', a.tipo,
+           'nombre', case a.tipo when 'comun' then 'Común' when 'comun_sin_repartir' then 'Común sin repartir' when 'sin_asignar' then 'Sin asignar'
+                                 else coalesce(lo.name, br.name) end,
+           'mes', to_char(a.mes, 'YYYY-MM'), 'ingresos', a.ingresos, 'materia_prima', a.materia_prima, 'personal', a.personal,
+           'alquiler', a.alquiler, 'comisiones', a.comisiones,
+           'otros', round(a.gastos - a.materia_prima - a.personal - a.alquiler - a.comisiones, 2),
+           'resultado', round(a.ingresos - a.gastos, 2))
+         order by a.eje, a.mes, case a.tipo when 'asignado' then 0 when 'comun' then 1 when 'comun_sin_repartir' then 2 else 3 end, coalesce(lo.name, br.name))
+           filter (where a.ingresos <> 0 or a.gastos <> 0), '[]')
+    into v_local, v_marca, v_filas
+    from agg a
+    left join public.locations lo on a.eje = 'local' and lo.id = a.id
+    left join public.brand br on a.eje = 'marca' and br.id = a.id;
+
+  return jsonb_build_object(
+    'mes', to_char(v_mes, 'YYYY-MM'), 'desde', to_char(v_desde, 'YYYY-MM'), 'comun_se_reparte', v_reparto,
+    'primer_mes_con_local', to_char(v_local, 'YYYY-MM'), 'primer_mes_con_marca', to_char(v_marca, 'YYYY-MM'),
+    'filas', v_filas);
+end;
+$$;
+
+
+--
+-- Name: FUNCTION conta_analitica_meses(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_analitica_meses(p_company uuid, p_mes date) IS 'E6an. Para la pestaña «Analítica» de Análisis: por local y por marca, los 24 meses hasta el mes dado (los 12 del año y los 12 del anterior), ingresos (7), materia prima (60 y 61), personal (64), alquiler (621), comisiones (623), otros gastos y resultado; con lo común (solo si hay regla de reparto que sume 100; si no, «común sin repartir») y lo sin asignar aparte, y el primer mes con local y con marca. Los mismos apuntes que conta_informe_cliente. Solo lee; con la RLS de quien lee.';
+
+
+--
 -- Name: conta_antes_de_cada_peticion(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -60826,6 +60904,117 @@ end $_$;
 --
 
 COMMENT ON FUNCTION public.conta_informe_cliente(p_company uuid, p_mes date, p_modelo text) IS 'E6d. Los datos del «Informe para el cliente» y de «Análisis» de un mes, en un JSON: pyg (modelo oficial —abreviado por defecto— del mes, del mismo mes del año anterior, del año y del año anterior a la misma fecha; y por grupos y subgrupos), balance (a fin de mes y a la misma fecha del año anterior, con el resultado del año en los fondos propios), ratios (null con su motivo cuando no tienen sentido), serie (12 meses, sin regularización ni cierre), analitica (del mes, por local, marca y canal, con lo común —solo si hay regla de reparto; si no, «común sin repartir»— y lo sin asignar aparte) y avisos (huecos del dato). Solo lee; con la RLS de quien lee.';
+
+
+--
+-- Name: conta_informe_plataformas(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_informe_plataformas(p_company uuid, p_mes date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_desde date := date_trunc('month', p_mes)::date;
+  v_hasta date := (date_trunc('month', p_mes) + interval '1 month' - interval '1 day')::date;
+  v_plat jsonb; v_otros jsonb; v_marcas jsonb;
+begin
+  if not exists (select 1 from public.company where id = p_company) then
+    raise exception 'No ves esa empresa.' using errcode = '42501';
+  end if;
+
+  with ap as (
+    select a.* from public._conta_informe_apuntes(p_company, v_desde, v_hasta) a where a.clase = 'normal'
+  ), promo as (
+    select v.channel_id, v.company_account_id from public.conta_ventas_canal_cuenta v where v.company_id = p_company and v.papel = 'promociones'
+  ), com as (
+    select company_account_id, code, name, round(sum(debe - haber), 2) as importe
+      from ap where tc like '623%' group by 1, 2, 3 having round(sum(debe - haber), 2) <> 0
+  ), quien as (
+    select l.company_account_id, pr.channel_id, p.name as tercero, count(distinct l.entry_id) as n
+      from public.journal_line l
+      join public.journal_entry e on e.id = l.entry_id
+      join public.journal_line l2 on l2.entry_id = l.entry_id and l2.party_id is not null
+      join public.party p on p.id = l2.party_id
+      left join public.party_role pr on pr.party_id = p.id and pr.role = 'platform' and pr.channel_id is not null
+     where e.company_id = p_company and e.status in ('validado', 'anulado')
+       and e.entry_date between (v_desde - interval '11 months')::date and v_hasta
+       and l.company_account_id in (select company_account_id from com)
+     group by 1, 2, 3
+  ), eleg as (
+    select distinct on (company_account_id) company_account_id, channel_id, tercero
+      from quien order by company_account_id, (channel_id is not null) desc, n desc, tercero
+  ), filas as (
+    -- Solo la 623 de una plataforma (con canal); la demás va en «otros_623».
+    select el.channel_id::text as clave, el.channel_id, ch.name as nombre, ch.slug, c.importe as comision, 0::numeric as promociones, c.code as cuenta
+      from com c
+      join eleg el on el.company_account_id = c.company_account_id and el.channel_id is not null
+      join public.sales_channel ch on ch.id = el.channel_id
+    union all
+    select pm.channel_id::text, pm.channel_id, ch.name, ch.slug, 0, round(sum(ap.debe - ap.haber), 2), min(ap.code)
+      from promo pm
+      join ap on ap.company_account_id = pm.company_account_id
+      join public.sales_channel ch on ch.id = pm.channel_id
+     group by pm.channel_id, ch.name, ch.slug
+  ), plat as (
+    select clave, max(channel_id::text) as canal_id, max(nombre) as nombre, max(slug) as slug, sum(comision) as comision, sum(promociones) as promociones,
+           jsonb_agg(distinct cuenta) filter (where cuenta is not null) as cuentas
+      from filas group by clave
+     having round(sum(comision), 2) <> 0 or round(sum(promociones), 2) <> 0
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('clave', clave, 'canal_id', canal_id, 'nombre', nombre, 'slug', slug, 'comision', comision,
+                                               'promociones', promociones, 'cuentas', cuentas)
+                            order by comision + promociones desc, nombre), '[]')
+    into v_plat from plat;
+
+  -- La 623 que no es de ninguna plataforma (reparto, otros servicios): aparte.
+  with ap as (
+    select a.* from public._conta_informe_apuntes(p_company, v_desde, v_hasta) a where a.clase = 'normal'
+  ), com as (
+    select company_account_id, code, name, round(sum(debe - haber), 2) as importe
+      from ap where tc like '623%' group by 1, 2, 3 having round(sum(debe - haber), 2) <> 0
+  ), quien as (
+    select l.company_account_id, pr.channel_id, p.name as tercero, count(distinct l.entry_id) as n
+      from public.journal_line l
+      join public.journal_entry e on e.id = l.entry_id
+      join public.journal_line l2 on l2.entry_id = l.entry_id and l2.party_id is not null
+      join public.party p on p.id = l2.party_id
+      left join public.party_role pr on pr.party_id = p.id and pr.role = 'platform' and pr.channel_id is not null
+     where e.company_id = p_company and e.status in ('validado', 'anulado')
+       and e.entry_date between (v_desde - interval '11 months')::date and v_hasta
+       and l.company_account_id in (select company_account_id from com)
+     group by 1, 2, 3
+  ), eleg as (
+    select distinct on (company_account_id) company_account_id, channel_id, tercero
+      from quien order by company_account_id, (channel_id is not null) desc, n desc, tercero
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('cuenta', c.code, 'nombre', coalesce(el.tercero, c.name), 'importe', c.importe) order by c.importe desc), '[]')
+    into v_otros
+    from com c left join eleg el on el.company_account_id = c.company_account_id
+   where el.channel_id is null;
+
+  with ap as (
+    select a.* from public._conta_informe_apuntes(p_company, v_desde, v_hasta) a where a.clase = 'normal'
+  ), m as (
+    select ap.brand_id, b.name, round(sum(ap.haber - ap.debe), 2) as ventas
+      from ap left join public.brand b on b.id = ap.brand_id
+     where ap.tc like '700%'
+       and ap.company_account_id not in (select v.company_account_id from public.conta_ventas_canal_cuenta v where v.company_id = p_company and v.papel = 'promociones')
+     group by 1, 2 having round(sum(ap.haber - ap.debe), 2) <> 0
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', brand_id, 'nombre', name, 'ventas', ventas) order by (brand_id is null), ventas desc), '[]')
+    into v_marcas from m;
+
+  return jsonb_build_object('mes', to_char(v_desde, 'YYYY-MM'), 'plataformas', v_plat, 'otros_623', v_otros, 'marcas', v_marcas);
+end;
+$$;
+
+
+--
+-- Name: FUNCTION conta_informe_plataformas(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_informe_plataformas(p_company uuid, p_mes date) IS 'E6pdf. Para el «Informe para el cliente» de un mes: lo que cuesta cada plataforma (comisión: cada subcuenta de la 623 con su canal, por el tercero plataforma que más asientos tiene con ella en 12 meses; promociones: la subcuenta de promociones de cada canal), la 623 que no es de ninguna plataforma aparte (otros_623: reparto, otros servicios) y lo que vende cada marca antes de promociones (las 700 sin las de promociones, por la marca del apunte; sin marca aparte). Lo validado del mes, sin regularización ni cierre. Solo lee; con la RLS de quien lee.';
 
 
 --
@@ -206731,6 +206920,15 @@ GRANT ALL ON FUNCTION public.conta_al_dia() TO service_role;
 
 
 --
+-- Name: FUNCTION conta_analitica_meses(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_analitica_meses(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_analitica_meses(p_company uuid, p_mes date) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_analitica_meses(p_company uuid, p_mes date) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_antes_de_cada_peticion(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -210317,6 +210515,15 @@ GRANT ALL ON FUNCTION public.conta_impuesto_trimestre(p_company uuid, p_year int
 REVOKE ALL ON FUNCTION public.conta_informe_cliente(p_company uuid, p_mes date, p_modelo text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_informe_cliente(p_company uuid, p_mes date, p_modelo text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_informe_cliente(p_company uuid, p_mes date, p_modelo text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_informe_plataformas(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_informe_plataformas(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_informe_plataformas(p_company uuid, p_mes date) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_informe_plataformas(p_company uuid, p_mes date) TO service_role;
 
 
 --
