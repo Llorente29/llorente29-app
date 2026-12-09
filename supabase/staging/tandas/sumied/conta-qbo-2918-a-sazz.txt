@@ -1,0 +1,4 @@
+# QBO · La 2918 al cliente 894. La 1000 no se aplica en staging (son datos de producción: allí no está la empresa de QBO);
+# su prueba la crea con todo inventado dentro de la transacción, la aplica, mira lo que deja (y que para con otro eslabón
+# roto y una segunda vez) y ejecuta la vuelta atrás, en ROLLBACK.
+supabase/staging/sql/20261217_qbo_2918_a_sazz_prueba.sql

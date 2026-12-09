@@ -1,0 +1,16 @@
+{
+ "_que": "QBO · la 2918 al cliente 894 · contexto medido en PRODUCCIÓN en solo lectura (consulta sql-contexto del analizador, por el conector).",
+ "medido": "2026-12-09T20:03Z",
+ "tanda": {
+  "supabase/migrations/20261217T1000_qbo_2918_a_sazz.sql": "614d39ba792f45608ffef12cd6550bf6"
+ },
+ "contexto": {
+  "tablas": ["public.conta_asiento_modificado", "public.conta_cobro_cliente", "public.conta_factura_sumied_emitida", "public.conta_gc_asiento", "public.conta_gc_cliente", "public.conta_gc_enlace", "public.conta_gc_importacion", "public.conta_gestoria_decision", "public.conta_linea", "public.conta_mandato", "public.conta_tarifa", "public.customer_invoice", "public.journal_entry", "public.journal_entry_document", "public.journal_line", "public.vat_book_entry"],
+  "funciones": [],
+  "filas": {"public.conta_asiento_modificado": 0, "public.conta_cobro_cliente": 1030, "public.conta_factura_sumied_emitida": 272, "public.conta_gc_asiento": 282, "public.conta_gc_cliente": 2208, "public.conta_gc_enlace": 1163, "public.conta_gc_importacion": 489, "public.conta_gestoria_decision": 52, "public.conta_linea": 545, "public.conta_mandato": 1313, "public.conta_tarifa": 417, "public.customer_invoice": 9964, "public.journal_entry": 37220, "public.journal_entry_document": 1952, "public.journal_line": 95814, "public.vat_book_entry": 14395},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}

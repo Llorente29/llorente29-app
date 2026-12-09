@@ -1,0 +1,11 @@
+# QBO · La factura 2026/1/2918 cambia de cliente: del 902 al 894 (Julio, 09/12, 20:46: «No se hace rectificativa»; no está
+# declarada en ninguna parte, Verifactu «no_se_envia»). Sus dos cobros de GoCardless, con la 430 del 894. Los dos clientes de
+# GoCardless de la persona, atados al 894 por una persona, con su mandato y sus cuotas: diciembre y lo siguiente, al 894.
+#   1. 1000 — DATOS de QBO: la factura (cliente, libro de IVA, PDF por rehacer; su huella no cambia), sus tres asientos (430,
+#      tercero y concepto, como «Modificar»), la cadena de huellas vuelta a encadenar desde el primero (deja cuadrando los
+#      10 eslabones de la A21b), la emisión de noviembre al 894, GoCardless y las cuotas. AUTORIZO con su nombre. Para si
+#      algo no está como se midió el 09/12.
+# ERP10 (la 1/3098 y los asientos 3/4084 y 3/4348) se cambia allí a mano: no lo hace esta tanda.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/qbo-2918-a-sazz.sql
+supabase/migrations/20261217T1000_qbo_2918_a_sazz.sql
