@@ -487,6 +487,20 @@ jobs:
           set -uo pipefail
           PSQL=/usr/lib/postgresql/17/bin/psql
           export PGAPPNAME="gha-staging-conta-${GITHUB_RUN_ID}"
+          # W13 (09/12, E5d, run 48269669822): el cerrojo de migrar para a las
+          # e2e, pero NO al pg_dump de «Estructura de staging», que arranca al
+          # acabar en verde cualquier aplicar de main y tiene, durante varios
+          # minutos, AccessShareLock sobre todas las tablas. Una migración que
+          # pide un cerrojo fuerte sobre una tabla que YA existe en staging (la
+          # E5d, que W05 había aplicado de verdad desde su rama: su «drop trigger
+          # if exists», línea 72) se quedaba esperando hasta el statement_timeout
+          # de la base y caía. En producción la tabla no existía ni hay volcado.
+          # Ahora: sin esperar a ciegas (lock_timeout corto: tampoco deja en cola,
+          # detrás de su cerrojo, a las demás sesiones) y, si lo que falla es eso,
+          # el fichero se reintenta entero (su transacción ya se revirtió) hasta
+          # 12 min. El SQL que entra es el mismo: solo cambia cuándo.
+          export PGOPTIONS="-c lock_timeout=20s"
+          HASTA=$(( $(date +%s) + 12*60 ))
           {
             echo "## Aplicar SQL en staging-conta"
             echo
@@ -506,10 +520,21 @@ jobs:
             echo "::group::[$i] $f  (md5 $md5)"
             # -1: todo el fichero en una transacción. ON_ERROR_STOP: el primer
             # error la revierte entera. -X: sin .psqlrc.
-            if "$PSQL" "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f "$f" > /tmp/salida.txt 2>&1; then
+            intento=1
+            while :; do
+              if "$PSQL" "$DB_URL" -X -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -1 -f "$f" > /tmp/salida.txt 2>&1; then ok=1; break; fi
+              ok=0
+              # Solo se reintenta si lo que falló fue esperar un cerrojo (55P03) y queda tiempo.
+              grep -Eq '55P03|lock timeout' /tmp/salida.txt || break
+              [ "$(date +%s)" -lt "$HASTA" ] || { echo "::warning::[$i] $f: 12 min esperando un cerrojo; se deja."; break; }
+              echo "[$i] intento $intento: otra sesión tiene un cerrojo que la migración necesita (revertida entera). Quién lleva más de 30 s en una transacción:"
+              PGOPTIONS= "$PSQL" "$DB_URL" -X -A -F ' | ' -c "select pid, application_name, state, date_trunc('second', now() - xact_start) as en_transaccion, left(regexp_replace(query, '\s+', ' ', 'g'), 60) as consulta from pg_stat_activity where xact_start < now() - interval '30 seconds' and pid <> pg_backend_pid() order by xact_start" || true
+              intento=$((intento+1)); sleep 15
+            done
+            if [ "$ok" = 1 ]; then
               cat /tmp/salida.txt
               echo "::endgroup::"
-              echo "OK [$i] $f"
+              if [ "$intento" -gt 1 ]; then echo "OK [$i] $f (al intento $intento, tras esperar un cerrojo)"; else echo "OK [$i] $f"; fi
               echo "| $i | \`$f\` | \`$md5\` | **aplicado** |" >> "$GITHUB_STEP_SUMMARY"
             else
               cat /tmp/salida.txt
