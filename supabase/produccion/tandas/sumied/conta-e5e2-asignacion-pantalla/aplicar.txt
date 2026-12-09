@@ -13,9 +13,7 @@
 # antes, la serie 4, la misma 555) y que los dos cuerpos, con el trozo vuelto atrás, son los medidos en producción.
 # El real lo lanza Julio. Vuelta atrás: el vuelta-atras.txt.
 #
-# La 0100 (la tanda de la #1079) va delante, la misma: si ya está en el historial con su huella, se salta; si no, se
-# aplica aquí antes (se puede pasar dos veces). Así el ensayo y la comparación de staging prueban la 0200 sobre ella.
-cuenta: scripts/conta/produccion/cuentas/e5e-asignacion-cuentas.sql
+# La 0100 (la tanda de la #1079) ya está en main, en staging y en producción (historial con su huella, 09/12): esta tanda
+# lleva solo la 0200, sobre ella.
 cuenta: scripts/conta/produccion/cuentas/e5e2-asignacion-pantalla.sql
-supabase/migrations/20261217T0100_e5e_asignacion_cuentas.sql
 supabase/migrations/20261217T0200_e5e2_asignacion_pantalla.sql
