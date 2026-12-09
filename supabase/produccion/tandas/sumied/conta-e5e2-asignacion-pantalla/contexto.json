@@ -2,6 +2,7 @@
  "_que": "E5e parte 2 · contexto medido en PRODUCCIÓN en SOLO LECTURA el 09/12 a las 09:30 UTC (Supabase, execute_sql), con la consulta de analizar.mjs sql-contexto y el CAMINO_TABLAS/CAMINO_FUNCIONES del workflow: no existe ninguno de los objetos que toca la 0200 ni está en el historial (tampoco la 0100 de la #1079, que va delante: sin ella la 0200 para). Las dos que cambia por trozo medido existen con el cuerpo medido (md5 de prosrc): conta_impuesto_303_contabilizar e87ab1b179d6daf46f0e0a8737282e77 (antes de la 0100) y _conta_qbo_cuenta_555 c55ada676aaf8bf1d2d04589a03823b0; ninguna en el camino del pedido. 10 empresas, todas con la serie 4 «General»; 8 con plan (8 dígitos): su base de suplidos de siempre, 55500001. Volver a medir cuando la 0100 esté aplicada.",
  "medido": "2026-12-09T09:30Z",
  "tanda": {
+  "supabase/migrations/20261217T0100_e5e_asignacion_cuentas.sql": "8829bd1b8e9180a76e75b1850ddd0862",
   "supabase/migrations/20261217T0200_e5e2_asignacion_pantalla.sql": "712c236d7fc9d63579d312d4430ba905"
  },
  "contexto": {
