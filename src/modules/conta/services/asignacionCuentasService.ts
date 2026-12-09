@@ -3,7 +3,8 @@
 // E5e · Lo que Parámetros › Asignación de cuentas lee y hace en la base (migración 20261217T0100): conta_asignacion_cuentas
 // (las casillas con la cuenta que vale y el IVA por %) y conta_asignacion_guardar (una casilla de Parámetros).
 
-import { rpc } from '@/modules/conta/services/bd'
+import { rpc, tabla } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { asignacionDe, type Asignacion } from '@/modules/conta/lib/asignacionCuentas'
 
 /** Sin la migración 20261217T0100 en la base (antes de aplicar su tanda): dicho en palabras. */
@@ -23,4 +24,26 @@ export function leerAsignacion(companyId: string): Promise<Asignacion> {
 /** Guarda una casilla (null = vuelve a la de siempre). Devuelve la frase de la base. */
 export function guardarAsignacion(companyId: string, clave: string, subcuenta: string | null, quien: string | null): Promise<string> {
   return conTanda(async () => String((await rpc<{ texto?: string }>('conta_asignacion_guardar', { p_company: companyId, p_clave: clave, p_subcuenta: subcuenta, p_quien_nombre: quien }))?.texto ?? 'Guardada.'))
+}
+
+/** E5e2 · La serie de los asientos automáticos (null = la 4 de siempre). Devuelve la frase de la base. */
+export function guardarSerieAsignada(companyId: string, serie: number | null, quien: string | null): Promise<string> {
+  return conTanda(async () => String((await rpc<{ texto?: string }>('conta_asignacion_serie_guardar', { p_company: companyId, p_serie: serie, p_quien_nombre: quien }))?.texto ?? 'Guardada.'))
+}
+
+/** E5e2 · Una línea de «Subcuentas de IVA»: nueva o cambiar (los enlaces de cada tipo de IVA de ese %). */
+export function guardarLineaIva(companyId: string, pct: number, soportado: string, repercutido: string, quien: string | null): Promise<string> {
+  return conTanda(async () => String((await rpc<{ texto?: string }>('conta_asignacion_iva_guardar', { p_company: companyId, p_pct: pct, p_soportado: soportado, p_repercutido: repercutido, p_quien_nombre: quien }))?.texto ?? 'Guardada.'))
+}
+
+/** E5e2 · Borrar una línea de «Subcuentas de IVA» (quita los enlaces de ese %). */
+export function borrarLineaIva(companyId: string, pct: number, quien: string | null): Promise<string> {
+  return conTanda(async () => String((await rpc<{ texto?: string }>('conta_asignacion_iva_borrar', { p_company: companyId, p_pct: pct, p_quien_nombre: quien }))?.texto ?? 'Borrada.'))
+}
+
+/** E5e2 · El plan de la empresa (código y nombre), para la lupa y el nombre de al lado de cada casilla. */
+export async function leerPlanAsignacion(accountId: string, companyId: string): Promise<{ codigo: string; nombre: string }[]> {
+  const filas = await leerTodas<Record<string, unknown>>((a, b) => tabla('company_account').select('code, name').eq('account_id', accountId).eq('company_id', companyId)
+    .order('code').range(a, b), 'el plan')
+  return filas.map((f) => ({ codigo: String(f.code), nombre: String(f.name ?? '') }))
 }
