@@ -4,7 +4,7 @@
 // E5b · Definiciones › Parámetros: la ventana «Parámetros de empresa» de ERP10 (maqueta E5, estados 1 a 3), en la cuenta
 // del núcleo (semillas K02), a 1366 × 768 y a 1920 × 1080, abierta desde la cinta como la abre la persona:
 //   · el botón «Parámetros» abre «Parámetros de empresa» (antes abría Analítica), en Parametrización;
-//   · las tres pestañas abajo, como ERP10; Facturas predefinidas y Asignación de cuentas, apagadas con su porqué;
+//   · las tres pestañas abajo, como ERP10; Asignación de cuentas, apagada con su porqué (Facturas predefinidas: E5d);
 //   · Parametrización: el criterio de caja y el SII se cambian; Esc deshace; guardar manda a company_tax_profile SOLO lo
 //     cambiado (la escritura se contesta aquí: no se toca la base) y dice lo guardado; la franja «Siempre así en Sumied».
 //   · E5c: «Aplicar prorrata I.V.A.» y, marcada, su %: sin % o con el 100 % no se guarda; con el 80 % manda las dos
@@ -119,10 +119,9 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
       expect(Object.keys(c2).sort()).toEqual(['account_id', 'company_id', 'updated_by', 'vat_prorata', 'vat_prorata_pct'])
     }
 
-    // Las otras dos pestañas: su forma, apagadas.
+    // E5d · Facturas predefinidas ya está (su prueba: e5d/predefinidas); Asignación de cuentas, su forma, apagada.
     await pestanas.nth(0).click()
-    await expect(v.getByRole('note').filter({ hasText: 'Aún no está en Sumied.' })).toBeVisible()
-    await expect(v.getByRole('region', { name: 'Así queda el asiento' })).toBeVisible()
+    await expect(v.getByRole('complementary', { name: 'Así queda el asiento' })).toBeVisible({ timeout: 30_000 })
     await pestanas.nth(1).click()
     await expect(v.getByRole('region', { name: 'Subcuentas de IVA' })).toBeVisible()
 
