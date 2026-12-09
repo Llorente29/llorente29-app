@@ -80,6 +80,22 @@ export function excelLibroRecibidas(nombreFichero: string, recibidas: AnotacionL
   return true
 }
 
+/**
+ * D4a · El libro registro de las facturas expedidas, solo él (la hoja EXPEDIDAS del diseño de la AEAT, con sus dos filas
+ * de cabecera): lo que baja «Exportar libro registro» de la lista de expedidas. Como excelLibroRecibidas.
+ */
+export function excelLibroExpedidas(nombreFichero: string, expedidas: AnotacionLibro[]): boolean {
+  const vivas = expedidas.filter((a) => !a.voidedAt)
+  if (!vivas.length) return false
+  const [a, b] = cabeceraDoble(COLUMNAS_EXPEDIDAS)
+  const ws = XLSX.utils.aoa_to_sheet([a, b, ...vivas.map(filaExpedidas)])
+  ws['!cols'] = COLUMNAS_EXPEDIDAS.map(() => ({ wch: 16 }))
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, HOJAS.issued)
+  XLSX.writeFile(wb, nombreFichero)
+  return true
+}
+
 /** Un PDF sencillo y legible de una tabla (balance, PyG, sumas y saldos, mayor). */
 export function pdfTabla(nombreFichero: string, titulo: string, subtitulo: string, cabecera: string[], filas: FilaTabla[], anchos?: number[], pie?: string): boolean {
   if (!filas.length) return false

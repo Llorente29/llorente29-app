@@ -16,6 +16,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, enCarril, type Sesion, entrarComo } from '../sesion'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -55,9 +56,8 @@ async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
   await abierta(page, 'Inicio')
   return s
 }
@@ -77,7 +77,17 @@ async function escribir(page: Page, numero: string) {
   await ficha(page).getByRole('textbox', { name: 'Base 1' }).fill('100')
   await ficha(page).getByRole('textbox', { name: 'Base 1' }).press('Tab')
   await expect(ficha(page).locator('[data-prueba="total"]')).toHaveText('121,00')
-  await expect(ficha(page).locator('#kf-venta-0')).toHaveValue('70000000', { timeout: 15_000 })
+  // La cuenta de venta propuesta es la de la última factura del cliente, o la primera 70x (E3, #990). En el carril, el
+  // K05 a 1456 le hace una a la 70400000 al cliente Uno: si corre antes, se propone esa (noche 47807031722). La de esta
+  // prueba es la 70000000: si la propuesta es otra, se cambia en su buscador, como lo haría quien la escribe.
+  const venta = ficha(page).locator('#kf-venta-0')
+  await expect(venta).toHaveValue(/^70\d{6}$/, { timeout: 15_000 })
+  if ((await venta.inputValue()) !== '70000000') {
+    await venta.fill('700')
+    await page.getByRole('option', { name: /^70000000 · / }).click()
+  }
+  await expect(venta).toHaveValue('70000000')
+  await expect(ficha(page).locator('[data-prueba="total"]')).toHaveText('121,00')
 }
 
 for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {

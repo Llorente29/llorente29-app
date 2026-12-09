@@ -21,6 +21,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -82,9 +83,8 @@ async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
   await abierta(page, 'Inicio')
   return s
 }
@@ -121,7 +121,10 @@ async function laValidada(page: Page, donde: string) {
   await expect(ficha(page).locator('#kf-proveedor')).toBeDisabled()
   await expect(ficha(page).locator('[data-guardar-y-siguiente]')).toBeDisabled()
   await expect(ficha(page).locator('[data-prueba="cuadra"]')).toHaveText(/^Validado · asiento \d+$/, { timeout: 30_000 })
-  await expect(ficha(page).locator('.kf-asiento tbody tr').first()).toBeVisible({ timeout: 30_000 })
+  // K13r (#981): el asiento, como la «Visualización del asiento» de ERP10 (17d): cada apunte, «importe (cuenta) nombre», al
+  // debe o al haber; ya no es una tabla. La validada tiene los dos lados.
+  await expect(ficha(page).locator('.kf-asiento [aria-label="Debe"] .kr-al').first()).toBeVisible({ timeout: 30_000 })
+  await expect(ficha(page).locator('.kf-asiento [aria-label="Haber"] .kr-ar').first()).toBeVisible()
   expect(await loQueSeCorta(page, FICHA), `lo que se corta, ${donde}`).toEqual([])
 }
 

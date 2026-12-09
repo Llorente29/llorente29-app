@@ -1,0 +1,3 @@
+# Vuelta atrás del E6an: fuera la función nueva (no había nada antes que restaurar).
+cuenta: scripts/conta/produccion/cuentas/e6an-analitica-meses.sql
+supabase/vuelta-atras/20261216T0410_e6an_analitica_meses.down.sql

@@ -25,8 +25,9 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useAnalitica, useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useEstadoDeVentana } from '@/modules/conta/nucleo/ventanas/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { leerImagenInforme, leerInformeCliente } from '@/modules/conta/services/informeClienteService'
+import { leerImagenInforme, leerInformeCliente, leerInformePlataformas } from '@/modules/conta/services/informeClienteService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { leerTesoreria } from '@/modules/conta/services/tesoreriaService'
 import { contenidoInforme, ficheroInforme } from './informe'
 import type { InformeCliente } from '@/modules/conta/lib/informeCliente'
 import {
@@ -37,6 +38,7 @@ import {
 import { BalanceYRatios, PestanaTesoreria } from './PestanasBalanceTesoreria'
 import CompararAniosConDatos from './CompararAnios'
 import ImpuestosConDatos from './ImpuestosAnalisis'
+import { PestanaAnalitica } from './PestanaAnalitica'
 import './analisis.css'
 
 const AVISO_ENVIAR = `${AUN_NO}: mientras, el informe se baja en PDF y se manda a mano.`
@@ -95,8 +97,11 @@ export default function AnalisisPage() {
   const salidas = useMemo<Salidas | undefined>(() => {
     if (!datos || !accountId || !empresaId) return undefined
     const preparar = async () => {
-      const imagen = await leerImagenInforme(accountId, empresaId)
-      return { imagen, contenido: contenidoInforme(datos, imagen, { local, marca }) }
+      // E6pdf · Lo que cuestan las plataformas y lo que vende cada marca (null si la base aún no lo da: sale sin esa tabla).
+      // y la previsión de caja de hoy (conta_tesoreria_prevision, pestaña «Tesorería»): sin ella, el informe sale sin ese bloque.
+      const [imagen, plataformas, tesoreria] = await Promise.all([leerImagenInforme(accountId, empresaId), leerInformePlataformas(empresaId, datos.mes),
+        leerTesoreria(empresaId, hoy).catch(() => null)])
+      return { imagen, contenido: contenidoInforme(datos, imagen, { local, marca }, plataformas, tesoreria) }
     }
     return {
       pdf: async () => {
@@ -112,21 +117,27 @@ export default function AnalisisPage() {
         return fichero
       },
     }
-  }, [datos, accountId, empresaId, local, marca])
+  }, [datos, accountId, empresaId, local, marca, hoy])
+  // E6an · En «Analítica», solo los ejes encendidos en Parámetros (la plataforma viene apagada).
+  const encendidos = (['local', 'marca', 'canal'] as const).filter((e) => (e === 'local' ? ejes.local : e === 'marca' ? ejes.marca : ejes.plataforma))
   return (
     <PantallaAnalisis conEmpresa={!!activa} empresa={activa?.id} hoy={hoy} leido={inf} mes={mes} meses={meses} ponerMes={setMes} pestana={pestana} ponerPestana={setPestana}
-      eje={eje} ponerEje={setEje} vista={vista} ponerVista={setVista} nombreEje={nombreEje} salidas={salidas} />
+      eje={eje} ponerEje={setEje} vista={vista} ponerVista={setVista} nombreEje={nombreEje} salidas={salidas} encendidos={encendidos} />
   )
 }
 
 /** Lo que se ve, sin leer nada (se prueba pintado: tests/unit/modules/conta/e6p/analisis.test.tsx). */
-export function PantallaAnalisis({ conEmpresa, empresa, hoy, leido, mes, meses, ponerMes, pestana, ponerPestana, eje, ponerEje, vista, ponerVista, nombreEje, salidas }: {
+export function PantallaAnalisis({ conEmpresa, empresa, hoy, leido, mes, meses, ponerMes, pestana, ponerPestana, eje, ponerEje, vista, ponerVista, nombreEje, salidas, encendidos = ['local', 'marca', 'canal'] }: {
   conEmpresa: boolean; empresa?: string; hoy?: string; leido: { datos: InformeCliente | null; error: string | null; recargar: () => void }
   mes: string; meses: readonly string[]; ponerMes: (m: string) => void; pestana: IdPestana; ponerPestana: (p: IdPestana) => void
   eje: Eje; ponerEje: (e: Eje) => void; vista: VistaPyg; ponerVista: (v: VistaPyg) => void; nombreEje: (e: Eje) => string
   /** E6i · Sin ellas (aún sin datos), PDF y Excel se ven apagados. */
   salidas?: Salidas
+  /** E6an · Los ejes encendidos en Parámetros: los que ofrece «Analítica» (el Resumen enseña los tres). */
+  encendidos?: readonly Eje[]
 }) {
+  // En «Analítica», si el eje elegido está apagado, el primero encendido.
+  const ejeAnalitica: Eje | null = encendidos.includes(eje) ? eje : (encendidos[0] ?? null)
   const [haciendo, setHaciendo] = useState<'pdf' | 'excel' | null>(null)
   const [frase, setFrase] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
   const hacer = async (que: 'pdf' | 'excel') => {
@@ -160,14 +171,14 @@ export function PantallaAnalisis({ conEmpresa, empresa, hoy, leido, mes, meses, 
   return (
     <div className="an" data-pantalla="analisis">
       <div className="an-tb" role="toolbar" aria-label="Análisis">
-        {pestana === 'resumen' && (
+        {(pestana === 'resumen' || (pestana === 'analitica' && encendidos.length > 0)) && (
           <div className="an-seg" role="group" aria-label="Ver por">
-            {(['local', 'marca', 'canal'] as const).map((e) => (
-              <button key={e} type="button" aria-pressed={eje === e} onClick={() => ponerEje(e)}>Por {nombreEje(e).toLowerCase()}</button>
+            {(pestana === 'analitica' ? encendidos : (['local', 'marca', 'canal'] as const)).map((e) => (
+              <button key={e} type="button" aria-pressed={(pestana === 'analitica' ? ejeAnalitica : eje) === e} onClick={() => ponerEje(e)}>Por {nombreEje(e).toLowerCase()}</button>
             ))}
           </div>
         )}
-        {selectorMes(pestana === 'resumen' ? 'Mes' : 'Periodo')}
+        {selectorMes(pestana === 'resumen' || pestana === 'analitica' ? 'Mes' : 'Periodo')}
         <div className="an-der">
           {salida('pdf', <Printer aria-hidden="true" />)}{salida('excel', <FileSpreadsheet aria-hidden="true" />)}
           {apagado(<FileText aria-hidden="true" />, 'Enviar al cliente')}
@@ -184,6 +195,10 @@ export function PantallaAnalisis({ conEmpresa, empresa, hoy, leido, mes, meses, 
       <div className="an-cuerpo" role="tabpanel" aria-label={PESTANAS.find((p) => p.id === pestana)?.nombre}>
         {!conEmpresa ? <p className="an-vacio">Elige una empresa arriba para ver su análisis.</p>
           : pestana === 'tesoreria' ? (empresa && hoy ? <PestanaTesoreria empresa={empresa} hoy={hoy} /> : null)
+          : pestana === 'analitica' ? (!empresa ? null : ejeAnalitica === null
+            ? <p className="an-falta" role="note">La contabilidad analítica está apagada para esta empresa: se enciende en Definiciones › Parámetros › Parametrización › Contabilidad analítica (por local, por marca y por plataforma).</p>
+            : <PestanaAnalitica empresa={empresa} mes={mes} eje={ejeAnalitica === 'canal' ? 'plataforma' : ejeAnalitica}
+                nombres={{ local: nombreEje('local'), marca: nombreEje('marca'), plataforma: nombreEje('canal') }} />)
           : leido.error ? (
             <div className="an-error" role="alert">
               <XCircle aria-hidden="true" />
@@ -207,6 +222,8 @@ export function PantallaAnalisis({ conEmpresa, empresa, hoy, leido, mes, meses, 
         {pestana === 'tesoreria' && <span>La tesorería es la de hoy: no cambia con el periodo · Un clic en una salida abre sus apuntes</span>}
         {pestana === 'comparar' && <span>Un clic en Ventas o en Personal abre el mayor de ese año</span>}
         {pestana === 'impuestos' && <span>Las cifras salen de Impuestos: lo presentado y, lo que no, estimado con la contabilidad</span>}
+        {pestana === 'analitica' && <span>{ejeAnalitica === 'canal' ? 'Lo que cobran las plataformas sale de la 623 y de sus promociones'
+          : `En la cuenta de resultados, un clic en una cifra del total abre su mayor · las de cada ${nombreEje(ejeAnalitica ?? 'local').toLowerCase()}, aún no: el mayor no se filtra por ${nombreEje(ejeAnalitica ?? 'local').toLowerCase()}`}</span>}
         </>}
         <span className="an-st-der">{pestana === 'resumen' ? DONDE : `${DONDE} · ${PESTANAS.find((p) => p.id === pestana)?.nombre ?? ''}`}</span>
       </div>

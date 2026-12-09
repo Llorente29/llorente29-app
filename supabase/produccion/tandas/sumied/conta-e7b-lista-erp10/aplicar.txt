@@ -1,0 +1,15 @@
+# E7b · «Leer la lista de ERP10 ahora» (09/12). Rama conta/e7b-lista-erp10.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0900  AÑADE: el conector «erp10_empresas» (una fila del catálogo, insert … on conflict do nothing), tres columnas que
+#         admiten nulos en conta_despacho_empresa (erp10, erp10_leida_en, erp10_falta_desde), la tabla
+#         conta_despacho_erp10_lectura y la función conta_despacho_erp10_casar (solo la llama el servidor). No cambia filas.
+#   0901  CAMBIA EN CALIENTE una función, con la misma firma, declarada en la cabecera, con prueba de staging y respaldo:
+#         conta_seleccion_empresas_de(uuid) (la lista, con lo de ERP10). Medido el 09/12: la de producción es la de la
+#         1610, byte a byte (md5 del cuerpo 925ac4ed…).
+#   Ninguna cambia filas ni está en el camino del pedido. No piden «autorizo».
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e7b-lista-erp10.sql
+supabase/migrations/20261217T0900_e7b_lista_erp10.sql
+supabase/migrations/20261217T0901_e7b_seleccion_con_erp10.sql

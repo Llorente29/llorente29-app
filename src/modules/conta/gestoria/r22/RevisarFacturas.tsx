@@ -52,6 +52,7 @@ import type { Cuenta555 } from '@/modules/conta/services/cegidService'
 import { ElegirSuplido } from '../r23m/ElegirSuplido'
 import { datosDeLaVista } from '../r23u/otrasSeries'
 import { cuentaElegida } from '../r23m/cuentas555'
+import { diaYHora } from '@/lib/fechas'
 
 export interface PropsRevisarFacturas {
   empresa: string
@@ -109,9 +110,8 @@ const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES
 const TIPOS: TipoAviso[] = ['suplido_no_cuadra', 'suplidos', 'sin_servicio', 'sin_trabajador', 'dos_trabajadores', 'iguales', 'iva', 'importe', 'sin_anteriores']
 const pct = (x: number) => `${x.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`
 /** R23r · «Lo decidió X el 30/11 13:36.»; si X ya lleva «(decisión del …)» (una tanda), sin repetir la fecha. */
-const quienDecidio = (quien: string | null, at: string) => (quien && /\(decisión del /.test(quien) ? `Lo decidió ${quien}.` : `Lo decidió ${quien ?? 'alguien'} el ${cuando(at)}.`)
+const quienDecidio = (quien: string | null, at: string) => (quien && /\(decisión del /.test(quien) ? `Lo decidió ${quien}.` : `Lo decidió ${quien ?? 'alguien'} el ${diaYHora(at)}.`)
 const diaCorto = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' }).format(new Date(iso))
-const cuando = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 type FraseVista = { tono: 'bien' | 'mal' | 'trabajando'; texto: string }
 
 export function RevisarFacturas(p: PropsRevisarFacturas) {
@@ -263,7 +263,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
           {av.conError > 0 && <p className="r22-avance-nota" data-prueba="hay-errores">Marcadas con «Hay un error» antes de poder corregir: {av.conError === 1 ? 'La factura con error sale' : `Las ${av.conError} facturas con error salen`} en Pendientes. Hasta que se corrijan, QBO no puede dar el visto bueno.</p>}
           {puedeVisto && (
             <div className="r22-todo-correcto" data-prueba="todo-correcto">
-              <span>Las {n(av.total, 'factura está bien', 'facturas están bien')}.{p.vistoBueno ? ` El visto bueno ya está dado: ${p.vistoBueno.quien ? `${p.vistoBueno.quien}, ` : ''}el ${cuando(p.vistoBueno.at)}.` : ''}</span>
+              <span>Las {n(av.total, 'factura está bien', 'facturas están bien')}.{p.vistoBueno ? ` El visto bueno ya está dado: ${p.vistoBueno.quien ? `${p.vistoBueno.quien}, ` : ''}el ${diaYHora(p.vistoBueno.at)}.` : ''}</span>
               <button type="button" className="r21-boton" data-tipo="bien" data-prueba="dar-visto-bueno" disabled={ocupado} onClick={() => void darVistoBueno()}>
                 Todo correcto: QBO da el visto bueno</button>
             </div>
@@ -331,9 +331,9 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
             <div className="r22-revisar" data-prueba="revisar-factura" data-estado={estado.que}>
               <div className="r22-revisar-estado" data-prueba="estado-factura">
                 {estado.que === 'sin_revisar' && <span>Sin revisar.</span>}
-                {estado.que === 'bien' && !estado.porDecision && <span><strong>Está bien.</strong> Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}.</span>}
+                {estado.que === 'bien' && !estado.porDecision && <span><strong>Está bien.</strong> Lo dijo {estado.quien ?? 'alguien'} el {diaYHora(estado.at)}.</span>}
                 {estado.que === 'bien' && estado.porDecision && <span data-prueba="revisada-al-decidir"><strong>Revisada al decidir:</strong> {estado.porDecision.replace(/^Revisada al decidir:\s*/, '')}. {quienDecidio(estado.quien, estado.at)}</span>}
-                {estado.que === 'error' && <span><strong>Hay un error:</strong> «{estado.frase}». Lo dijo {estado.quien ?? 'alguien'} el {cuando(estado.at)}. Está en Pendientes.</span>}
+                {estado.que === 'error' && <span><strong>Hay un error:</strong> «{estado.frase}». Lo dijo {estado.quien ?? 'alguien'} el {diaYHora(estado.at)}. Está en Pendientes.</span>}
                 {estado.que === 'cambiada' && (estado.porSuplido
                   ? <span><strong>Ha cambiado:</strong> después de revisarla se marcó o se quitó un suplido. Vuelve a mirarla.</span>
                   : estado.porCorreccion ? <span><strong>Ha cambiado:</strong> después de revisarla se corrigió una línea. Vuelve a mirarla.</span>

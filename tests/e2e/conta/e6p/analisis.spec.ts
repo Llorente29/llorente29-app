@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { NUCLEO } from '../k02/comun'
+import { TESORERIA_FOODINT } from '../../../unit/modules/conta/e6p/datosBalanceTesoreria'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -47,7 +48,7 @@ test('E6p · Resumen con las cifras de octubre; las pestañas que aún no están
 
   await expect(tabs.getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true')
   // Las que aún no están (las que se encienden las prueban sus e2e: e6ci, …).
-  for (const n of ['Analítica', 'Presupuesto']) {
+  for (const n of ['Presupuesto']) {
     const t = tabs.getByRole('tab', { name: n })
     await expect(t).toBeDisabled()
     await expect(t).toHaveAttribute('title', 'Aún no está en Sumied')
@@ -225,5 +226,93 @@ test('E6i · sin despacho, el PDF sale con el nombre de la propia empresa', asyn
   expect(pdf.texto).not.toContain('Asesoría')
   expect(pdf.texto).toContain('Empresa E2E E6i, S.L.')
   expect(pdf.texto).toContain('75.803,36')
-  expect(pdf.texto).toContain('conviene revisar estos puntos')
+  expect(pdf.texto).toContain('conviene mirar esto primero')
+})
+
+// ── E6pdf · El informe completo, como la maqueta (Informe_octubre_2026_LLORENTE29_FOOD.pdf) ──────────────────────────────
+// conta_informe_cliente y conta_informe_plataformas se contestan con las cifras de octubre de 2026 de la maqueta (nombres
+// cambiados: tests/unit/modules/conta/e6pdf), así la e2e no depende de que la tanda «conta-e6-informe-pdf-completo» esté en
+// staging (lo que hace la función lo prueba supabase/staging/sql/20261215_e6pdf_informe_plataformas_prueba.sql).
+//   6. El PDF: diagnóstico, cuenta de resultados con «Lo bueno» y «Lo que pesa», balance con indicadores, marcas,
+//      plataformas (24.145,81 = 45 % de 53.279,68, sin el reparto), por local con lo común sin repartir, recomendaciones y glosario.
+//   7. Sin las funciones de plataformas y de caja en la base, el PDF sale igual (sin la página de caja) y dice que
+//      la tabla de plataformas falta.
+
+const COMPLETO = JSON.parse(readFileSync('tests/unit/modules/conta/e6pdf/informe_completo.json', 'utf8')) as unknown
+const PLATAFORMAS = JSON.parse(readFileSync('tests/unit/modules/conta/e6pdf/plataformas_completo.json', 'utf8')) as unknown
+
+async function paginasDelPdf(b: Buffer): Promise<string[]> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(b), useSystemFonts: false }).promise
+  const out: string[] = []
+  for (let i = 1; i <= doc.numPages; i++) out.push((await (await doc.getPage(i)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join(' ').replace(/\s+/g, ' '))
+  return out
+}
+
+/** La cuenta (accounts, select=*), la de staging con lo del despacho cambiado. */
+async function conDespachoE6pdf(page: Page) {
+  await page.route(/\/rest\/v1\/accounts\?.*select=(\*|%2A)/, async (r) => {
+    const resp = await r.fetch()
+    const cuerpo = await resp.json().catch(() => null) as unknown
+    const cambio = { name: 'Asesoría E2E E6pdf', despacho_color_principal: '#00828a', despacho_color_acento: '#12bfae', contacto_email: 'hola@asesoria-e2e.invalid', logo_url: null, despacho_empresa_id: null, despacho_pie: null }
+    const cambiar = (f: unknown) => (f && typeof f === 'object' ? { ...(f as Record<string, unknown>), ...cambio } : f)
+    return r.fulfill({ response: resp, json: Array.isArray(cuerpo) ? cuerpo.map(cambiar) : cambiar(cuerpo) })
+  })
+}
+
+async function bajarPdfCompleto(page: Page): Promise<string[]> {
+  await page.goto(RUTA, { waitUntil: 'load' })
+  await expect(page.getByRole('list', { name: 'Cifras del mes' })).toContainText('75.803,36 €', { timeout: 40_000 })
+  const bajada = page.waitForEvent('download', { timeout: 60_000 })
+  await page.getByRole('button', { name: 'PDF', exact: true }).click()
+  return paginasDelPdf(readFileSync(await (await bajada).path()))
+}
+
+test('E6pdf · el informe completo: diagnóstico, balance, marcas y plataformas, recomendaciones y glosario', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'El informe se baja en el ordenador')
+  test.setTimeout(180_000)
+  await entrarComo(page, CUENTA_A.email)
+  const pedidos: Record<string, unknown>[] = []
+  await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, COMPLETO))
+  await page.route('**/rest/v1/rpc/conta_informe_plataformas', (r) => { pedidos.push(r.request().postDataJSON()); return json(r, PLATAFORMAS) })
+  // La previsión de caja, la de Foodint a 08/12 (la de la prueba de #1053), para no depender de la empresa de staging.
+  await page.route('**/rest/v1/rpc/conta_tesoreria_prevision', (r) => json(r, TESORERIA_FOODINT))
+  await conDespachoE6pdf(page)
+
+  const t = await bajarPdfCompleto(page)
+  expect(pedidos[0]).toMatchObject({ p_mes: expect.stringMatching(/^\d{4}-\d{2}-01$/) })
+  expect(t[0]).toContain('Asesoría E2E E6pdf')
+  expect(t[0]).toContain('En resumen, es un momento delicado:')
+  expect(t[0]).toContain('casi el triple que octubre del año pasado (27.350 €)')
+  expect(t[0]).toMatch(/Cuenta de pérdidas y ganancias 2 Balance y salud financiera 3 Caja: lo que entra y lo que sale 4 Marcas, locales y plataformas 5 Lo que conviene revisar 6/)
+  expect(t[1]).toContain('D) Resultado del ejercicio 22.620,69')
+  expect(t[1]).toContain('Lo que pesa')
+  expect(t[2]).toContain('Fondos propios (incluye el resultado del año) –37.569 15.314')
+  expect(t[2]).toContain('Los indicadores')
+  expect(t[3]).toContain('Caja: lo que entra y lo que sale')
+  expect(t[3]).toContain('hecha hoy (08/12/2026)')
+  expect(t[4]).toContain('Total 13.331,36 10.814,45 24.145,81')
+  expect(t[4]).toContain('el 45 % de lo que venden las marcas')
+  expect(t[4]).toContain('Uber Eats')
+  expect(t[4]).toContain('Ventas de marcas (antes de promociones) 53.279,68')
+  expect(t[4]).toContain('Común (sin repartir entre locales)')
+  const fin = t.slice(5).join(' ')
+  expect(fin).toContain('Reforzar los fondos propios.')
+  expect(fin).toContain('Revisar lo que cuestan las plataformas.')
+  expect(fin).toContain('Las palabras de este informe')
+})
+
+test('E6pdf · sin las funciones de plataformas y de caja en la base, el informe sale y dice que falta esa tabla', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'El informe se baja en el ordenador')
+  test.setTimeout(180_000)
+  await entrarComo(page, CUENTA_A.email)
+  await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, COMPLETO))
+  await page.route('**/rest/v1/rpc/conta_informe_plataformas', (r) => json(r, { code: 'PGRST202', message: 'Could not find the function' }, 404))
+  await page.route('**/rest/v1/rpc/conta_tesoreria_prevision', (r) => json(r, { code: 'PGRST202', message: 'Could not find the function' }, 404))
+  await conDespachoE6pdf(page)
+
+  const t = await bajarPdfCompleto(page)
+  expect(t[3]).toContain('saldrá aquí en cuanto Sumied lo tenga')
+  expect(t[3]).toContain('Común (sin repartir entre locales)')
+  expect(t.slice(4).join(' ')).toContain('Reforzar los fondos propios.')
 })

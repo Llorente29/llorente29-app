@@ -1,0 +1,72 @@
+/* src/modules/conta/nucleo/definiciones/predefinidas.css
+ *
+ * E5d · Parámetros › Facturas predefinidas (maqueta E5, estado 1): la lista arriba con nueva y borrar, la ficha debajo y
+ * «Así queda el asiento» a la derecha. Usa las cajas y casillas de la ventana (.e5p-*) y de la piel (.pl-*); aquí solo lo
+ * suyo (.e5d-*). Con fallbacks en cada color, como parametrosEmpresa.css.
+ */
+.e5d { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 12px; align-items: start; }
+.e5d-izq { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+/* La lista: como la rejilla de ERP10, con su fila elegida en azul suave. */
+.e5d-rej-barra { display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-bottom: 1px solid var(--pl-linea, #DCE3EB); background: #FAFBFD; min-height: 32px; }
+.e5d-rej-barra > button { width: 28px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 5px; background: none; color: var(--pl-azul, #0B4F7C); cursor: pointer; }
+.e5d-rej-barra > button:hover:not(:disabled) { background: #EAF1F8; }
+.e5d-rej-barra > button:disabled { color: #B7C0CA; cursor: not-allowed; }
+.e5d-rej-barra .e5p-nota { margin-left: 6px; }
+.e5d-confirma { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: 12px; color: var(--pl-rojo, #C2362B); }
+.e5d-confirma button { height: 22px; padding: 0 9px; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 5px; background: #fff; font-size: 12px; cursor: pointer; }
+.e5d-confirma .e5d-si { border-color: var(--pl-rojo, #C2362B); background: var(--pl-rojo, #C2362B); color: #fff; }
+.e5d-rej table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.e5d-rej th { color: var(--pl-gris, #5F6B7A); font-weight: 600; font-size: 10.5px; }
+.e5d-rej td { padding: 0 8px; height: 22px; border-bottom: 1px solid #F0F3F6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.e5d-rej tbody tr { cursor: pointer; }
+.e5d-rej tbody tr:hover td { background: #F7FAFD; }
+.e5d-rej tbody tr[data-elegida='si'] td { background: var(--pl-azul-suave, #E7F0F7); }
+.e5d-rej tbody tr:focus-visible { outline: 2px solid var(--pl-azul, #0B4F7C); outline-offset: -2px; }
+.e5d-rej .e5d-nueva td { font-style: normal; color: var(--pl-azul, #0B4F7C); }
+.e5d-c { text-align: center !important; }
+.e5d-cod { font-family: var(--pl-mono, ui-monospace, monospace); color: var(--pl-azul, #0B4F7C); font-weight: 600; }
+.e5d-m { font-family: var(--pl-mono, ui-monospace, monospace); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.e5d-gris { font-family: var(--pl-letra, system-ui, sans-serif); color: #8A95A3; font-size: 11.5px; }
+
+/* La ficha. */
+.e5d-fila { display: grid; gap: 8px; align-items: end; }
+.e5d-fila-pred { grid-template-columns: 170px minmax(0, 1fr) 130px auto auto auto 120px; }
+.e5d-fila-asiento { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); }
+.e5d-fila-tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.e5d-dos { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; }
+.e5d-ck { display: inline-flex !important; gap: 6px; height: 26px; align-items: center; white-space: nowrap; grid-template-columns: none; }
+.e5d-ck-rot { display: inline-flex; align-items: center; gap: 5px; }
+.e5d-ck-rot input { width: 12px; height: 12px; margin: 0; accent-color: var(--pl-azul, #0B4F7C); }
+.e5d-campo[data-aun-no='si'] .e5d-rotulo, .e5d-ck[data-aun-no='si'] { color: #A3AEBB; }
+.e5d-campo[data-aun-no='si'] .e5d-caja { background: #F4F6F9; border-color: #DFE5EC; }
+.e5d-campo .e5d-caja select:disabled, .e5d-campo .e5d-caja input:disabled { color: #4A5565; cursor: not-allowed; }
+.e5d-sub input:first-child { flex: 0 0 92px; }
+.e5d-sub .e5d-sub-nombre { flex: 1; border-left: 1px solid #E6EBF1 !important; color: #4A5565; font-size: 11.5px; }
+.e5d-tenue .e5p-dentro { opacity: .6; }
+.e5d-fechas[data-aun-no='si'] { color: #8A95A3; }
+
+/* «Así queda el asiento»: a la derecha, quieto al bajar. */
+.e5d-asiento { position: sticky; top: 0; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 8px; background: #fff; }
+.e5d-asiento > h3 { margin: 0; padding: 7px 10px; font-size: 12.5px; font-weight: 600; color: var(--pl-tinta, #16202E); border-bottom: 1px solid var(--pl-linea, #DCE3EB);
+  background: #FAFBFD; border-radius: 8px 8px 0 0; }
+.e5d-asiento > h3 small { display: block; font-weight: 400; }
+.e5d-asiento > h4 { margin: 8px 10px 0; font-size: 11.5px; font-weight: 600; color: var(--pl-gris, #5F6B7A); }
+.e5d-tabla { width: 100%; border-collapse: collapse; }
+.e5d-tabla caption { text-align: left; padding: 5px 10px 2px; font-size: 11px; color: var(--pl-gris, #5F6B7A); }
+.e5d-tabla td { padding: 5px 10px; border-bottom: 1px solid #F0F3F6; vertical-align: top; font-size: 12px; }
+.e5d-tabla td.e5d-m { text-align: right; width: 62px; padding-left: 2px; }
+.e5d-cta { font-family: var(--pl-mono, ui-monospace, monospace); }
+.e5d-cta small { display: block; font-family: var(--pl-letra, system-ui, sans-serif); color: var(--pl-gris, #5F6B7A); font-size: 11px; }
+.e5d-de { font-style: normal; color: var(--pl-turquesa-hondo, #0B8A7E); }
+.e5d-tabla tfoot td { font-weight: 600; background: #F6F8FA; border-bottom: 0; }
+.e5d-notas { margin: 0; padding: 8px 10px 10px 24px; font-size: 11px; line-height: 1.4; color: var(--pl-gris, #5F6B7A); }
+
+@media (max-width: 1100px) {
+  .e5d-fila-pred { grid-template-columns: 170px minmax(0, 1fr) 130px; }
+}
+@media (max-width: 900px) {
+  .e5d, .e5d-dos { grid-template-columns: minmax(0, 1fr); }
+  .e5d-fila-pred, .e5d-fila-asiento, .e5d-fila-tres { grid-template-columns: minmax(0, 1fr); }
+  .e5d-asiento { position: static; }
+}

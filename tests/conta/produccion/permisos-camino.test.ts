@@ -3,7 +3,9 @@
 //     deciden, antes de CADA petición (también los pedidos de Folvy), si se deja pasar: están en el camino del pedido del
 //     workflow de producción, y un cambio sobre ellas cuando ya existan pide «autorizo».
 //   · «alter role … set» (la 0220, la puerta) sale AUTORIZO en el analizador, y la 0220 va en su propia tanda: el primer
-//     real (0200 + 0210) no la lleva.
+//     real (0200 + 0210) no la llevaba.
+//   · 08/12 (#1036): hecho el primer real, la 0220 ya está en la tanda, debajo de la 0210, sola: el contexto medido en
+//     producción la lleva con su huella y da la 0200 y la 0210 por aplicadas.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { clasificar, informe } from '../../../scripts/conta/produccion/analizar.mjs'
@@ -41,12 +43,16 @@ describe('Permisos · «alter role» pide autorizo, y la 0220 va en su propia ta
     const r = informe([f], { tablas: [], funciones: [], camino: { tablas: [], funciones: [] } }, {}) as { ficheros: Record<string, string> }
     expect(r.ficheros[f]).toBe('autorizo')
   })
-  it('el primer real de la tanda no lleva la 0220', () => {
-    const lineas = readFileSync('supabase/produccion/tandas/sumied/conta-a-permisos-accesos/aplicar.txt', 'utf8')
+  it('la 0220 va en su segunda tanda: debajo de la 0210, con la 0200 y la 0210 ya aplicadas en producción', () => {
+    const carpeta = 'supabase/produccion/tandas/sumied/conta-a-permisos-accesos'
+    const lineas = readFileSync(`${carpeta}/aplicar.txt`, 'utf8')
       .split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
-    expect(lineas).toContain('supabase/migrations/20261211T0200_a_permisos_anade.sql')
-    expect(lineas).toContain('supabase/migrations/20261211T0210_a_permisos_cierra.sql')
-    expect(lineas).not.toContain('supabase/migrations/20261211T0220_a_permisos_puerta.sql')
+    const [a0200, a0210, a0220] = ['20261211T0200_a_permisos_anade', '20261211T0210_a_permisos_cierra', '20261211T0220_a_permisos_puerta']
+      .map((m) => `supabase/migrations/${m}.sql`)
+    expect(lineas.filter((l) => l.startsWith('supabase/'))).toEqual([a0200, a0210, a0220])
+    const contexto = JSON.parse(readFileSync(`${carpeta}/contexto.json`, 'utf8')) as { _que: string; tanda: Record<string, string> }
+    expect(Object.keys(contexto.tanda)).toEqual([a0200, a0210, a0220])
+    expect(contexto._que).toMatch(/la 0200 y la 0210 ya aplicadas/)
   })
 })
 

@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1048-1",
+  "pr": 1048,
+  "fecha": "2026-12-08T13:55:05Z",
+  "producto": "sumied",
+  "apartado": "Selección de empresa, como ERP10",
+  "frase": "una sola ventana para elegir empresa (botón de las dos flechas arriba o Ctrl E), con buscador por código, nombre o NIF, tus fijadas y las últimas que has abierto.",
+  "ruta": null
+ },
+ {
+  "id": "1048-2",
+  "pr": 1048,
+  "fecha": "2026-12-08T13:55:05Z",
+  "producto": "sumied",
+  "apartado": "Despacho › Empresas",
+  "frase": "la lista de las empresas del despacho con su ficha y su responsable.",
+  "ruta": null
+ }
+]

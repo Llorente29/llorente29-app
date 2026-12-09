@@ -43,8 +43,9 @@ begin
   select * into x from _e2;
   insert into public.supplier_invoice (id, account_id, company_id, status, invoice_number, invoice_date, grand_total)
   values ('e2000000-0000-4000-8000-0000000000f1', x.a, x.e, 'aprobada', 'E2-TICKET-1', '2026-11-24', 1.20);
-  insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, entry_date, concept, source_type, source_id, status)
-  values ('e2000000-0000-4000-8000-0000000000a1', x.a, x.e, x.y, 2, '2026-11-24', 'Ticket E2', 'supplier_invoice', 'e2000000-0000-4000-8000-0000000000f1', 'propuesto');
+  -- Una propuesta lleva su confianza y su porqué (journal_entry_propuesta_con_porque, C04).
+  insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, entry_date, concept, source_type, source_id, status, confidence, reason)
+  values ('e2000000-0000-4000-8000-0000000000a1', x.a, x.e, x.y, 2, '2026-11-24', 'Ticket E2', 'supplier_invoice', 'e2000000-0000-4000-8000-0000000000f1', 'propuesto', 'probable', 'Prueba E2: la propuesta de la recibida');
   insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
   values (x.a, x.e, 'e2000000-0000-4000-8000-0000000000a1', 1, x.c1, 1.20, 0), (x.a, x.e, 'e2000000-0000-4000-8000-0000000000a1', 2, x.c2, 0, 1.20);
   v_r := public.conta_factura_descartar('e2000000-0000-4000-8000-0000000000f1', 'Ticket sin nuestro nombre: va como gasto desde el banco', 'prueba E2');
@@ -96,8 +97,8 @@ begin
   raise notice 'PRUEBA E2 · 3: borrar un validado lo anula con su contraasiento, y deshacer lo rehace. OK';
 
   -- Una propuesta: se borra y vuelve igual (mismo id).
-  insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, entry_date, concept, source_type, status)
-  values ('e2000000-0000-4000-8000-0000000000a3', x.a, x.e, x.y, 4, '2026-11-26', 'Propuesta E2', 'manual', 'propuesto');
+  insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, entry_date, concept, source_type, status, confidence, reason)
+  values ('e2000000-0000-4000-8000-0000000000a3', x.a, x.e, x.y, 4, '2026-11-26', 'Propuesta E2', 'manual', 'propuesto', 'probable', 'Prueba E2: una propuesta que se borra');
   insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
   values (x.a, x.e, 'e2000000-0000-4000-8000-0000000000a3', 1, x.c1, 5, 0), (x.a, x.e, 'e2000000-0000-4000-8000-0000000000a3', 2, x.c2, 0, 5);
   v_r := public.conta_asiento_borrar('e2000000-0000-4000-8000-0000000000a3', 'No va', 'borrar', 'prueba E2');
