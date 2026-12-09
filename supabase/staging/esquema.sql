@@ -5079,7 +5079,7 @@ COMMENT ON COLUMN public.company.sector IS 'G03. El sector de la empresa: genera
 -- Name: COLUMN company.vat_prorrata_pct; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.company.vat_prorrata_pct IS 'K13r · % de prorrata del IVA de la empresa (de 0 a 100). Vacío = sin prorrata (se deduce el 100 %). Lo aplica cada recibida con «Prorrata I.V.A.» marcada (supplier_invoice.vat_prorrata), salvo que tenga su propio % deducible.';
+COMMENT ON COLUMN public.company.vat_prorrata_pct IS 'E5c · SIN USO: la prorrata está en company_tax_profile (vat_prorata y vat_prorata_pct). Se borra en la tanda siguiente (E5c-2).';
 
 
 --
@@ -52016,9 +52016,10 @@ CREATE FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) RET
     AS $$
 declare
   v_c public.company;
+  v_tp public.company_tax_profile;
   v_pct numeric := round(p_pct, 2);
 begin
-  select * into v_c from public.company where id = p_company for update;
+  select * into v_c from public.company where id = p_company;
   if v_c.id is null or not public.belongs_to_account(v_c.account_id) then
     raise exception 'Esa empresa no es de tu cuenta.' using errcode = '42501';
   end if;
@@ -52029,15 +52030,18 @@ begin
     raise exception 'La prorrata va de 0 a 100 (es %).', replace(rtrim(rtrim(v_pct::text, '0'), '.'), '.', ',') using errcode = '22023';
   end if;
   if v_pct = 100 then v_pct := null; end if;   -- el 100 % es no tener prorrata
-  if v_pct is not distinct from v_c.vat_prorrata_pct then
+  insert into public.company_tax_profile (company_id, account_id) values (v_c.id, v_c.account_id) on conflict (company_id) do nothing;
+  select * into v_tp from public.company_tax_profile where company_id = v_c.id for update;
+  if v_pct is not distinct from (case when v_tp.vat_prorata then v_tp.vat_prorata_pct end) then
     return jsonb_build_object('pct', v_pct, 'texto', 'No había nada que guardar: la prorrata ya estaba así.');
   end if;
-  update public.company set vat_prorrata_pct = v_pct where id = v_c.id;
+  update public.company_tax_profile set vat_prorata = v_pct is not null, vat_prorata_pct = v_pct, updated_by = auth.uid()
+   where company_id = v_c.id;
   return jsonb_build_object('pct', v_pct, 'texto',
     case when v_pct is null then format('Sin prorrata en %s: sus recibidas deducen todo su IVA.', coalesce(v_c.legal_name, 'la empresa'))
          else format('Prorrata del %s %% en %s: las recibidas con «Prorrata I.V.A.» marcada deducen ese %% de su IVA; lo demás va a su cuenta de gasto.',
                      replace(rtrim(rtrim(v_pct::text, '0'), '.'), '.', ','), coalesce(v_c.legal_name, 'la empresa')) end
-    || ' Las ya contabilizadas no cambian.');
+    || ' Las ya contabilizadas no cambian. Desde ahora se cambia en Definiciones › Parámetros.');
 end $$;
 
 
@@ -75728,10 +75732,11 @@ begin
   insert into public.supplier_invoice_change (account_id, supplier_invoice_id, by_name, what, cambios)
   values (v_f.account_id, v_f.id, v_quien, 'guardar',
           jsonb_build_array(jsonb_build_object('campo', 'prorrata', 'antes', coalesce(v_f.vat_prorrata, false), 'ahora', v_si)));
-  select c.vat_prorrata_pct into v_pct from public.company c where c.id = v_f.company_id;
+  select case when tp.vat_prorata then tp.vat_prorata_pct end into v_pct
+    from public.company_tax_profile tp where tp.company_id = v_f.company_id;
   return jsonb_build_object('guardado', true, 'asiento_quitado', v_quitados > 0, 'texto',
     case when not v_si then 'Guardado: sin prorrata en esta factura.'
-         when v_pct is null then 'Guardado: «Prorrata I.V.A.» marcada. Tu empresa no tiene prorrata, así que se deduce todo el IVA.'
+         when v_pct is null then 'Guardado: «Prorrata I.V.A.» marcada. Tu empresa no tiene prorrata (Definiciones › Parámetros), así que se deduce todo el IVA.'
          when v_f.vat_deductible_pct is not null then format('Guardado: «Prorrata I.V.A.» marcada. Manda su propio %% deducible (%s %%), no la prorrata.', replace(rtrim(rtrim(v_f.vat_deductible_pct::text, '0'), '.'), '.', ','))
          else format('Guardado: «Prorrata I.V.A.» marcada: se deduce el %s %% de su IVA y lo demás va a su cuenta de gasto.', replace(rtrim(rtrim(v_pct::text, '0'), '.'), '.', ',')) end
     || case when v_quitados > 0 then ' Su asiento propuesto se ha quitado para proponerlo otra vez con lo nuevo.' else '' end);
@@ -135113,6 +135118,7 @@ CREATE TABLE public.company_tax_profile (
     ventas_por_dia boolean DEFAULT false NOT NULL,
     CONSTRAINT company_tax_profile_account_digits_check CHECK (((account_digits >= 6) AND (account_digits <= 12))),
     CONSTRAINT company_tax_profile_chart_kind_check CHECK ((chart_kind = ANY (ARRAY['pymes'::text, 'normal'::text]))),
+    CONSTRAINT company_tax_profile_prorrata_a_la_par CHECK ((((NOT vat_prorata) AND (vat_prorata_pct IS NULL)) OR (vat_prorata AND (vat_prorata_pct IS NOT NULL) AND (vat_prorata_pct < (100)::numeric)))),
     CONSTRAINT company_tax_profile_tax_territory_check CHECK ((tax_territory = ANY (ARRAY['peninsula_baleares'::text, 'canarias'::text, 'ceuta_melilla'::text]))),
     CONSTRAINT company_tax_profile_vat_period_check CHECK ((vat_period = ANY (ARRAY['quarterly'::text, 'monthly'::text]))),
     CONSTRAINT company_tax_profile_vat_prorata_pct_check CHECK (((vat_prorata_pct IS NULL) OR ((vat_prorata_pct >= (0)::numeric) AND (vat_prorata_pct <= (100)::numeric))))
@@ -135124,6 +135130,20 @@ CREATE TABLE public.company_tax_profile (
 --
 
 COMMENT ON TABLE public.company_tax_profile IS 'C00. Perfil fiscal de la empresa: territorio, régimen y periodicidad del IVA, plan contable y modelos que presenta.';
+
+
+--
+-- Name: COLUMN company_tax_profile.vat_prorata; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.company_tax_profile.vat_prorata IS 'E5c · «Aplicar prorrata I.V.A.» (ERP10, Definiciones › Parámetros › Parametrización). El ÚNICO dato de la prorrata: lo leen las recibidas, el 303 y el despacho. Marcada, con su % (vat_prorata_pct).';
+
+
+--
+-- Name: COLUMN company_tax_profile.vat_prorata_pct; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.company_tax_profile.vat_prorata_pct IS 'E5c · El % de prorrata del año (de 0 a menos de 100), solo con vat_prorata marcada (lo pide Sumied; ERP10 no). Lo aplica cada recibida con «Prorrata I.V.A.» marcada, salvo que tenga su propio % deducible.';
 
 
 --
@@ -142981,7 +143001,7 @@ COMMENT ON COLUMN public.supplier_invoice.accounting_date IS 'K11f1 · La fecha 
 -- Name: COLUMN supplier_invoice.vat_prorrata; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.supplier_invoice.vat_prorrata IS 'K13r · La casilla «Prorrata I.V.A.» (como ERP10): marcada, la factura deduce el % de prorrata de su empresa (company.vat_prorrata_pct). Su propio vat_deductible_pct manda. Vacío = sin marcar.';
+COMMENT ON COLUMN public.supplier_invoice.vat_prorrata IS 'K13r · La casilla «Prorrata I.V.A.» (como ERP10): marcada, la factura deduce el % de prorrata de su empresa (company_tax_profile.vat_prorata_pct, E5c). Su propio vat_deductible_pct manda. Vacío = sin marcar.';
 
 
 --
