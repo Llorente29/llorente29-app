@@ -65,15 +65,17 @@ begin
   l := public.conta_seleccion_empresas_de('d5ac0000-0000-4000-8000-0000000000a0');
   -- Como conjunto (dos filas empatadas en código y nombre pueden salir en otro orden).
   if (select jsonb_agg(x - quitar order by (x - quitar)::text) from jsonb_array_elements(l->'empresas') x)
-     is distinct from (select jsonb_agg(x order by x::text) from jsonb_array_elements(a->'empresas') x) then
+     is distinct from (select jsonb_agg(x - quitar order by (x - quitar)::text) from jsonb_array_elements(a->'empresas') x) then
     raise exception 'PRUEBA E7B 1a: sin leer nada de ERP10, la lista ha cambiado: % filas (antes %); la primera distinta, ahora % y antes %.',
       jsonb_array_length(l->'empresas'), jsonb_array_length(a->'empresas'),
       (select (x.v - quitar) - 'nombre' - 'nif' - 'comercial' from jsonb_array_elements(l->'empresas') with ordinality x(v, i)
-         where (x.v - quitar) is distinct from (a->'empresas'->(x.i::int - 1)) order by x.i limit 1),
-      (select (a->'empresas'->(x.i::int - 1)) - 'nombre' - 'nif' - 'comercial' from jsonb_array_elements(l->'empresas') with ordinality x(v, i)
-         where (x.v - quitar) is distinct from (a->'empresas'->(x.i::int - 1)) order by x.i limit 1);
+         where (x.v - quitar) is distinct from ((a->'empresas'->(x.i::int - 1)) - quitar) order by x.i limit 1),
+      (select ((a->'empresas'->(x.i::int - 1)) - quitar) - 'nombre' - 'nif' - 'comercial' from jsonb_array_elements(l->'empresas') with ordinality x(v, i)
+         where (x.v - quitar) is distinct from ((a->'empresas'->(x.i::int - 1)) - quitar) order by x.i limit 1);
   end if;
-  if (l->'despacho') - 'erp10_conexion' - 'erp10_lectura' is distinct from a->'despacho' then raise exception 'PRUEBA E7B 1b: el despacho ha cambiado: %', l->'despacho'; end if;
+  -- En staging, el run pasa la 0900 y la 0901 ANTES de esta prueba (en la misma transacción): «antes» puede traer ya los
+  -- campos nuevos. Se comparan sin ellos.
+  if (l->'despacho') - 'erp10_conexion' - 'erp10_lectura' is distinct from (a->'despacho') - 'erp10_conexion' - 'erp10_lectura' then raise exception 'PRUEBA E7B 1b: el despacho ha cambiado: %', l->'despacho'; end if;
   if (l->'despacho'->>'erp10_conexion')::boolean is not false or l->'despacho'->'erp10_lectura' <> 'null'::jsonb then
     raise exception 'PRUEBA E7B 1c: sin conexión ni lectura: %', l->'despacho';
   end if;
