@@ -98,7 +98,7 @@ end $$;
 
 -- 3 · Empresa a empresa, lo mismo que antes ----------------------------------------------------------------------------
 do $$
-declare n bigint; x record;
+declare n bigint; x record; v_n bigint; v_c text;
 begin
   for x in select b.company_id, k.clave, k.antes from e5e2_antes b
     cross join lateral (values ('303_acreedor', b.a303_acreedor), ('303_deudor', b.a303_deudor), ('ret_exp_profesionales', b.a473),
@@ -108,11 +108,16 @@ begin
     raise exception 'PRUEBA E5e2 · 3: la empresa % da % en «%» y antes daba %.', x.company_id, public.conta_cuenta_asignada(x.company_id, x.clave), x.clave, x.antes;
   end loop;
   -- La 555 que abre un suplido nuevo: la primera libre desde la base es la que abría company_account_add.
-  for x in select b.company_id, b.s555 from e5e2_antes b where b.s555 is not null loop
-    if (select min(v) from (select '555' || lpad(g::text, length(public.conta_cuenta_asignada(x.company_id, 'suplidos')) - 3, '0') v
-          from generate_series(substr(public.conta_cuenta_asignada(x.company_id, 'suplidos'), 4)::bigint, substr(public.conta_cuenta_asignada(x.company_id, 'suplidos'), 4)::bigint + 5000) g) s
-         where not exists (select 1 from public.company_account a where a.company_id = x.company_id and a.code = s.v)) is distinct from x.s555 then
-      raise exception 'PRUEBA E5e2 · 3: en la empresa % la 555 nueva no sería la % de siempre.', x.company_id, x.s555;
+  for x in select b.company_id, b.s555, public.conta_cuenta_asignada(b.company_id, 'suplidos') base from e5e2_antes b where b.s555 is not null loop
+    -- La primera libre desde la base (la base incluida), como _conta_suplido_cuenta_nueva.
+    v_n := substr(x.base, 4)::bigint;
+    loop
+      v_c := '555' || lpad(v_n::text, length(x.base) - 3, '0');
+      exit when not exists (select 1 from public.company_account a where a.company_id = x.company_id and a.code = v_c);
+      v_n := v_n + 1;
+    end loop;
+    if v_c is distinct from x.s555 then
+      raise exception 'PRUEBA E5e2 · 3: en la empresa % la 555 nueva sería la % y no la % de siempre.', x.company_id, v_c, x.s555;
     end if;
   end loop;
   select count(*) * 8 into n from e5e2_antes;
