@@ -452,7 +452,7 @@ function ListaMovil({ grupos, filas, abiertaId, vacia, clave, alAbrir, conErp10 
           <div key={g.id} role="group" aria-label={g.titulo || 'Encontradas'} style={{ display: 'contents' }}>
             {g.titulo && <h2>{g.titulo === 'Últimas que has abierto' ? 'Últimas' : g.titulo}</h2>}
             {estas.map((e) => (
-              <button key={`${g.id}:${e.empresa ?? e.registro}`} type="button" className="e7-it" data-prueba="fila-empresa" aria-current={e.empresa === abiertaId || undefined}
+              <button key={`${g.id}:${e.empresa ?? e.registro}`} type="button" className="e7-it" data-prueba="fila-empresa" aria-current={(!!e.empresa && e.empresa === abiertaId) || undefined}
                 aria-label={rotulo(e)} onClick={() => alAbrir(filas.findIndex((x) => x.fila === e && x.grupo === g.id))}>
                 <span className="e7-l1">{e.codigo && <span className="e7-mono">{e.codigo}</span>}<span className="e7-n">{e.nombre}</span>
                   {conErp10 && (e.empresa ? <span className="e7-aqui" style={{ marginLeft: 'auto', fontSize: 10.5 }}>Aquí</span> : <span className="e7-no10" style={{ marginLeft: 'auto', fontSize: 10.5 }}>Solo en ERP10</span>)}</span>

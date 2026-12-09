@@ -94,13 +94,13 @@ declare
     {"codigo": "7005", "nif": "B00000014", "nombre": "CODIGO REPETIDO DE PRUEBA SL"},
     {"codigo": "no vale!", "nif": "B00000016"}
   ]';
-  r jsonb; f record; n int; faltan int;
+  r jsonb; f record; n int; v_esperadas int;
 begin
   -- Las de origen 'erp10' de la semilla que esta lista no trae también se marcan: se cuentan antes.
-  select count(*) + 1 into faltan from public.conta_despacho_empresa
+  select count(*) + 1 into v_esperadas from public.conta_despacho_empresa
    where account_id = d and origen = 'erp10' and id <> 'e7b00000-0000-4000-8000-0000000000e2' and coalesce(codigo, '') not in ('7001', '7003', '7004', '7005');
   r := public.conta_despacho_erp10_casar(d, lista, quien);
-  if (r->>'total')::int <> 4 or (r->>'nuevas')::int <> 2 or (r->>'faltan')::int <> faltan or (r->>'bajas')::int <> 1 or r->'codigo_repetido' <> '["7005"]'::jsonb then
+  if (r->>'total')::int <> 4 or (r->>'nuevas')::int <> 2 or (r->>'faltan')::int <> v_esperadas or (r->>'bajas')::int <> 1 or r->'codigo_repetido' <> '["7005"]'::jsonb then
     raise exception 'PRUEBA E7B 2a: lo que dice la lectura: %', r;
   end if;
   select * into f from public.conta_despacho_empresa where id = 'e7b00000-0000-4000-8000-0000000000e1';
@@ -122,7 +122,7 @@ begin
   end if;
   -- Otra vez lo mismo: nada nuevo ni cambiado, y la que falta sigue contada.
   r := public.conta_despacho_erp10_casar(d, lista, quien);
-  if (r->>'nuevas')::int <> 0 or (r->>'cambiadas')::int <> 0 or (r->>'faltan')::int <> faltan then raise exception 'PRUEBA E7B 2i: la segunda lectura: %', r; end if;
+  if (r->>'nuevas')::int <> 0 or (r->>'cambiadas')::int <> 0 or (r->>'faltan')::int <> v_esperadas then raise exception 'PRUEBA E7B 2i: la segunda lectura: %', r; end if;
   select count(*) into n from public.conta_despacho_empresa where account_id = d;
   -- Una lista vacía: para y no cambia nada.
   begin

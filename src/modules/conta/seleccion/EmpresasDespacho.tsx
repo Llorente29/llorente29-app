@@ -56,7 +56,7 @@ export default function EmpresasDespacho() {
   const filas = useMemo(() => enFila(gs), [gs])
   const [elegida, setElegida] = useState<string | null>(null)
   const iBuscada = filas.findIndex((x) => x.fila.empresa === elegida || x.fila.registro === elegida)
-  const i = iBuscada >= 0 ? iBuscada : filas.findIndex((x) => x.fila.empresa === abiertaId) >= 0 ? filas.findIndex((x) => x.fila.empresa === abiertaId) : (filas.length ? 0 : -1)
+  const i = iBuscada >= 0 ? iBuscada : filas.findIndex((x) => !!x.fila.empresa && x.fila.empresa === abiertaId) >= 0 ? filas.findIndex((x) => !!x.fila.empresa && x.fila.empresa === abiertaId) : (filas.length ? 0 : -1)
   const fila = i >= 0 ? filas[i].fila : null
   const [aviso, setAviso] = useState<Aviso>(null)
   const conErp10 = useMemo(() => conDatosErp10(lista?.empresas ?? []), [lista])

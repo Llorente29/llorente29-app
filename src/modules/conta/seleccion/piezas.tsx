@@ -215,7 +215,7 @@ export function Rejilla({ grupos, marcada, busca, abiertaId, corta = false, alMa
               <td className="e7-cod"><Resaltado texto={e.codigo ?? ''} busca={busca} /></td>
               <td className="e7-emp" title={e.comercial && e.comercial !== e.nombre ? `${e.nombre} · ${e.comercial}` : e.nombre}>
                 <Resaltado texto={e.nombre} busca={busca} />
-                {e.empresa === abiertaId && <span className="e7-abierta">abierta</span>}
+                {!!e.empresa && e.empresa === abiertaId && <span className="e7-abierta">abierta</span>}
                 {!e.activa && <span className="e7-baja">{e.faltaEnErp10 ? 'ya no está en ERP10' : 'no activa'}</span>}
               </td>
               <td className="e7-nif"><Resaltado texto={e.nif ?? ''} busca={busca} /></td>
