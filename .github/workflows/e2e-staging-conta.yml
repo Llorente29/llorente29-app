@@ -1,5 +1,5 @@
 name: Pruebas e2e en staging-conta
-run-name: "e2e · ${{ github.event_name == 'schedule' && (github.event.schedule == '0 1 * * *' && 'entera de la noche · disparo de las 01:00 UTC, solo vale en verano' || 'entera de la noche · disparo de las 02:00 UTC, solo vale en invierno') || github.event_name == 'workflow_dispatch' && inputs.repite != '' && 'repetición de la noche' || github.event_name == 'workflow_dispatch' && (inputs.pruebas == '' && 'entera' || inputs.pruebas) || 'frente' }} · ${{ github.ref_name }} · ${{ github.sha }}"
+run-name: "e2e · ${{ github.event_name == 'schedule' && (github.event.schedule == '0 1 * * *' && 'entera de la noche · disparo de las 01:00 UTC, solo vale en verano' || 'entera de la noche · disparo de las 02:00 UTC, solo vale en invierno') || github.event_name == 'workflow_dispatch' && inputs.repite != '' && 'repetición de la noche' || github.event_name == 'workflow_dispatch' && inputs.como_push && 'frente · PR listo' || github.event_name == 'workflow_dispatch' && (inputs.pruebas == '' && 'entera' || inputs.pruebas) || 'frente' }} · ${{ github.ref_name }} · ${{ github.sha }}"
 
 # QUÉ HACE
 # Pasa las pruebas de extremo a extremo del módulo de contabilidad
@@ -185,6 +185,13 @@ on:
         type: boolean
         required: false
         default: false
+      # CI · reducir minutos (09/12): lo pone e2e-etiqueta.yml al abrir el PR (o
+      # marcarlo listo): corre lo mismo que un push (la zona), no la entera.
+      como_push:
+        description: 'Como un push: la zona de la rama (lo pone e2e-etiqueta al abrir el PR; no hace falta a mano)'
+        type: boolean
+        required: false
+        default: false
       # Lo rellena el job «aviso» de la noche, no una persona: el run de la noche
       # cuyos fallos de staging se repiten (una vez) antes de avisar.
       repite:
@@ -197,7 +204,7 @@ on:
 # en la misma cola. Cancela solo un push (ver LA COLA).
 concurrency:
   group: e2e-staging-conta-${{ github.ref }}-${{ inputs.frente }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'push' || inputs.como_push == true }}
 
 permissions:
   contents: write
@@ -234,6 +241,8 @@ jobs:
       FRENTE_PEDIDO: ${{ inputs.frente }}
       TROZOS_PEDIDOS: ${{ inputs.trozos }}
       REPITE: ${{ inputs.repite }}
+      # Un push, o lo que lanza e2e-etiqueta al abrir el PR: los dos corren la zona.
+      EVENTO: ${{ inputs.como_push && 'push' || github.event_name }}
     steps:
       # LA NOCHE A LAS 03:00 DE MADRID, en verano y en invierno: GitHub solo
       # entiende UTC, así que hay dos disparos (01:00 y 02:00 UTC) y corre solo
@@ -293,11 +302,67 @@ jobs:
           sparse-checkout: |
             scripts/e2e
             tests/e2e
+      # CI · REDUCIR MINUTOS (Julio, 09/12: 4.554 min de Actions el 08/12).
+      # 1) Un PUSH solo corre si la rama tiene un PR abierto y listo (no
+      #    borrador). Medido del 06 al 09/12: la mitad de los minutos de la e2e
+      #    de los push (1.133 de 2.208) eran de ramas aún sin PR, que se
+      #    empujan varias veces seguidas. Al abrir el PR (o marcarlo listo),
+      #    e2e-etiqueta.yml la lanza una vez sobre el último commit; desde ahí,
+      #    cada push. Sin PR listo, el run se CANCELA (gris, no verde: no ha
+      #    pasado ninguna prueba, como el disparo de la noche que no toca).
+      # 2) La NOCHE solo si main ha cambiado desde la última noche real (sin
+      #    contar los tiempos y las capturas que deja el bot). Si no, se cancela:
+      #    el resultado de la anterior sigue valiendo.
+      # 3) La ENTERA a mano en una RAMA, solo si su PR lleva «e2e-entera»
+      #    (la regla de siempre: la entera no corre en ningún PR salvo con la
+      #    etiqueta). Del 06 al 09/12, 9 enteras a mano en ramas: 2.973 min,
+      #    ninguna en verde. Sobre main, a mano, sigue igual.
+      # Para deshacerlo: borrar este paso (y el «como_push» de e2e-etiqueta.yml).
+      - name: ¿Hay que correr? (PR listo · main cambiado · entera con etiqueta)
+        if: steps.hora.outputs.toca == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRUEBAS: ${{ inputs.pruebas }}
+          REPITE: ${{ inputs.repite }}
+        run: |
+          set -euo pipefail
+          no_corre() {
+            { echo "### No corre: $1"; echo; echo "Este run se cancela: no ha pasado ninguna prueba (no es un verde)."; } >> "$GITHUB_STEP_SUMMARY"
+            echo "No corre: $1"
+            gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+            for _ in $(seq 1 60); do sleep 5; done
+            echo "::error::No se ha podido cancelar."; exit 1
+          }
+          RAMA="$GITHUB_REF_NAME"
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$RAMA" != main ]; then
+            LISTO=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$RAMA" --state open --json isDraft -q '[.[] | select(.isDraft | not)] | length')
+            [ "${LISTO:-0}" != 0 ] || no_corre "la rama «$RAMA» no tiene un PR abierto y listo. Al abrirlo (o marcarlo listo), e2e-etiqueta.yml lanza la e2e de la zona sobre el último commit; a mano: «Run workflow» con «como_push»."
+          fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            PREVIA=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/e2e-staging-conta.yml/runs?event=schedule&branch=main&status=completed&per_page=30" \
+              -q "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and (.conclusion == \"success\" or .conclusion == \"failure\"))][0].head_sha // \"\"")
+            if [ -n "$PREVIA" ] && git cat-file -e "$PREVIA^{commit}" 2>/dev/null; then
+              CAMBIA=$(git diff --name-only "$PREVIA" "$GITHUB_SHA" | grep -v -E '^tests/e2e/tiempos/|/capturas/' || true)
+              [ -n "$CAMBIA" ] || no_corre "main no ha cambiado desde la última noche real (${PREVIA::7}; solo tiempos o capturas del bot). Su resultado sigue valiendo."
+              echo "main ha cambiado desde la última noche (${PREVIA::7}): $(echo "$CAMBIA" | wc -l) ficheros."
+            fi
+          fi
+          if [ "$EVENTO" = workflow_dispatch ] && [ -z "${REPITE:-}" ] && [ "$RAMA" != main ]; then
+            case " ${PRUEBAS:-} " in
+              "  "|" tests/e2e "|" tests/e2e/ "|" tests/e2e/conta "|" tests/e2e/conta/ ")
+                ETIQ=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$RAMA" --state open --json labels -q '[.[0].labels[]?.name] | join(",")' 2>/dev/null || true)
+                case ",$ETIQ," in
+                  *,e2e-entera,*) echo "La entera en la rama: su PR lleva «e2e-entera»." ;;
+                  *) echo "::error::La entera en una rama solo corre si su PR lleva la etiqueta «e2e-entera» (o de noche sobre main). Para la zona: «como_push»; para unas pruebas: «pruebas»." ; exit 1 ;;
+                esac ;;
+            esac
+          fi
+
       # W12 · Regla T6 (29/10): un solo push a staging por paso. Si las dos
       # últimas e2e acabadas de la rama salieron en rojo, la tercera no corre:
       # la sesión para y avisa. La desbloquea una e2e en verde lanzada a mano.
       - name: Dos e2e seguidas en rojo en esta rama · para y avisa
-        if: github.event_name == 'push' && github.ref_name != 'main'
+        if: (github.event_name == 'push' || inputs.como_push) && github.ref_name != 'main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/e2e/dos-rojas.mjs
@@ -321,7 +386,7 @@ jobs:
           # En un PUSH (Julio, 26/10): nunca la entera, salvo la etiqueta
           # «e2e-entera». La zona, las que cambia el PR y, si toca lo común, la
           # rápida de pantallas; si toca pedidos, la corta (scripts/e2e/area.mjs).
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
+          if [ "$EVENTO" = push ]; then
             git diff --name-only "origin/main...$GITHUB_SHA" > "$RUNNER_TEMP/cambiados.txt"
             ETIQUETAS=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --state open --json labels -q '[.[0].labels[]?.name] | join(",")' 2>/dev/null || true)
             node scripts/e2e/area.mjs "$GITHUB_REF_NAME" --cambiados "$RUNNER_TEMP/cambiados.txt" --etiquetas "$ETIQUETAS" > "$RUNNER_TEMP/decision.txt"
@@ -358,7 +423,7 @@ jobs:
           SUELTOS=1
           for p in ${PRUEBAS:-}; do [[ "$p" == *.spec.ts ]] || SUELTOS=0; done
           if [ -n "${PRUEBAS:-}" ] && [ "${ENTERA:-0}" != 1 ]; then
-            if [ "$GITHUB_EVENT_NAME" = push ] || [ "$SUELTOS" = 1 ]; then N=1; fi
+            if [ "$EVENTO" = push ] || [ "$SUELTOS" = 1 ]; then N=1; fi
           fi
           TROZOS=$(seq -s, 1 "$N" | sed 's/^/[/; s/$/]/')
           { echo "frente=$FRENTE"; echo "pruebas=${PRUEBAS:-}"; echo "propias=${PROPIAS:-}"; echo "zona=${ZONA:-0}"; echo "trozos=$TROZOS"; echo "n=$N"; } >> "$GITHUB_OUTPUT"
@@ -743,7 +808,7 @@ jobs:
       # PNG que choquen con main). Solo en verde (los N trozos).
       - name: Capturas · publicar las del frente en capturas/<rama>
         id: publicar
-        if: success() && steps.recoger.outputs.n != '0' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publicar_capturas))
+        if: success() && steps.recoger.outputs.n != '0' && (github.event_name == 'push' || inputs.como_push || (github.event_name == 'workflow_dispatch' && inputs.publicar_capturas))
         env:
           CAPTURAS_DUENO: ${{ inputs.frente }}
         run: |

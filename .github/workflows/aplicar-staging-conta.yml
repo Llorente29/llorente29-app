@@ -131,6 +131,16 @@ jobs:
   # tiene cogidos: así no hay interbloqueo).
   espera-e2e:
     if: github.ref_name != 'main'
+    # CI · reducir minutos (Julio, 09/12): esta espera fue el 78 % de los minutos
+    # de este workflow (1.020 de 1.301 del 06 al 09/12), a menudo de pushes que
+    # ya no eran el último de su rama. Un push nuevo de la MISMA rama cancela la
+    # espera del anterior, y con ella su ensayo (abajo): el nuevo ensaya otra vez
+    # todo lo que la rama añade contra main. Solo ramas (main no espera) y solo
+    # la espera: un «aplicar» que ya ha empezado no se corta nunca.
+    # Para deshacerlo: quitar este «concurrency» y la condición «cancelled» de «aplicar».
+    concurrency:
+      group: espera-e2e-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -145,7 +155,7 @@ jobs:
 
   aplicar:
     needs: espera-e2e
-    if: always() && !cancelled() && needs.espera-e2e.result != 'failure'
+    if: always() && !cancelled() && needs.espera-e2e.result != 'failure' && needs.espera-e2e.result != 'cancelled'
     # Dos tandas a la vez sobre la misma base se pisan. Se encolan (desde el
     # W12, la cola es de este job: la espera de arriba va fuera).
     concurrency:

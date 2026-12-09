@@ -294,16 +294,23 @@ export function pruebasDeLaZona(rama, carpetas = carpetasConta()) {
   // Sin repetir: conta/c00 ya lleva marco.spec.ts dentro.
   const con = (c) => [`tests/e2e/conta/${c}`, ...COMUN.filter((f) => !f.startsWith(`tests/e2e/conta/${c}/`))]
   if (/^reparto-/.test(r)) return ['tests/e2e/reparto']
-  if (/^conta\/b\d/.test(r)) return con('b01')   // B01, B02…: las pantallas de Bancos viven en b01
-  if (/^conta\/d\d/.test(r)) return con('d01')
-  if (/^conta\/(c06|f\d)/.test(r)) return con('c06')
-  if (/^conta\/m\d/.test(r)) return con('m01')
+  // CI · reducir minutos (09/12): primero la carpeta PROPIA de la rama, si existe
+  // (conta/d5-inicio-x → d5, no la del frente entera). Hasta hoy la regla del
+  // frente iba antes y cualquier conta/d<n> corría d01 entera (facturas
+  // recibidas), aunque la rama fuera de otra cosa: el 06-09/12, d5-inicio-* y
+  // d6-aspecto-* corrieron d01 en cada push.
   const m = /^conta\/([a-z0-9]+)/.exec(r)
   if (m) {
     // La carpeta más larga que es principio del nombre: conta/c02c-traer → c02c, no c02.
     const c = carpetas.filter((x) => m[1].startsWith(x)).sort((a, b) => b.length - a.length)[0]
     if (c) return con(c)
   }
+  // Sin carpeta propia, la del frente, pero solo con el nombre de los frentes
+  // de verdad (B0n, D0n, C06/Fn, M0n); conta/d6-… ya no es «el frente A».
+  if (/^conta\/b0\d/.test(r)) return con('b01')   // B01, B02…: las pantallas de Bancos viven en b01
+  if (/^conta\/d0\d/.test(r)) return con('d01')
+  if (/^conta\/(c06|f\d)/.test(r)) return con('c06')
+  if (/^conta\/m0\d/.test(r)) return con('m01')
   return [...COMUN]
 }
 
