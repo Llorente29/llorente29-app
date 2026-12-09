@@ -33,6 +33,12 @@ do $$ begin
   end if;
 end $$;
 
+-- 0 · Las cuatro de la 0100 que esta reemplaza (misma firma): su texto de antes, guardado para la vuelta atrás.
+select public._respaldar_funcion('public._conta_asignacion_casillas()', '20261217T0200_e5e2_asignacion_pantalla');
+select public._respaldar_funcion('public.conta_cuenta_asignada(uuid,text)', '20261217T0200_e5e2_asignacion_pantalla');
+select public._respaldar_funcion('public.conta_asignacion_cuentas(uuid)', '20261217T0200_e5e2_asignacion_pantalla');
+select public._respaldar_funcion('public.conta_asignacion_guardar(uuid,text,text,text)', '20261217T0200_e5e2_asignacion_pantalla');
+
 -- 1 · Las casillas: se encienden la serie y los suplidos; las que viven en otro sitio dicen que se cambian aquí -----------
 create or replace function public._conta_asignacion_casillas()
 returns table (clave text, seccion text, orden smallint, etiqueta text, columna text, en_sumied boolean, donde text, nota text)
