@@ -500,7 +500,10 @@ Deno.serve(async (req) => {
   const internalKey = req.headers.get('x-internal-key') ?? '';
   const clave = revisarClave(internalKey, { antigua: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', nuevas: Deno.env.get('SUPABASE_SECRET_KEYS') ?? '' });
   const isInternalCall = clave.vale;
-  const serviceKey = internalKey.trim();
+  // H55c: el cliente, con la clave de servicio de la función (como antes del H55b y como conta-cegid-ver);
+  // la que ha llegado, solo si la función no tiene la antigua.
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || internalKey.trim();
+  if (!isInternalCall && internalKey) console.error('[ocr-albaran] x-internal-key que no es del proyecto:', 'porque' in clave ? clave.porque : '');
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const sb = isInternalCall
