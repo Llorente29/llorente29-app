@@ -112,7 +112,7 @@ async function conDespacho(page: Page) {
   // Las dos empresas del núcleo van con sus ids de verdad (las lee la primera vez); las demás son inventadas y no se abren.
   let lista: ReturnType<typeof listaDespacho> | null = null
   let responsable: string | null = null
-  await page.route('**/rest/v1/rpc/conta_seleccion_empresas', async (r) => {
+  await page.route('**/rest/v1/rpc/conta_seleccion_empresas_de', async (r) => {
     if (!lista) {
       const real = await (await r.fetch()).json() as { empresas: { empresa: string; nombre: string }[] }
       const g = real.empresas.find((e) => e.nombre === GESTORIA)?.empresa ?? ''
@@ -153,7 +153,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(v.locator('[data-prueba="contador-empresas"]')).toHaveText(`${NOMBRES.length} empresas activas`)
     // Marcada, la primera de las últimas; abajo, «Elegida».
     await expect(v.locator('.e7-elegida')).toContainText(`[1503] ${GESTORIA}`)
-    await expect(v.getByText('Leer la lista de ERP10: aún no está en Sumied.')).toBeVisible()
+    await expect(v.locator('[data-prueba="al-dia-erp10"]')).toHaveText('Lista del despacho sin conectar con ERP10')
     await page.mouse.move(0, 0)
     await page.screenshot({ path: `${DIR}/1_al_entrar_${ancho}.png` })
 

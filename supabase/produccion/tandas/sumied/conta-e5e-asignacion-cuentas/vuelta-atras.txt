@@ -1,0 +1,4 @@
+# E5e · la vuelta atrás: las tres funciones vuelven a buscar su cuenta como antes (el mismo trozo, al revés; comprobado:
+# quedan con el md5 de producción) y fuera la tabla y las funciones nuevas. No toca ningún asiento ni ninguna factura.
+cuenta: scripts/conta/produccion/cuentas/e5e-asignacion-cuentas.sql
+supabase/vuelta-atras/20261217T0100_e5e_asignacion_cuentas.down.sql

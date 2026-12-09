@@ -4,7 +4,7 @@
 // E5b · Definiciones › Parámetros: la ventana «Parámetros de empresa» de ERP10 (maqueta E5, estados 1 a 3), en la cuenta
 // del núcleo (semillas K02), a 1366 × 768 y a 1920 × 1080, abierta desde la cinta como la abre la persona:
 //   · el botón «Parámetros» abre «Parámetros de empresa» (antes abría Analítica), en Parametrización;
-//   · las tres pestañas abajo, como ERP10; Facturas predefinidas y Asignación de cuentas, apagadas con su porqué;
+//   · las tres pestañas abajo, como ERP10; Asignación de cuentas, apagada con su porqué (Facturas predefinidas: E5d);
 //   · Parametrización: el criterio de caja y el SII se cambian; Esc deshace; guardar manda a company_tax_profile SOLO lo
 //     cambiado (la escritura se contesta aquí: no se toca la base) y dice lo guardado; la franja «Siempre así en Sumied».
 //   · E5c: «Aplicar prorrata I.V.A.» y, marcada, su %: sin % o con el 100 % no se guarda; con el 80 % manda las dos
@@ -14,6 +14,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { entrarComo } from '../sesion'
 import { abierta, GESTORIA, NUCLEO, zonaActiva } from '../k02/comun'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -26,9 +27,9 @@ async function entrar(page: Page) {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+  // E7a · Como la persona: «Selección de empresa» (el desplegable de antes ya no está).
+  await elegirEmpresa(page, GESTORIA)
+  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
   await abierta(page, 'Inicio')
 }
 
@@ -123,10 +124,9 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
       expect(Object.keys(c2).sort()).toEqual(['account_id', 'company_id', 'updated_by', 'vat_prorata', 'vat_prorata_pct'])
     }
 
-    // Las otras dos pestañas: su forma, apagadas.
+    // E5d · Facturas predefinidas ya está (su prueba: e5d/predefinidas); Asignación de cuentas, su forma, apagada.
     await pestanas.nth(0).click()
-    await expect(v.getByRole('note').filter({ hasText: 'Aún no está en Sumied.' })).toBeVisible()
-    await expect(v.getByRole('region', { name: 'Así queda el asiento' })).toBeVisible()
+    await expect(v.getByRole('complementary', { name: 'Así queda el asiento' })).toBeVisible({ timeout: 30_000 })
     await pestanas.nth(1).click()
     await expect(v.getByRole('region', { name: 'Subcuentas de IVA' })).toBeVisible()
 

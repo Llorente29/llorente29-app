@@ -1,0 +1,19 @@
+{
+ "_que": "E5e · asignación de cuentas · contexto medido en PRODUCCIÓN en SOLO LECTURA el 09/12 a las 09:01 UTC (Supabase, execute_sql), con la consulta de analizar.mjs sql-contexto y el CAMINO_TABLAS/CAMINO_FUNCIONES del workflow: no existe ninguno de los objetos que crea la 0100 ni está en el historial. Las tres que cambia existen con el cuerpo medido (md5 de prosrc): conta_impuesto_303_contabilizar e87ab1b179d6daf46f0e0a8737282e77, conta_impuesto_casar_cargo ca4f97d602a1b68d16995a1c0be6cc92, conta_venta_emitir bb25de413e77a18d8245e6f5efd8a709; ninguna en el camino del pedido. 10 empresas: 8 siembran 47500000 / 47000000 / 47300000 y 2 (sin plan) nada. 4 liquidaciones del 303 contabilizadas y 339 asientos de emitidas: no se tocan. Vuelto a medir a las 09:20 UTC, con la E5d ya aplicada: los tres cuerpos, iguales; la tabla, sin crear. El analizador: «sigue».",
+ "medido": "2026-12-09T09:01Z",
+ "tanda": {
+  "supabase/migrations/20261217T0100_e5e_asignacion_cuentas.sql": "8829bd1b8e9180a76e75b1850ddd0862"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

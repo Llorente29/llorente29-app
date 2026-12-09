@@ -8,7 +8,9 @@
 //     prorrata, E5c: la casilla de ERP10 y, marcada, su %) y los niveles de la analítica (conta_eje_analitico: nombre,
 //     nombre en el menú y encendido) se cambian aquí; el plan se enseña con de dónde sale; lo que Sumied hace siempre igual, en la franja «Siempre así en Sumied»; lo que ERP10
 //     tiene y Sumied no, en su sitio y apagado.
-//   · Facturas predefinidas y Asignación de cuentas: con la forma de la maqueta, apagadas («Aún no está en Sumied»).
+//   · Facturas predefinidas (E5d): la lista de la empresa con nueva y borrar, su ficha y «Así queda el asiento»
+//     (PredefinidasEmpresa.tsx, usePredefinidas.ts). Un solo F2 guarda lo de las dos pestañas.
+//   · Asignación de cuentas: con la forma de la maqueta, apagada («Aún no está en Sumied»).
 //
 // La barra: guardar (F2) y deshacer (Esc). «Valores del despacho», «Revisar» y «Cambios» (de la maqueta) salen apagados:
 // aún no están. Guardar dice lo que ha pasado (regla 8); salir con cambios pregunta (avisoSalir).
@@ -28,6 +30,8 @@ import {
   type PestanaParametros,
 } from '@/modules/conta/lib/parametrosEmpresa'
 import { guardarParametros, leerParametros } from '@/modules/conta/services/parametrosEmpresaService'
+import { usePredefinidas, type EstadoPredefinidas } from './usePredefinidas'
+import { VistaPredefinidas } from './PredefinidasEmpresa'
 import './parametrosEmpresa.css'
 
 const DE_LA_DIRECCION: Record<string, PestanaParametros> = { predefinidas: 'Facturas predefinidas', asignacion: 'Asignación de cuentas', parametrizacion: 'Parametrización' }
@@ -35,7 +39,7 @@ const DE_LA_DIRECCION: Record<string, PestanaParametros> = { predefinidas: 'Fact
 type Aviso = { tono: 'bien' | 'mal'; texto: string }
 
 export default function ParametrosEmpresa() {
-  const { accountId, userId } = useCuentaConta()
+  const { accountId, userId, userName: quienSoy } = useCuentaConta()
   const { activa } = useEmpresas()
   // Pinta su propia barra: el marco no pone encima el «Ver» de Definiciones.
   useConPropias()
@@ -64,10 +68,13 @@ export default function ParametrosEmpresa() {
   const d = datos?.clave === clave ? datos.d : null
   const b = borrador?.clave === clave ? borrador.b : null
   const cambia = useCallback((f: (x: Borrador) => Borrador) => { setBorrador((x) => (x ? { ...x, b: f(x.b) } : x)); setAviso(null) }, [])
-  const hay = !!d && !!b && hayCambios(d, b)
-  const noSe = b ? porQueNoSeGuarda(b) : null
+  const hayParam = !!d && !!b && hayCambios(d, b)
+  // E5d · Las predefinidas: su lista, la elegida y lo escrito en su ficha. Un solo F2 guarda lo de las dos pestañas.
+  const pred = usePredefinidas(accountId ?? null, activa?.id ?? null, quienSoy ?? null)
+  const hay = hayParam || pred.hay
+  const noSe = (b && hayParam ? porQueNoSeGuarda(b) : null) ?? pred.noSeGuarda
 
-  const guardar = useCallback(async (): Promise<boolean> => {
+  const guardarParam = useCallback(async (): Promise<boolean> => {
     if (!accountId || !activa || !d || !b || !hayCambios(d, b) || guardando) return false
     const motivo = porQueNoSeGuarda(b)
     if (motivo) { setAviso({ tono: 'mal', texto: motivo }); return false }
@@ -86,8 +93,22 @@ export default function ParametrosEmpresa() {
     }
   }, [accountId, activa, b, d, guardando, userId])
 
-  const deshacer = useCallback(() => { if (d) { setBorrador({ clave, b: borradorDe(d) }); setAviso(null) } }, [clave, d])
-  const cambios = useMemo(() => (d && b && hay ? [{ campo: 'parametros', etiqueta: 'Parámetros', antes: '', ahora: `${cuantosCambios(d, b)} sin guardar` }] : []), [b, d, hay])
+  // F2: lo de la Parametrización y lo de la predefinida, si hay. Cada uno dice lo suyo.
+  const { hay: hayPred, guardar: guardarPred, deshacer: deshacerPred } = pred
+  const guardar = useCallback(async (): Promise<boolean> => {
+    let bien = true
+    if (hayParam) bien = await guardarParam()
+    if (bien && hayPred) bien = await guardarPred()
+    return bien
+  }, [guardarParam, guardarPred, hayParam, hayPred])
+  const deshacer = useCallback(() => {
+    if (d) { setBorrador({ clave, b: borradorDe(d) }); setAviso(null) }
+    deshacerPred()
+  }, [clave, d, deshacerPred])
+  const cambios = useMemo(() => [
+    ...(d && b && hayParam ? [{ campo: 'parametros', etiqueta: 'Parámetros', antes: '', ahora: `${cuantosCambios(d, b)} sin guardar` }] : []),
+    ...(hayPred ? [{ campo: 'predefinida', etiqueta: 'Factura predefinida', antes: '', ahora: 'sin guardar' }] : []),
+  ], [b, d, hayParam, hayPred])
   const { aviso: avisoSalir } = useAvisoSalir({ hay, cambios, donde: 'Parámetros de empresa', onGuardar: guardar, onDescartar: deshacer })
 
   function teclas(e: KeyboardEvent<HTMLDivElement>) {
@@ -98,7 +119,7 @@ export default function ParametrosEmpresa() {
   return (
     <>
       <VistaParametros empresa={activa?.nombre ?? null} pestana={pestana} alPestana={setPestana} datos={d} borrador={b} error={error}
-        aviso={aviso} hay={hay} noSeGuarda={noSe} guardando={guardando} alCambiar={cambia}
+        aviso={pestana === 'Facturas predefinidas' ? (pred.aviso ?? aviso) : aviso} hay={hay} noSeGuarda={noSe} guardando={guardando || pred.guardando} alCambiar={cambia} predefinidas={pred}
         alGuardar={() => { void guardar() }} alDeshacer={deshacer} alTecla={teclas} />
       {avisoSalir}
     </>
@@ -106,12 +127,14 @@ export default function ParametrosEmpresa() {
 }
 
 /** Lo que se ve (sin leer ni guardar nada): la barra, la pestaña elegida, las pestañas abajo y la línea de las teclas. */
-export function VistaParametros({ empresa, pestana, alPestana, datos, borrador, error, aviso, hay, noSeGuarda, guardando, alCambiar, alGuardar, alDeshacer, alTecla }: {
+export function VistaParametros({ empresa, pestana, alPestana, datos, borrador, error, aviso, hay, noSeGuarda, guardando, alCambiar, alGuardar, alDeshacer, alTecla, predefinidas }: {
   empresa: string | null; pestana: PestanaParametros; alPestana: (p: PestanaParametros) => void
   datos: DatosParametros | null; borrador: Borrador | null; error: string | null; aviso: Aviso | null
   hay: boolean; noSeGuarda: string | null; guardando: boolean
   alCambiar: (f: (b: Borrador) => Borrador) => void; alGuardar: () => void; alDeshacer: () => void
   alTecla?: (e: KeyboardEvent<HTMLDivElement>) => void
+  /** E5d · La pestaña de las predefinidas: su estado y lo que hace (usePredefinidas). */
+  predefinidas?: EstadoPredefinidas
 }) {
   const puedeGuardar = hay && !noSeGuarda && !guardando
   const despacho = `Valores del despacho: ${AUN_NO}.`
@@ -135,14 +158,14 @@ export function VistaParametros({ empresa, pestana, alPestana, datos, borrador, 
       <div className="e5p-cuerpo" role="tabpanel" aria-label={pestana}>
         {error && <p className="e5p-error" role="alert">{error}</p>}
         {pestana === 'Parametrización' && <Parametrizacion datos={datos} borrador={borrador} guardando={guardando} alCambiar={alCambiar} />}
-        {pestana === 'Facturas predefinidas' && <Predefinidas />}
+        {pestana === 'Facturas predefinidas' && (predefinidas ? <VistaPredefinidas e={predefinidas} /> : <p className="e5p-leyendo" aria-busy="true">Leyendo las facturas predefinidas…</p>)}
         {pestana === 'Asignación de cuentas' && <Asignacion />}
       </div>
 
       <nav className="e5p-pestanas" role="tablist" aria-label="Partes de los parámetros">
         {PESTANAS_PARAMETROS.map((p) => (
           <button key={p} type="button" role="tab" aria-selected={p === pestana} data-on={p === pestana ? 'si' : undefined}
-            data-apagada={p === 'Parametrización' ? undefined : 'si'} title={p === 'Parametrización' ? undefined : `${p}: ${AUN_NO}.`}
+            data-apagada={p === 'Asignación de cuentas' ? 'si' : undefined} title={p === 'Asignación de cuentas' ? `${p}: ${AUN_NO}.` : undefined}
             onClick={() => alPestana(p)}>{p}</button>
         ))}
       </nav>
@@ -306,7 +329,7 @@ function Parametrizacion({ datos, borrador: b, guardando, alCambiar }: {
   )
 }
 
-// ── Las dos pestañas que aún no están: la forma de la maqueta, apagada ───────────────────────────────────────────────
+// ── La pestaña que aún no está (Asignación de cuentas): la forma de la maqueta, apagada ───────────────────────────────────────────────
 
 function AunNo({ que }: { que: string }) {
   return <p className="e5p-aun-no" role="note"><b>{AUN_NO}.</b> {que}</p>
@@ -318,52 +341,6 @@ function Vacia({ rotulo, ancho, lupa, sinRotulo }: { rotulo: string; ancho?: num
       <span className={`pl-rotulo e5p-rotulo-gris${sinRotulo ? ' e5p-sin-rotulo' : ''}`}>{rotulo}</span>
       <span className="pl-caja" data-solo-lectura="si"><input disabled readOnly tabIndex={-1} value="" aria-label={rotulo} />{lupa && <Search size={13} className="e5p-lupa" aria-hidden="true" />}</span>
     </label>
-  )
-}
-
-function Marca({ rotulo }: { rotulo: string }) {
-  return <label className="e5p-ck e5p-ck-suelta"><input type="checkbox" disabled readOnly checked={false} /><span>{rotulo}</span></label>
-}
-
-function Predefinidas() {
-  return (
-    <div className="e5p-apagada" aria-disabled="true">
-      <AunNo que="Aquí irán las facturas predefinidas de la empresa, como en ERP10: varias por tipo, la «por defecto» sale al meter una factura." />
-      <div className="e5p-pred">
-        <div className="e5p-pred-izq">
-          <section className="e5p-rej" aria-label="Facturas predefinidas">
-            <div className="e5p-rej-barra">
-              <button type="button" disabled title={`Nueva: ${AUN_NO}.`}><FilePlus2 size={15} aria-hidden="true" /></button>
-              <button type="button" disabled title={`Borrar: ${AUN_NO}.`}><X size={15} aria-hidden="true" /></button>
-            </div>
-            <table><thead><tr><th>Serie</th><th>Nombre</th><th>Tipo</th><th>Por defecto</th><th>Subcuenta</th><th>Serie cobro/pago</th></tr></thead>
-              <tbody><tr><td colSpan={6} className="e5p-vacia">Ninguna todavía.</td></tr></tbody></table>
-          </section>
-          <Caja titulo="Predefinida" nota="la seleccionada arriba">
-            <div className="e5p-fila" style={{ gridTemplateColumns: 'minmax(0, 1.4fr) 160px auto auto auto 120px' }}>
-              <Vacia rotulo="Serie" lupa /><Vacia rotulo="Tipo de facturas" /><Marca rotulo="Por defecto" /><Marca rotulo="Pago directo" /><Marca rotulo="Suplidos" /><Vacia rotulo="% IVA deducible" />
-            </div>
-          </Caja>
-          <div className="e5p-dos">
-            <Caja titulo="Datos de la factura"><div className="e5p-col"><Vacia rotulo="Tipo de operación" lupa /><Vacia rotulo="Tipo de IVA" lupa /></div></Caja>
-            <Caja titulo="Fechas">
-              <div className="e5p-fechas" role="table" aria-label="Fechas">
-                <span /><span className="e5p-h">Introducción</span><span className="e5p-h">Factura</span><span className="e5p-h">Operación</span>
-                {['Utilizar', 'Contable', 'Fiscal'].map((f) => (
-                  <span key={f} className="e5p-fechas-fila" role="row"><span>{f}</span><input type="checkbox" disabled readOnly checked={false} aria-label={`${f} · Introducción`} /><input type="checkbox" disabled readOnly checked={false} aria-label={`${f} · Factura`} /><input type="checkbox" disabled readOnly checked={false} aria-label={`${f} · Operación`} /></span>
-                ))}
-              </div>
-            </Caja>
-          </div>
-          <Caja titulo="Datos del asiento"><div className="e5p-fila" style={{ gridTemplateColumns: '1.3fr 1fr 1fr' }}><Vacia rotulo="Subcuenta de gasto" lupa /><Vacia rotulo="Concepto del proveedor" /><Vacia rotulo="Concepto del gasto" /></div></Caja>
-          <Caja titulo="Datos del pago directo" nota="solo si está marcado «Pago directo» arriba"><div className="e5p-fila" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}><Vacia rotulo="Serie del asiento" lupa /><Vacia rotulo="Subcuenta de pago" lupa /><Vacia rotulo="Concepto del asiento" /></div></Caja>
-        </div>
-        <section className="e5p-asiento" aria-label="Así queda el asiento">
-          <h3>Así queda el asiento<small>Con la predefinida elegida, el asiento de una factura de ejemplo.</small></h3>
-          <p className="e5p-vacia">{AUN_NO}.</p>
-        </section>
-      </div>
-    </div>
   )
 }
 

@@ -1,0 +1,7 @@
+# Vuelta atrás de la E7b: la lista vuelve a la de la E7a2 desde su respaldo (byte a byte) y fuera lo nuevo (primero la
+# 0901, después la 0900). Las filas «Solo en ERP10» que trajo la lectura se borran (sin la columna erp10 no tendrían ni
+# nombre); las demás se quedan con el código y el origen que les puso la lectura. Si el despacho ya tiene la conexión con
+# claves, antes «Quitar las claves» en la pantalla (el conector se queda mientras tenga conexiones).
+cuenta: scripts/conta/produccion/cuentas/e7b-lista-erp10.sql
+supabase/vuelta-atras/20261217T0901_e7b_seleccion_con_erp10.down.sql
+supabase/vuelta-atras/20261217T0900_e7b_lista_erp10.down.sql

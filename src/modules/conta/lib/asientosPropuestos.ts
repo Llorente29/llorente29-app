@@ -31,7 +31,7 @@ import { eurosExactos } from './formato'
 import { partirIvaDeducible, repartirPorPeso } from './ivaDeducible'
 import {
   baseDeTotal, cent, cuotaIva, deCent, peor,
-  type Confianza, type LineaAsiento, type Propuesta, type Razon,
+  type Confianza, type LineaAsiento, type Propuesta, type Razon, type Serie,
 } from './libro'
 
 const cita = (k: keyof typeof NORMAS) => NORMAS[k].cita
@@ -411,6 +411,8 @@ export interface EntradaFactura {
    * IVA español; se autoliquida al tipo del catálogo con su 472 y su 477.
    */
   autoliquidacion?: { tipo: 'ue_compra' | 'isp'; porque: string } | null
+  /** E5d · La serie de su predefinida (Parámetros › Facturas predefinidas). Sin ella, la 2 de siempre. */
+  serie?: Serie
   /**
    * E05 (Julio, 21/10) · La factura de un lote que reparte entre varios locales
    * («Varios locales»): sin local propio, su gasto se parte a partes iguales
@@ -514,7 +516,7 @@ export function facturaProveedor(f: EntradaFactura, c: CuentasFactura): { propue
     return {
       sinPropuesta: null,
       propuesta: {
-        serie: 2, fecha: f.fecha, concepto: `Factura ${f.proveedor}${f.numero ? ` · ${f.numero}` : ''} (sin descontar el IVA)`, origen: { tipo: 'supplier_invoice', id: f.id },
+        serie: f.serie ?? 2, fecha: f.fecha, concepto: `Factura ${f.proveedor}${f.numero ? ` · ${f.numero}` : ''} (sin descontar el IVA)`, origen: { tipo: 'supplier_invoice', id: f.id },
         lineas, confianza: peor('seguro', ...confs),
         porque: `Gasto con su IVA dentro y el total a su cuenta: ${porQueNd}.`,
         razones, avisos, terceroId: f.terceroId, documento: f.numero,
@@ -586,7 +588,7 @@ export function facturaProveedor(f: EntradaFactura, c: CuentasFactura): { propue
   return {
     sinPropuesta: null,
     propuesta: {
-      serie: 2, fecha: f.fecha, concepto: `Factura ${f.proveedor}${f.numero ? ` · ${f.numero}` : ''}`, origen: { tipo: 'supplier_invoice', id: f.id },
+      serie: f.serie ?? 2, fecha: f.fecha, concepto: `Factura ${f.proveedor}${f.numero ? ` · ${f.numero}` : ''}`, origen: { tipo: 'supplier_invoice', id: f.id },
       lineas, confianza: peor('seguro', ...confs),
       porque: `Gasto por su tipo, IVA por tipo${f.retencion ? ', retención' : ''} y el total a su cuenta.`,
       razones, avisos, terceroId: f.terceroId, documento: f.numero,
@@ -646,7 +648,7 @@ function autoliquidada(f: EntradaFactura, c: CuentasFactura, gastos: Map<string,
   return {
     sinPropuesta: null,
     propuesta: {
-      serie: 2, fecha: f.fecha, concepto: `Factura ${f.proveedor}${f.numero ? ` · ${f.numero}` : ''}`, origen: { tipo: 'supplier_invoice', id: f.id },
+      serie: f.serie ?? 2, fecha: f.fecha, concepto: `Factura ${f.proveedor}${f.numero ? ` · ${f.numero}` : ''}`, origen: { tipo: 'supplier_invoice', id: f.id },
       lineas, confianza: peor('seguro', ...confs),
       porque: `Gasto, el IVA autoliquidado (472 y 477) y el total a su cuenta.`,
       razones, avisos, terceroId: f.terceroId, documento: f.numero,

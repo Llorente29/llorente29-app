@@ -1,16 +1,21 @@
 // src/modules/conta/services/seleccionEmpresaService.ts
 //
-// E7a · Lo que «Selección de empresa» y Despacho › Empresas leen y guardan. Todo por las funciones de la migración
-// 20261216T0100 (nadie escribe en las tablas a pelo): la lista, la estrella, «la he abierto», el responsable, el enlace
-// con la empresa de Sumied donde lleva su contabilidad y el ajuste del despacho.
+// E7a · Lo que «Selección de empresa» y Despacho › Empresas leen y guardan. Todo por las funciones de las migraciones
+// 20261216T0100 y 20261216T1610 (nadie escribe en las tablas a pelo): la lista (de un despacho), la estrella, «la he
+// abierto», el responsable, el enlace con la empresa de Sumied donde lleva su contabilidad y el ajuste del despacho.
 
 import { rpc } from '@/modules/conta/services/bd'
 import { deLaBase, type ListaSeleccion } from '@/modules/conta/seleccion/modelo'
 
 type Hecho = { texto: string }
 
-export async function leerSeleccion(): Promise<ListaSeleccion> {
-  return deLaBase(await rpc<unknown>('conta_seleccion_empresas', {}))
+/**
+ * La lista de un despacho de quien entra (E7a2, migración 20261216T1610): sin despacho, la de siempre (el de la cuenta
+ * abierta o el primero de los suyos; sin ninguno, las empresas de sus cuentas). Trae también sus despachos y las cuentas
+ * que cuelgan de ellos, para las pestañas.
+ */
+export async function leerSeleccion(despacho: string | null = null): Promise<ListaSeleccion> {
+  return deLaBase(await rpc<unknown>('conta_seleccion_empresas_de', { p_despacho: despacho }))
 }
 
 export async function fijarEmpresa(empresa: string, fijada: boolean): Promise<string> {

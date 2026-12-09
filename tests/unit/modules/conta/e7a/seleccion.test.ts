@@ -14,7 +14,7 @@ import { esCtrlE } from '@/modules/conta/seleccion/contexto'
 const e = (o: Partial<EmpresaLista> & { nombre: string }): EmpresaLista => ({
   registro: null, codigo: null, origen: 'sumied', empresa: `emp-${o.nombre}`, cuenta: 'cta-1', cuentaNombre: 'Despacho de Prueba',
   comercial: null, nif: null, poblacion: 'MADRID', provincia: 'MADRID', activa: true, puedeAbrir: true, contabilidadDesde: null,
-  ejercicioAbierto: null, responsable: null, responsableNombre: null, fijada: false, abiertaEn: null, ultimaEn: null, ultimaQuien: null, ...o,
+  ejercicioAbierto: null, responsable: null, responsableNombre: null, fijada: false, abiertaEn: null, ultimaEn: null, ultimaQuien: null, erp10: null, faltaEnErp10: null, ...o,
 })
 
 const LISTA: EmpresaLista[] = [
@@ -139,11 +139,11 @@ describe('E7a · la lista, tal como llega de la base', () => {
       empresas: [{ registro: 'r1', codigo: '1000', origen: 'erp10', empresa: 'c1', cuenta: 'd1', cuenta_nombre: 'Despacho de Prueba', nombre: 'EMPRESA DE PRUEBA SL',
         nif: 'B00000000', activa: true, puede_abrir: true, ejercicio_abierto: 2026, fijada: true, abierta_en: '2026-12-08T09:00:00Z' }],
     })
-    expect(l.despacho).toEqual({ id: 'd1', nombre: 'Despacho de Prueba', logo: null, empresasDe: 'erp10', administrador: true })
+    expect(l.despacho).toEqual({ id: 'd1', nombre: 'Despacho de Prueba', logo: null, empresasDe: 'erp10', administrador: true, erp10Conexion: false, erp10Lectura: null })
     expect(l.empresas[0]).toMatchObject({ registro: 'r1', codigo: '1000', origen: 'erp10', empresa: 'c1', puedeAbrir: true, ejercicioAbierto: '2026', fijada: true, poblacion: null })
   })
   it('sin despacho y con basura: lista vacía, nunca un error', () => {
-    expect(deLaBase(null)).toEqual({ despacho: null, empresas: [] })
+    expect(deLaBase(null)).toEqual({ despacho: null, empresas: [], despachos: [], cuentasEnDespacho: [] })
     expect(deLaBase({ despacho: null, empresas: [{}] }).empresas[0]).toMatchObject({ nombre: 'Sin nombre', activa: true, puedeAbrir: false, origen: 'sumied' })
   })
 })

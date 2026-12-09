@@ -1,0 +1,6 @@
+# E7b · la lista de ERP10: la 0900 solo añade (puede ir de verdad desde la rama; la e2e no la necesita: la lista va por la
+# red); la 0901 cambia una función con la misma firma y su respaldo (desde la rama, en ROLLBACK; de verdad, desde main).
+# La prueba, detrás, en ROLLBACK.
+supabase/migrations/20261217T0900_e7b_lista_erp10.sql
+supabase/migrations/20261217T0901_e7b_seleccion_con_erp10.sql
+supabase/staging/sql/20261217_e7b_lista_erp10_prueba.sql
