@@ -28,6 +28,12 @@
 // tiraba DESPUÉS de instalar y pasar `tsc -b` (~1,5 min de 4 núcleos cada una),
 // y las de ramas fuera de conta/ salían verdes contra la base de PRODUCCIÓN.
 // Nadie las usa: las pruebas van a staging. Producción (main) no cambia.
+//
+// CI · reducir minutos (Julio, 09/12): además, vercel.json (git.deploymentEnabled)
+// ya no deja ni EMPEZAR un despliegue de una rama que no sea main: sin máquina,
+// sin clonar y sin este guion. Para la vista previa de una rama con su PR listo,
+// esa rama añade en SU vercel.json `"conta/<su-rama>": true` (Vercel lee el
+// vercel.json del commit que se despliega). Esta guarda sigue detrás.
 
 import { execFileSync } from 'node:child_process'
 import { CARPETAS } from '../conta/capturas.mjs'

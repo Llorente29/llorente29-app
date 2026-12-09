@@ -1,4 +1,4 @@
-name: e2e entera por etiqueta
+name: e2e entera por etiqueta y al abrir el PR
 
 # QUÉ HACE (Julio, 21/10)
 # «La entera solo si el PR toca lo común (marco, cabecera, barra, diseño
@@ -8,14 +8,23 @@ name: e2e entera por etiqueta
 # sin esperar a otro push (los siguientes ya la llevan: el push mira la
 # etiqueta). El run sale como «e2e · entera · <rama> · <commit>», el mismo que
 # la entera a mano.
+#
+# CI · reducir minutos (Julio, 09/12): la e2e de un push ya solo corre si la
+# rama tiene un PR abierto y listo (e2e-staging-conta.yml, «¿Hay que correr?»).
+# Por eso, al ABRIR el PR (no borrador), al REABRIRLO o al MARCARLO LISTO, esto
+# lanza una vez la e2e de la zona (como un push: «como_push») sobre el último
+# commit de la rama, si el PR toca algo que la e2e mira (las mismas rutas que
+# el «paths» del push). Así ningún PR llega a fusionarse sin su e2e.
+# Para deshacerlo: quitar opened/reopened/ready_for_review de «types».
 # Solo lanza un workflow; no tiene secretos ni toca staging.
 
 on:
   pull_request:
-    types: [labeled]
+    types: [labeled, opened, reopened, ready_for_review]
 
 permissions:
   actions: write
+  pull-requests: read
 
 jobs:
   lanzar:
@@ -32,3 +41,28 @@ jobs:
           set -euo pipefail
           gh workflow run e2e-staging-conta.yml --repo "$GITHUB_REPOSITORY" --ref "$RAMA"
           echo "Lanzada la e2e entera sobre «$RAMA» por la etiqueta «e2e-entera»." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  zona-al-abrir:
+    if: >-
+      github.event.action != 'labeled' && !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.base.ref == 'main'
+      && (startsWith(github.event.pull_request.head.ref, 'conta/') || startsWith(github.event.pull_request.head.ref, 'claude/') || startsWith(github.event.pull_request.head.ref, 'reparto-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Lanzar la e2e de la zona sobre la rama del PR (si toca lo que mira la e2e)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAMA: ${{ github.event.pull_request.head.ref }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # Las mismas rutas que el «paths» del push de e2e-staging-conta.yml.
+          RUTAS='^(src/|tests/e2e/|supabase/seeds/reparto/seed_r02_e2e\.sql$|playwright\.config\.ts$|scripts/e2e/(carril/|carril\.sh$|por-fichero\.sh$|reporter-pantalla\.mjs$|pantalla\.mjs$|trozos\.mjs$|area\.mjs$)|\.github/workflows/e2e-staging-conta\.yml$)'
+          N=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" -q '.[].filename' | grep -c -E "$RUTAS" || true)
+          if [ "${N:-0}" = 0 ]; then
+            echo "El PR #$PR no toca nada que mire la e2e: no se lanza." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          gh workflow run e2e-staging-conta.yml --repo "$GITHUB_REPOSITORY" --ref "$RAMA" -f como_push=true
+          echo "Lanzada la e2e de la zona sobre «$RAMA» (PR #$PR listo; $N ficheros que mira la e2e)." | tee -a "$GITHUB_STEP_SUMMARY"

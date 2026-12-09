@@ -104,7 +104,8 @@ describe('el workflow de la e2e (W02)', () => {
   it('el push y la entera de la misma rama comparten cola; solo un push cancela (W02, 17/10)', () => {
     expect(wf).toMatch(/group: e2e-staging-conta-\$\{\{ github\.ref \}\}-\$\{\{ inputs\.frente \}\}\n/)
     expect(wf).not.toMatch(/group:.*event_name/)
-    expect(wf).toContain("cancel-in-progress: ${{ github.event_name == 'push' }}")
+    // 09/12: también la zona que lanza e2e-etiqueta al abrir el PR («como_push»).
+    expect(wf).toContain("cancel-in-progress: ${{ github.event_name == 'push' || inputs.como_push == true }}")
     // Cancelado o no, el carril se suelta.
     expect(wf).toMatch(/- name: Carril · borrar y soltar[^\n]*\n\s+if: always\(\)/)
   })
@@ -154,7 +155,7 @@ describe('el workflow de la e2e (W02)', () => {
     const i = wf.indexOf('N=${TROZOS_PEDIDOS:-3}')
     expect(i).toBeGreaterThan(0)
     const bloque = wf.slice(i, wf.indexOf('{ echo "frente=', i))
-    const correr = (pedidos: string, pruebas: string, evento = 'workflow_dispatch', entera = '0') => execFileSync('bash', ['-c', `set -e; TROZOS_PEDIDOS="$1"; PRUEBAS="$2"; GITHUB_EVENT_NAME="$3"; ENTERA="$4"\n${bloque}\nprintf %s "$N $TROZOS"`, 'x', pedidos, pruebas, evento, entera], { encoding: 'utf8' })
+    const correr = (pedidos: string, pruebas: string, evento = 'workflow_dispatch', entera = '0') => execFileSync('bash', ['-c', `set -e; TROZOS_PEDIDOS="$1"; PRUEBAS="$2"; EVENTO="$3"; ENTERA="$4"\n${bloque}\nprintf %s "$N $TROZOS"`, 'x', pedidos, pruebas, evento, entera], { encoding: 'utf8' })
     expect(correr('', '')).toBe('3 [1,2,3]')
     expect(correr('4', '')).toBe('4 [1,2,3,4]')
     expect(correr('', 'tests/e2e/conta')).toBe('3 [1,2,3]')

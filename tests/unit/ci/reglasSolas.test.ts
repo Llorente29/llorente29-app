@@ -40,7 +40,8 @@ describe('regla T6 · dos e2e seguidas en rojo: la tercera no corre', () => {
   it('va en el primer job de la e2e, solo en un push de una rama', () => {
     const plan = job(wf('e2e-staging-conta'), 'plan')
     expect(plan).toContain('run: node scripts/e2e/dos-rojas.mjs')
-    expect(plan).toContain("if: github.event_name == 'push' && github.ref_name != 'main'")
+    // 09/12: también la zona que lanza e2e-etiqueta al abrir el PR («como_push»).
+    expect(plan).toContain("if: (github.event_name == 'push' || inputs.como_push) && github.ref_name != 'main'")
   })
 })
 

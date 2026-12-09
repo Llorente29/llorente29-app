@@ -8,7 +8,21 @@
 // 390 × 844. La app se sirve con `vite preview` sobre el build hecho con las
 // variables de staging-conta.
 
+import { readFileSync } from 'node:fs'
 import { defineConfig } from '@playwright/test'
+
+// CI · reducir minutos (Julio, 09/12): el MÓVIL solo en las pantallas marcadas
+// como de móvil, las de tests/e2e/movil.txt (una carpeta o un fichero por
+// línea). El ordenador, en todas. Con E2E_MOVIL=todas, el móvil vuelve a correr
+// en todas (para una pasada a mano: `E2E_MOVIL=todas npx playwright test …`).
+// Para deshacerlo del todo: quitar `testMatch` del proyecto «movil».
+const escapar = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const MOVIL: RegExp[] = process.env.E2E_MOVIL === 'todas'
+  ? [/\.spec\.ts$/]
+  : readFileSync(new URL('./tests/e2e/movil.txt', import.meta.url), 'utf8')
+    .split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
+    .map((l) => l.replace(/^tests\/e2e\//, '').replace(/\/$/, ''))
+    .map((l) => new RegExp(`[\\\\/]tests[\\\\/]e2e[\\\\/]${escapar(l)}${l.endsWith('.spec.ts') ? '$' : '[\\\\/].*\\.spec\\.ts$'}`))
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -37,7 +51,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'ordenador', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'movil', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
+    { name: 'movil', testMatch: MOVIL, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
   ],
   webServer: {
     command: 'npx vite preview --port 4173 --strictPort --host 127.0.0.1',
