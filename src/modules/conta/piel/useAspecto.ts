@@ -7,7 +7,7 @@
 // Sin sesión (supabase apagado, las capturas en local), solo el navegador. Si el perfil no se puede guardar (sin
 // red), queda en este navegador y se vuelve a intentar al siguiente cambio: nunca falla la pantalla por esto.
 
-import { useEffect, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import {
@@ -20,6 +20,13 @@ import {
  * apaga el aspecto nuevo a todos. No borra lo que cada persona eligió: al quitar la variable, cada una vuelve a lo suyo.
  */
 export const APAGADO_PARA_TODOS = apagadoParaTodos(import.meta.env.VITE_SUMIED_ASPECTO_NUEVO)
+
+/**
+ * D6 · Dentro del marco de siempre (sin el núcleo, o en el móvil) no hay piel nueva que pintar (piel.css solo pinta
+ * debajo del marco del núcleo): ahí todo es el aspecto de siempre, lleve la persona el que lleve. Lo pone MarcoSegun.
+ * Sin esto, una pantalla que mira el aspecto (el libro diario, el asiento…) cambiaba de forma sin su estilo.
+ */
+export const FueraDeLaPiel = createContext(false)
 
 const CLAVE_CINTA_NAVEGADOR = 'sumied.cinta'
 
@@ -94,10 +101,11 @@ export function guardarCinta(modo: ModoCinta) {
 /** El aspecto de esta persona. Si la dirección trae `?aspecto=…`, lo aplica y lo guarda. */
 export function useAspecto(): Aspecto {
   const aspecto = useSyncExternalStore(suscribir, () => estado.aspecto, () => estado.aspecto)
+  const fuera = useContext(FueraDeLaPiel)
   const { search } = useLocation()
   const pedido = aspectoDeLaDireccion(search)
   useEffect(() => { if (pedido) cambiarAspecto(pedido) }, [pedido])
-  if (APAGADO_PARA_TODOS) return 'hoy'
+  if (APAGADO_PARA_TODOS || fuera) return 'hoy'
   return pedido ?? aspecto
 }
 
@@ -108,7 +116,10 @@ export const useAspectoNuevo = (): boolean => useAspecto() === 'nuevo'
  * D3 · Lo mismo, leído solo del almacén (sin mirar la dirección): para las piezas del marco que no necesitan el router
  * (la barra de título de la ventana, la franja). La dirección ya la aplica el marco (ConPiel, con useAspecto).
  */
-export const useAspectoDelMarco = (): boolean => useSyncExternalStore(suscribir, () => estado.aspecto, () => estado.aspecto) === 'nuevo'
+export function useAspectoDelMarco(): boolean {
+  const aspecto = useSyncExternalStore(suscribir, () => estado.aspecto, () => estado.aspecto)
+  return !useContext(FueraDeLaPiel) && !APAGADO_PARA_TODOS && aspecto === 'nuevo'
+}
 
 /** Si la cinta está fija para esta persona (al entrar). */
 export const useCintaGuardada = (): 'fija' | 'plegada' => useSyncExternalStore(suscribir, () => estado.cinta, () => estado.cinta)

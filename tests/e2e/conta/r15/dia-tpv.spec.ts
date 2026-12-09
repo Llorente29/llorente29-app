@@ -25,6 +25,10 @@ import { NUCLEO, cargada, zonaActiva } from '../k02/comun'
 import { asegurarFacturaDelDia } from '../r07/facturaDelDia'
 import { leerRevo } from '../../../../src/modules/conta/lib/lectorRevo'
 
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
+
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 test.skip(CARRIL === null, 'Crea una empresa en la cuenta del núcleo: necesita su carril.')
 
@@ -165,7 +169,7 @@ test('a 1456 × 816: se contabilizan al subir, se abren, el que espera se arregl
   test.setTimeout(420_000)
   await page.setViewportSize({ width: 1456, height: 816 })
   const errores = vigilar(page)
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   const empresa = await crearHosteleria(s, '1456')
   await page.addInitScript(([clave, valor]) => { window.localStorage.setItem(clave, valor) }, [`folvy.conta.empresa.${NUCLEO.id}`, empresa] as const)
 
@@ -259,7 +263,7 @@ test('a 1366 × 768: el paso 3 y la ficha del día caben sin rodar de lado', asy
   test.setTimeout(300_000)
   await page.setViewportSize({ width: 1366, height: 768 })
   const errores = vigilar(page)
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   const empresa = await crearHosteleria(s, '1366')
   await page.addInitScript(([clave, valor]) => { window.localStorage.setItem(clave, valor) }, [`folvy.conta.empresa.${NUCLEO.id}`, empresa] as const)
   const zona = await subirYContabilizar(page, info, 'paso3-contabilizados-1366.png')

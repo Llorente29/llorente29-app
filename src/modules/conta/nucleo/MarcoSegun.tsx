@@ -19,6 +19,7 @@ import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import { cualMarco, useNucleoEncendido } from './interruptor'
 import { MarcoNucleo } from './MarcoNucleo'
 import { ConPiel } from '@/modules/conta/piel/Piel'
+import { FueraDeLaPiel } from '@/modules/conta/piel/useAspecto'
 import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
 
 export function MarcoSegun({ children, sinPregunta = false }: { children: ReactNode; sinPregunta?: boolean }) {
@@ -28,12 +29,14 @@ export function MarcoSegun({ children, sinPregunta = false }: { children: ReactN
   if (enPestana) return <>{children}</>
   const nucleo = cualMarco({ encendido, movil }) === 'nucleo'
   // D1 · Con el núcleo, la piel nueva si esta persona la lleva (interruptor «aspecto nuevo», por persona); si no, nada cambia.
+  // D6 · Sin el núcleo (o en el móvil), el marco de siempre y, dentro, el aspecto de siempre (FueraDeLaPiel).
   // E7a · Los dos marcos, con «Selección de empresa» (Ctrl E y el botón de las dos flechas); un despacho la ve al entrar en el del núcleo.
   return (
     <SeleccionEmpresaProveedor alEntrar={nucleo}>
       {nucleo
         ? <ConPiel><MarcoNucleo sinPregunta={sinPregunta}>{children}</MarcoNucleo></ConPiel>
-        : <Marco sinPregunta={sinPregunta}>{children}</Marco>}
+        // D6 · En el marco de siempre no hay piel: sus pantallas, con el aspecto de siempre (aunque la persona lleve el nuevo).
+        : <FueraDeLaPiel.Provider value={true}><Marco sinPregunta={sinPregunta}>{children}</Marco></FueraDeLaPiel.Provider>}
     </SeleccionEmpresaProveedor>
   )
 }

@@ -11,7 +11,7 @@ import { Cinta } from '@/modules/conta/nucleo/Cinta'
 import { MODULOS, cintaVisible } from '@/modules/conta/nucleo/mapa'
 import type { Contexto } from '@/modules/conta/esqueleto/productos'
 import { CintaSegunPiel, ConPiel } from '@/modules/conta/piel/Piel'
-import { _reiniciarParaPruebas } from '@/modules/conta/piel/useAspecto'
+import { FueraDeLaPiel, _reiniciarParaPruebas } from '@/modules/conta/piel/useAspecto'
 
 const ctx = { hosteleria: false, diez: false, interruptores: new Set<string>() } as unknown as Contexto
 const pestanas = cintaVisible(MODULOS.find((m) => m.id === 'contabilidad')!, ctx, { produccion: true })
@@ -35,6 +35,11 @@ describe('D1 · sin el interruptor, nada cambia', () => {
 
 describe('D1 · con el aspecto nuevo', () => {
   beforeEach(() => _reiniciarParaPruebas())
+  it('D6 · en el marco de siempre (sin el núcleo, o el móvil), el aspecto de siempre aunque se pida el nuevo', () => {
+    const fuera = (x: ReactNode) => <FueraDeLaPiel.Provider value={true}>{x}</FueraDeLaPiel.Provider>
+    expect(en('/conta?aspecto=nuevo', fuera(<CintaSegunPiel>{cinta}</CintaSegunPiel>))).toBe(en('/conta?aspecto=nuevo', fuera(cinta)))
+    expect(en('/conta', fuera(<CintaSegunPiel>{cinta}</CintaSegunPiel>))).toBe(en('/conta', fuera(cinta)))
+  })
   it('D6 · sin haber elegido nada, de fábrica: la cinta plegable', () => {
     expect(en('/conta', <CintaSegunPiel>{cinta}</CintaSegunPiel>)).toMatch(/^<div class="pl-cinta" data-modo="plegada">/)
   })

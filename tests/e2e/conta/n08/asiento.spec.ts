@@ -23,6 +23,10 @@ import { CUENTA_A, CARRIL, entrarComo, type Sesion } from '../sesion'
 import { cifInventado, rest } from '../api'
 import { NUCLEO, zonaActiva } from '../k02/comun'
 
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
+
 test.skip(CARRIL === null, 'Escribe y valida asientos en una empresa de la cuenta del núcleo: necesita su carril.')
 
 const DIR = 'docs/conta/capturas/n08'
@@ -78,7 +82,7 @@ test.beforeEach(async ({ page }) => {
 
 test('N08 · 2 · uno propuesto por Sumied se valida con Intro', async ({ page }) => {
   const errores = vigilar(page)
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   const e = await crearEmpresa(s, '2')
   const p = await rest<{ id: string }>(s, 'POST', 'rpc/journal_entry_proponer', {
     p_company: e.id, p_quien_nombre: 'Prueba e2e N08',
