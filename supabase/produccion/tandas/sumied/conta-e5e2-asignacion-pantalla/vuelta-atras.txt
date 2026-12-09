@@ -1,0 +1,5 @@
+# E5e parte 2 · la vuelta atrás: el 303 vuelve a la serie 4 y el alta de la 555 a la de siempre (el mismo trozo, al revés;
+# comprobado en local: la 555 queda con el md5 de producción), las cuatro de la 0100 vuelven a su texto y fuera las nuevas.
+# Lo cambiado desde la pantalla en su sitio de siempre (enlaces, modelo de una 4751) se queda. No toca asientos ni facturas.
+cuenta: scripts/conta/produccion/cuentas/e5e2-asignacion-pantalla.sql
+supabase/vuelta-atras/20261217T0200_e5e2_asignacion_pantalla.down.sql
