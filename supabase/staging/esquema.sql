@@ -7866,6 +7866,20 @@ COMMENT ON FUNCTION public._conta_dominio_entrada(p_company uuid) IS 'E01 · El 
 
 
 --
+-- Name: _conta_empresa_eliminando(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_empresa_eliminando(p_company uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select p_company is not null and exists (
+    select 1 from public.conta_empresa_eliminada e
+     where e.company_id = p_company and e.estado = 'eliminando' and e.txid = txid_current())
+$$;
+
+
+--
 -- Name: _conta_empresa_en_mi_lista(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7876,6 +7890,100 @@ CREATE FUNCTION public._conta_empresa_en_mi_lista(p_company uuid) RETURNS boolea
   select exists (select 1 from public.company c where c.id = p_company and public._conta_es_de_la_cuenta(c.account_id))
       or exists (select 1 from public.conta_despacho_empresa d where d.company_id = p_company and d.account_id = public._conta_mi_despacho())
 $$;
+
+
+--
+-- Name: _conta_empresa_filas(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_empresa_filas(p_company uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare t record; n bigint; r jsonb := '{}'::jsonb;
+begin
+  for t in
+    select c.table_name from information_schema.columns c join information_schema.tables x
+        on x.table_schema = c.table_schema and x.table_name = c.table_name and x.table_type = 'BASE TABLE'
+     where c.table_schema = 'public' and c.column_name = 'company_id' and c.table_name <> 'conta_empresa_eliminada'
+     order by c.table_name
+  loop
+    execute format('select count(*) from public.%I where company_id = $1', t.table_name) into n using p_company;
+    if n > 0 then r := r || jsonb_build_object(t.table_name, n); end if;
+  end loop;
+  -- La empresa misma
+  if exists (select 1 from public.company where id = p_company) then r := r || jsonb_build_object('company', 1); end if;
+  return r;
+end $_$;
+
+
+--
+-- Name: _conta_empresa_por_que_no_eliminar(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_empresa_por_que_no_eliminar(p_company uuid) RETURNS text[]
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  m text[] := '{}'; n bigint; t text;
+  -- Tablas que no se borran solas con la empresa (RESTRICT / NO ACTION) y que una importación no rellena.
+  v_frenan constant text[][] := array[
+    ['annual_accounts_choice', 'elecciones de las cuentas anuales'], ['fiscal_year_closing', 'cierres de ejercicio hechos en Sumied'],
+    ['investment_good', 'bienes de inversión'], ['location_company', 'locales'], ['ticket_invoice', 'facturas simplificadas'],
+    ['conta_cliente_dato_cambio', 'cambios de datos de clientes'], ['conta_cliente_datos_aplicacion', 'datos de clientes aplicados'],
+    ['conta_cliente_union', 'uniones de clientes'], ['conta_qbo_emision', 'emisiones de facturas'], ['conta_traer_dar', 'traídas de datos'],
+    ['goods_receipt_path', 'albaranes'], ['licensed_settlement', 'liquidaciones de marcas cedidas']];
+  i int;
+begin
+  if not exists (select 1 from public.company where id = p_company) then return array['Esa empresa no está.']; end if;
+  if not exists (select 1 from public.conta_erp10_empresa_importada where company_id = p_company)
+     and not exists (select 1 from public.import_run where company_id = p_company) then
+    m := array_append(m, 'Solo se eliminan empresas traídas con «Importación empresa», y esta no se trajo así.'::text);
+  end if;
+  if exists (select 1 from public.conta_gestoria_cliente g where g.emisor_segun_crm = p_company or g.emisor_segun_bitrix = p_company) then
+    m := array_append(m, 'Es la empresa que factura del despacho.'::text);
+  end if;
+  select count(*) into n from public.journal_entry where company_id = p_company and source_type is distinct from 'migrated';
+  if n > 0 then m := array_append(m, format('Tiene %s %s en Sumied.', n, case when n = 1 then 'asiento hecho' else 'asientos hechos' end)); end if;
+  select count(*) into n from public.customer_invoice where company_id = p_company;
+  if n > 0 then m := array_append(m, format('Tiene %s %s emitidas.', n, case when n = 1 then 'factura' else 'facturas' end)); end if;
+  select count(*) into n from public.supplier_invoice where company_id = p_company;
+  if n > 0 then m := array_append(m, format('Tiene %s %s recibidas.', n, case when n = 1 then 'factura' else 'facturas' end)); end if;
+  select count(*) into n from public.conta_erp10_envio where company_id = p_company;
+  if n > 0 then m := array_append(m, format('Tiene %s %s a ERP10.', n, case when n = 1 then 'envío' else 'envíos' end)); end if;
+  select count(*) into n from public.tax_return where company_id = p_company;
+  if n > 0 then m := array_append(m, 'Tiene declaraciones de impuestos en Sumied.'::text); end if;
+  if exists (select 1 from public.verifactu_registro where company_id = p_company)
+     or exists (select 1 from public.verifactu_envio where company_id = p_company) then
+    m := array_append(m, 'Tiene registros de VERI*FACTU.'::text);
+  end if;
+  if exists (select 1 from public.conta_gc_cobro where company_id = p_company)
+     or exists (select 1 from public.conta_gc_mandato where company_id = p_company)
+     or exists (select 1 from public.conta_gc_cliente where company_id = p_company) then
+    m := array_append(m, 'Tiene datos de GoCardless.'::text);
+  end if;
+  select count(*) into n from public.bank_movement where company_id = p_company;
+  if n > 0 then m := array_append(m, format('Tiene %s %s de banco.', n, case when n = 1 then 'movimiento' else 'movimientos' end)); end if;
+  if exists (select 1 from public.bank_aggregator_connection where company_id = p_company)
+     or exists (select 1 from public.revolut_conexion where company_id = p_company) then
+    m := array_append(m, 'Tiene un banco conectado.'::text);
+  end if;
+  select count(*) into n from public.document_inbox where company_id = p_company;
+  if n > 0 then m := array_append(m, format('Tiene %s %s subidos.', n, case when n = 1 then 'documento' else 'documentos' end)); end if;
+  if exists (select 1 from public.vat_book_entry v where v.company_id = p_company
+              and not exists (select 1 from public.journal_entry e where e.id = v.entry_id and e.source_type = 'migrated')) then
+    m := array_append(m, 'Tiene libro de IVA que no viene de lo traído.'::text);
+  end if;
+  for i in 1 .. array_length(v_frenan, 1) loop
+    t := v_frenan[i][1];
+    if to_regclass('public.' || t) is not null then
+      execute format('select count(*) from public.%I where company_id = $1', t) into n using p_company;
+      if n > 0 then m := array_append(m, format('Tiene %s.', v_frenan[i][2])); end if;
+    end if;
+  end loop;
+  return m;
+end $_$;
 
 
 --
@@ -10062,6 +10170,10 @@ declare
                                        'activity_code', 'activity_type', 'activity_iae', 'updated_at', 'updated_by_name'];
   v_p jsonb;
 begin
+  -- A02 · «Eliminar empresa» (conta_empresa_eliminar): solo en su transacción y solo para esa empresa.
+  if tg_op = 'DELETE' and public._conta_empresa_eliminando(old.company_id) then
+    return old;
+  end if;
   if tg_op in ('UPDATE', 'DELETE') and not public._conta_iva_exento(old.source_type, old.source_id, old.company_id) then
     if tg_op = 'DELETE' or (to_jsonb(new) - v_no_es_iva) is distinct from (to_jsonb(old) - v_no_es_iva) then
       v_p := public.conta_iva_presentado(old.company_id,
@@ -41777,6 +41889,42 @@ end $$;
 
 
 --
+-- Name: conta_activar_empresa(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_activar_empresa(p_company uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_acc uuid; v_activa boolean; v_nombre text; v_quien text; v_cuando timestamptz := now();
+begin
+  select c.account_id, coalesce(c.is_active, true), coalesce(nullif(btrim(c.legal_name), ''), c.trade_name)
+    into v_acc, v_activa, v_nombre
+    from public.company c where c.id = p_company for update;
+  if v_acc is null then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if auth.uid() is not null and not public.current_user_is_admin_or_manager_of(v_acc) then
+    raise exception 'Solo un administrador o un encargado del despacho puede activar una empresa.' using errcode = '42501';
+  end if;
+  if v_activa then
+    return jsonb_build_object('company_id', p_company, 'nombre', v_nombre, 'ya', true);
+  end if;
+  if exists (select 1 from public.conta_erp10_empresa_importada r where r.company_id = p_company and r.estado = 'importando') then
+    raise exception '% aún se está importando: se activa cuando termine.', v_nombre using errcode = '55000';
+  end if;
+  if exists (select 1 from public.conta_erp10_empresa_importada r where r.company_id = p_company and r.estado = 'fallida')
+     and not exists (select 1 from public.conta_erp10_empresa_importada r where r.company_id = p_company and r.estado = 'importada') then
+    raise exception 'La importación de % falló: vuelve a importarla o elimínala antes de activarla.', v_nombre using errcode = '55000';
+  end if;
+  v_quien := public.conta_nombre_actor();
+  update public.company set is_active = true where id = p_company;
+  insert into public.conta_empresa_activada (account_id, company_id, activada_en, activada_por, activada_por_nombre)
+  values (v_acc, p_company, v_cuando, auth.uid(), v_quien);
+  return jsonb_build_object('company_id', p_company, 'nombre', v_nombre, 'ya', false, 'activada_en', v_cuando, 'activada_por_nombre', v_quien);
+end $$;
+
+
+--
 -- Name: conta_ajustes_compras_guardar(uuid, boolean, boolean, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -51299,6 +51447,99 @@ end $$;
 
 
 --
+-- Name: conta_empresa_eliminar(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_empresa_eliminar(p_company uuid, p_confirmacion_nombre text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_c public.company; m text[]; f jsonb; v_reg jsonb; v_cod int; v_id uuid; v_quien text; t text; v_quedan jsonb;
+  -- Hijas primero: las que frenan (RESTRICT) a otras del mismo árbol van antes que su madre.
+  v_orden constant text[] := array[
+    'vat_book_entry', 'journal_entry_document', 'journal_entry_document_anterior', 'conta_pdf_llave', 'conta_erp10_pdf_llave',
+    'conta_erp10_a_mano', 'conta_erp10_salida_partida', 'conta_liquidacion_repetida', 'conta_liquidacion_resolucion',
+    'journal_line', 'journal_entry',
+    'company_account_link', 'conta_erp10_subcuenta_salida', 'conta_tpv_factura_cuenta', 'conta_tpv_forma_cuenta',
+    'conta_ventas_canal_cuenta', 'conta_ventas_marca', 'entry_template_line', 'entry_template',
+    'bank_card', 'bank_month_close', 'bank_statement', 'conta_pago_lote', 'treasury_account',
+    'company_account_log', 'company_account',
+    'fiscal_period_lock', 'fiscal_year',
+    'conta_erp10_tercero_importado', 'company_chart_import', 'import_run', 'company_tax_profile'];
+begin
+  select * into v_c from public.company where id = p_company for update;
+  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_c.account_id) then
+    raise exception 'Solo un administrador del despacho puede eliminar empresas.' using errcode = '42501';
+  end if;
+  if coalesce(p_confirmacion_nombre, '') <> v_c.legal_name then
+    raise exception 'Para eliminarla, escribe su nombre tal cual: %.', v_c.legal_name using errcode = '22023';
+  end if;
+  m := public._conta_empresa_por_que_no_eliminar(p_company);
+  if cardinality(m) > 0 then
+    raise exception 'No se elimina: %', array_to_string(m, ' ') using errcode = '23514';
+  end if;
+
+  f := public._conta_empresa_filas(p_company);
+  select to_jsonb(r) - 'resultado', r.codigo into v_reg, v_cod
+    from public.conta_erp10_empresa_importada r where r.company_id = p_company order by r.creado_en desc limit 1;
+  v_quien := coalesce(public.conta_nombre_actor(), 'una persona');
+  insert into public.conta_empresa_eliminada (account_id, company_id, nombre, nif, codigo_erp10, txid, filas, total, registro, por, por_nombre)
+  values (v_c.account_id, v_c.id, v_c.legal_name, v_c.tax_id, v_cod, txid_current(), f,
+          coalesce((select sum(value::bigint) from jsonb_each_text(f)), 0), v_reg, auth.uid(), v_quien)
+  returning id into v_id;
+
+  foreach t in array v_orden loop
+    if to_regclass('public.' || t) is not null then
+      execute format('delete from public.%I where company_id = $1', t) using p_company;
+    end if;
+  end loop;
+  -- El registro de la importación se va: así el mismo código de ERP10 se puede volver a importar. Queda copiado arriba.
+  delete from public.conta_erp10_empresa_importada where company_id = p_company;
+  delete from public.company where id = p_company;   -- el resto cuelga de ella con ON DELETE CASCADE
+
+  v_quedan := public._conta_empresa_filas(p_company);
+  if v_quedan <> '{}'::jsonb then
+    raise exception 'No se ha podido eliminar entera (quedan: %). No se ha borrado nada.', v_quedan using errcode = '23514';
+  end if;
+  update public.conta_empresa_eliminada set estado = 'eliminada' where id = v_id;
+  return jsonb_build_object('id', v_id, 'nombre', v_c.legal_name, 'filas', f,
+    'total', coalesce((select sum(value::bigint) from jsonb_each_text(f)), 0),
+    'texto', format('%s eliminada: %s filas de %s tablas.', v_c.legal_name,
+                    coalesce((select sum(value::bigint) from jsonb_each_text(f)), 0), (select count(*) from jsonb_object_keys(f))));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_empresa_eliminar(p_company uuid, p_confirmacion_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_empresa_eliminar(p_company uuid, p_confirmacion_nombre text) IS 'A02: elimina entera una empresa traída con «Importación empresa» que nadie ha tocado. Solo un administrador, con su nombre escrito.';
+
+
+--
+-- Name: conta_empresa_eliminar_ver(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_empresa_eliminar_ver(p_company uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_c public.company; m text[]; f jsonb;
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  m := public._conta_empresa_por_que_no_eliminar(p_company);
+  if not public.current_user_is_admin_of(v_c.account_id) then m := array_prepend('Solo un administrador del despacho puede eliminar empresas.'::text, m); end if;
+  f := public._conta_empresa_filas(p_company);
+  return jsonb_build_object('id', v_c.id, 'nombre', v_c.legal_name, 'nif', v_c.tax_id, 'activa', coalesce(v_c.is_active, true),
+    'puede', cardinality(m) = 0, 'motivos', to_jsonb(m), 'filas', f,
+    'total', coalesce((select sum(value::bigint) from jsonb_each_text(f)), 0));
+end $$;
+
+
+--
 -- Name: conta_empresa_fijar(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -56602,6 +56843,140 @@ begin
   values (v_cuenta, p_company, 'poner', p_origen, p_tabla, p_company, p_campo, v_antes, v_despues, trim(p_motivo), auth.uid(), public.conta_nombre_actor())
   returning id into v_id;
   return v_id;
+end $_$;
+
+
+--
+-- Name: conta_importar_empresa_erp10_alta(uuid, jsonb, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_importar_empresa_erp10_alta(p_account uuid, p_datos jsonb, p_quien uuid DEFAULT NULL::uuid, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  v_nif text := upper(regexp_replace(coalesce(p_datos ->> 'nif', ''), '[^A-Za-z0-9]', '', 'g'));
+  v_codigo int := (p_datos ->> 'codigo')::int;
+  v_app text := p_datos ->> 'aplicacion';
+  v_nombre text := nullif(trim(coalesce(p_datos ->> 'nombre', '')), '');
+  v_dig int := coalesce((p_datos ->> 'digitos')::int, 8);
+  v_cp text := nullif(trim(coalesce(p_datos ->> 'cp', '')), '');
+  v_ya record; v_emp uuid; v_run uuid; v_reg uuid; v_quien text;
+begin
+  if auth.uid() is not null and not public.current_user_is_admin_or_manager_of(p_account) then
+    raise exception 'No tienes permiso para dar de alta empresas en este despacho.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.accounts where id = p_account) then raise exception 'Ese despacho no existe.' using errcode = 'P0002'; end if;
+  if v_codigo is null or v_codigo <= 0 then raise exception 'La exportación no trae el código de la empresa en ERP10.' using errcode = '22023'; end if;
+  if v_app not in ('contabilidad', 'estimacion') then raise exception 'Sumied importa empresas de Contabilidad y de Estimación de ERP10.' using errcode = '22023'; end if;
+  if v_nombre is null then raise exception 'La exportación no trae el nombre de la empresa.' using errcode = '22023'; end if;
+  if v_dig not between 6 and 12 then v_dig := 8; end if;
+  if v_cp is not null and v_cp !~ '^[0-9]{5}$' then v_cp := null; end if;
+
+  select r.creado_en, r.nombre into v_ya from public.conta_erp10_empresa_importada r
+   where r.account_id = p_account and r.codigo = v_codigo and r.estado <> 'fallida' limit 1;
+  if found then
+    raise exception 'No se importa: la empresa % de ERP10 (%) ya se importó el %.', v_codigo, v_ya.nombre, to_char(v_ya.creado_en at time zone 'Europe/Madrid', 'DD/MM/YYYY') using errcode = '23505';
+  end if;
+  -- Un intento que falló deja su empresa inactiva a medias: el siguiente la reutiliza (todo lo de abajo
+  -- no duplica: ejercicios, subcuentas y asientos ya traídos se saltan).
+  select r.company_id into v_emp from public.conta_erp10_empresa_importada r
+   where r.account_id = p_account and r.codigo = v_codigo and r.estado = 'fallida' and r.company_id is not null
+   order by r.creado_en desc limit 1;
+  if v_nif <> '' then
+    select c.legal_name, c.is_active into v_ya from public.company c
+     where c.account_id = p_account and upper(regexp_replace(coalesce(c.tax_id, ''), '[^A-Za-z0-9]', '', 'g')) = v_nif
+       and c.id is distinct from v_emp limit 1;
+    if found then
+      raise exception 'No se importa: ya existe en el despacho una empresa con el N.I.F. % (%).', v_nif, coalesce(v_ya.legal_name, 'sin nombre') using errcode = '23505';
+    end if;
+  end if;
+
+  v_quien := coalesce(nullif(trim(p_quien_nombre), ''), 'Importación empresa');
+  if v_emp is null then
+  insert into public.company (account_id, legal_name, trade_name, tax_id, tax_id_type, entity_kind,
+      fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, fiscal_province, fiscal_country,
+      phone, is_active, created_by)
+  values (p_account, v_nombre, null, nullif(v_nif, ''), case when v_nif <> '' then 'nif_es' end,
+      case v_app when 'estimacion' then 'self_employed' else 'company' end,
+      nullif(trim(p_datos ->> 'via'), ''), nullif(trim(p_datos ->> 'calle'), ''), nullif(trim(p_datos ->> 'numero'), ''), nullif(trim(p_datos ->> 'extra'), ''),
+      v_cp, nullif(trim(p_datos ->> 'poblacion'), ''), nullif(trim(p_datos ->> 'provincia'), ''), 'ES',
+      nullif(trim(p_datos ->> 'telefono'), ''), false, p_quien)
+  returning id into v_emp;
+  insert into public.company_tax_profile (company_id, account_id, chart_kind, account_digits, tax_forms)
+  values (v_emp, p_account, 'pymes', v_dig, '{}');
+  end if;
+  insert into public.import_run (account_id, company_id, program, kind, status, created_by, created_by_name, detail)
+  values (p_account, v_emp, 'erp10', 'historico', 'en_curso', p_quien, v_quien,
+          jsonb_build_object('origen', 'importacion_empresa', 'codigo', v_codigo, 'aplicacion', v_app, 'fichero', p_datos ->> 'fichero'))
+  returning id into v_run;
+  insert into public.conta_erp10_empresa_importada (account_id, company_id, import_run_id, codigo, aplicacion, nombre, nif, fichero, version, exportada, creado_por, creado_por_nombre)
+  values (p_account, v_emp, v_run, v_codigo, v_app, v_nombre, nullif(v_nif, ''), p_datos ->> 'fichero', p_datos ->> 'version',
+          nullif(p_datos ->> 'exportada', '')::date, p_quien, v_quien)
+  returning id into v_reg;
+  return jsonb_build_object('company_id', v_emp, 'run_id', v_run, 'registro_id', v_reg);
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_importar_empresa_erp10_alta(p_account uuid, p_datos jsonb, p_quien uuid, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_importar_empresa_erp10_alta(p_account uuid, p_datos jsonb, p_quien uuid, p_quien_nombre text) IS 'A01: da de alta INACTIVA una empresa traída del fichero de ERP10, con su perfil y su lectura. Para con N.I.F. o código ya en el despacho.';
+
+
+--
+-- Name: conta_importar_empresa_erp10_fin(uuid, boolean, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_importar_empresa_erp10_fin(p_registro uuid, p_ok boolean, p_texto text, p_resultado jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_r public.conta_erp10_empresa_importada;
+begin
+  select * into v_r from public.conta_erp10_empresa_importada where id = p_registro for update;
+  if v_r.id is null then raise exception 'Ese registro de importación no está.' using errcode = 'P0002'; end if;
+  update public.import_run set status = case when p_ok then 'hecho' else 'fallido' end, finished_at = now(),
+         counts = coalesce(p_resultado, '{}'::jsonb), error = case when p_ok then null else p_texto end
+   where id = v_r.import_run_id and status = 'en_curso';
+  update public.conta_erp10_empresa_importada
+     set estado = case when p_ok then 'importada' else 'fallida' end, texto = p_texto, resultado = coalesce(p_resultado, '{}'::jsonb), terminado_en = now()
+   where id = p_registro;
+end $$;
+
+
+--
+-- Name: conta_importar_empresa_erp10_terceros(uuid, uuid, jsonb, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_importar_empresa_erp10_terceros(p_company uuid, p_run uuid, p_bancos jsonb, p_terceros jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_cuenta uuid; x jsonb; v_iban text; n_bancos int := 0; n_sin_iban int := 0; n_terceros int := 0;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null then raise exception 'Esa empresa no existe.' using errcode = 'P0002'; end if;
+  if not exists (select 1 from public.import_run r where r.id = p_run and r.company_id = p_company and r.status = 'en_curso') then
+    raise exception 'Esa lectura no es de esta empresa o ya terminó.' using errcode = '23514';
+  end if;
+  for x in select * from jsonb_array_elements(coalesce(p_bancos, '[]'::jsonb)) loop
+    v_iban := upper(regexp_replace(coalesce(x ->> 'iban', ''), '\s', '', 'g'));
+    if v_iban !~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$' then n_sin_iban := n_sin_iban + 1; continue; end if;
+    if exists (select 1 from public.treasury_account t where t.company_id = p_company and t.iban = v_iban) then continue; end if;
+    insert into public.treasury_account (account_id, company_id, kind, name, iban, pgc_hint, is_active)
+    values (v_cuenta, p_company, 'bank', coalesce(nullif(trim(x ->> 'nombre'), ''), 'Banco'), v_iban, '572', true);
+    n_bancos := n_bancos + 1;
+  end loop;
+  for x in select * from jsonb_array_elements(coalesce(p_terceros, '[]'::jsonb)) loop
+    insert into public.conta_erp10_tercero_importado (company_id, account_id, codigo, nombre, nif, direccion, codigo_postal, poblacion, provincia, telefono, import_run_id)
+    values (p_company, v_cuenta, x ->> 'codigo', nullif(x ->> 'nombre', ''), nullif(upper(x ->> 'nif'), ''), nullif(x ->> 'direccion', ''),
+            nullif(x ->> 'codigoPostal', ''), nullif(x ->> 'poblacion', ''), nullif(x ->> 'provincia', ''), nullif(x ->> 'telefono', ''), p_run)
+    on conflict (company_id, codigo) do nothing;
+    n_terceros := n_terceros + 1;
+  end loop;
+  return jsonb_build_object('bancos', n_bancos, 'bancosSinIban', n_sin_iban, 'terceros', n_terceros);
 end $_$;
 
 
@@ -94784,6 +95159,10 @@ declare
   v_anulacion constant text[] := array['status', 'voided_by_entry_id', 'voided_at', 'voided_by', 'voided_by_name', 'void_reason', 'updated_at'];
 begin
   if tg_op = 'DELETE' then
+    -- A02 · «Eliminar empresa» (conta_empresa_eliminar): solo en su transacción y solo para esa empresa.
+    if public._conta_empresa_eliminando(old.company_id) then
+      return old;
+    end if;
     -- R08 · Bancos quita del diario el último asiento validado de su serie y de la cadena (_bank_asiento_quitar),
     -- y solo ese: lo pide esta transacción para ESE asiento.
     if old.status = 'validado' and current_setting('folvy.asiento_quitar', true) = old.id::text then
@@ -94979,6 +95358,10 @@ CREATE FUNCTION public.journal_line_inalterable() RETURNS trigger
     AS $$
 declare v_status text; v_entry uuid := coalesce(new.entry_id, old.entry_id);
 begin
+  -- A02 · «Eliminar empresa» (conta_empresa_eliminar): solo en su transacción y solo para esa empresa.
+  if tg_op = 'DELETE' and public._conta_empresa_eliminando(old.company_id) then
+    return old;
+  end if;
   select status into v_status from public.journal_entry where id = v_entry;
   -- Al borrar un borrador, sus apuntes se van con él (el asiento ya no existe).
   -- A21b · El cambio de cuenta de ingreso de una factura (_conta_factura_cuenta_ingreso_cambiar): solo la cuenta, solo ese asiento.
@@ -137947,6 +138330,57 @@ COMMENT ON TABLE public.conta_eje_analitico IS 'S01 (17/10): los ejes de analít
 
 
 --
+-- Name: conta_empresa_activada; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_empresa_activada (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    activada_en timestamp with time zone DEFAULT now() NOT NULL,
+    activada_por uuid,
+    activada_por_nombre text
+);
+
+
+--
+-- Name: TABLE conta_empresa_activada; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_empresa_activada IS 'A01b: quién activó una empresa inactiva (la traída de ERP10 con «Importación empresa») y cuándo.';
+
+
+--
+-- Name: conta_empresa_eliminada; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_empresa_eliminada (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    nombre text NOT NULL,
+    nif text,
+    codigo_erp10 integer,
+    estado text DEFAULT 'eliminando'::text NOT NULL,
+    txid bigint NOT NULL,
+    filas jsonb DEFAULT '{}'::jsonb NOT NULL,
+    total integer DEFAULT 0 NOT NULL,
+    registro jsonb,
+    por uuid,
+    por_nombre text,
+    eliminada_en timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_empresa_eliminada_estado_check CHECK ((estado = ANY (ARRAY['eliminando'::text, 'eliminada'::text])))
+);
+
+
+--
+-- Name: TABLE conta_empresa_eliminada; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_empresa_eliminada IS 'A02: cada empresa eliminada en Administración: quién, cuándo y cuántas filas de cada tabla. Sobrevive a la empresa.';
+
+
+--
 -- Name: conta_empresa_usuario; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -138262,6 +138696,42 @@ CREATE TABLE public.conta_erp10_cobro_asiento (
 --
 
 COMMENT ON TABLE public.conta_erp10_cobro_asiento IS 'X36 · Los asientos de cobro que no son de GoCardless (banco, tarjeta, el abono del TPV y el pago de una factura de antes), uno por cobro. Con asiento (entry_id), con una nota o, sin asiento, en «Pendiente de revisar» con su motivo (el cobro sin cliente y el que no está en ninguna factura).';
+
+
+--
+-- Name: conta_erp10_empresa_importada; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_erp10_empresa_importada (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid,
+    import_run_id uuid,
+    codigo integer NOT NULL,
+    aplicacion text NOT NULL,
+    nombre text NOT NULL,
+    nif text,
+    fichero text,
+    version text,
+    exportada date,
+    estado text DEFAULT 'importando'::text NOT NULL,
+    texto text,
+    resultado jsonb DEFAULT '{}'::jsonb NOT NULL,
+    creado_en timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid,
+    creado_por_nombre text,
+    terminado_en timestamp with time zone,
+    CONSTRAINT conta_erp10_empresa_importada_aplicacion_check CHECK ((aplicacion = ANY (ARRAY['contabilidad'::text, 'estimacion'::text]))),
+    CONSTRAINT conta_erp10_empresa_importada_codigo_check CHECK ((codigo > 0)),
+    CONSTRAINT conta_erp10_empresa_importada_estado_check CHECK ((estado = ANY (ARRAY['importando'::text, 'importada'::text, 'fallida'::text])))
+);
+
+
+--
+-- Name: TABLE conta_erp10_empresa_importada; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_erp10_empresa_importada IS 'A01: cada empresa traída con «Importación empresa» (el fichero de ERP10): de qué código, cómo fue y qué trajo.';
 
 
 --
@@ -138671,6 +139141,32 @@ CREATE TABLE public.conta_erp10_subcuenta_salida (
 --
 
 COMMENT ON TABLE public.conta_erp10_subcuenta_salida IS 'X02 · Cada subcuenta de Sumied que ya salió a ERP10 en un subcuentas.xlsx, con su código en ERP10 y el lote. Las «nuevas» de un mes son las que usan sus partidas y no están aquí.';
+
+
+--
+-- Name: conta_erp10_tercero_importado; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_erp10_tercero_importado (
+    company_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    codigo text NOT NULL,
+    nombre text,
+    nif text,
+    direccion text,
+    codigo_postal text,
+    poblacion text,
+    provincia text,
+    telefono text,
+    import_run_id uuid
+);
+
+
+--
+-- Name: TABLE conta_erp10_tercero_importado; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_erp10_tercero_importado IS 'A01: la ficha de ERP10 (N.I.F., dirección) de cada subcuenta de tercero de una empresa importada, para cuando se active.';
 
 
 --
@@ -158215,6 +158711,22 @@ ALTER TABLE ONLY public.conta_eje_analitico
 
 
 --
+-- Name: conta_empresa_activada conta_empresa_activada_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_empresa_activada
+    ADD CONSTRAINT conta_empresa_activada_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_empresa_eliminada conta_empresa_eliminada_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_empresa_eliminada
+    ADD CONSTRAINT conta_empresa_eliminada_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_empresa_usuario conta_empresa_usuario_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -158327,6 +158839,14 @@ ALTER TABLE ONLY public.conta_erp10_cobro_asiento
 
 
 --
+-- Name: conta_erp10_empresa_importada conta_erp10_empresa_importada_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_empresa_importada
+    ADD CONSTRAINT conta_erp10_empresa_importada_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_erp10_envio conta_erp10_envio_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -158428,6 +158948,14 @@ ALTER TABLE ONLY public.conta_erp10_subcuenta_salida
 
 ALTER TABLE ONLY public.conta_erp10_subcuenta_salida
     ADD CONSTRAINT conta_erp10_subcuenta_salida_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_erp10_tercero_importado conta_erp10_tercero_importado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_tercero_importado
+    ADD CONSTRAINT conta_erp10_tercero_importado_pkey PRIMARY KEY (company_id, codigo);
 
 
 --
@@ -165233,6 +165761,20 @@ CREATE INDEX conta_eje_analitico_cuenta ON public.conta_eje_analitico USING btre
 
 
 --
+-- Name: conta_empresa_activada_empresa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_empresa_activada_empresa ON public.conta_empresa_activada USING btree (company_id, activada_en DESC);
+
+
+--
+-- Name: conta_empresa_eliminada_empresa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_empresa_eliminada_empresa ON public.conta_empresa_eliminada USING btree (company_id, txid);
+
+
+--
 -- Name: conta_enlace_pago_abierto; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -165286,6 +165828,13 @@ CREATE INDEX conta_erp10_cobro_asiento_entry ON public.conta_erp10_cobro_asiento
 --
 
 CREATE INDEX conta_erp10_cobro_asiento_mes ON public.conta_erp10_cobro_asiento USING btree (company_id, fecha);
+
+
+--
+-- Name: conta_erp10_empresa_importada_una; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX conta_erp10_empresa_importada_una ON public.conta_erp10_empresa_importada USING btree (account_id, codigo) WHERE (estado <> 'fallida'::text);
 
 
 --
@@ -176601,6 +177150,30 @@ ALTER TABLE ONLY public.conta_eje_analitico
 
 
 --
+-- Name: conta_empresa_activada conta_empresa_activada_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_empresa_activada
+    ADD CONSTRAINT conta_empresa_activada_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_empresa_activada conta_empresa_activada_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_empresa_activada
+    ADD CONSTRAINT conta_empresa_activada_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_empresa_eliminada conta_empresa_eliminada_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_empresa_eliminada
+    ADD CONSTRAINT conta_empresa_eliminada_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_empresa_usuario conta_empresa_usuario_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -176790,6 +177363,30 @@ ALTER TABLE ONLY public.conta_erp10_cobro_asiento
 
 ALTER TABLE ONLY public.conta_erp10_cobro_asiento
     ADD CONSTRAINT conta_erp10_cobro_asiento_party_id_fkey FOREIGN KEY (party_id) REFERENCES public.party(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_erp10_empresa_importada conta_erp10_empresa_importada_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_empresa_importada
+    ADD CONSTRAINT conta_erp10_empresa_importada_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_erp10_empresa_importada conta_erp10_empresa_importada_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_empresa_importada
+    ADD CONSTRAINT conta_erp10_empresa_importada_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_erp10_empresa_importada conta_erp10_empresa_importada_import_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_empresa_importada
+    ADD CONSTRAINT conta_erp10_empresa_importada_import_run_id_fkey FOREIGN KEY (import_run_id) REFERENCES public.import_run(id) ON DELETE SET NULL;
 
 
 --
@@ -177022,6 +177619,30 @@ ALTER TABLE ONLY public.conta_erp10_subcuenta_salida
 
 ALTER TABLE ONLY public.conta_erp10_subcuenta_salida
     ADD CONSTRAINT conta_erp10_subcuenta_salida_lote_id_fkey FOREIGN KEY (lote_id) REFERENCES public.conta_erp10_salida_lote(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: conta_erp10_tercero_importado conta_erp10_tercero_importado_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_tercero_importado
+    ADD CONSTRAINT conta_erp10_tercero_importado_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_erp10_tercero_importado conta_erp10_tercero_importado_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_tercero_importado
+    ADD CONSTRAINT conta_erp10_tercero_importado_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_erp10_tercero_importado conta_erp10_tercero_importado_import_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_erp10_tercero_importado
+    ADD CONSTRAINT conta_erp10_tercero_importado_import_run_id_fkey FOREIGN KEY (import_run_id) REFERENCES public.import_run(id) ON DELETE SET NULL;
 
 
 --
@@ -190398,6 +191019,32 @@ CREATE POLICY conta_eje_analitico_update ON public.conta_eje_analitico FOR UPDAT
 
 
 --
+-- Name: conta_empresa_activada; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_empresa_activada ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_empresa_activada conta_empresa_activada_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_empresa_activada_leer ON public.conta_empresa_activada FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_empresa_eliminada; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_empresa_eliminada ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_empresa_eliminada conta_empresa_eliminada_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_empresa_eliminada_leer ON public.conta_empresa_eliminada FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
 -- Name: conta_empresa_usuario; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -190497,6 +191144,19 @@ ALTER TABLE public.conta_erp10_cobro_asiento ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_erp10_cobro_asiento_leer ON public.conta_erp10_cobro_asiento FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_erp10_empresa_importada; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_erp10_empresa_importada ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_erp10_empresa_importada conta_erp10_empresa_importada_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_erp10_empresa_importada_leer ON public.conta_erp10_empresa_importada FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -190620,6 +191280,19 @@ ALTER TABLE public.conta_erp10_subcuenta_salida ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_erp10_subcuenta_salida_leer ON public.conta_erp10_subcuenta_salida FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_erp10_tercero_importado; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_erp10_tercero_importado ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_erp10_tercero_importado conta_erp10_tercero_importado_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_erp10_tercero_importado_leer ON public.conta_erp10_tercero_importado FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -200784,12 +201457,36 @@ GRANT ALL ON FUNCTION public._conta_dominio_entrada(p_company uuid) TO service_r
 
 
 --
+-- Name: FUNCTION _conta_empresa_eliminando(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_empresa_eliminando(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_empresa_eliminando(p_company uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_empresa_en_mi_lista(p_company uuid); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public._conta_empresa_en_mi_lista(p_company uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_empresa_en_mi_lista(p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public._conta_empresa_en_mi_lista(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_empresa_filas(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_empresa_filas(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_empresa_filas(p_company uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_empresa_por_que_no_eliminar(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_empresa_por_que_no_eliminar(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_empresa_por_que_no_eliminar(p_company uuid) TO service_role;
 
 
 --
@@ -207740,6 +208437,15 @@ GRANT ALL ON FUNCTION public.conta_acceso_rol_cambiado(p_account_id uuid, p_user
 
 
 --
+-- Name: FUNCTION conta_activar_empresa(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_activar_empresa(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_activar_empresa(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_activar_empresa(p_company uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_ajustes_compras_guardar(p_company uuid, p_recibe boolean, p_apuntar_seguro boolean, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -209704,6 +210410,24 @@ GRANT ALL ON FUNCTION public.conta_empresa_dias_guardar(p_company uuid, p_dia_ci
 
 
 --
+-- Name: FUNCTION conta_empresa_eliminar(p_company uuid, p_confirmacion_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_empresa_eliminar(p_company uuid, p_confirmacion_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_empresa_eliminar(p_company uuid, p_confirmacion_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_empresa_eliminar(p_company uuid, p_confirmacion_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_empresa_eliminar_ver(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_empresa_eliminar_ver(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_empresa_eliminar_ver(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_empresa_eliminar_ver(p_company uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_empresa_fijar(p_company uuid, p_fijada boolean); Type: ACL; Schema: public; Owner: -
 --
 
@@ -210790,6 +211514,30 @@ GRANT ALL ON FUNCTION public.conta_ia_deshacer(p_registro uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.conta_ia_poner(p_company uuid, p_tabla text, p_campo text, p_valor jsonb, p_motivo text, p_origen text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_ia_poner(p_company uuid, p_tabla text, p_campo text, p_valor jsonb, p_motivo text, p_origen text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_ia_poner(p_company uuid, p_tabla text, p_campo text, p_valor jsonb, p_motivo text, p_origen text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_importar_empresa_erp10_alta(p_account uuid, p_datos jsonb, p_quien uuid, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_importar_empresa_erp10_alta(p_account uuid, p_datos jsonb, p_quien uuid, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_importar_empresa_erp10_alta(p_account uuid, p_datos jsonb, p_quien uuid, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_importar_empresa_erp10_fin(p_registro uuid, p_ok boolean, p_texto text, p_resultado jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_importar_empresa_erp10_fin(p_registro uuid, p_ok boolean, p_texto text, p_resultado jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_importar_empresa_erp10_fin(p_registro uuid, p_ok boolean, p_texto text, p_resultado jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_importar_empresa_erp10_terceros(p_company uuid, p_run uuid, p_bancos jsonb, p_terceros jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_importar_empresa_erp10_terceros(p_company uuid, p_run uuid, p_bancos jsonb, p_terceros jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_importar_empresa_erp10_terceros(p_company uuid, p_run uuid, p_bancos jsonb, p_terceros jsonb) TO service_role;
 
 
 --
@@ -224707,6 +225455,24 @@ GRANT ALL ON TABLE public.conta_eje_analitico TO service_role;
 
 
 --
+-- Name: TABLE conta_empresa_activada; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_empresa_activada TO anon;
+GRANT ALL ON TABLE public.conta_empresa_activada TO authenticated;
+GRANT ALL ON TABLE public.conta_empresa_activada TO service_role;
+
+
+--
+-- Name: TABLE conta_empresa_eliminada; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_empresa_eliminada TO anon;
+GRANT ALL ON TABLE public.conta_empresa_eliminada TO authenticated;
+GRANT ALL ON TABLE public.conta_empresa_eliminada TO service_role;
+
+
+--
 -- Name: TABLE conta_empresa_usuario; Type: ACL; Schema: public; Owner: -
 --
 
@@ -224796,6 +225562,15 @@ GRANT ALL ON TABLE public.conta_erp10_cobro_asiento TO service_role;
 
 
 --
+-- Name: TABLE conta_erp10_empresa_importada; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_erp10_empresa_importada TO anon;
+GRANT ALL ON TABLE public.conta_erp10_empresa_importada TO authenticated;
+GRANT ALL ON TABLE public.conta_erp10_empresa_importada TO service_role;
+
+
+--
 -- Name: TABLE conta_erp10_envio; Type: ACL; Schema: public; Owner: -
 --
 
@@ -224872,6 +225647,15 @@ GRANT SELECT ON TABLE public.conta_erp10_salido_en_otra TO authenticated;
 
 GRANT ALL ON TABLE public.conta_erp10_subcuenta_salida TO service_role;
 GRANT SELECT ON TABLE public.conta_erp10_subcuenta_salida TO authenticated;
+
+
+--
+-- Name: TABLE conta_erp10_tercero_importado; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_erp10_tercero_importado TO anon;
+GRANT ALL ON TABLE public.conta_erp10_tercero_importado TO authenticated;
+GRANT ALL ON TABLE public.conta_erp10_tercero_importado TO service_role;
 
 
 --
