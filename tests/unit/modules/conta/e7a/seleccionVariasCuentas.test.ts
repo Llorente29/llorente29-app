@@ -8,8 +8,8 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  colgadas, conDesplegable, conPestanas, cuentasQueEncajan, deLaBase, filasDeCuenta, pestanas, queLista, vistaDeFabrica,
-  type EmpresaLista, type ListaSeleccion,
+  colgadas, conDesplegable, conEstrellas, conPestanas, cuentasQueEncajan, deLaBase, filasDeCuenta, pestanas, queLista, vistaDeFabrica,
+  type EmpresaLista, type EstrellasPendientes, type ListaSeleccion,
 } from '@/modules/conta/seleccion/modelo'
 import type { CuentaMia } from '@/modules/multitenancy/lib/misEmpresas'
 
@@ -141,5 +141,40 @@ describe('E7a2 · cada despacho con su lista; los clientes con cuenta propia, de
     expect(conDesplegable(ps.slice(0, 5))).toBe(false)
     expect(cuentasQueEncajan(ps, 'panaderia').map((p) => p.id)).toEqual(['c3'])
     expect(cuentasQueEncajan(ps, '  ')).toHaveLength(7)
+  })
+})
+
+// La estrella recién puesta no se pierde con una lectura que salió antes de que la base la guardara (09/12).
+describe('E7a2 · la estrella recién puesta frente a lecturas viejas (conEstrellas)', () => {
+  const lista = (fijada: boolean): ListaSeleccion => ({ ...deLaBase({ empresas: [] }), empresas: [fila('A', 'desp', { fijada }), fila('B', 'desp')] })
+
+  it('sin estrellas pendientes, la lectura tal cual', () => {
+    const l = lista(false)
+    expect(conEstrellas(l, 1, new Map())).toBe(l)
+  })
+
+  it('mientras la base no contesta, la lectura vieja lleva la estrella encima', () => {
+    const m: EstrellasPendientes = new Map([['A', { fijada: true, hasta: null }]])
+    const l = conEstrellas(lista(false), 7, m)
+    expect(l.empresas.find((e) => e.empresa === 'A')?.fijada).toBe(true)
+    expect(l.empresas.find((e) => e.empresa === 'B')?.fijada).toBe(false)
+    expect(m.size).toBe(1)
+  })
+
+  it('una lectura salida antes de que la base contestara (igual o anterior) también la lleva encima', () => {
+    const m: EstrellasPendientes = new Map([['A', { fijada: true, hasta: 3 }]])
+    expect(conEstrellas(lista(false), 3, m).empresas[0].fijada).toBe(true)
+    expect(m.size).toBe(1)
+  })
+
+  it('una lectura salida después ya es la verdad: manda lo de la base y la estrella deja de estar pendiente', () => {
+    const m: EstrellasPendientes = new Map([['A', { fijada: true, hasta: 3 }]])
+    expect(conEstrellas(lista(false), 4, m).empresas[0].fijada).toBe(false)
+    expect(m.size).toBe(0)
+  })
+
+  it('quitar la estrella también se conserva', () => {
+    const m: EstrellasPendientes = new Map([['A', { fijada: false, hasta: null }]])
+    expect(conEstrellas(lista(true), 2, m).empresas[0].fijada).toBe(false)
   })
 })

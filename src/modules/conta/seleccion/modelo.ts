@@ -407,3 +407,19 @@ export function piezasDe(grupos: Grupo[]): Pieza[] {
   }
   return out
 }
+
+/**
+ * La estrella recién puesta, mientras una lectura vieja pueda traerla como estaba. `hasta`: el número de la última lectura
+ * salida cuando la base contestó (null: aún sin contestar).
+ */
+export type EstrellasPendientes = Map<string, { fijada: boolean; hasta: number | null }>
+
+/**
+ * Lo que llega de la lectura número `n`, con las estrellas pendientes encima. Una lectura salida DESPUÉS de que la base
+ * guardara la estrella ya es la verdad: la estrella deja de estar pendiente (se borra del mapa).
+ */
+export function conEstrellas(l: ListaSeleccion, n: number, estrellas: EstrellasPendientes): ListaSeleccion {
+  for (const [id, x] of estrellas) if (x.hasta !== null && n > x.hasta) estrellas.delete(id)
+  if (!estrellas.size) return l
+  return { ...l, empresas: l.empresas.map((e) => { const x = e.empresa ? estrellas.get(e.empresa) : undefined; return x ? { ...e, fijada: x.fijada } : e }) }
+}

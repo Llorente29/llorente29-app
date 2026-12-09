@@ -28,9 +28,9 @@ import { useIsMobile } from '@/shell/useIsMobile'
 import { apuntarAbierta, fijarEmpresa, leerResponsables, leerSeleccion, type Persona } from '@/modules/conta/services/seleccionEmpresaService'
 import { SeleccionContexto, esCtrlE, useSeleccionEmpresa, type ValorSeleccion } from './contexto'
 import {
-  AUN_NO, FILTROS_DE_FABRICA, conDesplegable, conPestanas, contador, enFila, filasDeCuenta, grupos as hacerGrupos, marcadaAlEmpezar,
+  AUN_NO, FILTROS_DE_FABRICA, conDesplegable, conEstrellas, conPestanas, contador, enFila, filasDeCuenta, grupos as hacerGrupos, marcadaAlEmpezar,
   mover, pestanas as hacerPestanas, porQueNoSeAbre, queLista, rotulo, TECLAS, vistaDeFabrica, type EmpresaLista, type Filtros, type Grupo,
-  type ListaSeleccion,
+  type EstrellasPendientes, type ListaSeleccion,
 } from './modelo'
 import { BarraFiltros, Contador, DesplegableCuentas, PestanasCuentas, Rejilla } from './piezas'
 import './seleccion.css'
@@ -72,18 +72,28 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
   const [otras, setOtras] = useState<{ vuelta: number; listas: Record<string, ListaSeleccion | 'error'> }>({ vuelta: 0, listas: {} })
   const listasOtras = useMemo(() => (otras.vuelta === vuelta ? otras.listas : {}), [otras, vuelta])
   const pidiendo = useRef(new Set<string>())
+  // La estrella recién puesta no se pierde: una lectura que salió ANTES de que la base la guardara la traería como estaba.
+  // Cada lectura lleva su número; cada estrella, el de la última lectura salida cuando la base contestó (o null, aún sin
+  // contestar). Lo que llega de una lectura igual o anterior lleva encima las estrellas pendientes; una posterior ya es
+  // la verdad y las borra.
+  const lecturas = useRef(0)
+  const estrellas = useRef<EstrellasPendientes>(new Map())
+  const leer = useCallback(async (despacho: string | null): Promise<ListaSeleccion> => {
+    const n = ++lecturas.current
+    return conEstrellas(await leerSeleccion(despacho), n, estrellas.current)
+  }, [])
 
   useEffect(() => {
     if (!userId) return
     let vivo = true
-    leerSeleccion()
+    leer(null)
       .then((l) => {
         if (!vivo) return
         setLista(l); setError(null)
       })
       .catch((e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }
-  }, [userId, accountId, vuelta])
+  }, [userId, accountId, vuelta, leer])
 
   // Al entrar (estado 1): un despacho la ve una vez por sesión del navegador, en el marco del núcleo. Se mira una sola
   // vez, cuando ya se sabe el marco y se ha leído la lista (el marco se sabe después de la primera lectura).
@@ -122,11 +132,11 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
     if (pidiendo.current.has(clave)) return
     pidiendo.current.add(clave)
     const guardar = (x: ListaSeleccion | 'error') => setOtras((o) => ({ vuelta, listas: { ...(o.vuelta === vuelta ? o.listas : {}), [despacho]: x } }))
-    leerSeleccion(despacho).then(guardar).catch((e: unknown) => {
+    leer(despacho).then(guardar).catch((e: unknown) => {
       console.error('[selección] no se ha podido leer la lista del despacho', e)
       guardar('error')
     })
-  }, [vuelta])
+  }, [vuelta, leer])
   const elegir = empresas?.elegir
   const abrir = useCallback(async (e: EmpresaLista): Promise<string | null> => {
     const no = porQueNoSeAbre(e)
@@ -156,7 +166,12 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
       setOtras((o) => ({ ...o, listas: Object.fromEntries(Object.entries(o.listas).map(([k, l]) => [k, l === 'error' ? l : en(l)])) }))
     }
     poner(!e.fijada)
-    try { await fijarEmpresa(id, !e.fijada) } catch (x) {
+    estrellas.current.set(id, { fijada: !e.fijada, hasta: null })
+    try {
+      await fijarEmpresa(id, !e.fijada)
+      estrellas.current.set(id, { fijada: !e.fijada, hasta: lecturas.current })
+    } catch (x) {
+      estrellas.current.delete(id)
       poner(e.fijada)
       throw x
     }
