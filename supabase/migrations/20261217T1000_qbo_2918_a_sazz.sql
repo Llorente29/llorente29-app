@@ -14,8 +14,8 @@
 -- persona (cliente 902) y la paga la sociedad (cliente 894), la que Cegid facturaba hasta octubre por esa cuota.
 --
 -- Qué cambia:
---   1 · La factura: party_id, el cliente (customer: nombre del cliente 894 de Cegid, NIF de su ficha y su domicilio de
---       customer_fiscal partido en calle, CP, ciudad y provincia con la función del alta, _x27c_partir_domicilio) y el PDF:
+--   1 · La factura: party_id, el cliente (customer: como al hacer una factura, conta_venta_guardar, desde la ficha del 894
+--       que QBO corrigió en la pantalla el 09/12: nombre fiscal, NIF, calle, CP, población y provincia) y el PDF:
 --       pdf_path, pdf_sha256 y pdf_bytes a null y fuera el documento «factura_expedida» de su asiento, para rehacerlo con
 --       «Hacer los N PDF que faltan» (como la A13; el archivo viejo se queda en el almacén sin que nada lo apunte).
 --       La huella de la factura (Verifactu) NO cambia: lleva emisor|número|fecha|total|anterior, no el cliente.
@@ -41,7 +41,7 @@
 --       su código de Cegid (_conta_cegid_atar, Q10: sin él «Facturar el mes» no la emite). La del 902 se queda sin
 --       cliente de GoCardless (no le queda ninguno) y con su código.
 --       Las cuotas que paga ese cliente de GoCardless (3 conta_linea, 2 conta_tarifa y su conta_gc_importacion), a la
---       ficha del 894: son las suyas (gestoría mensual y laboral de sus trabajadores).
+--       ficha del 894: son las suyas (gestoría mensual y laboral de sus trabajadores; Julio lo confirmó el 09/12, 21:26).
 --   No toca: las líneas mandadas a Cegid en noviembre (conta_cegid_incidencia, historial de Cegid), lo leído de GoCardless
 --   (conta_gc_cobro, conta_gc_cobro_factura: el cobro sigue en la misma factura), el número, la fecha ni los importes, ni
 --   la salida a ERP10 (conta_erp10_envio y conta_erp10_salida_partida: allí se cambia a mano, la 1/3098 y los asientos
@@ -50,7 +50,7 @@
 -- PARA, sin tocar nada, si: la factura, sus asientos o sus apuntes no están como se midieron el 09/12; se ha enviado al
 -- cliente; está en Verifactu con otro estado; el IVA de noviembre está presentado o el mes, cerrado; algún apunte está en
 -- un modelo calculado; la cadena tiene un eslabón roto que no sea de la A21b; la 43000894 no es la del 894 o está cerrada;
--- el NIF de la ficha del 894 no es el de su cliente de Cegid; el domicilio no se parte en calle, CP y ciudad; alguien ya
+-- el NIF de la ficha del 894 no es el de su cliente de Cegid; la ficha del 894 no tiene entero su nombre o su domicilio; alguien ya
 -- decidió a mano esos clientes de GoCardless; el código 894 ya lo tiene una ficha.
 -- Al final, la comprobación: la factura con el cliente nuevo y su misma huella; los tres asientos cuadrados, con la 894 y
 -- sin la 902; la cadena entera sin un eslabón roto; el enlace elegido del 894 y nada del 902 en GoCardless; ninguna otra
@@ -102,7 +102,7 @@ declare
   v_lineas  constant uuid[] := array['fe8dda13-cbf8-47ca-8d6a-aef0e32c75cb', '6d989834-f6fe-4474-8071-047bef01a362', 'eb1cd1dc-f0c6-4adc-b7a0-062e2ed6e42b']::uuid[];
   v_tarifas constant uuid[] := array['2e5d8289-82b3-431d-8452-1690ab53bc9b', '1cfc8478-fff3-4375-8438-1a11513f5a46']::uuid[];
   v_lote   constant uuid := gen_random_uuid();
-  v_f public.customer_invoice; v_nombre text; v_nombre_antes text; v_nif text; v_dir jsonb; v_cf public.customer_fiscal;
+  v_f public.customer_invoice; v_nombre text; v_nombre_antes text; v_nif text; v_cf public.customer_fiscal;
   v_cli jsonb; v_seq bigint; v_prev text; v_n int; v_rotos int := 0; r record; v_gc text; v_frase text; v_id uuid;
   v_otras_f text; v_otras_e text; v_otras_l text; v_cab jsonb; v_lin jsonb;
 begin
@@ -171,15 +171,13 @@ begin
                                                            from public.conta_cegid_cliente where company_id = v_e and codigo = v_cod_n) then
     raise exception 'QBO 2918 · 1000: la ficha del 894 y el cliente 894 de Cegid no tienen el mismo NIF. No se toca nada.';
   end if;
-  select nullif(btrim(nombre_fiscal), '') into v_nombre from public.conta_cegid_cliente where company_id = v_e and codigo = v_cod_n;
-  if v_nombre is null or v_nombre is distinct from (select name from public.company_account where id = v_c894) then
-    raise exception 'QBO 2918 · 1000: el nombre fiscal del 894 en Cegid no es el de su 43000894. No se toca nada.';
-  end if;
+  -- El cliente de la factura sale de la ficha del 894, como al hacer una factura (conta_venta_guardar): su nombre fiscal, su
+  -- NIF y su domicilio (calle, CP, población y provincia), que QBO corrigió en la pantalla el 09/12. Tiene que estar entero.
   select * into v_cf from public.customer_fiscal where party_id = v_nueva;
-  v_dir := public._x27c_partir_domicilio(v_cf.fiscal_street);
-  if v_cf.party_id is null or coalesce(v_dir->>'calle', '') = '' or coalesce(v_dir->>'ciudad', '') = ''
-     or (v_dir->>'cp') is distinct from v_cf.fiscal_postal_code then
-    raise exception 'QBO 2918 · 1000: el domicilio de la ficha del 894 no se parte en calle, CP y ciudad. No se toca nada.';
+  v_nombre := nullif(btrim(coalesce(v_cf.legal_name, (select name from public.party where id = v_nueva))), '');
+  if v_cf.party_id is null or v_nombre is null or coalesce(btrim(v_cf.fiscal_street), '') = '' or coalesce(v_cf.fiscal_postal_code, '') !~ '^\d{5}$'
+     or coalesce(btrim(v_cf.fiscal_city), '') = '' then
+    raise exception 'QBO 2918 · 1000: la ficha del 894 no tiene entero su nombre fiscal o su domicilio (calle, CP y población). No se toca nada.';
   end if;
   -- La cadena: los eslabones rotos, solo los de la A21b (y cada uno, con su huella guardada con la cuenta de antes).
   select min(chain_seq) into v_seq from public.journal_entry where id = any (v_entries);
@@ -271,8 +269,8 @@ begin
 
   -- 1 · LA FACTURA. -------------------------------------------------------------------------------------------------
   v_cli := jsonb_strip_nulls(jsonb_build_object('nombre', v_nombre, 'nif', (select tax_id from public.party where id = v_nueva),
-             'tipo_nif', v_cf.tax_id_type, 'pais', coalesce(v_cf.country_code, 'ES'),
-             'calle', v_dir->>'calle', 'cp', v_dir->>'cp', 'ciudad', v_dir->>'ciudad', 'provincia', coalesce(v_dir->>'provincia', v_cf.fiscal_province)));
+             'tipo_nif', v_cf.tax_id_type, 'pais', coalesce(v_cf.country_code, 'ES'), 'calle', v_cf.fiscal_street, 'cp', v_cf.fiscal_postal_code,
+             'ciudad', v_cf.fiscal_city, 'provincia', v_cf.fiscal_province, 'nif_comprobado', v_cf.tax_id_check_status = 'valid'));
   update public.customer_invoice set party_id = v_nueva, customer = v_cli, pdf_path = null, pdf_sha256 = null, pdf_bytes = null, updated_at = now()
    where id = v_inv;
   delete from public.journal_entry_document d using public.conta_respaldo_2918_sazz x

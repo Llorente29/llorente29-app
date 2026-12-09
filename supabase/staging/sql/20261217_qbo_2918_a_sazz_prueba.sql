@@ -80,10 +80,11 @@ begin
   insert into public.company (id, account_id, legal_name, trade_name, tax_id) values (v_e, v_acc, 'Gestoría de Prueba 2918', 'Gestoría 2918', '00000000T');
   insert into public.fiscal_year (id, account_id, company_id, code, starts_on, ends_on, status, origin) values (v_fy, v_acc, v_e, '2026', '2026-01-01', '2026-12-31', 'open', 'folvy');
   insert into public.party (id, account_id, name, tax_id) values
-    (v_vieja, v_acc, 'Persona Inventada', '00000001R'), (v_nueva, v_acc, 'SOCIEDAD INVENTADA SL (PERSONA INVENTADA)', '00000002W'), (v_otro, v_acc, 'Otro Cliente', '00000003A');
-  insert into public.customer_fiscal (party_id, account_id, legal_name, fiscal_street, fiscal_postal_code, country_code) values
-    (v_vieja, v_acc, 'Persona Inventada', 'Calle Inventada 1', '28003', 'ES'),
-    (v_nueva, v_acc, 'SOCIEDAD INVENTADA SL (PERSONA INVENTADA)', 'CALLE INVENTADA NUM 61 Planta 1 Pta. 28 28006 MADRID', '28006', 'ES');
+    (v_vieja, v_acc, 'Persona Inventada', '00000001R'), (v_nueva, v_acc, 'SOCIEDAD INVENTADA S.L.', '00000002W'), (v_otro, v_acc, 'Otro Cliente', '00000003A');
+  -- La ficha del 894, como la dejó QBO en la pantalla el 09/12: nombre sin el administrador y domicilio partido.
+  insert into public.customer_fiscal (party_id, account_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province, country_code, tax_id_type, notes) values
+    (v_vieja, v_acc, 'Persona Inventada', 'Calle Inventada 1', '28003', 'Madrid', 'Madrid', 'ES', null, null),
+    (v_nueva, v_acc, 'SOCIEDAD INVENTADA S.L.', 'Calle Inventada 61, planta 1, puerta 28', '28006', 'Madrid', 'Madrid', 'ES', 'nif_es', 'Administradora: Persona Inventada');
   insert into public.company_account (id, account_id, company_id, plan, code, template_code, name, kind, source) values
     (v_c902, v_acc, v_e, 'pymes', '43000902', '430', 'Persona Inventada', 'own', 'manual'),
     (v_c894, v_acc, v_e, 'pymes', '43000894', '430', 'SOCIEDAD INVENTADA S.L.', 'own', 'manual'),
@@ -228,9 +229,9 @@ declare
   v_f public.customer_invoice; n int;
 begin
   select * into v_f from public.customer_invoice where id = v_inv;
-  if v_f.party_id <> v_nueva or v_f.customer <> jsonb_build_object('nombre', 'SOCIEDAD INVENTADA S.L.', 'nif', '00000002W', 'pais', 'ES',
-       'calle', 'CALLE INVENTADA NUM 61 Planta 1 Pta. 28', 'cp', '28006', 'ciudad', 'MADRID', 'provincia', 'MADRID') then
-    raise exception 'PRUEBA 2918 · 3: la factura no tiene el cliente 894 con su domicilio partido: %.', v_f.customer;
+  if v_f.party_id <> v_nueva or v_f.customer <> jsonb_build_object('nombre', 'SOCIEDAD INVENTADA S.L.', 'nif', '00000002W', 'tipo_nif', 'nif_es', 'pais', 'ES',
+       'calle', 'Calle Inventada 61, planta 1, puerta 28', 'cp', '28006', 'ciudad', 'Madrid', 'provincia', 'Madrid') then
+    raise exception 'PRUEBA 2918 · 3: la factura no tiene el cliente 894 con los datos de su ficha: %.', v_f.customer;
   end if;
   if v_f.hash <> encode(sha256(convert_to(concat_ws('|', '00000000T', '2026/1/2918', '2026-11-30', '242.00', md5('anterior') || md5('anterior2')), 'UTF8')), 'hex')
      or v_f.pdf_path is not null or v_f.pdf_sha256 is not null or v_f.total <> 242 or v_f.number_text <> '2026/1/2918' then
