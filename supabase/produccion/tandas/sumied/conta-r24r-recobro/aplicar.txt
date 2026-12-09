@@ -1,0 +1,11 @@
+# R24r · Impagados: el recobro encima de la lista del mes (09/12). Rama conta/r24r-recobro. Se ensaya y se aplica desde
+# main nombrando esta rama, antes de fusionar.
+#
+#   0010  Solo añade: las tablas del recobro (ajustes, paradas y avisos; vacías, las mismas columnas que las de #892 más
+#         las del R24r), conta_impagados (solo lee) y los ajustes, «Reclamar solo» (apagado), parar e incobrable. No
+#         escribe en nada que exista.
+#
+# Aplicarla no enciende nada: «Reclamar solo» nace apagado y no hay nada que mande. Nada en el camino del pedido. El real lo
+# lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r24r-recobro.sql
+supabase/migrations/20261210T0010_r24r_recobro.sql

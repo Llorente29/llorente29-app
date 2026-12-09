@@ -1,0 +1,19 @@
+{
+ "_que": "R24r · contexto medido en PRODUCCIÓN en SOLO LECTURA el 10/12 a las 00:15 (Madrid): no existe ninguna de las tablas que añade (conta_recobro_ajuste, conta_recobro_parada, conta_recobro_aviso) ni ninguna función con «recobro» o «impagad» en el nombre; existen las que usa (conta_recibo_control con las columnas de la A19, conta_gc_cobro.devuelto_el de la A31, _s01_proveedor_enlace, belongs_to_account, current_user_is_admin_of, current_user_is_admin_or_manager_of, conta_nombre_actor). En STAGING las tres tablas ya están, de la rama de #892 (W05): por eso la 0010 las crea con las mismas columnas y añade las suyas con add column. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-09T23:15Z",
+ "tanda": {
+  "supabase/migrations/20261210T0010_r24r_recobro.sql": "f857ffbc08f40a09609ef147ded6dd84"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -8,6 +8,9 @@
 //     mucho 3 avisos: días 0, 3 y 6. El día 9 pasa a «Lo decide QBO». Los días y el número de avisos se cambian
 //     en Ajustes › Cobros (éstos, de serie).
 //   · El enlace lleva el recargo por devuelto: concepto 0018, 1,65 € + IVA 21 % = 2,00 €.
+//   · R24r (09/12): el TPV Redsys de QBO no está configurado. Mientras no lo esté, el aviso sale SIN enlace, con el IBAN
+//     de la empresa para pagar por transferencia, y queda marcado «falta el TPV». El recargo va igual (2,00 € por cuota
+//     devuelta; 0 si no se llegó a cargar). No se inventa ninguna configuración de Redsys.
 //   · Siempre hay una confirmación antes de lanzar: el calendario PREPARA los avisos de hoy, pero no sale ninguno sin
 //     que una persona de QBO lo confirme («Enviar los N avisos», o «Reclamar» a mano para uno).
 //   · Con «Reclamar solo» apagado (de serie; solo lo enciende Julio) no sale nada, ni con confirmación.
@@ -120,10 +123,15 @@ export interface ReciboEnRecobro {
   /** El mes del recibo (AAAA-MM). */
   mes: string
   devueltoCent: number
+  /** R24r · El recargo de este recibo: 2,00 € por cuota devuelta (0 si no se llegó a cargar). Sin él, 2,00 €. */
+  recargoCent?: number
   devueltoEl: string
   parada: Parada
   avisosEnviados: readonly string[]
 }
+
+/** R24r · Cómo paga el cliente: con el enlace (hace falta el TPV) o por transferencia al IBAN de la empresa. */
+export type FormaDePago = { tipo: 'enlace' } | { tipo: 'transferencia'; iban: string }
 
 export interface AvisoPreparado {
   reciboId: string
@@ -132,8 +140,10 @@ export interface AvisoPreparado {
   n: number
   de: number
   devueltoCent: number
-  /** Lo que paga con el enlace: lo devuelto más 2,00 € de recargo. */
+  /** Lo que paga: lo devuelto más el recargo (2,00 € por cuota devuelta). */
   enlaceCent: number
+  /** R24r · Sin TPV, el aviso va con el IBAN y sin enlace: «falta el TPV». */
+  faltaTpv: boolean
   /** Así le llega (borrador: el texto lo aprueban Julio y QBO antes de encender). */
   vistaPrevia: string
 }
@@ -145,22 +155,32 @@ const euros = (cent: number) => {
 }
 
 /** El texto del aviso, para la vista previa. Borrador: no sale a nadie hasta que Julio y QBO lo aprueben. */
-export function textoAviso(r: Pick<ReciboEnRecobro, 'emisor' | 'mes' | 'devueltoCent'>, n: number, de: number): string {
+export function textoAviso(r: Pick<ReciboEnRecobro, 'emisor' | 'mes' | 'devueltoCent' | 'recargoCent'>, n: number, de: number, pago: FormaDePago = { tipo: 'enlace' }): string {
   const mes = MES[Number(r.mes.slice(5, 7)) - 1] ?? r.mes
   const cual = n === 1 ? '' : n === de ? ' Es el último aviso.' : ` Es el aviso ${n} de ${de}.`
+  const recargo = r.recargoCent ?? RECARGO_DEVUELTO.totalCent
+  const total = `El total es ${euros(r.devueltoCent + recargo)}${recargo > 0 ? `: incluye ${euros(recargo)} de gastos de devolución` : ''}.`
+  if (pago.tipo === 'transferencia') {
+    return `Hola. El recibo de ${mes} (${euros(r.devueltoCent)}) nos ha llegado devuelto. Puedes pagarlo por transferencia a la cuenta ${pago.iban}, ` +
+      `indicando tu nombre y «recibo de ${mes}». ${total}${cual} Si ya lo has pagado, responde a este correo y lo miramos. Gracias, ${r.emisor}.`
+  }
   return `Hola. El recibo de ${mes} (${euros(r.devueltoCent)}) nos ha llegado devuelto. Puedes pagarlo aquí, con tarjeta, en un minuto: [enlace]. ` +
-    `El total es ${euros(importeEnlaceCent(r.devueltoCent))}: incluye ${euros(RECARGO_DEVUELTO.totalCent)} de gastos de devolución.${cual} Gracias, ${r.emisor}.`
+    `${total}${cual} Gracias, ${r.emisor}.`
 }
 
 /** La lista de cada día: los avisos que tocan hoy, preparados y SIN mandar. Salen solo con la confirmación. */
-export function avisosDeHoy(recibos: readonly ReciboEnRecobro[], hoy: string, ajustes: AjustesRecobro): { avisos: AvisoPreparado[]; decideQbo: string[]; frase: string } {
+export function avisosDeHoy(recibos: readonly ReciboEnRecobro[], hoy: string, ajustes: AjustesRecobro, pago: FormaDePago = { tipo: 'enlace' }): { avisos: AvisoPreparado[]; decideQbo: string[]; frase: string } {
   const avisos: AvisoPreparado[] = []
   const decideQbo: string[] = []
   for (const r of recibos) {
     if (r.devueltoCent <= 0) continue
     const c = calendario({ devueltoEl: r.devueltoEl, hoy, ajustes, parada: r.parada, avisosEnviados: r.avisosEnviados })
     if (c.tocaHoy?.tipo === 'aviso') {
-      avisos.push({ reciboId: r.reciboId, cliente: r.cliente, n: c.tocaHoy.n, de: ajustes.avisos, devueltoCent: r.devueltoCent, enlaceCent: importeEnlaceCent(r.devueltoCent), vistaPrevia: textoAviso(r, c.tocaHoy.n, ajustes.avisos) })
+      avisos.push({
+        reciboId: r.reciboId, cliente: r.cliente, n: c.tocaHoy.n, de: ajustes.avisos, devueltoCent: r.devueltoCent,
+        enlaceCent: r.devueltoCent + (r.recargoCent ?? RECARGO_DEVUELTO.totalCent), faltaTpv: pago.tipo !== 'enlace',
+        vistaPrevia: textoAviso(r, c.tocaHoy.n, ajustes.avisos, pago),
+      })
     } else if (c.tocaHoy?.tipo === 'decide_qbo') decideQbo.push(r.reciboId)
   }
   avisos.sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'))
@@ -173,6 +193,12 @@ export function avisosDeHoy(recibos: readonly ReciboEnRecobro[], hoy: string, aj
 export function textoConfirmar(avisos: readonly AvisoPreparado[]): string {
   const total = avisos.reduce((s, a) => s + a.enlaceCent, 0)
   const clientes = new Set(avisos.map((a) => a.cliente)).size
+  const sinTpv = avisos.length > 0 && avisos.every((a) => a.faltaTpv)
+  if (sinTpv) {
+    return avisos.length === 1
+      ? `¿Enviar el aviso a ${avisos[0].cliente}? Se le pide pagar ${euros(avisos[0].enlaceCent)} por transferencia (falta el TPV: va sin enlace).`
+      : `¿Enviar ${avisos.length} avisos a ${clientes} clientes? Se les pide pagar ${euros(total)} en total por transferencia (falta el TPV: van sin enlace).`
+  }
   return avisos.length === 1
     ? `¿Enviar el aviso a ${avisos[0].cliente}? Le llega un enlace de pago de ${euros(avisos[0].enlaceCent)}.`
     : `¿Enviar ${avisos.length} avisos a ${clientes} clientes? Les llegan enlaces de pago por ${euros(total)} en total.`
