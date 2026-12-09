@@ -1,0 +1,108 @@
+name: H55 · Comparar modelos de lectura (ocr-albaran, facturas reales)
+
+# QUÉ HACE (H55, 09/12)
+# Relee en PRODUCCIÓN, con la función desplegada (modo «comparar» de ocr-albaran), las lecturas de
+# scripts/conta/h55/sesiones.txt con el modelo que se elija y, si falla una comprobación, con el de
+# repaso; y compara campo a campo con lo que validó la persona (o, si no, con lo guardado).
+#
+#   · Las facturas NO salen de su sitio: las lee la función, en Supabase, y se las manda a Anthropic,
+#     como cada lectura de hoy. Aquí solo llegan aciertos (1/0), tokens, coste y tiempo.
+#   · No guarda nada en ninguna base.
+#   · CUÁNDO: después de fusionar y desplegar ocr-albaran (si no, la función contesta como antes y
+#     este workflow PARA diciéndolo).
+#   · La salida pasa por scripts/conta/salida-segura.mjs (el repositorio y el resumen son públicos).
+#   · Usa el secreto SUPABASE_ACCESS_TOKEN (el del despliegue) para pedir la clave de servicio en el
+#     momento, enmascarada, como «Medir el NIF del destinatario». No hay secreto nuevo.
+#   · Coste: con Haiku 5.5 y Sonnet 5.5 de repaso, del orden de 1 $ las 39 (las largas, más).
+
+on:
+  workflow_dispatch:
+    inputs:
+      modelo:
+        description: 'Modelo que lee primero.'
+        required: true
+        default: 'claude-haiku-5-5'
+      repaso:
+        description: 'Modelo de repaso para lo que no pasa las comprobaciones (vacío: sin repaso).'
+        required: false
+        default: 'claude-sonnet-5-5'
+
+concurrency:
+  group: comparar-modelos-ocr
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  comparar:
+    # El secreto vive en el entorno «despliegue», que solo admite ejecuciones de main.
+    environment: despliegue
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Proyecto y clave (enmascarada)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF=$(grep -E '^\s*project_id\s*=' supabase/config.toml | head -1 | sed -E 's/.*=\s*"?([a-z0-9]+)"?.*/\1/')
+          [ -n "$REF" ] || { echo "::error::No se pudo leer project_id de supabase/config.toml."; exit 1; }
+          curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" > /tmp/claves.json
+          KEY=$(jq -r '.[] | select(.name == "service_role") | .api_key' /tmp/claves.json | head -1)
+          rm -f /tmp/claves.json
+          [ -n "$KEY" ] && [ "$KEY" != "null" ] || { echo "::error::No se pudo obtener la clave de servicio."; exit 1; }
+          echo "::add-mask::$KEY"
+          # A ficheros del runner (no al registro): los pasos de después los leen de ahí.
+          printf '%s' "$REF" > /tmp/ref.txt
+          printf '%s' "$KEY" > /tmp/clave.txt
+
+      - name: La cuenta de cada lectura (solo lectura)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF=$(cat /tmp/ref.txt)
+          IDS=$(grep -E '^[0-9a-f-]{36}$' scripts/conta/h55/sesiones.txt | sed "s/.*/'&'/" | paste -sd, -)
+          SQL="select id, account_id from goods_receipt_ai_session where id in ($IDS)"
+          jq -n --arg q "$SQL" '{query: $q, read_only: true}' > /tmp/q.json
+          curl -sf -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+               --data @/tmp/q.json "https://api.supabase.com/v1/projects/$REF/database/query" > /tmp/sesiones.json
+
+      - name: Releer y comparar (de una en una)
+        env:
+          MODELO: ${{ inputs.modelo }}
+          REPASO: ${{ inputs.repaso }}
+        run: |
+          set -euo pipefail
+          REF=$(cat /tmp/ref.txt); KEY=$(cat /tmp/clave.txt)
+          : > /tmp/medidas.jsonl
+          n=0
+          while read -r fila; do
+            id=$(jq -r .id <<<"$fila"); cuenta=$(jq -r .account_id <<<"$fila")
+            cuerpo=$(jq -n --arg c "$cuenta" --arg s "$id" --arg m "$MODELO" --arg r "$REPASO" \
+                     '{account_id: $c, comparar: {sesiones: [$s], modelo: $m, repaso: (if $r == "" then null else $r end)}}')
+            curl -s --max-time 400 -X POST "https://$REF.supabase.co/functions/v1/ocr-albaran" \
+                 -H "Authorization: Bearer $KEY" -H "x-internal-key: $KEY" -H 'Content-Type: application/json' --data "$cuerpo" > /tmp/out.json || true
+            if ! jq -e '.medidas' /tmp/out.json >/dev/null 2>&1; then
+              if [ "$n" -eq 0 ]; then
+                echo "::error::La función desplegada no contesta en modo «comparar»: todavía no está desplegada la versión nueva de ocr-albaran. No se mide nada."
+                exit 1
+              fi
+              echo '{"medidas":[{"error":"sin respuesta"}]}' >> /tmp/medidas.jsonl
+            else
+              jq -c '{medidas: [.medidas[] | del(.sesion)]}' /tmp/out.json >> /tmp/medidas.jsonl
+            fi
+            n=$((n+1))
+          done < <(jq -c '.[]' /tmp/sesiones.json)
+
+      - name: Resumen (solo aciertos y cifras)
+        run: |
+          set -euo pipefail
+          echo "## Comparar modelos de lectura (los modelos, en las entradas del run)" >> "$GITHUB_STEP_SUMMARY"
+          node scripts/conta/h55/resumen.mjs < /tmp/medidas.jsonl | node scripts/conta/salida-segura.mjs | tee -a "$GITHUB_STEP_SUMMARY"
