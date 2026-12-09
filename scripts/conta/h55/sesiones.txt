@@ -1,0 +1,49 @@
+# H55 · Lecturas reales difíciles para comparar modelos (solo ids de goods_receipt_ai_session).
+# Elegidas el 09/12 en producción (solo lectura), seis por tipo; «*» en el comentario = factura
+# aprobada por la persona (la referencia es lo validado). Sin «*», la referencia es lo guardado (Opus 4.8).
+# abono (todas aprobadas)
+7afc2f46-aaa8-46d3-a2bf-f91b7b201527
+c0fe80f2-651f-4047-ad4d-78d54367ac3c
+d0021837-0536-492f-8b6f-958e5288fab9
+15c4a9e7-ec27-40b5-afcf-80e517805e88
+178b9b57-1aef-489f-bea5-bb17516baab9
+ab02571c-86b7-46fb-9263-0e17c2299816
+# foto (tickets y fotos; todas aprobadas)
+1700f92a-38c3-42ea-9f02-b2c8005e2de1
+4eaca770-7ede-470e-88c2-989bea6542c4
+5559b6db-93c7-4035-8a00-6eed929f32a4
+af03324f-1e25-4889-ac53-b63b72197673
+a7c236cc-cc28-4d72-8bb6-15f870643d78
+53cf9901-46d8-4103-aeda-cd42df575426
+# larga (cortada o 25+ líneas; la primera aprobada)
+dc9406be-f445-4377-b5c0-238bf6ba2542
+701f25fb-a480-43b4-90ae-71cfd555c0ac
+c828d372-bf5d-4d3e-9af9-16537b0225a0
+2cfdb196-d28a-424e-b118-17c904545e4a
+9fa7129c-c0c5-48af-8d88-834d535a6a9f
+098624a5-88e9-422c-ab56-fefe8d079097
+# proveedor extranjero (NIF de otro país; las tres primeras aprobadas)
+7684c539-421a-43a9-9fb4-048bcbf3854b
+76599d27-5ab0-4d2f-bdb6-55ae53505005
+93c91340-3a42-438c-8d9e-881122f03ad3
+f4b9a404-6f77-4bad-9a5c-78d2b8583424
+2b0e4d10-aff1-4031-8a66-378edb5e64c7
+4f54a93e-7c08-4b46-81b7-67450ca282b8
+# manuscrito (albaranes de Folvy; referencia: lo guardado)
+60e8a42e-c7e9-4d1d-9a1a-ccecd45aea87
+d922140e-b071-4fab-a84b-685e1d3da7b8
+dea188af-da24-4760-85c2-e3f89521048a
+453d0fde-c4d1-43d5-b44d-37b286d9d438
+38199ff6-825f-4cc4-a451-d3d265bec76c
+f9bd7d55-6103-424e-83af-122a9e050c95
+# confianza baja (la primera aprobada)
+be5ef15c-a583-4978-8d67-45a4b3368069
+37cc3b38-a1f2-4fb4-b74d-5ab1f6acd66c
+71e58872-3703-4226-9750-5f601186b843
+7fefe8a9-28d5-451c-9bd6-4db0069ecde0
+# tres o más tipos de IVA
+b220d055-1b6c-4064-b9b6-6c9b0dc7b427
+ddaa44d3-84a2-4b37-acd6-af97817cc53f
+bcccffff-b51d-460e-b959-cddb736ee002
+b7c377d4-5ce1-4a19-9750-c764b7ccbc28
+eeba9362-9c9e-4d18-b653-b656ba37a064
