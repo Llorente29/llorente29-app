@@ -1,6 +1,7 @@
 // src/modules/conta/services/parametrosEmpresaService.ts
 //
-// E5b · «Parámetros de empresa»: leer y guardar lo que ya existe, sin tablas nuevas.
+// E5b · «Parámetros de empresa»: leer y guardar. E5b2: los heredables se leen por su valor efectivo (conta_parametros_efectivos)
+// y los valores del despacho se guardan con conta_parametros_despacho_poner.
 //   · company_tax_profile: criterio de caja (vat_cash_basis), SII (sii) y prorrata (vat_prorata y su vat_prorata_pct, E5c:
 //     el único dato de la prorrata, el que leen las recibidas y el 303), que se cambian aquí; el plan y los dígitos, que
 //     se enseñan (se cambian en el plan contable).
@@ -8,24 +9,29 @@
 // Con la cuenta delante (regla 9), como el resto de la contabilidad. Lo que deja pasar la base lo deciden sus políticas.
 
 import { mensaje, tabla } from '@/modules/conta/services/bd'
+import { guardarValoresDespacho, leerParametrosEfectivos } from '@/modules/conta/services/parametrosEfectivosService'
 import { guardarEje, leerEjes } from '@/modules/conta/services/esqueletoService'
-import { NIVELES, nivelesAGuardar, perfilAGuardar, type Borrador, type DatosParametros } from '@/modules/conta/lib/parametrosEmpresa'
+import { despachoAGuardar, NIVELES, nivelesAGuardar, perfilAGuardar, type Borrador, type BorradorDespacho, type DatosParametros, type ValoresDespacho } from '@/modules/conta/lib/parametrosEmpresa'
 
 export async function leerParametros(accountId: string, companyId: string): Promise<DatosParametros> {
-  const [perfil, ejes] = await Promise.all([
-    tabla('company_tax_profile').select('vat_cash_basis, sii, vat_prorata, vat_prorata_pct, chart_kind, account_digits')
+  const [perfil, ejes, ef] = await Promise.all([
+    tabla('company_tax_profile').select('chart_kind, account_digits')
       .eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
     leerEjes(accountId, companyId),
+    // E5b2: el criterio de caja, el SII y la prorrata, con su valor efectivo y de dónde sale (un solo sitio, en la base).
+    leerParametrosEfectivos(companyId),
   ])
   if (perfil.error) throw new Error(mensaje('No se han podido leer los parámetros de la empresa', perfil.error))
   const p = perfil.data as Record<string, unknown> | null
   return {
     conPerfil: !!p,
-    criterioCaja: p?.vat_cash_basis === true,
-    sii: p?.sii === true,
+    criterioCaja: ef.criterioCaja,
+    sii: ef.sii,
     planPymes: (p?.chart_kind ?? 'pymes') === 'pymes',
     digitos: typeof p?.account_digits === 'number' ? p.account_digits : 8,
-    prorrata: p?.vat_prorata === true && p.vat_prorata_pct !== null && p.vat_prorata_pct !== undefined ? Number(p.vat_prorata_pct) : null,
+    prorrata: ef.prorrata,
+    origen: ef.origen,
+    despacho: ef.delDespacho,
     niveles: ejes === null ? null : NIVELES.map((n) => {
       const f = ejes.find((x) => x.eje === n.eje)
       return { eje: n.eje, existe: !!f, activo: f?.activo ?? false, nombre: f?.nombre ?? n.deSerie, plural: f?.nombrePlural ?? (f ? '' : n.plural) }
@@ -54,4 +60,16 @@ export async function guardarParametros(accountId: string, companyId: string, us
     const motivo = e instanceof Error ? e.message : String(e)
     throw new Error(hechos.length ? `${motivo} (sí se ha guardado ${hechos.join(' y ')}).` : motivo, { cause: e })
   }
+}
+
+/** E5b2 · Guarda los valores comunes del despacho; devuelve la frase de la base (cuántas empresas los heredan). */
+export async function guardarDespacho(accountId: string, v: ValoresDespacho, b: BorradorDespacho): Promise<string> {
+  const datos = despachoAGuardar(v, b)
+  if (!datos) return 'No había nada que guardar.'
+  const r = await guardarValoresDespacho(accountId, {
+    ...(datos.vat_cash_basis != null ? { vat_cash_basis: datos.vat_cash_basis } : {}),
+    ...(datos.sii != null ? { sii: datos.sii } : {}),
+    ...(datos.vat_prorata != null ? { vat_prorata: datos.vat_prorata, vat_prorata_pct: datos.vat_prorata_pct ?? null } : {}),
+  })
+  return r.texto
 }

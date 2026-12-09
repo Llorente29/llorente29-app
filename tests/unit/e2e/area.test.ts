@@ -18,6 +18,9 @@ const RAMAS = {
   'conta/c02c-traer': ['tests/e2e/conta/c02c', ...COMUN],
   'conta/c04-fusionar': ['tests/e2e/conta/c04', ...COMUN],
   'conta/c03-terceros': ['tests/e2e/conta/c03', ...COMUN],
+  // 09/12: la carpeta propia antes que la del frente; sin carpeta, solo el juego común.
+  'conta/d5-inicio-administracion': ['tests/e2e/conta/d5', ...COMUN],
+  'conta/d6-aspecto-nuevo-de-serie': [...COMUN],
   'conta/cierre-mes': ['tests/e2e/conta/cierre', ...COMUN],
   'conta/w02-staging-al-dia': COMUN,
 }

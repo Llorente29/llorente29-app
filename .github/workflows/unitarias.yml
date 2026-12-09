@@ -13,7 +13,9 @@ name: Unitarias por producto
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened]
+    # CI · reducir minutos (09/12): en un PR BORRADOR no corren; al marcarlo
+    # listo (ready_for_review), sí, y desde ahí en cada push. Igual que la e2e.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -24,6 +26,7 @@ concurrency:
 
 jobs:
   unitarias:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

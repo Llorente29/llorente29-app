@@ -15,6 +15,7 @@ import {
 
 const SIN: DatosParametros = {
   conPerfil: true, criterioCaja: false, sii: false, planPymes: true, digitos: 8, prorrata: null,
+  origen: { criterioCaja: 'empresa', sii: 'empresa', prorrata: 'empresa' }, despacho: null,
   niveles: [
     { eje: 'local', existe: true, activo: true, nombre: 'Local', plural: 'Locales' },
     { eje: 'marca', existe: false, activo: false, nombre: 'Marca', plural: 'Marcas' },
@@ -109,11 +110,12 @@ describe('E5c · la ventana: la casilla y, marcada, el %', () => {
 
 describe('E5c · nadie más lee ni guarda la prorrata vieja (company.vat_prorrata_pct)', () => {
   const lee = (r: string) => readFileSync(r, 'utf8')
-  it('las recibidas, la ficha y Parámetros leen company_tax_profile', () => {
+  it('las recibidas, la ficha y Parámetros leen la prorrata efectiva', () => {
     for (const f of ['src/modules/conta/services/prorrataService.ts', 'src/modules/conta/services/propuestasLibroService.ts', 'src/modules/conta/services/parametrosEmpresaService.ts']) {
       expect(lee(f)).not.toMatch(/select\('vat_prorrata_pct'\)|tabla\('company'\)\.select\('vat_prorrata/)
     }
-    expect(lee('src/modules/conta/services/prorrataService.ts')).toContain("tabla('company_tax_profile').select('vat_prorata, vat_prorata_pct')")
+    // E5b2: la de la empresa, la efectiva (la suya o la del despacho), de un solo sitio.
+    expect(lee('src/modules/conta/services/prorrataService.ts')).toContain('leerParametrosEfectivos(companyId)')
     expect(lee('src/modules/conta/services/prorrataService.ts')).not.toContain('conta_empresa_prorrata')
   })
   it('«Tus impuestos» ya no la guarda: la enseña y lleva a Parámetros', () => {

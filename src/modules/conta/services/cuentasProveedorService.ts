@@ -15,6 +15,7 @@
 // treasury_account, fiscal_year, vat_scheme, tax_form; company_account_link_set y
 // company_account_link_unset (0160).
 
+import { leerParametrosEfectivos } from '@/modules/conta/services/parametrosEfectivosService'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { CuentaPlan } from '@/modules/conta/lib/planVista'
@@ -46,8 +47,10 @@ export interface DatosCuentasProveedor {
 
 export async function cargarCuentasProveedor(accountId: string, companyId: string): Promise<DatosCuentasProveedor> {
   const sistemaOCuenta = `is_system.eq.true,account_id.eq.${accountId}`
-  const [perfiles, cuentas, enlaces, tasas, retenciones, bancos, regimenes, modelos, ejercicios] = await Promise.all([
-    leer(tabla('company_tax_profile').select('vat_prorata, vat_prorata_pct, vat_surcharge, vat_cash_basis, sii, tax_forms').eq('account_id', accountId).eq('company_id', companyId), 'el perfil fiscal'),
+  const [perfiles, ef, cuentas, enlaces, tasas, retenciones, bancos, regimenes, modelos, ejercicios] = await Promise.all([
+    leer(tabla('company_tax_profile').select('vat_surcharge, tax_forms').eq('account_id', accountId).eq('company_id', companyId), 'el perfil fiscal'),
+    // E5b2: el criterio de caja, el SII y la prorrata, los efectivos (los suyos o los del despacho).
+    leerParametrosEfectivos(companyId),
     // A25: el plan y los enlaces, enteros (más de 1.000 en una empresa grande).
     leerTodas((a, b) => tabla('company_account').select('id, code, template_code, name, plain_name, kind, status, is_common, source').eq('account_id', accountId).eq('company_id', companyId).order('code').order('id').range(a, b), 'las cuentas de la empresa'),
     leerTodas((a, b) => tabla('company_account_link').select('company_account_id, entity, entity_id, role, source').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'los enlaces'),
@@ -65,9 +68,9 @@ export async function cargarCuentasProveedor(accountId: string, companyId: strin
   return {
     activo: cuentas.length > 0,
     perfil: {
-      vatProrata: p?.vat_prorata === true, vatProrataPct: p?.vat_prorata_pct === null || p?.vat_prorata_pct === undefined ? null : Number(p.vat_prorata_pct),
-      vatSurcharge: p?.vat_surcharge === true, vatCashBasis: p?.vat_cash_basis === true,
-      presenta347: formas.includes('347') && p?.sii !== true,
+      vatProrata: ef.prorrata !== null, vatProrataPct: ef.prorrata,
+      vatSurcharge: p?.vat_surcharge === true, vatCashBasis: ef.criterioCaja,
+      presenta347: formas.includes('347') && !ef.sii,
     },
     cuentas: cuentas.map((c) => ({
       id: String(c.id), code: String(c.code), templateCode: String(c.template_code), name: String(c.name), plainName: (c.plain_name as string) ?? null,

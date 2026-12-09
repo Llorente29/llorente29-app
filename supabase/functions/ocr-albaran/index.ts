@@ -52,6 +52,13 @@
 // mercancía con Folvy (company_purchase_setting.receives_goods). Si no, la factura entra con la cabecera
 // y sus líneas quedan sin leer («Leer las que faltan», en Folvy, si un día empieza a usarlo).
 //
+// H55 (09/12) · COMPARAR MODELOS. Con { account_id, comparar: { sesiones, modelo, repaso? } } (solo
+// llamada interna, no guarda nada) relee esas sesiones con `modelo` igual que la lectura de verdad (modo
+// factura si tienen factura; la larga, por partes) y, si falla una comprobación (lecturaEscalado.ts),
+// con `repaso`. Compara con lo que validó la persona (o, si no, con lo guardado) y devuelve SOLO aciertos
+// por campo, tokens, coste y tiempo: nada de lo leído. Lo lanza «H55 · Comparar modelos de lectura».
+// Lo que hace hoy la función, sin ese campo, no cambia.
+//
 // Auth: usuario autenticado (JWT, respeta RLS) o llamada interna (x-internal-key).
 // Patrón calcado de extract-recipe. Deploy NORMAL (no es webhook externo).
 
@@ -62,6 +69,9 @@ import { PROMPT_CUADRO, comprobarCuadro } from '../_shared/lecturaCuadro.ts';
 import { leerFactura, PROMPT_FACTURA, type LecturaModelo } from '../_shared/lecturaFactura.ts';
 import { falloDeContenido, falloDeExcepcion, falloDeRespuesta, paraGuardar, type FalloLectura } from '../_shared/lecturaFallo.ts';
 import { baseDeLaCabecera, esCortada, estadoVisto, leerCabecera, leerLasLineas, lineasSinLeer, seLeenLasLineas, type EstadoLineas, type Fichero, type LineaLeida } from '../_shared/lecturaPorPartes.ts';
+import { revisarClave } from '../conta-bitrix-leer/clave.ts';
+import { costeDe, motivosDeRepaso, PRECIOS, type Uso } from '../_shared/lecturaEscalado.ts';
+import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos } from '../_shared/lecturaComparar.ts';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages';
@@ -84,6 +94,8 @@ interface OcrRequest {
   modo?: 'factura' | 'cuadro';
   // E10: «Leer las que faltan» de una factura larga: la sesión cuyas líneas faltan.
   releer_lineas?: string;
+  // H55 (09/12): COMPARAR modelos sobre lecturas ya guardadas (solo llamada interna). No guarda nada.
+  comparar?: { sesiones: string[]; modelo: string; repaso?: string | null };
 }
 
 const MEDIR_MAX = 40;
@@ -389,15 +401,109 @@ async function medir(sb: Sb, anthropicKey: string, model: string, accountId: str
   return jsonResponse(200, { model, medidas: resultados });
 }
 
+// ── H55 · Comparar modelos de lectura ────────────────────────────────────────
+
+const COMPARAR_MAX = 40;
+type Intento = { modelo: string; tokens_entrada: number; tokens_salida: number; coste_usd: number | null; ms: number; llamadas: number; cortada: boolean; motivos: string[]; aciertos: Aciertos | null };
+
+/** Una lectura como la de verdad (cortada → cabecera + líneas por partes), con su uso sumado. */
+async function leerComoDeVerdad(anthropicKey: string, model: string, b: { blocks: unknown[]; ficheros: Fichero[] }, esFactura: boolean):
+  Promise<{ parsed: ParsedDoc | null; uso: { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number }; llamadas: number; cortada: boolean; ms: number }> {
+  const t0 = Date.now();
+  const uso = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+  let llamadas = 0;
+  const llamar = async (bloques: unknown[], prompt: string) => {
+    const r = await leerConIa(anthropicKey, model, bloques, prompt);
+    llamadas++;
+    const u = ('raw' in r ? (r.raw as { usage?: Uso })?.usage : null) ?? {};
+    uso.input_tokens += u.input_tokens ?? 0; uso.output_tokens += u.output_tokens ?? 0;
+    uso.cache_creation_input_tokens += u.cache_creation_input_tokens ?? 0; uso.cache_read_input_tokens += u.cache_read_input_tokens ?? 0;
+    return r;
+  };
+  const r = await llamar(b.blocks, esFactura ? buildPrompt() + PROMPT_FACTURA : buildPrompt());
+  let parsed: ParsedDoc | null = 'error' in r ? null : r.parsed;
+  const cortada = !('error' in r) && esCortada(r.raw);
+  if (cortada && esFactura) {
+    const cab = await leerCabecera(llamar, b.blocks);
+    parsed = 'error' in cab ? null : cab.parsed;
+    if (parsed && !('error' in cab)) {
+      const base = baseDeLaCabecera(parsed as unknown as Parameters<typeof baseDeLaCabecera>[0]);
+      try {
+        const l = await leerLasLineas({ llamar, ficheros: b.ficheros, partirPdf, aB64, esperadas: cab.esperadas, base, desde: new Date().toISOString() });
+        parsed = { ...parsed, lines: l.lineas } as ParsedDoc;
+      } catch { /* sin partir: se compara solo la cabecera */ }
+    }
+  }
+  return { parsed, uso, llamadas, cortada, ms: Date.now() - t0 };
+}
+
+async function compararModelos(sb: Sb, anthropicKey: string, accountId: string, c: { sesiones: string[]; modelo: string; repaso?: string | null }): Promise<Response> {
+  const ids = c.sesiones ?? [];
+  if (!ids.length || ids.length > COMPARAR_MAX) return jsonResponse(400, { error: `Entre 1 y ${COMPARAR_MAX} sesiones por llamada` });
+  // Solo modelos con precio conocido: que nadie pida por aquí un modelo que no sabemos lo que cuesta.
+  for (const m of [c.modelo, c.repaso].filter(Boolean) as string[]) if (!PRECIOS[m]) return jsonResponse(400, { error: `Modelo sin precio conocido: ${m}` });
+  const { data: sesiones, error } = await sb.from('goods_receipt_ai_session').select('id, input_files, parsed_result').eq('account_id', accountId).in('id', ids);
+  if (error) return jsonResponse(500, { error: error.message });
+  const hoy = new Date().toISOString().slice(0, 10);
+  const resultados = [];
+  for (const s of (sesiones ?? []) as { id: string; input_files: { path: string }[] | null; parsed_result: ParsedDoc | null }[]) {
+    const paths = (s.input_files ?? []).map((f) => f.path);
+    if (!paths.length) { resultados.push({ sesion: s.id, error: 'sin ficheros' }); continue; }
+    const b = await bloquesDe(sb, paths);
+    if ('error' in b) { resultados.push({ sesion: s.id, error: 'no se pudo leer el fichero' }); continue; }
+    // La referencia: la factura aprobada por la persona; si no, lo guardado.
+    const { data: fs } = await sb.from('supplier_invoice')
+      .select('id, approved_at, issuer_tax_id, invoice_number, invoice_date, tax_base_total, tax_total, grand_total, surcharge_total')
+      .eq('account_id', accountId).eq('ai_session_id', s.id).is('discarded_at', null).limit(1);
+    const f = (fs ?? [])[0] as Record<string, unknown> | undefined;
+    const esFactura = !!f;
+    let referencia = 'guardada';
+    let ref = referenciaDeLectura(s.parsed_result, esFactura ? (s.parsed_result?.document ? leerFactura(s.parsed_result as unknown as LecturaModelo, { hoy }) : null) : null);
+    if (f?.approved_at) {
+      const [{ data: tipos }, { data: lineas }] = await Promise.all([
+        sb.from('supplier_invoice_tax').select('vat_pct, base, vat_amount').eq('supplier_invoice_id', f.id),
+        sb.from('supplier_invoice_line').select('raw_text, qty, unit_price, line_amount').eq('supplier_invoice_id', f.id).order('position'),
+      ]);
+      const validada = referenciaDeFactura(f as Parameters<typeof referenciaDeFactura>[0], tipos ?? [], lineas ?? []);
+      // Si la persona no tocó las líneas (no hay), las de lo guardado.
+      ref = { ...validada, lineas: validada.lineas.length ? validada.lineas : ref.lineas };
+      referencia = 'validada';
+    }
+    const intento = async (modelo: string): Promise<Intento> => {
+      const r = await leerComoDeVerdad(anthropicKey, modelo, b, esFactura);
+      const lectura = esFactura ? (r.parsed?.document ? leerFactura(r.parsed as unknown as LecturaModelo, { hoy }) : null) : null;
+      return {
+        modelo, tokens_entrada: r.uso.input_tokens, tokens_salida: r.uso.output_tokens, coste_usd: costeDe(modelo, r.uso), ms: r.ms, llamadas: r.llamadas, cortada: r.cortada,
+        motivos: motivosDeRepaso(r.parsed?.document ? r.parsed : null, r.parsed?.document ? validate(r.parsed) : null, lectura?.confianza ?? null),
+        aciertos: r.parsed?.document ? comparar(referenciaDeLectura(r.parsed, lectura), ref) : null,
+      };
+    };
+    const primero = await intento(c.modelo);
+    const repaso = c.repaso && primero.motivos.length ? await intento(c.repaso) : null;
+    // Lo que se guardaría: lo del repaso si leyó algo; si no, lo primero.
+    const final = repaso?.aciertos ? repaso.aciertos : primero.aciertos;
+    resultados.push({ sesion: s.id, referencia, factura: esFactura, primero, repaso, aciertos: final });
+  }
+  return jsonResponse(200, { modelo: c.modelo, repaso: c.repaso ?? null, medidas: resultados });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return jsonResponse(405, { error: 'Method not allowed' });
 
   const authHeader = req.headers.get('Authorization');
   if (!authHeader) return jsonResponse(401, { error: 'Missing Authorization header' });
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  // H55b (09/12): la clave de servicio en cualquiera de sus dos formatos, la antigua (JWT, la de
+  // SUPABASE_SERVICE_ROLE_KEY) o la nueva (sb_secret_…, en SUPABASE_SECRET_KEYS), como conta-bitrix-leer
+  // desde el 07/11: el workflow «Comparar modelos» la pide a la API de Supabase y le llega la nueva, y
+  // con solo la antigua el modo «comparar» contestaba 403. Con la antigua, todo es como antes.
   const internalKey = req.headers.get('x-internal-key') ?? '';
-  const isInternalCall = serviceKey.length > 0 && internalKey === serviceKey;
+  const clave = revisarClave(internalKey, { antigua: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', nuevas: Deno.env.get('SUPABASE_SECRET_KEYS') ?? '' });
+  const isInternalCall = clave.vale;
+  // H55c: el cliente, con la clave de servicio de la función (como antes del H55b y como conta-cegid-ver);
+  // la que ha llegado, solo si la función no tiene la antigua.
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || internalKey.trim();
+  if (!isInternalCall && internalKey) console.error('[ocr-albaran] x-internal-key que no es del proyecto:', 'porque' in clave ? clave.porque : '');
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const sb = isInternalCall
@@ -417,6 +523,11 @@ Deno.serve(async (req) => {
   if (!anthropicKey) return jsonResponse(500, { error: 'Servicio de IA no configurado' });
   const model = Deno.env.get('VISION_MODEL') ?? DEFAULT_VISION_MODEL;
 
+  // H55: comparar modelos, solo llamada interna (cada lectura cuesta y no la pide un usuario).
+  if (body.comparar) {
+    if (!isInternalCall) return jsonResponse(403, { error: 'Solo llamada interna', porque: 'porque' in clave ? clave.porque : null });
+    return await compararModelos(sb, anthropicKey, account_id, body.comparar);
+  }
   if (medir_sesiones && medir_sesiones.length > 0) {
     return await medir(sb, anthropicKey, model, account_id, medir_sesiones);
   }

@@ -144,7 +144,7 @@ describe('el workflow', () => {
   it('las publica la e2e del push en verde (o a mano con publicar_capturas) en capturas/<rama>, y nunca hace commits en la rama del PR', () => {
     const paso = WF.slice(WF.indexOf('- name: Capturas · publicar las del frente en capturas/<rama>'))
     const cuerpo = paso.slice(0, paso.indexOf('\n      - name:', 10))
-    expect(cuerpo).toMatch(/if: success\(\) && steps\.recoger\.outputs\.n != '0' && \(github\.event_name == 'push' \|\| \(github\.event_name == 'workflow_dispatch' && inputs\.publicar_capturas\)\)/)
+    expect(cuerpo).toMatch(/if: success\(\) && steps\.recoger\.outputs\.n != '0' && \(github\.event_name == 'push' \|\| inputs\.como_push \|\| \(github\.event_name == 'workflow_dispatch' && inputs\.publicar_capturas\)\)/)
     expect(cuerpo).toContain('node scripts/conta/capturas.mjs suyas "$GITHUB_REF_NAME" "$RUNNER_TEMP/capturas"')
     // Un índice aparte y un commit sin padre: el checkout y la rama del PR no cambian.
     expect(cuerpo).toContain('export GIT_INDEX_FILE=')
@@ -169,7 +169,8 @@ describe('el workflow', () => {
     expect(WF).toMatch(/pull-requests: write/)
   })
   it('un e2e en marcha solo lo cancela un push más nuevo de su rama (W02, 17/10)', () => {
-    expect(WF).toContain("cancel-in-progress: ${{ github.event_name == 'push' }}")
+    // 09/12: también la zona que lanza e2e-etiqueta al abrir el PR («como_push»).
+    expect(WF).toContain("cancel-in-progress: ${{ github.event_name == 'push' || inputs.como_push == true }}")
   })
 })
 
