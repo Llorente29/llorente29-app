@@ -1,6 +1,6 @@
 {
- "_que": "E7a2 · Selección de empresa por despacho · contexto medido en PRODUCCIÓN en solo lectura (por el conector). La 1610 crea dos funciones que no existen (conta_seleccion_empresas_de(uuid) y _conta_es_mi_despacho(uuid); ninguna otra firma con esos nombres) y la 1611 reemplaza con la misma firma dos que existen (conta_seleccion_empresas() y _conta_empresa_en_mi_lista(uuid)), con su respaldo. No toca tablas ni filas. Nada en el camino del pedido. Simulado como Julio (en una transacción deshecha, solo SELECT): sus despachos, QBO INTEGRITY con 6 empresas activas y Gestoría Demo con 3; cuelgan de QBO sus cuentas Foodint y Piri Piri.",
- "medido": "2026-12-08T15:40Z",
+ "_que": "E7a2 · Selección de empresa por despacho · contexto medido en PRODUCCIÓN en solo lectura (por el conector). La 1610 crea dos funciones que no existen (conta_seleccion_empresas_de(uuid) y _conta_es_mi_despacho(uuid); ninguna otra firma con esos nombres) y la 1611 reemplaza con la misma firma dos que existen (conta_seleccion_empresas() y _conta_empresa_en_mi_lista(uuid)), con su respaldo. Vuelto a medir el 09/12 tras traer main (#1065–#1073): siguen sin existir las dos nuevas y existen las dos que se cambian, con la misma firma. No toca tablas ni filas. Nada en el camino del pedido. Simulado como Julio (en una transacción deshecha, solo SELECT): sus despachos, QBO INTEGRITY con 6 empresas activas y Gestoría Demo con 3; cuelgan de QBO sus cuentas Foodint y Piri Piri.",
+ "medido": "2026-12-09T05:55Z",
  "tanda": {
   "supabase/migrations/20261216T1610_e7a2_seleccion_por_despacho.sql": "ea8625023007b577a2204c25d0863dce",
   "supabase/migrations/20261216T1611_e7a2_seleccion_una_sola_lista.sql": "99e123b8d37180b5856e49dbc69fa098"
