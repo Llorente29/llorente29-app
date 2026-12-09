@@ -165,3 +165,43 @@
 .e5p-distintos-fila { display: contents; }
 .e5p-suyo { color: var(--pl-turquesa-hondo, #0B8A7E); font-weight: 600; }
 .e5p-gris { color: var(--pl-gris, #5F6B7A); }
+
+/* E5e2 · Asignación de cuentas (maqueta E5 estado 2, calco de ERP10) */
+.e5e { display: flex; flex-direction: column; gap: 8px; }
+.e5e-campo { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.e5e-campo[data-cambiada="si"] .e5e-caja { box-shadow: inset 3px 0 0 #0F8A6E; }
+.e5e-campo[data-aun-no="si"] input::placeholder { color: #B7C0CA; }
+.e5e-caja { position: relative; display: flex; align-items: center; min-width: 0; flex: 1 1 auto; }
+.e5e-caja input { padding-right: 26px; font-variant-numeric: tabular-nums; }
+.e5e-lupa { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; display: grid; place-items: center;
+  border: 0; background: none; color: #6B7685; cursor: pointer; border-left: 1px solid var(--pl-linea, #DCE3EB); }
+.e5e-lupa:disabled { color: #C9D0D8; cursor: default; }
+.e5e-lupa-izq { position: absolute; left: 8px; color: #6B7685; pointer-events: none; }
+.e5e-serie select { padding-left: 28px; width: 100%; border: 0; background: transparent; font: inherit; height: 100%; }
+.e5e-nombre { flex: 1 1 260px; min-width: 0; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 6px; height: 28px; padding: 0 8px;
+  font: inherit; font-size: 12.5px; color: #3D4652; background: #FAFBFD; }
+.e5e-auto { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.e5e-suplidos { max-width: 640px; }
+.e5e-suplidos .e5e-campo .e5e-caja { flex: 0 0 120px; }
+.e5e-pie { margin: 6px 0 0; font-size: 11px; color: #8A95A3; }
+.e5e .e5p-de[data-origen="empresa"] { background: #E6F4EF; color: #0F6E58; }
+.e5e .e5p-de[data-origen="cambiada"] { background: #FFF4E0; color: #8A5A00; }
+.e5e .e5p-de { margin-left: 6px; }
+.e5e-rej .e5p-rej-titulo { color: #3D4652; }
+.e5e-rej .e5p-rej-barra button { color: #3D4652; cursor: pointer; }
+.e5e-rej .e5p-rej-barra button:disabled { color: #C9D0D8; cursor: default; }
+.e5e-rej td { padding: 5px 8px; font-size: 12.5px; border-bottom: 1px solid #EEF1F5; }
+.e5e-rej tbody tr { cursor: pointer; }
+.e5e-rej tbody tr[data-on="si"] { background: #E8F1FB; }
+.e5e-rej td.e5p-num { text-align: right; }
+.e5e-m { font-family: var(--pl-mono, ui-monospace, monospace); font-size: 12px; }
+.e5e-ficha { display: grid; grid-template-columns: minmax(0, 1fr) 90px 170px 170px; gap: 8px; align-items: end; padding: 8px 10px; background: #FAFBFD; border-top: 1px solid var(--pl-linea, #DCE3EB); }
+.e5e-ficha > .e5p-nota { grid-column: 1 / -1; }
+.e5e-ficha select { width: 100%; border: 0; background: transparent; font: inherit; height: 100%; }
+.e5e-confirma { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; font-size: 12px; color: #8A2A1F; }
+@media (max-width: 900px) {
+  .e5e-auto { grid-template-columns: minmax(0, 1fr) !important; }
+  .e5e-ficha { grid-template-columns: minmax(0, 1fr) 80px; }
+}
+.e5e-rej .e5p-rej-barra .e5e-confirma button { width: auto; height: 24px; padding: 0 10px; display: inline-flex; }
+.e5e-ficha .e5e-caja input { padding-left: 26px; padding-right: 8px; }

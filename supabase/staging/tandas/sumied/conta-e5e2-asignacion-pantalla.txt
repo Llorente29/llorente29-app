@@ -1,0 +1,5 @@
+# E5e parte 2 · la pantalla de Asignación de cuentas (0200: enciende la serie y los suplidos, y lo que se cambia desde
+# aquí en su sitio de siempre; se puede pasar dos veces). Detrás de la E5e parte 1 (la 0100 va delante, también se puede
+# pasar dos veces). La prueba, detrás.
+supabase/migrations/20261217T0200_e5e2_asignacion_pantalla.sql
+supabase/staging/sql/20261217_e5e2_asignacion_pantalla_prueba.sql

@@ -60,10 +60,10 @@ describe('E5b · la ventana «Parámetros de empresa»', () => {
     expect(html).toContain('Siempre así en Sumied, no se configura:')
     expect(html).toContain('<i>Subcuentas de 8 dígitos</i>')
   })
-  it('Asignación de cuentas: su forma, apagada, con «Aún no está en Sumied» (Facturas predefinidas ya está: e5d/ventanaPredefinidas)', () => {
+  it('Asignación de cuentas: sin su estado, «Leyendo…» (la pestaña entera: e5e/ventanaAsignacion)', () => {
     const a = pinta('Asignación de cuentas')
-    expect(a).toContain('<b>Aún no está en Sumied.</b>')
-    for (const t of ['Retención en facturas', 'Declaraciones periódicas', 'Asientos automáticos', 'Subcuentas de IVA']) expect(a).toContain(`aria-label="${t}"`)
+    expect(a).toContain('Leyendo la asignación de cuentas…')
+    expect(a).not.toMatch(/data-apagada="si"[^>]*>Asignación de cuentas</)
   })
   it('con cambios: guardar se enciende y lo que pasa sale a la derecha de la barra', () => {
     const otra = pinta('Parametrización', { hay: true, aviso: { tono: 'bien', texto: 'Guardado: lleva el SII.' } })
