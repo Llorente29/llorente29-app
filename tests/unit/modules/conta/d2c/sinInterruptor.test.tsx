@@ -21,7 +21,8 @@ const { default: LibroDiarioPage } = await import('@/modules/conta/libro/LibroDi
 const { default: PantallaConciliar } = await import('@/modules/conta/nucleo/conciliar/PantallaConciliar')
 const { _reiniciarParaPruebas } = await import('@/modules/conta/piel/useAspecto')
 
-const en = (url: string, x: ReactNode) => { _reiniciarParaPruebas(); return renderToStaticMarkup(<MemoryRouter initialEntries={[url]}>{x}</MemoryRouter>) }
+// D6 · De fábrica es el nuevo: estas pruebas son del aspecto ANTERIOR, que la persona ha elegido expresamente.
+const en = (url: string, x: ReactNode) => { _reiniciarParaPruebas('hoy'); return renderToStaticMarkup(<MemoryRouter initialEntries={[url]}>{x}</MemoryRouter>) }
 const PANTALLAS: [string, () => ReactNode][] = [
   ['asiento general (nuevo)', () => <AsientoGeneral />],
   ['asiento general (uno guardado)', () => <AsientoGeneral entryId="a1" />],

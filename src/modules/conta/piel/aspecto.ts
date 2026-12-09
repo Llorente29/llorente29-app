@@ -8,10 +8,12 @@
 // hasta» (src/shell/version/novedades.ts). Sigue a la persona de un ordenador a otro y en todas sus cuentas, nadie más
 // lo ve, y no hace falta tanda.
 //
-// Apagado de fábrica para todos. Se enciende:
-//   · desde el menú de la persona (solo lo ve quien administra la plataforma, o quien ya lo tiene encendido para poder
-//     apagarlo): «Aspecto nuevo (en pruebas)»;
-//   · o con la dirección `?aspecto=nuevo` (`?aspecto=hoy` lo apaga), que además lo deja guardado.
+// D6 (Julio, 09/12) · ENCENDIDO de fábrica para todos. Las pantallas de antes se conservan, sin borrar nada:
+//   · cada persona vuelve a ellas desde el menú de su nombre, «Volver al aspecto anterior» (y «Usar el aspecto nuevo»
+//     para volver); lo que elige queda en su perfil y se respeta siempre, también lo que eligió antes de este cambio;
+//   · la dirección `?aspecto=hoy` / `?aspecto=nuevo` hace lo mismo y lo deja guardado (lo usan las pruebas);
+//   · el interruptor GENERAL (`VITE_SUMIED_ASPECTO_NUEVO=apagado` en Vercel, y volver a desplegar) lo apaga a todos a
+//     la vez, sin tocar lo que cada uno eligió: al quitarlo, cada persona vuelve a lo suyo.
 // Sin sesión (las capturas en local con datos simulados), vale lo del navegador (localStorage).
 //
 // Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/d1piel/aspecto.test.ts).
@@ -25,8 +27,8 @@ export const CLAVE_NAVEGADOR = 'sumied.aspecto'
 /** El parámetro de la dirección que lo enciende (`nuevo`) o lo apaga (`hoy`). */
 export const PARAMETRO = 'aspecto'
 
-/** De fábrica, para todos: el de hoy. */
-export const DE_FABRICA: Aspecto = 'hoy'
+/** De fábrica, para todos: el nuevo (D6, 09/12). */
+export const DE_FABRICA: Aspecto = 'nuevo'
 
 const esAspecto = (v: unknown): v is Aspecto => v === 'hoy' || v === 'nuevo'
 
@@ -36,11 +38,19 @@ export function aspectoDeLaDireccion(search: string): Aspecto | null {
   return esAspecto(v) ? v : null
 }
 
+/** El valor de la variable de entorno que apaga el aspecto nuevo a todos (el interruptor general). */
+export const VALOR_APAGADO = 'apagado'
+
+/** ¿Está echado el interruptor general? Solo con `apagado` exacto; cualquier otra cosa (o nada), no. */
+export const apagadoParaTodos = (variable: unknown): boolean => variable === VALOR_APAGADO
+
 /**
- * El aspecto que se pinta. Manda la dirección (y se guarda); si no, el perfil de la persona; si el perfil no dice nada,
- * lo de este navegador; si nada dice nada, el de hoy. Lo que no se entiende, como si no estuviera.
+ * El aspecto que se pinta. Con el interruptor general echado, el de antes para todos, diga lo que diga lo demás. Si no,
+ * manda la dirección (y se guarda); luego el perfil de la persona; si el perfil no dice nada, lo de este navegador; si
+ * nada dice nada, el de fábrica (el nuevo). Lo que no se entiende, como si no estuviera.
  */
-export function aspectoQueVale({ direccion, perfil, navegador }: { direccion: unknown; perfil: unknown; navegador: unknown }): Aspecto {
+export function aspectoQueVale({ direccion, perfil, navegador, apagado = false }: { direccion: unknown; perfil: unknown; navegador: unknown; apagado?: boolean }): Aspecto {
+  if (apagado) return 'hoy'
   if (esAspecto(direccion)) return direccion
   if (esAspecto(perfil)) return perfil
   if (esAspecto(navegador)) return navegador
@@ -48,11 +58,17 @@ export function aspectoQueVale({ direccion, perfil, navegador }: { direccion: un
 }
 
 /**
- * ¿Sale el interruptor en el menú de la persona? A quien administra la plataforma (Julio), y a quien ya lo tenga
- * encendido, para que pueda apagarlo. Una persona de un despacho (QBO) con él apagado no lo ve nunca.
+ * ¿Sale el cambio de aspecto en el menú de la persona? A todos (D6, 09/12), salvo con el interruptor general echado:
+ * entonces no hay nada que elegir.
  */
-export const saleElInterruptor = ({ adminPlataforma, aspecto }: { adminPlataforma: boolean; aspecto: Aspecto }): boolean =>
-  adminPlataforma || aspecto === 'nuevo'
+export const saleElInterruptor = ({ apagado }: { apagado: boolean }): boolean => !apagado
+
+/** Lo que dice la línea del menú de la persona: lo que hace al pulsarla y, debajo, qué cambia. */
+export function lineaDelMenu(aspecto: Aspecto): { texto: string; nota: string; pasaA: Aspecto } {
+  return aspecto === 'nuevo'
+    ? { texto: 'Volver al aspecto anterior', nota: 'Las pantallas de antes, como estaban. Puedes volver al nuevo cuando quieras.', pasaA: 'hoy' }
+    : { texto: 'Usar el aspecto nuevo', nota: 'Pantallas más limpias, la cinta que se pliega y un Inicio en cada módulo.', pasaA: 'nuevo' }
+}
 
 // ── La cinta plegable (como Office y ERP10) ─────────────────────────────────────────────────────────────────────────
 //   · plegada: solo la fila de las pestañas; la ventana gana los 84 px de los botones;
