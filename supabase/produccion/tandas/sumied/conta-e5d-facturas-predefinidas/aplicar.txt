@@ -1,0 +1,11 @@
+# E5d · Definiciones › Parámetros › Facturas predefinidas, como ERP10 (maqueta E5 estado 1, regla de Julio del 08/12).
+# Rama conta/e5d-facturas-predefinidas. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1700  SOLO AÑADE: la tabla conta_factura_predefinida, sembrada para TODAS las empresas con lo que hace hoy Sumied (las
+#         dos de siempre, por defecto: 2 «Facturas recibidas» y 1 «Facturas expedidas», sin subcuenta ni % deducible, con
+#         la fecha de la factura y la serie de tesorería de su banco), y sus funciones (listar, guardar, borrar). No
+#         cambia ninguna tabla ni función que exista: el analizador dice «sigue», sin AUTORIZO.
+#
+# Nada en el camino del pedido. El real lo lanza Julio. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/e5d-facturas-predefinidas.sql
+supabase/migrations/20261216T1700_e5d_facturas_predefinidas.sql
