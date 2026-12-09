@@ -15,12 +15,12 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
-import { abierta, cargada, GESTORIA, noRueda, NUCLEO, zonaActiva } from '../k02/comun'
+import { abierta, botonDeLaCinta, cargada, enPestanaDeTrabajo, GESTORIA, noRueda, NUCLEO, zonaActiva } from '../k02/comun'
 import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 const DIR = 'docs/conta/capturas/k03'
-/** La casilla del número en la ficha de la recibida: «N.º de factura» (la del núcleo, K04) o «Nº de factura» (la de hoy). */
-const NUMERO_FACTURA = /^N\.?º de factura$/
+/** La casilla del número en la ficha de la recibida (K13r, #981: «Nº Factura», calcada de ERP10; una sola ficha en todo Sumied). */
+const NUMERO = '#kf-numero'
 
 /** Los nombres de las pestañas de trabajo, en su orden (también las que van a «N más»). */
 const nombres = (page: Page) => page.locator('[data-pestana-trabajo] .k-trabajo-nombre').allTextContents()
@@ -34,7 +34,7 @@ async function verBotones(page: Page) {
 
 async function boton(page: Page, pestanaDeCinta: string, id: string) {
   await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: pestanaDeCinta }).click()
-  await page.locator(`[data-boton="${id}"]`).click()
+  await botonDeLaCinta(page, id)
 }
 
 for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
@@ -54,18 +54,19 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await abierta(page, 'Inicio')
     await verBotones(page)
 
-    // 1 · Tres pantallas, y se escribe en una.
-    await boton(page, 'Asientos', 'recibidas')
+    // 1 · Tres pantallas, y se escribe en una. La lista de las recibidas está en Listados › Libros registro (E4; Asientos ›
+    // Recibidas abre la ficha nueva desde el E1, #989); el «Asiento manual» del banco, en Utilidades › Bancos (E1).
+    await boton(page, 'Listados', 'porRevisar')
     await cargada(page, 'Recibidas')
     const buscar = zonaActiva(page).getByLabel('Buscar factura').first()
     await buscar.fill('Distribuciones')
-    await boton(page, 'Asientos', 'bancos')
-    await abierta(page, 'Bancos')
+    await boton(page, 'Utilidades', 'bancos')
+    await abierta(page, 'Asiento manual')
     await boton(page, 'Listados', 'sumas')
     await abierta(page, 'Sumas y saldos')
-    await expect.poll(() => nombres(page)).toEqual(['Inicio', 'Facturas recibidas', 'Bancos', 'Sumas y saldos'])
+    await expect.poll(() => nombres(page)).toEqual(['Inicio', 'Facturas recibidas', 'Asiento manual', 'Sumas y saldos'])
     // Se marca la pantalla de Recibidas, para saber si al volver es LA MISMA (no una montada de nuevo).
-    await page.locator('.k-zona[data-pestana="boton:recibidas"]').evaluate((el) => { el.setAttribute('data-k03-viva', 'si') })
+    await page.locator('.k-zona[data-pestana="boton:porRevisar"]').evaluate((el) => { el.setAttribute('data-k03-viva', 'si') })
 
     // 2 · Se vuelve: sigue lo escrito, y es la misma pantalla.
     await pestana(page, 'Facturas recibidas').click()
@@ -112,7 +113,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     expect(await page.evaluate(() => (window as unknown as { k03SinRecargar?: boolean }).k03SinRecargar)).toBe(true)
     await abierta(page, 'el mayor')
     // F5 sin cuenta elegida: nada, y no recarga.
-    await pestana(page, 'Bancos').click()
+    await pestana(page, 'Asiento manual').click()
     await zonaActiva(page).focus()
     await page.keyboard.press('F5')
     await page.waitForTimeout(500)
@@ -126,31 +127,31 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await zonaActiva(page).locator('tbody .s-lista-abrir-boton').first().click()
     await expect(page).toHaveURL(/\/conta\/documentos\/recibidas\//)
     await abierta(page, 'la factura')
-    // K04: en el núcleo, la ficha nueva («N.º de factura», como la maqueta); la de hoy («Nº de factura») sigue
-    // saliendo dentro de la pestaña para una validada o un abono. La casilla, con cualquiera de las dos.
-    const numero = zonaActiva(page).getByRole('textbox', { name: NUMERO_FACTURA })
+    // K13r (#981): una sola ficha en todo Sumied, calcada de ERP10; el número, en su casilla «Nº Factura».
+    const numero = zonaActiva(page).locator(NUMERO)
     await expect(numero).toBeVisible({ timeout: 30_000 })
     await numero.fill('F-2026/0411-B')
     const ficha = page.locator('[data-pestana-trabajo="ficha:recibida"]')
     await expect(ficha).toHaveAttribute('data-cambios', 'si')
     await expect(ficha.getByRole('tab')).toHaveAccessibleName(/con cambios sin guardar/)
     // Se va a otra pestaña: la factura sigue con su cambio (y su punto).
-    await pestana(page, 'Bancos').click()
+    await pestana(page, 'Asiento manual').click()
     await expect(ficha).toHaveAttribute('data-cambios', 'si')
     if (alto >= 800) {
-      await cargada(page, 'Bancos, con la factura cambiada al lado')
+      await cargada(page, 'el asiento manual, con la factura cambiada al lado')
       await page.screenshot({ path: `${DIR}/pestanas-con-cambios-${ancho}.png` })
     }
-    await ficha.getByRole('button', { name: /^Cerrar Factura recibida/ }).click()
+    // E1 · Con el plan y el mayor abiertos, la ficha puede no caber en la fila: se cierra desde «N más».
+    await enPestanaDeTrabajo(page, /^Factura recibida/, 'cerrar')
     const dialogo = page.getByRole('dialog')
     await expect(dialogo).toContainText('Tienes cambios sin guardar en')
     for (const b of ['Guardar y cerrar', 'Cerrar sin guardar', 'Seguir aquí']) await expect(dialogo.getByRole('button', { name: b })).toBeVisible()
     if (alto >= 800) await page.screenshot({ path: `${DIR}/pestanas-cerrar-${ancho}.png` })
     await dialogo.getByRole('button', { name: 'Seguir aquí' }).click()
     await expect(ficha).toHaveCount(1)
-    await pestana(page, /^Factura recibida/).click()
-    await expect(zonaActiva(page).getByRole('textbox', { name: NUMERO_FACTURA })).toHaveValue('F-2026/0411-B')
-    await ficha.getByRole('button', { name: /^Cerrar Factura recibida/ }).click()
+    await enPestanaDeTrabajo(page, /^Factura recibida/, 'ir')
+    await expect(zonaActiva(page).locator(NUMERO)).toHaveValue('F-2026/0411-B')
+    await enPestanaDeTrabajo(page, /^Factura recibida/, 'cerrar')
     await page.getByRole('dialog').getByRole('button', { name: 'Cerrar sin guardar' }).click()
     await expect(ficha).toHaveCount(0)
 

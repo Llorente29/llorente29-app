@@ -28,6 +28,8 @@ const GESTORIA_ID = () => enCarril('c0e20000-0000-4000-8000-0000000000e3')
 const FICHA = '[data-prueba="ficha-recibida-nucleo"]'
 const ficha = (page: Page) => page.locator(`.k-zona[data-activa="si"] ${FICHA}`)
 const asiento = (page: Page) => ficha(page).locator('.kf-asiento')
+/** K13r (#981): un apunte del asiento de la ficha (17d, «importe (cuenta) nombre»), por su cuenta. */
+const apunte = (page: Page, cuenta: string) => asiento(page).locator('.kr-al, .kr-ar').filter({ hasText: `(${cuenta})` })
 const laDeAntes = (page: Page) => page.locator('.k-zona[data-activa="si"] .s-pagina')
 
 async function rest<T>(s: Sesion, ruta: string, cuerpo?: unknown): Promise<T> {
@@ -171,7 +173,8 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     const numero = await ficha(page).locator('#kf-proveedor').inputValue()
     await expect(asiento(page), 'la subcuenta del proveedor, en el asiento').toContainText(`(${numero})`, { timeout: 30_000 })
     await expect(asiento(page)).not.toContainText('Será la')
-    await expect(asiento(page).locator('tr', { hasText: '60000000' })).toContainText('Compras de mercaderías')
+    await expect(apunte(page, '60000000')).toHaveCount(1)
+    await expect(apunte(page, '60000000')).toContainText('Compras de mercaderías')
     await expect(ficha(page).locator('[data-prueba="cuadra"]')).toContainText('Cuadra', { timeout: 30_000 })
     expect(await loQueSeCorta(page, FICHA), `lo que se corta antes de validar a ${ancho}`).toEqual([])
     if (t === 1) { await cargada(page, 'antes de validar'); await page.screenshot({ path: `${DIR}/proveedor-nuevo-antes-${ancho}.png` }) }
@@ -185,11 +188,13 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     // La casilla «Proveedor», con su código (la maqueta); el nombre, entero, en «Nombre» (Julio, 21/11).
     await expect(ficha(page).locator('#kf-proveedor')).toHaveValue(numero)
     await expect(ficha(page).locator('#kf-nombre')).toHaveValue(EMISOR)
-    await expect(asiento(page).locator('tr', { hasText: '60000000' })).toContainText('Compras de mercaderías')
+    await expect(apunte(page, '60000000')).toHaveCount(1)
+    await expect(apunte(page, '60000000')).toContainText('Compras de mercaderías')
     await expect(asiento(page)).not.toContainText('Bebidas y producto')
     await expect(asiento(page)).not.toContainText('Será la')
     // La subcuenta del proveedor, la misma que antes de validar, con su nombre.
-    await expect(asiento(page).locator('tr', { hasText: numero })).toContainText(EMISOR)
+    await expect(apunte(page, numero)).toHaveCount(1)
+    await expect(apunte(page, numero)).toContainText(EMISOR)
     expect(await loQueSeCorta(page, FICHA), `lo que se corta, validada, a ${ancho}`).toEqual([])
     if (t === 1) { await cargada(page, 'validada'); await page.screenshot({ path: `${DIR}/proveedor-nuevo-validada-${ancho}.png` }) }
 

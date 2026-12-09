@@ -5,17 +5,21 @@
 //   · una lista ordenada por la descripción; se busca escribiendo (código, descripción, nombre comercial o N.I.F.);
 //   · columnas: código y descripción, y nombre comercial y N.I.F. si los registros los tienen;
 //   · ↑ ↓ se mueven, Intro elige, Esc cierra sin elegir;
-//   · al final, «＋ Dar de alta» si la pantalla sabe darlo de alta (`alta`).
+//   · al final, «＋ Dar de alta» si la pantalla sabe darlo de alta (`alta`);
+//   · X21 · si no encaja ninguno y la pantalla sabe crearlo (`crear`, las cuentas): «No está: crear la …» con sus dos
+//     casillas, dentro de la misma ventana; al crearla, queda elegida.
 // Y la casilla con lupa (CasillaLupa): se escribe; Intro elige si lo escrito es un código o solo encaja uno, y si no,
 // abre la lista con lo escrito; F4 o la lupa la abren. Lo elegido se ve como «código · descripción».
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { elegirConIntro, filtrarRegistros, type Registro } from './logica'
 
-export function Lupa<T extends Registro>({ titulo = 'Localización de registros', registros, inicial = '', alElegir, alCerrar, alta }: {
+export function Lupa<T extends Registro>({ titulo = 'Localización de registros', registros, inicial = '', alElegir, alCerrar, alta, crear }: {
   titulo?: string; registros: readonly T[]; inicial?: string; alElegir: (r: T) => void; alCerrar: () => void
   /** «＋ Dar de alta»: lo que se escribió, y la pantalla lo da de alta (o abre su alta). */
   alta?: (texto: string) => void
+  /** X21 · Lo que se pinta debajo cuando no encaja ninguno (las cuentas: «No está: crear la …»); `elegir`, al crearlo. */
+  crear?: (texto: string, elegir: (r: T) => void) => ReactNode
 }) {
   const [q, setQ] = useState(inicial)
   const [i, setI] = useState(0)
@@ -25,6 +29,8 @@ export function Lupa<T extends Registro>({ titulo = 'Localización de registros'
   const filas = useRef<HTMLTableSectionElement>(null)
   useEffect(() => { filas.current?.querySelector<HTMLElement>(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }) }, [i])
   const teclas = (e: KeyboardEvent) => {
+    // X21 · Dentro de «No está: crear la …», las teclas son de sus casillas (Intro guarda la cuenta); Esc sí cierra.
+    if (e.key !== 'Escape' && (e.target as HTMLElement | null)?.closest?.('.kp-lupa-crear')) { if (e.key === 'Enter') e.stopPropagation(); return }
     if (e.key === 'ArrowDown') { e.preventDefault(); setI((x) => Math.min(lista.length - (alta ? 0 : 1), x + 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(0, x - 1)) }
     else if (e.key === 'Enter') {
@@ -52,6 +58,7 @@ export function Lupa<T extends Registro>({ titulo = 'Localización de registros'
             </tbody>
           </table>
         </div>
+        {crear && q.trim() && lista.length === 0 && <div className="kp-lupa-crear" data-prueba="lupa-crear">{crear(q.trim(), alElegir)}</div>}
         {alta && <button type="button" className="kp-lupa-alta" data-i={lista.length} aria-selected={i === lista.length} onClick={() => alta(q)}>＋ Dar de alta</button>}
       </div>
     </div>
@@ -62,9 +69,11 @@ export function Lupa<T extends Registro>({ titulo = 'Localización de registros'
  * La casilla con lupa. `valor` es el id elegido (o ''); lo que se ve, «código · descripción» del elegido o lo que se
  * está escribiendo. `alIntro` se llama después de elegir con Intro (la pantalla pasa a la casilla siguiente).
  */
-export function CasillaLupa<T extends Registro>({ id, etiqueta, registros, valor, poner, alIntro, gris = false, ambar = false, alta, vista, teclas, titulo, resolver, datos }: {
+export function CasillaLupa<T extends Registro>({ id, etiqueta, registros, valor, poner, alIntro, gris = false, ambar = false, alta, crear, vista, teclas, titulo, resolver, datos }: {
   id: string; etiqueta: string; registros: readonly T[]; valor: string | null; poner: (r: T | null) => void
   alIntro?: () => void; gris?: boolean; ambar?: boolean; alta?: (texto: string, elegir: (r: T) => void) => void
+  /** X21 · «No está: crear la …» en la lista, cuando no encaja ninguno (lo pinta la pantalla, que sabe de qué empresa es). */
+  crear?: (texto: string, elegir: (r: T) => void) => ReactNode
   /** Cómo se ve lo elegido (por defecto, el código). */
   vista?: (r: T) => string
   /** Otras teclas de la pantalla (después de las de la lupa). */
@@ -119,7 +128,8 @@ export function CasillaLupa<T extends Registro>({ id, etiqueta, registros, valor
       </span>
       {abierta && (
         <Lupa registros={registros} inicial={texto ?? ''} alElegir={(r) => elegir(r, true)} alCerrar={() => { setAbierta(false); yo.current?.focus() }}
-          alta={alta ? (q) => { setAbierta(false); alta(q, (r) => elegir(r, true)) } : undefined} />
+          alta={alta ? (q) => { setAbierta(false); alta(q, (r) => elegir(r, true)) } : undefined}
+          crear={crear ? (q) => crear(q, (r) => elegir(r, true)) : undefined} />
       )}
     </>
   )

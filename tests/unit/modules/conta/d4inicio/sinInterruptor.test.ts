@@ -20,8 +20,8 @@ describe('D4b · el Inicio de hoy no cambia', () => {
   })
 })
 
-describe('D4b · inicioPiel.css solo pinta con el aspecto nuevo', () => {
-  const css = readFileSync(`${raiz}/piel/inicioPiel.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+describe('D4b · el CSS del Inicio (marco/inicio.css) solo pinta con el aspecto nuevo', () => {
+  const css = readFileSync(`${raiz}/marco/inicio.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   const sel = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((s) => s && !s.startsWith('@')).flatMap((s) => s.split(',').map((x) => x.trim()))
   it('tiene reglas', () => expect(sel.length).toBeGreaterThan(40))
   it.each(sel)('«%s» va detrás del interruptor', (s) => expect(s.startsWith(":root[data-piel='nueva']")).toBe(true))

@@ -17,7 +17,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
-import { abierta, cargada, EMPRESA, GESTORIA, noRueda, NUCLEO } from './comun'
+import { abierta, botonDeLaCinta, cargada, EMPRESA, GESTORIA, noRueda, NUCLEO } from './comun'
 import { abrirSeleccion, elegirEmpresa, empresaAbierta, ventanaSeleccion } from '../empresa'
 
 const DIR = 'docs/conta/capturas/k02'
@@ -128,13 +128,22 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(page).toHaveURL(/\/conta\/inicio/)
     await cinta.getByRole('tab', { name: 'Asientos' }).click()
 
-    // Un botón abre su pantalla en la pestaña de trabajo.
+    // Un botón abre su pantalla en la pestaña de trabajo. E1 (#989) · Asientos › Recibidas abre la ficha nueva, como ERP10
+    // («Introducción de facturas recibidas»: su pestaña, «Factura recibida · nueva»); la lista de las recibidas está en
+    // Listados › Libros registro › «Facturas recibidas» (E4), con su pestaña de siempre.
     await page.locator('[data-boton="recibidas"]').click()
-    await expect(page).toHaveURL(/\/conta\/documentos/)
-    await expect(page.getByRole('tab', { name: /Facturas recibidas/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page).toHaveURL(/\/conta\/documentos\/nueva/)
+    await expect(page.getByRole('tab', { name: 'Factura recibida · nueva', exact: true })).toHaveAttribute('aria-selected', 'true')
     await expect(page.locator('[data-boton="recibidas"]')).toHaveAttribute('aria-current', 'page')
+    await expect(page.locator('.k-zona[data-activa="si"] [data-prueba="ficha-recibida-nucleo"]')).toBeVisible({ timeout: 30_000 })
+    await cargada(page, 'la recibida nueva')
+    await cinta.getByRole('tab', { name: 'Listados' }).click()
+    await botonDeLaCinta(page, 'porRevisar')
+    await expect(page).toHaveURL(/\/conta\/documentos(\?|$)/)
+    await expect(page.getByRole('tab', { name: 'Facturas recibidas', exact: true })).toHaveAttribute('aria-selected', 'true')
     await cargada(page, 'Recibidas')
     if (alto >= 800) await page.screenshot({ path: `${DIR}/marco-recibidas-${ancho}.png` })
+    await cinta.getByRole('tab', { name: 'Asientos' }).click()
 
     // 19s: la franja de arriba mide 24, la de las pestañas 30 y la cinta 84, como la maqueta 19s; y la página no rueda.
     const alturas = await page.evaluate(() => ['.k-arriba', '.k-cinta-pestanas', '#k-cinta-botones', '.k-trabajo-fila']
@@ -176,8 +185,9 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       await cinta.getByRole('tab', { name: 'Asientos' }).click()
     }
 
-    // Una pantalla de cada módulo (en la gestoría, Despacho lleva a Clientes y cuotas).
-    for (const [modulo, url] of [['Facturación', /\/conta\/ventas\/facturas/], ['Impuestos', /\/conta\/impuestos/], ['Personal', /\/conta\/laboral/], ['Despacho', /\/conta\/ventas\/clientes-y-cuotas/], ['Contabilidad', /\/conta\/libros\/diario/]] as const) {
+    // Una pantalla de cada módulo. E1 (#989): Facturación ya no lleva recibidas ni emitidas (entran por C › Asientos); su
+    // primera pantalla es Ventas › Cobros. E7a (#1048): la primera pestaña de Despacho es «Despacho», con sus Empresas.
+    for (const [modulo, url] of [['Facturación', /\/conta\/ventas\/cobros/], ['Impuestos', /\/conta\/impuestos/], ['Personal', /\/conta\/laboral/], ['Despacho', /\/conta\/despacho\/empresas/], ['Contabilidad', /\/conta\/libros\/diario/]] as const) {
       await modulos.getByRole('button', { name: modulo }).click()
       await expect(page).toHaveURL(url)
       await expect(modulos.getByRole('button', { name: modulo })).toHaveAttribute('aria-current', 'true')
