@@ -12592,6 +12592,103 @@ end $$;
 
 
 --
+-- Name: conta_factura_predefinida; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_factura_predefinida (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    tipo text NOT NULL,
+    serie smallint NOT NULL,
+    nombre text NOT NULL,
+    por_defecto boolean DEFAULT false NOT NULL,
+    directo boolean DEFAULT false NOT NULL,
+    suplidos boolean DEFAULT false NOT NULL,
+    iva_deducible boolean DEFAULT false NOT NULL,
+    iva_deducible_pct numeric(5,2),
+    operacion text,
+    tipo_iva text,
+    utilizar_introduccion boolean DEFAULT false NOT NULL,
+    utilizar_operacion boolean DEFAULT false NOT NULL,
+    fecha_contable text DEFAULT 'factura'::text NOT NULL,
+    fecha_fiscal text DEFAULT 'factura'::text NOT NULL,
+    subcuenta text,
+    concepto_tercero text DEFAULT 'factura'::text NOT NULL,
+    concepto_contrapartida text DEFAULT 'factura'::text NOT NULL,
+    directo_serie smallint,
+    directo_subcuenta text,
+    directo_concepto text NOT NULL,
+    despacho_hereda text[] DEFAULT '{}'::text[] NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by_name text,
+    CONSTRAINT conta_factura_predefinida_concepto_contrapartida_check CHECK ((concepto_contrapartida = 'factura'::text)),
+    CONSTRAINT conta_factura_predefinida_concepto_tercero_check CHECK ((concepto_tercero = 'factura'::text)),
+    CONSTRAINT conta_factura_predefinida_deducible_a_la_par CHECK ((iva_deducible = (iva_deducible_pct IS NOT NULL))),
+    CONSTRAINT conta_factura_predefinida_directo_concepto_check CHECK ((directo_concepto = ANY (ARRAY['pago'::text, 'cobro'::text]))),
+    CONSTRAINT conta_factura_predefinida_directo_serie_check CHECK (((directo_serie IS NULL) OR ((directo_serie >= 1) AND (directo_serie <= 99)))),
+    CONSTRAINT conta_factura_predefinida_directo_subcuenta_check CHECK (((directo_subcuenta IS NULL) OR (directo_subcuenta ~ '^[0-9]{3,12}$'::text))),
+    CONSTRAINT conta_factura_predefinida_fecha_contable_check CHECK ((fecha_contable = ANY (ARRAY['introduccion'::text, 'factura'::text, 'operacion'::text]))),
+    CONSTRAINT conta_factura_predefinida_fecha_fiscal_check CHECK ((fecha_fiscal = ANY (ARRAY['introduccion'::text, 'factura'::text, 'operacion'::text]))),
+    CONSTRAINT conta_factura_predefinida_fecha_usada CHECK ((((fecha_contable <> 'introduccion'::text) OR utilizar_introduccion) AND ((fecha_fiscal <> 'introduccion'::text) OR utilizar_introduccion) AND ((fecha_contable <> 'operacion'::text) OR utilizar_operacion) AND ((fecha_fiscal <> 'operacion'::text) OR utilizar_operacion))),
+    CONSTRAINT conta_factura_predefinida_iva_deducible_pct_check CHECK (((iva_deducible_pct IS NULL) OR ((iva_deducible_pct >= (0)::numeric) AND (iva_deducible_pct <= (100)::numeric)))),
+    CONSTRAINT conta_factura_predefinida_nombre_check CHECK (((btrim(nombre) <> ''::text) AND (length(nombre) <= 60))),
+    CONSTRAINT conta_factura_predefinida_operacion_check CHECK (((operacion IS NULL) OR (operacion = ANY (ARRAY['interior'::text, 'isp_interior'::text, 'intra_bienes'::text, 'intra_servicios'::text, 'fuera_ue'::text, 'exenta'::text])))),
+    CONSTRAINT conta_factura_predefinida_serie_check CHECK (((serie >= 1) AND (serie <= 99))),
+    CONSTRAINT conta_factura_predefinida_subcuenta_check CHECK (((subcuenta IS NULL) OR (subcuenta ~ '^[0-9]{3,12}$'::text))),
+    CONSTRAINT conta_factura_predefinida_tipo_check CHECK ((tipo = ANY (ARRAY['recibidas'::text, 'expedidas'::text])))
+);
+
+
+--
+-- Name: TABLE conta_factura_predefinida; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_factura_predefinida IS 'E5d · Las facturas predefinidas de cada empresa, como ERP10 (Parámetros › Facturas predefinidas): varias por tipo y una por defecto. En la factura manda la ficha del proveedor/cliente campo a campo; si está vacío, la predefinida. despacho_hereda: los campos que tomarán el valor del despacho (E5b2); hoy vacío.';
+
+
+--
+-- Name: _conta_predefinida_json(public.conta_factura_predefinida); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_predefinida_json(p public.conta_factura_predefinida) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object(
+    'id', p.id, 'tipo', p.tipo, 'serie', p.serie, 'nombre', p.nombre, 'por_defecto', p.por_defecto, 'directo', p.directo,
+    'suplidos', p.suplidos, 'iva_deducible', p.iva_deducible, 'iva_deducible_pct', p.iva_deducible_pct, 'operacion', p.operacion,
+    'tipo_iva', p.tipo_iva, 'utilizar_introduccion', p.utilizar_introduccion, 'utilizar_operacion', p.utilizar_operacion,
+    'fecha_contable', p.fecha_contable, 'fecha_fiscal', p.fecha_fiscal, 'subcuenta', p.subcuenta,
+    'subcuenta_nombre', (select a.name from public.company_account a where a.company_id = p.company_id and a.code = p.subcuenta limit 1),
+    'concepto_tercero', p.concepto_tercero, 'concepto_contrapartida', p.concepto_contrapartida, 'directo_serie', p.directo_serie,
+    'directo_subcuenta', p.directo_subcuenta,
+    'directo_subcuenta_nombre', (select a.name from public.company_account a where a.company_id = p.company_id and a.code = p.directo_subcuenta limit 1),
+    'directo_concepto', p.directo_concepto,
+    -- Hoy todo es de la empresa; con el despacho (E5b2), 'despacho' en los campos de despacho_hereda.
+    'origen', 'empresa', 'despacho_hereda', to_jsonb(p.despacho_hereda),
+    'updated_at', p.updated_at, 'updated_by_name', p.updated_by_name)
+$$;
+
+
+--
+-- Name: _conta_predefinidas_de_siempre(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_predefinidas_de_siempre(p_company uuid) RETURNS TABLE(tipo text, serie smallint, nombre text, directo_serie smallint, directo_concepto text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select d.tipo, d.serie, d.nombre,
+         coalesce((select b.treasury_series from public.bank_settings b where b.company_id = p_company), 3::smallint),
+         d.concepto
+    from (values ('recibidas'::text, 2::smallint, 'Facturas recibidas'::text, 'pago'::text),
+                 ('expedidas', 1::smallint, 'Facturas expedidas', 'cobro')) d(tipo, serie, nombre, concepto)
+$$;
+
+
+--
 -- Name: _conta_primer_dia_contable(uuid, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -49282,6 +49379,146 @@ end $$;
 
 
 --
+-- Name: conta_despacho_erp10_casar(uuid, jsonb, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_despacho_erp10_casar(p_despacho uuid, p_empresas jsonb, p_quien uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  e record;
+  v_nif text;
+  v_id uuid;
+  v_company uuid;
+  v_antes record;
+  v_dato jsonb;
+  v_codigo text;
+  v_vistos uuid[] := '{}';
+  v_nuevas int := 0;
+  v_cambiadas int := 0;
+  v_bajas int := 0;
+  v_faltan int := 0;
+  v_total int := 0;
+  v_repetidos text[] := '{}';
+  v_ahora timestamptz := now();
+begin
+  if not exists (select 1 from public.accounts a where a.id = p_despacho and a.tax_advisor_since is not null and a.deleted_at is null) then
+    raise exception 'Esa cuenta no es un despacho.' using errcode = 'P0002';
+  end if;
+  if jsonb_typeof(p_empresas) is distinct from 'array' or jsonb_array_length(p_empresas) = 0 then
+    raise exception 'ERP10 no ha dado ninguna empresa: no se cambia nada.' using errcode = '22023';
+  end if;
+
+  for e in
+    select * from jsonb_to_recordset(p_empresas) as x(codigo text, nif text, nombre text, comercial text, poblacion text, provincia text,
+      alta date, baja date, laboral boolean, contabilidad text, obligaciones boolean, renta boolean, facturacion boolean, facturacion_servicios boolean)
+  loop
+    if e.codigo is null or e.codigo !~ '^[0-9A-Za-z]{1,10}$' then continue; end if;
+    v_total := v_total + 1;
+    v_nif := nullif(upper(regexp_replace(coalesce(e.nif, ''), '[\s.\-]', '', 'g')), '');
+    v_dato := jsonb_strip_nulls(jsonb_build_object(
+      'nif', v_nif, 'nombre', nullif(btrim(e.nombre), ''), 'comercial', nullif(btrim(e.comercial), ''),
+      'poblacion', nullif(btrim(e.poblacion), ''), 'provincia', nullif(btrim(e.provincia), ''), 'alta', e.alta, 'baja', e.baja,
+      'laboral', coalesce(e.laboral, false),
+      'contabilidad', case when e.contabilidad in ('general', 'directa', 'modulos') then e.contabilidad end,
+      'obligaciones', coalesce(e.obligaciones, false), 'renta', coalesce(e.renta, false),
+      'facturacion', coalesce(e.facturacion, false), 'facturacion_servicios', coalesce(e.facturacion_servicios, false)));
+    if e.baja is not null and e.baja <= current_date then v_bajas := v_bajas + 1; end if;
+
+    -- a) por NIF (si hay varias, la de su mismo código; después la que no tiene código; después la más antigua)
+    v_id := null;
+    if v_nif is not null then
+      select d.id into v_id
+        from public.conta_despacho_empresa d
+        left join public.company c on c.id = d.company_id
+        left join public.party p on p.id = d.party_id
+       where d.account_id = p_despacho and not (d.id = any(v_vistos))
+         and upper(regexp_replace(coalesce(d.erp10 ->> 'nif', c.tax_id, p.tax_id, ''), '[\s.\-]', '', 'g')) = v_nif
+       order by (d.codigo is not distinct from e.codigo) desc, (d.codigo is null) desc, d.creado_en, d.id
+       limit 1;
+    end if;
+    -- b) una empresa de la propia cuenta del despacho, sin fila, con ese NIF
+    if v_id is null and v_nif is not null then
+      select c.id into v_company
+        from public.company c
+       where c.account_id = p_despacho
+         and upper(regexp_replace(coalesce(c.tax_id, ''), '[\s.\-]', '', 'g')) = v_nif
+         and not exists (select 1 from public.conta_despacho_empresa d where d.account_id = p_despacho and d.company_id = c.id)
+       order by c.created_at, c.id limit 1;
+      if v_company is not null then
+        insert into public.conta_despacho_empresa (account_id, origen, company_id, creado_por, cambiado_por)
+        values (p_despacho, 'erp10', v_company, p_quien, p_quien) returning id into v_id;
+        v_company := null;
+      end if;
+    end if;
+    -- c) por código, cuando no se sabe su NIF
+    if v_id is null then
+      select d.id into v_id
+        from public.conta_despacho_empresa d
+        left join public.company c on c.id = d.company_id
+        left join public.party p on p.id = d.party_id
+       where d.account_id = p_despacho and not (d.id = any(v_vistos)) and d.codigo = e.codigo
+         and nullif(btrim(coalesce(d.erp10 ->> 'nif', c.tax_id, p.tax_id, '')), '') is null
+       limit 1;
+    end if;
+
+    -- El código de ERP10, si ninguna otra fila del despacho lo tiene.
+    v_codigo := e.codigo;
+    if exists (select 1 from public.conta_despacho_empresa d where d.account_id = p_despacho and d.codigo = e.codigo and d.id is distinct from v_id) then
+      v_repetidos := v_repetidos || e.codigo;
+      v_codigo := null;
+    end if;
+
+    if v_id is null then
+      -- d) Solo en ERP10
+      insert into public.conta_despacho_empresa (account_id, codigo, origen, erp10, erp10_leida_en, creado_por, cambiado_por)
+      values (p_despacho, v_codigo, 'erp10', v_dato, v_ahora, p_quien, p_quien) returning id into v_id;
+      v_nuevas := v_nuevas + 1;
+    else
+      select d.codigo, d.origen, d.erp10, d.erp10_falta_desde into v_antes from public.conta_despacho_empresa d where d.id = v_id;
+      update public.conta_despacho_empresa d
+         set codigo = coalesce(v_codigo, d.codigo), origen = 'erp10', erp10 = v_dato, erp10_leida_en = v_ahora, erp10_falta_desde = null,
+             cambiado_en = case when (d.codigo, d.origen, d.erp10, d.erp10_falta_desde) is distinct from (coalesce(v_codigo, d.codigo), 'erp10', v_dato, null::timestamptz)
+                                then v_ahora else d.cambiado_en end,
+             cambiado_por = case when (d.codigo, d.origen, d.erp10, d.erp10_falta_desde) is distinct from (coalesce(v_codigo, d.codigo), 'erp10', v_dato, null::timestamptz)
+                                 then p_quien else d.cambiado_por end
+       where d.id = v_id;
+      if (v_antes.codigo, v_antes.origen, v_antes.erp10, v_antes.erp10_falta_desde) is distinct from (coalesce(v_codigo, v_antes.codigo), 'erp10', v_dato, null::timestamptz) then
+        v_cambiadas := v_cambiadas + 1;
+      end if;
+    end if;
+    v_vistos := v_vistos || v_id;
+  end loop;
+
+  if v_total = 0 then raise exception 'ERP10 no ha dado ninguna empresa con código: no se cambia nada.' using errcode = '22023'; end if;
+
+  -- Las que estaban en ERP10 y ya no salen: se marcan (nunca se borran).
+  update public.conta_despacho_empresa d
+     set erp10_falta_desde = v_ahora, cambiado_en = v_ahora, cambiado_por = p_quien
+   where d.account_id = p_despacho and d.origen = 'erp10' and not (d.id = any(v_vistos)) and d.erp10_falta_desde is null;
+  select count(*) into v_faltan from public.conta_despacho_empresa d
+   where d.account_id = p_despacho and d.origen = 'erp10' and not (d.id = any(v_vistos)) and d.erp10_falta_desde is not null;
+
+  insert into public.conta_despacho_erp10_lectura (account_id, leida_en, leida_por, total, nuevas, cambiadas, bajas, faltan, codigo_repetido)
+  values (p_despacho, v_ahora, p_quien, v_total, v_nuevas, v_cambiadas, v_bajas, v_faltan, v_repetidos)
+  on conflict (account_id) do update set leida_en = excluded.leida_en, leida_por = excluded.leida_por, total = excluded.total,
+    nuevas = excluded.nuevas, cambiadas = excluded.cambiadas, bajas = excluded.bajas, faltan = excluded.faltan,
+    codigo_repetido = excluded.codigo_repetido;
+
+  return jsonb_build_object('leida_en', v_ahora, 'total', v_total, 'nuevas', v_nuevas, 'cambiadas', v_cambiadas, 'bajas', v_bajas,
+                            'faltan', v_faltan, 'codigo_repetido', to_jsonb(v_repetidos));
+end $_$;
+
+
+--
+-- Name: FUNCTION conta_despacho_erp10_casar(p_despacho uuid, p_empresas jsonb, p_quien uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_despacho_erp10_casar(p_despacho uuid, p_empresas jsonb, p_quien uuid) IS 'E7b · Casa la lista de empresas leída de ERP10 con la del despacho (por NIF; después por código): actualiza código, origen y lo de ERP10, crea las que faltan («Solo en ERP10»), marca las que ya no salen y nunca borra. Solo la llama el servidor (conta-erp10-empresas), después de comprobar que quien pulsa es administrador del despacho.';
+
+
+--
 -- Name: conta_despacho_logo_poner(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -69012,6 +69249,196 @@ $$;
 
 
 --
+-- Name: conta_predefinida_borrar(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_predefinida_borrar(p_company uuid, p_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_acc uuid; v_p public.conta_factura_predefinida;
+begin
+  select account_id into v_acc from public.company where id = p_company;
+  if v_acc is null or not public.belongs_to_account(v_acc) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_acc) then
+    raise exception 'Solo un administrador o un encargado de la cuenta borra facturas predefinidas.' using errcode = '42501';
+  end if;
+  select * into v_p from public.conta_factura_predefinida where id = p_id and company_id = p_company;
+  if v_p.id is null then raise exception 'Esa predefinida no está.' using errcode = 'P0002'; end if;
+  if v_p.por_defecto then
+    raise exception '«%» es la por defecto de %: marca otra como «Por defecto» antes de borrarla.', v_p.nombre, v_p.tipo using errcode = '23503';
+  end if;
+  delete from public.conta_factura_predefinida where id = p_id;
+  return jsonb_build_object('id', p_id, 'texto', format('Borrada la predefinida «%s» (%s).', v_p.nombre, v_p.tipo));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_predefinida_borrar(p_company uuid, p_id uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_predefinida_borrar(p_company uuid, p_id uuid) IS 'E5d · Borra una factura predefinida de la empresa (nunca la por defecto de su tipo). Administrador o encargado.';
+
+
+--
+-- Name: conta_predefinida_guardar(uuid, uuid, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_predefinida_guardar(p_company uuid, p_id uuid, p_datos jsonb, p_quien_nombre text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_acc uuid; v_quien text; v_antes public.conta_factura_predefinida; v_p public.conta_factura_predefinida;
+  v_tipo text := p_datos ->> 'tipo';
+  v_nombre text := btrim(coalesce(p_datos ->> 'nombre', ''));
+  v_serie smallint;
+  v_defecto boolean := coalesce((p_datos ->> 'por_defecto')::boolean, false);
+  v_ded boolean := coalesce((p_datos ->> 'iva_deducible')::boolean, false);
+  v_pct numeric := nullif(p_datos ->> 'iva_deducible_pct', '')::numeric;
+  v_sub text := nullif(btrim(coalesce(p_datos ->> 'subcuenta', '')), '');
+  v_dsub text := nullif(btrim(coalesce(p_datos ->> 'directo_subcuenta', '')), '');
+  v_iva text := nullif(btrim(coalesce(p_datos ->> 'tipo_iva', '')), '');
+  v_dserie smallint := nullif(p_datos ->> 'directo_serie', '')::smallint;
+  v_otra text;
+begin
+  select account_id into v_acc from public.company where id = p_company;
+  if v_acc is null or not public.belongs_to_account(v_acc) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_acc) then
+    raise exception 'Solo un administrador o un encargado de la cuenta cambia las facturas predefinidas.' using errcode = '42501';
+  end if;
+  if p_id is not null then
+    select * into v_antes from public.conta_factura_predefinida where id = p_id and company_id = p_company;
+    if v_antes.id is null then raise exception 'Esa predefinida no está (puede que otra persona la haya borrado).' using errcode = 'P0002'; end if;
+    v_tipo := v_antes.tipo;  -- el tipo no se cambia: una de recibidas no pasa a expedidas
+  end if;
+  if v_tipo is null or v_tipo not in ('recibidas', 'expedidas') then raise exception 'Falta el tipo de facturas: recibidas o expedidas.' using errcode = '22023'; end if;
+  if v_nombre = '' then raise exception 'Falta el nombre de la predefinida.' using errcode = '22023'; end if;
+  if length(v_nombre) > 60 then raise exception 'El nombre de la predefinida es de 60 letras como mucho.' using errcode = '22023'; end if;
+  v_serie := nullif(p_datos ->> 'serie', '')::smallint;
+  if v_serie is null or not exists (select 1 from public._conta_series_de_siempre() d where d.codigo = v_serie) then
+    raise exception 'La serie tiene que ser una de las que Sumied sabe apuntar: 1, 2, 3, 4 o 9.' using errcode = '22023';
+  end if;
+  if v_dserie is not null and not exists (select 1 from public._conta_series_de_siempre() d where d.codigo = v_dserie) then
+    raise exception 'La serie del % directo tiene que ser 1, 2, 3, 4 o 9.', case when v_tipo = 'recibidas' then 'pago' else 'cobro' end using errcode = '22023';
+  end if;
+  if v_ded and (v_pct is null or v_pct < 0 or v_pct > 100) then
+    raise exception 'Con «%% IVA deducible» marcado, pon su %% (de 0 a 100).' using errcode = '22023';
+  end if;
+  if not v_ded then v_pct := null; end if;
+  if v_sub is not null and not exists (select 1 from public.company_account a where a.company_id = p_company and a.code = v_sub) then
+    raise exception 'La subcuenta % no está en el plan de la empresa.', v_sub using errcode = '22023';
+  end if;
+  if v_dsub is not null and not exists (select 1 from public.company_account a where a.company_id = p_company and a.code = v_dsub) then
+    raise exception 'La subcuenta % no está en el plan de la empresa.', v_dsub using errcode = '22023';
+  end if;
+  if v_iva is not null and not exists (select 1 from public.tax_rate t where t.code = v_iva and (t.is_system or t.account_id = v_acc)) then
+    raise exception 'El tipo de IVA «%» no está en la tabla.', v_iva using errcode = '22023';
+  end if;
+  v_quien := coalesce(nullif(btrim(p_quien_nombre), ''), (select display_name from public.user_profiles where user_id = auth.uid() and account_id = v_acc limit 1));
+  -- La empresa de después de la siembra (sin filas de un tipo): antes de nada, su predefinida de siempre, como la ve en la
+  -- lista (caída). Si lo que se guarda es esa misma (el mismo tipo y nombre, sin id), se guarda encima.
+  if p_id is null then
+    with ins as (
+      insert into public.conta_factura_predefinida (account_id, company_id, tipo, serie, nombre, por_defecto, directo_serie, directo_concepto, updated_by_name)
+      select v_acc, p_company, d.tipo, d.serie, d.nombre, true, d.directo_serie, d.directo_concepto, 'E5d · lo que hace hoy Sumied'
+        from public._conta_predefinidas_de_siempre(p_company) d
+       where not exists (select 1 from public.conta_factura_predefinida p where p.company_id = p_company and p.tipo = d.tipo)
+      returning id, tipo, nombre)
+    select id into p_id from ins where tipo = v_tipo and nombre = v_nombre;
+    if p_id is not null then select * into v_antes from public.conta_factura_predefinida where id = p_id; end if;
+  end if;
+  -- Quitar la marca a la única por defecto de su tipo, no: siempre hay una que sale al meter una factura.
+  if p_id is not null and v_antes.por_defecto and not v_defecto then
+    raise exception 'Tiene que haber una predefinida por defecto de %: marca otra como «Por defecto» y esta deja de serlo sola.', v_tipo using errcode = '23514';
+  end if;
+  if v_defecto then
+    update public.conta_factura_predefinida set por_defecto = false, updated_at = now(), updated_by_name = v_quien
+     where company_id = p_company and tipo = v_tipo and por_defecto and id is distinct from p_id
+     returning nombre into v_otra;
+  end if;
+  if p_id is null then
+    insert into public.conta_factura_predefinida (account_id, company_id, tipo, serie, nombre, por_defecto, directo, suplidos, iva_deducible,
+      iva_deducible_pct, operacion, tipo_iva, utilizar_introduccion, utilizar_operacion, fecha_contable, fecha_fiscal, subcuenta,
+      concepto_tercero, concepto_contrapartida, directo_serie, directo_subcuenta, directo_concepto, updated_by_name)
+    values (v_acc, p_company, v_tipo, v_serie, v_nombre, v_defecto,
+      coalesce((p_datos ->> 'directo')::boolean, false), coalesce((p_datos ->> 'suplidos')::boolean, false), v_ded, v_pct,
+      nullif(p_datos ->> 'operacion', ''), v_iva,
+      coalesce((p_datos ->> 'utilizar_introduccion')::boolean, false), coalesce((p_datos ->> 'utilizar_operacion')::boolean, false),
+      coalesce(nullif(p_datos ->> 'fecha_contable', ''), 'factura'), coalesce(nullif(p_datos ->> 'fecha_fiscal', ''), 'factura'), v_sub,
+      'factura', 'factura', v_dserie, v_dsub, case when v_tipo = 'recibidas' then 'pago' else 'cobro' end, v_quien)
+    returning * into v_p;
+  else
+    update public.conta_factura_predefinida set
+      serie = v_serie, nombre = v_nombre, por_defecto = v_defecto,
+      directo = coalesce((p_datos ->> 'directo')::boolean, false), suplidos = coalesce((p_datos ->> 'suplidos')::boolean, false),
+      iva_deducible = v_ded, iva_deducible_pct = v_pct, operacion = nullif(p_datos ->> 'operacion', ''), tipo_iva = v_iva,
+      utilizar_introduccion = coalesce((p_datos ->> 'utilizar_introduccion')::boolean, false),
+      utilizar_operacion = coalesce((p_datos ->> 'utilizar_operacion')::boolean, false),
+      fecha_contable = coalesce(nullif(p_datos ->> 'fecha_contable', ''), 'factura'), fecha_fiscal = coalesce(nullif(p_datos ->> 'fecha_fiscal', ''), 'factura'),
+      subcuenta = v_sub, directo_serie = v_dserie, directo_subcuenta = v_dsub, updated_at = now(), updated_by_name = v_quien
+     where id = p_id
+    returning * into v_p;
+  end if;
+  return jsonb_build_object('predefinida', public._conta_predefinida_json(v_p),
+    'texto', format('%s la predefinida «%s» (serie %s, %s)%s.',
+      case when p_id is null then 'Creada' else 'Guardada' end, v_nombre, v_serie, v_tipo,
+      case when v_otra is not null then format('; ahora es la por defecto de %s, en lugar de «%s»', v_tipo, v_otra)
+           when v_defecto then format('; es la por defecto de %s', v_tipo) else '' end));
+exception when unique_violation then
+  raise exception 'Ya hay otra predefinida de % que se llama «%».', v_tipo, v_nombre using errcode = '23505';
+end $$;
+
+
+--
+-- Name: FUNCTION conta_predefinida_guardar(p_company uuid, p_id uuid, p_datos jsonb, p_quien_nombre text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_predefinida_guardar(p_company uuid, p_id uuid, p_datos jsonb, p_quien_nombre text) IS 'E5d · Crea (p_id null) o cambia una factura predefinida de la empresa. Al marcar «por defecto», la otra de su tipo deja de serlo. Administrador o encargado.';
+
+
+--
+-- Name: conta_predefinidas(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_predefinidas(p_company uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_acc uuid; v_r jsonb;
+begin
+  select account_id into v_acc from public.company where id = p_company;
+  if v_acc is null or not (coalesce(auth.role(), '') = 'service_role' or public.belongs_to_account(v_acc)) then
+    raise exception 'Esa empresa no está.' using errcode = 'P0002';
+  end if;
+  with filas as (
+    select public._conta_predefinida_json(p) j, p.tipo, p.serie, p.nombre
+      from public.conta_factura_predefinida p where p.company_id = p_company
+    union all
+    -- Caída: el tipo sin ninguna fila (empresa de después de la siembra) da la de siempre, sin id.
+    select jsonb_build_object('id', null, 'tipo', d.tipo, 'serie', d.serie, 'nombre', d.nombre, 'por_defecto', true, 'directo', false,
+             'suplidos', false, 'iva_deducible', false, 'iva_deducible_pct', null, 'operacion', null, 'tipo_iva', null,
+             'utilizar_introduccion', false, 'utilizar_operacion', false, 'fecha_contable', 'factura', 'fecha_fiscal', 'factura',
+             'subcuenta', null, 'subcuenta_nombre', null, 'concepto_tercero', 'factura', 'concepto_contrapartida', 'factura',
+             'directo_serie', d.directo_serie, 'directo_subcuenta', null, 'directo_subcuenta_nombre', null,
+             'directo_concepto', d.directo_concepto, 'origen', 'serie', 'despacho_hereda', '[]'::jsonb, 'updated_at', null, 'updated_by_name', null),
+           d.tipo, d.serie, d.nombre
+      from public._conta_predefinidas_de_siempre(p_company) d
+     where not exists (select 1 from public.conta_factura_predefinida p where p.company_id = p_company and p.tipo = d.tipo)
+  )
+  select coalesce(jsonb_agg(f.j order by f.tipo = 'recibidas', f.serie, f.nombre), '[]'::jsonb) into v_r from filas f;
+  return jsonb_build_object('predefinidas', v_r);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_predefinidas(p_company uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_predefinidas(p_company uuid) IS 'E5d · Las facturas predefinidas de una empresa con los valores que valen (las dos de siempre si no tiene filas). El único sitio que los da: con el despacho (E5b2), aquí se resolverá la herencia.';
+
+
+--
 -- Name: conta_primer_dia_abierto(uuid, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -77652,16 +78079,16 @@ begin
 
   with base as (
     -- Con despacho: sus filas y las empresas de su propia cuenta que aún no tienen fila.
-    select d.id registro, d.codigo, d.origen, d.company_id, d.party_id, d.responsable_id
+    select d.id registro, d.codigo, d.origen, d.company_id, d.party_id, d.responsable_id, d.erp10, d.erp10_falta_desde
       from public.conta_despacho_empresa d where v_desp is not null and d.account_id = v_desp
     union all
-    select null, null, 'sumied', c.id, null, null
+    select null, null, 'sumied', c.id, null, null, null::jsonb, null::timestamptz
       from public.company c
      where v_desp is not null and c.account_id = v_desp
        and not exists (select 1 from public.conta_despacho_empresa d where d.account_id = v_desp and d.company_id = c.id)
     union all
     -- Sin despacho: las empresas de las cuentas de quien entra (como mis_empresas).
-    select null, null, 'sumied', c.id, null, null
+    select null, null, 'sumied', c.id, null, null, null::jsonb, null::timestamptz
       from public.company c join public.user_profiles up on up.account_id = c.account_id
      where v_desp is null and up.user_id = v_uid and coalesce(up.active, true) and up.suspended_at is null
   )
@@ -77672,12 +78099,17 @@ begin
       'empresa', c.id,
       'cuenta', c.account_id,
       'cuenta_nombre', a.name,
-      'nombre', coalesce(nullif(c.legal_name, ''), nullif(c.trade_name, ''), p.name),
-      'comercial', nullif(c.trade_name, ''),
-      'nif', coalesce(c.tax_id, p.tax_id),
-      'poblacion', c.fiscal_city,
-      'provincia', c.fiscal_province,
-      'activa', coalesce(c.is_active, true),
+      -- E7b · Con la lista de ERP10, sus datos (la rejilla calca la de ERP10); sin ella, los de Sumied.
+      'nombre', coalesce(b.erp10 ->> 'nombre', nullif(c.legal_name, ''), nullif(c.trade_name, ''), p.name),
+      'comercial', coalesce(b.erp10 ->> 'comercial', nullif(c.trade_name, '')),
+      'nif', coalesce(c.tax_id, b.erp10 ->> 'nif', p.tax_id),
+      'poblacion', coalesce(b.erp10 ->> 'poblacion', c.fiscal_city),
+      'provincia', coalesce(b.erp10 ->> 'provincia', c.fiscal_province),
+      -- Activa: en Sumied (si está), sin fecha de baja pasada en ERP10 y sin faltar en la última lectura.
+      'activa', coalesce(c.is_active, true) and coalesce((b.erp10 ->> 'baja')::date > current_date, true) and b.erp10_falta_desde is null,
+      -- E7b · Lo que le lleva el despacho (ERP10): laboral, contabilidad, obligaciones, renta, facturación; y alta y baja.
+      'erp10', b.erp10 - 'nif' - 'nombre' - 'comercial' - 'poblacion' - 'provincia',
+      'erp10_falta_desde', b.erp10_falta_desde,
       'puede_abrir', c.id is not null and public._conta_es_de_la_cuenta(c.account_id),
       'contabilidad_desde', (select min(f.starts_on) from public.fiscal_year f where f.company_id = c.id),
       'ejercicio_abierto', (select max(f.code) from public.fiscal_year f where f.company_id = c.id and f.status <> 'closed'),
@@ -77706,7 +78138,14 @@ begin
   return jsonb_build_object(
     'despacho', case when v_desp is null then null else (
       select jsonb_build_object('id', a.id, 'nombre', a.name, 'logo', a.logo_url, 'empresas_de', a.despacho_empresas_de,
-                                'administrador', public.current_user_es_admin_de(a.id))
+                                'administrador', public.current_user_es_admin_de(a.id),
+                                -- E7b · ¿Tiene la conexión con la lista de ERP10? (sin las claves: eso lo sabe el Vault)
+                                'erp10_conexion', exists (select 1 from public.account_connector ac join public.connector k on k.id = ac.connector_id
+                                                           where ac.account_id = a.id and ac.scope = 'account' and k.code = 'erp10_empresas'),
+                                -- E7b · La última lectura de la lista de ERP10.
+                                'erp10_lectura', (select jsonb_build_object('leida_en', l.leida_en, 'total', l.total, 'nuevas', l.nuevas,
+                                                    'cambiadas', l.cambiadas, 'bajas', l.bajas, 'faltan', l.faltan, 'codigo_repetido', to_jsonb(l.codigo_repetido))
+                                                    from public.conta_despacho_erp10_lectura l where l.account_id = a.id))
         from public.accounts a where a.id = v_desp) end,
     'empresas', v_filas,
     -- Los despachos de quien entra, con las empresas activas de su lista (las mismas que la lista: sus filas, sin las de
@@ -77714,7 +78153,7 @@ begin
     'despachos', coalesce((
       select jsonb_agg(jsonb_build_object('id', a.id, 'nombre', a.name, 'activas', (
                select count(*) from (
-                 select coalesce(c.is_active, true) activa
+                 select coalesce(c.is_active, true) and coalesce((d.erp10 ->> 'baja')::date > current_date, true) and d.erp10_falta_desde is null activa
                    from public.conta_despacho_empresa d
                    left join public.company c on c.id = d.company_id
                    left join public.accounts ca on ca.id = c.account_id
@@ -77756,7 +78195,7 @@ end $$;
 -- Name: FUNCTION conta_seleccion_empresas_de(p_despacho uuid); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_seleccion_empresas_de(p_despacho uuid) IS 'E7a2 · La lista de «Selección de empresa» de UN despacho de quien entra (p_despacho; nulo: el de la cuenta abierta o el primero de los suyos; sin despacho, las empresas de sus cuentas), con lo de cada persona (fijada, última vez abierta). Y, para las pestañas: sus despachos con cuántas empresas activas tienen y sus cuentas cuyas empresas cuelgan todas de la lista de un despacho suyo.';
+COMMENT ON FUNCTION public.conta_seleccion_empresas_de(p_despacho uuid) IS 'E7a2 y E7b · La lista de «Selección de empresa» de UN despacho de quien entra (p_despacho; nulo: el de la cuenta abierta o el primero de los suyos; sin despacho, las empresas de sus cuentas), con lo de cada persona (fijada, última vez abierta). Y, para las pestañas: sus despachos con cuántas empresas activas tienen y sus cuentas cuyas empresas cuelgan todas de la lista de un despacho suyo. E7b: con lo leído de ERP10 (sus datos, lo que le lleva el despacho, baja y si ya no está) y, en el despacho, su conexión y su última lectura.';
 
 
 --
@@ -137860,6 +138299,9 @@ CREATE TABLE public.conta_despacho_empresa (
     creado_por uuid,
     cambiado_en timestamp with time zone DEFAULT now() NOT NULL,
     cambiado_por uuid,
+    erp10 jsonb,
+    erp10_leida_en timestamp with time zone,
+    erp10_falta_desde timestamp with time zone,
     CONSTRAINT conta_despacho_empresa_codigo_check CHECK ((codigo ~ '^[0-9A-Za-z]{1,10}$'::text)),
     CONSTRAINT conta_despacho_empresa_origen_check CHECK ((origen = ANY (ARRAY['erp10'::text, 'sumied'::text])))
 );
@@ -137870,6 +138312,27 @@ CREATE TABLE public.conta_despacho_empresa (
 --
 
 COMMENT ON TABLE public.conta_despacho_empresa IS 'E7a · Una fila por empresa del despacho (account_id): su código, de dónde salió (erp10/sumied), la empresa de Sumied donde lleva su contabilidad (por EMPRESA, aunque sea de otra cuenta), su ficha de cliente y su responsable. Se escribe solo con las funciones conta_despacho_empresa_*.';
+
+
+--
+-- Name: COLUMN conta_despacho_empresa.erp10; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_despacho_empresa.erp10 IS 'E7b · Lo que dice ERP10 de la empresa (la última lectura en que salió), en corto: nif, nombre, comercial, poblacion, provincia, alta, baja, laboral, contabilidad, obligaciones, renta, facturacion, facturacion_servicios. Lo escribe solo conta_despacho_erp10_casar.';
+
+
+--
+-- Name: COLUMN conta_despacho_empresa.erp10_leida_en; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_despacho_empresa.erp10_leida_en IS 'E7b · La última lectura de la lista de ERP10 en que salió esta empresa.';
+
+
+--
+-- Name: COLUMN conta_despacho_empresa.erp10_falta_desde; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_despacho_empresa.erp10_falta_desde IS 'E7b · Estaba en ERP10 y la lista ya no la trae desde entonces (se marca, no se borra). Nula: está, o nunca estuvo.';
 
 
 --
@@ -137892,6 +138355,30 @@ CREATE TABLE public.conta_despacho_entrada (
 --
 
 COMMENT ON TABLE public.conta_despacho_entrada IS 'G05 (08/11/2026). Cada vez que alguien de un despacho (advisor_account_id) entra en un cliente (account_id, company_id). La escribe conta_despacho_entrar. La ven el despacho y el cliente.';
+
+
+--
+-- Name: conta_despacho_erp10_lectura; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_despacho_erp10_lectura (
+    account_id uuid NOT NULL,
+    leida_en timestamp with time zone DEFAULT now() NOT NULL,
+    leida_por uuid,
+    total integer DEFAULT 0 NOT NULL,
+    nuevas integer DEFAULT 0 NOT NULL,
+    cambiadas integer DEFAULT 0 NOT NULL,
+    bajas integer DEFAULT 0 NOT NULL,
+    faltan integer DEFAULT 0 NOT NULL,
+    codigo_repetido text[] DEFAULT '{}'::text[] NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_despacho_erp10_lectura; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_despacho_erp10_lectura IS 'E7b · La última lectura de la lista de empresas de ERP10 de cada despacho: cuándo, quién y qué pasó (total, nuevas, cambiadas, de baja, las que ya no trae y los códigos que no se pudieron poner porque otra fila del despacho ya los tenía). La escribe solo conta_despacho_erp10_casar.';
 
 
 --
@@ -158516,6 +159003,14 @@ ALTER TABLE ONLY public.conta_despacho_entrada
 
 
 --
+-- Name: conta_despacho_erp10_lectura conta_despacho_erp10_lectura_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_despacho_erp10_lectura
+    ADD CONSTRAINT conta_despacho_erp10_lectura_pkey PRIMARY KEY (account_id);
+
+
+--
 -- Name: conta_dia_cobro conta_dia_cobro_cobro_entry_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -158937,6 +159432,22 @@ ALTER TABLE ONLY public.conta_factura_pago_anterior
 
 ALTER TABLE ONLY public.conta_factura_pendiente
     ADD CONSTRAINT conta_factura_pendiente_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_factura_predefinida conta_factura_predefinida_nombre; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_predefinida
+    ADD CONSTRAINT conta_factura_predefinida_nombre UNIQUE (company_id, tipo, nombre);
+
+
+--
+-- Name: conta_factura_predefinida conta_factura_predefinida_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_predefinida
+    ADD CONSTRAINT conta_factura_predefinida_pkey PRIMARY KEY (id);
 
 
 --
@@ -165891,6 +166402,13 @@ CREATE UNIQUE INDEX conta_factura_pendiente_vivo ON public.conta_factura_pendien
 
 
 --
+-- Name: conta_factura_predefinida_una_por_defecto; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX conta_factura_predefinida_una_por_defecto ON public.conta_factura_predefinida USING btree (company_id, tipo) WHERE por_defecto;
+
+
+--
 -- Name: conta_factura_revision_empresa; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -172163,6 +172681,13 @@ CREATE TRIGGER trg_conta_envio_aclarado_misma_cuenta BEFORE INSERT OR UPDATE ON 
 
 
 --
+-- Name: conta_factura_predefinida trg_conta_factura_predefinida_misma_cuenta; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_conta_factura_predefinida_misma_cuenta BEFORE INSERT OR UPDATE ON public.conta_factura_predefinida FOR EACH ROW EXECUTE FUNCTION public.conta_misma_cuenta();
+
+
+--
 -- Name: conta_marca_subcuenta trg_conta_marca_subcuenta_misma_cuenta; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -176931,6 +177456,14 @@ ALTER TABLE ONLY public.conta_despacho_entrada
 
 
 --
+-- Name: conta_despacho_erp10_lectura conta_despacho_erp10_lectura_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_despacho_erp10_lectura
+    ADD CONSTRAINT conta_despacho_erp10_lectura_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_diez_autorizo conta_diez_autorizo_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -177640,6 +178173,22 @@ ALTER TABLE ONLY public.conta_factura_pendiente
 
 ALTER TABLE ONLY public.conta_factura_pendiente
     ADD CONSTRAINT conta_factura_pendiente_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_predefinida conta_factura_predefinida_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_predefinida
+    ADD CONSTRAINT conta_factura_predefinida_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_factura_predefinida conta_factura_predefinida_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_factura_predefinida
+    ADD CONSTRAINT conta_factura_predefinida_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
 
 
 --
@@ -190814,6 +191363,19 @@ CREATE POLICY conta_despacho_entrada_select ON public.conta_despacho_entrada FOR
 
 
 --
+-- Name: conta_despacho_erp10_lectura; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_despacho_erp10_lectura ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_despacho_erp10_lectura conta_despacho_erp10_lectura_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_despacho_erp10_lectura_leer ON public.conta_despacho_erp10_lectura FOR SELECT TO authenticated USING (public._conta_es_de_la_cuenta(account_id));
+
+
+--
 -- Name: conta_dia_cobro; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -191286,6 +191848,19 @@ ALTER TABLE public.conta_factura_pendiente ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_factura_pendiente_leer ON public.conta_factura_pendiente FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_factura_predefinida; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_factura_predefinida ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_factura_predefinida conta_factura_predefinida_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_factura_predefinida_select ON public.conta_factura_predefinida FOR SELECT USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
 
 
 --
@@ -202513,6 +203088,30 @@ GRANT ALL ON FUNCTION public._conta_precio_insertar(p_cuenta uuid, p_company uui
 
 
 --
+-- Name: TABLE conta_factura_predefinida; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_factura_predefinida TO service_role;
+GRANT SELECT ON TABLE public.conta_factura_predefinida TO authenticated;
+
+
+--
+-- Name: FUNCTION _conta_predefinida_json(p public.conta_factura_predefinida); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_predefinida_json(p public.conta_factura_predefinida) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_predefinida_json(p public.conta_factura_predefinida) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_predefinidas_de_siempre(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_predefinidas_de_siempre(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_predefinidas_de_siempre(p_company uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_primer_dia_contable(p_company uuid, p_fecha date); Type: ACL; Schema: public; Owner: -
 --
 
@@ -209959,6 +210558,14 @@ GRANT ALL ON FUNCTION public.conta_despacho_equipo(p_account uuid) TO authentica
 
 
 --
+-- Name: FUNCTION conta_despacho_erp10_casar(p_despacho uuid, p_empresas jsonb, p_quien uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_despacho_erp10_casar(p_despacho uuid, p_empresas jsonb, p_quien uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_despacho_erp10_casar(p_despacho uuid, p_empresas jsonb, p_quien uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_despacho_logo_poner(p_account uuid, p_url text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -213693,6 +214300,33 @@ GRANT ALL ON FUNCTION public.conta_portal_trabajadores(p_party uuid) TO authenti
 REVOKE ALL ON FUNCTION public.conta_portal_ve(p_party uuid, p_todo boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_portal_ve(p_party uuid, p_todo boolean) TO service_role;
 GRANT ALL ON FUNCTION public.conta_portal_ve(p_party uuid, p_todo boolean) TO authenticated;
+
+
+--
+-- Name: FUNCTION conta_predefinida_borrar(p_company uuid, p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_predefinida_borrar(p_company uuid, p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_predefinida_borrar(p_company uuid, p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_predefinida_borrar(p_company uuid, p_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_predefinida_guardar(p_company uuid, p_id uuid, p_datos jsonb, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_predefinida_guardar(p_company uuid, p_id uuid, p_datos jsonb, p_quien_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_predefinida_guardar(p_company uuid, p_id uuid, p_datos jsonb, p_quien_nombre text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_predefinida_guardar(p_company uuid, p_id uuid, p_datos jsonb, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_predefinidas(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_predefinidas(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_predefinidas(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_predefinidas(p_company uuid) TO service_role;
 
 
 --
@@ -225288,6 +225922,14 @@ GRANT ALL ON TABLE public.conta_despacho_empresa TO service_role;
 
 GRANT ALL ON TABLE public.conta_despacho_entrada TO service_role;
 GRANT SELECT ON TABLE public.conta_despacho_entrada TO authenticated;
+
+
+--
+-- Name: TABLE conta_despacho_erp10_lectura; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_despacho_erp10_lectura TO authenticated;
+GRANT ALL ON TABLE public.conta_despacho_erp10_lectura TO service_role;
 
 
 --
