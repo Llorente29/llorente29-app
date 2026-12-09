@@ -3,7 +3,7 @@
  "medido": "2026-12-09T07:51Z",
  "tanda": {
   "supabase/migrations/20261217T0900_e7b_lista_erp10.sql": "04c70857b702a4abc8ace01ae92410a4",
-  "supabase/migrations/20261217T0901_e7b_seleccion_con_erp10.sql": "473e8440f9813a6fa4756a66a513e96c"
+  "supabase/migrations/20261217T0901_e7b_seleccion_con_erp10.sql": "d13e4583d50c1bef06b2d496e8acc87e"
  },
  "contexto": {
   "tablas": [

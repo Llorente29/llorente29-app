@@ -269,7 +269,9 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
   const verPestanas = conPestanas(pestanas)
   const filas = useMemo(() => enFila(gs), [gs])
   const [marcada, setMarcada] = useState<{ para: string; i: number } | null>(null)
-  const clave = `${vista}|${buscaLista}|${JSON.stringify(filtros)}|${listaVista || que === 'cuenta' ? 'si' : 'no'}`
+  // Lo buscado, el de la tecla (no el diferido): si no, la marcada volvía a la primera DESPUÉS de moverse con las flechas
+  // (el diferido llega más tarde que las flechas pulsadas justo después de borrar lo buscado).
+  const clave = `${vista}|${busca}|${JSON.stringify(filtros)}|${listaVista || que === 'cuenta' ? 'si' : 'no'}`
   const i = marcada && marcada.para === clave ? marcada.i : marcadaAlEmpezar(gs)
   const fila = i >= 0 ? filas[i]?.fila ?? null : null
   const [aviso, setAviso] = useState<Aviso>(null)

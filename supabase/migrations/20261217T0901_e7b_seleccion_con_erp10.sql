@@ -4,7 +4,7 @@
 -- E7b · La lista de «Selección de empresa» y de Despacho › Empresas, con lo leído de ERP10 (la 0900). Cambia en caliente
 -- UNA función, con la misma firma y su respaldo: conta_seleccion_empresas_de(uuid).
 --   · Cada empresa: con lo de ERP10, su razón social, nombre comercial, población y provincia de ERP10 (el NIF, el de
---     Sumied si lo tiene); «erp10» con lo que le lleva el despacho (laboral, contabilidad, obligaciones, renta,
+--     Sumied si lo tiene, como antes); «erp10» con lo que le lleva el despacho (laboral, contabilidad, obligaciones, renta,
 --     facturación), alta y baja; y «erp10_falta_desde». Activa: además, sin baja pasada en ERP10 y sin faltar.
 --   · El despacho: «erp10_conexion» (si tiene la conexión con la lista) y «erp10_lectura» (la última: cuándo y qué pasó).
 --   · Lo demás, igual (copiado de la 1610).
@@ -54,7 +54,7 @@ begin
       -- E7b · Con la lista de ERP10, sus datos (la rejilla calca la de ERP10); sin ella, los de Sumied.
       'nombre', coalesce(b.erp10 ->> 'nombre', nullif(c.legal_name, ''), nullif(c.trade_name, ''), p.name),
       'comercial', coalesce(b.erp10 ->> 'comercial', nullif(c.trade_name, '')),
-      'nif', coalesce(nullif(c.tax_id, ''), b.erp10 ->> 'nif', p.tax_id),
+      'nif', coalesce(c.tax_id, b.erp10 ->> 'nif', p.tax_id),
       'poblacion', coalesce(b.erp10 ->> 'poblacion', c.fiscal_city),
       'provincia', coalesce(b.erp10 ->> 'provincia', c.fiscal_province),
       -- Activa: en Sumied (si está), sin fecha de baja pasada en ERP10 y sin faltar en la última lectura.

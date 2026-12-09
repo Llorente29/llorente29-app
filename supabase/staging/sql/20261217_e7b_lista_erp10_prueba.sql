@@ -63,8 +63,15 @@ declare l jsonb; a jsonb; quitar text[] := array['erp10', 'erp10_falta_desde'];
 begin
   select x.l into a from _antes2 x;
   l := public.conta_seleccion_empresas_de('d5ac0000-0000-4000-8000-0000000000a0');
-  if (select jsonb_agg(x - quitar) from jsonb_array_elements(l->'empresas') x) is distinct from a->'empresas' then
-    raise exception 'PRUEBA E7B 1a: sin leer nada de ERP10, la lista ha cambiado.';
+  -- Como conjunto (dos filas empatadas en código y nombre pueden salir en otro orden).
+  if (select jsonb_agg(x - quitar order by (x - quitar)::text) from jsonb_array_elements(l->'empresas') x)
+     is distinct from (select jsonb_agg(x order by x::text) from jsonb_array_elements(a->'empresas') x) then
+    raise exception 'PRUEBA E7B 1a: sin leer nada de ERP10, la lista ha cambiado: % filas (antes %); la primera distinta, ahora % y antes %.',
+      jsonb_array_length(l->'empresas'), jsonb_array_length(a->'empresas'),
+      (select (x.v - quitar) - 'nombre' - 'nif' - 'comercial' from jsonb_array_elements(l->'empresas') with ordinality x(v, i)
+         where (x.v - quitar) is distinct from (a->'empresas'->(x.i::int - 1)) order by x.i limit 1),
+      (select (a->'empresas'->(x.i::int - 1)) - 'nombre' - 'nif' - 'comercial' from jsonb_array_elements(l->'empresas') with ordinality x(v, i)
+         where (x.v - quitar) is distinct from (a->'empresas'->(x.i::int - 1)) order by x.i limit 1);
   end if;
   if (l->'despacho') - 'erp10_conexion' - 'erp10_lectura' is distinct from a->'despacho' then raise exception 'PRUEBA E7B 1b: el despacho ha cambiado: %', l->'despacho'; end if;
   if (l->'despacho'->>'erp10_conexion')::boolean is not false or l->'despacho'->'erp10_lectura' <> 'null'::jsonb then

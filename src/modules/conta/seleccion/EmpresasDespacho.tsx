@@ -288,7 +288,7 @@ function ConexionErp10Despacho({ despacho, cerrar, recargar }: { despacho: Despa
         <form className="e7-con10-form" style={{ display: 'grid', gap: 8 }} onSubmit={(e) => { e.preventDefault(); void guardar() }}>
           {CLAVES_LISTA.map(([k, rotulo, ayuda]) => (
             <label key={k}>{rotulo}
-              <input type={k === 'username' ? 'text' : 'password'} autoComplete={k === 'username' ? 'off' : 'new-password'} value={claves[k]} spellCheck={false}
+              <input aria-label={rotulo} type={k === 'username' ? 'text' : 'password'} autoComplete={k === 'username' ? 'off' : 'new-password'} value={claves[k]} spellCheck={false}
                 aria-describedby={`e7-con10-${k}`} onChange={(e) => setClaves((c) => ({ ...c, [k]: e.target.value }))} />
               <small id={`e7-con10-${k}`} style={{ color: '#8A95A3', fontSize: 11 }}>{ayuda}</small>
             </label>
