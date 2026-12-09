@@ -12,7 +12,7 @@
 // Sumied» (lo cambia su administrador).
 // Sin despacho (quien lleva solo su contabilidad): sus empresas, con la misma ficha sin lo del despacho.
 
-import { useLayoutEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useDeferredValue, useLayoutEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { Check, Download, ExternalLink, FileText, Printer, RefreshCw, Upload } from 'lucide-react'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
@@ -41,8 +41,10 @@ export default function EmpresasDespacho() {
   const despacho = lista?.despacho ?? null
   const [busca, setBusca] = useState('')
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_DE_FABRICA)
-  const gs = useMemo(() => hacerGrupos(lista?.empresas ?? [], busca, filtros, !!despacho).filter((g) => g.id === 'todas' || g.id === 'encontradas'),
-    [lista, busca, filtros, despacho])
+  // E7a2: con 1.000 empresas la lista se rehace detrás de la tecla, sin hacer esperar al buscador.
+  const buscaLista = useDeferredValue(busca)
+  const gs = useMemo(() => hacerGrupos(lista?.empresas ?? [], buscaLista, filtros, !!despacho).filter((g) => g.id === 'todas' || g.id === 'encontradas'),
+    [lista, buscaLista, filtros, despacho])
   const filas = useMemo(() => enFila(gs), [gs])
   const [elegida, setElegida] = useState<string | null>(null)
   const iBuscada = filas.findIndex((x) => x.fila.empresa === elegida || x.fila.registro === elegida)
@@ -61,7 +63,7 @@ export default function EmpresasDespacho() {
     if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'SELECT' && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); void abrir(fila) }
   }
 
-  const cuenta = contador(lista?.empresas ?? [], gs, busca, filtros)
+  const cuenta = contador(lista?.empresas ?? [], gs, buscaLista, filtros)
   if (!sel) return <div className="e7"><p className="e7-vacia">Esta pantalla va dentro de Sumied.</p></div>
   return (
     <div className="e7 e7-mantw" data-prueba="empresas-despacho" onKeyDown={teclas}>
@@ -80,7 +82,7 @@ export default function EmpresasDespacho() {
         <div className="e7-izq">
           <BarraFiltros busca={busca} alBuscar={setBusca} filtros={filtros} alFiltrar={setFiltros} despacho={despacho} personas={sel.personas} compacta />
           <div className="e7-selw">
-            <Rejilla grupos={gs} marcada={i} busca={busca} abiertaId={abiertaId} corta alMarcar={marcar} alAbrir={(n) => void abrir(filas[n]?.fila ?? null)}
+            <Rejilla grupos={gs} marcada={i} busca={buscaLista} abiertaId={abiertaId} corta alMarcar={marcar} alAbrir={(n) => void abrir(filas[n]?.fila ?? null)}
               alFijar={(e) => { void sel.fijar(e).catch((x: unknown) => setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : 'No se ha podido fijar.' })) }}
               vacia={!lista ? (sel.error ? `No se ha podido leer la lista: ${sel.error}` : 'Leyendo las empresas…') : 'Ninguna empresa encaja con lo que buscas.'} />
           </div>
