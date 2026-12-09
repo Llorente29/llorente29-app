@@ -1,0 +1,28 @@
+{
+ "_que": "E7b · la lista de ERP10 · contexto medido en PRODUCCIÓN en solo lectura (por el conector), el 09/12 a las 07:51Z. La 0900 crea lo que no existe (la tabla conta_despacho_erp10_lectura, la función conta_despacho_erp10_casar(uuid,jsonb,uuid), las columnas erp10* de conta_despacho_empresa y el conector erp10_empresas: ninguno existe) y solo inserta una fila nueva en connector (on conflict do nothing); la 0901 reemplaza con la misma firma conta_seleccion_empresas_de(uuid), que en producción es la de la 1610 byte a byte (md5 del cuerpo 925ac4ed10b87334b55e05e831a2af5f), con su respaldo. Ninguna en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-09T07:51Z",
+ "tanda": {
+  "supabase/migrations/20261217T0900_e7b_lista_erp10.sql": "04c70857b702a4abc8ace01ae92410a4",
+  "supabase/migrations/20261217T0901_e7b_seleccion_con_erp10.sql": "473e8440f9813a6fa4756a66a513e96c"
+ },
+ "contexto": {
+  "tablas": [
+   "public.connector",
+   "public.conta_despacho_empresa"
+  ],
+  "funciones": [
+   "public.conta_seleccion_empresas_de(uuid)"
+  ],
+  "filas": {
+   "public.connector": 8,
+   "public.conta_despacho_empresa": 9
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

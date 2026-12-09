@@ -15,6 +15,8 @@
 //     pestañas, un desplegable «Cuenta» con buscador. Con 1.000 empresas: la rejilla pinta solo lo que se ve, el buscador
 //     no espera a la lista (useDeferredValue) y en el móvil las tarjetas llegan de 60 en 60 al rodar.
 // En el móvil, la misma lista en tarjetas (estado 5).
+// E7b (09/12): con la lista leída de ERP10, sus filtros y columnas encendidos y, abajo, «Lista del despacho al día con
+// ERP10 · hace N min» (o que aún no está conectada o leída). Leerla se hace en Despacho › Empresas.
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ExternalLink, Minus, Search, Square, X } from 'lucide-react'
@@ -28,7 +30,7 @@ import { useIsMobile } from '@/shell/useIsMobile'
 import { apuntarAbierta, fijarEmpresa, leerResponsables, leerSeleccion, type Persona } from '@/modules/conta/services/seleccionEmpresaService'
 import { SeleccionContexto, esCtrlE, useSeleccionEmpresa, type ValorSeleccion } from './contexto'
 import {
-  AUN_NO, FILTROS_DE_FABRICA, conDesplegable, conEstrellas, conPestanas, contador, enFila, filasDeCuenta, grupos as hacerGrupos, marcadaAlEmpezar,
+  AUN_NO, CONTABILIDAD, FILTROS_DE_FABRICA, FILTROS_ERP10, conDatosErp10, conDesplegable, lineaErp10, conEstrellas, conPestanas, contador, enFila, filasDeCuenta, grupos as hacerGrupos, marcadaAlEmpezar,
   mover, pestanas as hacerPestanas, porQueNoSeAbre, queLista, rotulo, TECLAS, vistaDeFabrica, type EmpresaLista, type Filtros, type Grupo,
   type EstrellasPendientes, type ListaSeleccion,
 } from './modelo'
@@ -52,7 +54,9 @@ function vistaAlEntrar(): boolean {
 function leerFiltros(usuario: string | null): Filtros {
   try {
     const o = JSON.parse(window.localStorage.getItem(claveFiltros(usuario)) ?? '{}') as Partial<Filtros>
-    return { noActivas: o.noActivas === true, responsable: typeof o.responsable === 'string' ? o.responsable : null }
+    const f: Filtros = { ...FILTROS_DE_FABRICA, noActivas: o.noActivas === true, responsable: typeof o.responsable === 'string' ? o.responsable : null }
+    for (const k of FILTROS_ERP10) f[k] = o[k] === true
+    return f
   } catch { return FILTROS_DE_FABRICA }
 }
 
@@ -244,14 +248,17 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
   const personasSel = sel.personas
   const personas = useMemo(() => (que === 'despacho' ? (personasOtro?.id === vista ? personasOtro.personas : []) : personasSel),
     [que, personasOtro, vista, personasSel])
+  const filasVista = useMemo(() => (que === 'cuenta' ? filasDeCuenta(cuentaVista, lista) : listaVista?.empresas ?? []),
+    [que, cuentaVista, lista, listaVista])
+  // E7b · Lo de ERP10 solo filtra si la lista lo trae (sin datos, sus filtros se ven apagados y no esconden nada).
+  const conErp10 = useMemo(() => conDatosErp10(filasVista), [filasVista])
   // El responsable es de un despacho: en otra cuenta no filtra, y en otro despacho solo si la persona es de él.
   const filtrosVista = useMemo(() => {
     const r = filtros.responsable
     const vale = conDespacho && (r === null || r === 'sin' || personas.some((p) => p.id === r))
-    return vale ? filtros : { ...filtros, responsable: null }
-  }, [conDespacho, filtros, personas])
-  const filasVista = useMemo(() => (que === 'cuenta' ? filasDeCuenta(cuentaVista, lista) : listaVista?.empresas ?? []),
-    [que, cuentaVista, lista, listaVista])
+    const f = vale ? filtros : { ...filtros, responsable: null }
+    return conErp10 ? f : { ...f, ...Object.fromEntries(FILTROS_ERP10.map((k) => [k, false])) }
+  }, [conDespacho, filtros, personas, conErp10])
   // Lo buscado, sin hacer esperar al buscador: con 1.000 empresas la lista se rehace detrás de la tecla, no delante.
   const buscaLista = useDeferredValue(busca)
   const gs = useMemo(() => hacerGrupos(filasVista, buscaLista, filtrosVista, conDespacho).map((g) => (
@@ -324,6 +331,7 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
   }
 
   const cuenta = contador(filasVista, gs, buscaLista, filtrosVista)
+  const linea10 = lineaErp10(despacho)
   const sinEmpresas = !!lista && que === 'cuenta' && !!cuentaVista && filasVista.length === 0
   const leyendo = que === 'despacho' ? !listaVista : !lista
   const errorLeer = que === 'despacho' ? (otra === 'error' ? 'vuelve a abrir la ventana para intentarlo otra vez.' : null) : sel.error
@@ -357,7 +365,7 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
           </div>
           {cuentas}
           {aviso && <p className="e7-aviso" data-tono={aviso.tono} role="alert" style={{ margin: '6px 14px 0', whiteSpace: 'normal' }}>{aviso.texto}</p>}
-          <ListaMovil grupos={gs} filas={filas} abiertaId={abiertaId} vacia={vacia} clave={clave} alAbrir={(n) => void abrirFila(n)} />
+          <ListaMovil grupos={gs} filas={filas} abiertaId={abiertaId} vacia={vacia} clave={clave} alAbrir={(n) => void abrirFila(n)} conErp10={conErp10} />
         </section>
       </div>
     )
@@ -377,10 +385,10 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
         </header>
         {cuentas}
         <BarraFiltros busca={busca} alBuscar={setBusca} filtros={filtrosVista} alFiltrar={setFiltros} despacho={despacho}
-          personas={personas} refBusca={busqueda} />
+          personas={personas} refBusca={busqueda} conErp10={conErp10} />
         <div className="e7-selw" ref={rejilla} tabIndex={-1}>
           <Rejilla grupos={gs} marcada={i} busca={buscaLista} abiertaId={abiertaId} alMarcar={(n) => { marcar(n); rejilla.current?.focus() }}
-            alAbrir={(n) => void abrirFila(n)} alFijar={conEstrella ? (e) => void fijar(e) : undefined} vacia={vacia} />
+            alAbrir={(n) => void abrirFila(n)} alFijar={conEstrella ? (e) => void fijar(e) : undefined} vacia={vacia} conErp10={conErp10} />
         </div>
         <div className="e7-selpie">
           <Contador n={cuenta.n} texto={cuenta.texto} />
@@ -397,7 +405,8 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
           <span>Doble clic también abre, como en ERP10</span>
           <span><span className="e7-mejora">mejora</span> = no está en ERP10</span>
           <span className="e7-der" style={{ display: 'inline-flex', gap: 14 }}>
-            {despacho?.empresasDe === 'erp10' && <span className="e7-sync" data-apagado="si" title={AUN_NO}>Leer la lista de ERP10: {AUN_NO.toLowerCase().replace('sumied', 'Sumied')}</span>}
+            {linea10 && <span className="e7-sync" data-apagado={linea10.apagada ? 'si' : 'no'} data-prueba="al-dia-erp10"
+              title={linea10.apagada ? 'Se conecta y se lee en Despacho › Empresas.' : undefined}>{linea10.texto}</span>}
             {/* Con «vienen de ERP10», las empresas se dan de alta allí: aquí, apagado con su porqué. */}
             {despacho?.empresasDe === 'erp10'
               ? <span className="e7-sync" data-apagado="si" title="Las empresas del despacho vienen de ERP10: se dan de alta allí.">+ Dar de alta otra empresa</span>
@@ -411,13 +420,14 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
 
 /** Las tarjetas del móvil (estado 5). E7a2: de 60 en 60; al llegar abajo salen las siguientes (todas existen: el contador las cuenta). */
 const TARJETAS = 60
-function ListaMovil({ grupos, filas, abiertaId, vacia, clave, alAbrir }: {
+function ListaMovil({ grupos, filas, abiertaId, vacia, clave, alAbrir, conErp10 = false }: {
   grupos: Grupo[]
   filas: { grupo: Grupo['id']; fila: EmpresaLista }[]
   abiertaId: string | null
   vacia: ReactNode
   clave: string
   alAbrir: (n: number) => void
+  conErp10?: boolean
 }) {
   const [cuantas, setCuantas] = useState({ clave, n: TARJETAS })
   const n = cuantas.clave === clave ? cuantas.n : TARJETAS
@@ -444,8 +454,9 @@ function ListaMovil({ grupos, filas, abiertaId, vacia, clave, alAbrir }: {
             {estas.map((e) => (
               <button key={`${g.id}:${e.empresa ?? e.registro}`} type="button" className="e7-it" data-prueba="fila-empresa" aria-current={e.empresa === abiertaId || undefined}
                 aria-label={rotulo(e)} onClick={() => alAbrir(filas.findIndex((x) => x.fila === e && x.grupo === g.id))}>
-                <span className="e7-l1">{e.codigo && <span className="e7-mono">{e.codigo}</span>}<span className="e7-n">{e.nombre}</span></span>
-                <span className="e7-l2">{[e.nif, e.poblacion].filter(Boolean).join(' · ') || '—'}</span>
+                <span className="e7-l1">{e.codigo && <span className="e7-mono">{e.codigo}</span>}<span className="e7-n">{e.nombre}</span>
+                  {conErp10 && (e.empresa ? <span className="e7-aqui" style={{ marginLeft: 'auto', fontSize: 10.5 }}>Aquí</span> : <span className="e7-no10" style={{ marginLeft: 'auto', fontSize: 10.5 }}>Solo en ERP10</span>)}</span>
+                <span className="e7-l2">{[e.nif, e.poblacion, e.erp10?.contabilidad ? CONTABILIDAD[e.erp10.contabilidad] : null].filter(Boolean).join(' · ') || '—'}</span>
               </button>
             ))}
           </div>
