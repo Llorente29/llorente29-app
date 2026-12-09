@@ -87,11 +87,14 @@ jobs:
             id=$(jq -r .id <<<"$fila"); cuenta=$(jq -r .account_id <<<"$fila")
             cuerpo=$(jq -n --arg c "$cuenta" --arg s "$id" --arg m "$MODELO" --arg r "$REPASO" \
                      '{account_id: $c, comparar: {sesiones: [$s], modelo: $m, repaso: (if $r == "" then null else $r end)}}')
-            curl -s --max-time 400 -X POST "https://$REF.supabase.co/functions/v1/ocr-albaran" \
-                 -H "Authorization: Bearer $KEY" -H "x-internal-key: $KEY" -H 'Content-Type: application/json' --data "$cuerpo" > /tmp/out.json || true
+            curl -s --max-time 400 -o /tmp/out.json -w '%{http_code}' -X POST "https://$REF.supabase.co/functions/v1/ocr-albaran" \
+                 -H "Authorization: Bearer $KEY" -H "x-internal-key: $KEY" -H 'Content-Type: application/json' --data "$cuerpo" > /tmp/http.txt || true
             if ! jq -e '.medidas' /tmp/out.json >/dev/null 2>&1; then
               if [ "$n" -eq 0 ]; then
-                echo "::error::La función desplegada no contesta en modo «comparar»: todavía no está desplegada la versión nueva de ocr-albaran. No se mide nada."
+                # H55b: el código HTTP, por la puerta (un número). 403: la clave no casa; 400 o 404: no está la versión nueva.
+                sed 's/^/@@ primera.http /' /tmp/http.txt > /tmp/http-puerta.txt
+                node scripts/conta/salida-segura.mjs < /tmp/http-puerta.txt
+                echo "::error::La función no contesta en modo «comparar» (código HTTP arriba: 403 es la clave; 400 o 404, que no está desplegada la versión nueva). No se mide nada."
                 exit 1
               fi
               echo '{"medidas":[{"error":"sin respuesta"}]}' >> /tmp/medidas.jsonl
