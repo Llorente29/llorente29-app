@@ -12,7 +12,8 @@ import type { EstadoPredefinidas } from '@/modules/conta/nucleo/definiciones/use
 import { borradorDe as borradorParam, type DatosParametros } from '@/modules/conta/lib/parametrosEmpresa'
 import { borradorDe, deSiempre, type Predefinida } from '@/modules/conta/lib/predefinidas'
 
-const DATOS: DatosParametros = { conPerfil: true, criterioCaja: false, sii: false, planPymes: true, digitos: 8, prorrata: null, niveles: null }
+const DATOS: DatosParametros = { conPerfil: true, criterioCaja: false, sii: false, planPymes: true, digitos: 8, prorrata: null, niveles: null,
+  origen: { criterioCaja: 'empresa', sii: 'empresa', prorrata: 'empresa' }, despacho: null }
 const nada = () => {}
 const REC: Predefinida = { ...deSiempre('recibidas'), id: 'r2', origen: 'empresa' }
 const ALQ: Predefinida = { ...deSiempre('recibidas'), id: 'r4', serie: 4, nombre: 'Alquileres', porDefecto: false, subcuenta: '62100000', subcuentaNombre: 'Arrendamientos y cánones', ivaDeducible: true, ivaDeduciblePct: 50, origen: 'empresa' }

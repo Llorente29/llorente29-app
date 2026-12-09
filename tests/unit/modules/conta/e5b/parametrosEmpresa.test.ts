@@ -11,6 +11,7 @@ import {
 
 const DATOS: DatosParametros = {
   conPerfil: true, criterioCaja: false, sii: false, planPymes: true, digitos: 8, prorrata: null,
+  origen: { criterioCaja: 'empresa', sii: 'empresa', prorrata: 'empresa' }, despacho: null,
   niveles: [
     { eje: 'local', existe: true, activo: true, nombre: 'Local', plural: 'Locales' },
     { eje: 'marca', existe: true, activo: true, nombre: 'Marca', plural: 'Marcas' },

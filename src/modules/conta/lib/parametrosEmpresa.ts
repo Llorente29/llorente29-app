@@ -11,10 +11,22 @@
 //      de la analítica, aquí (conta_eje_analitico); la página «Analítica» los enseña y lleva aquí.
 //      E5c (Julio, 08/12): la prorrata es UN dato, como ERP10: la casilla «Aplicar prorrata I.V.A.» (vat_prorata) y, al
 //      marcarla, su % (vat_prorata_pct; lo pide Sumied, ERP10 no). Antes había otro % en company.vat_prorrata_pct.
-//   3. Los valores del despacho (que heredan las empresas) aún no están: el botón sale apagado.
+//   3. Valores del despacho que heredan las empresas (E5b2): el criterio de caja, el SII y la prorrata. Cada empresa
+//      hereda el del despacho salvo que tenga uno propio (etiqueta gris «despacho» / marca turquesa «esta empresa ↺»;
+//      ↺ vuelve al del despacho). Arriba, «Esta empresa | Valores del despacho», «N distintos del despacho» y «ver solo
+//      esos». Sin despacho (la cuenta no es asesoría), no sale nada de esto. El valor efectivo y de dónde sale los da la
+//      base (conta_parametros_efectivos): aquí solo se enseña y se decide qué se guarda.
 //   4. De dónde sale cada valor: cada fila que no se cambia aquí dice de dónde viene.
 
 import type { IdEje } from '@/modules/conta/services/esqueletoService'
+import type { OrigenParametro } from '@/modules/conta/services/parametrosEfectivosService'
+
+/** Los parámetros que heredan del despacho (los tres de company_tax_profile). */
+export const HEREDABLES = ['criterioCaja', 'sii', 'prorrata'] as const
+export type Heredable = (typeof HEREDABLES)[number]
+
+/** Los valores del despacho, tal como se guardan (la prorrata: el %, o null sin prorrata). */
+export interface ValoresDespacho { criterioCaja: boolean; sii: boolean; prorrata: number | null }
 
 /** Lo que se lee de la empresa (company_tax_profile y conta_eje_analitico). */
 export interface DatosParametros {
@@ -28,6 +40,10 @@ export interface DatosParametros {
   prorrata: number | null
   /** null: la tabla de la analítica aún no está en esta base. */
   niveles: NivelGuardado[] | null
+  /** De dónde sale cada heredable ('empresa': propio; 'despacho': heredado; 'serie': sin despacho y sin valor). */
+  origen: Record<Heredable, OrigenParametro>
+  /** Los valores del despacho; null si la cuenta no es despacho (no sale la capa). */
+  despacho: ValoresDespacho | null
 }
 
 /** Un nivel de la analítica tal como está guardado (sin fila: `existe` false, apagado). */
@@ -46,6 +62,8 @@ export interface Borrador {
   /** «Contabilidad analítica» (ERP10): apagada, ningún nivel se pide ni se enseña. */
   analitica: boolean
   niveles: NivelBorrador[]
+  /** Si cada heredable tiene valor propio en esta empresa (false: hereda el del despacho). */
+  propios: Record<Heredable, boolean>
 }
 
 /** Los tres niveles, en su orden (ERP10 tiene dos; el tercero lo añade Sumied). */
@@ -116,7 +134,40 @@ export function borradorDe(d: DatosParametros): Borrador {
     const g = d.niveles?.find((x) => x.eje === n.eje)
     return { eje: n.eje, activo: g?.activo ?? false, nombre: g?.nombre ?? n.deSerie, plural: g?.plural ?? n.plural }
   })
-  return { criterioCaja: d.criterioCaja, sii: d.sii, prorrata: d.prorrata !== null, prorrataPct: d.prorrata === null ? '' : textoPct(d.prorrata), analitica: niveles.some((n) => n.activo), niveles }
+  return {
+    criterioCaja: d.criterioCaja, sii: d.sii, prorrata: d.prorrata !== null, prorrataPct: d.prorrata === null ? '' : textoPct(d.prorrata),
+    analitica: niveles.some((n) => n.activo), niveles, propios: propiosDe(d),
+  }
+}
+
+/** Qué heredables son propios en lo guardado. Sin despacho, todo lo que se toca es propio (y lo de serie, también). */
+export function propiosDe(d: DatosParametros): Record<Heredable, boolean> {
+  return { criterioCaja: d.origen.criterioCaja !== 'despacho', sii: d.origen.sii !== 'despacho', prorrata: d.origen.prorrata !== 'despacho' }
+}
+
+/** Cambia un heredable en el borrador: pasa a ser propio de la empresa. */
+export function ponerPropio(b: Borrador, que: Heredable, cambio: Partial<Pick<Borrador, 'criterioCaja' | 'sii' | 'prorrata' | 'prorrataPct'>>): Borrador {
+  return { ...b, ...cambio, propios: { ...b.propios, [que]: true } }
+}
+
+/** «↺»: vuelve al valor del despacho (deja de ser propio). Sin despacho, no hace nada. */
+export function volverAlDespacho(b: Borrador, que: Heredable, despacho: ValoresDespacho | null): Borrador {
+  if (!despacho) return b
+  const valor = que === 'prorrata'
+    ? { prorrata: despacho.prorrata !== null, prorrataPct: despacho.prorrata === null ? '' : textoPct(despacho.prorrata) }
+    : { [que]: despacho[que] }
+  return { ...b, ...valor, propios: { ...b.propios, [que]: false } }
+}
+
+/** El valor de un heredable en el borrador, comparable con el del despacho (la prorrata: el %, null sin; undefined a medias). */
+function valorDe(b: Borrador, que: Heredable): boolean | number | null | undefined {
+  return que === 'prorrata' ? prorrataDe(b) : b[que]
+}
+
+/** Los heredables propios cuyo valor es distinto del del despacho (para «N distintos del despacho» y «ver solo esos»). */
+export function distintosDelDespacho(b: Borrador, despacho: ValoresDespacho | null): Heredable[] {
+  if (!despacho) return []
+  return HEREDABLES.filter((q) => b.propios[q] && valorDe(b, q) !== despacho[q])
 }
 
 /**
@@ -156,7 +207,8 @@ export function porQueNoSeGuarda(b: Borrador): string | null {
   return null
 }
 
-export interface PerfilAGuardar { vat_cash_basis?: boolean; sii?: boolean; vat_prorata?: boolean; vat_prorata_pct?: number | null }
+/** null en una columna: vuelve a heredar el del despacho (E5b2). */
+export interface PerfilAGuardar { vat_cash_basis?: boolean | null; sii?: boolean | null; vat_prorata?: boolean | null; vat_prorata_pct?: number | null }
 
 /**
  * Lo que se guarda en company_tax_profile: solo lo que ha cambiado (null: nada). La prorrata va siempre con sus dos
@@ -165,15 +217,24 @@ export interface PerfilAGuardar { vat_cash_basis?: boolean; sii?: boolean; vat_p
  */
 export function perfilAGuardar(d: DatosParametros, b: Borrador): PerfilAGuardar | null {
   const out: PerfilAGuardar = {}
-  if (b.criterioCaja !== d.criterioCaja) out.vat_cash_basis = b.criterioCaja
-  if (b.sii !== d.sii) out.sii = b.sii
-  const pr = prorrataDe(b)
-  if (pr !== undefined && pr !== d.prorrata) { out.vat_prorata = pr !== null; out.vat_prorata_pct = pr }
+  const antes = propiosDe(d)
+  // Un heredable que vuelve al del despacho se guarda vacío; uno propio, con su valor si cambia o si antes heredaba.
+  if (!b.propios.criterioCaja) { if (antes.criterioCaja) out.vat_cash_basis = null }
+  else if (!antes.criterioCaja || b.criterioCaja !== d.criterioCaja) out.vat_cash_basis = b.criterioCaja
+  if (!b.propios.sii) { if (antes.sii) out.sii = null }
+  else if (!antes.sii || b.sii !== d.sii) out.sii = b.sii
+  if (!b.propios.prorrata) { if (antes.prorrata) { out.vat_prorata = null; out.vat_prorata_pct = null } }
+  else {
+    const pr = prorrataDe(b)
+    if (pr !== undefined && (!antes.prorrata || pr !== d.prorrata)) { out.vat_prorata = pr !== null; out.vat_prorata_pct = pr }
+  }
   return Object.keys(out).length ? out : null
 }
 
 /** ¿Ha cambiado la prorrata? (También con un % a medio escribir: hay algo sin guardar.) */
 const prorrataCambiada = (d: DatosParametros, b: Borrador) => {
+  if (b.propios.prorrata !== propiosDe(d).prorrata) return true
+  if (!b.propios.prorrata) return false
   const pr = prorrataDe(b)
   return pr === undefined ? true : pr !== d.prorrata
 }
@@ -213,12 +274,17 @@ export function cuantosCambios(d: DatosParametros, b: Borrador): number {
 export function textoGuardado(d: DatosParametros, b: Borrador): string {
   const partes: string[] = []
   const p = perfilAGuardar(d, b)
-  if (p?.vat_cash_basis !== undefined) partes.push(p.vat_cash_basis ? 'la empresa está en el criterio de caja' : 'la empresa ya no está en el criterio de caja')
-  if (p?.sii !== undefined) partes.push(p.sii ? 'lleva el SII' : 'ya no lleva el SII')
-  if (p?.vat_prorata !== undefined) {
+  const desp = d.despacho
+  const delDespacho = (v: string) => `vuelve al del despacho (${v})`
+  if (p?.vat_cash_basis === null) partes.push(`el criterio de caja ${delDespacho(desp?.criterioCaja ? 'sí' : 'no')}`)
+  else if (p?.vat_cash_basis !== undefined) partes.push(p.vat_cash_basis ? 'la empresa está en el criterio de caja' : 'la empresa no está en el criterio de caja')
+  if (p?.sii === null) partes.push(`el SII ${delDespacho(desp?.sii ? 'sí' : 'no')}`)
+  else if (p?.sii !== undefined) partes.push(p.sii ? 'lleva el SII' : 'no lleva el SII')
+  if (p?.vat_prorata === null) partes.push(`la prorrata ${delDespacho(desp?.prorrata == null ? 'sin prorrata' : `${textoPct(desp.prorrata)} %`)}`)
+  else if (p?.vat_prorata !== undefined) {
     partes.push(p.vat_prorata_pct === null || p.vat_prorata_pct === undefined
       ? 'ya no aplica prorrata: sus recibidas deducen todo su IVA'
-      : d.prorrata === null
+      : d.prorrata === null || !propiosDe(d).prorrata
         ? `aplica prorrata del ${textoPct(p.vat_prorata_pct)} %: las recibidas con «Prorrata I.V.A.» marcada deducen ese % de su IVA y lo demás va a su cuenta de gasto`
         : `la prorrata es del ${textoPct(p.vat_prorata_pct)} % (antes ${textoPct(d.prorrata)} %)`)
   }
@@ -237,3 +303,30 @@ export function textoGuardado(d: DatosParametros, b: Borrador): string {
 
 /** El % de prorrata, como en España («80», «33,5»). */
 export const textoPct = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 2 })
+
+// ── E5b2 · «Valores del despacho»: la misma ventana con los valores comunes, sin marcas ──────────────────────────────
+
+/** Lo que se escribe en «Valores del despacho». */
+export interface BorradorDespacho { criterioCaja: boolean; sii: boolean; prorrata: boolean; prorrataPct: string }
+
+export const borradorDespachoDe = (v: ValoresDespacho): BorradorDespacho =>
+  ({ criterioCaja: v.criterioCaja, sii: v.sii, prorrata: v.prorrata !== null, prorrataPct: v.prorrata === null ? '' : textoPct(v.prorrata) })
+
+/** Por qué no se guardan los valores del despacho; null si se puede. */
+export function porQueNoSeGuardaDespacho(b: BorradorDespacho): string | null {
+  if (b.prorrata) { const r = leerPctProrrata(b.prorrataPct); if ('fallo' in r) return r.fallo }
+  return null
+}
+
+/** Lo que se manda a conta_parametros_despacho_poner: solo lo cambiado (null: nada; la prorrata, con su %). */
+export function despachoAGuardar(v: ValoresDespacho, b: BorradorDespacho): PerfilAGuardar | null {
+  const out: PerfilAGuardar = {}
+  if (b.criterioCaja !== v.criterioCaja) out.vat_cash_basis = b.criterioCaja
+  if (b.sii !== v.sii) out.sii = b.sii
+  const pr = b.prorrata ? (() => { const r = leerPctProrrata(b.prorrataPct); return 'pct' in r ? r.pct : undefined })() : null
+  if (pr !== undefined && pr !== v.prorrata) { out.vat_prorata = pr !== null; out.vat_prorata_pct = pr }
+  return Object.keys(out).length ? out : null
+}
+
+export const hayCambiosDespacho = (v: ValoresDespacho, b: BorradorDespacho) =>
+  despachoAGuardar(v, b) !== null || (b.prorrata && porQueNoSeGuardaDespacho(b) !== null)
