@@ -241,3 +241,34 @@
 .e7-dcta-nada { padding: 10px 8px; color: var(--e7-gris); font-size: 12.5px; }
 .e7-punto-no { width: 6px; flex-shrink: 0; }
 .e7-cuentasm .e7-dcta-btn { width: 100%; max-width: none; }
+
+/* E7b · Lo que viene de ERP10 (maqueta E7): la marca de «sí», «Aquí» / «Solo en ERP10», lo que le lleva el despacho en
+ * la ficha y la tarjeta «Conexión con ERP10» de Despacho › Empresas. */
+.e7-se .e7-tick { width: 14px; height: 14px; color: var(--e7-tinta); stroke-width: 2.2; vertical-align: -2px; }
+.e7-aqui { display: inline-flex; align-items: center; gap: 5px; color: var(--e7-turq-osc); font-weight: 600; font-size: 11.5px; }
+.e7-aqui::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--e7-turq); }
+.e7-no10 { font-size: 11.5px; color: var(--e7-gris2); }
+.e7-serv { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 12.5px; }
+.e7-serv span:nth-child(even) { text-align: right; font-weight: 500; }
+.e7-serv .e7-si { color: var(--e7-turq-osc); }
+.e7-serv .e7-no { color: #A3ACB8; font-weight: 400; }
+.e7-tb .e7-sync { margin-left: 8px; }
+.e7-con10 { position: absolute; right: 12px; top: 44px; z-index: 30; width: 380px; background: #fff; border: 1px solid var(--e7-linea); border-radius: 10px;
+  box-shadow: 0 14px 40px rgba(22, 32, 46, .18); padding: 14px 16px 12px; display: grid; gap: 10px; }
+.e7-con10 h2 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.e7-con10 p { margin: 0; font-size: 12px; color: var(--e7-gris); }
+.e7-con10 label { display: grid; gap: 4px; font-size: 12px; color: var(--e7-gris); }
+.e7-con10 input { height: 32px; border: 1px solid var(--e7-campo); border-radius: 6px; padding: 0 9px; font: inherit; font-size: 13px; color: var(--e7-tinta); background: #fff; }
+.e7-con10 input:focus { outline: 2px solid var(--e7-azul-suave); border-color: var(--e7-azul); }
+.e7-con10 .e7-con10-acc { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.e7-con10 .e7-con10-dicho { font-size: 12.5px; padding: 8px 10px; border-radius: 6px; background: var(--e7-turq-suave); color: var(--e7-turq-osc); }
+.e7-con10 .e7-con10-dicho[data-tono='mal'] { background: #FBEDEC; color: var(--e7-rojo); }
+.e7-con10-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.e7-con10-estado::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #C9D1DB; }
+.e7-con10-estado[data-si='si'] { color: var(--e7-turq-osc); }
+.e7-con10-estado[data-si='si']::before { background: var(--e7-turq); }
+.e7-mantw { position: relative; }
+.e7 .e7-sync-btn { height: 26px; padding: 0 8px; border-radius: 6px; }
+.e7 .e7-sync-btn:hover { background: #E9EEF4; color: var(--e7-tinta); }
+.e7 .e7-sync-btn svg { width: 13px; height: 13px; color: var(--e7-gris2); }
+.e7 .e7-sync-btn[data-apagado='si'] { color: var(--e7-azul); font-weight: 500; }

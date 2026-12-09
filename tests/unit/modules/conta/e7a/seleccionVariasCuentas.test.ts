@@ -21,7 +21,7 @@ const cuenta = (id: string, nombre: string, sociedades: string[], activa = false
 const fila = (empresa: string, cta: string, o: Partial<EmpresaLista> = {}): EmpresaLista => ({
   registro: null, codigo: null, origen: 'sumied', empresa, cuenta: cta, cuentaNombre: cta, nombre: empresa, comercial: null,
   nif: 'B00000000', poblacion: null, provincia: null, activa: true, puedeAbrir: true, contabilidadDesde: null, ejercicioAbierto: null,
-  responsable: null, responsableNombre: null, fijada: false, abiertaEn: null, ultimaEn: null, ultimaQuien: null, ...o,
+  responsable: null, responsableNombre: null, fijada: false, abiertaEn: null, ultimaEn: null, ultimaQuien: null, erp10: null, faltaEnErp10: null, ...o,
 })
 
 const DESPACHO = cuenta('desp', 'Gestoría de Prueba', ['Gestoría de Prueba', 'Asesora de Prueba'])
@@ -32,7 +32,7 @@ const SOLO_FOLVY = cuenta('folvy', 'Solo Folvy de Prueba', [])
 const CUENTAS = [DESPACHO, GRUPO, RESTAURANTE, SOLO_FOLVY]
 
 const CON_DESPACHO: ListaSeleccion = {
-  despacho: { id: 'desp', nombre: 'Gestoría de Prueba', logo: null, empresasDe: 'sumied', administrador: true },
+  despacho: { id: 'desp', nombre: 'Gestoría de Prueba', logo: null, empresasDe: 'sumied', administrador: true, erp10Conexion: false, erp10Lectura: null },
   empresas: [fila('desp:Gestoría de Prueba', 'desp', { codigo: '1', fijada: true }), fila('desp:Asesora de Prueba', 'desp'), fila('otra-del-cliente', 'cliente', { activa: false })],
   despachos: [{ id: 'desp', nombre: 'Gestoría de Prueba', activas: 2 }],
   cuentasEnDespacho: [],

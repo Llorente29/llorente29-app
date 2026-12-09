@@ -21,7 +21,7 @@ const mil: EmpresaLista[] = Array.from({ length: 1000 }, (_, k) => ({
   nombre: `${PALABRAS[k % PALABRAS.length]} DE PRUEBA ${k} SL`, comercial: k % 4 === 0 ? `Comercial de Prueba ${k}` : null,
   nif: `B${String(k).padStart(8, '0')}`, poblacion: PUEBLOS[k % PUEBLOS.length], provincia: 'MADRID', activa: k % 17 !== 0,
   puedeAbrir: k % 3 === 0, contabilidadDesde: null, ejercicioAbierto: null, responsable: null, responsableNombre: null,
-  fijada: k < 3, abiertaEn: k >= 3 && k < 7 ? `2026-12-08T0${k}:00:00Z` : null, ultimaEn: null, ultimaQuien: null,
+  fijada: k < 3, abiertaEn: k >= 3 && k < 7 ? `2026-12-08T0${k}:00:00Z` : null, ultimaEn: null, ultimaQuien: null, erp10: null, faltaEnErp10: null,
 }))
 
 const dec = (x: number, d: number) => String(Math.round(x * 10 ** d) / 10 ** d)
