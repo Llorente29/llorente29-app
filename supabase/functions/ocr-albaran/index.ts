@@ -69,6 +69,7 @@ import { PROMPT_CUADRO, comprobarCuadro } from '../_shared/lecturaCuadro.ts';
 import { leerFactura, PROMPT_FACTURA, type LecturaModelo } from '../_shared/lecturaFactura.ts';
 import { falloDeContenido, falloDeExcepcion, falloDeRespuesta, paraGuardar, type FalloLectura } from '../_shared/lecturaFallo.ts';
 import { baseDeLaCabecera, esCortada, estadoVisto, leerCabecera, leerLasLineas, lineasSinLeer, seLeenLasLineas, type EstadoLineas, type Fichero, type LineaLeida } from '../_shared/lecturaPorPartes.ts';
+import { revisarClave } from '../conta-bitrix-leer/clave.ts';
 import { costeDe, motivosDeRepaso, PRECIOS, type Uso } from '../_shared/lecturaEscalado.ts';
 import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos } from '../_shared/lecturaComparar.ts';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
@@ -492,9 +493,14 @@ Deno.serve(async (req) => {
 
   const authHeader = req.headers.get('Authorization');
   if (!authHeader) return jsonResponse(401, { error: 'Missing Authorization header' });
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  // H55b (09/12): la clave de servicio en cualquiera de sus dos formatos, la antigua (JWT, la de
+  // SUPABASE_SERVICE_ROLE_KEY) o la nueva (sb_secret_…, en SUPABASE_SECRET_KEYS), como conta-bitrix-leer
+  // desde el 07/11: el workflow «Comparar modelos» la pide a la API de Supabase y le llega la nueva, y
+  // con solo la antigua el modo «comparar» contestaba 403. Con la antigua, todo es como antes.
   const internalKey = req.headers.get('x-internal-key') ?? '';
-  const isInternalCall = serviceKey.length > 0 && internalKey === serviceKey;
+  const clave = revisarClave(internalKey, { antigua: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', nuevas: Deno.env.get('SUPABASE_SECRET_KEYS') ?? '' });
+  const isInternalCall = clave.vale;
+  const serviceKey = internalKey.trim();
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const sb = isInternalCall
@@ -516,7 +522,7 @@ Deno.serve(async (req) => {
 
   // H55: comparar modelos, solo llamada interna (cada lectura cuesta y no la pide un usuario).
   if (body.comparar) {
-    if (!isInternalCall) return jsonResponse(403, { error: 'Solo llamada interna' });
+    if (!isInternalCall) return jsonResponse(403, { error: 'Solo llamada interna', porque: 'porque' in clave ? clave.porque : null });
     return await compararModelos(sb, anthropicKey, account_id, body.comparar);
   }
   if (medir_sesiones && medir_sesiones.length > 0) {
