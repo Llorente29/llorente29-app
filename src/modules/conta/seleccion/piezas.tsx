@@ -4,9 +4,12 @@
 // filtros (con los de ERP10 que aún no tienen datos, apagados) y la rejilla calcada de ERP10 con la estrella, el código,
 // la empresa, el NIF, la población y la provincia; «Pendiente» y «En Sumied», apagadas hasta la E7b–E7d.
 
-import { Fragment, type ReactNode } from 'react'
-import { ChevronDown, Search, Star, User } from 'lucide-react'
-import { AUN_NO, claveDe, resaltar, rotulo, siglas, type Despacho, type EmpresaLista, type Filtros, type Grupo, type Pestana } from './modelo'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Briefcase, ChevronDown, Search, Star, User } from 'lucide-react'
+import {
+  AUN_NO, UMBRAL_VIRTUAL, claveDe, cuentasQueEncajan, piezasDe, posiciones, resaltar, rodarPara, rotulo, siglas, tramo,
+  type Despacho, type EmpresaLista, type Filtros, type Grupo, type Pestana,
+} from './modelo'
 import type { Persona } from '@/modules/conta/services/seleccionEmpresaService'
 
 /** Un interruptor de la barra. Apagado (sin datos aún): se ve, no hace nada y dice por qué. */
@@ -89,16 +92,88 @@ export interface PropsRejilla {
   vacia: ReactNode
 }
 
-/** La rejilla calcada de ERP10, con las columnas de la maqueta. */
+/** Los altos de una fila y de un título, medidos en pantalla (hasta medirlos, los del CSS: 24 y 23). */
+const ALTOS = { fila: 24, grupo: 23, cabeza: 26 }
+
+/**
+ * La rejilla calcada de ERP10, con las columnas de la maqueta. E7a2: con muchas filas (más de UMBRAL_VIRTUAL), solo pinta
+ * las que se ven y un hueco del alto de las demás, arriba y abajo: 1.000 empresas ruedan y se buscan como 20. Las que no
+ * se pintan existen igual (el contador las cuenta, las flechas llegan y la marcada se trae a la vista).
+ */
 export function Rejilla({ grupos, marcada, busca, abiertaId, corta = false, alMarcar, alAbrir, alFijar, vacia }: PropsRejilla) {
   const conPendiente = !corta
   const n = conPendiente ? 12 : 11
   const h = corta ? ['Lab.', 'Contab.', 'Oblig.', 'Fact.'] : ['Laboral', 'Contabilidad', 'Obligaciones', 'Facturación']
-  const filas = grupos.flatMap((g) => g.filas)
-  // Dónde empieza cada grupo al recorrer la rejilla con las flechas (enFila).
-  const desde = grupos.map((_, k) => grupos.slice(0, k).reduce((n, g) => n + g.filas.length, 0))
+  const piezas = useMemo(() => piezasDe(grupos), [grupos])
+  const total = piezas.reduce((k, p) => k + (p.tipo === 'fila' ? 1 : 0), 0)
+  const virtual = piezas.length > UMBRAL_VIRTUAL
+  const tabla = useRef<HTMLTableElement>(null)
+  const [altos, setAltos] = useState(ALTOS)
+  const [vista, setVista] = useState({ arriba: 0, alto: 900 })
+  const { desde, total: altoTotal } = useMemo(
+    () => posiciones(piezas.map((p) => (p.tipo === 'grupo' ? altos.grupo : altos.fila))), [piezas, altos])
+
+  // Lo que se ve: el contenedor que rueda (el padre de la tabla), cuánto ha rodado y cuánto mide.
+  useLayoutEffect(() => {
+    if (!virtual) return
+    const caja = tabla.current?.parentElement
+    if (!caja) return
+    let marco = 0
+    const mirar = () => {
+      marco = 0
+      const cabeza = tabla.current?.tHead?.offsetHeight ?? ALTOS.cabeza
+      setVista((v) => {
+        const nueva = { arriba: Math.max(0, caja.scrollTop - cabeza), alto: caja.clientHeight }
+        return v.arriba === nueva.arriba && v.alto === nueva.alto ? v : nueva
+      })
+    }
+    const alRodar = () => { if (!marco) marco = requestAnimationFrame(mirar) }
+    mirar()
+    caja.addEventListener('scroll', alRodar, { passive: true })
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(alRodar)
+    ro?.observe(caja)
+    return () => { caja.removeEventListener('scroll', alRodar); ro?.disconnect(); if (marco) cancelAnimationFrame(marco) }
+  }, [virtual])
+
+  // Los altos de verdad (la letra y el zoom los cambian): se miden una vez pintadas.
+  useLayoutEffect(() => {
+    if (!virtual) return
+    const t = tabla.current
+    const fila = t?.querySelector<HTMLElement>('tbody tr[data-fila]')?.offsetHeight
+    const grupo = t?.querySelector<HTMLElement>('tbody tr.e7-grupo')?.offsetHeight
+    setAltos((a) => {
+      const nuevo = { ...a, fila: fila || a.fila, grupo: grupo || a.grupo }
+      return nuevo.fila === a.fila && nuevo.grupo === a.grupo ? a : nuevo
+    })
+  }, [virtual, piezas])
+
+  // La marcada, siempre a la vista (también si aún no está pintada).
+  useEffect(() => {
+    if (marcada < 0) return
+    const caja = tabla.current?.parentElement
+    if (!virtual) {
+      tabla.current?.querySelector(`tr[data-fila="${marcada}"]`)?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    if (!caja) return
+    const k = piezas.findIndex((p) => p.tipo === 'fila' && p.yo === marcada)
+    if (k < 0) return
+    const cabeza = tabla.current?.tHead?.offsetHeight ?? ALTOS.cabeza
+    // Si es la primera de su grupo, que se vea también el título.
+    const y = k > 0 && piezas[k - 1].tipo === 'grupo' ? desde[k - 1] : desde[k]
+    const a = rodarPara(y, desde[k] - y + altos.fila, caja.scrollTop - cabeza, caja.clientHeight - cabeza)
+    if (a !== null) caja.scrollTo({ top: a + cabeza })
+  }, [marcada, virtual, piezas, desde, altos.fila])
+
+  const [ini, fin] = virtual ? tramo(desde, altoTotal, vista.arriba, vista.alto) : [0, piezas.length]
+  const arribaHueco = virtual ? desde[ini] ?? 0 : 0
+  const abajoHueco = virtual ? altoTotal - (fin < piezas.length ? desde[fin] : altoTotal) : 0
+  const hueco = (alto: number, clave: string) => (
+    <tr key={clave} className="e7-hueco" aria-hidden="true" style={{ height: alto }}><td colSpan={n} style={{ height: alto }} /></tr>
+  )
+
   return (
-    <table className="e7-se" aria-label="Empresas" aria-rowcount={filas.length}>
+    <table ref={tabla} className="e7-se" aria-label="Empresas" aria-rowcount={total} data-virtual={virtual ? 'si' : 'no'}>
       <thead>
         <tr>
           <th className="e7-str" title="Fijadas"><Star aria-label="Fijada" /></th>
@@ -109,39 +184,37 @@ export function Rejilla({ grupos, marcada, busca, abiertaId, corta = false, alMa
         </tr>
       </thead>
       <tbody>
-        {filas.length === 0 && <tr><td colSpan={n} className="e7-vacia">{vacia}</td></tr>}
-        {grupos.map((g, k) => (
-          <Fragment key={g.id}>
-            {g.titulo && <tr className="e7-grupo"><td colSpan={n}>{g.titulo}<span>{g.nota}</span></td></tr>}
-            {g.filas.map((e, j) => {
-              const yo = desde[k] + j
-              const on = yo === marcada
-              return (
-                <tr key={`${g.id}:${claveDe(e)}`} aria-selected={on} data-fila={yo} data-activa={e.activa ? 'si' : 'no'} data-prueba="fila-empresa"
-                  aria-label={rotulo(e)} onClick={() => alMarcar(yo)} onDoubleClick={() => alAbrir(yo)}>
-                  <td className="e7-str" data-fijada={e.fijada ? 'si' : 'no'}>
-                    {alFijar && e.empresa
-                      ? <button type="button" title={e.fijada ? 'Quitar de arriba' : 'Fijar arriba'} aria-pressed={e.fijada} aria-label={e.fijada ? `Quitar ${e.nombre} de arriba` : `Fijar ${e.nombre} arriba`}
-                          onClick={(ev) => { ev.stopPropagation(); alFijar(e) }}><Star aria-hidden="true" /></button>
-                      : <Star aria-hidden="true" />}
-                  </td>
-                  <td className="e7-cod"><Resaltado texto={e.codigo ?? ''} busca={busca} /></td>
-                  <td className="e7-emp" title={e.comercial && e.comercial !== e.nombre ? `${e.nombre} · ${e.comercial}` : e.nombre}>
-                    <Resaltado texto={e.nombre} busca={busca} />
-                    {e.empresa === abiertaId && <span className="e7-abierta">abierta</span>}
-                    {!e.activa && <span className="e7-baja">no activa</span>}
-                  </td>
-                  <td className="e7-nif"><Resaltado texto={e.nif ?? ''} busca={busca} /></td>
-                  <td className="e7-pob">{e.poblacion ?? ''}</td>
-                  <td className="e7-prov">{e.provincia ?? ''}</td>
-                  <td className="e7-c" /><td className="e7-c" /><td className="e7-c" /><td className="e7-c" />
-                  {conPendiente && <td className="e7-apagada" />}
-                  <td className="e7-es e7-apagada" />
-                </tr>
-              )
-            })}
-          </Fragment>
-        ))}
+        {total === 0 && <tr><td colSpan={n} className="e7-vacia">{vacia}</td></tr>}
+        {arribaHueco > 0 && hueco(arribaHueco, 'hueco-arriba')}
+        {piezas.slice(ini, fin).map((p) => {
+          if (p.tipo === 'grupo') return <tr key={`t:${p.g.id}`} className="e7-grupo"><td colSpan={n}>{p.g.titulo}<span>{p.g.nota}</span></td></tr>
+          const { e, yo, g } = p
+          const on = yo === marcada
+          return (
+            <tr key={`${g.id}:${claveDe(e)}`} aria-selected={on} aria-rowindex={yo + 1} data-fila={yo} data-activa={e.activa ? 'si' : 'no'} data-prueba="fila-empresa"
+              aria-label={rotulo(e)} onClick={() => alMarcar(yo)} onDoubleClick={() => alAbrir(yo)}>
+              <td className="e7-str" data-fijada={e.fijada ? 'si' : 'no'}>
+                {alFijar && e.empresa
+                  ? <button type="button" title={e.fijada ? 'Quitar de arriba' : 'Fijar arriba'} aria-pressed={e.fijada} aria-label={e.fijada ? `Quitar ${e.nombre} de arriba` : `Fijar ${e.nombre} arriba`}
+                      onClick={(ev) => { ev.stopPropagation(); alFijar(e) }}><Star aria-hidden="true" /></button>
+                  : <Star aria-hidden="true" />}
+              </td>
+              <td className="e7-cod"><Resaltado texto={e.codigo ?? ''} busca={busca} /></td>
+              <td className="e7-emp" title={e.comercial && e.comercial !== e.nombre ? `${e.nombre} · ${e.comercial}` : e.nombre}>
+                <Resaltado texto={e.nombre} busca={busca} />
+                {e.empresa === abiertaId && <span className="e7-abierta">abierta</span>}
+                {!e.activa && <span className="e7-baja">no activa</span>}
+              </td>
+              <td className="e7-nif"><Resaltado texto={e.nif ?? ''} busca={busca} /></td>
+              <td className="e7-pob">{e.poblacion ?? ''}</td>
+              <td className="e7-prov">{e.provincia ?? ''}</td>
+              <td className="e7-c" /><td className="e7-c" /><td className="e7-c" /><td className="e7-c" />
+              {conPendiente && <td className="e7-apagada" />}
+              <td className="e7-es e7-apagada" />
+            </tr>
+          )
+        })}
+        {abajoHueco > 0 && hueco(abajoHueco, 'hueco-abajo')}
       </tbody>
     </table>
   )
@@ -154,6 +227,7 @@ export function Contador({ n, texto }: { n: number; texto: string }) {
 /**
  * Arreglo E7a (08/12) · Las cuentas de quien está en varias: una pestaña por cuenta, arriba de la ventana (los chips de la
  * maqueta E7). La elegida enseña sus empresas; la que está abierta ahora lleva un punto. Con una sola cuenta no sale.
+ * E7a2: los despachos llevan su maletín; con más de cinco, en su lugar el desplegable «Cuenta» (DesplegableCuentas).
  */
 export function PestanasCuentas({ pestanas, vista, alElegir, movil = false }: {
   pestanas: Pestana[]
@@ -166,12 +240,96 @@ export function PestanasCuentas({ pestanas, vista, alElegir, movil = false }: {
       {!movil && <span className="e7-cuentas-rotulo">Tus cuentas</span>}
       <div className="e7-lchips">
         {pestanas.map((p) => (
-          <button key={p.id} type="button" className="e7-lchip" aria-pressed={p.id === vista} data-prueba="cuenta-seleccion"
-            title={p.abierta ? `${p.nombre} · la que tienes abierta` : `Ver las empresas de ${p.nombre}`} onClick={() => alElegir(p.id)}>
+          <button key={p.id} type="button" className="e7-lchip" aria-pressed={p.id === vista} data-prueba="cuenta-seleccion" data-despacho={p.despacho ? 'si' : 'no'}
+            title={`${p.despacho ? `Despacho ${p.nombre}: sus empresas` : `Ver las empresas de ${p.nombre}`}${p.abierta ? ' · la que tienes abierta' : ''}`} onClick={() => alElegir(p.id)}>
             {p.abierta && <span className="e7-punto" aria-label="abierta" />}
+            {p.despacho && <Briefcase className="e7-maletin" aria-label="despacho" />}
             {p.nombre}<b>{p.n}</b>
           </button>
         ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * E7a2 · Más de cinco cuentas: el desplegable «Cuenta», con buscador. El botón dice la elegida y cuántas empresas tiene;
+ * abierto, el buscador arriba (escribir filtra al momento), ↑ ↓ e Intro eligen, Esc lo cierra sin cerrar la ventana.
+ * Primero los despachos, después las demás cuentas, cada uno con su número.
+ */
+export function DesplegableCuentas({ pestanas, vista, alElegir, movil = false }: {
+  pestanas: Pestana[]
+  vista: string | null
+  alElegir: (id: string) => void
+  movil?: boolean
+}) {
+  const [abierto, setAbierto] = useState(false)
+  const [busca, setBusca] = useState('')
+  const [marcada, setMarcada] = useState(0)
+  const caja = useRef<HTMLDivElement>(null)
+  const entrada = useRef<HTMLInputElement>(null)
+  const elegida = pestanas.find((p) => p.id === vista) ?? null
+  const ordenadas = useMemo(() => [...pestanas.filter((p) => p.despacho), ...pestanas.filter((p) => !p.despacho)], [pestanas])
+  const vistas = cuentasQueEncajan(ordenadas, busca)
+  const i = Math.min(marcada, Math.max(0, vistas.length - 1))
+
+  useEffect(() => {
+    if (!abierto) return
+    entrada.current?.focus()
+    const fuera = (e: MouseEvent) => { if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false) }
+    document.addEventListener('mousedown', fuera)
+    return () => document.removeEventListener('mousedown', fuera)
+  }, [abierto])
+
+  const elegir = (id: string) => { setAbierto(false); setBusca(''); setMarcada(0); alElegir(id) }
+  const teclas = (e: React.KeyboardEvent) => {
+    // Lo que pasa aquí no le llega a la ventana (sus flechas mueven la rejilla; su Esc la cierra).
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setAbierto(false); return }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); e.stopPropagation()
+      setMarcada(Math.max(0, Math.min(vistas.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))); return
+    }
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (vistas[i]) elegir(vistas[i].id) }
+  }
+  return (
+    <div className={movil ? 'e7-cuentasm' : 'e7-cuentas'} data-prueba="cuentas-seleccion">
+      {!movil && <span className="e7-cuentas-rotulo">Cuenta</span>}
+      <div className="e7-dcta" ref={caja}>
+        <button type="button" className="e7-dcta-btn" aria-haspopup="listbox" aria-expanded={abierto} data-prueba="desplegable-cuenta"
+          aria-label={`Cuenta: ${elegida?.nombre ?? 'elige una'}. Tienes ${pestanas.length}.`} onClick={() => setAbierto((a) => !a)}>
+          {elegida?.abierta && <span className="e7-punto" aria-hidden="true" />}
+          {elegida?.despacho && <Briefcase className="e7-maletin" aria-hidden="true" />}
+          <span className="e7-dcta-n">{elegida?.nombre ?? 'Elige una cuenta'}</span>
+          {elegida && <b>{elegida.n}</b>}
+          <span className="e7-gris" style={{ fontSize: 11 }}>· {pestanas.length} cuentas</span>
+          <ChevronDown aria-hidden="true" />
+        </button>
+        {abierto && (
+          <div className="e7-dcta-pop" onKeyDown={teclas}>
+            <label className="e7-dcta-q"><Search aria-hidden="true" />
+              <input ref={entrada} type="search" value={busca} placeholder="Buscar cuenta…" aria-label="Buscar cuenta" autoComplete="off" spellCheck={false}
+                aria-controls="e7-dcta-lista" aria-activedescendant={vistas[i] ? `e7-dcta-${vistas[i].id}` : undefined}
+                onChange={(e) => { setBusca(e.target.value); setMarcada(0) }} />
+            </label>
+            <ul id="e7-dcta-lista" role="listbox" aria-label="Tus cuentas">
+              {vistas.length === 0 && <li className="e7-dcta-nada">Ninguna cuenta encaja con «{busca}».</li>}
+              {vistas.map((p, k) => {
+                            const titulo = k === 0 ? (p.despacho ? 'Despachos' : 'Cuentas') : (vistas[k - 1].despacho && !p.despacho ? 'Cuentas' : null)
+                return (
+                  <Fragment key={p.id}>
+                    {titulo && <li className="e7-dcta-tit" role="presentation">{titulo}</li>}
+                    <li id={`e7-dcta-${p.id}`} role="option" aria-selected={p.id === vista} data-marcada={k === i ? 'si' : 'no'} data-prueba="cuenta-seleccion"
+                      onMouseEnter={() => setMarcada(k)} onClick={() => elegir(p.id)}>
+                      {p.abierta ? <span className="e7-punto" aria-label="abierta" /> : <span className="e7-punto-no" />}
+                      <span className="e7-dcta-n"><Resaltado texto={p.nombre} busca={busca} /></span>
+                      <b>{p.n}</b>
+                    </li>
+                  </Fragment>
+                )
+              })}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   )

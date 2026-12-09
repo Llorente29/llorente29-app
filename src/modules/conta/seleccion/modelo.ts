@@ -5,7 +5,10 @@
 // las de las cuentas de quien entra. Aquí: buscar por código, nombre o NIF; los filtros; las fijadas, las últimas y todas;
 // el contador; moverse con las flechas; y lo que se resalta de lo buscado.
 // Arreglo E7a (08/12): quien está en varias cuentas (mis_empresas) elige arriba de la ventana la cuenta cuyas empresas ve,
-// con una pestaña por cuenta (vistaDeFabrica, pestanas, filasDeLaVista), como dejaba el desplegable de antes.
+// con una pestaña por cuenta (vistaDeFabrica, pestanas, filasDeCuenta), como dejaba el desplegable de antes.
+// E7a2 (08/12): la pestaña de un despacho enseña su lista COMPLETA aunque no sea la cuenta abierta
+// (conta_seleccion_empresas_de); las cuentas que cuelgan de la lista de un despacho tuyo no tienen pestaña; con más de
+// cinco, un desplegable «Cuenta» con buscador. Y para 1.000 empresas: lo que se busca, precalculado (encaja).
 
 import type { CuentaMia } from '@/modules/multitenancy/lib/misEmpresas'
 
@@ -47,7 +50,17 @@ export interface Despacho {
   administrador: boolean
 }
 
-export interface ListaSeleccion { despacho: Despacho | null; empresas: EmpresaLista[] }
+/** Un despacho de quien entra, con cuántas empresas activas tiene su lista (para su pestaña). */
+export interface DespachoMio { id: string; nombre: string; activas: number }
+
+export interface ListaSeleccion {
+  despacho: Despacho | null
+  empresas: EmpresaLista[]
+  /** Los despachos de quien entra (E7a2). */
+  despachos: DespachoMio[]
+  /** Sus cuentas cuyas empresas están todas en la lista de un despacho suyo: se abren desde esa lista (E7a2). */
+  cuentasEnDespacho: { cuenta: string; despacho: string }[]
+}
 
 export interface Filtros {
   /** «Incluir no activas». */
@@ -71,7 +84,13 @@ export function deLaBase(r: unknown): ListaSeleccion {
   const o = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>
   const d = o.despacho && typeof o.despacho === 'object' ? o.despacho as Record<string, unknown> : null
   const filas = Array.isArray(o.empresas) ? o.empresas as Record<string, unknown>[] : []
+  const objetos = (v: unknown) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') as Record<string, unknown>[] : [])
   return {
+    despachos: objetos(o.despachos).filter((x) => s(x.id)).map((x) => ({
+      id: String(x.id), nombre: s(x.nombre) ?? 'Despacho', activas: typeof x.activas === 'number' ? x.activas : Number(x.activas) || 0,
+    })),
+    cuentasEnDespacho: objetos(o.cuentas_en_despacho).filter((x) => s(x.cuenta) && s(x.despacho))
+      .map((x) => ({ cuenta: String(x.cuenta), despacho: String(x.despacho) })),
     despacho: d && s(d.id) ? {
       id: String(d.id), nombre: s(d.nombre) ?? 'Despacho', logo: s(d.logo),
       empresasDe: d.empresas_de === 'erp10' ? 'erp10' : 'sumied', administrador: d.administrador === true,
@@ -96,12 +115,24 @@ export function normal(t: string): string {
   return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
+// Lo que se busca de cada fila, calculado una vez por fila (E7a2: con 1.000 empresas, cada tecla no vuelve a quitar
+// acentos a 3.000 textos). Se va solo cuando la fila se va (la lista se vuelve a leer: filas nuevas).
+const BUSCABLE = new WeakMap<EmpresaLista, { textos: string[]; nif: string }>()
+function buscable(e: EmpresaLista): { textos: string[]; nif: string } {
+  let b = BUSCABLE.get(e)
+  if (!b) {
+    b = { textos: [e.codigo ?? '', e.nombre, e.comercial ?? ''].map(normal), nif: (e.nif ?? '').replace(/[\s.-]/g, '').toLowerCase() }
+    BUSCABLE.set(e, b)
+  }
+  return b
+}
+
 /** ¿Encaja con lo buscado? Por código, razón social, nombre comercial o NIF (el NIF sin espacios ni guiones). */
 export function encaja(e: EmpresaLista, busca: string): boolean {
   const q = normal(busca.trim())
   if (!q) return true
-  const nif = (e.nif ?? '').replace(/[\s.-]/g, '').toLowerCase()
-  return [e.codigo ?? '', e.nombre, e.comercial ?? ''].some((x) => normal(x).includes(q)) || (!!nif && nif.includes(q.replace(/[\s.-]/g, '')))
+  const b = buscable(e)
+  return b.textos.some((x) => x.includes(q)) || (!!b.nif && b.nif.includes(q.replace(/[\s.-]/g, '')))
 }
 
 /** Las que pasan los filtros (sin lo buscado). */
@@ -112,12 +143,17 @@ export function pasaFiltros(e: EmpresaLista, f: Filtros): boolean {
   return true
 }
 
+// Un solo comparador para toda la lista (E7a2: localeCompare con opciones crea uno en cada comparación; con 1.000
+// empresas eran 10.000 por tecla).
+const COTEJO_CODIGO = new Intl.Collator('es', { numeric: true })
+const COTEJO_NOMBRE = new Intl.Collator('es')
+
 /** Por código (los que tienen, de menor a mayor; numéricos como números) y, sin código, por nombre. */
 export function enOrden(a: EmpresaLista, b: EmpresaLista): number {
-  if (a.codigo && b.codigo) return a.codigo.localeCompare(b.codigo, 'es', { numeric: true })
+  if (a.codigo && b.codigo) return COTEJO_CODIGO.compare(a.codigo, b.codigo)
   if (a.codigo) return -1
   if (b.codigo) return 1
-  return a.nombre.localeCompare(b.nombre, 'es')
+  return COTEJO_NOMBRE.compare(a.nombre, b.nombre)
 }
 
 export interface Grupo { id: 'fijadas' | 'ultimas' | 'todas' | 'encontradas'; titulo: string; nota: string; filas: EmpresaLista[] }
@@ -228,44 +264,82 @@ export function siglas(nombre: string): string {
 /** La línea de las teclas de la ventana (maqueta E7). */
 export const TECLAS: readonly [string, string][] = [['↑ ↓', 'moverse'], ['Intro', 'abre'], ['F', 'fija la marcada arriba'], ['Esc', 'cierra']]
 
-// ── Varias cuentas (arreglo E7a, 08/12) ─────────────────────────────────────────────────────────────────────────────
-// conta_seleccion_empresas da un solo despacho (el de la cuenta abierta o el primero de los suyos). Quien está en varias
-// cuentas ve arriba una pestaña por cuenta: la del despacho, con su lista; las demás, con sus empresas de Sumied (las de
-// mis_empresas). Abrir una de otra cuenta abre esa cuenta entera, como el desplegable de antes. Con una sola cuenta, nada.
+// ── Varias cuentas (arreglo E7a y E7a2, 08/12) ──────────────────────────────────────────────────────────────────────
+// Quien está en varias cuentas ve arriba una pestaña por cuenta. La de un despacho, con su lista COMPLETA (la de la base,
+// conta_seleccion_empresas_de); las cuentas cuyas empresas están todas en la lista de un despacho suyo (un cliente con su
+// propia cuenta) no tienen pestaña: se abren desde esa lista. Con más de cinco, un desplegable «Cuenta» con buscador.
+// Abrir una de otra cuenta abre esa cuenta entera. Con una sola pestaña (o una sola cuenta), nada nuevo.
 
-export interface Pestana { id: string; nombre: string; n: number; abierta: boolean }
+export interface Pestana { id: string; nombre: string; n: number; abierta: boolean; despacho: boolean }
 
-/** ¿Sale la fila de pestañas? Con más de una cuenta. */
-export const conPestanas = (cuentas: CuentaMia[]): boolean => cuentas.length > 1
+/** Más de estas pestañas no caben: un desplegable «Cuenta» con buscador. */
+export const MAX_PESTANAS = 5
 
-/** Las pestañas: una por cuenta, en el orden de mis_empresas; la del despacho cuenta las de su lista. */
-export function pestanas(cuentas: CuentaMia[], lista: ListaSeleccion | null): Pestana[] {
-  const desp = lista?.despacho?.id ?? null
-  return cuentas.map((c) => ({
-    id: c.account_id, nombre: c.nombre, abierta: c.activa,
-    n: c.account_id === desp ? lista!.empresas.filter((e) => e.activa).length : c.sociedades.length,
-  }))
-}
-
-/** La pestaña al abrir la ventana: la cuenta abierta; si no está entre las suyas, la del despacho; si no, la primera. */
-export function vistaDeFabrica(cuentas: CuentaMia[], cuentaAbierta: string | null, lista: ListaSeleccion | null): string | null {
-  if (cuentaAbierta && cuentas.some((c) => c.account_id === cuentaAbierta)) return cuentaAbierta
-  return lista?.despacho?.id ?? cuentas[0]?.account_id ?? null
-}
-
-/** ¿La pestaña es la lista que da la base tal cual (con sus fijadas, últimas, códigos y responsables)? */
-export function esLaDeLaBase(vista: string | null, cuentas: CuentaMia[], lista: ListaSeleccion | null): boolean {
-  return !conPestanas(cuentas) || !vista || vista === (lista?.despacho?.id ?? null)
+/** La cuenta (que no es despacho) → el despacho de cuya lista cuelga. */
+export function colgadas(lista: ListaSeleccion | null): Map<string, string> {
+  const desp = new Set((lista?.despachos ?? []).map((d) => d.id))
+  return new Map((lista?.cuentasEnDespacho ?? []).filter((x) => desp.has(x.despacho)).map((x) => [x.cuenta, x.despacho]))
 }
 
 /**
- * Las empresas de la pestaña. La del despacho (o con una sola cuenta): la lista de la base tal cual. Otra cuenta: las
- * filas de la base de esa cuenta (sin despacho, la base ya las trae con su NIF y su estrella) y, las que no vengan, de
- * mis_empresas (nombre y razón social; se abren igual).
+ * Las pestañas: una por cuenta, en el orden de mis_empresas, sin las que cuelgan de un despacho tuyo. La de un despacho
+ * cuenta las activas de su lista; las demás, sus empresas de Sumied. El punto («abierta») va en la cuenta abierta o, si
+ * cuelga de un despacho, en el despacho.
  */
-export function filasDeLaVista(vista: string | null, cuentas: CuentaMia[], lista: ListaSeleccion | null): EmpresaLista[] {
-  if (esLaDeLaBase(vista, cuentas, lista)) return lista?.empresas ?? []
-  const c = cuentas.find((x) => x.account_id === vista)
+export function pestanas(cuentas: CuentaMia[], lista: ListaSeleccion | null): Pestana[] {
+  const cuelga = colgadas(lista)
+  const desp = new Map((lista?.despachos ?? []).map((d) => [d.id, d]))
+  // Una base de antes de la E7a2 (sin «despachos»): el despacho que da, con su lista.
+  if (lista?.despacho && !desp.has(lista.despacho.id)) {
+    desp.set(lista.despacho.id, { id: lista.despacho.id, nombre: lista.despacho.nombre, activas: lista.empresas.filter((e) => e.activa).length })
+  }
+  const abiertaCuelga = cuentas.find((c) => c.activa && cuelga.has(c.account_id))
+  const despachoDeLaAbierta = abiertaCuelga ? cuelga.get(abiertaCuelga.account_id) : undefined
+  return cuentas.filter((c) => !cuelga.has(c.account_id)).map((c) => {
+    const d = desp.get(c.account_id)
+    return {
+      id: c.account_id, nombre: c.nombre, despacho: !!d,
+      abierta: c.activa || c.account_id === despachoDeLaAbierta,
+      n: d ? d.activas : c.sociedades.length,
+    }
+  })
+}
+
+/** ¿Sale la fila de pestañas (o el desplegable)? Con más de una. */
+export const conPestanas = (ps: Pestana[]): boolean => ps.length > 1
+
+/** ¿Desplegable «Cuenta» en vez de pestañas? Con más de cinco. */
+export const conDesplegable = (ps: Pestana[]): boolean => ps.length > MAX_PESTANAS
+
+/**
+ * La pestaña al abrir la ventana: la cuenta abierta; si cuelga de un despacho, ese despacho; si no, el despacho que da la
+ * base; si no, la primera.
+ */
+export function vistaDeFabrica(ps: Pestana[], cuentaAbierta: string | null, lista: ListaSeleccion | null): string | null {
+  const hay = (id: string | null | undefined): id is string => !!id && ps.some((p) => p.id === id)
+  if (hay(cuentaAbierta)) return cuentaAbierta
+  const d = cuentaAbierta ? colgadas(lista).get(cuentaAbierta) : undefined
+  if (hay(d)) return d
+  if (hay(lista?.despacho?.id)) return lista!.despacho!.id
+  return ps[0]?.id ?? lista?.despacho?.id ?? null
+}
+
+/**
+ * Qué lista enseña la pestaña:
+ *   · 'base'     la que da la base sin pedir despacho (con una sola pestaña, siempre; o la pestaña de ese despacho);
+ *   · 'despacho' la lista completa de OTRO despacho tuyo (conta_seleccion_empresas_de con su id);
+ *   · 'cuenta'   una cuenta que no es despacho (filasDeCuenta).
+ */
+export function queLista(vista: string | null, ps: Pestana[], lista: ListaSeleccion | null): 'base' | 'despacho' | 'cuenta' {
+  if (!conPestanas(ps) || !vista || vista === (lista?.despacho?.id ?? null)) return 'base'
+  return ps.find((p) => p.id === vista)?.despacho ? 'despacho' : 'cuenta'
+}
+
+/**
+ * Las empresas de una cuenta que no es despacho: las filas de la base de esa cuenta (sin despacho, la base ya las trae
+ * con su NIF y su estrella) y, las que no vengan, de mis_empresas (nombre y razón social; se abren igual).
+ */
+export function filasDeCuenta(c: CuentaMia | null, lista: ListaSeleccion | null): EmpresaLista[] {
   if (!c) return []
   const deLaBase = (lista?.despacho ? [] : lista?.empresas ?? []).filter((e) => e.cuenta === c.account_id)
   const ya = new Set(deLaBase.map((e) => e.empresa))
@@ -276,4 +350,76 @@ export function filasDeLaVista(vista: string | null, cuentas: CuentaMia[], lista
     fijada: false, abiertaEn: null, ultimaEn: null, ultimaQuien: null,
   }))
   return [...deLaBase, ...resto]
+}
+
+/** Las pestañas que encajan con lo buscado en el desplegable «Cuenta» (por nombre, sin acentos). */
+export function cuentasQueEncajan(ps: Pestana[], busca: string): Pestana[] {
+  const q = normal(busca.trim())
+  return q ? ps.filter((p) => normal(p.nombre).includes(q)) : ps
+}
+
+// ── Muchas filas (E7a2): la rejilla solo pinta las que se ven ─────────────────────────────────────────────────────────
+
+/** Desde cuántas filas (con los títulos de grupo) la rejilla pinta solo las que se ven. Por debajo, todas, como siempre. */
+export const UMBRAL_VIRTUAL = 150
+
+/** Cuántas filas de más se pintan por encima y por debajo de lo que se ve (para que al rodar no se vea el hueco). */
+export const MARGEN_VIRTUAL = 12
+
+/** Dónde empieza cada fila (en px, desde el principio del cuerpo de la tabla) y el alto total, con los altos de cada una. */
+export function posiciones(altos: number[]): { desde: number[]; total: number } {
+  const desde = new Array<number>(altos.length)
+  let y = 0
+  for (let k = 0; k < altos.length; k++) { desde[k] = y; y += altos[k] }
+  return { desde, total: y }
+}
+
+/** Las filas que hay que pintar: [primera, última + 1), para lo que se ve entre `arriba` y `arriba + alto` (px). */
+export function tramo(desde: number[], total: number, arriba: number, alto: number, margen = MARGEN_VIRTUAL): [number, number] {
+  const n = desde.length
+  if (n === 0) return [0, 0]
+  const y0 = Math.max(0, Math.min(arriba, total))
+  const y1 = Math.max(y0, Math.min(arriba + Math.max(alto, 0), total))
+  // La primera que empieza después de y: búsqueda binaria.
+  const primeraDespues = (y: number) => { let a = 0; let b = n; while (a < b) { const m = (a + b) >> 1; if (desde[m] <= y) a = m + 1; else b = m } return a }
+  const ini = Math.max(0, primeraDespues(y0) - 1 - margen)
+  const fin = Math.min(n, primeraDespues(y1) + margen)
+  return [ini, fin]
+}
+
+/** Lo que tiene que rodar el contenedor para que se vea la fila [y, y + alto) (null: ya se ve). */
+export function rodarPara(y: number, alto: number, arriba: number, visible: number): number | null {
+  if (y < arriba) return y
+  if (y + alto > arriba + visible) return y + alto - visible
+  return null
+}
+
+/** Lo que pinta la rejilla, en orden: el título de un grupo o una empresa (con su número al recorrer). */
+export type Pieza = { tipo: 'grupo'; g: Grupo } | { tipo: 'fila'; g: Grupo; e: EmpresaLista; yo: number }
+
+/** Los grupos, en una sola fila de piezas (títulos y empresas), como se pintan. */
+export function piezasDe(grupos: Grupo[]): Pieza[] {
+  const out: Pieza[] = []
+  let yo = 0
+  for (const g of grupos) {
+    if (g.titulo) out.push({ tipo: 'grupo', g })
+    for (const e of g.filas) out.push({ tipo: 'fila', g, e, yo: yo++ })
+  }
+  return out
+}
+
+/**
+ * La estrella recién puesta, mientras una lectura vieja pueda traerla como estaba. `hasta`: el número de la última lectura
+ * salida cuando la base contestó (null: aún sin contestar).
+ */
+export type EstrellasPendientes = Map<string, { fijada: boolean; hasta: number | null }>
+
+/**
+ * Lo que llega de la lectura número `n`, con las estrellas pendientes encima. Una lectura salida DESPUÉS de que la base
+ * guardara la estrella ya es la verdad: la estrella deja de estar pendiente (se borra del mapa).
+ */
+export function conEstrellas(l: ListaSeleccion, n: number, estrellas: EstrellasPendientes): ListaSeleccion {
+  for (const [id, x] of estrellas) if (x.hasta !== null && n > x.hasta) estrellas.delete(id)
+  if (!estrellas.size) return l
+  return { ...l, empresas: l.empresas.map((e) => { const x = e.empresa ? estrellas.get(e.empresa) : undefined; return x ? { ...e, fijada: x.fijada } : e }) }
 }

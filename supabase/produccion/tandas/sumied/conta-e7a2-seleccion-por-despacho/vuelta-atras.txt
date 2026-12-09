@@ -1,0 +1,5 @@
+# Vuelta atrás de la E7a2: las dos funciones cambiadas vuelven a las de antes desde su respaldo (byte a byte) y las dos
+# nuevas, fuera (primero la 1611, después la 1610). No hay filas que devolver.
+cuenta: scripts/conta/produccion/cuentas/e7a2-seleccion-por-despacho.sql
+supabase/vuelta-atras/20261216T1611_e7a2_seleccion_una_sola_lista.down.sql
+supabase/vuelta-atras/20261216T1610_e7a2_seleccion_por_despacho.down.sql

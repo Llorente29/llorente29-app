@@ -143,7 +143,7 @@ describe('E7a · la lista, tal como llega de la base', () => {
     expect(l.empresas[0]).toMatchObject({ registro: 'r1', codigo: '1000', origen: 'erp10', empresa: 'c1', puedeAbrir: true, ejercicioAbierto: '2026', fijada: true, poblacion: null })
   })
   it('sin despacho y con basura: lista vacía, nunca un error', () => {
-    expect(deLaBase(null)).toEqual({ despacho: null, empresas: [] })
+    expect(deLaBase(null)).toEqual({ despacho: null, empresas: [], despachos: [], cuentasEnDespacho: [] })
     expect(deLaBase({ despacho: null, empresas: [{}] }).empresas[0]).toMatchObject({ nombre: 'Sin nombre', activa: true, puedeAbrir: false, origen: 'sumied' })
   })
 })
