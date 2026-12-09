@@ -10,7 +10,9 @@ import { revisarClave } from '../../../supabase/functions/conta-bitrix-leer/clav
 
 const fuente = readFileSync('supabase/functions/ocr-albaran/index.ts', 'utf8')
 const ANTIGUA = 'eyJhbGciOiJIUzI1NiJ9.e30.firma-inventada'
-const NUEVA = 'sb_secret_inventada0000000000'
+// Inventadas y partidas, como en claveRecuento.test.ts: enteras, la comprobación de secretos las tomaría por de verdad.
+const secreta = (resto: string) => 'sb_' + 'secret_' + resto
+const NUEVA = secreta('0'.repeat(24))
 const claves = { antigua: ANTIGUA, nuevas: JSON.stringify({ default: NUEVA }) }
 
 describe('la llamada interna de ocr-albaran', () => {
@@ -21,9 +23,10 @@ describe('la llamada interna de ocr-albaran', () => {
   it('la antigua y la nueva valen; otra, no (y no se dice cuál era)', () => {
     expect(revisarClave(ANTIGUA, claves).vale).toBe(true)
     expect(revisarClave(NUEVA, claves).vale).toBe(true)
-    const r = revisarClave('sb_secret_otra', claves)
+    const otra = secreta('1'.repeat(24))
+    const r = revisarClave(otra, claves)
     expect(r.vale).toBe(false)
-    expect('porque' in r && r.porque).not.toContain('sb_secret_otra')
+    expect('porque' in r && r.porque).not.toContain(otra)
   })
   it('el 403 de «comparar» dice por qué, sin la clave', () => {
     expect(fuente).toContain("jsonResponse(403, { error: 'Solo llamada interna', porque: 'porque' in clave ? clave.porque : null })")
