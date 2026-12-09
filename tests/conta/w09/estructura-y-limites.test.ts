@@ -38,9 +38,10 @@ describe('el workflow de la estructura', () => {
     expect(WF).toContain('COPY $TABLA ($COLS) FROM stdin;')
     expect(WF.indexOf('esquema.mjs secretos')).toBeLessThan(WF.indexOf('- name: Publicar en estructura/staging'))
   })
-  it('después de cada aplicar de main en verde, a mano o al cambiar él mismo; y a la rama aparte, no a main', () => {
-    expect(WF).toContain("workflows: ['Aplicar SQL en staging-conta']")
-    expect(WF).toContain("github.event.workflow_run.conclusion == 'success'")
+  // 09/12 (reducir minutos): una vez al día, no tras cada aplicar de main.
+  it('una vez al día, a mano o al cambiar él mismo; y a la rama aparte, no a main', () => {
+    expect(WF).toContain("- cron: '10 5 * * *'")
+    expect(WF).not.toMatch(/^\s+workflow_run:/m)
     expect(WF).toContain('git push -q origin "$COMMIT:refs/heads/estructura/staging"')
     expect(WF).not.toMatch(/HEAD:main|push origin main/)
   })
