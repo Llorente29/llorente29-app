@@ -13,6 +13,7 @@ import { useId, useRef, type ReactNode } from 'react'
 import { FilePlus2, Search, X } from 'lucide-react'
 import { AUN_NO } from '@/modules/conta/lib/parametrosEmpresa'
 import { casilla, etiquetaLarga, seCambiaAqui, textoOrigen, tipoDeLinea, type Casilla } from '@/modules/conta/lib/asignacionCuentas'
+import { Desplegable } from '@/modules/conta/piel/piezas'
 import type { EstadoAsignacion } from './useAsignacion'
 
 /** Qué subcuentas ofrece la lupa de cada casilla (el principio de su código). */
@@ -197,13 +198,11 @@ export function VistaAsignacion({ e }: { e: EstadoAsignacion }) {
           <label className="pl-campo"><span className="pl-rotulo">Tipo</span>
             <span className="pl-caja" data-solo-lectura="si"><input readOnly tabIndex={-1} value={l ? 'Todas las facturas' : ''} aria-label="Tipo" /></span></label>
           <label className="pl-campo"><span className="pl-rotulo">%</span>
-            <span className="pl-caja" data-solo-lectura={l?.nueva ? undefined : 'si'}>
-              <select aria-label="% de IVA" value={l?.pct ?? ''} disabled={!l?.nueva || e.guardando}
-                onChange={(ev) => { const v = ev.target.value; e.cambiarLinea((x) => ({ ...x, pct: v })) }}>
-                <option value="">—</option>
-                {(l?.nueva ? a.tiposIva : l ? [Number(l.pct)] : []).map((p) => <option key={p} value={String(p)}>{p}</option>)}
-              </select>
-            </span></label>
+            <Desplegable aria-label="% de IVA" value={l?.pct ?? ''} disabled={!l?.nueva || e.guardando}
+              onChange={(ev) => { const v = ev.target.value; e.cambiarLinea((x) => ({ ...x, pct: v })) }}>
+              <option value="">—</option>
+              {(l?.nueva ? a.tiposIva : l ? [Number(l.pct)] : []).map((p) => <option key={p} value={String(p)}>{p}</option>)}
+            </Desplegable></label>
           {(['soportado', 'repercutido'] as const).map((rol) => (
             <label key={rol} className="pl-campo"><span className="pl-rotulo">IVA {rol}</span>
               <span className="pl-caja e5e-caja" data-solo-lectura={l ? undefined : 'si'}>
