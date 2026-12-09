@@ -9,6 +9,9 @@
 // E7a2 (08/12): la pestaña de un despacho enseña su lista COMPLETA aunque no sea la cuenta abierta
 // (conta_seleccion_empresas_de); las cuentas que cuelgan de la lista de un despacho tuyo no tienen pestaña; con más de
 // cinco, un desplegable «Cuenta» con buscador. Y para 1.000 empresas: lo que se busca, precalculado (encaja).
+// E7b (09/12): con la lista leída de ERP10, lo que le lleva el despacho a cada empresa (Laboral, Contabilidad,
+// Obligaciones, Facturación, Renta), su alta y su baja, si ya no está en ERP10, sus filtros (encendidos solo cuando hay
+// datos) y «Lista del despacho al día con ERP10 · hace N min».
 
 import type { CuentaMia } from '@/modules/multitenancy/lib/misEmpresas'
 
@@ -40,7 +43,29 @@ export interface EmpresaLista {
   abiertaEn: string | null
   ultimaEn: string | null
   ultimaQuien: string | null
+  /** E7b · Lo que dice ERP10 (null: la lista de ERP10 aún no la ha traído). */
+  erp10: Erp10Empresa | null
+  /** E7b · Estaba en ERP10 y la última lectura ya no la trae (desde cuándo). */
+  faltaEnErp10: string | null
 }
+
+/** E7b · La contabilidad que le lleva el despacho, como los filtros de ERP10. */
+export type Contabilidad = 'general' | 'directa' | 'modulos'
+
+/** E7b · Lo que le lleva el despacho a una empresa, según ERP10, y su alta y baja. */
+export interface Erp10Empresa {
+  laboral: boolean
+  contabilidad: Contabilidad | null
+  obligaciones: boolean
+  renta: boolean
+  facturacion: boolean
+  facturacionServicios: boolean
+  alta: string | null
+  baja: string | null
+}
+
+/** E7b · La última lectura de la lista de ERP10 del despacho. */
+export interface LecturaErp10 { leidaEn: string; total: number; nuevas: number; cambiadas: number; bajas: number; faltan: number; codigoRepetido: string[] }
 
 export interface Despacho {
   id: string
@@ -48,6 +73,10 @@ export interface Despacho {
   logo: string | null
   empresasDe: 'erp10' | 'sumied'
   administrador: boolean
+  /** E7b · Tiene la conexión con la lista de ERP10 (las claves, en el Vault: aquí no se sabe si están). */
+  erp10Conexion: boolean
+  /** E7b · La última lectura de la lista de ERP10 (null: nunca). */
+  erp10Lectura: LecturaErp10 | null
 }
 
 /** Un despacho de quien entra, con cuántas empresas activas tiene su lista (para su pestaña). */
@@ -67,9 +96,25 @@ export interface Filtros {
   noActivas: boolean
   /** Responsable: null, todos; si no, el id de la persona (o 'sin' para las que no tienen). */
   responsable: string | null
+  /** E7b · Los filtros de ERP10 (lo que le lleva el despacho). Encendido: solo las que lo tienen. */
+  laboral: boolean
+  /** Contabilidad: General, Directa y Módulos (con varios, cualquiera de ellos). */
+  general: boolean
+  directa: boolean
+  modulos: boolean
+  obligaciones: boolean
+  /** Facturación de servicios. */
+  servicios: boolean
 }
 
-export const FILTROS_DE_FABRICA: Filtros = { noActivas: false, responsable: null }
+export const FILTROS_DE_FABRICA: Filtros = { noActivas: false, responsable: null, laboral: false, general: false, directa: false, modulos: false, obligaciones: false, servicios: false }
+
+/** E7b · Los filtros de ERP10, en el orden de la barra. */
+export const FILTROS_ERP10 = ['laboral', 'general', 'directa', 'modulos', 'obligaciones', 'servicios'] as const
+export type FiltroErp10 = (typeof FILTROS_ERP10)[number]
+
+/** E7b · ¿Hay algo de ERP10 en esta lista? Sin eso, sus filtros y columnas no tienen datos (se ven apagados). */
+export const conDatosErp10 = (xs: readonly EmpresaLista[]): boolean => xs.some((e) => e.erp10 !== null)
 
 /** Lo que dice cada cosa que aún no está: la misma frase en toda la ventana. */
 export const AUN_NO = 'Aún no está en Sumied.'
@@ -94,6 +139,7 @@ export function deLaBase(r: unknown): ListaSeleccion {
     despacho: d && s(d.id) ? {
       id: String(d.id), nombre: s(d.nombre) ?? 'Despacho', logo: s(d.logo),
       empresasDe: d.empresas_de === 'erp10' ? 'erp10' : 'sumied', administrador: d.administrador === true,
+      erp10Conexion: d.erp10_conexion === true, erp10Lectura: lecturaDeLaBase(d.erp10_lectura),
     } : null,
     empresas: filas.map((f) => ({
       registro: s(f.registro), codigo: s(f.codigo), origen: f.origen === 'erp10' ? 'erp10' : 'sumied',
@@ -103,8 +149,56 @@ export function deLaBase(r: unknown): ListaSeleccion {
       contabilidadDesde: s(f.contabilidad_desde), ejercicioAbierto: f.ejercicio_abierto == null ? null : String(f.ejercicio_abierto),
       responsable: s(f.responsable), responsableNombre: s(f.responsable_nombre),
       fijada: f.fijada === true, abiertaEn: s(f.abierta_en), ultimaEn: s(f.ultima_en), ultimaQuien: s(f.ultima_quien),
+      erp10: erp10DeLaBase(f.erp10), faltaEnErp10: s(f.erp10_falta_desde),
     })),
   }
+}
+
+/** E7b · Lo de ERP10 de una fila (null si no viene). */
+export function erp10DeLaBase(v: unknown): Erp10Empresa | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  const c = o.contabilidad
+  return {
+    laboral: o.laboral === true, contabilidad: c === 'general' || c === 'directa' || c === 'modulos' ? c : null,
+    obligaciones: o.obligaciones === true, renta: o.renta === true, facturacion: o.facturacion === true,
+    facturacionServicios: o.facturacion_servicios === true, alta: s(o.alta), baja: s(o.baja),
+  }
+}
+
+/** E7b · La última lectura (null si no hay). */
+export function lecturaDeLaBase(v: unknown): LecturaErp10 | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  const leidaEn = s(o.leida_en)
+  if (!leidaEn) return null
+  const n = (k: string) => (typeof o[k] === 'number' ? o[k] as number : Number(o[k]) || 0)
+  return { leidaEn, total: n('total'), nuevas: n('nuevas'), cambiadas: n('cambiadas'), bajas: n('bajas'), faltan: n('faltan'),
+    codigoRepetido: Array.isArray(o.codigo_repetido) ? (o.codigo_repetido as unknown[]).map(String) : [] }
+}
+
+/** E7b · «General», «Directa» o «Módulos». */
+export const CONTABILIDAD: Record<Contabilidad, string> = { general: 'General', directa: 'Directa', modulos: 'Módulos' }
+
+/** E7b · «hace un momento», «hace 4 min», «hace 3 h», «ayer, 18:40» o «03/12/2026, 10:05». */
+export function haceCuanto(iso: string | null, ahora: Date = new Date()): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const min = Math.floor((ahora.getTime() - d.getTime()) / 60_000)
+  if (min < 1) return 'hace un momento'
+  if (min < 60) return `hace ${min} min`
+  if (min < 12 * 60) return `hace ${Math.floor(min / 60)} h`
+  return cuando(iso, ahora)
+}
+
+/** E7b · La línea de la lista de ERP10 (pie de la ventana y barra de Despacho › Empresas). null: no va (no viene de ERP10). */
+export function lineaErp10(d: Despacho | null, ahora: Date = new Date(), larga = true): { texto: string; apagada: boolean } | null {
+  if (!d || d.empresasDe !== 'erp10') return null
+  if (!d.erp10Conexion) return { texto: larga ? 'Lista del despacho sin conectar con ERP10' : 'Sin conectar con ERP10', apagada: true }
+  if (!d.erp10Lectura) return { texto: larga ? 'Lista del despacho aún sin leer de ERP10' : 'Aún sin leer de ERP10', apagada: true }
+  const h = haceCuanto(d.erp10Lectura.leidaEn, ahora)
+  return { texto: larga ? `Lista del despacho al día con ERP10 · ${h}` : `Al día con ERP10 · ${h}`, apagada: false }
 }
 
 /** La clave de una fila (la empresa de Sumied o, si aún no está, su registro). */
@@ -138,6 +232,12 @@ export function encaja(e: EmpresaLista, busca: string): boolean {
 /** Las que pasan los filtros (sin lo buscado). */
 export function pasaFiltros(e: EmpresaLista, f: Filtros): boolean {
   if (!f.noActivas && !e.activa) return false
+  // E7b · Los de ERP10: encendido, solo las que lo tienen (la contabilidad, cualquiera de las encendidas).
+  const x = e.erp10
+  if (f.laboral && !x?.laboral) return false
+  if ((f.general || f.directa || f.modulos) && !(x?.contabilidad && f[x.contabilidad])) return false
+  if (f.obligaciones && !x?.obligaciones) return false
+  if (f.servicios && !x?.facturacionServicios) return false
   if (f.responsable === 'sin') return !e.responsable
   if (f.responsable) return e.responsable === f.responsable
   return true
@@ -244,7 +344,7 @@ export function fecha(iso: string | null): string {
 
 /** Por qué no se puede abrir (null: se puede). */
 export function porQueNoSeAbre(e: EmpresaLista): string | null {
-  if (!e.empresa) return 'Esta empresa aún no lleva su contabilidad en Sumied. Traerla de ERP10 aún no está en Sumied.'
+  if (!e.empresa) return 'Esta empresa está solo en ERP10: aún no lleva su contabilidad en Sumied. Traerla de ERP10 aún no está en Sumied.'
   if (!e.puedeAbrir) return `No tienes entrada en la cuenta de ${e.cuentaNombre ?? 'esa empresa'}. Pide que te den acceso.`
   return null
 }
@@ -347,7 +447,7 @@ export function filasDeCuenta(c: CuentaMia | null, lista: ListaSeleccion | null)
     registro: null, codigo: null, origen: 'sumied', empresa: so.id, cuenta: c.account_id, cuentaNombre: c.nombre,
     nombre: so.razon_social || so.nombre, comercial: so.nombre || null, nif: null, poblacion: null, provincia: null,
     activa: true, puedeAbrir: true, contabilidadDesde: null, ejercicioAbierto: null, responsable: null, responsableNombre: null,
-    fijada: false, abiertaEn: null, ultimaEn: null, ultimaQuien: null,
+    fijada: false, abiertaEn: null, ultimaEn: null, ultimaQuien: null, erp10: null, faltaEnErp10: null,
   }))
   return [...deLaBase, ...resto]
 }

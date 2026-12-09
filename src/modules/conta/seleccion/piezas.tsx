@@ -3,12 +3,15 @@
 // E7a · Las piezas que comparten la ventana «Selección de empresa» y Despacho › Empresas (maqueta E7): la barra de
 // filtros (con los de ERP10 que aún no tienen datos, apagados) y la rejilla calcada de ERP10 con la estrella, el código,
 // la empresa, el NIF, la población y la provincia; «Pendiente» y «En Sumied», apagadas hasta la E7b–E7d.
+// E7b (09/12): con la lista leída de ERP10, se encienden los filtros de ERP10 (Laboral, General, Directa, Módulos,
+// Obligaciones, Servicios), las columnas Laboral, Contabilidad, Obligaciones y Facturación y «En Sumied» («Aquí» o «Solo
+// en ERP10»). «Pendiente» sigue apagada (E7d).
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Briefcase, ChevronDown, Search, Star, User } from 'lucide-react'
+import { Briefcase, Check, ChevronDown, Search, Star, User } from 'lucide-react'
 import {
-  AUN_NO, UMBRAL_VIRTUAL, claveDe, cuentasQueEncajan, piezasDe, posiciones, resaltar, rodarPara, rotulo, siglas, tramo,
-  type Despacho, type EmpresaLista, type Filtros, type Grupo, type Pestana,
+  AUN_NO, CONTABILIDAD, UMBRAL_VIRTUAL, claveDe, cuentasQueEncajan, piezasDe, posiciones, resaltar, rodarPara, rotulo, siglas, tramo,
+  type Despacho, type EmpresaLista, type FiltroErp10, type Filtros, type Grupo, type Pestana,
 } from './modelo'
 import type { Persona } from '@/modules/conta/services/seleccionEmpresaService'
 
@@ -29,7 +32,7 @@ export function Resaltado({ texto, busca }: { texto: string; busca: string }) {
   return r ? <>{r[0]}<mark>{r[1]}</mark>{r[2]}</> : <>{texto}</>
 }
 
-export function BarraFiltros({ busca, alBuscar, filtros, alFiltrar, despacho, personas, refBusca, compacta = false, alTeclaBusca }: {
+export function BarraFiltros({ busca, alBuscar, filtros, alFiltrar, despacho, personas, refBusca, compacta = false, alTeclaBusca, conErp10 = false }: {
   busca: string
   alBuscar: (q: string) => void
   filtros: Filtros
@@ -39,7 +42,12 @@ export function BarraFiltros({ busca, alBuscar, filtros, alFiltrar, despacho, pe
   refBusca?: React.Ref<HTMLInputElement>
   compacta?: boolean
   alTeclaBusca?: (e: React.KeyboardEvent<HTMLInputElement>) => void
+  /** E7b · La lista trae lo de ERP10: sus filtros se encienden. Sin eso, apagados con su porqué. */
+  conErp10?: boolean
 }) {
+  const de10 = (k: FiltroErp10, texto: string) => (
+    <Interruptor rotulo={texto} puesto={conErp10 && filtros[k]} alCambiar={conErp10 ? () => alFiltrar({ ...filtros, [k]: !filtros[k] }) : undefined} />
+  )
   return (
     <div className="e7-selbar" role="search">
       <div className="e7-fgr"><b className="e7-nada">&nbsp;</b>
@@ -54,10 +62,10 @@ export function BarraFiltros({ busca, alBuscar, filtros, alFiltrar, despacho, pe
           <div className="e7-deslogo" title={despacho.nombre}>{despacho.logo ? <img src={despacho.logo} alt={despacho.nombre} /> : siglas(despacho.nombre)}</div>
         </div>
       )}
-      <div className="e7-fgr"><b className="e7-nada">&nbsp;</b><div className="e7-tg"><Interruptor rotulo="Laboral" /></div></div>
-      <div className="e7-fgr"><b>Contabilidad</b><div className="e7-tg"><Interruptor rotulo="General" /><Interruptor rotulo="Directa" /><Interruptor rotulo="Módulos" /></div></div>
-      <div className="e7-fgr"><b className="e7-nada">&nbsp;</b><div className="e7-tg"><Interruptor rotulo="Obligaciones" /></div></div>
-      <div className="e7-fgr"><b>Facturación</b><div className="e7-tg"><Interruptor rotulo="Servicios" /></div></div>
+      <div className="e7-fgr"><b className="e7-nada">&nbsp;</b><div className="e7-tg">{de10('laboral', 'Laboral')}</div></div>
+      <div className="e7-fgr"><b>Contabilidad</b><div className="e7-tg">{de10('general', 'General')}{de10('directa', 'Directa')}{de10('modulos', 'Módulos')}</div></div>
+      <div className="e7-fgr"><b className="e7-nada">&nbsp;</b><div className="e7-tg">{de10('obligaciones', 'Obligaciones')}</div></div>
+      <div className="e7-fgr"><b>Facturación</b><div className="e7-tg">{de10('servicios', 'Servicios')}</div></div>
       {!compacta && despacho && (
         <div className="e7-fgr"><b className="e7-nada">&nbsp;</b>
           <label className="e7-selsel" title="Las empresas de un responsable">
@@ -90,7 +98,12 @@ export interface PropsRejilla {
   alAbrir: (i: number) => void
   alFijar?: (e: EmpresaLista) => void
   vacia: ReactNode
+  /** E7b · La lista trae lo de ERP10: sus columnas y «En Sumied» se encienden. */
+  conErp10?: boolean
 }
+
+/** E7b · Una marca de «sí» en una columna de ERP10 (vacía si no). */
+const Tick = ({ si, que }: { si: boolean; que: string }) => (si ? <Check className="e7-tick" aria-label={`${que}: sí`} /> : null)
 
 /** Los altos de una fila y de un título, medidos en pantalla (hasta medirlos, los del CSS: 24 y 23). */
 const ALTOS = { fila: 24, grupo: 23, cabeza: 26 }
@@ -100,7 +113,7 @@ const ALTOS = { fila: 24, grupo: 23, cabeza: 26 }
  * las que se ven y un hueco del alto de las demás, arriba y abajo: 1.000 empresas ruedan y se buscan como 20. Las que no
  * se pintan existen igual (el contador las cuenta, las flechas llegan y la marcada se trae a la vista).
  */
-export function Rejilla({ grupos, marcada, busca, abiertaId, corta = false, alMarcar, alAbrir, alFijar, vacia }: PropsRejilla) {
+export function Rejilla({ grupos, marcada, busca, abiertaId, corta = false, alMarcar, alAbrir, alFijar, vacia, conErp10 = false }: PropsRejilla) {
   const conPendiente = !corta
   const n = conPendiente ? 12 : 11
   const h = corta ? ['Lab.', 'Contab.', 'Oblig.', 'Fact.'] : ['Laboral', 'Contabilidad', 'Obligaciones', 'Facturación']
@@ -178,9 +191,9 @@ export function Rejilla({ grupos, marcada, busca, abiertaId, corta = false, alMa
         <tr>
           <th className="e7-str" title="Fijadas"><Star aria-label="Fijada" /></th>
           <th style={{ textAlign: 'right' }}>Código</th><th>Empresa</th><th>N.I.F.</th><th>Población</th><th>Provincia</th>
-          {h.map((x) => <th key={x} className="e7-c e7-apagada" title={`${AUN_NO} Llega con la lista de ERP10.`}>{x}</th>)}
+          {h.map((x) => <th key={x} className={`e7-c${conErp10 ? '' : ' e7-apagada'}`} title={conErp10 ? 'Viene de ERP10' : `${AUN_NO} Llega con la lista de ERP10.`}>{x}</th>)}
           {conPendiente && <th className="e7-mj e7-apagada" title={AUN_NO}>Pendiente <span className="e7-mejora">mejora</span></th>}
-          <th className="e7-es e7-mj e7-apagada" title={AUN_NO}>En Sumied <span className="e7-mejora">mejora</span></th>
+          <th className={`e7-es e7-mj${conErp10 ? '' : ' e7-apagada'}`} title={conErp10 ? 'Si lleva su contabilidad en Sumied («Aquí») o solo en ERP10' : AUN_NO}>En Sumied <span className="e7-mejora">mejora</span></th>
         </tr>
       </thead>
       <tbody>
@@ -202,15 +215,24 @@ export function Rejilla({ grupos, marcada, busca, abiertaId, corta = false, alMa
               <td className="e7-cod"><Resaltado texto={e.codigo ?? ''} busca={busca} /></td>
               <td className="e7-emp" title={e.comercial && e.comercial !== e.nombre ? `${e.nombre} · ${e.comercial}` : e.nombre}>
                 <Resaltado texto={e.nombre} busca={busca} />
-                {e.empresa === abiertaId && <span className="e7-abierta">abierta</span>}
-                {!e.activa && <span className="e7-baja">no activa</span>}
+                {!!e.empresa && e.empresa === abiertaId && <span className="e7-abierta">abierta</span>}
+                {!e.activa && <span className="e7-baja">{e.faltaEnErp10 ? 'ya no está en ERP10' : 'no activa'}</span>}
               </td>
               <td className="e7-nif"><Resaltado texto={e.nif ?? ''} busca={busca} /></td>
               <td className="e7-pob">{e.poblacion ?? ''}</td>
               <td className="e7-prov">{e.provincia ?? ''}</td>
-              <td className="e7-c" /><td className="e7-c" /><td className="e7-c" /><td className="e7-c" />
+              {conErp10 && e.erp10 ? (
+                <>
+                  <td className="e7-c"><Tick si={e.erp10.laboral} que="Laboral" /></td>
+                  <td className="e7-c">{e.erp10.contabilidad ? CONTABILIDAD[e.erp10.contabilidad] : ''}</td>
+                  <td className="e7-c"><Tick si={e.erp10.obligaciones} que="Obligaciones" /></td>
+                  <td className="e7-c"><Tick si={e.erp10.facturacion} que="Facturación" /></td>
+                </>
+              ) : <><td className="e7-c" /><td className="e7-c" /><td className="e7-c" /><td className="e7-c" /></>}
               {conPendiente && <td className="e7-apagada" />}
-              <td className="e7-es e7-apagada" />
+              {conErp10
+                ? <td className="e7-es">{e.empresa ? <span className="e7-aqui">Aquí</span> : <span className="e7-no10">Solo en ERP10</span>}</td>
+                : <td className="e7-es e7-apagada" />}
             </tr>
           )
         })}

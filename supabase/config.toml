@@ -194,6 +194,11 @@ verify_jwt = true
 [functions.conta-cegid-leer]
 verify_jwt = true
 
+# (09/12) conta-erp10-empresas · E7b. La lista de empresas del despacho en ERP10 (API DiezERP): «Probar» y «Leer la
+# lista de ERP10 ahora». Solo lee de ERP10; con la sesión de quien pulsa (administrador del despacho).
+[functions.conta-erp10-empresas]
+verify_jwt = true
+
 # (30/11) conta-cp-buscar · R23h. El código postal que falta, en el callejero de CartoCiudad (IGN), como propuesta.
 # Con la sesión de quien pulsa (administrador o encargado).
 [functions.conta-cp-buscar]
