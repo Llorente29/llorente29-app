@@ -54,13 +54,14 @@ jobs:
           REF=$(grep -E '^\s*project_id\s*=' supabase/config.toml | head -1 | sed -E 's/.*=\s*"?([a-z0-9]+)"?.*/\1/')
           [ -n "$REF" ] || { echo "::error::No se pudo leer project_id de supabase/config.toml."; exit 1; }
           curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" > /tmp/claves.json
-          KEY=$(jq -r '.[] | select(.name == "service_role") | .api_key' /tmp/claves.json | head -1)
+          # H55c: la antigua (JWT) para la pasarela y la nueva (sb_secret_…) para x-internal-key
+          # (scripts/conta/h55/claves.mjs dice por qué). A ficheros del runner, no al registro.
+          node scripts/conta/h55/claves.mjs /tmp/claves.json /tmp > /dev/null || { rm -f /tmp/claves.json; echo "::error::No se pudieron obtener las claves de servicio."; exit 1; }
           rm -f /tmp/claves.json
-          [ -n "$KEY" ] && [ "$KEY" != "null" ] || { echo "::error::No se pudo obtener la clave de servicio."; exit 1; }
-          echo "::add-mask::$KEY"
-          # A ficheros del runner (no al registro): los pasos de después los leen de ahí.
+          PASARELA=$(cat /tmp/pasarela.txt); INTERNA=$(cat /tmp/interna.txt)
+          echo "::add-mask::$PASARELA"
+          echo "::add-mask::$INTERNA"
           printf '%s' "$REF" > /tmp/ref.txt
-          printf '%s' "$KEY" > /tmp/clave.txt
 
       - name: La cuenta de cada lectura (solo lectura)
         env:
@@ -80,7 +81,7 @@ jobs:
           REPASO: ${{ inputs.repaso }}
         run: |
           set -euo pipefail
-          REF=$(cat /tmp/ref.txt); KEY=$(cat /tmp/clave.txt)
+          REF=$(cat /tmp/ref.txt); PASARELA=$(cat /tmp/pasarela.txt); INTERNA=$(cat /tmp/interna.txt)
           : > /tmp/medidas.jsonl
           n=0
           while read -r fila; do
@@ -88,7 +89,7 @@ jobs:
             cuerpo=$(jq -n --arg c "$cuenta" --arg s "$id" --arg m "$MODELO" --arg r "$REPASO" \
                      '{account_id: $c, comparar: {sesiones: [$s], modelo: $m, repaso: (if $r == "" then null else $r end)}}')
             curl -s --max-time 400 -o /tmp/out.json -w '%{http_code}' -X POST "https://$REF.supabase.co/functions/v1/ocr-albaran" \
-                 -H "Authorization: Bearer $KEY" -H "x-internal-key: $KEY" -H 'Content-Type: application/json' --data "$cuerpo" > /tmp/http.txt || true
+                 -H "Authorization: Bearer $PASARELA" -H "x-internal-key: $INTERNA" -H 'Content-Type: application/json' --data "$cuerpo" > /tmp/http.txt || true
             if ! jq -e '.medidas' /tmp/out.json >/dev/null 2>&1; then
               if [ "$n" -eq 0 ]; then
                 # H55b: el código HTTP, por la puerta (un número). 403: la clave no casa; 400 o 404: no está la versión nueva.
