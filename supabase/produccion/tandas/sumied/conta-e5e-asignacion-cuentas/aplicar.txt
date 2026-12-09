@@ -1,5 +1,5 @@
-# E5e · Definiciones › Parámetros › Asignación de cuentas, como ERP10 (maqueta E5 pestaña 2). Va DESPUÉS de la E5d (#1076).
-# Rama conta/e5e-asignacion-cuentas (montada encima de conta/e5d-facturas-predefinidas). Se ensaya y se aplica desde main
+# E5e · Definiciones › Parámetros › Asignación de cuentas, como ERP10 (maqueta E5 pestaña 2). La E5d (#1076) ya está fusionada y aplicada.
+# Rama conta/e5e-asignacion-cuentas (sobre main con la E5d). Se ensaya y se aplica desde main
 # nombrando esta rama, antes de fusionar.
 #
 #   0100  AÑADE la tabla conta_asignacion_cuenta (12 casillas por empresa, sembradas con lo que usa hoy Sumied: su 4750,
