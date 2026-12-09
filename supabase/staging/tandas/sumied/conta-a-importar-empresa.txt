@@ -1,0 +1,15 @@
+# A01, A01b y A02 · Importación empresa, activar las importadas y Eliminar empresa (#991, #999 y #997): las tres dejaron su
+# tanda de producción (conta-a-importar-empresa, conta-a-importar-progreso, conta-a-eliminar-empresa) y su prueba en
+# supabase/staging/sql, pero ninguna tanda de staging: staging-conta no tenía sus tablas ni sus funciones, y la e2e de
+# Administración pedía funciones que no existen (lo mismo que vio el #1071 con el E2). Van juntas en este fichero y en
+# este orden porque la 0930 y la 1000 (y la prueba de la 1000, que importa una empresa con la A01) piden la 0900; con
+# un fichero por rama, conta-a-eliminar-empresa.txt iría delante por el nombre.
+# La 0900 y la 0930 solo añaden (tablas y funciones nuevas): de verdad desde la rama (W05). La 1000 cambia en caliente
+# journal_entry_inalterable, journal_line_inalterable y _conta_iva_candado_libro: desde la rama, en ROLLBACK; de
+# verdad, al fusionar en main. Cada prueba, detrás de su migración y en ROLLBACK.
+supabase/migrations/20261211T0900_a01_importar_empresa.sql
+supabase/staging/sql/20261211_a01_importar_empresa_prueba.sql
+supabase/migrations/20261211T0930_a01b_activar_empresa.sql
+supabase/staging/sql/20261211_a01b_activar_empresa_prueba.sql
+supabase/migrations/20261211T1000_a02_eliminar_empresa.sql
+supabase/staging/sql/20261211_a02_eliminar_empresa_prueba.sql
