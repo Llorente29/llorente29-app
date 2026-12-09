@@ -12,9 +12,13 @@ name: Estructura de staging (sin datos de cuentas)
 # de Vercel y un PNG o un esquema más que choca; en la rama de un PR deja sus
 # comprobaciones en «Action required» (W08b). Aquí no molesta a nadie.
 #
-# CUÁNDO: después de cada «Aplicar SQL en staging-conta» de main que sale en
-# verde (lo que cambia staging de verdad), a mano, o al cambiar este workflow o
-# su guion (para probarlo desde una rama: vuelca la misma staging).
+# CUÁNDO: UNA VEZ AL DÍA (06:10 de Madrid en invierno, tras la e2e de la noche),
+# a mano, o al cambiar este workflow o su guion (para probarlo desde una rama:
+# vuelca la misma staging). CI · reducir minutos (Julio, 09/12): hasta hoy corría
+# después de CADA «Aplicar SQL en staging-conta» de main en verde (34 veces del
+# 06 al 09/12, 195 min, casi siempre sin nada nuevo que publicar). Si hace
+# falta la de ahora mismo: «Run workflow». Para deshacerlo: volver a poner el
+# «workflow_run» (en el historial de git de este fichero).
 #
 # Y LAS FILAS DE CATÁLOGO (opción (a) de Julio, 28/10): las tablas de
 # scripts/staging/catalogos.txt, cada una con su porqué —el plan contable, los
@@ -30,10 +34,8 @@ name: Estructura de staging (sin datos de cuentas)
 # W09 · psql con límite: PGCONNECT_TIMEOUT para conectar y un límite por paso.
 
 on:
-  workflow_run:
-    workflows: ['Aplicar SQL en staging-conta']
-    types: [completed]
-    branches: [main]
+  schedule:
+    - cron: '10 5 * * *'
   workflow_dispatch:
   push:
     branches: ['claude/**', 'conta/**']

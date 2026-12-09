@@ -33,6 +33,12 @@ permissions:
   contents: read
   pull-requests: read
 
+# CI · reducir minutos (09/12): un cambio nuevo del mismo PR (push o descripción
+# editada) cancela la revisión del anterior: solo cuenta la última.
+concurrency:
+  group: pr-a-main-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 env:
   # W09: psql y pg_dump dejan de esperar a conectar a los 15 s (el #728 esperó casi una hora).
   PGCONNECT_TIMEOUT: '15'
@@ -205,6 +211,8 @@ jobs:
   # main, se ve sin ir a buscarlo. NO BLOQUEA (Julio, 17/11): con 14 noches de
   # 14 en rojo pararía todo; el bloqueo llegará cuando la noche esté en verde.
   la-noche:
+    # Editar la descripción no cambia la última noche de main (09/12).
+    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
