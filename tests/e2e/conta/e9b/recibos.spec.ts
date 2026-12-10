@@ -218,16 +218,57 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await dev.locator(`tr[data-recibo="${mes}/0008"]`).click()
     await expect(panel.getByRole('button', { name: 'Dice que ha pagado' })).toHaveAttribute('title', 'Antes hay que atar el pagador a su cliente')
 
-    // 5f. A los 5 días de «dice que ha pagado» sin dinero (el 4, parado hace 6), el aviso a la gestoría, arriba.
+    // 5f. A los 5 días de «dice que ha pagado» sin dinero (el 4, parado hace 6), el aviso a la gestoría: en la misma línea
+    //     que «Reclamar solo» y el TPV, primero, sin pasar a dos líneas (Julio, 10/12).
     sim.paradaDel4Hace(6)
     await pantalla.getByRole('button', { name: 'Actualizar' }).click()
     const a5 = pantalla.locator('[data-sin-dinero]')
     await expect(a5).toContainText('Un cliente dice que ha pagado y a los 5 días el dinero no ha aparecido:')
-    await expect(a5).toContainText(`${mes}/0004 Persona Inventada Dos`)
+    await expect(a5).toHaveAttribute('title', new RegExp(`${mes}/0004 Persona Inventada Dos \\(desde el`))
     await a5.getByRole('button', { name: 'Verlos' }).click()
     await expect(dev.locator(`tr[data-recibo="${mes}/0004"]`)).toHaveAttribute('aria-selected', 'true')
     await expect(dev.locator(`tr[data-recibo="${mes}/0004"]`)).toContainText('a los 5 días el dinero no ha aparecido en el banco')
+
+    // 5g. Con la verde a la vez (otra operación, sobre el 3): flota encima, no empuja la lista, y la lista enseña al menos
+    //     3 filas; los avisos, en una sola línea y el rojo primero. Después, la verde se va sola a los 6 s.
+    const antesTop = await pantalla.locator('.rej-wrap').evaluate((e) => Math.round(e.getBoundingClientRect().top))
+    await fila3.click()
+    await panel.getByRole('button', { name: 'Dice que ha pagado' }).click()
+    await dialogo('Dice que ha pagado').getByRole('button', { name: 'Guardar: dice que ha pagado' }).click()
+    await expect(hecho).toBeVisible()
+    await expect(pantalla.locator('[data-sin-dinero]')).toBeVisible()
+    const m = await pantalla.evaluate((e9) => {
+      const rej = e9.querySelector('.rej-wrap')!.getBoundingClientRect()
+      const head = e9.querySelector('.rl thead')!.getBoundingClientRect()
+      const trs = [...e9.querySelectorAll('.rl tbody tr')].map((tr) => tr.getBoundingClientRect())
+      // A la vista: la fila empieza dentro de la lista y se lee su primera línea (recibo, cliente, debe, dónde va).
+      const filas = trs.filter((b) => b.top >= head.bottom - 1 && b.top + 24 <= rej.bottom + 1).length
+      const enteras = trs.filter((b) => b.top >= head.bottom - 1 && b.bottom <= rej.bottom + 1).length
+      const apag = e9.querySelector('.apag')!
+      const hijos = [...apag.children].map((c) => ({ c: c.className, top: Math.round(c.getBoundingClientRect().top), alto: Math.round(c.getBoundingClientRect().height) }))
+      const tb = e9.querySelector('.tb')!.getBoundingClientRect()
+      const h = e9.querySelector('[data-hecho]')!
+      return { filas, enteras, rejTop: Math.round(rej.top), hijos, altoAvisos: Math.round(apag.getBoundingClientRect().height), posicion: getComputedStyle(h).position,
+        hechoTop: Math.round(h.getBoundingClientRect().top), tbBottom: Math.round(tb.bottom), hechoAncho: Math.round(h.getBoundingClientRect().width), ancho: Math.round(e9.getBoundingClientRect().width) }
+    })
+    console.log(`── E9b · paso 2 · con la verde y los dos avisos a ${ancho} ──\n${JSON.stringify({ ...m, antesTop })}`)
+    expect(m.posicion, 'la verde flota (no va en el flujo)').toBe('absolute')
+    expect(m.rejTop, 'la verde no empuja la lista').toBe(antesTop)
+    expect(m.hechoTop, 'la verde, justo debajo de la barra de herramientas, sin taparla').toBeGreaterThanOrEqual(m.tbBottom - 1)
+    expect(m.hechoAncho, 'la verde, ancha como la ventana').toBeGreaterThanOrEqual(m.ancho - 2)
+    expect(m.hijos.map((x) => x.c), 'el rojo primero, luego «Reclamar solo» y el TPV').toEqual(['a5', 'rs', 'tpv'])
+    expect(new Set(m.hijos.map((x) => x.top)).size, 'los avisos, en una sola línea').toBe(1)
+    expect(m.altoAvisos, 'los avisos, en una sola línea').toBeLessThanOrEqual(32)
+    expect(m.filas, 'la lista enseña al menos 3 filas (su primera línea entera)').toBeGreaterThanOrEqual(3)
+    // Lo recortado dice su texto entero al pasar el ratón.
+    for (const c of ['.a5', '.rs', '.tpv']) await expect(pantalla.locator(`.apag ${c}`)).toHaveAttribute('title', /.{20,}/)
+    // El icono de «Seguir con los avisos», del mismo tamaño que los demás de Operaciones.
+    const iconos = await panel.locator('.ops .op svg').evaluateAll((v) => v.map((s) => Math.round(s.getBoundingClientRect().width)))
+    expect(new Set(iconos), `los iconos de Operaciones, todos iguales: ${JSON.stringify(iconos)}`).toEqual(new Set([14]))
     await page.screenshot({ path: `${DIR}/6_sin_dinero_5_dias-${ancho}.png` })
+    if (ancho === 1366) await arbol(page, '6_sin_dinero_5_dias-1366')
+    await expect(hecho).toBeHidden({ timeout: 9_000 })
+    await page.screenshot({ path: `${DIR}/7_sin_la_verde-${ancho}.png` })
 
     expect(errores, 'errores de la página').toEqual([])
   })

@@ -130,6 +130,8 @@ export default function RecibosCobrosPage() {
   }
 
   // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
+  // Lo hecho se va solo a los 6 segundos (Julio, 10/12); la × lo quita antes.
+  useEffect(() => { if (!hecho) return; const t = window.setTimeout(() => setHecho(null), 6000); return () => window.clearTimeout(t) }, [hecho])
   useEffect(() => { if (datos) document.documentElement.dataset.e9Ms = String(datos.ms) }, [datos])
   useEffect(() => { tabla.current?.querySelector('tr.sel')?.scrollIntoView({ block: 'nearest' }) }, [i, lista])
 
@@ -177,6 +179,7 @@ export default function RecibosCobrosPage() {
     <button type="button" className="op" aria-disabled={!d.puede} title={d.porque ?? undefined} data-op={cual} onClick={() => d.puede && abrir(cual)}>{icono}{texto}</button>
   )
   const sinDinero = filas.filter((f) => f.sinDineroA5Dias)
+  const textoSinDinero = `${sinDinero.length === 1 ? 'Un cliente dice que ha' : `${sinDinero.length} clientes dicen que han`} pagado y a los ${DIAS_DICE_QUE_HA_PAGADO} días el dinero no ha aparecido: ${sinDinero.map((f) => `${f.numero} ${f.nombre} (desde el ${ddmm(f.diceDesde!)})`).join(' · ')}`
 
   return (
     <section className="e9" aria-label="Recibos y cobros" onKeyDown={teclas} tabIndex={-1} data-pantalla="recibos-y-cobros" data-cargada={datos ? 'si' : 'no'}>
@@ -199,26 +202,28 @@ export default function RecibosCobrosPage() {
         </div>
       </div>
 
-      {hecho && (
-        <div className="hecho" role="status" data-hecho="">
-          <CircleCheck aria-hidden="true" /><span className="t">{hecho}</span>
-          <button type="button" className="cerrar" aria-label="Quitar el aviso" onClick={() => setHecho(null)}><X aria-hidden="true" /></button>
-        </div>
-      )}
+      {/* Lo hecho: flota encima del contenido, debajo de la barra de herramientas (no empuja la lista) y se va solo a los 6 s. */}
+      <div className="flota">
+        {hecho && (
+          <div className="hecho" role="status" data-hecho="">
+            <CircleCheck aria-hidden="true" /><span className="t" title={hecho}>{hecho}</span>
+            <button type="button" className="cerrar" aria-label="Quitar el aviso" onClick={() => setHecho(null)}><X aria-hidden="true" /></button>
+          </div>
+        )}
+      </div>
 
-      {sinDinero.length > 0 && (
-        <div className="a5" role="alert" data-sin-dinero="">
-          <AlertTriangle aria-hidden="true" />
-          <span className="t"><b>{sinDinero.length === 1 ? 'Un cliente dice' : `${sinDinero.length} clientes dicen`} que ha{sinDinero.length === 1 ? '' : 'n'} pagado y a los {DIAS_DICE_QUE_HA_PAGADO} días el dinero no ha aparecido:</b>{' '}
-            {sinDinero.map((f) => `${f.numero} ${f.nombre} (desde el ${ddmm(f.diceDesde!)})`).join(' · ')}</span>
-          <button type="button" className="btn" onClick={() => { setFiltros(FILTROS_DEVUELTOS); setElegida(sinDinero[0].clave) }}>Verlos</button>
-        </div>
-      )}
-
-      {solo && datos && (!reclamarSolo || !tpv) && (
+      {/* Los avisos que se quedan, en UNA línea: primero el rojo (5 días sin dinero), luego «Reclamar solo» y el TPV. */}
+      {(sinDinero.length > 0 || (solo && datos && (!reclamarSolo || !tpv))) && (
         <div className="apag" role="status">
-          {!reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Reclamar solo está apagado:</b> {RECLAMAR_APAGADO.replace('Reclamar solo está apagado: ', '')}</span></span>}
-          {!tpv && <span className="tpv" title={FALTA_TPV}><AlertTriangle aria-hidden="true" /><span className="t">{FALTA_TPV}</span></span>}
+          {sinDinero.length > 0 && (
+            <span className="a5" role="alert" data-sin-dinero="" title={textoSinDinero}>
+              <AlertTriangle aria-hidden="true" />
+              <span className="t"><b>{textoSinDinero.slice(0, textoSinDinero.indexOf(':') + 1)}</b>{textoSinDinero.slice(textoSinDinero.indexOf(':') + 1)}</span>
+              <button type="button" className="btn" onClick={() => { setFiltros(FILTROS_DEVUELTOS); setElegida(sinDinero[0].clave) }}>Verlos</button>
+            </span>
+          )}
+          {solo && !reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Reclamar solo está apagado:</b> {RECLAMAR_APAGADO.replace('Reclamar solo está apagado: ', '')}</span></span>}
+          {solo && !tpv && <span className="tpv" title={FALTA_TPV}><AlertTriangle aria-hidden="true" /><span className="t">{FALTA_TPV}</span></span>}
         </div>
       )}
 
