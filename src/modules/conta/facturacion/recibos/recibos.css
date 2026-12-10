@@ -15,7 +15,14 @@
 .e9 .wt .ico{width:18px;height:18px;border-radius:4px;background:#fff;color:var(--azul);font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center}
 .e9 .wt h1{font-size:13px;font-weight:600;letter-spacing:-.01em;margin:0}
 .e9 .wt .chip{font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
-.e9 .wt .wbtns{margin-left:auto;display:flex}
+.e9 .wt .wbtns{display:flex}
+/* Los accesos rápidos de la maqueta (arriba a la derecha): 1 y 2 cambian la lista; 3 y 4, apagados hasta sus pasos. */
+.e9 .acc{margin-left:auto;display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden;padding:1px 3px;border:1px dashed rgba(255,255,255,.45);border-radius:6px}
+.e9 .acc button{height:20px;display:inline-flex;align-items:center;padding:0 7px;border-radius:4px;white-space:nowrap;color:#fff;font-size:11.5px}
+.e9 .acc button b{font-family:var(--mono);font-weight:600;color:#7FE3D8;margin-right:4px}
+.e9 .acc button[aria-pressed="true"]{background:#fff;color:var(--azul)}
+.e9 .acc button[aria-pressed="true"] b{color:var(--turq-osc)}
+.e9 .acc button:not([aria-pressed="true"]):not([aria-disabled="true"]):hover{background:rgba(255,255,255,.16)}
 .e9 .tb{height:40px;flex-shrink:0;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--linea);background:#FAFBFC}
 .e9 .tbtn{height:30px;min-width:30px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;color:#2E3B4C;font-size:12.5px;white-space:nowrap}
 .e9 .tbtn:hover{background:#E9EEF4}
@@ -44,7 +51,11 @@
 .e9 .resumen .es{align-self:flex-start}
 .e9 .leido{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ok)}
 .e9 .leido svg{width:13px;height:13px}
-.e9 .apag{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:5px 14px;background:#FFF6E3;border-bottom:1px solid #F0D49A;color:#6B4400;font-size:12px;white-space:nowrap}
+.e9 .apag{flex-shrink:0;display:flex;align-items:center;gap:16px;padding:5px 14px;background:#FFF6E3;border-bottom:1px solid #F0D49A;color:#6B4400;font-size:12px;white-space:nowrap;min-width:0}
+/* A 1366 no cabe entero: cada aviso se recorta con «…» y dice el texto entero al pasar el ratón; nunca desaparece. */
+.e9 .apag>span{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto}
+.e9 .apag>span .t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.e9 .apag svg{flex-shrink:0}
 .e9 .apag svg{width:15px;height:15px}
 .e9 .apag .tpv{margin-left:auto;display:inline-flex;gap:5px;align-items:center;color:#8A4B00}
 .e9 .apag .tpv svg{width:13px;height:13px}
@@ -59,10 +70,12 @@
 .e9 .cif.dev b{color:var(--rojo)}
 .e9 .cif.cur b{color:#8A5300}
 .e9 .cif.rec{background:#F7F9FB;cursor:default}
-.e9 .filtros{flex-shrink:0;display:flex;gap:8px;padding:0 12px 6px;align-items:stretch}
+.e9 .filtros{flex-shrink:0;display:flex;flex-wrap:wrap;gap:6px 8px;padding:0 12px 6px;align-items:stretch}
 .e9 .filtros fieldset{border:1px solid var(--linea);border-radius:6px;padding:3px 8px 6px;display:flex;align-items:center;gap:6px;background:#FAFBFC}
 .e9 .filtros legend{font-size:11px;color:var(--azul);font-weight:600;padding:0 3px}
 .e9 .filtros .l{font-size:11px;color:var(--gris)}
+/* «Incluir» se queda con lo que sobra de la fila; si sus cuatro interruptores no caben, pasan a dos líneas (a 1366). */
+.e9 .filtros .incluir{flex:1 1 300px;min-width:0;flex-wrap:wrap;row-gap:3px}
 .e9 .filtros .in{height:24px;display:flex;align-items:center;border:1px solid var(--campo);border-radius:4px;background:#fff;overflow:hidden}
 .e9 .filtros .in input, .e9 .filtros .in select{border:0;outline:0;height:22px;padding:0 6px;width:100%;background:transparent;font-size:12px}
 .e9 .filtros .lupa{width:22px;display:flex;align-items:center;justify-content:center;color:var(--azul)}
@@ -76,7 +89,7 @@
 .e9 .sw .k::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff}
 .e9 .sw .k.on{background:var(--azul)}
 .e9 .sw .k.on::after{left:14px}
-.e9 .rej-wrap{flex:1;min-height:0;overflow:auto;margin:0 12px;border:1px solid var(--linea);border-radius:6px}
+.e9 .rej-wrap{flex:1;min-height:0;overflow:auto;scroll-padding-top:28px;margin:0 12px;border:1px solid var(--linea);border-radius:6px}
 .e9 .rl{width:100%;border-collapse:collapse;font-size:12px}
 .e9 .rl thead th{position:sticky;top:0;background:#E3F1EE;color:#0E3B38;font-weight:600;text-align:left;padding:5px 8px;border-bottom:1px solid #B9DCD5;white-space:nowrap;font-size:11.5px}
 .e9 .rl td{padding:4px 8px;border-bottom:1px solid #EEF1F4;white-space:nowrap;vertical-align:middle;height:34px}
@@ -99,7 +112,10 @@
 .e9 .fac{color:var(--azul)}
 .e9 .parc{display:block;font-size:10px;color:var(--gris2)}
 .e9 .sinf{color:var(--gris);font-style:italic;font-size:11.5px;font-weight:400}
-.e9 .rl td.mot, .e9 .rl td.sig{color:#3B4656}
+.e9 .rl td.mot, .e9 .rl td.sig{color:#3B4656;overflow:hidden;text-overflow:ellipsis}
+.e9 .rl td.mot{max-width:200px}
+/* «Qué pasa después» se queda con lo que sobra y se recorta con «…» (el texto entero, al pasar el ratón). */
+.e9 .rl td.sig{width:100%;max-width:0}
 .e9 .rl td.ant small{display:block;font-size:10.5px;color:var(--rojo)}
 .e9 .fase{display:inline-flex;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
 .e9 .fase.aviso{background:#FFE8D6;color:#9A3412}
@@ -107,10 +123,11 @@
 .e9 .fase.decide{background:#ECEFF3;color:#3B4656}
 .e9 .fase.pausa{background:#E7F0F7;color:var(--azul)}
 .e9 .fase.sinf{background:#FFF6E3;color:#8A4B00}
-.e9 .panelR{flex-shrink:0;height:246px;display:grid;grid-template-columns:168px minmax(0,1.15fr) minmax(0,1fr);gap:8px;padding:8px 12px}
+.e9 .panelR{flex-shrink:0;height:clamp(224px,34%,246px);display:grid;grid-template-columns:168px minmax(0,1.15fr) minmax(0,1fr);gap:8px;padding:8px 12px}
 .e9 .panelR>div{border:1px solid var(--linea);border-radius:6px;padding:6px 9px;overflow:hidden;background:#fff}
-.e9 .panelR>.cob{overflow:auto}
-.e9 .panelR .h{font-size:11.5px;font-weight:600;color:var(--azul);margin-bottom:5px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.e9 .panelR>.cob, .e9 .panelR>.dat{overflow:auto}
+.e9 .panelR>.dat{padding:4px 9px}
+.e9 .panelR .h{font-size:11.5px;font-weight:600;color:var(--azul);margin-bottom:4px;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .e9 .ops{display:flex;flex-direction:column;gap:4px;background:#FAFBFC!important}
 .e9 .op{height:30px;display:flex;align-items:center;gap:7px;padding:0 8px;border:1px solid var(--linea);border-radius:6px;background:#fff;font-size:12px;font-weight:500;white-space:nowrap}
 .e9 .op:hover{background:#F1F4F8}
@@ -119,17 +136,24 @@
 .e9 .op.prim2 svg{color:#fff}
 .e9 .nofac{font-weight:400;color:#8A5300;font-size:11px;display:inline-flex;gap:4px;align-items:center;overflow:hidden;text-overflow:ellipsis}
 .e9 .nofac svg{width:12px;height:12px}
-.e9 .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px}
-.e9 .g4 .f{display:flex;flex-direction:column;gap:1px;min-width:0}
-.e9 .g4 .s2{grid-column:span 2}
-.e9 .g4 label{font-size:10.5px;color:var(--gris)}
-.e9 .g4 .in{height:22px;display:flex;border:1px solid #E4E9EF;background:#F7F9FB;border-radius:4px;overflow:hidden}
-.e9 .g4 .in input{border:0;background:transparent;height:20px;padding:0 6px;width:100%;font-size:12px;outline:0;min-width:0}
-.e9 .lin{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px}
+.e9 .nofac{min-width:0}
+.e9 .nofac svg{flex-shrink:0}
+.e9 .nofac .t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.e9 .dg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px 8px}
+.e9 .dg .f{display:flex;flex-direction:column;gap:1px;min-width:0}
+.e9 .dg .s2{grid-column:span 2}
+.e9 .dg label{font-size:10.5px;color:var(--gris)}
+.e9 .dg .in{height:21px;display:flex;border:1px solid #E4E9EF;background:#F7F9FB;border-radius:4px;overflow:hidden}
+.e9 .dg .in input{text-overflow:ellipsis}
+.e9 .dg .in input{border:0;background:transparent;height:20px;padding:0 6px;width:100%;font-size:12px;outline:0;min-width:0}
+.e9 .lin{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:2px}
 .e9 .lin th{font-size:10.5px;color:var(--gris);font-weight:500;text-align:left;border-bottom:1px solid var(--linea);padding:2px 4px}
-.e9 .lin td{padding:2px 4px;border-bottom:1px solid #F1F3F6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.e9 .lin td{padding:1px 4px;line-height:17px;border-bottom:1px solid #F1F3F6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
 .e9 .lin .r{text-align:right}
-.e9 .lin tfoot td{font-weight:600;border:0}
+.e9 .lin tfoot td{font-weight:600;border:0;background:#fff}
+/* El total y el recargo, siempre a la vista: si un recibo tiene muchas líneas, ruedan las líneas, no el total. */
+.e9 .lin tfoot tr td{position:sticky;bottom:19px}
+.e9 .lin tfoot tr.rg td{bottom:0}
 .e9 .lin tfoot .rg td{font-weight:400;color:var(--gris)}
 .e9 .resumen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .e9 .resumen>div{display:flex;flex-direction:column;gap:1px;min-width:0}

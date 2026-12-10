@@ -23,12 +23,14 @@ import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { leerRecibos } from './datos'
 import {
-  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
+  FILTROS_DE_SERIE, FILTROS_DEVUELTOS, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
 import './recibos.css'
 
 const AUN_NO = 'Aún no está en Sumied: llega en el siguiente paso del E9b'
+const RECLAMAR_APAGADO = 'Reclamar solo está apagado: los avisos no salen; Sumied enseña lo que saldría. Lo enciende Julio en Ajustes › Cobros.'
+const FALTA_TPV = 'Falta el TPV de Redsys: los avisos van con los datos de transferencia, sin enlace de pago'
 
 function Interruptor({ on, cambiar, children }: { on: boolean; cambiar: (v: boolean) => void; children: ReactNode }) {
   return (
@@ -44,7 +46,7 @@ function Estado({ f }: { f: FilaRecibo }) {
 
 function Cliente({ f }: { f: FilaRecibo }) {
   return (
-    <td className="cli">
+    <td className="cli" title={f.nombre}>
       <b>{f.nombre}</b>
       {f.sinFicha ? <small className="sinficha">Sin ficha · atar a su cliente</small> : <small className="mono">{f.nif ?? 'Sin NIF en su ficha'}</small>}
     </td>
@@ -54,6 +56,30 @@ function Cliente({ f }: { f: FilaRecibo }) {
 function Factura({ f }: { f: FilaRecibo }) {
   if (f.facturas.length) return <td><span className="mono fac">{f.facturaTexto}</span>{f.facturaDetalle && <span className="parc">{f.facturaDetalle}</span>}</td>
   return <td><span className="sinf">{f.facturaTexto}</span></td>
+}
+
+/**
+ * Una fecha de los filtros: vacía, limpia como en la maqueta (sin el «dd/mm/aaaa» del navegador); al entrar en ella o con
+ * una fecha puesta, el selector de fecha del navegador.
+ */
+function Fecha({ etiqueta, valor, cambiar }: { etiqueta: string; valor: string; cambiar: (v: string) => void }) {
+  const [foco, setFoco] = useState(false)
+  return (
+    <input className="mono" type={foco || valor ? 'date' : 'text'} aria-label={etiqueta} value={valor} placeholder=""
+      onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} onChange={(e) => cambiar(e.target.value)} />
+  )
+}
+
+/** Los accesos rápidos de arriba a la derecha (maqueta E9): 1 y 2 cambian la lista; 3 y 4 llegan en sus pasos del E9b. */
+function Accesos({ solo, recibosDelMes, soloDevueltos }: { solo: boolean; recibosDelMes: () => void; soloDevueltos: () => void }) {
+  return (
+    <nav className="acc" aria-label="Accesos rápidos">
+      <button type="button" aria-pressed={!solo} onClick={recibosDelMes}><b>1</b>Recibos del mes</button>
+      <button type="button" aria-pressed={solo} onClick={soloDevueltos}><b>2</b>Solo devueltos</button>
+      <button type="button" aria-disabled="true" title={AUN_NO}><b>3</b>Reclamar</button>
+      <button type="button" aria-disabled="true" title={AUN_NO}><b>4</b>Cobrado por otra vía</button>
+    </nav>
+  )
 }
 
 const cent = (n: number, rojo = false) => (n === 0 ? <span className="cero">0,00</span> : <span className={rojo ? 'deb' : undefined}>{importe(n)}</span>)
@@ -131,6 +157,7 @@ export default function RecibosCobrosPage() {
         <span className="ico" aria-hidden="true">S</span>
         <h1>{solo ? 'Recibos y cobros · Impagados' : 'Recibos y cobros'}</h1>
         <span className="chip">{mesEnPalabras(mes)}</span>
+        <Accesos solo={solo} recibosDelMes={() => setFiltros(FILTROS_DE_SERIE)} soloDevueltos={() => setFiltros(FILTROS_DEVUELTOS)} />
         <span className="wbtns">{ventana?.botones}</span>
       </header>
 
@@ -148,8 +175,8 @@ export default function RecibosCobrosPage() {
 
       {solo && datos && (!reclamarSolo || !tpv) && (
         <div className="apag" role="status">
-          {!reclamarSolo && <><Pause aria-hidden="true" /><span><b>Reclamar solo está apagado:</b> los avisos no salen; Sumied enseña lo que saldría. Lo enciende Julio en Ajustes › Cobros.</span></>}
-          {!tpv && <span className="tpv"><AlertTriangle aria-hidden="true" />Falta el TPV de Redsys: los avisos van con los datos de transferencia, sin enlace de pago</span>}
+          {!reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Reclamar solo está apagado:</b> {RECLAMAR_APAGADO.replace('Reclamar solo está apagado: ', '')}</span></span>}
+          {!tpv && <span className="tpv" title={FALTA_TPV}><AlertTriangle aria-hidden="true" /><span className="t">{FALTA_TPV}</span></span>}
         </div>
       )}
 
@@ -176,8 +203,8 @@ export default function RecibosCobrosPage() {
         </fieldset>
         <fieldset>
           <legend>Fecha de cargo</legend>
-          <span className="l">Desde</span><div className="in w90"><input className="mono" type="date" aria-label="Cargo desde" value={filtros.desde} onChange={(e) => poner('desde', e.target.value)} /></div>
-          <span className="l">Hasta</span><div className="in w90"><input className="mono" type="date" aria-label="Cargo hasta" value={filtros.hasta} onChange={(e) => poner('hasta', e.target.value)} /></div>
+          <span className="l">Desde</span><div className="in w90"><Fecha etiqueta="Cargo desde" valor={filtros.desde} cambiar={(v) => poner('desde', v)} /></div>
+          <span className="l">Hasta</span><div className="in w90"><Fecha etiqueta="Cargo hasta" valor={filtros.hasta} cambiar={(v) => poner('hasta', v)} /></div>
         </fieldset>
         <fieldset>
           <legend>Cómo paga</legend>
@@ -185,7 +212,7 @@ export default function RecibosCobrosPage() {
             <option value="">Todas</option><option value="gocardless">GoCardless</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="bizum">Bizum</option>
           </select></div>
         </fieldset>
-        <fieldset>
+        <fieldset className="incluir">
           <legend>Incluir</legend>
           <Interruptor on={filtros.previstos} cambiar={(v) => poner('previstos', v)}>Previstos</Interruptor>
           <Interruptor on={filtros.cobrados} cambiar={(v) => poner('cobrados', v)}>Cobrados</Interruptor>
@@ -212,10 +239,10 @@ export default function RecibosCobrosPage() {
                     {solo ? (
                       <>
                         <td className="r mono deb">{importe(f.debeCent)}</td>
-                        <td className="mot">{f.motivo}</td>
+                        <td className="mot" title={f.motivo ?? undefined}>{f.motivo}</td>
                         <td className="ant">{f.antiguedad.texto}{f.antiguedad.extra && <small>{f.antiguedad.extra}</small>}</td>
                         <td>{f.dondeVa && <span className={`fase ${f.fase ?? ''}`}>{f.dondeVa}</span>}</td>
-                        <td className="sig">{f.quePasa}</td>
+                        <td className="sig" title={f.quePasa ?? undefined}>{f.quePasa}</td>
                       </>
                     ) : (
                       <>
@@ -258,16 +285,16 @@ export default function RecibosCobrosPage() {
 }
 
 function Campo({ rotulo, valor, ancho, mono = false }: { rotulo: string; valor: string; ancho?: boolean; mono?: boolean }) {
-  return <div className={`f${ancho ? ' s2' : ''}`}><label>{rotulo}</label><div className="in"><input className={mono ? 'mono' : undefined} value={valor} readOnly aria-label={rotulo} /></div></div>
+  return <div className={`f${ancho ? ' s2' : ''}`}><label>{rotulo}</label><div className="in"><input className={mono ? 'mono' : undefined} value={valor} readOnly aria-label={rotulo} title={valor} /></div></div>
 }
 
 function DatosRecibo({ f }: { f: FilaRecibo | null }) {
   return (
     <div className="dat">
-      <div className="h">Datos del recibo <span className="nofac"><Info aria-hidden="true" />Es un recibo, no una factura: la factura se emite sola cuando entra el cobro</span></div>
+      <div className="h">Datos del recibo <span className="nofac" title="Es un recibo, no una factura: la factura se emite sola cuando entra el cobro"><Info aria-hidden="true" /><span className="t">Es un recibo, no una factura: la factura se emite sola cuando entra el cobro</span></span></div>
       {!f ? <div className="vacio">Elige un recibo de la lista.</div> : (
         <>
-          <div className="g4">
+          <div className="dg">
             <Campo rotulo="Recibo" valor={f.numero} mono />
             <Campo rotulo="Mes" valor={mesEnPalabras(f.mes)} />
             <Campo rotulo="Cliente" valor={f.sinFicha ? `${f.nombre} (sin ficha)` : f.nombre} ancho />
