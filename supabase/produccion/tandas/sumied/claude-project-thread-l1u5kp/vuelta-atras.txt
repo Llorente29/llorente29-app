@@ -1,0 +1,3 @@
+# R02 · La vuelta atrás de las tablas de Renta (2150): las quita enteras, con lo que tengan.
+cuenta: scripts/conta/produccion/cuentas/r02-renta-tablas.sql
+supabase/vuelta-atras/20261210T2150_r02_renta_tablas.down.sql
