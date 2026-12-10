@@ -1,0 +1,19 @@
+{
+ "_que": "R02 · Las tablas de Renta (2150) · contexto medido en la BASE LOCAL con la estructura de staging y el núcleo del CRM puesto (1830 y 1832, ya en producción), en SOLO LECTURA: no en producción. La 2150 solo añade tablas y funciones conta_renta_* nuevas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-10T20:48Z",
+ "tanda": {
+  "supabase/migrations/20261210T2150_r02_renta_tablas.sql": "59a1bc4fd258ba9937e86c048f303c94"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

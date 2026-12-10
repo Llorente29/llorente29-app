@@ -1,0 +1,9 @@
+# R02 · Las tablas del módulo de Renta (proyecto «CRM y Renta», motor de IRPF). Rama claude/project-thread-l1u5kp.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2150  AÑADE: tablas conta_renta_* (dos catálogos globales y nueve por cuenta con su RLS), sus disparadores
+#         (cambiado_at, historial de cada dato, cálculos inmutables) y, si están los permisos de ERP10, su clasificación.
+#
+# No cambia nada que exista. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r02-renta-tablas.sql
+supabase/migrations/20261210T2150_r02_renta_tablas.sql
