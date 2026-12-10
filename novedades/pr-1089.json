@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1089-1",
+  "pr": 1089,
+  "fecha": "2026-12-10T06:26:11Z",
+  "producto": "sumied",
+  "apartado": "Impagados",
+  "frase": "una cuota anulada en GoCardless antes de cobrarse ya no cuenta como deuda ni se reclama. En la lista del mes sale como anulada y no suma en lo devuelto.",
+  "ruta": null
+ }
+]
