@@ -28,13 +28,19 @@
 // lo que dejó K14 en cada entrada del banco casada del mes (conta_banco_cobro: movement_id, recargo, cobro, mes, estado):
 // con eso separa en la línea del banco lo que paga lo devuelto (y su recargo) de lo que es cobro del mes. Comprobados
 // contra el esquema de producción el 10/12 (la función, en la tanda de esta rama).
+// E9b · paso 5 · El nombre del despacho, para «Lo decide …» (nada de «QBO» a mano): company (account_id) y accounts
+// (name) por company_account_id_fkey, comprobados contra el esquema de producción el 10/12 (la política accounts_read_own
+// deja leer la cuenta propia).
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import type { CobroBancoBd, ImpagadosBd, RecibosBd } from './modelo'
 import type { Cruzado, Movimiento } from './otraVia'
 import { casarCobrosDelBanco } from '../../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 
-export interface DatosRecibos { recibos: RecibosBd; impagados: ImpagadosBd; ms: number }
+export interface DatosRecibos { recibos: RecibosBd; impagados: ImpagadosBd; ms: number
+  /** E9b · paso 5 · El nombre del despacho de la cuenta («Lo decide …»), o «el despacho». */
+  despacho: string }
 
 type Parada = { recibo_id: string; parada: string; por: string | null; at: string }
 
@@ -42,6 +48,21 @@ async function leerParadas(empresa: string): Promise<Parada[]> {
   const { data, error } = await tabla('conta_recobro_parada').select('recibo_id, parada, por, at').eq('company_id', empresa)
   if (error) throw new Error(mensaje('No se han podido leer los avisos parados', error))
   return (data ?? []) as unknown as Parada[]
+}
+
+/**
+ * E9b · paso 5 · El nombre del despacho de la cuenta de la empresa (accounts.name, por company_account_id_fkey). Si no se
+ * puede leer, «el despacho»: la pantalla no se cae por un nombre.
+ */
+async function leerDespacho(empresa: string): Promise<string> {
+  try {
+    const { data, error } = await tabla('company').select('id, cuenta:accounts!company_account_id_fkey(name)').eq('id', empresa).maybeSingle()
+    if (error) return nombreDelDespacho(null)
+    const cuenta = (data as { cuenta?: { name?: unknown } | null } | null)?.cuenta
+    return nombreDelDespacho(cuenta?.name)
+  } catch {
+    return nombreDelDespacho(null)
+  }
 }
 
 type FilaBanco = { movement_id: string; recargo: number | string | null; cobro: number | string | null }
@@ -58,11 +79,12 @@ async function leerCobrosBanco(empresa: string, mes: string): Promise<CobroBanco
 
 export async function leerRecibos(empresa: string, mes: string): Promise<DatosRecibos> {
   const t0 = performance.now()
-  const [recibos, impagados, paradas, banco] = await Promise.all([
+  const [recibos, impagados, paradas, banco, despacho] = await Promise.all([
     rpc<RecibosBd>('conta_recibos_cobros', { p_company: empresa, p_mes: mes }),
     rpc<ImpagadosBd>('conta_impagados', { p_company: empresa, p_hoy: null }),
     leerParadas(empresa),
     leerCobrosBanco(empresa, mes),
+    leerDespacho(empresa),
   ])
   return {
     recibos: { mes, recibos: recibos?.recibos ?? [], sin_ficha: recibos?.sin_ficha ?? [], gocardless_leido_at: recibos?.gocardless_leido_at ?? null, bancos: recibos?.bancos ?? [],
@@ -74,6 +96,7 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
       recibos_cerrados: impagados?.recibos_cerrados ?? [], paradas_detalle: paradas,
     },
     ms: Math.round(performance.now() - t0),
+    despacho,
   }
 }
 

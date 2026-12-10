@@ -1,0 +1,3 @@
+# E9b · paso 5 · la vuelta atrás de la 2245: la función de igualar de antes (desde su respaldo) y fuera la de la vía.
+cuenta: scripts/conta/produccion/cuentas/e9b-p5-remates.sql
+supabase/vuelta-atras/20261210T2245_e9b5_recibo_pagado_por_el_banco.down.sql

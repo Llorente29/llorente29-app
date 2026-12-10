@@ -14,6 +14,7 @@
 //     elige quien mira.
 
 import { clasificar, euros, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { calendario, AJUSTES_DE_SERIE, RECARGO_DEVUELTO, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 export { euros }
@@ -291,7 +292,7 @@ export const ANULADA_DESDE_MES = '2026-12'
 export const MOTIVO_ANULADAS = 'Sus cuotas de este mes están anuladas en GoCardless (canceladas antes de cobrarse): no es deuda.'
 const esAnulada = (estadoGc: string, mes: string) => estadoGc === 'cancelled' && mes >= ANULADA_DESDE_MES
 
-/** Las causas que no se avisan solas: el cliente reclamó a su banco o canceló el mandato. Lo decide QBO (maqueta E9). */
+/** Las causas que no se avisan solas: el cliente reclamó a su banco o canceló el mandato. Lo decide el despacho (maqueta E9). */
 const NO_SE_AVISA_SOLO: Readonly<Record<string, string>> = {
   refund_requested: 'Reclamó a su banco: no se avisa solo',
   mandate_cancelled: 'Sin mandato: llamar o dar de baja',
@@ -300,6 +301,8 @@ const NO_SE_AVISA_SOLO: Readonly<Record<string, string>> = {
 interface Recobro {
   ajustes: AjustesRecobro; reclamarSolo: boolean; avisos: Map<string, { n: number; el: string }[]>; paradas: Map<string, string>; hoy: string
   detalle: Map<string, { por: string | null; at: string }>; cerrados: Map<string, string>
+  /** E9b · paso 5 · El nombre del despacho de la cuenta («Lo decide …»), o «el despacho» si no lo hay. */
+  despacho: string
 }
 
 /** «Dice que ha pagado»: a los cuántos días sin ver el dinero se avisa a la gestoría (maqueta E9, estado 4). */
@@ -327,6 +330,7 @@ function recobroDe(d: ImpagadosBd): Recobro {
     reclamarSolo: !!d.ajustes?.reclamar_solo, avisos, paradas: new Map(d.paradas.map((p) => [p.recibo_id, p.parada])), hoy: d.hoy,
     detalle: new Map((d.paradas_detalle ?? []).map((p) => [p.recibo_id, { por: p.por, at: p.at }])),
     cerrados: new Map((d.recibos_cerrados ?? []).map((c) => [c.recibo_id, c.estado])),
+    despacho: DESPACHO_SIN_NOMBRE,
   }
 }
 
@@ -368,7 +372,7 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
     return { fase: 'pausa', dondeVa: 'Avisos en pausa', quePasa: `Pausado${quien ? ` por ${quien}` : ''}${el ? ` el ${ddmm(el)}` : ''} · no sale ningún aviso hasta que se siga`, futuros: [] }
   }
   const sinAviso = f.causas.find((c) => NO_SE_AVISA_SOLO[c])
-  if (sinAviso) return { fase: 'decide', dondeVa: 'Lo decide QBO', quePasa: NO_SE_AVISA_SOLO[sinAviso], futuros: [] }
+  if (sinAviso) return { fase: 'decide', dondeVa: loDecide(r.despacho), quePasa: NO_SE_AVISA_SOLO[sinAviso], futuros: [] }
   if (!principal) return { fase: 'sin_avisos', dondeVa: 'Sin avisos', quePasa: null, futuros: [] }
   const enviados = principal.reciboId ? r.avisos.get(principal.reciboId) ?? [] : []
   const c = calendario({ devueltoEl: principal.desde, hoy: r.hoy, ajustes: r.ajustes, parada: (parada as Parada) ?? null, avisosEnviados: enviados.map((a) => a.el) })
@@ -383,15 +387,15 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
         el = sumarDias(el, r.ajustes.cadaDias)
       }
     }
-    futuros.push({ el, tipo: 'fut', que: 'Lo decide QBO', detalle: 'Ya no salen más avisos' })
+    futuros.push({ el, tipo: 'fut', que: loDecide(r.despacho), detalle: 'Ya no salen más avisos' })
   }
   const hechos = enviados.length
-  if (c.siguiente?.paso.tipo === 'decide_qbo' && c.tocaHoy) return { fase: 'decide', dondeVa: 'Lo decide QBO', quePasa: `Enviados los ${total} avisos: lo decide QBO`, futuros: [] }
+  if (c.siguiente?.paso.tipo === 'decide_qbo' && c.tocaHoy) return { fase: 'decide', dondeVa: loDecide(r.despacho), quePasa: `Enviados los ${total} avisos: lo decide ${r.despacho}`, futuros: [] }
   const dondeVa = hechos > 0 ? `Aviso ${Math.min(hechos, total)} de ${total}` : 'Sin avisos'
   let quePasa: string | null = null
   if (c.siguiente) {
     const cuando = cuandoEs(r.hoy, c.siguiente.el)
-    if (c.siguiente.paso.tipo === 'decide_qbo') quePasa = `${cuando} pasa a «Lo decide QBO»`
+    if (c.siguiente.paso.tipo === 'decide_qbo') quePasa = `${cuando} pasa a «${loDecide(r.despacho)}»`
     else {
       const n = c.siguiente.paso.n
       const cual = n === total ? 'el último aviso' : `el aviso ${n}`
@@ -428,11 +432,11 @@ export function pagosDelBanco(lineas: readonly LineaBd[], cobros: ReadonlyMap<st
  * Las filas de la lista: los recibos del mes (con lo que debe cruzado con el motor de impagados) y, detrás, las cuotas de
  * los pagadores de GoCardless sin ficha. En el orden de su número.
  */
-export function construirFilas(bd: RecibosBd, imp: ImpagadosBd): FilaRecibo[] {
+export function construirFilas(bd: RecibosBd, imp: ImpagadosBd, despacho: string = DESPACHO_SIN_NOMBRE): FilaRecibo[] {
   const { cuotas, sinCuota } = cuotasDelMotor(imp)
   const clasificadas = clasificar(cuotas, sinCuota, imp.hoy)
   const porGc = new Map<string, CuotaClasificada>(clasificadas.map((c) => [c.gcId, c]))
-  const r = recobroDe(imp)
+  const r = { ...recobroDe(imp), despacho: nombreDelDespacho(despacho) }
   const mes = bd.mes
   const filas: FilaRecibo[] = []
   const cobrosBanco = new Map((bd.cobros_banco ?? []).map((b) => [`mov:${b.movementId}`, b]))
@@ -524,7 +528,7 @@ export function construirFilas(bd: RecibosBd, imp: ImpagadosBd): FilaRecibo[] {
         const [e, t] = (l.clase === 'devuelto' || l.clase === 'sin_cargo') && c && c.debeCent === 0 ? (c.situacion === 'cubierto' ? ['Cubierto', 'cur'] as [string, Tono] : ['Pagado', 'ok'] as [string, Tono]) : ESTADO_LINEA[l.clase] ?? [l.clase, 'gris']
         return [{ id: l.id, concepto: l.concepto ?? (l.via === 'gocardless' ? 'Cuota de GoCardless' : `Cobro por ${COMO_PAGA[l.via]?.toLowerCase() ?? l.via}`), cent: num(l.cent), estado: e, tono: t, deMes: l.arrastrado ? nombreDelMes(l.origen ?? '') : null }]
       }),
-      seguimiento: [...seguimientoDe(x, lineas, porGc, r, reciboRecobro, pagos), ...dv.futuros],
+      seguimiento: masRecienteArriba([...seguimientoDe(x, lineas, porGc, r, reciboRecobro, pagos), ...dv.futuros]),
       anuladoMotivo: anulado ? x.anulado_motivo : null, cuotasQueDebe: queDebe.map((c) => c.gcId),
       cuotasDebe: queDebe.map((c) => ({ gcId: c.gcId, fecha: c.fecha, cent: c.debeCent, devuelta: c.recargoCent > 0 })),
       propuestas: debe > 0 ? propuestasDe(x) : [],
@@ -565,11 +569,11 @@ export function construirFilas(bd: RecibosBd, imp: ImpagadosBd): FilaRecibo[] {
         const [e, t] = ESTADO_LINEA[clase]
         return { id: c.id, concepto: c.concepto ?? 'Cuota de GoCardless', cent: c.cent, estado: e, tono: t, deMes: null }
       }),
-      seguimiento: [
+      seguimiento: masRecienteArriba([
         ...(vivas.length ? [{ el: vivas.map((c) => c.fecha).sort()[0], tipo: 'ok' as const, que: 'GoCardless lo intenta cobrar', detalle: `${importe(vivas.reduce((t, c) => t + c.cent, 0))} € en ${vivas.length} ${vivas.length === 1 ? 'cargo' : 'cargos'}` }] : []),
         ...anuladas.map((c) => ({ el: c.fecha, tipo: 'nada' as const, que: 'Anulada en GoCardless', detalle: `${importe(c.cent)} € · cancelada antes de cobrarse: no es deuda` })),
         ...(devueltoEl ? [{ el: devueltoEl, tipo: 'dev' as const, que: `Devuelto · ${(dv.quePasa ?? '').toLowerCase()}`, detalle: 'El pagador de GoCardless aún no está atado a una ficha de cliente' }] : []),
-      ],
+      ]),
       anuladoMotivo: anulado ? MOTIVO_ANULADAS : null, cuotasQueDebe: devueltas.map((c) => c.id), cuotasDebe: [], propuestas: [],
       reciboRecobro: null, recibosQueDebe: [], parada: null, diceDesde: null, sinDineroA5Dias: false,
     })
@@ -585,6 +589,18 @@ function antiguedadDe(mes: string, meses: readonly string[], origenes: readonly 
     return `${n} de ${nombreDelMes(m)}`
   })
   return { texto, extra: `+ ${partes.join(', ')}` }
+}
+
+/**
+ * E9b · paso 5 · El seguimiento, de lo más nuevo a lo más viejo (Julio, 10/12: a 1366 el último hecho quedaba abajo y
+ * había que desplazarse). Lo que aún no ha pasado (los avisos que tocan y «Lo decide …», con su día) va arriba del todo,
+ * con su punto discontinuo; debajo, lo último que ha pasado; y al fondo, el primer cargo. Llega en orden de fecha, de lo
+ * viejo a lo nuevo (los futuros, después): se le da la vuelta. Lo que no tiene día (no se sabe cuándo pasó) va al
+ * fondo, nunca encima de lo que viene.
+ */
+export function masRecienteArriba(pasos: readonly PasoSeguimiento[]): PasoSeguimiento[] {
+  const alReves = [...pasos].reverse()
+  return [...alReves.filter((p) => p.tipo === 'fut' || p.el), ...alReves.filter((p) => p.tipo !== 'fut' && !p.el)]
 }
 
 /** Lo que le ha pasado al recibo, en orden: el cargo, la devolución, los avisos, las paradas y los pagos. */
