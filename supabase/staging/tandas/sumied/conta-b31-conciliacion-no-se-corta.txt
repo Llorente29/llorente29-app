@@ -1,0 +1,4 @@
+# B31 · La conciliación no se corta: la 1708 cambia la vista conta_factura_cobro y dos políticas (desde la rama, solo en
+# ROLLBACK) y añade bank_agente_fallo. La prueba, detrás.
+supabase/migrations/20261210T1708_b31_conciliacion_no_se_corta.sql
+supabase/staging/sql/20261210_b31_conciliacion_no_se_corta_prueba.sql

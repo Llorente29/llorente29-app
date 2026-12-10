@@ -66,6 +66,11 @@ export async function pasarElMotor(c: ClienteBase, accountId: string, companyId:
       fallos: r.fallos.length, fallos_detalle: r.fallos.slice(0, 20), por: 'la lectura de cada noche' } })
   } catch (e) {
     out.error = e instanceof Error ? e.message : String(e)
+    // B31 · La pasada caída deja rastro con su motivo en «Lo que ha hecho Folvy» (no en bank_agent_run: no cuenta como
+    // la del día, y la primera vez que alguien abra Bancos se vuelve a intentar).
+    try { await bd.rpc('bank_agente_fallo', { p_company: companyId, p_disparo: 'diario', p_motivo: out.error, p_detalle: { por: 'la lectura de cada noche' } }) } catch (e2) {
+      out.error = `${out.error} · No se ha podido apuntar el fallo: ${e2 instanceof Error ? e2.message : String(e2)}`
+    }
   }
   // Lo que sigue en «pendiente» con más de un día, pase lo que pase arriba (si la pasada ha fallado, con más razón).
   const hace = new Date(ahora.getTime() - 24 * 3600 * 1000).toISOString()

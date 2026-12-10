@@ -20,6 +20,7 @@ import type { LineaRegla } from '@/modules/conta/lib/reparto'
 import { estadoHueco, type EstadoHueco } from '@/modules/conta/lib/huecoBanco'
 import { casarCobrosDelBanco, type ResumenCobros } from '../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 import { avisoDeFila, type AvisoAnulado } from '@/modules/conta/lib/cargoAnulado'
+import { motivoClaro, type FallosPasada } from '@/modules/conta/lib/pasadaAgente'
 
 type Fila = Record<string, unknown>
 const s = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
@@ -454,14 +455,48 @@ export async function casarCobros(companyId: string): Promise<{ resumen: Resumen
   }
 }
 
-export async function pasarAgente(accountId: string, companyId: string, hoy: string, disparo: 'extracto' | 'diario'): Promise<{ resultado: ResultadoConciliar; resumen: string; cobros: { resumen: ResumenCobros | null; error: string | null } }> {
-  const resultado = await bancos.conciliarPendientes(accountId, companyId, hoy)
-  const id = await rpc<string>('bank_agente_registrar', { p_company: companyId, p_disparo: disparo, p_resultado: {
-    casados: resultado.casadosSolos, propuestos: resultado.propuestos, por_aclarar: resultado.porAclarar, antes_corte: resultado.antesDelCorte,
-    fallos: resultado.fallos.length, fallos_detalle: resultado.fallos.slice(0, 20) } })
-  const filas = await leer(tabla('bank_agent_run').select('summary').eq('id', id).limit(1), 'el resumen de la pasada')
+/** B31 · Lo que deja una pasada: cada parte por su lado. Nunca lanza: lo que no sale va en `fallos` (regla 8). */
+export interface PasadaHecha {
+  /** Lo que ha hecho la conciliación, o null si no ha podido. */
+  resultado: ResultadoConciliar | null
+  /** La frase de la pasada registrada (bank_agent_run), si la conciliación ha salido y se ha podido registrar. */
+  resumen: string
+  /** K14 · Los cobros de clientes casados por el banco (null si la empresa no cobra por GoCardless o si ha fallado). */
+  cobros: { resumen: ResumenCobros | null; error: string | null }
+  /** Lo que no ha salido, en palabras de la oficina. */
+  fallos: FallosPasada
+}
+
+export async function pasarAgente(accountId: string, companyId: string, hoy: string, disparo: 'extracto' | 'diario'): Promise<PasadaHecha> {
+  // 1 · La conciliación. Si cae (el 10/12, por tiempo), lo demás sigue.
+  let resultado: ResultadoConciliar | null = null
+  let errConciliar: unknown = null
+  try { resultado = await bancos.conciliarPendientes(accountId, companyId, hoy) } catch (e) {
+    console.error('[bancos] la conciliación no ha podido hacerse', e)
+    errConciliar = e
+  }
+  // 2 · K14 · Los cobros de clientes: no dependen de la conciliación, se cruzan igual.
   const cobros = await casarCobros(companyId)
-  return { resultado, resumen: String(filas[0]?.summary ?? ''), cobros }
+  const fallos: FallosPasada = { conciliar: errConciliar ? motivoClaro(errConciliar) : null, cobros: cobros.error ? motivoClaro(cobros.error) : null }
+  // 3 · El registro. La pasada buena, en bank_agent_run (la banda de Movimientos y «la del día»); la caída, en «Lo que ha
+  // hecho Folvy» con su motivo (bank_agente_fallo): no cuenta como la del día, para que se reintente.
+  let resumen = ''
+  try {
+    if (resultado) {
+      const id = await rpc<string>('bank_agente_registrar', { p_company: companyId, p_disparo: disparo, p_resultado: {
+        casados: resultado.casadosSolos, propuestos: resultado.propuestos, por_aclarar: resultado.porAclarar, antes_corte: resultado.antesDelCorte,
+        fallos: resultado.fallos.length, fallos_detalle: resultado.fallos.slice(0, 20), ...(cobros.error ? { cobros_error: cobros.error } : {}) } })
+      const filas = await leer(tabla('bank_agent_run').select('summary').eq('id', id).limit(1), 'el resumen de la pasada')
+      resumen = String(filas[0]?.summary ?? '')
+    } else {
+      await rpc<void>('bank_agente_fallo', { p_company: companyId, p_disparo: disparo,
+        p_motivo: errConciliar instanceof Error ? errConciliar.message : String(errConciliar), p_detalle: { cobros_error: cobros.error } })
+    }
+  } catch (e) {
+    // Que no se pueda apuntar no tapa lo que sí ha salido: se dice en la consola y la pantalla sigue con lo que tiene.
+    console.error('[bancos] no se ha podido apuntar la pasada', e)
+  }
+  return { resultado, resumen, cobros, fallos }
 }
 
 export const agenteTocaHoy = (companyId: string) => rpc<boolean>('bank_agente_toca_hoy', { p_company: companyId })
