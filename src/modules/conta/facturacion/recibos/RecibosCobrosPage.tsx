@@ -13,18 +13,25 @@
 // parado) e «Incobrable o baja», con las funciones del R24r. Cada una abre su diálogo con «Al guardar, Sumied» (como el
 // del estado 4 de la maqueta) y, al guardar, dice arriba lo que ha pasado con la frase de la base, o el fallo dentro del
 // diálogo (regla 8). «Dice que ha pagado» sin dinero a los 5 días sale arriba como aviso a la gestoría.
-// «Cobrado por otra vía» y «Reclamar ahora» llegan en los pasos 3 y 4: hasta entonces, apagadas.
+// Paso 3 · «Cobrado por otra vía» (estado 4, con lo que decidió Julio el 10/12, 15:10): Sumied propone el movimiento del
+// banco que casa (las propuestas del E9e) o se elige otro; al guardar, el movimiento es de este cliente
+// (conta_banco_cobro_decidir) y el cruce K14 de la empresa se hace en ese momento, con el mismo motor que el de cada noche:
+// el recibo sale ya pagado y los avisos se paran solos (solo se avisa lo que se debe). No emite: la factura sale en el
+// siguiente «Emitir lo nuevo». El recargo no se toca: es lo pagado menos las cuotas (K14), y se enseña como dato. Sin
+// Bizum, tarjeta ni efectivo sin movimiento del banco (van aparte) y sin Bitrix24.
+// «Reclamar ahora» llega en el paso 4: hasta entonces, apagada.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Ban, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
+import { AlertTriangle, Ban, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
-import { darIncobrable, leerRecibos, pararRecobro } from './datos'
+import { cobradoPorOtraVia, darIncobrable, leerMovimientos, leerRecibos, pararRecobro } from './datos'
+import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
   DIAS_DICE_QUE_HA_PAGADO, FILTROS_DEVUELTOS, loQueHara, operacionesDe, type Operacion,
   FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
@@ -129,6 +136,49 @@ export default function RecibosCobrosPage() {
     }
   }
 
+  // Paso 3 · «Cobrado por otra vía»: el recibo, los movimientos leídos (null mientras se leen), el elegido y si se está
+  // eligiendo otro (con lo buscado).
+  const [otra, setOtra] = useState<{ f: FilaRecibo; movs: Movimiento[] | null; elegido: Movimiento | null; eligiendo: boolean; buscar: string } | null>(null)
+  const puedeOtra = puedeOtraVia(fila)
+  const abrirOtra = () => {
+    if (!fila || !empresa || !puedeOtra.puede) return
+    const f = fila
+    const props = f.propuestas.map(deLaPropuesta)
+    setFallo(null)
+    setOtra({ f, movs: null, elegido: props[0] ?? null, eligiendo: !props.length, buscar: '' })
+    const desde = f.cuotasDebe.map((c) => c.fecha).sort()[0] ?? f.mes + '-01'
+    leerMovimientos(empresa, desde).then((ms) => {
+      // Las propuestas, con su concepto y su banco; y los demás detrás (una propuesta que no estuviera, se añade).
+      const porId = new Map(ms.map((m) => [m.id, m]))
+      const ricas = props.map((p) => ({ ...p, concepto: porId.get(p.id)?.concepto ?? null, banco: porId.get(p.id)?.banco ?? null }))
+      const todas = [...ricas, ...ms.filter((m) => !props.some((p) => p.id === m.id))]
+      setOtra((o) => (o && o.f.clave === f.clave ? { ...o, movs: todas, elegido: o.elegido ? todas.find((m) => m.id === o.elegido!.id) ?? o.elegido : null } : o))
+    }).catch((e) => setFallo(e instanceof Error ? e.message : String(e)))
+  }
+  const previsto = otra?.elegido ? loQuePaga(otra.elegido, otra.f) : null
+  // Con el movimiento elegido, el foco al diálogo: F2 y Escape le llegan aunque lo pulsado (la lista) ya no esté.
+  const dlgOtra = useRef<HTMLDivElement>(null)
+  const eligiendo = otra?.eligiendo
+  const elegidoId = otra?.elegido?.id
+  useEffect(() => { if (eligiendo === false) dlgOtra.current?.focus() }, [eligiendo, elegidoId])
+  const guardarOtra = async () => {
+    if (!otra?.elegido || !previsto || previsto.cuotas === 0 || guardando || !empresa) return
+    const { f, elegido } = otra
+    setGuardando(true)
+    setFallo(null)
+    try {
+      const r = fraseCobrado(f, await cobradoPorOtraVia(empresa, elegido.id, f.partyId!, f.mes))
+      recargar()
+      if (!r.bien) { setFallo(r.frase); return }
+      setHecho(r.frase)
+      setOtra(null)
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : String(e))
+    } finally {
+      setGuardando(false)
+    }
+  }
+
   // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
   // Lo hecho se va solo a los 6 segundos (Julio, 10/12); la × lo quita antes.
   useEffect(() => { if (!hecho) return; const t = window.setTimeout(() => setHecho(null), 6000); return () => window.clearTimeout(t) }, [hecho])
@@ -143,6 +193,12 @@ export default function RecibosCobrosPage() {
 
   const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
     if (dialogo) { if (e.key === 'Escape' && !guardando) { e.preventDefault(); setDialogo(null) } return }
+    if (otra) {
+      if (e.key === 'Escape' && !guardando) { e.preventDefault(); setOtra(null) }
+      else if (e.key === 'F2') { e.preventDefault(); void guardarOtra() }
+      return
+    }
+    if (e.key === 'F7') { e.preventDefault(); abrirOtra(); return }
     if ((e.target as HTMLElement).closest('input, select')) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
@@ -313,7 +369,7 @@ export default function RecibosCobrosPage() {
       <div className="panelR" aria-label="El recibo elegido">
         <div className="ops">
           <div className="h">Operaciones</div>
-          {op(<Euro aria-hidden="true" />, 'Cobrado por otra vía', true)}
+          <button type="button" className="op prim2" aria-disabled={!puedeOtra.puede} title={puedeOtra.porque ?? undefined} data-op="otra" onClick={abrirOtra}><Euro aria-hidden="true" />Cobrado por otra vía</button>
           {op(<Send aria-hidden="true" />, 'Reclamar ahora')}
           {opViva(<Phone aria-hidden="true" />, 'Dice que ha pagado', ops.dice, 'dice')}
           {ops.pausar.op === 'seguir'
@@ -351,11 +407,81 @@ export default function RecibosCobrosPage() {
         </>
       )}
 
+      {otra && (
+        <>
+          <div className="velo" onClick={() => !guardando && setOtra(null)} />
+          <div className="dlg dlg-otra" role="dialog" aria-modal="true" aria-label="Cobrado por otra vía" tabIndex={-1} ref={dlgOtra}>
+            <header>
+              <Euro aria-hidden="true" />
+              <h2>Cobrado por otra vía · {otra.f.nombre}</h2>
+              <span className="nchip">Debe {euros(otra.f.debeCent + otra.f.recargoCent)}</span>
+            </header>
+            <div className="dlg-c">
+              {!otra.eligiendo && otra.elegido && (
+                <>
+                  <h3>{otra.elegido.por ? 'Sumied lo ha encontrado en el banco' : 'El movimiento del banco que has elegido'}</h3>
+                  <Mov m={otra.elegido} on gastos={previsto?.recargoCent ?? 0} />
+                  <p className="otro"><button type="button" className="lk" onClick={() => setOtra({ ...otra, eligiendo: true })}>No es este: elegir otro movimiento</button></p>
+                </>
+              )}
+              {otra.eligiendo && (
+                <>
+                  <h3>{otra.f.propuestas.length ? 'Elige el movimiento del banco' : 'Sumied no ha encontrado en el banco un movimiento que case: elige el movimiento'}</h3>
+                  <div className="in buscar"><input placeholder="Importe o nombre" aria-label="Buscar un movimiento" value={otra.buscar} autoFocus onChange={(e) => setOtra({ ...otra, buscar: e.target.value })} /><span className="lupa"><Search aria-hidden="true" /></span></div>
+                  <div className="movs" role="listbox" aria-label="Movimientos del banco sin casar">
+                    {otra.movs === null ? <p className="otro">Leyendo los movimientos del banco…</p>
+                      : buscarMovimientos(otra.movs, otra.buscar).map((m) => (
+                        <button type="button" key={m.id} role="option" aria-selected={otra.elegido?.id === m.id} className="movb" onClick={() => setOtra({ ...otra, elegido: m, eligiendo: false })}>
+                          <Mov m={m} on={false} gastos={0} />
+                        </button>
+                      ))}
+                    {otra.movs !== null && !buscarMovimientos(otra.movs, otra.buscar).length && <p className="otro">Ningún movimiento del banco sin casar desde el {ddmm(otra.f.cuotasDebe.map((c) => c.fecha).sort()[0] ?? '')}{otra.buscar ? ' con eso' : ''}.</p>}
+                  </div>
+                  {otra.elegido && <p className="otro"><button type="button" className="lk" onClick={() => setOtra({ ...otra, eligiendo: false })}>Volver al movimiento elegido</button></p>}
+                </>
+              )}
+              {!otra.eligiendo && otra.elegido && previsto && (
+                previsto.cuotas === 0
+                  ? <p className="fallo" role="alert"><AlertTriangle aria-hidden="true" />Este movimiento ({euros(otra.elegido.cent)}) no alcanza para ninguna cuota del recibo: debe {euros(otra.f.debeCent)}. Elige otro.</p>
+                  : (
+                    <>
+                      <h3>Al guardar, Sumied</h3>
+                      <ul className="hara">
+                        {loQueHaraOtraVia(otra.f, otra.elegido, previsto).map((l) => <li key={l.fuerte}><CircleCheck aria-hidden="true" /><span>{l.antes}<b>{l.fuerte}</b>{l.despues}</span></li>)}
+                      </ul>
+                    </>
+                  )
+              )}
+              {fallo && <p className="fallo" role="alert"><AlertTriangle aria-hidden="true" />{fallo}</p>}
+            </div>
+            <footer>
+              <span className="izq"><Info aria-hidden="true" />No se manda nada al cliente.</span>
+              <button type="button" className="btn" onClick={() => setOtra(null)} disabled={guardando}>Cancelar</button>
+              <button type="button" className="prim" onClick={guardarOtra} disabled={guardando || otra.eligiendo || !previsto || previsto.cuotas === 0}>{guardando ? 'Guardando…' : 'Guardar'} <kbd>F2</kbd></button>
+            </footer>
+          </div>
+        </>
+      )}
+
       <div className="st">
         <span><kbd>↑</kbd><kbd>↓</kbd> recibo</span><span><kbd>Intro</kbd> abrir el cliente</span><span><kbd>F7</kbd> cobrado por otra vía</span><span><kbd>F8</kbd> reclamar</span>
         <span className="der">Facturación › Recibos y cobros · los recibos no son facturas</span>
       </div>
     </section>
+  )
+}
+
+/** Un movimiento del banco, como en la maqueta: el día y el importe, el banco y su concepto, y por qué casa. */
+function Mov({ m, on, gastos }: { m: Movimiento; on: boolean; gastos: number }) {
+  const linea = [m.banco, m.concepto ?? (m.ordenante ? `De ${m.ordenante}` : null)].filter(Boolean).join(' · ')
+  const tag = porQueCasa(m)
+  return (
+    <div className={`mov${on ? ' on' : ''}`} data-mov={m.id}>
+      <Landmark aria-hidden="true" />
+      <div className="t"><b className="mono">{fechaLarga(m.fecha)} · {euros(m.cent)}</b>{linea && <small title={linea}>{linea}</small>}
+        {gastos > 0 && <small className="gastos">Gastos de devolución: {euros(gastos)}</small>}</div>
+      {tag && <span className="tag" title={m.porque ?? undefined}>{tag}</span>}
+    </div>
   )
 }
 
@@ -389,7 +515,9 @@ function DatosRecibo({ f }: { f: FilaRecibo | null }) {
             </tbody>
             <tfoot>
               <tr><td>Total del recibo</td><td className="r mono">{importe(f.totalCent)}</td><td /></tr>
-              <tr className="rg"><td>Recargo por devolución (se cobra al pagar)</td><td className="r mono">{importe(f.recargoCent)}</td><td /></tr>
+              {f.debeCent <= 0 && f.recargoPagadoCent > 0
+                ? <tr className="rg"><td>Recargo por devolución</td><td className="r mono">{importe(f.recargoPagadoCent)}</td><td><span className="es ok">Pagado</span></td></tr>
+                : <tr className="rg"><td>Recargo por devolución (se cobra al pagar)</td><td className="r mono">{importe(f.recargoCent)}</td><td /></tr>}
             </tfoot>
           </table>
         </>

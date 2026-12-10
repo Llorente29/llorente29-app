@@ -7,7 +7,7 @@
 //   2. el recibo elegido: «Es un recibo, no una factura», sus líneas y su recargo, y su cobro y seguimiento;
 //   3. «Devuelto: te deben» pone «Solo devueltos»: las columnas de impagados, dónde va cada uno y el aviso de «Reclamar solo
 //      está apagado» y del TPV;
-//   4. las operaciones: «Cobrado por otra vía» y «Reclamar ahora», apagadas (pasos 3 y 4); las de sin envío (paso 2),
+//   4. las operaciones: «Reclamar ahora», apagada (paso 4); las de sin envío (paso 2) y «Cobrado por otra vía» (paso 3),
 //      solo sobre lo que se debe con ficha (no sobre el anulado ni el sin ficha);
 //   5. paso 2: «Dice que ha pagado» (diálogo con «Al guardar, Sumied», arriba la frase de la base, el recibo pasa a «Dice
 //      que ha pagado»), «Seguir con los avisos», «Pausar los avisos» que la base rechaza (el fallo, dentro del diálogo),
@@ -139,9 +139,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.screenshot({ path: `${DIR}/1_recibos-${ancho}.png` })
     if (ancho === 1366) await arbol(page, '1_recibos-1366')
 
-    // 4. Las operaciones: las de los pasos 3 y 4, apagadas; las sin envío, encendidas sobre lo que se debe.
-    for (const op of ['Cobrado por otra vía', 'Reclamar ahora']) await expect(panel.getByRole('button', { name: op })).toHaveAttribute('aria-disabled', 'true')
-    for (const op of ['Dice que ha pagado', 'Pausar los avisos', 'Incobrable o baja']) await expect(panel.getByRole('button', { name: op })).toHaveAttribute('aria-disabled', 'false')
+    // 4. Las operaciones: «Reclamar ahora» (paso 4), apagada; las sin envío y «Cobrado por otra vía» (paso 3, su prueba en
+    //    otra_via.spec.ts), encendidas sobre lo que se debe.
+    await expect(panel.getByRole('button', { name: 'Reclamar ahora' })).toHaveAttribute('aria-disabled', 'true')
+    for (const op of ['Cobrado por otra vía', 'Dice que ha pagado', 'Pausar los avisos', 'Incobrable o baja']) await expect(panel.getByRole('button', { name: op })).toHaveAttribute('aria-disabled', 'false')
 
     // 3. «Devuelto: te deben» → «Solo devueltos».
     await cifra('Devuelto: te deben').click()

@@ -100,6 +100,39 @@ describe('E9b · las filas de «Recibos y cobros»', () => {
     expect(por(4)).toMatchObject({ debeCent: 0, recargoCent: 0, estadoTexto: 'Pagado 09/12', tono: 'ok', facturaTexto: 'Por facturar' })
   })
 
+  it('E9b · paso 3 · rehecho al guardar (la línea del banco de K14): cobrado 74,60, importe 72,60, recargo pagado 2,00 y el cobro en el seguimiento', () => {
+    // Como lo deja conta_recibos_control_igualar después del cruce: la cuota sigue «devuelto» y entra la línea del banco.
+    const mov: LineaBd = { via: 'transferencia', id: 'mov:m4', clase: 'cobrado', cent: 7460, fecha: '2026-12-09', motivo: null, concepto: null, estado_gc: null }
+    const bd: RecibosBd = {
+      ...RECIBOS,
+      recibos: RECIBOS.recibos.map((x) => (x.id === 'r4' ? { ...x, cobrado_cent: 7460, cobrado_el: '2026-12-09', lineas: [...x.lineas, mov] } : x)),
+      cobros_banco: [{ movementId: 'm4', recargoCent: 200, cobroCent: 0 }],
+    }
+    const f = construirFilas(bd, IMPAGADOS).find((y) => y.reciboId === 'r4')!
+    expect(f).toMatchObject({ estadoTexto: 'Pagado 09/12', cobradoCent: 7460, importeCent: 7260, totalCent: 7260, debeCent: 0, recargoCent: 0, recargoPagadoCent: 200 })
+    expect(f.lineas.map((l) => [l.concepto, l.cent, l.estado])).toEqual([['GESTORIA MENSUAL', 7260, 'Pagado']])
+    const cobro = f.seguimiento.filter((p) => p.el === '2026-12-09')
+    expect(cobro.map((p) => [p.que, p.detalle])).toEqual([['Cobrado por transferencia', '74,60 € · paga lo devuelto y 2,00 € de gastos de devolución']])
+    // Lo de arriba: cuenta en lo cobrado (con el recargo) y lo que se tenía que cobrar no cambia.
+    const antes = cifras(filas)
+    const despues = cifras(construirFilas(bd, IMPAGADOS))
+    expect(despues.cobrado.cent - antes.cobrado.cent).toBe(7460)
+    expect(despues.cobrado.recibos - antes.cobrado.recibos).toBe(1)
+    expect(despues.seTenia.cent).toBe(antes.seTenia.cent)
+  })
+
+  it('E9b · paso 3 · lo que sobra de la entrada del banco es cobro del mes, y sale como tal', () => {
+    const mov: LineaBd = { via: 'transferencia', id: 'mov:m5', clase: 'cobrado', cent: 12000, fecha: '2026-12-09', motivo: null, concepto: null, estado_gc: null }
+    const bd: RecibosBd = {
+      ...RECIBOS,
+      recibos: RECIBOS.recibos.map((x) => (x.id === 'r4' ? { ...x, cobrado_cent: 12000, cobrado_el: '2026-12-09', lineas: [...x.lineas, mov] } : x)),
+      cobros_banco: [{ movementId: 'm5', recargoCent: 200, cobroCent: 4540 }],
+    }
+    const f = construirFilas(bd, IMPAGADOS).find((y) => y.reciboId === 'r4')!
+    expect(f).toMatchObject({ importeCent: 7260 + 4540, totalCent: 7260 + 4540, recargoPagadoCent: 200 })
+    expect(f.lineas.at(-1)).toMatchObject({ cent: 4540, estado: 'Cobrado' })
+  })
+
   it('lo que el cliente reclamó a su banco lo decide QBO', () => {
     expect(por(6)).toMatchObject({ dondeVa: 'Lo decide QBO', quePasa: 'Reclamó a su banco: no se avisa solo', motivo: 'El cliente lo reclamó a su banco' })
   })
