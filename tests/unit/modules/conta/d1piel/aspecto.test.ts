@@ -4,14 +4,24 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  CLAVE_PERFIL, DE_FABRICA, aspectoDeLaDireccion, aspectoQueVale, anchoPdfAlAbrir, modoAGuardar, modoAlEntrar, parteDelPdfAlAbrir,
+  CLAVE_PERFIL, DE_FABRICA, apagadoParaTodos, aspectoDeLaDireccion, lineaDelMenu, aspectoQueVale, anchoPdfAlAbrir, modoAGuardar, modoAlEntrar, parteDelPdfAlAbrir,
   saleElInterruptor, siguienteModo, type ModoCinta,
 } from '@/modules/conta/piel/aspecto'
 
 describe('D1 · el interruptor «aspecto nuevo»', () => {
-  it('de fábrica, apagado para todos: sin nada guardado, el de hoy', () => {
-    expect(DE_FABRICA).toBe('hoy')
-    expect(aspectoQueVale({ direccion: null, perfil: undefined, navegador: null })).toBe('hoy')
+  it('D6 · de fábrica, ENCENDIDO para todos: sin nada guardado, el nuevo', () => {
+    expect(DE_FABRICA).toBe('nuevo')
+    expect(aspectoQueVale({ direccion: null, perfil: undefined, navegador: null })).toBe('nuevo')
+  })
+  it('D6 · quien eligió el anterior lo sigue teniendo (en su perfil o, sin sesión, en el navegador)', () => {
+    expect(aspectoQueVale({ direccion: null, perfil: 'hoy', navegador: null })).toBe('hoy')
+    expect(aspectoQueVale({ direccion: null, perfil: undefined, navegador: 'hoy' })).toBe('hoy')
+  })
+  it('D6 · el interruptor general: el anterior para todos, diga lo que diga lo demás', () => {
+    expect(apagadoParaTodos('apagado')).toBe(true)
+    for (const v of [undefined, '', 'si', 'APAGADO', true, 'encendido']) expect(apagadoParaTodos(v)).toBe(false)
+    expect(aspectoQueVale({ direccion: 'nuevo', perfil: 'nuevo', navegador: 'nuevo', apagado: true })).toBe('hoy')
+    expect(aspectoQueVale({ direccion: null, perfil: undefined, navegador: null, apagado: true })).toBe('hoy')
   })
   it('va en el perfil de la persona (user_metadata), no en la cuenta', () => {
     expect(CLAVE_PERFIL).toBe('sumied_aspecto')
@@ -24,16 +34,20 @@ describe('D1 · el interruptor «aspecto nuevo»', () => {
     expect(aspectoQueVale({ direccion: null, perfil: undefined, navegador: 'nuevo' })).toBe('nuevo')
   })
   it('lo que no se entiende, como si no estuviera', () => {
-    expect(aspectoQueVale({ direccion: 'si', perfil: true, navegador: '1' })).toBe('hoy')
+    expect(aspectoQueVale({ direccion: 'si', perfil: true, navegador: '1' })).toBe('nuevo')
     expect(aspectoDeLaDireccion('?aspecto=nuevo')).toBe('nuevo')
     expect(aspectoDeLaDireccion('?ejercicio=2026&aspecto=hoy')).toBe('hoy')
     expect(aspectoDeLaDireccion('?aspecto=NUEVO')).toBeNull()
     expect(aspectoDeLaDireccion('')).toBeNull()
   })
-  it('el interruptor del menú: solo para quien administra la plataforma, o para quien ya lo lleva (para apagarlo)', () => {
-    expect(saleElInterruptor({ adminPlataforma: true, aspecto: 'hoy' })).toBe(true)
-    expect(saleElInterruptor({ adminPlataforma: false, aspecto: 'hoy' })).toBe(false) // una persona de QBO no lo ve
-    expect(saleElInterruptor({ adminPlataforma: false, aspecto: 'nuevo' })).toBe(true)
+  it('D6 · el cambio de aspecto sale en el menú de todos; con el interruptor general, en el de nadie', () => {
+    expect(saleElInterruptor({ apagado: false })).toBe(true)
+    expect(saleElInterruptor({ apagado: true })).toBe(false)
+  })
+  it('D6 · la línea del menú: lo que hace y qué cambia, en palabras de todos los días', () => {
+    expect(lineaDelMenu('nuevo')).toMatchObject({ texto: 'Volver al aspecto anterior', pasaA: 'hoy' })
+    expect(lineaDelMenu('hoy')).toMatchObject({ texto: 'Usar el aspecto nuevo', pasaA: 'nuevo' })
+    for (const a of ['hoy', 'nuevo'] as const) expect(lineaDelMenu(a).nota.length).toBeLessThan(90)
   })
 })
 

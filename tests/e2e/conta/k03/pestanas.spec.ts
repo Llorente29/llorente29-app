@@ -18,6 +18,10 @@ import { CUENTA_A, entrarComo } from '../sesion'
 import { abierta, botonDeLaCinta, cargada, enPestanaDeTrabajo, GESTORIA, noRueda, NUCLEO, zonaActiva } from '../k02/comun'
 import { elegirEmpresa, empresaAbierta } from '../empresa'
 
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
+
 const DIR = 'docs/conta/capturas/k03'
 /** La casilla del número en la ficha de la recibida (K13r, #981: «Nº Factura», calcada de ERP10; una sola ficha en todo Sumied). */
 const NUMERO = '#kf-numero'
@@ -44,7 +48,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     const errores: string[] = []
     page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
     await page.setViewportSize({ width: ancho, height: alto })
-    await entrarComo(page, NUCLEO.email)
+    await entrarComo(page, NUCLEO.email, ANTERIOR)
     await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
     await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
     // Que no quede nada de una prueba anterior en la sesión del navegador.

@@ -22,6 +22,10 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, correoDePrueba, entrarComo, pedirSesion, type Sesion } from '../sesion'
 import { cargada, noRueda, zonaActiva } from '../k02/comun'
 
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
+
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
 const DIR = 'docs/conta/capturas/q06'
@@ -139,7 +143,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     try {
       // ── 1. Lo de hoy, con el interruptor apagado.
       await nucleo(false)
-      const sesion = await entrarComo(page, CUENTA_A.email)
+      const sesion = await entrarComo(page, CUENTA_A.email, ANTERIOR)
       const hoy = await leerLosDeHoy(page)
 
       // ── 2. El núcleo encendido: los mismos listados en la ventana nueva.

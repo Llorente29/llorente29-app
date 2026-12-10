@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { guardarPreferencias, leerContexto, leerPreferencias } from '@/modules/conta/services/esqueletoService'
 import { DE_SERIE, deNavegador, type Preferencias } from './preferencias'
 import type { Analitica, Contexto } from './productos'
+import { analiticaSabida } from './analiticaSabida'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
 
@@ -74,7 +75,11 @@ export function refrescarContextoEsqueleto(): void {
   window.dispatchEvent(new Event(EVENTO_CONTEXTO))
 }
 
-export function useContextoEsqueleto(accountId: string | null, companyId: string | null) {
+/**
+ * `empresaSabida` (D6b): si ya se sabe cuál es la empresa (la lista de empresas ha llegado). Mientras no, `companyId`
+ * llega en blanco aunque vaya a haber una, y lo de la empresa (la analítica) no se da por sabido.
+ */
+export function useContextoEsqueleto(accountId: string | null, companyId: string | null, empresaSabida = true) {
   const clave = accountId ? `${accountId}:${companyId ?? ''}` : null
   const [estado, setEstado] = useState<{ clave: string | null; ctx: Contexto; error: string | null }>({ clave: null, ctx: CONTEXTO_VACIO, error: null })
   // F25 · La analítica llega antes que el resto del contexto (leerContexto la dice en cuanto la sabe).
@@ -102,9 +107,7 @@ export function useContextoEsqueleto(accountId: string | null, companyId: string
      * F25 · Los ejes de analítica de esta empresa y si ya se saben: en cuanto se leen (antes que el resto del
      * contexto), o al acabar de leerlo (también si falla: entonces null, «como antes del S01»).
      */
-    analitica: {
-      sabida: alDia || !!deTemprana,
-      ejes: alDia && estado.error === null ? estado.ctx.analitica ?? null : deTemprana?.analitica ?? null,
-    },
+    // D6b · Y solo con la empresa ya sabida (analiticaSabida.ts): si no, al llegar la empresa pasaba de sabida a no sabida.
+    analitica: analiticaSabida({ empresaSabida, alDia, error: estado.error, delContexto: estado.ctx.analitica, temprana: deTemprana }),
   }
 }

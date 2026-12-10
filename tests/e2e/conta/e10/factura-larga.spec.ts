@@ -28,6 +28,10 @@ import { estadoLineas, lineasSinLeer, type EstadoLineas, type LineaLeida, type T
 // @ts-expect-error módulo .mjs sin tipos
 import { pdfFacturaLarga } from '../../../../scripts/conta/e10/generar-facturas-largas.mjs'
 
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
+
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 test.skip(CARRIL === null, 'Crea una empresa en la cuenta del núcleo: necesita su carril.')
 
@@ -161,7 +165,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const errores: string[] = []
     page.on('pageerror', (e) => { errores.push(`${page.url()}: ${e.message}`); console.log(`[error de la página] ${e.message}`) })
     await page.setViewportSize({ width: ancho, height: alto })
-    const s = await entrarComo(page, NUCLEO.email)
+    const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
     const empresa = await crearEmpresa(s, String(ancho))
     await page.addInitScript(([clave, valor]) => { window.localStorage.setItem(clave, valor) }, [`folvy.conta.empresa.${NUCLEO.id}`, empresa.id] as const)
     try {

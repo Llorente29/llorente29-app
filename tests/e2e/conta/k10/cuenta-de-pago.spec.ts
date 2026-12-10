@@ -18,6 +18,10 @@ import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
 import { elegirEmpresa, empresaAbierta } from '../empresa'
 
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
+
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
 const DIR = 'docs/conta/capturas/k10'
@@ -42,7 +46,7 @@ async function rest<T>(s: Sesion, ruta: string, cuerpo?: unknown): Promise<T> {
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
@@ -156,7 +160,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
 test('en el móvil, la cabecera con el logo de Sumied', async ({ page }, info) => {
   test.skip(info.project.name !== 'movil', 'La cabecera del móvil')
   test.setTimeout(120_000)
-  await entrarComo(page, NUCLEO.email)
+  await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   const img = page.locator('.s-cab-logotipo img').first()
   await expect(img).toBeVisible({ timeout: 30_000 })

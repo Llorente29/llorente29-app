@@ -15,9 +15,11 @@ export const ventanaSeleccion = (page: Page): Locator => page.getByRole('dialog'
 export async function abrirSeleccion(page: Page): Promise<Locator> {
   const v = ventanaSeleccion(page)
   if (!(await v.isVisible())) {
+    // D6b · Se espera a cualquiera de los dos botones. Antes se miraba `count()` una sola vez: si la cabecera del núcleo
+    // aún no estaba pintada, caía al botón del marco de hoy, que con el núcleo no existe (run 48524735858, 1366).
     const flechas = page.locator('[data-prueba="cambiar-empresa"]')
-    if (await flechas.count()) await flechas.first().click()
-    else await page.getByRole('button', { name: /Cambiar de empresa$/ }).first().click()
+    const deHoy = page.getByRole('button', { name: /Cambiar de empresa$/ })
+    await flechas.or(deHoy).first().click()
   }
   await expect(v).toBeVisible({ timeout: 30_000 })
   return v
