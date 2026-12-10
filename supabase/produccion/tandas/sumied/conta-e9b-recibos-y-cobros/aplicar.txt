@@ -1,0 +1,8 @@
+# E9b · paso 1 · La pantalla «Recibos y cobros» (10/12). Rama conta/e9b-recibos-y-cobros. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   0625  Solo añade: conta_recibos_cobros (solo lee), lo que lee la pantalla en una llamada. No escribe en nada.
+#
+# Aplicarla no enciende nada ni manda nada. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e9b-recibos-y-cobros.sql
+supabase/migrations/20261210T0625_e9b_recibos_y_cobros.sql

@@ -75,6 +75,7 @@ import InformeAccesosPage from '@/modules/conta/administracion/InformeAccesosPag
 import ConfiguracionDespacho from '@/modules/conta/administracion/ConfiguracionDespacho'
 import EmpresasDespacho from '@/modules/conta/seleccion/EmpresasDespacho'
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
+import RecibosCobrosPage from '@/modules/conta/facturacion/recibos/RecibosCobrosPage'
 import ImportacionEmpresa from '@/modules/conta/administracion/ImportacionEmpresa'
 import EliminarEmpresa from '@/modules/conta/administracion/EliminarEmpresa'
 import SeriesAsientos from '@/modules/conta/nucleo/definiciones/SeriesAsientos'
@@ -233,6 +234,8 @@ export const contaModule: ModuleDefinition = {
     // E7a (08/12) · Despacho › Empresas: la lista de las empresas del despacho con su ficha (maqueta E7, estado 3).
     { path: CONTA.rutas.despachoEmpresas, element: enMarco(<EmpresasDespacho />, 'Empresas', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
+    // E9b · Facturación › «Recibos y cobros» (maqueta E9): los recibos del mes, lo devuelto y su recobro.
+    { path: CONTA.rutas.recibosCobros, element: enMarco(<SoloGestoria><RecibosCobrosPage /></SoloGestoria>, '¿Quién me ha pagado este mes y quién me debe?', true) },
     // A01 · Administración › «Importación empresa», como en ERP10 (los .zip de su «Exportación empresa»).
     { path: CONTA.rutas.importarEmpresa, element: enMarco(<ImportacionEmpresa />, 'Importación empresa', true) },
     // A02 · Administración › «Eliminar empresa»: la que se trajo con «Importación empresa» y nadie ha tocado.

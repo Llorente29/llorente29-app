@@ -261,6 +261,8 @@ const FACTURAS_MES = b('facturasMes', 'Facturas del mes', 'facturacion', R.factu
 
 // R21 (27/11) · «Facturar el mes»: el asistente de cinco pasos.
 const FACTURAR_MES = b('facturarMes', 'Facturar el mes', 'facturacion', R.facturarMes, [R.facturarMes], { solo: 'gestoria', pestana: 'Facturar el mes' })
+// E9b (maqueta E9, aprobada el 10/12) · Facturación › «Recibos y cobros»: el recibo del mes de cada cliente y su cobro.
+const RECIBOS_COBROS = b('recibosCobros', 'Recibos y cobros', 'cobros', R.recibosCobros, [R.recibosCobros], { solo: 'gestoria', pestana: 'Recibos y cobros' })
 
 const atajo = (x: Boton): Boton => ({ ...x, atajo: true })
 // A01 · Administración › «Importación empresa» (Julio, 05/12: de ERP10 a Sumied los ~200 clientes de QBO, inactivos).
@@ -396,7 +398,8 @@ export const MODULOS: Modulo[] = [
     id: 'facturacion', etiqueta: 'Facturación', letra: 'F', nombreErp10: 'Facturación', icono: 'facturacion',
     pestanas: [
       // E1 · Sin recibidas ni emitidas: lo contable entra por C (Asientos › Recibidas y Expedidas). F se audita aparte.
-      { id: 'ventas', etiqueta: 'Ventas', grupos: [{ titulo: 'Ventas', botones: [COBROS, LIQUIDACIONES, atajo(VENTAS_DIA)] }] },
+      // E9b · «Recibos y cobros» delante: es la pantalla del cobro del mes de la gestoría (solo con gestoría).
+      { id: 'ventas', etiqueta: 'Ventas', grupos: [{ titulo: 'Ventas', botones: [RECIBOS_COBROS, COBROS, LIQUIDACIONES, atajo(VENTAS_DIA)] }] },
       { id: 'compras', etiqueta: 'Compras', grupos: [{ titulo: 'Compras', botones: [MIRAR, PAGOS, REPARTIDORES] }] },
     ],
   },
