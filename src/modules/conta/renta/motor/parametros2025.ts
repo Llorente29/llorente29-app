@@ -1,0 +1,125 @@
+// Parámetros del IRPF del ejercicio 2025 (modelo 100), con su cita.
+//
+// Es DATO, no lógica: el motor los recibe como argumento. El ejercicio 2026
+// será otro fichero (o la tabla conta_renta_parametro, que los cargará tal
+// cual) con lo que cambie la orden de 2026. Todos los importes en céntimos.
+
+export interface Tramo {
+  /** Hasta este importe de base (céntimos). null = sin límite. */
+  hasta: number | null
+  /** Tipo del tramo, en tanto por cien (9.5 = 9,5 %). */
+  tipo: number
+}
+
+export interface ParametrosAutonomicos {
+  /** Escala autonómica de la base liquidable general. */
+  escalaGeneral: Tramo[]
+  /** Escala autonómica del ahorro (la complementaria del art. 66, igual en todas). */
+  escalaAhorro: Tramo[]
+  minimoContribuyente: number
+  incrementoMayor65: number
+  incrementoMayor75: number
+  /** Deducción por arrendamiento de vivienda habitual: porcentaje y tope. */
+  alquiler: { porcentaje: number; tope: number } | null
+  cita: string
+}
+
+export interface Parametros {
+  ejercicio: number
+  escalaGeneralEstatal: Tramo[]
+  escalaAhorroEstatal: Tramo[]
+  minimoContribuyente: number
+  incrementoMayor65: number
+  incrementoMayor75: number
+  /** Art. 19.2.f: otros gastos deducibles del trabajo. */
+  otrosGastosTrabajo: number
+  /** Art. 20: reducción por obtención de rendimientos del trabajo. */
+  reduccionTrabajo: {
+    maxima: number
+    umbral1: number
+    pendiente1: number
+    umbral2: number
+    base2: number
+    pendiente2: number
+    umbral3: number
+    /** Sin reducción si las rentas distintas del trabajo pasan de esto. */
+    otrasRentasMax: number
+  }
+  /** Art. 32.2.3.º: reducción por actividad con rentas bajas. */
+  reduccionActividad: { maxima: number; umbral: number; pendiente: number; tope: number }
+  /** Art. 32.3: reducción por inicio de actividad. */
+  inicioActividad: number
+  /** Art. 30.2.4.ª: gastos de difícil justificación en simplificada. */
+  dificilJustificacion: { porcentaje: number; tope: number }
+  /** Art. 84.2: reducción por tributación conjunta. */
+  conjunta: { matrimonio: number; monoparental: number }
+  /** Art. 49: compensación cruzada en la base del ahorro. */
+  compensacionAhorro: number
+  /** DA 61.ª (Ley 5/2025): deducción para perceptores del SMI. */
+  smi: { importe: number; desde: number; hasta: number; pendiente: number; otrasRentasMax: number }
+  autonomicos: Record<string, ParametrosAutonomicos>
+}
+
+const ESCALA_AHORRO: Tramo[] = [
+  { hasta: 6_000_00, tipo: 9.5 },
+  { hasta: 50_000_00, tipo: 10.5 },
+  { hasta: 200_000_00, tipo: 11.5 },
+  { hasta: 300_000_00, tipo: 13.5 },
+  { hasta: null, tipo: 15 },
+]
+
+export const PARAMETROS_2025: Parametros = {
+  ejercicio: 2025,
+  // Art. 63.1 Ley 35/2006.
+  escalaGeneralEstatal: [
+    { hasta: 12_450_00, tipo: 9.5 },
+    { hasta: 20_200_00, tipo: 12 },
+    { hasta: 35_200_00, tipo: 15 },
+    { hasta: 60_000_00, tipo: 18.5 },
+    { hasta: 300_000_00, tipo: 22.5 },
+    { hasta: null, tipo: 24.5 },
+  ],
+  // Art. 66.1 Ley 35/2006 (el último tramo, 15 %, desde 2025 por la Ley 7/2024).
+  escalaAhorroEstatal: ESCALA_AHORRO,
+  // Arts. 57 y 58.
+  minimoContribuyente: 5_550_00,
+  incrementoMayor65: 1_150_00,
+  incrementoMayor75: 1_400_00,
+  otrosGastosTrabajo: 2_000_00,
+  // Art. 20, redacción del RDL 4/2024.
+  reduccionTrabajo: {
+    maxima: 7_302_00,
+    umbral1: 14_852_00,
+    pendiente1: 1.75,
+    umbral2: 17_673_52,
+    base2: 2_364_34,
+    pendiente2: 1.14,
+    umbral3: 19_747_50,
+    otrasRentasMax: 6_500_00,
+  },
+  reduccionActividad: { maxima: 1_620_00, umbral: 8_000_00, pendiente: 0.405, tope: 12_000_00 },
+  inicioActividad: 20,
+  dificilJustificacion: { porcentaje: 5, tope: 2_000_00 },
+  conjunta: { matrimonio: 3_400_00, monoparental: 2_150_00 },
+  compensacionAhorro: 25,
+  smi: { importe: 340_00, desde: 16_576_00, hasta: 18_276_00, pendiente: 0.2, otrasRentasMax: 6_500_00 },
+  autonomicos: {
+    // Texto Refundido de Madrid (DLeg 1/2010), arts. 1, 2 y 8, en su
+    // redacción para 2025 (mínimos un 7,33 % por encima de los estatales).
+    MADRID: {
+      escalaGeneral: [
+        { hasta: 13_362_22, tipo: 8.5 },
+        { hasta: 19_004_63, tipo: 10.7 },
+        { hasta: 35_425_68, tipo: 12.8 },
+        { hasta: 57_320_40, tipo: 17.4 },
+        { hasta: null, tipo: 20.5 },
+      ],
+      escalaAhorro: ESCALA_AHORRO,
+      minimoContribuyente: 5_956_65,
+      incrementoMayor65: 1_234_26,
+      incrementoMayor75: 1_502_62,
+      alquiler: { porcentaje: 30, tope: 1_237_20 },
+      cita: 'DLeg 1/2010 de la Comunidad de Madrid, arts. 1, 2 y 8',
+    },
+  },
+}
