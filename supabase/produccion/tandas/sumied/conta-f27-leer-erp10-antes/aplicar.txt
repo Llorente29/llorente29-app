@@ -1,0 +1,12 @@
+# F27 · Antes de emitir, Sumied vuelve a leer ERP10; las rectificativas de QBO, en la serie 2 de ERP10 (Julio, 10/12).
+# Rama conta/f27-leer-erp10-antes. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1400  AÑADE: dos funciones internas nuevas (_conta_qbo_serie_rectificativas y _conta_qbo_numerar_leido). No cambia nada.
+#   1401  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_venta_corregir (la rectificativa de
+#         QBO se prepara en la serie 2) y conta_venta_emitir (la numera con ERP10 leído hace menos de 30 minutos: el mayor de
+#         ERP10 y de Sumied, más uno). Un trozo exacto cada una, con respaldo antes.
+#
+# Nada en el camino del pedido: ninguna debería pedir «autorizo». Ninguna cambia filas al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/f27-leer-erp10-antes.sql
+supabase/migrations/20261210T1400_f27_numerar_con_erp10_leido.sql
+supabase/migrations/20261210T1401_f27_rectificativas_en_la_serie_2.sql

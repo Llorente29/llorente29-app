@@ -59,6 +59,8 @@ import { facturaVentaPdf, type DatosFacturaPdf } from '../../../../supabase/func
 import { facturaSumiedPdf } from '../../../../supabase/functions/_shared/facturaSumiedPdf.ts'
 import { leerFichaRecibo } from '@/modules/conta/gestoria/g05/datos'
 import { modeloFicha } from '@/modules/conta/gestoria/g05/modeloFicha'
+import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
+import { avisoSinContabilizar, fraseNoLeido, lineaErp10Leido } from '@/modules/conta/erp10/antesDeEmitir'
 import { FichaFactura } from '@/modules/conta/gestoria/g05/FichaFactura'
 import { BloqueCobro, DialogoClienteNuevo, DialogoCobro, DialogoCorregir, DialogoEmitir, LineasEditables, LineasLeer, PorqueSinIva, Totales } from './FacturaVentaBloques'
 
@@ -234,6 +236,18 @@ export default function FacturaVentaPage() {
       id = g.id
     }
     const pasos: ResultadoEmitir['pasos'] = []
+    // F27 (Julio, 10/12) · Una rectificativa de QBO va en la serie 2 de ERP10: antes de numerarla, Sumied trae lo hecho fuera y
+    // lee la última de la serie 2 (la base no numera sin una lectura de hace menos de 30 minutos). Si ERP10 no contesta, no se emite.
+    if (f?.rectificativa && f.serie === '2') {
+      try {
+        const x = await leerErp10AntesDeEmitir({ accountId, companyId, series: ['2'], ejercicio: Number(f.fecha.slice(0, 4)), quien: userName ?? null })
+        pasos.push({ ok: true, texto: lineaErp10Leido(x) + '.' })
+        if (x.sinContabilizar) pasos.push({ ok: false, texto: `${avisoSinContabilizar(x.sinContabilizar)}.` })
+      } catch (e) {
+        acabar({ numero: '', total: 0, pasos: [{ ok: false, texto: fraseNoLeido(e instanceof Error ? e.message : String(e), 'rectificativa') }] }, id!)
+        return
+      }
+    }
     try {
       const r = await emitirFactura(id!, userName)
       const numero = r.numero

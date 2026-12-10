@@ -153,7 +153,10 @@ function relacionInventada(cuadra: boolean, emitidas: readonly Fila[]): Fila {
 // ── R23 · Lo de emitir: la numeración, el mes, el visto bueno, Cegid, la emisión y el PDF ─────────────────────────────────
 async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
   const e = { vistoBueno: false, retirado: true, emitidas: [] as Fila[], pedidas: [] as Fila[], pdfs: [] as Buffer[], comprobarFalla: null as number | null,
-    trabajo: null as null | { lecturas: number; serie1: Fila[]; contasimple: boolean }, relacionCuadra: true, guardadas: [] as Fila[] }
+    trabajo: null as null | { lecturas: number; serie1: Fila[]; contasimple: boolean }, relacionCuadra: true, guardadas: [] as Fila[],
+    // F27 · ERP10 antes de emitir: que no conteste, una factura hecha fuera en su contabilidad (la 2026/2/37), o solo en su
+    // facturación (aún sin contabilizar); y si ya se ha traído.
+    erp10Falla: false, erp10Contabilizada: false, erp10Facturada: false, traida: false }
   const de = (serie: string) => e.emitidas.filter((x) => x.serie === serie).length
   // R23f · La relación de cobros y facturas del mes (conta_qbo_relacion_del_mes): cuadra, salvo que la prueba diga otra cosa.
   await page.route(/\/rest\/v1\/rpc\/conta_qbo_relacion_del_mes/, (r) => objeto(r, relacionInventada(e.relacionCuadra, e.emitidas)))
@@ -240,12 +243,43 @@ async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
     if (b.accion === 'volver_a_mandar') { e.pedidas.push(b); return objeto(r, { ok: true, frase: 'Vuelto a mandar a Cegid: las 5 líneas de 2026-11 (629,20 €), las mismas que se retiraron. Factura Cegid.' }) }
     return r.fallback()
   })
-  // R23g · Justo antes de emitir, la última factura de cada serie, leída ahora de Cegid.
+  // R23g · Justo antes de emitir, la última factura de cada serie, leída ahora de Cegid. F27 · Con la 2 (las rectificativas):
+  // la 36, o la 37 si QBO la ha hecho a mano en ERP10.
   await page.route(/\/functions\/v1\/conta-cegid-leer/, (r) => {
     const b = (r.request().postDataJSON() ?? {}) as Fila
     if (b.accion !== 'ultimas') return r.fallback()
     e.pedidas.push(b)
-    return objeto(r, { ok: true, frase: 'Leído de Cegid ahora: serie 1, la 2026/1/2749; serie 3, la 2026/3/134.' })
+    const ultimo: Record<string, number> = { 1: 2749, 2: e.erp10Facturada || e.erp10Contabilizada ? 37 : 36, 3: 134 }
+    return objeto(r, { ok: true, ejercicio: 2026, leido_at: new Date().toISOString(), leidas: (b.series as string[]).map((x) => ({ serie: x, ultimo: ultimo[x] ?? null })),
+      frase: 'Leído de Cegid ahora: serie 1, la 2026/1/2749; serie 3, la 2026/3/134.' })
+  })
+  // F27 · «Traer lo nuevo de ERP10» antes de emitir: lo que Sumied ya conoce, las páginas de ERP10 y lo que entra.
+  await page.route(/\/rest\/v1\/rpc\/conta_traer_lo_nuevo_conocidos/, (r) => objeto(r, { inicio: '2026-11-01', de_sumied: [], traidos: e.traida ? ['2026|1|4100'] : [] }))
+  await page.route(/\/rest\/v1\/rpc\/conta_traer_lo_nuevo$/, (r) => {
+    e.pedidas.push({ accion: 'traer_lo_nuevo' }); e.traida = true
+    return objeto(r, { carga: 'carga-f27', asientos: 1, saltados: 0, emitidas: 1, recibidas: 0, cuentas_nuevas: 0, proveedores_nuevos: 0, clientes_nuevos: 0, mirar: [],
+      texto: 'Traído de ERP10 y validado: 1 asiento, con 1 factura emitida.' })
+  })
+  const SUBS_F27 = [['43000901', 'CLIENTE INVENTADO'], ['70500000', 'PRESTACIONES DE SERVICIOS'], ['47700000', 'HP IVA REPERCUTIDO']].map(([codigo, nombre]) => ({ codigo, nombre,
+    nombreComercial: '', nif: codigo === '43000901' ? 'B12345678' : '', direccion: '', codigoPostal: '', poblacion: '', provincia: '', pais: '' }))
+  const ASIENTO_F27 = { serie: '1', documento: 4100, fecha: 20261120, tipo: 1, concepto: 'FRA HECHA A MANO EN ERP10',
+    lineas: [{ cuenta: '43000901', concepto: '', debe: 4840, haber: 0 }, { cuenta: '70500000', concepto: '', debe: 0, haber: 4000 }, { cuenta: '47700000', concepto: '', debe: 0, haber: 840 }] }
+  const FACTURA_F27 = { serie: '1', documento: 4100, fecha: 20261120, fechaFactura: 20261120, fechaOperacion: null, cuenta: '43000901', numero: '2026/2/37', nombre: 'CLIENTE INVENTADO',
+    nif: 'B12345678', claveTipo: 'F1', tipoErp: 1, tramos: [{ base: 4000, tipo: 21, cuota: 840 }], total: 4840, retencion: null }
+  await page.route(/\/functions\/v1\/conta-erp10-leer/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    if (b.accion !== 'traer') return r.fallback()
+    e.pedidas.push({ accion: 'erp10_traer', que: b.que, mes: b.mes })
+    if (e.erp10Falla) return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'ERP10 no contesta en esta prueba' }) })
+    const hay = e.erp10Contabilizada && !e.traida
+    const filas = b.que === 'subcuentas' ? (hay ? SUBS_F27 : []) : b.mes === '2026-11' && hay ? [b.que === 'apuntes' ? ASIENTO_F27 : FACTURA_F27] : []
+    return objeto(r, { pagina: { que: b.que, ejercicio: b.ejercicio, mes: b.mes ?? null, pagina: b.pagina, filas, total: filas.length, ultima: true, primera: null } })
+  })
+  // F27 · Lo último de cada serie en Sumied (lo emitido y lo traído): la 2952, la 36 (la 37, traída) y la 144, como QBO el 10/12.
+  await page.route(/\/rest\/v1\/customer_invoice\?.*select=number/, (r) => {
+    const u = decodeURIComponent(r.request().url())
+    const n = /series_code=in\.\(2,20262\)/.test(u) ? (e.traida ? 37 : 36) : /series_code=in\.\(1,20261\)/.test(u) ? 2952 : /series_code=in\.\(3,20263\)/.test(u) ? 144 : null
+    return json(r, n == null ? [] : [{ number: n }])
   })
   return e
 }
@@ -362,7 +396,8 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     // 5 · R23g · El mes entero, con Contasimple: lee Cegid, comprueba, pregunta y, con el sí, la base emite en segundo plano.
     await page.locator('[data-prueba="emitir-todo"]').click()
     await expect(page.locator('[data-prueba="frase-confirmar"]')).toHaveText('Vas a emitir 5 facturas, de la 2026/1/2750 a la 2026/1/2753 y la 2026/3/135, por 665,50 €, con fecha 30/11/2026. ¿Emitir?', { timeout: 30_000 })
-    expect(e.pedidas.find((x) => x.accion === 'ultimas')?.series).toEqual(['1', '3'])
+    expect(e.pedidas.find((x) => x.accion === 'ultimas')?.series).toEqual(['1', '2', '3'])
+    await expect(page.locator('[data-prueba="erp10-leido"]')).toHaveText(/^ERP10 leído hoy a las \d\d:\d\d · nada hecho fuera$/)
     expect(e.pedidas.some((x) => x.accion === 'pedir')).toBe(false)
     await foto(page, `confirmar-${tam.width}`)
     await page.getByRole('button', { name: 'Sí, emitir' }).click()
@@ -392,6 +427,75 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     expect(errores, 'errores de la página').toEqual([])
   })
 }
+
+// ── F27 · Antes de emitir, Sumied vuelve a leer ERP10 (Julio, 10/12) ──────────────────────────────────────────────────────
+async function abrirEmitir(page: Page) {
+  const s = await entrarComo(page, CUENTA_A.email)
+  const Q = await empresa(s)
+  const { mandadas } = await simular(page, Q)
+  const e = await simularEmitir(page)
+  await revisadas(page, mandadas)
+  e.vistoBueno = true
+  await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 4 de 5', { timeout: 30_000 })
+  await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()
+  await expect(page.locator('[data-prueba="emitir-todo"]')).toBeEnabled({ timeout: 30_000 })
+  return e
+}
+
+for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] as const) {
+  test(`F27 · ERP10 no contesta a ${tam.width}: no se emite y lo dice arriba, en rojo`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(180_000)
+    await page.setViewportSize(tam)
+    const errores: string[] = []
+    page.on('pageerror', (x) => errores.push(x.message))
+    const e = await abrirEmitir(page)
+    e.erp10Falla = true
+    await page.locator('[data-prueba="emitir-todo"]').click()
+    await expect(page.locator('[data-prueba="erp10-fallo"]')).toHaveText('No he podido leer ERP10 (ERP10 no contesta en esta prueba). Las facturas no se han emitido.', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="confirmar-emitir"]')).toHaveCount(0)
+    expect(e.pedidas.some((x) => x.accion === 'ultimas' || x.accion === 'pedir' || x.accion === 'traer_lo_nuevo')).toBe(false)
+    await foto(page, `f27-erp10-no-contesta-${tam.width}`)
+    expect(errores, 'errores de la página').toEqual([])
+  })
+
+  test(`F27 · una factura nueva en ERP10 a ${tam.width}: la trae antes de emitir, lo dice y numera después`, async ({ page }, info) => {
+    test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+    test.setTimeout(180_000)
+    await page.setViewportSize(tam)
+    const errores: string[] = []
+    page.on('pageerror', (x) => errores.push(x.message))
+    const e = await abrirEmitir(page)
+    e.erp10Contabilizada = true
+    await page.locator('[data-prueba="emitir-todo"]').click()
+    await expect(page.locator('[data-prueba="frase-confirmar"]')).toContainText('Vas a emitir 5 facturas, de la 2026/1/2750 a la 2026/1/2753', { timeout: 60_000 })
+    await expect(page.locator('[data-prueba="erp10-leido"]')).toHaveText(/^ERP10 leído hoy a las \d\d:\d\d · 1 factura hecha fuera traída \(2026\/2\/37\)$/)
+    await expect(page.locator('[data-prueba="erp10-sin-contabilizar"]')).toHaveCount(0)
+    await expect(page.locator('[data-prueba="erp10-fallo"]')).toHaveCount(0)
+    // Primero se trae y después se lee la numeración, con la serie 2 (la base numera desde el mayor de ERP10 y de Sumied).
+    const i = (a: string) => e.pedidas.findIndex((x) => x.accion === a)
+    expect(i('traer_lo_nuevo')).toBeGreaterThanOrEqual(0)
+    expect(i('traer_lo_nuevo')).toBeLessThan(i('ultimas'))
+    expect(e.pedidas.find((x) => x.accion === 'ultimas')?.series).toEqual(['1', '2', '3'])
+    await foto(page, `f27-erp10-traida-${tam.width}`)
+    expect(errores, 'errores de la página').toEqual([])
+  })
+}
+
+test('F27 · a 1366, una factura de ERP10 aún sin contabilizar: no se inventa, se dice', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const e = await abrirEmitir(page)
+  e.erp10Facturada = true
+  await page.locator('[data-prueba="emitir-todo"]').click()
+  await expect(page.locator('[data-prueba="frase-confirmar"]')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('[data-prueba="erp10-leido"]')).toHaveText(/· nada hecho fuera$/)
+  await expect(page.locator('[data-prueba="erp10-sin-contabilizar"]')).toHaveText('En la facturación de ERP10 hay facturas que aún no están en la contabilidad: 2026/2/37')
+  expect(e.pedidas.some((x) => x.accion === 'traer_lo_nuevo')).toBe(false)
+  await foto(page, 'f27-erp10-sin-contabilizar-1366')
+})
 
 // ── R23d · Los suplidos: su línea sin IVA, la 521 que hay que elegir y el PDF con «Suplidos» ───────────────────────────────
 /** El texto de un PDF, por pdfjs (el mismo lector que usa Sumied). */
