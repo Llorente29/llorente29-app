@@ -103,6 +103,7 @@ import { ClienteSegun, ProveedorSegun } from '@/modules/conta/nucleo/terceros/Te
 import { Portada } from '@/modules/conta/marco/Portada'
 import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
 import PatronPage from '@/modules/conta/muestra/PatronPage'
+import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
 import { baseDeDatos } from '@/services/versionApp'
 
 // C06b (respuesta 6 de Julio, tarea 2): la barra «Pregunta o pide algo» solo
@@ -295,6 +296,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.ajustesEntrada, element: enMarco(<AjustesPage />, '¿Dónde cambio el plazo de pago?') },
     // El alta va sin el menú del módulo, como la maqueta N1: es una conversación a pantalla completa.
     { path: CONTA.rutas.alta, element: <EmpresasProveedor><AltaPage /></EmpresasProveedor> },
+    // CRM · paso 2 del motor: pantalla mínima para probarlo, sin menú (Julio, 10/12).
+    { path: 'crm', element: enMarco(<CrmPruebaPage />, '') },
     { path: '*', element: <Portada /> },
   ],
   sidebar: {
