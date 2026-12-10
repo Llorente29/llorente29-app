@@ -90,7 +90,8 @@ describe('de quién es cada carpeta de capturas (las que hay en el repositorio)'
   it('cada frente, las suyas y solo las suyas', () => {
     // 24/10: d03 (la ficha de la recibida, D03) la fija el frente A desde que una e2e suya sale en verde.
     expect(de('a')).toEqual(['d01', 'd01-e05', 'd03'].filter((x) => carpetas.some((c) => c.endsWith(`/${x}`))))
-    expect(de('b')).toEqual(['b01', 'b02'])
+    // 10/12: b31 (B31) llegó a main con la fusión del #1096 y b32 llega con la del B32: cada una, si está.
+    expect(de('b')).toEqual(['b01', 'b02', 'b31', 'b32'].filter((x) => carpetas.some((c) => c.endsWith(`/${x}`))))
     expect(de('c')).toEqual(['c00', 'c01b', 'c02', 'c02c', 'c03', 'c04', 'c04b', 'c05', 'c06', 'c06b', 'c06c'])
     expect(de('d')).toEqual(['m01', 's01', 's01c', 's01d', 's01e', 's01f', 's01g', 's01h', 's01i', 's01l'].filter((x) => carpetas.some((c) => c.endsWith(`/${x}`))))
     expect(de('reparto')).toEqual(['r02', 'r03'])
