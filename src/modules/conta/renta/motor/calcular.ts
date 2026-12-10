@@ -26,6 +26,15 @@ export interface Datos {
   inicioActividad?: boolean
   /** Modalidad de estimación directa. */
   modalidad?: 'normal' | 'simplificada'
+  /**
+   * Descendientes que dan derecho al mínimo (menores de 25 o con discapacidad,
+   * que conviven y no tienen rentas de más de 8.000 €). `edad` = 2025 − año de
+   * nacimiento (de 0 a 2 da el aumento por menor de 3 años). `parte` = la que
+   * corresponde a este declarante (0,5 si se reparte con el otro progenitor).
+   */
+  descendientes?: { edad: number; parte?: number }[]
+  /** Ascendientes de 65 o más que conviven al menos la mitad del año; `parte` si se reparte. */
+  ascendientes?: { edad: number; parte?: number }[]
 }
 
 export interface Paso {
@@ -198,6 +207,22 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   const incr = (m65: number, m75: number) =>
     edades.reduce((a, e) => a + (e >= 65 ? m65 : 0) + (e >= 75 ? m75 : 0), 0)
   pon('0511', p.minimoContribuyente + incr(p.incrementoMayor65, p.incrementoMayor75), 'Mínimo del contribuyente, estatal (arts. 57 y 84)')
+  const minDesc = (m: { importes: number[]; menor3: number }) =>
+    [...(datos.descendientes ?? [])]
+      .sort((a, b) => b.edad - a.edad)
+      .reduce((a, d, i) => {
+        const parte = d.parte ?? 1
+        const base = m.importes[Math.min(i, m.importes.length - 1)]
+        // Cada importe se prorratea y se redondea por separado, como Renta WEB.
+        return a + redondear(base * parte) + (d.edad < 3 ? redondear(m.menor3 * parte) : 0)
+      }, 0)
+  const minAsc = (m: { importe: number; mayor75: number }) =>
+    (datos.ascendientes ?? []).reduce((a, d) => {
+      const parte = d.parte ?? 1
+      return a + redondear(m.importe * parte) + (d.edad >= 75 ? redondear(m.mayor75 * parte) : 0)
+    }, 0)
+  if (datos.descendientes?.length) pon('0513', minDesc(p.descendientes), 'Mínimo por descendientes, estatal (art. 58)')
+  if (datos.ascendientes?.length) pon('0515', minAsc(p.ascendientes), 'Mínimo por ascendientes, estatal (art. 59)')
   pon('0519', suma('0511', '0513', '0515', '0517'), 'Mínimo personal y familiar, estatal')
   const bLG = Math.max(0, v('0505'))
   pon('0521', Math.min(v('0519'), bLG), 'Parte del mínimo que va a la base general')
@@ -217,6 +242,8 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   // ── Gravamen autonómico (arts. 74–76 y ley de la comunidad) ──
   if (auto) {
     pon('0512', auto.minimoContribuyente + incr(auto.incrementoMayor65, auto.incrementoMayor75), `Mínimo del contribuyente, autonómico (${auto.cita})`)
+    if (datos.descendientes?.length) pon('0514', minDesc(auto.descendientes), `Mínimo por descendientes, autonómico (${auto.cita})`)
+    if (datos.ascendientes?.length) pon('0516', minAsc(auto.ascendientes), `Mínimo por ascendientes, autonómico (${auto.cita})`)
     pon('0520', suma('0512', '0514', '0516', '0518'), 'Mínimo personal y familiar, autonómico')
     pon('0523', Math.min(v('0520'), bLG), 'Parte del mínimo autonómico a la base general')
     pon('0524', Math.min(v('0520') - v('0523'), v('0510')), 'Resto del mínimo autonómico, al ahorro')
