@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1091-1",
+  "pr": 1091,
+  "fecha": "2026-12-10T09:36:01Z",
+  "producto": "sumied",
+  "apartado": "La ficha de factura recibida está quieta desde que se abre",
+  "frase": "Local y Marca ya no aparecen un momento para desaparecer después; solo salen si la empresa los tiene encendidos.",
+  "ruta": null
+ },
+ {
+  "id": "1091-2",
+  "pr": 1091,
+  "fecha": "2026-12-10T09:36:01Z",
+  "producto": "sumied",
+  "apartado": "Una lista abierta (la cuenta del pago, el proveedor, la cuenta de gasto) ya no se cierra sola",
+  "frase": "mientras se escribe: solo al elegir, con Esc o al salir de la casilla.",
+  "ruta": null
+ }
+]
