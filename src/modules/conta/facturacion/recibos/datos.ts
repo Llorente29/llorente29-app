@@ -1,7 +1,8 @@
 // src/modules/conta/facturacion/recibos/datos.ts
 //
 // E9b · Lo que lee «Recibos y cobros», en tres llamadas a la vez (toda pantalla abre en menos de 1 s con los datos reales):
-//   · conta_recibos_cobros (la 20261210T0625): los recibos del mes, los pagadores sin ficha y lo leído;
+//   · conta_recibos_cobros (la 20261210T0625; E9e, la 1318): los recibos del mes, los pagadores sin ficha, lo leído, la
+//     hora del cruce del banco (banco_cruzado_at) y lo que podría pagar cada recibo (propuestas);
 //   · conta_impagados (la 20261210T0010 y la 0533): las cuotas devueltas con su pago atado, los avisos y las paradas;
 //   · conta_recobro_parada (la tabla del R24r, solo lectura): quién paró cada recobro y cuándo (paso 2: «dice que ha
 //     pagado» cuenta sus 5 días desde ahí).
@@ -32,7 +33,8 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
     leerParadas(empresa),
   ])
   return {
-    recibos: { mes, recibos: recibos?.recibos ?? [], sin_ficha: recibos?.sin_ficha ?? [], gocardless_leido_at: recibos?.gocardless_leido_at ?? null, bancos: recibos?.bancos ?? [] },
+    recibos: { mes, recibos: recibos?.recibos ?? [], sin_ficha: recibos?.sin_ficha ?? [], gocardless_leido_at: recibos?.gocardless_leido_at ?? null, bancos: recibos?.bancos ?? [],
+      banco_cruzado_at: recibos?.banco_cruzado_at ?? null },
     impagados: {
       hoy: impagados?.hoy ?? new Date().toISOString().slice(0, 10), empresa: impagados?.empresa ?? 'la empresa', cuotas: impagados?.cuotas ?? [],
       cobros_sin_cuota: impagados?.cobros_sin_cuota ?? [], ajustes: impagados?.ajustes ?? { cada_dias: 3, avisos: 3, reclamar_solo: false },

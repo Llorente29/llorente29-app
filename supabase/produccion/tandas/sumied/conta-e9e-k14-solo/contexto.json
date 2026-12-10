@@ -1,0 +1,30 @@
+{
+ "_que": "E9e · contexto de producción de la tanda (1318), medido en SOLO LECTURA el 10/12 a las 13:30 (Madrid): existen las dos tablas a las que añade una columna que admite nulos (conta_banco_cobro, 398 filas, sin ordenante; conta_cobro_gocardless, 3 filas, sin banco_cruzado_at) y las cuatro funciones que reemplaza con la misma firma, iguales a sus ficheros (md5 de prosrc): _conta_banco_cobro_empresa(uuid) c7b6955ffa7edfcf9848f713b6b63e52 y conta_banco_cobros_datos(uuid) 3203d424a9c4d2065f9fbcfaad223177 y conta_banco_cobros_guardar(uuid,jsonb,text) 11c6e08b4b59b2031a3c756b21f0004b, de la 20261126T0915; conta_recibos_cobros(uuid,text) 2971fc49f28d5a9d6b5839ac8429750b, de la 20261210T0625. Nada en el camino del pedido; la 1318 no está en el historial. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-10T12:30Z",
+ "tanda": {
+  "supabase/migrations/20261210T1318_e9e_k14_solo.sql": "bc39cfe121a9395200a36ea9f6ecd4a8"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_cobro",
+   "public.conta_cobro_gocardless"
+  ],
+  "funciones": [
+   "public._conta_banco_cobro_empresa(uuid)",
+   "public.conta_banco_cobros_datos(uuid)",
+   "public.conta_banco_cobros_guardar(uuid,jsonb,text)",
+   "public.conta_recibos_cobros(uuid,text)"
+  ],
+  "filas": {
+   "public.conta_banco_cobro": 398,
+   "public.conta_cobro_gocardless": 3
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

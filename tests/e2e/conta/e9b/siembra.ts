@@ -53,6 +53,8 @@ export function recibosDelMes(mes: string) {
       cuotas: [{ id: 'PM-E9B-8', estado_gc: 'failed', fecha: cargo, cent: 15730, motivo: 'Sin saldo en la cuenta', causa: 'insufficient_funds', devuelto_el: devuelto, concepto: 'GESTORIA MENSUAL' }] }],
     gocardless_leido_at: `${hoy()}T02:00:00Z`,
     bancos: [{ nombre: 'Banco de Prueba', hasta: dia(-2) }],
+    // E9e · La última pasada de K14 (la de la lectura de cada noche, después de GoCardless).
+    banco_cruzado_at: `${hoy()}T02:19:00Z`,
   }
 }
 
@@ -105,7 +107,7 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string; esc
   await page.route(/\/rest\/v1\/rpc\/(conta_recibos_cobros|conta_impagados)/, (r) => {
     const f = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(r.request().url())![1]
     const cuerpo = (r.request().postDataJSON() ?? {}) as Fila
-    if (f === 'conta_recibos_cobros') return json(r, cuerpo.p_mes === mes ? rec : { mes: cuerpo.p_mes, recibos: [], sin_ficha: [], gocardless_leido_at: rec.gocardless_leido_at, bancos: rec.bancos })
+    if (f === 'conta_recibos_cobros') return json(r, cuerpo.p_mes === mes ? rec : { mes: cuerpo.p_mes, recibos: [], sin_ficha: [], gocardless_leido_at: rec.gocardless_leido_at, bancos: rec.bancos, banco_cruzado_at: rec.banco_cruzado_at })
     return json(r, imp)
   })
   await page.route(/\/rest\/v1\/conta_recobro_parada\?/, (r) => json(r, detalle))

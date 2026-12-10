@@ -59,6 +59,8 @@ export interface Casado {
   cobroCent: number
   /** El mes de la factura: el de la entrada (AAAA-MM). */
   mes: string
+  /** E9e · Quién paga, según el concepto (transferencia, traspaso o Bizum); si no lo dice, null. Solo se enseña: no cambia qué casa. */
+  ordenante: string | null
 }
 
 // ── La vía y quién paga, del concepto ───────────────────────────────────────────────────────────────────────────────
@@ -288,7 +290,8 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
   const out: Casado[] = []
   for (const e of [...entradas].filter((x) => x.importeCent > 0).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id))) {
     const via = viaDe(e.concepto)
-    const base = { entradaId: e.id, fecha: e.fecha, importeCent: e.importeCent, via, mes: e.fecha.slice(0, 7), recibos: [] as Aplicacion[], recargoCent: 0, cobroCent: 0 }
+    const base = { entradaId: e.id, fecha: e.fecha, importeCent: e.importeCent, via, mes: e.fecha.slice(0, 7), recibos: [] as Aplicacion[], recargoCent: 0, cobroCent: 0,
+      ordenante: ordenanteYTexto(e.concepto).ordenante }
     if (via === 'gocardless') { out.push({ ...base, estado: 'gocardless', partyId: null, porque: 'Abono de GoCardless: sus cobros ya están en Sumied' }); continue }
     if (via === 'tarjeta') { out.push({ ...base, estado: 'tarjeta', partyId: null, porque: 'Total de un día del TPV: cobrado con tarjeta, sin asignar' }); continue }
     const d = decisiones.get(e.id)
