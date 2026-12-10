@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  FILTROS_DE_SERIE, cifraMarcada, cifras, construirFilas, cuandoEs, filtrar, filtrosDeCifra, mesesDelSelector, motivoCorto, textoLeido,
+  FILTROS_DE_SERIE, cifraMarcada, cifras, construirFilas, cuandoEs, filtrar, filtrosDeCifra, loQueHara, mesesDelSelector, motivoCorto, operacionesDe, textoLeido,
   type ImpagadosBd, type LineaBd, type ReciboBd, type RecibosBd,
 } from '../../../../../src/modules/conta/facturacion/recibos/modelo'
 
@@ -201,5 +201,58 @@ describe('E9b · A19c: la cuota anulada no es deuda', () => {
       lineas: [{ ...anulada('PMx', 1815), clase: 'sin_cargo' }] })] }, { ...IMPAGADOS, cuotas: [], avisos: [], paradas: [] })
     expect(viejo[0].lineas[0].estado).toBe('Sin cargo')
     expect(viejo[0].debeCent).toBe(1815)
+  })
+})
+
+describe('E9b · paso 2 · las operaciones sin envío', () => {
+  it('se ofrecen solo con lo que se debe y con ficha; nunca sobre un anulado, un sin ficha o lo ya pagado', () => {
+    expect(operacionesDe(por(3))).toEqual({ dice: { puede: true, porque: null }, pausar: { puede: true, porque: null, op: 'pausar' }, incobrable: { puede: true, porque: null } })
+    expect(operacionesDe(por(7)).dice).toEqual({ puede: false, porque: 'Está anulado: no es deuda' })
+    expect(operacionesDe(por(9)).incobrable).toEqual({ puede: false, porque: 'Antes hay que atar el pagador a su cliente' })
+    expect(operacionesDe(por(4)).pausar.puede).toBe(false)
+    expect(operacionesDe(null).dice.porque).toBe('Elige un recibo de la lista')
+  })
+
+  it('con «dice que ha pagado» puesto: no se repite, y «Pausar» pasa a «Seguir con los avisos»', () => {
+    const o = operacionesDe(por(8))
+    expect(o.dice).toEqual({ puede: false, porque: 'Ya dice que ha pagado desde el 07/12' })
+    expect(o.pausar).toMatchObject({ puede: true, op: 'seguir' })
+    expect(por(8)).toMatchObject({ reciboRecobro: 'r8', parada: 'dice_que_ha_pagado', diceDesde: '2026-12-07', sinDineroA5Dias: false })
+  })
+
+  it('lo arrastrado se para en el recibo de su cuota más antigua (donde lo lee el motor), y el incobrable va a todos', () => {
+    expect(por(2)).toMatchObject({ reciboRecobro: 'rnov2', recibosQueDebe: ['rnov2'], parada: null })
+    expect(por(3)).toMatchObject({ reciboRecobro: 'r3', recibosQueDebe: ['r3'] })
+  })
+
+  it('a los 5 días de «dice que ha pagado» sin dinero, aviso a la gestoría (con el día de la parada)', () => {
+    const imp: ImpagadosBd = { ...IMPAGADOS, hoy: '2026-12-12', paradas_detalle: [{ recibo_id: 'r8', parada: 'dice_que_ha_pagado', por: 'Persona Inventada', at: '2026-12-07T09:00:00Z' }] }
+    const f = construirFilas(RECIBOS, imp).find((x) => x.reciboId === 'r8')!
+    expect(f).toMatchObject({ sinDineroA5Dias: true, fase: 'dice', quePasa: 'Desde el 07/12 · a los 5 días el dinero no ha aparecido en el banco: revisarlo con el cliente' })
+    const antes = construirFilas(RECIBOS, { ...imp, hoy: '2026-12-11' }).find((x) => x.reciboId === 'r8')!
+    expect(antes.sinDineroA5Dias).toBe(false)
+  })
+
+  it('pausado: dice quién y cuándo, desde la parada', () => {
+    const imp: ImpagadosBd = { ...IMPAGADOS, paradas: [...IMPAGADOS.paradas, { recibo_id: 'r3', parada: 'pausado' }],
+      paradas_detalle: [{ recibo_id: 'r3', parada: 'pausado', por: 'Persona Inventada', at: '2026-12-09T09:00:00Z' }] }
+    const f = construirFilas(RECIBOS, imp).find((x) => x.reciboId === 'r3')!
+    expect(f).toMatchObject({ fase: 'pausa', dondeVa: 'Avisos en pausa', quePasa: 'Pausado por Persona Inventada el 09/12 · no sale ningún aviso hasta que se siga', parada: 'pausado' })
+    expect(operacionesDe(f).pausar.op).toBe('seguir')
+  })
+
+  it('incobrable: el recibo pasa a «Incobrable», sigue debiendo y ya no ofrece operaciones', () => {
+    const rec: RecibosBd = { ...RECIBOS, recibos: RECIBOS.recibos.map((r) => (r.id === 'r3' ? { ...r, estado: 'incobrable' } : r)) }
+    const f = construirFilas(rec, IMPAGADOS).find((x) => x.reciboId === 'r3')!
+    expect(f).toMatchObject({ estadoTexto: 'Incobrable', fase: 'incobrable', dondeVa: 'Incobrable', debeCent: 27830 })
+    expect(operacionesDe(f).incobrable).toEqual({ puede: false, porque: 'Ya está dado por incobrable: no salen más avisos' })
+    // Lo arrastrado: incobrable cuando lo es el recibo de noviembre (recibos_cerrados de conta_impagados).
+    const f2 = construirFilas(RECIBOS, { ...IMPAGADOS, recibos_cerrados: [{ recibo_id: 'rnov2', estado: 'incobrable' }] }).find((x) => x.reciboId === 'r2')!
+    expect(f2).toMatchObject({ estadoTexto: 'Incobrable', fase: 'incobrable', debeCent: 18150 })
+  })
+
+  it('el diálogo dice lo que hará, con el día del aviso a la gestoría', () => {
+    expect(loQueHara('dice', por(3), HOY)[2]).toBe('Si el 15/12 el dinero no ha aparecido, te avisa aquí, arriba de «Recibos y cobros».')
+    expect(loQueHara('incobrable', por(3), HOY)[1]).toBe('Lo que debe (278,30 €) sigue en «Devuelto: te deben»: no se ha pagado.')
   })
 })

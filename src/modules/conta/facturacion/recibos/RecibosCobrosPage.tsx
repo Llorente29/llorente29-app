@@ -9,26 +9,33 @@
 //   · Con «Solo devueltos», la lista cambia de columnas: debe, por qué se devolvió, antigüedad, dónde va y qué pasa después.
 //   · Arriba, si toca, «Reclamar solo está apagado…» y «Falta el TPV de Redsys…»; y la hora real de la última lectura de
 //     GoCardless y hasta dónde llega el banco.
-// Las operaciones (cobrado por otra vía, reclamar, dice que ha pagado, pausar, incobrable) llegan en los pasos 2 a 4 del
-// E9b: hasta entonces salen en su sitio, apagadas, con «Aún no está en Sumied».
+// Las operaciones sin envío (paso 2): «Dice que ha pagado», «Pausar los avisos» (o «Seguir con los avisos» si ya está
+// parado) e «Incobrable o baja», con las funciones del R24r. Cada una abre su diálogo con «Al guardar, Sumied» (como el
+// del estado 4 de la maqueta) y, al guardar, dice arriba lo que ha pasado con la frase de la base, o el fallo dentro del
+// diálogo (regla 8). «Dice que ha pagado» sin dinero a los 5 días sale arriba como aviso a la gestoría.
+// «Cobrado por otra vía» y «Reclamar ahora» llegan en los pasos 3 y 4: hasta entonces, apagadas.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Ban, CheckCircle2, CircleDollarSign, Download, Euro, Info, Pause, Phone, Printer, RotateCcw, Search, Send } from 'lucide-react'
+import { AlertTriangle, Ban, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
-import { leerRecibos } from './datos'
+import { darIncobrable, leerRecibos, pararRecobro } from './datos'
 import {
+  DIAS_DICE_QUE_HA_PAGADO, FILTROS_DEVUELTOS, loQueHara, operacionesDe, type Operacion,
   FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
 import './recibos.css'
 
 const AUN_NO = 'Aún no está en Sumied: llega en el siguiente paso del E9b'
+
+const TITULO_OP: Readonly<Record<Operacion, string>> = { dice: 'Dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Incobrable o baja' }
+const BOTON_OP: Readonly<Record<Operacion, string>> = { dice: 'Guardar: dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Dar por incobrable' }
 const RECLAMAR_APAGADO = 'Reclamar solo está apagado: los avisos no salen; Sumied enseña lo que saldría. Lo enciende Julio en Ajustes › Cobros.'
 const FALTA_TPV = 'Falta el TPV de Redsys: los avisos van con los datos de transferencia, sin enlace de pago'
 
@@ -95,7 +102,36 @@ export default function RecibosCobrosPage() {
   const fila = lista[i] ?? null
   const tabla = useRef<HTMLDivElement>(null)
 
+  // Las operaciones sin envío: el diálogo abierto, si está guardando, su fallo y lo último hecho (arriba, con contenido).
+  const [dialogo, setDialogo] = useState<{ op: Operacion; f: FilaRecibo } | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  const [fallo, setFallo] = useState<string | null>(null)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const ops = operacionesDe(fila)
+  const abrir = (op: Operacion) => { if (fila) { setFallo(null); setDialogo({ op, f: fila }) } }
+  const guardar = async () => {
+    if (!dialogo || guardando) return
+    const { op, f } = dialogo
+    setGuardando(true)
+    setFallo(null)
+    try {
+      let frase: string
+      if (op === 'incobrable') frase = await darIncobrable(f.recibosQueDebe, null)
+      else frase = await pararRecobro(f.reciboRecobro!, op === 'dice' ? 'dice_que_ha_pagado' : op === 'pausar' ? 'pausado' : null, null)
+      const extra = op === 'dice' ? ` Si el ${ddmm(sumarDiasA(hoy, DIAS_DICE_QUE_HA_PAGADO))} no ha aparecido, te lo avisa aquí.` : ''
+      setHecho(`${f.numero} · ${f.nombre}: ${frase}${extra}`)
+      setDialogo(null)
+      recargar()
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : String(e))
+    } finally {
+      setGuardando(false)
+    }
+  }
+
   // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
+  // Lo hecho se va solo a los 6 segundos (Julio, 10/12); la × lo quita antes.
+  useEffect(() => { if (!hecho) return; const t = window.setTimeout(() => setHecho(null), 6000); return () => window.clearTimeout(t) }, [hecho])
   useEffect(() => { if (datos) document.documentElement.dataset.e9Ms = String(datos.ms) }, [datos])
   useEffect(() => { tabla.current?.querySelector('tr.sel')?.scrollIntoView({ block: 'nearest' }) }, [i, lista])
 
@@ -106,6 +142,7 @@ export default function RecibosCobrosPage() {
   const tpv = !!datos?.impagados.tpv
 
   const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (dialogo) { if (e.key === 'Escape' && !guardando) { e.preventDefault(); setDialogo(null) } return }
     if ((e.target as HTMLElement).closest('input, select')) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
@@ -138,6 +175,11 @@ export default function RecibosCobrosPage() {
   const op = (icono: ReactNode, texto: string, prim = false) => (
     <button type="button" className={`op${prim ? ' prim2' : ''}`} aria-disabled="true" title={AUN_NO}>{icono}{texto}</button>
   )
+  const opViva = (icono: ReactNode, texto: string, d: { puede: boolean; porque: string | null }, cual: Operacion) => (
+    <button type="button" className="op" aria-disabled={!d.puede} title={d.porque ?? undefined} data-op={cual} onClick={() => d.puede && abrir(cual)}>{icono}{texto}</button>
+  )
+  const sinDinero = filas.filter((f) => f.sinDineroA5Dias)
+  const textoSinDinero = `${sinDinero.length === 1 ? 'Un cliente dice que ha' : `${sinDinero.length} clientes dicen que han`} pagado y a los ${DIAS_DICE_QUE_HA_PAGADO} días el dinero no ha aparecido: ${sinDinero.map((f) => `${f.numero} ${f.nombre} (desde el ${ddmm(f.diceDesde!)})`).join(' · ')}`
 
   return (
     <section className="e9" aria-label="Recibos y cobros" onKeyDown={teclas} tabIndex={-1} data-pantalla="recibos-y-cobros" data-cargada={datos ? 'si' : 'no'}>
@@ -160,10 +202,28 @@ export default function RecibosCobrosPage() {
         </div>
       </div>
 
-      {solo && datos && (!reclamarSolo || !tpv) && (
+      {/* Lo hecho: flota encima del contenido, debajo de la barra de herramientas (no empuja la lista) y se va solo a los 6 s. */}
+      <div className="flota">
+        {hecho && (
+          <div className="hecho" role="status" data-hecho="">
+            <CircleCheck aria-hidden="true" /><span className="t" title={hecho}>{hecho}</span>
+            <button type="button" className="cerrar" aria-label="Quitar el aviso" onClick={() => setHecho(null)}><X aria-hidden="true" /></button>
+          </div>
+        )}
+      </div>
+
+      {/* Los avisos que se quedan, en UNA línea: primero el rojo (5 días sin dinero), luego «Reclamar solo» y el TPV. */}
+      {(sinDinero.length > 0 || (solo && datos && (!reclamarSolo || !tpv))) && (
         <div className="apag" role="status">
-          {!reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Reclamar solo está apagado:</b> {RECLAMAR_APAGADO.replace('Reclamar solo está apagado: ', '')}</span></span>}
-          {!tpv && <span className="tpv" title={FALTA_TPV}><AlertTriangle aria-hidden="true" /><span className="t">{FALTA_TPV}</span></span>}
+          {sinDinero.length > 0 && (
+            <span className="a5" role="alert" data-sin-dinero="" title={textoSinDinero}>
+              <AlertTriangle aria-hidden="true" />
+              <span className="t"><b>{textoSinDinero.slice(0, textoSinDinero.indexOf(':') + 1)}</b>{textoSinDinero.slice(textoSinDinero.indexOf(':') + 1)}</span>
+              <button type="button" className="btn" onClick={() => { setFiltros(FILTROS_DEVUELTOS); setElegida(sinDinero[0].clave) }}>Verlos</button>
+            </span>
+          )}
+          {solo && !reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Reclamar solo está apagado:</b> {RECLAMAR_APAGADO.replace('Reclamar solo está apagado: ', '')}</span></span>}
+          {solo && !tpv && <span className="tpv" title={FALTA_TPV}><AlertTriangle aria-hidden="true" /><span className="t">{FALTA_TPV}</span></span>}
         </div>
       )}
 
@@ -255,13 +315,41 @@ export default function RecibosCobrosPage() {
           <div className="h">Operaciones</div>
           {op(<Euro aria-hidden="true" />, 'Cobrado por otra vía', true)}
           {op(<Send aria-hidden="true" />, 'Reclamar ahora')}
-          {op(<Phone aria-hidden="true" />, 'Dice que ha pagado')}
-          {op(<Pause aria-hidden="true" />, 'Pausar los avisos')}
-          {op(<Ban aria-hidden="true" />, 'Incobrable o baja')}
+          {opViva(<Phone aria-hidden="true" />, 'Dice que ha pagado', ops.dice, 'dice')}
+          {ops.pausar.op === 'seguir'
+            ? opViva(<Play aria-hidden="true" />, 'Seguir con los avisos', ops.pausar, 'seguir')
+            : opViva(<Pause aria-hidden="true" />, 'Pausar los avisos', ops.pausar, 'pausar')}
+          {opViva(<Ban aria-hidden="true" />, 'Incobrable o baja', ops.incobrable, 'incobrable')}
         </div>
         <DatosRecibo f={fila} />
         <Seguimiento f={fila} />
       </div>
+
+      {dialogo && (
+        <>
+          <div className="velo" onClick={() => !guardando && setDialogo(null)} />
+          <div className="dlg dlg-op" role="dialog" aria-modal="true" aria-label={TITULO_OP[dialogo.op]}>
+            <header>
+              {dialogo.op === 'dice' ? <Phone aria-hidden="true" /> : dialogo.op === 'pausar' ? <Pause aria-hidden="true" /> : dialogo.op === 'seguir' ? <Play aria-hidden="true" /> : <Ban aria-hidden="true" />}
+              <h2>{TITULO_OP[dialogo.op]} · {dialogo.f.nombre}</h2>
+              <span className="nchip">Debe {euros(dialogo.f.debeCent + dialogo.f.recargoCent)}</span>
+            </header>
+            <div className="dlg-c">
+              <p className="otro">Recibo <span className="mono">{dialogo.f.numero}</span> · {dialogo.f.dondeVa ?? 'Sin avisos'}{dialogo.f.quePasa ? ` · ${dialogo.f.quePasa}` : ''}</p>
+              <h3>Al guardar, Sumied</h3>
+              <ul className="hara">
+                {loQueHara(dialogo.op, dialogo.f, hoy).map((t) => <li key={t}><CircleCheck aria-hidden="true" /><span>{t}</span></li>)}
+              </ul>
+              {fallo && <p className="fallo" role="alert"><AlertTriangle aria-hidden="true" />No se ha guardado: {fallo}</p>}
+            </div>
+            <footer>
+              <span className="izq"><Info aria-hidden="true" />No se manda nada al cliente.</span>
+              <button type="button" className="btn" onClick={() => setDialogo(null)} disabled={guardando}>Cancelar</button>
+              <button type="button" className="prim" onClick={guardar} disabled={guardando} autoFocus>{guardando ? 'Guardando…' : BOTON_OP[dialogo.op]}</button>
+            </footer>
+          </div>
+        </>
+      )}
 
       <div className="st">
         <span><kbd>↑</kbd><kbd>↓</kbd> recibo</span><span><kbd>Intro</kbd> abrir el cliente</span><span><kbd>F7</kbd> cobrado por otra vía</span><span><kbd>F8</kbd> reclamar</span>
@@ -270,6 +358,8 @@ export default function RecibosCobrosPage() {
     </section>
   )
 }
+
+const sumarDiasA = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 
 function Campo({ rotulo, valor, ancho, mono = false }: { rotulo: string; valor: string; ancho?: boolean; mono?: boolean }) {
   return <div className={`f${ancho ? ' s2' : ''}`}><label>{rotulo}</label><div className="in"><input className={mono ? 'mono' : undefined} value={valor} readOnly aria-label={rotulo} title={valor} /></div></div>
