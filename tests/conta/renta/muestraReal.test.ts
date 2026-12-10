@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { leerMuestra, compararCaso } from '../../../src/modules/conta/renta/motor/muestra'
+import { leerMuestra, leerRepetidas, compararCaso } from '../../../src/modules/conta/renta/motor/muestra'
 import { PARAMETROS_2025 } from '../../../src/modules/conta/renta/motor/parametros2025'
 
 const dir = process.env.RENTA_MUESTRA ?? ''
@@ -11,7 +11,9 @@ const dir = process.env.RENTA_MUESTRA ?? ''
 describe.skipIf(!dir || !existsSync(dir))('Motor de Renta contra rentas reales de 2025', () => {
   it('informa de cada casilla que no cuadra', () => {
     const casos = readdirSync(dir).filter((f) => f.endsWith('.txt')).flatMap((f) => leerMuestra(readFileSync(join(dir, f), 'utf8')))
-    const res = casos.map((c) => compararCaso(c, PARAMETROS_2025))
+    const fRep = join(dir, 'repetidas.rep')
+    const rep = existsSync(fRep) ? leerRepetidas(readFileSync(fRep, 'utf8')) : {}
+    const res = casos.map((c) => compararCaso(c, PARAMETROS_2025, rep[c.n]))
     const total = res.reduce((a, r) => a + r.comparadas, 0)
     const mal = res.reduce((a, r) => a + r.diferencias.length, 0)
     const enteras = res.filter((r) => r.diferencias.length === 0).length
