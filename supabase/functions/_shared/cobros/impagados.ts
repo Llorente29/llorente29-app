@@ -10,6 +10,8 @@
 //     siguiente, no paga la devuelta: lo comprueba la medición del 09/12, mismo importe todos los meses);
 //   · el banco (K14): un cobro casado a esa cuota (conta_banco_cobro_recibo);
 //   · «pagado por otra vía», apuntado a mano (conta_gc_cobro_otra_via);
+//   · A19b: un cargo nuevo de GoCardless por ella (suelto, mismo mandato, importe y concepto). Las tres las decide un solo
+//     sitio, _conta_cuota_devuelta_pagada (la 20261210T0533), igual para la lista del mes y para aquí;
 //   · la tarjeta asignada a su ficha, o un cobro del banco casado a su ficha pero no a una cuota: no dicen qué cuota pagan,
 //     así que no se dan por pagado seguro. Se aplican a la cuota pendiente más antigua de ese cliente (regla de Julio del
 //     26/11) y la cuota queda «cubierta, por revisar»: no se le reclama, no cuenta en «Te deben» y va a revisar.
@@ -49,8 +51,8 @@ export interface CuotaDevuelta {
   devueltoEl: string | null
   cent: number
   motivo: string | null
-  /** Pagada con certeza por esta vía, atada a ESTA cuota. */
-  pagadoPor: 'otra_via' | 'banco' | null
+  /** Pagada con certeza por esta vía, atada a ESTA cuota (A19b: también un cargo nuevo de GoCardless por ella). */
+  pagadoPor: 'otra_via' | 'banco' | 'gocardless' | null
   pagadoEl: string | null
   /** El correo de su ficha, si vale. */
   correo: string | null
@@ -94,7 +96,7 @@ export interface CuotaClasificada extends CuotaDevuelta {
 
 const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`
 const VIA_EN_PALABRAS: Readonly<Record<string, string>> = {
-  otra_via: 'otra vía (apuntado a mano)', banco: 'el banco', gocardless: 'GoCardless', tarjeta: 'tarjeta', transferencia: 'transferencia', traspaso: 'traspaso',
+  otra_via: 'otra vía (apuntado a mano)', banco: 'el banco', gocardless: 'un cargo nuevo de GoCardless', tarjeta: 'tarjeta', transferencia: 'transferencia', traspaso: 'traspaso',
   bizum: 'Bizum', cajero: 'cajero',
 }
 
