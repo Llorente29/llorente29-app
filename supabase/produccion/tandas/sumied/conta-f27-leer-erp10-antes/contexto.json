@@ -1,0 +1,17 @@
+{
+ "_que": "F27 · Antes de emitir, Sumied vuelve a leer ERP10 · contexto de producción medido en SOLO LECTURA el 10/12 con la consulta de analizar.mjs sql-contexto (CAMINO_TABLAS y CAMINO_FUNCIONES del workflow). La 1400 añade dos funciones que no existen; la 1401 cambia conta_venta_corregir y conta_venta_emitir con la misma firma (un trozo exacto cada una, respaldo antes: _respaldar_funcion existe). Ninguna escribe filas. customer_invoice_counter, 19 filas estimadas (20 contadas). Nada en el camino del pedido; ninguna en el historial.",
+ "medido": "2026-12-10T13:20Z",
+ "tanda": {
+  "supabase/migrations/20261210T1400_f27_numerar_con_erp10_leido.sql": "f1db47243ab8eb1bc2727743af2cea7f",
+  "supabase/migrations/20261210T1401_f27_rectificativas_en_la_serie_2.sql": "e5f589a9274b4c46b043a8403abdda32"
+ },
+ "contexto": {
+  "tablas": ["public.customer_invoice_counter"],
+  "funciones": [],
+  "filas": {"public.customer_invoice_counter": 19},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}
