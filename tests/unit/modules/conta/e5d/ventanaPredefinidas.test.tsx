@@ -12,7 +12,8 @@ import type { EstadoPredefinidas } from '@/modules/conta/nucleo/definiciones/use
 import { borradorDe as borradorParam, type DatosParametros } from '@/modules/conta/lib/parametrosEmpresa'
 import { borradorDe, deSiempre, type Predefinida } from '@/modules/conta/lib/predefinidas'
 
-const DATOS: DatosParametros = { conPerfil: true, criterioCaja: false, sii: false, planPymes: true, digitos: 8, prorrata: null, niveles: null }
+const DATOS: DatosParametros = { conPerfil: true, criterioCaja: false, sii: false, planPymes: true, digitos: 8, prorrata: null, niveles: null,
+  origen: { criterioCaja: 'empresa', sii: 'empresa', prorrata: 'empresa' }, despacho: null }
 const nada = () => {}
 const REC: Predefinida = { ...deSiempre('recibidas'), id: 'r2', origen: 'empresa' }
 const ALQ: Predefinida = { ...deSiempre('recibidas'), id: 'r4', serie: 4, nombre: 'Alquileres', porDefecto: false, subcuenta: '62100000', subcuentaNombre: 'Arrendamientos y cánones', ivaDeducible: true, ivaDeduciblePct: 50, origen: 'empresa' }
@@ -35,9 +36,9 @@ const pinta = (e: EstadoPredefinidas) => renderToStaticMarkup(
 describe('E5d · la pestaña «Facturas predefinidas»', () => {
   const html = pinta(estado(REC))
 
-  it('la pestaña ya no sale apagada; solo Asignación de cuentas', () => {
+  it('la pestaña ya no sale apagada; ninguna lo está (E5e2 encendió Asignación de cuentas)', () => {
     expect(html).toMatch(/role="tab" aria-selected="true" data-on="si">Facturas predefinidas</)
-    expect(html).toMatch(/data-apagada="si"[^>]*>Asignación de cuentas</)
+    expect(html).not.toContain('data-apagada="si"')
     expect(html).not.toContain('<b>Aún no está en Sumied.</b>')
   })
   it('la lista como ERP10: serie, nombre, tipo, por defecto, subcuenta (o la del proveedor) y serie cobro/pago; con nueva y borrar', () => {

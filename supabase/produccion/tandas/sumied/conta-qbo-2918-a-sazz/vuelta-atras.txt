@@ -1,0 +1,4 @@
+# Vuelta atrás de la 1000 (la 2918 al 894): todo como estaba desde su respaldo, la cadena con las huellas de antes (los 10
+# de la A21b, otra vez sin cuadrar, como estaban) y lo validado después, encadenado detrás; fuera la tabla de respaldo.
+cuenta: scripts/conta/produccion/cuentas/qbo-2918-a-sazz.sql
+supabase/vuelta-atras/20261217T1000_qbo_2918_a_sazz.down.sql

@@ -1,0 +1,19 @@
+# E5e parte 2 · Definiciones › Parámetros › Asignación de cuentas: la pantalla (maqueta E5 pestaña 2). Va DESPUÉS de la
+# tanda de la E5e parte 1 (#1079, conta-e5e-asignacion-cuentas) ya aplicada: sin ella, la 0200 para sin tocar nada.
+# Rama conta/e5e2-asignacion-pantalla. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0200  ENCIENDE la serie de los asientos automáticos (sembrada con la 4 de hoy) y la base de suplidos (sembrada con la
+#         555…01 que abre hoy un suplido nuevo). AÑADE las funciones para cambiar desde la pantalla la serie, el IVA por %
+#         (nueva, cambiar, borrar: los enlaces de cada tipo de IVA) y, en conta_asignacion_guardar, la retención de
+#         recibidas (el enlace de su tipo) y la 4751 de cierre del 111/115/123 (su ficha). CAMBIA en caliente, con un
+#         solo trozo medido, el asiento del 303 (lee la serie) y el alta de la 555 de un suplido (desde la base).
+#         Nada en el camino del pedido.
+#
+# Nada cambia hasta que alguien toca la pantalla: la prueba de staging lo comprueba empresa a empresa (las cuentas de
+# antes, la serie 4, la misma 555) y que los dos cuerpos, con el trozo vuelto atrás, son los medidos en producción.
+# El real lo lanza Julio. Vuelta atrás: el vuelta-atras.txt.
+#
+# La 0100 (la tanda de la #1079) ya está en main, en staging y en producción (historial con su huella, 09/12): esta tanda
+# lleva solo la 0200, sobre ella.
+cuenta: scripts/conta/produccion/cuentas/e5e2-asignacion-pantalla.sql
+supabase/migrations/20261217T0200_e5e2_asignacion_pantalla.sql

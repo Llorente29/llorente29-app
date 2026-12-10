@@ -1,0 +1,33 @@
+{
+ "_que": "E5e parte 2 · contexto VUELTO A MEDIR en PRODUCCIÓN en SOLO LECTURA el 09/12 (Supabase, execute_sql), con la 0100 de la #1079 ya aplicada, con la consulta de analizar.mjs sql-contexto y el CAMINO_TABLAS/CAMINO_FUNCIONES del workflow. La 0100 está en el historial con su huella (8829bd1b…): la tanda ya solo lleva la 0200 (y su vuelta atrás, solo la de la 0200). Existen la tabla conta_asignacion_cuenta (120 filas: 10 empresas, auto_serie y suplidos sin valor) y las cuatro funciones de la 0100 que la 0200 reemplaza con la misma firma; nada de lo que crea la 0200. Los dos cuerpos que cambia por trozo medido tienen el trozo una sola vez y sin pasar: conta_impuesto_303_contabilizar md5 01f0dec8fbaab1541eb1532aad528b74 (con el trozo de la 0100 vuelto atrás, e87ab1b179d6daf46f0e0a8737282e77, el que compara la prueba de staging) y _conta_qbo_cuenta_555 c55ada676aaf8bf1d2d04589a03823b0. Nada en el camino del pedido. Con la 0100 ya en producción, la 0200 reemplaza cuatro funciones que EXISTEN (misma firma): ahora las guarda con _respaldar_funcion antes y su vuelta atrás las restaura del respaldo. El analizador: «AUTORIZO», por las dos siembras (update de la serie 4 y de la base de suplidos en las filas vacías de conta_asignacion_cuenta que dejó la 0100, 120 filas): el real se lanza con «autorizo».",
+ "medido": "2026-12-09",
+ "tanda": {
+  "supabase/migrations/20261217T0200_e5e2_asignacion_pantalla.sql": "ae737012dbe6ea16456ad79f7a570bb3"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_asignacion_cuenta"
+  ],
+  "funciones": [
+   "public._conta_asignacion_casillas()",
+   "public.conta_asignacion_cuentas(uuid)",
+   "public.conta_asignacion_guardar(uuid,text,text,text)",
+   "public.conta_cuenta_asignada(uuid,text)"
+  ],
+  "filas": {
+   "public.conta_asignacion_cuenta": 120
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": [
+   {
+    "version": "20261217T0100_e5e_asignacion_cuentas",
+    "huella": "-- huella md5:8829bd1b8e9180a76e75b1850ddd0862"
+   }
+  ]
+ }
+}

@@ -30,6 +30,10 @@ on:
         description: 'Otro modelo que el de ocr-albaran (vacío: el mismo, MODELO_VISION).'
         required: false
         default: ''
+      repaso:
+        description: 'H55: modelo de repaso para lo que no pasa las comprobaciones (vacío: sin repaso).'
+        required: false
+        default: ''
 
 concurrency:
   group: leer-con-modelo-d01
@@ -52,6 +56,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           VISION_MODEL: ${{ inputs.modelo }}
+          REPASO_MODEL: ${{ inputs.repaso }}
           FACTURAS: ${{ inputs.facturas }}
         run: |
           set -euo pipefail

@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { guardarPreferencias, leerContexto, leerPreferencias } from '@/modules/conta/services/esqueletoService'
 import { DE_SERIE, deNavegador, type Preferencias } from './preferencias'
-import type { Contexto } from './productos'
+import type { Analitica, Contexto } from './productos'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
 
@@ -77,6 +77,8 @@ export function refrescarContextoEsqueleto(): void {
 export function useContextoEsqueleto(accountId: string | null, companyId: string | null) {
   const clave = accountId ? `${accountId}:${companyId ?? ''}` : null
   const [estado, setEstado] = useState<{ clave: string | null; ctx: Contexto; error: string | null }>({ clave: null, ctx: CONTEXTO_VACIO, error: null })
+  // F25 · La analítica llega antes que el resto del contexto (leerContexto la dice en cuanto la sabe).
+  const [temprana, setTemprana] = useState<{ clave: string; analitica: Analitica | null } | null>(null)
   const [vuelta, setVuelta] = useState(0)
   useEffect(() => {
     const f = () => setVuelta((v) => v + 1)
@@ -86,12 +88,23 @@ export function useContextoEsqueleto(accountId: string | null, companyId: string
   useEffect(() => {
     if (!accountId || !clave) return
     let vivo = true
-    leerContexto(accountId, companyId)
+    leerContexto(accountId, companyId, (analitica) => { if (vivo) setTemprana({ clave, analitica }) })
       .then((ctx) => { if (vivo) setEstado({ clave, ctx, error: null }) })
       .catch((e: unknown) => { if (vivo) setEstado({ clave, ctx: CONTEXTO_VACIO, error: e instanceof Error ? e.message : String(e) }) })
     return () => { vivo = false }
   }, [accountId, companyId, clave, vuelta])
   const alDia = estado.clave === clave
   // listo: ya se sabe lo de esta empresa (hasta entonces, lo de hostelería ni sale ni se niega).
-  return { ctx: alDia ? estado.ctx : CONTEXTO_VACIO, error: alDia ? estado.error : null, listo: alDia && estado.error === null }
+  const deTemprana = temprana && temprana.clave === clave ? temprana : null
+  return {
+    ctx: alDia ? estado.ctx : CONTEXTO_VACIO, error: alDia ? estado.error : null, listo: alDia && estado.error === null,
+    /**
+     * F25 · Los ejes de analítica de esta empresa y si ya se saben: en cuanto se leen (antes que el resto del
+     * contexto), o al acabar de leerlo (también si falla: entonces null, «como antes del S01»).
+     */
+    analitica: {
+      sabida: alDia || !!deTemprana,
+      ejes: alDia && estado.error === null ? estado.ctx.analitica ?? null : deTemprana?.analitica ?? null,
+    },
+  }
 }

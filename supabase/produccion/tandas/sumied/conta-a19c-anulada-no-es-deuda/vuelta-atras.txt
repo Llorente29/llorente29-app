@@ -1,0 +1,4 @@
+# A19c · la vuelta atrás de la 0624: los recibos de los meses rehechos como estaban (desde su respaldo, fila a fila) y
+# conta_impagados y la función de igualar de antes (desde su respaldo).
+cuenta: scripts/conta/produccion/cuentas/a19c-anulada-no-es-deuda.sql
+supabase/vuelta-atras/20261210T0624_a19c_anulada_no_es_deuda.down.sql

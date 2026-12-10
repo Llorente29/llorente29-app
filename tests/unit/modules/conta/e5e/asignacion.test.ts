@@ -87,8 +87,8 @@ describe('E5e · 3 · lo que lee la pestaña', () => {
   it('la lista, tal cual la da la base', () => {
     expect(casilla(a, '303_acreedor')).toMatchObject({ subcuenta: '47500000', origen: 'empresa', enSumied: true, donde: 'tabla' })
     expect(casilla(a, 'auto_pyg')).toMatchObject({ subcuenta: null, enSumied: false })
-    expect(a.iva).toEqual([{ pct: 21, trato: 'taxed', soportado: '47200021', soportadoNombre: 'IVA soportado 21 %', repercutido: '47700021', repercutidoNombre: 'IVA repercutido 21 %', tipos: 1 }])
-    expect(asignacionDe(null)).toEqual({ casillas: [], iva: [] })
+    expect(a.iva).toEqual([{ pct: 21, trato: 'taxed', soportado: '47200021', soportadoNombre: 'IVA soportado 21 %', repercutido: '47700021', repercutidoNombre: 'IVA repercutido 21 %', tipos: 1, editable: true }])
+    expect(asignacionDe(null)).toEqual({ casillas: [], iva: [], series: [], tiposIva: [] })
   })
 
   it('de dónde sale cada cuenta, y qué se cambia aquí', () => {
@@ -97,7 +97,8 @@ describe('E5e · 3 · lo que lee la pestaña', () => {
     expect(textoOrigen(casilla(a, '111_cierre')!)).toBe('de la ficha de su 4751')
     expect(textoOrigen(casilla(a, 'ret_rec_profesionales')!)).toBe('de su tipo de retención')
     expect(textoOrigen(casilla(a, 'auto_pyg')!)).toBeNull()
-    expect(['303_acreedor', '303_deudor', '111_cierre', 'ret_rec_profesionales', 'auto_pyg'].map((k) => seCambiaAqui(casilla(a, k)!))).toEqual([true, true, false, false, false])
+    // E5e2: la del modelo y la de su tipo de retención también se cambian aquí (cada una en su sitio de siempre).
+    expect(['303_acreedor', '303_deudor', '111_cierre', 'ret_rec_profesionales', 'auto_pyg'].map((k) => seCambiaAqui(casilla(a, k)!))).toEqual([true, true, true, true, false])
   })
 
   it('una subcuenta escrita: vacía vuelve a la de siempre; solo números, de 3 a 12', () => {
