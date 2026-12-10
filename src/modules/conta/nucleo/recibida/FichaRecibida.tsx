@@ -157,7 +157,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const { accountId, userId, userName } = useCuentaConta()
   const { activa } = useEmpresas()
   // K13r · Local, Marca y Plataforma salen en la contrapartida solo encendidos en la empresa (Julio, 05/12; Definiciones › Analítica).
-  const { local: ejeLocal, marca: ejeMarca, plataforma: ejePlataforma } = useAnalitica()
+  // F25 · Y no se inventan: mientras no se sabe la analítica de la empresa, la ficha espera (sin pintar Local/Marca «por si
+  // acaso» y quitarlos después, que movía todo lo de debajo mientras se escribía).
+  const { local: ejeLocal, marca: ejeMarca, plataforma: ejePlataforma, sabida: analiticaSabida } = useAnalitica()
   const conAnalitica = !!(ejeLocal || ejeMarca || ejePlataforma)
   const hoy = hoyEnMadrid()
   const [vuelta, setVuelta] = useState(0)
@@ -871,7 +873,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // nueva, la primera casilla de la pantalla (K11b: la fecha de la factura). Se vuelve a mirar cada vez que la ficha termina de pintarse o aparece la duda (la duda puede
   // llegar antes que la ficha), una vez por factura, y nunca encima de lo que alguien ya ha empezado a escribir en ella.
   const claveFicha = aMano ? 'nueva' : invoiceId
-  const pintada = aMano ? proveedoresL !== null : (!!fac && !!ficha)
+  const pintada = analiticaSabida && (aMano ? proveedoresL !== null : (!!fac && !!ficha))
   const focoPuesto = useRef('')
   const tocada = useRef('')
   // Quien empieza a escribir o pulsa en esta factura ya ha elegido dónde está: el foco no se le mueve.
@@ -904,7 +906,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     return <>{completa && <p className="kf-aviso" data-tono="ok"><button type="button" className="kf-enlace" onClick={() => setCompleta(false)}>‹ Volver a la ficha nueva</button></p>}<RevisarFacturaPage /></>
   }
   if (!aMano && f.error) return <div className="kf-ficha"><p className="kf-aviso" data-tono="mal">No se ha podido abrir la factura: {f.error}</p></div>
-  const cargando = !aMano && (!fac || !ficha)
+  // F25 · También mientras no se sabe la analítica: lo que se pinta ya no se mueve cuando llega.
+  const cargando = !analiticaSabida || (!aMano && (!fac || !ficha))
 
   // ── Lo que se pinta ──
   const ponerIva = (i: number, c: Partial<LineaIva>, rehacer = true) => {
@@ -1128,7 +1131,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               </section>
             )}
             <div className="kr-pantalla">
-              {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : (
+              {/* F25 · La nueva, mientras se sabe la analítica (unas décimas): el sitio en blanco, sin texto que aparezca y se vaya. */}
+              {cargando ? (aMano ? <div className="kr-espera" aria-busy="true" aria-label="Preparando la ficha" data-prueba="ficha-esperando" />
+                : <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p>) : (
               <div {...senalarDesdeLaFicha} className="kr-lienzo" data-analitica={conAnalitica ? 'si' : 'no'} data-ejes={[ejeLocal && 'local', ejeMarca && 'marca', ejePlataforma && 'plataforma'].filter(Boolean).join(' ')} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2), ...(piel ? { ['--krp-iva-mas' as string]: String(Math.max(0, b.iva.length + (soloLectura ? 0 : 1) - 1)) } : {}) } as CSSProperties}>
               <fieldset className="kf-solo-lectura kr-campos" disabled={soloLectura} data-solo-lectura={soloLectura ? 'si' : undefined}>
                 {/* ── Datos factura (17b: tres filas) ── */}

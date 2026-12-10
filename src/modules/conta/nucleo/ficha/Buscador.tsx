@@ -29,9 +29,27 @@ export function Buscador<T>({ id, valor, ponerTexto, lista, texto, elegir, etiqu
   inicial?: () => T[]
 }) {
   const caja = useRef<HTMLDivElement>(null)
-  /** Se sale de la casilla: la lista se cierra, salvo si el foco se queda dentro (las casillas de «crear»). */
-  const alSalir = (e: React.FocusEvent) => { if (!caja.current?.contains(e.relatedTarget as Node | null)) setTimeout(() => setAbierta(false), 150) }
+  /**
+   * Se sale de la casilla: la lista se cierra, salvo si el foco se queda dentro (las casillas de «crear»).
+   * F25 · Y solo si se ha salido DE VERDAD. Al llegar el contexto de la empresa, el marco se vuelve a pintar y la casilla
+   * pierde el foco un instante y lo recupera sin que la persona haga nada (e2e 48347543782: la casilla, con el foco y
+   * «5720»; la lista, cerrada). Este blur era lo único que podía cerrarla —no hubo Esc, ni Intro, ni elegir— y la cerraba
+   * a los 150 ms aunque el foco ya hubiera vuelto. Ahora se mira dónde está el foco al cumplirse el plazo; y si la lista
+   * se cerró por salir y el foco vuelve a la casilla, se abre otra vez.
+   */
+  const cerrarSiSeFue = () => setTimeout(() => {
+    const dentro = !!caja.current && caja.current.contains(document.activeElement)
+    if (dentro && document.hasFocus()) return
+    cerradaAlSalir.current = abiertaAhora.current
+    setAbierta(false)
+  }, 150)
+  const alSalir = (e: React.FocusEvent) => { if (!caja.current?.contains(e.relatedTarget as Node | null)) cerrarSiSeFue() }
   const [abierta, setAbierta] = useState(abrir)
+  const abiertaAhora = useRef(abrir)
+  useEffect(() => { abiertaAhora.current = abierta })
+  /** Se cerró por salir (no por elegir ni por Esc): si el foco vuelve a la casilla, la lista vuelve a estar abierta. */
+  const cerradaAlSalir = useRef(false)
+  const alVolver = () => { if (cerradaAlSalir.current) { cerradaAlSalir.current = false; setAbierta(true) } }
   const [sel, setSel] = useState(0)
   const [conLupa, setConLupa] = useState(false)
   const [enfocadaCon, setEnfocadaCon] = useState(0)
@@ -65,7 +83,7 @@ export function Buscador<T>({ id, valor, ponerTexto, lista, texto, elegir, etiqu
     <div className={`kf-con-sugerencias${lupa ? ' kp-con-lupa' : ''}`} ref={caja} onBlur={crear ? alSalir : undefined}>
       <input id={id} data-casilla value={valor} aria-label={etiqueta} data-cuenta={cuenta ?? undefined} data-duda={duda ? 'si' : undefined} placeholder={placeholder}
         autoComplete="off" role="combobox" aria-expanded={abierta} aria-controls={`${id}-lista`}
-        onChange={(e) => { ponerTexto(e.target.value); setAbierta(true); setConLupa(false); setSel(0); pendiente.current = false; setIntroPendiente(false) }} onKeyDown={teclas} onBlur={crear ? undefined : () => setTimeout(() => setAbierta(false), 150)} />
+        onChange={(e) => { ponerTexto(e.target.value); setAbierta(true); setConLupa(false); setSel(0); pendiente.current = false; setIntroPendiente(false) }} onKeyDown={teclas} onBlur={crear ? undefined : cerrarSiSeFue} onFocus={alVolver} />
       {lupa && (
         <button type="button" className="kp-lupa-boton" tabIndex={-1} aria-label={`Buscar ${etiqueta.toLowerCase()}`}
           onMouseDown={(e) => e.preventDefault()} onClick={() => { setAbierta(true); setConLupa(true); setSel(0); document.getElementById(id)?.focus() }}>
