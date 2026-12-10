@@ -1,0 +1,20 @@
+{
+ "_que": "CRM01 · El núcleo del CRM · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: no en producción (esta sesión no lee producción). La 1830 y la 1832 solo añaden tablas y funciones conta_crm_* nuevas: ninguna existe hoy y ninguna escribe en filas que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-10T18:18Z",
+ "tanda": {
+  "supabase/migrations/20261210T1830_crm01_nucleo.sql": "f9285a967c0480df0176af5ef76c4d1a",
+  "supabase/migrations/20261210T1832_crm02_plantillas.sql": "c94b822b8d8537aef0dd188e371fd193"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

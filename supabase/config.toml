@@ -453,6 +453,13 @@ verify_jwt = false
 [functions.conta-crm-aviso]
 verify_jwt = false
 
+# CW1 · CRM · WhatsApp: llama Meta (firma X-Hub-Signature-256) o el repaso (x-cron-secret), sin sesión.
+[functions.conta-crm-wa-webhook]
+verify_jwt = false
+
+[functions.conta-crm-wa-enviar]
+verify_jwt = false
+
 [functions.conta-gocardless-aviso]
 verify_jwt = false
 
