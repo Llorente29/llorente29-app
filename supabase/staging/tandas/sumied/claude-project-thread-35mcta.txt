@@ -3,3 +3,6 @@
 supabase/migrations/20261210T1830_crm01_nucleo.sql
 supabase/migrations/20261210T1832_crm02_plantillas.sql
 supabase/staging/sql/20261210_crm01_nucleo_prueba.sql
+# CRM03 · Las automatizaciones (paso 2): la 1955 solo añade. Su prueba, detrás.
+supabase/migrations/20261210T1955_crm03_automatizaciones.sql
+supabase/staging/sql/20261210_crm03_automatizaciones_prueba.sql
