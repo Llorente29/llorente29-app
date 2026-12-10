@@ -54,6 +54,10 @@ export interface ImpagadosBd {
   iban: string | null
   avisos: { recibo_id: string; n: number; el: string }[]
   paradas: { recibo_id: string; parada: string }[]
+  /** Los recibos de noviembre en adelante ya cerrados («pagado», «incobrable»). */
+  recibos_cerrados?: { recibo_id: string; estado: string }[]
+  /** E9b · paso 2 · Las paradas con quién y cuándo (la tabla conta_recobro_parada, que la pantalla lee aparte). */
+  paradas_detalle?: { recibo_id: string; parada: string; por: string | null; at: string }[]
 }
 
 // ── Fechas y textos ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -216,6 +220,17 @@ export interface FilaRecibo {
   anuladoMotivo: string | null
   /** Las cuotas devueltas que debe (para «Cobrado por otra vía» y «Reclamar»). */
   cuotasQueDebe: string[]
+  /**
+   * E9b · paso 2 · El recibo donde vive el recobro de lo que debe: el de su cuota devuelta más antigua (puede ser de un
+   * mes anterior). Es donde se para y se lee la parada, igual que el motor de impagados.
+   */
+  reciboRecobro: string | null
+  /** Los recibos de las cuotas que debe (para «Incobrable o baja»: todos). */
+  recibosQueDebe: string[]
+  parada: 'dice_que_ha_pagado' | 'pausado' | null
+  /** «Dice que ha pagado»: desde qué día, y si ya pasaron los 5 días sin que aparezca el dinero (aviso a la gestoría). */
+  diceDesde: string | null
+  sinDineroA5Dias: boolean
 }
 
 const ESTADO_LINEA: Readonly<Record<string, [string, Tono]>> = {
@@ -240,7 +255,13 @@ const NO_SE_AVISA_SOLO: Readonly<Record<string, string>> = {
   mandate_cancelled: 'Sin mandato: llamar o dar de baja',
 }
 
-interface Recobro { ajustes: AjustesRecobro; reclamarSolo: boolean; avisos: Map<string, { n: number; el: string }[]>; paradas: Map<string, string>; hoy: string }
+interface Recobro {
+  ajustes: AjustesRecobro; reclamarSolo: boolean; avisos: Map<string, { n: number; el: string }[]>; paradas: Map<string, string>; hoy: string
+  detalle: Map<string, { por: string | null; at: string }>; cerrados: Map<string, string>
+}
+
+/** «Dice que ha pagado»: a los cuántos días sin ver el dinero se avisa a la gestoría (maqueta E9, estado 4). */
+export const DIAS_DICE_QUE_HA_PAGADO = 5
 
 const num = (x: unknown) => (typeof x === 'number' ? x : Number(x ?? 0)) || 0
 const txt = (x: unknown) => (typeof x === 'string' && x ? x : null)
@@ -262,6 +283,8 @@ function recobroDe(d: ImpagadosBd): Recobro {
   return {
     ajustes: { cadaDias: d.ajustes?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, avisos: d.ajustes?.avisos ?? AJUSTES_DE_SERIE.avisos },
     reclamarSolo: !!d.ajustes?.reclamar_solo, avisos, paradas: new Map(d.paradas.map((p) => [p.recibo_id, p.parada])), hoy: d.hoy,
+    detalle: new Map((d.paradas_detalle ?? []).map((p) => [p.recibo_id, { por: p.por, at: p.at }])),
+    cerrados: new Map((d.recibos_cerrados ?? []).map((c) => [c.recibo_id, c.estado])),
   }
 }
 
@@ -279,19 +302,28 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
   }
   if (f.estado === 'incobrable') return { fase: 'incobrable', dondeVa: 'Incobrable', quePasa: 'No salen más avisos', futuros: [] }
   const parada = principal?.reciboId ? r.paradas.get(principal.reciboId) ?? null : null
+  const det = principal?.reciboId ? r.detalle.get(principal.reciboId) ?? null : null
   if (parada === 'dice_que_ha_pagado') {
-    const ev = [...f.historial].reverse().find((e) => e.texto.startsWith('Parado: el cliente dice'))
-    const el = ev ? diaMadrid(ev.cuando) : null
-    const hasta = el ? sumarDias(el, 5) : null
+    const el = diceDesdeDe(f.historial, det)
+    const hasta = el ? sumarDias(el, DIAS_DICE_QUE_HA_PAGADO) : null
+    if (el && hasta && r.hoy >= hasta) {
+      return {
+        fase: 'dice', dondeVa: 'Dice que ha pagado',
+        quePasa: `Desde el ${ddmm(el)} · a los ${DIAS_DICE_QUE_HA_PAGADO} días el dinero no ha aparecido en el banco: revisarlo con el cliente`,
+        futuros: [],
+      }
+    }
     return {
       fase: 'dice', dondeVa: 'Dice que ha pagado',
       quePasa: `${el ? `Desde el ${ddmm(el)} · ` : ''}Sumied busca el dinero en el banco${hasta ? `; si el ${ddmm(hasta)} no está, aviso a la gestoría` : ''}`,
-      futuros: hasta ? [{ el: hasta, tipo: 'fut', que: 'Si no ha entrado el dinero, aviso a la gestoría', detalle: 'Los avisos al cliente siguen parados' }] : [],
+      futuros: hasta ? [{ el: hasta, tipo: 'fut', que: 'Si no aparece el dinero, aviso a la gestoría', detalle: `A los ${DIAS_DICE_QUE_HA_PAGADO} días de «dice que ha pagado»` }] : [],
     }
   }
   if (parada === 'pausado') {
     const ev = [...f.historial].reverse().find((e) => e.texto.startsWith('Parado: '))
-    return { fase: 'pausa', dondeVa: 'Avisos en pausa', quePasa: `Pausado${ev?.quien ? ` por ${ev.quien}` : ''}${ev ? ` el ${ddmm(diaMadrid(ev.cuando))}` : ''}`, futuros: [] }
+    const quien = det?.por ?? ev?.quien ?? null
+    const el = det ? diaMadrid(det.at) : ev ? diaMadrid(ev.cuando) : null
+    return { fase: 'pausa', dondeVa: 'Avisos en pausa', quePasa: `Pausado${quien ? ` por ${quien}` : ''}${el ? ` el ${ddmm(el)}` : ''} · no sale ningún aviso hasta que se siga`, futuros: [] }
   }
   const sinAviso = f.causas.find((c) => NO_SE_AVISA_SOLO[c])
   if (sinAviso) return { fase: 'decide', dondeVa: 'Lo decide QBO', quePasa: NO_SE_AVISA_SOLO[sinAviso], futuros: [] }
@@ -325,6 +357,13 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
     }
   }
   return { fase: hechos > 0 ? 'aviso' : 'sin_avisos', dondeVa, quePasa, futuros }
+}
+
+/** El día en que se apuntó «dice que ha pagado»: el de la parada; si no se tiene, el del historial del recibo. */
+function diceDesdeDe(historial: ReciboBd['historial'], det: { at: string } | null): string | null {
+  if (det) return diaMadrid(det.at)
+  const ev = [...historial].reverse().find((e) => e.texto.startsWith('Parado: el cliente dice'))
+  return ev ? diaMadrid(ev.cuando) : null
 }
 
 /**
@@ -386,8 +425,16 @@ export function construirFilas(bd: RecibosBd, imp: ImpagadosBd): FilaRecibo[] {
 
     const principal = queDebe.length ? [...queDebe].sort((a, b) => a.desde.localeCompare(b.desde))[0] : null
     const causas = devueltas.filter((l) => (porGc.get(l.id)?.debeCent ?? num(l.cent)) > 0).map((l) => l.causa ?? '').filter(Boolean)
-    const dv = dondeVaDe({ estado: x.estado, anulado, sinFicha: false, debeCent: debe, causas, historial: x.historial ?? [] },
-      principal ? { reciboId: principal.reciboId ?? null, desde: principal.desde } : (debe > 0 && x.devuelto_el ? { reciboId: x.id, desde: x.devuelto_el } : null), r)
+    const recibosQueDebe = debe > 0 ? [...new Set(queDebe.map((c) => c.reciboId ?? x.id))] : []
+    if (debe > 0 && !recibosQueDebe.length) recibosQueDebe.push(x.id)
+    // Incobrable: el recibo, o todos los recibos de lo que debe, dados por incobrables (conta_recobro_incobrable).
+    const incobrable = x.estado === 'incobrable' || (recibosQueDebe.length > 0 && recibosQueDebe.every((id) => (id === x.id ? x.estado : r.cerrados.get(id)) === 'incobrable'))
+    const reciboRecobro = debe > 0 ? principal?.reciboId ?? x.id : null
+    const pr = principal ? { reciboId: principal.reciboId ?? null, desde: principal.desde } : (debe > 0 && x.devuelto_el ? { reciboId: x.id, desde: x.devuelto_el } : null)
+    const dv = dondeVaDe({ estado: incobrable ? 'incobrable' : x.estado, anulado, sinFicha: false, debeCent: debe, causas, historial: x.historial ?? [] }, pr, r)
+    const parada = (reciboRecobro && !incobrable ? r.paradas.get(reciboRecobro) ?? null : null) as FilaRecibo['parada']
+    const diceDesde = parada === 'dice_que_ha_pagado' ? diceDesdeDe(x.historial ?? [], r.detalle.get(reciboRecobro!) ?? null) : null
+    if (incobrable && !anulado) { estadoTexto = 'Incobrable'; tono = 'gris' }
     const primeraDevuelta = devueltas.find((l) => (porGc.get(l.id)?.debeCent ?? num(l.cent)) > 0) ?? devueltas[0]
 
     filas.push({
@@ -407,8 +454,10 @@ export function construirFilas(bd: RecibosBd, imp: ImpagadosBd): FilaRecibo[] {
         const [e, t] = (l.clase === 'devuelto' || l.clase === 'sin_cargo') && c && c.debeCent === 0 ? (c.situacion === 'cubierto' ? ['Cubierto', 'cur'] as [string, Tono] : ['Pagado', 'ok'] as [string, Tono]) : ESTADO_LINEA[l.clase] ?? [l.clase, 'gris']
         return { id: l.id, concepto: l.concepto ?? (l.via === 'gocardless' ? 'Cuota de GoCardless' : `Cobro por ${COMO_PAGA[l.via]?.toLowerCase() ?? l.via}`), cent: num(l.cent), estado: e, tono: t, deMes: l.arrastrado ? nombreDelMes(l.origen ?? '') : null }
       }),
-      seguimiento: [...seguimientoDe(x, lineas, porGc, r), ...dv.futuros],
+      seguimiento: [...seguimientoDe(x, lineas, porGc, r, reciboRecobro), ...dv.futuros],
       anuladoMotivo: anulado ? x.anulado_motivo : null, cuotasQueDebe: queDebe.map((c) => c.gcId),
+      reciboRecobro, recibosQueDebe, parada, diceDesde,
+      sinDineroA5Dias: !!diceDesde && debe > 0 && r.hoy >= sumarDias(diceDesde, DIAS_DICE_QUE_HA_PAGADO),
     })
   }
 
@@ -450,6 +499,7 @@ export function construirFilas(bd: RecibosBd, imp: ImpagadosBd): FilaRecibo[] {
         ...(devueltoEl ? [{ el: devueltoEl, tipo: 'dev' as const, que: `Devuelto · ${(dv.quePasa ?? '').toLowerCase()}`, detalle: 'El pagador de GoCardless aún no está atado a una ficha de cliente' }] : []),
       ],
       anuladoMotivo: anulado ? MOTIVO_ANULADAS : null, cuotasQueDebe: devueltas.map((c) => c.id),
+      reciboRecobro: null, recibosQueDebe: [], parada: null, diceDesde: null, sinDineroA5Dias: false,
     })
   }
   return filas
@@ -466,7 +516,7 @@ function antiguedadDe(mes: string, meses: readonly string[], origenes: readonly 
 }
 
 /** Lo que le ha pasado al recibo, en orden: el cargo, la devolución, los avisos, las paradas y los pagos. */
-function seguimientoDe(x: ReciboBd, lineas: readonly LineaBd[], porGc: Map<string, CuotaClasificada>, r: Recobro): PasoSeguimiento[] {
+function seguimientoDe(x: ReciboBd, lineas: readonly LineaBd[], porGc: Map<string, CuotaClasificada>, r: Recobro, reciboRecobro: string | null): PasoSeguimiento[] {
   const pasos: PasoSeguimiento[] = []
   const gc = lineas.filter((l) => l.via === 'gocardless' && !l.arrastrado && l.clase !== 'anulada')
   if (gc.length) {
@@ -496,8 +546,61 @@ function seguimientoDe(x: ReciboBd, lineas: readonly LineaBd[], porGc: Map<strin
     if (e.quien === 'GoCardless') continue
     pasos.push({ el: diaMadrid(e.cuando), tipo: e.a === 'incobrable' ? 'dev' : 'av', que: e.texto, detalle: e.quien })
   }
+  // Una parada apuntada en el recibo de un mes anterior (donde vive el recobro): su historial no llega con este recibo.
+  const otra = reciboRecobro && reciboRecobro !== x.id ? r.paradas.get(reciboRecobro) : null
+  const otraDet = reciboRecobro ? r.detalle.get(reciboRecobro) : null
+  if (otra && otraDet) {
+    pasos.push({ el: diaMadrid(otraDet.at), tipo: 'av', que: otra === 'dice_que_ha_pagado' ? 'Dice que ha pagado' : 'Avisos en pausa', detalle: [otraDet.por, 'los avisos se paran'].filter(Boolean).join(' · ') })
+  }
   for (const f of x.facturas ?? []) pasos.push({ el: f.fecha, tipo: 'ok', que: `Factura ${f.numero}`, detalle: 'Emitida por lo cobrado' })
   return pasos.sort((a, b) => (a.el ?? '9').localeCompare(b.el ?? '9'))
+}
+
+// ── Las operaciones sin envío (E9b · paso 2) ───────────────────────────────────────────────────────────────────────────
+
+export type Operacion = 'dice' | 'pausar' | 'seguir' | 'incobrable'
+export interface Disponible { puede: boolean; porque: string | null }
+export interface Operaciones { dice: Disponible; pausar: Disponible & { op: 'pausar' | 'seguir' }; incobrable: Disponible }
+
+/**
+ * Qué operaciones sin envío se pueden hacer con un recibo, y por qué no cuando no. Solo con lo que debe por ninguna vía y
+ * con ficha: un anulado (A19c), un incobrable o un pagador sin ficha no se paran ni se dan por incobrables.
+ * «Pausar los avisos» con el recobro ya parado (pausado o «dice que ha pagado») es «Seguir con los avisos».
+ */
+export function operacionesDe(f: FilaRecibo | null): Operaciones {
+  const no = (porque: string): Disponible => ({ puede: false, porque })
+  const base = !f ? 'Elige un recibo de la lista'
+    : f.anulado ? 'Está anulado: no es deuda'
+    : f.sinFicha ? 'Antes hay que atar el pagador a su cliente'
+    : f.fase === 'incobrable' ? 'Ya está dado por incobrable: no salen más avisos'
+    : f.debeCent <= 0 || !f.reciboRecobro ? 'No debe nada: no hay avisos que parar'
+    : null
+  if (!f || base) return { dice: no(base!), pausar: { ...no(base!), op: 'pausar' }, incobrable: no(base!) }
+  return {
+    dice: f.parada === 'dice_que_ha_pagado' ? no(`Ya dice que ha pagado${f.diceDesde ? ` desde el ${ddmm(f.diceDesde)}` : ''}`) : { puede: true, porque: null },
+    pausar: { puede: true, porque: null, op: f.parada ? 'seguir' : 'pausar' },
+    incobrable: { puede: true, porque: null },
+  }
+}
+
+/** Lo que va a pasar al guardar, en la lista «Al guardar, Sumied» del diálogo (maqueta E9, estado 4). */
+export function loQueHara(op: Operacion, f: FilaRecibo, hoy: string): string[] {
+  const n = f.numero
+  if (op === 'dice') {
+    return [
+      `Para los avisos del recibo ${n}: no sale ninguno mientras se espera el dinero.`,
+      'Busca el pago en el banco: cuando aparezca, lo que debe se da por pagado y los avisos se acaban.',
+      `Si el ${ddmm(sumarDias(hoy, DIAS_DICE_QUE_HA_PAGADO))} el dinero no ha aparecido, te avisa aquí, arriba de «Recibos y cobros».`,
+    ]
+  }
+  if (op === 'pausar') return [`Para los avisos del recibo ${n}: no sale ninguno hasta que pulses «Seguir con los avisos».`, 'Lo que debe sigue en «Devuelto: te deben»: no se ha pagado.']
+  if (op === 'seguir') return [`Quita la parada del recibo ${n}: vuelven a tocar sus avisos, con el calendario de siempre.`, 'Si «Reclamar solo» está apagado, sigue sin salir nada.']
+  const varios = f.recibosQueDebe.length > 1
+  return [
+    `Da ${varios ? `los ${f.recibosQueDebe.length} recibos de lo que debe` : `el recibo ${n}`} por incobrable: no salen más avisos.`,
+    `Lo que debe (${euros(f.debeCent)}) sigue en «Devuelto: te deben»: no se ha pagado.`,
+    'No emite ninguna factura ni toca GoCardless.',
+  ]
 }
 
 // ── Las cinco cifras ───────────────────────────────────────────────────────────────────────────────────────────────────

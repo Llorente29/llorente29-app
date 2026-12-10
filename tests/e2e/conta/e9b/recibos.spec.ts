@@ -7,9 +7,13 @@
 //   2. el recibo elegido: «Es un recibo, no una factura», sus líneas y su recargo, y su cobro y seguimiento;
 //   3. «Devuelto: te deben» pone «Solo devueltos»: las columnas de impagados, dónde va cada uno y el aviso de «Reclamar solo
 //      está apagado» y del TPV;
-//   4. las operaciones salen en su sitio, apagadas (llegan en los pasos 2 a 4).
-// La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que se lee se simula (siembra.ts). Todo
-// inventado (T11). Nada se escribe.
+//   4. las operaciones: «Cobrado por otra vía» y «Reclamar ahora», apagadas (pasos 3 y 4); las de sin envío (paso 2),
+//      solo sobre lo que se debe con ficha (no sobre el anulado ni el sin ficha);
+//   5. paso 2: «Dice que ha pagado» (diálogo con «Al guardar, Sumied», arriba la frase de la base, el recibo pasa a «Dice
+//      que ha pagado»), «Seguir con los avisos», «Pausar los avisos» que la base rechaza (el fallo, dentro del diálogo),
+//      «Incobrable o baja» y, a los 5 días de «dice que ha pagado» sin dinero, el aviso a la gestoría arriba.
+// La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que se lee y lo que se escribe se simula
+// (siembra.ts): staging no recibe nada. Todo inventado (T11).
 
 import { mkdirSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
@@ -74,7 +78,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
     const Q = r.datos?.[0]?.id
     if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
-    await simular(page, Q)
+    const sim = await simular(page, Q)
     // El marco del núcleo con la piel nueva, como lo ve QBO (cinta, módulos A·D·L·C·F·O·S): solo en lo que lee el navegador.
     await encender(page, ['conta_nucleo'])
 
@@ -109,6 +113,11 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(panel7.getByRole('table', { name: 'Lo que se cobra' })).toContainText('Anulada')
     await expect(panel7).toContainText('anuladas en GoCardless (canceladas antes de cobrarse): no es deuda')
     await expect(panel7.getByRole('table', { name: 'Lo que se cobra' }).locator('tfoot')).toContainText('0,00')
+    // Sobre un anulado no se ofrece ninguna operación (A19c: no es deuda).
+    for (const op of ['Dice que ha pagado', 'Pausar los avisos', 'Incobrable o baja']) {
+      await expect(panel7.getByRole('button', { name: op })).toHaveAttribute('aria-disabled', 'true')
+      await expect(panel7.getByRole('button', { name: op })).toHaveAttribute('title', 'Está anulado: no es deuda')
+    }
 
     // 2. El recibo elegido.
     await lista.locator(`tr[data-recibo="${mes}/0003"]`).click()
@@ -128,10 +137,9 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.screenshot({ path: `${DIR}/1_recibos-${ancho}.png` })
     if (ancho === 1366) await arbol(page, '1_recibos-1366')
 
-    // 4. Las operaciones, en su sitio y apagadas.
-    for (const op of ['Cobrado por otra vía', 'Reclamar ahora', 'Dice que ha pagado', 'Pausar los avisos', 'Incobrable o baja']) {
-      await expect(panel.getByRole('button', { name: op })).toHaveAttribute('aria-disabled', 'true')
-    }
+    // 4. Las operaciones: las de los pasos 3 y 4, apagadas; las sin envío, encendidas sobre lo que se debe.
+    for (const op of ['Cobrado por otra vía', 'Reclamar ahora']) await expect(panel.getByRole('button', { name: op })).toHaveAttribute('aria-disabled', 'true')
+    for (const op of ['Dice que ha pagado', 'Pausar los avisos', 'Incobrable o baja']) await expect(panel.getByRole('button', { name: op })).toHaveAttribute('aria-disabled', 'false')
 
     // 3. «Devuelto: te deben» → «Solo devueltos».
     await cifra('Devuelto: te deben').click()
@@ -151,6 +159,75 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await seVeEntero(pantalla, true)
     await page.screenshot({ path: `${DIR}/2_impagados-${ancho}.png` })
     if (ancho === 1366) await arbol(page, '2_impagados-1366')
+
+    // 5. Paso 2 · Las operaciones sin envío, sobre el 3 (Aviso 2 de 3).
+    const fila3 = dev.locator(`tr[data-recibo="${mes}/0003"]`)
+    const dialogo = (nombre: string) => pantalla.getByRole('dialog', { name: nombre })
+    // 5a. «Dice que ha pagado»: el diálogo dice lo que hará y que no se manda nada al cliente; al guardar, arriba la frase.
+    await panel.getByRole('button', { name: 'Dice que ha pagado' }).click()
+    const dice = dialogo('Dice que ha pagado')
+    await expect(dice.getByRole('heading', { name: 'Dice que ha pagado · Cambios de Ejemplo, S.L.' })).toBeVisible()
+    await expect(dice).toContainText('Debe 282,30 €')
+    await expect(dice).toContainText('Al guardar, Sumied')
+    await expect(dice).toContainText(`Para los avisos del recibo ${mes}/0003: no sale ninguno mientras se espera el dinero.`)
+    await expect(dice).toContainText('el dinero no ha aparecido, te avisa aquí')
+    await expect(dice).toContainText('No se manda nada al cliente.')
+    await page.screenshot({ path: `${DIR}/3_dice_que_ha_pagado-${ancho}.png` })
+    if (ancho === 1366) await arbol(page, '3_dice_que_ha_pagado-1366')
+    await dice.getByRole('button', { name: 'Guardar: dice que ha pagado' }).click()
+    await expect(dice).toBeHidden()
+    const hecho = pantalla.locator('[data-hecho]')
+    await expect(hecho).toContainText(`${mes}/0003 · Cambios de Ejemplo, S.L.: Parado: el cliente dice que ha pagado. Se espera a ver el dinero en el banco. Si el`)
+    await expect(fila3).toContainText('Dice que ha pagado')
+    await expect(fila3).toContainText('Sumied busca el dinero en el banco')
+    await expect(panel.getByRole('button', { name: 'Dice que ha pagado' })).toHaveAttribute('aria-disabled', 'true')
+    expect(sim.escritos.at(-1)).toEqual({ f: 'conta_recobro_parar', args: { p_recibo: '00000000-0000-4000-8000-0000000e9b03', p_parada: 'dice_que_ha_pagado', p_quien_nombre: null } })
+    await page.screenshot({ path: `${DIR}/4_dice_hecho-${ancho}.png` })
+
+    // 5b. «Seguir con los avisos»: quita la parada y vuelve el calendario.
+    await panel.getByRole('button', { name: 'Seguir con los avisos' }).click()
+    await dialogo('Seguir con los avisos').getByRole('button', { name: 'Seguir con los avisos' }).click()
+    await expect(hecho).toContainText(`${mes}/0003 · Cambios de Ejemplo, S.L.: El recobro sigue: vuelven a tocar los avisos.`)
+    await expect(fila3).toContainText('Aviso 2 de 3')
+    expect(sim.escritos.at(-1)?.args.p_parada).toBeNull()
+
+    // 5c. «Pausar los avisos» que la base no deja: el fallo, dentro del diálogo, con la frase de la base y sin el nombre
+    //     de la función; nada cambia.
+    await panel.getByRole('button', { name: 'Pausar los avisos' }).click()
+    const pausa = dialogo('Pausar los avisos')
+    await pausa.getByRole('button', { name: 'Pausar los avisos' }).click()
+    await expect(pausa.getByRole('alert')).toHaveText('No se ha guardado: Solo un administrador o un encargado para o sigue un recobro.')
+    await page.screenshot({ path: `${DIR}/5_pausar_fallo-${ancho}.png` })
+    await pausa.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(pausa).toBeHidden()
+    await expect(fila3).toContainText('Aviso 2 de 3')
+
+    // 5d. «Incobrable o baja» sobre el 5: sigue debiendo, ya no se le avisa y no ofrece más operaciones.
+    await dev.locator(`tr[data-recibo="${mes}/0005"]`).click()
+    await panel.getByRole('button', { name: 'Incobrable o baja' }).click()
+    const inc = dialogo('Incobrable o baja')
+    await expect(inc).toContainText('Lo que debe (24,20 €) sigue en «Devuelto: te deben»: no se ha pagado.')
+    await inc.getByRole('button', { name: 'Dar por incobrable' }).click()
+    await expect(hecho).toContainText(`${mes}/0005 · Reclamante de Prueba, S.L.: Dado por incobrable: no salen más avisos.`)
+    await expect(dev.locator(`tr[data-recibo="${mes}/0005"]`)).toContainText('Incobrable')
+    await expect(panel.getByRole('button', { name: 'Incobrable o baja' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(cifra('Devuelto: te deben')).toContainText('532,40 €')
+    expect(sim.escritos.at(-1)).toEqual({ f: 'conta_recobro_incobrable', args: { p_recibo: '00000000-0000-4000-8000-0000000e9b05', p_quien_nombre: null } })
+
+    // 5e. El sin ficha: nada que parar hasta atarlo a su cliente.
+    await dev.locator(`tr[data-recibo="${mes}/0008"]`).click()
+    await expect(panel.getByRole('button', { name: 'Dice que ha pagado' })).toHaveAttribute('title', 'Antes hay que atar el pagador a su cliente')
+
+    // 5f. A los 5 días de «dice que ha pagado» sin dinero (el 4, parado hace 6), el aviso a la gestoría, arriba.
+    sim.paradaDel4Hace(6)
+    await pantalla.getByRole('button', { name: 'Actualizar' }).click()
+    const a5 = pantalla.locator('[data-sin-dinero]')
+    await expect(a5).toContainText('Un cliente dice que ha pagado y a los 5 días el dinero no ha aparecido:')
+    await expect(a5).toContainText(`${mes}/0004 Persona Inventada Dos`)
+    await a5.getByRole('button', { name: 'Verlos' }).click()
+    await expect(dev.locator(`tr[data-recibo="${mes}/0004"]`)).toHaveAttribute('aria-selected', 'true')
+    await expect(dev.locator(`tr[data-recibo="${mes}/0004"]`)).toContainText('a los 5 días el dinero no ha aparecido en el banco')
+    await page.screenshot({ path: `${DIR}/6_sin_dinero_5_dias-${ancho}.png` })
 
     expect(errores, 'errores de la página').toEqual([])
   })

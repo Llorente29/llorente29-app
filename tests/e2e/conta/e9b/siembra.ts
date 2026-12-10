@@ -4,6 +4,9 @@
 // E9b · Lo que lee «Recibos y cobros», simulado: la empresa de prueba como gestoría (como la e2e de la Q10) y las dos
 // lecturas de la pantalla (conta_recibos_cobros y conta_impagados), con la forma de las de producción del 10/12 y todo
 // inventado (T11): nombres, NIF de ceros, IBAN del banco 9999. Nada se escribe.
+// Paso 2: también la tabla de las paradas (conta_recobro_parada) y las dos funciones del R24r que escriben
+// (conta_recobro_parar y conta_recobro_incobrable), simuladas con las frases de las de producción: lo que «escriben»
+// cambia lo que se lee después, en memoria del navegador de la prueba. Ni staging ni producción reciben nada.
 
 import type { Page, Route } from '@playwright/test'
 
@@ -72,11 +75,19 @@ export function impagados(mes: string, recibos: ReturnType<typeof recibosDelMes>
   }
 }
 
-/** La empresa de prueba, como gestoría (copiado de la e2e de la Q10), y las dos lecturas de la pantalla. */
-export async function simular(page: Page, Q: string): Promise<{ mes: string }> {
+/** Lo que llamó la pantalla a las funciones que escriben (para comprobar a qué recibo y con qué). */
+export interface Escrito { f: string; args: Fila }
+
+/** Las paradas con quién y cuándo (la tabla conta_recobro_parada): la del 4, el día de su historial. */
+const detalleDe = (recibos: ReturnType<typeof recibosDelMes>) => [{ recibo_id: recibos.recibos[3].id, parada: 'dice_que_ha_pagado', por: 'Persona de Prueba', at: `${dia(-3)}T10:00:00Z` }]
+
+/** La empresa de prueba, como gestoría (copiado de la e2e de la Q10), las lecturas de la pantalla y las operaciones. */
+export async function simular(page: Page, Q: string): Promise<{ mes: string; escritos: Escrito[]; paradaDel4Hace: (dias: number) => void }> {
   const mes = hoy().slice(0, 7)
   const rec = recibosDelMes(mes)
   const imp = impagados(mes, rec)
+  let detalle: Fila[] = detalleDe(rec)
+  const escritos: Escrito[] = []
   await page.route(/\/rest\/v1\/company\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.continue()
     const resp = await r.fetch().catch(() => null)
@@ -97,5 +108,32 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string }> {
     if (f === 'conta_recibos_cobros') return json(r, cuerpo.p_mes === mes ? rec : { mes: cuerpo.p_mes, recibos: [], sin_ficha: [], gocardless_leido_at: rec.gocardless_leido_at, bancos: rec.bancos })
     return json(r, imp)
   })
-  return { mes }
+  await page.route(/\/rest\/v1\/conta_recobro_parada\?/, (r) => json(r, detalle))
+  await page.route(/\/rest\/v1\/rpc\/(conta_recobro_parar|conta_recobro_incobrable)/, (r) => {
+    const f = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(r.request().url())![1]
+    const args = (r.request().postDataJSON() ?? {}) as Fila
+    escritos.push({ f, args })
+    const id = String(args.p_recibo)
+    if (f === 'conta_recobro_parar') {
+      // «Pausar los avisos» lo hace quien no es administrador ni encargado: la base lo para con su frase (como en producción).
+      if (args.p_parada === 'pausado') {
+        return r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: '42501', message: 'Solo un administrador o un encargado para o sigue un recobro.', details: null, hint: null }) })
+      }
+      imp.paradas = imp.paradas.filter((p) => p.recibo_id !== id)
+      detalle = detalle.filter((p) => p.recibo_id !== id)
+      if (args.p_parada === null) return json(r, { frase: 'El recobro sigue: vuelven a tocar los avisos.' })
+      imp.paradas.push({ recibo_id: id, parada: String(args.p_parada) })
+      detalle.push({ recibo_id: id, parada: String(args.p_parada), por: 'Persona de Prueba', at: new Date().toISOString() })
+      return json(r, { frase: 'Parado: el cliente dice que ha pagado. Se espera a ver el dinero en el banco.' })
+    }
+    const x = rec.recibos.find((y) => y.id === id)
+    if (x) x.estado = 'incobrable'
+    imp.recibos_cerrados.push({ recibo_id: id, estado: 'incobrable' } as never)
+    return json(r, { frase: 'Dado por incobrable: no salen más avisos.' })
+  })
+  return {
+    mes, escritos,
+    // La parada del 4, puesta hace n días (para ver el aviso a la gestoría a los 5 días).
+    paradaDel4Hace: (n: number) => { detalle = detalle.map((p) => (p.recibo_id === rec.recibos[3].id ? { ...p, at: `${dia(-n)}T10:00:00Z` } : p)) },
+  }
 }
