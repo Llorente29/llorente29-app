@@ -1,0 +1,4 @@
+# CRM01 · la vuelta atrás, al revés: primero las plantillas (1832) y después el núcleo entero (1830).
+cuenta: scripts/conta/produccion/cuentas/crm01-nucleo.sql
+supabase/vuelta-atras/20261210T1832_crm02_plantillas.down.sql
+supabase/vuelta-atras/20261210T1830_crm01_nucleo.down.sql
