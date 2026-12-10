@@ -25,25 +25,44 @@ export type ComoPasa = 'dia' | 'mano' | 'extracto'
 
 const varios = (n: number, uno: string, muchos: string) => `${n} ${n === 1 ? uno : muchos}`
 
-/** Lo que ha hecho la conciliación, con cifras: «Sumied ha casado 3, te propone 2 (en ámbar) y quedan 35 por aclarar». */
-export function cifrasDeLaConciliacion(r: Pick<ResultadoConciliar, 'casadosSolos' | 'propuestos' | 'porAclarar' | 'antesDelCorte'>): string {
+/**
+ * B32 · Lo que enseña la lista de la pantalla, LEÍDA DESPUÉS de la pasada: de aquí salen «te propone N (en ámbar)» y
+ * «quedan N por aclarar», no del motor. Una sola verdad (Julio, 10/12: «o está pagado o no»): el motor cuenta lo que ha
+ * decidido en TODOS los bancos de la empresa y con su vara («probable» aunque no traiga a qué va); la lista cuenta lo que
+ * pinta en ámbar en ESTE banco. Si la frase leyera del motor, podría decir «te propone 2» con el pie en «0 propuestos».
+ */
+export interface EnLaLista {
+  /** Las filas en ámbar: sin contabilizar y con lo que propone Sumied (en Conciliar, el «N propuestos» del pie). */
+  propuestos: number
+  /** Las sin contabilizar (el «N sin contabilizar» del pie). Lo que queda por aclarar es esto menos lo propuesto. */
+  sinContabilizar: number
+}
+
+/**
+ * Lo que ha hecho la conciliación, con cifras: «Sumied ha casado 3 movimientos, te propone 2 (en ámbar) y quedan 35 por
+ * aclarar». Lo casado (y lo de antes del corte) es lo que ha HECHO el motor; lo propuesto y lo que queda, lo que ENSEÑA la
+ * lista. `otrosBancos`: si la empresa tiene más de un banco, lo de la lista se dice «en este banco».
+ */
+export function cifrasDeLaConciliacion(r: Pick<ResultadoConciliar, 'casadosSolos' | 'antesDelCorte'>, lista: EnLaLista, otrosBancos = false): string {
+  const propuestos = lista.propuestos, porAclarar = Math.max(0, lista.sinContabilizar - lista.propuestos)
   const antes = r.antesDelCorte ? ` (y ${r.antesDelCorte} de antes del corte, solo para enlazar)` : ''
-  if (!r.casadosSolos && !r.propuestos && !r.porAclarar) return `Sumied no tenía nada pendiente que conciliar${antes}.`
+  if (!r.casadosSolos && !propuestos && !porAclarar) return `Sumied no tenía nada pendiente que conciliar${antes}.`
   const casados = r.casadosSolos ? `ha casado ${varios(r.casadosSolos, 'movimiento', 'movimientos')}` : 'no ha casado ninguno solo'
-  const propone = r.propuestos ? `, te propone ${r.propuestos} (en ámbar)` : ''
-  const quedan = r.porAclarar ? ` y ${r.porAclarar === 1 ? 'queda 1' : `quedan ${r.porAclarar}`} por aclarar` : ' y no queda nada por aclarar'
-  return `Sumied ${casados}${propone}${quedan}${antes}.`
+  const propone = propuestos ? `te propone ${propuestos} (en ámbar)` : ''
+  const quedan = porAclarar ? (porAclarar === 1 ? 'queda 1 por aclarar' : `quedan ${porAclarar} por aclarar`) : 'no queda nada por aclarar'
+  if (otrosBancos) return `Sumied ${casados}${antes}. En este banco, ${propone ? `${propone} y ${quedan}` : quedan}.`
+  return `Sumied ${casados}${propone ? `, ${propone}` : ''} y ${quedan}${antes}.`
 }
 
 const CABEZA: Record<ComoPasa, string> = { dia: 'Pasada del día', mano: 'Conciliado lo pendiente', extracto: 'Conciliado' }
 
 /**
- * La frase verde de una pasada (regla 8): qué ha hecho, con cifras, y los cobros de clientes si la empresa los cruza.
- * Vacía si no ha salido nada (lo que no sale lo dicen las frases rojas, frasesDeFallo).
+ * La frase verde de una pasada (regla 8): qué ha hecho, con cifras (lo de la lista, ya leída), y los cobros de clientes
+ * si la empresa los cruza. Vacía si no ha salido nada (lo que no sale lo dicen las frases rojas, frasesDeFallo).
  */
-export function fraseDeLaPasada(p: Pick<PasadaHecha, 'resultado' | 'cobros'>, como: ComoPasa): string {
+export function fraseDeLaPasada(p: Pick<PasadaHecha, 'resultado' | 'cobros'>, como: ComoPasa, lista: EnLaLista, otrosBancos = false): string {
   const partes: string[] = []
-  if (p.resultado) partes.push(como === 'extracto' ? cifrasDeLaConciliacion(p.resultado) : `${CABEZA[como]}: ${cifrasDeLaConciliacion(p.resultado)}`)
+  if (p.resultado) partes.push(`${CABEZA[como]}: ${cifrasDeLaConciliacion(p.resultado, lista, otrosBancos)}`)
   if (p.cobros.resumen) partes.push(fraseCobros(p.cobros.resumen))
   return partes.join(' ')
 }
@@ -86,7 +105,8 @@ export interface EstadoPasada {
   reintentada: boolean
   /** «Conciliar ahora». */
   conciliarAhora: () => void
-  /** Lo que ha dejado la pasada de la lectura de un extracto (la lanza leerFicheroDelExtracto): para la franja roja. */
+  /** Lo que ha dejado la pasada de la lectura de un extracto (la lanza leerFicheroDelExtracto): lo conciliado, en esta
+   *  barra (desde la lista, cuando se ha vuelto a leer), y lo que no ha salido, en la franja roja. */
   tomar: (p: PasadaHecha) => void
   /** Quitar el aviso verde (otra acción de la pantalla dice lo suyo). Las frases rojas se quedan hasta que salga bien. */
   olvidar: () => void
@@ -95,17 +115,30 @@ export interface EstadoPasada {
 /**
  * La pasada del agente en una pantalla del núcleo (Tesorería, Conciliar). Al abrir, la del día si hoy no ha corrido; con
  * `conciliarAhora`, a mano. Al lanzar «Conciliar ahora», `alLanzar` (la pantalla quita su aviso de antes: lo que se lee
- * es lo de ahora); al acabar, `alAcabar` (la pantalla vuelve a leer) y el menú, con sus cuentas.
+ * es lo de ahora); al acabar, `alAcabar` (la pantalla vuelve a leer: sube `vuelta`) y el menú, con sus cuentas.
+ *
+ * B32 · Una sola verdad: la frase de lo hecho no sale hasta que la lista se ha vuelto a leer después de la pasada
+ * (`vuelta` llega a la que pidió la pasada y `lista` no es null), y lo propuesto y lo que queda los cuenta la lista. Hasta
+ * entonces, la barra sigue diciendo que concilia.
  */
-export function usePasadaDelAgente({ accountId, companyId, hoy, alAcabar, alLanzar }: {
+export function usePasadaDelAgente({ accountId, companyId, hoy, alAcabar, alLanzar, vuelta, lista, otrosBancos }: {
   accountId: string; companyId: string; hoy: string; alAcabar: () => void; alLanzar?: () => void
+  /** La vuelta de lectura de la pantalla (sube con cada `alAcabar`). */
+  vuelta: number
+  /** Lo que enseña la lista, ya leída en esta vuelta; null mientras lee. */
+  lista: EnLaLista | null
+  /** Si la empresa tiene más de un banco (lo de la lista es de este). */
+  otrosBancos: boolean
 }): EstadoPasada {
-  const [hecha, setHecha] = useState<{ empresa: string; pasada: PasadaHecha; como: ComoPasa; reintentada: boolean } | null>(null)
+  const [hecha, setHecha] = useState<{ empresa: string; pasada: PasadaHecha; como: ComoPasa; reintentada: boolean; trasVuelta: number } | null>(null)
   const [verde, setVerde] = useState(true)
   const [, setTic] = useState(0)
   const vivo = useRef(true)
   const acabar = useRef(alAcabar)
-  useEffect(() => { acabar.current = alAcabar })
+  const vueltaAhora = useRef(vuelta)
+  /** Si la pasada en marcha la ha lanzado esta pantalla (entonces vuelve a leer ella, al acabar, y no el oyente). */
+  const lanzadaAqui = useRef(false)
+  useEffect(() => { acabar.current = alAcabar; vueltaAhora.current = vuelta })
 
   // Si otra pantalla lanza o acaba una pasada de esta empresa, ésta lo ve (y, al acabar, vuelve a leer).
   useEffect(() => {
@@ -114,7 +147,7 @@ export function usePasadaDelAgente({ accountId, companyId, hoy, alAcabar, alLanz
     const f = () => {
       const ahora = companyId ? pasandoEn(companyId) : false
       setTic((t) => t + 1)
-      if (antes && !ahora) acabar.current()
+      if (antes && !ahora && !lanzadaAqui.current) acabar.current()
       antes = ahora
     }
     oyentes.add(f)
@@ -124,11 +157,16 @@ export function usePasadaDelAgente({ accountId, companyId, hoy, alAcabar, alLanz
   const lanzar = useCallback((como: ComoPasa) => {
     if (!accountId || !companyId || pasandoEn(companyId)) return
     setVerde(true)
+    lanzadaAqui.current = true
     void pasarEnFila(accountId, companyId, hoy, 'diario').then((pasada) => {
+      lanzadaAqui.current = false
       if (pasada.fallos.conciliar || pasada.fallos.cobros) console.error('[conciliar] la pasada no ha salido entera', pasada.fallos)
       refrescarCuentasMenu()
+      // La frase espera a la lista leída DESPUÉS de esta pasada: la vuelta que se pide ahora.
+      const trasVuelta = vueltaAhora.current + 1
+      acabar.current()
       // Un reintento: «Conciliar ahora» con las frases rojas de la anterior aún a la vista.
-      if (vivo.current) setHecha((antes) => ({ empresa: companyId, pasada, como,
+      if (vivo.current) setHecha((antes) => ({ empresa: companyId, pasada, como, trasVuelta,
         reintentada: como === 'mano' && !!antes && antes.empresa === companyId && frasesDeFallo(antes.pasada.fallos).length > 0 }))
     })
   }, [accountId, companyId, hoy])
@@ -142,16 +180,20 @@ export function usePasadaDelAgente({ accountId, companyId, hoy, alAcabar, alLanz
     agenteTocaHoy(companyId).then((toca) => { if (toca) lanzar('dia') }, (e: unknown) => console.error('[conciliar] no sé si toca la pasada del día', e))
   }, [accountId, companyId, hoy, lanzar])
 
+  // La de la lectura de un extracto: la pantalla vuelve a leer después (su `recargar`), así que la frase espera a la
+  // vuelta siguiente, como las demás. Lo leído lo dice la pantalla; lo conciliado, esta barra, desde la lista.
   const tomar = useCallback((pasada: PasadaHecha) => {
-    setHecha({ empresa: companyId, pasada, como: 'extracto', reintentada: false })
-    // La frase verde de la lectura la dice la pantalla (con lo leído): aquí, solo la franja roja si algo no ha salido.
-    setVerde(false)
+    setHecha({ empresa: companyId, pasada, como: 'extracto', reintentada: false, trasVuelta: vueltaAhora.current + 1 })
+    setVerde(true)
   }, [companyId])
 
   const pasando = !!companyId && pasandoEn(companyId)
   const mia = hecha && hecha.empresa === companyId ? hecha : null
-  const frase = mia ? fraseDeLaPasada(mia.pasada, mia.como) : ''
-  const aviso = pasando ? { tono: 'gris' as const, texto: 'Sumied está conciliando lo pendiente…' }
+  // Lo hecho se dice cuando la lista que se ve ya es la de después de la pasada; antes, la barra sigue en «conciliando».
+  const alDia = !!mia && vuelta >= mia.trasVuelta && lista !== null
+  const leyendo = !!mia && !!mia.pasada.resultado && !alDia
+  const frase = mia && alDia && lista ? fraseDeLaPasada(mia.pasada, mia.como, lista, otrosBancos) : ''
+  const aviso = pasando || (verde && leyendo) ? { tono: 'gris' as const, texto: 'Sumied está conciliando lo pendiente…' }
     : verde && frase ? { tono: 'bien' as const, texto: mia?.reintentada ? `Ahora sí. ${frase}` : frase } : null
   return {
     pasando, aviso, fallos: mia ? frasesDeFallo(mia.pasada.fallos) : [], reintentada: !!mia?.reintentada,

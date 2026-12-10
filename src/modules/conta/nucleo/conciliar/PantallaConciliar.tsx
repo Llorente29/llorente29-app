@@ -42,7 +42,7 @@ import { casarConEmitida, casarConFactura, deshacerCasado, facturasEmitidasPendi
 import { emitidasQueEncajan, facturasQueEncajan, type FacturaEmitidaPendiente } from '../bancos/factura'
 import { enPalabras } from '../bancos/seleccion'
 import { usePasadaDelAgente } from '../bancos/pasada'
-import { AvisoPasada, FranjaFalloPasada } from '../bancos/FranjaPasada'
+import { FranjaFalloPasada, FranjaPasada } from '../bancos/FranjaPasada'
 import { contabilizar, esDeHosteleria, leerFicheroDelExtracto } from '../tesoreria/servicio'
 import { queHaceIntro, type LineaEd } from '../tesoreria/tesoreria'
 import {
@@ -218,7 +218,9 @@ export default function PantallaConciliar() {
   const recargar = () => { setVuelta((v) => v + 1); refrescarCuentasMenu() }
   // B32 · La pasada del agente: la del día al abrir (una vez por empresa y día, como Bancos del aspecto de antes) y
   // «Conciliar ahora». Al acabar, vuelve a leer: la franja verde de lo hecho hoy y los colores de la lista, al día.
-  const pasada = usePasadaDelAgente({ accountId, companyId, hoy, alAcabar: () => setVuelta((v) => v + 1), alLanzar: () => setAviso(null) })
+  // La frase de lo hecho lee de la lista ya vuelta a leer (el pie y las filas en ámbar): una sola verdad.
+  const pasada = usePasadaDelAgente({ accountId, companyId, hoy, alAcabar: () => setVuelta((v) => v + 1), alLanzar: () => setAviso(null),
+    vuelta, lista: leida.datos ? { propuestos: r.propuestos, sinContabilizar: r.sinContabilizar } : null, otrosBancos: bancos.length > 1 })
   const hacer = async (que: () => Promise<string>, despues?: () => void) => {
     if (ocupado) return
     setOcupado(true)
@@ -424,12 +426,7 @@ export default function PantallaConciliar() {
       </label>
       <button type="button" data-boton="reglas" disabled={ocupado} onClick={() => setVentana({ que: 'lista' })} title="Las reglas del banco: cuántas veces ha saltado cada una, corregirlas, apagarlas o borrarlas">{ico('⚙ ', <Settings2 aria-hidden="true" />)}Reglas ({activas})</button>
       {m?.casado && <button type="button" data-boton="deshacer" disabled={ocupado} onClick={deshacer} title="Lo quita del diario y vuelve a estar sin contabilizar">Deshacer</button>}
-      {(aviso || pasada.aviso) && (
-        <div className="kp-barra-aviso">
-          <AvisoPasada pasada={pasada} />
-          {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-conciliar">{aviso.texto}</span>}
-        </div>
-      )}
+      {aviso && <div className="kp-barra-aviso"><span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-conciliar">{aviso.texto}</span></div>}
     </div>
   )
 
@@ -437,6 +434,7 @@ export default function PantallaConciliar() {
     <div className="cn" data-prueba="conciliar-nucleo" aria-busy={cargando || undefined}>
       <Ventana id="cn" titulo="Gestión de extractos bancarios" pestanas={[]} alCerrar={pestana?.cerrar}>
         {barra}
+        <FranjaPasada pasada={pasada} />
         <FranjaFalloPasada pasada={pasada} />
         {textoHoy && (
           <p className="cn-franja" data-tono="verde" data-prueba="hecho-hoy">

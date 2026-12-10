@@ -11,6 +11,9 @@
 //      que contestó PostgREST el 10/12 a QBO: 500, 57014): la frase de la barra dice solo lo leído (no un fallo en tono
 //      de éxito) y arriba sale la franja roja con su frase y «Conciliar ahora».
 //   4. Se suelta la lectura y «Conciliar ahora» de la franja concilia: la franja se va y sale «Ahora sí. …» con cifras.
+// Y en las dos pantallas, una sola verdad (10/12, run 48638864730: la frase decía «te propone 2 (en ámbar)» y el pie «0
+// propuestos», sin ninguna fila en ámbar): lo que dice la frase cuadra con el pie y con las filas en ámbar, y la frase
+// cabe entera a 1366 (sin «…»).
 // Al acabar, deshace lo casado y el extracto (lo de una pasada anterior, también antes de empezar).
 
 import { mkdirSync } from 'node:fs'
@@ -32,6 +35,32 @@ const EL_500 = { code: '57014', details: null, hint: null, message: 'canceling s
 const LA_LECTURA = /\/rest\/v1\/conta_factura_cobro\?select=invoice_id(%2C|,)pendiente/
 const TOCA_HOY = /\/rest\/v1\/rpc\/bank_agente_toca_hoy/
 const CIFRAS = /Sumied (ha casado \d+ movimientos?|no ha casado ninguno solo|no tenía nada pendiente que conciliar)/
+
+/** «te propone N (en ámbar)» y «quedan N / queda 1 / no queda nada por aclarar», de la frase de la pasada. */
+function cifrasDeLaFrase(t: string) {
+  const propone = Number(/te propone (\d+) \(en ámbar\)/.exec(t)?.[1] ?? 0)
+  const q = /quedan (\d+) por aclarar/.exec(t)?.[1] ?? (/queda 1 por aclarar/.test(t) ? '1' : '0')
+  return { propone, quedan: Number(q) }
+}
+
+/** La frase entera a la vista: ni cortada con «…» ni escondida (cabe en su banda, en una o dos líneas). */
+async function cabeEntera(frase: ReturnType<Page['locator']>) {
+  const m = await frase.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth, alto: el.scrollHeight, visto: el.clientHeight, corte: getComputedStyle(el).textOverflow }))
+  console.log(`[b32] la frase mide ${m.scroll}/${m.client} de ancho y ${m.alto}/${m.visto} de alto (text-overflow: ${m.corte})`)
+  expect(m.scroll, 'la frase no se sale a lo ancho').toBeLessThanOrEqual(m.client + 1)
+  expect(m.alto, 'ni a lo alto').toBeLessThanOrEqual(m.visto + 1)
+  expect(m.corte, 'sin «…»').not.toBe('ellipsis')
+}
+
+/** Lo que hay en la base para el banco (lo pendiente, por estado, y cuántas propuestas traen a qué van): para el parte. */
+async function medirBase(s: Sesion, que: string) {
+  const r = await rest<{ status: string; confidence: string | null; proposal: { destino?: unknown } | null; before_cutover: boolean | null }[]>(s, 'GET',
+    `bank_movement?select=status,confidence,proposal,before_cutover&treasury_account_id=eq.${BANCO()}&status=not.in.(casado,ignorado)`)
+  const xs = r.datos ?? []
+  const por: Record<string, number> = {}
+  for (const x of xs) { const k = `${x.status}${x.before_cutover ? ' (antes del corte)' : ''}${x.proposal?.destino ? ' · con destino' : ' · sin destino'}`; por[k] = (por[k] ?? 0) + 1 }
+  console.log(`[b32] base · ${que}: ${xs.length} sin contabilizar en el banco · ${JSON.stringify(por)}`)
+}
 
 async function contarPantalla(page: Page, que: string) {
   const texto = await zona(page).innerText().catch(() => '(sin zona)')
@@ -67,6 +96,19 @@ async function extracto(s: Sesion) {
     ],
   }])
   return { nombre: `b32-${Date.now()}.n43`, texto }
+}
+
+/** Tesorería: la frase cuadra con las filas en ámbar y con el pie («N movimientos · M sin contabilizar · P propuestos»). */
+async function cuadraTesoreria(p: ReturnType<Page['locator']>, aviso: ReturnType<Page['locator']>) {
+  const frase = cifrasDeLaFrase((await aviso.textContent()) ?? '')
+  const ambar = await p.locator('[data-ambar="si"]').count()
+  const pie = (await p.getByText(/otro movimiento · /).first().textContent()) ?? ''
+  const sinC = Number(/(\d+) sin contabilizar/.exec(pie)?.[1] ?? NaN)
+  const propuestos = Number(/(\d+) propuestos?/.exec(pie)?.[1] ?? NaN)
+  console.log(`[b32] tesorería · frase: te propone ${frase.propone}, quedan ${frase.quedan} · pie: «${pie}» · filas en ámbar: ${ambar}`)
+  expect(frase.propone, 'la frase y el pie, los mismos propuestos').toBe(propuestos)
+  expect(ambar, 'tantas filas en ámbar como propuestas dice la frase').toBe(frase.propone)
+  expect(frase.quedan, 'lo que queda por aclarar cuadra con el pie').toBe(sinC - propuestos)
 }
 
 /** Entrar en el núcleo con la gestoría de ejemplo, y abrir una ruta en su pestaña. */
@@ -126,6 +168,8 @@ test('B32 · Tesorería hace la pasada del día al abrir, dice que corre y lo qu
     expect(pedidas.filter((x) => x === 'bank_agente_toca_hoy'), 'se mira una vez').toHaveLength(1)
     await expect(p.locator('[data-prueba="fallo-pasada"]')).toHaveCount(0)
     console.log(`[b32] tesorería, la del día: ${await aviso.textContent()}`)
+    await cuadraTesoreria(p, aviso)
+    await cabeEntera(aviso)
     await page.screenshot({ path: `${DIR}/tesoreria-pasada-del-dia.png` })
 
     // «Conciliar ahora», a mano.
@@ -135,6 +179,8 @@ test('B32 · Tesorería hace la pasada del día al abrir, dice que corre y lo qu
     await expect(aviso).toContainText(CIFRAS)
     expect(pedidas.filter((x) => x === 'bank_agente_registrar').length, 'otra pasada registrada').toBe(antes + 1)
     console.log(`[b32] tesorería, a mano: ${await aviso.textContent()}`)
+    await cuadraTesoreria(p, aviso)
+    await cabeEntera(aviso)
     await page.screenshot({ path: `${DIR}/tesoreria-conciliar-ahora.png` })
   } catch (e) { await contarPantalla(page, 'tesorería'); throw e }
   expect(errores, 'errores de la página').toEqual([])
@@ -184,6 +230,21 @@ test('B32 · Conciliar: si la conciliación cae al traer un extracto, la frase d
     await expect(pasada).toContainText(CIFRAS)
     await expect.poll(() => contestadas.bank_agente_registrar ?? 0, { timeout: 30_000 }).toBe(200)
     console.log(`[b32] conciliar, reintentado: ${await pasada.textContent()}`)
+    await medirBase(s, 'después de reintentar')
+    // Una sola verdad: la frase, el pie y las filas en ámbar dicen lo mismo.
+    const frase = cifrasDeLaFrase((await pasada.textContent()) ?? '')
+    const pie = (await p.locator('[data-prueba="pie"]').textContent()) ?? ''
+    const sinC = Number(/(\d+) sin contabilizar/.exec(pie)?.[1] ?? NaN)
+    const propuestos = Number(/(\d+) propuestos?/.exec(pie)?.[1] ?? NaN)
+    const ambar = await p.locator('[data-color="ambar"]').count()
+    console.log(`[b32] conciliar · frase: te propone ${frase.propone}, quedan ${frase.quedan} · pie: «${pie}» · filas en ámbar: ${ambar}`)
+    expect(frase.propone, 'la frase y el pie, los mismos propuestos').toBe(propuestos)
+    expect(ambar, 'tantas filas en ámbar como propuestas dice la frase').toBe(frase.propone)
+    expect(frase.quedan, 'lo que queda por aclarar cuadra con el pie (sin contabilizar menos propuestos)').toBe(sinC - propuestos)
+    // Los dos pagos del extracto: comisiones del banco (común 17), que Sumied propone en ámbar.
+    const nuestros = p.locator('[data-movimiento]').filter({ hasText: /PRUEBA B32/ })
+    console.log(`[b32] conciliar · los dos del extracto: ${JSON.stringify(await nuestros.evaluateAll((xs) => xs.map((x) => x.getAttribute('data-color'))))}`)
+    await cabeEntera(pasada)
     await page.screenshot({ path: `${DIR}/conciliar-reintentado.png` })
   } catch (e) { await contarPantalla(page, 'conciliar'); throw e } finally {
     await limpiar(s)
