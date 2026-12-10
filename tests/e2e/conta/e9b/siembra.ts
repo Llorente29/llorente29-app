@@ -1,0 +1,101 @@
+/// <reference lib="dom" />
+// tests/e2e/conta/e9b/siembra.ts
+//
+// E9b · Lo que lee «Recibos y cobros», simulado: la empresa de prueba como gestoría (como la e2e de la Q10) y las dos
+// lecturas de la pantalla (conta_recibos_cobros y conta_impagados), con la forma de las de producción del 10/12 y todo
+// inventado (T11): nombres, NIF de ceros, IBAN del banco 9999. Nada se escribe.
+
+import type { Page, Route } from '@playwright/test'
+
+type Fila = Record<string, unknown>
+const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
+
+/** Hoy en Madrid (AAAA-MM-DD) y un día desde hoy. */
+export const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+const dia = (n: number) => new Date(Date.parse(`${hoy()}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+
+const cobrada = (id: string, cent: number, fecha: string, concepto = 'GESTORIA MENSUAL') => ({ via: 'gocardless', id, clase: 'cobrado', cent, fecha, motivo: null, concepto, estado_gc: 'paid_out' })
+const devuelta = (id: string, cent: number, fecha: string, causa = 'insufficient_funds', motivo = 'Sin saldo en la cuenta') =>
+  ({ via: 'gocardless', id, clase: 'devuelto', cent, fecha, motivo, concepto: 'GESTORIA MENSUAL', estado_gc: causa === 'refund_requested' ? 'charged_back' : 'failed', causa })
+
+/** Los recibos del mes de hoy: cobrados (uno con su factura), uno en curso, tres devueltos, uno anulado y un pagador sin ficha. */
+export function recibosDelMes(mes: string) {
+  const cargo = dia(-6)
+  const devuelto = dia(-6)
+  const r = (n: number, nombre: string, nif: string | null, x: Fila) => ({
+    id: `00000000-0000-4000-8000-0000000e9b0${n}`, numero: n, party_id: `00000000-0000-4000-8000-0000000e9c0${n}`, nombre, nif, codigo: 4300000 + n,
+    correo: `cliente${n}@ejemplo.test`, movil: null, pagador: `${nombre} (pagador)`, estado: 'cobrado', forma_pago: 'gocardless',
+    previsto_cent: 0, mandado_cent: 0, cobrado_cent: 0, devuelto_cent: 0, arrastrado_cent: 0, recargo_cent: 0, sin_cargo: false, devuelto_el: null, cobrado_el: null,
+    motivo: null, anulado_motivo: null, lineas: [], facturas: [], historial: [], ...x,
+  })
+  return {
+    mes,
+    recibos: [
+      r(1, 'Asesorados de Prueba, S.L.', 'B00000001', { cobrado_cent: 20570, cobrado_el: cargo, lineas: [cobrada('PM-E9B-1', 20570, cargo)],
+        facturas: [{ id: 'f1', numero: '2026/1/9001', fecha: dia(-1), estado: 'issued' }] }),
+      r(2, 'Cliente Cobrado Inventado', '00000000T', { cobrado_cent: 7260, cobrado_el: cargo, lineas: [cobrada('PM-E9B-2', 7260, cargo)] }),
+      r(3, 'Cambios de Ejemplo, S.L.', 'B00000003', { estado: 'devuelto', devuelto_cent: 27830, devuelto_el: devuelto, motivo: 'El banco lo ha devuelto',
+        lineas: [{ ...devuelta('PM-E9B-3a', 3630, cargo, 'refer_to_payer', 'El banco lo ha devuelto: el cliente tiene que hablar con su banco'), concepto: 'CONTASIMPLE SOFTWARE' },
+          devuelta('PM-E9B-3b', 24200, cargo, 'refer_to_payer', 'El banco lo ha devuelto: el cliente tiene que hablar con su banco')] }),
+      r(4, 'Persona Inventada Dos', '00000000T', { estado: 'devuelto', devuelto_cent: 7260, devuelto_el: devuelto, lineas: [devuelta('PM-E9B-4', 7260, cargo)],
+        historial: [{ de: 'devuelto', a: 'devuelto', texto: 'Parado: el cliente dice que ha pagado. Se espera a ver el dinero en el banco.', quien: 'Persona de Prueba', cuando: `${dia(-3)}T10:00:00Z` }] }),
+      r(5, 'Reclamante de Prueba, S.L.', 'B00000005', { estado: 'devuelto', devuelto_cent: 2420, devuelto_el: devuelto, lineas: [devuelta('PM-E9B-5', 2420, cargo, 'refund_requested', 'El cliente lo reclamó a su banco (en las 8 semanas que tiene para hacerlo)')] }),
+      r(6, 'En Curso de Prueba, S.L.', 'B00000006', { estado: 'mandado', mandado_cent: 4477, lineas: [{ ...cobrada('PM-E9B-6', 4477, dia(1)), clase: 'mandado', estado_gc: 'submitted' }] }),
+      // A19c (#1089): solo cuotas canceladas antes de cobrarse → recibo «Anulado», sin cifras, con sus líneas «Anulada» y su motivo.
+      r(7, 'Anulado de Prueba, S.L.', 'B00000007', { estado: 'anulado', forma_pago: null,
+        anulado_motivo: 'Sus cuotas de este mes están anuladas en GoCardless (canceladas antes de cobrarse): no es deuda.',
+        lineas: [{ ...cobrada('PM-E9B-7a', 5300, cargo), clase: 'anulada', estado_gc: 'cancelled' }, { ...cobrada('PM-E9B-7b', 1815, cargo), clase: 'anulada', estado_gc: 'cancelled' }] }),
+    ],
+    sin_ficha: [{ gc_cliente_id: 'CU-E9B-8', nombre: 'Pagador Sin Ficha de Prueba', nif: null, numero: 8,
+      cuotas: [{ id: 'PM-E9B-8', estado_gc: 'failed', fecha: cargo, cent: 15730, motivo: 'Sin saldo en la cuenta', causa: 'insufficient_funds', devuelto_el: devuelto, concepto: 'GESTORIA MENSUAL' }] }],
+    gocardless_leido_at: `${hoy()}T02:00:00Z`,
+    bancos: [{ nombre: 'Banco de Prueba', hasta: dia(-2) }],
+  }
+}
+
+/** Lo devuelto y su recobro: el 3 lleva dos avisos, el 4 «dice que ha pagado». «Reclamar solo» apagado y sin TPV. */
+export function impagados(mes: string, recibos: ReturnType<typeof recibosDelMes>) {
+  const cuota = (gc: string, n: number, cent: number, x: Fila = {}) => {
+    const rec = recibos.recibos[n - 1]
+    return { gc_id: gc, recibo_id: rec.id, party_id: rec.party_id, cliente: rec.nombre, mes, estado_gc: 'failed', fecha: dia(-6), devuelto_el: dia(-6), cent,
+      motivo: 'Sin saldo en la cuenta', pagado_por: null, pagado_el: null, correo: rec.correo, ...x }
+  }
+  return {
+    hoy: hoy(), desde: '2026-11-01', empresa: 'Gestoría de Prueba Norte',
+    cuotas: [cuota('PM-E9B-3a', 3, 3630), cuota('PM-E9B-3b', 3, 24200), cuota('PM-E9B-4', 4, 7260), cuota('PM-E9B-5', 5, 2420, { estado_gc: 'charged_back' })],
+    cobros_sin_cuota: [], sin_ficha: { cuotas: 1, cent: 15730 }, sin_asignar: { cobros: 0, cent: 0 },
+    ajustes: { cada_dias: 3, avisos: 3, reclamar_solo: false, reclamar_solo_at: null, reclamar_solo_por: null, actualizar_bitrix24: false },
+    tpv: false, iban: 'ES0099990000000000000000',
+    avisos: [{ recibo_id: recibos.recibos[2].id, n: 1, el: dia(-6) }, { recibo_id: recibos.recibos[2].id, n: 2, el: dia(-3) }],
+    paradas: [{ recibo_id: recibos.recibos[3].id, parada: 'dice_que_ha_pagado' }],
+    recibos_cerrados: [],
+  }
+}
+
+/** La empresa de prueba, como gestoría (copiado de la e2e de la Q10), y las dos lecturas de la pantalla. */
+export async function simular(page: Page, Q: string): Promise<{ mes: string }> {
+  const mes = hoy().slice(0, 7)
+  const rec = recibosDelMes(mes)
+  const imp = impagados(mes, rec)
+  await page.route(/\/rest\/v1\/company\?/, async (r) => {
+    if (r.request().method() !== 'GET') return r.continue()
+    const resp = await r.fetch().catch(() => null)
+    if (!resp) return
+    let cuerpo: unknown = await resp.json().catch(() => null)
+    const cambiar = (x: Fila) => {
+      if (String(x.id) !== Q) return x
+      const y: Fila = { ...x, sector: 'gestoria', is_hospitality: false, tax_id: 'B00000000', fiscal_street: 'Calle Inventada 1', fiscal_postal_code: '28000', fiscal_city: 'Madrid', email: 'gestoria@ejemplo.test' }
+      for (const k of ['legal_name', 'trade_name', 'name', 'nombre', 'commercial_name']) if (k in y) y[k] = 'Gestoría de Prueba Norte, S.L.'
+      return y
+    }
+    cuerpo = Array.isArray(cuerpo) ? cuerpo.map((x) => cambiar(x as Fila)) : cuerpo && typeof cuerpo === 'object' ? cambiar(cuerpo as Fila) : cuerpo
+    return r.fulfill({ response: resp, body: JSON.stringify(cuerpo) })
+  })
+  await page.route(/\/rest\/v1\/rpc\/(conta_recibos_cobros|conta_impagados)/, (r) => {
+    const f = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(r.request().url())![1]
+    const cuerpo = (r.request().postDataJSON() ?? {}) as Fila
+    if (f === 'conta_recibos_cobros') return json(r, cuerpo.p_mes === mes ? rec : { mes: cuerpo.p_mes, recibos: [], sin_ficha: [], gocardless_leido_at: rec.gocardless_leido_at, bancos: rec.bancos })
+    return json(r, imp)
+  })
+  return { mes }
+}

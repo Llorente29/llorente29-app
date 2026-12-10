@@ -1,0 +1,320 @@
+// src/modules/conta/facturacion/recibos/RecibosCobrosPage.tsx
+//
+// E9b · Facturación › «Recibos y cobros» (maqueta E9 aprobada por Julio el 10/12, estados 1 y 2). Calca «Gestión de
+// cobros» de ERP10: arriba la barra y las cinco cifras, los filtros, la lista en medio y, abajo, el recibo elegido con
+// «Operaciones» a la izquierda, sus datos y su cobro y seguimiento. Lo que se controla es el RECIBO, no la factura: la
+// factura se emite cuando entra el cobro.
+//   · Cinco cifras: se tenía que cobrar, cobrado y facturado, en curso, devuelto (te deben) y recuperado este mes. Pulsar
+//     una filtra la lista.
+//   · Con «Solo devueltos», la lista cambia de columnas: debe, por qué se devolvió, antigüedad, dónde va y qué pasa después.
+//   · Arriba, si toca, «Reclamar solo está apagado…» y «Falta el TPV de Redsys…»; y la hora real de la última lectura de
+//     GoCardless y hasta dónde llega el banco.
+// Las operaciones (cobrado por otra vía, reclamar, dice que ha pagado, pausar, incobrable) llegan en los pasos 2 a 4 del
+// E9b: hasta entonces salen en su sitio, apagadas, con «Aún no está en Sumied».
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AlertTriangle, Ban, CheckCircle2, CircleDollarSign, Download, Euro, Info, Pause, Phone, Printer, RotateCcw, Search, Send } from 'lucide-react'
+import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { excelTabla } from '@/modules/conta/libros/exportar'
+import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
+import { leerRecibos } from './datos'
+import {
+  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
+  type Cifra, type FilaRecibo, type Filtros,
+} from './modelo'
+import './recibos.css'
+
+const AUN_NO = 'Aún no está en Sumied: llega en el siguiente paso del E9b'
+
+function Interruptor({ on, cambiar, children }: { on: boolean; cambiar: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className="sw" onClick={() => cambiar(!on)}>
+      <span className={`k${on ? ' on' : ''}`} aria-hidden="true" />{children}
+    </button>
+  )
+}
+
+function Estado({ f }: { f: FilaRecibo }) {
+  return <span className={`es ${f.tono}`} title={f.anulado ? f.anuladoMotivo ?? undefined : undefined}>{f.tono === 'ok' && <CheckCircle2 aria-hidden="true" />}{f.estadoTexto}</span>
+}
+
+function Cliente({ f }: { f: FilaRecibo }) {
+  return (
+    <td className="cli">
+      <b>{f.nombre}</b>
+      {f.sinFicha ? <small className="sinficha">Sin ficha · atar a su cliente</small> : <small className="mono">{f.nif ?? 'Sin NIF en su ficha'}</small>}
+    </td>
+  )
+}
+
+function Factura({ f }: { f: FilaRecibo }) {
+  if (f.facturas.length) return <td><span className="mono fac">{f.facturaTexto}</span>{f.facturaDetalle && <span className="parc">{f.facturaDetalle}</span>}</td>
+  return <td><span className="sinf">{f.facturaTexto}</span></td>
+}
+
+const cent = (n: number, rojo = false) => (n === 0 ? <span className="cero">0,00</span> : <span className={rojo ? 'deb' : undefined}>{importe(n)}</span>)
+
+export default function RecibosCobrosPage() {
+  const { activa } = useEmpresas()
+  const empresa = activa?.id ?? null
+  const navigate = useNavigate()
+  const ventana = useVentanaDeTrabajo()
+  const conTituloPropio = ventana?.conTituloPropio
+  useLayoutEffect(() => conTituloPropio?.(), [conTituloPropio])
+
+  const hoy = hoyEnMadrid()
+  const [mes, setMes] = useState(hoy.slice(0, 7))
+  const [filtros, setFiltros] = useState<Filtros>(FILTROS_DE_SERIE)
+  const poner = <K extends keyof Filtros>(k: K, v: Filtros[K]) => setFiltros((f) => ({ ...f, [k]: v }))
+  const leer = useMemo(() => (empresa ? () => leerRecibos(empresa, mes) : null), [empresa, mes])
+  const { datos, error, recargar } = useLeer(leer, `${empresa}:${mes}`)
+
+  const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados) : []), [datos])
+  const cif = useMemo(() => calcularCifras(filas), [filas])
+  const lista = useMemo(() => filtrar(filas, filtros), [filas, filtros])
+  const [elegida, setElegida] = useState<string | null>(null)
+  const i = Math.max(0, lista.findIndex((f) => f.clave === elegida))
+  const fila = lista[i] ?? null
+  const tabla = useRef<HTMLDivElement>(null)
+
+  // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
+  useEffect(() => { if (datos) document.documentElement.dataset.e9Ms = String(datos.ms) }, [datos])
+  useEffect(() => { tabla.current?.querySelector('tr.sel')?.scrollIntoView({ block: 'nearest' }) }, [i, lista])
+
+  const solo = filtros.soloDevueltos
+  const marcada = cifraMarcada(filtros)
+  const leido = datos ? textoLeido(datos.recibos.gocardless_leido_at, datos.recibos.bancos, datos.impagados.hoy) : null
+  const reclamarSolo = !!datos?.impagados.ajustes.reclamar_solo
+  const tpv = !!datos?.impagados.tpv
+
+  const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('input, select')) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const j = Math.min(lista.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))
+      if (lista[j]) setElegida(lista[j].clave)
+    } else if (e.key === 'Enter' && fila?.partyId) {
+      e.preventDefault()
+      navigate(rutaClienteGestoria(fila.partyId, empresa))
+    }
+  }
+
+  const excel = () => {
+    const cab = solo ? ['Recibo', 'Cliente', 'NIF', 'Debe', 'Por qué se devolvió', 'Antigüedad', 'Dónde va', 'Qué pasa después']
+      : ['Recibo', 'Cliente', 'NIF', 'Cómo paga', 'Cargo', 'Importe', 'Cobrado', 'Debe', 'Estado', 'Factura']
+    const filasX = lista.map((f) => solo
+      ? [f.numero, f.nombre, f.sinFicha ? 'Sin ficha' : f.nif, f.debeCent / 100, f.motivo, [f.antiguedad.texto, f.antiguedad.extra].filter(Boolean).join(' '), f.dondeVa, f.quePasa]
+      : [f.numero, f.nombre, f.sinFicha ? 'Sin ficha' : f.nif, f.comoPaga, f.cargo ? fechaLarga(f.cargo) : null, f.importeCent / 100, f.cobradoCent / 100, f.debeCent / 100, f.estadoTexto, f.facturaTexto])
+    excelTabla(`recibos_${mes}.xlsx`, solo ? 'Devueltos' : 'Recibos', cab, filasX)
+  }
+
+  const cifra = (c: Cifra | 'recuperado', titulo: string, valor: number, detalle: string, tono: string) => {
+    if (c === 'recuperado') return <div className="cif rec"><span className="t">{titulo}</span><b className="mono">{euros(valor)}</b><small>{detalle}</small></div>
+    return (
+      <button type="button" className={`cif ${tono}${marcada === c ? ' on' : ''}`} aria-pressed={marcada === c} onClick={() => setFiltros((f) => filtrosDeCifra(c, f))}>
+        <span className="t">{titulo}</span><b className="mono">{euros(valor)}</b><small>{detalle}</small>
+      </button>
+    )
+  }
+
+  const op = (icono: ReactNode, texto: string, prim = false) => (
+    <button type="button" className={`op${prim ? ' prim2' : ''}`} aria-disabled="true" title={AUN_NO}>{icono}{texto}</button>
+  )
+
+  return (
+    <section className="e9" aria-label="Recibos y cobros" onKeyDown={teclas} tabIndex={-1} data-pantalla="recibos-y-cobros" data-cargada={datos ? 'si' : 'no'}>
+      <header className="wt" onPointerDown={ventana?.arrastrar}>
+        <span className="ico" aria-hidden="true">S</span>
+        <h1>{solo ? 'Recibos y cobros · Impagados' : 'Recibos y cobros'}</h1>
+        <span className="chip">{mesEnPalabras(mes)}</span>
+        <span className="wbtns">{ventana?.botones}</span>
+      </header>
+
+      <div className="tb" role="toolbar" aria-label="La barra">
+        <button type="button" className="tbtn g" title="Volver a leer los recibos" onClick={recargar}><RotateCcw aria-hidden="true" />Actualizar</button>
+        <span className="tsep" />
+        <button type="button" className="tbtn g" onClick={() => window.print()}><Printer aria-hidden="true" />Imprimir</button>
+        <button type="button" className="tbtn g" onClick={excel} disabled={!lista.length}><Download aria-hidden="true" />Excel</button>
+        <span className="tsep" />
+        {leido && <span className={`leido${leido.bien ? '' : ' viejo'}`} data-leido=""><CircleDollarSign aria-hidden="true" />{leido.texto}</span>}
+        <div className="der">
+          <button type="button" className="btn" onClick={() => navigate(rutaFacturarMes(empresa, mes))}><Euro aria-hidden="true" />Facturar lo cobrado</button>
+        </div>
+      </div>
+
+      {solo && datos && (!reclamarSolo || !tpv) && (
+        <div className="apag" role="status">
+          {!reclamarSolo && <><Pause aria-hidden="true" /><span><b>Reclamar solo está apagado:</b> los avisos no salen; Sumied enseña lo que saldría. Lo enciende Julio en Ajustes › Cobros.</span></>}
+          {!tpv && <span className="tpv"><AlertTriangle aria-hidden="true" />Falta el TPV de Redsys: los avisos van con los datos de transferencia, sin enlace de pago</span>}
+        </div>
+      )}
+
+      <div className="cifras">
+        {cifra('seTenia', 'Se tenía que cobrar', cif.seTenia.cent, `${cif.seTenia.recibos} recibos · ${cif.seTenia.clientes} clientes`, '')}
+        {cifra('cobrado', 'Cobrado y facturado', cif.cobrado.cent,
+          `${cif.cobrado.recibos} recibos · ${cif.cobrado.conFactura === cif.cobrado.recibos ? 'su factura, emitida' : `${cif.cobrado.conFactura} con su factura`}`, 'ok')}
+        {cifra('enCurso', 'En curso', cif.enCurso.cent, `${cif.enCurso.recibos} recibos · GoCardless aún no ha cobrado`, 'cur')}
+        {cifra('devuelto', 'Devuelto: te deben', cif.devuelto.cent, `${cif.devuelto.recibos} recibos · sin pagar por ninguna vía`, 'dev')}
+        {cifra('recuperado', 'Recuperado este mes', cif.recuperado.cent, 'de devueltos de antes', '')}
+      </div>
+
+      <div className="filtros">
+        <fieldset>
+          <legend>Cliente</legend>
+          <div className="in w90"><input className="mono" placeholder="Cuenta" aria-label="Cuenta" value={filtros.cuenta} onChange={(e) => poner('cuenta', e.target.value)} /><span className="lupa"><Search aria-hidden="true" /></span></div>
+          <div className="in w200"><input placeholder="Nombre o NIF" aria-label="Nombre o NIF" value={filtros.nombre} onChange={(e) => poner('nombre', e.target.value)} /></div>
+        </fieldset>
+        <fieldset>
+          <legend>Mes del recibo</legend>
+          <div className="in w110"><select aria-label="Mes del recibo" value={mes} onChange={(e) => { setMes(e.target.value); setElegida(null) }}>
+            {mesesDelSelector(hoy).map((m) => <option key={m} value={m}>{mesEnPalabras(m)}</option>)}
+          </select></div>
+        </fieldset>
+        <fieldset>
+          <legend>Fecha de cargo</legend>
+          <span className="l">Desde</span><div className="in w90"><input className="mono" type="date" aria-label="Cargo desde" value={filtros.desde} onChange={(e) => poner('desde', e.target.value)} /></div>
+          <span className="l">Hasta</span><div className="in w90"><input className="mono" type="date" aria-label="Cargo hasta" value={filtros.hasta} onChange={(e) => poner('hasta', e.target.value)} /></div>
+        </fieldset>
+        <fieldset>
+          <legend>Cómo paga</legend>
+          <div className="in w120"><select aria-label="Cómo paga" value={filtros.comoPaga} onChange={(e) => poner('comoPaga', e.target.value)}>
+            <option value="">Todas</option><option value="gocardless">GoCardless</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="bizum">Bizum</option>
+          </select></div>
+        </fieldset>
+        <fieldset>
+          <legend>Incluir</legend>
+          <Interruptor on={filtros.previstos} cambiar={(v) => poner('previstos', v)}>Previstos</Interruptor>
+          <Interruptor on={filtros.cobrados} cambiar={(v) => poner('cobrados', v)}>Cobrados</Interruptor>
+          <Interruptor on={filtros.soloDevueltos} cambiar={(v) => poner('soloDevueltos', v)}>Solo devueltos</Interruptor>
+          <Interruptor on={filtros.deMesesAnteriores} cambiar={(v) => poner('deMesesAnteriores', v)}>De meses anteriores</Interruptor>
+        </fieldset>
+      </div>
+
+      <div className="rej-wrap" ref={tabla}>
+        {error ? <div className="vacio" role="alert">No se han podido leer los recibos: {error} <button type="button" className="btn" onClick={recargar}>Reintentar</button></div>
+          : !datos ? <div className="vacio">Leyendo los recibos de {mesEnPalabras(mes).toLowerCase()}…</div>
+          : (
+            <table className="rl" aria-label={solo ? 'Recibos devueltos' : 'Recibos del mes'}>
+              <thead>
+                {solo
+                  ? <tr><th>Recibo</th><th>Cliente</th><th className="r">Debe</th><th>Por qué se devolvió</th><th>Antigüedad</th><th>Dónde va</th><th>Qué pasa después</th></tr>
+                  : <tr><th>Recibo</th><th>Cliente</th><th>Cómo paga</th><th>Cargo</th><th className="r">Importe</th><th className="r">Cobrado</th><th className="r">Debe</th><th>Estado</th><th>Factura</th></tr>}
+              </thead>
+              <tbody>
+                {lista.map((f, j) => (
+                  <tr key={f.clave} className={`${j === i ? 'sel' : ''}${f.anulado ? ' anul' : ''}`} aria-selected={j === i} onClick={() => setElegida(f.clave)} data-recibo={f.numero}>
+                    <td className="mono">{f.numero}</td>
+                    <Cliente f={f} />
+                    {solo ? (
+                      <>
+                        <td className="r mono deb">{importe(f.debeCent)}</td>
+                        <td className="mot">{f.motivo}</td>
+                        <td className="ant">{f.antiguedad.texto}{f.antiguedad.extra && <small>{f.antiguedad.extra}</small>}</td>
+                        <td>{f.dondeVa && <span className={`fase ${f.fase ?? ''}`}>{f.dondeVa}</span>}</td>
+                        <td className="sig">{f.quePasa}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td>{f.comoPaga}</td>
+                        <td className="mono">{f.cargo ? fechaLarga(f.cargo) : '—'}</td>
+                        <td className="r mono">{importe(f.importeCent)}</td>
+                        <td className="r mono">{f.cobradoCent ? importe(f.cobradoCent) : '—'}</td>
+                        <td className="r mono">{cent(f.debeCent, true)}</td>
+                        <td><Estado f={f} /></td>
+                        <Factura f={f} />
+                      </>
+                    )}
+                  </tr>
+                ))}
+                {!lista.length && <tr className="mas"><td colSpan={solo ? 7 : 9}>{filas.length ? 'Ningún recibo encaja con los filtros.' : `No hay recibos de ${mesEnPalabras(mes).toLowerCase()}.`}</td></tr>}
+              </tbody>
+            </table>
+          )}
+      </div>
+
+      <div className="panelR" aria-label="El recibo elegido">
+        <div className="ops">
+          <div className="h">Operaciones</div>
+          {op(<Euro aria-hidden="true" />, 'Cobrado por otra vía', true)}
+          {op(<Send aria-hidden="true" />, 'Reclamar ahora')}
+          {op(<Phone aria-hidden="true" />, 'Dice que ha pagado')}
+          {op(<Pause aria-hidden="true" />, 'Pausar los avisos')}
+          {op(<Ban aria-hidden="true" />, 'Incobrable o baja')}
+        </div>
+        <DatosRecibo f={fila} />
+        <Seguimiento f={fila} />
+      </div>
+
+      <div className="st">
+        <span><kbd>↑</kbd><kbd>↓</kbd> recibo</span><span><kbd>Intro</kbd> abrir el cliente</span><span><kbd>F7</kbd> cobrado por otra vía</span><span><kbd>F8</kbd> reclamar</span>
+        <span className="der">Facturación › Recibos y cobros · los recibos no son facturas</span>
+      </div>
+    </section>
+  )
+}
+
+function Campo({ rotulo, valor, ancho, mono = false }: { rotulo: string; valor: string; ancho?: boolean; mono?: boolean }) {
+  return <div className={`f${ancho ? ' s2' : ''}`}><label>{rotulo}</label><div className="in"><input className={mono ? 'mono' : undefined} value={valor} readOnly aria-label={rotulo} /></div></div>
+}
+
+function DatosRecibo({ f }: { f: FilaRecibo | null }) {
+  return (
+    <div className="dat">
+      <div className="h">Datos del recibo <span className="nofac"><Info aria-hidden="true" />Es un recibo, no una factura: la factura se emite sola cuando entra el cobro</span></div>
+      {!f ? <div className="vacio">Elige un recibo de la lista.</div> : (
+        <>
+          <div className="g4">
+            <Campo rotulo="Recibo" valor={f.numero} mono />
+            <Campo rotulo="Mes" valor={mesEnPalabras(f.mes)} />
+            <Campo rotulo="Cliente" valor={f.sinFicha ? `${f.nombre} (sin ficha)` : f.nombre} ancho />
+            <Campo rotulo="NIF" valor={f.nif ?? '—'} mono />
+            <Campo rotulo="Cómo paga" valor={f.formaPago === 'gocardless' ? 'GoCardless (SEPA)' : f.comoPaga} />
+            <Campo rotulo="Pagador en GoCardless" valor={f.pagador ?? '—'} ancho />
+          </div>
+          <table className="lin" aria-label="Lo que se cobra">
+            <thead><tr><th>Lo que se cobra</th><th className="r">Importe</th><th /></tr></thead>
+            <tbody>
+              {f.lineas.map((l) => (
+                <tr key={l.id}><td title={l.concepto}>{l.concepto}{l.deMes && ` (de ${l.deMes})`}</td><td className="r mono">{importe(l.cent)}</td><td><span className={`es ${l.tono}`}>{l.estado}</span></td></tr>
+              ))}
+              {f.anulado && <tr><td colSpan={3}>{f.anuladoMotivo ?? 'Anulado: ya no tiene nada que cobrar este mes.'}</td></tr>}
+            </tbody>
+            <tfoot>
+              <tr><td>Total del recibo</td><td className="r mono">{importe(f.totalCent)}</td><td /></tr>
+              <tr className="rg"><td>Recargo por devolución (se cobra al pagar)</td><td className="r mono">{importe(f.recargoCent)}</td><td /></tr>
+            </tfoot>
+          </table>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Seguimiento({ f }: { f: FilaRecibo | null }) {
+  return (
+    <div className="cob">
+      <div className="h">Cobro y seguimiento</div>
+      {f && (
+        <>
+          <div className="resumen">
+            <div><span>Debe</span><b className={`mono${f.debeCent > 0 ? ' deb' : ''}`}>{euros(f.debeCent > 0 ? f.debeCent + f.recargoCent : 0)}</b>
+              <small>{f.debeCent > 0 ? (f.recargoCent > 0 ? `recibo + ${euros(f.recargoCent)} de recargo` : 'sin recargo: no se llegó a cargar') : 'nada pendiente'}</small></div>
+            <div><span>Dónde va</span>{f.dondeVa ? <span className={`fase ${f.fase ?? ''}`}>{f.dondeVa}</span> : <b className="mono">—</b>}<small title={f.quePasa ?? undefined}>{f.quePasa ?? ''}</small></div>
+            <div><span>Factura</span>{f.facturas.length ? <b className="mono fac">{f.facturaTexto}</b> : <b className="sinf">{f.facturaTexto}</b>}
+              <small>{f.facturas.length ? `emitida el ${f.facturas[0].fecha ? ddmm(f.facturas[0].fecha) : '—'}` : 'se emite sola con la fecha del cobro'}</small></div>
+          </div>
+          <ul className="seg" aria-label="Lo que le ha pasado al recibo">
+            {f.seguimiento.map((p, k) => (
+              <li key={k} className={p.tipo}><span className="pt" aria-hidden="true" /><span className="cu mono">{p.el ? ddmm(p.el) : '—'}</span>
+                <span className="qu"><b>{p.que}</b>{p.detalle && <small title={p.detalle}>{p.detalle}</small>}</span></li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  )
+}

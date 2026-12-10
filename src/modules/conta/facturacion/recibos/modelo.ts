@@ -1,0 +1,586 @@
+// src/modules/conta/facturacion/recibos/modelo.ts
+//
+// E9b · «Recibos y cobros» (Facturación, maqueta E9 aprobada por Julio el 10/12), por dentro. Puro: no lee nada.
+// Lo alimentan conta_recibos_cobros (los recibos del mes, la 20261210T0625) y conta_impagados (lo devuelto y su recobro,
+// R24r/A19b), y lo pinta RecibosCobrosPage.
+//
+// Lo que se controla es el RECIBO (lo que cada cliente tiene que pagar en el mes), no la factura: la factura se emite
+// cuando entra el cobro. Reglas de Julio que guarda este modelo:
+//   · Deuda real: «Te deben» es lo que el cliente no ha pagado por ninguna vía. Lo que GoCardless no cobró es el punto de
+//     partida, nunca la cifra: cada cuota devuelta se cruza con el motor de impagados (banco, tarjeta y «pagado por otra
+//     vía», _shared/cobros/impagados.ts), y solo cuenta lo que ahí sigue debiéndose.
+//   · El pago se reconoce solo: aquí nada pasa a «pagado» sin que la base haya visto el dinero.
+//   · Un umbral ordena, no esconde (regla 7): los anulados y los pagadores sin ficha salen en la lista; los filtros los
+//     elige quien mira.
+
+import { clasificar, euros, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { calendario, AJUSTES_DE_SERIE, RECARGO_DEVUELTO, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+
+export { euros }
+
+// ── Lo que llega de la base ─────────────────────────────────────────────────────────────────────────────────────────────
+
+export type Fila = Record<string, unknown>
+
+/** Una línea del recibo (conta_recibo_control.lineas, A19). */
+export interface LineaBd {
+  via: string; id: string; clase: string; cent: number; fecha: string | null; motivo: string | null; concepto: string | null
+  estado_gc: string | null; causa?: string | null; arrastrado?: boolean; origen?: string | null; recargo?: number | null
+  pagado_el?: string | null; pagado_via?: string | null
+}
+
+export interface ReciboBd {
+  id: string; numero: number; party_id: string; nombre: string; nif: string | null; codigo: number | null; correo: string | null; movil: string | null
+  pagador: string | null; estado: string; forma_pago: string | null
+  previsto_cent: number; mandado_cent: number; cobrado_cent: number; devuelto_cent: number; arrastrado_cent: number; recargo_cent: number
+  sin_cargo: boolean; devuelto_el: string | null; cobrado_el: string | null; motivo: string | null; anulado_motivo: string | null
+  lineas: LineaBd[]; facturas: { id: string; numero: string; fecha: string | null; estado: string | null }[]
+  historial: { de: string | null; a: string; texto: string; quien: string | null; cuando: string }[]
+}
+
+export interface CuotaSinFichaBd { id: string; estado_gc: string; fecha: string; cent: number; motivo: string | null; causa: string | null; devuelto_el: string | null; concepto: string | null }
+export interface SinFichaBd { gc_cliente_id: string; nombre: string; nif: string | null; numero: number; cuotas: CuotaSinFichaBd[] }
+
+export interface RecibosBd { mes: string; recibos: ReciboBd[]; sin_ficha: SinFichaBd[]; gocardless_leido_at: string | null; bancos: { nombre: string; hasta: string | null }[] }
+
+/** Lo de conta_impagados que usa la pantalla. */
+export interface ImpagadosBd {
+  hoy: string
+  empresa: string
+  cuotas: Fila[]
+  cobros_sin_cuota: Fila[]
+  ajustes: { cada_dias: number; avisos: number; reclamar_solo: boolean }
+  tpv: boolean
+  iban: string | null
+  avisos: { recibo_id: string; n: number; el: string }[]
+  paradas: { recibo_id: string; parada: string }[]
+}
+
+// ── Fechas y textos ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+const mayus = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** «2026-12» → «Diciembre 2026». */
+export const mesEnPalabras = (mes: string) => `${mayus(MESES[Number(mes.slice(5, 7)) - 1] ?? mes)} ${mes.slice(0, 4)}`
+/** «2026-12» → «diciembre». */
+export const nombreDelMes = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1] ?? mes
+/** «2026-12-04» → «04/12». */
+export const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`
+/** «2026-12-04» → «04/12/2026». */
+export const fechaLarga = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
+/** Un importe en céntimos como la lista: «1.205,70», sin el símbolo. */
+export const importe = (cent: number) => euros(cent).replace(' €', '')
+
+const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
+const sumarDias = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+
+/** Cuándo es un día visto desde hoy: «Hoy», «Mañana», «El jueves 10/12». */
+export function cuandoEs(hoy: string, el: string): string {
+  const n = diasEntre(hoy, el)
+  if (n <= 0) return 'Hoy'
+  if (n === 1) return 'Mañana'
+  const d = DIAS[new Date(`${el}T00:00:00Z`).getUTCDay()]
+  return `El ${d} ${ddmm(el)}`
+}
+
+/** «03:00» de una marca de tiempo, en la hora de Madrid. */
+export function horaMadrid(iso: string): string {
+  return new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Europe/Madrid' }).format(new Date(iso))
+}
+/** El día (AAAA-MM-DD) de una marca de tiempo, en Madrid. */
+export function diaMadrid(iso: string): string {
+  const p = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Madrid' }).format(new Date(iso))
+  return p.slice(0, 10)
+}
+
+/**
+ * La línea de arriba: «GoCardless leído hoy a las 03:00 · banco CaixaBank hasta el 08/12», con la hora real de la última
+ * lectura que acabó bien. Sin lectura, lo dice; sin banco, no lo nombra.
+ */
+export function textoLeido(leidoAt: string | null, bancos: readonly { nombre: string; hasta: string | null }[], hoy: string): { texto: string; bien: boolean } {
+  let gc = 'GoCardless aún no se ha leído'
+  let bien = false
+  if (leidoAt) {
+    const dia = diaMadrid(leidoAt)
+    const cuando = dia === hoy ? 'hoy' : dia === sumarDias(hoy, -1) ? 'ayer' : `el ${ddmm(dia)}`
+    gc = `GoCardless leído ${cuando} a las ${horaMadrid(leidoAt)}`
+    bien = dia === hoy
+  }
+  const b = bancos.filter((x) => x.hasta).map((x) => `banco ${x.nombre} hasta el ${ddmm(x.hasta!)}`)
+  return { texto: [gc, ...b].join(' · '), bien }
+}
+
+/** Cómo paga, en palabras. */
+export const COMO_PAGA: Readonly<Record<string, string>> = { gocardless: 'GoCardless', transferencia: 'Transferencia', tarjeta: 'Tarjeta', bizum: 'Bizum' }
+
+/**
+ * Por qué se devolvió, en palabras cortas (la causa de GoCardless). Las de siempre con la frase de la maqueta; una causa
+ * nueva, con el texto de GoCardless en español recortado a su primera frase.
+ */
+export function motivoCorto(causa: string | null | undefined, motivo: string | null | undefined, clase?: string): string {
+  if (clase === 'sin_cargo') return 'No se llegó a cargar'
+  switch (causa) {
+    case 'insufficient_funds': return 'Sin saldo en la cuenta'
+    case 'refund_requested': return 'El cliente lo reclamó a su banco'
+    case 'refer_to_payer': return 'El banco lo ha devuelto'
+    case 'mandate_cancelled': return 'Mandato cancelado'
+    case 'payment_cancelled': return 'Cancelado antes de cobrarse'
+    case 'account_blocked_for_any_financial_transaction': return 'La cuenta está bloqueada'
+    default: break
+  }
+  const m = (motivo ?? '').trim()
+  if (!m) return 'Devuelto'
+  return m.split(/ \(|: /)[0]
+}
+
+/** Los meses del selector: desde noviembre de 2026 (el banco de QBO entra en Sumied) hasta el siguiente al de hoy. */
+export function mesesDelSelector(hoy: string): string[] {
+  const out: string[] = []
+  let [a, m] = [2026, 11]
+  const [ah, mh] = [Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7))]
+  const fin = ah * 12 + mh + 1
+  while (a * 12 + m <= fin) { out.push(`${a}-${String(m).padStart(2, '0')}`); m++; if (m > 12) { m = 1; a++ } }
+  return out.reverse()
+}
+
+// ── La fila de la lista ────────────────────────────────────────────────────────────────────────────────────────────────
+
+export type Tono = 'ok' | 'dev' | 'cur' | 'gris'
+export type Fase = 'aviso' | 'dice' | 'decide' | 'pausa' | 'sinf' | 'anulada' | 'incobrable' | 'sin_avisos'
+
+export interface LineaRecibo {
+  id: string; concepto: string; cent: number
+  /** Cómo está esta línea, en palabras («Devuelto», «Cobrado», «En curso», «Previsto», «Pagado»…). */
+  estado: string; tono: Tono
+  /** Lo arrastrado de un mes anterior: su mes («noviembre»). */
+  deMes: string | null
+}
+
+export interface PasoSeguimiento { el: string | null; tipo: 'ok' | 'dev' | 'av' | 'fut' | 'nada'; que: string; detalle: string | null }
+
+export interface FilaRecibo {
+  /** El recibo (su id) o, sin ficha, «gc:» y el pagador de GoCardless. */
+  clave: string
+  reciboId: string | null
+  numero: string
+  partyId: string | null
+  nombre: string
+  nif: string | null
+  codigo: number | null
+  correo: string | null
+  movil: string | null
+  pagador: string | null
+  sinFicha: boolean
+  mes: string
+  formaPago: string | null
+  comoPaga: string
+  /** El día del primer cargo del mes (de GoCardless o del banco). */
+  cargo: string | null
+  /** Lo del mes (sin lo arrastrado). */
+  importeCent: number
+  /** Todas sus líneas, con lo arrastrado: el total del recibo. */
+  totalCent: number
+  cobradoCent: number
+  /** Lo mandado a GoCardless que aún no ha cobrado (en curso). */
+  enCursoCent: number
+  /** Lo que no ha pagado por ninguna vía (del mes y arrastrado), sin el recargo. */
+  debeCent: number
+  /** El recargo de lo que debe: 2,00 € por cuota devuelta (0 si no se llegó a cargar). */
+  recargoCent: number
+  /** Lo devuelto de meses anteriores que aún debe (en cuántas cuotas y de qué meses). */
+  arrastradoCent: number
+  mesesAnteriores: string[]
+  /** De lo de meses anteriores, lo pagado este mes. */
+  recuperadoCent: number
+  estado: string
+  estadoTexto: string
+  tono: Tono
+  previsto: boolean
+  enCurso: boolean
+  cobrado: boolean
+  anulado: boolean
+  facturas: { numero: string; fecha: string | null }[]
+  /** «Al cobrarse», «Por facturar» o el número de la factura. */
+  facturaTexto: string
+  facturaDetalle: string | null
+  motivo: string | null
+  devueltoEl: string | null
+  antiguedad: { texto: string; extra: string | null }
+  fase: Fase | null
+  dondeVa: string | null
+  quePasa: string | null
+  lineas: LineaRecibo[]
+  seguimiento: PasoSeguimiento[]
+  anuladoMotivo: string | null
+  /** Las cuotas devueltas que debe (para «Cobrado por otra vía» y «Reclamar»). */
+  cuotasQueDebe: string[]
+}
+
+const ESTADO_LINEA: Readonly<Record<string, [string, Tono]>> = {
+  previsto: ['Previsto', 'gris'], mandado: ['En curso', 'cur'], cobrado: ['Cobrado', 'ok'], devuelto: ['Devuelto', 'dev'], sin_cargo: ['Sin cargo', 'dev'], pagado: ['Pagado', 'ok'],
+  // A19c (#1089): la cuota que GoCardless da por cancelada antes de cobrarse, desde diciembre de 2026. No es deuda.
+  anulada: ['Anulada', 'gris'],
+}
+
+/**
+ * A19c (Julio, 10/12) · Desde diciembre de 2026, la cuota «cancelled» de GoCardless (cancelada antes de cobrarse) es
+ * ANULADA: la anula la gestoría a propósito, no es deuda, no se reclama y no lleva recargo. Las líneas de los recibos ya
+ * llegan así de la base cuando el A19c esté aplicado (antes llegan como «sin cargo» y se enseñan como llegan); las cuotas
+ * de los pagadores sin ficha llegan en crudo de GoCardless, y esta es la misma regla.
+ */
+export const ANULADA_DESDE_MES = '2026-12'
+export const MOTIVO_ANULADAS = 'Sus cuotas de este mes están anuladas en GoCardless (canceladas antes de cobrarse): no es deuda.'
+const esAnulada = (estadoGc: string, mes: string) => estadoGc === 'cancelled' && mes >= ANULADA_DESDE_MES
+
+/** Las causas que no se avisan solas: el cliente reclamó a su banco o canceló el mandato. Lo decide QBO (maqueta E9). */
+const NO_SE_AVISA_SOLO: Readonly<Record<string, string>> = {
+  refund_requested: 'Reclamó a su banco: no se avisa solo',
+  mandate_cancelled: 'Sin mandato: llamar o dar de baja',
+}
+
+interface Recobro { ajustes: AjustesRecobro; reclamarSolo: boolean; avisos: Map<string, { n: number; el: string }[]>; paradas: Map<string, string>; hoy: string }
+
+const num = (x: unknown) => (typeof x === 'number' ? x : Number(x ?? 0)) || 0
+const txt = (x: unknown) => (typeof x === 'string' && x ? x : null)
+
+/** Las cuotas de conta_impagados, como las lee el motor puro. */
+export function cuotasDelMotor(d: ImpagadosBd): { cuotas: CuotaDevuelta[]; sinCuota: CobroSinCuota[] } {
+  const cuotas: CuotaDevuelta[] = d.cuotas.map((c) => ({
+    gcId: String(c.gc_id), reciboId: txt(c.recibo_id), partyId: String(c.party_id), cliente: String(c.cliente ?? ''), mes: String(c.mes ?? ''),
+    estadoGc: String(c.estado_gc ?? ''), fecha: String(c.fecha ?? ''), devueltoEl: txt(c.devuelto_el), cent: num(c.cent), motivo: txt(c.motivo),
+    pagadoPor: (txt(c.pagado_por) as CuotaDevuelta['pagadoPor']) ?? null, pagadoEl: txt(c.pagado_el), correo: txt(c.correo),
+  }))
+  const sinCuota: CobroSinCuota[] = d.cobros_sin_cuota.map((s) => ({ partyId: String(s.party_id), via: String(s.via) as CobroSinCuota['via'], fecha: String(s.fecha), cent: num(s.cent) }))
+  return { cuotas, sinCuota }
+}
+
+function recobroDe(d: ImpagadosBd): Recobro {
+  const avisos = new Map<string, { n: number; el: string }[]>()
+  for (const a of d.avisos) avisos.set(a.recibo_id, [...(avisos.get(a.recibo_id) ?? []), { n: a.n, el: a.el }].sort((x, y) => x.n - y.n))
+  return {
+    ajustes: { cadaDias: d.ajustes?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, avisos: d.ajustes?.avisos ?? AJUSTES_DE_SERIE.avisos },
+    reclamarSolo: !!d.ajustes?.reclamar_solo, avisos, paradas: new Map(d.paradas.map((p) => [p.recibo_id, p.parada])), hoy: d.hoy,
+  }
+}
+
+const numero = (mes: string, n: number) => `${mes}/${String(n).padStart(4, '0')}`
+
+/** Dónde va lo que debe un recibo, y qué pasa después (con su fecha). */
+function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; debeCent: number; causas: string[]; historial: ReciboBd['historial'] },
+  principal: { reciboId: string | null; desde: string } | null, r: Recobro): { fase: Fase | null; dondeVa: string | null; quePasa: string | null; futuros: PasoSeguimiento[] } {
+  const nada = { fase: null, dondeVa: null, quePasa: null, futuros: [] }
+  if (f.anulado) return { fase: 'anulada', dondeVa: 'Anulada', quePasa: 'Ya no tiene nada que cobrar este mes', futuros: [] }
+  if (f.debeCent <= 0) return nada
+  if (f.sinFicha) {
+    const reclamo = f.causas.includes('refund_requested')
+    return { fase: 'sinf', dondeVa: 'Sin ficha', quePasa: reclamo ? 'Reclamó a su banco · atar el pagador a su cliente' : 'No se reclama hasta atar el pagador a su cliente', futuros: [] }
+  }
+  if (f.estado === 'incobrable') return { fase: 'incobrable', dondeVa: 'Incobrable', quePasa: 'No salen más avisos', futuros: [] }
+  const parada = principal?.reciboId ? r.paradas.get(principal.reciboId) ?? null : null
+  if (parada === 'dice_que_ha_pagado') {
+    const ev = [...f.historial].reverse().find((e) => e.texto.startsWith('Parado: el cliente dice'))
+    const el = ev ? diaMadrid(ev.cuando) : null
+    const hasta = el ? sumarDias(el, 5) : null
+    return {
+      fase: 'dice', dondeVa: 'Dice que ha pagado',
+      quePasa: `${el ? `Desde el ${ddmm(el)} · ` : ''}Sumied busca el dinero en el banco${hasta ? `; si el ${ddmm(hasta)} no está, aviso a la gestoría` : ''}`,
+      futuros: hasta ? [{ el: hasta, tipo: 'fut', que: 'Si no ha entrado el dinero, aviso a la gestoría', detalle: 'Los avisos al cliente siguen parados' }] : [],
+    }
+  }
+  if (parada === 'pausado') {
+    const ev = [...f.historial].reverse().find((e) => e.texto.startsWith('Parado: '))
+    return { fase: 'pausa', dondeVa: 'Avisos en pausa', quePasa: `Pausado${ev?.quien ? ` por ${ev.quien}` : ''}${ev ? ` el ${ddmm(diaMadrid(ev.cuando))}` : ''}`, futuros: [] }
+  }
+  const sinAviso = f.causas.find((c) => NO_SE_AVISA_SOLO[c])
+  if (sinAviso) return { fase: 'decide', dondeVa: 'Lo decide QBO', quePasa: NO_SE_AVISA_SOLO[sinAviso], futuros: [] }
+  if (!principal) return { fase: 'sin_avisos', dondeVa: 'Sin avisos', quePasa: null, futuros: [] }
+  const enviados = principal.reciboId ? r.avisos.get(principal.reciboId) ?? [] : []
+  const c = calendario({ devueltoEl: principal.desde, hoy: r.hoy, ajustes: r.ajustes, parada: (parada as Parada) ?? null, avisosEnviados: enviados.map((a) => a.el) })
+  const total = r.ajustes.avisos
+  const futuros: PasoSeguimiento[] = []
+  // Lo que falta del calendario, en el orden en que tocaría.
+  let el = c.siguiente?.el ?? null
+  if (c.siguiente && el) {
+    if (c.siguiente.paso.tipo === 'aviso') {
+      for (let n = c.siguiente.paso.n; n <= total; n++) {
+        futuros.push({ el, tipo: 'fut', que: n === total ? `Aviso ${n}, el último` : `Aviso ${n}`, detalle: r.reclamarSolo ? 'Sale si sigue sin pagar y lo confirmáis' : '«Reclamar solo» está apagado: no sale' })
+        el = sumarDias(el, r.ajustes.cadaDias)
+      }
+    }
+    futuros.push({ el, tipo: 'fut', que: 'Lo decide QBO', detalle: 'Ya no salen más avisos' })
+  }
+  const hechos = enviados.length
+  if (c.siguiente?.paso.tipo === 'decide_qbo' && c.tocaHoy) return { fase: 'decide', dondeVa: 'Lo decide QBO', quePasa: `Enviados los ${total} avisos: lo decide QBO`, futuros: [] }
+  const dondeVa = hechos > 0 ? `Aviso ${Math.min(hechos, total)} de ${total}` : 'Sin avisos'
+  let quePasa: string | null = null
+  if (c.siguiente) {
+    const cuando = cuandoEs(r.hoy, c.siguiente.el)
+    if (c.siguiente.paso.tipo === 'decide_qbo') quePasa = `${cuando} pasa a «Lo decide QBO»`
+    else {
+      const n = c.siguiente.paso.n
+      const cual = n === total ? 'el último aviso' : `el aviso ${n}`
+      quePasa = r.reclamarSolo ? `${cuando} sale ${cual}` : `${cuando} tocaría ${cual}: «Reclamar solo» está apagado`
+    }
+  }
+  return { fase: hechos > 0 ? 'aviso' : 'sin_avisos', dondeVa, quePasa, futuros }
+}
+
+/**
+ * Las filas de la lista: los recibos del mes (con lo que debe cruzado con el motor de impagados) y, detrás, las cuotas de
+ * los pagadores de GoCardless sin ficha. En el orden de su número.
+ */
+export function construirFilas(bd: RecibosBd, imp: ImpagadosBd): FilaRecibo[] {
+  const { cuotas, sinCuota } = cuotasDelMotor(imp)
+  const clasificadas = clasificar(cuotas, sinCuota, imp.hoy)
+  const porGc = new Map<string, CuotaClasificada>(clasificadas.map((c) => [c.gcId, c]))
+  const r = recobroDe(imp)
+  const mes = bd.mes
+  const filas: FilaRecibo[] = []
+
+  for (const x of bd.recibos) {
+    const lineas = Array.isArray(x.lineas) ? x.lineas : []
+    const anulado = x.estado === 'anulado'
+    const delMes = lineas.filter((l) => !l.arrastrado && l.clase !== 'anulada')
+    const devueltas = lineas.filter((l) => l.clase === 'devuelto' || l.clase === 'sin_cargo')
+    let debe = 0
+    let recargo = 0
+    const queDebe: CuotaClasificada[] = []
+    for (const l of devueltas) {
+      const c = porGc.get(l.id)
+      const d = c ? c.debeCent : num(l.cent)
+      if (d > 0) {
+        debe += d
+        recargo += c ? c.recargoCent : (l.clase === 'devuelto' ? RECARGO_DEVUELTO.totalCent : 0)
+        if (c) queDebe.push(c)
+      }
+    }
+    if (anulado) { debe = 0; recargo = 0 }
+    const arrastradas = lineas.filter((l) => l.arrastrado)
+    const arrastradoDebe = arrastradas.filter((l) => l.clase === 'devuelto').reduce((s, l) => s + (porGc.get(l.id)?.debeCent ?? num(l.cent)), 0)
+    const recuperado = arrastradas.filter((l) => l.clase === 'pagado' && l.pagado_el && l.pagado_el.slice(0, 7) === mes).reduce((s, l) => s + num(l.cent), 0)
+    const mesesAnteriores = [...new Set(arrastradas.filter((l) => l.clase === 'devuelto' && (porGc.get(l.id)?.debeCent ?? num(l.cent)) > 0).map((l) => l.origen ?? (l.fecha ?? '').slice(0, 7)))].sort()
+    const importeCent = x.previsto_cent + x.mandado_cent + x.cobrado_cent + x.devuelto_cent
+    const cargos = delMes.map((l) => l.fecha).filter((f): f is string => !!f).sort()
+    const pagadoEl = queDebe.length === 0 ? devueltas.map((l) => porGc.get(l.id)?.pagadoEl).filter((f): f is string => !!f).sort().pop() ?? null : null
+    const cubierta = devueltas.some((l) => porGc.get(l.id)?.situacion === 'cubierto')
+
+    let estadoTexto: string
+    let tono: Tono
+    if (anulado) { estadoTexto = 'Anulado'; tono = 'gris' }
+    else if (x.estado === 'incobrable') { estadoTexto = 'Incobrable'; tono = 'gris' }
+    else if (debe > 0 && debe <= arrastradoDebe) { estadoTexto = `Debe ${mesesAnteriores.map(nombreDelMes).join(' y ')}`; tono = 'dev' }
+    else if (debe > 0 && x.cobrado_cent > 0) { estadoTexto = 'Devuelto en parte'; tono = 'dev' }
+    else if (debe > 0) { estadoTexto = x.devuelto_el ? `Devuelto ${ddmm(x.devuelto_el)}` : 'Devuelto'; tono = 'dev' }
+    else if (devueltas.length && cubierta) { estadoTexto = 'Cubierto, por revisar'; tono = 'cur' }
+    else if (devueltas.length) { estadoTexto = pagadoEl ? `Pagado ${ddmm(pagadoEl)}` : 'Pagado'; tono = 'ok' }
+    else if (x.estado === 'mandado' || x.mandado_cent > 0) { estadoTexto = 'En curso'; tono = 'cur' }
+    else if (x.estado === 'previsto' || (x.previsto_cent > 0 && x.cobrado_cent === 0)) { estadoTexto = 'Previsto'; tono = 'gris' }
+    else { estadoTexto = x.cobrado_el ? `Cobrado ${ddmm(x.cobrado_el)}` : 'Cobrado'; tono = 'ok' }
+
+    const facturas = (x.facturas ?? []).map((f) => ({ numero: f.numero, fecha: f.fecha })).sort((a, b) => a.numero.localeCompare(b.numero))
+    const pagadoAlgo = x.cobrado_cent > 0 || (devueltas.length > 0 && debe === 0 && !cubierta)
+    const facturaTexto = facturas.length ? facturas[0].numero : anulado ? '—' : pagadoAlgo ? 'Por facturar' : 'Al cobrarse'
+    const facturaDetalle = facturas.length > 1 ? `y ${facturas.length - 1} más` : facturas.length && debe > 0 ? 'por lo cobrado' : null
+
+    const principal = queDebe.length ? [...queDebe].sort((a, b) => a.desde.localeCompare(b.desde))[0] : null
+    const causas = devueltas.filter((l) => (porGc.get(l.id)?.debeCent ?? num(l.cent)) > 0).map((l) => l.causa ?? '').filter(Boolean)
+    const dv = dondeVaDe({ estado: x.estado, anulado, sinFicha: false, debeCent: debe, causas, historial: x.historial ?? [] },
+      principal ? { reciboId: principal.reciboId ?? null, desde: principal.desde } : (debe > 0 && x.devuelto_el ? { reciboId: x.id, desde: x.devuelto_el } : null), r)
+    const primeraDevuelta = devueltas.find((l) => (porGc.get(l.id)?.debeCent ?? num(l.cent)) > 0) ?? devueltas[0]
+
+    filas.push({
+      clave: x.id, reciboId: x.id, numero: numero(mes, x.numero), partyId: x.party_id, nombre: x.nombre, nif: x.nif, codigo: x.codigo ?? null,
+      correo: x.correo, movil: x.movil, pagador: x.pagador, sinFicha: false, mes, formaPago: x.forma_pago,
+      comoPaga: x.forma_pago ? COMO_PAGA[x.forma_pago] ?? x.forma_pago : '—', cargo: cargos[0] ?? null,
+      importeCent, totalCent: lineas.filter((l) => l.clase !== 'anulada').reduce((t, l) => t + num(l.cent), 0), cobradoCent: x.cobrado_cent, enCursoCent: x.mandado_cent, debeCent: debe, recargoCent: recargo, arrastradoCent: arrastradoDebe, mesesAnteriores, recuperadoCent: recuperado,
+      estado: x.estado, estadoTexto, tono,
+      previsto: !anulado && x.previsto_cent > 0, enCurso: !anulado && x.mandado_cent > 0, cobrado: !anulado && x.cobrado_cent > 0, anulado,
+      facturas, facturaTexto, facturaDetalle,
+      motivo: debe > 0 && primeraDevuelta ? motivoCorto(primeraDevuelta.causa, primeraDevuelta.motivo ?? x.motivo, primeraDevuelta.clase) : null,
+      devueltoEl: x.devuelto_el,
+      antiguedad: antiguedadDe(mes, mesesAnteriores, arrastradas.filter((l) => l.clase === 'devuelto' && (porGc.get(l.id)?.debeCent ?? num(l.cent)) > 0).map((l) => l.origen ?? '')),
+      fase: dv.fase, dondeVa: dv.dondeVa, quePasa: dv.quePasa,
+      lineas: lineas.map((l) => {
+        const c = porGc.get(l.id)
+        const [e, t] = (l.clase === 'devuelto' || l.clase === 'sin_cargo') && c && c.debeCent === 0 ? (c.situacion === 'cubierto' ? ['Cubierto', 'cur'] as [string, Tono] : ['Pagado', 'ok'] as [string, Tono]) : ESTADO_LINEA[l.clase] ?? [l.clase, 'gris']
+        return { id: l.id, concepto: l.concepto ?? (l.via === 'gocardless' ? 'Cuota de GoCardless' : `Cobro por ${COMO_PAGA[l.via]?.toLowerCase() ?? l.via}`), cent: num(l.cent), estado: e, tono: t, deMes: l.arrastrado ? nombreDelMes(l.origen ?? '') : null }
+      }),
+      seguimiento: [...seguimientoDe(x, lineas, porGc, r), ...dv.futuros],
+      anuladoMotivo: anulado ? x.anulado_motivo : null, cuotasQueDebe: queDebe.map((c) => c.gcId),
+    })
+  }
+
+  for (const s of bd.sin_ficha ?? []) {
+    const cuotasSf = s.cuotas ?? []
+    const anuladas = cuotasSf.filter((c) => esAnulada(c.estado_gc, mes))
+    const vivas = cuotasSf.filter((c) => !anuladas.includes(c))
+    const anulado = cuotasSf.length > 0 && vivas.length === 0
+    const devueltas = vivas.filter((c) => ['failed', 'charged_back', 'late_failure_settled', 'chargeback_settled', 'cancelled', 'customer_approval_denied'].includes(c.estado_gc))
+    const cobradas = cuotasSf.filter((c) => c.estado_gc === 'confirmed' || c.estado_gc === 'paid_out')
+    const enCurso = cuotasSf.filter((c) => c.estado_gc === 'submitted')
+    const previstas = cuotasSf.filter((c) => c.estado_gc === 'pending_submission' || c.estado_gc === 'pending_customer_approval')
+    const debe = devueltas.reduce((t, c) => t + c.cent, 0)
+    const cobrado = cobradas.reduce((t, c) => t + c.cent, 0)
+    const sinCargo = (c: CuotaSinFichaBd) => c.estado_gc === 'cancelled' || c.estado_gc === 'customer_approval_denied'
+    const recargo = devueltas.filter((c) => !sinCargo(c)).length * RECARGO_DEVUELTO.totalCent
+    const devueltoEl = devueltas.map((c) => c.devuelto_el ?? c.fecha).sort()[0] ?? null
+    const tono: Tono = anulado ? 'gris' : debe > 0 ? 'dev' : enCurso.length ? 'cur' : previstas.length ? 'gris' : 'ok'
+    const estadoTexto = anulado ? 'Anulado' : debe > 0 ? (cobrado > 0 ? 'Devuelto en parte' : devueltoEl ? `Devuelto ${ddmm(devueltoEl)}` : 'Devuelto')
+      : enCurso.length ? 'En curso' : previstas.length ? 'Previsto' : `Cobrado ${ddmm(cobradas.map((c) => c.fecha).sort().pop() ?? '')}`
+    const dv = dondeVaDe({ estado: 'devuelto', anulado, sinFicha: true, debeCent: debe, causas: devueltas.map((c) => c.causa ?? '').filter(Boolean), historial: [] }, null, r)
+    filas.push({
+      clave: `gc:${s.gc_cliente_id}`, reciboId: null, numero: numero(mes, s.numero), partyId: null, nombre: s.nombre, nif: s.nif, codigo: null, correo: null, movil: null,
+      pagador: s.nombre, sinFicha: true, mes, formaPago: 'gocardless', comoPaga: 'GoCardless', cargo: vivas.map((c) => c.fecha).sort()[0] ?? null,
+      importeCent: vivas.reduce((t, c) => t + c.cent, 0), totalCent: vivas.reduce((t, c) => t + c.cent, 0), cobradoCent: cobrado, enCursoCent: enCurso.reduce((t, c) => t + c.cent, 0), debeCent: debe, recargoCent: recargo, arrastradoCent: 0, mesesAnteriores: [], recuperadoCent: 0,
+      estado: anulado ? 'anulado' : debe > 0 ? 'devuelto' : 'cobrado', estadoTexto, tono,
+      previsto: previstas.length > 0, enCurso: enCurso.length > 0, cobrado: cobrado > 0, anulado,
+      facturas: [], facturaTexto: anulado ? '—' : cobrado > 0 && debe === 0 ? 'Por facturar' : 'Al cobrarse', facturaDetalle: null,
+      motivo: devueltas[0] ? motivoCorto(devueltas[0].causa, devueltas[0].motivo, sinCargo(devueltas[0]) ? 'sin_cargo' : 'devuelto') : null,
+      devueltoEl, antiguedad: antiguedadDe(mes, [], []), fase: dv.fase, dondeVa: dv.dondeVa, quePasa: dv.quePasa,
+      lineas: cuotasSf.map((c) => {
+        const clase = anuladas.includes(c) ? 'anulada' : c.estado_gc === 'confirmed' || c.estado_gc === 'paid_out' ? 'cobrado' : c.estado_gc === 'submitted' ? 'mandado' : sinCargo(c) ? 'sin_cargo' : devueltas.includes(c) ? 'devuelto' : 'previsto'
+        const [e, t] = ESTADO_LINEA[clase]
+        return { id: c.id, concepto: c.concepto ?? 'Cuota de GoCardless', cent: c.cent, estado: e, tono: t, deMes: null }
+      }),
+      seguimiento: [
+        ...(vivas.length ? [{ el: vivas.map((c) => c.fecha).sort()[0], tipo: 'ok' as const, que: 'GoCardless lo intenta cobrar', detalle: `${importe(vivas.reduce((t, c) => t + c.cent, 0))} € en ${vivas.length} ${vivas.length === 1 ? 'cargo' : 'cargos'}` }] : []),
+        ...anuladas.map((c) => ({ el: c.fecha, tipo: 'nada' as const, que: 'Anulada en GoCardless', detalle: `${importe(c.cent)} € · cancelada antes de cobrarse: no es deuda` })),
+        ...(devueltoEl ? [{ el: devueltoEl, tipo: 'dev' as const, que: `Devuelto · ${(dv.quePasa ?? '').toLowerCase()}`, detalle: 'El pagador de GoCardless aún no está atado a una ficha de cliente' }] : []),
+      ],
+      anuladoMotivo: anulado ? MOTIVO_ANULADAS : null, cuotasQueDebe: devueltas.map((c) => c.id),
+    })
+  }
+  return filas
+}
+
+function antiguedadDe(mes: string, meses: readonly string[], origenes: readonly string[]): { texto: string; extra: string | null } {
+  const texto = mayus(nombreDelMes(mes))
+  if (!meses.length) return { texto, extra: null }
+  const partes = meses.map((m) => {
+    const n = origenes.filter((o) => o === m).length || 1
+    return `${n} de ${nombreDelMes(m)}`
+  })
+  return { texto, extra: `+ ${partes.join(', ')}` }
+}
+
+/** Lo que le ha pasado al recibo, en orden: el cargo, la devolución, los avisos, las paradas y los pagos. */
+function seguimientoDe(x: ReciboBd, lineas: readonly LineaBd[], porGc: Map<string, CuotaClasificada>, r: Recobro): PasoSeguimiento[] {
+  const pasos: PasoSeguimiento[] = []
+  const gc = lineas.filter((l) => l.via === 'gocardless' && !l.arrastrado && l.clase !== 'anulada')
+  if (gc.length) {
+    const el = gc.map((l) => l.fecha).filter((f): f is string => !!f).sort()[0] ?? null
+    pasos.push({ el, tipo: 'ok', que: 'GoCardless lo intenta cobrar', detalle: `${importe(gc.reduce((t, l) => t + num(l.cent), 0))} € en ${gc.length} ${gc.length === 1 ? 'cargo' : 'cargos'}` })
+  }
+  const banco = lineas.filter((l) => l.via !== 'gocardless' && l.clase === 'cobrado')
+  for (const l of banco) pasos.push({ el: l.fecha, tipo: 'ok', que: `Cobrado por ${COMO_PAGA[l.via]?.toLowerCase() ?? l.via}`, detalle: `${importe(num(l.cent))} €` })
+  const devueltas = lineas.filter((l) => (l.clase === 'devuelto' || l.clase === 'sin_cargo') && !l.arrastrado)
+  if (devueltas.length) {
+    const d = devueltas[0]
+    pasos.push({ el: x.devuelto_el, tipo: 'dev', que: `${d.clase === 'sin_cargo' ? 'Sin cargo' : 'Devuelto'} · ${motivoCorto(d.causa, d.motivo, d.clase).toLowerCase()}`, detalle: 'Entra solo en «Solo devueltos»' })
+  }
+  for (const l of lineas.filter((y) => y.clase === 'anulada')) {
+    pasos.push({ el: l.fecha, tipo: 'nada', que: 'Anulada en GoCardless', detalle: `${importe(num(l.cent))} € · cancelada antes de cobrarse: no es deuda` })
+  }
+  if (x.cobrado_el && x.cobrado_cent > 0 && !banco.length) pasos.push({ el: x.cobrado_el, tipo: 'ok', que: 'Cobrado', detalle: `${importe(x.cobrado_cent)} €` })
+  for (const l of lineas.filter((y) => y.arrastrado)) {
+    if (l.clase === 'pagado') pasos.push({ el: l.pagado_el ?? null, tipo: 'ok', que: `Pagado lo devuelto de ${nombreDelMes(l.origen ?? '')}`, detalle: `${importe(num(l.cent))} €${l.pagado_via ? ` por ${l.pagado_via}` : ''}` })
+  }
+  for (const l of lineas.filter((y) => y.clase === 'devuelto' || y.clase === 'sin_cargo')) {
+    const c = porGc.get(l.id)
+    if (c && c.situacion === 'pagado' && c.pagadoEl) pasos.push({ el: c.pagadoEl, tipo: 'ok', que: 'Pagado', detalle: c.porque })
+  }
+  for (const a of r.avisos.get(x.id) ?? []) pasos.push({ el: a.el, tipo: 'av', que: `Aviso ${a.n} enviado`, detalle: a.n === 1 ? 'Al correo de su ficha' : 'Al mismo correo' })
+  for (const e of x.historial ?? []) {
+    if (e.quien === 'GoCardless') continue
+    pasos.push({ el: diaMadrid(e.cuando), tipo: e.a === 'incobrable' ? 'dev' : 'av', que: e.texto, detalle: e.quien })
+  }
+  for (const f of x.facturas ?? []) pasos.push({ el: f.fecha, tipo: 'ok', que: `Factura ${f.numero}`, detalle: 'Emitida por lo cobrado' })
+  return pasos.sort((a, b) => (a.el ?? '9').localeCompare(b.el ?? '9'))
+}
+
+// ── Las cinco cifras ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface Cifras {
+  seTenia: { cent: number; recibos: number; clientes: number }
+  cobrado: { cent: number; recibos: number; conFactura: number }
+  enCurso: { cent: number; recibos: number }
+  devuelto: { cent: number; recibos: number }
+  recuperado: { cent: number; recibos: number }
+}
+
+/** Las cinco cifras de arriba, de todas las filas del mes (no de las filtradas). */
+export function cifras(fs: readonly FilaRecibo[]): Cifras {
+  const vivos = fs.filter((f) => !f.anulado)
+  const cob = vivos.filter((f) => f.cobradoCent > 0)
+  const cur = vivos.filter((f) => f.enCurso)
+  const dev = vivos.filter((f) => f.debeCent > 0)
+  const rec = vivos.filter((f) => f.recuperadoCent > 0)
+  return {
+    seTenia: { cent: vivos.reduce((s, f) => s + f.importeCent, 0), recibos: vivos.length, clientes: new Set(vivos.map((f) => f.partyId ?? f.clave)).size },
+    cobrado: { cent: cob.reduce((s, f) => s + f.cobradoCent, 0), recibos: cob.length, conFactura: cob.filter((f) => f.facturas.length > 0).length },
+    enCurso: { cent: cur.reduce((s, f) => s + f.enCursoCent, 0), recibos: cur.length },
+    devuelto: { cent: dev.reduce((s, f) => s + f.debeCent, 0), recibos: dev.length },
+    recuperado: { cent: rec.reduce((s, f) => s + f.recuperadoCent, 0), recibos: rec.length },
+  }
+}
+
+// ── Los filtros ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface Filtros {
+  cuenta: string
+  nombre: string
+  desde: string
+  hasta: string
+  comoPaga: string
+  previstos: boolean
+  cobrados: boolean
+  soloDevueltos: boolean
+  deMesesAnteriores: boolean
+}
+export const FILTROS_DE_SERIE: Readonly<Filtros> = { cuenta: '', nombre: '', desde: '', hasta: '', comoPaga: '', previstos: true, cobrados: true, soloDevueltos: false, deMesesAnteriores: false }
+/** «Devuelto: te deben»: solo lo devuelto, también lo de meses anteriores (maqueta E9, estado 2). */
+export const FILTROS_DEVUELTOS: Readonly<Filtros> = { ...FILTROS_DE_SERIE, previstos: false, cobrados: false, soloDevueltos: true, deMesesAnteriores: true }
+
+export type Cifra = 'seTenia' | 'cobrado' | 'enCurso' | 'devuelto'
+/** Pulsar una cifra filtra la lista. */
+export function filtrosDeCifra(c: Cifra, f: Filtros): Filtros {
+  const base = { ...f, previstos: false, cobrados: false, soloDevueltos: false, deMesesAnteriores: false }
+  if (c === 'seTenia') return { ...f, previstos: true, cobrados: true, soloDevueltos: false, deMesesAnteriores: false }
+  if (c === 'cobrado') return { ...base, cobrados: true }
+  if (c === 'enCurso') return { ...base, previstos: true }
+  return { ...f, previstos: false, cobrados: false, soloDevueltos: true, deMesesAnteriores: true }
+}
+/** Qué cifra está marcada con estos filtros (ninguna si no encaja con ninguna). */
+export function cifraMarcada(f: Filtros): Cifra | null {
+  if (f.soloDevueltos) return 'devuelto'
+  if (f.previstos && f.cobrados) return 'seTenia'
+  if (f.cobrados && !f.previstos) return 'cobrado'
+  if (f.previstos && !f.cobrados) return 'enCurso'
+  return null
+}
+
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s.-]+/g, '')
+
+/** La lista con los filtros puestos. Con «Solo devueltos», lo que se debe (con «De meses anteriores», también lo arrastrado). */
+export function filtrar(fs: readonly FilaRecibo[], f: Filtros): FilaRecibo[] {
+  const nombre = norm(f.nombre)
+  const cuenta = f.cuenta.trim()
+  return fs.filter((x) => {
+    if (cuenta && !String(x.codigo ?? '').startsWith(cuenta)) return false
+    if (nombre && !norm(`${x.nombre} ${x.nif ?? ''} ${x.pagador ?? ''}`).includes(nombre)) return false
+    if (f.desde && (!x.cargo || x.cargo < f.desde)) return false
+    if (f.hasta && (!x.cargo || x.cargo > f.hasta)) return false
+    if (f.comoPaga && x.formaPago !== f.comoPaga) return false
+    if (f.soloDevueltos) {
+      if (x.debeCent <= 0) return false
+      if (!f.deMesesAnteriores && x.debeCent - x.arrastradoCent <= 0) return false
+      return true
+    }
+    if (x.debeCent > 0) return f.deMesesAnteriores || x.debeCent - x.arrastradoCent > 0 || f.previstos || f.cobrados
+    if (x.anulado) return true
+    if (x.previsto || x.enCurso) return f.previstos || (f.cobrados && x.cobrado)
+    return f.cobrados
+  })
+}
