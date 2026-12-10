@@ -62,10 +62,11 @@ end $$;
 do $$ declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; l jsonb; begin
   perform public.conta_recibos_control_igualar(emp, '2026-11');
   perform public.conta_recibos_control_igualar(emp, '2026-12');
-  -- La A19 arrastra la de noviembre del cliente 1 a diciembre como «pagado» (la cuota de diciembre de la misma suscripción).
+  -- A19b (20261210T0533): la cuota de diciembre de la misma suscripción ya no paga la de noviembre del cliente 1: la lista del
+  -- mes la arrastra a diciembre como devuelta (antes, como «pagado»: lo que corrigió el A19b).
   select x into l from public.conta_recibo_control r, jsonb_array_elements(r.lineas) x
    where r.company_id = emp and r.party_id = 'c0f24e00-0000-4000-8000-0000000000a1' and r.mes = '2026-12' and x->>'id' = 'PM0R24R11';
-  if l->>'clase' <> 'pagado' then raise exception 'PRUEBA R24r · 1: la A19 debía arrastrarla como pagado (lo que este PR corrige en su lectura): %', l; end if;
+  if l->>'clase' <> 'devuelto' then raise exception 'PRUEBA R24r · 1: la lista del mes debía arrastrarla como devuelta (A19b): %', l; end if;
 end $$;
 
 -- 2 · Lo que lee el motor, con la sesión de la cuenta

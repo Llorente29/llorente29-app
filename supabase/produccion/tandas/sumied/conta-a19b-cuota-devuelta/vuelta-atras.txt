@@ -1,0 +1,4 @@
+# A19b · la vuelta atrás de la 0533: los recibos de diciembre en adelante como estaban (desde su respaldo, fila a fila),
+# conta_impagados y la función de igualar de antes (desde su respaldo) y fuera las dos funciones nuevas.
+cuenta: scripts/conta/produccion/cuentas/a19b-cuota-devuelta.sql
+supabase/vuelta-atras/20261210T0533_a19b_cuota_devuelta.down.sql

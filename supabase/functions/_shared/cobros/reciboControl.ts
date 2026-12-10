@@ -114,3 +114,66 @@ export function cuadreConGoCardless(recibos: readonly Recibo[], sinFicha: readon
   const devueltoCent = recibos.reduce((t, r) => t + deGc(r, ['devuelto', 'sin_cargo']), 0) + sinFicha.filter((l) => l.clase === 'devuelto' || l.clase === 'sin_cargo').reduce((t, l) => t + l.cent, 0)
   return { cobradoCent, devueltoCent, cuadra: cobradoCent === gocardless.cobradoCent && devueltoCent === gocardless.devueltoCent }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A19b (10/12) · Cuándo está pagada una cuota devuelta, y anulado = cero. Es el mismo cálculo que
+// _conta_cuota_devuelta_pagada y conta_recibos_control_igualar (la 20261210T0533), que son quienes lo guardan: si cambia
+// uno, cambia el otro (lo comprueban las dos pruebas con los mismos casos: tests/unit/modules/conta/r24/cuotaDevuelta.test.ts
+// y supabase/staging/sql/20261210_a19b_cuota_devuelta_prueba.sql).
+
+/** Los estados de GoCardless en los que una cuota está devuelta (con cargo y devolución). */
+export const ESTADOS_DEVUELTA: readonly string[] = ['failed', 'charged_back', 'late_failure_settled', 'chargeback_settled']
+const cobradaEnGc = (estadoGc: string) => estadoGc === 'confirmed' || estadoGc === 'paid_out'
+
+/** Una cuota de GoCardless, como la lee la base (conta_gc_cobro con el nombre de su suscripción). */
+export interface CuotaGc {
+  gcId: string
+  mandato: string | null
+  /** La suscripción, o null si es un cargo suelto. */
+  suscripcion: string | null
+  estadoGc: string
+  fecha: string
+  cent: number
+  /** El concepto: el nombre de la suscripción o, si es suelto, su descripción. */
+  concepto: string | null
+}
+/** Un pago atado a una cuota concreta: «pagado por otra vía» (a mano) o un cobro del banco casado a ella (K14). */
+export interface PagoAtado { gcId: string; fecha: string; via: string }
+export interface PagoDeCuota { el: string; por: 'otra_via' | 'banco' | 'gocardless'; via: string }
+
+const mismoConcepto = (a: string | null, b: string | null) => !!a && !!b && a.trim().toLowerCase() !== '' && a.trim().toLowerCase() === b.trim().toLowerCase()
+const viaOtra = (v: string) => (v === 'efectivo' ? 'efectivo' : v === 'portal_tarjeta' ? 'tarjeta' : 'transferencia')
+const viaBanco = (v: string) => (v === 'tarjeta' || v === 'bizum' ? v : 'transferencia')
+
+/**
+ * Si una cuota devuelta está pagada, y cuándo y cómo: SOLO con dinero que la paga a ella. «Pagado por otra vía», un cobro
+ * del banco casado a ella, o un cargo NUEVO de GoCardless por ella (suelto, del mismo mandato, posterior, cobrado, mismo
+ * importe y mismo concepto) que no encaje con ninguna otra devuelta. La cuota siguiente de la misma suscripción es la del
+ * mes siguiente: no la paga. El reintento de GoCardless es la misma cuota: si se cobra, ya no está devuelta. Si hay duda,
+ * null: la cuota sigue debiéndose.
+ */
+export function pagoDeLaDevuelta(devuelta: CuotaGc, d: { otraVia: readonly PagoAtado[]; banco: readonly PagoAtado[]; cuotas: readonly CuotaGc[] }): PagoDeCuota | null {
+  const pagos: (PagoDeCuota & { orden: number })[] = [
+    ...d.otraVia.filter((o) => o.gcId === devuelta.gcId).map((o) => ({ el: o.fecha, por: 'otra_via' as const, via: viaOtra(o.via), orden: 1 })),
+    ...d.banco.filter((b) => b.gcId === devuelta.gcId).map((b) => ({ el: b.fecha, por: 'banco' as const, via: viaBanco(b.via), orden: 2 })),
+  ]
+  const encaja = (devueltaX: CuotaGc, nuevo: CuotaGc) =>
+    nuevo.suscripcion === null && nuevo.gcId !== devueltaX.gcId && nuevo.mandato !== null && nuevo.mandato === devueltaX.mandato
+    && nuevo.fecha > devueltaX.fecha && nuevo.cent === devueltaX.cent && mismoConcepto(devueltaX.concepto, nuevo.concepto)
+  for (const n of d.cuotas) {
+    if (!cobradaEnGc(n.estadoGc) || !encaja(devuelta, n)) continue
+    const conLasQueEncaja = d.cuotas.filter((x) => ESTADOS_DEVUELTA.includes(x.estadoGc) && encaja(x, n))
+    if (conLasQueEncaja.length === 1) pagos.push({ el: n.fecha, por: 'gocardless', via: 'gocardless', orden: 3 })
+  }
+  pagos.sort((a, b) => a.el.localeCompare(b.el) || a.orden - b.orden)
+  return pagos[0] ? { el: pagos[0].el, por: pagos[0].por, via: pagos[0].via } : null
+}
+
+/** Las cifras de un recibo que cuentan en cualquier suma o lista. */
+export interface CifrasRecibo { previstoCent: number; mandadoCent: number; cobradoCent: number; devueltoCent: number; arrastradoCent: number; recargoCent: number; lineas: number }
+
+/** Anulado = cero: un recibo anulado no tiene cifras ni líneas vivas. Lo demás, las suyas. */
+export function cifrasVivas(r: { estado: EstadoRecibo } & Omit<CifrasRecibo, 'lineas'> & { lineas: readonly unknown[] }): CifrasRecibo {
+  if (r.estado === 'anulado') return { previstoCent: 0, mandadoCent: 0, cobradoCent: 0, devueltoCent: 0, arrastradoCent: 0, recargoCent: 0, lineas: 0 }
+  return { previstoCent: r.previstoCent, mandadoCent: r.mandadoCent, cobradoCent: r.cobradoCent, devueltoCent: r.devueltoCent, arrastradoCent: r.arrastradoCent, recargoCent: r.recargoCent, lineas: r.lineas.length }
+}
