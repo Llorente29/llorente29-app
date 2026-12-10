@@ -18,8 +18,14 @@
 // La regla de la deuda real (26/11): lo que GoCardless no cobró es el punto de partida, nunca la cifra de deuda.
 //
 // Cada impagado lleva su antigüedad (0–30, 31–60, 61–90 y más de 90 días desde que se devolvió) y su recargo: 2,00 € por
-// cuota devuelta (concepto 0018, 1,65 € + IVA). Lo que no se llegó a cargar (cancelado o rechazado por el cliente, «sin
-// cargo») es impagado, pero sin recargo: el banco no cobró ninguna devolución.
+// cuota devuelta (concepto 0018, 1,65 € + IVA). Lo que el cliente rechazó antes de cargarse («sin cargo») es impagado,
+// pero sin recargo: el banco no cobró ninguna devolución.
+//
+// A19c (10/12) · Una cuota ANULADA (en GoCardless «cancelled»: cancelada antes de cobrarse) no es deuda: la anula la
+// gestoría a propósito (Julio, 10/12). No es impagado, no se reclama y no lleva recargo; sale aparte, como «Anulada», para
+// que se vea y cuadre con GoCardless. Solo «cancelled»: «customer_approval_denied» sigue siendo «sin cargo», y las
+// devueltas (failed, charged_back y sus «settled»), devueltas. La lista del mes (conta_recibos_control_igualar,
+// la 20261210T0624) la marca igual: línea «anulada», que no cuenta en lo devuelto.
 
 import { avisosDeHoy, puedeSalir, RECARGO_DEVUELTO, type AjustesRecobro, type AvisoPreparado, type FormaDePago, type Parada, type ReciboEnRecobro } from './recobro.ts'
 
@@ -27,12 +33,17 @@ import { avisosDeHoy, puedeSalir, RECARGO_DEVUELTO, type AjustesRecobro, type Av
 export const IMPAGADOS_DESDE = '2026-11-01'
 
 export type Clase = 'devuelto' | 'sin_cargo'
-/** Cómo cuenta una cuota de GoCardless según su estado allí: devuelta, sin cargo o nada (no es impagado). */
+/**
+ * Cómo cuenta una cuota de GoCardless según su estado allí: devuelta, sin cargo o nada (no es impagado). A19c: la anulada
+ * («cancelled») no es impagado: nada.
+ */
 export function claseImpagado(estadoGc: string): Clase | null {
   if (['failed', 'charged_back', 'late_failure_settled', 'chargeback_settled'].includes(estadoGc)) return 'devuelto'
-  if (estadoGc === 'cancelled' || estadoGc === 'customer_approval_denied') return 'sin_cargo'
+  if (estadoGc === 'customer_approval_denied') return 'sin_cargo'
   return null
 }
+/** A19c · Anulada en GoCardless antes de cobrarse: la gestoría la anuló a propósito. No es deuda. */
+export const anuladaEnGoCardless = (estadoGc: string) => estadoGc === 'cancelled'
 export const cobradaEnGoCardless = (estadoGc: string) => estadoGc === 'confirmed' || estadoGc === 'paid_out'
 
 /** Lo que la base sabe de una cuota que estuvo devuelta (una fila de conta_impagados). */
@@ -75,7 +86,7 @@ export function tramoDe(dias: number): Tramo {
   return '>90'
 }
 
-export type Situacion = 'impagado' | 'pagado' | 'cubierto' | 'fuera'
+export type Situacion = 'impagado' | 'pagado' | 'cubierto' | 'fuera' | 'anulada'
 
 export interface CuotaClasificada extends CuotaDevuelta {
   clase: Clase | null
@@ -111,6 +122,9 @@ export function clasificar(cuotas: readonly CuotaDevuelta[], sinCuota: readonly 
     const desde = c.devueltoEl ?? c.fecha
     const dias = Math.max(0, diasEntre(desde, hoy))
     const comun = { ...c, clase, desde, dias, tramo: tramoDe(dias), recargoCent: clase === 'devuelto' ? RECARGO_DEVUELTO.totalCent : 0, cubiertoCent: 0 }
+    if (anuladaEnGoCardless(c.estadoGc)) {
+      return { ...comun, recargoCent: 0, situacion: 'anulada' as const, debeCent: 0, porque: 'Anulada en GoCardless antes de cobrarse: no es deuda y no se reclama.' }
+    }
     if (cobradaEnGoCardless(c.estadoGc)) return { ...comun, recargoCent: 0, situacion: 'pagado' as const, debeCent: 0, porque: 'GoCardless lo ha cobrado después (el mismo cargo).' }
     if (!clase) return { ...comun, recargoCent: 0, situacion: 'fuera' as const, debeCent: 0, porque: `En GoCardless ya no está devuelto (está «${c.estadoGc}»).` }
     if (c.pagadoPor) {
@@ -162,6 +176,8 @@ export interface Resumen {
   cubiertos: Cifra
   /** Ya no están devueltos en GoCardless. */
   fuera: Cifra
+  /** A19c · Anuladas en GoCardless antes de cobrarse: no son deuda (salen como «Anulada»). */
+  anuladas: Cifra
 }
 
 /** Las cifras de una empresa: lo que se debe, por antigüedad, y lo que se descarta y por qué. */
@@ -176,6 +192,7 @@ export function resumen(cs: readonly CuotaClasificada[]): Resumen {
     pagados: { ...cifra(pag, (c) => c.cent), porVia },
     cubiertos: cifra(cs.filter((c) => c.situacion === 'cubierto'), (c) => c.cent),
     fuera: cifra(cs.filter((c) => c.situacion === 'fuera'), (c) => c.cent),
+    anuladas: cifra(cs.filter((c) => c.situacion === 'anulada'), (c) => c.cent),
   }
 }
 

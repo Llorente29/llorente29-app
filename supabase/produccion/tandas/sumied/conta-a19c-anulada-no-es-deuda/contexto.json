@@ -1,0 +1,28 @@
+{
+ "_que": "A19c · contexto de producción de la tanda (0624), medido en SOLO LECTURA el 10/12 a las 06:32 (Madrid): existen las dos tablas que cambia (conta_recibo_control, 659 filas; conta_recibo_control_evento, 1327) y las dos funciones que reemplaza con la misma firma (conta_recibos_control_igualar(uuid,text), md5 8b7f67eebb9ef048e0fb701864533af4, de la 20261210T0533; conta_impagados(uuid,date), md5 dd010baf2669db98fd657530fb09f147, de la 20261210T0533); no existe conta_recibo_control_a19c_respaldo; nada en el camino del pedido; la 0624 no está en el historial. Líneas «cancelled» en recibos de diciembre en adelante: 2, las dos en diciembre de la segunda empresa (un solo recibo, devuelto 7115 céntimos «sin cargo»).",
+ "medido": "2026-12-10T05:32Z",
+ "tanda": {
+  "supabase/migrations/20261210T0624_a19c_anulada_no_es_deuda.sql": "7c1246e13696b295ba1951a9f3bbd4d4"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_recibo_control",
+   "public.conta_recibo_control_evento"
+  ],
+  "funciones": [
+   "public.conta_recibos_control_igualar(uuid,text)",
+   "public.conta_impagados(uuid,date)"
+  ],
+  "filas": {
+   "public.conta_recibo_control": 659,
+   "public.conta_recibo_control_evento": 1327
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
