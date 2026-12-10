@@ -245,7 +245,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
       const filas = trs.filter((b) => b.top >= head.bottom - 1 && b.top + 24 <= rej.bottom + 1).length
       const enteras = trs.filter((b) => b.top >= head.bottom - 1 && b.bottom <= rej.bottom + 1).length
       const apag = e9.querySelector('.apag')!
-      const hijos = [...apag.children].map((c) => ({ c: c.className, top: Math.round(c.getBoundingClientRect().top), alto: Math.round(c.getBoundingClientRect().height) }))
+      const hijos = [...apag.children].map((c) => { const r = c.getBoundingClientRect(); return { c: c.className, top: Math.round(r.top), alto: Math.round(r.height), medio: Math.round(r.top + r.height / 2) } })
       const tb = e9.querySelector('.tb')!.getBoundingClientRect()
       const h = e9.querySelector('[data-hecho]')!
       return { filas, enteras, rejTop: Math.round(rej.top), hijos, altoAvisos: Math.round(apag.getBoundingClientRect().height), posicion: getComputedStyle(h).position,
@@ -257,7 +257,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     expect(m.hechoTop, 'la verde, justo debajo de la barra de herramientas, sin taparla').toBeGreaterThanOrEqual(m.tbBottom - 1)
     expect(m.hechoAncho, 'la verde, ancha como la ventana').toBeGreaterThanOrEqual(m.ancho - 2)
     expect(m.hijos.map((x) => x.c), 'el rojo primero, luego «Reclamar solo» y el TPV').toEqual(['a5', 'rs', 'tpv'])
-    expect(new Set(m.hijos.map((x) => x.top)).size, 'los avisos, en una sola línea').toBe(1)
+    // El rojo es más alto (lleva «Verlos»): en la misma línea quiere decir el mismo centro, no el mismo borde de arriba.
+    expect(new Set(m.hijos.map((x) => x.medio)).size, `los avisos, en una sola línea: ${JSON.stringify(m.hijos)}`).toBe(1)
     expect(m.altoAvisos, 'los avisos, en una sola línea').toBeLessThanOrEqual(32)
     expect(m.filas, 'la lista enseña al menos 3 filas (su primera línea entera)').toBeGreaterThanOrEqual(3)
     // Lo recortado dice su texto entero al pasar el ratón.
