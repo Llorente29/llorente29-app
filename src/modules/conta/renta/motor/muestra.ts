@@ -1,0 +1,94 @@
+// Pasa el motor contra rentas reales ya presentadas (las casillas del PDF de
+// Renta WEB) y dice qué casillas cuadran al céntimo.
+//
+// Las rentas reales NUNCA van al repositorio (T11): se leen de un fichero
+// fuera de él, con una línea por renta: «n#tipo#páginas#0001:valor|0002:…».
+// Los importes, en formato español («1.234,56»).
+
+import { calcular, type Casillas, type Datos } from './calcular'
+import type { Parametros } from './parametros2025'
+
+export interface CasoMuestra {
+  n: string
+  tipo: string
+  casillas: Casillas
+  textos: Record<string, string>
+}
+
+export function leerMuestra(texto: string): CasoMuestra[] {
+  return texto
+    .split('\n')
+    .filter((l) => l.trim())
+    .map((l) => {
+      const partes = l.split('#')
+      const [n, tipo] = partes
+      const resto = partes[partes.length - 1] ?? ''
+      const casillas: Casillas = {}
+      const textos: Record<string, string> = {}
+      for (const par of resto.split('|').filter(Boolean)) {
+        const k = par.slice(0, 4)
+        const val = par.slice(5)
+        if (/^-?[\d.]+,\d{2}$/.test(val)) casillas[k] = Math.round(Number(val.replace(/\./g, '').replace(',', '.')) * 100)
+        else textos[k] = val
+      }
+      return { n, tipo, casillas, textos }
+    })
+}
+
+/** Lo que el motor calcula hoy: se compara con lo que dio Renta WEB. */
+export const CALCULADAS_ESTATALES = [
+  '0007', '0012', '0017', '0018', '0019', '0022', '0023', '0025',
+  '0036', '0038', '0040', '0041',
+  '0180', '0218', '0220', '0221', '0222', '0223', '0224', '0226', '0231', '0233', '0234', '0235',
+  '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
+  '0511', '0519', '0521', '0522', '0528', '0530', '0532', '0536', '0538', '0540', '0545',
+  '0552', '0570', '0585', '0414', '0609',
+]
+export const CALCULADAS_AUTONOMICAS = [
+  '0512', '0520', '0523', '0524', '0529', '0531', '0533', '0537', '0539', '0541', '0546',
+  '0553', '0564', '1130', '0571', '0586', '0587', '0595', '0610', '0670', '0671', '0675',
+]
+const CALCULADAS = new Set([...CALCULADAS_ESTATALES, ...CALCULADAS_AUTONOMICAS, '0534', '0535', '0542', '0543'])
+
+const CCAA_MADRID_MINIMOS = new Set([5_956_65, 7_190_91])
+
+export interface Diferencia { casilla: string; esperado: number; calculado: number }
+export interface ResultadoCaso { n: string; tipo: string; ccaa: string; comparadas: number; conImporte: number; diferencias: Diferencia[] }
+
+export function prepararCaso(caso: CasoMuestra): { entrada: Casillas; datos: Datos; ccaa: string } {
+  const t = caso.textos
+  const c = caso.casillas
+  const edad = Number((t['0010'] ?? 'EDAD40').replace('EDAD', ''))
+  const edadConyuge = t['0060'] ? Number(t['0060'].replace('EDAD', '')) : undefined
+  let ccaa = t['0070'] && t['0070'] !== 'X' ? t['0070'] : ''
+  if (!ccaa) ccaa = CCAA_MADRID_MINIMOS.has(c['0512'] ?? 0) ? 'MADRID' : 'DESCONOCIDA'
+  const entrada: Casillas = {}
+  for (const [k, val] of Object.entries(c)) if (!CALCULADAS.has(k)) entrada[k] = val
+  // Lo que aún es dato en la fase 1a y la muestra trae ya hecho.
+  if (ccaa === 'MADRID') entrada['9564'] = (c['0564'] ?? 0) - (c['1130'] ?? 0)
+  const conj = c['0491'] ?? c['0461']
+  const datos: Datos = {
+    edad,
+    edadConyuge,
+    ccaa,
+    conjunta: conj === 2_150_00 ? 'monoparental' : conj ? 'matrimonio' : undefined,
+    inicioActividad: (c['0234'] ?? 0) > 0,
+    modalidad: t['0168'] === 'Normal' ? 'normal' : 'simplificada',
+  }
+  return { entrada, datos, ccaa }
+}
+
+export function compararCaso(caso: CasoMuestra, p: Parametros): ResultadoCaso {
+  const { entrada, datos, ccaa } = prepararCaso(caso)
+  const { casillas } = calcular(entrada, datos, p)
+  const lista = ccaa === 'MADRID' ? [...CALCULADAS_ESTATALES, ...CALCULADAS_AUTONOMICAS] : CALCULADAS_ESTATALES
+  const diferencias: Diferencia[] = []
+  let conImporte = 0
+  for (const k of lista) {
+    if ((caso.casillas[k] ?? 0) !== 0) conImporte++
+    const esperado = caso.casillas[k] ?? 0
+    const calculado = casillas[k] ?? 0
+    if (esperado !== calculado) diferencias.push({ casilla: k, esperado, calculado })
+  }
+  return { n: caso.n, tipo: caso.tipo, ccaa, comparadas: lista.length, conImporte, diferencias }
+}
