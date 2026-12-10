@@ -6,11 +6,15 @@
 // en el mismo try. Ahora cada parte se intenta por su lado, y cada fallo se dice en una frase para un administrativo,
 // con «Conciliar ahora» para reintentar (regla 8).
 
-/** El motivo de un fallo, en palabras de la oficina. El texto técnico se queda en la consola y en el registro. */
+/**
+ * El motivo de un fallo, en palabras de la oficina. El texto técnico se queda en la consola y en el registro. Llega de
+ * dos formas: el de la base tal cual (la pasada de la noche, las pruebas) o ya cambiado por errorBase.ts dentro de la
+ * frase de la lectura («No se ha podido leer …: Está tardando más de lo normal. …», que es lo que ve la app).
+ */
 export function motivoClaro(e: unknown): string {
   const t = e instanceof Error ? e.message : String(e ?? '')
-  if (/statement timeout|canceling statement|57014|tiempo de espera/i.test(t)) return 'la base de datos ha tardado demasiado en responder'
-  if (/failed to fetch|networkerror|network request failed|load failed|err_network|err_internet/i.test(t)) return 'no hay conexión con Sumied'
+  if (/statement timeout|canceling statement|57014|tiempo de espera|tardando más de lo normal/i.test(t)) return 'la base de datos ha tardado demasiado en responder'
+  if (/failed to fetch|networkerror|network request failed|load failed|fetch failed|err_network|err_internet|no llega la respuesta del servidor/i.test(t)) return 'no hay conexión con Sumied'
   if (/jwt expired|sesión ha caducado|invalid jwt/i.test(t)) return 'la sesión ha caducado: vuelve a entrar'
   if (/permission denied|42501|no tienes permiso/i.test(t)) return 'tu usuario no tiene permiso para hacerlo'
   const limpio = t.replace(/\s+/g, ' ').trim()
@@ -28,6 +32,8 @@ export interface FallosPasada {
 /** Las frases en rojo, una por fallo. Vacío si todo ha salido. */
 export function frasesDeFallo(f: FallosPasada): string[] {
   const out: string[] = []
+  const sinPunto = (x: string) => x.replace(/[.\s]+$/, '')
+  f = { conciliar: f.conciliar && sinPunto(f.conciliar), cobros: f.cobros && sinPunto(f.cobros) }
   if (f.conciliar) out.push(`Los movimientos se han leído, pero Sumied no ha podido conciliarlos: ${f.conciliar}.`)
   if (f.cobros) out.push(`Sumied no ha podido cruzar los cobros de clientes con el banco: ${f.cobros}.`)
   return out

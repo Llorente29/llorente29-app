@@ -36,6 +36,14 @@ describe('B31 · motivoClaro', () => {
     expect(motivoClaro(new Error(TIEMPO))).toBe('la base de datos ha tardado demasiado en responder')
     expect(motivoClaro(new Error('Failed to fetch'))).toBe('no hay conexión con Sumied')
   })
+  it('también cuando ya llega cambiado por errorBase (lo que vio la e2e del B31 en staging)', () => {
+    const visto = 'No se ha podido leer lo que queda por cobrar de cada factura: Está tardando más de lo normal. Vuelve a intentarlo en un momento.'
+    expect(motivoClaro(new Error(visto))).toBe('la base de datos ha tardado demasiado en responder')
+    expect(motivoClaro(new Error('No llega la respuesta del servidor. Comprueba la conexión y vuelve a intentarlo.'))).toBe('no hay conexión con Sumied')
+  })
+  it('sin dos puntos seguidos al final de la frase', () => {
+    expect(frasesDeFallo({ conciliar: 'el banco no existe.', cobros: null })).toEqual(['Los movimientos se han leído, pero Sumied no ha podido conciliarlos: el banco no existe.'])
+  })
   it('lo que no conoce, tal cual pero recortado, y nunca vacío', () => {
     expect(motivoClaro(new Error('el banco no existe'))).toBe('el banco no existe')
     expect(motivoClaro(new Error('x'.repeat(500))).length).toBe(200)
