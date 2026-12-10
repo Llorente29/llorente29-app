@@ -11,7 +11,10 @@
 --   2. Lo que escribe el motor nuevo: la de 537,60 paga la factura (paga_facturas), tres cuotas, recargo 2,00, cobro 0; la
 --      de 96,80, sin factura: la regla del 26/11 (la cuota más antigua de ese importe). Lo que lee «Facturar el mes»
 --      (paga_facturas y cobro): la de 537,60 no se vuelve a facturar; la de 96,80 sí, entera como cobro de su cuota.
---   3. La 2331 no toca nada aquí (no están las entradas de QBO).
+--   3. La 2331 y su vuelta atrás, de ida y vuelta, con las dos entradas medidas en producción puestas con sus mismos
+--      identificadores (empresa y movimientos; nada personal) en una cuenta inventada: la cuenta de la tanda
+--      (scripts/conta/produccion/cuentas/k14f-cobro-paga-factura.sql) y la huella de cada fila, antes, después de la 2331
+--      (cambian) y después de su vuelta atrás (exactamente las de antes, como pide el ensayo de producción).
 --   4. La vuelta atrás: las dos funciones de antes (byte a byte) y sin la columna.
 
 \set ON_ERROR_STOP 1
@@ -118,17 +121,70 @@ begin
 end $$;
 select set_config('request.jwt.claims', '', true);
 
--- 3 · La corrección de lo ya hecho: aquí no hay entradas de QBO, no toca nada ───────────────────────────────────────────────
-create temp table k14f_filas on commit drop as select md5(string_agg(b::text, '|' order by b.movement_id)) h from public.conta_banco_cobro b;
+-- 3 · La corrección de lo ya hecho, de ida y vuelta, con la cuenta de la tanda ──────────────────────────────────────────────
+set local session_replication_role = replica;
+insert into public.accounts (id, name, slug) values ('14f00000-0000-4000-8000-0000000000c2', 'Cuenta K14f de Prueba Dos', 'k14f-prueba-cuenta-dos');
+insert into public.company (id, account_id, legal_name, tax_id) values
+  ('58e574ec-012a-4483-9f5b-3501cc023ba4', '14f00000-0000-4000-8000-0000000000c2', 'GESTORIA K14F COMO QBO SL', 'B00000009');
+insert into public.bank_movement (id, account_id, company_id, treasury_account_id, statement_id, op_date, value_date, amount, fingerprint, soft_fingerprint, bank_concept) values
+  ('279a729e-320c-48a2-a66c-8465b2a6fbc8', '14f00000-0000-4000-8000-0000000000c2', '58e574ec-012a-4483-9f5b-3501cc023ba4', '14f00000-0000-4000-8000-0000000000e1',
+   '14f00000-0000-4000-8000-0000000000e2', date '2026-11-12', date '2026-11-12', 537.60, 'k14f-a', 'k14f-a', 'TRANSFER INMEDIATA, CLIENTE INVENTADO ALFA SL, Pago'),
+  ('fc696dc7-319d-4393-801a-9a661468c49e', '14f00000-0000-4000-8000-0000000000c2', '58e574ec-012a-4483-9f5b-3501cc023ba4', '14f00000-0000-4000-8000-0000000000e1',
+   '14f00000-0000-4000-8000-0000000000e2', date '2026-11-05', date '2026-11-05', 356.95, 'k14f-b', 'k14f-b', 'TRANSFER INMEDIATA, CLIENTE INVENTADO BETA SL, Pago');
+insert into public.conta_banco_cobro (movement_id, account_id, company_id, fecha, importe, via, estado, party_id, porque, recargo, cobro, mes, motor, calculado_en, ordenante) values
+  ('279a729e-320c-48a2-a66c-8465b2a6fbc8', '14f00000-0000-4000-8000-0000000000c2', '58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-12', 537.60, 'transferencia', 'casado',
+   '14f00000-0000-4000-8000-0000000000a1', 'El que paga: «CLIENTE INVENTADO ALFA SL»', 5.20, 0, date '2026-11-01', 'k14-1', timestamptz '2026-12-10 03:19:00+01', 'CLIENTE INVENTADO ALFA SL'),
+  ('fc696dc7-319d-4393-801a-9a661468c49e', '14f00000-0000-4000-8000-0000000000c2', '58e574ec-012a-4483-9f5b-3501cc023ba4', date '2026-11-05', 356.95, 'transferencia', 'casado',
+   '14f00000-0000-4000-8000-0000000000a1', 'El que paga: «CLIENTE INVENTADO BETA SL»', 0, 356.95, date '2026-11-01', 'k14-1', timestamptz '2026-12-10 03:19:00+01', 'CLIENTE INVENTADO BETA SL');
+insert into public.conta_banco_cobro_recibo (company_id, gc_id, account_id, movement_id, importe) values
+  ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'PM01XW3M0S1F11G6TM407DF69FTR', '14f00000-0000-4000-8000-0000000000c2', '279a729e-320c-48a2-a66c-8465b2a6fbc8', 193.60),
+  ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'PM01XW3N1BWY7DNHF83W8QRNCEJ4', '14f00000-0000-4000-8000-0000000000c2', '279a729e-320c-48a2-a66c-8465b2a6fbc8', 96.80),
+  ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'PM01XY6WKXP0SB9WKJZFAQ4DXNM7', '14f00000-0000-4000-8000-0000000000c2', '279a729e-320c-48a2-a66c-8465b2a6fbc8', 145.20),
+  ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'PM01XYP10X8ARJGADTP9NQGBDPVF', '14f00000-0000-4000-8000-0000000000c2', '279a729e-320c-48a2-a66c-8465b2a6fbc8', 96.80);
+set local session_replication_role = origin;
+-- La misma cuenta que mide el ensayo de producción, antes, y la huella de cada fila.
+\set cuenta `cat scripts/conta/produccion/cuentas/k14f-cobro-paga-factura.sql`
+create temp table k14f_cuenta_antes on commit drop as :cuenta
+create temp view k14f_filas as
+  select 'cobro ' || b.movement_id k, md5(to_jsonb(b)::text) h from public.conta_banco_cobro b where b.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'
+  union all select 'cuota ' || r.gc_id, md5(to_jsonb(r)::text) from public.conta_banco_cobro_recibo r where r.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4';
+create temp table k14f_filas_antes on commit drop as select * from k14f_filas;
 \i supabase/migrations/20261210T2331_k14f_corrige_casados.sql
-do $$ begin
-  if (select h from k14f_filas) is distinct from (select md5(string_agg(b::text, '|' order by b.movement_id)) from public.conta_banco_cobro b) then
-    raise exception 'PRUEBA K14F 3: la 2331 ha tocado filas en una base sin QBO.';
+do $$
+declare b record;
+begin
+  select * into b from public.conta_banco_cobro where movement_id = '279a729e-320c-48a2-a66c-8465b2a6fbc8';
+  if b.recargo <> 2.00 or b.cobro <> 0 or b.paga_facturas is distinct from array['2026/1/2746'] or b.calculado_en <> timestamptz '2026-12-10 03:19:00+01' then
+    raise exception 'PRUEBA K14F 3a: la entrada A tras la 2331: % % % %', b.recargo, b.cobro, b.paga_facturas, b.calculado_en;
   end if;
+  if (select count(*) from public.conta_banco_cobro_recibo where movement_id = '279a729e-320c-48a2-a66c-8465b2a6fbc8') <> 3
+     or exists (select 1 from public.conta_banco_cobro_recibo where gc_id = 'PM01XYP10X8ARJGADTP9NQGBDPVF') then
+    raise exception 'PRUEBA K14F 3b: la cuota de noviembre ya no la paga el banco.';
+  end if;
+  select * into b from public.conta_banco_cobro where movement_id = 'fc696dc7-319d-4393-801a-9a661468c49e';
+  if b.cobro <> 0 or b.paga_facturas is distinct from array['2026/1/2742'] then raise exception 'PRUEBA K14F 3c: la entrada B tras la 2331: % %', b.cobro, b.paga_facturas; end if;
+  if (select count(*) from public.conta_k14f_respaldo) <> 6 then raise exception 'PRUEBA K14F 3d: el respaldo guarda las dos entradas y sus cuatro cuotas.'; end if;
+end $$;
+create temp table k14f_cuenta_medio on commit drop as :cuenta
+do $$ begin
+  if not exists (select * from k14f_cuenta_antes except select * from k14f_cuenta_medio) then
+    raise exception 'PRUEBA K14F 3e: la cuenta no ve lo que cambia la 2331.';
+  end if;
+end $$;
+\i supabase/vuelta-atras/20261210T2331_k14f_corrige_casados.down.sql
+create temp table k14f_cuenta_despues on commit drop as :cuenta
+do $$ begin
+  if exists (select * from k14f_cuenta_antes except select * from k14f_cuenta_despues) or exists (select * from k14f_cuenta_despues except select * from k14f_cuenta_antes) then
+    raise exception 'PRUEBA K14F 3f: la cuenta de la tanda no vuelve a ser la de antes: %',
+      (select string_agg(clave || ' = ' || valor, '; ') from (select * from k14f_cuenta_antes except select * from k14f_cuenta_despues) x);
+  end if;
+  if exists (select * from k14f_filas_antes except select * from k14f_filas) or exists (select * from k14f_filas except select * from k14f_filas_antes) then
+    raise exception 'PRUEBA K14F 3g: las filas no vuelven exactamente como estaban.';
+  end if;
+  if to_regclass('public.conta_k14f_respaldo') is not null then raise exception 'PRUEBA K14F 3h: la vuelta atrás deja la tabla del respaldo.'; end if;
 end $$;
 
 -- 4 · La vuelta atrás ──────────────────────────────────────────────────────────────────────────────────────────────────────
-\i supabase/vuelta-atras/20261210T2331_k14f_corrige_casados.down.sql
 \i supabase/vuelta-atras/20261210T2330_k14f_cobro_paga_factura.down.sql
 \i supabase/vuelta-atras/20261210T2329_k14f_paga_facturas_columna.down.sql
 do $$ begin

@@ -6,7 +6,8 @@
 #         facturas ya hechas y lo que decidió una persona) y conta_banco_cobros_guardar (guarda paga_facturas). Misma
 #         firma, respaldo antes. No cambia ninguna fila.
 #   2331  MUEVE DOS FILAS (update y delete) de conta_banco_cobro / conta_banco_cobro_recibo de QBO, las medidas el 10/12:
-#         pide «autorizo». Para si no están como se midieron.
+#         pide «autorizo». Para si no están como se midieron. Antes guarda las filas enteras en
+#         public.conta_k14f_respaldo (tabla nueva); su vuelta atrás las repone tal cual y la borra.
 #
 # Nada en el camino del pedido. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/k14f-cobro-paga-factura.sql
