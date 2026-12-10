@@ -1,0 +1,4 @@
+# F27 · la vuelta atrás, al revés: corregir y emitir vuelven a su respaldo (1401) y fuera las dos funciones nuevas (1400).
+cuenta: scripts/conta/produccion/cuentas/f27-leer-erp10-antes.sql
+supabase/vuelta-atras/20261210T1401_f27_rectificativas_en_la_serie_2.down.sql
+supabase/vuelta-atras/20261210T1400_f27_numerar_con_erp10_leido.down.sql

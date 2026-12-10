@@ -1,0 +1,5 @@
+# F27 · la 1400 añade (dos funciones nuevas: va de verdad desde la rama); la 1401 cambia corregir y emitir (desde la rama,
+# solo en ROLLBACK). La prueba, detrás de las dos.
+supabase/migrations/20261210T1400_f27_numerar_con_erp10_leido.sql
+supabase/migrations/20261210T1401_f27_rectificativas_en_la_serie_2.sql
+supabase/staging/sql/20261210_f27_rectificativas_serie_2_prueba.sql

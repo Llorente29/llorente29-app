@@ -107,6 +107,13 @@ export async function leerUltimasCegid(companyId: string, series: readonly strin
   return String(d.frase ?? 'Leído de Cegid.')
 }
 
+/** F27 · Lo mismo que leerUltimasCegid, con lo leído: la última de cada serie y cuándo. */
+export async function leerUltimasCegidDatos(companyId: string, series: readonly string[], ejercicio: number): Promise<{ leidas: { serie: string; ultimo: number | null }[]; leidoAt: string }> {
+  const d = await invocar({ company_id: companyId, accion: 'ultimas', series: [...series], ejercicio })
+  const leidas = (Array.isArray(d.leidas) ? d.leidas as Fila[] : []).map((x) => ({ serie: String(x.serie), ultimo: x.ultimo == null ? null : Number(x.ultimo) }))
+  return { leidas, leidoAt: str(d.leido_at) ?? new Date().toISOString() }
+}
+
 /** Leerlo todo, por páginas: clientes (y sus conceptos fijos), conceptos (con su IVA y retención) y las facturas del ejercicio. */
 export async function leerTodoCegid(companyId: string, ejercicio: number, avance: (frase: string) => void): Promise<string> {
   const cuenta: Record<string, number> = { clientes: 0, conceptos: 0, facturas: 0 }

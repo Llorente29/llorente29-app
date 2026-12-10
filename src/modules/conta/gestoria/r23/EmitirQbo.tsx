@@ -28,6 +28,10 @@
 //     (aunque se cierre la pantalla, sigue; al volver, se ve). Si se para, dice por qué y «Seguir emitiendo» lo retoma;
 //   · al acabar, los PDF, hechos con lo guardado en cada factura (nunca con la revisión del navegador), con su barra.
 // Cada botón confirma o falla en pantalla, con su contenido (regla 8). La base lo comprueba todo otra vez al emitir.
+// F27 (Julio, 10/12) · Antes de emitir, Sumied vuelve a leer ERP10: trae lo hecho fuera («Traer lo nuevo de ERP10», con su
+// asiento) y lee la numeración de cada serie y de la 2 (la de las rectificativas). Debajo del título, una línea gris: «ERP10
+// leído hoy a las HH:MM · 1 factura hecha fuera traída (2026/2/37)»; si la facturación de ERP10 numeró algo que aún no está en
+// su contabilidad, se dice en ámbar (no se inventa). Si ERP10 no contesta, el aviso rojo arriba, en una línea, y no se emite.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Revision } from '@/modules/conta/gestoria/r22/borradores'
@@ -39,7 +43,10 @@ import { anioDeNumeracion, datosDeEmitida, fechaDeEmision, fechaEnPalabras, fras
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 import { leerVistoBueno } from '@/modules/conta/gestoria/r21/datos'
 import type { VistoBueno } from '../../../../../supabase/functions/_shared/factura/facturarMes'
-import { leerUltimasCegid, retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
+import { retirarDeCegid, volverAMandarCegid } from '@/modules/conta/services/cegidService'
+import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
+import { avisoSinContabilizar, fraseNoLeido, lineaErp10Leido, type LeidoAntesDeEmitir } from '@/modules/conta/erp10/antesDeEmitir'
+import { AlertTriangle } from 'lucide-react'
 import { comprobarQbo, guardarPdfQbo, leerAvanceEmision, leerContasimple, leerFechasDelLote, leerCuentasSuplido, leerEmitidasGuardadas, leerEmitidasQbo, leerMesQbo, pedirEmision, seguirEmision,
   type ContasimpleMes, type CuentasSuplido, type EmitidaQbo, type MesQbo } from '@/modules/conta/services/emitirQboService'
 import { leerRelacion } from '@/modules/conta/services/relacionService'
@@ -89,6 +96,9 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   const [csMes, setCsMes] = useState<ContasimpleMes | null>(null)
   const [elegidas, setElegidas] = useState<ReadonlyMap<number, string>>(new Map())
   const [confirmar, setConfirmar] = useState<{ frase: string } | null>(null)
+  // F27 · Lo leído de ERP10 justo antes de emitir, o por qué no se ha podido leer.
+  const [erp10, setErp10] = useState<LeidoAntesDeEmitir | null>(null)
+  const [erp10Fallo, setErp10Fallo] = useState<string | null>(null)
   // R23g · Lo que la comprobación en seco encuentra antes de emitir: cada factura con qué falla y dónde se arregla.
   const [comprobado, setComprobado] = useState<{ de: unknown[]; lista: { cliente: number | null; nombre: string; porque: string; ficha: string | null }[] } | null>(null)
   const [trabajo, setTrabajo] = useState<AvanceEmision | null>(null)
@@ -226,11 +236,18 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   }
 
   /** «Emitir N facturas»: lee Cegid ahora, comprueba en seco y pregunta. */
+  /** F27 · Lee ERP10 antes de emitir: true si se ha podido; si no, el aviso rojo y no se emite. */
+  async function leerErp10(deSeries: string[]): Promise<boolean> {
+    setErp10Fallo(null)
+    try {
+      setErp10(await leerErp10AntesDeEmitir({ accountId: p.accountId, companyId: p.empresa.id, series: deSeries, ejercicio: anioNum, quien: p.quien }, setAvance))
+      return true
+    } catch (e) { setErp10(null); setErp10Fallo(fraseNoLeido(msg(e))); return false }
+  }
   async function preparar() {
     setOcupado(true); setHecho(null); setFallo(null); setConfirmar(null)
     try {
-      setAvance('Leyendo de Cegid la última factura de cada serie…')
-      await leerUltimasCegid(p.empresa.id, series.filter((s) => s.facturas > 0).map((s) => s.serie), anioNum)
+      if (!(await leerErp10(series.filter((s) => s.facturas > 0).map((s) => s.serie)))) return
       const n2 = await leerNumeracionSumied(p.empresa.id, anioNum)
       setN(n2)
       for (const s of series.filter((x) => x.facturas > 0)) {
@@ -263,8 +280,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   async function seguir() {
     setOcupado(true); setHecho(null); setFallo(null)
     try {
-      setAvance('Leyendo de Cegid la última factura de cada serie…')
-      await leerUltimasCegid(p.empresa.id, trabajo!.series.filter((s) => s.hechas < s.n).map((s) => s.serie), anioNum)
+      if (!(await leerErp10(trabajo!.series.filter((s) => s.hechas < s.n).map((s) => s.serie)))) return
       acabando.current = false
       setTrabajo(await seguirEmision(p.empresa.id, p.mes))
     } catch (e) { setFallo(msg(e)) } finally { setOcupado(false); setAvance(null) }
@@ -290,6 +306,16 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       <button type="button" className="cx-boton-sec" onClick={p.alVolver}>‹ Volver a «Facturar el mes»</button>
       <h1 style={{ margin: '12px 0 4px', fontSize: 28 }}>Emitir las facturas de {nombreMes(p.mes)}</h1>
       <p style={{ margin: 0, color: '#475569' }}>{p.empresa.nombre} · las emite Sumied, con la numeración que lleva QBO en Cegid.</p>
+      {/* F27 · De dónde sale la numeración: ERP10, leído justo antes de emitir (lo hecho fuera, traído). */}
+      {erp10 && <p style={{ margin: '2px 0 0', color: '#475569' }} data-prueba="erp10-leido">{lineaErp10Leido(erp10)}</p>}
+      {erp10 && erp10.sinContabilizar && <p className="cxt-ambar" role="note" style={{ margin: '4px 0 0' }} data-prueba="erp10-sin-contabilizar">{avisoSinContabilizar(erp10.sinContabilizar)}</p>}
+      {erp10 && erp10.noSe.length > 0 && <p className="cxt-ambar" role="note" style={{ margin: '4px 0 0' }} data-prueba="erp10-no-se-trae">No se ha podido traer de ERP10: {erp10.noSe.join(' ')}</p>}
+      {erp10Fallo && (
+        <p role="alert" data-prueba="erp10-fallo" title={erp10Fallo}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0 0', padding: '8px 12px', borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <AlertTriangle aria-hidden="true" size={16} style={{ flex: 'none' }} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{erp10Fallo}</span>
+        </p>
+      )}
 
       {(total > 0 || seVe) && (
         <div className="cx-tarjeta" style={{ marginTop: 16, padding: 18 }}>
