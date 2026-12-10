@@ -246,6 +246,13 @@ export interface FilaRecibo {
   /** Las cuotas devueltas que debe (para «Cobrado por otra vía» y «Reclamar»). */
   cuotasQueDebe: string[]
   /**
+   * E9b · paso 3 · Las mismas, con su día de cargo, lo que debe y si es devuelta (con recargo) o sin cargo: con ellas se
+   * enseña qué pagaría un movimiento del banco (el motor K14, «aplicar»). Del pagador sin ficha, vacía.
+   */
+  cuotasDebe: { gcId: string; fecha: string; cent: number; devuelta: boolean }[]
+  /** E9e · Lo que podría pagarlo: las entradas del banco que K14 propone (las de su cliente primero). */
+  propuestas: PropuestaBd[]
+  /**
    * E9b · paso 2 · El recibo donde vive el recobro de lo que debe: el de su cuota devuelta más antigua (puede ser de un
    * mes anterior). Es donde se para y se lee la parada, igual que el motor de impagados.
    */
@@ -481,6 +488,8 @@ export function construirFilas(bd: RecibosBd, imp: ImpagadosBd): FilaRecibo[] {
       }),
       seguimiento: [...seguimientoDe(x, lineas, porGc, r, reciboRecobro), ...dv.futuros],
       anuladoMotivo: anulado ? x.anulado_motivo : null, cuotasQueDebe: queDebe.map((c) => c.gcId),
+      cuotasDebe: queDebe.map((c) => ({ gcId: c.gcId, fecha: c.fecha, cent: c.debeCent, devuelta: c.recargoCent > 0 })),
+      propuestas: debe > 0 ? propuestasDe(x) : [],
       reciboRecobro, recibosQueDebe, parada, diceDesde,
       sinDineroA5Dias: !!diceDesde && debe > 0 && r.hoy >= sumarDias(diceDesde, DIAS_DICE_QUE_HA_PAGADO),
     })
@@ -523,7 +532,7 @@ export function construirFilas(bd: RecibosBd, imp: ImpagadosBd): FilaRecibo[] {
         ...anuladas.map((c) => ({ el: c.fecha, tipo: 'nada' as const, que: 'Anulada en GoCardless', detalle: `${importe(c.cent)} € · cancelada antes de cobrarse: no es deuda` })),
         ...(devueltoEl ? [{ el: devueltoEl, tipo: 'dev' as const, que: `Devuelto · ${(dv.quePasa ?? '').toLowerCase()}`, detalle: 'El pagador de GoCardless aún no está atado a una ficha de cliente' }] : []),
       ],
-      anuladoMotivo: anulado ? MOTIVO_ANULADAS : null, cuotasQueDebe: devueltas.map((c) => c.id),
+      anuladoMotivo: anulado ? MOTIVO_ANULADAS : null, cuotasQueDebe: devueltas.map((c) => c.id), cuotasDebe: [], propuestas: [],
       reciboRecobro: null, recibosQueDebe: [], parada: null, diceDesde: null, sinDineroA5Dias: false,
     })
   }

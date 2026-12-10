@@ -11,9 +11,22 @@
 // Nombres dentro de cadena (regla 40): conta_recibos_cobros, conta_impagados, conta_recobro_parada (recibo_id, parada,
 // por, at), conta_recobro_parar(p_recibo, p_parada, p_quien_nombre) y conta_recobro_incobrable(p_recibo, p_quien_nombre),
 // comprobados contra el esquema de producción el 10/12.
+// Paso 3 · «Cobrado por otra vía» (decisión de Julio, 10/12): casa el recibo con un movimiento del banco y nada más.
+//   · Lee los movimientos que K14 no ha casado (conta_banco_cobro «por confirmar» o «sin cliente», sin decidir), con su
+//     concepto y su banco (bank_movement y treasury_account, por sus claves ajenas).
+//   · Escribe con lo que ya hay: conta_banco_cobro_decidir (el movimiento es de este cliente) y, en ese momento, el cruce
+//     K14 de la empresa con el mismo motor que el de cada noche (casarCobrosDelBanco, _shared/cobro/porBancoBd.ts).
+//     Después lee lo que quedó (conta_banco_cobro y conta_banco_cobro_recibo) para decirlo en pantalla. No emite.
+// Nombres dentro de cadena (regla 40), comprobados contra el esquema de producción el 10/12: conta_banco_cobro
+// (movement_id, fecha, importe, via, estado, ordenante, porque, party_id, recargo, cobro, decidido_en, company_id),
+// bank_movement (bank_concept, treasury_account_id) por conta_banco_cobro_movement_id_fkey, treasury_account (name,
+// short_name) por bank_movement_treasury_account_id_fkey, conta_banco_cobro_recibo (movement_id, gc_id) y
+// conta_banco_cobro_decidir(p_movement, p_party, p_ninguno, p_quien_nombre).
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import type { ImpagadosBd, RecibosBd } from './modelo'
+import type { Cruzado, Movimiento } from './otraVia'
+import { casarCobrosDelBanco } from '../../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 
 export interface DatosRecibos { recibos: RecibosBd; impagados: ImpagadosBd; ms: number }
 
@@ -65,4 +78,52 @@ export async function darIncobrable(recibos: readonly string[], quien: string | 
   let frase = ''
   for (const id of recibos) frase = (await sinNombre<{ frase: string }>('conta_recobro_incobrable', { p_recibo: id, p_quien_nombre: quien }))?.frase ?? frase
   return frase
+}
+
+type FilaMov = {
+  movement_id: string; fecha: string; importe: number | string; via: string; estado: string; ordenante: string | null; porque: string | null; party_id: string | null
+  bank_movement: { bank_concept: string | null; treasury_account: { name: string | null; short_name: string | null } | null } | null
+}
+
+/**
+ * Paso 3 · Los movimientos del banco que K14 no ha casado y nadie ha decidido, desde el día de la primera cuota que debe:
+ * entre ellos están las propuestas y los demás que se pueden elegir.
+ */
+export async function leerMovimientos(empresa: string, desde: string): Promise<Movimiento[]> {
+  const { data, error } = await tabla('conta_banco_cobro')
+    .select('movement_id, fecha, importe, via, estado, ordenante, porque, party_id, bank_movement(bank_concept, treasury_account(name, short_name))')
+    .eq('company_id', empresa).in('estado', ['por_confirmar', 'sin_cliente']).is('decidido_en', null).gte('fecha', desde)
+    .order('fecha', { ascending: false }).limit(500)
+  if (error) throw new Error(mensaje('No se han podido leer los movimientos del banco', error))
+  return ((data ?? []) as unknown as FilaMov[]).map((m) => {
+    const t = m.bank_movement?.treasury_account
+    return {
+      id: m.movement_id, fecha: m.fecha, cent: Math.round(Number(m.importe) * 100), via: m.via, ordenante: m.ordenante,
+      concepto: m.bank_movement?.bank_concept ?? null, banco: (t?.short_name || t?.name) ?? null, por: null, porque: null,
+    }
+  })
+}
+
+/**
+ * Paso 3 · «Guardar»: el movimiento es de este cliente (conta_banco_cobro_decidir) y el cruce K14 de la empresa, en ese
+ * momento y con el mismo motor. Devuelve lo que quedó en la base para ese movimiento.
+ */
+export async function cobradoPorOtraVia(empresa: string, movimiento: string, cliente: string): Promise<Cruzado> {
+  await sinNombre<string>('conta_banco_cobro_decidir', { p_movement: movimiento, p_party: cliente, p_ninguno: false, p_quien_nombre: null })
+  try {
+    await casarCobrosDelBanco(rpc, empresa)
+  } catch (e) {
+    throw new Error(`Se ha apuntado que el movimiento es de este cliente, pero el cruce con el banco ha fallado: ${(e instanceof Error ? e.message : String(e)).replace(/^conta_[a-z_]+: /, '')}. Pulsa «Actualizar»: se vuelve a cruzar en la siguiente lectura del banco.`, { cause: e })
+  }
+  const [{ data: b, error: e1 }, { data: rs, error: e2 }] = await Promise.all([
+    tabla('conta_banco_cobro').select('estado, fecha, importe, via, recargo, cobro').eq('movement_id', movimiento).maybeSingle(),
+    tabla('conta_banco_cobro_recibo').select('gc_id').eq('movement_id', movimiento),
+  ])
+  if (e1 || e2) throw new Error(mensaje('Se ha guardado, pero no se ha podido leer cómo ha quedado', (e1 ?? e2)!))
+  const x = (b ?? {}) as { estado?: string; fecha?: string; importe?: number | string; via?: string; recargo?: number | string; cobro?: number | string }
+  return {
+    estado: x.estado ?? 'desconocido', fecha: x.fecha ?? '', cent: Math.round(Number(x.importe ?? 0) * 100), via: x.via ?? 'otra',
+    recargoCent: Math.round(Number(x.recargo ?? 0) * 100), cobroCent: Math.round(Number(x.cobro ?? 0) * 100),
+    cuotas: ((rs ?? []) as { gc_id: string }[]).map((r) => r.gc_id),
+  }
 }

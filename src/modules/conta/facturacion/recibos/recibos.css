@@ -226,3 +226,23 @@
 /* Los iconos de Operaciones, todos de 14 px: un texto largo («Seguir con los avisos») no los encoge. */
 .e9 .op svg{flex-shrink:0}
 .e9 .op{min-width:0}
+/* E9b · paso 3 · «Cobrado por otra vía» (maqueta E9, estado 4): el movimiento del banco, elegir otro y lo que hará. */
+.e9 .dlg-otra{width:760px}
+.e9 .mov svg{width:18px;height:18px;flex-shrink:0}
+.e9 .mov .t{min-width:0;flex:1}
+.e9 .mov small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e9 .mov small.gastos{color:#16202E;font-size:11.5px;margin-top:1px}
+.e9 .lk{color:var(--azul);font-size:12px;background:none;border:0;padding:0;cursor:pointer}
+.e9 .lk:hover{text-decoration:underline}
+.e9 .dlg .prim kbd{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35);color:#fff}
+.e9 .dlg .prim:disabled{opacity:.55;cursor:default}
+.e9 .dlg .buscar{width:220px}
+.e9 .movs{display:flex;flex-direction:column;gap:6px;max-height:236px;overflow:auto;padding-right:2px}
+.e9 .movb{display:block;width:100%;text-align:left;background:none;border:0;padding:0;cursor:pointer;border-radius:8px}
+.e9 .movb:hover .mov, .e9 .movb:focus-visible .mov{border-color:var(--azul)}
+.e9 .movb[aria-selected="true"] .mov{border-color:var(--ok);background:var(--ok-f)}
+.e9 .dlg .buscar{height:26px;display:flex;align-items:center;border:1px solid var(--campo);border-radius:4px;background:#fff;overflow:hidden}
+.e9 .dlg .buscar input{border:0;outline:0;height:24px;padding:0 8px;width:100%;background:transparent;font-size:12px}
+.e9 .dlg .buscar .lupa{width:24px;display:flex;align-items:center;justify-content:center;color:var(--azul)}
+.e9 .dlg .buscar .lupa svg{width:13px;height:13px}
+.e9 .dlg-otra:focus{outline:none}

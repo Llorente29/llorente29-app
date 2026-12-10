@@ -7,6 +7,10 @@
 // Paso 2: también la tabla de las paradas (conta_recobro_parada) y las dos funciones del R24r que escriben
 // (conta_recobro_parar y conta_recobro_incobrable), simuladas con las frases de las de producción: lo que «escriben»
 // cambia lo que se lee después, en memoria del navegador de la prueba. Ni staging ni producción reciben nada.
+// Paso 3: también lo del banco de K14 (conta_banco_cobro con su movimiento y su banco, conta_banco_cobro_recibo) y las tres
+// funciones que usa «Cobrado por otra vía» (conta_banco_cobro_decidir, conta_banco_cobros_datos y conta_banco_cobros_guardar).
+// El motor K14 que casa es el de verdad (corre en el navegador); lo que guarda paga la cuota en lo que lee conta_impagados
+// (pagado_por «banco»), como hace la base con _conta_cuota_devuelta_pagada.
 
 import type { Page, Route } from '@playwright/test'
 
@@ -20,6 +24,18 @@ const dia = (n: number) => new Date(Date.parse(`${hoy()}T12:00:00Z`) + n * 86_40
 const cobrada = (id: string, cent: number, fecha: string, concepto = 'GESTORIA MENSUAL') => ({ via: 'gocardless', id, clase: 'cobrado', cent, fecha, motivo: null, concepto, estado_gc: 'paid_out' })
 const devuelta = (id: string, cent: number, fecha: string, causa = 'insufficient_funds', motivo = 'Sin saldo en la cuenta') =>
   ({ via: 'gocardless', id, clase: 'devuelto', cent, fecha, motivo, concepto: 'GESTORIA MENSUAL', estado_gc: causa === 'refund_requested' ? 'charged_back' : 'failed', causa })
+
+/** Paso 3 · Los movimientos del banco que K14 no ha casado (inventados, banco 9999). */
+export const MOV_4 = '00000000-0000-4000-8000-0000000e9d01'
+export const MOV_OTRO = '00000000-0000-4000-8000-0000000e9d02'
+function movimientos(mes: string) {
+  return [
+    { movement_id: MOV_4, fecha: dia(-1), importe: 74.6, via: 'transferencia', estado: 'por_confirmar', ordenante: 'PERSONA INVENTADA DOS', porque: 'El que paga: «PERSONA INVENTADA DOS» se parece, pero no basta (2 palabras)', party_id: null,
+      concepto: `TRANSFERENCIA, PERSONA INVENTADA DOS, REC ${mes}/0004` },
+    { movement_id: MOV_OTRO, fecha: dia(-2), importe: 120, via: 'transferencia', estado: 'sin_cliente', ordenante: 'OTRA EMPRESA INVENTADA SL', porque: 'Ningún cliente se llama «OTRA EMPRESA INVENTADA SL»', party_id: null,
+      concepto: 'TRANSFERENCIA, OTRA EMPRESA INVENTADA SL, FACTURA 12' },
+  ].map((m) => ({ ...m, recargo: 0, cobro: 0, decidido_en: null as string | null, decidido_party: null as string | null, recibos: [] as { gc_id: string; importe: number }[] }))
+}
 
 /** Los recibos del mes de hoy: cobrados (uno con su factura), uno en curso, tres devueltos, uno anulado y un pagador sin ficha. */
 export function recibosDelMes(mes: string) {
@@ -41,6 +57,8 @@ export function recibosDelMes(mes: string) {
         lineas: [{ ...devuelta('PM-E9B-3a', 3630, cargo, 'refer_to_payer', 'El banco lo ha devuelto: el cliente tiene que hablar con su banco'), concepto: 'CONTASIMPLE SOFTWARE' },
           devuelta('PM-E9B-3b', 24200, cargo, 'refer_to_payer', 'El banco lo ha devuelto: el cliente tiene que hablar con su banco')] }),
       r(4, 'Persona Inventada Dos', '00000000T', { estado: 'devuelto', devuelto_cent: 7260, devuelto_el: devuelto, lineas: [devuelta('PM-E9B-4', 7260, cargo)],
+        // E9e · Lo que propone K14 para el 4: la transferencia de 74,60 € (la cuota y sus gastos de devolución), por confirmar.
+        propuestas: [{ movement_id: MOV_4, fecha: dia(-1), cent: 7460, ordenante: 'PERSONA INVENTADA DOS', via: 'transferencia', estado: 'por_confirmar', por: 'importe', porque: 'Trae justo lo que debe: 74,60 €' }],
         historial: [{ de: 'devuelto', a: 'devuelto', texto: 'Parado: el cliente dice que ha pagado. Se espera a ver el dinero en el banco.', quien: 'Persona de Prueba', cuando: `${dia(-3)}T10:00:00Z` }] }),
       r(5, 'Reclamante de Prueba, S.L.', 'B00000005', { estado: 'devuelto', devuelto_cent: 2420, devuelto_el: devuelto, lineas: [devuelta('PM-E9B-5', 2420, cargo, 'refund_requested', 'El cliente lo reclamó a su banco (en las 8 semanas que tiene para hacerlo)')] }),
       r(6, 'En Curso de Prueba, S.L.', 'B00000006', { estado: 'mandado', mandado_cent: 4477, lineas: [{ ...cobrada('PM-E9B-6', 4477, dia(1)), clase: 'mandado', estado_gc: 'submitted' }] }),
@@ -133,6 +151,56 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string; esc
     imp.recibos_cerrados.push({ recibo_id: id, estado: 'incobrable' } as never)
     return json(r, { frase: 'Dado por incobrable: no salen más avisos.' })
   })
+  // Paso 3 · Lo del banco de K14.
+  const banco = movimientos(mes)
+  const conMovimiento = (m: (typeof banco)[number]) => ({ ...m, bank_movement: { bank_concept: m.concepto, treasury_account: { name: 'Banco de Prueba, cuenta 9999', short_name: 'Banco de Prueba' } } })
+  await page.route(/\/rest\/v1\/conta_banco_cobro\?/, (r) => {
+    const u = decodeURIComponent(r.request().url())
+    const uno = /movement_id=eq\.([0-9a-f-]+)/.exec(u)?.[1]
+    if (uno) {
+      const m = banco.find((x) => x.movement_id === uno)!
+      return json(r, { estado: m.estado, fecha: m.fecha, importe: m.importe, via: m.via, recargo: m.recargo, cobro: m.cobro })
+    }
+    return json(r, banco.filter((m) => ['por_confirmar', 'sin_cliente'].includes(m.estado) && !m.decidido_en).map(conMovimiento))
+  })
+  await page.route(/\/rest\/v1\/conta_banco_cobro_recibo\?/, (r) => {
+    const id = /movement_id=eq\.([0-9a-f-]+)/.exec(decodeURIComponent(r.request().url()))?.[1]
+    return json(r, (banco.find((m) => m.movement_id === id)?.recibos ?? []).map((x) => ({ gc_id: x.gc_id })))
+  })
+  await page.route(/\/rest\/v1\/rpc\/(conta_banco_cobro_decidir|conta_banco_cobros_datos|conta_banco_cobros_guardar)/, (r) => {
+    const f = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(r.request().url())![1]
+    const args = (r.request().postDataJSON() ?? {}) as Fila
+    escritos.push({ f, args })
+    if (f === 'conta_banco_cobro_decidir') {
+      const m = banco.find((x) => x.movement_id === args.p_movement)!
+      m.decidido_party = String(args.p_party)
+      m.decidido_en = new Date().toISOString()
+      const x = rec.recibos.find((y) => y.party_id === args.p_party)!
+      return json(r, `Apuntado: la entrada del ${m.fecha.slice(8, 10)}/${m.fecha.slice(5, 7)} de ${Math.floor(m.importe)},${String(Math.round(m.importe * 100) % 100).padStart(2, '0')} € es de ${x.nombre}.`)
+    }
+    if (f === 'conta_banco_cobros_datos') {
+      const pagadas = new Set(banco.flatMap((m) => m.recibos.map((x) => x.gc_id)))
+      return json(r, {
+        aplica: true,
+        entradas: banco.map((m) => ({ id: m.movement_id, fecha: m.fecha, importe: m.importe, concepto: m.concepto })),
+        clientes: rec.recibos.map((x) => ({ party_id: x.party_id, nombre: x.nombre, nif: x.nif, nombres_gc: [] })),
+        recibos: imp.cuotas.filter((c) => !pagadas.has(String(c.gc_id))).map((c) => ({ gc_id: c.gc_id, party_id: c.party_id, fecha: c.fecha, importe: Number(c.cent) / 100 })),
+        decisiones: banco.filter((m) => m.decidido_en).map((m) => ({ movement_id: m.movement_id, party_id: m.decidido_party, ninguno: false })),
+      })
+    }
+    // conta_banco_cobros_guardar: lo que casó el motor, y las cuotas que paga quedan pagadas por el banco.
+    for (const x of (args.p_filas ?? []) as Fila[]) {
+      const m = banco.find((y) => y.movement_id === x.movement_id)
+      if (!m) continue
+      Object.assign(m, { estado: x.estado, party_id: x.party_id, recargo: x.recargo, cobro: x.cobro, recibos: x.recibos })
+      for (const q of (x.recibos ?? []) as { gc_id: string }[]) {
+        const c = imp.cuotas.find((y) => y.gc_id === q.gc_id)
+        if (c) Object.assign(c, { pagado_por: 'banco', pagado_el: m.fecha })
+      }
+    }
+    return json(r, { guardadas: banco.length, casados: banco.filter((m) => m.estado === 'casado').length, casados_importe: 0, por_confirmar: 0, por_confirmar_importe: 0, tarjeta_importe: 0, recibos: 0 })
+  })
+
   return {
     mes, escritos,
     // La parada del 4, puesta hace n días (para ver el aviso a la gestoría a los 5 días).
