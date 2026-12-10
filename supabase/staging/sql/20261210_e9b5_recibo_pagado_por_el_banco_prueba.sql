@@ -13,6 +13,7 @@
 --   3. K14 descasa la entrada de C1: vuelve a devuelto.
 --   4. Noviembre, como estaba: la misma cuota de C2 en noviembre, igualada con las dos funciones, da lo mismo.
 --   5. La vuelta atrás: la función de antes (el mismo md5) y fuera la de la vía en palabras.
+-- Desde la rama, la 2245 ya llega pasada (va antes en el manifiesto): la prueba vuelve primero a la de antes.
 
 \set ON_ERROR_STOP 1
 begin;
@@ -25,6 +26,13 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '120s';
+-- Desde la rama, el workflow pasa la 2245 (antes en el manifiesto) en la misma transacción: para probar el «antes», se
+-- vuelve a la función de antes desde su respaldo (y el \i de abajo la vuelve a poner). En la base local no hace falta.
+do $$ begin
+  if exists (select 1 from public.funcion_respaldo where firma = 'public.conta_recibos_control_igualar(uuid,text)' and migracion = '20261210T2245_e9b5_recibo_pagado_por_el_banco') then
+    perform public._restaurar_funcion('public.conta_recibos_control_igualar(uuid,text)', '20261210T2245_e9b5_recibo_pagado_por_el_banco');
+  end if;
+end $$;
 create temp table e9b5_antes on commit drop as
   select md5(prosrc) cuerpo from pg_proc where oid = 'public.conta_recibos_control_igualar(uuid,text)'::regprocedure;
 
@@ -98,7 +106,10 @@ begin
   if v.estado <> 'pagado' then raise exception 'PRUEBA E9B5 1b: C1, devuelto y pagado por el banco, está %.', v.estado; end if;
   select x into l from jsonb_array_elements(v.lineas) x where x->>'id' = 'PM-E9B5-1';
   if l->>'clase' <> 'devuelto' or l->>'pagado_el' <> '2026-12-09' or l->>'pagado_via' <> 'transferencia' then raise exception 'PRUEBA E9B5 1c: C1, la línea de la cuota: %', l; end if;
-  select * into e from public.conta_recibo_control_evento where recibo_id = v.id order by cuando desc, id desc limit 1;
+  -- (cuando es el de la transacción, igual para todos: se busca el cambio a pagado, que tiene que ser uno solo)
+  select count(*) into n from public.conta_recibo_control_evento where recibo_id = v.id and a = 'pagado';
+  if n <> 1 then raise exception 'PRUEBA E9B5 1d: C1, un solo paso a pagado en su historial, y hay %.', n; end if;
+  select * into e from public.conta_recibo_control_evento where recibo_id = v.id and a = 'pagado';
   if e.de <> 'devuelto' or e.a <> 'pagado' or e.texto <> 'Pasa de Devuelto a Pagado: lo devuelto lo pagó por transferencia el 09/12/2026.' then
     raise exception 'PRUEBA E9B5 1d: C1, su historial: % → %: %', e.de, e.a, e.texto;
   end if;
