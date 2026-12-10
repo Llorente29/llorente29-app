@@ -1,0 +1,30 @@
+{
+ "_que": "K14f · Si el cobro ya tiene factura, paga esa factura · contexto medido en PRODUCCIÓN en SOLO LECTURA (SELECT) el 10/12: las tablas y las dos funciones existen; conta_banco_cobro de QBO, 402 filas (139 casadas). 2329 añade una columna que admite nulos; 2330 cambia conta_banco_cobros_datos y conta_banco_cobros_guardar con la misma firma (respaldo antes); 2331 mueve dos filas de QBO (pide autorizo). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-10T22:40Z",
+ "tanda": {
+  "supabase/migrations/20261210T2329_k14f_paga_facturas_columna.sql": "652379731e8b600f1a25a92a9c38e7d4",
+  "supabase/migrations/20261210T2330_k14f_cobro_paga_factura.sql": "0cb3b021c0959be33c8fb0c291618eca",
+  "supabase/migrations/20261210T2331_k14f_corrige_casados.sql": "ef7a3af63a8c3c771ef222dd774741b0"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_cobro",
+   "public.conta_banco_cobro_recibo"
+  ],
+  "funciones": [
+   "public.conta_banco_cobros_datos(uuid)",
+   "public.conta_banco_cobros_guardar(uuid,jsonb,text)"
+  ],
+  "filas": {
+   "public.conta_banco_cobro": 402,
+   "public.conta_banco_cobro_recibo": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

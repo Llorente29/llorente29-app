@@ -1,0 +1,15 @@
+# K14f · Si el cobro ya tiene factura, paga esa factura (Julio, 10/12). Rama conta/k14f-cobro-paga-factura. Se ensaya y
+# se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2329  AÑADE: conta_banco_cobro.paga_facturas (admite nulos). No cambia ninguna fila.
+#   2330  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_banco_cobros_datos (trae también las
+#         facturas ya hechas y lo que decidió una persona) y conta_banco_cobros_guardar (guarda paga_facturas). Misma
+#         firma, respaldo antes. No cambia ninguna fila.
+#   2331  MUEVE DOS FILAS (update y delete) de conta_banco_cobro / conta_banco_cobro_recibo de QBO, las medidas el 10/12:
+#         pide «autorizo». Para si no están como se midieron.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/k14f-cobro-paga-factura.sql
+supabase/migrations/20261210T2329_k14f_paga_facturas_columna.sql
+supabase/migrations/20261210T2330_k14f_cobro_paga_factura.sql
+supabase/migrations/20261210T2331_k14f_corrige_casados.sql
