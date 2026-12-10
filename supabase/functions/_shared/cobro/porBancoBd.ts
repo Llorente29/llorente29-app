@@ -3,6 +3,11 @@
 // K14 · El motor de lo cobrado por el banco (porBanco.ts) contra la base: lee lo de la empresa
 // (conta_banco_cobros_datos), casa y guarda (conta_banco_cobros_guardar). Lo llama la app al leer un extracto en
 // Tesorería o en Bancos, y la pantalla al decidir una entrada. Sin cliente propio: recibe la llamada a la base.
+//
+// E9e (10/12) · Y corre solo, en el servidor, sin que nadie abra Bancos (pasadaCobrosServidor): después de cada lectura
+// del banco (conta-banco-agregador) y en la lectura de cada noche de GoCardless (conta-gocardless-leer), antes de rehacer
+// los recibos del mes. El mismo motor y las mismas reglas: solo cambia quién lo llama. Cada pasada deja su hora
+// (conta_cobro_gocardless.banco_cruzado_at), que «Recibos y cobros» enseña.
 
 import { casarExtracto, eurosTexto, type Casado, type ClienteBanco, type Decision, type EntradaBanco, type ReciboSinCobrar } from './porBanco.ts'
 
@@ -35,7 +40,7 @@ export function aDatos(d: Fila | null | undefined): DatosCobros {
 export function aFilas(casados: readonly Casado[]): Fila[] {
   return casados.filter((c) => c.estado !== 'gocardless').map((c) => ({
     movement_id: c.entradaId, fecha: c.fecha, importe: euros(c.importeCent), via: c.via === 'gocardless' ? 'otra' : c.via, estado: c.estado,
-    party_id: c.partyId, porque: c.porque, recargo: euros(c.recargoCent), cobro: euros(c.cobroCent),
+    party_id: c.partyId, porque: c.porque, recargo: euros(c.recargoCent), cobro: euros(c.cobroCent), ordenante: c.ordenante,
     recibos: c.recibos.map((r) => ({ gc_id: r.gcId, importe: euros(r.importeCent) })),
   }))
 }
@@ -64,4 +69,17 @@ export async function casarCobrosDelBanco(rpc: Rpc, companyId: string): Promise<
 /** La frase de después de leer un extracto (regla 8: con números). */
 export function fraseCobros(r: ResumenCobros): string {
   return `Cobros de clientes por el banco: ${r.casados} casados solos (${eurosTexto(r.casadosCent)} €) · ${r.porConfirmar} por confirmar (${eurosTexto(r.porConfirmarCent)} €) · tarjeta sin asignar ${eurosTexto(r.tarjetaCent)} €.`
+}
+
+/** E9e · Lo que deja una pasada del servidor: las cuentas, o null si la empresa no cobra por GoCardless; o el fallo. */
+export interface PasadaCobros { empresa: string; resumen: ResumenCobros | null; error: string | null }
+
+/**
+ * E9e · La pasada de K14 en el servidor (con la clave de servicio): la misma que la de la app. No tumba a quien la llama:
+ * si falla, lo devuelve en `error` para que quede en su registro (regla 8).
+ */
+export async function pasadaCobrosServidor(rpc: Rpc, companyId: string): Promise<PasadaCobros> {
+  try { return { empresa: companyId, resumen: await casarCobrosDelBanco(rpc, companyId), error: null } } catch (e) {
+    return { empresa: companyId, resumen: null, error: e instanceof Error ? e.message : String(e) }
+  }
 }

@@ -1,0 +1,6 @@
+# E9e · K14 corre solo. La 1318 añade dos columnas y cambia cuatro funciones (desde la rama, en ROLLBACK; desde main al
+# fusionar, de verdad).
+supabase/migrations/20261210T1318_e9e_k14_solo.sql
+# Su prueba, en ROLLBACK: el servidor pasa K14 (las «settled» entran), el ordenante y la hora; las propuestas de cada
+# recibo; un usuario sin administración no casa; y la vuelta atrás.
+supabase/staging/sql/20261210_e9e_k14_solo_prueba.sql

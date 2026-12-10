@@ -90,6 +90,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(pantalla.getByRole('heading', { name: 'Recibos y cobros', exact: true })).toBeVisible()
     // La siembra lee a las 02:00 UTC: 03:00 en invierno, 04:00 en verano.
     await expect(pantalla.locator('[data-leido]')).toContainText(/GoCardless leído hoy a las 0[34]:00 · banco Banco de Prueba hasta el/)
+    // E9e · Y la hora del cruce del banco (K14), al lado y del mismo estilo.
+    await expect(pantalla.locator('[data-leido]')).toContainText(/banco Banco de Prueba hasta el \d\d\/\d\d · Banco cruzado hoy a las 0[34]:19/)
     const cifra = (t: string) => pantalla.locator('.cif').filter({ hasText: t })
     await expect(cifra('Se tenía que cobrar')).toContainText('855,47 €')
     await expect(cifra('Se tenía que cobrar')).toContainText('7 recibos · 7 clientes')

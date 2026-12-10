@@ -1,0 +1,12 @@
+# E9e · El cruce del banco (K14) corre solo, y cada recibo sabe qué movimiento podría pagarlo (10/12). Rama
+# conta/e9e-k14-solo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1318  Añade dos columnas que admiten nulos (conta_banco_cobro.ordenante y conta_cobro_gocardless.banco_cruzado_at) y
+#         cambia cuatro funciones con la misma firma y su respaldo: _conta_banco_cobro_empresa (también el servidor),
+#         conta_banco_cobros_datos (las devueltas «settled», como la A19b), conta_banco_cobros_guardar (el ordenante y la
+#         hora de la pasada) y conta_recibos_cobros (las propuestas de cada recibo y la hora del cruce). No cambia ningún dato.
+#
+# Aplicarla no enciende nada: la primera pasada del servidor es la de la siguiente lectura del banco o de GoCardless, ya
+# con las funciones de la fusión. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e9e-k14-solo.sql
+supabase/migrations/20261210T1318_e9e_k14_solo.sql

@@ -24,6 +24,8 @@
 //      duplica) y apunta cómo ha ido en bank_aggregator_link, que es lo que
 //      enseña Bancos: «Conectada con BBVA · actualizada hoy a las 03:00» o
 //      «Caduca el permiso en 7 días · Renovar».
+// E9e (10/12) · Después, K14 (lo cobrado por el banco, _shared/cobro/porBancoBd.ts)
+// en cada empresa leída: corre solo, sin que nadie abra Bancos.
 // Devuelve el parte entero (por cuenta: leídos, nuevos, repetidos, saldo del
 // banco y continuidad). Si una empresa no se puede ni abrir (falta el secreto,
 // la clave no vale), lo apunta en su fila y responde 500: no calla.
@@ -42,7 +44,8 @@ import { cuentaPuedeSalir, EN_LA_DEMO } from "../_shared/puerta.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { OpenBankingClient } from "npm:@open-banking-io/client@1.3.0";
 import { esTarjeta, ibanLimpio, mirarCuenta, ultimos4DeTarjeta, proveedorOpenBankingIo, RELEER_DIAS_OBI, sincronizarEmpresa, type BaseAgregador, type ParteCuenta } from "../_shared/bancoAgregador.ts";
-import { pasarElMotor, type PasadaServidor } from "../_shared/bancos/agente.ts";
+import { bdDe, pasarElMotor, type PasadaServidor } from "../_shared/bancos/agente.ts";
+import { pasadaCobrosServidor, type PasadaCobros } from "../_shared/cobro/porBancoBd.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -165,13 +168,20 @@ Deno.serve(async (req) => {
   for (const f of (conPendiente ?? []) as { account_id: string; company_id: string }[]) empresas.set(String(f.company_id), String(f.account_id));
   for (const [empresa, cuenta] of empresas) pasadas.push(await pasarElMotor(srv, cuenta, empresa, hoy));
   console.log(`[conta-banco-agregador] ${hoy}: el motor · ${JSON.stringify(pasadas)}`);
+  // E9e · K14 corre solo después de cada lectura del banco: lo cobrado, casado con su cliente y con las cuotas devueltas que
+  // paga, en cada empresa leída (y en las que tenían algo pendiente). El mismo motor que la app; en las empresas que no
+  // cobran por GoCardless no hace nada (resumen null). Un fallo se dice en el parte, no se calla.
+  const cobros: PasadaCobros[] = [];
+  const leidas = new Set([...((filas ?? []) as Conexion[]).map((c) => String(c.company_id)), ...empresas.keys()]);
+  for (const empresa of leidas) cobros.push(await pasadaCobrosServidor(bdDe(srv).rpc, empresa));
+  console.log(`[conta-banco-agregador] ${hoy}: lo cobrado por el banco (K14) · ${JSON.stringify(cobros)}`);
 
-  const mal = partes.some((p) => p.error || p.cuentas.some((x) => x.estado === "fallo")) || pasadas.some((p) => p.error);
+  const mal = partes.some((p) => p.error || p.cuentas.some((x) => x.estado === "fallo")) || pasadas.some((p) => p.error) || cobros.some((c) => c.error);
   // B01·14 · También lo que trajo del banco al ponerse al día (syncAll) y lo que dio de los días releídos.
   console.log(`[conta-banco-agregador] ${hoy}: ${JSON.stringify(partes.map((p) => ({ banco: p.banco, error: p.error, refresco: p.refresco,
     cuentas: p.cuentas.map((x) => ({ iban4: x.iban4, tipo: x.tipo ?? "cuenta", estado: x.estado, leidos: x.leidos, nuevos: x.nuevos, repetidos: x.repetidos, continuidad: x.continuidad,
       pendientes: x.pendientes, tarde: x.tarde, releidoDesde: x.desdeReleido, releidosDelBanco: x.releidosDelBanco ?? null, releidosDelBancoCent: x.releidosDelBancoCent ?? null })) })))}`);
-  return json({ hoy, ayer, partes, motor: pasadas }, mal ? 500 : 200);
+  return json({ hoy, ayer, partes, motor: pasadas, cobros }, mal ? 500 : 200);
 });
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;

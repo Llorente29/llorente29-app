@@ -137,7 +137,7 @@ export default function RecibosCobrosPage() {
 
   const solo = filtros.soloDevueltos
   const marcada = cifraMarcada(filtros)
-  const leido = datos ? textoLeido(datos.recibos.gocardless_leido_at, datos.recibos.bancos, datos.impagados.hoy) : null
+  const leido = datos ? textoLeido(datos.recibos.gocardless_leido_at, datos.recibos.bancos, datos.impagados.hoy, datos.recibos.banco_cruzado_at ?? null) : null
   const reclamarSolo = !!datos?.impagados.ajustes.reclamar_solo
   const tpv = !!datos?.impagados.tpv
 

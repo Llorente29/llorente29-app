@@ -36,12 +36,28 @@ export interface ReciboBd {
   sin_cargo: boolean; devuelto_el: string | null; cobrado_el: string | null; motivo: string | null; anulado_motivo: string | null
   lineas: LineaBd[]; facturas: { id: string; numero: string; fecha: string | null; estado: string | null }[]
   historial: { de: string | null; a: string; texto: string; quien: string | null; cuando: string }[]
+  /** E9e · Lo que podría pagarlo (la 20261210T1318): las entradas del banco que K14 deja por confirmar o sin cliente. */
+  propuestas?: PropuestaBd[]
+}
+
+/**
+ * E9e · Una entrada del banco que podría pagar un recibo devuelto: K14 la tiene «por confirmar» (con este cliente u otro)
+ * o «sin cliente», nadie la ha decidido y es de este cliente o trae justo lo que debe. Es la propuesta del «Cobrado por
+ * otra vía» (E9b, paso 3); se puede elegir otra.
+ */
+export interface PropuestaBd {
+  movement_id: string; fecha: string; cent: number; ordenante: string | null; via: string
+  estado: 'por_confirmar' | 'sin_cliente'; por: 'cliente' | 'importe'; porque: string
 }
 
 export interface CuotaSinFichaBd { id: string; estado_gc: string; fecha: string; cent: number; motivo: string | null; causa: string | null; devuelto_el: string | null; concepto: string | null }
 export interface SinFichaBd { gc_cliente_id: string; nombre: string; nif: string | null; numero: number; cuotas: CuotaSinFichaBd[] }
 
-export interface RecibosBd { mes: string; recibos: ReciboBd[]; sin_ficha: SinFichaBd[]; gocardless_leido_at: string | null; bancos: { nombre: string; hasta: string | null }[] }
+export interface RecibosBd {
+  mes: string; recibos: ReciboBd[]; sin_ficha: SinFichaBd[]; gocardless_leido_at: string | null; bancos: { nombre: string; hasta: string | null }[]
+  /** E9e · La última pasada de K14 (lo cobrado por el banco, casado con su cliente), la haga la app o el servidor. */
+  banco_cruzado_at?: string | null
+}
 
 /** Lo de conta_impagados que usa la pantalla. */
 export interface ImpagadosBd {
@@ -103,18 +119,27 @@ export function diaMadrid(iso: string): string {
  * La línea de arriba: «GoCardless leído hoy a las 03:00 · banco CaixaBank hasta el 08/12», con la hora real de la última
  * lectura que acabó bien. Sin lectura, lo dice; sin banco, no lo nombra.
  */
-export function textoLeido(leidoAt: string | null, bancos: readonly { nombre: string; hasta: string | null }[], hoy: string): { texto: string; bien: boolean } {
+export function textoLeido(leidoAt: string | null, bancos: readonly { nombre: string; hasta: string | null }[], hoy: string,
+  cruzadoAt?: string | null): { texto: string; bien: boolean } {
+  const cuandoFue = (at: string) => {
+    const dia = diaMadrid(at)
+    return `${dia === hoy ? 'hoy' : dia === sumarDias(hoy, -1) ? 'ayer' : `el ${ddmm(dia)}`} a las ${horaMadrid(at)}`
+  }
   let gc = 'GoCardless aún no se ha leído'
   let bien = false
   if (leidoAt) {
-    const dia = diaMadrid(leidoAt)
-    const cuando = dia === hoy ? 'hoy' : dia === sumarDias(hoy, -1) ? 'ayer' : `el ${ddmm(dia)}`
-    gc = `GoCardless leído ${cuando} a las ${horaMadrid(leidoAt)}`
-    bien = dia === hoy
+    gc = `GoCardless leído ${cuandoFue(leidoAt)}`
+    bien = diaMadrid(leidoAt) === hoy
   }
   const b = bancos.filter((x) => x.hasta).map((x) => `banco ${x.nombre} hasta el ${ddmm(x.hasta!)}`)
-  return { texto: [gc, ...b].join(' · '), bien }
+  // E9e · Cuándo pasó K14 por última vez (la app al subir un extracto, o el servidor al leer el banco y cada noche). Sin
+  // pasada y con banco, se dice: «Te deben» puede no contar lo que ya entró.
+  const cruce = cruzadoAt ? [`Banco cruzado ${cuandoFue(cruzadoAt)}`] : cruzadoAt === null && b.length ? ['Banco aún sin cruzar'] : []
+  return { texto: [gc, ...b, ...cruce].join(' · '), bien }
 }
+
+/** E9e · Las propuestas de un recibo, las de su cliente primero (ya vienen así de la base); sin propuestas, lista vacía. */
+export const propuestasDe = (r: Pick<ReciboBd, 'propuestas'>): PropuestaBd[] => r.propuestas ?? []
 
 /** Cómo paga, en palabras. */
 export const COMO_PAGA: Readonly<Record<string, string>> = { gocardless: 'GoCardless', transferencia: 'Transferencia', tarjeta: 'Tarjeta', bizum: 'Bizum' }
