@@ -57,11 +57,13 @@ describe('la subcuenta de cada fila', () => {
 describe('los totales y el pie', () => {
   const movs = [contabilizado, deRegla, deFactura, sinNada, apartado]
   it('ingresos y pagos sin signo; lo apartado se ve y no suma', () => {
-    expect(totalesDe(movs)).toEqual({ ingresosCent: 231140, pagosCent: 5445 + 6360 + 2500, movimientos: 5, sinContabilizar: 3 })
+    expect(totalesDe(movs)).toEqual({ ingresosCent: 231140, pagosCent: 5445 + 6360 + 2500, movimientos: 5, sinContabilizar: 3, propuestos: 0 })
   })
   it('«5 movimientos · 3 sin contabilizar»; uno, en singular', () => {
-    expect(textoDelPie(totalesDe(movs))).toBe('5 movimientos · 3 sin contabilizar')
-    expect(textoDelPie(totalesDe([contabilizado]))).toBe('1 movimiento · 0 sin contabilizar')
+    expect(textoDelPie(totalesDe(movs))).toBe('5 movimientos · 3 sin contabilizar · 0 propuestos')
+    expect(textoDelPie(totalesDe([contabilizado]))).toBe('1 movimiento · 0 sin contabilizar · 0 propuestos')
+    // B32 · Lo propuesto, con la misma vara que pinta la fila en ámbar (enAmbar).
+    expect(textoDelPie(totalesDe(movs, (m) => m === movs[1]))).toBe('5 movimientos · 3 sin contabilizar · 1 propuesto')
   })
   it('Intro baja al siguiente sin contabilizar; al final, vuelve al primero que quede; si no queda ninguno, -1', () => {
     expect(siguienteSinContabilizar(movs, 0)).toBe(1)

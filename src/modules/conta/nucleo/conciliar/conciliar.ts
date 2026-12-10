@@ -167,7 +167,8 @@ export function saldos(ls: readonly Pick<MovimientoBanco, 'fecha' | 'importeCent
 export function colorDe(l: Linea): 'verde' | 'ambar' | 'amarillo' | 'gris' {
   if (l.antes || l.m.estado === 'ignorado') return 'gris'
   if (contabilizada(l)) return 'verde'
-  if (l.m.propuesta?.destino) return 'ambar'
+  // B32 · La misma vara que el «N propuestos» del pie (recuento) y que el «te propone N (en ámbar)» de la pasada.
+  if (pendiente(l) && l.m.propuesta?.destino) return 'ambar'
   return 'amarillo'
 }
 
