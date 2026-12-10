@@ -20,10 +20,11 @@ const datos = (x: Partial<DatosRecobro> = {}): DatosRecobro => ({
 })
 
 describe('R24r · qué es impagado y qué no', () => {
-  it('devuelta y fallida son impagado con recargo; sin cargo, impagado sin recargo; cobrada, no', () => {
+  it('devuelta y fallida son impagado con recargo; rechazada por el cliente, impagado sin recargo; anulada y cobrada, no', () => {
     expect(claseImpagado('failed')).toBe('devuelto')
     expect(claseImpagado('charged_back')).toBe('devuelto')
-    expect(claseImpagado('cancelled')).toBe('sin_cargo')
+    // A19c · anulada antes de cobrarse («cancelled»): no es impagado
+    expect(claseImpagado('cancelled')).toBeNull()
     expect(claseImpagado('customer_approval_denied')).toBe('sin_cargo')
     expect(claseImpagado('paid_out')).toBeNull()
     expect(claseImpagado('pending_submission')).toBeNull()
@@ -34,9 +35,27 @@ describe('R24r · qué es impagado y qué no', () => {
     expect(c).toMatchObject({ situacion: 'impagado', debeCent: 6050, recargoCent: 200, clase: 'devuelto' })
   })
 
-  it('sin cargo: impagado, pero sin recargo (el banco no cobró devolución)', () => {
-    const [c] = clasificar([cuota({ estadoGc: 'cancelled' })], [], HOY)
+  it('sin cargo (rechazada por el cliente): impagado, pero sin recargo (el banco no cobró devolución)', () => {
+    const [c] = clasificar([cuota({ estadoGc: 'customer_approval_denied' })], [], HOY)
     expect(c).toMatchObject({ situacion: 'impagado', debeCent: 6050, recargoCent: 0, porque: 'No se llegó a cargar.' })
+  })
+
+  it('A19c · anulada en GoCardless antes de cobrarse («cancelled»): no es deuda, no se reclama, sin recargo; «failed» sí', () => {
+    const cs = clasificar([
+      cuota({ gcId: 'ANU1', partyId: 'B', cliente: 'CLIENTE B', reciboId: 'R-B-12', estadoGc: 'cancelled', fecha: '2026-12-04', mes: '2026-12', cent: 5300, motivo: 'Cancelado antes de cobrarse' }),
+      cuota({ gcId: 'ANU2', partyId: 'B', cliente: 'CLIENTE B', reciboId: 'R-B-12', estadoGc: 'cancelled', fecha: '2026-12-04', mes: '2026-12', cent: 1815, motivo: 'Cancelado antes de cobrarse' }),
+      cuota({ gcId: 'FAL', estadoGc: 'failed', cent: 6050 }),
+    ], [], HOY)
+    const anu = cs.filter((c) => c.partyId === 'B')
+    expect(anu.map((c) => [c.situacion, c.debeCent, c.recargoCent, c.clase])).toEqual([['anulada', 0, 0, null], ['anulada', 0, 0, null]])
+    expect(anu[0].porque).toBe('Anulada en GoCardless antes de cobrarse: no es deuda y no se reclama.')
+    expect(cs.find((c) => c.gcId === 'FAL')).toMatchObject({ situacion: 'impagado', debeCent: 6050, recargoCent: 200 })
+    const r = resumen(cs)
+    expect(r.impagados).toMatchObject({ cuotas: 1, clientes: 1, cent: 6050, recargoCent: 200 })
+    expect(r.anuladas).toEqual({ cuotas: 2, clientes: 1, cent: 7115 })
+    // Ni recibo en recobro ni aviso para el cliente de las anuladas
+    expect(recibosEnRecobro(cs, datos()).map((x) => x.partyId)).toEqual(['A'])
+    expect(loDeHoy(cs, HOY, datos({ reclamarSolo: true })).saldria.map((x) => x.partyId)).toEqual(['A'])
   })
 
   it('pagada por otra vía, por el banco (K14) o por GoCardless después (el mismo cargo): no se reclama', () => {
@@ -96,8 +115,10 @@ describe('R24r · antigüedad y recargo', () => {
       cuota({ partyId: 'C', cliente: 'CLIENTE C', cent: 3630, pagadoPor: 'banco', pagadoEl: '2026-11-19' }),
     ], [], HOY)
     const r = resumen(cs)
-    expect(r.impagados).toMatchObject({ cuotas: 3, clientes: 2, cent: 20570, recargoCent: 400 })
-    expect(r.impagados.porTramo['0-30']).toEqual({ cuotas: 2, clientes: 2, cent: 14520 })
+    // A19c · la de B está anulada («cancelled»): no es deuda, sale aparte
+    expect(r.impagados).toMatchObject({ cuotas: 2, clientes: 1, cent: 8470, recargoCent: 400 })
+    expect(r.anuladas).toEqual({ cuotas: 1, clientes: 1, cent: 12100 })
+    expect(r.impagados.porTramo['0-30']).toEqual({ cuotas: 1, clientes: 1, cent: 2420 })
     expect(r.impagados.porTramo['31-60']).toEqual({ cuotas: 1, clientes: 1, cent: 6050 })
     expect(r.pagados).toMatchObject({ cuotas: 1, clientes: 1, cent: 3630, porVia: { banco: { cuotas: 1, clientes: 1, cent: 3630 } } })
   })

@@ -11,6 +11,9 @@
 // la función de igualar desde diciembre de 2026, y la pantalla «El mes» lo lee con su modelo (gestoria/a19/modelo.ts).
 // Los cuatro primeros los pone GoCardless (y el banco); reclamado, pagado e incobrable, el recobro y la persona.
 // Lo que no se llegó a cargar (cancelado o rechazado por el cliente) es devuelto «sin cargo».
+// A19c (10/12): desde diciembre de 2026, la cuota que GoCardless da por «cancelled» (cancelada antes de cobrarse) es
+// «anulada»: la anula la gestoría a propósito y no es deuda. Su línea se queda en el recibo, pero no cuenta en lo devuelto
+// ni hace el recibo devuelto; si el recibo solo tiene anuladas, el recibo está anulado (sin cifras). Noviembre, como estaba.
 
 export type EstadoRecibo = 'previsto' | 'mandado' | 'cobrado' | 'devuelto' | 'reclamado' | 'pagado' | 'incobrable' | 'anulado'
 export const ESTADOS: readonly EstadoRecibo[] = ['previsto', 'mandado', 'cobrado', 'devuelto', 'reclamado', 'pagado', 'incobrable', 'anulado']
@@ -41,11 +44,14 @@ export function puedePasar(de: EstadoRecibo, a: EstadoRecibo): boolean {
 }
 
 /** Cómo cuenta un cobro de GoCardless según su estado en GoCardless. */
-export type Clase = 'previsto' | 'mandado' | 'cobrado' | 'devuelto' | 'sin_cargo'
-export function claseDeGoCardless(estadoGc: string): Clase {
+export type Clase = 'previsto' | 'mandado' | 'cobrado' | 'devuelto' | 'sin_cargo' | 'anulada'
+/** A19c · Desde este mes, «cancelled» es «anulada» (no es deuda). Antes (noviembre), «sin cargo», como estaba. */
+export const ANULADA_DESDE_MES = '2026-12'
+export function claseDeGoCardless(estadoGc: string, mes?: string): Clase {
   if (estadoGc === 'pending_submission' || estadoGc === 'pending_customer_approval') return 'previsto'
   if (estadoGc === 'submitted') return 'mandado'
   if (estadoGc === 'confirmed' || estadoGc === 'paid_out') return 'cobrado'
+  if (estadoGc === 'cancelled' && mes !== undefined && mes >= ANULADA_DESDE_MES) return 'anulada'
   if (estadoGc === 'cancelled' || estadoGc === 'customer_approval_denied') return 'sin_cargo'
   if (['failed', 'charged_back', 'late_failure_settled', 'chargeback_settled'].includes(estadoGc)) return 'devuelto'
   return 'previsto'
@@ -68,11 +74,15 @@ export interface Recibo {
   lineas: LineaRecibo[]
 }
 
-/** El estado que dan las líneas (GoCardless y el banco): devuelto si algo se devolvió o no se cargó; si no, lo menos avanzado. */
+/**
+ * El estado que dan las líneas (GoCardless y el banco): devuelto si algo se devolvió o no se cargó; si no, lo menos
+ * avanzado. A19c: las anuladas no cuentan; si solo hay anuladas, anulado.
+ */
 export function estadoDeLasLineas(lineas: readonly LineaRecibo[]): EstadoRecibo {
   if (lineas.some((l) => l.clase === 'devuelto' || l.clase === 'sin_cargo')) return 'devuelto'
   if (lineas.some((l) => l.clase === 'previsto')) return 'previsto'
   if (lineas.some((l) => l.clase === 'mandado')) return 'mandado'
+  if (lineas.length > 0 && lineas.every((l) => l.clase === 'anulada')) return 'anulado'
   return 'cobrado'
 }
 
