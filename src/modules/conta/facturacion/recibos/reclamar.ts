@@ -1,0 +1,126 @@
+// src/modules/conta/facturacion/recibos/reclamar.ts
+//
+// E9b · paso 4 · «Reclamar ahora» (maqueta E9, estado 3), por dentro. Puro: no lee ni escribe nada.
+// Reglas de Julio que guarda:
+//   · Nada sale a ningún cliente mientras el envío de avisos de la empresa («Reclamar solo», conta_recobro_ajuste) esté
+//     apagado. Apagado de serie; solo lo enciende Julio en Ajustes › Cobros. Es la misma regla del R24r
+//     (puedeSalir, _shared/cobros/recobro.ts): ni con confirmación.
+//   · Y aunque esté encendido, hoy Sumied no tiene con qué mandar el aviso (ni correo ni WhatsApp del recobro): «Enviar»
+//     dice en pantalla que no ha salido y por qué (regla 8), nunca un éxito que no ha pasado.
+//   · Cómo se le pide el pago: datos de transferencia con el IBAN de la empresa y el concepto «REC <recibo>»; el enlace de
+//     pago con tarjeta, en gris mientras no haya TPV de Redsys.
+//   · Por dónde: el correo o el móvil (WhatsApp) de su ficha. Sin ellos, esa vía no se puede elegir.
+//   · Cuenta como el aviso siguiente del calendario del R24r (calendario, recobro.ts).
+
+import { calendario, puedeSalir, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { cuandoEs, ddmm, euros, nombreDelMes, type FilaRecibo } from './modelo'
+
+export interface Disponible { puede: boolean; porque: string | null }
+
+/** ¿Se puede abrir «Reclamar ahora» con este recibo? Solo con lo que debe por ninguna vía, con ficha y sin parar. */
+export function puedeReclamar(f: FilaRecibo | null): Disponible {
+  const no = (porque: string): Disponible => ({ puede: false, porque })
+  if (!f) return no('Elige un recibo de la lista')
+  if (f.anulado) return no('Está anulado: no es deuda')
+  if (f.sinFicha) return no('Antes hay que atar el pagador a su cliente')
+  if (f.fase === 'incobrable') return no('Está dado por incobrable: no se le reclama')
+  if (f.debeCent <= 0 || !f.reciboRecobro) return no('No debe nada: no hay nada que reclamar')
+  if (f.parada === 'dice_que_ha_pagado') return no('Dice que ha pagado: se espera a ver el dinero en el banco')
+  if (f.parada === 'pausado') return no('Los avisos están en pausa: pulsa «Seguir con los avisos»')
+  if (!f.correo && !f.movil) return no('Su ficha no tiene correo ni móvil: no hay por dónde avisarle')
+  return { puede: true, porque: null }
+}
+
+/** El concepto con el que se reconoce el pago en el banco: «REC 2026-12/0003». */
+export const conceptoPago = (f: Pick<FilaRecibo, 'numero'>) => `REC ${f.numero}`
+
+/** Lo que paga: lo que debe más el recargo (2,00 € por cuota devuelta; 0 si no se llegó a cargar). */
+export const totalAPagar = (f: Pick<FilaRecibo, 'debeCent' | 'recargoCent'>) => f.debeCent + f.recargoCent
+
+/** El IBAN como en la maqueta: «ES•• •••• •••• •••• •••• 7181». Sin IBAN, null. */
+export function ibanOculto(iban: string | null): string | null {
+  const s = (iban ?? '').replace(/\s+/g, '').toUpperCase()
+  if (s.length < 8) return null
+  const grupos = Math.ceil((s.length - 4) / 4)
+  return [`${s.slice(0, 2)}••`, ...Array.from({ length: grupos - 1 }, () => '••••'), s.slice(-4)].join(' ')
+}
+
+/** El chip del título: «280,30 € · recibo de diciembre + recargo». */
+export function chipReclamar(f: Pick<FilaRecibo, 'debeCent' | 'recargoCent' | 'mes' | 'arrastradoCent'>): string {
+  const de = f.arrastradoCent > 0 ? `recibos hasta ${nombreDelMes(f.mes)}` : `recibo de ${nombreDelMes(f.mes)}`
+  return `${euros(totalAPagar(f))} · ${de}${f.recargoCent > 0 ? ' + recargo' : ''}`
+}
+
+/** Qué aviso es, de cuántos, y qué pasa después si no paga (la nota de debajo de «Por dónde»). */
+export function cualAviso(e: { devueltoEl: string; hoy: string; ajustes: AjustesRecobro; parada: Parada; enviados: readonly string[] }): { n: number; de: number; nota: string } {
+  const de = e.ajustes.avisos
+  const hechos = e.enviados.length
+  if (hechos >= de) return { n: hechos + 1, de, nota: `Ya salieron los ${de} avisos: este va aparte y no cambia el calendario. Lo decide QBO.` }
+  const n = hechos + 1
+  const c = calendario({ devueltoEl: e.devueltoEl, hoy: e.hoy, ajustes: e.ajustes, parada: e.parada, avisosEnviados: [...e.enviados, e.hoy] })
+  const luego = !c.siguiente ? ''
+    : c.siguiente.paso.tipo === 'decide_qbo' ? ' Después, si no paga, pasa a «Lo decide QBO».'
+    : ` Si sigue sin pagar, ${cuandoEs(e.hoy, c.siguiente.el).toLowerCase()} toca el aviso ${c.siguiente.paso.n}.`
+  return { n, de, nota: `Cuenta como el aviso ${n} de ${de}.${luego}` }
+}
+
+export type Canal = 'correo' | 'whatsapp'
+
+/** El mensaje, como le llegaría (la vista previa). Con el IBAN como en la maqueta; sin IBAN, lo dice. */
+export interface Mensaje {
+  asunto: string
+  saludo: string
+  /** «El recibo de diciembre de <b>CLIENTE</b> (278,30 €) nos ha llegado devuelto por el banco el 04/12.» */
+  antes: string; cliente: string; despues: string
+  pide: string
+  iban: string | null
+  titular: string
+  importe: string
+  concepto: string
+  cierre: string
+  firma: string
+}
+
+export function mensajeReclamar(f: Pick<FilaRecibo, 'nombre' | 'mes' | 'numero' | 'debeCent' | 'recargoCent' | 'devueltoEl' | 'arrastradoCent'>, empresa: string, iban: string | null): Mensaje {
+  const mes = nombreDelMes(f.mes)
+  const que = f.arrastradoCent > 0 ? `Los recibos pendientes hasta ${mes}` : `El recibo de ${mes}`
+  const pasado = f.recargoCent > 0
+    ? `${f.arrastradoCent > 0 ? ' nos han llegado devueltos' : ' nos ha llegado devuelto'} por el banco${f.devueltoEl ? ` el ${ddmm(f.devueltoEl)}` : ''}.`
+    : ' no se ha podido cobrar.'
+  return {
+    asunto: `${f.arrastradoCent > 0 ? 'Recibos pendientes' : `Recibo de ${mes} pendiente`} · ${empresa}`,
+    saludo: 'Hola,',
+    antes: `${que} de `, cliente: f.nombre, despues: ` (${euros(f.debeCent)})${pasado}`,
+    pide: f.recargoCent > 0 ? `Puedes pagarlo por transferencia, con ${euros(f.recargoCent)} de gastos de devolución:` : 'Puedes pagarlo por transferencia:',
+    iban: ibanOculto(iban), titular: empresa.toUpperCase(),
+    importe: euros(totalAPagar(f)), concepto: conceptoPago(f),
+    cierre: 'En cuanto lo veamos en el banco te mandamos la factura.',
+    firma: empresa,
+  }
+}
+
+/** La cabecera de la vista previa, según por dónde va. */
+export function cabeceraVista(canales: ReadonlySet<Canal>): string {
+  if (canales.has('correo') && canales.has('whatsapp')) return 'Vista previa del correo (el WhatsApp lleva el mismo texto, sin asunto)'
+  if (canales.has('whatsapp')) return 'Vista previa del WhatsApp'
+  return 'Vista previa del correo'
+}
+
+/** La línea de abajo del diálogo: qué pasa al pulsar «Enviar el aviso». */
+export function pieReclamar(reclamarSolo: boolean): string {
+  return reclamarSolo
+    ? 'Sumied aún no manda los avisos: al pulsar Enviar te dice que no ha salido'
+    : 'Reclamar solo está apagado: este aviso no sale; Sumied te enseña lo que saldría'
+}
+
+/**
+ * «Enviar el aviso»: lo que pasa de verdad, con su contenido (regla 8). Nunca sale nada: con «Reclamar solo» apagado no
+ * sale ningún aviso (puedeSalir, R24r), y encendido Sumied aún no tiene con qué mandarlo. Nada se apunta como enviado.
+ */
+export function resultadoEnviar(f: Pick<FilaRecibo, 'nombre' | 'numero'>, reclamarSolo: boolean, canales: ReadonlySet<Canal>): string {
+  const por = [canales.has('correo') ? 'correo' : null, canales.has('whatsapp') ? 'WhatsApp' : null].filter(Boolean).join(' ni por ')
+  const nada = `No le ha llegado nada a ${f.nombre}${por ? ` por ${por}` : ''} y el recibo ${f.numero} sigue igual.`
+  const s = puedeSalir({ reclamarSolo, confirmadoPor: 'quien pulsa Enviar' })
+  if (!s.si) return `No ha salido. ${s.porque} ${nada}`
+  return `No ha salido: Sumied aún no tiene el envío de los avisos (ni correo ni WhatsApp). ${nada}`
+}

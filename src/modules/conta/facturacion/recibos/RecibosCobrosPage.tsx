@@ -19,7 +19,11 @@
 // el recibo sale ya pagado y los avisos se paran solos (solo se avisa lo que se debe). No emite: la factura sale en el
 // siguiente «Emitir lo nuevo». El recargo no se toca: es lo pagado menos las cuotas (K14), y se enseña como dato. Sin
 // Bizum, tarjeta ni efectivo sin movimiento del banco (van aparte) y sin Bitrix24.
-// «Reclamar ahora» llega en el paso 4: hasta entonces, apagada.
+// Paso 4 · «Reclamar ahora» (estado 3): cómo se le pide el pago (datos de transferencia con el IBAN de la empresa y el
+// concepto «REC <recibo>»; el enlace de tarjeta en gris mientras no haya TPV de Redsys), por dónde (el correo o el móvil de
+// su ficha) y la vista previa del mensaje. «Enviar el aviso» NO manda nada a ningún cliente: con «Reclamar solo» apagado
+// (de serie; solo lo enciende Julio) no sale ningún aviso, y encendido Sumied aún no tiene el envío. Lo dice en el diálogo,
+// con contenido (regla 8). No escribe nada en la base.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -31,6 +35,7 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { cobradoPorOtraVia, darIncobrable, leerMovimientos, leerRecibos, pararRecobro } from './datos'
+import { cabeceraVista, chipReclamar, cualAviso, mensajeReclamar, pieReclamar, puedeReclamar, resultadoEnviar, type Canal } from './reclamar'
 import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
   DIAS_DICE_QUE_HA_PAGADO, FILTROS_DEVUELTOS, loQueHara, operacionesDe, type Operacion,
@@ -38,8 +43,6 @@ import {
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
 import './recibos.css'
-
-const AUN_NO = 'Aún no está en Sumied: llega en el siguiente paso del E9b'
 
 const TITULO_OP: Readonly<Record<Operacion, string>> = { dice: 'Dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Incobrable o baja' }
 const BOTON_OP: Readonly<Record<Operacion, string>> = { dice: 'Guardar: dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Dar por incobrable' }
@@ -179,6 +182,28 @@ export default function RecibosCobrosPage() {
     }
   }
 
+  // Paso 4 · «Reclamar ahora»: el recibo, por dónde va y, después de pulsar «Enviar», lo que ha pasado (no ha salido).
+  const [recl, setRecl] = useState<{ f: FilaRecibo; canales: Set<Canal>; resultado: string | null } | null>(null)
+  const puedeRecl = puedeReclamar(fila)
+  const abrirReclamar = () => {
+    if (!fila || !puedeRecl.puede) return
+    setRecl({ f: fila, canales: new Set<Canal>(fila.correo ? ['correo'] : ['whatsapp']), resultado: null })
+  }
+  const cambiarCanal = (c: Canal) => setRecl((r) => {
+    if (!r) return r
+    const canales = new Set(r.canales)
+    if (canales.has(c)) canales.delete(c)
+    else canales.add(c)
+    return { ...r, canales, resultado: null }
+  })
+  const enviar = () => { if (recl && recl.canales.size) setRecl({ ...recl, resultado: resultadoEnviar(recl.f, reclamarSolo, recl.canales) }) }
+  const aviso = recl && datos ? cualAviso({
+    devueltoEl: recl.f.devueltoEl ?? datos.impagados.hoy, hoy: datos.impagados.hoy,
+    ajustes: { cadaDias: datos.impagados.ajustes.cada_dias ?? 3, avisos: datos.impagados.ajustes.avisos ?? 3 }, parada: recl.f.parada,
+    enviados: datos.impagados.avisos.filter((a) => a.recibo_id === recl.f.reciboRecobro).sort((a, b) => a.n - b.n).map((a) => a.el),
+  }) : null
+  const msj = recl && datos ? mensajeReclamar(recl.f, datos.impagados.empresa, datos.impagados.iban) : null
+
   // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
   // Lo hecho se va solo a los 6 segundos (Julio, 10/12); la × lo quita antes.
   useEffect(() => { if (!hecho) return; const t = window.setTimeout(() => setHecho(null), 6000); return () => window.clearTimeout(t) }, [hecho])
@@ -193,12 +218,14 @@ export default function RecibosCobrosPage() {
 
   const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
     if (dialogo) { if (e.key === 'Escape' && !guardando) { e.preventDefault(); setDialogo(null) } return }
+    if (recl) { if (e.key === 'Escape') { e.preventDefault(); setRecl(null) } return }
     if (otra) {
       if (e.key === 'Escape' && !guardando) { e.preventDefault(); setOtra(null) }
       else if (e.key === 'F2') { e.preventDefault(); void guardarOtra() }
       return
     }
     if (e.key === 'F7') { e.preventDefault(); abrirOtra(); return }
+    if (e.key === 'F8') { e.preventDefault(); abrirReclamar(); return }
     if ((e.target as HTMLElement).closest('input, select')) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
@@ -228,9 +255,6 @@ export default function RecibosCobrosPage() {
     )
   }
 
-  const op = (icono: ReactNode, texto: string, prim = false) => (
-    <button type="button" className={`op${prim ? ' prim2' : ''}`} aria-disabled="true" title={AUN_NO}>{icono}{texto}</button>
-  )
   const opViva = (icono: ReactNode, texto: string, d: { puede: boolean; porque: string | null }, cual: Operacion) => (
     <button type="button" className="op" aria-disabled={!d.puede} title={d.porque ?? undefined} data-op={cual} onClick={() => d.puede && abrir(cual)}>{icono}{texto}</button>
   )
@@ -370,7 +394,7 @@ export default function RecibosCobrosPage() {
         <div className="ops">
           <div className="h">Operaciones</div>
           <button type="button" className="op prim2" aria-disabled={!puedeOtra.puede} title={puedeOtra.porque ?? undefined} data-op="otra" onClick={abrirOtra}><Euro aria-hidden="true" />Cobrado por otra vía</button>
-          {op(<Send aria-hidden="true" />, 'Reclamar ahora')}
+          <button type="button" className="op" aria-disabled={!puedeRecl.puede} title={puedeRecl.porque ?? undefined} data-op="reclamar" onClick={abrirReclamar}><Send aria-hidden="true" />Reclamar ahora</button>
           {opViva(<Phone aria-hidden="true" />, 'Dice que ha pagado', ops.dice, 'dice')}
           {ops.pausar.op === 'seguir'
             ? opViva(<Play aria-hidden="true" />, 'Seguir con los avisos', ops.pausar, 'seguir')
@@ -458,6 +482,61 @@ export default function RecibosCobrosPage() {
               <span className="izq"><Info aria-hidden="true" />No se manda nada al cliente.</span>
               <button type="button" className="btn" onClick={() => setOtra(null)} disabled={guardando}>Cancelar</button>
               <button type="button" className="prim" onClick={guardarOtra} disabled={guardando || otra.eligiendo || !previsto || previsto.cuotas === 0}>{guardando ? 'Guardando…' : 'Guardar'} <kbd>F2</kbd></button>
+            </footer>
+          </div>
+        </>
+      )}
+
+      {recl && msj && (
+        <>
+          <div className="velo" onClick={() => setRecl(null)} />
+          <div className="dlg dlg-recl" role="dialog" aria-modal="true" aria-label="Reclamar ahora">
+            <header>
+              <Send aria-hidden="true" />
+              <h2>Reclamar ahora a {recl.f.nombre}</h2>
+              <span className="nchip">{chipReclamar(recl.f)}</span>
+            </header>
+            <div className="dlg-c dos">
+              <div>
+                <h3>Cómo se le pide el pago</h3>
+                <div className="rad on" role="radio" aria-checked="true" aria-label="Datos de transferencia">
+                  <span className="o" aria-hidden="true" /><span><b>Datos de transferencia</b>
+                    <small>{datos?.impagados.iban ? `IBAN de ${datos.impagados.empresa} y el concepto para reconocer el pago` : `Falta la cuenta del banco de ${datos?.impagados.empresa ?? 'la empresa'} en Tesorería`}</small></span>
+                </div>
+                <div className={`rad${tpv ? '' : ' off'}`} role="radio" aria-checked="false" aria-disabled={!tpv} aria-label="Enlace de pago con tarjeta"
+                  title={tpv ? 'El enlace de pago llega con el TPV: aún no está en Sumied' : undefined}>
+                  <span className="o" aria-hidden="true" /><span><b>Enlace de pago con tarjeta</b>
+                    <small>{tpv ? 'Aún no está en Sumied' : `Falta el TPV de Redsys de ${datos?.impagados.empresa ?? 'la empresa'}`}</small></span>
+                </div>
+                <h3>Por dónde</h3>
+                <button type="button" role="checkbox" aria-checked={recl.canales.has('correo')} aria-disabled={!recl.f.correo} className={`chk${recl.canales.has('correo') ? ' on' : ''}${recl.f.correo ? '' : ' off'}`}
+                  onClick={() => recl.f.correo && cambiarCanal('correo')} title={recl.f.correo ?? 'Su ficha no tiene correo'}>
+                  <span className="o" aria-hidden="true" />{recl.f.correo ? 'Correo · el de su ficha' : 'Correo · su ficha no tiene'}
+                </button>
+                <button type="button" role="checkbox" aria-checked={recl.canales.has('whatsapp')} aria-disabled={!recl.f.movil} className={`chk${recl.canales.has('whatsapp') ? ' on' : ''}${recl.f.movil ? '' : ' off'}`}
+                  onClick={() => recl.f.movil && cambiarCanal('whatsapp')} title={recl.f.movil ?? 'Su ficha no tiene móvil'}>
+                  <span className="o" aria-hidden="true" />{recl.f.movil ? 'WhatsApp · el móvil de su ficha' : 'WhatsApp · su ficha no tiene móvil'}
+                </button>
+                {aviso && <p className="nota2"><Info aria-hidden="true" />{aviso.nota}</p>}
+              </div>
+              <div className="prev" aria-label="Vista previa del mensaje">
+                <div className="ph">{cabeceraVista(recl.canales)}</div>
+                <div className="mail">
+                  {recl.canales.has('correo') && <p><b>Asunto:</b> {msj.asunto}</p>}
+                  <p>{msj.saludo}</p>
+                  <p>{msj.antes}<b>{msj.cliente}</b>{msj.despues}</p>
+                  <p>{msj.pide}</p>
+                  <p className="iban">{msj.iban ? `${msj.iban} · ${msj.titular}` : `Sin cuenta del banco de ${msj.titular}`}<br />Importe: <b>{msj.importe}</b> · Concepto: <b>{msj.concepto}</b></p>
+                  <p>{msj.cierre}</p>
+                  <p>Un saludo,<br />{msj.firma}</p>
+                </div>
+              </div>
+            </div>
+            {recl.resultado && <p className="fallo noenv" role="alert" data-no-ha-salido=""><AlertTriangle aria-hidden="true" />{recl.resultado}</p>}
+            <footer>
+              <span className="izq"><Pause aria-hidden="true" />{pieReclamar(reclamarSolo)}</span>
+              <button type="button" className="btn" onClick={() => setRecl(null)}>{recl.resultado ? 'Cerrar' : 'Cancelar'}</button>
+              <button type="button" className="prim" onClick={enviar} disabled={!recl.canales.size} autoFocus>Enviar el aviso</button>
             </footer>
           </div>
         </>
