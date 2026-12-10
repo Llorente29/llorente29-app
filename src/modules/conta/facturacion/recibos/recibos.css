@@ -200,7 +200,7 @@
 .e9 .otro{font-size:11.5px;color:var(--gris)}
 .e9 .hara{list-style:none;display:flex;flex-direction:column;gap:5px}
 .e9 .hara li{display:flex;gap:7px;align-items:flex-start;font-size:12.5px}
-.e9 .hara svg{width:15px;height:15px;color:var(--ok);margin-top:1px}
+.e9 .hara svg{width:15px;height:15px;color:var(--ok);margin-top:1px;flex-shrink:0}
 /* E9b · paso 2 · lo hecho flota encima del contenido (no empuja la lista) y se va solo; el aviso rojo de «dice que ha
  * pagado» a los 5 días va en la misma línea que los amarillos, primero; cada texto se recorta con «…» y lo dice entero al
  * pasar el ratón (Julio, 10/12). Y el fallo del diálogo. */

@@ -167,7 +167,7 @@ export default function RecibosCobrosPage() {
     setGuardando(true)
     setFallo(null)
     try {
-      const r = fraseCobrado(f, await cobradoPorOtraVia(empresa, elegido.id, f.partyId!))
+      const r = fraseCobrado(f, await cobradoPorOtraVia(empresa, elegido.id, f.partyId!, f.mes))
       recargar()
       if (!r.bien) { setFallo(r.frase); return }
       setHecho(r.frase)
@@ -515,7 +515,9 @@ function DatosRecibo({ f }: { f: FilaRecibo | null }) {
             </tbody>
             <tfoot>
               <tr><td>Total del recibo</td><td className="r mono">{importe(f.totalCent)}</td><td /></tr>
-              <tr className="rg"><td>Recargo por devolución (se cobra al pagar)</td><td className="r mono">{importe(f.recargoCent)}</td><td /></tr>
+              {f.debeCent <= 0 && f.recargoPagadoCent > 0
+                ? <tr className="rg"><td>Recargo por devolución</td><td className="r mono">{importe(f.recargoPagadoCent)}</td><td><span className="es ok">Pagado</span></td></tr>
+                : <tr className="rg"><td>Recargo por devolución (se cobra al pagar)</td><td className="r mono">{importe(f.recargoCent)}</td><td /></tr>}
             </tfoot>
           </table>
         </>

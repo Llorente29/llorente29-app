@@ -22,9 +22,15 @@
 // bank_movement (bank_concept, treasury_account_id) por conta_banco_cobro_movement_id_fkey, treasury_account (name,
 // short_name) por bank_movement_treasury_account_id_fkey, conta_banco_cobro_recibo (movement_id, gc_id) y
 // conta_banco_cobro_decidir(p_movement, p_party, p_ninguno, p_quien_nombre).
+// E9b · paso 3 · Al guardar, el recibo queda bien del todo en ese momento (Julio, 10/12, 16:47): después del cruce K14,
+// conta_recibos_control_rehacer(p_company, p_mes) (la 20261210T1700) rehace los recibos con conta_recibos_control_igualar
+// tal cual —lo de la lectura de la noche— desde el mes del recibo hasta el que viene. Y la pantalla lee, con los recibos,
+// lo que dejó K14 en cada entrada del banco casada del mes (conta_banco_cobro: movement_id, recargo, cobro, mes, estado):
+// con eso separa en la línea del banco lo que paga lo devuelto (y su recargo) de lo que es cobro del mes. Comprobados
+// contra el esquema de producción el 10/12 (la función, en la tanda de esta rama).
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
-import type { ImpagadosBd, RecibosBd } from './modelo'
+import type { CobroBancoBd, ImpagadosBd, RecibosBd } from './modelo'
 import type { Cruzado, Movimiento } from './otraVia'
 import { casarCobrosDelBanco } from '../../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 
@@ -38,16 +44,29 @@ async function leerParadas(empresa: string): Promise<Parada[]> {
   return (data ?? []) as unknown as Parada[]
 }
 
+type FilaBanco = { movement_id: string; recargo: number | string | null; cobro: number | string | null }
+
+/** Paso 3 · Las entradas del banco casadas del mes, con lo que dejó K14: el recargo y lo que es cobro del mes. */
+async function leerCobrosBanco(empresa: string, mes: string): Promise<CobroBancoBd[]> {
+  const { data, error } = await tabla('conta_banco_cobro').select('movement_id, recargo, cobro')
+    .eq('company_id', empresa).eq('mes', `${mes}-01`).eq('estado', 'casado')
+  if (error) throw new Error(mensaje('No se han podido leer los cobros del banco', error))
+  return ((data ?? []) as unknown as FilaBanco[]).map((b) => ({
+    movementId: b.movement_id, recargoCent: Math.round(Number(b.recargo ?? 0) * 100), cobroCent: Math.round(Number(b.cobro ?? 0) * 100),
+  }))
+}
+
 export async function leerRecibos(empresa: string, mes: string): Promise<DatosRecibos> {
   const t0 = performance.now()
-  const [recibos, impagados, paradas] = await Promise.all([
+  const [recibos, impagados, paradas, banco] = await Promise.all([
     rpc<RecibosBd>('conta_recibos_cobros', { p_company: empresa, p_mes: mes }),
     rpc<ImpagadosBd>('conta_impagados', { p_company: empresa, p_hoy: null }),
     leerParadas(empresa),
+    leerCobrosBanco(empresa, mes),
   ])
   return {
     recibos: { mes, recibos: recibos?.recibos ?? [], sin_ficha: recibos?.sin_ficha ?? [], gocardless_leido_at: recibos?.gocardless_leido_at ?? null, bancos: recibos?.bancos ?? [],
-      banco_cruzado_at: recibos?.banco_cruzado_at ?? null },
+      banco_cruzado_at: recibos?.banco_cruzado_at ?? null, cobros_banco: banco },
     impagados: {
       hoy: impagados?.hoy ?? new Date().toISOString().slice(0, 10), empresa: impagados?.empresa ?? 'la empresa', cuotas: impagados?.cuotas ?? [],
       cobros_sin_cuota: impagados?.cobros_sin_cuota ?? [], ajustes: impagados?.ajustes ?? { cada_dias: 3, avisos: 3, reclamar_solo: false },
@@ -105,15 +124,22 @@ export async function leerMovimientos(empresa: string, desde: string): Promise<M
 }
 
 /**
- * Paso 3 · «Guardar»: el movimiento es de este cliente (conta_banco_cobro_decidir) y el cruce K14 de la empresa, en ese
- * momento y con el mismo motor. Devuelve lo que quedó en la base para ese movimiento.
+ * Paso 3 · «Guardar»: el movimiento es de este cliente (conta_banco_cobro_decidir), el cruce K14 de la empresa (el mismo
+ * motor) y los recibos rehechos desde el mes del recibo (conta_recibos_control_rehacer: lo de la lectura de la noche), en
+ * ese momento. Devuelve lo que quedó en la base para ese movimiento.
  */
-export async function cobradoPorOtraVia(empresa: string, movimiento: string, cliente: string): Promise<Cruzado> {
+export async function cobradoPorOtraVia(empresa: string, movimiento: string, cliente: string, mesRecibo: string): Promise<Cruzado> {
   await sinNombre<string>('conta_banco_cobro_decidir', { p_movement: movimiento, p_party: cliente, p_ninguno: false, p_quien_nombre: null })
+  const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^conta_[a-z_]+: /, '')
   try {
     await casarCobrosDelBanco(rpc, empresa)
   } catch (e) {
-    throw new Error(`Se ha apuntado que el movimiento es de este cliente, pero el cruce con el banco ha fallado: ${(e instanceof Error ? e.message : String(e)).replace(/^conta_[a-z_]+: /, '')}. Pulsa «Actualizar»: se vuelve a cruzar en la siguiente lectura del banco.`, { cause: e })
+    throw new Error(`Se ha apuntado que el movimiento es de este cliente, pero el cruce con el banco ha fallado: ${motivo(e)}. Pulsa «Actualizar»: se vuelve a cruzar en la siguiente lectura del banco.`, { cause: e })
+  }
+  try {
+    await rpc<unknown>('conta_recibos_control_rehacer', { p_company: empresa, p_mes: mesRecibo })
+  } catch (e) {
+    throw new Error(`El cobro ha quedado casado con el banco, pero los recibos no se han podido rehacer: ${motivo(e)}. Hasta la lectura de la noche, lo cobrado no sale en la lista.`, { cause: e })
   }
   const [{ data: b, error: e1 }, { data: rs, error: e2 }] = await Promise.all([
     tabla('conta_banco_cobro').select('estado, fecha, importe, via, recargo, cobro').eq('movement_id', movimiento).maybeSingle(),
