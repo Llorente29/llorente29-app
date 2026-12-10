@@ -127,7 +127,7 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   const navegar = useNavigate()
   const cuentas = useCuentasMenu()
   const { prefs, cambiar, aviso, quitarAviso } = usePreferenciasEsqueleto(accountId, userId)
-  const { ctx: ctxBase, error: errorCtx, listo: ctxListo } = useContextoEsqueleto(accountId, activa?.id ?? null)
+  const { ctx: ctxBase, error: errorCtx, listo: ctxListo, analitica } = useContextoEsqueleto(accountId, activa?.id ?? null)
   const ctx = useMemo(() => ({ ...ctxBase, solo }), [ctxBase, solo])
   const produccion = baseDeDatos().tipo === 'produccion'
   // 19s · La cuenta que se lleva (el despacho), en la franja de arriba: lo que decía la banda «Estás gestionando».
@@ -410,13 +410,15 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
     hosteleria: ctxListo ? ctx.hosteleria : null,
     ventasPorDia: ctxListo ? ctx.ventasPorDia === true : null,
     gestoria: ctxListo ? ctx.gestoria === true : null,
-    analitica: ctxListo ? ctx.analitica ?? null : null,
+    // F25 · La analítica, en cuanto se sabe (no espera al resto del contexto); y si ya se sabe, para no inventarla.
+    analitica: analitica.ejes,
+    analiticaSabida: analitica.sabida,
     nivel: prefs.nivel,
     ejercicios: listaEjercicios,
     diez: ctxListo ? ctx.diez : null,
     abrirBuscador,
     colorEmpresa: ctx.colorEmpresa ?? null,
-  } satisfies Partial<ValorMarco>), [prefs.nivel, prefs.densidad, prefs.documentoOculto, cambiar, ctxListo, ctx.hosteleria, ctx.ventasPorDia, ctx.gestoria, ctx.analitica, ctx.diez, ctx.colorEmpresa, listaEjercicios, abrirBuscador])
+  } satisfies Partial<ValorMarco>), [prefs.nivel, prefs.densidad, prefs.documentoOculto, cambiar, ctxListo, ctx.hosteleria, ctx.ventasPorDia, ctx.gestoria, analitica.ejes, analitica.sabida, ctx.diez, ctx.colorEmpresa, listaEjercicios, abrirBuscador])
 
   // K05 · 0b · Una pestaña aparcada sigue con lo del marco de SU empresa (los ejercicios, la analítica…), no con lo de la de arriba.
   const [bases, setBases] = useState<Record<string, typeof base>>({})

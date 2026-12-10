@@ -45,7 +45,7 @@ export async function guardarPreferencias(accountId: string, userId: string, cam
 }
 
 /** El sector y Diez de la empresa, e interruptores de la cuenta. */
-export async function leerContexto(accountId: string, companyId: string | null): Promise<Contexto> {
+export async function leerContexto(accountId: string, companyId: string | null, alSaberAnalitica?: (a: Analitica | null) => void): Promise<Contexto> {
   const [empresa, diez, flags, ejes] = await Promise.all([
     companyId
       // «*»: logo_path llega con la 0120; hasta que esté aplicada, la columna no está y no se pide por nombre.
@@ -57,6 +57,9 @@ export async function leerContexto(accountId: string, companyId: string | null):
     tabla('feature_flags').select('feature_key, enabled, expires_at').eq('account_id', accountId).in('feature_key', [...INTERRUPTORES]),
     companyId ? leerEjes(accountId, companyId) : Promise.resolve(null),
   ])
+  // F25 · La analítica se sabe aquí, antes que el resto (el despacho, Diez, ERP10…): se dice ya, para que la ficha
+  // no tenga que esperar a todo ni pintar Local/Marca «por si acaso» y quitarlos después.
+  alSaberAnalitica?.(ejes ? analiticaDe(ejes) : null)
   // C07 (Julio, 22/10): con «Enviar a Diez» apagado, las pantallas no hablan de Diez (tampoco su pestaña).
   const enviaADiez = companyId && diez.data ? (await leerEnvioEmpresa(accountId, companyId)).encendido : false
   // X04 · La salida a ERP10 encendida enciende su entrada (Libros › Cierre). Si no se puede leer, no sale.

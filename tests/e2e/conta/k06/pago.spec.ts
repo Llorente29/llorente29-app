@@ -90,8 +90,11 @@ async function escribirAMano(page: Page, t: number, numero: string, gasto: { esc
   await ficha(page).locator('#kf-cuenta-0').fill(gasto.escribir)
   await page.getByRole('option', { name: new RegExp(`^${gasto.cuenta} · `) }).click()
   // El local, con su lupa (K11b · 4): «Común» e Intro; apagada (sin locales), no se toca.
+  // F25 · Apagada, la casilla no existe (K13r: Local solo sale si la empresa lo tiene encendido), e isEditable() espera a
+  // que exista: se colgaba hasta el tiempo máximo (e2e 48347543782, 98:74). Antes pasaba solo cuando la ficha aún pintaba
+  // el Local inventado mientras llegaba la analítica.
   const local = ficha(page).getByRole('textbox', { name: 'Local', exact: true })
-  if (await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
+  if (await local.count() && await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
   await ficha(page).getByRole('checkbox', { name: 'Guardarla sin documento' }).check()
   await ficha(page).getByRole('textbox', { name: 'Por qué no tiene documento' }).fill('Prueba e2e K06: escrita a mano, sin documento')
 }
