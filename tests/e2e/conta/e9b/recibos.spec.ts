@@ -83,10 +83,6 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 40_000 })
     const pantalla = page.locator('[data-pantalla="recibos-y-cobros"]')
     await expect(pantalla).toHaveAttribute('data-cargada', 'si', { timeout: 40_000 })
-    // Los accesos rápidos de la maqueta, arriba a la derecha: 1 y 2 funcionan; 3 y 4, apagados hasta sus pasos.
-    const accesos = pantalla.getByRole('navigation', { name: 'Accesos rápidos' })
-    await expect(accesos.getByRole('button', { name: /Recibos del mes/ })).toHaveAttribute('aria-pressed', 'true')
-    for (const n of [/Reclamar/, /Cobrado por otra vía/]) await expect(accesos.getByRole('button', { name: n })).toHaveAttribute('aria-disabled', 'true')
     await expect(pantalla.getByRole('heading', { name: 'Recibos y cobros', exact: true })).toBeVisible()
     // La siembra lee a las 02:00 UTC: 03:00 en invierno, 04:00 en verano.
     await expect(pantalla.locator('[data-leido]')).toContainText(/GoCardless leído hoy a las 0[34]:00 · banco Banco de Prueba hasta el/)
@@ -152,15 +148,9 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(dev.locator(`tr[data-recibo="${mes}/0005"]`)).toContainText('Lo decide QBO')
     await expect(dev.locator(`tr[data-recibo="${mes}/0008"]`)).toContainText('No se reclama hasta atar el pagador a su cliente')
     await dev.locator(`tr[data-recibo="${mes}/0003"]`).click()
-    await expect(accesos.getByRole('button', { name: /Solo devueltos/ })).toHaveAttribute('aria-pressed', 'true')
     await seVeEntero(pantalla, true)
     await page.screenshot({ path: `${DIR}/2_impagados-${ancho}.png` })
     if (ancho === 1366) await arbol(page, '2_impagados-1366')
-    // El acceso 1 vuelve a la lista del mes; el 2, otra vez a «Solo devueltos».
-    await accesos.getByRole('button', { name: /Recibos del mes/ }).click()
-    await expect(pantalla.getByRole('table', { name: 'Recibos del mes' })).toBeVisible()
-    await accesos.getByRole('button', { name: /Solo devueltos/ }).click()
-    await expect(pantalla.getByRole('table', { name: 'Recibos devueltos' })).toBeVisible()
 
     expect(errores, 'errores de la página').toEqual([])
   })

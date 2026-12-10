@@ -23,7 +23,7 @@ import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { leerRecibos } from './datos'
 import {
-  FILTROS_DE_SERIE, FILTROS_DEVUELTOS, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
+  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
 import './recibos.css'
@@ -67,18 +67,6 @@ function Fecha({ etiqueta, valor, cambiar }: { etiqueta: string; valor: string; 
   return (
     <input className="mono" type={foco || valor ? 'date' : 'text'} aria-label={etiqueta} value={valor} placeholder=""
       onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} onChange={(e) => cambiar(e.target.value)} />
-  )
-}
-
-/** Los accesos rápidos de arriba a la derecha (maqueta E9): 1 y 2 cambian la lista; 3 y 4 llegan en sus pasos del E9b. */
-function Accesos({ solo, recibosDelMes, soloDevueltos }: { solo: boolean; recibosDelMes: () => void; soloDevueltos: () => void }) {
-  return (
-    <nav className="acc" aria-label="Accesos rápidos">
-      <button type="button" aria-pressed={!solo} onClick={recibosDelMes}><b>1</b>Recibos del mes</button>
-      <button type="button" aria-pressed={solo} onClick={soloDevueltos}><b>2</b>Solo devueltos</button>
-      <button type="button" aria-disabled="true" title={AUN_NO}><b>3</b>Reclamar</button>
-      <button type="button" aria-disabled="true" title={AUN_NO}><b>4</b>Cobrado por otra vía</button>
-    </nav>
   )
 }
 
@@ -157,7 +145,6 @@ export default function RecibosCobrosPage() {
         <span className="ico" aria-hidden="true">S</span>
         <h1>{solo ? 'Recibos y cobros · Impagados' : 'Recibos y cobros'}</h1>
         <span className="chip">{mesEnPalabras(mes)}</span>
-        <Accesos solo={solo} recibosDelMes={() => setFiltros(FILTROS_DE_SERIE)} soloDevueltos={() => setFiltros(FILTROS_DEVUELTOS)} />
         <span className="wbtns">{ventana?.botones}</span>
       </header>
 

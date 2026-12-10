@@ -15,14 +15,7 @@
 .e9 .wt .ico{width:18px;height:18px;border-radius:4px;background:#fff;color:var(--azul);font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center}
 .e9 .wt h1{font-size:13px;font-weight:600;letter-spacing:-.01em;margin:0}
 .e9 .wt .chip{font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
-.e9 .wt .wbtns{display:flex}
-/* Los accesos rápidos de la maqueta (arriba a la derecha): 1 y 2 cambian la lista; 3 y 4, apagados hasta sus pasos. */
-.e9 .acc{margin-left:auto;display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden;padding:1px 3px;border:1px dashed rgba(255,255,255,.45);border-radius:6px}
-.e9 .acc button{height:20px;display:inline-flex;align-items:center;padding:0 7px;border-radius:4px;white-space:nowrap;color:#fff;font-size:11.5px}
-.e9 .acc button b{font-family:var(--mono);font-weight:600;color:#7FE3D8;margin-right:4px}
-.e9 .acc button[aria-pressed="true"]{background:#fff;color:var(--azul)}
-.e9 .acc button[aria-pressed="true"] b{color:var(--turq-osc)}
-.e9 .acc button:not([aria-pressed="true"]):not([aria-disabled="true"]):hover{background:rgba(255,255,255,.16)}
+.e9 .wt .wbtns{margin-left:auto;display:flex}
 .e9 .tb{height:40px;flex-shrink:0;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--linea);background:#FAFBFC}
 .e9 .tbtn{height:30px;min-width:30px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;color:#2E3B4C;font-size:12.5px;white-space:nowrap}
 .e9 .tbtn:hover{background:#E9EEF4}
