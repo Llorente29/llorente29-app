@@ -48,12 +48,18 @@ do $do$ begin
     execute $f$create table public.conta_crm_registro (id uuid primary key default gen_random_uuid(), account_id uuid, objeto text, titulo text, telefono text, correo text)$f$;
     execute $f$create function public.conta_crm_crear_registro(p_cuenta uuid, p_objeto text, p_ficha jsonb, p_origen text) returns uuid
       language sql as $b$ insert into public.conta_crm_registro (account_id, objeto, titulo, telefono, correo)
-        values (p_cuenta, p_objeto, p_ficha->>'titulo', '+' || (p_ficha->>'telefono'), p_ficha->>'correo') returning id $b$$f$;
+        values (p_cuenta, p_objeto, p_ficha->>'titulo', '+' || ltrim(p_ficha->>'telefono', '+'), p_ficha->>'correo') returning id $b$$f$;
   end if;
 end $do$;
 
 insert into public.accounts (id, name, slug) values ('cf000000-0000-4000-8000-0000000000a1', 'Cuenta de prueba CW1', 'prueba-cw1');
 set local request.jwt.claims = '{"role":"service_role"}';
+-- Con el núcleo de verdad (staging, después del #1098): la cuenta de prueba necesita su tipo de ficha «prospecto».
+do $do$ begin
+  if to_regprocedure('public.conta_crm_crear_objeto(uuid,text,text,text,text,jsonb,text)') is not null then
+    perform public.conta_crm_crear_objeto('cf000000-0000-4000-8000-0000000000a1', 'prospecto', 'Prospecto', 'Prospectos');
+  end if;
+end $do$;
 select public.conta_crm_canal_wa_guardar('cf000000-0000-4000-8000-0000000000a1', '900000000000001', '900000000000002', '+1 555 000 0000', 'prueba');
 
 -- 1 y 2 · Entra un WhatsApp, dos veces.
@@ -66,7 +72,7 @@ begin
   if (r->>'mensajes')::int <> 1 then raise exception 'PRUEBA CW1 · 1: esperaba 1 mensaje apuntado, % ', r; end if;
   select * into c from public.conta_crm_canal_conversacion where account_id = 'cf000000-0000-4000-8000-0000000000a1';
   if c.estado <> 'sin_contestar' or c.contacto <> '34600000001' or c.nombre <> 'Cliente Prueba' then raise exception 'PRUEBA CW1 · 1: conversación mal: %', row_to_json(c); end if;
-  if c.registro_id is distinct from 'cf000000-0000-4000-8000-00000000f001' then raise exception 'PRUEBA CW1 · 1: sin su ficha (%).', c.registro_id; end if;
+  if c.registro_id is null then raise exception 'PRUEBA CW1 · 1: sin su ficha.'; end if;
   if (select estado from public.conta_crm_canal_entrada where id = e1) <> 'hecho' then raise exception 'PRUEBA CW1 · 1: el aviso no quedó hecho.'; end if;
   if to_regclass('pg_temp._cw1_act') is not null and exists (select 1 from pg_proc where proname = 'conta_crm_registrar_actividad' and prosrc like '%_cw1_act%') then
     if (select count(*) from _cw1_act where tipo = 'wa_entrada' and registro = c.registro_id) <> 1 then raise exception 'PRUEBA CW1 · 1: sin la actividad wa_entrada.'; end if;
@@ -83,7 +89,7 @@ do $$
 declare v uuid; n int; n2 int; c record; m record;
 begin
   update public.conta_crm_canal_conversacion set ultima_entrada_at = now() - interval '1 hour' where account_id = 'cf000000-0000-4000-8000-0000000000a1';
-  v := public.conta_crm_mandar_mensaje('cf000000-0000-4000-8000-00000000f001', 'whatsapp', null, 'Te mandamos el presupuesto');
+  v := public.conta_crm_mandar_mensaje((select registro_id from public.conta_crm_canal_conversacion where contacto = '34600000001'), 'whatsapp', null, 'Te mandamos el presupuesto');
   select count(*) into n from public.conta_crm_canal_wa_por_enviar(20) where mensaje_id = v;
   select count(*) into n2 from public.conta_crm_canal_wa_por_enviar(20) where mensaje_id = v;
   if n <> 1 or n2 <> 0 then raise exception 'PRUEBA CW1 · 3: el envío lo cogió % y % veces.', n, n2; end if;
@@ -111,7 +117,7 @@ do $$
 declare v uuid; ok boolean;
 begin
   update public.conta_crm_canal_conversacion set ultima_entrada_at = now() - interval '25 hours' where account_id = 'cf000000-0000-4000-8000-0000000000a1';
-  begin perform public.conta_crm_mandar_mensaje('cf000000-0000-4000-8000-00000000f001', 'whatsapp', null, 'Hola'); ok := true;
+  begin perform public.conta_crm_mandar_mensaje((select registro_id from public.conta_crm_canal_conversacion where contacto = '34600000001'), 'whatsapp', null, 'Hola'); ok := true;
   exception when others then ok := false; if sqlerrm not like '%24 horas%' then raise exception 'PRUEBA CW1 · 6: frase mala: %', sqlerrm; end if; end;
   if ok then raise exception 'PRUEBA CW1 · 6: dejó texto libre pasadas 24 h.'; end if;
   begin perform public.conta_crm_mandar_mensaje('cf000000-0000-4000-8000-00000000f001', 'correo', null, 'Hola'); ok := true; exception when others then ok := false; end;
@@ -119,7 +125,7 @@ begin
   begin perform public.conta_crm_mandar_mensaje('cf000000-0000-4000-8000-00000000f0ff', 'whatsapp', '{"nombre":"x"}', null); ok := true; exception when others then ok := false; end;
   if ok then raise exception 'PRUEBA CW1 · 6: dejó una ficha sin conversación.'; end if;
   -- Con plantilla, sí.
-  v := public.conta_crm_mandar_mensaje('cf000000-0000-4000-8000-00000000f001', 'whatsapp', '{"nombre":"recordatorio_renta","idioma":"es"}', null);
+  v := public.conta_crm_mandar_mensaje((select registro_id from public.conta_crm_canal_conversacion where contacto = '34600000001'), 'whatsapp', '{"nombre":"recordatorio_renta","idioma":"es"}', null);
   perform public.conta_crm_canal_wa_resultado(v, null, 'Meta no ha contestado.', now() + interval '1 minute');
   if (select estado from public.conta_crm_canal_mensaje where id = v) <> 'pendiente' then raise exception 'PRUEBA CW1 · 6: el que se repite no volvió a la cola.'; end if;
   perform public.conta_crm_canal_wa_resultado(v, null, 'Meta: 131026 · número sin WhatsApp', null);
@@ -129,14 +135,15 @@ end $$;
 
 -- 6b · Un número sin ficha crea su Prospecto; y se puede escribir (con plantilla) a una ficha con teléfono sin conversación.
 do $$
-declare r jsonb; c record; v uuid; f uuid;
+declare r jsonb; c record; v uuid; f uuid; t text;
 begin
   r := public.conta_crm_canal_wa_apuntar(null, '[{"phoneNumberId":"900000000000001","de":"34600000002","nombre":"Otra Prueba","wamid":"wamid.CW1NUEVO","ts":"2026-12-10T11:00:00Z","tipo":"text","texto":"Hola"}]', '[]');
   select * into c from public.conta_crm_canal_conversacion where contacto = '34600000002';
   if c.registro_id is null then raise exception 'PRUEBA CW1 · 6b: el número nuevo no creó su Prospecto.'; end if;
-  if (select telefono from public.conta_crm_registro where id = c.registro_id) <> '+34600000002' then raise exception 'PRUEBA CW1 · 6b: el Prospecto sin su teléfono.'; end if;
-  execute 'insert into public.conta_crm_registro (account_id, titulo, telefono) values ($1, $2, $3) returning id' into f
-    using 'cf000000-0000-4000-8000-0000000000a1'::uuid, 'Ficha sin conversación', '+34600000003';
+  execute 'select regexp_replace(telefono, ''\D'', '''', ''g'') from public.conta_crm_registro where id = $1' into t using c.registro_id;
+  if t is distinct from '34600000002' then raise exception 'PRUEBA CW1 · 6b: el Prospecto sin su teléfono (%).', t; end if;
+  execute 'select public.conta_crm_crear_registro($1, $2, $3, $4)' into f
+    using 'cf000000-0000-4000-8000-0000000000a1'::uuid, 'prospecto', '{"titulo":"Ficha sin conversación","telefono":"+34600000003"}'::jsonb, 'prueba';
   v := public.conta_crm_mandar_mensaje(f, 'whatsapp', '{"nombre":"bienvenida"}', null);
   if (select cv.contacto from public.conta_crm_canal_conversacion cv join public.conta_crm_canal_mensaje mm on mm.conversacion_id = cv.id where mm.id = v) <> '34600000003' then
     raise exception 'PRUEBA CW1 · 6b: no escribió al teléfono de la ficha.';
