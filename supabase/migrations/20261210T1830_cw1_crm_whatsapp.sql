@@ -161,13 +161,23 @@ revoke all on function public.conta_crm_canal_wa_guardar(uuid, text, text, text,
 grant execute on function public.conta_crm_canal_wa_guardar(uuid, text, text, text, text) to authenticated, service_role;
 
 -- 6 · El enlace con el núcleo, solo si existe (ver la cabecera).
-create or replace function public._conta_crm_canal_ficha(p_cuenta uuid, p_canal text, p_contacto text)
+create or replace function public._conta_crm_canal_ficha(p_cuenta uuid, p_canal text, p_contacto text, p_nombre text)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare v uuid;
 begin
   if to_regprocedure('public.conta_crm_buscar_registro_por_contacto(uuid,text,text)') is null then return null; end if;
   execute 'select public.conta_crm_buscar_registro_por_contacto($1, $2, $3)' into v
     using p_cuenta, case when p_canal = 'whatsapp' then p_contacto end, case when p_canal = 'correo' then p_contacto end;
+  -- Sin ficha: un Prospecto nuevo en el primer paso del primer embudo (conta_crm_crear_registro del núcleo). Si la
+  -- cuenta no tiene el objeto «prospecto» (P0002), la conversación queda sin ficha y el mensaje, guardado.
+  if v is null and to_regprocedure('public.conta_crm_crear_registro(uuid,text,jsonb,text)') is not null then
+    begin
+      execute 'select public.conta_crm_crear_registro($1, $2, $3, $4)' into v
+        using p_cuenta, 'prospecto', jsonb_strip_nulls(jsonb_build_object('titulo', coalesce(nullif(btrim(p_nombre), ''), p_contacto),
+          'telefono', case when p_canal = 'whatsapp' then p_contacto end, 'correo', case when p_canal = 'correo' then p_contacto end, 'origen', p_canal)), p_canal;
+    exception when sqlstate 'P0002' then v := null;
+    end;
+  end if;
   return v;
 end $$;
 
@@ -179,7 +189,7 @@ begin
   execute 'select public.conta_crm_registrar_actividad($1, $2, $3, $4, $5)' into v using p_cuenta, p_registro, p_tipo, p_datos, p_origen;
   return v;
 end $$;
-revoke all on function public._conta_crm_canal_ficha(uuid, text, text), public._conta_crm_canal_actividad(uuid, uuid, text, jsonb, text) from public, anon, authenticated;
+revoke all on function public._conta_crm_canal_ficha(uuid, text, text, text), public._conta_crm_canal_actividad(uuid, uuid, text, jsonb, text) from public, anon, authenticated;
 
 -- 7 · Apuntar un aviso de Meta ya leído (lo llama conta-crm-wa-webhook, en UNA transacción por aviso).
 --   p_mensajes: [{phoneNumberId, de, nombre, wamid, ts, tipo, texto}] · p_estados: [{phoneNumberId, wamid, estado, ts, error}]
@@ -210,7 +220,7 @@ begin
     v_n_m := v_n_m + 1;
     v_ficha := v_conv.registro_id;
     if v_ficha is null then
-      v_ficha := public._conta_crm_canal_ficha(v_canal.account_id, 'whatsapp', v_conv.contacto);
+      v_ficha := public._conta_crm_canal_ficha(v_canal.account_id, 'whatsapp', v_conv.contacto, v_conv.nombre);
       if v_ficha is not null then update public.conta_crm_canal_conversacion set registro_id = v_ficha where id = v_conv.id; end if;
     end if;
     perform public._conta_crm_canal_actividad(v_canal.account_id, v_ficha, 'wa_entrada',
@@ -265,7 +275,7 @@ revoke all on function public._conta_crm_canal_despertar(text) from public, anon
 -- Va por la conversación de esa ficha en ese canal (la más reciente). Devuelve el id del mensaje, ya en la cola.
 create or replace function public.conta_crm_mandar_mensaje(p_registro uuid, p_canal text, p_plantilla jsonb default null, p_texto text default null)
 returns uuid language plpgsql security definer set search_path = public as $$
-declare v_conv record; v_wa record; v_id uuid; v_servidor boolean := coalesce(auth.role(), '') = 'service_role';
+declare v_conv record; v_wa record; v_id uuid; v_cuenta uuid; v_tel text; v_servidor boolean := coalesce(auth.role(), '') = 'service_role';
 begin
   if p_canal is distinct from 'whatsapp' then
     raise exception 'El canal «%» aún no sabe mandar mensajes desde el CRM (de momento, solo WhatsApp).', coalesce(p_canal, '') using errcode = '22023';
@@ -279,8 +289,20 @@ begin
   select * into v_conv from public.conta_crm_canal_conversacion
    where registro_id = p_registro and canal = p_canal
    order by greatest(coalesce(ultima_entrada_at, '-infinity'), coalesce(ultima_salida_at, '-infinity')) desc limit 1;
+  -- Sin conversación todavía: el teléfono de la ficha (conta_crm_registro.telefono del núcleo, en E.164), si lo tiene.
+  if v_conv.id is null and to_regclass('public.conta_crm_registro') is not null then
+    execute 'select account_id, regexp_replace(coalesce(telefono, ''''), ''\D'', '''', ''g'') from public.conta_crm_registro where id = $1'
+      into v_cuenta, v_tel using p_registro;
+    if v_cuenta is not null and length(coalesce(v_tel, '')) between 8 and 15 then
+      if not (v_servidor or public.belongs_to_account(v_cuenta)) then raise exception 'Esa ficha no es de tu cuenta.' using errcode = '42501'; end if;
+      insert into public.conta_crm_canal_conversacion as c (account_id, canal, contacto, registro_id, estado)
+      values (v_cuenta, 'whatsapp', v_tel, p_registro, 'contestada')
+      on conflict (account_id, canal, contacto) do update set registro_id = coalesce(c.registro_id, excluded.registro_id)
+      returning * into v_conv;
+    end if;
+  end if;
   if v_conv.id is null then
-    raise exception 'Esa ficha aún no tiene conversación de WhatsApp: no sabemos a qué número escribir.' using errcode = 'P0002';
+    raise exception 'Esa ficha no tiene teléfono ni conversación de WhatsApp: no sabemos a qué número escribir.' using errcode = 'P0002';
   end if;
   if not (v_servidor or public.belongs_to_account(v_conv.account_id)) then
     raise exception 'Esa ficha no es de tu cuenta.' using errcode = '42501';

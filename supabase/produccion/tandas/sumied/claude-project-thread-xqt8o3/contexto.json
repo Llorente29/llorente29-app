@@ -2,7 +2,7 @@
  "_que": "CW1 · El canal de WhatsApp del CRM · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: la 1830 solo añade tablas y funciones nuevas con nombre conta_crm_canal_* (ninguna existe hoy) y un trabajo de pg_cron nuevo. No cambia nada de lo que existe. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-10T18:20Z",
  "tanda": {
-  "supabase/migrations/20261210T1830_cw1_crm_whatsapp.sql": "1e3327c6d10a008f5a33a27b454f3704"
+  "supabase/migrations/20261210T1830_cw1_crm_whatsapp.sql": "bfc3d42f6f5626b43a756597bc3e6723"
  },
  "contexto": {
   "tablas": [],

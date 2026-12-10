@@ -21,7 +21,7 @@ drop function if exists public.conta_crm_mandar_mensaje(uuid, text, jsonb, text)
 drop function if exists public._conta_crm_canal_despertar(text);
 drop function if exists public.conta_crm_canal_wa_apuntar(uuid, jsonb, jsonb);
 drop function if exists public._conta_crm_canal_actividad(uuid, uuid, text, jsonb, text);
-drop function if exists public._conta_crm_canal_ficha(uuid, text, text);
+drop function if exists public._conta_crm_canal_ficha(uuid, text, text, text);
 drop function if exists public.conta_crm_canal_wa_guardar(uuid, text, text, text, text);
 drop function if exists public.conta_crm_canal_wa_token(uuid);
 drop table if exists public.conta_crm_canal_mensaje;

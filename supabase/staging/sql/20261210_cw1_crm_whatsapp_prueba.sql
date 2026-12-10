@@ -16,6 +16,8 @@
 --   5. Un estado de un mensaje que aún no conocemos: el aviso queda en «fallo» para repetir, no «hecho».
 --   6. Lo que no se puede: texto libre pasadas 24 h (su frase), un canal que aún no sabe enviar, una ficha sin
 --      conversación; un fallo que se repite vuelve a la cola y uno que no, queda «fallido» con su porqué.
+--   6b. Un número sin ficha crea su Prospecto (conta_crm_crear_registro del núcleo); una ficha con teléfono y sin
+--      conversación recibe una plantilla.
 --   7. La vuelta atrás, con datos dentro (de un número de prueba): no queda nada del CW1.
 --
 -- sin usuario: todo lo que se prueba aquí lo llaman Meta (el webhook) y el servidor (el envío y las automatizaciones),
@@ -41,6 +43,12 @@ do $do$ begin
   if to_regprocedure('public.conta_crm_registrar_actividad(uuid,uuid,text,jsonb,text)') is null then
     execute $f$create function public.conta_crm_registrar_actividad(p_cuenta uuid, p_registro uuid, p_tipo text, p_datos jsonb, p_origen text) returns uuid
       language plpgsql as $b$ begin insert into _cw1_act values (p_cuenta, p_registro, p_tipo, p_datos, p_origen); return gen_random_uuid(); end $b$$f$;
+  end if;
+  if to_regprocedure('public.conta_crm_crear_registro(uuid,text,jsonb,text)') is null and to_regclass('public.conta_crm_registro') is null then
+    execute $f$create table public.conta_crm_registro (id uuid primary key default gen_random_uuid(), account_id uuid, objeto text, titulo text, telefono text, correo text)$f$;
+    execute $f$create function public.conta_crm_crear_registro(p_cuenta uuid, p_objeto text, p_ficha jsonb, p_origen text) returns uuid
+      language sql as $b$ insert into public.conta_crm_registro (account_id, objeto, titulo, telefono, correo)
+        values (p_cuenta, p_objeto, p_ficha->>'titulo', '+' || (p_ficha->>'telefono'), p_ficha->>'correo') returning id $b$$f$;
   end if;
 end $do$;
 
@@ -117,6 +125,23 @@ begin
   perform public.conta_crm_canal_wa_resultado(v, null, 'Meta: 131026 · número sin WhatsApp', null);
   if (select estado || '|' || error from public.conta_crm_canal_mensaje where id = v) <> 'fallido|Meta: 131026 · número sin WhatsApp' then raise exception 'PRUEBA CW1 · 6: el fallido no dice por qué.'; end if;
   raise notice 'PRUEBA CW1 · 6: bien.';
+end $$;
+
+-- 6b · Un número sin ficha crea su Prospecto; y se puede escribir (con plantilla) a una ficha con teléfono sin conversación.
+do $$
+declare r jsonb; c record; v uuid; f uuid;
+begin
+  r := public.conta_crm_canal_wa_apuntar(null, '[{"phoneNumberId":"900000000000001","de":"34600000002","nombre":"Otra Prueba","wamid":"wamid.CW1NUEVO","ts":"2026-12-10T11:00:00Z","tipo":"text","texto":"Hola"}]', '[]');
+  select * into c from public.conta_crm_canal_conversacion where contacto = '34600000002';
+  if c.registro_id is null then raise exception 'PRUEBA CW1 · 6b: el número nuevo no creó su Prospecto.'; end if;
+  if (select telefono from public.conta_crm_registro where id = c.registro_id) <> '+34600000002' then raise exception 'PRUEBA CW1 · 6b: el Prospecto sin su teléfono.'; end if;
+  execute 'insert into public.conta_crm_registro (account_id, titulo, telefono) values ($1, $2, $3) returning id' into f
+    using 'cf000000-0000-4000-8000-0000000000a1'::uuid, 'Ficha sin conversación', '+34600000003';
+  v := public.conta_crm_mandar_mensaje(f, 'whatsapp', '{"nombre":"bienvenida"}', null);
+  if (select cv.contacto from public.conta_crm_canal_conversacion cv join public.conta_crm_canal_mensaje mm on mm.conversacion_id = cv.id where mm.id = v) <> '34600000003' then
+    raise exception 'PRUEBA CW1 · 6b: no escribió al teléfono de la ficha.';
+  end if;
+  raise notice 'PRUEBA CW1 · 6b: bien.';
 end $$;
 
 -- 7 · La vuelta atrás, con datos dentro.
