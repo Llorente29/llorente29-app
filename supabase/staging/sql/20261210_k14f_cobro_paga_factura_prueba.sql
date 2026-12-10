@@ -25,9 +25,6 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '120s';
-create temp table k14f_antes on commit drop as
-  select p.oid::regprocedure::text firma, md5(pg_get_functiondef(p.oid)) h from pg_proc p
-   where p.oid in ('public.conta_banco_cobros_datos(uuid)'::regprocedure, 'public.conta_banco_cobros_guardar(uuid,jsonb,text)'::regprocedure);
 
 set local session_replication_role = replica;
 insert into public.accounts (id, name, slug) values ('14f00000-0000-4000-8000-0000000000c1', 'Cuenta K14f de Prueba', 'k14f-prueba-cuenta');
@@ -135,8 +132,13 @@ end $$;
 \i supabase/vuelta-atras/20261210T2330_k14f_cobro_paga_factura.down.sql
 \i supabase/vuelta-atras/20261210T2329_k14f_paga_facturas_columna.down.sql
 do $$ begin
-  if exists (select 1 from k14f_antes a where a.h is distinct from (select md5(pg_get_functiondef(a.firma::regprocedure)))) then
-    raise exception 'PRUEBA K14F 4a: las funciones no han vuelto byte a byte.';
+  -- _restaurar_funcion ya comprueba la huella de cada una (byte a byte) y borra su respaldo: no puede quedar ninguno.
+  if exists (select 1 from public.funcion_respaldo where migracion = '20261210T2330_k14f_cobro_paga_factura') then
+    raise exception 'PRUEBA K14F 4a: quedan respaldos de la 2330 (no se ha restaurado alguna función).';
+  end if;
+  if pg_get_functiondef('public.conta_banco_cobros_datos(uuid)'::regprocedure) like '%paga_factura%'
+     or pg_get_functiondef('public.conta_banco_cobros_guardar(uuid,jsonb,text)'::regprocedure) like '%paga_facturas%' then
+    raise exception 'PRUEBA K14F 4c: las funciones no son las de antes.';
   end if;
   if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_banco_cobro' and column_name = 'paga_facturas') then
     raise exception 'PRUEBA K14F 4b: la columna sigue.';
