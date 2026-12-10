@@ -1,0 +1,27 @@
+{
+ "_que": "B31 · La conciliación no se corta · contexto medido en PRODUCCIÓN, en solo lectura (la consulta de sql-contexto del analizador), el 10/12. La 1708 cambia la vista conta_factura_cobro y las políticas de lectura de customer_invoice y customer_invoice_payment, y añade bank_agente_fallo. No escribe en filas. Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-10T16:20Z",
+ "tanda": {
+  "supabase/migrations/20261210T1708_b31_conciliacion_no_se_corta.sql": "5fc3f7b92e48378e40cc88820c4a7763"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_factura_cobro",
+   "public.customer_invoice",
+   "public.customer_invoice_payment"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_factura_cobro": 0,
+   "public.customer_invoice": 9964,
+   "public.customer_invoice_payment": 1594
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

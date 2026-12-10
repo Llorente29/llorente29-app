@@ -128,7 +128,12 @@ function Bancos() {
     agenteTocaHoy(activa.id).then(async (toca) => {
       if (!toca || !vivo) return
       setPasando(true)
-      try { await pasarAgente(accountId, activa.id, hoy, 'diario'); refrescarCuentasMenu() } catch (e) { console.error('[bancos] la pasada del día no se ha podido hacer', e) }
+      try {
+        // B31 · pasarAgente ya no lanza: lo que no sale lo dice en fallos (y queda en «Lo que ha hecho Folvy»).
+        const p = await pasarAgente(accountId, activa.id, hoy, 'diario')
+        if (p.fallos.conciliar || p.fallos.cobros) console.error('[bancos] la pasada del día no ha salido entera', p.fallos)
+        refrescarCuentasMenu()
+      } catch (e) { console.error('[bancos] la pasada del día no se ha podido hacer', e) }
       if (vivo) { setPasando(false); setVuelta((v) => v + 1) }
     }, (e: unknown) => console.error('[bancos] no sé si toca la pasada del día', e))
     return () => { vivo = false }

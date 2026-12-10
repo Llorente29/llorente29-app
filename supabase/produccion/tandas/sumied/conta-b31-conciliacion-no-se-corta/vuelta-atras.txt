@@ -1,0 +1,3 @@
+# B31 · la vuelta atrás: la vista y las dos políticas como estaban el 10/12, y sin bank_agente_fallo.
+cuenta: scripts/conta/produccion/cuentas/b31-conciliacion-no-se-corta.sql
+supabase/vuelta-atras/20261210T1708_b31_conciliacion_no_se_corta.down.sql
