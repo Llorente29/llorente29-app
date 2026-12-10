@@ -1,0 +1,12 @@
+# B31 · La conciliación no se corta al subir un extracto (10/12: el extracto de QBO de las 07:59 se quedó sin conciliar
+# porque la lectura de conta_factura_cobro pasó de los 8 s de la API). Rama conta/b31-conciliacion-no-se-corta. Se
+# ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1708  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: la vista conta_factura_cobro (las mismas
+#         columnas; de_plataforma sin función por fila) y las políticas de lectura de customer_invoice y
+#         customer_invoice_payment (una vez por consulta, como journal_line o party_role). AÑADE bank_agente_fallo (el
+#         rastro de una pasada que no ha podido conciliar). No cambia ninguna fila.
+#
+# Nada en el camino del pedido: el analizador dice «sigue», sin «autorizo». El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/b31-conciliacion-no-se-corta.sql
+supabase/migrations/20261210T1708_b31_conciliacion_no_se_corta.sql

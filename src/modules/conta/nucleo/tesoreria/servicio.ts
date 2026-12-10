@@ -17,6 +17,7 @@
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
 import { abrirExtracto, bancos as nucleo, emparejar, leerYCuadrar } from '@/modules/conta/services/bancosService'
 import { leerMovimientosEntre, pasarAgente, type BancoVista, type DatosBancos } from '@/modules/conta/services/bancosPantallas'
+import { frasesDeFallo } from '@/modules/conta/lib/pasadaAgente'
 import type { MovimientoBanco } from '@/modules/conta/lib/bancosVista'
 import { saldosDelCuadre } from '../bancos/servicio'
 import type { Destino } from '@/modules/conta/lib/conciliacion'
@@ -172,16 +173,14 @@ export async function leerFicheroDelExtracto(f: File, banco: BancoVista, todos: 
   const asignacion = extracto.cuentas.length === 1 ? [emparejadas[0] ?? banco.id] : emparejadas
   const r = await nucleo.importar(a, extracto, cuadre, asignacion, 'fichero', Object.fromEntries(todos.map((b) => [b.id, [...b.ibanes]])))
   if (r.length === 0) throw new Error(`«${f.name}» no es de ninguno de tus bancos.`)
-  let agente = ''
-  let cobros = ''
-  try {
-    const p = await pasarAgente(ctx.accountId, ctx.companyId, ctx.hoy, 'extracto')
-    // K14 · Lo cobrado por el banco, casado con su cliente (solo en las empresas que cobran por GoCardless).
-    if (p.cobros.resumen) cobros = ` ${fraseCobros(p.cobros.resumen)}`
-    else if (p.cobros.error) cobros = ` Sumied no ha podido casar los cobros de clientes (${p.cobros.error}).`
-  } catch (e) { agente = ` Sumied no ha podido proponer todavía (${e instanceof Error ? e.message : String(e)}).` }
+  // B31 · La pasada nunca lanza: la conciliación y los cobros de clientes (K14) van cada uno por su lado, y cada fallo se
+  // dice en su frase. Volver a leer el mismo fichero no duplica nada y vuelve a pasar el agente.
+  const p = await pasarAgente(ctx.accountId, ctx.companyId, ctx.hoy, 'extracto')
+  const cobros = p.cobros.resumen ? ` ${fraseCobros(p.cobros.resumen)}` : ''
+  const fallos = frasesDeFallo(p.fallos)
+  const agente = fallos.length ? ` ${fallos.join(' ')} Vuelve a leer el mismo fichero para reintentar: no se duplica nada.` : ''
   const nuevos = r.reduce((t, x) => t + x.nuevos, 0), repetidos = r.reduce((t, x) => t + x.repetidos, 0), borradas = r.reduce((t, x) => t + (x.borradas ?? 0), 0)
-  if (r.every((x) => x.repetido)) return `«${f.name}» ya estaba leído: no cambia nada.`
+  if (r.every((x) => x.repetido)) return `«${f.name}» ya estaba leído: no cambia nada.${agente}${cobros}`
   return `Leído «${f.name}»: ${nuevos === 1 ? '1 movimiento nuevo' : `${nuevos} movimientos nuevos`}${repetidos ? ` y ${repetidos} que ya estaban` : ''}${borradas ? ` · ${borradas} ${borradas === 1 ? 'borrada' : 'borradas'} antes` : ''}.${agente}${cobros}`
 }
 
