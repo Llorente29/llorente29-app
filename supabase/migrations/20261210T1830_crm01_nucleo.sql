@@ -23,8 +23,8 @@
 --   6. La API interna para módulos (Renta, Impagados): crear objeto, crear embudo, crear ficha, mover, archivar.
 --
 -- Encaja con los permisos de ERP10 (20261211T0200/0210): conta_crm_* casa con la regla 51 (despacho · clientes), así
--- que se clasifica y lleva acc_limite como las demás tablas de clientes del despacho. Si esas funciones no están, no
--- se llaman.
+-- que se clasifica y sus tablas (solo las de este fichero, por su nombre) llevan acc_limite como las demás tablas de
+-- clientes del despacho. Si esas funciones no están, no se llaman.
 -- No lee ni escribe nada que exista. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261210T1830_crm01_nucleo.down.sql
 
@@ -924,8 +924,13 @@ begin
   if to_regprocedure('public._acc_clasificar()') is not null then
     perform public._acc_clasificar();
   end if;
+  -- Solo en las tablas de ESTE fichero, por su nombre: otras conta_crm_* (las de «WhatsApp y correo») ponen la suya.
   if to_regprocedure('public._acc_politica_poner(text)') is not null then
-    for t in select r.recurso from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.propia and r.recurso like 'conta\_crm\_%' loop
+    for t in select r.recurso from public.conta_acceso_recurso r
+              where r.tipo = 'tabla' and r.propia
+                and r.recurso in ('conta_crm_rol', 'conta_crm_objeto', 'conta_crm_atributo', 'conta_crm_embudo', 'conta_crm_paso',
+                                  'conta_crm_vista', 'conta_crm_registro', 'conta_crm_actividad', 'conta_crm_tarea',
+                                  'conta_crm_evento', 'conta_crm_borrado') loop
       perform public._acc_politica_poner(t);
     end loop;
   end if;
