@@ -121,13 +121,13 @@ function ubicacionDe(url: string, id: string): Location {
 export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sinPregunta?: boolean }) {
   const solo = useProductoSolo()
   const { accountId, userId, userName } = useCuentaConta()
-  const { activa, empresas, inactivas, elegir: elegirEmpresa } = useEmpresas()
+  const { activa, empresas, inactivas, elegir: elegirEmpresa, cargando: cargandoEmpresas } = useEmpresas()
   const ubicacion = useLocation()
   const { pathname, search } = ubicacion
   const navegar = useNavigate()
   const cuentas = useCuentasMenu()
   const { prefs, cambiar, aviso, quitarAviso } = usePreferenciasEsqueleto(accountId, userId)
-  const { ctx: ctxBase, error: errorCtx, listo: ctxListo, analitica } = useContextoEsqueleto(accountId, activa?.id ?? null)
+  const { ctx: ctxBase, error: errorCtx, listo: ctxListo, analitica } = useContextoEsqueleto(accountId, activa?.id ?? null, !cargandoEmpresas)
   const ctx = useMemo(() => ({ ...ctxBase, solo }), [ctxBase, solo])
   const produccion = baseDeDatos().tipo === 'produccion'
   // 19s · La cuenta que se lleva (el despacho), en la franja de arriba: lo que decía la banda «Estás gestionando».
