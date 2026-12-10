@@ -51,11 +51,21 @@ begin
   if exists (select 1 from _f27 where v is null) then raise exception 'PRUEBA F27 · 0: falta algo de la empresa A (%).', (select string_agg(k, ', ') from _f27 where v is null); end if;
 end $$;
 
-create function pg_temp.leer_erp10(ultimo int, hace interval) returns void language sql as $$
+-- Lo que en producción escribe el servidor (conta-cegid-leer, la carga de ERP10, Ajustes): aquí, como postgres (security definer).
+create function pg_temp.leer_erp10(ultimo int, hace interval) returns void language sql security definer as $$
   insert into public.conta_cegid_serie_leida (company_id, account_id, ejercicio, serie, ultimo, leido_at)
   select (select v::uuid from _f27 where k = 'empresa'), 'c01a0000-0000-4000-8000-00000000000a', (select v::int from _f27 where k = 'anio'), '2', ultimo, now() - hace
   on conflict (company_id, ejercicio, serie) do update set ultimo = excluded.ultimo, leido_at = excluded.leido_at $$;
 grant execute on function pg_temp.leer_erp10(int, interval) to authenticated;
+create function pg_temp.traida_hasta(n int) returns void language sql security definer as $$
+  insert into public.customer_invoice (account_id, company_id, status, doc_type, origin, series_code, fiscal_year, number, number_text, issue_date, customer, base, tax, total)
+  select 'c01a0000-0000-4000-8000-00000000000a', (select v::uuid from _f27 where k = 'empresa'), 'emitida', 'factura', 'traida', a || '2', a, n, a || '/2/' || n,
+         (now() at time zone 'Europe/Madrid')::date, '{}'::jsonb, 0, 0, 0
+    from (select v::int a from _f27 where k = 'anio') x $$;
+grant execute on function pg_temp.traida_hasta(int) to authenticated;
+create function pg_temp.sin_conexion() returns void language sql security definer as $$
+  delete from public.account_connector where company_id = (select v::uuid from _f27 where k = 'empresa') and connector_id = (select v::uuid from _f27 where k = 'con') $$;
+grant execute on function pg_temp.sin_conexion() to authenticated;
 
 -- Como el administrador a1.
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
@@ -100,11 +110,8 @@ begin
   if (select status from public.customer_invoice where id = v_f) <> 'anulada' then raise exception 'PRUEBA F27 · 3: la original no queda anulada.'; end if;
   raise notice '3 · %, con su asiento de 48,40', r->>'numero';
 
-  -- 4 · Lo traído de ERP10 cuenta: una traída «20262» hasta la 40 (como postgres no hace falta: la inserta la carga; aquí, a mano).
-  reset role;
-  insert into public.customer_invoice (account_id, company_id, status, doc_type, origin, series_code, fiscal_year, number, number_text, issue_date, customer, base, tax, total)
-  values (v_acc, v_e, 'emitida', 'factura', 'traida', v_anio || '2', v_anio, 40, v_anio || '/2/40', (now() at time zone 'Europe/Madrid')::date, '{}'::jsonb, 0, 0, 0);
-  set local role authenticated;
+  -- 4 · Lo traído de ERP10 cuenta: una traída «20262» hasta la 40 (la mete la carga; aquí, a mano).
+  perform pg_temp.traida_hasta(40);
   r := public.conta_venta_guardar(v_e, null, jsonb_build_object('cliente_id', v_cli, 'fecha', (now() at time zone 'Europe/Madrid')::date),
     jsonb_build_array(jsonb_build_object('concepto', 'Otra (prueba F27)', 'cantidad', 1, 'precio', 10, 'descuento', 0, 'tipo_id', v_t21, 'cuenta_id', v_c705)), 'Prueba F27');
   v_f := (r->>'id')::uuid;
@@ -127,9 +134,7 @@ begin
   raise notice '5 · una lectura de hace 31 minutos no vale';
 
   -- 6 · Sin la conexión con la facturación de ERP10, en la «R».
-  reset role;
-  delete from public.account_connector where company_id = v_e and connector_id = (select v::uuid from _f27 where k = 'con');
-  set local role authenticated;
+  perform pg_temp.sin_conexion();
   r := public.conta_venta_guardar(v_e, null, jsonb_build_object('cliente_id', v_cli, 'fecha', (now() at time zone 'Europe/Madrid')::date),
     jsonb_build_array(jsonb_build_object('concepto', 'Sin ERP10 (prueba F27)', 'cantidad', 1, 'precio', 10, 'descuento', 0, 'tipo_id', v_t21, 'cuenta_id', v_c705)), 'Prueba F27');
   v_f := (r->>'id')::uuid;
