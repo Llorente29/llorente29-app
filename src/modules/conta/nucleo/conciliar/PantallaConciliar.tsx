@@ -41,6 +41,8 @@ import { saldoALaFecha } from '../bancos/servicio'
 import { casarConEmitida, casarConFactura, deshacerCasado, facturasEmitidasPendientes, textoDeshecho } from '../bancos/conciliar'
 import { emitidasQueEncajan, facturasQueEncajan, type FacturaEmitidaPendiente } from '../bancos/factura'
 import { enPalabras } from '../bancos/seleccion'
+import { usePasadaDelAgente } from '../bancos/pasada'
+import { AvisoPasada, FranjaFalloPasada } from '../bancos/FranjaPasada'
 import { contabilizar, esDeHosteleria, leerFicheroDelExtracto } from '../tesoreria/servicio'
 import { queHaceIntro, type LineaEd } from '../tesoreria/tesoreria'
 import {
@@ -54,7 +56,7 @@ import {
   type Filtros, type Linea, type Tri,
 } from './conciliar'
 import './conciliar.css'
-import { Ban, Check, FileUp, RotateCcw, Settings2, SquareCheck, Square, Trash2 } from 'lucide-react'
+import { Ban, Check, FileUp, RefreshCw, RotateCcw, Settings2, SquareCheck, Square, Trash2 } from 'lucide-react'
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { BarraTeclas } from '@/modules/conta/piel/piezas'
 import './conciliarPiel.css'
@@ -214,9 +216,13 @@ export default function PantallaConciliar() {
   const propuestasFactura = filas.filter((x) => pendiente(x) && x.m.propuesta?.origen === 'factura').length
 
   const recargar = () => { setVuelta((v) => v + 1); refrescarCuentasMenu() }
+  // B32 · La pasada del agente: la del día al abrir (una vez por empresa y día, como Bancos del aspecto de antes) y
+  // «Conciliar ahora». Al acabar, vuelve a leer: la franja verde de lo hecho hoy y los colores de la lista, al día.
+  const pasada = usePasadaDelAgente({ accountId, companyId, hoy, alAcabar: () => setVuelta((v) => v + 1) })
   const hacer = async (que: () => Promise<string>, despues?: () => void) => {
     if (ocupado) return
     setOcupado(true)
+    pasada.olvidar()
     try { setAviso({ tono: 'bien', texto: await que() }); despues?.(); recargar() }
     catch (e) {
       const tx = enPalabras(e instanceof Error ? e.message : String(e))
@@ -274,7 +280,9 @@ export default function PantallaConciliar() {
   }
   const deshacer = () => { if (m?.casado) void hacer(async () => textoDeshecho(quienEs(m), await deshacerCasado(m))) }
   const fichero = useRef<HTMLInputElement>(null)
-  const leerFichero = (x: File) => { if (banco && datos) void hacer(() => leerFicheroDelExtracto(x, banco, datos.bancos, { accountId, companyId, hoy }), () => { abierto.current = '' }) }
+  const leerFichero = (x: File) => {
+    if (banco && datos) void hacer(async () => { const r = await leerFicheroDelExtracto(x, banco, datos.bancos, { accountId, companyId, hoy }); pasada.tomar(r.pasada); return r.frase }, () => { abierto.current = '' })
+  }
 
   // El teclado: ↑ ↓ mueven, Espacio marca, Intro contabiliza, F5 valida; en «Datos del movimiento», Intro pasa a la siguiente.
   const enLista = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -397,6 +405,10 @@ export default function PantallaConciliar() {
       <button type="button" data-boton="traer" disabled={ocupado} onClick={() => fichero.current?.click()} title="Norma 43 o Excel">{ico('⇪ ', <FileUp aria-hidden="true" />)}Traer el extracto</button>
       <input ref={fichero} type="file" hidden accept=".n43,.q43,.aeb,.txt,.csv,.xls,.xlsx,text/plain,text/csv" aria-label="Fichero del extracto" data-prueba="fichero-extracto"
         onChange={(e) => { const x = e.target.files?.[0]; if (x) leerFichero(x); e.target.value = '' }} />
+      <button type="button" data-boton="conciliar-ahora" disabled={pasada.pasando} onClick={pasada.conciliarAhora}
+        title="Sumied mira lo pendiente de todos los bancos: casa lo seguro y te propone el resto, en ámbar">
+        {ico('⟳ ', <RefreshCw aria-hidden="true" />)}{pasada.pasando ? 'Conciliando…' : 'Conciliar ahora'}
+      </button>
       <span className="cn-sep" aria-hidden="true" />
       <label className="cn-umbral" title="Desde este porcentaje Sumied concilia solo lo que propone por una regla o por lo de antes; por debajo, lo propone en ámbar. Lo seguro (99 %) siempre.">
         Solo desde
@@ -412,7 +424,12 @@ export default function PantallaConciliar() {
       </label>
       <button type="button" data-boton="reglas" disabled={ocupado} onClick={() => setVentana({ que: 'lista' })} title="Las reglas del banco: cuántas veces ha saltado cada una, corregirlas, apagarlas o borrarlas">{ico('⚙ ', <Settings2 aria-hidden="true" />)}Reglas ({activas})</button>
       {m?.casado && <button type="button" data-boton="deshacer" disabled={ocupado} onClick={deshacer} title="Lo quita del diario y vuelve a estar sin contabilizar">Deshacer</button>}
-      {aviso && <div className="kp-barra-aviso"><span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-conciliar">{aviso.texto}</span></div>}
+      {(aviso || pasada.aviso) && (
+        <div className="kp-barra-aviso">
+          <AvisoPasada pasada={pasada} />
+          {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-conciliar">{aviso.texto}</span>}
+        </div>
+      )}
     </div>
   )
 
@@ -420,6 +437,7 @@ export default function PantallaConciliar() {
     <div className="cn" data-prueba="conciliar-nucleo" aria-busy={cargando || undefined}>
       <Ventana id="cn" titulo="Gestión de extractos bancarios" pestanas={[]} alCerrar={pestana?.cerrar}>
         {barra}
+        <FranjaFalloPasada pasada={pasada} />
         {textoHoy && (
           <p className="cn-franja" data-tono="verde" data-prueba="hecho-hoy">
             <span>✔ {textoHoy}</span>

@@ -44,6 +44,8 @@ import { formatoImporte, leerImporte } from '../piezas/logica'
 import { apartarNoCobrados, saldoALaFecha, textoApartados, urlDelJustificante } from '../bancos/servicio'
 import { deshacerCasado, textoDeshecho } from '../bancos/conciliar'
 import { enPalabras } from '../bancos/seleccion'
+import { usePasadaDelAgente } from '../bancos/pasada'
+import { AvisoPasada, FranjaFalloPasada } from '../bancos/FranjaPasada'
 import {
   contabilizar, ejerciciosDe, esDeHosteleria, leerEjercicio, facturaDelMovimiento, leerFicheroDelExtracto, modificar, otroMovimiento, sePuedeModificar,
   type AsientoDeTesoreria, type FacturaDelMovimiento,
@@ -162,9 +164,13 @@ export default function PantallaTesoreria() {
   }, [lectura, movs, banco?.id, anio])
 
   const recargar = () => { setVuelta((v) => v + 1); refrescarCuentasMenu() }
+  // B32 · La pasada del agente: la del día al abrir (una vez por empresa y día, como Bancos del aspecto de antes) y
+  // «Conciliar ahora». Al acabar, vuelve a leer: lo casado sale en verde y lo propuesto, en ámbar.
+  const pasada = usePasadaDelAgente({ accountId, companyId, hoy, alAcabar: () => setVuelta((v) => v + 1) })
   const hacer = async (que: () => Promise<string>, despues?: () => void) => {
     if (ocupado) return
     setOcupado(true)
+    pasada.olvidar()
     try { setAviso({ tono: 'bien', texto: await que() }); despues?.(); recargar() }
     catch (e) {
       const tx = enPalabras(e instanceof Error ? e.message : String(e))
@@ -249,7 +255,7 @@ export default function PantallaTesoreria() {
   const fichero = useRef<HTMLInputElement>(null)
   const leerFichero = (f: File) => {
     if (!banco || !datos) return
-    void hacer(() => leerFicheroDelExtracto(f, banco, datos.bancos, { accountId, companyId, hoy }), () => { abierto.current = '' })
+    void hacer(async () => { const r = await leerFicheroDelExtracto(f, banco, datos.bancos, { accountId, companyId, hoy }); pasada.tomar(r.pasada); return r.frase }, () => { abierto.current = '' })
   }
 
   if (datos && bancos.length === 0) return <div className="kp-ventana"><p className="kp-aviso" data-tono="ambar">No hay ningún banco dado de alta.</p></div>
@@ -348,12 +354,18 @@ export default function PantallaTesoreria() {
         anterior={{ hacer: () => elegir(Math.max(0, sel - 1)), puede: !nuevo && sel > 0, titulo: 'El movimiento de antes (Ctrl ↑)' }}
         siguiente={{ hacer: () => elegir(Math.min(movs.length - 1, sel + 1)), puede: !nuevo && sel < movs.length - 1, titulo: 'El movimiento de después (Ctrl ↓)' }}
         documento={{ hacer: () => enfocar('.kp-documento-barra button'), hay: !!(factura.datos || m?.ticket), titulo: factura.datos ? `Factura ${factura.datos.numero}` : m?.ticket ? 'El justificante' : 'Sin documento' }}
-        extra={m?.casado ? <button type="button" className="kp-barra-mas" disabled={ocupado} onClick={deshacer} data-prueba="deshacer">Deshacer</button> : undefined}
+        extra={<>
+          <button type="button" className="kp-barra-mas" data-boton="conciliar-ahora" disabled={pasada.pasando} onClick={pasada.conciliarAhora}
+            title="Sumied mira lo pendiente de todos los bancos: casa lo seguro y te propone el resto, en ámbar">{pasada.pasando ? 'Conciliando…' : 'Conciliar ahora'}</button>
+          {m?.casado && <button type="button" className="kp-barra-mas" disabled={ocupado} onClick={deshacer} data-prueba="deshacer">Deshacer</button>}
+        </>}
         aviso={<>
+          <AvisoPasada pasada={pasada} />
           {estadoLinea && <span className="kp-aviso" data-tono={estadoLinea.tono} role="status" title={estadoLinea.texto}>{estadoLinea.texto}</span>}
           {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-tesoreria">{aviso.texto}</span>}
         </>}
       />
+      <FranjaFalloPasada pasada={pasada} />
       <div className="ts-cuerpo">
         <Bloque titulo="Banco" className="ts-banco">
           <div className="ts-fila-banco">
