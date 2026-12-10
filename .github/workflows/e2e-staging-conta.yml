@@ -188,7 +188,7 @@ on:
       # CI · reducir minutos (09/12): lo pone e2e-etiqueta.yml al abrir el PR (o
       # marcarlo listo): corre lo mismo que un push (la zona), no la entera.
       como_push:
-        description: 'Como un push: la zona de la rama (lo pone e2e-etiqueta al abrir el PR; no hace falta a mano)'
+        description: 'Como un push: la zona de la rama (lo pone e2e-etiqueta al abrir el PR; a mano, desbloquea la rama tras dos rojas)'
         type: boolean
         required: false
         default: false
@@ -360,9 +360,11 @@ jobs:
 
       # W12 · Regla T6 (29/10): un solo push a staging por paso. Si las dos
       # últimas e2e acabadas de la rama salieron en rojo, la tercera no corre:
-      # la sesión para y avisa. La desbloquea una e2e en verde lanzada a mano.
+      # la sesión para y avisa. W13 (10/12): solo frena los PUSH. Una lanzada a
+      # mano (con o sin «Como un push») nunca se frena: es la que desbloquea, y
+      # en verde rompe la racha. Solo cuentan como rojas las que corrieron pruebas.
       - name: Dos e2e seguidas en rojo en esta rama · para y avisa
-        if: (github.event_name == 'push' || inputs.como_push) && github.ref_name != 'main'
+        if: github.event_name == 'push' && github.ref_name != 'main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/e2e/dos-rojas.mjs
