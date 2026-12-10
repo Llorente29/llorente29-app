@@ -94,9 +94,12 @@ export interface EstadoPasada {
 
 /**
  * La pasada del agente en una pantalla del núcleo (Tesorería, Conciliar). Al abrir, la del día si hoy no ha corrido; con
- * `conciliarAhora`, a mano. Al acabar, `alAcabar` (la pantalla vuelve a leer) y el menú, con sus cuentas.
+ * `conciliarAhora`, a mano. Al lanzar «Conciliar ahora», `alLanzar` (la pantalla quita su aviso de antes: lo que se lee
+ * es lo de ahora); al acabar, `alAcabar` (la pantalla vuelve a leer) y el menú, con sus cuentas.
  */
-export function usePasadaDelAgente({ accountId, companyId, hoy, alAcabar }: { accountId: string; companyId: string; hoy: string; alAcabar: () => void }): EstadoPasada {
+export function usePasadaDelAgente({ accountId, companyId, hoy, alAcabar, alLanzar }: {
+  accountId: string; companyId: string; hoy: string; alAcabar: () => void; alLanzar?: () => void
+}): EstadoPasada {
   const [hecha, setHecha] = useState<{ empresa: string; pasada: PasadaHecha; como: ComoPasa; reintentada: boolean } | null>(null)
   const [verde, setVerde] = useState(true)
   const [, setTic] = useState(0)
@@ -152,6 +155,6 @@ export function usePasadaDelAgente({ accountId, companyId, hoy, alAcabar }: { ac
     : verde && frase ? { tono: 'bien' as const, texto: mia?.reintentada ? `Ahora sí. ${frase}` : frase } : null
   return {
     pasando, aviso, fallos: mia ? frasesDeFallo(mia.pasada.fallos) : [], reintentada: !!mia?.reintentada,
-    conciliarAhora: () => lanzar('mano'), tomar, olvidar: () => setVerde(false),
+    conciliarAhora: () => { if (pasando) return; alLanzar?.(); lanzar('mano') }, tomar, olvidar: () => setVerde(false),
   }
 }

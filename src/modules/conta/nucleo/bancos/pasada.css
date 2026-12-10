@@ -27,3 +27,6 @@
 :root[data-piel='nueva'] .kp-fallo { background: var(--pl-rojo-suave); border-color: var(--pl-rojo); border-radius: 6px; font-family: var(--pl-letra); }
 :root[data-piel='nueva'] .kp-fallo-icono, :root[data-piel='nueva'] .kp-fallo-boton { background: var(--pl-rojo); border-color: var(--pl-rojo); }
 :root[data-piel='nueva'] .kp-fallo-boton { border-radius: 6px; }
+
+/* «Conciliar ahora» en la barra de Tesorería: en una línea (la barra mide 32 px; partido en dos no cabía). */
+.kp-barra-mas[data-boton='conciliar-ahora'] { flex-shrink: 0; white-space: nowrap; }

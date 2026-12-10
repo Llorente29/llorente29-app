@@ -218,7 +218,7 @@ export default function PantallaConciliar() {
   const recargar = () => { setVuelta((v) => v + 1); refrescarCuentasMenu() }
   // B32 · La pasada del agente: la del día al abrir (una vez por empresa y día, como Bancos del aspecto de antes) y
   // «Conciliar ahora». Al acabar, vuelve a leer: la franja verde de lo hecho hoy y los colores de la lista, al día.
-  const pasada = usePasadaDelAgente({ accountId, companyId, hoy, alAcabar: () => setVuelta((v) => v + 1) })
+  const pasada = usePasadaDelAgente({ accountId, companyId, hoy, alAcabar: () => setVuelta((v) => v + 1), alLanzar: () => setAviso(null) })
   const hacer = async (que: () => Promise<string>, despues?: () => void) => {
     if (ocupado) return
     setOcupado(true)

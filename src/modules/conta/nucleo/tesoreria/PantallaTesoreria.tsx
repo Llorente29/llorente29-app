@@ -166,7 +166,7 @@ export default function PantallaTesoreria() {
   const recargar = () => { setVuelta((v) => v + 1); refrescarCuentasMenu() }
   // B32 · La pasada del agente: la del día al abrir (una vez por empresa y día, como Bancos del aspecto de antes) y
   // «Conciliar ahora». Al acabar, vuelve a leer: lo casado sale en verde y lo propuesto, en ámbar.
-  const pasada = usePasadaDelAgente({ accountId, companyId, hoy, alAcabar: () => setVuelta((v) => v + 1) })
+  const pasada = usePasadaDelAgente({ accountId, companyId, hoy, alAcabar: () => setVuelta((v) => v + 1), alLanzar: () => setAviso(null) })
   const hacer = async (que: () => Promise<string>, despues?: () => void) => {
     if (ocupado) return
     setOcupado(true)
