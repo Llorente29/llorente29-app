@@ -1,0 +1,16 @@
+# CRM01 · El núcleo del CRM de Sumied: tablas, permisos, registro de cambios, plantillas de sector y el contrato con
+# «WhatsApp y correo» (proyecto «CRM y Renta», encargo 1, Julio 10/12). Rama claude/project-thread-35mcta. Se ensaya
+# y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1830  AÑADE: las tablas conta_crm_* del núcleo (objeto, atributo, embudo, paso, registro, actividad, tarea, vista,
+#         evento, rol, borrado) con su RLS, sus disparadores y sus funciones nuevas, y el contrato
+#         (conta_crm_registrar_actividad y conta_crm_buscar_registro_por_contacto). Si están los permisos de ERP10,
+#         vuelve a clasificar (_acc_clasificar) y pone acc_limite en las tablas nuevas.
+#   1832  AÑADE: el catálogo global conta_crm_plantilla con tres plantillas (asesoría, viajes e inmobiliaria) y la
+#         función que las pone en una cuenta.
+#
+# No cambia nada que exista: conta_crm y conta_crm_bitrix (la conexión con Bitrix24) no se tocan. Nada en el camino del
+# pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm01-nucleo.sql
+supabase/migrations/20261210T1830_crm01_nucleo.sql
+supabase/migrations/20261210T1832_crm02_plantillas.sql
