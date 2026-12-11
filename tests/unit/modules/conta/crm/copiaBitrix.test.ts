@@ -1,0 +1,119 @@
+// tests/unit/modules/conta/crm/copiaBitrix.test.ts
+//
+// CRM05 · La copia de Bitrix24 (encargo 4, paso 1): qué se pide, cómo se normaliza, cómo avanza el cursor, que nunca
+// se llama a nada que escriba en Bitrix24 y la frase de «Estado de la copia». Datos inventados (T11).
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+  METODOS_DE_LECTURA, camposQueSePiden, campoNifDelMapa, cierreDe, cursorNuevo, etapaDe, filasDe, fuenteDeProceso, FUENTES_FIJAS,
+  normalizar, peticionDeCambios,
+} from '../../../../../supabase/functions/conta-crm-bitrix-copia/copia'
+import { semaforo, type EstadoCopia } from '@/modules/conta/crm/copia/modelo'
+
+const fuente = (tipo: string) => FUENTES_FIJAS.find((f) => f.tipo === tipo)!
+
+describe('solo lectura de Bitrix24', () => {
+  it('la lista de métodos solo tiene lecturas', () => {
+    for (const m of METODOS_DE_LECTURA) expect(m).toMatch(/\.(fields|list|get)$/)
+  })
+  it('ningún fichero de la función nombra un método que escriba', () => {
+    const dir = join(__dirname, '../../../../../supabase/functions/conta-crm-bitrix-copia')
+    for (const f of readdirSync(dir)) {
+      const t = readFileSync(join(dir, f), 'utf8')
+      expect(t, f).not.toMatch(/['"`](crm|tasks|user|event|im|disk|bizproc)\.[a-z.]*\.?(add|update|delete|set|bind|unbind|start|send|complete|fields\.set)['"`]/i)
+      expect(t, f).not.toMatch(/escribir_ref/)
+    }
+  })
+})
+
+describe('qué se pide', () => {
+  it('nunca los campos sensibles', () => {
+    const r = camposQueSePiden({
+      TITLE: { type: 'string', title: 'Nombre' },
+      UF_CRM_1: { type: 'string', formLabel: 'Clave Certificado Digital' },
+      UF_CRM_2: { type: 'file', formLabel: 'Certificado' },
+      BANKING_DETAILS: { type: 'string', title: 'Detalles' },
+      UF_CRM_3: { type: 'string', formLabel: 'Tipo de cliente' },
+    })
+    expect(r.select).toEqual(['TITLE', 'UF_CRM_3'])
+    expect(r.fuera).toEqual(['UF_CRM_1', 'UF_CRM_2', 'BANKING_DETAILS'])
+  })
+  it('los cambios desde el cursor, en orden de modificación', () => {
+    expect(peticionDeCambios(fuente('deal'), ['ID'], '2026-12-11T10:00:00+01:00', 50)).toEqual({
+      metodo: 'crm.deal.list', cuerpo: { select: ['ID'], filter: { '>=DATE_MODIFY': '2026-12-11T10:00:00+01:00' }, order: { DATE_MODIFY: 'ASC', ID: 'ASC' }, start: 50 } })
+    const p = fuenteDeProceso({ entityTypeId: 1032, title: 'Rentas' }, 0)
+    expect(peticionDeCambios(p, ['id'], null, 0)).toEqual({
+      metodo: 'crm.item.list', cuerpo: { entityTypeId: 1032, select: ['id'], filter: {}, order: { updatedTime: 'ASC', id: 'ASC' }, start: 0 } })
+  })
+})
+
+describe('normalizar', () => {
+  it('una negociación de un embudo', () => {
+    const r = normalizar(fuente('deal'), {
+      ID: '77', TITLE: 'Renta 2025 – Cliente Inventado', CATEGORY_ID: '3', STAGE_ID: 'C3:NEW', ASSIGNED_BY_ID: '9', OPPORTUNITY: '78.65',
+      DATE_CREATE: '2026-04-02T10:00:00+02:00', DATE_MODIFY: '2026-04-03T10:00:00+02:00', COMMENTS: '', UF_CRM_X: null,
+    }, 'portal.ejemplo.es', null)
+    expect(r).toEqual({ id: '77', modificado: '2026-04-03T10:00:00+02:00',
+      n: { titulo: 'Renta 2025 – Cliente Inventado', categoria: '3', etapa: 'deal:C3:NEW', responsable: '9', importe: 78.65,
+           url: 'https://portal.ejemplo.es/crm/deal/details/77/', creado: '2026-04-02T10:00:00+02:00' },
+      datos: { ID: '77', TITLE: 'Renta 2025 – Cliente Inventado', CATEGORY_ID: '3', STAGE_ID: 'C3:NEW', ASSIGNED_BY_ID: '9', OPPORTUNITY: '78.65',
+               DATE_CREATE: '2026-04-02T10:00:00+02:00', DATE_MODIFY: '2026-04-03T10:00:00+02:00' } })
+  })
+  it('un contacto: nombre, teléfono, correo en minúsculas y NIF del mapa', () => {
+    const r = normalizar(fuente('contact'), { ID: '5', NAME: 'Ana', LAST_NAME: 'Prueba', PHONE: [{ VALUE: '' }, { VALUE: '+34600000000' }],
+      EMAIL: [{ VALUE: 'Ana@Ejemplo.ES' }], UF_NIF: '00000000-t', DATE_MODIFY: '2026-12-01T00:00:00+01:00' }, 'p.es', 'UF_NIF')
+    expect(r.n).toMatchObject({ titulo: 'Ana Prueba', telefono: '+34600000000', correo: 'ana@ejemplo.es', nif: '00000000T' })
+    expect(r.n.categoria).toBeUndefined()
+  })
+  it('un prospecto va al embudo único de prospectos', () => {
+    expect(normalizar(fuente('lead'), { ID: '1', TITLE: 'X', STATUS_ID: 'NEW' }, 'p.es', null).n).toMatchObject({ categoria: '0', etapa: 'lead:NEW' })
+  })
+  it('un elemento de un proceso inteligente', () => {
+    const p = fuenteDeProceso({ entityTypeId: 1032, title: 'Rentas' }, 0)
+    const r = normalizar(p, { id: 8, title: 'Renta', categoryId: 12, stageId: 'DT1032_12:NEW', assignedById: 3, updatedTime: '2026-12-01T00:00:00+01:00' }, 'p.es', null)
+    expect(r.id).toBe('8')
+    expect(r.n).toMatchObject({ categoria: '12', etapa: 't1032:DT1032_12:NEW', responsable: '3', url: 'https://p.es/crm/type/1032/details/8/' })
+  })
+  it('filas de las dos formas de respuesta', () => {
+    expect(filasDe({ result: [{ ID: 1 }] })).toHaveLength(1)
+    expect(filasDe({ result: { items: [{ id: 1 }, { id: 2 }] } })).toHaveLength(2)
+    expect(filasDe(null)).toEqual([])
+  })
+})
+
+describe('etapas y cursor', () => {
+  it('qué etapa es cada lista de estados', () => {
+    expect(etapaDe('STATUS')).toEqual({ tipo: 'lead', categoria: '0' })
+    expect(etapaDe('DEAL_STAGE')).toEqual({ tipo: 'deal', categoria: '0' })
+    expect(etapaDe('DEAL_STAGE_7')).toEqual({ tipo: 'deal', categoria: '7' })
+    expect(etapaDe('DYNAMIC_1032_STAGE_12')).toEqual({ tipo: 't1032', categoria: '12' })
+    expect(etapaDe('SOURCE')).toBeNull()
+    expect([cierreDe('S'), cierreDe('F'), cierreDe(null)]).toEqual(['ganado', 'perdido', null])
+  })
+  it('el cursor solo avanza', () => {
+    expect(cursorNuevo(null, [])).toBeNull()
+    expect(cursorNuevo('2026-12-01T10:00:00+01:00', ['2026-12-01T09:00:00+01:00', null, '2026-12-01T11:00:00+01:00'])).toBe('2026-12-01T11:00:00+01:00')
+    expect(cursorNuevo('2026-12-01T10:00:00+01:00', ['2026-12-01T09:00:00+01:00'])).toBe('2026-12-01T10:00:00+01:00')
+  })
+  it('el campo NIF de los dos mapas de la conexión', () => {
+    expect(campoNifDelMapa({ campos: [{ codigo: 'UF_A', campo: 'nombre' }, { codigo: 'UF_N', campo: 'nif' }] })).toBe('UF_N')
+    expect(campoNifDelMapa({ nif: 'UF_C' })).toBe('UF_C')
+    expect(campoNifDelMapa(null)).toBeNull()
+  })
+})
+
+describe('Estado de la copia: la frase', () => {
+  const base: EstadoCopia = { conectada: true, portal: 'p.es', copia: null, tipos: [], embudos: 0, usuarios: 0, sin_usuario: [], revisar: [] }
+  const ahora = Date.parse('2026-12-11T19:00:00Z')
+  const copia = (x: Partial<NonNullable<EstadoCopia['copia']>>) => ({ ...base, copia: { encendida: true, encendida_at: null, encendida_por_name: null,
+    carga_inicial_at: '2026-12-11T18:00:00Z', ultima_pasada_at: '2026-12-11T18:57:00Z', ultima_pasada: null, ultimo_error: null, ultimo_error_at: null, ...x } })
+  it('sin conexión, apagada, al día, atrasada y con fallo', () => {
+    expect(semaforo({ ...base, conectada: false }, ahora).color).toBe('gris')
+    expect(semaforo(base, ahora).frase).toMatch(/apagada/)
+    expect(semaforo(copia({}), ahora)).toEqual({ color: 'verde', frase: 'Al día: última pasada hace 3 min.' })
+    expect(semaforo(copia({ ultima_pasada_at: '2026-12-11T18:30:00Z' }), ahora).frase).toBe('La copia lleva 30 minutos sin ponerse al día.')
+    expect(semaforo(copia({ ultimo_error: 'Bitrix24 ha contestado 500.', ultimo_error_at: '2026-12-11T18:57:00Z' }), ahora).color).toBe('rojo')
+    expect(semaforo(copia({ carga_inicial_at: null }), ahora).color).toBe('ambar')
+  })
+})

@@ -1,0 +1,29 @@
+{
+ "_que": "CRM05 · La copia de Bitrix24 (1915) sobre el núcleo del CRM ya aplicado · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: no en producción. La 1915 añade columnas que admiten nulos, un disparador nuevo en registro, embudo y paso (declarado «cambia», con su prueba), tablas y funciones conta_crm_bitrix_* y un trabajo de pg_cron. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-11T19:11Z",
+ "tanda": {
+  "supabase/migrations/20261211T1915_crm05_copia_bitrix.sql": "cd99ed416b6d93dcbba69b0c1efacf59"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_embudo",
+   "public.conta_crm_objeto",
+   "public.conta_crm_paso",
+   "public.conta_crm_registro"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_crm_embudo": 0,
+   "public.conta_crm_objeto": 0,
+   "public.conta_crm_paso": 0,
+   "public.conta_crm_registro": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

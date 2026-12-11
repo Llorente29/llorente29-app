@@ -534,3 +534,6 @@ verify_jwt = true
 # empresa» de ERP10, cada empresa dada de alta INACTIVA en el despacho. Con la sesión de quien importa.
 [functions.conta-importar-empresa]
 verify_jwt = true
+
+[functions.conta-crm-bitrix-copia]
+verify_jwt = false

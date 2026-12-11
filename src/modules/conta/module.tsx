@@ -105,6 +105,7 @@ import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
 import PatronPage from '@/modules/conta/muestra/PatronPage'
 import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
 import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
+import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import { baseDeDatos } from '@/services/versionApp'
 
 // C06b (respuesta 6 de Julio, tarea 2): la barra «Pregunta o pide algo» solo
@@ -301,6 +302,7 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm', element: enMarco(<CrmPruebaPage />, '') },
     // CRM · informes v1 (encargo 3): pantalla mínima, sin menú, como la de prueba.
     { path: 'crm/informes', element: enMarco(<CrmInformesPage />, '') },
+    { path: 'crm/copia-bitrix', element: enMarco(<CrmCopiaBitrixPage />, '') },
     { path: '*', element: <Portada /> },
   ],
   sidebar: {

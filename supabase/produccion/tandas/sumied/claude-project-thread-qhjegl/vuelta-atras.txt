@@ -1,0 +1,4 @@
+# CRM05 · la vuelta atrás de la copia de Bitrix24 (1915): quita el trabajo de pg_cron, las funciones, las tablas de la
+# copia, el disparador, las fichas copiadas y las columnas externo_*. Lo del CRM hecho en Sumied no se toca.
+cuenta: scripts/conta/produccion/cuentas/crm05-copia-bitrix.sql
+supabase/vuelta-atras/20261211T1915_crm05_copia_bitrix.down.sql
