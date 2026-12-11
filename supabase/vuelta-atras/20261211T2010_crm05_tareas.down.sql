@@ -3,7 +3,7 @@
 -- CRM05 · Vuelta atrás de la 2010: quita el trabajo de pg_cron, las funciones, los disparadores y las tablas nuevas de
 -- las tareas y los comentarios; devuelve las dos políticas de conta_crm_tarea a las de la 1830 y quita sus columnas
 -- nuevas (y las dos de conta_crm_aviso). Las tareas y su historial en la ficha (1830) se quedan como estaban. Del
--- bucket «conta-crm» se quitan sus políticas; el bucket se queda (ver abajo).
+-- bucket «conta-crm» se quitan sus políticas, y el bucket si está vacío.
 
 do $$
 begin
@@ -12,14 +12,25 @@ begin
   end if;
 end $$;
 
--- Las dos políticas del bucket se quitan (leen conta_crm_archivo, que se borra abajo). El bucket se queda: Supabase
--- no deja borrarlo desde SQL («Use the Storage API»), y vacío y sin políticas no deja leer ni subir nada. Si la 2010
--- se vuelve a aplicar, lo reutiliza (on conflict do nothing).
+-- El bucket: fuera sus dos políticas (leen conta_crm_archivo, que se borra abajo) y, si está vacío, el bucket, con
+-- storage.allow_delete_query solo en esta transacción (el disparador storage.protect_delete lo impide si no; el
+-- precedente es la vuelta atrás de la S01, company-logos). Con archivos se queda, privado y sin políticas (nadie lo
+-- lee), y se dice: los ficheros se borran con la API de storage, no con SQL. Vacío y sin borrar, PARA.
 do $$
 begin
   if to_regclass('storage.objects') is null then return; end if;
   drop policy if exists conta_crm_archivo_leer on storage.objects;
   drop policy if exists conta_crm_archivo_subir on storage.objects;
+  if exists (select 1 from storage.objects where bucket_id = 'conta-crm') then
+    raise notice 'CRM05 vuelta atrás: el bucket conta-crm tiene archivos y se queda (sin políticas). Se vacía con la API de storage.';
+  else
+    perform set_config('storage.allow_delete_query', 'true', true);
+    delete from storage.buckets where id = 'conta-crm';
+    perform set_config('storage.allow_delete_query', 'false', true);
+    if exists (select 1 from storage.buckets where id = 'conta-crm') then
+      raise exception 'CRM05 vuelta atrás: el bucket conta-crm, vacío, no se ha borrado.';
+    end if;
+  end if;
 end $$;
 
 -- Las políticas de la tarea, como en la 1830 (antes de que dejen de existir las funciones que usan).
