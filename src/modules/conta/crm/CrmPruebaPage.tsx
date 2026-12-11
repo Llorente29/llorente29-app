@@ -87,7 +87,7 @@ export default function CrmPruebaPage() {
                   <button key={f.id} onClick={() => setAbierta(f.id)}
                     style={{ ...caja, padding: 8, width: '100%', textAlign: 'left', marginBottom: 6, cursor: 'pointer', borderColor: abierta === f.id ? '#1E63C9' : '#D9E1EC' }}>
                     <div style={{ fontWeight: 500 }}>{f.titulo}</div>
-                    <div style={{ fontSize: 12, color: '#5B6B86' }}>{[f.telefono, f.importe != null ? euros(f.importe) : null].filter(Boolean).join(' · ')}</div>
+                    <div style={{ fontSize: 12, color: '#5B6B86' }}>{[f.telefono, f.correo, f.importe != null ? euros(f.importe) : null].filter(Boolean).join(' · ')}</div>
                   </button>
                 ))}
                 {c.fichas.length > 100 && <div style={{ fontSize: 12, color: '#5B6B86' }}>y {c.fichas.length - 100} más en este paso</div>}
@@ -131,14 +131,18 @@ function PonerPlantilla({ cuenta, decir, fallo }: { cuenta: string } & Decir) {
 function NuevaFicha({ cuenta, objeto, primerPaso, decir, fallo }: { cuenta: string; objeto: string; primerPaso?: string } & Decir) {
   const [titulo, setTitulo] = useState('')
   const [telefono, setTelefono] = useState('')
-  const crear = useEscribir(() => api.crearFicha(cuenta, objeto, { titulo: titulo.trim(), ...(telefono.trim() ? { telefono } : {}) }))
+  const [correo, setCorreo] = useState('')
+  const crear = useEscribir(() => api.crearFicha(cuenta, objeto, {
+    titulo: titulo.trim(), ...(telefono.trim() ? { telefono } : {}), ...(correo.trim() ? { correo: correo.trim() } : {}),
+  }))
   return (
     <form style={{ ...caja, ...fila }} onSubmit={(e) => {
       e.preventDefault()
-      crear.mutate(undefined, { onSuccess: () => { decir(true, `Creada «${titulo.trim()}»${primerPaso ? ` en «${primerPaso}»` : ''}.`); setTitulo(''); setTelefono('') }, onError: fallo })
+      crear.mutate(undefined, { onSuccess: () => { decir(true, `Creada «${titulo.trim()}»${primerPaso ? ` en «${primerPaso}»` : ''}.`); setTitulo(''); setTelefono(''); setCorreo('') }, onError: fallo })
     }}>
       <input placeholder="Nombre" value={titulo} onChange={(e) => setTitulo(e.target.value)} required />
       <input placeholder="Teléfono" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+      <input placeholder="Correo" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} />
       <button type="submit" disabled={crear.isPending || !titulo.trim()}>{crear.isPending ? 'Creando…' : 'Nueva ficha'}</button>
     </form>
   )
