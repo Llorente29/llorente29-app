@@ -25,6 +25,8 @@ export interface ParametrosAutonomicos {
   ascendientes: { importe: number; mayor75: number }
   /** Deducción por arrendamiento de vivienda habitual: porcentaje y tope. */
   alquiler: { porcentaje: number; tope: number } | null
+  /** Tramo autonómico de la deducción por vivienda habitual del régimen transitorio, en %. */
+  viviendaHabitual: number
   /** Deducción por cada ascendiente que da derecho al mínimo (Madrid: art. 7 bis), a partes iguales si son varios. */
   cuidadoAscendientes: number | null
   cita: string
@@ -50,6 +52,8 @@ export interface Parametros {
     /** Lo que puede aportar el trabajador al plan de empleo según la contribución de la empresa (CE) y su sueldo bruto. */
     coeficientes: { rntUmbral: number; tramos: { hastaCe: number | null; base: number; desdeCe: number; factor: number; maximo: number }[]; altos: { factor: number; maximo: number } }
   }
+  /** DT 18.ª: vivienda habitual adquirida antes de 2013, base máxima y tramo estatal en %. */
+  viviendaHabitual: { baseMaxima: number; estatal: number }
   /** Art. 81: deducción por maternidad, al mes y por hijo, tope anual, aumento por alta y guardería. */
   maternidad: { mes: number; anual: number; alta: number; guarderia: number }
   /** Art. 19.2.f: otros gastos deducibles del trabajo. */
@@ -122,6 +126,8 @@ export const PARAMETROS_2025: Parametros = {
       altos: { factor: 1, maximo: 4_250_00 },
     },
   },
+  // DT 18.ª y art. 68.1 en su redacción a 31/12/2012.
+  viviendaHabitual: { baseMaxima: 9_040_00, estatal: 7.5 },
   // Art. 81 (redacción de la Ley 7/2024 desde 2023).
   maternidad: { mes: 100_00, anual: 1_200_00, alta: 150_00, guarderia: 1_000_00 },
   // Arts. 58 y 59.
@@ -167,6 +173,8 @@ export const PARAMETROS_2025: Parametros = {
       alquiler: { porcentaje: 30, tope: 1_237_20 },
       // Art. 7 bis del DLeg 1/2010 (manual de deducciones autonómicas 2025 de la AEAT).
       cuidadoAscendientes: 515_50,
+      // Madrid no tiene tramo propio: el 7,5 % general (art. 78 Ley 35/2006 en su redacción a 31/12/2012).
+      viviendaHabitual: 7.5,
       cita: 'DLeg 1/2010 de la Comunidad de Madrid, arts. 1, 2 y 8',
     },
   },
