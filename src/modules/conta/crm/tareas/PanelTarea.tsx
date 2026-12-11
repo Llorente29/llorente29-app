@@ -306,7 +306,7 @@ function PonerPersona({ personas, alPoner }: { personas: PersonaChat[]; alPoner:
         <option value="">Añadir a…</option>
         {personas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nombre}</option>)}
       </select>
-      <select className="tar-select" value={papel} onChange={(e) => setPapel(e.target.value as typeof papel)} aria-label="Papel">
+      <select className="tar-select" value={papel} onChange={(e) => setPapel(e.target.value as typeof papel)} aria-label="Cómo está en la tarea">
         <option value="colaborador">ayuda</option>
         <option value="observador">observa</option>
       </select>
