@@ -1,0 +1,4 @@
+# E8 · Modificar una emitida: la 1530 solo añade (cinco funciones nuevas: va de verdad desde la rama, la e2e la necesita).
+# La prueba, detrás.
+supabase/migrations/20261211T1530_e8_modificar_emitida.sql
+supabase/staging/sql/20261211_e8_modificar_emitida_prueba.sql

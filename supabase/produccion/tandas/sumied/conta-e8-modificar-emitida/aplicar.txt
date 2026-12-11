@@ -1,0 +1,11 @@
+# E8 · Modificar una factura emitida desde su ficha, sin rectificativa (decisión de Julio, 09/12; maqueta E8 aprobada).
+# Rama conta/e8-modificar-emitida. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1530  AÑADE cinco funciones nuevas: «¿se puede?» (las tres condiciones: VeriFactu, IVA presentado, enviada al cliente),
+#         «Modificar» (la factura, el MISMO asiento y número, los cobros enlazados a la 430 nueva, la cadena de huellas
+#         vuelta a encadenar y comprobada, el historial), «Ya está cambiada en ERP10» y dos de apoyo sin permiso para nadie.
+#         No cambia ninguna función ni tabla de antes y no cambia filas al aplicarse.
+#
+# Nada en el camino del pedido: no debería pedir «autorizo». El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e8-modificar-emitida.sql
+supabase/migrations/20261211T1530_e8_modificar_emitida.sql
