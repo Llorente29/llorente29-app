@@ -1,0 +1,27 @@
+{
+ "_que": "E9f · contexto de producción de la tanda (1045), medido en SOLO LECTURA el 11/12 a las 10:50 (Madrid): existen las cinco tablas a las que pone disparador (conta_banco_cobro, conta_banco_cobro_recibo, conta_gc_cobro_otra_via, conta_banco_cobro_tarjeta, conta_gc_cobro; ningún disparador en ellas salvo a31_conta_gc_cobro_devuelto_el, antes de escribir) y la función que reemplaza con la misma firma (conta_recibos_control_rehacer(uuid,text), cuerpo md5 21411e0ee2f33746db4cf442a2a3ab85, el de la 20261210T1700); las que usa existen (conta_recibos_control_igualar, cuerpo ae1df1bf23403d3b855627d470c2cbc6 de la 2245; _conta_banco_cobro_empresa; encolar_alerta; _respaldar_funcion). No existen _conta_recibos_control_rehacer_desde, _conta_recibos_al_dia_apunta ni _conta_recibos_al_dia_rehace. Ninguna de las cinco tablas está en el camino del pedido. No cambia datos al aplicarse. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-11T09:50Z",
+ "tanda": {
+  "supabase/migrations/20261211T1045_e9f_recibo_al_dia.sql": "d1682081214477d4d296dd2d38d35c2b"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_cobro",
+   "public.conta_banco_cobro_recibo",
+   "public.conta_banco_cobro_tarjeta",
+   "public.conta_gc_cobro",
+   "public.conta_gc_cobro_otra_via"
+  ],
+  "funciones": [
+   "public.conta_recibos_control_rehacer(uuid,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

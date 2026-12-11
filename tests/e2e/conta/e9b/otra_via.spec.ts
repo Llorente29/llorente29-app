@@ -7,7 +7,7 @@
 //      gastos de devolución), dice lo que hará al guardar —sin emitir, sin Bitrix24— y que no se manda nada al cliente;
 //   2. «No es este: elegir otro movimiento»: la lista de los movimientos sin casar, con buscador; se elige y se vuelve;
 //   3. «Guardar» (F2): el movimiento es de este cliente (conta_banco_cobro_decidir), el cruce K14 se hace en ese momento
-//      con el motor de verdad y los recibos se rehacen (conta_recibos_control_rehacer, lo de la noche); arriba, la frase
+//      con el motor de verdad y los recibos los rehace la base sola al confirmarlo (E9f); arriba, la frase
 //      con lo que dejó la base; el recibo queda bien del todo (Julio, 10/12, 16:47): pagado, con lo cobrado (74,60 €),
 //      su importe (72,60 €), el recargo pagado (2,00 €), las cifras de arriba y el cobro en el seguimiento;
 //   4. el 3, sin propuestas (F7): se abre eligiendo; el sin ficha no se puede.
@@ -105,10 +105,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const guardado = sim.escritos.find((e) => e.f === 'conta_banco_cobros_guardar')?.args.p_filas as { movement_id: string; estado: string; recargo: number; cobro: number; recibos: { gc_id: string }[] }[]
     expect(guardado.find((x) => x.movement_id === MOV_4), 'el motor K14, con la decisión: la cuota y 2,00 € de recargo')
       .toMatchObject({ estado: 'casado', recargo: 2, cobro: 0, recibos: [{ gc_id: 'PM-E9B-4', importe: 72.6 }] })
-    // Los recibos, rehechos en ese momento desde el mes del recibo, después del cruce.
+    // E9f · Los recibos los rehace la base sola al confirmar el cruce (sus disparadores): la pantalla ya no los pide.
     const orden = sim.escritos.map((e) => e.f)
-    expect(orden.indexOf('conta_recibos_control_rehacer'), 'rehace después de guardar el cruce').toBeGreaterThan(orden.indexOf('conta_banco_cobros_guardar'))
-    expect(sim.escritos.find((e) => e.f === 'conta_recibos_control_rehacer')?.args).toEqual({ p_company: Q, p_mes: mes })
+    expect(orden.indexOf('rehace la base'), 'la base rehace al guardar el cruce').toBeGreaterThan(orden.indexOf('conta_banco_cobros_guardar'))
+    expect(orden, 'la pantalla no llama a rehacer: lo hace la base').not.toContain('conta_recibos_control_rehacer')
     // Ya no está en «Solo devueltos» y deja de contar en «te deben» (532,40 − 72,60).
     await expect(dev.locator(`tr[data-recibo="${mes}/0004"]`)).toHaveCount(0)
     await expect(cifra('Devuelto: te deben')).toContainText('459,80 €')
