@@ -5,7 +5,7 @@
 -- si son de organismos o servicios) y pasa a «clasificar» el buzón que estaba en «prospecto». Se mide, por cuenta
 -- (regla 9), lo que tiene que moverse y lo que no: fichas vivas y archivadas de origen correo y del resto, conversaciones
 -- con y sin ficha, mensajes y buzones por modo. Corte fijo: lo creado antes del 11/12/2026 a las 17:00 de Madrid (el
--- canal puede recibir correos a mitad del ensayo).
+-- canal puede recibir correos a mitad del ensayo). Y unos totales de toda la base, que salen aunque el CRM esté vacío.
 select clave, valor from (
   select 1 o, 'cuenta ' || g.account_id || ' · fichas ' || case when g.origen = 'correo' then 'del correo' else 'del resto' end
            || case when g.archivado_at is null then ' vivas' else ' archivadas' end clave, count(*)::text valor
@@ -24,4 +24,13 @@ select clave, valor from (
   union all
   select 5, 'cuenta ' || t.account_id || ' · tareas abiertas', count(*)::text
     from public.conta_crm_tarea t where t.hecha_at is null and t.creado_at < timestamptz '2026-12-11 17:00:00+01' group by t.account_id
+  union all
+  -- Totales de toda la base (de todas las cuentas, a propósito): salen siempre, también con el CRM vacío (staging).
+  select 6, 'todas las cuentas · fichas del CRM (vivas)', count(*)::text from public.conta_crm_registro
+   where archivado_at is null and creado_at < timestamptz '2026-12-11 17:00:00+01'
+  union all
+  select 6, 'todas las cuentas · conversaciones del canal', count(*)::text from public.conta_crm_canal_conversacion
+   where creado_at < timestamptz '2026-12-11 17:00:00+01'
+  union all
+  select 6, 'todas las cuentas · buzones del canal', count(*)::text from public.conta_crm_canal_buzon
 ) t order by o, clave;
