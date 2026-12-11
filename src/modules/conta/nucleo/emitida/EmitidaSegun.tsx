@@ -7,18 +7,58 @@
 // lista de hoy. Y la de un asiento, fuera del núcleo, lleva a su asiento.
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { rutaAsiento, rutaEmitidaAMano, rutaEmitidaAsiento, rutaFacturasVenta } from '@/config/navegacion'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { rutaAsiento, rutaEmitidaAMano, rutaEmitidaAsiento, rutaFacturaVenta, rutaFacturasVenta } from '@/config/navegacion'
 import { usePestana } from '@/modules/conta/diseno/plantillas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import FichaEmitida from './FichaEmitida'
+import { FichaFacturaEmitida } from './ModificarEmitida'
+import { cabeceraDe, SE_NUEVA, sePuedeModificar } from './modificar'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { useVentanas } from '@/modules/conta/nucleo/ventanas/api'
 import { colaEmitidas } from './servicio'
 
 export default function EmitidaSegun({ de, hoy }: { de: 'nueva' | 'factura' | 'asiento'; hoy: ReactNode }) {
-  return usePestana() ? <FichaEmitida de={de} hoy={hoy} /> : <>{hoy}</>
+  // E8d · Una factura de Facturación (emitida, anulada, borrador o rectificativa), en el núcleo, SIEMPRE en la ficha del E8.
+  const enPestana = usePestana()
+  if (!enPestana) return <>{hoy}</>
+  return de === 'factura' ? <FacturaEnLaFicha /> : <FichaEmitida de={de} hoy={hoy} />
+}
+
+/**
+ * E8d · La factura de `ventas/facturas/:facturaId` en la ficha del E8: emitida o anulada, en consulta (y «Modificar» si se
+ * puede); un borrador (factura o rectificativa sin emitir), en modo nueva con lo guardado, para seguir y emitirlo.
+ */
+function FacturaEnLaFicha() {
+  const { facturaId = '' } = useParams()
+  const { accountId, userName } = useCuentaConta()
+  const { state } = useLocation()
+  const navegar = useNavigate()
+  const ventanas = useVentanas()
+  const pestana = usePestana()
+  const [vuelta, setVuelta] = useState(0)
+  const [modificando, setModificando] = useState(false)
+  const [verHist, setVerHist] = useState(false)
+  const avisoDeAntes = (state as { aviso?: string } | null)?.aviso ?? null
+  const [aviso, setAviso] = useState<{ tono: 'ok' | 'falta' | 'mal'; texto: string } | null>(avisoDeAntes ? { tono: 'ok', texto: avisoDeAntes } : null)
+  const cab = useLeer(accountId && facturaId ? () => cabeceraDe(accountId, facturaId) : null, `${accountId}:${facturaId}:e8-cabecera:${vuelta}`)
+  const borrador = cab.datos?.estado === 'borrador'
+  const se = useLeer(accountId && facturaId && cab.datos && !borrador ? () => sePuedeModificar(facturaId) : null, `${facturaId}:${cab.datos?.estado}:e8-se-puede:${vuelta}`)
+  if (cab.error || se.error) return <div className="kf-ficha"><p className="kf-aviso" data-tono="mal" role="alert">No he podido abrir la factura: {cab.error ?? se.error}</p></div>
+  if (!accountId || !cab.datos || (!borrador && !se.datos)) return <Abriendo />
+  const abrir = (r: string) => (ventanas ? ventanas.abrirVentana({ ruta: r }) : navegar(r))
+  const cerrar = () => (pestana?.cerrar ? pestana.cerrar() : navegar(rutaFacturasVenta()))
+  return (
+    <FichaFacturaEmitida key={`${facturaId}:${borrador ? 'b' : 'e'}`} accountId={accountId} facturaId={facturaId} quien={userName ?? null} se={borrador ? SE_NUEVA : se.datos!}
+      modo={borrador ? 'nueva' : modificando && se.datos?.puede ? 'mod' : 'ver'} vuelta={vuelta} nueva={borrador ? { companyId: cab.datos.companyId, copiaDe: null, borradorId: facturaId } : undefined}
+      aviso={aviso} verHistorial={verHist} alVerHistorial={setVerHist} alModificar={() => { setAviso(null); setModificando(true) }} alCerrar={cerrar}
+      alRectificar={() => undefined} rectificando={false} alAviso={setAviso} alAbrir={abrir} alIr={(r) => navegar(r)}
+      alEmitida={(_, texto) => { setAviso({ tono: 'ok', texto }); setVuelta((x) => x + 1) }}
+      alSalir={(r) => { setModificando(false); if (r.texto) setAviso({ tono: r.tono ?? 'ok', texto: r.texto }); if (r.guardada) { if (r.texto) setVerHist(true); setVuelta((x) => x + 1) } }} />
+  )
 }
 
 /**
@@ -62,4 +102,33 @@ export function EmitidasPorRevisar() {
   }, [pestana, accountId, activa, navegar])
   if (!pestana) return fuera === true ? <Navigate to={rutaFacturasVenta()} replace /> : <Abriendo />
   return <div className="kf-ficha"><p className="kf-aviso" data-tono={fallo ? 'mal' : 'ok'} aria-busy={!fallo || undefined}>{fallo ? `No se han podido leer las emitidas por revisar: ${fallo}` : 'Buscando las emitidas por revisar…'}</p></div>
+}
+
+/**
+ * E8c · «Nueva factura» (Facturación, la barra de la emitida, «Copiar»): en el núcleo, LA MISMA ficha de la emitida en modo
+ * nueva (en blanco o, con ?copia=<id>, copiada de otra: todo igual salvo el número y con fecha de hoy). Se emite con
+ * conta_venta_emitir al pulsar «Emitir», y entonces la ficha pasa a ser su consulta. Fuera del núcleo, la de hoy.
+ */
+export function NuevaSegun({ hoy }: { hoy: ReactNode }) {
+  return usePestana() ? <NuevaEnLaFicha /> : <>{hoy}</>
+}
+
+function NuevaEnLaFicha() {
+  const { accountId, userName } = useCuentaConta()
+  const { activa } = useEmpresas()
+  const [params] = useSearchParams()
+  const copiaDe = params.get('copia')
+  const navegar = useNavigate()
+  const ventanas = useVentanas()
+  const pestana = usePestana()
+  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
+  if (!accountId || !activa) return <Abriendo />
+  return (
+    <FichaFacturaEmitida key={`${activa.id}:${copiaDe ?? ''}`} accountId={accountId} facturaId="" quien={userName ?? null} se={SE_NUEVA} modo="nueva" vuelta={0}
+      nueva={{ companyId: activa.id, copiaDe }} aviso={aviso} verHistorial={false} alVerHistorial={() => undefined}
+      alModificar={() => undefined} alSalir={() => undefined} alRectificar={() => undefined} rectificando={false} alAviso={setAviso}
+      alCerrar={() => (pestana?.cerrar ? pestana.cerrar() : navegar(rutaFacturasVenta()))}
+      alAbrir={(r) => (ventanas ? ventanas.abrirVentana({ ruta: r }) : navegar(r))} alIr={(r) => navegar(r)}
+      alEmitida={(id, texto) => navegar(rutaFacturaVenta(id), { replace: true, state: { aviso: texto } })} />
+  )
 }

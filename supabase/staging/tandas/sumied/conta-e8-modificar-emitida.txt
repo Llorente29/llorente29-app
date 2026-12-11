@@ -1,0 +1,10 @@
+# E8 · Modificar una emitida: la 1530 solo añade (ya está de verdad en staging, desde la rama). La 1700 cambia emitir (en
+# ROLLBACK desde la rama) y su prueba: emitir da los mismos apuntes antes y después, y las cuotas, el recibo y el pagador
+# pasan al cliente nuevo.
+supabase/migrations/20261211T1530_e8_modificar_emitida.sql
+supabase/staging/sql/20261211_e8_modificar_emitida_prueba.sql
+supabase/migrations/20261211T1700_e8b_una_pieza_y_cuotas.sql
+supabase/staging/sql/20261211_e8b_una_pieza_prueba.sql
+supabase/migrations/20261211T1810_e8c_copiar_emitida.sql
+supabase/migrations/20261211T1850_e8d_suplidos_borrador.sql
+supabase/staging/sql/20261211_e8c_copiar_prueba.sql
