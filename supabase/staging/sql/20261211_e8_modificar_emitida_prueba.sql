@@ -88,7 +88,8 @@ begin
     raise exception 'PRUEBA E8 · 1: la 2.ª no va encadenada detrás de la 1.ª (esta base no sirve para la prueba de la huella)';
   end if;
   v_se := public.conta_venta_se_puede_modificar(v_f1);
-  if not (v_se->>'puede')::boolean or (v_se->>'cobros')::int <> 2
+  if not (v_se->>'puede')::boolean or (v_se->>'cobros')::int <> 2 or jsonb_array_length(v_se->'cobros_detalle') <> 2
+     or (select sum((x->>'importe')::numeric) from jsonb_array_elements(v_se->'cobros_detalle') x) <> 242
      or not (v_se->'condiciones'->'verifactu'->>'ok')::boolean or not (v_se->'condiciones'->'trimestre'->>'ok')::boolean or not (v_se->'condiciones'->'enviada'->>'ok')::boolean then
     raise exception 'PRUEBA E8 · 1: tendría que poderse, con dos cobros: %', v_se;
   end if;

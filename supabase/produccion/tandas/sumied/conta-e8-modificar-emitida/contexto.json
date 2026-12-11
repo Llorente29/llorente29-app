@@ -2,7 +2,7 @@
  "_que": "E8 · Modificar una emitida · contexto medido en PRODUCCIÓN en solo lectura (consulta sql-contexto del analizador, por el conector).",
  "medido": "2026-12-11T14:19Z",
  "tanda": {
-  "supabase/migrations/20261211T1530_e8_modificar_emitida.sql": "434a1fb808e145529e189d988b1a5037"
+  "supabase/migrations/20261211T1530_e8_modificar_emitida.sql": "b676fa114b7fcdbde788c43dab431361"
  },
  "contexto": {
   "tablas": [],

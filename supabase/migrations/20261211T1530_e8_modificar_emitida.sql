@@ -215,7 +215,20 @@ begin
     'rectificativa', v_motivo in ('verifactu', 'trimestre', 'enviada', 'ejercicio', 'mes', 'modelo'),
     'erp10', v_erp10, 'diez', v_diez, 'erp10_por_cambiar', v_pend,
     'modificada', case when v_ult.at is not null then jsonb_build_object('cuando', v_ult.at, 'quien', v_ult.by_name) end,
-    'cobros', coalesce(array_length(v_cobros, 1), 0));
+    'cobros', coalesce(array_length(v_cobros, 1), 0),
+    -- Para la ficha: cada cobro enlazado (su asiento, su fecha y lo que paga de la 430) y quién lo pagó en GoCardless.
+    'cobros_detalle', (select coalesce(jsonb_agg(jsonb_build_object('asiento', j.id, 'serie', j.series, 'numero', j.number, 'fecha', j.entry_date,
+                                       'importe', (select sum(l.credit - l.debit) from public.journal_line l join public.company_account a on a.id = l.company_account_id
+                                                    where l.entry_id = j.id and a.code like '43%'))
+                                     order by j.entry_date, j.number), '[]'::jsonb)
+                         from public.journal_entry j where j.id = any (v_cobros)),
+    'pagador', (select coalesce(jsonb_agg(distinct jsonb_build_object('gc', gm.gc_cliente_id, 'nombre', g.nombre)), '[]'::jsonb)
+                  from public.conta_gc_cobro_factura cf
+                  join public.conta_gc_cobro c on c.company_id = cf.company_id and c.gc_id = cf.gc_id
+                  join public.conta_gc_mandato gm on gm.company_id = c.company_id and gm.gc_id = c.mandato_gc_id
+                  left join public.conta_gc_cliente g on g.company_id = gm.company_id and g.gc_id = gm.gc_cliente_id
+                 where cf.invoice_id = p_id and gm.gc_cliente_id is not null),
+    'asiento', jsonb_build_object('id', e.id, 'serie', e.series, 'numero', e.number));
 end $function$;
 revoke all on function public.conta_venta_se_puede_modificar(uuid) from public, anon;
 grant execute on function public.conta_venta_se_puede_modificar(uuid) to authenticated;
