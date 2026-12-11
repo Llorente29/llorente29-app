@@ -40,6 +40,12 @@ export interface Datos {
    * corresponde, porcentaje (2, o 1,1 si el valor se revisó y entró en vigor
    * desde 1994 o no tiene valor y se usa el 50 % del de adquisición) y días.
    */
+  /**
+   * Deducción por maternidad (art. 81), por hijo menor de 3: meses con derecho
+   * en el año, si toca el aumento de 150 € por alta tras el nacimiento, y los
+   * gastos de guardería ya netos de ayudas. Los abonos anticipados son (0612).
+   */
+  maternidad?: { meses: number; alta?: boolean; guarderia?: { gastos: number; meses: number } }[]
   inmueblesImputados?: { valorCatastral: number; porcentaje: 1.1 | 2; dias: number }[]
   /**
    * Inmuebles alquilados como vivienda o local (arts. 22–23), la parte del
@@ -323,8 +329,12 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       const a = auto.alquiler
       pon('1130', Math.min(redondear((v('1129') * a.porcentaje) / 100), a.tope), `Alquiler de vivienda: ${a.porcentaje} %, máximo ${a.tope / 100} €`)
     }
+    if (auto.cuidadoAscendientes && datos.ascendientes?.length) {
+      const imp = auto.cuidadoAscendientes
+      pon('1115', datos.ascendientes.reduce((a, d) => a + redondear(imp * (d.parte ?? 1)), 0), `Cuidado de ascendientes: ${imp / 100} € por cada uno, a partes iguales si son varios (${auto.cita})`)
+    }
     // Las demás deducciones autonómicas aún son dato (casilla «otrasAutonomicas» = 9564).
-    pon('0564', suma('1130', '9564'), 'Suma de deducciones autonómicas')
+    pon('0564', suma('1130', '1115', '9564'), 'Suma de deducciones autonómicas')
   }
 
   // ── Deducciones y cuota líquida (arts. 67–70, 77–78) ──
@@ -360,6 +370,13 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   pon('0595', Math.max(0, v('0587') - suma('0588', '0414', '0589', '0590', '0591')), 'Cuota resultante de la autoliquidación')
   pon('0609', suma('0592', '0593', '0594') + rango(596, 606), 'Pagos a cuenta: (0592) + (0593) + (0594) + (0596) a (0606)')
   pon('0610', v('0595') - v('0609'), 'Cuota diferencial')
+  if (datos.maternidad?.length) {
+    const m = p.maternidad
+    const mat = datos.maternidad.reduce((a, h) => a + Math.min(m.anual, m.mes * h.meses) + (h.alta ? m.alta : 0), 0)
+    if (mat > 0) pon('0611', mat, 'Deducción por maternidad: 100 € al mes por hijo menor de 3, máximo 1.200 € al año, más 150 € por alta (art. 81)')
+    const g = datos.maternidad.reduce((a, h) => a + (h.guarderia ? Math.min(h.guarderia.gastos, redondear((m.guarderia * h.guarderia.meses) / 12)) : 0), 0)
+    if (g > 0) pon('0613', g, 'Incremento por guardería: lo pagado, con un máximo de 1.000 € al año por hijo prorrateado por meses (art. 81.2)')
+  }
   pon('0670', v('0610') - v('0611') + v('0612') - v('0613') - v('0660') + v('0661'), 'Resultado de la declaración')
 
   return { casillas: c, traza }

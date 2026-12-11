@@ -136,3 +136,20 @@ describe('Ganancias y pérdidas por transmisiones (arts. 33–35 y 49)', () => {
     expect(r['0425']).toBe(9_650_00)
   })
 })
+
+describe('Deducciones familiares: maternidad (art. 81) y cuidado de ascendientes de Madrid', () => {
+  it('maternidad por meses con tope anual, alta y guardería prorrateada', () => {
+    const r = calcular({}, { edad: 35, ccaa: 'MADRID', maternidad: [
+      { meses: 5, alta: true, guarderia: { gastos: 2_000_00, meses: 7 } },
+      { meses: 12, guarderia: { gastos: 300_00, meses: 12 } },
+    ] }, P).casillas
+    // 500 + 150 + 1.200; guardería: 1.000 × 7/12 = 583,33 y 300 (lo pagado)
+    expect(r['0611']).toBe(1_850_00)
+    expect(r['0613']).toBe(583_33 + 300_00)
+  })
+  it('515,50 € por ascendiente en Madrid, a medias si se reparte', () => {
+    const r = calcular({ '0003': 20_000_00 }, { edad: 50, ccaa: 'MADRID', ascendientes: [{ edad: 70 }, { edad: 80, parte: 0.5 }] }, P).casillas
+    expect(r['1115']).toBe(515_50 + 257_75)
+    expect(r['0564']).toBe(773_25)
+  })
+})

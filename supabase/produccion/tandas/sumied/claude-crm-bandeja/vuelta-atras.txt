@@ -1,0 +1,3 @@
+# CW6 · la vuelta atrás: quita lo que añadió la 1850 (funciones, índice y columnas). No toca nada más.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-bandeja.sql
+supabase/vuelta-atras/20261211T1850_cw6_crm_bandeja.down.sql

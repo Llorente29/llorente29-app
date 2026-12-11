@@ -8,7 +8,7 @@ import { diaYHora } from '@/lib/fechas'
 import { useMemo, useState } from 'react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/crm/api'
-import BandejaCanal from '@/modules/conta/crm/BandejaCanal'
+import Bandeja from '@/modules/conta/crm/Bandeja'
 import {
   columnasDelEmbudo, fraseDeRegla, problemasDeRegla, type Accion, type Disparador, type Ficha, type Nombres,
 } from '@/modules/conta/crm/modelo'
@@ -38,6 +38,8 @@ export default function CrmPruebaPage() {
   const reglas = useReglas(cuenta, objeto?.id ?? null)
   const ajuste = useAjuste(cuenta)
   const [abierta, setAbierta] = useState<string | null>(null)
+  // CW6 · La bandeja primero; el motor de prueba (embudo, fichas, automatizaciones), en su pestaña.
+  const [pestana, setPestana] = useState<'bandeja' | 'motor'>(() => (new URLSearchParams(window.location.search).get('vista') === 'motor' ? 'motor' : 'bandeja'))
 
   const columnas = useMemo(() => columnasDelEmbudo(pasos.data ?? [], fichas.data ?? []), [pasos.data, fichas.data])
   const nombres: Nombres = {
@@ -49,8 +51,30 @@ export default function CrmPruebaPage() {
   if (!cuenta) return <p style={{ padding: 24 }}>Cargando la cuenta…</p>
   if (objetos.isError) return <p style={{ padding: 24, color: '#B91C1C' }}>{(objetos.error as Error).message}</p>
 
+  const pestanas = (
+    <div role="tablist" aria-label="CRM" style={{ ...fila, gap: 4 }}>
+      {(['bandeja', 'motor'] as const).map((p) => (
+        <button key={p} role="tab" aria-selected={pestana === p} onClick={() => setPestana(p)}
+          style={{ border: 0, borderBottom: `2px solid ${pestana === p ? '#1E63C9' : 'transparent'}`, background: 'transparent', padding: '6px 10px',
+            fontWeight: pestana === p ? 600 : 400, color: pestana === p ? '#172443' : '#4A5B73', cursor: 'pointer', fontSize: 14 }}>
+          {p === 'bandeja' ? 'Bandeja' : 'Embudo y automatizaciones (prueba)'}
+        </button>
+      ))}
+    </div>
+  )
+
+  if (pestana === 'bandeja') {
+    return (
+      <div className="cx" style={{ padding: 16, display: 'grid', gap: 8, background: '#F4F7FB', minHeight: '100%' }}>
+        {pestanas}
+        <Bandeja cuenta={cuenta} alAbrirFicha={(id) => { setAbierta(id); setPestana('motor') }} />
+      </div>
+    )
+  }
+
   return (
     <div style={{ padding: 24, display: 'grid', gap: 16, background: '#F4F7FB', minHeight: '100%' }}>
+      {pestanas}
       <div style={{ ...fila, justifyContent: 'space-between' }}>
         <div>
           <div style={{ fontSize: 12, color: '#5B6B86' }}>CRM · pantalla de prueba del motor (no es el diseño final)</div>
@@ -68,8 +92,6 @@ export default function CrmPruebaPage() {
           {aviso.texto}
         </div>
       )}
-
-      <BandejaCanal cuenta={cuenta} decir={decir} fallo={fallo} />
 
       {objetos.data && objetos.data.length === 0 ? (
         <PonerPlantilla cuenta={cuenta} decir={decir} fallo={fallo} />

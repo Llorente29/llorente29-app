@@ -15,7 +15,7 @@ const fila = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }
 const gris = { fontSize: 13, color: '#5B6B86' } as const
 
 export default function BuzonesCanal({ cuenta, hacer, ocupado }: {
-  cuenta: string; ocupado: boolean; hacer: (f: () => Promise<string | void>) => Promise<void>
+  cuenta: string; ocupado: boolean; hacer: (f: () => Promise<string | void>) => Promise<unknown>
 }) {
   const buzonesQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'compartidos'], queryFn: () => canal.buzonesCompartidos(cuenta) })
   const reglasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'reglas'], queryFn: () => canal.reglas(cuenta) })
@@ -49,7 +49,7 @@ export default function BuzonesCanal({ cuenta, hacer, ocupado }: {
 
 function Compartido({ cuenta, buzon: b, reglas, hacer, ocupado, irAGoogle }: {
   cuenta: string; buzon: canal.Buzon; reglas: canal.Regla[]; ocupado: boolean
-  hacer: (f: () => Promise<string | void>) => Promise<void>
+  hacer: (f: () => Promise<string | void>) => Promise<unknown>
   irAGoogle: (r: { ok: boolean; texto: string; url?: string }) => Promise<string>
 }) {
   const [direccion, setDireccion] = useState('')

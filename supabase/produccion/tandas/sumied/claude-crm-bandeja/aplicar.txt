@@ -1,0 +1,11 @@
+# CW6 · CRM · La bandeja buena (correo y WhatsApp) y las reglas desde las etiquetas de Gmail. Rama claude/crm-bandeja.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1850  SOLO AÑADE: tres columnas que admiten nulos en conta_crm_canal_mensaje (gmail_id, etiquetas, adjuntos), un
+#         índice (conversación, momento) y funciones nuevas: conta_crm_canal_correo_detalles (solo la función de
+#         Gmail), conta_crm_canal_personas y conta_crm_canal_bandeja (con la RLS de quien llama). No cambia ni borra
+#         nada. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-bandeja.sql
+supabase/migrations/20261211T1850_cw6_crm_bandeja.sql
