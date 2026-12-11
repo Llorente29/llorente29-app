@@ -41,7 +41,7 @@ export const CALCULADAS_ESTATALES = [
   '0036', '0038', '0040', '0041',
   '0180', '0218', '0220', '0221', '0222', '0223', '0224', '0226', '0231', '0233', '0234', '0235',
   '0155', '0156', '0324', '0325', '0339', '0340', '1813', '1814', '1844', '1845',
-  '0422', '0423', '0424', '0425', '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
+  '0422', '0423', '0424', '0425', '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0465', '0467', '0468', '0492', '0500', '0501', '0505', '0510',
   '0511', '0513', '0515', '0519', '0521', '0522', '0528', '0530', '0532', '0536', '0538', '0540', '0545',
   '0552', '0547', '0698', '0570', '0611', '0613', '0585', '0414', '0609',
 ]
@@ -199,6 +199,8 @@ export function prepararCaso(
     inmueblesImputados: inmuebles(caso, rep),
     inmueblesAlquilados: alquilados(caso, rep),
     transmisiones: tr.length ? tr : undefined,
+    // Solo una renta lleva planes de pensiones y no trae el desglose: lo aportado va como propio.
+    previsionSocial: (c['0467'] ?? 0) > 0 ? { propias: c['0467'] ?? 0 } : undefined,
     // Lo pagado no sale en el PDF: se deduce de (0698) al 7,5 %; si llega al tope, 9.040 €.
     viviendaHabitual: (c['0698'] ?? 0) > 0 ? [{ pagado: Math.round(((c['0698'] ?? 0) * 100) / 7.5) }] : undefined,
     // Los meses con derecho no salen en el PDF: se deducen de (0611), y la guardería de (0613).

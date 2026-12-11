@@ -43,6 +43,15 @@ export interface Parametros {
   descendientes: { importes: [number, number, number, number]; menor3: number }
   /** Mínimo por ascendientes (art. 59): mayor de 65 y el aumento por mayor de 75. */
   ascendientes: { importe: number; mayor75: number }
+  /** Arts. 51–52: reducción por aportaciones a sistemas de previsión social. */
+  previsionSocial: {
+    porcentajeRendimientos: number
+    general: number
+    incremento: number
+    autonomos: number
+    /** Lo que puede aportar el trabajador al plan de empleo según la contribución de la empresa (CE) y su sueldo bruto. */
+    coeficientes: { rntUmbral: number; tramos: { hastaCe: number | null; base: number; desdeCe: number; factor: number; maximo: number }[]; altos: { factor: number; maximo: number } }
+  }
   /** DT 18.ª: vivienda habitual adquirida antes de 2013, base máxima y tramo estatal en %. */
   viviendaHabitual: { baseMaxima: number; estatal: number }
   /** Art. 81: deducción por maternidad, al mes y por hijo, tope anual, aumento por alta y guardería. */
@@ -101,6 +110,22 @@ export const PARAMETROS_2025: Parametros = {
   minimoContribuyente: 5_550_00,
   incrementoMayor65: 1_150_00,
   incrementoMayor75: 1_400_00,
+  // Arts. 51 y 52; manual práctico de Renta 2025 (cuadro resumen de reducciones).
+  previsionSocial: {
+    porcentajeRendimientos: 30,
+    general: 1_500_00,
+    incremento: 8_500_00,
+    autonomos: 4_250_00,
+    coeficientes: {
+      rntUmbral: 60_000_00,
+      tramos: [
+        { hastaCe: 500_00, base: 0, desdeCe: 0, factor: 2.5, maximo: 1_250_00 },
+        { hastaCe: 1_500_00, base: 1_250_00, desdeCe: 500_00, factor: 0.25, maximo: 1_500_00 },
+        { hastaCe: null, base: 0, desdeCe: 0, factor: 1, maximo: 4_250_00 },
+      ],
+      altos: { factor: 1, maximo: 4_250_00 },
+    },
+  },
   // DT 18.ª y art. 68.1 en su redacción a 31/12/2012.
   viviendaHabitual: { baseMaxima: 9_040_00, estatal: 7.5 },
   // Art. 81 (redacción de la Ley 7/2024 desde 2023).
