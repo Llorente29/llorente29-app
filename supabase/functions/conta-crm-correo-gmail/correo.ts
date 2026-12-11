@@ -116,9 +116,15 @@ export function direcciones(h: string | null | undefined): string[] {
   return [...vistas]
 }
 
+export interface ParteGmail {
+  partId?: string; mimeType?: string; filename?: string
+  headers?: { name: string; value: string }[]
+  body?: { size?: number; data?: string; attachmentId?: string }
+  parts?: ParteGmail[]
+}
 export interface MensajeGmail {
   id: string; threadId?: string; snippet?: string; internalDate?: string; labelIds?: string[]
-  payload?: { headers?: { name: string; value: string }[] }
+  payload?: ParteGmail
 }
 
 export interface MensajeCrm {
@@ -143,12 +149,16 @@ export interface MensajeCrm {
   masivo: boolean
   /** Lo que hace falta para contestar en el mismo hilo. */
   referencias: string | null
+  /** CW6 · Las etiquetas del usuario en ese Gmail, por su nombre (las de sistema, INBOX, SENT…, no). */
+  etiquetas: string[]
+  /** CW6 · Trae adjuntos (multipart/mixed). Cuáles, se ve al abrirlo. */
+  adjuntos: boolean
 }
 
 const FUERA = ['DRAFT', 'SPAM', 'TRASH', 'CHAT']
 /** Las cabeceras que pide la lectura (format=metadata). */
 export const CABECERAS = ['From', 'To', 'Cc', 'Delivered-To', 'Subject', 'Date', 'Message-ID', 'References',
-  'List-Unsubscribe', 'List-Id', 'Precedence', 'Auto-Submitted']
+  'List-Unsubscribe', 'List-Id', 'Precedence', 'Auto-Submitted', 'Content-Type']
 const CATEGORIAS_MASIVAS = ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS']
 const REMITENTE_AUTOMATICO = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?|notificaciones|notifications?|alertas?|newsletters?|boletin|info-noreply)([+._-]|@)/i
 /** CW5 · «noreply» en cualquier sitio de la parte de antes de la @ (workspace-noreply@, avisos.no-reply@…). */
@@ -171,7 +181,7 @@ export function esMasivo(labels: string[], h: (n: string) => string | null, de: 
 }
 
 /** Un mensaje de Gmail, como lo guarda el CRM. Null: borrador, spam, papelera o chat, que no entran. */
-export function leerMensaje(m: MensajeGmail, miCorreo: string, otrosMios: string[] = []): MensajeCrm | null {
+export function leerMensaje(m: MensajeGmail, miCorreo: string, otrosMios: string[] = [], nombresEtiquetas: Map<string, string> = new Map()): MensajeCrm | null {
   if ((m.labelIds ?? []).some((l) => FUERA.includes(l))) return null
   const h = (n: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === n.toLowerCase())?.value ?? null
   const mios = new Set([miCorreo, ...otrosMios].map((x) => x.toLowerCase()))
@@ -195,7 +205,76 @@ export function leerMensaje(m: MensajeGmail, miCorreo: string, otrosMios: string
     texto: desentidades(m.snippet ?? '').slice(0, 2000), ts, contactos,
     nombre: salida ? null : nombreDe(h('From')), nuestras, masivo: esMasivo(m.labelIds ?? [], h, de),
     referencias: refs ? refs.slice(-1900) : null,
+    etiquetas: etiquetasDe(m.labelIds ?? [], nombresEtiquetas),
+    adjuntos: /^multipart\/mixed/i.test(m.payload?.mimeType || h('Content-Type') || ''),
   }
+}
+
+/** CW6 · Las etiquetas del usuario por su nombre (Label_12 → «altas@»), sin las de sistema. Ordenadas. */
+export function etiquetasDe(ids: string[], nombres: Map<string, string>): string[] {
+  return [...new Set(ids.filter((i) => i.startsWith('Label_')).map((i) => nombres.get(i)).filter((x): x is string => !!x))].sort()
+}
+
+// ── Abrir un correo (CW6) ──────────────────────────────────────────────────────────────────────────────────────────
+// El cuerpo y los adjuntos no se guardan en Sumied: se piden a Gmail al abrir el correo (format=full).
+
+export interface Adjunto { id: string; nombre: string; tipo: string; tamano: number; enLinea: string | null }
+export interface CorreoAbierto {
+  html: string | null; texto: string | null; adjuntos: Adjunto[]
+  de: string | null; para: string | null; cc: string | null; fecha: string | null; asunto: string | null
+}
+
+/** De base64url (lo que da Gmail) a texto UTF-8. */
+export function deBase64url(b: string): string {
+  const bin = atob(b.replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, ''))
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))
+}
+
+/** El cuerpo de un mensaje completo: el html (o el texto, si no trae html) y la lista de adjuntos. */
+export function abrirMensaje(m: MensajeGmail): CorreoAbierto {
+  let html: string | null = null, texto: string | null = null
+  const adjuntos: Adjunto[] = []
+  const recorrer = (p: ParteGmail | undefined) => {
+    if (!p) return
+    const tipo = (p.mimeType ?? '').toLowerCase()
+    const cab = (n: string) => p.headers?.find((h) => h.name.toLowerCase() === n)?.value ?? null
+    const cid = (cab('content-id') ?? '').replace(/^<|>$/g, '').trim() || null
+    if (p.body?.attachmentId && (p.filename || cid)) {
+      const enLinea = /^inline/i.test(cab('content-disposition') ?? '') || (!p.filename && !!cid) ? cid : null
+      adjuntos.push({ id: p.body.attachmentId, nombre: p.filename || cid || 'adjunto', tipo: tipo || 'application/octet-stream', tamano: p.body.size ?? 0, enLinea })
+      return
+    }
+    if (p.parts?.length) { p.parts.forEach(recorrer); return }
+    if (!p.body?.data) return
+    if (tipo === 'text/html' && html == null) html = deBase64url(p.body.data)
+    else if (tipo === 'text/plain' && texto == null) texto = deBase64url(p.body.data)
+  }
+  recorrer(m.payload)
+  const h = (n: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === n.toLowerCase())?.value ?? null
+  return { html, texto, adjuntos, de: h('From'), para: h('To'), cc: h('Cc'), fecha: h('Date'), asunto: h('Subject') }
+}
+
+// ── Reglas desde las etiquetas (CW6) ───────────────────────────────────────────────────────────────────────────────
+
+export interface Muestra { etiqueta: string; direcciones: string[][] }
+export interface ReglaPropuesta { etiqueta: string; direccion: string; mensajes: number; de: number }
+
+/** Para cada etiqueta, la dirección del despacho a la que se escribió en la mayoría de sus correos (≥ 60 %). Si el
+ *  nombre de la etiqueta ya es una dirección (o su parte de antes de la @) del despacho, gana esa. */
+export function proponerReglas(muestras: Muestra[], dominios: string[]): ReglaPropuesta[] {
+  const nuestro = (d: string) => dominios.some((x) => d.endsWith(`@${x}`))
+  const fuera: ReglaPropuesta[] = []
+  for (const m of muestras) {
+    const cuenta = new Map<string, number>()
+    for (const ds of m.direcciones) for (const d of new Set(ds.filter(nuestro))) cuenta.set(d, (cuenta.get(d) ?? 0) + 1)
+    const nombre = m.etiqueta.trim().toLowerCase()
+    const porNombre = [...cuenta.keys()].find((d) => d === nombre || d.split('@')[0] === nombre.replace(/@.*$/, ''))
+      ?? (nombre.includes('@') && nuestro(nombre) ? nombre : null)
+    const [mejor, veces] = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0] ?? [null, 0]
+    const direccion = porNombre ?? (mejor && m.direcciones.length && veces / m.direcciones.length >= 0.6 ? mejor : null)
+    if (direccion) fuera.push({ etiqueta: m.etiqueta, direccion, mensajes: cuenta.get(direccion) ?? 0, de: m.direcciones.length })
+  }
+  return fuera
 }
 
 function desentidades(s: string): string {

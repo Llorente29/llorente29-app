@@ -14,6 +14,11 @@
 //   · POST { accion: 'repasar' } con x-cron-secret (el repaso de cada minuto y conta_crm_mandar_mensaje): lee lo
 //     nuevo de cada buzón (historyId; la primera vez, 30 días), lo apunta (solo lo de contactos con ficha) y manda lo
 //     que espera en la cola del correo.
+//   · POST { accion: 'leer', cuenta, mensaje } y { accion: 'adjunto', cuenta, mensaje, adjunto } (con sesión, CW6):
+//     el correo entero (html, texto, adjuntos) o un adjunto, pedidos a Gmail al abrirlo. No se guardan en Sumied.
+//     Solo si quien lo pide puede ver ese mensaje (su RLS).
+//   · POST { accion: 'reglas_propuestas', cuenta, buzon } (un administrador, CW6): de las etiquetas de un buzón
+//     compartido, a qué dirección del despacho va cada una, con la persona de Sumied que tiene ese correo.
 //
 // Credenciales: CRM_GMAIL_CLIENT_ID y CRM_GMAIL_CLIENT_SECRET (la app «Sumied» del proyecto de Google Cloud).
 // En ningún registro va un permiso ni el texto de un correo. Una cuenta de demostración no manda nada.
@@ -24,8 +29,9 @@ import { MARCAS } from '../_shared/marcas.ts'
 import { cuentaPuedeSalir, EN_LA_DEMO } from '../_shared/puerta.ts'
 import { revocar } from '../_shared/gmail/gmail.ts'
 import {
-  acceso, base64url, CABECERAS, cambiarCodigo, correoEntero, credenciales, DIAS_PRIMERA_VEZ, FALTA_ALTA_CRM, FalloCorreo, gmail, leerMensaje,
-  MENSAJES_POR_VUELTA, MINUTOS_AUTORIZAR, paginaDeGoogle, proximoIntento, sePuedeRepetir, type MensajeCrm, type MensajeGmail,
+  abrirMensaje, acceso, base64url, CABECERAS, cambiarCodigo, correoEntero, credenciales, DIAS_PRIMERA_VEZ, direcciones, FALTA_ALTA_CRM, FalloCorreo,
+  gmail, leerMensaje, MENSAJES_POR_VUELTA, MINUTOS_AUTORIZAR, paginaDeGoogle, proponerReglas, proximoIntento, sePuedeRepetir, type MensajeCrm,
+  type MensajeGmail, type Muestra,
 } from './correo.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -80,6 +86,9 @@ async function conPersona(req: Request, db: SupabaseClient, b: Record<string, un
   const { data: perfil } = await db.from('user_profiles').select('user_id').eq('account_id', cuenta).eq('user_id', yo).eq('active', true).maybeSingle()
   if (!perfil) return mal('Esa cuenta no es la tuya.', 403)
 
+  // CW6 · Abrir un correo y bajar un adjunto: lo pide quien puede ver ese mensaje (su RLS), a Gmail, sin guardarlo.
+  if (b.accion === 'leer' || b.accion === 'adjunto') return await abrir(sb, db, cuenta, b)
+
   const compartido = b.compartido === true || typeof b.buzon === 'string'
   if (compartido && !(await esAdmin(db, cuenta, yo))) {
     return mal('Los buzones compartidos del despacho los conecta y desconecta un administrador del CRM.', 403)
@@ -126,7 +135,106 @@ async function conPersona(req: Request, db: SupabaseClient, b: Record<string, un
     const cual = compartido ? 'ese buzón' : 'tu correo'
     return json({ ok: true, texto: avisado ? `Desconectado: el CRM ya no lee ni envía desde ${cual}.` : 'Desconectado en Sumied. Google no ha contestado; si quieres, quita también a Sumied en la cuenta de Google › Seguridad.' })
   }
+  if (b.accion === 'reglas_propuestas' && typeof b.buzon === 'string') return await reglasPropuestas(db, cuenta, b.buzon)
   return mal('No sé hacer eso.', 400)
+}
+
+// ── CW6 · Abrir un correo (cuerpo y adjuntos, de Gmail, sin guardarlos) ────────────────────────────────────────────
+
+/** Tamaño máximo de un adjunto que se baja por aquí; lo más grande, desde Gmail. */
+const MAX_ADJUNTO = 20 * 1024 * 1024
+/** Imágenes en línea (logos, firmas) que se meten en el correo al abrirlo: cuántas y de qué tamaño como mucho. */
+const MAX_EN_LINEA = 8, MAX_EN_LINEA_BYTES = 400 * 1024
+
+async function abrir(sb: SupabaseClient, db: SupabaseClient, cuenta: string, b: Record<string, unknown>): Promise<Response> {
+  // Con la sesión de la persona: si no puede ver el mensaje (RLS), no existe para ella.
+  const { data: m } = await sb.from('conta_crm_canal_mensaje').select('id, account_id, buzon_id, gmail_id, proveedor_id')
+    .eq('id', String(b.mensaje ?? '')).eq('account_id', cuenta).maybeSingle()
+  if (!m) return mal('Ese correo no está en tu CRM.')
+  if (!m.buzon_id) return mal('Este mensaje no es de un correo conectado (WhatsApp o escrito a mano): no hay nada más que abrir.')
+  let token: string
+  try { token = await accesoDe(db, { id: m.buzon_id }) } catch (e) {
+    return mal(e instanceof Error ? `No se puede abrir en Gmail: ${e.message}` : 'No se puede abrir en Gmail.')
+  }
+  try {
+    let gid = m.gmail_id as string | null
+    if (!gid && m.proveedor_id && !String(m.proveedor_id).startsWith('gmail:')) {
+      const q = new URLSearchParams({ q: `rfc822msgid:${m.proveedor_id}`, maxResults: '1', includeSpamTrash: 'true' })
+      gid = (await gmail<{ messages?: { id: string }[] }>(fetch, token, `/messages?${q}`)).messages?.[0]?.id ?? null
+    } else if (!gid && m.proveedor_id) gid = String(m.proveedor_id).split(':').pop() ?? null
+    if (!gid) return mal('Gmail ya no tiene este correo (se borró del buzón).')
+
+    if (b.accion === 'adjunto') {
+      const id = String(b.adjunto ?? '')
+      const r = await gmail<{ data?: string; size?: number }>(fetch, token, `/messages/${gid}/attachments/${encodeURIComponent(id)}`)
+      if (!r.data) return mal('Gmail no ha dado ese adjunto.')
+      if ((r.size ?? 0) > MAX_ADJUNTO) return mal('El adjunto es muy grande para abrirlo aquí: ábrelo en Gmail.')
+      return json({ ok: true, datos: r.data })
+    }
+
+    const full = await gmail<MensajeGmail>(fetch, token, `/messages/${gid}?format=full`)
+    const c = abrirMensaje(full)
+    // Las imágenes en línea (cid:) se meten en el html como data:, para que el correo se vea como en Gmail.
+    if (c.html) {
+      const enLinea = c.adjuntos.filter((a) => a.enLinea && /^image\//.test(a.tipo) && a.tamano <= MAX_EN_LINEA_BYTES && c.html!.includes(`cid:${a.enLinea}`)).slice(0, MAX_EN_LINEA)
+      for (const a of enLinea) {
+        try {
+          const r = await gmail<{ data?: string }>(fetch, token, `/messages/${gid}/attachments/${encodeURIComponent(a.id)}`)
+          if (r.data) c.html = c.html!.split(`cid:${a.enLinea}`).join(`data:${a.tipo};base64,${r.data.replace(/-/g, '+').replace(/_/g, '/')}`)
+        } catch { /* se queda sin esa imagen */ }
+      }
+      c.adjuntos = c.adjuntos.filter((a) => !(a.enLinea && enLinea.includes(a)))
+    }
+    if (!m.gmail_id) await db.from('conta_crm_canal_mensaje').update({ gmail_id: gid }).eq('id', m.id)
+    return json({ ok: true, correo: c })
+  } catch (e) {
+    const f = e instanceof FalloCorreo ? e : new FalloCorreo('otro', String(e))
+    if ((f as FalloCorreo & { estado?: number }).estado === 404) return mal('Gmail ya no tiene este correo (se borró del buzón).')
+    return mal(`Gmail no ha contestado: ${f.message}`)
+  }
+}
+
+// ── CW6 · Reglas sacadas de las etiquetas de un buzón compartido ───────────────────────────────────────────────────
+
+async function reglasPropuestas(db: SupabaseClient, cuenta: string, buzon: string): Promise<Response> {
+  const { data: bz } = await db.from('conta_crm_canal_buzon').select(COLUMNAS).eq('id', buzon).eq('account_id', cuenta).eq('compartido', true).maybeSingle()
+  if (!bz || (bz as Buzon).estado !== 'conectada') return mal('Ese buzón compartido no está conectado.')
+  try {
+    const token = await accesoDe(db, bz as Buzon)
+    const dominio = String((bz as Buzon).correo ?? '').split('@')[1]
+    const { labels } = await gmail<{ labels?: { id: string; name: string; type?: string }[] }>(fetch, token, '/labels')
+    const delUsuario = (labels ?? []).filter((l) => l.type === 'user').slice(0, 40)
+    const muestras: Muestra[] = []
+    for (const l of delUsuario) {
+      const q = new URLSearchParams({ labelIds: l.id, maxResults: '25' })
+      const ids = (await gmail<{ messages?: { id: string }[] }>(fetch, token, `/messages?${q}`)).messages ?? []
+      const dirs: string[][] = []
+      for (const { id } of ids) {
+        const p = new URLSearchParams({ format: 'metadata' })
+        for (const h of ['To', 'Cc', 'Delivered-To', 'X-Original-To']) p.append('metadataHeaders', h)
+        const m = await gmail<MensajeGmail>(fetch, token, `/messages/${id}?${p}`)
+        dirs.push((m.payload?.headers ?? []).flatMap((h) => direcciones(h.value)))
+      }
+      if (dirs.length) muestras.push({ etiqueta: l.name, direcciones: dirs })
+    }
+    const propuestas = proponerReglas(muestras, dominio ? [dominio] : [])
+    const [{ data: personas }, { data: reglas }] = await Promise.all([
+      db.rpc('conta_crm_canal_personas', { p_cuenta: cuenta }),
+      db.from('conta_crm_canal_correo_regla').select('direccion').eq('buzon_id', buzon),
+    ])
+    const tiene = new Set((reglas ?? []).map((r) => String(r.direccion).toLowerCase()))
+    const porCorreo = new Map(((personas ?? []) as { correo: string; nombre: string }[]).map((p) => [p.correo, p]))
+    const vistas = new Set<string>()
+    return json({
+      ok: true, etiquetas: delUsuario.length,
+      propuestas: propuestas.filter((p) => !vistas.has(p.direccion) && vistas.add(p.direccion)).map((p) => ({
+        ...p, persona: porCorreo.get(p.direccion)?.correo ?? null, persona_nombre: porCorreo.get(p.direccion)?.nombre ?? null,
+        ya_hay_regla: tiene.has(p.direccion),
+      })),
+    })
+  } catch (e) {
+    return mal(e instanceof Error ? `No se han podido leer las etiquetas: ${e.message}` : 'No se han podido leer las etiquetas.')
+  }
 }
 
 // ── La vuelta de Google ────────────────────────────────────────────────────────────────────────────────────────────
@@ -213,6 +321,14 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon) {
   const token = await accesoDe(db, bz)
   const otros = await delDespacho(db, bz)
   const { ids, hasta } = await idsNuevos(token, bz.history_id)
+  // CW6 · Los nombres de las etiquetas del usuario (Label_12 → «altas@»), una vez por vuelta.
+  const etiquetas = new Map<string, string>()
+  if (ids.length) {
+    try {
+      const { labels } = await gmail<{ labels?: { id: string; name: string; type?: string }[] }>(fetch, token, '/labels')
+      for (const l of labels ?? []) if (l.type === 'user') etiquetas.set(l.id, l.name)
+    } catch { /* sin nombres: el correo entra igual */ }
+  }
   // Se trabaja en tandas, y el historyId solo avanza si se ha leído todo (lo que queda, en la siguiente vuelta).
   const tanda = ids.slice(0, MENSAJES_POR_VUELTA)
   const mensajes: MensajeCrm[] = []
@@ -221,7 +337,7 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon) {
     for (const h of CABECERAS) q.append('metadataHeaders', h)
     try {
       const m = await gmail<MensajeGmail>(fetch, token, `/messages/${id}?${q}`)
-      const leido = leerMensaje(m, bz.correo ?? '', otros)
+      const leido = leerMensaje(m, bz.correo ?? '', otros, etiquetas)
       if (leido && leido.contactos.length) mensajes.push(leido)
     } catch (e) {
       if (e instanceof FalloCorreo && (e as FalloCorreo & { estado?: number }).estado === 404) continue // borrado entre medias
@@ -235,6 +351,13 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon) {
     const d = data as typeof r
     r = { apuntados: r.apuntados + d.apuntados, repetidos: r.repetidos + d.repetidos, sin_ficha: r.sin_ficha + d.sin_ficha, prospectos: r.prospectos + (d.prospectos ?? 0),
       por_clasificar: r.por_clasificar + (d.por_clasificar ?? 0) }
+  }
+  // CW6 · De lo que se ha guardado: su id en este Gmail, sus etiquetas y si trae adjuntos (para la bandeja).
+  for (let i = 0; i < mensajes.length; i += 200) {
+    const { error } = await db.rpc('conta_crm_canal_correo_detalles', {
+      p_buzon: bz.id, p_mensajes: mensajes.slice(i, i + 200).map((m) => ({ id: m.id, gmail_id: m.gmail_id, etiquetas: m.etiquetas, adjuntos: m.adjuntos })),
+    })
+    if (error) console.error('[conta-crm-correo-gmail] no se han podido apuntar los detalles:', error.message)
   }
   const todo = ids.length <= MENSAJES_POR_VUELTA
   await db.from('conta_crm_canal_buzon').update({

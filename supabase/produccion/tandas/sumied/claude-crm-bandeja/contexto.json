@@ -1,0 +1,19 @@
+{
+ "_que": "CW6 · La bandeja buena del CRM · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: la 1850 solo añade (tres columnas que admiten nulos a conta_crm_canal_mensaje, un índice y funciones nuevas). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-11T18:30Z",
+ "tanda": {
+  "supabase/migrations/20261211T1850_cw6_crm_bandeja.sql": "df463a8bab6992e442a0ca83c7bd509c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
