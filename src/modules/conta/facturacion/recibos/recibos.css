@@ -44,6 +44,10 @@
 .e9 .resumen .es{align-self:flex-start}
 .e9 .leido{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ok)}
 .e9 .leido svg{width:13px;height:13px}
+/* E9c · Con «Situación de cobros (PDF)» en la barra, a 1366 la lectura se recorta (con su texto entero al pasar el ratón): nada se sale. */
+.e9 .leido{min-width:0;flex-shrink:1}
+.e9 .leido .lt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.e9 .tb .tbtn,.e9 .tb .der{flex-shrink:0}
 .e9 .apag{flex-shrink:0;display:flex;align-items:center;gap:16px;padding:5px 14px;background:#FFF6E3;border-bottom:1px solid #F0D49A;color:#6B4400;font-size:12px;white-space:nowrap;min-width:0}
 /* A 1366 no cabe entero: cada aviso se recorta con «…» y dice el texto entero al pasar el ratón; nunca desaparece. */
 .e9 .apag>span{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto}
@@ -211,6 +215,9 @@
 .e9 .hecho .cerrar{display:inline-flex;padding:2px;border-radius:4px}
 .e9 .hecho .cerrar:hover{background:rgba(0,0,0,.06)}
 .e9 .hecho .cerrar svg{color:#14532D;width:14px;height:14px}
+/* E9c · El PDF que no se ha podido hacer: el mismo aviso, en rojo, y no se va solo. */
+.e9 .hecho.mal{background:#FDECEA;color:#8C1D18;border-bottom-color:#F1B8B3}
+.e9 .hecho.mal svg,.e9 .hecho.mal .cerrar svg{color:#B3261E}
 .e9 .apag{overflow:hidden}
 .e9 .apag>span{flex:0 1 auto}
 .e9 .apag .t{white-space:nowrap}

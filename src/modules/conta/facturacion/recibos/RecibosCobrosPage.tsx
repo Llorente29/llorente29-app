@@ -24,10 +24,13 @@
 // su ficha) y la vista previa del mensaje. «Enviar el aviso» NO manda nada a ningún cliente: con «Reclamar solo» apagado
 // (de serie; solo lo enciende Julio) no sale ningún aviso, y encendido Sumied aún no tiene el envío. Lo dice en el diálogo,
 // con contenido (regla 8). No escribe nada en la base.
+// E9c · «Situación de cobros (PDF)» en la barra (maqueta e9_pdf_v2 aprobada el 11/12): genera el informe de la empresa
+// elegida a fecha de hoy con lo que ha leído la pantalla y lo descarga (situacionDescarga.ts, cargado al pulsar). No se
+// envía a nadie. Arriba dice qué se ha descargado y con qué cifra, o por qué no (regla 8).
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Ban, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
+import { AlertTriangle, Ban, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -238,6 +241,25 @@ export default function RecibosCobrosPage() {
     }
   }
 
+  // E9c · El informe «Situación de cobros» en PDF: se descarga, no se envía.
+  const [haciendoPdf, setHaciendoPdf] = useState(false)
+  const [falloPdf, setFalloPdf] = useState<string | null>(null)
+  const pdfSituacion = async () => {
+    if (!datos || !empresa || haciendoPdf) return
+    setHaciendoPdf(true)
+    setFalloPdf(null)
+    setHecho(null)
+    try {
+      const { descargarSituacion } = await import('./situacionDescarga')
+      const r = await descargarSituacion(empresa, { gocardlessLeidoAt: datos.recibos.gocardless_leido_at, bancos: datos.recibos.bancos })
+      setHecho(r.frase)
+    } catch (e) {
+      setFalloPdf(`No se ha podido hacer la situación de cobros: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setHaciendoPdf(false)
+    }
+  }
+
   const excel = () => {
     const cab = solo ? ['Recibo', 'Cliente', 'NIF', 'Debe', 'Por qué se devolvió', 'Antigüedad', 'Dónde va', 'Qué pasa después']
       : ['Recibo', 'Cliente', 'NIF', 'Cómo paga', 'Cargo', 'Importe', 'Cobrado', 'Debe', 'Estado', 'Factura']
@@ -276,8 +298,12 @@ export default function RecibosCobrosPage() {
         <span className="tsep" />
         <button type="button" className="tbtn g" onClick={() => window.print()}><Printer aria-hidden="true" />Imprimir</button>
         <button type="button" className="tbtn g" onClick={excel} disabled={!lista.length}><Download aria-hidden="true" />Excel</button>
+        <button type="button" className="tbtn g" onClick={() => void pdfSituacion()} disabled={!datos || haciendoPdf} data-situacion-pdf=""
+          title="Descarga el informe de la empresa a fecha de hoy: lo que te deben, el impago y qué hacer. No se envía a nadie.">
+          <FileText aria-hidden="true" />{haciendoPdf ? 'Haciendo el PDF…' : 'Situación de cobros (PDF)'}
+        </button>
         <span className="tsep" />
-        {leido && <span className={`leido${leido.bien ? '' : ' viejo'}`} data-leido=""><CircleDollarSign aria-hidden="true" />{leido.texto}</span>}
+        {leido && <span className={`leido${leido.bien ? '' : ' viejo'}`} data-leido="" title={leido.texto}><CircleDollarSign aria-hidden="true" /><span className="lt">{leido.texto}</span></span>}
         <div className="der">
           <button type="button" className="btn" onClick={() => navigate(rutaFacturarMes(empresa, mes))}><Euro aria-hidden="true" />Facturar lo cobrado</button>
         </div>
@@ -285,7 +311,13 @@ export default function RecibosCobrosPage() {
 
       {/* Lo hecho: flota encima del contenido, debajo de la barra de herramientas (no empuja la lista) y se va solo a los 6 s. */}
       <div className="flota">
-        {hecho && (
+        {falloPdf && (
+          <div className="hecho mal" role="alert" data-fallo-pdf="">
+            <AlertTriangle aria-hidden="true" /><span className="t" title={falloPdf}>{falloPdf}</span>
+            <button type="button" className="cerrar" aria-label="Quitar el aviso" onClick={() => setFalloPdf(null)}><X aria-hidden="true" /></button>
+          </div>
+        )}
+        {!falloPdf && hecho && (
           <div className="hecho" role="status" data-hecho="">
             <CircleCheck aria-hidden="true" /><span className="t" title={hecho}>{hecho}</span>
             <button type="button" className="cerrar" aria-label="Quitar el aviso" onClick={() => setHecho(null)}><X aria-hidden="true" /></button>
