@@ -22,9 +22,11 @@
 // bank_movement (bank_concept, treasury_account_id) por conta_banco_cobro_movement_id_fkey, treasury_account (name,
 // short_name) por bank_movement_treasury_account_id_fkey, conta_banco_cobro_recibo (movement_id, gc_id) y
 // conta_banco_cobro_decidir(p_movement, p_party, p_ninguno, p_quien_nombre).
-// E9b · paso 3 · Al guardar, el recibo queda bien del todo en ese momento (Julio, 10/12, 16:47): después del cruce K14,
-// conta_recibos_control_rehacer(p_company, p_mes) (la 20261210T1700) rehace los recibos con conta_recibos_control_igualar
-// tal cual —lo de la lectura de la noche— desde el mes del recibo hasta el que viene. Y la pantalla lee, con los recibos,
+// E9b · paso 3 · Al guardar, el recibo queda bien del todo en ese momento (Julio, 10/12, 16:47). E9f (11/12): ya no lo
+// pide la pantalla: lo hace la base sola al confirmar cada escritura de lo pagado (los disparadores e9f_recibos_al_dia de
+// la 20261211T1045: el movimiento decidido y el cruce K14 rehacen los recibos de los meses tocados con
+// conta_recibos_control_igualar tal cual). Así lo hacen también K14 del servidor, Bancos, la otra vía y cualquier
+// corrección, sin un camino que se quede fuera. Y la pantalla lee, con los recibos,
 // lo que dejó K14 en cada entrada del banco casada del mes (conta_banco_cobro: movement_id, recargo, cobro, mes, estado):
 // con eso separa en la línea del banco lo que paga lo devuelto (y su recargo) de lo que es cobro del mes. Comprobados
 // contra el esquema de producción el 10/12 (la función, en la tanda de esta rama).
@@ -174,22 +176,17 @@ export async function leerMovimientos(empresa: string, desde: string): Promise<M
 }
 
 /**
- * Paso 3 · «Guardar»: el movimiento es de este cliente (conta_banco_cobro_decidir), el cruce K14 de la empresa (el mismo
- * motor) y los recibos rehechos desde el mes del recibo (conta_recibos_control_rehacer: lo de la lectura de la noche), en
- * ese momento. Devuelve lo que quedó en la base para ese movimiento.
+ * Paso 3 · «Guardar»: el movimiento es de este cliente (conta_banco_cobro_decidir) y el cruce K14 de la empresa (el mismo
+ * motor). E9f · Los recibos de los meses tocados se rehacen solos al confirmar cada una de las dos escrituras (los
+ * disparadores de la 20261211T1045), en ese momento. Devuelve lo que quedó en la base para ese movimiento.
  */
-export async function cobradoPorOtraVia(empresa: string, movimiento: string, cliente: string, mesRecibo: string): Promise<Cruzado> {
+export async function cobradoPorOtraVia(empresa: string, movimiento: string, cliente: string): Promise<Cruzado> {
   await sinNombre<string>('conta_banco_cobro_decidir', { p_movement: movimiento, p_party: cliente, p_ninguno: false, p_quien_nombre: null })
   const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^conta_[a-z_]+: /, '')
   try {
     await casarCobrosDelBanco(rpc, empresa)
   } catch (e) {
     throw new Error(`Se ha apuntado que el movimiento es de este cliente, pero el cruce con el banco ha fallado: ${motivo(e)}. Pulsa «Actualizar»: se vuelve a cruzar en la siguiente lectura del banco.`, { cause: e })
-  }
-  try {
-    await rpc<unknown>('conta_recibos_control_rehacer', { p_company: empresa, p_mes: mesRecibo })
-  } catch (e) {
-    throw new Error(`El cobro ha quedado casado con el banco, pero los recibos no se han podido rehacer: ${motivo(e)}. Hasta la lectura de la noche, lo cobrado no sale en la lista.`, { cause: e })
   }
   const [{ data: b, error: e1 }, { data: rs, error: e2 }] = await Promise.all([
     tabla('conta_banco_cobro').select('estado, fecha, importe, via, recargo, cobro').eq('movement_id', movimiento).maybeSingle(),

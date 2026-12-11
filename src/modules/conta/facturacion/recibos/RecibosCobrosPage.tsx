@@ -175,7 +175,7 @@ export default function RecibosCobrosPage() {
     setGuardando(true)
     setFallo(null)
     try {
-      const r = fraseCobrado(f, await cobradoPorOtraVia(empresa, elegido.id, f.partyId!, f.mes))
+      const r = fraseCobrado(f, await cobradoPorOtraVia(empresa, elegido.id, f.partyId!))
       recargar()
       if (!r.bien) { setFallo(r.frase); return }
       setHecho(r.frase)

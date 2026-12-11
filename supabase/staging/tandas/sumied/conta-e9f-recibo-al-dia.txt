@@ -1,0 +1,6 @@
+# E9f · El recibo guardado se pone al día cuando cambia lo pagado. La 1045 cambia conta_recibos_control_rehacer y pone
+# disparadores en las cinco tablas de lo pagado (desde la rama, en ROLLBACK; de verdad desde main al fusionar). Su prueba,
+# por los caminos (K14, K14 sin cambios, corrección de datos, otra vía y quitarla, cargo nuevo de GoCardless, tarjeta,
+# arrastrada de noviembre, fallo de rehacer), cada uno comparado con el cálculo en vivo, con la vuelta atrás dentro.
+supabase/migrations/20261211T1045_e9f_recibo_al_dia.sql
+supabase/staging/sql/20261211_e9f_recibo_al_dia_prueba.sql
