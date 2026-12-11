@@ -2,8 +2,8 @@
 --
 -- CRM05 · Vuelta atrás de la 2010: quita el trabajo de pg_cron, las funciones, los disparadores y las tablas nuevas de
 -- las tareas y los comentarios; devuelve las dos políticas de conta_crm_tarea a las de la 1830 y quita sus columnas
--- nuevas (y las dos de conta_crm_aviso). Las tareas y su historial en la ficha (1830) se quedan como estaban. El
--- bucket «conta-crm» y sus políticas se quitan si no tiene archivos (si los tiene, se dejan y lo dice).
+-- nuevas (y las dos de conta_crm_aviso). Las tareas y su historial en la ficha (1830) se quedan como estaban. Del
+-- bucket «conta-crm» se quitan sus políticas; el bucket se queda (ver abajo).
 
 do $$
 begin
@@ -12,16 +12,14 @@ begin
   end if;
 end $$;
 
+-- Las dos políticas del bucket se quitan (leen conta_crm_archivo, que se borra abajo). El bucket se queda: Supabase
+-- no deja borrarlo desde SQL («Use the Storage API»), y vacío y sin políticas no deja leer ni subir nada. Si la 2010
+-- se vuelve a aplicar, lo reutiliza (on conflict do nothing).
 do $$
 begin
-  if to_regclass('storage.buckets') is null then return; end if;
-  if exists (select 1 from storage.objects where bucket_id = 'conta-crm') then
-    raise notice 'CRM05 · el bucket conta-crm tiene archivos: se deja (con sus políticas).';
-    return;
-  end if;
+  if to_regclass('storage.objects') is null then return; end if;
   drop policy if exists conta_crm_archivo_leer on storage.objects;
   drop policy if exists conta_crm_archivo_subir on storage.objects;
-  delete from storage.buckets where id = 'conta-crm';
 end $$;
 
 -- Las políticas de la tarea, como en la 1830 (antes de que dejen de existir las funciones que usan).
