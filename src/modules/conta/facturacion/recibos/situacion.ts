@@ -18,6 +18,7 @@
 //     (hay que asignarlas)». Salen de la misma lectura que la pantalla (conta_recibos_cobros.sin_ficha).
 
 import { IMPAGADOS_DESDE, claseImpagado, euros, type CuotaClasificada } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 /** «2026-11» → «noviembre». */
@@ -134,10 +135,8 @@ const pct = (a: number, b: number) => (b > 0 ? a / b : 0)
 export const porcentaje = (a: number, b: number) => `${(Math.round(pct(a, b) * 1000) / 10).toFixed(1).replace('.', ',')} %`
 export { euros }
 
-/** Lo que cuenta para el informe: desde noviembre de 2026, sin anuladas ni lo que ya no está devuelto en GoCardless. */
-const cuenta = (c: CuotaClasificada) => c.mes >= IMPAGADOS_DESDE.slice(0, 7) && (c.situacion === 'impagado' || c.situacion === 'cubierto' || c.situacion === 'pagado')
-/** Lo que debe de una cuota: lo pendiente y lo cubierto por un cobro sin cuota (por revisar = debe). */
-const debeDe = (c: CuotaClasificada) => (c.situacion === 'pagado' ? 0 : c.debeCent + c.cubiertoCent)
+// E9d · Lo que cuenta y lo que debe cada cuota, de teDeben.ts: la misma regla que la pantalla («un único dato»).
+const cuenta = cuentaParaTeDeben
 
 /** Las cuotas sin ficha devueltas, como cuotas del motor: el pagador hace de cliente y debe lo que se devolvió. */
 export function cuotasSinFicha(xs: readonly CuotaSinFicha[], hoy: string): CuotaClasificada[] {
@@ -183,6 +182,12 @@ export function calcularSituacion(e: EntradaSituacion): Situacion {
       motivos: [...new Set(xs.map(motivoInforme))].sort((a, b) => a.localeCompare(b, 'es')), repite, reclamo, mas30, grupo }
   }).sort((a, b) => b.debeCent - a.debeCent || a.nombre.localeCompare(b.nombre, 'es'))
   const total = deben.reduce((s, c) => s + c.debeCent, 0)
+  // E9d · «Te deben» es LA cifra de teDeben.ts (la misma que la pantalla en el mes de hoy): si el reparto por cliente no
+  // da lo mismo, no hay informe.
+  const unico = teDebenHoy(cs)
+  if (unico.cent !== total || unico.clientes !== deben.length) {
+    throw new Error(`El informe no cuadra: «Te deben» es ${euros(unico.cent)} de ${unico.clientes} y por clientes sale ${euros(total)} de ${deben.length}. No se hace el PDF.`)
+  }
 
   // Impago de los dos últimos meses: lo devuelto de los cargos de ese mes (deba o ya lo haya pagado) / lo cargado ese mes.
   const devueltoDe = (mes: string) => cs.filter((c) => c.mes === mes).reduce((s, c) => s + c.cent, 0)

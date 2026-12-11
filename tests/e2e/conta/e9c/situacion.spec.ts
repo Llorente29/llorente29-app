@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // tests/e2e/conta/e9c/situacion.spec.ts
 //
-// E9c · «Recibos y cobros» › «Situación de cobros (PDF)» (maqueta e9_pdf_v2 aprobada por Julio el 11/12): el botón de la
+// E9c · «Recibos y cobros» › «Situación de cobros (PDF)». E9d: y «Devuelto: te deben» de la pantalla es «Te deben hoy» del PDF. (maqueta e9_pdf_v2 aprobada por Julio el 11/12): el botón de la
 // barra genera el informe de la empresa a fecha de hoy y lo DESCARGA (nada se envía). Se baja el PDF y se leen sus cifras:
 //   · página 1: «Situación de cobros», «A fecha de» hoy, «Te deben hoy» con sus clientes, el impago de los dos meses, lo
 //     recuperado, la antigüedad, la concentración, «Qué hacer, en este orden» (los cuatro grupos suman «Te deben») y los
@@ -114,6 +114,13 @@ test('«Situación de cobros (PDF)»: se descarga el informe de hoy y sus cifras
   const barra = await pantalla.locator('.tb').evaluate((tb) => ({ cabe: tb.scrollWidth <= tb.clientWidth + 1, boton: (() => { const b = tb.querySelector('[data-situacion-pdf]')!.getBoundingClientRect(); const t = tb.getBoundingClientRect(); return b.right <= t.right + 1 })() }))
   expect(barra, 'la barra cabe a 1366, con el botón dentro').toEqual({ cabe: true, boton: true })
   mkdirSync(DIR, { recursive: true })
+  // E9d · Un único dato (Julio, 11/12): en el mes de hoy, «Devuelto: te deben» de la pantalla es «Te deben hoy» del PDF, al
+  // céntimo, aunque los recibos guardados no lleven lo del mes anterior (la cuota de 36,30 del 3 y la de 121,00 de un cliente
+  // sin recibo este mes): la pantalla lo lee en vivo. 532,40 (lo del mes) + 36,30 + 121,00 = 689,70.
+  const teDeben = pantalla.locator('.cif').filter({ hasText: 'Devuelto: te deben' })
+  await expect(teDeben).toContainText('689,70 €')
+  await expect(pantalla.locator('[data-no-cuadra]'), 'la pantalla no dice que no cuadra').toHaveCount(0)
+  await page.screenshot({ path: `${DIR}/2_te-deben-en-la-pantalla-1366.png` })
 
   const bajada = page.waitForEvent('download', { timeout: 60_000 })
   await boton.click()
@@ -123,6 +130,7 @@ test('«Situación de cobros (PDF)»: se descarga el informe de hoy y sus cifras
   writeFileSync(`${DIR}/situacion.pdf`, pdf)
   // Regla 8: arriba, lo descargado y con qué cifra.
   await expect(pantalla.locator('[data-hecho]')).toContainText('te deben 689,70 € de 5 clientes. No se ha enviado a nadie.')
+  await expect(teDeben, 'después de descargar, la misma cifra').toContainText('689,70 €')
   expect(leidos.length, 'lo cargado se lee de conta_gc_cobro de la empresa').toBeGreaterThan(0)
   expect(leidos[0]).toContain(`company_id=eq.${Q}`)
 
@@ -138,9 +146,11 @@ test('«Situación de cobros (PDF)»: se descarga el informe de hoy y sus cifras
   // (el pagador sin ficha, opción A).
   expect(p1).toMatch(/Te deben hoy 689,70 € 5 clientes/)
   // Impago: el mes anterior 217,80 (lo pagado después incluido) de 1.089,00; este mes 375,10 de 1.500,40 (sin la anulada).
-  expect(p1).toMatch(/Impago de [a-z]+ 20,0 % 217,80 € devueltos de 1\.089 € cargados/)
-  expect(p1).toMatch(/Impago de [a-z]+ 35,5 % 532,40 € de 1\.500 € · aún llegan devoluciones/)
-  expect(p1).toMatch(/Recuperado de [a-z]+ 27,8 % 60,50 € de 217,80 € devueltos/)
+  expect(p1).toMatch(/Impago de [a-z]+ 20,0 % 217,80 € devueltos de 1\.089 € cargados por GoCardless/)
+  expect(p1).toMatch(/Impago de [a-z]+ 35,5 % 532,40 € de 1\.500 € cargados por GoCardless · aún llegan devoluciones/)
+  // E9d · Con su nombre entero: no es «Recuperado este mes» de la pantalla.
+  expect(p1).toMatch(/Recuperado de los devueltos de [a-z]+ 27,8 % 60,50 € de 217,80 € devueltos/)
+  expect(p1).not.toMatch(/Recuperado de [a-z]+ \d/)
   expect(p1).toContain('Concentración 100,0 %')
   const masDe30 = dias(`${antes}-01`, hoy()) > 30
   expect(p1).toMatch(/1 · Llamar hoy: repiten impago 1 cliente · 314,60 €/)

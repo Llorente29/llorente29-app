@@ -149,22 +149,28 @@ export function situacionCobrosPdf(JsPDF: JsPdfCtor, s: Situacion, logo: LogoEmp
   const [nov, dic] = s.impago.length === 2 ? s.impago : [null, s.impago[0] ?? null]
   const tarjetaImpago = (m: typeof nov): Tarjeta | null => m && ({
     t: `Impago de ${nombreMes(m.mes)}`, v: porcentaje(m.devueltoCent, m.cargadoCent), c: C.texto,
-    d: m.abierto ? `${euros(m.devueltoCent)} de ${euros0(m.cargadoCent)} · aún llegan devoluciones` : `${euros(m.devueltoCent)} devueltos de ${euros0(m.cargadoCent)} cargados`,
+    // E9d · «cargados por GoCardless»: no es «Se tenía que cobrar» de la pantalla (que lleva también lo que se paga por
+    // transferencia, tarjeta o Bizum), y no se puede confundir con ella.
+    d: m.abierto ? `${euros(m.devueltoCent)} de ${euros0(m.cargadoCent)} cargados por GoCardless · aún llegan devoluciones` : `${euros(m.devueltoCent)} devueltos de ${euros0(m.cargadoCent)} cargados por GoCardless`,
   })
   const r = s.recuperado
   const tarjetas: Tarjeta[] = [
     { t: 'Te deben hoy', v: euros(s.teDeben.cent), d: `${s.teDeben.clientes} ${s.teDeben.clientes === 1 ? 'cliente' : 'clientes'}`, c: C.rojo },
     ...[tarjetaImpago(nov), tarjetaImpago(dic)].filter((x): x is Tarjeta => !!x),
-    { t: `Recuperado de ${nombreMes(r.mes)}`, v: porcentaje(r.pagadoCent, r.devueltoCent), d: `${euros(r.pagadoCent)} de ${euros(r.devueltoCent)} devueltos`,
+    // E9d · Lo pagado de lo que se devolvió en ese mes, cuando sea: no es «Recuperado este mes» de la pantalla.
+    { t: `Recuperado de los devueltos de ${nombreMes(r.mes)}`, v: porcentaje(r.pagadoCent, r.devueltoCent), d: `${euros(r.pagadoCent)} de ${euros(r.devueltoCent)} devueltos`,
       c: r.devueltoCent > 0 && r.pagadoCent / r.devueltoCent < 0.2 ? C.rojo : C.verde },
   ]
   const detalles = tarjetas.map((k, i) => partir(k.d, 'Inter', 9, anchos[i] - 24))
-  const altoTarjeta = 10 + 10 * LH + 3 + 19 * 1.3 + 3 + Math.max(...detalles.map((d) => d.length)) * 9 * LH + 10 + 2
+  // E9d · El título puede ir en dos líneas («Recuperado de los devueltos de noviembre»): todas las cajas, del mismo alto.
+  const titulos = tarjetas.map((k, i) => partir(k.t, 'Inter', 10, anchos[i] - 24))
+  const lineasTitulo = Math.max(...titulos.map((t) => t.length))
+  const altoTarjeta = 10 + lineasTitulo * 10 * LH + 3 + 19 * 1.3 + 3 + Math.max(...detalles.map((d) => d.length)) * 9 * LH + 10 + 2
   let x = IZQ
   tarjetas.forEach((k, i) => {
     caja(x, y, anchos[i], altoTarjeta, 8, { borde: C.linea })
     let yy = y + 11
-    texto(k.t, x + 13, yy, 'Inter', 10, C.gris); yy += 10 * LH + 3
+    titulos[i].forEach((l, j) => texto(l, x + 13, yy + j * 10 * LH, 'Inter', 10, C.gris)); yy += lineasTitulo * 10 * LH + 3
     texto(k.v, x + 13, yy, 'InterSemi', 19, k.c, { lh: 1.3 }); yy += 19 * 1.3 + 3
     detalles[i].forEach((l) => { texto(l, x + 13, yy, 'Inter', 9, C.gris); yy += 9 * LH })
     x += anchos[i] + 10
@@ -347,6 +353,7 @@ export function situacionCobrosPdf(JsPDF: JsPdfCtor, s: Situacion, logo: LogoEmp
   const puntos: [string, string][][] = [
     [['Debe', ': el recibo se devolvió y el dinero no ha llegado ni por GoCardless ni por el banco. '], ['Pagado', ': el dinero ya está, con su fecha. No hay término medio.']],
     [['Impago del mes', ': lo devuelto de los cargos de ese mes, sobre lo cargado por GoCardless ese mes.']],
+    [['Recuperado de los devueltos de un mes', ': de lo que se devolvió de los cargos de ese mes, lo que ya se ha pagado.']],
     [['Repite', `: devolvió en dos meses o más${mesesRepite.includes(' y ') ? ` (${mesesRepite})` : ''}. `], ['Reclamó a su banco', ': rechazó el cargo (no es falta de saldo).']],
     [['', `Solo recibos desde ${desde} de ${s.desde.slice(0, 4)}.${s.lectura ? ` ${s.lectura}` : ''}`]],
     // Opción A (Julio, 11/12): lo de los pagadores sin ficha es deuda y cuenta; se dice cómo, con su cifra.
