@@ -1,0 +1,11 @@
+# CRM04 · Los informes v1 del CRM (proyecto «CRM y Renta», encargo 3). Rama claude/project-thread-wfzczc. Se ensaya y
+# se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1440  AÑADE: tablas conta_crm_inf_ajuste, _ficha, _respuesta y _estado con su RLS (la de las fichas del núcleo);
+#         el cálculo (conta_crm_inf_refrescar), los 5 informes y su detalle (conta_crm_inf_*), y dos trabajos de
+#         pg_cron nuevos (conta-crm-informes cada 2 minutos y conta-crm-informes-noche). Si están los permisos de
+#         ERP10, reclasifica y pone acc_limite en sus cuatro tablas, por nombre.
+#
+# No cambia nada que exista: del CRM solo lee. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm04-informes.sql
+supabase/migrations/20261211T1440_crm04_informes.sql
