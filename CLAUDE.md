@@ -34,6 +34,9 @@ T6. **Un solo push a staging por paso.** Si la e2e de una rama sale en rojo dos
    *Lo comprueba* `e2e-staging-conta.yml` *(job plan,* `scripts/e2e/dos-rojas.mjs`*):
    la tercera e2e de push no corre. La desbloquea una e2e en verde lanzada a mano
    por Julio.*
+   *W13 (10/12): el guardián solo frena los push; a mano (Run workflow, con la
+   rama y «Como un push» marcado) nunca se frena, y es como se desbloquea. Solo
+   cuenta como roja una e2e que corrió pruebas: un run parado en* `plan` *no.*
    *Si la e2e de un push necesita lo que añade la tanda de la rama,* empuja
    primero la base sola (no lanza e2e), lanza su «Aplicar SQL en staging» y
    después empuja el resto: con la regla T9 la prueba de staging espera a la e2e,

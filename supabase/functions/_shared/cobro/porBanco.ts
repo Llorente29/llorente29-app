@@ -16,6 +16,15 @@
 //   · el TPV (Comercia Global Payments) va aparte: es el total de un día, «Cobrado con tarjeta, sin asignar». No se
 //     reparte ni se adivina.
 //
+// K14f (10/12) · SI EL COBRO YA TIENE FACTURA, PAGA ESA FACTURA. Se factura lo que se cobra; la excepción, rara, es la
+// factura hecha antes de cobrar (QBO tiene así unas pocas de noviembre, hechas en ERP10 mientras se montaba el sistema).
+// Antes de repartir un cobro entre recibos, el motor mira si paga una factura ya hecha del mismo cliente (en Sumied o
+// leída de ERP10): el total de la factura (o el de varias) igual al cobro, al céntimo, y la fecha de la factura cerca de
+// la del cobro (facturaPrevia). Si la paga, el cobro queda unido a esa factura, no es cobro del mes (no se vuelve a
+// facturar) y solo da por pagados los recibos que esa factura cubre según sus líneas (recibosDeLaFactura); si una línea
+// no dice cuál, ninguno se da por pagado por suposición. Lo que una persona decidió en «Facturar el mes» («Paga una
+// factura que ya existe») manda sobre la búsqueda. Sin factura previa, como siempre (la regla del 26/11).
+//
 // Lo prueba tests/unit/modules/conta/k14/porBanco.test.ts (todo inventado, T11).
 
 export type Via = 'transferencia' | 'traspaso' | 'bizum' | 'cajero' | 'tarjeta' | 'gocardless' | 'otra'
@@ -40,6 +49,33 @@ export type Estado = 'casado' | 'por_confirmar' | 'sin_cliente' | 'tarjeta' | 'g
 /** Lo que decidió una persona de una entrada: es de este cliente, o de ninguno (partyId null). */
 export interface Decision { partyId: string | null }
 
+/** K14f · Una línea de una factura ya hecha: su texto y su total con el IVA, en céntimos; y si es el recargo de devolución. */
+export interface LineaFactura { texto: string; totalCent: number; recargo: boolean }
+
+/** K14f · Una factura ya hecha de un cliente (Sumied o la lectura de ERP10) que un cobro del banco puede pagar. */
+export interface FacturaPrevia {
+  /** Como se enseña: «2026/1/2746». */
+  numero: string
+  /** Los otros nombres con que la puede citar una decisión de «Facturar el mes» («1/2746»). */
+  alias: string[]
+  origen: 'erp10' | 'sumied'
+  partyId: string
+  /** AAAA-MM-DD */
+  fecha: string
+  totalCent: number
+  lineas: LineaFactura[]
+}
+
+/** K14f · Desde cuándo se busca factura previa: desde noviembre solo se factura lo cobrado (antes, todo se facturaba en ERP10). */
+export const DESDE_FACTURA_PREVIA = '2026-11-01'
+/**
+ * K14f · Cuánto antes y cuánto después del cobro puede estar la factura. Medido con QBO el 10/12 (443 entradas, 535
+ * facturas): las dos que de verdad paga un cobro de noviembre están a 0 y a 5 días después; la siguiente que encaja por
+ * importe está 35 días antes y es otra cosa (una cuota de septiembre ya pagada con tarjeta). 20 días antes la deja fuera.
+ */
+export const DIAS_ANTES_FACTURA = 20
+export const DIAS_DESPUES_FACTURA = 15
+
 export interface Aplicacion { gcId: string; importeCent: number }
 
 export interface Casado {
@@ -61,6 +97,8 @@ export interface Casado {
   mes: string
   /** E9e · Quién paga, según el concepto (transferencia, traspaso o Bizum); si no lo dice, null. Solo se enseña: no cambia qué casa. */
   ordenante: string | null
+  /** K14f · Las facturas ya hechas que paga («2026/1/2746»). Con alguna, no hay cobro del mes: no se vuelve a facturar. */
+  facturas: string[]
 }
 
 // ── La vía y quién paga, del concepto ───────────────────────────────────────────────────────────────────────────────
@@ -276,6 +314,71 @@ export function aplicar(importeCent: number, fecha: string, recibos: readonly Re
   return { recibos: pagados, recargoCent, cobroCent: queda - recargoCent }
 }
 
+// ── K14f · ¿Paga una factura ya hecha? ─────────────────────────────────────────────────────────────────────────────
+
+const dias = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
+const MESES_LINEA = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE']
+/** El mes que nombra el texto de una línea («GESTION LABORAL MES DE OCTUBRE» → 10), o null. */
+export function mesDeLaLinea(texto: string): number | null {
+  const t = texto.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  const i = MESES_LINEA.findIndex((m) => new RegExp(`\\b${m}\\b`).test(t))
+  return i < 0 ? null : i + 1
+}
+
+/**
+ * Las facturas ya hechas que paga una entrada de un cliente: las suyas, que no paga otra entrada, con la fecha entre
+ * DIAS_ANTES_FACTURA antes y DIAS_DESPUES_FACTURA después del cobro, y cuyo total es el del cobro al céntimo. Si hay
+ * varias del mismo importe, la de fecha más cercana (a la misma distancia, ninguna: no se adivina). Si ninguna da el
+ * importe sola, dos o tres que lo sumen, si solo hay una forma. Sin ninguna, [].
+ */
+export function facturaPrevia(e: EntradaBanco, partyId: string, facturas: readonly FacturaPrevia[], usadas: ReadonlySet<string> = new Set()): FacturaPrevia[] {
+  const suyas = facturas.filter((f) => f.partyId === partyId && !usadas.has(f.numero) && f.totalCent > 0
+    && dias(e.fecha, f.fecha) >= -DIAS_ANTES_FACTURA && dias(e.fecha, f.fecha) <= DIAS_DESPUES_FACTURA)
+  const iguales = suyas.filter((f) => f.totalCent === e.importeCent)
+    .sort((a, b) => Math.abs(dias(e.fecha, a.fecha)) - Math.abs(dias(e.fecha, b.fecha)))
+  if (iguales.length === 1) return [iguales[0]]
+  if (iguales.length > 1) {
+    return Math.abs(dias(e.fecha, iguales[0].fecha)) < Math.abs(dias(e.fecha, iguales[1].fecha)) ? [iguales[0]] : []
+  }
+  const formas: FacturaPrevia[][] = []
+  const xs = suyas.filter((f) => f.totalCent < e.importeCent)
+  for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) {
+    if (xs[i].totalCent + xs[j].totalCent === e.importeCent) formas.push([xs[i], xs[j]])
+    for (let k = j + 1; k < xs.length; k++) if (xs[i].totalCent + xs[j].totalCent + xs[k].totalCent === e.importeCent) formas.push([xs[i], xs[j], xs[k]])
+  }
+  return formas.length === 1 ? formas[0].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.numero.localeCompare(b.numero)) : []
+}
+
+/**
+ * Los recibos sin cobrar que cubre una factura, según sus líneas: cada línea (que no sea el recargo) con el importe de UN
+ * recibo del cliente de hasta el día del cobro. Si varios recibos tienen ese importe, el del mes que nombra la
+ * línea; si así tampoco hay uno solo, esa línea no da ninguno por pagado (no se adivina). El recargo, lo de sus líneas de
+ * recargo.
+ */
+export function recibosDeLaFactura(f: FacturaPrevia, recibos: readonly ReciboSinCobrar[], hasta: string): { recibos: Aplicacion[]; recargoCent: number } {
+  const libres = [...recibos].filter((r) => r.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))
+  const tomados = new Set<string>()
+  const out: Aplicacion[] = []
+  for (const l of f.lineas.filter((x) => !x.recargo)) {
+    let cs = libres.filter((r) => !tomados.has(r.gcId) && r.importeCent === l.totalCent)
+    if (cs.length > 1) {
+      const m = mesDeLaLinea(l.texto)
+      cs = m == null ? [] : cs.filter((r) => Number(r.fecha.slice(5, 7)) === m)
+    }
+    if (cs.length !== 1) continue
+    tomados.add(cs[0].gcId)
+    out.push({ gcId: cs[0].gcId, importeCent: cs[0].importeCent })
+  }
+  return { recibos: out, recargoCent: f.lineas.filter((x) => x.recargo).reduce((t, x) => t + x.totalCent, 0) }
+}
+
+/** K14f · «2026/1/2746», o «las facturas 2026/1/2746 y 2026/1/2747». */
+export function fraseFacturas(numeros: readonly string[]): string {
+  if (!numeros.length) return ''
+  if (numeros.length === 1) return `Paga la factura ${numeros[0]}`
+  return `Paga las facturas ${numeros.slice(0, -1).join(', ')} y ${numeros[numeros.length - 1]}`
+}
+
 // ── Todo el extracto ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -284,14 +387,26 @@ export function aplicar(importeCent: number, fecha: string, recibos: readonly Re
  * que decidió una persona («Sí, es este», «Es otro…», «No es de ningún cliente») manda sobre el motor.
  */
 export function casarExtracto(entradas: readonly EntradaBanco[], clientes: readonly ClienteBanco[], recibos: readonly ReciboSinCobrar[],
-  decisiones: ReadonlyMap<string, Decision> = new Map()): Casado[] {
+  decisiones: ReadonlyMap<string, Decision> = new Map(),
+  /** K14f · Las facturas ya hechas de los clientes (Sumied y la lectura de ERP10) que un cobro puede pagar. */
+  facturas: readonly FacturaPrevia[] = [],
+  /** K14f · Lo que decidió una persona en «Facturar el mes»: esta entrada paga estas facturas («1/2746»). Manda sobre la búsqueda. */
+  pagaDecidida: ReadonlyMap<string, readonly string[]> = new Map()): Casado[] {
+  // La misma factura leída dos veces (la traída a Sumied y la lectura de ERP10) cuenta una vez: la que trae más líneas.
+  const unicas = new Map<string, FacturaPrevia>()
+  for (const f of facturas) { const y = unicas.get(f.numero); if (!y || f.lineas.length > y.lineas.length) unicas.set(f.numero, f) }
+  facturas = [...unicas.values()]
+  const porNombre = new Map<string, FacturaPrevia>()
+  for (const f of facturas) for (const n of [f.numero, ...f.alias]) if (!porNombre.has(n)) porNombre.set(n, f)
+  // Las que ya paga una decisión de una persona no las coge la búsqueda para otra entrada.
+  const usadas = new Set<string>([...pagaDecidida.values()].flatMap((ns) => ns.map((n) => porNombre.get(n)?.numero ?? n)))
   const pendientes = new Map<string, ReciboSinCobrar[]>()
   for (const r of recibos) pendientes.set(r.partyId, [...(pendientes.get(r.partyId) ?? []), r])
   const out: Casado[] = []
   for (const e of [...entradas].filter((x) => x.importeCent > 0).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id))) {
     const via = viaDe(e.concepto)
     const base = { entradaId: e.id, fecha: e.fecha, importeCent: e.importeCent, via, mes: e.fecha.slice(0, 7), recibos: [] as Aplicacion[], recargoCent: 0, cobroCent: 0,
-      ordenante: ordenanteYTexto(e.concepto).ordenante }
+      ordenante: ordenanteYTexto(e.concepto).ordenante, facturas: [] as string[] }
     if (via === 'gocardless') { out.push({ ...base, estado: 'gocardless', partyId: null, porque: 'Abono de GoCardless: sus cobros ya están en Sumied' }); continue }
     if (via === 'tarjeta') { out.push({ ...base, estado: 'tarjeta', partyId: null, porque: 'Total de un día del TPV: cobrado con tarjeta, sin asignar' }); continue }
     const d = decisiones.get(e.id)
@@ -299,6 +414,33 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
     const q: Quien = d ? { estado: 'casado', partyId: d.partyId, porque: 'Lo confirmó una persona' } : quienEs(e, clientes, pendientes)
     if (q.estado === 'casado' && q.partyId) {
       const suyos = pendientes.get(q.partyId) ?? []
+      // K14f · Primero, si paga una factura ya hecha: la que decidió una persona o la que encaja (mismo cliente, mismo total).
+      const decididas = pagaDecidida.get(e.id)
+      const previas = decididas ? decididas.flatMap((n) => { const f = porNombre.get(n); return f ? [f] : [] }) : facturaPrevia(e, q.partyId, facturas, usadas)
+      // Antes de noviembre todo se facturaba en ERP10: la factura que encaja con un cobro de entonces es la suya (queda
+      // usada, para que no la coja un cobro de después), pero el cobro se casa como siempre.
+      const cuenta = decididas?.length || (previas.length && e.fecha >= DESDE_FACTURA_PREVIA)
+      if (!cuenta) for (const f of previas) usadas.add(f.numero)
+      if (cuenta) {
+        const numeros = decididas?.length ? decididas.map((n) => porNombre.get(n)?.numero ?? n) : previas.map((f) => f.numero)
+        let quedan = suyos
+        const pagados: Aplicacion[] = []
+        let recargoCent = 0
+        // Una factura de otro cliente (lo decidió una persona) no cubre recibos de este.
+        for (const f of previas.filter((x) => x.partyId === q.partyId)) {
+          const c = recibosDeLaFactura(f, quedan, e.fecha)
+          const ids = new Set(c.recibos.map((r) => r.gcId))
+          quedan = quedan.filter((r) => !ids.has(r.gcId))
+          pagados.push(...c.recibos)
+          recargoCent += c.recargoCent
+        }
+        for (const n of numeros) usadas.add(n)
+        pendientes.set(q.partyId, quedan)
+        const porque = decididas?.length ? `${q.porque} · ${fraseFacturas(numeros)}, que ya existe (lo decidió una persona)`
+          : `${q.porque} · ${fraseFacturas(numeros)}, que ya existe: mismo cliente y mismo importe`
+        out.push({ ...base, estado: 'casado', partyId: q.partyId, porque, recibos: pagados, recargoCent: Math.min(recargoCent, e.importeCent), cobroCent: 0, facturas: numeros })
+        continue
+      }
       const a = aplicar(e.importeCent, e.fecha, suyos)
       const pagados = new Set(a.recibos.map((r) => r.gcId))
       pendientes.set(q.partyId, suyos.filter((r) => !pagados.has(r.gcId)))
