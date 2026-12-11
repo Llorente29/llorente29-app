@@ -1,0 +1,164 @@
+/// <reference lib="dom" />
+// tests/e2e/conta/e8/modificar.spec.ts
+//
+// E8 · Modificar una factura emitida desde su ficha (maqueta E8 aprobada por Julio el 09/12), contra staging, con la cuenta
+// del núcleo (semilla K02) en su gestoría y el aspecto nuevo, a 1440 × 900. Con la forma del caso que lo originó (una
+// factura hecha a un cliente que no era), todo inventado (T11): los dos clientes de la semilla K05.
+//   0. Por la API, con la sesión de la persona (la misma RLS que la pantalla): una factura emitida de hoy, al «Uno», con
+//      dos conceptos (180 € y 20 € al 21 %), por el camino de siempre (conta_venta_guardar y conta_venta_emitir).
+//   1. Consulta: la línea de las tres condiciones en verde y el botón «Modificar».
+//   2. Modificando: el cliente pasa al «Dos» y el primer concepto a 200 €; lo cambiado en naranja con «antes: …», el
+//      número fijo, el total y el asiento que se genera en vivo (la 430 nueva).
+//   3. Confirmar: antes → después, lo que hará Sumied; «Guardar los cambios».
+//   4. Guardada: la frase (regla 8) con el mismo número, «Modificada el … por …» y el historial con su antes y su después.
+//      En la base: el mismo número, el cliente y el total nuevos, y su asiento con la 430 del «Dos» por el total.
+//   5. No se puede: con la respuesta de «¿se puede?» simulada como si ya estuviera en VeriFactu (staging no envía nada a
+//      VeriFactu), el aviso con su frase y «Hacer la rectificativa» en lugar de «Modificar». La frase la escribe la base
+//      (probado en supabase/staging/sql/20261211_e8_modificar_emitida_prueba.sql, paso 6).
+// Las capturas, con la pantalla cargada, a docs/conta/capturas/e8 (artefacto «capturas» del run).
+
+import { mkdirSync } from 'node:fs'
+import { test, expect, type Page } from '@playwright/test'
+import { entrarComo, type Sesion } from '../sesion'
+import { rest } from '../api'
+import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
+
+test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
+
+const DIR = 'docs/conta/capturas/e8'
+const UNO = 'Cliente de Prueba Emitida Uno, S.L.'
+const DOS = 'Cliente de Prueba Emitida Dos, S.L.'
+const ficha = (page: Page) => page.locator('.k-zona[data-activa="si"] [data-prueba="ficha-emitida-nucleo"]')
+const modificando = (page: Page) => page.locator('.k-zona[data-activa="si"] [data-prueba="e8-modificando"]')
+
+async function rpc<T>(s: Sesion, nombre: string, args: Record<string, unknown>): Promise<T> {
+  const r = await rest<T>(s, 'POST', `rpc/${nombre}`, args)
+  expect(r.status, `${nombre}: ${JSON.stringify(r.datos).slice(0, 400)}`).toBeLessThan(300)
+  return r.datos
+}
+async function una<T>(s: Sesion, ruta: string): Promise<T> {
+  const r = await rest<T[]>(s, 'GET', ruta)
+  expect(r.status, `GET ${ruta}: ${JSON.stringify(r.datos).slice(0, 300)}`).toBeLessThan(300)
+  expect(r.datos, `GET ${ruta}`).toHaveLength(1)
+  return r.datos[0]
+}
+
+/** Lo que había en la pantalla, en el registro (Q03). */
+async function contar(page: Page, donde: string) {
+  const x = await page.locator('.k-zona[data-activa="si"]').evaluate((el) => ({
+    condiciones: el.querySelector('[data-prueba="e8-condiciones"]')?.textContent ?? null, noSePuede: el.querySelector('[data-prueba="e8-no-se-puede"]')?.textContent ?? null,
+    aviso: el.querySelector('[data-prueba="aviso-ficha"]')?.textContent ?? null, total: el.querySelector('[data-prueba="e8-total"]')?.textContent ?? null,
+  })).catch((e) => String(e))
+  console.log(`[E8 ${donde}] ${JSON.stringify(x)}`)
+}
+
+test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y «no se puede»', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'La ficha de la emitida, en el ordenador')
+  test.setTimeout(180_000)
+  mkdirSync(DIR, { recursive: true })
+  const s = await entrarComo(page, NUCLEO.email)
+
+  // ── 0 · La factura, por el camino de siempre ──
+  const emp = await una<{ id: string }>(s, `company?select=id&account_id=eq.${NUCLEO.id}&legal_name=eq.${encodeURIComponent(GESTORIA)}`)
+  const uno = await una<{ id: string }>(s, `party?select=id&account_id=eq.${NUCLEO.id}&name=eq.${encodeURIComponent(UNO)}`)
+  const c700 = await una<{ id: string }>(s, `company_account?select=id&company_id=eq.${emp.id}&code=eq.70000000`)
+  const ivas = await rest<{ id: string; valid_from: string | null }[]>(s, 'GET', 'tax_rate?select=id,valid_from&code=eq.iva_general&rate=eq.21&company_id=is.null&order=valid_from.desc')
+  const iva = ivas.datos[0]?.id
+  expect(iva, 'el IVA general al 21 %').toBeTruthy()
+  const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
+  const g = await rpc<{ id: string }>(s, 'conta_venta_guardar', { p_company: emp.id, p_id: null, p_datos: { cliente_id: uno.id, fecha: hoy },
+    p_lineas: [{ concepto: 'Gestoría mensual', cantidad: 1, precio: 180, tipo_id: iva, cuenta_id: c700.id }, { concepto: 'Gestión laboral, octubre', cantidad: 1, precio: 20, tipo_id: iva, cuenta_id: c700.id }],
+    p_quien_nombre: 'Prueba E8' })
+  const em = await rpc<{ numero: string }>(s, 'conta_venta_emitir', { p_id: g.id, p_quien_nombre: 'Prueba E8' })
+  const se0 = await rpc<{ puede: boolean; porque: string | null }>(s, 'conta_venta_se_puede_modificar', { p_id: g.id })
+  expect(se0.puede, `la recién emitida tendría que poderse modificar: ${se0.porque}`).toBe(true)
+
+  // ── 1 · Consulta ──
+  await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
+  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await abierta(page, 'Inicio')
+  await page.goto(`/conta/ventas/facturas/${g.id}`, { timeout: 30_000 })
+  await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
+  await expect(ficha(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 })
+  const cond = ficha(page).locator('[data-prueba="e8-condiciones"]')
+  await expect(cond).toHaveAttribute('data-puede', 'si', { timeout: 20_000 })
+  await expect(cond).toContainText('No enviada a VeriFactu')
+  await expect(cond).toContainText('Trimestre sin presentar')
+  await expect(cond).toContainText('No enviada al cliente')
+  const modificar = ficha(page).locator('[data-boton="modificar"]')
+  await expect(modificar).toBeVisible()
+  await contar(page, '1 consulta')
+  await page.screenshot({ path: `${DIR}/1_consulta.png` })
+
+  // ── 2 · Modificando ──
+  await modificar.click()
+  const m = modificando(page)
+  await expect(m).toBeVisible({ timeout: 20_000 })
+  await expect(m.locator('[data-prueba="e8-chip"]')).toHaveText('Modificando')
+  await expect(m).toContainText(`Estás modificando la factura ${em.numero}. El número no cambia.`)
+  await expect(m.locator('[data-prueba="e8-numero"]')).toHaveValue(em.numero)
+  await expect(m.locator('[data-prueba="e8-total"]')).toContainText('242,00')
+  await m.locator('[data-prueba="e8-cliente"]').click()
+  await m.locator('[data-prueba="e8-cliente"]').fill('Emitida Dos')
+  await m.getByRole('option', { name: new RegExp(DOS.replace(/[.,]/g, '.')) }).click()
+  await expect(m.locator('[data-prueba="e8-nombre"]')).toHaveValue(DOS)
+  await expect(m.locator('[data-prueba="e8-antes"]').first()).toContainText('antes:')
+  const base1 = m.getByRole('textbox', { name: 'Base 1' })
+  await base1.fill('200')
+  await base1.blur()
+  await expect(m.locator('[data-prueba="e8-total"]')).toContainText('266,20')
+  await expect(m.locator('[data-prueba="e8-total"]')).toContainText('antes: 242,00')
+  await expect(m.locator('[data-prueba="e8-asiento"] tr[data-e8-cambio="si"]').first()).toBeVisible()
+  await contar(page, '2 modificando')
+  await page.screenshot({ path: `${DIR}/2_modificando.png` })
+
+  // ── 3 · Confirmar ──
+  await page.keyboard.press('F2')
+  const dlg = page.locator('[data-prueba="e8-confirmar"]')
+  await expect(dlg).toBeVisible()
+  await expect(dlg).toContainText('Lo que cambia')
+  await expect(dlg).toContainText(UNO)
+  await expect(dlg).toContainText(DOS)
+  await expect(dlg).toContainText('266,20')
+  await expect(dlg).toContainText('mismo número')
+  await page.screenshot({ path: `${DIR}/3_confirmar.png` })
+  await dlg.locator('[data-boton="guardar-los-cambios"]').click()
+
+  // ── 4 · Guardada, con su historial ──
+  await expect(m).toBeHidden({ timeout: 30_000 })
+  const aviso = ficha(page).locator('[data-prueba="aviso-ficha"]')
+  await expect(aviso).toContainText(`Guardada: sigue siendo la ${em.numero}`, { timeout: 30_000 })
+  await expect(ficha(page).locator('[data-prueba="e8-modificada"]')).toContainText('Modificada el', { timeout: 20_000 })
+  const hist = page.locator('.k-zona[data-activa="si"] [data-prueba="e8-historial"]')
+  await expect(hist).toBeVisible({ timeout: 20_000 })
+  await expect(hist.locator('li[data-tipo="modificada"]').first()).toContainText(DOS)
+  await expect(hist.locator('li[data-tipo="modificada"]').first()).toContainText(UNO)
+  const f = await una<{ number_text: string; total: number; party_id: string; entry_id: string }>(s, `customer_invoice?select=number_text,total,party_id,entry_id&id=eq.${g.id}`)
+  expect(f.number_text).toBe(em.numero)
+  expect(Number(f.total)).toBe(266.2)
+  const dos = await una<{ id: string }>(s, `party?select=id&account_id=eq.${NUCLEO.id}&name=eq.${encodeURIComponent(DOS)}`)
+  expect(f.party_id).toBe(dos.id)
+  const l = await rest<{ debit: number; company_account: { code: string } }[]>(s, 'GET', `journal_line?select=debit,company_account(code)&entry_id=eq.${f.entry_id}&position=eq.1`)
+  expect(Number(l.datos[0]?.debit)).toBe(266.2)
+  expect(l.datos[0]?.company_account.code).toBe('43000082')
+  await contar(page, '4 historial')
+  await page.screenshot({ path: `${DIR}/4_historial.png` })
+
+  // ── 5 · No se puede (la respuesta de «¿se puede?», simulada: ya en VeriFactu) ──
+  await page.route('**/rest/v1/rpc/conta_venta_se_puede_modificar', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+    puede: false, porque: 'Esta factura ya se envió a VeriFactu el 02/12/2026.', motivo: 'verifactu', rectificativa: true,
+    condiciones: { verifactu: { ok: false, cuando: '2026-12-02T10:00:00+01:00' }, trimestre: { ok: true, periodo: null }, enviada: { ok: true, cuando: null } },
+    erp10: false, diez: false, erp10_por_cambiar: false, modificada: null, cobros: 0, cobros_detalle: [], pagador: [], asiento: { id: null, serie: null, numero: null } }) }))
+  await page.reload({ timeout: 30_000 })
+  await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
+  const no = ficha(page).locator('[data-prueba="e8-no-se-puede"]')
+  await expect(no).toContainText('Esta factura ya se envió a VeriFactu el 02/12/2026.', { timeout: 20_000 })
+  await expect(no).toContainText('Para corregirla hay que hacer una factura rectificativa.')
+  await expect(no.locator('[data-boton="hacer-rectificativa"]')).toBeVisible()
+  await expect(ficha(page).locator('[data-boton="modificar"]')).toHaveCount(0)
+  await contar(page, '5 no se puede')
+  await page.screenshot({ path: `${DIR}/5_no_se_puede.png` })
+})

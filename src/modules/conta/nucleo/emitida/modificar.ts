@@ -1,0 +1,265 @@
+// src/modules/conta/nucleo/emitida/modificar.ts
+//
+// E8 · Modificar una factura emitida (Julio, 09/12; maqueta E8 aprobada): lo que lee y guarda la ficha en «Modificar»
+// y las cuentas que hace en vivo (los importes y el asiento que se genera, como _conta_venta_e8_apuntes en la base).
+// Nombres dentro de cadenas (regla 40), comprobados contra el esquema el 11/12: customer_invoice (party_id, customer,
+// issue_date, due_date, payment_method_id, location_id, notes, withholding_rate_id, number_text, total, base, tax,
+// withholding_amount, suplidos, entry_id, company_id), customer_invoice_line (position, concept, quantity, unit_price,
+// discount_pct, tax_rate_id, tax_pct, revenue_account_id, amount, withholding_rate_id), customer_invoice_suplido
+// (position, concept, amount, company_account_id), customer_invoice_event (invoice_id, kind, at, text, detail,
+// by_name), party (id, account_id, name, tax_id), customer_fiscal (party_id, legal_name, fiscal_street,
+// fiscal_postal_code, fiscal_city), company_account (id, company_id, code, name, status), company_account_link
+// (company_id, entity, entity_id, role, company_account_id), tax_rate (id, name, rate, treatment, company_id,
+// valid_from, valid_to), withholding_rate (id, name, rate, company_id), payment_method (id, name, company_id,
+// account_id); y las RPC de la 1530: conta_venta_se_puede_modificar, conta_venta_modificar_emitida,
+// conta_venta_erp10_ya_cambiada.
+
+import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+
+type Fila = Record<string, unknown>
+const n = (x: unknown): number => (x === null || x === undefined || x === '' ? 0 : Number(x))
+const s = (x: unknown): string => (x === null || x === undefined ? '' : String(x))
+export const redondear = (x: number): number => Math.round((x + Number.EPSILON) * 100) / 100
+
+// ── Lo que dice la base: ¿se puede? ──────────────────────────────────────────────────────────────────────────────────
+export type SePuede = {
+  puede: boolean; porque: string | null; motivo: string | null
+  condiciones: { verifactu: { ok: boolean; cuando: string | null }; trimestre: { ok: boolean; periodo: string | null }; enviada: { ok: boolean; cuando: string | null } }
+  rectificativa: boolean; erp10: boolean; diez: boolean; erp10PorCambiar: boolean
+  modificada: { cuando: string; quien: string } | null
+  cobros: { asiento: string; serie: number; numero: number; fecha: string; importe: number }[]
+  pagador: { gc: string; nombre: string | null }[]
+  asiento: { id: string | null; serie: number | null; numero: number | null }
+}
+
+export async function sePuedeModificar(facturaId: string): Promise<SePuede> {
+  const r = await rpc<Fila>('conta_venta_se_puede_modificar', { p_id: facturaId })
+  const c = (r.condiciones ?? {}) as Record<string, Fila>
+  return {
+    puede: !!r.puede, porque: (r.porque as string) ?? null, motivo: (r.motivo as string) ?? null,
+    condiciones: {
+      verifactu: { ok: !!c.verifactu?.ok, cuando: (c.verifactu?.cuando as string) ?? null },
+      trimestre: { ok: !!c.trimestre?.ok, periodo: (c.trimestre?.periodo as string) ?? null },
+      enviada: { ok: !!c.enviada?.ok, cuando: (c.enviada?.cuando as string) ?? null },
+    },
+    rectificativa: !!r.rectificativa, erp10: !!r.erp10, diez: !!r.diez, erp10PorCambiar: !!r.erp10_por_cambiar,
+    modificada: r.modificada ? { cuando: s((r.modificada as Fila).cuando), quien: s((r.modificada as Fila).quien) } : null,
+    cobros: ((r.cobros_detalle ?? []) as Fila[]).map((x) => ({ asiento: s(x.asiento), serie: n(x.serie), numero: n(x.numero), fecha: s(x.fecha), importe: n(x.importe) })),
+    pagador: ((r.pagador ?? []) as Fila[]).map((x) => ({ gc: s(x.gc), nombre: (x.nombre as string) ?? null })),
+    asiento: { id: ((r.asiento as Fila | undefined)?.id as string) ?? null, serie: (r.asiento as Fila | undefined)?.serie as number ?? null, numero: (r.asiento as Fila | undefined)?.numero as number ?? null },
+  }
+}
+
+// ── La factura tal como está ─────────────────────────────────────────────────────────────────────────────────────────
+export type Linea = { concepto: string; cantidad: number; precio: number; descuento: number; tipoId: string; pct: number; cuentaId: string; retencionId: string | null }
+export type Suplido = { concepto: string; importe: number; cuentaId: string }
+export type Cliente = { id: string; nombre: string; nif: string; calle: string; cp: string; ciudad: string; cuenta: string | null }
+export type Emitida = {
+  id: string; companyId: string; numero: string; fecha: string; vence: string | null; formaCobroId: string | null; retencionId: string | null
+  cliente: Cliente; lineas: Linea[]; suplidos: Suplido[]; total: number; entryId: string | null
+}
+export type Catalogos = {
+  tipos: { id: string; nombre: string; pct: number; exento: boolean }[]
+  cuentasVenta: { id: string; codigo: string; nombre: string }[]
+  cuentasSuplido: { id: string; codigo: string; nombre: string }[]
+  retenciones: { id: string; nombre: string; pct: number }[]
+  formas: { id: string; nombre: string }[]
+  nombres: Map<string, string>
+}
+
+export async function leerEmitida(accountId: string, facturaId: string): Promise<Emitida> {
+  const [f, l, su] = await Promise.all([
+    tabla('customer_invoice').select('id, company_id, party_id, customer, number_text, issue_date, due_date, payment_method_id, withholding_rate_id, total, entry_id')
+      .eq('account_id', accountId).eq('id', facturaId).maybeSingle(),
+    tabla('customer_invoice_line').select('position, concept, quantity, unit_price, discount_pct, tax_rate_id, tax_pct, revenue_account_id, withholding_rate_id')
+      .eq('account_id', accountId).eq('invoice_id', facturaId).order('position'),
+    tabla('customer_invoice_suplido').select('position, concept, amount, company_account_id').eq('account_id', accountId).eq('invoice_id', facturaId).order('position'),
+  ])
+  if (f.error || !f.data) throw new Error(mensaje('No he podido leer la factura', f.error))
+  if (l.error) throw new Error(mensaje('No he podido leer sus líneas', l.error))
+  if (su.error) throw new Error(mensaje('No he podido leer sus suplidos', su.error))
+  const x = f.data as Fila
+  const c = (x.customer ?? {}) as Fila
+  const cuenta = await cuentaDelCliente(s(x.company_id), s(x.party_id))
+  return {
+    id: s(x.id), companyId: s(x.company_id), numero: s(x.number_text), fecha: s(x.issue_date), vence: (x.due_date as string) ?? null,
+    formaCobroId: (x.payment_method_id as string) ?? null, retencionId: (x.withholding_rate_id as string) ?? null, total: n(x.total), entryId: (x.entry_id as string) ?? null,
+    cliente: { id: s(x.party_id), nombre: s(c.nombre), nif: s(c.nif), calle: s(c.calle), cp: s(c.cp), ciudad: s(c.ciudad), cuenta },
+    lineas: ((l.data ?? []) as Fila[]).map((y) => ({ concepto: s(y.concept), cantidad: n(y.quantity), precio: n(y.unit_price), descuento: n(y.discount_pct),
+      tipoId: s(y.tax_rate_id), pct: n(y.tax_pct), cuentaId: s(y.revenue_account_id), retencionId: (y.withholding_rate_id as string) ?? null })),
+    suplidos: ((su.data ?? []) as Fila[]).map((y) => ({ concepto: s(y.concept), importe: n(y.amount), cuentaId: s(y.company_account_id) })),
+  }
+}
+
+/** La 430 principal del cliente en la empresa (la que lleva su factura), o null si aún no tiene. */
+export async function cuentaDelCliente(companyId: string, partyId: string): Promise<string | null> {
+  if (!partyId) return null
+  const { data, error } = await tabla('company_account_link').select('company_account:company_account_id(code)')
+    .eq('company_id', companyId).eq('entity', 'customer').eq('entity_id', partyId).eq('role', 'principal').limit(1)
+  if (error) throw new Error(mensaje('No he podido leer la cuenta del cliente', error))
+  const fila = ((data ?? []) as Fila[])[0]
+  return fila ? s((fila.company_account as Fila | null)?.code) || null : null
+}
+
+export async function leerCatalogos(accountId: string, companyId: string, fecha: string): Promise<Catalogos> {
+  const [t, c, w, p] = await Promise.all([
+    tabla('tax_rate').select('id, name, rate, treatment, company_id, valid_from, valid_to').in('treatment', ['taxed', 'exempt']),
+    tabla('company_account').select('id, code, name, status').eq('company_id', companyId).eq('status', 'activa').or('code.like.7%,code.like.5%,code.like.4%').order('code'),
+    tabla('withholding_rate').select('id, name, rate, company_id'),
+    tabla('payment_method').select('id, name, company_id, account_id').order('sort_order'),
+  ])
+  for (const r of [t, c, w, p]) if (r.error) throw new Error(mensaje('No he podido leer las listas de la ficha', r.error))
+  const vale = (y: Fila) => (!y.valid_from || s(y.valid_from) <= fecha) && (!y.valid_to || s(y.valid_to) >= fecha)
+  const cuentas = (c.data ?? []) as Fila[]
+  return {
+    tipos: ((t.data ?? []) as Fila[]).filter((y) => (!y.company_id || y.company_id === companyId) && vale(y))
+      .map((y) => ({ id: s(y.id), nombre: s(y.name), pct: n(y.rate), exento: y.treatment === 'exempt' })).sort((a, b) => b.pct - a.pct),
+    cuentasVenta: cuentas.filter((y) => s(y.code).startsWith('7')).map((y) => ({ id: s(y.id), codigo: s(y.code), nombre: s(y.name) })),
+    cuentasSuplido: cuentas.filter((y) => s(y.code).startsWith('5')).map((y) => ({ id: s(y.id), codigo: s(y.code), nombre: s(y.name) })),
+    retenciones: ((w.data ?? []) as Fila[]).filter((y) => !y.company_id || y.company_id === companyId).map((y) => ({ id: s(y.id), nombre: s(y.name), pct: n(y.rate) })),
+    formas: ((p.data ?? []) as Fila[]).filter((y) => (!y.company_id || y.company_id === companyId) && (!y.account_id || y.account_id === accountId)).map((y) => ({ id: s(y.id), nombre: s(y.name) })),
+    nombres: new Map(cuentas.map((y) => [s(y.code), s(y.name)])),
+  }
+}
+
+/** Clientes de la cuenta que encajan con lo escrito (nombre o NIF), con los datos fiscales de su ficha. */
+export async function buscarClientes(accountId: string, companyId: string, q: string): Promise<Cliente[]> {
+  const t = q.trim().replace(/[%,()]/g, ' ')
+  if (t.length < 2) return []
+  const { data, error } = await tabla('party').select('id, name, tax_id, customer_fiscal(legal_name, fiscal_street, fiscal_postal_code, fiscal_city)')
+    .eq('account_id', accountId).or(`name.ilike.%${t}%,tax_id.ilike.%${t}%`).order('name').limit(12)
+  if (error) throw new Error(mensaje('No he podido buscar el cliente', error))
+  const filas = (data ?? []) as Fila[]
+  return Promise.all(filas.map(async (y) => {
+    const fx = (Array.isArray(y.customer_fiscal) ? y.customer_fiscal[0] : y.customer_fiscal) as Fila | null
+    return { id: s(y.id), nombre: s(fx?.legal_name) || s(y.name), nif: s(y.tax_id), calle: s(fx?.fiscal_street), cp: s(fx?.fiscal_postal_code), ciudad: s(fx?.fiscal_city),
+             cuenta: await cuentaDelCliente(companyId, s(y.id)) }
+  }))
+}
+
+// ── Las cuentas en vivo ─────────────────────────────────────────────────────────────────────────────────────────────
+export const importeLinea = (l: Linea): number => redondear(l.cantidad * l.precio * (1 - l.descuento / 100))
+
+export type Cifras = { base: number; iva: number; retencion: number; suplidos: number; total: number; porTipo: { pct: number; base: number; iva: number; exento: boolean }[] }
+
+export function cifras(lineas: readonly Linea[], suplidos: readonly Suplido[], retencionPct: number | null, retencionLinea: (id: string) => number, cat: Pick<Catalogos, 'tipos'>): Cifras {
+  const porTipo = new Map<string, { pct: number; base: number; exento: boolean }>()
+  for (const l of lineas) {
+    const t = cat.tipos.find((x) => x.id === l.tipoId)
+    const k = l.tipoId || String(l.pct)
+    const e = porTipo.get(k) ?? { pct: t?.pct ?? l.pct, base: 0, exento: !!t?.exento }
+    e.base = redondear(e.base + importeLinea(l))
+    porTipo.set(k, e)
+  }
+  const tipos = [...porTipo.values()].map((x) => ({ ...x, iva: x.exento ? 0 : redondear(x.base * x.pct / 100) })).sort((a, b) => b.pct - a.pct)
+  const base = redondear(tipos.reduce((a, x) => a + x.base, 0))
+  const iva = redondear(tipos.reduce((a, x) => a + x.iva, 0))
+  const retencion = retencionPct !== null ? redondear(base * retencionPct / 100)
+    : redondear(lineas.reduce((a, l) => a + (l.retencionId ? redondear(importeLinea(l) * retencionLinea(l.retencionId) / 100) : 0), 0))
+  const sup = redondear(suplidos.reduce((a, x) => a + x.importe, 0))
+  return { base, iva, retencion, suplidos: sup, total: redondear(base + iva - retencion + sup), porTipo: tipos }
+}
+
+export type Apunte = { cuenta: string; nombre: string; concepto: string; debe: number; haber: number; antes?: string | null }
+
+/** El asiento que se genera, como _conta_venta_e8_apuntes: 430 por el total; 70x por cuenta; 477 por tipo; 473; 521. */
+export function asientoEnVivo(o: {
+  numero: string; cuenta430: string; nombreCliente: string; lineas: readonly Linea[]; suplidos: readonly Suplido[]; c: Cifras
+  codigoDe: (cuentaId: string) => string; nombreDe: (codigo: string) => string; cuenta477: (pct: number) => string; cuenta473: string | null
+}): Apunte[] {
+  const conc = `Factura ${o.numero}`
+  const sal: Apunte[] = [{ cuenta: o.cuenta430, nombre: o.nombreCliente, concepto: conc, debe: o.c.total, haber: 0 }]
+  const porCuenta = new Map<string, number>()
+  for (const l of o.lineas) porCuenta.set(l.cuentaId, redondear((porCuenta.get(l.cuentaId) ?? 0) + importeLinea(l)))
+  for (const [id, base] of [...porCuenta.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (!base) continue
+    const cod = o.codigoDe(id)
+    sal.push({ cuenta: cod, nombre: o.nombreDe(cod), concepto: conc, debe: Math.max(-base, 0), haber: Math.max(base, 0) })
+  }
+  for (const x of o.suplidos) { const cod = o.codigoDe(x.cuentaId); sal.push({ cuenta: cod, nombre: o.nombreDe(cod), concepto: `Suplidos factura ${o.numero} · ${x.concepto}`, debe: 0, haber: x.importe }) }
+  for (const t of o.c.porTipo) {
+    if (t.exento || !t.iva) continue
+    const cod = o.cuenta477(t.pct)
+    sal.push({ cuenta: cod, nombre: o.nombreDe(cod), concepto: `IVA factura ${o.numero}`, debe: Math.max(-t.iva, 0), haber: Math.max(t.iva, 0) })
+  }
+  if (o.c.retencion) sal.push({ cuenta: o.cuenta473 ?? '473…', nombre: o.cuenta473 ? o.nombreDe(o.cuenta473) : 'Retenciones que te hacen tus clientes', concepto: `Retención factura ${o.numero}`, debe: o.c.retencion, haber: 0 })
+  return sal
+}
+
+// ── Lo que cambia, en palabras (para la confirmación y el historial) ─────────────────────────────────────────────────
+export type Cambio = { campo: string; rotulo: string; antes: string; despues: string; antesDetalle?: string; despuesDetalle?: string }
+
+const euros = (x: number) => `${x.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+const fechaEs = (iso: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—')
+
+export function loQueCambia(antes: Emitida, ahora: { cliente: Cliente; fecha: string; lineas: readonly Linea[]; suplidos: readonly Suplido[]; retencionId: string | null; formaCobroId: string | null }, totalNuevo: number,
+  nombres: { forma: (id: string | null) => string; retencion: (id: string | null) => string }): Cambio[] {
+  const c: Cambio[] = []
+  if (ahora.cliente.id !== antes.cliente.id) {
+    c.push({ campo: 'cliente', rotulo: 'Cliente', antes: antes.cliente.nombre, despues: ahora.cliente.nombre,
+      antesDetalle: [antes.cliente.nif, antes.cliente.cuenta].filter(Boolean).join(' · '), despuesDetalle: [ahora.cliente.nif, ahora.cliente.cuenta].filter(Boolean).join(' · ') })
+    const dA = [antes.cliente.calle, antes.cliente.cp, antes.cliente.ciudad].filter(Boolean).join(', ')
+    const dD = [ahora.cliente.calle, ahora.cliente.cp, ahora.cliente.ciudad].filter(Boolean).join(', ')
+    if (dA !== dD) c.push({ campo: 'direccion', rotulo: 'Dirección fiscal', antes: dA || '—', despues: dD || '—' })
+  }
+  if (ahora.fecha !== antes.fecha) c.push({ campo: 'fecha', rotulo: 'Fecha', antes: fechaEs(antes.fecha), despues: fechaEs(ahora.fecha) })
+  const txt = (ls: readonly Linea[]) => ls.map((l) => `${l.concepto} ${euros(importeLinea(l))} (${l.pct} %)`).join(' · ')
+  if (JSON.stringify(ahora.lineas) !== JSON.stringify(antes.lineas)) c.push({ campo: 'lineas', rotulo: 'Conceptos', antes: txt(antes.lineas) || '—', despues: txt(ahora.lineas) || '—' })
+  const sup = (ls: readonly Suplido[]) => ls.map((x) => `${x.concepto} ${euros(x.importe)}`).join(' · ') || 'ninguno'
+  if (JSON.stringify(ahora.suplidos) !== JSON.stringify(antes.suplidos)) c.push({ campo: 'suplidos', rotulo: 'Suplidos', antes: sup(antes.suplidos), despues: sup(ahora.suplidos) })
+  if (ahora.retencionId !== antes.retencionId) c.push({ campo: 'retencion', rotulo: 'Retención', antes: nombres.retencion(antes.retencionId), despues: nombres.retencion(ahora.retencionId) })
+  if (ahora.formaCobroId !== antes.formaCobroId) c.push({ campo: 'forma', rotulo: 'Forma de pago', antes: nombres.forma(antes.formaCobroId), despues: nombres.forma(ahora.formaCobroId) })
+  if (redondear(totalNuevo) !== redondear(antes.total)) c.push({ campo: 'total', rotulo: 'Total', antes: euros(antes.total), despues: euros(totalNuevo) })
+  return c
+}
+
+// ── Guardar ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+export async function guardarModificacion(o: {
+  facturaId: string; antes: Emitida; cliente: Cliente; fecha: string; lineas: readonly Linea[]; suplidos: readonly Suplido[]
+  retencionId: string | null; formaCobroId: string | null; pagador: boolean; quien: string | null
+}): Promise<{ texto: string; erp10: boolean; nada: boolean }> {
+  const datos: Record<string, unknown> = {}
+  if (o.cliente.id !== o.antes.cliente.id) datos.cliente_id = o.cliente.id
+  if (o.fecha !== o.antes.fecha) datos.fecha = o.fecha
+  if (o.retencionId !== o.antes.retencionId) datos.retencion_id = o.retencionId
+  if (o.formaCobroId !== o.antes.formaCobroId) datos.forma_cobro_id = o.formaCobroId
+  const lineasCambian = JSON.stringify(o.lineas) !== JSON.stringify(o.antes.lineas)
+  const suplidosCambian = JSON.stringify(o.suplidos) !== JSON.stringify(o.antes.suplidos)
+  const r = await rpc<Fila>('conta_venta_modificar_emitida', {
+    p_id: o.facturaId, p_datos: datos,
+    p_lineas: lineasCambian ? o.lineas.map((l) => ({ concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipo_id: l.tipoId, cuenta_id: l.cuentaId, retencion_id: l.retencionId })) : null,
+    p_suplidos: suplidosCambian ? o.suplidos.map((x) => ({ concepto: x.concepto, importe: x.importe, cuenta_id: x.cuentaId })) : null,
+    p_pagador: o.pagador, p_quien_nombre: o.quien,
+  })
+  return { texto: s(r.texto), erp10: !!r.erp10, nada: !!r.nada }
+}
+
+export const erp10YaCambiada = (facturaId: string, quien: string | null) => rpc<{ texto: string }>('conta_venta_erp10_ya_cambiada', { p_id: facturaId, p_quien_nombre: quien })
+
+// ── El historial ────────────────────────────────────────────────────────────────────────────────────────────────────
+export type Evento = { cuando: string; quien: string; tipo: string; texto: string; cambios: { campo: string; antes: unknown; ahora: unknown }[]; erp10: boolean }
+
+export async function historialDe(accountId: string, facturaId: string): Promise<Evento[]> {
+  const { data, error } = await tabla('customer_invoice_event').select('at, by_name, kind, text, detail').eq('account_id', accountId).eq('invoice_id', facturaId).order('at', { ascending: false })
+  if (error) throw new Error(mensaje('No he podido leer el historial', error))
+  return ((data ?? []) as Fila[]).map((y) => {
+    const d = (y.detail ?? {}) as Fila
+    return { cuando: s(y.at), quien: s(y.by_name), tipo: s(y.kind), texto: s(y.text), cambios: Array.isArray(d.cambios) ? (d.cambios as { campo: string; antes: unknown; ahora: unknown }[]) : [], erp10: !!d.erp10 }
+  })
+}
+
+/** Un dato del historial, en palabras: el cliente por su nombre, las líneas por su concepto, los importes en euros. */
+export function datoEnPalabras(campo: string, v: unknown): string {
+  if (v === null || v === undefined || v === '') return '—'
+  if (campo === 'cliente' && typeof v === 'object') { const c = v as Fila; return [s(c.nombre), s(c.nif)].filter(Boolean).join(' · ') }
+  if (campo === 'lineas' && Array.isArray(v)) return (v as Fila[]).map((l) => `${s(l.concepto)} ${euros(n(l.importe))}`).join(' · ')
+  if (campo === 'suplidos' && Array.isArray(v)) return (v as Fila[]).map((l) => `${s(l.concepto)} ${euros(n(l.importe))}`).join(' · ') || 'ninguno'
+  if (campo === 'total') return euros(n(v))
+  if (campo === 'fecha' || campo === 'vence') return fechaEs(s(v))
+  return s(v)
+}
+
+export const ROTULO_CAMPO: Record<string, string> = {
+  cliente: 'Cliente', fecha: 'Fecha', lineas: 'Conceptos', suplidos: 'Suplidos', total: 'Total', retencion_id: 'Retención', forma_cobro_id: 'Forma de pago',
+  vence: 'Vencimiento', notas: 'Notas', correo: 'Correo', local_id: 'Local',
+}

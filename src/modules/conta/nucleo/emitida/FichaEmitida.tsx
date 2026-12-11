@@ -21,7 +21,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { rutaAsiento, rutaEmitidaAsiento, rutaFacturasVenta, rutaNuevaFacturaVenta, rutaConta, CONTA } from '@/config/navegacion'
+import { rutaAsiento, rutaEmitidaAsiento, rutaFacturasVenta, rutaFacturaVenta, rutaNuevaFacturaVenta, rutaConta, CONTA } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useVentanas } from '@/modules/conta/nucleo/ventanas/api'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -62,6 +62,9 @@ import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Caja as CajaPl, Past
 import './expedidasPiel.css'
 import { CampoPl, LupaPl } from './piezasPiel'
 import { useUltimo } from '../ficha/useUltimo'
+import { CondicionesEmitida, HistorialEmitida, ModificarEmitida } from './ModificarEmitida'
+import { sePuedeModificar } from './modificar'
+import { corregirFactura } from '@/modules/conta/services/ventasService'
 import { cuentasQueEncajan, queHaceIntro, type CuentaDelPlan } from '../ficha/teclas'
 import { dondeVaElFoco, dudaDelGasto, etiquetaDelAsiento, puedeGuardar, trimestreDe } from '../recibida/estado'
 import { calendarioDe } from '../recibida/servicio'
@@ -208,6 +211,25 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   // E3 · «Otros datos» (el ⊕ del tipo de operación) y el mayor del cliente en el lado del documento (la lupa del saldo).
   const [otrosAbierto, setOtrosAbierto] = useState(false)
   const [verMayor, setVerMayor] = useState(false)
+  // E8 · Modificar la emitida de Facturación: «¿se puede?» (las tres condiciones), el modo Modificar y su historial.
+  const [modificando, setModificando] = useState(false)
+  const [verHist, setVerHist] = useState(false)
+  const [rectificando, setRectificando] = useState(false)
+  const seMod = useLeer(de === 'factura' && facturaId && modo === 'hecha_sola' ? () => sePuedeModificar(facturaId) : null, `${facturaId}:e8-se-puede:${vuelta}`)
+  const se = seMod.datos
+  const hacerRectificativa = () => {
+    setRectificando(true)
+    corregirFactura(facturaId, 'importes', '', userName ?? null).then(
+      (r) => abrir(rutaFacturaVenta(r.id)),
+      (x: unknown) => setAviso({ tono: 'mal', texto: `No se ha preparado la rectificativa: ${x instanceof Error ? x.message : String(x)}` }),
+    ).finally(() => setRectificando(false))
+  }
+  const otraDelPanel = (mayorPanel: ReactNode) => (verHist && accountId && facturaId
+    ? { nombre: 'Historial', contenido: <HistorialEmitida accountId={accountId} facturaId={facturaId} vuelta={vuelta} quien={userName ?? null} alCambiar={() => setVuelta((x) => x + 1)} /> }
+    : { nombre: 'El mayor del cliente', contenido: mayorPanel })
+  const condiciones = de === 'factura' && se
+    ? <CondicionesEmitida se={se} rectificando={rectificando} alRectificar={hacerRectificativa} alVerHistorial={() => { setVerMayor(false); setVerHist(true) }} />
+    : null
   // E2 · La serie 1 del ejercicio (las expedidas, por número; el de ERP10 si salió): ← →, la lupa del Documento
   // («Localización de registros») y el Borrado, como en la recibida.
   const anioSerie = Number((asiento?.fecha ?? b.fecha ?? hoy).slice(0, 4)) || Number(hoy.slice(0, 4))
@@ -409,6 +431,11 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const registrosLocal = [comunLocal, ...locales.map((l) => ({ id: l.id, codigo: l.nombre, descripcion: l.nombre }))]
 
   const faltaEn = aviso?.campo && aviso.tono !== 'ok' ? { sitio: aviso.campo, texto: aviso.texto } : null
+  if (modificando && se?.puede && accountId) {
+    return <ModificarEmitida accountId={accountId} facturaId={facturaId} quien={userName ?? null} se={se}
+      empresa={{ nombre: activa?.razonSocial ?? activa?.nombre ?? '', nif: activa?.nif ?? null }}
+      alSalir={(r) => { setModificando(false); if (r.texto) setAviso({ tono: r.tono ?? 'ok', texto: r.texto }); if (r.guardada) { setVerMayor(false); setVerHist(true); setVuelta((x) => x + 1) } }} />
+  }
   // ── D2 · La misma ficha con la piel nueva (maqueta del marco aprobada por Julio el 06/12: la ficha de recibidas, con el
   //    cliente, las contrapartidas de ingreso con su analítica, el cobro y «Otros datos» con el desglose del IVA). La misma
   //    lógica, los mismos datos y las mismas teclas que la de hoy (arriba); cambia cómo se ve: recuadros con su nombre a la
@@ -436,7 +463,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
       { id: 'debe', titulo: 'Debe', numero: true, ancho: 84, celda: (l) => (l.debe ? cifra(l.debe) : '') },
       { id: 'haber', titulo: 'Haber', numero: true, ancho: 84, celda: (l) => (l.haber ? cifra(l.haber) : '') },
     ]
-    const hayPdf = documento !== null || modo !== 'hecha_sola'
+    const hayPdf = documento !== null || modo !== 'hecha_sola' || verHist
     const ventaLibre = () => ed.poner('iva', [...b.iva, rehacerCuota({ base: '', tipo: tipoLibre(), cuota: '' })])
     const ivaFilas = b.iva.length ? b.iva : soloLeer ? [] : [null]
     const nombreLocal = (id: string) => registrosLocal.find((r) => r.id === id)?.descripcion ?? ''
@@ -453,6 +480,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 {colaTexto && <span className="kf-cola">{colaTexto}</span>}
               </span>
               <Mas de={de} entryId={entryId} abrirCompleta={() => setCompleta(facturaId)} borrar={asiento ? () => setVerBorrado(true) : undefined} />
+              {se?.puede && <Boton tipo="primario" icono={<Pencil size={15} aria-hidden="true" />} data-boton="modificar" onClick={() => setModificando(true)} title="Corregir esta factura sin rectificativa: el número no cambia">Modificar</Boton>}
               <Boton tipo="primario" tecla="Intro" disabled={!puede || cargando} data-guardar-y-siguiente="" onClick={() => void guardarYSiguiente()}
                 title={modo === 'hecha_sola' ? 'La siguiente (Intro)' : 'Guardar, validar y la siguiente (Intro)'}>
                 {modo === 'hecha_sola' ? 'Siguiente' : 'Contabilizar y siguiente'}
@@ -473,6 +501,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
             <BotonBarra icono={<FileText aria-hidden="true" />} etiqueta={documento ? 'Abrir el documento' : 'Sin documento'} texto="Documento" data-boton="documento" disabled={!documento}
               onClick={() => { if (documento) window.open(documento.url, '_blank', 'noopener') }} />
           </BarraHerramientas>
+          {condiciones}
           {aviso && <p className="pl-exp-aviso-linea" data-tono={aviso.tono} role={aviso.tono === 'ok' ? 'status' : 'alert'} data-prueba="aviso-ficha" title={aviso.texto}>{aviso.texto}</p>}
           <div className="pl-exp-dos">
             <div className="pl-exp-izq">
@@ -516,7 +545,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                     </CampoPl>
                     <CampoPl rotulo="Saldo a la fecha" para="ke-saldo" gris title={conEstaFactura !== null ? `Con esta factura: ${cifra(conEstaFactura)}` : undefined}>
                       <input id="ke-saldo" className="pl-num" readOnly tabIndex={-1} data-prueba="saldo-cliente" value={mayor ? cifra(mayor.saldo) : ''} />
-                      <LupaPl etiqueta="El mayor del cliente" puede={!!sub} hacer={() => setVerMayor((x) => !x)} />
+                      <LupaPl etiqueta="El mayor del cliente" puede={!!sub} hacer={() => { setVerHist(false); setVerMayor((x) => !x) }} />
                     </CampoPl>
                   </Fila>
                   <Fila columnas="150px minmax(0,1fr)">
@@ -696,12 +725,12 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
               )}
             </div>
             {hayPdf && (
-              <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor} alVolverDeOtra={() => setVerMayor(false)}
+              <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor || verHist} alVolverDeOtra={() => { setVerMayor(false); setVerHist(false) }}
                 deSalida={parteDelPdfAlAbrir} alElegir={modo === 'hecha_sola' && doc.datos?.r ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
-                otra={{ nombre: 'El mayor del cliente', contenido: (
+                otra={otraDelPanel(
                   <MayorEnElPanel nombre={cliente?.nombre ?? null} subcuenta={sub?.codigo ?? ''} ejercicio={ejercicio} apuntes={mayor?.apuntes ?? (sub ? null : [])} hay={!!cliente}
                     estaFactura={modo === 'hecha_sola' || !total ? null : { fecha: b.fecha, numero: b.numero, importe: total }} signo={1} queDebe="nos debe" sinElegir="Elige el cliente y sale su mayor." />
-                ) }} />
+                )} />
             )}
           </div>
           <BarraTeclas teclas={[['Tab / Intro', 'siguiente campo'], ['F4', 'lupa'], ['Intro', 'al final, contabiliza y pasa a la siguiente'], ['Esc', 'cierra']]}
@@ -743,6 +772,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                   ? <Link className="kp-barra-texto kr-barra-prov" to={rutaConta(CONTA.rutas.tercero, { partyId: cliente.id })} data-prueba="ficha-cliente">Ficha cliente <Personas /></Link>
                   : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el cliente">Ficha cliente <Personas /></span>}
                 <Mas de={de} entryId={entryId} abrirCompleta={() => setCompleta(facturaId)} borrar={asiento ? () => setVerBorrado(true) : undefined} />
+                {se?.puede && <button type="button" className="kp-barra-texto" data-boton="modificar" onClick={() => setModificando(true)} title="Corregir esta factura sin rectificativa: el número no cambia"><Pencil size={14} aria-hidden="true" /> Modificar</button>}
               </>}
               aviso={<>
                 {!cargando && <span className="kr-oculto"><EstadoFicha {...estado} /></span>}
@@ -751,6 +781,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 {colaTexto && <span className="kf-cola">{colaTexto}</span>}
               </>}
             />
+            {condiciones}
             {aviso && aviso.tono !== 'ok' && <p className="kr-falta-linea" role="alert" data-prueba="falta-linea">{aviso.texto}</p>}
             <div className="kr-pantalla">
               {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : (
@@ -795,7 +826,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 <Caja sitio="f2-2" rotulo="Saldo a la fecha" para="ke-saldo" gris num lupa="grande">
                   <input id="ke-saldo" readOnly tabIndex={-1} data-prueba="saldo-cliente" value={mayor ? cifra(mayor.saldo) : ''}
                     title={conEstaFactura !== null ? `Con esta factura: ${cifra(conEstaFactura)}` : undefined} />
-                  <LupaSola etiqueta="El mayor del cliente" puede={!!sub} hacer={() => setVerMayor((x) => !x)} />
+                  <LupaSola etiqueta="El mayor del cliente" puede={!!sub} hacer={() => { setVerHist(false); setVerMayor((x) => !x) }} />
                 </Caja>
                 <Caja sitio="f2-3" rotulo="N.I.F." para="kf-nif" ambar={!!comprobacion('nif')} {...marcaComprobacion('nif')}>
                   <input id="kf-nif" readOnly tabIndex={-1} value={cliente?.nif ?? ''} />
@@ -1009,12 +1040,12 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
               )}
             </div>
             </div>
-            <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor} alVolverDeOtra={() => setVerMayor(false)}
+            <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor || verHist} alVolverDeOtra={() => { setVerMayor(false); setVerHist(false) }}
               alElegir={modo === 'hecha_sola' && doc.datos?.r ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
-              otra={{ nombre: 'El mayor del cliente', contenido: (
+              otra={otraDelPanel(
                 <MayorEnElPanel nombre={cliente?.nombre ?? null} subcuenta={sub?.codigo ?? ''} ejercicio={ejercicio} apuntes={mayor?.apuntes ?? (sub ? null : [])} hay={!!cliente}
                   estaFactura={modo === 'hecha_sola' || !total ? null : { fecha: b.fecha, numero: b.numero, importe: total }} signo={1} queDebe="nos debe" sinElegir="Elige el cliente y sale su mayor." />
-              ) }} />
+              )} />
             </div>
           </Ventana>
         </div>
