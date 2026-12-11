@@ -215,7 +215,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const [modificando, setModificando] = useState(false)
   const [verHist, setVerHist] = useState(false)
   const [rectificando, setRectificando] = useState(false)
-  const seMod = useLeer(de === 'factura' && facturaId && modo === 'hecha_sola' ? () => sePuedeModificar(facturaId) : null, `${facturaId}:e8-se-puede:${vuelta}`)
+  const seMod = useLeer(de === 'factura' && facturaId && modo === 'hecha_sola' ? () => sePuedeModificar(facturaId) : null, `${facturaId}:${modo}:e8-se-puede:${vuelta}`)
   const se = seMod.datos
   const hacerRectificativa = () => {
     setRectificando(true)
@@ -229,7 +229,9 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
     : { nombre: 'El mayor del cliente', contenido: mayorPanel })
   const condiciones = de === 'factura' && se
     ? <CondicionesEmitida se={se} rectificando={rectificando} alRectificar={hacerRectificativa} alVerHistorial={() => { setVerMayor(false); setVerHist(true) }} />
-    : null
+    : de === 'factura' && seMod.error
+      ? <p className="pl-exp-aviso-linea" data-tono="mal" role="alert" data-prueba="e8-condiciones-fallo">No he podido saber si se puede modificar: {seMod.error}</p>
+      : null
   // E2 · La serie 1 del ejercicio (las expedidas, por número; el de ERP10 si salió): ← →, la lupa del Documento
   // («Localización de registros») y el Borrado, como en la recibida.
   const anioSerie = Number((asiento?.fecha ?? b.fecha ?? hoy).slice(0, 4)) || Number(hoy.slice(0, 4))

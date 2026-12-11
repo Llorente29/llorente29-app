@@ -136,7 +136,7 @@ export function ModificarEmitida({ accountId, facturaId, quien, empresa, se, alS
   const f = useLeer(() => leerEmitida(accountId, facturaId), `${accountId}:${facturaId}:e8-emitida`)
   const antes = f.datos
   const cat = useLeer(antes ? () => leerCatalogos(accountId, antes.companyId, antes.fecha) : null, `${accountId}:${antes?.companyId}:e8-catalogos`).datos
-  const asientos = useLeer(antes ? () => apuntesDe(accountId, [antes.entryId, ...se.cobros.map((c) => c.asiento)].filter(Boolean) as string[]) : null, `${accountId}:${facturaId}:e8-apuntes`).datos
+  const asientos = useLeer(antes ? () => apuntesDe(accountId, [antes.entryId, ...se.cobros.map((c) => c.asiento)].filter(Boolean) as string[]) : null, `${accountId}:${facturaId}:${antes ? antes.entryId : '-'}:e8-apuntes`).datos
   // Lo escrito; sin tocar nada (o deshecho), la factura tal como está.
   const [editado, setE] = useState<Estado | null>(null)
   const e: Estado | null = useMemo(() => editado ?? (antes ? { cliente: antes.cliente, fecha: antes.fecha, lineas: antes.lineas, suplidos: antes.suplidos, retencionId: antes.retencionId, formaCobroId: antes.formaCobroId } : null), [editado, antes])
@@ -199,9 +199,16 @@ export function ModificarEmitida({ accountId, facturaId, quien, empresa, se, alS
       const r = await guardarModificacion({ facturaId, antes, cliente: e.cliente, fecha: e.fecha, lineas: e.lineas, suplidos: e.suplidos, retencionId: e.retencionId, formaCobroId: e.formaCobroId, pagador: cambiaCliente && pagador && se.pagador.length > 0, quien })
       if (r.nada) { alSalir({ guardada: false, texto: r.texto, tono: 'ok' }); return }
       // El PDF, rehecho ahora con los datos nuevos (como «Hacer los PDF que faltan»).
-      const p = await hacerPdfs(accountId, antes.companyId, [facturaId], () => undefined)
-      const pdf = p.hechas ? ' PDF rehecho.' : ` El PDF no se ha podido rehacer (${p.fallos[0]?.motivo ?? 'sin motivo'}): pulsa «Hacer los PDF que faltan».`
-      alSalir({ guardada: true, texto: `${r.texto}${pdf}`, tono: p.hechas ? 'ok' : 'mal' })
+      let pdf: string; let bien = true
+      try {
+        const p = await hacerPdfs(accountId, antes.companyId, [facturaId], () => undefined)
+        bien = p.hechas > 0
+        pdf = bien ? ' PDF rehecho.' : ` El PDF no se ha podido rehacer (${p.fallos[0]?.motivo ?? 'sin motivo'}): pulsa «Hacer los PDF que faltan».`
+      } catch (x) {
+        bien = false
+        pdf = ` El PDF no se ha podido rehacer (${x instanceof Error ? x.message : String(x)}): pulsa «Hacer los PDF que faltan».`
+      }
+      alSalir({ guardada: true, texto: `${r.texto}${pdf}`, tono: bien ? 'ok' : 'mal' })
     } catch (x) {
       setFallo(x instanceof Error ? x.message : String(x))
     } finally { setGuardando(false) }

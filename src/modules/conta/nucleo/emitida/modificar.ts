@@ -124,7 +124,7 @@ export async function leerCatalogos(accountId: string, companyId: string, fecha:
 
 /** Clientes de la cuenta que encajan con lo escrito (nombre o NIF), con los datos fiscales de su ficha. */
 export async function buscarClientes(accountId: string, companyId: string, q: string): Promise<Cliente[]> {
-  const t = q.trim().replace(/[%,()]/g, ' ')
+  const t = q.trim().replace(/[%,()*]/g, ' ').trim().replace(/\s+/g, '%')
   if (t.length < 2) return []
   const { data, error } = await tabla('party').select('id, name, tax_id, customer_fiscal(legal_name, fiscal_street, fiscal_postal_code, fiscal_city)')
     .eq('account_id', accountId).or(`name.ilike.%${t}%,tax_id.ilike.%${t}%`).order('name').limit(12)
