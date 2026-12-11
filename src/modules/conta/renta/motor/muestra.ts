@@ -40,7 +40,8 @@ export const CALCULADAS_ESTATALES = [
   '0007', '0012', '0017', '0018', '0019', '0022', '0023', '0025',
   '0036', '0038', '0040', '0041',
   '0180', '0218', '0220', '0221', '0222', '0223', '0224', '0226', '0231', '0233', '0234', '0235',
-  '0155', '0156', '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
+  '0155', '0156', '0324', '0325', '0339', '0340', '1813', '1814', '1844', '1845',
+  '0422', '0423', '0424', '0425', '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
   '0511', '0513', '0515', '0519', '0521', '0522', '0528', '0530', '0532', '0536', '0538', '0540', '0545',
   '0552', '0570', '0585', '0414', '0609',
 ]
@@ -133,6 +134,38 @@ function alquilados(caso: CasoMuestra, rep: Record<string, string[]> | undefined
   })
 }
 
+/**
+ * Transmisiones del caso, por grupos. Se emparejan transmisión y adquisición
+ * cuando las dos listas tienen el mismo largo; si no (el PDF de acciones
+ * mezcla filas), se toman las ganancias y pérdidas de cada fila tal cual.
+ */
+function transmisiones(caso: CasoMuestra, rep: Record<string, string[]> | undefined) {
+  const num = (x: string) => Math.round(Number(x.replace(/\./g, '').replace(',', '.')) * 100)
+  const lista = (k: string) => rep?.[k]?.map(num) ?? (caso.casillas[k] !== undefined ? [caso.casillas[k]] : [])
+  type T = NonNullable<Datos['transmisiones']>[number]
+  const res: T[] = []
+  const pares = (tipo: T['tipo'], tr: string, ad: string, gan: string, per: string, n?: number) => {
+    const a = lista(tr)
+    const b = lista(ad)
+    if (a.length && (b.length === a.length || (!b.length && n === undefined))) {
+      a.forEach((x, k) => res.push({ tipo, transmision: x, adquisicion: b[k] ?? 0 }))
+      return
+    }
+    lista(gan).forEach((x) => res.push({ tipo, transmision: x, adquisicion: 0 }))
+    lista(per).forEach((x) => res.push({ tipo, transmision: 0, adquisicion: x }))
+  }
+  pares('fondo', '0312', '0315', '0316', '0321')
+  pares('accion', '0328', '0331', '0336', '0338', 0)
+  pares('otro', '1804', '1806', '1809', '1807')
+  const t1911 = lista('1911')
+  t1911.forEach((x, k) => {
+    const g1912 = lista('1912')[k] ?? 0
+    const g1914 = lista('1914')[k] ?? 0
+    res.push({ tipo: 'inmueble', transmision: x - g1912, adquisicion: (lista('1913')[k] ?? 0) + g1914 })
+  })
+  return res.length ? res : undefined
+}
+
 export function prepararCaso(
   caso: CasoMuestra,
   p: Parametros,
@@ -148,6 +181,12 @@ export function prepararCaso(
   for (const [k, val] of Object.entries(c)) if (!CALCULADAS.has(k)) entrada[k] = val
   // Lo que aún es dato en la fase 1a y la muestra trae ya hecho.
   if (ccaa === 'MADRID') entrada['9564'] = (c['0564'] ?? 0) - (c['1130'] ?? 0)
+  // Ganancias y pérdidas por transmisión que la muestra no detalla: la diferencia, como dato.
+  const tr = transmisiones(caso, rep) ?? []
+  const g = tr.reduce((a, x) => a + Math.max(0, x.transmision - x.adquisicion), 0)
+  const pe = tr.reduce((a, x) => a + Math.max(0, x.adquisicion - x.transmision), 0)
+  if ((c['0422'] ?? 0) > g) entrada['9422'] = (c['0422'] ?? 0) - g
+  if ((c['0423'] ?? 0) > pe) entrada['9423'] = (c['0423'] ?? 0) - pe
   const conj = c['0491'] ?? c['0461']
   const datos: Datos = {
     edad,
@@ -159,6 +198,7 @@ export function prepararCaso(
     ...familia(caso, rep, p),
     inmueblesImputados: inmuebles(caso, rep),
     inmueblesAlquilados: alquilados(caso, rep),
+    transmisiones: tr.length ? tr : undefined,
   }
   return { entrada, datos, ccaa }
 }

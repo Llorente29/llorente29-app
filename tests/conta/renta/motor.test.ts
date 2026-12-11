@@ -116,3 +116,23 @@ describe('Capital inmobiliario (arts. 22–23)', () => {
     expect(r['0156']).toBe(2_750_00 + 320_00 - 200_00)
   })
 })
+
+describe('Ganancias y pérdidas por transmisiones (arts. 33–35 y 49)', () => {
+  it('suma por grupos, compensa y deja fuera la pérdida no computable', () => {
+    const r = calcular({}, { edad: 40, ccaa: 'MADRID', transmisiones: [
+      { tipo: 'fondo', transmision: 2_000_00, adquisicion: 1_500_00 },
+      { tipo: 'accion', transmision: 800_00, adquisicion: 1_000_00 },
+      { tipo: 'accion', transmision: 100_00, adquisicion: 400_00, noComputable: true },
+      { tipo: 'otro', transmision: 350_00, adquisicion: 300_00 },
+      { tipo: 'inmueble', transmision: 100_000_00, adquisicion: 110_000_00 },
+    ] }, P).casillas
+    expect(r['0324']).toBe(500_00)
+    expect(r['0340']).toBe(200_00)
+    expect(r['1814']).toBe(50_00)
+    expect(r['1844']).toBe(10_000_00)
+    expect(r['0422']).toBe(550_00)
+    expect(r['0423']).toBe(10_200_00)
+    expect(r['0424']).toBe(0)
+    expect(r['0425']).toBe(9_650_00)
+  })
+})

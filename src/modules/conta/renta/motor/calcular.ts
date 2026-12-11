@@ -48,6 +48,14 @@ export interface Datos {
    * antes del 26/05/2023, 50 general, 70 o 90 en los casos de la Ley 12/2023;
    * 0 si no es vivienda.
    */
+  /**
+   * Transmisiones del ahorro (arts. 33–35 y 49): fondos, acciones, otros
+   * elementos (criptomonedas incluidas) e inmuebles, la parte del titular.
+   * `transmision` y `adquisicion` son los valores ya netos de gastos (y, en
+   * inmuebles, la adquisición menos amortizaciones). `noComputable`: pérdida
+   * que no se integra (recompra en 2 meses, art. 33.5).
+   */
+  transmisiones?: { tipo: 'fondo' | 'accion' | 'otro' | 'inmueble'; transmision: number; adquisicion: number; noComputable?: boolean }[]
   inmueblesAlquilados?: { ingresos: number; gastos: number; baseAmortizacion?: number; reduccion: 0 | 50 | 60 | 70 | 90 }[]
 }
 
@@ -157,6 +165,27 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       total += neto - red
     })
     pon('0156', total, 'Suma de los rendimientos netos reducidos del capital inmobiliario')
+  }
+  // ── Ganancias y pérdidas por transmisiones, base del ahorro (arts. 33–35 y 49) ──
+  // 9422 / 9423: otras ganancias y pérdidas por transmisión sin detalle en el motor (dato).
+  if (datos.transmisiones?.length || v('9422') || v('9423')) {
+    const grupos = { fondo: ['0324', '0325'], accion: ['0339', '0340'], otro: ['1814', '1813'], inmueble: ['1845', '1844'] } as const
+    const sumas: Record<string, number> = {}
+    ;(datos.transmisiones ?? []).forEach((t, k) => {
+      const dif = t.transmision - t.adquisicion
+      const [g, pe] = grupos[t.tipo]
+      if (dif >= 0) sumas[g] = (sumas[g] ?? 0) + dif
+      else if (!t.noComputable) sumas[pe] = (sumas[pe] ?? 0) - dif
+      traza.push({ casilla: dif >= 0 ? g : pe, importe: Math.abs(dif), como: `Transmisión ${k + 1} (${t.tipo}): ${t.transmision / 100} − ${t.adquisicion / 100}${dif < 0 && t.noComputable ? ', pérdida no computable (art. 33.5)' : ''}` })
+    })
+    for (const [g, pe] of Object.values(grupos)) {
+      if (sumas[g] !== undefined) pon(g, sumas[g], 'Suma de ganancias del grupo')
+      if (sumas[pe] !== undefined) pon(pe, sumas[pe], 'Suma de pérdidas del grupo')
+    }
+    pon('0422', suma('0324', '0339', '1814', '1845', '9422'), 'Suma de ganancias por transmisiones')
+    pon('0423', suma('0325', '0340', '1813', '1844', '9423'), 'Suma de pérdidas por transmisiones')
+    pon('0424', Math.max(0, v('0422') - v('0423')), 'Saldo positivo de ganancias y pérdidas del ahorro (art. 49.1.b)')
+    pon('0425', Math.max(0, v('0423') - v('0422')), 'Saldo negativo de ganancias y pérdidas del ahorro (art. 49.1.b)')
   }
   const otrasRentas = [v('0226'), v('0038'), v('0149'), v('0155'), v('0420'), v('0424'), v('1605')]
     .filter((x) => x > 0)
