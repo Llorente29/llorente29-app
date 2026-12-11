@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   agruparPorPlazo, diaMadrid, plazo, primeroSinLeer, progreso, rutaArchivo, tiempo, type Comentario,
 } from '@/modules/conta/crm/tareas/modelo'
+import * as m from '@/modules/conta/crm/tareas/modelo'
 
 // Miércoles 9/12/2026 a las 10:00 de Madrid (09:00 UTC).
 const AHORA = new Date('2026-12-09T09:00:00Z')
@@ -77,5 +78,32 @@ describe('primeroSinLeer', () => {
     ]
     expect(primeroSinLeer(lista, 'yo')).toBe('2')
     expect(primeroSinLeer(lista.map((x) => ({ ...x, leido_hasta: '2026-12-09T10:00:00Z' })), 'yo')).toBeNull()
+  })
+})
+
+describe('entrega 2 · menciones y calendario', () => {
+  it('detecta la mención que se escribe y la vigente', () => {
+    expect(m.mencionEnCurso('Hola @an', 8)).toEqual({ desde: 5, busca: 'an' })
+    expect(m.mencionEnCurso('correo@x', 8)).toBeNull()
+    expect(m.mencionEnCurso('@', 1)).toEqual({ desde: 0, busca: '' })
+    const p = [{ user_id: 'u1', nombre: 'Ana Pérez', correo: 'ana@x.es' }, { user_id: 'u2', nombre: 'Luis Gil', correo: 'lg@x.es' }]
+    expect(m.candidatas(p, 'per').map((x) => x.user_id)).toEqual(['u1'])
+    expect(m.candidatas(p, 'lg').map((x) => x.user_id)).toEqual(['u2'])
+    expect(m.mencionesVigentes('ok @Ana Pérez', p)).toEqual(['u1'])
+    expect(m.trozosConMenciones('ok @Ana Pérez y @Luis Gil.', ['Ana Pérez', 'Luis Gil']).filter((t) => t.mencion).map((t) => t.texto))
+      .toEqual(['@Ana Pérez', '@Luis Gil'])
+  })
+  it('arma el mes de lunes a domingo', () => {
+    const d = m.diasDelMes(2026, 12)
+    expect(d[0]).toEqual({ dia: '2026-11-30', delMes: false })
+    expect(d.length % 7).toBe(0)
+    expect(d.filter((x) => x.delMes).length).toBe(31)
+  })
+  it('convierte la hora de Madrid en invierno y en verano', () => {
+    expect(m.instanteMadrid('2026-12-14', '18:00')).toBe('2026-12-14T17:00:00.000Z')
+    expect(m.instanteMadrid('2026-07-14', '18:00')).toBe('2026-07-14T16:00:00.000Z')
+    expect(m.moverAlDia('2026-12-10T08:30:00Z', '2026-12-15')).toBe('2026-12-15T08:30:00.000Z')
+    expect(m.aCampoFecha('2026-12-14T17:00:00Z')).toBe('2026-12-14T18:00')
+    expect(m.deCampoFecha('2026-12-14T18:00')).toBe('2026-12-14T17:00:00.000Z')
   })
 })

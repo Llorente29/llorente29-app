@@ -199,3 +199,90 @@ export function primeroSinLeer(comentarios: Comentario[], yo: string): string | 
   const nuevos = comentarios.filter((c) => c.tipo === 'mensaje' && c.autor_id !== yo && !c.borrado_at && new Date(c.creado_at).getTime() > desde)
   return nuevos.length ? nuevos[nuevos.length - 1].id : null
 }
+
+// ── Menciones en el chat (entrega 2) ──────────────────────────────────────────────────────────────────────────────
+
+/** Si justo antes del cursor hay «@algo» (sin espacio), lo que se está buscando y dónde empieza la arroba. */
+export function mencionEnCurso(texto: string, cursor: number): { desde: number; busca: string } | null {
+  const antes = texto.slice(0, cursor)
+  const m = /(^|\s)@([\p{L}\p{N}._-]{0,30})$/u.exec(antes)
+  if (!m) return null
+  return { desde: cursor - m[2].length - 1, busca: m[2] }
+}
+
+const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** Las personas que encajan con lo buscado tras la arroba (por cualquier palabra del nombre o el correo), como mucho 6. */
+export function candidatas<P extends { nombre: string; correo?: string | null }>(personas: P[], busca: string): P[] {
+  const b = sinTildes(busca)
+  return personas.filter((p) => !b || sinTildes(`${p.nombre} ${p.correo ?? ''}`).split(/[\s@.]+/).some((w) => w.startsWith(b))).slice(0, 6)
+}
+
+/** Las menciones que siguen en el texto: se elige a alguien («@Ana Pérez») y, si luego se borra, ya no se le avisa. */
+export function mencionesVigentes(texto: string, elegidas: { user_id: string; nombre: string }[]): string[] {
+  return [...new Set(elegidas.filter((p) => texto.includes(`@${p.nombre}`)).map((p) => p.user_id))]
+}
+
+/** El texto partido en trozos para pintar las menciones resaltadas. */
+export function trozosConMenciones(texto: string, nombres: string[]): { texto: string; mencion: boolean }[] {
+  const validos = [...new Set(nombres.filter(Boolean))].sort((a, b) => b.length - a.length)
+  if (!validos.length) return [{ texto, mencion: false }]
+  const re = new RegExp(`@(${validos.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g')
+  const out: { texto: string; mencion: boolean }[] = []
+  let i = 0
+  for (const m of texto.matchAll(re)) {
+    if (m.index! > i) out.push({ texto: texto.slice(i, m.index), mencion: false })
+    out.push({ texto: m[0], mencion: true })
+    i = m.index! + m[0].length
+  }
+  if (i < texto.length) out.push({ texto: texto.slice(i), mencion: false })
+  return out
+}
+
+/** Los días del mes de un calendario (semanas de lunes a domingo), en AAAA-MM-DD, con si son de ese mes. */
+export function diasDelMes(anio: number, mes: number): { dia: string; delMes: boolean }[] {
+  const primero = new Date(Date.UTC(anio, mes - 1, 1, 12))
+  const desfase = (primero.getUTCDay() + 6) % 7 // lunes = 0
+  const inicio = new Date(primero); inicio.setUTCDate(1 - desfase)
+  const ultimo = new Date(Date.UTC(anio, mes, 0, 12))
+  const total = Math.ceil((desfase + ultimo.getUTCDate()) / 7) * 7
+  return Array.from({ length: total }, (_, k) => {
+    const d = new Date(inicio); d.setUTCDate(inicio.getUTCDate() + k)
+    return { dia: d.toISOString().slice(0, 10), delMes: d.getUTCMonth() === mes - 1 }
+  })
+}
+
+/** Al mover una tarea a otro día en el calendario, conserva su hora de Madrid (o las 18:00 si no tenía). */
+export function moverAlDia(venceAt: string | null, dia: string): string {
+  const hora = venceAt
+    ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(venceAt))
+    : '18:00'
+  return instanteMadrid(dia, hora)
+}
+
+/** «2026-12-14» + «18:00» de Madrid a un instante ISO (con el horario de verano que toque ese día). */
+export function instanteMadrid(dia: string, hora: string): string {
+  const supuesto = new Date(`${dia}T${hora}:00Z`)
+  const enMadrid = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(supuesto)
+  const [h1, m1] = hora.split(':').map(Number)
+  const [h2, m2] = enMadrid.split(':').map(Number)
+  let dif = (h2 * 60 + m2) - (h1 * 60 + m1)
+  if (dif < -720) dif += 1440
+  if (dif > 720) dif -= 1440
+  return new Date(supuesto.getTime() - dif * 60_000).toISOString()
+}
+
+/** Para un <input type="datetime-local">: el instante en hora de Madrid, «AAAA-MM-DDTHH:MM». */
+export function aCampoFecha(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const hora = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
+  return `${diaMadrid(d)}T${hora}`
+}
+
+/** Del <input type="datetime-local"> (hora de Madrid) al instante ISO; vacío = sin fecha. */
+export function deCampoFecha(valor: string): string | null {
+  if (!valor) return null
+  const [dia, hora] = valor.split('T')
+  return instanteMadrid(dia, (hora ?? '18:00').slice(0, 5))
+}

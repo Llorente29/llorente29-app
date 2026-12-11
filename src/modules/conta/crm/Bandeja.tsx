@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive, Building2, CheckCircle2, ChevronDown, Clock, Download, ExternalLink, FileText, Image as ImagenIcono, Inbox, Mail, MessageCircle,
-  Paperclip, RotateCcw, Search, Send, Settings, Tag, User, UserX, Users, X,
+  ListTodo, Paperclip, RotateCcw, Search, Send, Settings, StickyNote, Tag, User, UserX, Users, X,
 } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
 import {
@@ -28,6 +28,9 @@ import {
   type FiltroCanal, type Vista,
 } from '@/modules/conta/crm/bandejaModelo'
 import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
+import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
+import * as tareas from '@/modules/conta/crm/tareas/api'
+import { estaAbierta, trozosConMenciones } from '@/modules/conta/crm/tareas/modelo'
 import './bandeja.css'
 
 type Hacer = (f: () => Promise<string | void>) => Promise<boolean>
@@ -69,6 +72,13 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const numeros = useMemo(() => cuentas(lista, yo, canalF), [lista, yo, canalF])
   const etiquetas = useMemo(() => [...new Set(lista.flatMap((c) => c.etiquetas ?? []))].sort(), [lista])
   const abierta = lista.find((c) => c.id === sel) ?? null
+  // CRM05 · Las notas internas sin leer de cada conversación de la lista (como mucho las 300 primeras).
+  const idsVisibles = useMemo(() => filas.slice(0, 300).map((c) => c.id), [filas])
+  const sinLeerQ = useQuery({
+    queryKey: ['crm', 'sin-leer', 'conversacion', idsVisibles], queryFn: () => tareas.sinLeer('conversacion', idsVisibles),
+    enabled: idsVisibles.length > 0, refetchInterval: 60_000,
+  })
+  const notasSinLeer = useMemo(() => new Map((sinLeerQ.data ?? []).map((x) => [x.objeto_id, x.sin_leer])), [sinLeerQ.data])
   const nombreDe = useCallback((id: string | null) => personas.find((p) => p.user_id === id)?.nombre ?? null, [personas])
 
   const decir = useCallback((ok: boolean, texto: string) => setTostada({ ok, texto }), [])
@@ -213,12 +223,13 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
             {listaQ.error ? <div className="bdj-vacio"><div className="bdj-aviso" data-tono="falta">{(listaQ.error as Error).message}</div></div>
               : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
-              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} />)}
+              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)}
+                  notas={notasSinLeer.get(c.id) ?? 0} />)}
           </div>
         </section>
 
         {abierta ? (
-          <Conversacion key={abierta.id} cuenta={cuenta} c={abierta} personas={personas} hacer={hacer} ocupado={ocupado}
+          <Conversacion key={abierta.id} cuenta={cuenta} c={abierta} personas={personas} hacer={hacer} ocupado={ocupado} yo={yo}
             responder={responder} alCerrar={() => cerrarOReabrir(abierta)} correoDeBuzon={correoDeBuzon} />
         ) : (
           <section className="bdj-conv">
@@ -279,7 +290,9 @@ function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; con
   )
 }
 
-function FilaLista({ c, activa, alElegir, responsable }: { c: canal.FilaBandeja; activa: boolean; alElegir: () => void; responsable: string | null }) {
+function FilaLista({ c, activa, alElegir, responsable, notas }: {
+  c: canal.FilaBandeja; activa: boolean; alElegir: () => void; responsable: string | null; notas: number
+}) {
   const e = espera(c)
   const quien = c.ficha_titulo ?? c.cliente_nombre ?? c.nombre ?? c.contacto
   const texto = c.ultimo_texto ? sinCitar(c.ultimo_texto).nuevo : ''
@@ -300,6 +313,7 @@ function FilaLista({ c, activa, alElegir, responsable }: { c: canal.FilaBandeja;
             : <span className="bdj-marca" data-tono="duda"><Tag size={11} />Por clasificar</span>)}
           {c.ficha_paso && <span className="bdj-marca" data-tono="accion">{c.ficha_paso}</span>}
           {c.adjuntos && <span className="bdj-marca" title="Trae adjuntos"><Paperclip size={11} /></span>}
+          {notas > 0 && <span className="bdj-marca" data-tono="nota" title="Notas internas sin leer"><StickyNote size={11} />{notas}</span>}
           {(c.etiquetas ?? []).slice(0, 2).map((t) => <span key={t} className="bdj-marca"><Tag size={11} />{t}</span>)}
           {responsable && <span className="bdj-marca" title={`Responsable: ${responsable}`}><User size={11} />{responsable.split(/[\s@]/)[0]}</span>}
         </span>
@@ -311,10 +325,17 @@ function FilaLista({ c, activa, alElegir, responsable }: { c: canal.FilaBandeja;
 // ── La conversación ────────────────────────────────────────────────────────────────────────────────────────────────
 
 function Conversacion(props: {
-  cuenta: string; c: canal.FilaBandeja; personas: canal.Persona[]; hacer: Hacer; ocupado: boolean
+  cuenta: string; c: canal.FilaBandeja; personas: canal.Persona[]; hacer: Hacer; ocupado: boolean; yo: string | null
   responder: RefObject<HTMLTextAreaElement | null>; alCerrar: () => void; correoDeBuzon: (id: string | null) => string | null
 }) {
-  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon } = props
+  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon, yo } = props
+  const qc = useQueryClient()
+  // CRM05 · Las notas internas (las ve el equipo, nunca el cliente) van en el hilo, entre los correos, en amarillo; y
+  // las tareas de esta conversación, arriba.
+  const notasQ = useQuery({ queryKey: ['crm', 'comentarios', 'conversacion', c.id], queryFn: () => tareas.leerComentarios('conversacion', c.id), refetchInterval: 20_000 })
+  const tareasQ = useQuery({ queryKey: ['crm', 'tareas', cuenta, 'conversacion', c.id], queryFn: () => tareas.leerTareas(cuenta, 'conversacion', { conversacion_id: c.id }) })
+  const [modo, setModo] = useState<'responder' | 'nota'>('responder')
+  const nombres = useMemo(() => personas.map((p) => p.nombre), [personas])
   const msgsQ = useQuery({ queryKey: ['crm', 'canal', 'mensajes', c.id], queryFn: () => canal.mensajes(c.id), refetchInterval: 30_000 })
   const msgs = msgsQ.data ?? []
   // Abierto de entrada, el último (como Gmail); pulsar en uno lo abre o lo pliega.
@@ -332,6 +353,34 @@ function Conversacion(props: {
   const plegables = msgs.length > 4 && !verTodos ? msgs.slice(1, msgs.length - 2) : []
   const visibles = plegables.length ? [msgs[0], ...msgs.slice(msgs.length - 2)] : msgs
   const asunto = c.ultimo_asunto ?? msgs.find((m) => m.asunto)?.asunto ?? null
+  const notas = useMemo(() => [...(notasQ.data ?? [])].filter((n) => n.tipo === 'mensaje' && !n.borrado_at).reverse(), [notasQ.data])
+  /** Las notas entre dos correos visibles (desde el anterior, sin incluir, hasta este, sin incluir). */
+  const notasAntesDe = (hasta: string | null, desde: string | null) =>
+    notas.filter((n) => (!desde || n.creado_at >= desde) && (!hasta || n.creado_at < hasta))
+  const abiertasTareas = (tareasQ.data ?? []).filter((t) => estaAbierta(t.estado))
+  useEffect(() => { hilo.current?.scrollTo({ top: hilo.current.scrollHeight }) }, [notas.length])
+  // Abrir la conversación deja leídas sus notas (baja la cifra amarilla de la lista).
+  const notasLeidas = useRef(false)
+  useEffect(() => {
+    if (!notasQ.data || notasLeidas.current) return
+    notasLeidas.current = true
+    if (notasQ.data.some((n) => n.tipo === 'mensaje')) {
+      void tareas.marcarLeido('conversacion', c.id).then(() => qc.invalidateQueries({ queryKey: ['crm', 'sin-leer'] })).catch(() => undefined)
+    }
+  }, [notasQ.data, c.id, qc])
+  const crearTarea = () => {
+    const titulo = window.prompt('Tarea de esta conversación (queda enlazada a ella y a su ficha):', `Seguir con ${c.ficha_titulo ?? c.nombre ?? c.contacto}`)
+    if (!titulo?.trim()) return
+    void hacer(async () => {
+      await tareas.crearTarea(cuenta, {
+        titulo: titulo.trim(), conversacion_id: c.id, registro_id: c.registro_id ?? undefined,
+        responsable_id: c.responsable ?? c.ficha_responsable ?? yo ?? undefined,
+      })
+      await tareasQ.refetch()
+      const quien = personas.find((p) => p.user_id === (c.responsable ?? c.ficha_responsable ?? yo))?.nombre
+      return `Tarea creada${quien ? ` para ${quien}` : ''}: «${titulo.trim()}». Está en Tareas y arriba de esta conversación.`
+    })
+  }
 
   const enviar = () => {
     const t = texto.trim()
@@ -364,11 +413,23 @@ function Conversacion(props: {
                 {personas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nombre}</option>)}
               </select>
             </label>
+            <button className="bdj-boton" disabled={ocupado} onClick={crearTarea} title="Crear una tarea enlazada a esta conversación">
+              <ListTodo size={ICONO} />Crear tarea
+            </button>
             <button className="bdj-boton" disabled={ocupado} onClick={alCerrar}>
               {c.estado === 'cerrada' ? <><RotateCcw size={ICONO} />Reabrir</> : <><Archive size={ICONO} />Cerrar <kbd>e</kbd></>}
             </button>
           </div>
         </div>
+        {abiertasTareas.length > 0 && (
+          <div className="bdj-marcas" style={{ marginTop: 6 }}>
+            {abiertasTareas.map((t) => (
+              <a key={t.id} className="bdj-marca" data-tono="accion" href={`/conta/crm/tareas?tarea=${t.id}`} title="Abrir la tarea">
+                <ListTodo size={11} />{t.titulo}{t.vence_at ? ` · ${horaCorta(t.vence_at)}` : ''}
+              </a>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="bdj-hilo" ref={hilo}>
@@ -376,6 +437,7 @@ function Conversacion(props: {
         {msgsQ.isPending && <div className="bdj-cargando">Cargando la conversación…</div>}
         {visibles.map((m, i) => (
           <div key={m.id} style={{ display: 'contents' }}>
+            {notasAntesDe(m.momento_at, i === 0 ? null : visibles[i - 1].momento_at).map((n) => <NotaHilo key={n.id} n={n} nombres={nombres} />)}
             <MensajeHilo cuenta={cuenta} c={c} m={m} abierto={abierto(m.id)}
               alAlternar={() => setAlternados((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n })} />
             {i === 0 && plegables.length > 0 && (
@@ -385,10 +447,17 @@ function Conversacion(props: {
             )}
           </div>
         ))}
+        {notasAntesDe(null, visibles[visibles.length - 1]?.momento_at ?? null).map((n) => <NotaHilo key={n.id} n={n} nombres={nombres} />)}
       </div>
 
-      <div className="bdj-responder">
-        {!c.registro_id ? (
+      <div className="bdj-responder" data-modo={modo}>
+        <div className="bdj-modos" role="tablist" aria-label="Qué escribes">
+          <button role="tab" aria-selected={modo === 'responder'} onClick={() => setModo('responder')}><Send size={12} />Responder al cliente</button>
+          <button role="tab" aria-selected={modo === 'nota'} onClick={() => setModo('nota')}><StickyNote size={12} />Nota interna</button>
+        </div>
+        {modo === 'nota' ? (
+          <Comentarios cuenta={cuenta} objeto="conversacion" id={c.id} personas={personas} yo={yo} variante="nota" sinLista />
+        ) : !c.registro_id ? (
           <div className="bdj-aviso" data-tono="info">
             {c.cliente_nombre ? `Es ${c.cliente_nombre}, cliente del despacho. ` : 'Quien escribe aún no tiene ficha. '}
             Para contestar desde el CRM, crea su ficha o pégalo a una (a la derecha). Así la respuesta queda en su historial.
@@ -413,6 +482,19 @@ function Conversacion(props: {
         )}
       </div>
     </section>
+  )
+}
+
+/** Una nota interna dentro del hilo: amarilla y con «Nota interna», para no confundirla nunca con un correo. */
+function NotaHilo({ n, nombres }: { n: { id: string; autor: string; texto: string; creado_at: string; archivos: { id: string }[] }; nombres: string[] }) {
+  return (
+    <div className="bdj-nota" role="note">
+      <div className="bdj-nota-cabecera"><StickyNote size={12} /><strong>{n.autor}</strong><span>Nota interna · {horaLarga(n.creado_at)}</span></div>
+      <div className="bdj-nota-texto">
+        {trozosConMenciones(n.texto, nombres).map((t, i) => t.mencion ? <mark key={i}>{t.texto}</mark> : <span key={i}>{t.texto}</span>)}
+      </div>
+      {n.archivos?.length > 0 && <div className="bdj-nota-cabecera"><Paperclip size={11} />{n.archivos.length} archivo{n.archivos.length > 1 ? 's' : ''}</div>}
+    </div>
   )
 }
 

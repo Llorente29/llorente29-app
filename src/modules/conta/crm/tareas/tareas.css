@@ -1,0 +1,137 @@
+/* src/modules/conta/crm/tareas/tareas.css
+ *
+ * CRM05 · «Mis tareas» y el panel de una tarea. Solo tokens del patrón (--s-*).
+ */
+.tar { padding: var(--s-4) var(--s-6); display: grid; gap: var(--s-3); align-content: start; background: var(--s-fondo); min-height: 100%;
+  font-family: var(--s-letra); font-size: var(--s-t-m); color: var(--s-tinta); }
+.tar, .tar *, .tar-velo, .tar-velo * { box-sizing: border-box; }
+.tar button, .tar-velo button { font: inherit; }
+.tar :focus-visible, .tar-velo :focus-visible { outline: 2px solid var(--s-accion); outline-offset: 1px; }
+.tar-gris { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.tar-error { color: var(--s-falta); }
+.tar-cabecera { display: flex; align-items: center; gap: var(--s-4); }
+.tar-cabecera h1 { font-size: var(--s-t-titulo); font-weight: var(--s-peso-titulo); margin: 0; }
+.tar-cabecera p { margin: 2px 0 0; }
+.tar-cabecera a { color: var(--s-accion); }
+.tar-crono { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--s-ok); color: var(--s-ok); background: var(--s-ok-fondo);
+  border-radius: var(--s-radio-pildora); padding: 4px 12px; cursor: pointer; font-size: var(--s-t-s); }
+
+.tar-barra-vistas { display: flex; gap: var(--s-1); align-items: center; border-bottom: 1px solid var(--s-borde-decorativo); }
+.tar-barra-vistas [role='tab'] { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 8px 12px; cursor: pointer; color: var(--s-apoyo); display: inline-flex; gap: 6px; align-items: center; }
+.tar-barra-vistas [role='tab'][aria-selected='true'] { border-bottom-color: var(--s-accion); color: var(--s-tinta); font-weight: var(--s-peso-fuerte); }
+.tar-num { background: var(--s-neutro-fondo); border-radius: var(--s-radio-pildora); padding: 0 7px; font-size: var(--s-t-xs); font-variant-numeric: tabular-nums; }
+.tar-formas { display: inline-flex; border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-boton); overflow: hidden; margin-bottom: 4px; }
+.tar-formas button { border: 0; background: var(--s-superficie); padding: 5px 10px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.tar-formas button[aria-pressed='true'] { background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-fuerte); }
+
+.tar-herramientas { display: flex; gap: var(--s-4); align-items: center; }
+.tar-buscar { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--s-borde-control); background: var(--s-superficie); border-radius: var(--s-radio-boton); padding: 0 var(--s-2); color: var(--s-apoyo); }
+.tar-buscar input { border: 0; outline: 0; padding: 6px 0; font: inherit; width: 260px; color: var(--s-tinta); background: transparent; }
+.tar-check { display: inline-flex; gap: 6px; align-items: center; font-size: var(--s-t-s); color: var(--s-apoyo); }
+
+.tar-nueva { display: flex; gap: var(--s-2); align-items: center; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-2) var(--s-3); color: var(--s-apoyo); }
+.tar-nueva > input:first-of-type { flex: 1; border: 0; outline: 0; font: inherit; color: var(--s-tinta); min-width: 160px; }
+.tar-input { border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: 5px var(--s-2); font: inherit; font-size: var(--s-t-s); color: var(--s-tinta); background: var(--s-superficie); width: 100%; }
+.tar-select { border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: 5px var(--s-2); font: inherit; font-size: var(--s-t-s); color: var(--s-tinta); background: var(--s-superficie); }
+.tar-boton { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); color: var(--s-tinta); border-radius: var(--s-radio-boton); padding: 5px 10px; cursor: pointer; font-size: var(--s-t-s); white-space: nowrap; }
+.tar-boton:hover { background: var(--s-suave); border-color: var(--s-borde-control); }
+.tar-boton:disabled { opacity: .55; cursor: default; }
+.tar-boton.principal { background: var(--s-accion); border-color: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-fuerte); }
+.tar-icono { border: 0; background: transparent; color: var(--s-apoyo); cursor: pointer; padding: 3px; border-radius: var(--s-radio-boton); display: inline-flex; }
+.tar-icono:hover { background: var(--s-suave); color: var(--s-tinta); }
+.tar-enlace { border: 0; background: none; padding: 0; color: var(--s-accion); cursor: pointer; text-align: left; display: inline-flex; gap: 4px; align-items: center; text-decoration: none; font-size: var(--s-t-s); }
+.tar-aviso { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; border-radius: var(--s-radio-boton); padding: var(--s-2) var(--s-3); font-size: var(--s-t-s); background: var(--s-neutro-fondo); }
+.tar-aviso[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.tar-aviso[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.tar-aviso[data-tono='accion'] { background: var(--s-accion-suave); color: var(--s-accion-encima); }
+.tar-vacio { padding: var(--s-8); text-align: center; color: var(--s-apoyo); background: var(--s-superficie); border: 1px dashed var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); }
+
+/* ── Lista ── */
+.tar-lista { display: grid; gap: var(--s-4); }
+.tar-grupo h2 { font-size: var(--s-t-s); text-transform: uppercase; letter-spacing: var(--s-espaciado-mayus); color: var(--s-apoyo); margin: 0 0 var(--s-1); font-weight: var(--s-peso-fuerte); }
+.tar-grupo[data-plazo='vencidas'] h2 { color: var(--s-falta); }
+.tar-grupo { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-2) var(--s-3); }
+.tar-fila { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--s-2); align-items: center; border-top: 1px solid var(--s-borde-decorativo); padding: 6px 0; }
+.tar-grupo h2 + .tar-fila { border-top: 0; }
+.tar-fila[data-cerrada='true'] .tar-fila-titulo { text-decoration: line-through; color: var(--s-apoyo); }
+.tar-circulo { border: 0; background: transparent; cursor: pointer; color: var(--s-apoyo); padding: 2px; display: inline-flex; }
+.tar-circulo:hover { color: var(--s-ok); }
+.tar-fila-cuerpo { border: 0; background: transparent; text-align: left; cursor: pointer; padding: 2px 0; color: inherit; display: grid; gap: 2px; min-width: 0; }
+.tar-fila-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--s-peso-medio); }
+.tar-marcas { display: flex; flex-wrap: wrap; gap: 4px; }
+.tar-marca { display: inline-flex; align-items: center; gap: 3px; font-size: var(--s-t-xs); color: var(--s-apoyo); background: var(--s-neutro-fondo); border-radius: var(--s-radio-pildora); padding: 0 7px; }
+.tar-marca[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.tar-marca[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.tar-marca[data-tono='accion'], .tar-marca[data-tono='nuevo'] { background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-fuerte); }
+.tar-fecha { font-size: var(--s-t-xs); color: var(--s-apoyo); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tar-fecha[data-plazo='vencidas'] { color: var(--s-falta); font-weight: var(--s-peso-fuerte); }
+.tar-fecha[data-plazo='hoy'] { color: var(--s-duda); font-weight: var(--s-peso-fuerte); }
+
+/* ── Tablero ── */
+.tar-tablero { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: var(--s-3); overflow-x: auto; align-items: start; }
+.tar-columna { background: var(--s-neutro-fondo); border-radius: var(--s-radio-bloque); padding: var(--s-2); display: grid; gap: var(--s-2); min-height: 200px; align-content: start; border: 2px solid transparent; }
+.tar-columna[data-sobre='true'] { border-color: var(--s-accion); background: var(--s-accion-suave); }
+.tar-columna h2 { font-size: var(--s-t-s); margin: 2px 4px; font-weight: var(--s-peso-fuerte); }
+.tar-tarjeta { text-align: left; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); border-radius: var(--s-radio-boton); padding: var(--s-2); cursor: grab; display: grid; gap: 4px; color: inherit; }
+.tar-tarjeta:hover { border-color: var(--s-borde-control); }
+
+/* ── Calendario ── */
+.tar-calendario-marco { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: var(--s-3); align-items: start; }
+.tar-calendario { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-2); }
+.tar-cal-cabecera { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1); }
+.tar-cal-cabecera h2 { font-size: var(--s-t-l); margin: 0; text-transform: capitalize; }
+.tar-cal-rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--s-borde-decorativo); border: 1px solid var(--s-borde-decorativo); }
+.tar-cal-dia-nombre { background: var(--s-suave); font-size: var(--s-t-xs); color: var(--s-apoyo); text-align: center; padding: 4px; }
+.tar-cal-dia { background: var(--s-superficie); min-height: 96px; padding: 4px; display: grid; gap: 2px; align-content: start; }
+.tar-cal-dia[data-fuera='true'] { background: var(--s-suave); }
+.tar-cal-dia[data-fuera='true'] .tar-cal-num { color: var(--s-apoyo); opacity: .6; }
+.tar-cal-dia[data-hoy='true'] .tar-cal-num { background: var(--s-accion); color: var(--s-sobre-accion); border-radius: var(--s-radio-pildora); padding: 0 6px; }
+.tar-cal-num { font-size: var(--s-t-xs); justify-self: start; }
+.tar-cal-tarea { border: 0; border-left: 3px solid var(--s-accion); background: var(--s-accion-suave); border-radius: 3px; text-align: left; padding: 1px 4px; font-size: var(--s-t-xs); cursor: grab; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--s-tinta); width: 100%; }
+.tar-cal-tarea[data-plazo='vencidas'] { border-left-color: var(--s-falta); background: var(--s-falta-fondo); }
+.tar-cal-tarea[data-cerrada='true'] { border-left-color: var(--s-ok); background: var(--s-ok-fondo); text-decoration: line-through; color: var(--s-apoyo); }
+.tar-sin-fecha { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-3); display: grid; gap: 4px; }
+.tar-sin-fecha h2 { font-size: var(--s-t-m); margin: 0; }
+.tar-sin-fecha p { margin: 0 0 4px; }
+
+/* ── Panel de una tarea ── */
+.tar-velo { position: fixed; inset: 0; z-index: 40; background: var(--s-velo); display: flex; justify-content: flex-end; font-family: var(--s-letra); font-size: var(--s-t-m); color: var(--s-tinta); }
+.tar-panel { width: min(1100px, 96vw); height: 100%; background: var(--s-fondo); box-shadow: var(--s-sombra); display: flex; flex-direction: column; }
+.tar-panel-cabecera { display: flex; gap: var(--s-2); align-items: center; padding: var(--s-3) var(--s-4); background: var(--s-superficie); border-bottom: 1px solid var(--s-borde-decorativo); }
+.tar-titulo-campo { width: 100%; border: 1px solid transparent; border-radius: var(--s-radio-campo); font: inherit; font-size: var(--s-t-l); font-weight: var(--s-peso-titulo); padding: 4px 6px; color: var(--s-tinta); background: transparent; }
+.tar-titulo-campo:hover, .tar-titulo-campo:focus { border-color: var(--s-borde-control); background: var(--s-superficie); }
+.tar-panel-cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); }
+.tar-panel-datos { overflow-y: auto; padding: var(--s-4); display: grid; gap: var(--s-3); align-content: start; }
+.tar-panel-chat { border-left: 1px solid var(--s-borde-decorativo); background: var(--s-suave); min-height: 0; display: flex; flex-direction: column; }
+.tar-campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2) var(--s-3); }
+.tar-campos label, .tar-fila-campo { display: grid; gap: 2px; font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.tar-fila-opciones { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
+.tar-detalle { width: 100%; min-height: 80px; resize: vertical; border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: var(--s-2); font: inherit; color: inherit; background: var(--s-superficie); }
+.tar-seccion { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-2) var(--s-3); display: grid; gap: var(--s-1); }
+.tar-seccion h3 { display: flex; gap: 6px; align-items: center; font-size: var(--s-t-s); margin: 0; font-weight: var(--s-peso-fuerte); }
+.tar-barra { height: 6px; background: var(--s-neutro-fondo); border-radius: var(--s-radio-pildora); overflow: hidden; }
+.tar-barra span { display: block; height: 100%; background: var(--s-ok); }
+.tar-puntos { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tar-puntos li { display: flex; gap: var(--s-2); align-items: center; padding: 2px 0; font-size: var(--s-t-s); }
+.tar-puntos li > .tar-icono:last-child { margin-left: auto; visibility: hidden; }
+.tar-puntos li:hover > .tar-icono:last-child { visibility: visible; }
+.tar-puntos li[data-hecho='true'] > span:first-of-type, .tar-puntos li[data-hecho='true'] > .tar-enlace { text-decoration: line-through; color: var(--s-apoyo); }
+.tar-anadir { display: flex; gap: var(--s-2); align-items: center; color: var(--s-apoyo); }
+.tar-resultados { display: grid; border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-boton); margin-top: 4px; }
+.tar-resultados button { border: 0; background: transparent; text-align: left; padding: 5px var(--s-2); cursor: pointer; color: inherit; font-size: var(--s-t-s); }
+.tar-resultados button:hover { background: var(--s-accion-suave); }
+
+.tar-tostada { position: fixed; bottom: var(--s-6); left: 50%; transform: translateX(-50%); z-index: 60; background: var(--s-tinta); color: var(--s-sobre-accion); padding: var(--s-2) var(--s-4); border-radius: var(--s-radio-bloque); box-shadow: var(--s-sombra); font-size: var(--s-t-s); display: flex; gap: var(--s-3); align-items: center; max-width: 80vw; }
+.tar-tostada[data-tono='falta'] { background: var(--s-falta); }
+.tar-tostada button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: var(--s-t-l); }
+
+@media (max-width: 900px) {
+  .tar { padding: var(--s-3); }
+  .tar-panel-cuerpo { grid-template-columns: 1fr; overflow-y: auto; }
+  .tar-panel-datos { overflow: visible; }
+  .tar-panel-chat { min-height: 420px; border-left: 0; border-top: 1px solid var(--s-borde-decorativo); }
+  .tar-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tar-calendario-marco { grid-template-columns: 1fr; }
+  .tar-nueva { flex-wrap: wrap; }
+  .tar-buscar input { width: 160px; }
+}
