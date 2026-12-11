@@ -104,7 +104,7 @@ export default function RecibosCobrosPage() {
   const leer = useMemo(() => (empresa ? () => leerRecibos(empresa, mes) : null), [empresa, mes])
   const { datos, error, recargar } = useLeer(leer, `${empresa}:${mes}`)
 
-  const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados) : []), [datos])
+  const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho) : []), [datos])
   const cif = useMemo(() => calcularCifras(filas), [filas])
   const lista = useMemo(() => filtrar(filas, filtros), [filas, filtros])
   const [elegida, setElegida] = useState<string | null>(null)
@@ -201,6 +201,7 @@ export default function RecibosCobrosPage() {
     devueltoEl: recl.f.devueltoEl ?? datos.impagados.hoy, hoy: datos.impagados.hoy,
     ajustes: { cadaDias: datos.impagados.ajustes.cada_dias ?? 3, avisos: datos.impagados.ajustes.avisos ?? 3 }, parada: recl.f.parada,
     enviados: datos.impagados.avisos.filter((a) => a.recibo_id === recl.f.reciboRecobro).sort((a, b) => a.n - b.n).map((a) => a.el),
+    despacho: datos.despacho,
   }) : null
   const msj = recl && datos ? mensajeReclamar(recl.f, datos.impagados.empresa, datos.impagados.iban) : null
 
