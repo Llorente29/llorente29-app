@@ -15,6 +15,7 @@
 // conta_venta_erp10_ya_cambiada.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { datosDelPdf, empresaDelPdf, leerFactura, pdfDeLaFactura } from '@/modules/conta/services/ventasService'
 
 type Fila = Record<string, unknown>
 const n = (x: unknown): number => (x === null || x === undefined || x === '' ? 0 : Number(x))
@@ -30,7 +31,11 @@ export type SePuede = {
   cobros: { asiento: string; serie: number; numero: number; fecha: string; importe: number }[]
   pagador: { gc: string; nombre: string | null }[]
   asiento: { id: string | null; serie: number | null; numero: number | null }
+  /** 1700 · Lo que se le cobra cada mes al cliente de la factura (pasa al nuevo con la casilla) y su recibo. */
+  cuotas: Cuota[]
+  recibo: { mes: string; estado: string } | null
 }
+export type Cuota = { clase: 'linea' | 'tarifa'; id: string; servicio: string | null; detalle: string | null; importe: number | null; periodo: string | null }
 
 export async function sePuedeModificar(facturaId: string): Promise<SePuede> {
   const r = await rpc<Fila>('conta_venta_se_puede_modificar', { p_id: facturaId })
@@ -46,6 +51,9 @@ export async function sePuedeModificar(facturaId: string): Promise<SePuede> {
     modificada: r.modificada ? { cuando: s((r.modificada as Fila).cuando), quien: s((r.modificada as Fila).quien) } : null,
     cobros: ((r.cobros_detalle ?? []) as Fila[]).map((x) => ({ asiento: s(x.asiento), serie: n(x.serie), numero: n(x.numero), fecha: s(x.fecha), importe: n(x.importe) })),
     pagador: ((r.pagador ?? []) as Fila[]).map((x) => ({ gc: s(x.gc), nombre: (x.nombre as string) ?? null })),
+    cuotas: ((r.cuotas ?? []) as Fila[]).map((x) => ({ clase: x.clase === 'tarifa' ? 'tarifa' : 'linea', id: s(x.id), servicio: (x.servicio as string) ?? null, detalle: (x.detalle as string) ?? null,
+      importe: x.importe === null || x.importe === undefined ? null : n(x.importe), periodo: (x.periodo as string) ?? null })),
+    recibo: r.recibo ? { mes: s((r.recibo as Fila).mes), estado: s((r.recibo as Fila).estado) } : null,
     asiento: { id: ((r.asiento as Fila | undefined)?.id as string) ?? null, serie: (r.asiento as Fila | undefined)?.serie as number ?? null, numero: (r.asiento as Fila | undefined)?.numero as number ?? null },
   }
 }
@@ -262,4 +270,73 @@ export function datoEnPalabras(campo: string, v: unknown): string {
 export const ROTULO_CAMPO: Record<string, string> = {
   cliente: 'Cliente', fecha: 'Fecha', lineas: 'Conceptos', suplidos: 'Suplidos', total: 'Total', retencion_id: 'Retención', forma_cobro_id: 'Forma de pago',
   vence: 'Vencimiento', notas: 'Notas', correo: 'Correo', local_id: 'Local',
+}
+
+// ── Lo que enseña la ficha además: el asiento, el cobro, el saldo y el tipo de operación ─────────────────────────────────
+export type DeLaFicha = {
+  asiento: { concepto: string; serie: number | null; numero: number | null; fecha: string } | null
+  cobro: { cuenta: string; nombre: string } | null
+  saldo: number | null
+  operacion: string | null
+  correo: string | null
+  eventos: number
+}
+
+export async function deLaFicha(accountId: string, f: Emitida, cobros: readonly string[], hoy: string): Promise<DeLaFicha> {
+  const [e, cf, lin, ev] = await Promise.all([
+    f.entryId ? tabla('journal_entry').select('concept, series, number, entry_date').eq('account_id', accountId).eq('id', f.entryId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    tabla('customer_fiscal').select('operation_scope, equivalence_surcharge, email').eq('party_id', f.cliente.id).maybeSingle(),
+    cobros.length ? tabla('journal_line').select('entry_id, company_account:company_account_id(code, name)').eq('account_id', accountId).in('entry_id', [...cobros]) : Promise.resolve({ data: [], error: null }),
+    tabla('customer_invoice_event').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('invoice_id', f.id),
+  ])
+  const ent = e.data as Fila | null
+  const fis = cf.data as Fila | null
+  const banco = ((lin.data ?? []) as Fila[]).map((x) => x.company_account as Fila).find((a) => a && !s(a.code).startsWith('43'))
+  let saldo: number | null = null
+  if (f.cliente.cuenta) {
+    const { data } = await tabla('company_account').select('id').eq('company_id', f.companyId).eq('code', f.cliente.cuenta).maybeSingle()
+    const id = (data as Fila | null)?.id
+    if (id) {
+      const { data: l } = await tabla('journal_line').select('debit, credit, journal_entry!inner(status, entry_date)').eq('company_account_id', String(id))
+        .eq('journal_entry.status', 'validado').lte('journal_entry.entry_date', hoy)
+      saldo = redondear(((l ?? []) as Fila[]).reduce((a, x) => a + n(x.debit) - n(x.credit), 0))
+    }
+  }
+  const scope = (fis?.operation_scope as string) ?? 'domestic'
+  return {
+    asiento: ent ? { concepto: s(ent.concept), serie: ent.series as number ?? null, numero: ent.number as number ?? null, fecha: s(ent.entry_date) } : null,
+    cobro: banco ? { cuenta: s(banco.code), nombre: s(banco.name) } : null,
+    saldo,
+    operacion: fis?.equivalence_surcharge ? 'Recargo de equivalencia' : scope === 'eu' ? 'Entregas intracomunitarias' : scope === 'export' ? 'Exportaciones' : 'Operaciones interiores',
+    correo: (fis?.email as string) ?? null,
+    eventos: ev.count ?? 0,
+  }
+}
+
+/**
+ * La vista previa del PDF con los cambios: EL MISMO PDF que se guardará (pdfDeLaFactura, el de «Hacer los PDF que faltan»),
+ * hecho aquí con la factura leída y lo que se está cambiando. Devuelve su dirección (blob) para enseñarlo.
+ */
+export async function vistaPreviaPdf(accountId: string, facturaId: string, cambios: { cliente: Cliente; fecha: string; lineas: readonly Linea[]; c: Cifras; tipos: Catalogos['tipos']; forma: string | null }): Promise<string> {
+  const f = await leerFactura(accountId, facturaId)
+  if (!f) throw new Error('No encuentro la factura.')
+  const empresa = await empresaDelPdf(accountId, await companyDe(accountId, facturaId))
+  const g = {
+    ...f, fecha: cambios.fecha, clienteId: cambios.cliente.id,
+    cliente: { ...f.cliente, nombre: cambios.cliente.nombre, nif: cambios.cliente.nif, calle: cambios.cliente.calle, cp: cambios.cliente.cp, ciudad: cambios.cliente.ciudad },
+    lineas: cambios.lineas.map((l, i) => {
+      const t = cambios.tipos.find((x) => x.id === l.tipoId)
+      return { id: `v${i}`, concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipoId: l.tipoId, tipo: t?.exento ? 0 : (t?.pct ?? l.pct), recargo: null, cuentaId: l.cuentaId, importe: importeLinea(l), cuota: null }
+    }),
+    base: cambios.c.base, iva: cambios.c.iva, retencion: cambios.c.retencion, total: cambios.c.total, pdf: null,
+  }
+  const datos = datosDelPdf(empresa, g, null, cambios.forma)
+  const bytes = await pdfDeLaFactura(accountId, g, datos.cliente.nif ? datos : { ...datos, cliente: { ...datos.cliente, nif: 'consumidor final' } })
+  return URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
+}
+
+async function companyDe(accountId: string, facturaId: string): Promise<string> {
+  const { data, error } = await tabla('customer_invoice').select('company_id').eq('account_id', accountId).eq('id', facturaId).maybeSingle()
+  if (error || !data) throw new Error(mensaje('No he podido leer la empresa de la factura', error))
+  return s((data as Fila).company_id)
 }

@@ -456,13 +456,20 @@ export async function logoDeBlob(data: Blob): Promise<{ base64: string; formato:
 }
 
 
+/**
+ * Los bytes del PDF de una factura, con su modelo: la de un recibo, el «Sumied» (G05 · T4); las demás, el de la V01. Lo usan
+ * guardarPdf y la vista previa de «Modificar» (E8), para que la vista sea EL PDF que se guardará.
+ */
+export async function pdfDeLaFactura(accountId: string, f: FacturaGuardada, datos: DatosFacturaPdf): Promise<Uint8Array> {
+  const sumied = await datosSumied(accountId, f)
+  return sumied ? facturaSumiedPdf(jsPDF, sumied) : facturaVentaPdf(jsPDF, { ...datos, verifactu: await verifactuDelPdf(accountId, f.id) })
+}
+
 /** El PDF de una emitida: se hace aquí, se sube y se guarda en la factura. Si ya lo tiene, no se rehace. */
 export async function guardarPdf(accountId: string, f: FacturaGuardada, datos: DatosFacturaPdf): Promise<{ ruta: string; yaEstaba: boolean }> {
   if (f.pdf) return { ruta: f.pdf.ruta, yaEstaba: true }
   if (!supabase) throw new Error('No hay conexión con la base de datos.')
-  // G05 · T4: la factura de un recibo, con el modelo «Sumied»; las demás, con el de la V01.
-  const sumied = await datosSumied(accountId, f)
-  const pdf = sumied ? facturaSumiedPdf(jsPDF, sumied) : facturaVentaPdf(jsPDF, { ...datos, verifactu: await verifactuDelPdf(accountId, f.id) })
+  const pdf = await pdfDeLaFactura(accountId, f, datos)
   const sha = await hex(pdf)
   const ruta = `${accountId}/ventas/${f.id}/${sha.slice(0, 16)}.pdf`
   const sub = await supabase.storage.from(BUCKET).upload(ruta, new Blob([pdf as BlobPart], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false })

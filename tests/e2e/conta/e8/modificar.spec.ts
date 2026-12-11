@@ -91,6 +91,13 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await expect(cond).toContainText('No enviada al cliente')
   const modificar = ficha(page).locator('[data-boton="modificar"]')
   await expect(modificar).toBeVisible()
+  // La consulta calcada de la maqueta: la barra, los conceptos por línea, el cobro y el asiento; el documento (su PDF).
+  await expect(ficha(page).locator('[data-boton="imprimir"]')).toBeVisible()
+  await expect(ficha(page).locator('[data-boton="enviar-cliente"]')).toBeVisible()
+  await expect(ficha(page).locator('[data-boton="copiar"]')).toBeVisible()
+  await expect(ficha(page).getByRole('textbox', { name: 'Concepto 2' })).toHaveValue('Gestión laboral, octubre')
+  await expect(ficha(page).locator('[data-prueba="e8-chip"]')).toHaveText('Contabilizada')
+  await expect(ficha(page).locator('[data-prueba="e8-pdf"] canvas').first()).toBeVisible({ timeout: 30_000 })
   await contar(page, '1 consulta')
   await page.screenshot({ path: `${DIR}/1_consulta.png` })
 
@@ -113,6 +120,8 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await expect(m.locator('[data-prueba="e8-total"]')).toContainText('266,20')
   await expect(m.locator('[data-prueba="e8-total"]')).toContainText('antes: 242,00')
   await expect(m.locator('[data-prueba="e8-asiento"] tr[data-e8-cambio="si"]').first()).toBeVisible()
+  await expect(m.locator('[data-prueba="e8-documento"]')).toContainText('Vista previa con los cambios')
+  await expect(m.locator('[data-prueba="e8-pdf"] canvas').first()).toBeVisible({ timeout: 30_000 })
   await contar(page, '2 modificando')
   await page.screenshot({ path: `${DIR}/2_modificando.png` })
 

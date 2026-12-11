@@ -154,3 +154,26 @@
 .e8-casilla small { display: block; color: #4A6A86; font-size: 11.5px; margin-top: 2px; }
 .e8-dlg footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--pl-linea, #E3E8EE); background: #FAFBFC; }
 .e8-error { color: var(--pl-rojo, #A33A2F); font-size: 12.5px; padding: 6px 0; }
+
+/* 1700 · La consulta, calcada de la maqueta: los campos se leen, planos y grises; sin lupas ni «+ Otro» */
+.e8-ficha [data-e8='ver'] { background: #F7F9FB; border-color: #E4E9EF; }
+.e8-ficha [data-e8='ver'] input, .e8-ficha [data-e8='ver'] select { color: var(--pl-tinta, #16202E); }
+.e8-chip[data-tono='verde'] { background: var(--pl-turquesa-suave, #E3F6F3); color: var(--pl-turquesa-hondo, #0E6E63); }
+.e8-chip[data-tono='azul'] { background: var(--pl-azul-suave, #EAF2F9); color: var(--pl-azul, #0B4F7C); }
+.e8-doc-barra { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin: 0 6px; }
+.e8-doc-barra > span:last-child { width: 86px; }
+.e8-lupa { height: 24px; width: 24px; display: flex; align-items: center; justify-content: center; color: #6B7684; background: none; border: 0; cursor: pointer; flex-shrink: 0; }
+.e8-lupa svg { width: 13px; height: 13px; }
+.e8-ficha-cli { display: flex; align-items: flex-end; padding-bottom: 5px; font-size: 12.5px; white-space: nowrap; }
+.e8-ficha-cli a { display: inline-flex; gap: 4px; align-items: center; color: var(--pl-azul, #0B4F7C); text-decoration: none; }
+.e8-lista { max-height: 200px; overflow: auto; margin: -2px 0 6px; background: #fff; border: 1px solid #DFE5EC; border-radius: 6px; padding: 4px; list-style: none; }
+.e8-lista li { padding: 4px 6px; cursor: pointer; font-size: 12.5px; border-radius: 4px; }
+.e8-lista li[role='option']:hover { background: var(--pl-azul-suave, #EAF2F9); }
+.e8-cobrada { font-size: 10px; font-weight: 600; color: var(--pl-bien, #1E7F5C); background: var(--pl-bien-suave, #E6F4EE); padding: 0 5px; border-radius: 999px; line-height: 13px; margin-left: 4px; }
+.e8-doc { display: flex; flex-direction: column; padding: 0; }
+.e8-doc-cab { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 12.5px; border-bottom: 1px solid var(--pl-linea, #E3E8EE); background: #fff; }
+.e8-doc .e8-doc-nota { margin: 6px 10px 0; }
+.e8-pdf { flex: 1; min-height: 0; overflow: auto; background: #E9EDF1; padding: 8px; }
+.e8-boton-enlace { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; font-weight: 500; color: var(--pl-tinta, #16202E); border: 1px solid var(--pl-linea, #E3E8EE);
+  border-radius: 6px; padding: 3px 10px; text-decoration: none; background: #fff; margin-left: auto; }
+.e8-ad td.e8-cuota { width: auto; color: var(--pl-tinta, #16202E); }
