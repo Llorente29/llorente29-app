@@ -191,3 +191,18 @@
   .bdj[data-abierta='false'] .bdj-conv { display: none; }
   .bdj-hilo { max-height: none; }
 }
+
+/* ── CRM05 · Notas internas en el hilo y el selector Responder / Nota interna (como Front) ── */
+.bdj-nota { background: var(--s-duda-fondo); border: 1px solid var(--s-duda-fondo); border-radius: var(--s-radio-bloque); padding: var(--s-2) var(--s-3); display: grid; gap: 4px; margin-left: var(--s-8); }
+.bdj-nota-cabecera { display: flex; gap: 6px; align-items: center; font-size: var(--s-t-xs); color: var(--s-duda); }
+.bdj-nota-cabecera span { color: var(--s-apoyo); }
+.bdj-nota-texto { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--s-t-s); }
+.bdj-nota-texto mark { background: var(--s-accion-suave); color: var(--s-accion-encima); border-radius: 3px; padding: 0 2px; }
+.bdj-modos { display: flex; gap: var(--s-1); }
+.bdj-modos button { border: 1px solid transparent; background: transparent; border-radius: var(--s-radio-boton); padding: 3px 10px; cursor: pointer; font-size: var(--s-t-xs); color: var(--s-apoyo); display: inline-flex; gap: 4px; align-items: center; }
+.bdj-modos button[aria-selected='true'] { background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-fuerte); }
+.bdj-responder[data-modo='nota'] .bdj-modos button[aria-selected='true'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.bdj-responder[data-modo='nota'] { padding: var(--s-2) var(--s-2) 0; }
+.bdj-responder .cmt-escribir { border-top: 0; padding: 0 var(--s-2) var(--s-2); }
+.bdj-marca[data-tono='nota'] { background: var(--s-duda-fondo); color: var(--s-duda); font-weight: var(--s-peso-fuerte); }
+a.bdj-marca { text-decoration: none; }

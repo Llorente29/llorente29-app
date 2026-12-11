@@ -37,9 +37,13 @@ export default function CrmPruebaPage() {
   const fichas = useFichas(cuenta, embudo?.id ?? null)
   const reglas = useReglas(cuenta, objeto?.id ?? null)
   const ajuste = useAjuste(cuenta)
-  const [abierta, setAbierta] = useState<string | null>(null)
+  // CRM05 · ?ficha=<id> (desde una tarea) abre esa ficha en el motor.
+  const [abierta, setAbierta] = useState<string | null>(() => new URLSearchParams(window.location.search).get('ficha'))
   // CW6 · La bandeja primero; el motor de prueba (embudo, fichas, automatizaciones), en su pestaña.
-  const [pestana, setPestana] = useState<'bandeja' | 'motor'>(() => (new URLSearchParams(window.location.search).get('vista') === 'motor' ? 'motor' : 'bandeja'))
+  const [pestana, setPestana] = useState<'bandeja' | 'motor'>(() => {
+    const q = new URLSearchParams(window.location.search)
+    return q.get('vista') === 'motor' || q.has('ficha') ? 'motor' : 'bandeja'
+  })
 
   const columnas = useMemo(() => columnasDelEmbudo(pasos.data ?? [], fichas.data ?? []), [pasos.data, fichas.data])
   const nombres: Nombres = {
@@ -60,6 +64,7 @@ export default function CrmPruebaPage() {
           {p === 'bandeja' ? 'Bandeja' : 'Embudo y automatizaciones (prueba)'}
         </button>
       ))}
+      <a href="/conta/crm/tareas" style={{ padding: '6px 10px', color: '#4A5B73', fontSize: 14, textDecoration: 'none' }}>Tareas</a>
     </div>
   )
 
