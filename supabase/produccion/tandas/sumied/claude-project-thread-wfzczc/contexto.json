@@ -1,0 +1,19 @@
+{
+ "_que": "CRM04 · Los informes del CRM (1440) sobre el núcleo y las automatizaciones ya aplicados (1830, 1832 y 1955) · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: no en producción. La 1440 solo añade tablas y funciones conta_crm_inf_* nuevas y dos trabajos de pg_cron. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-11T14:50Z",
+ "tanda": {
+  "supabase/migrations/20261211T1440_crm04_informes.sql": "38bc7004d40d7a3a9e50128fd671e9ef"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

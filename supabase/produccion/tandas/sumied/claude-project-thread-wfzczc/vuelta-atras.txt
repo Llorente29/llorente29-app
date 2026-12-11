@@ -1,0 +1,4 @@
+# CRM04 · la vuelta atrás de los informes (1440): quita sus trabajos de pg_cron, funciones y tablas (son resúmenes,
+# se recalculan desde las fichas). El núcleo y las automatizaciones no se tocan.
+cuenta: scripts/conta/produccion/cuentas/crm04-informes.sql
+supabase/vuelta-atras/20261211T1440_crm04_informes.down.sql

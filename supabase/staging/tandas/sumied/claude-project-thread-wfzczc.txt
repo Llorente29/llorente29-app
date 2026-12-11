@@ -1,0 +1,4 @@
+# CRM04 · Los informes del CRM: la 1440 solo añade (tablas y funciones nuevas, se puede pasar dos veces). Su prueba,
+# detrás.
+supabase/migrations/20261211T1440_crm04_informes.sql
+supabase/staging/sql/20261211_crm04_informes_prueba.sql
