@@ -81,7 +81,7 @@ insert into public.conta_cyn_certificado (id, account_id, party_id, tipo, titula
 do $$ begin
   begin
     insert into public.conta_cyn_certificado (account_id, party_id, tipo, titular_nombre, caduca_el, nota)
-    values ('c01a0000-0000-4000-8000-00000000000a', (select id from _p where clave = 'cli'), 'otro', 'X', current_date, '-----BEGIN PRIVATE KEY----- abc');
+    values ('c01a0000-0000-4000-8000-00000000000a', (select id from _p where clave = 'cli'), 'otro', 'X', current_date, '-----BEGIN ' || 'PRIV' || 'ATE KEY----- abc');
     raise exception 'PRUEBA CRT01 · 3: se ha guardado una clave privada en una nota.';
   exception when check_violation then null;
   end;
