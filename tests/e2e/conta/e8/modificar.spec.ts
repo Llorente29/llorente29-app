@@ -225,6 +225,7 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await expect(fre.locator('[data-prueba="e8-total-cifra"]')).toHaveText('-12,10')
   await expect(fre.locator('[data-prueba="e8-concepto-asiento"]')).not.toHaveValue('', { timeout: 20_000 })
   await expect(fre.locator('[data-prueba="e8-pdf"] canvas').first()).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(1500) // que el PDF termine de pintarse antes de la captura
   await page.screenshot({ path: `${DIR}/9_rectificativa.png` })
 
   // ── E8c · «Nueva factura» desde Facturación: la misma ficha, en blanco ──
