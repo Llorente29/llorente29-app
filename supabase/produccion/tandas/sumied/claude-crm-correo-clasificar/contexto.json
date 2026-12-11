@@ -1,0 +1,19 @@
+{
+ "_que": "CW5 · Correo «Por clasificar» del CRM · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: la 1705 añade dos columnas que admiten nulos a conta_crm_canal_conversacion, la tabla conta_crm_canal_correo_bloqueo y funciones nuevas, cambia en caliente con la misma firma conta_crm_canal_correo_apuntar y conta_crm_canal_buzon_ajustar, amplía el CHECK de desconocidos y limpia lo que el correo creó solo (archiva ~50 fichas del CRM). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-11T16:00Z",
+ "tanda": {
+  "supabase/migrations/20261211T1705_cw5_crm_correo_clasificar.sql": "aba68b628190419bdad886ac48bc9128"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

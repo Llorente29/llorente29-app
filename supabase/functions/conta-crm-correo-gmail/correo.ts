@@ -151,6 +151,8 @@ export const CABECERAS = ['From', 'To', 'Cc', 'Delivered-To', 'Subject', 'Date',
   'List-Unsubscribe', 'List-Id', 'Precedence', 'Auto-Submitted']
 const CATEGORIAS_MASIVAS = ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS']
 const REMITENTE_AUTOMATICO = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?|notificaciones|notifications?|alertas?|newsletters?|boletin|info-noreply)([+._-]|@)/i
+/** CW5 · «noreply» en cualquier sitio de la parte de antes de la @ (workspace-noreply@, avisos.no-reply@…). */
+const NO_CONTESTAR = /(no-?reply|do-?not-?reply)[^@]*@/i
 
 /** El nombre de una cabecera From («Ana Pérez» <ana@…>), sin comillas. Null si solo trae la dirección. */
 export function nombreDe(h: string | null | undefined): string | null {
@@ -165,7 +167,7 @@ export function esMasivo(labels: string[], h: (n: string) => string | null, de: 
   if (/^(bulk|list|junk)$/i.test((h('Precedence') ?? '').trim())) return true
   const auto = (h('Auto-Submitted') ?? '').trim().toLowerCase()
   if (auto && auto !== 'no') return true
-  return de != null && REMITENTE_AUTOMATICO.test(de)
+  return de != null && (REMITENTE_AUTOMATICO.test(de) || NO_CONTESTAR.test(de))
 }
 
 /** Un mensaje de Gmail, como lo guarda el CRM. Null: borrador, spam, papelera o chat, que no entran. */
