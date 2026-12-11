@@ -11,7 +11,7 @@ do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
     raise exception 'PRUEBA E8c: esta base tiene cuentas de producción. No se toca nada.';
   end if;
-  if to_regprocedure('public.conta_venta_copiar(uuid,text)') is null then raise exception 'PRUEBA E8c · 0: falta la 1810 delante.'; end if;
+  if to_regprocedure('public.conta_venta_copiar(uuid,text)') is null or to_regprocedure('public.conta_venta_suplidos_poner(uuid,jsonb)') is null then raise exception 'PRUEBA E8c · 0: faltan la 1810 y la 1850 delante.'; end if;
 end $$;
 set local statement_timeout = '120s';
 create temp table _e8c (clave text primary key, valor text) on commit drop;
@@ -88,6 +88,7 @@ begin
   raise notice 'PRUEBA E8c · 1 y 2: %; emitida, los mismos apuntes que la original (%).', v_r->>'texto', v_a;
 end $$;
 reset role;
+\i supabase/vuelta-atras/20261211T1850_e8d_suplidos_borrador.down.sql
 \i supabase/vuelta-atras/20261211T1810_e8c_copiar_emitida.down.sql
 do $$ begin
   if to_regprocedure('public.conta_venta_copiar(uuid,text)') is not null or to_regprocedure('public.conta_venta_suplidos_poner(uuid,jsonb)') is not null then raise exception 'PRUEBA E8c · 3: la vuelta atrás no las quita'; end if;

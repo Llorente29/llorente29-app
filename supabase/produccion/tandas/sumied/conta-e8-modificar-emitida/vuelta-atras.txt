@@ -1,6 +1,7 @@
 # E8 · la vuelta atrás, al revés: la 1700 deja conta_venta_emitir exactamente como estaba (byte a byte) y quita todo lo del
 # E8; la 1530 ya no encuentra nada que quitar. Lo modificado con ellas se queda, con su historial.
 cuenta: scripts/conta/produccion/cuentas/e8-modificar-emitida.sql
+supabase/vuelta-atras/20261211T1850_e8d_suplidos_borrador.down.sql
 supabase/vuelta-atras/20261211T1810_e8c_copiar_emitida.down.sql
 supabase/vuelta-atras/20261211T1700_e8b_una_pieza_y_cuotas.down.sql
 supabase/vuelta-atras/20261211T1530_e8_modificar_emitida.down.sql

@@ -6,4 +6,5 @@ supabase/staging/sql/20261211_e8_modificar_emitida_prueba.sql
 supabase/migrations/20261211T1700_e8b_una_pieza_y_cuotas.sql
 supabase/staging/sql/20261211_e8b_una_pieza_prueba.sql
 supabase/migrations/20261211T1810_e8c_copiar_emitida.sql
+supabase/migrations/20261211T1850_e8d_suplidos_borrador.sql
 supabase/staging/sql/20261211_e8c_copiar_prueba.sql
