@@ -1,7 +1,8 @@
 // src/modules/conta/crm/canal.ts
 //
-// CW2 · Lo que la pantalla pide al canal del CRM (WhatsApp y correo): el Gmail de la persona (conectar y desconectar,
-// por conta-crm-correo-gmail) y la bandeja compartida (conversaciones, contestar, cambiar estado o responsable).
+// CW2/CW4 · Lo que la pantalla pide al canal del CRM (WhatsApp y correo): el Gmail de la persona y los buzones
+// compartidos de la cuenta con sus reglas (conectar y desconectar, por conta-crm-correo-gmail), y la bandeja
+// (conversaciones, contestar, cambiar estado o responsable).
 // Solo llamadas, sin estado. Todo pasa por la RLS de quien llama.
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
@@ -9,7 +10,10 @@ import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 export interface Buzon {
   id: string; user_id: string; correo: string | null; estado: 'sin_conectar' | 'conectada' | 'reconectar'
   motivo: string | null; sincro_at: string | null; sincro_error: string | null; conectado_at: string | null
+  compartido: boolean | null; desconocidos: 'ignorar' | 'prospecto' | null
 }
+export interface Regla { id: string; buzon_id: string; direccion: string; responsable_id: string | null; persona: string | null }
+const BUZON = 'id, user_id, correo, estado, motivo, sincro_at, sincro_error, conectado_at, compartido, desconocidos'
 export interface Conversacion {
   id: string; canal: 'whatsapp' | 'correo'; contacto: string; nombre: string | null; registro_id: string | null
   responsable: string | null; estado: 'sin_contestar' | 'contestada' | 'cerrada'
@@ -25,8 +29,8 @@ export async function miBuzon(cuenta: string): Promise<Buzon | null> {
   const { data: u } = await supabase!.auth.getUser()
   if (!u.user) return null
   const { data, error } = await tabla('conta_crm_canal_buzon')
-    .select('id, user_id, correo, estado, motivo, sincro_at, sincro_error, conectado_at')
-    .eq('account_id', cuenta).eq('user_id', u.user.id).maybeSingle()
+    .select(BUZON)
+    .eq('account_id', cuenta).eq('user_id', u.user.id).not('compartido', 'is', true).maybeSingle()
   if (error) throw new Error(`No se ha podido leer tu correo: ${error.message}`)
   return (data as Buzon | null) ?? null
 }
@@ -45,6 +49,40 @@ export async function conectarCorreo(cuenta: string): Promise<{ ok: boolean; tex
 
 export async function desconectarCorreo(cuenta: string): Promise<{ ok: boolean; texto: string }> {
   return await correo({ accion: 'desconectar', cuenta })
+}
+
+/** CW4 · Los buzones compartidos de la cuenta (los ve toda la cuenta; los conecta un administrador del CRM). */
+export async function buzonesCompartidos(cuenta: string): Promise<Buzon[]> {
+  const { data, error } = await tabla('conta_crm_canal_buzon').select(BUZON)
+    .eq('account_id', cuenta).eq('compartido', true).order('conectado_at', { ascending: true, nullsFirst: false })
+  if (error) throw new Error(`No se han podido leer los buzones compartidos: ${error.message}`)
+  return (data ?? []) as Buzon[]
+}
+
+export async function reglas(cuenta: string): Promise<Regla[]> {
+  return await rpc<Regla[]>('conta_crm_canal_reglas', { p_cuenta: cuenta })
+}
+
+/** Conectar uno compartido nuevo o, con `buzon`, volver a conectar uno que ya existe. */
+export async function conectarCompartido(cuenta: string, buzon?: string): Promise<{ ok: boolean; texto: string; url?: string }> {
+  return await correo({ accion: 'conectar', cuenta, origen: window.location.origin, compartido: true, ...(buzon ? { buzon } : {}) })
+}
+
+export async function desconectarCompartido(cuenta: string, buzon: string): Promise<{ ok: boolean; texto: string }> {
+  return await correo({ accion: 'desconectar', cuenta, buzon })
+}
+
+export async function ajustarBuzon(buzon: string, desconocidos: 'ignorar' | 'prospecto'): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_buzon_ajustar', { p_buzon: buzon, p_desconocidos: desconocidos })).texto
+}
+
+/** «Lo que llegue a `direccion` es de `persona` (su correo de Sumied), y se contesta desde `direccion`». */
+export async function guardarRegla(buzon: string, direccion: string, persona: string | null): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_regla_guardar', { p_buzon: buzon, p_direccion: direccion, p_persona: persona })).texto
+}
+
+export async function borrarRegla(regla: string): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_regla_borrar', { p_regla: regla })).texto
 }
 
 export async function conversaciones(cuenta: string): Promise<Conversacion[]> {
