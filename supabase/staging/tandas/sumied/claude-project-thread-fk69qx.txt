@@ -1,0 +1,4 @@
+# CRT01 · Certificados y notificaciones: la 2125 solo añade (tablas y funciones nuevas, se puede pasar dos veces). Su
+# prueba, detrás.
+supabase/migrations/20261211T2125_crt01_certificados.sql
+supabase/staging/sql/20261211_crt01_certificados_prueba.sql

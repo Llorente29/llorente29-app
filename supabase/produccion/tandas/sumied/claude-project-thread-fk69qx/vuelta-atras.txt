@@ -1,0 +1,4 @@
+# CRT01 · la vuelta atrás de la base de certificados (2125): quita su trabajo de pg_cron, funciones y tablas. Las
+# tareas del CRM que creó se quedan.
+cuenta: scripts/conta/produccion/cuentas/crt01-certificados.sql
+supabase/vuelta-atras/20261211T2125_crt01_certificados.down.sql
