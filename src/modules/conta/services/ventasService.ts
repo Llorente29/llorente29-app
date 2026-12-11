@@ -465,6 +465,20 @@ export async function pdfDeLaFactura(accountId: string, f: FacturaGuardada, dato
   return sumied ? facturaSumiedPdf(jsPDF, sumied) : facturaVentaPdf(jsPDF, { ...datos, verifactu: await verifactuDelPdf(accountId, f.id) })
 }
 
+/**
+ * E8d · El PDF de una emitida, con todo lo que pide: su empresa, su forma de cobro y, si es rectificativa, la factura que
+ * corrige (sin ella, sus cifras —la diferencia— no cuadran con sus líneas). Lanza si no se puede.
+ */
+export async function pdfDeLaEmitida(accountId: string, companyId: string, id: string): Promise<void> {
+  const f = await leerFactura(accountId, id)
+  if (!f) throw new Error('no encuentro la factura')
+  const orig = f.corrige ? await leerFactura(accountId, f.corrige.id) : null
+  const emp = await empresaDelPdf(accountId, companyId)
+  const [fp] = f.formaCobroId ? await leer(tabla('payment_method').select('name').eq('id', f.formaCobroId), 'su forma de cobro') : []
+  const datos = datosDelPdf(emp, f, orig, fp ? s(fp.name) : null)
+  await guardarPdf(accountId, f, datos.cliente.nif ? datos : { ...datos, cliente: { ...datos.cliente, nif: 'consumidor final' } })
+}
+
 /** El PDF de una emitida: se hace aquí, se sube y se guarda en la factura. Si ya lo tiene, no se rehace. */
 export async function guardarPdf(accountId: string, f: FacturaGuardada, datos: DatosFacturaPdf): Promise<{ ruta: string; yaEstaba: boolean }> {
   if (f.pdf) return { ruta: f.pdf.ruta, yaEstaba: true }

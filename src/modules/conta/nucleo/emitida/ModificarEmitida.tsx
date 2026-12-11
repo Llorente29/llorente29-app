@@ -22,7 +22,7 @@ import { rutaAsiento, rutaConta, rutaFacturaVenta, rutaNuevaFacturaVenta, CONTA 
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { tabla } from '@/modules/conta/services/bd'
 import { hacerPdfs } from '@/modules/conta/services/pdfsQueFaltanService'
-import { borrarBorrador, cobrarFactura, corregirFactura, enviarPorCorreo, urlDelPdf } from '@/modules/conta/services/ventasService'
+import { borrarBorrador, cobrarFactura, pdfDeLaEmitida, corregirFactura, enviarPorCorreo, urlDelPdf } from '@/modules/conta/services/ventasService'
 import { DialogoClienteNuevo, DialogoCobro, DialogoCorregir } from '@/modules/conta/ventas/FacturaVentaBloques'
 import { useEnvioDiez } from '@/modules/conta/services/envioDiezService'
 import { MENCION_SIN_IVA, type PorqueSinIva as PorqueSinIvaCodigo } from '@/modules/conta/lib/ventasSinIva'
@@ -252,7 +252,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const pendienteCobro = redondear(antes.total - se.cobros.reduce((a, x) => a + x.importe, 0))
   async function hacerElPdf() {
     setGuardando(true)
-    try { const p = await hacerPdfs(accountId, antes!.companyId, [facturaId], () => undefined); alAviso(p.hechas ? { tono: 'ok', texto: `Hecho el PDF de la ${antes!.numero}.` } : { tono: 'mal', texto: `No se ha podido hacer el PDF: ${p.fallos[0]?.motivo ?? 'sin motivo'}` }); alSalir({ guardada: true }) }
+    try { await pdfDeLaEmitida(accountId, antes!.companyId, facturaId); alAviso({ tono: 'ok', texto: `Hecho el PDF de la ${antes!.numero}.` }); alSalir({ guardada: true }) }
+    catch (x) { alAviso({ tono: 'mal', texto: `No se ha podido hacer el PDF: ${x instanceof Error ? x.message : String(x)}` }) }
     finally { setGuardando(false) }
   }
   async function emitir() {
@@ -263,8 +264,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
         fecha: e.fecha, lineas: e.lineas, formaCobroId: e.formaCobroId, retencionId: e.retencionId, suplidos: e.suplidos, porque: hayExenta ? e.porque ?? null : undefined,
         antes, motivo: e.motivo ?? null, diezMensual, quien })
       let pdf = ' PDF hecho.'
-      try { const p = await hacerPdfs(accountId, datosNueva.companyId, [r.id], () => undefined); if (!p.hechas) pdf = ` El PDF no se ha podido hacer (${p.fallos[0]?.motivo ?? 'sin motivo'}): pulsa «Hacer los PDF que faltan».` }
-      catch (x) { pdf = ` El PDF no se ha podido hacer (${x instanceof Error ? x.message : String(x)}): pulsa «Hacer los PDF que faltan».` }
+      try { await pdfDeLaEmitida(accountId, datosNueva.companyId, r.id) }
+      catch (x) { pdf = ` El PDF no se ha podido hacer (${x instanceof Error ? x.message : String(x)}): pulsa «Hacer el PDF».` }
       alEmitida?.(r.id, `Emitida con el nº ${r.numero}.${pdf}${r.pasos.length ? ` ${r.pasos.join(' ')}` : ''}`)
     } catch (x) {
       setFallo(x instanceof Error ? x.message : String(x))
@@ -472,7 +473,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                 <Campo rotulo="Cuota" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={c.retencion ? cifra(c.retencion) : ''} /></Campo>
                 <Campo rotulo="Suplidos" como={como('calc')} cambio={cmp && c.suplidos !== redondear(antes.suplidos.reduce((a, x) => a + x.importe, 0))}><input className="pl-num" readOnly tabIndex={-1} value={euros(c.suplidos)} /></Campo>
                 <div className="e8-total" data-e8-cambio={cmp && redondear(c.total) !== redondear(antes.total) ? 'si' : undefined} data-prueba="e8-total">
-                  <small>Total factura</small><b>{cifra(c.total)}</b>
+                  <small>{rect ? 'Total de la rectificativa' : 'Total factura'}</small><b>{cifra(rect && !esNueva ? antes.total : c.total)}</b>
+                  {rect && <span className="e8-antes" style={{ color: 'var(--pl-gris, #5B6675)' }}>{esNueva ? 'lo que debía ser; al emitir, la diferencia' : 'la diferencia con la que corrige'}</span>}
                   {mod && redondear(c.total) !== redondear(antes.total) && <span className="e8-antes">antes: {cifra(antes.total)}</span>}</div>
               </Fila>
               {e.suplidos.map((x, i) => (

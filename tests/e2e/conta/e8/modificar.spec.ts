@@ -216,6 +216,7 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await b1.blur()
   await fr.locator('[data-boton="emitir"]').click()
   await expect(page.locator('[data-prueba="aviso-ficha"]').last()).toContainText('Emitida con el nº', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="aviso-ficha"]').last()).toContainText('PDF hecho')
   const fre = page.locator('[data-prueba="ficha-emitida-nucleo"]').last()
   await expect(fre.locator('[data-prueba="e8-rectifica"]')).toContainText('Precio corregido', { timeout: 20_000 })
   await page.screenshot({ path: `${DIR}/9_rectificativa.png` })
