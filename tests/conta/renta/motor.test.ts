@@ -90,3 +90,15 @@ describe('Mínimo por descendientes y ascendientes (arts. 58 y 59; Madrid)', () 
     expect(r['0516']).toBe(1_234_26 + 1_502_58)
   })
 })
+
+describe('Imputación de rentas inmobiliarias (art. 85)', () => {
+  it('2 % por días de un inmueble y 1,1 % del año entero de otro', () => {
+    const r = calcular({}, { edad: 40, ccaa: 'MADRID', inmueblesImputados: [
+      { valorCatastral: 10_000_00, porcentaje: 2, dias: 73 },
+      { valorCatastral: 20_000_00, porcentaje: 1.1, dias: 365 },
+    ] }, P).casillas
+    // 10.000 × 2 % × 73 / 365 = 40; 20.000 × 1,1 % = 220
+    expect(r['0155']).toBe(260_00)
+    expect(r['0432']).toBe(260_00)
+  })
+})

@@ -40,7 +40,7 @@ export const CALCULADAS_ESTATALES = [
   '0007', '0012', '0017', '0018', '0019', '0022', '0023', '0025',
   '0036', '0038', '0040', '0041',
   '0180', '0218', '0220', '0221', '0222', '0223', '0224', '0226', '0231', '0233', '0234', '0235',
-  '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
+  '0155', '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
   '0511', '0513', '0515', '0519', '0521', '0522', '0528', '0530', '0532', '0536', '0538', '0540', '0545',
   '0552', '0570', '0585', '0414', '0609',
 ]
@@ -90,6 +90,25 @@ function familia(caso: CasoMuestra, rep: Record<string, string[]> | undefined, p
   }
 }
 
+/**
+ * Inmuebles imputados del caso. El 2 % o el 1,1 % de cada uno es dato del
+ * usuario; en la muestra se deduce del importe de (0089) de ese inmueble. Lo
+ * que se prueba es el prorrateo por días y la suma en (0155).
+ */
+function inmuebles(caso: CasoMuestra, rep: Record<string, string[]> | undefined) {
+  if (!((caso.casillas['0155'] ?? 0) > 0)) return undefined
+  const num = (x: string) => Math.round(Number(x.replace(/\./g, '').replace(',', '.')) * 100)
+  const una = (k: string) => (caso.casillas[k] !== undefined ? [caso.casillas[k]] : [])
+  const vc = rep?.['0083']?.map(num) ?? una('0083')
+  const imp = rep?.['0089']?.map(num) ?? una('0089')
+  const dias = (rep?.['0085'] ?? (caso.textos['0085'] ? [caso.textos['0085']] : [])).map(Number)
+  if (!vc.length || vc.length !== dias.length) return undefined
+  return vc.map((valorCatastral, k) => {
+    const dos = Math.round((valorCatastral * 2 * dias[k]) / 36500)
+    return { valorCatastral, dias: dias[k], porcentaje: (imp[k] === dos ? 2 : 1.1) as 1.1 | 2 }
+  })
+}
+
 export function prepararCaso(
   caso: CasoMuestra,
   p: Parametros,
@@ -114,6 +133,7 @@ export function prepararCaso(
     inicioActividad: (c['0234'] ?? 0) > 0,
     modalidad: t['0168'] === 'Normal' ? 'normal' : 'simplificada',
     ...familia(caso, rep, p),
+    inmueblesImputados: inmuebles(caso, rep),
   }
   return { entrada, datos, ccaa }
 }

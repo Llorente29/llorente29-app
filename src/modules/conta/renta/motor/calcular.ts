@@ -35,6 +35,12 @@ export interface Datos {
   descendientes?: { edad: number; parte?: number }[]
   /** Ascendientes de 65 o más que conviven al menos la mitad del año; `parte` si se reparte. */
   ascendientes?: { edad: number; parte?: number }[]
+  /**
+   * Inmuebles a disposición del titular (art. 85): valor catastral que le
+   * corresponde, porcentaje (2, o 1,1 si el valor se revisó y entró en vigor
+   * desde 1994 o no tiene valor y se usa el 50 % del de adquisición) y días.
+   */
+  inmueblesImputados?: { valorCatastral: number; porcentaje: 1.1 | 2; dias: number }[]
 }
 
 export interface Paso {
@@ -125,6 +131,13 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
 
   // Rentas distintas del trabajo, antes de reducciones: las usan los límites
   // de la reducción del trabajo (art. 20) y la deducción del SMI.
+  // ── Imputación de rentas inmobiliarias (art. 85) ──
+  if (datos.inmueblesImputados?.length) {
+    const diasAnio = 365
+    pon('0155', datos.inmueblesImputados.reduce(
+      (a, i) => a + redondear((i.valorCatastral * i.porcentaje * i.dias) / (100 * diasAnio)), 0),
+      'Imputación de rentas inmobiliarias: valor catastral × 2 % o 1,1 % × días / 365 (art. 85)')
+  }
   const otrasRentas = [v('0226'), v('0038'), v('0149'), v('0155'), v('0420'), v('0424'), v('1605')]
     .filter((x) => x > 0)
     .reduce((a, x) => a + x, 0)
