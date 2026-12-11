@@ -208,6 +208,9 @@ begin
 end $$;
 revoke all on function public._conta_crm_mandar_correo(uuid, text, text) from public, anon, authenticated;
 
+-- La de antes, al respaldo (la vuelta atrás la restaura de ahí).
+select public._respaldar_funcion('public.conta_crm_mandar_mensaje(uuid,text,jsonb,text)', '20261211T0720_cw2_crm_correo');
+
 -- 6 · conta_crm_mandar_mensaje: el canal 'correo' (lo de WhatsApp no cambia).
 create or replace function public.conta_crm_mandar_mensaje(p_registro uuid, p_canal text, p_plantilla jsonb default null, p_texto text default null)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -260,6 +263,9 @@ begin
 end $$;
 comment on function public.conta_crm_mandar_mensaje(uuid, text, jsonb, text) is
   'CW1/CW2 · Mandar un mensaje a una ficha del CRM por WhatsApp o por correo (p_plantilla {"asunto"} y p_texto; sale del Gmail de quien escribe, en el hilo de lo último). Lo deja en la cola y despierta al envío; contesta con el id del mensaje o con un error en palabras.';
+
+-- La de antes, al respaldo (la vuelta atrás la restaura de ahí).
+select public._respaldar_funcion('public.conta_crm_canal_wa_por_enviar(int)', '20261211T0720_cw2_crm_correo');
 
 -- 7 · WhatsApp coge solo lo de WhatsApp.
 create or replace function public.conta_crm_canal_wa_por_enviar(p_limite int default 20)
@@ -372,6 +378,9 @@ begin
 end $$;
 revoke all on function public.conta_crm_canal_avisar(interval) from public, anon, authenticated;
 grant execute on function public.conta_crm_canal_avisar(interval) to service_role;
+
+-- La de antes, al respaldo (la vuelta atrás la restaura de ahí).
+select public._respaldar_funcion('public.conta_crm_canal_repasar()', '20261211T0720_cw2_crm_correo');
 
 -- 10 · El repaso de cada minuto: WhatsApp (solo lo suyo), el correo (lo que espera y cada buzón cada 3 minutos) y el
 -- aviso. Despierta solo si hay algo que toca.
