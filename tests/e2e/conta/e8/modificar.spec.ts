@@ -67,6 +67,10 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   const iva = ivas.datos[0]?.id
   expect(iva, 'el IVA general al 21 %').toBeTruthy()
   const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
+  // Una de antes en la misma serie (el carril empieza vacío): la anterior de la que se modifica, para ← →.
+  const g0 = await rpc<{ id: string }>(s, 'conta_venta_guardar', { p_company: emp.id, p_id: null, p_datos: { cliente_id: uno.id, fecha: hoy },
+    p_lineas: [{ concepto: 'Cuota anterior', cantidad: 1, precio: 50, tipo_id: iva, cuenta_id: c700.id }], p_quien_nombre: 'Prueba E8' })
+  const em0 = await rpc<{ numero: string }>(s, 'conta_venta_emitir', { p_id: g0.id, p_quien_nombre: 'Prueba E8' })
   const g = await rpc<{ id: string }>(s, 'conta_venta_guardar', { p_company: emp.id, p_id: null, p_datos: { cliente_id: uno.id, fecha: hoy },
     p_lineas: [{ concepto: 'Gestoría mensual', cantidad: 1, precio: 180, tipo_id: iva, cuenta_id: c700.id }, { concepto: 'Gestión laboral, octubre', cantidad: 1, precio: 20, tipo_id: iva, cuenta_id: c700.id }],
     p_quien_nombre: 'Prueba E8' })
@@ -103,11 +107,12 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await expect(ficha(page).locator('[data-boton="copiar"]')).toBeEnabled()
   await contar(page, '1 consulta')
   await page.screenshot({ path: `${DIR}/1_consulta.png` })
-  // ← la anterior de la serie (staging ya tiene emitidas de antes en esta gestoría) y Av Pág vuelve a esta.
+  // ← la anterior de la serie (la de antes, la primera: sin anterior) y → vuelve a esta.
   const numero = ficha(page).locator('[data-prueba="e8-numero"]')
   await expect(ficha(page).locator('[data-boton="anterior"]')).toBeEnabled({ timeout: 20_000 })
   await ficha(page).locator('[data-boton="anterior"]').click()
-  await expect(numero).not.toHaveValue(em.numero, { timeout: 30_000 })
+  await expect(numero).toHaveValue(em0.numero, { timeout: 30_000 })
+  await expect(ficha(page).locator('[data-boton="anterior"]')).toBeDisabled()
   await expect(ficha(page).locator('[data-boton="siguiente"]')).toBeEnabled({ timeout: 20_000 })
   await page.screenshot({ path: `${DIR}/1b_anterior.png` })
   await ficha(page).locator('[data-boton="siguiente"]').click()
