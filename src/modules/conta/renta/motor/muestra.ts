@@ -40,7 +40,7 @@ export const CALCULADAS_ESTATALES = [
   '0007', '0012', '0017', '0018', '0019', '0022', '0023', '0025',
   '0036', '0038', '0040', '0041',
   '0180', '0218', '0220', '0221', '0222', '0223', '0224', '0226', '0231', '0233', '0234', '0235',
-  '0155', '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
+  '0155', '0156', '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
   '0511', '0513', '0515', '0519', '0521', '0522', '0528', '0530', '0532', '0536', '0538', '0540', '0545',
   '0552', '0570', '0585', '0414', '0609',
 ]
@@ -109,6 +109,30 @@ function inmuebles(caso: CasoMuestra, rep: Record<string, string[]> | undefined)
   })
 }
 
+/**
+ * Inmuebles alquilados del caso. Los gastos (sin amortización) son la frontera:
+ * se sacan de (0102) − (0149) − amortización. Se prueba la amortización del 3 %,
+ * la reducción según la fecha del contrato (60 % antes del 26/05/2023, 50 %
+ * después), su redondeo y la suma en (0156).
+ */
+function alquilados(caso: CasoMuestra, rep: Record<string, string[]> | undefined) {
+  if (caso.casillas['0156'] === undefined) return undefined
+  const num = (x: string) => Math.round(Number(x.replace(/\./g, '').replace(',', '.')) * 100)
+  const una = (k: string) => (caso.casillas[k] !== undefined ? [caso.casillas[k]] : [])
+  const ingresos = rep?.['0102']?.map(num) ?? una('0102')
+  const netos = rep?.['0149']?.map(num) ?? una('0149')
+  const fechas = rep?.['0093'] ?? (caso.textos['0093'] ? [caso.textos['0093']] : [])
+  const bases = rep?.['0130']?.map(num) ?? una('0130')
+  if (!ingresos.length || ingresos.length !== netos.length) return undefined
+  return ingresos.map((ing, k) => {
+    const base = bases.length === ingresos.length ? bases[k] : 0
+    const amort = Math.round((base * 3) / 100)
+    const [d, m, a] = (fechas[k] ?? fechas[0] ?? '01/01/2025').split('/').map(Number)
+    const antes = a * 10000 + m * 100 + d < 20230526
+    return { ingresos: ing, gastos: ing - netos[k] - amort, baseAmortizacion: base, reduccion: (antes ? 60 : 50) as 50 | 60 }
+  })
+}
+
 export function prepararCaso(
   caso: CasoMuestra,
   p: Parametros,
@@ -134,6 +158,7 @@ export function prepararCaso(
     modalidad: t['0168'] === 'Normal' ? 'normal' : 'simplificada',
     ...familia(caso, rep, p),
     inmueblesImputados: inmuebles(caso, rep),
+    inmueblesAlquilados: alquilados(caso, rep),
   }
   return { entrada, datos, ccaa }
 }

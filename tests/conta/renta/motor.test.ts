@@ -102,3 +102,17 @@ describe('Imputación de rentas inmobiliarias (art. 85)', () => {
     expect(r['0432']).toBe(260_00)
   })
 })
+
+describe('Capital inmobiliario (arts. 22–23)', () => {
+  it('amortización del 3 %, reducción del 50 % redondeada hacia arriba y otro inmueble al 60 %', () => {
+    const r = calcular({}, { edad: 40, ccaa: 'MADRID', inmueblesAlquilados: [
+      // 8.000 − 1.000 − 3 % de 50.000 (1.500) = 5.500,01 → reducción 2.750,01 (2.750,005)
+      { ingresos: 8_000_01, gastos: 1_000_00, baseAmortizacion: 50_000_00, reduccion: 50 },
+      // 1.000 − 200 = 800 → 60 % = 480
+      { ingresos: 1_000_00, gastos: 200_00, reduccion: 60 },
+      // pérdidas: sin reducción
+      { ingresos: 100_00, gastos: 300_00, reduccion: 50 },
+    ] }, P).casillas
+    expect(r['0156']).toBe(2_750_00 + 320_00 - 200_00)
+  })
+})
