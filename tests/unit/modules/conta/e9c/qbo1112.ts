@@ -6,6 +6,7 @@
 // real con la que se aprobó la maqueta (e9_pdf_v2): el informe tiene que dar sus mismas cifras (regla 31).
 
 import type { CuotaDevuelta, CobroSinCuota } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import type { CuotaSinFicha } from '../../../../../src/modules/conta/facturacion/recibos/situacion'
 
 type F = [gc: string, cliente: number, mes: string, estado: string, cent: number, motivo: string, pagadoEl: string | null]
 const FILAS: F[] = [
@@ -110,3 +111,15 @@ export const SIN_CUOTA_QBO_1112: CobroSinCuota[] = [{ partyId: partyDe(27), via:
 
 /** Lo cargado por GoCardless en noviembre y diciembre (conta_gc_cobro de QBO, por la fecha del cargo, sin anuladas). */
 export const CARGADO_QBO_1112: Record<string, number> = { '2026-11': 2409414, '2026-12': 2653089 }
+
+/**
+ * Opción A (Julio, 11/12) · Las cuotas de pagadores sin ficha de aquel día (conta_recibos_cobros de diciembre, sin_ficha):
+ * un pagador con dos devueltas (121,00 € del 03/12 y 40,00 € del 04/12; conta_impagados.sin_ficha: 2 cuotas, 161,00 €) y
+ * otro con dos cobradas (no son deuda). Nombres e ids inventados (T11).
+ */
+export const SIN_FICHA_QBO_1112: CuotaSinFicha[] = [
+  { id: 'PM-E9C-SF1', pagadorId: 'CU-E9C-SF1', pagador: 'Pagador Sin Ficha Inventado', mes: '2026-12', fecha: '2026-12-03', cent: 12100, estadoGc: 'failed', motivo: 'Sin saldo en la cuenta' },
+  { id: 'PM-E9C-SF2', pagadorId: 'CU-E9C-SF1', pagador: 'Pagador Sin Ficha Inventado', mes: '2026-12', fecha: '2026-12-04', cent: 4000, estadoGc: 'failed', motivo: 'Sin saldo en la cuenta' },
+  { id: 'PM-E9C-SF3', pagadorId: 'CU-E9C-SF2', pagador: 'Otro Pagador Inventado', mes: '2026-12', fecha: '2026-12-04', cent: 6050, estadoGc: 'paid_out', motivo: null },
+  { id: 'PM-E9C-SF4', pagadorId: 'CU-E9C-SF2', pagador: 'Otro Pagador Inventado', mes: '2026-12', fecha: '2026-12-04', cent: 2420, estadoGc: 'paid_out', motivo: null },
+]

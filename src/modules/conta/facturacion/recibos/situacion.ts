@@ -13,8 +13,11 @@
 //   · «Qué hacer, en este orden»: cuatro grupos EXCLUYENTES que suman exactamente «Te deben» (si no, no hay informe:
 //     comprobar() lo dice y el PDF no sale).
 //   · Los nombres, sin las notas internas entre paréntesis ni «SOLO LABORAL».
+//   · Opción A de Julio (11/12, 08:42): las cuotas devueltas de pagadores SIN FICHA son deuda real y cuentan en «Te deben»,
+//     en el impago, en la antigüedad, en los grupos (por pagador, con sus mismas reglas) y en el anexo, como «Sin ficha
+//     (hay que asignarlas)». Salen de la misma lectura que la pantalla (conta_recibos_cobros.sin_ficha).
 
-import { IMPAGADOS_DESDE, euros, type CuotaClasificada } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { IMPAGADOS_DESDE, claseImpagado, euros, type CuotaClasificada } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 /** «2026-11» → «noviembre». */
@@ -61,9 +64,18 @@ export function cargadoPorMes(filas: readonly { fecha: string; importe: number |
 export type Grupo = 'repiten' | 'reclaman' | 'mas30' | 'nuevos'
 export const ORDEN_GRUPOS: readonly Grupo[] = ['repiten', 'reclaman', 'mas30', 'nuevos']
 
+/** Una cuota devuelta de un pagador de GoCardless sin ficha (conta_recibos_cobros.sin_ficha[].cuotas[]). */
+export interface CuotaSinFicha { id: string; pagadorId: string; pagador: string | null; /** El mes del recibo en que la pinta la pantalla (AAAA-MM). */ mes: string; fecha: string; cent: number; estadoGc: string; motivo: string | null }
+/** El nombre de la fila de un pagador sin ficha. */
+export const SIN_FICHA = 'SIN FICHA (HAY QUE ASIGNARLAS)'
+
 export interface ClienteDebe {
   partyId: string
   nombre: string
+  /** Pagador de GoCardless sin ficha: hay que asignarlo a su cliente. */
+  sinFicha: boolean
+  /** Su nombre en GoCardless, si es un pagador sin ficha y lo tiene (se pinta debajo de «Sin ficha»). */
+  pagador: string | null
   /** Lo que debe por mes del cargo (AAAA-MM → céntimos). */
   porMes: Record<string, number>
   debeCent: number
@@ -100,7 +112,7 @@ export interface Situacion {
   pagadoCent: number
   /** «Banco cruzado hasta el 08/12; GoCardless leído el 11/12.» (lo que haya). */
   lectura: string | null
-  /** Las cuotas devueltas de pagadores sin ficha (conta_impagados.sin_ficha): sin cliente no entran en «Te deben»; se dicen. */
+  /** Las cuotas devueltas de pagadores sin ficha que se deben (ya dentro de «Te deben»), o null si no hay. */
   sinFicha: { cuotas: number; cent: number } | null
 }
 
@@ -112,7 +124,8 @@ export interface EntradaSituacion {
   /** El día hasta el que llega el banco (el más corto de sus bancos) y el día de la lectura de GoCardless. */
   bancoHasta?: string | null
   gocardlessLeido?: string | null
-  sinFicha?: { cuotas: number; cent: number } | null
+  /** Las cuotas de los pagadores sin ficha (todas las leídas: aquí se queda con las devueltas desde noviembre). */
+  sinFicha?: readonly CuotaSinFicha[]
 }
 
 const pct = (a: number, b: number) => (b > 0 ? a / b : 0)
@@ -126,8 +139,30 @@ const cuenta = (c: CuotaClasificada) => c.mes >= IMPAGADOS_DESDE.slice(0, 7) && 
 /** Lo que debe de una cuota: lo pendiente y lo cubierto por un cobro sin cuota (por revisar = debe). */
 const debeDe = (c: CuotaClasificada) => (c.situacion === 'pagado' ? 0 : c.debeCent + c.cubiertoCent)
 
+/** Las cuotas sin ficha devueltas, como cuotas del motor: el pagador hace de cliente y debe lo que se devolvió. */
+export function cuotasSinFicha(xs: readonly CuotaSinFicha[], hoy: string): CuotaClasificada[] {
+  const vistas = new Set<string>()
+  const out: CuotaClasificada[] = []
+  for (const x of xs) {
+    const clase = claseImpagado(x.estadoGc)
+    if (!clase || vistas.has(x.id) || x.mes < IMPAGADOS_DESDE.slice(0, 7)) continue
+    vistas.add(x.id)
+    const dias = Math.max(0, diasEntre(x.fecha, hoy))
+    out.push({
+      gcId: x.id, reciboId: null, partyId: `sin-ficha:${x.pagadorId}`, cliente: x.pagador ?? '', mes: x.mes, estadoGc: x.estadoGc, fecha: x.fecha,
+      devueltoEl: null, cent: x.cent, motivo: x.motivo, pagadoPor: null, pagadoEl: null, correo: null, clase, desde: x.fecha, dias,
+      tramo: dias <= 30 ? '0-30' : dias <= 60 ? '31-60' : dias <= 90 ? '61-90' : '>90', recargoCent: 0, situacion: 'impagado', debeCent: x.cent, cubiertoCent: 0,
+      porque: 'Pagador sin ficha: hay que asignarlo a su cliente.',
+    })
+  }
+  return out
+}
+const esSinFicha = (partyId: string) => partyId.startsWith('sin-ficha:')
+
 export function calcularSituacion(e: EntradaSituacion): Situacion {
-  const cs = e.cuotas.filter(cuenta)
+  const conFicha = e.cuotas.filter(cuenta)
+  const sinFicha = cuotasSinFicha(e.sinFicha ?? [], e.hoy)
+  const cs = [...conFicha, ...sinFicha]
   const mesHoy = e.hoy.slice(0, 7)
   const mesAntes = mesAnterior(mesHoy)
 
@@ -141,7 +176,10 @@ export function calcularSituacion(e: EntradaSituacion): Situacion {
     const repite = !reclamo && Object.keys(porMes).length >= 2
     const mas30 = xs.some((c) => diasEntre(c.fecha, e.hoy) > 30)
     const grupo: Grupo = repite ? 'repiten' : reclamo ? 'reclaman' : mas30 ? 'mas30' : 'nuevos'
-    return { partyId, nombre: nombreLimpio(xs[0].cliente), porMes, debeCent: xs.reduce((s, c) => s + debeDe(c), 0),
+    const sf = esSinFicha(partyId)
+    const nombre = sf ? SIN_FICHA : nombreLimpio(xs[0].cliente)
+    const pagador = sf && xs[0].cliente.trim() ? nombreLimpio(xs[0].cliente) : null
+    return { partyId, nombre, sinFicha: sf, pagador, porMes, debeCent: xs.reduce((s, c) => s + debeDe(c), 0),
       motivos: [...new Set(xs.map(motivoInforme))].sort((a, b) => a.localeCompare(b, 'es')), repite, reclamo, mas30, grupo }
   }).sort((a, b) => b.debeCent - a.debeCent || a.nombre.localeCompare(b.nombre, 'es'))
   const total = deben.reduce((s, c) => s + c.debeCent, 0)
@@ -198,7 +236,7 @@ export function calcularSituacion(e: EntradaSituacion): Situacion {
     mesesAnexo: [...new Set(deuda.map((c) => c.mes))].sort(),
     pagados, pagadoCent: pagados.reduce((t, p) => t + p.cent, 0),
     lectura: lectura ? `${lectura}.` : null,
-    sinFicha: e.sinFicha && e.sinFicha.cuotas > 0 ? e.sinFicha : null,
+    sinFicha: sinFicha.length ? { cuotas: sinFicha.length, cent: sinFicha.reduce((t, c) => t + c.cent, 0) } : null,
   }
   const mal = comprobar(s)
   if (mal.length) throw new Error(`El informe no cuadra: ${mal.join('; ')}. No se hace el PDF.`)
@@ -217,6 +255,15 @@ export function comprobar(s: Situacion): string[] {
   const m = s.deben.reduce((x, c) => x + Object.values(c.porMes).reduce((y, v) => y + v, 0), 0)
   if (m !== s.teDeben.cent) mal.push(`el anexo por meses suma ${euros(m)} y «Te deben» es ${euros(s.teDeben.cent)}`)
   return mal
+}
+
+/** «Incluye 2 cuotas sin ficha (161,00 €): asígnalas a su cliente en Recibos y cobros», o null si no hay. */
+export function fraseSinFicha(s: Pick<Situacion, 'sinFicha'>): string | null {
+  const x = s.sinFicha
+  if (!x) return null
+  return x.cuotas === 1
+    ? `Incluye 1 cuota sin ficha (${euros(x.cent)}): asígnala a su cliente en Recibos y cobros.`
+    : `Incluye ${x.cuotas} cuotas sin ficha (${euros(x.cent)}): asígnalas a su cliente en Recibos y cobros.`
 }
 
 /** Las etiquetas de un cliente (como en la maqueta): «Repite», «Reclamó a su banco» y «+30 días» (si no repite). */

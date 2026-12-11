@@ -15,7 +15,7 @@
 
 import { INTER_400, INTER_600, INTER_700 } from '../../../../../supabase/functions/_shared/fuentes/sumied.ts'
 import { medidasDelLogo, tamanoDelLogo, type LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo.ts'
-import { comprobar, etiquetas, euros, mesesEnPalabras, nombreMes, porcentaje, type ClienteDebe, type Situacion } from './situacion'
+import { comprobar, etiquetas, euros, fraseSinFicha, mesesEnPalabras, nombreMes, porcentaje, type ClienteDebe, type Situacion } from './situacion'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JsPdfCtor = new (o: { unit: 'mm'; format: 'a4'; orientation: 'portrait' }) => any
@@ -83,6 +83,23 @@ export function situacionCobrosPdf(JsPDF: JsPdfCtor, s: Situacion, logo: LogoEmp
     return x + w
   }
   const chips = (c: ClienteDebe, x: number, arriba: number, alto: number) => { let fin = x; for (const t of etiquetas(c)) fin = chip(t, fin + 6, arriba, alto); return fin }
+  /** Lo que cabe de un texto en `w` px; si no cabe entero, con «…». */
+  const recorte = (t: string, l: Letra, px: number, w: number) => {
+    if (ancho(t, l, px) <= w) return t
+    let x = t
+    while (x.length > 1 && ancho(`${x}…`, l, px) > w) x = x.slice(0, -1)
+    return `${x.trimEnd()}…`
+  }
+  const anchoChips = (c: ClienteDebe) => etiquetas(c).reduce((t, e) => t + 6 + ancho(e, 'InterSemi', 8.5) + 12, 0)
+  /** Lo que añade a la fila el nombre del pagador sin ficha (una línea más, pequeña y gris). */
+  const extraPagador = (c: ClienteDebe) => (c.pagador ? 8.8 * LH : 0)
+  /** El nombre con sus etiquetas, sin pasar de `w`; y, si es un pagador sin ficha, su nombre de GoCardless debajo. */
+  const cliente = (c: ClienteDebe, x: number, top: number, w: number) => {
+    const n = recorte(c.nombre, 'Inter', 10, w - anchoChips(c))
+    texto(n, x, top, 'Inter', 10, C.texto)
+    chips(c, x + ancho(n, 'Inter', 10), top, 10 * LH)
+    if (c.pagador) texto(recorte(`Pagador en GoCardless: ${c.pagador}`, 'Inter', 8.8, w), x, top + 10 * LH, 'Inter', 8.8, C.gris4)
+  }
 
   // ── La cabecera de cada página ────────────────────────────────────────────────────────────────────────────────────
   const medidas = medidasDelLogo(logo)
@@ -228,6 +245,9 @@ export function situacionCobrosPdf(JsPDF: JsPdfCtor, s: Situacion, logo: LogoEmp
     y += altoFila + 8
   }
   y -= 8
+  // Opción A (Julio, 11/12): las sin ficha están dentro de los grupos; se dice cuántas y que hay que asignarlas.
+  const frase = fraseSinFicha(s)
+  if (frase) { texto(frase, IZQ, y + 5, 'Inter', 9.6, C.gris3); y += 5 + 9.6 * LH }
 
   // Los 10 que más deben.
   y = titulo('Los 10 que más deben', y)
@@ -243,12 +263,11 @@ export function situacionCobrosPdf(JsPDF: JsPdfCtor, s: Situacion, logo: LogoEmp
   s.deben.slice(0, 10).forEach((c, i) => {
     const top = y + 3
     texto(String(i + 1), T.num, top, 'Inter', 10, C.gris4)
-    texto(c.nombre, T.cli, top, 'Inter', 10, C.texto)
-    chips(c, T.cli + ancho(c.nombre, 'Inter', 10), top, 10 * LH)
+    cliente(c, T.cli, top, T.de - 12 - T.cli)
     texto(mesesEnPalabras(Object.keys(c.porMes)), T.de, top, 'Inter', 10, C.gris)
     texto(euros(c.debeCent), T.debe, top, 'InterBold', 10, C.texto, { derecha: true })
     texto(porcentaje(c.debeCent, s.teDeben.cent), T.pct, top, 'Inter', 10, C.gris, { derecha: true })
-    y += altoFilaTabla
+    y += altoFilaTabla + extraPagador(c)
     raya(y + 0.5, C.linea3, 1)
     y += 1
   })
@@ -279,15 +298,14 @@ export function situacionCobrosPdf(JsPDF: JsPdfCtor, s: Situacion, logo: LogoEmp
   y = cabAnexo(y)
   for (const c of s.deben) {
     const mot = partir(c.motivos.join(' · '), 'Inter', 8.8, wMot)
-    const alto = Math.max(10 * LH, mot.length * 8.8 * LH) + 6
+    const alto = Math.max(10 * LH + extraPagador(c), mot.length * 8.8 * LH) + 6
     if (y + alto + 1 > FIN - 22) {
       sigue(y)
       y = titulo('Anexo · todos los que deben (sigue)', nueva(), 14)
       y = cabAnexo(y)
     }
     const top = y + 3
-    texto(c.nombre, IZQ + 6, top, 'Inter', 10, C.texto)
-    chips(c, IZQ + 6 + ancho(c.nombre, 'Inter', 10), top, 10 * LH)
+    cliente(c, IZQ + 6, top, xMot - 12 - (IZQ + 6))
     mot.forEach((l, j) => texto(l, xMot, top + 1 + j * 8.8 * LH, 'Inter', 8.8, C.gris4))
     meses.forEach((m, i) => {
       const v = c.porMes[m] ?? 0
@@ -331,8 +349,8 @@ export function situacionCobrosPdf(JsPDF: JsPdfCtor, s: Situacion, logo: LogoEmp
     [['Impago del mes', ': lo devuelto de los cargos de ese mes, sobre lo cargado por GoCardless ese mes.']],
     [['Repite', `: devolvió en dos meses o más${mesesRepite.includes(' y ') ? ` (${mesesRepite})` : ''}. `], ['Reclamó a su banco', ': rechazó el cargo (no es falta de saldo).']],
     [['', `Solo recibos desde ${desde} de ${s.desde.slice(0, 4)}.${s.lectura ? ` ${s.lectura}` : ''}`]],
-    // Regla 7: lo que no entra en «Te deben» por no tener cliente, se dice con su cifra; no se calla.
-    ...(s.sinFicha ? [[['Sin ficha', `: además, ${s.sinFicha.cuotas === 1 ? 'una cuota devuelta' : `${s.sinFicha.cuotas} cuotas devueltas`} de ${s.sinFicha.cuotas === 1 ? 'un pagador' : 'pagadores'} sin ficha (${euros(s.sinFicha.cent)}). No están en «Te deben» porque no se sabe de qué cliente son: se atan a su cliente en «Recibos y cobros» y entonces cuentan.`]] as [string, string][]] : []),
+    // Opción A (Julio, 11/12): lo de los pagadores sin ficha es deuda y cuenta; se dice cómo, con su cifra.
+    ...(s.sinFicha ? [[['Sin ficha', `: ${s.sinFicha.cuotas === 1 ? 'una cuota devuelta de un pagador de GoCardless que aún no está atado a su cliente; cuenta' : `${s.sinFicha.cuotas} cuotas devueltas de pagadores de GoCardless que aún no están atados a su cliente; cuentan`} en «Te deben» (${euros(s.sinFicha.cent)}), por pagador. Se asignan en «Recibos y cobros».`]] as [string, string][]] : []),
   ]
   // Cada punto en palabras con su letra, partido a mano para mezclar negrita y normal.
   const lineasDe = (partes: [string, string][], w: number) => {

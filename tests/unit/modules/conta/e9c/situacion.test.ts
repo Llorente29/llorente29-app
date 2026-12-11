@@ -1,52 +1,67 @@
 // tests/unit/modules/conta/e9c/situacion.test.ts
 //
 // E9c · «Situación de cobros» (PDF), lo que se calcula. Con la población real de QBO del 11/12 sin nombres (qbo1112.ts),
-// el informe da las cifras de la maqueta aprobada (e9_pdf_v2, build2.py): 6.812,70 € · 39 clientes · impago de noviembre
-// 16,8 % (4.041,40 de 24.094,14) · diciembre 11,3 % · recuperado de noviembre 5,4 % · los 5 primeros, 36,2 % · grupos
-// 14/3/11/11. Y los cuatro grupos suman siempre «Te deben». El PDF se dibuja de verdad con jsPDF y se lee su texto.
+// el informe da las cifras de la maqueta aprobada (e9_pdf_v2, build2.py) MÁS las 2 cuotas de pagadores sin ficha (opción A
+// de Julio, 11/12: 161,00 €, medidas en producción en conta_recibos_cobros y en el resumen de conta_impagados): 6.973,70 €
+// (6.812,70 + 161,00) · 40 · impago de noviembre 16,8 % (4.041,40 de 24.094,14) · diciembre 11,9 % (3.150,10 de
+// 26.530,89) · recuperado de noviembre 5,4 % · los 5 primeros, 35,4 % · grupos 14/3/11/12. Sin las sin ficha, las de la
+// maqueta tal cual (6.812,70 · 39 · 11,3 % · 36,2 % · 14/3/11/11). Y los cuatro grupos suman siempre «Te deben».
 
 import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
 import { clasificar } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
-import { calcularSituacion, cargadoPorMes, comprobar, etiquetas, motivoInforme, nombreLimpio, porcentaje, euros, type Situacion } from '../../../../../src/modules/conta/facturacion/recibos/situacion'
+import { calcularSituacion, cargadoPorMes, comprobar, etiquetas, fraseSinFicha, motivoInforme, nombreLimpio, porcentaje, euros, type Situacion } from '../../../../../src/modules/conta/facturacion/recibos/situacion'
 import { situacionCobrosPdf } from '../../../../../src/modules/conta/facturacion/recibos/situacionPdf'
-import { CARGADO_QBO_1112, CUOTAS_QBO_1112, SIN_CUOTA_QBO_1112, partyDe } from './qbo1112'
+import { CARGADO_QBO_1112, CUOTAS_QBO_1112, SIN_CUOTA_QBO_1112, SIN_FICHA_QBO_1112, partyDe } from './qbo1112'
 
 const HOY = '2026-12-11'
-const qbo = (): Situacion => calcularSituacion({
+const qbo = (conSinFicha = true): Situacion => calcularSituacion({
   hoy: HOY, empresa: 'Gestoría Inventada', cuotas: clasificar(CUOTAS_QBO_1112, SIN_CUOTA_QBO_1112, HOY), cargado: CARGADO_QBO_1112,
-  bancoHasta: '2026-12-08', gocardlessLeido: '2026-12-11',
+  bancoHasta: '2026-12-08', gocardlessLeido: '2026-12-11', sinFicha: conSinFicha ? SIN_FICHA_QBO_1112 : [],
 })
 
-describe('E9c · las cifras de la maqueta, con los datos de QBO del 11/12', () => {
-  const s = qbo()
-  it('Te deben hoy: 6.812,70 € de 39 clientes', () => {
-    expect(euros(s.teDeben.cent)).toBe('6.812,70 €')
-    expect(s.teDeben.clientes).toBe(39)
+describe('E9c · sin las sin ficha, las cifras de la maqueta tal cual', () => {
+  const s = qbo(false)
+  it('6.812,70 € · 39 · 11,3 % · 36,2 % · 14/3/11/11', () => {
+    expect([euros(s.teDeben.cent), s.teDeben.clientes, porcentaje(s.impago[1].devueltoCent, s.impago[1].cargadoCent), porcentaje(s.concentracion.cent, s.teDeben.cent)]).toEqual(['6.812,70 €', 39, '11,3 %', '36,2 %'])
+    expect(s.grupos.map((g) => [g.clientes, euros(g.cent)])).toEqual([[14, '3.097,60 €'], [3, '556,60 €'], [11, '1.827,10 €'], [11, '1.331,40 €']])
+    expect([s.sinFicha, fraseSinFicha(s)]).toEqual([null, null])
   })
-  it('impago de noviembre 16,8 % (4.041,40 de 24.094,14) y de diciembre 11,3 %, con diciembre abierto', () => {
+})
+
+describe('E9c · las cifras con los datos de QBO del 11/12 (con las sin ficha, opción A)', () => {
+  const s = qbo()
+  it('Te deben hoy: 6.973,70 € (6.812,70 + 161,00 sin ficha) de 40 (39 clientes y un pagador sin ficha)', () => {
+    expect(euros(s.teDeben.cent)).toBe('6.973,70 €')
+    expect(s.teDeben.clientes).toBe(40)
+    expect(s.sinFicha).toEqual({ cuotas: 2, cent: 16100 })
+  })
+  it('impago de noviembre 16,8 % (4.041,40 de 24.094,14) y de diciembre 11,9 % (3.150,10 de 26.530,89), con diciembre abierto', () => {
     const [nov, dic] = s.impago
     expect([nov.mes, euros(nov.devueltoCent), euros(nov.cargadoCent), porcentaje(nov.devueltoCent, nov.cargadoCent), nov.abierto]).toEqual(['2026-11', '4.041,40 €', '24.094,14 €', '16,8 %', false])
-    expect([dic.mes, euros(dic.devueltoCent), porcentaje(dic.devueltoCent, dic.cargadoCent), dic.abierto]).toEqual(['2026-12', '2.989,10 €', '11,3 %', true])
+    expect([dic.mes, euros(dic.devueltoCent), euros(dic.cargadoCent), porcentaje(dic.devueltoCent, dic.cargadoCent), dic.abierto]).toEqual(['2026-12', '3.150,10 €', '26.530,89 €', '11,9 %', true])
   })
   it('recuperado de noviembre: 217,80 de 4.041,40 (5,4 %)', () => {
     expect([s.recuperado.mes, euros(s.recuperado.pagadoCent), porcentaje(s.recuperado.pagadoCent, s.recuperado.devueltoCent)]).toEqual(['2026-11', '217,80 €', '5,4 %'])
   })
-  it('antigüedad: más de 30 días 3.823,60 (noviembre) y menos de 30 días 2.989,10 (diciembre)', () => {
-    expect(s.antiguedad.map((a) => [a.texto, a.meses, euros(a.cent)])).toEqual([['Más de 30 días', ['2026-11'], '3.823,60 €'], ['Menos de 30 días', ['2026-12'], '2.989,10 €']])
+  it('antigüedad: más de 30 días 3.823,60 (noviembre) y menos de 30 días 3.150,10 (diciembre)', () => {
+    expect(s.antiguedad.map((a) => [a.texto, a.meses, euros(a.cent)])).toEqual([['Más de 30 días', ['2026-11'], '3.823,60 €'], ['Menos de 30 días', ['2026-12'], '3.150,10 €']])
   })
-  it('concentración: los 5 primeros, 36,2 % (2.468,40 €)', () => {
-    expect([porcentaje(s.concentracion.cent, s.teDeben.cent), euros(s.concentracion.cent)]).toEqual(['36,2 %', '2.468,40 €'])
+  it('concentración: los 5 primeros, 35,4 % (2.468,40 €)', () => {
+    expect([porcentaje(s.concentracion.cent, s.teDeben.cent), euros(s.concentracion.cent)]).toEqual(['35,4 %', '2.468,40 €'])
   })
-  it('qué hacer: 14 / 3 / 11 / 11 clientes, con los importes de la maqueta, y suman «Te deben»', () => {
-    expect(s.grupos.map((g) => [g.clientes, euros(g.cent)])).toEqual([[14, '3.097,60 €'], [3, '556,60 €'], [11, '1.827,10 €'], [11, '1.331,40 €']])
+  it('qué hacer: 14 / 3 / 11 / 12 (el pagador sin ficha, nuevo de diciembre), y suman «Te deben»', () => {
+    expect(s.grupos.map((g) => [g.clientes, euros(g.cent)])).toEqual([[14, '3.097,60 €'], [3, '556,60 €'], [11, '1.827,10 €'], [12, '1.492,40 €']])
+    expect(fraseSinFicha(s)).toBe('Incluye 2 cuotas sin ficha (161,00 €): asígnalas a su cliente en Recibos y cobros.')
+    const sf = s.deben.find((c) => c.sinFicha)!
+    expect([sf.nombre, sf.pagador, sf.grupo, sf.porMes, sf.motivos]).toEqual(['SIN FICHA (HAY QUE ASIGNARLAS)', 'PAGADOR SIN FICHA INVENTADO', 'nuevos', { '2026-12': 16100 }, ['Sin saldo en la cuenta']])
     expect(s.grupos.map((g) => g.titulo)).toEqual(['1 · Llamar hoy: repiten impago', '2 · No volver a cargarles por GoCardless', '3 · Reclamar noviembre (más de 30 días)', '4 · Aviso a los nuevos de diciembre'])
     expect(s.grupos[0].que).toMatch(/^Han devuelto noviembre y diciembre\./)
     expect(comprobar(s)).toEqual([])
   })
-  it('los 10 primeros, con sus etiquetas: el primero «+30 días» con 726,00 € (10,7 %)', () => {
+  it('los 10 primeros, con sus etiquetas: el primero «+30 días» con 726,00 € (10,4 %)', () => {
     const [p] = s.deben
-    expect([euros(p.debeCent), porcentaje(p.debeCent, s.teDeben.cent), etiquetas(p)]).toEqual(['726,00 €', '10,7 %', ['+30 días']])
+    expect([euros(p.debeCent), porcentaje(p.debeCent, s.teDeben.cent), etiquetas(p)]).toEqual(['726,00 €', '10,4 %', ['+30 días']])
     expect(s.deben.slice(0, 10).map((c) => euros(c.debeCent))).toEqual(['726,00 €', '677,60 €', '411,40 €', '363,00 €', '290,40 €', '278,30 €', '242,00 €', '242,00 €', '242,00 €', '218,20 €'])
     expect(etiquetas(s.deben[2])).toEqual(['Reclamó a su banco', '+30 días'])
   })
@@ -85,12 +100,15 @@ describe('E9c · reglas de Julio', () => {
   })
   it('si los grupos no suman, comprobar lo dice', () => {
     const s = qbo()
-    expect(comprobar({ ...s, grupos: s.grupos.map((g, i) => (i ? g : { ...g, cent: g.cent + 1 })) })[0]).toMatch(/los cuatro grupos suman 6\.812,71 € y «Te deben» es 6\.812,70 €/)
+    expect(comprobar({ ...s, grupos: s.grupos.map((g, i) => (i ? g : { ...g, cent: g.cent + 1 })) })[0]).toMatch(/los cuatro grupos suman 6\.973,71 € y «Te deben» es 6\.973,70 €/)
   })
-  it('las devueltas de pagadores sin ficha no entran en «Te deben» (no hay cliente), pero el informe las lleva con su cifra', () => {
-    const s = calcularSituacion({ hoy: HOY, empresa: 'X', cuotas: clasificar(CUOTAS_QBO_1112, SIN_CUOTA_QBO_1112, HOY), cargado: CARGADO_QBO_1112, sinFicha: { cuotas: 2, cent: 16100 } })
-    expect([euros(s.teDeben.cent), s.sinFicha]).toEqual(['6.812,70 €', { cuotas: 2, cent: 16100 }])
-    expect(situacionCobrosPdf(jsPDF, s, null).length).toBeGreaterThan(10_000)
+  it('sin ficha: cada pagador es uno, con las reglas de todos (repite / reclamó / +30 días / nuevo); una cuota, en singular', () => {
+    const sf = (id: string, pagadorId: string, mes: string, estadoGc = 'failed', cent = 1000) => ({ id, pagadorId, pagador: null, mes, fecha: `${mes}-04`, cent, estadoGc, motivo: 'Sin saldo en la cuenta' })
+    const s = calcularSituacion({ hoy: HOY, empresa: 'X', cuotas: [], cargado: {}, sinFicha: [sf('a', 'P1', '2026-11'), sf('b', 'P1', '2026-12'), sf('c', 'P2', '2026-12', 'charged_back'), sf('d', 'P3', '2026-11'), sf('e', 'P4', '2026-12'), sf('f', 'P4', '2026-12', 'paid_out'), sf('a', 'P1', '2026-11')] })
+    expect(s.grupos.map((g) => g.clientes)).toEqual([1, 1, 1, 1])
+    expect([s.teDeben.cent, s.sinFicha]).toEqual([5000, { cuotas: 5, cent: 5000 }])
+    expect(s.deben.every((c) => c.nombre === 'SIN FICHA (HAY QUE ASIGNARLAS)')).toBe(true)
+    expect(fraseSinFicha({ sinFicha: { cuotas: 1, cent: 4000 } })).toBe('Incluye 1 cuota sin ficha (40,00 €): asígnala a su cliente en Recibos y cobros.')
   })
   it('nombres sin notas entre paréntesis ni «SOLO LABORAL»', () => {
     expect(nombreLimpio('EMPRESA INVENTADA SL (PERSONA DE PRUEBA)')).toBe('EMPRESA INVENTADA SL')

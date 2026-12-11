@@ -8,7 +8,9 @@
 //     10 que más deben con sus etiquetas;
 //   · anexo: todos los que deben, «Pagado después de devolverse», «Cómo se cuenta» (con los pagadores sin ficha) y el pie
 //     «Hecho con Sumied · n / N» en cada página;
-//   · los nombres, sin notas entre paréntesis ni «SOLO LABORAL».
+//   · los nombres, sin notas entre paréntesis ni «SOLO LABORAL»;
+//   · opción A (Julio, 11/12): la cuota del pagador sin ficha cuenta en «Te deben», en el impago y en su grupo, con su fila
+//     «Sin ficha (hay que asignarlas)» y la frase bajo las cajas.
 // Y arriba, la frase de lo descargado (regla 8). Las páginas del PDF van como PNG (dibujadas con pdfjs en el navegador de
 // la prueba) a docs/conta/capturas/e9c, con el PDF: salen en el artefacto «capturas» del run.
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que se lee se simula (la siembra del
@@ -120,7 +122,7 @@ test('«Situación de cobros (PDF)»: se descarga el informe de hoy y sus cifras
   const pdf = readFileSync((await d.path())!)
   writeFileSync(`${DIR}/situacion.pdf`, pdf)
   // Regla 8: arriba, lo descargado y con qué cifra.
-  await expect(pantalla.locator('[data-hecho]')).toContainText('te deben 532,40 € de 4 clientes. No se ha enviado a nadie.')
+  await expect(pantalla.locator('[data-hecho]')).toContainText('te deben 689,70 € de 5 clientes. No se ha enviado a nadie.')
   expect(leidos.length, 'lo cargado se lee de conta_gc_cobro de la empresa').toBeGreaterThan(0)
   expect(leidos[0]).toContain(`company_id=eq.${Q}`)
 
@@ -132,28 +134,31 @@ test('«Situación de cobros (PDF)»: se descarga el informe de hoy y sus cifras
   expect(p1).toContain('Situación de cobros')
   expect(p1).toContain(`A fecha de ${fecha}`)
   expect(p1).toContain('Gestoría de Prueba Norte · recibos devueltos desde noviembre')
-  // Te deben: 314,60 (repite) + 72,60 (nuevo) + 24,20 (lo reclamó a su banco) + 121,00 (el del mes anterior).
-  expect(p1).toMatch(/Te deben hoy 532,40 € 4 clientes/)
+  // Te deben: 314,60 (repite) + 72,60 (nuevo) + 24,20 (lo reclamó a su banco) + 121,00 (el del mes anterior) + 157,30
+  // (el pagador sin ficha, opción A).
+  expect(p1).toMatch(/Te deben hoy 689,70 € 5 clientes/)
   // Impago: el mes anterior 217,80 (lo pagado después incluido) de 1.089,00; este mes 375,10 de 1.500,40 (sin la anulada).
   expect(p1).toMatch(/Impago de [a-z]+ 20,0 % 217,80 € devueltos de 1\.089 € cargados/)
-  expect(p1).toMatch(/Impago de [a-z]+ 25,0 % 375,10 € de 1\.500 € · aún llegan devoluciones/)
+  expect(p1).toMatch(/Impago de [a-z]+ 35,5 % 532,40 € de 1\.500 € · aún llegan devoluciones/)
   expect(p1).toMatch(/Recuperado de [a-z]+ 27,8 % 60,50 € de 217,80 € devueltos/)
   expect(p1).toContain('Concentración 100,0 %')
   const masDe30 = dias(`${antes}-01`, hoy()) > 30
   expect(p1).toMatch(/1 · Llamar hoy: repiten impago 1 cliente · 314,60 €/)
   expect(p1).toMatch(/2 · No volver a cargarles por GoCardless 1 cliente · 24,20 €/)
   expect(p1).toMatch(new RegExp(`3 · Reclamar .*${masDe30 ? '1 cliente · 121,00 €' : '0 clientes · 0,00 €'}`))
-  expect(p1).toMatch(new RegExp(`4 · Aviso a los nuevos.*${masDe30 ? '1 cliente · 72,60 €' : '2 clientes · 193,60 €'}`))
+  expect(p1).toMatch(new RegExp(`4 · Aviso a los nuevos.*${masDe30 ? '2 clientes · 229,90 €' : '3 clientes · 350,90 €'}`))
+  expect(p1).toContain('Incluye 1 cuota sin ficha (157,30 €): asígnala a su cliente en Recibos y cobros.')
   expect(p1).toContain('Los 10 que más deben')
   expect(p1).toMatch(/Repite/)
   expect(p1).toMatch(/Reclamó a su banco/)
   expect(todo).toContain('EMPRESA INVENTADA SEIS SL')
   expect(todo).not.toMatch(/PERSONA DE PRUEBA|SOLO LABORAL/)
   expect(todo).toContain('Anexo · todos los que deben')
-  expect(todo).toMatch(/4 clientes [\d.,]+ € [\d.,]+ € 532,40 €/)
+  expect(todo).toMatch(/SIN FICHA \(HAY QUE ASIGNARLAS\) Pagador en GoCardless: PAGADOR SIN FICHA DE PRUEBA Sin saldo en la cuenta — 157,30 € 157,30 €/)
+  expect(todo).toMatch(/5 clientes [\d.,]+ € [\d.,]+ € 689,70 €/)
   expect(todo).toMatch(/Pagado después de devolverse Cliente Pagado PERSONA INVENTADA SIETE 60,50 € 1 cliente 60,50 €/)
   // «Sin ficha» va en negrita y «:» pegado, cada palabra por su lado: pdfjs los lee separados.
-  expect(todo).toMatch(/Sin ficha ?: además, una cuota devuelta de un pagador sin ficha \(157,30 €\)/)
+  expect(todo).toMatch(/Sin ficha ?: una cuota devuelta de un pagador de GoCardless que aún no está atado a su cliente; cuenta en «Te deben» \(157,30 €\), por pagador\./)
   expect(todo).toContain('Pagado: el dinero está en el banco o en GoCardless. Debe: no ha llegado por ninguna vía.')
   paginas.forEach((p, i) => expect(p).toContain(`Hecho con Sumied · ${i + 1} / ${paginas.length}`))
 
