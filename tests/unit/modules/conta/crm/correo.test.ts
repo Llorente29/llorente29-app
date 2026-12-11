@@ -117,6 +117,13 @@ describe('CW4 · buzón compartido: por dónde llega, quién firma y lo masivo',
     expect(masivo({}, ['INBOX', 'CATEGORY_PERSONAL'])).toBe(false)
     expect(masivo({ From: 'noelia@example.org' })).toBe(false)
   })
+  it('CW5 · «noreply» en cualquier sitio antes de la @, y no en el dominio', () => {
+    const masivo = (from: string) => leerMensaje(mensaje({ From: from, To: COMUN }), COMUN)!.masivo
+    expect(masivo('The Workspace Team <workspace-noreply@example.com>')).toBe(true)
+    expect(masivo('avisos.do-not-reply@example.com')).toBe(true)
+    expect(masivo('ana@noreply.example.com')).toBe(false)
+    expect(masivo('reynoso@example.com')).toBe(false)
+  })
 })
 
 describe('contestar', () => {

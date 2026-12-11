@@ -104,7 +104,7 @@ async function conPersona(req: Request, db: SupabaseClient, b: Record<string, un
     }
     const { error } = previo
       ? await db.from('conta_crm_canal_buzon').update(marca).eq('id', previo.id)
-      : await db.from('conta_crm_canal_buzon').insert({ account_id: cuenta, user_id: yo, compartido, ...marca })
+      : await db.from('conta_crm_canal_buzon').insert({ account_id: cuenta, user_id: yo, compartido, ...(compartido ? { desconocidos: 'clasificar' } : {}), ...marca })
     if (error) return mal(`No se ha podido empezar: ${error.message}`)
     const pista = compartido ? previo?.correo ?? null : u?.user?.email ?? null
     return json({
@@ -228,12 +228,13 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon) {
       throw e
     }
   }
-  let r = { apuntados: 0, repetidos: 0, sin_ficha: 0, prospectos: 0 }
+  let r = { apuntados: 0, repetidos: 0, sin_ficha: 0, prospectos: 0, por_clasificar: 0 }
   for (let i = 0; i < mensajes.length; i += 50) {
     const { data, error } = await db.rpc('conta_crm_canal_correo_apuntar', { p_buzon: bz.id, p_mensajes: mensajes.slice(i, i + 50) })
     if (error) throw new FalloCorreo('otro', error.message)
     const d = data as typeof r
-    r = { apuntados: r.apuntados + d.apuntados, repetidos: r.repetidos + d.repetidos, sin_ficha: r.sin_ficha + d.sin_ficha, prospectos: r.prospectos + (d.prospectos ?? 0) }
+    r = { apuntados: r.apuntados + d.apuntados, repetidos: r.repetidos + d.repetidos, sin_ficha: r.sin_ficha + d.sin_ficha, prospectos: r.prospectos + (d.prospectos ?? 0),
+      por_clasificar: r.por_clasificar + (d.por_clasificar ?? 0) }
   }
   const todo = ids.length <= MENSAJES_POR_VUELTA
   await db.from('conta_crm_canal_buzon').update({
