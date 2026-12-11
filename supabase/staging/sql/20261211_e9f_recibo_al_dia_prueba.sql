@@ -21,6 +21,7 @@
 --   5. Un cargo nuevo de GoCardless por la cuota de C2 de diciembre (suelto, mismo mandato, importe y concepto): pagado.
 --   6. Un pago con tarjeta casado a C3: su cobrado del mes, al momento.
 --   7. Noviembre no se toca (la cuota arrastrada de C2 pagada por otra vía rehace desde diciembre): huella igual.
+--      7b. K14 desde la app, como usuario administrador de la cuenta («set local role authenticated»): C1 pagado.
 --   8. Si rehacer falla, lo que se guardaba se guarda igual (no tumba la escritura).
 --   9. rehacer (la persona) devuelve lo mismo que antes; la vuelta atrás deja todo como estaba (mismo md5, sin disparadores).
 
@@ -253,6 +254,30 @@ do $$ declare m text; h text; begin
   select md5(string_agg(id::text || estado || lineas::text || previsto_cent || cobrado_cent || devuelto_cent, '|' order by id)) into h
     from public.conta_recibo_control where company_id = 'e9f00000-0000-4000-8000-000000000011' and mes = '2026-11';
   if h is distinct from (select huella from e9f_nov) then raise exception 'PRUEBA E9F 7c: noviembre no se toca, y ha cambiado.'; end if;
+end $$;
+
+-- 7b · Como usuario (la app: Bancos, Tesorería, Conciliar): un administrador de la cuenta casa la entrada de C1 con K14 ───
+-- Los disparadores son de quien define la función: rehacen igual aunque la persona no pueda llamar a igualar.
+set local session_replication_role = replica;
+insert into public.user_profiles (user_id, account_id, role, active, display_name)
+  values ('e9f00000-0000-4000-8000-0000000000f1', 'e9f00000-0000-4000-8000-0000000000c1', 'admin', true, 'PERSONA E9F DE PRUEBA');
+set local session_replication_role = origin;
+select set_config('request.jwt.claims', '{"sub": "e9f00000-0000-4000-8000-0000000000f1", "role": "authenticated"}', true);
+set local role authenticated;
+select public.conta_banco_cobros_guardar('e9f00000-0000-4000-8000-000000000011', jsonb_build_array(jsonb_build_object(
+  'movement_id', 'e9f00000-0000-4000-8000-0000000000d1', 'fecha', '2026-12-09', 'importe', 74.60, 'via', 'transferencia', 'estado', 'casado',
+  'party_id', 'e9f00000-0000-4000-8000-0000000000a1', 'porque', 'Desde la app', 'recargo', 2, 'cobro', 0, 'ordenante', 'UNO INVENTADO',
+  'recibos', jsonb_build_array(jsonb_build_object('gc_id', 'PM-E9F-1', 'importe', 72.60)))), 'k14-prueba-app');
+set constraints all immediate;
+set constraints all deferred;
+reset role;
+select set_config('request.jwt.claims', '{"role": "service_role"}', true);
+do $$ declare m text; begin
+  if pg_temp.e9f_estado('e9f00000-0000-4000-8000-0000000000a1') <> 'pagado' then
+    raise exception 'PRUEBA E9F 7d: casada por un administrador desde la app, C1 tenía que estar pagado al momento; está %.', pg_temp.e9f_estado('e9f00000-0000-4000-8000-0000000000a1');
+  end if;
+  m := pg_temp.e9f_no_cuadra('e9f00000-0000-4000-8000-000000000011');
+  if m is not null then raise exception 'PRUEBA E9F 7e: tras K14 desde la app no cuadra: %', m; end if;
 end $$;
 
 -- 8 · Si rehacer falla, lo guardado se guarda igual ────────────────────────────────────────────────────────────────────────
