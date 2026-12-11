@@ -1,12 +1,15 @@
 {
- "_que": "E8 · Modificar una emitida · contexto medido en PRODUCCIÓN en solo lectura (consulta sql-contexto del analizador, por el conector).",
- "medido": "2026-12-11T14:19Z",
+ "_que": "E8 · Modificar una emitida (1530) y una sola pieza con emitir, cuotas y recibo (1700) · contexto medido en PRODUCCIÓN en solo lectura (consulta sql-contexto del analizador, por el conector).",
+ "medido": "2026-12-11T16:32Z",
  "tanda": {
-  "supabase/migrations/20261211T1530_e8_modificar_emitida.sql": "b676fa114b7fcdbde788c43dab431361"
+  "supabase/migrations/20261211T1530_e8_modificar_emitida.sql": "b676fa114b7fcdbde788c43dab431361",
+  "supabase/migrations/20261211T1700_e8b_una_pieza_y_cuotas.sql": "1fa9cad9c4405f3cf86c219a064562d4"
  },
  "contexto": {
   "tablas": [],
-  "funciones": [],
+  "funciones": [
+   "public.conta_venta_emitir(uuid,text)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

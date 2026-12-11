@@ -1,11 +1,15 @@
-# E8 · Modificar una factura emitida desde su ficha, sin rectificativa (decisión de Julio, 09/12; maqueta E8 aprobada).
-# Rama conta/e8-modificar-emitida. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# E8 · Modificar una factura emitida desde su ficha, sin rectificativa (decisión de Julio, 09/12; maqueta E8 aprobada), y lo
+# que Julio pidió el 11/12 (16:48) antes de fusionar. Rama conta/e8-modificar-emitida. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
 #
-#   1530  AÑADE cinco funciones nuevas: «¿se puede?» (las tres condiciones: VeriFactu, IVA presentado, enviada al cliente),
-#         «Modificar» (la factura, el MISMO asiento y número, los cobros enlazados a la 430 nueva, la cadena de huellas
-#         vuelta a encadenar y comprobada, el historial), «Ya está cambiada en ERP10» y dos de apoyo sin permiso para nadie.
-#         No cambia ninguna función ni tabla de antes y no cambia filas al aplicarse.
+#   1530  AÑADE: «¿se puede?», «Modificar», «Ya está cambiada en ERP10» y dos de apoyo.
+#   1700  CAMBIA EN CALIENTE (declarado en su cabecera, con su prueba de staging) conta_venta_emitir: sus apuntes los arma
+#         _conta_venta_apuntes, la misma pieza que usa «Modificar» (sacada tal cual de emitir). Rehace «Modificar» y «¿se
+#         puede?» de la 1530 (cuotas, pagador y recibo al cliente nuevo) y quita la copia de la 1530, que en producción no
+#         llega a existir. Al final COMPRUEBA sobre las 400 últimas emitidas de verdad que la pieza da exactamente sus
+#         apuntes guardados; si una no, para y no se queda nada.
 #
-# Nada en el camino del pedido: no debería pedir «autorizo». El real lo lanza Julio.
+# Nada en el camino del pedido. Ninguna cambia filas al aplicarse. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/e8-modificar-emitida.sql
 supabase/migrations/20261211T1530_e8_modificar_emitida.sql
+supabase/migrations/20261211T1700_e8b_una_pieza_y_cuotas.sql
