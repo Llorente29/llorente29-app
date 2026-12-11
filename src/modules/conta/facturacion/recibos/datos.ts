@@ -34,13 +34,17 @@
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
-import type { CobroBancoBd, ImpagadosBd, RecibosBd } from './modelo'
+import type { CobroBancoBd, ImpagadosBd, RecibosBd, SinFichaBd } from './modelo'
+import { claseImpagado } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { MES_DESDE } from './teDeben'
 import type { Cruzado, Movimiento } from './otraVia'
 import { casarCobrosDelBanco } from '../../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 
 export interface DatosRecibos { recibos: RecibosBd; impagados: ImpagadosBd; ms: number
   /** E9b · paso 5 · El nombre del despacho de la cuenta («Lo decide …»), o «el despacho». */
-  despacho: string }
+  despacho: string
+  /** E9d · Las cuotas de pagadores sin ficha de meses anteriores (solo en el mes de hoy y solo si hacen falta). */
+  sinFichaAntes: SinFichaBd[] }
 
 type Parada = { recibo_id: string; parada: string; por: string | null; at: string }
 
@@ -79,6 +83,24 @@ async function leerCobrosBanco(empresa: string, mes: string): Promise<CobroBanco
   }))
 }
 
+/** «2026-12» → «2026-11». */
+const mesAnterior = (mes: string) => { const [a, m] = mes.split('-').map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}` }
+
+/**
+ * E9d · En el mes de hoy, lo devuelto de pagadores sin ficha de MESES ANTERIORES que aún se debe (está en el resumen de
+ * conta_impagados y no en los recibos del mes). Solo se lee si el resumen no cuadra con lo del mes: lo normal es que no
+ * haga falta ninguna llamada más. Las mismas cuotas que lee el informe (situacionDescarga.leerSinFicha).
+ */
+async function leerSinFichaAntes(empresa: string, mes: string, delMes: readonly SinFichaBd[], resumen: { cuotas?: number; cent?: number } | null | undefined): Promise<SinFichaBd[]> {
+  const cuotasMes = delMes.flatMap((p) => (p.cuotas ?? []).filter((c) => claseImpagado(c.estado_gc)))
+  const cent = cuotasMes.reduce((t, c) => t + Number(c.cent), 0)
+  if (!resumen || (Number(resumen.cuotas ?? 0) === cuotasMes.length && Number(resumen.cent ?? 0) === cent)) return []
+  const meses: string[] = []
+  for (let m = mesAnterior(mes); m >= MES_DESDE; m = mesAnterior(m)) meses.push(m)
+  const leidos = await Promise.all(meses.map((m) => rpc<{ sin_ficha?: SinFichaBd[] | null }>('conta_recibos_cobros', { p_company: empresa, p_mes: m })))
+  return leidos.flatMap((r) => r?.sin_ficha ?? [])
+}
+
 export async function leerRecibos(empresa: string, mes: string): Promise<DatosRecibos> {
   const t0 = performance.now()
   const [recibos, impagados, paradas, banco, despacho] = await Promise.all([
@@ -88,15 +110,18 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
     leerCobrosBanco(empresa, mes),
     leerDespacho(empresa),
   ])
+  const hoy = impagados?.hoy ?? new Date().toISOString().slice(0, 10)
+  const sinFichaAntes = mes === hoy.slice(0, 7) ? await leerSinFichaAntes(empresa, mes, recibos?.sin_ficha ?? [], impagados?.sin_ficha) : []
   return {
     recibos: { mes, recibos: recibos?.recibos ?? [], sin_ficha: recibos?.sin_ficha ?? [], gocardless_leido_at: recibos?.gocardless_leido_at ?? null, bancos: recibos?.bancos ?? [],
       banco_cruzado_at: recibos?.banco_cruzado_at ?? null, cobros_banco: banco },
     impagados: {
-      hoy: impagados?.hoy ?? new Date().toISOString().slice(0, 10), empresa: impagados?.empresa ?? 'la empresa', cuotas: impagados?.cuotas ?? [],
+      hoy, empresa: impagados?.empresa ?? 'la empresa', cuotas: impagados?.cuotas ?? [],
       cobros_sin_cuota: impagados?.cobros_sin_cuota ?? [], ajustes: impagados?.ajustes ?? { cada_dias: 3, avisos: 3, reclamar_solo: false },
       tpv: !!impagados?.tpv, iban: impagados?.iban ?? null, avisos: impagados?.avisos ?? [], paradas: impagados?.paradas ?? [],
-      recibos_cerrados: impagados?.recibos_cerrados ?? [], paradas_detalle: paradas,
+      recibos_cerrados: impagados?.recibos_cerrados ?? [], paradas_detalle: paradas, sin_ficha: impagados?.sin_ficha ?? null,
     },
+    sinFichaAntes,
     ms: Math.round(performance.now() - t0),
     despacho,
   }

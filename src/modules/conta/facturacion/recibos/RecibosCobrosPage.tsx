@@ -42,7 +42,7 @@ import { cabeceraVista, chipReclamar, cualAviso, mensajeReclamar, pieReclamar, p
 import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
   DIAS_DICE_QUE_HA_PAGADO, FILTROS_DEVUELTOS, loQueHara, operacionesDe, type Operacion,
-  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
+  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, teDebenNoCuadra, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
 import './recibos.css'
@@ -107,8 +107,10 @@ export default function RecibosCobrosPage() {
   const leer = useMemo(() => (empresa ? () => leerRecibos(empresa, mes) : null), [empresa, mes])
   const { datos, error, recargar } = useLeer(leer, `${empresa}:${mes}`)
 
-  const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho) : []), [datos])
+  const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes) : []), [datos])
   const cif = useMemo(() => calcularCifras(filas), [filas])
+  // E9d · En el mes de hoy, «Devuelto: te deben» tiene que ser «Te deben hoy» del informe; si no, se dice.
+  const noCuadra = useMemo(() => (datos ? teDebenNoCuadra(cif, datos.impagados, datos.recibos.mes) : null), [cif, datos])
   const lista = useMemo(() => filtrar(filas, filtros), [filas, filtros])
   const [elegida, setElegida] = useState<string | null>(null)
   const i = Math.max(0, lista.findIndex((f) => f.clave === elegida))
@@ -326,8 +328,9 @@ export default function RecibosCobrosPage() {
       </div>
 
       {/* Los avisos que se quedan, en UNA línea: primero el rojo (5 días sin dinero), luego «Reclamar solo» y el TPV. */}
-      {(sinDinero.length > 0 || (solo && datos && (!reclamarSolo || !tpv))) && (
+      {(noCuadra || sinDinero.length > 0 || (solo && datos && (!reclamarSolo || !tpv))) && (
         <div className="apag" role="status">
+          {noCuadra && <span className="a5" role="alert" data-no-cuadra="" title={noCuadra}><AlertTriangle aria-hidden="true" /><span className="t">{noCuadra}</span></span>}
           {sinDinero.length > 0 && (
             <span className="a5" role="alert" data-sin-dinero="" title={textoSinDinero}>
               <AlertTriangle aria-hidden="true" />
