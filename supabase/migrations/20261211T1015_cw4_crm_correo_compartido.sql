@@ -22,9 +22,7 @@
 
 -- 1 · Buzón personal o compartido, y qué hacer con los desconocidos.
 alter table public.conta_crm_canal_buzon add column if not exists compartido boolean default false;
-alter table public.conta_crm_canal_buzon add column if not exists desconocidos text default 'ignorar';
-alter table public.conta_crm_canal_buzon drop constraint if exists conta_crm_canal_buzon_desconocidos_check;
-alter table public.conta_crm_canal_buzon add constraint conta_crm_canal_buzon_desconocidos_check
+alter table public.conta_crm_canal_buzon add column if not exists desconocidos text default 'ignorar'
   check (desconocidos is null or desconocidos in ('ignorar', 'prospecto'));
 alter table public.conta_crm_canal_buzon drop constraint if exists conta_crm_canal_buzon_account_id_user_id_key;
 create unique index if not exists conta_crm_canal_buzon_personal on public.conta_crm_canal_buzon (account_id, user_id)

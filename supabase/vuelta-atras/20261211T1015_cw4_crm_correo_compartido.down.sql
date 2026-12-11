@@ -27,7 +27,6 @@ drop table if exists public.conta_crm_canal_correo_regla;
 alter table public.conta_crm_canal_mensaje drop column if exists nuestra;
 drop index if exists public.conta_crm_canal_buzon_compartido;
 drop index if exists public.conta_crm_canal_buzon_personal;
-alter table public.conta_crm_canal_buzon drop constraint if exists conta_crm_canal_buzon_desconocidos_check;
 alter table public.conta_crm_canal_buzon drop column if exists desconocidos;
 alter table public.conta_crm_canal_buzon drop column if exists compartido;
 alter table public.conta_crm_canal_buzon add constraint conta_crm_canal_buzon_account_id_user_id_key unique (account_id, user_id);
