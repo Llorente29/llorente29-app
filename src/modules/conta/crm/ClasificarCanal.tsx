@@ -11,7 +11,7 @@ const fila = { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }
 const gris = { fontSize: 13, color: '#5B6B86' } as const
 const PUBLICOS = /^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|aol|gmx|protonmail|proton)\./i
 
-type Hacer = (f: () => Promise<string | void>) => Promise<void>
+type Hacer = (f: () => Promise<string | void>) => Promise<unknown>
 
 /** Los botones de una conversación sin ficha. */
 export function AccionesSinFicha(props: { cuenta: string; c: canal.Conversacion; hacer: Hacer; ocupado: boolean }) {

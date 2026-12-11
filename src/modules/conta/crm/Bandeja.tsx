@@ -1,0 +1,653 @@
+// src/modules/conta/crm/Bandeja.tsx
+//
+// CW6 · La bandeja del CRM: todo lo que escriben los contactos por correo y WhatsApp, en una sola pantalla.
+// Cuatro columnas, como las bandejas que mandan (Front, Missive, HubSpot, Superhuman), con lo que ellas no tienen
+// porque no son un CRM de despacho:
+//   · VISTAS: Para mí, Sin asignar, Sin contestar (con su cifra en ámbar), Todas; Por clasificar y Clientes sin ficha
+//     (lo que llega de alguien que no tiene ficha); Cerradas. Filtro de canal y de etiqueta de Gmail.
+//   · LISTA: avatar, quién, asunto y las primeras líneas, hora corta, cuánto lleva esperando (rojo desde 2 h, la hora
+//     del aviso del CRM), adjuntos, etiquetas, paso de la ficha y quién la lleva. Búsqueda sin tildes.
+//   · CONVERSACIÓN: el hilo entero, como en Gmail (lo anterior plegado, el último abierto), cada correo con su formato
+//     original (html en un marco sin scripts), lo citado escondido tras «…», los adjuntos para abrir o guardar y las
+//     imágenes de la firma en su sitio. El cuerpo y los adjuntos se piden a Gmail al abrirlos: no se guardan en Sumied.
+//     Contestar abajo (Ctrl+Intro), desde la dirección por la que llegó y en el mismo hilo. Asignar y cerrar arriba.
+//   · FICHA: la del contacto (paso, importe, responsable, datos) o, si no tiene, crear prospecto, «es de esta ficha»
+//     o ignorar; si es un cliente del despacho, se dice.
+// Atajos: j/k (o ↓/↑) moverse, e cerrar, r contestar, / buscar, Esc salir. Cada botón dice en pantalla lo que ha
+// pasado (regla 8). Los ajustes del correo (conectar buzones, reglas por dirección y desde las etiquetas, ignorados),
+// en un panel aparte.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Archive, Building2, CheckCircle2, ChevronDown, Clock, Download, ExternalLink, FileText, Image as ImagenIcono, Inbox, Mail, MessageCircle,
+  Paperclip, RotateCcw, Search, Send, Settings, Tag, User, UserX, Users, X,
+} from 'lucide-react'
+import * as canal from '@/modules/conta/crm/canal'
+import {
+  colorAvatar, cuentas, documentoCorreo, espera, filtrar, horaCorta, horaLarga, iniciales, sinCitar, tamano, VISTAS, CITAS,
+  type FiltroCanal, type Vista,
+} from '@/modules/conta/crm/bandejaModelo'
+import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
+import './bandeja.css'
+
+type Hacer = (f: () => Promise<string | void>) => Promise<boolean>
+const ICONO = 14
+
+const ICONOS_VISTA: Record<Vista, ReactNode> = {
+  mias: <User size={ICONO} />, sin_asignar: <UserX size={ICONO} />, sin_contestar: <Clock size={ICONO} />, abiertas: <Inbox size={ICONO} />,
+  por_clasificar: <Tag size={ICONO} />, clientes: <Building2 size={ICONO} />, cerradas: <Archive size={ICONO} />,
+}
+
+export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAbrirFicha?: (registro: string) => void }) {
+  const qc = useQueryClient()
+  const listaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), refetchInterval: 30_000 })
+  const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })
+  const yoQ = useQuery({ queryKey: ['crm', 'yo'], queryFn: canal.yo, staleTime: Infinity })
+  const buzonQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'buzon'], queryFn: () => canal.miBuzon(cuenta) })
+  const compartidosQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'compartidos'], queryFn: () => canal.buzonesCompartidos(cuenta) })
+  const yo = yoQ.data ?? null
+  const lista = useMemo(() => listaQ.data ?? [], [listaQ.data])
+  const personas = useMemo(() => personasQ.data ?? [], [personasQ.data])
+
+  const [vista, setVista] = useState<Vista>('abiertas')
+  const [canalF, setCanalF] = useState<FiltroCanal>('todo')
+  const [busca, setBusca] = useState('')
+  const [etiqueta, setEtiqueta] = useState<string | null>(null)
+  const [sel, setSel] = useState<string | null>(null)
+  const [ajustes, setAjustes] = useState(false)
+  // La vuelta de Google (al conectar un correo) trae ?correo=…&texto=…: se dice una vez y se quita de la dirección.
+  const [tostada, setTostada] = useState<{ ok: boolean; texto: string } | null>(() => {
+    const r = new URLSearchParams(window.location.search).get('correo')
+    if (!r) return null
+    return { ok: r === 'conectado', texto: new URLSearchParams(window.location.search).get('texto') ?? (r === 'conectado' ? 'Correo conectado.' : 'No se ha conectado el correo.') }
+  })
+  const [ocupado, setOcupado] = useState(false)
+  const buscar = useRef<HTMLInputElement>(null)
+  const responder = useRef<HTMLTextAreaElement>(null)
+
+  const filas = useMemo(() => filtrar(lista, vista, yo, canalF, busca, etiqueta), [lista, vista, yo, canalF, busca, etiqueta])
+  const numeros = useMemo(() => cuentas(lista, yo, canalF), [lista, yo, canalF])
+  const etiquetas = useMemo(() => [...new Set(lista.flatMap((c) => c.etiquetas ?? []))].sort(), [lista])
+  const abierta = lista.find((c) => c.id === sel) ?? null
+  const nombreDe = useCallback((id: string | null) => personas.find((p) => p.user_id === id)?.nombre ?? null, [personas])
+
+  const decir = useCallback((ok: boolean, texto: string) => setTostada({ ok, texto }), [])
+  useEffect(() => {
+    if (!tostada) return
+    const t = window.setTimeout(() => setTostada(null), tostada.ok ? 5000 : 12000)
+    return () => window.clearTimeout(t)
+  }, [tostada])
+
+  const hacer: Hacer = useCallback(async (f) => {
+    setOcupado(true)
+    try {
+      const t = await f()
+      if (t) decir(true, t)
+      await qc.invalidateQueries({ queryKey: ['crm', cuenta, 'canal'] })
+      await qc.invalidateQueries({ queryKey: ['crm', 'canal', 'mensajes'] })
+      return true
+    } catch (e) {
+      decir(false, e instanceof Error ? e.message : String(e))
+      return false
+    } finally { setOcupado(false) }
+  }, [qc, cuenta, decir])
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    if (!q.has('correo')) return
+    q.delete('correo'); q.delete('texto')
+    window.history.replaceState(null, '', `${window.location.pathname}${q.toString() ? `?${q}` : ''}`)
+  }, [])
+
+  const mover = useCallback((paso: number) => {
+    if (!filas.length) return
+    const i = filas.findIndex((c) => c.id === sel)
+    const j = i < 0 ? 0 : Math.min(filas.length - 1, Math.max(0, i + paso))
+    setSel(filas[j].id)
+    document.getElementById(`bdj-fila-${filas[j].id}`)?.scrollIntoView({ block: 'nearest' })
+  }, [filas, sel])
+
+  const cerrarOReabrir = useCallback((c: canal.FilaBandeja) => {
+    if (c.estado === 'cerrada') {
+      void hacer(async () => { await canal.cambiarConversacion(c.id, { estado: c.ultimo_direccion === 'entrada' ? 'sin_contestar' : 'contestada' }); return `Reabierta: ${c.nombre ?? c.contacto}.` })
+      return
+    }
+    const i = filas.findIndex((x) => x.id === c.id)
+    const siguiente = filas[i + 1] ?? filas[i - 1] ?? null
+    void hacer(async () => { await canal.cambiarConversacion(c.id, { estado: 'cerrada' }); return `Cerrada: ${c.nombre ?? c.contacto}. Está en «Cerradas» 30 días.` })
+      .then((ok) => { if (ok && vista !== 'cerradas') setSel(siguiente?.id ?? null) })
+  }, [filas, hacer, vista])
+
+  // Los atajos de teclado (los de Gmail y Superhuman), fuera de los campos de texto.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      const escribiendo = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
+      if (e.key === 'Escape') { if (escribiendo) t!.blur(); else if (busca) setBusca(''); return }
+      if (escribiendo || e.metaKey || e.ctrlKey || e.altKey || ajustes) return
+      if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); mover(1) }
+      else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); mover(-1) }
+      else if (e.key === '/') { e.preventDefault(); buscar.current?.focus() }
+      else if (e.key === 'r' && abierta) { e.preventDefault(); responder.current?.focus() }
+      else if (e.key === 'e' && abierta) { e.preventDefault(); cerrarOReabrir(abierta) }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [mover, abierta, busca, ajustes, cerrarOReabrir])
+
+  const buzon = buzonQ.data ?? null
+  const compartidos = compartidosQ.data ?? []
+  const conectados = [buzon, ...compartidos].filter((b): b is canal.Buzon => !!b && b.estado === 'conectada')
+  const conProblema = [buzon, ...compartidos].filter((b): b is canal.Buzon => !!b && (b.estado === 'reconectar' || !!b.sincro_error))
+  const correoDeBuzon = (id: string | null) => [buzon, ...compartidos].find((b) => b?.id === id)?.correo ?? null
+
+  return (
+    <>
+      <div className={`bdj${abierta ? '' : ' sin-ficha'}`} data-abierta={abierta ? 'true' : 'false'}>
+        <nav className="bdj-vistas" aria-label="Vistas de la bandeja">
+          <h2>Bandeja</h2>
+          <div className="bdj-canales" role="group" aria-label="Canal">
+            {(['todo', 'correo', 'whatsapp'] as FiltroCanal[]).map((k) => (
+              <button key={k} className="bdj-canal" aria-pressed={canalF === k} onClick={() => setCanalF(k)}>
+                {k === 'todo' ? 'Todo' : k === 'correo' ? 'Correo' : 'WhatsApp'}
+              </button>
+            ))}
+          </div>
+          {[VISTAS.slice(0, 4), VISTAS.slice(4, 6), VISTAS.slice(6)].map((grupo, i) => (
+            <div className="bdj-grupo" key={i}>
+              {i === 1 && <div className="bdj-grupo-titulo">Sin ficha</div>}
+              {grupo.map((v) => (
+                <button key={v.clave} className="bdj-vista" aria-current={vista === v.clave} title={v.ayuda}
+                  onClick={() => { setVista(v.clave); setEtiqueta(null) }}>
+                  {ICONOS_VISTA[v.clave]}<span>{v.nombre}</span>
+                  <span className="bdj-num" data-tono={(v.clave === 'sin_contestar' || v.clave === 'por_clasificar') && numeros[v.clave] ? 'duda' : undefined}>
+                    {numeros[v.clave] || ''}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ))}
+          {etiquetas.length > 0 && (
+            <div className="bdj-grupo">
+              <div className="bdj-grupo-titulo">Etiquetas de Gmail</div>
+              {etiquetas.map((e) => (
+                <button key={e} className="bdj-vista" aria-current={etiqueta === e} onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
+                  <Tag size={ICONO} /><span>{e}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="bdj-pie">
+            {conectados.length === 0 && conProblema.length === 0 ? (
+              <div className="bdj-estado-buzon"><span className="bdj-punto" data-tono="neutro" />Ningún correo conectado</div>
+            ) : (
+              <>
+                {conectados.map((b) => (
+                  <div key={b.id} className="bdj-estado-buzon" title={b.sincro_at ? `Leído ${horaLarga(b.sincro_at)}` : 'Aún sin leer'}>
+                    <span className="bdj-punto" data-tono={b.sincro_error ? 'falta' : undefined} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.correo}</span>
+                  </div>
+                ))}
+                {conProblema.filter((b) => b.estado === 'reconectar').map((b) => (
+                  <div key={b.id} className="bdj-estado-buzon"><span className="bdj-punto" data-tono="falta" />{b.correo ?? 'Un correo'}: hay que volver a conectarlo</div>
+                ))}
+              </>
+            )}
+            <button className="bdj-boton fantasma" onClick={() => setAjustes(true)}><Settings size={ICONO} />Ajustes del correo</button>
+          </div>
+        </nav>
+
+        <section className="bdj-lista" aria-label="Conversaciones">
+          <div className="bdj-buscar">
+            <label className="bdj-buscar-caja">
+              <Search size={ICONO} aria-hidden="true" />
+              <input ref={buscar} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar persona, asunto, ficha…" aria-label="Buscar en la bandeja" />
+              {busca ? <button className="bdj-boton fantasma" aria-label="Borrar la búsqueda" onClick={() => setBusca('')}><X size={ICONO} /></button> : <kbd>/</kbd>}
+            </label>
+            <div className="bdj-lista-cabecera">
+              <span>{VISTAS.find((v) => v.clave === vista)?.nombre}{etiqueta ? ` · ${etiqueta}` : ''} · {filas.length}</span>
+              {listaQ.isFetching && <span>Actualizando…</span>}
+            </div>
+          </div>
+          <div className="bdj-filas" role="listbox" aria-label="Conversaciones">
+            {listaQ.error ? <div className="bdj-vacio"><div className="bdj-aviso" data-tono="falta">{(listaQ.error as Error).message}</div></div>
+              : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
+              : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
+              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} />)}
+          </div>
+        </section>
+
+        {abierta ? (
+          <Conversacion key={abierta.id} cuenta={cuenta} c={abierta} personas={personas} hacer={hacer} ocupado={ocupado}
+            responder={responder} alCerrar={() => cerrarOReabrir(abierta)} correoDeBuzon={correoDeBuzon} />
+        ) : (
+          <section className="bdj-conv">
+            <div className="bdj-nada">
+              <div>
+                <Mail size={28} aria-hidden="true" />
+                <p>Elige una conversación para leerla.</p>
+                <div className="bdj-atajos">
+                  <kbd>j</kbd><span>siguiente</span><kbd>k</kbd><span>anterior</span><kbd>r</kbd><span>contestar</span>
+                  <kbd>e</kbd><span>cerrar</span><kbd>/</kbd><span>buscar</span><kbd>Ctrl ↵</kbd><span>enviar</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {abierta && <PanelFicha cuenta={cuenta} c={abierta} hacer={hacer} ocupado={ocupado} nombreDe={nombreDe} alAbrirFicha={alAbrirFicha} />}
+      </div>
+
+      {ajustes && <AjustesCorreo cuenta={cuenta} personas={personas} hacer={hacer} ocupado={ocupado} alCerrar={() => setAjustes(false)} />}
+
+      {tostada && (
+        <div className="bdj-tostada" role="status" data-tono={tostada.ok ? undefined : 'falta'}>
+          {tostada.ok ? <CheckCircle2 size={16} aria-hidden="true" /> : null}
+          <span>{tostada.texto}</span>
+          <button onClick={() => setTostada(null)} aria-label="Cerrar el aviso"><X size={14} /></button>
+        </div>
+      )}
+    </>
+  )
+}
+
+function Vacio({ vista, busca, hayCorreo, alAjustes }: { vista: Vista; busca: string; hayCorreo: boolean; alAjustes: () => void }) {
+  if (busca) return <div className="bdj-vacio">Nada encaja con «{busca}» en esta vista.</div>
+  if (!hayCorreo) {
+    return (
+      <div className="bdj-vacio">
+        <Mail size={24} aria-hidden="true" />
+        <div>Conecta tu correo (o el buzón común del despacho) para ver aquí lo que te escriben tus contactos.</div>
+        <button className="bdj-boton principal" onClick={alAjustes}>Conectar el correo</button>
+      </div>
+    )
+  }
+  const frases: Record<Vista, string> = {
+    mias: 'No tienes nada abierto a tu nombre.', sin_asignar: 'Todo lo abierto tiene responsable.', sin_contestar: 'Todo contestado. 🎉',
+    abiertas: 'No hay conversaciones abiertas.', por_clasificar: 'Nada por clasificar.', clientes: 'Ningún cliente del despacho sin ficha.',
+    cerradas: 'Nada cerrado en los últimos 30 días.',
+  }
+  return <div className="bdj-vacio">{frases[vista]}</div>
+}
+
+function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; contacto: string; canalDe?: 'correo' | 'whatsapp'; peq?: boolean }) {
+  return (
+    <span className={`bdj-avatar${peq ? ' peq' : ''}`} data-c={colorAvatar(contacto)} aria-hidden="true">
+      {iniciales(nombre, contacto)}
+      {canalDe && <span className="bdj-avatar-canal">{canalDe === 'whatsapp' ? <MessageCircle size={10} /> : <Mail size={10} />}</span>}
+    </span>
+  )
+}
+
+function FilaLista({ c, activa, alElegir, responsable }: { c: canal.FilaBandeja; activa: boolean; alElegir: () => void; responsable: string | null }) {
+  const e = espera(c)
+  const quien = c.ficha_titulo ?? c.cliente_nombre ?? c.nombre ?? c.contacto
+  const texto = c.ultimo_texto ? sinCitar(c.ultimo_texto).nuevo : ''
+  return (
+    <button id={`bdj-fila-${c.id}`} className="bdj-fila" role="option" aria-selected={activa} data-nuevo={c.estado === 'sin_contestar'} onClick={alElegir}>
+      <Avatar nombre={c.nombre ?? c.ficha_titulo} contacto={c.contacto} canalDe={c.canal} />
+      <span style={{ minWidth: 0 }}>
+        <span className="bdj-fila-1">
+          <span className="bdj-quien">{quien}</span>
+          {c.mensajes > 1 && <span className="bdj-cuantos" title={`${c.mensajes} mensajes`}>{c.mensajes}</span>}
+          <span className="bdj-hora">{horaCorta(c.ultimo_at ?? c.ultima_entrada_at)}</span>
+        </span>
+        {c.ultimo_asunto && <span className="bdj-asunto" style={{ display: 'block' }}>{c.ultimo_asunto}</span>}
+        <span className="bdj-resumen" style={{ display: 'block' }}>{c.ultimo_direccion === 'salida' ? 'Tú: ' : ''}{texto || '(sin texto)'}</span>
+        <span className="bdj-marcas">
+          {e && <span className="bdj-marca" data-tono={e.urgente ? 'falta' : 'duda'}><Clock size={11} />{e.texto}</span>}
+          {!c.registro_id && (c.cliente_nombre ? <span className="bdj-marca" data-tono="ok"><Building2 size={11} />Cliente</span>
+            : <span className="bdj-marca" data-tono="duda"><Tag size={11} />Por clasificar</span>)}
+          {c.ficha_paso && <span className="bdj-marca" data-tono="accion">{c.ficha_paso}</span>}
+          {c.adjuntos && <span className="bdj-marca" title="Trae adjuntos"><Paperclip size={11} /></span>}
+          {(c.etiquetas ?? []).slice(0, 2).map((t) => <span key={t} className="bdj-marca"><Tag size={11} />{t}</span>)}
+          {responsable && <span className="bdj-marca" title={`Responsable: ${responsable}`}><User size={11} />{responsable.split(/[\s@]/)[0]}</span>}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+// ── La conversación ────────────────────────────────────────────────────────────────────────────────────────────────
+
+function Conversacion(props: {
+  cuenta: string; c: canal.FilaBandeja; personas: canal.Persona[]; hacer: Hacer; ocupado: boolean
+  responder: RefObject<HTMLTextAreaElement | null>; alCerrar: () => void; correoDeBuzon: (id: string | null) => string | null
+}) {
+  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon } = props
+  const msgsQ = useQuery({ queryKey: ['crm', 'canal', 'mensajes', c.id], queryFn: () => canal.mensajes(c.id), refetchInterval: 30_000 })
+  const msgs = msgsQ.data ?? []
+  // Abierto de entrada, el último (como Gmail); pulsar en uno lo abre o lo pliega.
+  const [alternados, setAlternados] = useState<Set<string>>(new Set())
+  const [verTodos, setVerTodos] = useState(false)
+  const [texto, setTexto] = useState('')
+  const hilo = useRef<HTMLDivElement>(null)
+
+  const ultimo = msgs[msgs.length - 1]?.id
+  const abierto = (id: string) => (id === ultimo) !== alternados.has(id)
+  useEffect(() => { hilo.current?.scrollTo({ top: hilo.current.scrollHeight }) }, [ultimo])
+
+  const ultimaEntrada = [...msgs].reverse().find((m) => m.direccion === 'entrada') ?? null
+  const desde = c.canal === 'correo' ? (ultimaEntrada?.nuestra ?? correoDeBuzon(ultimaEntrada?.buzon_id ?? null)) : null
+  const plegables = msgs.length > 4 && !verTodos ? msgs.slice(1, msgs.length - 2) : []
+  const visibles = plegables.length ? [msgs[0], ...msgs.slice(msgs.length - 2)] : msgs
+  const asunto = c.ultimo_asunto ?? msgs.find((m) => m.asunto)?.asunto ?? null
+
+  const enviar = () => {
+    const t = texto.trim()
+    if (!t || ocupado) return
+    void hacer(async () => {
+      await canal.contestar(c, t)
+      setTexto('')
+      return c.canal === 'correo' ? `Enviado a ${c.contacto}${desde ? ` desde ${desde}` : ''}, en el mismo hilo. Sale en unos segundos.` : `Enviado por WhatsApp a ${c.contacto}.`
+    })
+  }
+
+  return (
+    <section className="bdj-conv" aria-label={`Conversación con ${c.nombre ?? c.contacto}`}>
+      <div className="bdj-conv-cabecera">
+        <div className="bdj-conv-titulo">
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h3>{asunto ?? c.ficha_titulo ?? c.nombre ?? c.contacto}</h3>
+            <div className="bdj-sub">{c.nombre ? `${c.nombre} · ` : ''}{c.contacto} · {c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo'}</div>
+          </div>
+          <div className="bdj-acciones">
+            <label className="bdj-sub" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <Users size={ICONO} aria-hidden="true" />
+              <select className="bdj-select" aria-label="Responsable" value={c.responsable ?? c.ficha_responsable ?? ''} disabled={ocupado}
+                onChange={(e) => {
+                  const id = e.target.value
+                  if (!id) return
+                  void hacer(async () => { await canal.cambiarConversacion(c.id, { responsable: id }); return `Asignada a ${personas.find((p) => p.user_id === id)?.nombre ?? 'esa persona'}.` })
+                }}>
+                <option value="">Sin asignar</option>
+                {personas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nombre}</option>)}
+              </select>
+            </label>
+            <button className="bdj-boton" disabled={ocupado} onClick={alCerrar}>
+              {c.estado === 'cerrada' ? <><RotateCcw size={ICONO} />Reabrir</> : <><Archive size={ICONO} />Cerrar <kbd>e</kbd></>}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="bdj-hilo" ref={hilo}>
+        {msgsQ.error && <div className="bdj-aviso" data-tono="falta">{(msgsQ.error as Error).message}</div>}
+        {msgsQ.isPending && <div className="bdj-cargando">Cargando la conversación…</div>}
+        {visibles.map((m, i) => (
+          <div key={m.id} style={{ display: 'contents' }}>
+            <MensajeHilo cuenta={cuenta} c={c} m={m} abierto={abierto(m.id)}
+              alAlternar={() => setAlternados((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n })} />
+            {i === 0 && plegables.length > 0 && (
+              <button className="bdj-boton plegados bdj-plegados" onClick={() => setVerTodos(true)}>
+                <ChevronDown size={ICONO} />{plegables.length} mensajes más
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="bdj-responder">
+        {!c.registro_id ? (
+          <div className="bdj-aviso" data-tono="info">
+            {c.cliente_nombre ? `Es ${c.cliente_nombre}, cliente del despacho. ` : 'Quien escribe aún no tiene ficha. '}
+            Para contestar desde el CRM, crea su ficha o pégalo a una (a la derecha). Así la respuesta queda en su historial.
+          </div>
+        ) : (
+          <>
+            <div className="bdj-responder-para">
+              <span>Para: <strong>{c.contacto}</strong></span>
+              {desde && <span>Desde: <strong>{desde}</strong></span>}
+              {c.canal === 'whatsapp' && <span>WhatsApp deja contestar con texto libre 24 h después del último mensaje del cliente.</span>}
+            </div>
+            <textarea ref={responder} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Escribe a ${c.nombre ?? c.contacto}…`}
+              aria-label="Tu respuesta"
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar() } }} />
+            <div className="bdj-responder-pie">
+              <span>{c.canal === 'correo' ? 'Sale en el mismo hilo, con tu respuesta en el historial de la ficha.' : 'Se apunta en el historial de la ficha.'}</span>
+              <button className="bdj-boton principal" disabled={ocupado || !texto.trim()} onClick={enviar}>
+                <Send size={ICONO} />Enviar <kbd>Ctrl ↵</kbd>
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function MensajeHilo({ cuenta, c, m, abierto, alAlternar }: { cuenta: string; c: canal.FilaBandeja; m: canal.Mensaje; abierto: boolean; alAlternar: () => void }) {
+  const salida = m.direccion === 'salida'
+  const quien = salida ? (m.nuestra ?? 'Despacho') : (c.nombre ?? c.contacto)
+  const deGmail = c.canal === 'correo' && !!m.buzon_id
+  const correoQ = useQuery({
+    queryKey: ['crm', 'canal', 'correo', m.id], queryFn: () => canal.leerCorreo(cuenta, m.id),
+    enabled: abierto && deGmail, staleTime: Infinity, gcTime: 30 * 60_000, retry: false,
+  })
+  const resumen = m.texto ? sinCitar(m.texto).nuevo : ''
+  return (
+    <article className="bdj-msg" data-dir={m.direccion}>
+      <button className="bdj-msg-cabecera" onClick={alAlternar} aria-expanded={abierto}>
+        <Avatar nombre={salida ? m.nuestra : (c.nombre ?? c.ficha_titulo)} contacto={salida ? (m.nuestra ?? 'despacho') : c.contacto} peq />
+        <span className="bdj-msg-de">
+          <strong>{quien}</strong>
+          <span className="bdj-sub">{salida ? `a ${c.contacto}` : `${c.contacto}${m.nuestra ? ` → ${m.nuestra}` : ''}`}</span>
+        </span>
+        <span className="bdj-msg-fecha">
+          {m.adjuntos && <Paperclip size={12} aria-label="Trae adjuntos" />}
+          {m.estado === 'fallido' || m.error ? <span className="bdj-marca" data-tono="falta">No enviado</span>
+            : salida && m.estado === 'pendiente' ? <span className="bdj-marca" data-tono="duda">Saliendo…</span> : null}
+          {horaLarga(m.momento_at)}
+        </span>
+      </button>
+      {!abierto ? (
+        <div className="bdj-msg-resumen">{resumen || '(sin texto)'}</div>
+      ) : (
+        <div className="bdj-msg-cuerpo">
+          {m.error && <div className="bdj-aviso" data-tono="falta">{m.error}</div>}
+          {!deGmail ? (
+            <TextoPlano texto={m.texto ?? '(sin texto)'} />
+          ) : correoQ.isPending ? (
+            <>
+              <TextoPlano texto={m.texto ?? ''} />
+              <div className="bdj-cargando">Abriendo el correo en Gmail…</div>
+            </>
+          ) : correoQ.error ? (
+            <>
+              <TextoPlano texto={m.texto ?? ''} />
+              <div className="bdj-aviso">Solo se ve el principio: {(correoQ.error as Error).message}</div>
+            </>
+          ) : correoQ.data ? (
+            <>
+              {correoQ.data.html ? <MarcoCorreo html={correoQ.data.html} /> : <TextoPlano texto={correoQ.data.texto ?? m.texto ?? ''} />}
+              <Adjuntos cuenta={cuenta} mensaje={m.id} adjuntos={correoQ.data.adjuntos} />
+            </>
+          ) : null}
+          {(m.etiquetas ?? []).length > 0 && (
+            <div className="bdj-marcas">{(m.etiquetas ?? []).map((t) => <span key={t} className="bdj-marca"><Tag size={11} />{t}</span>)}</div>
+          )}
+        </div>
+      )}
+    </article>
+  )
+}
+
+function TextoPlano({ texto }: { texto: string }) {
+  const { nuevo, citado } = sinCitar(texto)
+  const [ver, setVer] = useState(false)
+  return (
+    <>
+      <div className="bdj-texto">{nuevo}</div>
+      {citado && <button className="bdj-citado-boton" onClick={() => setVer((v) => !v)} title="Mostrar lo citado">•••</button>}
+      {citado && ver && <div className="bdj-texto bdj-cargando">{citado}</div>}
+    </>
+  )
+}
+
+/** El correo con su formato, en un marco sin scripts (sandbox) que crece con lo que lleva dentro. */
+function MarcoCorreo({ html }: { html: string }) {
+  const marco = useRef<HTMLIFrameElement>(null)
+  const [alto, setAlto] = useState(60)
+  const [hayCitas, setHayCitas] = useState(false)
+  const [verCitas, setVerCitas] = useState(false)
+  const doc = useMemo(() => documentoCorreo(html, null), [html])
+
+  const medir = useCallback(() => {
+    const d = marco.current?.contentDocument
+    if (d?.documentElement) setAlto(Math.min(20000, d.documentElement.scrollHeight + 4))
+  }, [])
+  const alCargar = () => {
+    const d = marco.current?.contentDocument
+    if (!d) return
+    const citas = d.querySelector(CITAS.join(','))
+    setHayCitas(!!citas)
+    d.body.classList.toggle('sin-citas', !!citas && !verCitas)
+    d.querySelectorAll('img').forEach((img) => img.addEventListener('load', medir))
+    medir()
+  }
+  useEffect(() => {
+    const d = marco.current?.contentDocument
+    if (d?.body) { d.body.classList.toggle('sin-citas', hayCitas && !verCitas); medir() }
+  }, [verCitas, hayCitas, medir])
+
+  return (
+    <>
+      <iframe ref={marco} className="bdj-marco-correo" title="El correo" srcDoc={doc} style={{ height: alto }} onLoad={alCargar}
+        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" />
+      {hayCitas && <button className="bdj-citado-boton" onClick={() => setVerCitas((v) => !v)} title={verCitas ? 'Ocultar lo citado' : 'Mostrar lo citado'}>•••</button>}
+    </>
+  )
+}
+
+function Adjuntos({ cuenta, mensaje, adjuntos }: { cuenta: string; mensaje: string; adjuntos: canal.Adjunto[] }) {
+  const [bajando, setBajando] = useState<string | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+  if (!adjuntos.length) return null
+  const abrir = async (a: canal.Adjunto, guardar: boolean) => {
+    setBajando(a.id); setFallo(null)
+    // La pestaña se abre antes de esperar (si no, el navegador la bloquea como ventana emergente).
+    const pestana = !guardar && /^(application\/pdf|image\/|text\/plain)/.test(a.tipo) ? window.open('', '_blank') : null
+    try {
+      const url = URL.createObjectURL(await canal.adjunto(cuenta, mensaje, a))
+      if (pestana) pestana.location.href = url
+      else {
+        const enlace = document.createElement('a')
+        enlace.href = url; enlace.download = a.nombre
+        document.body.appendChild(enlace); enlace.click(); enlace.remove()
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (e) {
+      pestana?.close()
+      setFallo(e instanceof Error ? e.message : String(e))
+    } finally { setBajando(null) }
+  }
+  return (
+    <div style={{ display: 'grid', gap: 6 }}>
+      <div className="bdj-adjuntos">
+        {adjuntos.map((a) => {
+          const tipo = a.tipo === 'application/pdf' ? 'pdf' : a.tipo.startsWith('image/') ? 'imagen' : 'otro'
+          return (
+            <div key={a.id} className="bdj-adjunto" role="group" aria-label={a.nombre}>
+              <span className="bdj-adjunto-icono" data-tipo={tipo}>{tipo === 'imagen' ? <ImagenIcono size={16} /> : <FileText size={16} />}</span>
+              <button style={{ all: 'unset', cursor: 'pointer', minWidth: 0 }} onClick={() => abrir(a, false)} disabled={bajando === a.id} title={`Abrir ${a.nombre}`}>
+                <div className="bdj-adjunto-nombre">{a.nombre}</div>
+                <div className="bdj-adjunto-tam">{bajando === a.id ? 'Abriendo…' : tamano(a.tamano)}</div>
+              </button>
+              <button className="bdj-boton fantasma" onClick={() => abrir(a, true)} disabled={bajando === a.id} aria-label={`Guardar ${a.nombre}`} title="Guardar">
+                <Download size={ICONO} />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      {fallo && <div className="bdj-aviso" data-tono="falta">{fallo}</div>}
+    </div>
+  )
+}
+
+// ── La ficha ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const PUBLICOS = /^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|aol|gmx|protonmail|proton)\./i
+const euros = (n: number) => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })
+
+function PanelFicha({ cuenta, c, hacer, ocupado, nombreDe, alAbrirFicha }: {
+  cuenta: string; c: canal.FilaBandeja; hacer: Hacer; ocupado: boolean; nombreDe: (id: string | null) => string | null
+  alAbrirFicha?: (registro: string) => void
+}) {
+  const [buscando, setBuscando] = useState(false)
+  const [texto, setTexto] = useState('')
+  const fichasQ = useQuery({
+    queryKey: ['crm', cuenta, 'canal', 'fichas', texto.trim()], queryFn: () => canal.buscarFichas(cuenta, texto),
+    enabled: buscando && texto.trim().length >= 2,
+  })
+  const dominio = c.contacto.includes('@') ? c.contacto.split('@')[1] : ''
+
+  if (c.registro_id) {
+    return (
+      <aside className="bdj-ficha" aria-label="Ficha">
+        <div>
+          <h4>Ficha</h4>
+          <div className="bdj-ficha-nombre">{c.ficha_titulo}</div>
+          {c.ficha_paso && <div className="bdj-marcas"><span className="bdj-marca" data-tono="accion">{c.ficha_paso}</span></div>}
+        </div>
+        <dl className="bdj-datos">
+          {c.ficha_importe != null && <><dt>Importe</dt><dd>{euros(Number(c.ficha_importe))}</dd></>}
+          <dt>Responsable</dt><dd>{nombreDe(c.ficha_responsable) ?? 'Sin asignar'}</dd>
+          {c.ficha_correo && <><dt>Correo</dt><dd>{c.ficha_correo}</dd></>}
+          {c.ficha_telefono && <><dt>Teléfono</dt><dd>{c.ficha_telefono}</dd></>}
+          <dt>Mensajes</dt><dd>{c.mensajes}</dd>
+        </dl>
+        {alAbrirFicha && (
+          <button className="bdj-boton" onClick={() => alAbrirFicha(c.registro_id!)}><ExternalLink size={ICONO} />Abrir la ficha</button>
+        )}
+      </aside>
+    )
+  }
+
+  return (
+    <aside className="bdj-ficha" aria-label="Sin ficha">
+      <div>
+        <h4>{c.cliente_nombre ? 'Cliente del despacho' : 'Sin ficha'}</h4>
+        <div className="bdj-ficha-nombre">{c.cliente_nombre ?? c.nombre ?? c.contacto}</div>
+        <div className="bdj-sub" style={{ fontSize: 'var(--s-t-s)', color: 'var(--s-apoyo)' }}>{c.contacto}</div>
+      </div>
+      <div className="bdj-aviso" data-tono={c.cliente_nombre ? 'ok' : undefined}>
+        {c.cliente_nombre ? 'Ya es cliente del despacho, pero no tiene ficha en el CRM.' : '¿Quién es? Decide qué hacer con lo que escribe.'}
+      </div>
+      <div className="bdj-pila">
+        <button className="bdj-boton principal" disabled={ocupado} onClick={() => void hacer(() => canal.clasificar(c.id, 'prospecto'))}>
+          <User size={ICONO} />{c.cliente_nombre ? 'Crear su ficha' : 'Crear prospecto'}
+        </button>
+        <button className="bdj-boton" disabled={ocupado} onClick={() => setBuscando((v) => !v)}><Search size={ICONO} />Es de una ficha que ya existe…</button>
+        {buscando && (
+          <div style={{ display: 'grid', gap: 6 }}>
+            <input className="bdj-input" autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre o correo de la ficha" />
+            {fichasQ.error && <div className="bdj-aviso" data-tono="falta">{(fichasQ.error as Error).message}</div>}
+            {texto.trim().length >= 2 && fichasQ.data?.length === 0 && <div className="bdj-cargando">Ninguna ficha encaja con «{texto.trim()}».</div>}
+            {(fichasQ.data ?? []).length > 0 && (
+              <div className="bdj-resultados">
+                {(fichasQ.data ?? []).map((f) => (
+                  <button key={f.id} disabled={ocupado} onClick={() => void hacer(async () => { const t = await canal.clasificar(c.id, 'ficha', f.id); setBuscando(false); return t })}>
+                    {f.titulo}{f.correo ? ` · ${f.correo}` : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {c.canal === 'correo' && (
+          <>
+            <button className="bdj-boton fantasma" disabled={ocupado} onClick={() => void hacer(() => canal.clasificar(c.id, 'ignorar'))}>
+              <UserX size={ICONO} />Ignorar siempre a esta dirección
+            </button>
+            {dominio && !PUBLICOS.test(dominio) && (
+              <button className="bdj-boton fantasma" disabled={ocupado} onClick={() => void hacer(() => canal.clasificar(c.id, 'ignorar_dominio'))}>
+                <UserX size={ICONO} />Ignorar todo @{dominio}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </aside>
+  )
+}

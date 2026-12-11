@@ -1,0 +1,3 @@
+# CW6 · La bandeja buena: la 1850 solo añade (su prueba, detrás).
+supabase/migrations/20261211T1850_cw6_crm_bandeja.sql
+supabase/staging/sql/20261211_cw6_crm_bandeja_prueba.sql

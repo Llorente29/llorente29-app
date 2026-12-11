@@ -28,6 +28,25 @@ export interface FichaCorta { id: string; titulo: string; correo: string | null 
 export interface Mensaje {
   id: string; direccion: 'entrada' | 'salida'; texto: string | null; asunto: string | null; estado: string
   error: string | null; momento_at: string
+  /** CW6 · Por qué buzón entró o salió (null: WhatsApp o escrito a mano), si trae adjuntos y sus etiquetas. */
+  buzon_id: string | null; adjuntos: boolean | null; etiquetas: string[] | null; nuestra: string | null; origen: string | null
+}
+/** CW6 · Una fila de la bandeja: la conversación con su último mensaje, su ficha y su paso. */
+export interface FilaBandeja extends Conversacion {
+  ultimo_at: string | null; ultimo_direccion: 'entrada' | 'salida' | null; ultimo_asunto: string | null; ultimo_texto: string | null
+  adjuntos: boolean; etiquetas: string[]; mensajes: number
+  ficha_titulo: string | null; ficha_correo: string | null; ficha_telefono: string | null; ficha_paso: string | null
+  ficha_responsable: string | null; ficha_importe: number | null
+}
+export interface Persona { user_id: string; nombre: string; correo: string }
+export interface Adjunto { id: string; nombre: string; tipo: string; tamano: number; enLinea: string | null }
+export interface CorreoAbierto {
+  html: string | null; texto: string | null; adjuntos: Adjunto[]
+  de: string | null; para: string | null; cc: string | null; fecha: string | null; asunto: string | null
+}
+export interface ReglaPropuesta {
+  etiqueta: string; direccion: string; mensajes: number; de: number
+  persona: string | null; persona_nombre: string | null; ya_hay_regla: boolean
 }
 
 export async function miBuzon(cuenta: string): Promise<Buzon | null> {
@@ -102,8 +121,8 @@ export async function conversaciones(cuenta: string): Promise<Conversacion[]> {
 
 export async function mensajes(conversacion: string): Promise<Mensaje[]> {
   const { data, error } = await tabla('conta_crm_canal_mensaje')
-    .select('id, direccion, texto, asunto, estado, error, momento_at')
-    .eq('conversacion_id', conversacion).order('momento_at', { ascending: false }).limit(30)
+    .select('id, direccion, texto, asunto, estado, error, momento_at, buzon_id, adjuntos, etiquetas, nuestra, origen')
+    .eq('conversacion_id', conversacion).order('momento_at', { ascending: false }).limit(100)
   if (error) throw new Error(`No se han podido leer los mensajes: ${error.message}`)
   return ((data ?? []) as Mensaje[]).reverse()
 }
@@ -148,4 +167,44 @@ export async function bloqueos(cuenta: string): Promise<Bloqueo[]> {
 
 export async function borrarBloqueo(id: string): Promise<string> {
   return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_bloqueo_borrar', { p_bloqueo: id })).texto
+}
+
+// ── CW6 · La bandeja buena ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** Las abiertas y las cerradas de los últimos 30 días, con su último mensaje y su ficha (con la RLS de quien llama). */
+export async function bandeja(cuenta: string): Promise<FilaBandeja[]> {
+  return await rpc<FilaBandeja[]>('conta_crm_canal_bandeja', { p_cuenta: cuenta })
+}
+
+/** Las personas de la cuenta, para asignar. */
+export async function personas(cuenta: string): Promise<Persona[]> {
+  return await rpc<Persona[]>('conta_crm_canal_personas', { p_cuenta: cuenta })
+}
+
+export async function yo(): Promise<string | null> {
+  hayBase()
+  const { data } = await supabase!.auth.getUser()
+  return data.user?.id ?? null
+}
+
+/** El correo entero (html, texto y adjuntos), pedido a Gmail al abrirlo. No se guarda en Sumied. */
+export async function leerCorreo(cuenta: string, mensaje: string): Promise<CorreoAbierto> {
+  const r = await correo({ accion: 'leer', cuenta, mensaje }) as { ok: boolean; texto: string; correo?: CorreoAbierto }
+  if (!r.ok || !r.correo) throw new Error(r.texto || 'No se ha podido abrir el correo.')
+  return r.correo
+}
+
+/** Un adjunto, como Blob (para abrirlo o guardarlo). */
+export async function adjunto(cuenta: string, mensaje: string, a: Adjunto): Promise<Blob> {
+  const r = await correo({ accion: 'adjunto', cuenta, mensaje, adjunto: a.id }) as { ok: boolean; texto: string; datos?: string }
+  if (!r.ok || !r.datos) throw new Error(r.texto || 'No se ha podido bajar el adjunto.')
+  const bin = atob(r.datos.replace(/-/g, '+').replace(/_/g, '/'))
+  return new Blob([Uint8Array.from(bin, (c) => c.charCodeAt(0))], { type: a.tipo })
+}
+
+/** De las etiquetas de un buzón compartido, la dirección de cada una y la persona de Sumied con ese correo. */
+export async function reglasPropuestas(cuenta: string, buzon: string): Promise<{ etiquetas: number; propuestas: ReglaPropuesta[] }> {
+  const r = await correo({ accion: 'reglas_propuestas', cuenta, buzon }) as { ok: boolean; texto: string; etiquetas?: number; propuestas?: ReglaPropuesta[] }
+  if (!r.ok) throw new Error(r.texto || 'No se han podido leer las etiquetas.')
+  return { etiquetas: r.etiquetas ?? 0, propuestas: r.propuestas ?? [] }
 }
