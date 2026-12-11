@@ -68,3 +68,25 @@ describe('Conjunta', () => {
 function redondo(x: number) {
   return Math.round(x)
 }
+
+describe('Mínimo por descendientes y ascendientes (arts. 58 y 59; Madrid)', () => {
+  const base = { '0003': 20_000_00 }
+  it('tres hijos, el pequeño menor de 3, sin repartir', () => {
+    const r = calcular(base, { edad: 40, ccaa: 'MADRID', descendientes: [{ edad: 1 }, { edad: 10 }, { edad: 7 }] }, P).casillas
+    // 2.400 + 2.700 + 4.000 + 2.800 por el menor de 3
+    expect(r['0513']).toBe(11_900_00)
+    expect(r['0514']).toBe(2_575_85 + 2_897_83 + 4_400_00 + 3_005_16)
+  })
+  it('a medias con el otro progenitor: cada importe se redondea por separado', () => {
+    const r = calcular(base, { edad: 40, ccaa: 'MADRID', descendientes: [{ edad: 10, parte: 0.5 }, { edad: 12, parte: 0.5 }] }, P).casillas
+    expect(r['0513']).toBe(2_550_00)
+    // 1.287,925 → 1.287,93 y 1.448,915 → 1.448,92
+    expect(r['0514']).toBe(2_736_85)
+  })
+  it('de 25 en adelante no cuenta si no se dice; ascendiente de 80', () => {
+    const r = calcular(base, { edad: 50, ccaa: 'MADRID', ascendientes: [{ edad: 80 }] }, P).casillas
+    expect(r['0513']).toBeUndefined()
+    expect(r['0515']).toBe(1_150_00 + 1_400_00)
+    expect(r['0516']).toBe(1_234_26 + 1_502_58)
+  })
+})

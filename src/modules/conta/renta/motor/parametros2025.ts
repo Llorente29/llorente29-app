@@ -19,6 +19,10 @@ export interface ParametrosAutonomicos {
   minimoContribuyente: number
   incrementoMayor65: number
   incrementoMayor75: number
+  /** Mínimo por descendientes (art. 58): 1.º, 2.º, 3.º y 4.º y siguientes, y el aumento por menor de 3 años. */
+  descendientes: { importes: [number, number, number, number]; menor3: number }
+  /** Mínimo por ascendientes (art. 59): mayor de 65 y el aumento por mayor de 75. */
+  ascendientes: { importe: number; mayor75: number }
   /** Deducción por arrendamiento de vivienda habitual: porcentaje y tope. */
   alquiler: { porcentaje: number; tope: number } | null
   cita: string
@@ -31,6 +35,10 @@ export interface Parametros {
   minimoContribuyente: number
   incrementoMayor65: number
   incrementoMayor75: number
+  /** Mínimo por descendientes (art. 58): 1.º, 2.º, 3.º y 4.º y siguientes, y el aumento por menor de 3 años. */
+  descendientes: { importes: [number, number, number, number]; menor3: number }
+  /** Mínimo por ascendientes (art. 59): mayor de 65 y el aumento por mayor de 75. */
+  ascendientes: { importe: number; mayor75: number }
   /** Art. 19.2.f: otros gastos deducibles del trabajo. */
   otrosGastosTrabajo: number
   /** Art. 20: reducción por obtención de rendimientos del trabajo. */
@@ -85,6 +93,9 @@ export const PARAMETROS_2025: Parametros = {
   minimoContribuyente: 5_550_00,
   incrementoMayor65: 1_150_00,
   incrementoMayor75: 1_400_00,
+  // Arts. 58 y 59.
+  descendientes: { importes: [2_400_00, 2_700_00, 4_000_00, 4_500_00], menor3: 2_800_00 },
+  ascendientes: { importe: 1_150_00, mayor75: 1_400_00 },
   otrosGastosTrabajo: 2_000_00,
   // Art. 20, redacción del RDL 4/2024.
   reduccionTrabajo: {
@@ -117,7 +128,11 @@ export const PARAMETROS_2025: Parametros = {
       escalaAhorro: ESCALA_AHORRO,
       minimoContribuyente: 5_956_65,
       incrementoMayor65: 1_234_26,
-      incrementoMayor75: 1_502_62,
+      // Importes de 2025 según el manual práctico de la AEAT («Comunidad de Madrid:
+      // importes del mínimo personal y familiar»), comprobados el 10/12/2026.
+      incrementoMayor75: 1_502_58,
+      descendientes: { importes: [2_575_85, 2_897_83, 4_400_00, 4_950_00], menor3: 3_005_16 },
+      ascendientes: { importe: 1_234_26, mayor75: 1_502_58 },
       alquiler: { porcentaje: 30, tope: 1_237_20 },
       cita: 'DLeg 1/2010 de la Comunidad de Madrid, arts. 1, 2 y 8',
     },

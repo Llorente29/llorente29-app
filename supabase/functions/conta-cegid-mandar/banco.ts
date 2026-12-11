@@ -31,7 +31,9 @@ async function todas(q: () => Srv): Promise<Fila[]> {
 
 export async function cargarBanco(srv: Srv, companyId: string, accountId: string, mes: string): Promise<CobroBanco[]> {
   const inicio = `${mes}-01`;
-  const bc = await todas(() => srv.from("conta_banco_cobro").select("movement_id, fecha, importe, via, estado, party_id")
+  // K14f · Con las facturas ya hechas que paga cada entrada (paga_facturas): esas no se vuelven a facturar. Si la columna
+  // aún no está (antes de la tanda de la K14f), PARA: sin ella, un cobro que ya tiene factura saldría otra vez.
+  const bc = await todas(() => srv.from("conta_banco_cobro").select("movement_id, fecha, importe, via, estado, party_id, paga_facturas")
     .eq("company_id", companyId).eq("account_id", accountId).eq("mes", inicio).neq("estado", "tarjeta").neq("estado", "no_es_cobro")
     // Respuesta 8 · Lo que no es cobro de un cliente (vía «otra»: devoluciones y abonos de tarjeta) no se lee.
     .not("via", "in", `(${VIAS_QUE_NO_SON_COBRO.join(",")})`));
@@ -105,6 +107,7 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
     return {
       clave, tipo: "banco", movementId: mov, fecha: String(x.fecha), importe: Number(x.importe), via: String(x.via), estado: String(x.estado),
       texto: textos.get(mov) ?? null, codigo: x.party_id ? codigo.get(String(x.party_id)) ?? null : null,
+      pagaFacturas: Array.isArray(x.paga_facturas) ? (x.paga_facturas as unknown[]).map(String).filter(Boolean) : null,
       recibos: recibos.filter((r) => String(r.movement_id) === mov).map((r) => {
         const g = gc.get(String(r.gc_id));
         const s = txt(g?.suscripcion_gc_id);

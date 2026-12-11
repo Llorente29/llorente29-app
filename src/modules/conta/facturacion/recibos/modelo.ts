@@ -15,6 +15,7 @@
 
 import { clasificar, euros, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
+import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
 import { calendario, AJUSTES_DE_SERIE, RECARGO_DEVUELTO, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 export { euros }
@@ -66,7 +67,9 @@ export interface RecibosBd {
  * E9b · paso 3 · Una entrada del banco casada (conta_banco_cobro): cuánto es recargo de devolución y cuánto es cobro del
  * mes. Lo demás de la entrada paga cuotas devueltas. En el recibo llega como la línea «mov:<movement_id>».
  */
-export interface CobroBancoBd { movementId: string; recargoCent: number; cobroCent: number }
+export interface CobroBancoBd { movementId: string; recargoCent: number; cobroCent: number
+  /** K14f · Las facturas ya hechas que paga (conta_banco_cobro.paga_facturas): entonces se dice «Paga la factura …», no cuotas. */
+  facturas?: string[] }
 
 /** Lo de conta_impagados que usa la pantalla. */
 export interface ImpagadosBd {
@@ -413,7 +416,9 @@ function diceDesdeDe(historial: ReciboBd['historial'], det: { at: string } | nul
 }
 
 /** E9b · paso 3 · De una línea del banco del recibo, lo que es pago de lo devuelto (cuotas y recargo) y el recargo. */
-export interface PagoBanco { id: string; pagoCent: number; recargoCent: number }
+export interface PagoBanco { id: string; pagoCent: number; recargoCent: number
+  /** K14f · Si paga una factura ya hecha, su número («2026/1/2746»). */
+  facturas?: string[] }
 
 /**
  * Las líneas del banco del mes que pagan algo devuelto: con lo que dejó K14 en su entrada, pago es lo que no es cobro del
@@ -424,7 +429,7 @@ export function pagosDelBanco(lineas: readonly LineaBd[], cobros: ReadonlyMap<st
     const b = !l.arrastrado && l.clase === 'cobrado' ? cobros.get(l.id) : undefined
     if (!b) return []
     const pagoCent = Math.min(num(l.cent), Math.max(0, num(l.cent) - b.cobroCent))
-    return pagoCent > 0 ? [{ id: l.id, pagoCent, recargoCent: Math.min(b.recargoCent, pagoCent) }] : []
+    return pagoCent > 0 ? [{ id: l.id, pagoCent, recargoCent: Math.min(b.recargoCent, pagoCent), ...(b.facturas?.length ? { facturas: b.facturas } : {}) }] : []
   })
 }
 
@@ -614,7 +619,9 @@ function seguimientoDe(x: ReciboBd, lineas: readonly LineaBd[], porGc: Map<strin
   const banco = lineas.filter((l) => l.via !== 'gocardless' && l.clase === 'cobrado')
   for (const l of banco) {
     const p = pagos.find((y) => y.id === l.id)
-    const paga = p && p.pagoCent > 0
+    // K14f · Un cobro que paga una factura ya hecha lo dice así, con su número: no se reparte en cuotas.
+    const paga = p?.facturas?.length ? ` · ${fraseFacturas(p.facturas).replace(/^Paga/, 'paga')}`
+      : p && p.pagoCent > 0
       ? ` · paga lo devuelto${p.recargoCent > 0 ? ` y ${importe(p.recargoCent)} € de gastos de devolución` : ''}${p.pagoCent < num(l.cent) ? `; ${importe(num(l.cent) - p.pagoCent)} € de cobro del mes` : ''}`
       : ''
     pasos.push({ el: l.fecha, tipo: 'ok', que: `Cobrado por ${COMO_PAGA[l.via]?.toLowerCase() ?? l.via}`, detalle: `${importe(num(l.cent))} €${paga}` })

@@ -41,11 +41,11 @@ export const CALCULADAS_ESTATALES = [
   '0036', '0038', '0040', '0041',
   '0180', '0218', '0220', '0221', '0222', '0223', '0224', '0226', '0231', '0233', '0234', '0235',
   '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
-  '0511', '0519', '0521', '0522', '0528', '0530', '0532', '0536', '0538', '0540', '0545',
+  '0511', '0513', '0515', '0519', '0521', '0522', '0528', '0530', '0532', '0536', '0538', '0540', '0545',
   '0552', '0570', '0585', '0414', '0609',
 ]
 export const CALCULADAS_AUTONOMICAS = [
-  '0512', '0520', '0523', '0524', '0529', '0531', '0533', '0537', '0539', '0541', '0546',
+  '0512', '0514', '0516', '0520', '0523', '0524', '0529', '0531', '0533', '0537', '0539', '0541', '0546',
   '0553', '0564', '1130', '0571', '0586', '0587', '0595', '0610', '0670', '0671', '0675',
 ]
 const CALCULADAS = new Set([...CALCULADAS_ESTATALES, ...CALCULADAS_AUTONOMICAS, '0534', '0535', '0542', '0543'])
@@ -55,7 +55,46 @@ const CCAA_MADRID_MINIMOS = new Set([5_956_65, 7_190_91])
 export interface Diferencia { casilla: string; esperado: number; calculado: number }
 export interface ResultadoCaso { n: string; tipo: string; ccaa: string; comparadas: number; conImporte: number; diferencias: Diferencia[] }
 
-export function prepararCaso(caso: CasoMuestra): { entrada: Casillas; datos: Datos; ccaa: string } {
+/**
+ * Las casillas que salen más de una vez en el PDF (un hijo, un inmueble, una
+ * venta por bloque), leídas aparte: «n#0670=valor#0077:EDAD10;EDAD12|…».
+ */
+export function leerRepetidas(texto: string): Record<string, Record<string, string[]>> {
+  const res: Record<string, Record<string, string[]>> = {}
+  for (const l of texto.split('\n').filter((x) => x.trim())) {
+    const [n, , resto = ''] = l.split('#')
+    res[n] = Object.fromEntries(resto.split('|').filter(Boolean).map((kv) => [kv.slice(0, 4), kv.slice(5).split(';')]))
+  }
+  return res
+}
+
+const edadDe = (t: string) => Number(t.replace('EDAD', ''))
+
+/**
+ * Hijos y ascendientes del caso. El PDF no dice si el mínimo se reparte con el
+ * otro progenitor: se deduce de (0513), que es la frontera de la muestra; lo
+ * que sí se prueba es el orden, el aumento por menor de 3 y los importes
+ * autonómicos, que salen de esa misma parte.
+ */
+function familia(caso: CasoMuestra, rep: Record<string, string[]> | undefined, p: Parametros) {
+  const t = caso.textos
+  const edadesHijos = (rep?.['0077'] ?? (t['0077'] ? [t['0077']] : [])).map(edadDe).filter((e) => e < 25)
+  const edadesAsc = (rep?.['0092'] ?? (t['0092'] ? [t['0092']] : [])).map(edadDe).filter((e) => e >= 65)
+  const completo = calcular({}, { edad: 40, ccaa: '', descendientes: edadesHijos.map((edad) => ({ edad })) }, p).casillas['0513'] ?? 0
+  const parteHijos = (caso.casillas['0513'] ?? 0) * 2 === completo ? 0.5 : 1
+  const completoAsc = calcular({}, { edad: 40, ccaa: '', ascendientes: edadesAsc.map((edad) => ({ edad })) }, p).casillas['0515'] ?? 0
+  const parteAsc = (caso.casillas['0515'] ?? 0) * 2 === completoAsc ? 0.5 : 1
+  return {
+    descendientes: (caso.casillas['0513'] ?? 0) > 0 ? edadesHijos.map((edad) => ({ edad, parte: parteHijos })) : undefined,
+    ascendientes: (caso.casillas['0515'] ?? 0) > 0 ? edadesAsc.map((edad) => ({ edad, parte: parteAsc })) : undefined,
+  }
+}
+
+export function prepararCaso(
+  caso: CasoMuestra,
+  p: Parametros,
+  rep?: Record<string, string[]>,
+): { entrada: Casillas; datos: Datos; ccaa: string } {
   const t = caso.textos
   const c = caso.casillas
   const edad = Number((t['0010'] ?? 'EDAD40').replace('EDAD', ''))
@@ -74,12 +113,13 @@ export function prepararCaso(caso: CasoMuestra): { entrada: Casillas; datos: Dat
     conjunta: conj === 2_150_00 ? 'monoparental' : conj ? 'matrimonio' : undefined,
     inicioActividad: (c['0234'] ?? 0) > 0,
     modalidad: t['0168'] === 'Normal' ? 'normal' : 'simplificada',
+    ...familia(caso, rep, p),
   }
   return { entrada, datos, ccaa }
 }
 
-export function compararCaso(caso: CasoMuestra, p: Parametros): ResultadoCaso {
-  const { entrada, datos, ccaa } = prepararCaso(caso)
+export function compararCaso(caso: CasoMuestra, p: Parametros, rep?: Record<string, string[]>): ResultadoCaso {
+  const { entrada, datos, ccaa } = prepararCaso(caso, p, rep)
   const { casillas } = calcular(entrada, datos, p)
   const lista = ccaa === 'MADRID' ? [...CALCULADAS_ESTATALES, ...CALCULADAS_AUTONOMICAS] : CALCULADAS_ESTATALES
   const diferencias: Diferencia[] = []

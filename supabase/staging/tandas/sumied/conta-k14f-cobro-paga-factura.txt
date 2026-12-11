@@ -1,0 +1,7 @@
+# K14f · Si el cobro ya tiene factura, paga esa factura: la 2329 añade la columna (va de verdad desde la rama: el front de
+# Recibos y cobros la lee y la e2e la necesita); la 2330 cambia las dos funciones de K14 y la 2331 corrige dos filas de QBO
+# (desde la rama, solo en ROLLBACK). La prueba, detrás de las tres.
+supabase/migrations/20261210T2329_k14f_paga_facturas_columna.sql
+supabase/migrations/20261210T2330_k14f_cobro_paga_factura.sql
+supabase/migrations/20261210T2331_k14f_corrige_casados.sql
+supabase/staging/sql/20261210_k14f_cobro_paga_factura_prueba.sql
