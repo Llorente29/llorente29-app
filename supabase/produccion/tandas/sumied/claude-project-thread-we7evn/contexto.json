@@ -1,0 +1,19 @@
+{
+ "_que": "CRM05 · Las tareas y los comentarios internos del CRM (2010) sobre el núcleo (1830, 1832, 1955), la bandeja (CW1–CW6) y los informes (1440) ya aplicados · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: no en producción. La 2010 añade columnas que admiten nulos o traen valor por defecto, tablas y funciones nuevas, y cambia en caliente conta_crm_tarea (políticas y dos disparadores nuevos, declarado en la cabecera). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-11T19:48Z",
+ "tanda": {
+  "supabase/migrations/20261211T2010_crm05_tareas.sql": "c321232b300f4bd375cbe7f6024e2df4"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
