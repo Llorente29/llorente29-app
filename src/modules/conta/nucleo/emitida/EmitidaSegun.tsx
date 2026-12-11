@@ -7,14 +7,17 @@
 // lista de hoy. Y la de un asiento, fuera del núcleo, lleva a su asiento.
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { rutaAsiento, rutaEmitidaAMano, rutaEmitidaAsiento, rutaFacturasVenta } from '@/config/navegacion'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { rutaAsiento, rutaEmitidaAMano, rutaEmitidaAsiento, rutaFacturaVenta, rutaFacturasVenta } from '@/config/navegacion'
 import { usePestana } from '@/modules/conta/diseno/plantillas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import FichaEmitida from './FichaEmitida'
+import { FichaFacturaEmitida } from './ModificarEmitida'
+import { SE_NUEVA } from './modificar'
+import { useVentanas } from '@/modules/conta/nucleo/ventanas/api'
 import { colaEmitidas } from './servicio'
 
 export default function EmitidaSegun({ de, hoy }: { de: 'nueva' | 'factura' | 'asiento'; hoy: ReactNode }) {
@@ -62,4 +65,33 @@ export function EmitidasPorRevisar() {
   }, [pestana, accountId, activa, navegar])
   if (!pestana) return fuera === true ? <Navigate to={rutaFacturasVenta()} replace /> : <Abriendo />
   return <div className="kf-ficha"><p className="kf-aviso" data-tono={fallo ? 'mal' : 'ok'} aria-busy={!fallo || undefined}>{fallo ? `No se han podido leer las emitidas por revisar: ${fallo}` : 'Buscando las emitidas por revisar…'}</p></div>
+}
+
+/**
+ * E8c · «Nueva factura» (Facturación, la barra de la emitida, «Copiar»): en el núcleo, LA MISMA ficha de la emitida en modo
+ * nueva (en blanco o, con ?copia=<id>, copiada de otra: todo igual salvo el número y con fecha de hoy). Se emite con
+ * conta_venta_emitir al pulsar «Emitir», y entonces la ficha pasa a ser su consulta. Fuera del núcleo, la de hoy.
+ */
+export function NuevaSegun({ hoy }: { hoy: ReactNode }) {
+  return usePestana() ? <NuevaEnLaFicha /> : <>{hoy}</>
+}
+
+function NuevaEnLaFicha() {
+  const { accountId, userName } = useCuentaConta()
+  const { activa } = useEmpresas()
+  const [params] = useSearchParams()
+  const copiaDe = params.get('copia')
+  const navegar = useNavigate()
+  const ventanas = useVentanas()
+  const pestana = usePestana()
+  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
+  if (!accountId || !activa) return <Abriendo />
+  return (
+    <FichaFacturaEmitida key={`${activa.id}:${copiaDe ?? ''}`} accountId={accountId} facturaId="" quien={userName ?? null} se={SE_NUEVA} modo="nueva" vuelta={0}
+      nueva={{ companyId: activa.id, copiaDe }} aviso={aviso} verHistorial={false} alVerHistorial={() => undefined}
+      alModificar={() => undefined} alSalir={() => undefined} alRectificar={() => undefined} rectificando={false} alAviso={setAviso}
+      alCerrar={() => (pestana?.cerrar ? pestana.cerrar() : navegar(rutaFacturasVenta()))}
+      alAbrir={(r) => (ventanas ? ventanas.abrirVentana({ ruta: r }) : navegar(r))} alIr={(r) => navegar(r)}
+      alEmitida={(id, texto) => navegar(rutaFacturaVenta(id), { replace: true, state: { aviso: texto } })} />
+  )
 }

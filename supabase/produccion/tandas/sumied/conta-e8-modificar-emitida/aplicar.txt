@@ -8,8 +8,11 @@
 #         puede?» de la 1530 (cuotas, pagador y recibo al cliente nuevo) y quita la copia de la 1530, que en producción no
 #         llega a existir. Al final COMPRUEBA sobre las 400 últimas emitidas de verdad que la pieza da exactamente sus
 #         apuntes guardados; si una no, para y no se queda nada.
+#   1810  AÑADE conta_venta_copiar: «Copiar» de la ficha (un borrador idéntico con fecha de hoy y sin número; lo emite
+#         conta_venta_emitir cuando la persona pulsa «Emitir»).
 #
 # Nada en el camino del pedido. Ninguna cambia filas al aplicarse. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/e8-modificar-emitida.sql
 supabase/migrations/20261211T1530_e8_modificar_emitida.sql
 supabase/migrations/20261211T1700_e8b_una_pieza_y_cuotas.sql
+supabase/migrations/20261211T1810_e8c_copiar_emitida.sql

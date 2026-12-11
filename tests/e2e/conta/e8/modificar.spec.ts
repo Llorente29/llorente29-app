@@ -55,7 +55,7 @@ async function contar(page: Page, donde: string) {
 
 test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y «no se puede»', async ({ page }, info) => {
   test.skip(info.project.name === 'movil', 'La ficha de la emitida, en el ordenador')
-  test.setTimeout(180_000)
+  test.setTimeout(300_000)
   mkdirSync(DIR, { recursive: true })
   const s = await entrarComo(page, NUCLEO.email)
 
@@ -98,8 +98,21 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await expect(ficha(page).getByRole('textbox', { name: 'Concepto 2' })).toHaveValue('Gestión laboral, octubre')
   await expect(ficha(page).locator('[data-prueba="e8-chip"]')).toHaveText('Contabilizada')
   await expect(ficha(page).locator('[data-prueba="e8-pdf"] canvas').first()).toBeVisible({ timeout: 30_000 })
+  // E8c · Como ERP10: «Factura nueva», «Copiar» y las flechas, activos.
+  await expect(ficha(page).locator('[data-boton="nueva"]')).toBeEnabled()
+  await expect(ficha(page).locator('[data-boton="copiar"]')).toBeEnabled()
   await contar(page, '1 consulta')
   await page.screenshot({ path: `${DIR}/1_consulta.png` })
+  // ← la anterior de la serie (staging ya tiene emitidas de antes en esta gestoría) y Av Pág vuelve a esta.
+  const numero = ficha(page).locator('[data-prueba="e8-numero"]')
+  await expect(ficha(page).locator('[data-boton="anterior"]')).toBeEnabled({ timeout: 20_000 })
+  await ficha(page).locator('[data-boton="anterior"]').click()
+  await expect(numero).not.toHaveValue(em.numero, { timeout: 30_000 })
+  await expect(ficha(page).locator('[data-boton="siguiente"]')).toBeEnabled({ timeout: 20_000 })
+  await page.screenshot({ path: `${DIR}/1b_anterior.png` })
+  await ficha(page).locator('[data-boton="siguiente"]').click()
+  await expect(numero).toHaveValue(em.numero, { timeout: 30_000 })
+  await expect(ficha(page).locator('[data-prueba="e8-condiciones"]')).toHaveAttribute('data-puede', 'si', { timeout: 20_000 })
 
   // ── 2 · Modificando ──
   await modificar.click()
@@ -156,6 +169,33 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   expect(l.datos[0]?.company_account.code).toBe('43000082')
   await contar(page, '4 historial')
   await page.screenshot({ path: `${DIR}/4_historial.png` })
+
+  // ── E8c · «Copiar»: la misma ficha, nueva, copiada (sin número, fecha de hoy), y se emite ──
+  await ficha(page).locator('[data-boton="copiar"]').click()
+  const nueva = page.locator('[data-prueba="e8-nueva"]').last()
+  await expect(nueva).toBeVisible({ timeout: 30_000 })
+  await expect(nueva.locator('[data-prueba="e8-chip"]')).toHaveText('Nueva, copiada', { timeout: 20_000 })
+  await expect(nueva.locator('[data-prueba="e8-numero"]')).toHaveValue('')
+  await expect(nueva.getByRole('textbox', { name: 'Concepto 1' })).toHaveValue('Gestoría mensual', { timeout: 20_000 })
+  await expect(nueva.locator('[data-prueba="e8-nombre"]')).toHaveValue(/Emitida Dos/)
+  await expect(nueva.locator('[data-prueba="e8-total"]')).toContainText('266,20')
+  await expect(nueva.locator('[data-prueba="e8-pdf"] canvas').first()).toBeVisible({ timeout: 30_000 })
+  await contar(page, '6 nueva copiada')
+  await page.screenshot({ path: `${DIR}/6_nueva_copiada.png` })
+  await nueva.locator('[data-boton="emitir"]').click()
+  await expect(page.locator('[data-prueba="aviso-ficha"]').last()).toContainText('Emitida con el nº', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="e8-nueva"]')).toHaveCount(0)
+
+  // ── E8c · «Nueva factura» desde Facturación: la misma ficha, en blanco ──
+  await page.goto('/conta/ventas/facturas/nueva', { timeout: 30_000 })
+  const vacia = page.locator('[data-prueba="e8-nueva"]').last()
+  await expect(vacia).toBeVisible({ timeout: 30_000 })
+  await expect(vacia.locator('[data-prueba="e8-chip"]')).toHaveText('Nueva')
+  await expect(vacia.locator('[data-boton="emitir"]')).toBeDisabled()
+  await expect(vacia.locator('[data-prueba="e8-asiento"]')).toBeVisible()
+  await page.screenshot({ path: `${DIR}/7_nueva_vacia.png` })
+  await page.goto(`/conta/ventas/facturas/${g.id}`, { timeout: 30_000 })
+  await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
 
   // ── 5 · No se puede (la respuesta de «¿se puede?», simulada: ya en VeriFactu) ──
   await page.route('**/rest/v1/rpc/conta_venta_se_puede_modificar', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({

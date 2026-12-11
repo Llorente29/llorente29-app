@@ -15,7 +15,7 @@
 // conta_venta_erp10_ya_cambiada.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
-import { datosDelPdf, empresaDelPdf, leerFactura, pdfDeLaFactura } from '@/modules/conta/services/ventasService'
+import { datosDelPdf, empresaDelPdf, leerFactura, pdfDeLaFactura, type FacturaGuardada } from '@/modules/conta/services/ventasService'
 
 type Fila = Record<string, unknown>
 const n = (x: unknown): number => (x === null || x === undefined || x === '' ? 0 : Number(x))
@@ -317,12 +317,15 @@ export async function deLaFicha(accountId: string, f: Emitida, cobros: readonly 
  * La vista previa del PDF con los cambios: EL MISMO PDF que se guardará (pdfDeLaFactura, el de «Hacer los PDF que faltan»),
  * hecho aquí con la factura leída y lo que se está cambiando. Devuelve su dirección (blob) para enseñarlo.
  */
-export async function vistaPreviaPdf(accountId: string, facturaId: string, cambios: { cliente: Cliente; fecha: string; lineas: readonly Linea[]; c: Cifras; tipos: Catalogos['tipos']; forma: string | null }): Promise<string> {
-  const f = await leerFactura(accountId, facturaId)
-  if (!f) throw new Error('No encuentro la factura.')
-  const empresa = await empresaDelPdf(accountId, await companyDe(accountId, facturaId))
+export async function vistaPreviaPdf(accountId: string, facturaId: string | null, cambios: { cliente: Cliente; fecha: string; lineas: readonly Linea[]; c: Cifras; tipos: Catalogos['tipos']; forma: string | null; nueva?: boolean; companyId?: string }): Promise<string> {
+  // E8c · La nueva (en blanco o copiada) aún no existe: el PDF sale con sus datos y sin número, como la V01 (id vacío: sin recibo).
+  const base = facturaId ? await leerFactura(accountId, facturaId) : null
+  if (facturaId && !base) throw new Error('No encuentro la factura.')
+  const nueva = !facturaId || cambios.nueva
+  const f = base ?? facturaEnBlanco()
+  const empresa = await empresaDelPdf(accountId, cambios.companyId ?? await companyDe(accountId, facturaId!))
   const g = {
-    ...f, fecha: cambios.fecha, clienteId: cambios.cliente.id,
+    ...f, id: nueva ? NIL : f.id, numero: nueva ? 'sin número hasta emitirla' : f.numero, estado: nueva ? 'borrador' as const : f.estado, fecha: cambios.fecha, clienteId: cambios.cliente.id,
     cliente: { ...f.cliente, nombre: cambios.cliente.nombre, nif: cambios.cliente.nif, calle: cambios.cliente.calle, cp: cambios.cliente.cp, ciudad: cambios.cliente.ciudad },
     lineas: cambios.lineas.map((l, i) => {
       const t = cambios.tipos.find((x) => x.id === l.tipoId)
@@ -340,3 +343,63 @@ async function companyDe(accountId: string, facturaId: string): Promise<string> 
   if (error || !data) throw new Error(mensaje('No he podido leer la empresa de la factura', error))
   return s((data as Fila).company_id)
 }
+
+// ── E8c · Factura nueva (en blanco o copiada), anterior y siguiente ────────────────────────────────────────────────────
+const NIL = '00000000-0000-0000-0000-000000000000'
+function facturaEnBlanco(): FacturaGuardada {
+  return { id: NIL, estado: 'borrador', rectificativa: false, corrige: null, origen: 'manual' as FacturaGuardada['origen'], serie: '', numero: null, fecha: '', vence: null, clienteId: null,
+    cliente: { nombre: null, nif: null, pais: 'ES', calle: null, cp: null, ciudad: null, provincia: null, correo: null, nifComprobado: false }, porque: null, localId: null,
+    formaCobroId: null, notas: null, correo: null, retencionId: null, recargo: false, base: 0, iva: 0, recargoImporte: 0, retencion: 0, total: 0, entryId: null, pdf: null,
+    enviadaEl: null, emitidaEl: null, emitidaPor: null, creadaPor: null, lineas: [], eventos: [], cobros: [], rectificativas: [], estadoCobro: null }
+}
+
+/** La factura nueva de la ficha: copiada de otra (todo igual salvo el número y con fecha de hoy) o en blanco. */
+export async function emitidaNueva(accountId: string, companyId: string, copiaDe: string | null, hoy: string): Promise<Emitida & { serie: string | null }> {
+  if (copiaDe) {
+    const [x, ser] = await Promise.all([leerEmitida(accountId, copiaDe), tabla('customer_invoice').select('series_code').eq('id', copiaDe).maybeSingle()])
+    return { ...x, id: '', numero: '', fecha: hoy, vence: null, entryId: null, serie: s((ser.data as Fila | null)?.series_code) || null }
+  }
+  // La serie de la última emitida de la empresa (la de la gestoría: «1» en QBO); sin ninguna, la de siempre.
+  const { data } = await tabla('customer_invoice').select('series_code').eq('account_id', accountId).eq('company_id', companyId).eq('status', 'emitida')
+    .eq('doc_type', 'factura').order('issued_at', { ascending: false }).limit(1)
+  const serie = s(((data ?? []) as Fila[])[0]?.series_code) || null
+  return { id: '', companyId, numero: '', fecha: hoy, vence: null, formaCobroId: null, retencionId: null, total: 0, entryId: null, serie,
+    cliente: { id: '', nombre: '', nif: '', calle: '', cp: '', ciudad: '', cuenta: null }, lineas: [], suplidos: [] }
+}
+
+/**
+ * Emitir la nueva con las funciones de siempre: la copiada nace de conta_venta_copiar (sus suplidos y el porqué de lo exento),
+ * la de en blanco de conta_venta_guardar; las dos se guardan con lo escrito y se emiten con conta_venta_emitir.
+ */
+export async function emitirNueva(o: { companyId: string; copiaDe: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
+  formaCobroId: string | null; retencionId: string | null; quien: string | null }): Promise<{ id: string; numero: string }> {
+  let id: string | null = null
+  if (o.copiaDe) id = (await rpc<{ id: string }>('conta_venta_copiar', { p_id: o.copiaDe, p_quien_nombre: o.quien })).id
+  const g = await rpc<{ id: string }>('conta_venta_guardar', {
+    p_company: o.companyId, p_id: id,
+    p_datos: { cliente_id: o.cliente.id, fecha: o.fecha, serie: o.serie, forma_cobro_id: o.formaCobroId, retencion_id: o.retencionId },
+    p_lineas: o.lineas.map((l) => ({ concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipo_id: l.tipoId, cuenta_id: l.cuentaId, retencion_id: l.retencionId })),
+    p_quien_nombre: o.quien,
+  })
+  const e = await rpc<{ id: string; numero: string }>('conta_venta_emitir', { p_id: g.id, p_quien_nombre: o.quien })
+  return { id: g.id, numero: e.numero }
+}
+
+/** La emitida anterior y la siguiente de la misma serie, año y empresa, por número (← →, Re Pág / Av Pág). */
+export async function vecinasDeLaSerie(accountId: string, facturaId: string): Promise<{ antes: { id: string; numero: string } | null; despues: { id: string; numero: string } | null }> {
+  const { data } = await tabla('customer_invoice').select('company_id, series_code, fiscal_year, number').eq('account_id', accountId).eq('id', facturaId).maybeSingle()
+  const f = data as Fila | null
+  if (!f || f.number === null) return { antes: null, despues: null }
+  const q = () => tabla('customer_invoice').select('id, number_text').eq('account_id', accountId).eq('company_id', s(f.company_id)).eq('series_code', s(f.series_code))
+    .eq('fiscal_year', n(f.fiscal_year)).neq('status', 'borrador')
+  const [a, d] = await Promise.all([q().lt('number', n(f.number)).order('number', { ascending: false }).limit(1), q().gt('number', n(f.number)).order('number').limit(1)])
+  const una = (x: { data: unknown }) => { const r = ((x.data ?? []) as Fila[])[0]; return r ? { id: s(r.id), numero: s(r.number_text) } : null }
+  return { antes: una(a), despues: una(d) }
+}
+
+/** E8c · La de una nueva (en blanco o copiada): nada que comprobar todavía. */
+export const SE_NUEVA: SePuede = {
+  puede: true, porque: null, motivo: null, condiciones: { verifactu: { ok: true, cuando: null }, trimestre: { ok: true, periodo: null }, enviada: { ok: true, cuando: null } },
+  rectificativa: false, erp10: false, diez: false, erp10PorCambiar: false, modificada: null, cobros: [], pagador: [], asiento: { id: null, serie: null, numero: null }, cuotas: [], recibo: null,
+}
+

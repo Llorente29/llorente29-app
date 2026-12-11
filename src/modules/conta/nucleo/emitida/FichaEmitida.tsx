@@ -434,7 +434,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   if (de === 'factura' && se && accountId && facturaId) {
     return <FichaFacturaEmitida accountId={accountId} facturaId={facturaId} quien={userName ?? null} se={se} modo={modificando && se.puede ? 'mod' : 'ver'} vuelta={vuelta}
       aviso={aviso} verHistorial={verHist} alVerHistorial={setVerHist} alModificar={() => { setAviso(null); setModificando(true) }} alCerrar={() => (pestana?.cerrar ? pestana.cerrar() : navegar(rutaFacturasVenta()))}
-      alRectificar={hacerRectificativa} rectificando={rectificando} alAviso={setAviso}
+      alRectificar={hacerRectificativa} rectificando={rectificando} alAviso={setAviso} alAbrir={abrir} alIr={(r) => navegar(r)}
       alSalir={(r) => { setModificando(false); if (r.texto) setAviso({ tono: r.tono ?? 'ok', texto: r.texto }); if (r.guardada) { setVerHist(r.texto ? true : verHist); setVuelta((x) => x + 1) } }} />
   }
   // ── D2 · La misma ficha con la piel nueva (maqueta del marco aprobada por Julio el 06/12: la ficha de recibidas, con el
