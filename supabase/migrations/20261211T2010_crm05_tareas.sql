@@ -68,7 +68,7 @@ returns text language sql immutable as $$
 $$;
 
 -- El nombre de una persona en una cuenta (para avisos y líneas de sistema).
-create or replace function public._conta_crm_nombre(p_cuenta uuid, p_user uuid) returns text
+create or replace function public._conta_crm_persona_nombre(p_cuenta uuid, p_user uuid) returns text
 language sql stable security definer set search_path = public as $$
   select coalesce((select coalesce(nullif(btrim(p.display_name), ''), u.email::text)
                      from public.user_profiles p join auth.users u on u.id = p.user_id
@@ -530,7 +530,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_yo uuid := auth.uid(); v_quien text; v_lineas text[] := '{}'; v_l text; d record; v_sig uuid;
 begin
-  v_quien := public._conta_crm_nombre(new.account_id, v_yo);
+  v_quien := public._conta_crm_persona_nombre(new.account_id, v_yo);
   if tg_op = 'INSERT' then
     insert into public.conta_crm_comentario (account_id, objeto, objeto_id, tipo, autor_id, texto, datos)
     values (new.account_id, 'tarea', new.id, 'sistema', v_yo, v_quien || ' creó la tarea', jsonb_build_object('accion', 'creada'));
@@ -547,8 +547,8 @@ begin
                              || case when new.estado = 'esperando' and new.esperando_motivo is not null then ' (' || new.esperando_motivo || ')' else '' end);
   end if;
   if new.responsable_id is distinct from old.responsable_id then
-    v_lineas := v_lineas || (v_quien || ' cambió el responsable: ' || coalesce(public._conta_crm_nombre(new.account_id, old.responsable_id), '—')
-                             || ' → ' || case when new.responsable_id is null then 'nadie' else public._conta_crm_nombre(new.account_id, new.responsable_id) end);
+    v_lineas := v_lineas || (v_quien || ' cambió el responsable: ' || coalesce(public._conta_crm_persona_nombre(new.account_id, old.responsable_id), '—')
+                             || ' → ' || case when new.responsable_id is null then 'nadie' else public._conta_crm_persona_nombre(new.account_id, new.responsable_id) end);
     perform public._conta_crm_avisar(new.account_id, new.responsable_id, v_quien || ' te ha encargado «' || new.titulo || '»', 'tarea', new.id, new.registro_id);
   end if;
   if new.vence_at is distinct from old.vence_at then
@@ -693,7 +693,7 @@ declare
   v_yo uuid := new.autor_id; v_quien text; v_titulo text; v_registro uuid; v_mencion uuid[]; u uuid; v_otros uuid[];
 begin
   if new.tipo <> 'mensaje' then return null; end if;
-  v_quien := public._conta_crm_nombre(new.account_id, v_yo);
+  v_quien := public._conta_crm_persona_nombre(new.account_id, v_yo);
   -- Las menciones de equipo son sus personas.
   v_mencion := coalesce((select array_agg(distinct x) from (
       select unnest(new.menciones) x
@@ -973,7 +973,7 @@ returns table (id uuid, tipo text, autor_id uuid, autor text, texto text, mencio
                reacciones jsonb, datos jsonb, editado_at timestamptz, borrado_at timestamptz, creado_at timestamptz, archivos jsonb,
                objeto text, objeto_id uuid, leido_hasta timestamptz)
 language sql stable security invoker set search_path = public as $$
-  select c.id, c.tipo, c.autor_id, public._conta_crm_nombre(c.account_id, c.autor_id), c.texto, c.menciones, c.menciona_equipos,
+  select c.id, c.tipo, c.autor_id, public._conta_crm_persona_nombre(c.account_id, c.autor_id), c.texto, c.menciones, c.menciona_equipos,
          c.respuesta_a, c.reacciones, c.datos, c.editado_at, c.borrado_at, c.creado_at,
          coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'nombre', a.nombre, 'ruta', a.ruta, 'tipo_mime', a.tipo_mime, 'bytes', a.bytes) order by a.creado_at)
                      from public.conta_crm_archivo a where a.comentario_id = c.id and a.borrado_at is null), '[]'),
@@ -989,7 +989,7 @@ $$;
 create or replace function public.conta_crm_notas_de_ficha(p_registro uuid, p_limite integer default 200)
 returns table (id uuid, objeto text, objeto_id uuid, autor_id uuid, autor text, texto text, creado_at timestamptz, archivos integer)
 language sql stable security invoker set search_path = public as $$
-  select c.id, c.objeto, c.objeto_id, c.autor_id, public._conta_crm_nombre(c.account_id, c.autor_id), c.texto, c.creado_at,
+  select c.id, c.objeto, c.objeto_id, c.autor_id, public._conta_crm_persona_nombre(c.account_id, c.autor_id), c.texto, c.creado_at,
          (select count(*)::int from public.conta_crm_archivo a where a.comentario_id = c.id and a.borrado_at is null)
     from public.conta_crm_comentario c
    where c.tipo = 'mensaje' and c.borrado_at is null
@@ -1082,7 +1082,7 @@ grant select, insert, update, delete on public.conta_crm_tarea_persona, public.c
 -- Los comentarios y los archivos no se borran: se marcan.
 grant select, insert, update on public.conta_crm_comentario, public.conta_crm_archivo to authenticated;
 
-revoke all on function public._conta_crm_nombre(uuid, uuid) from public, anon;
+revoke all on function public._conta_crm_persona_nombre(uuid, uuid) from public, anon;
 revoke all on function public._conta_crm_avisar(uuid, uuid, text, text, uuid, uuid) from public, anon, authenticated;
 revoke all on function public._conta_crm_cuenta_de(text, uuid) from public, anon;
 revoke all on function public._conta_crm_mis_tareas(boolean) from public, anon;
@@ -1097,7 +1097,7 @@ revoke all on function public._conta_crm_comentario_antes() from public, anon, a
 revoke all on function public._conta_crm_comentario_despues() from public, anon, authenticated;
 revoke all on function public._conta_crm_archivo_antes() from public, anon, authenticated;
 revoke all on function public.conta_crm_tareas_repasar(integer) from public, anon, authenticated;
-grant execute on function public._conta_crm_nombre(uuid, uuid), public._conta_crm_cuenta_de(text, uuid), public._conta_crm_mis_tareas(boolean), public._conta_crm_mis_papeles(uuid),
+grant execute on function public._conta_crm_persona_nombre(uuid, uuid), public._conta_crm_cuenta_de(text, uuid), public._conta_crm_mis_tareas(boolean), public._conta_crm_mis_papeles(uuid),
   public._conta_crm_tarea_permiso(uuid, boolean), public._conta_crm_veo(text, uuid) to authenticated;
 grant execute on function public.conta_crm_tareas_repasar(integer) to service_role;
 do $$

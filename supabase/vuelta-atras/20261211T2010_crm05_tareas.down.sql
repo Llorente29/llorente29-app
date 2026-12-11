@@ -93,7 +93,7 @@ drop function if exists public._conta_crm_tarea_permiso(uuid, boolean);
 drop function if exists public._conta_crm_mis_tareas(boolean);
 drop function if exists public._conta_crm_mis_papeles(uuid);
 drop function if exists public._conta_crm_avisar(uuid, uuid, text, text, uuid, uuid);
-drop function if exists public._conta_crm_nombre(uuid, uuid);
+drop function if exists public._conta_crm_persona_nombre(uuid, uuid);
 drop function if exists public._conta_crm_tarea_estado(text, timestamptz, timestamptz);
 
 drop index if exists public.conta_crm_tarea_padre_idx;
