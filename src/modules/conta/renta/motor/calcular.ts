@@ -41,6 +41,14 @@ export interface Datos {
    * desde 1994 o no tiene valor y se usa el 50 % del de adquisición) y días.
    */
   inmueblesImputados?: { valorCatastral: number; porcentaje: 1.1 | 2; dias: number }[]
+  /**
+   * Inmuebles alquilados como vivienda o local (arts. 22–23), la parte del
+   * titular. `gastos` sin la amortización del inmueble, que sale del 3 % de
+   * `baseAmortizacion`. `reduccion` en % (art. 23.2): 60 si el contrato es de
+   * antes del 26/05/2023, 50 general, 70 o 90 en los casos de la Ley 12/2023;
+   * 0 si no es vivienda.
+   */
+  inmueblesAlquilados?: { ingresos: number; gastos: number; baseAmortizacion?: number; reduccion: 0 | 50 | 60 | 70 | 90 }[]
 }
 
 export interface Paso {
@@ -137,6 +145,18 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     pon('0155', datos.inmueblesImputados.reduce(
       (a, i) => a + redondear((i.valorCatastral * i.porcentaje * i.dias) / (100 * diasAnio)), 0),
       'Imputación de rentas inmobiliarias: valor catastral × 2 % o 1,1 % × días / 365 (art. 85)')
+  }
+  // ── Rendimientos del capital inmobiliario (arts. 22–23) ──
+  if (datos.inmueblesAlquilados?.length) {
+    let total = 0
+    datos.inmueblesAlquilados.forEach((i, k) => {
+      const amort = redondear(((i.baseAmortizacion ?? 0) * 3) / 100)
+      const neto = i.ingresos - i.gastos - amort
+      const red = neto > 0 ? redondear((neto * i.reduccion) / 100) : 0
+      traza.push({ casilla: '0154', importe: neto - red, como: `Inmueble ${k + 1}: ${i.ingresos / 100} − gastos ${i.gastos / 100} − amortización 3 % ${amort / 100} = ${neto / 100}; reducción ${i.reduccion} % ${red / 100} (art. 23.2)` })
+      total += neto - red
+    })
+    pon('0156', total, 'Suma de los rendimientos netos reducidos del capital inmobiliario')
   }
   const otrasRentas = [v('0226'), v('0038'), v('0149'), v('0155'), v('0420'), v('0424'), v('1605')]
     .filter((x) => x > 0)
