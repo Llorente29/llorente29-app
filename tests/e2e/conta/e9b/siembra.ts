@@ -11,9 +11,10 @@
 // funciones que usa «Cobrado por otra vía» (conta_banco_cobro_decidir, conta_banco_cobros_datos y conta_banco_cobros_guardar).
 // El motor K14 que casa es el de verdad (corre en el navegador); lo que guarda paga la cuota en lo que lee conta_impagados
 // (pagado_por «banco»), como hace la base con _conta_cuota_devuelta_pagada.
-// Y conta_recibos_control_rehacer (la 1700): rehace los recibos como conta_recibos_control_igualar —la entrada casada entra
-// en el recibo de su cliente como línea «mov:» cobrada, con lo cobrado y su día—, y la lectura de las casadas del mes
-// (conta_banco_cobro con estado=casado: su recargo y su cobro del mes).
+// E9f · Y lo que hace la base sola al confirmar conta_banco_cobros_guardar (los disparadores de la 20261211T1045): rehace
+// los recibos como conta_recibos_control_igualar —la entrada casada entra en el recibo de su cliente como línea «mov:»
+// cobrada, con lo cobrado y su día—; la pantalla ya no lo pide. Y la lectura de las casadas del mes (conta_banco_cobro con
+// estado=casado: su recargo y su cobro del mes).
 
 import type { Page, Route } from '@playwright/test'
 
@@ -176,9 +177,10 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string; esc
     const id = /movement_id=eq\.([0-9a-f-]+)/.exec(decodeURIComponent(r.request().url()))?.[1]
     return json(r, (banco.find((m) => m.movement_id === id)?.recibos ?? []).map((x) => ({ gc_id: x.gc_id })))
   })
-  await page.route(/\/rest\/v1\/rpc\/conta_recibos_control_rehacer/, (r) => {
-    const args = (r.request().postDataJSON() ?? {}) as Fila
-    escritos.push({ f: 'conta_recibos_control_rehacer', args })
+  // E9f · Lo que hace la base al confirmar una escritura de lo pagado (los disparadores e9f_recibos_al_dia): los recibos
+  // del mes, rehechos como conta_recibos_control_igualar. Se apunta como «rehace la base», no como una llamada de la pantalla.
+  const rehaceLaBase = () => {
+    escritos.push({ f: 'rehace la base', args: { p_company: null } })
     for (const m of banco.filter((y) => y.estado === 'casado' && y.party_id && y.fecha.slice(0, 7) === mes)) {
       const x = rec.recibos.find((y) => y.party_id === m.party_id)
       if (!x) continue
@@ -188,7 +190,11 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string; esc
       const cobradas = lineas.filter((l) => l.clase === 'cobrado' && !l.arrastrado)
       Object.assign(x, { cobrado_cent: cobradas.reduce((t, l) => t + Number(l.cent), 0), cobrado_el: cobradas.map((l) => String(l.fecha)).sort().at(-1) ?? null })
     }
-    return json(r, { meses: [{ mes: args.p_mes }], frase: `Recibos de ${String(args.p_mes)}: ${rec.recibos.length} (0 nuevos, 0 cambian de estado, 0 anulados).` })
+  }
+  await page.route(/\/rest\/v1\/rpc\/conta_recibos_control_rehacer/, (r) => {
+    // E9f · La pantalla ya no la llama: si la llamara, se ve en «escritos» y la prueba lo dice.
+    escritos.push({ f: 'conta_recibos_control_rehacer', args: (r.request().postDataJSON() ?? {}) as Fila })
+    return json(r, { meses: [], frase: '' })
   })
   await page.route(/\/rest\/v1\/rpc\/(conta_banco_cobro_decidir|conta_banco_cobros_datos|conta_banco_cobros_guardar)/, (r) => {
     const f = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(r.request().url())![1]
@@ -221,6 +227,7 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string; esc
         if (c) Object.assign(c, { pagado_por: 'banco', pagado_el: m.fecha })
       }
     }
+    rehaceLaBase()
     return json(r, { guardadas: banco.length, casados: banco.filter((m) => m.estado === 'casado').length, casados_importe: 0, por_confirmar: 0, por_confirmar_importe: 0, tarjeta_importe: 0, recibos: 0 })
   })
 

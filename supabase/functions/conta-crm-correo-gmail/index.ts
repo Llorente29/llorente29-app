@@ -1,17 +1,21 @@
 // supabase/functions/conta-crm-correo-gmail/index.ts
 //
-// CW2 · CRM · El Gmail de cada persona. verify_jwt = false: Google vuelve aquí sin sesión, y el repaso llega con
-// x-cron-secret; conectar y desconectar comprueban la sesión de la persona.
+// CW2/CW4 · CRM · Los Gmail conectados al CRM: el personal de cada persona y los compartidos de la cuenta (CW4).
+// verify_jwt = false: Google vuelve aquí sin sesión, y el repaso llega con x-cron-secret; conectar y desconectar
+// comprueban la sesión de la persona.
 //
-//   · POST { accion: 'conectar', cuenta, origen } (con sesión): la página de Google (leer y enviar). La vuelta es
-//     ESTA función; al terminar, el navegador vuelve a `origen` (un dominio de Sumied) + /conta/crm?correo=…
+//   · POST { accion: 'conectar', cuenta, origen, compartido?, buzon? } (con sesión): la página de Google (leer y
+//     enviar). Sin `compartido`, el Gmail de la persona; con él, uno compartido de la cuenta (solo un administrador
+//     del CRM; `buzon` para reconectar uno que ya existe). La vuelta es ESTA función; al terminar, el navegador vuelve
+//     a `origen` (un dominio de Sumied) + /conta/crm?correo=…
 //   · GET ?code&state: Google vuelve. El permiso que dura, al Vault; el buzón, «conectada», con su dirección.
-//   · POST { accion: 'desconectar', cuenta } (con sesión): se le dice a Google y se borra del Vault.
+//   · POST { accion: 'desconectar', cuenta, buzon? } (con sesión): se le dice a Google y se borra del Vault. Con
+//     `buzon`, uno compartido (un administrador).
 //   · POST { accion: 'repasar' } con x-cron-secret (el repaso de cada minuto y conta_crm_mandar_mensaje): lee lo
 //     nuevo de cada buzón (historyId; la primera vez, 30 días), lo apunta (solo lo de contactos con ficha) y manda lo
 //     que espera en la cola del correo.
 //
-// Credenciales: CRM_GMAIL_CLIENT_ID y CRM_GMAIL_CLIENT_SECRET (la app interna del Google Workspace del despacho).
+// Credenciales: CRM_GMAIL_CLIENT_ID y CRM_GMAIL_CLIENT_SECRET (la app «Sumied» del proyecto de Google Cloud).
 // En ningún registro va un permiso ni el texto de un correo. Una cuenta de demostración no manda nada.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -20,7 +24,7 @@ import { MARCAS } from '../_shared/marcas.ts'
 import { cuentaPuedeSalir, EN_LA_DEMO } from '../_shared/puerta.ts'
 import { revocar } from '../_shared/gmail/gmail.ts'
 import {
-  acceso, base64url, cambiarCodigo, correoEntero, credenciales, DIAS_PRIMERA_VEZ, FALTA_ALTA_CRM, FalloCorreo, gmail, leerMensaje,
+  acceso, base64url, CABECERAS, cambiarCodigo, correoEntero, credenciales, DIAS_PRIMERA_VEZ, FALTA_ALTA_CRM, FalloCorreo, gmail, leerMensaje,
   MENSAJES_POR_VUELTA, MINUTOS_AUTORIZAR, paginaDeGoogle, proximoIntento, sePuedeRepetir, type MensajeCrm, type MensajeGmail,
 } from './correo.ts'
 
@@ -56,7 +60,13 @@ function aSumied(origen: string | null, resultado: string, texto?: string): Resp
 
 interface Buzon {
   id: string; account_id: string; user_id: string; correo: string | null; estado: string; history_id: string | null
-  estado_oauth_at: string | null; vuelta: string | null
+  estado_oauth_at: string | null; vuelta: string | null; compartido: boolean | null
+}
+const COLUMNAS = 'id, account_id, user_id, correo, estado, history_id, estado_oauth_at, vuelta, compartido'
+
+async function esAdmin(db: SupabaseClient, cuenta: string, yo: string): Promise<boolean> {
+  const { data } = await db.rpc('conta_crm_canal_es_admin', { p_cuenta: cuenta, p_user: yo })
+  return data === true
 }
 
 // ── Conectar y desconectar (con la sesión de la persona) ───────────────────────────────────────────────────────────
@@ -70,27 +80,51 @@ async function conPersona(req: Request, db: SupabaseClient, b: Record<string, un
   const { data: perfil } = await db.from('user_profiles').select('user_id').eq('account_id', cuenta).eq('user_id', yo).eq('active', true).maybeSingle()
   if (!perfil) return mal('Esa cuenta no es la tuya.', 403)
 
+  const compartido = b.compartido === true || typeof b.buzon === 'string'
+  if (compartido && !(await esAdmin(db, cuenta, yo))) {
+    return mal('Los buzones compartidos del despacho los conecta y desconecta un administrador del CRM.', 403)
+  }
+
   if (b.accion === 'conectar') {
     if (!CRED) return mal(FALTA_ALTA_CRM)
     const origen = origenValido(b.origen)
-    if (!origen) return mal('Entra por la dirección de Sumied (app.sumied.com) para conectar tu correo.')
+    if (!origen) return mal('Entra por la dirección de Sumied (app.sumied.com) para conectar el correo.')
     const state = aleatorio()
-    const { error } = await db.from('conta_crm_canal_buzon').upsert(
-      { account_id: cuenta, user_id: yo, estado_oauth_huella: await sha256(state), estado_oauth_at: new Date().toISOString(), vuelta: origen },
-      { onConflict: 'account_id,user_id' },
-    )
+    const marca = { estado_oauth_huella: await sha256(state), estado_oauth_at: new Date().toISOString(), vuelta: origen }
+    // El buzón que se conecta: el personal de la persona (uno por persona), un compartido que ya existe (reconectar)
+    // o uno compartido nuevo (si resulta ser uno que la cuenta ya tenía, al volver se queda el de antes).
+    let previo: { id: string; correo: string | null } | null = null
+    if (typeof b.buzon === 'string') {
+      const { data } = await db.from('conta_crm_canal_buzon').select('id, correo').eq('id', b.buzon).eq('account_id', cuenta).eq('compartido', true).maybeSingle()
+      if (!data) return mal('Ese buzón compartido no es de esta cuenta.')
+      previo = data
+    } else if (!compartido) {
+      const { data } = await db.from('conta_crm_canal_buzon').select('id, correo').eq('account_id', cuenta).eq('user_id', yo).not('compartido', 'is', true).maybeSingle()
+      previo = data
+    }
+    const { error } = previo
+      ? await db.from('conta_crm_canal_buzon').update(marca).eq('id', previo.id)
+      : await db.from('conta_crm_canal_buzon').insert({ account_id: cuenta, user_id: yo, compartido, ...marca })
     if (error) return mal(`No se ha podido empezar: ${error.message}`)
-    return json({ ok: true, url: paginaDeGoogle(CRED, VUELTA, state, u?.user?.email ?? null), texto: 'Vas a Google: entra con tu cuenta del despacho y acepta ver y enviar correo.' })
+    const pista = compartido ? previo?.correo ?? null : u?.user?.email ?? null
+    return json({
+      ok: true, url: paginaDeGoogle(CRED, VUELTA, state, pista),
+      texto: compartido ? 'Vas a Google: entra con la cuenta del buzón compartido y acepta ver y enviar correo.'
+        : 'Vas a Google: entra con tu cuenta del despacho y acepta ver y enviar correo.',
+    })
   }
 
   if (b.accion === 'desconectar') {
-    const { data: bz } = await db.from('conta_crm_canal_buzon').select('id').eq('account_id', cuenta).eq('user_id', yo).maybeSingle()
-    if (!bz) return json({ ok: true, texto: 'Tu correo no estaba conectado al CRM.' })
+    const q = db.from('conta_crm_canal_buzon').select('id').eq('account_id', cuenta)
+    const { data: bz } = typeof b.buzon === 'string' ? await q.eq('id', b.buzon).eq('compartido', true).maybeSingle()
+      : await q.eq('user_id', yo).not('compartido', 'is', true).maybeSingle()
+    if (!bz) return json({ ok: true, texto: compartido ? 'Ese buzón no estaba conectado al CRM.' : 'Tu correo no estaba conectado al CRM.' })
     const { data: renovacion } = await db.rpc('conta_crm_canal_buzon_secreto', { p_buzon: bz.id })
     const avisado = typeof renovacion === 'string' && renovacion ? await revocar(fetch, renovacion) : true
     const { error } = await db.rpc('conta_crm_canal_buzon_quitar', { p_buzon: bz.id, p_estado: 'sin_conectar', p_motivo: null })
     if (error) return mal(`No se ha podido desconectar: ${error.message}`)
-    return json({ ok: true, texto: avisado ? 'Desconectado: el CRM ya no lee ni envía desde tu correo.' : 'Desconectado en Sumied. Google no ha contestado; si quieres, quita también a Sumied en tu cuenta de Google › Seguridad.' })
+    const cual = compartido ? 'ese buzón' : 'tu correo'
+    return json({ ok: true, texto: avisado ? `Desconectado: el CRM ya no lee ni envía desde ${cual}.` : 'Desconectado en Sumied. Google no ha contestado; si quieres, quita también a Sumied en la cuenta de Google › Seguridad.' })
   }
   return mal('No sé hacer eso.', 400)
 }
@@ -101,7 +135,7 @@ async function vuelta(db: SupabaseClient, url: URL): Promise<Response> {
   const state = url.searchParams.get('state') ?? ''
   const code = url.searchParams.get('code') ?? ''
   if (!/^[0-9a-f]{64}$/.test(state)) return aSumied(null, 'mal', 'Google ha vuelto sin el permiso. Vuelve a conectar tu correo desde Sumied.')
-  const { data } = await db.from('conta_crm_canal_buzon').select('id, account_id, user_id, correo, estado, history_id, estado_oauth_at, vuelta')
+  const { data } = await db.from('conta_crm_canal_buzon').select(COLUMNAS)
     .eq('estado_oauth_huella', await sha256(state)).maybeSingle()
   const bz = data as Buzon | null
   if (!bz) return aSumied(null, 'mal', 'Esta autorización ya se usó o no es de Sumied. Vuelve a conectar tu correo desde Sumied.')
@@ -117,7 +151,7 @@ async function vuelta(db: SupabaseClient, url: URL): Promise<Response> {
     if (!perfil.emailAddress) throw new FalloCorreo('otro', 'Google no ha dicho qué correo es.')
     const { error } = await db.rpc('conta_crm_canal_buzon_conectado', { p_buzon: bz.id, p_correo: perfil.emailAddress, p_renovacion: t.renovacion })
     if (error) throw new FalloCorreo('otro', error.message)
-    return aSumied(bz.vuelta, 'conectado', `Conectado: ${perfil.emailAddress}. En unos minutos verás en el CRM los correos con tus contactos.`)
+    return aSumied(bz.vuelta, 'conectado', `Conectado: ${perfil.emailAddress}. En unos minutos verás en el CRM los correos con ${bz.compartido ? 'los' : 'tus'} contactos.`)
   } catch (e) {
     return aSumied(bz.vuelta, 'mal', e instanceof Error ? e.message : String(e))
   }
@@ -166,30 +200,40 @@ async function idsNuevos(token: string, historyId: string | null): Promise<{ ids
   return { ids: [...ids], hasta: perfil.historyId ?? null }
 }
 
+/** Las direcciones del despacho (reglas de ese buzón y los demás buzones de la cuenta): no son contactos. */
+async function delDespacho(db: SupabaseClient, bz: Buzon): Promise<string[]> {
+  const [reglas, buzones] = await Promise.all([
+    db.from('conta_crm_canal_correo_regla').select('direccion').eq('buzon_id', bz.id),
+    db.from('conta_crm_canal_buzon').select('correo').eq('account_id', bz.account_id).not('correo', 'is', null),
+  ])
+  return [...(reglas.data ?? []).map((r) => r.direccion as string), ...(buzones.data ?? []).map((r) => r.correo as string)]
+}
+
 async function leerBuzon(db: SupabaseClient, bz: Buzon) {
   const token = await accesoDe(db, bz)
+  const otros = await delDespacho(db, bz)
   const { ids, hasta } = await idsNuevos(token, bz.history_id)
   // Se trabaja en tandas, y el historyId solo avanza si se ha leído todo (lo que queda, en la siguiente vuelta).
   const tanda = ids.slice(0, MENSAJES_POR_VUELTA)
   const mensajes: MensajeCrm[] = []
   for (const id of tanda) {
     const q = new URLSearchParams({ format: 'metadata' })
-    for (const h of ['From', 'To', 'Cc', 'Subject', 'Date', 'Message-ID', 'References']) q.append('metadataHeaders', h)
+    for (const h of CABECERAS) q.append('metadataHeaders', h)
     try {
       const m = await gmail<MensajeGmail>(fetch, token, `/messages/${id}?${q}`)
-      const leido = leerMensaje(m, bz.correo ?? '')
+      const leido = leerMensaje(m, bz.correo ?? '', otros)
       if (leido && leido.contactos.length) mensajes.push(leido)
     } catch (e) {
       if (e instanceof FalloCorreo && (e as FalloCorreo & { estado?: number }).estado === 404) continue // borrado entre medias
       throw e
     }
   }
-  let r = { apuntados: 0, repetidos: 0, sin_ficha: 0 }
+  let r = { apuntados: 0, repetidos: 0, sin_ficha: 0, prospectos: 0 }
   for (let i = 0; i < mensajes.length; i += 50) {
     const { data, error } = await db.rpc('conta_crm_canal_correo_apuntar', { p_buzon: bz.id, p_mensajes: mensajes.slice(i, i + 50) })
     if (error) throw new FalloCorreo('otro', error.message)
     const d = data as typeof r
-    r = { apuntados: r.apuntados + d.apuntados, repetidos: r.repetidos + d.repetidos, sin_ficha: r.sin_ficha + d.sin_ficha }
+    r = { apuntados: r.apuntados + d.apuntados, repetidos: r.repetidos + d.repetidos, sin_ficha: r.sin_ficha + d.sin_ficha, prospectos: r.prospectos + (d.prospectos ?? 0) }
   }
   const todo = ids.length <= MENSAJES_POR_VUELTA
   await db.from('conta_crm_canal_buzon').update({
@@ -265,7 +309,7 @@ async function enviar(db: SupabaseClient) {
 
 async function repasar(db: SupabaseClient) {
   const desde = new Date(Date.now() - 2 * 60_000).toISOString()
-  const { data } = await db.from('conta_crm_canal_buzon').select('id, account_id, user_id, correo, estado, history_id, estado_oauth_at, vuelta')
+  const { data } = await db.from('conta_crm_canal_buzon').select(COLUMNAS)
     .eq('estado', 'conectada').or(`sincro_at.is.null,sincro_at.lt.${desde}`).order('sincro_at', { ascending: true, nullsFirst: true }).limit(10)
   const buzones = []
   for (const bz of (data ?? []) as Buzon[]) {

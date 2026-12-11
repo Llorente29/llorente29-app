@@ -224,6 +224,11 @@ export interface FilaRecibo {
   cargo: string | null
   /** Lo del mes (sin lo arrastrado). */
   importeCent: number
+  /**
+   * E9f · Si es un recibo DEL MES: lleva algo de este mes (una cuota, un cobro), no solo lo que se debe de meses
+   * anteriores. Solo los del mes cuentan en «Se tenía que cobrar» (la fila de quien solo debe de antes se ve igual).
+   */
+  delMes: boolean
   /** Todas sus líneas, con lo arrastrado: el total del recibo. */
   totalCent: number
   cobradoCent: number
@@ -592,7 +597,7 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       clave: x.id, reciboId: x.id, numero: numero(mes, x.numero), partyId: x.party_id, nombre: x.nombre, nif: x.nif, codigo: x.codigo ?? null,
       correo: x.correo, movil: x.movil, pagador: x.pagador, sinFicha: false, mes, formaPago: x.forma_pago,
       comoPaga: x.forma_pago ? COMO_PAGA[x.forma_pago] ?? x.forma_pago : '—', cargo: cargos[0] ?? null,
-      importeCent, totalCent: lineas.filter((l) => l.clase !== 'anulada').reduce((t, l) => t + num(l.cent), 0) - pagoCent, cobradoCent: x.cobrado_cent, enCursoCent: x.mandado_cent, debeCent: debe, recargoCent: recargo,
+      importeCent, delMes: delMes.length > 0, totalCent: lineas.filter((l) => l.clase !== 'anulada').reduce((t, l) => t + num(l.cent), 0) - pagoCent, cobradoCent: x.cobrado_cent, enCursoCent: x.mandado_cent, debeCent: debe, recargoCent: recargo,
       recargoPagadoCent: anulado ? 0 : recargoPagado, arrastradoCent: arrastradoDebe, mesesAnteriores, recuperadoCent: recuperado,
       estado: x.estado, estadoTexto, tono,
       previsto: !anulado && x.previsto_cent > 0, enCurso: !anulado && x.mandado_cent > 0, cobrado: !anulado && x.cobrado_cent > 0, anulado,
@@ -633,6 +638,8 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
     const sinCargo = (c: CuotaSinFichaBd) => c.estado_gc === 'cancelled' || c.estado_gc === 'customer_approval_denied'
     const recargo = devueltas.filter((c) => !sinCargo(c)).length * RECARGO_DEVUELTO.totalCent
     const devueltoEl = devueltas.map((c) => c.devuelto_el ?? c.fecha).sort()[0] ?? null
+    // E9f · Lo del mes: sus cuotas de este mes. Lo devuelto de meses anteriores (sinFichaAntes) se debe, pero no es del mes.
+    const vivasDelMes = vivas.filter((c) => (c.fecha ?? '').slice(0, 7) === mes)
     const tono: Tono = anulado ? 'gris' : debe > 0 ? 'dev' : enCurso.length ? 'cur' : previstas.length ? 'gris' : 'ok'
     const estadoTexto = anulado ? 'Anulado' : debe > 0 ? (cobrado > 0 ? 'Devuelto en parte' : devueltoEl ? `Devuelto ${ddmm(devueltoEl)}` : 'Devuelto')
       : enCurso.length ? 'En curso' : previstas.length ? 'Previsto' : `Cobrado ${ddmm(cobradas.map((c) => c.fecha).sort().pop() ?? '')}`
@@ -640,7 +647,8 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
     filas.push({
       clave: `gc:${s.gc_cliente_id}`, reciboId: null, numero: numero(mes, s.numero), partyId: null, nombre: s.nombre, nif: s.nif, codigo: null, correo: null, movil: null,
       pagador: s.nombre, sinFicha: true, mes, formaPago: 'gocardless', comoPaga: 'GoCardless', cargo: vivas.map((c) => c.fecha).sort()[0] ?? null,
-      importeCent: vivas.reduce((t, c) => t + c.cent, 0), totalCent: vivas.reduce((t, c) => t + c.cent, 0), cobradoCent: cobrado, enCursoCent: enCurso.reduce((t, c) => t + c.cent, 0), debeCent: debe, recargoCent: recargo, recargoPagadoCent: 0, arrastradoCent: 0, mesesAnteriores: [], recuperadoCent: 0,
+      importeCent: vivasDelMes.reduce((t, c) => t + c.cent, 0), delMes: vivasDelMes.length > 0,
+      totalCent: vivas.reduce((t, c) => t + c.cent, 0), cobradoCent: cobrado, enCursoCent: enCurso.reduce((t, c) => t + c.cent, 0), debeCent: debe, recargoCent: recargo, recargoPagadoCent: 0, arrastradoCent: 0, mesesAnteriores: [], recuperadoCent: 0,
       estado: anulado ? 'anulado' : debe > 0 ? 'devuelto' : 'cobrado', estadoTexto, tono,
       previsto: previstas.length > 0, enCurso: enCurso.length > 0, cobrado: cobrado > 0, anulado,
       facturas: [], facturaTexto: anulado ? '—' : cobrado > 0 && debe === 0 ? 'Por facturar' : 'Al cobrarse', facturaDetalle: null,
@@ -793,15 +801,21 @@ export interface Cifras {
   recuperado: { cent: number; recibos: number }
 }
 
-/** Las cinco cifras de arriba, de todas las filas del mes (no de las filtradas). */
+/**
+ * Las cinco cifras de arriba, de todas las filas del mes (no de las filtradas). E9f · «Se tenía que cobrar» cuenta solo los
+ * recibos DEL MES (delMes): el de quien solo debe de meses anteriores —el «Sin número» de un cliente sin recibo este mes, o
+ * el que la lectura hace con solo lo arrastrado— no es un recibo que se tuviera que cobrar este mes (sumaba 1 recibo con
+ * 0 €). Lo que debe sí cuenta en «Devuelto: te deben».
+ */
 export function cifras(fs: readonly FilaRecibo[]): Cifras {
   const vivos = fs.filter((f) => !f.anulado)
+  const delMes = vivos.filter((f) => f.delMes)
   const cob = vivos.filter((f) => f.cobradoCent > 0)
   const cur = vivos.filter((f) => f.enCurso)
   const dev = vivos.filter((f) => f.debeCent > 0)
   const rec = vivos.filter((f) => f.recuperadoCent > 0)
   return {
-    seTenia: { cent: vivos.reduce((s, f) => s + f.importeCent, 0), recibos: vivos.length, clientes: new Set(vivos.map((f) => f.partyId ?? f.clave)).size },
+    seTenia: { cent: delMes.reduce((s, f) => s + f.importeCent, 0), recibos: delMes.length, clientes: new Set(delMes.map((f) => f.partyId ?? f.clave)).size },
     cobrado: { cent: cob.reduce((s, f) => s + f.cobradoCent, 0), recibos: cob.length, conFactura: cob.filter((f) => f.facturas.length > 0).length },
     enCurso: { cent: cur.reduce((s, f) => s + f.enCursoCent, 0), recibos: cur.length },
     devuelto: { cent: dev.reduce((s, f) => s + f.debeCent, 0), recibos: dev.length },
