@@ -1,0 +1,81 @@
+// tests/unit/modules/conta/crm/tareas/modelo.test.ts
+//
+// CRM05 · Las cuentas de la pantalla de tareas: el grupo de «Mis tareas» en Madrid, el progreso, el tiempo, la ruta de
+// un archivo y la raya «Nuevos mensajes».
+import { describe, expect, it } from 'vitest'
+import {
+  agruparPorPlazo, diaMadrid, plazo, primeroSinLeer, progreso, rutaArchivo, tiempo, type Comentario,
+} from '@/modules/conta/crm/tareas/modelo'
+
+// Miércoles 9/12/2026 a las 10:00 de Madrid (09:00 UTC).
+const AHORA = new Date('2026-12-09T09:00:00Z')
+
+describe('plazo', () => {
+  it('vencida es la que pasó su hora; hoy, la de más tarde hoy en Madrid', () => {
+    expect(plazo({ estado: 'pendiente', vence_at: '2026-12-09T08:59:00Z' }, AHORA)).toBe('vencidas')
+    expect(plazo({ estado: 'pendiente', vence_at: '2026-12-09T22:30:00Z' }, AHORA)).toBe('hoy') // 23:30 en Madrid
+    expect(plazo({ estado: 'pendiente', vence_at: '2026-12-09T23:30:00Z' }, AHORA)).toBe('semana') // ya jueves en Madrid
+  })
+  it('esta semana acaba el domingo', () => {
+    expect(plazo({ estado: 'en_curso', vence_at: '2026-12-13T20:00:00Z' }, AHORA)).toBe('semana')
+    expect(plazo({ estado: 'en_curso', vence_at: '2026-12-14T08:00:00Z' }, AHORA)).toBe('despues')
+  })
+  it('un domingo, «esta semana» es solo el domingo', () => {
+    const domingo = new Date('2026-12-13T09:00:00Z')
+    expect(plazo({ estado: 'pendiente', vence_at: '2026-12-14T09:00:00Z' }, domingo)).toBe('despues')
+  })
+  it('sin fecha y cerradas', () => {
+    expect(plazo({ estado: 'esperando', vence_at: null }, AHORA)).toBe('sin_fecha')
+    expect(plazo({ estado: 'hecha', vence_at: '2026-12-01T09:00:00Z' }, AHORA)).toBe('cerradas')
+    expect(plazo({ estado: 'cancelada', vence_at: null }, AHORA)).toBe('cerradas')
+  })
+})
+
+describe('agruparPorPlazo', () => {
+  it('en el orden de siempre, sin grupos vacíos y sin perder ninguna', () => {
+    const t = [
+      { id: 'a', estado: 'pendiente' as const, vence_at: null },
+      { id: 'b', estado: 'pendiente' as const, vence_at: '2026-12-01T09:00:00Z' },
+      { id: 'c', estado: 'hecha' as const, vence_at: null },
+      { id: 'd', estado: 'pendiente' as const, vence_at: '2026-12-09T15:00:00Z' },
+    ]
+    const g = agruparPorPlazo(t, AHORA)
+    expect(g.map((x) => x.clave)).toEqual(['vencidas', 'hoy', 'sin_fecha', 'cerradas'])
+    expect(g.flatMap((x) => x.tareas).length).toBe(t.length)
+  })
+})
+
+describe('textos', () => {
+  it('progreso, tiempo y día en Madrid', () => {
+    expect(progreso(5, 14)).toEqual({ texto: '5 de 14', porcentaje: 36 })
+    expect(progreso(0, 0)).toEqual({ texto: '', porcentaje: 0 })
+    expect(tiempo(85)).toBe('1 h 25 min')
+    expect(tiempo(120)).toBe('2 h')
+    expect(tiempo(0)).toBe('0 min')
+    expect(diaMadrid(new Date('2026-12-31T23:30:00Z'))).toBe('2027-01-01')
+  })
+  it('la ruta del archivo empieza por la cuenta (la política del bucket lo mira) y limpia el nombre', () => {
+    const r = rutaArchivo('c01a0000-0000-4000-8000-00000000000a', 'tarea', 't1', 'Modelo 303 1.º trimestre (copia).pdf', 'u1')
+    expect(r).toBe('c01a0000-0000-4000-8000-00000000000a/tarea/t1/u1-Modelo_303_1._trimestre_copia_.pdf')
+    expect(rutaArchivo('c', 'conversacion', 'x', '###', 'u')).toBe('c/conversacion/x/u-archivo')
+  })
+})
+
+describe('primeroSinLeer', () => {
+  const c = (id: string, autor: string, at: string, extra: Partial<Comentario> = {}): Comentario => ({
+    id, tipo: 'mensaje', autor_id: autor, autor: autor, texto: id, menciones: [], menciona_equipos: [], respuesta_a: null,
+    reacciones: {}, datos: {}, editado_at: null, borrado_at: null, creado_at: at, archivos: [], objeto: 'tarea', objeto_id: 't',
+    leido_hasta: '2026-12-09T09:00:00Z', ...extra,
+  })
+  it('el más antiguo de otros después de lo leído; lo mío y lo de sistema no cuentan', () => {
+    const lista = [ // del más nuevo al más antiguo, como la base
+      c('4', 'otro', '2026-12-09T09:30:00Z'),
+      c('3', 'yo', '2026-12-09T09:20:00Z'),
+      c('2', 'otro', '2026-12-09T09:10:00Z'),
+      c('s', 'otro', '2026-12-09T09:05:00Z', { tipo: 'sistema' }),
+      c('1', 'otro', '2026-12-09T08:00:00Z'),
+    ]
+    expect(primeroSinLeer(lista, 'yo')).toBe('2')
+    expect(primeroSinLeer(lista.map((x) => ({ ...x, leido_hasta: '2026-12-09T10:00:00Z' })), 'yo')).toBeNull()
+  })
+})
