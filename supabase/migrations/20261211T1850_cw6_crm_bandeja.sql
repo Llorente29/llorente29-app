@@ -84,7 +84,7 @@ language sql stable security invoker set search_path = public as $$
        order by m.momento_at desc limit 1) u on true
     left join lateral (
       select bool_or(m.adjuntos) as adjuntos, count(*)::integer as mensajes,
-             (select array_agg(distinct e order by e) from public.conta_crm_canal_mensaje m2, unnest(m2.etiquetas) e
+             (select array_agg(distinct e collate "C" order by e collate "C") from public.conta_crm_canal_mensaje m2, unnest(m2.etiquetas) e
                where m2.conversacion_id = c.id) as etiquetas
         from public.conta_crm_canal_mensaje m where m.conversacion_id = c.id) a on true
     left join public.conta_crm_registro r on r.id = c.registro_id
