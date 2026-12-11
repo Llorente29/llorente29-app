@@ -44,15 +44,17 @@ async function leerParadas(empresa: string): Promise<Parada[]> {
   return (data ?? []) as unknown as Parada[]
 }
 
-type FilaBanco = { movement_id: string; recargo: number | string | null; cobro: number | string | null }
+type FilaBanco = { movement_id: string; recargo: number | string | null; cobro: number | string | null; paga_facturas?: string[] | null }
 
 /** Paso 3 · Las entradas del banco casadas del mes, con lo que dejó K14: el recargo y lo que es cobro del mes. */
 async function leerCobrosBanco(empresa: string, mes: string): Promise<CobroBancoBd[]> {
-  const { data, error } = await tabla('conta_banco_cobro').select('movement_id, recargo, cobro')
+  // K14f · Y las facturas ya hechas que paga cada una (paga_facturas, la 20261210T2329).
+  const { data, error } = await tabla('conta_banco_cobro').select('movement_id, recargo, cobro, paga_facturas')
     .eq('company_id', empresa).eq('mes', `${mes}-01`).eq('estado', 'casado')
   if (error) throw new Error(mensaje('No se han podido leer los cobros del banco', error))
   return ((data ?? []) as unknown as FilaBanco[]).map((b) => ({
     movementId: b.movement_id, recargoCent: Math.round(Number(b.recargo ?? 0) * 100), cobroCent: Math.round(Number(b.cobro ?? 0) * 100),
+    ...(b.paga_facturas?.length ? { facturas: b.paga_facturas } : {}),
   }))
 }
 
