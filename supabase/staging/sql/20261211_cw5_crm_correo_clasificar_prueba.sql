@@ -17,8 +17,9 @@
 --   3. Clasificar (c2): crear prospecto (lo hablado pasa a su historial), «es de esta ficha», ignorar remitente (y no
 --      vuelve a entrar), ignorar dominio (quita todas las suyas), no deja ignorar gmail entero; quitar un bloqueado.
 --   4. La limpieza: prospectos creados por el correo solo → archivados; su conversación pasa a «Cliente», «Por
---      clasificar» o fuera; los tocados por una persona no se tocan.
---   5. La vuelta atrás: el correo queda como lo dejó la CW4.
+--      clasificar» o cerrada (organismos; lo nuevo suyo no la reabre); los tocados por una persona no se tocan.
+--   5. La vuelta atrás: el correo queda como lo dejó la CW4, y la limpieza deshecha (fichas, conversaciones, avisos y
+--      buzón como estaban).
 
 begin;
 set local statement_timeout = '60s';
@@ -251,13 +252,25 @@ begin
     raise exception 'PRUEBA CW5 · 4: el prospecto que era cliente no pasó a «Cliente».';
   end if;
   if (select registro_id from public.conta_crm_canal_conversacion where contacto = 'viejo.cw5@example.org') is not null
-     or exists (select 1 from public.conta_crm_canal_conversacion where contacto = 'info@correo.aeat.es')
+     or (select coalesce(registro_id::text, 'sin ficha') || '|' || estado from public.conta_crm_canal_conversacion where contacto = 'info@correo.aeat.es') <> 'sin ficha|cerrada'
      or (select registro_id from public.conta_crm_canal_conversacion where contacto = 'trabajado.cw5@example.org') <> d
      or (select hecha_at from public.conta_crm_tarea where id = t) is null then
     raise exception 'PRUEBA CW5 · 4: las conversaciones o el aviso no quedaron bien.';
   end if;
+  insert into _p values ('viejo', b), ('tarea_vieja', t);
+  -- Lo nuevo de un organismo cuya conversación quedó cerrada no la reabre.
+  r := public.conta_crm_canal_correo_apuntar((select id from _p where clave = 'buzon'), jsonb_build_array(
+    jsonb_build_object('id', 'cw5-aeat2@example.org', 'direccion', 'entrada', 'de', 'info@correo.aeat.es', 'nuestras', jsonb_build_array('contacto.cw5@despacho.example.com'),
+      'asunto', 'Otra', 'texto', 'x', 'ts', now()::text, 'contactos', jsonb_build_array('info@correo.aeat.es'))));
+  if (r->>'apuntados')::int <> 0 or (select estado from public.conta_crm_canal_conversacion where contacto = 'info@correo.aeat.es') <> 'cerrada' then
+    raise exception 'PRUEBA CW5 · 4: un organismo reabrió su conversación cerrada: %', r;
+  end if;
   raise notice 'PRUEBA CW5 · 4: bien.';
 end $$;
+-- Un buzón en «prospecto» antes de la tanda: lo apunta y lo pasa a «clasificar» (lo hace la 1705 fuera de la función).
+update public.conta_crm_canal_buzon set desconocidos = 'prospecto' where id = (select id from _p where clave = 'buzon');
+insert into public.conta_crm_canal_cw5_limpieza (que, id) values ('buzon', (select id from _p where clave = 'buzon'));
+update public.conta_crm_canal_buzon set desconocidos = 'clasificar' where id = (select id from _p where clave = 'buzon');
 
 -- 5 · La vuelta atrás.
 \i supabase/vuelta-atras/20261211T1705_cw5_crm_correo_clasificar.down.sql
@@ -266,8 +279,18 @@ do $$ begin
      or to_regprocedure('public.conta_crm_canal_clasificar(uuid,text,uuid)') is not null
      or to_regprocedure('public._conta_crm_canal_cw5_limpiar(timestamptz)') is not null
      or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_crm_canal_conversacion' and column_name = 'cliente_nombre')
+     or to_regclass('public.conta_crm_canal_cw5_limpieza') is not null
      or exists (select 1 from public.conta_crm_canal_buzon where desconocidos = 'clasificar') then
     raise exception 'PRUEBA CW5 · 5: la vuelta atrás dejó cosas del CW5.';
+  end if;
+  -- La limpieza, deshecha: la ficha viva otra vez, su conversación con ella y sin contestar, su aviso abierto, el buzón
+  -- en «prospecto».
+  if (select archivado_at from public.conta_crm_registro where id = (select id from _p where clave = 'viejo')) is not null
+     or (select registro_id::text || '|' || estado from public.conta_crm_canal_conversacion where contacto = 'viejo.cw5@example.org')
+        <> (select id from _p where clave = 'viejo')::text || '|sin_contestar'
+     or (select hecha_at from public.conta_crm_tarea where id = (select id from _p where clave = 'tarea_vieja')) is not null
+     or (select desconocidos from public.conta_crm_canal_buzon where id = (select id from _p where clave = 'buzon')) <> 'prospecto' then
+    raise exception 'PRUEBA CW5 · 5: la vuelta atrás no deshizo la limpieza.';
   end if;
   if (select prosrc from pg_proc where oid = 'public.conta_crm_canal_correo_apuntar(uuid,jsonb)'::regprocedure) like '%por_clasificar%'
      or (select prosrc from pg_proc where oid = 'public.conta_crm_canal_buzon_ajustar(uuid,text)'::regprocedure) like '%clasificar%' then

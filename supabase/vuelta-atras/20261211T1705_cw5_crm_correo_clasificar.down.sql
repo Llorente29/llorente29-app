@@ -2,8 +2,23 @@
 --
 -- CW5 · La vuelta atrás de «Por clasificar»: deja el correo como lo dejó la CW4. Los buzones en «clasificar» pasan a
 -- «ignorar» (lo prudente: no crea nada), se quitan los bloqueados, las columnas y funciones nuevas, y las dos cambiadas
--- vuelven a su texto de la CW4. La limpieza NO se deshace sola: los prospectos archivados se recuperan uno a uno con
--- conta_crm_recuperar durante 30 días, y las conversaciones sin ficha se quedan en la bandeja.
+-- vuelven a su texto de la CW4. La limpieza se deshace con lo que apuntó (conta_crm_canal_cw5_limpieza): las fichas
+-- vuelven a estar vivas, las conversaciones a su ficha y su estado, los avisos abiertos y el buzón a «prospecto».
+
+do $$ begin
+  if to_regclass('public.conta_crm_canal_cw5_limpieza') is not null then
+    perform set_config('conta_crm.origen', 'correo', true);
+    update public.conta_crm_registro g set archivado_at = null
+      from public.conta_crm_canal_cw5_limpieza l where l.que = 'ficha' and l.id = g.id and g.archivado_at is not null;
+    update public.conta_crm_canal_conversacion c
+       set registro_id = l.registro_id, estado = l.estado, avisada_at = l.avisada_at, aviso_tarea_id = l.aviso_tarea_id
+      from public.conta_crm_canal_cw5_limpieza l where l.que = 'conversacion' and l.id = c.id;
+    update public.conta_crm_tarea t set hecha_at = null, hecha_por = null
+      from public.conta_crm_canal_cw5_limpieza l where l.que = 'tarea' and l.id = t.id;
+    update public.conta_crm_canal_buzon b set desconocidos = 'prospecto'
+      from public.conta_crm_canal_cw5_limpieza l where l.que = 'buzon' and l.id = b.id and b.desconocidos = 'clasificar';
+  end if;
+end $$;
 
 update public.conta_crm_canal_buzon set desconocidos = 'ignorar' where desconocidos = 'clasificar';
 alter table public.conta_crm_canal_buzon drop constraint if exists conta_crm_canal_buzon_desconocidos_check;
@@ -23,6 +38,7 @@ drop function if exists public._conta_crm_canal_cliente(uuid, text);
 drop function if exists public._conta_crm_canal_correo_de_serie(text);
 drop function if exists public._conta_crm_canal_correo_encaja(text, text);
 drop table if exists public.conta_crm_canal_correo_bloqueo;
+drop table if exists public.conta_crm_canal_cw5_limpieza;
 drop index if exists public.conta_crm_canal_conversacion_sin_ficha;
 alter table public.conta_crm_canal_conversacion drop column if exists cliente_party_id;
 alter table public.conta_crm_canal_conversacion drop column if exists cliente_nombre;

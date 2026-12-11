@@ -17,7 +17,7 @@
 --     proveedor público como gmail.com).
 --   · LIMPIEZA (pide «autorizo»): los prospectos que creó el correo solo, sin que nadie los tocara, se ARCHIVAN (se
 --     recuperan 30 días) y sus conversaciones pasan a «Por clasificar» o a «Cliente»; las de organismos y servicios se
---     quitan de la bandeja. Sus avisos «Contestar a …» abiertos se dan por hechos. El buzón que estaba en «prospecto»
+--     cierran (salen de la bandeja). Todo queda apuntado para que la vuelta atrás lo deje como estaba. Sus avisos «Contestar a …» abiertos se dan por hechos. El buzón que estaba en «prospecto»
 --     pasa a «Por clasificar».
 --
 -- Añade: columnas que admiten nulos en la conversación, la tabla de bloqueados y funciones nuevas. Cambia en caliente
@@ -167,7 +167,7 @@ select public._respaldar_funcion('public.conta_crm_canal_correo_apuntar(uuid,jso
 -- 9 · Apuntar lo leído de un buzón (lo llama conta-crm-correo-gmail).
 --   p_mensajes: [{id, gmail_id, hilo, direccion, de, nombre, para[], nuestras[], masivo, asunto, texto, ts, contactos[], referencias}]
 --   · Con ficha: como siempre.
---   · Sin ficha y ya en la bandeja (por clasificar o cliente): se sigue apuntando ahí, también lo que sale.
+--   · Sin ficha y ya en la bandeja (por clasificar o cliente, sin cerrar): se sigue apuntando ahí, también lo que sale.
 --   · Sin ficha y nuevo: fuera si sale, si es masivo, si el buzón ignora, si está bloqueado, si es de serie o si es un
 --     compañero. Si no: un cliente que ya existe → conversación «Cliente»; si el buzón dice «prospecto» → prospecto;
 --     si dice «clasificar» → conversación «Por clasificar».
@@ -206,7 +206,8 @@ begin
       if v_contacto !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then v_sin := v_sin + 1; continue; end if;
       -- Ya en la bandeja sin ficha: se sigue apuntando ahí.
       select cv.id into v_previa from public.conta_crm_canal_conversacion cv
-       where cv.account_id = b.account_id and cv.canal = 'correo' and cv.contacto = v_contacto and cv.registro_id is null;
+       where cv.account_id = b.account_id and cv.canal = 'correo' and cv.contacto = v_contacto and cv.registro_id is null
+         and cv.estado <> 'cerrada';
       if v_previa is null then
         select array_agg(lower(btrim(x))) into v_nuestras from jsonb_array_elements_text(coalesce(m->'nuestras', '[]'::jsonb)) x;
         v_nuestras := coalesce(v_nuestras, '{}') || coalesce(b.correo, '');
@@ -356,14 +357,31 @@ grant execute on function public.conta_crm_canal_bloqueo_borrar(uuid) to authent
 -- 12 · LIMPIEZA de lo que el correo creó solo antes de esta tanda (pide «autorizo»).
 --   Prospectos con origen «correo», creados por el servidor (sin autor), sin archivar, de antes de p_hasta (al aplicar: todo lo de antes) y que nadie
 --   ha tocado (en su historial solo hay correos, el alta y el aviso de contestar). Se archivan (30 días para
---   recuperarlos) y su conversación queda sin ficha: «Cliente» si lo es, «Por clasificar» si no, o fuera si es de
---   serie. Sus avisos abiertos se dan por hechos. Se queda como función (solo el servidor) para poder probarla con
+--   recuperarlos) y su conversación queda sin ficha: «Cliente» si lo es, «Por clasificar» si no, o cerrada (fuera de
+--   la bandeja) si es de serie. Todo queda apuntado en conta_crm_canal_cw5_limpieza para la vuelta atrás. Sus avisos abiertos se dan por hechos. Se queda como función (solo el servidor) para poder probarla con
 --   datos. Y, fuera de la función (para que el analizador lo vea y pida «autorizo»), el buzón en «prospecto» pasa a
 --   «clasificar».
+-- Lo que cambia la limpieza, fila a fila, para que la vuelta atrás lo deje como estaba (solo el servidor).
+create table if not exists public.conta_crm_canal_cw5_limpieza (
+  que text not null check (que in ('ficha', 'conversacion', 'tarea', 'buzon')),
+  id uuid not null,
+  registro_id uuid,
+  estado text,
+  avisada_at timestamptz,
+  aviso_tarea_id uuid,
+  hecho_at timestamptz not null default now(),
+  primary key (que, id)
+);
+comment on table public.conta_crm_canal_cw5_limpieza is
+  'CW5 · Lo que cambió la limpieza del correo (fichas archivadas, conversaciones, avisos y buzones), para la vuelta atrás.';
+alter table public.conta_crm_canal_cw5_limpieza enable row level security;
+revoke all on public.conta_crm_canal_cw5_limpieza from anon, authenticated;
+grant all on public.conta_crm_canal_cw5_limpieza to service_role;
+
 create or replace function public._conta_crm_canal_cw5_limpiar(p_hasta timestamptz)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  r record; v_cli_nombre text; v_cli_party uuid; n_arch int := 0; n_cli int := 0; n_cla int := 0; n_fuera int := 0;
+  r record; v_cli_nombre text; v_cli_party uuid; v_serie boolean; n_arch int := 0; n_cli int := 0; n_cla int := 0; n_fuera int := 0;
 begin
   perform set_config('conta_crm.origen', 'correo', true);
   for r in
@@ -373,18 +391,25 @@ begin
                         where a.registro_id = g.id and a.tipo not in ('correo_entrada', 'correo_salida', 'sistema', 'tarea'))
      for update of g
   loop
+    insert into public.conta_crm_canal_cw5_limpieza (que, id) values ('ficha', r.id) on conflict do nothing;
+    insert into public.conta_crm_canal_cw5_limpieza (que, id)
+    select 'tarea', t.id from public.conta_crm_tarea t where t.registro_id = r.id and t.hecha_at is null on conflict do nothing;
     update public.conta_crm_tarea set hecha_at = now() where registro_id = r.id and hecha_at is null;
-    if public._conta_crm_canal_correo_de_serie(r.correo) is not null then
-      delete from public.conta_crm_canal_conversacion where registro_id = r.id and canal = 'correo';
-      n_fuera := n_fuera + 1;
-    else
+    insert into public.conta_crm_canal_cw5_limpieza (que, id, registro_id, estado, avisada_at, aviso_tarea_id)
+    select 'conversacion', c.id, c.registro_id, c.estado, c.avisada_at, c.aviso_tarea_id
+      from public.conta_crm_canal_conversacion c where c.registro_id = r.id and c.canal = 'correo' on conflict do nothing;
+    v_serie := public._conta_crm_canal_correo_de_serie(r.correo) is not null;
+    v_cli_nombre := null; v_cli_party := null;
+    if not v_serie then
       select k.nombre, k.party_id into v_cli_nombre, v_cli_party from public._conta_crm_canal_cliente(r.account_id, r.correo) k;
-      update public.conta_crm_canal_conversacion
-         set registro_id = null, avisada_at = null, aviso_tarea_id = null,
-             cliente_nombre = left(v_cli_nombre, 200), cliente_party_id = v_cli_party
-       where registro_id = r.id and canal = 'correo';
-      if v_cli_nombre is not null then n_cli := n_cli + 1; else n_cla := n_cla + 1; end if;
     end if;
+    -- Sin ficha; las de organismos y servicios, además cerradas (fuera de la bandeja; lo nuevo suyo no entra).
+    update public.conta_crm_canal_conversacion
+       set registro_id = null, avisada_at = null, aviso_tarea_id = null,
+           estado = case when v_serie then 'cerrada' else estado end,
+           cliente_nombre = left(v_cli_nombre, 200), cliente_party_id = v_cli_party
+     where registro_id = r.id and canal = 'correo';
+    if v_serie then n_fuera := n_fuera + 1; elsif v_cli_nombre is not null then n_cli := n_cli + 1; else n_cla := n_cla + 1; end if;
     update public.conta_crm_registro set archivado_at = now() where id = r.id;
     n_arch := n_arch + 1;
   end loop;
@@ -398,4 +423,6 @@ begin
   raise notice 'CW5 · limpieza: %', r;
 end $$;
 
+insert into public.conta_crm_canal_cw5_limpieza (que, id)
+select 'buzon', id from public.conta_crm_canal_buzon where desconocidos = 'prospecto' on conflict do nothing;
 update public.conta_crm_canal_buzon set desconocidos = 'clasificar' where desconocidos = 'prospecto';
