@@ -41,6 +41,15 @@ export interface Parametros {
   descendientes: { importes: [number, number, number, number]; menor3: number }
   /** Mínimo por ascendientes (art. 59): mayor de 65 y el aumento por mayor de 75. */
   ascendientes: { importe: number; mayor75: number }
+  /** Arts. 51–52: reducción por aportaciones a sistemas de previsión social. */
+  previsionSocial: {
+    porcentajeRendimientos: number
+    general: number
+    incremento: number
+    autonomos: number
+    /** Lo que puede aportar el trabajador al plan de empleo según la contribución de la empresa (CE) y su sueldo bruto. */
+    coeficientes: { rntUmbral: number; tramos: { hastaCe: number | null; base: number; desdeCe: number; factor: number; maximo: number }[]; altos: { factor: number; maximo: number } }
+  }
   /** Art. 81: deducción por maternidad, al mes y por hijo, tope anual, aumento por alta y guardería. */
   maternidad: { mes: number; anual: number; alta: number; guarderia: number }
   /** Art. 19.2.f: otros gastos deducibles del trabajo. */
@@ -97,6 +106,22 @@ export const PARAMETROS_2025: Parametros = {
   minimoContribuyente: 5_550_00,
   incrementoMayor65: 1_150_00,
   incrementoMayor75: 1_400_00,
+  // Arts. 51 y 52; manual práctico de Renta 2025 (cuadro resumen de reducciones).
+  previsionSocial: {
+    porcentajeRendimientos: 30,
+    general: 1_500_00,
+    incremento: 8_500_00,
+    autonomos: 4_250_00,
+    coeficientes: {
+      rntUmbral: 60_000_00,
+      tramos: [
+        { hastaCe: 500_00, base: 0, desdeCe: 0, factor: 2.5, maximo: 1_250_00 },
+        { hastaCe: 1_500_00, base: 1_250_00, desdeCe: 500_00, factor: 0.25, maximo: 1_500_00 },
+        { hastaCe: null, base: 0, desdeCe: 0, factor: 1, maximo: 4_250_00 },
+      ],
+      altos: { factor: 1, maximo: 4_250_00 },
+    },
+  },
   // Art. 81 (redacción de la Ley 7/2024 desde 2023).
   maternidad: { mes: 100_00, anual: 1_200_00, alta: 150_00, guarderia: 1_000_00 },
   // Arts. 58 y 59.

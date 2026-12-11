@@ -153,3 +153,23 @@ describe('Deducciones familiares: maternidad (art. 81) y cuidado de ascendientes
     expect(r['0564']).toBe(773_25)
   })
 })
+
+describe('Planes de pensiones (arts. 51–52)', () => {
+  const sueldo = { '0003': 30_000_00 }
+  it('1.500 € de límite general aunque aporte más', () => {
+    const r = calcular(sueldo, { edad: 45, ccaa: 'MADRID', previsionSocial: { propias: 3_000_00 } }, P).casillas
+    expect(r['0468']).toBe(1_500_00)
+    expect(r['0492']).toBe(1_500_00)
+  })
+  it('la empresa y el trabajador suben el límite (coeficiente 2,5 con contribución ≤ 500 €)', () => {
+    const r = calcular(sueldo, { edad: 45, ccaa: 'MADRID', previsionSocial: { propias: 1_500_00, empresa: 400_00, trabajadorEmpleo: 2_000_00, sueldoBruto: 30_000_00 } }, P).casillas
+    // trabajador: máx. 400 × 2,5 = 1.000; total 1.500 + 400 + 1.000
+    expect(r['0467']).toBe(2_900_00)
+    expect(r['0468']).toBe(2_900_00)
+  })
+  it('nunca más del 30 % de los rendimientos del trabajo y actividades', () => {
+    const r = calcular({ '0003': 4_000_00 }, { edad: 45, ccaa: 'MADRID', previsionSocial: { propias: 1_500_00 } }, P).casillas
+    // rendimiento neto del trabajo 4.000 − 2.000 de otros gastos = 2.000 → 30 % = 600
+    expect(r['0468']).toBe(600_00)
+  })
+})
