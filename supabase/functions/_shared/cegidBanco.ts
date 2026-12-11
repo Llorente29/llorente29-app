@@ -21,6 +21,7 @@
 
 import { baseConRetencion, baseDelCobro, cobradoAlCerrar, proponerConcepto, conceptoAprobado, mesDelCobro, conceptoDeCodigo, CONCEPTOS_CEGID, palabrasNombre, TABLA_QBO, type CobroParaMandar, type LineaIncidencia, type TablaConceptos } from './cegidMandar.ts'
 import { cifrasDeLineas } from './factura/partirCobro.ts'
+import { fraseFacturas } from './cobro/porBanco.ts'
 
 /**
  * Respuesta 8 (Julio, 27/11) · Las vías del banco que no son cobros de un cliente: «otra» (Uber, Decathlon, descuentos,
@@ -84,6 +85,11 @@ export interface CobroBanco {
   etapa?: string | null
   falta?: string | null
   decision: DecisionBanco | null
+  /**
+   * K14f · Las facturas ya hechas que paga (conta_banco_cobro.paga_facturas, «2026/1/2746»): el cobro paga esa factura y no
+   * se hace otra. Lo dice el motor de lo cobrado por el banco; una decisión de una persona manda sobre esto.
+   */
+  pagaFacturas?: readonly string[] | null
 }
 export type EstadoBanco = 'listo' | 'ya_mandado' | 'paga_factura' | 'no_es_cobro' | 'suplido_recibido' | 'simplificada' | 'para_julio' | 'espera' | 'parar'
 export interface LineaBanco extends LineaIncidencia { clave: string; parte: 'recibo' | 'recargo' | 'decision'; reciboGcId: string | null }
@@ -209,6 +215,12 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
     if (typeof l === 'string') return parar(`No se puede facturar: ${l}.`)
     return cerrar([l], d.cliente, { pagaFacturaCent: partesCent },
       `Se factura con el concepto ${l.concepto.codigo}${partes.length ? `; ${eur(partesCent)} pagan ${partes.length > 1 ? 'las facturas' : 'la factura'} ${lista}, que ya ${partes.length > 1 ? 'existen' : 'existe'}` : ''}${quien}.`)
+  }
+
+  // K14f · El cobro paga una factura ya hecha (en Sumied o en ERP10): no sale nunca otra. Se factura lo que se cobra, y
+  // esto ya está facturado.
+  if (c.tipo === 'banco' && c.pagaFacturas?.length) {
+    return { ...base, estado: 'paga_factura', porque: `${fraseFacturas(c.pagaFacturas)}, que ya ${c.pagaFacturas.length > 1 ? 'existen' : 'existe'}: no se vuelve a facturar.`, pagaFacturaCent: total }
   }
 
   if (c.tipo === 'tarjeta') {

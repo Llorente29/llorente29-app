@@ -93,7 +93,25 @@ describe('E9b · las filas de «Recibos y cobros»', () => {
     const f = por(3)
     expect(f).toMatchObject({ debeCent: 27830, recargoCent: 400, estadoTexto: 'Devuelto 04/12', motivo: 'Sin saldo en la cuenta', fase: 'aviso', dondeVa: 'Aviso 2 de 3', facturaTexto: 'Al cobrarse' })
     expect(f.quePasa).toBe('Hoy tocaría el último aviso: «Reclamar solo» está apagado')
-    expect(f.seguimiento.filter((p) => p.tipo === 'fut').map((p) => p.que)).toEqual(['Aviso 3, el último', 'Lo decide QBO'])
+    expect(f.seguimiento.filter((p) => p.tipo === 'fut').map((p) => p.que)).toEqual(['Lo decide el despacho', 'Aviso 3, el último'])
+  })
+
+  it('E9b · paso 5 · el seguimiento, de lo más nuevo a lo más viejo: lo que viene arriba, después lo último que ha pasado', () => {
+    const f = por(3)
+    const fechas = f.seguimiento.map((p) => p.el ?? '')
+    expect(fechas).toEqual([...fechas].sort().reverse())
+    expect(f.seguimiento.slice(0, 2).every((p) => p.tipo === 'fut')).toBe(true)
+    expect(f.seguimiento.at(-1)?.que).toBe('GoCardless lo intenta cobrar')
+    // Y el del 09/12 (cobrado por el banco), arriba: no hay que desplazarse para verlo.
+    expect(por(4).seguimiento[0].el).toBe('2026-12-09')
+  })
+
+  it('E9b · paso 5 · «Lo decide …» dice el nombre del despacho de la cuenta, nunca «QBO» escrito a mano', () => {
+    const f = construirFilas(RECIBOS, IMPAGADOS, 'Gestoría Inventada Sur').find((y) => y.reciboId === 'r3')!
+    expect(f.seguimiento[0]).toMatchObject({ que: 'Lo decide Gestoría Inventada Sur', tipo: 'fut' })
+    expect(construirFilas(RECIBOS, IMPAGADOS, 'Gestoría Inventada Sur').find((y) => y.reciboId === 'r6')!.dondeVa).toBe('Lo decide Gestoría Inventada Sur')
+    expect(construirFilas(RECIBOS, IMPAGADOS, '   ').find((y) => y.reciboId === 'r6')!.dondeVa).toBe('Lo decide el despacho')
+    expect(JSON.stringify(construirFilas(RECIBOS, IMPAGADOS))).not.toContain('QBO')
   })
 
   it('el pago se reconoce solo: lo pagado por el banco no se debe', () => {
@@ -133,8 +151,8 @@ describe('E9b · las filas de «Recibos y cobros»', () => {
     expect(f.lineas.at(-1)).toMatchObject({ cent: 4540, estado: 'Cobrado' })
   })
 
-  it('lo que el cliente reclamó a su banco lo decide QBO', () => {
-    expect(por(6)).toMatchObject({ dondeVa: 'Lo decide QBO', quePasa: 'Reclamó a su banco: no se avisa solo', motivo: 'El cliente lo reclamó a su banco' })
+  it('lo que el cliente reclamó a su banco lo decide el despacho', () => {
+    expect(por(6)).toMatchObject({ dondeVa: 'Lo decide el despacho', quePasa: 'Reclamó a su banco: no se avisa solo', motivo: 'El cliente lo reclamó a su banco' })
   })
 
   it('el anulado sale en la lista, sin cifras', () => {

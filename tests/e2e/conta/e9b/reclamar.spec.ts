@@ -15,7 +15,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
-import { simular } from './siembra'
+import { DESPACHO, simular } from './siembra'
 import { encender } from '../d5/comun'
 
 const DIR = 'docs/conta/capturas/e9b'
@@ -70,7 +70,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(dlg.getByRole('radio', { name: 'Enlace de pago con tarjeta' })).toContainText('Falta el TPV de Redsys de Gestoría de Prueba Norte')
     await expect(dlg.getByRole('checkbox', { name: 'Correo · el de su ficha' })).toHaveAttribute('aria-checked', 'true')
     await expect(dlg.getByRole('checkbox', { name: 'WhatsApp · su ficha no tiene móvil' })).toHaveAttribute('aria-disabled', 'true')
-    await expect(dlg).toContainText('Cuenta como el aviso 3 de 3. Después, si no paga, pasa a «Lo decide QBO».')
+    await expect(dlg).toContainText(`Cuenta como el aviso 3 de 3. Después, si no paga, pasa a «Lo decide ${DESPACHO}».`)
     const vista = dlg.getByLabel('Vista previa del mensaje')
     await expect(vista).toContainText('Vista previa del correo')
     await expect(vista).toContainText('Asunto: Recibo de')

@@ -47,14 +47,17 @@ describe('E9b · paso 4 · los datos del pago', () => {
 
 describe('E9b · paso 4 · qué aviso es (el calendario del R24r)', () => {
   const e = (enviados: string[]) => ({ devueltoEl: '2026-12-04', hoy: '2026-12-10', ajustes: AJ, parada: null, enviados })
-  it('con dos enviados, el 3 de 3, y después lo decide QBO (la maqueta)', () => {
-    expect(cualAviso(e(['2026-12-04', '2026-12-07']))).toEqual({ n: 3, de: 3, nota: 'Cuenta como el aviso 3 de 3. Después, si no paga, pasa a «Lo decide QBO».' })
+  it('con dos enviados, el 3 de 3, y después lo decide el despacho (la maqueta)', () => {
+    expect(cualAviso(e(['2026-12-04', '2026-12-07']))).toEqual({ n: 3, de: 3, nota: 'Cuenta como el aviso 3 de 3. Después, si no paga, pasa a «Lo decide el despacho».' })
+  })
+  it('E9b · paso 5 · con el nombre del despacho de la cuenta', () => {
+    expect(cualAviso({ ...e(['2026-12-04', '2026-12-07']), despacho: 'Gestoría Inventada Sur' }).nota).toBe('Cuenta como el aviso 3 de 3. Después, si no paga, pasa a «Lo decide Gestoría Inventada Sur».')
   })
   it('sin ninguno, el 1, y el 2 a los 3 días', () => {
     expect(cualAviso(e([]))).toMatchObject({ n: 1, de: 3, nota: 'Cuenta como el aviso 1 de 3. Si sigue sin pagar, el domingo 13/12 toca el aviso 2.' })
   })
   it('con todos enviados, va aparte', () => {
-    expect(cualAviso(e(['2026-12-04', '2026-12-07', '2026-12-10'])).nota).toBe('Ya salieron los 3 avisos: este va aparte y no cambia el calendario. Lo decide QBO.')
+    expect(cualAviso(e(['2026-12-04', '2026-12-07', '2026-12-10'])).nota).toBe('Ya salieron los 3 avisos: este va aparte y no cambia el calendario. Lo decide el despacho.')
   })
 })
 

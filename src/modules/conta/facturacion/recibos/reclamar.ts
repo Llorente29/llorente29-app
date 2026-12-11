@@ -14,6 +14,7 @@
 
 import { calendario, puedeSalir, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 import { cuandoEs, ddmm, euros, nombreDelMes, type FilaRecibo } from './modelo'
+import { DESPACHO_SIN_NOMBRE, loDecide } from '@/modules/conta/lib/nombreDespacho'
 
 export interface Disponible { puede: boolean; porque: string | null }
 
@@ -52,14 +53,15 @@ export function chipReclamar(f: Pick<FilaRecibo, 'debeCent' | 'recargoCent' | 'm
 }
 
 /** Qué aviso es, de cuántos, y qué pasa después si no paga (la nota de debajo de «Por dónde»). */
-export function cualAviso(e: { devueltoEl: string; hoy: string; ajustes: AjustesRecobro; parada: Parada; enviados: readonly string[] }): { n: number; de: number; nota: string } {
+export function cualAviso(e: { devueltoEl: string; hoy: string; ajustes: AjustesRecobro; parada: Parada; enviados: readonly string[]; despacho?: string }): { n: number; de: number; nota: string } {
+  const decide = loDecide(e.despacho ?? DESPACHO_SIN_NOMBRE)
   const de = e.ajustes.avisos
   const hechos = e.enviados.length
-  if (hechos >= de) return { n: hechos + 1, de, nota: `Ya salieron los ${de} avisos: este va aparte y no cambia el calendario. Lo decide QBO.` }
+  if (hechos >= de) return { n: hechos + 1, de, nota: `Ya salieron los ${de} avisos: este va aparte y no cambia el calendario. ${decide}.` }
   const n = hechos + 1
   const c = calendario({ devueltoEl: e.devueltoEl, hoy: e.hoy, ajustes: e.ajustes, parada: e.parada, avisosEnviados: [...e.enviados, e.hoy] })
   const luego = !c.siguiente ? ''
-    : c.siguiente.paso.tipo === 'decide_qbo' ? ' Después, si no paga, pasa a «Lo decide QBO».'
+    : c.siguiente.paso.tipo === 'decide_qbo' ? ` Después, si no paga, pasa a «${decide}».`
     : ` Si sigue sin pagar, ${cuandoEs(e.hoy, c.siguiente.el).toLowerCase()} toca el aviso ${c.siguiente.paso.n}.`
   return { n, de, nota: `Cuenta como el aviso ${n} de ${de}.${luego}` }
 }

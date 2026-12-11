@@ -1,0 +1,6 @@
+# K14f · la vuelta atrás, al revés: las dos entradas de QBO como estaban (2331), las dos funciones de antes desde su
+# respaldo (2330) y fuera la columna (2329).
+cuenta: scripts/conta/produccion/cuentas/k14f-cobro-paga-factura.sql
+supabase/vuelta-atras/20261210T2331_k14f_corrige_casados.down.sql
+supabase/vuelta-atras/20261210T2330_k14f_cobro_paga_factura.down.sql
+supabase/vuelta-atras/20261210T2329_k14f_paga_facturas_columna.down.sql

@@ -18,6 +18,9 @@
 import type { Page, Route } from '@playwright/test'
 
 type Fila = Record<string, unknown>
+
+/** Paso 5 · El nombre (inventado) del despacho de la cuenta de prueba: sale en «Lo decide …», nunca «QBO». */
+export const DESPACHO = 'Gestoría Inventada Sur'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
 
 /** Hoy en Madrid (AAAA-MM-DD) y un día desde hoy. */
@@ -120,6 +123,8 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string; esc
       if (String(x.id) !== Q) return x
       const y: Fila = { ...x, sector: 'gestoria', is_hospitality: false, tax_id: 'B00000000', fiscal_street: 'Calle Inventada 1', fiscal_postal_code: '28000', fiscal_city: 'Madrid', email: 'gestoria@ejemplo.test' }
       for (const k of ['legal_name', 'trade_name', 'name', 'nombre', 'commercial_name']) if (k in y) y[k] = 'Gestoría de Prueba Norte, S.L.'
+      // Paso 5 · El nombre del despacho de la cuenta (accounts.name por company_account_id_fkey), para «Lo decide …».
+      if ('cuenta' in y) y.cuenta = { name: DESPACHO }
       return y
     }
     cuerpo = Array.isArray(cuerpo) ? cuerpo.map((x) => cambiar(x as Fila)) : cuerpo && typeof cuerpo === 'object' ? cambiar(cuerpo as Fila) : cuerpo

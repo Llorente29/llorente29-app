@@ -1,0 +1,21 @@
+{
+ "_que": "E9b · paso 5 · contexto de producción de la tanda (2245), medido en SOLO LECTURA el 10/12 a las 22:40 (Madrid): existe la función que reemplaza con la misma firma (conta_recibos_control_igualar(uuid,text), cuerpo md5 17e6cb79523520461d7c296b7263c8eb, el de la 20261210T0624; pg_get_functiondef b005dd0f61410aa09dd3701b44b3ab89) y las que usa (_conta_cuota_devuelta_pagada, conta_recibo_estado_en_palabras, _respaldar_funcion); no existe _conta_recibo_via_en_palabras; la 2245 no está en el historial. No cambia datos ni tablas. Recibos de QBO y de la segunda empresa (diciembre y enero) devueltos con todas sus devueltas del mes pagadas: 0; «pagado»: 0. Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-10T21:40Z",
+ "tanda": {
+  "supabase/migrations/20261210T2245_e9b5_recibo_pagado_por_el_banco.sql": "81565c5d7137fb3b9299c9505b5c536d"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_recibos_control_igualar(uuid,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

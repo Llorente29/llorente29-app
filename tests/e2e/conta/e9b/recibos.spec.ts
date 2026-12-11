@@ -19,7 +19,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
-import { simular } from './siembra'
+import { DESPACHO, simular } from './siembra'
 import { encender } from '../d5/comun'
 import type { Locator, Page } from '@playwright/test'
 
@@ -155,7 +155,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(dev.locator(`tr[data-recibo="${mes}/0003"]`)).toContainText('El banco lo ha devuelto')
     await expect(dev.locator(`tr[data-recibo="${mes}/0003"]`)).toContainText('Aviso 2 de 3')
     await expect(dev.locator(`tr[data-recibo="${mes}/0004"]`)).toContainText('Dice que ha pagado')
-    await expect(dev.locator(`tr[data-recibo="${mes}/0005"]`)).toContainText('Lo decide QBO')
+    await expect(dev.locator(`tr[data-recibo="${mes}/0005"]`)).toContainText(`Lo decide ${DESPACHO}`)
     await expect(dev.locator(`tr[data-recibo="${mes}/0008"]`)).toContainText('No se reclama hasta atar el pagador a su cliente')
     await dev.locator(`tr[data-recibo="${mes}/0003"]`).click()
     await seVeEntero(pantalla, true)
