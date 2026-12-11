@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1127-1",
+  "pr": 1127,
+  "fecha": "2026-12-11T22:40:05Z",
+  "producto": "sumied",
+  "apartado": "CRM · Tareas",
+  "frase": "en /conta/crm/tareas (aún sin menú), Lo hago, Ayudo, Encargué y Observo, en lista, tablero y calendario, cada tarea con su lista de verificación, subtareas, archivos y chat.",
+  "ruta": null
+ },
+ {
+  "id": "1127-2",
+  "pr": 1127,
+  "fecha": "2026-12-11T22:40:05Z",
+  "producto": "sumied",
+  "apartado": "CRM · Bandeja",
+  "frase": "notas internas para el equipo (amarillas, el cliente nunca las ve) y «Crear tarea» desde una conversación.",
+  "ruta": null
+ }
+]
