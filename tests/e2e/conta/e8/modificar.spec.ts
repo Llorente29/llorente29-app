@@ -55,7 +55,7 @@ async function contar(page: Page, donde: string) {
 
 test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y «no se puede»', async ({ page }, info) => {
   test.skip(info.project.name === 'movil', 'La ficha de la emitida, en el ordenador')
-  test.setTimeout(300_000)
+  test.setTimeout(420_000)
   mkdirSync(DIR, { recursive: true })
   const s = await entrarComo(page, NUCLEO.email)
 
@@ -184,6 +184,7 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await expect(nueva.getByRole('textbox', { name: 'Concepto 1' })).toHaveValue('Gestoría mensual', { timeout: 20_000 })
   await expect(nueva.locator('[data-prueba="e8-nombre"]')).toHaveValue(/Emitida Dos/)
   await expect(nueva.locator('[data-prueba="e8-total"]')).toContainText('266,20')
+  await expect(nueva.locator('[data-prueba="e8-concepto-asiento"]')).toHaveValue(/Emitida Dos/)
   await expect(nueva.locator('[data-prueba="e8-pdf"] canvas').first()).toBeVisible({ timeout: 30_000 })
   await contar(page, '6 nueva copiada')
   await page.screenshot({ path: `${DIR}/6_nueva_copiada.png` })
@@ -191,13 +192,42 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await expect(page.locator('[data-prueba="aviso-ficha"]').last()).toContainText('Emitida con el nº', { timeout: 30_000 })
   await expect(page.locator('[data-prueba="e8-nueva"]')).toHaveCount(0)
 
+  // ── E8d · Un borrador guardado se abre en la misma ficha (modo nueva) y se emite desde ella ──
+  const bor = await rpc<{ id: string }>(s, 'conta_venta_guardar', { p_company: emp.id, p_id: null, p_datos: { cliente_id: uno.id, fecha: hoy },
+    p_lineas: [{ concepto: 'Borrador guardado', cantidad: 1, precio: 30, tipo_id: iva, cuenta_id: c700.id }], p_quien_nombre: 'Prueba E8' })
+  await page.goto(`/conta/ventas/facturas/${bor.id}`, { timeout: 30_000 })
+  const fb = page.locator('[data-prueba="e8-nueva"]').last()
+  await expect(fb).toBeVisible({ timeout: 30_000 })
+  await expect(fb.getByRole('textbox', { name: 'Concepto 1' })).toHaveValue('Borrador guardado', { timeout: 20_000 })
+  await expect(fb.locator('[data-boton="borrar-borrador"]')).toBeVisible()
+  await page.screenshot({ path: `${DIR}/8_borrador.png` })
+  await fb.locator('[data-boton="emitir"]').click()
+  await expect(page.locator('[data-prueba="aviso-ficha"]').last()).toContainText('Emitida con el nº', { timeout: 30_000 })
+
+  // ── E8d · Una rectificativa: sin emitir, en la misma ficha con su motivo; emitida, enlazada a la que corrige ──
+  const rec = await rpc<{ id: string }>(s, 'conta_venta_corregir', { p_id: g0.id, p_tipo: 'importes', p_motivo: 'Precio corregido (prueba E8)', p_quien_nombre: 'Prueba E8' })
+  await page.goto(`/conta/ventas/facturas/${rec.id}`, { timeout: 30_000 })
+  const fr = page.locator('[data-prueba="e8-nueva"]').last()
+  await expect(fr).toBeVisible({ timeout: 30_000 })
+  await expect(fr.locator('[data-prueba="e8-rectifica"]')).toContainText(em0.numero, { timeout: 20_000 })
+  await expect(fr.locator('[data-prueba="e8-motivo"]')).toHaveValue('Precio corregido (prueba E8)')
+  const b1 = fr.getByRole('textbox', { name: 'Base 1' })
+  await b1.fill('40')
+  await b1.blur()
+  await fr.locator('[data-boton="emitir"]').click()
+  await expect(page.locator('[data-prueba="aviso-ficha"]').last()).toContainText('Emitida con el nº', { timeout: 30_000 })
+  const fre = page.locator('[data-prueba="ficha-emitida-nucleo"]').last()
+  await expect(fre.locator('[data-prueba="e8-rectifica"]')).toContainText('Precio corregido', { timeout: 20_000 })
+  await page.screenshot({ path: `${DIR}/9_rectificativa.png` })
+
   // ── E8c · «Nueva factura» desde Facturación: la misma ficha, en blanco ──
   await page.goto('/conta/ventas/facturas/nueva', { timeout: 30_000 })
   const vacia = page.locator('[data-prueba="e8-nueva"]').last()
   await expect(vacia).toBeVisible({ timeout: 30_000 })
   await expect(vacia.locator('[data-prueba="e8-chip"]')).toHaveText('Nueva')
   await expect(vacia.locator('[data-boton="emitir"]')).toBeDisabled()
-  await expect(vacia.locator('[data-prueba="e8-asiento"]')).toBeVisible()
+  await expect(vacia.locator('[data-prueba="e8-asiento-vacio"]')).toBeVisible()
+  await expect(vacia.locator('[data-boton="copiar"]')).toBeDisabled()
   await page.screenshot({ path: `${DIR}/7_nueva_vacia.png` })
   await page.goto(`/conta/ventas/facturas/${g.id}`, { timeout: 30_000 })
   await expect(ficha(page)).toBeVisible({ timeout: 30_000 })

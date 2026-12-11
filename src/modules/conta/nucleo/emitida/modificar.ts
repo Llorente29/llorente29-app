@@ -15,6 +15,9 @@
 // conta_venta_erp10_ya_cambiada.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ventasSinIva'
+import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
+import { enviarADiez } from '@/modules/conta/services/conDiezService'
 import { datosDelPdf, empresaDelPdf, leerFactura, pdfDeLaFactura, type FacturaGuardada } from '@/modules/conta/services/ventasService'
 
 type Fila = Record<string, unknown>
@@ -65,19 +68,25 @@ export type Cliente = { id: string; nombre: string; nif: string; calle: string; 
 export type Emitida = {
   id: string; companyId: string; numero: string; fecha: string; vence: string | null; formaCobroId: string | null; retencionId: string | null
   cliente: Cliente; lineas: Linea[]; suplidos: Suplido[]; total: number; entryId: string | null
+  /** E8d · Lo demás de la factura guardada: su estado, su serie, lo que no se ve en la ficha (se conserva al guardar) y, si es
+   *  rectificativa, a cuál corrige, cómo y por qué; y el porqué de las líneas sin IVA. */
+  estado?: 'borrador' | 'emitida' | 'anulada'; serie?: string | null; notas?: string | null; localId?: string | null; correo?: string | null
+  rectifica?: { id: string; numero: string; tipo: 'importes' | 'anular' | 'datos'; motivo: string } | null
+  porque?: PorqueSinIva | null
+  pdf?: boolean
 }
 export type Catalogos = {
   tipos: { id: string; nombre: string; pct: number; exento: boolean }[]
   cuentasVenta: { id: string; codigo: string; nombre: string }[]
   cuentasSuplido: { id: string; codigo: string; nombre: string }[]
   retenciones: { id: string; nombre: string; pct: number }[]
-  formas: { id: string; nombre: string }[]
+  formas: { id: string; nombre: string; code: string }[]
   nombres: Map<string, string>
 }
 
 export async function leerEmitida(accountId: string, facturaId: string): Promise<Emitida> {
   const [f, l, su] = await Promise.all([
-    tabla('customer_invoice').select('id, company_id, party_id, customer, number_text, issue_date, due_date, payment_method_id, withholding_rate_id, total, entry_id')
+    tabla('customer_invoice').select('id, company_id, party_id, customer, number_text, issue_date, due_date, payment_method_id, withholding_rate_id, total, entry_id, status, doc_type, series_code, notes, location_id, email_to, corrects_id, correction_kind, correction_reason, pdf_path')
       .eq('account_id', accountId).eq('id', facturaId).maybeSingle(),
     tabla('customer_invoice_line').select('position, concept, quantity, unit_price, discount_pct, tax_rate_id, tax_pct, revenue_account_id, withholding_rate_id')
       .eq('account_id', accountId).eq('invoice_id', facturaId).order('position'),
@@ -88,8 +97,14 @@ export async function leerEmitida(accountId: string, facturaId: string): Promise
   if (su.error) throw new Error(mensaje('No he podido leer sus suplidos', su.error))
   const x = f.data as Fila
   const c = (x.customer ?? {}) as Fila
-  const cuenta = await cuentaDelCliente(s(x.company_id), s(x.party_id))
+  const [cuenta, orig, op] = await Promise.all([cuentaDelCliente(s(x.company_id), s(x.party_id)),
+    x.corrects_id ? tabla('customer_invoice').select('number_text').eq('id', s(x.corrects_id)).maybeSingle() : Promise.resolve({ data: null }),
+    tabla('verifactu_operacion').select('calificacion, exenta').eq('invoice_id', facturaId).maybeSingle()])
+  const o = op.data as Fila | null
   return {
+    estado: (s(x.status) || 'emitida') as Emitida['estado'], serie: (x.series_code as string) ?? null, notas: (x.notes as string) ?? null, localId: (x.location_id as string) ?? null,
+    correo: (x.email_to as string) ?? null, pdf: !!x.pdf_path, porque: o ? dePorque(o.calificacion as string, o.exenta as string) : null,
+    rectifica: x.doc_type === 'rectificativa' && x.corrects_id ? { id: s(x.corrects_id), numero: s((orig.data as Fila | null)?.number_text), tipo: (s(x.correction_kind) || 'importes') as 'importes' | 'anular' | 'datos', motivo: s(x.correction_reason) } : null,
     id: s(x.id), companyId: s(x.company_id), numero: s(x.number_text), fecha: s(x.issue_date), vence: (x.due_date as string) ?? null,
     formaCobroId: (x.payment_method_id as string) ?? null, retencionId: (x.withholding_rate_id as string) ?? null, total: n(x.total), entryId: (x.entry_id as string) ?? null,
     cliente: { id: s(x.party_id), nombre: s(c.nombre), nif: s(c.nif), calle: s(c.calle), cp: s(c.cp), ciudad: s(c.ciudad), cuenta },
@@ -114,7 +129,7 @@ export async function leerCatalogos(accountId: string, companyId: string, fecha:
     tabla('tax_rate').select('id, name, rate, treatment, company_id, valid_from, valid_to').in('treatment', ['taxed', 'exempt']),
     tabla('company_account').select('id, code, name, status').eq('company_id', companyId).eq('status', 'activa').or('code.like.7%,code.like.5%,code.like.4%').order('code'),
     tabla('withholding_rate').select('id, name, rate, company_id'),
-    tabla('payment_method').select('id, name, company_id, account_id').order('sort_order'),
+    tabla('payment_method').select('id, name, code, company_id, account_id').order('sort_order'),
   ])
   for (const r of [t, c, w, p]) if (r.error) throw new Error(mensaje('No he podido leer las listas de la ficha', r.error))
   const vale = (y: Fila) => (!y.valid_from || s(y.valid_from) <= fecha) && (!y.valid_to || s(y.valid_to) >= fecha)
@@ -125,7 +140,7 @@ export async function leerCatalogos(accountId: string, companyId: string, fecha:
     cuentasVenta: cuentas.filter((y) => s(y.code).startsWith('7')).map((y) => ({ id: s(y.id), codigo: s(y.code), nombre: s(y.name) })),
     cuentasSuplido: cuentas.filter((y) => s(y.code).startsWith('5')).map((y) => ({ id: s(y.id), codigo: s(y.code), nombre: s(y.name) })),
     retenciones: ((w.data ?? []) as Fila[]).filter((y) => !y.company_id || y.company_id === companyId).map((y) => ({ id: s(y.id), nombre: s(y.name), pct: n(y.rate) })),
-    formas: ((p.data ?? []) as Fila[]).filter((y) => (!y.company_id || y.company_id === companyId) && (!y.account_id || y.account_id === accountId)).map((y) => ({ id: s(y.id), nombre: s(y.name) })),
+    formas: ((p.data ?? []) as Fila[]).filter((y) => (!y.company_id || y.company_id === companyId) && (!y.account_id || y.account_id === accountId)).map((y) => ({ id: s(y.id), nombre: s(y.name), code: s(y.code) })),
     nombres: new Map(cuentas.map((y) => [s(y.code), s(y.name)])),
   }
 }
@@ -354,35 +369,53 @@ function facturaEnBlanco(): FacturaGuardada {
 }
 
 /** La factura nueva de la ficha: copiada de otra (todo igual salvo el número y con fecha de hoy) o en blanco. */
-export async function emitidaNueva(accountId: string, companyId: string, copiaDe: string | null, hoy: string): Promise<Emitida & { serie: string | null }> {
+export async function emitidaNueva(accountId: string, companyId: string, copiaDe: string | null, hoy: string, borradorId?: string | null): Promise<Emitida & { serie: string | null }> {
+  // E8d · Un borrador guardado (factura o rectificativa sin emitir) se abre tal cual, para seguir y emitirlo.
+  if (borradorId) { const x = await leerEmitida(accountId, borradorId); return { ...x, numero: '', serie: x.serie ?? null } }
   if (copiaDe) {
-    const [x, ser] = await Promise.all([leerEmitida(accountId, copiaDe), tabla('customer_invoice').select('series_code').eq('id', copiaDe).maybeSingle()])
-    return { ...x, id: '', numero: '', fecha: hoy, vence: null, entryId: null, serie: s((ser.data as Fila | null)?.series_code) || null }
+    const x = await leerEmitida(accountId, copiaDe)
+    return { ...x, id: '', numero: '', fecha: hoy, vence: null, entryId: null, estado: 'borrador', rectifica: null, pdf: false, serie: x.serie ?? null }
   }
-  // La serie de la última emitida de la empresa (la de la gestoría: «1» en QBO); sin ninguna, la de siempre.
-  const { data } = await tabla('customer_invoice').select('series_code').eq('account_id', accountId).eq('company_id', companyId).eq('status', 'emitida')
-    .eq('doc_type', 'factura').order('issued_at', { ascending: false }).limit(1)
-  const serie = s(((data ?? []) as Fila[])[0]?.series_code) || null
-  return { id: '', companyId, numero: '', fecha: hoy, vence: null, formaCobroId: null, retencionId: null, total: 0, entryId: null, serie,
-    cliente: { id: '', nombre: '', nif: '', calle: '', cp: '', ciudad: '', cuenta: null }, lineas: [], suplidos: [] }
+  // La serie de facturas por defecto de la empresa (Numeración); si no tiene, la 1.
+  const { data } = await tabla('invoice_series').select('code, is_default').eq('company_id', companyId).eq('is_active', true).eq('doc_type', 'invoice')
+    .order('is_default', { ascending: false }).order('code').limit(1)
+  const serie = s(((data ?? []) as Fila[]).find((x) => x.is_default)?.code) || '1'
+  return { id: '', companyId, numero: '', fecha: hoy, vence: null, formaCobroId: null, retencionId: null, total: 0, entryId: null, serie, estado: 'borrador',
+    cliente: { id: '', nombre: '', nif: '', calle: '', cp: '', ciudad: '', cuenta: null }, lineas: [], suplidos: [], rectifica: null, porque: null }
 }
 
 /**
  * Emitir la nueva con las funciones de siempre: la copiada nace de conta_venta_copiar (sus suplidos y el porqué de lo exento),
  * la de en blanco de conta_venta_guardar; las dos se guardan con lo escrito y se emiten con conta_venta_emitir.
  */
-export async function emitirNueva(o: { companyId: string; copiaDe: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
-  formaCobroId: string | null; retencionId: string | null; quien: string | null }): Promise<{ id: string; numero: string }> {
-  let id: string | null = null
-  if (o.copiaDe) id = (await rpc<{ id: string }>('conta_venta_copiar', { p_id: o.copiaDe, p_quien_nombre: o.quien })).id
+export async function emitirNueva(o: { accountId: string; companyId: string; copiaDe: string | null; borradorId?: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
+  formaCobroId: string | null; retencionId: string | null; suplidos: readonly Suplido[]; porque?: PorqueSinIva | null; antes?: Emitida | null; motivo?: string | null
+  diezMensual: boolean; quien: string | null }): Promise<{ id: string; numero: string; pasos: string[] }> {
+  const pasos: string[] = []
+  const rect = o.antes?.rectifica ?? null
+  let id: string | null = o.borradorId ?? null
+  if (!id && o.copiaDe) id = (await rpc<{ id: string }>('conta_venta_copiar', { p_id: o.copiaDe, p_quien_nombre: o.quien })).id
   const g = await rpc<{ id: string }>('conta_venta_guardar', {
     p_company: o.companyId, p_id: id,
-    p_datos: { cliente_id: o.cliente.id, fecha: o.fecha, serie: o.serie, forma_cobro_id: o.formaCobroId, retencion_id: o.retencionId },
+    // Todo lo de la factura: conta_venta_guardar escribe la cabecera entera (lo que no se ve en la ficha se conserva).
+    p_datos: { cliente_id: o.cliente.id, fecha: o.fecha, vence: o.antes?.vence ?? null, serie: o.serie, forma_cobro_id: o.formaCobroId, retencion_id: o.retencionId,
+      local_id: o.antes?.localId ?? null, notas: o.antes?.notas ?? null, correo: o.antes?.correo ?? null, motivo: o.motivo ?? rect?.motivo ?? null,
+      ...(o.porque !== undefined ? { tipo_venta: aTipoVenta(o.porque) } : {}) },
     p_lineas: o.lineas.map((l) => ({ concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipo_id: l.tipoId, cuenta_id: l.cuentaId, retencion_id: l.retencionId })),
     p_quien_nombre: o.quien,
   })
-  const e = await rpc<{ id: string; numero: string }>('conta_venta_emitir', { p_id: g.id, p_quien_nombre: o.quien })
-  return { id: g.id, numero: e.numero }
+  if (!rect) await rpc('conta_venta_suplidos_poner', { p_id: g.id, p_suplidos: o.suplidos.map((x) => ({ concepto: x.concepto, importe: x.importe, cuenta_id: x.cuentaId })) })
+  // F27 · Una rectificativa de QBO (serie 2): antes de numerarla, Sumied vuelve a leer ERP10, como hacía su ficha de antes.
+  if (rect && o.serie === '2') {
+    const x = await leerErp10AntesDeEmitir({ accountId: o.accountId, companyId: o.companyId, series: ['2'], ejercicio: Number(o.fecha.slice(0, 4)), quien: o.quien })
+    if (x.sinContabilizar) pasos.push(`ERP10 tiene ${x.sinContabilizar} sin contabilizar.`)
+  }
+  const e = await rpc<{ id: string; numero: string; asiento: string | null }>('conta_venta_emitir', { p_id: g.id, p_quien_nombre: o.quien })
+  // Diez, como hacía su ficha de antes: con traspaso mensual va con el mes; si no, sale ahora.
+  if (e.asiento && !o.diezMensual) {
+    try { const d = await enviarADiez(e.asiento); pasos.push(d.texto) } catch { /* sin Diez: nada */ }
+  }
+  return { id: g.id, numero: e.numero, pasos }
 }
 
 /** La emitida anterior y la siguiente de la misma serie, año y empresa, por número (← →, Re Pág / Av Pág). */
@@ -403,3 +436,19 @@ export const SE_NUEVA: SePuede = {
   rectificativa: false, erp10: false, diez: false, erp10PorCambiar: false, modificada: null, cobros: [], pagador: [], asiento: { id: null, serie: null, numero: null }, cuotas: [], recibo: null,
 }
 
+
+/** E8d · Un cliente por su id (el recién dado de alta desde la ficha), con los datos fiscales de su ficha y su 430. */
+export async function clientePorId(accountId: string, companyId: string, partyId: string): Promise<Cliente> {
+  const { data, error } = await tabla('party').select('id, name, tax_id, customer_fiscal(legal_name, fiscal_street, fiscal_postal_code, fiscal_city)').eq('account_id', accountId).eq('id', partyId).maybeSingle()
+  if (error || !data) throw new Error(mensaje('No he podido leer el cliente nuevo', error))
+  const y = data as Fila
+  const fx = (Array.isArray(y.customer_fiscal) ? y.customer_fiscal[0] : y.customer_fiscal) as Fila | null
+  return { id: s(y.id), nombre: s(fx?.legal_name) || s(y.name), nif: s(y.tax_id), calle: s(fx?.fiscal_street), cp: s(fx?.fiscal_postal_code), ciudad: s(fx?.fiscal_city), cuenta: await cuentaDelCliente(companyId, s(y.id)) }
+}
+
+/** E8d · Lo justo para saber cómo abrir una factura de Facturación en la ficha: su estado y su empresa. */
+export async function cabeceraDe(accountId: string, facturaId: string): Promise<{ estado: 'borrador' | 'emitida' | 'anulada'; companyId: string }> {
+  const { data, error } = await tabla('customer_invoice').select('status, company_id').eq('account_id', accountId).eq('id', facturaId).maybeSingle()
+  if (error || !data) throw new Error(mensaje('Esa factura no está', error))
+  return { estado: s((data as Fila).status) as 'borrador' | 'emitida' | 'anulada', companyId: s((data as Fila).company_id) }
+}

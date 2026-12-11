@@ -73,12 +73,24 @@ begin
   select string_agg(concat_ws('|', a.code, l.debit, l.credit), ' ; ' order by l.position) into v_b from public.journal_line l join public.company_account a on a.id = l.company_account_id
    where l.entry_id = (select entry_id from public.customer_invoice where id = v_c);
   if v_a is distinct from v_b or n.total <> o.total then raise exception 'PRUEBA E8c · 2: emitida, la copia no da los mismos apuntes: «%» y «%»', v_a, v_b; end if;
+  -- E8d · Los suplidos de un borrador: se ponen, se cambian y se quitan; en la emitida, no.
+  v_c := (public.conta_venta_copiar(v_f, 'Prueba E8c')->>'id')::uuid;
+  perform public.conta_venta_suplidos_poner(v_c, jsonb_build_array(jsonb_build_object('concepto', 'Notaría', 'importe', 12.5, 'cuenta_id', (select company_account_id from public.customer_invoice_suplido where invoice_id = v_f limit 1)),
+                                                                   jsonb_build_object('concepto', 'Registro', 'importe', 7, 'cuenta_id', (select company_account_id from public.customer_invoice_suplido where invoice_id = v_f limit 1))));
+  if (select string_agg(concept || amount, ',' order by position) from public.customer_invoice_suplido where invoice_id = v_c) <> 'Notaría12.50,Registro7.00' then raise exception 'PRUEBA E8c · 2b: no ha puesto los suplidos'; end if;
+  perform public.conta_venta_suplidos_poner(v_c, '[]'::jsonb);
+  if exists (select 1 from public.customer_invoice_suplido where invoice_id = v_c) then raise exception 'PRUEBA E8c · 2b: no los ha quitado'; end if;
+  begin
+    perform public.conta_venta_suplidos_poner(v_f, '[]'::jsonb);
+    raise exception 'PRUEBA E8c · 2b: ha dejado cambiar los suplidos de una emitida';
+  exception when sqlstate '23514' then null;
+  end;
   raise notice 'PRUEBA E8c · 1 y 2: %; emitida, los mismos apuntes que la original (%).', v_r->>'texto', v_a;
 end $$;
 reset role;
 \i supabase/vuelta-atras/20261211T1810_e8c_copiar_emitida.down.sql
 do $$ begin
-  if to_regprocedure('public.conta_venta_copiar(uuid,text)') is not null then raise exception 'PRUEBA E8c · 3: la vuelta atrás no la quita'; end if;
+  if to_regprocedure('public.conta_venta_copiar(uuid,text)') is not null or to_regprocedure('public.conta_venta_suplidos_poner(uuid,jsonb)') is not null then raise exception 'PRUEBA E8c · 3: la vuelta atrás no las quita'; end if;
   raise notice 'PRUEBA E8c · 3: la vuelta atrás la quita.';
 end $$;
 rollback;

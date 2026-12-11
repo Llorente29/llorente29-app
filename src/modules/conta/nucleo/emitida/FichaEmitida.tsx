@@ -21,7 +21,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { rutaAsiento, rutaEmitidaAsiento, rutaFacturasVenta, rutaFacturaVenta, rutaNuevaFacturaVenta, rutaConta, CONTA } from '@/config/navegacion'
+import { rutaAsiento, rutaEmitidaAsiento, rutaFacturasVenta, rutaNuevaFacturaVenta, rutaConta, CONTA } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useVentanas } from '@/modules/conta/nucleo/ventanas/api'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -62,9 +62,6 @@ import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Caja as CajaPl, Past
 import './expedidasPiel.css'
 import { CampoPl, LupaPl } from './piezasPiel'
 import { useUltimo } from '../ficha/useUltimo'
-import { FichaFacturaEmitida } from './ModificarEmitida'
-import { sePuedeModificar } from './modificar'
-import { corregirFactura } from '@/modules/conta/services/ventasService'
 import { cuentasQueEncajan, queHaceIntro, type CuentaDelPlan } from '../ficha/teclas'
 import { dondeVaElFoco, dudaDelGasto, etiquetaDelAsiento, puedeGuardar, trimestreDe } from '../recibida/estado'
 import { calendarioDe } from '../recibida/servicio'
@@ -211,24 +208,6 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   // E3 · «Otros datos» (el ⊕ del tipo de operación) y el mayor del cliente en el lado del documento (la lupa del saldo).
   const [otrosAbierto, setOtrosAbierto] = useState(false)
   const [verMayor, setVerMayor] = useState(false)
-  // E8 · Modificar la emitida de Facturación: «¿se puede?» (las tres condiciones), el modo Modificar y su historial.
-  const [modificando, setModificando] = useState(false)
-  const [verHist, setVerHist] = useState(false)
-  const [rectificando, setRectificando] = useState(false)
-  const seMod = useLeer(de === 'factura' && facturaId && modo === 'hecha_sola' ? () => sePuedeModificar(facturaId) : null, `${facturaId}:${modo}:e8-se-puede:${vuelta}`)
-  const se = seMod.datos
-  const hacerRectificativa = () => {
-    setRectificando(true)
-    corregirFactura(facturaId, 'importes', '', userName ?? null).then(
-      (r) => abrir(rutaFacturaVenta(r.id)),
-      (x: unknown) => setAviso({ tono: 'mal', texto: `No se ha preparado la rectificativa: ${x instanceof Error ? x.message : String(x)}` }),
-    ).finally(() => setRectificando(false))
-  }
-  const otraDelPanel = (mayorPanel: ReactNode) => ({ nombre: 'El mayor del cliente', contenido: mayorPanel })
-  // Si no se ha podido saber, la ficha de antes con la frase (regla 8).
-  const condiciones = de === 'factura' && seMod.error
-    ? <p className="pl-exp-aviso-linea" data-tono="mal" role="alert" data-prueba="e8-condiciones-fallo">No he podido saber si se puede modificar: {seMod.error}</p>
-    : null
   // E2 · La serie 1 del ejercicio (las expedidas, por número; el de ERP10 si salió): ← →, la lupa del Documento
   // («Localización de registros») y el Borrado, como en la recibida.
   const anioSerie = Number((asiento?.fecha ?? b.fecha ?? hoy).slice(0, 4)) || Number(hoy.slice(0, 4))
@@ -430,13 +409,6 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const registrosLocal = [comunLocal, ...locales.map((l) => ({ id: l.id, codigo: l.nombre, descripcion: l.nombre }))]
 
   const faltaEn = aviso?.campo && aviso.tono !== 'ok' ? { sitio: aviso.campo, texto: aviso.texto } : null
-  // E8 · La emitida de Facturación, contabilizada: su ficha en consulta y en «Modificar» (maqueta E8).
-  if (de === 'factura' && se && accountId && facturaId) {
-    return <FichaFacturaEmitida accountId={accountId} facturaId={facturaId} quien={userName ?? null} se={se} modo={modificando && se.puede ? 'mod' : 'ver'} vuelta={vuelta}
-      aviso={aviso} verHistorial={verHist} alVerHistorial={setVerHist} alModificar={() => { setAviso(null); setModificando(true) }} alCerrar={() => (pestana?.cerrar ? pestana.cerrar() : navegar(rutaFacturasVenta()))}
-      alRectificar={hacerRectificativa} rectificando={rectificando} alAviso={setAviso} alAbrir={abrir} alIr={(r) => navegar(r)}
-      alSalir={(r) => { setModificando(false); if (r.texto) setAviso({ tono: r.tono ?? 'ok', texto: r.texto }); if (r.guardada) { setVerHist(r.texto ? true : verHist); setVuelta((x) => x + 1) } }} />
-  }
   // ── D2 · La misma ficha con la piel nueva (maqueta del marco aprobada por Julio el 06/12: la ficha de recibidas, con el
   //    cliente, las contrapartidas de ingreso con su analítica, el cobro y «Otros datos» con el desglose del IVA). La misma
   //    lógica, los mismos datos y las mismas teclas que la de hoy (arriba); cambia cómo se ve: recuadros con su nombre a la
@@ -501,7 +473,6 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
             <BotonBarra icono={<FileText aria-hidden="true" />} etiqueta={documento ? 'Abrir el documento' : 'Sin documento'} texto="Documento" data-boton="documento" disabled={!documento}
               onClick={() => { if (documento) window.open(documento.url, '_blank', 'noopener') }} />
           </BarraHerramientas>
-          {condiciones}
           {aviso && <p className="pl-exp-aviso-linea" data-tono={aviso.tono} role={aviso.tono === 'ok' ? 'status' : 'alert'} data-prueba="aviso-ficha" title={aviso.texto}>{aviso.texto}</p>}
           <div className="pl-exp-dos">
             <div className="pl-exp-izq">
@@ -727,10 +698,10 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
             {hayPdf && (
               <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor} alVolverDeOtra={() => setVerMayor(false)}
                 deSalida={parteDelPdfAlAbrir} alElegir={modo === 'hecha_sola' && doc.datos?.r ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
-                otra={otraDelPanel(
+                otra={{ nombre: 'El mayor del cliente', contenido: (
                   <MayorEnElPanel nombre={cliente?.nombre ?? null} subcuenta={sub?.codigo ?? ''} ejercicio={ejercicio} apuntes={mayor?.apuntes ?? (sub ? null : [])} hay={!!cliente}
                     estaFactura={modo === 'hecha_sola' || !total ? null : { fecha: b.fecha, numero: b.numero, importe: total }} signo={1} queDebe="nos debe" sinElegir="Elige el cliente y sale su mayor." />
-                )} />
+                ) }} />
             )}
           </div>
           <BarraTeclas teclas={[['Tab / Intro', 'siguiente campo'], ['F4', 'lupa'], ['Intro', 'al final, contabiliza y pasa a la siguiente'], ['Esc', 'cierra']]}
@@ -780,7 +751,6 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 {colaTexto && <span className="kf-cola">{colaTexto}</span>}
               </>}
             />
-            {condiciones}
             {aviso && aviso.tono !== 'ok' && <p className="kr-falta-linea" role="alert" data-prueba="falta-linea">{aviso.texto}</p>}
             <div className="kr-pantalla">
               {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : (
@@ -1041,10 +1011,10 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
             </div>
             <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor} alVolverDeOtra={() => setVerMayor(false)}
               alElegir={modo === 'hecha_sola' && doc.datos?.r ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
-              otra={otraDelPanel(
+              otra={{ nombre: 'El mayor del cliente', contenido: (
                 <MayorEnElPanel nombre={cliente?.nombre ?? null} subcuenta={sub?.codigo ?? ''} ejercicio={ejercicio} apuntes={mayor?.apuntes ?? (sub ? null : [])} hay={!!cliente}
                   estaFactura={modo === 'hecha_sola' || !total ? null : { fecha: b.fecha, numero: b.numero, importe: total }} signo={1} queDebe="nos debe" sinElegir="Elige el cliente y sale su mayor." />
-              )} />
+              ) }} />
             </div>
           </Ventana>
         </div>

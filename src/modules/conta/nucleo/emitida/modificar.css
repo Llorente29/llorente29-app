@@ -177,3 +177,11 @@
 .e8-boton-enlace { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; font-weight: 500; color: var(--pl-tinta, #16202E); border: 1px solid var(--pl-linea, #E3E8EE);
   border-radius: 6px; padding: 3px 10px; text-decoration: none; background: #fff; margin-left: auto; }
 .e8-ad td.e8-cuota { width: auto; color: var(--pl-tinta, #16202E); }
+
+/* E8d · Rectificativa (a cuál corrige y por qué), el porqué sin IVA y lo desactivado de la barra */
+.e8-rect { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 5px 14px; border-bottom: 1px solid var(--pl-linea, #E3E8EE); background: #FBFCFD; font-size: 12.5px; }
+.e8-rect a { color: var(--pl-azul, #0B4F7C); font-weight: 600; }
+.e8-rect select { font-size: 12px; max-width: 520px; }
+.e8-motivo { display: inline-flex; gap: 6px; align-items: center; flex: 1; }
+.e8-motivo input { flex: 1; height: 24px; border: 1px solid #8FA6BE; border-radius: 4px; padding: 0 6px; font-size: 12.5px; }
+.e8-ficha button[data-boton='copiar']:disabled, .e8-ficha span[aria-disabled='true'] { opacity: .38; cursor: default; }
