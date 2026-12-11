@@ -33,4 +33,5 @@ select clave, valor from (
    where creado_at < timestamptz '2026-12-11 17:00:00+01'
   union all
   select 6, 'todas las cuentas · buzones del canal', count(*)::text from public.conta_crm_canal_buzon
+   where creado_at < timestamptz '2026-12-11 17:00:00+01'
 ) t order by o, clave;
