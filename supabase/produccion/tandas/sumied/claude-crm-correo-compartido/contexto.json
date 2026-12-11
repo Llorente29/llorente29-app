@@ -1,0 +1,19 @@
+{
+ "_que": "CW4 · El correo configurable del CRM · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: la 1015 cambia el unique (account_id, user_id) de conta_crm_canal_buzon (1 fila en producción) por un índice único parcial equivalente, añade columnas que admiten nulos, la tabla conta_crm_canal_correo_regla y funciones nuevas, y reemplaza con la misma firma cuatro funciones de la CW2. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-11T09:17Z",
+ "tanda": {
+  "supabase/migrations/20261211T1015_cw4_crm_correo_compartido.sql": "aad75bd976669a799f775dd3c2a2921a"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

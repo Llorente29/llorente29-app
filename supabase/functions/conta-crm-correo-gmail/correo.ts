@@ -134,11 +134,39 @@ export interface MensajeCrm {
   ts: string
   /** Con qué direcciones se busca la ficha: quien escribe (entrada) o a quién se escribe (salida). */
   contactos: string[]
+  /** El nombre con el que firma quien escribe (de la cabecera From), si lo trae. */
+  nombre: string | null
+  /** Las direcciones del despacho por las que pasó: a las que escribió el contacto (las nuestras primero) o desde la
+   *  que salió. La primera con regla en el buzón decide el responsable y desde dónde se contesta (CW4). */
+  nuestras: string[]
+  /** Boletín, aviso automático o promoción: nunca crea un prospecto (CW4). */
+  masivo: boolean
   /** Lo que hace falta para contestar en el mismo hilo. */
   referencias: string | null
 }
 
 const FUERA = ['DRAFT', 'SPAM', 'TRASH', 'CHAT']
+/** Las cabeceras que pide la lectura (format=metadata). */
+export const CABECERAS = ['From', 'To', 'Cc', 'Delivered-To', 'Subject', 'Date', 'Message-ID', 'References',
+  'List-Unsubscribe', 'List-Id', 'Precedence', 'Auto-Submitted']
+const CATEGORIAS_MASIVAS = ['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS']
+const REMITENTE_AUTOMATICO = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?|notificaciones|notifications?|alertas?|newsletters?|boletin|info-noreply)([+._-]|@)/i
+
+/** El nombre de una cabecera From («Ana Pérez» <ana@…>), sin comillas. Null si solo trae la dirección. */
+export function nombreDe(h: string | null | undefined): string | null {
+  const t = String(h ?? '').replace(/<[^>]*>/g, '').replace(CORREO, '').replace(/["']/g, '').trim()
+  return t ? t.slice(0, 200) : null
+}
+
+/** ¿Es un correo masivo o automático? (listas, boletines, avisos, promociones). */
+export function esMasivo(labels: string[], h: (n: string) => string | null, de: string | null): boolean {
+  if (labels.some((l) => CATEGORIAS_MASIVAS.includes(l))) return true
+  if (h('List-Unsubscribe') || h('List-Id')) return true
+  if (/^(bulk|list|junk)$/i.test((h('Precedence') ?? '').trim())) return true
+  const auto = (h('Auto-Submitted') ?? '').trim().toLowerCase()
+  if (auto && auto !== 'no') return true
+  return de != null && REMITENTE_AUTOMATICO.test(de)
+}
 
 /** Un mensaje de Gmail, como lo guarda el CRM. Null: borrador, spam, papelera o chat, que no entran. */
 export function leerMensaje(m: MensajeGmail, miCorreo: string, otrosMios: string[] = []): MensajeCrm | null {
@@ -149,6 +177,10 @@ export function leerMensaje(m: MensajeGmail, miCorreo: string, otrosMios: string
   const para = [...direcciones(h('To')), ...direcciones(h('Cc'))]
   const salida = (de != null && mios.has(de)) || (m.labelIds ?? []).includes('SENT')
   const contactos = salida ? para.filter((x) => !mios.has(x)) : (de && !mios.has(de) ? [de] : [])
+  const entregado = direcciones(h('Delivered-To'))
+  const nuestras = salida
+    ? (de ? [de] : [])
+    : [...new Set([...para.filter((x) => mios.has(x)), ...entregado, ...para.filter((x) => x !== de)])]
   const rfc = String(h('Message-ID') ?? h('Message-Id') ?? '').trim().replace(/^<|>$/g, '')
   const ms = Number(m.internalDate)
   const ts = Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : new Date(Date.parse(h('Date') ?? '') || 0).toISOString()
@@ -159,6 +191,7 @@ export function leerMensaje(m: MensajeGmail, miCorreo: string, otrosMios: string
     direccion: salida ? 'salida' : 'entrada',
     de, para, asunto: (h('Subject') ?? '').slice(0, 500),
     texto: desentidades(m.snippet ?? '').slice(0, 2000), ts, contactos,
+    nombre: salida ? null : nombreDe(h('From')), nuestras, masivo: esMasivo(m.labelIds ?? [], h, de),
     referencias: refs ? refs.slice(-1900) : null,
   }
 }

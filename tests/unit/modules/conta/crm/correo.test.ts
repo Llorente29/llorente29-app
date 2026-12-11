@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  acceso, asuntoRespuesta, cambiarCodigo, correoEntero, direcciones, leerMensaje, paginaDeGoogle, PERMISO_ENVIAR, PERMISO_LEER,
+  acceso, asuntoRespuesta, cambiarCodigo, correoEntero, direcciones, leerMensaje, nombreDe, paginaDeGoogle, PERMISO_ENVIAR, PERMISO_LEER,
   permisosBastan, proximoIntento, sePuedeRepetir, type MensajeGmail,
 } from '../../../../../supabase/functions/conta-crm-correo-gmail/correo'
 
@@ -80,6 +80,42 @@ describe('leer un mensaje de Gmail', () => {
   it('las referencias siguen la cadena del hilo', () => {
     const m = leerMensaje(mensaje({ From: 'uno@example.org', References: '<a@example.org>', 'Message-ID': '<b@example.org>' }), YO)!
     expect(m.referencias).toBe('<a@example.org> <b@example.org>')
+  })
+})
+
+describe('CW4 · buzón compartido: por dónde llega, quién firma y lo masivo', () => {
+  const COMUN = 'contacto@despacho.example.com'
+  const ALTAS = 'altas@despacho.example.com'
+  it('lo que entra por un alias del despacho: «nuestras» empieza por el alias (con regla), luego Delivered-To', () => {
+    const m = leerMensaje(mensaje({ From: '"Pérez, Ana" <ana@example.org>', To: `Altas <${ALTAS}>, otro@example.org`, 'Delivered-To': COMUN }), COMUN, [ALTAS])!
+    expect(m.direccion).toBe('entrada')
+    expect(m.contactos).toEqual(['ana@example.org'])
+    expect(m.nuestras).toEqual([ALTAS, COMUN, 'otro@example.org'])
+    expect(m.nombre).toBe('Pérez, Ana')
+    expect(m.masivo).toBe(false)
+  })
+  it('lo que sale desde un alias del despacho: es salida, sin el alias como contacto, y «nuestras» es el alias', () => {
+    const m = leerMensaje(mensaje({ From: ALTAS, To: 'ana@example.org', Cc: ALTAS }), COMUN, [ALTAS])!
+    expect(m).toMatchObject({ direccion: 'salida', contactos: ['ana@example.org'], nuestras: [ALTAS], nombre: null })
+  })
+  it('el nombre de la cabecera From', () => {
+    expect(nombreDe('Ana Pérez <ana@example.org>')).toBe('Ana Pérez')
+    expect(nombreDe('ana@example.org')).toBeNull()
+    expect(nombreDe('<ana@example.org>')).toBeNull()
+  })
+  it('masivo: listas, boletines, avisos automáticos, remitentes que no contestan y promociones', () => {
+    const masivo = (cab: Record<string, string>, labelIds?: string[]) =>
+      leerMensaje(mensaje({ From: 'tienda@example.org', To: COMUN, ...cab }, labelIds ? { labelIds } : {}), COMUN)!.masivo
+    expect(masivo({ 'List-Unsubscribe': '<mailto:baja@example.org>' })).toBe(true)
+    expect(masivo({ 'List-Id': 'ofertas.example.org' })).toBe(true)
+    expect(masivo({ Precedence: 'bulk' })).toBe(true)
+    expect(masivo({ 'Auto-Submitted': 'auto-generated' })).toBe(true)
+    expect(masivo({ 'Auto-Submitted': 'no' })).toBe(false)
+    expect(masivo({ From: 'no-reply@example.org' })).toBe(true)
+    expect(masivo({ From: 'Notificaciones <notificaciones@example.org>' })).toBe(true)
+    expect(masivo({}, ['INBOX', 'CATEGORY_PROMOTIONS'])).toBe(true)
+    expect(masivo({}, ['INBOX', 'CATEGORY_PERSONAL'])).toBe(false)
+    expect(masivo({ From: 'noelia@example.org' })).toBe(false)
   })
 })
 

@@ -1,12 +1,14 @@
 // src/modules/conta/crm/BandejaCanal.tsx
 //
-// CW2 · La bandeja MÍNIMA del canal (WhatsApp y correo) en la pantalla de prueba del CRM: conectar tu Gmail, ver las
-// conversaciones abiertas con su estado, leer los últimos mensajes, contestar y cerrar. No es el diseño final.
+// CW2/CW4 · La bandeja MÍNIMA del canal (WhatsApp y correo) en la pantalla de prueba del CRM: conectar tu Gmail (y,
+// debajo, los buzones compartidos del despacho con sus reglas), ver las conversaciones abiertas con su estado, leer
+// los últimos mensajes, contestar y cerrar. No es el diseño final.
 // Cada botón dice en pantalla lo que ha pasado (regla 8).
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { diaYHora } from '@/lib/fechas'
 import * as canal from '@/modules/conta/crm/canal'
+import BuzonesCanal from '@/modules/conta/crm/BuzonesCanal'
 
 const caja = { border: '1px solid #D9E1EC', borderRadius: 10, background: '#fff', padding: 12 } as const
 const fila = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } as const
@@ -74,6 +76,18 @@ export default function BandejaCanal(props: { cuenta: string } & Decir) {
         </div>
       </div>
 
+      {buzon?.estado === 'conectada' && (
+        <label style={{ ...fila, fontSize: 13, color: '#5B6B86' }}>
+          En tu correo, si escribe alguien sin ficha:
+          <select value={buzon.desconocidos ?? 'ignorar'} disabled={ocupado}
+            onChange={(e) => hacer(() => canal.ajustarBuzon(buzon.id, e.target.value as 'ignorar' | 'prospecto'))}>
+            <option value="ignorar">se ignora</option>
+            <option value="prospecto">se crea un prospecto (lo masivo, nunca)</option>
+          </select>
+        </label>
+      )}
+      <BuzonesCanal cuenta={cuenta} hacer={hacer} ocupado={ocupado} />
+
       {error && <div style={{ fontSize: 13, color: '#B91C1C' }}>{(error as Error).message}</div>}
       {lista === null ? <div style={{ fontSize: 13, color: '#5B6B86' }}>Cargando la bandeja…</div>
         : lista.length === 0 ? <div style={{ fontSize: 13, color: '#5B6B86' }}>No hay conversaciones abiertas.</div>
@@ -112,12 +126,12 @@ export default function BandejaCanal(props: { cuenta: string } & Decir) {
             </div>
           ))}
           <textarea rows={3} value={texto} onChange={(e) => setTexto(e.target.value)}
-            placeholder={abierta.canal === 'correo' ? 'Tu respuesta (sale desde tu Gmail, en el mismo hilo)' : 'Tu respuesta por WhatsApp (dentro de las 24 h)'} />
+            placeholder={abierta.canal === 'correo' ? 'Tu respuesta (sale por donde llegó, en el mismo hilo)' : 'Tu respuesta por WhatsApp (dentro de las 24 h)'} />
           <div style={fila}>
             <button disabled={ocupado || !texto.trim()} onClick={() => hacer(async () => {
               await canal.contestar(abierta, texto.trim())
               setTexto('')
-              return abierta.canal === 'correo' ? 'Respuesta en la cola: sale desde tu Gmail en unos segundos.' : 'Respuesta en la cola de WhatsApp.'
+              return abierta.canal === 'correo' ? 'Respuesta en la cola: sale en unos segundos, por donde llegó.' : 'Respuesta en la cola de WhatsApp.'
             })}>Contestar</button>
           </div>
         </div>

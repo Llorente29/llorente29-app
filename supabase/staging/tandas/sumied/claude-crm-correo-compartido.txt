@@ -1,0 +1,4 @@
+# CW4 · El correo configurable por despacho: la 1015 cambia el «uno por persona» del buzón, añade y cambia en caliente
+# cuatro funciones (su prueba, detrás).
+supabase/migrations/20261211T1015_cw4_crm_correo_compartido.sql
+supabase/staging/sql/20261211_cw4_crm_correo_compartido_prueba.sql

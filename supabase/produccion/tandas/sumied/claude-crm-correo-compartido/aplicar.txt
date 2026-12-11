@@ -1,0 +1,15 @@
+# CW4 · CRM · El correo configurable por despacho: buzones compartidos, reglas por dirección y qué hacer con quien
+# escribe sin ficha. Rama claude/crm-correo-compartido. Se ensaya y se aplica desde main nombrando esta rama, antes de
+# fusionar.
+#
+#   1015  DESTRUYE/MUEVE (pide «autorizo»): quita el «uno por persona» (unique (account_id, user_id)) de
+#         conta_crm_canal_buzon y lo cambia por un índice único solo para los personales, para que quepan los
+#         compartidos. AÑADE: dos columnas que admiten nulos en el buzón (compartido, desconocidos), una en el mensaje
+#         (nuestra), la tabla conta_crm_canal_correo_regla y funciones nuevas. CAMBIA EN CALIENTE (misma firma,
+#         declarado en la cabecera con su prueba y con su respaldo): conta_crm_canal_buzon_conectado,
+#         conta_crm_canal_correo_apuntar, _conta_crm_mandar_correo y conta_crm_canal_correo_por_enviar.
+#         Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-correo-compartido.sql
+supabase/migrations/20261211T1015_cw4_crm_correo_compartido.sql
