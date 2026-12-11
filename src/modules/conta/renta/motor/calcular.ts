@@ -45,6 +45,12 @@ export interface Datos {
    * en el año, si toca el aumento de 150 € por alta tras el nacimiento, y los
    * gastos de guardería ya netos de ayudas. Los abonos anticipados son (0612).
    */
+  /**
+   * Vivienda habitual adquirida antes del 1/1/2013 con derecho al régimen
+   * transitorio (DT 18.ª): lo pagado en el año por cada titular (principal,
+   * intereses y gastos, menos lo subvencionado), ya por su porcentaje.
+   */
+  viviendaHabitual?: { pagado: number }[]
   maternidad?: { meses: number; alta?: boolean; guarderia?: { gastos: number; meses: number } }[]
   inmueblesImputados?: { valorCatastral: number; porcentaje: 1.1 | 2; dias: number }[]
   /**
@@ -344,8 +350,14 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     pon('0552', mitad, 'Donativos: mitad de (0723) a la cuota estatal')
     pon('0553', mitad, 'Donativos: mitad de (0723) a la cuota autonómica')
   }
-  if (v('0698') > 0) pon('0547', v('0698'), 'Vivienda habitual, parte estatal (dato)')
-  if (v('0699') > 0) pon('0548', v('0699'), 'Vivienda habitual, parte autonómica (dato)')
+  if (datos.viviendaHabitual?.length) {
+    const vh = p.viviendaHabitual
+    const bases = datos.viviendaHabitual.map((t) => Math.min(vh.baseMaxima, Math.max(0, t.pagado)))
+    pon('0698', bases.reduce((a, b) => a + redondear((b * vh.estatal) / 100), 0), `Vivienda habitual, tramo estatal: ${vh.estatal} % de lo pagado, base máxima ${vh.baseMaxima / 100} € por titular (DT 18.ª)`)
+    if (auto) pon('0699', bases.reduce((a, b) => a + redondear((b * auto.viviendaHabitual) / 100), 0), `Vivienda habitual, tramo autonómico: ${auto.viviendaHabitual} % (${auto.cita})`)
+  }
+  if (v('0698') > 0) pon('0547', v('0698'), 'Vivienda habitual, parte estatal')
+  if (v('0699') > 0) pon('0548', v('0699'), 'Vivienda habitual, parte autonómica')
   pon('0570', Math.max(0, v('0545') - suma('0547', '0552')), 'Cuota líquida estatal')
   pon('0585', v('0570'), 'Cuota líquida estatal incrementada')
   if (auto) {
