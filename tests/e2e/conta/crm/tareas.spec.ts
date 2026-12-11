@@ -19,11 +19,13 @@ test('crear una tarea, su lista y su chat; verla en tablero y calendario', async
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('tab', { name: /Lo hago/ })).toHaveAttribute('aria-selected', 'true')
 
+  // El aviso de la pantalla (en staging hay otro «status»: la franja «no es producción»).
+  const aviso = page.locator('.tar-tostada')
   const titulo = `Prueba e2e ${info.project.name} ${Date.now()}`
   const nueva = page.getByRole('textbox', { name: 'Nueva tarea' })
   await nueva.fill(titulo)
   await nueva.press('Enter')
-  await expect(page.getByRole('status')).toContainText(`Tarea creada para ti: «${titulo}»`)
+  await expect(aviso).toContainText(`Tarea creada para ti: «${titulo}»`)
   const fila = page.locator('.tar-fila-cuerpo').filter({ hasText: titulo })
   await expect(fila).toBeVisible()
 
@@ -56,7 +58,7 @@ test('crear una tarea, su lista y su chat; verla en tablero y calendario', async
   await page.getByRole('button', { name: /Lista/ }).click()
   await page.locator('.tar-fila-cuerpo').filter({ hasText: titulo }).click()
   await panel.getByRole('combobox', { name: 'Estado' }).selectOption('cancelada')
-  await expect(page.getByRole('status')).toContainText('Estado: Cancelada')
+  await expect(aviso).toContainText('Estado: Cancelada')
 
   expect(errores).toEqual([])
 })
