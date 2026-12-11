@@ -105,6 +105,7 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   // E8c · Como ERP10: «Factura nueva», «Copiar» y las flechas, activos.
   await expect(ficha(page).locator('[data-boton="nueva"]')).toBeEnabled()
   await expect(ficha(page).locator('[data-boton="copiar"]')).toBeEnabled()
+  await expect(ficha(page).locator('[data-prueba="e8-hacienda"]')).toHaveCount(1)
   await contar(page, '1 consulta')
   await page.screenshot({ path: `${DIR}/1_consulta.png` })
   // ← la anterior de la serie (la de antes, la primera: sin anterior) y → vuelve a esta.
@@ -219,6 +220,11 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await expect(page.locator('[data-prueba="aviso-ficha"]').last()).toContainText('PDF hecho')
   const fre = page.locator('[data-prueba="ficha-emitida-nucleo"]').last()
   await expect(fre.locator('[data-prueba="e8-rectifica"]')).toContainText('Precio corregido', { timeout: 20_000 })
+  // Clara: qué corrige, línea a línea (50 → 40, −10), y su total, la diferencia; su PDF cargado; la serie, la suya.
+  await expect(fre.locator('[data-prueba="e8-corrige"]')).toContainText('-10,00')
+  await expect(fre.locator('[data-prueba="e8-total-cifra"]')).toHaveText('-12,10')
+  await expect(fre.locator('[data-prueba="e8-concepto-asiento"]')).not.toHaveValue('', { timeout: 20_000 })
+  await expect(fre.locator('[data-prueba="e8-pdf"] canvas').first()).toBeVisible({ timeout: 30_000 })
   await page.screenshot({ path: `${DIR}/9_rectificativa.png` })
 
   // ── E8c · «Nueva factura» desde Facturación: la misma ficha, en blanco ──
@@ -229,6 +235,12 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
   await expect(vacia.locator('[data-boton="emitir"]')).toBeDisabled()
   await expect(vacia.locator('[data-prueba="e8-asiento-vacio"]')).toBeVisible()
   await expect(vacia.locator('[data-boton="copiar"]')).toBeDisabled()
+  await expect(vacia.locator('#e8-vence')).toBeEditable()
+  await expect(vacia.locator('#e8-correo')).toBeEditable()
+  await expect(vacia.locator('#e8-notas')).toBeEditable()
+  await vacia.locator('#e8-notas').fill('Nota de prueba (sale en la factura)')
+  await vacia.locator('#e8-correo').fill('cliente@prueba.folvy.test')
+  await expect(vacia.locator('[data-prueba="e8-enviar-al-emitir"]')).toBeEnabled()
   await page.screenshot({ path: `${DIR}/7_nueva_vacia.png` })
   await page.goto(`/conta/ventas/facturas/${g.id}`, { timeout: 30_000 })
   await expect(ficha(page)).toBeVisible({ timeout: 30_000 })

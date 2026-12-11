@@ -185,3 +185,13 @@
 .e8-motivo { display: inline-flex; gap: 6px; align-items: center; flex: 1; }
 .e8-motivo input { flex: 1; height: 24px; border: 1px solid #8FA6BE; border-radius: 4px; padding: 0 6px; font-size: 12.5px; }
 .e8-ficha button[data-boton='copiar']:disabled, .e8-ficha span[aria-disabled='true'] { opacity: .38; cursor: default; }
+
+/* E8e · Qué corrige una rectificativa, «Enviar al emitir» y el estado con Hacienda */
+.e8-corrige { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.e8-corrige th { text-align: left; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6B7684; padding: 4px 8px; border-bottom: 1px solid var(--pl-linea, #E3E8EE); }
+.e8-corrige td { padding: 4px 8px; border-bottom: 1px solid #F2F4F7; }
+.e8-corrige .e8-num { text-align: right; font-family: var(--pl-mono, ui-monospace, monospace); }
+.e8-corrige tr[data-cambia='si'] td { background: #FFF6E3; }
+.e8-corrige tfoot td { background: #FAFBFC; }
+.e8-al-emitir { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--pl-tinta, #16202E); margin-right: 4px; }
+.e8-hacienda { margin-top: 10px; }

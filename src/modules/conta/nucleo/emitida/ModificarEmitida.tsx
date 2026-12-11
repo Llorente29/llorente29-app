@@ -28,11 +28,14 @@ import { useEnvioDiez } from '@/modules/conta/services/envioDiezService'
 import { MENCION_SIN_IVA, type PorqueSinIva as PorqueSinIvaCodigo } from '@/modules/conta/lib/ventasSinIva'
 import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Fila, Recuadro, SeparadorBarra } from '@/modules/conta/piel/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { localesDeLaCuenta } from '@/modules/conta/services/diarioService'
+import { HaciendaDeFactura } from '@/modules/conta/verifactu/HaciendaDeFactura'
+import { BandaPruebas } from '@/modules/conta/verifactu/BandaPruebas'
 import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
 import { Ventana } from '../piezas/Ventana'
 import { cifra } from '../ficha/textos'
 import {
-  asientoEnVivo, buscarClientes, cifras, clientePorId, datoEnPalabras, deLaFicha, emitidaNueva, emitirNueva, erp10YaCambiada, vecinasDeLaSerie, guardarModificacion, historialDe, importeLinea, leerCatalogos, leerEmitida, loQueCambia,
+  asientoEnVivo, baseEIva, buscarClientes, cifras, clientePorId, datoEnPalabras, deLaFicha, emitidaNueva, emitirNueva, erp10YaCambiada, vecinasDeLaSerie, guardarModificacion, historialDe, importeLinea, leerCatalogos, leerEmitida, loQueCambia,
   redondear, ROTULO_CAMPO, vistaPreviaPdf, type Apunte, type Cliente, type Cuota, type Evento, type Linea, type SePuede, type Suplido,
 } from './modificar'
 import './modificar.css'
@@ -116,7 +119,8 @@ export function HistorialEmitida({ accountId, facturaId, vuelta, quien, alCambia
 }
 
 // ── La ficha ────────────────────────────────────────────────────────────────────────────────────────────────────────
-type Estado = { cliente: Cliente; fecha: string; lineas: Linea[]; suplidos: Suplido[]; retencionId: string | null; formaCobroId: string | null; porque?: PorqueSinIvaCodigo | null; motivo?: string }
+type Estado = { cliente: Cliente; fecha: string; lineas: Linea[]; suplidos: Suplido[]; retencionId: string | null; formaCobroId: string | null; porque?: PorqueSinIvaCodigo | null; motivo?: string
+  vence: string | null; notas: string | null; localId: string | null; correo: string | null }
 type Como = 'ver' | 'libre' | 'fijo' | 'calc'
 
 function Campo({ rotulo, para, como, cambio, antes, children, nota, lupa }: {
@@ -166,7 +170,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const [editado, setE] = useState<Estado | null>(null)
   const e: Estado | null = useMemo(() => editado ?? (antes ? { cliente: antes.cliente, fecha: antes.fecha, lineas: antes.lineas.length || !cat ? antes.lineas
     : [{ concepto: '', cantidad: 1, precio: 0, descuento: 0, tipoId: cat.tipos.find((t) => t.pct === 21)?.id ?? cat.tipos[0]?.id ?? '', pct: 21, cuentaId: cat.cuentasVenta[0]?.id ?? '', retencionId: null }],
-    suplidos: antes.suplidos, retencionId: antes.retencionId, formaCobroId: antes.formaCobroId, porque: antes.porque ?? null, motivo: antes.rectifica?.motivo ?? '' } : null), [editado, antes, cat])
+    suplidos: antes.suplidos, retencionId: antes.retencionId, formaCobroId: antes.formaCobroId, porque: antes.porque ?? null, motivo: antes.rectifica?.motivo ?? '',
+    vence: antes.vence ?? null, notas: antes.notas ?? null, localId: antes.localId ?? null, correo: antes.correo ?? null } : null), [editado, antes, cat])
   const [buscando, setBuscando] = useState<string | null>(null)
   const [candidatos, setCandidatos] = useState<Cliente[]>([])
   const [nuevoCli, setNuevoCli] = useState<{ saldo: number | null } | null>(null)
@@ -176,6 +181,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const [enviando, setEnviando] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
   const [vista, setVista] = useState<{ clave: string; url: string | null; fallo: string | null } | null>(null)
+  const locales = useLeer(() => localesDeLaCuenta(accountId), `${accountId}:e8-locales`).datos ?? []
+  const [enviarAlEmitir, setEnviarAlEmitir] = useState(false)
   const [dialogo, setDialogo] = useState<'rectificar' | 'cobro' | 'cliente' | 'borrar' | null>(null)
   const diezMensual = useEnvioDiez(accountId, antes?.companyId ?? datosNueva?.companyId).envio?.mensual === true
 
@@ -199,7 +206,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     if (!claveVista || !e || !c || !cat) return
     let vivo = true; let url: string | null = null
     const t = setTimeout(() => {
-      vistaPreviaPdf(accountId, esNueva ? datosNueva?.copiaDe ?? null : facturaId, { cliente: e.cliente, fecha: e.fecha, lineas: e.lineas, c, tipos: cat.tipos, forma: e.formaCobroId ? nombreForma(e.formaCobroId) : null,
+      vistaPreviaPdf(accountId, esNueva ? datosNueva?.copiaDe ?? datosNueva?.borradorId ?? null : facturaId, { cliente: e.cliente, fecha: e.fecha, lineas: e.lineas, c, tipos: cat.tipos, forma: e.formaCobroId ? nombreForma(e.formaCobroId) : null,
         nueva: esNueva, companyId: datosNueva?.companyId })
         .then((u) => { url = u; if (vivo) setVista({ clave: claveVista, url: u, fallo: null }); else URL.revokeObjectURL(u) },
           (x: unknown) => { if (vivo) setVista({ clave: claveVista, url: null, fallo: x instanceof Error ? x.message : String(x) }) })
@@ -214,8 +221,16 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const cambiaCliente = e.cliente.id !== antes.cliente.id
   const nombreRet = (id: string | null) => (id ? cat.retenciones.find((x) => x.id === id)?.nombre ?? '—' : 'Sin retención')
   const cambios = loQueCambia(antes, e, c.total, { forma: nombreForma, retencion: nombreRet })
+  const nombreLocal = (id: string | null) => (id ? locales.find((l) => l.id === id)?.nombre ?? '—' : 'Común')
+  for (const [k, rot, a, d] of [['vence', 'Vencimiento', fecha(antes.vence) || '—', fecha(e.vence) || '—'], ['notas', 'Notas', antes.notas ?? '—', e.notas ?? '—'],
+    ['local', 'Local', nombreLocal(antes.localId ?? null), nombreLocal(e.localId)], ['correo', 'Correo del cliente', antes.correo ?? '—', e.correo ?? '—']] as const) {
+    if (a !== d) cambios.push({ campo: k, rotulo: rot, antes: a, despues: d })
+  }
   const lineasBien = e.lineas.length > 0 && e.lineas.every((l) => l.concepto.trim() && l.tipoId && l.cuentaId) && c.total > 0
   const rect = antes.rectifica ?? null
+  // E8e · Una rectificativa: lo de la factura que corrige, lo que debe ser y la diferencia (que es lo que lleva esta factura).
+  const ahoraRect = rect ? (rect.tipo === 'anular' ? [] : rect.tipo === 'datos' ? rect.lineas : e.lineas) : []
+  const dif = rect ? (() => { const a = baseEIva(rect.lineas, cat); const d = baseEIva(ahoraRect, cat); return { antes: a, ahora: d, base: redondear(d.base - a.base), iva: redondear(d.iva - a.iva), total: redondear(d.base + d.iva - a.base - a.iva) } })() : null
   const hayExenta = e.lineas.some((l) => cat.tipos.find((t) => t.id === l.tipoId)?.exento)
   const faltaNueva = !e.cliente.id ? 'Elige el cliente' : rect && !(e.motivo ?? '').trim() ? 'Escribe el motivo de la rectificación' : !rect && !lineasBien ? 'Cada concepto lleva su texto, su IVA y su cuenta, y el total va en positivo'
     : hayExenta && !e.porque ? 'Di por qué va sin IVA' : null
@@ -262,11 +277,13 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     try {
       const r = await emitirNueva({ accountId, companyId: datosNueva.companyId, copiaDe: datosNueva.copiaDe, borradorId: datosNueva.borradorId ?? null, serie: antes.serie ?? null, cliente: e.cliente,
         fecha: e.fecha, lineas: e.lineas, formaCobroId: e.formaCobroId, retencionId: e.retencionId, suplidos: e.suplidos, porque: hayExenta ? e.porque ?? null : undefined,
-        antes, motivo: e.motivo ?? null, diezMensual, quien })
+        antes, motivo: e.motivo ?? null, diezMensual, quien, vence: e.vence, notas: e.notas, localId: e.localId, correo: e.correo })
       let pdf = ' PDF hecho.'
       try { await pdfDeLaEmitida(accountId, datosNueva.companyId, r.id) }
       catch (x) { pdf = ` El PDF no se ha podido hacer (${x instanceof Error ? x.message : String(x)}): pulsa «Hacer el PDF».` }
-      alEmitida?.(r.id, `Emitida con el nº ${r.numero}.${pdf}${r.pasos.length ? ` ${r.pasos.join(' ')}` : ''}`)
+      let envio = ''
+      if (enviarAlEmitir && e.correo) { const k = await enviarPorCorreo(r.id, e.correo, quien); envio = ` ${k.texto}` }
+      alEmitida?.(r.id, `Emitida con el nº ${r.numero}.${pdf}${r.pasos.length ? ` ${r.pasos.join(' ')}` : ''}${envio}`)
     } catch (x) {
       setFallo(x instanceof Error ? x.message : String(x))
     } finally { setGuardando(false) }
@@ -275,7 +292,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     if (!e || !antes) return
     setGuardando(true); setFallo(null)
     try {
-      const r = await guardarModificacion({ facturaId, antes, cliente: e.cliente, fecha: e.fecha, lineas: e.lineas, suplidos: e.suplidos, retencionId: e.retencionId, formaCobroId: e.formaCobroId, pagador: cambiaCliente && pagador, quien })
+      const r = await guardarModificacion({ facturaId, antes, cliente: e.cliente, fecha: e.fecha, lineas: e.lineas, suplidos: e.suplidos, retencionId: e.retencionId, formaCobroId: e.formaCobroId, pagador: cambiaCliente && pagador, quien,
+        otros: { vence: e.vence, notas: e.notas, localId: e.localId, correo: e.correo } })
       if (r.nada) { alSalir({ guardada: false, texto: r.texto, tono: 'ok' }); return }
       let pdf: string; let bien = true
       try {
@@ -329,6 +347,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
             {!rect && <Boton data-boton="cliente-nuevo" onClick={() => setDialogo('cliente')}>Cliente nuevo</Boton>}
             {datosNueva?.borradorId && <Boton data-boton="borrar-borrador" onClick={() => setDialogo('borrar')}>Borrar el borrador</Boton>}
             <Boton icono={<RotateCcw size={15} aria-hidden="true" />} tecla="Esc" data-boton="deshacer" disabled={!hayCambio} onClick={deshacer}>Deshacer</Boton>
+            <label className="e8-al-emitir" title={e.correo ? `Al emitirla, se manda a ${e.correo}` : 'Escribe el correo del cliente (en Cobro) para mandarla al emitir'}>
+              <input type="checkbox" data-prueba="e8-enviar-al-emitir" checked={enviarAlEmitir && !!e.correo} disabled={!e.correo} onChange={(x) => setEnviarAlEmitir(x.target.checked)} />Enviar por correo al emitir</label>
             <Boton tipo="primario" icono={<Save size={15} aria-hidden="true" />} tecla="F2" data-boton="emitir" disabled={!hay || guardando} onClick={() => void emitir()}
               title={faltaNueva ?? 'Emitirla: el número lo pone su serie'}>{guardando ? 'Emitiendo…' : 'Emitir'}</Boton>
           </> : mod ? <>
@@ -357,6 +377,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
           <button type="button" className="pl-exp-enlace-barra" data-boton="copiar" disabled={esNueva} onClick={copiar}
             title={esNueva ? 'Emítela antes de copiarla' : 'Una factura nueva igual a esta, con fecha de hoy; el número lo pone su serie al emitirla'}><Copy size={16} aria-hidden="true" />Copiar</button>
         </BarraHerramientas>
+        {!mod && <BandaPruebas />}
         {esNueva
           ? <div className="e8-franja" role="status" data-prueba="e8-franja-nueva"><FilePlus2 aria-hidden="true" />{datosNueva?.copiaDe ? 'Factura nueva, copiada' : 'Factura nueva'}: aún no está emitida. El número lo pone su serie al pulsar «Emitir».
               <span className="e8-der">Fecha de hoy · revisa y emite</span></div>
@@ -384,7 +405,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
               <Fila columnas="minmax(110px,0.9fr) 70px minmax(150px,1.3fr) 120px 120px minmax(150px,1.1fr)">
                 <Campo rotulo="Tipo de introducción" como={como('fijo')}><input readOnly tabIndex={-1} value="Factura emitida" /></Campo>
                 <Campo rotulo="Periodo" como={como('fijo')}><input readOnly tabIndex={-1} value={antes.fecha.slice(0, 4)} /></Campo>
-                <Campo rotulo="Serie" como={como('fijo')}><input readOnly tabIndex={-1} value={`${se.asiento.serie ?? 1} · Facturas emitidas`} /></Campo>
+                <Campo rotulo="Serie" como={como('fijo')}><input readOnly tabIndex={-1} value={`${antes.serie ?? se.asiento.serie ?? 1} · ${antes.serieNombre ?? (antes.rectifica ? 'Rectificativas' : 'Facturas emitidas')}`} /></Campo>
                 <Campo rotulo="Nº factura" como={como('fijo')}><input className="pl-codigo" readOnly tabIndex={-1} value={esNueva ? '' : antes.numero} placeholder={esNueva ? 'al emitir' : undefined} data-prueba="e8-numero" /></Campo>
                 <Campo rotulo="F. factura" para="e8-fecha" como={como('libre')} cambio={cmp && e.fecha !== antes.fecha} antes={fecha(antes.fecha)}>
                   {mod ? <input id="e8-fecha" type="date" className="pl-codigo" value={e.fecha} min={esNueva ? undefined : `${antes.fecha.slice(0, 4)}-01-01`} max={esNueva ? undefined : `${antes.fecha.slice(0, 4)}-12-31`} onChange={(x) => { if (x.target.value) setE({ ...e, fecha: x.target.value }) }} />
@@ -427,7 +448,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
             <Recuadro nombre="Conceptos">
               <div className="e8-lineas" data-prueba="e8-lineas" data-modo={modo}>
                 <span className="pl-rotulo">Concepto (sale en la factura)</span><span className="pl-rotulo">Subcuenta de ingreso</span><span className="pl-rotulo">Nombre</span>
-                <span className="pl-rotulo">% IVA</span><span className="pl-rotulo" style={{ textAlign: 'right' }}>Base</span><span />
+                <span className="pl-rotulo">% IVA</span><span className="pl-rotulo" style={{ textAlign: 'right' }}>{rect ? 'Debe ser' : 'Base'}</span><span />
                 {e.lineas.map((l, i) => {
                   const v = antes.lineas[i]
                   const cambia = lineaCambia(i)
@@ -458,11 +479,31 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                 <Plus size={13} aria-hidden="true" />Otro concepto</button>}
             </Recuadro>
 
+            {rect && dif && (
+              <Recuadro nombre="Qué corrige">
+                <table className="e8-corrige" data-prueba="e8-corrige">
+                  <thead><tr><th>Concepto</th><th className="e8-num">En la {rect.numero}</th><th className="e8-num">Debe ser</th><th className="e8-num">Diferencia</th></tr></thead>
+                  <tbody>
+                    {Array.from({ length: Math.max(rect.lineas.length, ahoraRect.length) }, (_, i) => {
+                      const a = rect.lineas[i] ? importeLinea(rect.lineas[i]) : 0; const d = ahoraRect[i] ? importeLinea(ahoraRect[i]) : 0
+                      return <tr key={i} data-cambia={a !== d ? 'si' : undefined}><td>{ahoraRect[i]?.concepto ?? rect.lineas[i]?.concepto}</td><td className="e8-num">{cifra(a)}</td><td className="e8-num">{cifra(d)}</td><td className="e8-num">{cifra(redondear(d - a))}</td></tr>
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr><td>Base</td><td className="e8-num">{cifra(dif.antes.base)}</td><td className="e8-num">{cifra(dif.ahora.base)}</td><td className="e8-num">{cifra(dif.base)}</td></tr>
+                    <tr><td>IVA</td><td className="e8-num">{cifra(dif.antes.iva)}</td><td className="e8-num">{cifra(dif.ahora.iva)}</td><td className="e8-num">{cifra(dif.iva)}</td></tr>
+                    <tr><td><b>Total</b></td><td className="e8-num">{cifra(redondear(dif.antes.base + dif.antes.iva))}</td><td className="e8-num">{cifra(redondear(dif.ahora.base + dif.ahora.iva))}</td><td className="e8-num"><b>{cifra(dif.total)}</b></td></tr>
+                  </tfoot>
+                </table>
+                <p className="e8-nota e8-gris">{rect.tipo === 'anular' ? 'La anula entera: todo vuelve a cero.' : rect.tipo === 'datos' ? 'Corrige los datos del cliente: los importes no cambian.' : 'Esta factura lleva solo la diferencia: es lo que suma o resta a la que corrige.'}</p>
+              </Recuadro>
+            )}
+
             <Recuadro nombre="Importes">
               <Fila columnas="100px 60px 90px 60px 76px minmax(110px,1fr) 56px 80px 90px minmax(110px,0.9fr)">
-                <Campo rotulo="Base imponible" como={como('calc')} cambio={cmp && c.base !== redondear(antes.lineas.reduce((a, l) => a + importeLinea(l), 0))}><input className="pl-num" readOnly tabIndex={-1} value={euros(c.base)} /></Campo>
+                <Campo rotulo="Base imponible" como={como('calc')} cambio={cmp && c.base !== redondear(antes.lineas.reduce((a, l) => a + importeLinea(l), 0))}><input className="pl-num" readOnly tabIndex={-1} value={euros(dif ? dif.base : c.base)} /></Campo>
                 <Campo rotulo="% IVA" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={ivaUnico ? `${ivaUnico.pct} %` : c.porTipo.length ? 'varios' : ''} /></Campo>
-                <Campo rotulo="Cuota" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={cifra(c.iva)} /></Campo>
+                <Campo rotulo="Cuota" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={cifra(dif ? dif.iva : c.iva)} /></Campo>
                 <Campo rotulo="% Rec." como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value="0 %" /></Campo>
                 <Campo rotulo="Recargo" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value="" /></Campo>
                 <Campo rotulo="Retención" para="e8-ret" como={como('libre')} cambio={cmp && e.retencionId !== antes.retencionId} antes={nombreRet(antes.retencionId)}>
@@ -473,8 +514,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                 <Campo rotulo="Cuota" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={c.retencion ? cifra(c.retencion) : ''} /></Campo>
                 <Campo rotulo="Suplidos" como={como('calc')} cambio={cmp && c.suplidos !== redondear(antes.suplidos.reduce((a, x) => a + x.importe, 0))}><input className="pl-num" readOnly tabIndex={-1} value={euros(c.suplidos)} /></Campo>
                 <div className="e8-total" data-e8-cambio={cmp && redondear(c.total) !== redondear(antes.total) ? 'si' : undefined} data-prueba="e8-total">
-                  <small>{rect ? 'Total de la rectificativa' : 'Total factura'}</small><b>{cifra(rect && !esNueva ? antes.total : c.total)}</b>
-                  {rect && <span className="e8-antes" style={{ color: 'var(--pl-gris, #5B6675)' }}>{esNueva ? 'lo que debía ser; al emitir, la diferencia' : 'la diferencia con la que corrige'}</span>}
+                  <small>{rect ? 'Total de la rectificativa' : 'Total factura'}</small><b data-prueba="e8-total-cifra">{cifra(dif ? dif.total : c.total)}</b>
+                  {rect && <span className="e8-antes" style={{ color: 'var(--pl-gris, #5B6675)' }}>la diferencia con la {rect.numero}</span>}
                   {mod && redondear(c.total) !== redondear(antes.total) && <span className="e8-antes">antes: {cifra(antes.total)}</span>}</div>
               </Fila>
               {e.suplidos.map((x, i) => (
@@ -490,6 +531,21 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
               {mod && !rect && cat.cuentasSuplido.length > 0 && <button type="button" className="e8-mas" data-boton="otro-suplido"
                 onClick={() => setE({ ...e, suplidos: [...e.suplidos, { concepto: '', importe: 0, cuentaId: cat.cuentasSuplido.find((k) => k.codigo.startsWith('55'))?.id ?? cat.cuentasSuplido[0].id }] })}><Plus size={13} aria-hidden="true" />Suplido</button>}
               {mod && cobrado > c.total + 0.005 && <p className="e8-error" role="alert">Tiene {euros(cobrado)} cobrados: el total no puede quedar por debajo.</p>}
+            </Recuadro>
+
+            <Recuadro nombre="Otros datos">
+              <Fila columnas={`120px minmax(0,1fr) ${locales.length ? 'minmax(140px,0.8fr) ' : ''}minmax(0,1.4fr)`}>
+                <Campo rotulo="Vencimiento" para="e8-vence" como={como('libre')} cambio={cmp && e.vence !== (antes.vence ?? null)} antes={fecha(antes.vence)}>
+                  {mod ? <input id="e8-vence" type="date" className="pl-codigo" value={e.vence ?? ''} onChange={(x) => setE({ ...e, vence: x.target.value || null })} />
+                    : <input id="e8-vence" className="pl-codigo" readOnly tabIndex={-1} value={fecha(antes.vence)} />}</Campo>
+                <Campo rotulo="Correo del cliente" para="e8-correo" como={como('libre')} cambio={cmp && e.correo !== (antes.correo ?? null)} antes={antes.correo ?? ''}>
+                  <input id="e8-correo" type="email" readOnly={!mod} tabIndex={mod ? undefined : -1} value={e.correo ?? ''} placeholder={mod ? 'a quién se le manda' : ''} onChange={(x) => setE({ ...e, correo: x.target.value.trim() || null })} /></Campo>
+                {locales.length > 0 && <Campo rotulo="Local" para="e8-local" como={como('libre')} cambio={cmp && e.localId !== (antes.localId ?? null)} antes={nombreLocal(antes.localId ?? null)}>
+                  {mod ? <select id="e8-local" value={e.localId ?? ''} onChange={(x) => setE({ ...e, localId: x.target.value || null })}><option value="">Común</option>{locales.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}</select>
+                    : <input id="e8-local" readOnly tabIndex={-1} value={nombreLocal(antes.localId ?? null)} />}</Campo>}
+                <Campo rotulo="Notas (salen en la factura)" para="e8-notas" como={como('libre')} cambio={cmp && e.notas !== (antes.notas ?? null)} antes={antes.notas ?? ''}>
+                  <input id="e8-notas" readOnly={!mod} tabIndex={mod ? undefined : -1} value={e.notas ?? ''} onChange={(x) => setE({ ...e, notas: x.target.value || null })} /></Campo>
+              </Fila>
             </Recuadro>
 
             <Recuadro nombre="Cobro">
@@ -533,6 +589,13 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                 <span className="e8-cuadre" data-tono={debe === haber ? 'bien' : 'mal'}>Descuadre {cifra(redondear(debe - haber))}</span></div>
               {mod && <p className="e8-nota e8-gris" style={{ padding: '0 10px 6px' }}>Una 70x por cuenta de ingreso, como guarda el asiento al emitir.</p>}
             </div>
+            {!mod && antes.estado !== 'borrador' && (
+              <div className="e8-hacienda" data-prueba="e8-hacienda">
+                <HaciendaDeFactura accountId={accountId} quien={quien}
+                  factura={{ id: facturaId, numero: antes.numero, emitidaEl: antes.fecha, porque: antes.porque ?? null, sinIva: antes.lineas.some((l) => !l.pct), pais: null, anulada: antes.estado === 'anulada' }}
+                  alRectificar={antes.estado === 'emitida' && !rect ? () => setDialogo('rectificar') : null} alCambiar={() => alSalir({ guardada: true })} />
+              </div>
+            )}
           </div>
 
           <div className="e8-der-panel">
@@ -555,7 +618,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
           </div>
         </div>
         <BarraTeclas teclas={esNueva ? [['F2', 'emitir'], ['Esc', 'deshacer'], ['Tab / Intro', 'siguiente campo'], ['F6', 'ficha cliente']] : mod ? [['F2', 'guardar'], ['Esc', 'deshacer'], ['Tab / Intro', 'siguiente campo'], ['F4', 'lupa'], ['F6', 'ficha cliente']] : [['F6', 'ficha cliente'], ['Re Pág / Av Pág', 'anterior / siguiente'], ['Ctrl P', 'imprimir']]}
-          derecha={`Periodo ${e.fecha.slice(0, 4)} · Serie ${se.asiento.serie ?? 1} Facturas emitidas · ${esNueva ? 'nueva' : antes.numero}`} />
+          derecha={`Periodo ${e.fecha.slice(0, 4)} · Serie ${antes.serie ?? se.asiento.serie ?? 1} ${antes.serieNombre ?? (antes.rectifica ? 'Rectificativas' : 'Facturas emitidas')} · ${esNueva ? 'nueva' : antes.numero}`} />
       </Ventana>
 
       {confirmar && (
@@ -601,7 +664,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
         </div>
       )}
       {dialogo === 'rectificar' && (
-        <DialogoCorregir numero={antes.numero} traspaso={diezMensual ? 'en el traspaso de su mes' : null} alCerrar={() => setDialogo(null)}
+        <DialogoCorregir numero={antes.numero} sinDatos={antes.origen === 'cierre_dia'} traspaso={diezMensual ? 'en el traspaso de su mes' : null} alCerrar={() => setDialogo(null)}
           alCorregir={async (tipo, motivo) => {
             try { const r = await corregirFactura(facturaId, tipo, motivo, quien); setDialogo(null); alAbrir(rutaFacturaVenta(r.id)); return null }
             catch (x) { return x instanceof Error ? x.message : String(x) }

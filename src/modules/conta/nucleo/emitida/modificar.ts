@@ -71,7 +71,9 @@ export type Emitida = {
   /** E8d · Lo demás de la factura guardada: su estado, su serie, lo que no se ve en la ficha (se conserva al guardar) y, si es
    *  rectificativa, a cuál corrige, cómo y por qué; y el porqué de las líneas sin IVA. */
   estado?: 'borrador' | 'emitida' | 'anulada'; serie?: string | null; notas?: string | null; localId?: string | null; correo?: string | null
-  rectifica?: { id: string; numero: string; tipo: 'importes' | 'anular' | 'datos'; motivo: string } | null
+  rectifica?: { id: string; numero: string; tipo: 'importes' | 'anular' | 'datos'; motivo: string; lineas: Linea[] } | null
+  /** E8e · De dónde viene (la resumen de un cierre no rectifica datos del cliente) y el nombre de su serie. */
+  origen?: string | null; serieNombre?: string | null
   porque?: PorqueSinIva | null
   pdf?: boolean
 }
@@ -84,9 +86,12 @@ export type Catalogos = {
   nombres: Map<string, string>
 }
 
+const aLinea = (y: Fila): Linea => ({ concepto: s(y.concept), cantidad: n(y.quantity), precio: n(y.unit_price), descuento: n(y.discount_pct),
+  tipoId: s(y.tax_rate_id), pct: n(y.tax_pct), cuentaId: s(y.revenue_account_id), retencionId: (y.withholding_rate_id as string) ?? null })
+
 export async function leerEmitida(accountId: string, facturaId: string): Promise<Emitida> {
   const [f, l, su] = await Promise.all([
-    tabla('customer_invoice').select('id, company_id, party_id, customer, number_text, issue_date, due_date, payment_method_id, withholding_rate_id, total, entry_id, status, doc_type, series_code, notes, location_id, email_to, corrects_id, correction_kind, correction_reason, pdf_path')
+    tabla('customer_invoice').select('id, company_id, party_id, customer, number_text, issue_date, due_date, payment_method_id, withholding_rate_id, total, entry_id, status, doc_type, origin, series_code, notes, location_id, email_to, corrects_id, correction_kind, correction_reason, pdf_path')
       .eq('account_id', accountId).eq('id', facturaId).maybeSingle(),
     tabla('customer_invoice_line').select('position, concept, quantity, unit_price, discount_pct, tax_rate_id, tax_pct, revenue_account_id, withholding_rate_id')
       .eq('account_id', accountId).eq('invoice_id', facturaId).order('position'),
@@ -97,19 +102,22 @@ export async function leerEmitida(accountId: string, facturaId: string): Promise
   if (su.error) throw new Error(mensaje('No he podido leer sus suplidos', su.error))
   const x = f.data as Fila
   const c = (x.customer ?? {}) as Fila
-  const [cuenta, orig, op] = await Promise.all([cuentaDelCliente(s(x.company_id), s(x.party_id)),
+  const [cuenta, orig, origL, ser, op] = await Promise.all([cuentaDelCliente(s(x.company_id), s(x.party_id)),
     x.corrects_id ? tabla('customer_invoice').select('number_text').eq('id', s(x.corrects_id)).maybeSingle() : Promise.resolve({ data: null }),
+    x.corrects_id ? tabla('customer_invoice_line').select('position, concept, quantity, unit_price, discount_pct, tax_rate_id, tax_pct, revenue_account_id, withholding_rate_id')
+      .eq('invoice_id', s(x.corrects_id)).order('position') : Promise.resolve({ data: [] }),
+    tabla('invoice_series').select('name').eq('company_id', s(x.company_id)).eq('code', s(x.series_code)).maybeSingle(),
     tabla('verifactu_operacion').select('calificacion, exenta').eq('invoice_id', facturaId).maybeSingle()])
   const o = op.data as Fila | null
   return {
     estado: (s(x.status) || 'emitida') as Emitida['estado'], serie: (x.series_code as string) ?? null, notas: (x.notes as string) ?? null, localId: (x.location_id as string) ?? null,
     correo: (x.email_to as string) ?? null, pdf: !!x.pdf_path, porque: o ? dePorque(o.calificacion as string, o.exenta as string) : null,
-    rectifica: x.doc_type === 'rectificativa' && x.corrects_id ? { id: s(x.corrects_id), numero: s((orig.data as Fila | null)?.number_text), tipo: (s(x.correction_kind) || 'importes') as 'importes' | 'anular' | 'datos', motivo: s(x.correction_reason) } : null,
+    rectifica: x.doc_type === 'rectificativa' && x.corrects_id ? { id: s(x.corrects_id), numero: s((orig.data as Fila | null)?.number_text), tipo: (s(x.correction_kind) || 'importes') as 'importes' | 'anular' | 'datos', motivo: s(x.correction_reason), lineas: ((origL.data ?? []) as Fila[]).map(aLinea) } : null,
+    origen: (x.origin as string) ?? null, serieNombre: ((ser.data as Fila | null)?.name as string) ?? null,
     id: s(x.id), companyId: s(x.company_id), numero: s(x.number_text), fecha: s(x.issue_date), vence: (x.due_date as string) ?? null,
     formaCobroId: (x.payment_method_id as string) ?? null, retencionId: (x.withholding_rate_id as string) ?? null, total: n(x.total), entryId: (x.entry_id as string) ?? null,
     cliente: { id: s(x.party_id), nombre: s(c.nombre), nif: s(c.nif), calle: s(c.calle), cp: s(c.cp), ciudad: s(c.ciudad), cuenta },
-    lineas: ((l.data ?? []) as Fila[]).map((y) => ({ concepto: s(y.concept), cantidad: n(y.quantity), precio: n(y.unit_price), descuento: n(y.discount_pct),
-      tipoId: s(y.tax_rate_id), pct: n(y.tax_pct), cuentaId: s(y.revenue_account_id), retencionId: (y.withholding_rate_id as string) ?? null })),
+    lineas: ((l.data ?? []) as Fila[]).map(aLinea),
     suplidos: ((su.data ?? []) as Fila[]).map((y) => ({ concepto: s(y.concept), importe: n(y.amount), cuentaId: s(y.company_account_id) })),
   }
 }
@@ -240,8 +248,16 @@ export function loQueCambia(antes: Emitida, ahora: { cliente: Cliente; fecha: st
 export async function guardarModificacion(o: {
   facturaId: string; antes: Emitida; cliente: Cliente; fecha: string; lineas: readonly Linea[]; suplidos: readonly Suplido[]
   retencionId: string | null; formaCobroId: string | null; pagador: boolean; quien: string | null
+  otros?: { vence: string | null; notas: string | null; localId: string | null; correo: string | null }
 }): Promise<{ texto: string; erp10: boolean; nada: boolean }> {
   const datos: Record<string, unknown> = {}
+  // E8e · Lo demás de la factura (vencimiento, notas, local, correo), si cambia.
+  if (o.otros) {
+    if (o.otros.vence !== (o.antes.vence ?? null)) datos.vence = o.otros.vence
+    if (o.otros.notas !== (o.antes.notas ?? null)) datos.notas = o.otros.notas
+    if (o.otros.localId !== (o.antes.localId ?? null)) datos.local_id = o.otros.localId
+    if (o.otros.correo !== (o.antes.correo ?? null)) datos.correo = o.otros.correo
+  }
   if (o.cliente.id !== o.antes.cliente.id) datos.cliente_id = o.cliente.id
   if (o.fecha !== o.antes.fecha) datos.fecha = o.fecha
   if (o.retencionId !== o.antes.retencionId) datos.retencion_id = o.retencionId
@@ -348,7 +364,13 @@ export async function vistaPreviaPdf(accountId: string, facturaId: string | null
     }),
     base: cambios.c.base, iva: cambios.c.iva, retencion: cambios.c.retencion, total: cambios.c.total, pdf: null,
   }
-  const datos = datosDelPdf(empresa, g, null, cambios.forma)
+  // Una rectificativa sale con la que corrige (sus cifras son la diferencia; sin ella no cuadran).
+  const orig = f.corrige ? await leerFactura(accountId, f.corrige.id) : null
+  if (orig && f.corrige) {
+    const k = f.corrige.tipo === 'anular' ? { base: 0, iva: 0 } : f.corrige.tipo === 'datos' ? { base: orig.base, iva: orig.iva } : { base: cambios.c.base, iva: cambios.c.iva }
+    g.base = redondear(k.base - orig.base); g.iva = redondear(k.iva - orig.iva); g.total = redondear(g.base + g.iva); g.retencion = 0
+  }
+  const datos = datosDelPdf(empresa, g, orig, cambios.forma)
   const bytes = await pdfDeLaFactura(accountId, g, datos.cliente.nif ? datos : { ...datos, cliente: { ...datos.cliente, nif: 'consumidor final' } })
   return URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
 }
@@ -390,6 +412,7 @@ export async function emitidaNueva(accountId: string, companyId: string, copiaDe
  */
 export async function emitirNueva(o: { accountId: string; companyId: string; copiaDe: string | null; borradorId?: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
   formaCobroId: string | null; retencionId: string | null; suplidos: readonly Suplido[]; porque?: PorqueSinIva | null; antes?: Emitida | null; motivo?: string | null
+  vence?: string | null; notas?: string | null; localId?: string | null; correo?: string | null; enviarA?: string | null
   diezMensual: boolean; quien: string | null }): Promise<{ id: string; numero: string; pasos: string[] }> {
   const pasos: string[] = []
   const rect = o.antes?.rectifica ?? null
@@ -398,8 +421,8 @@ export async function emitirNueva(o: { accountId: string; companyId: string; cop
   const g = await rpc<{ id: string }>('conta_venta_guardar', {
     p_company: o.companyId, p_id: id,
     // Todo lo de la factura: conta_venta_guardar escribe la cabecera entera (lo que no se ve en la ficha se conserva).
-    p_datos: { cliente_id: o.cliente.id, fecha: o.fecha, vence: o.antes?.vence ?? null, serie: o.serie, forma_cobro_id: o.formaCobroId, retencion_id: o.retencionId,
-      local_id: o.antes?.localId ?? null, notas: o.antes?.notas ?? null, correo: o.antes?.correo ?? null, motivo: o.motivo ?? rect?.motivo ?? null,
+    p_datos: { cliente_id: o.cliente.id, fecha: o.fecha, vence: o.vence ?? null, serie: o.serie, forma_cobro_id: o.formaCobroId, retencion_id: o.retencionId,
+      local_id: o.localId ?? null, notas: o.notas ?? null, correo: o.correo ?? null, motivo: o.motivo ?? rect?.motivo ?? null,
       ...(o.porque !== undefined ? { tipo_venta: aTipoVenta(o.porque) } : {}) },
     p_lineas: o.lineas.map((l) => ({ concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipo_id: l.tipoId, cuenta_id: l.cuentaId, retencion_id: l.retencionId })),
     p_quien_nombre: o.quien,
@@ -416,6 +439,12 @@ export async function emitirNueva(o: { accountId: string; companyId: string; cop
     try { const d = await enviarADiez(e.asiento); pasos.push(d.texto) } catch { /* sin Diez: nada */ }
   }
   return { id: g.id, numero: e.numero, pasos }
+}
+
+/** Las cifras de unas líneas, sin retención ni suplidos (para la diferencia de una rectificativa). */
+export function baseEIva(ls: readonly Linea[], cat: Pick<Catalogos, 'tipos'>): { base: number; iva: number } {
+  const c = cifras(ls, [], null, () => 0, cat)
+  return { base: c.base, iva: c.iva }
 }
 
 /** La emitida anterior y la siguiente de la misma serie, año y empresa, por número (← →, Re Pág / Av Pág). */
