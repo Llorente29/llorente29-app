@@ -1,0 +1,5 @@
+# CW5 · la vuelta atrás: deja el correo como lo dejó la CW4 (los buzones en «clasificar» pasan a «ignorar»), quita los
+# bloqueados, las columnas y funciones nuevas, y las dos cambiadas vuelven a su texto. La limpieza no se deshace sola:
+# los prospectos archivados se recuperan uno a uno durante 30 días.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-correo-clasificar.sql
+supabase/vuelta-atras/20261211T1705_cw5_crm_correo_clasificar.down.sql

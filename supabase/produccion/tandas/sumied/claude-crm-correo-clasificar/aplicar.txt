@@ -1,0 +1,14 @@
+# CW5 · CRM · Correo «Por clasificar»: quien escribe sin ficha no crea nada y espera a que una persona decida; los
+# clientes que ya existen se reconocen; organismos, bancos, plataformas, bloqueados del despacho y compañeros nunca
+# entran. Rama claude/crm-correo-clasificar. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1705  DESTRUYE/MUEVE (pide «autorizo»): la LIMPIEZA de lo que el correo creó solo el 11/12 (archiva los
+#         prospectos sin tocar, sus conversaciones pasan a «Cliente» o «Por clasificar» o salen de la bandeja si son de
+#         organismos o servicios, cierra sus avisos de «Contestar a…» y el buzón en «prospecto» pasa a «clasificar»).
+#         AÑADE: dos columnas que admiten nulos en la conversación, la tabla conta_crm_canal_correo_bloqueo y funciones
+#         nuevas. CAMBIA EN CALIENTE (misma firma, con su prueba y su respaldo): conta_crm_canal_correo_apuntar,
+#         conta_crm_canal_buzon_ajustar y el CHECK de desconocidos del buzón (solo amplía). Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-correo-clasificar.sql
+supabase/migrations/20261211T1705_cw5_crm_correo_clasificar.sql

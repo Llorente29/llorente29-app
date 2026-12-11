@@ -72,9 +72,10 @@ function Compartido({ cuenta, buzon: b, reglas, hacer, ocupado, irAGoogle }: {
       <label style={{ ...fila, fontSize: 13 }}>
         Si escribe alguien sin ficha:
         <select value={b.desconocidos ?? 'ignorar'} disabled={ocupado}
-          onChange={(e) => hacer(() => canal.ajustarBuzon(b.id, e.target.value as 'ignorar' | 'prospecto'))}>
+          onChange={(e) => hacer(() => canal.ajustarBuzon(b.id, e.target.value as canal.Desconocidos))}>
+          <option value="clasificar">va a «Por clasificar» y decides tú</option>
           <option value="ignorar">se ignora</option>
-          <option value="prospecto">se crea un prospecto (lo masivo, nunca)</option>
+          <option value="prospecto">se crea un prospecto (nunca clientes, organismos ni lo masivo)</option>
         </select>
       </label>
       <div style={{ fontSize: 13 }}>
