@@ -1,0 +1,3 @@
+# CW2 · El correo del CRM: la 0720 añade y cambia en caliente tres funciones (su prueba, detrás).
+supabase/migrations/20261211T0720_cw2_crm_correo.sql
+supabase/staging/sql/20261211_cw2_crm_correo_prueba.sql

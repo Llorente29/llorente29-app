@@ -1,0 +1,222 @@
+// supabase/functions/conta-crm-correo-gmail/correo.ts
+//
+// CW2 · El correo de cada persona en el CRM (Gmail), sin Deno: lo que se puede probar sin red
+// (tests/unit/modules/conta/crm/correo.test.ts).
+//
+//   · Conectar: la página de Google con dos permisos (leer y enviar), con el alta de Sumied en el Google Workspace del
+//     despacho (app interna: así leer el correo no pide la evaluación CASA). Credenciales en CRM_GMAIL_CLIENT_ID y
+//     CRM_GMAIL_CLIENT_SECRET, distintas de las de «Envío de facturas» (que solo envía).
+//   · Leer: de cada mensaje de Gmail sale lo que guarda el CRM (quién, a quién, asunto, cuándo, las primeras líneas) y
+//     con qué direcciones se busca su ficha. Solo se guardan los mensajes de contactos que ya tienen ficha: el resto
+//     del buzón no entra en Sumied.
+//   · Enviar: la respuesta, en el mismo hilo (In-Reply-To y References), desde el buzón de quien la escribe.
+//
+// Lo de siempre de Gmail (base64, cabeceras, tipos de fallo) se reutiliza de _shared/gmail/gmail.ts sin cambiarlo.
+
+import { base64url, cabecera, direccion, tipoDeFallo, type TipoFallo } from '../_shared/gmail/gmail.ts'
+
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>
+
+export const PERMISO_LEER = 'https://www.googleapis.com/auth/gmail.readonly'
+export const PERMISO_ENVIAR = 'https://www.googleapis.com/auth/gmail.send'
+export const PERMISOS = [PERMISO_LEER, PERMISO_ENVIAR]
+const AUTORIZAR = 'https://accounts.google.com/o/oauth2/v2/auth'
+const TOKEN = 'https://oauth2.googleapis.com/token'
+export const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me'
+
+export const FALTA_ALTA_CRM =
+  'Aún no se puede conectar el correo al CRM: falta dar de alta Sumied en el Google Workspace del despacho (una vez, en Google Cloud) y poner su id y su clave en CRM_GMAIL_CLIENT_ID y CRM_GMAIL_CLIENT_SECRET.'
+
+/** Cuánto vale una autorización empezada (el «state»). */
+export const MINUTOS_AUTORIZAR = 20
+/** La primera vez que se conecta un buzón, cuánto correo de antes se trae (solo el de contactos con ficha). */
+export const DIAS_PRIMERA_VEZ = 30
+/** Cuántos mensajes nuevos se leen de un buzón en una vuelta; el resto, en la siguiente. */
+export const MENSAJES_POR_VUELTA = 200
+
+export interface Credenciales { clientId: string; clave: string }
+
+export function credenciales(id: string | null | undefined, clave: string | null | undefined): Credenciales | null {
+  const i = String(id ?? '').trim(), c = String(clave ?? '').trim()
+  return i && c ? { clientId: i, clave: c } : null
+}
+
+export class FalloCorreo extends Error {
+  constructor(readonly tipo: TipoFallo, mensaje: string) { super(mensaje) }
+}
+
+/** La página de Google: entra la persona con su cuenta del despacho y acepta leer y enviar. */
+export function paginaDeGoogle(c: Credenciales, vuelta: string, state: string, correo?: string | null): string {
+  const q = new URLSearchParams({
+    client_id: c.clientId, redirect_uri: vuelta, response_type: 'code', scope: PERMISOS.join(' '),
+    access_type: 'offline', prompt: 'consent', include_granted_scopes: 'false', state,
+  })
+  if (correo) q.set('login_hint', correo)
+  return `${AUTORIZAR}?${q.toString()}`
+}
+
+/** Google tiene que haber dado los dos permisos. Si falta alguno, la frase para la persona; si están, null. */
+export function permisosBastan(scope: string | null | undefined): string | null {
+  const p = String(scope ?? '').split(/\s+/).filter(Boolean)
+  const faltan = PERMISOS.filter((x) => !p.includes(x))
+  if (!faltan.length) return null
+  return faltan.includes(PERMISO_LEER)
+    ? 'En Google no se ha marcado «Ver tus mensajes de correo»: sin ese permiso el CRM no ve lo que te escriben tus contactos. Vuelve a conectar y márcalo.'
+    : 'En Google no se ha marcado «Enviar correo en tu nombre»: sin ese permiso no se puede contestar desde el CRM. Vuelve a conectar y márcalo.'
+}
+
+interface RespuestaToken { access_token?: string; refresh_token?: string; scope?: string; error?: string }
+
+async function aToken(f: Fetch, cuerpo: Record<string, string>): Promise<{ estado: number; r: RespuestaToken }> {
+  const res = await f(TOKEN, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(cuerpo).toString() })
+  return { estado: res.status, r: (await res.json().catch(() => ({}))) as RespuestaToken }
+}
+
+export async function cambiarCodigo(f: Fetch, c: Credenciales, code: string, vuelta: string): Promise<{ renovacion: string; acceso: string }> {
+  const { estado, r } = await aToken(f, { code, client_id: c.clientId, client_secret: c.clave, redirect_uri: vuelta, grant_type: 'authorization_code' })
+  if (estado >= 400 || !r.access_token) {
+    if (r.error === 'invalid_grant') throw new FalloCorreo('permiso', 'El permiso de Google ya se usó o ha caducado. Vuelve a conectar.')
+    if (r.error === 'invalid_client') throw new FalloCorreo('otro', 'Google no reconoce el alta de Sumied en el Workspace (CRM_GMAIL_CLIENT_ID o su clave no valen).')
+    throw new FalloCorreo('otro', `Google no ha dado el permiso (${r.error ?? `HTTP ${estado}`}).`)
+  }
+  const mal = permisosBastan(r.scope)
+  if (mal) throw new FalloCorreo('permiso', mal)
+  if (!r.refresh_token) throw new FalloCorreo('permiso', 'Google no ha dado el permiso que dura. Vuelve a conectar.')
+  return { renovacion: r.refresh_token, acceso: r.access_token }
+}
+
+export async function acceso(f: Fetch, c: Credenciales, renovacion: string): Promise<string> {
+  const { estado, r } = await aToken(f, { refresh_token: renovacion, client_id: c.clientId, client_secret: c.clave, grant_type: 'refresh_token' })
+  if (r.access_token && estado < 400) return r.access_token
+  if (r.error === 'invalid_grant' || r.error === 'unauthorized_client') {
+    throw new FalloCorreo('permiso', 'Google ya no deja al CRM usar este correo (se quitó el permiso o caducó). Vuelve a conectar tu correo.')
+  }
+  throw new FalloCorreo('otro', `Google no ha contestado bien (${r.error ?? `HTTP ${estado}`}).`)
+}
+
+/** Una llamada a la API de Gmail con su fallo tipificado. */
+export async function gmail<T>(f: Fetch, token: string, ruta: string, init?: RequestInit): Promise<T> {
+  const res = await f(`${GMAIL}${ruta}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init?.headers ?? {}) } })
+  const cuerpo = await res.json().catch(() => null)
+  if (res.ok) return cuerpo as T
+  const tipo = res.status === 404 ? 'otro' : tipoDeFallo(res.status, cuerpo)
+  const e = new FalloCorreo(tipo, (cuerpo as { error?: { message?: string } } | null)?.error?.message ?? `HTTP ${res.status}`)
+  ;(e as FalloCorreo & { estado?: number }).estado = res.status
+  throw e
+}
+
+// ── Leer ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const CORREO = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
+
+/** Las direcciones de una cabecera (From, To, Cc), en minúsculas y sin repetir. */
+export function direcciones(h: string | null | undefined): string[] {
+  const vistas = new Set<string>()
+  for (const m of String(h ?? '').matchAll(CORREO)) vistas.add(m[0].toLowerCase())
+  return [...vistas]
+}
+
+export interface MensajeGmail {
+  id: string; threadId?: string; snippet?: string; internalDate?: string; labelIds?: string[]
+  payload?: { headers?: { name: string; value: string }[] }
+}
+
+export interface MensajeCrm {
+  /** El Message-ID de la cabecera (sin <>): el mismo correo en dos buzones del despacho se guarda una vez. */
+  id: string
+  gmail_id: string
+  hilo: string | null
+  direccion: 'entrada' | 'salida'
+  de: string | null
+  para: string[]
+  asunto: string
+  texto: string
+  ts: string
+  /** Con qué direcciones se busca la ficha: quien escribe (entrada) o a quién se escribe (salida). */
+  contactos: string[]
+  /** Lo que hace falta para contestar en el mismo hilo. */
+  referencias: string | null
+}
+
+const FUERA = ['DRAFT', 'SPAM', 'TRASH', 'CHAT']
+
+/** Un mensaje de Gmail, como lo guarda el CRM. Null: borrador, spam, papelera o chat, que no entran. */
+export function leerMensaje(m: MensajeGmail, miCorreo: string, otrosMios: string[] = []): MensajeCrm | null {
+  if ((m.labelIds ?? []).some((l) => FUERA.includes(l))) return null
+  const h = (n: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === n.toLowerCase())?.value ?? null
+  const mios = new Set([miCorreo, ...otrosMios].map((x) => x.toLowerCase()))
+  const de = direcciones(h('From'))[0] ?? null
+  const para = [...direcciones(h('To')), ...direcciones(h('Cc'))]
+  const salida = (de != null && mios.has(de)) || (m.labelIds ?? []).includes('SENT')
+  const contactos = salida ? para.filter((x) => !mios.has(x)) : (de && !mios.has(de) ? [de] : [])
+  const rfc = String(h('Message-ID') ?? h('Message-Id') ?? '').trim().replace(/^<|>$/g, '')
+  const ms = Number(m.internalDate)
+  const ts = Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : new Date(Date.parse(h('Date') ?? '') || 0).toISOString()
+  const refs = [h('References'), rfc ? `<${rfc}>` : null].filter(Boolean).join(' ').trim()
+  return {
+    id: rfc || `gmail:${miCorreo.toLowerCase()}:${m.id}`,
+    gmail_id: m.id, hilo: m.threadId ?? null,
+    direccion: salida ? 'salida' : 'entrada',
+    de, para, asunto: (h('Subject') ?? '').slice(0, 500),
+    texto: desentidades(m.snippet ?? '').slice(0, 2000), ts, contactos,
+    referencias: refs ? refs.slice(-1900) : null,
+  }
+}
+
+function desentidades(s: string): string {
+  return s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+}
+
+// ── Enviar ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export function asuntoRespuesta(asunto: string | null | undefined): string {
+  const a = String(asunto ?? '').trim()
+  if (!a) return '(sin asunto)'
+  return /^(re|rv|fw|fwd):/i.test(a) ? a : `Re: ${a}`
+}
+
+export interface CorreoCrm {
+  desde: string; desdeNombre: string | null; para: string; asunto: string; texto: string
+  /** El Message-ID (sin <>) del mensaje al que se contesta, y la cadena de References. */
+  enRespuestaA: string | null; referencias: string | null
+  /** La clave del mensaje en el CRM: va en el Message-ID (el mismo envío no sale dos veces con dos ids). */
+  clave: string
+}
+
+const escapar = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const utf8b64 = (s: string) => base64url(s).replace(/-/g, '+').replace(/_/g, '/')
+
+/** El correo en RFC 2822: texto y html, en el hilo de lo que se contesta. */
+export function correoEntero(c: CorreoCrm): string {
+  const limite = `=_sumied_crm_${c.clave.replace(/[^A-Za-z0-9]/g, '')}`
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5">${c.texto.split(/\n{2,}/).map((p) => `<p>${escapar(p).replace(/\n/g, '<br />')}</p>`).join('')}</div>`
+  const enLineas = (s: string) => s.replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '')
+  const pad = (s: string) => s + '='.repeat((4 - (s.length % 4)) % 4)
+  return [
+    `From: ${direccion(c.desdeNombre, c.desde)}`,
+    `To: ${c.para}`,
+    `Subject: ${cabecera(c.asunto)}`,
+    `Message-ID: <crm-${c.clave}@sumied.com>`,
+    ...(c.enRespuestaA ? [`In-Reply-To: <${c.enRespuestaA}>`] : []),
+    ...(c.referencias ? [`References: ${c.referencias}`] : c.enRespuestaA ? [`References: <${c.enRespuestaA}>`] : []),
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${limite}"`, '',
+    `--${limite}`, 'Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', enLineas(pad(utf8b64(c.texto))),
+    `--${limite}`, 'Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', enLineas(pad(utf8b64(html))),
+    `--${limite}--`, '',
+  ].join('\r\n')
+}
+
+/** Lo que se repite: un límite de Gmail o un fallo de red/servidor. Un permiso retirado, no (hay que reconectar). */
+export function sePuedeRepetir(tipo: TipoFallo): boolean {
+  return tipo !== 'permiso'
+}
+
+export const ESPERAS_ENVIO_MIN = [1, 5, 15, 60, 180]
+
+export function proximoIntento(intentos: number, ahora: Date): Date | null {
+  const m = ESPERAS_ENVIO_MIN[intentos]
+  return m == null ? null : new Date(ahora.getTime() + m * 60_000)
+}
+
+export { base64url }
