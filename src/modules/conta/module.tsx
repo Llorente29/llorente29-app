@@ -107,6 +107,7 @@ import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
 import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
+import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import { baseDeDatos } from '@/services/versionApp'
 
 // C06b (respuesta 6 de Julio, tarea 2): la barra «Pregunta o pide algo» solo
@@ -305,6 +306,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/informes', element: enMarco(<CrmInformesPage />, '') },
     { path: 'crm/copia-bitrix', element: enMarco(<CrmCopiaBitrixPage />, '') },
     { path: 'crm/tareas', element: enMarco(<CrmTareasPage />, '') },
+    // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
+    { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
     { path: '*', element: <Portada /> },
   ],
   sidebar: {
