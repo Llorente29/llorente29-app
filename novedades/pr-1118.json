@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1118-1",
+  "pr": 1118,
+  "fecha": "2026-12-11T20:31:44Z",
+  "producto": "sumied",
+  "apartado": "Facturas emitidas",
+  "frase": "«Modificar» corrige una emitida sin rectificativa si no ha ido a VeriFactu ni al cliente y su trimestre sigue abierto. El número no cambia; asiento, cobros y PDF se rehacen.",
+  "ruta": null
+ }
+]
