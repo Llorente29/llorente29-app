@@ -16,8 +16,15 @@
 --   3. EL RECIBO de la factura (conta_recibo.invoice_id) pasa con ella al cliente nuevo; si el nuevo ya tiene recibo ese
 --      mes, para y lo dice. El estado de los recibos (E9f) se rehace desde el mes de la factura con su pieza de siempre.
 -- «¿Se puede?» devuelve además las cuotas y el recibo, para la confirmación.
--- Nada en el camino del pedido. Vuelta atrás: supabase/vuelta-atras/20261211T1700_e8b_una_pieza_y_cuotas.down.sql (emitir,
--- como estaba antes, y fuera lo del E8).
+-- Nada en el camino del pedido. Vuelta atrás: supabase/vuelta-atras/20261211T1700_e8b_una_pieza_y_cuotas.down.sql (las cuatro,
+-- restauradas de su respaldo, y fuera las tres nuevas).
+
+-- Respuesta 1 al V04: lo que esta migración reemplaza o quita, guardado tal cual ANTES de tocarlo (funcion_respaldo); su vuelta
+-- atrás lo restaura de aquí, byte a byte. conta_venta_emitir es la de producción; las otras tres, las de la 1530 de esta tanda.
+select public._respaldar_funcion('public.conta_venta_emitir(uuid,text)', '20261211T1700_e8b_una_pieza_y_cuotas');
+select public._respaldar_funcion('public.conta_venta_modificar_emitida(uuid,jsonb,jsonb,jsonb,boolean,text)', '20261211T1700_e8b_una_pieza_y_cuotas');
+select public._respaldar_funcion('public.conta_venta_se_puede_modificar(uuid)', '20261211T1700_e8b_una_pieza_y_cuotas');
+select public._respaldar_funcion('public._conta_venta_e8_apuntes(uuid,text,text)', '20261211T1700_e8b_una_pieza_y_cuotas');
 
 create or replace function public._conta_venta_apuntes(p_id uuid, p_texto text, p_cta430 text, p_c jsonb, p_quien text)
 returns jsonb

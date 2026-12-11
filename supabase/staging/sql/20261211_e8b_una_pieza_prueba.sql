@@ -213,8 +213,15 @@ do $$ begin
   if md5(pg_get_functiondef('public.conta_venta_emitir(uuid,text)'::regprocedure)) <> '66bf22b07e01b27199850695458ffe3d' then
     raise exception 'PRUEBA E8b · 4: la vuelta atrás no deja la emitir de antes byte a byte';
   end if;
-  if to_regprocedure('public._conta_venta_apuntes(uuid,text,text,jsonb,text)') is not null or to_regprocedure('public.conta_venta_modificar_emitida(uuid,jsonb,jsonb,jsonb,boolean,text)') is not null then
-    raise exception 'PRUEBA E8b · 4: la vuelta atrás no quita lo del E8';
+  -- Lo nuevo de la 1700, fuera; lo de la 1530, restaurado de su respaldo (la «Modificar» de la 1530 usa su propia pieza).
+  if to_regprocedure('public._conta_venta_apuntes(uuid,text,text,jsonb,text)') is not null or to_regprocedure('public._conta_venta_e8_cuotas(uuid,uuid,date)') is not null
+     or to_regprocedure('public._conta_venta_apuntes_iguales(uuid)') is not null then
+    raise exception 'PRUEBA E8b · 4: la vuelta atrás no quita lo nuevo de la 1700';
+  end if;
+  if to_regprocedure('public._conta_venta_e8_apuntes(uuid,text,text)') is null or to_regprocedure('public.conta_venta_se_puede_modificar(uuid)') is null
+     or position('_conta_venta_e8_apuntes' in pg_get_functiondef('public.conta_venta_modificar_emitida(uuid,jsonb,jsonb,jsonb,boolean,text)'::regprocedure)) = 0
+     or exists (select 1 from public.funcion_respaldo where migracion = '20261211T1700_e8b_una_pieza_y_cuotas') then
+    raise exception 'PRUEBA E8b · 4: la vuelta atrás no deja las de la 1530 como estaban (o deja respaldos)';
   end if;
 end $$;
 select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
@@ -231,6 +238,14 @@ begin
   end loop;
   if (select count(*) from _e8b_apuntes where vez = 2) <> 7 then raise exception 'PRUEBA E8b · 4: no se han emitido las siete con la de antes'; end if;
   raise notice 'PRUEBA E8b · 4: las siete formas dan exactamente los mismos apuntes con la emitir nueva y con la de antes; la vuelta atrás la deja byte a byte.';
+end $$;
+-- Y detrás, la de la 1530: nada del E8.
+\i supabase/vuelta-atras/20261211T1530_e8_modificar_emitida.down.sql
+do $$ begin
+  if to_regprocedure('public.conta_venta_modificar_emitida(uuid,jsonb,jsonb,jsonb,boolean,text)') is not null or to_regprocedure('public._conta_venta_e8_apuntes(uuid,text,text)') is not null then
+    raise exception 'PRUEBA E8b · 4: la vuelta atrás entera deja algo del E8';
+  end if;
+  raise notice 'PRUEBA E8b · 4b: la vuelta atrás entera (1700 y 1530) no deja nada del E8.';
 end $$;
 
 rollback;
