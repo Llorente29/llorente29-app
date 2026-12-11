@@ -1,0 +1,11 @@
+# CRT01 · Certificados y notificaciones, la base de la fase 1 (proyecto «CRM y Renta»). Rama
+# claude/project-thread-fk69qx. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2125  AÑADE: tablas conta_cert_ajuste, _certificado, _apoderamiento, _notificacion y _aviso con su RLS (por
+#         cuenta); las funciones de las pantallas y las acciones (conta_cert_*), y un trabajo de pg_cron nuevo
+#         (conta-cert-noche, 05:10 UTC). Sumied no guarda claves: ninguna tabla tiene dónde.
+#
+# No cambia nada que exista: de party, conta_linea y del CRM solo lee (crea tareas con conta_crm_tarea_crear).
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crt01-certificados.sql
+supabase/migrations/20261211T2125_crt01_certificados.sql
