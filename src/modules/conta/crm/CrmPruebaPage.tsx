@@ -8,6 +8,7 @@ import { diaYHora } from '@/lib/fechas'
 import { useMemo, useState } from 'react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/crm/api'
+import BandejaCanal from '@/modules/conta/crm/BandejaCanal'
 import {
   columnasDelEmbudo, fraseDeRegla, problemasDeRegla, type Accion, type Disparador, type Ficha, type Nombres,
 } from '@/modules/conta/crm/modelo'
@@ -67,6 +68,8 @@ export default function CrmPruebaPage() {
           {aviso.texto}
         </div>
       )}
+
+      <BandejaCanal cuenta={cuenta} decir={decir} fallo={fallo} />
 
       {objetos.data && objetos.data.length === 0 ? (
         <PonerPlantilla cuenta={cuenta} decir={decir} fallo={fallo} />

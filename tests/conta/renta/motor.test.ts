@@ -90,3 +90,49 @@ describe('Mínimo por descendientes y ascendientes (arts. 58 y 59; Madrid)', () 
     expect(r['0516']).toBe(1_234_26 + 1_502_58)
   })
 })
+
+describe('Imputación de rentas inmobiliarias (art. 85)', () => {
+  it('2 % por días de un inmueble y 1,1 % del año entero de otro', () => {
+    const r = calcular({}, { edad: 40, ccaa: 'MADRID', inmueblesImputados: [
+      { valorCatastral: 10_000_00, porcentaje: 2, dias: 73 },
+      { valorCatastral: 20_000_00, porcentaje: 1.1, dias: 365 },
+    ] }, P).casillas
+    // 10.000 × 2 % × 73 / 365 = 40; 20.000 × 1,1 % = 220
+    expect(r['0155']).toBe(260_00)
+    expect(r['0432']).toBe(260_00)
+  })
+})
+
+describe('Capital inmobiliario (arts. 22–23)', () => {
+  it('amortización del 3 %, reducción del 50 % redondeada hacia arriba y otro inmueble al 60 %', () => {
+    const r = calcular({}, { edad: 40, ccaa: 'MADRID', inmueblesAlquilados: [
+      // 8.000 − 1.000 − 3 % de 50.000 (1.500) = 5.500,01 → reducción 2.750,01 (2.750,005)
+      { ingresos: 8_000_01, gastos: 1_000_00, baseAmortizacion: 50_000_00, reduccion: 50 },
+      // 1.000 − 200 = 800 → 60 % = 480
+      { ingresos: 1_000_00, gastos: 200_00, reduccion: 60 },
+      // pérdidas: sin reducción
+      { ingresos: 100_00, gastos: 300_00, reduccion: 50 },
+    ] }, P).casillas
+    expect(r['0156']).toBe(2_750_00 + 320_00 - 200_00)
+  })
+})
+
+describe('Ganancias y pérdidas por transmisiones (arts. 33–35 y 49)', () => {
+  it('suma por grupos, compensa y deja fuera la pérdida no computable', () => {
+    const r = calcular({}, { edad: 40, ccaa: 'MADRID', transmisiones: [
+      { tipo: 'fondo', transmision: 2_000_00, adquisicion: 1_500_00 },
+      { tipo: 'accion', transmision: 800_00, adquisicion: 1_000_00 },
+      { tipo: 'accion', transmision: 100_00, adquisicion: 400_00, noComputable: true },
+      { tipo: 'otro', transmision: 350_00, adquisicion: 300_00 },
+      { tipo: 'inmueble', transmision: 100_000_00, adquisicion: 110_000_00 },
+    ] }, P).casillas
+    expect(r['0324']).toBe(500_00)
+    expect(r['0340']).toBe(200_00)
+    expect(r['1814']).toBe(50_00)
+    expect(r['1844']).toBe(10_000_00)
+    expect(r['0422']).toBe(550_00)
+    expect(r['0423']).toBe(10_200_00)
+    expect(r['0424']).toBe(0)
+    expect(r['0425']).toBe(9_650_00)
+  })
+})

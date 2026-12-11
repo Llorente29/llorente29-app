@@ -1,0 +1,77 @@
+// src/modules/conta/crm/canal.ts
+//
+// CW2 · Lo que la pantalla pide al canal del CRM (WhatsApp y correo): el Gmail de la persona (conectar y desconectar,
+// por conta-crm-correo-gmail) y la bandeja compartida (conversaciones, contestar, cambiar estado o responsable).
+// Solo llamadas, sin estado. Todo pasa por la RLS de quien llama.
+import { supabase } from '@/lib/supabase'
+import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
+
+export interface Buzon {
+  id: string; user_id: string; correo: string | null; estado: 'sin_conectar' | 'conectada' | 'reconectar'
+  motivo: string | null; sincro_at: string | null; sincro_error: string | null; conectado_at: string | null
+}
+export interface Conversacion {
+  id: string; canal: 'whatsapp' | 'correo'; contacto: string; nombre: string | null; registro_id: string | null
+  responsable: string | null; estado: 'sin_contestar' | 'contestada' | 'cerrada'
+  ultima_entrada_at: string | null; ultima_salida_at: string | null; avisada_at: string | null
+}
+export interface Mensaje {
+  id: string; direccion: 'entrada' | 'salida'; texto: string | null; asunto: string | null; estado: string
+  error: string | null; momento_at: string
+}
+
+export async function miBuzon(cuenta: string): Promise<Buzon | null> {
+  hayBase()
+  const { data: u } = await supabase!.auth.getUser()
+  if (!u.user) return null
+  const { data, error } = await tabla('conta_crm_canal_buzon')
+    .select('id, user_id, correo, estado, motivo, sincro_at, sincro_error, conectado_at')
+    .eq('account_id', cuenta).eq('user_id', u.user.id).maybeSingle()
+  if (error) throw new Error(`No se ha podido leer tu correo: ${error.message}`)
+  return (data as Buzon | null) ?? null
+}
+
+async function correo(cuerpo: Record<string, unknown>): Promise<{ ok: boolean; texto: string; url?: string }> {
+  hayBase()
+  const { data, error } = await supabase!.functions.invoke('conta-crm-correo-gmail', { body: cuerpo })
+  if (error) throw new Error(`El correo del CRM no contesta: ${error.message}`)
+  return data as { ok: boolean; texto: string; url?: string }
+}
+
+/** Empieza a conectar: devuelve la página de Google (la pantalla se va a ella) o la frase de por qué no. */
+export async function conectarCorreo(cuenta: string): Promise<{ ok: boolean; texto: string; url?: string }> {
+  return await correo({ accion: 'conectar', cuenta, origen: window.location.origin })
+}
+
+export async function desconectarCorreo(cuenta: string): Promise<{ ok: boolean; texto: string }> {
+  return await correo({ accion: 'desconectar', cuenta })
+}
+
+export async function conversaciones(cuenta: string): Promise<Conversacion[]> {
+  const { data, error } = await tabla('conta_crm_canal_conversacion')
+    .select('id, canal, contacto, nombre, registro_id, responsable, estado, ultima_entrada_at, ultima_salida_at, avisada_at')
+    .eq('account_id', cuenta).neq('estado', 'cerrada')
+    .order('ultima_entrada_at', { ascending: false, nullsFirst: false }).limit(200)
+  if (error) throw new Error(`No se ha podido leer la bandeja: ${error.message}`)
+  return (data ?? []) as Conversacion[]
+}
+
+export async function mensajes(conversacion: string): Promise<Mensaje[]> {
+  const { data, error } = await tabla('conta_crm_canal_mensaje')
+    .select('id, direccion, texto, asunto, estado, error, momento_at')
+    .eq('conversacion_id', conversacion).order('momento_at', { ascending: false }).limit(30)
+  if (error) throw new Error(`No se han podido leer los mensajes: ${error.message}`)
+  return ((data ?? []) as Mensaje[]).reverse()
+}
+
+export async function contestar(c: Conversacion, texto: string): Promise<string> {
+  if (!c.registro_id) throw new Error('Esta conversación aún no tiene ficha: no se puede contestar desde el CRM.')
+  return await rpc<string>('conta_crm_mandar_mensaje', { p_registro: c.registro_id, p_canal: c.canal, p_plantilla: null, p_texto: texto })
+}
+
+export async function cambiarConversacion(id: string, cambios: { responsable?: string; estado?: Conversacion['estado'] }): Promise<string> {
+  const r = await rpc<{ ok: boolean; texto: string }>('conta_crm_conversacion_cambiar', {
+    p_conversacion: id, p_responsable: cambios.responsable ?? null, p_estado: cambios.estado ?? null,
+  })
+  return r.texto
+}

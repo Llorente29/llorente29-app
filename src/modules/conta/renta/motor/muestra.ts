@@ -40,7 +40,8 @@ export const CALCULADAS_ESTATALES = [
   '0007', '0012', '0017', '0018', '0019', '0022', '0023', '0025',
   '0036', '0038', '0040', '0041',
   '0180', '0218', '0220', '0221', '0222', '0223', '0224', '0226', '0231', '0233', '0234', '0235',
-  '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
+  '0155', '0156', '0324', '0325', '0339', '0340', '1813', '1814', '1844', '1845',
+  '0422', '0423', '0424', '0425', '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
   '0511', '0513', '0515', '0519', '0521', '0522', '0528', '0530', '0532', '0536', '0538', '0540', '0545',
   '0552', '0570', '0585', '0414', '0609',
 ]
@@ -90,6 +91,81 @@ function familia(caso: CasoMuestra, rep: Record<string, string[]> | undefined, p
   }
 }
 
+/**
+ * Inmuebles imputados del caso. El 2 % o el 1,1 % de cada uno es dato del
+ * usuario; en la muestra se deduce del importe de (0089) de ese inmueble. Lo
+ * que se prueba es el prorrateo por días y la suma en (0155).
+ */
+function inmuebles(caso: CasoMuestra, rep: Record<string, string[]> | undefined) {
+  if (!((caso.casillas['0155'] ?? 0) > 0)) return undefined
+  const num = (x: string) => Math.round(Number(x.replace(/\./g, '').replace(',', '.')) * 100)
+  const una = (k: string) => (caso.casillas[k] !== undefined ? [caso.casillas[k]] : [])
+  const vc = rep?.['0083']?.map(num) ?? una('0083')
+  const imp = rep?.['0089']?.map(num) ?? una('0089')
+  const dias = (rep?.['0085'] ?? (caso.textos['0085'] ? [caso.textos['0085']] : [])).map(Number)
+  if (!vc.length || vc.length !== dias.length) return undefined
+  return vc.map((valorCatastral, k) => {
+    const dos = Math.round((valorCatastral * 2 * dias[k]) / 36500)
+    return { valorCatastral, dias: dias[k], porcentaje: (imp[k] === dos ? 2 : 1.1) as 1.1 | 2 }
+  })
+}
+
+/**
+ * Inmuebles alquilados del caso. Los gastos (sin amortización) son la frontera:
+ * se sacan de (0102) − (0149) − amortización. Se prueba la amortización del 3 %,
+ * la reducción según la fecha del contrato (60 % antes del 26/05/2023, 50 %
+ * después), su redondeo y la suma en (0156).
+ */
+function alquilados(caso: CasoMuestra, rep: Record<string, string[]> | undefined) {
+  if (caso.casillas['0156'] === undefined) return undefined
+  const num = (x: string) => Math.round(Number(x.replace(/\./g, '').replace(',', '.')) * 100)
+  const una = (k: string) => (caso.casillas[k] !== undefined ? [caso.casillas[k]] : [])
+  const ingresos = rep?.['0102']?.map(num) ?? una('0102')
+  const netos = rep?.['0149']?.map(num) ?? una('0149')
+  const fechas = rep?.['0093'] ?? (caso.textos['0093'] ? [caso.textos['0093']] : [])
+  const bases = rep?.['0130']?.map(num) ?? una('0130')
+  if (!ingresos.length || ingresos.length !== netos.length) return undefined
+  return ingresos.map((ing, k) => {
+    const base = bases.length === ingresos.length ? bases[k] : 0
+    const amort = Math.round((base * 3) / 100)
+    const [d, m, a] = (fechas[k] ?? fechas[0] ?? '01/01/2025').split('/').map(Number)
+    const antes = a * 10000 + m * 100 + d < 20230526
+    return { ingresos: ing, gastos: ing - netos[k] - amort, baseAmortizacion: base, reduccion: (antes ? 60 : 50) as 50 | 60 }
+  })
+}
+
+/**
+ * Transmisiones del caso, por grupos. Se emparejan transmisión y adquisición
+ * cuando las dos listas tienen el mismo largo; si no (el PDF de acciones
+ * mezcla filas), se toman las ganancias y pérdidas de cada fila tal cual.
+ */
+function transmisiones(caso: CasoMuestra, rep: Record<string, string[]> | undefined) {
+  const num = (x: string) => Math.round(Number(x.replace(/\./g, '').replace(',', '.')) * 100)
+  const lista = (k: string) => rep?.[k]?.map(num) ?? (caso.casillas[k] !== undefined ? [caso.casillas[k]] : [])
+  type T = NonNullable<Datos['transmisiones']>[number]
+  const res: T[] = []
+  const pares = (tipo: T['tipo'], tr: string, ad: string, gan: string, per: string, n?: number) => {
+    const a = lista(tr)
+    const b = lista(ad)
+    if (a.length && (b.length === a.length || (!b.length && n === undefined))) {
+      a.forEach((x, k) => res.push({ tipo, transmision: x, adquisicion: b[k] ?? 0 }))
+      return
+    }
+    lista(gan).forEach((x) => res.push({ tipo, transmision: x, adquisicion: 0 }))
+    lista(per).forEach((x) => res.push({ tipo, transmision: 0, adquisicion: x }))
+  }
+  pares('fondo', '0312', '0315', '0316', '0321')
+  pares('accion', '0328', '0331', '0336', '0338', 0)
+  pares('otro', '1804', '1806', '1809', '1807')
+  const t1911 = lista('1911')
+  t1911.forEach((x, k) => {
+    const g1912 = lista('1912')[k] ?? 0
+    const g1914 = lista('1914')[k] ?? 0
+    res.push({ tipo: 'inmueble', transmision: x - g1912, adquisicion: (lista('1913')[k] ?? 0) + g1914 })
+  })
+  return res.length ? res : undefined
+}
+
 export function prepararCaso(
   caso: CasoMuestra,
   p: Parametros,
@@ -105,6 +181,12 @@ export function prepararCaso(
   for (const [k, val] of Object.entries(c)) if (!CALCULADAS.has(k)) entrada[k] = val
   // Lo que aún es dato en la fase 1a y la muestra trae ya hecho.
   if (ccaa === 'MADRID') entrada['9564'] = (c['0564'] ?? 0) - (c['1130'] ?? 0)
+  // Ganancias y pérdidas por transmisión que la muestra no detalla: la diferencia, como dato.
+  const tr = transmisiones(caso, rep) ?? []
+  const g = tr.reduce((a, x) => a + Math.max(0, x.transmision - x.adquisicion), 0)
+  const pe = tr.reduce((a, x) => a + Math.max(0, x.adquisicion - x.transmision), 0)
+  if ((c['0422'] ?? 0) > g) entrada['9422'] = (c['0422'] ?? 0) - g
+  if ((c['0423'] ?? 0) > pe) entrada['9423'] = (c['0423'] ?? 0) - pe
   const conj = c['0491'] ?? c['0461']
   const datos: Datos = {
     edad,
@@ -114,6 +196,9 @@ export function prepararCaso(
     inicioActividad: (c['0234'] ?? 0) > 0,
     modalidad: t['0168'] === 'Normal' ? 'normal' : 'simplificada',
     ...familia(caso, rep, p),
+    inmueblesImputados: inmuebles(caso, rep),
+    inmueblesAlquilados: alquilados(caso, rep),
+    transmisiones: tr.length ? tr : undefined,
   }
   return { entrada, datos, ccaa }
 }
