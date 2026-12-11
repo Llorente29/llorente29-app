@@ -153,3 +153,14 @@ describe('Deducciones familiares: maternidad (art. 81) y cuidado de ascendientes
     expect(r['0564']).toBe(773_25)
   })
 })
+
+describe('Vivienda habitual, régimen transitorio (DT 18.ª)', () => {
+  it('7,5 % + 7,5 % de lo pagado, con 9.040 € de base máxima por titular', () => {
+    const r = calcular({ '0003': 40_000_00 }, { edad: 50, ccaa: 'MADRID', viviendaHabitual: [{ pagado: 12_000_00 }, { pagado: 4_000_00 }] }, P).casillas
+    // 9.040 × 7,5 % = 678 y 4.000 × 7,5 % = 300
+    expect(r['0698']).toBe(978_00)
+    expect(r['0699']).toBe(978_00)
+    expect(r['0547']).toBe(978_00)
+    expect(r['0548']).toBe(978_00)
+  })
+})

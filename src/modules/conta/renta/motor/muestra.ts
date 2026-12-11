@@ -43,11 +43,11 @@ export const CALCULADAS_ESTATALES = [
   '0155', '0156', '0324', '0325', '0339', '0340', '1813', '1814', '1844', '1845',
   '0422', '0423', '0424', '0425', '0429', '0432', '0435', '0446', '0460', '0461', '0491', '0500', '0501', '0505', '0510',
   '0511', '0513', '0515', '0519', '0521', '0522', '0528', '0530', '0532', '0536', '0538', '0540', '0545',
-  '0552', '0570', '0611', '0613', '0585', '0414', '0609',
+  '0552', '0547', '0698', '0570', '0611', '0613', '0585', '0414', '0609',
 ]
 export const CALCULADAS_AUTONOMICAS = [
   '0512', '0514', '0516', '0520', '0523', '0524', '0529', '0531', '0533', '0537', '0539', '0541', '0546',
-  '0553', '0564', '1130', '1115', '0571', '0586', '0587', '0595', '0610', '0670', '0671', '0675',
+  '0553', '0548', '0699', '0564', '1130', '1115', '0571', '0586', '0587', '0595', '0610', '0670', '0671', '0675',
 ]
 const CALCULADAS = new Set([...CALCULADAS_ESTATALES, ...CALCULADAS_AUTONOMICAS, '0534', '0535', '0542', '0543'])
 
@@ -199,6 +199,8 @@ export function prepararCaso(
     inmueblesImputados: inmuebles(caso, rep),
     inmueblesAlquilados: alquilados(caso, rep),
     transmisiones: tr.length ? tr : undefined,
+    // Lo pagado no sale en el PDF: se deduce de (0698) al 7,5 %; si llega al tope, 9.040 €.
+    viviendaHabitual: (c['0698'] ?? 0) > 0 ? [{ pagado: Math.round(((c['0698'] ?? 0) * 100) / 7.5) }] : undefined,
     // Los meses con derecho no salen en el PDF: se deducen de (0611), y la guardería de (0613).
     maternidad: (c['0611'] ?? 0) > 0 || (c['0613'] ?? 0) > 0
       ? [{ meses: Math.round((c['0611'] ?? 0) / 100_00), guarderia: c['0613'] ? { gastos: c['0613'], meses: Math.round((c['0613'] * 12) / 1_000_00) } : undefined }]
