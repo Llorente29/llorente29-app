@@ -12,7 +12,7 @@ select clave, valor from (
          (select count(*) from public.conta_crm_paso where creado_at < timestamptz '2026-12-11 00:00:00+01') || ' · ' ||
          (select count(*) from public.conta_crm_actividad where at < timestamptz '2026-12-11 00:00:00+01') valor
   union all
-  select 0, 'toda la base (todas las cuentas) · conexiones con un CRM', (select count(*) from public.conta_crm)::text
+  select 0, 'toda la base (todas las cuentas) · conexiones con un CRM', (select count(*) from public.conta_crm where created_at < timestamptz '2026-12-11 00:00:00+01')::text
   union all
   select 1 o, 'cuenta ' || r.account_id || ' · fichas del CRM' clave, count(*)::text valor
     from public.conta_crm_registro r where r.creado_at < timestamptz '2026-12-11 00:00:00+01' group by r.account_id
