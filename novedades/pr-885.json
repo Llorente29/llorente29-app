@@ -1,0 +1,29 @@
+[
+ {
+  "id": "885-1",
+  "pr": 885,
+  "fecha": "2026-12-12T07:29:23Z",
+  "producto": "sumied",
+  "apartado": "Traer de ERP10",
+  "frase": "un mes que solo difiere de ERP10 en sus líneas sin cuenta y a 0 dice que cuadra y cuáles no entran. Si no da lo mismo, dice qué dos asientos son iguales.",
+  "ruta": null
+ },
+ {
+  "id": "885-2",
+  "pr": 885,
+  "fecha": "2026-12-12T07:29:23Z",
+  "producto": "sumied",
+  "apartado": "Traer de ERP10",
+  "frase": "en «Sumas y saldos», cada cuenta que no queda igual dice su saldo, la diferencia, el debe y el haber, también cuando el saldo es el mismo.",
+  "ruta": null
+ },
+ {
+  "id": "885-3",
+  "pr": 885,
+  "fecha": "2026-12-12T07:29:23Z",
+  "producto": "sumied",
+  "apartado": "Traer de ERP10",
+  "frase": "el sumas y saldos de ERP10 se compara hasta el día antes de que empiece Sumied. Si el fichero llega a otro día, no se compara y dice hasta cuándo sacarlo.",
+  "ruta": null
+ }
+]
