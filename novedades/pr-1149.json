@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1149-1",
+  "pr": 1149,
+  "fecha": "2026-12-12T22:54:07Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "se abre a pantalla completa, con su propio menú y un botón «Volver a Sumied» que lleva a la última pantalla de Sumied, con sus ventanas tal como estaban.",
+  "ruta": null
+ },
+ {
+  "id": "1149-2",
+  "pr": 1149,
+  "fecha": "2026-12-12T22:54:07Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "«Tu forma de verlo» abajo en el menú: cómodo o compacto, claro u oscuro. Cada persona elige la suya.",
+  "ruta": null
+ }
+]
