@@ -94,6 +94,10 @@ export interface PropsFacturarMes {
   conSumied?: { vistoBueno: Frase; emitidas: number; sinPdf: number; resumen?: ReactNode } | null
   /** R23i · «Enviar las facturas» emitidas a los clientes, con el PDF guardado al emitir. */
   envio?: { alAbrir: () => void } | null
+  /** F3 · Dentro del marco de 3 pasos: solo estos pasos (2, o 3 a 5), sin el título, la barra ni «Empezar desde el paso 1». */
+  soloPasos?: readonly number[] | null
+  /** F3 · Si las vías del paso 1 no cuadran, el porqué: «Emitir las facturas» no se puede pulsar y lo dice al lado. */
+  bloqueoEmitir?: string | null
 }
 
 const TITULOS = ['Preparar el mes', 'Resolver lo pendiente', 'Mandar a Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Generar las facturas']
@@ -389,7 +393,8 @@ export function FacturarMes(p: PropsFacturarMes) {
         <div className="r21-cifra-nota">De la serie 1. Las de Contasimple (serie 3) salen a la vez, con su número. Antes de emitir, Sumied lo comprueba todo y te pregunta.</div>
       </div>
       <div className="r21-botones" data-prueba="emitir-sumied">
-        <button type="button" className="r21-boton" disabled={!p.sumied} onClick={p.sumied?.alEmitir}>Emitir las facturas</button>
+        <button type="button" className="r21-boton" disabled={!p.sumied || !!p.bloqueoEmitir} onClick={p.sumied?.alEmitir}>Emitir las facturas</button>
+        {p.bloqueoEmitir && <span className="r21-por-que" data-prueba="por-que-no-emitir">{p.bloqueoEmitir}</span>}
       </div>
     </>
   )
@@ -572,17 +577,17 @@ export function FacturarMes(p: PropsFacturarMes) {
           )}
         </div>
       )}
-      <div className="r21-titulo-fila">
+      {!p.soloPasos && <><div className="r21-titulo-fila">
         <h1 className="r21-titulo">Facturar {mesLargo(p.mes).toLowerCase()}</h1>
         <label className="r21-mes">Mes
           <select value={p.mes} onChange={(e) => p.alCambiarMes(e.target.value)}>{p.meses.map((m) => <option key={m.valor} value={m.valor}>{m.texto}</option>)}</select>
         </label>
       </div>
-      <p className="r21-intro">Sigue los pasos en orden. Cada paso tiene un solo botón. Mientras un paso no esté hecho, el siguiente no se abre. <strong>Solo se factura lo cobrado.</strong></p>
+      <p className="r21-intro">Sigue los pasos en orden. Cada paso tiene un solo botón. Mientras un paso no esté hecho, el siguiente no se abre. <strong>Solo se factura lo cobrado.</strong></p></>}
 
       {p.sinCobros && <div className="r21-frase" data-tono="bien" data-prueba="sin-cobros">{p.sinCobros}</div>}
 
-      {hastaDonde > 1 && (
+      {!p.soloPasos && hastaDonde > 1 && (
         <div className="r21-botones" data-prueba="empezar">
           {enRepaso
             ? <button type="button" className="r21-boton" data-tipo="otro" onClick={() => setRepaso(null)}>Volver al paso {hastaDonde}</button>
@@ -591,14 +596,15 @@ export function FacturarMes(p: PropsFacturarMes) {
         </div>
       )}
 
-      <div className="r21-progreso">
+      {!p.soloPasos && <div className="r21-progreso">
         <div className="r21-progreso-textos"><span data-prueba="paso-visible">Paso {Math.min(actual, 5)} de 5</span><span>{hechos} {hechos === 1 ? 'hecho' : 'hechos'}</span></div>
         <div className="r21-barra"><div style={{ width: `${hechos * 20}%` }} /></div>
-      </div>
+      </div>}
 
       <div className="r21-pasos">
         {pasos.map((x, i) => {
-          const abierto = x.activo || (x.numero === 2 && abiertoPaso2)
+          if (p.soloPasos && !p.soloPasos.includes(x.numero)) return null
+          const abierto = x.activo || (x.numero === 2 && (abiertoPaso2 || !!p.soloPasos))
           return (
             <section key={x.numero} className="r21-paso" data-prueba={`paso-${x.numero}`} data-activo={x.activo ? 'si' : undefined} data-hecho={x.hecho ? 'si' : undefined}
               data-falta={!x.hecho && !x.activo ? 'si' : undefined} data-ambar={x.numero === 2 && !x.hecho && avisoDos && real.pasos[0].hecho ? 'si' : undefined} aria-labelledby={`r21-paso-${x.numero}`}>
