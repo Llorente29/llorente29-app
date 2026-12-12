@@ -17,7 +17,7 @@ import { puedeLeer, type Entorno } from '../conta-bitrix-leer/salida.ts'
 import { portalDe } from '../conta-bitrix-leer/lectura.ts'
 import {
   FUENTES_FIJAS, METODOS_DE_LECTURA, camposQueSePiden, campoNifDelMapa, cierreDe, cursorNuevo, etapaDe, filasDe, fuenteDeProceso,
-  normalizar, peticionDeCambios, procesosDeEstados, categoriasDeEtapas, siguiente, type Fuente, type MetodoDeLectura,
+  normalizar, peticionDeCambios, peticionDeSesiones, chatDeSesion, mensajesDeHistorial, procesosDeEstados, categoriasDeEtapas, siguiente, type Fuente, type MetodoDeLectura,
 } from './copia.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -25,6 +25,8 @@ const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const CRON = Deno.env.get('CRON_SECRET') ?? ''
 const ESPERA_MS = 500
 const PRESUPUESTO_MS = 100_000
+/** Las conversaciones tienen 15 s más que las fichas, para que una carga de fichas larga no las deje siempre atrás. */
+const CHATS_EXTRA_MS = 15_000
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -113,6 +115,38 @@ async function leerEstructura(db: SupabaseClient, bx: Bitrix, cuenta: string, av
   return fuentes
 }
 
+/** CRM06 · Las sesiones de canales abiertos cambiadas desde el cursor «chat», con su historial, a la bandeja. */
+async function copiarChats(db: SupabaseClient, bx: Bitrix, cuenta: string, cursores: Record<string, { desde?: string | null }>, agotado: () => boolean) {
+  const desde = cursores.chat?.desde ?? null
+  let visto = desde
+  let start: number | null = 0
+  const r = { sesiones: 0, mensajes_nuevos: 0, sin_telefono: 0, cortada: false }
+  while (start !== null) {
+    if (agotado()) { r.cortada = true; break }
+    const p = peticionDeSesiones(desde, start)
+    const pag = await bx.leer(p.metodo, p.cuerpo)
+    for (const a of filasDe(pag)) {
+      if (agotado()) { r.cortada = true; break }
+      const c = chatDeSesion(a)
+      if (c.sesion) {
+        const d = (await bx.leer('imopenlines.dialog.get', { SESSION_ID: c.sesion })).result as { id?: number | string; chat_id?: number | string } | undefined
+        const chat = d?.id ?? d?.chat_id
+        if (chat) {
+          const h = await bx.leer('imopenlines.session.history.get', { CHAT_ID: chat, SESSION_ID: c.sesion })
+          const g = await rpc<{ guardados: number; porque?: string }>(db, 'conta_crm_bitrix_chat_guardar', {
+            p_cuenta: cuenta, p_chat: { contacto: c.contacto, nombre: c.nombre, ficha: c.ficha }, p_mensajes: mensajesDeHistorial(h) })
+          r.sesiones++; r.mensajes_nuevos += g.guardados; if (g.porque) r.sin_telefono++
+        }
+      }
+      visto = cursorNuevo(visto, [c.modificado])
+    }
+    if (r.cortada) break
+    start = siguiente(pag)
+  }
+  cursores.chat = { desde: visto }
+  return r
+}
+
 async function pasada(db: SupabaseClient, cuenta: string) {
   const inicio = Date.now()
   const empezar = await rpc<{ cursores: Record<string, { desde?: string | null }> } | null>(db, 'conta_crm_bitrix_empezar', { p_cuenta: cuenta, p_minutos: 4 })
@@ -170,6 +204,15 @@ async function pasada(db: SupabaseClient, cuenta: string) {
     }
     resumen.proyectado = await rpc(db, 'conta_crm_bitrix_proyectar', { p_cuenta: cuenta, p_max: 5000 })
     if ((resumen.proyectado as { quedan?: number })?.quedan) alDia = false
+
+    // CRM06 · Las conversaciones de WhatsApp de los canales abiertos, después de las fichas (para pegarlas a la suya).
+    try {
+      resumen.chats = await copiarChats(db, bx, cuenta, cursores, () => Date.now() - inicio > PRESUPUESTO_MS + CHATS_EXTRA_MS)
+      if ((resumen.chats as { cortada?: boolean }).cortada) alDia = false
+    } catch (e) {
+      if (!sinPermiso(e)) throw e
+      avisos.push(`conversaciones de WhatsApp (canales abiertos): la clave de Bitrix24 no tiene permiso (${mensaje(e)})`)
+    }
   } catch (e) {
     fallo = e instanceof Error ? e.message : String(e)
     alDia = false

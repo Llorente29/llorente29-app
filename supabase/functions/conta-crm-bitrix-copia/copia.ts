@@ -14,6 +14,8 @@ export const METODOS_DE_LECTURA = [
   'crm.lead.fields', 'crm.lead.list', 'crm.contact.fields', 'crm.contact.list', 'crm.company.fields', 'crm.company.list',
   'crm.deal.fields', 'crm.deal.list', 'crm.item.fields', 'crm.item.list', 'crm.type.list', 'crm.category.list',
   'crm.status.list', 'user.get',
+  // CRM06 · Las conversaciones de los canales abiertos: leer sesiones, su chat y su historial (no marca nada como leído).
+  'crm.activity.list', 'imopenlines.dialog.get', 'imopenlines.session.history.get',
 ] as const
 export type MetodoDeLectura = typeof METODOS_DE_LECTURA[number]
 
@@ -164,4 +166,52 @@ export function procesosDeEstados(entityIds: string[]): number[] {
 export function categoriasDeEtapas(tipo: string, etapas: { tipo: string; categoria: string }[]): { id: string; nombre: string; orden: number }[] {
   const ids = [...new Set(etapas.filter((e) => e.tipo === tipo).map((e) => e.categoria))].sort((a, b) => Number(a) - Number(b))
   return ids.map((id, i) => ({ id, nombre: id === '0' ? 'General' : `Embudo ${id}`, orden: i }))
+}
+
+// ── CRM06 · Las conversaciones de los canales abiertos (WhatsApp del número propio y ChatApp) ─────────────────────
+
+/** Las sesiones de canales abiertos cambiadas desde el cursor (cada sesión es una actividad del CRM). */
+export function peticionDeSesiones(desde: string | null, start: number): { metodo: MetodoDeLectura; cuerpo: Record<string, unknown> } {
+  return { metodo: 'crm.activity.list', cuerpo: {
+    filter: { PROVIDER_ID: 'IMOPENLINES_SESSION', ...(desde ? { '>=LAST_UPDATED': desde } : {}) },
+    order: { LAST_UPDATED: 'ASC', ID: 'ASC' },
+    select: ['ID', 'OWNER_TYPE_ID', 'OWNER_ID', 'ASSOCIATED_ENTITY_ID', 'COMMUNICATIONS', 'SUBJECT', 'LAST_UPDATED'],
+    start } }
+}
+
+const TIPO_DE_DUENO: Record<string, string> = { '1': 'lead', '2': 'deal', '3': 'contact', '4': 'company' }
+
+/** Una sesión → lo que necesita la base: la ficha copiada (externo_id), el teléfono y el nombre. */
+export function chatDeSesion(a: Record<string, unknown>): { sesion: string; ficha: string | null; contacto: string; nombre: string; modificado: string | null } {
+  const t = texto(a.OWNER_TYPE_ID)
+  const tipo = TIPO_DE_DUENO[t] ?? (Number(t) >= 128 ? `t${t}` : null)
+  const com = Array.isArray(a.COMMUNICATIONS) ? a.COMMUNICATIONS as Fila[] : []
+  const tel = com.find((c) => texto(c.TYPE) === 'PHONE' && texto(c.VALUE)) ?? null
+  const nombre = texto((com[0]?.ENTITY_SETTINGS as Fila | undefined)?.NAME) || texto(a.SUBJECT)
+  return { sesion: texto(a.ASSOCIATED_ENTITY_ID), ficha: tipo && texto(a.OWNER_ID) ? `${tipo}:${texto(a.OWNER_ID)}` : null,
+    contacto: tel ? texto(tel.VALUE).replace(/[^0-9]/g, '') : '', nombre, modificado: texto(a.LAST_UPDATED) || null }
+}
+
+/** El texto de Bitrix sin sus etiquetas ([b], [url=…], [br]…). */
+export const sinEtiquetas = (t: string) => t.replace(/\[br\]/gi, '\n').replace(/\[\/?[a-z]+(=[^\]]*)?\]/gi, '').trim()
+
+/**
+ * imopenlines.session.history.get → los mensajes: entrada si lo escribe el cliente (el usuario del conector),
+ * salida si lo escribe un trabajador. Los del sistema (autor 0) y los vacíos no entran.
+ */
+export function mensajesDeHistorial(r: unknown): { id: string; direccion: 'entrada' | 'salida'; texto: string; momento: string }[] {
+  const res = (r as { result?: { message?: unknown; users?: unknown } } | null)?.result
+  const crudos = Array.isArray(res?.message) ? res!.message as Fila[] : Object.values((res?.message ?? {}) as Record<string, Fila>)
+  const usuarios = (res?.users ?? {}) as Record<string, Fila>
+  const out: { id: string; direccion: 'entrada' | 'salida'; texto: string; momento: string }[] = []
+  for (const m of crudos) {
+    const autor = texto(m.author_id ?? m.senderid)
+    const t = sinEtiquetas(texto(m.text))
+    const momento = texto(m.date)
+    if (!autor || autor === '0' || !t || !momento) continue
+    const u = usuarios[autor] ?? {}
+    const cliente = u.connector === true || u.extranet === true || texto(u.external_auth_id) === 'imconnector'
+    out.push({ id: texto(m.id), direccion: cliente ? 'entrada' : 'salida', texto: t, momento })
+  }
+  return out
 }

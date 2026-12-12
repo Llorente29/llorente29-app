@@ -134,3 +134,25 @@ describe('sin permiso para la configuración del CRM', () => {
       frase: 'Al día con lo que se puede leer (última pasada hace 2 min), pero a la clave de Bitrix24 le faltan permisos para una cosa: abajo, cuáles.' })
   })
 })
+
+describe('CRM06 · conversaciones de los canales abiertos', () => {
+  it('sesión → ficha copiada, teléfono sin «+» y nombre', async () => {
+    const { chatDeSesion, peticionDeSesiones } = await import('../../../../../supabase/functions/conta-crm-bitrix-copia/copia')
+    expect(chatDeSesion({ ASSOCIATED_ENTITY_ID: '55', OWNER_TYPE_ID: '3', OWNER_ID: '12', SUBJECT: 'WhatsApp', LAST_UPDATED: '2026-12-12T10:00:00+01:00',
+      COMMUNICATIONS: [{ TYPE: 'PHONE', VALUE: '+34 600 000 000', ENTITY_SETTINGS: { NAME: 'Cliente Inventado' } }] }))
+      .toEqual({ sesion: '55', ficha: 'contact:12', contacto: '34600000000', nombre: 'Cliente Inventado', modificado: '2026-12-12T10:00:00+01:00' })
+    expect(chatDeSesion({ ASSOCIATED_ENTITY_ID: '56', OWNER_TYPE_ID: '1032', OWNER_ID: '7' }).ficha).toBe('t1032:7')
+    expect(peticionDeSesiones(null, 0).cuerpo.filter).toEqual({ PROVIDER_ID: 'IMOPENLINES_SESSION' })
+  })
+  it('historial → entrada del cliente, salida del trabajador; sin los del sistema', async () => {
+    const { mensajesDeHistorial } = await import('../../../../../supabase/functions/conta-crm-bitrix-copia/copia')
+    expect(mensajesDeHistorial({ result: {
+      message: { 1: { id: 1, author_id: 900, text: 'Hola, [b]mi renta[/b]', date: '2026-12-12T10:00:00+01:00' },
+                 2: { id: 2, author_id: 0, text: 'Sesión iniciada', date: '2026-12-12T10:00:01+01:00' },
+                 3: { id: 3, author_id: 5, text: 'Buenos días[br]Te ayudo', date: '2026-12-12T10:01:00+01:00' } },
+      users: { 900: { connector: true }, 5: { connector: false } } } })).toEqual([
+      { id: '1', direccion: 'entrada', texto: 'Hola, mi renta', momento: '2026-12-12T10:00:00+01:00' },
+      { id: '3', direccion: 'salida', texto: 'Buenos días\nTe ayudo', momento: '2026-12-12T10:01:00+01:00' },
+    ])
+  })
+})

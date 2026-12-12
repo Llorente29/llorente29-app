@@ -1,0 +1,4 @@
+# CRM06 · la vuelta atrás (1705): quita la función y lo que la copia metió en la bandeja (mensajes con origen
+# copia_bitrix y las conversaciones que se quedan sin mensajes). Lo de Meta y del correo no se toca.
+cuenta: scripts/conta/produccion/cuentas/crm06-chats-bitrix.sql
+supabase/vuelta-atras/20261212T1705_crm06_chats_bitrix.down.sql

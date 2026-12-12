@@ -1,0 +1,8 @@
+# CRM06 · Las conversaciones de WhatsApp de los canales abiertos de Bitrix24 en la bandeja (proyecto «CRM y Renta»,
+# copia de Bitrix). Rama claude/crm06-chats-bitrix. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1705  AÑADE: la función conta_crm_bitrix_chat_guardar (solo servidor). No cambia ninguna fila.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm06-chats-bitrix.sql
+supabase/migrations/20261212T1705_crm06_chats_bitrix.sql

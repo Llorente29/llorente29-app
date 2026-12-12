@@ -1,0 +1,3 @@
+# CRM06 · Las conversaciones de Bitrix24 en la bandeja: la 1705 solo añade una función. Su prueba, detrás.
+supabase/migrations/20261212T1705_crm06_chats_bitrix.sql
+supabase/staging/sql/20261212_crm06_chats_bitrix_prueba.sql
