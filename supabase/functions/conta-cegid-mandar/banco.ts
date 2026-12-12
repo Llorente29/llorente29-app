@@ -51,8 +51,11 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
   const subs = [...new Set([...gc.values()].map((x) => txt(x.suscripcion_gc_id)).filter((x): x is string => !!x))];
   const { data: ss } = subs.length ? await srv.from("conta_gc_suscripcion").select("gc_id, nombre").eq("company_id", companyId).in("gc_id", subs) : { data: [] };
   const sus = new Map(((ss ?? []) as Fila[]).map((x) => [String(x.gc_id), txt(x.nombre)]));
-  const { data: el } = await srv.from("conta_cegid_concepto_elegido").select("que, gc_id, concepto").eq("company_id", companyId).in("gc_id", [...gcIds, ...subs]);
+  // R21t · Con su «Texto en la factura» (la 20261212T0506).
+  const { data: el, error: eel } = await srv.from("conta_cegid_concepto_elegido").select("que, gc_id, concepto, texto_factura").eq("company_id", companyId).in("gc_id", [...gcIds, ...subs]);
+  if (eel) throw new Error(`no se ha podido leer el concepto elegido: ${eel.message}`);
   const elegido = new Map(((el ?? []) as Fila[]).map((x) => [`${x.que}:${x.gc_id}`, String(x.concepto)]));
+  const textoElegido = new Map(((el ?? []) as Fila[]).map((x) => [`${x.que}:${x.gc_id}`, txt(x.texto_factura)]));
 
   // Tarjeta (K14c): los pagos uno a uno, con su abono. Sin la tabla, ninguno.
   let tarjeta: Fila[] = [];
@@ -113,6 +116,7 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
         const s = txt(g?.suscripcion_gc_id);
         return { gcId: String(r.gc_id), importe: Number(r.importe), fecha: String(g?.fecha ?? x.fecha), texto: (s ? sus.get(s) : null) ?? txt(g?.descripcion),
           elegido: (s ? elegido.get(`suscripcion:${s}`) : elegido.get(`cobro:${r.gc_id}`)) ?? null,
+          textoFactura: (s ? textoElegido.get(`suscripcion:${s}`) : textoElegido.get(`cobro:${r.gc_id}`)) ?? null,
           // R23x · Un recibo devuelto (QBO, 01/12): lo que lo paga se factura en este mes, no paga la factura de su mes.
           devuelto: ESTADOS_DEVUELTO.includes(String(g?.estado ?? "")) };
       }),

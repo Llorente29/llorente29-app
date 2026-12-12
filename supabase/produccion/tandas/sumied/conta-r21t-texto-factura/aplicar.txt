@@ -1,0 +1,12 @@
+# R21t · «Texto en la factura» libre al elegir concepto en «Facturar el mes» (Julio, 12/12).
+# Rama conta/r21t-texto-factura. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0506  AÑADE dos columnas que admiten nulos (conta_cegid_concepto_elegido.texto_factura, con su CHECK de largo, y
+#         conta_cegid_incidencia.texto_factura) y CAMBIA conta_cegid_elegir_concepto con un parámetro más (p_texto, por
+#         defecto null). Regla 2: DROP + CREATE, nunca CREATE OR REPLACE; respaldo antes y la vuelta atrás la restaura.
+#         Declarado en su cabecera («cambia») con su prueba de staging. El analizador de main, con el contexto medido en
+#         producción (12/12, solo lectura): «sigue», sin «autorizo».
+#
+# Nada en el camino del pedido. Ninguna fila cambia al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r21t-texto-factura.sql
+supabase/migrations/20261212T0506_r21t_texto_en_la_factura.sql

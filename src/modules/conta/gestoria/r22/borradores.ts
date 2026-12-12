@@ -68,6 +68,8 @@ export interface LineaMandada {
   cantidad?: number | null
   precio?: number | null
   retencionCent?: number | null
+  /** R21t · El «Texto en la factura» elegido con el concepto: la línea dice ese texto, no el nombre del concepto. */
+  textoFactura?: string | null
 }
 
 export interface ClienteCegid { codigo: number; nombre: string | null; nif: string | null }
@@ -124,6 +126,8 @@ export interface LineaBorrador {
   /** A09 · Partida como Cegid: su cantidad y su precio (hasta 4 decimales). */
   cantidad?: number
   precio?: number
+  /** R21t · El «Texto en la factura» elegido con el concepto (lo que ve el cliente), si lo tiene. */
+  textoFactura?: string | null
 }
 
 /** R22f · Una línea que no se factura: sale de la factura y va aparte, con su motivo. */
@@ -319,7 +323,8 @@ export function armarRevision(e: EntradaRevision): Revision {
         if (!(b > 0) || Math.round(Number(l.cantidad ?? 1) * Number(l.precio) * 100) !== b) { mal = `Una línea de ${euros(b)} no es su cantidad por su precio (${l.cantidad ?? 1} × ${l.precio}).`; break }
         lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: IVA_GENERAL, totalCent: t, origen: l.origen,
           suplido: null, baseMandadaCent: b, laboral: esLaboral(conceptoDe({ concepto: l.concepto, correccion: servicioCorregido ?? undefined })), correccion: servicioCorregido,
-          cantidad: Number(l.cantidad ?? 1), precio: Number(l.precio), ...(l.retencionCent ? { retencionCent: Number(l.retencionCent) } : {}) })
+          cantidad: Number(l.cantidad ?? 1), precio: Number(l.precio), ...(l.retencionCent ? { retencionCent: Number(l.retencionCent) } : {}),
+          ...(l.textoFactura?.trim() ? { textoFactura: l.textoFactura.trim() } : {}) })
         continue
       }
       // A01 · Con retención (persona física): lo cobrado es base + IVA − retención; el IVA se mira sobre lo de antes de retener.
@@ -329,7 +334,7 @@ export function armarRevision(e: EntradaRevision): Revision {
       const correccion = corrDe.get(l.gcCobroId)?.servicio ?? null
       lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: pct, totalCent: t, origen: l.origen,
         suplido: null, baseMandadaCent: b, laboral: esLaboral(conceptoDe({ concepto: l.concepto, correccion: correccion ?? undefined })), correccion,
-        ...(ret ? { retencionCent: ret } : {}) })
+        ...(ret ? { retencionCent: ret } : {}), ...(l.textoFactura?.trim() ? { textoFactura: l.textoFactura.trim() } : {}) })
     }
     if (mal) { no(mal); continue }
 
@@ -372,6 +377,8 @@ export function armarRevision(e: EntradaRevision): Revision {
         // A09 · Partida como Cegid: su cantidad y su precio (2 × 1,6529 €).
         ...(l.precio != null ? { cantidad: l.cantidad ?? 1, precio: l.precio } : {}),
         ...(cargo && cargo < e.mes ? { mesCargo: cargo } : {}),
+        // R21t · Con «Texto en la factura», la línea dice ese texto (lineas.ts).
+        ...(l.textoFactura ? { textoFactura: l.textoFactura } : {}),
         ...(propios ? { nombrePropio: esLaboral(suyo) ? propios.laboral(suyo) : propios.nombre(codigo, suyo, l.baseMandadaCent ?? l.baseCent, l.texto) } : {}),
         ...(l.correccion ? { correccion: l.correccion.concepto ? { ...l.correccion, concepto: aQbo(l.correccion.concepto) } : l.correccion } : {}) }
     })

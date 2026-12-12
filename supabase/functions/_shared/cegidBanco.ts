@@ -31,6 +31,8 @@ export const VIAS_QUE_NO_SON_COBRO: readonly string[] = ['otra']
 export const esCobroDeCliente = (via: string) => !VIAS_QUE_NO_SON_COBRO.includes(via)
 
 export interface ReciboBanco { gcId: string; importe: number; fecha: string; texto: string | null; elegido: string | null
+  /** R21t · El «Texto en la factura» elegido con su concepto (conta_cegid_concepto_elegido.texto_factura), si lo tiene. */
+  textoFactura?: string | null
   /** R23x · El recibo salió devuelto en GoCardless (failed o charged_back): lo que lo paga se factura en el mes del cobro. */
   devuelto?: boolean }
 /** R23x · Los estados de GoCardless de un recibo que salió devuelto. */
@@ -248,7 +250,8 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
     const texto = `${r.texto ?? concepto.nombre}${r.devuelto ? ` · Cuota devuelta de ${nombreMes(m)}` : m < mes ? ` · Cuota ${nombreMes(m)}` : ''}`
     const l = linea(r.gcId, 'recibo', r.gcId, concepto.codigo, texto, cent(r.importe))
     if (typeof l === 'string') return parar(`El recibo de ${nombreMes(m)}: ${l}.`)
-    lineas.push(l)
+    // R21t · Con su concepto elegido a mano y su «Texto en la factura», la línea lleva ese texto (en Sumied y en ERP10).
+    lineas.push(r.elegido && r.textoFactura?.trim() ? { ...l, textoFactura: r.textoFactura.trim() } : l)
   }
   const recargoCent = total - c.recibos.reduce((t, r) => t + cent(r.importe), 0)
   if (recargoCent < 0) return parar(`Cobró ${eur(total)} y sus recibos suman más: míralo.`)

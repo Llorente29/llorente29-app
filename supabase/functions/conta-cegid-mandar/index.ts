@@ -216,6 +216,8 @@ Deno.serve(async (req) => {
       for (const l of p.lineas) {
         const { data: fila, error: e3 } = await srv.from("conta_cegid_incidencia").insert({
           company_id: companyId, account_id: co.account_id, gc_cobro_id: l.clave, mes, cliente, concepto: l.concepto.codigo, serie: l.concepto.serie, texto: l.texto,
+          // R21t · El «Texto en la factura» de un recibo con su concepto elegido.
+          ...(l.textoFactura ? { texto_factura: l.textoFactura } : {}),
           // A32 · Desde diciembre de 2026, apuntada solo en Sumied: viva («mandada») y sin ir a Cegid.
           base: l.baseCent / 100, total: l.totalCent / 100, estado: sinCegid ? "mandada" : "mandando", solo_sumied: sinCegid, mandada_por: quien, movement_id: c.movementId, origen_clave: c.clave, parte: l.parte,
           // A09 · Una línea partida como Cegid: su cantidad, su precio y su retención (la revisión y la emisión los usan).
@@ -284,9 +286,12 @@ Deno.serve(async (req) => {
       const { data: ss } = subsIds.length ? await srv.from("conta_gc_suscripcion").select("gc_id, nombre, gc_cliente_id").eq("company_id", companyId).in("gc_id", subsIds) : { data: [] };
       const sus = new Map(((ss ?? []) as Fila[]).map((x) => [String(x.gc_id), x]));
       // Respuesta 4 · Lo elegido por una persona (cobro suelto o suscripción fuera de la tabla) manda sobre la tabla.
-      const { data: el } = await srv.from("conta_cegid_concepto_elegido").select("que, gc_id, concepto").eq("company_id", companyId)
+      // R21t · Con su «Texto en la factura» (la 20261212T0506): lo que ve el cliente en la línea y lo que va a ERP10.
+      const { data: el, error: eel } = await srv.from("conta_cegid_concepto_elegido").select("que, gc_id, concepto, texto_factura").eq("company_id", companyId)
         .in("gc_id", [...ids, ...subsIds.map(String)]);
+      if (eel) return json({ error: `no se ha podido leer el concepto elegido: ${eel.message}` }, 500);
       const elegido = new Map(((el ?? []) as Fila[]).map((x) => [`${x.que}:${x.gc_id}`, String(x.concepto)]));
+      const textoElegido = new Map(((el ?? []) as Fila[]).filter((x) => String(x.texto_factura ?? "").trim()).map((x) => [`${x.que}:${x.gc_id}`, String(x.texto_factura).trim()]));
       // Un cobro suelto no tiene suscripción: su cliente sale de su mandato.
       const mandIds = cobros.filter((x) => !x.suscripcion_gc_id && x.mandato_gc_id).map((x) => String(x.mandato_gc_id));
       const { data: mm } = mandIds.length ? await srv.from("conta_gc_mandato").select("gc_id, gc_cliente_id").eq("company_id", companyId).in("gc_id", mandIds) : { data: [] };
@@ -314,6 +319,7 @@ Deno.serve(async (req) => {
         if (String(x.fecha).slice(0, 7) !== mes && !deAntes.has(id)) { malos.push(`${id}: no es de ${mes} (ni un cobro de antes pagado en una remesa de ${mes} sin factura)`); continue; }
         const s = sus.get(String(x.suscripcion_gc_id ?? ""));
         const elegidoAqui = s ? elegido.get(`suscripcion:${s.gc_id}`) : elegido.get(`cobro:${id}`);
+        const textoFactura = elegidoAqui ? (s ? textoElegido.get(`suscripcion:${s.gc_id}`) : textoElegido.get(`cobro:${id}`)) ?? null : null;
         const concepto = elegidoAqui ? conceptoDeCodigo(elegidoAqui, tabla) : conceptoAprobado((s?.nombre as string | null) ?? null, tabla);
         if (!concepto) { malos.push(`${id}: su concepto no está en la tabla aprobada ni elegido`); continue; }
         const texto = String((s ? s.nombre : x.descripcion) ?? "").replace(/\s+/g, " ").trim();
@@ -329,7 +335,7 @@ Deno.serve(async (req) => {
         if (concepto.serie !== serie) { malos.push(`${id}: es de la serie ${concepto.serie} y esta vuelta es la ${serie}`); continue; }
         const gcCliente = s?.gc_cliente_id ? String(s.gc_cliente_id) : clienteDeMandato.get(String(x.mandato_gc_id ?? "")) ?? "";
         if (gcCliente) gcClientes.add(gcCliente);
-        lineas.push({ gcId: id, concepto, texto, fecha: String(x.fecha), baseCent, totalCent, ...(bb.retencionCent ? { retencionCent: bb.retencionCent } : {}) });
+        lineas.push({ gcId: id, concepto, texto, ...(textoFactura ? { textoFactura } : {}), fecha: String(x.fecha), baseCent, totalCent, ...(bb.retencionCent ? { retencionCent: bb.retencionCent } : {}) });
       }
       if (malos.length) return json({ error: `No se manda nada de este cliente: ${malos.join("; ")}.` }, 409);
       // La ficha de Cegid, ahora: existe y tiene el mismo NIF que la ficha atada.
@@ -353,6 +359,8 @@ Deno.serve(async (req) => {
       for (const l of lineas) {
         const { data: fila, error: e3 } = await srv.from("conta_cegid_incidencia").insert({
           company_id: companyId, account_id: co.account_id, gc_cobro_id: l.gcId, mes, cliente, concepto: l.concepto.codigo, serie: l.concepto.serie, texto: l.texto,
+          // R21t · El «Texto en la factura» elegido con el concepto (sin él, no se escribe la columna: null).
+          ...(l.textoFactura ? { texto_factura: l.textoFactura } : {}),
           // A32 · Desde diciembre de 2026, apuntada solo en Sumied: viva («mandada») y sin ir a Cegid.
           base: l.baseCent / 100, total: l.totalCent / 100, estado: sinCegid ? "mandada" : "mandando", solo_sumied: sinCegid, mandada_por: quien,
         }).select("id").single();

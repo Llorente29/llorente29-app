@@ -1,0 +1,8 @@
+{
+ "_que": "R21t · «Texto en la factura» · contexto medido en PRODUCCIÓN, en SOLO LECTURA (la consulta sql-contexto del analizador, lanzada como SELECT). La 0506 añade dos columnas que admiten nulos y cambia la firma de conta_cegid_elegir_concepto (DROP + CREATE, regla 2). No escribe filas. Nada en el camino del pedido.",
+ "medido": "2026-12-12T04:22Z",
+ "tanda": {
+  "supabase/migrations/20261212T0506_r21t_texto_en_la_factura.sql": "abfafbd1fb81f9eaf234baef87ba68e2"
+ },
+ "contexto": {"tablas":["public.conta_cegid_concepto_elegido","public.conta_cegid_incidencia"],"funciones":["public.conta_cegid_elegir_concepto(uuid,text,text,text)"],"filas":{"public.conta_cegid_concepto_elegido":0,"public.conta_cegid_incidencia":1236},"otras":{"public.conta_cegid_elegir_concepto(uuid,text,text,text,text)":["public.conta_cegid_elegir_concepto(uuid,text,text,text)"]},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}
