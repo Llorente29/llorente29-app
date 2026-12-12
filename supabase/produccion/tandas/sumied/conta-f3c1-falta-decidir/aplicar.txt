@@ -1,0 +1,8 @@
+# F3c-1 · «Lo que falta decidir»: «Deshacer» una decisión de un cobro del banco mientras no esté emitida.
+# Rama conta/f3c1-falta-decidir. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1505  AÑADE: conta_banco_decision_deshacer (función nueva). No cambia nada de lo que existe ni toca filas al aplicarse.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/f3c1-falta-decidir.sql
+supabase/migrations/20261212T1505_f3c_deshacer_decision_banco.sql

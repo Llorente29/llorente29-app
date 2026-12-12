@@ -52,7 +52,9 @@ import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedSer
 import { diaYHora } from '@/lib/fechas'
 import { loCobrado, porQueNoEmitir } from '../f3/loCobrado'
 import { MarcoTresPasos, type PasoF3 } from '../f3/LoCobrado'
-import { deshacerSuplidoBanco, leerUltimaLectura } from '../f3/datos'
+import { deshacerDecisionBanco, deshacerSuplidoBanco, leerBaseDePropuestas, leerUltimaLectura } from '../f3/datos'
+import { conceptosDelCliente, faltaDecidir, type CasoF3, type FacturaAntes } from '../f3/faltaDecidir'
+import { FaltaDecidir, type DecididoF3, type QueF3 } from '../f3/FaltaDecidir'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
 /** R23t · Lo guardó Sumied solo en Pendientes porque quedó fuera de lo mandado (no lo dejó nadie a propósito). */
@@ -109,6 +111,8 @@ export function FacturarMesPage() {
     `${empresa?.id}:${mes}:${clavesMes.length}:${revisando ?? ''}:${emitiendo ?? ''}:${mesSumied ? 's' : 'c'}:a32-facturados`)
   // F3 · La hora de la última lectura (la de esta noche o la de «Volver a leer»), para «Leído hoy a las HH:MM».
   const ul = useLeer(listo && mesSumied ? () => leerUltimaLectura(empresa.id) : null, `${empresa?.id}:${mesSumied ? 's' : 'c'}:f3-leido`)
+  // F3c-1 · Lo que lee el paso 2 para proponer (el motor del cobro, las decisiones de antes y las negociaciones de Bitrix).
+  const bp = useLeer(listo && mesSumied ? () => leerBaseDePropuestas(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:${mesSumied ? 's' : 'c'}:f3c-propuestas`)
   const [pasoF3, setPasoF3] = useState<{ clave: string; paso: PasoF3 }>({ clave: '', paso: 1 })
   // R23o · Lo emitido del mes (si la emisión ha acabado, cuántas y cuántas sin PDF), para los pasos 4 y 5 de Sumied.
   const em = useLeer(listo && mesSumied ? () => Promise.all([leerAvanceEmision(empresa.id, mes), leerEmitidasQbo(empresa.id, mes)])
@@ -716,6 +720,73 @@ export function FacturarMesPage() {
   )
   // Apagado (meses de Cegid), la pantalla de siempre.
   if (!lo) return pantalla
+  // F3c-1 · El paso 2: los cobros de «Falta decidir» del paso 1, cada uno en su caso de r21, con su propuesta y su porqué.
+  const fechaCegid = (n: number | null) => (n == null ? null : `${String(n).slice(0, 4)}-${String(n).slice(4, 6)}-${String(n).slice(6, 8)}`)
+  const facturasAntes: FacturaAntes[] = (cg.datos?.facturas ?? []).map((f) => ({ cliente: f.cliente, fecha: fechaCegid(f.fecha), totalCent: Math.round(Number(f.total ?? 0) * 100),
+    conceptos: [...new Set((f.lineas ?? []).map((l) => String(l.codigoConcepto ?? '').trim()).filter(Boolean))] }))
+  const motor = bp.datos?.motor ?? new Map<string, { porque: string | null; ordenante: string | null; fecha: string }>()
+  const partyDeGc = new Map<string, string>([...(base?.facturas ?? []).map((f) => [f.cobro.gcId, f.ficha.partyId] as const),
+    ...(base?.pendientes ?? []).filter((x) => x.ficha).map((x) => [x.cobro.gcId, x.ficha!.partyId] as const),
+    ...(base?.sinFactura ?? []).filter((x) => x.ficha).map((x) => [x.cobro.gcId, x.ficha!.partyId] as const)])
+  const f2 = faltaDecidir({ lo, casos: todo.casos.map((c) => ({ clave: c.clave, tipo: c.tipo, cliente: c.cliente, frase: enPalabrasDeQbo(c.frase) ?? c.frase, falta: enPalabrasDeQbo(c.falta),
+      propuesta: enPalabrasDeQbo(c.propuesta) })), partyDeGc,
+    banco: (planesBanco ?? []).map((x) => ({ clave: x.cobro.clave, fecha: x.cobro.fecha, cent: Math.round(x.cobro.importe * 100), codigo: x.cobro.codigo, texto: x.cobro.texto,
+      porque: motor.get(x.cobro.clave)?.porque ?? null, ordenante: motor.get(x.cobro.clave)?.ordenante ?? null })),
+    decisionesAntes: (bp.datos?.decisiones ?? []).flatMap((d) => { const m = motor.get(d.clave); return m ? [{ ...d, ordenante: m.ordenante, fecha: m.fecha }] : [] }),
+    facturas: facturasAntes, bitrix: bp.datos?.bitrix ?? [], nombresCegid: new Map((cg.datos?.clientes ?? []).map((c) => [c.codigo, c.nombre])), conceptos, tabla })
+  const esBanco = (k: string) => /^(mov|tpv):/.test(k)
+  const principal = (k: string) => armarAcciones(k).find((a) => a.principal && a.efecto.que !== 'dejar' && a.efecto.que !== 'atar_a_mano' && a.efecto.que !== 'facturar_a_mano' && a.efecto.que !== 'concepto_a_mano') ?? null
+  const accionDe = (k: string, que: string) => armarAcciones(k).find((a) => a.efecto.que === que) ?? null
+  const puede = (c: CasoF3) => {
+    const p = c.propuesta
+    return { aceptar: !!(esBanco(c.clave) && p?.cliente != null && p.concepto) || (!esBanco(c.clave) && !!principal(c.clave)),
+      otroCliente: esBanco(c.clave) ? c.tipo != null && c.tipo !== 'paga_factura_antes' || p?.cliente != null : !!accionDe(c.clave, 'atar_a_mano'),
+      otroServicio: esBanco(c.clave) ? p?.cliente != null : !!accionDe(c.clave, 'concepto_a_mano'),
+      noEsCliente: esBanco(c.clave) && c.tipo != null }
+  }
+  const hacerF3 = (c: CasoF3, q: QueF3) => {
+    const p = c.propuesta
+    const k = c.clave
+    if (!casosVista.some((x) => x.clave === k)) { frase(k, { estado: 'mal', frase: 'Este cobro aún no tiene caso en Sumied: vuelve a leer y, si sigue, avísanos.' }); return }
+    const fallo = (t: string) => frase(k, { estado: 'mal', frase: t })
+    if (q.que === 'dejar') {
+      const a = accionDe(k, 'dejar') ?? { id: 'dejar', texto: 'Dejar para después', principal: false, efecto: { que: 'dejar' as const, motivo: `${c.quien}: ${euros(c.cent)} del ${c.fecha.slice(8, 10)}/${c.fecha.slice(5, 7)}, sin decidir.` } }
+      return void alAccion(k, a)
+    }
+    if (q.que === 'no_es_cliente') return void alAccion(k, { id: 'no_es_cobro', texto: 'No es de un cliente', principal: false, efecto: { que: 'no_es_cobro', clave: k } })
+    if (esBanco(k)) {
+      if (q.que === 'aceptar') {
+        if (p?.cliente == null || !p.concepto) return fallo('Falta el cliente o el servicio: elige en «Cambiar».')
+        return void alAccion(k, { id: 'f3-aceptar', texto: 'Aceptar', principal: true, efecto: { que: 'facturar', clave: k, cliente: p.cliente, concepto: p.concepto } })
+      }
+      const cliente = q.que === 'otro_cliente' ? q.cliente : p?.cliente ?? null
+      const concepto = q.que === 'otro_servicio' ? q.concepto : p?.concepto ?? null
+      if (!cliente) return fallo('Elige antes el cliente («Otro cliente…»).')
+      if (!concepto) return fallo('Ahora elige el servicio («Otro servicio…»).')
+      return void alAccion(k, { id: 'f3-cambiar', texto: 'Facturar', principal: true, efecto: { que: 'facturar_a_mano', clave: k, cliente, concepto } }, { cliente, concepto })
+    }
+    if (q.que === 'aceptar') { const a = principal(k); return a ? void alAccion(k, a) : fallo('No hay nada que aceptar: elige en «Cambiar».') }
+    if (q.que === 'otro_cliente') { const a = accionDe(k, 'atar_a_mano'); return a ? void alAccion(k, a, { cliente: q.cliente }) : fallo('Aquí no se puede cambiar el cliente.') }
+    if (q.que === 'otro_servicio') { const a = accionDe(k, 'concepto_a_mano'); return a ? void alAccion(k, a, { concepto: q.concepto, textoFactura: q.texto ?? undefined }) : fallo('Aquí no se puede cambiar el servicio.') }
+  }
+  const decididos: DecididoF3[] = [...misResueltos.values()].map((x) => ({ clave: x.caso.clave, fecha: x.caso.fecha, cent: x.caso.importeCent, frase: enPalabrasDeQbo(x.frase) ?? x.frase,
+    concepto: x.caso.cliente ?? '', puedeDeshacer: esBanco(x.caso.clave) }))
+  const deshacerF3 = (d: DecididoF3) => {
+    setOcupado(d.clave); frase(`hecho|${d.clave}`, { estado: 'trabajando', frase: 'Deshaciendo…' })
+    deshacerDecisionBanco(empresa.id, d.clave)
+      .then((f) => { frase(`hecho|${d.clave}`, null); setResueltos((r) => { const m = new Map(r.casos); m.delete(d.clave); return { clave: r.clave, casos: m } }); frase(d.clave, { estado: 'bien', frase: f }); recargar() })
+      .catch((er: unknown) => frase(`hecho|${d.clave}`, { estado: 'mal', frase: msg(er) })).finally(() => setOcupado(null))
+  }
+  const aceptarTodos = async (cs: readonly CasoF3[]) => { for (const c of cs) { hacerF3(c, { que: 'aceptar' }); await new Promise((r) => setTimeout(r, 0)) } }
+  const frasesF3 = Object.fromEntries(Object.entries(frases).filter(([k]) => k.startsWith(`${clave}|`)).map(([k, v]) => [k.slice(clave.length + 1), { ...v, frase: enPalabrasDeQbo(v.frase) ?? v.frase }]))
+  const paso2 = (
+    <FaltaDecidir nombreMes={mesLargo(mes).split(' de ')[0].toLowerCase()} casos={f2.casos} cobrosMes={lo.total.cobros} decididos={decididos} frases={frasesF3} ocupado={ocupado}
+      puede={puede} conceptosDe={(c) => conceptosDelCliente(c.propuesta?.cliente ?? null, facturasAntes, conceptos.map((x) => ({ codigo: x.codigo, nombre: x.nombre })))}
+      alHacer={hacerF3} alAceptarTodos={(cs) => void aceptarTodos(cs)} alDeshacer={deshacerF3}
+      textoDato={(c) => principal(c.clave)?.texto ?? accionDe(c.clave, 'dejar')?.texto ?? null}
+      alCompletarFicha={(c) => { const a = principal(c.clave) ?? accionDe(c.clave, 'dejar'); if (a) void alAccion(c.clave, a) }}
+      alSeguir={() => { setPasoF3({ clave, paso: 3 }); window.scrollTo({ top: 0 }) }} />
+  )
   // F3 · Con «Facturar con Sumied», el marco de 3 pasos: el 1 «Lo cobrado»; el 2 y el 3, lo de hoy hasta sus PR.
   return (
     <MarcoTresPasos mes={mes} nombreMes={mesLargo(mes).split(' de ')[0].toLowerCase()} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
@@ -730,6 +801,6 @@ export function FacturarMesPage() {
         cr.recargar(); recargar()
         return r
       }}
-      otroPaso={pantalla} />
+      otroPaso={pantalla} paso2={paso2} />
   )
 }

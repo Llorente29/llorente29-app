@@ -28,6 +28,8 @@ export interface PropsMarco {
   alDeshacer: (a: Apartado) => Promise<string>
   /** El cuerpo de los pasos 2 y 3 (lo de hoy). */
   otroPaso: ReactNode
+  /** F3c-1 · El paso 2 nuevo, «Lo que falta decidir» (FaltaDecidir.tsx). */
+  paso2?: ReactNode
 }
 
 const n = (x: number, uno: string, varios: string) => `${x} ${x === 1 ? uno : varios}`
@@ -94,7 +96,8 @@ export function MarcoTresPasos(p: PropsMarco) {
         </nav>
       </div>
 
-      {p.paso !== 1 && (
+      {p.paso === 2 && p.paso2}
+      {p.paso === 3 && (
         <div className="f3-otro" data-prueba={`f3-cuerpo-${p.paso}`}>
           {p.paso === 3 && noEmitir && <div className="f3-aviso" data-tono="mal" role="status" data-prueba="no-emitir">✕ {noEmitir}</div>}
           {p.otroPaso}

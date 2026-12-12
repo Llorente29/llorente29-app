@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1136-1",
+  "pr": 1136,
+  "fecha": "2026-12-12T17:13:25Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "el paso 2 «Lo que falta decidir» trae en cada caso una propuesta (cliente y servicio) con su porqué, y se acepta, se cambia o se deshace allí mismo.",
+  "ruta": null
+ },
+ {
+  "id": "1136-2",
+  "pr": 1136,
+  "fecha": "2026-12-12T17:13:25Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "el paso 2 cuenta en cobros, igual que el paso 1: el indicador, el paso 1 y el paso 2 dicen siempre lo mismo.",
+  "ruta": null
+ }
+]
