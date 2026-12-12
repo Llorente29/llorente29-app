@@ -173,16 +173,35 @@ for (const tam of TAMANOS) {
       await expect(fila(page, 'Sumas y saldos')).toContainText(/las \d+ cuentas, iguales en Sumied y en ERP10 al céntimo, debe y haber/)
       await expect(fila(page, 'Proveedores y acreedores')).toContainText('1 sin NIF')
       await expect(p.locator('.cxe-botones button')).toHaveText(['Descartar lo traído', 'Darlo por bueno'])
-      // Nada cortado ni escondido: la pastilla y los botones, dentro de la pantalla; si no caben en una línea (a 1366),
-      // la pastilla baja a una segunda, debajo del título (Julio, 20/11).
+      // Nada cortado ni escondido: la pastilla y los botones, dentro de la pantalla.
       const marco = (await p.boundingBox())!
       for (const que of [p.getByRole('button', { name: 'Darlo por bueno' }), p.getByRole('status').filter({ hasText: '✓ Leído y cuadra con ERP10' })]) {
         const b = (await que.boundingBox())!
         expect(b.x + b.width, 'dentro de la pantalla, sin cortar').toBeLessThanOrEqual(marco.x + marco.width)
       }
+      // La regla es la de Julio (20/11): una línea si cabe; si no, la pastilla baja debajo del título. Desde el X14j (#854,
+      // 95b45ecdd, 28/11) el año ya no es un selector sino un texto, la cabecera es más corta y a 1366 cabe en una línea:
+      // se mide la regla, no el ancho que tenía la cabecera el 20/11.
+      const cabeza = p.locator('.cxu-cabeza')
       const titulo = (await p.locator('h1#cxu-titulo').boundingBox())!
       const pastillaCaja = (await p.getByRole('status').filter({ hasText: '✓ Leído y cuadra con ERP10' }).boundingBox())!
-      if (tam.width === 1366) expect(pastillaCaja.y, 'a 1366, la pastilla debajo del título').toBeGreaterThan(titulo.y + titulo.height - 2)
+      const botonesCaja = (await p.locator('.cxu-cabeza .cxe-botones').boundingBox())!
+      const enLaLineaDelTitulo = pastillaCaja.y < titulo.y + titulo.height - 2
+      if (enLaLineaDelTitulo) {
+        // En una línea: delante de los botones, sin pisarlos, y la cabecera sin nada que se salga.
+        expect(pastillaCaja.x + pastillaCaja.width, `a ${tam.width}, la pastilla en la línea del título: antes de los botones, sin pisarlos`).toBeLessThanOrEqual(botonesCaja.x + 1)
+        expect(await cabeza.evaluate((el) => el.scrollWidth <= el.clientWidth), `a ${tam.width}, la pastilla en la línea del título: la cabecera, sin nada que se salga`).toBe(true)
+      } else {
+        // En dos: solo si en una no cabía, y la pastilla al principio de la segunda, debajo del título.
+        const pide = await cabeza.evaluate((el) => {
+          const c = getComputedStyle(el)
+          const piezas = [...el.children].filter((x) => !x.classList.contains('cxu-salto')) as HTMLElement[]
+          return piezas.reduce((t, x) => t + x.getBoundingClientRect().width, 0) + (parseFloat(c.columnGap) || 0) * Math.max(0, piezas.length - 1)
+            + (parseFloat(c.paddingLeft) || 0) + (parseFloat(c.paddingRight) || 0) - el.clientWidth
+        })
+        expect(pide, `a ${tam.width}, la pastilla debajo del título: solo si en una línea no cabía (en una, le faltan ${Math.round(pide * 10) / 10} px)`).toBeGreaterThan(-1)
+        expect(Math.abs(pastillaCaja.x - titulo.x), `a ${tam.width}, la pastilla al principio de la segunda línea, debajo del título`).toBeLessThanOrEqual(2)
+      }
       await fila(page, 'Proveedores y acreedores').getByRole('button', { name: 'Verlos' }).click()
       const verlos = p.getByRole('region', { name: 'Lo que hay que mirar' })
       await expect(verlos).toContainText('40000000 · Proveedores varios')
