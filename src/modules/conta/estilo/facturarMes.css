@@ -226,6 +226,12 @@
 /* R23t · «Otro concepto»: el buscador encima de la lista de conceptos de QBO. */
 .r21-concepto { display: inline-flex; flex-direction: column; gap: 6px; min-width: min(420px, 100%); }
 .r21-concepto input, .r21-concepto select { min-height: 40px; font-size: 15px; }
+/* R21t · «Texto en la factura»: debajo del concepto, con su misma anchura; la ayuda en gris. */
+.r21t-texto { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.r21t-etiqueta { font-size: 14px; font-weight: 600; color: var(--s-tinta); }
+.r21t-texto input { width: 100%; box-sizing: border-box; }
+.r21t-ayuda { font-size: 13px; color: var(--s-apoyo); line-height: 1.4; }
+.r21t-aviso { font-size: 13px; color: var(--s-duda); line-height: 1.4; }
 
 /* A07 · «Está bien así, facturar»: cómo sale la factura antes de guardarla (base, IVA, retención y total), en una tarjetita clara. */
 .a07-confirmar { flex-direction: column; align-items: stretch; background: var(--s-fondo, #f8fafc); border: 1px solid var(--s-borde-decorativo); border-radius: 10px; padding: 14px 16px; }

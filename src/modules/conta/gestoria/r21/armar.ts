@@ -13,6 +13,7 @@ import { SUFIJO_REPARTO } from '../../../../../supabase/functions/_shared/repart
 import { clavesDelCobro, esCobroDeCliente, proponerFactura, type FacturaParaCruce, type PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
 import { euros, mesLargo, type CasoEntrada, type PiezaDiferencia, type TipoCaso } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import type { LineaPartida } from '../../../../../supabase/functions/_shared/factura/partirCobro'
+import { CONCEPTO_COMODIN, textoLimpio } from './textoFactura'
 
 /** Lo que hace un botón de un caso (lo ejecuta la página con los servicios de hoy). */
 export type Efecto =
@@ -21,8 +22,12 @@ export type Efecto =
   | { que: 'paga_factura'; clave: string; cliente: number | null; factura: string }
   | { que: 'facturar'; clave: string; cliente: number; concepto: string }
   | { que: 'facturar_a_mano'; clave: string; cliente: number | null; concepto: string | null }
-  | { que: 'concepto'; elegir: { que: 'cobro' | 'suscripcion'; gcId: string }; concepto: string }
-  | { que: 'concepto_a_mano'; elegir: { que: 'cobro' | 'suscripcion'; gcId: string } }
+  /**
+   * R21t · `texto`: el «Texto en la factura» propuesto (el de GoCardless, legible: textoLimpio); lo que se escriba manda.
+   * En «Otro concepto», `porDefecto`: el concepto ya elegido al abrirlo (el 0039 si no hay propuesta o la propuesta es el 0039).
+   */
+  | { que: 'concepto'; elegir: { que: 'cobro' | 'suscripcion'; gcId: string }; concepto: string; texto?: string }
+  | { que: 'concepto_a_mano'; elegir: { que: 'cobro' | 'suscripcion'; gcId: string }; texto?: string; porDefecto?: string | null }
   | { que: 'dejar'; motivo: string }
   | { que: 'releer' }
   /** R23m · «Es un suplido recibido» (regla de QBO del 30/11): no se factura; va a la 555 de su titular. */
@@ -350,16 +355,19 @@ function casoNoSale(mes: string, n: NoSale, fecha: string): CasoConBotones {
         DEJAR(`${quien}: ${n.frase}`),
       ] }
   }
+  // R21t · El «Texto en la factura» propuesto: el de GoCardless, legible.
+  const texto = textoLimpio(n.concepto)
   // A01 · Sin propuesta (una empresa con su propia tabla que no reconoce el texto): se elige con «Otro concepto».
   if (n.porque === 'sin_concepto' && !n.propuesta && n.elegir) {
     return { ...base, falta: 'Su concepto no está en la tabla aprobada: elige con qué concepto se factura.',
-      acciones: [{ id: 'otro', texto: 'Otro concepto', principal: true, efecto: { que: 'concepto_a_mano', elegir: n.elegir } }, DEJAR(`${quien}: sin concepto.`)] }
+      acciones: [{ id: 'otro', texto: 'Otro concepto', principal: true, efecto: { que: 'concepto_a_mano', elegir: n.elegir, texto, porDefecto: CONCEPTO_COMODIN } }, DEJAR(`${quien}: sin concepto.`)] }
   }
   if (n.porque === 'sin_concepto' && n.propuesta && n.elegir) {
     return { ...base, propuesta: `facturarlo con el concepto ${n.propuesta.codigo} ${n.propuesta.nombre} de Cegid.`, falta: null,
       acciones: [
-        { id: 'si', texto: `Sí, con el ${n.propuesta.codigo}`, principal: true, efecto: { que: 'concepto', elegir: n.elegir, concepto: n.propuesta.codigo } },
-        { id: 'otro', texto: 'Otro concepto', principal: false, efecto: { que: 'concepto_a_mano', elegir: n.elegir } },
+        { id: 'si', texto: `Sí, con el ${n.propuesta.codigo}`, principal: true, efecto: { que: 'concepto', elegir: n.elegir, concepto: n.propuesta.codigo, texto } },
+        { id: 'otro', texto: 'Otro concepto', principal: false,
+          efecto: { que: 'concepto_a_mano', elegir: n.elegir, texto, porDefecto: n.propuesta.codigo === CONCEPTO_COMODIN ? CONCEPTO_COMODIN : null } },
         DEJAR(`${quien}: sin concepto de Cegid.`),
       ] }
   }

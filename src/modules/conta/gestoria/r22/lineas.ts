@@ -278,6 +278,12 @@ export interface LineaFactura extends LineaParaNombrar {
   nombrePropio?: string | null
   /** A10 · El mes (AAAA-MM) del cargo de un cobro de antes (anterior al de la factura): su servicio, el mes de antes de ése. */
   mesCargo?: string | null
+  /**
+   * R21t · El «Texto en la factura» elegido con el concepto en «Facturar el mes»: la línea dice ese texto en lugar del nombre
+   * del concepto (como «en lugar del nombre» de A05), con el mes detrás si su concepto lo lleva. Una corrección de la revisión
+   * («El servicio o el mes») manda sobre él. En la gestión laboral no cambia nada (va por trabajadores).
+   */
+  textoFactura?: string | null
 }
 
 /**
@@ -384,8 +390,10 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
     }
     // R22g · El texto añadido sale detrás del mes, con su mismo estilo («… · octubre 2026 · <texto>»).
     // A05 · Con «en lugar del nombre», la línea dice el texto («Renta anual 2025») y no el nombre del servicio.
-    const texto = l.correccion?.texto?.trim() || null
-    const enLugar = !!(texto && l.correccion?.enLugarDelNombre)
+    // R21t · Sin corrección, el «Texto en la factura» elegido con el concepto va en lugar del nombre.
+    const elegido = !l.correccion && l.textoFactura?.trim() ? l.textoFactura.trim() : null
+    const texto = l.correccion?.texto?.trim() || elegido
+    const enLugar = !!(texto && (l.correccion?.enLugarDelNombre || elegido))
     const mesYTexto = (enLugar ? mesTxt : [mesTxt, texto].filter(Boolean).join(' · ')) || null
     filas.push({
       // A09 · Partida como Cegid: su cantidad y su precio de 4 decimales (precioCent con 2 decimales: 1,6529 € = 165,29).
