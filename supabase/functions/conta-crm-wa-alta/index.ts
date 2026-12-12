@@ -14,6 +14,7 @@
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
+import { cuentaPuedeSalir } from '../_shared/puerta.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -126,6 +127,8 @@ Deno.serve(async (req) => {
   if (admin !== true) return mal('El WhatsApp del despacho lo conecta un administrador del CRM.', 403)
 
   if (b.accion === 'conectar') {
+    // La puerta (DM1): una cuenta de demostración no conecta un número de verdad en Meta.
+    if (!(await cuentaPuedeSalir(db, cuenta))) return mal('En la demo no se conecta un WhatsApp de verdad.')
     try { return await conectar(db, yo, b) } catch (e) {
       console.error('[conta-crm-wa-alta] conectar:', e instanceof Error ? e.message : String(e))
       return mal('Algo ha fallado al conectar el número. Vuelve a intentarlo.')
