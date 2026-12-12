@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+  <circle cx="100" cy="100" r="96" fill="#1f1a17"/>
+  <path d="M100 38c14 20 30 30 30 54a30 30 0 0 1-60 0c0-12 6-20 12-27 2 10 7 15 12 17-4-16 0-30 6-44z" fill="#e8642c"/>
+  <path d="M100 78c7 10 14 15 14 27a14 14 0 0 1-28 0c0-9 7-15 14-27z" fill="#f6b23c"/>
+  <text x="100" y="158" text-anchor="middle" font-family="DejaVu Sans, Arial" font-weight="700" font-size="24" fill="#ffffff" letter-spacing="2">BRASA NORTE</text>
+</svg>

@@ -76,7 +76,7 @@ async function contexto(navegador, s, local) {
     const f = join(DIR_ACTIVOS, new URL(route.request().url()).pathname.replace(/^\//, ''))
     if (!existsSync(f)) return route.fulfill({ status: 404, body: '' })
     const tipo = f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.png') ? 'image/png' : 'image/jpeg'
-    return route.fulfill({ status: 200, contentType: tipo, body: readFileSync(f) })
+    return route.fulfill({ status: 200, contentType: tipo, headers: { 'Access-Control-Allow-Origin': '*' }, body: readFileSync(f) })
   })
   return ctx
 }
