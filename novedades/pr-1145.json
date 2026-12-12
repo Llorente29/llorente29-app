@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1145-1",
+  "pr": 1145,
+  "fecha": "2026-12-12T22:30:45Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "desde diciembre, lo decidido en el paso 2 y lo listo de GoCardless entran solos en lo que se emite, sin «Añadir N cobros a las facturas» y sin necesitar el código de cliente de Cegid: se factura con la ficha de Sumied.",
+  "ruta": null
+ },
+ {
+  "id": "1145-2",
+  "pr": 1145,
+  "fecha": "2026-12-12T22:30:45Z",
+  "producto": "sumied",
+  "apartado": "Clientes",
+  "frase": "cada cliente tiene su número en Sumied: el mismo que en Cegid si está allí; si no, el siguiente libre. Los dudosos (un NIF a una letra de otro de Cegid) no se numeran solos.",
+  "ruta": null
+ }
+]
