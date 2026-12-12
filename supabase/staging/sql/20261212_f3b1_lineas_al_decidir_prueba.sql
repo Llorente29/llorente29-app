@@ -5,7 +5,8 @@
 -- del núcleo (semilla K02), como su usuario. Fichas, NIF (todo ceros, con su letra), clientes de Cegid, cobros y claves INVENTADOS
 -- (T11), dentro de la transacción. Nombra lo que cambia: public.conta_banco_decision_deshacer.
 -- Por sus caminos:
---   1. Medir la numeración (conta_clientes_numeracion): coincide con Cegid, nueva (por encima del más alto de Sumied y de Cegid),
+--   1. Medir la numeración (conta_clientes_numeracion): coincide con Cegid, nueva (por encima del más alto de Sumied y de Cegid,
+--      sin el 99999 y el 909 apuntados como «no cuentan» y saltando el 909, que existe en Cegid),
 --      posible el mismo (NIF a un paso: dos cifras vecinas al revés), sin NIF, su cliente de GoCardless ya en otra ficha con número;
 --      y el hallazgo de un número distinto del de Cegid.
 --   2. Numerar (conta_clientes_numerar): las que coinciden con su número de Cegid y las nuevas con el siguiente libre, con su
@@ -54,8 +55,13 @@ select 'c0e20000-0000-4000-8000-0000000000e3', p.id, p.account_id, case when p.i
   from public.party p where p.id::text like '00000000-0000-4000-8000-0000000f3b0%';
 insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, nif, leido_at)
 select c.id, c.account_id, x.cod, x.n, x.nif, now() from public.company c, (values
-  (905, 'F3B1 PRUEBA TRES', '00000002W'), (906, 'F3B1 OTRA PERSONA', '00000030A'), (907, 'F3B1 PRUEBA SEIS', '00000004G')) x(cod, n, nif)
+  (905, 'F3B1 PRUEBA TRES', '00000002W'), (906, 'F3B1 OTRA PERSONA', '00000030A'), (907, 'F3B1 PRUEBA SEIS', '00000004G'),
+  (99999, 'F3B1 EMPRESA DE PRUEBAS', null), (908, 'F3B1 OCHO', null), (909, 'F3B1 SUELTO', null)) x(cod, n, nif)
  where c.id = 'c0e20000-0000-4000-8000-0000000000e3';
+-- El 99999 y el 909 de Cegid no cuentan para el más alto (conta_cegid_numero_no_cuenta): el más alto es el 908; el siguiente sería
+-- el 909, pero existe en Cegid y se salta: el 910.
+insert into public.conta_cegid_numero_no_cuenta (company_id, account_id, codigo, motivo, quien)
+select c.id, c.account_id, x.cod, 'Inventado para la prueba.', 'Prueba F3b-1' from public.company c, (values (99999), (909)) x(cod) where c.id = 'c0e20000-0000-4000-8000-0000000000e3';
 -- Un cobro de GoCardless de diciembre de cada ficha nueva y un pago con tarjeta (sin abono en el banco).
 insert into public.conta_gc_cobro (company_id, gc_id, account_id, estado, fecha, importe, moneda)
 select c.id, x.gc, c.account_id, 'confirmed', date '2026-12-03', x.imp, 'EUR' from public.company c, (values ('PMF3B10001', 121.00), ('PMF3B10002', 60.50)) x(gc, imp)
@@ -81,8 +87,9 @@ begin
   select x into f from jsonb_array_elements(r->'fichas') x where x->>'party_id' = '00000000-0000-4000-8000-0000000f3b05';
   if f->>'clase' <> 'sin_nif' then raise exception 'PRUEBA F3b-1 · 1: la Cinco no sale sin NIF: %', f; end if;
   select x into f from jsonb_array_elements(r->'fichas') x where x->>'party_id' = '00000000-0000-4000-8000-0000000f3b01';
-  if f->>'clase' <> 'nuevo' or (f->>'codigo')::int <= greatest(907, (select max(codigo_cliente) from public.conta_cobro_cliente where company_id = e)) then
-    raise exception 'PRUEBA F3b-1 · 1: la Uno no lleva el siguiente libre por encima de Sumied y de Cegid: %', f;
+  -- Sin el 99999 ni el 909 (no cuentan), el más alto de Cegid es el 908; el 909 existe en Cegid: el siguiente es el 910.
+  if f->>'clase' <> 'nuevo' or (f->>'codigo')::int <> greatest(910, (select max(codigo_cliente) + 1 from public.conta_cobro_cliente where company_id = e)) then
+    raise exception 'PRUEBA F3b-1 · 1: la Uno no lleva el siguiente libre (sin el 99999, que no cuenta): %', f;
   end if;
   select x into f from jsonb_array_elements(r->'fichas') x where x->>'party_id' = '00000000-0000-4000-8000-0000000f3b07';
   if f->>'clase' <> 'otra_ficha_gc' or (f->>'otro')::int <> 900 then raise exception 'PRUEBA F3b-1 · 1: la Siete (mismo cliente de GoCardless que la del 900) no sale aparte: %', f; end if;
@@ -97,7 +104,7 @@ begin
   select codigo_cliente into c3 from public.conta_cobro_cliente where company_id = e and party_id = '00000000-0000-4000-8000-0000000f3b03';
   select codigo_cliente into c1 from public.conta_cobro_cliente where company_id = e and party_id = '00000000-0000-4000-8000-0000000f3b01';
   select codigo_cliente into c2 from public.conta_cobro_cliente where company_id = e and party_id = '00000000-0000-4000-8000-0000000f3b02';
-  if c3 is distinct from 905 or c1 is null or c2 is null or c1 = c2 or least(c1, c2) <= 907 then raise exception 'PRUEBA F3b-1 · 2: números mal dados: tres %, uno %, dos %', c3, c1, c2; end if;
+  if c3 is distinct from 905 or c1 is null or c2 is null or c1 = c2 or least(c1, c2) <= 909 then raise exception 'PRUEBA F3b-1 · 2: números mal dados: tres %, uno %, dos %', c3, c1, c2; end if;
   if (select codigo_cliente from public.conta_cobro_cliente where company_id = e and party_id = '00000000-0000-4000-8000-0000000f3b06') <> 900 then raise exception 'PRUEBA F3b-1 · 2: tocó un número que ya estaba'; end if;
   if exists (select 1 from public.conta_cobro_cliente where company_id = e and party_id in ('00000000-0000-4000-8000-0000000f3b04', '00000000-0000-4000-8000-0000000f3b05', '00000000-0000-4000-8000-0000000f3b07') and codigo_cliente is not null) then
     raise exception 'PRUEBA F3b-1 · 2: numeró una dudosa, una sin NIF o una con su cliente de GoCardless en otra ficha';

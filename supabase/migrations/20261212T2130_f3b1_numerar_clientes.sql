@@ -5,14 +5,17 @@
 --   2. Si el cliente está en Cegid (la copia conta_cegid_cliente, por el NIF normalizado: compras_nif_norm), su número en Sumied
 --      es EL MISMO. Una ficha que ya tiene número y en Cegid el mismo NIF tiene otro, no se cambia sola: sale como hallazgo.
 --   3. Si no está en Cegid, el siguiente libre: por encima del más alto de Sumied y del más alto leído de Cegid de esa empresa,
---      sin pisar una subcuenta (430 + número) que ya exista. Si no cabe en la subcuenta (8 cifras: 430 + 5), no se numera y se dice.
+--      sin pisar una subcuenta (430 + número) que ya exista ni un número que exista en Cegid. Los números de Cegid apuntados en
+--      conta_cegid_numero_no_cuenta (una ficha de pruebas, un número suelto) no cuentan para el más alto (Julio, 12/12 22:16; los
+--      dos de la autónoma, el 99999 y el 12300, van aquí con su motivo). Si no cabe en la subcuenta (8 cifras: 430 + 5), no se numera y se dice.
 --   4. Un NIF a una letra o cifra de uno de Cegid (una cambiada, una de más o de menos, dos vecinas al revés) NO recibe número
 --      nuevo: «posible el mismo», y decide una persona.
 --   5. Numerar es una acción con su registro (conta_cliente_numeracion: quién, cuándo, qué número, por qué y en qué tanda). Lo que
 --      ya tiene número no se toca (el update lleva «codigo_cliente is null»).
 -- Sin NIF en la ficha no se puede saber si está en Cegid: no se numera («Le falta el NIF en la ficha»). Y una ficha cuyo cliente de
 -- GoCardless ya está en otra ficha con número (el mismo cliente dos veces) tampoco: decide una persona.
--- AÑADE: una tabla y siete funciones nuevas. No cambia ninguna función que exista ni toca filas al aplicarse: numerar es una
+-- AÑADE: dos tablas (la de números que no cuentan, con las dos filas de la autónoma) y siete funciones nuevas. No cambia ninguna
+-- función que exista ni toca filas de lo que ya existe al aplicarse: numerar es una
 -- acción que se lanza después (conta_clientes_numerar), con su deshacer (conta_clientes_numerar_deshacer). Nada en el camino
 -- del pedido. Se puede pasar dos veces.
 -- Vuelta atrás: supabase/vuelta-atras/20261212T2130_f3b1_numerar_clientes.down.sql
@@ -41,6 +44,35 @@ create policy conta_cliente_numeracion_leer on public.conta_cliente_numeracion f
 revoke all on public.conta_cliente_numeracion from anon;
 grant select on public.conta_cliente_numeracion to authenticated;
 grant all on public.conta_cliente_numeracion to service_role;
+
+-- Los números de Cegid que NO cuentan para buscar el más alto (decisión de Julio, 12/12 22:16): una ficha de pruebas o un número
+-- suelto muy por encima del resto que, contado, dejaría sin sitio en la subcuenta a los clientes nuevos. Por empresa, con su
+-- motivo y quién lo puso. Siguen siendo de Cegid: el siguiente libre nunca cae en un número que exista en Cegid.
+create table if not exists public.conta_cegid_numero_no_cuenta (
+  company_id  uuid not null references public.company(id) on delete cascade,
+  account_id  uuid not null references public.accounts(id) on delete cascade,
+  codigo      integer not null check (codigo > 0),
+  motivo      text not null check (length(btrim(motivo)) between 1 and 300),
+  quien       text not null check (length(btrim(quien)) > 0),
+  at          timestamptz not null default now(),
+  primary key (company_id, codigo)
+);
+comment on table public.conta_cegid_numero_no_cuenta is
+  'F3b-1 · Números de cliente de Cegid que no cuentan para buscar el más alto al numerar (_conta_cliente_siguiente): por empresa, con su motivo y quién lo puso. El siguiente libre tampoco cae en ellos.';
+alter table public.conta_cegid_numero_no_cuenta enable row level security;
+drop policy if exists conta_cegid_numero_no_cuenta_leer on public.conta_cegid_numero_no_cuenta;
+create policy conta_cegid_numero_no_cuenta_leer on public.conta_cegid_numero_no_cuenta for select to authenticated using (public.belongs_to_account(account_id));
+revoke all on public.conta_cegid_numero_no_cuenta from anon;
+grant select on public.conta_cegid_numero_no_cuenta to authenticated;
+grant all on public.conta_cegid_numero_no_cuenta to service_role;
+-- Los dos de la autónoma (Julio, 12/12 22:16): con ellos, el más alto de su Cegid sería el 99999 y ningún cliente nuevo cabría.
+-- Solo si la empresa existe (en staging no está); se puede pasar dos veces.
+insert into public.conta_cegid_numero_no_cuenta (company_id, account_id, codigo, motivo, quien)
+select c.id, c.account_id, x.codigo, x.motivo, 'Julio (12/12/2026 22:16)' from public.company c,
+  (values (99999, 'Ficha de pruebas de Cegid («EMPRESA DE PRUEBAS»): no es un cliente.'),
+          (12300, 'Número suelto muy por encima del resto: no marca la numeración.')) x(codigo, motivo)
+ where c.id = 'dc43e21d-2992-4eb3-a378-c867f86d6644'
+on conflict (company_id, codigo) do nothing;
 
 -- Dos NIF a un paso: una letra o cifra cambiada, una de más o de menos, o dos vecinas al revés. Iguales o vacíos: no.
 create or replace function public._conta_nif_a_un_paso(a text, b text)
@@ -78,8 +110,11 @@ declare v_pre text := coalesce(public._conta_cobro_ajustes(p_company)->>'prefijo
         v int; v_max int := (10 ^ v_d)::int - 1;
 begin
   v := greatest(coalesce((select max(codigo_cliente) from public.conta_cobro_cliente where company_id = p_company), 0),
-                coalesce((select max(codigo) from public.conta_cegid_cliente where company_id = p_company), 0)) + 1;
-  while v <= v_max and exists (select 1 from public.company_account where company_id = p_company and code = v_pre || lpad(v::text, v_d, '0')) loop
+                coalesce((select max(g.codigo) from public.conta_cegid_cliente g where g.company_id = p_company
+                           and not exists (select 1 from public.conta_cegid_numero_no_cuenta n where n.company_id = g.company_id and n.codigo = g.codigo)), 0)) + 1;
+  -- Sin pisar una subcuenta que exista ni un número que exista en Cegid (también los que no cuentan para el más alto).
+  while v <= v_max and (exists (select 1 from public.company_account where company_id = p_company and code = v_pre || lpad(v::text, v_d, '0'))
+                        or exists (select 1 from public.conta_cegid_cliente where company_id = p_company and codigo = v)) loop
     v := v + 1;
   end loop;
   return case when v <= v_max then v end;
@@ -188,7 +223,10 @@ begin
   v_sig := public._conta_cliente_siguiente(p_company);
   return jsonb_build_object('resumen', v_res || jsonb_build_object('siguiente', v_sig,
            'mas_alto_sumied', (select max(codigo_cliente) from public.conta_cobro_cliente where company_id = p_company),
-           'mas_alto_cegid', (select max(codigo) from public.conta_cegid_cliente where company_id = p_company)),
+           'mas_alto_cegid', (select max(g.codigo) from public.conta_cegid_cliente g where g.company_id = p_company
+                               and not exists (select 1 from public.conta_cegid_numero_no_cuenta n where n.company_id = g.company_id and n.codigo = g.codigo)),
+           'no_cuentan', (select coalesce(jsonb_agg(jsonb_build_object('codigo', codigo, 'motivo', motivo, 'quien', quien) order by codigo), '[]'::jsonb)
+                            from public.conta_cegid_numero_no_cuenta where company_id = p_company)),
          'fichas', v_filas, 'hallazgos', v_hall);
 end $$;
 revoke all on function public.conta_clientes_numeracion(uuid) from public, anon;

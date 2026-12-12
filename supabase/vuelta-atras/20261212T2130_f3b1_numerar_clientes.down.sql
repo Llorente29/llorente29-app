@@ -17,3 +17,4 @@ drop function if exists public._conta_cliente_siguiente(uuid);
 drop function if exists public._conta_cliente_cifras(uuid);
 drop function if exists public._conta_nif_a_un_paso(text, text);
 drop table if exists public.conta_cliente_numeracion;
+drop table if exists public.conta_cegid_numero_no_cuenta;

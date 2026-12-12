@@ -1,8 +1,8 @@
 {
- "_que": "F3b-1 · contexto escrito a mano con lo medido en producción en solo lectura el 12/12 (21:00Z): la 2130 y la 2140 crean tablas y funciones que no existen (conta_cliente_numeracion, conta_cobro_emision, conta_f3_*, conta_clientes_*, _conta_cliente_*, _conta_f3_*, _conta_nif_a_un_paso) y la 2140 reemplaza con la misma firma conta_banco_decision_deshacer (existe, la 1505 del F3c-1), con su respaldo. Fichas de clientes (conta_cobro_cliente) de QBO 490 (68 sin número) y de la autónoma 515 (240 sin número): no se tocan al aplicarse. Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "_que": "F3b-1 · contexto escrito a mano con lo medido en producción en solo lectura el 12/12 (21:00Z): la 2130 y la 2140 crean tablas y funciones que no existen (conta_cliente_numeracion, conta_cegid_numero_no_cuenta —con las dos filas de la autónoma, el 99999 y el 12300—, conta_cobro_emision, conta_f3_*, conta_clientes_*, _conta_cliente_*, _conta_f3_*, _conta_nif_a_un_paso) y la 2140 reemplaza con la misma firma conta_banco_decision_deshacer (existe, la 1505 del F3c-1), con su respaldo. Fichas de clientes (conta_cobro_cliente) de QBO 490 (68 sin número) y de la autónoma 515 (240 sin número): no se tocan al aplicarse. Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-12T21:00Z",
  "tanda": {
-  "supabase/migrations/20261212T2130_f3b1_numerar_clientes.sql": "d104ab729e24be7aee3c5d24915d407d",
+  "supabase/migrations/20261212T2130_f3b1_numerar_clientes.sql": "8e1d638963c4545d182da2c1b423ddbc",
   "supabase/migrations/20261212T2140_f3b1_lineas_al_decidir.sql": "34b242732abcd1d9b69a5848b774be8f"
  },
  "contexto": {
