@@ -9,7 +9,7 @@
 //
 // Cada una también deja su texto (.txt) para revisar que no sale nada real.
 
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 
@@ -41,8 +41,13 @@ export async function capturar({ salida, sesion, api, contexto, foto, quieto, AP
   await tarjetas.first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70))
   await foto(page, dir, 'folvy-1b-pedidos-tarjetas')
 
-  // 2 · Modo cocinero, desde la pita del pedido de Uber Eats
+  const fallos = []
+  const paso = async (nombre, fn) => {
+    try { await fn() } catch (e) { fallos.push(nombre); console.log(`::error::${nombre}: ${e.message.split('\n')[0]}`) ; await page.screenshot({ path: join(dir, `fallo-${nombre}.png`) }).catch(() => {}) }
+  }
   const uber = tarjetas.filter({ hasText: 'A3F9C' }).first()
+  // 2 · Modo cocinero, desde la pita del pedido de Uber Eats
+  await paso('modo-cocinero', async () => {
   await uber.scrollIntoViewIfNeeded()
   await uber.getByTitle('Ver ficha técnica').filter({ hasText: 'Pita de pollo shawarma' }).first().click()
   await page.getByText('Pasos', { exact: false }).first().waitFor({ timeout: 20000 }).catch(() => {})
@@ -50,18 +55,24 @@ export async function capturar({ salida, sesion, api, contexto, foto, quieto, AP
   await foto(page, dir, 'folvy-2-modo-cocinero')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(600)
+  })
 
   // 3 y 4 · Vista previa de tickets del mismo pedido (tres productos con alérgenos distintos)
+  await paso('tickets', async () => {
+  await page.keyboard.press('Escape')
+  await uber.scrollIntoViewIfNeeded()
   await uber.getByTitle('Tickets · reimprimir').click()
   const modal = page.locator('[data-testid="ticket-preview"]')
   await modal.waitFor({ timeout: 15000 })
   await quieto(page)
   await foto(page, dir, 'folvy-3a-tickets-bolsa')
-  const bolsa = await modal.screenshot()
+  // La ventana en sí (el primer hijo del velo que la cubre), o el velo entero si no se encuentra.
+  const caja = (await modal.locator(':scope > div').count()) ? modal.locator(':scope > div').first() : modal
+  const bolsa = await caja.screenshot()
   await modal.getByRole('button', { name: 'Cocina', exact: true }).click()
   await page.waitForTimeout(1200)
   await foto(page, dir, 'folvy-3b-tickets-cocina')
-  const cocina = await modal.screenshot()
+  const cocina = await caja.screenshot()
   await modal.getByRole('button', { name: 'Pegatinas', exact: true }).click()
   await page.waitForTimeout(1200)
   await foto(page, dir, 'folvy-4-pegatinas')
@@ -78,8 +89,10 @@ export async function capturar({ salida, sesion, api, contexto, foto, quieto, AP
   await lienzo.waitForTimeout(500)
   await lienzo.screenshot({ path: join(dir, 'folvy-3-tickets.png') })
   await lienzo.close()
+  })
 
   // 5 · La carta de la marca
+  await paso('carta', async () => {
   await page.goto(`${APP}/kitchen/menu`)
   await quieto(page)
   await foto(page, dir, 'folvy-5a-cartas')
@@ -89,7 +102,19 @@ export async function capturar({ salida, sesion, api, contexto, foto, quieto, AP
     await quieto(page)
   }
   await foto(page, dir, 'folvy-5-carta')
+  })
 
+  // Revisión: las fotos bajadas, juntas, para comprobar que ninguna enseña una marca.
+  const dirFotos = new URL('./activos/fotos/', import.meta.url).pathname
+  if (existsSync(dirFotos)) {
+    const fotos = readdirSync(dirFotos).filter((f) => f.endsWith('.jpg'))
+    const rev = await ctx.newPage()
+    await rev.setContent(`<!doctype html><body style="margin:0;background:#fff;display:flex;flex-wrap:wrap;gap:8px;padding:8px;font:14px sans-serif">${
+      fotos.map((f) => `<figure style="margin:0;width:300px"><img src="data:image/jpeg;base64,${readFileSync(dirFotos + f).toString('base64')}" style="width:300px;height:220px;object-fit:contain;background:#eee"><figcaption>${f}</figcaption></figure>`).join('')}</body>`)
+    await rev.waitForTimeout(500)
+    await rev.screenshot({ path: join(dir, 'revision-fotos.png'), fullPage: true })
+    await rev.close()
+  }
   await navegador.close()
-  void readFileSync
+  if (fallos.length) throw new Error(`No salieron: ${fallos.join(', ')}`)
 }

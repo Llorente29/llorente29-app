@@ -120,6 +120,29 @@ jobs:
           scripts/e2e/carril.sh barrera-salir
           CLAVE_PRUEBAS="$CLAVE" node scripts/e2e/carril-entrar.mjs "$E2E_CARRIL"
 
+      # Las fotos de los platos: públicas, del cubo menu-photos (autorizado por
+      # Julio, 12/12). Se bajan aquí, en el runner, y NO van al repositorio ni a
+      # la base: el navegador las sirve desde activos/fotos (capturas.mjs). En
+      # la captura llevan nombres de plato inventados.
+      - name: Fotos de los platos (solo en el runner)
+        run: |
+          set -euo pipefail
+          D=scripts/capturas-hubrise/activos/fotos
+          mkdir -p "$D"
+          B=https://xzmpnchlguibclvxyynt.supabase.co/storage/v1/object/public/menu-photos/51ad1792-6629-4ef7-833a-b57b09a86710
+          while read -r f u; do
+            curl -sSfL --max-time 60 -o "$D/$f" "$B/$u" || echo "::warning::No se pudo bajar $f: ese plato queda sin foto."
+          done <<'LISTA'
+          kebab-falafel.jpg de9c174c-b500-4199-82be-5fde64190013-1785133957231.jpg
+          kebab-pollo.jpg 3288f6c4-15c9-48f5-8495-9e04e32522d1-1785133972447.jpg
+          cheeseburger.jpg 665a386a-2086-4657-800a-46a3c93d4187-1791883353928.jpg
+          pollo-crujiente.jpg eec381ed-4ede-40d5-9bc0-0e040b8a0292-1791880004191.jpg
+          nachos.jpg 52089fd9-1bfe-43ea-b26e-2b1ef6bf7546-1791884600423.jpg
+          patatas-cargadas.jpg d3d9c254-312c-40cb-bf48-61e26804f28b-1791884518260.jpg
+          tres-leches.jpg 90152e27-a08b-4209-9e6e-3d45ceba3493-1791886506938.jpg
+          LISTA
+          ls -la "$D"
+
       - name: Sembrar y capturar (con la barrera de staging cogida mientras dura)
         timeout-minutes: 25
         env:

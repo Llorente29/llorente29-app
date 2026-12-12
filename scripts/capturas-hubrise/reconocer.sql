@@ -28,6 +28,8 @@ select table_name from information_schema.tables
  where table_schema = 'public' and (table_name like 'menu%' or table_name like 'modifier%' or table_name like '%catalog%' or table_name like 'brand%')
  order by 1;
 
+\echo '== CATÁLOGO DE ALÉRGENOS =='
+select * from public.allergen;
 \echo '== LOCALES =='
 select id, name, address from public.locations where account_id = :'cuenta' order by name;
 \echo '== MARCAS =='
