@@ -4,7 +4,10 @@
 // lo pendiente» y «Emitir» (cuadreVias, el plan del banco, lo mandado, las «No se factura», lo ya facturado y lo listo para
 // añadir) y lo ordena en una fila por vía: Cobrado = Facturado + Listo para emitir + Falta decidir, al céntimo.
 //   · Cobrado sale de cuadreVias (la misma cifra del cuadre de hoy), sin lo que no es de un cliente ni los suplidos recibidos:
-//     esos van a «Apartado», que no se factura.
+//     esos van a «Apartado», cada uno en su línea. Un suplido recibido (Julio, 30/11) es dinero que el cliente adelanta para
+//     pagar algo en su nombre: va a la 555, no se factura al cobrarlo y se factura al terminar el trámite. Cuando su cobro ya
+//     está en una factura emitida (conta_gc_cobro_factura), pasa a «Facturado». Un suplido DENTRO de una factura (la línea
+//     «Suplidos» sin IVA, r22/suplidos.ts) es otra cosa: es un cobro normal y no llega aquí como suplido recibido.
 //   · Facturado: el cobro (o su línea) ya está en una factura emitida en Sumied, o paga una que ya existía («↩ de antes»).
 //   · Listo para emitir: decidido (se sabe el cliente y el servicio) y sin factura todavía: lo que emite el paso 3.
 //   · Falta decidir: el resto de cada cobro.
@@ -70,6 +73,12 @@ export function loCobrado(e: EntradaLoCobrado): LoCobrado {
   const fila = (v: ViaPaso1) => { const x = filas.get(v) ?? vacia(v); filas.set(v, x); return x }
   const contados = new Map<ViaPaso1, Set<string>>()
   const apartado: Apartado[] = []
+  /** Lo de los suplidos recibidos que ya está en una factura emitida: vuelve a lo cobrado, en «Facturado». */
+  const supFacturado = new Map<ViaPaso1, number>()
+  const suplidoFacturado = (f: FilaPaso1, k: string, cent: number, base: Omit<CobroDeLaCifra, 'cent' | 'deAntes' | 'clave'>) => {
+    supFacturado.set(f.via as ViaPaso1, (supFacturado.get(f.via as ViaPaso1) ?? 0) + cent)
+    poner(f, 'facturado', { ...base, clave: k, cent, concepto: `${base.concepto ? `${base.concepto} · ` : ''}suplido, ya en la factura de su trámite`, deAntes: null })
+  }
   const poner = (f: FilaPaso1, col: Columna, x: CobroDeLaCifra) => {
     if (x.cent === 0) return
     f[col].cent += x.cent; f[col].cobros.push(x)
@@ -79,6 +88,7 @@ export function loCobrado(e: EntradaLoCobrado): LoCobrado {
   /** Una línea mandada, a su columna (o a «Apartado» si no se factura). */
   const linea = (f: FilaPaso1, k: string, m: MandadaVia, base: Omit<CobroDeLaCifra, 'cent' | 'deAntes' | 'clave'>) => {
     const q = e.noSeFactura.get(k)
+    if (q === 'suplido_recibido' && e.facturados.has(k)) return suplidoFacturado(f, k, m.totalCent, base)
     if (q === 'no_es_cliente' || q === 'suplido_recibido') {
       apartado.push({ clave: k, fecha: base.fecha, cent: m.totalCent, texto: `${base.quien} · ${base.concepto}`.replace(/ · $/, ''), porque: q === 'no_es_cliente' ? 'no_es_cliente' : 'suplido',
         deshacer: { que: 'correccion', cliente: m.cliente, clave: k } })
@@ -119,7 +129,8 @@ export function loCobrado(e: EntradaLoCobrado): LoCobrado {
     const no = tomar(p.noCobroCent ?? 0)
     if (no) { apartado.push({ clave: c.clave, fecha: c.fecha, cent: no, texto: c.texto ?? 'Movimiento del banco', porque: 'no_es_cliente', deshacer: { que: 'sin_vuelta', clave: c.clave } }) }
     const sup = tomar(p.suplidoRecibidoCent ?? 0)
-    if (sup) { apartado.push({ clave: c.clave, fecha: c.fecha, cent: sup, texto: `${base.quien} · suplido`, porque: 'suplido', deshacer: { que: 'suplido_banco', clave: c.clave } }) }
+    if (sup && e.facturados.has(c.clave)) suplidoFacturado(f, `${c.clave}:suplido`, sup, base)
+    else if (sup) { apartado.push({ clave: c.clave, fecha: c.fecha, cent: sup, texto: `${base.quien} · suplido`, porque: 'suplido', deshacer: { que: 'suplido_banco', clave: c.clave } }) }
     const simp = tomar(p.simplificadaCent ?? 0)
     if (simp) poner(f, 'listo', { ...base, clave: `${c.clave}:simplificada`, cent: simp, deAntes: null })
     if (resto > 0) poner(f, p.estado === 'listo' && resto === t ? 'listo' : 'falta', { ...base, clave: c.clave, cent: resto, deAntes: null })
@@ -133,7 +144,7 @@ export function loCobrado(e: EntradaLoCobrado): LoCobrado {
     const x = desdeCv.get(v)
     // cuadreVias ya separa lo que no es de un cliente y los suplidos (de una línea o del banco): lo cobrado de clientes es lo
     // cobrado menos eso. Se usa lo que separa el cuadre, no lo apartado aquí, para que un descuadre se vea.
-    f.cobradoCent = x ? x.cobradoCent - x.noCobroCent - x.suplidoRecibidoCent : 0
+    f.cobradoCent = x ? x.cobradoCent - x.noCobroCent - x.suplidoRecibidoCent + (supFacturado.get(v) ?? 0) : 0
     f.cobros = contados.get(v)?.size ?? 0
     for (const col of ['facturado', 'listo', 'falta'] as const) f[col].cobros.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.clave.localeCompare(b.clave))
     f.diferenciaCent = f.cobradoCent - f.facturado.cent - f.listo.cent - f.falta.cent

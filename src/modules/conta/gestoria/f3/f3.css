@@ -7,7 +7,7 @@
 .f3 { --f3-borde: #DCE5F0; --f3-fondo: #F4F7FB; --f3-titulo: #172443; --f3-apoyo: #4A5B73; --f3-accion: #1E63C9;
   --f3-ok: #1B6B3A; --f3-ok-fondo: #E6F4EA; --f3-duda: #8A4B00; --f3-duda-fondo: #FFF1DC; --f3-mal: #B42318; --f3-mal-fondo: #FDECEA;
   font-family: Inter, system-ui, sans-serif; font-size: 14px; color: var(--f3-titulo); background: var(--f3-fondo);
-  padding: 18px 24px 24px; box-sizing: border-box; min-height: 100%; }
+  padding: 18px 24px 24px; box-sizing: border-box; }
 .f3 *, .f3 *::before, .f3 *::after { box-sizing: border-box; }
 .f3-cabeza { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .f3-cabeza h1 { margin: 0; font-size: 22px; font-weight: 700; color: var(--f3-titulo); }

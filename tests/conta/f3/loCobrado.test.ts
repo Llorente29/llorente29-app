@@ -141,3 +141,20 @@ describe('F3 · «Leído hoy a las HH:MM», en hora de Madrid', () => {
     expect(textoLeido(null, ahora)).toBe('Aún no se ha leído')
   })
 })
+
+describe('F3 · un suplido recibido (Julio, 30/11): apartado hasta que su trámite se factura', () => {
+  const sup = banco('mov:s1', 300, { estado: 'suplido_recibido', suplidoRecibidoCent: 30000 })
+  it('sin factura: en «Suplidos recibidos», fuera de las tres columnas', () => {
+    const r = loCobrado(entrada({ planes: [sup] }))
+    expect(r.total.cobradoCent).toBe(0)
+    expect(r.apartado).toEqual([expect.objectContaining({ clave: 'mov:s1', porque: 'suplido', cent: 30000 })])
+    expect(r.cuadra).toBe(true)
+  })
+  it('con la factura de su trámite emitida: pasa a «Facturado» y vuelve a lo cobrado', () => {
+    const r = loCobrado(entrada({ planes: [sup], facturados: new Set(['mov:s1']) }))
+    expect(r.apartado).toEqual([])
+    expect(r.total.cobradoCent).toBe(30000)
+    expect(r.total.facturado.cent).toBe(30000)
+    expect(r.cuadra).toBe(true)
+  })
+})

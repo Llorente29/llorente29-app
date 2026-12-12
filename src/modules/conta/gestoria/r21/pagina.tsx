@@ -718,7 +718,7 @@ export function FacturarMesPage() {
   if (!lo) return pantalla
   // F3 · Con «Facturar con Sumied», el marco de 3 pasos: el 1 «Lo cobrado»; el 2 y el 3, lo de hoy hasta sus PR.
   return (
-    <MarcoTresPasos mes={mes} nombreMes={mesLargo(mes).split(' de ')[0]} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
+    <MarcoTresPasos mes={mes} nombreMes={mesLargo(mes).split(' de ')[0].toLowerCase()} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
       paso={paso} alPaso={(x) => { setPasoF3({ clave, paso: x }); window.scrollTo({ top: 0 }) }} lo={lo}
       facturas={todo.paso4 ? todo.paso4.serie1.facturas + (otras?.facturas.length ?? 0) : null}
       leidoAt={ul.datos?.at ?? null}

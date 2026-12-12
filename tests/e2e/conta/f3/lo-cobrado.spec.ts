@@ -75,7 +75,11 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1456, height: 816 }] a
     await expect(f3.locator('[data-prueba="aviso-cuadra"]')).toBeVisible()
     await expect(f3.locator('[data-prueba="decidir"]')).toHaveText('Ir a revisar y emitir')
     // Cabe sin desplazar la página.
-    expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true)
+    // Lo que mide: el fondo de la pantalla (el botón azul incluido) dentro de la ventana, sin desplazar. Si no, dice cuánto sobra.
+    const medida = await page.evaluate(() => ({ fondo: Math.ceil(document.querySelector('[data-prueba="f3"]')!.getBoundingClientRect().bottom), alto: window.innerHeight,
+      boton: Math.ceil(document.querySelector('[data-prueba="decidir"]')!.getBoundingClientRect().bottom), scroll: document.documentElement.scrollHeight }))
+    expect(medida.boton, `El botón acaba en ${medida.boton} px y la ventana mide ${medida.alto} (pantalla hasta ${medida.fondo}, documento ${medida.scroll})`).toBeLessThanOrEqual(medida.alto)
+    expect(medida.fondo, `La pantalla acaba en ${medida.fondo} px y la ventana mide ${medida.alto} (documento ${medida.scroll})`).toBeLessThanOrEqual(medida.alto + 1)
     mkdirSync(DIR, { recursive: true })
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: `${DIR}/lo_cobrado_${tam.width}.png` })

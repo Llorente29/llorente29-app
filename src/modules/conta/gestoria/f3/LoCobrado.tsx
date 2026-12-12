@@ -38,7 +38,7 @@ const ICO: Record<string, string> = { GoCardless: 'GC', Transferencia: 'TR', Tar
 
 export function MarcoTresPasos(p: PropsMarco) {
   const [panel, setPanel] = useState<{ fila: FilaPaso1; col: Columna } | null>(null)
-  const [verApartado, setVerApartado] = useState(false)
+  const [verApartado, setVerApartado] = useState<Apartado['porque'] | null>(null)
   const t = p.lo.total
   const porDecidir = t.falta.cobros.length
   const noEmitir = porQueNoEmitir(p.lo, euros)
@@ -70,9 +70,9 @@ export function MarcoTresPasos(p: PropsMarco) {
         : <span className="f3-marca" data-tono="mal" data-prueba="no-cuadra">No cuadra · {euros(Math.abs(f.diferenciaCent))}</span>}</td>
     </tr>
   )
-  const apartadoCent = p.lo.apartado.reduce((s, a) => s + a.cent, 0)
-  const soloNoCliente = p.lo.apartado.every((a) => a.porque === 'no_es_cliente')
-
+  const noCliente = p.lo.apartado.filter((a) => a.porque === 'no_es_cliente')
+  const suplidos = p.lo.apartado.filter((a) => a.porque === 'suplido')
+  const suma = (l: readonly Apartado[]) => l.reduce((s, a) => s + a.cent, 0)
   return (
     <div className="f3" data-prueba="f3">
       <div className="f3-cabeza">
@@ -117,9 +117,10 @@ export function MarcoTresPasos(p: PropsMarco) {
             </table>
             <div className="f3-pie">
               <div>En cada fila:<span className="f3-regla">Cobrado = Facturado + Listo para emitir + Falta decidir</span>Pulsa cualquier cifra para ver sus cobros.</div>
-              <div data-prueba="apartado">{p.lo.apartado.length
-                ? <>Apartado: {n(p.lo.apartado.length, 'movimiento', 'movimientos')}, {euros(apartadoCent)}, {soloNoCliente ? (p.lo.apartado.length === 1 ? 'no es de un cliente' : 'no son de clientes') : 'no son de clientes o son suplidos (no llevan factura de servicio)'} · <button type="button" className="f3-enlace" data-prueba="ver-apartado" onClick={() => setVerApartado(true)}>ver</button></>
+              <div data-prueba="apartado">{noCliente.length
+                ? <>Apartado: {n(noCliente.length, 'movimiento', 'movimientos')}, {euros(suma(noCliente))}, {noCliente.length === 1 ? 'no es de un cliente' : 'no son de clientes'} · <button type="button" className="f3-enlace" data-prueba="ver-apartado" onClick={() => setVerApartado('no_es_cliente')}>ver</button></>
                 : 'Apartado: ninguno. Todo lo cobrado es de clientes.'}</div>
+              {suplidos.length > 0 && <div data-prueba="suplidos">Suplidos recibidos: {suplidos.length} · {euros(suma(suplidos))} · se facturan al terminar el trámite · <button type="button" className="f3-enlace" data-prueba="ver-suplidos" onClick={() => setVerApartado('suplido')}>ver</button></div>}
             </div>
           </section>
           <aside className="f3-lado">
@@ -145,7 +146,7 @@ export function MarcoTresPasos(p: PropsMarco) {
       )}
 
       {panel && <PanelCifra fila={panel.fila} col={panel.col} nombreMes={p.nombreMes} alCerrar={() => setPanel(null)} />}
-      {verApartado && <PanelApartado lista={p.lo.apartado} alDeshacer={p.alDeshacer} alCerrar={() => setVerApartado(false)} />}
+      {verApartado && <PanelApartado que={verApartado} lista={p.lo.apartado.filter((a) => a.porque === verApartado)} alDeshacer={p.alDeshacer} alCerrar={() => setVerApartado(null)} />}
     </div>
   )
 }
@@ -189,7 +190,7 @@ function PanelCifra({ fila, col, nombreMes, alCerrar }: { fila: FilaPaso1; col: 
   )
 }
 
-function PanelApartado({ lista: viva, alDeshacer, alCerrar }: { lista: readonly Apartado[]; alDeshacer: (a: Apartado) => Promise<string>; alCerrar: () => void }) {
+function PanelApartado({ que, lista: viva, alDeshacer, alCerrar }: { que: Apartado['porque']; lista: readonly Apartado[]; alDeshacer: (a: Apartado) => Promise<string>; alCerrar: () => void }) {
   // La lista de cuando se abrió: al deshacer, la fila se queda con su frase (y la tabla de detrás ya lo cuenta de nuevo).
   const [lista] = useState(viva)
   const [frases, setFrases] = useState<Record<string, FraseF3>>({})
@@ -200,8 +201,8 @@ function PanelApartado({ lista: viva, alDeshacer, alCerrar }: { lista: readonly 
     catch (e) { setFrases((f) => ({ ...f, [a.clave]: { estado: 'mal', frase: e instanceof Error ? e.message : String(e) } })) }
   }
   return (
-    <Panel titulo="Apartado: no se facturan" prueba="panel-apartado" alCerrar={alCerrar}
-      sub={<>No cuentan como cobrado ni se facturan · {n(lista.length, 'movimiento', 'movimientos')} · <strong>{euros(total)}</strong></>}
+    <Panel titulo={que === 'suplido' ? 'Suplidos recibidos' : 'Apartado: no son de clientes'} prueba={que === 'suplido' ? 'panel-suplidos' : 'panel-apartado'} alCerrar={alCerrar}
+      sub={<>{que === 'suplido' ? 'Van a la 555 y se facturan al terminar el trámite, con los honorarios' : 'No cuentan como cobrado ni se facturan'} · {n(lista.length, 'movimiento', 'movimientos')} · <strong>{euros(total)}</strong></>}
       pie="Al deshacer, vuelve a «Falta decidir».">
       <table>
         <thead><tr><th>Fecha</th><th>Movimiento</th><th style={{ textAlign: 'right' }}>Importe</th><th /></tr></thead>
@@ -210,7 +211,7 @@ function PanelApartado({ lista: viva, alDeshacer, alCerrar }: { lista: readonly 
           return (
             <tr key={`${a.clave}|${a.porque}`} data-prueba="apartado-fila">
               <td>{dia(a.fecha)}</td>
-              <td>{a.texto}<small>{a.porque === 'suplido' ? 'Suplidos (no llevan factura de servicio)' : 'No es de un cliente'}</small>
+              <td>{a.texto}<small>{a.porque === 'suplido' ? 'Suplido recibido: se factura al terminar el trámite' : 'No es de un cliente'}</small>
                 {f && <small className="f3-frase" data-tono={f.estado} role="status" data-prueba="frase-deshacer">{f.frase}</small>}</td>
               <td className="f3-num">{euros(a.cent)}</td>
               <td>{a.deshacer.que === 'sin_vuelta'
