@@ -1,0 +1,4 @@
+# CW8 · la vuelta atrás: quita el número inteligente (disparadores, funciones, el aviso de cada minuto, columnas y
+# tablas). Los mensajes y las conversaciones se quedan, con su responsable.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-wa-inteligente.sql
+supabase/vuelta-atras/20261212T1805_cw8_crm_wa_inteligente.down.sql

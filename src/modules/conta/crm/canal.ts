@@ -255,3 +255,48 @@ export async function apagarWa(cuenta: string, canalId: string): Promise<string>
   await rpc('conta_crm_canal_wa_apagar', { p_cuenta: cuenta, p_canal: canalId })
   return 'WhatsApp desconectado de Sumied. Los mensajes que ya había se quedan en la bandeja.'
 }
+
+// ── CW8 · El número inteligente (colas, reglas, firma, reparto y avisos) ──────────────────────────────────────────
+
+export type TipoReglaWa = 'cliente_conocido' | 'palabras' | 'fuera_horario' | 'siempre'
+export interface HorarioWa { dias: number[]; desde: string; hasta: string; zona?: string }
+export interface AjusteWa {
+  encendido: boolean; firma: boolean; horario: HorarioWa; fuera_horario_texto: string | null; menu_texto: string | null
+  aviso_persona_min: number | null; aviso_encargado_min: number | null
+}
+export interface ColaWa {
+  id?: string; clave?: string; nombre: string; reparto: 'turnos' | 'menos_carga'; encargado: string | null
+  personas: { user_id: string; puede: 'escribir' | 'leer' }[]
+}
+export interface ReglaWa { tipo: TipoReglaWa; palabras: string[]; cola: string | null }
+export interface InteligenteWa {
+  puede_cambiar: boolean; ajuste: AjusteWa | null; colas: ColaWa[]
+  reglas: { id: string; tipo: TipoReglaWa; palabras: string[]; cola_id: string | null }[]
+  personas: { user_id: string; nombre: string }[]
+}
+
+/** Los ajustes del número inteligente del despacho (los ve toda la cuenta; los cambia un administrador del CRM). */
+export async function inteligenteWa(cuenta: string): Promise<InteligenteWa> {
+  return await rpc<InteligenteWa>('conta_crm_canal_wa_inteligente', { p_cuenta: cuenta })
+}
+
+/** Guarda todo de una vez (ajustes, colas y reglas en su orden). Contesta en palabras lo guardado. */
+export async function guardarInteligenteWa(cuenta: string, datos: AjusteWa & { colas: ColaWa[]; reglas: ReglaWa[] }): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_wa_inteligente_guardar', { p_cuenta: cuenta, p_datos: datos })).texto
+}
+
+/** Pasar una conversación a otra cola (le toca a quien diga el reparto) o a una persona, con una nota interna. */
+export async function pasarConversacion(id: string, a: { cola?: string | null; persona?: string | null; nota?: string }): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_conversacion_pasar', {
+    p_conversacion: id, p_cola: a.cola ?? null, p_persona: a.persona ?? null, p_nota: a.nota?.trim() || null,
+  })).texto
+}
+
+export interface RepartoConv { id: string; cola_id: string | null; asignado_motivo: string | null }
+/** La cola y el porqué de cada conversación de WhatsApp abierta (para filtrar por cola y decir por qué la lleva quien la lleva). */
+export async function repartoWa(cuenta: string): Promise<RepartoConv[]> {
+  const { data, error } = await tabla('conta_crm_canal_conversacion').select('id, cola_id, asignado_motivo')
+    .eq('account_id', cuenta).eq('canal', 'whatsapp').not('asignado_motivo', 'is', null).limit(5000)
+  if (error) throw new Error(`No se ha podido leer el reparto del WhatsApp: ${error.message}`)
+  return (data ?? []) as RepartoConv[]
+}
