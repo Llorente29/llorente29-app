@@ -129,18 +129,34 @@ describe('X37 · lo que pide Google en la política de privacidad', () => {
     expect(POLITICA_GOOGLE).toBe('https://developers.google.com/terms/api-services-user-data-policy')
   })
 
-  it('solo gmail.send, para enviar las facturas de la empresa; no lee ni guarda el correo; cifrado; se desconecta', () => {
+  it('dos usos de Gmail con su permiso cada uno: facturas (solo gmail.send) y bandeja del CRM (gmail.readonly, qué guarda); cifrado; se desconecta', () => {
     expect(google.html).toContain('gmail.send')
     expect(google.html).toMatch(/las facturas que la propia empresa emite/)
-    expect(google.html).toMatch(/No lee tu bandeja de entrada/)
-    expect(google.html).toMatch(/No guarda ni comparte el contenido de tu correo/)
+    expect(google.html).toMatch(/Con este permiso Sumied no lee tu bandeja de entrada/)
+    expect(google.html).toContain('gmail.readonly')
+    expect(google.html).toMatch(/primeros 2\.000 caracteres/)
+    expect(google.html).toMatch(/adjuntos se piden a Gmail al abrir el correo en la bandeja y no se guardan/)
+    expect(google.html).toMatch(/entrenar modelos de inteligencia artificial/)
     expect(google.html).toMatch(/cifrado/)
     expect(google.html).toMatch(/Desconectar/)
   })
 
+  it('WhatsApp (Meta): para qué, qué guarda, cifrado, cómo desconectar; y cómo borrar los datos (lo pide Meta)', () => {
+    const secciones = paginaLegal(S, 'privacidad').secciones
+    const wa = secciones.find((s) => s.id === 'whatsapp')!.html
+    expect(wa).toMatch(/WhatsApp del despacho/)
+    expect(wa).toMatch(/historial de los últimos seis meses/)
+    expect(wa).toMatch(/cifrado/)
+    expect(wa).toMatch(/Desconectar/)
+    const borrar = secciones.find((s) => s.id === 'borrar-datos')!.html
+    expect(borrar).toMatch(/Borrar mis datos/)
+    expect(borrar).toMatch(/30 días/)
+    expect(borrar).toContain(`mailto:${S.titular!.correo}`)
+  })
+
   it('las secciones del RGPD: responsable, encargado, bases, conservación, destinatarios, transferencias, derechos y AEPD', () => {
     const ids = paginaLegal(S, 'privacidad').secciones.map((s) => s.id)
-    for (const id of ['responsable', 'que-datos', 'para-que', 'encargado', 'google', 'conservacion', 'destinatarios', 'internacionales', 'derechos']) expect(ids).toContain(id)
+    for (const id of ['responsable', 'que-datos', 'para-que', 'encargado', 'google', 'whatsapp', 'borrar-datos', 'conservacion', 'destinatarios', 'internacionales', 'derechos']) expect(ids).toContain(id)
     expect(h).toContain('Agencia Española de Protección de Datos')
     expect(h).toContain(`mailto:${S.titular!.correo}`)
     // El índice enlaza cada sección.
