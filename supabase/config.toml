@@ -214,6 +214,11 @@ verify_jwt = true
 [functions.conta-cegid-mandar]
 verify_jwt = true
 
+# (12/12) conta-f3-apuntar · F3b-1. Lo decidido entra solo en lo que se emite, sin «Añadir»: el único sitio donde corre la regla
+# de lo que se factura (planMandar y planCobro de _shared); lo guarda la base en una transacción. Con la sesión de quien pulsa.
+[functions.conta-f3-apuntar]
+verify_jwt = true
+
 # Q10 · respuesta 5 · Ver en Cegid una incidencia y la ficha de su cliente, tal cual. Solo lee; la puerta es la clave de servicio.
 [functions.conta-cegid-ver]
 verify_jwt = false
