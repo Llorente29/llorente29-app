@@ -2,8 +2,7 @@
  *
  * CRM05 · «Mis tareas» y el panel de una tarea. Solo tokens del patrón (--s-*).
  */
-.tar { padding: var(--s-4) var(--s-6); display: grid; gap: var(--s-3); align-content: start; background: var(--s-fondo); min-height: 100%;
-  font-family: var(--s-letra); font-size: var(--s-t-m); color: var(--s-tinta); }
+.tar { display: grid; gap: var(--s-3); align-content: start; font-family: var(--s-letra); font-size: var(--s-t-m); color: var(--s-tinta); }
 .tar, .tar *, .tar-velo, .tar-velo * { box-sizing: border-box; }
 .tar button, .tar-velo button { font: inherit; }
 .tar :focus-visible, .tar-velo :focus-visible { outline: 2px solid var(--s-accion); outline-offset: 1px; }
@@ -50,7 +49,7 @@
 .tar-lista { display: grid; gap: var(--s-4); }
 .tar-grupo h2 { font-size: var(--s-t-s); text-transform: uppercase; letter-spacing: var(--s-espaciado-mayus); color: var(--s-apoyo); margin: 0 0 var(--s-1); font-weight: var(--s-peso-fuerte); }
 .tar-grupo[data-plazo='vencidas'] h2 { color: var(--s-falta); }
-.tar-grupo { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-2) var(--s-3); }
+.tar-grupo { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-2) var(--s-3); box-shadow: var(--crm-sombra, none); }
 .tar-fila { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--s-2); align-items: center; border-top: 1px solid var(--s-borde-decorativo); padding: 6px 0; }
 .tar-grupo h2 + .tar-fila { border-top: 0; }
 .tar-fila[data-cerrada='true'] .tar-fila-titulo { text-decoration: line-through; color: var(--s-apoyo); }
@@ -59,10 +58,14 @@
 .tar-fila-cuerpo { border: 0; background: transparent; text-align: left; cursor: pointer; padding: 2px 0; color: inherit; display: grid; gap: 2px; min-width: 0; }
 .tar-fila-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--s-peso-medio); }
 .tar-marcas { display: flex; flex-wrap: wrap; gap: 4px; }
-.tar-marca { display: inline-flex; align-items: center; gap: 3px; font-size: var(--s-t-xs); color: var(--s-apoyo); background: var(--s-neutro-fondo); border-radius: var(--s-radio-pildora); padding: 0 7px; }
-.tar-marca[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
-.tar-marca[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
-.tar-marca[data-tono='accion'], .tar-marca[data-tono='nuevo'] { background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-fuerte); }
+.tar-marca { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; line-height: 18px; font-weight: var(--s-peso-medio); color: var(--crm-t-gris-tx, var(--s-apoyo));
+  background: var(--crm-t-gris, var(--s-neutro-fondo)); box-shadow: inset 0 0 0 1px var(--crm-t-gris-aro, transparent); border-radius: 6px; padding: 0 6px; }
+.tar-marca[data-tono='duda'] { background: var(--crm-t-ambar, var(--s-duda-fondo)); color: var(--crm-t-ambar-tx, var(--s-duda)); box-shadow: inset 0 0 0 1px var(--crm-t-ambar-aro, transparent); }
+.tar-marca[data-tono='falta'] { background: var(--crm-t-rojo, var(--s-falta-fondo)); color: var(--crm-t-rojo-tx, var(--s-falta)); box-shadow: inset 0 0 0 1px var(--crm-t-rojo-aro, transparent); }
+.tar-marca[data-tono='accion'], .tar-marca[data-tono='nuevo'] { background: var(--crm-t-azul, var(--s-accion-suave)); color: var(--crm-t-azul-tx, var(--s-accion-encima));
+  box-shadow: inset 0 0 0 1px var(--crm-t-azul-aro, transparent); font-weight: var(--s-peso-fuerte); }
+.tar-marca[data-tipo='ficha'] { background: var(--crm-t-violeta, var(--s-neutro-fondo)); color: var(--crm-t-violeta-tx, var(--s-apoyo)); box-shadow: inset 0 0 0 1px var(--crm-t-violeta-aro, transparent); }
+.tar-marca[data-tipo='etiqueta'] { background: var(--crm-t-cielo, var(--s-neutro-fondo)); color: var(--crm-t-cielo-tx, var(--s-apoyo)); box-shadow: inset 0 0 0 1px var(--crm-t-cielo-aro, transparent); }
 .tar-fecha { font-size: var(--s-t-xs); color: var(--s-apoyo); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tar-fecha[data-plazo='vencidas'] { color: var(--s-falta); font-weight: var(--s-peso-fuerte); }
 .tar-fecha[data-plazo='hoy'] { color: var(--s-duda); font-weight: var(--s-peso-fuerte); }
@@ -72,8 +75,9 @@
 .tar-columna { background: var(--s-neutro-fondo); border-radius: var(--s-radio-bloque); padding: var(--s-2); display: grid; gap: var(--s-2); min-height: 200px; align-content: start; border: 2px solid transparent; }
 .tar-columna[data-sobre='true'] { border-color: var(--s-accion); background: var(--s-accion-suave); }
 .tar-columna h2 { font-size: var(--s-t-s); margin: 2px 4px; font-weight: var(--s-peso-fuerte); }
-.tar-tarjeta { text-align: left; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); border-radius: var(--s-radio-boton); padding: var(--s-2); cursor: grab; display: grid; gap: 4px; color: inherit; }
-.tar-tarjeta:hover { border-color: var(--s-borde-control); }
+.tar-tarjeta { text-align: left; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); border-radius: var(--s-radio-bloque); padding: 10px; cursor: grab; display: grid; gap: 6px; color: inherit;
+  box-shadow: var(--crm-sombra, none); transition: transform .12s, box-shadow .12s; }
+.tar-tarjeta:hover { border-color: var(--crm-linea-2, var(--s-borde-control)); transform: translateY(-1px); box-shadow: var(--s-sombra); }
 
 /* ── Calendario ── */
 .tar-calendario-marco { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: var(--s-3); align-items: start; }

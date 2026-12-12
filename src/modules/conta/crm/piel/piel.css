@@ -1,0 +1,182 @@
+/* src/modules/conta/crm/piel/piel.css
+ *
+ * CRM09 · La identidad «Definitiva ronda 2» del CRM (aprobada por Julio el 12/12), en la app. Paso 2 del plan para
+ * cerrar la distancia con los líderes.
+ *
+ * Cómo funciona: todo el CRM va dentro de `.crm-piel`, que (1) trae sus propios colores (--crm-*) y (2) vuelve a dar
+ * valor a los tokens del patrón (--s-*) con ellos. Así las pantallas que ya existían (bandeja, tareas, equipo) cambian
+ * de piel sin tocar sus reglas, y las piezas nuevas (marco con menú de iconos de color, totales, chips, filas de
+ * atributos, vacíos) usan los mismos nombres. Los colores solo se escriben aquí, en el bloque de tokens.
+ */
+.crm-piel {
+  /* La paleta de la ronda 2 (neutros cálidos y un azul de acción). */
+  --crm-fondo: #FFFFFF;
+  --crm-lado: #FAFAF9;
+  --crm-suave: #F6F6F5;
+  --crm-suave-2: #EDEDEB;
+  --crm-linea: #E7E7E4;
+  --crm-linea-2: #D4D4D0;
+  --crm-tinta: #18181B;
+  --crm-tinta-2: #45454C;
+  --crm-apoyo: #6B6B73;
+  --crm-tenue: #9C9CA3;
+  --crm-control: #8A8A92;
+  --crm-accion: #2457F5;
+  --crm-accion-encima: #1D47CC;
+  --crm-accion-suave: #EEF3FF;
+  --crm-accion-borde: #C7D5FD;
+  --crm-aviso: #FFF7E6;
+  --crm-aviso-tinta: #8A5A00;
+  --crm-mal: #FEF1F1;
+  --crm-mal-tinta: #B42318;
+  --crm-bien: #047857;
+  --crm-bien-fondo: #E9F7F1;
+  --crm-sombra: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --crm-sombra-alta: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --crm-blanco: #FFFFFF;
+  /* Los colores de los iconos del menú y de los totales (fondo del cuadrado, con el icono en blanco). */
+  --crm-c-azul: #2563EB;
+  --crm-c-verde: #047857;
+  --crm-c-violeta: #7C3AED;
+  --crm-c-ambar: #B45309;
+  --crm-c-rosa: #DB2777;
+  --crm-c-turquesa: #0E7490;
+  --crm-c-gris: #52525B;
+  /* Los chips: fondo, texto y aro de cada tono. */
+  --crm-t-cielo: #F0F9FF; --crm-t-cielo-tx: #0369A1; --crm-t-cielo-aro: #BAE6FD;
+  --crm-t-violeta: #F5F3FF; --crm-t-violeta-tx: #6D28D9; --crm-t-violeta-aro: #DDD6FE;
+  --crm-t-ambar: #FFFBEB; --crm-t-ambar-tx: #92400E; --crm-t-ambar-aro: #FDE68A;
+  --crm-t-turquesa: #F0FDFA; --crm-t-turquesa-tx: #0F766E; --crm-t-turquesa-aro: #99F6E4;
+  --crm-t-rosa: #FFF1F2; --crm-t-rosa-tx: #BE123C; --crm-t-rosa-aro: #FECDD3;
+  --crm-t-verde: #ECFDF5; --crm-t-verde-tx: #047857; --crm-t-verde-aro: #A7F3D0;
+  --crm-t-gris: #F4F4F5; --crm-t-gris-tx: #3F3F46; --crm-t-gris-aro: #E4E4E7;
+  --crm-t-azul: #EFF6FF; --crm-t-azul-tx: #1D4ED8; --crm-t-azul-aro: #BFDBFE;
+  --crm-t-rojo: #FEF2F2; --crm-t-rojo-tx: #B91C1C; --crm-t-rojo-aro: #FECACA;
+
+  /* Los tokens del patrón, con la paleta del CRM: lo que ya existía cambia de piel solo. */
+  --s-tinta: var(--crm-tinta);
+  --s-apoyo: var(--crm-apoyo);
+  --s-fondo: var(--crm-fondo);
+  --s-superficie: var(--crm-fondo);
+  --s-suave: var(--crm-lado);
+  --s-borde-control: var(--crm-control);
+  --s-borde-decorativo: var(--crm-linea);
+  --s-borde-pestanas: var(--crm-linea);
+  --s-accion: var(--crm-accion);
+  --s-accion-encima: var(--crm-accion-encima);
+  --s-accion-suave: var(--crm-accion-suave);
+  --s-accion-borde: var(--crm-accion-borde);
+  --s-neutro-fondo: var(--crm-suave-2);
+  --s-duda: var(--crm-aviso-tinta);
+  --s-duda-fondo: var(--crm-aviso);
+  --s-falta: var(--crm-mal-tinta);
+  --s-falta-fondo: var(--crm-mal);
+  --s-ok: var(--crm-bien);
+  --s-ok-fondo: var(--crm-bien-fondo);
+  --s-sombra: var(--crm-sombra-alta);
+  --s-radio-bloque: 12px;
+  --s-t-titulo: 22px;
+
+  font-family: var(--s-letra);
+  color: var(--crm-tinta);
+  background: var(--crm-fondo);
+}
+.crm-piel, .crm-piel * { box-sizing: border-box; }
+.crm-piel :focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 1px; }
+
+/* ── El marco: menú propio del CRM a la izquierda y la pantalla a la derecha ── */
+.crm-raiz { height: 100%; }
+.crm-marco { display: flex; min-height: 100%; align-items: stretch; }
+.crm-lado { width: 216px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px; background: var(--crm-lado);
+  border-right: 1px solid var(--crm-linea); }
+.crm-marca { display: flex; align-items: center; gap: 8px; padding: 4px 6px 12px; }
+.crm-marca-letra { width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--crm-accion); color: var(--crm-blanco); font-weight: var(--s-peso-fuerte); font-size: var(--s-t-s); }
+.crm-marca-nombre { font-weight: var(--s-peso-fuerte); font-size: var(--s-t-m); letter-spacing: -0.01em; }
+.crm-marca-pie { color: var(--crm-tenue); font-size: var(--s-t-s); }
+.crm-nav-titulo { padding: 14px 8px 4px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue); }
+.crm-nav { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 6px; font-size: var(--s-t-s);
+  color: var(--crm-tinta-2); text-decoration: none; white-space: nowrap; transition: background-color 0.12s; }
+.crm-nav:hover { background: var(--crm-suave); }
+.crm-nav[aria-current='page'] { background: var(--crm-fondo); color: var(--crm-tinta); font-weight: var(--s-peso-medio);
+  box-shadow: var(--crm-sombra), 0 0 0 1px var(--crm-linea); }
+.crm-nav-cifra { margin-left: auto; border-radius: 999px; padding: 0 6px; font-size: 10.5px; line-height: 18px; font-weight: var(--s-peso-fuerte);
+  color: var(--crm-blanco); }
+.crm-principal { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+
+/* El cuadrado de color con su icono en blanco (menú, totales, cabeceras). */
+.crm-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; border-radius: 5px;
+  color: var(--crm-blanco); }
+.crm-ico-g { width: 32px; height: 32px; border-radius: 8px; }
+.crm-c-azul { background: var(--crm-c-azul); } .crm-c-verde { background: var(--crm-c-verde); } .crm-c-violeta { background: var(--crm-c-violeta); }
+.crm-c-ambar { background: var(--crm-c-ambar); } .crm-c-rosa { background: var(--crm-c-rosa); } .crm-c-turquesa { background: var(--crm-c-turquesa); }
+.crm-c-gris { background: var(--crm-c-gris); }
+
+/* ── La cabecera de cada pantalla ── */
+.crm-cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 24px 32px 18px;
+  border-bottom: 1px solid var(--crm-linea); }
+.crm-cabecera h1 { margin: 0; font-size: 22px; font-weight: var(--s-peso-fuerte); letter-spacing: -0.015em; color: var(--crm-tinta); }
+.crm-cabecera-sub { margin: 2px 0 0; color: var(--crm-apoyo); font-size: var(--s-t-m); }
+.crm-cabecera-der { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.crm-cuerpo { padding: 20px 32px 32px; display: grid; gap: 16px; align-content: start; }
+
+/* ── Totales ── */
+.crm-totales { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.crm-total { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--crm-fondo); border: 1px solid var(--crm-linea);
+  border-radius: 12px; box-shadow: var(--crm-sombra); min-width: 0; }
+.crm-total-texto { min-width: 0; }
+.crm-total-et { font-size: var(--s-t-xs); color: var(--crm-apoyo); }
+.crm-total-cifra { font-size: 22px; font-weight: var(--s-peso-fuerte); letter-spacing: -0.015em; font-variant-numeric: tabular-nums; line-height: 1.2; color: var(--crm-tinta); }
+.crm-total-sub { font-size: 11px; color: var(--crm-tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.crm-total { font: inherit; text-align: left; cursor: pointer; }
+button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm-sombra-alta); }
+
+/* ── Chips ── */
+.crm-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; border-radius: 6px; padding: 1px 6px; font-size: 11.5px;
+  font-weight: var(--s-peso-medio); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--crm-t-gris); color: var(--crm-t-gris-tx); box-shadow: inset 0 0 0 1px var(--crm-t-gris-aro); }
+.crm-chip svg { flex: none; }
+.crm-chip-cielo { background: var(--crm-t-cielo); color: var(--crm-t-cielo-tx); box-shadow: inset 0 0 0 1px var(--crm-t-cielo-aro); }
+.crm-chip-violeta { background: var(--crm-t-violeta); color: var(--crm-t-violeta-tx); box-shadow: inset 0 0 0 1px var(--crm-t-violeta-aro); }
+.crm-chip-ambar { background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); box-shadow: inset 0 0 0 1px var(--crm-t-ambar-aro); }
+.crm-chip-turquesa { background: var(--crm-t-turquesa); color: var(--crm-t-turquesa-tx); box-shadow: inset 0 0 0 1px var(--crm-t-turquesa-aro); }
+.crm-chip-rosa { background: var(--crm-t-rosa); color: var(--crm-t-rosa-tx); box-shadow: inset 0 0 0 1px var(--crm-t-rosa-aro); }
+.crm-chip-verde { background: var(--crm-t-verde); color: var(--crm-t-verde-tx); box-shadow: inset 0 0 0 1px var(--crm-t-verde-aro); }
+.crm-chip-azul { background: var(--crm-t-azul); color: var(--crm-t-azul-tx); box-shadow: inset 0 0 0 1px var(--crm-t-azul-aro); }
+.crm-chip-rojo { background: var(--crm-t-rojo); color: var(--crm-t-rojo-tx); box-shadow: inset 0 0 0 1px var(--crm-t-rojo-aro); }
+
+/* ── Tarjeta y filas de atributos (icono tenue + contenido) ── */
+.crm-tarjeta { background: var(--crm-fondo); border: 1px solid var(--crm-linea); border-radius: 12px; padding: 12px; box-shadow: var(--crm-sombra);
+  transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s; }
+.crm-tarjeta:hover { transform: translateY(-1px); border-color: var(--crm-linea-2); box-shadow: var(--crm-sombra-alta); }
+.crm-attrs { display: grid; gap: 6px; }
+.crm-attr { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--s-t-xs); color: var(--crm-tinta-2); }
+.crm-attr > svg { flex: none; color: var(--crm-tenue); }
+.crm-attr a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-attr a:hover { color: var(--crm-accion); text-decoration: underline; }
+.crm-pie { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--crm-linea); padding-top: 8px; color: var(--crm-tenue); font-size: 11px; }
+
+/* ── Vacío y ayuda de una línea ── */
+.crm-vacio { display: grid; justify-items: center; gap: 6px; padding: 32px 24px; text-align: center; color: var(--crm-apoyo);
+  border: 1px dashed var(--crm-linea-2); border-radius: 12px; background: var(--crm-fondo); }
+.crm-vacio b { color: var(--crm-tinta); font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
+.crm-vacio-ico { color: var(--crm-tenue); }
+.crm-ayuda { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: 10px; font-size: var(--s-t-s);
+  background: var(--crm-accion-suave); color: var(--crm-tinta); border: 1px solid var(--crm-linea); }
+.crm-ayuda svg { flex: none; margin-top: 2px; color: var(--crm-accion); }
+
+/* ── En pantalla estrecha, el menú pasa arriba en una fila que se desliza ── */
+@media (max-width: 900px) {
+  .crm-marco { flex-direction: column; }
+  .crm-lado { width: auto; flex-direction: row; align-items: center; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--crm-linea); padding: 8px; }
+  .crm-marca { padding: 0 8px 0 4px; }
+  .crm-marca-pie, .crm-nav-titulo { display: none; }
+  .crm-nav { flex: none; }
+  .crm-cabecera { padding: 16px; }
+  .crm-cuerpo { padding: 16px; }
+}
+@media (max-width: 900px) {
+  .crm-totales { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .crm-total { padding: 10px 12px; gap: 10px; }
+  .crm-cabecera-der { width: 100%; }
+}

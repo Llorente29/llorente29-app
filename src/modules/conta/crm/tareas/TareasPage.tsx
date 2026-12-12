@@ -13,14 +13,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, Columns3, Flag, List, Lock, MessageSquare, Paperclip, Plus,
-  Search, Timer,
+  AlarmClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, Columns3, Flag, List, ListTodo, Lock, MessageSquare, Paperclip,
+  Plus, Search, Sun, Timer,
 } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import * as api from '@/modules/conta/crm/tareas/api'
 import PanelTarea from '@/modules/conta/crm/tareas/PanelTarea'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
+import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
 import {
   agruparPorPlazo, deCampoFecha, diaMadrid, diasDelMes, ESTADOS, estaAbierta, moverAlDia, nombreEstado, nombrePrioridad, plazo,
   progreso, VISTAS, type EstadoTarea, type TareaFila, type Vista,
@@ -137,18 +138,15 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const crono = cronoQ.data ?? null
 
   return (
-    <div className="tar">
-      <header className="tar-cabecera">
-        <div>
-          <h1>Tareas</h1>
-          <p className="tar-gris">Lo tuyo y lo que encargas, con su chat. <a href="/conta/crm">Volver a la bandeja</a></p>
-        </div>
-        {crono && (
-          <button className="tar-crono" onClick={() => setAbierta(crono.tarea_id)} title="Abrir la tarea que estás contando">
-            <Timer size={14} />Contando desde las {fechaCorta(crono.inicio_at).split(', ').pop()}
-          </button>
-        )}
-      </header>
+    <MarcoCrm actual="tareas" cifras={{ tareas: cifrasQ.data?.hago ?? 0 }}>
+    <Cabecera titulo="Tareas" sub="Lo tuyo y lo que encargas, con su chat."
+      derecha={crono && (
+        <button className="tar-crono" onClick={() => setAbierta(crono.tarea_id)} title="Abrir la tarea que estás contando">
+          <Timer size={14} />Contando desde las {fechaCorta(crono.inicio_at).split(', ').pop()}
+        </button>
+      )} />
+    <div className="tar crm-cuerpo">
+      {tareasQ.isSuccess && forma !== 'calendario' && <Totales tareas={tareas} />}
 
       <div className="tar-barra-vistas" role="tablist" aria-label="Mis tareas">
         {vistas.map((v) => (
@@ -219,6 +217,23 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
         </div>
       )}
     </div>
+    </MarcoCrm>
+  )
+}
+
+/** CRM09 · Los totales de la vista abierta: lo abierto, lo vencido, lo de hoy y los mensajes sin leer. */
+function Totales({ tareas }: { tareas: TareaFila[] }) {
+  const abiertas = tareas.filter((t) => estaAbierta(t.estado))
+  const vencidas = abiertas.filter((t) => plazo(t) === 'vencidas').length
+  const hoy = abiertas.filter((t) => plazo(t) === 'hoy').length
+  const sinLeer = tareas.reduce((s, t) => s + t.sin_leer, 0)
+  return (
+    <section className="crm-totales" aria-label="Resumen de la vista">
+      <Total icono={ListTodo} color="azul" etiqueta="Abiertas" cifra={abiertas.length} sub={`${abiertas.filter((t) => t.bloqueada).length} bloqueadas`} />
+      <Total icono={AlarmClock} color={vencidas ? 'rosa' : 'gris'} etiqueta="Vencidas" cifra={vencidas} sub={vencidas ? 'Empieza por estas' : 'Nada vencido'} />
+      <Total icono={Sun} color="ambar" etiqueta="Para hoy" cifra={hoy} sub={`${abiertas.filter((t) => plazo(t) === 'semana').length} más esta semana`} />
+      <Total icono={MessageSquare} color="violeta" etiqueta="Mensajes sin leer" cifra={sinLeer} sub="En los chats de las tareas" />
+    </section>
   )
 }
 
@@ -242,8 +257,8 @@ function Marcas({ t, nombreDe, conResponsable = true }: { t: TareaFila; nombreDe
       {t.estado === 'revision' && <span className="tar-marca" data-tono="accion">En revisión</span>}
       {t.estado === 'esperando' && <span className="tar-marca" data-tono="duda" title={t.esperando_motivo ?? ''}>Esperando{t.esperando_motivo ? `: ${t.esperando_motivo}` : ''}</span>}
       {t.prioridad >= 3 && <span className="tar-marca" data-tono="falta"><Flag size={11} />{nombrePrioridad(t.prioridad)}</span>}
-      {t.registro_titulo && <span className="tar-marca">{t.registro_titulo}</span>}
-      {t.etiquetas.slice(0, 3).map((e) => <span key={e} className="tar-marca">#{e}</span>)}
+      {t.registro_titulo && <span className="tar-marca" data-tipo="ficha">{t.registro_titulo}</span>}
+      {t.etiquetas.slice(0, 3).map((e) => <span key={e} className="tar-marca" data-tipo="etiqueta">#{e}</span>)}
       {pr.texto && <span className="tar-marca" title="Lista de verificación">☑ {pr.texto}</span>}
       {t.subtareas_total > 0 && <span className="tar-marca" title="Subtareas">↳ {t.subtareas_hechas}/{t.subtareas_total}</span>}
       {t.archivos > 0 && <span className="tar-marca"><Paperclip size={11} />{t.archivos}</span>}
