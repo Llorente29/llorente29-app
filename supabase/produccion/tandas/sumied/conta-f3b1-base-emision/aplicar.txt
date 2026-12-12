@@ -1,0 +1,15 @@
+# F3b-1 · Facturar el mes: el número de cliente lo da Sumied (y coincide con el de Cegid), y lo decidido entra solo en lo que se
+# emite, sin «Añadir» ni Cegid. Rama conta/f3b1-base-emision. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2130  AÑADE: la tabla conta_cliente_numeracion (el registro de cada número dado), la tabla conta_cegid_numero_no_cuenta (los
+#         números de Cegid que no cuentan para el más alto, con las dos filas de la autónoma que decidió Julio el 12/12 22:16: el
+#         99999 y el 12300) y siete funciones (medir, numerar, deshacer la tanda y sus piezas). No numera nada al aplicarse.
+#   2140  AÑADE: la tabla conta_cobro_emision (si cada cobro entra y por qué) y siete funciones (conta_f3_apuntar, conta_f3_decidir,
+#         conta_f3_numerar_fichas y sus piezas). CAMBIA (misma firma, con respaldo): conta_banco_decision_deshacer, que desde
+#         diciembre quita también las líneas sin emitir y se niega diciendo la factura si ya están emitidas. Prueba de staging:
+#         supabase/staging/sql/20261212_f3b1_lineas_al_decidir_prueba.sql.
+#
+# No toca filas de lo que ya existe (escribe las dos filas de la tabla nueva y el respaldo de la función que cambia). Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/f3b1-base-emision.sql
+supabase/migrations/20261212T2130_f3b1_numerar_clientes.sql
+supabase/migrations/20261212T2140_f3b1_lineas_al_decidir.sql

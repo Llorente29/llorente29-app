@@ -1,0 +1,6 @@
+# F3b-1 · la vuelta atrás, en orden inverso: la 2140 (conta_banco_decision_deshacer desde su respaldo, fuera conta_cobro_emision y
+# las funciones nuevas; las líneas apuntadas se quedan, son filas normales) y la 2130 (fuera la numeración; para si el registro
+# tiene números: antes, conta_clientes_numerar_deshacer de cada tanda). Antes, que la pantalla deje de llamar a conta-f3-apuntar.
+cuenta: scripts/conta/produccion/cuentas/f3b1-base-emision.sql
+supabase/vuelta-atras/20261212T2140_f3b1_lineas_al_decidir.down.sql
+supabase/vuelta-atras/20261212T2130_f3b1_numerar_clientes.down.sql

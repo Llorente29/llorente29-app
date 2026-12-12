@@ -17,7 +17,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { atarFichaCegid, cambiarClienteCegid, leerCuentas555, simplificadaBanco, suplidoRecibidoBanco, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid, partirCobroBanco, repartirCobroCegid } from '@/modules/conta/services/cegidService'
+import { apuntarMesF3, atarFichaCegid, cambiarClienteCegid, leerCuentas555, simplificadaBanco, suplidoRecibidoBanco, decidirBancoCegid, elegirConceptoCegid, leerBancoCegid, leerGuardadoCegid, leerMandadoCegid, leerTodoCegid, mandarBancoCegid, mandarClienteCegid, partirCobroBanco, repartirCobroCegid } from '@/modules/conta/services/cegidService'
 import { leerGocardless } from '@/modules/conta/services/gestoriaService'
 import { conceptoDeCodigo, cuotasSinHasta, mesDelCobro, planMandar, proponerAtado, retencionesDe2026, tablaDeEmpresa, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { cuadreVias, esCobroDeCliente, planCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
@@ -76,8 +76,13 @@ export function FacturarMesPage() {
   const listo = !cargando && accountId && empresa
   const d = useLeer(listo ? () => leerFacturasDelMes(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:r21`)
   const cg = useLeer(listo ? () => leerGuardadoCegid(empresa.id, anio) : null, `${empresa?.id}:${anio}:r21-cegid`)
+  // F3b-1 · Desde diciembre de 2026, lo listo de GoCardless y lo decidido del banco y la tarjeta entran solos en lo que se emite
+  // (conta-f3-apuntar), sin «Añadir»: antes de leer lo mandado. Si falla, la página sigue y lo dice arriba.
+  const sinCegid = mesSinCegid(mes)
+  const ad = useLeer(listo && sinCegid ? () => apuntarMesF3(empresa.id, mes) : null, `${empresa?.id}:${mes}:f3b1-al-dia`)
+  const apuntado = !sinCegid || !!ad.datos || !!ad.error
   // R23k · Conservando: al volver a leer lo mandado (después de «Cambiar el cliente» o «Repartir») la revisión no se cierra.
-  const md = useLeerConservando(listo ? () => leerMandadoCegid(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-mandado`, `${empresa?.id}:${mes}`)
+  const md = useLeerConservando(listo && apuntado ? () => leerMandadoCegid(empresa.id, mes) : null, `${empresa?.id}:${mes}:${apuntado ? 'apuntado' : 'apuntando'}:r21-mandado`, `${empresa?.id}:${mes}`)
   const bk = useLeer(listo ? () => leerBancoCegid(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-banco`)
   // R21 · la 1826: lo dejado para después (de todos los meses), lo de antes resuelto este mes y el visto bueno de QBO.
   const pd = useLeer(listo ? () => leerPendientes(empresa.id) : null, `${empresa?.id}:r21-pendientes`)
@@ -99,7 +104,6 @@ export function FacturarMesPage() {
   const [enviando, setEnviando] = useState<string | null>(null)
   // A32 (Julio, 06/12) · Desde diciembre de 2026, «Emitir lo nuevo»: las líneas cuyo cobro ya está en una factura no se vuelven a
   // revisar ni a emitir. Se lee qué cobros del mes ya tienen factura (otra vez al abrir y al volver de revisar o emitir).
-  const sinCegid = mesSinCegid(mes)
   const clavesMes = useMemo(() => (md.datos ?? []).map((x) => x.gcCobroId), [md.datos])
   const abierto = revisando ?? emitiendo
   const ns = useLeer(listo ? () => leerNumeracionSumied(empresa.id) : null, `${empresa?.id}:r23-numeracion:${emitiendo ? 'emitiendo' : 'no'}`)
@@ -329,7 +333,7 @@ export function FacturarMesPage() {
   if (mesSumied && (fc.error || ul.error)) return <ErrorConReintento mensaje={`No se ha podido leer lo cobrado del mes: ${msg(fc.error ?? ul.error)}`} reintentar={() => { fc.recargar(); ul.recargar() }} />
   if (mesSumied && (!todo.lo || !ul.datos)) return <TarjetaCargando />
 
-  const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); ra.recargar(); fc.recargar(); ul.recargar() }
+  const recargar = () => { d.recargar(); cg.recargar(); if (sinCegid) ad.recargar(); else md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); ra.recargar(); fc.recargar(); ul.recargar() }
 
   // R23f · «Cobros y facturas del mes»: lo lee todo la base (conta_qbo_relacion_del_mes), no hace falta nada de lo de aquí.
   // R23i · «Enviar las facturas»: lo lee todo la base (conta_envio_facturas_del_mes).
@@ -553,12 +557,12 @@ export function FacturarMesPage() {
       switch (e.que) {
         case 'atar': return atarFichaCegid(empresa.id, e.partyId, e.codigo, e.como)
         case 'atar_a_mano': if (!aMano?.cliente) throw new Error('Escribe el código del cliente.'); return atarFichaCegid(empresa.id, e.partyId, aMano.cliente, 'a_mano')
-        case 'paga_factura': return decidirBancoCegid(empresa.id, e.clave, 'paga_factura', null, e.cliente, null, e.factura)
-        case 'facturar': return decidirBancoCegid(empresa.id, e.clave, 'facturar', e.concepto, e.cliente, null, null)
+        case 'paga_factura': return decidirBancoCegid(empresa.id, e.clave, 'paga_factura', null, e.cliente, null, e.factura, sinCegid)
+        case 'facturar': return decidirBancoCegid(empresa.id, e.clave, 'facturar', e.concepto, e.cliente, null, null, sinCegid)
         case 'facturar_a_mano': {
           const cli = aMano?.cliente ?? e.cliente
           if (!aMano?.concepto || !cli) throw new Error('Para facturar, elige el concepto y escribe el código del cliente.')
-          return decidirBancoCegid(empresa.id, e.clave, 'facturar', aMano.concepto, cli, null, null)
+          return decidirBancoCegid(empresa.id, e.clave, 'facturar', aMano.concepto, cli, null, null, sinCegid)
         }
         case 'concepto': return elegirConTexto(c, e.elegir.que, e.elegir.gcId, e.concepto, aMano?.textoFactura ?? e.texto)
         case 'concepto_a_mano': if (!aMano?.concepto) throw new Error('Elige el concepto.'); return elegirConTexto(c, e.elegir.que, e.elegir.gcId, aMano.concepto, aMano.textoFactura ?? e.texto)
@@ -571,7 +575,7 @@ export function FacturarMesPage() {
         case 'aceptar_retencion': return aceptarRetencion(empresa.id, e.gcId, e.con, e.baseCent)
         // A09 · Un cobro del banco repartido en varias líneas (como su factura de Cegid, o a mano).
         case 'partir': return partirCobroBanco(empresa.id, e.clave, e.cliente, e.lineas)
-        case 'no_es_cobro': return decidirBancoCegid(empresa.id, e.clave, 'no_es_cobro', null, null, null, null)
+        case 'no_es_cobro': return decidirBancoCegid(empresa.id, e.clave, 'no_es_cobro', null, null, null, null, sinCegid)
         case 'simplificada': {
           const t = (aMano?.texto ?? '').trim()
           if (!t) throw new Error('Escribe qué se cobró: es lo que sale en la línea de la factura simplificada.')
@@ -812,7 +816,8 @@ export function FacturarMesPage() {
       paso={paso} alPaso={(x) => { setPasoF3({ clave, paso: x }); window.scrollTo({ top: 0 }) }} lo={lo}
       facturas={todo.paso4 ? todo.paso4.serie1.facturas + (otras?.facturas.length ?? 0) : null}
       leidoAt={ul.datos?.at ?? null}
-      volverALeer={{ frase: fraseDe('preparar'), alPulsar: () => void preparar() }}
+      // F3b-1 · Si no se ha podido apuntar lo cobrado en lo que se emite, se dice aquí (regla 8); «Volver a leer» lo intenta otra vez.
+      volverALeer={{ frase: fraseDe('preparar') ?? (ad.error ? { estado: 'mal', frase: `No se ha podido apuntar lo cobrado en lo que se emite: ${ad.error}` } : null), alPulsar: () => void preparar() }}
       avisoErp10={cg.datos ? avisoErp10(cg.datos.leidoAt) : null} alLeerErp10={() => void releerErp10()}
       alDeshacer={async (a) => {
         const r = a.deshacer.que === 'correccion' ? await deshacerCorreccion(empresa.id, mes, '1', a.deshacer.cliente, a.deshacer.clave, 'no_se_factura')
