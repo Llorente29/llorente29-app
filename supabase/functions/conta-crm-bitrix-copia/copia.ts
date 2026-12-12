@@ -152,3 +152,16 @@ export function campoNifDelMapa(mapa: unknown): string | null {
   if (typeof m?.nif === 'string' && m.nif) return m.nif
   return m?.campos?.find((c) => c.campo === 'nif' && c.codigo)?.codigo ?? null
 }
+
+/** Sin permiso para crm.type.list: los procesos inteligentes que dicen las listas de etapas (DYNAMIC_<id>_STAGE_<cat>). */
+export function procesosDeEstados(entityIds: string[]): number[] {
+  const ids = new Set<number>()
+  for (const e of entityIds) { const m = /^DYNAMIC_(\d+)_STAGE_\d+$/.exec(e); if (m) ids.add(Number(m[1])) }
+  return [...ids].sort((a, b) => a - b)
+}
+
+/** Sin permiso para crm.category.list: los embudos de un tipo que dicen sus etapas, con nombre provisional. */
+export function categoriasDeEtapas(tipo: string, etapas: { tipo: string; categoria: string }[]): { id: string; nombre: string; orden: number }[] {
+  const ids = [...new Set(etapas.filter((e) => e.tipo === tipo).map((e) => e.categoria))].sort((a, b) => Number(a) - Number(b))
+  return ids.map((id, i) => ({ id, nombre: id === '0' ? 'General' : `Embudo ${id}`, orden: i }))
+}

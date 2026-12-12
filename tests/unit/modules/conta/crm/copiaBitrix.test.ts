@@ -117,3 +117,20 @@ describe('Estado de la copia: la frase', () => {
     expect(semaforo(copia({ carga_inicial_at: null }), ahora).color).toBe('ambar')
   })
 })
+
+describe('sin permiso para la configuración del CRM', () => {
+  it('los procesos y los embudos salen de las etapas', async () => {
+    const { procesosDeEstados, categoriasDeEtapas } = await import('../../../../../supabase/functions/conta-crm-bitrix-copia/copia')
+    expect(procesosDeEstados(['STATUS', 'DEAL_STAGE_3', 'DYNAMIC_1032_STAGE_12', 'DYNAMIC_1032_STAGE_14', 'DYNAMIC_180_STAGE_5', 'SOURCE'])).toEqual([180, 1032])
+    expect(categoriasDeEtapas('deal', [{ tipo: 'deal', categoria: '3' }, { tipo: 'deal', categoria: '0' }, { tipo: 'deal', categoria: '3' }, { tipo: 'lead', categoria: '0' }]))
+      .toEqual([{ id: '0', nombre: 'General', orden: 0 }, { id: '3', nombre: 'Embudo 3', orden: 1 }])
+  })
+  it('la frase lo dice y no se queda en verde', async () => {
+    const { semaforo } = await import('@/modules/conta/crm/copia/modelo')
+    const e: EstadoCopia = { conectada: true, portal: 'p.es', tipos: [], embudos: 0, usuarios: 0, sin_usuario: [], revisar: [], copia: { encendida: true,
+      encendida_at: null, encendida_por_name: null, carga_inicial_at: '2026-12-11T18:00:00Z', ultima_pasada_at: '2026-12-11T18:58:00Z',
+      ultima_pasada: { avisos: ['usuarios (user.get): la clave de Bitrix24 no tiene permiso'] }, ultimo_error: null, ultimo_error_at: null } }
+    expect(semaforo(e, Date.parse('2026-12-11T19:00:00Z'))).toEqual({ color: 'ambar',
+      frase: 'Al día con lo que se puede leer (última pasada hace 2 min), pero a la clave de Bitrix24 le faltan permisos para una cosa: abajo, cuáles.' })
+  })
+})

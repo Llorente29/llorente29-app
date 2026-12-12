@@ -34,9 +34,17 @@ export function semaforo(e: EstadoCopia, ahora = Date.now()): Semaforo {
     return { color: 'rojo', frase: `La última pasada (${hace}) falló: ${c.ultimo_error}` }
   }
   if (min > AVISO_MINUTOS) return { color: 'rojo', frase: `La copia lleva ${min} minutos sin ponerse al día.` }
-  if (!c.carga_inicial_at) {
+  if (!c.carga_inicial_at && !avisosDe(e).length) {
     const faltan = e.tipos.reduce((s, t) => s + t.por_copiar, 0)
     return { color: 'ambar', frase: `Cargando todo Bitrix24 por primera vez (última pasada ${hace}${faltan ? `, ${faltan.toLocaleString('es-ES')} por pasar a fichas` : ''}).` }
   }
+  const avisos = avisosDe(e)
+  if (avisos.length) return { color: 'ambar', frase: `Al día con lo que se puede leer (última pasada ${hace}), pero a la clave de Bitrix24 le faltan permisos para ${avisos.length === 1 ? 'una cosa' : `${avisos.length} cosas`}: abajo, cuáles.` }
   return { color: 'verde', frase: `Al día: última pasada ${hace}.` }
+}
+
+/** Lo que la última pasada no ha podido leer por falta de permiso en la clave de Bitrix24 (regla 7: se enseña). */
+export function avisosDe(e: EstadoCopia): string[] {
+  const a = (e.copia?.ultima_pasada as { avisos?: unknown } | null)?.avisos
+  return Array.isArray(a) ? a.map(String) : []
 }
