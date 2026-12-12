@@ -1,0 +1,19 @@
+{
+ "_que": "F3c-1 · «Deshacer» en el paso 2 de Facturar el mes · la 1505 añade una función (conta_banco_decision_deshacer). No toca filas ni cambia nada de lo que existe. Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-12T14:10Z",
+ "tanda": {
+  "supabase/migrations/20261212T1505_f3c_deshacer_decision_banco.sql": "cefe105099e8feaa44cb873102e5401e"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

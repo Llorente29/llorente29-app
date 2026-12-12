@@ -101,3 +101,53 @@
 .f3-otro { margin-top: 14px; }
 .f3-otro .r21 { max-width: none; padding: 0; }
 @media (max-width: 1100px) { .f3-cuerpo { grid-template-columns: minmax(0, 1fr); } .f3-lado { position: static; } .f3-pasos { margin-left: 0; } }
+
+/* F3c-1 · Paso 2 «Lo que falta decidir» (maqueta paso2_*.png): grupos plegables, filas de caso con su propuesta y su porqué. */
+.f3d-cabeza { display: flex; align-items: baseline; gap: 12px; }
+.f3d-vacio { padding: 20px 24px; color: var(--f3-apoyo); margin: 0; }
+.f3d-grupo { border-top: 1px solid var(--f3-borde); }
+.f3d-gcab { display: flex; align-items: center; gap: 12px; padding: 12px 20px; }
+.f3d-plegar { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--f3-titulo); cursor: pointer; text-align: left; padding: 0; }
+.f3d-chev { color: var(--f3-apoyo); width: 14px; }
+.f3d-tit { font-weight: 600; font-size: 15px; white-space: nowrap; }
+.f3d-cuenta { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: #E8F0FB; color: var(--f3-accion); white-space: nowrap; }
+.f3d-gsub { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f3d-gimp { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.f3d-todos { font: inherit; font-size: 13px; font-weight: 600; color: var(--f3-ok); background: #fff; border: 1px solid var(--f3-ok); border-radius: 8px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+.f3d-caso { display: grid; grid-template-columns: 76px 96px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 10px 20px 10px 52px; border-top: 1px solid #EEF2F7; min-height: 72px; }
+.f3d-fecha { display: flex; flex-direction: column; color: var(--f3-apoyo); font-size: 14px; }
+.f3d-fecha small { font-size: 12px; }
+.f3d-imp { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
+.f3d-imp small { font-weight: 400; font-size: 12px; color: var(--f3-apoyo); }
+.f3d-texto { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.f3d-banco { font-size: 11px; letter-spacing: .02em; text-transform: uppercase; color: var(--f3-apoyo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f3d-prop { font-weight: 600; font-size: 14px; }
+.f3d-sin { font-weight: 400; color: var(--f3-titulo); }
+.f3d-falta { color: var(--f3-duda); font-weight: 500; }
+.f3d-porque { font-size: 12px; color: #6B7A90; }
+.f3d-marca { align-self: flex-start; background: var(--f3-duda-fondo); color: var(--f3-duda); margin-top: 2px; }
+.f3d-botones { display: flex; align-items: center; gap: 8px; position: relative; }
+.f3d-aceptar { font: inherit; font-weight: 600; color: var(--f3-ok); background: var(--f3-ok-fondo); border: 1px solid #BFE3CB; border-radius: 8px; padding: 8px 16px; cursor: pointer; white-space: nowrap; }
+.f3d-cambiar { font: inherit; color: var(--f3-titulo); background: #fff; border: 1px solid var(--f3-borde); border-radius: 8px; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+.f3d-aceptar:disabled, .f3d-cambiar:disabled, .f3d-todos:disabled { opacity: .55; cursor: default; }
+.f3d-aceptar:focus-visible, .f3d-cambiar:focus-visible, .f3d-opcion:focus-visible { outline: 2px solid var(--f3-accion); outline-offset: 2px; }
+.f3d-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 330px; background: #fff; border: 1px solid var(--f3-borde); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(23, 36, 67, .14); padding: 8px; display: flex; flex-direction: column; }
+.f3d-menu-ancho { width: 380px; max-height: 420px; }
+.f3d-opcion { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; font: inherit; font-weight: 600; color: var(--f3-titulo); background: none; border: 0; border-radius: 8px; padding: 9px 12px; cursor: pointer; }
+.f3d-opcion:hover { background: var(--f3-fondo); }
+.f3d-opcion small { font-weight: 400; font-size: 12px; color: var(--f3-apoyo); }
+.f3d-raya { height: 1px; background: var(--f3-borde); margin: 4px 12px; }
+.f3d-sep { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--f3-apoyo); padding: 8px 12px 2px; }
+.f3d-lista { overflow-y: auto; max-height: 250px; display: flex; flex-direction: column; }
+.f3d-buscar, .f3d-campo input { font: inherit; border: 1px solid var(--f3-borde); border-radius: 8px; padding: 8px 10px; width: 100%; }
+.f3d-campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--f3-apoyo); padding: 8px 4px; }
+.f3d-hecho { padding-left: 52px; }
+.f3d-ok { color: var(--f3-ok); }
+.f3d-ok-fondo { background: var(--f3-ok-fondo); color: var(--f3-ok); }
+.f3d-duda { color: var(--f3-duda); }
+.f3d-modal { position: fixed; z-index: 60; left: 50%; top: 30%; transform: translateX(-50%); width: 460px; background: #fff; border-radius: 14px; padding: 22px 24px; box-shadow: 0 20px 48px rgba(23, 36, 67, .2); }
+.f3d-modal h3 { margin: 0 0 8px; font-size: 17px; }
+.f3d-modal p { margin: 0 0 16px; color: var(--f3-apoyo); line-height: 1.5; }
+.f3d-modal-bot { display: flex; justify-content: flex-end; gap: 8px; }
+.f3-aviso[data-tono='info'] { background: #EAF2FD; color: #1D4F91; }
