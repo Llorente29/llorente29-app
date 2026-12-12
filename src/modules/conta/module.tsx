@@ -108,6 +108,7 @@ import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
 import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
+import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import { baseDeDatos } from '@/services/versionApp'
 
@@ -119,8 +120,11 @@ import { baseDeDatos } from '@/services/versionApp'
 // K02 · El marco lo elige MarcoSegun: el del núcleo con `conta_nucleo` encendido
 // en la cuenta y en el ordenador; si no, el de hoy (marco/Marco.tsx), tal cual.
 const enMarco = (pagina: ReactNode, _ejemplo: string, sinPregunta = true) => (
-  <EmpresasProveedor><MarcoSegun sinPregunta={sinPregunta}>{pagina}</MarcoSegun></EmpresasProveedor>
+  <><ApuntarParaVolver /><EmpresasProveedor><MarcoSegun sinPregunta={sinPregunta}>{pagina}</MarcoSegun></EmpresasProveedor></>
 )
+// CRM11 (módulo 1 del mapa del CRM, aprobado por Julio el 12/12) · El CRM, a pantalla completa con su propio marco
+// (MarcoCrm, con «Volver a Sumied»): fuera de las ventanas de Sumied, que se recuperan tal cual al volver.
+const enCrm = (pagina: ReactNode) => <EmpresasProveedor>{pagina}</EmpresasProveedor>
 
 export const contaModule: ModuleDefinition = {
   id: 'conta',
@@ -302,12 +306,12 @@ export const contaModule: ModuleDefinition = {
     // El alta va sin el menú del módulo, como la maqueta N1: es una conversación a pantalla completa.
     { path: CONTA.rutas.alta, element: <EmpresasProveedor><AltaPage /></EmpresasProveedor> },
     // CRM · paso 2 del motor: pantalla mínima para probarlo, sin menú (Julio, 10/12).
-    { path: 'crm', element: enMarco(<CrmPruebaPage />, '') },
+    { path: 'crm', element: enCrm(<CrmPruebaPage />) },
     // CRM · informes v1 (encargo 3): pantalla mínima, sin menú, como la de prueba.
-    { path: 'crm/informes', element: enMarco(<CrmInformesPage />, '') },
-    { path: 'crm/copia-bitrix', element: enMarco(<CrmCopiaBitrixPage />, '') },
-    { path: 'crm/tareas', element: enMarco(<CrmTareasPage />, '') },
-    { path: 'crm/equipo', element: enMarco(<CrmEquipoPage />, '') },
+    { path: 'crm/informes', element: enCrm(<CrmInformesPage />) },
+    { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
+    { path: 'crm/tareas', element: enCrm(<CrmTareasPage />) },
+    { path: 'crm/equipo', element: enCrm(<CrmEquipoPage />) },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
     { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
     { path: '*', element: <Portada /> },

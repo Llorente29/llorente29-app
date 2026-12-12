@@ -10,10 +10,12 @@ import { Building2, Clock, Crown, Hash, KeyRound, Mail, Phone, Smartphone, Users
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { companeros, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { Atributo, Chip } from '@/modules/conta/crm/piel/Piel'
+import { useForma } from '@/modules/conta/crm/piel/forma'
 
 export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
   p: PersonaEquipo; equipo: readonly PersonaEquipo[]; alCerrar: () => void; alAbrir: (clave: string) => void
 }) {
+  const [forma] = useForma()
   const cerrar = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     cerrar.current?.focus()
@@ -28,7 +30,7 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
 
   // CRM10b · Fuera de la ventana del marco (en el body), para quedar por encima de su barra; con los tokens y la piel del CRM.
   return createPortal(
-    <div className="cx"><div className="crm-piel crm-flotante">
+    <div className="cx"><div className="crm-piel crm-flotante" data-tema={forma.tema} data-densidad={forma.densidad}>
     <div className="eq-velo" onClick={alCerrar}>
       <aside className="eq-panel" role="dialog" aria-modal="true" aria-label={`Ficha de ${p.nombre ?? 'la persona'}`} onClick={(e) => e.stopPropagation()}>
         <button ref={cerrar} className="eq-panel-cerrar" onClick={alCerrar} aria-label="Cerrar la ficha"><X size={18} /></button>

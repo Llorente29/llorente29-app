@@ -3,11 +3,15 @@
 // CRM09 · Las piezas de la identidad «Definitiva ronda 2» del CRM (aprobada por Julio el 12/12): el marco con el menú
 // propio del CRM (iconos de color con su nombre), la cabecera de cada pantalla, los totales, los chips, las filas de
 // atributos y los vacíos. Todas las pantallas del CRM van dentro de <MarcoCrm>, que pone la piel (piel.css).
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, RefreshCw, Users, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, RefreshCw, Users, type LucideIcon } from 'lucide-react'
+import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { entradasDelMenu, estaAbierta, type ColorCrm, type IconoCrm } from '@/modules/conta/crm/piel/navegacion'
+import { useForma, type Densidad, type Tema } from '@/modules/conta/crm/piel/forma'
+import { aDondeVolver, leerPantallaDeSumied } from '@/modules/conta/crm/piel/volver'
+import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import './piel.css'
 
 const ICONOS: Record<IconoCrm, LucideIcon> = {
@@ -19,9 +23,37 @@ export function Ico({ icono: I, color, grande = false }: { icono: LucideIcon; co
   return <span className={`crm-ico crm-c-${color}${grande ? ' crm-ico-g' : ''}`} aria-hidden><I size={grande ? 17 : 12} strokeWidth={2.4} /></span>
 }
 
-/** Todo el CRM va dentro: pone la piel y el menú propio. `actual` es el id de la pantalla en PAGINAS_CRM. */
+/** Dos opciones que se excluyen, con su nombre escrito (nada de iconos sin nombre). */
+function Par<T extends string>({ nombre, valor, opciones, alCambiar }: {
+  nombre: string; valor: T; opciones: { v: T; et: string }[]; alCambiar: (v: T) => void
+}) {
+  return (
+    <div className="crm-par" role="radiogroup" aria-label={nombre}>
+      {opciones.map((o) => (
+        <button key={o.v} type="button" role="radio" aria-checked={valor === o.v} className="crm-par-op" onClick={() => alCambiar(o.v)}>{o.et}</button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Todo el CRM va dentro: pone la piel y el marco propio a pantalla completa (CRM11, módulo 1 del mapa): «Volver a
+ * Sumied» arriba, el menú con sus iconos de color y, abajo, «Tu forma de verlo». `actual` es el id de la pantalla en
+ * PAGINAS_CRM.
+ */
 export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?: Partial<Record<string, number>>; children: ReactNode }) {
   const entradas = entradasDelMenu()
+  const [forma, cambiarForma] = useForma()
+  const volver = aDondeVolver(leerPantallaDeSumied(), rutaConta(CONTA.rutas.inicio))
+  const nombrePantalla = entradas.find((e) => e.id === actual)?.etiqueta
+  // Una pestaña vieja del CRM que quede en las ventanas de Sumied se pinta escondida: esa no toca el título.
+  const enVentana = usePestana() !== null
+  useEffect(() => {
+    if (enVentana) return
+    const antes = document.title
+    document.title = nombrePantalla ? `${nombrePantalla} · ${MARCA_CRM.nombre} · Sumied` : `${MARCA_CRM.nombre} · Sumied`
+    return () => { document.title = antes }
+  }, [nombrePantalla, enVentana])
   const grupo = (g: 'trabajo' | 'despacho') => entradas.filter((e) => e.grupo === g).map((e) => {
     const n = cifras?.[e.id]
     return (
@@ -32,13 +64,21 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
     )
   })
   return (
-    // `cx` trae los tokens del patrón aunque la pantalla se abra fuera del marco; `crm-piel`, dentro, les da los colores del CRM.
-    <div className="cx crm-raiz"><div className="crm-piel crm-marco">
+    // `cx` trae los tokens del patrón (el CRM ya no va dentro del marco de Sumied); `crm-piel`, dentro, les da los colores del CRM.
+    <div className="cx crm-raiz"><div className="crm-piel crm-marco" data-tema={forma.tema} data-densidad={forma.densidad}>
       <nav className="crm-lado" aria-label={`Menú del ${MARCA_CRM.nombre}`}>
+        <Link to={volver} className="crm-volver"><ArrowLeft size={14} aria-hidden />Volver a Sumied</Link>
         <div className="crm-marca"><span className="crm-marca-letra" aria-hidden>{MARCA_CRM.nombre[0]}</span><span className="crm-marca-nombre">{MARCA_CRM.nombre}</span><span className="crm-marca-pie">de Sumied</span></div>
         {grupo('trabajo')}
         <div className="crm-nav-titulo">Despacho</div>
         {grupo('despacho')}
+        <section className="crm-forma" aria-label="Tu forma de verlo">
+          <div className="crm-forma-titulo">Tu forma de verlo</div>
+          <Par<Densidad> nombre="Espacio" valor={forma.densidad} alCambiar={(v) => cambiarForma({ densidad: v })}
+            opciones={[{ v: 'comodo', et: 'Cómodo' }, { v: 'compacto', et: 'Compacto' }]} />
+          <Par<Tema> nombre="Color" valor={forma.tema} alCambiar={(v) => cambiarForma({ tema: v })}
+            opciones={[{ v: 'claro', et: 'Claro' }, { v: 'oscuro', et: 'Oscuro' }]} />
+        </section>
       </nav>
       <div className="crm-principal">{children}</div>
     </div></div>

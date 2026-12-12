@@ -18,7 +18,7 @@ import {
   useAjuste, useAtributos, useEjecuciones, useEmbudos, useEscribir, useFichas, useHistorial, useObjetos, usePasos, usePlantillas, useReglas,
 } from '@/modules/conta/crm/useCrm'
 
-const caja = { border: '1px solid #D9E1EC', borderRadius: 10, background: '#fff', padding: 12 } as const
+const caja = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 12 } as const
 const fila = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } as const
 const euros = (n: number) => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })
 const hora = (s: string) => diaYHora(s)
@@ -63,7 +63,7 @@ export default function CrmPruebaPage() {
   }
 
   if (!cuenta) return <p style={{ padding: 24 }}>Cargando la cuenta…</p>
-  if (objetos.isError) return <p style={{ padding: 24, color: '#B91C1C' }}>{(objetos.error as Error).message}</p>
+  if (objetos.isError) return <p style={{ padding: 24, color: 'var(--crm-mal-tinta)' }}>{(objetos.error as Error).message}</p>
 
   if (pestana === 'bandeja') {
     return (
@@ -87,7 +87,7 @@ export default function CrmPruebaPage() {
     <div style={{ padding: '20px 32px 32px', display: 'grid', gap: 16 }}>
 
       {aviso && (
-        <div role="status" style={{ ...caja, borderColor: aviso.ok ? '#15803D' : '#B91C1C', color: aviso.ok ? '#15803D' : '#B91C1C' }}>
+        <div role="status" style={{ ...caja, borderColor: aviso.ok ? 'var(--crm-bien)' : 'var(--crm-mal-tinta)', color: aviso.ok ? 'var(--crm-bien)' : 'var(--crm-mal-tinta)' }}>
           {aviso.texto}
         </div>
       )}
@@ -100,18 +100,18 @@ export default function CrmPruebaPage() {
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(columnas.length, 1)}, minmax(180px, 1fr))`, gap: 8, overflowX: 'auto' }}>
             {columnas.map((c) => (
               <div key={c.paso.id} style={{ ...caja, padding: 8 }}>
-                <div style={{ fontWeight: 600, color: c.paso.color ?? '#172443' }}>{c.paso.nombre}</div>
-                <div style={{ fontSize: 12, color: '#5B6B86', marginBottom: 6 }}>
+                <div style={{ fontWeight: 600, color: c.paso.color ?? 'var(--s-tinta)' }}>{c.paso.nombre}</div>
+                <div style={{ fontSize: 12, color: 'var(--s-apoyo)', marginBottom: 6 }}>
                   {c.fichas.length} · {euros(c.importe)}{c.atascadas ? ` · ${c.atascadas} atascadas` : ''}
                 </div>
                 {c.fichas.slice(0, 100).map((f) => (
                   <button key={f.id} onClick={() => setAbierta(f.id)}
-                    style={{ ...caja, padding: 8, width: '100%', textAlign: 'left', marginBottom: 6, cursor: 'pointer', borderColor: abierta === f.id ? '#1E63C9' : '#D9E1EC' }}>
+                    style={{ ...caja, padding: 8, width: '100%', textAlign: 'left', marginBottom: 6, cursor: 'pointer', borderColor: abierta === f.id ? 'var(--s-accion)' : 'var(--s-borde-decorativo)' }}>
                     <div style={{ fontWeight: 500 }}>{f.titulo}</div>
-                    <div style={{ fontSize: 12, color: '#5B6B86' }}>{[f.telefono, f.correo, f.importe != null ? euros(f.importe) : null].filter(Boolean).join(' · ')}</div>
+                    <div style={{ fontSize: 12, color: 'var(--s-apoyo)' }}>{[f.telefono, f.correo, f.importe != null ? euros(f.importe) : null].filter(Boolean).join(' · ')}</div>
                   </button>
                 ))}
-                {c.fichas.length > 100 && <div style={{ fontSize: 12, color: '#5B6B86' }}>y {c.fichas.length - 100} más en este paso</div>}
+                {c.fichas.length > 100 && <div style={{ fontSize: 12, color: 'var(--s-apoyo)' }}>y {c.fichas.length - 100} más en este paso</div>}
               </div>
             ))}
           </div>
@@ -203,13 +203,13 @@ function FichaAbierta({ cuenta, ficha, pasos, reglas, decir, fallo, cerrar }: {
       </form>
       <div style={fila}>
         <span>Probar con esta ficha:</span>
-        {reglas.length === 0 && <span style={{ color: '#5B6B86' }}>no hay automatizaciones</span>}
+        {reglas.length === 0 && <span style={{ color: 'var(--s-apoyo)' }}>no hay automatizaciones</span>}
         {reglas.map((r) => (
           <button key={r.id} onClick={() => api.probarRegla(ficha.id, { id: r.id }).then(setPrueba, fallo)}>{r.nombre}</button>
         ))}
       </div>
       {prueba && (
-        <div style={{ ...caja, background: '#F4F7FB' }}>
+        <div style={{ ...caja, background: 'var(--s-suave)' }}>
           <div><strong>{prueba.cumple ? 'Con esta ficha, haría esto (sin hacerlo):' : 'Con esta ficha no se cumplen las condiciones. Si se cumplieran, haría:'}</strong></div>
           <ul style={{ margin: '6px 0' }}>{prueba.acciones.map((a, i) => <li key={i}>{a.haria}</li>)}</ul>
         </div>
@@ -230,7 +230,7 @@ function FichaAbierta({ cuenta, ficha, pasos, reglas, decir, fallo, cerrar }: {
       )}
       <div>
         <strong>Historial</strong>
-        {historial.isError && <p style={{ color: '#B91C1C' }}>{(historial.error as Error).message}</p>}
+        {historial.isError && <p style={{ color: 'var(--crm-mal-tinta)' }}>{(historial.error as Error).message}</p>}
         <ul style={{ margin: '6px 0', fontSize: 13 }}>
           {(historial.data ?? []).map((a) => (
             <li key={a.id}>
@@ -267,7 +267,7 @@ function Automatizaciones({ cuenta, objetoId, reglas, pasos, nombres, pausadas, 
           </button>
         )}
       </div>
-      {pausadas && <div style={{ color: '#B45309' }}>Todas las automatizaciones de la cuenta están en pausa.</div>}
+      {pausadas && <div style={{ color: 'var(--crm-aviso-tinta)' }}>Todas las automatizaciones de la cuenta están en pausa.</div>}
       <ul style={{ margin: 0 }}>
         {reglas.map((r) => (
           <li key={r.id} style={{ marginBottom: 6 }}>
@@ -276,11 +276,11 @@ function Automatizaciones({ cuenta, objetoId, reglas, pasos, nombres, pausadas, 
                 onSuccess: () => decir(true, e.target.checked ? `«${r.nombre}» encendida: actuará con lo que pase desde ahora.` : `«${r.nombre}» apagada.`), onError: fallo })} />
               <strong>{r.nombre}</strong>
             </label>
-            <div style={{ fontSize: 13, color: '#5B6B86' }}>{fraseDeRegla(r, nombres)}</div>
+            <div style={{ fontSize: 13, color: 'var(--s-apoyo)' }}>{fraseDeRegla(r, nombres)}</div>
           </li>
         ))}
       </ul>
-      <div style={{ ...caja, background: '#F4F7FB', display: 'grid', gap: 8 }}>
+      <div style={{ ...caja, background: 'var(--s-suave)', display: 'grid', gap: 8 }}>
         <strong>Nueva automatización (se crea apagada)</strong>
         <input placeholder="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
         <div style={fila}>
@@ -324,7 +324,7 @@ function Automatizaciones({ cuenta, objetoId, reglas, pasos, nombres, pausadas, 
           <button type="button" onClick={() => setAcciones([...acciones, nueva])}>Añadir</button>
         </div>
         {acciones.length > 0 && <div style={{ fontSize: 13 }}>{fraseDeRegla({ disparador, condiciones: [], acciones }, nombres)}</div>}
-        {problemas.length > 0 && nombre && <div style={{ fontSize: 13, color: '#B45309' }}>{problemas.join(' ')}</div>}
+        {problemas.length > 0 && nombre && <div style={{ fontSize: 13, color: 'var(--crm-aviso-tinta)' }}>{problemas.join(' ')}</div>}
         <div style={fila}>
           <button disabled={problemas.length > 0 || guardar.isPending} onClick={() => guardar.mutate(undefined, {
             onSuccess: () => { decir(true, `Guardada «${nombre.trim()}», apagada. Pruébala con una ficha y enciéndela.`); setNombre(''); setAcciones([]) }, onError: fallo })}>

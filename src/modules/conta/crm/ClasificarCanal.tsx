@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import * as canal from '@/modules/conta/crm/canal'
 
 const fila = { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' } as const
-const gris = { fontSize: 13, color: '#5B6B86' } as const
+const gris = { fontSize: 13, color: 'var(--s-apoyo)' } as const
 const PUBLICOS = /^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|aol|gmx|protonmail|proton)\./i
 
 type Hacer = (f: () => Promise<string | void>) => Promise<unknown>
@@ -40,7 +40,7 @@ export function AccionesSinFicha(props: { cuenta: string; c: canal.Conversacion;
       {buscando && (
         <div style={{ display: 'grid', gap: 4 }}>
           <input autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre o correo de la ficha" />
-          {fichasQ.error && <div style={{ fontSize: 13, color: '#B91C1C' }}>{(fichasQ.error as Error).message}</div>}
+          {fichasQ.error && <div style={{ fontSize: 13, color: 'var(--crm-mal-tinta)' }}>{(fichasQ.error as Error).message}</div>}
           {texto.trim().length >= 2 && fichasQ.data?.length === 0 && <div style={gris}>Ninguna ficha encaja con «{texto.trim()}».</div>}
           {(fichasQ.data ?? []).map((f) => (
             <button key={f.id} disabled={ocupado} style={{ textAlign: 'left' }}
@@ -69,7 +69,7 @@ export function Bloqueados(props: { cuenta: string; hacer: Hacer; ocupado: boole
         </span>
         {lista.length > 0 && <button onClick={() => setVer((v) => !v)}>{ver ? 'Ocultar' : 'Ver'}</button>}
       </div>
-      {q.error && <div style={{ color: '#B91C1C' }}>{(q.error as Error).message}</div>}
+      {q.error && <div style={{ color: 'var(--crm-mal-tinta)' }}>{(q.error as Error).message}</div>}
       {ver && lista.map((b) => (
         <div key={b.id} style={{ ...fila, marginTop: 4 }}>
           <span>{b.patron}</span>

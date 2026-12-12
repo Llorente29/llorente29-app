@@ -26,7 +26,7 @@
 
 import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import { PRODUCTOS, cumple, type Condicion, type Contexto, type Interruptor } from '@/modules/conta/esqueleto/productos'
-import { MARCA_CRM, PAGINAS_CRM } from '@/modules/conta/crm/menu'
+import { MARCA_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import type { IconoNucleo } from './iconos'
 import type { IconoMacizo } from './iconosMacizos'
 
@@ -441,7 +441,7 @@ export const MODULOS: Modulo[] = [
     pestanas: [{
       id: 'crm', etiqueta: MARCA_CRM.nombre, grupos: [{
         titulo: MARCA_CRM.nombre,
-        botones: PAGINAS_CRM.map((x) => b(`crm.${x.id}`, x.etiqueta, 'clientes', x.ruta, x.prefijos, { pestana: `${MARCA_CRM.nombre} · ${x.etiqueta}`, ...(x.exacto ? { exacto: true } : {}) })),
+        botones: PAGINAS_CRM_EN_MENU.map((x) => b(`crm.${x.id}`, x.etiqueta, 'clientes', x.ruta, x.prefijos, { pestana: `${MARCA_CRM.nombre} · ${x.etiqueta}`, ...(x.exacto ? { exacto: true } : {}) })),
       }],
     }],
   },

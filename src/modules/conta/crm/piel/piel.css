@@ -85,11 +85,20 @@
 .crm-piel :focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 1px; }
 
 /* ── El marco: menú propio del CRM a la izquierda y la pantalla a la derecha ── */
-.crm-raiz { height: 100%; }
+/* CRM11 · A pantalla completa (módulo 1 del mapa): el menú fijo a la izquierda y solo la pantalla se desliza. */
+.crm-raiz { height: 100vh; height: 100dvh; overflow: hidden; }
 .crm-piel.crm-flotante { background: transparent; }
-.crm-marco { display: flex; min-height: 100%; align-items: stretch; }
+.crm-marco { display: flex; height: 100%; align-items: stretch; }
 .crm-lado { width: 216px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px; background: var(--crm-lado);
-  border-right: 1px solid var(--crm-linea); }
+  border-right: 1px solid var(--crm-linea); overflow-y: auto; }
+.crm-piel a.crm-volver, .crm-volver { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 26px; padding: 0 8px; margin: 0 0 8px;
+  border-radius: 6px; font-size: var(--s-t-xs); color: var(--crm-apoyo); text-decoration: none; border: 1px solid var(--crm-linea); background: var(--crm-fondo); }
+.crm-piel a.crm-volver:hover, .crm-volver:hover { color: var(--crm-tinta); border-color: var(--crm-linea-2); }
+.crm-forma { margin-top: auto; padding: 10px; display: grid; gap: 6px; border: 1px solid var(--crm-linea); border-radius: 10px; background: var(--crm-fondo); }
+.crm-forma-titulo { font-size: 11px; color: var(--crm-apoyo); }
+.crm-par { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 7px; background: var(--crm-suave); }
+.crm-par-op { font: inherit; font-size: 11.5px; height: 24px; border: 0; border-radius: 5px; background: transparent; color: var(--crm-apoyo); cursor: pointer; }
+.crm-par-op[aria-checked='true'] { background: var(--crm-fondo); color: var(--crm-tinta); font-weight: var(--s-peso-medio); box-shadow: var(--crm-sombra), 0 0 0 1px var(--crm-linea); }
 .crm-marca { display: flex; align-items: center; gap: 8px; padding: 4px 6px 12px; }
 .crm-marca-letra { width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
   background: var(--crm-accion); color: var(--crm-blanco); font-weight: var(--s-peso-fuerte); font-size: var(--s-t-s); }
@@ -103,7 +112,7 @@
   box-shadow: var(--crm-sombra), 0 0 0 1px var(--crm-linea); }
 .crm-nav-cifra { margin-left: auto; border-radius: 999px; padding: 0 6px; font-size: 10.5px; line-height: 18px; font-weight: var(--s-peso-fuerte);
   color: var(--crm-blanco); }
-.crm-principal { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.crm-principal { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
 
 /* El cuadrado de color con su icono en blanco (menú, totales, cabeceras). */
 .crm-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; border-radius: 5px;
@@ -172,6 +181,9 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
   .crm-lado { width: auto; flex-direction: row; align-items: center; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--crm-linea); padding: 8px; }
   .crm-marca { padding: 0 8px 0 4px; }
   .crm-marca-pie, .crm-nav-titulo { display: none; }
+  .crm-volver { margin: 0 4px 0 0; flex: none; }
+  .crm-forma { margin: 0 0 0 8px; padding: 4px; grid-auto-flow: column; flex: none; border: 0; background: transparent; }
+  .crm-forma-titulo { display: none; }
   .crm-nav { flex: none; }
   .crm-cabecera { padding: 16px; }
   .crm-cuerpo { padding: 16px; }
@@ -180,4 +192,51 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
   .crm-totales { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .crm-total { padding: 10px 12px; gap: 10px; }
   .crm-cabecera-der { width: 100%; }
+}
+
+/* ── CRM11 · «Tu forma de verlo»: compacto (menos aire) y oscuro (la misma paleta, de noche). Solo cambian tokens. ── */
+.crm-piel[data-densidad='compacto'] .crm-cabecera { padding: 14px 24px 12px; }
+.crm-piel[data-densidad='compacto'] .crm-cabecera h1 { font-size: 19px; }
+.crm-piel[data-densidad='compacto'] .crm-cuerpo { padding: 12px 24px 24px; gap: 10px; }
+.crm-piel[data-densidad='compacto'] .crm-nav { height: 28px; }
+.crm-piel[data-densidad='compacto'] .crm-total { padding: 8px 12px; }
+.crm-piel[data-densidad='compacto'] .crm-tarjeta { padding: 9px; }
+.crm-piel[data-tema='oscuro'] {
+  color-scheme: dark;
+  --crm-fondo: #111113;
+  --crm-lado: #0B0B0C;
+  --crm-suave: #1B1B1F;
+  --crm-suave-2: #26262B;
+  --crm-linea: #2A2A30;
+  --crm-linea-2: #3A3A42;
+  --crm-tinta: #EDEDEF;
+  --crm-tinta-2: #C9C9CF;
+  --crm-apoyo: #A1A1A9;
+  --crm-tenue: #7C7C85;
+  --crm-control: #6B6B74;
+  --crm-accion: #5B7FFF;
+  --crm-accion-encima: #7C99FF;
+  --crm-accion-suave: #18203D;
+  --crm-accion-borde: #2E3D73;
+  --crm-aviso: #2A2110;
+  --crm-aviso-tinta: #F5C46B;
+  --crm-mal: #2C1515;
+  --crm-mal-tinta: #F59E95;
+  --crm-bien: #4ADE9B;
+  --crm-bien-fondo: #0F2A20;
+  --crm-sombra: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --crm-sombra-alta: 0 6px 16px rgba(0, 0, 0, 0.5);
+  --crm-t-cielo: #0C2233; --crm-t-cielo-tx: #7CC7F2; --crm-t-cielo-aro: #17405C;
+  --crm-t-violeta: #1E1636; --crm-t-violeta-tx: #BBA6FB; --crm-t-violeta-aro: #3A2A66;
+  --crm-t-ambar: #2A1F0B; --crm-t-ambar-tx: #F3C568; --crm-t-ambar-aro: #54401A;
+  --crm-t-turquesa: #0B2624; --crm-t-turquesa-tx: #6EE0CF; --crm-t-turquesa-aro: #17504A;
+  --crm-t-rosa: #2C1219; --crm-t-rosa-tx: #F59BB0; --crm-t-rosa-aro: #57232F;
+  --crm-t-verde: #0D261B; --crm-t-verde-tx: #6EE0A6; --crm-t-verde-aro: #1A4D36;
+  --crm-t-gris: #1D1D21; --crm-t-gris-tx: #C9C9CF; --crm-t-gris-aro: #34343B;
+  --crm-t-azul: #111D3A; --crm-t-azul-tx: #93B1FF; --crm-t-azul-aro: #263A70;
+  --crm-t-rojo: #2C1414; --crm-t-rojo-tx: #F59E95; --crm-t-rojo-aro: #5A2424;
+  --s-velo: rgba(0, 0, 0, 0.55);
+}
+.crm-piel[data-tema='oscuro'] input, .crm-piel[data-tema='oscuro'] select, .crm-piel[data-tema='oscuro'] textarea {
+  background: var(--crm-suave); color: var(--crm-tinta); border-color: var(--crm-linea-2);
 }

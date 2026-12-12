@@ -16,13 +16,13 @@ import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
 const TINTA = 'var(--s-tinta)'
 const GRIS = 'var(--s-apoyo)'
 const ACCION = 'var(--s-accion)'
-const COLOR = { verde: '#15803D', ambar: '#B45309', rojo: '#B91C1C', gris: GRIS }
+const COLOR = { verde: 'var(--crm-bien)', ambar: 'var(--crm-aviso-tinta)', rojo: 'var(--crm-mal-tinta)', gris: GRIS }
 const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16 }
 const th: CSSProperties = { textAlign: 'left', fontWeight: 500, color: GRIS, fontSize: 12, padding: '6px 8px', borderBottom: '1px solid var(--s-borde-decorativo)' }
 const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid var(--crm-suave-2)', fontSize: 13, color: TINTA }
 const tdN: CSSProperties = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
 const boton = (principal: boolean): CSSProperties => ({
-  border: principal ? 0 : '1px solid #CBD5E1', background: principal ? ACCION : '#fff', color: principal ? '#fff' : TINTA,
+  border: principal ? 0 : '1px solid var(--s-borde-decorativo)', background: principal ? ACCION : 'var(--s-superficie)', color: principal ? '#fff' : TINTA,
   borderRadius: 6, padding: '7px 12px', fontSize: 13, cursor: 'pointer',
 })
 const n = (x: number) => x.toLocaleString('es-ES')
@@ -69,7 +69,7 @@ export default function CopiaPage() {
         )}
       </section>
       {avisosDe(e).length > 0 && (
-        <section style={{ ...caja, borderColor: '#F5D0A9', background: '#FFFBF5' }} data-testid="copia-sin-permiso">
+        <section style={{ ...caja, borderColor: 'var(--crm-t-ambar-aro)', background: 'var(--crm-aviso)' }} data-testid="copia-sin-permiso">
           <h2 style={{ fontSize: 14, margin: '0 0 6px', color: COLOR.ambar }}>Lo que Bitrix24 no deja leer con la clave de la conexión</h2>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{avisosDe(e).map((a, i) => <li key={i}>{a}</li>)}</ul>
           <p style={{ fontSize: 12, color: GRIS, margin: '6px 0 0' }}>Lo demás se copia igual. Al dar el permiso en Bitrix24, la siguiente pasada lo trae.</p>
