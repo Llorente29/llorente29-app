@@ -315,7 +315,7 @@ function Panel({ cuenta, abierto, persona, cerrar }: {
   const q = useQuery({ queryKey: ['crm', cuenta, 'informes', 'detalle', abierto.filtro], queryFn: () => api.leerDetalle(cuenta, abierto.filtro) })
   const d = q.data
   return (
-    <aside role="dialog" aria-label={abierto.titulo}
+    <aside role="dialog" aria-modal="true" aria-label={abierto.titulo}
       style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 'min(480px, 100vw)', background: 'var(--s-superficie)', borderLeft: '1px solid var(--s-borde-decorativo)',
         boxShadow: '-8px 0 24px rgba(23,36,67,0.08)', padding: 20, overflowY: 'auto', zIndex: 50 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

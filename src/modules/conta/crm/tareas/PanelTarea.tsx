@@ -250,7 +250,7 @@ export default function PanelTarea(props: {
 function Marco({ titulo, alCerrar, children }: { titulo?: ReactNode; alCerrar: () => void; children: ReactNode }) {
   return (
     <div className="tar-velo" onMouseDown={(e) => { if (e.target === e.currentTarget) alCerrar() }}>
-      <aside className="tar-panel" role="dialog" aria-label="Tarea">
+      <aside className="tar-panel" role="dialog" aria-modal="true" aria-label="Tarea">
         <div className="tar-panel-cabecera">
           <div style={{ flex: 1, minWidth: 0 }}>{titulo}</div>
           <button className="tar-icono" aria-label="Cerrar la tarea" onClick={alCerrar}><X size={18} /></button>
