@@ -3,7 +3,7 @@
 // R23i · Lo que necesita «Facturar el mes» para pintarse en el paso 4 con «Facturar con Sumied» encendido: lo de la e2e del
 // R22/R23 (tests/e2e/conta/r23/emitir.spec.ts, `simular`), tal cual, y la numeración de Sumied encendida. No es una prueba:
 // solo simula la base y Cegid (page.route), con datos inventados (T11).
-import type { Page, Route } from '@playwright/test'
+import { expect, type Page, type Route } from '@playwright/test'
 
 export type Fila = Record<string, unknown>
 export const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -13,6 +13,16 @@ const LARGO = 'GESTION LABORAL Y FISCAL MENSUAL DE LA EMPRESA DE PRUEBA'
 const LABORAL_PARTE = 'GESTION LABORAL TRABAJADOR UNO Y TRABAJADORA DOS'
 const LABORAL_NO_PARTE = 'GESTION LABORAL TRABAJADOR TRES Y TRABAJADORA CUATRO'
 const TRAMITE = 'OTROS TRAMITES CONSTITUCION SOCIEDAD'
+
+/** F3 · Con «Facturar con Sumied», la pantalla abre en «1 Lo cobrado»: revisar, emitir, comprobar y enviar están en «3 Revisar y emitir». */
+export async function alPaso3(page: Page) {
+  await page.locator('[data-prueba="f3-paso-3"]').click({ timeout: 40_000 })
+}
+/** F3 · Lo que antes era «Paso N de 5»: dentro de «3 Revisar y emitir», el paso N de siempre es el activo. */
+export async function pasoActivo(page: Page, n: number) {
+  await alPaso3(page)
+  await expect(page.locator(`[data-prueba="paso-${n}"]`)).toHaveAttribute('data-activo', 'si', { timeout: 30_000 })
+}
 
 export async function simularFacturarMes(page: Page, Q: string) {
   await simular(page, Q)

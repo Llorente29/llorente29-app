@@ -118,7 +118,7 @@ export function MarcoTresPasos(p: PropsMarco) {
             <div className="f3-pie">
               <div>En cada fila:<span className="f3-regla">Cobrado = Facturado + Listo para emitir + Falta decidir</span>Pulsa cualquier cifra para ver sus cobros.</div>
               <div data-prueba="apartado">{p.lo.apartado.length
-                ? <>Apartado: {n(p.lo.apartado.length, 'movimiento', 'movimientos')}, {euros(apartadoCent)}, {soloNoCliente ? (p.lo.apartado.length === 1 ? 'no es de un cliente' : 'no son de clientes') : 'no se facturan (no son de clientes o son suplidos)'} · <button type="button" className="f3-enlace" data-prueba="ver-apartado" onClick={() => setVerApartado(true)}>ver</button></>
+                ? <>Apartado: {n(p.lo.apartado.length, 'movimiento', 'movimientos')}, {euros(apartadoCent)}, {soloNoCliente ? (p.lo.apartado.length === 1 ? 'no es de un cliente' : 'no son de clientes') : 'no son de clientes o son suplidos (no llevan factura de servicio)'} · <button type="button" className="f3-enlace" data-prueba="ver-apartado" onClick={() => setVerApartado(true)}>ver</button></>
                 : 'Apartado: ninguno. Todo lo cobrado es de clientes.'}</div>
             </div>
           </section>
@@ -210,7 +210,7 @@ function PanelApartado({ lista: viva, alDeshacer, alCerrar }: { lista: readonly 
           return (
             <tr key={`${a.clave}|${a.porque}`} data-prueba="apartado-fila">
               <td>{dia(a.fecha)}</td>
-              <td>{a.texto}<small>{a.porque === 'suplido' ? 'Suplido recibido: no se factura hasta que acabe el trámite' : 'No es de un cliente'}</small>
+              <td>{a.texto}<small>{a.porque === 'suplido' ? 'Suplidos (no llevan factura de servicio)' : 'No es de un cliente'}</small>
                 {f && <small className="f3-frase" data-tono={f.estado} role="status" data-prueba="frase-deshacer">{f.frase}</small>}</td>
               <td className="f3-num">{euros(a.cent)}</td>
               <td>{a.deshacer.que === 'sin_vuelta'

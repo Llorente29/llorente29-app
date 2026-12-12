@@ -22,7 +22,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
-import { objeto, simularFacturarMes, type Fila } from './facturarMes'
+import { alPaso3, objeto, simularFacturarMes, type Fila } from './facturarMes'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -155,6 +155,8 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] 
     await simularFacturarMes(page, Q)
     const e = await simularEnvio(page)
     await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
+    // F3 · «Enviar las facturas» está en «3 Revisar y emitir».
+    await alPaso3(page)
     await page.locator('[data-prueba="abrir-envio"]').getByRole('button', { name: 'Enviar las facturas' }).click({ timeout: 40_000 })
     const pantalla = page.locator('[data-prueba="enviar-facturas"]')
     await expect(page.getByRole('heading', { level: 1, name: 'Enviar las facturas de noviembre' })).toBeVisible({ timeout: 30_000 })

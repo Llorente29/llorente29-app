@@ -119,7 +119,7 @@ export function loCobrado(e: EntradaLoCobrado): LoCobrado {
     const no = tomar(p.noCobroCent ?? 0)
     if (no) { apartado.push({ clave: c.clave, fecha: c.fecha, cent: no, texto: c.texto ?? 'Movimiento del banco', porque: 'no_es_cliente', deshacer: { que: 'sin_vuelta', clave: c.clave } }) }
     const sup = tomar(p.suplidoRecibidoCent ?? 0)
-    if (sup) { apartado.push({ clave: c.clave, fecha: c.fecha, cent: sup, texto: `${base.quien} · suplido recibido`, porque: 'suplido', deshacer: { que: 'suplido_banco', clave: c.clave } }) }
+    if (sup) { apartado.push({ clave: c.clave, fecha: c.fecha, cent: sup, texto: `${base.quien} · suplido`, porque: 'suplido', deshacer: { que: 'suplido_banco', clave: c.clave } }) }
     const simp = tomar(p.simplificadaCent ?? 0)
     if (simp) poner(f, 'listo', { ...base, clave: `${c.clave}:simplificada`, cent: simp, deAntes: null })
     if (resto > 0) poner(f, p.estado === 'listo' && resto === t ? 'listo' : 'falta', { ...base, clave: c.clave, cent: resto, deAntes: null })
