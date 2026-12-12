@@ -7,6 +7,8 @@
 //   embudos, etapas y usuarios, y de cada tipo lo cambiado desde su cursor (de 50 en 50, una petición cada 500 ms,
 //   como mucho ~100 s por pasada: la carga inicial se reparte en varias), lo guarda en el crudo, lo proyecta al núcleo
 //   y suelta la cuenta con los cursores nuevos (conta_crm_bitrix_terminar).
+//   CRM07: guarda también la definición de los campos de cada tipo y, de cada negociación nueva o cambiada, sus
+//   líneas de producto (el servicio que se cobra), en conta_crm_bitrix_crudo con tipo «campos» y «productos».
 //
 // SOLO LEE Bitrix24 (copia.ts · METODOS_DE_LECTURA). Usa la dirección del webhook ENTRANTE de la conexión (url_ref);
 // la dirección para escribir de la conexión no se toca. Una cuenta de demo solo lee el Bitrix24 de pruebas (salida.ts · puerta).
@@ -17,7 +19,8 @@ import { puedeLeer, type Entorno } from '../conta-bitrix-leer/salida.ts'
 import { portalDe } from '../conta-bitrix-leer/lectura.ts'
 import {
   FUENTES_FIJAS, METODOS_DE_LECTURA, camposQueSePiden, campoNifDelMapa, cierreDe, cursorNuevo, etapaDe, filasDe, fuenteDeProceso,
-  normalizar, peticionDeCambios, peticionDeSesiones, chatDeSesion, mensajesDeHistorial, procesosDeEstados, categoriasDeEtapas, siguiente, type Fuente, type MetodoDeLectura,
+  normalizar, peticionDeCambios, peticionDeSesiones, chatDeSesion, mensajesDeHistorial, procesosDeEstados, categoriasDeEtapas, siguiente,
+  peticionDeProductos, peticionDeProductosDeUna, productosPorNegociacion, lineasDeLasPedidas, camposParaGuardar, type Fuente, type MetodoDeLectura,
 } from './copia.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -26,7 +29,9 @@ const CRON = Deno.env.get('CRON_SECRET') ?? ''
 const ESPERA_MS = 500
 const PRESUPUESTO_MS = 100_000
 /** Las conversaciones tienen 15 s más que las fichas, para que una carga de fichas larga no las deje siempre atrás. */
-const CHATS_EXTRA_MS = 15_000
+const CHATS_EXTRA_MS = 25_000
+/** CRM07 · Las líneas de producto, 10 s más que las fichas (antes que las conversaciones). */
+const PRODUCTOS_EXTRA_MS = 10_000
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -147,6 +152,42 @@ async function copiarChats(db: SupabaseClient, bx: Bitrix, cuenta: string, curso
   return r
 }
 
+/**
+ * CRM07 · Las líneas de producto de las negociaciones que no se han mirado desde su último cambio
+ * (conta_crm_bitrix_productos_pendientes), de 50 en 50. Si el portal no acepta varias negociaciones en el filtro,
+ * se piden de una en una.
+ */
+async function copiarProductos(db: SupabaseClient, bx: Bitrix, cuenta: string, agotado: () => boolean) {
+  const r = { negociaciones: 0, lineas: 0, de_una_en_una: false, cortada: false }
+  for (let vuelta = 0; vuelta < 200; vuelta++) {
+    if (agotado()) { r.cortada = true; break }
+    const pend = await rpc<{ id: string; huella: string }[]>(db, 'conta_crm_bitrix_productos_pendientes', { p_cuenta: cuenta, p_max: 50 })
+    if (!pend?.length) break
+    const ids = pend.map((p) => p.id)
+    let lineas: Record<string, unknown>[] = []
+    if (!r.de_una_en_una) {
+      try {
+        let start: number | null = 0
+        while (start !== null) { const p = peticionDeProductos(ids, start); const pag = await bx.leer(p.metodo, p.cuerpo); lineas.push(...filasDe(pag)); start = siguiente(pag) }
+        if (!lineasDeLasPedidas(ids, lineas)) r.de_una_en_una = true
+      } catch (e) { if (sinPermiso(e)) throw e; r.de_una_en_una = true }
+    }
+    if (r.de_una_en_una) {
+      lineas = []
+      for (const id of ids) {
+        if (agotado()) { r.cortada = true; break }
+        let start: number | null = 0
+        while (start !== null) { const p = peticionDeProductosDeUna(id, start); const pag = await bx.leer(p.metodo, p.cuerpo); lineas.push(...filasDe(pag)); start = siguiente(pag) }
+      }
+      if (r.cortada) break
+    }
+    const filas = productosPorNegociacion(pend, lineas)
+    await rpc(db, 'conta_crm_bitrix_guardar_dato', { p_cuenta: cuenta, p_tipo: 'productos', p_filas: filas })
+    r.negociaciones += filas.length; r.lineas += lineas.length
+  }
+  return r
+}
+
 async function pasada(db: SupabaseClient, cuenta: string) {
   const inicio = Date.now()
   const empezar = await rpc<{ cursores: Record<string, { desde?: string | null }> } | null>(db, 'conta_crm_bitrix_empezar', { p_cuenta: cuenta, p_minutos: 4 })
@@ -171,6 +212,7 @@ async function pasada(db: SupabaseClient, cuenta: string) {
     bx = new Bitrix(c.url)
 
     const fuentes = await leerEstructura(db, bx, cuenta, avisos)
+    const definiciones: Record<string, unknown>[] = []
     for (const f of fuentes) {
       if (Date.now() - inicio > PRESUPUESTO_MS) { alDia = false; break }
       try {
@@ -178,6 +220,7 @@ async function pasada(db: SupabaseClient, cuenta: string) {
           ? (await bx.leer(`crm.${f.tipo}.fields` as MetodoDeLectura)).result as Record<string, { type?: string; title?: string; formLabel?: string; listLabel?: string }>
           : ((await bx.leer('crm.item.fields', { entityTypeId: f.entityTypeId })).result as { fields?: Record<string, { type?: string; title?: string }> })?.fields ?? {}
         const { select, fuera } = camposQueSePiden(campos)
+        definiciones.push({ id: f.tipo, n: {}, datos: camposParaGuardar(campos) })
         // Desde el cursor (incluido), en orden de modificación: lo visto hasta donde se llegue avanza el cursor.
         const desde = cursores[f.tipo]?.desde ?? null
         let visto = desde
@@ -202,8 +245,18 @@ async function pasada(db: SupabaseClient, cuenta: string) {
         avisos.push(`${f.nombrePlural}: la clave de Bitrix24 no tiene permiso (${mensaje(e)})`)
       }
     }
+    if (definiciones.length) await rpc(db, 'conta_crm_bitrix_guardar_dato', { p_cuenta: cuenta, p_tipo: 'campos', p_filas: definiciones })
     resumen.proyectado = await rpc(db, 'conta_crm_bitrix_proyectar', { p_cuenta: cuenta, p_max: 5000 })
     if ((resumen.proyectado as { quedan?: number })?.quedan) alDia = false
+
+    // CRM07 · Las líneas de producto de las negociaciones nuevas o cambiadas (el servicio que se cobra).
+    try {
+      resumen.productos = await copiarProductos(db, bx, cuenta, () => Date.now() - inicio > PRESUPUESTO_MS + PRODUCTOS_EXTRA_MS)
+      if ((resumen.productos as { cortada?: boolean }).cortada) alDia = false
+    } catch (e) {
+      if (!sinPermiso(e)) throw e
+      avisos.push(`líneas de producto de las negociaciones: la clave de Bitrix24 no tiene permiso (${mensaje(e)})`)
+    }
 
     // CRM06 · Las conversaciones de WhatsApp de los canales abiertos, después de las fichas (para pegarlas a la suya).
     try {
