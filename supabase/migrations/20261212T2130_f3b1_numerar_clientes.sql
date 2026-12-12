@@ -10,7 +10,8 @@
 --      nuevo: «posible el mismo», y decide una persona.
 --   5. Numerar es una acción con su registro (conta_cliente_numeracion: quién, cuándo, qué número, por qué y en qué tanda). Lo que
 --      ya tiene número no se toca (el update lleva «codigo_cliente is null»).
--- Sin NIF en la ficha no se puede saber si está en Cegid: no se numera («Le falta el NIF en la ficha»).
+-- Sin NIF en la ficha no se puede saber si está en Cegid: no se numera («Le falta el NIF en la ficha»). Y una ficha cuyo cliente de
+-- GoCardless ya está en otra ficha con número (el mismo cliente dos veces) tampoco: decide una persona.
 -- AÑADE: una tabla y siete funciones nuevas. No cambia ninguna función que exista ni toca filas al aplicarse: numerar es una
 -- acción que se lanza después (conta_clientes_numerar), con su deshacer (conta_clientes_numerar_deshacer). Nada en el camino
 -- del pedido. Se puede pasar dos veces.
@@ -85,8 +86,9 @@ begin
 end $$;
 
 -- Qué le toca a una ficha (sin escribir nada): su clase, el número que le daría Sumied y los clientes de Cegid que lo explican.
---   tiene_numero (con «distinto_de_cegid» si en Cegid su NIF tiene otro número), sin_nif, varios_en_cegid, numero_de_otra_ficha,
---   subcuenta_de_otro, coincide_cegid, posible_el_mismo, nuevo, no_cabe. Con el motivo en palabras de oficina.
+--   tiene_numero (con «distinto_de_cegid» si en Cegid su NIF tiene otro número), sin_nif, otra_ficha_gc (su cliente de GoCardless
+--   ya está en otra ficha con número), varios_en_cegid, numero_de_otra_ficha, subcuenta_de_otro, coincide_cegid, posible_el_mismo,
+--   nuevo, no_cabe. Con el motivo en palabras de oficina.
 create or replace function public._conta_cliente_clase(p_company uuid, p_party uuid)
 returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare v_cod int; v_nif text; v_cods int[]; v_cerca int[]; v_otra uuid; v_sig int; v_pre text; v_d int;
@@ -106,6 +108,13 @@ begin
     return jsonb_build_object('clase', 'tiene_numero', 'codigo', v_cod);
   end if;
   if v_nif is null then return jsonb_build_object('clase', 'sin_nif', 'motivo', 'Le falta el NIF en la ficha.'); end if;
+  -- Su cliente de GoCardless ya está en otra ficha con número (dos fichas para el mismo cliente): no se le da otro a ciegas.
+  select o.codigo_cliente into v_sig from public.conta_cobro_cliente c join public.conta_cobro_cliente o on o.company_id = c.company_id and o.gc_cliente_id = c.gc_cliente_id and o.party_id <> c.party_id
+   where c.company_id = p_company and c.party_id = p_party and c.gc_cliente_id is not null and o.codigo_cliente is not null order by o.codigo_cliente limit 1;
+  if v_sig is not null then
+    return jsonb_build_object('clase', 'otra_ficha_gc', 'otro', v_sig,
+      'motivo', format('Su cliente de GoCardless también está en la ficha del cliente %s: revisa cuál es la buena.', v_sig));
+  end if;
   if array_length(v_cods, 1) > 1 then
     return jsonb_build_object('clase', 'varios_en_cegid', 'cegid', to_jsonb(v_cods),
       'motivo', format('Su NIF está en %s clientes de Cegid (%s): elige cuál es.', array_length(v_cods, 1), array_to_string(v_cods, ', ')));
@@ -173,6 +182,7 @@ begin
            'posible_el_mismo', count(*) filter (where k->>'clase' = 'posible_el_mismo'), 'sin_nif', count(*) filter (where k->>'clase' = 'sin_nif'),
            'varios_en_cegid', count(*) filter (where k->>'clase' = 'varios_en_cegid'), 'numero_de_otra_ficha', count(*) filter (where k->>'clase' = 'numero_de_otra_ficha'),
            'subcuenta_de_otro', count(*) filter (where k->>'clase' = 'subcuenta_de_otro'), 'no_cabe', count(*) filter (where k->>'clase' = 'no_cabe'),
+           'otra_ficha_gc', count(*) filter (where k->>'clase' = 'otra_ficha_gc'),
            'distinto_de_cegid', count(*) filter (where k->>'hallazgo' = 'distinto_de_cegid'))
     into v_filas, v_hall, v_res from x;
   v_sig := public._conta_cliente_siguiente(p_company);
