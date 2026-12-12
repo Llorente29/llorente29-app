@@ -93,7 +93,7 @@ declare e record; v jsonb;
 begin
   for e in select x.empresa, x.nombre, x.lote from (values
              ('58e574ec-012a-4483-9f5b-3501cc023ba4'::uuid, 'QBO', '7dc63e91-4ef6-44c0-bdb0-c3b01a89b286'::uuid),
-             ('dc43e21d-2992-4eb3-a378-c867f86d6644'::uuid, 'Anny', '2772921a-2743-43cf-b611-a4b26f2b3681'::uuid)) x(empresa, nombre, lote)
+             ('dc43e21d-2992-4eb3-a378-c867f86d6644'::uuid, 'autónoma', '2772921a-2743-43cf-b611-a4b26f2b3681'::uuid)) x(empresa, nombre, lote)
             join public.company c on c.id = x.empresa loop
     v := public._conta_clientes_numerar_lote(e.empresa, e.lote, 'Julio (12/12/2026 23:40) · tanda f3b1n');
     raise notice 'F3b-1n · % (lote %): % con su número de Cegid %, % nuevas %, sin numerar por clase %',

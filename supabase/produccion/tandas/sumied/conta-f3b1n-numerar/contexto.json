@@ -2,7 +2,7 @@
  "_que": "F3b-1n · contexto escrito a mano con lo medido en producción en solo lectura el 12/12 (22:50Z): la 2345 crea tres funciones que no existen (_conta_clientes_numerar_lote, _conta_clientes_numeros_sanos, _conta_clientes_lote_quitar) y, al aplicarse, da número a fichas de conta_cobro_cliente que existen (QBO 490 fichas, 64 sin número: 1 coincide con Cegid y 24 nuevas; la autónoma 515, 240 sin número: 19 nuevas) y apunta cada una en conta_cliente_numeracion (4 filas, todas de QBO). Escribe sobre filas que existen: autorizo. Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-12T22:50Z",
  "tanda": {
-  "supabase/migrations/20261212T2345_f3b1n_numerar_fichas.sql": "cfdb1e1684f71de052cdd9b57d63a235"
+  "supabase/migrations/20261212T2345_f3b1n_numerar_fichas.sql": "8904cdf4901957bb4cc3c8e9441aeb2c"
  },
  "contexto": {
   "tablas": [
