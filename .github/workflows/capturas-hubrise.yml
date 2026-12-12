@@ -1,0 +1,167 @@
+name: Capturas HubRise en staging-conta
+run-name: "capturas hubrise · ${{ github.ref_name }} · ${{ github.sha }}"
+
+# QUÉ HACE (HR2, 12/12)
+# Copia mínima de video-staging-conta.yml: las mismas tres guardas, el mismo
+# carril (la copia de las cuentas de prueba, que se borra al acabar) y la
+# salida en la rama aparte video-salida/<rama>. En vez de grabar un vídeo,
+# siembra en el carril los datos inventados de scripts/capturas-hubrise y saca
+# las capturas para la página de integraciones de HubRise (2560×1600).
+# El modo (reconocer | capturar) lo dice scripts/capturas-hubrise/modo.txt.
+# NADA DE PRODUCCIÓN: solo el secreto de staging.
+
+on:
+  push:
+    branches: ['claude/hr2-capturas-hubrise']
+    paths:
+      - 'scripts/capturas-hubrise/**'
+      - '.github/workflows/capturas-hubrise.yml'
+
+concurrency:
+  group: capturas-hubrise-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  PGCONNECT_TIMEOUT: '15'
+  STAGING_REF: oseymswjlzplqoxrfjzi
+  PROD_REF: xzmpnchlguibclvxyynt
+  VITE_SUPABASE_URL: https://oseymswjlzplqoxrfjzi.supabase.co
+  VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9zZXltc3dqbHpwbHFveHJmanppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4ODYzNzUsImV4cCI6MjEwNjQ2MjM3NX0.xszvWohb2R7MWidy1ZsIL0IZg2E55aQSFRc1WX8A4js
+
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARRIL_MAX: ${{ vars.E2E_CARRILES || '2' }}
+      CARRIL_YO: "capturas hubrise · run ${{ github.run_id }}/${{ github.run_attempt }} · ${{ github.ref_name }}"
+      SALIDA: ${{ github.workspace }}/video-salida
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Guarda 1 y 2 · el secreto apunta a staging-conta y no a producción
+        timeout-minutes: 5
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DB_URL:-}" ]; then echo "::error::Falta STAGING_CONTA_DB_URL."; exit 1; fi
+          python3 - <<'PY'
+          import os, urllib.parse
+          u = urllib.parse.urlsplit(os.environ["DB_URL"])
+          for parte in (os.environ["DB_URL"], u.password, u.username, u.hostname):
+              if parte:
+                  print(f"::add-mask::{parte}")
+          PY
+          case "$DB_URL" in *"$PROD_REF"*) echo "::error::La URL apunta a PRODUCCIÓN."; exit 1 ;; esac
+          case "$DB_URL" in *"$STAGING_REF"*) echo "La URL es de staging-conta." ;; *) echo "::error::La URL no es de staging-conta."; exit 1 ;; esac
+
+      - name: Instalar psql 17
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common fonts-dejavu-core >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dependencias
+        run: npm ci
+
+      - name: Build contra staging-conta
+        run: npm run build
+
+      - name: Navegador de Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Guarda 3 · al otro lado no hay cuentas de producción
+        timeout-minutes: 5
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+        run: |
+          set -euo pipefail
+          r=$(psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "select count(*) from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710','00000000-0000-0000-0000-000000000001')")
+          if [ "$r" != "0" ]; then echo "::error::Al otro lado hay cuentas de producción. Abortado."; exit 1; fi
+
+      - name: Carril · esperar su turno y coger uno
+        timeout-minutes: 30
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scripts/e2e/carril.sh coger
+          echo "E2E_CARRIL=$(cat "$RUNNER_TEMP/carril/numero")" >> "$GITHUB_ENV"
+
+      - name: Carril · clonar las cuentas de prueba (con la contraseña de un solo uso)
+        timeout-minutes: 30
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+        run: |
+          set -euo pipefail
+          python3 scripts/video/carril-unicos.py scripts/e2e/carril/clonar.sql
+          CLAVE=$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)
+          echo "::add-mask::$CLAVE"
+          echo "CLAVE_PRUEBAS=$CLAVE" >> "$GITHUB_ENV"
+          BARRERA_QUE=clonar scripts/e2e/carril.sh barrera-entrar
+          scripts/e2e/carril.sh plantilla-coger
+          scripts/e2e/carril.sh borrar
+          CLAVE_PRUEBAS="$CLAVE" scripts/e2e/carril.sh clonar
+          scripts/e2e/carril.sh barrera-salir
+          CLAVE_PRUEBAS="$CLAVE" node scripts/e2e/carril-entrar.mjs "$E2E_CARRIL"
+
+      - name: Sembrar y capturar (con la barrera de staging cogida mientras dura)
+        timeout-minutes: 25
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$SALIDA"
+          MODO=$(grep -v '^\s*#' scripts/capturas-hubrise/modo.txt | head -1 | tr -d '[:space:]')
+          echo "Modo: $MODO"
+          npx vite preview --port 4173 --strictPort --host 127.0.0.1 > "$RUNNER_TEMP/vite.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4173 > /dev/null && break; sleep 1; done
+          BARRERA_QUE=video scripts/e2e/carril.sh barrera-entrar
+          trap 'scripts/e2e/carril.sh barrera-salir || true' EXIT
+          CUENTA=$(node -e "import('./scripts/e2e/carril.mjs').then(m=>console.log(m.enCarril('c01a0000-0000-4000-8000-00000000000a',+process.env.E2E_CARRIL)))")
+          export CAPT_CUENTA="$CUENTA"
+          psql "$DB_URL" -X -v cuenta="$CUENTA" -f scripts/capturas-hubrise/reconocer.sql > "$SALIDA/reconocer-antes.txt" 2>&1 || true
+          if [ "$MODO" = "capturar" ]; then
+            psql "$DB_URL" -X -1 -v ON_ERROR_STOP=1 -v cuenta="$CUENTA" -f scripts/capturas-hubrise/sembrar.sql > "$SALIDA/sembrar.txt" 2>&1 || { cat "$SALIDA/sembrar.txt"; exit 1; }
+            psql "$DB_URL" -X -v cuenta="$CUENTA" -f scripts/capturas-hubrise/reconocer.sql > "$SALIDA/reconocer-despues.txt" 2>&1 || true
+          fi
+          node scripts/capturas-hubrise/capturas.mjs "$MODO" "$SALIDA"
+
+      - name: Carril · borrar y soltar (pase lo que pase)
+        if: always()
+        timeout-minutes: 15
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+        run: |
+          [ -s "$RUNNER_TEMP/carril/guardian.pid" ] || [ -s "$RUNNER_TEMP/carril/numero" ] || { echo "No llegó a coger carril."; exit 0; }
+          scripts/e2e/carril.sh soltar
+
+      - name: Publicar en video-salida/<rama> (fuera de cualquier PR)
+        if: always()
+        run: |
+          set -euo pipefail
+          [ -d "$SALIDA" ] || exit 0
+          RAMA="video-salida/${GITHUB_REF_NAME//\//-}"
+          cd "$SALIDA"
+          git init -q -b salida
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Capturas HubRise · ${GITHUB_REF_NAME} · ${GITHUB_SHA::8} · run ${GITHUB_RUN_ID}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "salida:refs/heads/$RAMA"
+          echo "### Publicado en \`$RAMA\`" >> "$GITHUB_STEP_SUMMARY"
