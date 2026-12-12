@@ -21,6 +21,8 @@ export function Modulos({ modulos, elegido, elegir }: {
       <ul className="k-modulos-lista">
         {LETRAS.map((x) => {
           const m = x.modulo ? modulos.find((y) => y.id === x.modulo) ?? null : null
+          // CRM07 · Lo que no es de ERP10 (el CRM) no sale apagado: o lo tiene, o no está.
+          if (x.soloSiSale && !m) return null
           const nombre = m && m.etiqueta !== x.nombre ? `${x.nombre} · ${m.etiqueta}` : x.nombre
           return (
             <li key={x.letra}>

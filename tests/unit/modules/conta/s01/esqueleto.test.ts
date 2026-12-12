@@ -142,7 +142,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
 
 describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
   it('el orden de la barra (tablero 0): (Clientes del despacho) · Inicio · Contabilidad · Ventas (V01: antes Facturación) · Compras y gastos · Bancos · Laboral · Impuestos · Contactos · (abajo) Ajustes', () => {
-    expect(PRODUCTOS.map((p) => p.etiqueta)).toEqual(['Clientes del despacho', 'Inicio', 'Contabilidad', 'Clientes y cuotas', 'Ventas', 'Compras y gastos', 'Bancos', 'Laboral', 'Impuestos', 'Contactos', 'Ajustes'])
+    expect(PRODUCTOS.map((p) => p.etiqueta)).toEqual(['Clientes del despacho', 'Inicio', 'Contabilidad', 'Clientes y cuotas', 'Ventas', 'Compras y gastos', 'Bancos', 'Laboral', 'Impuestos', 'Contactos', 'CRM', 'Ajustes'])
     expect(PRODUCTOS.filter((p) => p.abajo).map((p) => p.id)).toEqual(['ajustes'])
   })
   it('S02 · «Clientes del despacho», arriba del todo, solo en una cuenta que es asesoría', () => {
@@ -154,7 +154,7 @@ describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
   it('S02 · los grupos de la barra están previstos y no se pintan', () => {
     expect(PRODUCTOS.filter((p) => p.grupo).map((p) => [p.id, p.grupo])).toEqual([
       ['contabilidad', 'finanzas'], ['clientesCuotas', 'finanzas'], ['facturacion', 'finanzas'], ['compras', 'finanzas'], ['bancos', 'finanzas'],
-      ['laboral', 'personas'], ['impuestos', 'finanzas'], ['contactos', 'operaciones'],
+      ['laboral', 'personas'], ['impuestos', 'finanzas'], ['contactos', 'operaciones'], ['crm', 'operaciones'],
     ])
   })
   it('S02 · las páginas del mapa: Ventas (Facturas · Cobros · Liquidaciones · Cierres del día; Series, fuera hasta el S05) y Laboral (LS1)', () => {

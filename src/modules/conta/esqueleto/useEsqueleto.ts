@@ -11,11 +11,12 @@
 //   · Mientras se lee la empresa, nada de hostelería ni de Diez: mejor que
 //     salga un momento tarde que un momento de más.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { guardarPreferencias, leerContexto, leerPreferencias } from '@/modules/conta/services/esqueletoService'
 import { DE_SERIE, deNavegador, type Preferencias } from './preferencias'
 import type { Analitica, Contexto } from './productos'
 import { analiticaSabida } from './analiticaSabida'
+import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
 
@@ -99,10 +100,14 @@ export function useContextoEsqueleto(accountId: string | null, companyId: string
     return () => { vivo = false }
   }, [accountId, companyId, clave, vuelta])
   const alDia = estado.clave === clave
+  // CRM07 · El CRM en el menú es de la PERSONA (su perfil), no de la empresa: se suma aquí y lo ven los dos marcos.
+  const crm = useCrmEnElMenu()
+  const ctxBase = alDia ? estado.ctx : CONTEXTO_VACIO
+  const ctx = useMemo(() => (crm ? { ...ctxBase, crm: true } : ctxBase), [ctxBase, crm])
   // listo: ya se sabe lo de esta empresa (hasta entonces, lo de hostelería ni sale ni se niega).
   const deTemprana = temprana && temprana.clave === clave ? temprana : null
   return {
-    ctx: alDia ? estado.ctx : CONTEXTO_VACIO, error: alDia ? estado.error : null, listo: alDia && estado.error === null,
+    ctx, error: alDia ? estado.error : null, listo: alDia && estado.error === null,
     /**
      * F25 · Los ejes de analítica de esta empresa y si ya se saben: en cuanto se leen (antes que el resto del
      * contexto), o al acabar de leerlo (también si falla: entonces null, «como antes del S01»).

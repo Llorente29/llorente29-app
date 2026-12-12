@@ -1,0 +1,79 @@
+// src/modules/conta/crm/useCrmEnElMenu.ts
+//
+// CRM07 · Dónde vive el interruptor «el CRM en el menú» (menu.ts dice qué vale): en el perfil de la persona
+// (user_metadata, `sumied_crm`), copiado en este navegador para que el menú no parpadee al entrar. El mismo patrón que
+// el aspecto nuevo (piel/useAspecto.ts).
+//
+// Lo de este navegador solo vale mientras se lee el perfil: leído, manda el perfil (y si no dice nada, apagado). Así
+// otra persona que entre después en el mismo ordenador no hereda el menú de la anterior.
+//
+// Si el perfil no se puede guardar (sin red), queda en este navegador y se vuelve a intentar al siguiente cambio: nunca
+// falla la pantalla por esto.
+
+import { useEffect, useSyncExternalStore } from 'react'
+import { useLocation } from 'react-router-dom'
+import { supabase } from '@/lib/supabase'
+import { CLAVE_NAVEGADOR_CRM, CLAVE_PERFIL_CRM, crmDeLaDireccion, crmQueVale, type EstadoCrm } from './menu'
+
+const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
+const leerLocal = (k: string): string | null => { try { return almacen()?.getItem(k) ?? null } catch { return null } }
+const escribirLocal = (k: string, v: string) => { try { almacen()?.setItem(k, v) } catch { /* sin almacén */ } }
+
+let estado: EstadoCrm = crmQueVale({
+  direccion: typeof window === 'undefined' ? null : crmDeLaDireccion(window.location.search),
+  perfil: null,
+  navegador: leerLocal(CLAVE_NAVEGADOR_CRM),
+})
+const oyentes = new Set<() => void>()
+const avisar = () => oyentes.forEach((f) => f())
+let perfilLeido = false
+/** La persona ya lo ha cambiado en esta carga (por la dirección): lo del perfil, que puede llegar después y viejo, no lo pisa. */
+let cambiadoAqui = false
+
+async function guardarEnPerfil(valor: EstadoCrm) {
+  try {
+    if (!supabase) return
+    const { data } = await supabase.auth.getSession()
+    if (data.session) await supabase.auth.updateUser({ data: { [CLAVE_PERFIL_CRM]: valor } })
+  } catch { /* sin red: queda en este navegador */ }
+}
+
+/** Lo del perfil, una vez por carga: manda sobre lo del navegador (salvo que la dirección diga otra cosa, que se guarda). */
+function leerPerfil() {
+  if (perfilLeido || !supabase) return
+  perfilLeido = true
+  void supabase.auth.getSession().then(({ data }) => {
+    if (!data.session || cambiadoAqui) return
+    const perfil = data.session.user?.user_metadata?.[CLAVE_PERFIL_CRM]
+    const direccion = typeof window === 'undefined' ? null : crmDeLaDireccion(window.location.search)
+    const vale = crmQueVale({ direccion, perfil, navegador: null })
+    escribirLocal(CLAVE_NAVEGADOR_CRM, vale)
+    if (vale !== estado) { estado = vale; avisar() }
+    if (direccion && perfil !== direccion) void guardarEnPerfil(direccion)
+  }).catch(() => { /* sin sesión: lo del navegador */ })
+}
+
+function suscribir(f: () => void) {
+  oyentes.add(f)
+  leerPerfil()
+  return () => { oyentes.delete(f) }
+}
+
+/** Enciende o apaga el CRM en el menú de esta persona: al momento aquí, y en su perfil detrás. */
+export function cambiarCrmEnElMenu(valor: EstadoCrm) {
+  cambiadoAqui = true
+  if (valor === estado) { void guardarEnPerfil(valor); return }
+  estado = valor
+  escribirLocal(CLAVE_NAVEGADOR_CRM, valor)
+  avisar()
+  void guardarEnPerfil(valor)
+}
+
+/** ¿Sale el CRM en el menú de esta persona? Si la dirección trae `?crm=…`, lo aplica y lo guarda. */
+export function useCrmEnElMenu(): boolean {
+  const valor = useSyncExternalStore(suscribir, () => estado, () => estado)
+  const { search } = useLocation()
+  const pedido = crmDeLaDireccion(search)
+  useEffect(() => { if (pedido) cambiarCrmEnElMenu(pedido) }, [pedido])
+  return (pedido ?? valor) === 'encendido'
+}

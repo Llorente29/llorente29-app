@@ -1,0 +1,63 @@
+// CRM07 · El CRM en el menú: solo para quien lo tiene encendido en su perfil, en los dos marcos, con el nombre de MARCA_CRM.
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { CRM_DE_FABRICA, MARCA_CRM, PAGINAS_CRM, crmDeLaDireccion, crmQueVale } from '@/modules/conta/crm/menu'
+import { dondeEsta, productosVisibles, pestanasVisibles, type Contexto } from '@/modules/conta/esqueleto/productos'
+import { cintaVisible, MODULOS, modulosVisibles, sitioDe } from '@/modules/conta/nucleo/mapa'
+
+const NADA: Contexto = { hosteleria: false, diez: false, interruptores: new Set() }
+const TODO: Contexto = {
+  hosteleria: true, gestoria: true, diez: true, asesoria: true, demo: true, solo: false,
+  interruptores: new Set(['conta_facturacion', 'conta_laboral', 'conta_impuestos']),
+}
+
+describe('CRM07 · el interruptor de la persona', () => {
+  it('apagado de fábrica; la dirección manda, luego el perfil, luego el navegador', () => {
+    expect(CRM_DE_FABRICA).toBe('apagado')
+    expect(crmQueVale({ direccion: null, perfil: null, navegador: null })).toBe('apagado')
+    expect(crmQueVale({ direccion: null, perfil: 'encendido', navegador: 'apagado' })).toBe('encendido')
+    expect(crmQueVale({ direccion: 'apagado', perfil: 'encendido', navegador: null })).toBe('apagado')
+    expect(crmQueVale({ direccion: null, perfil: null, navegador: 'encendido' })).toBe('encendido')
+    // Lo que no se entiende, como si no estuviera.
+    expect(crmQueVale({ direccion: 'si', perfil: true, navegador: 1 })).toBe('apagado')
+  })
+  it('la dirección: ?crm=encendido / ?crm=apagado; lo demás no dice nada', () => {
+    expect(crmDeLaDireccion('?crm=encendido')).toBe('encendido')
+    expect(crmDeLaDireccion('?vista=motor&crm=apagado')).toBe('apagado')
+    expect(crmDeLaDireccion('?crm=1')).toBeNull()
+    expect(crmDeLaDireccion('')).toBeNull()
+  })
+})
+
+describe('CRM07 · nadie más lo ve', () => {
+  it('sin el interruptor, ni en la barra de hoy ni en el núcleo, aunque la cuenta lo tenga todo', () => {
+    for (const ctx of [NADA, TODO]) {
+      expect(productosVisibles(ctx).map((p) => p.id)).not.toContain('crm')
+      expect(modulosVisibles(ctx).map((m) => m.id)).not.toContain('crm')
+    }
+  })
+  it('con el interruptor, en los dos, con sus páginas', () => {
+    const conCrm = { ...NADA, crm: true }
+    const producto = productosVisibles(conCrm).find((p) => p.id === 'crm')
+    expect(producto?.etiqueta).toBe(MARCA_CRM.nombre)
+    expect(pestanasVisibles(producto!, conCrm).map((t) => t.etiqueta)).toEqual(PAGINAS_CRM.map((x) => x.etiqueta))
+    const modulo = modulosVisibles(conCrm).find((m) => m.id === 'crm')
+    expect(modulo?.etiqueta).toBe(MARCA_CRM.nombre)
+    expect(cintaVisible(modulo!, conCrm).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.etiqueta)))).toEqual(PAGINAS_CRM.map((x) => x.etiqueta))
+  })
+})
+
+describe('CRM07 · cada página lleva a una pantalla que existe', () => {
+  const rutas = readFileSync('src/modules/conta/module.tsx', 'utf8')
+  it('cada ruta del menú está montada en module.tsx', () => {
+    for (const x of PAGINAS_CRM) expect(rutas, x.ruta).toContain(`path: '${x.ruta.split('?')[0]}'`)
+  })
+  it('al entrar por la dirección se marca la suya, en los dos marcos', () => {
+    for (const [dir, id] of [['crm', 'bandeja'], ['crm/tareas', 'tareas'], ['crm/informes', 'informes'], ['crm/copia-bitrix', 'copiaBitrix']] as const) {
+      expect(dondeEsta(`/conta/${dir}`)?.pestana?.id, dir).toBe(`crm.${id}`)
+      const s = sitioDe(dir)
+      expect(s?.tipo === 'cinta' && [s.modulo.id, s.boton.id], dir).toEqual(['crm', `crm.${id}`])
+    }
+    expect(MODULOS.filter((m) => m.id === 'crm')).toHaveLength(1)
+  })
+})
