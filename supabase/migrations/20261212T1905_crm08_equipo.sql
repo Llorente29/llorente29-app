@@ -171,12 +171,13 @@ revoke all on function public.conta_crm_equipo(uuid) from public, anon;
 grant execute on function public.conta_crm_equipo(uuid) to authenticated, service_role;
 
 -- ── 5 · Las fotos, para quien es de la cuenta (si existe storage: la base local no lo tiene) ─────────────────────
+-- Sin «execute» (el analizador ve la política) y con el nombre de la función sin esquema: es la condición de la
+-- política, no se ejecuta al aplicar (search_path = public la resuelve al crearla).
 do $$
 begin
   if to_regclass('storage.objects') is null then return; end if;
-  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'conta_crm_equipo_leer') then
-    execute $p$create policy conta_crm_equipo_leer on storage.objects for select to authenticated
-      using (bucket_id = 'conta-crm' and (storage.foldername(name))[2] = 'equipo'
-             and (storage.foldername(name))[1] = any (select a::text from unnest(public.current_user_account_ids()) a))$p$;
-  end if;
+  if exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'conta_crm_equipo_leer') then return; end if;
+  create policy conta_crm_equipo_leer on storage.objects for select to authenticated
+    using (bucket_id = 'conta-crm' and (storage.foldername(name))[2] = 'equipo'
+           and (storage.foldername(name))[1] = any (select a::text from unnest(current_user_account_ids()) a));
 end $$;
