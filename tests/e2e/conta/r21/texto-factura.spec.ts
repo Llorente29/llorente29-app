@@ -7,7 +7,8 @@
 //     texto de GoCardless legible («Aplazamiento de deuda Seguridad Social 17/11/26»), editable, con su ayuda en gris; como
 //     pasa de las 45 letras del título de ERP10, dice lo que se queda en el título.
 //   · «Confirmar este concepto» guarda el concepto y el texto (conta_cegid_elegir_concepto con p_texto) y lo dice con
-//     contenido: «Se facturará con el 0039 …: "…", 60,50 €.».
+//     contenido: «Se facturará con el 0039 …: "…", 60,50 €.». Era el único caso: el paso 2 queda hecho y abre el 3; la
+//     confirmación se ve en «Ver los 1 casos».
 //
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo que la pantalla LEE se simula (como en
 // facturar-mes.spec.ts), con datos inventados (T11). Nada se escribe: lo que se confirma lo contesta la simulación.
@@ -142,6 +143,10 @@ test('«Texto en la factura»: «Otro concepto» abre con el 0039 y el texto de 
   await texto.fill(`${TEXTO_LIMPIO} (aplazamiento)`)
   await texto.fill(TEXTO_LIMPIO)
   await caso.getByRole('button', { name: 'Confirmar este concepto' }).click()
+  // Resuelto el único caso, el paso 2 queda hecho y la pantalla pasa al 3: se vuelve a abrir para ver la confirmación.
+  await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 3 de 5')
+  expect(confirmados).toEqual([{ p_company: Q, p_que: 'cobro', p_gc_id: 'PM3', p_concepto: '0039', p_texto: TEXTO_LIMPIO }])
+  await page.getByRole('button', { name: /^Ver los 1 casos$/ }).click()
   await expect(caso.locator('[data-prueba="caso-hecho"]')).toContainText(`Se facturará con el 0039`)
   await expect(caso.locator('[data-prueba="caso-hecho"]')).toContainText(`: "${TEXTO_LIMPIO}", 60,50 €.`)
   await caso.scrollIntoViewIfNeeded()
