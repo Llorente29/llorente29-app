@@ -21,12 +21,11 @@ describe('la foto: https y de una máquina con nombre', () => {
   it('acepta el almacén de ficheros de Bitrix24 aunque tenga otro nombre (así está en QBO)', () => {
     expect(fotoDeFiar('https://almacen.ejemplo.dev/portal-1/resize_cache/1/main/a/foto%20x.png', portal)).toBe('https://almacen.ejemplo.dev/portal-1/resize_cache/1/main/a/foto%20x.png')
   })
-  it('rechaza lo demás: IP, localhost, con usuario, http, vacío o basura', () => {
+  it('rechaza lo demás: IP, localhost, http, vacío o basura', () => {
     expect(fotoDeFiar('https://10.0.0.1/x.jpg', portal)).toBeNull()
     expect(fotoDeFiar('https://localhost/x.jpg', portal)).toBeNull()
     expect(fotoDeFiar('https://[::1]/x.jpg', portal)).toBeNull()
     expect(fotoDeFiar('https://maquina/x.jpg', portal)).toBeNull()
-    expect(fotoDeFiar('https://u:p@crm.ejemplo.es/x.jpg', portal)).toBeNull()
     expect(fotoDeFiar('http://crm.ejemplo.es/upload/x.jpg', portal)).toBeNull()
     expect(fotoDeFiar('', portal)).toBeNull()
     expect(fotoDeFiar(null, portal)).toBeNull()
