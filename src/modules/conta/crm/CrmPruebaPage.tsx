@@ -6,9 +6,11 @@
 // probarlas con una ficha sin efectos y pausarlas todas. Cada botón dice en pantalla lo que ha pasado (regla 8).
 import { diaYHora } from '@/lib/fechas'
 import { useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/crm/api'
 import Bandeja from '@/modules/conta/crm/Bandeja'
+import { Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
 import {
   columnasDelEmbudo, fraseDeRegla, problemasDeRegla, type Accion, type Disparador, type Ficha, type Nombres,
 } from '@/modules/conta/crm/modelo'
@@ -44,6 +46,14 @@ export default function CrmPruebaPage() {
     const q = new URLSearchParams(window.location.search)
     return q.get('vista') === 'motor' || q.has('ficha') ? 'motor' : 'bandeja'
   })
+  // CRM09 · El menú propio del CRM cambia ?vista= sin volver a montar la pantalla: la pestaña sigue a la dirección.
+  const { search } = useLocation()
+  const [busquedaVista, setBusquedaVista] = useState(search)
+  if (search !== busquedaVista) {
+    setBusquedaVista(search)
+    const q = new URLSearchParams(search)
+    setPestana(q.get('vista') === 'motor' || q.has('ficha') ? 'motor' : 'bandeja')
+  }
 
   const columnas = useMemo(() => columnasDelEmbudo(pasos.data ?? [], fichas.data ?? []), [pasos.data, fichas.data])
   const nombres: Nombres = {
@@ -55,42 +65,26 @@ export default function CrmPruebaPage() {
   if (!cuenta) return <p style={{ padding: 24 }}>Cargando la cuenta…</p>
   if (objetos.isError) return <p style={{ padding: 24, color: '#B91C1C' }}>{(objetos.error as Error).message}</p>
 
-  const pestanas = (
-    <div role="tablist" aria-label="CRM" style={{ ...fila, gap: 4 }}>
-      {(['bandeja', 'motor'] as const).map((p) => (
-        <button key={p} role="tab" aria-selected={pestana === p} onClick={() => setPestana(p)}
-          style={{ border: 0, borderBottom: `2px solid ${pestana === p ? '#1E63C9' : 'transparent'}`, background: 'transparent', padding: '6px 10px',
-            fontWeight: pestana === p ? 600 : 400, color: pestana === p ? '#172443' : '#4A5B73', cursor: 'pointer', fontSize: 14 }}>
-          {p === 'bandeja' ? 'Bandeja' : 'Embudo y automatizaciones (prueba)'}
-        </button>
-      ))}
-      <a href="/conta/crm/tareas" style={{ padding: '6px 10px', color: '#4A5B73', fontSize: 14, textDecoration: 'none' }}>Tareas</a>
-    </div>
-  )
-
   if (pestana === 'bandeja') {
     return (
-      <div className="cx" style={{ padding: 16, display: 'grid', gap: 8, background: '#F4F7FB', minHeight: '100%' }}>
-        {pestanas}
-        <Bandeja cuenta={cuenta} alAbrirFicha={(id) => { setAbierta(id); setPestana('motor') }} />
-      </div>
+      <MarcoCrm actual="bandeja">
+        <div className="cx" style={{ padding: 16, display: 'grid', gap: 8, minHeight: '100%' }}>
+          <Bandeja cuenta={cuenta} alAbrirFicha={(id) => { setAbierta(id); setPestana('motor') }} />
+        </div>
+      </MarcoCrm>
     )
   }
 
   return (
-    <div style={{ padding: 24, display: 'grid', gap: 16, background: '#F4F7FB', minHeight: '100%' }}>
-      {pestanas}
-      <div style={{ ...fila, justifyContent: 'space-between' }}>
-        <div>
-          <div style={{ fontSize: 12, color: '#5B6B86' }}>CRM · pantalla de prueba del motor (no es el diseño final)</div>
-          <h1 style={{ fontSize: 22, margin: 0, color: '#172443' }}>{objeto ? objeto.nombre_plural : 'CRM'}{embudo ? ` · ${embudo.nombre}` : ''}</h1>
-        </div>
-        {objetos.data && objetos.data.length > 1 && (
-          <select value={objeto?.id ?? ''} onChange={(e) => setObjetoSel(e.target.value)}>
-            {objetos.data.map((o) => <option key={o.id} value={o.id}>{o.nombre_plural}</option>)}
-          </select>
-        )}
-      </div>
+    <MarcoCrm actual="motor">
+    <Cabecera titulo={<>{objeto ? objeto.nombre_plural : 'CRM'}{embudo ? ` · ${embudo.nombre}` : ''}</>}
+      sub="Pantalla de prueba del motor: fichas, embudo y reglas. La ficha 360 y el embudo vivo llegan en los pasos 5 y 6."
+      derecha={objetos.data && objetos.data.length > 1 && (
+        <select aria-label="Tipo de ficha" value={objeto?.id ?? ''} onChange={(e) => setObjetoSel(e.target.value)}>
+          {objetos.data.map((o) => <option key={o.id} value={o.id}>{o.nombre_plural}</option>)}
+        </select>
+      )} />
+    <div style={{ padding: '20px 32px 32px', display: 'grid', gap: 16 }}>
 
       {aviso && (
         <div role="status" style={{ ...caja, borderColor: aviso.ok ? '#15803D' : '#B91C1C', color: aviso.ok ? '#15803D' : '#B91C1C' }}>
@@ -130,6 +124,7 @@ export default function CrmPruebaPage() {
         </>
       )}
     </div>
+    </MarcoCrm>
   )
 }
 

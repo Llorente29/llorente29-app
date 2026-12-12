@@ -5,11 +5,12 @@
 // lectura: aquí no se cambia nada de Bitrix24). Las desactivadas y las cuentas que no son personas se ven aparte, no se
 // esconden (regla 7). En /conta/crm/equipo.
 import { useMemo, useState } from 'react'
-import { Building2, Camera, KeyRound, Mail, Phone, Search, Smartphone, Users } from 'lucide-react'
+import { Building2, Camera, Clock, Crown, KeyRound, Mail, Phone, Search, Smartphone, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
+import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
 import './equipo.css'
 
 export default function EquipoPage() {
@@ -21,80 +22,75 @@ export default function EquipoPage() {
   const personas = q.equipo.filter((p) => p.grupo === 'equipo')
 
   return (
-    <div className="eq">
-      <header className="eq-cabecera">
-        <div>
-          <h1>Equipo</h1>
-          <p>{q.isLoading ? 'Cargando el equipo…' : resumenEquipo(q.equipo)} Los datos llegan de Bitrix24 cada 5 minutos; aquí solo se leen.</p>
+    <MarcoCrm actual="equipo">
+      <Cabecera titulo="Equipo"
+        sub={<>{q.isLoading ? 'Cargando el equipo…' : resumenEquipo(q.equipo)} Los datos llegan de Bitrix24 cada 5 minutos; aquí solo se leen.</>}
+        derecha={(
+          <label className="eq-buscar">
+            <Search size={15} aria-hidden />
+            <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, cargo, departamento o teléfono" aria-label="Buscar en el equipo" />
+          </label>
+        )} />
+      <div className="crm-cuerpo eq">
+        {q.isError && <p className="eq-error" role="alert">No se ha podido leer el equipo: {(q.error as Error).message}</p>}
+
+        {!q.isLoading && personas.length > 0 && (
+          <section className="crm-totales" aria-label="Resumen del equipo">
+            <Total icono={Users} color="azul" etiqueta="Personas" cifra={personas.length} sub={`${q.equipo.length - personas.length} desactivadas o de sistema`} />
+            <Total icono={Building2} color="violeta" etiqueta="Departamentos" cifra={new Set(personas.map((p) => p.departamento_id).filter(Boolean)).size}
+              sub={`${personas.filter((p) => p.es_jefe).length} con responsable`} />
+            <Total icono={KeyRound} color="verde" etiqueta="Con acceso a Sumied" cifra={personas.filter((p) => p.con_acceso).length}
+              sub={`${personas.filter((p) => !p.con_acceso).length} solo en Bitrix24`} />
+            <Total icono={Camera} color="rosa" etiqueta="Con foto" cifra={personas.filter((p) => p.foto_ruta).length}
+              sub={`${personas.filter((p) => !p.foto_ruta).length} con sus iniciales`} />
+          </section>
+        )}
+
+        {!q.isLoading && !q.isError && q.equipo.length === 0 && (
+          <Vacio icono={Users} titulo="Aún no hay nadie en el equipo">
+            Las personas de Sumied salen aquí solas. Si la cuenta copia Bitrix24, sus usuarios llegan con foto, cargo y departamento en la próxima pasada (cada 5 minutos).
+          </Vacio>
+        )}
+        {!q.isLoading && q.equipo.length > 0 && lista.length === 0 && (
+          <Vacio icono={Search} titulo={`Nadie encaja con «${texto}»`}>Prueba con otra parte del nombre, el cargo o el departamento.</Vacio>
+        )}
+
+        <div className="eq-bloques">
+          {bloques.map((b) => (
+            <section key={b.id} className={`eq-bloque${b.id === 'desactivado' || b.id === 'sistema' ? ' eq-bloque-apagado' : ''}`} aria-label={b.titulo}
+              style={{ ['--eq-n' as string]: Math.min(b.personas.length, 4) }}>
+              <h2 className="eq-bloque-titulo">{b.titulo} <span className="eq-num">{b.personas.length}</span></h2>
+              <div className="eq-rejilla">{b.personas.map((p) => <Tarjeta key={p.clave} p={p} />)}</div>
+            </section>
+          ))}
         </div>
-        <label className="eq-buscar">
-          <Search size={15} aria-hidden />
-          <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, cargo, departamento o teléfono" aria-label="Buscar en el equipo" />
-        </label>
-      </header>
-
-      {q.isError && <p className="eq-error" role="alert">No se ha podido leer el equipo: {(q.error as Error).message}</p>}
-
-      {!q.isLoading && personas.length > 0 && (
-        <section className="eq-totales" aria-label="Resumen del equipo">
-          <Total icono={<Users size={18} />} tono="azul" cifra={personas.length} texto="personas" />
-          <Total icono={<Building2 size={18} />} tono="violeta" cifra={new Set(personas.map((p) => p.departamento_id).filter(Boolean)).size} texto="departamentos" />
-          <Total icono={<KeyRound size={18} />} tono="verde" cifra={personas.filter((p) => p.con_acceso).length} texto="con acceso a Sumied" />
-          <Total icono={<Camera size={18} />} tono="turquesa" cifra={personas.filter((p) => p.foto_ruta).length} texto="con foto" />
-        </section>
-      )}
-
-      {!q.isLoading && !q.isError && q.equipo.length === 0 && (
-        <div className="eq-vacio">
-          <Users size={28} aria-hidden />
-          <b>Aún no hay nadie en el equipo</b>
-          <span>Las personas de Sumied salen aquí solas. Si la cuenta copia Bitrix24, sus usuarios llegan con foto, cargo y departamento en la próxima pasada (cada 5 minutos).</span>
-        </div>
-      )}
-      {!q.isLoading && q.equipo.length > 0 && lista.length === 0 && (
-        <div className="eq-vacio"><b>Nadie encaja con «{texto}»</b><span>Prueba con otra parte del nombre, el cargo o el departamento.</span></div>
-      )}
-
-      {bloques.map((b) => (
-        <section key={b.id} className={`eq-bloque${b.id === 'desactivado' || b.id === 'sistema' ? ' eq-bloque-apagado' : ''}`} aria-label={b.titulo}>
-          <h2 className="eq-bloque-titulo">{b.titulo} <span className="eq-num">{b.personas.length}</span></h2>
-          <div className="eq-rejilla">{b.personas.map((p) => <Tarjeta key={p.clave} p={p} />)}</div>
-        </section>
-      ))}
-    </div>
+      </div>
+    </MarcoCrm>
   )
-}
-
-function Total({ icono, tono, cifra, texto }: { icono: React.ReactNode; tono: string; cifra: number; texto: string }) {
-  return <div className="eq-total"><span className={`eq-total-icono eq-i-${tono}`} aria-hidden>{icono}</span><div><b>{cifra.toLocaleString('es-ES')}</b><span>{texto}</span></div></div>
 }
 
 function Tarjeta({ p }: { p: PersonaEquipo }) {
   const visto = vistoHace(p.ultima_conexion)
   return (
-    <article className="eq-tarjeta">
+    <article className="crm-tarjeta eq-tarjeta">
       <div className="eq-persona">
-        <Cara persona={p} tam={52} titulo={false} />
+        <Cara persona={p} tam={44} titulo={false} />
         <div>
           <div className="eq-nombre">{p.nombre ?? 'Sin nombre'}</div>
           <div className="eq-cargo">{p.cargo ?? (p.grupo === 'sistema' ? 'Cuenta de un canal o de sistema' : 'Sin cargo en Bitrix24')}</div>
         </div>
       </div>
-      <div className="eq-chips">
-        {p.departamento && <span className="eq-chip eq-chip-dep"><Building2 size={12} aria-hidden />{p.departamento}</span>}
-        {p.es_jefe && <span className="eq-chip eq-chip-jefe">Dirige el departamento</span>}
-        {p.con_acceso
-          ? <span className="eq-chip eq-chip-acceso"><KeyRound size={12} aria-hidden />Entra en Sumied</span>
-          : <span className="eq-chip eq-chip-sin">Sin acceso a Sumied</span>}
+      <div className="crm-attrs">
+        {/* El departamento ya lo dice el título del bloque: aquí, solo quién lo dirige. */}
+        {p.es_jefe && <Atributo icono={Crown} nombre="Puesto"><Chip tono="ambar">Dirige el departamento</Chip></Atributo>}
+        <Atributo icono={KeyRound} nombre="Acceso">
+          {p.con_acceso ? <Chip tono="verde">Entra en Sumied</Chip> : <Chip tono="gris">Sin acceso a Sumied</Chip>}
+        </Atributo>
+        {p.telefono && <Atributo icono={Phone} nombre="Teléfono"><a href={`tel:${p.telefono.replace(/^ext\.\s*/, '')}`}>{p.telefono}</a></Atributo>}
+        {p.movil && <Atributo icono={Smartphone} nombre="Móvil"><a href={`tel:${p.movil}`}>{p.movil}</a></Atributo>}
+        {p.correo && <Atributo icono={Mail} nombre="Correo"><a href={`mailto:${p.correo}`}>{p.correo}</a></Atributo>}
       </div>
-      {(p.telefono || p.movil || p.correo || visto) && (
-        <div className="eq-datos">
-          {p.telefono && <span className="eq-dato"><Phone size={14} aria-label="Teléfono" /><a href={`tel:${p.telefono.replace(/^ext\.\s*/, '')}`}>{p.telefono}</a></span>}
-          {p.movil && <span className="eq-dato"><Smartphone size={14} aria-label="Móvil" /><a href={`tel:${p.movil}`}>{p.movil}</a></span>}
-          {p.correo && <span className="eq-dato"><Mail size={14} aria-label="Correo" /><a href={`mailto:${p.correo}`}>{p.correo}</a></span>}
-          {visto && <span className="eq-dato eq-dato-gris">{visto}</span>}
-        </div>
-      )}
+      {visto && <div className="crm-pie"><Clock size={12} aria-hidden />{visto}</div>}
     </article>
   )
 }
