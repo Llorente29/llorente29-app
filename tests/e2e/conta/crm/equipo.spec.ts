@@ -2,7 +2,7 @@
 //
 // CRM08 · «Equipo» (/conta/crm/equipo) contra staging, en ordenador y en móvil, como la cuenta A: sale la frase con
 // los números, al menos una tarjeta con su cara (foto o iniciales), la búsqueda filtra y dice cuando nadie encaja, y la
-// página no da errores. Staging no copia ningún Bitrix24: las personas son las de Sumied, con sus iniciales.
+// página no da errores. CRM10: al pulsar una persona se abre su ficha completa. Staging no copia ningún Bitrix24: las personas son las de Sumied, con sus iniciales.
 // Deja la captura en el artefacto del run (docs/conta/capturas/crm, sin commitear).
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
@@ -21,6 +21,16 @@ test('el equipo con cara, buscar y nadie escondido', async ({ page }, info) => {
   await expect(tarjetas.first().locator('.eq-cara')).toBeVisible()
   await expect(page.getByText('Entra en Sumied').first()).toBeVisible()
   await page.screenshot({ path: `docs/conta/capturas/crm/equipo-${info.project.name}.png`, fullPage: true })
+
+  // CRM10 · Al pulsar una persona se abre su ficha completa; Esc la cierra.
+  await tarjetas.first().click()
+  const ficha = page.getByRole('dialog', { name: /^Ficha de / })
+  await expect(ficha).toBeVisible()
+  await expect(ficha.getByRole('region', { name: 'Contacto' })).toBeVisible()
+  await expect(ficha.getByRole('region', { name: 'En el despacho' })).toBeVisible()
+  await page.screenshot({ path: `docs/conta/capturas/crm/equipo-ficha-${info.project.name}.png` })
+  await page.keyboard.press('Escape')
+  await expect(ficha).toBeHidden()
 
   const buscar = page.getByRole('textbox', { name: 'Buscar en el equipo' })
   await buscar.fill('zzzz-nadie-se-llama-asi')
