@@ -86,7 +86,13 @@ export async function abrirAltaWa(d: { appId: string; ajusteId: string; graph: s
     window.addEventListener('message', oir)
     fb.login((r) => {
       const c = r?.authResponse?.code
-      if (c) { codigo = c; terminar(); return }
+      if (c) {
+        codigo = c; terminar()
+        // CW8 · Con «Continuar» (la configuración de otra vez) Meta puede dar el código sin decir qué número se eligió:
+        // sin ese aviso no se espera para siempre (el botón se quedaba colgado).
+        setTimeout(() => terminar(new Error('Meta no ha dicho qué número has elegido. Vuelve a pulsar «Conectar WhatsApp» y, en la ventana, «Editar configuración» en vez de «Continuar».')), 20_000)
+        return
+      }
       // Sin código: o canceló, o el aviso de error ya llegó. Damos un momento al aviso por si trae el motivo.
       setTimeout(() => terminar(new Error('No se ha completado el alta en la ventana de Meta. No se ha conectado nada.')), 1500)
     }, {

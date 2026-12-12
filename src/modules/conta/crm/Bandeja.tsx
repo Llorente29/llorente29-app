@@ -16,11 +16,13 @@
 // Atajos: j/k (o ↓/↑) moverse, e cerrar, r contestar, / buscar, Esc salir. Cada botón dice en pantalla lo que ha
 // pasado (regla 8). Los ajustes del correo (conectar buzones, reglas por dirección y desde las etiquetas, ignorados),
 // en un panel aparte.
+// CW8 · El número inteligente de WhatsApp: las colas en la columna de vistas, por qué lleva cada conversación quien la
+// lleva, y «Pasar a…» otra cola o persona con una nota interna.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive, Building2, CheckCircle2, ChevronDown, Clock, Download, ExternalLink, FileText, Image as ImagenIcono, Inbox, Mail, MessageCircle,
-  ListTodo, Paperclip, RotateCcw, Search, Send, Settings, StickyNote, Tag, User, UserX, Users, X,
+  ListTodo, Paperclip, RotateCcw, Search, Send, Settings, Share2, StickyNote, Tag, User, UserX, Users, X,
 } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
 import {
@@ -48,6 +50,11 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const yoQ = useQuery({ queryKey: ['crm', 'yo'], queryFn: canal.yo, staleTime: Infinity })
   const buzonQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'buzon'], queryFn: () => canal.miBuzon(cuenta) })
   const compartidosQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'compartidos'], queryFn: () => canal.buzonesCompartidos(cuenta) })
+  // CW8 · Las colas del número inteligente y la cola y el porqué de cada conversación de WhatsApp.
+  const intelQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'wa-inteligente'], queryFn: () => canal.inteligenteWa(cuenta), staleTime: 300_000, retry: false })
+  const repartoQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'wa-reparto'], queryFn: () => canal.repartoWa(cuenta), refetchInterval: 30_000, retry: false })
+  const colas = useMemo(() => (intelQ.data?.colas ?? []).filter((c): c is canal.ColaWa & { id: string } => !!c.id), [intelQ.data])
+  const reparto = useMemo(() => new Map((repartoQ.data ?? []).map((r) => [r.id, r])), [repartoQ.data])
   const yo = yoQ.data ?? null
   const lista = useMemo(() => listaQ.data ?? [], [listaQ.data])
   const personas = useMemo(() => personasQ.data ?? [], [personasQ.data])
@@ -56,6 +63,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const [canalF, setCanalF] = useState<FiltroCanal>('todo')
   const [busca, setBusca] = useState('')
   const [etiqueta, setEtiqueta] = useState<string | null>(null)
+  const [colaF, setColaF] = useState<string | null>(null)
   const [sel, setSel] = useState<string | null>(null)
   const [ajustes, setAjustes] = useState(false)
   // La vuelta de Google (al conectar un correo) trae ?correo=…&texto=…: se dice una vez y se quita de la dirección.
@@ -68,7 +76,10 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const buscar = useRef<HTMLInputElement>(null)
   const responder = useRef<HTMLTextAreaElement>(null)
 
-  const filas = useMemo(() => filtrar(lista, vista, yo, canalF, busca, etiqueta), [lista, vista, yo, canalF, busca, etiqueta])
+  const filas = useMemo(() => {
+    const f = filtrar(lista, vista, yo, canalF, busca, etiqueta)
+    return colaF ? f.filter((c) => reparto.get(c.id)?.cola_id === colaF) : f
+  }, [lista, vista, yo, canalF, busca, etiqueta, colaF, reparto])
   const numeros = useMemo(() => cuentas(lista, yo, canalF), [lista, yo, canalF])
   const etiquetas = useMemo(() => [...new Set(lista.flatMap((c) => c.etiquetas ?? []))].sort(), [lista])
   const abierta = lista.find((c) => c.id === sel) ?? null
@@ -168,7 +179,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               {i === 1 && <div className="bdj-grupo-titulo">Sin ficha</div>}
               {grupo.map((v) => (
                 <button key={v.clave} className="bdj-vista" aria-current={vista === v.clave} title={v.ayuda}
-                  onClick={() => { setVista(v.clave); setEtiqueta(null) }}>
+                  onClick={() => { setVista(v.clave); setEtiqueta(null); setColaF(null) }}>
                   {ICONOS_VISTA[v.clave]}<span>{v.nombre}</span>
                   <span className="bdj-num" data-tono={(v.clave === 'sin_contestar' || v.clave === 'por_clasificar') && numeros[v.clave] ? 'duda' : undefined}>
                     {numeros[v.clave] || ''}
@@ -183,6 +194,17 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               {etiquetas.map((e) => (
                 <button key={e} className="bdj-vista" aria-current={etiqueta === e} onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
                   <Tag size={ICONO} /><span>{e}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {colas.length > 0 && (
+            <div className="bdj-grupo">
+              <div className="bdj-grupo-titulo">Colas de WhatsApp</div>
+              {colas.map((q) => (
+                <button key={q.id} className="bdj-vista" aria-current={colaF === q.id} onClick={() => setColaF(colaF === q.id ? null : q.id)}>
+                  <MessageCircle size={ICONO} /><span>{q.nombre}</span>
+                  <span className="bdj-num">{lista.filter((c) => c.estado !== 'cerrada' && reparto.get(c.id)?.cola_id === q.id).length || ''}</span>
                 </button>
               ))}
             </div>
@@ -215,7 +237,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               {busca ? <button className="bdj-boton fantasma" aria-label="Borrar la búsqueda" onClick={() => setBusca('')}><X size={ICONO} /></button> : <kbd>/</kbd>}
             </label>
             <div className="bdj-lista-cabecera">
-              <span>{VISTAS.find((v) => v.clave === vista)?.nombre}{etiqueta ? ` · ${etiqueta}` : ''} · {filas.length}</span>
+              <span>{VISTAS.find((v) => v.clave === vista)?.nombre}{etiqueta ? ` · ${etiqueta}` : ''}{colaF ? ` · ${colas.find((q) => q.id === colaF)?.nombre ?? ''}` : ''} · {filas.length}</span>
               {listaQ.isFetching && <span>Actualizando…</span>}
             </div>
           </div>
@@ -230,6 +252,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
 
         {abierta ? (
           <Conversacion key={abierta.id} cuenta={cuenta} c={abierta} personas={personas} hacer={hacer} ocupado={ocupado} yo={yo}
+            colas={colas} motivo={reparto.get(abierta.id)?.asignado_motivo ?? null}
             responder={responder} alCerrar={() => cerrarOReabrir(abierta)} correoDeBuzon={correoDeBuzon} />
         ) : (
           <section className="bdj-conv">
@@ -327,8 +350,22 @@ function FilaLista({ c, activa, alElegir, responsable, notas }: {
 function Conversacion(props: {
   cuenta: string; c: canal.FilaBandeja; personas: canal.Persona[]; hacer: Hacer; ocupado: boolean; yo: string | null
   responder: RefObject<HTMLTextAreaElement | null>; alCerrar: () => void; correoDeBuzon: (id: string | null) => string | null
+  colas: (canal.ColaWa & { id: string })[]; motivo: string | null
 }) {
-  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon, yo } = props
+  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon, yo, colas, motivo } = props
+  const [pasando, setPasando] = useState(false)
+  const [pasarA, setPasarA] = useState('')
+  const [notaPaso, setNotaPaso] = useState('')
+  const pasar = () => {
+    const [tipo, id] = pasarA.split(':')
+    if (!id) return
+    void hacer(async () => {
+      const t = await canal.pasarConversacion(c.id, tipo === 'cola' ? { cola: id, nota: notaPaso } : { persona: id, nota: notaPaso })
+      setPasando(false); setPasarA(''); setNotaPaso('')
+      await qc.invalidateQueries({ queryKey: ['crm', 'comentarios', 'conversacion', c.id] })
+      return t
+    }).catch(() => undefined)
+  }
   const qc = useQueryClient()
   // CRM05 · Las notas internas (las ve el equipo, nunca el cliente) van en el hilo, entre los correos, en amarillo; y
   // las tareas de esta conversación, arriba.
@@ -399,6 +436,7 @@ function Conversacion(props: {
           <div style={{ minWidth: 0, flex: 1 }}>
             <h3>{asunto ?? c.ficha_titulo ?? c.nombre ?? c.contacto}</h3>
             <div className="bdj-sub">{c.nombre ? `${c.nombre} · ` : ''}{c.contacto} · {c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo'}</div>
+            {motivo && <div className="bdj-sub" title="Por qué la lleva quien la lleva">Asignada: {motivo}</div>}
           </div>
           <div className="bdj-acciones">
             <label className="bdj-sub" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -413,6 +451,11 @@ function Conversacion(props: {
                 {personas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nombre}</option>)}
               </select>
             </label>
+            {c.canal === 'whatsapp' && (
+              <button className="bdj-boton" disabled={ocupado} aria-expanded={pasando} onClick={() => setPasando(!pasando)} title="Pasarla a otra cola o persona, con una nota interna">
+                <Share2 size={ICONO} />Pasar a…
+              </button>
+            )}
             <button className="bdj-boton" disabled={ocupado} onClick={crearTarea} title="Crear una tarea enlazada a esta conversación">
               <ListTodo size={ICONO} />Crear tarea
             </button>
@@ -421,6 +464,18 @@ function Conversacion(props: {
             </button>
           </div>
         </div>
+        {pasando && (
+          <div className="bdj-pasar" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
+            <select className="bdj-select" aria-label="Pasar a" value={pasarA} onChange={(e) => setPasarA(e.target.value)}>
+              <option value="">¿A quién?</option>
+              {colas.length > 0 && <optgroup label="Cola (le toca a quien diga el reparto)">{colas.map((q) => <option key={q.id} value={`cola:${q.id}`}>{q.nombre}</option>)}</optgroup>}
+              <optgroup label="Persona">{personas.map((p) => <option key={p.user_id} value={`persona:${p.user_id}`}>{p.nombre}</option>)}</optgroup>
+            </select>
+            <input className="bdj-select" style={{ flex: 1, minWidth: 160 }} aria-label="Nota interna para quien la recibe" placeholder="Nota interna (el cliente no la ve)"
+              value={notaPaso} onChange={(e) => setNotaPaso(e.target.value)} />
+            <button className="bdj-boton principal" disabled={ocupado || !pasarA} onClick={pasar}>Pasar</button>
+          </div>
+        )}
         {abiertasTareas.length > 0 && (
           <div className="bdj-marcas" style={{ marginTop: 6 }}>
             {abiertasTareas.map((t) => (
