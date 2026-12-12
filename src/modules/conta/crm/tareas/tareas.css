@@ -135,3 +135,7 @@
   .tar-nueva { flex-wrap: wrap; }
   .tar-buscar input { width: 160px; }
 }
+
+/* CRM08 · El responsable con su cara. */
+.tar-marca-cara { display: inline-flex; align-items: center; gap: 4px; padding-left: 2px; }
+.tar-persona-cara { display: inline-flex; align-items: center; gap: 6px; }

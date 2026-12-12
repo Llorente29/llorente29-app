@@ -1,0 +1,11 @@
+# CRM08 · El equipo con cara: foto, cargo, departamento y teléfono de los usuarios de Bitrix24, y sus departamentos
+# (proyecto «CRM y Renta», plan para cerrar la distancia con los líderes, paso 1). Rama claude/project-thread-j9o12v.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1905  AÑADE: columnas que admiten nulos en conta_crm_bitrix_usuario (25 filas), la tabla
+#         conta_crm_bitrix_departamento con su RLS, las funciones conta_crm_bitrix_equipo, _fotos_pendientes,
+#         _foto_guardada y conta_crm_equipo, y la política conta_crm_equipo_leer en storage.objects. No cambia ninguna fila.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm08-equipo.sql
+supabase/migrations/20261212T1905_crm08_equipo.sql

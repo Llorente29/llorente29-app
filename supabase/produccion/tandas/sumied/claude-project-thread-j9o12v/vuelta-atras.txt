@@ -1,0 +1,4 @@
+# CRM08 · la vuelta atrás (1905): quita la política de las fotos, las funciones, la tabla de departamentos y las columnas
+# nuevas de conta_crm_bitrix_usuario. Antes, devolver conta-crm-bitrix-copia a su versión sin CRM08.
+cuenta: scripts/conta/produccion/cuentas/crm08-equipo.sql
+supabase/vuelta-atras/20261212T1905_crm08_equipo.down.sql

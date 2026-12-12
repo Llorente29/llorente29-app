@@ -1,0 +1,4 @@
+# CRM08 · El equipo con cara: la 1905 añade (columnas que admiten nulos, una tabla, funciones y una política). Su
+# prueba, detrás.
+supabase/migrations/20261212T1905_crm08_equipo.sql
+supabase/staging/sql/20261212_crm08_equipo_prueba.sql
