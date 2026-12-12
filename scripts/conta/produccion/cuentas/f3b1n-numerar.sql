@@ -3,9 +3,18 @@
 -- F3b-1n · LO QUE CUENTA LA TANDA, antes, con la tanda y después de la vuelta atrás. SOLO LEE. La 2345 da número a las fichas de
 -- cliente sin número de QBO y de la autónoma (con la tanda, cambiar es lo esperado: se ve cuántas y hasta qué número) y su vuelta
 -- atrás se lo quita y borra sus filas del registro: deshecha, todo tiene que salir igual que antes. Por cuenta y empresa (regla 9),
--- solo esas dos empresas.
+-- solo esas dos empresas; y encima, dos huellas de TABLA ENTERA, dicho así (regla 9: salen también con la tabla vacía o sin
+-- esas empresas, como en staging, y son más fuertes).
 select clave, valor from (
-  select 0 o, 'cuenta ' || c.account_id || ' · empresa ' || c.company_id || ' · fichas y números' clave,
+  select -1 o, 'tabla entera (todas las cuentas) · números de cliente de las fichas' clave,
+         count(*)::text || ' · ' || coalesce(md5(string_agg(company_id || '|' || party_id || '|' || coalesce(codigo_cliente::text, ''), ',' order by company_id, party_id)), 'vacía') valor
+    from public.conta_cobro_cliente
+  union all
+  select -1, 'tabla entera (todas las cuentas) · registro de números (conta_cliente_numeracion)',
+         count(*)::text || ' · ' || coalesce(md5(string_agg(id::text || '|' || codigo || '|' || coalesce(deshecho_at::text, ''), ',' order by id)), 'vacía')
+    from public.conta_cliente_numeracion
+  union all
+  select 0, 'cuenta ' || c.account_id || ' · empresa ' || c.company_id || ' · fichas y números',
          count(*)::text || ' fichas, ' || count(c.codigo_cliente)::text || ' con número, el más alto ' || coalesce(max(c.codigo_cliente)::text, '—')
          || ' · ' || md5(string_agg(c.party_id || '|' || coalesce(c.codigo_cliente::text, ''), ',' order by c.party_id)) valor
     from public.conta_cobro_cliente c join public.company co on co.id = c.company_id and co.account_id = c.account_id
