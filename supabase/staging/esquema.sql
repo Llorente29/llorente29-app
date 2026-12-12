@@ -4982,7 +4982,6 @@ CREATE TABLE public.company (
     month_close_day smallint,
     payroll_pay_days smallint[],
     sector text,
-    vat_prorrata_pct numeric(5,2),
     CONSTRAINT company_alta_completa CHECK (((setup_completed_at IS NULL) OR ((legal_name IS NOT NULL) AND (tax_id IS NOT NULL) AND (entity_kind IS NOT NULL)))),
     CONSTRAINT company_color_formato CHECK (((color IS NULL) OR (color ~ '^#[0-9A-Fa-f]{6}$'::text))),
     CONSTRAINT company_dehu_email_valido CHECK (((dehu_email IS NULL) OR (dehu_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text))),
@@ -4993,8 +4992,7 @@ CREATE TABLE public.company (
     CONSTRAINT company_postal_code_es CHECK (((fiscal_postal_code IS NULL) OR (fiscal_country <> 'ES'::text) OR (fiscal_postal_code ~ '^[0-9]{5}$'::text))),
     CONSTRAINT company_sector_valido CHECK ((sector = ANY (ARRAY['general'::text, 'hosteleria'::text, 'gestoria'::text]))),
     CONSTRAINT company_setup_step_check CHECK ((setup_step = ANY (ARRAY['nif'::text, 'nombre'::text, 'actividad'::text, 'impuestos'::text, 'cuentas'::text, 'banco'::text, 'hecho'::text]))),
-    CONSTRAINT company_tax_id_type_check CHECK ((tax_id_type = ANY (ARRAY['nif_es'::text, 'vat_eu'::text, 'foreign'::text]))),
-    CONSTRAINT company_vat_prorrata_pct_check CHECK (((vat_prorrata_pct >= (0)::numeric) AND (vat_prorrata_pct <= (100)::numeric)))
+    CONSTRAINT company_tax_id_type_check CHECK ((tax_id_type = ANY (ARRAY['nif_es'::text, 'vat_eu'::text, 'foreign'::text])))
 );
 
 
@@ -5073,13 +5071,6 @@ COMMENT ON COLUMN public.company.payroll_pay_days IS 'S01p · Los días del mes 
 --
 
 COMMENT ON COLUMN public.company.sector IS 'G03. El sector de la empresa: general, hosteleria o gestoria. Decide qué se enciende (src/modules/conta/sectores/sectores.ts). Se propone en el alta según la actividad y se cambia en Ajustes › Tu empresa. is_hospitality se mantiene igual que él (company_sector_al_dia) hasta que se quite.';
-
-
---
--- Name: COLUMN company.vat_prorrata_pct; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.company.vat_prorrata_pct IS 'E5c · SIN USO: la prorrata está en company_tax_profile (vat_prorata y vat_prorata_pct). Se borra en la tanda siguiente (E5c-2).';
 
 
 --
@@ -7389,6 +7380,43 @@ end $$;
 
 
 --
+-- Name: _conta_crm_bitrix_enlaces(uuid, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_bitrix_enlaces(p_cuenta uuid, p_tipo text, p_datos jsonb) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+  with campos as (
+    select k as codigo, v ->> 'etiqueta' as etiqueta, array(select jsonb_array_elements_text(coalesce(v -> 'enlaza', '[]'))) as enlaza
+      from public.conta_crm_bitrix_crudo c, jsonb_each(c.datos) e(k, v)
+     where c.account_id = p_cuenta and c.tipo = 'campos' and c.bitrix_id = p_tipo and v ->> 'tipo' = 'crm'
+  ), valores as (
+    select campos.codigo, campos.etiqueta, campos.enlaza, trim(val) as val
+      from campos,
+           lateral (select jsonb_array_elements_text(case jsonb_typeof(p_datos -> campos.codigo) when 'array' then p_datos -> campos.codigo
+                                                       else jsonb_build_array(p_datos ->> campos.codigo) end) as val) x
+     where p_datos ? campos.codigo
+  ), resueltos as (
+    select codigo, etiqueta,
+           case when val ~ '^[0-9]+$' and cardinality(enlaza) = 1 then enlaza[1]
+                when val ~ '^L_[0-9]+$' then 'lead' when val ~ '^C_[0-9]+$' then 'contact'
+                when val ~ '^CO_[0-9]+$' then 'company' when val ~ '^D_[0-9]+$' then 'deal'
+                when val ~* '^T[0-9a-f]+_[0-9]+$' then 't' || ('x' || lpad(substring(val from '^[Tt]([0-9a-fA-F]+)_'), 8, '0'))::bit(32)::int
+           end as tipo,
+           substring(val from '([0-9]+)$') as bitrix_id
+      from valores where val ~ '[0-9]$'
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('campo', r.codigo, 'etiqueta', r.etiqueta, 'tipo', r.tipo, 'bitrix_id', r.bitrix_id,
+                                               'registro_id', g.id) order by r.codigo, r.bitrix_id), '[]'::jsonb)
+    from resueltos r
+    left join public.conta_crm_registro g
+      on g.account_id = p_cuenta and g.externo_crm = 'bitrix24' and g.externo_id = r.tipo || ':' || r.bitrix_id
+   where r.tipo is not null
+$_$;
+
+
+--
 -- Name: _conta_crm_campo_sensible(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7453,6 +7481,40 @@ begin
       into nombre using p_cuenta, p_correo;
   end if;
 end $_$;
+
+
+--
+-- Name: _conta_crm_canal_cola_elegir(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_canal_cola_elegir(p_cola uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare c record; v uuid;
+begin
+  select * into c from public.conta_crm_canal_cola where id = p_cola for update;
+  if c.id is null then return null; end if;
+  if c.reparto = 'menos_carga' then
+    select cp.user_id into v
+      from public.conta_crm_canal_cola_persona cp
+      join public.user_profiles up on up.account_id = c.account_id and up.user_id = cp.user_id and up.active
+     where cp.cola_id = c.id and cp.puede = 'escribir'
+     order by (select count(*) from public.conta_crm_canal_conversacion cv
+                where cv.account_id = c.account_id and cv.canal = 'whatsapp' and cv.responsable = cp.user_id and cv.estado <> 'cerrada'),
+              cp.user_id
+     limit 1;
+  else
+    select cp.user_id into v
+      from public.conta_crm_canal_cola_persona cp
+      join public.user_profiles up on up.account_id = c.account_id and up.user_id = cp.user_id and up.active
+     where cp.cola_id = c.id and cp.puede = 'escribir'
+     order by (c.ultimo_asignado is not null and cp.user_id > c.ultimo_asignado) desc, cp.user_id
+     limit 1;
+  end if;
+  if v is not null then update public.conta_crm_canal_cola set ultimo_asignado = v where id = c.id; end if;
+  return v;
+end $$;
 
 
 --
@@ -7627,6 +7689,31 @@ end $_$;
 
 
 --
+-- Name: _conta_crm_canal_firma_de(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_canal_firma_de(p_cuenta uuid, p_user uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce((select coalesce(nullif(btrim(p.display_name), ''), split_part(u.email::text, '@', 1))
+                     from public.user_profiles p join auth.users u on u.id = p.user_id
+                    where p.account_id = p_cuenta and p.user_id = p_user limit 1), 'Despacho')
+$$;
+
+
+--
+-- Name: _conta_crm_canal_plano(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_canal_plano(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select translate(lower(coalesce(p, '')), 'áàäâéèëêíìïîóòöôúùüûñç', 'aaaaeeeeiiiioooouuuunc')
+$$;
+
+
+--
 -- Name: conta_crm_canal_buzon; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -7670,6 +7757,199 @@ CREATE FUNCTION public._conta_crm_canal_puede_buzon(b public.conta_crm_canal_buz
   select auth.uid() is not null and public.belongs_to_account(b.account_id)
      and case when b.compartido is true then public.conta_crm_canal_es_admin(b.account_id, auth.uid()) else b.user_id = auth.uid() end
 $$;
+
+
+--
+-- Name: _conta_crm_canal_wa_auto(uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_canal_wa_auto(p_cuenta uuid, p_conversacion uuid, p_texto text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if nullif(btrim(coalesce(p_texto, '')), '') is null then return; end if;
+  insert into public.conta_crm_canal_mensaje (account_id, conversacion_id, direccion, tipo, texto, estado, proximo_intento_at, origen)
+  values (p_cuenta, p_conversacion, 'salida', 'texto', btrim(p_texto), 'pendiente', now(), 'automatica');
+  perform public._conta_crm_canal_despertar('conta-crm-wa-enviar');
+end $$;
+
+
+--
+-- Name: _conta_crm_canal_wa_en_horario(jsonb, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_canal_wa_en_horario(p_horario jsonb, p_ts timestamp with time zone DEFAULT now()) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $$
+declare v_local timestamp; v_dias int[];
+begin
+  if p_horario is null then return true; end if;
+  v_local := p_ts at time zone coalesce(nullif(p_horario->>'zona', ''), 'Europe/Madrid');
+  select coalesce(array_agg(x::int), '{1,2,3,4,5}') into v_dias from jsonb_array_elements_text(coalesce(p_horario->'dias', '[1,2,3,4,5]'::jsonb)) x;
+  return extract(isodow from v_local)::int = any (v_dias)
+     and v_local::time >= coalesce(nullif(p_horario->>'desde', ''), '09:00')::time
+     and v_local::time < coalesce(nullif(p_horario->>'hasta', ''), '19:00')::time;
+exception when others then return true;
+end $$;
+
+
+--
+-- Name: _conta_crm_canal_wa_repartir(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_canal_wa_repartir(p_conversacion uuid, p_texto text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  cv record; aj record; r record; v_persona uuid; v_cola uuid; v_motivo text; v_plano text := public._conta_crm_canal_plano(p_texto);
+  v_en_horario boolean; v_ficha uuid; v_resp uuid; v_p text; v_n int := 0; v_menu_pendiente boolean;
+begin
+  select * into cv from public.conta_crm_canal_conversacion where id = p_conversacion for update;
+  if cv.id is null or cv.canal <> 'whatsapp' or cv.responsable is not null then return null; end if;
+  select * into aj from public.conta_crm_canal_wa_ajuste where account_id = cv.account_id and encendido;
+  if aj.account_id is null then return null; end if;
+  v_en_horario := public._conta_crm_canal_wa_en_horario(aj.horario);
+  v_menu_pendiente := aj.menu_texto is not null and cv.menu_at is null;
+
+  for r in select * from public.conta_crm_canal_wa_regla where account_id = cv.account_id order by orden, creado_at loop
+    v_n := v_n + 1;
+    if r.tipo = 'cliente_conocido' then
+      v_ficha := cv.registro_id;
+      if v_ficha is null and to_regprocedure('public.conta_crm_buscar_registro_por_contacto(uuid,text,text)') is not null then
+        execute 'select public.conta_crm_buscar_registro_por_contacto($1, $2, null)' into v_ficha using cv.account_id, cv.contacto;
+      end if;
+      if v_ficha is not null then
+        execute 'select responsable_id from public.conta_crm_registro where id = $1' into v_resp using v_ficha;
+        if v_resp is not null and exists (select 1 from public.user_profiles up where up.account_id = cv.account_id and up.user_id = v_resp and up.active) then
+          v_persona := v_resp;
+          v_motivo := 'Regla ' || v_n || ': es cliente y lleva su ficha ' || public._conta_crm_canal_firma_de(cv.account_id, v_resp);
+          exit;
+        end if;
+      end if;
+    elsif r.tipo = 'palabras' then
+      foreach v_p in array r.palabras loop
+        v_p := btrim(public._conta_crm_canal_plano(v_p));
+        continue when v_p = '';
+        -- Un número suelto (la opción del menú) solo vale si el mensaje es ese número; una palabra, si aparece entera.
+        if (v_p ~ '^\d+$' and btrim(v_plano) ~ ('^' || v_p || '[.)]?$'))
+           or (v_p !~ '^\d+$' and v_plano ~ ('\m' || regexp_replace(v_p, '([.^$*+?()\[\]{}|\\])', '\\\1', 'g') || '\M')) then
+          v_cola := r.cola_id; v_motivo := 'Regla ' || v_n || ': dice «' || v_p || '»';
+          exit;
+        end if;
+      end loop;
+      exit when v_cola is not null;
+    elsif r.tipo = 'fuera_horario' then
+      if not v_en_horario then
+        if cv.fuera_horario_at is null or cv.fuera_horario_at < now() - interval '12 hours' then
+          perform public._conta_crm_canal_wa_auto(cv.account_id, cv.id, aj.fuera_horario_texto);
+          update public.conta_crm_canal_conversacion set fuera_horario_at = now() where id = cv.id;
+        end if;
+        if r.cola_id is not null then v_cola := r.cola_id; v_motivo := 'Regla ' || v_n || ': fuera de horario'; exit; end if;
+      end if;
+    elsif r.tipo = 'siempre' then
+      -- Antes de la cola de siempre, el menú inicial si el despacho lo usa y aún no se ha mandado.
+      if v_menu_pendiente then
+        perform public._conta_crm_canal_wa_auto(cv.account_id, cv.id, aj.menu_texto);
+        update public.conta_crm_canal_conversacion set menu_at = now(), asignado_motivo = 'Esperando la respuesta al menú' where id = cv.id;
+        return 'Esperando la respuesta al menú';
+      end if;
+      v_cola := r.cola_id; v_motivo := 'Regla ' || v_n || ': el resto';
+      exit;
+    end if;
+  end loop;
+
+  if v_persona is null and v_cola is null and v_menu_pendiente then
+    perform public._conta_crm_canal_wa_auto(cv.account_id, cv.id, aj.menu_texto);
+    update public.conta_crm_canal_conversacion set menu_at = now(), asignado_motivo = 'Esperando la respuesta al menú' where id = cv.id;
+    return 'Esperando la respuesta al menú';
+  end if;
+  if v_persona is null and v_cola is not null then
+    v_persona := public._conta_crm_canal_cola_elegir(v_cola);
+    v_motivo := v_motivo || ' → ' || (select nombre from public.conta_crm_canal_cola where id = v_cola)
+             || case when v_persona is null then ' (nadie en la cola puede escribir: queda sin responsable)' else '' end;
+  end if;
+  if v_motivo is null then v_motivo := 'Ninguna regla encaja: queda sin responsable'; end if;
+  update public.conta_crm_canal_conversacion
+     set responsable = v_persona, cola_id = coalesce(v_cola, cola_id), asignado_motivo = left(v_motivo, 300), asignado_at = now(),
+         aviso_persona_at = null, escalada_at = null
+   where id = cv.id;
+  if v_persona is not null then
+    perform public._conta_crm_avisar(cv.account_id, v_persona,
+      'Nueva conversación de WhatsApp para ti: ' || coalesce(nullif(btrim(cv.nombre), ''), cv.contacto), 'conversacion', cv.id, cv.registro_id);
+  end if;
+  return v_motivo;
+end $_$;
+
+
+--
+-- Name: _conta_crm_canal_wa_t_contestada(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_canal_wa_t_contestada() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.canal = 'whatsapp' and old.estado = 'sin_contestar' and new.estado = 'contestada'
+     and new.ultima_salida_at is distinct from old.ultima_salida_at
+     and exists (select 1 from public.conta_crm_canal_wa_ajuste a where a.account_id = new.account_id)
+     and not exists (select 1 from public.conta_crm_canal_mensaje m
+                      where m.conversacion_id = new.id and m.direccion = 'salida' and coalesce(m.origen, '') <> 'automatica'
+                        and m.estado in ('enviado', 'entregado', 'leido') and m.momento_at >= coalesce(old.ultima_entrada_at, '-infinity')) then
+    new.estado := 'sin_contestar';
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: _conta_crm_canal_wa_t_entrada(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_canal_wa_t_entrada() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.direccion <> 'entrada' or coalesce(new.origen, '') <> 'whatsapp' or new.momento_at < now() - interval '1 day' then return null; end if;
+  begin
+    perform public._conta_crm_canal_wa_repartir(new.conversacion_id, new.texto);
+  exception when others then
+    update public.conta_crm_canal_conversacion set asignado_motivo = left('No se ha podido repartir: ' || sqlerrm, 300), asignado_at = now()
+     where id = new.conversacion_id;
+  end;
+  return null;
+end $$;
+
+
+--
+-- Name: _conta_crm_canal_wa_t_salida(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_crm_canal_wa_t_salida() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare aj record; v_canal text;
+begin
+  if new.direccion <> 'salida' or new.creado_por is null or coalesce(new.origen, '') <> 'persona' then return new; end if;
+  select canal into v_canal from public.conta_crm_canal_conversacion where id = new.conversacion_id;
+  if v_canal is distinct from 'whatsapp' then return new; end if;
+  select * into aj from public.conta_crm_canal_wa_ajuste where account_id = new.account_id;
+  if aj.account_id is null then return new; end if;
+  if exists (select 1 from public.conta_crm_canal_cola_persona cp where cp.account_id = new.account_id and cp.user_id = new.creado_por)
+     and not exists (select 1 from public.conta_crm_canal_cola_persona cp where cp.account_id = new.account_id and cp.user_id = new.creado_por and cp.puede = 'escribir')
+     and not public.conta_crm_canal_es_admin(new.account_id, new.creado_por) then
+    raise exception 'En el WhatsApp del despacho solo tienes permiso para leer. Pide a un administrador que te deje escribir.' using errcode = '42501';
+  end if;
+  if aj.firma and new.tipo = 'texto' and nullif(btrim(coalesce(new.texto, '')), '') is not null then
+    new.texto := '*' || public._conta_crm_canal_firma_de(new.account_id, new.creado_por) || '*:' || E'\n' || new.texto;
+  end if;
+  return new;
+end $$;
 
 
 --
@@ -46028,6 +46308,40 @@ COMMENT ON FUNCTION public.conta_banco_decidir(p_company uuid, p_clave text, p_d
 
 
 --
+-- Name: conta_banco_decision_deshacer(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_banco_decision_deshacer(p_company uuid, p_clave text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_cuenta uuid := public._conta_gestoria_puede(p_company);
+  d public.conta_banco_decision%rowtype;
+begin
+  select * into d from public.conta_banco_decision where company_id = p_company and account_id = v_cuenta and clave = p_clave;
+  if not found then raise exception 'Este cobro no tiene ninguna decisión que deshacer.' using errcode = 'P0002'; end if;
+  if d.decision not in ('facturar', 'paga_factura', 'no_es_cobro') then
+    raise exception 'Esta decisión se deshace desde su sitio (suplido recibido o factura simplificada).' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.conta_cegid_incidencia where company_id = p_company and origen_clave = p_clave and estado in ('mandando', 'mandada', 'facturada')) then
+    raise exception 'Este cobro ya está mandado a Cegid: no se puede deshacer aquí.' using errcode = '55000';
+  end if;
+  if exists (select 1 from public.conta_gc_cobro_factura where company_id = p_company and (gc_id = p_clave or gc_id like p_clave || ':%')) then
+    raise exception 'Este cobro ya está en una factura emitida: no se puede deshacer.' using errcode = '55000';
+  end if;
+  if d.antes is not null and d.antes ? 'decision' and d.antes->>'decision' in ('facturar', 'paga_factura', 'no_es_cobro') then
+    update public.conta_banco_decision set decision = d.antes->>'decision', concepto = d.antes->>'concepto', cliente = (d.antes->>'cliente')::integer,
+      texto = d.antes->>'texto', factura = d.antes->>'factura', quien = public.conta_nombre_actor(), at = now(), antes = null
+     where company_id = p_company and clave = p_clave;
+    return jsonb_build_object('frase', 'Deshecho: vuelve a la decisión de antes.');
+  end if;
+  delete from public.conta_banco_decision where company_id = p_company and clave = p_clave;
+  return jsonb_build_object('frase', 'Deshecho: vuelve a «Lo que falta decidir».');
+end $$;
+
+
+--
 -- Name: conta_banco_justificantes_datos(uuid, date, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -47708,6 +48022,39 @@ end $$;
 --
 
 COMMENT ON FUNCTION public.conta_cegid_atar(p_company uuid, p_party uuid, p_codigo integer, p_como text) IS 'Q10 · «Atar al N»: la ficha es el cliente N de Cegid. Solo quien puede en la gestoría; lo apunta con quién y cómo.';
+
+
+--
+-- Name: conta_cegid_clientes_despertar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cegid_clientes_despertar() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_secreto text; r record; n integer := 0;
+begin
+  if extract(hour from (now() at time zone 'Europe/Madrid')) <> 4 then return 0; end if;
+  select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
+  if v_secreto is null then
+    raise exception 'Falta cron_secret en el Vault: no se pueden leer los clientes de ERP10 de cada noche.' using errcode = '55000';
+  end if;
+  for r in
+    select s.account_id, s.company_id
+      from public.account_connector s
+      join public.connector k on k.id = s.connector_id and k.code = 'diezrec'
+     where s.scope = 'company' and s.company_id is not null and s.status = 'connected'
+       and coalesce(btrim(s.external_account_id), '') <> ''
+       and exists (select 1 from public.account_connector a where a.account_id = s.account_id and a.connector_id = s.connector_id and a.scope = 'account')
+     order by s.account_id, s.company_id
+  loop
+    perform net.http_post(url := public._project_url() || '/functions/v1/conta-cegid-clientes-noche',
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto),
+      body := jsonb_build_object('company_id', r.company_id, 'por', 'cada_noche'), timeout_milliseconds := 150000);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
 
 
 --
@@ -51220,6 +51567,126 @@ end $$;
 
 
 --
+-- Name: conta_crm_bitrix_chat_guardar(uuid, jsonb, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_bitrix_chat_guardar(p_cuenta uuid, p_chat jsonb, p_mensajes jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_contacto text := regexp_replace(coalesce(p_chat ->> 'contacto', ''), '[^0-9]', '', 'g');
+  v_reg uuid; v_conv uuid; v_nuevos int := 0; v_entrada timestamptz; v_salida timestamptz;
+  v_resp_nombre text; v_resp_user uuid; v_hasta timestamptz;
+begin
+  if jsonb_typeof(p_mensajes) <> 'array' then raise exception 'p_mensajes: una lista.' using errcode = '22023'; end if;
+  if nullif(p_chat ->> 'ficha', '') is not null then
+    select id, coalesce(nullif(v_contacto, ''), regexp_replace(coalesce(telefono, ''), '[^0-9]', '', 'g')) into v_reg, v_contacto
+      from public.conta_crm_registro where account_id = p_cuenta and externo_crm = 'bitrix24' and externo_id = p_chat ->> 'ficha';
+  end if;
+  -- Sin teléfono (un chat web, Telegram…) no es una conversación de WhatsApp: no entra.
+  if length(coalesce(v_contacto, '')) < 6 then return jsonb_build_object('guardados', 0, 'porque', 'sin teléfono'); end if;
+
+  -- CRM09 · Quién la lleva en Bitrix24 (y su usuario de Sumied, si está emparejado).
+  if nullif(p_chat ->> 'responsable_id', '') is not null then
+    select nullif(trim(u.nombre), ''), (select a.id from auth.users a where a.id = u.user_id) into v_resp_nombre, v_resp_user
+      from public.conta_crm_bitrix_usuario u where u.account_id = p_cuenta and u.bitrix_id = p_chat ->> 'responsable_id';
+  end if;
+
+  insert into public.conta_crm_canal_conversacion (account_id, canal, contacto, nombre, registro_id, estado, avisada_at,
+                                                   externo_crm, externo_responsable, responsable)
+  values (p_cuenta, 'whatsapp', v_contacto, nullif(trim(p_chat ->> 'nombre'), ''), v_reg, 'contestada', now(),
+          'bitrix24', v_resp_nombre, v_resp_user)
+  on conflict (account_id, canal, contacto) do update
+     set registro_id = coalesce(conta_crm_canal_conversacion.registro_id, excluded.registro_id),
+         nombre = coalesce(conta_crm_canal_conversacion.nombre, excluded.nombre),
+         externo_crm = 'bitrix24',
+         externo_responsable = coalesce(excluded.externo_responsable, conta_crm_canal_conversacion.externo_responsable),
+         responsable = coalesce(conta_crm_canal_conversacion.responsable, excluded.responsable)
+  returning id into v_conv;
+
+  with m as (
+    select x ->> 'id' as id, x ->> 'direccion' as direccion, left(x ->> 'texto', 20000) as texto, (x ->> 'momento')::timestamptz as momento
+      from jsonb_array_elements(p_mensajes) x
+     where nullif(x ->> 'id', '') is not null and x ->> 'direccion' in ('entrada', 'salida') and nullif(x ->> 'momento', '') is not null
+  ), ins as (
+    insert into public.conta_crm_canal_mensaje (account_id, conversacion_id, direccion, proveedor_id, tipo, texto, estado, origen, momento_at, enviado_at)
+    select p_cuenta, v_conv, m.direccion, 'bitrix:' || m.id, 'texto', m.texto,
+           case when m.direccion = 'entrada' then 'recibido' else 'enviado' end, 'copia_bitrix', m.momento,
+           case when m.direccion = 'salida' then m.momento end
+      from m
+    on conflict (proveedor_id) where proveedor_id is not null do nothing
+    returning 1
+  )
+  select count(*) into v_nuevos from ins;
+
+  select max(momento_at) filter (where direccion = 'entrada'), max(momento_at) filter (where direccion = 'salida'),
+         max(momento_at) filter (where origen = 'copia_bitrix')
+    into v_entrada, v_salida, v_hasta from public.conta_crm_canal_mensaje where conversacion_id = v_conv;
+  update public.conta_crm_canal_conversacion
+     set ultima_entrada_at = v_entrada, ultima_salida_at = v_salida, externo_hasta = v_hasta,
+         estado = case when estado = 'cerrada' then estado
+                       when v_entrada is not null and (v_salida is null or v_entrada > v_salida) then 'sin_contestar' else 'contestada' end,
+         avisada_at = coalesce(avisada_at, now())
+   where id = v_conv;
+  return jsonb_build_object('conversacion', v_conv, 'ficha', v_reg, 'guardados', v_nuevos);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_crm_bitrix_chat_guardar(p_cuenta uuid, p_chat jsonb, p_mensajes jsonb); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_crm_bitrix_chat_guardar(p_cuenta uuid, p_chat jsonb, p_mensajes jsonb) IS 'CRM06/CRM09 · Guarda una conversación de WhatsApp de un canal abierto de Bitrix24 en la bandeja (solo servidor), con quién la lleva allí. Sin avisos.';
+
+
+--
+-- Name: conta_crm_bitrix_cobro_origen(uuid, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_bitrix_cobro_origen(p_cuenta uuid, p_desde timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS TABLE(registro_id uuid, referencia text, titulo text, embudo text, etapa text, cierre text, importe numeric, moneda text, servicio text, productos jsonb, lineas_al_dia boolean, contacto_id uuid, empresa_id uuid, prospecto_id uuid, enlaces jsonb, creado_at timestamp with time zone, modificado_bitrix timestamp with time zone, url text)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  -- Un usuario (rol authenticated) solo su cuenta. El servidor (service_role) o una conexión directa de la base, cualquiera.
+  if coalesce(auth.role(), '') not in ('service_role', '') and not (p_cuenta = any ((select public.current_user_account_ids())::uuid[])) then
+    raise exception 'No es tu cuenta.' using errcode = '42501';
+  end if;
+  return query
+  select r.id, d.bitrix_id, r.titulo, e.nombre, s.nombre, s.cierre,
+         nullif(d.datos ->> 'OPPORTUNITY', '')::numeric, d.datos ->> 'CURRENCY_ID',
+         (select string_agg(coalesce(nullif(l ->> 'nombre', ''), 'Sin nombre'), ' + ' order by (l ->> 'orden')::numeric, l ->> 'id')
+            from jsonb_array_elements(p.datos -> 'lineas') l),
+         coalesce(p.datos -> 'lineas', '[]'::jsonb),
+         p.bitrix_id is not null and p.n ->> 'huella_ficha' = d.huella,
+         (select g.id from public.conta_crm_registro g where g.account_id = p_cuenta and g.externo_crm = 'bitrix24'
+             and g.externo_id = 'contact:' || nullif(nullif(d.datos ->> 'CONTACT_ID', ''), '0')),
+         (select g.id from public.conta_crm_registro g where g.account_id = p_cuenta and g.externo_crm = 'bitrix24'
+             and g.externo_id = 'company:' || nullif(nullif(d.datos ->> 'COMPANY_ID', ''), '0')),
+         (select g.id from public.conta_crm_registro g where g.account_id = p_cuenta and g.externo_crm = 'bitrix24'
+             and g.externo_id = 'lead:' || nullif(nullif(d.datos ->> 'LEAD_ID', ''), '0')),
+         public._conta_crm_bitrix_enlaces(p_cuenta, 'deal', d.datos),
+         r.creado_at, d.modificado_bitrix, r.externo_url
+    from public.conta_crm_bitrix_crudo d
+    join public.conta_crm_registro r on r.account_id = d.account_id and r.externo_crm = 'bitrix24' and r.externo_id = 'deal:' || d.bitrix_id
+    left join public.conta_crm_embudo e on e.id = r.embudo_id
+    left join public.conta_crm_paso s on s.id = r.paso_id
+    left join public.conta_crm_bitrix_crudo p on p.account_id = d.account_id and p.tipo = 'productos' and p.bitrix_id = 'deal:' || d.bitrix_id
+   where d.account_id = p_cuenta and d.tipo = 'deal' and d.borrado_bitrix_at is null
+     and (p_desde is null or d.modificado_bitrix >= p_desde)
+   order by d.modificado_bitrix desc nulls last, d.bitrix_id;
+end $$;
+
+
+--
+-- Name: FUNCTION conta_crm_bitrix_cobro_origen(p_cuenta uuid, p_desde timestamp with time zone); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_crm_bitrix_cobro_origen(p_cuenta uuid, p_desde timestamp with time zone) IS 'CRM07 · Una fila por negociación copiada de Bitrix24: referencia (número), servicio (líneas de producto), importe, cliente, embudo y etapa. Para casar cobros.';
+
+
+--
 -- Name: conta_crm_bitrix_empezar(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -51260,6 +51727,53 @@ begin
   if p_encendida then perform public._conta_crm_bitrix_despertar(p_cuenta); end if;
   return jsonb_build_object('encendida', p_encendida,
     'frase', case when p_encendida then 'Copia encendida: la primera pasada empieza ya y luego una cada 5 minutos.' else 'Copia apagada: lo copiado se queda como está.' end);
+end $$;
+
+
+--
+-- Name: conta_crm_bitrix_equipo(uuid, jsonb, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_bitrix_equipo(p_cuenta uuid, p_usuarios jsonb, p_departamentos jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_u int := 0; v_d int := 0; v_quitados int := 0;
+begin
+  if jsonb_typeof(p_usuarios) <> 'array' then raise exception 'p_usuarios: una lista.' using errcode = '22023'; end if;
+  update public.conta_crm_bitrix_usuario b
+     set cargo = nullif(btrim(x ->> 'cargo'), ''),
+         departamentos = coalesce((select array_agg(d) from jsonb_array_elements_text(coalesce(x -> 'departamentos', '[]')) d), '{}'),
+         telefono = nullif(btrim(x ->> 'telefono'), ''),
+         movil = nullif(btrim(x ->> 'movil'), ''),
+         tipo = nullif(btrim(x ->> 'tipo'), ''),
+         ultima_conexion = case when (x ->> 'ultima') ~ '^\d{4}-\d{2}-\d{2}' then (x ->> 'ultima')::timestamptz end,
+         foto = nullif(btrim(x ->> 'foto'), ''),
+         -- Una dirección nueva de foto se puede intentar ya, aunque la anterior fallara.
+         foto_fallo_at = case when b.foto is distinct from nullif(btrim(x ->> 'foto'), '') then null else b.foto_fallo_at end
+    from jsonb_array_elements(p_usuarios) x
+   where b.account_id = p_cuenta and b.bitrix_id = x ->> 'id';
+  get diagnostics v_u = row_count;
+
+  if p_departamentos is not null and jsonb_typeof(p_departamentos) = 'array' then
+    insert into public.conta_crm_bitrix_departamento (account_id, bitrix_id, nombre, padre, jefe, orden, leido_at)
+    select p_cuenta, x ->> 'id', coalesce(nullif(btrim(x ->> 'nombre'), ''), 'Departamento ' || (x ->> 'id')),
+           nullif(x ->> 'padre', ''), nullif(x ->> 'jefe', ''), coalesce((x ->> 'orden')::int, 0), now()
+      from jsonb_array_elements(p_departamentos) x where nullif(x ->> 'id', '') is not null
+    on conflict (account_id, bitrix_id) do update
+       set nombre = excluded.nombre, padre = excluded.padre, jefe = excluded.jefe, orden = excluded.orden, leido_at = now();
+    get diagnostics v_d = row_count;
+    -- Un departamento que ya no está en Bitrix24 sobra (solo si la lista vino entera: no vacía).
+    if jsonb_array_length(p_departamentos) > 0 then
+      delete from public.conta_crm_bitrix_departamento d
+       where d.account_id = p_cuenta
+         and not exists (select 1 from jsonb_array_elements(p_departamentos) x where x ->> 'id' = d.bitrix_id);
+      get diagnostics v_quitados = row_count;
+    end if;
+  end if;
+  return jsonb_build_object('usuarios', v_u, 'departamentos', v_d, 'departamentos_quitados', v_quitados,
+    'fotos_pendientes', (select count(*) from public.conta_crm_bitrix_usuario b
+                          where b.account_id = p_cuenta and b.foto is not null and b.foto is distinct from b.foto_leida));
 end $$;
 
 
@@ -51305,6 +51819,38 @@ end $$;
 
 
 --
+-- Name: conta_crm_bitrix_foto_guardada(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_bitrix_foto_guardada(p_cuenta uuid, p_bitrix_id text, p_foto text, p_ruta text) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update public.conta_crm_bitrix_usuario b
+     set foto_ruta = coalesce(p_ruta, b.foto_ruta),
+         foto_leida = case when p_ruta is not null then p_foto else b.foto_leida end,
+         foto_fallo_at = case when p_ruta is null then now() else null end
+   where b.account_id = p_cuenta and b.bitrix_id = p_bitrix_id and b.foto is not distinct from p_foto
+$$;
+
+
+--
+-- Name: conta_crm_bitrix_fotos_pendientes(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_bitrix_fotos_pendientes(p_cuenta uuid, p_max integer DEFAULT 6) RETURNS TABLE(bitrix_id text, foto text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select b.bitrix_id, b.foto from public.conta_crm_bitrix_usuario b
+   where b.account_id = p_cuenta and b.foto is not null and b.foto is distinct from b.foto_leida
+     and (b.foto_fallo_at is null or b.foto_fallo_at < now() - interval '1 day')
+   order by (b.tipo = 'employee') desc nulls last, b.activo desc nulls last, b.bitrix_id
+   limit greatest(1, least(coalesce(p_max, 6), 50))
+$$;
+
+
+--
 -- Name: conta_crm_bitrix_guardar(uuid, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -51336,6 +51882,56 @@ begin
   select count(*) filter (where nueva), count(*) filter (where not nueva) into v_nuevas, v_cambiadas from ins;
   return jsonb_build_object('nuevas', v_nuevas, 'cambiadas', v_cambiadas, 'iguales', v_total - v_nuevas - v_cambiadas);
 end $$;
+
+
+--
+-- Name: conta_crm_bitrix_guardar_dato(uuid, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_bitrix_guardar_dato(p_cuenta uuid, p_tipo text, p_filas jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_nuevas int := 0; v_cambiadas int := 0; v_total int;
+begin
+  if p_tipo not in ('campos', 'productos') then raise exception 'p_tipo: campos o productos.' using errcode = '22023'; end if;
+  if jsonb_typeof(p_filas) <> 'array' then raise exception 'p_filas: una lista.' using errcode = '22023'; end if;
+  v_total := jsonb_array_length(p_filas);
+  with f as (
+    select x ->> 'id' as id, coalesce(x -> 'n', '{}') as n, coalesce(x -> 'datos', '{}') as datos,
+           md5(coalesce(x -> 'n', '{}')::text || coalesce(x -> 'datos', '{}')::text) as huella
+      from jsonb_array_elements(p_filas) x
+     where nullif(x ->> 'id', '') is not null
+  ), ins as (
+    insert into public.conta_crm_bitrix_crudo as c (account_id, tipo, bitrix_id, n, datos, huella, proyectado_huella)
+    select p_cuenta, p_tipo, f.id, f.n, f.datos, f.huella, f.huella from f
+    on conflict (account_id, tipo, bitrix_id) do update
+       set n = excluded.n, datos = excluded.datos, huella = excluded.huella, proyectado_huella = excluded.huella, leido_at = now()
+     where c.huella is distinct from excluded.huella
+    returning (xmax = 0) as nueva
+  )
+  select count(*) filter (where nueva), count(*) filter (where not nueva) into v_nuevas, v_cambiadas from ins;
+  return jsonb_build_object('nuevas', v_nuevas, 'cambiadas', v_cambiadas, 'iguales', v_total - v_nuevas - v_cambiadas);
+end $$;
+
+
+--
+-- Name: conta_crm_bitrix_productos_pendientes(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_bitrix_productos_pendientes(p_cuenta uuid, p_max integer DEFAULT 50) RETURNS TABLE(id text, huella text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select d.bitrix_id, d.huella
+    from public.conta_crm_bitrix_crudo d
+    left join public.conta_crm_bitrix_crudo p
+      on p.account_id = d.account_id and p.tipo = 'productos' and p.bitrix_id = 'deal:' || d.bitrix_id
+   where d.account_id = p_cuenta and d.tipo = 'deal' and d.borrado_bitrix_at is null
+     and (p.bitrix_id is null or p.n ->> 'huella_ficha' is distinct from d.huella)
+   order by d.modificado_bitrix desc nulls last, d.bitrix_id
+   limit least(greatest(coalesce(p_max, 50), 1), 50)
+$$;
 
 
 --
@@ -52114,6 +52710,26 @@ end $$;
 
 
 --
+-- Name: conta_crm_canal_wa_apagar(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_canal_wa_apagar(p_cuenta uuid, p_canal uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'vault'
+    AS $$
+begin
+  if not (coalesce(auth.role(), '') = 'service_role' or public.conta_crm_canal_es_admin(p_cuenta, auth.uid())) then
+    raise exception 'El WhatsApp del despacho lo desconecta un administrador del CRM.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.conta_crm_canal_wa where id = p_canal and account_id = p_cuenta) then
+    raise exception 'Ese número no es de este despacho.' using errcode = 'P0002';
+  end if;
+  delete from vault.secrets where name = 'crm_wa:' || p_canal::text || ':token';
+  update public.conta_crm_canal_wa set estado = 'apagado', aviso = 'Desconectado desde Sumied.', cambiado_at = now() where id = p_canal;
+end $$;
+
+
+--
 -- Name: conta_crm_canal_wa_apuntar(uuid, jsonb, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -52178,6 +52794,172 @@ end $$;
 
 
 --
+-- Name: conta_crm_canal_wa_apuntar_app(uuid, jsonb, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_canal_wa_apuntar_app(p_entrada uuid, p_mensajes jsonb, p_quitados jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'vault'
+    AS $_$
+declare
+  m jsonb; v_canal record; v_conv record; v_ficha uuid; v_msg uuid; v_ts timestamptz; v_dir text; v_hist boolean;
+  v_n int := 0; v_apagados int := 0; n int;
+begin
+  for m in select * from jsonb_array_elements(coalesce(p_mensajes, '[]'::jsonb)) loop
+    select * into v_canal from public.conta_crm_canal_wa where phone_number_id = m->>'phoneNumberId';
+    if v_canal.id is null or v_canal.estado = 'apagado' then continue; end if;
+    if nullif(m->>'contacto', '') is null or nullif(m->>'wamid', '') is null then continue; end if;
+    v_ts := coalesce((m->>'ts')::timestamptz, now());
+    v_dir := case when m->>'direccion' = 'entrada' then 'entrada' else 'salida' end;
+    v_hist := coalesce((m->>'historial')::boolean, false);
+
+    select * into v_conv from public.conta_crm_canal_conversacion
+     where account_id = v_canal.account_id and canal = 'whatsapp' and contacto = m->>'contacto';
+    if v_conv.id is null then
+      -- Conversación nueva. Del historial o escrita desde el móvil: solo se pega a una ficha que ya exista.
+      v_ficha := null;
+      if to_regprocedure('public.conta_crm_buscar_registro_por_contacto(uuid,text,text)') is not null then
+        execute 'select public.conta_crm_buscar_registro_por_contacto($1, $2, null)' into v_ficha using v_canal.account_id, m->>'contacto';
+      end if;
+      insert into public.conta_crm_canal_conversacion as c (account_id, canal, contacto, nombre, registro_id, estado)
+      values (v_canal.account_id, 'whatsapp', m->>'contacto', nullif(m->>'nombre', ''), v_ficha,
+              case when v_hist then 'cerrada' when v_dir = 'salida' then 'contestada' else 'sin_contestar' end)
+      on conflict (account_id, canal, contacto) do update set nombre = coalesce(c.nombre, excluded.nombre)
+      returning * into v_conv;
+    end if;
+
+    insert into public.conta_crm_canal_mensaje (account_id, conversacion_id, direccion, proveedor_id, tipo, texto, estado, momento_at, enviado_at, origen)
+    values (v_canal.account_id, v_conv.id, v_dir, m->>'wamid', coalesce(m->>'tipo', 'texto'), m->>'texto',
+            case when v_dir = 'entrada' then 'recibido' else 'enviado' end, v_ts, case when v_dir = 'salida' then v_ts end,
+            case when v_hist then 'whatsapp_historial' else 'whatsapp_movil' end)
+    on conflict (proveedor_id) where proveedor_id is not null do nothing
+    returning id into v_msg;
+    if v_msg is null then continue; end if;
+    v_n := v_n + 1;
+
+    -- Las fechas de la conversación. Lo escrito desde el móvil cuenta como contestado; el historial no cambia el estado.
+    if v_dir = 'salida' then
+      update public.conta_crm_canal_conversacion
+         set ultima_salida_at = greatest(coalesce(ultima_salida_at, v_ts), v_ts),
+             estado = case when v_hist then estado when estado = 'sin_contestar' and v_ts >= coalesce(ultima_entrada_at, v_ts) then 'contestada' else estado end
+       where id = v_conv.id;
+    else
+      update public.conta_crm_canal_conversacion
+         set ultima_entrada_at = greatest(coalesce(ultima_entrada_at, v_ts), v_ts)
+       where id = v_conv.id;
+    end if;
+
+    if not v_hist and v_dir = 'salida' then
+      perform public._conta_crm_canal_actividad(v_canal.account_id, v_conv.registro_id, 'wa_salida',
+        jsonb_build_object('conversacion', v_conv.id, 'mensaje', v_msg, 'texto', m->>'texto', 'tipo', m->>'tipo', 'desde', 'movil'), 'whatsapp');
+    end if;
+  end loop;
+
+  for m in select * from jsonb_array_elements(coalesce(p_quitados, '[]'::jsonb)) loop
+    update public.conta_crm_canal_wa set estado = 'apagado', cambiado_at = now(),
+           aviso = 'Se desconectó Sumied desde la app WhatsApp Business del móvil. Vuelve a conectarlo para seguir.'
+     where (waba_id = m #>> '{}' or phone_number_id = m #>> '{}') and estado <> 'apagado';
+    get diagnostics n = row_count;
+    v_apagados := v_apagados + n;
+    delete from vault.secrets where name in (select 'crm_wa:' || id::text || ':token' from public.conta_crm_canal_wa
+                                               where waba_id = m #>> '{}' or phone_number_id = m #>> '{}');
+  end loop;
+
+  if p_entrada is not null then
+    update public.conta_crm_canal_entrada set estado = 'hecho', intentos = intentos + 1, hecho_at = now(), error = null where id = p_entrada;
+  end if;
+  return jsonb_build_object('mensajes', v_n, 'apagados', v_apagados);
+end $_$;
+
+
+--
+-- Name: conta_crm_canal_wa_avisar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_canal_wa_avisar() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare c record; n int := 0; v_min int;
+begin
+  for c in
+    select cv.id, cv.account_id, cv.contacto, cv.nombre, cv.registro_id, cv.responsable, cv.ultima_entrada_at, cv.ultima_salida_at,
+           cv.aviso_persona_at, cv.escalada_at, a.aviso_persona_min, a.aviso_encargado_min, a.horario, q.encargado, q.nombre cola
+      from public.conta_crm_canal_conversacion cv
+      join public.conta_crm_canal_wa_ajuste a on a.account_id = cv.account_id and a.encendido
+      left join public.conta_crm_canal_cola q on q.id = cv.cola_id
+     where cv.canal = 'whatsapp' and cv.estado = 'sin_contestar' and cv.ultima_entrada_at > now() - interval '3 days'
+       and (a.aviso_persona_min is not null or a.aviso_encargado_min is not null)
+       -- Lo que trae la copia de Bitrix no avisa a nadie (regla de Julio, 12/12).
+       and not exists (select 1 from public.conta_crm_canal_mensaje m where m.conversacion_id = cv.id and m.direccion = 'entrada'
+                         and m.origen = 'copia_bitrix' and m.momento_at >= cv.ultima_entrada_at)
+     order by cv.ultima_entrada_at
+     limit 500
+  loop
+    continue when not public._conta_crm_canal_wa_en_horario(c.horario);
+    v_min := (extract(epoch from now() - c.ultima_entrada_at) / 60)::int;
+    if c.aviso_persona_min is not null and c.responsable is not null and v_min >= c.aviso_persona_min
+       and (c.aviso_persona_at is null or c.aviso_persona_at < coalesce(c.ultima_salida_at, '-infinity')) then
+      perform public._conta_crm_avisar(c.account_id, c.responsable,
+        coalesce(nullif(btrim(c.nombre), ''), c.contacto) || ' lleva ' || v_min || ' min sin respuesta en WhatsApp.', 'conversacion', c.id, c.registro_id);
+      update public.conta_crm_canal_conversacion set aviso_persona_at = now() where id = c.id;
+      n := n + 1;
+    end if;
+    if c.aviso_encargado_min is not null and c.encargado is not null and v_min >= c.aviso_encargado_min
+       and (c.escalada_at is null or c.escalada_at < coalesce(c.ultima_salida_at, '-infinity')) then
+      perform public._conta_crm_avisar(c.account_id, c.encargado,
+        'En ' || c.cola || ', ' || coalesce(nullif(btrim(c.nombre), ''), c.contacto) || ' lleva ' || v_min || ' min sin respuesta'
+        || coalesce(' (la lleva ' || public._conta_crm_canal_firma_de(c.account_id, c.responsable) || ')', ' (sin responsable)') || '.',
+        'conversacion', c.id, c.registro_id);
+      update public.conta_crm_canal_conversacion set escalada_at = now() where id = c.id;
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $$;
+
+
+--
+-- Name: conta_crm_canal_wa_conectar(uuid, text, text, text, text, boolean, text, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_canal_wa_conectar(p_cuenta uuid, p_phone_number_id text, p_waba_id text, p_business_id text, p_numero_visible text, p_coexistencia boolean, p_token text, p_usuario uuid, p_pin text DEFAULT NULL::text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'vault'
+    AS $$
+declare v_id uuid; v_nombre text; v_secreto uuid;
+begin
+  if nullif(btrim(coalesce(p_phone_number_id, '')), '') is null then raise exception 'Falta el identificador del número de Meta.' using errcode = '22023'; end if;
+  if nullif(btrim(coalesce(p_token, '')), '') is null then raise exception 'Falta el permiso de Meta.' using errcode = '22023'; end if;
+  if exists (select 1 from public.conta_crm_canal_wa where phone_number_id = btrim(p_phone_number_id) and account_id <> p_cuenta) then
+    raise exception 'Ese número de WhatsApp ya está conectado a otro despacho.' using errcode = '23505';
+  end if;
+  insert into public.conta_crm_canal_wa as w (account_id, phone_number_id, waba_id, business_id, numero_visible, estado, coexistencia,
+    conectado_por, conectado_at, aviso, permiso_caduca_at)
+  values (p_cuenta, btrim(p_phone_number_id), p_waba_id, p_business_id, p_numero_visible, 'conectado', coalesce(p_coexistencia, false),
+    p_usuario, now(), null, now() + interval '60 days')
+  on conflict (phone_number_id) do update set waba_id = coalesce(excluded.waba_id, w.waba_id), business_id = coalesce(excluded.business_id, w.business_id),
+    numero_visible = coalesce(excluded.numero_visible, w.numero_visible), estado = 'conectado', coexistencia = excluded.coexistencia,
+    conectado_por = excluded.conectado_por, conectado_at = now(), aviso = null, permiso_caduca_at = excluded.permiso_caduca_at,
+    cambiado_at = now()
+  returning id into v_id;
+  v_nombre := 'crm_wa:' || v_id::text || ':token';
+  select id into v_secreto from vault.secrets where name = v_nombre;
+  if v_secreto is null then perform vault.create_secret(p_token, v_nombre, 'CW7 · WhatsApp de un despacho en el CRM');
+  else perform vault.update_secret(v_secreto, p_token, v_nombre, 'CW7 · WhatsApp de un despacho en el CRM'); end if;
+  -- El PIN de verificación en dos pasos que Sumied puso al registrar un número nuevo (sin coexistencia): hace falta si
+  -- algún día hay que volver a registrarlo. Con coexistencia no hay PIN nuestro.
+  if nullif(btrim(coalesce(p_pin, '')), '') is not null then
+    v_nombre := 'crm_wa:' || v_id::text || ':pin';
+    select id into v_secreto from vault.secrets where name = v_nombre;
+    if v_secreto is null then perform vault.create_secret(p_pin, v_nombre, 'CW7 · PIN de WhatsApp de un despacho');
+    else perform vault.update_secret(v_secreto, p_pin, v_nombre, 'CW7 · PIN de WhatsApp de un despacho'); end if;
+  end if;
+  return v_id;
+end $$;
+
+
+--
 -- Name: conta_crm_canal_wa_guardar(uuid, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -52200,6 +52982,121 @@ begin
     numero_visible = coalesce(excluded.numero_visible, conta_crm_canal_wa.numero_visible), estado = excluded.estado, cambiado_at = now()
   returning id into v_id;
   return v_id;
+end $$;
+
+
+--
+-- Name: conta_crm_canal_wa_historial_pedido(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_canal_wa_historial_pedido(p_canal uuid, p_aviso text DEFAULT NULL::text) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update public.conta_crm_canal_wa set historial_pedido_at = now(), aviso = coalesce(p_aviso, aviso), cambiado_at = now() where id = p_canal;
+$$;
+
+
+--
+-- Name: conta_crm_canal_wa_inteligente(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_canal_wa_inteligente(p_cuenta uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not public.belongs_to_account(p_cuenta) then raise exception 'Esa cuenta no es tuya.' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'puede_cambiar', public.conta_crm_canal_es_admin(p_cuenta, auth.uid()),
+    'ajuste', (select to_jsonb(a) - 'account_id' from public.conta_crm_canal_wa_ajuste a where a.account_id = p_cuenta),
+    'colas', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'nombre', c.nombre, 'reparto', c.reparto, 'encargado', c.encargado,
+                         'personas', coalesce((select jsonb_agg(jsonb_build_object('user_id', cp.user_id, 'puede', cp.puede) order by cp.user_id)
+                                                from public.conta_crm_canal_cola_persona cp where cp.cola_id = c.id), '[]'::jsonb))
+                       order by c.orden, c.nombre) from public.conta_crm_canal_cola c where c.account_id = p_cuenta), '[]'::jsonb),
+    'reglas', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'tipo', r.tipo, 'palabras', to_jsonb(r.palabras), 'cola_id', r.cola_id) order by r.orden, r.creado_at)
+                          from public.conta_crm_canal_wa_regla r where r.account_id = p_cuenta), '[]'::jsonb),
+    'personas', coalesce((select jsonb_agg(jsonb_build_object('user_id', up.user_id, 'nombre', public._conta_crm_canal_firma_de(p_cuenta, up.user_id))
+                                           order by public._conta_crm_canal_firma_de(p_cuenta, up.user_id))
+                            from public.user_profiles up where up.account_id = p_cuenta and up.active), '[]'::jsonb));
+end $$;
+
+
+--
+-- Name: conta_crm_canal_wa_inteligente_guardar(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_canal_wa_inteligente_guardar(p_cuenta uuid, p_datos jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  c jsonb; p jsonb; r jsonb; v_id uuid; v_mapa jsonb := '{}'::jsonb; v_guardadas uuid[] := '{}'; v_orden int := 0; v_cola uuid;
+  v_n_colas int := 0; v_n_reglas int := 0; v_encendido boolean := coalesce((p_datos->>'encendido')::boolean, false); v_tipo text;
+begin
+  if not public.belongs_to_account(p_cuenta) or not public.conta_crm_canal_es_admin(p_cuenta, auth.uid()) then
+    raise exception 'Solo un administrador del CRM cambia el WhatsApp del despacho.' using errcode = '42501';
+  end if;
+  insert into public.conta_crm_canal_wa_ajuste as a (account_id, encendido, firma, horario, fuera_horario_texto, menu_texto,
+                                                    aviso_persona_min, aviso_encargado_min, cambiado_por, cambiado_at)
+  values (p_cuenta, v_encendido, coalesce((p_datos->>'firma')::boolean, true),
+          coalesce(p_datos->'horario', '{"dias": [1, 2, 3, 4, 5], "desde": "09:00", "hasta": "19:00", "zona": "Europe/Madrid"}'::jsonb),
+          nullif(btrim(coalesce(p_datos->>'fuera_horario_texto', '')), ''), nullif(btrim(coalesce(p_datos->>'menu_texto', '')), ''),
+          nullif(p_datos->>'aviso_persona_min', '')::int, nullif(p_datos->>'aviso_encargado_min', '')::int, auth.uid(), now())
+  on conflict (account_id) do update set encendido = excluded.encendido, firma = excluded.firma, horario = excluded.horario,
+    fuera_horario_texto = excluded.fuera_horario_texto, menu_texto = excluded.menu_texto, aviso_persona_min = excluded.aviso_persona_min,
+    aviso_encargado_min = excluded.aviso_encargado_min, cambiado_por = excluded.cambiado_por, cambiado_at = excluded.cambiado_at;
+
+  for c in select * from jsonb_array_elements(coalesce(p_datos->'colas', '[]'::jsonb)) loop
+    v_orden := v_orden + 1;
+    if nullif(btrim(coalesce(c->>'nombre', '')), '') is null then raise exception 'Una cola no tiene nombre.' using errcode = '22023'; end if;
+    if c->>'encargado' is not null and not exists (select 1 from public.user_profiles up where up.account_id = p_cuenta and up.user_id = (c->>'encargado')::uuid and up.active) then
+      raise exception 'El encargado de «%» no es de tu despacho.', c->>'nombre' using errcode = '22023';
+    end if;
+    v_id := null;
+    if c->>'id' is not null then select id into v_id from public.conta_crm_canal_cola where id = (c->>'id')::uuid and account_id = p_cuenta; end if;
+    if v_id is null then
+      insert into public.conta_crm_canal_cola (account_id, nombre, reparto, encargado, orden)
+      values (p_cuenta, btrim(c->>'nombre'), coalesce(c->>'reparto', 'turnos'), (c->>'encargado')::uuid, v_orden) returning id into v_id;
+    else
+      update public.conta_crm_canal_cola set nombre = btrim(c->>'nombre'), reparto = coalesce(c->>'reparto', 'turnos'),
+             encargado = (c->>'encargado')::uuid, orden = v_orden where id = v_id;
+    end if;
+    v_guardadas := v_guardadas || v_id;
+    v_mapa := v_mapa || jsonb_build_object(coalesce(c->>'clave', c->>'id', v_id::text), v_id::text, v_id::text, v_id::text);
+    delete from public.conta_crm_canal_cola_persona where cola_id = v_id;
+    for p in select * from jsonb_array_elements(coalesce(c->'personas', '[]'::jsonb)) loop
+      if not exists (select 1 from public.user_profiles up where up.account_id = p_cuenta and up.user_id = (p->>'user_id')::uuid and up.active) then
+        raise exception 'Alguien de la cola «%» no es de tu despacho.', c->>'nombre' using errcode = '22023';
+      end if;
+      insert into public.conta_crm_canal_cola_persona (cola_id, user_id, account_id, puede)
+      values (v_id, (p->>'user_id')::uuid, p_cuenta, coalesce(p->>'puede', 'escribir')) on conflict (cola_id, user_id) do update set puede = excluded.puede;
+    end loop;
+    v_n_colas := v_n_colas + 1;
+  end loop;
+  -- Las colas que ya no vienen se quitan (sus reglas con ellas; las conversaciones se quedan sin cola, con su responsable).
+  delete from public.conta_crm_canal_cola where account_id = p_cuenta and not (id = any (v_guardadas));
+
+  delete from public.conta_crm_canal_wa_regla where account_id = p_cuenta;
+  v_orden := 0;
+  for r in select * from jsonb_array_elements(coalesce(p_datos->'reglas', '[]'::jsonb)) loop
+    v_orden := v_orden + 1;
+    v_tipo := r->>'tipo';
+    if v_tipo not in ('cliente_conocido', 'palabras', 'fuera_horario', 'siempre') then raise exception 'Regla % de un tipo que no existe.', v_orden using errcode = '22023'; end if;
+    v_cola := nullif(v_mapa->>(r->>'cola'), '')::uuid;
+    if r->>'cola' is not null and v_cola is null then raise exception 'La regla % apunta a una cola que no existe.', v_orden using errcode = '22023'; end if;
+    if v_tipo in ('palabras', 'siempre') and v_cola is null then raise exception 'La regla % necesita una cola.', v_orden using errcode = '22023'; end if;
+    if v_tipo = 'palabras' and coalesce(jsonb_array_length(r->'palabras'), 0) = 0 then raise exception 'La regla % no tiene palabras.', v_orden using errcode = '22023'; end if;
+    insert into public.conta_crm_canal_wa_regla (account_id, orden, tipo, palabras, cola_id)
+    values (p_cuenta, v_orden, v_tipo,
+            coalesce((select array_agg(btrim(x)) from jsonb_array_elements_text(coalesce(r->'palabras', '[]'::jsonb)) x where btrim(x) <> ''), '{}'), v_cola);
+    v_n_reglas := v_n_reglas + 1;
+  end loop;
+
+  return jsonb_build_object('ok', true, 'texto',
+    'Guardado: ' || v_n_colas || case when v_n_colas = 1 then ' cola y ' else ' colas y ' end || v_n_reglas
+    || case when v_n_reglas = 1 then ' regla. ' else ' reglas. ' end
+    || case when v_encendido then 'El reparto está encendido: lo nuevo que entre se reparte con estas reglas.' else 'El reparto está apagado: nada se reparte solo.' end);
 end $$;
 
 
@@ -52459,6 +53356,49 @@ end $$;
 
 
 --
+-- Name: conta_crm_conversacion_pasar(uuid, uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_conversacion_pasar(p_conversacion uuid, p_cola uuid DEFAULT NULL::uuid, p_persona uuid DEFAULT NULL::uuid, p_nota text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare cv record; v_persona uuid := p_persona; v_cola_nombre text; v_quien text; v_a text;
+begin
+  select * into cv from public.conta_crm_canal_conversacion where id = p_conversacion;
+  if cv.id is null or not public.belongs_to_account(cv.account_id) then raise exception 'Esa conversación no es de tu cuenta.' using errcode = '42501'; end if;
+  if p_cola is null and p_persona is null then raise exception 'Di a qué cola o a qué persona la pasas.' using errcode = '22023'; end if;
+  if p_cola is not null then
+    select nombre into v_cola_nombre from public.conta_crm_canal_cola where id = p_cola and account_id = cv.account_id;
+    if v_cola_nombre is null then raise exception 'Esa cola no es de tu despacho.' using errcode = '22023'; end if;
+  end if;
+  if v_persona is not null and not exists (select 1 from public.user_profiles up where up.account_id = cv.account_id and up.user_id = v_persona and up.active) then
+    raise exception 'Esa persona no es de tu despacho.' using errcode = '22023';
+  end if;
+  if v_persona is null then v_persona := public._conta_crm_canal_cola_elegir(p_cola); end if;
+  v_quien := public._conta_crm_canal_firma_de(cv.account_id, auth.uid());
+  v_a := coalesce(public._conta_crm_canal_firma_de(cv.account_id, v_persona), 'nadie') || coalesce(' (' || v_cola_nombre || ')', '');
+  if v_persona is null then v_a := coalesce(v_cola_nombre, '') || ' (sin nadie que pueda escribir)'; end if;
+  update public.conta_crm_canal_conversacion
+     set responsable = v_persona, cola_id = coalesce(p_cola, cola_id), asignado_motivo = left('Pasada por ' || v_quien, 300), asignado_at = now(),
+         aviso_persona_at = null, escalada_at = null
+   where id = cv.id;
+  insert into public.conta_crm_comentario (account_id, objeto, objeto_id, tipo, autor_id, texto)
+  values (cv.account_id, 'conversacion', cv.id, 'sistema', auth.uid(), left(v_quien || ' la ha pasado a ' || v_a || '.', 20000));
+  if nullif(btrim(coalesce(p_nota, '')), '') is not null then
+    insert into public.conta_crm_comentario (account_id, objeto, objeto_id, tipo, autor_id, texto)
+    values (cv.account_id, 'conversacion', cv.id, 'mensaje', auth.uid(), left(btrim(p_nota), 20000));
+  end if;
+  if v_persona is not null then
+    perform public._conta_crm_avisar(cv.account_id, v_persona,
+      v_quien || ' te ha pasado la conversación de WhatsApp con ' || coalesce(nullif(btrim(cv.nombre), ''), cv.contacto)
+      || coalesce(': ' || nullif(btrim(coalesce(p_nota, '')), ''), ''), 'conversacion', cv.id, cv.registro_id);
+  end if;
+  return jsonb_build_object('ok', true, 'texto', 'Pasada a ' || v_a || '.' || case when v_persona is not null then ' Le ha llegado un aviso.' else '' end);
+end $$;
+
+
+--
 -- Name: conta_crm_crear_embudo(uuid, text, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -52568,6 +53508,45 @@ begin
   returning id into v_id;
   return v_id;
 end $$;
+
+
+--
+-- Name: conta_crm_equipo(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_crm_equipo(p_cuenta uuid) RETURNS TABLE(clave text, user_id uuid, bitrix_id text, nombre text, correo text, cargo text, departamento_id text, departamento text, telefono text, movil text, foto_ruta text, con_acceso boolean, es_jefe boolean, grupo text, ultima_conexion timestamp with time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with yo as (select (auth.uid() is null or p_cuenta = any (public.current_user_account_ids()::uuid[])) as puede),
+  sumied as (
+    select p.user_id, coalesce(nullif(btrim(p.display_name), ''), u.email::text) as nombre, lower(u.email::text) as correo
+      from public.user_profiles p join auth.users u on u.id = p.user_id
+     where p.account_id = p_cuenta and p.active is true and p.suspended_at is null
+  ),
+  bx as (
+    select b.*, (select d.bitrix_id from public.conta_crm_bitrix_departamento d
+                  where d.account_id = b.account_id and d.bitrix_id = any (b.departamentos)
+                  order by array_position(b.departamentos, d.bitrix_id) limit 1) as dep
+      from public.conta_crm_bitrix_usuario b where b.account_id = p_cuenta
+  )
+  select case when s.user_id is not null then 'u:' || s.user_id else 'b:' || b.bitrix_id end,
+         coalesce(s.user_id, b.user_id), b.bitrix_id,
+         coalesce(nullif(btrim(b.nombre), ''), s.nombre, b.correo), coalesce(s.correo, b.correo),
+         b.cargo, b.dep, d.nombre, b.telefono, b.movil, b.foto_ruta,
+         s.user_id is not null,
+         exists (select 1 from public.conta_crm_bitrix_departamento j where j.account_id = p_cuenta and j.jefe = b.bitrix_id),
+         case when s.user_id is not null then 'equipo'
+              when b.tipo is not null and b.tipo not in ('employee', 'extranet') then 'sistema'
+              when b.activo is false then 'desactivado'
+              else 'equipo' end,
+         b.ultima_conexion
+    from sumied s
+    full join bx b on b.user_id = s.user_id
+    left join public.conta_crm_bitrix_departamento d on d.account_id = p_cuenta and d.bitrix_id = b.dep
+   where (select puede from yo)
+   order by 14, 4
+$$;
 
 
 --
@@ -57188,52 +58167,6 @@ end $$;
 --
 
 COMMENT ON FUNCTION public.conta_empresa_fijar(p_company uuid, p_fijada boolean) IS 'E7a · La estrella de «Selección de empresa»: fija (o suelta) una empresa arriba, para quien entra.';
-
-
---
--- Name: conta_empresa_prorrata(uuid, numeric); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-declare
-  v_c public.company;
-  v_tp public.company_tax_profile;
-  v_pct numeric := round(p_pct, 2);
-begin
-  select * into v_c from public.company where id = p_company;
-  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then
-    raise exception 'Esa empresa no es de tu cuenta.' using errcode = '42501';
-  end if;
-  if not public.current_user_is_admin_or_manager_of(v_c.account_id) then
-    raise exception 'La prorrata de la empresa la cambia quien administra la cuenta.' using errcode = '42501';
-  end if;
-  if v_pct is not null and (v_pct < 0 or v_pct > 100) then
-    raise exception 'La prorrata va de 0 a 100 (es %).', replace(rtrim(rtrim(v_pct::text, '0'), '.'), '.', ',') using errcode = '22023';
-  end if;
-  if v_pct = 100 then v_pct := null; end if;   -- el 100 % es no tener prorrata
-  insert into public.company_tax_profile (company_id, account_id) values (v_c.id, v_c.account_id) on conflict (company_id) do nothing;
-  select * into v_tp from public.company_tax_profile where company_id = v_c.id for update;
-  if v_pct is not distinct from (case when v_tp.vat_prorata then v_tp.vat_prorata_pct end) then
-    return jsonb_build_object('pct', v_pct, 'texto', 'No había nada que guardar: la prorrata ya estaba así.');
-  end if;
-  update public.company_tax_profile set vat_prorata = v_pct is not null, vat_prorata_pct = v_pct, updated_by = auth.uid()
-   where company_id = v_c.id;
-  return jsonb_build_object('pct', v_pct, 'texto',
-    case when v_pct is null then format('Sin prorrata en %s: sus recibidas deducen todo su IVA.', coalesce(v_c.legal_name, 'la empresa'))
-         else format('Prorrata del %s %% en %s: las recibidas con «Prorrata I.V.A.» marcada deducen ese %% de su IVA; lo demás va a su cuenta de gasto.',
-                     replace(rtrim(rtrim(v_pct::text, '0'), '.'), '.', ','), coalesce(v_c.legal_name, 'la empresa')) end
-    || ' Las ya contabilizadas no cambian. Desde ahora se cambia en Definiciones › Parámetros.');
-end $$;
-
-
---
--- Name: FUNCTION conta_empresa_prorrata(p_company uuid, p_pct numeric); Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) IS 'K13r · Pone (o quita, con vacío o 100) el % de prorrata del IVA de una empresa de tu cuenta. Solo quien administra la cuenta.';
 
 
 --
@@ -144844,6 +145777,28 @@ COMMENT ON TABLE public.conta_crm_bitrix_crudo IS 'CRM05 · Lo leído de Bitrix2
 
 
 --
+-- Name: conta_crm_bitrix_departamento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_crm_bitrix_departamento (
+    account_id uuid NOT NULL,
+    bitrix_id text NOT NULL,
+    nombre text NOT NULL,
+    padre text,
+    jefe text,
+    orden integer DEFAULT 0 NOT NULL,
+    leido_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_crm_bitrix_departamento; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_crm_bitrix_departamento IS 'CRM08 · Los departamentos de Bitrix24 (department.get). Solo lectura en Sumied.';
+
+
+--
 -- Name: conta_crm_bitrix_usuario; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -144854,7 +145809,17 @@ CREATE TABLE public.conta_crm_bitrix_usuario (
     correo text,
     activo boolean,
     user_id uuid,
-    leido_at timestamp with time zone DEFAULT now() NOT NULL
+    leido_at timestamp with time zone DEFAULT now() NOT NULL,
+    cargo text,
+    departamentos text[],
+    telefono text,
+    movil text,
+    tipo text,
+    ultima_conexion timestamp with time zone,
+    foto text,
+    foto_ruta text,
+    foto_leida text,
+    foto_fallo_at timestamp with time zone
 );
 
 
@@ -144863,6 +145828,34 @@ CREATE TABLE public.conta_crm_bitrix_usuario (
 --
 
 COMMENT ON TABLE public.conta_crm_bitrix_usuario IS 'CRM05 · Los usuarios de Bitrix24 y su usuario de Sumied (por correo). Sin usuario no se crea cuenta.';
+
+
+--
+-- Name: COLUMN conta_crm_bitrix_usuario.tipo; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_bitrix_usuario.tipo IS 'CRM08 · USER_TYPE de Bitrix24: employee (persona del equipo), extranet, email, bot, imconnector (conector de un canal)…';
+
+
+--
+-- Name: COLUMN conta_crm_bitrix_usuario.foto; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_bitrix_usuario.foto IS 'CRM08 · La dirección de la foto en Bitrix24 (solo del portal o de la nube de Bitrix24).';
+
+
+--
+-- Name: COLUMN conta_crm_bitrix_usuario.foto_ruta; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_bitrix_usuario.foto_ruta IS 'CRM08 · La foto bajada, en el bucket privado conta-crm: <cuenta>/equipo/<id>-<huella>.<ext>.';
+
+
+--
+-- Name: COLUMN conta_crm_bitrix_usuario.foto_leida; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_bitrix_usuario.foto_leida IS 'CRM08 · De qué dirección salió foto_ruta. Si foto cambia, hay que volver a bajarla.';
 
 
 --
@@ -144904,6 +145897,51 @@ ALTER TABLE public.conta_crm_borrado ALTER COLUMN id ADD GENERATED ALWAYS AS IDE
 
 
 --
+-- Name: conta_crm_canal_cola; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_crm_canal_cola (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    nombre text NOT NULL,
+    reparto text DEFAULT 'turnos'::text NOT NULL,
+    encargado uuid,
+    ultimo_asignado uuid,
+    orden integer DEFAULT 0 NOT NULL,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_crm_canal_cola_nombre_check CHECK (((length(btrim(nombre)) >= 1) AND (length(btrim(nombre)) <= 60))),
+    CONSTRAINT conta_crm_canal_cola_reparto_check CHECK ((reparto = ANY (ARRAY['turnos'::text, 'menos_carga'::text])))
+);
+
+
+--
+-- Name: TABLE conta_crm_canal_cola; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_crm_canal_cola IS 'CW8 · Las colas del WhatsApp de cada despacho (Rentas, Laboral…): reparto por turnos o a quien tenga menos conversaciones abiertas, y su encargado (recibe el aviso de lo que nadie contesta).';
+
+
+--
+-- Name: conta_crm_canal_cola_persona; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_crm_canal_cola_persona (
+    cola_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    puede text DEFAULT 'escribir'::text NOT NULL,
+    CONSTRAINT conta_crm_canal_cola_persona_puede_check CHECK ((puede = ANY (ARRAY['escribir'::text, 'leer'::text])))
+);
+
+
+--
+-- Name: TABLE conta_crm_canal_cola_persona; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_crm_canal_cola_persona IS 'CW8 · Quién está en cada cola: «escribir» (recibe conversaciones y contesta) o «leer» (solo mira).';
+
+
+--
 -- Name: conta_crm_canal_conversacion; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -144923,6 +145961,16 @@ CREATE TABLE public.conta_crm_canal_conversacion (
     aviso_tarea_id uuid,
     cliente_nombre text,
     cliente_party_id uuid,
+    cola_id uuid,
+    asignado_motivo text,
+    asignado_at timestamp with time zone,
+    menu_at timestamp with time zone,
+    fuera_horario_at timestamp with time zone,
+    aviso_persona_at timestamp with time zone,
+    escalada_at timestamp with time zone,
+    externo_crm text,
+    externo_responsable text,
+    externo_hasta timestamp with time zone,
     CONSTRAINT conta_crm_canal_conversacion_canal_check CHECK ((canal = ANY (ARRAY['whatsapp'::text, 'correo'::text]))),
     CONSTRAINT conta_crm_canal_conversacion_estado_check CHECK ((estado = ANY (ARRAY['sin_contestar'::text, 'contestada'::text, 'cerrada'::text])))
 );
@@ -144933,6 +145981,34 @@ CREATE TABLE public.conta_crm_canal_conversacion (
 --
 
 COMMENT ON TABLE public.conta_crm_canal_conversacion IS 'CW1 · La bandeja compartida: una conversación por cuenta, canal y contacto (teléfono como lo escribe Meta, o correo en minúsculas), con su ficha del CRM, responsable y estado.';
+
+
+--
+-- Name: COLUMN conta_crm_canal_conversacion.asignado_motivo; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_canal_conversacion.asignado_motivo IS 'CW8 · Por qué tiene este responsable, en palabras («Regla 2: dice "renta"», «Pasada por Ana»).';
+
+
+--
+-- Name: COLUMN conta_crm_canal_conversacion.externo_crm; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_canal_conversacion.externo_crm IS 'CRM09 · De qué CRM se copia la conversación (''bitrix24''): allí se contesta. Null: conversación de Sumied.';
+
+
+--
+-- Name: COLUMN conta_crm_canal_conversacion.externo_responsable; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_canal_conversacion.externo_responsable IS 'CRM09 · Nombre de quien lleva la conversación en el CRM de origen (Bitrix24). Solo para enseñar.';
+
+
+--
+-- Name: COLUMN conta_crm_canal_conversacion.externo_hasta; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_canal_conversacion.externo_hasta IS 'CRM09 · Momento del último mensaje copiado del CRM de origen. Lo que entre después por Sumied cuenta como de Sumied.';
 
 
 --
@@ -145105,6 +146181,13 @@ CREATE TABLE public.conta_crm_canal_wa (
     estado text DEFAULT 'prueba'::text NOT NULL,
     creado_at timestamp with time zone DEFAULT now() NOT NULL,
     cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
+    business_id text,
+    coexistencia boolean,
+    conectado_por uuid,
+    conectado_at timestamp with time zone,
+    historial_pedido_at timestamp with time zone,
+    aviso text,
+    permiso_caduca_at timestamp with time zone,
     CONSTRAINT conta_crm_canal_wa_estado_check CHECK ((estado = ANY (ARRAY['prueba'::text, 'conectado'::text, 'apagado'::text])))
 );
 
@@ -145114,6 +146197,80 @@ CREATE TABLE public.conta_crm_canal_wa (
 --
 
 COMMENT ON TABLE public.conta_crm_canal_wa IS 'CW1 · El número de WhatsApp (Cloud API de Meta) de cada cuenta del CRM. El token de Meta está en el Vault (crm_wa:<id>:token), nunca aquí. «prueba» = el número de prueba de Meta.';
+
+
+--
+-- Name: COLUMN conta_crm_canal_wa.coexistencia; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_canal_wa.coexistencia IS 'CW7 · true: el número sigue en la app WhatsApp Business del móvil y además entra en Sumied (coexistencia de Meta).';
+
+
+--
+-- Name: COLUMN conta_crm_canal_wa.aviso; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_canal_wa.aviso IS 'CW7 · Lo que el despacho tiene que saber del número, en palabras (p. ej., que se desconectó desde el móvil).';
+
+
+--
+-- Name: COLUMN conta_crm_canal_wa.permiso_caduca_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_crm_canal_wa.permiso_caduca_at IS 'CW7 · Cuándo caduca el permiso de Meta del número (60 días desde el alta). Antes, el despacho lo renueva con «Conectar WhatsApp».';
+
+
+--
+-- Name: conta_crm_canal_wa_ajuste; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_crm_canal_wa_ajuste (
+    account_id uuid NOT NULL,
+    encendido boolean DEFAULT false NOT NULL,
+    firma boolean DEFAULT true NOT NULL,
+    horario jsonb DEFAULT '{"dias": [1, 2, 3, 4, 5], "zona": "Europe/Madrid", "desde": "09:00", "hasta": "19:00"}'::jsonb NOT NULL,
+    fuera_horario_texto text,
+    menu_texto text,
+    aviso_persona_min integer,
+    aviso_encargado_min integer,
+    cambiado_por uuid,
+    cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_crm_canal_wa_ajuste_aviso_encargado_min_check CHECK (((aviso_encargado_min IS NULL) OR ((aviso_encargado_min >= 5) AND (aviso_encargado_min <= 2880)))),
+    CONSTRAINT conta_crm_canal_wa_ajuste_aviso_persona_min_check CHECK (((aviso_persona_min IS NULL) OR ((aviso_persona_min >= 5) AND (aviso_persona_min <= 1440)))),
+    CONSTRAINT conta_crm_canal_wa_ajuste_fuera_horario_texto_check CHECK (((fuera_horario_texto IS NULL) OR ((length(fuera_horario_texto) >= 1) AND (length(fuera_horario_texto) <= 1000)))),
+    CONSTRAINT conta_crm_canal_wa_ajuste_horario_check CHECK ((jsonb_typeof(horario) = 'object'::text)),
+    CONSTRAINT conta_crm_canal_wa_ajuste_menu_texto_check CHECK (((menu_texto IS NULL) OR ((length(menu_texto) >= 1) AND (length(menu_texto) <= 1000))))
+);
+
+
+--
+-- Name: TABLE conta_crm_canal_wa_ajuste; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_crm_canal_wa_ajuste IS 'CW8 · El número inteligente de WhatsApp de cada despacho: encendido (reglas y reparto), firma con el nombre, horario, respuesta fuera de horario, menú inicial y avisos sin respuesta.';
+
+
+--
+-- Name: conta_crm_canal_wa_regla; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_crm_canal_wa_regla (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    orden integer NOT NULL,
+    tipo text NOT NULL,
+    palabras text[] DEFAULT '{}'::text[] NOT NULL,
+    cola_id uuid,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_crm_canal_wa_regla_tipo_check CHECK ((tipo = ANY (ARRAY['cliente_conocido'::text, 'palabras'::text, 'fuera_horario'::text, 'siempre'::text])))
+);
+
+
+--
+-- Name: TABLE conta_crm_canal_wa_regla; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_crm_canal_wa_regla IS 'CW8 · Las reglas de entrada del WhatsApp de cada despacho, en orden: cliente conocido, palabras, fuera de horario y siempre.';
 
 
 --
@@ -166952,6 +168109,14 @@ ALTER TABLE ONLY public.conta_crm_bitrix_crudo
 
 
 --
+-- Name: conta_crm_bitrix_departamento conta_crm_bitrix_departamento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_bitrix_departamento
+    ADD CONSTRAINT conta_crm_bitrix_departamento_pkey PRIMARY KEY (account_id, bitrix_id);
+
+
+--
 -- Name: conta_crm_bitrix_usuario conta_crm_bitrix_usuario_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -166973,6 +168138,30 @@ ALTER TABLE ONLY public.conta_crm_borrado
 
 ALTER TABLE ONLY public.conta_crm_canal_buzon
     ADD CONSTRAINT conta_crm_canal_buzon_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_crm_canal_cola conta_crm_canal_cola_account_id_nombre_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_cola
+    ADD CONSTRAINT conta_crm_canal_cola_account_id_nombre_key UNIQUE (account_id, nombre);
+
+
+--
+-- Name: conta_crm_canal_cola_persona conta_crm_canal_cola_persona_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_cola_persona
+    ADD CONSTRAINT conta_crm_canal_cola_persona_pkey PRIMARY KEY (cola_id, user_id);
+
+
+--
+-- Name: conta_crm_canal_cola conta_crm_canal_cola_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_cola
+    ADD CONSTRAINT conta_crm_canal_cola_pkey PRIMARY KEY (id);
 
 
 --
@@ -167048,6 +168237,14 @@ ALTER TABLE ONLY public.conta_crm_canal_mensaje
 
 
 --
+-- Name: conta_crm_canal_wa_ajuste conta_crm_canal_wa_ajuste_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_wa_ajuste
+    ADD CONSTRAINT conta_crm_canal_wa_ajuste_pkey PRIMARY KEY (account_id);
+
+
+--
 -- Name: conta_crm_canal_wa conta_crm_canal_wa_phone_number_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -167061,6 +168258,14 @@ ALTER TABLE ONLY public.conta_crm_canal_wa
 
 ALTER TABLE ONLY public.conta_crm_canal_wa
     ADD CONSTRAINT conta_crm_canal_wa_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_crm_canal_wa_regla conta_crm_canal_wa_regla_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_wa_regla
+    ADD CONSTRAINT conta_crm_canal_wa_regla_pkey PRIMARY KEY (id);
 
 
 --
@@ -174767,6 +175972,13 @@ CREATE INDEX conta_crm_canal_wa_cuenta ON public.conta_crm_canal_wa USING btree 
 
 
 --
+-- Name: conta_crm_canal_wa_regla_cuenta; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_crm_canal_wa_regla_cuenta ON public.conta_crm_canal_wa_regla USING btree (account_id, orden);
+
+
+--
 -- Name: conta_crm_comentario_objeto_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -180766,6 +181978,27 @@ CREATE TRIGGER conta_crm_archivo_antes BEFORE INSERT OR UPDATE ON public.conta_c
 
 
 --
+-- Name: conta_crm_canal_conversacion conta_crm_canal_conversacion_cw8_contestada; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_crm_canal_conversacion_cw8_contestada BEFORE UPDATE ON public.conta_crm_canal_conversacion FOR EACH ROW EXECUTE FUNCTION public._conta_crm_canal_wa_t_contestada();
+
+
+--
+-- Name: conta_crm_canal_mensaje conta_crm_canal_mensaje_cw8_entrada; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_crm_canal_mensaje_cw8_entrada AFTER INSERT ON public.conta_crm_canal_mensaje FOR EACH ROW EXECUTE FUNCTION public._conta_crm_canal_wa_t_entrada();
+
+
+--
+-- Name: conta_crm_canal_mensaje conta_crm_canal_mensaje_cw8_salida; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_crm_canal_mensaje_cw8_salida BEFORE INSERT ON public.conta_crm_canal_mensaje FOR EACH ROW EXECUTE FUNCTION public._conta_crm_canal_wa_t_salida();
+
+
+--
 -- Name: conta_crm_comentario conta_crm_comentario_antes; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -186757,6 +187990,14 @@ ALTER TABLE ONLY public.conta_crm_bitrix_crudo
 
 
 --
+-- Name: conta_crm_bitrix_departamento conta_crm_bitrix_departamento_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_bitrix_departamento
+    ADD CONSTRAINT conta_crm_bitrix_departamento_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_crm_bitrix_usuario conta_crm_bitrix_usuario_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -186789,11 +188030,43 @@ ALTER TABLE ONLY public.conta_crm_canal_buzon
 
 
 --
+-- Name: conta_crm_canal_cola conta_crm_canal_cola_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_cola
+    ADD CONSTRAINT conta_crm_canal_cola_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_crm_canal_cola_persona conta_crm_canal_cola_persona_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_cola_persona
+    ADD CONSTRAINT conta_crm_canal_cola_persona_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_crm_canal_cola_persona conta_crm_canal_cola_persona_cola_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_cola_persona
+    ADD CONSTRAINT conta_crm_canal_cola_persona_cola_id_fkey FOREIGN KEY (cola_id) REFERENCES public.conta_crm_canal_cola(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_crm_canal_conversacion conta_crm_canal_conversacion_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.conta_crm_canal_conversacion
     ADD CONSTRAINT conta_crm_canal_conversacion_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_crm_canal_conversacion conta_crm_canal_conversacion_cola_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_conversacion
+    ADD CONSTRAINT conta_crm_canal_conversacion_cola_id_fkey FOREIGN KEY (cola_id) REFERENCES public.conta_crm_canal_cola(id) ON DELETE SET NULL;
 
 
 --
@@ -186874,6 +188147,30 @@ ALTER TABLE ONLY public.conta_crm_canal_mensaje
 
 ALTER TABLE ONLY public.conta_crm_canal_wa
     ADD CONSTRAINT conta_crm_canal_wa_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_crm_canal_wa_ajuste conta_crm_canal_wa_ajuste_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_wa_ajuste
+    ADD CONSTRAINT conta_crm_canal_wa_ajuste_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_crm_canal_wa_regla conta_crm_canal_wa_regla_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_wa_regla
+    ADD CONSTRAINT conta_crm_canal_wa_regla_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_crm_canal_wa_regla conta_crm_canal_wa_regla_cola_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_crm_canal_wa_regla
+    ADD CONSTRAINT conta_crm_canal_wa_regla_cola_id_fkey FOREIGN KEY (cola_id) REFERENCES public.conta_crm_canal_cola(id) ON DELETE CASCADE;
 
 
 --
@@ -201783,6 +203080,19 @@ CREATE POLICY conta_crm_bitrix_crudo_ver ON public.conta_crm_bitrix_crudo FOR SE
 
 
 --
+-- Name: conta_crm_bitrix_departamento; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_crm_bitrix_departamento ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_crm_bitrix_departamento conta_crm_bitrix_departamento_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_crm_bitrix_departamento_ver ON public.conta_crm_bitrix_departamento FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
 -- Name: conta_crm_bitrix_usuario; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -201819,6 +203129,32 @@ ALTER TABLE public.conta_crm_canal_buzon ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_crm_canal_buzon_leer ON public.conta_crm_canal_buzon FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_crm_canal_cola; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_crm_canal_cola ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_crm_canal_cola conta_crm_canal_cola_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_crm_canal_cola_leer ON public.conta_crm_canal_cola FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_crm_canal_cola_persona; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_crm_canal_cola_persona ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_crm_canal_cola_persona conta_crm_canal_cola_persona_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_crm_canal_cola_persona_leer ON public.conta_crm_canal_cola_persona FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
 
 
 --
@@ -201892,10 +203228,36 @@ CREATE POLICY conta_crm_canal_mensaje_leer ON public.conta_crm_canal_mensaje FOR
 ALTER TABLE public.conta_crm_canal_wa ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: conta_crm_canal_wa_ajuste; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_crm_canal_wa_ajuste ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_crm_canal_wa_ajuste conta_crm_canal_wa_ajuste_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_crm_canal_wa_ajuste_leer ON public.conta_crm_canal_wa_ajuste FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
 -- Name: conta_crm_canal_wa conta_crm_canal_wa_leer; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY conta_crm_canal_wa_leer ON public.conta_crm_canal_wa FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_crm_canal_wa_regla; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_crm_canal_wa_regla ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_crm_canal_wa_regla conta_crm_canal_wa_regla_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_crm_canal_wa_regla_leer ON public.conta_crm_canal_wa_regla FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
 
 
 --
@@ -213145,6 +214507,14 @@ GRANT ALL ON FUNCTION public._conta_crm_bitrix_despertar(p_cuenta uuid) TO servi
 
 
 --
+-- Name: FUNCTION _conta_crm_bitrix_enlaces(p_cuenta uuid, p_tipo text, p_datos jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_bitrix_enlaces(p_cuenta uuid, p_tipo text, p_datos jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_bitrix_enlaces(p_cuenta uuid, p_tipo text, p_datos jsonb) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_crm_campo_sensible(p_codigo text, p_campo jsonb); Type: ACL; Schema: public; Owner: -
 --
 
@@ -213167,6 +214537,14 @@ GRANT ALL ON FUNCTION public._conta_crm_canal_actividad(p_cuenta uuid, p_registr
 
 REVOKE ALL ON FUNCTION public._conta_crm_canal_cliente(p_cuenta uuid, p_correo text, OUT nombre text, OUT party_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_crm_canal_cliente(p_cuenta uuid, p_correo text, OUT nombre text, OUT party_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_crm_canal_cola_elegir(p_cola uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_canal_cola_elegir(p_cola uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_canal_cola_elegir(p_cola uuid) TO service_role;
 
 
 --
@@ -213215,6 +214593,22 @@ GRANT ALL ON FUNCTION public._conta_crm_canal_despertar(p_funcion text) TO servi
 
 REVOKE ALL ON FUNCTION public._conta_crm_canal_ficha(p_cuenta uuid, p_canal text, p_contacto text, p_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_crm_canal_ficha(p_cuenta uuid, p_canal text, p_contacto text, p_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_crm_canal_firma_de(p_cuenta uuid, p_user uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_canal_firma_de(p_cuenta uuid, p_user uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_canal_firma_de(p_cuenta uuid, p_user uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_crm_canal_plano(p text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_canal_plano(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_canal_plano(p text) TO service_role;
 
 
 --
@@ -213307,6 +214701,54 @@ GRANT SELECT(desconocidos) ON TABLE public.conta_crm_canal_buzon TO authenticate
 
 REVOKE ALL ON FUNCTION public._conta_crm_canal_puede_buzon(b public.conta_crm_canal_buzon) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_crm_canal_puede_buzon(b public.conta_crm_canal_buzon) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_crm_canal_wa_auto(p_cuenta uuid, p_conversacion uuid, p_texto text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_canal_wa_auto(p_cuenta uuid, p_conversacion uuid, p_texto text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_canal_wa_auto(p_cuenta uuid, p_conversacion uuid, p_texto text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_crm_canal_wa_en_horario(p_horario jsonb, p_ts timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_canal_wa_en_horario(p_horario jsonb, p_ts timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_canal_wa_en_horario(p_horario jsonb, p_ts timestamp with time zone) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_crm_canal_wa_repartir(p_conversacion uuid, p_texto text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_canal_wa_repartir(p_conversacion uuid, p_texto text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_canal_wa_repartir(p_conversacion uuid, p_texto text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_crm_canal_wa_t_contestada(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_canal_wa_t_contestada() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_canal_wa_t_contestada() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_crm_canal_wa_t_entrada(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_canal_wa_t_entrada() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_canal_wa_t_entrada() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_crm_canal_wa_t_salida(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_crm_canal_wa_t_salida() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_crm_canal_wa_t_salida() TO service_role;
 
 
 --
@@ -221357,6 +222799,15 @@ GRANT ALL ON FUNCTION public.conta_banco_decidir(p_company uuid, p_clave text, p
 
 
 --
+-- Name: FUNCTION conta_banco_decision_deshacer(p_company uuid, p_clave text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_banco_decision_deshacer(p_company uuid, p_clave text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_banco_decision_deshacer(p_company uuid, p_clave text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_banco_decision_deshacer(p_company uuid, p_clave text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_banco_justificantes_datos(p_company uuid, p_desde date, p_hasta date); Type: ACL; Schema: public; Owner: -
 --
 
@@ -221647,6 +223098,14 @@ GRANT ALL ON FUNCTION public.conta_cegid_aceptar_retencion(p_company uuid, p_gc_
 REVOKE ALL ON FUNCTION public.conta_cegid_atar(p_company uuid, p_party uuid, p_codigo integer, p_como text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_cegid_atar(p_company uuid, p_party uuid, p_codigo integer, p_como text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_cegid_atar(p_company uuid, p_party uuid, p_codigo integer, p_como text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cegid_clientes_despertar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cegid_clientes_despertar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cegid_clientes_despertar() TO service_role;
 
 
 --
@@ -222488,6 +223947,23 @@ GRANT ALL ON FUNCTION public.conta_crm_bitrix_ahora(p_cuenta uuid) TO service_ro
 
 
 --
+-- Name: FUNCTION conta_crm_bitrix_chat_guardar(p_cuenta uuid, p_chat jsonb, p_mensajes jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_bitrix_chat_guardar(p_cuenta uuid, p_chat jsonb, p_mensajes jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_bitrix_chat_guardar(p_cuenta uuid, p_chat jsonb, p_mensajes jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_bitrix_cobro_origen(p_cuenta uuid, p_desde timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_bitrix_cobro_origen(p_cuenta uuid, p_desde timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_bitrix_cobro_origen(p_cuenta uuid, p_desde timestamp with time zone) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_crm_bitrix_cobro_origen(p_cuenta uuid, p_desde timestamp with time zone) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_crm_bitrix_empezar(p_cuenta uuid, p_minutos integer); Type: ACL; Schema: public; Owner: -
 --
 
@@ -222505,6 +223981,14 @@ GRANT ALL ON FUNCTION public.conta_crm_bitrix_encender(p_cuenta uuid, p_encendid
 
 
 --
+-- Name: FUNCTION conta_crm_bitrix_equipo(p_cuenta uuid, p_usuarios jsonb, p_departamentos jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_bitrix_equipo(p_cuenta uuid, p_usuarios jsonb, p_departamentos jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_bitrix_equipo(p_cuenta uuid, p_usuarios jsonb, p_departamentos jsonb) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_crm_bitrix_estado(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -222514,11 +223998,43 @@ GRANT ALL ON FUNCTION public.conta_crm_bitrix_estado(p_cuenta uuid) TO service_r
 
 
 --
+-- Name: FUNCTION conta_crm_bitrix_foto_guardada(p_cuenta uuid, p_bitrix_id text, p_foto text, p_ruta text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_bitrix_foto_guardada(p_cuenta uuid, p_bitrix_id text, p_foto text, p_ruta text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_bitrix_foto_guardada(p_cuenta uuid, p_bitrix_id text, p_foto text, p_ruta text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_bitrix_fotos_pendientes(p_cuenta uuid, p_max integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_bitrix_fotos_pendientes(p_cuenta uuid, p_max integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_bitrix_fotos_pendientes(p_cuenta uuid, p_max integer) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_crm_bitrix_guardar(p_cuenta uuid, p_tipo text, p_filas jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.conta_crm_bitrix_guardar(p_cuenta uuid, p_tipo text, p_filas jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_crm_bitrix_guardar(p_cuenta uuid, p_tipo text, p_filas jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_bitrix_guardar_dato(p_cuenta uuid, p_tipo text, p_filas jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_bitrix_guardar_dato(p_cuenta uuid, p_tipo text, p_filas jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_bitrix_guardar_dato(p_cuenta uuid, p_tipo text, p_filas jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_bitrix_productos_pendientes(p_cuenta uuid, p_max integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_bitrix_productos_pendientes(p_cuenta uuid, p_max integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_bitrix_productos_pendientes(p_cuenta uuid, p_max integer) TO service_role;
 
 
 --
@@ -222707,11 +224223,44 @@ GRANT ALL ON FUNCTION public.conta_crm_canal_repasar() TO service_role;
 
 
 --
+-- Name: FUNCTION conta_crm_canal_wa_apagar(p_cuenta uuid, p_canal uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_canal_wa_apagar(p_cuenta uuid, p_canal uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_apagar(p_cuenta uuid, p_canal uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_apagar(p_cuenta uuid, p_canal uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_crm_canal_wa_apuntar(p_entrada uuid, p_mensajes jsonb, p_estados jsonb); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.conta_crm_canal_wa_apuntar(p_entrada uuid, p_mensajes jsonb, p_estados jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_crm_canal_wa_apuntar(p_entrada uuid, p_mensajes jsonb, p_estados jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_canal_wa_apuntar_app(p_entrada uuid, p_mensajes jsonb, p_quitados jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_canal_wa_apuntar_app(p_entrada uuid, p_mensajes jsonb, p_quitados jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_apuntar_app(p_entrada uuid, p_mensajes jsonb, p_quitados jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_canal_wa_avisar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_canal_wa_avisar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_avisar() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_canal_wa_conectar(p_cuenta uuid, p_phone_number_id text, p_waba_id text, p_business_id text, p_numero_visible text, p_coexistencia boolean, p_token text, p_usuario uuid, p_pin text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_canal_wa_conectar(p_cuenta uuid, p_phone_number_id text, p_waba_id text, p_business_id text, p_numero_visible text, p_coexistencia boolean, p_token text, p_usuario uuid, p_pin text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_conectar(p_cuenta uuid, p_phone_number_id text, p_waba_id text, p_business_id text, p_numero_visible text, p_coexistencia boolean, p_token text, p_usuario uuid, p_pin text) TO service_role;
 
 
 --
@@ -222721,6 +224270,32 @@ GRANT ALL ON FUNCTION public.conta_crm_canal_wa_apuntar(p_entrada uuid, p_mensaj
 REVOKE ALL ON FUNCTION public.conta_crm_canal_wa_guardar(p_cuenta uuid, p_phone_number_id text, p_waba_id text, p_numero_visible text, p_estado text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_crm_canal_wa_guardar(p_cuenta uuid, p_phone_number_id text, p_waba_id text, p_numero_visible text, p_estado text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_crm_canal_wa_guardar(p_cuenta uuid, p_phone_number_id text, p_waba_id text, p_numero_visible text, p_estado text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_canal_wa_historial_pedido(p_canal uuid, p_aviso text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_canal_wa_historial_pedido(p_canal uuid, p_aviso text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_historial_pedido(p_canal uuid, p_aviso text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_canal_wa_inteligente(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_canal_wa_inteligente(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_inteligente(p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_inteligente(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_canal_wa_inteligente_guardar(p_cuenta uuid, p_datos jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_canal_wa_inteligente_guardar(p_cuenta uuid, p_datos jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_inteligente_guardar(p_cuenta uuid, p_datos jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_crm_canal_wa_inteligente_guardar(p_cuenta uuid, p_datos jsonb) TO service_role;
 
 
 --
@@ -222784,6 +224359,15 @@ GRANT ALL ON FUNCTION public.conta_crm_conversacion_cambiar(p_conversacion uuid,
 
 
 --
+-- Name: FUNCTION conta_crm_conversacion_pasar(p_conversacion uuid, p_cola uuid, p_persona uuid, p_nota text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_conversacion_pasar(p_conversacion uuid, p_cola uuid, p_persona uuid, p_nota text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_conversacion_pasar(p_conversacion uuid, p_cola uuid, p_persona uuid, p_nota text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_crm_conversacion_pasar(p_conversacion uuid, p_cola uuid, p_persona uuid, p_nota text) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_crm_crear_embudo(p_cuenta uuid, p_objeto text, p_clave text, p_nombre text, p_pasos jsonb); Type: ACL; Schema: public; Owner: -
 --
 
@@ -222808,6 +224392,15 @@ GRANT ALL ON FUNCTION public.conta_crm_crear_objeto(p_cuenta uuid, p_clave text,
 REVOKE ALL ON FUNCTION public.conta_crm_crear_registro(p_cuenta uuid, p_objeto text, p_ficha jsonb, p_origen text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_crm_crear_registro(p_cuenta uuid, p_objeto text, p_ficha jsonb, p_origen text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_crm_crear_registro(p_cuenta uuid, p_objeto text, p_ficha jsonb, p_origen text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_crm_equipo(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_crm_equipo(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_crm_equipo(p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_crm_equipo(p_cuenta uuid) TO service_role;
 
 
 --
@@ -223745,15 +225338,6 @@ GRANT ALL ON FUNCTION public.conta_empresa_eliminar_ver(p_company uuid) TO servi
 REVOKE ALL ON FUNCTION public.conta_empresa_fijar(p_company uuid, p_fijada boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_empresa_fijar(p_company uuid, p_fijada boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_empresa_fijar(p_company uuid, p_fijada boolean) TO service_role;
-
-
---
--- Name: FUNCTION conta_empresa_prorrata(p_company uuid, p_pct numeric); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) TO authenticated;
-GRANT ALL ON FUNCTION public.conta_empresa_prorrata(p_company uuid, p_pct numeric) TO service_role;
 
 
 --
@@ -238818,6 +240402,15 @@ GRANT ALL ON TABLE public.conta_crm_bitrix_crudo TO service_role;
 
 
 --
+-- Name: TABLE conta_crm_bitrix_departamento; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE public.conta_crm_bitrix_departamento TO anon;
+GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE public.conta_crm_bitrix_departamento TO authenticated;
+GRANT ALL ON TABLE public.conta_crm_bitrix_departamento TO service_role;
+
+
+--
 -- Name: TABLE conta_crm_bitrix_usuario; Type: ACL; Schema: public; Owner: -
 --
 
@@ -238841,6 +240434,22 @@ GRANT SELECT ON TABLE public.conta_crm_borrado TO authenticated;
 GRANT ALL ON SEQUENCE public.conta_crm_borrado_id_seq TO anon;
 GRANT ALL ON SEQUENCE public.conta_crm_borrado_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.conta_crm_borrado_id_seq TO service_role;
+
+
+--
+-- Name: TABLE conta_crm_canal_cola; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_crm_canal_cola TO service_role;
+GRANT SELECT ON TABLE public.conta_crm_canal_cola TO authenticated;
+
+
+--
+-- Name: TABLE conta_crm_canal_cola_persona; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_crm_canal_cola_persona TO service_role;
+GRANT SELECT ON TABLE public.conta_crm_canal_cola_persona TO authenticated;
 
 
 --
@@ -238895,6 +240504,22 @@ GRANT SELECT ON TABLE public.conta_crm_canal_mensaje TO authenticated;
 
 GRANT ALL ON TABLE public.conta_crm_canal_wa TO service_role;
 GRANT SELECT ON TABLE public.conta_crm_canal_wa TO authenticated;
+
+
+--
+-- Name: TABLE conta_crm_canal_wa_ajuste; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_crm_canal_wa_ajuste TO service_role;
+GRANT SELECT ON TABLE public.conta_crm_canal_wa_ajuste TO authenticated;
+
+
+--
+-- Name: TABLE conta_crm_canal_wa_regla; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_crm_canal_wa_regla TO service_role;
+GRANT SELECT ON TABLE public.conta_crm_canal_wa_regla TO authenticated;
 
 
 --
