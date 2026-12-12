@@ -1,0 +1,19 @@
+{
+ "_que": "CRM06 · Las conversaciones de Bitrix24 en la bandeja (1705) · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: no en producción. Solo añade una función. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-12T16:54Z",
+ "tanda": {
+  "supabase/migrations/20261212T1705_crm06_chats_bitrix.sql": "8dc8221e09ce7f4d1ee9731e6b60e352"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
