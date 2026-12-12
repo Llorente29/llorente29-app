@@ -18,13 +18,22 @@ export const VISTAS: { clave: Vista; nombre: string; ayuda: string }[] = [
   { clave: 'cerradas', nombre: 'Cerradas', ayuda: 'Cerradas en los últimos 30 días' },
 ]
 
+/**
+ * CRM09 · ¿Se lleva en otro CRM (Bitrix24)? Copiada de allí y sin nada más nuevo entrado por Sumied: allí se contesta,
+ * así que no cuenta como «Sin contestar» ni tiene espera. Si después escribe por el WhatsApp de Sumied, vuelve a contar.
+ */
+export function seLlevaFuera(c: Pick<FilaBandeja, 'externo_crm' | 'externo_hasta' | 'ultima_entrada_at'>): boolean {
+  if (!c.externo_crm) return false
+  return !(c.ultima_entrada_at && c.externo_hasta && Date.parse(c.ultima_entrada_at) > Date.parse(c.externo_hasta))
+}
+
 /** ¿Entra esta conversación en esta vista? `yo`: el usuario de quien mira. */
 export function enVista(c: FilaBandeja, v: Vista, yo: string | null): boolean {
   const abierta = c.estado !== 'cerrada'
   switch (v) {
     case 'mias': return abierta && !!yo && (c.responsable ?? c.ficha_responsable) === yo
-    case 'sin_asignar': return abierta && !c.responsable && !c.ficha_responsable && !!c.registro_id
-    case 'sin_contestar': return c.estado === 'sin_contestar'
+    case 'sin_asignar': return abierta && !c.responsable && !c.ficha_responsable && !!c.registro_id && !(seLlevaFuera(c) && c.externo_responsable)
+    case 'sin_contestar': return c.estado === 'sin_contestar' && !seLlevaFuera(c)
     case 'abiertas': return abierta
     case 'por_clasificar': return abierta && !c.registro_id && !c.cliente_nombre
     case 'clientes': return abierta && !c.registro_id && !!c.cliente_nombre
@@ -73,8 +82,8 @@ export function horaLarga(iso: string): string {
 }
 
 /** Cuánto lleva esperando respuesta («2 h», «3 días»), o null si no espera. Urgente a partir de 2 h (el aviso del CRM). */
-export function espera(c: Pick<FilaBandeja, 'estado' | 'ultima_entrada_at'>, ahora: Date = new Date()): { texto: string; urgente: boolean } | null {
-  if (c.estado !== 'sin_contestar' || !c.ultima_entrada_at) return null
+export function espera(c: Pick<FilaBandeja, 'estado' | 'ultima_entrada_at' | 'externo_crm' | 'externo_hasta'>, ahora: Date = new Date()): { texto: string; urgente: boolean } | null {
+  if (c.estado !== 'sin_contestar' || !c.ultima_entrada_at || seLlevaFuera(c)) return null
   const min = Math.max(0, Math.floor((ahora.getTime() - Date.parse(c.ultima_entrada_at)) / 60_000))
   const texto = min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} ${Math.floor(min / 1440) === 1 ? 'día' : 'días'}`
   return { texto, urgente: min >= 120 }

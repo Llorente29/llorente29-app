@@ -37,6 +37,8 @@ export interface FilaBandeja extends Conversacion {
   adjuntos: boolean; etiquetas: string[]; mensajes: number
   ficha_titulo: string | null; ficha_correo: string | null; ficha_telefono: string | null; ficha_paso: string | null
   ficha_responsable: string | null; ficha_importe: number | null
+  /** CRM09 · Copiada de otro CRM ('bitrix24'): quién la lleva allí y su último mensaje copiado (bitrixWa, aparte). */
+  externo_crm?: string | null; externo_responsable?: string | null; externo_hasta?: string | null
 }
 export interface Persona { user_id: string; nombre: string; correo: string }
 export interface Adjunto { id: string; nombre: string; tipo: string; tamano: number; enLinea: string | null }
@@ -299,4 +301,16 @@ export async function repartoWa(cuenta: string): Promise<RepartoConv[]> {
     .eq('account_id', cuenta).eq('canal', 'whatsapp').not('asignado_motivo', 'is', null).limit(5000)
   if (error) throw new Error(`No se ha podido leer el reparto del WhatsApp: ${error.message}`)
   return (data ?? []) as RepartoConv[]
+}
+
+export interface ExternoConv { id: string; externo_crm: string; externo_responsable: string | null; externo_hasta: string | null }
+/**
+ * CRM09 · Las conversaciones copiadas de Bitrix24, con quién las lleva allí: la bandeja no las cuenta como «Sin
+ * contestar» ni como «Sin asignar» si allí tienen responsable (se contestan en Bitrix24).
+ */
+export async function externasWa(cuenta: string): Promise<ExternoConv[]> {
+  const { data, error } = await tabla('conta_crm_canal_conversacion').select('id, externo_crm, externo_responsable, externo_hasta')
+    .eq('account_id', cuenta).eq('canal', 'whatsapp').not('externo_crm', 'is', null).limit(5000)
+  if (error) throw new Error(`No se ha podido leer qué conversaciones vienen de Bitrix24: ${error.message}`)
+  return (data ?? []) as ExternoConv[]
 }

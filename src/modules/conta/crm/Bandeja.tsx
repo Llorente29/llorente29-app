@@ -26,7 +26,7 @@ import {
 } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
 import {
-  colorAvatar, cuentas, documentoCorreo, espera, filtrar, horaCorta, horaLarga, iniciales, sinCitar, tamano, VISTAS, CITAS,
+  colorAvatar, cuentas, documentoCorreo, espera, filtrar, horaCorta, horaLarga, iniciales, seLlevaFuera, sinCitar, tamano, VISTAS, CITAS,
   type FiltroCanal, type Vista,
 } from '@/modules/conta/crm/bandejaModelo'
 import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
@@ -55,8 +55,14 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const repartoQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'wa-reparto'], queryFn: () => canal.repartoWa(cuenta), refetchInterval: 30_000, retry: false })
   const colas = useMemo(() => (intelQ.data?.colas ?? []).filter((c): c is canal.ColaWa & { id: string } => !!c.id), [intelQ.data])
   const reparto = useMemo(() => new Map((repartoQ.data ?? []).map((r) => [r.id, r])), [repartoQ.data])
+  // CRM09 · Las copiadas de Bitrix24 y quién las lleva allí (no cuentan como sin contestar ni, con responsable, sin asignar).
+  const externasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'wa-externas'], queryFn: () => canal.externasWa(cuenta), refetchInterval: 60_000, retry: false })
   const yo = yoQ.data ?? null
-  const lista = useMemo(() => listaQ.data ?? [], [listaQ.data])
+  const lista = useMemo(() => {
+    const ext = new Map((externasQ.data ?? []).map((e) => [e.id, e]))
+    const base = listaQ.data ?? []
+    return ext.size ? base.map((c) => { const e = ext.get(c.id); return e ? { ...c, ...e, id: c.id } : c }) : base
+  }, [listaQ.data, externasQ.data])
   const personas = useMemo(() => personasQ.data ?? [], [personasQ.data])
 
   const [vista, setVista] = useState<Vista>('abiertas')
@@ -320,7 +326,7 @@ function FilaLista({ c, activa, alElegir, responsable, notas }: {
   const quien = c.ficha_titulo ?? c.cliente_nombre ?? c.nombre ?? c.contacto
   const texto = c.ultimo_texto ? sinCitar(c.ultimo_texto).nuevo : ''
   return (
-    <button id={`bdj-fila-${c.id}`} className="bdj-fila" role="option" aria-selected={activa} data-nuevo={c.estado === 'sin_contestar'} onClick={alElegir}>
+    <button id={`bdj-fila-${c.id}`} className="bdj-fila" role="option" aria-selected={activa} data-nuevo={c.estado === 'sin_contestar' && !seLlevaFuera(c)} onClick={alElegir}>
       <Avatar nombre={c.nombre ?? c.ficha_titulo} contacto={c.contacto} canalDe={c.canal} />
       <span style={{ minWidth: 0 }}>
         <span className="bdj-fila-1">
@@ -332,6 +338,8 @@ function FilaLista({ c, activa, alElegir, responsable, notas }: {
         <span className="bdj-resumen" style={{ display: 'block' }}>{c.ultimo_direccion === 'salida' ? 'Tú: ' : ''}{texto || '(sin texto)'}</span>
         <span className="bdj-marcas">
           {e && <span className="bdj-marca" data-tono={e.urgente ? 'falta' : 'duda'}><Clock size={11} />{e.texto}</span>}
+          {seLlevaFuera(c) && <span className="bdj-marca" title="Se contesta en Bitrix24: aquí solo se ve">
+            En Bitrix{c.externo_responsable ? ` · ${c.externo_responsable.split(/\s+/)[0]}` : ''}</span>}
           {!c.registro_id && (c.cliente_nombre ? <span className="bdj-marca" data-tono="ok"><Building2 size={11} />Cliente</span>
             : <span className="bdj-marca" data-tono="duda"><Tag size={11} />Por clasificar</span>)}
           {c.ficha_paso && <span className="bdj-marca" data-tono="accion">{c.ficha_paso}</span>}

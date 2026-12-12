@@ -1,0 +1,4 @@
+# CRM09 · la vuelta atrás (1920): conta_crm_bitrix_chat_guardar vuelve a la del CRM06 y se quitan las tres columnas.
+# Antes, devolver conta-crm-bitrix-copia a su versión sin CRM09.
+cuenta: scripts/conta/produccion/cuentas/crm09-chats-recientes.sql
+supabase/vuelta-atras/20261212T1920_crm09_chats_recientes.down.sql

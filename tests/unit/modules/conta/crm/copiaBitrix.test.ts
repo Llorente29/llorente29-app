@@ -140,9 +140,20 @@ describe('CRM06 · conversaciones de los canales abiertos', () => {
     const { chatDeSesion, peticionDeSesiones } = await import('../../../../../supabase/functions/conta-crm-bitrix-copia/copia')
     expect(chatDeSesion({ ASSOCIATED_ENTITY_ID: '55', OWNER_TYPE_ID: '3', OWNER_ID: '12', SUBJECT: 'WhatsApp', LAST_UPDATED: '2026-12-12T10:00:00+01:00',
       COMMUNICATIONS: [{ TYPE: 'PHONE', VALUE: '+34 600 000 000', ENTITY_SETTINGS: { NAME: 'Cliente Inventado' } }] }))
-      .toEqual({ sesion: '55', ficha: 'contact:12', contacto: '34600000000', nombre: 'Cliente Inventado', modificado: '2026-12-12T10:00:00+01:00' })
+      .toEqual({ sesion: '55', ficha: 'contact:12', contacto: '34600000000', nombre: 'Cliente Inventado', modificado: '2026-12-12T10:00:00+01:00', responsable: null })
     expect(chatDeSesion({ ASSOCIATED_ENTITY_ID: '56', OWNER_TYPE_ID: '1032', OWNER_ID: '7' }).ficha).toBe('t1032:7')
     expect(peticionDeSesiones(null, 0).cuerpo.filter).toEqual({ PROVIDER_ID: 'IMOPENLINES_SESSION' })
+  })
+  it('CRM09 · quién la lleva, y hacia atrás de la más reciente a la más antigua', async () => {
+    const { chatDeSesion, peticionDeSesionesAtras, cursorAtras, ahoraBitrix } = await import('../../../../../supabase/functions/conta-crm-bitrix-copia/copia')
+    expect(chatDeSesion({ ASSOCIATED_ENTITY_ID: '57', RESPONSIBLE_ID: '2736' }).responsable).toBe('2736')
+    expect(chatDeSesion({ ASSOCIATED_ENTITY_ID: '58', RESPONSIBLE_ID: '0' }).responsable).toBeNull()
+    const p = peticionDeSesionesAtras('2026-12-12T19:00:00+00:00', 50)
+    expect(p.metodo).toBe('crm.activity.list')
+    expect(p.cuerpo).toMatchObject({ filter: { PROVIDER_ID: 'IMOPENLINES_SESSION', '<=LAST_UPDATED': '2026-12-12T19:00:00+00:00' }, order: { LAST_UPDATED: 'DESC', ID: 'DESC' }, start: 50 })
+    expect((p.cuerpo.select as string[])).toContain('RESPONSIBLE_ID')
+    expect(cursorAtras('2026-12-12T19:00:00+00:00', ['2026-12-01T10:00:00+01:00', null, '2026-12-05T10:00:00+01:00'])).toBe('2026-12-01T10:00:00+01:00')
+    expect(ahoraBitrix(new Date('2026-12-12T19:30:00.123Z'))).toBe('2026-12-12T19:30:00+00:00')
   })
   it('historial → entrada del cliente, salida del trabajador; sin los del sistema', async () => {
     const { mensajesDeHistorial } = await import('../../../../../supabase/functions/conta-crm-bitrix-copia/copia')
