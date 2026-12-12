@@ -9,7 +9,7 @@ import { useState, type CSSProperties } from 'react'
 import { diaYHora } from '@/lib/fechas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/crm/copia/api'
-import { semaforo } from '@/modules/conta/crm/copia/modelo'
+import { avisosDe, semaforo } from '@/modules/conta/crm/copia/modelo'
 
 const TINTA = '#172443'
 const GRIS = '#5B6B86'
@@ -63,6 +63,13 @@ export default function CopiaPage() {
           </>
         )}
       </section>
+      {avisosDe(e).length > 0 && (
+        <section style={{ ...caja, borderColor: '#F5D0A9', background: '#FFFBF5' }} data-testid="copia-sin-permiso">
+          <h2 style={{ fontSize: 14, margin: '0 0 6px', color: COLOR.ambar }}>Lo que Bitrix24 no deja leer con la clave de la conexión</h2>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{avisosDe(e).map((a, i) => <li key={i}>{a}</li>)}</ul>
+          <p style={{ fontSize: 12, color: GRIS, margin: '6px 0 0' }}>Lo demás se copia igual. Al dar el permiso en Bitrix24, la siguiente pasada lo trae.</p>
+        </section>
+      )}
       {aviso && <p role={aviso.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 13, color: aviso.ok ? COLOR.verde : COLOR.rojo }}>{aviso.texto}</p>}
       {e.copia?.encendida_at && (
         <p style={{ margin: 0, fontSize: 12, color: GRIS }}>

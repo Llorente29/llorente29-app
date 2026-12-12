@@ -17,7 +17,7 @@ import { puedeLeer, type Entorno } from '../conta-bitrix-leer/salida.ts'
 import { portalDe } from '../conta-bitrix-leer/lectura.ts'
 import {
   FUENTES_FIJAS, METODOS_DE_LECTURA, camposQueSePiden, campoNifDelMapa, cierreDe, cursorNuevo, etapaDe, filasDe, fuenteDeProceso,
-  normalizar, peticionDeCambios, siguiente, type Fuente, type MetodoDeLectura,
+  normalizar, peticionDeCambios, procesosDeEstados, categoriasDeEtapas, siguiente, type Fuente, type MetodoDeLectura,
 } from './copia.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -66,35 +66,49 @@ async function rpc<T>(db: SupabaseClient, fn: string, args: Record<string, unkno
   return data as T
 }
 
-/** Tipos de ficha, embudos, etapas y usuarios. Devuelve las fuentes a leer. */
-async function leerEstructura(db: SupabaseClient, bx: Bitrix, cuenta: string): Promise<Fuente[]> {
-  const tipos = (await bx.leer('crm.type.list')).result as { types?: { entityTypeId: number; title?: string }[] } | undefined
-  const fuentes = [...FUENTES_FIJAS, ...(tipos?.types ?? []).map(fuenteDeProceso)]
+/** Lo que Bitrix24 no deja leer con el permiso de la clave: se apunta y se sigue con lo demás (regla 7: se dice, no se calla). */
+const sinPermiso = (e: unknown) => /ACCESS_DENIED|insufficient_scope|INSUFFICIENT_SCOPE|Acceso denegado/i.test(e instanceof Error ? e.message : String(e))
+const mensaje = (e: unknown) => e instanceof Error ? e.message : String(e)
+
+/**
+ * Tipos de ficha, embudos, etapas y usuarios. Devuelve las fuentes a leer. Cada lectura va por su lado: si la clave
+ * no tiene permiso para una (crm.type.list y crm.category.list piden ver la configuración del CRM; user.get, el
+ * permiso de usuarios), se apunta en «avisos» y se sigue. Los procesos y los embudos se sacan entonces de las etapas.
+ */
+async function leerEstructura(db: SupabaseClient, bx: Bitrix, cuenta: string, avisos: string[]): Promise<Fuente[]> {
+  const intentar = async <T>(que: string, f: () => Promise<T>): Promise<T | null> => {
+    try { return await f() } catch (e) { if (!sinPermiso(e)) throw e; avisos.push(`${que}: la clave de Bitrix24 no tiene permiso (${mensaje(e)})`); return null }
+  }
+  const estados = await intentar('etapas (crm.status.list)', () => bx.todas('crm.status.list', { order: { SORT: 'ASC' } })) ?? []
+  const tipos = await intentar('procesos (crm.type.list)', async () =>
+    ((await bx.leer('crm.type.list')).result as { types?: { entityTypeId: number; title?: string }[] } | undefined)?.types ?? [])
+  const procesos = tipos ?? procesosDeEstados(estados.map((s) => String(s.ENTITY_ID ?? ''))).map((id) => ({ entityTypeId: id }))
+  const fuentes = [...FUENTES_FIJAS, ...procesos.map(fuenteDeProceso)]
   await rpc(db, 'conta_crm_bitrix_guardar', { p_cuenta: cuenta, p_tipo: 'tipo', p_filas: fuentes.map((f) => ({
     id: f.tipo, n: { nombre: f.nombre, nombre_plural: f.nombrePlural, orden: f.orden }, datos: { entityTypeId: f.entityTypeId } })) })
 
-  const categorias: Record<string, unknown>[] = [{ id: 'lead:0', n: { tipo: 'lead', nombre: 'Prospectos', orden: 0 }, datos: {} }]
-  for (const f of fuentes.filter((x) => x.conEmbudo && x.tipo !== 'lead')) {
-    const r = (await bx.leer('crm.category.list', { entityTypeId: f.entityTypeId })).result as { categories?: { id: number; name?: string; sort?: number }[] } | undefined
-    for (const c of r?.categories ?? []) categorias.push({ id: `${f.tipo}:${c.id}`, n: { tipo: f.tipo, nombre: c.name ?? '', orden: c.sort ?? 0 }, datos: c })
-  }
-  await rpc(db, 'conta_crm_bitrix_guardar', { p_cuenta: cuenta, p_tipo: 'categoria', p_filas: categorias })
-
-  const estados = await bx.todas('crm.status.list', { order: { SORT: 'ASC' } })
   const etapas = estados.flatMap((s) => {
     const de = etapaDe(String(s.ENTITY_ID ?? ''))
     if (!de) return []
     return [{ id: `${de.tipo}:${String(s.STATUS_ID)}`, n: { tipo: de.tipo, categoria: de.categoria, nombre: String(s.NAME ?? ''), orden: Number(s.SORT ?? 0), cierre: cierreDe(s.SEMANTICS) }, datos: s }]
   })
+  const categorias: Record<string, unknown>[] = [{ id: 'lead:0', n: { tipo: 'lead', nombre: 'Prospectos', orden: 0 }, datos: {} }]
+  let sinCategorias = false
+  for (const f of fuentes.filter((x) => x.conEmbudo && x.tipo !== 'lead')) {
+    const r = sinCategorias ? null : await intentar(`embudos de ${f.nombrePlural} (crm.category.list)`, async () =>
+      ((await bx.leer('crm.category.list', { entityTypeId: f.entityTypeId })).result as { categories?: { id: number; name?: string; sort?: number }[] } | undefined)?.categories ?? [])
+    if (r) { for (const c of r) categorias.push({ id: `${f.tipo}:${c.id}`, n: { tipo: f.tipo, nombre: c.name ?? '', orden: c.sort ?? 0 }, datos: c }); continue }
+    sinCategorias = true
+    // Sin permiso: los embudos que dicen las etapas, con nombre provisional.
+    for (const c of categoriasDeEtapas(f.tipo, etapas.map((e) => e.n))) categorias.push({ id: `${f.tipo}:${c.id}`, n: { tipo: f.tipo, nombre: c.nombre, orden: c.orden }, datos: {} })
+  }
+  await rpc(db, 'conta_crm_bitrix_guardar', { p_cuenta: cuenta, p_tipo: 'categoria', p_filas: categorias })
   await rpc(db, 'conta_crm_bitrix_guardar', { p_cuenta: cuenta, p_tipo: 'etapa', p_filas: etapas })
 
-  // Los usuarios (nombre y correo de cada trabajador): si el webhook no tiene permiso de usuarios, se sigue sin ellos.
-  try {
-    const us = await bx.todas('user.get', {})
+  const us = await intentar('usuarios (user.get)', () => bx.todas('user.get', {}))
+  if (us) {
     await rpc(db, 'conta_crm_bitrix_usuarios', { p_cuenta: cuenta, p_usuarios: us.map((u) => ({
       id: String(u.ID), nombre: [u.NAME, u.LAST_NAME].filter(Boolean).join(' '), correo: u.EMAIL ?? null, activo: u.ACTIVE !== false })) })
-  } catch (e) {
-    console.log('CRM05 · usuarios de Bitrix24 sin leer:', e instanceof Error ? e.message : e)
   }
   return fuentes
 }
@@ -106,6 +120,7 @@ async function pasada(db: SupabaseClient, cuenta: string) {
   const cursores = { ...empezar.cursores }
   const resumen: Record<string, unknown> = {}
   let alDia = true
+  const avisos: string[] = []
   let fallo: string | null = null
   let bx: Bitrix | null = null
   try {
@@ -121,32 +136,37 @@ async function pasada(db: SupabaseClient, cuenta: string) {
     const nifDe: Record<string, string | null> = { company: campoNifDelMapa(c.mapa), contact: campoNifDelMapa(con?.mapa_contactos) }
     bx = new Bitrix(c.url)
 
-    const fuentes = await leerEstructura(db, bx, cuenta)
+    const fuentes = await leerEstructura(db, bx, cuenta, avisos)
     for (const f of fuentes) {
       if (Date.now() - inicio > PRESUPUESTO_MS) { alDia = false; break }
-      const campos = f.clasica
-        ? (await bx.leer(`crm.${f.tipo}.fields` as MetodoDeLectura)).result as Record<string, { type?: string; title?: string; formLabel?: string; listLabel?: string }>
-        : ((await bx.leer('crm.item.fields', { entityTypeId: f.entityTypeId })).result as { fields?: Record<string, { type?: string; title?: string }> })?.fields ?? {}
-      const { select, fuera } = camposQueSePiden(campos)
-      // Desde el cursor (incluido), en orden de modificación: lo visto hasta donde se llegue avanza el cursor.
-      const desde = cursores[f.tipo]?.desde ?? null
-      let visto = desde
-      let start: number | null = 0
-      const cuenta_ = { leidas: 0, nuevas: 0, cambiadas: 0, sin_pedir: fuera.length }
-      while (start !== null) {
-        if (Date.now() - inicio > PRESUPUESTO_MS) { alDia = false; break }
-        const p = peticionDeCambios(f, select, desde, start)
-        const r = await bx.leer(p.metodo, p.cuerpo)
-        const filas = filasDe(r).map((x) => normalizar(f, x, portal, nifDe[f.tipo] ?? null))
-        if (filas.length) {
-          const g = await rpc<{ nuevas: number; cambiadas: number }>(db, 'conta_crm_bitrix_guardar', { p_cuenta: cuenta, p_tipo: f.tipo, p_filas: filas })
-          cuenta_.leidas += filas.length; cuenta_.nuevas += g.nuevas; cuenta_.cambiadas += g.cambiadas
+      try {
+        const campos = f.clasica
+          ? (await bx.leer(`crm.${f.tipo}.fields` as MetodoDeLectura)).result as Record<string, { type?: string; title?: string; formLabel?: string; listLabel?: string }>
+          : ((await bx.leer('crm.item.fields', { entityTypeId: f.entityTypeId })).result as { fields?: Record<string, { type?: string; title?: string }> })?.fields ?? {}
+        const { select, fuera } = camposQueSePiden(campos)
+        // Desde el cursor (incluido), en orden de modificación: lo visto hasta donde se llegue avanza el cursor.
+        const desde = cursores[f.tipo]?.desde ?? null
+        let visto = desde
+        let start: number | null = 0
+        const cuenta_ = { leidas: 0, nuevas: 0, cambiadas: 0, sin_pedir: fuera.length }
+        while (start !== null) {
+          if (Date.now() - inicio > PRESUPUESTO_MS) { alDia = false; break }
+          const p = peticionDeCambios(f, select, desde, start)
+          const r = await bx.leer(p.metodo, p.cuerpo)
+          const filas = filasDe(r).map((x) => normalizar(f, x, portal, nifDe[f.tipo] ?? null))
+          if (filas.length) {
+            const g = await rpc<{ nuevas: number; cambiadas: number }>(db, 'conta_crm_bitrix_guardar', { p_cuenta: cuenta, p_tipo: f.tipo, p_filas: filas })
+            cuenta_.leidas += filas.length; cuenta_.nuevas += g.nuevas; cuenta_.cambiadas += g.cambiadas
+          }
+          visto = cursorNuevo(visto, filas.map((x) => x.modificado))
+          start = siguiente(r)
         }
-        visto = cursorNuevo(visto, filas.map((x) => x.modificado))
-        start = siguiente(r)
+        cursores[f.tipo] = { desde: visto }
+        resumen[f.tipo] = cuenta_
+      } catch (e) {
+        if (!sinPermiso(e)) throw e
+        avisos.push(`${f.nombrePlural}: la clave de Bitrix24 no tiene permiso (${mensaje(e)})`)
       }
-      cursores[f.tipo] = { desde: visto }
-      resumen[f.tipo] = cuenta_
     }
     resumen.proyectado = await rpc(db, 'conta_crm_bitrix_proyectar', { p_cuenta: cuenta, p_max: 5000 })
     if ((resumen.proyectado as { quedan?: number })?.quedan) alDia = false
@@ -154,6 +174,7 @@ async function pasada(db: SupabaseClient, cuenta: string) {
     fallo = e instanceof Error ? e.message : String(e)
     alDia = false
   }
+  if (avisos.length) resumen.avisos = avisos
   resumen.peticiones = bx?.peticiones ?? 0
   resumen.segundos = Math.round((Date.now() - inicio) / 1000)
   await rpc(db, 'conta_crm_bitrix_terminar', { p_cuenta: cuenta, p_cursores: cursores, p_resumen: resumen, p_error: fallo, p_al_dia: alDia })
