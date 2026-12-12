@@ -1,0 +1,4 @@
+# CRM07 · la vuelta atrás (1808): quita del crudo la definición de los campos y las líneas de producto, y las cuatro
+# funciones. Las fichas copiadas no se tocan. Antes, devolver conta-crm-bitrix-copia a su versión sin CRM07.
+cuenta: scripts/conta/produccion/cuentas/crm07-productos-bitrix.sql
+supabase/vuelta-atras/20261212T1808_crm07_productos_bitrix.down.sql

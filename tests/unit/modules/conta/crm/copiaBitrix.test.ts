@@ -156,3 +156,44 @@ describe('CRM06 · conversaciones de los canales abiertos', () => {
     ])
   })
 })
+
+describe('CRM07 · líneas de producto y definición de los campos', () => {
+  it('pide las líneas de varias negociaciones o de una, siempre de negociaciones (D)', async () => {
+    const c = await import('../../../../../supabase/functions/conta-crm-bitrix-copia/copia')
+    expect(c.peticionDeProductos(['10', '11'], 0)).toEqual({ metodo: 'crm.item.productrow.list',
+      cuerpo: { filter: { '=ownerType': 'D', '@ownerId': [10, 11] }, order: { id: 'ASC' }, start: 0 } })
+    expect(c.peticionDeProductosDeUna('12', 50).cuerpo).toEqual({ filter: { '=ownerType': 'D', '=ownerId': 12 }, order: { id: 'ASC' }, start: 50 })
+    expect(c.filasDe({ result: { productRows: [{ id: 1 }] } })).toEqual([{ id: 1 }])
+  })
+  it('agrupa por negociación, en orden, y deja constancia de las que no tienen líneas', async () => {
+    const c = await import('../../../../../supabase/functions/conta-crm-bitrix-copia/copia')
+    const lineas = [
+      { id: 7, ownerId: 10, productId: 76, productName: 'Alta de autónomo', price: '48.40', quantity: '1', taxRate: '21', taxIncluded: 'Y', discountSum: '0', sort: 20 },
+      { id: 6, ownerId: 10, productId: 0, productName: 'Línea a mano', price: 10, quantity: 2, taxRate: null, taxIncluded: 'N', sort: 10 },
+    ]
+    expect(c.lineasDeLasPedidas(['10', '11'], lineas)).toBe(true)
+    expect(c.lineasDeLasPedidas(['11'], lineas)).toBe(false)
+    const filas = c.productosPorNegociacion([{ id: '10', huella: 'h10' }, { id: '11', huella: 'h11' }], lineas)
+    expect(filas[0]).toEqual({ id: 'deal:10', n: { huella_ficha: 'h10', lineas: 2 }, datos: { lineas: [
+      { id: '6', producto_id: null, nombre: 'Línea a mano', precio: 10, cantidad: 2, iva: null, iva_incluido: false, descuento: 0, orden: 10 },
+      { id: '7', producto_id: '76', nombre: 'Alta de autónomo', precio: 48.4, cantidad: 1, iva: 21, iva_incluido: true, descuento: 0, orden: 20 },
+    ] } })
+    expect(filas[1]).toEqual({ id: 'deal:11', n: { huella_ficha: 'h11', lineas: 0 }, datos: { lineas: [] } })
+  })
+  it('guarda la definición de los campos con etiquetas, opciones y a qué apuntan los enlaces, sin los sensibles', async () => {
+    const c = await import('../../../../../supabase/functions/conta-crm-bitrix-copia/copia')
+    const d = c.camposParaGuardar({
+      TITLE: { type: 'string', title: 'Nombre' },
+      UF_CRM_1: { type: 'crm', title: 'UF_CRM_1', formLabel: 'Prospecto', settings: { LEAD: 'Y', CONTACT: 'N' } },
+      UF_CRM_2: { type: 'crm', listLabel: 'Renta', settings: { DYNAMIC_1032: 'Y', COMPANY: 'Y' }, isMultiple: true },
+      UF_CRM_3: { type: 'enumeration', formLabel: 'Tipo', items: [{ ID: '5', VALUE: 'Alta' }] },
+      UF_CRM_4: { type: 'string', formLabel: 'Contraseña de la sede' },
+    })
+    expect(d.TITLE).toEqual({ etiqueta: 'Nombre', tipo: 'string', multiple: false })
+    expect(d.UF_CRM_1).toEqual({ etiqueta: 'Prospecto', tipo: 'crm', multiple: false, enlaza: ['lead'] })
+    expect(d.UF_CRM_2.enlaza).toEqual(['t1032', 'company'])
+    expect(d.UF_CRM_2.multiple).toBe(true)
+    expect(d.UF_CRM_3.opciones).toEqual([{ id: '5', valor: 'Alta' }])
+    expect(d.UF_CRM_4).toBeUndefined()
+  })
+})

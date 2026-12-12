@@ -1,0 +1,3 @@
+# CRM07 · El origen del cobro en las negociaciones de Bitrix24: la 1808 solo añade funciones. Su prueba, detrás.
+supabase/migrations/20261212T1808_crm07_productos_bitrix.sql
+supabase/staging/sql/20261212_crm07_productos_bitrix_prueba.sql

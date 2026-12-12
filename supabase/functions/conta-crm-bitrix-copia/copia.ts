@@ -16,6 +16,8 @@ export const METODOS_DE_LECTURA = [
   'crm.status.list', 'user.get',
   // CRM06 · Las conversaciones de los canales abiertos: leer sesiones, su chat y su historial (no marca nada como leído).
   'crm.activity.list', 'imopenlines.dialog.get', 'imopenlines.session.history.get',
+  // CRM07 · Las líneas de producto de cada negociación (de ahí sale el servicio que se cobra y el importe).
+  'crm.item.productrow.list',
 ] as const
 export type MetodoDeLectura = typeof METODOS_DE_LECTURA[number]
 
@@ -145,6 +147,7 @@ export function filasDe(r: { result?: unknown } | null): Fila[] {
   const x = r?.result as unknown
   if (Array.isArray(x)) return x as Fila[]
   if (x && typeof x === 'object' && Array.isArray((x as { items?: unknown }).items)) return (x as { items: Fila[] }).items
+  if (x && typeof x === 'object' && Array.isArray((x as { productRows?: unknown }).productRows)) return (x as { productRows: Fila[] }).productRows
   return []
 }
 
@@ -214,4 +217,87 @@ export function mensajesDeHistorial(r: unknown): { id: string; direccion: 'entra
     out.push({ id: texto(m.id), direccion: cliente ? 'entrada' : 'salida', texto: t, momento })
   }
   return out
+}
+
+// ── CRM07 · Las líneas de producto de las negociaciones y la definición de los campos ───────────────────────────
+
+/** Una página de líneas de producto de varias negociaciones a la vez (ownerType D = negociación). */
+export function peticionDeProductos(ids: string[], start: number): { metodo: MetodoDeLectura; cuerpo: Record<string, unknown> } {
+  return { metodo: 'crm.item.productrow.list', cuerpo: { filter: { '=ownerType': 'D', '@ownerId': ids.map(Number) }, order: { id: 'ASC' }, start } }
+}
+
+/** Lo mismo, de una sola negociación (por si el portal no acepta la lista en el filtro). */
+export function peticionDeProductosDeUna(id: string, start: number): { metodo: MetodoDeLectura; cuerpo: Record<string, unknown> } {
+  return { metodo: 'crm.item.productrow.list', cuerpo: { filter: { '=ownerType': 'D', '=ownerId': Number(id) }, order: { id: 'ASC' }, start } }
+}
+
+export interface LineaDeProducto {
+  id: string
+  /** El producto del catálogo (0 o vacío: línea escrita a mano, sin producto). */
+  producto_id: string | null
+  nombre: string
+  precio: number
+  cantidad: number
+  iva: number | null
+  iva_incluido: boolean
+  descuento: number
+  orden: number
+}
+
+const numero = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
+
+/** Una línea de crm.item.productrow.list → lo que se guarda (y a qué negociación va). */
+export function lineaDeProducto(x: Fila): { negociacion: string; linea: LineaDeProducto } {
+  const prod = texto(x.productId)
+  const iva = x.taxRate === null || x.taxRate === undefined || x.taxRate === '' ? null : numero(x.taxRate)
+  return { negociacion: texto(x.ownerId), linea: {
+    id: texto(x.id), producto_id: prod && prod !== '0' ? prod : null, nombre: texto(x.productName),
+    precio: numero(x.price), cantidad: numero(x.quantity) || 1, iva, iva_incluido: x.taxIncluded === 'Y' || x.taxIncluded === true,
+    descuento: numero(x.discountSum), orden: numero(x.sort) } }
+}
+
+/**
+ * Las líneas leídas, agrupadas por negociación: una fila para conta_crm_bitrix_guardar_dato por cada negociación
+ * pedida, también las que no tienen ninguna línea (así se sabe que se miró y no se vuelve a pedir).
+ */
+export function productosPorNegociacion(pedidas: { id: string; huella: string }[], lineas: Fila[]): { id: string; n: { huella_ficha: string; lineas: number }; datos: { lineas: LineaDeProducto[] } }[] {
+  const por = new Map<string, LineaDeProducto[]>()
+  for (const x of lineas) { const { negociacion, linea } = lineaDeProducto(x); if (!por.has(negociacion)) por.set(negociacion, []); por.get(negociacion)!.push(linea) }
+  return pedidas.map((p) => {
+    const ls = (por.get(p.id) ?? []).sort((a, b) => a.orden - b.orden || Number(a.id) - Number(b.id))
+    return { id: `deal:${p.id}`, n: { huella_ficha: p.huella, lineas: ls.length }, datos: { lineas: ls } }
+  })
+}
+
+/** ¿Las líneas que han vuelto son todas de las negociaciones pedidas? Si no, el portal ha ignorado el filtro. */
+export const lineasDeLasPedidas = (ids: string[], lineas: Fila[]) => lineas.every((x) => ids.includes(texto(x.ownerId)))
+
+type Campo = { type?: string; title?: string; formLabel?: string; listLabel?: string; isMultiple?: boolean; items?: unknown; settings?: unknown }
+
+/**
+ * La definición de los campos de un tipo, para leerlos sin adivinar: etiqueta, tipo, si es múltiple, las opciones
+ * de las listas y, en los campos de enlace (type crm), a qué tipos de ficha apuntan. Sin los sensibles.
+ */
+export function camposParaGuardar(campos: Record<string, Campo>): Record<string, { etiqueta: string; tipo: string; multiple: boolean; opciones?: { id: string; valor: string }[]; enlaza?: string[] }> {
+  const out: Record<string, { etiqueta: string; tipo: string; multiple: boolean; opciones?: { id: string; valor: string }[]; enlaza?: string[] }> = {}
+  for (const [codigo, c] of Object.entries(campos)) {
+    if (esCampoSensible(c as CampoConEtiqueta, codigo)) continue
+    const etiqueta = texto(c.formLabel) || texto(c.listLabel) || texto(c.title) || codigo
+    const d: { etiqueta: string; tipo: string; multiple: boolean; opciones?: { id: string; valor: string }[]; enlaza?: string[] } = { etiqueta, tipo: texto(c.type), multiple: c.isMultiple === true }
+    if (Array.isArray(c.items)) d.opciones = (c.items as Fila[]).map((i) => ({ id: texto(i.ID ?? i.id), valor: texto(i.VALUE ?? i.value) }))
+    if (d.tipo === 'crm' && c.settings && typeof c.settings === 'object') d.enlaza = enlazaDe(c.settings as Fila)
+    out[codigo] = d
+  }
+  return out
+}
+
+/** Los ajustes de un campo de enlace ({LEAD: 'Y', DYNAMIC_1032: 'Y'…}) → los tipos de Sumied a los que apunta. */
+export function enlazaDe(s: Fila): string[] {
+  const tipos: string[] = []
+  for (const [k, v] of Object.entries(s)) {
+    if (v !== 'Y') continue
+    const t = k === 'LEAD' ? 'lead' : k === 'CONTACT' ? 'contact' : k === 'COMPANY' ? 'company' : k === 'DEAL' ? 'deal' : /^DYNAMIC_(\d+)$/.exec(k)?.[1]
+    if (t) tipos.push(/^\d+$/.test(t) ? `t${t}` : t)
+  }
+  return tipos
 }

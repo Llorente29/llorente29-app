@@ -1,0 +1,19 @@
+{
+ "_que": "CRM07 · El origen del cobro en las negociaciones de Bitrix24 (1808) · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: no en producción. Solo añade funciones. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-12T17:11Z",
+ "tanda": {
+  "supabase/migrations/20261212T1808_crm07_productos_bitrix.sql": "9dd5b2971e0b33dd56d3c12ad45ca5f1"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

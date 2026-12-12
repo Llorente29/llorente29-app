@@ -1,0 +1,10 @@
+# CRM07 · El origen del cobro en las negociaciones de Bitrix24: líneas de producto, definición de los campos y una
+# fila por negociación con referencia, servicio, importe y cliente (proyecto «CRM y Renta», punto 12). Rama
+# claude/crm07-productos-bitrix. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1808  AÑADE: conta_crm_bitrix_guardar_dato, conta_crm_bitrix_productos_pendientes, _conta_crm_bitrix_enlaces y
+#         conta_crm_bitrix_cobro_origen. No cambia ninguna fila.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm07-productos-bitrix.sql
+supabase/migrations/20261212T1808_crm07_productos_bitrix.sql
