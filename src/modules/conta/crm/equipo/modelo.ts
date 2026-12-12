@@ -98,3 +98,15 @@ export function vistoHace(iso: string | null, ahora: Date = new Date()): string 
   const d = Math.round(h / 24)
   return `Conectado en Bitrix24 hace ${d} ${d === 1 ? 'día' : 'días'}`
 }
+
+/**
+ * CRM10 · Para la ficha de una persona: quién dirige su departamento (si no es ella) y el resto del departamento, por
+ * nombre. Solo personas del equipo (ni desactivadas ni cuentas de sistema). Sin departamento, nadie.
+ */
+export function companeros(equipo: readonly PersonaEquipo[], p: Pick<PersonaEquipo, 'clave' | 'departamento_id'>): { jefe: PersonaEquipo | null; otros: PersonaEquipo[] } {
+  if (!p.departamento_id) return { jefe: null, otros: [] }
+  const mismos = equipo.filter((x) => x.grupo === 'equipo' && x.departamento_id === p.departamento_id && x.clave !== p.clave)
+  const jefe = mismos.find((x) => x.es_jefe) ?? null
+  const otros = mismos.filter((x) => x !== jefe).sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es'))
+  return { jefe, otros }
+}

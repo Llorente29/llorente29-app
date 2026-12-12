@@ -10,6 +10,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
+import PanelPersona from '@/modules/conta/crm/equipo/PanelPersona'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
 import './equipo.css'
 
@@ -17,6 +18,9 @@ export default function EquipoPage() {
   const { accountId: cuenta } = useCuentaConta()
   const q = useEquipo(cuenta)
   const [texto, setTexto] = useState('')
+  // CRM10 · La persona abierta (su ficha completa), por su clave.
+  const [abierta, setAbierta] = useState<string | null>(null)
+  const persona = q.equipo.find((p) => p.clave === abierta) ?? null
   const lista = useMemo(() => buscar(q.equipo, texto), [q.equipo, texto])
   const bloques = useMemo(() => porDepartamento(lista), [lista])
   const personas = q.equipo.filter((p) => p.grupo === 'equipo')
@@ -60,19 +64,23 @@ export default function EquipoPage() {
             <section key={b.id} className={`eq-bloque${b.id === 'desactivado' || b.id === 'sistema' ? ' eq-bloque-apagado' : ''}`} aria-label={b.titulo}
               style={{ ['--eq-n' as string]: Math.min(b.personas.length, 4) }}>
               <h2 className="eq-bloque-titulo">{b.titulo} <span className="eq-num">{b.personas.length}</span></h2>
-              <div className="eq-rejilla">{b.personas.map((p) => <Tarjeta key={p.clave} p={p} />)}</div>
+              <div className="eq-rejilla">{b.personas.map((p) => <Tarjeta key={p.clave} p={p} alAbrir={() => setAbierta(p.clave)} />)}</div>
             </section>
           ))}
         </div>
       </div>
+      {persona && <PanelPersona p={persona} equipo={q.equipo} alCerrar={() => setAbierta(null)} alAbrir={setAbierta} />}
     </MarcoCrm>
   )
 }
 
-function Tarjeta({ p }: { p: PersonaEquipo }) {
+function Tarjeta({ p, alAbrir }: { p: PersonaEquipo; alAbrir: () => void }) {
   const visto = vistoHace(p.ultima_conexion)
+  // Toda la tarjeta abre la ficha; los enlaces de dentro (llamar, escribir) siguen funcionando solos.
   return (
-    <article className="crm-tarjeta eq-tarjeta">
+    <article className="crm-tarjeta eq-tarjeta" role="button" tabIndex={0} aria-label={`Ver la ficha de ${p.nombre ?? 'la persona'}`}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest('a')) alAbrir() }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alAbrir() } }}>
       <div className="eq-persona">
         <Cara persona={p} tam={44} titulo={false} />
         <div>

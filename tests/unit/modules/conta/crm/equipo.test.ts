@@ -4,7 +4,7 @@
 // frase de arriba. Personas inventadas (T11).
 import { describe, expect, it } from 'vitest'
 import {
-  buscar, colorDe, iniciales, personaDeUsuario, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo,
+  buscar, colorDe, companeros, iniciales, personaDeUsuario, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo,
 } from '@/modules/conta/crm/equipo/modelo'
 
 const p = (x: Partial<PersonaEquipo>): PersonaEquipo => ({
@@ -83,4 +83,27 @@ it('«conectado hace…»', () => {
   expect(vistoHace('2026-12-12T11:30:00Z', ahora)).toBe('Conectado en Bitrix24 hace 30 min')
   expect(vistoHace('2026-12-12T09:00:00Z', ahora)).toBe('Conectado en Bitrix24 hace 3 h')
   expect(vistoHace('2026-12-11T12:00:00Z', ahora)).toBe('Conectado en Bitrix24 hace 1 día')
+})
+
+describe('compañeros (CRM10, la ficha de una persona)', () => {
+  const eq = [
+    p({ clave: 'a', nombre: 'Zoe', departamento_id: '1', es_jefe: true }),
+    p({ clave: 'b', nombre: 'Berta', departamento_id: '1' }),
+    p({ clave: 'c', nombre: 'Álvaro', departamento_id: '1' }),
+    p({ clave: 'd', nombre: 'Dani', departamento_id: '1', grupo: 'desactivado' }),
+    p({ clave: 'e', nombre: 'Eva', departamento_id: '2' }),
+  ]
+  it('el jefe aparte, el resto por nombre, sin ella misma ni las desactivadas', () => {
+    const r = companeros(eq, eq[1])
+    expect(r.jefe?.clave).toBe('a')
+    expect(r.otros.map((x) => x.nombre)).toEqual(['Álvaro'])
+  })
+  it('si es el jefe, no hay jefe aparte', () => {
+    const r = companeros(eq, eq[0])
+    expect(r.jefe).toBeNull()
+    expect(r.otros.map((x) => x.nombre)).toEqual(['Álvaro', 'Berta'])
+  })
+  it('sin departamento, nadie', () => {
+    expect(companeros(eq, p({ clave: 'x' }))).toEqual({ jefe: null, otros: [] })
+  })
 })
