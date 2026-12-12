@@ -1,0 +1,12 @@
+# CW7 · CRM · El alta guiada de WhatsApp de cada despacho (registro integrado de Meta, con coexistencia). Rama
+# claude/crm-wa-alta. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0955  SOLO AÑADE: siete columnas que admiten nulos en conta_crm_canal_wa y funciones nuevas:
+#         conta_crm_canal_wa_conectar y conta_crm_canal_wa_historial_pedido (solo el servidor; guardan la clave del
+#         número en el Vault), conta_crm_canal_wa_apagar (un administrador del CRM) y conta_crm_canal_wa_apuntar_app
+#         (solo el servidor: lo escrito desde el móvil, el historial y la desconexión). No cambia ni borra nada. Nada
+#         en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-wa-alta.sql
+supabase/migrations/20261212T0955_cw7_crm_wa_alta.sql

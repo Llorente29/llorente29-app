@@ -1,0 +1,4 @@
+# CW7 · la vuelta atrás: apaga los números conectados por el alta, borra sus claves del Vault y quita lo que añadió la
+# 0955 (funciones y columnas). Los mensajes se quedan.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-wa-alta.sql
+supabase/vuelta-atras/20261212T0955_cw7_crm_wa_alta.down.sql

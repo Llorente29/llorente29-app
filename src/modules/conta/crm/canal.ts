@@ -208,3 +208,50 @@ export async function reglasPropuestas(cuenta: string, buzon: string): Promise<{
   if (!r.ok) throw new Error(r.texto || 'No se han podido leer las etiquetas.')
   return { etiquetas: r.etiquetas ?? 0, propuestas: r.propuestas ?? [] }
 }
+
+// ── CW7 · El WhatsApp del despacho (alta guiada de Meta) ──────────────────────────────────────────────────────────
+
+export interface NumeroWa {
+  id: string; phone_number_id: string; numero_visible: string | null; estado: 'prueba' | 'conectado' | 'apagado'
+  coexistencia: boolean | null; conectado_at: string | null; permiso_caduca_at: string | null; historial_pedido_at: string | null; aviso: string | null
+}
+
+/** Los números de WhatsApp del despacho (los ve toda la cuenta; los conecta un administrador del CRM). */
+export async function numerosWa(cuenta: string): Promise<NumeroWa[]> {
+  hayBase()
+  const { data, error } = await tabla('conta_crm_canal_wa')
+    // Con «*»: hasta que la 0955 está en la base, las columnas nuevas faltan y la pantalla sigue (sin ellas).
+    .select('*')
+    .eq('account_id', cuenta).order('creado_at')
+  if (error) throw new Error(`No se ha podido leer el WhatsApp del despacho: ${error.message}`)
+  return (data ?? []) as NumeroWa[]
+}
+
+async function alta(cuerpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+  hayBase()
+  const { data, error } = await supabase!.functions.invoke('conta-crm-wa-alta', { body: cuerpo })
+  if (error) throw new Error(`El alta de WhatsApp no contesta: ${error.message}`)
+  return (data ?? {}) as Record<string, unknown>
+}
+
+/** El id de la app de Meta y del ajuste del registro integrado (no son secretos). */
+export async function datosAltaWa(): Promise<{ appId: string; ajusteId: string; graph: string }> {
+  const r = await alta({ accion: 'datos' })
+  if (r.ok !== true) throw new Error(String(r.texto ?? 'No se ha podido preparar el alta de WhatsApp.'))
+  return { appId: String(r.appId), ajusteId: String(r.ajusteId), graph: String(r.graph) }
+}
+
+/** Termina el alta con lo que devolvió la ventana de Meta. Contesta en palabras lo que ha pasado (regla 8). */
+export async function conectarWa(cuenta: string, a: { codigo: string; wabaId: string; phoneNumberId: string; businessId: string | null; coexistencia: boolean }): Promise<string> {
+  const r = await alta({ accion: 'conectar', cuenta, ...a })
+  if (r.ok !== true) throw new Error(String(r.texto ?? 'No se ha podido conectar el WhatsApp.'))
+  const numero = r.numero ? String(r.numero) : 'El número'
+  return r.coexistencia
+    ? `${numero} conectado. Sigue funcionando en tu móvil; lo que escribas desde allí y los chats de los últimos 6 meses irán apareciendo en la bandeja.${r.historial ? ` ${String(r.historial)}` : ''}`
+    : `${numero} conectado a Sumied. Ya puedes recibir y contestar desde la bandeja.`
+}
+
+export async function apagarWa(cuenta: string, canalId: string): Promise<string> {
+  await rpc('conta_crm_canal_wa_apagar', { p_cuenta: cuenta, p_canal: canalId })
+  return 'WhatsApp desconectado de Sumied. Los mensajes que ya había se quedan en la bandeja.'
+}

@@ -17,7 +17,7 @@
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
-import { firmaMetaValida, leerAvisoMeta, retoDeAlta } from './whatsapp.ts'
+import { firmaMetaValida, leerAvisoApp, leerAvisoMeta, retoDeAlta } from './whatsapp.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -38,11 +38,26 @@ const despues = (p: Promise<unknown>) => {
 /** Trabaja un aviso de la cola. Si falla, se repite a los 2 min (hasta 5 veces) y el registro dice por qué. */
 async function trabajar(db: SupabaseClient, fila: { id: string; cuerpo: unknown; intentos: number }) {
   const { mensajes, estados } = leerAvisoMeta(fila.cuerpo)
-  if (mensajes.length === 0 && estados.length === 0) {
+  const app = leerAvisoApp(fila.cuerpo)  // CW7 · coexistencia: lo escrito desde el móvil, el historial y la desconexión
+  const hayMeta = mensajes.length > 0 || estados.length > 0
+  const hayApp = app.mensajes.length > 0 || app.quitados.length > 0
+  if (!hayMeta && !hayApp) {
     await db.from('conta_crm_canal_entrada').update({ estado: 'ignorado', hecho_at: new Date().toISOString(), error: 'Sin mensajes ni estados que entender.' }).eq('id', fila.id)
     return
   }
-  const { error } = await db.rpc('conta_crm_canal_wa_apuntar', { p_entrada: fila.id, p_mensajes: mensajes, p_estados: estados })
+  // Lo de la app primero (marca la entrada como hecha); lo de Meta después, que puede dejarla para repetir.
+  let error: { message: string } | null = null
+  if (hayApp) {
+    // El historial puede traer miles de mensajes: en tandas de 500.
+    for (let i = 0; i < Math.max(app.mensajes.length, 1) && !error; i += 500) {
+      const r = await db.rpc('conta_crm_canal_wa_apuntar_app', { p_entrada: hayMeta ? null : fila.id, p_mensajes: app.mensajes.slice(i, i + 500), p_quitados: i === 0 ? app.quitados : [] })
+      error = r.error
+    }
+  }
+  if (!error && hayMeta) {
+    const r = await db.rpc('conta_crm_canal_wa_apuntar', { p_entrada: fila.id, p_mensajes: mensajes, p_estados: estados })
+    error = r.error
+  }
   if (error) {
     const intentos = fila.intentos + 1
     await db.from('conta_crm_canal_entrada').update({

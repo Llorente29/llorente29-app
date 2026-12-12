@@ -1,0 +1,19 @@
+{
+ "_que": "CW7 · El alta guiada de WhatsApp · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: la 0955 solo añade (siete columnas que admiten nulos a conta_crm_canal_wa y funciones nuevas). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-12T09:05Z",
+ "tanda": {
+  "supabase/migrations/20261212T0955_cw7_crm_wa_alta.sql": "0c2d410d855ea46880ed9bde10292320"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
