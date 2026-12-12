@@ -147,7 +147,7 @@ test('«Texto en la factura»: «Otro concepto» abre con el 0039 y el texto de 
   await expect(page.locator('[data-prueba="paso-visible"]')).toHaveText('Paso 3 de 5')
   expect(confirmados).toEqual([{ p_company: Q, p_que: 'cobro', p_gc_id: 'PM3', p_concepto: '0039', p_texto: TEXTO_LIMPIO }])
   await page.getByRole('button', { name: /^Ver los 1 casos$/ }).click()
-  await expect(caso.locator('[data-prueba="caso-hecho"]')).toContainText(`Se facturará con el 0039`)
+  await expect(caso.locator('[data-prueba="caso-hecho"]')).toContainText(`Se facturará con el 0039 Otros trámites y gestiones`)
   await expect(caso.locator('[data-prueba="caso-hecho"]')).toContainText(`: "${TEXTO_LIMPIO}", 60,50 €.`)
   await caso.scrollIntoViewIfNeeded()
   await foto(page, 'texto-factura-confirmado-1366')

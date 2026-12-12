@@ -513,7 +513,8 @@ export function FacturarMesPage() {
   const elegirConTexto = async (c: CasoVista, que: 'cobro' | 'suscripcion', gcId: string, concepto: string, textoFactura: string | undefined) => {
     const t = textoAGuardar(textoFactura)
     await elegirConceptoCegid(empresa.id, que, gcId, concepto, t)
-    const nombre = conceptos.find((o) => o.codigo === concepto)?.nombre ?? conceptoDeCodigo(concepto, tabla)?.nombre ?? null
+    // El nombre de la tabla de la empresa («Otros trámites y gestiones»); si no lo tiene, el de su ficha de conceptos.
+    const nombre = tabla.cegid[concepto]?.nombre ?? conceptos.find((o) => o.codigo === concepto)?.nombre ?? null
     return fraseConcepto(concepto, nombre, t, c.importeCent)
   }
   const alAccion = async (k: string, a: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string; textoFactura?: string }) => {
