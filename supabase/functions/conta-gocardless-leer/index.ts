@@ -302,29 +302,6 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
     try {
       dif.diferencias.push(...await comprobarCifras(db, cuenta, empresa, hoy))
     } catch (e) { console.error(JSON.stringify({ r20: 'cifras_no', empresa, error: e instanceof Error ? e.message : String(e) })) }
-    // E9e · K14 corre solo: lo cobrado por el banco, casado con su cliente y con las cuotas devueltas que paga, con lo que se
-    // acaba de leer de GoCardless y ANTES de rehacer los recibos del mes (así la lista y «Te deben» ya lo cuentan). El mismo
-    // motor que la app (_shared/cobro/porBancoBd.ts). Un fallo aquí no tumba la lectura: queda en el registro.
-    {
-      const k14 = await pasadaCobrosServidor(async <T,>(nombre: string, args: Record<string, unknown>) => {
-        const { data, error } = await db.rpc(nombre, args)
-        if (error) throw new Error(`${nombre}: ${error.message}`)
-        return data as T
-      }, empresa)
-      if (k14.error) console.error(JSON.stringify({ e9e: 'k14_no', empresa, error: k14.error }))
-      else console.log(JSON.stringify({ e9e: 'k14', empresa, ...(k14.resumen ?? { aplica: false }) }))
-    }
-    // R24 · paso 1 · Los recibos del mes (conta_recibo_control), rehechos con lo que se acaba de leer: el mes de hoy y el
-    // siguiente (lo que GoCardless tiene programado). Un fallo aquí no tumba la lectura: queda en el registro.
-    {
-      const [a, m] = hoy.slice(0, 7).split('-').map(Number)
-      const siguiente = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`
-      for (const mes of [hoy.slice(0, 7), siguiente]) {
-        const { data: rec, error } = await db.rpc('conta_recibos_control_igualar', { p_company: empresa, p_mes: mes })
-        if (error) console.error(JSON.stringify({ r24: 'recibos_no', empresa, mes, error: error.message }))
-        else console.log(JSON.stringify({ r24: 'recibos', empresa, mes, ...(rec as Record<string, unknown>) }))
-      }
-    }
     // Lo revisado no vuelve a salir mientras diga lo mismo.
     dif.diferencias = dif.diferencias.filter((d) => !revisadas.has(`${d.tipo}|${d.party_id ?? d.gc_cliente_id}|${d.porque}`))
     // Sin un CRM conectado (cada conector va aparte), no hay fichas con las que casar: lo del casado no se dice.
@@ -343,24 +320,83 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
     const conDiferencias = new Set(dif.diferencias.map((d) => d.party_id ?? d.gc_cliente_id ?? d.id_externo ?? d.tipo)).size
     const frase = fraseDeLectura(nombreEmisor(empresa), plan, convertidas, conDiferencias, por === 'conexion')
     await acabar({ estado: 'bien', nuevos: plan.nuevos, cambiados: plan.cambiados, iguales: plan.iguales, con_diferencias: conDiferencias, mensaje: frase })
-    // G05 · T3: los recibos del cobro, al día con lo recién leído (confirmado → factura y asiento; devuelto → su asiento).
-    // Un fallo aquí no tumba la lectura: queda dicho en el recibo y en el registro.
-    const { error: eSeguir } = await db.rpc('conta_cobro_seguir', { p_company: empresa })
-    if (eSeguir) console.error('[conta-gocardless-leer] seguir el cobro:', eSeguir.message)
-    // G05 · T4 · Las facturas que acaba de emitir: su PDF (adjunto a la factura y a su asiento) y su envío al cliente.
-    // Tampoco tumba la lectura: lo que no salga queda en el historial de cada factura y en el registro.
-    try {
-      const rem = await rematarFacturasDeRecibos(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
-        buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') } })
-      if (rem.fallos.length) console.error('[conta-gocardless-leer] facturas de los recibos:', rem.fallos.join(' · '))
-    } catch (e) { console.error('[conta-gocardless-leer] facturas de los recibos:', e instanceof Error ? e.message : String(e)) }
-    return { frase, lee: true, mandatosVivos: plan.resumen.mandatosVivos, lineas: plan.resumen.lineasActivas, alMes: aEuros(plan.resumen.alMesCent),
+    // F3e (12/12) · Lo que viene después de leer, cada cosa en su propia llamada a esta función (con su propio tope de CPU):
+    // el 12/12 a las 17:36 UTC, «Volver a leer» de QBO murió con «CPU Time exceeded» (546) justo en K14, después de leer,
+    // casar, igualar y comprobar en la MISMA llamada; la de las 04:19 había pasado por poco. Ninguna de las dos pasadas tumba
+    // la lectura: si falla, queda dicho en `despues` (y en el registro).
+    const despues = await pasadasDespues(empresa)
+    return { frase, lee: true, despues, mandatosVivos: plan.resumen.mandatosVivos, lineas: plan.resumen.lineasActivas, alMes: aEuros(plan.resumen.alMesCent),
       convertidas, noConvertidas: plan.noConvertidas.length, diferencias: dif.diferencias.length,
       casados: { porNif: plan.parejas.filter((p) => p.emisor === empresa && p.por === 'nif').length, porCorreo: plan.parejas.filter((p) => p.emisor === empresa && p.por === 'correo').length } }
   } catch (e) {
     await acabar({ estado: 'mal', mensaje: e instanceof Error ? e.message : String(e) })
     throw e
   }
+}
+
+// ── F3e · Lo que viene después de leer, en llamadas aparte ────────────────────────────────────────────────────────────
+//   · 'despues': K14 (lo cobrado por el banco, con lo recién leído), los recibos del mes y el siguiente
+//     (conta_recibos_control_igualar) y el seguimiento del cobro (conta_cobro_seguir). El mismo orden de antes.
+//   · 'facturas': el PDF y el envío de las facturas que acaba de emitir el cobro (jsPDF, lo que más CPU gasta).
+// Solo las lanza el servidor (x-cron-secret): la lectura las pide al acabar, una detrás de otra.
+
+export interface Pasada { ok: boolean; frase: string }
+
+async function pasadaDespues(db: SupabaseClient, empresa: string): Promise<Pasada> {
+  const partes: string[] = []
+  // E9e · K14: el mismo motor que la app (_shared/cobro/porBancoBd.ts), antes de rehacer los recibos (así la lista y «Te deben» ya lo cuentan).
+  const k14 = await pasadaCobrosServidor(async <T,>(nombre: string, args: Record<string, unknown>) => {
+    const { data, error } = await db.rpc(nombre, args)
+    if (error) throw new Error(`${nombre}: ${error.message}`)
+    return data as T
+  }, empresa)
+  if (k14.error) { console.error(JSON.stringify({ e9e: 'k14_no', empresa, error: k14.error })); partes.push('lo cobrado por el banco no se ha podido cruzar') }
+  else console.log(JSON.stringify({ e9e: 'k14', empresa, ...(k14.resumen ?? { aplica: false }) }))
+  // R24 · paso 1 · Los recibos del mes de hoy y del siguiente (lo que GoCardless tiene programado).
+  const hoy = new Date().toISOString().slice(0, 10)
+  const [a, m] = hoy.slice(0, 7).split('-').map(Number)
+  const siguiente = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`
+  for (const mes of [hoy.slice(0, 7), siguiente]) {
+    const { data: rec, error } = await db.rpc('conta_recibos_control_igualar', { p_company: empresa, p_mes: mes })
+    if (error) { console.error(JSON.stringify({ r24: 'recibos_no', empresa, mes, error: error.message })); partes.push(`los recibos de ${mes} no se han podido rehacer`) }
+    else console.log(JSON.stringify({ r24: 'recibos', empresa, mes, ...(rec as Record<string, unknown>) }))
+  }
+  // G05 · T3 · Los recibos del cobro, al día (confirmado → factura y asiento; devuelto → su asiento).
+  const { error: eSeguir } = await db.rpc('conta_cobro_seguir', { p_company: empresa })
+  if (eSeguir) { console.error('[conta-gocardless-leer] seguir el cobro:', eSeguir.message); partes.push('el seguimiento del cobro no ha terminado') }
+  return partes.length ? { ok: false, frase: `Leído, pero ${partes.join(', ')}.` } : { ok: true, frase: 'Banco cruzado y recibos al día.' }
+}
+
+async function pasadaFacturas(db: SupabaseClient, empresa: string): Promise<Pasada> {
+  try {
+    const rem = await rematarFacturasDeRecibos(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
+      buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') } })
+    if (rem.fallos.length) { console.error('[conta-gocardless-leer] facturas de los recibos:', rem.fallos.join(' · ')); return { ok: false, frase: `${rem.fallos.length} facturas de los recibos sin PDF o sin enviar.` } }
+    return { ok: true, frase: 'Facturas de los recibos al día.' }
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e)
+    console.error('[conta-gocardless-leer] facturas de los recibos:', m)
+    return { ok: false, frase: 'Las facturas de los recibos no se han podido rematar.' }
+  }
+}
+
+/** Pide una pasada a esta misma función, con el secreto del servidor. Si no se puede, lo dice (no tumba la lectura). */
+async function pedirPasada(accion: 'despues' | 'facturas', empresa: string): Promise<Pasada> {
+  const secreto = Deno.env.get('CRON_SECRET') ?? ''
+  if (!secreto) return { ok: false, frase: 'Falta el secreto del servidor: lo de después de leer no se ha hecho.' }
+  try {
+    const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/conta-gocardless-leer`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-secret': secreto }, body: JSON.stringify({ accion, empresa }) })
+    const j = await r.json().catch(() => null) as { ok?: boolean; pasada?: Pasada; error?: string } | null
+    if (r.ok && j?.pasada) return j.pasada
+    return { ok: false, frase: `${accion === 'despues' ? 'El cruce del banco y los recibos' : 'Las facturas de los recibos'}: no se ha podido (${j?.error ?? `respuesta ${r.status}`}).` }
+  } catch (e) {
+    return { ok: false, frase: `${accion === 'despues' ? 'El cruce del banco y los recibos' : 'Las facturas de los recibos'}: no se ha podido (${e instanceof Error ? e.message : String(e)}).` }
+  }
+}
+
+async function pasadasDespues(empresa: string): Promise<Pasada[]> {
+  return [await pedirPasada('despues', empresa), await pedirPasada('facturas', empresa)]
 }
 
 Deno.serve(async (req) => {
@@ -408,8 +444,13 @@ Deno.serve(async (req) => {
       return json(200, { ok: true, ...(await leer(admin, empresa, 'conexion', quien)) })
     }
     // G01d · La relectura que lanza un aviso al instante (conta-gocardless-aviso, con el secreto del servidor) se apunta «por aviso».
+    // F3e · Las pasadas de después de leer: solo el servidor (la propia lectura las pide).
+    if (cuerpo.accion === 'despues' || cuerpo.accion === 'facturas') {
+      if (!esCron) return json(403, { error: 'Esto lo hace el servidor después de leer.' })
+      return json(200, { ok: true, pasada: cuerpo.accion === 'despues' ? await pasadaDespues(admin, empresa) : await pasadaFacturas(admin, empresa) })
+    }
     if (cuerpo.accion === 'leer') return json(200, { ok: true, ...(await leer(admin, empresa, esCron ? (cuerpo.por === 'aviso' ? 'aviso' : 'cada_noche') : 'persona', quien)) })
-    return json(400, { error: 'Acción: conectar o leer.' })
+    return json(400, { error: 'Acción: conectar, leer, despues o facturas.' })
   } catch (e) {
     // En el registro, el qué y nunca el token (T11).
     console.error('[conta-gocardless-leer]', e instanceof Error ? e.message : String(e))

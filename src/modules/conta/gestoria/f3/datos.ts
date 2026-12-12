@@ -7,11 +7,24 @@
 // Columnas y firmas comprobadas en producción el 12/12 (regla 40).
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 
-export async function leerUltimaLectura(empresa: string): Promise<{ at: string | null }> {
-  const r = await tabla('conta_cobro_gocardless').select('ultima_lectura_at').eq('company_id', empresa).order('ultima_lectura_at', { ascending: false, nullsFirst: false }).limit(1)
+export async function leerUltimaLectura(empresa: string): Promise<{ at: string | null; bancoAt: string | null }> {
+  // F3e · También cuándo se cruzó por última vez lo cobrado por el banco y con tarjeta (banco_cruzado_at, comprobada el 12/12).
+  const r = await tabla('conta_cobro_gocardless').select('ultima_lectura_at, banco_cruzado_at').eq('company_id', empresa).order('ultima_lectura_at', { ascending: false, nullsFirst: false }).limit(1)
   if (r.error) throw new Error(mensaje('No se ha podido leer cuándo se leyó GoCardless', r.error))
   const x = ((r.data ?? []) as Record<string, unknown>[])[0]
-  return { at: x?.ultima_lectura_at == null ? null : String(x.ultima_lectura_at) }
+  return { at: x?.ultima_lectura_at == null ? null : String(x.ultima_lectura_at), bancoAt: x?.banco_cruzado_at == null ? null : String(x.banco_cruzado_at) }
+}
+
+/** F3e · Los códigos de cliente de la copia de ERP10 (regla 9: cuenta y empresa), para contar los nuevos al volver a leer. */
+export async function leerCodigosErp10(cuenta: string, empresa: string): Promise<Set<number>> {
+  const out = new Set<number>()
+  for (let i = 0; ; i += 1000) {
+    const r = await tabla('conta_cegid_cliente').select('codigo').eq('account_id', cuenta).eq('company_id', empresa).order('codigo').range(i, i + 999)
+    if (r.error) throw new Error(mensaje('No se ha podido leer la copia de clientes de ERP10', r.error))
+    const xs = (r.data ?? []) as Record<string, unknown>[]
+    for (const x of xs) out.add(Number(x.codigo))
+    if (xs.length < 1000) return out
+  }
 }
 
 export async function deshacerSuplidoBanco(empresa: string, clave: string): Promise<string> {

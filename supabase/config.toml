@@ -194,6 +194,11 @@ verify_jwt = true
 [functions.conta-cegid-leer]
 verify_jwt = true
 
+# (12/12) conta-cegid-clientes-noche · F3e. La lista de clientes de ERP10 de cada noche (04:40 de Madrid, pg_cron
+# conta-cegid-clientes-noche). Solo lee ERP10. Solo con el secreto del servidor (x-cron-secret), sin sesión.
+[functions.conta-cegid-clientes-noche]
+verify_jwt = false
+
 # (09/12) conta-erp10-empresas · E7b. La lista de empresas del despacho en ERP10 (API DiezERP): «Probar» y «Leer la
 # lista de ERP10 ahora». Solo lee de ERP10; con la sesión de quien pulsa (administrador del despacho).
 [functions.conta-erp10-empresas]

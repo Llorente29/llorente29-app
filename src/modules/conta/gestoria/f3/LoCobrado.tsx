@@ -25,6 +25,9 @@ export interface PropsMarco {
   /** La última lectura de esta noche (o de «Volver a leer»), ISO. */
   leidoAt: string | null
   volverALeer: { frase: FraseF3 | null; alPulsar: () => void }
+  /** F3e · «Clientes de ERP10 leídos hace X días» (más de 36 h), o null. Solo avisa: no esconde nada. */
+  avisoErp10?: string | null
+  alLeerErp10?: () => void
   alDeshacer: (a: Apartado) => Promise<string>
   /** El cuerpo de los pasos 2 y 3 (lo de hoy). */
   otroPaso: ReactNode
@@ -113,6 +116,8 @@ export function MarcoTresPasos(p: PropsMarco) {
                 <button type="button" className="f3-enlace" data-prueba="volver-a-leer" disabled={p.volverALeer.frase?.estado === 'trabajando'} onClick={p.volverALeer.alPulsar}>Volver a leer</button>
               </div>
             </div>
+            {p.avisoErp10 && <div className="f3-pie" style={{ paddingBottom: 0 }}><span className="f3-frase" data-tono="mal" role="status" data-prueba="aviso-erp10">{p.avisoErp10} ·{' '}
+              <button type="button" className="f3-enlace" data-prueba="volver-a-leer-erp10" disabled={p.volverALeer.frase?.estado === 'trabajando'} onClick={p.alLeerErp10}>Volver a leer ERP10</button></span></div>}
             {p.volverALeer.frase && <div className="f3-pie" style={{ paddingBottom: 0 }}><span className="f3-frase" data-tono={p.volverALeer.frase.estado} role="status" data-prueba="frase-leer">{p.volverALeer.frase.frase}</span></div>}
             <table className="f3-tabla">
               <thead><tr><th>Cómo ha pagado</th><th>Cobrado</th><th>Facturado</th><th>Listo para emitir</th><th>Falta decidir</th><th><span className="f3-apoyo" style={{ position: 'absolute', left: -9999 }}>Cuadre</span></th></tr></thead>

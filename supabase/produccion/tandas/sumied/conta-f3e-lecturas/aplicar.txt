@@ -1,0 +1,9 @@
+# F3e · Facturar el mes: que leer no se rompa y que ERP10 se lea solo. Rama conta/f3e-lecturas. Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar.
+#
+#   1749  AÑADE: la función conta_cegid_clientes_despertar y el trabajo de pg_cron conta-cegid-clientes-noche (04:40 de
+#         Madrid). No cambia nada de lo que existe; no escribe en ninguna fila al aplicarse. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/f3e-lecturas.sql
+supabase/migrations/20261212T1749_f3e_clientes_erp10_cada_noche.sql

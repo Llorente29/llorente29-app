@@ -52,14 +52,14 @@ import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedSer
 import { diaYHora } from '@/lib/fechas'
 import { loCobrado, porQueNoEmitir } from '../f3/loCobrado'
 import { MarcoTresPasos, type PasoF3 } from '../f3/LoCobrado'
-import { deshacerDecisionBanco, deshacerSuplidoBanco, leerBaseDePropuestas, leerUltimaLectura } from '../f3/datos'
+import { deshacerDecisionBanco, deshacerSuplidoBanco, leerBaseDePropuestas, leerCodigosErp10, leerUltimaLectura } from '../f3/datos'
+import { avisoErp10, fraseLecturas, fraseSinCodigo, type Lectura } from '../f3/lecturas'
 import { conceptosDelCliente, faltaDecidir, type CasoF3, type FacturaAntes } from '../f3/faltaDecidir'
 import { FaltaDecidir, type DecididoF3, type QueF3 } from '../f3/FaltaDecidir'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
 /** R23t · Lo guardó Sumied solo en Pendientes porque quedó fuera de lo mandado (no lo dejó nadie a propósito). */
 const esFueraDeLoMandado = (motivo: string) => motivo.includes('Quedó fuera de lo mandado a Cegid')
-const hora = () => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }).format(new Date())
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function FacturarMesPage() {
@@ -172,7 +172,9 @@ export function FacturarMesPage() {
     const codigos = codigosCegid(fichas, cg.datos.clientes)
     const atables = cg.datos.clientes.map((c) => ({ codigo: c.codigo, nombre: c.nombre, nif: c.nif, email: c.email ?? null }))
     const sinCodigo = [...codigos].filter(([, c]) => c.codigo === null).map(([partyId, c]) => ({ partyId, nombre: conCobro.get(partyId)?.nombre ?? '', nif: conCobro.get(partyId)?.nif ?? null,
-      porque: c.porque, propuestas: proponerAtado(conCobro.get(partyId)?.nombre ?? null, d.datos!.correos.get(partyId) ?? [], atables) }))
+      porque: c.porque, propuestas: proponerAtado(conCobro.get(partyId)?.nombre ?? null, d.datos!.correos.get(partyId) ?? [], atables),
+      // F3e · No está en la lista de ERP10 leída: se dice con su fecha y qué hacer (sin «430» ni «NIF»). Si su NIF está en varios, se deja su porqué.
+      falta: c.como === 'sin' && !c.porque.startsWith('Su NIF está en') ? fraseSinCodigo(cg.datos!.leidoAt) : undefined }))
     return { codigos, sinCodigo }
   }, [d.datos, base, cg.datos])
   const cobrosMes = useMemo<CobroParaMandar[] | null>(() => {
@@ -601,13 +603,30 @@ export function FacturarMesPage() {
       frase('casos', { estado: 'bien', frase: `Dejados para después ${hechos} ${hechos === 1 ? 'caso' : 'casos'}: quedan en «Pendientes», fuera de esta factura.` })
     } catch (er) { frase('casos', { estado: 'mal', frase: `Dejados ${hechos} de ${quedan.length}. Se ha parado: ${msg(er)}` }) } finally { setOcupado(null); pd.recargar() }
   }
-  const preparar = async () => {
-    frase('preparar', { estado: 'trabajando', frase: 'Leyendo GoCardless…' })
+  // F3e · «Volver a leer»: GoCardless y ERP10, cada uno por su lado (si uno falla, el otro sigue), y la frase dice cómo ha ido
+  // cada uno, también el banco y la tarjeta (se leen solos cada hora). El 12/12 un fallo de GoCardless dejó ERP10 sin leer.
+  const leerErp10 = async (avance: (x: string) => void): Promise<Lectura> => {
+    const antes = new Set((cg.datos?.clientes ?? []).map((c) => c.codigo))
     try {
-      await leerGocardless(empresa.id)
-      const f = await leerTodoCegid(empresa.id, anio, (x) => frase('preparar', { estado: 'trabajando', frase: x }))
-      frase('preparar', { estado: 'bien', frase: `Leído GoCardless y Cegid a las ${hora()}. ${f} Lo del banco y la tarjeta es de la lectura de esta noche.` })
-    } catch (er) { frase('preparar', { estado: 'mal', frase: `No se ha podido preparar el mes: ${msg(er)}` }) } finally { recargar() }
+      await leerTodoCegid(empresa.id, anio, avance)
+      if (!accountId) throw new Error('Sin cuenta.')
+      const ahora = await leerCodigosErp10(accountId, empresa.id)
+      return { que: 'erp10', bien: true, nuevos: [...ahora].filter((c) => !antes.has(c)).length }
+    } catch (er) { return { que: 'erp10', bien: false, porque: msg(er) } }
+  }
+  const preparar = async () => {
+    const trabajando = (x: string) => frase('preparar', { estado: 'trabajando', frase: x })
+    trabajando('Leyendo GoCardless…')
+    const gc: Lectura = await leerGocardless(empresa.id).then(() => ({ que: 'gocardless', bien: true }) as const, (er) => ({ que: 'gocardless', bien: false, porque: msg(er) }) as const)
+    const erp = await leerErp10(trabajando)
+    const banco: Lectura = { que: 'banco', at: await leerUltimaLectura(empresa.id).then((x) => x.bancoAt, () => null) }
+    frase('preparar', fraseLecturas([gc, erp, banco]))
+    recargar()
+  }
+  const releerErp10 = async () => {
+    frase('preparar', { estado: 'trabajando', frase: 'Leyendo ERP10…' })
+    frase('preparar', fraseLecturas([await leerErp10((x) => frase('preparar', { estado: 'trabajando', frase: x }))]))
+    recargar()
   }
   const mandar = async () => {
     const listos = todo.listos1
@@ -794,6 +813,7 @@ export function FacturarMesPage() {
       facturas={todo.paso4 ? todo.paso4.serie1.facturas + (otras?.facturas.length ?? 0) : null}
       leidoAt={ul.datos?.at ?? null}
       volverALeer={{ frase: fraseDe('preparar'), alPulsar: () => void preparar() }}
+      avisoErp10={cg.datos ? avisoErp10(cg.datos.leidoAt) : null} alLeerErp10={() => void releerErp10()}
       alDeshacer={async (a) => {
         const r = a.deshacer.que === 'correccion' ? await deshacerCorreccion(empresa.id, mes, '1', a.deshacer.cliente, a.deshacer.clave, 'no_se_factura')
           : a.deshacer.que === 'suplido_banco' ? await deshacerSuplidoBanco(empresa.id, a.deshacer.clave)
