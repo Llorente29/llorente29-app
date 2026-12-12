@@ -206,3 +206,6 @@
 .bdj-responder .cmt-escribir { border-top: 0; padding: 0 var(--s-2) var(--s-2); }
 .bdj-marca[data-tono='nota'] { background: var(--s-duda-fondo); color: var(--s-duda); font-weight: var(--s-peso-fuerte); }
 a.bdj-marca { text-decoration: none; }
+
+/* CRM08 · El responsable con su cara. */
+.bdj-marca-cara { display: inline-flex; align-items: center; gap: 4px; }

@@ -53,7 +53,7 @@ describe('CRM07 · cada página lleva a una pantalla que existe', () => {
     for (const x of PAGINAS_CRM) expect(rutas, x.ruta).toContain(`path: '${x.ruta.split('?')[0]}'`)
   })
   it('al entrar por la dirección se marca la suya, en los dos marcos', () => {
-    for (const [dir, id] of [['crm', 'bandeja'], ['crm/tareas', 'tareas'], ['crm/informes', 'informes'], ['crm/copia-bitrix', 'copiaBitrix']] as const) {
+    for (const [dir, id] of [['crm', 'bandeja'], ['crm/tareas', 'tareas'], ['crm/informes', 'informes'], ['crm/equipo', 'equipo'], ['crm/copia-bitrix', 'copiaBitrix']] as const) {
       expect(dondeEsta(`/conta/${dir}`)?.pestana?.id, dir).toBe(`crm.${id}`)
       const s = sitioDe(dir)
       expect(s?.tipo === 'cinta' && [s.modulo.id, s.boton.id], dir).toEqual(['crm', `crm.${id}`])

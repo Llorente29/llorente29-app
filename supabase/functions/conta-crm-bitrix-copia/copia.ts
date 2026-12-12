@@ -18,6 +18,8 @@ export const METODOS_DE_LECTURA = [
   'crm.activity.list', 'imopenlines.dialog.get', 'imopenlines.session.history.get',
   // CRM07 · Las líneas de producto de cada negociación (de ahí sale el servicio que se cobra y el importe).
   'crm.item.productrow.list',
+  // CRM08 · Los departamentos, para ver el equipo por departamentos (la foto, el cargo y el teléfono vienen en user.get).
+  'department.get',
 ] as const
 export type MetodoDeLectura = typeof METODOS_DE_LECTURA[number]
 
@@ -300,4 +302,74 @@ export function enlazaDe(s: Fila): string[] {
     if (t) tipos.push(/^\d+$/.test(t) ? `t${t}` : t)
   }
   return tipos
+}
+
+// ── CRM08 · El equipo con cara: foto, cargo, departamento y teléfono de cada usuario de Bitrix24 ─────────────────────
+
+/** Lo que la base guarda de cada usuario, además de lo de siempre (conta_crm_bitrix_equipo). */
+export interface PersonaDeBitrix {
+  id: string; cargo: string | null; departamentos: string[]; telefono: string | null; movil: string | null
+  tipo: string | null; foto: string | null; ultima: string | null
+}
+
+const limpio = (v: unknown): string | null => {
+  const t = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''
+  return t ? t : null
+}
+
+/**
+ * La dirección de la foto, completa y solo si es de fiar: https y del propio portal o de la nube de Bitrix24
+ * (*.bitrix24.<dominio>). Una ruta relativa («/upload/…») se completa con el portal. Lo demás, null: la función no
+ * baja nada de un sitio que no sea Bitrix24.
+ */
+export function fotoDeFiar(v: unknown, portal: string): string | null {
+  const t = limpio(v)
+  if (!t) return null
+  let u: URL
+  try { u = new URL(t.startsWith('/') ? `https://${portal}${t}` : t) } catch { return null }
+  if (u.protocol !== 'https:') return null
+  const h = u.hostname.toLowerCase()
+  const deBitrix = h === portal.toLowerCase() || /(^|\.)bitrix24\.[a-z]{2,6}(\.[a-z]{2,3})?$/.test(h)
+  return deBitrix ? u.toString() : null
+}
+
+/** Un usuario de user.get → lo que guarda conta_crm_bitrix_equipo. */
+export function personaDeBitrix(u: Fila, portal: string): PersonaDeBitrix {
+  const deps = Array.isArray(u.UF_DEPARTMENT) ? u.UF_DEPARTMENT : u.UF_DEPARTMENT != null ? [u.UF_DEPARTMENT] : []
+  const ext = limpio(u.UF_PHONE_INNER)
+  return {
+    id: String(u.ID),
+    cargo: limpio(u.WORK_POSITION),
+    departamentos: deps.map((d) => limpio(d)).filter((d): d is string => !!d && d !== '0'),
+    telefono: ext ? `ext. ${ext}` : limpio(u.WORK_PHONE),
+    movil: limpio(u.PERSONAL_MOBILE),
+    tipo: limpio(u.USER_TYPE),
+    foto: fotoDeFiar(u.PERSONAL_PHOTO, portal),
+    ultima: limpio(u.LAST_ACTIVITY_DATE),
+  }
+}
+
+/** Un departamento de department.get → {id, nombre, padre, jefe, orden}. */
+export function departamentoDeBitrix(d: Fila): { id: string; nombre: string; padre: string | null; jefe: string | null; orden: number } {
+  const padre = limpio(d.PARENT)
+  const jefe = limpio(d.UF_HEAD)
+  return { id: String(d.ID), nombre: limpio(d.NAME) ?? `Departamento ${String(d.ID)}`, padre: padre && padre !== '0' ? padre : null,
+    jefe: jefe && jefe !== '0' ? jefe : null, orden: Number(d.SORT ?? 0) || 0 }
+}
+
+/** Huella corta y estable de una dirección (va en el nombre del fichero: si la foto cambia en Bitrix24, cambia el nombre). */
+export function huellaCorta(t: string): string {
+  let h = 5381
+  for (let i = 0; i < t.length; i++) h = (Math.imul(h, 33) ^ t.charCodeAt(i)) >>> 0
+  return h.toString(36)
+}
+
+const EXTENSIONES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }
+/** Tope de una foto: 3 MB. Una foto de perfil no pesa más; la que pese más no se guarda y se dice. */
+export const FOTO_MAX_BYTES = 3 * 1024 * 1024
+
+/** Dónde se guarda la foto en el bucket conta-crm, o null si lo bajado no es una imagen que se acepte. */
+export function rutaDeFoto(cuenta: string, id: string, url: string, tipo: string | null): string | null {
+  const ext = EXTENSIONES[(tipo ?? '').split(';')[0].trim().toLowerCase()]
+  return ext ? `${cuenta}/equipo/${id}-${huellaCorta(url)}.${ext}` : null
 }

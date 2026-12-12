@@ -20,6 +20,7 @@ import {
   aCampoFecha, deCampoFecha, ESTADOS, estaAbierta, nombreEstado, PRIORIDADES, progreso, tiempo, type EstadoTarea,
 } from '@/modules/conta/crm/tareas/modelo'
 import { tamano } from '@/modules/conta/crm/bandejaModelo'
+import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 
 export type Decir = (ok: boolean, texto: string) => void
 
@@ -102,7 +103,7 @@ export default function PanelTarea(props: {
                 {ESTADOS.map((s) => <option key={s.clave} value={s.clave}>{s.nombre}</option>)}
               </select>
             </label>
-            <label>Responsable
+            <label><span className="tar-persona-cara">{t.responsable_id && <CaraDeUsuario userId={t.responsable_id} nombre={nombreDe(t.responsable_id)} tam={18} />}Responsable</span>
               <select className="tar-select" aria-label="Responsable" value={t.responsable_id ?? ''} disabled={ocupado}
                 onChange={(e) => void cambiar({ responsable_id: e.target.value || null }, e.target.value ? `Ahora la lleva ${nombreDe(e.target.value)} (avisado).` : 'Sin responsable.')}>
                 <option value="">Sin responsable</option>
@@ -165,7 +166,7 @@ export default function PanelTarea(props: {
                     {p.hecho_at ? <CheckCircle2 size={16} /> : <Circle size={16} />}
                   </button>
                   <span>{p.texto}</span>
-                  {p.responsable_id && <span className="tar-gris">{nombreDe(p.responsable_id)}</span>}
+                  {p.responsable_id && <span className="tar-gris tar-persona-cara"><CaraDeUsuario userId={p.responsable_id} nombre={nombreDe(p.responsable_id)} tam={16} />{nombreDe(p.responsable_id)}</span>}
                   <button className="tar-icono" aria-label="Quitar punto" onClick={() => void hacer(async () => { await api.quitarPunto(p.id) })}><Trash2 size={13} /></button>
                 </li>
               ))}
@@ -211,7 +212,7 @@ export default function PanelTarea(props: {
             <ul className="tar-puntos">
               {gentes.map((g) => (
                 <li key={g.user_id}>
-                  <span>{nombreDe(g.user_id)}</span>
+                  <span className="tar-persona-cara"><CaraDeUsuario userId={g.user_id} nombre={nombreDe(g.user_id)} tam={20} />{nombreDe(g.user_id)}</span>
                   <span className="tar-gris">{g.papel === 'colaborador' ? 'Ayuda' : 'Observa'}</span>
                   <button className="tar-icono" aria-label="Quitar" onClick={() => void hacer(async () => { await api.quitarPersona(id, g.user_id); return `${nombreDe(g.user_id)} ya no está en la tarea.` })}><X size={13} /></button>
                 </li>

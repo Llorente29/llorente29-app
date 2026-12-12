@@ -20,6 +20,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import * as api from '@/modules/conta/crm/tareas/api'
 import PanelTarea from '@/modules/conta/crm/tareas/PanelTarea'
+import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import {
   agruparPorPlazo, deCampoFecha, diaMadrid, diasDelMes, ESTADOS, estaAbierta, moverAlDia, nombreEstado, nombrePrioridad, plazo,
   progreso, VISTAS, type EstadoTarea, type TareaFila, type Vista,
@@ -247,7 +248,9 @@ function Marcas({ t, nombreDe, conResponsable = true }: { t: TareaFila; nombreDe
       {t.subtareas_total > 0 && <span className="tar-marca" title="Subtareas">↳ {t.subtareas_hechas}/{t.subtareas_total}</span>}
       {t.archivos > 0 && <span className="tar-marca"><Paperclip size={11} />{t.archivos}</span>}
       {t.sin_leer > 0 && <span className="tar-marca" data-tono="nuevo" title="Mensajes sin leer"><MessageSquare size={11} />{t.sin_leer}</span>}
-      {conResponsable && t.mi_papel !== 'responsable' && <span className="tar-marca">{nombreDe(t.responsable_id)}</span>}
+      {conResponsable && t.mi_papel !== 'responsable' && (
+        <span className="tar-marca tar-marca-cara">{t.responsable_id && <CaraDeUsuario userId={t.responsable_id} nombre={nombreDe(t.responsable_id)} tam={16} />}{nombreDe(t.responsable_id)}</span>
+      )}
     </span>
   )
 }
