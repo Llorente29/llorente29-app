@@ -9,7 +9,8 @@
 // El carril se borra al acabar. Nada de producción. Los datos son los de
 // sembrar.sql: inventados.
 //
-// Tamaño: ventana de 1280×800 con deviceScaleFactor 2 → PNG de 2560×1600.
+// Tamaño: ventana de 1600×1000 con deviceScaleFactor 1,6 → PNG de 2560×1600
+// (misma proporción que 1280×800 ×2; cabe más pantalla: el modo cocinero entero).
 // La franja «BUILD LOCAL · NO ES PRODUCCIÓN» (de staging, no del producto) se
 // oculta solo en la captura, con CSS.
 
@@ -65,7 +66,7 @@ async function api(s, ruta) {
 
 async function contexto(navegador, s, local) {
   const ctx = await navegador.newContext({
-    viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid',
+    viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1.6, locale: 'es-ES', timezoneId: 'Europe/Madrid',
   })
   await ctx.addInitScript(([k, v, kl, vl]) => {
     window.localStorage.setItem(k, v)

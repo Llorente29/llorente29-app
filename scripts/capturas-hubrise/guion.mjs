@@ -5,7 +5,6 @@
 //   folvy-2-modo-cocinero  El modo cocinero abierto desde un plato de un pedido
 //   folvy-3-tickets        La vista previa: bolsa y cocina, una al lado de la otra
 //   folvy-4-pegatinas      La pestaña Pegatinas de la misma vista previa
-//   folvy-5-carta          La carta de una marca
 //
 // Cada una también deja su texto (.txt) para revisar que no sale nada real.
 
@@ -46,13 +45,22 @@ export async function capturar({ salida, sesion, api, contexto, foto, quieto, AP
     try { await fn() } catch (e) { fallos.push(nombre); console.log(`::error::${nombre}: ${e.message.split('\n')[0]}`) ; await page.screenshot({ path: join(dir, `fallo-${nombre}.png`) }).catch(() => {}) }
   }
   const uber = tarjetas.filter({ hasText: 'A3F9C' }).first()
-  // 2 · Modo cocinero, desde la pita del pedido de Uber Eats
+  const glovo = tarjetas.filter({ hasText: '100000004821' }).first()
+  // 2 · Modo cocinero, desde la hamburguesa del pedido de Glovo (con su foto)
   await paso('modo-cocinero', async () => {
-  await uber.scrollIntoViewIfNeeded()
-  await uber.getByTitle('Ver ficha técnica').filter({ hasText: 'Pita de pollo shawarma' }).first().click()
+  await glovo.scrollIntoViewIfNeeded()
+  await glovo.getByTitle('Ver ficha técnica').filter({ hasText: 'Burger Brasa Clásica' }).first().click()
   await page.getByText('Pasos', { exact: false }).first().waitFor({ timeout: 20000 }).catch(() => {})
   await quieto(page)
+  await page.waitForFunction(() => [...document.querySelectorAll('img')].some((i) => i.src.includes('/fotos/') && i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => console.log('La foto del plato no ha cargado.'))
   await foto(page, dir, 'folvy-2-modo-cocinero')
+  // Y la misma ficha bajada hasta los pasos, por si no caben en la primera.
+  await page.evaluate(() => {
+    const els = [...document.querySelectorAll('.fixed *')].filter((e) => e.scrollHeight > e.clientHeight + 20 && getComputedStyle(e).overflowY !== 'visible')
+    for (const e of els) e.scrollTop = e.scrollHeight
+  })
+  await page.waitForTimeout(600)
+  await foto(page, dir, 'folvy-2b-modo-cocinero-pasos')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(600)
   })
@@ -82,39 +90,15 @@ export async function capturar({ salida, sesion, api, contexto, foto, quieto, AP
   // sin retocar nada: dos capturas del mismo pedido puestas juntas.
   const lienzo = await ctx.newPage()
   const b64 = (buf) => `data:image/png;base64,${buf.toString('base64')}`
-  await lienzo.setContent(`<!doctype html><html><body style="margin:0;width:1280px;height:800px;background:#e9e7e2;display:flex;gap:20px;align-items:center;justify-content:center;padding:0 20px;box-sizing:border-box">
-    <img src="${b64(bolsa)}" style="max-width:610px;max-height:770px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
-    <img src="${b64(cocina)}" style="max-width:610px;max-height:770px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+  await lienzo.setContent(`<!doctype html><html><body style="margin:0;width:1600px;height:1000px;background:#e9e7e2;display:flex;gap:20px;align-items:center;justify-content:center;padding:0 20px;box-sizing:border-box">
+    <img src="${b64(bolsa)}" style="max-width:770px;max-height:960px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+    <img src="${b64(cocina)}" style="max-width:770px;max-height:960px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
   </body></html>`)
   await lienzo.waitForTimeout(500)
   await lienzo.screenshot({ path: join(dir, 'folvy-3-tickets.png') })
   await lienzo.close()
   })
 
-  // 5 · La carta de la marca
-  await paso('carta', async () => {
-  await page.goto(`${APP}/kitchen/menu`)
-  await quieto(page)
-  await foto(page, dir, 'folvy-5a-cartas')
-  const marca = page.getByText('Brasa Norte', { exact: true }).first()
-  if (await marca.count()) {
-    await marca.click().catch(() => {})
-    await quieto(page)
-  }
-  await foto(page, dir, 'folvy-5-carta')
-  })
-
-  // Revisión: las fotos bajadas, juntas, para comprobar que ninguna enseña una marca.
-  const dirFotos = new URL('./activos/fotos/', import.meta.url).pathname
-  if (existsSync(dirFotos)) {
-    const fotos = readdirSync(dirFotos).filter((f) => f.endsWith('.jpg'))
-    const rev = await ctx.newPage()
-    await rev.setContent(`<!doctype html><body style="margin:0;background:#fff;display:flex;flex-wrap:wrap;gap:8px;padding:8px;font:14px sans-serif">${
-      fotos.map((f) => `<figure style="margin:0;width:300px"><img src="data:image/jpeg;base64,${readFileSync(dirFotos + f).toString('base64')}" style="width:300px;height:220px;object-fit:contain;background:#eee"><figcaption>${f}</figcaption></figure>`).join('')}</body>`)
-    await rev.waitForTimeout(500)
-    await rev.screenshot({ path: join(dir, 'revision-fotos.png'), fullPage: true })
-    await rev.close()
-  }
   await navegador.close()
   if (fallos.length) throw new Error(`No salieron: ${fallos.join(', ')}`)
 }

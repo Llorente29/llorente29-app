@@ -93,6 +93,21 @@ jobs:
           r=$(psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "select count(*) from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710','00000000-0000-0000-0000-000000000001')")
           if [ "$r" != "0" ]; then echo "::error::Al otro lado hay cuentas de producción. Abortado."; exit 1; fi
 
+      # HR2 (Julio, 12/12): el catálogo de alérgenos de staging, igual que el de
+      # producción. DE VERDAD y fuera del carril: es lo único que queda en
+      # staging. Solo añade lo que falte (on conflict do nothing).
+      - name: Catálogo de alérgenos de staging (los 14 de producción)
+        timeout-minutes: 5
+        env:
+          DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+        run: |
+          set -euo pipefail
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -1 -f scripts/capturas-hubrise/alergenos.sql
+          N=$(psql "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "select count(*) from public.allergen where code in ('celery','crustaceans','eggs','fish','gluten','lupin','milk','molluscs','mustard','nuts','peanuts','sesame','soy','sulphites')")
+          echo "Catálogo de alérgenos: cargados $N de 14."
+          echo "### Catálogo de alérgenos de staging: cargados $N de 14" >> "$GITHUB_STEP_SUMMARY"
+          [ "$N" = "14" ] || { echo "::error::El catálogo de alérgenos no tiene los 14."; exit 1; }
+
       - name: Carril · esperar su turno y coger uno
         timeout-minutes: 30
         env:
@@ -133,8 +148,6 @@ jobs:
           while read -r f u; do
             curl -sSfL --max-time 60 -o "$D/$f" "$B/$u" || echo "::warning::No se pudo bajar $f: ese plato queda sin foto."
           done <<'LISTA'
-          kebab-falafel.jpg de9c174c-b500-4199-82be-5fde64190013-1785133957231.jpg
-          kebab-pollo.jpg 3288f6c4-15c9-48f5-8495-9e04e32522d1-1785133972447.jpg
           cheeseburger.jpg 665a386a-2086-4657-800a-46a3c93d4187-1791883353928.jpg
           pollo-crujiente.jpg eec381ed-4ede-40d5-9bc0-0e040b8a0292-1791880004191.jpg
           nachos.jpg 52089fd9-1bfe-43ea-b26e-2b1ef6bf7546-1791884600423.jpg

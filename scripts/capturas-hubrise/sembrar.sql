@@ -247,11 +247,11 @@ begin
 
   insert into public.menu_category (account_id, brand_id, name, position) values (c, b_pita, 'Pitas', 1) returning id into cat;
   insert into public.menu_item (account_id, brand_id, recipe_item_id, photo_url, name, description, price, vat_rate, menu_category_id, category, position, product_type, source)
-  values (c, b_pita, r_pita, 'https://capturas.folvy.invalid/fotos/kebab-pollo.jpg', 'Pita de pollo shawarma', 'Pollo especiado, salsa de yogur, tomate, pepino y tahini.', 9.50, 10, cat, 'Pitas', 1, 'item', 'manual')
+  values (c, b_pita, r_pita, null, 'Pita de pollo shawarma', 'Pollo especiado, salsa de yogur, tomate, pepino y tahini.', 9.50, 10, cat, 'Pitas', 1, 'item', 'manual')
   returning id into m_pita;
   insert into public.menu_category (account_id, brand_id, name, position) values (c, b_pita, 'Platos', 2) returning id into cat;
   insert into public.menu_item (account_id, brand_id, recipe_item_id, photo_url, name, description, price, vat_rate, menu_category_id, category, position, product_type, source)
-  values (c, b_pita, r_falafel, 'https://capturas.folvy.invalid/fotos/kebab-falafel.jpg', 'Pita de falafel', 'Falafel casero, hummus, tomate y salsa de tahini en pan de pita.', 8.90, 10, cat, 'Platos', 1, 'item', 'manual')
+  values (c, b_pita, r_falafel, null, 'Pita de falafel', 'Falafel casero, hummus, tomate y salsa de tahini en pan de pita.', 8.90, 10, cat, 'Platos', 1, 'item', 'manual')
   returning id into m_falafel;
   insert into public.menu_category (account_id, brand_id, name, position) values (c, b_pita, 'Postres', 3) returning id into cat;
   insert into public.menu_item (account_id, brand_id, recipe_item_id, photo_url, name, description, price, vat_rate, menu_category_id, category, position, product_type, source)
