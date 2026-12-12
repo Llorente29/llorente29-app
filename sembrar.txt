@@ -1,0 +1,21 @@
+              set_config              
+--------------------------------------
+ c01a0000-0001-4000-8000-00000000000a
+(1 row)
+
+ set_config 
+------------
+ on
+(1 row)
+
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+psql:scripts/capturas-hubrise/sembrar.sql:319: NOTICE:  HR2: sembradas 2 marcas, 7 recetas, 9 platos de carta y 4 pedidos en Norte Mercado (e0200000-0001-4000-8000-0000000000a3).
+DO
+ set_config 
+------------
+ 
+(1 row)
+

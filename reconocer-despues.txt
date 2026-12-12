@@ -1,0 +1,263 @@
+Pager usage is off.
+== COLUMNAS (obligatorias sin valor por defecto, en mayúsculas) ==
+         table_name          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   columnas                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+-----------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ brand                       | id:uuid, ACCOUNT_ID:uuid, NAME:text, SLUG:text, ownership_type:text, color:text, logo_url:text, notes:text, is_active:bool, archived_at:timestamptz, created_at:timestamptz, updated_at:timestamptz, created_by:uuid, created_by_name:text, shop_url:text, qr_caption:text, catalog_source:text, cuisine_code:text, closure_mode:text, closure_resume_at:timestamptz, closure_reason:text, closure_set_at:timestamptz, closure_set_by:uuid
+ brand_location_availability | id:uuid, ACCOUNT_ID:uuid, BRAND_ID:uuid, LOCATION_ID:uuid, is_active:bool, active_since:date, inactive_since:date, notes:text, created_at:timestamptz, updated_at:timestamptz
+ kds_line_state              | id:uuid, ACCOUNT_ID:uuid, SALE_LINE_ID:uuid, marked:bool, marked_at:timestamptz, updated_at:timestamptz
+ kitchen_unit                | id:uuid, account_id:uuid, NAME:text, ABBREVIATION:text, DIMENSION:text, FACTOR_TO_BASE:numeric, is_base:bool, is_seed:bool, is_active:bool, archived_at:timestamptz, created_at:timestamptz, updated_at:timestamptz, created_by:uuid, created_by_name:text
+ locations                   | id:uuid, NAME:text, address:text, phone:text, active:bool, lat:float8, lng:float8, created_at:timestamptz, updated_at:timestamptz, hours_balance_close_day:int4, hours_balance_sync_with_gestoria:bool, account_id:uuid, is_billable:bool, clock_radius_m:int4, clock_geofence_mode:text, receipt_approval:text, dispatch_mode:text, dispatch_broker:text, glovo_pos_hint:text, city:text, customer_notify_enabled:bool, bonus_rain_pct:numeric, bonus_demand_max_pct:numeric, bonus_combined_cap_pct:numeric, weather_is_raining:bool, weather_updated_at:timestamptz, weather_auto:bool, assignment_strategy:text, offer_timeout_s:int4, availability_auto_mode:text, availability_other_integrators:_text, hubrise_status_mode:text, hubrise_status_resume_at:timestamptz, hubrise_status_reason:text, hubrise_status_set_at:timestamptz, hubrise_status_set_by:uuid
+ menu_category               | id:uuid, ACCOUNT_ID:uuid, BRAND_ID:uuid, NAME:text, slug:text, emoji:text, position:int4, parent_id:uuid, is_active:bool, created_at:timestamptz, updated_at:timestamptz, external_id:text, external_source:text, demand_kind:text
+ menu_item                   | id:uuid, ACCOUNT_ID:uuid, BRAND_ID:uuid, channel_id:uuid, recipe_item_id:uuid, NAME:text, description:text, category:text, photo_url:text, position:int4, PRICE:numeric, vat_rate:numeric, consumption_price:numeric, is_active:bool, is_available:bool, archived_at:timestamptz, created_at:timestamptz, updated_at:timestamptz, created_by:uuid, created_by_name:text, source:text, ai_confidence:numeric, needs_review:bool, ai_suggested_price:numeric, product_type:text, menu_category_id:uuid, short_name:text, kitchen_name:text, external_id:text, external_source:text, notes_internal:text, target_food_cost_pct:numeric, tags:_text, packaging_description:text, packaging_cost:numeric, availability_reason:text, available_until:timestamptz, mirror_of_item_id:uuid, stock_group_id:uuid, link_approved_at:timestamptz, link_approved_by:uuid
+ modifier_group              | id:uuid, ACCOUNT_ID:uuid, BRAND_ID:uuid, NAME:text, internal_name:text, min_selections:int4, max_selections:int4, allow_repetition:bool, group_type:text, position:int4, is_active:bool, created_at:timestamptz, updated_at:timestamptz, external_id:text, external_source:text
+ modifier_option             | id:uuid, ACCOUNT_ID:uuid, MODIFIER_GROUP_ID:uuid, NAME:text, recipe_item_id:uuid, price_impact:numeric, is_default:bool, position:int4, is_active:bool, created_at:timestamptz, updated_at:timestamptz, external_id:text, external_source:text, pos_modifier_id:text, deactivated_at:timestamptz, deactivated_by:text, reencendida_at:timestamptz, reencendida_sobre:text
+ recipe_family               | id:uuid, ACCOUNT_ID:uuid, template_id:uuid, NAME:text, color:text, icon:text, position:int4, is_active:bool, created_at:timestamptz, SCOPE:text, parent_family_id:uuid, accounting_category:text, code:text
+ recipe_item                 | id:uuid, ACCOUNT_ID:uuid, TYPE:text, NAME:text, alt_name:text, code:text, BASE_UNIT_ID:uuid, cost_strategy:text, fixed_cost:numeric, computed_cost:numeric, cost_updated_at:timestamptz, notes:text, is_active:bool, archived_at:timestamptz, created_at:timestamptz, updated_at:timestamptz, created_by:uuid, created_by_name:text, cost_window_days:int4, indirect_cost_pct:numeric, prep_time_minutes:int4, cook_time_minutes:int4, procedure_text:text, plating_notes:text, kitchen_photo_url:text, yield_portions:numeric, conservation_type:text, service_temp_c:numeric, source:text, ai_confidence:numeric, needs_review:bool, family_id:uuid, is_stockable:bool, completeness:jsonb, chef_notes:text, prep_notes:text, finishing_notes:text, steps_auto_split:bool, season_start:date, season_end:date, recyclable_packaging:jsonb, supplier_codes:jsonb, shelf_life_days:int4, label_override:text, label_simplified:bool, category:text, supplier_name:text, supplier_url:text, last_purchase_date:date, current_stock:numeric, current_stock_unit_id:uuid, review_notes:jsonb, review_dismissed_at:timestamptz, review_dismissed_by:uuid, review_dismissed_reason:text, folvy_code:text, external_codes:jsonb, alt_names:_text, purchase_unit_id:uuid, stock_unit_id:uuid, is_purchasable:bool, is_sellable:bool, nutrition:jsonb, media:jsonb, vat_category_id:uuid, vat_category_source:text, default_waste_pct:numeric, origin:text, template_code:text, template_version:int4, menu_tags:_text, is_operational_critical:bool, operational_min_qty:numeric, kds_station_id:uuid, packaging_cost:numeric, batch_yield:numeric, batch_yield_unit_id:uuid, vat_category_origin:text, vat_category_set_at:timestamptz, vat_category_set_by:uuid, count_formats_reviewed_at:timestamptz, count_formats_reviewed_by:uuid
+ recipe_item_allergen        | RECIPE_ITEM_ID:uuid, ALLERGEN_CODE:text, STATE:text, SOURCE:text, manual_reason:text, created_at:timestamptz, updated_at:timestamptz, updated_by:uuid, source_document_id:uuid
+ recipe_item_step            | id:uuid, RECIPE_ITEM_ID:uuid, POSITION:int4, TEXT:text, kind:text, duration_min:int4, temperature_c:numeric, photo_url:text, created_at:timestamptz, updated_at:timestamptz, video_url:text
+ recipe_item_step_line       | id:uuid, ACCOUNT_ID:uuid, STEP_ID:uuid, LINE_ID:uuid, created_at:timestamptz
+ recipe_line                 | id:uuid, ACCOUNT_ID:uuid, PARENT_ITEM_ID:uuid, CHILD_ITEM_ID:uuid, QUANTITY_NET:numeric, quantity_gross:numeric, UNIT_ID:uuid, cut_type_id:uuid, comment:text, position:int4, created_at:timestamptz, updated_at:timestamptz
+ sale                        | id:uuid, ACCOUNT_ID:uuid, brand_id:uuid, channel_id:uuid, location_id:uuid, source:text, external_ref:text, external_brand_text:text, external_location_text:text, external_channel_text:text, SOLD_AT:timestamptz, total:numeric, paid:numeric, delivery_cost:numeric, refund_amount:numeric, discount_amount:numeric, payment_method:text, raw_products:text, is_active:bool, archived_at:timestamptz, created_at:timestamptz, updated_at:timestamptz, created_by:uuid, created_by_name:text, service_type:text, tax:numeric, taxable_base:numeric, raw_tab:text, status:text, opened_at:timestamptz, closed_at:timestamptz, cancelled_at:timestamptz, cancel_reason:text, external_tab_ref:text, order_status:text, customer_name:text, customer_phone:text, delivery_address:text, expected_time:timestamptz, customer_note:text, platform_order_code:text, pos_short_code:text, carrier_code:text, dispatch_mode:text, delivery_state:text, carrier_order_id:text, transport_price:numeric, rider_name:text, rider_phone:text, eta_pickup:timestamptz, eta_delivery:timestamptz, dispatch_error:text, stripe_payment_intent_id:text, payment_status:text, paid_at:timestamptz, public_token:text, customer_id:uuid, rider_transport_type:text, rider_lat:numeric, rider_lng:numeric, rider_seen_at:timestamptz, has_courier:bool, address_status:text, delivery_alarm_at:timestamptz, delivery_alarm_kind:text, delivery_alarm_ack_at:timestamptz, handed_to_courier_at:timestamptz, accepted_at:timestamptz, ready_at:timestamptz, delivered_at:timestamptz, device_id:uuid, cash_session_id:uuid, platform_order_ref:text, manual_close_reason:text, manual_close_note:text, manual_closed_at:timestamptz, manual_closed_device_id:uuid, table_id:uuid, covers:int4, served_by:uuid, served_by_name:text, bill_requested_at:timestamptz, table_cleared_at:timestamptz, merged_into_sale_id:uuid, unconfirmed_at:timestamptz, delivery_address_fixed:text, delivery_address_fixed_at:timestamptz, delivery_address_fixed_by:text, delivery_address_origin:text, delivery_by_reason:text, customer_phone_code:text, delivery_instructions:text, order_customer_note:text
+ sale_line                   | id:uuid, ACCOUNT_ID:uuid, SALE_ID:uuid, RAW_TEXT:text, PRODUCT_NAME:text, quantity:numeric, unit_price:numeric, menu_item_id:uuid, map_source:text, map_confidence:numeric, map_needs_review:bool, created_at:timestamptz, updated_at:timestamptz, line_total:numeric, parent_sale_line_id:uuid, line_type:text, modifier_option_id:uuid, combo_slot_id:uuid, unmapped_reason:text, computed_cost:numeric, cost_computed_at:timestamptz, external_source:text, external_product_id:text, external_brand_id:text, ignore_reason:text, ignored_at:timestamptz, original_unit_price:numeric, discount_label:text, kitchen_note:text, fire_id:uuid, voided_at:timestamptz
+ sales_channel               | id:uuid, ACCOUNT_ID:uuid, NAME:text, SLUG:text, channel_type:text, color:text, is_active:bool, archived_at:timestamptz, created_at:timestamptz, updated_at:timestamptz
+
+== CHECKS ==
+       conrelid       |                conname                 |                                                                                                                                          pg_get_constraintdef                                                                                                                                           
+----------------------+----------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ brand                | brand_catalog_source_chk               | CHECK ((catalog_source = ANY (ARRAY['folvy'::text, 'pos'::text])))
+ brand                | brand_closure_mode_check               | CHECK ((closure_mode = ANY (ARRAY['normal'::text, 'paused'::text])))
+ brand                | brand_ownership_type_check             | CHECK ((ownership_type = ANY (ARRAY['own'::text, 'licensed'::text])))
+ locations            | locations_assignment_strategy_check    | CHECK ((assignment_strategy = ANY (ARRAY['broadcast'::text, 'nearest'::text])))
+ locations            | locations_availability_auto_mode_check | CHECK ((availability_auto_mode = ANY (ARRAY['auto'::text, 'manual'::text])))
+ locations            | locations_clock_geofence_mode_chk      | CHECK ((clock_geofence_mode = ANY (ARRAY['block'::text, 'warn'::text])))
+ locations            | locations_dispatch_broker_check        | CHECK ((dispatch_broker = ANY (ARRAY['catcher'::text, 'jelp'::text, 'uber_direct'::text, 'shipday'::text])))
+ locations            | locations_dispatch_mode_check          | CHECK ((dispatch_mode = ANY (ARRAY['auto'::text, 'manual'::text, 'off'::text])))
+ locations            | locations_hubrise_status_mode_check    | CHECK ((hubrise_status_mode = ANY (ARRAY['normal'::text, 'busy'::text, 'paused'::text])))
+ locations            | locations_receipt_approval_check       | CHECK ((receipt_approval = ANY (ARRAY['trabajador'::text, 'oficina'::text])))
+ menu_item            | menu_item_ai_suggested_positive        | CHECK (((ai_suggested_price IS NULL) OR (ai_suggested_price >= (0)::numeric)))
+ menu_item            | menu_item_availability_reason_check    | CHECK (((availability_reason IS NULL) OR (availability_reason = ANY (ARRAY['manual'::text, 'stock_out'::text, 'schedule'::text]))))
+ menu_item            | menu_item_consumption_positive         | CHECK (((consumption_price IS NULL) OR (consumption_price >= (0)::numeric)))
+ menu_item            | menu_item_price_positive               | CHECK ((price >= (0)::numeric))
+ menu_item            | menu_item_product_type_check           | CHECK ((product_type = ANY (ARRAY['item'::text, 'combo'::text])))
+ menu_item            | menu_item_source_valid                 | CHECK ((source = ANY (ARRAY['manual'::text, 'ai_suggested'::text, 'import'::text, 'auto'::text, 'hubrise'::text, 'otter'::text])))
+ menu_item            | menu_item_vat_rate_range               | CHECK (((vat_rate >= (0)::numeric) AND (vat_rate <= (100)::numeric)))
+ modifier_group       | modifier_group_group_type_check        | CHECK ((group_type = ANY (ARRAY['choice'::text, 'extras'::text, 'removal'::text, 'side'::text, 'cross_sell'::text, 'info'::text])))
+ recipe_item          | recipe_item_ai_confidence_range        | CHECK (((ai_confidence IS NULL) OR ((ai_confidence >= (0)::numeric) AND (ai_confidence <= (1)::numeric))))
+ recipe_item          | recipe_item_batch_yield_positive       | CHECK (((batch_yield IS NULL) OR (batch_yield > (0)::numeric)))
+ recipe_item          | recipe_item_computed_cost_nonneg       | CHECK (((computed_cost IS NULL) OR (computed_cost >= (0)::numeric)))
+ recipe_item          | recipe_item_conservation_valid         | CHECK (((conservation_type IS NULL) OR (conservation_type = ANY (ARRAY['fridge'::text, 'freezer'::text, 'dry'::text, 'hot'::text]))))
+ recipe_item          | recipe_item_cook_time_nonneg           | CHECK (((cook_time_minutes IS NULL) OR (cook_time_minutes >= 0)))
+ recipe_item          | recipe_item_cost_strategy_valid        | CHECK ((cost_strategy = ANY (ARRAY['fixed'::text, 'last_purchase'::text, 'average_weighted'::text])))
+ recipe_item          | recipe_item_cost_window_positive       | CHECK (((cost_window_days IS NULL) OR (cost_window_days > 0)))
+ recipe_item          | recipe_item_fixed_cost_nonneg          | CHECK (((fixed_cost IS NULL) OR (fixed_cost >= (0)::numeric)))
+ recipe_item          | recipe_item_indirect_pct_range         | CHECK (((indirect_cost_pct IS NULL) OR ((indirect_cost_pct >= (0)::numeric) AND (indirect_cost_pct <= (100)::numeric))))
+ recipe_item          | recipe_item_prep_time_nonneg           | CHECK (((prep_time_minutes IS NULL) OR (prep_time_minutes >= 0)))
+ recipe_item          | recipe_item_source_check               | CHECK ((source = ANY (ARRAY['manual'::text, 'ai_recipe'::text, 'ocr_invoice'::text, 'import'::text, 'template_global'::text])))
+ recipe_item          | recipe_item_type_check                 | CHECK ((type = ANY (ARRAY['raw'::text, 'recipe'::text, 'tool'::text, 'dish'::text, 'packaging'::text])))
+ recipe_item          | recipe_item_vat_category_source_check  | CHECK ((vat_category_source = ANY (ARRAY['proposed'::text, 'confirmed'::text])))
+ recipe_item          | recipe_item_yield_positive             | CHECK (((yield_portions IS NULL) OR (yield_portions > (0)::numeric)))
+ sale_line            | sale_line_qty_positive                 | CHECK ((quantity > (0)::numeric))
+ recipe_item_allergen | recipe_item_allergen_source_check      | CHECK ((source = ANY (ARRAY['inherited'::text, 'manual'::text, 'automatic'::text, 'ai_enrich'::text])))
+ recipe_item_allergen | recipe_item_allergen_state_check       | CHECK ((state = ANY (ARRAY['contains'::text, 'may_contain'::text, 'free'::text, 'unknown'::text])))
+ recipe_item_step     | recipe_item_step_kind_check            | CHECK ((kind = ANY (ARRAY['prep'::text, 'cooking'::text, 'finishing'::text, 'serving'::text])))
+ sale_line            | sale_line_unmapped_reason_valid        | CHECK (((unmapped_reason IS NULL) OR (unmapped_reason = ANY (ARRAY['no_brand'::text, 'no_recipe'::text, 'no_menu_item'::text, 'ambiguous'::text, 'ignored'::text, 'delisted'::text, 'extra_desconocido'::text]))))
+ recipe_line          | recipe_line_no_self_reference          | CHECK ((parent_item_id <> child_item_id))
+ recipe_line          | recipe_line_qty_gross_positive         | CHECK (((quantity_gross IS NULL) OR (quantity_gross >= quantity_net)))
+ recipe_line          | recipe_line_qty_net_positive           | CHECK ((quantity_net > (0)::numeric))
+ sale                 | sale_order_status_check                | CHECK (((order_status IS NULL) OR (order_status = ANY (ARRAY['new'::text, 'received'::text, 'accepted'::text, 'in_preparation'::text, 'awaiting_collection'::text, 'awaiting_shipment'::text, 'in_delivery'::text, 'completed'::text, 'rejected'::text, 'cancelled'::text, 'delivery_failed'::text]))))
+ sale                 | sale_payment_status_valid              | CHECK (((payment_status IS NULL) OR (payment_status = ANY (ARRAY['pending'::text, 'paid'::text, 'failed'::text, 'refunded'::text]))))
+ sale                 | sale_source_valid                      | CHECK ((source = ANY (ARRAY['manual'::text, 'lastapp'::text, 'import'::text, 'hubrise'::text, 'otter'::text, 'folvy_shop'::text, 'folvy_pos'::text])))
+ sale                 | sale_status_valid                      | CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text, 'cancelled'::text])))
+ sale_line            | sale_line_line_type_check              | CHECK ((line_type = ANY (ARRAY['product'::text, 'modifier'::text, 'combo_item'::text])))
+ sale_line            | sale_line_map_confidence_range         | CHECK (((map_confidence IS NULL) OR ((map_confidence >= (0)::numeric) AND (map_confidence <= (1)::numeric))))
+ sale_line            | sale_line_map_source_valid             | CHECK ((map_source = ANY (ARRAY['unmapped'::text, 'manual'::text, 'ai'::text, 'fuzzy'::text, 'pos'::text])))
+ sale                 | sale_covers_check                      | CHECK (((covers IS NULL) OR ((covers >= 1) AND (covers <= 999))))
+ sale                 | sale_service_type_check                | CHECK (((service_type IS NULL) OR (service_type = ANY (ARRAY['platform_delivery'::text, 'own_delivery'::text, 'pickup'::text, 'dine_in'::text]))))
+ sale                 | sale_table_needs_covers                | CHECK (((table_id IS NULL) OR (covers IS NOT NULL)))
+
+== TABLAS QUE SE PARECEN A CARTA / MODIFICADORES ==
+         table_name          
+-----------------------------
+ brand
+ brand_channel
+ brand_channel_rate
+ brand_channel_target
+ brand_closure
+ brand_delivery_policy
+ brand_hubrise_catalog
+ brand_licensing_agreement
+ brand_location_availability
+ brand_partner_contribution
+ catalog_image_map
+ catalog_publish
+ catalog_publish_target
+ catalogo_curso_global
+ conta_catalogo_fuente
+ external_catalog_change
+ external_catalog_modifier
+ external_catalog_product
+ home_card_catalog
+ lab_catalogo
+ lab_catalogo_fuente
+ last_catalog_alert_log
+ menu_category
+ menu_item
+ menu_item_override
+ menu_item_override_history
+ menu_item_price_history
+ modifier_group
+ modifier_group_assignment
+ modifier_option
+ modifier_recipe_impact
+ modifier_zero_cost_baseline
+
+== CATÁLOGO DE ALÉRGENOS ==
+    code     |      name_es      |          name_en          |         icon         | eu_reference | position |          created_at           
+-------------+-------------------+---------------------------+----------------------+--------------+----------+-------------------------------
+ gluten      | Gluten            | Cereals containing gluten | allergen-gluten      | Anexo II.1   |        1 | 2026-12-12 12:56:27.278508+00
+ crustaceans | Crustáceos        | Crustaceans               | allergen-crustaceans | Anexo II.2   |        2 | 2026-12-12 12:56:27.278508+00
+ eggs        | Huevos            | Eggs                      | allergen-eggs        | Anexo II.3   |        3 | 2026-12-12 12:56:27.278508+00
+ fish        | Pescado           | Fish                      | allergen-fish        | Anexo II.4   |        4 | 2026-12-12 12:56:27.278508+00
+ peanuts     | Cacahuetes        | Peanuts                   | allergen-peanuts     | Anexo II.5   |        5 | 2026-12-12 12:56:27.278508+00
+ soy         | Soja              | Soybeans                  | allergen-soy         | Anexo II.6   |        6 | 2026-12-12 12:56:27.278508+00
+ milk        | Lácteos           | Milk                      | allergen-milk        | Anexo II.7   |        7 | 2026-12-12 12:56:27.278508+00
+ nuts        | Frutos de cáscara | Tree nuts                 | allergen-nuts        | Anexo II.8   |        8 | 2026-12-12 12:56:27.278508+00
+ celery      | Apio              | Celery                    | allergen-celery      | Anexo II.9   |        9 | 2026-12-12 12:56:27.278508+00
+ mustard     | Mostaza           | Mustard                   | allergen-mustard     | Anexo II.10  |       10 | 2026-12-12 12:56:27.278508+00
+ sesame      | Sésamo            | Sesame                    | allergen-sesame      | Anexo II.11  |       11 | 2026-12-12 12:56:27.278508+00
+ sulphites   | Sulfitos          | Sulphites                 | allergen-sulphites   | Anexo II.12  |       12 | 2026-12-12 12:56:27.278508+00
+ lupin       | Altramuces        | Lupin                     | allergen-lupin       | Anexo II.13  |       13 | 2026-12-12 12:56:27.278508+00
+ molluscs    | Moluscos          | Molluscs                  | allergen-molluscs    | Anexo II.14  |       14 | 2026-12-12 12:56:27.278508+00
+
+== LOCALES ==
+                  id                  |     name      |             address              
+--------------------------------------+---------------+----------------------------------
+ c01a0000-0001-4000-8000-0000000000a2 | Norte Centro  | 
+ e0200000-0001-4000-8000-0000000000a3 | Norte Mercado | Calle Inventada 12, 28000 Madrid
+
+== MARCAS ==
+                  id                  |         name         | ownership_type |  color  |                    logo_url                     | is_active 
+--------------------------------------+----------------------+----------------+---------+-------------------------------------------------+-----------
+ 336acc81-0795-438c-9768-16d1058ee43e | Brasa Norte          | own            | #E8642C | https://capturas.folvy.invalid/brasa-norte.svg  | t
+ e0200000-0001-4000-8000-00000000a0b5 | Brasa Prestada       | licensed       |         |                                                 | t
+ e0200000-0001-4000-8000-00000000a0b1 | Burger Norte         | own            |         |                                                 | t
+ 7e000000-0001-4000-8000-000000000b01 | Casa Lola            | own            | #D97706 |                                                 | t
+ 6e32bf38-9352-46cc-947b-76ce4824ce75 | La Pita Azul         | own            | #1D4E89 | https://capturas.folvy.invalid/la-pita-azul.svg | t
+ e0200000-0001-4000-8000-00000000a0b4 | Lovers de Prueba     | own            |         |                                                 | t
+ e0200000-0001-4000-8000-00000000a0b2 | Pita del Sur         | own            |         |                                                 | t
+ f01c2e00-0001-4000-8000-0000000000b1 | Pollería de Prueba   | own            |         |                                                 | t
+ f01c2e00-0001-4000-8001-0000000000b1 | Pollería de Prueba M | own            |         |                                                 | t
+ e0200000-0001-4000-8000-00000000a0b3 | Smash de Prueba      | own            |         |                                                 | t
+ c0300000-0001-4000-8000-000000000021 | Wok Cedido           | licensed       |         |                                                 | t
+
+== CANALES ==
+                  id                  |   name    |  slug   | channel_type 
+--------------------------------------+-----------+---------+--------------
+ e0200000-0001-4000-8000-00000000a0c1 | Glovo     | glovo   | delivery
+ e0200000-0001-4000-8000-00000000a0c3 | Just Eat  | justeat | delivery
+ e0200000-0001-4000-8000-00000000a0c2 | Uber Eats | uber    | delivery
+
+== UNIDADES (global o de la cuenta) ==
+                  id                  |              account_id              |   name    | abbreviation | dimension | factor_to_base | is_base | is_seed | is_active | archived_at |          created_at          |          updated_at          | created_by | created_by_name 
+--------------------------------------+--------------------------------------+-----------+--------------+-----------+----------------+---------+---------+-----------+-------------+------------------------------+------------------------------+------------+-----------------
+ c1b0a000-0001-4000-8000-000000000101 | c01a0000-0001-4000-8000-00000000000a | Kilogramo | kg           | weight    |              1 | t       | f       | t         |             | 2026-10-04 09:36:11.20479+00 | 2026-10-04 09:36:11.20479+00 |            | 
+ c1b0a000-0001-4000-8000-000000000102 | c01a0000-0001-4000-8000-00000000000a | Gramo     | g            | weight    |          0.001 | f       | f       | t         |             | 2026-10-04 09:36:11.20479+00 | 2026-10-04 09:36:11.20479+00 |            | 
+ c1b0a000-0001-4000-8000-000000000103 | c01a0000-0001-4000-8000-00000000000a | Litro     | l            | volume    |              1 | t       | f       | t         |             | 2026-10-04 09:36:11.20479+00 | 2026-10-04 09:36:11.20479+00 |            | 
+ c1b0a000-0001-4000-8000-000000000104 | c01a0000-0001-4000-8000-00000000000a | Unidad    | ud           | unit      |              1 | t       | f       | t         |             | 2026-10-04 09:36:11.20479+00 | 2026-10-04 09:36:11.20479+00 |            | 
+ c1b0a000-0000-4000-8000-000000000101 | c01a0000-0000-4000-8000-00000000000a | Kilogramo | kg           | weight    |              1 | t       | f       | t         |             | 2026-10-04 09:36:11.20479+00 | 2026-10-04 09:36:11.20479+00 |            | 
+ c1b0a000-0000-4000-8000-000000000102 | c01a0000-0000-4000-8000-00000000000a | Gramo     | g            | weight    |          0.001 | f       | f       | t         |             | 2026-10-04 09:36:11.20479+00 | 2026-10-04 09:36:11.20479+00 |            | 
+ c1b0a000-0000-4000-8000-000000000103 | c01a0000-0000-4000-8000-00000000000a | Litro     | l            | volume    |              1 | t       | f       | t         |             | 2026-10-04 09:36:11.20479+00 | 2026-10-04 09:36:11.20479+00 |            | 
+ c1b0a000-0000-4000-8000-000000000104 | c01a0000-0000-4000-8000-00000000000a | Unidad    | ud           | unit      |              1 | t       | f       | t         |             | 2026-10-04 09:36:11.20479+00 | 2026-10-04 09:36:11.20479+00 |            | 
+
+== FAMILIAS ==
+ id | name | color | icon 
+----+------+-------+------
+
+== PLATOS DE CARTA ==
+                  id                  |             name              |               brand_id               | price |            recipe_item_id            |                         photo_url                         |     category     |           menu_category_id           
+--------------------------------------+-------------------------------+--------------------------------------+-------+--------------------------------------+-----------------------------------------------------------+------------------+--------------------------------------
+ 5b766f44-511b-4fc0-b991-f916e1432c7f | Burger Brasa Clásica          | 336acc81-0795-438c-9768-16d1058ee43e | 11.90 | ef1a965f-1fc5-461a-a518-4474f78ff99b | https://capturas.folvy.invalid/fotos/cheeseburger.jpg     | Burgers          | c957c82b-7b6f-4ea4-8cef-bfb50f6d9195
+ 2f08dac2-c770-44b6-a679-d06ba681b272 | Burger Doble Brasa            | 336acc81-0795-438c-9768-16d1058ee43e | 14.50 | ef1a965f-1fc5-461a-a518-4474f78ff99b | https://capturas.folvy.invalid/fotos/cheeseburger.jpg     | Burgers          | c957c82b-7b6f-4ea4-8cef-bfb50f6d9195
+ aa09d761-99fb-4e6a-9619-eb74570196fa | Medio pollo a la brasa        | 336acc81-0795-438c-9768-16d1058ee43e | 10.50 | 911285d8-604c-402c-806d-d8eb68602b57 |                                                           | Pollo a la brasa | 29f6abf6-f980-4e13-a43e-3e68026bc1c0
+ 4e98f3ae-d1d3-4043-a24e-8a69b4ec7523 | Nachos de la casa             | 336acc81-0795-438c-9768-16d1058ee43e |  6.90 | 976e740c-88ce-4c01-9a8e-1344eb8f9863 | https://capturas.folvy.invalid/fotos/nachos.jpg           | Para acompañar   | 556c0acb-cf02-4dcb-80f7-73215938a594
+ 5afc6f5f-6008-4413-bd6a-56a69f101be0 | Patatas cargadas              | 336acc81-0795-438c-9768-16d1058ee43e |  3.90 | b01cbb31-10e8-411c-b605-270a3fc210f0 | https://capturas.folvy.invalid/fotos/patatas-cargadas.jpg | Para acompañar   | 556c0acb-cf02-4dcb-80f7-73215938a594
+ 41e3a316-006b-4343-8d00-c746f1e4f8f6 | Pollo crujiente con salsa BBQ | 336acc81-0795-438c-9768-16d1058ee43e |  7.90 | ae14adbb-12d3-4f1f-b111-ee553002081b | https://capturas.folvy.invalid/fotos/pollo-crujiente.jpg  | Pollo a la brasa | 29f6abf6-f980-4e13-a43e-3e68026bc1c0
+ c3d4c1a0-5b87-43e3-965f-49f70d7c7e8b | Pita de falafel               | 6e32bf38-9352-46cc-947b-76ce4824ce75 |  8.90 | 471111a6-1012-43ee-b0fc-d67faa4993c7 |                                                           | Platos           | c3c24d73-45cf-474c-a4e9-45f1406e6c88
+ 0cbda258-7f08-4dcf-bffe-be53093020c6 | Pita de pollo shawarma        | 6e32bf38-9352-46cc-947b-76ce4824ce75 |  9.50 | d7a4634b-0080-40ee-a92a-98a64eed7f64 |                                                           | Pitas            | 208fc6b9-13a3-42c4-9178-a1ede8bc71f9
+ 47925499-be75-4ffa-b29d-ff86e6c37e51 | Tarta tres leches             | 6e32bf38-9352-46cc-947b-76ce4824ce75 |  4.50 | 6a296167-c524-47b9-876a-4d5a9ef122b4 | https://capturas.folvy.invalid/fotos/tres-leches.jpg      | Postres          | 8ac0f12c-928b-434f-a61c-2271a2d58e56
+ 7e000000-0001-4000-8000-000000000e01 | Caña                          | 7e000000-0001-4000-8000-000000000b01 |  2.50 | 7e000000-0001-4000-8000-000000000d01 |                                                           | Bebidas          | 
+ 7e000000-0001-4000-8000-000000000e02 | Secreto ibérico               | 7e000000-0001-4000-8000-000000000b01 | 17.50 | 7e000000-0001-4000-8000-000000000d02 |                                                           | Principales      | 
+ 7e000000-0001-4000-8000-000000000e03 | Tarta de queso                | 7e000000-0001-4000-8000-000000000b01 |  5.50 | 7e000000-0001-4000-8000-000000000d03 |                                                           | Postres          | 
+ f01c2e00-0001-4000-8000-0000000004d4 | Agua mineral 50 cl            | f01c2e00-0001-4000-8000-0000000000b1 |     2 | c1b0a000-0001-4000-8000-000000000204 |                                                           |                  | 
+ f01c2e00-0001-4000-8000-0000000004d5 | Alitas de Prueba              | f01c2e00-0001-4000-8000-0000000000b1 |   7.5 | f01c2e00-0001-4000-8000-0000000002d5 |                                                           |                  | 
+ f01c2e00-0001-4000-8000-0000000004d6 | Croquetas de Prueba           | f01c2e00-0001-4000-8000-0000000000b1 |   6.5 |                                      |                                                           |                  | 
+ f01c2e00-0001-4000-8000-0000000004d2 | Muslitos de Prueba            | f01c2e00-0001-4000-8000-0000000000b1 |   8.9 | f01c2e00-0001-4000-8000-0000000002d2 |                                                           |                  | 
+ f01c2e00-0001-4000-8000-0000000004d3 | Pechuga de Prueba             | f01c2e00-0001-4000-8000-0000000000b1 |   9.9 | f01c2e00-0001-4000-8000-0000000002d3 |                                                           |                  | 
+ f01c2e00-0001-4000-8000-0000000004d1 | Pollo asado de Prueba         | f01c2e00-0001-4000-8000-0000000000b1 |  12.5 | f01c2e00-0001-4000-8000-0000000002d1 |                                                           |                  | 
+ f01c2e00-0001-4000-8001-0000000004d4 | Agua mineral 50 cl            | f01c2e00-0001-4000-8001-0000000000b1 |   2.0 | c1b0a000-0001-4000-8000-000000000204 |                                                           |                  | 
+ f01c2e00-0001-4000-8001-0000000004d5 | Alitas de Prueba M            | f01c2e00-0001-4000-8001-0000000000b1 |   7.5 | f01c2e00-0001-4000-8001-0000000002d5 |                                                           |                  | 
+ f01c2e00-0001-4000-8001-0000000004d6 | Croquetas de Prueba M         | f01c2e00-0001-4000-8001-0000000000b1 |   6.5 |                                      |                                                           |                  | 
+ f01c2e00-0001-4000-8001-0000000004d2 | Muslitos de Prueba M          | f01c2e00-0001-4000-8001-0000000000b1 |   8.9 | f01c2e00-0001-4000-8001-0000000002d2 |                                                           |                  | 
+ f01c2e00-0001-4000-8001-0000000004d3 | Pechuga de Prueba M           | f01c2e00-0001-4000-8001-0000000000b1 |   9.9 | f01c2e00-0001-4000-8001-0000000002d3 |                                                           |                  | 
+ f01c2e00-0001-4000-8001-0000000004d1 | Pollo asado de Prueba M       | f01c2e00-0001-4000-8001-0000000000b1 |  12.5 | f01c2e00-0001-4000-8001-0000000002d1 |                                                           |                  | 
+
+== CATEGORÍAS DE CARTA ==
+                  id                  |              account_id              |               brand_id               |       name       | slug | emoji | position | parent_id | is_active |          created_at           |          updated_at           | external_id | external_source | demand_kind 
+--------------------------------------+--------------------------------------+--------------------------------------+------------------+------+-------+----------+-----------+-----------+-------------------------------+-------------------------------+-------------+-----------------+-------------
+ 208fc6b9-13a3-42c4-9178-a1ede8bc71f9 | c01a0000-0001-4000-8000-00000000000a | 6e32bf38-9352-46cc-947b-76ce4824ce75 | Pitas            |      |       |        1 |           | t         | 2026-12-12 12:56:59.766607+00 | 2026-12-12 12:56:59.766607+00 |             |                 | cocina
+ 29f6abf6-f980-4e13-a43e-3e68026bc1c0 | c01a0000-0001-4000-8000-00000000000a | 336acc81-0795-438c-9768-16d1058ee43e | Pollo a la brasa |      |       |        2 |           | t         | 2026-12-12 12:56:59.766607+00 | 2026-12-12 12:56:59.766607+00 |             |                 | cocina
+ 556c0acb-cf02-4dcb-80f7-73215938a594 | c01a0000-0001-4000-8000-00000000000a | 336acc81-0795-438c-9768-16d1058ee43e | Para acompañar   |      |       |        3 |           | t         | 2026-12-12 12:56:59.766607+00 | 2026-12-12 12:56:59.766607+00 |             |                 | cocina
+ 8ac0f12c-928b-434f-a61c-2271a2d58e56 | c01a0000-0001-4000-8000-00000000000a | 6e32bf38-9352-46cc-947b-76ce4824ce75 | Postres          |      |       |        3 |           | t         | 2026-12-12 12:56:59.766607+00 | 2026-12-12 12:56:59.766607+00 |             |                 | cocina
+ c3c24d73-45cf-474c-a4e9-45f1406e6c88 | c01a0000-0001-4000-8000-00000000000a | 6e32bf38-9352-46cc-947b-76ce4824ce75 | Platos           |      |       |        2 |           | t         | 2026-12-12 12:56:59.766607+00 | 2026-12-12 12:56:59.766607+00 |             |                 | cocina
+ c957c82b-7b6f-4ea4-8cef-bfb50f6d9195 | c01a0000-0001-4000-8000-00000000000a | 336acc81-0795-438c-9768-16d1058ee43e | Burgers          |      |       |        1 |           | t         | 2026-12-12 12:56:59.766607+00 | 2026-12-12 12:56:59.766607+00 |             |                 | cocina
+
+== RECETAS ==
+psql:scripts/capturas-hubrise/reconocer.sql:53: ERROR:  column ri.item_type does not exist
+LINE 1: select ri.id, ri.name, ri.item_type, ri.family_id, ri.kitche...
+                               ^
+== GRUPOS DE MODIFICADORES ==
+ id | account_id | brand_id | name | internal_name | min_selections | max_selections | allow_repetition | group_type | position | is_active | created_at | updated_at | external_id | external_source 
+----+------------+----------+------+---------------+----------------+----------------+------------------+------------+----------+-----------+------------+------------+-------------+-----------------
+
+== PEDIDOS VIVOS O DE HOY POR LOCAL ==
+             location_id              |    order_status     |   service_type    | count |              min              
+--------------------------------------+---------------------+-------------------+-------+-------------------------------
+ c01a0000-0001-4000-8000-0000000000a2 | accepted            | own_delivery      |    11 | 2026-12-12 12:50:38.697789+00
+ c01a0000-0001-4000-8000-0000000000a2 | accepted            | platform_delivery |     3 | 2026-12-12 12:48:38.697789+00
+ c01a0000-0001-4000-8000-0000000000a2 | awaiting_collection |                   |     1 | 2026-10-04 21:07:00+00
+ c01a0000-0001-4000-8000-0000000000a2 | completed           | own_delivery      |     4 | 2026-10-04 02:55:58.664678+00
+ c01a0000-0001-4000-8000-0000000000a2 | completed           | platform_delivery |     2 | 2026-10-04 04:40:58.664678+00
+ c01a0000-0001-4000-8000-0000000000a2 | completed           |                   |     4 | 2026-09-24 11:00:00+00
+ c01a0000-0001-4000-8000-0000000000a2 | delivery_failed     |                   |     1 | 2026-10-04 19:08:00+00
+ c01a0000-0001-4000-8000-0000000000a2 | in_preparation      | platform_delivery |     1 | 2026-10-04 05:51:54.002902+00
+ e0200000-0001-4000-8000-0000000000a3 | accepted            | own_delivery      |     1 | 2026-12-12 12:51:59.766607+00
+ e0200000-0001-4000-8000-0000000000a3 | accepted            | platform_delivery |     1 | 2026-12-12 12:53:59.766607+00
+ e0200000-0001-4000-8000-0000000000a3 | awaiting_collection | platform_delivery |     1 | 2026-12-12 12:40:59.766607+00
+ e0200000-0001-4000-8000-0000000000a3 | in_preparation      | platform_delivery |     1 | 2026-12-12 12:47:59.766607+00
+
+== ESTADO DEL LOCAL / CIERRES ==
+        table_name        
+--------------------------
+ brand_closure
+ location_status_log
+ monthly_balance_closures
+
+== QUIÉN FACTURA (ajustes de tique) ==
+        table_name        
+--------------------------
+ pos_ticket_counter
+ kds_ticket_station_state
+ location_invoice_code
+ fiscal_year_closing
+ fiscal_period_lock
+ fiscal_year
+ ticket_invoice
+ ticket_invoice_series
+ customer_fiscal
+
+== FOTOS EN EL STORAGE DE STAGING (cubos y número de ficheros) ==
+    bucket_id     | count |                                              min                                               |                                                  max                                                  
+------------------+-------+------------------------------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------
+ conta-documentos |  6571 | c01a0000-0000-4000-8000-00000000000a/justificantes/186a24d4-5ce1-4f8e-8fb2-d3c49d33d3ab.pdf    | c0e20000-0004-4000-8000-0000000000e0/ventas/ff844214-786c-4a4d-a784-ba3332dc20b6/65b7eff79d06b661.pdf
+ receipt-uploads  |  2284 | c01a0000-0000-4000-8000-00000000000a/02a7cdfe-68a2-4b83-adb7-b471927a368d/00-f01-mercancia.pdf | c0e20000-0004-4000-8000-0000000000e0/k10b-e2e/1796830634378-k10b.pdf
+
