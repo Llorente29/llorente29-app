@@ -1,0 +1,4 @@
+# F3b-1n · la vuelta atrás de la 2345: quita el número a las fichas de los dos lotes que aún lo tienen y no lo han usado (sin
+# subcuenta abierta y sin líneas por facturar con él), borra sus filas del registro y quita las tres funciones. Sin usuario conectado.
+cuenta: scripts/conta/produccion/cuentas/f3b1n-numerar.sql
+supabase/vuelta-atras/20261212T2345_f3b1n_numerar_fichas.down.sql
