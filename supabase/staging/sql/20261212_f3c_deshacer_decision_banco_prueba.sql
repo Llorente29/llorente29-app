@@ -6,7 +6,7 @@
 --   1. Una decisión «facturar» sin nada antes: se deshace y la fila desaparece.
 --   2. Una decisión que pisó otra («antes»): vuelve la de antes.
 --   3. Mandada a Cegid o ya facturada en Sumied: no se deshace, con su frase.
---   4. Un suplido recibido no se deshace aquí.
+--   4. Una factura simplificada no se deshace aquí (tiene su propio deshacer).
 begin;
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
@@ -17,13 +17,13 @@ do $$ begin
     raise exception 'PRUEBA F3c-1 · 0: falta la gestoría del núcleo (seed_k02_nucleo_staging.sql).';
   end if;
 end $$;
-insert into public.conta_banco_decision (company_id, account_id, clave, decision, concepto, cliente, quien, antes)
-select c.id, c.account_id, x.clave, x.decision, x.concepto, x.cliente, 'Prueba', x.antes::jsonb
+insert into public.conta_banco_decision (company_id, account_id, clave, decision, concepto, cliente, texto, quien, antes)
+select c.id, c.account_id, x.clave, x.decision, x.concepto, x.cliente, x.texto, 'Prueba', x.antes::jsonb
   from public.company c, (values
-    ('mov:00000000-0000-4000-8000-00000000f301', 'facturar', '0039', 1, null),
-    ('mov:00000000-0000-4000-8000-00000000f302', 'facturar', '0022', 2, '{"decision":"no_es_cobro","concepto":null,"cliente":null,"texto":null,"factura":null}'),
-    ('mov:00000000-0000-4000-8000-00000000f303', 'facturar', '0039', 3, null),
-    ('mov:00000000-0000-4000-8000-00000000f304', 'suplido_recibido', null, null, null)) x(clave, decision, concepto, cliente, antes)
+    ('mov:00000000-0000-4000-8000-00000000f301', 'facturar', '0039', 1, null, null),
+    ('mov:00000000-0000-4000-8000-00000000f302', 'facturar', '0022', 2, null, '{"decision":"no_es_cobro","concepto":null,"cliente":null,"texto":null,"factura":null}'),
+    ('mov:00000000-0000-4000-8000-00000000f303', 'facturar', '0039', 3, null, null),
+    ('mov:00000000-0000-4000-8000-00000000f304', 'simplificada', null, null, 'Trámite de prueba', null)) x(clave, decision, concepto, cliente, texto, antes)
  where c.id = 'c0e20000-0000-4000-8000-0000000000e3';
 insert into public.conta_gc_cobro_factura (company_id, account_id, gc_id, invoice_id)
 select c.id, c.account_id, 'mov:00000000-0000-4000-8000-00000000f303', (select i.id from public.customer_invoice i where i.company_id = c.id and not exists (select 1 from public.conta_gc_cobro_factura g where g.invoice_id = i.id) limit 1)
@@ -43,7 +43,7 @@ begin
     begin perform public.conta_banco_decision_deshacer('c0e20000-0000-4000-8000-0000000000e3', 'mov:00000000-0000-4000-8000-00000000f303'); raise exception 'PRUEBA F3c-1 · 3: deshizo una ya facturada';
     exception when sqlstate '55000' then get stacked diagnostics e = message_text; raise notice 'PRUEBA F3c-1 · 3: %', e; end;
   else raise notice 'PRUEBA F3c-1 · 3: staging no tiene facturas en la gestoría del núcleo; no se prueba aquí.'; end if;
-  begin perform public.conta_banco_decision_deshacer('c0e20000-0000-4000-8000-0000000000e3', 'mov:00000000-0000-4000-8000-00000000f304'); raise exception 'PRUEBA F3c-1 · 4: deshizo un suplido';
+  begin perform public.conta_banco_decision_deshacer('c0e20000-0000-4000-8000-0000000000e3', 'mov:00000000-0000-4000-8000-00000000f304'); raise exception 'PRUEBA F3c-1 · 4: deshizo una simplificada';
   exception when sqlstate '22023' then get stacked diagnostics e = message_text; raise notice 'PRUEBA F3c-1 · 4: %', e; end;
 end $$;
 rollback;
