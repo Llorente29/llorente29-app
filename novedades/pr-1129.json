@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1129-1",
+  "pr": 1129,
+  "fecha": "2026-12-12T05:22:10Z",
+  "producto": "sumied",
+  "apartado": "Texto en la factura al elegir concepto",
+  "frase": "al elegir el concepto de un cobro sale «Texto en la factura», ya escrito con el texto de GoCardless y editable; la factura lo lleva en vez del nombre del concepto.",
+  "ruta": null
+ }
+]
