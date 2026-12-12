@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sumied · Facturar el mes (maqueta 3 pasos)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --borde:#DCE5F0; --fondo:#F4F7FB; --blanco:#fff; --titulo:#172443; --apoyo:#4A5B73; --suave:#7A8AA0;
+  --accion:#1E63C9; --accion-h:#1853AB; --accion-s:#EAF1FC;
+  --prop:#0B6B67; --prop-s:#EAF9F8; --rev:#8A4B00; --rev-s:#FFF1DC; --hecho:#1B6B3A; --hecho-s:#E6F4EA;
+  --mal:#B42318; --mal-s:#FDECEA; --linea-s:#EEF3F9;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Inter,"Inter Variable",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;color:var(--titulo);background:var(--fondo);overflow:hidden;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+button{font:inherit;cursor:pointer}
+a,.enlace{color:var(--accion);text-decoration:none;cursor:pointer;background:none;border:0;padding:0;font:inherit}
+a:hover,.enlace:hover{text-decoration:underline}
+
+/* ── Marco ─────────────────────────────── */
+.app{display:flex;flex-direction:column;height:100vh}
+.barra{height:56px;flex:none;background:var(--blanco);border-bottom:1px solid var(--borde);display:flex;align-items:center;padding:0 24px;gap:18px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;letter-spacing:-.2px}
+.logo i{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#1E63C9,#12BFAE);display:inline-block}
+.miga{color:var(--apoyo);font-size:14px}
+.miga b{color:var(--titulo);font-weight:600}
+.barra .esp{flex:1}
+.selector{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border:1px solid var(--borde);border-radius:8px;background:#fff;color:var(--titulo);font-weight:500}
+.selector small{color:var(--suave);font-weight:500;font-size:12px}
+.selector .flecha{color:var(--suave);font-size:11px;margin-left:2px}
+.usuario{width:34px;height:34px;border-radius:50%;background:var(--accion-s);color:var(--accion);display:grid;place-items:center;font-weight:600;font-size:13px}
+
+/* ── Pasos ─────────────────────────────── */
+.cabeza{flex:none;display:flex;align-items:center;gap:24px;padding:16px 24px 12px}
+.cabeza h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
+.pasos{display:flex;align-items:center;gap:6px;margin-left:auto;background:#fff;border:1px solid var(--borde);border-radius:12px;padding:5px}
+.paso{display:flex;align-items:center;gap:10px;height:40px;padding:0 16px 0 8px;border-radius:8px;border:0;background:none;color:var(--apoyo);font-weight:500}
+.paso:hover{background:var(--fondo)}
+.paso .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:13px;background:var(--fondo);border:1px solid var(--borde);color:var(--apoyo)}
+.paso .sub{font-size:12px;color:var(--suave);font-weight:500}
+.paso.act{background:var(--accion-s);color:var(--titulo)}
+.paso.act .n{background:var(--accion);border-color:var(--accion);color:#fff}
+.paso.ok .n{background:var(--hecho-s);border-color:#BFE3C9;color:var(--hecho)}
+.paso.aviso .n{background:var(--rev-s);border-color:#F3D3A3;color:var(--rev)}
+.sep{width:18px;height:1px;background:var(--borde)}
+
+/* ── Cuerpo ────────────────────────────── */
+.cuerpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding:0 24px 20px}
+.tarjeta{background:#fff;border:1px solid var(--borde);border-radius:12px;box-shadow:0 1px 2px rgba(23,36,67,.04)}
+.col-izq{min-height:0;display:flex;flex-direction:column}
+.col-der{min-height:0;display:flex;flex-direction:column;gap:14px}
+.t-cab{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--borde)}
+.t-cab h2{margin:0;font-size:16px;font-weight:600}
+.t-cab .apoyo{color:var(--apoyo);font-size:13px}
+.leido{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--apoyo);font-size:13px}
+.punto{width:8px;height:8px;border-radius:50%;background:#2DA44E;display:inline-block}
+
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;font-weight:600;color:var(--apoyo);text-align:left;padding:0 16px;height:44px;border-bottom:1px solid var(--borde);background:#FAFCFE;white-space:nowrap}
+td{height:56px;padding:0 16px;border-bottom:1px solid var(--linea-s)}
+th.num{text-align:right}
+.via{display:flex;align-items:center;gap:12px;font-weight:600}
+.via .ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:700}
+.via small{display:block;color:var(--suave);font-weight:500;font-size:12px;margin-top:1px}
+.cifra{border:0;background:none;padding:6px 8px;margin:0 -8px;border-radius:6px;color:var(--titulo);font-weight:500;font-variant-numeric:tabular-nums}
+.cifra:hover{background:var(--accion-s);color:var(--accion);text-decoration:underline}
+.cifra small{display:block;color:var(--suave);font-size:12px;font-weight:500;text-align:right}
+.cifra.cero{color:var(--suave)}
+.cifra.falta{color:var(--rev);font-weight:600}
+.estado{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:600;white-space:nowrap}
+.e-ok{background:var(--hecho-s);color:var(--hecho)}
+.e-mal{background:var(--mal-s);color:var(--mal)}
+.e-rev{background:var(--rev-s);color:var(--rev)}
+.e-prop{background:var(--prop-s);color:var(--prop)}
+tr.mal td{background:#FFF7F6}
+tr.mal td:first-child{box-shadow:inset 3px 0 0 var(--mal)}
+tr.total td{font-weight:700;border-bottom:0;background:#FAFCFE}
+tr.total .cifra{font-weight:700}
+.regla{display:flex;align-items:center;gap:10px;padding:14px 20px;color:var(--apoyo);font-size:13px;border-top:1px solid var(--borde)}
+.regla code{font-family:inherit;background:var(--fondo);border:1px solid var(--borde);border-radius:6px;padding:3px 8px;color:var(--titulo);font-weight:500}
+
+.res{padding:20px}
+.res h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--apoyo);text-transform:none}
+.grande{font-size:28px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.linea-res{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--linea-s);font-size:14px}
+.linea-res:last-child{border-bottom:0}
+.linea-res span:first-child{color:var(--apoyo)}
+.linea-res b{font-weight:600;font-variant-numeric:tabular-nums}
+.btn{height:44px;border-radius:9px;border:1px solid var(--borde);background:#fff;color:var(--titulo);font-weight:600;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{border-color:#B9C8DB;background:#FAFCFE}
+.btn:disabled{color:#9AA8BB;background:#F7F9FC;cursor:not-allowed}
+.btn.pri{background:var(--accion);border-color:var(--accion);color:#fff;width:100%;height:48px;font-size:15px}
+.btn.pri:hover{background:var(--accion-h)}
+.btn.pri:disabled{background:#B8CBE8;border-color:#B8CBE8;cursor:not-allowed}
+.btn.peq{height:34px;font-size:13px;padding:0 12px;border-radius:8px}
+.nota{font-size:13px;color:var(--apoyo);line-height:1.45}
+.caja{border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.45;display:flex;gap:10px;align-items:flex-start}
+.caja.ok{background:var(--hecho-s);color:var(--hecho)}
+.caja.mal{background:var(--mal-s);color:var(--mal)}
+.caja.rev{background:var(--rev-s);color:var(--rev)}
+.caja.info{background:var(--accion-s);color:#1A4E9C}
+.caja b{font-weight:600}
+.secund{display:flex;flex-direction:column;gap:8px;padding:14px 20px;border-top:1px solid var(--borde)}
+.secund .enlace{font-size:13px;font-weight:500;display:flex;align-items:center;gap:8px}
+
+/* ── Paso 2 ────────────────────────────── */
+.lista2{flex:1;min-height:0;overflow:auto;padding:4px 0}
+.grupo{border-bottom:1px solid var(--borde)}
+.g-cab{display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:0 20px;border:0;background:#fff;text-align:left;color:var(--titulo)}
+.g-cab:hover{background:#FAFCFE}
+.g-cab .chev{width:20px;color:var(--suave);transition:transform .15s;font-size:12px}
+.g-cab.abierto .chev{transform:rotate(90deg)}
+.g-cab .tit{font-weight:600;font-size:15px}
+.g-cab .cuenta{background:var(--rev-s);color:var(--rev);font-weight:600;font-size:12px;border-radius:11px;padding:2px 9px}
+.g-cab .imp{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+.g-cab .exp{color:var(--suave);font-size:13px;font-weight:400}
+.caso{display:grid;grid-template-columns:76px 92px 1fr auto;gap:16px;align-items:center;min-height:72px;padding:10px 20px 10px 52px;border-top:1px solid var(--linea-s);background:#fff}
+.caso .f{color:var(--apoyo);font-variant-numeric:tabular-nums}
+.caso .i{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.caso .q{min-width:0}
+.caso .banco{font-size:11.5px;color:var(--suave);letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.caso .pro{font-weight:600;margin-top:2px}
+.caso .por{font-size:12.5px;color:var(--suave);margin-top:2px}
+.caso .resp{font-size:12.5px;color:var(--hecho);font-weight:500;margin-top:2px}
+.decidir{position:relative;display:flex;gap:8px;align-items:center}
+.b-ok{height:36px;border-radius:8px;border:1px solid #A9DAD6;background:var(--prop-s);color:var(--prop);font-weight:600;padding:0 14px;white-space:nowrap}
+.b-ok:hover{filter:brightness(.96)}
+.b-ok:disabled{opacity:.5;cursor:not-allowed}
+.b-cam{height:36px;border-radius:8px;border:1px solid var(--borde);background:#fff;color:var(--titulo);font-weight:500;padding:0 10px 0 12px;white-space:nowrap}
+.b-cam .fl{font-size:10px;color:var(--suave);margin-left:4px}
+.b-todos{margin-left:14px;height:32px;border-radius:8px;border:1px solid var(--prop);background:#fff;color:var(--prop);font-weight:600;font-size:13px;padding:0 12px}
+.b-todos:hover{background:var(--prop-s)}
+.g-cab .cuenta.verde{background:var(--prop-s);color:var(--prop)}
+.menu.ancho{width:360px}
+.m-tit{font-weight:600;font-size:13px;padding:8px 12px 2px}
+.m-gr{font-size:11px;font-weight:600;color:var(--suave);text-transform:uppercase;letter-spacing:.4px;padding:8px 12px 2px}
+.m-pie{font-size:12px;color:var(--suave);padding:6px 12px}
+.m-lab{display:block;font-size:12px;color:var(--apoyo);margin:8px 0 4px}
+.m-sel,.m-txt{width:100%;border:1px solid var(--borde);border-radius:7px;font:inherit;font-size:13px;color:var(--titulo);padding:7px 9px;background:#fff}
+.m-txt{height:72px;resize:none}
+.menu{position:absolute;right:0;top:44px;z-index:30;width:330px;background:#fff;border:1px solid var(--borde);border-radius:12px;box-shadow:0 12px 32px rgba(23,36,67,.16);padding:6px}
+.menu.arriba{top:auto;bottom:44px}
+.m-it{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:0;background:none;text-align:left;padding:9px 12px;border-radius:8px;color:var(--titulo)}
+.m-it:hover{background:var(--fondo)}
+.m-it b{font-weight:600}
+.m-it small{color:var(--apoyo);font-size:12px;margin-top:2px}
+.m-it.pro{background:var(--prop-s)}
+.m-it.pro b{color:var(--prop)}
+.m-sep{height:1px;background:var(--borde);margin:5px 6px}
+.m-bus{padding:6px}
+.m-bus input{width:100%;height:34px;border:1px solid var(--borde);border-radius:7px;padding:0 10px;font:inherit;font-size:13px}
+.etq{font-size:11px;font-weight:600;letter-spacing:.2px;color:var(--prop);background:#fff;border:1px solid #A9DAD6;border-radius:9px;padding:1px 7px;margin-left:6px}
+.decidido{display:grid;grid-template-columns:84px 96px 1fr auto;gap:16px;align-items:center;min-height:56px;padding:8px 20px 8px 52px;border-top:1px solid var(--linea-s)}
+.decidido .q{font-size:13px;color:var(--apoyo)}
+.decidido .q b{color:var(--hecho);font-weight:600}
+.vacio{padding:18px 52px;color:var(--suave);font-size:13px}
+
+/* ── Paso 3 ────────────────────────────── */
+.barra3{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--borde)}
+.buscar{position:relative;width:300px}
+.buscar input{width:100%;height:38px;border:1px solid var(--borde);border-radius:8px;padding:0 12px 0 34px;font:inherit;color:var(--titulo)}
+.buscar input:focus{outline:2px solid #BBD2F3;border-color:var(--accion)}
+.buscar svg{position:absolute;left:11px;top:11px}
+.barra3 .der{margin-left:auto;display:flex;gap:16px;font-size:13px;font-weight:500;white-space:nowrap}
+.tabla3{flex:1;min-height:0;overflow:auto}
+.tabla3 th{position:sticky;top:0;z-index:2}
+.tabla3 table{table-layout:fixed}
+.tabla3 td{height:48px;font-size:13.5px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabla3 th{padding:0 10px}
+.tabla3 td.cli{font-weight:500}
+.tabla3 td.con{color:var(--apoyo)}
+.chip{font-size:11px;font-weight:600;border-radius:9px;padding:2px 7px;margin-left:6px;white-space:nowrap}
+.chip.sup{margin:0 6px 0 0;background:#F1ECFB;color:#5B3AA8}
+.chip.nuevo{background:var(--accion-s);color:var(--accion)}
+.tabla3 tr.ajus td{border-bottom:0}
+.tabla3 tr.nota-fila td{height:34px;padding-top:0;vertical-align:top}
+.marca{color:var(--prop);font-weight:600}
+.pie3{display:flex;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--borde);font-size:13px;color:var(--apoyo)}
+.pie3 b{color:var(--titulo);font-variant-numeric:tabular-nums}
+.vb{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--borde);border-radius:10px;cursor:pointer;user-select:none}
+.vb:hover{border-color:#B9C8DB}
+.vb .ck{width:22px;height:22px;flex:none;border-radius:6px;border:2px solid #9FB1C8;display:grid;place-items:center;margin-top:1px}
+.vb.si{border-color:#BFE3C9;background:var(--hecho-s)}
+.vb.si .ck{background:var(--hecho);border-color:var(--hecho);color:#fff}
+.vb .tx b{display:block;font-weight:600}
+.vb .tx small{color:var(--apoyo);font-size:12.5px}
+.vb.si .tx small{color:var(--hecho)}
+.emitido{border:1px solid #BFE3C9;background:var(--hecho-s);border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:14px;margin-bottom:14px;flex:none}
+.emitido .ok{width:34px;height:34px;border-radius:50%;background:var(--hecho);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.emitido b{font-weight:600;color:var(--hecho)}
+.emitido .nota{color:#2F6B45}
+.emitido .der{margin-left:auto;display:flex;gap:16px;font-size:13px;font-weight:500;white-space:nowrap}
+
+/* ── Panel lateral y confirmación ──────── */
+.velo{position:fixed;inset:0;background:rgba(23,36,67,.28);z-index:40}
+.panel{position:fixed;top:0;right:0;bottom:0;width:480px;background:#fff;z-index:41;box-shadow:-12px 0 32px rgba(23,36,67,.16);display:flex;flex-direction:column}
+.panel .p-cab{padding:20px 24px;border-bottom:1px solid var(--borde);display:flex;align-items:flex-start;gap:12px}
+.panel .p-cab h3{margin:0;font-size:17px;font-weight:600}
+.panel .p-cab .nota{margin-top:4px}
+.cerrar{margin-left:auto;width:34px;height:34px;border-radius:8px;border:1px solid var(--borde);background:#fff;color:var(--apoyo);font-size:18px;line-height:1}
+.panel table td{height:52px;font-size:13.5px;padding:0 12px}
+.panel th{padding:0 12px}
+.panel .p-pie{margin-top:auto;padding:16px 24px;border-top:1px solid var(--borde);display:flex;justify-content:space-between;align-items:center}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:480px;background:#fff;border-radius:14px;z-index:41;box-shadow:0 20px 48px rgba(23,36,67,.24);padding:24px}
+.modal h3{margin:0 0 10px;font-size:18px;font-weight:600}
+.modal p{margin:0 0 20px;color:var(--apoyo);line-height:1.5}
+.modal p b{color:var(--titulo)}
+.modal .bot{display:flex;gap:10px;justify-content:flex-end}
+.modal .bot .btn.pri{width:auto;height:44px;padding:0 20px;font-size:14px}
+.demo{position:fixed;left:12px;bottom:10px;z-index:50;font-size:11px;color:#7A8AA0;background:rgba(255,255,255,.9);border:1px dashed #C4D0DF;border-radius:8px;padding:4px 8px}
+.demo button{border:0;background:none;color:#1E63C9;font-size:11px;padding:0;text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+/* ══════════ Datos inventados (regla T11): todo se ve inventado ══════════ */
+function prng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+const eur=c=>{const neg=c<0;c=Math.abs(Math.round(c));const e=Math.floor(c/100),d=String(c%100).padStart(2,'0');return (neg?'−':'')+String(e).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+d+' €'};
+const pad=(n,l)=>String(n).padStart(l,'0');
+const fch=d=>pad(d,2)+'/12';
+const cliente=n=>({nombre:(n%9===0?'Comunidad Ejemplo ':n%7===0?'Autónomo Ejemplo ':'Cliente Ejemplo ')+pad(n,3)+(n%9===0||n%7===0?'':' SL'),nif:(n%9===0?'H':n%7===0?'':'B')+pad(n,8)+(n%7===0&&n%9!==0?'T':'')});
+
+const TIPICOS={gc:[6050,7260,9680,12100,14520,18150,24200,12100,14520],tr:[6050,9680,12100,14520,18150,24200,12100],tj:[3025,4840,6050,7260,9680]};
+const DIAS={gc:[2,2,2,5,5,5,9],tr:[1,3,4,5,9,10,11],tj:[3,4,9,10,11]};
+function genera(via,n,objetivo,seed,desde){
+  for(let k=0;k<4000;k++){
+    const r=prng(seed+k), filas=[];let suma=0;
+    for(let i=0;i<n-1;i++){const t=TIPICOS[via][Math.floor(r()*TIPICOS[via].length)];filas.push(t);suma+=t}
+    const ult=objetivo-suma;
+    if(ult>=3000&&ult<=30000&&ult%1===0){filas.push(ult);
+      return filas.map((t,i)=>{const dia=DIAS[via][Math.floor(r()*DIAS[via].length)];const cn=desde+i;
+        const sup=(via!=='tj'&&i%17===3)?1840:0;const base=Math.round((t-sup)/1.21);const iva=t-sup-base;
+        return {id:via+'-'+i,via,dia,cn,total:t,base,iva,sup}})}
+  }
+  throw new Error('sin solución '+via);
+}
+const CONCEPTOS=['Asesoría fiscal y contable · diciembre','Asesoría laboral (nóminas) · diciembre','Asesoría integral · diciembre','Asesoría fiscal · diciembre'];
+function aFactura(f,i){
+  const c=cliente(f.cn);let serie='1',concepto=CONCEPTOS[f.cn%4];
+  if(f.via==='gc'&&+f.id.split('-')[1]%12===5){serie='3';concepto='Facturación electrónica · plan mensual'}
+  if(f.via==='tj'&&+f.id.split('-')[1]<3){serie='S';concepto='Consulta puntual en oficina';c.nombre='Cliente de mostrador';c.nif='—'}
+  if(f.sup)concepto+=' + tasas registro';
+  return {...f,cliente:c.nombre,nif:c.nif,serie,concepto};
+}
+// Listos para facturar (cobro con su cliente y su concepto). Cifras fijadas para que todo cuadre.
+const LISTOS=[...genera('gc',148,1874420,11,1),...genera('tr',31,364000,23,149),...genera('tj',16,98010,37,180)].map(aFactura);
+// Pagan una factura anterior (de Sumied o de ERP10): no se hace otra.
+const PAGA_ANT={gc:[],tr:[
+  {dia:1,cliente:'Cliente Ejemplo 041 SL',total:24200,fac:'2026/1/0377',origen:'Sumied'},
+  {dia:3,cliente:'Cliente Ejemplo 058 SL',total:14520,fac:'2026/1/0362',origen:'Sumied'},
+  {dia:4,cliente:'Cliente Ejemplo 063 SL',total:18150,fac:'1/2026/0298',origen:'ERP10'},
+  {dia:5,cliente:'Autónomo Ejemplo 070',total:12100,fac:'2026/1/0390',origen:'Sumied'},
+  {dia:9,cliente:'Cliente Ejemplo 087 SL',total:24200,fac:'1/2026/0301',origen:'ERP10'},
+  {dia:10,cliente:'Cliente Ejemplo 092 SL',total:23630,fac:'2026/1/0405',origen:'Sumied'}],tj:[{dia:3,cliente:'Cliente Ejemplo 186 SL',total:5160,fac:'2026/1/0398',origen:'Sumied'}]};
+PAGA_ANT.gc=[{dia:2,cliente:'Cliente Ejemplo 012 SL',total:24200,fac:'2026/1/0369',origen:'Sumied'},{dia:5,cliente:'Cliente Ejemplo 033 SL',total:18150,fac:'1/2026/0284',origen:'ERP10'}];
+
+// Lo que falta decidir: Sumied casi siempre sabe quién paga; lo que falta es QUÉ servicio paga. Cada caso trae propuesta y porqué.
+const SERVICIOS=['Asesoría fiscal y contable','Asesoría laboral (nóminas)','Trámite de certificado electrónico','Alta de trabajador','Declaración de la renta','Diferencia de honorarios de la renta','Constitución de sociedad','Cuentas anuales','Gestión aplazamiento deuda Seguridad Social','Consulta puntual'];
+const P=(n,serv,extra)=>({cli:'Cliente Ejemplo '+n+' SL',nif:'B00000'+String(n).padStart(3,'0'),serv,...extra});
+const CASOS=[
+ {id:'l1',g:'listo',via:'tr',dia:1,cent:7260,ord:'TRANSF. CLIENTE EJEMPLO 118 SL',prop:P(118,'Trámite de certificado electrónico'),por:'según su negociación de Bitrix «Pago prospecto», 72,60 €'},
+ {id:'l2',g:'listo',via:'gc',dia:2,cent:14520,ord:'GOCARDLESS · CLIENTE EJEMPLO 120 SL',prop:P(120,'Asesoría laboral (nóminas)'),por:'la misma persona pagó en octubre'},
+ {id:'l3',g:'listo',via:'tr',dia:3,cent:12100,ord:'TRANSF. CLIENTE EJEMPLO 124 SL',prop:P(124,'Asesoría fiscal y contable'),por:'el nombre del que paga coincide con su ficha'},
+ {id:'l4',g:'listo',via:'tr',dia:3,cent:24200,ord:'BIZUM CLIENTE EJEMPLO 127',prop:P(127,'Constitución de sociedad'),por:'según su negociación de Bitrix «Constitución», 242,00 €'},
+ {id:'l5',g:'listo',via:'tj',dia:4,cent:6050,ord:'TARJETA ·· 0000 · CLIENTE EJEMPLO 129',prop:P(129,'Consulta puntual'),por:'el mismo importe que su última consulta'},
+ {id:'l6',g:'listo',via:'tr',dia:4,cent:18150,ord:'TRANSF. CLIENTE EJEMPLO 133 SL',prop:P(133,'Declaración de la renta'),por:'la misma persona pagó en octubre'},
+ {id:'l7',g:'listo',via:'gc',dia:5,cent:9680,ord:'GOCARDLESS · CLIENTE EJEMPLO 135 SL',prop:P(135,'Alta de trabajador'),por:'el nombre del que paga coincide con su ficha'},
+ {id:'l8',g:'listo',via:'tr',dia:5,cent:30250,ord:'TRANSF. CLIENTE EJEMPLO 138 SL',prop:P(138,'Cuentas anuales'),por:'según su negociación de Bitrix «Cuentas anuales 2025», 302,50 €'},
+ {id:'l9',g:'listo',via:'tr',dia:9,cent:4840,ord:'BIZUM CLIENTE EJEMPLO 139',prop:P(139,'Trámite de certificado electrónico'),por:'la misma persona pagó en octubre'},
+ {id:'l10',g:'listo',via:'tj',dia:9,cent:7260,ord:'TARJETA ·· 0000 · CLIENTE EJEMPLO 141',prop:P(141,'Consulta puntual'),por:'el nombre del que paga coincide con su ficha'},
+ {id:'l11',g:'listo',via:'tr',dia:10,cent:12100,ord:'TRANSF. CLIENTE EJEMPLO 144 SL',prop:P(144,'Alta de trabajador'),por:'según su negociación de Bitrix «Altas diciembre», 121,00 €'},
+ {id:'l12',g:'listo',via:'tr',dia:11,cent:9680,ord:'TRANSF. CLIENTE EJEMPLO 146 SL',prop:P(146,'Asesoría laboral (nóminas)'),por:'la misma persona pagó en octubre'},
+ {id:'d1',g:'duda',via:'tr',dia:2,cent:14520,ord:'TRANSF. CLIENTE EJEMPLO 160 SL',prop:P(160,'Asesoría laboral (nóminas)'),por:'paga lo de siempre, pero este mes ya tiene la cuota cobrada por GoCardless'},
+ {id:'d2',g:'duda',via:'tr',dia:10,cent:18150,ord:'TRANSF. ORDENANTE EJEMPLO 05 · PAGO FRA 2026/1/2516',cita:true,prop:P(171,null,{fac:'2026/1/2516'}),por:'el concepto cita su factura de septiembre; Sumied no puede comprobarla sola'},
+ {id:'d3',g:'duda',via:'tr',dia:4,cent:5060,ord:'TRANSF. CLIENTE EJEMPLO 155 SL',prop:P(155,'Gestión aplazamiento deuda Seguridad Social'),por:'no es su cuota de siempre: el importe coincide con un aplazamiento que le llevamos'},
+ {id:'d4',g:'duda',via:'tj',dia:10,cent:7260,ord:'TARJETA ·· 0000 · OFICINA',prop:{cli:'Nueva Empresa Ejemplo 03 SL',nif:'B00000903',serv:'Constitución de sociedad',nueva:true},por:'pagó en la oficina y aún no tiene ficha: se crea al aceptar'},
+ {id:'s1',g:'sin',via:'tr',dia:9,cent:31200,ord:'TRANSF. 0001 SIN CONCEPTO',prop:null},
+ {id:'s2',g:'sin',via:'tr',dia:11,cent:9680,ord:'BIZUM SIN NOMBRE 0002',prop:null},
+ {id:'s3',g:'sin',via:'tr',dia:5,cent:15000,ord:'INGRESO EFECTIVO OFICINA 0003',prop:null},
+ {id:'s4',g:'sin',via:'tr',dia:3,cent:36300,ord:'TRANSF. REF 0004',prop:null,preg:{a:'Equipo renta',hace:'hace 3 h'},resp:{cli:'Cliente Ejemplo 77',nif:'B00000077',serv:'Diferencia de honorarios de la renta',de:'Equipo renta',hace:'hace 1 h'}},
+ {id:'s5',g:'sin',via:'tr',dia:10,cent:4840,ord:'TRANSF. REF 0005',prop:null,preg:{a:'Equipo laboral',hace:'hace 2 h'}},
+ {id:'c5',g:'dato',via:'gc',dia:2,cent:12100,ord:'GOCARDLESS · CLIENTE EJEMPLO 142 SL',prop:{...P(142,'Asesoría fiscal y contable'),falta:'el NIF'},por:'a su ficha le falta el NIF: la factura no se puede hacer sin él'},
+ {id:'c6',g:'dato',via:'gc',dia:5,cent:9170,ord:'GOCARDLESS · AUTÓNOMO EJEMPLO 147',prop:{cli:'Autónomo Ejemplo 147',nif:'00000147T',serv:'Asesoría laboral (nóminas)',falta:'la dirección'},por:'a su ficha le falta la dirección'},
+ {id:'c9',g:'sin',via:'tr',dia:1,cent:150000,ord:'TRASPASO DESDE CUENTA PROPIA 0002',prop:null},
+];
+const GRUPOS={listo:'Listos para aceptar',duda:'Sumied duda',sin:'No se sabe quién paga',dato:'A la ficha le falta un dato (NIF o dirección)'};
+const AYUDA={listo:'Sumied está seguro del cliente y del servicio.',duda:'Hay propuesta, pero conviene mirarla.',sin:'Traspasos que llegan sin nombre.',dato:'Se sabe quién y qué, pero falta un dato para la factura.'};
+const HABITUALES=n=>[SERVICIOS[n%4],SERVICIOS[(n+1)%4],'Trámite de certificado electrónico'];
+const VIAS=[{k:'gc',n:'GoCardless',s:'Recibos domiciliados',ico:'GC',c:'#1E63C9',b:'#EAF1FC'},{k:'tr',n:'Transferencia',s:'Banco',ico:'TR',c:'#0B6B67',b:'#EAF9F8'},{k:'tj',n:'Tarjeta (TPV)',s:'Datáfono de la oficina',ico:'TJ',c:'#8A4B00',b:'#FFF1DC'}];
+const SIGUIENTE={'1':412,'3':88,'S':20};
+
+/* ══════════ Estado ══════════ */
+const E={paso:1,descuadre:false,panel:null,menu:null,buscaCli:false,abiertos:new Set(['listo','duda','sin','dato']),sub:null,cambio:{},preg:{},confTodos:false,dec:{c9:{tipo:'nocliente',txt:'No es de un cliente',quien:'Usuario Ejemplo',hora:'ayer, 17:20',ayer:true}},textos:{},vb:null,confirmar:false,lotes:[],buscar:'',verEmitidas:false,numE:{},diaE:{},enviadas:0};
+let reloj=41;const hora=()=>'12:'+pad(reloj++,2);
+
+/* ══════════ Cálculo: una cifra es un único dato ══════════ */
+function calcula(){
+  const listos=[...LISTOS];
+  const paga={gc:[...PAGA_ANT.gc],tr:[...PAGA_ANT.tr],tj:[...PAGA_ANT.tj]};
+  const falta={gc:[],tr:[],tj:[]};const fuera=[];
+  CASOS.forEach(c=>{const d=E.dec[c.id];
+    if(!d||d.tipo==='despues'){falta[c.via].push(c);return}
+    if(d.tipo==='nocliente'){fuera.push(c);return}
+    if(d.tipo==='paga'){paga[c.via].push({dia:c.dia,cliente:d.cli,total:c.cent,fac:d.fac,origen:'Sumied'});return}
+    const sup=0,base=Math.round(c.cent/1.21);
+    listos.push({id:c.id,via:c.via,dia:c.dia,total:c.cent,base,iva:c.cent-base,sup,cliente:d.cli,nif:d.nif,serie:'1',concepto:d.serv,nuevo:true});
+  });
+  const emitidas=new Set(E.lotes.flatMap(l=>l.ids));
+  const porVia={};let tot={cob:0,nCob:0,fac:0,nf:0,npg:0,lis:0,nl:0,falta:0,nfa:0,dif:0};
+  VIAS.forEach(v=>{
+    const lf=listos.filter(f=>f.via===v.k),le=lf.filter(f=>emitidas.has(f.id)),ll=lf.filter(f=>!emitidas.has(f.id)),lp=paga[v.k],la=falta[v.k];
+    const sum=(a,k)=>a.reduce((s,f)=>s+f[k],0);
+    const fac=sum(le,'total')+sum(lp,'total'),lis=sum(ll,'total'),fa=sum(la,'cent');
+    const extra=(E.descuadre&&v.k==='tj')?3850:0;
+    const cob=fac+lis+fa+extra,nCob=lf.length+lp.length+la.length+(extra?1:0);
+    const d={cob,nCob,fac,nf:le.length+lp.length,npg:lp.length,lis,nl:ll.length,fa,nfa:la.length,dif:cob-fac-lis-fa,le,ll,lp,la};
+    porVia[v.k]=d;['cob','nCob','fac','nf','npg','lis','nl','nfa','dif'].forEach(k=>tot[k]+=d[k]);tot.falta+=fa;
+  });
+  const pendientes=listos.filter(f=>!emitidas.has(f.id)).sort((a,b)=>a.dia-b.dia||a.serie.localeCompare(b.serie)||a.cliente.localeCompare(b.cliente));
+  // Numeración correlativa por serie, a continuación de lo ya emitido.
+  const sig={...SIGUIENTE};E.lotes.forEach(l=>Object.entries(l.hasta).forEach(([s,n])=>sig[s]=n+1));
+  const ultDia={};E.lotes.forEach(l=>Object.entries(l.ultDia).forEach(([s,d])=>ultDia[s]=Math.max(ultDia[s]||0,d)));
+  const rangos={};pendientes.forEach(f=>{f.diaF=Math.max(f.dia,ultDia[f.serie]||0);f.ajustada=f.diaF>f.dia;f.num='2026/'+f.serie+'/'+pad(sig[f.serie],4);(rangos[f.serie]=rangos[f.serie]||{d:sig[f.serie],h:sig[f.serie]}).h=sig[f.serie];sig[f.serie]++});
+  const pendTotal=pendientes.reduce((s,f)=>s+f.total,0);
+  return {porVia,tot,listos,pendientes,pendTotal,rangos,fuera,emitidas};
+}
+const rangoTxt=(r,s)=>'2026/'+s+'/'+pad(r.d,4)+(r.h>r.d?' a la 2026/'+s+'/'+pad(r.h,4):'');
+
+/* ══════════ Pintar ══════════ */
+const $=s=>document.querySelector(s);
+function pinta(){
+  const C=calcula();
+  const pend2=CASOS.filter(c=>!E.dec[c.id]||E.dec[c.id].tipo==='despues');
+  const descuadra=Object.values(C.porVia).some(v=>v.dif!==0);
+  const pasos=[
+    {n:1,t:'Lo cobrado',s:descuadra?'No cuadra':eur(C.tot.cob),cl:descuadra?'aviso':'ok'},
+    {n:2,t:'Lo que falta decidir',s:pend2.length?pend2.length+' por decidir':'Nada pendiente',cl:pend2.length?'aviso':'ok'},
+    {n:3,t:'Revisar y emitir',s:E.lotes.length?(C.pendientes.length?C.pendientes.length+(C.pendientes.length===1?' nueva':' nuevas'):'Emitido'):C.pendientes.length+' facturas',cl:E.lotes.length&&!C.pendientes.length?'ok':''}];
+  let h=`<header class="barra"><div class="logo"><i></i>Sumied</div><div class="miga">Clientes › <b>Facturar el mes</b></div><div class="esp"></div>
+   <button class="selector"><small>Empresa</small>Despacho Ejemplo 01 SL <span class="flecha">▾</span></button>
+   <button class="selector"><small>Mes</small>Diciembre 2026 <span class="flecha">▾</span></button><div class="usuario">UE</div></header>
+   <div class="cabeza"><h1>Facturar diciembre</h1><nav class="pasos">${pasos.map((p,i)=>`${i?'<span class="sep"></span>':''}<button class="paso ${E.paso===p.n?'act':p.cl}" onclick="ir(${p.n})"><span class="n">${p.cl==='ok'&&E.paso!==p.n?'✓':p.n}</span><span style="text-align:left">${p.t}<div class="sub">${p.s}</div></span></button>`).join('')}</nav></div>`;
+  h+=E.paso===1?paso1(C,descuadra):E.paso===2?paso2(C,pend2):paso3(C,descuadra);
+  if(E.panel)h+=panel(C);
+  if(E.confirmar)h+=confirma(C);
+  h+=`<div class="demo">Maqueta · <button onclick="E.descuadre=!E.descuadre;pinta()">${E.descuadre?'quitar el descuadre':'ver una fila que no cuadra'}</button></div>`;
+  const l=document.querySelector('.lista2'),st=l?l.scrollTop:0,pa=E.paso;
+  $('#app').innerHTML=h;
+  const l2=document.querySelector('.lista2');if(l2&&pa===pinta.ult)l2.scrollTop=st;pinta.ult=pa;
+}
+
+function celda(via,campo,cent,n,cls='',marca=0){
+  return `<button class="cifra ${cent===0?'cero':''} ${cls}" onclick="abre('${via}','${campo}')">${eur(cent)}<small>${n} ${n===1?'cobro':'cobros'}${marca?` · <span class="marca" title="Pagan una factura ya emitida desde el 01/11: no se hace otra">↩ ${marca} de antes</span>`:''}</small></button>`;
+}
+function paso1(C,descuadra){
+  const est=dif=>dif?`<span class="estado e-mal">No cuadra · ${eur(dif)}</span>`:'<span class="estado e-ok">✓ Cuadra</span>';
+  const filas=VIAS.map(v=>{const d=C.porVia[v.k];
+    return `<tr class="${d.dif?'mal':''}"><td><div class="via"><span class="ico" style="background:${v.b};color:${v.c}">${v.ico}</span><div>${v.n}<small>${v.s}</small></div></div></td>
+    <td class="num">${celda(v.k,'cob',d.cob,d.nCob)}</td><td class="num">${celda(v.k,'fac',d.fac,d.nf,'',d.npg)}</td><td class="num">${celda(v.k,'lis',d.lis,d.nl)}</td>
+    <td class="num">${celda(v.k,'fa',d.fa,d.nfa,d.fa?'falta':'')}</td><td style="width:150px">${est(d.dif)}</td></tr>`}).join('');
+  const t=C.tot;
+  const tot=`<tr class="total"><td>Total del mes</td><td class="num">${celda('all','cob',t.cob,t.nCob)}</td><td class="num">${celda('all','fac',t.fac,t.nf,'',t.npg)}</td><td class="num">${celda('all','lis',t.lis,t.nl)}</td><td class="num">${celda('all','fa',t.falta,t.nfa,t.falta?'falta':'')}</td><td>${est(t.dif)}</td></tr>`;
+  const nf=C.fuera.length,fuera=nf?`<div class="regla" style="border-top:0;padding-top:0;font-size:12.5px">Apartado: ${nf} ${nf===1?'movimiento':'movimientos'}, ${eur(C.fuera.reduce((s,c)=>s+c.cent,0))}, no ${nf===1?'es de un cliente':'son de clientes'} · <button class="enlace" style="font-size:12.5px" onclick="abre('all','apartado')">ver</button></div>`:'';
+  const pend2=t.nfa;
+  return `<main class="cuerpo"><section class="col-izq"><div class="tarjeta" style="display:flex;flex-direction:column">
+   <div class="t-cab"><h2>Lo cobrado en diciembre</h2><span class="apoyo">del 1 al 11 de diciembre</span>
+     <div class="leido"><span class="punto"></span>Leído hoy a las 04:19 · <button class="enlace" onclick="releer(this)">Volver a leer</button></div></div>
+   <table><thead><tr><th style="width:220px">Cómo ha pagado</th><th class="num">Cobrado</th><th class="num">Facturado</th><th class="num">Listo para emitir</th><th class="num">Falta decidir</th><th></th></tr></thead>
+   <tbody>${filas}${tot}</tbody></table>
+   <div class="regla"><span>En cada fila:</span><code>Cobrado = Facturado + Listo para emitir + Falta decidir</code><span>Pulsa cualquier cifra para ver sus cobros.</span></div>${fuera}
+  </div></section>
+  <aside class="col-der"><div class="tarjeta res">
+   <h3>Cobrado en diciembre</h3><div class="grande">${eur(t.cob)}</div><div class="nota" style="margin-bottom:12px">${t.nCob} cobros, todos leídos del banco, de GoCardless y del datáfono.</div>
+   <div class="linea-res"><span>Facturado</span><b>${t.nf} · ${eur(t.fac)}</b></div>
+   <div class="linea-res"><span>Listo para emitir</span><b style="color:${t.lis?'var(--prop)':'inherit'}">${t.nl} · ${eur(t.lis)}</b></div>
+   <div class="linea-res"><span>Falta decidir</span><b style="color:${t.falta?'var(--rev)':'inherit'}">${t.nfa} · ${eur(t.falta)}</b></div>
+  </div>
+  ${descuadra?`<div class="caja mal"><span>✕</span><div><b>Tarjeta (TPV) no cuadra por ${eur(C.porVia.tj.dif)}.</b> Hay un abono del datáfono del 09/12 que no corresponde a ningún cobro. Hasta que cuadre no se puede emitir.</div></div>`
+   :`<div class="caja ok"><span>✓</span><div><b>Las tres vías cuadran.</b> Cada euro cobrado está en una de las tres columnas. Lo que paga una factura ya emitida lo reconoce Sumied solo (↩).</div></div>`}
+  <div style="margin-top:auto"><button class="btn pri" onclick="ir(${pend2?2:3})">${pend2?'Decidir lo que falta ('+pend2+')':'Revisar y emitir'}</button>
+  <div class="nota" style="text-align:center;margin-top:8px">${pend2?'Lo que ya está listo no espera: también puedes ir a emitir.':'No queda nada por decidir.'}</div></div>
+  </aside></main>`;
+}
+
+// Propuesta vigente: la de Sumied, la respuesta del equipo o lo cambiado a mano.
+function propDe(c){const b=c.resp?{cli:c.resp.cli,nif:c.resp.nif,serv:c.resp.serv}:c.prop;const m=E.cambio[c.id];if(!b&&!m)return null;return {...(b||{}),...(m||{})}}
+function textoProp(p){return p.fac?`${p.cli} · paga la factura ${p.fac}`:`${p.cli}${p.serv?' · '+p.serv:' · <span style="color:var(--rev)">falta el servicio</span>'}`}
+function menuCambiar(c){
+  if(E.sub==='cliente'){const cs=[[118,'Cliente Ejemplo 118 SL'],[121,'Cliente Ejemplo 121 SL'],[126,'Cliente Ejemplo 126 SL'],[77,'Cliente Ejemplo 77']];
+    return `<div class="menu" onclick="event.stopPropagation()"><div class="m-tit">Otro cliente</div><div class="m-bus"><input placeholder="Nombre o NIF del cliente" value="Ejemplo 1"></div>${cs.map(([n,x])=>`<button class="m-it" onclick="cambia('${c.id}',{cli:'${x}',nif:'B00000${String(n).padStart(3,'0')}'})"><b>${x}</b><small>B00000${String(n).padStart(3,'0')}</small></button>`).join('')}<div class="m-sep"></div><button class="m-it" onclick="E.sub=null;pinta()"><small>‹ Volver</small></button></div>`}
+  if(E.sub==='servicio'){const p=propDe(c)||{};const n=+(String(p.nif||'0').replace(/\D/g,''))||0;const hab=[...new Set([p.serv,...HABITUALES(n)].filter(Boolean))];const resto=SERVICIOS.filter(x=>!hab.includes(x));
+    return `<div class="menu ancho" onclick="event.stopPropagation()"><div class="m-tit">Otro servicio${p.cli?' · '+p.cli:''}</div><div class="m-bus"><input id="libre" placeholder="Busca o escribe el servicio" onkeydown="if(event.key==='Enter'&&this.value.trim())cambia('${c.id}',{serv:this.value.trim()})"></div>
+     <div class="m-gr">Habituales de este cliente</div>${hab.map(x=>`<button class="m-it" onclick="cambia('${c.id}',{serv:'${x}'})"><b>${x}</b></button>`).join('')}
+     <div class="m-gr">Catálogo</div><div style="max-height:150px;overflow:auto">${resto.map(x=>`<button class="m-it" onclick="cambia('${c.id}',{serv:'${x}'})"><span>${x}</span></button>`).join('')}</div>
+     <div class="m-pie">¿No está? Escríbelo arriba y pulsa Intro.</div><div class="m-sep"></div><button class="m-it" onclick="E.sub=null;pinta()"><small>‹ Volver</small></button></div>`}
+  if(E.sub==='preguntar'){const t=`¿De quién es este cobro? ${fch(c.dia)} · ${eur(c.cent)} · «${c.ord}»`;
+    return `<div class="menu ancho" onclick="event.stopPropagation()"><div class="m-tit">Preguntar al equipo</div><div style="padding:4px 8px 8px"><label class="m-lab">A quién</label><select class="m-sel"><option>Equipo contabilidad</option><option>Equipo laboral</option><option>Equipo renta</option></select>
+     <label class="m-lab">Mensaje</label><textarea class="m-txt">${t}</textarea><button class="btn peq" style="width:100%;margin-top:8px;background:var(--prop);border-color:var(--prop);color:#fff" onclick="pregunta('${c.id}')">Enviar pregunta</button></div></div>`}
+  return `<div class="menu" onclick="event.stopPropagation()">
+   <button class="m-it" onclick="E.sub='cliente';pinta()"><b>Otro cliente…</b><small>Buscar por nombre o NIF</small></button>
+   ${c.g!=='sin'||propDe(c)?`<button class="m-it" onclick="E.sub='servicio';pinta()"><b>Otro servicio…</b><small>Del catálogo, o escrito a mano</small></button>`:''}
+   <div class="m-sep"></div><button class="m-it" onclick="decide('${c.id}','nocliente')"><b>No es de un cliente</b><small>Un traspaso, una devolución… no se factura</small></button>
+   <button class="m-it" onclick="decide('${c.id}','despues')"><b>Dejar para después</b><small>Sigue en esta lista</small></button></div>`;
+}
+function filaCaso(c){
+  const d=E.dec[c.id],p=propDe(c);
+  let linea,por,acc;
+  if(p){linea=c.resp&&!E.cambio[c.id]?`<div class="pro" style="color:var(--hecho)">Respuesta: es de ${c.resp.cli} · ${c.resp.serv}</div>`:`<div class="pro">${textoProp(p)}${E.cambio[c.id]?'<span class="estado e-prop" style="height:20px;margin-left:8px">Cambiado</span>':''}</div>`;
+    por=c.resp?`<div class="por">Preguntado a ${c.preg.a} ${c.preg.hace} · contestó ${c.resp.hace}</div>`:E.cambio[c.id]?`<div class="por">cambiado por Usuario Ejemplo</div>`:`<div class="por">${c.por}</div>`;
+    const ok=p.falta?'Completar '+p.falta:p.nueva?'Crear ficha y aceptar':'Aceptar';
+    acc=`<button class="b-ok" ${p.serv||p.fac?'':'disabled'} onclick="event.stopPropagation();acepta('${c.id}')">${ok}</button>`;}
+  else{const pr=E.preg[c.id]||c.preg;linea=`<div class="pro" style="color:var(--apoyo);font-weight:500">Sin nombre ni concepto que sirva</div>`;
+    por=pr?`<div class="por"><span class="estado e-rev" style="height:20px">Preguntado a ${pr.a} · ${pr.hace}</span></div>`:`<div class="por">Nadie de tus clientes paga este importe de esta forma.</div>`;
+    acc=pr?'':`<button class="b-ok" onclick="event.stopPropagation();E.menu='${c.id}';E.sub='preguntar';pinta()">Preguntar al equipo</button>`;}
+  return `<div class="caso"><div class="f">${fch(c.dia)}<div style="font-size:12px;color:var(--suave)">${VIAS.find(v=>v.k===c.via).n.replace(' (TPV)','')}</div></div><div class="i">${eur(c.cent)}</div>
+   <div class="q"><div class="banco">${c.ord}${c.cita?'<span class="estado e-rev" style="height:20px;margin-left:8px">Cita una factura de antes del 01/11</span>':''}${d&&d.tipo==='despues'?'<span class="estado e-rev" style="height:20px;margin-left:8px">Para después</span>':''}</div>${linea}${por}</div>
+   <div class="decidir">${acc}<button class="b-cam" onclick="event.stopPropagation();abreMenu('${c.id}')">Cambiar <span class="fl">▾</span></button>${E.menu===c.id?menuCambiar(c):''}</div></div>`;
+}
+function paso2(C,pend){
+  const porG={};pend.forEach(c=>(porG[c.g]=porG[c.g]||[]).push(c));
+  const orden=['listo','duda','sin','dato'].filter(g=>porG[g]);
+  const total=pend.reduce((s,c)=>s+c.cent,0);
+  let lista=orden.map(g=>{const cs=porG[g].sort((a,b)=>b.cent-a.cent);const ab=E.abiertos.has(g);
+    const todos=g==='listo'?`<button class="b-todos" onclick="event.stopPropagation();E.confTodos=true;pinta()">Aceptar todos (${cs.length})</button>`:'';
+    return `<div class="grupo"><div class="g-cab ${ab?'abierto':''}" onclick="pliega('${g}')"><span class="chev">▶</span><span class="tit">${GRUPOS[g]}</span><span class="cuenta ${g==='listo'?'verde':''}">${cs.length}</span><span class="exp">${AYUDA[g]}</span><span class="imp">${eur(cs.reduce((s,c)=>s+c.cent,0))}</span>${todos}</div>
+     ${ab?cs.map(filaCaso).join(''):''}</div>`}).join('');
+  if(!pend.length)lista=`<div class="vacio" style="padding:28px 20px;font-size:14px">✓ No queda nada por decidir en diciembre.</div>`;
+  const hechos=CASOS.filter(c=>E.dec[c.id]&&E.dec[c.id].tipo!=='despues'&&!E.dec[c.id].ayer);
+  lista+=`<div class="grupo" id="decididos" style="border-bottom:0"><div class="g-cab" style="cursor:default"><span class="chev" style="color:var(--hecho)">✓</span><span class="tit">Decidido hoy</span><span class="cuenta" style="background:var(--hecho-s);color:var(--hecho)">${hechos.length}</span><span class="imp">${eur(hechos.reduce((s,c)=>s+c.cent,0))}</span></div>
+   ${hechos.length?hechos.map(c=>{const d=E.dec[c.id];return `<div class="decidido"><div class="f" style="color:var(--apoyo)">${fch(c.dia)}</div><div class="i num" style="font-weight:600">${eur(c.cent)}</div><div class="q"><b>${d.txt}</b> · ${c.ord} · ${d.quien}, ${d.hora}</div><button class="enlace" style="font-size:13px;font-weight:500" onclick="deshaz('${c.id}')">Deshacer</button></div>`}).join(''):'<div class="vacio">Lo que decidas baja aquí. Nada se decide solo.</div>'}</div>`;
+  const listos=porG.listo||[];
+  return `<main class="cuerpo"><section class="col-izq"><div class="tarjeta" style="display:flex;flex-direction:column;min-height:0;flex:1">
+   <div class="t-cab"><h2>Lo que falta decidir</h2><span class="apoyo">Sumied propone cliente y servicio, y dice por qué. Tú aceptas o cambias.</span></div>
+   <div class="lista2" onclick="cierraMenu()">${lista}</div></div></section>
+   <aside class="col-der"><div class="tarjeta res"><h3>Falta decidir</h3><div class="grande" style="color:${pend.length?'var(--rev)':'var(--hecho)'}">${eur(total)}</div><div class="nota" style="margin-bottom:10px">${pend.length} ${pend.length===1?'cobro':'cobros'} de ${C.tot.nCob} del mes</div>
+   ${orden.map(g=>`<div class="linea-res"><span>${GRUPOS[g].replace(' (NIF o dirección)','')}</span><b>${porG[g].length}</b></div>`).join('')}
+   <div class="linea-res"><span style="color:var(--hecho)">Decidido hoy</span><b style="color:var(--hecho)">${hechos.length}</b></div></div>
+   <div class="caja info"><span>💡</span><div>Si decides cada día, a fin de mes solo queda emitir.</div></div>
+   <div style="margin-top:auto"><button class="btn pri" onclick="ir(3)">Seguir a revisar y emitir</button><div class="nota" style="text-align:center;margin-top:8px">Lo que quede sin decidir no se factura todavía.</div></div></aside></main>
+   ${E.confTodos?`<div class="velo"></div><div class="modal"><h3>¿Aceptar los ${listos.length} casos listos?</h3><p>Se facturan <b>${listos.length} cobros por ${eur(listos.reduce((s,c)=>s+c.cent,0))}</b>, cada uno al cliente y con el servicio que propone Sumied. Puedes deshacer cualquiera desde «Decidido hoy».</p><div class="bot"><button class="btn" onclick="E.confTodos=false;pinta()">Cancelar</button><button class="btn pri" onclick="aceptaTodos()">Sí, aceptar ${listos.length}</button></div></div>`:''}`;
+}
+
+function paso3(C,descuadra){
+  const q=E.buscar.trim().toLowerCase();
+  const verEm=E.verEmitidas&&E.lotes.length;
+  const base=verEm?C.listos.filter(f=>C.emitidas.has(f.id)):C.pendientes;
+  const filas=base.filter(f=>!q||(f.cliente+f.nif+f.concepto).toLowerCase().includes(q));
+  const n=C.pendientes.length,tot=C.pendTotal;
+  const ult=E.lotes[E.lotes.length-1];
+  const series=Object.keys(C.rangos).sort();
+  const banner=ult?`<div class="emitido"><span class="ok">✓</span><div><b>Emitidas: ${E.lotes.reduce((s,l)=>s+l.n,0)} facturas (${Object.entries(ult.desde).map(([s,d])=>rangoTxt({d,h:ult.hasta[s]},s)).join(' · ')}) · comprobadas, todo correcto ✓</b>
+     <div class="nota">${eur(E.lotes.reduce((s,l)=>s+l.cent,0))} · emitidas hoy a las ${ult.hora} por Usuario Ejemplo. Cada una con la fecha de su cobro, o la de la última factura de la serie si es anterior.</div></div>
+     <div class="der"><a>Descargar PDF</a></div></div>`:'';
+  const titulo=E.lotes.length?(verEm?'Facturas emitidas en diciembre':`Nuevo para facturar: ${n} ${n===1?'cobro':'cobros'}, ${eur(tot)}`):`Facturas que se van a emitir`;
+  const vbOk=E.vb&&E.vb.cent===tot&&E.vb.n===n;
+  const puede=n>0&&vbOk&&!descuadra;
+  const motivo=descuadra?'No se puede emitir: Tarjeta (TPV) no cuadra en el paso 1.':!n?'No hay nada nuevo para facturar.':!vbOk?'Falta el visto bueno de la gestoría.':'';
+  return `<main class="cuerpo"><section class="col-izq">${banner}<div class="tarjeta" style="display:flex;flex-direction:column;min-height:0;flex:1">
+   <div class="barra3"><h2 style="margin:0;font-size:16px;font-weight:600;white-space:nowrap">${titulo}</h2>
+    <div class="buscar" style="margin-left:8px;width:240px;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7A8AA0" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input placeholder="Buscar cliente, NIF o concepto" value="${E.buscar}" oninput="busca(this)"></div>
+    <div class="der">${E.lotes.length?`<button class="enlace" onclick="E.verEmitidas=!E.verEmitidas;pinta()">${verEm?'Ver lo nuevo':'Ver las emitidas'}</button>`:''}<a>PDF</a><a>Excel</a></div></div>
+   <div class="tabla3">${filas.length?`<table><colgroup><col style="width:62px"><col style="width:112px"><col style="width:18%"><col style="width:100px"><col><col style="width:88px"><col style="width:76px"><col style="width:92px"><col style="width:44px"></colgroup><thead><tr><th>Fecha</th><th>Nº de factura</th><th>Cliente</th><th>NIF</th><th>Concepto</th><th class="num">Base</th><th class="num">IVA</th><th class="num">Total</th><th></th></tr></thead><tbody>
+    ${filas.map(f=>{const dF=verEm?(E.diaE[f.id]||f.dia):f.diaF;const aj=dF>f.dia;return `<tr class="${aj?'ajus':''}"><td class="num" style="text-align:left;color:var(--apoyo)">${fch(dF)}</td><td style="color:var(--apoyo);font-variant-numeric:tabular-nums;white-space:nowrap">${verEm?(E.numE[f.id]||''):f.num}</td><td class="cli">${f.cliente}${f.nuevo&&!verEm?'<span class="chip nuevo">Decidido hoy</span>':''}</td><td style="font-variant-numeric:tabular-nums;color:var(--apoyo)">${f.nif}</td><td class="con" title="${f.concepto}">${f.sup?'<span class="chip sup">Suplido</span>':''}${f.concepto}</td><td class="num">${eur(f.base)}</td><td class="num">${eur(f.iva)}</td><td class="num" style="font-weight:600">${eur(f.total)}</td><td><a style="font-size:13px;font-weight:500">Ver</a></td></tr>${aj?`<tr class="nota-fila"><td></td><td colspan="8"><span class="estado e-rev" style="height:22px">cobrado el ${fch(f.dia)}; lleva la fecha de la última factura de la serie</span></td></tr>`:''}`}).join('')}</tbody></table>`
+    :`<div class="vacio" style="padding:40px 20px;font-size:14px;text-align:center">${q?'Ninguna factura encaja con lo que buscas.':'✓ Todo lo cobrado ya tiene su factura. Si mañana entra algo nuevo, aparecerá aquí.'}</div>`}</div>
+   <div class="pie3"><span>${filas.length} de ${base.length} ${base.length===1?'factura':'facturas'}${q?' (filtradas)':''}</span><span>Total de la lista: <b>${eur(base.reduce((s,f)=>s+f.total,0))}</b></span></div></div></section>
+  <aside class="col-der"><div class="tarjeta res">
+   <h3>${E.lotes.length?'Nuevo para emitir':'Vas a emitir'}</h3><div class="grande">${eur(tot)}</div><div class="nota" style="margin-bottom:10px">${n} ${n===1?'factura':'facturas'}</div>
+   ${series.map(s=>`<div class="linea-res"><span>${s==='1'?'Serie 1 · general':s==='3'?'Serie 3':'Serie S · simplificadas'}</span><b style="font-size:13px">${rangoTxt(C.rangos[s],s).replace(' a la ','–').replace(/2026\/\w\/(\d+)–2026\/\w\//,'2026/'+s+'/$1–')}</b></div>`).join('')||'<div class="linea-res"><span>Numeración</span><b>—</b></div>'}
+   <div class="linea-res" style="display:block"><span>Fecha de cada factura</span><div style="font-weight:600;margin-top:3px">el día de su cobro, o la de la última factura de la serie si es anterior</div></div></div>
+   ${n?`<div class="vb ${vbOk?'si':''}" onclick="vistoBueno(${tot},${n})"><span class="ck">${vbOk?'✓':''}</span><span class="tx"><b>Visto bueno de la gestoría</b><small>${vbOk?'Dado por Usuario Ejemplo · hoy '+E.vb.hora:'He revisado la lista y está bien.'}</small></span></div>`:''}
+   ${E.lotes.length?bloqueEnviar(n,puede,motivo):`<div style="margin-top:auto">${motivo&&n?`<div class="nota" style="text-align:center;margin-bottom:8px;color:${descuadra?'var(--mal)':'var(--apoyo)'}">${motivo}</div>`:''}
+   <button class="btn pri" ${puede?'':'disabled'} onclick="E.confirmar=true;pinta()">${n?'Emitir '+n+' facturas':'Nada que emitir'}</button></div>
+   <div class="tarjeta secund" style="padding:12px 16px"><a class="enlace">↓ Descargar PDF y Excel de la lista</a></div>`}
+  </aside></main>`;
+}
+
+// Después de emitir: enviar a los clientes es lo principal. 8 fichas sin correo (inventado).
+function bloqueEnviar(n,puede,motivo){
+  const emit=E.lotes.reduce((s,l)=>s+l.n,0),sin=Math.min(8,emit),con=emit-sin,porEnviar=con-E.enviadas;
+  const sec=n?`<button class="btn" style="width:100%;margin-bottom:10px" ${puede?'':'disabled'} title="${motivo}" onclick="E.confirmar=true;pinta()">Emitir ${n} ${n===1?'factura nueva':'facturas nuevas'}</button>${!puede&&motivo?`<div class="nota" style="text-align:center;margin:-4px 0 10px;font-size:12px">${motivo}</div>`:''}`:'';
+  const estado=E.enviadas?`<div class="caja ok" style="margin-bottom:10px"><span>✓</span><div><b>Enviadas ${E.enviadas}</b> · ${sin} pendientes de correo <a style="color:inherit;text-decoration:underline">completar</a><div style="font-size:12px;margin-top:2px">Hoy a las ${E.horaEnvio} desde facturas@despacho-ejemplo.es</div></div></div>`:'';
+  const pri=porEnviar>0?`<button class="btn pri" style="height:60px;font-size:17px" onclick="E.enviadas+=${porEnviar};E.horaEnvio=hora();pinta()">✉ Enviar ${porEnviar} facturas a los clientes</button>
+   <div style="text-align:center;margin-top:8px;font-size:13.5px;font-weight:600">${porEnviar} con correo · <span style="color:var(--rev)">${E.enviadas?0:sin} sin correo</span>${E.enviadas?'':': <a>completar</a>'}</div>
+   <div class="nota" style="text-align:center;font-size:12px;margin-top:3px">Se envían desde facturas@despacho-ejemplo.es · primero puedes <a>mandarte una de prueba</a></div>`:'';
+  return `<div style="margin-top:auto">${estado}${sec}${pri}</div>`;
+}
+function panel(C){
+  const {via,campo}=E.panel;const vs=via==='all'?VIAS.map(v=>v.k):[via];
+  const cierra=`<button class="cerrar" onclick="E.panel=null;pinta()">×</button>`;
+  if(campo==='apartado'){const fs=C.fuera;
+    return `<div class="velo" onclick="E.panel=null;pinta()"></div><div class="panel"><div class="p-cab"><div><h3>Apartado: no son de clientes</h3><div class="nota">No cuentan como cobrado ni se facturan · ${fs.length} ${fs.length===1?'movimiento':'movimientos'} · <b style="color:var(--titulo)">${eur(fs.reduce((s,c)=>s+c.cent,0))}</b></div></div>${cierra}</div>
+     <div style="overflow:auto">${fs.length?`<table><thead><tr><th>Fecha</th><th>Movimiento</th><th class="num">Importe</th><th></th></tr></thead><tbody>
+     ${fs.map(c=>`<tr><td style="color:var(--apoyo)">${fch(c.dia)}</td><td><div style="font-weight:500">${c.ord}</div><div style="font-size:12px;color:var(--apoyo)">Apartado por ${E.dec[c.id].quien}, ${E.dec[c.id].hora}</div></td><td class="num" style="font-weight:600">${eur(c.cent)}</td><td><button class="enlace" style="font-size:13px;font-weight:500" onclick="deshaz('${c.id}')">Deshacer</button></td></tr>`).join('')}</tbody></table>`:'<div class="vacio" style="padding:24px">No hay nada apartado.</div>'}</div>
+     <div class="p-pie"><span class="nota">Al deshacer, vuelve a «Falta decidir».</span></div></div>`}
+  const nombreV=via==='all'?'Todas las vías':VIAS.find(v=>v.k===via).n;
+  const tit={cob:'Cobrado',fac:'Facturado',lis:'Listo para emitir',fa:'Falta decidir'}[campo];
+  let filas=[];
+  vs.forEach(k=>{const d=C.porVia[k];
+    if(campo==='fac'||campo==='cob')filas.push(...d.lp.map(f=>({dia:f.dia,a:f.cliente,b:'↩ Paga la '+f.fac+(f.origen==='ERP10'?' (ERP10)':''),cent:f.total,tono:'e-prop'})),...d.le.map(f=>({dia:f.dia,a:f.cliente,b:'Emitida '+(E.numE[f.id]||''),cent:f.total,tono:'e-ok'})));
+    if(campo==='lis'||campo==='cob')filas.push(...d.ll.map(f=>({dia:f.dia,a:f.cliente,b:'Lista para emitir',cent:f.total,tono:'e-prop'})));
+    if(campo==='fa'||campo==='cob')filas.push(...d.la.map(c=>({dia:c.dia,a:c.ord,b:'Falta decidir',cent:c.cent,tono:'e-rev'})));
+    if(campo==='cob'&&d.dif)filas.unshift({dia:9,a:'Abono del datáfono sin cobro',b:'No cuadra',cent:d.dif,tono:'e-mal'});
+  });
+  const total=filas.reduce((s,f)=>s+f.cent,0);
+  const muestra=filas.length<=9?filas:filas.slice(0,5);
+  const nota=campo==='fac'&&filas.some(f=>f.b.startsWith('↩'))?'<div class="nota" style="padding:12px 24px;font-size:12.5px">↩ Pagan una factura ya emitida desde el 01/11: Sumied lo comprueba solo y no se hace otra.</div>':'';
+  return `<div class="velo" onclick="E.panel=null;pinta()"></div><div class="panel"><div class="p-cab"><div><h3>${tit}</h3><div class="nota">${nombreV} · diciembre · ${filas.length} ${filas.length===1?'cobro':'cobros'} · <b style="color:var(--titulo)">${eur(total)}</b></div></div>${cierra}</div>
+   <div style="overflow:auto"><table><thead><tr><th>Fecha</th><th>Quién paga</th><th>Qué pasa con él</th><th class="num">Importe</th></tr></thead><tbody>
+   ${muestra.map(f=>`<tr><td style="color:var(--apoyo)">${fch(f.dia)}</td><td style="font-weight:500">${f.a}</td><td><span class="estado ${f.tono}" style="height:22px">${f.b}</span></td><td class="num" style="font-weight:600">${eur(f.cent)}</td></tr>`).join('')}</tbody></table>${nota}</div>
+   <div class="p-pie"><span class="nota">${muestra.length<filas.length?'Se ven 5 de '+filas.length:'Se ven todos'}</span>${muestra.length<filas.length?`<button class="btn peq">Ver los ${filas.length}</button>`:''}</div></div>`;
+}
+function confirma(C){
+  const r=Object.keys(C.rangos).sort().map(s=>rangoTxt(C.rangos[s],s)).join(', ');
+  return `<div class="velo"></div><div class="modal"><h3>¿Emitir ${C.pendientes.length} ${C.pendientes.length===1?'factura':'facturas'}?</h3>
+   <p>Se emiten <b>${C.pendientes.length} facturas por ${eur(C.pendTotal)}</b>, de la ${r.replace(/, /g,' y de la ')}, cada una con la fecha de su cobro, o la de la última factura de la serie si es anterior. Una factura emitida no se borra: se corrige con otra.</p>
+   <div class="bot"><button class="btn" onclick="E.confirmar=false;pinta()">Cancelar</button><button class="btn pri" onclick="emite()">Sí, emitir</button></div></div>`;
+}
+
+/* ══════════ Acciones ══════════ */
+function ir(n){E.paso=n;E.menu=null;E.panel=null;E.buscar='';pinta()}
+function abre(via,campo){E.panel={via,campo};pinta()}
+function releer(b){b.textContent='Leyendo…';setTimeout(()=>{pinta()},700)}
+function pliega(g){E.abiertos.has(g)?E.abiertos.delete(g):E.abiertos.add(g);E.menu=null;pinta()}
+function abreMenu(id){E.menu=E.menu===id&&!E.sub?null:id;E.sub=null;pinta()}
+function cierraMenu(){if(E.menu){E.menu=null;E.sub=null;pinta()}}
+function cambia(id,m){E.cambio[id]={...(E.cambio[id]||{}),...m};E.menu=null;E.sub=null;pinta()}
+function pregunta(id){E.preg[id]={a:document.querySelector('.m-sel').value,hace:'hace un momento'};E.menu=null;E.sub=null;pinta()}
+function acepta(id,sinPintar){const c=CASOS.find(x=>x.id===id),p=propDe(c);
+  if(p.fac)decide(id,'paga',p.cli,null,p.fac,null,sinPintar);else decide(id,'facturar',p.cli,p.nif,null,p.serv,sinPintar)}
+function aceptaTodos(){CASOS.filter(c=>c.g==='listo'&&(!E.dec[c.id]||E.dec[c.id].tipo==='despues')).forEach(c=>acepta(c.id,true));E.confTodos=false;pinta()}
+function decide(id,tipo,cli,nif,fac,serv,sinPintar){
+  const txt={facturar:'Facturar a '+cli+' · '+serv,paga:'Paga la factura '+fac,nocliente:'No es de un cliente',despues:'Para después'}[tipo];
+  E.dec[id]={tipo,cli,nif,fac,serv,txt,quien:'Usuario Ejemplo',hora:hora()};
+  E.menu=null;E.sub=null;if(!sinPintar)pinta()}
+function deshaz(id){delete E.dec[id];pinta()}
+function vistoBueno(cent,n){E.vb=(E.vb&&E.vb.cent===cent&&E.vb.n===n)?null:{cent,n,hora:hora()};pinta()}
+function busca(i){E.buscar=i.value;const p=i.selectionStart;pinta();const j=document.querySelector('.buscar input');j.focus();j.setSelectionRange(p,p)}
+function emite(){const C=calcula();const desde={},hasta={};
+  Object.entries(C.rangos).forEach(([s,r])=>{desde[s]=r.d;hasta[s]=r.h});
+  C.pendientes.forEach(f=>{E.numE[f.id]=f.num;E.diaE[f.id]=f.diaF});const ultDiaL={};C.pendientes.forEach(f=>ultDiaL[f.serie]=Math.max(ultDiaL[f.serie]||0,f.diaF));
+  E.lotes.push({ids:C.pendientes.map(f=>f.id),n:C.pendientes.length,cent:C.pendTotal,desde,hasta,ultDia:ultDiaL,hora:hora()});
+  E.confirmar=false;E.vb=null;E.verEmitidas=false;pinta()}
+document.addEventListener('click',e=>{if(E.menu&&!e.target.closest('.decidir')){E.menu=null;E.sub=null;pinta()}});
+pinta();
+</script>
+</body>
+</html>

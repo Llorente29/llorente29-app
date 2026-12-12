@@ -50,6 +50,9 @@ import { borradoresContasimple, borradoresSimplificadas, datosDeLaVista, desglos
 import { sinRevisar } from '../r22/revision'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
 import { diaYHora } from '@/lib/fechas'
+import { loCobrado, porQueNoEmitir } from '../f3/loCobrado'
+import { MarcoTresPasos, type PasoF3 } from '../f3/LoCobrado'
+import { deshacerSuplidoBanco, leerUltimaLectura } from '../f3/datos'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
 /** R23t · Lo guardó Sumied solo en Pendientes porque quedó fuera de lo mandado (no lo dejó nadie a propósito). */
@@ -96,13 +99,17 @@ export function FacturarMesPage() {
   // revisar ni a emitir. Se lee qué cobros del mes ya tienen factura (otra vez al abrir y al volver de revisar o emitir).
   const sinCegid = mesSinCegid(mes)
   const clavesMes = useMemo(() => (md.datos ?? []).map((x) => x.gcCobroId), [md.datos])
-  const fc = useLeer(listo && sinCegid && md.datos ? () => leerCobrosFacturados(empresa.id, clavesMes) : null,
-    `${empresa?.id}:${mes}:${clavesMes.length}:${revisando ?? ''}:${emitiendo ?? ''}:a32-facturados`)
   const abierto = revisando ?? emitiendo
   const ns = useLeer(listo ? () => leerNumeracionSumied(empresa.id) : null, `${empresa?.id}:r23-numeracion:${emitiendo ? 'emitiendo' : 'no'}`)
   // R23o · «Facturar con Sumied» encendido y el mes es el de su fecha «desde» o posterior: los pasos 3 a 5 son los de
   // Sumied (revisar, emitir y comprobar), sin «Mandar a Cegid». Apagado, o un mes de antes, los de Cegid, como siempre.
   const mesSumied = !!ns.datos?.encendido && !!ns.datos.desde && mes >= ns.datos.desde.slice(0, 7)
+  // A32 · Qué cobros del mes ya tienen factura. F3 · También con «Facturar con Sumied»: es el «Facturado» del paso 1.
+  const fc = useLeer(listo && (sinCegid || mesSumied) && md.datos ? () => leerCobrosFacturados(empresa.id, clavesMes) : null,
+    `${empresa?.id}:${mes}:${clavesMes.length}:${revisando ?? ''}:${emitiendo ?? ''}:${mesSumied ? 's' : 'c'}:a32-facturados`)
+  // F3 · La hora de la última lectura (la de esta noche o la de «Volver a leer»), para «Leído hoy a las HH:MM».
+  const ul = useLeer(listo && mesSumied ? () => leerUltimaLectura(empresa.id) : null, `${empresa?.id}:${mesSumied ? 's' : 'c'}:f3-leido`)
+  const [pasoF3, setPasoF3] = useState<{ clave: string; paso: PasoF3 }>({ clave: '', paso: 1 })
   // R23o · Lo emitido del mes (si la emisión ha acabado, cuántas y cuántas sin PDF), para los pasos 4 y 5 de Sumied.
   const em = useLeer(listo && mesSumied ? () => Promise.all([leerAvanceEmision(empresa.id, mes), leerEmitidasQbo(empresa.id, mes)])
     .then(([a, e]) => ({ emitido: a.estado === 'hecho', emitidas: e.filter((x) => !x.prueba).length, sinPdf: e.filter((x) => !x.prueba && !x.conPdf).length }))
@@ -267,8 +274,14 @@ export function FacturarMesPage() {
     // factura en <mes>» van en su fila del cuadre, aparte de los pendientes de verdad.
     const porAnadir = { cobros: cobrosPorMandar, claves: [...listos1.flatMap((k) => k.lineas.map((l) => l.gcId)),
       ...planesBanco.filter((x) => x.estado === 'listo').flatMap((x) => x.lineas.map((l) => l.clave))] }
-    return { casos, pendientes, cuadre, paso4, paso5, pasos: pasosDelMes(estado), cobrosPorMandar, porAnadir, listos1, acciones: new Map(entradas.map((c) => [c.clave, c.acciones])) }
-  }, [d.datos, base, cg.datos, md.datos, planesBanco, plan, cobrosMes, cegid, vivas, mes, facturasCruce, misDejados, misResueltos, vbL.datos, rs.datos, comprobado, clave, cr.datos, mesSumied, em.datos, tabla])
+    // F3 · El paso 1 «Lo cobrado», con lo mismo que el cuadre de aquí arriba (cuadreVias, lo mandado, las «No se factura», lo
+    // listo para añadir y la serie 3) y lo ya facturado en Sumied. Solo con «Facturar con Sumied».
+    const facturaDe = new Map((cr.datos ?? []).filter((x) => x.tipo === 'no_se_factura' && !x.deshechoAt && (x.datos as NoSeFactura).motivo === 'ya_facturado')
+      .map((x) => [x.clave, (x.datos as Extract<NoSeFactura, { motivo: 'ya_facturado' }>).factura] as const))
+    const lo = mesSumied && fc.datos ? loCobrado({ mes, gc: cobrosMes, planes: planesBanco, mandadas: vivas.map((m) => ({ clave: m.gcCobroId, cliente: m.cliente, totalCent: Math.round(m.total * 100) })),
+      noSeFactura, facturaDe, facturados: fc.datos, porMandarGc: new Set(listos1.flatMap((k) => k.lineas.map((l) => l.gcId))), serie3: new Set(serie3.keys()), nombresGc, nombresCegid: nombres }) : null
+    return { casos, pendientes, cuadre, paso4, paso5, pasos: pasosDelMes(estado), cobrosPorMandar, porAnadir, listos1, lo, acciones: new Map(entradas.map((c) => [c.clave, c.acciones])) }
+  }, [d.datos, base, cg.datos, md.datos, planesBanco, plan, cobrosMes, cegid, vivas, mes, facturasCruce, misDejados, misResueltos, vbL.datos, rs.datos, comprobado, clave, cr.datos, mesSumied, em.datos, tabla, fc.datos])
 
   // R21e · Lo que quedó fuera de lo mandado se guarda en Pendientes (con su mes), una vez: así sale el primero en el mes
   // siguiente y no depende de volver a abrir este. El guardado no repite: la base no deja dos pendientes vivos de un caso.
@@ -306,8 +319,11 @@ export function FacturarMesPage() {
   // R21e · Una empresa sin nada leído de Cegid (por ejemplo, la que aún no está conectada) no se queda cargando: lo dice.
   if (empresa && cg.datos && !cg.datos.clientes.length) return <ErrorConReintento mensaje={`${empresa.nombre} aún no tiene nada leído de Cegid. Léelo en «Facturas del mes» (Volver a leer de Cegid) y vuelve aquí; si no está conectada a Cegid, hay que conectarla primero.`} reintentar={() => cg.recargar()} />
   if (!empresa || !todo || !plan || !pd.datos || !rs.datos || !ns.datos || (mesSumied && !em.datos)) return <TarjetaCargando />
+  // F3 · Con «Facturar con Sumied», sin saber qué cobros ya tienen factura no se pinta el paso 1 (lo diría mal).
+  if (mesSumied && (fc.error || ul.error)) return <ErrorConReintento mensaje={`No se ha podido leer lo cobrado del mes: ${msg(fc.error ?? ul.error)}`} reintentar={() => { fc.recargar(); ul.recargar() }} />
+  if (mesSumied && (!todo.lo || !ul.datos)) return <TarjetaCargando />
 
-  const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); ra.recargar(); fc.recargar() }
+  const recargar = () => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); ra.recargar(); fc.recargar(); ul.recargar() }
 
   // R23f · «Cobros y facturas del mes»: lo lee todo la base (conta_qbo_relacion_del_mes), no hace falta nada de lo de aquí.
   // R23i · «Enviar las facturas»: lo lee todo la base (conta_envio_facturas_del_mes).
@@ -655,8 +671,12 @@ export function FacturarMesPage() {
     ? { estado: 'mal', frase: `Están ${todo.paso5.estan} facturas y faltan ${todo.paso5.faltan.length}: estas no están en Cegid con su cliente, su serie y su importe.` }
     : { estado: 'bien', frase: `Están las ${todo.paso5.estan} facturas en Cegid, cada una con su cliente, su serie y su importe.` }) : null)
 
-  return (
+  const paso = pasoF3.clave === clave ? pasoF3.paso : 1
+  const lo = todo.lo
+  const bloqueoEmitir = lo ? porQueNoEmitir(lo, euros) : null
+  const pantalla = (
     <FacturarMes empresa={empresa.nombre} mes={mes} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
+      soloPasos={lo ? (paso === 2 ? [2] : [3, 4, 5]) : null} bloqueoEmitir={bloqueoEmitir}
       sinCobros={sinCobros}
       revisar={todo.paso4 ? { facturas: todo.paso4.serie1.facturas + (otras?.facturas.length ?? 0),
         desglose: otras?.facturas.length ? desglose(todo.paso4.serie1.facturas, otras.contasimple.length, otras.simplificadas.length) : null,
@@ -692,6 +712,24 @@ export function FacturarMesPage() {
       envio={mesSumied ? { alAbrir: () => { setEnviando(clave); window.scrollTo({ top: 0 }) } } : null}
       conSumied={mesSumied && em.datos ? { vistoBueno: fraseVistoBueno(), emitidas: em.datos.emitidas, sinPdf: em.datos.sinPdf,
         resumen: <ResumenDelMes empresa={{ id: empresa.id, nombre: empresa.nombre }} mes={mes} porAnadir={todo.porAnadir} paraQbo={paraQbo} logo={logoAlPulsar} retiene={tabla.retiene} compacto /> } : null}
-      alResolverPendiente={(k) => setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)} />
+      alResolverPendiente={(k) => { setPasoF3({ clave, paso: 2 }); setTimeout(() => document.getElementById(`r21-caso-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }} />
+  )
+  // Apagado (meses de Cegid), la pantalla de siempre.
+  if (!lo) return pantalla
+  // F3 · Con «Facturar con Sumied», el marco de 3 pasos: el 1 «Lo cobrado»; el 2 y el 3, lo de hoy hasta sus PR.
+  return (
+    <MarcoTresPasos mes={mes} nombreMes={mesLargo(mes).split(' de ')[0].toLowerCase()} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
+      paso={paso} alPaso={(x) => { setPasoF3({ clave, paso: x }); window.scrollTo({ top: 0 }) }} lo={lo}
+      facturas={todo.paso4 ? todo.paso4.serie1.facturas + (otras?.facturas.length ?? 0) : null}
+      leidoAt={ul.datos?.at ?? null}
+      volverALeer={{ frase: fraseDe('preparar'), alPulsar: () => void preparar() }}
+      alDeshacer={async (a) => {
+        const r = a.deshacer.que === 'correccion' ? await deshacerCorreccion(empresa.id, mes, '1', a.deshacer.cliente, a.deshacer.clave, 'no_se_factura')
+          : a.deshacer.que === 'suplido_banco' ? await deshacerSuplidoBanco(empresa.id, a.deshacer.clave)
+          : (() => { throw new Error('Hoy «No es un cobro» del banco no se puede deshacer desde aquí: hace falta un cambio en la base.') })()
+        cr.recargar(); recargar()
+        return r
+      }}
+      otroPaso={pantalla} />
   )
 }
