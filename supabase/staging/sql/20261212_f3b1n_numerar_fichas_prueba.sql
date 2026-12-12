@@ -9,6 +9,9 @@
 --   2. La comprobación (_conta_clientes_numeros_sanos): pasa; con la subcuenta de un número abierta para otro cliente, PARA.
 --   3. La vuelta atrás (_conta_clientes_lote_quitar, lo que llama el .down.sql): quita el número a las que no lo usan y borra sus
 --      filas; la que ya tiene su subcuenta abierta se queda con número y fila; no toca un número de otro lote.
+--   4. El .down.sql entero: sin QBO ni la autónoma no quita nada, no toca los lotes de otros y quita las tres funciones.
+-- sin usuario: la tanda la aplica el workflow de producción, sin nadie conectado, y las tres funciones no tienen permiso para
+-- authenticated; la prueba entra como entra el workflow.
 begin;
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
@@ -115,5 +118,19 @@ begin
   end if;
   if (r->>'usados')::int < 1 or (r->>'quitados')::int < 2 then raise exception 'PRUEBA F3b-1n · 3: el resumen no cuadra: %', r; end if;
   raise notice 'PRUEBA F3b-1n · 3 (vuelta atrás): %', r;
+end $$;
+
+-- 4 · El .down.sql de la 2345, entero.
+\i supabase/vuelta-atras/20261212T2345_f3b1n_numerar_fichas.down.sql
+do $$ begin
+  if to_regprocedure('public._conta_clientes_numerar_lote(uuid,uuid,text)') is not null or to_regprocedure('public._conta_clientes_lote_quitar(uuid,uuid,text)') is not null
+     or to_regprocedure('public._conta_clientes_numeros_sanos(uuid)') is not null then
+    raise exception 'PRUEBA F3b-1n · 4: la vuelta atrás no quitó las tres funciones';
+  end if;
+  if not exists (select 1 from public.conta_cliente_numeracion where lote = '00000000-0000-4000-8000-0000000f3b1f')
+     or not exists (select 1 from public.conta_cliente_numeracion where lote = '00000000-0000-4000-8000-0000000f3b1e' and party_id = '00000000-0000-4000-8000-000000f3b1a2') then
+    raise exception 'PRUEBA F3b-1n · 4: la vuelta atrás tocó lotes que no son los suyos';
+  end if;
+  raise notice 'PRUEBA F3b-1n · 4: el .down.sql no tocó otros lotes y quitó las tres funciones.';
 end $$;
 rollback;
