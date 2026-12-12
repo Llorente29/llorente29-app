@@ -203,7 +203,7 @@ async function copiarProductos(db: SupabaseClient, bx: Bitrix, cuenta: string, a
 
 /**
  * CRM08 · Baja al bucket privado conta-crm las fotos que la base dice pendientes (conta_crm_bitrix_fotos_pendientes:
- * dirección nueva o cambiada), como mucho FOTOS_POR_PASADA. Solo direcciones del portal o de la nube de Bitrix24
+ * dirección nueva o cambiada), como mucho FOTOS_POR_PASADA. Solo https a una máquina con nombre
  * (copia.ts · fotoDeFiar, ya filtradas al guardar). Una que falla se apunta en avisos y no se vuelve a intentar hasta el día siguiente (foto_fallo_at).
  */
 async function bajarFotos(db: SupabaseClient, cuenta: string, avisos: string[], agotado: () => boolean) {

@@ -318,19 +318,22 @@ const limpio = (v: unknown): string | null => {
 }
 
 /**
- * La dirección de la foto, completa y solo si es de fiar: https y del propio portal o de la nube de Bitrix24
- * (*.bitrix24.<dominio>). Una ruta relativa («/upload/…») se completa con el portal. Lo demás, null: la función no
- * baja nada de un sitio que no sea Bitrix24.
+ * La dirección de la foto, completa y solo si es de fiar: https y con nombre de máquina (ni una IP ni localhost). Una
+ * ruta relativa («/upload/…») se completa con el portal. No se limita al dominio del portal: Bitrix24 guarda las fotos
+ * en su almacén de ficheros, con otro nombre (en QBO, un almacén S3 de su proveedor; medido el 12/12, las 25 fotos
+ * estaban fuera de crm.asesoriaqbo.es y el filtro del portal las dejaba todas en null). Lo que se baja se comprueba
+ * después: imagen jpg, png, webp o gif de hasta 3 MB (rutaDeFoto, FOTO_MAX_BYTES).
  */
 export function fotoDeFiar(v: unknown, portal: string): string | null {
   const t = limpio(v)
   if (!t) return null
   let u: URL
   try { u = new URL(t.startsWith('/') ? `https://${portal}${t}` : t) } catch { return null }
-  if (u.protocol !== 'https:') return null
+  if (u.protocol !== 'https:' || u.username || u.password) return null
   const h = u.hostname.toLowerCase()
-  const deBitrix = h === portal.toLowerCase() || /(^|\.)bitrix24\.[a-z]{2,6}(\.[a-z]{2,3})?$/.test(h)
-  return deBitrix ? u.toString() : null
+  if (!h.includes('.') || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return null
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.startsWith('[')) return null
+  return u.toString()
 }
 
 /** Un usuario de user.get → lo que guarda conta_crm_bitrix_equipo. */
