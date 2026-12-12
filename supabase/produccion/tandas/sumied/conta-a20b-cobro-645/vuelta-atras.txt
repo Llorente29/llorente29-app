@@ -1,0 +1,4 @@
+# A20b · la vuelta atrás: fuera la decisión y su línea, el pendiente otra vez abierto, el cobro como estaba (del respaldo), fuera
+# la ficha de cobro del 645 en QBO y su apunte de «Atar», y fuera el respaldo. Si el cobro ya está mandado, PARA.
+cuenta: scripts/conta/produccion/cuentas/a20b-cobro-645.sql
+supabase/vuelta-atras/20261209T0200_a20b_cobro_645.down.sql

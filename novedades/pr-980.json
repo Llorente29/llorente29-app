@@ -1,0 +1,20 @@
+[
+ {
+  "id": "980-1",
+  "pr": 980,
+  "fecha": "2026-12-05T14:03:49Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "las facturas recibidas con inversión del sujeto pasivo de España salen por la conexión con ERP10, como las guarda ERP10 (tipo de factura 6, con su 472 y su 477).",
+  "ruta": null
+ },
+ {
+  "id": "980-2",
+  "pr": 980,
+  "fecha": "2026-12-05T14:03:49Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "la primera recibida con inversión del sujeto pasivo de cada sociedad sale sola; las demás, después de darla por igualada en el paso 3.",
+  "ruta": null
+ }
+]

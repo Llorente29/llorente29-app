@@ -1,0 +1,29 @@
+[
+ {
+  "id": "981-1",
+  "pr": 981,
+  "fecha": "2026-12-05T17:45:13Z",
+  "producto": "sumied",
+  "apartado": "Facturas recibidas",
+  "frase": "la ficha es una copia de la de ERP10 (maqueta 17d), con Serie, «Ejercicio 2026» y «Prorrata I.V.A.»; Intro en el importe añade otra línea con lo que falta.",
+  "ruta": null
+ },
+ {
+  "id": "981-2",
+  "pr": 981,
+  "fecha": "2026-12-05T17:45:13Z",
+  "producto": "sumied",
+  "apartado": "Analítica y prorrata",
+  "frase": "Local, Marca y Plataforma (nueva) solo salen si la empresa los enciende; la prorrata de IVA se pone en Ajustes › Tus impuestos.",
+  "ruta": null
+ },
+ {
+  "id": "981-3",
+  "pr": 981,
+  "fecha": "2026-12-05T17:45:13Z",
+  "producto": "sumied",
+  "apartado": "Marco",
+  "frase": "pestañas, cinta de botones y barra de letras de la izquierda como en ERP10, con los colores de Sumied.",
+  "ruta": null
+ }
+]

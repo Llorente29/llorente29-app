@@ -1,0 +1,4 @@
+# E5d · Facturas predefinidas por empresa (1700, solo añade la tabla, su siembra y sus funciones: va de verdad desde la
+# rama, se puede pasar dos veces). La prueba, detrás.
+supabase/migrations/20261216T1700_e5d_facturas_predefinidas.sql
+supabase/staging/sql/20261216_e5d_facturas_predefinidas_prueba.sql

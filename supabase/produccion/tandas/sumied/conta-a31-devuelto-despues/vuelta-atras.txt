@@ -1,0 +1,4 @@
+# A31 · la vuelta atrás de la 0310 y la 0300 (en este orden).
+cuenta: scripts/conta/produccion/cuentas/a31-devuelto-despues.sql
+supabase/vuelta-atras/20261210T0310_a31_devuelto_despues_datos.down.sql
+supabase/vuelta-atras/20261210T0300_a31_devuelto_despues.down.sql

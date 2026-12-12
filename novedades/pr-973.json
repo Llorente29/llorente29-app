@@ -1,0 +1,29 @@
+[
+ {
+  "id": "973-1",
+  "pr": 973,
+  "fecha": "2026-12-04T21:01:49Z",
+  "producto": "sumied",
+  "apartado": "Bancos › Sin justificante",
+  "frase": "cada movimiento del banco con su factura o su documento (el cargo devuelto, aparte). Arriba, «Todo al día» o lo que falta, con su IVA en riesgo y plazo.",
+  "ruta": null
+ },
+ {
+  "id": "973-2",
+  "pr": 973,
+  "fecha": "2026-12-04T21:01:49Z",
+  "producto": "sumied",
+  "apartado": "Bancos › Sin justificante",
+  "frase": "«No lleva factura» con su motivo y «Pedir la factura» (Uber, Amazon, Repsol: su web; los demás, un borrador que envías tú). Y los fijos de cada mes, con aviso.",
+  "ruta": null
+ },
+ {
+  "id": "973-3",
+  "pr": 973,
+  "fecha": "2026-12-04T21:01:49Z",
+  "producto": "sumied",
+  "apartado": "Bitrix24",
+  "frase": "la tarea «Banco: movimientos sin justificante», preparada cada mañana. Está apagada: en la pantalla se ve lo que escribiría; la enciende Julio.",
+  "ruta": null
+ }
+]

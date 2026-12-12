@@ -1,0 +1,10 @@
+# CW1 · CRM · El canal de WhatsApp (Cloud API de Meta) y la bandeja mínima. Encargo 2 del proyecto «CRM y Renta».
+# Rama claude/project-thread-xqt8o3. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1830  AÑADE: cuatro tablas nuevas (conta_crm_canal_wa, _entrada, _conversacion, _mensaje), sus funciones
+#         (apuntar lo que entra, mandar_mensaje, la cola de envío, la bandeja) y el repaso de cada minuto
+#         (conta-crm-canal-repaso). No cambia nada de lo que existe. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-xqt8o3.sql
+supabase/migrations/20261210T1830_cw1_crm_whatsapp.sql

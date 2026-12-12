@@ -284,6 +284,16 @@ p.s-menu-nota, li.s-menu-nota { padding: var(--s-1) var(--s-2); }
   border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque);
 }
 .cx-franja-demo-punto { opacity: .7; }
+/* A01b · La franja de una empresa inactiva (abierta para mirarla): clara, en ámbar suave, con «Activar». Debajo, la
+   pantalla solo para leer (un fieldset apagado que no ocupa sitio). */
+.cx-franja-inactiva {
+  margin: 0 0 var(--s-3); padding: var(--s-1) var(--s-3);
+  font-size: var(--s-t-s); line-height: 1.4; text-align: center; font-weight: 600;
+  color: var(--s-duda); background: var(--s-duda-fondo);
+  border: var(--s-linea) solid color-mix(in srgb, var(--s-duda) 25%, var(--s-duda-fondo)); border-radius: var(--s-radio-bloque);
+}
+.cx-franja-inactiva-activar { background: none; border: 0; padding: 0; font: inherit; color: var(--s-accion); text-decoration: underline; cursor: pointer; }
+.cx-solo-leer { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
 
 /* Lo que se enfoca o se lleva a la vista no queda debajo de la cabecera fija (WCAG 2.4.11). */
 html:has(.s-cabecera) { scroll-padding-top: 72px; }   /* 3 + 56 + aire: los tokens viven en .cx, no en html */
@@ -319,9 +329,3 @@ html:has(.s-cabecera) { scroll-padding-top: 72px; }   /* 3 + 56 + aire: los toke
 .s-varias-fila[aria-current='true'] { background: var(--s-accion-suave); }
 .s-varias-abierta { font-size: var(--s-t-xs); color: var(--s-accion); font-weight: var(--s-peso-medio); }
 .s-varias-error { color: var(--s-falta); }
-.s-menu-empresas.s-menu-hoja {
-  position: fixed; left: 0; right: 0; bottom: 0; top: auto; min-width: 0; max-height: 80vh; overflow-y: auto;
-  border-radius: var(--s-radio-bloque) var(--s-radio-bloque) 0 0; padding: var(--s-5) var(--s-4) calc(var(--s-5) + env(safe-area-inset-bottom, 0px));
-  box-shadow: var(--s-sombra); z-index: 60;
-}
-.s-hoja-titulo { font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); padding: 0 var(--s-2) var(--s-3); }

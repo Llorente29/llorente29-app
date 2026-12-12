@@ -9,13 +9,11 @@
 // cerrada, NIF, suma por cuenta, resumen sin datos) hablando con el ERP10 simulado de las
 // unitarias (tests/conta/erp10/simulado.ts). En el carril de la e2e, con la cuenta A y su
 // empresa de pruebas, con la sesión del administrador:
-//   1. Con las claves guardadas (la función que las cifra, simulada) y sin código de
-//      empresa: la tarjeta, plegada, dice qué falta, y el paso 3 también, con «Ir a la
-//      conexión con ERP10».
-//   2. En la tarjeta: con el código 102 (una empresa del despacho con otro NIF), «El NIF de
-//      la empresa de ERP10 no es el de esta sociedad»; con el 101, «Conectada con ERP10:
-//      empresa con NIF terminado en …, N líneas desde el 01/10/2026», y debajo lo que hay
-//      por mes con el nombre del tipo que da ERP10 («Por factura»), en singular si es uno.
+//   1. X38 · Con las claves guardadas (la función que las cifra, simulada) y la salida a ERP10 con su código (0007, el de
+//      Ajustes), sin conexión propia de la sociedad: la tarjeta, plegada, dice «Código de empresa 0007».
+//   2. En la tarjeta: el código es el de Ajustes y no se cambia ahí; «Probar» dice «Conectada con ERP10: empresa con NIF
+//      terminado en …, N líneas desde el 01/10/2026», y debajo lo que hay por mes con el nombre del tipo que da ERP10
+//      («Por factura»), en singular si es uno. (El NIF de otra empresa, que para, lo prueban las unitarias del X38.)
 //   3. Plegada, el paso 3 «Comparar con ERP10» lee los saldos del ERP10 simulado (los de
 //      Sumied menos una recibida que le falta): «Comparado con ERP10 (leído ahora, …), a …»
 //      y las tres cuentas de la factura.
@@ -28,10 +26,11 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CARRIL, CUENTA_A, enCarril, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
-import { ClienteErp10, finalDelNif, lineas, porTipo, resumenSinDatos, sumarPorCuenta, type AlmacenToken } from '../../../../supabase/functions/_shared/erp10Cliente'
+import { ClienteErp10, codigoLimpio, finalDelNif, lineas, porTipo, resumenSinDatos, sumarPorCuenta, type AlmacenToken } from '../../../../supabase/functions/_shared/erp10Cliente'
 import { erp10Simulado, type EmpresaSimulada } from '../../../conta/erp10/simulado'
 import { partidasDeLoQueSale, sacarUno, type Envio, type PuertoEscribir, type Resultado } from '../../../../supabase/functions/_shared/erp10Escribir'
 import { pasadaDeLaCola, sacarYApuntar, type PuertoApuntar } from '../../../../supabase/functions/_shared/erp10Sacar'
+import { listaYCodigo } from '../../../../supabase/functions/_shared/erp10Despacho'
 import { carpetaDe, loQueSaleDesdeLaBase, pedidasDelCuerpo } from '../../../../supabase/functions/_shared/erp10DesdeLaBase'
 import { medidaEnTexto, medirParaTraer } from '../../../../supabase/functions/_shared/erp10Medir'
 import { readFileSync } from 'node:fs'
@@ -80,17 +79,22 @@ async function erp10DeMentira(page: Page, s: Sesion, empresas: Record<string, Em
     const b = route.request().postDataJSON() as { company_id: string; accion: string; desde?: string; hasta?: string; documentos?: { serie: string; documento: number }[] }
     const filas = await api<{ company_id: string; external_account_id: string | null; connector: { code: string } }[]>(s, 'GET',
       `account_connector?select=company_id,external_account_id,connector!inner(code)&account_id=eq.${CUENTA_A.id}&scope=eq.company&connector.code=eq.erp10`)
-    const esta = filas.find((f) => f.company_id === b.company_id)
+    // X38 · Como el servidor: el código de Ajustes (la salida a ERP10) manda; sin salida, el de la conexión de la sociedad.
+    const salidas = await api<{ company_id: string; codigo_erp10: string | null }[]>(s, 'GET', `conta_erp10_salida_empresa?select=company_id,codigo_erp10&account_id=eq.${CUENTA_A.id}`)
+    const { lista, codEmpresa } = listaYCodigo(
+      filas.map((f) => ({ id: f.company_id, companyId: f.company_id, codEmpresa: String(f.external_account_id ?? '').trim(), status: 'connected', nif: f.company_id === EMPRESA_A ? nif : null })),
+      salidas.filter((z) => String(z.codigo_erp10 ?? '').trim()).map((z) => ({ companyId: z.company_id, codEmpresa: String(z.codigo_erp10).trim(), nif: z.company_id === EMPRESA_A ? nif : null })), b.company_id)
     const responder = (status: number, cuerpo: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(cuerpo) })
-    if (!esta) return responder(404, { error: 'Esta sociedad no está conectada con ERP10: pon su código de empresa en Integraciones › ERP10 (despacho).' })
+    if (codEmpresa === null) return responder(404, { error: 'Esta sociedad no está conectada con ERP10.' })
     try {
-      const sim = erp10Simulado({ empresas })
+      // La empresa de la prueba (la 101) es la del código que manda (el de Ajustes, 0007, si la salida lo tiene).
+      const sim = erp10Simulado({ empresas: { ...empresas, [codigoLimpio(codEmpresa)]: empresas[codigoLimpio(codEmpresa)] ?? empresas['101'] } })
       const c = new ClienteErp10({
         base: 'https://erp10.invalid', nombreBd: 'DESPACHO_INVENTADO',
         claves: { client_id: 'cliente-inventado', client_secret: 'x', username: 'x', password: 'codigo-inventado' },
-        lista: filas.map((f) => ({ companyId: f.company_id, codEmpresa: String(f.external_account_id ?? ''), nif: f.company_id === EMPRESA_A ? nif : null })),
-        codEmpresa: String(esta.external_account_id ?? ''), almacen: sinToken, fetch: sim.fetch,
+        lista, codEmpresa, almacen: sinToken, fetch: sim.fetch,
       })
+      if (b.accion === 'empresa') return responder(200, { ok: true, ...(await c.empresaAbierta()) })
       if (b.accion === 'medir') {
         await c.probar()
         const m = await medirParaTraer({ get: (r) => c.get(r), ahora: () => Date.now() }, { ejercicio: '2025', codEmpresa: c.codEmpresa })
@@ -288,29 +292,27 @@ for (const tam of TAMANOS) {
     // La función que cifra las claves, simulada: aquí no se guarda ninguna.
     await page.route('**/functions/v1/connector-credentials', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, hasCredentials: true }) }))
 
-    // 1 · Sin código: la tarjeta, plegada, lo dice; el botón de sacar también, y lleva a ella.
+    // 1 · X38 · Con la salida a ERP10, el código es el de Ajustes (0007), aunque la sociedad no tenga conexión propia: la
+    // tarjeta, plegada, lo dice, y el botón de sacar está listo.
     await page.goto('/conta/libros/cierre/salida-erp10', { waitUntil: 'load' })
     await expect(page.getByRole('heading', { name: 'Salida a ERP10', level: 1 })).toBeVisible({ timeout: 40_000 })
     const tarjeta = page.getByRole('region', { name: 'Conexión con ERP10' })
-    await expect(tarjeta).toContainText('Falta el código de empresa de esta sociedad en ERP10', { timeout: 30_000 })
-    await expect(tarjeta.getByRole('button', { name: 'Conectar' })).toHaveAttribute('aria-expanded', 'false')
+    await expect(tarjeta).toContainText('Código de empresa 0007', { timeout: 30_000 })
     const sacar = page.getByRole('button', { name: 'Sacar una para probar' })
-    await expect(sacar).toBeDisabled({ timeout: 30_000 })
-    await expect(page.locator('.cxe-sacar-falta')).toHaveText('Para sacar a ERP10: Falta el código de empresa de esta sociedad en ERP10. Ir a la conexión con ERP10')
+    await expect(sacar).toBeEnabled({ timeout: 30_000 })
     await expect(page.getByRole('button', { name: 'Descargar los ficheros (Excel)' })).toBeEnabled()
     // La cabecera del paso 1 lleva dos (el Excel y «Sacar»): los otros pasos se quedan en su número, sin montarse.
     await expect(page.locator(".cxe-paso:not([aria-current='step']) .cxe-paso-etq").first()).toBeHidden()
     await page.screenshot({ path: `${DIR}/paso1-falta-${tam.width}.png` })
-    await page.locator('.cxe-sacar-falta').getByRole('button', { name: 'Ir a la conexión con ERP10' }).click()
+    await tarjeta.getByRole('button', { name: 'Ver la conexión' }).click()
 
-    // 2 · En la tarjeta: las claves guardadas, y probar con un código que no es y con el suyo.
+    // 2 · En la tarjeta: las claves guardadas; el código, el de Ajustes (aquí no se cambia), y probar.
     await expect(tarjeta.getByRole('button', { name: 'Plegar' })).toHaveAttribute('aria-expanded', 'true')
     await expect(tarjeta).toContainText('Claves guardadas · base del despacho DESPACHO_INVENTADO')
     const codigo = tarjeta.getByRole('textbox', { name: 'Código de empresa en ERP10' })
-    await codigo.fill('102')
-    await tarjeta.getByRole('button', { name: 'Probar' }).click()
-    await expect(tarjeta.getByRole('alert')).toHaveText('El NIF de la empresa de ERP10 no es el de esta sociedad.', { timeout: 30_000 })
-    await codigo.fill('101')
+    await expect(codigo).toHaveValue('0007')
+    await expect(codigo).toBeDisabled()
+    await expect(tarjeta).toContainText('Es el de Ajustes › Salida a ERP10, y se cambia allí.')
     await tarjeta.getByRole('button', { name: 'Probar' }).click()
     const lineasTotal = empresa101.apuntes[0].Detalles.length
     const n = new Intl.NumberFormat('es-ES').format(lineasTotal)
@@ -321,7 +323,7 @@ for (const tam of TAMANOS) {
     await expect(hay).not.toContainText('tipo 1')
     await expect(hay).toContainText(`El último mes con apuntes en ERP10 es ${mesTexto}`)
     await expect(tarjeta).not.toContainText(/token|API|endpoint/)
-    await expect(tarjeta).toContainText('Código de empresa 101')
+    await expect(tarjeta).toContainText('Código de empresa 0007')
     await tarjeta.scrollIntoViewIfNeeded()
     await page.screenshot({ path: `${DIR}/conexion-${tam.width}.png` })
 
@@ -346,7 +348,7 @@ for (const tam of TAMANOS) {
     await expect(sacar).toBeEnabled({ timeout: 30_000 })
     await sacar.click()
     const aviso = page.getByRole('alertdialog', { name: 'Sacar a ERP10' })
-    await expect(aviso).toContainText(new RegExp(`^Va a entrar en ERP10 una sola factura recibida de ${mesTexto}, para probar: la X10-E2E-\\d+ de .+ \\(48,40 €\\)\\. Si algo sale mal, se corrige a mano en ERP10: Sumied no puede borrarlo\\.`))
+    await expect(aviso).toContainText(new RegExp(`Va a entrar en ERP10 \\(empresa 7 · EMPRESA INVENTADA\\) una sola factura recibida de ${mesTexto}, para probar: la X10-E2E-\\d+ de .+ \\(48,40 €\\)\\. Si algo sale mal, se corrige a mano en ERP10: Sumied no puede borrarlo\\.`))
     await page.screenshot({ path: `${DIR}/paso1-confirmar-${tam.width}.png` })
     await aviso.getByRole('button', { name: 'Sacar solo esta para probar' }).click()
     // Pasa sola al paso 3, con lo que ha entrado y su número de ERP10.
@@ -419,7 +421,7 @@ for (const tam of TAMANOS) {
     await expect(sacar).toBeEnabled({ timeout: 30_000 })
     await sacar.click()
     const aviso = page.getByRole('alertdialog', { name: 'Sacar a ERP10' })
-    await expect(aviso).toContainText(new RegExp(`^Va a entrar en ERP10 un solo asiento de ${mesTexto}, para probar: el 4/\\d+ de Sumied, ${concepto} \\(30,25 €\\)\\. Si algo sale mal, se corrige a mano en ERP10: Sumied no puede borrarlo\\.`))
+    await expect(aviso).toContainText(new RegExp(`Va a entrar en ERP10 \\(empresa 7 · EMPRESA INVENTADA\\) un solo asiento de ${mesTexto}, para probar: el 4/\\d+ de Sumied, ${concepto} \\(30,25 €\\)\\. Si algo sale mal, se corrige a mano en ERP10: Sumied no puede borrarlo\\.`))
     await page.screenshot({ path: `${DIR}/paso1-asiento-${tam.width}.png` })
     await aviso.getByRole('button', { name: 'Sacar solo este para probar' }).click()
     await expect(page.getByRole('heading', { name: 'Compara con ERP10' })).toBeVisible({ timeout: 60_000 })
@@ -539,7 +541,7 @@ test('X10e · 1366 × 768 y 1456 × 816: el día del TPV sale por la conexión (
   await page.route('**/functions/v1/connector-credentials', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, hasCredentials: true }) }))
 
   // 1 · La primera vez, un solo día, para probar: cuál, con su rango, y que no se puede borrar. A los dos tamaños.
-  const prueba = new RegExp(`^Va a entrar en ERP10 un solo día del TPV de ${mesTexto}, para probar: el día ${dm(hoy).replace('/', '\\/')}, las facturas \\d+-\\d+ \\([\\d.]+,\\d\\d €\\), con su factura del día y su cobro\\. Si algo sale mal, se corrige a mano en ERP10: Sumied no puede borrarlo\\.`)
+  const prueba = new RegExp(`Va a entrar en ERP10 \\(empresa 7 · EMPRESA INVENTADA\\) un solo día del TPV de ${mesTexto}, para probar: el día ${dm(hoy).replace('/', '\\/')}, las facturas \\d+-\\d+ \\([\\d.]+,\\d\\d €\\), con su factura del día y su cobro\\. Si algo sale mal, se corrige a mano en ERP10: Sumied no puede borrarlo\\.`)
   await page.goto('/conta/libros/cierre/salida-erp10', { waitUntil: 'load' })
   await expect(page.getByRole('heading', { name: 'Salida a ERP10', level: 1 })).toBeVisible({ timeout: 40_000 })
   const aviso = page.getByRole('alertdialog', { name: 'Sacar a ERP10' })

@@ -6,8 +6,9 @@
 
 import { clienteErp10 } from './erp10Despacho.ts'
 import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
-import type { Envio, PuertoEscribir } from './erp10Escribir.ts'
-import type { PuertoApuntar } from './erp10Sacar.ts'
+import { marcarIspInterior } from './erp10IspInterior.ts'
+import type { Envio, PuertoEscribir, Subclase } from './erp10Escribir.ts'
+import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,7 +30,8 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
     leer('conta_erp10_por_salir'), leer('conta_erp10_recibidas_por_salir'), leer('conta_erp10_emitidas_por_salir'),
     leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'),
   ])
-  return { porSalir, recibidas, emitidas, asientos, dias, libroDias, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+  // A30 · Las ISP, si son de España (las únicas que salen por la conexión).
+  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
 }
 
 /**
@@ -43,6 +45,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
   if (!c) return null
   return (mes) => ({
     hoy: hoyMadrid(),
+    empresa: c.cliente.codEmpresa,
     tomar: async (entryId, clase) => {
       const { data, error } = await srv.rpc('conta_erp10_envio_tomar', { p_company: o.companyId, p_entry: entryId, p_clase: clase, p_quien_nombre: o.quien })
       if (error) throw new Error(`no se ha podido coger el asiento: ${error.message}`)
@@ -62,8 +65,10 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       crearSubcuenta: (sc) => c.cliente.crearSubcuenta(sc),
       facturasDelMes: (m) => c.cliente.facturasDelMes(m),
       altaFactura: (fd) => c.cliente.altaFactura(fd),
+      series: () => c.cliente.series(),
       subirDocumento: (d) => c.cliente.subirDocumento(d),
       apuntesDelMes: (m) => c.cliente.apuntesDelMes(m),
+      apuntesDelDia: (d) => c.cliente.apuntesEntre(d, d),
       altaApunte: (ap) => c.cliente.altaApunte(ap),
     },
     // Los números de ERP10 que ya son de otro asiento de Sumied (y el cobro de un día de un solo asiento): un asiento no se enlaza a su gemelo.
@@ -87,4 +92,44 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       await srv.from('conta_erp10_envio').update({ lote_id: lote, cambiado_en: new Date().toISOString() }).eq('entry_id', r.entryId).eq('account_id', o.accountId)
     },
   })
+}
+
+/**
+ * A28 · ¿Ha salido ya a ERP10 una de esta subclase (una recibida con retención) y se ha dado por igualada después en el paso 3?
+ * Sin columna nueva: las recibidas de la sociedad que están en ERP10 y cuyo asiento lleva una 4751 (la retención), desde que la
+ * sociedad sale a ERP10. La primera, la más antigua; igualada, si hay un igualado posterior.
+ * A30 · La recibida con inversión del sujeto pasivo, igual: por la 477 de su asiento (el IVA autoliquidado). Una recibida que no
+ * es ISP no lleva 477 (leerRecibida no la deja salir), y la intracomunitaria no sale por la conexión: la que está en ERP10 con
+ * 477 es una ISP interior.
+ */
+/** A30b · Desde cuándo vale la prueba de la ISP (la forma con ProrrataIva). */
+export const ISP_PRUEBA_DESDE = '2026-12-05T17:30:00Z'
+
+const CUENTA_DE_LA_SUBCLASE: Record<Subclase, { cuenta: string; que: string; desde?: string }> = {
+  recibida_retencion: { cuenta: '4751%', que: 'llevan retención' },
+  // A30b · Desde aquí la ISP se manda distinta (con ProrrataIva): la prueba de antes (la 2/418, que salió sin su 477 y QBO
+  // completó a mano) no vale para esta forma. Cuenta como primera la primera ISP mandada desde esta fecha.
+  recibida_isp: { cuenta: '477%', que: 'son de inversión del sujeto pasivo', desde: ISP_PRUEBA_DESDE },
+}
+export async function subclaseProbada(db: Db, o: { accountId: string; companyId: string }, sub: Subclase): Promise<Probada> {
+  const marca = CUENTA_DE_LA_SUBCLASE[sub]
+  if (!marca) return { primera: null, igualada: false }
+  const { data: z } = await db.from('conta_erp10_salida_empresa').select('desde').eq('company_id', o.companyId).eq('account_id', o.accountId).maybeSingle()
+  let q = db.from('journal_ledger').select('entry_id').eq('company_id', o.companyId).eq('account_id', o.accountId).like('account_code', marca.cuenta)
+  if (z?.desde) q = q.gte('entry_date', z.desde)
+  const { data: ls, error: e1 } = await q.limit(5000)
+  if (e1) throw new Error(`no se ha podido leer qué recibidas ${marca.que}: ${e1.message}`)
+  const ids = [...new Set(((ls ?? []) as { entry_id: string }[]).map((l) => l.entry_id))]
+  let primera: string | null = null
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await db.from('conta_erp10_envio').select('creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
+      .eq('clase', 'recibida').eq('estado', 'en_erp10').in('entry_id', ids.slice(i, i + 100)).gte('creado_en', marca.desde ?? '1970-01-01T00:00:00Z').order('creado_en', { ascending: true }).limit(1)
+    if (error) throw new Error(`no se ha podido leer lo que ya ha salido a ERP10: ${error.message}`)
+    const c = ((data ?? []) as { creado_en: string }[])[0]?.creado_en ?? null
+    if (c && (!primera || c < primera)) primera = c
+  }
+  if (!primera) return { primera: null, igualada: false }
+  const { data: ig, error: e2 } = await db.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', primera).limit(1)
+  if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
+  return { primera, igualada: ((ig ?? []) as unknown[]).length > 0 }
 }

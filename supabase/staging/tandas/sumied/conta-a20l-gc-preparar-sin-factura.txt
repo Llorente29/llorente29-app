@@ -1,0 +1,3 @@
+# A20l · la prueba en ROLLBACK de la 1200.
+supabase/migrations/20261209T1200_a20l_gc_preparar_sin_factura.sql
+supabase/staging/sql/20261209_a20l_gc_preparar_sin_factura_prueba.sql

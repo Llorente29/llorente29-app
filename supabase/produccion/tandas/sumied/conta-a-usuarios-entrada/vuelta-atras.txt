@@ -1,0 +1,2 @@
+# Usuarios y entrada · la vuelta atrás de la 0100.
+supabase/vuelta-atras/20261211T0100_a_usuarios_entrada.down.sql

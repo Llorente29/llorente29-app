@@ -11,7 +11,7 @@
 // Lo decide el servidor con lo que hay en la base y en Cegid en ese momento; la pantalla solo lo pide.
 
 import { ClienteDiezRec } from "../_shared/diezRec.ts";
-import { conceptoDeCodigo, cuerpoIncidencia } from "../_shared/cegidMandar.ts";
+import { conceptoDeCodigo, cuerpoIncidencia, lineaDeFila, tablaDeEmpresa } from "../_shared/cegidMandar.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -28,7 +28,7 @@ export interface Contexto { srv: Srv; sb: Srv; api: ClienteDiezRec; companyId: s
 async function mandadas(c: Contexto, retiradas: boolean): Promise<Fila[]> {
   const filas: Fila[] = [];
   for (let i = 0; ; i += 1000) {
-    let q = c.srv.from("conta_cegid_incidencia").select("id, gc_cobro_id, cliente, incidencia, concepto, serie, texto, base, total, retirada_incidencia")
+    let q = c.srv.from("conta_cegid_incidencia").select("id, gc_cobro_id, cliente, incidencia, concepto, serie, texto, base, total, retirada_incidencia, cantidad, precio, retencion_cent")
       .eq("company_id", c.companyId).eq("mes", c.mes).eq("estado", "mandada");
     q = retiradas ? q.not("retirada_at", "is", null) : q.is("retirada_at", null);
     const { data, error } = await q.order("id").range(i, i + 999);
@@ -117,7 +117,9 @@ export async function retirarOVolver(accion: "retirar" | "volver_a_mandar", c: C
   if (malas.length) return json({ error: `${malas.length} líneas retiradas no tienen concepto, texto o base: no se manda nada (${malas.slice(0, 5).map((f) => f.gc_cobro_id).join(", ")}).` }, 409);
   let hechas = 0;
   for (const f of filas) {
-    const linea = { gcId: String(f.gc_cobro_id), concepto: conceptoDeCodigo(String(f.concepto))!, texto: String(f.texto), fecha: "", baseCent: cent(f.base), totalCent: cent(f.total) };
+    // A01 · Con la tabla de la empresa; en una persona física, con su retención (la de su base y su total). A09 · Una línea
+    // partida como Cegid, con su cantidad, su precio y su retención guardados (lineaDeFila).
+    const linea = lineaDeFila(f, tablaDeEmpresa(c.companyId))!;
     try {
       const r = await c.api.crearIncidencia(cuerpoIncidencia(Number(f.cliente), linea, c.mes));
       const { error } = await c.srv.from("conta_cegid_incidencia").update({ incidencia: r.incidencia, retirada_at: null, retirada_por: null }).eq("id", f.id);

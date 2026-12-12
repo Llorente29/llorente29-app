@@ -17,6 +17,7 @@
 // company_account.kind / plain_name / template_code / plan (12/10).
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { AsientoDiario, ApunteDiario, CierreMes, EstadoAsiento, FuenteCierre, LineaMano } from '@/modules/conta/lib/diario'
 import { finDeMes, importeMano, nombreDeUso } from '@/modules/conta/lib/diario'
 import type { Confianza, OrigenAsiento, Razon, Serie } from '@/modules/conta/lib/libro'
@@ -168,10 +169,9 @@ export interface CuentaPlan { id: string; code: string; nombre: string; oficial:
 
 /** Las cuentas de apunte del plan (las que no tienen hijas), sin las cerradas: lo que se puede elegir. */
 export async function cuentasDeApunte(accountId: string, companyId: string): Promise<CuentaPlan[]> {
-  const { data, error } = await tabla('company_account').select('id, code, name, kind, plain_name, status')
-    .eq('account_id', accountId).eq('company_id', companyId)
-  if (error) throw new Error(mensaje('No se ha podido leer el plan', error))
-  const todas = (data ?? []) as Fila[]
+  // A25: el plan entero, aunque pase de 1.000 cuentas.
+  const todas = await leerTodas<Fila>((a, b) => tabla('company_account').select('id, code, name, kind, plain_name, status')
+    .eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'el plan')
   const codigos = todas.map((f) => String(f.code))
   return todas
     .filter((f) => f.status !== 'cerrada' && !codigos.some((c) => c.length > String(f.code).length && c.startsWith(String(f.code))))

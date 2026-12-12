@@ -6,6 +6,7 @@
 // llama y devuelven lo que ha pasado para que la pantalla lo diga.
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { Papel, Tercero } from '@/modules/conta/lib/terceros'
 import type { LiquidacionPlataforma } from '@/modules/conta/lib/liquidaciones'
 import type { FilaLiquidacion } from '@/modules/conta/lib/lectorLiquidaciones'
@@ -48,8 +49,9 @@ export interface PapelGuardado {
 
 export async function listarTercerosBase(accountId: string): Promise<{ terceros: (Tercero & { supplierId: string | null })[]; papeles: Map<string, PapelGuardado[]> }> {
   const [parties, roles] = await Promise.all([
-    leer(tabla('party').select('id, name, tax_id, archived_at, archived_note').eq('account_id', accountId).order('name'), 'los terceros'),
-    leer(tabla('party_role').select('party_id, role, supplier_id, channel_id, settlement_every, commission_pct, contribution_kinds, platform_model, payout_days_after, payout_margin_days').eq('account_id', accountId), 'si son cliente, proveedor, plataforma o socio'),
+    // A25: todos los terceros y sus papeles, aunque pasen de 1.000.
+    leerTodas((a, b) => tabla('party').select('id, name, tax_id, archived_at, archived_note').eq('account_id', accountId).order('name').order('id').range(a, b), 'los terceros'),
+    leerTodas((a, b) => tabla('party_role').select('party_id, role, supplier_id, channel_id, settlement_every, commission_pct, contribution_kinds, platform_model, payout_days_after, payout_margin_days').eq('account_id', accountId).order('id').range(a, b), 'si son cliente, proveedor, plataforma o socio'),
   ])
   const papeles = new Map<string, PapelGuardado[]>()
   for (const r of roles) {
@@ -276,8 +278,9 @@ export async function cargarFichaTercero(accountId: string, companyId: string | 
 /** Sus cuentas: como cliente (entity customer), como proveedor (su supplier) y la de pago (una 43 para compensar). */
 async function cuentasDeTercero(accountId: string, companyId: string, partyId: string, supplierId: string | null) {
   const [cuentas, enlaces] = await Promise.all([
-    leer(tabla('company_account').select('id, code, name, template_code, source, status').eq('account_id', accountId).eq('company_id', companyId).order('code'), 'las cuentas'),
-    leer(tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId), 'los enlaces'),
+    // A25: el plan y los enlaces, enteros (más de 1.000 en una empresa grande).
+    leerTodas((a, b) => tabla('company_account').select('id, code, name, template_code, source, status').eq('account_id', accountId).eq('company_id', companyId).order('code').order('id').range(a, b), 'las cuentas'),
+    leerTodas((a, b) => tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'los enlaces'),
   ])
   const porId = new Map(cuentas.map((c) => [String(c.id), c]))
   const suyas: CuentaDeTercero[] = []

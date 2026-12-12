@@ -209,7 +209,9 @@ test('el recorrido entero: invitación, entrada, alta con plan y banco, Diez des
   // ── 3 · El alta con su plan y su banco ────────────────────────────────────
   // Sin empresa, el Inicio lleva al alta: es donde aterriza la primera vez.
   await expect(page).toHaveURL(/\/conta\/alta$/, { timeout: 20_000 })
-  await expect(page.locator('.cx-alta-logo')).toHaveText('Contabilidad')
+  // Desde K10 (#773) la cabecera lleva el logo (LogoHorizontal), no el nombre escrito: se mira su nombre accesible.
+  // Su texto no vale: sin fichero de logo, el cuadrado con la inicial («C») va delante del nombre («CContabilidad»).
+  await expect(page.locator('.cx-alta-logo').getByRole('img', { name: 'Contabilidad', exact: true })).toBeVisible()
   await expect(log(page).getByText(/NIF/).last()).toBeVisible()
   await sinFolvy(page, 'el alta')
   const nif = cifInventado()

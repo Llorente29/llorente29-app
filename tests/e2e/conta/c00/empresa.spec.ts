@@ -191,10 +191,12 @@ test('cuenta A: la ficha basta para presentar el 200 y depositar las cuentas', a
   await page.getByLabel('Inscripción', { exact: true }).fill('1.ª')
   await page.getByLabel('Teléfono de la empresa').fill('910000000')
   await page.getByLabel('Correo de avisos de notificaciones (DEHú)').fill('no-es-un-correo')
-  await page.getByRole('button', { name: 'Guardar' }).click()
+  // Cada «Guardar», el de su formulario: en Ajustes hay más de uno a la vez (p. ej. el de «Salida a ERP10»).
+  const formQuien = page.getByRole('form', { name: 'Cambiar quién eres' })
+  await formQuien.getByRole('button', { name: 'Guardar' }).click()
   await expect(page.getByText('Ese correo no tiene buena pinta: falta la @ o el dominio.')).toBeVisible()
   await page.getByLabel('Correo de avisos de notificaciones (DEHú)').fill('avisos@prueba.folvy.test')
-  await page.getByRole('button', { name: 'Guardar' }).click()
+  await formQuien.getByRole('button', { name: 'Guardar' }).click()
   await expect(quien.getByText('15/01/2020')).toBeVisible()
   await expect(quien.getByText('Madrid · tomo 40000, folio 1, hoja M-700000, inscripción 1.ª')).toBeVisible()
 
@@ -204,7 +206,7 @@ test('cuenta A: la ficha basta para presentar el 200 y depositar las cuentas', a
   await page.getByLabel('Plantilla media fija').fill('3')
   await page.getByLabel('Plantilla media no fija').fill('1,5')
   await page.getByLabel('¿Cuentas auditadas?').selectOption('no')
-  await page.getByRole('button', { name: 'Guardar' }).click()
+  await page.getByRole('form', { name: /^Plantilla y auditoría de / }).getByRole('button', { name: 'Guardar' }).click()
   await expect(page.getByText('3 fija · 1,5 no fija')).toBeVisible()
 
   // Socios: la administradora firma las cuentas y tiene su NIF.
@@ -213,7 +215,7 @@ test('cuenta A: la ficha basta para presentar el 200 y depositar las cuentas', a
   await socios.getByRole('button', { name: 'Cambiar Marta Ruiz Sanz' }).click()
   await page.getByLabel('NIF (si quieres)').fill('00000000T')
   await page.getByLabel('Firma las cuentas anuales').selectOption('si')
-  await page.getByRole('button', { name: 'Guardar' }).click()
+  await page.getByRole('form', { name: 'Cambiar Marta Ruiz Sanz' }).getByRole('button', { name: 'Guardar' }).click()
   await expect(socios.getByText(/firma las cuentas/)).toBeVisible()
 
   // Lo puesto sale como hecho en «Para presentar».

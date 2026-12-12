@@ -1,0 +1,11 @@
+[
+ {
+  "id": "996-1",
+  "pr": 996,
+  "fecha": "2026-12-05T21:02:26Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "ya lee los ficheros exportados de ERP10. Antes daba error al importar y no entraba ninguna empresa.",
+  "ruta": null
+ }
+]

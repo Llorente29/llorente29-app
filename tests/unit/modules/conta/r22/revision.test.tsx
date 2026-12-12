@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { armarRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/borradores'
-import { avance, estadoDe, fraseAvance, type RevisionGuardada } from '@/modules/conta/gestoria/r22/revision'
+import { avance, conAvisosSinRevisar, estadoDe, filtrarFacturas, fraseAvance, siguienteSinRevisar, sinRevisar, type RevisionGuardada } from '@/modules/conta/gestoria/r22/revision'
 import { RevisarFacturas, type PropsRevisarFacturas } from '@/modules/conta/gestoria/r22/RevisarFacturas'
 import { FacturarMes, type PropsFacturarMes } from '@/modules/conta/gestoria/r21/FacturarMes'
 import { cuadreDelMes, pasoCuatro, pasosDelMes } from '../../../../../supabase/functions/_shared/factura/facturarMes'
@@ -73,7 +73,7 @@ describe('R22b · los botones de cada factura', () => {
     const h = pinta({ revisiones: new Map([bien(101, 12100)]) })
     expect(h).toContain('data-prueba="avance-texto">Revisadas 1 de 2<')
     expect(h).toContain('data-estado="bien"')
-    expect(h).toContain('<strong>Está bien.</strong> Lo dijo Persona de Prueba el 28/11, 11:15.')
+    expect(h).toContain('<strong>Está bien.</strong> Lo dijo Persona de Prueba el 28/11 11:15.')
   })
   it('«Hay un error»: la factura lo dice con su frase, sale en Pendientes y no deja dar el visto bueno', () => {
     const h = pinta({ revisiones: new Map([bien(102, 18150), mal(101, 12100, 'El texto dice octubre y es noviembre.')]) })
@@ -99,7 +99,7 @@ describe('R22b · los botones de cada factura', () => {
     // Si lo revisado no es lo del paso 4, no.
     expect(pinta({ revisiones: todas, paso4: { totalCent: 30251, facturas: 2 } })).not.toContain('data-prueba="dar-visto-bueno"')
     // Con el visto bueno ya dado, lo dice (y se puede volver a dar: el nuevo sustituye al de antes).
-    expect(pinta({ revisiones: todas, vistoBueno: { quien: 'Persona de Prueba', at: AT } })).toContain('El visto bueno ya está dado: Persona de Prueba, el 28/11, 11:15.')
+    expect(pinta({ revisiones: todas, vistoBueno: { quien: 'Persona de Prueba', at: AT } })).toContain('El visto bueno ya está dado: Persona de Prueba, el 28/11 11:15.')
   })
   it('desde Pendientes, abre en la factura con error; y el logo de la empresa (sin él, ningún logo)', () => {
     expect(pinta({ inicial: '1|102' })).toContain('Factura 2 de 2')
@@ -126,5 +126,61 @@ describe('R22b · las facturas con error, en Pendientes de «Facturar el mes»',
     expect(renderToStaticMarkup(<FacturarMes {...p} />)).toContain('>Pendientes: 0</button>')
     const h = renderToStaticMarkup(<FacturarMes {...p} conError={[{ clave: '1|101', cliente: 'Construcciones Ficticias, S.A. (101)', importeCent: 12100, frase: 'Otro mes.', quien: null }]} alVerFactura={nada} />)
     expect(h).toContain('>Pendientes: 0 · 1 factura con error</button>')
+  })
+})
+
+// R23r (30/11) · Lo único pendiente es lo que falta por revisar. Una factura con «Está bien» sobre su importe actual no
+// vuelve a pedir que se mire: sus avisos no cuentan en «Con avisos», ni en los filtros, ni en la lista; en su panel, en gris.
+describe('R23r · «Sin revisar (N)» y los avisos ya vistos', () => {
+  // La 102 tiene avisos («sin facturas anteriores»); la 101, también (no hay anteriores): las dos.
+  const conAvisos = revision.facturas.filter((f) => f.avisos.length)
+  it('sin revisar: las dos; con avisos: las que faltan por revisar y tienen avisos', () => {
+    expect(conAvisos).toHaveLength(2)
+    expect(sinRevisar(revision.facturas, new Map()).map((f) => f.cliente.codigo)).toEqual([101, 102])
+    expect(conAvisosSinRevisar(revision.facturas, new Map()).map((f) => f.cliente.codigo)).toEqual([101, 102])
+  })
+  it('revisar una factura con avisos: los contadores bajan y no vuelve a salir', () => {
+    const revs = new Map([bien(102, 18150)])
+    expect(sinRevisar(revision.facturas, revs).map((f) => f.cliente.codigo)).toEqual([101])
+    expect(conAvisosSinRevisar(revision.facturas, revs).map((f) => f.cliente.codigo)).toEqual([101])
+    expect(filtrarFacturas(revision.facturas, revs, 'sin_revisar', '').map((f) => f.cliente.codigo)).toEqual([101])
+    expect(filtrarFacturas(revision.facturas, revs, 'con_avisos', '').map((f) => f.cliente.codigo)).toEqual([101])
+    expect(filtrarFacturas(revision.facturas, revs, 'todas', '').map((f) => f.cliente.codigo)).toEqual([101, 102])
+    const h = pinta({ revisiones: revs })
+    expect(h).toMatch(/data-prueba="sin-revisar"[^>]*>Sin revisar \(1\)</)
+    expect(h).toContain('>Con avisos (1)<')
+  })
+  it('la que cambió de importe después de revisarla vuelve a «Sin revisar»', () => {
+    const revs = new Map([bien(101, 12100), bien(102, 18000)])
+    expect(sinRevisar(revision.facturas, revs).map((f) => f.cliente.codigo)).toEqual([102])
+  })
+  it('todas revisadas: «No queda ninguna sin revisar», sin la píldora de avisos; y con el filtro, la lista vacía lo dice', () => {
+    const revs = new Map([bien(101, 12100), bien(102, 18150)])
+    const h = pinta({ revisiones: revs })
+    expect(h).toMatch(/data-prueba="sin-revisar"[^>]*>No queda ninguna sin revisar</)
+    expect(h).not.toContain('data-prueba="con-avisos"')
+    expect(filtrarFacturas(revision.facturas, revs, 'sin_revisar', '')).toEqual([])
+  })
+  it('después de «Está bien», la siguiente que falta por revisar (detrás y, si no, delante); ninguna, null', () => {
+    expect(siguienteSinRevisar(revision.facturas, new Map(), '1|101')).toBe('1|102')
+    expect(siguienteSinRevisar(revision.facturas, new Map(), '1|102')).toBe('1|101')
+    expect(siguienteSinRevisar(revision.facturas, new Map([bien(101, 12100)]), '1|102')).toBeNull()
+  })
+  it('en el panel de una factura bien, los avisos en gris: «Visto por … el …», sin la marca ámbar en sus líneas', () => {
+    const h = pinta({ revisiones: new Map([bien(101, 12100)]) })
+    expect(h).toContain('data-prueba="avisos-factura" data-visto="si"')
+    expect(h).toContain('Avisos ya vistos')
+    expect(h).toContain('Visto por Persona de Prueba el 28/11. No hace falta volver a mirarlos.')
+    expect(h).not.toContain('data-marca="si"')
+  })
+  it('revisada al decidir: «Revisada al decidir: …» con quién lo decidió y cuándo (la fecha de la decisión)', () => {
+    const r: RevisionGuardada = { ...bien(101, 12100)[1], quien: 'Persona de Prueba (decisión del 30/11)', at: '2026-11-30T18:24:00Z',
+      porDecision: 'Revisada al decidir: un cobro del banco', decisionAt: '2026-11-30T12:10:00Z' }
+    const revs = new Map([[101, r]])
+    expect(estadoDe(revision.facturas[0], revs)).toEqual({ que: 'bien', quien: r.quien, at: '2026-11-30T12:10:00Z', porDecision: r.porDecision })
+    expect(sinRevisar(revision.facturas, revs).map((f) => f.cliente.codigo)).toEqual([102])
+    const h = pinta({ revisiones: revs })
+    expect(h).toContain('<strong>Revisada al decidir:</strong> un cobro del banco. Lo decidió Persona de Prueba (decisión del 30/11).')
+    expect(h).toContain('Visto por Persona de Prueba (decisión del 30/11).')
   })
 })

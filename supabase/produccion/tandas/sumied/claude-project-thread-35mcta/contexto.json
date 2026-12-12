@@ -1,0 +1,71 @@
+{
+ "_que": "CRM03 · Las automatizaciones (1955, paso 2) sobre el núcleo ya aplicado (1830 y 1832, #1098) · contexto medido en la BASE LOCAL con la estructura de staging y el núcleo puesto, en SOLO LECTURA: no en producción. La 1955 solo añade tablas y funciones conta_crm_* nuevas y dos trabajos de pg_cron. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-10T19:53Z",
+ "tanda": {
+  "supabase/migrations/20261210T1955_crm03_automatizaciones.sql": "7eb8ac956766fb908e4d6277015faa86"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_actividad",
+   "public.conta_crm_atributo",
+   "public.conta_crm_borrado",
+   "public.conta_crm_embudo",
+   "public.conta_crm_evento",
+   "public.conta_crm_objeto",
+   "public.conta_crm_paso",
+   "public.conta_crm_plantilla",
+   "public.conta_crm_registro",
+   "public.conta_crm_rol",
+   "public.conta_crm_tarea",
+   "public.conta_crm_vista"
+  ],
+  "funciones": [
+   "public._conta_crm_actividad_despues()",
+   "public._conta_crm_actividad_inmutable()",
+   "public._conta_crm_correo(text)",
+   "public._conta_crm_equipo_de(uuid,uuid)",
+   "public._conta_crm_es_admin(uuid)",
+   "public._conta_crm_mi_equipo()",
+   "public._conta_crm_mi_rol()",
+   "public._conta_crm_origen()",
+   "public._conta_crm_puede(uuid,uuid,text,boolean)",
+   "public._conta_crm_registro_antes()",
+   "public._conta_crm_registro_despues()",
+   "public._conta_crm_regla()",
+   "public._conta_crm_tarea_antes()",
+   "public._conta_crm_tarea_despues()",
+   "public._conta_crm_tel(text)",
+   "public.conta_crm_aplicar_plantilla(uuid,text)",
+   "public.conta_crm_archivar(uuid,text)",
+   "public.conta_crm_buscar_registro_por_contacto(uuid,text,text)",
+   "public.conta_crm_crear_embudo(uuid,text,text,text,jsonb)",
+   "public.conta_crm_crear_objeto(uuid,text,text,text,text,jsonb,text)",
+   "public.conta_crm_crear_registro(uuid,text,jsonb,text)",
+   "public.conta_crm_mover(uuid,uuid,text)",
+   "public.conta_crm_purgar(uuid,uuid)",
+   "public.conta_crm_recuperar(uuid,text)",
+   "public.conta_crm_registrar_actividad(uuid,uuid,text,jsonb,text)"
+  ],
+  "filas": {
+   "public.conta_crm_actividad": 0,
+   "public.conta_crm_atributo": 0,
+   "public.conta_crm_borrado": 0,
+   "public.conta_crm_embudo": 0,
+   "public.conta_crm_evento": 0,
+   "public.conta_crm_objeto": 0,
+   "public.conta_crm_paso": 0,
+   "public.conta_crm_plantilla": 0,
+   "public.conta_crm_registro": 19308,
+   "public.conta_crm_rol": 0,
+   "public.conta_crm_tarea": 0,
+   "public.conta_crm_vista": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

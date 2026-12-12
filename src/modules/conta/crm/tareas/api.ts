@@ -1,0 +1,201 @@
+// src/modules/conta/crm/tareas/api.ts
+//
+// CRM05 · Lo que las tareas y los comentarios internos piden a la base (20261211T2010). Todo con la RLS de quien
+// llama: cada uno ve las tareas que puede ver y los comentarios de lo que ve. Los comentarios son los mismos para una
+// tarea, una conversación de la bandeja y una ficha.
+import { supabase } from '@/lib/supabase'
+import { hayBase, mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import {
+  rutaArchivo, type ArchivoAdjunto, type Comentario, type EstadoTarea, type FiltroTareas, type NuevaTarea, type Objeto, type TareaFila, type Vista,
+} from '@/modules/conta/crm/tareas/modelo'
+
+export const BUCKET = 'conta-crm'
+
+export const leerTareas = (cuenta: string, vista: Vista, filtro: FiltroTareas = {}, limite = 500) =>
+  rpc<TareaFila[]>('conta_crm_tareas', { p_cuenta: cuenta, p_vista: vista, p_filtro: filtro, p_limite: limite })
+
+export const crearTarea = (cuenta: string, datos: NuevaTarea) =>
+  rpc<string>('conta_crm_tarea_crear', { p_cuenta: cuenta, p_datos: datos })
+
+export const crearDesdePlantilla = (plantilla: string, datos: Partial<NuevaTarea> = {}) =>
+  rpc<string>('conta_crm_tarea_desde_plantilla', { p_plantilla: plantilla, p_datos: datos })
+
+export const ponerPlantillasDeSerie = (cuenta: string, sector: string) =>
+  rpc<number>('conta_crm_tarea_plantillas_de_serie', { p_cuenta: cuenta, p_sector: sector })
+
+/** Cambiar campos de una tarea (estado, fecha, responsable…). Los disparadores dejan la línea en su chat. */
+export async function cambiarTarea(id: string, cambios: Partial<{
+  titulo: string; detalle: string | null; estado: EstadoTarea; prioridad: number; vence_at: string | null; empieza_at: string | null
+  responsable_id: string | null; etiquetas: string[]; estimado_min: number | null; pide_aprobacion: boolean
+  esperando_motivo: string | null; esperando_hasta: string | null; repetir: unknown; orden: number | null
+}>): Promise<void> {
+  const { data, error } = await tabla('conta_crm_tarea').update(cambios).eq('id', id).select('id')
+  if (error) throw new Error(mensaje('No se pudo cambiar la tarea', error))
+  if (!data?.length) throw new Error('No puedes cambiar esta tarea.')
+}
+
+export const revisarTarea = (id: string, acepta: boolean, comentario?: string) =>
+  rpc<EstadoTarea>('conta_crm_tarea_revisar', { p_tarea: id, p_acepta: acepta, p_comentario: comentario ?? null })
+
+export const cronometro = (tarea: string | null, accion: 'empezar' | 'parar') =>
+  rpc<number | null>('conta_crm_tarea_cronometro', { p_tarea: tarea, p_accion: accion })
+
+// ── Comentarios internos (tarea, conversación o ficha) ─────────────────────────────────────────────────────────────
+
+export const leerComentarios = (objeto: Objeto, id: string, antes?: string) =>
+  rpc<Comentario[]>('conta_crm_comentarios', { p_objeto: objeto, p_id: id, p_antes: antes ?? null, p_limite: 100 })
+
+export async function comentar(cuenta: string, objeto: Objeto, id: string, texto: string,
+                               extra: { menciones?: string[]; equipos?: string[]; respuestaA?: string } = {}): Promise<string> {
+  const { data, error } = await tabla('conta_crm_comentario')
+    .insert({ account_id: cuenta, objeto, objeto_id: id, texto, menciones: extra.menciones ?? [],
+              menciona_equipos: extra.equipos ?? [], respuesta_a: extra.respuestaA ?? null })
+    .select('id').single()
+  if (error) throw new Error(mensaje('No se pudo enviar el comentario', error))
+  return (data as { id: string }).id
+}
+
+export async function editarComentario(id: string, texto: string): Promise<void> {
+  const { error } = await tabla('conta_crm_comentario').update({ texto }).eq('id', id)
+  if (error) throw new Error(mensaje('No se pudo editar el comentario', error))
+}
+
+export async function borrarComentario(id: string): Promise<void> {
+  const { error } = await tabla('conta_crm_comentario').update({ borrado_at: new Date().toISOString() }).eq('id', id)
+  if (error) throw new Error(mensaje('No se pudo borrar el comentario', error))
+}
+
+export const reaccionar = (comentario: string, emoji: string) =>
+  rpc<Record<string, string[]>>('conta_crm_reaccionar', { p_comentario: comentario, p_emoji: emoji })
+
+export const marcarLeido = (objeto: Objeto, id: string) => rpc<void>('conta_crm_marcar_leido', { p_objeto: objeto, p_id: id })
+
+export const sinLeer = (objeto: Objeto, ids: string[]) =>
+  rpc<{ objeto_id: string; sin_leer: number }[]>('conta_crm_sin_leer', { p_objeto: objeto, p_ids: ids })
+
+export const notasDeFicha = (registro: string) =>
+  rpc<{ id: string; objeto: Objeto; objeto_id: string; autor_id: string | null; autor: string; texto: string; creado_at: string; archivos: number }[]>(
+    'conta_crm_notas_de_ficha', { p_registro: registro, p_limite: 200 })
+
+// ── Archivos (bucket privado conta-crm) ────────────────────────────────────────────────────────────────────────────
+
+/** Sube un archivo y lo apunta en conta_crm_archivo (de la cosa, y del comentario si va en uno). */
+export async function subirArchivo(cuenta: string, objeto: Objeto, id: string, archivo: File, comentario?: string): Promise<string> {
+  hayBase()
+  const ruta = rutaArchivo(cuenta, objeto, id, archivo.name, crypto.randomUUID())
+  const { error: e1 } = await supabase!.storage.from(BUCKET).upload(ruta, archivo, { contentType: archivo.type || undefined })
+  if (e1) throw new Error(`No se pudo subir «${archivo.name}»: ${e1.message}`)
+  const { data, error } = await tabla('conta_crm_archivo')
+    .insert({ account_id: cuenta, objeto, objeto_id: id, comentario_id: comentario ?? null, ruta, nombre: archivo.name,
+              tipo_mime: archivo.type || null, bytes: archivo.size })
+    .select('id').single()
+  if (error) throw new Error(mensaje(`No se pudo apuntar «${archivo.name}»`, error))
+  return (data as { id: string }).id
+}
+
+/** Un enlace de descarga de 10 minutos. */
+export async function enlaceArchivo(ruta: string, nombre?: string): Promise<string> {
+  hayBase()
+  const { data, error } = await supabase!.storage.from(BUCKET).createSignedUrl(ruta, 600, nombre ? { download: nombre } : undefined)
+  if (error || !data) throw new Error(`No se pudo abrir el archivo: ${error?.message ?? 'sin enlace'}`)
+  return data.signedUrl
+}
+
+export async function borrarArchivo(id: string): Promise<void> {
+  const { error } = await tabla('conta_crm_archivo').update({ borrado_at: new Date().toISOString() }).eq('id', id)
+  if (error) throw new Error(mensaje('No se pudo quitar el archivo', error))
+}
+
+// ── Lo que cuelga de una tarea (entrega 2: el panel) ───────────────────────────────────────────────────────────────
+
+export interface TareaEntera {
+  id: string; account_id: string; titulo: string; detalle: string | null; estado: EstadoTarea | null; prioridad: number
+  vence_at: string | null; empieza_at: string | null; responsable_id: string | null; creada_por: string | null
+  registro_id: string | null; conversacion_id: string | null; padre_id: string | null; etiquetas: string[]
+  estimado_min: number | null; pide_aprobacion: boolean; esperando_motivo: string | null; esperando_hasta: string | null
+  hecha_at: string | null; archivado_at: string | null; creado_at: string
+}
+export interface Punto { id: string; lista: string; orden: number; texto: string; responsable_id: string | null; vence_at: string | null; hecho_at: string | null }
+export interface PersonaTarea { user_id: string; papel: 'colaborador' | 'observador' }
+export interface Dependencia { depende_de: string; titulo: string; estado: EstadoTarea }
+
+async function leer<T>(consulta: PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<T> {
+  const { data, error } = await consulta
+  if (error) throw new Error(mensaje(`No se pudo leer ${que}`, error))
+  return data as T
+}
+
+export const leerTarea = (id: string) =>
+  leer<TareaEntera | null>(tabla('conta_crm_tarea').select('*').eq('id', id).maybeSingle(), 'la tarea')
+
+export const leerPuntos = (tarea: string) =>
+  leer<Punto[]>(tabla('conta_crm_tarea_punto').select('id, lista, orden, texto, responsable_id, vence_at, hecho_at')
+    .eq('tarea_id', tarea).order('lista').order('orden').order('creado_at'), 'la lista de verificación')
+
+export async function ponerPunto(cuenta: string, tarea: string, texto: string, orden: number): Promise<void> {
+  const { error } = await tabla('conta_crm_tarea_punto').insert({ account_id: cuenta, tarea_id: tarea, texto, orden })
+  if (error) throw new Error(mensaje('No se pudo añadir el punto', error))
+}
+
+export async function cambiarPunto(id: string, cambios: Partial<Pick<Punto, 'texto' | 'hecho_at' | 'responsable_id' | 'vence_at'>>): Promise<void> {
+  const { data, error } = await tabla('conta_crm_tarea_punto').update(cambios).eq('id', id).select('id')
+  if (error) throw new Error(mensaje('No se pudo cambiar el punto', error))
+  if (!data?.length) throw new Error('No puedes cambiar esta lista.')
+}
+
+export async function quitarPunto(id: string): Promise<void> {
+  const { error } = await tabla('conta_crm_tarea_punto').delete().eq('id', id)
+  if (error) throw new Error(mensaje('No se pudo quitar el punto', error))
+}
+
+export const leerPersonas = (tarea: string) =>
+  leer<PersonaTarea[]>(tabla('conta_crm_tarea_persona').select('user_id, papel').eq('tarea_id', tarea), 'quién está en la tarea')
+
+export async function ponerPersona(cuenta: string, tarea: string, user: string, papel: PersonaTarea['papel']): Promise<void> {
+  const { error } = await tabla('conta_crm_tarea_persona')
+    .upsert({ account_id: cuenta, tarea_id: tarea, user_id: user, papel }, { onConflict: 'tarea_id,user_id' })
+  if (error) throw new Error(mensaje('No se pudo añadir a esa persona', error))
+}
+
+export async function quitarPersona(tarea: string, user: string): Promise<void> {
+  const { error } = await tabla('conta_crm_tarea_persona').delete().eq('tarea_id', tarea).eq('user_id', user)
+  if (error) throw new Error(mensaje('No se pudo quitar a esa persona', error))
+}
+
+export async function leerDependencias(tarea: string): Promise<Dependencia[]> {
+  const filas = await leer<{ depende_de: string }[]>(tabla('conta_crm_tarea_dependencia').select('depende_de').eq('tarea_id', tarea), 'de qué depende')
+  if (!filas.length) return []
+  const tareas = await leer<{ id: string; titulo: string; estado: EstadoTarea | null; hecha_at: string | null; archivado_at: string | null }[]>(
+    tabla('conta_crm_tarea').select('id, titulo, estado, hecha_at, archivado_at').in('id', filas.map((f) => f.depende_de)), 'de qué depende')
+  return filas.map((f) => {
+    const t = tareas.find((x) => x.id === f.depende_de)
+    const estado: EstadoTarea = t?.estado ?? (t?.hecha_at ? 'hecha' : t?.archivado_at ? 'cancelada' : 'pendiente')
+    return { depende_de: f.depende_de, titulo: t?.titulo ?? 'Una tarea que no ves', estado }
+  })
+}
+
+export async function ponerDependencia(cuenta: string, tarea: string, dependeDe: string): Promise<void> {
+  const { error } = await tabla('conta_crm_tarea_dependencia').insert({ account_id: cuenta, tarea_id: tarea, depende_de: dependeDe })
+  if (error) throw new Error(mensaje('No se pudo poner la dependencia', error))
+}
+
+export async function quitarDependencia(tarea: string, dependeDe: string): Promise<void> {
+  const { error } = await tabla('conta_crm_tarea_dependencia').delete().eq('tarea_id', tarea).eq('depende_de', dependeDe)
+  if (error) throw new Error(mensaje('No se pudo quitar la dependencia', error))
+}
+
+export const leerArchivos = (objeto: Objeto, id: string) =>
+  leer<(ArchivoAdjunto & { comentario_id: string | null; subido_por: string | null; creado_at: string })[]>(
+    tabla('conta_crm_archivo').select('id, nombre, ruta, tipo_mime, bytes, comentario_id, subido_por, creado_at')
+      .eq('objeto', objeto).eq('objeto_id', id).is('borrado_at', null).order('creado_at', { ascending: false }), 'los archivos')
+
+/** Mi cronómetro en marcha (uno por persona), si lo hay. */
+export async function miCronometro(yo: string): Promise<{ tarea_id: string; inicio_at: string } | null> {
+  const filas = await leer<{ tarea_id: string; inicio_at: string }[]>(
+    tabla('conta_crm_tarea_tiempo').select('tarea_id, inicio_at').eq('user_id', yo).is('fin_at', null).limit(1), 'el cronómetro')
+  return filas[0] ?? null
+}
+
+export const leerPlantillas = (cuenta: string) =>
+  leer<{ id: string; nombre: string; sector: string | null }[]>(
+    tabla('conta_crm_tarea_plantilla').select('id, nombre, sector').eq('account_id', cuenta).is('archivado_at', null).order('nombre'), 'las plantillas')

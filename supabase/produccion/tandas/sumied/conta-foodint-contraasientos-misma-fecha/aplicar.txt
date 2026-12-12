@@ -1,0 +1,14 @@
+# Foodint · los dos contraasientos del banco de antes de la 0200, con la fecha del asiento que anulan (Julio, 08/12 11:40:
+# «sí, cambia las fechas»). Rama conta/foodint-contraasientos-misma-fecha. Se ensaya y se aplica desde main nombrando esta rama.
+#
+#   0300  DATOS: el nº 3459 (13/11 → 05/11, anula el 3381) y el nº 3706 (19/11 → 16/11, anula el 3704), serie 4. Los números
+#         no cambian (la numeración no mira la fecha). La cadena de huellas, rehecha desde el primero con journal_huella (la
+#         fecha está en la huella), como conta_asiento_modificar y la A13. Con su respaldo. AUTORIZO con su nombre. Para si no
+#         son exactamente esos dos, si algo más los nombra, si noviembre está cerrado o con el IVA presentado, si la cadena ya
+#         estaba rota o si al final los saldos no son los esperados. Ya corregidos: no hace nada. Prueba de staging, con la
+#         vuelta atrás dentro: supabase/staging/sql/20261216_foodint_contraasientos_misma_fecha_prueba.sql.
+#
+# Nada en el camino del pedido. Lo cuenta foodint-contraasientos-misma-fecha.sql (regla 31): el saldo de la 57200001 cada día
+# del 05/11 al 30/11 (cambia del 05/11 al 12/11 y del 16/11 al 18/11; a 30/11, no). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/foodint-contraasientos-misma-fecha.sql
+supabase/migrations/20261216T0300_foodint_contraasientos_misma_fecha.sql

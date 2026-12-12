@@ -1,0 +1,5 @@
+# X40 · «Modificar» una recibida contabilizada entera: la 1200 añade (la función y cuatro columnas: va de verdad desde la
+# rama, la e2e la necesita); la 1201 cambia «¿se puede?» (desde la rama, solo en ROLLBACK). La prueba, detrás de las dos.
+supabase/migrations/20261211T1200_x40_modificar_recibida_entera.sql
+supabase/migrations/20261211T1201_x40_se_puede_modificar_erp10.sql
+supabase/staging/sql/20261211_x40_modificar_recibida_entera_prueba.sql

@@ -23,6 +23,19 @@
 .cxb-banda-texto { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .cxb-banda-texto strong { color: var(--cx-texto); font-size: 15px; }
 .cxb-banda .cx-boton-sec { flex: none; }
+/* B31 · Lo que no ha salido de la pasada del agente (conciliar o cruzar los cobros): la misma banda, en rojo, con su
+   frase y «Conciliar ahora» a la derecha. Rojo porque hay algo que hacer; los movimientos ya están leídos. */
+.cxb-fallo {
+  display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: var(--cx-rojo-suave);
+  border: 1px solid var(--cx-rojo); border-radius: var(--cx-radio-bloque); color: var(--cx-rojo); font-size: 14px;
+}
+.cxb-fallo .cxb-banda-texto strong { color: var(--cx-rojo); }
+.cxb-fallo .cxb-banda-texto span { color: var(--cx-texto); }
+.cxb-fallo .cx-boton { flex: none; }
+.cxb-fallo-icono {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--cx-rojo); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px;
+}
 
 /* Las cinco cifras */
 .cxb-cifras { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
@@ -102,7 +115,7 @@
   .cxb-cifras, .cxb-cifras-tres { grid-template-columns: 1fr 1fr; }
   /* El cierre (respuesta 4): banco, contabilidad y diferencia, una debajo de otra; en dos columnas el importe no cabía y salía cortado. */
   .cxb-cierre .cxb-cifras-tres { grid-template-columns: 1fr; }
-  .cxb-banda { flex-direction: column; align-items: flex-start; }
+  .cxb-banda, .cxb-fallo { flex-direction: column; align-items: flex-start; }
   .cxb-botones { justify-content: stretch; }
   .cxb-botones .cx-boton, .cxb-botones .cx-boton-sec { flex: 1 1 0; height: 44px; min-height: 44px; }
   .cxb-lista-fila { flex-direction: column; align-items: stretch; }
@@ -240,26 +253,11 @@
   .cxn-panel { position: static; max-height: none; border: none; padding: 0; }
 }
 
-/* S02 · PR 2 · «Por validar»: el veredicto de cada asiento, con su porqué (los tonos del veredicto de la ficha). */
-.cxv-lista:focus-visible { outline: 2px solid var(--s-foco, #1e63c9); outline-offset: 2px; }
-.cxv-fila { cursor: pointer; }
-.cxv-veredicto { font-size: 13px; padding: 2px 8px; border-radius: 6px; align-self: flex-start; }
-.cxv-veredicto[data-tono='propuesto'] { background: var(--s-propuesto); color: var(--s-propuesto-texto); }
-.cxv-veredicto[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
-
 /* S01d · El aviso del extracto: el total cuadra y alguna fila no */
 .cxb-aviso-filas { margin-top: 12px; }
 .cxb-aviso-filas details { margin-top: 4px; }
 .cxb-aviso-filas summary { cursor: pointer; }
 .cxb-filas-rotas { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }
-
-/* S01d · Fin de cuenta en «Validar y siguiente» (tablero 4) */
-.cxv-fin { padding: 28px 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.cxv-fin-chip { background: var(--cx-verde-claro, #e6f4ea); color: var(--cx-verde-oscuro, #1e6b35); font-weight: 600; font-size: 14px; padding: 4px 10px; border-radius: 8px; }
-.cxv-fin-titulo { margin: 0; font-size: 24px; }
-.cxv-fin-texto { margin: 0; color: var(--cx-texto-suave, #4b5563); font-size: 16px; }
-.cxv-fin-botones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
-@media (max-width: 640px) { .cxv-fin { padding: 20px; } .cxv-fin-botones { flex-direction: column; align-self: stretch; } }
 
 /* S01d · «Decirlo yo · a qué va este movimiento» con reparto (tableros 1 y 2). */
 .cxr-cabeza { display: flex; gap: 32px; align-items: flex-end; padding: 16px 20px; border: 1px solid var(--cx-linea); border-radius: var(--cx-radio-tarjeta); background: var(--cx-blanco); margin-bottom: 14px; }

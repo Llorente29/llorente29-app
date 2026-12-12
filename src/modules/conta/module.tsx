@@ -20,6 +20,8 @@ import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
 import AjustesPage from '@/modules/conta/pages/AjustesPage'
 import PlanContablePage from '@/modules/conta/pages/PlanContablePage'
 import AnaliticaPage from '@/modules/conta/analitica/AnaliticaPage'
+import ParametrosEmpresa from '@/modules/conta/nucleo/definiciones/ParametrosEmpresa'
+import AnalisisPage from '@/modules/conta/analisis/AnalisisPage'
 import MayorPage from '@/modules/conta/pages/MayorPage'
 import AlMayor from '@/modules/conta/plan/AlMayor'
 import QueVaACadaSitioPage from '@/modules/conta/pages/QueVaACadaSitioPage'
@@ -34,10 +36,12 @@ import RevisarFacturaPage from '@/modules/conta/documentos/RevisarFacturaPage'
 import LlevarACompras from '@/modules/conta/documentos/LlevarACompras'
 import RecibidaAMano from '@/modules/conta/documentos/RecibidaAMano'
 import RecibidaSegun from '@/modules/conta/nucleo/recibida/RecibidaSegun'
-import EmitidaSegun, { EmitidasPorRevisar, LlevarAlAsiento } from '@/modules/conta/nucleo/emitida/EmitidaSegun'
+import EmitidaSegun, { EmitidasPorRevisar, LlevarAlAsiento, NuevaSegun } from '@/modules/conta/nucleo/emitida/EmitidaSegun'
 import BancosSegun from '@/modules/conta/nucleo/bancos/BancosSegun'
 import ConciliarSegun from '@/modules/conta/nucleo/conciliar/ConciliarSegun'
 import FacturasPage from '@/modules/conta/ventas/FacturasPage'
+import ListaExpedidas from '@/modules/conta/nucleo/emitida/ListaExpedidas'
+import { EnPielNueva } from '@/modules/conta/piel/EnPielNueva'
 import FacturaVentaPage from '@/modules/conta/ventas/FacturaVentaPage'
 import LlevarAVentas from '@/modules/conta/ventas/LlevarAVentas'
 import LoteCatcherPage from '@/modules/conta/documentos/LoteCatcherPage'
@@ -64,11 +68,24 @@ import { ClientesG04Page, FichaClienteG04Page, TarifaG04Page } from '@/modules/c
 import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
 import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
 import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
+import UsuariosPage from '@/modules/conta/administracion/UsuariosPage'
+import ControlAccesosPage from '@/modules/conta/administracion/ControlAccesosPage'
+import PermisosModuloPage from '@/modules/conta/administracion/PermisosModuloPage'
+import InformeAccesosPage from '@/modules/conta/administracion/InformeAccesosPage'
+import ConfiguracionDespacho from '@/modules/conta/administracion/ConfiguracionDespacho'
+import EmpresasDespacho from '@/modules/conta/seleccion/EmpresasDespacho'
 import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
+import RecibosCobrosPage from '@/modules/conta/facturacion/recibos/RecibosCobrosPage'
+import ImportacionEmpresa from '@/modules/conta/administracion/ImportacionEmpresa'
+import EliminarEmpresa from '@/modules/conta/administracion/EliminarEmpresa'
+import SeriesAsientos from '@/modules/conta/nucleo/definiciones/SeriesAsientos'
+import { DatosClientesPage } from '@/modules/conta/gestoria/r23h/pagina'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
 import LiquidacionPlataformaPage from '@/modules/conta/ventas/LiquidacionPlataformaPage'
 import LiquidacionFichaPage from '@/modules/conta/ventas/LiquidacionFichaPage'
 import BancosPage from '@/modules/conta/bancos/BancosPage'
+// A22 · «Banco sin justificante».
+import BancoSinJustificantePage from '@/modules/conta/bancos/sinJustificante/BancoSinJustificante'
 import ImpuestosPage from '@/modules/conta/impuestos/ImpuestosPage'
 import IvaPeriodoPage from '@/modules/conta/impuestos/IvaPeriodoPage'
 import TrimestrePage from '@/modules/conta/impuestos/TrimestrePage'
@@ -86,6 +103,11 @@ import { ClienteSegun, ProveedorSegun } from '@/modules/conta/nucleo/terceros/Te
 import { Portada } from '@/modules/conta/marco/Portada'
 import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
 import PatronPage from '@/modules/conta/muestra/PatronPage'
+import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
+import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
+import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
+import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
+import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import { baseDeDatos } from '@/services/versionApp'
 
 // C06b (respuesta 6 de Julio, tarea 2): la barra «Pregunta o pide algo» solo
@@ -129,6 +151,10 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.tabla, element: enMarco(<TablasGeneralesPage />, '¿Qué IVA lleva el pan?') },
     { path: CONTA.rutas.plan, element: enMarco(<PlanContablePage />, '¿Dónde va el alquiler?') },
     { path: CONTA.rutas.analitica, element: enMarco(<AnaliticaPage />, '¿Puedo llamar «Proyecto» a la marca?') },
+    // E5b · Definiciones › Parámetros: «Parámetros de empresa» de ERP10 (maqueta E5, estados 1 a 3).
+    { path: CONTA.rutas.parametros, element: enMarco(<ParametrosEmpresa />, 'Parámetros de empresa', true) },
+    // E6p · Listados › Analítica › Análisis (maqueta E6, estados 7 y a).
+    { path: CONTA.rutas.analisis, element: enMarco(<AnalisisPage />, '¿Qué local gana dinero?', true) },
     { path: CONTA.rutas.planSitio, element: enMarco(<QueVaACadaSitioPage />, '¿Dónde va el alquiler?') },
     { path: CONTA.rutas.planCuenta, element: <AlMayor /> },
     // Una cuenta del plan (respuesta 5): su Mayor, o «Sumas y saldos» si tiene hijas.
@@ -158,6 +184,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.bancos, element: enMarco(<BancosSegun hoy={<BancosPage />} />, '¿Qué es la transferencia de 1.278,17?', true) },
     // X29 · Conciliar (Gestión de extractos bancarios): dentro del núcleo, la pantalla nueva; fuera, la de hoy.
     { path: CONTA.rutas.conciliar, element: enMarco(<ConciliarSegun hoy={<BancosPage />} />, '¿Qué es la transferencia de 1.278,17?', true) },
+    // A22 · «Banco sin justificante»: cada movimiento con su factura o su documento, y la tarea de Bitrix24.
+    { path: CONTA.rutas.sinJustificante, element: enMarco(<BancoSinJustificantePage />, '¿Qué pagos no tienen factura?', true) },
     { path: CONTA.rutas.bancosPestana, element: enMarco(<BancosPage />, '¿Qué es la transferencia de 1.278,17?', true) },
     // I01b · Impuestos (tableros 8, 9 y 10): el calendario, sus pestañas y el IVA de un periodo.
     // LS1 · Laboral (28/10): las pantallas de Folvy › Personal, dentro de Sumied.
@@ -200,7 +228,29 @@ export const contaModule: ModuleDefinition = {
     { path: `${CONTA.rutas.clienteGestoria}/:cliente`, element: enMarco(<SoloGestoria><FichaClienteG04Page /></SoloGestoria>, '¿Qué le cobro a este cliente y cómo va?', true) },
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
+    // Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10).
+    { path: CONTA.rutas.adminUsuarios, element: enMarco(<UsuariosPage />, 'Mantenimiento de usuarios', true) },
+    // Permisos (05/12) · Las tres de «Control de accesos» de la cinta de Administración.
+    { path: CONTA.rutas.adminPermisos, element: enMarco(<ControlAccesosPage />, 'Permisos por usuario', true) },
+    { path: CONTA.rutas.adminPermisosModulo, element: enMarco(<PermisosModuloPage />, 'Permisos por módulo', true) },
+    { path: CONTA.rutas.adminInformeAccesos, element: enMarco(<InformeAccesosPage />, 'Informe de accesos', true) },
+    // E6 (07/12) · Administración › Configuración, con el menú a la izquierda: Datos e imagen del despacho (y su dirección).
+    { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración', true) },
+    // E7a (08/12) · Despacho › Empresas: la lista de las empresas del despacho con su ficha (maqueta E7, estado 3).
+    { path: CONTA.rutas.despachoEmpresas, element: enMarco(<EmpresasDespacho />, 'Empresas', true) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
+    // E9b · Facturación › «Recibos y cobros» (maqueta E9): los recibos del mes, lo devuelto y su recobro.
+    { path: CONTA.rutas.recibosCobros, element: enMarco(<SoloGestoria><RecibosCobrosPage /></SoloGestoria>, '¿Quién me ha pagado este mes y quién me debe?', true) },
+    // A01 · Administración › «Importación empresa», como en ERP10 (los .zip de su «Exportación empresa»).
+    { path: CONTA.rutas.importarEmpresa, element: enMarco(<ImportacionEmpresa />, 'Importación empresa', true) },
+    // A02 · Administración › «Eliminar empresa»: la que se trajo con «Importación empresa» y nadie ha tocado.
+    { path: CONTA.rutas.eliminarEmpresa, element: enMarco(<EliminarEmpresa />, 'Eliminar empresa', true) },
+    // E5a · Contabilidad › Definiciones › Series: «Series de asientos» de ERP10, en la piel de Sumied (maqueta E5, estado 4).
+    { path: CONTA.rutas.seriesAsiento, element: enMarco(<SeriesAsientos />, 'Series de asientos', true) },
+    // A19c (03/12) · «Cobros del mes» (A19) se quitó: Julio la rechazó. Quien entre por su dirección cae en el Inicio de Clientes y cuotas.
+    { path: CONTA.rutas.elMesGestoria, element: <LlevarAVentas a={CONTA.rutas.inicioGestoria} /> },
+    // R23h · «Datos de los clientes» (sin entrada propia en el menú: se llega desde Clientes).
+    { path: CONTA.rutas.datosClientes, element: enMarco(<SoloGestoria><DatosClientesPage /></SoloGestoria>, '¿Están bien los datos de mis clientes para facturar?', true) },
     { path: CONTA.rutas.facturasCuotas, element: enMarco(<SoloGestoria><FacturasQ10Page /></SoloGestoria>, '¿Qué facturas lleva lo que ya cobró GoCardless?', true) },
     { path: CONTA.rutas.liquidacionNueva, element: enMarco(<LiquidacionPage />, '¿Cuánto me paga este mes?') },
     { path: CONTA.rutas.liquidacion, element: enMarco(<LiquidacionPage />, '¿Cuánto me paga este mes?') },
@@ -212,8 +262,9 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.recibidaAMano, element: enMarco(<RecibidaSegun aMano hoy={<RecibidaAMano />} />, '¿A qué cuenta va esta factura?', true) },
     // S02 · PR 2: Facturación › Facturas emitidas, y una nueva (la hoja del asiento, tipo expedida).
     // V01 · Ventas › Facturas: la lista, una nueva y la ficha. Lo de antes (Facturación › Facturas emitidas) lleva aquí.
-    { path: CONTA.rutas.facturasVenta, element: enMarco(<FacturasPage />, '¿Cuánto he facturado este mes?', true) },
-    { path: CONTA.rutas.nuevaFacturaVenta, element: enMarco(<FacturaVentaPage />, '¿Qué IVA lleva esta factura?', true) },
+    // D2 · En una pestaña del núcleo y con el aspecto nuevo, la lista de expedidas de la piel (la v0); si no, la de hoy, tal cual.
+    { path: CONTA.rutas.facturasVenta, element: enMarco(<EnPielNueva hoy={<FacturasPage />} nueva={<ListaExpedidas />} />, '¿Cuánto he facturado este mes?', true) },
+    { path: CONTA.rutas.nuevaFacturaVenta, element: enMarco(<NuevaSegun hoy={<FacturaVentaPage />} />, '¿Qué IVA lleva esta factura?', true) },
     // K05 · Dentro del núcleo, la emitida de Facturación con su asiento sale en la ficha nueva («hecha sola»); la borrador y la
     // rectificativa, y fuera del núcleo todas, con la de hoy (EmitidaSegun).
     { path: CONTA.rutas.facturaVenta, element: enMarco(<EmitidaSegun de="factura" hoy={<FacturaVentaPage />} />, '¿Cómo corrijo una factura emitida?', true) },
@@ -249,6 +300,14 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.ajustesEntrada, element: enMarco(<AjustesPage />, '¿Dónde cambio el plazo de pago?') },
     // El alta va sin el menú del módulo, como la maqueta N1: es una conversación a pantalla completa.
     { path: CONTA.rutas.alta, element: <EmpresasProveedor><AltaPage /></EmpresasProveedor> },
+    // CRM · paso 2 del motor: pantalla mínima para probarlo, sin menú (Julio, 10/12).
+    { path: 'crm', element: enMarco(<CrmPruebaPage />, '') },
+    // CRM · informes v1 (encargo 3): pantalla mínima, sin menú, como la de prueba.
+    { path: 'crm/informes', element: enMarco(<CrmInformesPage />, '') },
+    { path: 'crm/copia-bitrix', element: enMarco(<CrmCopiaBitrixPage />, '') },
+    { path: 'crm/tareas', element: enMarco(<CrmTareasPage />, '') },
+    // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
+    { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
     { path: '*', element: <Portada /> },
   ],
   sidebar: {

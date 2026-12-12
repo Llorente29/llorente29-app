@@ -1,0 +1,11 @@
+[
+ {
+  "id": "979-1",
+  "pr": 979,
+  "fecha": "2026-12-05T13:05:51Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "las facturas recibidas entran en ERP10 con la fecha de su asiento en Sumied, no con la del día en que salen.",
+  "ruta": null
+ }
+]

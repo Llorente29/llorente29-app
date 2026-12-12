@@ -1,0 +1,21 @@
+{
+ "_que": "K13r · conta_motivos_para_validar llama otra vez a conta_de_quien_es · contexto medido en staging-conta en SOLO LECTURA (08/12): no en producción (esta sesión no lee producción). 0900 cambia una función con la misma firma (conta_motivos_para_validar) y no escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-08T07:40Z",
+ "tanda": {
+  "supabase/migrations/20261208T0900_k13r_motivos_de_quien_otra_vez.sql": "650d19f5e02b0670b2130edc812e2397"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_motivos_para_validar(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

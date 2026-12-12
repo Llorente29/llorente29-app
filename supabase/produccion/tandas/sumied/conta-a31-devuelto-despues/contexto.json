@@ -1,0 +1,28 @@
+{
+ "_que": "A31 · contexto de producción (0300 y 0310), medido en SOLO LECTURA el 05/12 a las 17:55 UTC con la consulta de analizar.mjs sql-contexto (CAMINO_TABLAS y CAMINO_FUNCIONES del workflow): existe conta_gc_cobro (3.478 filas, sin devuelto_el); existen las tres funciones que cambian, con los cuerpos de partida de la cabecera de la 0300 (relación 537f5c5a…, plan 281e015c…, preparar d7c0836c…); no existen _conta_gc_cobrado_al ni el disparador; nada en el camino del pedido; ninguna de las dos está en el historial. Lo que pondrá la 0310: 5 cobros con su día (4 de conta_gc_devolucion, 1 de las copias: 04/12).",
+ "medido": "2026-12-05T17:55Z",
+ "tanda": {
+  "supabase/migrations/20261210T0300_a31_devuelto_despues.sql": "20fd793d9da3d3321ba4054e0974ea41",
+  "supabase/migrations/20261210T0310_a31_devuelto_despues_datos.sql": "d4dcb87030e444354d19c9de0d1f67a1"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_gc_cobro"
+  ],
+  "funciones": [
+   "public._conta_gc_asientos_plan(uuid,date)",
+   "public.conta_gc_asientos_preparar(uuid,date,text)",
+   "public.conta_qbo_relacion_del_mes(uuid,date)"
+  ],
+  "filas": {
+   "public.conta_gc_cobro": 3478
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

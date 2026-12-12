@@ -45,7 +45,7 @@ export async function guardarPreferencias(accountId: string, userId: string, cam
 }
 
 /** El sector y Diez de la empresa, e interruptores de la cuenta. */
-export async function leerContexto(accountId: string, companyId: string | null): Promise<Contexto> {
+export async function leerContexto(accountId: string, companyId: string | null, alSaberAnalitica?: (a: Analitica | null) => void): Promise<Contexto> {
   const [empresa, diez, flags, ejes] = await Promise.all([
     companyId
       // «*»: logo_path llega con la 0120; hasta que esté aplicada, la columna no está y no se pide por nombre.
@@ -57,6 +57,9 @@ export async function leerContexto(accountId: string, companyId: string | null):
     tabla('feature_flags').select('feature_key, enabled, expires_at').eq('account_id', accountId).in('feature_key', [...INTERRUPTORES]),
     companyId ? leerEjes(accountId, companyId) : Promise.resolve(null),
   ])
+  // F25 · La analítica se sabe aquí, antes que el resto (el despacho, Diez, ERP10…): se dice ya, para que la ficha
+  // no tenga que esperar a todo ni pintar Local/Marca «por si acaso» y quitarlos después.
+  alSaberAnalitica?.(ejes ? analiticaDe(ejes) : null)
   // C07 (Julio, 22/10): con «Enviar a Diez» apagado, las pantallas no hablan de Diez (tampoco su pestaña).
   const enviaADiez = companyId && diez.data ? (await leerEnvioEmpresa(accountId, companyId)).encendido : false
   // X04 · La salida a ERP10 encendida enciende su entrada (Libros › Cierre). Si no se puede leer, no sale.
@@ -130,7 +133,7 @@ export async function guardarColorEmpresa(accountId: string, companyId: string, 
 
 // ── S01 · La analítica de la empresa (conta_eje_analitico, 0130) ────────────
 
-export type IdEje = 'local' | 'marca'
+export type IdEje = 'local' | 'marca' | 'plataforma'
 export interface FilaEje { eje: IdEje; activo: boolean; nombre: string; nombrePlural: string | null; updatedAt: string | null }
 
 /** Los ejes guardados de la empresa. null si la tabla aún no está (la 0130 sin aplicar): entonces todo sale, como antes. */
@@ -153,7 +156,7 @@ export function analiticaDe(filas: readonly FilaEje[]): Analitica {
     const f = filas.find((x) => x.eje === eje && x.activo)
     return f ? { nombre: f.nombre, plural: f.nombrePlural ?? `${f.nombre}s` } : null
   }
-  return { local: de('local'), marca: de('marca') }
+  return { local: de('local'), marca: de('marca'), plataforma: de('plataforma') }
 }
 
 /** Enciende, apaga o renombra un eje (crea la fila si no la hay). Devuelve lo que quedó. */
@@ -162,7 +165,7 @@ export async function guardarEje(accountId: string, companyId: string, eje: IdEj
   if (!nombre) throw new Error('El eje necesita un nombre.')
   if (nombre.length > 40) throw new Error('El nombre del eje cabe en 40 letras.')
   const { data, error } = await tabla('conta_eje_analitico')
-    .upsert({ account_id: accountId, company_id: companyId, eje, activo: cambio.activo, nombre, nombre_plural: cambio.nombrePlural?.trim() || null, posicion: eje === 'local' ? 1 : 2 },
+    .upsert({ account_id: accountId, company_id: companyId, eje, activo: cambio.activo, nombre, nombre_plural: cambio.nombrePlural?.trim() || null, posicion: eje === 'local' ? 1 : eje === 'marca' ? 2 : 3 },
       { onConflict: 'company_id,eje' })
     .select('eje, activo, nombre, nombre_plural, updated_at').single()
   if (error) throw new Error(mensaje('No se ha guardado la analítica', error))

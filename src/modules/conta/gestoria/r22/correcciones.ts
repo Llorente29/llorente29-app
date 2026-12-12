@@ -25,11 +25,17 @@ export interface TrabajadorCorregido { nombre: string; cent: number }
  * R22g · `texto`: «Añadir un texto», lo que sale en la factura del cliente detrás del mes, en la misma línea
  * («Vigilancia de notificaciones · octubre 2026 · <texto>»). Solo para esta factura. Como mucho MAX_TEXTO letras.
  */
-export interface CorreccionServicio { concepto?: string; mes?: string; trabajadores?: TrabajadorCorregido[]; texto?: string }
+/**
+ * A05 (Julio, 02/12) · `enLugarDelNombre`: con un texto, la línea dice ese texto y no el nombre del servicio (el título
+ * del concepto de Cegid puede ser de otro año: «Renta anual 2025», no «Renta anual año 2024»). El mes, si lo lleva, detrás.
+ */
+export interface CorreccionServicio { concepto?: string; mes?: string; trabajadores?: TrabajadorCorregido[]; texto?: string; enLugarDelNombre?: boolean }
 /** R22g · El largo máximo del texto añadido a una línea. */
 export const MAX_TEXTO = 80
 /** «No se factura», con su motivo. */
 export type NoSeFactura = { motivo: 'ya_facturado'; factura: string } | { motivo: 'no_es_cliente'; frase: string }
+  /** R23m · Un suplido recibido: a nombre de quién, la 555 elegida (o ninguna: la de ese nombre o una nueva) y, ya guardado, su código. */
+  | { motivo: 'suplido_recibido'; titular: string; cuenta_id?: string | null; cuenta?: string | null }
 
 /** Una corrección guardada (conta_factura_correccion): de qué factura y de qué línea (el cobro), qué, quién y cuándo. */
 export type CorreccionGuardada = {
@@ -68,6 +74,7 @@ export function correccionesPorFactura(cs: readonly CorreccionGuardada[], serie:
 
 /** La frase de por qué no se factura: «Ya facturado en la 2026/1/0412» o «No es de un cliente: …». */
 export function fraseNoSeFactura(n: NoSeFactura): string {
+  if (n.motivo === 'suplido_recibido') return `Suplido recibido: a la ${n.cuenta ?? '555'} de ${n.titular} (no se factura hasta que acabe el trámite)`
   return n.motivo === 'ya_facturado' ? `Ya facturado en la ${n.factura}` : `No es de un cliente: ${n.frase}`
 }
 

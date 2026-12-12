@@ -1,0 +1,28 @@
+{
+ "_que": "R23l · tanda 1 · contexto de producción de la tanda (2110 y 2111), medido en SOLO LECTURA el 30/11 con la consulta de analizar.mjs sql-contexto: existen conta_banco_decision, conta_factura_pendiente y la relación del mes; conta_banco_decision_parte aún no (la crea la 2110); nada en el camino del pedido y nada en el historial. Aparte, el mismo día: los 12 cobros del banco en noviembre con su importe, sin decisión, sin línea mandada y vivos en Pendientes; las facturas 1/2742, 1/2516, 1/2534 y 3/123 de Cegid con su cliente y su total; las fichas de los clientes 195 y 726 con el mismo NIF que Cegid y sin código.",
+ "medido": "2026-11-30T11:11Z",
+ "tanda": {
+  "supabase/migrations/20261130T2110_r23l_decision_partes.sql": "c22731d4fc3a90ff42a9f7e6da9d21c7",
+  "supabase/migrations/20261130T2111_r23l_cobros_qbo_noviembre.sql": "84ea103c9b8c8ca912392f9d38c1a5a6"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_decision",
+   "public.conta_factura_pendiente"
+  ],
+  "funciones": [
+   "public.conta_qbo_relacion_del_mes(uuid,date)"
+  ],
+  "filas": {
+   "public.conta_banco_decision": 0,
+   "public.conta_factura_pendiente": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

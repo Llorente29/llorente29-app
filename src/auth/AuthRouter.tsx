@@ -22,6 +22,8 @@ import AccesoTrabajadorPage from '../pages/AccesoTrabajadorPage'
 import { isPairedEstacion } from '../native/print/printWorker'
 import { CON_MARCA } from '../marca/marca'
 import EntrarMarca from '../marca/EntrarMarca'
+import EntrarDespacho from '../marca/EntrarDespacho'
+import { despachoDeEstaEntrada, despachoRecordado } from '../marca/despachoEntrada'
 import AceptarAsesoriaPage from '../modules/conta/impuestos/AceptarAsesoriaPage'
 import InspeccionPage from '../modules/personal/laboral/InspeccionPage'
 
@@ -38,7 +40,9 @@ export default function AuthRouter() {
     <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />
       {/* C06: con una marca propia, su entrada (N18); con Folvy, la de siempre. */}
-      <Route path="/login" element={CON_MARCA ? <EntrarMarca /> : <LoginPage />} />
+      <Route path="/login" element={CON_MARCA ? (conDespacho() ? <EntrarDespacho /> : <EntrarMarca />) : <LoginPage />} />
+      {/* Usuarios y entrada (05/12): la entrada de un despacho con usuario y clave, y el enlace de primera entrada (?e=). */}
+      <Route path="/entrar" element={<EntrarDespacho />} />
       <Route path="/welcome" element={<WelcomePage />} />
       <Route path="/reset-password" element={CON_MARCA ? <EntrarMarca modoInicial="olvido" /> : <ResetPasswordPage />} />
       <Route path="/acceso" element={<AccesoTrabajadorPage />} />
@@ -52,4 +56,14 @@ export default function AuthRouter() {
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   )
+}
+
+/**
+ * Usuarios y entrada (05/12): con Sumied, la entrada de un despacho si se ha entrado por su dirección (qbo.sumied.com)
+ * o si este ordenador recuerda uno; si no, o con ?correo=1, la de correo de siempre.
+ */
+function conDespacho(): boolean {
+  if (typeof window === 'undefined') return false
+  if (new URLSearchParams(window.location.search).get('correo') === '1') return false
+  return despachoDeEstaEntrada(window.location.hostname, despachoRecordado()).direccion !== null
 }

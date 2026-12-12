@@ -1,0 +1,29 @@
+[
+ {
+  "id": "917-1",
+  "pr": 917,
+  "fecha": "2026-12-02T05:30:20Z",
+  "producto": "sumied",
+  "apartado": "La autónoma, con sus códigos de cliente",
+  "frase": "268 fichas llevan el código de su Cegid sacado por su NIF; las que no casan con un único cliente siguen en Pendientes con su porqué.",
+  "ruta": null
+ },
+ {
+  "id": "917-2",
+  "pr": 917,
+  "fecha": "2026-12-02T05:30:20Z",
+  "producto": "sumied",
+  "apartado": "16 clientes de GoCardless, cada uno en su ficha",
+  "frase": "enlazados a su ficha y a su código de cliente (comprobado contra sus clientes de Cegid), también los tres que estaban en una ficha equivocada.",
+  "ruta": null
+ },
+ {
+  "id": "917-3",
+  "pr": 917,
+  "fecha": "2026-12-02T05:30:20Z",
+  "producto": "sumied",
+  "apartado": "Los dos anticipos de QBO de noviembre",
+  "frase": "los traspasos del 05/11 de 2.600,00 € y 1.000,00 € quedan como «No es un cobro de un cliente».",
+  "ruta": null
+ }
+]

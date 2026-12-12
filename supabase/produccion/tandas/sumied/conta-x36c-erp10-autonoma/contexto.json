@@ -1,0 +1,34 @@
+{
+ "_que": "X36c · Sustituye a las tandas de X36 (#877) y X36b (#903): las tres en una, más la 2130. Contextos de X36 y X36b como se midieron (29 y 30/11, base local con la estructura de staging y producción en solo lectura); la 2130 cambia conta_erp10_emitidas_por_salir con la misma firma y su respaldo (md5 de prosrc en producción el 02/12 = 33917e98aea540a77501f7433891e761, el del fichero 20261117T2231). Ninguna escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-02T21:30Z",
+ "tanda": {
+  "supabase/migrations/20261129T1955_x36_sumied_a_erp10.sql": "cbaad983a5e0988c2cac047d005ec914",
+  "supabase/migrations/20261130T2005_x36_casos_de_noviembre.sql": "fbdc03e21e75515583313570b2892dec",
+  "supabase/migrations/20261130T2012_x36b_url_documento.sql": "bd5f5d5e66785a4fc3fcd23e9985c464",
+  "supabase/migrations/20261202T2130_x36c_serie_y_retencion.sql": "2a0bbdcacc87aacd588e6bc444bdd735"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_gestoria_ajustes",
+   "public.conta_pdf_acceso",
+   "public.conta_pdf_llave",
+   "public.customer_invoice"
+  ],
+  "funciones": [
+   "public._conta_erp10_factura_frenada(uuid,uuid)",
+   "public.conta_erp10_emitidas_por_salir(uuid,date)",
+   "public.conta_erp10_facturas_fuera_del_mes(uuid,date)",
+   "public.conta_pdf_retirar(uuid,uuid,text)",
+   "public.conta_pdf_servir(text,text)",
+   "public.conta_qbo_relacion_del_mes(uuid,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

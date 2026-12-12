@@ -1,0 +1,6 @@
+# A20n · la prueba en ROLLBACK de la 1400.
+supabase/migrations/20261209T1400_a20n_gc_cliente_por_factura.sql
+supabase/staging/sql/20261209_a20n_gc_cliente_por_factura_prueba.sql
+# A20o · la prueba en ROLLBACK de la 1500.
+supabase/migrations/20261209T1500_a20o_gc_devoluciones.sql
+supabase/staging/sql/20261209_a20o_gc_devoluciones_prueba.sql

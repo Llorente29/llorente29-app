@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Maqueta 18a1 · Administración › Importación empresa</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Tahoma,"Segoe UI",Arial,sans-serif;font-size:12px;color:#000;background:#1d2b3a;width:1366px;height:768px;overflow:hidden;position:relative}
+.tit{position:absolute;left:0;right:0;top:0;height:22px;background:#1d242d;color:#fff;padding:3px 0 0 22px;white-space:nowrap}
+.tit .lg{position:absolute;left:3px;top:4px;width:14px;height:14px;background:#fff;color:#1d242d;font:700 10px Arial;text-align:center;line-height:14px}
+.tabs{position:absolute;left:0;right:0;top:22px;height:35px;background:#eef1f4}
+.tab{position:absolute;top:4px;left:0;height:31px;background:#f5f7f9;color:#0b5281;font-weight:700;font-size:11px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 100%,0 100%);padding:11px 26px 0 12px;white-space:nowrap}
+.cinta{position:absolute;left:0;right:0;top:57px;height:83px;background:#f5f7f9;border-bottom:1px solid #a0a0a0;box-shadow:0 1px 0 #696969}
+.rb{position:absolute;top:5px;width:66px;text-align:center;color:#0b5281}
+.rb svg{width:26px;height:26px}
+.rbt{font-size:11px;color:#1f2933;line-height:11px;margin-top:2px}
+.rb.off{opacity:.38}
+.rsep{position:absolute;top:4px;height:76px;width:1px;background:#d3d9df}
+.rcap{position:absolute;top:65px;font-size:10px;color:#5b6670;text-align:center}
+.izq{position:absolute;left:0;top:140px;bottom:0;width:75px;background:#f5f7f9;border-right:1px solid #a0a0a0}
+.mod{position:absolute;left:1px;width:73px;height:62px;text-align:center}
+.mod.on{border:1px solid #9fb4d6;background:#dce9f5}
+.mod .cir{width:40px;height:40px;border-radius:50%;background:#dce9f5;color:#0b5281;border:2px solid #0b5281;font:700 23px Arial;line-height:36px;margin:3px auto 0}
+.mod.on .cir{background:#0b5281;color:#fff}
+.mod .mn{font-size:10.5px;color:#1f2933;margin-top:3px;white-space:nowrap}
+.mod.off .cir{background:#dfe3e8;border-color:#c3cad1;color:#fff} .mod.off .mn{color:#9aa4ae}
+.fondo{position:absolute;left:76px;top:141px;right:0;bottom:0;background:#1d2b3a}
+.win{position:absolute;background:#fff;border:1px solid #9fb4d6;outline:1px solid #0d1720}
+.wt{height:25px;background:linear-gradient(#c9dcef,#dce9f5);color:#1f2933;padding:4px 0 0 24px;font-size:13px;position:relative}
+.wt .lg{position:absolute;left:4px;top:5px;width:15px;height:15px;background:#0b5281;color:#fff;font:700 10px Arial;text-align:center;line-height:15px}
+.wt .x{position:absolute;right:6px;top:4px;width:28px;height:16px;background:#b42318;color:#fff;text-align:center;font:700 11px Arial;line-height:16px;border-radius:2px}
+.tb{height:34px;border-bottom:1px solid #d3d9df}
+.grp{margin:6px 10px 10px;border:1px solid #c5ced6}
+.gh{background:#e1ecf6;color:#1f2933;padding:2px 6px;font-size:12px}
+.lab{font-size:11px;color:#1f2933;margin:6px 10px 1px}
+.f{height:19px;border:1px solid #a0a0a0;border-right-color:#e3e3e3;border-bottom-color:#e3e3e3;background:#fff;margin:0 10px;padding:1px 4px;font-size:12px;white-space:nowrap;overflow:hidden}
+.fila{display:flex;align-items:center;gap:6px;margin-right:10px}
+.fila .f{flex:1;margin-right:0}
+.nube{color:#0b5281;width:30px;height:24px}
+.anadido{overflow:hidden;margin:8px 10px 10px;border:1px dashed #c9a227;background:#fffaf0}
+.anadido .et{background:#c9a227;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{background:#e1ecf6;text-align:left;padding:2px 6px;font-weight:400;color:#1f2933;border-bottom:1px solid #c5ced6}
+td{padding:2px 6px;border-bottom:1px solid #eef1f4;white-space:normal}
+.ok{color:#1f7a3a}.no{color:#a0521d}.esp{color:#5b6670}
+.pie{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:11px;color:#1f2933}
+.bt{border:1px solid #0b5281;background:#0b5281;color:#fff;padding:2px 12px;font-size:11px}
+.nota{position:absolute;left:90px;bottom:10px;background:#fffaf0;border:1px dashed #c9a227;color:#6b5300;font-size:11px;padding:6px 8px;width:560px}
+</style></head><body>
+<div class="tit"><span class="lg">S</span>SUMIED 2026 · [K1625] Asesoría QBO · [Usuario: JULIO]</div>
+<div class="tabs"><div class="tab">Administración</div></div>
+<div class="cinta" id="cinta"></div>
+<div class="izq">
+ <div class="mod on" style="top:8px"><div class="cir">A</div><div class="mn">Administración</div></div>
+ <div class="mod" style="top:75px"><div class="cir">D</div><div class="mn">Despacho</div></div>
+ <div class="mod" style="top:142px"><div class="cir">L</div><div class="mn">Laboral</div></div>
+ <div class="mod" style="top:209px"><div class="cir">C</div><div class="mn">Contabilidad</div></div>
+ <div class="mod" style="top:276px"><div class="cir">F</div><div class="mn">Facturación</div></div>
+ <div class="mod" style="top:343px"><div class="cir">O</div><div class="mn">Obligaciones</div></div>
+ <div class="mod off" style="top:410px"><div class="cir">S</div><div class="mn">Servicios</div></div>
+</div>
+<div class="fondo"></div>
+
+<!-- Ventana de ERP10, calcada: «Importación empresa» -->
+<div class="win" id="w" style="left:700px;top:170px;width:630px">
+ <div class="wt"><span class="lg">S</span>Importación empresa<span class="x">✕</span></div>
+ <div class="tb"></div>
+ <div class="grp">
+  <div class="gh">Fichero a importar</div>
+  <div class="lab">Fichero de importación</div>
+  <div class="fila" style="margin-bottom:8px"><div class="f" id="fich"></div>
+   <svg class="nube" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 19h-1a5 5 0 0 1 0-10 7 7 0 0 1 13.5-1.5A5 5 0 0 1 23 19h-1"/><path d="M15 11v9M11.5 16.5 15 20l3.5-3.5"/></svg></div>
+ </div>
+ <div class="anadido" id="varios" style="display:none">
+  <span class="et">AÑADIDO DE SUMIED · VARIAS A LA VEZ</span>
+  <table><thead><tr><th>Fichero</th><th>Empresa</th><th>N.I.F.</th><th>Tipo</th><th>Resultado</th></tr></thead><tbody id="res"></tbody></table>
+  <div class="pie"><span id="cuenta"></span><span class="bt">Importar</span></div>
+ </div>
+</div>
+<div class="nota" id="nota"></div>
+<script>
+const I={
+ conf:'<path d="M6 20 14 12M16 4l4 4-3 3-4-4zM4 6l3-2 4 4-3 3-4-4z"/>',
+ us:'<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M14 20c0-3 1.5-5 3-5s4 1.5 4 5"/>',
+ inf:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 13h7M14 10l2 3-2 3M11 16l-2-3 2-3"/>',
+ pus:'<path d="M3 6h7l2 2h9v12H3z"/><circle cx="12" cy="13" r="2.2"/><path d="M8.5 19c0-2 1.6-3.2 3.5-3.2s3.5 1.2 3.5 3.2"/>',
+ pmo:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7 9h5M7 14h5M14 9l1.5 1.5L18 8M14 14l1.5 1.5L18 13"/>',
+ exp:'<path d="M7 18h-1a4.5 4.5 0 0 1 0-9 6.5 6.5 0 0 1 12.5-1A4.5 4.5 0 0 1 19 18h-1"/><path d="M12 20v-9M9 14l3-3 3 3"/>',
+ imp:'<path d="M7 17h-1a4.5 4.5 0 0 1 0-9 6.5 6.5 0 0 1 12.5-1A4.5 4.5 0 0 1 19 17h-1"/><path d="M12 10v9M9 16l3 3 3-3"/>',
+ cer:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M15 9v4.5a2 2 0 0 0 4 0V12"/>',
+ asi:'<circle cx="12" cy="12" r="8"/><path d="M9 15l5-5M13 9l2 2"/>',
+ cop:'<path d="M12 3v14M12 3l-2 2M12 3l2 2M8 8v3h8V7M12 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/>',
+ pro:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'};
+const B=[['conf','Configuración',10,1],['us','Usuarios',92,1],['inf','Informe<br>accesos',162,1],['pus','Permisos<br>por usuario',232,1],['pmo','Permisos<br>por módulo',302,1],
+ ['exp','Exportación<br>empresa',386,1],['imp','Importación<br>empresa',456,0],['cer','Certificados<br>digitales',526,1],['asi','Asistencia<br>remota',610,1],['cop','Copia de<br>seguridad',680,1],['pro','Procesar<br>empresa',750,1]];
+let h='';for(const [k,t,x,off] of B){h+=`<div class="rb${off?' off':''}" style="left:${x}px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg><div class="rbt">${t}</div></div>`}
+for(const x of [84,378,602,822])h+=`<div class="rsep" style="left:${x}px"></div>`;
+h+='<div class="rcap" style="left:4px;width:78px">CONFIGURACIÓN</div><div class="rcap" style="left:88px;width:288px">CONTROL DE ACCESOS</div><div class="rcap" style="left:382px;width:218px">UTILIDADES EMPRESAS</div><div class="rcap" style="left:606px;width:214px">OTRAS UTILIDADES</div>';
+document.getElementById('cinta').innerHTML=h;
+const est=new URLSearchParams(location.search).get('estado')||'vacia';
+if(est==='varias'){
+ document.getElementById('w').style.left='400px';document.getElementById('w').style.width='950px';
+ document.getElementById('fich').textContent='CONC01455.zip; ESTE00949.zip; CONC00689.zip; CONC01102.zip; CONC00412.zip (5 ficheros)';
+ document.getElementById('varios').style.display='block';
+ const R=[['CONC01455.zip','EMPRESA DE EJEMPLO UNO, S.L.','B00001455','Contabilidad','<span class="ok">Dada de alta, inactiva · 2.418 asientos, 2019–2026</span>'],
+  ['ESTE00949.zip','TITULAR DE EJEMPLO DOS','00000949X','Estimación','<span class="ok">Dada de alta, inactiva · 19 facturas, 2023–2025</span>'],
+  ['CONC00689.zip','EMPRESA DE EJEMPLO TRES, S.L.','B00000689','Contabilidad','<span class="no">No se importa: ya existe en el despacho (mismo N.I.F.)</span>'],
+  ['CONC01102.zip','EMPRESA DE EJEMPLO CUATRO, S.L.','B00001102','Contabilidad','<span class="esp">Importando…</span>'],
+  ['CONC00412.zip','—','—','—','<span class="no">No se puede leer: está en InterBase. Vuelve a exportarla en ERP10 con «Tipo destino» SQLite.</span>']];
+ document.getElementById('res').innerHTML=R.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
+ document.getElementById('cuenta').textContent='5 ficheros · 2 dadas de alta · 1 ya estaba · 1 importando · 1 sin leer';
+ document.getElementById('nota').innerHTML='<b>Añadido de Sumied</b> (lo único que no está en ERP10): el icono deja elegir varios ficheros a la vez, y debajo sale el resultado de cada empresa. Todas entran <b>inactivas</b>; se activan en Despacho cuando haga falta. Se leen las exportaciones con «Tipo destino» <b>SQLite</b> (las .SDB); una en InterBase se avisa para volver a exportarla.';
+}else{
+ document.getElementById('nota').innerHTML='Calcado de ERP10 › Administración (captura del 05/12): misma cinta, mismos grupos y misma ventana «Importación empresa». Solo cambia el color. Lo apagado aún no está en Sumied.';
+}
+</script></body></html>

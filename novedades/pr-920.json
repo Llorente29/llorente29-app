@@ -1,0 +1,29 @@
+[
+ {
+  "id": "920-1",
+  "pr": 920,
+  "fecha": "2026-12-02T09:38:18Z",
+  "producto": "sumied",
+  "apartado": "Cada cobro con su cliente",
+  "frase": "lo atado a mano a una ficha ya no lo pisa la lectura de GoCardless (facturaba unos cobros a otra persona y dejaba otros sin cliente).",
+  "ruta": null
+ },
+ {
+  "id": "920-2",
+  "pr": 920,
+  "fecha": "2026-12-02T09:38:18Z",
+  "producto": "sumied",
+  "apartado": "El aviso de la retención, solo si de verdad no cuadra",
+  "frase": "se compara con las facturas de 2026 del mismo servicio, no con la última del concepto. En la autónoma, de 9 avisos a 0.",
+  "ruta": null
+ },
+ {
+  "id": "920-3",
+  "pr": 920,
+  "fecha": "2026-12-02T09:38:18Z",
+  "producto": "sumied",
+  "apartado": "«Está bien así, facturar»",
+  "frase": "si aun así sale el aviso, se factura con lo cobrado. Antes de guardar, la pantalla enseña la base, el IVA, la retención y el total.",
+  "ruta": null
+ }
+]

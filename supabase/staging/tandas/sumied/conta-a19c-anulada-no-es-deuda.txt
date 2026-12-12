@@ -1,0 +1,5 @@
+# A19c · Una cuota anulada en GoCardless antes de cobrarse no es deuda. La 0624 cambia el recibo del mes (datos), la
+# función de igualar y conta_impagados (desde la rama, en ROLLBACK; de verdad desde main al fusionar). Su prueba, por los
+# caminos, con la vuelta atrás dentro.
+supabase/migrations/20261210T0624_a19c_anulada_no_es_deuda.sql
+supabase/staging/sql/20261210_a19c_anulada_no_es_deuda_prueba.sql

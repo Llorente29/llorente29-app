@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1115-1",
+  "pr": 1115,
+  "fecha": "2026-12-11T09:34:43Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "«Devuelto: te deben» del mes de hoy es siempre lo mismo que «Te deben hoy» del informe «Situación de cobros», y se ve al momento lo que se paga o se vuelve a deber, sin esperar a la noche.",
+  "ruta": null
+ },
+ {
+  "id": "1115-2",
+  "pr": 1115,
+  "fecha": "2026-12-11T09:34:43Z",
+  "producto": "sumied",
+  "apartado": "Situación de cobros (PDF)",
+  "frase": "«cargados por GoCardless» y «Recuperado de los devueltos de noviembre», para no confundirlos con las cifras de la pantalla.",
+  "ruta": null
+ }
+]

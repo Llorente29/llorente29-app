@@ -6,6 +6,8 @@
 //   · Lo no deducible se reparte entre las cuentas de gasto de ese tipo según su base; lo que sobra de redondear,
 //     a la última.
 //   · Sin % (null) o 100: todo deducible, como siempre.
+//   · K13r · La prorrata (Julio, 05/12, como ERP10): la casilla «Prorrata I.V.A.» de la factura aplica el % de prorrata de
+//     su empresa; el % deducible propio de la factura (el coche al 50 %) manda; sin prorrata en la empresa, nada.
 
 /** La parte deducible y la no deducible de una cuota y su base, en céntimos. */
 export function partirIvaDeducible(cuotaCent: number, baseCent: number, pct: number | null | undefined):
@@ -28,4 +30,14 @@ export function repartirPorPeso<K>(totalCent: number, pesos: readonly (readonly 
     puesto += x
     return [k, x]
   })
+}
+
+/**
+ * K13r · El % deducible con el que se propone el asiento de una recibida: el suyo («Otros datos»), si lo tiene; si no y
+ * tiene «Prorrata I.V.A.» marcada, el % de prorrata de su empresa; si no, null (todo deducible).
+ */
+export function pctDeducibleDeLaFactura(o: { propio: number | null | undefined; prorrata: boolean | null | undefined; prorrataEmpresa: number | null | undefined }): number | null {
+  if (o.propio !== null && o.propio !== undefined) return o.propio
+  if (o.prorrata === true && o.prorrataEmpresa !== null && o.prorrataEmpresa !== undefined) return o.prorrataEmpresa
+  return null
 }

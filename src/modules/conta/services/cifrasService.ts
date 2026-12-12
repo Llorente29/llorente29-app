@@ -8,7 +8,9 @@
 //
 //   conta_pendientes(p_company uuid) → jsonb
 //     { compras_decidir, facturas_para_mirar, facturas_por_aclarar,
-//       asientos_por_validar, bancos_confirmar, bancos_aclarar, bancos_validar }
+//       asientos_por_validar, bancos_confirmar, bancos_aclarar }
+//     Sin bancos_validar desde la 20261216T0100 (Julio, 08/12): desde el R08 (#747) conciliar valida su asiento y
+//     Bancos no tiene «Por validar»; y asientos_por_validar ya cuenta lo propuesto del banco (se decide en Asientos).
 //     (o, en vez de compras_decidir, compras_filas: lo de compras_mirar sin
 //     agrupar, y se agrupa aquí con agruparAMirar)
 //   conta_saldo_bancos(p_company uuid, p_hasta date) → treasury_account_id,
@@ -59,7 +61,6 @@ export function dePendientes(j: Fila | null | undefined): Pendientes {
     asientosPorValidar: entero(o.asientos_por_validar),
     bancosConfirmar: entero(o.bancos_confirmar),
     bancosAclarar: entero(o.bancos_aclarar),
-    bancosValidar: entero(o.bancos_validar),
   }
 }
 

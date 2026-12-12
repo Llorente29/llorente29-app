@@ -1,0 +1,16 @@
+{
+ "_que": "A17c · contexto de producción de la tanda (0600), medido en SOLO LECTURA el 03/12 a las 17:10: revisiones vivas de noviembre: serie 1 bien 204 (25.991,81 €), serie 3 bien 11 (508,20 €); Contasimple del mes 10 facturas (484,00 €): sobra la del 54 (24,20 €, «decisión del 03/12», del disparador de la A17b), cuya línea está en la 2026/3/123 (corrección viva). Visto bueno de la serie 1 dado el 03/12 16:06 (204 · 25.991,81). La 0600 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-03T16:10Z",
+ "tanda": {
+  "supabase/migrations/20261209T0600_a17c_revision_54_serie_3.sql": "76be0f71f21164afad08e2be7b0baceb"
+ },
+ "contexto": {
+  "tablas": ["public.conta_factura_revision"],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}

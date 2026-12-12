@@ -12,6 +12,7 @@
 // conta_reabrir_mes y conta_hacer_principal. La prueba tests/unit/modules/
 // conta/empresaC00.test.ts lo comprueba.
 
+import { leerParametrosEfectivos, type ParametrosEfectivos } from '@/modules/conta/services/parametrosEfectivosService'
 import { esSector, type Sector } from '@/modules/conta/sectores/sectores'
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
 import type {
@@ -49,12 +50,12 @@ function aEmpresa(r: Fila): Empresa {
   }
 }
 
-function aPerfil(r: Fila): PerfilFiscal {
+function aPerfil(r: Fila, ef: ParametrosEfectivos): PerfilFiscal {
   return {
     taxTerritory: (txt(r.tax_territory) ?? 'peninsula_baleares') as PerfilFiscal['taxTerritory'],
-    vatSchemeCode: txt(r.vat_scheme_code), vatCashBasis: r.vat_cash_basis === true, vatSurcharge: r.vat_surcharge === true,
-    vatPeriod: r.vat_period === 'monthly' ? 'monthly' : 'quarterly', vatProrata: r.vat_prorata === true,
-    vatProrataPct: num(r.vat_prorata_pct), sii: r.sii === true, chartKind: r.chart_kind === 'normal' ? 'normal' : 'pymes',
+    vatSchemeCode: txt(r.vat_scheme_code), vatCashBasis: ef.criterioCaja, vatSurcharge: r.vat_surcharge === true,
+    vatPeriod: r.vat_period === 'monthly' ? 'monthly' : 'quarterly', vatProrata: ef.prorrata !== null,
+    vatProrataPct: ef.prorrata, sii: ef.sii, chartKind: r.chart_kind === 'normal' ? 'normal' : 'pymes',
     accountDigits: Number(r.account_digits ?? 8), taxForms: Array.isArray(r.tax_forms) ? (r.tax_forms as unknown[]).map(String) : [],
     salesTaxRateCode: txt(r.sales_tax_rate_code),
   }
@@ -73,7 +74,7 @@ async function leer<T>(p: PromiseLike<{ data: unknown; error: { message: string 
 }
 
 export async function cargarDatosEmpresa(accountId: string, companyId: string, esAdmin: boolean): Promise<DatosEmpresa> {
-  const [empresa, perfil, acts, ejs, locks, socios, formas, regimenes, modelos, relaciones] = await Promise.all([
+  const [empresa, perfil, acts, ejs, locks, socios, formas, regimenes, modelos, relaciones, efectivos] = await Promise.all([
     leer<Fila | null>(tabla('company').select('*').eq('id', companyId).eq('account_id', accountId).maybeSingle(), 'la empresa'),
     leer<Fila | null>(tabla('company_tax_profile').select('*').eq('company_id', companyId).maybeSingle(), 'tus impuestos'),
     leer<Fila[]>(tabla('company_activity').select('*').eq('company_id', companyId).order('is_main', { ascending: false }).order('started_on'), 'a qué te dedicas'),
@@ -88,6 +89,8 @@ export async function cargarDatosEmpresa(accountId: string, companyId: string, e
     leer<Fila[]>(tabla('tax_form').select('code, name').order('code'), 'los modelos'),
     leer<Fila[]>(tabla('company_relation').select('id, kind, third_party_name, third_party_tax_id, related_is_parent, to_on')
       .eq('company_id', companyId).eq('account_id', accountId), 'el grupo'),
+    // E5b2: el criterio de caja, el SII y la prorrata, los efectivos (los suyos o los del despacho).
+    leerParametrosEfectivos(companyId),
   ])
   if (!empresa) throw new Error('Esa empresa no está en tu cuenta.')
   const ia = await cargarIa(companyId)
@@ -105,7 +108,7 @@ export async function cargarDatosEmpresa(accountId: string, companyId: string, e
   const opcion = (r: Fila): Opcion => ({ code: String(r.code), name: String(r.name) })
   return {
     empresa: aEmpresa(empresa),
-    perfil: perfil ? aPerfil(perfil) : null,
+    perfil: perfil ? aPerfil(perfil, efectivos) : null,
     actividades: acts.map((a): Actividad => ({
       id: String(a.id), kind: (txt(a.kind) ?? 'business') as Actividad['kind'],
       iaeCode: txt(a.iae_code), iaeTitle: iae.get(String(a.iae_code)) ?? null,
@@ -170,11 +173,15 @@ export async function guardarSector(accountId: string, companyId: string, userId
 
 // ── Tus impuestos y detalle contable ────────────────────────────────────────
 
+/**
+ * E5b (regla 2 de Julio, 07/12: cada dato en un solo sitio): el criterio de caja (vat_cash_basis), el SII (sii) y, desde
+ * la E5c, la prorrata (vat_prorata y vat_prorata_pct) ya no se escriben aquí: se cambian en Definiciones › Parámetros ›
+ * Parametrización. Así «Tu empresa» no pisa lo que se cambió allí.
+ */
 export async function guardarPerfil(accountId: string, companyId: string, userId: string | null, p: PerfilFiscal): Promise<void> {
   const { error } = await tabla('company_tax_profile').upsert({
     company_id: companyId, account_id: accountId, tax_territory: p.taxTerritory, vat_scheme_code: p.vatSchemeCode,
-    vat_cash_basis: p.vatCashBasis, vat_surcharge: p.vatSurcharge, vat_period: p.vatPeriod, vat_prorata: p.vatProrata,
-    vat_prorata_pct: p.vatProrata ? p.vatProrataPct : null, sii: p.sii, chart_kind: p.chartKind,
+    vat_surcharge: p.vatSurcharge, vat_period: p.vatPeriod, chart_kind: p.chartKind,
     account_digits: p.accountDigits, tax_forms: p.taxForms, sales_tax_rate_code: p.salesTaxRateCode, updated_by: userId,
   }, { onConflict: 'company_id' })
   if (error) throw new Error(mensaje('No se ha guardado', error))

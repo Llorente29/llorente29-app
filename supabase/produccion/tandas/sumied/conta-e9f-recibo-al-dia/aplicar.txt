@@ -1,0 +1,13 @@
+# E9f · El recibo guardado se pone al día cuando cambia lo que lo afecta (11/12). Rama conta/e9f-recibo-al-dia.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1045  Añade _conta_recibos_control_rehacer_desde (el bucle de rehacer, una sola vez) y CAMBIA
+#         conta_recibos_control_rehacer (con su respaldo) para usarlo. Añade dos funciones de disparador y sus
+#         disparadores en las cinco tablas de lo pagado (conta_banco_cobro, conta_banco_cobro_recibo,
+#         conta_gc_cobro_otra_via, conta_banco_cobro_tarjeta, conta_gc_cobro): al confirmar cada escritura que cambia de
+#         verdad lo pagado, se rehacen los recibos de esa empresa desde el primer mes tocado (nunca antes de diciembre)
+#         hasta el que viene. Al aplicarse no cambia ningún dato ni recibo.
+#
+# No toca GoCardless, Bitrix24, Cegid, las facturas, el TPV ni noviembre. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e9f-recibo-al-dia.sql
+supabase/migrations/20261211T1045_e9f_recibo_al_dia.sql

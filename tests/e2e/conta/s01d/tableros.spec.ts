@@ -11,10 +11,10 @@
 //           «cuadra con lo aplazado». No se confirma: el alta
 //           (bank_contrato_guardar, 0935) llega a staging de verdad al
 //           fusionar; desde la rama solo va en ROLLBACK;
-//   4     · «Validar y siguiente» hasta la tarjeta de fin de cuenta.
+//   4     · confirmar deja los asientos contabilizados; «Por validar» ya no
+//           está y su dirección vieja lleva a Movimientos (Julio, 08/12).
 // Las capturas van a docs/conta/capturas/s01d/bancos/. Al acabar deshace lo
-// casado, el extracto y la regla de prueba; lo validado queda anulado con su
-// contraasiento (como en b01/conciliar).
+// casado, el extracto y la regla de prueba, del último al primero (b01/datos).
 
 import { createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -55,7 +55,7 @@ async function preparar() {
   const base = await baseDeA()
   await base.deshacerTodo('Limpieza antes de los tableros S01d')
   await quitarLoMio(base)
-  const asientosAntes = await base.contarAsientosA()
+  const libroAntes = await base.libroDeA()
   const bancos = crearBancos(base.bd)
   const mios = await bancos.bancosDeLaEmpresa(CUENTA_A.id, EMPRESA_A)
   for (const [nombre, texto] of [['b01-tres-cuentas.n43', FICHERO], [NOMBRE, EXTRACTO]] as const) {
@@ -67,7 +67,7 @@ async function preparar() {
     p_condicion: { contiene: 'RECARGA S01D' }, p_destino: { cuenta: '40700001' }, p_origen: 'persona', p_estado: 'activa' })
   const r = await bancos.conciliarPendientes(CUENTA_A.id, EMPRESA_A, '2026-10-15')
   expect(r.fallos).toEqual([])
-  return { ...base, asientosAntes }
+  return { ...base, libroAntes }
 }
 
 /** El extracto de prueba y su regla, fuera (después de deshacer los casados). */
@@ -135,7 +135,7 @@ test.describe('S01d · los cuatro tableros de Bancos', () => {
     }, async () => {
       await base.deshacerTodo('Limpieza después de repartir S01d')
       await quitarLoMio(base)
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes)
+      expect(await base.libroDeA()).toEqual(base.libroAntes)
     })
   })
 
@@ -161,42 +161,40 @@ test.describe('S01d · los cuatro tableros de Bancos', () => {
     // Sin confirmar: el alta llega a staging de verdad al fusionar (ver la cabecera).
   })
 
-  test('tablero 4 · «Validar y siguiente» hasta el fin de cuenta', async ({ page }) => {
+  // Julio (08/12): sin «Por validar». Desde el R08 (#747, 20/11) conciliar deja el asiento validado en el mismo paso; la
+  // bandeja «Por validar» (y su «Validar y siguiente» hasta el fin de cuenta) se quedaba siempre vacía y se ha quitado.
+  test('tablero 4 · confirmar deja los asientos contabilizados, y «Por validar» ya no está', async ({ page }) => {
     const base = await preparar()
-    let validados = 0
     await conLimpieza(page, async () => {
       await entrarComo(page, CUENTA_A.email)
       vigilar(page)
       await page.goto(`/conta/bancos?banco=${MERCADO}&mes=2026-10`)
       await expect(page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
       await page.getByRole('region', { name: 'Confirmar en bloque' }).getByRole('button', { name: /^Confirmar los 2/ }).click()
-      await expect(page.locator('.cx-guardado, .cx-error').first()).toContainText('Confirmados los 2: sus asientos esperan en «Por validar».')
-
+      await expect(page.locator('.cx-guardado, .cx-error').first()).toHaveText('Confirmados los 2: sus asientos ya están contabilizados.')
+      // Lo que dice es verdad: los asientos de las dos recargas están validados en la base.
+      const { data, error } = await base.cliente.from('bank_movement').select('id, bank_match!inner(status, journal_entry!inner(status))')
+        .eq('treasury_account_id', MERCADO).eq('status', 'casado').ilike('bank_concept', '%RECARGA S01D%').eq('bank_match.status', 'vivo')
+      expect(error).toBeNull()
+      // El asiento de cada casado vivo (PostgREST lo da como objeto; el tipo, como lista).
+      type Asiento = { status: string }
+      const estados = ((data ?? []) as unknown as { bank_match: { journal_entry: Asiento | Asiento[] }[] }[]).flatMap((m) => m.bank_match.flatMap((x) => x.journal_entry)).map((e) => e.status)
+      expect(estados).toEqual(['validado', 'validado'])
+      // Las bandejas, sin «Por validar».
+      await expect(page.getByRole('group', { name: 'Bandejas' }).getByRole('button')).toHaveText([/^Para confirmar \d+$/, /^Por aclarar \d+$/, /^Casados solos \d+$/, /^Todos \d+$/])
+      await expect(page.getByTestId('contador-validar')).toHaveCount(0)
+      await capturar(page, 'tablero-4-confirmado')
+      // La dirección vieja de «Por validar» lleva a Movimientos.
       await page.goto(`/conta/bancos?banco=${MERCADO}&mes=2026-10&ver=validar`)
-      const lista = page.getByRole('grid', { name: /^Por validar de octubre en / })
-      const fin = page.locator('[data-prueba="fin-de-cuenta"]')
-      await expect(lista.or(fin)).toBeVisible()
-      for (let i = 0; i < 15 && !(await fin.isVisible()); i++) {
-        const antes = await lista.getByRole('row').count()
-        await lista.getByRole('row').first().getByRole('button', { name: 'Validar y siguiente' }).click()
-        await expect(page.locator('.cx-guardado, .cx-error').first()).toContainText(/^Validado: .+ es el asiento \d+\./)
-        validados++
-        await expect.poll(async () => (await fin.isVisible()) || (await lista.getByRole('row').count()) < antes).toBe(true)
-      }
-      await expect(fin).toBeVisible()
-      await expect(fin).toContainText(/^.*al día/)
-      await expect(fin.getByRole('heading', { level: 2 })).toContainText('Has terminado')
-      await expect(fin).toContainText(validados === 1 ? 'Validado 1 movimiento' : `Validados ${validados} movimientos`)
-      await capturar(page, 'tablero-4-fin-de-cuenta')
-      // «Volver a la lista»: la lista vacía, sin saltar de banco.
-      await fin.getByRole('button', { name: 'Volver a la lista' }).click()
-      await expect(page.getByText('Nada por validar de octubre en')).toBeVisible()
+      await expect(page).not.toHaveURL(/ver=validar/)
       await expect(page).toHaveURL(new RegExp(`banco=${MERCADO}`))
+      await expect(page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
+      await expect(page.getByRole('grid', { name: /^Movimientos de octubre de / })).toBeVisible()
     }, async () => {
-      await base.deshacerTodo('Limpieza después del fin de cuenta S01d')
+      await base.deshacerTodo('Limpieza después del tablero 4 S01d')
       await quitarLoMio(base)
-      // Lo validado no se borra: deshacerlo lo anula con su contraasiento (dos asientos por cada uno).
-      expect(await base.contarAsientosA()).toBe(base.asientosAntes + 2 * validados)
+      // Deshecho del último al primero, lo validado se quita del diario: el libro de A queda como estaba.
+      expect(await base.libroDeA()).toEqual(base.libroAntes)
     })
   })
 })

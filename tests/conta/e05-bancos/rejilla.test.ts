@@ -58,10 +58,12 @@ describe('porRevisar y segurosMarcados', () => {
     mov({ id: 'i', estado: 'ignorado' }),
     mov({ id: 'v', estado: 'casado', casado: { id: 'v', tipo: 'cuenta', porque: '', porQuien: 'persona', asientoId: 'y', asientoConcepto: null, asientoEstado: 'propuesto' } }),
   ]
-  it('«N por revisar»: por confirmar, por aclarar y por validar, con la misma regla que las bandejas de hoy', () => {
-    expect(porRevisar(movs)).toBe(5)
+  // Julio (08/12): sin «por validar». Lo conciliado ya está validado (R08, #747); el asiento propuesto de «v» (de antes)
+  // no espera en Bancos: se decide en Asientos.
+  it('«N por revisar»: por confirmar y por aclarar, con la misma regla que las bandejas de hoy; lo conciliado, no', () => {
+    expect(porRevisar(movs)).toBe(4)
     const c = cuadreDe(movs, null, null, '2026-07').cuenta
-    expect(porRevisar(movs)).toBe(c.confirmar + c.aclarar + c.validar)
+    expect(porRevisar(movs)).toBe(c.confirmar + c.aclarar)
   })
   it('los seguros marcados son los mismos que preselecciona la pantalla de hoy (cuadreDe)', () => {
     expect(segurosMarcados(movs)).toEqual(['s'])

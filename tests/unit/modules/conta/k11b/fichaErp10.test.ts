@@ -33,7 +33,7 @@ describe('K11b · las filas de «Pago factura» y lo pendiente', () => {
   const pago = (id: string, importe: number, numero: number) => ({ id, fecha: '2026-11-10', importe, cuenta: '55100099', concepto: 'Pago', serie: 4, numero })
   it('sin pagos y por validar: la propuesta del K06 por todo, sin documento ni ámbar', () => {
     const r = filasDePago({ total: 121, pagos: [], propuesta: { cuenta: '57200001', fecha: '2026-11-30', concepto: 'PAGO F-1' }, cifra })
-    expect(r.filas).toEqual([{ id: null, ejercicio: '2026', documento: '', cuenta: '57200001', fecha: '2026-11-30', concepto: 'PAGO F-1', importe: 121 }])
+    expect(r.filas).toEqual([{ id: null, ejercicio: '2026', documento: '', cuenta: '57200001', fecha: '2026-11-30', concepto: 'PAGO F-1', importe: 121, serie: 4 }])
     expect(r.ambar).toBe(false)
     expect(r.pendiente).toBe(121)
   })

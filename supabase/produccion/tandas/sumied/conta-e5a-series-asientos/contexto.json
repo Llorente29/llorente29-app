@@ -1,0 +1,19 @@
+{
+ "_que": "E5a · Series de asientos por empresa · contexto medido en PRODUCCIÓN en solo lectura (por el conector).",
+ "medido": "2026-12-07T22:57Z",
+ "tanda": {
+  "supabase/migrations/20261214T0400_e5a_series_asientos.sql": "e82d1ace7ffa1d6f5b4fdcc0ca17a7f8"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

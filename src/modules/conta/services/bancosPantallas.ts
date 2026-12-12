@@ -9,6 +9,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { bancos, type BancoFolvy, type ResultadoConciliar } from '@/modules/conta/services/bancosService'
 import type { FacturaParaCasar } from '@/modules/conta/lib/conciliarVista'
 import { reglasQuePropongo, type Casado, type MovRegla, type NoLaPropongo, type ReglaPropuesta } from '@/modules/conta/lib/reglasBanco'
@@ -19,6 +20,7 @@ import type { LineaRegla } from '@/modules/conta/lib/reparto'
 import { estadoHueco, type EstadoHueco } from '@/modules/conta/lib/huecoBanco'
 import { casarCobrosDelBanco, type ResumenCobros } from '../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 import { avisoDeFila, type AvisoAnulado } from '@/modules/conta/lib/cargoAnulado'
+import { motivoClaro, type FallosPasada } from '@/modules/conta/lib/pasadaAgente'
 
 type Fila = Record<string, unknown>
 const s = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
@@ -53,15 +55,13 @@ export interface DatosBancos {
   primerMovimiento: string | null
   /** Por banco: los movimientos que piden una decisión (para confirmar + por aclarar). */
   dudas: Record<string, number>
-  /** S01d · Por banco: lo casado cuyo asiento sigue propuesto («Por validar»). */
-  porValidar: Record<string, number>
   reglas: { activas: number; nuevas: number }
   /** La fecha de corte de los bancos de la empresa (bank_settings): antes, la contabilidad está cerrada. */
   corte: string | null
 }
 
 /** B01c · Una fila de bank_aggregator_link, como la pinta Bancos. */
-function conexionDe(c: Fila | undefined): ConexionCuenta | null {
+export function conexionDe(c: Fila | undefined): ConexionCuenta | null {
   if (!c) return null
   const estado = s(c.last_status) as ConexionCuenta['estado']
   return {
@@ -72,20 +72,17 @@ function conexionDe(c: Fila | undefined): ConexionCuenta | null {
 
 /** Lo de arriba de todas las pestañas: los bancos, sus tarjetas y extractos, los locales y el plan. */
 export async function leerDatosBancos(accountId: string, companyId: string): Promise<DatosBancos> {
-  const [bs, tarjetas, extractos, locales, cuentas, primero, dudas, porValidar, reglas, ajustes, conexiones] = await Promise.all([
+  const [bs, tarjetas, extractos, locales, cuentas, primero, dudas, reglas, ajustes, conexiones] = await Promise.all([
     bancos.bancosDeLaEmpresa(accountId, companyId),
     leer(tabla('bank_card').select('id, treasury_account_id, last4, holder_name, location_id').eq('account_id', accountId).eq('company_id', companyId).eq('is_active', true).order('created_at', { ascending: true }), 'las tarjetas'),
     leer(tabla('bank_statement').select('id, treasury_account_id, file_name, format, period_from, period_to, opening_balance, closing_balance, movements_count, new_count, repeated_count, balanced, unchecked_reason, continuity, continuity_gap, imported_at, imported_by_name')
       .eq('account_id', accountId).eq('company_id', companyId).order('period_to', { ascending: false }).order('imported_at', { ascending: false }).limit(200), 'los extractos'),
     leer(tabla('locations').select('id, name').eq('account_id', accountId).order('name'), 'los locales'),
-    leer(tabla('company_account').select('code, name, plain_name').eq('account_id', accountId).eq('company_id', companyId), 'el plan'),
+    // A25: el plan entero y todos los movimientos que piden algo, aunque pasen de 1.000.
+    leerTodas((a, b) => tabla('company_account').select('code, name, plain_name').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'el plan'),
     leer(tabla('bank_movement').select('op_date').eq('account_id', accountId).eq('company_id', companyId).order('op_date', { ascending: true }).limit(1), 'el primer movimiento'),
-    leer(tabla('bank_movement').select('treasury_account_id').eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'por_aclarar', 'posible_repetido']), 'las dudas'),
-    // S02 · PR 2: lo casado cuyo asiento sigue propuesto también pide algo (se valida en «Por validar»).
-    leer(tabla('bank_movement').select('treasury_account_id, bank_match!inner(status, journal_entry!inner(status))')
-      .eq('account_id', accountId).eq('company_id', companyId).eq('status', 'casado')
-      .eq('bank_match.status', 'vivo').eq('bank_match.journal_entry.status', 'propuesto'), 'lo que falta por validar'),
-    leer(tabla('bank_rule').select('status').eq('account_id', accountId).eq('company_id', companyId), 'las reglas'),
+    leerTodas((a, b) => tabla('bank_movement').select('treasury_account_id').eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'por_aclarar', 'posible_repetido']).order('id').range(a, b), 'las dudas'),
+    leerTodas((a, b) => tabla('bank_rule').select('status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las reglas'),
     leer(tabla('bank_settings').select('cutover_date').eq('account_id', accountId).eq('company_id', companyId).limit(1), 'los ajustes del banco'),
     // B01c · Las cuentas conectadas con el banco y cómo fue su última pasada. Si no se puede leer,
     // Bancos sigue sin la línea de la conexión (y lo dice la consola): nada de lo demás depende de ella.
@@ -117,9 +114,7 @@ export async function leerDatosBancos(accountId: string, companyId: string): Pro
   }
   const tjs: Tarjeta[] = tarjetas.map((t) => ({ id: String(t.id), cuentaId: String(t.treasury_account_id), ultimos4: String(t.last4), titular: String(t.holder_name), localId: s(t.location_id) }))
   const porBanco: Record<string, number> = {}
-  for (const d of [...dudas, ...porValidar]) porBanco[String(d.treasury_account_id)] = (porBanco[String(d.treasury_account_id)] ?? 0) + 1
-  const validarPorBanco: Record<string, number> = {}
-  for (const d of porValidar) validarPorBanco[String(d.treasury_account_id)] = (validarPorBanco[String(d.treasury_account_id)] ?? 0) + 1
+  for (const d of dudas) porBanco[String(d.treasury_account_id)] = (porBanco[String(d.treasury_account_id)] ?? 0) + 1
   return {
     bancos: bs.filter((b) => b.kind === 'bank').map((b) => ({
       ...b, cuentaNombre: b.cuenta ? nombres[b.cuenta] ?? null : null,
@@ -132,7 +127,6 @@ export async function leerDatosBancos(accountId: string, companyId: string): Pro
     nombres,
     primerMovimiento: primero[0] ? String(primero[0].op_date) : null,
     dudas: porBanco,
-    porValidar: validarPorBanco,
     reglas: { activas: reglas.filter((r) => r.status === 'activa').length, nuevas: reglas.filter((r) => r.status === 'propuesta').length },
     corte: s(ajustes[0]?.cutover_date),
   }
@@ -149,9 +143,8 @@ export async function leerMovimientos(accountId: string, bancoId: string, mes: s
  * para no quedarse en el tope de una sola lectura. `subiendo`: del más antiguo al más nuevo, como la rejilla de ERP10.
  */
 export async function leerMovimientosEntre(accountId: string, bancoId: string, desde: string, hasta: string, subiendo = false, conValidado = false): Promise<MovimientoBanco[]> {
-  const PAGINA = 1000
-  const filas: Fila[] = []
-  for (let i = 0; ; i += PAGINA) {
+  // A25: de 1.000 en 1.000, con la lectura común (lib/leerTodas).
+  const filas = await leerTodas<Fila>((desdeFila, hastaFila) => {
     let q = tabla('bank_movement')
       .select((conValidado ? 'id, treasury_account_id, op_date, amount, bank_concept, clean_concept, counterparty, movement_type, status, confidence, reason, proposal, ignored_reason, receipt_path, before_cutover, validated_at, validated_by_name, position, bank_card(last4, holder_name), bank_match(id, kind, reason, by_who, status, created_at, confidence_pct, rule_id, journal_entry_id, journal_entry(concept, status))'
         : 'id, treasury_account_id, op_date, amount, bank_concept, clean_concept, counterparty, movement_type, status, confidence, reason, proposal, ignored_reason, receipt_path, bank_card(last4, holder_name), bank_match(id, kind, reason, by_who, status, journal_entry_id, journal_entry(concept, status))'))
@@ -161,10 +154,8 @@ export async function leerMovimientosEntre(accountId: string, bancoId: string, d
     // (position, 2051). Lo importado antes del X30 no tiene orden: como siempre.
     q = q.order('created_at', { ascending: subiendo })
     if (conValidado) q = q.order('position', { ascending: subiendo, nullsFirst: subiendo })
-    const pagina = await leer(q.order('id').range(i, i + PAGINA - 1), 'los movimientos')
-    filas.push(...pagina)
-    if (pagina.length < PAGINA) break
-  }
+    return q.order('id').range(desdeFila, hastaFila)
+  }, 'los movimientos')
   return filas.map((m) => {
     const vivo = ((m.bank_match as Fila[] | null) ?? []).find((x) => x.status === 'vivo') ?? null
     const tarjeta = m.bank_card as Fila | null
@@ -464,14 +455,48 @@ export async function casarCobros(companyId: string): Promise<{ resumen: Resumen
   }
 }
 
-export async function pasarAgente(accountId: string, companyId: string, hoy: string, disparo: 'extracto' | 'diario'): Promise<{ resultado: ResultadoConciliar; resumen: string; cobros: { resumen: ResumenCobros | null; error: string | null } }> {
-  const resultado = await bancos.conciliarPendientes(accountId, companyId, hoy)
-  const id = await rpc<string>('bank_agente_registrar', { p_company: companyId, p_disparo: disparo, p_resultado: {
-    casados: resultado.casadosSolos, propuestos: resultado.propuestos, por_aclarar: resultado.porAclarar, antes_corte: resultado.antesDelCorte,
-    fallos: resultado.fallos.length, fallos_detalle: resultado.fallos.slice(0, 20) } })
-  const filas = await leer(tabla('bank_agent_run').select('summary').eq('id', id).limit(1), 'el resumen de la pasada')
+/** B31 · Lo que deja una pasada: cada parte por su lado. Nunca lanza: lo que no sale va en `fallos` (regla 8). */
+export interface PasadaHecha {
+  /** Lo que ha hecho la conciliación, o null si no ha podido. */
+  resultado: ResultadoConciliar | null
+  /** La frase de la pasada registrada (bank_agent_run), si la conciliación ha salido y se ha podido registrar. */
+  resumen: string
+  /** K14 · Los cobros de clientes casados por el banco (null si la empresa no cobra por GoCardless o si ha fallado). */
+  cobros: { resumen: ResumenCobros | null; error: string | null }
+  /** Lo que no ha salido, en palabras de la oficina. */
+  fallos: FallosPasada
+}
+
+export async function pasarAgente(accountId: string, companyId: string, hoy: string, disparo: 'extracto' | 'diario'): Promise<PasadaHecha> {
+  // 1 · La conciliación. Si cae (el 10/12, por tiempo), lo demás sigue.
+  let resultado: ResultadoConciliar | null = null
+  let errConciliar: unknown = null
+  try { resultado = await bancos.conciliarPendientes(accountId, companyId, hoy) } catch (e) {
+    console.error('[bancos] la conciliación no ha podido hacerse', e)
+    errConciliar = e
+  }
+  // 2 · K14 · Los cobros de clientes: no dependen de la conciliación, se cruzan igual.
   const cobros = await casarCobros(companyId)
-  return { resultado, resumen: String(filas[0]?.summary ?? ''), cobros }
+  const fallos: FallosPasada = { conciliar: errConciliar ? motivoClaro(errConciliar) : null, cobros: cobros.error ? motivoClaro(cobros.error) : null }
+  // 3 · El registro. La pasada buena, en bank_agent_run (la banda de Movimientos y «la del día»); la caída, en «Lo que ha
+  // hecho Folvy» con su motivo (bank_agente_fallo): no cuenta como la del día, para que se reintente.
+  let resumen = ''
+  try {
+    if (resultado) {
+      const id = await rpc<string>('bank_agente_registrar', { p_company: companyId, p_disparo: disparo, p_resultado: {
+        casados: resultado.casadosSolos, propuestos: resultado.propuestos, por_aclarar: resultado.porAclarar, antes_corte: resultado.antesDelCorte,
+        fallos: resultado.fallos.length, fallos_detalle: resultado.fallos.slice(0, 20), ...(cobros.error ? { cobros_error: cobros.error } : {}) } })
+      const filas = await leer(tabla('bank_agent_run').select('summary').eq('id', id).limit(1), 'el resumen de la pasada')
+      resumen = String(filas[0]?.summary ?? '')
+    } else {
+      await rpc<void>('bank_agente_fallo', { p_company: companyId, p_disparo: disparo,
+        p_motivo: errConciliar instanceof Error ? errConciliar.message : String(errConciliar), p_detalle: { cobros_error: cobros.error } })
+    }
+  } catch (e) {
+    // Que no se pueda apuntar no tapa lo que sí ha salido: se dice en la consola y la pantalla sigue con lo que tiene.
+    console.error('[bancos] no se ha podido apuntar la pasada', e)
+  }
+  return { resultado, resumen, cobros, fallos }
 }
 
 export const agenteTocaHoy = (companyId: string) => rpc<boolean>('bank_agente_toca_hoy', { p_company: companyId })

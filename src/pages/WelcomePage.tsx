@@ -45,6 +45,8 @@ import { useAuth } from '../modules/multitenancy/hooks/useAuth'
 import { useApp } from '../context/AppContext'
 import Logo from '../components/Logo'
 import { updateUserPassword, logSecurityEvent } from '../services/authService'
+import { esCorreoInterno } from '../../supabase/functions/_shared/despacho.ts'
+import { rpcSinTipar } from '../lib/rpcSinTipar'
 import { checkAccountStatus } from '../services/accountStatusService'
 import { supabase } from '../lib/supabase'
 import {
@@ -220,6 +222,13 @@ export default function WelcomePage() {
       return
     }
 
+    // 1-bis) Usuarios y entrada (05/12): un usuario de despacho deja de tener la clave temporal. A los demás no les
+    //        toca nada (la función no encuentra su fila); si falla, la clave ya está puesta y se sigue.
+    if (supabase && esCorreoInterno(user.email)) {
+      await rpcSinTipar('conta_usuario_clave_cambiada', {}).catch((e: unknown) =>
+        console.error('[WelcomePage] conta_usuario_clave_cambiada', e instanceof Error ? e.message : e))
+    }
+
     // 2) UPDATE user_profiles: terms + welcome en el mismo statement
     //    (CHECK user_profiles_welcome_requires_terms exige terms_accepted_at
     //    IS NOT NULL AND terms_accepted_at <= welcome_completed_at).
@@ -301,7 +310,7 @@ export default function WelcomePage() {
   if (CON_MARCA) {
     return (
       <BienvenidaMarca
-        email={user?.email ?? null}
+        email={esCorreoInterno(user?.email) ? null : (user?.email ?? null)}
         clave={password} ponerClave={setPassword}
         repetida={passwordRepeat} ponerRepetida={setPasswordRepeat}
         acepto={acceptedTerms} ponerAcepto={setAcceptedTerms}
@@ -460,6 +469,12 @@ function translatePasswordError(supabaseError: string): string {
   }
   if (msg.includes('lowercase') || msg.includes('uppercase') || msg.includes('digits')) {
     return 'La contraseña debe incluir mayúsculas, minúsculas y números.'
+  }
+  // Con «pedir la contraseña actual» encendido en Supabase Auth, quien entró con contraseña (no con un enlace de
+  // recuperación) no puede cambiarla aquí sin escribir la actual (error current_password_required; lo que pasó en
+  // producción el 05/12 con un usuario de despacho).
+  if (msg.includes('current password')) {
+    return 'Para cambiar la contraseña hace falta la actual. Pide a tu administrador que te la ponga.'
   }
   if (msg.includes('auth session missing')) {
     return 'Tu sesión ha caducado. Vuelve a abrir el enlace del email.'

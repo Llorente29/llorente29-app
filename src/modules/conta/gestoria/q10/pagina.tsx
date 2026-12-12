@@ -16,11 +16,11 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { atarFichaCegid, deshacerCegid, elegirConceptoCegid, leerConexionCegid, leerGuardadoCegid, leerIncidenciasMesCegid, leerMandadoCegid, leerTodoCegid, mandarClienteCegid } from '@/modules/conta/services/cegidService'
-import { cuadreCegid, cuotasSinHasta, planMandar, type CobroParaMandar, type IncidenciaCegid, type SerieVuelta } from '../../../../../supabase/functions/_shared/cegidMandar'
+import { cuadreCegid, cuotasSinHasta, mesDelCobro, planMandar, type CobroParaMandar, type IncidenciaCegid, type SerieVuelta } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 import { MandarCegidQ10 } from './MandarCegidQ10'
 import { BancoCegidQ10 } from './BancoCegidQ10'
-import { COBRADO, eurQ10, facturasDelMes, nombreDelMesQ10 } from './facturasDelMes'
+import { cobradoDelMes, eurQ10, facturasDelMes, nombreDelMesQ10 } from './facturasDelMes'
 import { leerFacturasDelMes } from './datos'
 import { FacturasDelMes } from './FacturasDelMes'
 import { CegidQ10 } from './CegidQ10'
@@ -77,7 +77,7 @@ export function FacturasQ10Page() {
     if (!d.datos || !base || !cg.datos || !cegid) return null
     const sus = new Map(d.datos.suscripciones.map((s) => [s.gcId, s]))
     const fichaDe = new Map([...base.facturas.map((f) => [f.cobro.gcId, f.ficha.partyId] as const), ...base.pendientes.filter((p) => p.ficha).map((p) => [p.cobro.gcId, p.ficha!.partyId] as const)])
-    const cobros = d.datos.cobros.filter((c) => c.fecha.slice(0, 7) === mes && (COBRADO as readonly string[]).includes(c.estado)).map((c) => ({
+    const cobros = d.datos.cobros.filter((c) => mesDelCobro(c) === mes && cobradoDelMes(c, mes)).map((c) => ({
       partyId: fichaDe.get(c.gcId) ?? null, importe: c.importe, concepto: (c.suscripcionId ? sus.get(c.suscripcionId)?.nombre : null) ?? null }))
     return tablaEquivalencias(cobros, cegid.codigos, cg.datos.clientes, cg.datos.conceptos, cg.datos.facturas)
   }, [d.datos, base, cg.datos, cegid, mes])

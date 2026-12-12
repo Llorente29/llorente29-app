@@ -1,0 +1,5 @@
+# R23l · tanda 1 · la vuelta atrás: primero la de la 2111 (fuera las 12 decisiones y sus partes, los 12 cobros otra vez en
+# «Pendientes» y las dos fichas exactamente como estaban), después la de la 2110 (la relación del R23k y fuera la tabla).
+cuenta: scripts/conta/produccion/cuentas/r23l-cobros-qbo-noviembre.sql
+supabase/vuelta-atras/20261130T2111_r23l_cobros_qbo_noviembre.down.sql
+supabase/vuelta-atras/20261130T2110_r23l_decision_partes.down.sql

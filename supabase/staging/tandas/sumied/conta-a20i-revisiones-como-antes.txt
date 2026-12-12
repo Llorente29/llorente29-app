@@ -1,0 +1,4 @@
+# A20i · la prueba en ROLLBACK de la 0900 (lo de la prueba de la A20g, inventado, con la 0800 aplicada dentro; la guarda, la
+# 0900, otra vez y la vuelta atrás exacta).
+supabase/migrations/20261209T0900_a20i_revisiones_como_antes.sql
+supabase/staging/sql/20261209_a20i_revisiones_como_antes_prueba.sql

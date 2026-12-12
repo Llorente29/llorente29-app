@@ -1,0 +1,20 @@
+[
+ {
+  "id": "982-1",
+  "pr": 982,
+  "fecha": "2026-12-05T16:20:58Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "las facturas recibidas con inversión del sujeto pasivo salen con «Prorrata I.V.A.» marcada, como la que QBO mete a mano, para que ERP10 ponga su 477.",
+  "ruta": null
+ },
+ {
+  "id": "982-2",
+  "pr": 982,
+  "fecha": "2026-12-05T16:20:58Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "la próxima recibida con inversión del sujeto pasivo vuelve a salir sola, para comprobarla en el paso 3.",
+  "ruta": null
+ }
+]

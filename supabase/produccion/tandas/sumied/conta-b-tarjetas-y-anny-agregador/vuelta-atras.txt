@@ -1,0 +1,5 @@
+# B·Tarjetas · la vuelta atrás de la 1110: bank_agregador_apuntar desde su respaldo, la conexión de Anny fuera, la
+# tarjeta de QBO y su enlace fuera (si no tiene movimientos ni extractos) y la columna card_last4 fuera. Lo que la
+# conexión de Anny haya traído ya (movimientos y extractos) se queda.
+cuenta: scripts/conta/produccion/cuentas/b-tarjetas-y-anny-agregador.sql
+supabase/vuelta-atras/20261211T1110_b_tarjetas_y_anny_agregador.down.sql

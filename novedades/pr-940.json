@@ -1,0 +1,29 @@
+[
+ {
+  "id": "940-1",
+  "pr": 940,
+  "fecha": "2026-12-03T10:02:01Z",
+  "producto": "sumied",
+  "apartado": "Las facturas de «Facturar el mes» llevan la fecha del último día del mes que se factura",
+  "frase": "noviembre emitido el 3 de diciembre sale con fecha 30/11/2026, no 03/12/2026. La factura, su asiento, su libro de IVA y su PDF llevan la misma fecha.",
+  "ruta": null
+ },
+ {
+  "id": "940-2",
+  "pr": 940,
+  "fecha": "2026-12-03T10:02:01Z",
+  "producto": "sumied",
+  "apartado": "Hasta el día 15 del mes siguiente.",
+  "frase": "Desde el 16, o si en la serie ya hay una factura con fecha posterior, Sumied no emite y lo dice en una frase («Desde el 16/12/2026, lo de noviembre 2026 ya no se factura con fecha de noviembre: va a diciembre 2026.»).",
+  "ruta": null
+ },
+ {
+  "id": "940-3",
+  "pr": 940,
+  "fecha": "2026-12-03T10:02:01Z",
+  "producto": "sumied",
+  "apartado": "La fecha, antes de emitir",
+  "frase": "«Emitir las facturas» dice «Se emiten con fecha 30/11/2026, el último día de noviembre.», y la pregunta de confirmación también.",
+  "ruta": null
+ }
+]

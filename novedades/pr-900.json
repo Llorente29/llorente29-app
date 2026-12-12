@@ -1,0 +1,11 @@
+[
+ {
+  "id": "900-1",
+  "pr": 900,
+  "fecha": "2026-11-30T17:14:59Z",
+  "producto": "sumied",
+  "apartado": "Pestaña de Sumied en Bitrix24",
+  "frase": "se puede impedir a usuarios concretos de Bitrix24 ver nada de Sumied. Les sale «No disponible» y Julio recibe un correo de aviso cuando lo intentan, como mucho uno cada 15 minutos por usuario.",
+  "ruta": null
+ }
+]

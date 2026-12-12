@@ -1,0 +1,4 @@
+# CW1 · la vuelta atrás: quita el repaso, las funciones y las cuatro tablas. Para si ya
+# hay mensajes de un número conectado de verdad.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-xqt8o3.sql
+supabase/vuelta-atras/20261210T1830_cw1_crm_whatsapp.down.sql

@@ -15,6 +15,11 @@ import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from './nadaCortado'
+import { elegirEmpresa } from '../empresa'
+
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -54,7 +59,7 @@ test('guarda lo mismo: la misma emitida por Facturación y por la ficha nueva de
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
   await page.setViewportSize({ width: 1456, height: 816 })
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
 
   // ── Por Facturación: guardar y emitir (lo que hace su «Emitir»), con la base 200,00 al 21 % a la 70000000. ──
   const [tipo] = await pedir<{ id: string }[]>(s, 'tax_rate?select=id&tax_system=eq.iva&is_system=eq.true&treatment=eq.taxed&rate=eq.21&valid_to=is.null&limit=1')
@@ -73,8 +78,7 @@ test('guarda lo mismo: la misma emitida por Facturación y por la ficha nueva de
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
   await abierta(page, 'Inicio')
   await page.goto('/conta/ventas/facturas/a-mano', { timeout: 30_000 })
   await expect(ficha(page)).toBeVisible({ timeout: 30_000 })

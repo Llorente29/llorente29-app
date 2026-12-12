@@ -1,39 +1,34 @@
 // src/modules/conta/nucleo/Modulos.tsx
 //
 // K02 · Los módulos, a la izquierda (maqueta nucleo_1): Contabilidad,
-// Facturación, Impuestos, Personal y Despacho, cada uno con su icono en un
-// cuadrado y su nombre debajo; el elegido, en azul claro. Arriba, «« Plegar»:
-// plegados, solo los iconos. Plegar se recuerda por persona
-// (conta_user_pref.barraDesplegada, la misma de la barra de hoy).
-// K03 (respuesta K02 · 2, arreglo 3): plegados, cada icono dice su nombre al
-// pasar el ratón Y al llegar con el teclado: un rótulo propio a su derecha
-// (un `title` no sale con el teclado), y el lector lee su aria-label.
+// Facturación, Impuestos, Personal y Despacho.
+//
+// K13r (maqueta 17d, aprobada por Julio el 05/12): la barra de ERP10, con los colores de Sumied. Cada módulo, un círculo
+// con su letra y su nombre de ERP10 debajo: A Administración, D Despacho, L Laboral, C Contabilidad, F Facturación,
+// O Obligaciones y S Servicios. El elegido, relleno de azul; los de Sumied, en claro con el borde azul. Los que no tienen
+// módulo en Sumied (A y S) o que esta empresa no tiene, como en ERP10 pero apagados (opción A de Julio). Sin «Plegar»:
+// ERP10 no lo tiene. El botón dice también el nombre de Sumied (Contabilidad, Facturación, Impuestos, Personal…).
 
-import { ICONOS_NUCLEO } from './iconos'
-import type { IdModulo, Modulo } from './mapa'
+import { LETRAS, type IdModulo, type Modulo } from './mapa'
 
-export function Modulos({ modulos, elegido, elegir, plegados, alternar }: {
+export function Modulos({ modulos, elegido, elegir }: {
   modulos: Modulo[]
   elegido: IdModulo
   elegir: (m: Modulo) => void
-  plegados: boolean
-  alternar: () => void
 }) {
   return (
-    <nav className="k-modulos" aria-label="Módulos" data-plegados={plegados ? 'si' : 'no'}>
-      <button type="button" className="k-modulos-plegar" aria-expanded={!plegados} onClick={alternar}
-        aria-label={plegados ? 'Desplegar los módulos' : 'Plegar los módulos'}>
-        {plegados ? '»' : '« Plegar'}
-      </button>
+    <nav className="k-modulos" aria-label="Módulos">
       <ul className="k-modulos-lista">
-        {modulos.map((m) => {
-          const Dibujo = ICONOS_NUCLEO[m.icono]
+        {LETRAS.map((x) => {
+          const m = x.modulo ? modulos.find((y) => y.id === x.modulo) ?? null : null
+          const nombre = m && m.etiqueta !== x.nombre ? `${x.nombre} · ${m.etiqueta}` : x.nombre
           return (
-            <li key={m.id}>
-              <button type="button" className="k-modulo" aria-current={m.id === elegido ? 'true' : undefined}
-                data-nombre={m.etiqueta} aria-label={plegados ? m.etiqueta : undefined} onClick={() => elegir(m)}>
-                <span className="k-modulo-icono" aria-hidden="true"><Dibujo size={18} strokeWidth={1.75} /></span>
-                {!plegados && <span className="k-modulo-nombre">{m.etiqueta}</span>}
+            <li key={x.letra}>
+              <button type="button" className="k-modulo" aria-current={m && m.id === elegido ? 'true' : undefined} disabled={!m}
+                aria-label={m ? m.etiqueta : `${x.nombre}: aún no está en Sumied`} title={m ? nombre : `${x.nombre}: aún no está en Sumied`} data-letra={x.letra}
+                onClick={() => m && elegir(m)}>
+                <span className="k-modulo-icono" aria-hidden="true">{x.letra}</span>
+                <span className="k-modulo-nombre" aria-hidden="true">{x.nombre}</span>
               </button>
             </li>
           )

@@ -18,6 +18,11 @@ import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
+
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -66,13 +71,12 @@ async function ponerDocumento(s: Sesion, facturaId: string, nombre: string) {
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
   await abierta(page, 'Inicio')
   return s
 }
@@ -122,8 +126,9 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     // ── 1 · La de septiembre, con el 3T presentado: el 4T, y la franja lo dice. ──
     await page.goto(`/conta/documentos/recibidas/${factura(t, 2)}?ver=por-revisar`, { timeout: 30_000 })
     await fichaLista(page)
-    // K11b · 6 · El periodo, como la 17a: el ejercicio con su lupa y la descripción del trimestre en gris.
-    await expect(ficha(page).locator('#kf-deduce')).toHaveValue('4T de 2026', { timeout: 30_000 })
+    // K13r (17d) · El periodo, como ERP10: el ejercicio con su lupa y «Ejercicio 2026» en gris; el trimestre, al pasar el ratón.
+    await expect(ficha(page).locator('#kf-deduce')).toHaveValue('Ejercicio 2026', { timeout: 30_000 })
+    await expect(ficha(page).locator('#kf-deduce')).toHaveAttribute('title', 'Se deduce en el 4T de 2026')
     // K11b · Sin frases: la casilla del periodo, en ámbar, con el motivo al pasar el ratón.
     await expect(ficha(page).locator('[data-comprobacion="periodo"]')).toHaveAttribute('title', /El 3T ya está presentado: va al 4T/)
     // El 3T, presentado, no se ofrece en la lupa del periodo.
@@ -147,8 +152,8 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.goto(`/conta/documentos/recibidas/${factura(t, 4)}?ver=por-revisar`, { timeout: 30_000 })
     await fichaLista(page)
     const origen = ficha(page).locator('[data-prueba="origen-operacion"]')
-    // K11b · 6 · El tipo de operación con su lupa: se ve su nombre corto.
-    await expect(ficha(page).locator('#kf-operacion')).toHaveValue('Interiores', { timeout: 30_000 })
+    // K11b · 6 · El tipo de operación con su lupa. K13 (17b): se ve su nombre, como en ERP10.
+    await expect(ficha(page).locator('#kf-operacion')).toHaveValue('Operaciones interiores', { timeout: 30_000 })
     await expect(origen).toHaveText('De su ficha')
     await ficha(page).locator('#kf-operacion').fill('Intracom. servicios')
     await ficha(page).locator('#kf-operacion').press('Enter')

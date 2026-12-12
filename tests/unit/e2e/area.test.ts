@@ -18,6 +18,9 @@ const RAMAS = {
   'conta/c02c-traer': ['tests/e2e/conta/c02c', ...COMUN],
   'conta/c04-fusionar': ['tests/e2e/conta/c04', ...COMUN],
   'conta/c03-terceros': ['tests/e2e/conta/c03', ...COMUN],
+  // 09/12: la carpeta propia antes que la del frente (D6 trae ya tests/e2e/conta/d6).
+  'conta/d5-inicio-administracion': ['tests/e2e/conta/d5', ...COMUN],
+  'conta/d6-aspecto-nuevo-de-serie': ['tests/e2e/conta/d6', ...COMUN],
   'conta/cierre-mes': ['tests/e2e/conta/cierre', ...COMUN],
   'conta/w02-staging-al-dia': COMUN,
 }
@@ -53,6 +56,12 @@ describe('la e2e de un push corre solo su área', () => {
       expect(p.length, rama).toBeGreaterThan(0)
       for (const f of p) expect(existsSync(f), f).toBe(true)
     }
+  })
+
+  it('una conta/d<n> sin carpeta propia: solo el juego común, nunca d01 (09/12)', () => {
+    const sinD6 = carpetasConta().filter((c) => c !== 'd6')
+    expect(sinD6).toContain('d01')
+    expect(pruebasDeLaZona('conta/d6-aspecto-nuevo-de-serie', sinD6)).toEqual([...COMUN])
   })
 
   it('conta/c00: su carpeta ya lleva el marco, no se repite', () => {

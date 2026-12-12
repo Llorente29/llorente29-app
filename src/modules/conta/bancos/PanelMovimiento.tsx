@@ -317,7 +317,7 @@ export function PanelMovimiento(p: PanelProps) {
             codigo: l.cuenta, nombre: p.nombres[l.cuenta] ?? '',
             debe: l.debeCent ? textoDeImporte(l.debeCent / 100) : null, haber: l.haberCent ? textoDeImporte(l.haberCent / 100) : null,
           }))}
-          nota="Su asiento queda propuesto y espera en «Por validar», donde lo validas." />
+          nota="Al confirmarlo, su asiento queda contabilizado." />
       )}
     </aside>
   )

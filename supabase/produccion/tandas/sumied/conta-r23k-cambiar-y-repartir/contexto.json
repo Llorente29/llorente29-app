@@ -1,0 +1,21 @@
+{
+ "_que": "R23k · «Cambiar el cliente» y «Repartir un cobro» · contexto de producción de la tanda (2010), medido en SOLO LECTURA el 30/11 con la consulta de analizar.mjs sql-contexto: la tabla y las dos funciones internas no existen (nuevas); conta_qbo_relacion_del_mes existe y cambia en caliente con la misma firma; nada en el camino del pedido ni en el historial.",
+ "medido": "2026-11-30T09:39Z",
+ "tanda": {
+  "supabase/migrations/20261130T2010_r23k_cambiar_y_repartir.sql": "cc444fb49a2e4dffcbc9ccc088a3b9bc"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_qbo_relacion_del_mes(uuid,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

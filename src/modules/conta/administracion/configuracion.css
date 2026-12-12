@@ -1,0 +1,124 @@
+/* src/modules/conta/administracion/configuracion.css
+ * Administración › Configuración con el menú a la izquierda (maqueta E6, estado 1, aprobada por Julio el 07/12).
+ * Las medidas y los colores de la maqueta: el menú de 210 px sobre #F7F9FB, el apartado en blanco con su título de
+ * 15 px, las tarjetas con borde de 1 px y radio de 8 px y su cabecera clara, las casillas de 26 px de la piel (.pl-*),
+ * el logotipo en su caja de 150 × 72 a trazos, los dos colores en cuadrados de 22 px y la vista previa del listado.
+ * Lo que aún no está, apagado al 38 % con «Aún no está en Sumied», como el resto de la aplicación.
+ */
+.acg {
+  --acg-azul: #0B4F7C; --acg-tinta: #16202E; --acg-gris: #5F6B7A; --acg-gris2: #8A95A3; --acg-linea: #DCE3EB; --acg-casilla: #C3CDD9;
+  height: 100%; min-height: 0; display: flex; flex-direction: column; background: #fff; color: var(--acg-tinta);
+  font: 12.5px/1.35 var(--pl-letra, 'Geist Variable', 'Geist', Inter, system-ui, sans-serif);
+}
+/* En su ventana de trabajo, de borde a borde: sin el margen de la zona (como la ficha y Usuarios). */
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(> .acg) { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.acg *, .acg *::before, .acg *::after { box-sizing: border-box; }
+.acg [data-apagado='si'] { opacity: .38; }
+
+/* La barra: guardar, deshacer y la nota (o lo que acaba de pasar). */
+.acg-nota { font-size: 11px; color: var(--acg-gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.acg-nota.acg-bien { color: #1E7B4E; font-weight: 500; }
+.acg-nota.acg-mal { color: #C2362B; font-weight: 500; }
+
+/* El cuerpo: el menú y el apartado. */
+.acg-cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr); }
+.acg-menu { border-right: 1px solid var(--acg-linea); background: #F7F9FB; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.acg-menu > div { display: flex; flex-direction: column; gap: 2px; }
+.acg-menu h4 { margin: 0; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--acg-gris2); padding: 10px 8px 4px; font-weight: 600; }
+.acg-apartado { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 12.5px;
+  color: var(--acg-tinta); text-align: left; cursor: pointer; }
+.acg-apartado:hover:not(:disabled) { background: #EEF2F6; }
+.acg-apartado[aria-current='page'] { background: #fff; box-shadow: 0 0 0 1px var(--acg-linea); font-weight: 600; }
+.acg-apartado:disabled { cursor: default; }
+.acg-apartado:focus-visible { outline: 2px solid var(--acg-azul); outline-offset: -2px; }
+
+.acg-contenido { min-width: 0; min-height: 0; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.acg-titulo { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.acg-titulo small { display: block; font-size: 12px; font-weight: 400; color: var(--acg-gris); margin-top: 2px; }
+.acg-fila2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+
+/* Las tarjetas. */
+.acg-tarjeta { border: 1px solid var(--acg-linea); border-radius: 8px; display: flex; flex-direction: column; min-width: 0; }
+.acg-tarjeta > h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--acg-tinta); padding: 6px 10px; border-bottom: 1px solid var(--acg-linea); background: #FAFBFD;
+  border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 8px; line-height: 1.35; }
+.acg-tarjeta > h3 small { font-weight: 400; color: var(--acg-gris); font-size: 11px; }
+.acg-dentro { padding: 8px 10px; display: flex; flex-direction: column; gap: 7px; }
+.acg-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.acg-rejilla { display: grid; gap: 8px; }
+.acg-nota-dentro { margin: 2px 0 0; font-size: 11px; color: var(--acg-gris); }
+.acg-nota-dentro b { color: var(--acg-tinta); font-weight: 600; }
+
+/* La empresa del despacho: código, lupa y nombre en la misma casilla. */
+.acg-empresa { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.acg-pista { font-weight: 400; color: var(--acg-gris); }
+.acg-empresa-caja input.acg-empresa-codigo { flex: 0 0 60px; width: 60px; }
+.acg-empresa-caja .acg-empresa-lupa { border-left: 1px solid #E6EBF1; border-right: 1px solid #E6EBF1; width: 26px; }
+.acg-empresa-caja .acg-empresa-lupa:disabled { color: #B7C0CA; cursor: default; background: none; }
+.acg-empresa-caja input.acg-empresa-nombre { color: #4A5565; }
+.acg-empresa-lista { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; margin: 3px 0 0; padding: 4px; list-style: none; max-height: 220px; overflow: auto;
+  background: #fff; border: 1px solid var(--acg-casilla); border-radius: 6px; box-shadow: 0 10px 24px rgba(10, 30, 60, .18); }
+.acg-empresa-lista button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 12.5px;
+  color: var(--acg-tinta); text-align: left; cursor: pointer; }
+.acg-empresa-lista button:hover, .acg-empresa-lista button:focus-visible { background: #EAF2FA; outline: 0; }
+.acg-empresa-lista svg { margin-left: auto; color: var(--acg-azul); }
+.acg-empresa-cod { flex: 0 0 48px; font-family: var(--pl-mono, ui-monospace, monospace); font-size: 12px; color: var(--acg-gris); }
+.acg-empresa-vacia { padding: 6px 8px; color: var(--acg-gris); font-size: 12px; }
+.acg-empresa-lista .acg-empresa-ninguna { color: var(--acg-gris); }
+
+/* La imagen: el logotipo, los colores, el pie. */
+.acg-marca { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; }
+.acg-logo-caja { position: relative; width: 150px; }
+.acg-logo { width: 150px; height: 72px; border: 1px dashed var(--acg-casilla); border-radius: 8px; background: #FAFCFE; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 3px; padding: 6px; font: inherit; color: var(--acg-azul); cursor: pointer; }
+.acg-logo:hover:not(:disabled) { border-color: var(--acg-azul); background: #F3F8FD; }
+.acg-logo:disabled { cursor: default; }
+.acg-logo img { max-width: 132px; max-height: 42px; object-fit: contain; }
+.acg-logo svg { width: 22px; height: 22px; }
+.acg-logo small { max-width: 138px; font-size: 10px; font-weight: 500; color: var(--acg-gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acg-logo-quitar { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; display: none; align-items: center; justify-content: center; border: 1px solid var(--acg-linea);
+  border-radius: 4px; background: #fff; color: var(--acg-gris); cursor: pointer; padding: 0; }
+.acg-logo-caja:hover .acg-logo-quitar, .acg-logo-quitar:focus-visible { display: inline-flex; }
+.acg-logo-quitar:hover { color: #C2362B; border-color: #E3A29B; }
+.acg-marca-der { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.acg-colores { display: flex; gap: 6px; align-items: center; }
+.acg-rotulo-colores { width: 60px; font-size: 11px; color: var(--acg-gris); }
+.acg-color { position: relative; width: 22px; height: 22px; border-radius: 5px; border: 1px solid rgba(0, 0, 0, .1); cursor: pointer; flex-shrink: 0; }
+.acg-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.acg-color input:disabled { cursor: default; }
+.acg-color:focus-within { box-shadow: 0 0 0 3px #D6E6F2; }
+.acg .acg-sacar { height: 24px; }
+
+/* Cómo sale un listado. */
+.acg-previa { --acg-c1: #0B4F7C; border: 1px solid var(--acg-linea); border-radius: 8px; padding: 10px 12px; font-size: 11px; color: var(--acg-gris); display: flex;
+  flex-direction: column; gap: 4px; background: #FCFDFE; }
+.acg-previa-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 2px solid var(--acg-c1); padding-bottom: 5px; color: var(--acg-tinta); }
+.acg-previa-cab b { display: inline-flex; align-items: center; gap: 6px; color: var(--acg-c1); font-size: 13px; white-space: nowrap; }
+.acg-previa-cab b img { max-height: 16px; max-width: 48px; object-fit: contain; }
+.acg-previa-cab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acg-previa-pie { display: flex; justify-content: space-between; gap: 10px; }
+.acg-previa-pie span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Las casillas de los listados: el nombre a la izquierda y la casilla a la derecha, en dos columnas. */
+.acg-casillas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; }
+.acg-marca-casilla { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; min-height: 22px; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.acg-marca-casilla input { width: 14px; height: 14px; margin: 0; accent-color: var(--acg-azul); cursor: pointer; }
+.acg-marca-casilla input:disabled { cursor: default; }
+
+/* La puesta en marcha (apagada en esta primera parte). */
+.acg-puesta .acg-dentro { flex-direction: row; }
+.acg-pasos { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.acg-paso { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+.acg-paso b { width: 20px; height: 20px; border-radius: 50%; background: #C3CDD9; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
+
+/* En el móvil (sin ventanas): el menú arriba, en una tira que se desliza, y las tarjetas una debajo de otra. */
+@media (max-width: 760px) {
+  .acg-cuerpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .acg-menu { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--acg-linea); padding: 6px 8px; }
+  .acg-menu > div { flex-direction: row; align-items: center; }
+  .acg-menu h4 { display: none; }
+  .acg-apartado { width: auto; white-space: nowrap; }
+  .acg-fila2, .acg-dos, .acg-casillas { grid-template-columns: minmax(0, 1fr); }
+  .acg-marca { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .acg-rejilla { grid-template-columns: minmax(0, 1fr) !important; }
+  .acg-contenido { padding: 10px; }
+}

@@ -1,0 +1,10 @@
+# Bancos sin «Por validar», también en la base (Julio, 08/12). Rama conta/bancos-quitar-validar-de-la-base.
+# Se ensaya y se aplica desde main nombrando esta rama, antes o después de fusionar.
+#
+#   0100  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_pendientes (la misma firma y
+#         permisos; sin la clave bancos_validar, y asientos_por_validar ya no aparta los propuestos del banco).
+#         Respaldo antes. Solo lee; no cambia ninguna fila al aplicarse.
+#
+# Nada en el camino del pedido: no debería pedir «autorizo». El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/bancos-quitar-validar-de-la-base.sql
+supabase/migrations/20261216T0100_bancos_quitar_validar_de_la_base.sql

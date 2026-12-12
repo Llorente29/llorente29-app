@@ -1,0 +1,11 @@
+[
+ {
+  "id": "976-1",
+  "pr": 976,
+  "fecha": "2026-12-05T07:50:29Z",
+  "producto": "sumied",
+  "apartado": "Compras y gastos",
+  "frase": "la retención de una factura recibida va a la subcuenta de su tipo de retención (Definiciones › Retenciones), como en ERP10. En QBO, «Actividades en módulos» (1 %) va a la 47510001 y no a la 47510000.",
+  "ruta": null
+ }
+]

@@ -22,6 +22,7 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { UNSAFE_RouteContext, useRoutes, type Location } from 'react-router-dom'
 import { FranjaDemo } from '@/modules/conta/cuenta/FranjaDemo'
+import { SiEstaInactiva } from '@/modules/conta/empresa/ActivarEmpresa'
 import { TeTocaHoy } from '@/modules/conta/ui/marco/TeTocaHoy'
 import { chipsDelInicio } from '@/modules/conta/marco/nuevo/teTocaHoy'
 import { MarcoContexto, type DatosCinta, type EntradasCinta, type Marco as ValorMarco, type Propias } from '@/modules/conta/marco/nuevo/contexto'
@@ -49,6 +50,8 @@ export interface PropsPestanaViva {
   empresa: EmpresaResumen | null
   ubicacion: Location
   activa: boolean
+  /** E1 · Se ve (su ventana está abierta y no minimizada), aunque no sea la activa. Sin decirlo, solo la activa. */
+  visible?: boolean
   /** Lo del marco que se comparte (sin lo de la pestaña). */
   base: Omit<ValorMarco, 'huecoAcciones' | 'huecoPeriodo' | 'ponerDatosCinta' | 'ponerEntradasCinta' | 'ponerConPropias' | 'accionesDelCatalogo'>
   ctx: Contexto
@@ -62,7 +65,7 @@ export interface PropsPestanaViva {
   nombre: string
 }
 
-function PestanaVivaSinMemo({ id, llave, empresa, ubicacion, activa, base, ctx, cuentas, abrirBuscador, ponerNombre, ponerCambios, cerrar, nombre }: PropsPestanaViva) {
+function PestanaVivaSinMemo({ id, llave, empresa, ubicacion, activa, visible = activa, base, ctx, cuentas, abrirBuscador, ponerNombre, ponerCambios, cerrar, nombre }: PropsPestanaViva) {
   const empresas = useEmpresas()
   const deSuEmpresa = useMemo(() => (empresa ? { ...empresas, activa: empresa } : empresas), [empresas, empresa])
   const [huecoAcciones, setHuecoAcciones] = useState<HTMLDivElement | null>(null)
@@ -100,7 +103,7 @@ function PestanaVivaSinMemo({ id, llave, empresa, ubicacion, activa, base, ctx, 
   const zona = useRef<HTMLElement | null>(null)
   const rueda = useRef(0)
   const foco = useRef<HTMLElement | null>(null)
-  const alRodar = useCallback(() => { if (zona.current && !zona.current.hidden) rueda.current = zona.current.scrollTop }, [])
+  const alRodar = useCallback(() => { if (zona.current && activa) rueda.current = zona.current.scrollTop }, [activa])
   const alEnfocar = useCallback((e: React.FocusEvent) => { foco.current = e.target as HTMLElement }, [])
   useLayoutEffect(() => {
     if (!activa || !zona.current) return
@@ -113,7 +116,9 @@ function PestanaVivaSinMemo({ id, llave, empresa, ubicacion, activa, base, ctx, 
     <EmpresasContexto.Provider value={deSuEmpresa}>
     <PestanaContexto.Provider value={pestana}>
       <MarcoContexto.Provider value={marco}>
-        <main ref={zona} tabIndex={-1} className="cx-principal cxm-principal s-principal k-zona" hidden={!activa} data-pestana={id} data-llave={llave}
+        {/* E1 · Una ventana de detrás se ve y se trae al frente con un clic (como ERP10), pero lo de dentro no se alcanza con el
+            teclado ni con Intro, ni lo lee el lector de pantalla, mientras otra es la activa (inert y aria-hidden). */}
+        <main ref={zona} tabIndex={-1} className="cx-principal cxm-principal s-principal k-zona" hidden={!visible} inert={!activa} aria-hidden={!activa || undefined} data-pestana={id} data-llave={llave}
           data-activa={activa ? 'si' : 'no'} onScroll={alRodar} onFocus={alEnfocar} aria-label={nombre}>
           <FranjaDemo />
           <div className="k-periodo" ref={setHuecoPeriodo} />
@@ -121,9 +126,12 @@ function PestanaVivaSinMemo({ id, llave, empresa, ubicacion, activa, base, ctx, 
             <AccionesDePagina grupos={grupos} conBarra={propias === 'barra'} hueco={setHuecoAcciones} etiqueta={`Acciones de ${nombre}`} />
           )}
           {id === INICIO && <TeTocaHoy chips={chipsDelInicio(cuentas)} />}
-          <UNSAFE_RouteContext.Provider value={SIN_RUTA}>
-            <Pantalla ubicacion={ubicacion} />
-          </UNSAFE_RouteContext.Provider>
+          {/* A01b · Una empresa inactiva se mira: su franja, con «Activar», y la pantalla solo para leer. */}
+          <SiEstaInactiva>
+            <UNSAFE_RouteContext.Provider value={SIN_RUTA}>
+              <Pantalla ubicacion={ubicacion} />
+            </UNSAFE_RouteContext.Provider>
+          </SiEstaInactiva>
         </main>
       </MarcoContexto.Provider>
     </PestanaContexto.Provider>

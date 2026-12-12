@@ -1,0 +1,4 @@
+# Vuelta atrás de la F04: los días de octubre con sus líneas de antes de la F04, la cadena vuelta a encadenar, Cheerfy
+# otra vez a la 70500000 y fuera la 70500001 sin apuntes.
+cuenta: scripts/conta/produccion/cuentas/f04-frango-cheerfy.sql
+supabase/vuelta-atras/20261214T0200_f04_frango_cheerfy.down.sql

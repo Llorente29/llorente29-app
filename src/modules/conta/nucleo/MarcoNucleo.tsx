@@ -3,8 +3,9 @@
 // K02 · El marco del núcleo (maqueta aprobada por Julio el 16/11; encargo K02,
 // 17/11). Detrás del interruptor `conta_nucleo` (MarcoSegun.tsx). De arriba
 // abajo:
-//   1. la barra de arriba (Arriba): la marca, la empresa y su ejercicio, la
-//      caja del buscador y la persona;
+//   1. la barra de arriba (Arriba): la marca, la empresa y su ejercicio, el
+//      despacho, la lista de lo abierto, la caja del buscador y la persona (19s:
+//      una sola franja fina y clara);
 //   2. la cinta (Cinta): las pestañas del módulo y, debajo, sus botones en
 //      grupos, con sus contadores; se pliegan, y se recuerda;
 //   3. a la izquierda, los módulos (Modulos), plegables;
@@ -54,13 +55,14 @@ import type { Marco as ValorMarco } from '@/modules/conta/marco/nuevo/contexto'
 import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { useContadoresPestanas } from '@/modules/conta/marco/nuevo/useContadoresPestanas'
 import { relativa } from '@/modules/conta/esqueleto/productos'
-import { conConsulta } from '@/modules/conta/esqueleto/ordenes'
+import { conConsulta, favoritosDe } from '@/modules/conta/esqueleto/ordenes'
 import { usePreferenciasEsqueleto, useContextoEsqueleto } from '@/modules/conta/esqueleto/useEsqueleto'
 import { leerEjercicios } from '@/modules/conta/services/esqueletoService'
 import type { Ejercicio } from '@/modules/conta/marco/periodo'
 import { BARRA_PREGUNTAR } from '@/modules/conta/marco/muyPronto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { baseDeDatos } from '@/services/versionApp'
+import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 import type { CambiosDePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import { cintaVisible, modulosVisibles, MODULOS, sitioDe, type Boton, type IdModulo, type Modulo } from './mapa'
 import { conEjercicio, ejercicioAEnsenar } from './ejercicio'
@@ -76,30 +78,35 @@ import {
 import { cuentaDe, teclaDelMarco } from './teclado'
 import { Arriba } from './Arriba'
 import { Cinta } from './Cinta'
+import { useMiAcceso } from '@/modules/conta/administracion/useMiAcceso'
+import { puedeBoton, puedeModulo } from '@/modules/conta/administracion/permisos'
+import { CintaSegunPiel } from '@/modules/conta/piel/Piel'
+import { useAspectoDelMarco } from '@/modules/conta/piel/useAspecto'
+import { CON_INICIO, ModuloDelMarcoContexto, type ModuloDelMarco } from './moduloDelMarco'
 import { Modulos } from './Modulos'
 import { PestanasTrabajo } from './PestanasTrabajo'
+import { VentanaDeTrabajo } from './ventanas/VentanaDeTrabajo'
+import { SalidasDeLaVentana } from './listado/salidas'
+import { FondoEscritorio } from './ventanas/FondoEscritorio'
+import { VentanasContexto, type ApiVentanas } from './ventanas/api'
+import { alternarMaximizada, guardarVentanas, leerVentanas, sinMinimizar, type EstadoVentanas } from './ventanas/estado'
 import { PestanaViva } from './PestanaViva'
 import { DialogoCerrar } from './DialogoCerrar'
 import './nucleo.css'
 
-/** Por debajo de este alto, los botones de la cinta nacen plegados (decisión 13 de Julio). */
-export const ALTO_CINTA_PLEGADA = 800
-
 /** Donde se guardan las pestañas abiertas para recargar (la sesión de esta pestaña del navegador). */
+
+/** E4 · Las ventanas de los botones de Contabilidad › Listados (las que llevan las cinco salidas de ERP10). */
+const DE_LISTADOS: ReadonlySet<string> = new Set(MODULOS.find((m) => m.id === 'contabilidad')?.pestanas.find((x) => x.id === 'listados')?.grupos
+  .flatMap((g) => g.botones).filter((x) => !x.apagado).map((x) => `boton:${x.id}`) ?? [])
+
 export const CLAVE_PESTANAS = 'folvy.conta.nucleo.pestanas'
 
 /** El módulo y la pestaña de la cinta por los que se entra a cada módulo al pulsarlo. */
-const ENTRADA: Partial<Record<IdModulo, string>> = { contabilidad: 'asientos' }
+/** Lo que hace una ventana aparcada (de otra empresa, escondida) si se la toca: nada. */
+const nada = () => {}
 
-function useAltoVentana(): number {
-  const [alto, setAlto] = useState(() => (typeof window === 'undefined' ? 1000 : window.innerHeight))
-  useEffect(() => {
-    const f = () => setAlto(window.innerHeight)
-    window.addEventListener('resize', f)
-    return () => window.removeEventListener('resize', f)
-  }, [])
-  return alto
-}
+const ENTRADA: Partial<Record<IdModulo, string>> = { contabilidad: 'asientos' }
 
 function leerGuardadas(): unknown {
   try { const t = window.sessionStorage.getItem(CLAVE_PESTANAS); return t ? JSON.parse(t) : null } catch { return null }
@@ -114,15 +121,17 @@ function ubicacionDe(url: string, id: string): Location {
 export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sinPregunta?: boolean }) {
   const solo = useProductoSolo()
   const { accountId, userId, userName } = useCuentaConta()
-  const { activa, empresas, elegir: elegirEmpresa } = useEmpresas()
+  const { activa, empresas, inactivas, elegir: elegirEmpresa, cargando: cargandoEmpresas } = useEmpresas()
   const ubicacion = useLocation()
   const { pathname, search } = ubicacion
   const navegar = useNavigate()
   const cuentas = useCuentasMenu()
   const { prefs, cambiar, aviso, quitarAviso } = usePreferenciasEsqueleto(accountId, userId)
-  const { ctx: ctxBase, error: errorCtx, listo: ctxListo } = useContextoEsqueleto(accountId, activa?.id ?? null)
+  const { ctx: ctxBase, error: errorCtx, listo: ctxListo, analitica } = useContextoEsqueleto(accountId, activa?.id ?? null, !cargandoEmpresas)
   const ctx = useMemo(() => ({ ...ctxBase, solo }), [ctxBase, solo])
   const produccion = baseDeDatos().tipo === 'produccion'
+  // 19s · La cuenta que se lleva (el despacho), en la franja de arriba: lo que decía la banda «Estás gestionando».
+  const despacho = useFeatureGate().account?.name ?? null
 
   const [buscando, setBuscando] = useState(false)
   const abrirBuscador = useCallback(() => setBuscando(true), [])
@@ -203,10 +212,32 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   useEffect(() => { cambiosAhora.current = cambios }, [cambios])
   const pedirCerrar = useCallback((llave: string) => (cambiosAhora.current[llave] ? setPreguntando(llave) : hacerCerrar(llave)), [hacerCerrar])
   const pedirCerrarVista = useCallback((id: string) => pedirCerrar(llaveDe(empresaAhora.current, id)), [pedirCerrar])
+  // ── E1 · Las ventanas (maqueta 18e1): dónde está cada una, maximizada o minimizada; se recuerda al recargar.
+  const [ventanas, setVentanas] = useState<EstadoVentanas>(() => leerVentanas())
+  useEffect(() => { guardarVentanas(ventanas) }, [ventanas])
+  const llaveActiva = llaveDe(empresaVista, estado.activa)
+  // La que se abre o se trae (un botón, la lista, un enlace) deja de estar minimizada.
+  const [activaAntes, setActivaAntes] = useState(llaveActiva)
+  if (activaAntes !== llaveActiva) {
+    setActivaAntes(llaveActiva)
+    if (ventanas.minimizadas[llaveActiva]) setVentanas((v) => sinMinimizar(v, llaveActiva))
+  }
   const irA = (id: string) => {
     const p = estado.abiertas.find((x) => x.id === id)
+    setVentanas((v) => sinMinimizar(v, llaveDe(empresaAhora.current, id)))
     if (p && p.url !== url) navegar(p.url)
   }
+  const minimizar = (id: string) => {
+    const llave = llaveDe(empresaVista, id)
+    setVentanas((v) => ({ ...v, minimizadas: { ...v.minimizadas, [llave]: true } }))
+    if (id !== estado.activa) return
+    // La activa se minimiza: viene al frente la última que se miró de las que se ven.
+    const otra = [...estado.abiertas].filter((p) => p.id !== id && p.montada && !ventanas.minimizadas[llaveDe(empresaVista, p.id)]).sort((a, b) => b.uso - a.uso)[0]
+    if (otra) navegar(otra.url)
+  }
+  const ventanaApi: ApiVentanas = useMemo(() => ({
+    abrirVentana: ({ ruta }) => navegar(ruta.startsWith('/') ? ruta : rutaConta(ruta)),
+  }), [navegar])
 
   // ── Dónde está la dirección en el mapa: el módulo y la pestaña de la cinta.
   const rel = relativa(pathname)
@@ -224,10 +255,18 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   }
 
   // ── Los módulos y la cinta que salen. El elegido sale aunque la empresa no lo tenga (se llega por la dirección).
-  const visibles = modulosVisibles(ctx)
+  // Permisos (05/12): los módulos en los que no entra no salen, y los botones que no puede, apagados (lo cierra el servidor).
+  const mio = useMiAcceso(accountId)
+  const visibles = modulosVisibles(ctx).filter((m) => puedeModulo(mio, m.id))
   const modulos = visibles.some((m) => m.id === modulo) ? visibles : MODULOS.filter((m) => m.id === modulo || visibles.includes(m))
   const moduloActual = MODULOS.find((m) => m.id === modulo) ?? MODULOS[0]
+  // K13r · La pestaña Favoritos de la cinta (17d): los de la persona, como botones pequeños (si no hay, su hueco apagado).
+  const favoritos = favoritosDe(prefs.favoritos, ctx).flatMap((f): Boton[] => (f.orden && f.disponible && 'ruta' in f.orden.a
+    ? [{ id: `fav.${f.id}`, etiqueta: f.orden.etiqueta, icono: 'documentos', ruta: f.orden.a.ruta, prefijos: [], atajo: true, chico: true }] : []))
   const cinta = cintaVisible(moduloActual, ctx, { produccion })
+    .map((p) => (p.id === 'favoritos' && favoritos.length ? { ...p, grupos: [{ titulo: 'Favoritos', botones: favoritos }] } : p))
+    .map((p) => ({ ...p, grupos: p.grupos.map((g) => ({ ...g, botones: g.botones.map((x) => (x.apagado || puedeBoton(mio, moduloActual.id, p.id, g.titulo, x.id)
+      ? x : { ...x, apagado: true, sinPermiso: true })) })) }))
   const pestanaActual = cinta.some((p) => p.id === pestanaCinta) ? pestanaCinta : cinta[0]?.id ?? ''
   const conImpuestos = modulo === 'impuestos' || pestanaActual === 'impuestos'
   const contadores = useContadoresPestanas(conImpuestos ? 'impuestos' : null, activa?.id ?? null, cuentas)
@@ -255,28 +294,21 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
     if (x.accion === 'buscar') { setBuscando(true); return }
     if (x.ruta) navegar(conConsulta(rutaConta(x.ruta), consulta))
   }
+  // D5 · Con el aspecto nuevo, cada módulo tiene su Inicio: al elegir un módulo que ya lo tiene, su cinta y su Inicio (la ventana de Inicio
+  // enseña el del módulo elegido). Sin el aspecto nuevo, como siempre: la primera pantalla de su cinta.
+  const aspectoNuevo = useAspectoDelMarco()
+  const moduloDelMarco: ModuloDelMarco = useMemo(() => ({ modulo, ctx: ctxListo ? ctx : null }), [modulo, ctxListo, ctx])
   const elegirModulo = (m: Modulo) => {
     setModulo(m.id)
     const suya = cintaVisible(m, ctx, { produccion })
     const p = suya.find((x) => x.id === ENTRADA[m.id]) ?? suya[0]
+    if (aspectoNuevo && CON_INICIO.has(m.id)) { if (p) setPestanaCinta(p.id); irA(INICIO); return }
     if (!p) return
     setPestanaCinta(p.id)
     const primero = p.grupos.flatMap((g) => g.botones).find((x) => x.ruta)
     if (primero) pulsar(primero)
   }
 
-  // ── Plegar los botones (se recuerda: conta_user_pref.cintaOculta). Por debajo de 800 de alto nacen plegados.
-  const alto = useAltoVentana()
-  const bajo = alto < ALTO_CINTA_PLEGADA
-  const [cintaAMano, setCintaAMano] = useState<boolean | null>(null)
-  const plegada = cintaAMano ?? (bajo || prefs.cintaOculta)
-  const alternarCinta = () => {
-    if (bajo) { setCintaAMano(!plegada); return }
-    setCintaAMano(null)
-    cambiar({ cintaOculta: !prefs.cintaOculta })
-  }
-  const plegados = !prefs.barraDesplegada
-  const alternarModulos = () => cambiar({ barraDesplegada: !prefs.barraDesplegada })
 
   // ── El alto: el de la ventana menos lo que haya encima (la franja del entorno de pruebas, la de la plataforma).
   const raiz = useRef<HTMLDivElement | null>(null)
@@ -378,23 +410,30 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
     hosteleria: ctxListo ? ctx.hosteleria : null,
     ventasPorDia: ctxListo ? ctx.ventasPorDia === true : null,
     gestoria: ctxListo ? ctx.gestoria === true : null,
-    analitica: ctxListo ? ctx.analitica ?? null : null,
+    // F25 · La analítica, en cuanto se sabe (no espera al resto del contexto); y si ya se sabe, para no inventarla.
+    analitica: analitica.ejes,
+    analiticaSabida: analitica.sabida,
     nivel: prefs.nivel,
     ejercicios: listaEjercicios,
     diez: ctxListo ? ctx.diez : null,
     abrirBuscador,
     colorEmpresa: ctx.colorEmpresa ?? null,
-  } satisfies Partial<ValorMarco>), [prefs.nivel, prefs.densidad, prefs.documentoOculto, cambiar, ctxListo, ctx.hosteleria, ctx.ventasPorDia, ctx.gestoria, ctx.analitica, ctx.diez, ctx.colorEmpresa, listaEjercicios, abrirBuscador])
+  } satisfies Partial<ValorMarco>), [prefs.nivel, prefs.densidad, prefs.documentoOculto, cambiar, ctxListo, ctx.hosteleria, ctx.ventasPorDia, ctx.gestoria, analitica.ejes, analitica.sabida, ctx.diez, ctx.colorEmpresa, listaEjercicios, abrirBuscador])
 
   // K05 · 0b · Una pestaña aparcada sigue con lo del marco de SU empresa (los ejercicios, la analítica…), no con lo de la de arriba.
   const [bases, setBases] = useState<Record<string, typeof base>>({})
   if (empresaVista && activa?.id === empresaVista && bases[empresaVista] !== base) setBases((b) => ({ ...b, [empresaVista]: base }))
-  const resumenDe = (id: string | null) => empresas.find((e) => e.id === id) ?? null
+  // A01b · También una inactiva abierta para mirarla.
+  const resumenDe = (id: string | null) => empresas.find((e) => e.id === id) ?? inactivas?.find((e) => e.id === id) ?? null
   const vivas = [
     ...estado.abiertas.filter((p) => p.montada).map((p) => ({ p, empresa: empresaVista, activa: p.id === estado.activa })),
     ...Object.entries(todas.aparcadas).flatMap(([empresa, e]) => e.abiertas.filter((p) => p.montada).map((p) => ({ p, empresa, activa: false }))),
   ]
   const otras = abiertasEnOtras(todas)
+  // E1 · Delante, la activa; detrás, por la última vez que se miraron.
+  const orden: Record<string, number> = Object.fromEntries([...estado.abiertas].sort((a, b) => a.uso - b.uso).map((p, i) => [p.id, p.id === estado.activa ? 1000 : i + 1]))
+  // D3 · Las ventanas a la vista, en el orden en que se abrieron: con el aspecto nuevo y sitio, van en escalera (maqueta).
+  const aLaVista = estado.abiertas.filter((p) => p.montada && !ventanas.minimizadas[llaveDe(empresaVista, p.id)]).map((p) => p.id)
 
   const avisoVisible = aviso ?? (errorCtx ? { texto: `${errorCtx}. Mientras, no sale lo que depende de la empresa (hostelería, Diez).`, tono: 'falta' as const } : null)
   // E05 · «Bancos cuadrados», con la misma regla que la cabecera de Bancos; se vuelve a contar cuando cambia lo que hay por revisar.
@@ -409,40 +448,71 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
   const fraseErp10 = salidaEmpresa ? fraseErp10Barra({ atascados, salida: salidaEmpresa.salida, pruebaHecha: salidaEmpresa.pruebaHecha }) : null
   if (fraseErp10) estadoFrases.push({ id: 'erp10', ...fraseErp10, ruta: rutaConta('libros/cierre/salida-erp10') })
   const actual = sitio?.tipo === 'cinta' ? sitio.boton.id : null
-  const enFila = estado.abiertas.map((p) => ({ id: p.id, nombre: nombreDe(p.id), conCambios: !!cambios[llaveDe(empresaVista, p.id)], cerrable: p.id !== INICIO }))
+  const enFila = estado.abiertas.map((p) => ({ id: p.id, nombre: nombreDe(p.id), conCambios: !!cambios[llaveDe(empresaVista, p.id)], cerrable: p.id !== INICIO, minimizada: !!ventanas.minimizadas[llaveDe(empresaVista, p.id)] }))
+  // E1 · La lista de las ventanas abiertas, en la franja de arriba (con lo abierto en otra empresa); la línea de estado,
+  // solo para el lector de pantalla: ERP10 no la tiene (lo mismo está en los contadores de la cinta y en Inicio).
+  const otrasBotones = otras.map((o) => (
+    <button key={o.empresa} type="button" className="k-estado-frase" data-prueba="abiertas-en-otra" onClick={() => elegirEmpresa(o.empresa)}>
+      {fraseAbiertasEn(o.n, resumenDe(o.empresa)?.nombre ?? 'otra empresa')}
+    </button>
+  ))
+  const filaAbiertas = (
+    <PestanasTrabajo pestanas={enFila} activa={estado.activa} ir={irA} cerrar={pedirCerrarVista} abrirOtra={abrirBuscador}
+      cuenta={cuenta} abrirMayor={() => abrirMayor(cuenta)} extra={<span className="k-trabajo-otras">{otrasBotones}</span>} />
+  )
   return (
     <div ref={raiz} className="cx cxm s-esqueleto s-marco k-nucleo" data-densidad={prefs.densidad} style={{ height: `calc(100dvh - ${encima}px)` }}>
       <Arriba marca={MARCA.nombre} ejercicios={listaEjercicios} ejercicio={ejercicio} elegirEjercicio={elegirEjercicio} abrirBuscador={abrirBuscador}
-        nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} />
-      <Cinta pestanas={cinta} elegida={pestanaActual} elegir={setPestanaCinta} plegada={plegada} alternarPlegada={alternarCinta}
-        actual={actual} contadores={contadores} pulsar={pulsar} />
+        nombre={userName ?? 'Tú'} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} centro={filaAbiertas} despacho={despacho} />
+      {/* D1 · Con el aspecto nuevo, la cinta se pliega como en Office (piel/Piel.tsx); sin él, la de siempre, tal cual. */}
+      <CintaSegunPiel>
+      <Cinta pestanas={cinta} elegida={pestanaActual} elegir={setPestanaCinta}
+        actual={actual} contadores={contadores} pulsar={pulsar}
+        derecha={<IconosDeArriba densidad={prefs.densidad} cambiarDensidad={(densidad) => cambiar({ densidad })}
+          novedades={() => navegar(rutaConta('ayuda/novedades'))} documentos={() => navegar(rutaPuerta())} />} />
+      </CintaSegunPiel>
+      <VentanasContexto.Provider value={ventanaApi}>
+      <ModuloDelMarcoContexto.Provider value={moduloDelMarco}>
       <div className="k-cuerpo">
-        <Modulos modulos={modulos} elegido={modulo} elegir={elegirModulo} plegados={plegados} alternar={alternarModulos} />
+        <Modulos modulos={modulos} elegido={modulo} elegir={elegirModulo} />
         <div className="k-trabajo">
-          <PestanasTrabajo pestanas={enFila} activa={estado.activa} ir={irA} cerrar={pedirCerrarVista} abrirOtra={abrirBuscador}
-            cuenta={cuenta} abrirMayor={() => abrirMayor(cuenta)} />
           <div className="k-panel">
             <p className="s-esq-aviso" role="status" aria-live="polite" data-tono={avisoVisible?.tono}>{avisoVisible?.texto ?? ''}</p>
+            {/* 19s · Como ERP10 con el suyo: el dibujo a dos tintas y el logo de Sumied a todo color, abajo a la derecha, detrás de las ventanas. */}
+            <FondoEscritorio />
             {vivas.map(({ p, empresa, activa: vista }) => {
               const llave = llaveDe(empresa, p.id)
-              return (
-                <PestanaViva key={llave} id={p.id} llave={llave} empresa={resumenDe(empresa)} ubicacion={ubicaciones[llave] ?? ubicacionDe(p.url, p.id)} activa={vista}
+              const nombre = nombres[llave] ?? nombrePorDefecto(p)
+              const deEsta = empresa === empresaVista
+              const visible = deEsta && !ventanas.minimizadas[llave]
+              const viva = (
+                <PestanaViva key={llave} id={p.id} llave={llave} empresa={resumenDe(empresa)} ubicacion={ubicaciones[llave] ?? ubicacionDe(p.url, p.id)} activa={vista} visible={visible}
                   base={(empresa && bases[empresa]) || base} ctx={ctx} cuentas={cuentas} abrirBuscador={abrirBuscador} ponerNombre={ponerNombre} ponerCambios={ponerCambios} cerrar={pedirCerrar}
-                  nombre={nombres[llave] ?? nombrePorDefecto(p)} />
+                  nombre={nombre} />
+              )
+              // Las aparcadas (de otra empresa) siguen vivas, dentro de SU ventana, escondida (visible=false) y sin hacer nada:
+              // el árbol tiene que ser el mismo al cambiar de empresa, o React desmonta la pantalla y se pierde lo escrito
+              // (antes, la aparcada iba sin ventana: al ir a otra empresa y volver, la ficha salía otra vez como se leyó).
+              return (
+                <VentanaDeTrabajo key={llave} llave={llave} titulo={nombre} activa={vista} visible={visible} z={deEsta ? orden[p.id] ?? 1 : 1}
+                  escalon={visible ? { n: aLaVista.indexOf(p.id), de: aLaVista.length } : undefined}
+                  guardada={ventanas.geometria[llave] ?? null} maximizadaGuardada={ventanas.maximizadas[llave]} cerrable={p.id !== INICIO}
+                  alActivar={deEsta ? () => irA(p.id) : nada} alMover={(g) => setVentanas((v) => ({ ...v, geometria: { ...v.geometria, [llave]: g } }))}
+                  alMinimizar={deEsta ? () => minimizar(p.id) : nada} alMaximizar={(m) => setVentanas((v) => alternarMaximizada(v, llave, m))} alCerrar={() => pedirCerrar(llave)}>
+                  {/* E4 · Toda ventana de la cinta Listados lleva arriba a la izquierda las cinco salidas de ERP10. */}
+                  {DE_LISTADOS.has(p.id) ? <SalidasDeLaVentana titulo={nombre}>{viva}</SalidasDeLaVentana> : viva}
+                </VentanaDeTrabajo>
               )
             })}
           </div>
         </div>
       </div>
-      <footer className="k-estado" aria-label="Cómo va la empresa">
+      </ModuloDelMarcoContexto.Provider>
+      </VentanasContexto.Provider>
+      <footer className="k-estado k-oculto" aria-label="Cómo va la empresa">
         {estadoFrases.map((f) => (
           <button key={f.id} type="button" className="k-estado-frase" data-tono={f.tono} onClick={() => navegar(f.ruta)}>
             <span className="k-estado-punto" aria-hidden="true" /><strong>{f.fuerte}</strong> {f.resto}
-          </button>
-        ))}
-        {otras.map((o) => (
-          <button key={o.empresa} type="button" className="k-estado-frase" data-prueba="abiertas-en-otra" onClick={() => elegirEmpresa(o.empresa)}>
-            {fraseAbiertasEn(o.n, resumenDe(o.empresa)?.nombre ?? 'otra empresa')}
           </button>
         ))}
       </footer>
@@ -451,5 +521,30 @@ export function MarcoNucleo({ sinPregunta = false }: { children?: ReactNode; sin
       )}
       {buscando && <Buscador cerrar={() => setBuscando(false)} solo={solo} conPregunta={BARRA_PREGUNTAR && !solo && !sinPregunta} ctx={ctxListo ? ctx : undefined} />}
     </div>
+  )
+}
+
+/**
+ * K13r · Los iconos a la derecha de las pestañas, donde ERP10 pone los suyos (maqueta 17d): la letra más pequeña y más
+ * grande (la densidad), enviar por correo y llevar a Excel (desde cada listado: aquí, apagados), Novedades, Documentos y
+ * recargar.
+ */
+function IconosDeArriba({ densidad, cambiarDensidad, novedades, documentos }: {
+  densidad: 'comoda' | 'compacta'; cambiarDensidad: (d: 'comoda' | 'compacta') => void; novedades: () => void; documentos: () => void
+}) {
+  const i = (d: string, w = 24) => <svg viewBox={`0 0 ${w} 24`} width={w} height="24" aria-hidden="true">{d.split('|').map((x, k) => <path key={k} d={x} fill="none" stroke="currentColor" strokeWidth="2" />)}</svg>
+  return (
+    <>
+      <button type="button" className="k-cinta-icono" title="Letra más pequeña" aria-label="Letra más pequeña" disabled={densidad === 'compacta'} onClick={() => cambiarDensidad('compacta')}>{i('M12 2a10 10 0 100 20 10 10 0 000-20z|M7 12h10')}</button>
+      <button type="button" className="k-cinta-icono" title="Letra más grande" aria-label="Letra más grande" disabled={densidad === 'comoda'} onClick={() => cambiarDensidad('comoda')}>{i('M12 2a10 10 0 100 20 10 10 0 000-20z|M7 12h10M12 7v10')}</button>
+      <span className="k-cinta-icono-hueco" />
+      <button type="button" className="k-cinta-icono" title="Enviar por correo: desde cada listado" aria-label="Enviar por correo" disabled>{i('M16 12a4 4 0 10-1 2.6V14a2 2 0 004 0v-2a7 7 0 10-3 5.7')}</button>
+      <button type="button" className="k-cinta-icono" title="Llevar a Excel: desde cada listado" aria-label="Llevar a Excel" disabled>{i('M4 4l16 16M20 4L4 20')}</button>
+      <span className="k-cinta-icono-hueco" />
+      <button type="button" className="k-cinta-icono" title="Novedades" aria-label="Novedades" onClick={novedades}><b className="k-cinta-new">NEW</b></button>
+      <button type="button" className="k-cinta-icono" title="Documentos" aria-label="Documentos" onClick={documentos}>{i('M2 6h8l3 3h9v11H2z')}</button>
+      <span className="k-cinta-icono-hueco" />
+      <button type="button" className="k-cinta-icono" title="Recargar" aria-label="Recargar" onClick={() => window.location.reload()}>{i('M20 9A8.5 8.5 0 104 16|M21 3v6h-6')}</button>
+    </>
   )
 }

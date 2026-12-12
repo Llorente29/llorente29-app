@@ -1,0 +1,14 @@
+# B·QBO · El CaixaBank de QBO Integrity entra solo cada noche (open-banking.io, el mismo secreto que Foodint), desde
+# el 01/12/2026; Foodint, que ha cesado, queda apagada. Rama conta/b-qbo-caixabank-agregador.
+#
+#   1100  Añade bank_aggregator_connection.read_from (el primer día que se lee) y la fila de QBO Integrity
+#         (CaixaBank, encendida, desde el 01/12/2026). Pone enabled = false en la de Foodint: un update de una fila,
+#         por eso AUTORIZO. No borra nada: ni la fila de Foodint, ni sus cuentas conectadas, ni sus movimientos.
+#
+# ORDEN: QBO conecta el CaixaBank en open-banking.io → se FUSIONA el PR (despliega conta-banco-agregador, que lee
+# read_from; sin la columna funciona como hoy) → ensayo y real desde main con tanda = conta-b-qbo-caixabank-agregador
+# → «mirar» del 01/12 a ayer, sin importar → la primera lectura real, a las 03:00. El real antes de fusionar NO: la
+# función de hoy no sabe del 01/12 y esa noche leería QBO desde el 01/11. Nada en el camino del pedido. El real lo
+# lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/b-qbo-caixabank-agregador.sql
+supabase/migrations/20261211T1100_b_qbo_caixabank_agregador.sql

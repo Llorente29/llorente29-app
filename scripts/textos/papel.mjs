@@ -36,6 +36,7 @@ export const IMPRESO = [
   /hasta que haya papel: sin etiqueta/,    // pase/PaseBoard: la etiqueta de la bolsa
   /NO ha salido papel/,                    // pos/TpvSalePage: la comanda y el ticket del TPV
   /Así sale en papel y en PDF/,            // nucleo/listado (Q06, maqueta nucleo_8): la hoja impresa del listado
+  /«papel pijama»/,                        // administracion/ConfiguracionDespacho (E6): las filas alternas de los listados impresos
 ]
 
 // Con un guion o un subrayado pegado es un nombre (cxt-papeles, papel_y_ficha), no una palabra.

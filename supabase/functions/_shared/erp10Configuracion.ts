@@ -27,3 +27,20 @@ export const XML_EXPEDIDAS = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalon
 export const XML_SUBCUENTAS = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Configuracion_Excel_Subcuentas xmlns=\"Configuracion_Excel_Subcuentas\">\n  <Configuracion_Subcuentas>\n    <Campo004>3</Campo004>\n    <Campo001>1</Campo001>\n    <Campo002>2</Campo002>\n    <Campo023>4</Campo023>\n  </Configuracion_Subcuentas>\n  <Configuracion2>\n    <Campo005>\n      <TipoIdentificacion/>\n    </Campo005>\n    <Campo016>\n      <TipoIvaP1/>\n    </Campo016>\n    <Campo017>\n      <TipoIvaP2/>\n    </Campo017>\n    <Campo018>\n      <TipoIvaP3/>\n    </Campo018>\n    <Campo020>\n      <TipoOperacionP/>\n    </Campo020>\n    <Campo022>\n      <TipoRetencionP/>\n    </Campo022>\n    <Campo030>\n      <TipoIvaC1/>\n    </Campo030>\n    <Campo031>\n      <TipoIvaC2/>\n    </Campo031>\n    <Campo032>\n      <TipoIvaC3/>\n    </Campo032>\n    <Campo033>\n      <TipoOperacionC/>\n    </Campo033>\n    <Campo034>\n      <TipoExencion/>\n    </Campo034>\n    <Campo035>\n      <TipoRetencionC/>\n    </Campo035>\n  </Configuracion2>\n</Configuracion_Excel_Subcuentas>\n"
 
 export const XML_ASIENTOS = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Configuracion_Excel_Asientos xmlns=\"Configuracion_Excel_Asientos\">\n  <Configuracion_Asientos>\n    <Campo002>2</Campo002>\n    <Campo001>1</Campo001>\n    <Campo003>12</Campo003>\n    <Campo019>26</Campo019>\n    <Campo007>5</Campo007>\n    <Campo005>3</Campo005>\n    <Campo008>6</Campo008>\n    <Campo006>4</Campo006>\n    <Campo012>9</Campo012>\n    <Campo010>7</Campo010>\n    <Campo013>10</Campo013>\n    <Campo011>8</Campo011>\n  </Configuracion_Asientos>\n</Configuracion_Excel_Asientos>\n"
+
+// X36c (02/12) · La configuración de expedidas QUE SE CARGA EN ERP10 desde la salida de Sumied: la de arriba, sin mover
+// nada de lo que ya sale, más, en columnas libres detrás de la AL:
+//   · AM (39) «Url documento» (Campo056): el PDF de cada factura (X36b);
+//   · AO (41) «N.I.F.» (Campo003) y AP (42) «Nombre» (Campo005): los de la ficha del cliente;
+//   · AQ a AU (43 a 47) la retención: tipo (Campo034), base (035), % (036), cuota (037) y subcuenta (038), con los tipos
+//     PRO y ALQ en Configuracion2 › Campo034 copiados tal cual de la de recibidas que exportó ERP10 (la de arriba).
+// La AN (40) lleva la serie de la factura (1, 3, 4, S…), SIN campo en la configuración: qué código de ERP10 es «Serie» en
+// la importación de emitidas no está medido. ERP10 no lee una columna que no está en la configuración.
+// SIN PROBAR EN ERP10: se prueba en la empresa de pruebas antes de la de verdad.
+export const COLUMNA_SERIE_EXPEDIDAS = 40
+export const XML_EXPEDIDAS_ERP10 = XML_EXPEDIDAS
+  .replace(/(\s*)<\/Configuracion>/, '$1  <Campo056>39</Campo056>$1  <Campo003>41</Campo003>$1  <Campo005>42</Campo005>'
+    + '$1  <Campo034>43</Campo034>$1  <Campo035>44</Campo035>$1  <Campo036>45</Campo036>$1  <Campo037>46</Campo037>$1  <Campo038>47</Campo038>$1</Configuracion>')
+  .replace(/<Campo034>\n {6}<Retencion\/>\n {4}<\/Campo034>/,
+    '<Campo034>\n      <Retencion/>\n      <Valor01>PRO</Valor01>\n      <Valor02>ALQ</Valor02>\n      <Situacion01>0</Situacion01>\n'
+    + '      <Situacion02>0</Situacion02>\n      <Situacion03>PRO</Situacion03>\n      <Situacion04>ALQ</Situacion04>\n    </Campo034>')

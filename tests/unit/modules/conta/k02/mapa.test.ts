@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
-import { cintaVisible, MENU_PERSONA, menuPersonaVisible, MODULOS, modulosVisibles, nombreDePestana, sitioDe, TODOS_LOS_BOTONES } from '@/modules/conta/nucleo/mapa'
+import { cintaVisible, LETRAS, MENU_PERSONA, menuPersonaVisible, MODULOS, modulosVisibles, nombreDePestana, sitioDe, TODOS_LOS_BOTONES } from '@/modules/conta/nucleo/mapa'
 import { PRODUCTOS, pestanasVisibles } from '@/modules/conta/esqueleto/productos'
 import type { Contexto } from '@/modules/conta/esqueleto/productos'
 
@@ -71,13 +71,15 @@ describe('K02 · el mapa del núcleo', () => {
   it('una factura recibida es de Contabilidad › Asientos › Recibidas (donde la pone la maqueta)', () => {
     const s = sitioDe('documentos/recibidas/abc')
     expect(s?.tipo === 'cinta' && [s.modulo.id, s.pestana.id, s.boton.id]).toEqual(['contabilidad', 'asientos', 'recibidas'])
-    expect(nombreDePestana(s)).toBe('Facturas recibidas')
+    // E1 · Como la ventana de ERP10.
+    expect(nombreDePestana(s)).toBe('Introducción de facturas recibidas')
   })
 
   it('un atajo solo se marca si la persona está en su módulo', () => {
-    const desde = sitioDe('documentos', '', 'facturacion')
+    // E1 · Las recibidas ya no están en F: el ejemplo, «Ventas del día» (atajo en F, botón en C).
+    const desde = sitioDe(R.cierres, '', 'facturacion')
     expect(desde?.tipo === 'cinta' && desde.modulo.id).toBe('facturacion')
-    const sin = sitioDe('documentos', '', 'personal')
+    const sin = sitioDe(R.cierres, '', 'personal')
     expect(sin?.tipo === 'cinta' && sin.modulo.id).toBe('contabilidad')
   })
 
@@ -102,17 +104,25 @@ describe('K02 · el mapa del núcleo', () => {
 
   it('las palabras de la maqueta: la cinta de Contabilidad, en su orden', () => {
     const c = MODULOS.find((m) => m.id === 'contabilidad')
-    // E05 · La maqueta nueva de Bancos (respuesta E05 · 1) añade Tesorería detrás de Asientos.
-    expect(c?.pestanas.map((p) => p.etiqueta)).toEqual(['Definiciones', 'Asientos', 'Tesorería', 'Importaciones', 'Listados', 'Utilidades', 'Impuestos'])
-    expect(MODULOS.map((m) => m.etiqueta)).toEqual(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Despacho'])
+    // K13r · Las pestañas de ERP10, en su orden (maqueta 17d, Julio, 05/12): Tesorería deja de ser pestaña, es un botón de Asientos.
+    expect(c?.pestanas.map((p) => p.etiqueta)).toEqual(['Definiciones', 'Asientos', 'Importaciones', 'Listados', 'Utilidades', 'Financiera', 'R.Mercantil', 'Impuesto Sociedades', 'Favoritos'])
+    const asientos = c?.pestanas.find((p) => p.id === 'asientos')
+    expect(asientos?.grupos.map((g) => g.titulo)).toEqual(['Apuntes de diario', 'Cierre y apertura', 'Utilidades'])
+    expect(asientos?.grupos[0].botones.filter((x) => !x.chico).map((x) => x.etiqueta)).toEqual(['Asientos', 'Expedidas', 'Recibidas', 'Tesorería'])
+    expect(MODULOS.map((m) => m.etiqueta)).toEqual(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Administración', 'Despacho'])
+    // Y la barra de la izquierda de ERP10: su letra y su nombre; S, sin módulo en Sumied (sale apagada). A, Administración: A01
+    // (Importación empresa, de un despacho) y usuarios y entrada (05/12, Usuarios, para toda cuenta).
+    expect(LETRAS.map((x) => `${x.letra} ${x.nombre}`)).toEqual(['A Administración', 'D Despacho', 'L Laboral', 'C Contabilidad', 'F Facturación', 'O Obligaciones', 'S Servicios'])
+    expect(LETRAS.filter((x) => !x.modulo).map((x) => x.letra)).toEqual(['S'])
   })
 
-  it('un botón sin pantalla detrás no sale (decisión 7): ni Amortización, ni Duplicadas, ni Borrado', () => {
-    const etiquetas = TODOS_LOS_BOTONES.map((x) => x.etiqueta)
-    for (const no of ['Amortización', 'Duplicadas', 'Borrado']) expect(etiquetas).not.toContain(no)
-    expect(etiquetas).toContain('Apertura')
-    // Y todo botón lleva a algún sitio: una dirección o una acción.
-    expect(TODOS_LOS_BOTONES.filter((x) => !x.ruta && !x.accion).map((x) => x.id)).toEqual([])
+  it('lo que ERP10 tiene y Sumied aún no sale apagado en su sitio (Julio, 05/12; antes, decisión 7: no salía)', () => {
+    const apagados = TODOS_LOS_BOTONES.filter((x) => x.apagado)
+    for (const si of ['Amortización', 'Borrado', 'Reparto resultado']) expect(apagados.map((x) => x.etiqueta)).toContain(si)
+    expect(apagados.every((x) => x.ruta === null && x.prefijos.length === 0)).toBe(true)
+    expect(TODOS_LOS_BOTONES.map((x) => x.etiqueta)).toContain('Apertura')
+    // Y todo botón que no está apagado lleva a algún sitio: una dirección o una acción.
+    expect(TODOS_LOS_BOTONES.filter((x) => !x.apagado && !x.ruta && !x.accion).map((x) => x.id)).toEqual([])
   })
 
   it('cada botón con dirección lleva a una dirección que es suya o de su sitio (no a otra pantalla)', () => {
@@ -124,16 +134,21 @@ describe('K02 · el mapa del núcleo', () => {
   })
 
   it('lo que pide algo de la empresa sale solo si lo tiene', () => {
-    expect(modulosVisibles(TODO).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'impuestos', 'personal', 'despacho'])
-    expect(modulosVisibles(NADA).map((m) => m.id)).toEqual(['contabilidad', 'facturacion'])
+    expect(modulosVisibles(TODO).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'impuestos', 'personal', 'administracion', 'despacho'])
+    expect(modulosVisibles(NADA).map((m) => m.id)).toEqual(['contabilidad', 'facturacion', 'administracion'])
+    // Administración: «Configuración», «Usuarios» y los tres de permisos (#995) para toda cuenta; «Importación empresa» y «Eliminar empresa»,
+    // solo de un despacho (asesoría o gestoría).
+    const vivos = (ctx: typeof TODO) => cintaVisible(MODULOS.find((m) => m.id === 'administracion')!, ctx).flatMap((p) => p.grupos.flatMap((g) => g.botones)).filter((x) => !x.apagado).map((x) => x.id)
+    expect(vivos(TODO)).toEqual(['configuracion', 'usuarios', 'informeAccesos', 'permisosUsuario', 'permisosModulo', 'importacionEmpresa', 'eliminarEmpresa'])
+    expect(vivos(NADA)).toEqual(['configuracion', 'usuarios', 'informeAccesos', 'permisosUsuario', 'permisosModulo'])
     const conta = MODULOS[0]
     const sin = cintaVisible(conta, NADA, { produccion: true })
-    expect(sin.map((p) => p.id)).toEqual(['definiciones', 'asientos', 'tesoreria', 'importaciones', 'listados', 'utilidades'])
+    expect(sin.map((p) => p.id)).toEqual(['definiciones', 'asientos', 'importaciones', 'listados', 'utilidades', 'financiera', 'mercantil', 'favoritos'])
     const botones = sin.flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))
     expect(botones).not.toContain('ventasDia')
     expect(botones).not.toContain('diez')
-    expect(botones).not.toContain('diseno')
-    expect(cintaVisible(conta, TODO).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))).toContain('diseno')
+    // E1 · «Muestra del diseño» sale de Utilidades (la auditoría: no es de producción), tampoco en pruebas.
+    expect(cintaVisible(conta, TODO).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))).not.toContain('diseno')
   })
 })
 
@@ -164,9 +179,10 @@ describe('K03 · el menú de la persona trae todo Ajustes de hoy (respuesta K02 
       expect(menu).toEqual(hoy)
     })
   }
-  it('Tu empresa y Ejercicio están en el menú y también en Definiciones › Empresa (decisión 5)', () => {
-    const def = MODULOS[0].pestanas.find((p) => p.id === 'definiciones')!.grupos.find((g) => g.titulo === 'Empresa')!
-    expect(def.botones.map((b) => b.etiqueta)).toEqual(['Tu empresa', 'Ejercicio'])
+  it('Tu empresa y Ejercicio están en el menú y también en Definiciones (decisión 5; K13r, como ERP10: Empresas y Periodos contables)', () => {
+    const def = MODULOS[0].pestanas.find((p) => p.id === 'definiciones')!.grupos
+    expect(def.find((g) => g.titulo === 'Empresas')!.botones.map((b) => b.id)).toEqual(['empresa', 'parametros'])
+    expect(def.find((g) => g.titulo === 'Tablas y ficheros')!.botones.map((b) => b.id)).toContain('ejercicio')
     const menu = menuPersonaVisible({ hosteleria: false, diez: false, interruptores: new Set(), solo: true }).map((e) => e.etiqueta)
     expect(menu).toContain('Tu empresa')
     expect(menu).toContain('Ejercicio')
@@ -195,5 +211,14 @@ describe('N09a · ERP10 en Importaciones (regla 7: existían y no tenían botón
       expect(s?.tipo === 'cinta' && [s.modulo.id, s.pestana.id, s.boton.id]).toEqual(['contabilidad', 'importaciones', id])
       expect(nombreDePestana(s)).toBe(pestana)
     }
+  })
+
+  it('E1 · F sin recibidas ni emitidas; Utilidades con los grupos de ERP10', () => {
+    const f = MODULOS.find((m) => m.id === 'facturacion')!
+    const ids = f.pestanas.flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.id)))
+    expect(ids).not.toContain('recibidas')
+    expect(ids).not.toContain('emitidas')
+    const util = MODULOS.find((m) => m.id === 'contabilidad')!.pestanas.find((p) => p.id === 'utilidades')!
+    expect(util.grupos.slice(0, 4).map((g) => g.titulo)).toEqual(['Gráficas', 'Conciliación', 'Procesos entre contabilidades', 'Generales'])
   })
 })

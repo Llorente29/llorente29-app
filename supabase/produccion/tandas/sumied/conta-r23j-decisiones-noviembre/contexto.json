@@ -1,0 +1,31 @@
+{
+ "_que": "R23j · las decisiones de QBO del 30/11 · contexto de producción de la tanda (1910), medido en SOLO LECTURA el 30/11 con la consulta de analizar.mjs sql-contexto: existen las cinco tablas que toca; nada en el camino del pedido y nada en el historial. Aparte, el mismo día: las 5 fichas sin código, los 5 clientes de GoCardless casados por correo (o propuestos) con la ficha de antes, ninguna decisión de una persona sobre ellos, y la relación de noviembre 2.894.978 céntimos cobrados, diferencia 0.",
+ "medido": "2026-11-30T09:15Z",
+ "tanda": {
+  "supabase/migrations/20261130T1910_r23j_decisiones_qbo_noviembre.sql": "ca37a9046204aaed3473a2dcb0bc7f70"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cobro_cliente",
+   "public.conta_gc_cliente",
+   "public.conta_gc_enlace",
+   "public.conta_gestoria_decision",
+   "public.conta_mandato"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_cobro_cliente": 1009,
+   "public.conta_gc_cliente": 2206,
+   "public.conta_gc_enlace": 1161,
+   "public.conta_gestoria_decision": 52,
+   "public.conta_mandato": 1307
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

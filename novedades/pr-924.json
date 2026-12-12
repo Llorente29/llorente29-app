@@ -1,0 +1,29 @@
+[
+ {
+  "id": "924-1",
+  "pr": 924,
+  "fecha": "2026-12-02T13:23:26Z",
+  "producto": "sumied",
+  "apartado": "El logo de la empresa en el «Resumen (PDF)» y en el «Excel» para QBO",
+  "frase": "arriba a la izquierda, con el título a su derecha, como en las facturas. Sin logo, como antes.",
+  "ruta": null
+ },
+ {
+  "id": "924-2",
+  "pr": 924,
+  "fecha": "2026-12-02T13:23:26Z",
+  "producto": "sumied",
+  "apartado": "Logos alargados, a su tamaño",
+  "frase": "el logo de la factura (y del resumen y el Excel) puede ser hasta 4 veces más ancho que alto, sin deformarse y sin montarse con «Factura / Nº / Fecha».",
+  "ruta": null
+ },
+ {
+  "id": "924-3",
+  "pr": 924,
+  "fecha": "2026-12-02T13:23:26Z",
+  "producto": "sumied",
+  "apartado": "«Recargo por cobro devuelto · octubre 2026»",
+  "frase": "en las facturas de la autónoma, con su mes como las demás líneas (antes, «Recargo Aplicado por Cobro Devuelto» sin mes). Los importes, los mismos.",
+  "ruta": null
+ }
+]

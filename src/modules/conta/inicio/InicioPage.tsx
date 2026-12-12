@@ -73,6 +73,10 @@ import { leerCierres } from '@/modules/conta/services/diarioService'
 import { useImpuestoEmpresa } from '@/modules/conta/hooks/useImpuestoEmpresa'
 import { leerPlataforma } from '@/modules/conta/services/liquidacionesService'
 import { fraseSemanaSinFactura, semanasSinFactura } from '@/modules/conta/compras/liquidaciones'
+import { useEnPielNueva } from '@/modules/conta/piel/usePielNueva'
+import InicioPiel from './piel/InicioPiel'
+import { conInicioPropio, useModuloDelMarco } from '@/modules/conta/nucleo/moduloDelMarco'
+import InicioDelModulo from './modulos/InicioDelModulo'
 
 type Carga<T> = { estado: 'cargando' } | { estado: 'listo'; v: T } | { estado: 'fallo'; texto: string }
 
@@ -100,10 +104,30 @@ export default function InicioPage() {
   const hoy = hoyEnMadrid()
   const mesActual = `${hoy.slice(0, 7)}-01`
   const [mes, setMes] = useState(mesActual)
+  // D4b · Con el aspecto nuevo y en una ventana del núcleo, el Inicio de la v0 (configurable); si no, el de hoy, tal cual.
+  const piel = useEnPielNueva()
+  // D5 · Y el Inicio del módulo elegido a la izquierda, si ya tiene el suyo (Despacho…); si no, el de Contabilidad.
+  const delMarco = useModuloDelMarco()
 
   if (cargando) return <div className="cx-tarjeta"><Hueso ancho={220} /></div>
   if (!activa || empresas.length === 0) return <Navigate to={rutaAltaEmpresa()} replace />
   if (!accountId) return null
+  if (piel) {
+    if (delMarco && conInicioPropio(delMarco.modulo)) return <InicioDelModulo modulo={delMarco.modulo} ctx={delMarco.ctx} />
+    return (
+      <InicioPiel avisos={<>
+        {!activa.completa && (
+          <div className="cx-aviso-alta" role="status" aria-label="Alta a medias">
+            <span><b>Alta a medias</b> · {activa.razonSocial ?? 'empresa sin nombre todavía'}</span>
+            <Link to={rutaAltaEmpresa()} className="cx-boton">Seguir</Link>
+          </div>
+        )}
+        <Diez accountId={accountId} companyId={activa.id} quien={userName} />
+        <TraerDeErp10 accountId={accountId} companyId={activa.id} anio={hoy.slice(0, 4)} />
+        <FacturasDePlataforma accountId={accountId} companyId={activa.id} hoy={hoy} />
+      </>} />
+    )
+  }
 
   return (
     <>

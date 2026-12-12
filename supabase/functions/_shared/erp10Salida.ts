@@ -61,6 +61,12 @@ export interface Salida {
   corregidas: Corregida[]
   /** Las comprobaciones que se pueden afirmar de verdad de lo que sale. */
   comprobaciones: string[]
+  /**
+   * X38 · TODAS las cuentas que usa lo que sale (las nuevas y las que ya salieron), con su código de ERP10, su nombre y su
+   * NIF. La conexión mira en ERP10 cada una antes de escribir y da de alta la que falte: una empresa de pruebas no tiene el
+   * plan de la sociedad. No va a ningún fichero.
+   */
+  cuentasUsadas?: { codigo: string; codigoErp10: string; nombre: string; nif: string | null }[]
   /** Lo que va a los ficheros. */
   ficheros: {
     subcuentas: Fila[]
@@ -277,6 +283,7 @@ export function armarSalida(ps: PorSalir, rs: RecibidasPorSalir, em: EmitidasPor
       pdf: conPdf.map((f) => ({ nombre: f.pdf!, ruta: porId.get(f.entryId)!.pdf!.ruta, factura: f.numero })),
     },
     sinPdf, noPuedenSalir, corregidas: em.corregidas, comprobaciones,
+    cuentasUsadas: [...usadas].sort().map((k) => ({ codigo: k, codigoErp10: erp.get(k) ?? k, nombre: datos.get(k)?.nombre ?? k, nif: datos.get(k)?.nif ?? null })),
     ficheros: {
       subcuentas,
       expedidas: filasE.map((f) => ({
@@ -348,4 +355,18 @@ export function mesesDesde(desde: string, hoy: string): string[] {
   if (a * 12 + m > ah * 12 + mh) [a, m] = [ah, mh]
   while (a * 12 + m <= ah * 12 + mh) { out.push(`${a}-${String(m).padStart(2, '0')}-01`); m++; if (m > 12) { m = 1; a++ } }
   return out.reverse()
+}
+
+/**
+ * El paso 2, fila de dias-tpv.xlsx: lo que lleva, con la misma verdad que el paso 1 («Qué sale»). Desde el R16 (#780), un
+ * día con más de una factura en su libro de IVA sale como su libro: los tickets a «Clientes de contado» (con su primer y su
+ * último número), cada factura con NIF a su cliente y cada devolución. Un día sin nada de eso es una sola factura.
+ */
+export function queLlevanLosDias(dias: number, comoLibro: boolean) {
+  const n = `${dias} ${dias === 1 ? 'día' : 'días'} de ventas`
+  const que = comoLibro
+    ? (dias === 1 ? 'sale como su libro de IVA' : 'cada día como su libro de IVA')
+      + ': los tickets de cada serie a «Clientes de contado», con su primer y su último número; cada factura con NIF, a su cliente; y cada devolución'
+    : 'una factura por día, con su primera y su última factura del TPV'
+  return `${n}: ${que}. Antes, carga otra vez ConfiguracionExpedidas.XML (lleva cuántas facturas, la primera y la última)`
 }

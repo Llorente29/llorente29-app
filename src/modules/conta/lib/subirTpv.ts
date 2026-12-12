@@ -58,6 +58,16 @@ export function nombreCanal(canal: string | null): string {
   return canal.replace(/([a-záéíóúñ])([A-ZÁÉÍÓÚÑ])/g, '$1 $2')
 }
 
+/** F03 · El canal en «Las ventas de cada canal»: como lo escribe el TPV; lo vendido en el local, «En el local». */
+export function etiquetaCanalVentas(canal: string): string {
+  return !canal || canal === '--' || canal === 'local' ? 'En el local' : canal
+}
+
+/** F03 · Las cuentas de canal que cambian respecto a lo guardado (las que se guardan). */
+export function canalesCambiados(guardadas: { canal: string; cuenta_id: string | null }[], eleccion: Record<string, string | null>): { canal: string; cuenta_id: string | null }[] {
+  return guardadas.filter((g) => g.canal in eleccion && (eleccion[g.canal] ?? null) !== (g.cuenta_id ?? null)).map((g) => ({ canal: g.canal, cuenta_id: eleccion[g.canal] ?? null }))
+}
+
 // ── Las cuentas de las formas de pago (conta_tpv_formas) ─────────────────────
 
 export interface FormaCuenta {
@@ -412,6 +422,8 @@ export function faltanCuentas(n: number): string | null {
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 /** «2026-11-01» → «En noviembre». */
 export const enElMes = (mes: string) => `En ${MESES[Number(mes.slice(5, 7)) - 1] ?? 'el mes'}`
+/** F03 · La cabecera de lo vendido en el mes, sin IVA: «Octubre, sin IVA». */
+export const mesSinIva = (mes: string) => { const m = MESES[Number(mes.slice(5, 7)) - 1]; return m ? `${m[0].toUpperCase()}${m.slice(1)}, sin IVA` : 'En el mes, sin IVA' }
 
 // ── R07 · La factura del día y su cobro ──────────────────────────────────────
 

@@ -11,7 +11,7 @@
 // Las letras se cargan una vez y el documento se saca una vez, al final.
 
 import { jsPDF } from 'jspdf'
-import { facturaQboPdf, ibanOculto, type DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import { facturaQboPdf, ibanOculto, periodoDelServicio, type DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import type { Borrador } from './borradores'
 
 /** Un borrador aún no tiene número ni fecha: los pone Sumied al emitir. */
@@ -45,6 +45,8 @@ export function datosBorrador(f: Borrador, emisor: DatosFacturaQbo['emisor'], cl
     emisor,
     numero: null,
     fecha: null,
+    // R23g · El periodo del servicio, de los meses de sus líneas (como en la factura emitida).
+    periodo: periodoDelServicio(f.filas.map((x) => x.fila), null),
     cliente: { nombre: f.cliente.nombre, nif: f.cliente.nif, direccion: cliente.direccion, codigo: f.cliente.codigo },
     filas: f.filas.map((x) => x.fila),
     pago: pagoDe(f),

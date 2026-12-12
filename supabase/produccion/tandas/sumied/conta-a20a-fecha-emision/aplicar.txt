@@ -1,0 +1,11 @@
+# A20a · La fecha de las facturas que emite «Facturar el mes»: el último día del mes que se factura, no la de hoy.
+# Rama conta/a20a-fecha-emision. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0100  AÑADE _conta_qbo_fecha_emision (la fecha del mes M en una serie: el último día de M, o hoy si M no ha acabado; para
+#         desde el día 16 del mes siguiente o con una factura de la serie de fecha posterior). CAMBIA en caliente, con la misma
+#         firma y su respaldo, conta_qbo_emitir, conta_qbo_comprobar, conta_qbo_emision_pedir y conta_qbo_simplificadas_emitir.
+#         No escribe en ninguna fila: lo ya emitido no cambia. Lo cuenta a20a-fecha-emision.sql (regla 31), antes y después.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a20a-fecha-emision.sql
+supabase/migrations/20261209T0100_a20a_fecha_emision.sql

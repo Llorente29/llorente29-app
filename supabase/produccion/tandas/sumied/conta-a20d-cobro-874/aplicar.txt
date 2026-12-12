@@ -1,0 +1,15 @@
+# A20d · El traspaso de 86,80 € del 29/11 (mov:b400ea61-…) se factura al 874 con el 00010, como decidió Julio el 03/12, en una
+# línea partida como Cegid: 1 × 71,7355 = base 71,74 + IVA 15,06 = 86,80 €. Y las fichas del 874 y del 1273, atadas a su código
+# en QBO para que se puedan emitir sus facturas. Rama conta/a20d-cobro-874. Se ensaya y se aplica desde main nombrando esta
+# rama, antes de fusionar.
+#
+#   0400  AÑADE conta_respaldo_a20d (cómo estaba todo). Datos: la línea de la decisión del 874 (conta_banco_decision_linea) y
+#         el texto de esa decisión (conta_banco_decision); las fichas que ya existen con el NIF del 874 y del 1273 atadas a su
+#         código en QBO (_conta_cegid_atar, «a mano»: 1 fila nueva y 1 cambiada en conta_cobro_cliente, 2 apuntes en
+#         conta_cegid_atado); y los dos cobros, de su ficha por decisión de una persona (conta_banco_cobro.decidido_*,
+#         casados). Con su guarda: si algo no es como se midió el 03/12, PARA.
+#
+# No manda a Cegid ni emite: la línea la manda Julio con «Añadir 7 cobros a las facturas». La relación del mes sigue cuadrando.
+# Las 4 líneas del 1273 y lo del 723 y el 726 no se tocan. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a20d-cobro-874.sql
+supabase/migrations/20261209T0400_a20d_cobro_874.sql

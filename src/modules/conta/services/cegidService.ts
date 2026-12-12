@@ -8,6 +8,7 @@
 import { supabase } from '@/lib/supabase'
 import type { IncidenciaCegid } from '../../../../supabase/functions/_shared/cegidMandar'
 import type { CobroBanco, QueDecide } from '../../../../supabase/functions/_shared/cegidBanco'
+import type { LineaPartida } from '../../../../supabase/functions/_shared/factura/partirCobro'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import { getConnectorCredentialsStatus, saveConnectorCredentials } from '@/modules/integrations/services/connectorCredentialsService'
 
@@ -99,6 +100,19 @@ export const leerPaginaCegid = (companyId: string, que: 'clientes' | 'conceptos'
   invocar({ company_id: companyId, accion: 'leer', que, pagina, ejercicio }) as Promise<{ leidas: number; total: number | null; ultima: boolean }>
 export const detalleCegid = (companyId: string, que: 'clientes' | 'conceptos', desde: number) =>
   invocar({ company_id: companyId, accion: 'detalle', que, desde }) as Promise<{ hechos: number; ultima: boolean }>
+/** R23g · Justo antes de emitir: la última factura de cada serie, leída ahora de Cegid (la base no emite sin esto). Su frase. */
+// A32 · `ejercicio`: el de la numeración con que se emite (lo de diciembre emitido en enero, el del año anterior). Sin él, el de hoy.
+export async function leerUltimasCegid(companyId: string, series: readonly string[], ejercicio?: number): Promise<string> {
+  const d = await invocar({ company_id: companyId, accion: 'ultimas', series: [...series], ...(ejercicio ? { ejercicio } : {}) })
+  return String(d.frase ?? 'Leído de Cegid.')
+}
+
+/** F27 · Lo mismo que leerUltimasCegid, con lo leído: la última de cada serie y cuándo. */
+export async function leerUltimasCegidDatos(companyId: string, series: readonly string[], ejercicio: number): Promise<{ leidas: { serie: string; ultimo: number | null }[]; leidoAt: string }> {
+  const d = await invocar({ company_id: companyId, accion: 'ultimas', series: [...series], ejercicio })
+  const leidas = (Array.isArray(d.leidas) ? d.leidas as Fila[] : []).map((x) => ({ serie: String(x.serie), ultimo: x.ultimo == null ? null : Number(x.ultimo) }))
+  return { leidas, leidoAt: str(d.leido_at) ?? new Date().toISOString() }
+}
 
 /** Leerlo todo, por páginas: clientes (y sus conceptos fijos), conceptos (con su IVA y retención) y las facturas del ejercicio. */
 export async function leerTodoCegid(companyId: string, ejercicio: number, avance: (frase: string) => void): Promise<string> {
@@ -183,6 +197,17 @@ export async function volverAMandarCegid(companyId: string, mes: string): Promis
   return String(r.frase ?? 'Vuelto a mandar a Cegid.')
 }
 
+/** R23k · «Cambiar el cliente» de una factura: sus líneas pasan de `de` a `a` (en Cegid, si siguen allí). Devuelve su frase o lanza. */
+export async function cambiarClienteCegid(companyId: string, mes: string, serie: string, de: number, a: number): Promise<string> {
+  const r = await mandarInvocar({ company_id: companyId, accion: 'cambiar_cliente', mes, serie, de, a })
+  return String(r.frase ?? 'Cambiado.')
+}
+/** R23k · «Repartir un cobro entre dos clientes»: `cent` de la línea `clave` van al cliente `a`. Devuelve su frase o lanza. */
+export async function repartirCobroCegid(companyId: string, mes: string, clave: string, a: number, cent: number): Promise<string> {
+  const r = await mandarInvocar({ company_id: companyId, accion: 'repartir', mes, clave, a, cent })
+  return String(r.frase ?? 'Repartido.')
+}
+
 /** Manda a Cegid los cobros de UN cliente; devuelve su frase o lanza con el porqué. */
 export async function mandarClienteCegid(companyId: string, mes: string, cliente: number, cobros: string[], serie: '1' | '3'): Promise<string> {
   const r = await mandarInvocar({ company_id: companyId, accion: 'mandar', mes, cliente, cobros, serie })
@@ -203,7 +228,13 @@ export interface IncidenciaMandada { gcCobroId: string; cliente: number; inciden
   /** R22a · El concepto de Cegid, el texto (el de GoCardless) y la base, para enseñar la factura antes de generarla. */
   concepto?: string | null
   texto?: string | null
-  base?: number | null }
+  /** R21t · El «Texto en la factura» elegido con el concepto (lo que ve el cliente); sin él, el nombre del concepto. */
+  textoFactura?: string | null
+  base?: number | null
+  /** A09 · Una línea partida como Cegid: su cantidad, su precio (hasta 4 decimales) y su retención en céntimos. */
+  cantidad?: number | null
+  precio?: number | null
+  retencionCent?: number | null }
 /** Lo mandado a Cegid de un mes (conta_cegid_incidencia, la 2336).
  *  R23 · respuesta 2 · Si no se puede leer, FALLA con su porqué: nunca devuelve una lista vacía en silencio (el 28/11, una
  *  lectura a medias contó 272 de 276 mandadas). Sin lo mandado no se deja retirar, volver a mandar ni emitir.
@@ -211,9 +242,19 @@ export interface IncidenciaMandada { gcCobroId: string; cliente: number; inciden
  *  la lectura de una sola vez cortaba lo mandado (28/11: 825 deshechas + 276 mandadas → «Mandar 97 cobros»). */
 export async function leerMandadoCegid(companyId: string, mes: string): Promise<IncidenciaMandada[]> {
   const filas: Fila[] = []
+  // A09 · Con la cantidad, el precio y la retención de una línea partida como Cegid (la 20261202T1700); antes de esa tanda, sin ellos.
+  // R21t · Y el «Texto en la factura» elegido con el concepto (la 20261212T0506); antes de esa tanda, sin él.
+  let columnas = 'gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at, cantidad, precio, retencion_cent, texto_factura'
   for (let i = 0; ; i += 1000) {
-    const { data, error } = await tabla('conta_cegid_incidencia').select('gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at')
-      .eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999)
+    let { data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999)
+    if (error && i === 0 && String((error as { code?: string }).code) === '42703' && columnas.endsWith(', texto_factura')) {
+      columnas = columnas.replace(', texto_factura', '')
+      ;({ data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999))
+    }
+    if (error && i === 0 && String((error as { code?: string }).code) === '42703') {
+      columnas = 'gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at'
+      ;({ data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999))
+    }
     if (error) throw new Error(`No se ha podido leer lo mandado a Cegid de ${mes}: ${error.message}. Sin eso no se retira, no se vuelve a mandar ni se emite.`)
     const xs = (data ?? []) as Fila[]
     filas.push(...xs)
@@ -221,7 +262,9 @@ export async function leerMandadoCegid(companyId: string, mes: string): Promise<
   }
   return filas.map((x) => ({ gcCobroId: String(x.gc_cobro_id), cliente: Number(x.cliente), incidencia: x.incidencia == null ? null : Number(x.incidencia), estado: String(x.estado), total: Number(x.total),
     serie: String(x.serie ?? '1'), serieFactura: str(x.serie_factura), origen: str(x.origen_clave),
-    concepto: str(x.concepto), texto: x.texto == null ? null : String(x.texto), base: x.base == null ? null : Number(x.base), retiradaAt: str(x.retirada_at) }))
+    concepto: str(x.concepto), texto: x.texto == null ? null : String(x.texto), base: x.base == null ? null : Number(x.base), retiradaAt: str(x.retirada_at),
+    ...(str(x.texto_factura) ? { textoFactura: str(x.texto_factura) } : {}),
+    ...(x.precio != null ? { cantidad: Number(x.cantidad ?? 1), precio: Number(x.precio), retencionCent: Number(x.retencion_cent ?? 0) } : {}) }))
 }
 
 /** Q10 · respuesta 4 · Las incidencias del mes que hay en Cegid (las de Sumied y las de cualquiera), para el cuadre. Solo lee. */
@@ -230,9 +273,12 @@ export async function leerIncidenciasMesCegid(companyId: string, mes: string): P
   return { incidencias: (r.incidencias as IncidenciaCegid[] | undefined) ?? [], frase: String(r.frase ?? 'Leído de Cegid.') }
 }
 
-/** Q10 · respuesta 4 · «Confirmar»: el concepto de Cegid de un cobro suelto o de una suscripción fuera de la tabla. */
-export async function elegirConceptoCegid(companyId: string, que: 'cobro' | 'suscripcion', gcId: string, concepto: string): Promise<string> {
-  const r = await rpc<Fila | null>('conta_cegid_elegir_concepto', { p_company: companyId, p_que: que, p_gc_id: gcId, p_concepto: concepto })
+/**
+ * Q10 · respuesta 4 · «Confirmar»: el concepto de Cegid de un cobro suelto o de una suscripción fuera de la tabla.
+ * R21t · `texto`: el «Texto en la factura» (lo que ve el cliente en la línea); null o vacío: el nombre del concepto.
+ */
+export async function elegirConceptoCegid(companyId: string, que: 'cobro' | 'suscripcion', gcId: string, concepto: string, texto: string | null = null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_cegid_elegir_concepto', { p_company: companyId, p_que: que, p_gc_id: gcId, p_concepto: concepto, p_texto: texto })
   return String(r?.frase ?? `Confirmado: va al concepto ${concepto} de Cegid.`)
 }
 
@@ -260,4 +306,43 @@ export async function mandarBancoCegid(companyId: string, mes: string, clave: st
 export async function decidirBancoCegid(companyId: string, clave: string, decision: QueDecide, concepto: string | null, cliente: number | null, texto: string | null, factura: string | null = null): Promise<string> {
   const r = await rpc<Fila | null>('conta_banco_decidir', { p_company: companyId, p_clave: clave, p_decision: decision, p_concepto: concepto, p_cliente: cliente, p_texto: texto, p_factura: factura })
   return String(r?.frase ?? 'Apuntado.')
+}
+
+/**
+ * A09 · «Sí, como su factura de <mes>» y «Repartir a mano»: un cobro del banco o con tarjeta, a facturar al cliente en varias líneas
+ * (concepto, texto, cantidad, precio de hasta 4 decimales y retención). La base lo vuelve a calcular como Cegid y lo guarda solo si
+ * da lo cobrado al céntimo. Devuelve su frase o lanza con el porqué.
+ */
+export async function partirCobroBanco(companyId: string, clave: string, cliente: number, lineas: readonly LineaPartida[]): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_partir', { p_company: companyId, p_clave: clave, p_cliente: cliente,
+    p_lineas: lineas.map((l) => ({ concepto: l.concepto, texto: l.texto, cantidad: l.cantidad, precio: l.precio, retencion: l.retencion })) })
+  return String(r?.frase ?? 'Apuntado: se factura repartido en sus líneas.')
+}
+
+// ── R23m · El suplido recibido (regla de QBO del 30/11) ──────────────────────────────────────────
+
+/** Una 555 de la empresa, con su saldo (acreedor: positivo) y si lleva el nombre buscado. */
+export interface Cuenta555 { id: string; code: string; name: string; saldoCent: number; coincide: boolean }
+/** Las 555 de la empresa (las que llevan ese nombre primero) y el código de la siguiente libre. Solo lee. */
+export async function leerCuentas555(companyId: string, titular: string | null = null): Promise<{ siguiente: string | null; cuentas: Cuenta555[] }> {
+  const r = await rpc<{ siguiente: string | null; cuentas: { id: string; code: string; name: string; saldo_cent: number; coincide: boolean }[] }>('conta_qbo_cuentas_555', { p_company: companyId, p_titular: titular })
+  return { siguiente: r?.siguiente ?? null, cuentas: (r?.cuentas ?? []).map((x) => ({ id: x.id, code: x.code, name: x.name, saldoCent: Number(x.saldo_cent ?? 0), coincide: !!x.coincide })) }
+}
+/** «Es un suplido recibido»: a la 555 elegida (o la de ese nombre, o una nueva), con su asiento propuesto. Devuelve la frase o lanza. */
+export async function suplidoRecibidoBanco(companyId: string, clave: string, titular: string, cuenta: string | null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_suplido_recibido', { p_company: companyId, p_clave: clave, p_titular: titular, p_cuenta: cuenta })
+  return String(r?.frase ?? 'Apuntado: es un suplido recibido.')
+}
+
+// ── R23n · La factura simplificada (serie S, sin destinatario) ──────────────────────────────────────────
+
+/** «Factura simplificada» de un cobro del banco o con tarjeta: el texto de su línea y la nota interna (no sale en la factura). */
+export async function simplificadaBanco(companyId: string, clave: string, texto: string, nota: string | null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_simplificada', { p_company: companyId, p_clave: clave, p_texto: texto, p_nota: nota, p_concepto: null })
+  return String(r?.frase ?? 'Apuntado: va en una factura simplificada.')
+}
+/** Cambia la nota interna de una factura simplificada (también ya emitida). */
+export async function notaSimplificada(companyId: string, clave: string, nota: string | null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_banco_simplificada_nota', { p_company: companyId, p_clave: clave, p_nota: nota })
+  return String(r?.frase ?? 'Nota guardada.')
 }

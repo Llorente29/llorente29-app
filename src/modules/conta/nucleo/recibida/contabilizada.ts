@@ -71,7 +71,11 @@ export const textoCambioAlGuardar = (nombre: string) =>
 /** Una opción de «Más»: lo hace esta ficha, o abre «La ficha completa» (lo que de verdad aún no está aquí). */
 export interface OpcionMas { id: string; texto: string; dato?: string; hace: 'aqui' | 'completa' }
 
-export function opcionesDeMas(o: { modo: ModoRecibida; aMano: boolean; hayDocumento: boolean; porPagar: boolean }): OpcionMas[] {
+export function opcionesDeMas(o: { modo: ModoRecibida; aMano: boolean; hayDocumento: boolean; porPagar: boolean
+  /** E2 · Tiene asiento (propuesto o validado): «Borrar su asiento» (Borrado, con sus precauciones). */
+  hayAsiento?: boolean
+  /** E2 · No va a nombre de la empresa: «Es un ticket sin nuestro nombre» (gasto desde el banco). */
+  ticket?: boolean }): OpcionMas[] {
   if (o.aMano) return []
   const fuera = 'en la ficha completa'
   const doc = accionDocumento({ modo: o.modo, hayDocumento: o.hayDocumento })
@@ -84,6 +88,8 @@ export function opcionesDeMas(o: { modo: ModoRecibida; aMano: boolean; hayDocume
     return l
   }
   if (o.modo === 'contabilizada' && o.porPagar) l.push({ id: 'pagar', texto: 'Pagarla', dato: fuera, hace: 'completa' })
+  if (o.ticket) l.push({ id: 'ticket', texto: 'Es un ticket sin nuestro nombre', dato: 'gasto desde el banco, sin IVA', hace: 'aqui' })
+  if (o.hayAsiento) l.push({ id: 'borrar', texto: 'Borrar su asiento', dato: 'Borrado', hace: 'aqui' })
   l.push({ id: 'duplicada', texto: 'Marcar como duplicada', dato: fuera, hace: 'completa' })
   l.push({ id: 'descartar', texto: 'Descartarla con su motivo', dato: fuera, hace: 'completa' })
   l.push({ id: 'iva', texto: 'IVA no deducible', dato: fuera, hace: 'completa' })
@@ -117,6 +123,13 @@ export function lineasDelHistorial(cambios: readonly CambioGuardado[], asiento: 
         l.push({ orden: c.at, cuando: cuandoEs(c.at), quien: c.quien ?? 'alguien', texto: 'Ya no está marcada «Sin PDF».' })
       }
     }
+    // X40 · «Modificar» la contabilizada: una línea con el asiento (el mismo número) y lo que cambió, antes → ahora.
+    const mod = c.cambios.find((x) => x.campo === 'modificada') as { asiento?: unknown; serie?: unknown; texto?: unknown } | undefined
+    if (mod) {
+      const n = mod.asiento ?? '—'
+      l.push({ orden: c.at, cuando: cuandoEs(c.at), quien: c.quien ?? 'alguien', texto: `Modificada contabilizada (sigue siendo el asiento ${mod.serie ? `${String(mod.serie)}/` : ''}${String(n)}): ${String(mod.texto ?? 'sin cambios')}.` })
+      continue
+    }
     const otros = c.cambios.filter((x) => x.campo && x.campo !== 'documento' && x.campo !== 'sin_pdf').map((x) => String(x.campo))
     if (otros.length) l.push({ orden: c.at, cuando: cuandoEs(c.at), quien: c.quien ?? 'alguien', texto: `Cambió: ${[...new Set(otros)].join(', ')}.` })
   }
@@ -141,16 +154,16 @@ export function textoCasillaProveedor(o: { subcuenta: string; futura: string; no
 }
 
 // ── X26 · «Modificar» una recibida contabilizada (Julio, 21/11), como en ERP10 ─────────────────────────────────────
-// Este paso: las cuentas de sus líneas de gasto, en el mismo asiento (el mismo número, los mismos importes y el mismo
-// IVA). El importe y el IVA, en el X26b. La base lo comprueba y lo hace (conta_recibida_modificar); aquí, lo que se
-// enseña y qué se le manda.
+// X40 (Julio, 06/12): abre la factura ENTERA, en el mismo asiento (el mismo número y el mismo documento de la serie 2).
+// La base lo comprueba y lo hace (conta_recibida_modificar_entera); aquí, lo que se enseña. Lo que se le manda, en
+// modificarEntera.ts.
 
-/** Una línea del asiento que se puede cambiar aquí: la de gasto (no la del proveedor ni la del IVA). La misma regla que la base. */
+/** Una línea de gasto del asiento (no la del proveedor ni la del IVA): la de las contrapartidas. La misma regla que la base. */
 export const esLineaDeGasto = (codigo: string) => !/^(40|41|472|477|4751)/.test(codigo)
 
 /** «Modificando el asiento 11» (ámbar), con lo que se hace. */
 export function franjaModificando(numero: number | null): Franja {
-  return { tono: 'ambar', fuerte: `Modificando el asiento ${numero ?? '—'}.`, resto: 'Cambia la cuenta de cada gasto. Intro guarda; Esc lo deja como estaba.' }
+  return { tono: 'ambar', fuerte: `Modificando la factura del asiento ${numero ?? '—'}.`, resto: 'Cambia lo que haga falta: el asiento de abajo se rehace mientras escribes y sigue siendo el mismo número. «Guardar cambios» lo guarda; Esc lo deja como estaba.' }
 }
 
 /** El porqué de «Modificar» apagado, para el ratón. Null si se puede. */
@@ -167,13 +180,6 @@ export function textoNoSeModifica(s: { puede: boolean; porque: string | null } |
   const p = (s.porque ?? '').replace(/:?\s*esta factura no se puede modificar\.?$/i, '').replace(/\.$/, '').trim()
   if (!p) return 'No se puede modificar.'
   return `No se puede modificar: ${p.charAt(0).toLowerCase()}${p.slice(1)}.`
-}
-
-/** Lo que se le manda a la base: solo las líneas de gasto cuya cuenta ha cambiado, por su posición. */
-export function lineasQueCambian(apuntes: readonly { posicion: number; cuenta: string }[], elegidas: Readonly<Record<number, string>>): { posicion: number; cuenta: string }[] {
-  return apuntes
-    .filter((a) => esLineaDeGasto(a.cuenta) && elegidas[a.posicion] && elegidas[a.posicion].trim() !== a.cuenta)
-    .map((a) => ({ posicion: a.posicion, cuenta: elegidas[a.posicion].trim() }))
 }
 
 /**

@@ -35,10 +35,10 @@ import { huellaFichero } from '@/modules/conta/services/pagosService'
 import {
   datosFicheroRecibos, ficheroRecibosDescargado, leerRemesaCobros, sacarRecibo, type ReciboRemesa, type RemesaCobros,
 } from '@/modules/conta/services/cobrosService'
+import { diaYHora } from '@/lib/fechas'
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const fechaLarga = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); return `${DIAS[d.getUTCDay()]}, ${iso.split('-').reverse().join('/')}` }
-const horaMadrid = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const diaMadrid = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' })
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 const NUMEROS = ['Un recibo', 'Dos recibos', 'Tres recibos', 'Cuatro recibos', 'Cinco recibos', 'Seis recibos']
@@ -187,16 +187,16 @@ export default function RemesaCobrosPage() {
               <dt>Cargo a los clientes</dt><dd>{fechaLarga(r.cargo)}</dd>
               <dt>Tipo</dt><dd>Recibos a particulares y empresas (CORE)</dd>
               <dt>Identificador de acreedor</dt><dd>{r.acreedor ?? 'Falta el NIF de la empresa'}</dd>
-              <dt>Fichero</dt><dd>SEPA de recibos · {plural(r.vivos, 'recibo', 'recibos')}{r.ficheroAt ? ` · descargado ${horaMadrid(r.ficheroAt)}` : ''}</dd>
-              <dt>Hecha por</dt><dd>{r.creadaPor ?? '—'} · {horaMadrid(r.creada)}</dd>
+              <dt>Fichero</dt><dd>SEPA de recibos · {plural(r.vivos, 'recibo', 'recibos')}{r.ficheroAt ? ` · descargado ${diaYHora(r.ficheroAt)}` : ''}</dd>
+              <dt>Hecha por</dt><dd>{r.creadaPor ?? '—'} · {diaYHora(r.creada)}</dd>
             </dl>
           </BloqueFicha>
           <AsientoQueSeCrea titulo={dev ? 'Su asiento, la devolución' : r.estado === 'plazo' || r.estado === 'cerrada' ? 'Su asiento, el abono' : 'Su asiento, al llegar el abono'} lineas={lineas}
-            nota={dev ? 'Hecho solo al casar en Bancos la devolución del banco.' : 'Se hace con el abono del banco, al casarlo en Bancos, y espera en «Por validar».'} />
+            nota={dev ? 'Hecho solo al casar en Bancos la devolución del banco.' : 'Se hace con el abono del banco, al casarlo en Bancos: su asiento queda contabilizado.'} />
           {mandatoDe && <BloqueMandato x={mandatoDe} />}
           <BloqueFicha titulo="Historial">
             <ul className="pg-historial">
-              {r.historial.map((h, i) => <li key={i}>{horaMadrid(h.at)} · {h.por ? `${h.por}: ` : ''}{h.texto}</li>)}
+              {r.historial.map((h, i) => <li key={i}>{diaYHora(h.at)} · {h.por ? `${h.por}: ` : ''}{h.texto}</li>)}
             </ul>
           </BloqueFicha>
         </div>

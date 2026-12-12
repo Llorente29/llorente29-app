@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1070-1",
+  "pr": 1070,
+  "fecha": "2026-12-08T16:12:13Z",
+  "producto": "sumied",
+  "apartado": "Empresas",
+  "frase": "al cambiar de empresa y volver, la factura que estabas escribiendo sigue como la dejaste.",
+  "ruta": null
+ },
+ {
+  "id": "1070-2",
+  "pr": 1070,
+  "fecha": "2026-12-08T16:12:13Z",
+  "producto": "sumied",
+  "apartado": "Asientos",
+  "frase": "si la cuenta que buscas con F4 no existe, la creas allí mismo con «No está: crear la …».",
+  "ruta": null
+ }
+]

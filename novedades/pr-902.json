@@ -1,0 +1,20 @@
+[
+ {
+  "id": "902-1",
+  "pr": 902,
+  "fecha": "2026-11-30T19:17:08Z",
+  "producto": "sumied",
+  "apartado": "Lo que se factura en el mes",
+  "frase": "en «Pagos de facturas que ya existían», el nombre del cliente de cada factura con su código de Cegid. Los cobros resueltos sin factura, en su fila del cuadre, aparte de los pendientes.",
+  "ruta": null
+ },
+ {
+  "id": "902-2",
+  "pr": 902,
+  "fecha": "2026-11-30T19:17:08Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes, paso 3",
+  "frase": "el resumen del mes es ahora una tarjeta corta, con un «Ver» en cada apartado. Las listas se abren en un panel aparte.",
+  "ruta": null
+ }
+]

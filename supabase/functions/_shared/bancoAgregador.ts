@@ -33,7 +33,15 @@ import { huellas, huellasSuaves, limpiarConcepto, limpiarContraparte, movimiento
 
 // ── El contrato de un proveedor (el mismo que fuentesBanco.ts) ───────────────
 
-export interface CuentaAgregador { id: string; iban: string; titular: string | null; divisa: string }
+export interface CuentaAgregador {
+  id: string; iban: string; titular: string | null; divisa: string
+  /**
+   * B·Tarjetas (06/12) · Una tarjeta no tiene IBAN: se reconoce por sus 4 últimos números (los que deja ver el
+   * banco) o por el id de su cuenta en el proveedor. Sin `tipo`, una cuenta con IBAN, como hasta hoy.
+   */
+  tipo?: 'cuenta' | 'tarjeta'
+  ultimos4?: string | null
+}
 export interface MovimientoAgregador { id: string; fecha: string; fechaValor: string | null; importeCent: number; concepto: string; contraparte: string | null }
 export interface PaginaAgregador {
   saldoInicialCent: number | null; saldoFinalCent: number | null; movimientos: MovimientoAgregador[]
@@ -65,6 +73,8 @@ export interface SaldoObi { type: string; amount: string; currency: string; refe
 export interface CuentaObi {
   id: string; aspspName: string; currency: string; needsReconnect: boolean
   iban: string | null; ownerName: string | null; displayName: string | null; balances: SaldoObi[]
+  /** B·Tarjetas · El tipo de cuenta ISO 20022 (CACC corriente, CARD tarjeta…), y lo que puede llevar el número enmascarado. */
+  accountType?: string | null; bban?: string | null; accountName?: string | null; product?: string | null
 }
 export interface TransaccionObi {
   id: string; currency: string; creditDebitIndicator: string; status: string | null
@@ -148,6 +158,64 @@ async function todosLosMovimientos(c: ClienteOpenBankingIo, cuenta: string, desd
 
 export const ibanLimpio = (iban: string | null) => (iban ?? '').replace(/\s+/g, '').toUpperCase()
 
+// ── B·Tarjetas (06/12) · Una tarjeta del banco, sin IBAN ────────────────────
+// Julio: «en QBO hay cuenta y tarjeta». Una tarjeta llega de open-banking.io
+// sin IBAN, con el tipo CARD y el número enmascarado («4321 **** **** 1234»)
+// en alguno de sus nombres. Antes salía «sin banco» y no se traía. Ahora se
+// empareja con una tesorería de tipo tarjeta de la MISMA empresa: por el id de
+// su cuenta en el proveedor si ya se emparejó una vez (bank_aggregator_link),
+// o por sus 4 últimos números (treasury_account.card_last4). Nunca se supone:
+// sin los 4 números de la tarjeta en Sumied, o con dos tarjetas que acaban
+// igual, no se trae y el parte dice por qué.
+
+/** Un número de tarjeta enmascarado: asteriscos, equis o puntos y, al final, los 4 últimos. */
+const ENMASCARADO = /[*xX\u2022\u00b7]{2,}[\s-]*(\d{4})(?!\d)/g
+
+/** Los 4 últimos números de una tarjeta, de lo que da el banco. Null si no los deja ver (no se adivinan). */
+export function ultimos4DeTarjeta(a: Pick<CuentaObi, 'bban' | 'accountName' | 'displayName' | 'product'>): string | null {
+  for (const t of [a.bban, a.accountName, a.displayName, a.product]) {
+    const m = [...(t ?? '').matchAll(ENMASCARADO)]
+    if (m.length) return m[m.length - 1][1]
+  }
+  // El número entero (el bban de una tarjeta, ya descifrado): solo sus 4 últimos.
+  const n = (a.bban ?? '').replace(/[\s-]+/g, '')
+  return /^\d{13,19}$/.test(n) ? n.slice(-4) : null
+}
+
+/** ¿Es una tarjeta? Lo dice el banco (CARD) o, sin IBAN, que traiga un número de tarjeta enmascarado. */
+export function esTarjeta(a: CuentaObi): boolean {
+  if ((a.accountType ?? '').toUpperCase() === 'CARD') return true
+  if (ibanLimpio(a.iban)) return false
+  return [a.bban, a.accountName, a.displayName, a.product].some((t) => new RegExp(ENMASCARADO.source).test(t ?? ''))
+}
+
+/** Un banco o una tarjeta de la empresa en Sumied, como lo lee la noche. */
+export interface BancoEnSumied { id: string; nombre: string; iban: string | null; tipo?: 'bank' | 'card'; ultimos4?: string | null }
+
+/**
+ * Con qué banco o tarjeta de la empresa va una cuenta del proveedor. Una cuenta,
+ * por su IBAN, solo con un banco. Una tarjeta, solo con una tarjeta: primero la
+ * que ya se emparejó con ese id del proveedor; si no, la única que acaba en sus
+ * 4 últimos números. Sin pareja, el porqué (para el parte).
+ */
+export function emparejar(c: CuentaAgregador, bancos: readonly BancoEnSumied[], enlazadas: Readonly<Record<string, string>> = {}):
+  { banco: BancoEnSumied; motivo: null } | { banco: null; motivo: string } {
+  if (c.tipo !== 'tarjeta') {
+    const b = bancos.find((x) => x.tipo !== 'card' && x.iban && ibanLimpio(x.iban) === c.iban)
+    return b ? { banco: b, motivo: null }
+      : { banco: null, motivo: `La cuenta ···${c.iban.slice(-4)} está conectada pero no es ningún banco de la empresa en Folvy: no se trae.` }
+  }
+  const tarjetas = bancos.filter((x) => x.tipo === 'card')
+  const ya = enlazadas[c.id] ? tarjetas.find((x) => x.id === enlazadas[c.id]) : undefined
+  if (ya) return { banco: ya, motivo: null }
+  if (!c.ultimos4) return { banco: null, motivo: 'Hay una tarjeta conectada que no deja ver sus 4 últimos números: no se sabe de quién es y no se trae.' }
+  const iguales = tarjetas.filter((x) => x.ultimos4 === c.ultimos4)
+  if (iguales.length === 1) return { banco: iguales[0], motivo: null }
+  return { banco: null, motivo: iguales.length > 1
+    ? `La tarjeta ···${c.ultimos4} está conectada, pero la empresa tiene ${iguales.length} tarjetas que acaban en ${c.ultimos4}: no se trae hasta que se sepa cuál es.`
+    : `La tarjeta ···${c.ultimos4} está conectada pero no es ninguna tarjeta de la empresa (o a su tarjeta le faltan los 4 últimos números): no se trae.` }
+}
+
 // ── B01·14 · Mirar lo que da open-banking.io, sin importar nada ─────────────
 // Los traspasos del 30/10 (+3.308,46 € a ···6536 y +798,36 € a ···4525) no han
 // llegado nunca por la conexión, ni al releer: el saldo del banco dice que
@@ -201,7 +269,12 @@ export function proveedorOpenBankingIo(c: ClienteOpenBankingIo, hoy: string): Pr
     id: PROVEEDOR_OBI,
     nombre: 'open-banking.io',
     async cuentas() {
-      return (await leerCuentas()).map((a) => ({ id: a.id, iban: ibanLimpio(a.iban), titular: a.ownerName ?? a.displayName ?? null, divisa: a.currency || 'EUR' }))
+      return (await leerCuentas()).map((a): CuentaAgregador => {
+        const titular = a.ownerName ?? a.displayName ?? null, divisa = a.currency || 'EUR'
+        // Una cuenta, como hasta hoy; una tarjeta, sin IBAN y con sus 4 últimos.
+        return esTarjeta(a) ? { id: a.id, iban: '', titular, divisa, tipo: 'tarjeta', ultimos4: ultimos4DeTarjeta(a) }
+          : { id: a.id, iban: ibanLimpio(a.iban), titular, divisa }
+      })
     },
     async movimientos(_conexion, cuenta, desde, hasta) {
       const cuentaObi = (await leerCuentas()).find((a) => a.id === cuenta)
@@ -295,6 +368,14 @@ export interface OpcionesLectura {
    * que rellena). BBVA: 7.
    */
   releerDias?: number
+  /**
+   * B·QBO (06/12) · El primer día que se lee de esta conexión, y nunca antes:
+   * ni la primera vez (aunque el último extracto subido empiece antes), ni al
+   * releer los últimos días. Es bank_aggregator_connection.read_from: QBO
+   * Integrity, el 01/12/2026, porque noviembre ya está entero por fichero hasta
+   * el 30/11 (la continuidad se mide contra ese extracto). Null: sin suelo.
+   */
+  noAntesDe?: string | null
 }
 
 /** Cola 1b · Los días que vuelve a leer cada noche la conexión de BBVA. */
@@ -336,7 +417,8 @@ export function quitarLoQueYaEsta(delBanco: readonly MovimientoAgregador[], enFo
  * siguiente al último. Si no, desde el día que pidió la persona (si lo hay) o
  * desde el principio del último extracto subido (así lo ya subido por Norma 43
  * se reconoce y la continuidad se mide contra el de antes); sin ninguno, los
- * últimos 30 días. Nunca más de `diasAtras` (89) días atrás.
+ * últimos 30 días. Nunca más de `diasAtras` (89) días atrás, ni antes de
+ * `noAntesDe` (el primer día de la conexión, si lo tiene).
  */
 export function desdeCuando(extractos: readonly { fuente: string; desde: string; hasta: string }[], hoy: string, o: OpcionesLectura = {}): string {
   const fuente = o.fuente ?? FUENTE_OBI
@@ -344,14 +426,18 @@ export function desdeCuando(extractos: readonly { fuente: string; desde: string;
   const suyos = extractos.filter((e) => e.fuente === fuente).sort((a, b) => b.hasta.localeCompare(a.hasta))
   const d = suyos[0] ? masDias(suyos[0].hasta, o.releerUltimoDia ? 0 : 1)
     : o.desdeInicial ?? [...extractos].sort((a, b) => b.hasta.localeCompare(a.hasta))[0]?.desde ?? masDias(hoy, -30)
-  return d < tope ? tope : d
+  const conTope = d < tope ? tope : d
+  return o.noAntesDe && conTope < o.noAntesDe ? o.noAntesDe : conTope
 }
 
 // ── Lo de cada noche ────────────────────────────────────────────────────────
 
 /** Lo que necesita de la base (la función con la clave de servicio; la e2e con la sesión de su administrador). */
 export interface BaseAgregador {
-  bancos(accountId: string, companyId: string): Promise<{ id: string; nombre: string; iban: string | null }[]>
+  /** Sus bancos y, desde B·Tarjetas, también sus tarjetas (tipo 'card', con sus 4 últimos números si se saben). */
+  bancos(accountId: string, companyId: string): Promise<BancoEnSumied[]>
+  /** B·Tarjetas · Las cuentas del proveedor ya emparejadas con un banco o tarjeta de la empresa: id del proveedor → id en Sumied. */
+  enlazadas?(companyId: string, proveedor: string): Promise<Record<string, string>>
   extractos(treasuryId: string): Promise<{ fuente: string; desde: string; hasta: string }[]>
   importar(args: Record<string, unknown>): Promise<Record<string, unknown>>
   apuntar(args: Record<string, unknown>): Promise<void>
@@ -372,7 +458,10 @@ export type EstadoCuenta = 'al_dia' | 'sin_movimientos' | 'permiso_caducado' | '
 export interface ParteCuenta {
   banco: string | null
   cuentaProveedor: string
+  /** Los 4 últimos del IBAN; de una tarjeta, los 4 últimos de su número ('' si el banco no los deja ver). */
   iban4: string
+  /** B·Tarjetas · 'tarjeta' si lo es (sin él, una cuenta con IBAN). */
+  tipo?: 'cuenta' | 'tarjeta'
   estado: EstadoCuenta | 'sin_banco_en_folvy'
   mensaje: string
   desde: string | null
@@ -411,22 +500,24 @@ const euros = (c: number) => `${(c / 100).toFixed(2).replace('.', ',')} €`
 export async function sincronizarEmpresa(base: BaseAgregador, p: ProveedorAgregador & ConexionDelProveedor,
   e: { accountId: string; companyId: string; banco: string; renovar: string | null }, hoy: string, ayer: string, o: OpcionesLectura = {}): Promise<ParteCuenta[]> {
   const fallos = new Map((await p.refrescar()).map((f) => [f.cuenta, f.motivo]))
-  const [cuentas, permisos, saldos, bancos] = await Promise.all([p.cuentas(''), p.permisos(), p.saldos(), base.bancos(e.accountId, e.companyId)])
+  const [cuentas, permisos, saldos, bancos, enlazadas] = await Promise.all([p.cuentas(''), p.permisos(), p.saldos(), base.bancos(e.accountId, e.companyId),
+    base.enlazadas ? base.enlazadas(e.companyId, p.id) : Promise.resolve({} as Record<string, string>)])
   const out: ParteCuenta[] = []
   for (const c of cuentas) {
-    const banco = bancos.find((b) => b.iban && ibanLimpio(b.iban) === c.iban) ?? null
+    const pareja = emparejar(c, bancos, enlazadas)
+    const banco = pareja.banco
     const permiso = permisos[c.id] ?? { conexion: null, caduca: null, renovar: false }
     const saldo = saldos[c.id] ?? null
     const parte: ParteCuenta = {
-      banco: banco?.nombre ?? null, cuentaProveedor: c.id, iban4: c.iban.slice(-4), estado: 'al_dia', mensaje: '', desde: null, hasta: null,
+      banco: banco?.nombre ?? null, cuentaProveedor: c.id, iban4: c.tipo === 'tarjeta' ? c.ultimos4 ?? '' : c.iban.slice(-4), estado: 'al_dia', mensaje: '', desde: null, hasta: null,
       leidos: 0, nuevos: 0, repetidos: 0, borradas: 0, posiblesRepetidos: 0, continuidad: null, huecoCent: null,
       saldoBancoCent: saldo?.cent ?? null, saldoFinalCent: null, caduca: permiso.caduca,
-      pendientes: 0, pendientesCent: 0, tarde: 0, tardeCent: 0, desdeReleido: null,
+      pendientes: 0, pendientesCent: 0, tarde: 0, tardeCent: 0, desdeReleido: null, tipo: c.tipo ?? 'cuenta',
     }
     out.push(parte)
     if (!banco) {
       parte.estado = 'sin_banco_en_folvy'
-      parte.mensaje = `La cuenta ···${parte.iban4} está conectada pero no es ningún banco de la empresa en Folvy: no se trae.`
+      parte.mensaje = pareja.motivo ?? ''
       continue
     }
     const apuntar = async (extra: Record<string, unknown> = {}) => {
@@ -464,7 +555,9 @@ export async function sincronizarEmpresa(base: BaseAgregador, p: ProveedorAgrega
       if (o.releerDias && base.movimientosEnFolvy && extractos.some((x) => x.fuente === (o.fuente ?? FUENTE_OBI))) {
         const tope = masDias(hoy, -(o.diasAtras ?? DIAS_ATRAS))
         const r = masDias(hoy, -o.releerDias)
-        const d = r < tope ? tope : r
+        const d0 = r < tope ? tope : r
+        // B·QBO: releer tampoco va antes del primer día de la conexión.
+        const d = o.noAntesDe && d0 < o.noAntesDe ? o.noAntesDe : d0
         if (d < desde) desdeLeer = d
       }
       parte.desde = desde; parte.hasta = ayer

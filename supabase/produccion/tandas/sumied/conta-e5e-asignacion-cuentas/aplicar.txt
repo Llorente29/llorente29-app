@@ -1,0 +1,14 @@
+# E5e · Definiciones › Parámetros › Asignación de cuentas, como ERP10 (maqueta E5 pestaña 2). La E5d (#1076) ya está fusionada y aplicada.
+# Rama conta/e5e-asignacion-cuentas (sobre main con la E5d). Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   0100  AÑADE la tabla conta_asignacion_cuenta (12 casillas por empresa, sembradas con lo que usa hoy Sumied: su 4750,
+#         su 4700 y su primera 473; lo demás vacío y apagado) y sus funciones (la cuenta efectiva, la lista, guardar).
+#         CAMBIA en caliente, declaradas en su cabecera con su prueba de staging, tres funciones con su cuerpo vigente y un
+#         solo trozo cambiado (dónde buscan su cuenta): conta_impuesto_303_contabilizar, conta_impuesto_casar_cargo y
+#         conta_venta_emitir. Si el trozo no está una sola vez, para sin tocar nada. Nada en el camino del pedido.
+#
+# Los asientos salen idénticos: la prueba de staging lo comprueba empresa a empresa y que el cuerpo de las tres, con el
+# trozo vuelto atrás, es el medido en producción (md5). El real lo lanza Julio. Vuelta atrás: el vuelta-atras.txt.
+cuenta: scripts/conta/produccion/cuentas/e5e-asignacion-cuentas.sql
+supabase/migrations/20261217T0100_e5e_asignacion_cuentas.sql

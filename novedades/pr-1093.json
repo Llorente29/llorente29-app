@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1093-1",
+  "pr": 1093,
+  "fecha": "2026-12-10T13:13:16Z",
+  "producto": "sumied",
+  "apartado": "Bancos y cobros",
+  "frase": "el cruce de lo cobrado por el banco con lo que deben los clientes se hace solo, cada vez que se lee el banco y cada noche con GoCardless. Ya no hace falta abrir Bancos para que «Te deben» esté al día.",
+  "ruta": null
+ },
+ {
+  "id": "1093-2",
+  "pr": 1093,
+  "fecha": "2026-12-10T13:13:16Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "la barra dice cuándo se cruzó el banco por última vez: «Banco cruzado hoy a las 04:19», al lado de «banco … hasta el …».",
+  "ruta": null
+ }
+]

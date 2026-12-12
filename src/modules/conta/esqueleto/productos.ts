@@ -125,8 +125,8 @@ export interface Contexto {
 
 /** Un eje de analítica encendido, con el nombre que le da la empresa. */
 export interface EjeVista { nombre: string; plural: string }
-/** Los dos ejes; null = apagado (ni se pide ni se enseña; lo guardado se queda). */
-export interface Analitica { local: EjeVista | null; marca: EjeVista | null }
+/** Los ejes; null = apagado (ni se pide ni se enseña; lo guardado se queda). K13r · la plataforma, también por empresa. */
+export interface Analitica { local: EjeVista | null; marca: EjeVista | null; plataforma?: EjeVista | null }
 
 const R = CONTA.rutas
 
@@ -155,7 +155,8 @@ const PAGINAS_AJUSTES: Pestana[] = INDICE_AJUSTES.flatMap((g) => g.entradas)
     id: e.id, etiqueta: e.etiqueta, icono: e.id === 'folvy' ? 'ia' : e.id === 'empresa' ? 'empresa' : e.id === 'personas' ? 'usuarios' : e.id === 'avisos' ? 'avisos' : e.id === 'impuestos' ? 'impuestos' : e.id === 'socios' ? 'socios' : e.id === 'ejercicio' ? 'fecha' : 'ajustes',
     ruta: e.ruta,
     // «Tu empresa» es también la portada de Ajustes (la dirección «ajustes» a secas).
-    prefijos: e.id === 'empresa' ? [R.empresa, e.ruta] : [e.ruta],
+    // Usuarios y entrada (05/12): Administración › Usuarios (los de despacho) es de la misma pestaña que Usuarios.
+    prefijos: e.id === 'empresa' ? [R.empresa, e.ruta] : e.id === 'personas' ? [e.ruta, R.adminUsuarios, R.adminConfiguracion, R.adminPermisos, R.adminPermisosModulo, R.adminInformeAccesos] : [e.ruta],
     hueco: !!e.hueco,
     ...(e.soloDemo ? { solo: 'demo' as const } : {}),
     ...(e.soloVentasPorDia ? { solo: 'tpv' as const } : {}),
@@ -165,7 +166,8 @@ export const PRODUCTOS: Producto[] = [
   // S02 · Solo en una cuenta que es asesoría: la cartera de sus clientes, arriba del todo.
   {
     id: 'despacho', etiqueta: 'Clientes del despacho', icono: 'despacho', ruta: `${R.impuestos}/clientes`,
-    prefijos: [`${R.impuestos}/clientes`], solo: 'asesoria', pestanas: [],
+    // A01 · Administración › «Importación empresa» es también del despacho (en el marco nuevo, su módulo A).
+    prefijos: [`${R.impuestos}/clientes`, R.importarEmpresa, R.eliminarEmpresa, R.despachoEmpresas], solo: 'asesoria', pestanas: [],
   },
   {
     // V02 · Inicio › Documentos (tablero 19): la puerta, la única página del apartado (la portada es Inicio a secas).
@@ -178,9 +180,9 @@ export const PRODUCTOS: Producto[] = [
       { id: 'asientos', etiqueta: 'Asientos', icono: 'asientos', ruta: R.libroDiario, prefijos: [R.libroDiario] },
       {
         id: 'listados', etiqueta: 'Libros y listados', icono: 'listados', ruta: `${R.libros}/mayor/libro-mayor`,
-        prefijos: [R.libros, R.diarioResumido, `${R.libros}/mayor`, `${R.libros}/registro`, `${R.libros}/balances`, 'plan'],
+        prefijos: [R.libros, R.diarioResumido, `${R.libros}/mayor`, `${R.libros}/registro`, `${R.libros}/balances`, 'plan', R.analisis],
       },
-      { id: 'definiciones', etiqueta: 'Definiciones', icono: 'definiciones', ruta: R.plan, prefijos: [R.plan, R.tablas, R.analitica] },
+      { id: 'definiciones', etiqueta: 'Definiciones', icono: 'definiciones', ruta: R.plan, prefijos: [R.plan, R.tablas, R.analitica, R.seriesAsiento, R.parametros] },
       // S02 · PR 2: el cierre del mes del banco vive aquí, junto al de la contabilidad (bancos/cierre lleva aquí).
       { id: 'cierre', etiqueta: 'Cierre y Registro', icono: 'cierre', ruta: `${R.libros}/cierre/ejercicios`, prefijos: [`${R.libros}/cierre`, `${R.libros}/anuales`, `${R.bancos}/cierre`] },
       // N07: Importar ya no es solo de Diez: abre «Traer de ERP10», que es para cualquier empresa que venga de
@@ -199,6 +201,8 @@ export const PRODUCTOS: Producto[] = [
       { id: 'clientesGestoria', etiqueta: 'Clientes', icono: 'contactos', ruta: R.clientesCuotas, prefijos: [R.clientesCuotas, R.clienteGestoria] },
       // R21 (27/11) · «Facturar el mes»: el asistente de cinco pasos.
       { id: 'facturarMes', etiqueta: 'Facturar el mes', icono: 'facturas', ruta: R.facturarMes, prefijos: [R.facturarMes] },
+      // E9b (maqueta E9) · «Recibos y cobros»: el recibo del mes de cada cliente y su cobro (en el núcleo, Facturación › Ventas).
+      { id: 'recibosCobros', etiqueta: 'Recibos y cobros', icono: 'cobros', ruta: R.recibosCobros, prefijos: [R.recibosCobros] },
       // Q10 (25/11) · «Facturas del mes»: lo cobrado por GoCardless frente a la facturación de Cegid.
       { id: 'facturasCuotas', etiqueta: 'Facturas del mes', icono: 'facturas', ruta: R.facturasCuotas, prefijos: [R.facturasCuotas] },
       { id: 'tarifasGestoria', etiqueta: 'Tarifa y paquetes', icono: 'facturas', ruta: R.tarifasGestoria, prefijos: [R.tarifasGestoria] },

@@ -1,0 +1,6 @@
+# A31 · Un cobro devuelto después no cambia un mes ya cerrado: el día de la devolución, guardado en el cobro
+# (devuelto_el); lo cobrado de un mes, con cómo estaba al cerrarse; la devolución, en su día. La 0310 cambia filas: con autorizo.
+# Rama conta/a31-devuelto-despues. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a31-devuelto-despues.sql
+supabase/migrations/20261210T0300_a31_devuelto_despues.sql
+supabase/migrations/20261210T0310_a31_devuelto_despues_datos.sql

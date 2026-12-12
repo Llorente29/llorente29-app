@@ -54,8 +54,11 @@ export interface AlmacenToken {
   guardar(token: string, expiresAt: string): Promise<void>
   caida(error: string): Promise<void>
 }
-/** Una sociedad de la lista cerrada: su código en ERP10 y su NIF en Sumied. */
-export type EmpresaDeLaLista = { companyId: string; codEmpresa: string; nif: string | null }
+/**
+ * Una sociedad de la lista cerrada: su código en ERP10 y su NIF en Sumied. X38 · `pruebas`: el código es el de la empresa de
+ * pruebas del despacho (otro NIF): el NIF se mira y se dice, pero no para.
+ */
+export type EmpresaDeLaLista = { companyId: string; codEmpresa: string; nif: string | null; pruebas?: boolean }
 
 export type ConfigErp10 = {
   base: string
@@ -136,6 +139,61 @@ export function cifDeParametros(j: unknown): string | null {
   return mira(j)
 }
 
+/** X38 · El nombre de la empresa en /api/parametros (modelo Empresa del Swagger: NombreComercial y NombreFiscal). */
+export function nombreDeParametros(j: unknown): string | null {
+  const o = (Array.isArray(j) ? j[0] : j) as Record<string, unknown> | null
+  if (!o || typeof o !== 'object') return null
+  const n = [o.NombreComercial, o.NombreFiscal].map((x) => String(x ?? '').trim()).find(Boolean)
+  return n ? n.slice(0, 80) : null
+}
+
+/**
+ * X38 · Lo que dice ERP10 de una factura con su asiento, para compararlo con lo que manda Sumied: los campos de la
+ * retención, la serie, los tipos, los totales y cómo cuadran, y las cuentas del asiento con su lado. Sin nombres ni NIF.
+ */
+export function facturaEnTexto(f: Record<string, unknown> | null, a: Apunte | null, pasos: readonly string[] = []): string {
+  const noLeido = pasos.length ? ['Lo que no se ha podido leer:', ...pasos.map((p) => `  ${p}`)] : []
+  if (!f) {
+    const sinFactura = ['ERP10 no da ninguna factura con ese asiento.', ...noLeido]
+    if (a?.Detalles?.length) {
+      sinFactura.push('Su asiento:')
+      for (const l of a.Detalles) sinFactura.push(`  ${String(l.Cuenta ?? '').trim()} · debe ${Number(l.Debe ?? 0)} · haber ${Number(l.Haber ?? 0)}`)
+    }
+    return sinFactura.join('\n')
+  }
+  const n = (x: unknown) => Number(x ?? 0)
+  const bases = [1, 2, 3, 4, 5, 6, 7, 8].reduce((t, i) => t + n(f[`BaseImponible${i}`]), 0)
+  const cuotas = [1, 2, 3, 4, 5, 6, 7, 8].reduce((t, i) => t + n(f[`CuotaIVA${i}`]), 0)
+  const r2 = (x: number) => Math.round(x * 100) / 100
+  const lineas = [
+    `Ejercicio ${f.Ejercicio ?? '—'} · Serie ${f.Serie ?? '—'} · Documento ${f.Documento ?? '—'}`,
+    `TipoAsiento ${f.TipoAsiento ?? '—'} · TipoFactura ${f.TipoFactura ?? '—'} · ClaveTipoFactura ${f.ClaveTipoFactura ?? '—'}`,
+    `TipoRetencion ${f.TipoRetencion ?? '—'} · BaseRetencion ${f.BaseRetencion ?? '—'} · PorcentajeRetencion ${f.PorcentajeRetencion ?? '—'} · CuotaRetencion ${f.CuotaRetencion ?? '—'}`,
+    `Bases ${r2(bases)} · Cuotas ${r2(cuotas)} · TotalFactura ${f.TotalFactura ?? '—'} · TotalGastosIngresos ${f.TotalGastosIngresos ?? '—'}`,
+    `TotalFactura = bases + cuotas − retención: ${r2(bases + cuotas - n(f.CuotaRetencion)) === r2(n(f.TotalFactura)) ? 'sí' : 'no'} · = bases + cuotas: ${r2(bases + cuotas) === r2(n(f.TotalFactura)) ? 'sí' : 'no'}`,
+  ]
+  // A28 · Todo lo demás que trae la factura con valor (para ver cómo marca ERP10 una inversión del sujeto pasivo: su tipo de
+  // operación, sus claves del SII, la fecha de operación…), menos lo que identifica a alguien (nombres, NIF, señas, textos).
+  const otros = Object.entries(f)
+    .filter(([k, v]) => !YA_DICHOS.test(k) && !QUE_IDENTIFICA.test(k) && v !== null && v !== undefined && v !== '' && typeof v !== 'object')
+    .map(([k, v]) => `${k} ${v}`)
+  if (otros.length) lineas.push(`Más campos con valor: ${otros.join(' · ')}`)
+  const propios = Array.isArray(f.Apuntes) ? f.Apuntes as Record<string, unknown>[] : []
+  if (propios.length) lineas.push(`Sus Apuntes (de la factura): ${propios.map((x) => `${String(x.Cuenta ?? '').trim()} ${n(x.Importe)}`).join(' · ')}`)
+  const listas = Object.entries(f).filter(([k, v]) => k !== 'Apuntes' && Array.isArray(v) && v.length).map(([k, v]) => `${k} (${(v as unknown[]).length})`)
+  if (listas.length) lineas.push(`Más listas: ${listas.join(' · ')}`)
+  if (a?.Detalles?.length) {
+    lineas.push('Su asiento:')
+    for (const l of a.Detalles) lineas.push(`  ${String(l.Cuenta ?? '').trim()} · debe ${n(l.Debe)} · haber ${n(l.Haber)}`)
+  } else lineas.push('Su asiento: ERP10 no lo da.')
+  lineas.push(...noLeido)
+  return lineas.join('\n')
+}
+/** A28 · Los campos que el texto ya dice arriba. */
+const YA_DICHOS = /^(Ejercicio|Serie|Documento|TipoAsiento|TipoFactura|ClaveTipoFactura|TipoRetencion|BaseRetencion|PorcentajeRetencion|CuotaRetencion|TotalFactura|TotalGastosIngresos|BaseImponible\d|CuotaIVA\d)$/
+/** A28 · Lo que identifica a alguien o es texto libre: no sale en «Mirar» (se pega tal cual en un chat o un PR). */
+const QUE_IDENTIFICA = /nombre|cif|nif|direcc|domicil|poblac|provinc|postal|pais|mail|telef|movil|fax|iban|banco|descrip|concepto|observ|texto|archivo|numerofactura|referencia|contacto|web|razon/i
+
 /** ¿Es el 500 de «sin cod_empresa» (medido el 19/11)? */
 const esSinEmpresa = (txt: string) => /error al comprobar/i.test(txt) && /empresa/i.test(txt)
 
@@ -147,6 +205,12 @@ export class ClienteErp10 {
   private readonly empresa: EmpresaDeLaLista
   private token: string | null = null
   private nifVisto: string | null = null
+  /** A20u · Las subcuentas que ya se sabe que tiene ERP10 (vistas o dadas de alta en esta conexión). */
+  private readonly subcuentasVistas = new Set<string>()
+  /** X38 · El nombre de la empresa abierta, el que dice ERP10 (/api/parametros: NombreComercial o NombreFiscal). */
+  private nombreVisto: string | null = null
+  /** X38 · En la empresa de pruebas: el NIF de ERP10 no es el de la sociedad (no para; se dice). */
+  private nifDistinto = false
   readonly metrica = { peticiones: 0 }
 
   constructor(cfg: ConfigErp10) {
@@ -169,7 +233,7 @@ export class ClienteErp10 {
   get codEmpresa() { return this.empresa.codEmpresa }
   get companyId() { return this.empresa.companyId }
 
-  private async llamar(metodo: 'GET' | 'POST', ruta: string, form?: Record<string, string>, cuerpo?: unknown): Promise<{ status: number; json: unknown; txt: string }> {
+  private async llamar(metodo: 'GET' | 'POST', ruta: string, form?: Record<string, string>, cuerpo?: unknown, ms = 90_000): Promise<{ status: number; json: unknown; txt: string }> {
     const camino = ruta.split('?')[0]
     const esEntrar = metodo === 'POST' && camino === '/token'
     // 3. Solo leer, salvo las rutas de ESCRITURAS cuando se ha pedido escribir.
@@ -187,7 +251,7 @@ export class ClienteErp10 {
     for (let intento = 1; ; intento++) {
       if (this.cfg.pausaMs) await espera(this.cfg.pausaMs)
       this.metrica.peticiones++
-      const r = await this.f(this.base + ruta, { method: metodo, headers: cab, body, redirect: 'manual', signal: AbortSignal.timeout(90_000) })
+      const r = await this.f(this.base + ruta, { method: metodo, headers: cab, body, redirect: 'manual', signal: AbortSignal.timeout(ms) })
       if (r.status >= 300 && r.status < 400) throw new FrenoErp10(`${metodo} ${camino} redirige (${r.status}); no se sigue`)
       if (r.status === 429 && metodo === 'GET' && intento < MAX_INTENTOS) {
         await r.arrayBuffer().catch(() => null)
@@ -196,7 +260,7 @@ export class ClienteErp10 {
       }
       const txt = await r.text()
       // Un 500 pasajero de una lectura se repite; el de «sin empresa» y el de «no existe el contenedor», no.
-      if (r.status >= 500 && metodo === 'GET' && intento < MAX_INTENTOS && this.ahora() - inicio < 60_000 && !esSinEmpresa(txt) && !/container does not exist/i.test(txt)) {
+      if (r.status >= 500 && metodo === 'GET' && intento < MAX_INTENTOS && this.ahora() - inicio < Math.min(60_000, ms / 2) && !esSinEmpresa(txt) && !/container does not exist/i.test(txt)) {
         await espera(2000 * intento)
         continue
       }
@@ -234,8 +298,11 @@ export class ClienteErp10 {
     if (r.status !== 200) throw new ErrorErp10(`ERP10 no contesta a qué empresa ha abierto (${r.status})`, r.status)
     const cif = cifDeParametros(r.json)
     if (!cif || !nifLimpio(cif)) throw new FrenoErp10(FRASES.sinNif)
-    if (nifLimpio(cif) !== nifLimpio(this.empresa.nif)) throw new FrenoErp10(FRASES.nif)
+    // X38 · En la empresa de pruebas del despacho el NIF es otro: no para, y se dice (empresaAbierta).
+    this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
+    if (this.nifDistinto && !this.empresa.pruebas) throw new FrenoErp10(FRASES.nif)
     this.nifVisto = nifLimpio(cif)
+    this.nombreVisto = nombreDeParametros(r.json)
   }
 
   /**
@@ -267,15 +334,96 @@ export class ClienteErp10 {
     return n.token
   }
 
+  /** X38 · La empresa de ERP10 en la que se entra: su código y su nombre (el de ERP10; null si no lo dice). Entra y comprueba el NIF. */
+  async empresaAbierta(): Promise<{ codigo: string; nombre: string | null; pruebas: boolean; nifDistinto: boolean }> {
+    await this.asegurarToken()
+    if (this.nombreVisto === null || !this.nifVisto) {
+      // Con un token guardado no se ha pasado por comprobarNif en esta llamada: se lee lo que dice ERP10.
+      const r = await this.get<unknown>('/api/parametros')
+      if (r.status === 200) {
+        this.nombreVisto = nombreDeParametros(r.json)
+        const cif = cifDeParametros(r.json)
+        if (cif) this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
+      }
+    }
+    return { codigo: this.empresa.codEmpresa, nombre: this.nombreVisto, pruebas: this.empresa.pruebas === true, nifDistinto: this.nifDistinto }
+  }
+
+  /** X38 · Los códigos de las series de la empresa (GET /api/series). Null si ERP10 no las da. */
+  async series(): Promise<string[] | null> {
+    const r = await this.get<unknown>(`/api/series?${q({ $top: TAM_PAGINA, $skip: 0 })}`)
+    if (r.status !== 200) return null
+    const j = r.json as Paginada<Record<string, unknown>> | Record<string, unknown>[] | null
+    const d = Array.isArray(j) ? j : j?.Datos
+    if (!Array.isArray(d)) return null
+    return d.map((x) => String(x?.Codigo ?? '').trim()).filter(Boolean)
+  }
+
+  /**
+   * X38 · Una factura que ya está en ERP10, por su asiento (ejercicio, serie y documento), y las líneas de su asiento: para
+   * comparar cómo guarda ERP10 una factura metida a mano. SOLO LEE.
+   *
+   * A28 (05/12) · Nunca se queda colgada ni falla entera. Con la 2026/2/372 de QBO (una inversión del sujeto pasivo) una de las
+   * dos lecturas no contestaba: el fetch esperaba 90 s, saltaba «Signal timed out», la función daba 502 a los 91 s y la
+   * pantalla no enseñaba nada. Ahora: las dos a la vez, cada una con su tope (`ms`); la que no contesta, por otro camino (la
+   * factura, en el listado filtrado por su serie y documento; el asiento, en los apuntes de su día); y lo que no se ha podido
+   * leer se dice en `pasos`, con el resto.
+   */
+  async facturaConSuAsiento(ejercicio: string, serie: string, documento: number, o: { ms?: number } = {}): Promise<{ factura: Record<string, unknown> | null; asiento: Apunte | null; status: number; pasos: string[] }> {
+    const ms = o.ms ?? 25_000
+    const seg = Math.round(ms / 1000)
+    const ruta = `${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`
+    const una = (j: unknown) => { const x = (Array.isArray(j) ? j[0] : j) as Record<string, unknown> | null; return x && typeof x === 'object' ? x : null }
+    const filas = (j: unknown) => { const d = Array.isArray(j) ? j : (j as Paginada<Record<string, unknown>> | null)?.Datos; return Array.isArray(d) ? d : [] }
+    const esSuyo = (x: Record<string, unknown>) => String(x.Serie ?? '').trim() === serie && Number(x.Documento) === documento && (x.Ejercicio == null || String(x.Ejercicio).trim() === ejercicio)
+    const pasos: string[] = []
+    const intento = async (que: string, camino: string, r: Promise<{ status: number; json: unknown }>) => {
+      const t0 = this.ahora()
+      try {
+        const x = await r
+        if (x.status !== 200) pasos.push(`${que} (${camino}): ERP10 contesta ${x.status}.`)
+        return x
+      } catch (e) {
+        const n = e instanceof Error ? e.name : ''
+        pasos.push(n === 'TimeoutError' || n === 'AbortError' ? `${que} (${camino}): ERP10 no contesta en ${seg} s.` : `${que} (${camino}): ${e instanceof Error ? e.message : String(e)}`.slice(0, 200))
+        if (e instanceof FrenoErp10) throw e
+        return { status: 0, json: null, ms: this.ahora() - t0 }
+      }
+    }
+    await this.asegurarToken()
+    const [f, a] = await Promise.all([
+      intento('La factura', '/api/facturas/factura', this.get<unknown>(`/api/facturas/factura/${ruta}`, ms)),
+      intento('El asiento', '/api/apuntes/asiento', this.get<unknown>(`/api/apuntes/asiento/${ruta}`, ms)),
+    ])
+    let factura = f.status === 200 ? una(f.json) : null
+    let asiento = a.status === 200 ? una(a.json) as Apunte | null : null
+    if (!factura) {
+      const filtro = q({ $filter: `Serie eq '${serie.replace(/'/g, '')}' and Documento eq ${documento}`, $top: 20, $skip: 0 })
+      const x = await intento('La factura, en el listado', '/api/facturas?$filter', this.get<unknown>(`/api/facturas?${filtro}`, ms))
+      factura = x.status === 200 ? filas(x.json).find(esSuyo) ?? null : null
+      if (x.status === 200 && !factura) pasos.push('La factura, en el listado (/api/facturas?$filter): no está.')
+    }
+    const dia = Number(factura?.Fecha ?? 0)
+    if (!asiento && dia > 19000000) {
+      const d = String(dia)
+      const filtro = q({ $filter: `Fecha ge ${d} and Fecha le ${d}`, $top: TAM_PAGINA, $skip: 0 })
+      const x = await intento('El asiento, en los apuntes de su día', '/api/apuntes?$filter=Fecha', this.get<unknown>(`/api/apuntes?${filtro}`, ms))
+      asiento = x.status === 200 ? (filas(x.json).find(esSuyo) as Apunte | undefined) ?? null : null
+      if (x.status === 200 && !asiento) pasos.push(`El asiento, en los apuntes de su día (${d}): no está en la primera página.`)
+    }
+    return { status: f.status, factura, asiento, pasos }
+  }
+
   /** Entra y comprueba el NIF; devuelve el NIF visto (para decir «terminado en …»). */
   async probar(): Promise<string> {
     await this.asegurarToken()
     return this.nifVisto ?? ''
   }
 
-  async get<T>(ruta: string): Promise<{ status: number; json: T; txt: string }> {
+  /** `ms`: A28 · lo más que se espera a ERP10 en esta lectura (por defecto, 90 s). */
+  async get<T>(ruta: string, ms?: number): Promise<{ status: number; json: T; txt: string }> {
     await this.asegurarToken()
-    const r = await this.llamar('GET', ruta)
+    const r = await this.llamar('GET', ruta, undefined, undefined, ms)
     if (r.status >= 500 && esSinEmpresa(r.txt)) throw new FrenoErp10(FRASES.sinCodigo)
     return r as { status: number; json: T; txt: string }
   }
@@ -356,13 +504,24 @@ export class ClienteErp10 {
   }
   // ── X10b · Escribir (solo con `escribir`) ─────────────────────────────────────
   /** ¿Tiene ERP10 la subcuenta? */
+  // A20u (04/12) · Una subcuenta, una o dos preguntas. «GET /api/subcuentas/{código}» no existe en ERP10 (405) y leer el
+  // listado entero de QBO pasa de los 150 s de la función (A20t). Primero el listado filtrado por ese código (una página):
+  // si la trae, la tiene; si viene vacío, no. Si trae otras (ERP10 no ha filtrado), la ficha suelta
+  // («/api/subcuentas/subcuenta/{código}»): 200 con su código, la tiene; 404 o vacía, no; otra cosa, no se adivina: se para.
   async tieneSubcuenta(codigo: string): Promise<boolean> {
-    const r = await this.get<unknown>(`/api/subcuentas/${encodeURIComponent(codigo)}`)
-    if (r.status === 404 || r.status === 204) return false
-    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al mirar la subcuenta ${codigo}`, r.status)
-    const j = r.json as Record<string, unknown> | unknown[] | null
-    if (Array.isArray(j)) return j.length > 0
-    return !!j && typeof j === 'object' && Object.keys(j).length > 0
+    const k = codigo.trim()
+    if (this.subcuentasVistas.has(k)) return true
+    const l = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(`/api/subcuentas?${q({ $filter: `Codigo eq '${k}'`, $top: 5, $skip: 0 })}`)
+    const filas = l.status === 200 ? (Array.isArray(l.json) ? l.json : l.json?.Datos) : null
+    if (Array.isArray(filas)) {
+      if (filas.some((x) => String(x.Codigo ?? '').trim() === k)) { this.subcuentasVistas.add(k); return true }
+      if (filas.length === 0) return false
+    }
+    const r = await this.get<unknown>(`/api/subcuentas/subcuenta/${encodeURIComponent(k)}`)
+    const ficha = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null | undefined
+    if (r.status === 200 && ficha && String(ficha.Codigo ?? '').trim() === k) { this.subcuentasVistas.add(k); return true }
+    if (r.status === 404 || r.status === 204 || (r.status === 200 && (ficha == null || Object.keys(ficha).length === 0))) return false
+    throw new ErrorErp10(`ERP10 no dice si tiene la subcuenta ${k} (listado ${l.status}, ficha ${r.status}): no se adivina`, r.status)
   }
   /** Da de alta una subcuenta (código y nombre; NIF si lo tiene). */
   async crearSubcuenta(sc: { Codigo: string; Descripcion: string; NIF?: string | null }): Promise<void> {
@@ -370,6 +529,7 @@ export class ClienteErp10 {
     const cuerpo = { Codigo: sc.Codigo, Descripcion: sc.Descripcion.slice(0, 60), ...(sc.NIF ? { NIF: sc.NIF.slice(0, 14) } : {}) }
     const r = await this.llamar('POST', '/api/subcuentas/add', undefined, cuerpo)
     if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha dado de alta la subcuenta ${sc.Codigo} (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
+    this.subcuentasVistas.add(sc.Codigo.trim())
   }
   /** Da de alta una factura (FacturaData); devuelve la que ERP10 guarda, con su Documento. */
   async altaFactura(fd: Record<string, unknown>): Promise<Record<string, unknown>> {

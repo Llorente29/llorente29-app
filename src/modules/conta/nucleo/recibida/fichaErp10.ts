@@ -7,6 +7,7 @@
 //   · la «Visualización del asiento» (pieza 7): el de la factura y, debajo, el de cada pago, con su número;
 //   · la cuadrícula del IVA de ERP10: dos filas de dos tipos (base, %, cuota).
 
+import { NOMBRE_SERIE, type Serie } from '@/modules/conta/lib/libro'
 import type { LineaVisible } from '../piezas/Ventana'
 import { estadoDePagos, cuantosPagos } from './pagos'
 
@@ -41,6 +42,8 @@ export interface FilaDePago {
   fecha: string
   concepto: string
   importe: number
+  /** K13r · La serie de su asiento (la del pago que se apunta al validar, la 4, General), como «Serie» de ERP10. */
+  serie: number | null
 }
 
 /**
@@ -57,11 +60,11 @@ export function filasDePago(o: {
   const e = estadoDePagos(o.total, o.pagos)
   const anio = (f: string) => f.slice(0, 4)
   const filas: FilaDePago[] = o.pagos.map((p) => ({
-    id: p.id, ejercicio: anio(p.fecha), documento: p.numero === null ? '' : String(p.numero), cuenta: p.cuenta ?? '', fecha: p.fecha, concepto: p.concepto, importe: p.importe,
+    id: p.id, ejercicio: anio(p.fecha), documento: p.numero === null ? '' : String(p.numero), cuenta: p.cuenta ?? '', fecha: p.fecha, concepto: p.concepto, importe: p.importe, serie: p.serie,
   }))
   // La fila de la propuesta sale siempre por validar, también vacía (pendiente de pagar): es donde se escribe la cuenta.
   if (!filas.length && o.propuesta) {
-    filas.push({ id: null, ejercicio: anio(o.propuesta.fecha || ''), documento: '', cuenta: o.propuesta.cuenta, fecha: o.propuesta.fecha, concepto: o.propuesta.concepto, importe: e.pendiente })
+    filas.push({ id: null, ejercicio: anio(o.propuesta.fecha || ''), documento: '', cuenta: o.propuesta.cuenta, fecha: o.propuesta.fecha, concepto: o.propuesta.concepto, importe: e.pendiente, serie: 4 })
   }
   const ambar = o.total > 0 && e.pendiente > 0.005 && o.pagos.length > 0
   return {
@@ -164,3 +167,6 @@ export function cambioDeLinea(posicion: number, c: { concepto?: string | null; m
   if (c.plataforma !== undefined) r.plataforma = c.plataforma
   return r
 }
+
+/** 17d · El nombre de una serie, en mayúsculas como ERP10 (las de Sumied: NOMBRE_SERIE). */
+export const nombreDeSerie = (serie: number | null | undefined): string => (serie ? (NOMBRE_SERIE[serie as Serie] ?? `SERIE ${serie}`).toUpperCase() : '')

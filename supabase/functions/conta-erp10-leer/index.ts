@@ -21,6 +21,12 @@
 //   · { company_id, accion: 'intercalados', mes }: X31 · 2 (24/11) · antes de enviar, los asientos del mes en ERP10 que no
 //     ha escrito ni enlazado Sumied, por serie (_shared/erp10Intercalados.ts): solo sus números, sin importes ni nombres.
 //     Solo GET. Cualquiera que vea la sociedad.
+//   · { company_id, accion: 'empresa' }: X38 (02/12) · a qué empresa de ERP10 va la salida de la sociedad: su código (el de
+//     Ajustes) y el nombre que le da ERP10, con el NIF comprobado. Solo GET. Cualquiera que vea la sociedad.
+//   · { company_id, accion: 'mirar', ejercicio, serie, documento }: X38 · una factura que ya está en ERP10 y su asiento,
+//     en texto para copiar (la retención, la serie, los tipos, cómo cuadra el total y las cuentas del asiento; sin nombres
+//     ni NIF): para comparar con lo que manda Sumied. Solo GET. Solo un administrador. A28: cada lectura con su tope y su
+//     otro camino; lo que no contesta se dice en el texto (nunca un 502 a los 91 s, como con la 2026/2/372).
 //   · { company_id, accion: 'saldos', desde, hasta }: las líneas de los apuntes
 //     entre los dos días, sumadas por cuenta (el sumas y saldos del paso 3, sin
 //     Excel). Cualquiera que vea la sociedad.
@@ -38,7 +44,7 @@ import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { medidaEnTexto, medirParaTraer } from "../_shared/erp10Medir.ts";
 import { FalloAlTraer, pedidaDelCuerpo, traerUnaPagina } from "../_shared/erp10Traer.ts";
 import { avisoIntercalados, deFuera, type Conocido } from "../_shared/erp10Intercalados.ts";
-import { finalDelNif, FrenoErp10, lineas, porTipo, resumenSinDatos, sumarPorCuenta, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
+import { facturaEnTexto, finalDelNif, FrenoErp10, lineas, porTipo, resumenSinDatos, sumarPorCuenta, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -70,11 +76,12 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser();
   if (!u?.user) return json({ error: "no autenticado" }, 401);
 
-  let b: { company_id?: unknown; accion?: unknown; desde?: unknown; hasta?: unknown; documentos?: unknown; ejercicio?: unknown; que?: unknown; mes?: unknown; pagina?: unknown } = {};
+  let b: { company_id?: unknown; accion?: unknown; desde?: unknown; hasta?: unknown; documentos?: unknown; ejercicio?: unknown; que?: unknown; mes?: unknown; pagina?: unknown; serie?: unknown; documento?: unknown } = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
-  const accion = b.accion === "probar" || b.accion === "saldos" || b.accion === "medir" || b.accion === "traer" || b.accion === "intercalados" ? b.accion : "";
-  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, medir, traer, intercalados o saldos)" }, 400);
+  const accion = b.accion === "probar" || b.accion === "saldos" || b.accion === "medir" || b.accion === "traer" || b.accion === "intercalados"
+    || b.accion === "empresa" || b.accion === "mirar" ? b.accion : "";
+  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, medir, traer, intercalados, empresa, mirar o saldos)" }, 400);
   const pedida = accion === "traer" ? pedidaDelCuerpo(b as Record<string, unknown>) : null;
   if (typeof pedida === "string") return json({ error: pedida }, 400);
 
@@ -82,11 +89,12 @@ Deno.serve(async (req) => {
   const { data: co, error: e0 } = await sb.from("company").select("id, account_id").eq("id", companyId).maybeSingle();
   if (e0) return json({ error: `no se ha podido leer la sociedad: ${e0.message}` }, 500);
   if (!co) return json({ error: "Esa sociedad no es de tu cuenta." }, 403);
-  if (accion === "probar" || accion === "medir" || accion === "traer") {
+  if (accion === "probar" || accion === "medir" || accion === "traer" || accion === "mirar") {
     const { data: admin } = await sb.rpc("current_user_is_admin_of", { p_account_id: co.account_id });
     if (admin !== true) {
       return json({ error: accion === "probar" ? "Solo un administrador de la cuenta prueba la conexión con ERP10."
         : accion === "medir" ? "Solo un administrador de la cuenta mide lo que se puede traer de ERP10."
+        : accion === "mirar" ? "Solo un administrador de la cuenta mira facturas de ERP10."
         : "Solo un administrador de la cuenta trae de ERP10." }, 403);
     }
   }
@@ -95,8 +103,25 @@ Deno.serve(async (req) => {
 
   try {
     const c = await clienteErp10(srv, co.account_id, companyId);
-    if (!c) return json({ error: "Esta sociedad no está conectada con ERP10: pon su código de empresa en Integraciones › ERP10 (despacho)." }, 404);
+    if (!c) return json({ error: "Esta sociedad no está conectada con ERP10: pon su código de empresa en Ajustes de la salida a ERP10 y las claves en «Conexión con ERP10»." }, 404);
     if (accion === "probar") return json(await probar(srv, c.cliente, co.account_id, companyId));
+    if (accion === "empresa") {
+      // X38 · Y el nombre de la sociedad, para decir «Empresa de pruebas: el NIF no es el de …».
+      const { data: soc } = await sb.from("company").select("legal_name, name:trade_name").eq("id", companyId).maybeSingle();
+      const sociedad = String((soc as { name?: string | null; legal_name?: string | null } | null)?.name ?? (soc as { legal_name?: string | null } | null)?.legal_name ?? "").trim() || null;
+      return json({ ok: true, ...(await c.cliente.empresaAbierta()), sociedad });
+    }
+    if (accion === "mirar") {
+      const ej = typeof b.ejercicio === "string" && /^\d{4}$/.test(b.ejercicio) ? b.ejercicio : "";
+      const serie = typeof b.serie === "string" && /^[A-Za-z0-9]{1,5}$/.test(b.serie.trim()) ? b.serie.trim() : "";
+      const doc = Number(b.documento);
+      if (!ej || !serie || !Number.isInteger(doc) || doc <= 0) return json({ error: "Pon el año, la serie y el número de asiento de ERP10." }, 400);
+      const { codigo } = await c.cliente.empresaAbierta();
+      // A28 · Cada lectura con su tope (25 s) y su otro camino: contesta siempre en menos de un minuto, con lo que haya podido leer.
+      const r = await c.cliente.facturaConSuAsiento(ej, serie, doc, { ms: 25_000 });
+      if (r.pasos.length) console.log(JSON.stringify({ accion, sinLeer: r.pasos.length }));
+      return json({ ok: true, texto: `Empresa ${codigo} de ERP10 · asiento ${ej}/${serie}/${doc}\n${facturaEnTexto(r.factura, r.asiento, r.pasos)}` });
+    }
     if (accion === "traer" && pedida) {
       // Ninguna llamada pasa de un minuto: si ERP10 no ha contestado en 55 s, se dice y la pantalla vuelve a pedir esa misma página.
       let reloj: ReturnType<typeof setTimeout> | undefined;

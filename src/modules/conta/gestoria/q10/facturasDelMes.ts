@@ -8,6 +8,8 @@
 //   · una factura por cada cobro del mes que GoCardless da por cobrado
 //     (confirmed o paid_out). Los fallidos, pendientes y devueltos no llevan
 //     factura: salen aparte, con su motivo;
+//   · A31 (05/12): con cómo estaba al cerrarse el mes. Un cobro devuelto
+//     después de acabar el mes sigue cobrado en su mes (cobradoDelMes);
 //   · la fecha de la factura es el día en que se emiten (la misma para todas las
 //     de una empresa, nunca futura), y cada una dice «Cuota de noviembre de 2026
 //     · cobrada el dd/mm/aaaa» con el día del cobro;
@@ -18,8 +20,15 @@
 //   · el total, igual al cobro al céntimo. Si no da, a «Pendiente de revisar».
 // Lo que no se puede facturar se dice, no se adivina (regla 7: nada se esconde).
 
+import { cobradoAlCerrar, mesDelCobro } from '../../../../../supabase/functions/_shared/cegidMandar'
+
 /** Lo que GoCardless da por cobrado. */
 export const COBRADO = ['confirmed', 'paid_out'] as const
+/**
+ * A31 (Julio, 05/12) · Un mes se cuenta con cómo estaba al cerrarse: cobrado hoy, o devuelto después de acabar el mes
+ * (su factura del mes ya está hecha; la devolución va en el mes en que pasa). cobradoAlCerrar, de cegidMandar.
+ */
+export const cobradoDelMes = cobradoAlCerrar
 export const IVA_PCT = 21
 
 export interface CobroQ10 {
@@ -33,6 +42,10 @@ export interface CobroQ10 {
   mandatoId: string | null
   /** El motivo en palabras que dejó GoCardless (motivo_es), si lo hay. */
   motivo: string | null
+  /** A05 · El mes en que se factura, si no es el de su fecha (un cobro de antes pagado en una remesa del mes): mesDelCobro. */
+  mesFactura?: string | null
+  /** A31 · El día en que se devolvió o falló después de cobrado (conta_gc_cobro.devuelto_el), AAAA-MM-DD; null si no. */
+  devueltoEl?: string | null
 }
 export interface SuscripcionQ10 { gcId: string; nombre: string | null; gcClienteId: string | null }
 export interface MandatoQ10 { gcId: string; gcClienteId: string | null }
@@ -187,7 +200,7 @@ export interface EntradaQ10 {
 
 /** Las facturas del mes, en el orden en que se numeran: por el día del cobro, el cliente y el cobro. */
 export function facturasDelMes(e: EntradaQ10): MesQ10 {
-  const delMes = e.cobros.filter((c) => c.fecha.slice(0, 7) === e.mes)
+  const delMes = e.cobros.filter((c) => mesDelCobro(c) === e.mes)
   const sus = new Map(e.suscripciones.map((s) => [s.gcId, s]))
   const man = new Map(e.mandatos.map((m) => [m.gcId, m]))
   const enl = new Map(e.enlaces.map((x) => [x.gcClienteId, x]))
@@ -207,7 +220,7 @@ export function facturasDelMes(e: EntradaQ10): MesQ10 {
     const varias = enCobro.length > 1 && partyId === null
     const ficha = partyId ? fic.get(partyId) ?? null : null
     const concepto = s?.nombre?.replace(/\s+/g, ' ').trim() || null
-    if (!(COBRADO as readonly string[]).includes(c.estado)) {
+    if (!cobradoDelMes(c, e.mes)) {
       sinFactura.push({ cobro: c, porque: porqueSinFactura(c), gcClienteId, ficha, concepto })
       continue
     }
@@ -228,7 +241,7 @@ export function facturasDelMes(e: EntradaQ10): MesQ10 {
   }
   facturas.sort((a, b) => a.cobro.fecha.localeCompare(b.cobro.fecha) || a.ficha.nombre.localeCompare(b.ficha.nombre, 'es') || a.cobro.gcId.localeCompare(b.cobro.gcId))
   const suma = (xs: readonly { cobro: CobroQ10 }[]) => xs.reduce((t, x) => t + cent(x.cobro.importe), 0)
-  const cobradoCent = suma(delMes.filter((c) => (COBRADO as readonly string[]).includes(c.estado)).map((cobro) => ({ cobro })))
+  const cobradoCent = suma(delMes.filter((c) => cobradoDelMes(c, e.mes)).map((cobro) => ({ cobro })))
   const facturasCent = facturas.reduce((t, f) => t + f.totalCent, 0)
   const pendientesCent = suma(pendientes)
   const cuadra = pendientes.length === 0 && facturasCent === cobradoCent

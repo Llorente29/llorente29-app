@@ -1,0 +1,24 @@
+{
+ "_que": "X40 · «Modificar» una recibida contabilizada entera · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: no en producción (esta sesión no lee producción). 1200 añade una función y cuatro columnas que admiten nulos en conta_recibida_modificada; 1201 cambia conta_recibida_se_puede_modificar con la misma firma (respaldo antes). Ninguna escribe en filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-06T18:30Z",
+ "tanda": {
+  "supabase/migrations/20261211T1200_x40_modificar_recibida_entera.sql": "6c3a994241c21e8ec4ebc845f73eac24",
+  "supabase/migrations/20261211T1201_x40_se_puede_modificar_erp10.sql": "7039a9c57b9051202b07920802f0324f"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_recibida_modificada"
+  ],
+  "funciones": [
+   "public.conta_recibida_se_puede_modificar(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

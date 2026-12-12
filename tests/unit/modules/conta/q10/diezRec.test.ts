@@ -71,7 +71,13 @@ describe('Q10 · DiezREC · rutas y formas cortas', () => {
   })
   it('cliente, conceptos fijos, concepto y factura', () => {
     expect(clienteCegid({ codigo: 167, nombreComercial: 'EJEMPLO', nombreFisCal: 'EMPRESA EJEMPLO S.L.', nif: 'B00000000', email: 'a@ejemplo.test' }))
-      .toEqual({ codigo: 167, nombre_comercial: 'EJEMPLO', nombre_fiscal: 'EMPRESA EJEMPLO S.L.', nif: 'B00000000', email: 'a@ejemplo.test' })
+      .toEqual({ codigo: 167, nombre_comercial: 'EJEMPLO', nombre_fiscal: 'EMPRESA EJEMPLO S.L.', nif: 'B00000000', email: 'a@ejemplo.test',
+        direccion: null, codigo_postal: null, poblacion: null, provincia: null, telefonos: null })
+    // R23h · La dirección y los teléfonos de /api/Customers; el código postal, con sus cinco cifras.
+    expect(clienteCegid({ codigo: 168, nombreFisCal: 'EMPRESA EJEMPLO S.L.', direccion: 'CL INVENTADA 1', codigoPostal: 8907, pob: 'HOSPITALET DE LLOBREGAT', pro: 'BARCELONA', telefonos: '900000000' }))
+      .toMatchObject({ direccion: 'CL INVENTADA 1', codigo_postal: '08907', poblacion: 'HOSPITALET DE LLOBREGAT', provincia: 'BARCELONA', telefonos: '900000000' })
+    expect(clienteCegid({ codigo: 169, codigoPostal: 0 })).toMatchObject({ codigo_postal: null })
+    expect(clienteCegid({ codigo: 170, codigoPostal: '28051' })).toMatchObject({ codigo_postal: '28051' })
     expect(conceptosFijos({ detalleConceptos: [{ codigoConcepto: '0008', importe: 20, cantidad: 5, totalLinea: 100, descripcion: 'GESTIÓN LABORAL' }] }))
       .toEqual([{ codigoConcepto: '0008', descripcion: 'GESTIÓN LABORAL', importe: 20, cantidad: 5, totalLinea: 100 }])
     expect(conceptoCegid({ codigo: 'HON01', descripcion: 'HONORARIOS', importe: 100, area: 3, extraordinario: false })).toMatchObject({ con_retencion: null, iva_incluido: null })

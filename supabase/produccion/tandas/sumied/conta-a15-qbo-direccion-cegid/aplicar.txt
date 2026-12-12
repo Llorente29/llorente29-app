@@ -1,0 +1,15 @@
+# A15 · La dirección de los clientes de QBO, la de su Cegid (Julio, 03/12). Rama conta/a15-qbo-direccion-cegid.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Lo mismo que el A12 para la autónoma, ahora
+# para QBO; de la autónoma, solo las fichas que comparte con QBO.
+#
+#   0155  DATOS: a las fichas atadas a un cliente del Cegid de QBO a las que les falta la calle, el CP o la población, se
+#         les rellena desde conta_cegid_cliente (copiado por SQL), sin pisar lo que ya está salvo la calle que lleva dentro
+#         el CP o la población (saldrían repetidos en el PDF) y, si el CP de la ficha no es el de Cegid, la dirección entera
+#         de Cegid. Una calle de Cegid sin número no se pone nunca. Cada cambio apuntado («Datos de los clientes»). Con su
+#         respaldo. AUTORIZO con su nombre. Para si alguna ficha de QBO sigue sin poder emitir teniendo la dirección en
+#         Cegid. Prueba de staging, con la vuelta atrás dentro: supabase/staging/sql/20261203_a15_qbo_direccion_cegid_prueba.sql.
+#
+# Nada en el camino del pedido. Lo cuenta a15-qbo-direccion-cegid.sql (regla 31): lo demás de la cuenta no se mueve. El
+# real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a15-qbo-direccion-cegid.sql
+supabase/migrations/20261203T0155_a15_qbo_direccion_cegid.sql

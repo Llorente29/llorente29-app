@@ -1,0 +1,4 @@
+# A19 · la vuelta atrás de la 0500: diciembre de QBO como estaba (desde su respaldo, fila a fila), la función de igualar de
+# antes (desde su respaldo), fuera las dos funciones nuevas, los CHECK de antes y fuera las cinco columnas.
+cuenta: scripts/conta/produccion/cuentas/a19-lista-del-mes.sql
+supabase/vuelta-atras/20261203T0500_a19_lista_del_mes.down.sql

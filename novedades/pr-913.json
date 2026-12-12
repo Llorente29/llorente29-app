@@ -1,0 +1,29 @@
+[
+ {
+  "id": "913-1",
+  "pr": 913,
+  "fecha": "2026-12-03T01:46:13Z",
+  "producto": "sumied",
+  "apartado": "Facturas de QBO",
+  "frase": "el pago de una cuota de GoCardless devuelta ya no se da por pagado de una factura de antes: se factura en el mes en que se cobra (regla de QBO del 01/12).",
+  "ruta": null
+ },
+ {
+  "id": "913-2",
+  "pr": 913,
+  "fecha": "2026-12-03T01:46:13Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "el recibo devuelto sale en la factura del mes, con «Cuota devuelta de <mes>» y el motivo, aunque su mes ya tuviera factura en Cegid.",
+  "ruta": null
+ },
+ {
+  "id": "913-3",
+  "pr": 913,
+  "fecha": "2026-12-03T01:46:13Z",
+  "producto": "sumied",
+  "apartado": "Cobros y facturas del mes",
+  "frase": "cada uno dice por qué: «Pago de una cuota devuelta: se factura en el mes en que se cobra».",
+  "ruta": null
+ }
+]

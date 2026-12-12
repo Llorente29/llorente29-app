@@ -1,0 +1,4 @@
+# X38 · la vuelta atrás: conta_erp10_salida_poner desde su respaldo, y fuera los disparadores, la tabla de lo apartado y
+# las dos columnas del código (si ya hay algo apartado, para).
+cuenta: scripts/conta/produccion/cuentas/x38-erp10.sql
+supabase/vuelta-atras/20261202T2310_x38_salido_por_empresa_erp10.down.sql

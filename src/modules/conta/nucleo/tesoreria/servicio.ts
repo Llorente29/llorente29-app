@@ -16,13 +16,13 @@
 
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
 import { abrirExtracto, bancos as nucleo, emparejar, leerYCuadrar } from '@/modules/conta/services/bancosService'
-import { leerMovimientosEntre, pasarAgente, type BancoVista, type DatosBancos } from '@/modules/conta/services/bancosPantallas'
+import { leerMovimientosEntre, type BancoVista, type DatosBancos, type PasadaHecha } from '@/modules/conta/services/bancosPantallas'
+import { pasarEnFila } from '../bancos/pasada'
 import type { MovimientoBanco } from '@/modules/conta/lib/bancosVista'
 import { saldosDelCuadre } from '../bancos/servicio'
 import type { Destino } from '@/modules/conta/lib/conciliacion'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import { pendienteAntes } from './tesoreria'
-import { fraseCobros } from '../../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 
 type Fila = Record<string, unknown>
 const s = (x: unknown) => (x === null || x === undefined ? null : String(x))
@@ -160,9 +160,10 @@ export async function facturaDelMovimiento(mov: { id: string; fecha: string }, c
 /**
  * «Leer fichero de extracto bancario» (Norma 43 o Excel), al banco de la pantalla: el mismo camino que «Subir extracto».
  * Si el fichero trae varias cuentas, cada una a la suya (emparejar); si trae una sola, a este banco. Después pasa el
- * agente de conciliación, que deja sus propuestas (en ámbar). Devuelve la frase de lo que ha hecho (regla 8).
+ * agente de conciliación, que deja sus propuestas (en ámbar). Devuelve la frase de lo leído (regla 8) y la pasada, que la
+ * pantalla da a usePasadaDelAgente: lo conciliado lo dice su barra desde la lista; lo que no ha salido, la franja roja (B32).
  */
-export async function leerFicheroDelExtracto(f: File, banco: BancoVista, todos: Parameters<typeof emparejar>[1], ctx: { accountId: string; companyId: string; hoy: string }): Promise<string> {
+export async function leerFicheroDelExtracto(f: File, banco: BancoVista, todos: Parameters<typeof emparejar>[1], ctx: { accountId: string; companyId: string; hoy: string }): Promise<{ frase: string; pasada: PasadaHecha }> {
   const a = await abrirExtracto(f)
   const { extracto, cuadre } = leerYCuadrar(a)
   if (!cuadre.ok) throw new Error(`«${f.name}» no cuadra: ${cuadre.motivos.join(' ')}`)
@@ -172,17 +173,14 @@ export async function leerFicheroDelExtracto(f: File, banco: BancoVista, todos: 
   const asignacion = extracto.cuentas.length === 1 ? [emparejadas[0] ?? banco.id] : emparejadas
   const r = await nucleo.importar(a, extracto, cuadre, asignacion, 'fichero', Object.fromEntries(todos.map((b) => [b.id, [...b.ibanes]])))
   if (r.length === 0) throw new Error(`«${f.name}» no es de ninguno de tus bancos.`)
-  let agente = ''
-  let cobros = ''
-  try {
-    const p = await pasarAgente(ctx.accountId, ctx.companyId, ctx.hoy, 'extracto')
-    // K14 · Lo cobrado por el banco, casado con su cliente (solo en las empresas que cobran por GoCardless).
-    if (p.cobros.resumen) cobros = ` ${fraseCobros(p.cobros.resumen)}`
-    else if (p.cobros.error) cobros = ` Sumied no ha podido casar los cobros de clientes (${p.cobros.error}).`
-  } catch (e) { agente = ` Sumied no ha podido proponer todavía (${e instanceof Error ? e.message : String(e)}).` }
+  // B31 · La pasada nunca lanza: la conciliación y los cobros de clientes (K14) van cada uno por su lado. B32 · En fila con
+  // la del día y la de «Conciliar ahora» (una cada vez por empresa). Esta frase dice solo lo leído: lo conciliado lo dice
+  // la barra de la pantalla con las cifras de la lista ya vuelta a leer (una sola verdad), y lo que no ha salido, la
+  // franja roja (no esta frase, que se lee como un éxito).
+  const pasada = await pasarEnFila(ctx.accountId, ctx.companyId, ctx.hoy, 'extracto')
   const nuevos = r.reduce((t, x) => t + x.nuevos, 0), repetidos = r.reduce((t, x) => t + x.repetidos, 0), borradas = r.reduce((t, x) => t + (x.borradas ?? 0), 0)
-  if (r.every((x) => x.repetido)) return `«${f.name}» ya estaba leído: no cambia nada.`
-  return `Leído «${f.name}»: ${nuevos === 1 ? '1 movimiento nuevo' : `${nuevos} movimientos nuevos`}${repetidos ? ` y ${repetidos} que ya estaban` : ''}${borradas ? ` · ${borradas} ${borradas === 1 ? 'borrada' : 'borradas'} antes` : ''}.${agente}${cobros}`
+  if (r.every((x) => x.repetido)) return { frase: `«${f.name}» ya estaba leído: no cambia nada.`, pasada }
+  return { frase: `Leído «${f.name}»: ${nuevos === 1 ? '1 movimiento nuevo' : `${nuevos} movimientos nuevos`}${repetidos ? ` y ${repetidos} que ya estaban` : ''}${borradas ? ` · ${borradas} ${borradas === 1 ? 'borrada' : 'borradas'} antes` : ''}.`, pasada }
 }
 
 /** La frase del total de un movimiento contabilizado (para el aviso de la barra). */

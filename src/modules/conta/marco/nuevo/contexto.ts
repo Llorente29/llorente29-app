@@ -52,6 +52,12 @@ export interface Marco {
   gestoria?: boolean | null
   /** S01 · Los ejes de analítica de la empresa; null mientras no se sabe o si no se pueden leer. */
   analitica: Analitica | null
+  /**
+   * F25 · ¿Ya se sabe la analítica de la empresa? Mientras no, no se inventa: la ficha no pinta Local/Marca «por si
+   * acaso» para quitarlos después (Julio: solo existen si la empresa los tiene encendidos). Sin decirlo, sí (el marco
+   * de antes).
+   */
+  analiticaSabida?: boolean
   /** S01 (paso 4) · El nivel de quien mira: cambia palabras y ayuda, nunca posiciones. */
   nivel: Nivel
   /**
@@ -218,9 +224,12 @@ const DE_SERIE_MARCA: EjeVista = { nombre: 'Marca', plural: 'Marcas' }
  * enseña; lo guardado se queda). Fuera del marco nuevo, o si aún no se sabe o
  * no se puede leer, los dos, como antes del S01.
  */
-export function useAnalitica(): { local: EjeVista | null; marca: EjeVista | null } {
+export function useAnalitica(): { local: EjeVista | null; marca: EjeVista | null; plataforma: EjeVista | null; sabida: boolean } {
   const marco = useContext(MarcoContexto)
   const a = marco?.analitica
-  if (!a) return { local: DE_SERIE_LOCAL, marca: DE_SERIE_MARCA }
-  return a
+  // F25 · Si ya se sabe (fuera del marco, o si el marco no lo dice, sí): quien no puede pintar «por si acaso», espera.
+  const sabida = !marco || marco.analiticaSabida !== false
+  // K13r · La plataforma es un eje nuevo (Julio, 05/12: se enciende por empresa y viene apagada): sin saberlo, apagada.
+  if (!a) return { local: DE_SERIE_LOCAL, marca: DE_SERIE_MARCA, plataforma: null, sabida }
+  return { local: a.local, marca: a.marca, plataforma: a.plataforma ?? null, sabida }
 }

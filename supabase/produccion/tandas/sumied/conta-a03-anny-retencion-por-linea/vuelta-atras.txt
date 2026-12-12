@@ -1,0 +1,4 @@
+# A03 · la vuelta atrás: las cinco funciones desde su respaldo, fuera las dos de ayuda y la columna (si ya hay una línea con
+# su retención, para y se mira a mano: quitarla cambiaría una factura emitida).
+cuenta: scripts/conta/produccion/cuentas/a03-anny-retencion-por-linea.sql
+supabase/vuelta-atras/20261201T2210_a03_retencion_por_linea.down.sql

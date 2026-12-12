@@ -217,9 +217,9 @@ export function dudas(sugerencias: readonly { id: string; title: string; why: st
     out.push({ id: 'revisar', inicial: 'L', tipo: 'revisar', titulo: `${veces(n('libros'), 'asiento propuesto', 'asientos propuestos')} para revisar`, apoyo: 'Los he preparado yo; los validas tú.' })
   }
   if (n('bancos') > 0) {
-    const partes = [['bancosConfirmar', 'para confirmar'], ['bancosAclarar', 'por aclarar'], ['bancosValidar', 'por validar']]
+    const partes = [['bancosConfirmar', 'para confirmar'], ['bancosAclarar', 'por aclarar']]
       .flatMap(([k, t]) => (n(k) > 0 ? [`${n(k)} ${t}`] : []))
-    out.push({ id: 'bancos', inicial: 'B', tipo: 'bancos', titulo: `${veces(n('bancos'), 'movimiento del banco', 'movimientos del banco')} por decidir`, apoyo: partes.length ? `${partes.join(', ')}.` : 'Para confirmar, aclarar o validar.' })
+    out.push({ id: 'bancos', inicial: 'B', tipo: 'bancos', titulo: `${veces(n('bancos'), 'movimiento del banco', 'movimientos del banco')} por decidir`, apoyo: partes.length ? `${partes.join(', ')}.` : 'Para confirmar o aclarar.' })
   }
   if (n('terceros') > 0) {
     out.push({ id: 'terceros', inicial: 'T', tipo: 'terceros', titulo: `${veces(n('terceros'), 'cliente o proveedor', 'clientes o proveedores')} por revisar`, apoyo: 'Cuentas traídas sin revisar o acuerdos sin su socio.' })

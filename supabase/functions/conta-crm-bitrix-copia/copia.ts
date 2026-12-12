@@ -1,0 +1,154 @@
+// supabase/functions/conta-crm-bitrix-copia/copia.ts
+//
+// CRM05 · La copia de todo Bitrix24 en el CRM de Sumied (encargo 4, paso 1). Lo que no habla con nadie: qué se pide
+// a Bitrix24 de cada tipo, cómo se normaliza cada fila para la base y cómo avanza el cursor. Lo prueba
+// tests/unit/modules/conta/crm/copiaBitrix.test.ts con respuestas inventadas.
+//
+// SOLO LEE Bitrix24. Los únicos métodos que se llaman están en METODOS_DE_LECTURA, y una prueba busca en esta carpeta
+// cualquier otro (add, update, delete, set, bind…) y se pone en rojo si aparece.
+
+import { esCampoSensible, type CampoConEtiqueta } from '../conta-bitrix-leer/sensibles.ts'
+
+/** Lo único que esta función pide a Bitrix24: todo lectura. */
+export const METODOS_DE_LECTURA = [
+  'crm.lead.fields', 'crm.lead.list', 'crm.contact.fields', 'crm.contact.list', 'crm.company.fields', 'crm.company.list',
+  'crm.deal.fields', 'crm.deal.list', 'crm.item.fields', 'crm.item.list', 'crm.type.list', 'crm.category.list',
+  'crm.status.list', 'user.get',
+] as const
+export type MetodoDeLectura = typeof METODOS_DE_LECTURA[number]
+
+/** Un tipo de ficha de Bitrix24 y cómo se lee. */
+export interface Fuente {
+  /** Clave en Sumied: lead, contact, company, deal o t<entityTypeId>. */
+  tipo: string
+  entityTypeId: number
+  nombre: string
+  nombrePlural: string
+  /** crm.<x>.list (los cuatro de siempre) o crm.item.list (procesos inteligentes). */
+  clasica: boolean
+  /** Ruta de la ficha en el portal: /crm/deal/details/<id>/ */
+  ruta: string
+  /** ¿Tiene embudos y etapas? */
+  conEmbudo: boolean
+  orden: number
+}
+
+export const FUENTES_FIJAS: Fuente[] = [
+  { tipo: 'lead', entityTypeId: 1, nombre: 'Prospecto de Bitrix', nombrePlural: 'Prospectos de Bitrix', clasica: true, ruta: 'crm/lead/details', conEmbudo: true, orden: 900 },
+  { tipo: 'deal', entityTypeId: 2, nombre: 'Negociación de Bitrix', nombrePlural: 'Negociaciones de Bitrix', clasica: true, ruta: 'crm/deal/details', conEmbudo: true, orden: 901 },
+  { tipo: 'contact', entityTypeId: 3, nombre: 'Contacto de Bitrix', nombrePlural: 'Contactos de Bitrix', clasica: true, ruta: 'crm/contact/details', conEmbudo: false, orden: 902 },
+  { tipo: 'company', entityTypeId: 4, nombre: 'Empresa de Bitrix', nombrePlural: 'Empresas de Bitrix', clasica: true, ruta: 'crm/company/details', conEmbudo: false, orden: 903 },
+]
+
+/** Un proceso inteligente (crm.type.list) como fuente. */
+export function fuenteDeProceso(t: { entityTypeId: number; title?: string }, i: number): Fuente {
+  const nombre = (t.title ?? '').trim() || `Proceso ${t.entityTypeId}`
+  return { tipo: `t${t.entityTypeId}`, entityTypeId: t.entityTypeId, nombre: nombre.slice(0, 60), nombrePlural: nombre.slice(0, 60),
+    clasica: false, ruta: `crm/type/${t.entityTypeId}/details`, conEmbudo: true, orden: 910 + i }
+}
+
+/** Los campos que se piden: todos los del portal menos los sensibles (contraseñas, certificados, IBAN). */
+export function camposQueSePiden(campos: Record<string, CampoConEtiqueta>): { select: string[]; fuera: string[] } {
+  const select: string[] = []
+  const fuera: string[] = []
+  for (const [codigo, c] of Object.entries(campos)) (esCampoSensible(c, codigo) ? fuera : select).push(codigo)
+  return { select, fuera }
+}
+
+/** El filtro y el orden de una página de cambios desde el cursor (incluido: se repite la última, la huella la salta). */
+export function peticionDeCambios(f: Fuente, select: string[], desde: string | null, start: number): { metodo: MetodoDeLectura; cuerpo: Record<string, unknown> } {
+  if (f.clasica) {
+    return { metodo: `crm.${f.tipo}.list` as MetodoDeLectura,
+      cuerpo: { select, filter: desde ? { '>=DATE_MODIFY': desde } : {}, order: { DATE_MODIFY: 'ASC', ID: 'ASC' }, start } }
+  }
+  return { metodo: 'crm.item.list',
+    cuerpo: { entityTypeId: f.entityTypeId, select, filter: desde ? { '>=updatedTime': desde } : {}, order: { updatedTime: 'ASC', id: 'ASC' }, start } }
+}
+
+type Fila = Record<string, unknown>
+const texto = (v: unknown) => (typeof v === 'string' || typeof v === 'number') ? String(v).trim() : ''
+const primero = (v: unknown) => Array.isArray(v) ? texto((v.find((x) => texto((x as Fila)?.VALUE)) as Fila | undefined)?.VALUE) : ''
+const vacio = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
+
+/** La fila sin lo vacío (para no guardar cientos de campos en blanco). */
+export function sinVacios(f: Fila): Fila {
+  return Object.fromEntries(Object.entries(f).filter(([, v]) => !vacio(v)))
+}
+
+/** Lo que la base necesita de una ficha (conta_crm_bitrix_proyectar). */
+export interface Normalizada {
+  titulo: string
+  categoria?: string
+  etapa?: string
+  responsable?: string
+  telefono?: string
+  correo?: string
+  nif?: string
+  importe?: number
+  url: string
+  creado?: string
+}
+
+/** Una fila de Bitrix24 → la fila para conta_crm_bitrix_guardar. */
+export function normalizar(f: Fuente, fila: Fila, portal: string, campoNif: string | null): { id: string; n: Normalizada; datos: Fila; modificado: string | null } {
+  const id = texto(f.clasica ? fila.ID : fila.id)
+  const nombre = [texto(fila.NAME), texto(fila.SECOND_NAME), texto(fila.LAST_NAME)].filter(Boolean).join(' ')
+  const titulo = f.clasica ? (texto(fila.TITLE) || nombre || texto(fila.COMPANY_TITLE)) : texto(fila.title)
+  const n: Normalizada = { titulo, url: `https://${portal}/${f.ruta}/${id}/` }
+  if (f.conEmbudo) {
+    if (f.tipo === 'lead') { n.categoria = '0'; if (texto(fila.STATUS_ID)) n.etapa = `lead:${texto(fila.STATUS_ID)}` }
+    else if (f.clasica) { n.categoria = texto(fila.CATEGORY_ID) || '0'; if (texto(fila.STAGE_ID)) n.etapa = `${f.tipo}:${texto(fila.STAGE_ID)}` }
+    else { if (texto(fila.categoryId)) n.categoria = texto(fila.categoryId); if (texto(fila.stageId)) n.etapa = `${f.tipo}:${texto(fila.stageId)}` }
+  }
+  const resp = texto(f.clasica ? fila.ASSIGNED_BY_ID : fila.assignedById)
+  if (resp) n.responsable = resp
+  const tel = primero(fila.PHONE); if (tel) n.telefono = tel
+  const correo = primero(fila.EMAIL); if (correo) n.correo = correo.toLowerCase()
+  if (campoNif) { const nif = texto(fila[campoNif]).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (nif) n.nif = nif }
+  const imp = Number(f.clasica ? fila.OPPORTUNITY : fila.opportunity)
+  if (Number.isFinite(imp) && imp !== 0) n.importe = imp
+  const creado = texto(f.clasica ? fila.DATE_CREATE : fila.createdTime); if (creado) n.creado = creado
+  const modificado = texto(f.clasica ? fila.DATE_MODIFY : fila.updatedTime) || null
+  return { id, n, datos: sinVacios(fila), modificado }
+}
+
+/** El cursor nuevo: la fecha de modificación más alta vista (o el de antes, si no se vio ninguna). */
+export function cursorNuevo(antes: string | null, vistas: (string | null)[]): string | null {
+  let max = antes
+  for (const v of vistas) if (v && (!max || Date.parse(v) > Date.parse(max))) max = v
+  return max
+}
+
+/** crm.status.list → la etapa de qué tipo y embudo es. Null: no es una etapa (orígenes, sectores…). */
+export function etapaDe(entityId: string): { tipo: string; categoria: string } | null {
+  if (entityId === 'STATUS') return { tipo: 'lead', categoria: '0' }
+  if (entityId === 'DEAL_STAGE') return { tipo: 'deal', categoria: '0' }
+  let m = /^DEAL_STAGE_(\d+)$/.exec(entityId)
+  if (m) return { tipo: 'deal', categoria: m[1] }
+  m = /^DYNAMIC_(\d+)_STAGE_(\d+)$/.exec(entityId)
+  if (m) return { tipo: `t${m[1]}`, categoria: m[2] }
+  return null
+}
+
+/** SEMANTICS de Bitrix24 → el cierre del paso en Sumied. */
+export const cierreDe = (s: unknown) => s === 'S' ? 'ganado' : s === 'F' ? 'perdido' : null
+
+/** La página siguiente de una lista de Bitrix24 (su «next»), o null si no hay más. */
+export function siguiente(r: { next?: unknown } | null): number | null {
+  return typeof r?.next === 'number' ? r.next : null
+}
+
+/** Las filas de una respuesta: crm.item.list trae {items: [...]}; las clásicas, la lista. */
+export function filasDe(r: { result?: unknown } | null): Fila[] {
+  const x = r?.result as unknown
+  if (Array.isArray(x)) return x as Fila[]
+  if (x && typeof x === 'object' && Array.isArray((x as { items?: unknown }).items)) return (x as { items: Fila[] }).items
+  return []
+}
+
+/** El código del campo NIF del mapa confirmado de la conexión (empresas o contactos), si lo hay. */
+export function campoNifDelMapa(mapa: unknown): string | null {
+  const m = mapa as { campos?: { codigo?: string | null; campo?: string }[]; nif?: string | null } | null
+  if (typeof m?.nif === 'string' && m.nif) return m.nif
+  return m?.campos?.find((c) => c.campo === 'nif' && c.codigo)?.codigo ?? null
+}

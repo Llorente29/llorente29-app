@@ -1,0 +1,4 @@
+# E6pdf · Las plataformas y las marcas del «Informe para el cliente»: una función nueva que SOLO LEE (security invoker,
+# con la RLS de quien lee). No cambia ninguna tabla ni ninguna función que ya exista: el analizador dice «sigue».
+cuenta: scripts/conta/produccion/cuentas/e6pdf-informe-plataformas.sql
+supabase/migrations/20261215T0320_e6pdf_informe_plataformas.sql

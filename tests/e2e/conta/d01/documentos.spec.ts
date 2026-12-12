@@ -26,6 +26,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { CUENTA_A, STAGING_URL, anonKey, entrarComo, type Sesion, enCarril } from '../sesion'
 import { rest } from '../api'
+import { semillaD01ANombreDeLaEmpresa } from '../semillaD01'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
 
 const DIR = 'docs/conta/capturas/d01'
@@ -124,7 +125,9 @@ async function documentoALaVista(page: Page) {
 }
 
 test('Cuenta A: N22 con sus filas y su porqué, N23 con el papel y «Validar y siguiente»', async ({ page }) => {
-  await ponerPapelDeLaSemilla(await entrarComo(page, CUENTA_A.email))
+  const sesion = await entrarComo(page, CUENTA_A.email)
+  await ponerPapelDeLaSemilla(sesion)
+  await semillaD01ANombreDeLaEmpresa(sesion)
   const errores = vigilar(page)
   const movil = lado(page) === 'movil'
   await page.goto(`/conta/documentos?mes=${MES}`)
@@ -276,12 +279,17 @@ test('Cuenta A: N22 con sus filas y su porqué, N23 con el papel y «Validar y s
   // R5 · 2: no promete «a Diez con su PDF».
   await expect(asiento).not.toContainText('con su PDF')
   if (await asiento.getByText('60000000').count()) {
-    // R5b: las cifras tabulares en la letra de la app; y el nombre de la cuenta no se corta (ni «…» ni desborde).
+    // R5b: las cifras tabulares en la letra de la app. El nombre de la cuenta: con sitio, entero (ni «…» ni desborde);
+    // en una caja estrecha (el móvil, la ficha con el documento al lado), B01 · Cola 1e (Julio, 03/11, #453): en una
+    // línea, cortado con «…» y el nombre entero al pasar el ratón (title). Nunca desborda.
     const cifra = asiento.locator('td.s-lista-cifra').filter({ hasText: /\d/ }).first()
     await expect(cifra).toHaveCSS('font-variant-numeric', 'tabular-nums')
     expect(await cifra.evaluate((el) => getComputedStyle(el).fontFamily)).not.toMatch(/mono/i)
     for (const c of await asiento.locator('.s-asiento-cuenta').all()) {
-      expect(await c.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).textOverflow !== 'ellipsis')).toBe(true)
+      const v = await c.evaluate((el) => ({ cabe: el.scrollWidth <= el.clientWidth + 1, puntos: getComputedStyle(el).textOverflow === 'ellipsis',
+        texto: el.textContent ?? '', title: el.getAttribute('title') }))
+      if (v.puntos) expect(v.title, `el nombre entero de «${v.texto}», al pasar el ratón`).toBe(v.texto)
+      else expect(v.cabe, `el nombre de la cuenta «${v.texto}» cabe`).toBe(true)
     }
     for (const fila of await asiento.locator('tbody tr').all()) await expect(fila).toContainText(/\d{8}/)
     // R5 · 3: S02: las cifras en dos columnas con su título, Debe y Haber, y si cuadra.
@@ -339,13 +347,14 @@ test('Cuenta A: subir una factura con la lectura cortada dice que no ha entrado 
   await page.route('**/functions/v1/ocr-albaran', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"lectura cortada por la prueba"}' }))
   await page.goto(`/conta/documentos?mes=${MES}`)
   await page.locator('input[data-prueba="subir-ficheros"]').setInputFiles('tests/conta/d01/facturas-inventadas/f01-mercancia.pdf')
-  await expect(page.getByRole('status').filter({ hasText: 'f01-mercancia.pdf' })).toContainText(/no ha entrado: no se ha podido leer/, { timeout: 30_000 })
+  // E02 (#723, 18/11): un 500 sin clase es la lectura caída: lo dice y dice que la factura está guardada.
+  await expect(page.getByRole('status').filter({ hasText: 'f01-mercancia.pdf' })).toContainText(/no ha entrado: Ahora mismo no puedo leer facturas\. No has perdido ninguna: están guardadas\./, { timeout: 30_000 })
   expect(errores).toEqual([])
 })
 
 test('Móvil: se sube con la cámara y «Validar y siguiente» queda bajo el pulgar', async ({ page }) => {
   test.skip(lado(page) !== 'movil', 'Solo en el móvil.')
-  await entrarComo(page, CUENTA_A.email)
+  await semillaD01ANombreDeLaEmpresa(await entrarComo(page, CUENTA_A.email))
   vigilar(page)
   await page.goto(`/conta/documentos?mes=${MES}`)
   // S02: «Hacer foto» es ahora el principal de abajo, bajo el pulgar: «Subir
@@ -364,7 +373,9 @@ test('Móvil: se sube con la cámara y «Validar y siguiente» queda bajo el pul
 })
 
 test('Frente C (?marca=contabilidad): ni Cocina ni «Folvy» en Documentos', async ({ page }) => {
-  await ponerPapelDeLaSemilla(await entrarComo(page, CUENTA_A.email))
+  const sesion = await entrarComo(page, CUENTA_A.email)
+  await ponerPapelDeLaSemilla(sesion)
+  await semillaD01ANombreDeLaEmpresa(sesion)
   const errores = vigilar(page)
   await page.addInitScript(() => { window.sessionStorage.setItem('producto.marca', 'contabilidad') })
   await page.goto(`/conta/documentos?mes=${MES}&marca=contabilidad`)

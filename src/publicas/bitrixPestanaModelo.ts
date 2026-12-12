@@ -12,8 +12,9 @@
 import { modeloFicha, type Tono } from '../modules/conta/gestoria/g04/modelo'
 import type { DatosClientes, DatosFicha, Fila } from '../modules/conta/gestoria/g04/datos'
 import { mesSiguiente, totalDelRecibo } from '../../supabase/functions/conta-bitrix-pestana/escribir'
+import { diaYHora } from '../lib/fechas'
 
-export type Estado = 'ok' | 'sin_acceso' | 'sin_enlazar' | 'portal_desconocido' | 'portal_no_permitido' | 'portal_sin_unir' | 'cuenta_sin_administradora' | 'no_es_sumied' | 'ficha_rara' | 'varias_cuentas' | 'solo_lectura' | 'error'
+export type Estado = 'ok' | 'sin_acceso' | 'sin_enlazar' | 'portal_desconocido' | 'portal_no_permitido' | 'portal_sin_unir' | 'cuenta_sin_administradora' | 'no_es_sumied' | 'ficha_rara' | 'varias_cuentas' | 'solo_lectura' | 'no_disponible' | 'error'
 
 const filas = (x: unknown): Fila[] => (Array.isArray(x) ? (x as Fila[]) : [])
 const objeto = (x: unknown): Fila => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Fila) : {})
@@ -146,6 +147,8 @@ export const FRASE_DE: Record<Exclude<Estado, 'ok'>, string> = {
   ficha_rara: 'Esta pestaña solo funciona en la ficha de una empresa o de un contacto.',
   varias_cuentas: 'Este Bitrix24 está unido a más de una cuenta de Sumied. Avisa a quien administra Sumied en tu empresa para que lo revise.',
   solo_lectura: 'Desde aquí solo se puede mirar. Para cambiar algo, entra en Sumied.',
+  // BQ1 · Un usuario bloqueado: ni el nombre de Sumied ni por qué (la página la pinta vacía, sin logo: pintarNoDisponible).
+  no_disponible: 'No disponible',
   error: 'No se ha podido leer Sumied. Vuelve a abrir la pestaña en un momento.',
 }
 
@@ -154,6 +157,7 @@ export function tituloDeEstado(estado: Exclude<Estado, 'ok'>): string {
   if (estado === 'sin_enlazar') return 'Ficha sin enlazar'
   if (estado === 'error') return 'No se ha podido leer Sumied'
   if (estado === 'ficha_rara') return 'Esta ficha no es de un cliente'
+  if (estado === 'no_disponible') return 'No disponible'
   return 'No puedes ver Sumied desde aquí'
 }
 
@@ -364,11 +368,7 @@ export interface Mensajes {
 }
 
 /** «10/11 · 10:55», en hora de Madrid (regla 4: lo que guarda la base está en UTC). */
-function horaDeMadrid(c: string): string {
-  const t = Object.fromEntries(new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Madrid' })
-    .formatToParts(new Date(c)).map((x) => [x.type, x.value]))
-  return `${t.day.padStart(2, '0')}/${t.month.padStart(2, '0')} · ${t.hour.padStart(2, '0')}:${t.minute.padStart(2, '0')}`
-}
+const horaDeMadrid = (c: string) => diaYHora(c).replace(' ', ' · ')
 
 export function modeloMensajes(x: unknown): Mensajes | null {
   const d = objeto(x)

@@ -166,3 +166,101 @@ describe('Q10 · respuesta 9 · las respuestas de QBO', () => {
     expect([f(60, '0035'), f(18.22, '0017')]).toEqual([[['0035', 4959, 6000]], [['0017', 1506, 1822]]])
   })
 })
+
+describe('R23l · un cobro que paga varias facturas que ya existen, o una a cuenta y el resto nuevo', () => {
+  const d = (decision: 'paga_factura' | 'facturar', partes: { factura: string; cent: number }[], concepto: string | null = null) =>
+    ({ decision, concepto, cliente: decision === 'facturar' ? 900040 : 900041, texto: decision === 'facturar' ? 'Gestoría mensual octubre 2026' : null, quien: 'QBO vía Julio (30/11)', at: '2026-11-30T10:00:00Z', partes })
+  it('paga dos facturas (serie 1 y serie 3): sale entero como «paga facturas que ya existen», con las dos y lo de cada una', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:M', estado: 'sin_cliente', importe: 338.8, codigo: null,
+      decision: d('paga_factura', [{ factura: '1/2534', cent: 31460 }, { factura: '3/123', cent: 2420 }]) }), nada, new Set())
+    expect([p.estado, p.pagaFacturaCent, p.lineas.length, p.porque]).toEqual(['paga_factura', 33880, 0,
+      'Paga las facturas 1/2534 (314,60 €) y 3/123 (24,20 €), que ya existen (QBO vía Julio (30/11), 30/11).'])
+    expect(cuadreVias('2026-11', [], [p], []).cuadra).toBe(true)
+  })
+  it('si lo de cada factura no suma el cobro, para y lo dice', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:M2', importe: 338.8, decision: d('paga_factura', [{ factura: '1/2534', cent: 31460 }]) }), nada, new Set())
+    expect([p.estado, p.porque]).toEqual(['parar', 'Lo que paga de cada factura (1/2534 (314,60 €)) suma 314,60 € y el cobro es de 338,80 €.'])
+  })
+  it('a cuenta de una factura y el resto nuevo: la línea es solo lo que queda (181,50 €, base 150,00) y el cuadre da 0', () => {
+    const c = cobro({ clave: 'mov:V', importe: 533.11, decision: d('facturar', [{ factura: '1/2515', cent: 35161 }], '00001') })
+    const p = planCobro('2026-11', c, nada, new Set())
+    expect([p.estado, p.cliente, p.pagaFacturaCent, p.lineas.map((l) => [l.concepto.codigo, l.texto, l.baseCent, l.totalCent])]).toEqual(['listo', 900040, 35161,
+      [['00001', 'Gestoría mensual octubre 2026', 15000, 18150]]])
+    expect(p.porque).toContain('351,61 € pagan la factura 1/2515 (351,61 €), que ya existe')
+    expect(cuadreVias('2026-11', [], [p], [{ clave: 'mov:V', cliente: 900040, totalCent: 18150 }]).cuadra).toBe(true)
+  })
+  it('si lo que va a facturas que ya existen es todo el cobro, no se factura nada nuevo: para', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:V2', importe: 100, decision: d('facturar', [{ factura: '1/2515', cent: 10000 }], '00001') }), nada, new Set())
+    expect(p.estado).toBe('parar')
+  })
+})
+
+describe('R23m · un cobro, varias líneas; y el suplido recibido', () => {
+  const quien = { texto: null, quien: 'QBO vía Julio (30/11)', at: '2026-11-30T10:00:00Z' }
+  it('730,00 en cuatro líneas: 484,00 (0039) + 242,00 (00001) + 2 × 2,00 de recargo (0018); la 1 lleva la clave del cobro y las demás «:l2»…', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:V7', importe: 730, decision: { decision: 'facturar', concepto: '0039', cliente: 900050, factura: null, ...quien,
+      lineas: [{ n: 1, concepto: '0039', texto: 'Reconstrucción contable', cent: 48400 }, { n: 2, concepto: '00001', texto: 'Gestoría mensual', cent: 24200 },
+        { n: 3, concepto: '0018', texto: null, cent: 200 }, { n: 4, concepto: '0018', texto: null, cent: 200 }] } }), nada, new Set())
+    expect([p.estado, p.cliente, p.lineas.map((l) => [l.clave, l.concepto.codigo, l.baseCent, l.totalCent])]).toEqual(['listo', 900050, [
+      ['mov:V7', '0039', 40000, 48400], ['mov:V7:l2', '00001', 20000, 24200], ['mov:V7:l3', '0018', 165, 200], ['mov:V7:l4', '0018', 165, 200]]])
+    const mandadas = p.lineas.map((l) => ({ clave: l.clave, cliente: 900050, totalCent: l.totalCent }))
+    expect(cuadreVias('2026-11', [], [p], mandadas).cuadra).toBe(true)
+  })
+  it('las líneas tienen que sumar lo que queda por facturar; si no, para', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:V8', importe: 730, decision: { decision: 'facturar', concepto: '0039', cliente: 900050, factura: null, ...quien,
+      lineas: [{ n: 1, concepto: '0039', texto: null, cent: 48400 }, { n: 2, concepto: '00001', texto: null, cent: 24200 }] } }), nada, new Set())
+    expect([p.estado, p.porque]).toEqual(['parar', 'Las líneas suman 726,00 € y lo que queda por facturar es 730,00 €.'])
+  })
+  it('una línea de Contasimple va en la serie 3', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:M16', importe: 338.8, decision: { decision: 'facturar', concepto: '00001', cliente: 900054, factura: null, ...quien,
+      lineas: [{ n: 1, concepto: '00001', texto: null, cent: 12100 }, { n: 2, concepto: '0008', texto: null, cent: 19360 }, { n: 3, concepto: '0016', texto: null, cent: 2420 }] } }), nada, new Set())
+    expect(p.lineas.map((l) => l.concepto.serie)).toEqual(['1', '1', '3'])
+  })
+  it('un suplido recibido no se factura ni paga una factura: va a la 555, y el cuadre lo cuenta aparte', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:S1', importe: 1000, decision: { decision: 'suplido_recibido', concepto: null, cliente: null, factura: null, ...quien,
+      cuenta: '55500024', titular: 'Sociedad de Prueba SL' } }), nada, new Set())
+    expect([p.estado, p.suplidoRecibidoCent, p.lineas.length, p.porque]).toEqual(['suplido_recibido', 100000, 0,
+      'Suplido recibido: no se factura; va a la 55500024 de Sociedad de Prueba SL (QBO vía Julio (30/11), 30/11).'])
+    const c = cuadreVias('2026-11', [], [p], [])
+    expect([c.cuadra, c.total.suplidoRecibidoCent, c.total.diferenciaCent]).toEqual([true, 100000, 0])
+  })
+})
+
+describe('R23l · un cobro de GoCardless repartido entre dos clientes (R23k)', () => {
+  // Como el del 30/11: 145,20 cobrados por GoCardless, 72,60 se quedan en la 900828 y 72,60 van a la 900826 («:reparto»).
+  const gc = [{ gcId: 'PMREPARTO1', estado: 'paid_out', fecha: '2026-11-04', importe: 145.2, concepto: 'GESTORIA MENSUAL', suscripcionId: null, descripcion: null, elegido: null,
+    partyId: 'p828', nombre: 'Cliente Inventado', codigoCegid: 900828 }]
+  const mandadas = [{ clave: 'PMREPARTO1', cliente: 900828, totalCent: 7260 }, { clave: 'PMREPARTO1:reparto', cliente: 900826, totalCent: 7260 }]
+  it('el cuadre cuenta las dos partes: 0,00 € de diferencia, en total y cliente a cliente', () => {
+    const c = cuadreVias('2026-11', gc, [], mandadas)
+    expect([c.cuadra, c.total.diferenciaCent, c.total.mandadoCent, c.clientes]).toEqual([true, 0, 14520, []])
+  })
+})
+
+describe('R23x · el pago de una cuota devuelta lleva factura nueva del mes en que se cobra (QBO, 01/12)', () => {
+  const devuelto = (gcId: string, importe: number, fecha: string) => ({ ...recibo(gcId, importe, fecha), devuelto: true })
+  it('un recibo devuelto de un mes ya facturado NO paga esa factura: su línea va en la factura del mes, con el motivo', () => {
+    // Como el cobro de 84,70 € del 04/11 de QBO: paga su recibo devuelto, y su mes (mayo) tiene factura en Cegid de lo mismo.
+    const p = planCobro('2026-11', cobro({ clave: 'mov:X1', recibos: [devuelto('PMX1', 84.7, '2026-05-04')] }), facturas({ 900001: ['2026-05'] }), new Set())
+    expect([p.estado, p.pagaFacturaCent]).toEqual(['listo', 0])
+    expect(p.lineas.map((l) => [l.clave, l.concepto.codigo, l.texto, l.totalCent])).toEqual([['PMX1', '00001', 'GESTORIA MENSUAL · Cuota devuelta de mayo 2026', 8470]])
+    expect(p.porque).toBe('Pago de una cuota devuelta: se factura en el mes en que se cobra (el recibo de mayo 2026).')
+  })
+  it('con su recargo: el recibo y el recargo, los dos en la factura del mes (como los 74,60 € del 19/11: 72,60 + 2,00)', () => {
+    const p = planCobro('2026-11', cobro({ clave: 'mov:X2', importe: 74.6, recibos: [devuelto('PMX2', 72.6, '2026-08-04')] }), facturas({ 900001: ['2026-08'] }), new Set())
+    expect([p.estado, p.pagaFacturaCent]).toEqual(['listo', 0])
+    expect(p.lineas.map((l) => [l.clave, l.concepto.codigo, l.totalCent])).toEqual([['PMX2', '00001', 7260], ['mov:X2:recargo', '0018', 200]])
+  })
+  it('un recibo cobrado de un mes facturado sigue pagando su factura (la regla 1 no cambia); con uno devuelto al lado, solo ése sale', () => {
+    const c = cobro({ clave: 'mov:X3', importe: 145.2, recibos: [recibo('PMX3', 60.5, '2026-09-04'), devuelto('PMX4', 84.7, '2026-10-05')] })
+    const p = planCobro('2026-11', c, facturas({ 900001: ['2026-09', '2026-10'] }), new Set())
+    expect([p.estado, p.pagaFacturaCent, p.lineas.map((l) => l.clave)]).toEqual(['listo', 6050, ['PMX4']])
+    expect(p.porque).toBe('Los recibos de septiembre 2026 ya están facturados en Cegid: no salen (regla 1). Pago de una cuota devuelta: se factura en el mes en que se cobra (el recibo de octubre 2026).')
+  })
+  it('la decisión de QBO manda siempre: si dijo qué factura paga, la paga aunque el recibo saliera devuelto', () => {
+    const c = cobro({ clave: 'mov:X5', recibos: [devuelto('PMX5', 84.7, '2026-05-04')],
+      decision: { decision: 'paga_factura', concepto: null, cliente: 900001, texto: null, quien: 'Persona de Prueba', at: '2026-12-01T10:00:00Z', factura: '1/1045' } })
+    const p = planCobro('2026-11', c, nada, new Set())
+    expect([p.estado, p.pagaFacturaCent]).toEqual(['paga_factura', 8470])
+  })
+})

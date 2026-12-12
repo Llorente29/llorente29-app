@@ -88,6 +88,7 @@ function Entrar({ alOlvidar }: { alOlvidar: () => void }) {
       <span className="mx-nota">
         ¿Primera vez? Abre el enlace de la invitación que te llegó por correo.{' '}
         <button type="button" className="mx-enlace" onClick={alOlvidar}>He olvidado la contraseña</button>
+        {MARCA.id === 'sumied' && <>{' · '}<button type="button" className="mx-enlace" onClick={() => navigate('/entrar')}>Entrar con usuario de despacho</button></>}
       </span>
     </form>
   )

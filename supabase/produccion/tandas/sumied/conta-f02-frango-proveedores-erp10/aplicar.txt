@@ -1,0 +1,8 @@
+# F02 · FRANGO TAKEAWAY: sus proveedores con el número y el NIF de ERP10 (empresa 1557) y la cuenta de gasto de cada uno.
+# Julio, 07/12 14:24: «si hazlo» (a la tabla de cuentas de gasto y a traer los proveedores de ERP10). Va detrás de la
+# F01 (su función). Plan: claude/plan_frango_erp10_a_sumied_07-12.md (proyecto).
+#   1. 0300 — DATOS de FRANGO: Avícola y Glovo a su número de ERP10 por NIF; las subcuentas de terceros y bancos de ERP10
+#      que faltan, con su proveedor por NIF; y la cuenta de gasto de cada proveedor. Para si FRANGO no está como se dejó.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/f02-frango-proveedores-erp10.sql
+supabase/migrations/20261213T0300_f02_frango_proveedores_erp10.sql

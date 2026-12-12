@@ -1,0 +1,5 @@
+# A20m · 1260 y 1261 atados a su ficha (migrada de ERP10, con su NIF) y la ficha del 1262 creada con los datos de su Cegid y
+# atada: sus 3 cobros de noviembre (pagos de las facturas 2741, 2743 y 2745 de Cegid) quedaban «No se sabe de qué cliente es».
+# Rama conta/a20m-clientes-1260-1262. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a20m-clientes-1260-1262.sql
+supabase/migrations/20261209T1300_a20m_clientes_1260_1262.sql

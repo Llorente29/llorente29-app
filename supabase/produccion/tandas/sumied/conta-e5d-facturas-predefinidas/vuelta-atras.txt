@@ -1,0 +1,4 @@
+# E5d · la vuelta atrás: fuera las funciones y la tabla de las predefinidas. No toca ningún asiento ni ninguna factura; el
+# front sin la tabla hace lo de siempre (recibidas a la serie 2, sin subcuenta ni % de la predefinida).
+cuenta: scripts/conta/produccion/cuentas/e5d-facturas-predefinidas.sql
+supabase/vuelta-atras/20261216T1700_e5d_facturas_predefinidas.down.sql

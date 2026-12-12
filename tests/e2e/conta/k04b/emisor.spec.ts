@@ -19,6 +19,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, EMPRESA, GESTORIA, NUCLEO } from '../k02/comun'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
+
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -63,18 +68,17 @@ async function fichaLista(page: Page) {
   await expect(ficha(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 })
 }
 
-async function elegirEmpresa(page: Page, nombre: string) {
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${nombre}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${nombre}`) })).toBeVisible({ timeout: 30_000 })
+async function abrirEmpresa(page: Page, nombre: string) {
+  await elegirEmpresa(page, new RegExp(`^${nombre}`))
+  await expect(empresaAbierta(page)).toContainText(nombre, { timeout: 30_000 })
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await elegirEmpresa(page, GESTORIA)
+  await abrirEmpresa(page, GESTORIA)
   await abierta(page, 'Inicio')
   return s
 }
@@ -113,7 +117,8 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await expect(ficha(page).locator('#kf-nombre')).toHaveValue(EMISOR(t))
     // K11b · Sin frases: de dónde sale el NIF, al pasar el ratón por su casilla; y el NIF correcto no pone la casilla en
     // ámbar (antes, «NIF correcto» escrito debajo). Si fuera el de otra ficha, la casilla saldría en ámbar con el motivo.
-    await expect(ficha(page).locator('.kp-casilla', { has: page.locator('#kf-nif') })).toHaveAttribute('title', 'PDF')
+    // K13r · En la ficha de la 17d la casilla es `.kr-c` (la `.kp-casilla` era la de la K11b); lo que se mira es lo mismo.
+    await expect(ficha(page).locator('.kr-c', { has: page.locator('#kf-nif') })).toHaveAttribute('title', 'PDF')
     await expect(ficha(page).locator('[data-comprobacion="nif"]')).toHaveCount(0)
     await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · Emisor Desconocido de Prueba ${t}`) })).toBeVisible()
     const duda = ficha(page).locator('.kf-duda')
@@ -201,7 +206,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await expect(ficha(page).locator('#kf-numero')).toHaveValue(escrito)
 
     // A la otra empresa: la factura no se ve; sale su Inicio, y abajo lo que queda abierto en la gestoría.
-    await elegirEmpresa(page, EMPRESA)
+    await abrirEmpresa(page, EMPRESA)
     await expect(page.getByRole('tab', { name: /^Factura recibida/ })).toHaveCount(0, { timeout: 30_000 })
     await expect(page).toHaveURL(/\/conta\/inicio/)
     await abierta(page, 'Inicio de la otra empresa')
@@ -222,7 +227,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
 
     // Se vuelve a la gestoría desde la línea de abajo: está la primera, con lo escrito.
     await abajo.click()
-    await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
     await expect(page).toHaveURL(new RegExp(factura(t, 3)))
     await fichaLista(page)
     await expect(ficha(page).locator('#kf-numero')).toHaveValue(escrito)

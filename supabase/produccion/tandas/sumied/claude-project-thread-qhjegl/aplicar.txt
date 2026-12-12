@@ -1,0 +1,11 @@
+# CRM05 · La copia de todo Bitrix24 en el CRM (proyecto «CRM y Renta», encargo 4, paso 1). Rama
+# claude/project-thread-qhjegl. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1915  AÑADE: columnas externo_* (admiten nulos) e índices únicos parciales en objeto, embudo, paso y registro del
+#         CRM; un disparador nuevo que deja lo copiado en solo lectura; tablas conta_crm_bitrix_copia, _crudo y
+#         _usuario con su RLS; las funciones conta_crm_bitrix_*; y un trabajo de pg_cron nuevo
+#         (conta-crm-bitrix-copia, cada 5 minutos, que solo despierta a las cuentas con la copia ENCENDIDA: ninguna).
+#
+# No cambia ninguna fila. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm05-copia-bitrix.sql
+supabase/migrations/20261211T1915_crm05_copia_bitrix.sql

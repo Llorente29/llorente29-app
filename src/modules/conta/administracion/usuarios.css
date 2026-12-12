@@ -1,0 +1,107 @@
+/* src/modules/conta/administracion/usuarios.css
+ * Usuarios y entrada (05/12) · «Mantenimiento de usuarios», fiel a la maqueta 18a2 aprobada: ventana de tamaño fijo y
+ * centrada, cabecera de la lista en azul oscuro con letra blanca (el único cambio respecto de ERP10: su verde).
+ * A01c (06/12) · Calcado de la captura de ERP10: iconos de 24 px; rejilla con la banda clara en Código, filas de 19 px,
+ * letra de 12 px y rayas verticales finas; campos de 19 px con borde recto; desplegables con su flecha; recuadros con
+ * la cabecera clara de ERP10. También la ventana de Administración › Configuración (la dirección del despacho).
+ */
+.adu { --adu-azul: #0b4f7c; --adu-banda: #dce8f4; --adu-codigo: #d3e3f2; --adu-linea: #b5c3d1; --adu-raya: #dde3ea; --adu-borde: #a3adb8;
+  --adu-tinta: #1f2933; --adu-gris: #e6e8eb;
+  font: 12px/1.25 Tahoma, "Segoe UI", Inter, system-ui, sans-serif; color: var(--adu-tinta); background: #fff;
+  display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 0 6px 6px; box-sizing: border-box; }
+.adu * { box-sizing: border-box; }
+
+/* La barra: los iconos de ERP10 (24 px) y, a su derecha, lo que acaba de pasar. */
+.adu-barra { display: flex; align-items: center; gap: 4px; height: 38px; flex: none; }
+.adu-icono { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0;
+  background: none; color: var(--adu-azul); cursor: pointer; border-radius: 2px; }
+.adu-icono:hover:not(:disabled) { background: var(--adu-banda); }
+.adu-icono:disabled { color: #8fa3b6; cursor: default; }
+.adu-hueco { width: 28px; }
+.adu-aviso { margin-left: auto; max-width: 560px; padding: 3px 10px; border-radius: 2px; background: #fff8e1; border: 1px solid #e6c766;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adu-aviso.adu-bien { background: #eaf6ec; border-color: #8cc79a; }
+.adu-aviso.adu-mal { background: #fdecea; border-color: #e0908a; }
+
+/* La rejilla de ERP10: cabecera de una línea (azul oscuro, letra blanca), la columna Código con su banda clara, filas
+   de 19 px, rayas verticales finas entre columnas y horizontales muy suaves. */
+.adu-lista { flex: 1 1 auto; min-height: 120px; overflow: auto; border: 1px solid var(--adu-linea); background: #fff; }
+.adu-lista table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.adu-lista thead th { position: sticky; top: 0; z-index: 1; background: var(--adu-azul); color: #fff; font-weight: 400; text-align: left;
+  height: 20px; padding: 0 4px; white-space: nowrap; overflow: hidden; border-right: 1px solid rgba(255, 255, 255, .28); }
+.adu-lista thead th.adu-centro { text-align: center; }
+.adu-lista thead th.adu-num { text-align: right; padding-right: 4px; }
+.adu-lupa { float: left; padding: 0; margin: 3px 0 0; border: 0; background: none; color: #fff; cursor: pointer; line-height: 0; }
+.adu-lista .adu-buscar th { height: 26px; padding: 2px 4px; background: var(--adu-banda); top: 20px; border-right: 0; }
+.adu-buscar input { width: 260px; height: 19px; border: 1px solid var(--adu-borde); border-radius: 0; padding: 0 4px; font: inherit; }
+.adu-lista td { height: 19px; padding: 0 4px; border-right: 1px solid var(--adu-raya); border-bottom: 1px solid #eef1f4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.adu-lista td.adu-num { text-align: right; padding-right: 5px; background: var(--adu-codigo); border-right-color: #c3d4e6; }
+.adu-lista tbody tr:hover td { background: #f2f6fa; }
+.adu-lista tbody tr:hover td.adu-num { background: var(--adu-codigo); }
+.adu-lista tr[data-elegido='si'] td { background: var(--adu-banda); }
+.adu-lista tr[data-elegido='si'] td.adu-num { background: #b9d1ea; }
+.adu-lista tr[data-baja='si'] td { color: #8a96a3; }
+.adu-vacio { color: #5b6670; text-align: center; padding: 18px 0 !important; height: auto !important; cursor: default !important; white-space: normal !important; background: #fff !important; }
+
+/* La ficha: campos de 19 px con borde recto, como ERP10. */
+.adu-ficha { flex: none; display: flex; flex-direction: column; gap: 7px; padding-top: 8px; }
+.adu-fila { display: flex; align-items: flex-end; gap: 4px; flex-wrap: nowrap; }
+.adu-campo { display: flex; flex-direction: column; gap: 1px; flex: none; min-width: 0; }
+.adu-campo[data-resto='si'] { flex: 1 1 auto; }
+.adu-rotulo { font-size: 12px; color: var(--adu-tinta); white-space: nowrap; padding-left: 1px; }
+.adu-subrayado { color: var(--adu-azul); text-decoration: underline; }
+.adu-campo input:not([type='checkbox']) { width: 100%; height: 19px; border: 1px solid var(--adu-borde); border-radius: 0; padding: 0 3px;
+  font: inherit; color: var(--adu-tinta); background: #fff; }
+.adu-campo input[type='date'] { padding: 0 1px 0 3px; }
+.adu-campo input:focus { outline: 1px solid #5a8fc4; outline-offset: -1px; border-color: #5a8fc4; }
+.adu-campo input:disabled { background: #fafbfc; color: var(--adu-tinta); }
+.adu-campo input.adu-gris, .adu-campo input[readonly] { background: var(--adu-gris); color: #3c4650; }
+.adu-notas { align-items: center; margin-left: 10px; }
+.adu-notas input { width: 15px; height: 15px; margin: 2px 0 2px; }
+
+/* El desplegable de ERP10: la caja y su flecha dentro, a la derecha. */
+.adu-combo { position: relative; display: block; }
+.adu-combo > input { padding-right: 18px !important; }
+.adu-combo-flecha { position: absolute; right: 2px; top: 2px; width: 15px; height: 15px; padding: 0; border: 1px solid #b9c2cc; border-radius: 0;
+  background: linear-gradient(#fdfdfd, #e7ebef); color: #2b3640; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.adu-combo-flecha:disabled { color: #9aa8b5; cursor: default; }
+.adu-combo-lista { position: absolute; left: 0; top: 19px; z-index: 20; min-width: 100%; max-height: 152px; overflow: auto; margin: 0; padding: 0;
+  list-style: none; background: #fff; border: 1px solid #7f8b97; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+.adu-combo-lista li { height: 19px; line-height: 19px; padding: 0 4px; white-space: nowrap; cursor: pointer; }
+.adu-combo-lista li:hover, .adu-combo-lista li[aria-selected='true'] { background: var(--adu-azul); color: #fff; }
+.adu-combo-lista li.adu-combo-nada { color: #6b7782; cursor: default; background: none; }
+
+/* Los recuadros de ERP10: borde fino y su nombre en una cabecera clara (en Sumied, azul claro). */
+.adu-recuadro { margin: 0; padding: 0 5px 6px; border: 1px solid #c6ced7; min-width: 0; }
+.adu-recuadro > legend { float: left; width: calc(100% + 6px); margin: 2px -3px 5px; padding: 1px 4px; height: 18px; background: var(--adu-banda);
+  font-size: 12px; line-height: 16px; color: #24313d; }
+.adu-recuadro > legend + * { clear: both; }
+.adu-pista { margin-top: 5px; font-size: 12px; color: #5b6670; }
+.adu-pie { display: flex; gap: 6px; align-items: stretch; }
+.adu-permisos { flex: 1 1 auto; }
+.adu-casillas { gap: 14px; align-items: center; height: 34px; padding-left: 6px; }
+.adu-casilla { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+.adu-casilla input { width: 13px; height: 13px; margin: 0; }
+.adu-casilla[data-apagada='si'] { color: #8a96a3; cursor: default; }
+.adu-modulos { flex: none; width: 172px; }
+.adu-modulos > legend { white-space: nowrap; }
+.adu-modulos-iconos { display: flex; justify-content: space-around; height: 34px; align-items: center; }
+.adu-grande { width: 38px; height: 34px; }
+.adu-modulos .adu-icono:disabled { color: var(--adu-azul); opacity: .55; }
+
+/* Fuera del núcleo (móvil o con las ventanas apagadas): su propia ventana. */
+.adu-fondo { min-height: calc(100vh - 160px); background: #1d2b3a; padding: 24px; display: flex; justify-content: center; align-items: flex-start; }
+.adu-ventana { max-width: 100%; height: 560px; display: flex; flex-direction: column; background: #fff; border: 1px solid #9fb4d6; outline: 1px solid #0d1720; }
+.adu-titulo { position: relative; height: 26px; flex: none; background: linear-gradient(#c9dcef, #dce9f5); padding: 5px 0 0 26px; font: 13px Inter, system-ui, sans-serif; }
+.adu-logo { position: absolute; left: 5px; top: 5px; width: 16px; height: 16px; background: #0b4f7c; color: #fff; font: 700 11px/16px Arial; text-align: center; }
+
+/* Administración › Configuración: la dirección del despacho. */
+.adu-conf .adu-recuadro { margin-top: 4px; }
+.adu-dir { display: flex; align-items: center; gap: 4px; }
+.adu-campo .adu-dir input { width: 180px; height: 22px; border: 1px solid #a7b3bf; border-radius: 2px; padding: 0 5px; font: inherit; }
+.adu-dir span { color: #3c4650; }
+
+/* A01c · Dentro de la ventana de trabajo (E1), sin el margen de las pantallas de siempre: la barra de iconos pegada a
+   la barra de título y la rejilla hasta el borde, como ERP10. */
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.adu) { padding: 0; overflow: hidden; }

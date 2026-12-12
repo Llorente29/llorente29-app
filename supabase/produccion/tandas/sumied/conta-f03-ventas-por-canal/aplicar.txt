@@ -1,0 +1,11 @@
+# F03 · Las ventas de cada canal, a su cuenta (como ERP10), y FRANGO con octubre rehecho. Julio, 07/12: «ok» a la maqueta
+# F03 y «si octubre hay que cambiarlo y hacerlo bien». Plan: claude/plan_frango_erp10_a_sumied_07-12.md (proyecto).
+#   1. 0100 — AÑADE conta_tpv_canal_cuenta, el respaldo conta_tpv_ventas_rehecha y sus funciones; CAMBIA
+#      _conta_tpv_propuesta (las ventas, una línea por cuenta de canal; sin cuentas de canal, igual que hoy) y
+#      conta_tpv_dia_ejemplo (con p_canales), declarados con su prueba.
+#   2. 0101 — DATOS de FRANGO: 70500002–04, sus cuentas de canal y las 31 facturas del día de octubre rehechas (la
+#      cadena de huellas vuelta a encadenar y comprobada). AUTORIZO con su nombre. Para si FRANGO no está como se midió.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/f03-frango-ventas-por-canal.sql
+supabase/migrations/20261214T0100_f03_ventas_por_canal.sql
+supabase/migrations/20261214T0101_f03_frango_ventas_por_canal.sql

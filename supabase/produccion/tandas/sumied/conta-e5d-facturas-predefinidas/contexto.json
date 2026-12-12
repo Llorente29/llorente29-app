@@ -1,0 +1,19 @@
+{
+ "_que": "E5d · facturas predefinidas · contexto medido en PRODUCCIÓN en SOLO LECTURA el 09/12 a las 06:12 UTC (Supabase, execute_sql), con la consulta de analizar.mjs sql-contexto y el CAMINO_TABLAS/CAMINO_FUNCIONES del workflow: no existe ninguno de los objetos que crea la 1700 ni está en el historial. Existen lo que usa: conta_serie_asiento y _conta_series_de_siempre() (E5a), conta_misma_cuenta(). 10 empresas; bank_settings con 1 fila (serie de tesorería 4): esa empresa siembra el pago/cobro directo con la 4, las demás con la 3. Nada en el camino del pedido. El analizador: «sigue».",
+ "medido": "2026-12-09T06:12Z",
+ "tanda": {
+  "supabase/migrations/20261216T1700_e5d_facturas_predefinidas.sql": "7d1c6aa83fb0481dcbbc5dbd57ccfa24"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

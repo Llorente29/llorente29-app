@@ -25,6 +25,11 @@ import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
+
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -52,16 +57,15 @@ async function rest<T>(s: Sesion, ruta: string, cuerpo?: unknown): Promise<T> {
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => {
     window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas')
     for (const k of Object.keys(window.localStorage)) if (k.startsWith('folvy.conta.nucleo.reparto.')) window.localStorage.removeItem(k)
   })
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
   await abierta(page, 'Inicio')
   return s
 }
@@ -90,8 +94,11 @@ async function escribirAMano(page: Page, t: number, numero: string, gasto: { esc
   await ficha(page).locator('#kf-cuenta-0').fill(gasto.escribir)
   await page.getByRole('option', { name: new RegExp(`^${gasto.cuenta} · `) }).click()
   // El local, con su lupa (K11b · 4): «Común» e Intro; apagada (sin locales), no se toca.
+  // F25 · Apagada, la casilla no existe (K13r: Local solo sale si la empresa lo tiene encendido), e isEditable() espera a
+  // que exista: se colgaba hasta el tiempo máximo (e2e 48347543782, 98:74). Antes pasaba solo cuando la ficha aún pintaba
+  // el Local inventado mientras llegaba la analítica.
   const local = ficha(page).getByRole('textbox', { name: 'Local', exact: true })
-  if (await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
+  if (await local.count() && await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
   await ficha(page).getByRole('checkbox', { name: 'Guardarla sin documento' }).check()
   await ficha(page).getByRole('textbox', { name: 'Por qué no tiene documento' }).fill('Prueba e2e K06: escrita a mano, sin documento')
 }
@@ -203,39 +210,10 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     expect(await loQueSeCorta(page, FICHA), 'lo que se corta, por la 430').toEqual([])
     await page.screenshot({ path: `${DIR}/por-la-430-${ancho}.png` })
 
-    // ── 4 · La raya: se arrastra, se recuerda al volver y no pasa del mínimo del formulario. ──
-    const panel = ficha(page).locator('.kf-panel')
-    const formulario = ficha(page).locator('.kf-izquierda')
-    const raya = ficha(page).locator('[data-prueba="raya-panel"]')
-    const antes = (await panel.boundingBox())!.width
-    const r = (await raya.boundingBox())!
-    await page.mouse.move(r.x + r.width / 2, r.y + 200)
-    await page.mouse.down()
-    // A la derecha: más sitio para el formulario (a 1366 el formulario ya va casi en su mínimo, y a la izquierda no habría sitio).
-    await page.mouse.move(r.x + r.width / 2 + 60, r.y + 200, { steps: 4 })
-    await page.mouse.move(r.x + r.width / 2 + 120, r.y + 200, { steps: 4 })
-    await page.mouse.up()
-    const movida = (await panel.boundingBox())!.width
-    expect(Math.abs(movida - (antes - 120)), `el panel, de ${antes} a ${movida}`).toBeLessThan(4)
-    await page.reload({ timeout: 30_000 })
-    await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
-    await expect(ficha(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 })
-    await expect.poll(async () => Math.round((await panel.boundingBox())!.width), { timeout: 15_000 }).toBeLessThan(Math.round(movida) + 4)
-    expect(Math.abs((await panel.boundingBox())!.width - movida), 'al volver, el mismo reparto').toBeLessThan(4)
-    const r2 = (await raya.boundingBox())!
-    await page.mouse.move(r2.x + r2.width / 2, r2.y + 200)
-    await page.mouse.down()
-    await page.mouse.move(r2.x - 1200, r2.y + 200, { steps: 6 })
-    await page.mouse.up()
-    const minimo = await ficha(page).evaluate((x) => parseFloat(getComputedStyle(x).getPropertyValue('--kf-min-form')))
-    expect((await formulario.boundingBox())!.width, `el formulario no baja de su mínimo (${minimo})`).toBeGreaterThan(minimo - 2)
-    expect(await loQueSeCorta(page, FICHA), 'lo que se corta, con el formulario en su mínimo').toEqual([])
-    if (grande) await page.screenshot({ path: `${DIR}/raya-al-minimo-${ancho}.png` })
-    // La raya vuelve a su sitio con el teclado (y se recuerda así para lo que sigue).
-    await raya.focus()
-    for (let i = 0; i < 60 && (await panel.boundingBox())!.width > antes + 12; i++) await page.keyboard.press('ArrowRight')
-    expect(Math.abs((await panel.boundingBox())!.width - antes), 'con las flechas, de vuelta').toBeLessThan(26)
-    await page.evaluate(() => { for (const k of Object.keys(window.localStorage)) if (k.startsWith('folvy.conta.nucleo.reparto.')) window.localStorage.removeItem(k) })
+    // ── 4 · K13r (17d, Julio, 05/12): la ficha mide 872 px, fija, como en ERP10, y el documento lo que queda: ya no hay raya. ──
+    await expect(ficha(page).locator('[data-prueba="raya-panel"]')).toHaveCount(0)
+    const fichaCol = await ficha(page).locator('.kr-ficha-col').boundingBox()
+    expect(Math.round(fichaCol!.width), 'la ficha, 872 px y su raya de 3').toBe(875)
 
     // Validada: pagada por compensación con su liquidación. Después de recargar, la propuesta del pago tiene que
     // haber llegado antes de validar (la e2e #1641 validó con la casilla aún vacía: la ficha ya no se deja).

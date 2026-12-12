@@ -1,0 +1,89 @@
+{
+ "_que": "#995 · la puerta (0220), en su propia tanda: la 0200 y la 0210 ya aplicadas (misma huella) · contexto medido en PRODUCCIÓN en solo lectura (por el conector), con CAMINO_TABLAS y CAMINO_FUNCIONES del workflow, con las 314 políticas acc_limite puestas.",
+ "medido": "2026-12-08T07:40Z",
+ "tanda": {
+  "supabase/migrations/20261211T0200_a_permisos_anade.sql": "3eda8c19e1886b61d307d75669574c0c",
+  "supabase/migrations/20261211T0210_a_permisos_cierra.sql": "59a6e0a718e730e6d678bf8e8b3ca96f",
+  "supabase/migrations/20261211T0220_a_permisos_puerta.sql": "88c0c2a0b0be0005437b6608907ec734"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_acceso",
+   "public.conta_acceso_evento",
+   "public.conta_acceso_recurso",
+   "public.conta_acceso_regla",
+   "public.user_profiles"
+  ],
+  "funciones": [
+   "public._acc_clasificar()",
+   "public._acc_empresa_ok(uuid)",
+   "public._acc_empresas_del_despacho(uuid)",
+   "public._acc_empresas()",
+   "public._acc_estado()",
+   "public._acc_lee_tabla(text)",
+   "public._acc_libre()",
+   "public._acc_nivel(text,text)",
+   "public._acc_perfil_guardado()",
+   "public._acc_politica_poner(text)",
+   "public._acc_politica_quitar(text)",
+   "public._acc_politicas_completas()",
+   "public._acc_todas()",
+   "public._acc_trabaja_en_folvy(uuid)",
+   "public._conta_gestoria_puede(uuid)",
+   "public.conta_acceso_apuntar(uuid,uuid,uuid,text,jsonb)",
+   "public.conta_acceso_de(uuid,uuid)",
+   "public.conta_acceso_empresas(uuid)",
+   "public.conta_acceso_guardar(uuid,uuid,text,jsonb,jsonb,boolean,uuid[])",
+   "public.conta_acceso_informe(uuid,date,date,uuid,text)",
+   "public.conta_acceso_mio()",
+   "public.conta_acceso_perfil(text)",
+   "public.conta_acceso_por_modulo(uuid)",
+   "public.conta_acceso_rol_cambiado(uuid,uuid,text,uuid)",
+   "public.conta_antes_de_cada_peticion()",
+   "public.conta_impuesto_puede_gestionar(uuid)",
+   "public.conta_impuesto_puede_ver(uuid)"
+  ],
+  "filas": {
+   "public.conta_acceso": 0,
+   "public.conta_acceso_evento": 0,
+   "public.conta_acceso_recurso": 1090,
+   "public.conta_acceso_regla": 0,
+   "public.user_profiles": 5
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [
+    "public.conta_acceso",
+    "public.conta_acceso_recurso"
+   ],
+   "funciones": [
+    "public._acc_clasificar()",
+    "public._acc_empresa_ok(uuid)",
+    "public._acc_empresas_del_despacho(uuid)",
+    "public._acc_empresas()",
+    "public._acc_estado()",
+    "public._acc_lee_tabla(text)",
+    "public._acc_libre()",
+    "public._acc_nivel(text,text)",
+    "public._acc_perfil_guardado()",
+    "public._acc_politica_poner(text)",
+    "public._acc_politica_quitar(text)",
+    "public._acc_politicas_completas()",
+    "public._acc_todas()",
+    "public._acc_trabaja_en_folvy(uuid)",
+    "public.conta_antes_de_cada_peticion()"
+   ]
+  },
+  "usos": {},
+  "registro": [
+   {
+    "version": "20261211T0200_a_permisos_anade",
+    "huella": "-- huella md5:3eda8c19e1886b61d307d75669574c0c"
+   },
+   {
+    "version": "20261211T0210_a_permisos_cierra",
+    "huella": "-- huella md5:59a6e0a718e730e6d678bf8e8b3ca96f"
+   }
+  ]
+ }
+}

@@ -10,12 +10,18 @@
 // (después de lo traído y de los meses cerrados): lo de antes es del programa
 // anterior o ya está cerrado.
 
+import { leerProrrataEmpresa } from '@/modules/conta/services/prorrataService'
+import { cuentaDeLaRetencion } from '@/modules/conta/lib/cuentaDeLaRetencion'
 import { hojaDelProveedor, siguienteLibre } from '@/modules/conta/lib/planEmpresa'
 import { leerNoDeducibles, type IvaNoDeducible } from '@/modules/conta/services/ivaNoDeducibleService'
 import { porQueNoDeducible } from '@/modules/conta/lib/ivaNoDeducible'
+import { pctDeducibleDeLaFactura } from '@/modules/conta/lib/ivaDeducible'
+import { laQueVale, pctDeducibleConPredefinida, razonDeLaPredefinida, serieDelAsiento, type Predefinida } from '@/modules/conta/lib/predefinidas'
+import { predefinidaPorDefecto } from '@/modules/conta/services/predefinidasService'
 import { aplicarAsientoAMano, aplicarDatosDeLineas, aplicarReparto, conSuplidos, cuentaDelReparto, lineasYCuotas, type LineaConCanal } from '@/modules/conta/lib/recibidaGuardada'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import {
   unidadesDelDia, type UnidadVentas, devolucionSinCobrar, facturaProveedor, deLaFacturaDeLote,
   type Correccion, type SerieTesoreria, comoAbono, plantillaDevolucion,
@@ -41,6 +47,11 @@ async function leer(q: PromiseLike<{ data: unknown; error: { message: string } |
  * `.is('journal_entry_id', null)`, que no filtraba nada: esa columna no la
  * escribe nadie y se quitará en otra tanda.
  */
+/** El % de prorrata EFECTIVO de la empresa (E5b2: el suyo o el del despacho, de conta_parametros_efectivos); null sin prorrata. */
+async function prorrataDeLaEmpresa(accountId: string, companyId: string): Promise<number | null> {
+  return leerProrrataEmpresa(accountId, companyId)
+}
+
 async function conAsientoVivo(companyId: string, tipo: 'supplier_invoice' | 'channel_settlement' | 'licensed_settlement', ids: readonly string[]): Promise<Set<string>> {
   const vivos = new Set<string>()
   for (let i = 0; i < ids.length; i += 100) {
@@ -86,6 +97,11 @@ export interface ContextoLibro {
   lecturasSeguras?: Set<string>
   /** B01 (P3): la serie de tesorería de la empresa (bank_settings; 3 si no hay ajuste). */
   serieTesoreria: SerieTesoreria
+  /**
+   * E5d · La predefinida por defecto de las recibidas (Parámetros › Facturas predefinidas). Sin la tabla, o sin poderla
+   * leer: null, y la recibida se hace como siempre (serie 2, sin subcuenta ni % de la predefinida).
+   */
+  predefinidaRecibidas?: Predefinida | null
   /** C04b R5: la regla de ventas por plataforma de la empresa (conta_ventas_canal). Null = la regla de antes, un asiento por día y local. */
   ventasPorPlataforma: { porMarca: Set<string>; ventasPorMarca: Record<string, string>; devolucionesPorMarca: Record<string, string>
     /** C06b (16/10): la subcuenta de promociones y la de envíos cobrados de cada canal (conta_ventas_canal_cuenta). */
@@ -94,18 +110,19 @@ export interface ContextoLibro {
 
 export async function cargarContexto(accountId: string, companyId: string): Promise<ContextoLibro> {
   const [cuentas, enlaces, tipos, perfil, ejercicios, cerrados, canales, roles, marcas, locales, bancos, correcciones, reglaCanal, reglaMarca, ajustesBanco] = await Promise.all([
-    leer(tabla('company_account').select('id, code, template_code, kind, status').eq('account_id', accountId).eq('company_id', companyId), 'las cuentas'),
-    leer(tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId), 'los enlaces'),
+    // A25: el plan y los enlaces, enteros (más de 1.000 filas en una empresa grande).
+    leerTodas((a, b) => tabla('company_account').select('id, code, template_code, kind, status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las cuentas'),
+    leerTodas((a, b) => tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'los enlaces'),
     leer(tabla('tax_rate').select('id, code, rate, tax_system, treatment, valid_to').or(`is_system.eq.true,account_id.eq.${accountId}`), 'los tipos de IVA'),
     leer(tabla('company_tax_profile').select('sales_tax_rate_code, journal_autovalidate_sales_day').eq('account_id', accountId).eq('company_id', companyId), 'el perfil fiscal'),
     leer(tabla('fiscal_year').select('code, starts_on, ends_on, status, imported_until').eq('account_id', accountId).eq('company_id', companyId), 'los ejercicios'),
     leer(tabla('fiscal_period_lock').select('month').eq('account_id', accountId).eq('company_id', companyId).is('reopened_at', null), 'los meses cerrados'),
     leer(tabla('sales_channel').select('id, name').eq('account_id', accountId), 'los canales'),
-    leer(tabla('party_role').select('party_id, role, channel_id, supplier_id').eq('account_id', accountId), 'lo que es cada contacto'),
+    leerTodas((a, b) => tabla('party_role').select('party_id, role, channel_id, supplier_id').eq('account_id', accountId).order('id').range(a, b), 'lo que es cada contacto'),
     leer(tabla('brand').select('id, name, ownership_type').eq('account_id', accountId), 'las marcas'),
     leer(tabla('locations').select('id, name').eq('account_id', accountId), 'los locales'),
     leer(tabla('treasury_account').select('id, location_id, kind, is_active').eq('account_id', accountId).eq('company_id', companyId), 'los bancos'),
-    leer(tabla('journal_correction').select('origin_key, proposed_code, chosen_code, created_by_name, created_at').eq('account_id', accountId).eq('company_id', companyId), 'lo aprendido'),
+    leerTodas((a, b) => tabla('journal_correction').select('origin_key, proposed_code, chosen_code, created_by_name, created_at').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'lo aprendido'),
     // C04b R5 (20261020T0100): la regla de ventas por plataforma.
     leer(tabla('conta_ventas_canal').select('channel_id, por_marca').eq('account_id', accountId).eq('company_id', companyId), 'la regla de ventas por canal'),
     leer(tabla('conta_ventas_marca').select('brand_id, papel, company_account_id').eq('account_id', accountId).eq('company_id', companyId), 'las subcuentas de cada marca'),
@@ -117,6 +134,8 @@ export async function cargarContexto(accountId: string, companyId: string): Prom
   const compras = await leer(tabla('company_purchase_setting').select('post_safe_invoices').eq('company_id', companyId), 'los ajustes de compras').catch(() => [] as Fila[])
   // C06b (16/10): las subcuentas de promociones y envíos de cada canal (0100).
   // Sin la tabla —el front antes que la base—, como hasta hoy: sin ellas.
+  // E5d · La predefinida por defecto de las recibidas: sin la tabla (el front antes que la base), null: lo de siempre.
+  const predefinidaRecibidas = await predefinidaPorDefecto(accountId, companyId, 'recibidas').catch(() => null)
   const reglaCuenta = await leer(tabla('conta_ventas_canal_cuenta').select('channel_id, papel, company_account_id').eq('account_id', accountId).eq('company_id', companyId), 'las subcuentas de promociones y envíos').catch(() => [] as Fila[])
   const porId = new Map(cuentas.map((c) => [String(c.id), c]))
   const hojas = new Map<string, string>()
@@ -161,6 +180,7 @@ export async function cargarContexto(accountId: string, companyId: string): Prom
     validarSegurosDeVentas: perfil[0]?.journal_autovalidate_sales_day === true,
     apuntarSoloLoSeguro: compras[0]?.post_safe_invoices === true,
     serieTesoreria: Number(ajustesBanco[0]?.treasury_series) === 4 ? 4 : 3,
+    predefinidaRecibidas,
     ventasPorPlataforma: reglaCanal.length === 0 ? null : {
       porMarca: new Set(reglaCanal.filter((r) => r.por_marca === true).map((r) => String(r.channel_id))),
       ventasPorMarca: Object.fromEntries(reglaMarca.filter((m) => m.papel === 'ventas' && porId.get(String(m.company_account_id))?.status !== 'cerrada')
@@ -319,7 +339,8 @@ async function fechaEnLaBase(companyId: string, fecha: string, cache: Map<string
 }
 
 async function facturasDeProveedor(accountId: string, companyId: string, desde: string, hasta: string, ctx: ContextoLibro, r: ResultadoProponer,
-  quien: string | null, abierto: (f: string) => boolean, soloFactura?: string, ver?: (p: Propuesta) => void, localPropuesto?: string | null) {
+  quien: string | null, abierto: (f: string) => boolean, soloFactura?: string, ver?: (p: Propuesta) => void, localPropuesto?: string | null,
+  sobre?: (f: Fila) => Fila) {
   // ── Facturas de proveedor aprobadas, sin asiento (regla 8) ──
   // D03 · 0790: lo que guarda la ficha (el gasto repartido y el asiento a mano). Mientras
   // la base no lo tenga (staging antes de aplicarla), se lee lo de siempre.
@@ -336,6 +357,9 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     // K10b · 2150: el tipo de operación, el trimestre y el concepto de la factura. Sin ellos (antes de aplicarla), lo de antes.
     // K11a · 0839: el % de IVA deducible y los datos de cada línea (concepto, marca y plataforma).
     // K11f1 · 0921: la fecha contable (la del asiento).
+    // K13r · 0950: la casilla «Prorrata I.V.A.».
+    const k13r = await consulta(`${ficha}, vat_operation, deduct_from, accounting_date, entry_concept, vat_deductible_pct, vat_prorrata, supplier_invoice_expense_dato(position, concept, brand_id, channel_id)`)
+    if (!falta(k13r.error)) return leer(Promise.resolve(k13r), 'las facturas')
     const k11f = await consulta(`${ficha}, vat_operation, deduct_from, accounting_date, entry_concept, vat_deductible_pct, supplier_invoice_expense_dato(position, concept, brand_id, channel_id)`)
     if (!falta(k11f.error)) return leer(Promise.resolve(k11f), 'las facturas')
     const k11a = await consulta(`${ficha}, vat_operation, deduct_from, entry_concept, vat_deductible_pct, supplier_invoice_expense_dato(position, concept, brand_id, channel_id)`)
@@ -348,9 +372,12 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
   }
   const [leidas, socios] = await Promise.all([
     // Compras (10/10): las de esta empresa, y las de antes que no dicen de cuál.
-    conLaFicha(),
-    leer(tabla('party_role').select('party_id, supplier_id, role').eq('account_id', accountId), 'los socios'),
+    // X40 · «Modificar» una contabilizada: la factura leída con lo escrito en la ficha encima (sobre), sin guardarlo.
+    conLaFicha().then((fs) => (sobre ? fs.map(sobre) : fs)),
+    leerTodas((a, b) => tabla('party_role').select('party_id, supplier_id, role').eq('account_id', accountId).order('id').range(a, b), 'los socios'),
   ])
+  // K13r · 0950: el % de prorrata de la empresa (vacío: sin prorrata). Sin la columna (antes de aplicarla), sin prorrata.
+  const prorrataEmpresa = await prorrataDeLaEmpresa(accountId, companyId)
   // «Cómo se apunta» (ver) enseña la propuesta aunque ya tenga asiento; al proponer, las que lo tienen ya estaban.
   const facturas = ver ? leidas : await sinAsientoVivo(companyId, 'supplier_invoice', leidas, r)
   const socioPorProveedor = new Set<string>()
@@ -358,7 +385,7 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
   for (const x of socios) if (x.role === 'supplier' && x.supplier_id) partyPorProveedor.set(String(x.supplier_id), String(x.party_id))
   const esSocio = new Set(socios.filter((x) => x.role === 'brand_partner').map((x) => String(x.party_id)))
   for (const [sup, party] of partyPorProveedor) if (esSocio.has(party)) socioPorProveedor.add(sup)
-  const ret = await leer(tabla('withholding_rate').select('id, rate, filed_in'), 'las retenciones')
+  const ret = await leer(tabla('withholding_rate').select('id, rate, filed_in, pgc_hint'), 'las retenciones')
   // Compras (10/10): la factura de una liquidación mensual la propone su liquidación, no aquí.
   const deLiquidacion = new Set((await leer(tabla('licensed_settlement').select('received_invoice_id').eq('account_id', accountId)
     .not('received_invoice_id', 'is', null), 'las facturas de las liquidaciones')).map((x) => String(x.received_invoice_id)))
@@ -422,6 +449,11 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     // la cuenta elegida y guardada en la propia factura (su reparto, 0790) es su gasto. Sin esto se
     // quedaba en «le falta el tipo de gasto» aunque la ficha de la factura ya lo dijera.
     if (!gasto) gasto = cuentaDelReparto((f.supplier_invoice_expense ?? []) as Fila[])
+    // E5d · REGLA DE JULIO (08/12): manda la ficha del proveedor; si no tiene subcuenta de gasto, la de la predefinida
+    // (la por defecto de las recibidas). Sembrada sin subcuenta: hasta que alguien la ponga, nada cambia.
+    const pred = laQueVale(ctx.predefinidaRecibidas ? [ctx.predefinidaRecibidas] : null, 'recibidas')
+    let gastoDeLaPredefinida = false
+    if (!gasto && pred.subcuenta) { gasto = pred.subcuenta; gastoDeLaPredefinida = true }
     // D07b (Julio, 23/10): sin cuenta contable, al validarla se le crea la
     // siguiente libre de su rango y se guarda en su ficha (company_account_add,
     // que la enlaza); al mirarla, se dice cuál será. La tanda de pendientes no
@@ -491,6 +523,7 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     })
     const impuestos = ((f.supplier_invoice_tax ?? []) as Fila[]).map((x) => ({ porcentaje: n(x.vat_pct), base: imp(n(x.base)), cuota: imp(n(x.vat_amount)) }))
     const lc = lineasYCuotas(deLineas, impuestos, gasto, tipoDe, ((f.supplier_invoice_line ?? []) as Fila[]).some((l) => !!s(l.expense_account_code)))
+    const dedPred = pctDeducibleConPredefinida(pctDeducibleDeLaFactura({ propio: f.vat_deductible_pct === null || f.vat_deductible_pct === undefined ? null : n(f.vat_deductible_pct), prorrata: f.vat_prorrata === true, prorrataEmpresa }), pred)
     const res = facturaProveedor({
       id: String(f.id), numero: s(f.invoice_number), fecha, proveedor: lote?.proveedor ?? s(prov.name) ?? 'Proveedor', terceroId: partyPorProveedor.get(sup) ?? null,
       // Ficha completa (tablero 3b): una sola factura sin local guardado lleva el de su
@@ -511,11 +544,16 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
       } : {}),
       retencion: rr && f.withholding_amount !== null ? { tipoId: String(rr.id), porcentaje: n(rr.rate), base: 0, importe: imp(n(f.withholding_amount)), modelo: (String(rr.filed_in) as '111' | '115' | '123') } : null,
       ivaNoDeducible: f.vat_non_deductible === true,
-      ivaDeduciblePct: f.vat_deductible_pct === null || f.vat_deductible_pct === undefined ? null : n(f.vat_deductible_pct),
+      // E5d · Lo que diga la factura (su % o la prorrata); si no dice nada, el de la predefinida si tiene la casilla.
+      ivaDeduciblePct: dedPred.pct,
+      // E5d · La serie de la predefinida (sembrada con la 2 de siempre).
+      serie: serieDelAsiento(pred),
       motivoNoDeducible: porQueNoDeducible(noDeducibles.get(String(f.id))?.motivo, noDeducibles.get(String(f.id))?.texto),
       autoliquidacion: tipoAuto && f.vat_non_deductible !== true ? { tipo: tipoAuto, porque: `${nombreProv} ${porqueAutoliquida(clase, ficha.pais)}.` } : null,
     }, {
-      proveedor: cuentaProv, retencion: ctx.hoja('4751') ?? '47510000',
+      proveedor: cuentaProv,
+      // A26 · La de su tipo de retención (como en ERP10); si no tiene, la primera 4751.
+      retencion: cuentaDeLaRetencion({ tipo: rr ? { id: String(rr.id), pgcHint: s(rr.pgc_hint) } : null, enlace: ctx.enlace, codigos: ctx.codigos, hoja4751: ctx.hoja('4751') }),
       ivaSoportado: (pct) => { const t = ctx.tipos.find((x) => x.rate === pct && x.code.startsWith('iva_')); const c = t ? ctx.enlace('tax_rate', t.id, 'soportado') : null; return c && t ? { cuenta: c, tipoId: t.id } : null },
       // La 472 y la 477 del tipo autoliquidado; si la empresa no las tiene propias, las del IVA al mismo %.
       autoliquidada: (codigo) => {
@@ -554,6 +592,10 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     if (conRetencion?.retencion && conRetencion.retencion.periodo === undefined) {
       conRetencion.retencion = { ...conRetencion.retencion, base: res.propuesta.lineas.filter((x) => x.cuenta[0] === '6').reduce((t, x) => t + (abono ? x.haber : x.debe), 0) }
     }
+    // E5d · Lo que sale de la predefinida se dice (regla 8), con su nombre.
+    if (gastoDeLaPredefinida && pred.subcuenta) res.propuesta.razones.push(razonDeLaPredefinida(pred, `Gasto: ${pred.subcuentaNombre ?? 'la subcuenta'} · ${pred.subcuenta}`))
+    if (dedPred.de === 'predefinida') res.propuesta.razones.push(razonDeLaPredefinida(pred, `IVA deducible al ${dedPred.pct} %`))
+    if (serieDelAsiento(pred) !== 2) res.propuesta.razones.push(razonDeLaPredefinida(pred, `Serie ${serieDelAsiento(pred)}`))
     if (deLoAprendido?.cuenta) {
       res.propuesta.razones.push({ decision: `Gasto: ${s(deLoAprendido.nombre) ?? 'la cuenta'} · ${deLoAprendido.cuenta}`, porque: `${s(deLoAprendido.porque) ?? ''} (${s(deLoAprendido.origen) ?? 'aprendido'})` })
       if (deLoAprendido.confianza !== 'seguro') res.propuesta.confianza = peor(res.propuesta.confianza, 'probable')
@@ -604,6 +646,23 @@ export async function verPropuestaFactura(accountId: string, companyId: string, 
   const codigos = [...new Set(p.lineas.map((l) => l.cuenta))]
   const filas = await leer(tabla('company_account').select('code, name').eq('company_id', companyId).in('code', codigos), 'los nombres de las cuentas')
   return { propuesta: p, nombres: new Map(filas.map((x) => [String(x.code), String(x.name)])) }
+}
+
+/**
+ * X40 · El asiento de una recibida contabilizada que se está modificando: la MISMA propuesta que al validarla
+ * (facturasDeProveedor, en «ver»), con la factura leída y lo escrito en la ficha encima (`sobre`), sin escribir nada.
+ * `fechaLeida`: la fecha de la factura guardada (con ella se encuentra). Devuelve lo que espera la base
+ * (conta_recibida_modificar_entera: la entrada y las líneas de journal_entry_proponer), o por qué no sale.
+ */
+export async function asientoDeLaModificada(accountId: string, companyId: string, invoiceId: string, fechaLeida: string, sobre: (f: Fila) => Fila,
+  localPropuesto?: string | null): Promise<{ asiento: ReturnType<typeof aJson> } | { porque: string }> {
+  const ctx = await cargarContexto(accountId, companyId)
+  const r: ResultadoProponer = { propuestas: 0, yaEstaban: 0, descartadas: 0, sinPropuesta: [], validadasSolas: 0, mesVentas: null, quedanDias: 0 }
+  let vista: Propuesta | null = null
+  await facturasDeProveedor(accountId, companyId, fechaLeida, fechaLeida, ctx, r, null, (f) => diaAbierto(f, ctx.calendario), invoiceId, (p) => { vista = p }, localPropuesto, sobre)
+  const p = vista as Propuesta | null
+  if (!p) return { porque: r.sinPropuesta[0]?.porque ?? 'No sale el asiento de esta factura con lo escrito.' }
+  return { asiento: aJson(p) }
 }
 
 /**

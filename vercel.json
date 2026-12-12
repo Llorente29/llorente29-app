@@ -1,10 +1,30 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "ignoreCommand": "node scripts/vercel/saltar-build.mjs",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  },
   "rewrites": [
     {
       "source": "/bancos/revolut/vuelta",
       "destination": "/revolut-vuelta.html"
+    },
+    {
+      "source": "/correo/google/vuelta",
+      "destination": "/google-vuelta.html"
+    },
+    {
+      "source": "/privacidad",
+      "has": [{ "type": "host", "value": "app.sumied.com" }],
+      "destination": "/legal/sumied/privacidad.html"
+    },
+    {
+      "source": "/condiciones",
+      "has": [{ "type": "host", "value": "app.sumied.com" }],
+      "destination": "/legal/sumied/condiciones.html"
     },
     {
       "source": "/E/:token",

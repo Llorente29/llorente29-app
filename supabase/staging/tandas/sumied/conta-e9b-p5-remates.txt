@@ -1,0 +1,6 @@
+# E9b · paso 5 · El estado guardado de un recibo devuelto y pagado después pasa a pagado. La 2245 cambia la función de
+# igualar (desde la rama, en ROLLBACK; de verdad desde main al fusionar). Su prueba, por los caminos (devuelto + pago
+# por el banco → pagado; sin pago → devuelto; pago parcial → devuelto; descasar → devuelto; noviembre igual), con la
+# vuelta atrás dentro.
+supabase/migrations/20261210T2245_e9b5_recibo_pagado_por_el_banco.sql
+supabase/staging/sql/20261210_e9b5_recibo_pagado_por_el_banco_prueba.sql

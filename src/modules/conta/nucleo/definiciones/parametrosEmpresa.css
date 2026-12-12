@@ -1,0 +1,207 @@
+/* src/modules/conta/nucleo/definiciones/parametrosEmpresa.css
+ *
+ * E5b · «Parámetros de empresa» (maqueta E5, estados 1 a 3): la barra, el cuerpo de la pestaña, las pestañas abajo como
+ * ERP10 y la línea de las teclas. Las piezas son las de la piel (.pl-*); aquí solo lo propio de esta ventana (.e5p-*).
+ * Con fallbacks en cada color: fuera del aspecto nuevo (sin los tokens de la piel) se ve igual.
+ */
+.e5p { height: 100%; min-height: 0; display: flex; flex-direction: column; background: #fff; color: var(--pl-tinta, #16202E);
+  font-family: var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif); font-size: 12.5px; }
+.e5p small { font-size: 11px; font-weight: 400; color: var(--pl-gris, #5F6B7A); }
+
+/* La barra: el «Esta empresa | Valores del despacho» y los botones de la derecha. */
+.e5p-seg { display: flex; gap: 2px; padding: 2px; background: #E9EEF4; border-radius: 7px; margin-left: 4px; }
+.e5p-seg button { height: 24px; padding: 0 10px; border-radius: 5px; font-size: 12px; color: var(--pl-gris, #5F6B7A); white-space: nowrap; background: none; border: 0; }
+.e5p-seg button[data-on='si'] { background: #fff; color: var(--pl-tinta, #16202E); font-weight: 600; box-shadow: 0 1px 2px rgba(14, 23, 38, .12); }
+.e5p-seg button:disabled { color: #A3AEBB; cursor: not-allowed; }
+.e5p-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 6px;
+  background: #fff; font-size: 12.5px; color: var(--pl-tinta, #16202E); white-space: nowrap; }
+.e5p-btn[data-tono='ambar'] { border-color: #F0C27B; color: #8A5300; background: #FFF8EC; }
+.e5p-btn:disabled { opacity: .5; cursor: not-allowed; }
+.e5p-aviso { max-width: 560px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; margin-right: 6px; }
+.e5p-aviso[data-tono='bien'] { color: var(--pl-bien, #1E7B4E); }
+.e5p-aviso[data-tono='mal'] { color: var(--pl-rojo, #C2362B); }
+.e5p-aviso[data-tono='pendiente'] { color: var(--pl-ambar, #C27C0E); }
+
+/* El cuerpo de la pestaña: rueda él, no la ventana. */
+.e5p-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px; background: #fff; }
+.e5p-error { margin: 0 0 8px; padding: 8px 12px; font-size: 12px; color: var(--pl-rojo, #C2362B); background: var(--pl-rojo-suave, #FDECEA); border-radius: 6px; }
+.e5p-leyendo { margin: 0; color: var(--pl-gris, #5F6B7A); }
+.e5p-param { display: flex; flex-direction: column; gap: 8px; }
+
+.e5p-caja { border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 8px; background: #fff; }
+.e5p-caja > h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 6px 10px; font-size: 12.5px; font-weight: 600;
+  border-bottom: 1px solid var(--pl-linea, #DCE3EB); background: #FAFBFD; border-radius: 8px 8px 0 0; }
+.e5p-dentro { padding: 6px 10px 8px; }
+.e5p-nota { font-size: 11px; line-height: 1.35; color: var(--pl-gris, #5F6B7A); margin: 0; }
+.e5p-enlace { color: var(--pl-azul, #0B4F7C); text-decoration: underline; }
+
+/* Las casillas de ERP10: el nombre a la izquierda y la casilla a la derecha, en dos columnas. */
+.e5p-opc { display: grid; grid-template-columns: minmax(0, 430px) minmax(0, 430px); gap: 2px 60px; }
+.e5p-ck { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 24px; }
+.e5p-ck input { width: 14px; height: 14px; margin: 0; accent-color: var(--pl-azul, #0B4F7C); }
+.e5p-ck[data-aun-no='si'] { color: #A3AEBB; }
+.e5p-ck-suelta { display: inline-flex; gap: 6px; align-self: end; height: 26px; }
+
+/* Opciones activas: tres columnas de interruptores. */
+.e5p-act { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 24px; }
+.e5p-act-fila { display: flex; align-items: center; gap: 8px; }
+.e5p-act-fila[data-aun-no='si'] { color: #A3AEBB; }
+.e5p-sw { width: 28px; height: 16px; flex-shrink: 0; border-radius: 8px; background: #C3CDD9; position: relative; border: 0; padding: 0; cursor: pointer; }
+.e5p-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .12s; }
+.e5p-sw[data-on='si'] { background: var(--pl-turquesa-hondo, #0B8A7E); }
+.e5p-sw[data-on='si']::after { left: 14px; }
+.e5p-sw:focus-visible { outline: none; box-shadow: var(--pl-foco, 0 0 0 3px #D6E6F2); }
+.e5p-sw:disabled { cursor: not-allowed; }
+.e5p-sw[data-aun-no='si'] { background: #EEF1F5; border: 1px dashed #C3CDD9; }
+.e5p-sw[data-aun-no='si']::after { background: #DDE3EA; }
+
+/* El «+» de la analítica: sus opciones y los niveles. */
+.e5p-ana { margin-top: 10px; border-left: 2px solid var(--pl-turquesa, #12BFAE); padding: 6px 10px; display: flex; flex-direction: column; gap: 5px;
+  background: var(--pl-turquesa-suave, #E6F8F5); border-radius: 0 6px 6px 0; }
+.e5p-ana h4 { margin: 0; font-size: 11.5px; font-weight: 600; color: var(--pl-turquesa-hondo, #0B8A7E); }
+.e5p-opc-ana { grid-template-columns: minmax(0, 380px) minmax(0, 380px); gap: 0 40px; }
+.e5p-nivel { display: grid; grid-template-columns: 32px 60px 150px 150px minmax(0, 1fr); align-items: center; gap: 6px; }
+.e5p-nivel-caja { height: 24px; }
+.e5p-nivel > b { font-weight: 600; }
+.e5p-nivel:not([data-on='si']) > b { color: #A3AEBB; }
+.e5p-nivel-cab { font-size: 10.5px; color: var(--pl-gris, #5F6B7A); min-height: 0; }
+
+/* Formato de cuentas y la franja. */
+.e5p-formato { display: grid; grid-template-columns: 240px minmax(0, 520px); gap: 16px; }
+.e5p-rotulo-gris { color: #A3AEBB; }
+.e5p-de { font-size: 10px; font-weight: 500; padding: 0 6px; border-radius: 999px; line-height: 15px; background: #EEF1F5; color: #6B7685; }
+.e5p-siempre { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11.5px; color: var(--pl-gris, #5F6B7A); padding: 6px 10px;
+  background: #F6F8FA; border: 1px dashed var(--pl-linea, #DCE3EB); border-radius: 8px; }
+.e5p-siempre b { color: var(--pl-tinta, #16202E); font-weight: 600; }
+.e5p-siempre i { font-style: normal; background: #fff; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 999px; padding: 1px 8px; color: var(--pl-tinta, #16202E); }
+
+/* Las dos pestañas que aún no están: la forma, apagada. */
+.e5p-apagada { display: flex; flex-direction: column; gap: 8px; }
+.e5p-apagada .e5p-caja > h3, .e5p-apagada .e5p-rotulo-gris, .e5p-apagada th { color: #8A95A3; }
+.e5p-aun-no { margin: 0; padding: 7px 10px; border: 1px solid #F0C27B; background: #FFF8EC; border-radius: 8px; font-size: 12px; color: #5C3B00; }
+.e5p-aun-no b { font-weight: 600; }
+.e5p-pred { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 10px; align-items: start; }
+.e5p-pred-izq { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.e5p-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.e5p-fila { display: grid; gap: 8px; align-items: end; }
+.e5p-col { display: flex; flex-direction: column; gap: 6px; }
+.e5p-lupa { color: #A3AEBB; margin-right: 6px; flex-shrink: 0; }
+.e5p-rej { border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 8px; overflow: hidden; }
+.e5p-rej-titulo { margin: 0; padding: 6px 10px; font-size: 12.5px; font-weight: 600; color: #8A95A3; background: #FAFBFD; border-bottom: 1px solid var(--pl-linea, #DCE3EB); }
+.e5p-rej-barra { display: flex; gap: 4px; padding: 3px 6px; border-bottom: 1px solid var(--pl-linea, #DCE3EB); background: #FAFBFD; }
+.e5p-rej-barra button { width: 28px; height: 26px; display: grid; place-items: center; border: 0; background: none; color: #B7C0CA; cursor: not-allowed; }
+.e5p-rej table { width: 100%; border-collapse: collapse; }
+.e5p-rej th { text-align: left; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .03em; padding: 5px 8px; border-bottom: 1px solid var(--pl-linea, #DCE3EB); }
+.e5p-rej th.e5p-num { text-align: right; }
+.e5p-vacia { padding: 10px 8px; color: #8A95A3; font-size: 12px; }
+.e5p-fechas { display: grid; grid-template-columns: 70px repeat(3, 84px); gap: 2px 6px; align-items: center; }
+.e5p-fechas-fila { display: contents; }
+.e5p-fechas input { justify-self: center; width: 14px; height: 14px; margin: 0; }
+.e5p-h { font-size: 11px; color: #8A95A3; text-align: center; font-weight: 500; }
+.e5p-ret { display: grid; grid-template-columns: minmax(0, 1fr) 140px 140px; align-items: center; gap: 6px 8px; }
+.e5p-ret-fila, .e5p-decl-fila { display: contents; }
+.e5p-decl { display: grid; grid-template-columns: 28px minmax(0, 1fr) 118px 28px minmax(0, 1fr) 118px; align-items: center; gap: 6px 8px; white-space: nowrap; }
+.e5p-mod { font-family: var(--pl-mono, ui-monospace, monospace); font-size: 11px; color: #8A95A3; }
+.e5p-sin-rotulo { display: none; }
+.e5p-asiento { border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 8px; }
+.e5p-asiento h3 { margin: 0; padding: 6px 10px; font-size: 12px; font-weight: 600; color: #8A95A3; border-bottom: 1px solid var(--pl-linea, #DCE3EB); background: #FAFBFD; border-radius: 8px 8px 0 0; }
+.e5p-asiento h3 small { display: block; }
+
+/* Las pestañas abajo, como ERP10. */
+.e5p-pestanas { flex-shrink: 0; display: flex; gap: 2px; padding: 0 10px; background: #F3F6F9; border-top: 1px solid var(--pl-linea, #DCE3EB); }
+.e5p-pestanas button { height: 28px; padding: 0 14px; border: 0; background: none; font-size: 12.5px; color: var(--pl-gris, #5F6B7A); border-radius: 0 0 6px 6px; cursor: pointer; }
+.e5p-pestanas button[data-on='si'] { background: #fff; color: var(--pl-tinta, #16202E); font-weight: 600; box-shadow: 0 1px 0 #fff, 1px 0 0 var(--pl-linea, #DCE3EB), -1px 0 0 var(--pl-linea, #DCE3EB), 0 1px 0 1px var(--pl-linea, #DCE3EB); margin-top: -1px; }
+.e5p-pestanas button[data-apagada='si']:not([data-on='si']) { color: #8A95A3; }
+
+/* Estrecha (el móvil y el marco de antes): una columna. */
+@media (max-width: 900px) {
+  .e5p-opc, .e5p-opc-ana, .e5p-formato { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .e5p-dos, .e5p-pred { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .e5p-act { grid-template-columns: minmax(0, 1fr); }
+  .e5p-nivel { grid-template-columns: 32px 56px minmax(0, 1fr) minmax(0, 1fr); }
+  .e5p-nivel > .e5p-nota { grid-column: 1 / -1; }
+  .e5p-nivel-cab { display: none; }
+  .e5p-seg, .e5p-btn { display: none; }
+  .e5p-ret { grid-template-columns: minmax(0, 1fr) 110px 110px; }
+  .e5p-decl { grid-template-columns: 28px minmax(0, 1fr) 110px; }
+  .e5p-fila { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* En su ventana del núcleo: la barra pegada al título, como la maqueta y ERP10 (sin el margen de la zona). */
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.e5p) { padding: 0; display: flex; flex-direction: column; overflow: hidden; background: #fff; }
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.e5p) .e5p { flex: 1; }
+
+/* E5c · «Aplicar prorrata I.V.A.» (ERP10) y, marcada, su % (lo añade Sumied): debajo de la casilla, con la raya turquesa
+   de lo que pone Sumied (como el «+» de la analítica). Ocupa su celda de la rejilla de dos columnas. */
+.e5p-prorrata { display: flex; flex-direction: column; gap: 4px; }
+.e5p-prorrata-pct { display: grid; grid-template-columns: auto 84px auto; align-items: center; gap: 4px 8px; margin: 0 0 4px; padding: 6px 10px;
+  border-left: 2px solid var(--pl-turquesa, #12BFAE); background: var(--pl-turquesa-suave, #E6F8F5); border-radius: 0 6px 6px 0; }
+.e5p-prorrata-pct > label { font-size: 12px; color: var(--pl-tinta, #16202E); }
+.e5p-pct-caja { position: relative; display: flex; align-items: center; }
+.e5p-pct-caja input { width: 100%; text-align: right; padding-right: 20px; font-variant-numeric: tabular-nums; }
+.e5p-pct-signo { position: absolute; right: 7px; font-size: 12px; color: var(--pl-gris, #5F6B7A); pointer-events: none; }
+.e5p-pct-caja[data-fallo='si'] { box-shadow: 0 0 0 1px var(--pl-rojo, #C2362B); border-radius: 5px; }
+.e5p-sumied { justify-self: start; font-size: 10px; font-weight: 500; padding: 0 6px; border-radius: 999px; line-height: 15px;
+  background: #fff; color: var(--pl-turquesa-hondo, #0B8A7E); border: 1px solid var(--pl-turquesa, #12BFAE); white-space: nowrap; }
+.e5p-prorrata-pct .e5p-nota { grid-column: 1 / -1; }
+.e5p-nota[data-tono='mal'] { color: var(--pl-rojo, #C2362B); }
+/* Con el % abierto, la casilla de al lado se queda arriba, a la altura de «Aplicar prorrata I.V.A.». */
+.e5p-opc { align-items: start; }
+
+/* E5b2 · Valores del despacho: «N distintos del despacho», de dónde sale cada valor y la vista del despacho. */
+.e5p-difs { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--pl-turquesa-hondo, #0B8A7E); margin-left: 10px; white-space: nowrap; }
+.e5p-difs b { background: var(--pl-turquesa-hondo, #0B8A7E); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 11px; }
+.e5p-difs[data-ninguno='si'] { color: var(--pl-gris, #5F6B7A); }
+.e5p-difs[data-ninguno='si'] b { background: #C5CED8; }
+.e5p-difs label { color: var(--pl-gris, #5F6B7A); display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; }
+.e5p-difs input { width: 13px; height: 13px; margin: 0; accent-color: var(--pl-turquesa-hondo, #0B8A7E); }
+.e5p-de { margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
+.e5p-de[data-de='empresa'] { background: #DDF4F0; color: var(--pl-turquesa-hondo, #0B8A7E); display: inline-flex; gap: 4px; align-items: center; }
+.e5p-volver { border: 0; background: none; padding: 0 1px; font: inherit; font-weight: 700; color: inherit; cursor: pointer; line-height: 15px; }
+.e5p-volver:hover { color: var(--pl-azul, #0B4F7C); }
+.e5p-volver:focus-visible { outline: 2px solid var(--pl-turquesa, #12BFAE); outline-offset: 1px; border-radius: 3px; }
+.e5p-desp-nota { margin: 0; padding: 8px 12px; border-radius: 8px; background: #EEF7F6; border: 1px solid #CDEBE7; color: #24534E; font-size: 12px; line-height: 1.4; }
+.e5p-distintos { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; font-size: 12.5px; max-width: 760px; }
+.e5p-distintos-fila { display: contents; }
+.e5p-suyo { color: var(--pl-turquesa-hondo, #0B8A7E); font-weight: 600; }
+.e5p-gris { color: var(--pl-gris, #5F6B7A); }
+
+/* E5e2 · Asignación de cuentas (maqueta E5 estado 2, calco de ERP10) */
+.e5e { display: flex; flex-direction: column; gap: 8px; }
+.e5e-campo { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.e5e-campo[data-cambiada="si"] .e5e-caja { box-shadow: inset 3px 0 0 #0F8A6E; }
+.e5e-campo[data-aun-no="si"] input::placeholder { color: #B7C0CA; }
+.e5e-caja { position: relative; display: flex; align-items: center; min-width: 0; flex: 1 1 auto; }
+.e5e-caja input { padding-right: 26px; font-variant-numeric: tabular-nums; }
+.e5e-lupa { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; display: grid; place-items: center;
+  border: 0; background: none; color: #6B7685; cursor: pointer; border-left: 1px solid var(--pl-linea, #DCE3EB); }
+.e5e-lupa:disabled { color: #C9D0D8; cursor: default; }
+.e5e-lupa-izq { position: absolute; left: 8px; color: #6B7685; pointer-events: none; }
+.e5e-serie select { padding-left: 28px; width: 100%; border: 0; background: transparent; font: inherit; height: 100%; }
+.e5e-nombre { flex: 1 1 260px; min-width: 0; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 6px; height: 28px; padding: 0 8px;
+  font: inherit; font-size: 12.5px; color: #3D4652; background: #FAFBFD; }
+.e5e-auto { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.e5e-suplidos { max-width: 640px; }
+.e5e-suplidos .e5e-campo .e5e-caja { flex: 0 0 120px; }
+.e5e-pie { margin: 6px 0 0; font-size: 11px; color: #8A95A3; }
+.e5e .e5p-de[data-origen="empresa"] { background: #E6F4EF; color: #0F6E58; }
+.e5e .e5p-de[data-origen="cambiada"] { background: #FFF4E0; color: #8A5A00; }
+.e5e .e5p-de { margin-left: 6px; }
+.e5e-rej .e5p-rej-titulo { color: #3D4652; }
+.e5e-rej .e5p-rej-barra button { color: #3D4652; cursor: pointer; }
+.e5e-rej .e5p-rej-barra button:disabled { color: #C9D0D8; cursor: default; }
+.e5e-rej td { padding: 5px 8px; font-size: 12.5px; border-bottom: 1px solid #EEF1F5; }
+.e5e-rej tbody tr { cursor: pointer; }
+.e5e-rej tbody tr[data-on="si"] { background: #E8F1FB; }
+.e5e-rej td.e5p-num { text-align: right; }
+.e5e-m { font-family: var(--pl-mono, ui-monospace, monospace); font-size: 12px; }
+.e5e-ficha { display: grid; grid-template-columns: minmax(0, 1fr) 90px 170px 170px; gap: 8px; align-items: end; padding: 8px 10px; background: #FAFBFD; border-top: 1px solid var(--pl-linea, #DCE3EB); }
+.e5e-ficha > .e5p-nota { grid-column: 1 / -1; }
+.e5e-ficha select { width: 100%; border: 0; background: transparent; font: inherit; height: 100%; }
+.e5e-confirma { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; font-size: 12px; color: #8A2A1F; }
+@media (max-width: 900px) {
+  .e5e-auto { grid-template-columns: minmax(0, 1fr) !important; }
+  .e5e-ficha { grid-template-columns: minmax(0, 1fr) 80px; }
+}
+.e5e-rej .e5p-rej-barra .e5e-confirma button { width: auto; height: 24px; padding: 0 10px; display: inline-flex; }
+.e5e-ficha .e5e-caja input { padding-left: 26px; padding-right: 8px; }

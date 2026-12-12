@@ -1,0 +1,6 @@
+# B·Tarjetas (06/12) · La tarjeta llega del banco y entra en su tarjeta de Sumied (por sus 4 últimos); Anny Zerpa,
+# conectada. La 1110 va detrás de la 1100 (read_from), que se pasa antes (no hace nada si ya está). La conexión de
+# Anny y la tarjeta de QBO no hacen nada aquí (no existen esas empresas). Su prueba (ROLLBACK), con la vuelta atrás.
+supabase/migrations/20261211T1100_b_qbo_caixabank_agregador.sql
+supabase/migrations/20261211T1110_b_tarjetas_y_anny_agregador.sql
+supabase/staging/sql/20261211_b_tarjetas_y_anny_agregador_prueba.sql

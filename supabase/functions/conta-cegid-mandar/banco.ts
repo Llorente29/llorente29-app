@@ -5,7 +5,7 @@
 // conta_cobro_cliente.codigo_cliente, como siempre) y la decisión de Julio. Y, de Cegid, solo leyendo, en qué meses
 // tiene factura cada cliente (para la regla 1). Lo usan «banco_leer» y «mandar_banco».
 
-import { claveTarjeta, type CobroBanco, type DecisionBanco, VIAS_QUE_NO_SON_COBRO } from "../_shared/cegidBanco.ts";
+import { claveTarjeta, type CobroBanco, type DecisionBanco, ESTADOS_DEVUELTO, type LineaDecision, VIAS_QUE_NO_SON_COBRO } from "../_shared/cegidBanco.ts";
 import { type ClienteDiezRec, FalloDiezRec, rutaFacturasCliente } from "../_shared/diezRec.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -15,6 +15,9 @@ type Fila = Record<string, unknown>;
 const txt = (v: unknown) => (v == null ? null : String(v).trim() || null);
 /** La fecha de Madrid (AAAA-MM-DD) de un momento. */
 const fechaMadrid = (t: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+
+/** Sin la tabla (antes de la tanda del R23m): ninguna línea. */
+const faltaLaTabla = (e: { code?: string; message?: string }) => String(e.code ?? "") === "42P01" || String(e.code ?? "") === "PGRST205";
 
 async function todas(q: () => Srv): Promise<Fila[]> {
   const r: Fila[] = [];
@@ -28,7 +31,9 @@ async function todas(q: () => Srv): Promise<Fila[]> {
 
 export async function cargarBanco(srv: Srv, companyId: string, accountId: string, mes: string): Promise<CobroBanco[]> {
   const inicio = `${mes}-01`;
-  const bc = await todas(() => srv.from("conta_banco_cobro").select("movement_id, fecha, importe, via, estado, party_id")
+  // K14f · Con las facturas ya hechas que paga cada entrada (paga_facturas): esas no se vuelven a facturar. Si la columna
+  // aún no está (antes de la tanda de la K14f), PARA: sin ella, un cobro que ya tiene factura saldría otra vez.
+  const bc = await todas(() => srv.from("conta_banco_cobro").select("movement_id, fecha, importe, via, estado, party_id, paga_facturas")
     .eq("company_id", companyId).eq("account_id", accountId).eq("mes", inicio).neq("estado", "tarjeta").neq("estado", "no_es_cobro")
     // Respuesta 8 · Lo que no es cobro de un cliente (vía «otra»: devoluciones y abonos de tarjeta) no se lee.
     .not("via", "in", `(${VIAS_QUE_NO_SON_COBRO.join(",")})`));
@@ -41,13 +46,16 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
   const { data: rr } = movs.length ? await srv.from("conta_banco_cobro_recibo").select("movement_id, gc_id, importe").eq("company_id", companyId).in("movement_id", movs) : { data: [] };
   const recibos = (rr ?? []) as Fila[];
   const gcIds = [...new Set(recibos.map((x) => String(x.gc_id)))];
-  const { data: gg } = gcIds.length ? await srv.from("conta_gc_cobro").select("gc_id, fecha, suscripcion_gc_id, descripcion").eq("company_id", companyId).in("gc_id", gcIds) : { data: [] };
+  const { data: gg } = gcIds.length ? await srv.from("conta_gc_cobro").select("gc_id, fecha, suscripcion_gc_id, descripcion, estado").eq("company_id", companyId).in("gc_id", gcIds) : { data: [] };
   const gc = new Map(((gg ?? []) as Fila[]).map((x) => [String(x.gc_id), x]));
   const subs = [...new Set([...gc.values()].map((x) => txt(x.suscripcion_gc_id)).filter((x): x is string => !!x))];
   const { data: ss } = subs.length ? await srv.from("conta_gc_suscripcion").select("gc_id, nombre").eq("company_id", companyId).in("gc_id", subs) : { data: [] };
   const sus = new Map(((ss ?? []) as Fila[]).map((x) => [String(x.gc_id), txt(x.nombre)]));
-  const { data: el } = await srv.from("conta_cegid_concepto_elegido").select("que, gc_id, concepto").eq("company_id", companyId).in("gc_id", [...gcIds, ...subs]);
+  // R21t · Con su «Texto en la factura» (la 20261212T0506).
+  const { data: el, error: eel } = await srv.from("conta_cegid_concepto_elegido").select("que, gc_id, concepto, texto_factura").eq("company_id", companyId).in("gc_id", [...gcIds, ...subs]);
+  if (eel) throw new Error(`no se ha podido leer el concepto elegido: ${eel.message}`);
   const elegido = new Map(((el ?? []) as Fila[]).map((x) => [`${x.que}:${x.gc_id}`, String(x.concepto)]));
+  const textoElegido = new Map(((el ?? []) as Fila[]).map((x) => [`${x.que}:${x.gc_id}`, txt(x.texto_factura)]));
 
   // Tarjeta (K14c): los pagos uno a uno, con su abono. Sin la tabla, ninguno.
   let tarjeta: Fila[] = [];
@@ -61,9 +69,40 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
     const { data } = await srv.from("conta_cobro_cliente").select("party_id, codigo_cliente").eq("company_id", companyId).in("party_id", partes.slice(i, i + 200)).not("codigo_cliente", "is", null);
     for (const x of (data ?? []) as Fila[]) codigo.set(String(x.party_id), Number(x.codigo_cliente));
   }
-  const { data: dd } = await srv.from("conta_banco_decision").select("clave, decision, concepto, cliente, texto, factura, quien, at").eq("company_id", companyId);
+  const { data: dd } = await srv.from("conta_banco_decision").select("*").eq("company_id", companyId);
+  // R23l · Lo que cada decisión paga de facturas que ya existen, factura a factura. Sin la tabla (antes de su tanda), ninguna.
+  const pp = await srv.from("conta_banco_decision_parte").select("clave, factura, cent").eq("company_id", companyId);
+  const pagaDe = new Map<string, { factura: string; cent: number }[]>();
+  for (const x of (pp.error ? [] : (pp.data ?? [])) as Fila[]) {
+    const k = String(x.clave);
+    pagaDe.set(k, [...(pagaDe.get(k) ?? []), { factura: String(x.factura), cent: Number(x.cent) }].sort((a, b) => a.factura.localeCompare(b.factura)));
+  }
+  // R23m · Las líneas de cada decisión de facturar con varias, y la 555 de un suplido recibido. Sin las tablas o columnas, ninguna.
+  // A09 · Con su cantidad, su precio y su retención (la 20261202T1700); antes de esa tanda, sin ellas. Si no se puede leer, para:
+  // un cobro con varias líneas leído sin ellas se mandaría con una sola.
+  let ll = await srv.from("conta_banco_decision_linea").select("clave, n, concepto, texto, cent, cantidad, precio, retencion").eq("company_id", companyId);
+  if (ll.error) ll = await srv.from("conta_banco_decision_linea").select("clave, n, concepto, texto, cent").eq("company_id", companyId);
+  if (ll.error && faltaLaTabla(ll.error)) ll = { data: [], error: null };
+  if (ll.error) throw new Error(`no se han podido leer las líneas de las decisiones del banco: ${ll.error.message}`);
+  const lineas = new Map<string, LineaDecision[]>();
+  for (const x of (ll.data ?? []) as Fila[]) {
+    const k = String(x.clave);
+    lineas.set(k, [...(lineas.get(k) ?? []), { n: Number(x.n), concepto: String(x.concepto), texto: txt(x.texto), cent: Number(x.cent),
+      ...(x.precio != null ? { cantidad: Number(x.cantidad ?? 1), precio: Number(x.precio), retencion: x.retencion === true } : {}) }].sort((a, b) => a.n - b.n));
+  }
+  const cuentasSuplido = new Map<string, string>();
+  const ids = [...new Set(((dd ?? []) as Fila[]).map((x) => txt(x.cuenta_id)).filter((x): x is string => !!x))];
+  if (ids.length) {
+    const { data: cc } = await srv.from("company_account").select("id, code").in("id", ids);
+    for (const x of (cc ?? []) as Fila[]) cuentasSuplido.set(String(x.id), String(x.code));
+  }
   const decision = new Map(((dd ?? []) as Fila[]).map((x) => [String(x.clave), {
     decision: x.decision, concepto: txt(x.concepto), cliente: x.cliente == null ? null : Number(x.cliente), texto: txt(x.texto), factura: txt(x.factura), quien: txt(x.quien), at: txt(x.at),
+    partes: pagaDe.get(String(x.clave)) ?? null,
+    lineas: lineas.get(String(x.clave)) ?? null,
+    cuenta: x.cuenta_id ? cuentasSuplido.get(String(x.cuenta_id)) ?? null : null, titular: txt(x.titular),
+    // R23n · La nota interna de una factura simplificada (sin la columna, antes de su tanda, ninguna).
+    nota: txt(x.nota),
   } as DecisionBanco]));
 
   const cobros: CobroBanco[] = bc.map((x) => {
@@ -71,11 +110,15 @@ export async function cargarBanco(srv: Srv, companyId: string, accountId: string
     return {
       clave, tipo: "banco", movementId: mov, fecha: String(x.fecha), importe: Number(x.importe), via: String(x.via), estado: String(x.estado),
       texto: textos.get(mov) ?? null, codigo: x.party_id ? codigo.get(String(x.party_id)) ?? null : null,
+      pagaFacturas: Array.isArray(x.paga_facturas) ? (x.paga_facturas as unknown[]).map(String).filter(Boolean) : null,
       recibos: recibos.filter((r) => String(r.movement_id) === mov).map((r) => {
         const g = gc.get(String(r.gc_id));
         const s = txt(g?.suscripcion_gc_id);
         return { gcId: String(r.gc_id), importe: Number(r.importe), fecha: String(g?.fecha ?? x.fecha), texto: (s ? sus.get(s) : null) ?? txt(g?.descripcion),
-          elegido: (s ? elegido.get(`suscripcion:${s}`) : elegido.get(`cobro:${r.gc_id}`)) ?? null };
+          elegido: (s ? elegido.get(`suscripcion:${s}`) : elegido.get(`cobro:${r.gc_id}`)) ?? null,
+          textoFactura: (s ? textoElegido.get(`suscripcion:${s}`) : textoElegido.get(`cobro:${r.gc_id}`)) ?? null,
+          // R23x · Un recibo devuelto (QBO, 01/12): lo que lo paga se factura en este mes, no paga la factura de su mes.
+          devuelto: ESTADOS_DEVUELTO.includes(String(g?.estado ?? "")) };
       }),
       decision: decision.get(clave) ?? null,
     };

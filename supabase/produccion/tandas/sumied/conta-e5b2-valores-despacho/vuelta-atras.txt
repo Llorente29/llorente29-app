@@ -1,0 +1,4 @@
+# E5b2 · la vuelta atrás: las cinco funciones desde su respaldo; las empresas que heredaban se quedan con el valor efectivo
+# de ese momento como propio; las columnas otra vez sin NULL; fuera la tabla del despacho y sus funciones.
+cuenta: scripts/conta/produccion/cuentas/e5b2-valores-despacho.sql
+supabase/vuelta-atras/20261216T1610_e5b2_valores_del_despacho.down.sql

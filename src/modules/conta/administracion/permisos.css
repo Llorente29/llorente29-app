@@ -1,0 +1,28 @@
+/* src/modules/conta/administracion/permisos.css
+ * Permisos (05/12) · «Control de accesos del usuario», «Permisos por módulo» e «Informe de accesos», con la forma de
+ * ERP10 (maqueta 18a2) y las piezas de «Mantenimiento de usuarios» (usuarios.css).
+ */
+.acc-copiar { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.acc-copiar select, .acc .adu-fila select { height: 21px; border: 1px solid var(--adu-borde); font-size: 12px; min-width: 160px; }
+.acc-cabeza { margin: 6px 8px 0; }
+.acc-resumen { margin: 6px 0 0; font-weight: 500; color: var(--adu-azul); }
+.acc-cuerpo { display: grid; grid-template-columns: minmax(420px, 3fr) minmax(260px, 2fr); gap: 8px; padding: 0 8px; align-items: start; }
+.acc-tabla { width: 100%; margin: 6px 0; }
+.acc-tabla td { cursor: default; }
+.acc-n { text-align: center; width: 84px; }
+.acc-modulo td { background: #f7f9fb; }
+.acc-apartado td:first-child { padding-left: 22px; }
+.acc-empresas { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.acc-empresas .adu-fila input { width: 180px; height: 19px; border: 1px solid var(--adu-borde); padding: 0 4px; }
+.acc-lista-empresas { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; border: 1px solid #e3e3e3; }
+.acc-lista-empresas li { padding: 1px 6px; border-bottom: 1px solid #f3f3f3; }
+.acc-pie { margin: 8px; font-size: 11px; color: #6b7280; }
+.acc-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 6px 8px; }
+.acc-filtros label { display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: #4b5563; }
+.acc-filtros input, .acc-filtros select { height: 21px; border: 1px solid var(--adu-borde); font-size: 12px; }
+.acc-nivel[data-n='0'] { color: #9ca3af; }
+.acc-nivel[data-n='3'] { color: var(--adu-azul); font-weight: 500; }
+@media print {
+  .adu-barra, .acc-filtros, .acc-pie { display: none; }
+  .acc .adu-lista { width: 100%; margin: 0; }
+}

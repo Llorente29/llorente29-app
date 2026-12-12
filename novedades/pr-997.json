@@ -1,0 +1,29 @@
+[
+ {
+  "id": "997-1",
+  "pr": 997,
+  "fecha": "2026-12-05T22:12:43Z",
+  "producto": "sumied",
+  "apartado": "Administración › Eliminar empresa",
+  "frase": "se elige la empresa, se ve lo que tiene y por qué se puede o no eliminar, y se elimina escribiendo su nombre tal cual.",
+  "ruta": null
+ },
+ {
+  "id": "997-2",
+  "pr": 997,
+  "fecha": "2026-12-05T22:12:43Z",
+  "producto": "sumied",
+  "apartado": "Eliminar empresa",
+  "frase": "solo se elimina una empresa traída con «Importación empresa» que nadie ha tocado; lo demás dice por qué no. Queda apuntado quién, cuándo y cuánto.",
+  "ruta": null
+ },
+ {
+  "id": "997-3",
+  "pr": 997,
+  "fecha": "2026-12-05T22:12:43Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "cada empresa dada de alta lleva su «Eliminar».",
+  "ruta": null
+ }
+]

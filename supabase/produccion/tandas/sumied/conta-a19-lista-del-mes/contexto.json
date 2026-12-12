@@ -1,0 +1,27 @@
+{
+ "_que": "A19 · contexto de producción de la tanda (0500), medido en SOLO LECTURA el 03/12: existen las dos tablas que cambia (conta_recibo_control, 573 filas; conta_recibo_control_evento, 581) y la función que reemplaza con la misma firma (conta_recibos_control_igualar(uuid,text), de la 20261129T0733); no existen conta_lista_del_mes ni conta_recibo_estado_en_palabras; nada en el camino del pedido; la 0500 no está en el historial. Diciembre de QBO el mismo día: 216 recibos (mandado 2, previsto 214), 342 líneas, 2558339 céntimos (6 de ellos, 7 líneas y 44165 céntimos, sin nada ya en GoCardless); GoCardless tiene 339 cuotas de diciembre (212 clientes de GoCardless, 2550239 céntimos), 4 sin cliente (36065, en «Pendiente de revisar»). Lo devuelto de noviembre sin pagar con cliente: 38 cuotas de 26 clientes, 366630 céntimos.",
+ "medido": "2026-12-03T05:00Z",
+ "tanda": {
+  "supabase/migrations/20261203T0500_a19_lista_del_mes.sql": "aee1b38baabde833f5ba5bcd719d14b9"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_recibo_control",
+   "public.conta_recibo_control_evento"
+  ],
+  "funciones": [
+   "public.conta_recibos_control_igualar(uuid,text)"
+  ],
+  "filas": {
+   "public.conta_recibo_control": 573,
+   "public.conta_recibo_control_evento": 581
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

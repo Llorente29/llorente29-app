@@ -1,0 +1,5 @@
+# R23f · La relación de cobros y facturas: la 1600 y sus dos pruebas en ROLLBACK, cada una en su sesión (cobros inventados de
+# las tres vías; y el disparador de la emisión con el tiempo de emitir de una vez un lote del tamaño de noviembre).
+supabase/migrations/20261130T1600_r23f_relacion_del_mes.sql
+supabase/staging/sql/20261130_r23f_relacion_del_mes_prueba.sql
+supabase/staging/sql/20261130_r23f_tiempo_de_emitir_prueba.sql

@@ -1,0 +1,4 @@
+# Foodint · los dos contraasientos del banco con la fecha de su anulado (Julio, 08/12). La 0300 no se aplica en staging (son
+# datos de producción: en staging no existe la empresa); su prueba la crea con todo inventado, la aplica, mira lo que deja,
+# la pasa otra vez, ejecuta la vuelta atrás y otra vez delante, en ROLLBACK.
+supabase/staging/sql/20261216_foodint_contraasientos_misma_fecha_prueba.sql

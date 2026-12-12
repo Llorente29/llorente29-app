@@ -1,0 +1,3 @@
+# A17 · la vuelta atrás de la 0910: fuera la decisión que puso y su pendiente, otra vez abierto (antes el cobro no tenía decisión).
+cuenta: scripts/conta/produccion/cuentas/a17-ya-existian.sql
+supabase/vuelta-atras/20261203T0910_a17_pago_1_2746.down.sql

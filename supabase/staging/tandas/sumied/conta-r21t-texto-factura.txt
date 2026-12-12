@@ -1,0 +1,3 @@
+# R21t · «Texto en la factura»: la 0506 cambia una función (DROP + CREATE: solo en ROLLBACK desde la rama) y la prueba detrás.
+supabase/migrations/20261212T0506_r21t_texto_en_la_factura.sql
+supabase/staging/sql/20261212_r21t_texto_en_la_factura_prueba.sql

@@ -1,0 +1,19 @@
+{
+ "_que": "E9b · paso 3 · contexto medido en PRODUCCIÓN en SOLO LECTURA el 10/12 a las 16:50 (Madrid): no existe conta_recibos_control_rehacer(uuid,text); existen las que llama, conta_recibos_control_igualar(uuid,text) (md5 de prosrc 17e6cb79523520461d7c296b7263c8eb, la de la 20261210T0624, solo para el servicio) y _conta_banco_cobro_empresa(uuid) (la de la 20261210T1318); conta_banco_cobro tiene recargo, cobro, mes y estado (lo que lee la pantalla). La 1700 no está en el historial. Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-10T15:50Z",
+ "tanda": {
+  "supabase/migrations/20261210T1700_e9b3b_recibos_al_guardar.sql": "a815fa9e61b49525b65d092be5024655"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

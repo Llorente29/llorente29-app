@@ -1,0 +1,29 @@
+[
+ {
+  "id": "974-1",
+  "pr": 974,
+  "fecha": "2026-12-04T23:22:59Z",
+  "producto": "sumied",
+  "apartado": "Recibidas",
+  "frase": "las facturas de un proveedor que venía de ERP10 se proponen solas, a la subcuenta de gasto que ese proveedor usaba en ERP10 (62900022, 62300000…). Ya no salen «No encaja: le falta el tipo de gasto».",
+  "ruta": null
+ },
+ {
+  "id": "974-2",
+  "pr": 974,
+  "fecha": "2026-12-04T23:22:59Z",
+  "producto": "sumied",
+  "apartado": "Ficha del proveedor",
+  "frase": "la «Subcuenta de gasto» y el tipo de gasto vienen rellenos de lo traído. Si sus facturas iban a varias cuentas, se pone la de más facturas y el historial del plan lo cuenta.",
+  "ruta": null
+ },
+ {
+  "id": "974-3",
+  "pr": 974,
+  "fecha": "2026-12-04T23:22:59Z",
+  "producto": "sumied",
+  "apartado": "Traer de otro programa",
+  "frase": "al dar por buena una carga (también la de «Traer lo nuevo» de cada mes), cada proveedor nuevo recibe lo suyo. Lo que ya tenga en su ficha no se toca.",
+  "ruta": null
+ }
+]

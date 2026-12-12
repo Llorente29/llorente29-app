@@ -1,0 +1,23 @@
+{
+ "_que": "A20n/A20o · contexto de producción (1400, 1500), medido en SOLO LECTURA el 04/12 a las 08:05: _conta_gc_asientos_plan es la de la X33b (factura por conta_gc_cobro_factura, «Sin factura atada»); conta_gc_asientos_preparar, la de la A20l. Con el cliente por la factura, los 278 cobros de GoCardless de noviembre de QBO tienen cliente, 430 y factura, salvo los 4 devueltos de MONTI (411,40 €, sin factura). conta_gc_devolucion no está. La 1400 y la 1500 no están en el historial (el real de la 1400 del 04/12 07:33 se canceló antes de aprobarse). Nada en el camino del pedido.",
+ "medido": "2026-12-04T07:05Z",
+ "tanda": {
+  "supabase/migrations/20261209T1400_a20n_gc_cliente_por_factura.sql": "d55198e409bdd594dc5abd9e202a18f5",
+  "supabase/migrations/20261209T1500_a20o_gc_devoluciones.sql": "0f2ed8094665d805d1028e9941a919ca"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_gc_asientos_plan(uuid,date)",
+   "public.conta_gc_asientos_preparar(uuid,date,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

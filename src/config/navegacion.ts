@@ -206,6 +206,16 @@ export const CONTA = {
     pendientesDiez: 'libros/diario/pendientes-diez',
     /** N07 · «Traer de ERP10»: ruta propia, como Pendientes de Diez, para no chocar con un asiento. */
     traerErp10: 'libros/diario/traer-erp10',
+    /** Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10). */
+    adminUsuarios: 'administracion/usuarios',
+    /** Permisos (05/12) · «Control de accesos del usuario», «Permisos por módulo» e «Informe de accesos». */
+    adminPermisos: 'administracion/permisos',
+    adminPermisosModulo: 'administracion/permisos-modulo',
+    adminInformeAccesos: 'administracion/informe-accesos',
+    /** Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho (<dirección>.sumied.com). */
+    adminConfiguracion: 'administracion/configuracion',
+    /** E7a · Despacho › Empresas: las empresas del despacho, con su ficha (maqueta E7, estado 3). */
+    despachoEmpresas: 'despacho/empresas',
     /** Un área de Libros y su primera acción (C05). */
     librosArea: 'libros/:area',
     /** Una acción de un área de Libros (C05): balance, sumas y saldos, libro registro… */
@@ -281,6 +291,16 @@ export const CONTA = {
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
+    /** E9b · Facturación › «Recibos y cobros» (maqueta E9): lo que cada cliente tiene que pagar en el mes y cómo va su cobro. */
+    recibosCobros: 'ventas/recibos-y-cobros',
+    /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
+    importarEmpresa: 'administracion/importacion-empresa',
+    /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */
+    eliminarEmpresa: 'administracion/eliminar-empresa',
+    /** A19 · «Cobros del mes», quitada en A19c (03/12): la dirección de antes lleva al Inicio de Clientes y cuotas (module.tsx). */
+    elMesGestoria: 'ventas/clientes-y-cuotas/el-mes',
+    // R23h · «Datos de los clientes»: la ficha de cada cliente, comparando Bitrix24, Cegid y GoCardless (desde Clientes).
+    datosClientes: 'ventas/clientes-y-cuotas/datos-de-los-clientes',
     liquidacionPlataforma: 'ventas/liquidaciones/plataforma/:clave',
     /** S01j·2 · La ficha de UNA liquidación de plataforma: sus cifras, su factura de comisión y el correo del que salió. */
     liquidacionFicha: 'ventas/liquidaciones/liquidacion/:id',
@@ -290,6 +310,8 @@ export const CONTA = {
     bancos: 'bancos',
     /** X29 · Conciliar: la Gestión de extractos bancarios de ERP10 (maqueta nucleo_23). */
     conciliar: 'bancos/conciliar',
+    /** A22 · «Banco sin justificante»: cada movimiento con su factura o su documento, y la tarea de Bitrix24. */
+    sinJustificante: 'bancos/sin-justificante',
     /** Una pestaña de Bancos, o una de sus acciones (subir, hecho-por-folvy). */
     bancosPestana: 'bancos/:pestana',
     /** M01 · La muestra de las tres piezas comunes, con datos inventados. Solo fuera de producción (module.tsx). */
@@ -298,6 +320,12 @@ export const CONTA = {
     sistemaDiseno: 'ajustes/sistema-diseno',
     /** S01 · Contabilidad › Definiciones › Analítica: los ejes de la empresa (conta_eje_analitico). */
     analitica: 'ajustes/analitica',
+    /** E5b · Contabilidad › Definiciones › Parámetros: «Parámetros de empresa» de ERP10, con sus tres pestañas. */
+    parametros: 'ajustes/parametros',
+    /** E6p · Contabilidad › Listados › Analítica › Análisis (maqueta E6, estados 7 y a): Resumen y Cuenta de resultados. */
+    analisis: 'listados/analitica/analisis',
+    /** E5a · Contabilidad › Definiciones › Series: «Series de asientos» de ERP10 (conta_serie_asiento). */
+    seriesAsiento: 'ajustes/series',
     /** I01b · Impuestos › Calendario (tablero 8). */
     impuestos: 'impuestos',
     /** I01b · Una pestaña de Impuestos: presentados, sociedades, certificados. */
@@ -426,6 +454,9 @@ export const rutaTablasGenerales = (tabla?: string): string =>
 export const rutaAltaEmpresa = (): string => rutaConta(CONTA.rutas.alta)
 export const rutaAjustes = (entrada?: string): string => (entrada ? rutaConta(CONTA.rutas.ajustesEntrada, { entrada }) : rutaConta(CONTA.rutas.empresa))
 export const rutaPlan = (): string => rutaConta(CONTA.rutas.plan)
+/** E5b · «Parámetros de empresa», en su pestaña Parametrización (o la que se pida). */
+export const rutaParametros = (pestana?: 'parametrizacion' | 'predefinidas' | 'asignacion'): string =>
+  `${rutaConta(CONTA.rutas.parametros)}${pestana ? `?pestana=${pestana}` : ''}`
 export const rutaPlanSitio = (): string => rutaConta(CONTA.rutas.planSitio)
 export const rutaMayor = (codigo: string): string => rutaConta(CONTA.rutas.mayor, { codigo })
 export const rutaTerceros = (filtro?: string): string => `${rutaConta(CONTA.rutas.terceros)}${filtro ? `?ver=${encodeURIComponent(filtro)}` : ''}`
@@ -517,6 +548,8 @@ export const rutaFacturasCuotas = (empresa?: string | null, mes?: string | null)
   const t = q.toString()
   return `${rutaConta(CONTA.rutas.facturasCuotas)}${t ? `?${t}` : ''}`
 }
+/** E9b · «Recibos y cobros». */
+export const rutaRecibosCobros = (): string => rutaConta(CONTA.rutas.recibosCobros)
 export const rutaFacturarMes = (empresa?: string | null, mes?: string | null): string => {
   const q = new URLSearchParams()
   if (empresa) q.set('empresa', empresa)
@@ -524,6 +557,9 @@ export const rutaFacturarMes = (empresa?: string | null, mes?: string | null): s
   const t = q.toString()
   return `${rutaConta(CONTA.rutas.facturarMes)}${t ? `?${t}` : ''}`
 }
+/** R23h · «Datos de los clientes» de una empresa. */
+export const rutaDatosClientes = (empresa?: string | null): string =>
+  `${rutaConta(CONTA.rutas.datosClientes)}${empresa ? `?${new URLSearchParams({ empresa })}` : ''}`
 export const rutaClienteGestoria = (cliente: string, empresa: string | null): string =>
   `${rutaConta(CONTA.rutas.clienteGestoria)}/${cliente}${empresa ? `?${new URLSearchParams({ empresa })}` : ''}`
 export const rutaLiquidacion = (liqId: string): string => rutaConta(CONTA.rutas.liquidacion, { liqId })

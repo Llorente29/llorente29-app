@@ -1,0 +1,23 @@
+{
+ "_que": "MFC · una marca con varias subcuentas de ventas · contexto medido en PRODUCCIÓN en solo lectura (por el conector, con la consulta de analizar.mjs sql-contexto): existen _conta_informe_apuntes (md5 de su definición f5102ad0…, igual que en main) y _journal_entry_validar (6bd160df…), que la 1130 cambia con la misma firma y respaldo; lo demás no existe. Ninguna tabla que exista se cierra. La 1131 solo inserta en la tabla nueva. Nada en el camino del pedido.",
+ "medido": "2026-12-08T13:40Z",
+ "tanda": {
+  "supabase/migrations/20261216T1130_mfc_marca_varias_subcuentas.sql": "bf79be59ef0331738153f56aad6e1c56",
+  "supabase/migrations/20261216T1131_mfc_subcuentas_de_la_70000011.sql": "446fca82b6dfddc6fbb8b2a773d45cf1"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_informe_apuntes(uuid,date,date)",
+   "public._journal_entry_validar(uuid,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

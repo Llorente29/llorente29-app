@@ -1,0 +1,20 @@
+[
+ {
+  "id": "954-1",
+  "pr": 954,
+  "fecha": "2026-12-04T06:53:33Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "los cobros de GoCardless ya facturados se contabilizan contra el cliente de su factura.",
+  "ruta": null
+ },
+ {
+  "id": "954-2",
+  "pr": 954,
+  "fecha": "2026-12-04T06:53:33Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "un cobro de GoCardless devuelto se apunta con su devolución en el día en que se devolvió, y no cuenta en el cuadre con lo facturado.",
+  "ruta": null
+ }
+]

@@ -1,0 +1,29 @@
+{
+ "_que": "X38 · Lo que sale a ERP10, atado a su empresa de ERP10 · contexto medido en producción en SOLO LECTURA el 02/12: conta_erp10_envio 0 filas, conta_erp10_salida_lote 0 filas; conta_erp10_salida_empresa con su columna nueva es_pruebas y una función nueva (conta_erp10_salida_pruebas); conta_erp10_salida_poner con md5 de prosrc 36448b933e48781d1071b8cb9300d8a0 (se respalda antes de cambiarla, misma firma). La 2310 añade dos columnas que admiten nulos, una tabla, una función y dos disparadores antes de insertar, y cambia salida_poner; con su prueba de staging. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-02T23:10Z",
+ "tanda": {
+  "supabase/migrations/20261202T2310_x38_salido_por_empresa_erp10.sql": "fca5b1824881c187b02a552154239751"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_envio",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_erp10_salida_lote"
+  ],
+  "funciones": [
+   "public.conta_erp10_salida_poner(uuid,boolean,text,integer,date,text)"
+  ],
+  "filas": {
+   "public.conta_erp10_envio": 0,
+   "public.conta_erp10_salida_lote": 0,
+   "public.conta_erp10_salida_empresa": 3
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

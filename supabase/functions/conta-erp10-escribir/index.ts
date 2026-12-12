@@ -17,7 +17,8 @@
 // ERP10 va a su partida. Así nada sale dos veces, aunque se pulse dos veces o se corte a la mitad.
 //
 // Las reglas de la respuesta X10 · 2, POR CLASE (recibidas y emitidas, cada una lo suyo):
-//   · solo las sociedades de la lista cerrada, con su NIF comprobado (el cliente de ERP10);
+//   · X38: cualquier sociedad con la salida a ERP10 encendida y su código de empresa en Ajustes, con su NIF comprobado contra
+//     el de la empresa de ERP10 (el cliente de ERP10): si no coincide, para y lo dice;
 //   · la PRIMERA de cada clase en cada sociedad, sola; el resto, solo después de comprobarla en el
 //     paso 3 (un «Darlo por igualado» posterior a esa primera);
 //   · lo que entra no se puede borrar por aquí (no hay DELETE en la API).
@@ -33,13 +34,15 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { loQueSaleDesdeLaBase, pedidasDelCuerpo } from "../_shared/erp10DesdeLaBase.ts";
-import { leerLaBase, puertosDelServidor } from "../_shared/erp10Puerto.ts";
-import { sacarYApuntar } from "../_shared/erp10Sacar.ts";
+import { leerLaBase, puertosDelServidor, subclaseProbada } from "../_shared/erp10Puerto.ts";
+import { apartarSubclase, sacarYApuntar } from "../_shared/erp10Sacar.ts";
+import { subclaseDe, type Subclase } from "../_shared/erp10Escribir.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOPE_MS = 40_000;
+const POR_LLAMADA = 3;
 const EN_LA_DEMO = "En la demo no se escribe en ERP10.";
 type Clase = "recibida" | "emitida" | "asiento" | "dia";
 const PRIMERA: Record<Clase, string> = {
@@ -82,6 +85,12 @@ Deno.serve(async (req) => {
   if (admin !== true) return json({ error: "Solo un administrador de la cuenta saca a ERP10." }, 403);
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   if (!(await cuentaPuedeSalir(srv, co.account_id))) return json({ error: EN_LA_DEMO, demo: true }, 409);
+  // X38 · Sale a la empresa de ERP10 que dice Ajustes (la salida a ERP10), encendida y con su código.
+  const { data: z, error: ez } = await srv.from("conta_erp10_salida_empresa").select("encendida, codigo_erp10").eq("company_id", companyId).eq("account_id", co.account_id).maybeSingle();
+  if (ez) return json({ error: `no se ha podido leer la salida a ERP10: ${ez.message}` }, 500);
+  if (!z?.encendida || !String(z.codigo_erp10 ?? "").trim()) {
+    return json({ error: "La salida a ERP10 de esta sociedad está apagada o no tiene código de empresa: enciéndela y pon el código en Ajustes de la salida a ERP10." }, 409);
+  }
 
   // Lo que sale ese mes, DESDE LA BASE, con la sesión de quien pulsa (las mismas funciones que la pantalla).
   let base;
@@ -108,13 +117,26 @@ Deno.serve(async (req) => {
     }
   }
 
+  // A28 · Y por subclase (una recibida con retención): la primera, sola entre las suyas, aunque ya hayan salido recibidas; las
+  // demás, después de comprobarla en el paso 3. Las apartadas vuelven sin mandarse, con su porqué; lo demás sale. Sin columna
+  // nueva: se reconoce por la 4751 de su asiento (_shared/erp10Puerto.ts).
+  for (const sub of new Set(base.salen.map((x) => subclaseDe(x)).filter((x): x is Subclase => !!x))) {
+    let a;
+    try { a = apartarSubclase(base.salen, sub, await subclaseProbada(srv, { accountId: co.account_id, companyId }, sub)); }
+    catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
+    base = { ...base, salen: a.salen, noSalen: [...base.noSalen, ...a.apartadas] };
+  }
+
   try {
     // X10f · La misma pieza que la cola (_shared/erp10Sacar.ts y erp10Puerto.ts): aquí, «a mano» y apuntado con la sesión de quien pulsa.
     const puertos = await puertosDelServidor(srv, { accountId: co.account_id, companyId, quien, como: "a_mano", apuntaCon: sb });
-    if (!puertos) return json({ error: "Esta sociedad no está conectada con ERP10: pon su código de empresa en «Conexión con ERP10»." }, 404);
-    const { resultados, quedan, sinApuntar: apuntado } = await sacarYApuntar(base, puertos(mes), () => Date.now() - t0 > TOPE_MS);
+    if (!puertos) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
+    // A20y · Además del tiempo, como mucho POR_LLAMADA facturas por llamada: cada PDF se lee y se comprime aquí, y con 7
+    // de 3,9 MB la función pasó de su límite de memoria y CPU (546 WORKER_LIMIT, QBO 04/12) y cortó una a medias.
+    let vistas = 0;
+    const { resultados, quedan, sinApuntar: apuntado } = await sacarYApuntar(base, puertos(mes), () => vistas++ >= POR_LLAMADA || Date.now() - t0 > TOPE_MS);
     console.log(JSON.stringify({ pedidas: pedidas.length, en_erp10: resultados.filter((r) => r.estado === "en_erp10").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, quedan: quedan.length }));
-    return json({ ok: true, resultados, quedan, sinApuntar: apuntado });
+    return json({ ok: true, resultados, quedan, sinApuntar: apuntado, empresa: String(z.codigo_erp10).trim() });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.log(JSON.stringify({ fallo: e instanceof FrenoErp10 ? "freno" : "erp10" }));

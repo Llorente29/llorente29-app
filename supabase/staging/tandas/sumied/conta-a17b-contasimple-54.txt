@@ -1,0 +1,5 @@
+# A17b · la prueba en ROLLBACK de la 1010 (la cuenta y la empresa de QBO, con el cobro del 13/11 del 54, sus tres líneas mandadas,
+# la 3/123 y la 1/2534, inventados, creados dentro de la transacción; Contasimple, la relación y «Emitir» en seco antes y después,
+# la guarda, otra vez y la vuelta atrás exacta).
+supabase/migrations/20261203T1010_a17b_contasimple_54.sql
+supabase/staging/sql/20261203_a17b_contasimple_54_prueba.sql

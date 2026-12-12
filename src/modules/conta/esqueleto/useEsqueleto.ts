@@ -14,7 +14,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { guardarPreferencias, leerContexto, leerPreferencias } from '@/modules/conta/services/esqueletoService'
 import { DE_SERIE, deNavegador, type Preferencias } from './preferencias'
-import type { Contexto } from './productos'
+import type { Analitica, Contexto } from './productos'
+import { analiticaSabida } from './analiticaSabida'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
 
@@ -74,9 +75,15 @@ export function refrescarContextoEsqueleto(): void {
   window.dispatchEvent(new Event(EVENTO_CONTEXTO))
 }
 
-export function useContextoEsqueleto(accountId: string | null, companyId: string | null) {
+/**
+ * `empresaSabida` (D6b): si ya se sabe cuál es la empresa (la lista de empresas ha llegado). Mientras no, `companyId`
+ * llega en blanco aunque vaya a haber una, y lo de la empresa (la analítica) no se da por sabido.
+ */
+export function useContextoEsqueleto(accountId: string | null, companyId: string | null, empresaSabida = true) {
   const clave = accountId ? `${accountId}:${companyId ?? ''}` : null
   const [estado, setEstado] = useState<{ clave: string | null; ctx: Contexto; error: string | null }>({ clave: null, ctx: CONTEXTO_VACIO, error: null })
+  // F25 · La analítica llega antes que el resto del contexto (leerContexto la dice en cuanto la sabe).
+  const [temprana, setTemprana] = useState<{ clave: string; analitica: Analitica | null } | null>(null)
   const [vuelta, setVuelta] = useState(0)
   useEffect(() => {
     const f = () => setVuelta((v) => v + 1)
@@ -86,12 +93,21 @@ export function useContextoEsqueleto(accountId: string | null, companyId: string
   useEffect(() => {
     if (!accountId || !clave) return
     let vivo = true
-    leerContexto(accountId, companyId)
+    leerContexto(accountId, companyId, (analitica) => { if (vivo) setTemprana({ clave, analitica }) })
       .then((ctx) => { if (vivo) setEstado({ clave, ctx, error: null }) })
       .catch((e: unknown) => { if (vivo) setEstado({ clave, ctx: CONTEXTO_VACIO, error: e instanceof Error ? e.message : String(e) }) })
     return () => { vivo = false }
   }, [accountId, companyId, clave, vuelta])
   const alDia = estado.clave === clave
   // listo: ya se sabe lo de esta empresa (hasta entonces, lo de hostelería ni sale ni se niega).
-  return { ctx: alDia ? estado.ctx : CONTEXTO_VACIO, error: alDia ? estado.error : null, listo: alDia && estado.error === null }
+  const deTemprana = temprana && temprana.clave === clave ? temprana : null
+  return {
+    ctx: alDia ? estado.ctx : CONTEXTO_VACIO, error: alDia ? estado.error : null, listo: alDia && estado.error === null,
+    /**
+     * F25 · Los ejes de analítica de esta empresa y si ya se saben: en cuanto se leen (antes que el resto del
+     * contexto), o al acabar de leerlo (también si falla: entonces null, «como antes del S01»).
+     */
+    // D6b · Y solo con la empresa ya sabida (analiticaSabida.ts): si no, al llegar la empresa pasaba de sabida a no sabida.
+    analitica: analiticaSabida({ empresaSabida, alDia, error: estado.error, delContexto: estado.ctx.analitica, temprana: deTemprana }),
+  }
 }

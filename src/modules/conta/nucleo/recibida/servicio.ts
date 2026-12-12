@@ -18,6 +18,7 @@
 //     la guarda).
 
 import { rpc, tabla } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
 import { cargarContexto } from '@/modules/conta/services/propuestasLibroService'
 import type { Apunte } from '@/modules/conta/lib/cuentasProveedor'
@@ -54,9 +55,10 @@ export interface DelProveedor {
 
 /** K08 · Las subcuentas de proveedores y acreedores de la empresa (400/410) y sus cifras: para decir cuál le tocará a uno nuevo. */
 export async function subcuentasDeProveedores(accountId: string, companyId: string): Promise<{ ocupados: Set<string>; digitos: number }> {
-  const { data, error } = await tabla('company_account').select('code').eq('account_id', accountId).eq('company_id', companyId).or('code.like.400%,code.like.410%')
-  if (error) throw new Error(`No se han podido leer las cuentas de proveedores: ${error.message}`)
-  const ocupados = new Set(((data ?? []) as Fila[]).map((x) => String(x.code)))
+  // A25: todas, aunque pasen de 1.000 (si no, la «siguiente libre» podría estar ya cogida).
+  const filas = await leerTodas<Fila>((a, b) => tabla('company_account').select('code').eq('account_id', accountId).eq('company_id', companyId).or('code.like.400%,code.like.410%')
+    .order('id').range(a, b), 'las cuentas de proveedores')
+  const ocupados = new Set(filas.map((x) => String(x.code)))
   const digitos = [...ocupados].find((c) => /^\d+$/.test(c))?.length ?? 8
   return { ocupados, digitos }
 }
@@ -226,9 +228,9 @@ export async function noEsLaMisma(invoiceId: string, otraId: string, motivo: str
  * (lo de siempre), después el resto (el inmovilizado 21x, la 480…). Sin grupos ni cerradas.
  */
 export async function cuentasDeContrapartida(accountId: string, companyId: string): Promise<{ codigo: string; nombre: string }[]> {
-  const { data, error } = await tabla('company_account').select('code, name, kind, status').eq('account_id', accountId).eq('company_id', companyId)
-  if (error) throw new Error(`No se han podido leer las cuentas: ${error.message}`)
-  return ((data ?? []) as Fila[])
+  // A25: el plan entero, aunque pase de 1.000 cuentas.
+  const filas = await leerTodas<Fila>((a, b) => tabla('company_account').select('code, name, kind, status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las cuentas')
+  return filas
     .filter((x) => x.kind !== 'group' && x.status !== 'cerrada' && String(x.code).length >= 8)
     .map((x) => ({ codigo: String(x.code), nombre: String(x.name) }))
     .sort((a, b) => Number(!a.codigo.startsWith('6')) - Number(!b.codigo.startsWith('6')) || a.codigo.localeCompare(b.codigo))
@@ -236,10 +238,9 @@ export async function cuentasDeContrapartida(accountId: string, companyId: strin
 
 /** K10 · El código de cada proveedor en la empresa (su subcuenta: company_account_link, papel «principal»), para buscarlo por él. */
 export async function codigosDeProveedores(accountId: string, companyId: string): Promise<Map<string, string>> {
-  const { data, error } = await tabla('company_account_link').select('entity_id, company_account:company_account_id(code)')
-    .eq('account_id', accountId).eq('company_id', companyId).eq('entity', 'supplier').eq('role', 'principal')
-  if (error) throw new Error(`No se han podido leer los códigos de los proveedores: ${error.message}`)
-  return new Map(((data ?? []) as Fila[]).map((x) => [String(x.entity_id), String((x.company_account as Fila | null)?.code ?? '')]))
+  const filas = await leerTodas<Fila>((a, b) => tabla('company_account_link').select('entity_id, company_account:company_account_id(code)')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('entity', 'supplier').eq('role', 'principal').order('id').range(a, b), 'los códigos de los proveedores')
+  return new Map(filas.map((x) => [String(x.entity_id), String((x.company_account as Fila | null)?.code ?? '')]))
 }
 
 // ── K10b · La cabecera de la recibida ─────────────────────────────────────────
@@ -325,6 +326,9 @@ export interface OtrosDatos {
   no347: boolean
   /** 0 a 100; 100 si no se dijo. */
   ivaDeducible: number
+  /** K13r · El % deducible escrito en la factura (null: no se dijo) y la casilla «Prorrata I.V.A.» (null: la base aún sin la 0950). */
+  ivaDeduciblePropio: number | null
+  prorrata: boolean | null
   /** K11b · Las fechas contable y fiscal escritas en la factura (K11f1: accounting_date y deduct_from); null = las de siempre. */
   fechaContable: string | null
   fechaFiscal: string | null
@@ -333,9 +337,15 @@ export interface OtrosDatos {
 
 /** «Otros datos» de una recibida y los datos de sus líneas de gasto. */
 export async function otrosDatosDeLaFactura(accountId: string, invoiceId: string): Promise<OtrosDatos> {
+  const CAMPOS = 'invoice_type, regime_key, exclude_from_vat_return, deduction_rectification, exclude_from_347, vat_deductible_pct, accounting_date, deduct_from'
+  // K13r · Con la casilla de la prorrata (0950); sin ella en la base, lo de antes.
+  const cabecera = async () => {
+    const con = await tabla('supplier_invoice').select(`${CAMPOS}, vat_prorrata`).eq('account_id', accountId).eq('id', invoiceId).maybeSingle()
+    if (!con.error || !/vat_prorrata|does not exist|could not find/i.test(con.error.message)) return { ...con, conProrrata: true }
+    return { ...(await tabla('supplier_invoice').select(CAMPOS).eq('account_id', accountId).eq('id', invoiceId).maybeSingle()), conProrrata: false }
+  }
   const [f, d, def] = await Promise.all([
-    tabla('supplier_invoice').select('invoice_type, regime_key, exclude_from_vat_return, deduction_rectification, exclude_from_347, vat_deductible_pct, accounting_date, deduct_from')
-      .eq('account_id', accountId).eq('id', invoiceId).maybeSingle(),
+    cabecera(),
     tabla('supplier_invoice_expense_dato').select('position, concept, brand_id, channel_id').eq('account_id', accountId).eq('supplier_invoice_id', invoiceId).order('position'),
     rpc<Fila | null>('conta_recibida_por_defecto', { p_invoice: invoiceId }),
   ])
@@ -347,7 +357,9 @@ export async function otrosDatosDeLaFactura(accountId: string, invoiceId: string
     tipoFactura: s(x.invoice_type) ?? s(def?.tipo_factura) ?? 'F1', claveRegimen: s(x.regime_key) ?? s(def?.clave_regimen) ?? '01',
     tipoElegido: !!s(x.invoice_type), claveElegida: !!s(x.regime_key),
     noIva: x.exclude_from_vat_return === true, rectificacion: x.deduction_rectification === true, no347: x.exclude_from_347 === true,
-    ivaDeducible: pct, fechaContable: s(x.accounting_date), fechaFiscal: s(x.deduct_from),
+    ivaDeducible: pct, ivaDeduciblePropio: x.vat_deductible_pct === null || x.vat_deductible_pct === undefined ? null : Number(x.vat_deductible_pct),
+    prorrata: f.conProrrata ? x.vat_prorrata === true : null,
+    fechaContable: s(x.accounting_date), fechaFiscal: s(x.deduct_from),
     lineas: ((d.data ?? []) as Fila[]).map((l) => ({ posicion: Number(l.position), concepto: s(l.concept), marcaId: s(l.brand_id), canalId: s(l.channel_id) })),
   }
 }
@@ -361,4 +373,29 @@ export async function guardarOtrosDatos(invoiceId: string, cambios: {
 }, quien: string | null): Promise<{ texto: string; asientoQuitado: boolean }> {
   const r = await rpc<Fila>('conta_recibida_otros_datos', { p_invoice: invoiceId, p_cambios: cambios, p_quien_nombre: quien })
   return { texto: String(r.texto ?? 'Guardado.'), asientoQuitado: r.asiento_quitado === true }
+}
+
+// ── K13 · El código corto de los locales, marcas y plataformas (20261123T2347) ──
+
+export type TablaCodigo = 'locations' | 'brand' | 'sales_channel'
+export interface CodigoCorto { tabla: TablaCodigo; id: string; codigo: string; origen: 'propuesto' | 'a_mano' | 'erp10' }
+
+/**
+ * Los códigos cortos de la cuenta (conta_codigos_cortos: antes pone el propuesto a lo que aún no tiene). Si la base aún no
+ * tiene la 2347, ninguno: la analítica se sigue eligiendo por la lupa, por el nombre.
+ */
+export async function leerCodigosCortos(accountId: string): Promise<CodigoCorto[]> {
+  try {
+    const filas = await rpc<Fila[]>('conta_codigos_cortos', { p_cuenta: accountId })
+    return (filas ?? []).map((f) => ({ tabla: String(f.tabla) as TablaCodigo, id: String(f.id), codigo: String(f.codigo), origen: String(f.origen) as CodigoCorto['origen'] }))
+  } catch (e) {
+    if (/conta_codigos_cortos|PGRST202|42883/.test(String((e as Error)?.message ?? e))) return []
+    throw e
+  }
+}
+
+/** Cambia a mano el código corto (vacío: vuelve al propuesto). Devuelve el texto para la pantalla. */
+export async function ponerCodigoCorto(tabla: TablaCodigo, id: string, codigo: string): Promise<{ codigo: string | null; texto: string }> {
+  const r = await rpc<Fila>('conta_codigo_corto_poner', { p_tabla: tabla, p_id: id, p_codigo: codigo })
+  return { codigo: s(r.codigo), texto: String(r.texto ?? 'Guardado.') }
 }

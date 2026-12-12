@@ -33,6 +33,9 @@ name: Aplicar SQL en PRODUCCIÓN (contabilidad)
 #   · CAMINO DEL PEDIDO = tablas que EXISTEN y están en CAMINO_TABLAS, las
 #     funciones de CAMINO_FUNCIONES y las que esas tablas disparan o llama un
 #     cron. Una tabla que crea la propia tanda no lo es, se llame como se llame.
+#     Los permisos (#995) van en el camino: conta_acceso, conta_acceso_recurso,
+#     las _acc_* y conta_antes_de_cada_peticion deciden, antes de CADA
+#     petición de la API (también los pedidos de Folvy), si se deja pasar.
 #   · Modo «ensayo»: TODO en una transacción (con el registro en el historial),
 #     D1 y recuento dentro, y ROLLBACK. Luego, en otra transacción que también
 #     se deshace, ensaya la vuelta atrás: la tanda y sus .down.sql al revés.
@@ -272,8 +275,8 @@ jobs:
       # tanda no está en el camino. Ampliarla es cambiar esta línea, a la vista.
       # fiscal_for_print, desde el 27/10 (Respuesta 1 al V04): la tablet la
       # llama al imprimir cada bolsa.
-      CAMINO_TABLAS: '^public\.(sale|sale_.*|sales_.*|order_.*|delivery_.*|dispatch_.*|courier.*|brand_delivery_policy|kds_.*|kitchen_.*|pase_.*|stock_.*|recipe_.*|modifier_.*)$'
-      CAMINO_FUNCIONES: '^public\.(_?sale_.*|tg_sale.*|compute_sale.*|_?consum.*|resolve_(dispatch|delivery).*|dispatch.*|delivery.*|courier.*|orders_feed.*|kds_.*|kitchen_.*|pase_.*|_?stock_.*|recipe_.*|modifier_.*|hubrise.*|lastapp.*|fiscal_for_print)(\(|$)'
+      CAMINO_TABLAS: '^public\.(sale|sale_.*|sales_.*|order_.*|delivery_.*|dispatch_.*|courier.*|brand_delivery_policy|kds_.*|kitchen_.*|pase_.*|stock_.*|recipe_.*|modifier_.*|conta_acceso|conta_acceso_recurso)$'
+      CAMINO_FUNCIONES: '^public\.(_?sale_.*|tg_sale.*|compute_sale.*|_?consum.*|resolve_(dispatch|delivery).*|dispatch.*|delivery.*|courier.*|orders_feed.*|kds_.*|kitchen_.*|pase_.*|_?stock_.*|recipe_.*|modifier_.*|hubrise.*|lastapp.*|fiscal_for_print|_acc_.*|conta_antes_de_cada_peticion)(\(|$)'
     steps:
       - uses: actions/checkout@v4
 
@@ -396,16 +399,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # W12c/d (02/12): SIN NINGÚN FILTRO en la URL (status, branch, event); con cualquiera, GitHub dejó de listar los runs nuevos.
+          # Se filtra aquí (completed + success).
           # W12b: el ensayo que vale es uno lanzado DESDE MAIN (head_branch main)
           # con el mismo nombre que este run, cambiando «real» por «ensayo»: la
           # misma rama y el mismo commit. Uno lanzado desde una rama no cuenta.
           propio=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq .display_title)
           buscado="ensayo · ${propio#real · }"
-          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aplicar-produccion-conta.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=100" > /tmp/ensayos.json
-          n=$(jq --arg t "$buscado" '[.workflow_runs[] | select(.head_branch == "main" and .display_title == $t)] | length' /tmp/ensayos.json)
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aplicar-produccion-conta.yml/runs?per_page=100" > /tmp/ensayos.json
+          n=$(jq --arg t "$buscado" '[.workflow_runs[] | select(.head_branch == "main" and .event == "workflow_dispatch" and .display_title == $t and .status == "completed" and .conclusion == "success")] | length' /tmp/ensayos.json)
           if [ "$n" -lt 1 ]; then
             # X09: el título exacto que buscó y los ensayos que hay de esa rama (con su estado).
-            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aplicar-produccion-conta.yml/runs?event=workflow_dispatch&per_page=100" > /tmp/todos.json
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/aplicar-produccion-conta.yml/runs?per_page=100" > /tmp/todos.json
             RAMA="${RAMA}" BUSCADO="$buscado" ENSAYOS=/tmp/todos.json node scripts/ci/commit-de-la-rama.mjs sin-ensayo
           fi
           echo "Hay al menos un ensayo en verde de este commit."

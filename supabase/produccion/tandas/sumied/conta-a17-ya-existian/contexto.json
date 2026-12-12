@@ -1,0 +1,25 @@
+{
+ "_que": "A17 · contexto de producción de la tanda (0910), medido en SOLO LECTURA el 03/12: existen las dos tablas que toca (conta_banco_decision y conta_factura_pendiente); nada en el camino del pedido; la 0910 no está en el historial. Aparte, el mismo día: el cobro mov:279a729e-… de 537,60 € (12/11) en noviembre, sin decisión, partes, líneas, línea mandada ni corrección, con UN pendiente abierto «paga_sin_recibo» de 537,60 €; la 1/2746 (159, 17/11, 537,60 €) una sola vez y sin decisión ni parte que la pague; la relación de noviembre: existente 277817 (15 facturas), pendiente 210420, diferencia 0.",
+ "medido": "2026-12-03T09:10Z",
+ "tanda": {
+  "supabase/migrations/20261203T0910_a17_pago_1_2746.sql": "59c6dec0f782eded1aa59d5c3cb1f05a"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_decision",
+   "public.conta_factura_pendiente"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_banco_decision": 32,
+   "public.conta_factura_pendiente": 41
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

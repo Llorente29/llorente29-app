@@ -1,0 +1,29 @@
+[
+ {
+  "id": "923-1",
+  "pr": 923,
+  "fecha": "2026-12-02T12:30:30Z",
+  "producto": "sumied",
+  "apartado": "Un cobro que paga varios servicios, en varias líneas",
+  "frase": "«Sí, como su factura de octubre» si su última factura tiene el mismo total, o «Repartir a mano». Cuadra como Cegid: 2 × 1,6529 € + 50 + 10 = 69,10 €.",
+  "ruta": null
+ },
+ {
+  "id": "923-2",
+  "pr": 923,
+  "fecha": "2026-12-02T12:30:30Z",
+  "producto": "sumied",
+  "apartado": "Lo del banco de la autónoma, con su retención",
+  "frase": "un Bizum de 63,60 € de asesoría sale con base 60,00, IVA 12,60 y retención 9,00, como en Cegid.",
+  "ruta": null
+ },
+ {
+  "id": "923-3",
+  "pr": 923,
+  "fecha": "2026-12-02T12:30:30Z",
+  "producto": "sumied",
+  "apartado": "«No es un cobro» y «Facturar a este cliente»",
+  "frase": "en «No se sabe quién paga»: el botón dice lo que hace.",
+  "ruta": null
+ }
+]

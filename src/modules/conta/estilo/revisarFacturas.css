@@ -32,8 +32,22 @@
 .r22-navegar { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .r22-cual { font-size: 15px; font-weight: 600; min-width: 130px; text-align: center; font-variant-numeric: tabular-nums; }
 .r22-buscar { flex: 1 1 240px; font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--s-borde-control); border-radius: 8px; background: var(--s-superficie); color: var(--s-tinta); }
-.r22-solo { display: flex; align-items: center; gap: 6px; font-size: 15px; cursor: pointer; }
-.r22-solo input { width: 18px; height: 18px; }
+/* R23r · «Ver: Todas · Sin revisar · Con avisos»: un control segmentado, el elegido en azul. */
+.r22-filtro { display: inline-flex; align-items: center; gap: 0; font-size: 15px; }
+.r22-filtro > span { color: var(--s-apoyo); margin-right: 8px; }
+.r22-filtro button { font: inherit; font-size: 15px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--s-borde-control); background: var(--s-superficie);
+  color: var(--s-tinta); cursor: pointer; font-variant-numeric: tabular-nums; }
+.r22-filtro button + button { margin-left: -1px; }
+.r22-filtro button:first-of-type { border-radius: 8px 0 0 8px; }
+.r22-filtro button:last-of-type { border-radius: 0 8px 8px 0; }
+.r22-filtro button[aria-pressed='true'] { background: var(--s-accion); border-color: var(--s-accion); color: var(--s-sobre-accion, #FFFFFF); font-weight: 700; position: relative; }
+.r22-filtro button:focus-visible { outline: 2px solid var(--s-foco); outline-offset: 2px; position: relative; }
+/* R23r · Lo que hay que hacer: «Sin revisar (N)», al lado del avance. Sin ninguna, en verde. */
+.r22-sin-revisar { font: inherit; font-size: 15px; font-weight: 700; padding: 8px 16px; min-height: 40px; border-radius: 99px; cursor: pointer; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--s-accion); background: var(--s-superficie); color: var(--s-accion); }
+.r22-sin-revisar[aria-pressed='true'] { background: var(--s-accion); color: var(--s-sobre-accion, #FFFFFF); }
+.r22-sin-revisar[data-quedan='no'] { border-color: var(--s-ok); color: var(--s-ok); background: var(--s-ok-fondo); }
+.r22-vacia { margin-top: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .r22-teclas { margin: 6px 0 0; font-size: 13px; color: var(--s-apoyo); }
 
 /* ── R22c · La factura de QBO, fiel a la maqueta aprobada (28/11) ───────────────────────────────────────────────
@@ -50,8 +64,10 @@
   color: #14232B; display: flex; flex-direction: column; gap: 22px; font-size: 12px; line-height: 1.45; border: 1px solid #DCE6E5; border-radius: 4px;
   box-shadow: 0 2px 10px rgba(20, 35, 43, 0.08); }
 .fq-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
-.fq-logo { height: 128px; width: auto; max-width: 256px; object-fit: contain; display: block; }
-.fq-titulo { text-align: right; display: flex; flex-direction: column; gap: 2px; }
+/* A11 · El logo, sin deformar: hasta 4 veces más ancho que alto (512 px) y nunca más que el sitio libre hasta «Factura / Nº / Fecha»
+ * (encoge con la cabecera); si no cabe, object-fit lo encoge entero, centrado en su caja de 128 px, como el PDF. */
+.fq-logo { height: 128px; width: auto; max-width: 512px; min-width: 0; flex: 0 1 auto; object-fit: contain; object-position: left center; display: block; }
+.fq-titulo { flex: 0 0 auto; text-align: right; display: flex; flex-direction: column; gap: 2px; }
 .fq-factura { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; color: #0E6F6B; }
 .fq-numero { font-size: 13px; font-weight: 600; }
 .fq-apoyo { color: #4A5A61; }
@@ -92,6 +108,10 @@
 .r22-panel-nota { margin: 0; font-size: 13px; color: var(--s-apoyo); line-height: 1.45; }
 .r22-avisos { background: var(--s-duda-fondo); border-color: var(--s-duda); color: var(--s-duda); font-size: 14px; line-height: 1.45; }
 .r22-avisos ul { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+/* R23r · Los avisos de una factura que ya está bien: vistos, en gris; no piden nada. */
+.r22-avisos[data-visto='si'] { background: var(--s-fondo); border-color: var(--s-borde-decorativo); color: var(--s-apoyo); }
+.r22-avisos[data-visto='si'] .r22-chip { border-color: var(--s-borde-control); }
+.r22-origen-aviso[data-visto='si'] { color: var(--s-apoyo); font-weight: 500; }
 .r22-chip { display: inline-block; font-size: 12px; font-weight: 700; border: 1px solid var(--s-duda); border-radius: 99px; padding: 0 8px; margin-right: 4px; }
 .r22-origen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .r22-origen li { padding: 8px 0; border-bottom: 1px solid var(--s-linea); font-size: 13px; line-height: 1.45; }
@@ -159,6 +179,9 @@
 .r22-suplido-cerrar { border: 0; background: none; font-size: 22px; line-height: 1; color: #4A5A61; cursor: pointer; min-width: 44px; min-height: 44px; }
 .r22-suplido-cuerpo { padding: 20px 28px; display: flex; flex-direction: column; gap: 18px; flex-grow: 1; overflow-y: auto; }
 .r22-suplido-ayuda { margin: 0; font-size: 13px; color: #4A5A61; line-height: 1.45; }
+/* A05 · «En lugar del nombre del servicio», en «Añadir un texto»: una casilla grande, fácil de pulsar (44 px). */
+.r22-suplido-marca { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: #14232B; cursor: pointer; }
+.r22-suplido-marca input { width: 18px; height: 18px; margin: 0; accent-color: var(--s-accion); }
 .r22-suplido-cuanto { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .r22-suplido-cuanto legend { font-weight: 600; font-size: 13px; margin-bottom: 8px; padding: 0; }
 .r22-suplido-opcion { display: flex; flex-direction: column; gap: 10px; border: 1px solid #C9D3DA; border-radius: 10px; padding: 12px 14px; min-height: 44px; box-sizing: border-box; }
@@ -230,3 +253,21 @@ label.r22-suplido-opcion { flex-direction: row; align-items: center; cursor: poi
 .r22-suma[data-tono='bien'] { color: #1F7A4D; }
 .r22-suma[data-tono='mal'] { color: #B42318; }
 .r22-suplido-opcion .r22-suplido-campo input { min-height: 44px; }
+
+/* R23k · «Cambiar el cliente» de una factura y «Repartir entre dos clientes» una línea. */
+.r22-cambiar-cliente { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--s-linea); }
+.r22-elegir-cliente { display: flex; flex-direction: column; gap: 8px; }
+.r22-clientes { list-style: none; margin: 0; padding: 0; border: 1px solid #E6ECF0; border-radius: 10px; max-height: 300px; overflow: auto; }
+.r22-clientes li + li { border-top: 1px solid #E6ECF0; }
+.r22-clientes button { font: inherit; width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; background: #FFFFFF; border: 0; text-align: left; cursor: pointer; color: #14232B; }
+.r22-clientes button:hover, .r22-clientes button:focus-visible { background: #EEF4FC; outline: none; }
+.r22-clientes button span { font-size: 13px; color: var(--s-apoyo); white-space: nowrap; }
+.r22-elegido { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #EEF4FC; border-radius: 10px; padding: 12px 14px; font-size: 14px; }
+.r22-confirmar { margin: 0; background: #FFF7E6; border: 1px solid #F2D49B; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: #14232B; }
+
+/* R23u · Las otras series en la revisión: el desglose debajo del número de facturas, de qué serie es la factura y la nota
+   interna de QBO de una simplificada (no sale en la factura). */
+.r22-cifras .r23u-desglose { font-size: 13px; color: var(--s-apoyo); font-weight: 400; }
+.r23u-serie { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--s-apoyo); }
+.r23u-nota { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--s-duda-fondo); border: 1px solid var(--s-duda); color: var(--s-tinta); font-size: 13px; line-height: 1.45; }
+.r23u-nota strong { font-weight: 600; }

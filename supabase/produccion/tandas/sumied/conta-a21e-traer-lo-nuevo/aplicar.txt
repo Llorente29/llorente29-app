@@ -1,0 +1,4 @@
+# A21e · «Traer lo nuevo de ERP10»: lo que QBO mete en ERP10 desde el día de inicio, también en Sumied. Solo añade dos funciones.
+# Rama conta/a21e-traer-lo-nuevo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a21e-traer-lo-nuevo.sql
+supabase/migrations/20261209T2300_a21e_traer_lo_nuevo.sql

@@ -1,0 +1,4 @@
+# Bancos sin «Por validar», también en la base (Julio, 08/12): la 0100 cambia conta_pendientes en caliente (desde la
+# rama, solo en ROLLBACK). La prueba, detrás.
+supabase/migrations/20261216T0100_bancos_quitar_validar_de_la_base.sql
+supabase/staging/sql/20261216_bancos_quitar_validar_de_la_base_prueba.sql

@@ -1,0 +1,427 @@
+// Motor del IRPF (modelo 100), fase 1a.
+//
+// Función pura: recibe las casillas de entrada (en céntimos) y los
+// parámetros del ejercicio, y devuelve las casillas calculadas con su
+// traza. Habla en casillas porque son el modelo de datos de la propia AEAT:
+// el XML de presentación es una lista de casillas.
+//
+// Lo que esta fase aún no calcula (inmuebles, ganancias, mínimos por
+// descendientes, deducciones familiares…) entra como casilla de entrada y se
+// dice en la traza: «dato».
+
+import type { Parametros, Tramo } from './parametros2025'
+
+export type Casillas = Record<string, number>
+
+export interface Datos {
+  /** Edad del declarante el 31/12. */
+  edad: number
+  /** Edad del cónyuge el 31/12 (solo cuenta en conjunta). */
+  edadConyuge?: number
+  /** Comunidad de residencia, en mayúsculas («MADRID»). */
+  ccaa: string
+  /** Tributación conjunta, y de qué tipo. */
+  conjunta?: 'matrimonio' | 'monoparental'
+  /** Aplica la reducción por inicio de actividad (art. 32.3). */
+  inicioActividad?: boolean
+  /** Modalidad de estimación directa. */
+  modalidad?: 'normal' | 'simplificada'
+  /**
+   * Descendientes que dan derecho al mínimo (menores de 25 o con discapacidad,
+   * que conviven y no tienen rentas de más de 8.000 €). `edad` = 2025 − año de
+   * nacimiento (de 0 a 2 da el aumento por menor de 3 años). `parte` = la que
+   * corresponde a este declarante (0,5 si se reparte con el otro progenitor).
+   */
+  descendientes?: { edad: number; parte?: number }[]
+  /** Ascendientes de 65 o más que conviven al menos la mitad del año; `parte` si se reparte. */
+  ascendientes?: { edad: number; parte?: number }[]
+  /**
+   * Inmuebles a disposición del titular (art. 85): valor catastral que le
+   * corresponde, porcentaje (2, o 1,1 si el valor se revisó y entró en vigor
+   * desde 1994 o no tiene valor y se usa el 50 % del de adquisición) y días.
+   */
+  /**
+   * Deducción por maternidad (art. 81), por hijo menor de 3: meses con derecho
+   * en el año, si toca el aumento de 150 € por alta tras el nacimiento, y los
+   * gastos de guardería ya netos de ayudas. Los abonos anticipados son (0612).
+   */
+  /**
+   * Aportaciones a planes de pensiones y similares del año (arts. 51–52):
+   * las propias a planes individuales, las contribuciones de la empresa, las
+   * propias del trabajador al plan de empleo, las del autónomo a planes de
+   * empleo de autónomos, y su sueldo bruto (para el coeficiente).
+   */
+  previsionSocial?: { propias: number; empresa?: number; trabajadorEmpleo?: number; autonomo?: number; sueldoBruto?: number }
+  /**
+   * Vivienda habitual adquirida antes del 1/1/2013 con derecho al régimen
+   * transitorio (DT 18.ª): lo pagado en el año por cada titular (principal,
+   * intereses y gastos, menos lo subvencionado), ya por su porcentaje.
+   */
+  viviendaHabitual?: { pagado: number }[]
+  maternidad?: { meses: number; alta?: boolean; guarderia?: { gastos: number; meses: number } }[]
+  inmueblesImputados?: { valorCatastral: number; porcentaje: 1.1 | 2; dias: number }[]
+  /**
+   * Inmuebles alquilados como vivienda o local (arts. 22–23), la parte del
+   * titular. `gastos` sin la amortización del inmueble, que sale del 3 % de
+   * `baseAmortizacion`. `reduccion` en % (art. 23.2): 60 si el contrato es de
+   * antes del 26/05/2023, 50 general, 70 o 90 en los casos de la Ley 12/2023;
+   * 0 si no es vivienda.
+   */
+  /**
+   * Transmisiones del ahorro (arts. 33–35 y 49): fondos, acciones, otros
+   * elementos (criptomonedas incluidas) e inmuebles, la parte del titular.
+   * `transmision` y `adquisicion` son los valores ya netos de gastos (y, en
+   * inmuebles, la adquisición menos amortizaciones). `noComputable`: pérdida
+   * que no se integra (recompra en 2 meses, art. 33.5).
+   */
+  transmisiones?: { tipo: 'fondo' | 'accion' | 'otro' | 'inmueble'; transmision: number; adquisicion: number; noComputable?: boolean }[]
+  inmueblesAlquilados?: { ingresos: number; gastos: number; baseAmortizacion?: number; reduccion: 0 | 50 | 60 | 70 | 90 }[]
+}
+
+export interface Paso {
+  casilla: string
+  importe: number
+  como: string
+}
+
+export interface Resultado {
+  casillas: Casillas
+  traza: Paso[]
+}
+
+/** Redondeo al céntimo, mitad hacia arriba (sobre el valor absoluto). */
+export function redondear(x: number): number {
+  return Math.sign(x) * Math.round(Math.abs(x) + 1e-9)
+}
+
+/** Cuota de una escala por tramos sobre una base en céntimos. */
+export function aplicarEscala(base: number, escala: Tramo[]): number {
+  if (base <= 0) return 0
+  let cuota = 0
+  let desde = 0
+  for (const t of escala) {
+    const hasta = t.hasta ?? Infinity
+    if (base <= desde) break
+    const tramo = Math.min(base, hasta) - desde
+    cuota += redondear((tramo * t.tipo) / 100)
+    desde = hasta
+  }
+  return cuota
+}
+
+/** Tipo medio en tanto por cien con dos decimales, truncado (como Renta WEB). */
+function tipoMedio(cuota: number, base: number): number {
+  if (base <= 0) return 0
+  return Math.floor((cuota * 10000) / base) // en centésimas de punto, como «céntimos» de %
+}
+
+export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Resultado {
+  const c: Casillas = { ...entrada }
+  const traza: Paso[] = []
+  const v = (k: string) => c[k] ?? 0
+  const pon = (k: string, importe: number, como: string) => {
+    c[k] = importe
+    traza.push({ casilla: k, importe, como })
+  }
+  const suma = (...ks: string[]) => ks.reduce((a, k) => a + v(k), 0)
+  const rango = (desde: number, hasta: number) => {
+    let s = 0
+    for (let i = desde; i <= hasta; i++) s += v(String(i).padStart(4, '0'))
+    return s
+  }
+  const auto = p.autonomicos[datos.ccaa]
+
+  // ── Actividades económicas en estimación directa (arts. 28–32) ──
+  const hayActividad = rango(171, 179) !== 0 || rango(181, 217) !== 0
+  if (hayActividad) {
+    pon('0180', rango(171, 179), 'Ingresos: suma de (0171) a (0179)')
+    pon('0218', rango(181, 217) - 2 * v('0197'), 'Gastos: suma de (0181) a (0217), con la regularización del RETA a devolver (0197) restando')
+    if (datos.modalidad === 'normal') {
+      pon('0220', suma('0218', '0219'), '(0218) + (0219)')
+      pon('0224', v('0180') - v('0220'), '(0180) − (0220)')
+    } else {
+      pon('0221', v('0180') - v('0218'), '(0180) − (0218)')
+      const dj = p.dificilJustificacion
+      const g = v('0221') > 0 ? Math.min(redondear((v('0221') * dj.porcentaje) / 100), dj.tope) : 0
+      pon('0222', g, `Difícil justificación: ${dj.porcentaje} % de (0221), máximo ${dj.tope / 100} € (art. 30.2.4.ª)`)
+      pon('0223', suma('0218', '0222'), '(0218) + (0222)')
+      pon('0224', v('0180') - v('0223'), '(0180) − (0223)')
+    }
+    pon('0226', v('0224') - v('0225') - v('0236'), '(0224) − (0225) − (0236)')
+    pon('0231', v('0226'), 'Suma de rendimientos netos reducidos')
+    const inicio = datos.inicioActividad && v('0231') > 0 ? redondear((v('0231') * p.inicioActividad) / 100) : 0
+    pon('0234', inicio, `Inicio de actividad: ${p.inicioActividad} % (art. 32.3)`)
+  }
+
+  // ── Rendimientos del trabajo (arts. 17–20) ──
+  const hayTrabajo = suma('0003', '0004', '0008', '0009', '0010', '0024') !== 0
+  if (hayTrabajo) {
+    if (c['0004'] !== undefined) pon('0007', v('0004') + v('0005') - v('0006'), 'Especie: (0004) + (0005) − (0006)')
+    pon('0012', suma('0003', '0007', '0008', '0024', '0009', '0010') - v('0011') - v('0058'), 'Ingresos íntegros: (03)+(07)+(08)+(24)+(09)+(10)−(11)−(58)')
+    pon('0017', v('0012') - suma('0013', '0014', '0015', '0016'), '(0012) − (0013) − (0014) − (0015) − (0016)')
+    pon('0018', v('0017'), 'Suma de rendimientos netos previos')
+    pon('0019', Math.max(0, Math.min(p.otrosGastosTrabajo, v('0018'))), `Otros gastos: ${p.otrosGastosTrabajo / 100} € sin pasar del rendimiento (art. 19.2.f)`)
+    pon('0022', v('0018') - suma('0019', '0020', '0021'), '(0018) − (0019) − (0020) − (0021)')
+  }
+
+  // Rentas distintas del trabajo, antes de reducciones: las usan los límites
+  // de la reducción del trabajo (art. 20) y la deducción del SMI.
+  // ── Imputación de rentas inmobiliarias (art. 85) ──
+  if (datos.inmueblesImputados?.length) {
+    const diasAnio = 365
+    pon('0155', datos.inmueblesImputados.reduce(
+      (a, i) => a + redondear((i.valorCatastral * i.porcentaje * i.dias) / (100 * diasAnio)), 0),
+      'Imputación de rentas inmobiliarias: valor catastral × 2 % o 1,1 % × días / 365 (art. 85)')
+  }
+  // ── Rendimientos del capital inmobiliario (arts. 22–23) ──
+  if (datos.inmueblesAlquilados?.length) {
+    let total = 0
+    datos.inmueblesAlquilados.forEach((i, k) => {
+      const amort = redondear(((i.baseAmortizacion ?? 0) * 3) / 100)
+      const neto = i.ingresos - i.gastos - amort
+      const red = neto > 0 ? redondear((neto * i.reduccion) / 100) : 0
+      traza.push({ casilla: '0154', importe: neto - red, como: `Inmueble ${k + 1}: ${i.ingresos / 100} − gastos ${i.gastos / 100} − amortización 3 % ${amort / 100} = ${neto / 100}; reducción ${i.reduccion} % ${red / 100} (art. 23.2)` })
+      total += neto - red
+    })
+    pon('0156', total, 'Suma de los rendimientos netos reducidos del capital inmobiliario')
+  }
+  // ── Ganancias y pérdidas por transmisiones, base del ahorro (arts. 33–35 y 49) ──
+  // 9422 / 9423: otras ganancias y pérdidas por transmisión sin detalle en el motor (dato).
+  if (datos.transmisiones?.length || v('9422') || v('9423')) {
+    const grupos = { fondo: ['0324', '0325'], accion: ['0339', '0340'], otro: ['1814', '1813'], inmueble: ['1845', '1844'] } as const
+    const sumas: Record<string, number> = {}
+    ;(datos.transmisiones ?? []).forEach((t, k) => {
+      const dif = t.transmision - t.adquisicion
+      const [g, pe] = grupos[t.tipo]
+      if (dif >= 0) sumas[g] = (sumas[g] ?? 0) + dif
+      else if (!t.noComputable) sumas[pe] = (sumas[pe] ?? 0) - dif
+      traza.push({ casilla: dif >= 0 ? g : pe, importe: Math.abs(dif), como: `Transmisión ${k + 1} (${t.tipo}): ${t.transmision / 100} − ${t.adquisicion / 100}${dif < 0 && t.noComputable ? ', pérdida no computable (art. 33.5)' : ''}` })
+    })
+    for (const [g, pe] of Object.values(grupos)) {
+      if (sumas[g] !== undefined) pon(g, sumas[g], 'Suma de ganancias del grupo')
+      if (sumas[pe] !== undefined) pon(pe, sumas[pe], 'Suma de pérdidas del grupo')
+    }
+    pon('0422', suma('0324', '0339', '1814', '1845', '9422'), 'Suma de ganancias por transmisiones')
+    pon('0423', suma('0325', '0340', '1813', '1844', '9423'), 'Suma de pérdidas por transmisiones')
+    pon('0424', Math.max(0, v('0422') - v('0423')), 'Saldo positivo de ganancias y pérdidas del ahorro (art. 49.1.b)')
+    pon('0425', Math.max(0, v('0423') - v('0422')), 'Saldo negativo de ganancias y pérdidas del ahorro (art. 49.1.b)')
+  }
+  const otrasRentas = [v('0226'), v('0038'), v('0149'), v('0155'), v('0420'), v('0424'), v('1605')]
+    .filter((x) => x > 0)
+    .reduce((a, x) => a + x, 0)
+
+  if (hayTrabajo) {
+    const r = p.reduccionTrabajo
+    const base = v('0018')
+    let red = 0
+    if (otrasRentas <= r.otrasRentasMax) {
+      if (base <= r.umbral1) red = r.maxima
+      else if (base <= r.umbral2) red = r.maxima - redondear(r.pendiente1 * (base - r.umbral1))
+      else if (base <= r.umbral3) red = r.base2 - redondear(r.pendiente2 * (base - r.umbral2))
+    }
+    red = Math.max(0, Math.min(red, v('0022')))
+    pon('0023', red, 'Reducción por rendimientos del trabajo (art. 20)')
+    pon('0025', v('0022') - v('0023'), '(0022) − (0023)')
+  }
+
+  // Reducción del art. 32.2.3.º, que mira todas las rentas no exentas.
+  if (hayActividad) {
+    const ra = p.reduccionActividad
+    const rentas = v('0231') + Math.max(0, v('0022')) + otrasRentas - Math.max(0, v('0226'))
+    let red = 0
+    // No se suma a la del trabajo: si ya se aplicó la del art. 20, esta no
+    // (lo confirma la muestra de 2025: renta #8).
+    if (v('0231') > 0 && rentas < ra.tope && v('0023') === 0) {
+      red = rentas <= ra.umbral ? ra.maxima : ra.maxima - redondear(ra.pendiente * (rentas - ra.umbral))
+    }
+    red = Math.max(0, Math.min(red, v('0231') - v('0234')))
+    pon('0233', red, 'Reducción por rentas bajas de actividades (art. 32.2.3.º)')
+    pon('0235', v('0231') - v('0233') - v('0234'), '(0231) − (0233) − (0234)')
+  }
+
+  // ── Capital mobiliario (arts. 21–26) ──
+  if (rango(27, 35) !== 0) {
+    pon('0036', rango(27, 35), 'Suma de (0027) a (0035)')
+    pon('0038', v('0036') - v('0037'), '(0036) − (0037)')
+    pon('0040', v('0038') - v('0039'), '(0038) − (0039)')
+    pon('0041', v('0040'), 'Suma de rendimientos a la base del ahorro')
+  }
+
+  // ── Integración y compensación (arts. 45–49) ──
+  pon('0432', suma('0025', '0156', '0155', '0235', '1605'), 'Trabajo + inmuebles + imputaciones + actividades + atribuciones')
+  pon('0435', v('0420') - v('0431') + v('0432') - v('0433') - v('0434'), '(0420) − (0431) + (0432) − (0433) − (0434)')
+
+  const rcm = v('0041')
+  if (rcm > 0) pon('0429', rcm, 'Saldo neto positivo del capital mobiliario')
+  let gp = v('0424') - v('0439') // saldo positivo menos pérdidas de años anteriores aplicadas (dato)
+  let compensa = 0
+  if (rcm > 0 && v('0425') > 0) {
+    compensa = Math.min(v('0425'), redondear((rcm * p.compensacionAhorro) / 100))
+    pon('0446', compensa, `Pérdidas del ahorro contra rendimientos, hasta el ${p.compensacionAhorro} % (art. 49)`)
+  }
+  gp = Math.max(0, gp)
+  pon('0460', Math.max(0, rcm) + gp - compensa, 'Base imponible del ahorro')
+
+  // ── Reducciones de la base (arts. 50–55, 84) ──
+  if (datos.conjunta) {
+    const red = p.conjunta[datos.conjunta]
+    pon('0461', red, 'Reducción por tributación conjunta (art. 84.2)')
+    pon('0491', Math.min(red, Math.max(0, v('0435'))), 'Reducción por tributación conjunta que cabe en la base general')
+  }
+  // ── Reducción por aportaciones a sistemas de previsión social (arts. 51–52) ──
+  if (datos.previsionSocial) {
+    const ps = p.previsionSocial
+    const a = datos.previsionSocial
+    const ce = a.empresa ?? 0
+    const co = ps.coeficientes
+    const maxTrabajador = (a.sueldoBruto ?? 0) >= co.rntUmbral
+      ? Math.min(ce * co.altos.factor, co.altos.maximo)
+      : (() => {
+          const t = co.tramos.find((x) => x.hastaCe === null || ce <= x.hastaCe)!
+          return Math.min(redondear(t.base + (ce - t.desdeCe) * t.factor), t.maximo)
+        })()
+    const trabajador = Math.min(a.trabajadorEmpleo ?? 0, maxTrabajador)
+    const autonomo = Math.min(a.autonomo ?? 0, ps.autonomos)
+    const incremento = Math.min(ps.incremento, ce + trabajador + autonomo)
+    const rendimientos = Math.max(0, v('0022')) + Math.max(0, v('0224'))
+    const limite = Math.min(redondear((rendimientos * ps.porcentajeRendimientos) / 100), ps.general + incremento)
+    const total = a.propias + ce + trabajador + autonomo
+    pon('0465', a.propias + trabajador + autonomo, 'Aportaciones propias con derecho a reducción')
+    if (ce > 0) pon('0466', ce, 'Contribuciones de la empresa')
+    pon('0467', total, 'Total de aportaciones y contribuciones del año')
+    pon('0468', Math.min(total, limite), `Con derecho a reducción: el menor de ${ps.porcentajeRendimientos} % de los rendimientos del trabajo y actividades (${rendimientos / 100} €) o ${ps.general / 100} € + incremento ${incremento / 100} € (art. 52)`)
+    // No puede dejar la base general en negativo; lo que no cabe se arrastra 5 años (dato del año siguiente).
+    pon('0492', Math.min(v('0468'), Math.max(0, v('0435') - v('0491'))), 'Reducción aplicada en la base general (art. 51)')
+  }
+  const big = v('0435')
+  let sinAplicar = 0
+  if (big > 0) {
+    const reducciones = v('0461') + suma('0492', '0493', '0494', '0495', '0496', '0497')
+    pon('0500', Math.max(0, big - reducciones), 'Base liquidable general: (0435) menos reducciones')
+    sinAplicar = Math.max(0, reducciones - big)
+  } else {
+    pon('0500', big, 'Base liquidable general negativa: no admite reducciones')
+  }
+  const pendientes = suma('1380', '1382', '1385', '1388')
+  pon('0501', Math.max(0, Math.min(pendientes, v('0500'))), 'Bases liquidables negativas de 2021–2024 que se compensan')
+  pon('0505', v('0500') - v('0501'), '(0500) − (0501)')
+  if (v('0500') < 0) pon('1391', -v('0500'), 'Base liquidable general negativa a compensar en 4 años')
+  pon('0510', Math.max(0, v('0460') - v('0506') - Math.min(sinAplicar, v('0460'))), 'Base liquidable del ahorro')
+
+  // ── Mínimo personal y familiar (arts. 56–61) ──
+  const edades = [datos.edad, ...(datos.conjunta === 'matrimonio' && datos.edadConyuge !== undefined ? [datos.edadConyuge] : [])]
+  const incr = (m65: number, m75: number) =>
+    edades.reduce((a, e) => a + (e >= 65 ? m65 : 0) + (e >= 75 ? m75 : 0), 0)
+  pon('0511', p.minimoContribuyente + incr(p.incrementoMayor65, p.incrementoMayor75), 'Mínimo del contribuyente, estatal (arts. 57 y 84)')
+  const minDesc = (m: { importes: number[]; menor3: number }) =>
+    [...(datos.descendientes ?? [])]
+      .sort((a, b) => b.edad - a.edad)
+      .reduce((a, d, i) => {
+        const parte = d.parte ?? 1
+        const base = m.importes[Math.min(i, m.importes.length - 1)]
+        // Cada importe se prorratea y se redondea por separado, como Renta WEB.
+        return a + redondear(base * parte) + (d.edad < 3 ? redondear(m.menor3 * parte) : 0)
+      }, 0)
+  const minAsc = (m: { importe: number; mayor75: number }) =>
+    (datos.ascendientes ?? []).reduce((a, d) => {
+      const parte = d.parte ?? 1
+      return a + redondear(m.importe * parte) + (d.edad >= 75 ? redondear(m.mayor75 * parte) : 0)
+    }, 0)
+  if (datos.descendientes?.length) pon('0513', minDesc(p.descendientes), 'Mínimo por descendientes, estatal (art. 58)')
+  if (datos.ascendientes?.length) pon('0515', minAsc(p.ascendientes), 'Mínimo por ascendientes, estatal (art. 59)')
+  pon('0519', suma('0511', '0513', '0515', '0517'), 'Mínimo personal y familiar, estatal')
+  const bLG = Math.max(0, v('0505'))
+  pon('0521', Math.min(v('0519'), bLG), 'Parte del mínimo que va a la base general')
+  pon('0522', Math.min(v('0519') - v('0521'), v('0510')), 'Resto del mínimo, a la base del ahorro')
+
+  // ── Gravamen estatal (arts. 63 y 66) ──
+  pon('0528', aplicarEscala(bLG, p.escalaGeneralEstatal), 'Escala estatal sobre (0505)')
+  pon('0530', aplicarEscala(v('0521'), p.escalaGeneralEstatal), 'Escala estatal sobre (0521)')
+  pon('0532', Math.max(0, v('0528') - v('0530')), '(0528) − (0530)')
+  pon('0534', tipoMedio(v('0532'), bLG), 'Tipo medio estatal (centésimas)')
+  pon('0536', aplicarEscala(v('0510'), p.escalaAhorroEstatal), 'Escala del ahorro estatal sobre (0510)')
+  pon('0538', aplicarEscala(v('0522'), p.escalaAhorroEstatal), 'Escala del ahorro estatal sobre (0522)')
+  pon('0540', Math.max(0, v('0536') - v('0538')), '(0536) − (0538)')
+  pon('0542', tipoMedio(v('0540'), v('0510')), 'Tipo medio del ahorro estatal (centésimas)')
+  pon('0545', suma('0532', '0540'), 'Cuota íntegra estatal')
+
+  // ── Gravamen autonómico (arts. 74–76 y ley de la comunidad) ──
+  if (auto) {
+    pon('0512', auto.minimoContribuyente + incr(auto.incrementoMayor65, auto.incrementoMayor75), `Mínimo del contribuyente, autonómico (${auto.cita})`)
+    if (datos.descendientes?.length) pon('0514', minDesc(auto.descendientes), `Mínimo por descendientes, autonómico (${auto.cita})`)
+    if (datos.ascendientes?.length) pon('0516', minAsc(auto.ascendientes), `Mínimo por ascendientes, autonómico (${auto.cita})`)
+    pon('0520', suma('0512', '0514', '0516', '0518'), 'Mínimo personal y familiar, autonómico')
+    pon('0523', Math.min(v('0520'), bLG), 'Parte del mínimo autonómico a la base general')
+    pon('0524', Math.min(v('0520') - v('0523'), v('0510')), 'Resto del mínimo autonómico, al ahorro')
+    pon('0529', aplicarEscala(bLG, auto.escalaGeneral), 'Escala autonómica sobre (0505)')
+    pon('0531', aplicarEscala(v('0523'), auto.escalaGeneral), 'Escala autonómica sobre (0523)')
+    pon('0533', Math.max(0, v('0529') - v('0531')), '(0529) − (0531)')
+    pon('0535', tipoMedio(v('0533'), bLG), 'Tipo medio autonómico (centésimas)')
+    pon('0537', aplicarEscala(v('0510'), auto.escalaAhorro), 'Escala del ahorro autonómica sobre (0510)')
+    pon('0539', aplicarEscala(v('0524'), auto.escalaAhorro), 'Escala del ahorro autonómica sobre (0524)')
+    pon('0541', Math.max(0, v('0537') - v('0539')), '(0537) − (0539)')
+    pon('0543', tipoMedio(v('0541'), v('0510')), 'Tipo medio del ahorro autonómico (centésimas)')
+    pon('0546', suma('0533', '0541'), 'Cuota íntegra autonómica')
+
+    if (auto.alquiler && v('1129') > 0) {
+      const a = auto.alquiler
+      pon('1130', Math.min(redondear((v('1129') * a.porcentaje) / 100), a.tope), `Alquiler de vivienda: ${a.porcentaje} %, máximo ${a.tope / 100} €`)
+    }
+    if (auto.cuidadoAscendientes && datos.ascendientes?.length) {
+      const imp = auto.cuidadoAscendientes
+      pon('1115', datos.ascendientes.reduce((a, d) => a + redondear(imp * (d.parte ?? 1)), 0), `Cuidado de ascendientes: ${imp / 100} € por cada uno, a partes iguales si son varios (${auto.cita})`)
+    }
+    // Las demás deducciones autonómicas aún son dato (casilla «otrasAutonomicas» = 9564).
+    pon('0564', suma('1130', '1115', '9564'), 'Suma de deducciones autonómicas')
+  }
+
+  // ── Deducciones y cuota líquida (arts. 67–70, 77–78) ──
+  // Donativos (art. 68.3): la deducción (0723) va por mitades a cada cuota.
+  if (v('0723') > 0) {
+    const mitad = redondear(v('0723') / 2)
+    pon('0552', mitad, 'Donativos: mitad de (0723) a la cuota estatal')
+    pon('0553', mitad, 'Donativos: mitad de (0723) a la cuota autonómica')
+  }
+  if (datos.viviendaHabitual?.length) {
+    const vh = p.viviendaHabitual
+    const bases = datos.viviendaHabitual.map((t) => Math.min(vh.baseMaxima, Math.max(0, t.pagado)))
+    pon('0698', bases.reduce((a, b) => a + redondear((b * vh.estatal) / 100), 0), `Vivienda habitual, tramo estatal: ${vh.estatal} % de lo pagado, base máxima ${vh.baseMaxima / 100} € por titular (DT 18.ª)`)
+    if (auto) pon('0699', bases.reduce((a, b) => a + redondear((b * auto.viviendaHabitual) / 100), 0), `Vivienda habitual, tramo autonómico: ${auto.viviendaHabitual} % (${auto.cita})`)
+  }
+  if (v('0698') > 0) pon('0547', v('0698'), 'Vivienda habitual, parte estatal')
+  if (v('0699') > 0) pon('0548', v('0699'), 'Vivienda habitual, parte autonómica')
+  pon('0570', Math.max(0, v('0545') - suma('0547', '0552')), 'Cuota líquida estatal')
+  pon('0585', v('0570'), 'Cuota líquida estatal incrementada')
+  if (auto) {
+    pon('0571', Math.max(0, v('0546') - suma('0548', '0553', '0564')), 'Cuota líquida autonómica')
+    pon('0586', v('0571'), 'Cuota líquida autonómica incrementada')
+    pon('0671', v('0586'), 'Cuota líquida autonómica incrementada')
+    pon('0675', v('0586'), 'IRPF que corresponde a la comunidad')
+  }
+  pon('0587', suma('0585', '0586'), 'Cuota líquida incrementada total')
+
+  // Deducción para perceptores del SMI (DA 61.ª, Ley 5/2025).
+  const s = p.smi
+  const ingresosTrabajo = v('0012')
+  let smi = 0
+  if (hayTrabajo && ingresosTrabajo < s.hasta && otrasRentas <= s.otrasRentasMax) {
+    smi = ingresosTrabajo <= s.desde ? s.importe : s.importe - redondear(s.pendiente * (ingresosTrabajo - s.desde))
+    const bases = Math.max(0, v('0435')) + v('0460')
+    const parte = bases > 0 ? Math.min(1, Math.max(0, v('0022')) / bases) : 0
+    smi = Math.max(0, Math.min(smi, redondear(v('0587') * parte)))
+  }
+  if (smi > 0) pon('0414', smi, 'Deducción por rendimientos del trabajo (perceptores del SMI)')
+  pon('0595', Math.max(0, v('0587') - suma('0588', '0414', '0589', '0590', '0591')), 'Cuota resultante de la autoliquidación')
+  pon('0609', suma('0592', '0593', '0594') + rango(596, 606), 'Pagos a cuenta: (0592) + (0593) + (0594) + (0596) a (0606)')
+  pon('0610', v('0595') - v('0609'), 'Cuota diferencial')
+  if (datos.maternidad?.length) {
+    const m = p.maternidad
+    const mat = datos.maternidad.reduce((a, h) => a + Math.min(m.anual, m.mes * h.meses) + (h.alta ? m.alta : 0), 0)
+    if (mat > 0) pon('0611', mat, 'Deducción por maternidad: 100 € al mes por hijo menor de 3, máximo 1.200 € al año, más 150 € por alta (art. 81)')
+    const g = datos.maternidad.reduce((a, h) => a + (h.guarderia ? Math.min(h.guarderia.gastos, redondear((m.guarderia * h.guarderia.meses) / 12)) : 0), 0)
+    if (g > 0) pon('0613', g, 'Incremento por guardería: lo pagado, con un máximo de 1.000 € al año por hijo prorrateado por meses (art. 81.2)')
+  }
+  pon('0670', v('0610') - v('0611') + v('0612') - v('0613') - v('0660') + v('0661'), 'Resultado de la declaración')
+
+  return { casillas: c, traza }
+}

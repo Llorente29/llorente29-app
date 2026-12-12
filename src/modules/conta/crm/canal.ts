@@ -1,0 +1,210 @@
+// src/modules/conta/crm/canal.ts
+//
+// CW2/CW4/CW5 · Lo que la pantalla pide al canal del CRM (WhatsApp y correo): el Gmail de la persona y los buzones
+// compartidos de la cuenta con sus reglas (conectar y desconectar, por conta-crm-correo-gmail), y la bandeja
+// (conversaciones, contestar, cambiar estado o responsable) y, CW5, clasificar lo que llega sin ficha y los bloqueados.
+// Solo llamadas, sin estado. Todo pasa por la RLS de quien llama.
+import { supabase } from '@/lib/supabase'
+import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
+
+export interface Buzon {
+  id: string; user_id: string; correo: string | null; estado: 'sin_conectar' | 'conectada' | 'reconectar'
+  motivo: string | null; sincro_at: string | null; sincro_error: string | null; conectado_at: string | null
+  compartido: boolean | null; desconocidos: Desconocidos | null
+}
+/** Qué hacer cuando escribe alguien sin ficha (CW4/CW5). */
+export type Desconocidos = 'ignorar' | 'clasificar' | 'prospecto'
+export interface Regla { id: string; buzon_id: string; direccion: string; responsable_id: string | null; persona: string | null }
+const BUZON = 'id, user_id, correo, estado, motivo, sincro_at, sincro_error, conectado_at, compartido, desconocidos'
+export interface Conversacion {
+  id: string; canal: 'whatsapp' | 'correo'; contacto: string; nombre: string | null; registro_id: string | null
+  responsable: string | null; estado: 'sin_contestar' | 'contestada' | 'cerrada'
+  ultima_entrada_at: string | null; ultima_salida_at: string | null; avisada_at: string | null
+  /** CW5 · Sin ficha: el nombre del cliente que ya existe en el despacho, si lo es. */
+  cliente_nombre: string | null
+}
+export interface Bloqueo { id: string; patron: string; creado_at: string }
+export interface FichaCorta { id: string; titulo: string; correo: string | null }
+export interface Mensaje {
+  id: string; direccion: 'entrada' | 'salida'; texto: string | null; asunto: string | null; estado: string
+  error: string | null; momento_at: string
+  /** CW6 · Por qué buzón entró o salió (null: WhatsApp o escrito a mano), si trae adjuntos y sus etiquetas. */
+  buzon_id: string | null; adjuntos: boolean | null; etiquetas: string[] | null; nuestra: string | null; origen: string | null
+}
+/** CW6 · Una fila de la bandeja: la conversación con su último mensaje, su ficha y su paso. */
+export interface FilaBandeja extends Conversacion {
+  ultimo_at: string | null; ultimo_direccion: 'entrada' | 'salida' | null; ultimo_asunto: string | null; ultimo_texto: string | null
+  adjuntos: boolean; etiquetas: string[]; mensajes: number
+  ficha_titulo: string | null; ficha_correo: string | null; ficha_telefono: string | null; ficha_paso: string | null
+  ficha_responsable: string | null; ficha_importe: number | null
+}
+export interface Persona { user_id: string; nombre: string; correo: string }
+export interface Adjunto { id: string; nombre: string; tipo: string; tamano: number; enLinea: string | null }
+export interface CorreoAbierto {
+  html: string | null; texto: string | null; adjuntos: Adjunto[]
+  de: string | null; para: string | null; cc: string | null; fecha: string | null; asunto: string | null
+}
+export interface ReglaPropuesta {
+  etiqueta: string; direccion: string; mensajes: number; de: number
+  persona: string | null; persona_nombre: string | null; ya_hay_regla: boolean
+}
+
+export async function miBuzon(cuenta: string): Promise<Buzon | null> {
+  hayBase()
+  const { data: u } = await supabase!.auth.getUser()
+  if (!u.user) return null
+  const { data, error } = await tabla('conta_crm_canal_buzon')
+    .select(BUZON)
+    .eq('account_id', cuenta).eq('user_id', u.user.id).not('compartido', 'is', true).maybeSingle()
+  if (error) throw new Error(`No se ha podido leer tu correo: ${error.message}`)
+  return (data as Buzon | null) ?? null
+}
+
+async function correo(cuerpo: Record<string, unknown>): Promise<{ ok: boolean; texto: string; url?: string }> {
+  hayBase()
+  const { data, error } = await supabase!.functions.invoke('conta-crm-correo-gmail', { body: cuerpo })
+  if (error) throw new Error(`El correo del CRM no contesta: ${error.message}`)
+  return data as { ok: boolean; texto: string; url?: string }
+}
+
+/** Empieza a conectar: devuelve la página de Google (la pantalla se va a ella) o la frase de por qué no. */
+export async function conectarCorreo(cuenta: string): Promise<{ ok: boolean; texto: string; url?: string }> {
+  return await correo({ accion: 'conectar', cuenta, origen: window.location.origin })
+}
+
+export async function desconectarCorreo(cuenta: string): Promise<{ ok: boolean; texto: string }> {
+  return await correo({ accion: 'desconectar', cuenta })
+}
+
+/** CW4 · Los buzones compartidos de la cuenta (los ve toda la cuenta; los conecta un administrador del CRM). */
+export async function buzonesCompartidos(cuenta: string): Promise<Buzon[]> {
+  const { data, error } = await tabla('conta_crm_canal_buzon').select(BUZON)
+    .eq('account_id', cuenta).eq('compartido', true).order('conectado_at', { ascending: true, nullsFirst: false })
+  if (error) throw new Error(`No se han podido leer los buzones compartidos: ${error.message}`)
+  return (data ?? []) as Buzon[]
+}
+
+export async function reglas(cuenta: string): Promise<Regla[]> {
+  return await rpc<Regla[]>('conta_crm_canal_reglas', { p_cuenta: cuenta })
+}
+
+/** Conectar uno compartido nuevo o, con `buzon`, volver a conectar uno que ya existe. */
+export async function conectarCompartido(cuenta: string, buzon?: string): Promise<{ ok: boolean; texto: string; url?: string }> {
+  return await correo({ accion: 'conectar', cuenta, origen: window.location.origin, compartido: true, ...(buzon ? { buzon } : {}) })
+}
+
+export async function desconectarCompartido(cuenta: string, buzon: string): Promise<{ ok: boolean; texto: string }> {
+  return await correo({ accion: 'desconectar', cuenta, buzon })
+}
+
+export async function ajustarBuzon(buzon: string, desconocidos: Desconocidos): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_buzon_ajustar', { p_buzon: buzon, p_desconocidos: desconocidos })).texto
+}
+
+/** «Lo que llegue a `direccion` es de `persona` (su correo de Sumied), y se contesta desde `direccion`». */
+export async function guardarRegla(buzon: string, direccion: string, persona: string | null): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_regla_guardar', { p_buzon: buzon, p_direccion: direccion, p_persona: persona })).texto
+}
+
+export async function borrarRegla(regla: string): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_regla_borrar', { p_regla: regla })).texto
+}
+
+export async function conversaciones(cuenta: string): Promise<Conversacion[]> {
+  const { data, error } = await tabla('conta_crm_canal_conversacion')
+    .select('id, canal, contacto, nombre, registro_id, responsable, estado, ultima_entrada_at, ultima_salida_at, avisada_at, cliente_nombre')
+    .eq('account_id', cuenta).neq('estado', 'cerrada')
+    .order('ultima_entrada_at', { ascending: false, nullsFirst: false }).limit(200)
+  if (error) throw new Error(`No se ha podido leer la bandeja: ${error.message}`)
+  return (data ?? []) as Conversacion[]
+}
+
+export async function mensajes(conversacion: string): Promise<Mensaje[]> {
+  const { data, error } = await tabla('conta_crm_canal_mensaje')
+    .select('id, direccion, texto, asunto, estado, error, momento_at, buzon_id, adjuntos, etiquetas, nuestra, origen')
+    .eq('conversacion_id', conversacion).order('momento_at', { ascending: false }).limit(100)
+  if (error) throw new Error(`No se han podido leer los mensajes: ${error.message}`)
+  return ((data ?? []) as Mensaje[]).reverse()
+}
+
+export async function contestar(c: Conversacion, texto: string): Promise<string> {
+  if (!c.registro_id) throw new Error('Esta conversación aún no tiene ficha: no se puede contestar desde el CRM.')
+  return await rpc<string>('conta_crm_mandar_mensaje', { p_registro: c.registro_id, p_canal: c.canal, p_plantilla: null, p_texto: texto })
+}
+
+export async function cambiarConversacion(id: string, cambios: { responsable?: string; estado?: Conversacion['estado'] }): Promise<string> {
+  const r = await rpc<{ ok: boolean; texto: string }>('conta_crm_conversacion_cambiar', {
+    p_conversacion: id, p_responsable: cambios.responsable ?? null, p_estado: cambios.estado ?? null,
+  })
+  return r.texto
+}
+
+/** CW5 · Qué es una conversación sin ficha: crear prospecto, es de una ficha, o ignorar al remitente o a su dominio. */
+export async function clasificar(conversacion: string, accion: 'prospecto' | 'ficha' | 'ignorar' | 'ignorar_dominio', registro?: string): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_clasificar', {
+    p_conversacion: conversacion, p_accion: accion, p_registro: registro ?? null,
+  })).texto
+}
+
+/** CW5 · Fichas vivas por nombre o correo, para «es de esta ficha». */
+export async function buscarFichas(cuenta: string, texto: string): Promise<FichaCorta[]> {
+  const t = texto.trim().replace(/[%,()]/g, ' ')
+  if (t.length < 2) return []
+  const { data, error } = await tabla('conta_crm_registro').select('id, titulo, correo')
+    .eq('account_id', cuenta).is('archivado_at', null).or(`titulo.ilike.%${t}%,correo.ilike.%${t}%`)
+    .order('ultima_actividad_at', { ascending: false }).limit(8)
+  if (error) throw new Error(`No se han podido buscar fichas: ${error.message}`)
+  return (data ?? []) as FichaCorta[]
+}
+
+/** CW5 · Los remitentes y dominios que el despacho ha dejado fuera. */
+export async function bloqueos(cuenta: string): Promise<Bloqueo[]> {
+  const { data, error } = await tabla('conta_crm_canal_correo_bloqueo').select('id, patron, creado_at')
+    .eq('account_id', cuenta).order('creado_at', { ascending: false })
+  if (error) throw new Error(`No se han podido leer los bloqueados: ${error.message}`)
+  return (data ?? []) as Bloqueo[]
+}
+
+export async function borrarBloqueo(id: string): Promise<string> {
+  return (await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_bloqueo_borrar', { p_bloqueo: id })).texto
+}
+
+// ── CW6 · La bandeja buena ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** Las abiertas y las cerradas de los últimos 30 días, con su último mensaje y su ficha (con la RLS de quien llama). */
+export async function bandeja(cuenta: string): Promise<FilaBandeja[]> {
+  return await rpc<FilaBandeja[]>('conta_crm_canal_bandeja', { p_cuenta: cuenta })
+}
+
+/** Las personas de la cuenta, para asignar. */
+export async function personas(cuenta: string): Promise<Persona[]> {
+  return await rpc<Persona[]>('conta_crm_canal_personas', { p_cuenta: cuenta })
+}
+
+export async function yo(): Promise<string | null> {
+  hayBase()
+  const { data } = await supabase!.auth.getUser()
+  return data.user?.id ?? null
+}
+
+/** El correo entero (html, texto y adjuntos), pedido a Gmail al abrirlo. No se guarda en Sumied. */
+export async function leerCorreo(cuenta: string, mensaje: string): Promise<CorreoAbierto> {
+  const r = await correo({ accion: 'leer', cuenta, mensaje }) as { ok: boolean; texto: string; correo?: CorreoAbierto }
+  if (!r.ok || !r.correo) throw new Error(r.texto || 'No se ha podido abrir el correo.')
+  return r.correo
+}
+
+/** Un adjunto, como Blob (para abrirlo o guardarlo). */
+export async function adjunto(cuenta: string, mensaje: string, a: Adjunto): Promise<Blob> {
+  const r = await correo({ accion: 'adjunto', cuenta, mensaje, adjunto: a.id }) as { ok: boolean; texto: string; datos?: string }
+  if (!r.ok || !r.datos) throw new Error(r.texto || 'No se ha podido bajar el adjunto.')
+  const bin = atob(r.datos.replace(/-/g, '+').replace(/_/g, '/'))
+  return new Blob([Uint8Array.from(bin, (c) => c.charCodeAt(0))], { type: a.tipo })
+}
+
+/** De las etiquetas de un buzón compartido, la dirección de cada una y la persona de Sumied con ese correo. */
+export async function reglasPropuestas(cuenta: string, buzon: string): Promise<{ etiquetas: number; propuestas: ReglaPropuesta[] }> {
+  const r = await correo({ accion: 'reglas_propuestas', cuenta, buzon }) as { ok: boolean; texto: string; etiquetas?: number; propuestas?: ReglaPropuesta[] }
+  if (!r.ok) throw new Error(r.texto || 'No se han podido leer las etiquetas.')
+  return { etiquetas: r.etiquetas ?? 0, propuestas: r.propuestas ?? [] }
+}

@@ -16,6 +16,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { leerLibroRegistro } from '@/modules/conta/services/librosService'
 import { leerEnviosDiez, leerEnvioEmpresa } from '@/modules/conta/services/envioDiezService'
 import { MAX_FILAS, facturasDeAnotaciones, mesesDeLaVentana } from '@/modules/conta/facturacion/emitidas'
@@ -104,7 +105,11 @@ async function leerDiasTpvEmitidos(companyId: string, desde: string, hasta: stri
   }
 }
 
-export interface DatosFacturas { facturas: FacturaVenta[]; cobros: { fecha: string; importe: number }[]; envioEncendido: boolean; alTope: string[] }
+export interface DatosFacturas {
+  facturas: FacturaVenta[]; cobros: { fecha: string; importe: number }[]; envioEncendido: boolean; alTope: string[]
+  /** D2 · Las anotaciones del libro de expedidas de la ventana, ya leídas: la lista de la piel nueva saca de ellas los tipos de IVA, la retención y la operación. */
+  anotaciones: AnotacionLibro[]
+}
 
 /** La lista entera: las de Sumied y, de la ventana (un mes o los últimos 12), las del libro. */
 export async function leerFacturasVenta(accountId: string, companyId: string, desde: string, hasta: string): Promise<DatosFacturas> {
@@ -142,6 +147,7 @@ export async function leerFacturasVenta(accountId: string, companyId: string, de
     cobros: sumied.cobros.map((c) => ({ fecha: c.fecha, importe: c.importe })),
     envioEncendido: envio.encendido,
     alTope,
+    anotaciones: libro,
   }
 }
 
@@ -243,12 +249,13 @@ export interface Catalogos {
 
 export async function catalogosFactura(accountId: string, companyId: string): Promise<Catalogos> {
   const [papeles, partes, fiscales, contactos, tipos, cuentas, retenciones, formas] = await Promise.all([
-    leer(tabla('party_role').select('party_id, role').eq('account_id', accountId).eq('role', 'customer'), 'los clientes'),
-    leer(tabla('party').select('id, name, tax_id, archived_at').eq('account_id', accountId).is('archived_at', null).order('name'), 'los contactos'),
-    leer(tabla('customer_fiscal').select('party_id, legal_name, country_code, equivalence_surcharge, withholding_rate_id, payment_method, payment_terms_days').eq('account_id', accountId), 'los datos fiscales'),
+    // A25: clientes, contactos, datos fiscales y correos, enteros (pasan de 1.000 en una empresa grande).
+    leerTodas((a, b) => tabla('party_role').select('party_id, role').eq('account_id', accountId).eq('role', 'customer').order('id').range(a, b), 'los clientes'),
+    leerTodas((a, b) => tabla('party').select('id, name, tax_id, archived_at').eq('account_id', accountId).is('archived_at', null).order('name').order('id').range(a, b), 'los contactos'),
+    leerTodas((a, b) => tabla('customer_fiscal').select('party_id, legal_name, country_code, equivalence_surcharge, withholding_rate_id, payment_method, payment_terms_days').eq('account_id', accountId).order('party_id').range(a, b), 'los datos fiscales'),
     // Los clientes no tienen correo en su ficha: se propone el de su última factura.
-    leer(tabla('customer_invoice').select('party_id, email_to, created_at').eq('account_id', accountId).eq('company_id', companyId).not('email_to', 'is', null)
-      .order('created_at', { ascending: false }), 'los correos de las facturas'),
+    leerTodas((a, b) => tabla('customer_invoice').select('party_id, email_to, created_at').eq('account_id', accountId).eq('company_id', companyId).not('email_to', 'is', null)
+      .order('created_at', { ascending: false }).order('id').range(a, b), 'los correos de las facturas'),
     leer(tabla('tax_rate').select('id, name, rate, surcharge_rate, treatment, company_id, valid_to').in('treatment', ['taxed', 'exempt']).or(`company_id.is.null,company_id.eq.${companyId}`).order('rate', { ascending: false }), 'los tipos de IVA'),
     leer(tabla('company_account').select('id, code, name, plain_name').eq('company_id', companyId).like('code', '70%').order('code'), 'las cuentas de ventas'),
     // S01 · PR 3 (1103): la del trabajo es de las nóminas; un cliente no es un trabajador.
@@ -432,6 +439,11 @@ export async function logoParaPdf(ruta: string): Promise<{ base64: string; forma
   if (!supabase) return null
   const { data, error } = await supabase.storage.from('company-logos').download(ruta)
   if (error || !data) return null
+  return logoDeBlob(data)
+}
+
+/** E6i · Una imagen ya bajada (de company-logos o de la URL pública de account-logos), para el PDF: PNG o JPEG tal cual; lo demás, a PNG. */
+export async function logoDeBlob(data: Blob): Promise<{ base64: string; formato: 'PNG' | 'JPEG' } | null> {
   const aBase64 = (b: Blob) => new Promise<string>((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => mal(r.error); r.readAsDataURL(b) })
   try {
     if (data.type === 'image/png') return { base64: await aBase64(data), formato: 'PNG' }
@@ -444,13 +456,34 @@ export async function logoParaPdf(ruta: string): Promise<{ base64: string; forma
 }
 
 
+/**
+ * Los bytes del PDF de una factura, con su modelo: la de un recibo, el «Sumied» (G05 · T4); las demás, el de la V01. Lo usan
+ * guardarPdf y la vista previa de «Modificar» (E8), para que la vista sea EL PDF que se guardará.
+ */
+export async function pdfDeLaFactura(accountId: string, f: FacturaGuardada, datos: DatosFacturaPdf): Promise<Uint8Array> {
+  const sumied = await datosSumied(accountId, f)
+  return sumied ? facturaSumiedPdf(jsPDF, sumied) : facturaVentaPdf(jsPDF, { ...datos, verifactu: await verifactuDelPdf(accountId, f.id) })
+}
+
+/**
+ * E8d · El PDF de una emitida, con todo lo que pide: su empresa, su forma de cobro y, si es rectificativa, la factura que
+ * corrige (sin ella, sus cifras —la diferencia— no cuadran con sus líneas). Lanza si no se puede.
+ */
+export async function pdfDeLaEmitida(accountId: string, companyId: string, id: string): Promise<void> {
+  const f = await leerFactura(accountId, id)
+  if (!f) throw new Error('no encuentro la factura')
+  const orig = f.corrige ? await leerFactura(accountId, f.corrige.id) : null
+  const emp = await empresaDelPdf(accountId, companyId)
+  const [fp] = f.formaCobroId ? await leer(tabla('payment_method').select('name').eq('id', f.formaCobroId), 'su forma de cobro') : []
+  const datos = datosDelPdf(emp, f, orig, fp ? s(fp.name) : null)
+  await guardarPdf(accountId, f, datos.cliente.nif ? datos : { ...datos, cliente: { ...datos.cliente, nif: 'consumidor final' } })
+}
+
 /** El PDF de una emitida: se hace aquí, se sube y se guarda en la factura. Si ya lo tiene, no se rehace. */
 export async function guardarPdf(accountId: string, f: FacturaGuardada, datos: DatosFacturaPdf): Promise<{ ruta: string; yaEstaba: boolean }> {
   if (f.pdf) return { ruta: f.pdf.ruta, yaEstaba: true }
   if (!supabase) throw new Error('No hay conexión con la base de datos.')
-  // G05 · T4: la factura de un recibo, con el modelo «Sumied»; las demás, con el de la V01.
-  const sumied = await datosSumied(accountId, f)
-  const pdf = sumied ? facturaSumiedPdf(jsPDF, sumied) : facturaVentaPdf(jsPDF, { ...datos, verifactu: await verifactuDelPdf(accountId, f.id) })
+  const pdf = await pdfDeLaFactura(accountId, f, datos)
   const sha = await hex(pdf)
   const ruta = `${accountId}/ventas/${f.id}/${sha.slice(0, 16)}.pdf`
   const sub = await supabase.storage.from(BUCKET).upload(ruta, new Blob([pdf as BlobPart], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false })

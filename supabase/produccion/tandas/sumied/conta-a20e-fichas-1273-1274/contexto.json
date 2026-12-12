@@ -1,0 +1,31 @@
+{
+ "_que": "A20e · contexto de producción de la tanda (0500), medido en SOLO LECTURA el 03/12 con la consulta de analizar.mjs sql-contexto (los CAMINO_* del workflow), con la A20d ya aplicada (20261209T0400 en el historial): existen conta_banco_cobro, conta_cliente_dato_cambio, customer_fiscal, party y party_role, y no conta_respaldo_a20e; nada en el camino del pedido; la 0500 no está en el historial. Aparte, el mismo día: _conta_cegid_atar (md5 de prosrc 3e1bcc38…), igual que en la A20d; la ficha e9619c04-… atada al 1273 en QBO, con su NIF el del 1273 de Cegid y su customer_fiscal sin calle, CP, población ni provincia; el 1273 y el 1274 de Cegid con NIF, nombre fiscal, calle con número, CP de cinco cifras de una provincia fuera de la calle y población; ninguna ficha de la cuenta con el NIF del 1274, ni el id eef3d40b-…; nadie con el 1274 en QBO; el cobro mov:1d892b74-… de 338,80 € (16/11, traspaso) «sin cliente», sin ficha, decisión de persona, recibos ni corrección (y, a las 15:15 de Madrid, después de medir, sus 2 líneas mandadas a Cegid al 1274, de noviembre, sin retirar, 169,40 € cada una: el ensayo 47126184956 paró en la guarda por ellas, y la guarda las acepta así), con sus dos pendientes resueltos y la decisión de Julio (facturar, 1274, 0020) en 2 líneas que dan 33880. Recuento: 1273 le falta la dirección · 1274 sin ficha; el nombre de la factura (coalesce(legal_name, name)) no es el nombre fiscal de Cegid en el 542 ni en el 1273; la ficha 69d555fa-… atada al 542 en QBO, con el NIF del 542 de Cegid. En la base local con la estructura de staging, la prueba 20261209_a20e_fichas_1273_1274_prueba.sql en verde (conta_qbo_comprobar: antes, 2 de 2 no se pueden emitir; después, «Comprobadas las 2 facturas: se pueden emitir»).",
+ "medido": "2026-12-03T14:40Z",
+ "tanda": {
+  "supabase/migrations/20261209T0500_a20e_fichas_1273_1274.sql": "3789c1555aee817b4ee2cf2980118261"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_cobro",
+   "public.conta_cliente_dato_cambio",
+   "public.customer_fiscal",
+   "public.party",
+   "public.party_role"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_banco_cobro": 397,
+   "public.conta_cliente_dato_cambio": 3611,
+   "public.customer_fiscal": 1927,
+   "public.party": 2184,
+   "public.party_role": 1372
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

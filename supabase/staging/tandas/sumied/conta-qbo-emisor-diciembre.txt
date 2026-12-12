@@ -1,0 +1,7 @@
+# A32 · El emisor de diciembre (06/12). La 0100 cambia la clave de las facturas emitidas de «Facturar el mes»; la 0105, la marca de
+# las líneas apuntadas solo en Sumied y lo facturado intocable; la 0110, el emisor (once funciones, con respaldo, y ocho nuevas: la
+# fecha de cada factura, la de su cobro). Su prueba (ROLLBACK), con las tres vueltas atrás.
+supabase/migrations/20261212T0100_a32_varias_facturas_del_mes.sql
+supabase/migrations/20261212T0105_a32_cobros_solo_en_sumied.sql
+supabase/migrations/20261212T0110_a32_emisor_diciembre.sql
+supabase/staging/sql/20261212_a32_emisor_diciembre_prueba.sql

@@ -30,21 +30,30 @@ export const contabilizado = (m: Pick<MovimientoBanco, 'estado'>): boolean => m.
 /** Sin contabilizar: lo que espera a una persona (no lo contabilizado ni lo apartado). */
 export const sinContabilizar = (m: Pick<MovimientoBanco, 'estado' | 'importeCent'>): boolean => m.estado !== 'casado' && m.estado !== 'ignorado' && m.importeCent !== 0
 
-export interface Totales { ingresosCent: number; pagosCent: number; movimientos: number; sinContabilizar: number }
+export interface Totales { ingresosCent: number; pagosCent: number; movimientos: number; sinContabilizar: number; propuestos: number }
 
-/** Los totales de abajo (maqueta 21): lo apartado (el banco no lo cobró) se ve en la lista y no suma. */
-export function totalesDe(movs: readonly Pick<MovimientoBanco, 'estado' | 'importeCent'>[]): Totales {
+/**
+ * B32 · En ámbar: sin contabilizar y con la subcuenta que propone Sumied. La MISMA vara para pintar la fila, para el
+ * «N propuestos» del pie y para el «te propone N (en ámbar)» de la pasada: una sola verdad.
+ */
+export const enAmbar = (m: MovimientoBanco, cuenta572: string | null): boolean => sinContabilizar(m) && subcuentaDeFila(m, cuenta572, null).propuesta
+
+/**
+ * Los totales de abajo (maqueta 21): lo apartado (el banco no lo cobró) se ve en la lista y no suma. `ambar` dice qué
+ * fila está en ámbar (enAmbar, con la 572 del banco); sin ella, ninguna.
+ */
+export function totalesDe<M extends Pick<MovimientoBanco, 'estado' | 'importeCent'>>(movs: readonly M[], ambar: (m: M) => boolean = () => false): Totales {
   let ingresosCent = 0, pagosCent = 0
   for (const m of movs) {
     if (m.estado === 'ignorado') continue
     if (m.importeCent > 0) ingresosCent += m.importeCent; else pagosCent -= m.importeCent
   }
-  return { ingresosCent, pagosCent, movimientos: movs.length, sinContabilizar: movs.filter(sinContabilizar).length }
+  return { ingresosCent, pagosCent, movimientos: movs.length, sinContabilizar: movs.filter(sinContabilizar).length, propuestos: movs.filter(ambar).length }
 }
 
-/** «⊕ otro movimiento · 7 movimientos · 3 sin contabilizar». */
+/** «⊕ otro movimiento · 7 movimientos · 3 sin contabilizar · 2 propuestos». */
 export const textoDelPie = (t: Totales): string =>
-  `${t.movimientos === 1 ? '1 movimiento' : `${t.movimientos} movimientos`} · ${t.sinContabilizar} sin contabilizar`
+  `${t.movimientos === 1 ? '1 movimiento' : `${t.movimientos} movimientos`} · ${t.sinContabilizar} sin contabilizar · ${t.propuestos} ${t.propuestos === 1 ? 'propuesto' : 'propuestos'}`
 
 /** Después de Intro: el siguiente sin contabilizar por debajo; si no hay, el primero sin contabilizar de arriba; si no, -1. */
 export function siguienteSinContabilizar(movs: readonly Pick<MovimientoBanco, 'estado' | 'importeCent'>[], desde: number): number {

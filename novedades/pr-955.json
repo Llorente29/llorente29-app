@@ -1,0 +1,11 @@
+[
+ {
+  "id": "955-1",
+  "pr": 955,
+  "fecha": "2026-12-04T07:06:39Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "un cobro de GoCardless repartido entre dos facturas de dos clientes se contabiliza repartido, y las dos facturas quedan cobradas.",
+  "ruta": null
+ }
+]

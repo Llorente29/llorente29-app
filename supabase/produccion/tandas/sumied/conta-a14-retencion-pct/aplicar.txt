@@ -1,0 +1,18 @@
+# A14 · El PDF de una factura ya emitida decía «Retención IRPF 0 %» (Julio, 02/12). Rama conta/a14-retencion-pct.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo la empresa de la autónoma; QBO no se toca.
+#
+#   2035  CAMBIA en caliente conta_qbo_pdf_de_emitidas (misma firma): además, retencion_pct (el porcentaje de la retención,
+#         de la factura o de sus líneas) y retencion_tipos (cuántos distintos). No cambia filas. Con su prueba de staging.
+#   2040  DATOS: las 59 de noviembre de la autónoma (serie 1, 574 a 631, 5.621,20 €; serie 3, la 17, 36,30 €; del 30/11),
+#         sin PDF (pdf_path, pdf_sha256 y pdf_bytes a null y fuera el documento de su asiento) para rehacerlo con «Hacer los
+#         59 PDF que faltan»; y su historial («PDF por rehacer: el porcentaje de la retención salía 0 % (A14)»). Con su
+#         respaldo. AUTORIZO con su nombre. Para si alguna está enviada, si alguna no tiene PDF, si alguna con retención no
+#         tiene porcentaje o tiene dos, o si algo no cuadra al final.
+#         Prueba de staging, con las dos vueltas atrás dentro: supabase/staging/sql/20261202_a14_retencion_pct_prueba.sql.
+#
+# ORDEN: el real, después la fusión, y el botón SOLO con Vercel en READY (con el front de antes volvería a pintar «0 %»).
+# Nada en el camino del pedido. Lo cuenta a14-anny-pdf-retencion.sql (regla 31): lo demás de la cuenta no se mueve. El
+# real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a14-anny-pdf-retencion.sql
+supabase/migrations/20261202T2035_a14_pdf_retencion_porcentaje.sql
+supabase/migrations/20261202T2040_a14_anny_pdf_por_rehacer.sql

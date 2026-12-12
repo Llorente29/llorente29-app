@@ -1,0 +1,21 @@
+{
+ "_que": "Bancos sin «Por validar», también en la base. Medido en PRODUCCIÓN en solo lectura (analizar.mjs sql-contexto con CAMINO_TABLAS y CAMINO_FUNCIONES del workflow) el 08/12. La 0100 cambia conta_pendientes con la misma firma y su respaldo (md5 de prosrc en producción el 08/12 = a07ed82094799aecdcbf8a888d1de728, el de la 0490). 0 asientos del banco en propuesto o borrador: ningún número cambia hoy. No escribe en ninguna fila. Nada en el camino del pedido.",
+ "medido": "2026-12-08T09:35Z",
+ "tanda": {
+  "supabase/migrations/20261216T0100_bancos_quitar_validar_de_la_base.sql": "15c849e82b578862a414d07d2605f640"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_pendientes(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

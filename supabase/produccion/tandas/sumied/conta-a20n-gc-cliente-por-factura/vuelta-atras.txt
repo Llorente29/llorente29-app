@@ -1,0 +1,4 @@
+# A20n/A20o · la vuelta atrás de la 1500 y de la 1400: las funciones, desde sus respaldos, y la tabla de devoluciones fuera.
+cuenta: scripts/conta/produccion/cuentas/a20n-gc-cliente-por-factura.sql
+supabase/vuelta-atras/20261209T1500_a20o_gc_devoluciones.down.sql
+supabase/vuelta-atras/20261209T1400_a20n_gc_cliente_por_factura.down.sql

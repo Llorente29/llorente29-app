@@ -26,13 +26,14 @@ const props = (x: Partial<PropsRevisarFacturas> = {}): PropsRevisarFacturas => (
   revisiones: new Map(), alRevisar: async () => '', alTodoCorrecto: async () => '', ...x })
 
 describe('R22a · la revisión de las facturas', () => {
-  it('arriba el total y las facturas del paso 4, «Para mirar (N)» y las descargas; la primera factura con el modelo de QBO', () => {
+  it('arriba el total y las facturas del paso 4, «Con avisos (N)» (R23r: las facturas sin revisar con avisos) y las descargas; la primera factura con el modelo de QBO', () => {
     const h = renderToStaticMarkup(<RevisarFacturas {...props()} />)
     expect(h).toContain('Revisar las facturas de noviembre de 2026')
     expect(h).toMatch(/data-prueba="total">302,50 €</)
     expect(h).toMatch(/data-prueba="numero">2</)
     // 102: «sin facturas anteriores» y (R22c) dos líneas iguales: las dos salen «Gestión». R22d: el texto largo ya no.
-    expect(h).toContain('Para mirar (2)')
+    // R23r · Cuenta FACTURAS sin revisar con avisos (la 102), no avisos; con la frase al pasar por encima.
+    expect(h).toMatch(/data-prueba="con-avisos"[^>]*title="Avisos para QBO; no salen en la factura del cliente"[^>]*>Con avisos \(1\)</)
     expect(h).not.toContain('45 letras')
     expect(h).toContain('Descargar para QBO (PDF)')
     expect(h).toContain('Excel')
@@ -46,7 +47,10 @@ describe('R22a · la revisión de las facturas', () => {
     expect(h).toMatch(/data-prueba="base">100,00 €/)
     expect(h).toMatch(/data-prueba="iva">21,00 €/)
     expect(h).toMatch(/data-prueba="total-factura">121,00 €/)
-    expect(h).toContain('Solo lo que hay que mirar')
+    // R23r · «Ver: Todas · Sin revisar · Con avisos», y «Sin revisar (N)» al lado del avance.
+    expect(h).toContain('data-prueba="filtro-sin-revisar">Sin revisar (2)<')
+    expect(h).toContain('data-prueba="filtro-con-avisos"')
+    expect(h).toMatch(/data-prueba="sin-revisar"[^>]*>Sin revisar \(2\)</)
     expect(h).toContain('Anterior')
     expect(h).toContain('Siguiente')
     // La primera no tiene nada que mirar: sin ámbar.
@@ -68,14 +72,15 @@ describe('R22a · la revisión de las facturas', () => {
     expect(h).toContain(`data-prueba="texto">${texto}<`)
     expect(h).toContain('data-prueba="partida">Partida en 2 trabajadores<')
     expect(h.match(/data-prueba="origen-linea"/g)).toHaveLength(1)
-    expect(h).toContain('Para mirar (0)')
+    // R23r · Sin facturas con avisos, la píldora no sale.
+    expect(h).not.toContain('data-prueba="con-avisos"')
   })
   it('si lo revisado no es lo del paso 4, lo dice; y lo que no cuadra al céntimo, también', () => {
-    const r = armarRevision({ ...{ mes: MES, serie: '1', clientes: [], conceptos: [], anteriores: [] }, mandado: [l('PM1', 101, 0.02, 0.02), l('PM2', 101, 0.02, 0.02), l('PM3', 101, 0.02, 0.02)] })
+    const r = armarRevision({ ...{ mes: MES, serie: '1', clientes: [], conceptos: [], anteriores: [] }, mandado: [l('PM1', 101, 0.05, 0.02)] })
     const h = renderToStaticMarkup(<RevisarFacturas {...props({ revision: r })} />)
     expect(h).toContain('no es lo del paso 4')
     expect(h).toContain('1 factura no se enseña porque no cuadra al céntimo con lo mandado a Cegid')
-    expect(h).toContain('Cliente 101 (101), 0,06 €')
+    expect(h).toContain('Cliente 101 (101), 0,02 €')
     expect(h).toContain('Ninguna factura')
   })
   it('el paso 4 tiene «Revisar las N facturas», que no es el botón principal', () => {

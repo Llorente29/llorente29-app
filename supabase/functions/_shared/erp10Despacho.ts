@@ -50,20 +50,57 @@ export async function sociedadesConectadas(srv: Srv, accountId: string): Promise
   }))
 }
 
-/** El cliente de ERP10 de una sociedad: solo para leer, salvo `escribir` (X10b). Sin conexión, null. */
+/**
+ * X38 · Las sociedades de la cuenta con su salida a ERP10 y su código de empresa (conta_erp10_salida_empresa, el de
+ * Ajustes), con el NIF de cada una. `encendida`: si sale algo (para escribir hace falta).
+ */
+export async function sociedadesConSalida(srv: Srv, accountId: string): Promise<{ companyId: string; codEmpresa: string; encendida: boolean; nif: string | null; pruebas: boolean }[]> {
+  const { data, error } = await srv.from('conta_erp10_salida_empresa').select('company_id, codigo_erp10, encendida, es_pruebas').eq('account_id', accountId)
+  if (error) throw new Error(`no se ha podido leer la salida a ERP10: ${error.message}`)
+  const filas = ((data ?? []) as { company_id: string; codigo_erp10: string | null; encendida: boolean; es_pruebas?: boolean | null }[]).filter((f) => String(f.codigo_erp10 ?? '').trim())
+  if (!filas.length) return []
+  const { data: cs, error: e2 } = await srv.from('company').select('id, tax_id').eq('account_id', accountId).in('id', filas.map((f) => f.company_id))
+  if (e2) throw new Error(`no se han podido leer las sociedades: ${e2.message}`)
+  const nif = new Map(((cs ?? []) as { id: string; tax_id: string | null }[]).map((c) => [c.id, c.tax_id]))
+  return filas.filter((f) => nif.has(f.company_id)).map((f) => ({ companyId: String(f.company_id), codEmpresa: String(f.codigo_erp10).trim(), encendida: f.encendida === true, nif: nif.get(f.company_id) ?? null, pruebas: f.es_pruebas === true }))
+}
+
+/**
+ * X38 · La lista cerrada y el código de la sociedad, de las dos fuentes: el código de Ajustes (la salida a ERP10, que manda)
+ * y, si la sociedad no tiene salida, el de su conexión de antes (account_connector de la sociedad). Puro: lo prueba
+ * tests/conta/erp10/despacho.test.ts.
+ */
+export function listaYCodigo(conexiones: readonly (ConexionErp10 & { nif: string | null })[], salidas: readonly { companyId: string; codEmpresa: string; nif: string | null; pruebas?: boolean }[], companyId: string):
+  { lista: EmpresaDeLaLista[]; codEmpresa: string | null; conexion: ConexionErp10 | null } {
+  const porSociedad = new Map<string, EmpresaDeLaLista>()
+  for (const c of conexiones) if (c.codEmpresa) porSociedad.set(c.companyId, { companyId: c.companyId, codEmpresa: c.codEmpresa, nif: c.nif })
+  for (const z of salidas) porSociedad.set(z.companyId, { companyId: z.companyId, codEmpresa: z.codEmpresa, nif: z.nif, ...(z.pruebas ? { pruebas: true } : {}) })
+  const conexion = conexiones.find((x) => x.companyId === companyId) ?? null
+  const deLaSociedad = porSociedad.get(companyId)
+  return { lista: [...porSociedad.values()], codEmpresa: deLaSociedad?.codEmpresa ?? (conexion ? conexion.codEmpresa : null), conexion }
+}
+
+/**
+ * El cliente de ERP10 de una sociedad: solo para leer, salvo `escribir` (X10b). Sin conexión, null.
+ * X38 · Vale para cualquier sociedad de la cuenta con su código de empresa de ERP10 en Ajustes (la salida a ERP10), no solo
+ * para las que tenían conexión propia: las claves son las de la cuenta, y el NIF se comprueba igual al entrar. El token se
+ * guarda en la conexión de la sociedad si la tiene; si no, vale para esta llamada.
+ */
 export async function clienteErp10(srv: Srv, accountId: string, companyId: string, o: { fetch?: typeof fetch; escribir?: boolean } = {}): Promise<{ cliente: ClienteErp10; conexion: ConexionErp10 } | null> {
   const cuenta = await conexionDeLaCuenta(srv, accountId)
   if (!cuenta) return null
-  const lista = await sociedadesConectadas(srv, accountId)
-  const esta = lista.find((x) => x.companyId === companyId)
-  if (!esta) return null
-  if (!esta.codEmpresa) throw new FrenoErp10(FRASES.sinCodigo)
+  const [conexiones, salidas] = await Promise.all([sociedadesConectadas(srv, accountId), sociedadesConSalida(srv, accountId)])
+  const { lista: deLaLista, codEmpresa, conexion } = listaYCodigo(conexiones, salidas, companyId)
+  if (codEmpresa === null) return null
+  if (!codEmpresa) throw new FrenoErp10(FRASES.sinCodigo)
+  const esta: ConexionErp10 = { id: conexion?.id ?? '', companyId, codEmpresa, status: conexion?.status ?? 'connected' }
   const { data: s, error } = await srv.rpc('connector_secret_read', { p_account_connector_id: cuenta.id })
   if (error || !s) throw new FrenoErp10('Faltan las claves de ERP10: escríbelas en la pantalla del conector')
   const sec = ((s as { secrets?: Record<string, string> }).secrets ?? {}) as Record<string, string>
   const cfg = { ...cuenta.config, ...((s as { config?: Record<string, unknown> }).config ?? {}) }
   if (!sec.client_id || !sec.client_secret || !sec.username || !sec.password) throw new FrenoErp10('Faltan las claves de ERP10: escríbelas en la pantalla del conector')
-  const almacen: AlmacenToken = {
+  // El token va con el código de la empresa que abrió (tokenConLaEmpresa): al cambiar el código, uno guardado no vale.
+  const almacen: AlmacenToken = esta.id ? {
     leer: async () => {
       const { data } = await srv.rpc('connector_token_read', { p_account_connector_id: esta.id })
       const t = data as { token: string; expires_at: string } | null
@@ -71,8 +108,7 @@ export async function clienteErp10(srv: Srv, accountId: string, companyId: strin
     },
     guardar: async (token, expiresAt) => { await srv.rpc('connector_token_save', { p_account_connector_id: esta.id, p_token: token, p_expires_at: expiresAt }) },
     caida: async (motivo) => { await srv.rpc('connector_mark_down', { p_account_connector_id: esta.id, p_error: motivo }) },
-  }
-  const deLaLista: EmpresaDeLaLista[] = lista.map((x) => ({ companyId: x.companyId, codEmpresa: x.codEmpresa, nif: x.nif }))
+  } : { leer: async () => null, guardar: async () => {}, caida: async () => {} }
   const cliente = new ClienteErp10({
     base: String(cfg.base_url ?? BASE_POR_DEFECTO), nombreBd: String(cfg.nombre_bd ?? ''),
     claves: { client_id: sec.client_id, client_secret: sec.client_secret, username: sec.username, password: sec.password, grant_type: sec.grant_type },

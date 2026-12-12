@@ -1,0 +1,5 @@
+# A20p · El asiento de un cobro de GoCardless repartido al facturar (dos facturas de dos clientes): tres líneas y las dos
+# facturas cobradas. Solo dos funciones, con respaldo.
+# Rama conta/a20p-gc-reparto. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/a20p-gc-reparto.sql
+supabase/migrations/20261209T1600_a20p_gc_reparto.sql

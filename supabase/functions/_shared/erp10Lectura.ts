@@ -55,6 +55,8 @@ export interface RecibidaDeLaBase {
   lineas: (LineaRecibida & { plantilla: string })[]
   tienePdf: boolean
   pdf: { ruta: string; nombre: string } | null
+  /** A30 · ISP de España (no de fuera de la UE): lo pone marcarIspInterior (erp10IspInterior.ts) antes de leerla. */
+  ispInterior?: boolean | null
 }
 export interface CuentaDeLaBase { codigo: string; plantilla: string; nombre: string; nif: string | null; gastoHabitual: string | null }
 export interface RecibidasPorSalir { recibidas: RecibidaDeLaBase[]; cuentas: CuentaDeLaBase[]; yaSalidas: Map<string, string> }
@@ -76,6 +78,7 @@ export function aRecibidas(r: Record<string, unknown>): RecibidasPorSalir {
           modeloRetencion: (s(l.modeloRetencion) as LineaRecibida['modeloRetencion']) ?? null,
         })),
         tienePdf: x.tienePdf === true, pdf: pdf ? { ruta: String(pdf.ruta), nombre: String(pdf.nombre) } : null,
+        ...(typeof x.ispInterior === 'boolean' ? { ispInterior: x.ispInterior } : {}),
       }
     }),
     cuentas: ((r.cuentas ?? []) as Record<string, unknown>[]).map((c) => ({
@@ -106,6 +109,8 @@ export function aEmitidas(r: Record<string, unknown>): EmitidasPorSalir {
         entryId: String(x.entryId), fecha: String(x.fecha), factura: { numero: s(f.numero), fecha: String(f.fecha) },
         cliente: { nombre: String(c.nombre ?? ''), nif: s(c.nif) }, origen: s(x.origen), rectificativa: x.rectificativa === true,
         tipoFactura: s(x.tipoFactura), operacion: String(x.operacion) as OperacionEmitida, recargo: n(x.recargo), retencion: n(x.retencion),
+        // X36c · Su serie de Sumied (la misma que en Cegid) y, si lleva retención, la base de las líneas que la llevan y su %.
+        serie: s(x.serie), retencionBase: x.retencionBase == null ? null : n(x.retencionBase), retencionPct: x.retencionPct == null ? null : n(x.retencionPct),
         lineas: ((x.lineas ?? []) as Record<string, unknown>[]).map((l) => ({
           cuenta: String(l.cuenta), plantilla: String(l.plantilla), debe: n(l.debe), haber: n(l.haber),
           tipoIva: l.tipoIva == null ? null : Number(l.tipoIva), baseIva: l.baseIva == null ? null : Number(l.baseIva),
@@ -131,6 +136,7 @@ export function aAsientos(r: Record<string, unknown>): AsientosPorSalir {
   return {
     asientos: ((r.asientos ?? []) as Record<string, unknown>[]).map((a) => ({
       entryId: String(a.entryId), serie: n(a.serie), numero: a.numero == null ? null : Number(a.numero), fecha: String(a.fecha), concepto: String(a.concepto ?? ''), origen: String(a.origen ?? ''),
+      serieErp10: s(a.serieErp10),
       lineas: ((a.lineas ?? []) as Record<string, unknown>[]).map((l) => ({
         cuenta: String(l.cuenta), plantilla: String(l.plantilla), nombre: String(l.nombre ?? ''), concepto: s(l.concepto), debe: n(l.debe), haber: n(l.haber),
       })),

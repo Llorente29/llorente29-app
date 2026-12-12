@@ -1,0 +1,15 @@
+# R23h2 · «Aplicar los que se arreglan solos» de «Datos de los clientes», en segundo plano (Julio, 30/11). En producción, el
+# botón de QBO Integrity quiso escribir 2.734 datos en 473 fichas en una llamada y se cortó a los 8 s (no escribió nada).
+# Ahora la pantalla lo PIDE (la comparación, una vez, guardada en el pedido) y un cron lo escribe por tandas de 50 fichas,
+# cada tanda todo o nada, con su avance, retomable y con lo que no se pudo en palabras. Rama conta/r23h2-aplicar-segundo-plano.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Necesita la tanda del R23h (#887) delante.
+#
+#   1700  conta_clientes_datos_aplicar (cambia en caliente, misma firma, con respaldo: ya no escribe, pide);
+#         conta_cliente_datos_aplicacion (tabla nueva); funciones nuevas (_pedir, _avance, _seguir, _trabajar y dos piezas);
+#         el cron conta-clientes-datos-aplicar (cada 5 s; solo trabaja lo pedido).
+#
+# No cambia ninguna fila al aplicarse: lo que se escribe en las fichas, lo pide una persona desde la pantalla, con su
+# confirmación. Nada en el camino del pedido. Lo cuenta r23h2-aplicar-segundo-plano.sql: antes y después, lo mismo. El real
+# lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/r23h2-aplicar-segundo-plano.sql
+supabase/migrations/20261130T1700_r23h2_aplicar_en_segundo_plano.sql

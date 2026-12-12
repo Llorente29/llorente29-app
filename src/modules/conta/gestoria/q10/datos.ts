@@ -10,24 +10,18 @@
 //     facturas emitidas de los meses de antes, para la retención de cada
 //     cliente (su última factura) y el último número de la serie.
 
-import { tabla, mensaje } from '@/modules/conta/services/bd'
+import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { traerPaginaErp10 } from '@/modules/conta/services/erp10ApiService'
 import type { CobroQ10, EnlaceQ10, FacturaErp10Q10, FichaQ10, MandatoQ10, SuscripcionQ10 } from './facturasDelMes'
 
 type Fila = Record<string, unknown>
 const s = (v: unknown): string | null => (v === null || v === undefined || String(v).trim() === '' ? null : String(v).trim())
+/** R23f · El país de la dirección, en palabras (los más habituales; los demás, con su código ISO). */
+const PAISES: Record<string, string> = { VE: 'Venezuela', PT: 'Portugal', FR: 'Francia', AD: 'Andorra', CO: 'Colombia', AR: 'Argentina', MX: 'México', IT: 'Italia', DE: 'Alemania', GB: 'Reino Unido' }
 
-/** Todas las filas, de 1000 en 1000 (PostgREST corta en 1000). */
-async function todas(que: string, pedir: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Fila[]> {
-  const r: Fila[] = []
-  for (let i = 0; ; i += 1000) {
-    const { data, error } = await pedir(i, i + 999)
-    if (error) throw new Error(mensaje(`No se ha podido leer ${que}`, error as never))
-    const xs = (data ?? []) as Fila[]
-    r.push(...xs)
-    if (xs.length < 1000) return r
-  }
-}
+/** Todas las filas, de 1000 en 1000 (PostgREST corta en 1000): la lectura común (A25, lib/leerTodas). */
+const todas = (que: string, pedir: Parameters<typeof leerTodas>[0]): Promise<Fila[]> => leerTodas<Fila>(pedir, que)
 
 export interface DatosQ10 {
   empresa: Fila
@@ -60,7 +54,8 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
   const [emp, cobros, suscripciones, mandatos, enlaces, cobroCliente, gcClientes] = await Promise.all([
     tabla('company').select('id, legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, email, phone')
       .eq('account_id', cuenta).eq('id', empresa).maybeSingle(),
-    todas('los cobros de GoCardless', (a, b) => tabla('conta_gc_cobro').select('gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, motivo_es, descripcion')
+    // A31 · Con el día en que se devolvió (devuelto_el, columna de la 20261210T0300): el mes se cuenta con cómo estaba al cerrarse.
+    todas('los cobros de GoCardless', (a, b) => tabla('conta_gc_cobro').select('gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, motivo_es, descripcion, devuelto_el')
       .eq('company_id', empresa).gte('fecha', `${mes}-01`).lte('fecha', finDeMes(mes)).order('gc_id').range(a, b)),
     todas('las suscripciones de GoCardless', (a, b) => tabla('conta_gc_suscripcion').select('gc_id, nombre, gc_cliente_id').eq('company_id', empresa).order('gc_id').range(a, b)),
     todas('los mandatos de GoCardless', (a, b) => tabla('conta_gc_mandato').select('gc_id, gc_cliente_id, cuenta_final, cuenta_pais').eq('company_id', empresa).order('gc_id').range(a, b)),
@@ -70,6 +65,15 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     // Respuesta 4 · El correo de cada cliente de GoCardless, para proponer su cliente de Cegid (columnas comprobadas el 26/11).
     todas('los correos de GoCardless', (a, b) => tabla('conta_gc_cliente').select('gc_id, correo').eq('company_id', empresa).not('correo', 'is', null).order('gc_id').range(a, b)),
   ])
+  // A05 (Julio, 02/12) · Lo cobrado en el mes lleva factura del mes: también los cobros de antes que GoCardless paga en una
+  // remesa de este mes y no tienen factura (conta_gc_cobros_de_antes). Van con su mes de factura (mesFactura).
+  const deAntes = await rpc<Fila[] | null>('conta_gc_cobros_de_antes', { p_company: empresa, p_mes: `${mes}-01` })
+  const idsDeAntes = [...new Set((deAntes ?? []).map((x) => String(x.gc_id)))]
+  if (idsDeAntes.length) {
+    const r = await tabla('conta_gc_cobro').select('gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, motivo_es, descripcion, devuelto_el').eq('company_id', empresa).in('gc_id', idsDeAntes)
+    if (r.error) throw new Error(mensaje('No se han podido leer los cobros de antes pagados este mes', r.error as never))
+    for (const x of (r.data ?? []) as Fila[]) cobros.push({ ...x, mes_factura: mes })
+  }
   // R21c · El nombre de cada cliente de GoCardless (conta_gc_cliente.nombre, columnas comprobadas el 27/11, regla 40).
   // Sin él, la página sigue: el cobro sin ficha sale sin nombre.
   const ng = await tabla('conta_gc_cliente').select('gc_id, nombre').eq('company_id', empresa).not('nombre', 'is', null).limit(5000)
@@ -85,7 +89,7 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     const ids = partes.slice(i, i + 200)
     const [p, f] = await Promise.all([
       tabla('party').select('id, name, tax_id').eq('account_id', cuenta).in('id', ids),
-      tabla('customer_fiscal').select('party_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province').eq('account_id', cuenta).in('party_id', ids),
+      tabla('customer_fiscal').select('party_id, legal_name, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province, country_code').eq('account_id', cuenta).in('party_id', ids),
     ])
     if (p.error) throw new Error(mensaje('No se han podido leer las fichas', p.error as never))
     if (f.error) throw new Error(mensaje('No se han podido leer los datos fiscales de las fichas', f.error as never))
@@ -93,7 +97,10 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     for (const x of (p.data ?? []) as Fila[]) {
       const d = fis.get(String(x.id))
       const ciudad = s(d?.fiscal_city), prov = s(d?.fiscal_province)
-      const direccion = [s(d?.fiscal_street), [s(d?.fiscal_postal_code), ciudad].filter(Boolean).join(' ') + (prov && prov !== ciudad ? ` (${prov})` : '')]
+      // R23f · Cada parte en su sitio: la calle; el código postal, la ciudad y la provincia; y el país si no es España.
+      const pais = s(d?.country_code)
+      const direccion = [s(d?.fiscal_street), [s(d?.fiscal_postal_code), ciudad].filter(Boolean).join(' ') + (prov && prov !== ciudad ? ` (${prov})` : ''),
+        pais && pais !== 'ES' ? (PAISES[pais] ?? pais) : null]
         .filter(Boolean).join(' · ') || null
       fichas.push({ partyId: String(x.id), nombre: s(d?.legal_name) ?? s(x.name) ?? 'Sin nombre', nif: s(x.tax_id), direccion })
     }
@@ -119,7 +126,8 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     codigoCliente: new Map(cobroCliente.filter((x) => s(x.party_id) && x.codigo_cliente != null).map((x) => [String(x.party_id), Number(x.codigo_cliente)])),
     cobroCliente: cobroCliente.filter((x) => s(x.party_id) && s(x.gc_cliente_id)).map((x) => ({ gcClienteId: String(x.gc_cliente_id), partyId: String(x.party_id) })),
     empresa: emp.data as Fila,
-    cobros: cobros.map((c) => ({ gcId: String(c.gc_id), estado: String(c.estado), fecha: String(c.fecha), importe: Number(c.importe), suscripcionId: s(c.suscripcion_gc_id), mandatoId: s(c.mandato_gc_id), motivo: s(c.motivo_es), descripcion: s(c.descripcion) })),
+    cobros: cobros.map((c) => ({ gcId: String(c.gc_id), estado: String(c.estado), fecha: String(c.fecha), importe: Number(c.importe), suscripcionId: s(c.suscripcion_gc_id), mandatoId: s(c.mandato_gc_id), motivo: s(c.motivo_es), descripcion: s(c.descripcion),
+      ...(s(c.mes_factura) ? { mesFactura: s(c.mes_factura) } : {}), ...(s(c.devuelto_el) ? { devueltoEl: s(c.devuelto_el) } : {}) })),
     suscripciones: suscripciones.map((x) => ({ gcId: String(x.gc_id), nombre: s(x.nombre), gcClienteId: s(x.gc_cliente_id) })),
     mandatos: mandatos.map((x) => ({ gcId: String(x.gc_id), gcClienteId: s(x.gc_cliente_id), final: s(x.cuenta_final), pais: s(x.cuenta_pais) })),
     enlaces: enlaces.map((x) => ({ gcClienteId: String(x.gc_cliente_id), partyId: s(x.party_id), estado: String(x.estado) })),

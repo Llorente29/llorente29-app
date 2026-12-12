@@ -1,0 +1,202 @@
+// src/modules/conta/facturacion/recibos/datos.ts
+//
+// E9b · Lo que lee «Recibos y cobros», en tres llamadas a la vez (toda pantalla abre en menos de 1 s con los datos reales):
+//   · conta_recibos_cobros (la 20261210T0625; E9e, la 1318): los recibos del mes, los pagadores sin ficha, lo leído, la
+//     hora del cruce del banco (banco_cruzado_at) y lo que podría pagar cada recibo (propuestas);
+//   · conta_impagados (la 20261210T0010 y la 0533): las cuotas devueltas con su pago atado, los avisos y las paradas;
+//   · conta_recobro_parada (la tabla del R24r, solo lectura): quién paró cada recobro y cuándo (paso 2: «dice que ha
+//     pagado» cuenta sus 5 días desde ahí).
+// Y lo que escriben las operaciones sin envío (paso 2), con las funciones del R24r tal cual: conta_recobro_parar y
+// conta_recobro_incobrable. Nada manda nada a ningún cliente.
+// Nombres dentro de cadena (regla 40): conta_recibos_cobros, conta_impagados, conta_recobro_parada (recibo_id, parada,
+// por, at), conta_recobro_parar(p_recibo, p_parada, p_quien_nombre) y conta_recobro_incobrable(p_recibo, p_quien_nombre),
+// comprobados contra el esquema de producción el 10/12.
+// Paso 3 · «Cobrado por otra vía» (decisión de Julio, 10/12): casa el recibo con un movimiento del banco y nada más.
+//   · Lee los movimientos que K14 no ha casado (conta_banco_cobro «por confirmar» o «sin cliente», sin decidir), con su
+//     concepto y su banco (bank_movement y treasury_account, por sus claves ajenas).
+//   · Escribe con lo que ya hay: conta_banco_cobro_decidir (el movimiento es de este cliente) y, en ese momento, el cruce
+//     K14 de la empresa con el mismo motor que el de cada noche (casarCobrosDelBanco, _shared/cobro/porBancoBd.ts).
+//     Después lee lo que quedó (conta_banco_cobro y conta_banco_cobro_recibo) para decirlo en pantalla. No emite.
+// Nombres dentro de cadena (regla 40), comprobados contra el esquema de producción el 10/12: conta_banco_cobro
+// (movement_id, fecha, importe, via, estado, ordenante, porque, party_id, recargo, cobro, decidido_en, company_id),
+// bank_movement (bank_concept, treasury_account_id) por conta_banco_cobro_movement_id_fkey, treasury_account (name,
+// short_name) por bank_movement_treasury_account_id_fkey, conta_banco_cobro_recibo (movement_id, gc_id) y
+// conta_banco_cobro_decidir(p_movement, p_party, p_ninguno, p_quien_nombre).
+// E9b · paso 3 · Al guardar, el recibo queda bien del todo en ese momento (Julio, 10/12, 16:47). E9f (11/12): ya no lo
+// pide la pantalla: lo hace la base sola al confirmar cada escritura de lo pagado (los disparadores e9f_recibos_al_dia de
+// la 20261211T1045: el movimiento decidido y el cruce K14 rehacen los recibos de los meses tocados con
+// conta_recibos_control_igualar tal cual). Así lo hacen también K14 del servidor, Bancos, la otra vía y cualquier
+// corrección, sin un camino que se quede fuera. Y la pantalla lee, con los recibos,
+// lo que dejó K14 en cada entrada del banco casada del mes (conta_banco_cobro: movement_id, recargo, cobro, mes, estado):
+// con eso separa en la línea del banco lo que paga lo devuelto (y su recargo) de lo que es cobro del mes. Comprobados
+// contra el esquema de producción el 10/12 (la función, en la tanda de esta rama).
+// E9b · paso 5 · El nombre del despacho, para «Lo decide …» (nada de «QBO» a mano): company (account_id) y accounts
+// (name) por company_account_id_fkey, comprobados contra el esquema de producción el 10/12 (la política accounts_read_own
+// deja leer la cuenta propia).
+
+import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
+import type { CobroBancoBd, ImpagadosBd, RecibosBd, SinFichaBd } from './modelo'
+import { claseImpagado } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { MES_DESDE } from './teDeben'
+import type { Cruzado, Movimiento } from './otraVia'
+import { casarCobrosDelBanco } from '../../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
+
+export interface DatosRecibos { recibos: RecibosBd; impagados: ImpagadosBd; ms: number
+  /** E9b · paso 5 · El nombre del despacho de la cuenta («Lo decide …»), o «el despacho». */
+  despacho: string
+  /** E9d · Las cuotas de pagadores sin ficha de meses anteriores (solo en el mes de hoy y solo si hacen falta). */
+  sinFichaAntes: SinFichaBd[] }
+
+type Parada = { recibo_id: string; parada: string; por: string | null; at: string }
+
+async function leerParadas(empresa: string): Promise<Parada[]> {
+  const { data, error } = await tabla('conta_recobro_parada').select('recibo_id, parada, por, at').eq('company_id', empresa)
+  if (error) throw new Error(mensaje('No se han podido leer los avisos parados', error))
+  return (data ?? []) as unknown as Parada[]
+}
+
+/**
+ * E9b · paso 5 · El nombre del despacho de la cuenta de la empresa (accounts.name, por company_account_id_fkey). Si no se
+ * puede leer, «el despacho»: la pantalla no se cae por un nombre.
+ */
+async function leerDespacho(empresa: string): Promise<string> {
+  try {
+    const { data, error } = await tabla('company').select('id, cuenta:accounts!company_account_id_fkey(name)').eq('id', empresa).maybeSingle()
+    if (error) return nombreDelDespacho(null)
+    const cuenta = (data as { cuenta?: { name?: unknown } | null } | null)?.cuenta
+    return nombreDelDespacho(cuenta?.name)
+  } catch {
+    return nombreDelDespacho(null)
+  }
+}
+
+type FilaBanco = { movement_id: string; recargo: number | string | null; cobro: number | string | null; paga_facturas?: string[] | null }
+
+/** Paso 3 · Las entradas del banco casadas del mes, con lo que dejó K14: el recargo y lo que es cobro del mes. */
+async function leerCobrosBanco(empresa: string, mes: string): Promise<CobroBancoBd[]> {
+  // K14f · Y las facturas ya hechas que paga cada una (paga_facturas, la 20261210T2329).
+  const { data, error } = await tabla('conta_banco_cobro').select('movement_id, recargo, cobro, paga_facturas')
+    .eq('company_id', empresa).eq('mes', `${mes}-01`).eq('estado', 'casado')
+  if (error) throw new Error(mensaje('No se han podido leer los cobros del banco', error))
+  return ((data ?? []) as unknown as FilaBanco[]).map((b) => ({
+    movementId: b.movement_id, recargoCent: Math.round(Number(b.recargo ?? 0) * 100), cobroCent: Math.round(Number(b.cobro ?? 0) * 100),
+    ...(b.paga_facturas?.length ? { facturas: b.paga_facturas } : {}),
+  }))
+}
+
+/** «2026-12» → «2026-11». */
+const mesAnterior = (mes: string) => { const [a, m] = mes.split('-').map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}` }
+
+/**
+ * E9d · En el mes de hoy, lo devuelto de pagadores sin ficha de MESES ANTERIORES que aún se debe (está en el resumen de
+ * conta_impagados y no en los recibos del mes). Solo se lee si el resumen no cuadra con lo del mes: lo normal es que no
+ * haga falta ninguna llamada más. Las mismas cuotas que lee el informe (situacionDescarga.leerSinFicha).
+ */
+async function leerSinFichaAntes(empresa: string, mes: string, delMes: readonly SinFichaBd[], resumen: { cuotas?: number; cent?: number } | null | undefined): Promise<SinFichaBd[]> {
+  const cuotasMes = delMes.flatMap((p) => (p.cuotas ?? []).filter((c) => claseImpagado(c.estado_gc)))
+  const cent = cuotasMes.reduce((t, c) => t + Number(c.cent), 0)
+  if (!resumen || (Number(resumen.cuotas ?? 0) === cuotasMes.length && Number(resumen.cent ?? 0) === cent)) return []
+  const meses: string[] = []
+  for (let m = mesAnterior(mes); m >= MES_DESDE; m = mesAnterior(m)) meses.push(m)
+  const leidos = await Promise.all(meses.map((m) => rpc<{ sin_ficha?: SinFichaBd[] | null }>('conta_recibos_cobros', { p_company: empresa, p_mes: m })))
+  return leidos.flatMap((r) => r?.sin_ficha ?? [])
+}
+
+export async function leerRecibos(empresa: string, mes: string): Promise<DatosRecibos> {
+  const t0 = performance.now()
+  const [recibos, impagados, paradas, banco, despacho] = await Promise.all([
+    rpc<RecibosBd>('conta_recibos_cobros', { p_company: empresa, p_mes: mes }),
+    rpc<ImpagadosBd>('conta_impagados', { p_company: empresa, p_hoy: null }),
+    leerParadas(empresa),
+    leerCobrosBanco(empresa, mes),
+    leerDespacho(empresa),
+  ])
+  const hoy = impagados?.hoy ?? new Date().toISOString().slice(0, 10)
+  const sinFichaAntes = mes === hoy.slice(0, 7) ? await leerSinFichaAntes(empresa, mes, recibos?.sin_ficha ?? [], impagados?.sin_ficha) : []
+  return {
+    recibos: { mes, recibos: recibos?.recibos ?? [], sin_ficha: recibos?.sin_ficha ?? [], gocardless_leido_at: recibos?.gocardless_leido_at ?? null, bancos: recibos?.bancos ?? [],
+      banco_cruzado_at: recibos?.banco_cruzado_at ?? null, cobros_banco: banco },
+    impagados: {
+      hoy, empresa: impagados?.empresa ?? 'la empresa', cuotas: impagados?.cuotas ?? [],
+      cobros_sin_cuota: impagados?.cobros_sin_cuota ?? [], ajustes: impagados?.ajustes ?? { cada_dias: 3, avisos: 3, reclamar_solo: false },
+      tpv: !!impagados?.tpv, iban: impagados?.iban ?? null, avisos: impagados?.avisos ?? [], paradas: impagados?.paradas ?? [],
+      recibos_cerrados: impagados?.recibos_cerrados ?? [], paradas_detalle: paradas, sin_ficha: impagados?.sin_ficha ?? null,
+    },
+    sinFichaAntes,
+    ms: Math.round(performance.now() - t0),
+    despacho,
+  }
+}
+
+/** Lo que dice la base cuando para, sin el nombre de la función delante: en pantalla, ni códigos ni jerga. */
+async function sinNombre<T>(nombre: string, args: Record<string, unknown>): Promise<T> {
+  try {
+    return await rpc<T>(nombre, args)
+  } catch (e) {
+    throw new Error((e instanceof Error ? e.message : String(e)).replace(`${nombre}: `, ''), { cause: e })
+  }
+}
+
+/** «Dice que ha pagado» o «Pausar los avisos» (con null, «Seguir con los avisos»). Devuelve la frase de la base. */
+export async function pararRecobro(recibo: string, parada: 'dice_que_ha_pagado' | 'pausado' | null, quien: string | null): Promise<string> {
+  const r = await sinNombre<{ frase: string }>('conta_recobro_parar', { p_recibo: recibo, p_parada: parada, p_quien_nombre: quien })
+  return r?.frase ?? ''
+}
+
+/** «Incobrable o baja»: cada recibo de lo que debe. Devuelve la frase de la base. */
+export async function darIncobrable(recibos: readonly string[], quien: string | null): Promise<string> {
+  let frase = ''
+  for (const id of recibos) frase = (await sinNombre<{ frase: string }>('conta_recobro_incobrable', { p_recibo: id, p_quien_nombre: quien }))?.frase ?? frase
+  return frase
+}
+
+type FilaMov = {
+  movement_id: string; fecha: string; importe: number | string; via: string; estado: string; ordenante: string | null; porque: string | null; party_id: string | null
+  bank_movement: { bank_concept: string | null; treasury_account: { name: string | null; short_name: string | null } | null } | null
+}
+
+/**
+ * Paso 3 · Los movimientos del banco que K14 no ha casado y nadie ha decidido, desde el día de la primera cuota que debe:
+ * entre ellos están las propuestas y los demás que se pueden elegir.
+ */
+export async function leerMovimientos(empresa: string, desde: string): Promise<Movimiento[]> {
+  const { data, error } = await tabla('conta_banco_cobro')
+    .select('movement_id, fecha, importe, via, estado, ordenante, porque, party_id, bank_movement(bank_concept, treasury_account(name, short_name))')
+    .eq('company_id', empresa).in('estado', ['por_confirmar', 'sin_cliente']).is('decidido_en', null).gte('fecha', desde)
+    .order('fecha', { ascending: false }).limit(500)
+  if (error) throw new Error(mensaje('No se han podido leer los movimientos del banco', error))
+  return ((data ?? []) as unknown as FilaMov[]).map((m) => {
+    const t = m.bank_movement?.treasury_account
+    return {
+      id: m.movement_id, fecha: m.fecha, cent: Math.round(Number(m.importe) * 100), via: m.via, ordenante: m.ordenante,
+      concepto: m.bank_movement?.bank_concept ?? null, banco: (t?.short_name || t?.name) ?? null, por: null, porque: null,
+    }
+  })
+}
+
+/**
+ * Paso 3 · «Guardar»: el movimiento es de este cliente (conta_banco_cobro_decidir) y el cruce K14 de la empresa (el mismo
+ * motor). E9f · Los recibos de los meses tocados se rehacen solos al confirmar cada una de las dos escrituras (los
+ * disparadores de la 20261211T1045), en ese momento. Devuelve lo que quedó en la base para ese movimiento.
+ */
+export async function cobradoPorOtraVia(empresa: string, movimiento: string, cliente: string): Promise<Cruzado> {
+  await sinNombre<string>('conta_banco_cobro_decidir', { p_movement: movimiento, p_party: cliente, p_ninguno: false, p_quien_nombre: null })
+  const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^conta_[a-z_]+: /, '')
+  try {
+    await casarCobrosDelBanco(rpc, empresa)
+  } catch (e) {
+    throw new Error(`Se ha apuntado que el movimiento es de este cliente, pero el cruce con el banco ha fallado: ${motivo(e)}. Pulsa «Actualizar»: se vuelve a cruzar en la siguiente lectura del banco.`, { cause: e })
+  }
+  const [{ data: b, error: e1 }, { data: rs, error: e2 }] = await Promise.all([
+    tabla('conta_banco_cobro').select('estado, fecha, importe, via, recargo, cobro').eq('movement_id', movimiento).maybeSingle(),
+    tabla('conta_banco_cobro_recibo').select('gc_id').eq('movement_id', movimiento),
+  ])
+  if (e1 || e2) throw new Error(mensaje('Se ha guardado, pero no se ha podido leer cómo ha quedado', (e1 ?? e2)!))
+  const x = (b ?? {}) as { estado?: string; fecha?: string; importe?: number | string; via?: string; recargo?: number | string; cobro?: number | string }
+  return {
+    estado: x.estado ?? 'desconocido', fecha: x.fecha ?? '', cent: Math.round(Number(x.importe ?? 0) * 100), via: x.via ?? 'otra',
+    recargoCent: Math.round(Number(x.recargo ?? 0) * 100), cobroCent: Math.round(Number(x.cobro ?? 0) * 100),
+    cuotas: ((rs ?? []) as { gc_id: string }[]).map((r) => r.gc_id),
+  }
+}

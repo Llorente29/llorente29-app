@@ -35,6 +35,8 @@ concurrency:
 
 permissions:
   contents: write
+  # carril.sh coger: el id de este job y si siguen en marcha los dueños de los carriles.
+  actions: read
 
 env:
   PGCONNECT_TIMEOUT: '15'
@@ -138,6 +140,8 @@ jobs:
         timeout-minutes: 30
         env:
           DB_URL: ${{ secrets.STAGING_CONTA_DB_URL }}
+          # Para apuntar el id de este job con el carril (carril.sh coger).
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           scripts/e2e/carril.sh coger

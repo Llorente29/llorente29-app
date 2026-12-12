@@ -1,0 +1,19 @@
+{
+ "_que": "E9b · contexto medido en PRODUCCIÓN en SOLO LECTURA el 10/12 a las 06:30 (Madrid): no existe conta_recibos_cobros; existen las que usa (conta_recibo_control con las columnas de la A19, conta_recibo_control_evento, conta_gc_cobro_factura, customer_invoice, conta_gc_cobro, conta_gc_mandato, conta_gc_cliente, conta_gc_suscripcion, conta_cobro_cliente, conta_gc_enlace, conta_gestoria_lectura, treasury_account, bank_movement, customer_fiscal, party, _conta_recobro_correo y belongs_to_account); la 0625 no está en el historial. Las consultas de la función, pasadas con EXPLAIN ANALYZE en producción para QBO y diciembre: 96 ms los 223 recibos y 18 ms lo demás. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-10T05:30Z",
+ "tanda": {
+  "supabase/migrations/20261210T0625_e9b_recibos_y_cobros.sql": "8d730d5bf234a2e94d18eb8db8154741"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

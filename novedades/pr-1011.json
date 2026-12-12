@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1011-1",
+  "pr": 1011,
+  "fecha": "2026-12-06T17:13:18Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo (en pruebas)",
+  "frase": "la lista de facturas recibidas, con «Todas · Por revisar · Contabilizadas · Pendientes de pago», el pago de cada factura y abajo los totales y lo pendiente de pago.",
+  "ruta": null
+ },
+ {
+  "id": "1011-2",
+  "pr": 1011,
+  "fecha": "2026-12-06T17:13:18Z",
+  "producto": "sumied",
+  "apartado": "Aspecto nuevo (en pruebas)",
+  "frase": "la ficha de la factura recibida: lo leído del PDF en verde, «Contabilizar y siguiente» (Ctrl+Intro), el asiento siempre a la vista abajo y el PDF más ancho a la derecha.",
+  "ruta": null
+ }
+]

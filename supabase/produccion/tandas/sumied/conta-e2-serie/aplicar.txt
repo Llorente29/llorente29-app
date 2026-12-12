@@ -1,0 +1,5 @@
+# E2 · Serie, documento, flechas y Borrado como ERP10 (maqueta 18e2): conta_serie_documentos, el Borrado con sus
+# precauciones y su deshacer, y descartar una recibida con su propuesta de asiento. Solo funciones y una tabla nueva.
+# Rama conta/e2-serie. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/e2-serie.sql
+supabase/migrations/20261210T0400_e2_serie_borrado.sql

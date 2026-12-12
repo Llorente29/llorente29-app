@@ -44,10 +44,17 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     tablas: 'contabilidad.definiciones', tabla: 'contabilidad.definiciones', analitica: 'contabilidad.definiciones',
     plan: 'contabilidad.definiciones', planSitio: 'contabilidad.definiciones', planCuenta: 'contabilidad.definiciones',
     mayor: 'contabilidad.listados',
+    // E6p · Listados › Analítica › Análisis: en la barra de antes, con los libros y listados.
+    analisis: 'contabilidad.listados',
     libroDiario: 'contabilidad.asientos', nuevoAsiento: 'contabilidad.asientos', asiento: 'contabilidad.asientos',
     libros: 'contabilidad.listados', diarioResumido: 'contabilidad.listados', librosArea: 'contabilidad.listados', librosAccion: 'contabilidad.listados',
     pendientesDiez: 'contabilidad.importar',
     traerErp10: 'contabilidad.importar',   // N07
+    adminUsuarios: 'ajustes.personas',     // usuarios y entrada (05/12)
+    adminPermisos: 'ajustes.personas',     // permisos (05/12)
+    adminPermisosModulo: 'ajustes.personas',
+    adminInformeAccesos: 'ajustes.personas',
+    adminConfiguracion: 'ajustes.personas', // la dirección del despacho (06/12)
     terceros: 'contactos.todos', tercero: 'contactos.todos', terceroApartado: 'contactos.todos',
     comoTeFactura: 'contactos.todos', fichaProveedor: 'contactos.todos', fichaProveedorApartado: 'contactos.todos',
     // S02: las recepciones del local cuelgan de Facturas recibidas.
@@ -92,6 +99,20 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     clientesCuotas: 'clientesCuotas.clientesGestoria', inicioGestoria: 'clientesCuotas.inicioGestoria', tarifasGestoria: 'clientesCuotas.tarifasGestoria', clienteGestoria: 'clientesCuotas.clientesGestoria', cobroGestoria: 'clientesCuotas.clientesGestoria', facturasCuotas: 'clientesCuotas.facturasCuotas',
     // R21 · «Facturar el mes», en Clientes y cuotas.
     facturarMes: 'clientesCuotas.facturarMes',
+    recibosCobros: 'clientesCuotas.recibosCobros',
+    importarEmpresa: 'despacho',
+    despachoEmpresas: 'despacho', // E7a · Despacho › Empresas (08/12)
+    eliminarEmpresa: 'despacho',
+    // E5b · Definiciones › Parámetros.
+    parametros: 'contabilidad.definiciones',
+    // E5a · Definiciones › Series.
+    seriesAsiento: 'contabilidad.definiciones',
+    // A19c · «Cobros del mes» se quitó: su dirección de antes lleva al Inicio.
+    elMesGestoria: 'clientesCuotas.clientesGestoria',
+    // R23h · «Datos de los clientes», desde Clientes.
+    datosClientes: 'clientesCuotas.clientesGestoria',
+    // A22 · «Banco sin justificante»: en la barra de antes, dentro de Bancos › Movimientos; en el núcleo, su botón en Tesorería.
+    sinJustificante: 'bancos.movimientos',
   }
   it('las de CONTA.rutas, todas, con lo suyo', () => {
     const rutas = Object.entries(CONTA.rutas) as [keyof typeof CONTA.rutas, string][]
@@ -144,7 +165,7 @@ describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
     // G01 · Clientes y cuotas. G03 (Julio, 07/11): solo con el sector Gestoría de la empresa, no con «la cuenta es asesoría».
     // G04 (maqueta del 08/11): un apartado propio, con Clientes y Tarifa y paquetes.
     expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')).toMatchObject({ solo: 'gestoria' })
-    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Facturas del mes', 'Tarifa y paquetes'])
+    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Recibos y cobros', 'Facturas del mes', 'Tarifa y paquetes'])
     expect(PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'cierres')).toMatchObject({ solo: 'hosteleria', bloque: 'Hostelería' })
     const liq = PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'liquidacionesVentas')!
     expect([liq.solo, liq.bloque]).toEqual([undefined, undefined])
@@ -406,13 +427,16 @@ describe('el logo de la empresa: lo que no vale se dice antes de subir', () => {
 describe('Definiciones › Analítica (0130): sin fila, apagado', () => {
   it('cada eje sale solo si está encendido, con el nombre que le da la empresa', async () => {
     const { analiticaDe } = await import('@/modules/conta/services/esqueletoService')
-    expect(analiticaDe([])).toEqual({ local: null, marca: null })
+    expect(analiticaDe([])).toEqual({ local: null, marca: null, plataforma: null })
     expect(analiticaDe([
       { eje: 'local', activo: true, nombre: 'Local', nombrePlural: 'Locales', updatedAt: null },
       { eje: 'marca', activo: false, nombre: 'Marca', nombrePlural: 'Marcas', updatedAt: null },
-    ])).toEqual({ local: { nombre: 'Local', plural: 'Locales' }, marca: null })
+    ])).toEqual({ local: { nombre: 'Local', plural: 'Locales' }, marca: null, plataforma: null })
     expect(analiticaDe([{ eje: 'marca', activo: true, nombre: 'Proyecto', nombrePlural: null, updatedAt: null }]))
-      .toEqual({ local: null, marca: { nombre: 'Proyecto', plural: 'Proyectos' } })
+      .toEqual({ local: null, marca: { nombre: 'Proyecto', plural: 'Proyectos' }, plataforma: null })
+    // K13r · La plataforma, eje como los otros dos (Julio, 05/12): sale solo encendida.
+    expect(analiticaDe([{ eje: 'plataforma', activo: true, nombre: 'Plataforma', nombrePlural: 'Plataformas', updatedAt: null }]))
+      .toEqual({ local: null, marca: null, plataforma: { nombre: 'Plataforma', plural: 'Plataformas' } })
   })
   it('la cinta de Definiciones: el plan, las nueve tablas y la analítica, y cada una lleva a su pestaña', () => {
     const c = cintaDe('contabilidad', 'definiciones', NADA)

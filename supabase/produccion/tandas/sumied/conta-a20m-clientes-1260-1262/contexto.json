@@ -1,0 +1,6 @@
+{
+ "_que": "A20m · contexto de producción (1300), medido en SOLO LECTURA el 04/12 a las 07:15: «Preparar los cobros de noviembre» de QBO: 84 preparados y 3 «No se sabe de qué cliente es» (48,40 tarjeta 04/11 → 2026/1/2741 cliente 1260; 60,00 tarjeta 05/11 → 2743 cliente 1261; 1.089,00 banco 17/11 → 2745 cliente 1262). 1260 y 1261 con ficha migrada con su NIF, sin código en QBO; 1262 sin ficha. La 1300 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-04T06:15Z",
+ "tanda": {"supabase/migrations/20261209T1300_a20m_clientes_1260_1262.sql": "459972cb8817231cd5fe26ee3e63e081"},
+ "contexto": {"tablas": ["public.party", "public.party_role", "public.customer_fiscal", "public.conta_cobro_cliente", "public.conta_cegid_atado"], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
