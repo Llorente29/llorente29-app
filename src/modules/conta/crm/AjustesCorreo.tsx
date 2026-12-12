@@ -6,6 +6,7 @@
 //   · Reglas desde las etiquetas de Gmail: de cada etiqueta, a qué dirección del despacho va y qué persona de Sumied
 //     tiene ese correo; se revisan y se guardan de una vez.
 //   · Los ignorados siempre (CW5).
+//   · CW7 · El WhatsApp del despacho: el alta guiada de Meta (WhatsAppCanal).
 // Cada botón dice en pantalla lo que ha pasado (regla 8).
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -13,6 +14,7 @@ import { X } from 'lucide-react'
 import { diaYHora } from '@/lib/fechas'
 import * as canal from '@/modules/conta/crm/canal'
 import BuzonesCanal from '@/modules/conta/crm/BuzonesCanal'
+import WhatsAppCanal from '@/modules/conta/crm/WhatsAppCanal'
 import { Bloqueados } from '@/modules/conta/crm/ClasificarCanal'
 
 type Hacer = (f: () => Promise<string | void>) => Promise<boolean>
@@ -67,6 +69,8 @@ export default function AjustesCorreo({ cuenta, personas, hacer, ocupado, alCerr
             )}
           </div>
         </div>
+
+        <WhatsAppCanal cuenta={cuenta} hacer={hacer} ocupado={ocupado} />
 
         <BuzonesCanal cuenta={cuenta} hacer={hacer} ocupado={ocupado} />
 

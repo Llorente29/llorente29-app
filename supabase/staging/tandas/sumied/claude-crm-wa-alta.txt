@@ -1,0 +1,3 @@
+# CW7 · El alta guiada de WhatsApp: la 0955 solo añade (su prueba, detrás).
+supabase/migrations/20261212T0955_cw7_crm_wa_alta.sql
+supabase/staging/sql/20261212_cw7_crm_wa_alta_prueba.sql

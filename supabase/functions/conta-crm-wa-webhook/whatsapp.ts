@@ -148,6 +148,70 @@ export function leerAvisoMeta(cuerpo: unknown): { mensajes: MensajeEntrante[]; e
   return { mensajes, estados }
 }
 
+/** CW7 · Un mensaje que llega de la app WhatsApp Business del móvil (coexistencia): escrito desde el móvil o del historial. */
+export interface MensajeApp {
+  phoneNumberId: string
+  contacto: string
+  nombre: string | null
+  wamid: string
+  ts: string
+  tipo: string
+  texto: string | null
+  direccion: 'entrada' | 'salida'
+  historial: boolean
+}
+
+/**
+ * CW7 · Lo que manda Meta con coexistencia: lo que el despacho escribe desde el móvil (smb_message_echoes), los chats
+ * de antes del alta (history) y la desconexión desde el móvil (account_update PARTNER_REMOVED, por cuenta de WhatsApp).
+ * En el historial, un mensaje es «salida» si lo escribió el propio número del despacho.
+ */
+export function leerAvisoApp(cuerpo: unknown): { mensajes: MensajeApp[]; quitados: string[] } {
+  const mensajes: MensajeApp[] = []
+  const quitados: string[] = []
+  const c = cuerpo as Record<string, any> | null
+  if (!c || c.object !== 'whatsapp_business_account' || !Array.isArray(c.entry)) return { mensajes, quitados }
+  for (const e of c.entry) {
+    for (const ch of Array.isArray(e?.changes) ? e.changes : []) {
+      const v = ch?.value ?? {}
+      if (ch?.field === 'account_update') {
+        if (String(v.event ?? '') === 'PARTNER_REMOVED') {
+          const waba = String(v.waba_info?.waba_id ?? e?.id ?? '')
+          if (waba) quitados.push(waba)
+        }
+        continue
+      }
+      const pnid = String(v.metadata?.phone_number_id ?? '')
+      if (!pnid) continue
+      const mio = normalizarTelefono(String(v.metadata?.display_phone_number ?? ''), '') ?? ''
+      if (ch?.field === 'smb_message_echoes') {
+        for (const m of Array.isArray(v.message_echoes) ? v.message_echoes : []) {
+          if (!m?.id || !m?.to) continue
+          const contacto = normalizarTelefono(String(m.to), '') ?? String(m.to)
+          mensajes.push({ phoneNumberId: pnid, contacto, nombre: null, wamid: String(m.id), ts: isoDe(m.timestamp), tipo: String(m.type ?? 'otro'),
+            texto: textoDe(m), direccion: 'salida', historial: false })
+        }
+      } else if (ch?.field === 'history') {
+        for (const h of Array.isArray(v.history) ? v.history : []) {
+          for (const t of Array.isArray(h?.threads) ? h.threads : []) {
+            const hilo = normalizarTelefono(String(t?.id ?? ''), '') ?? String(t?.id ?? '')
+            for (const m of Array.isArray(t?.messages) ? t.messages : []) {
+              if (!m?.id) continue
+              const de = normalizarTelefono(String(m.from ?? ''), '') ?? String(m.from ?? '')
+              const salida = mio !== '' && de === mio
+              const contacto = salida ? (normalizarTelefono(String(m.to ?? ''), '') ?? hilo) : (de || hilo)
+              if (!contacto) continue
+              mensajes.push({ phoneNumberId: pnid, contacto, nombre: null, wamid: String(m.id), ts: isoDe(m.timestamp), tipo: String(m.type ?? 'otro'),
+                texto: textoDe(m), direccion: salida ? 'salida' : 'entrada', historial: true })
+            }
+          }
+        }
+      }
+    }
+  }
+  return { mensajes, quitados }
+}
+
 export const VENTANA_MS = 24 * 3600_000
 
 /** Dentro de las 24 h desde el último mensaje del cliente se puede escribir libre. */
