@@ -1,0 +1,14 @@
+# CW8 · CRM · El número inteligente de WhatsApp de cada despacho (colas, reglas de entrada, firma, reparto y avisos).
+# Rama claude/crm-wa-inteligente. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1805  AÑADE cuatro tablas (ajustes, colas, personas de cada cola y reglas), siete columnas que admiten nulos en
+#         conta_crm_canal_conversacion, funciones nuevas y el aviso de cada minuto (pg_cron conta-crm-canal-wa-avisos).
+#         CAMBIA EN CALIENTE (declarado, con su prueba de staging): tres disparadores nuevos, dos en
+#         conta_crm_canal_mensaje (firma y permiso antes de guardar lo que sale; reparto después de guardar lo que
+#         entra) y uno en conta_crm_canal_conversacion (una respuesta automática no da la conversación por contestada).
+#         Los tres no hacen nada si el despacho no tiene ajustes del número inteligente (hoy, ninguno). No cambia ni
+#         borra datos. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-wa-inteligente.sql
+supabase/migrations/20261212T1805_cw8_crm_wa_inteligente.sql

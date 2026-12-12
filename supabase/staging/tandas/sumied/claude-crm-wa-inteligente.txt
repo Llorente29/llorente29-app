@@ -1,0 +1,3 @@
+# CW8 · El número inteligente de WhatsApp: la 1805 añade y pone tres disparadores (declarados; su prueba, detrás).
+supabase/migrations/20261212T1805_cw8_crm_wa_inteligente.sql
+supabase/staging/sql/20261212_cw8_crm_wa_inteligente_prueba.sql

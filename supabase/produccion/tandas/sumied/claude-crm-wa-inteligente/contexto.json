@@ -1,0 +1,19 @@
+{
+ "_que": "CW8 · El número inteligente de WhatsApp · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: la 1805 añade tablas, columnas que admiten nulos y funciones, y pone tres disparadores nuevos (declarados en su cabecera) en conta_crm_canal_mensaje y conta_crm_canal_conversacion. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-12T17:02Z",
+ "tanda": {
+  "supabase/migrations/20261212T1805_cw8_crm_wa_inteligente.sql": "6743afc31d2474d328866262d5467ff3"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
