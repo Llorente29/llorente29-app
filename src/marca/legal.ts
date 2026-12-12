@@ -27,7 +27,7 @@ export type IdPaginaLegal = 'privacidad' | 'condiciones'
 export const PAGINAS_LEGALES: IdPaginaLegal[] = ['privacidad', 'condiciones']
 
 /** La fecha de «Última actualización» de las dos páginas (cambiarla al cambiar el texto). */
-export const ULTIMA_ACTUALIZACION = '2 de diciembre de 2026'
+export const ULTIMA_ACTUALIZACION = '12 de diciembre de 2026'
 
 /** La política de Google que hay que citar, con su enlace. */
 export const POLITICA_GOOGLE = 'https://developers.google.com/terms/api-services-user-data-policy'
@@ -99,7 +99,9 @@ function privacidad(m: Marca): PaginaLegal {
       `El responsable es ${esc(t.razonSocial)}, titular de ${n}.`,
       `Usamos los datos solo para prestar el servicio de ${n}, mantenerlo seguro y cumplir la ley. No los vendemos.`,
       `Los datos de los clientes y proveedores de tu empresa los tratamos por encargo de tu empresa, y solo siguiendo sus instrucciones.`,
-      `Si conectas Gmail, ${n} solo pide permiso para <strong>enviar</strong> las facturas que tu empresa emite. No lee tu correo.`,
+      `Si conectas Gmail para enviar facturas, ${n} solo pide permiso para <strong>enviar</strong>. Si además conectas tu correo a la bandeja del CRM, ${n} lee los correos que cruzas con tus contactos para enseñártelos en la bandeja, y nada más.`,
+      `Si conectas el WhatsApp de tu empresa, ${n} recibe y envía sus mensajes para que el equipo los vea y conteste desde la bandeja.`,
+      `Puedes desconectar Gmail o WhatsApp cuando quieras y pedir que borremos tus datos: te explicamos cómo en «<a href="#borrar-datos">Cómo borrar tus datos</a>».`,
       `Puedes ejercer tus derechos escribiendo a ${correo(t.correo)}.`,
     ],
     secciones: [
@@ -145,7 +147,9 @@ function privacidad(m: Marca): PaginaLegal {
           ) +
           p(`Estos datos los decide y los aporta la empresa. ${n} los trata por su encargo (ver «<a href="#encargado">Cuando tratamos datos por encargo de tu empresa</a>»).`) +
           `<h3>De Google, si la empresa conecta Gmail</h3>` +
-          p(`Lo explicamos aparte, en «<a href="#google">Los datos de Google (Gmail)</a>».`),
+          p(`Lo explicamos aparte, en «<a href="#google">Los datos de Google (Gmail)</a>».`) +
+          `<h3>De Meta, si la empresa conecta WhatsApp</h3>` +
+          p(`Lo explicamos aparte, en «<a href="#whatsapp">Los datos de WhatsApp (Meta)</a>».`),
       },
       {
         id: 'para-que',
@@ -182,32 +186,71 @@ function privacidad(m: Marca): PaginaLegal {
         id: 'google',
         titulo: 'Los datos de Google (Gmail)',
         html: p(
-          `Cada empresa puede conectar su cuenta de Gmail para que las facturas que emite en ${n} salgan desde su propia dirección de correo. Es opcional: si no se conecta, las facturas salen desde el correo de ${n}.`,
+          `Una empresa puede conectar Gmail a ${n} para dos cosas distintas, y cada una pide su propio permiso. Las dos son opcionales y se desconectan por separado.`,
         ) +
-          `<h3>Qué permiso pide ${n}</h3>` +
-          p(`Uno solo: <strong>enviar correo en tu nombre</strong> (en Google se llama <code>gmail.send</code>). ${n} no pide permiso para leer, ordenar ni borrar tu correo, ni para ver tus contactos o tus archivos.`) +
-          `<h3>Para qué lo usa</h3>` +
-          p(`Únicamente para enviar, desde la cuenta de la empresa, las facturas que la propia empresa emite en ${n}, cuando alguien de la empresa lo pide, y un correo de prueba al conectar.`) +
-          `<h3>Lo que ${n} no hace</h3>` +
+          `<h3>1. Enviar las facturas desde tu correo</h3>` +
+          p(`Permiso: <strong>enviar correo en tu nombre</strong> (en Google, <code>gmail.send</code>). Sirve únicamente para enviar, desde la cuenta de la empresa, las facturas que la propia empresa emite en ${n}, cuando alguien de la empresa lo pide, y un correo de prueba al conectar. Con este permiso ${n} no lee tu bandeja de entrada ni ningún otro correo.`) +
+          p(`Se desconecta en ${n} (Ajustes › Ejercicio › «Envío de facturas a clientes» › Desconectar).`) +
+          `<h3>2. La bandeja del CRM</h3>` +
+          p(`Permisos: <strong>leer tu correo</strong> (<code>gmail.readonly</code>) y <strong>enviar correo en tu nombre</strong> (<code>gmail.send</code>). Sirven para que el equipo vea en la bandeja de ${n} las conversaciones con sus clientes y posibles clientes, y les conteste desde allí.`) +
           lista(
-            `No lee tu bandeja de entrada ni ningún otro correo.`,
-            `No guarda ni comparte el contenido de tu correo.`,
-            `No usa los datos de Google para publicidad, no los vende y no los usa para entrenar modelos de inteligencia artificial.`,
-            `No los transfiere a nadie, salvo lo imprescindible para enviar la factura, por seguridad o si la ley lo exige.`,
+            `${n} mira los correos nuevos del buzón conectado y guarda solo los que cruzas con personas de tu CRM, o los que el despacho deja «por clasificar» para decidir si son un posible cliente. Los demás (avisos, publicidad, organismos que el despacho bloquea) no se guardan.`,
+            `De cada correo guarda el remitente, los destinatarios, el asunto, la fecha y los primeros 2.000 caracteres del texto. El cuerpo completo y los adjuntos se piden a Gmail al abrir el correo en la bandeja y no se guardan.`,
+            `Envía solo los correos que una persona del despacho escribe y manda desde la bandeja.`,
           ) +
-          `<h3>Lo que sí guarda</h3>` +
+          p(`Se desconecta en ${n} (CRM › Bandeja › «Ajustes del correo» › Desconectar). Al desconectar se borra el permiso; las conversaciones ya guardadas siguen en el CRM de la empresa hasta que las borre o pida borrarlas.`) +
+          `<h3>Lo que ${n} no hace con los datos de Google</h3>` +
+          lista(
+            `No los usa para publicidad, no los vende y no los usa para entrenar modelos de inteligencia artificial.`,
+            `No los comparte ni los transfiere a nadie, salvo lo imprescindible para prestar el servicio, por seguridad o si la ley lo exige.`,
+            `No deja que nadie los lea fuera de las personas del despacho con acceso a la bandeja, salvo con permiso expreso de la empresa para una incidencia, por seguridad o si la ley lo exige.`,
+          ) +
+          `<h3>Lo que sí guarda siempre</h3>` +
           lista(
             `El permiso que da Google, <strong>cifrado</strong> en un almacén de secretos. Nunca se enseña en pantalla.`,
-            `La dirección desde la que salen las facturas, que escribe la empresa.`,
-            `El registro de cada envío (qué factura, a qué dirección, cuándo y si salió), como parte del historial de la factura en ${n}.`,
+            `El registro de cada envío (qué, a quién, cuándo y si salió).`,
           ) +
-          `<h3>Cómo desconectarlo</h3>` +
-          p(
-            `En cualquier momento, desde ${n} (Ajustes › Ejercicio › «Envío de facturas a clientes» › Desconectar): el permiso se revoca en Google y se borra de ${n}. También puedes quitarlo desde tu cuenta de Google, en ${enlace('https://myaccount.google.com/permissions', 'myaccount.google.com/permissions')}.`,
-          ) +
+          p(`También puedes quitar cualquiera de los dos permisos desde tu cuenta de Google, en ${enlace('https://myaccount.google.com/permissions', 'myaccount.google.com/permissions')}.`) +
           `<h3>Uso limitado</h3>` +
           `<blockquote lang="en">“${esc(frase)}”</blockquote>` +
           p(`En español: el uso que ${n} hace de la información recibida de las API de Google, y su transferencia a cualquier otra aplicación, se ajustará a la ${enlace(POLITICA_GOOGLE, 'Política de datos de usuario de los servicios de API de Google')} (Google API Services User Data Policy), incluidos los requisitos de uso limitado.`),
+      },
+      {
+        id: 'whatsapp',
+        titulo: 'Los datos de WhatsApp (Meta)',
+        html: p(
+          `Una empresa puede conectar su número de WhatsApp a ${n} desde el CRM (CRM › Bandeja › «Ajustes del correo» › «WhatsApp del despacho»). Para hacerlo, una persona que gestiona el negocio entra con su cuenta de Facebook en la ventana de Meta y elige el negocio y el número. Es opcional.`,
+        ) +
+          `<h3>Para qué lo usa</h3>` +
+          lista(
+            `Recibir los mensajes que los clientes y posibles clientes escriben a ese número y enseñarlos en la bandeja del CRM, junto a su ficha.`,
+            `Enviar los mensajes que escribe una persona del despacho desde la bandeja, y los avisos que el despacho configure en sus automatizaciones.`,
+            `Si el número sigue en la app WhatsApp Business del móvil, recibir también lo que se contesta desde el móvil y, una sola vez al conectar, el historial de los últimos seis meses que Meta comparte, para que la bandeja empiece completa.`,
+          ) +
+          `<h3>Qué guarda</h3>` +
+          lista(
+            `De cada mensaje: el número y el nombre de perfil de quien escribe, la fecha, el tipo, el texto y su estado (enviado, entregado, leído o fallido).`,
+            `Del número conectado: su identificador en Meta, el número visible y su estado.`,
+            `El permiso que da Meta, <strong>cifrado</strong> en un almacén de secretos. Nunca se enseña en pantalla.`,
+          ) +
+          `<h3>Lo que no hace</h3>` +
+          lista(
+            `No lee chats de grupos ni listas de difusión.`,
+            `No usa los mensajes para publicidad, no los vende y no los usa para entrenar modelos de inteligencia artificial.`,
+            `No los comparte con nadie salvo Meta, que transporta los mensajes, y lo que exija la ley.`,
+          ) +
+          `<h3>Cómo desconectarlo</h3>` +
+          p(`En ${n}, en «WhatsApp del despacho» › Desconectar: se borra el permiso y deja de recibir y enviar. También se puede quitar desde el Administrador de WhatsApp de Meta o desde la app WhatsApp Business; ${n} lo detecta y deja de usar el número. El uso de WhatsApp sigue además las condiciones y la política de privacidad de Meta.`),
+      },
+      {
+        id: 'borrar-datos',
+        titulo: 'Cómo borrar tus datos',
+        html: p(`Puedes pedir en cualquier momento que borremos los datos de Gmail, de WhatsApp o de tu cuenta:`) + lista(
+          `<strong>Dejar de compartir</strong>: desconecta Gmail o WhatsApp desde ${n} como se explica arriba. El permiso se borra en ese momento.`,
+          `<strong>Borrar conversaciones o mensajes</strong>: una persona administradora de tu empresa puede pedirlo desde ${n} o escribiéndonos.`,
+          `<strong>Borrar todo</strong>: escribe a ${correo(t.correo)} con el asunto «Borrar mis datos», desde el correo con el que entras en ${n} o desde el de la empresa, diciendo qué quieres borrar.`,
+          `Si escribiste por WhatsApp o por correo a una empresa que usa ${n}, pídeselo a esa empresa, que es la responsable de esos datos. Si nos escribes a nosotros, se lo trasladaremos.`,
+        ) + p(`Lo borramos en un plazo máximo de 30 días y te confirmamos por correo lo que se ha borrado. Solo conservamos, bloqueado, lo que la ley nos obliga a guardar (por ejemplo, las facturas), durante el plazo legal.`),
       },
       {
         id: 'conservacion',
@@ -216,14 +259,15 @@ function privacidad(m: Marca): PaginaLegal {
           `Mientras tengas cuenta en ${n} o tu empresa mantenga el servicio.`,
           `Después, bloqueados y solo a disposición de jueces, tribunales y administraciones, durante los plazos que fija la ley: por ejemplo, seis años para la documentación contable (Código de Comercio) y cuatro para lo tributario (Ley General Tributaria). Pasados esos plazos, se suprimen.`,
           `Los datos que tratamos por encargo de tu empresa, hasta que termine el servicio; entonces se devuelven o se suprimen, según elija la empresa.`,
-          `El permiso de Google, hasta que se desconecte Gmail o se dé de baja la empresa.`,
+          `Los permisos de Google y de Meta, hasta que se desconecte Gmail o WhatsApp o se dé de baja la empresa.`,
+          `Los correos y mensajes de WhatsApp guardados en la bandeja, mientras la empresa mantenga el servicio o hasta que pida borrarlos.`,
         ),
       },
       {
         id: 'destinatarios',
         titulo: 'Con quién los compartimos',
         html: p(`No vendemos datos personales. Solo los compartimos cuando hace falta para prestar el servicio o lo exige la ley:`) + lista(
-          `<strong>Proveedores que nos ayudan a prestar el servicio</strong>, como encargados del tratamiento y con contrato: alojamiento en la nube y base de datos, envío de correo electrónico, proveedores de cobro y pago (domiciliaciones y pagos con tarjeta), conexión con bancos cuando la empresa conecta sus cuentas, y Google cuando la empresa conecta Gmail.`,
+          `<strong>Proveedores que nos ayudan a prestar el servicio</strong>, como encargados del tratamiento y con contrato: alojamiento en la nube y base de datos, envío de correo electrónico, proveedores de cobro y pago (domiciliaciones y pagos con tarjeta), conexión con bancos cuando la empresa conecta sus cuentas, Google cuando la empresa conecta Gmail y Meta (WhatsApp) cuando la empresa conecta su número.`,
           `<strong>Las personas que tu empresa invita</strong> a ${n} (por ejemplo, su asesoría), que ven lo que la empresa les deja ver.`,
           `<strong>Administraciones públicas, jueces y tribunales</strong>, cuando la ley lo exige (por ejemplo, la Agencia Tributaria).`,
         ),
@@ -240,7 +284,7 @@ function privacidad(m: Marca): PaginaLegal {
         titulo: 'Cómo protegemos los datos',
         html: lista(
           `Todas las conexiones van cifradas (HTTPS).`,
-          `Las contraseñas y los permisos de terceros (como el de Google) se guardan cifrados.`,
+          `Las contraseñas y los permisos de terceros (como los de Google y Meta) se guardan cifrados.`,
           `Cada persona ve solo lo de su empresa y lo que sus permisos le dejan.`,
           `Queda registro de lo que se hace en ${n}, y quién lo hace.`,
         ),
