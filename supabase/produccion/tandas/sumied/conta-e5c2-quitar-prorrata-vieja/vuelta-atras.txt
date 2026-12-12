@@ -1,0 +1,3 @@
+# E5c-2 · la vuelta atrás: la columna vieja (rellena con el % del perfil) y conta_empresa_prorrata desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/e5c2-quitar-prorrata-vieja.sql
+supabase/vuelta-atras/20261216T1510_e5c2_quitar_prorrata_vieja.down.sql
