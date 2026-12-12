@@ -5,6 +5,7 @@
 // departamento y quién lo dirige, compañeros, cómo localizarla, si entra en Sumied y su última conexión en Bitrix24.
 // Solo lectura: lo de Bitrix24 no se cambia aquí. Esc o la X lo cierran.
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Building2, Clock, Crown, Hash, KeyRound, Mail, Phone, Smartphone, Users, X } from 'lucide-react'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { companeros, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
@@ -25,7 +26,9 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
   const visto = vistoHace(p.ultima_conexion)
   const tel = p.telefono?.replace(/^ext\.\s*/, '') ?? null
 
-  return (
+  // CRM10b · Fuera de la ventana del marco (en el body), para quedar por encima de su barra; con los tokens y la piel del CRM.
+  return createPortal(
+    <div className="cx"><div className="crm-piel crm-flotante">
     <div className="eq-velo" onClick={alCerrar}>
       <aside className="eq-panel" role="dialog" aria-modal="true" aria-label={`Ficha de ${p.nombre ?? 'la persona'}`} onClick={(e) => e.stopPropagation()}>
         <button ref={cerrar} className="eq-panel-cerrar" onClick={alCerrar} aria-label="Cerrar la ficha"><X size={18} /></button>
@@ -93,5 +96,7 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
         </section>
       </aside>
     </div>
+    </div></div>,
+    document.body,
   )
 }
