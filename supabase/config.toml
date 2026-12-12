@@ -463,6 +463,12 @@ verify_jwt = false
 [functions.conta-crm-correo-gmail]
 verify_jwt = false
 
+# CW7 (12/12): la alta guiada de WhatsApp. La propia función exige el usuario
+# (getUser) y que sea administrador del CRM de la cuenta; sin JWT en la puerta,
+# como conta-crm-correo-gmail, para que el preflight CORS no caiga en 401.
+[functions.conta-crm-wa-alta]
+verify_jwt = false
+
 [functions.conta-gocardless-aviso]
 verify_jwt = false
 
