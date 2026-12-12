@@ -9,7 +9,7 @@ import {
 
 const portal = 'crm.ejemplo.es'
 
-describe('la foto: solo de Bitrix24', () => {
+describe('la foto: https y de una máquina con nombre', () => {
   it('acepta la del portal y completa la relativa', () => {
     expect(fotoDeFiar('https://crm.ejemplo.es/upload/main/a/b.jpg', portal)).toBe('https://crm.ejemplo.es/upload/main/a/b.jpg')
     expect(fotoDeFiar('/upload/main/a/b.jpg', portal)).toBe('https://crm.ejemplo.es/upload/main/a/b.jpg')
@@ -18,9 +18,14 @@ describe('la foto: solo de Bitrix24', () => {
     expect(fotoDeFiar('https://cdn.bitrix24.es/b123/main/x.png', portal)).toBe('https://cdn.bitrix24.es/b123/main/x.png')
     expect(fotoDeFiar('https://algo.bitrix24.com.br/x.png', portal)).toBe('https://algo.bitrix24.com.br/x.png')
   })
-  it('rechaza lo demás: otro sitio, http, vacío o basura', () => {
-    expect(fotoDeFiar('https://malo.ejemplo.com/x.jpg', portal)).toBeNull()
-    expect(fotoDeFiar('https://bitrix24.es.malo.com/x.jpg', portal)).toBeNull()
+  it('acepta el almacén de ficheros de Bitrix24 aunque tenga otro nombre (así está en QBO)', () => {
+    expect(fotoDeFiar('https://almacen.ejemplo.dev/portal-1/resize_cache/1/main/a/foto%20x.png', portal)).toBe('https://almacen.ejemplo.dev/portal-1/resize_cache/1/main/a/foto%20x.png')
+  })
+  it('rechaza lo demás: IP, localhost, http, vacío o basura', () => {
+    expect(fotoDeFiar('https://10.0.0.1/x.jpg', portal)).toBeNull()
+    expect(fotoDeFiar('https://localhost/x.jpg', portal)).toBeNull()
+    expect(fotoDeFiar('https://[::1]/x.jpg', portal)).toBeNull()
+    expect(fotoDeFiar('https://maquina/x.jpg', portal)).toBeNull()
     expect(fotoDeFiar('http://crm.ejemplo.es/upload/x.jpg', portal)).toBeNull()
     expect(fotoDeFiar('', portal)).toBeNull()
     expect(fotoDeFiar(null, portal)).toBeNull()
