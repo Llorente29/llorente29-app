@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1132-1",
+  "pr": 1132,
+  "fecha": "2026-12-12T10:10:06Z",
+  "producto": "sumied",
+  "apartado": "Clientes › Facturar el mes",
+  "frase": "con «Facturar con Sumied» encendido, 3 pasos en vez de 5 (1 Lo cobrado · 2 Lo que falta decidir · 3 Revisar y emitir), con su cifra debajo; sin «Preparar el mes»: «Leído hoy a las HH:MM» y «Volver a leer».",
+  "ruta": null
+ },
+ {
+  "id": "1132-2",
+  "pr": 1132,
+  "fecha": "2026-12-12T10:10:06Z",
+  "producto": "sumied",
+  "apartado": "Clientes › Facturar el mes",
+  "frase": "el paso 1 «Lo cobrado», una fila por vía con Cobrado · Facturado (↩ N de antes) · Listo para emitir · Falta decidir y «✓ Cuadra» o «No cuadra · X €» (si no cuadra, no se emite); cada cifra abre sus cobros.",
+  "ruta": null
+ },
+ {
+  "id": "1132-3",
+  "pr": 1132,
+  "fecha": "2026-12-12T10:10:06Z",
+  "producto": "sumied",
+  "apartado": "Clientes › Facturar el mes",
+  "frase": "«Apartado» con lo que no es de un cliente, y en su línea «Suplidos recibidos» (a la 555, se facturan al terminar el trámite; al emitirse, pasan a Facturado), con «Deshacer».",
+  "ruta": null
+ }
+]
