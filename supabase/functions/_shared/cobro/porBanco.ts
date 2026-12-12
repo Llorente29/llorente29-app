@@ -158,10 +158,24 @@ const COMUNES = new Set(['MARIA', 'JOSE', 'JUAN', 'ANTONIO', 'MANUEL', 'FRANCISC
   'DIAZ', 'MORENO', 'ALVAREZ', 'MUNOZ', 'ROMERO', 'ALONSO', 'GUTIERREZ', 'NAVARRO', 'TORRES', 'DOMINGUEZ', 'VAZQUEZ', 'RAMOS', 'GIL', 'RAMIREZ',
   'SERRANO', 'BLANCO', 'SUAREZ', 'MOLINA', 'MORALES', 'ORTEGA', 'DELGADO', 'CASTRO', 'ORTIZ', 'RUBIO', 'MARIN', 'SANZ', 'NUNEZ', 'IGLESIAS', 'MEDINA'])
 
-/** Las palabras de un nombre: en mayúsculas, sin tildes ni signos; «**» (una letra que el banco no sabe escribir) queda como «?». */
+/**
+ * Las palabras de un nombre: en mayúsculas, sin tildes ni signos; «**» (una letra que el banco no sabe escribir) queda como «?».
+ *
+ * F3e (12/12) · Con memoria. El casado mira cada entrada del banco contra cada cliente (sus nombres de ficha y de GoCardless),
+ * y antes normalizaba el nombre de cada cliente otra vez por cada entrada: con 402 entradas y unos 760 clientes de QBO, varios
+ * millones de normalize + regex. Eso era lo que se comía los 2 s de CPU de conta-gocardless-leer («CPU Time exceeded», 546,
+ * 12/12 17:36 UTC). Un nombre da siempre las mismas palabras: se calcula una vez. Lo devuelto no se cambia nunca (solo se lee).
+ */
+const MEMORIA_PALABRAS = new Map<string, readonly string[]>()
+const TOPE_MEMORIA = 20_000
 export function palabras(nombre: string): string[] {
-  return nombre.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\*\*/g, '?')
+  const ya = MEMORIA_PALABRAS.get(nombre)
+  if (ya) return ya as string[]
+  const r = nombre.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\*\*/g, '?')
     .replace(/[^A-Z?Ñ ]+/g, ' ').split(/\s+/).filter((w) => w.length >= 2 && !VACIAS.has(w))
+  if (MEMORIA_PALABRAS.size >= TOPE_MEMORIA) MEMORIA_PALABRAS.clear()
+  MEMORIA_PALABRAS.set(nombre, Object.freeze(r))
+  return r
 }
 
 /** ¿La palabra del banco es esta palabra de la ficha? «?» vale por una o dos letras; la última puede venir cortada. */

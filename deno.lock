@@ -104,6 +104,7 @@
         "npm:eslint-plugin-react-hooks@^7.1.1",
         "npm:eslint-plugin-react-refresh@~0.5.2",
         "npm:eslint@^10.2.1",
+        "npm:exceljs@^4.4.0",
         "npm:fflate@~0.8.2",
         "npm:globals@^17.5.0",
         "npm:jspdf@^4.2.1",

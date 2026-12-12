@@ -1,0 +1,3 @@
+# F3e · la vuelta atrás: se quitan el trabajo de cada noche y su función.
+cuenta: scripts/conta/produccion/cuentas/f3e-lecturas.sql
+supabase/vuelta-atras/20261212T1749_f3e_clientes_erp10_cada_noche.down.sql

@@ -1,0 +1,16 @@
+{
+ "_que": "F3e · Clientes de ERP10 cada noche · la 1749 solo añade una función y un trabajo de pg_cron; no toca tablas ni funciones que existan ni escribe filas. Contexto medido en producción con SELECT el 12/12: no existe conta_cegid_clientes_despertar ni ningún trabajo de cron de cegid. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-12T17:50Z",
+ "tanda": {
+  "supabase/migrations/20261212T1749_f3e_clientes_erp10_cada_noche.sql": "86b789c7ec03ceb547dd000628b8ba2e"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

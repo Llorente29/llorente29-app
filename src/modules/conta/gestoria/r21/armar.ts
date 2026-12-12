@@ -66,7 +66,9 @@ const SIMPLIFICADA = (c: PlanCobro['cobro'], t: number): Accion[] =>
   (c.tipo === 'tarjeta' && !c.movementId) || t > TOPE_SIMPLIFICADA_CENT ? []
     : [{ id: 'simplificada', texto: 'Factura simplificada', principal: false, efecto: { que: 'simplificada', clave: c.clave, texto: null } }]
 
-export interface SinCodigoQ10 { partyId: string; nombre: string; nif: string | null; porque: string; propuestas: PropuestaAtado[] }
+export interface SinCodigoQ10 { partyId: string; nombre: string; nif: string | null; porque: string; propuestas: PropuestaAtado[]
+  /** F3e · Lo que falta, ya dicho entero (con la fecha de la lista de ERP10 y qué hacer): se usa tal cual. */
+  falta?: string }
 
 export interface EntradaArmar {
   mes: string
@@ -212,7 +214,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
     casos.push({ clave: `ficha:${f.partyId}`, tipo: 'sin_unir_cegid', cliente: f.nombre, importeCent: de.cent, fecha: de.fecha,
       frase: `GoCardless cobró ${euros(de.cent)} a ${f.nombre}, que no está unido a ningún cliente de Cegid.`,
       propuesta: p ? `unirlo al cliente ${p.codigo} de Cegid, «${p.nombre ?? p.codigo}» (${p.por === 'correo' ? 'mismo correo' : 'mismo nombre'}).` : null,
-      falta: p ? null : `${f.porque} Busca su cliente de Cegid; si no tiene, se pide a QBO que lo cree.`, decidido: false,
+      falta: p ? null : f.falta ?? `${f.porque} Busca su cliente de Cegid; si no tiene, se pide a QBO que lo cree.`, decidido: false,
       acciones: [
         ...(p ? [{ id: 'atar', texto: `Sí, unir al ${p.codigo}`, principal: true, efecto: { que: 'atar' as const, partyId: f.partyId, codigo: p.codigo, como: p.por } }] : []),
         { id: 'otro', texto: p ? 'Es otro cliente' : 'Buscar el cliente', principal: !p, efecto: { que: 'atar_a_mano', partyId: f.partyId } },
