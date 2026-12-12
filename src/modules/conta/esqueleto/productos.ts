@@ -28,7 +28,7 @@
 import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import type { NombreIcono } from '@/modules/conta/diseno/iconos'
 import type { Sector } from '@/modules/conta/sectores/sectores'
-import { MARCA_CRM, PAGINAS_CRM } from '@/modules/conta/crm/menu'
+import { MARCA_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 
 export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuotas' | 'facturacion' | 'compras' | 'bancos' | 'laboral' | 'impuestos' | 'contactos' | 'crm' | 'ajustes'
 
@@ -326,7 +326,7 @@ export const PRODUCTOS: Producto[] = [
   // CRM07 (Julio, 12/12) · El CRM, solo para quien lo tiene encendido en su perfil (crm/menu.ts); su nombre, de MARCA_CRM.
   {
     id: 'crm', etiqueta: MARCA_CRM.nombre, icono: 'clientes', ruta: 'crm', prefijos: [], solo: 'crm', grupo: 'operaciones',
-    pestanas: PAGINAS_CRM.map((x): Pestana => ({ id: `crm.${x.id}`, etiqueta: x.etiqueta, icono: 'clientes', ruta: x.ruta, prefijos: x.prefijos })),
+    pestanas: PAGINAS_CRM_EN_MENU.map((x): Pestana => ({ id: `crm.${x.id}`, etiqueta: x.etiqueta, icono: 'clientes', ruta: x.ruta, prefijos: x.prefijos })),
   },
   // S02 · Ajustes es un apartado con sus páginas (las de su índice), abajo, con Favoritos.
   { id: 'ajustes', etiqueta: 'Ajustes', icono: 'ajustes', ruta: R.empresa, prefijos: [R.alta], abajo: true, pestanas: PAGINAS_AJUSTES },

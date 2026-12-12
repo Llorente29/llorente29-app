@@ -47,7 +47,11 @@ export function crmQueVale({ direccion, perfil, navegador }: { direccion: unknow
 }
 
 /** Una página del CRM en el menú. Las rutas, relativas al módulo de contabilidad (las de module.tsx). */
-export interface PaginaCrm { id: string; etiqueta: string; ruta: string; prefijos: string[]; exacto?: boolean }
+export interface PaginaCrm {
+  id: string; etiqueta: string; ruta: string; prefijos: string[]; exacto?: boolean
+  /** CRM11 · false: la pantalla sigue en su dirección (para pruebas), pero no sale en ningún menú. */
+  enMenu?: boolean
+}
 
 /**
  * Las pantallas del CRM que ya existen, en el orden en que se usan. «Bandeja» es la pantalla de entrada (`crm`, con la
@@ -57,8 +61,13 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'bandeja', etiqueta: 'Bandeja', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
   // La misma pantalla que Bandeja, en su otra pestaña: no es dueña de ninguna dirección (se marca Bandeja).
-  { id: 'motor', etiqueta: 'Fichas y reglas', ruta: 'crm?vista=motor', prefijos: [] },
+  // CRM11 (mapa del CRM, regla 3): es la pantalla de prueba del motor y no se enseña en el menú; las fichas y los
+  // embudos de verdad llegan en los módulos 4 y 5.
+  { id: 'motor', etiqueta: 'Fichas y reglas', ruta: 'crm?vista=motor', prefijos: [], enMenu: false },
   { id: 'informes', etiqueta: 'Informes', ruta: 'crm/informes', prefijos: ['crm/informes'] },
   { id: 'equipo', etiqueta: 'Equipo', ruta: 'crm/equipo', prefijos: ['crm/equipo'] },
   { id: 'copiaBitrix', etiqueta: 'Copia de Bitrix24', ruta: 'crm/copia-bitrix', prefijos: ['crm/copia-bitrix'] },
 ]
+
+/** CRM11 · Las que salen en los menús (el del CRM y la cinta de Sumied). */
+export const PAGINAS_CRM_EN_MENU: readonly PaginaCrm[] = PAGINAS_CRM.filter((p) => p.enMenu !== false)

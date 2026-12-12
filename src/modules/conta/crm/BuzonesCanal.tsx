@@ -10,9 +10,9 @@ import { useQuery } from '@tanstack/react-query'
 import { diaYHora } from '@/lib/fechas'
 import * as canal from '@/modules/conta/crm/canal'
 
-const caja = { border: '1px solid #D9E1EC', borderRadius: 10, background: '#fff', padding: 12 } as const
+const caja = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 12 } as const
 const fila = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } as const
-const gris = { fontSize: 13, color: '#5B6B86' } as const
+const gris = { fontSize: 13, color: 'var(--s-apoyo)' } as const
 
 export default function BuzonesCanal({ cuenta, hacer, ocupado }: {
   cuenta: string; ocupado: boolean; hacer: (f: () => Promise<string | void>) => Promise<unknown>
@@ -29,15 +29,15 @@ export default function BuzonesCanal({ cuenta, hacer, ocupado }: {
   }
 
   return (
-    <div style={{ ...caja, display: 'grid', gap: 8, background: '#F9FBFD' }}>
+    <div style={{ ...caja, display: 'grid', gap: 8, background: 'var(--s-suave)' }}>
       <div style={{ ...fila, justifyContent: 'space-between' }}>
         <div>
-          <div style={{ fontWeight: 600, color: '#172443' }}>Buzones compartidos del despacho</div>
+          <div style={{ fontWeight: 600, color: 'var(--s-tinta)' }}>Buzones compartidos del despacho</div>
           <div style={gris}>Para un buzón común (por ejemplo, uno al que llegan todas las direcciones con sus etiquetas). Lo conecta un administrador.</div>
         </div>
         <button disabled={ocupado} onClick={() => hacer(async () => irAGoogle(await canal.conectarCompartido(cuenta)))}>Conectar un buzón compartido</button>
       </div>
-      {error && <div style={{ fontSize: 13, color: '#B91C1C' }}>{(error as Error).message}</div>}
+      {error && <div style={{ fontSize: 13, color: 'var(--crm-mal-tinta)' }}>{(error as Error).message}</div>}
       {buzonesQ.isPending ? <div style={gris}>Cargando…</div>
         : buzones.length === 0 ? <div style={gris}>Ninguno. Si cada persona usa su propio correo, no hace falta.</div>
         : buzones.map((b) => (

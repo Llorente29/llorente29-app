@@ -30,7 +30,7 @@ type Abierto = { titulo: string; filtro: Filtro } | null
 
 /** Un número que se abre: enseña las fichas que lo forman. */
 function Numero({ n, onAbrir, children }: { n: number; onAbrir: () => void; children?: ReactNode }) {
-  if (!n) return <span style={{ color: '#9AA6BA' }}>{children ?? 0}</span>
+  if (!n) return <span style={{ color: 'var(--crm-tenue)' }}>{children ?? 0}</span>
   return (
     <button type="button" onClick={onAbrir} title="Ver las fichas"
       style={{ background: 'none', border: 0, padding: 0, color: ACCION, cursor: 'pointer', font: 'inherit', textDecoration: 'underline dotted' }}>
@@ -51,7 +51,7 @@ function Tarjeta({ titulo, ayuda, children }: { titulo: string; ayuda: string; c
 
 function Estado({ q }: { q: { isLoading: boolean; isError: boolean; error: unknown } }) {
   if (q.isLoading) return <p style={{ fontSize: 13, color: GRIS }}>Cargando…</p>
-  if (q.isError) return <p role="alert" style={{ fontSize: 13, color: '#B91C1C' }}>{(q.error as Error).message}</p>
+  if (q.isError) return <p role="alert" style={{ fontSize: 13, color: 'var(--crm-mal-tinta)' }}>{(q.error as Error).message}</p>
   return null
 }
 
@@ -103,7 +103,7 @@ export default function InformesPage() {
   }
 
   if (!cuenta) return <p style={{ padding: 24 }}>Cargando la cuenta…</p>
-  if (objetos.isError) return <p role="alert" style={{ padding: 24, color: '#B91C1C' }}>{(objetos.error as Error).message}</p>
+  if (objetos.isError) return <p role="alert" style={{ padding: 24, color: 'var(--crm-mal-tinta)' }}>{(objetos.error as Error).message}</p>
   if (objetos.data && objetos.data.length === 0) {
     return (
       <MarcoCrm actual="informes">
@@ -148,7 +148,7 @@ export default function InformesPage() {
         )} />
     <div className="crm-cuerpo" style={{ color: TINTA }}>
       {aviso && (
-        <div role="status" style={{ ...caja, padding: 10, borderColor: aviso.ok ? '#15803D' : '#B91C1C', color: aviso.ok ? '#15803D' : '#B91C1C' }}>
+        <div role="status" style={{ ...caja, padding: 10, borderColor: aviso.ok ? 'var(--crm-bien)' : 'var(--crm-mal-tinta)', color: aviso.ok ? 'var(--crm-bien)' : 'var(--crm-mal-tinta)' }}>
           {aviso.texto}
         </div>
       )}
@@ -173,9 +173,9 @@ export default function InformesPage() {
           {pasos.map((p) => (
             <div key={p.paso_id} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 150px', gap: 8, alignItems: 'center', marginBottom: 6, fontSize: 13 }}>
               <div style={{ color: TINTA }}>{p.nombre}</div>
-              <div style={{ background: '#EEF2F8', borderRadius: 4, height: 18 }}>
+              <div style={{ background: 'var(--crm-suave-2)', borderRadius: 4, height: 18 }}>
                 <div style={{ width: `${(p.llegaron / maxLlegaron) * 100}%`, height: '100%', borderRadius: 4,
-                  background: p.cierre === 'perdido' ? '#B91C1C' : p.cierre === 'ganado' ? '#15803D' : p.color ?? ACCION }} />
+                  background: p.cierre === 'perdido' ? 'var(--crm-mal-tinta)' : p.cierre === 'ganado' ? 'var(--crm-bien)' : p.color ?? ACCION }} />
               </div>
               <div style={{ textAlign: 'right', color: GRIS }}>
                 <Numero n={p.llegaron} onAbrir={() => abrir(`Llegaron a «${p.nombre}»`, { informe: 'embudo', embudo_id: e, paso_id: p.paso_id, que: 'llegaron' })} />
@@ -239,7 +239,7 @@ export default function InformesPage() {
                     onClick={() => x && abrir(`Esperas a las ${h}:00`, { informe: 'respuesta', hora: h, que: 'esperas' })}
                     style={{ border: 0, padding: 0, cursor: x ? 'pointer' : 'default', borderRadius: 2,
                       height: x ? `${Math.max(8, ((x.mediana_min ?? 0) / max) * 100)}%` : 4,
-                      background: x ? (x.sin_responder ? '#D97706' : ACCION) : '#E3E8F0' }} />
+                      background: x ? (x.sin_responder ? '#D97706' : ACCION) : 'var(--crm-suave-2)' }} />
                 )
               })}
             </div>
@@ -254,7 +254,7 @@ export default function InformesPage() {
               <th style={{ ...th, textAlign: 'right' }}>Pendientes</th></tr></thead>
             <tbody>
               {totalesPorMes(qIngresos.data?.filas ?? []).map((m) => [
-                <tr key={m.mes} style={{ background: '#F8FAFD' }}>
+                <tr key={m.mes} style={{ background: 'var(--s-suave)' }}>
                   <td style={{ ...td, fontWeight: 600 }}>{nombreDelMes(m.mes)}</td>
                   <td style={tdN}>{m.enviadas} · {euros(m.enviado)}</td>
                   <td style={tdN}>{m.cobradas} · {euros(m.cobrado)}</td>
@@ -290,7 +290,7 @@ export default function InformesPage() {
                   <tr key={p}>
                     <td style={td}>{nom}</td>
                     <td style={tdN}><Numero n={f.tareas} onAbrir={() => abrirSinPeriodo(`Tareas de ${nom}`, { informe: 'carga', persona: p, que: 'tareas' })} /></td>
-                    <td style={{ ...tdN, color: f.vencidas ? '#B91C1C' : undefined }}><Numero n={f.vencidas} onAbrir={() => abrirSinPeriodo(`Vencidas de ${nom}`, { informe: 'carga', persona: p, que: 'vencidas' })} /></td>
+                    <td style={{ ...tdN, color: f.vencidas ? 'var(--crm-mal-tinta)' : undefined }}><Numero n={f.vencidas} onAbrir={() => abrirSinPeriodo(`Vencidas de ${nom}`, { informe: 'carga', persona: p, que: 'vencidas' })} /></td>
                     <td style={tdN}><Numero n={f.hoy} onAbrir={() => abrirSinPeriodo(`Para hoy de ${nom}`, { informe: 'carga', persona: p, que: 'hoy' })} /></td>
                     <td style={tdN}><Numero n={f.fichas} onAbrir={() => abrirSinPeriodo(`Fichas abiertas de ${nom}`, { informe: 'carga', persona: p, que: 'fichas' })} /></td>
                     <td style={tdN}><Numero n={f.atascadas} onAbrir={() => abrirSinPeriodo(`Atascadas de ${nom}`, { informe: 'carga', persona: p, que: 'atascadas' })} /></td>
@@ -320,7 +320,7 @@ function Panel({ cuenta, abierto, persona, cerrar }: {
         boxShadow: '-8px 0 24px rgba(23,36,67,0.08)', padding: 20, overflowY: 'auto', zIndex: 50 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <h2 style={{ fontSize: 16, margin: 0, color: TINTA }}>{abierto.titulo}</h2>
-        <button type="button" onClick={cerrar} style={{ border: '1px solid #D9E1EC', borderRadius: 6, background: 'var(--s-superficie)', padding: '4px 10px', cursor: 'pointer' }}>Cerrar</button>
+        <button type="button" onClick={cerrar} style={{ border: '1px solid var(--s-borde-decorativo)', borderRadius: 6, background: 'var(--s-superficie)', padding: '4px 10px', cursor: 'pointer' }}>Cerrar</button>
       </div>
       <Estado q={q} />
       {d?.tipo === 'fichas' && (

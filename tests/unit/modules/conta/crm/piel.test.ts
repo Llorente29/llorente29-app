@@ -3,7 +3,7 @@
 // CRM09 · La identidad «Definitiva ronda 2» en la app: el menú propio del CRM y sus colores.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { PAGINAS_CRM } from '@/modules/conta/crm/menu'
+import { PAGINAS_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import { ASPECTO_PAGINA, entradasDelMenu, estaAbierta } from '@/modules/conta/crm/piel/navegacion'
 
 const CSS = readFileSync('src/modules/conta/crm/piel/piel.css', 'utf8')
@@ -12,15 +12,18 @@ const lum = (h: string) => {
   const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }
+// CRM11 · El tema oscuro: los mismos nombres, dentro de su bloque.
+const OSCURO = CSS.slice(CSS.indexOf("[data-tema='oscuro'] {"))
+const colorOscuro = (n: string) => { const m = OSCURO.match(new RegExp(`${n}:\\s*(#[0-9A-Fa-f]{6})`)); return m ? m[1] : color(n) }
 const contraste = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
 
 describe('el menú propio del CRM', () => {
   it('cada pantalla de PAGINAS_CRM tiene su color y su icono, y sale en el menú con su nombre y su dirección', () => {
     for (const p of PAGINAS_CRM) expect(ASPECTO_PAGINA[p.id], p.id).toBeDefined()
     const e = entradasDelMenu()
-    expect(e.map((x) => x.id)).toEqual(PAGINAS_CRM.map((p) => p.id))
+    expect(e.map((x) => x.id)).toEqual(PAGINAS_CRM_EN_MENU.map((p) => p.id))
     expect(e.find((x) => x.id === 'equipo')!.href).toBe('/conta/crm/equipo')
-    expect(e.find((x) => x.id === 'motor')!.href).toBe('/conta/crm?vista=motor')
+    expect(e.find((x) => x.id === 'motor')).toBeUndefined()
     expect(e.every((x) => x.etiqueta.length > 0)).toBe(true)
   })
   it('no repite color entre pantallas (se reconocen por él)', () => {
@@ -29,7 +32,7 @@ describe('el menú propio del CRM', () => {
   })
   it('lo del día a día arriba y lo del despacho debajo', () => {
     const e = entradasDelMenu()
-    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['bandeja', 'tareas', 'motor'])
+    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['bandeja', 'tareas'])
     expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['informes', 'equipo', 'copiaBitrix'])
   })
   it('marca abierta solo la pantalla que lo dice (Bandeja y Fichas y reglas comparten dirección)', () => {
@@ -57,5 +60,22 @@ describe('la paleta de la ronda 2: contraste (regla 9 del patrón, «Accesible»
     expect(contraste(color('--crm-aviso-tinta'), color('--crm-aviso'))).toBeGreaterThanOrEqual(4.5)
     expect(contraste(color('--crm-mal-tinta'), color('--crm-mal'))).toBeGreaterThanOrEqual(4.5)
     expect(contraste(color('--crm-bien'), color('--crm-bien-fondo'))).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('CRM11 · el tema oscuro: el mismo contraste que el claro', () => {
+  it('tinta, apoyo y acción sobre el fondo, el lado y lo suave: ≥ 4,5:1', () => {
+    for (const f of ['--crm-fondo', '--crm-lado', '--crm-suave']) for (const t of ['--crm-tinta', '--crm-tinta-2', '--crm-apoyo', '--crm-accion'])
+      expect(contraste(colorOscuro(t), colorOscuro(f)), `${t} sobre ${f}`).toBeGreaterThanOrEqual(4.5)
+  })
+  it('cada chip, avisos y fallos: ≥ 4,5:1', () => {
+    for (const t of ['cielo', 'violeta', 'ambar', 'turquesa', 'rosa', 'verde', 'gris', 'azul', 'rojo'])
+      expect(contraste(colorOscuro(`--crm-t-${t}-tx`), colorOscuro(`--crm-t-${t}`)), t).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(colorOscuro('--crm-aviso-tinta'), colorOscuro('--crm-aviso'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(colorOscuro('--crm-mal-tinta'), colorOscuro('--crm-mal'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(colorOscuro('--crm-bien'), colorOscuro('--crm-bien-fondo'))).toBeGreaterThanOrEqual(4.5)
+  })
+  it('el borde de los campos: ≥ 3:1 sobre el fondo', () => {
+    expect(contraste(colorOscuro('--crm-control'), colorOscuro('--crm-fondo'))).toBeGreaterThanOrEqual(3)
   })
 })

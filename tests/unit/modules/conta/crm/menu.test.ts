@@ -1,7 +1,7 @@
 // CRM07 · El CRM en el menú: solo para quien lo tiene encendido en su perfil, en los dos marcos, con el nombre de MARCA_CRM.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CRM_DE_FABRICA, MARCA_CRM, PAGINAS_CRM, crmDeLaDireccion, crmQueVale } from '@/modules/conta/crm/menu'
+import { CRM_DE_FABRICA, MARCA_CRM, PAGINAS_CRM, PAGINAS_CRM_EN_MENU, crmDeLaDireccion, crmQueVale } from '@/modules/conta/crm/menu'
 import { dondeEsta, productosVisibles, pestanasVisibles, type Contexto } from '@/modules/conta/esqueleto/productos'
 import { cintaVisible, MODULOS, modulosVisibles, sitioDe } from '@/modules/conta/nucleo/mapa'
 
@@ -36,14 +36,18 @@ describe('CRM07 · nadie más lo ve', () => {
       expect(modulosVisibles(ctx).map((m) => m.id)).not.toContain('crm')
     }
   })
+  it('CRM11 · la pantalla de prueba del motor no sale en ningún menú, pero sigue montada', () => {
+    expect(PAGINAS_CRM_EN_MENU.map((x) => x.id)).not.toContain('motor')
+    expect(PAGINAS_CRM.map((x) => x.id)).toContain('motor')
+  })
   it('con el interruptor, en los dos, con sus páginas', () => {
     const conCrm = { ...NADA, crm: true }
     const producto = productosVisibles(conCrm).find((p) => p.id === 'crm')
     expect(producto?.etiqueta).toBe(MARCA_CRM.nombre)
-    expect(pestanasVisibles(producto!, conCrm).map((t) => t.etiqueta)).toEqual(PAGINAS_CRM.map((x) => x.etiqueta))
+    expect(pestanasVisibles(producto!, conCrm).map((t) => t.etiqueta)).toEqual(PAGINAS_CRM_EN_MENU.map((x) => x.etiqueta))
     const modulo = modulosVisibles(conCrm).find((m) => m.id === 'crm')
     expect(modulo?.etiqueta).toBe(MARCA_CRM.nombre)
-    expect(cintaVisible(modulo!, conCrm).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.etiqueta)))).toEqual(PAGINAS_CRM.map((x) => x.etiqueta))
+    expect(cintaVisible(modulo!, conCrm).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.etiqueta)))).toEqual(PAGINAS_CRM_EN_MENU.map((x) => x.etiqueta))
   })
 })
 

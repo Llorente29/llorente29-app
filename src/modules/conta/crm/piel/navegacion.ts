@@ -5,7 +5,7 @@
 // pantallas y sus direcciones salen de PAGINAS_CRM (menu.ts): un solo sitio para las dos listas.
 //
 // Núcleo puro: se prueba sin navegador (tests/unit/modules/conta/crm/piel.test.ts).
-import { PAGINAS_CRM, type PaginaCrm } from '@/modules/conta/crm/menu'
+import { PAGINAS_CRM_EN_MENU, type PaginaCrm } from '@/modules/conta/crm/menu'
 
 export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris'
 export type IconoCrm = 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia'
@@ -26,7 +26,7 @@ export interface EntradaMenu extends PaginaCrm { href: string; color: ColorCrm; 
 const DEL_DESPACHO = new Set(['informes', 'equipo', 'copiaBitrix'])
 
 export function entradasDelMenu(base = '/conta'): EntradaMenu[] {
-  return PAGINAS_CRM.map((p) => ({
+  return PAGINAS_CRM_EN_MENU.map((p) => ({
     ...p,
     href: `${base}/${p.ruta}`,
     color: ASPECTO_PAGINA[p.id]?.color ?? 'gris',
