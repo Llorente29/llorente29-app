@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1140-1",
+  "pr": 1140,
+  "fecha": "2026-12-12T19:13:14Z",
+  "producto": "sumied",
+  "apartado": "Volver a leer",
+  "frase": "si GoCardless falla, ERP10 se lee igual, y la pantalla dice cómo ha ido cada lectura. GoCardless ya no se corta por exceso de trabajo.",
+  "ruta": null
+ },
+ {
+  "id": "1140-2",
+  "pr": 1140,
+  "fecha": "2026-12-12T19:13:14Z",
+  "producto": "sumied",
+  "apartado": "Clientes de ERP10",
+  "frase": "se leen solos cada noche a las 04:40. Si llevan más de 36 horas sin leerse, el paso 1 lo avisa y deja volver a leerlos.",
+  "ruta": null
+ },
+ {
+  "id": "1140-3",
+  "pr": 1140,
+  "fecha": "2026-12-12T19:13:14Z",
+  "producto": "sumied",
+  "apartado": "Sin código de cliente",
+  "frase": "el caso dice cuándo se leyó la lista de ERP10 y qué hacer, sin «430» ni «NIF».",
+  "ruta": null
+ }
+]
