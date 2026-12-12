@@ -360,7 +360,7 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-fondo-logo img { height: 120px !important; }
 @media (max-width: 1500px) { .k-fondo-dibujo { width: 300px; height: 186px; } .k-fondo-logo img { height: 84px !important; } }
 .k-panel > .s-esq-aviso { z-index: 2000; }
-/* CRM10b · La zona de las ventanas aísla sus capas (isolation) y queda por debajo de la barra de arriba (.pl-cinta, z 30):
+/* CRM10b · La zona de las ventanas aísla sus capas (isolation) y queda por debajo de la cinta de arriba (z 30):
  * un panel o un diálogo que tapa la pantalla (position: fixed) quedaba con su parte de arriba debajo de la barra. Mientras
  * haya uno abierto (aria-modal), la zona entera sube por encima de la barra; al cerrarlo, vuelve a su sitio. */
 .k-nucleo:has(.k-panel [aria-modal='true']) .k-panel { z-index: 40; }
