@@ -109,10 +109,12 @@ describe('K02 · el mapa del núcleo', () => {
     const asientos = c?.pestanas.find((p) => p.id === 'asientos')
     expect(asientos?.grupos.map((g) => g.titulo)).toEqual(['Apuntes de diario', 'Cierre y apertura', 'Utilidades'])
     expect(asientos?.grupos[0].botones.filter((x) => !x.chico).map((x) => x.etiqueta)).toEqual(['Asientos', 'Expedidas', 'Recibidas', 'Tesorería'])
-    expect(MODULOS.map((m) => m.etiqueta)).toEqual(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Administración', 'Despacho'])
+    expect(MODULOS.map((m) => m.etiqueta)).toEqual(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Administración', 'Despacho', 'CRM'])
     // Y la barra de la izquierda de ERP10: su letra y su nombre; S, sin módulo en Sumied (sale apagada). A, Administración: A01
     // (Importación empresa, de un despacho) y usuarios y entrada (05/12, Usuarios, para toda cuenta).
-    expect(LETRAS.map((x) => `${x.letra} ${x.nombre}`)).toEqual(['A Administración', 'D Despacho', 'L Laboral', 'C Contabilidad', 'F Facturación', 'O Obligaciones', 'S Servicios'])
+    // CRM07 · Y, detrás, el CRM (no es de ERP10): solo a quien lo tiene encendido, nunca apagado.
+    expect(LETRAS.map((x) => `${x.letra} ${x.nombre}`)).toEqual(['A Administración', 'D Despacho', 'L Laboral', 'C Contabilidad', 'F Facturación', 'O Obligaciones', 'S Servicios', 'R CRM'])
+    expect(LETRAS.filter((x) => x.soloSiSale).map((x) => x.modulo)).toEqual(['crm'])
     expect(LETRAS.filter((x) => !x.modulo).map((x) => x.letra)).toEqual(['S'])
   })
 

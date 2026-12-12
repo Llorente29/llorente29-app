@@ -28,15 +28,17 @@
 import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import type { NombreIcono } from '@/modules/conta/diseno/iconos'
 import type { Sector } from '@/modules/conta/sectores/sectores'
+import { MARCA_CRM, PAGINAS_CRM } from '@/modules/conta/crm/menu'
 
-export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuotas' | 'facturacion' | 'compras' | 'bancos' | 'laboral' | 'impuestos' | 'contactos' | 'ajustes'
+export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuotas' | 'facturacion' | 'compras' | 'bancos' | 'laboral' | 'impuestos' | 'contactos' | 'crm' | 'ajustes'
 
 /**
  * Lo que solo sale si la empresa (o la cuenta) lo tiene. `hosteleria` y
  * `gestoria` las enciende el sector de la empresa (G03, sectores/sectores.ts);
  * `asesoria` es la CUENTA que lleva clientes (Clientes del despacho).
+ * `crm` es de la PERSONA (CRM07, 12/12): el CRM en el menú, encendido en su perfil (crm/menu.ts).
  */
-export type Condicion = 'hosteleria' | 'gestoria' | 'diez' | 'asesoria' | 'demo' | 'ventas_por_dia' | 'tpv' | 'erp10'
+export type Condicion = 'hosteleria' | 'gestoria' | 'diez' | 'asesoria' | 'demo' | 'ventas_por_dia' | 'tpv' | 'erp10' | 'crm'
 
 export type Interruptor = 'conta_facturacion' | 'conta_laboral' | 'conta_impuestos'
 export const INTERRUPTORES: readonly Interruptor[] = ['conta_facturacion', 'conta_laboral', 'conta_impuestos']
@@ -121,6 +123,8 @@ export interface Contexto {
   solo?: boolean
   /** GD · La cuenta es de demostración (accounts.is_demo): sale «Tu cuenta» en Ajustes. Sin leer, no lo es. */
   demo?: boolean
+  /** CRM07 · Esta persona tiene el CRM en el menú (su perfil, crm/menu.ts). Sin leer, no. */
+  crm?: boolean
 }
 
 /** Un eje de analítica encendido, con el nombre que le da la empresa. */
@@ -319,6 +323,11 @@ export const PRODUCTOS: Producto[] = [
       { id: 'socios', etiqueta: 'Socios de marca', icono: 'socios', ruta: `${R.terceros}?ver=socios`, prefijos: [R.terceros], ver: 'socios', solo: 'hosteleria' },
     ],
   },
+  // CRM07 (Julio, 12/12) · El CRM, solo para quien lo tiene encendido en su perfil (crm/menu.ts); su nombre, de MARCA_CRM.
+  {
+    id: 'crm', etiqueta: MARCA_CRM.nombre, icono: 'clientes', ruta: 'crm', prefijos: [], solo: 'crm', grupo: 'operaciones',
+    pestanas: PAGINAS_CRM.map((x): Pestana => ({ id: `crm.${x.id}`, etiqueta: x.etiqueta, icono: 'clientes', ruta: x.ruta, prefijos: x.prefijos })),
+  },
   // S02 · Ajustes es un apartado con sus páginas (las de su índice), abajo, con Favoritos.
   { id: 'ajustes', etiqueta: 'Ajustes', icono: 'ajustes', ruta: R.empresa, prefijos: [R.alta], abajo: true, pestanas: PAGINAS_AJUSTES },
 ]
@@ -348,6 +357,7 @@ export function cumple(c: Condicion | undefined, ctx: Contexto): boolean {
     // R06 · Ajustes › Ventas por día. R09: también sin interruptor en hostelería (la misma regla).
     case 'tpv': return conVentasTpv(ctx)
     case 'erp10': return ctx.erp10 === true
+    case 'crm': return ctx.crm === true
   }
 }
 

@@ -26,10 +26,11 @@
 
 import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import { PRODUCTOS, cumple, type Condicion, type Contexto, type Interruptor } from '@/modules/conta/esqueleto/productos'
+import { MARCA_CRM, PAGINAS_CRM } from '@/modules/conta/crm/menu'
 import type { IconoNucleo } from './iconos'
 import type { IconoMacizo } from './iconosMacizos'
 
-export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho' | 'administracion'
+export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho' | 'administracion' | 'crm'
 
 export interface Boton {
   id: string
@@ -433,6 +434,17 @@ export const MODULOS: Modulo[] = [
     // E7a · La primera pestaña, «Despacho», con sus Empresas (maqueta E7, estado 3).
     pestanas: [{ id: 'despacho', etiqueta: 'Despacho', grupos: [{ titulo: 'Empresas', botones: [EMPRESAS_DESPACHO] }] }, { id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
   },
+  {
+    // CRM07 (Julio, 12/12) · El CRM, solo para quien lo tiene encendido en su perfil (crm/menu.ts); su nombre, de MARCA_CRM.
+    // Las mismas páginas que en la barra de hoy (esqueleto/productos.ts), una sola lista.
+    id: 'crm', etiqueta: MARCA_CRM.nombre, letra: MARCA_CRM.letra, nombreErp10: MARCA_CRM.nombre, icono: 'clientes', soloAlguna: ['crm'],
+    pestanas: [{
+      id: 'crm', etiqueta: MARCA_CRM.nombre, grupos: [{
+        titulo: MARCA_CRM.nombre,
+        botones: PAGINAS_CRM.map((x) => b(`crm.${x.id}`, x.etiqueta, 'clientes', x.ruta, x.prefijos, { pestana: `${MARCA_CRM.nombre} · ${x.etiqueta}`, ...(x.exacto ? { exacto: true } : {}) })),
+      }],
+    }],
+  },
 ]
 
 /**
@@ -440,7 +452,7 @@ export const MODULOS: Modulo[] = [
  * C Contabilidad, F Facturación, O Obligaciones y S Servicios. A y S aún no tienen módulo en Sumied: salen como en ERP10,
  * apagadas (Julio, 05/12, opción A).
  */
-export const LETRAS: { letra: string; nombre: string; modulo: IdModulo | null }[] = [
+export const LETRAS: { letra: string; nombre: string; modulo: IdModulo | null; soloSiSale?: boolean }[] = [
   { letra: 'A', nombre: 'Administración', modulo: 'administracion' },
   { letra: 'D', nombre: 'Despacho', modulo: 'despacho' },
   { letra: 'L', nombre: 'Laboral', modulo: 'personal' },
@@ -448,6 +460,8 @@ export const LETRAS: { letra: string; nombre: string; modulo: IdModulo | null }[
   { letra: 'F', nombre: 'Facturación', modulo: 'facturacion' },
   { letra: 'O', nombre: 'Obligaciones', modulo: 'impuestos' },
   { letra: 'S', nombre: 'Servicios', modulo: null },
+  // CRM07 · No es de ERP10: sale solo a quien lo tiene encendido (soloSiSale), nunca apagado como A o S.
+  { letra: MARCA_CRM.letra, nombre: MARCA_CRM.nombre, modulo: 'crm', soloSiSale: true },
 ]
 
 // ── El menú de la persona (decisión 5) ─────────────────────────────────
