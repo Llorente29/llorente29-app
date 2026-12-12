@@ -11,17 +11,19 @@ import { diaYHora } from '@/lib/fechas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useAtributos, useEmbudos, useObjetos } from '@/modules/conta/crm/useCrm'
 import * as api from '@/modules/conta/crm/informes/api'
+import { AlarmClock, BarChart3, Euro, MessageCircleReply, Sparkles, Trophy } from 'lucide-react'
+import { Cabecera, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
 import {
   PERIODOS, dondeMasSePierden, duracion, euros, fechasDelPeriodo, haceCuanto, nombreDeClave, nombreDelMes, pasosConConversion,
   porcentaje, totalesPorMes, type Filtro, type Periodo,
 } from '@/modules/conta/crm/informes/modelo'
 
-const TINTA = '#172443'
-const GRIS = '#5B6B86'
-const ACCION = '#1E63C9'
-const caja: CSSProperties = { border: '1px solid #E3E8F0', borderRadius: 10, background: '#fff', padding: 16 }
-const th: CSSProperties = { textAlign: 'left', fontWeight: 500, color: GRIS, fontSize: 12, padding: '6px 8px', borderBottom: '1px solid #E3E8F0' }
-const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #F0F3F8', fontSize: 13, color: TINTA }
+const TINTA = 'var(--s-tinta)'
+const GRIS = 'var(--s-apoyo)'
+const ACCION = 'var(--s-accion)'
+const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16 }
+const th: CSSProperties = { textAlign: 'left', fontWeight: 500, color: GRIS, fontSize: 12, padding: '6px 8px', borderBottom: '1px solid var(--s-borde-decorativo)' }
+const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid var(--crm-suave-2)', fontSize: 13, color: TINTA }
 const tdN: CSSProperties = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
 
 type Abierto = { titulo: string; filtro: Filtro } | null
@@ -103,7 +105,12 @@ export default function InformesPage() {
   if (!cuenta) return <p style={{ padding: 24 }}>Cargando la cuenta…</p>
   if (objetos.isError) return <p role="alert" style={{ padding: 24, color: '#B91C1C' }}>{(objetos.error as Error).message}</p>
   if (objetos.data && objetos.data.length === 0) {
-    return <p style={{ padding: 24, color: TINTA }}>Aún no hay CRM en este despacho: pon una plantilla en /conta/crm y vuelve aquí.</p>
+    return (
+      <MarcoCrm actual="informes">
+        <Cabecera titulo="¿Cómo va el despacho?" />
+        <div className="crm-cuerpo"><Vacio icono={BarChart3} titulo="Aún no hay CRM en este despacho">Pon una plantilla en «Fichas y reglas» y vuelve aquí.</Vacio></div>
+      </MarcoCrm>
+    )
   }
 
   const pasos = pasosConConversion(qEmbudo.data?.pasos ?? [])
@@ -111,17 +118,13 @@ export default function InformesPage() {
   const peor = dondeMasSePierden(qEmbudo.data?.pasos ?? [])
   const cobradoTotal = (qIngresos.data?.filas ?? []).reduce((s, f) => s + Number(f.cobrado), 0)
   const vencidas = (qCarga.data?.filas ?? []).reduce((s, f) => s + f.vencidas, 0)
-  const sel: CSSProperties = { border: '1px solid #D9E1EC', borderRadius: 6, padding: '6px 8px', background: '#fff', color: TINTA }
+  const sel: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 8, padding: '7px 10px', background: 'var(--s-superficie)', color: TINTA }
 
   return (
-    <div style={{ padding: 24, display: 'grid', gap: 16, background: '#F4F7FB', minHeight: '100%', fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ fontSize: 12, color: GRIS }}>CRM · Informes</div>
-          <h1 style={{ fontSize: 22, margin: 0, color: TINTA }}>¿Cómo va el despacho?</h1>
-          <div style={{ fontSize: 12, color: GRIS, marginTop: 4 }}>{haceCuanto(qEmbudo.data?.calculado_at ?? qOrigen.data?.calculado_at ?? null, new Date())}</div>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+    <MarcoCrm actual="informes">
+      <Cabecera titulo="¿Cómo va el despacho?" sub={haceCuanto(qEmbudo.data?.calculado_at ?? qOrigen.data?.calculado_at ?? null, new Date())}
+        derecha={(
+          <>
           {objetos.data && objetos.data.length > 1 && (
             <select aria-label="Tipo de ficha" style={sel} value={objeto?.id ?? ''} onChange={(ev) => { setObjetoSel(ev.target.value); setEmbudoSel(null) }}>
               {objetos.data.map((x) => <option key={x.id} value={x.id}>{x.nombre_plural}</option>)}
@@ -141,9 +144,9 @@ export default function InformesPage() {
               {recalculando ? 'Recalculando…' : 'Recalcular ahora'}
             </button>
           )}
-        </div>
-      </header>
-
+        </>
+        )} />
+    <div className="crm-cuerpo" style={{ color: TINTA }}>
       {aviso && (
         <div role="status" style={{ ...caja, padding: 10, borderColor: aviso.ok ? '#15803D' : '#B91C1C', color: aviso.ok ? '#15803D' : '#B91C1C' }}>
           {aviso.texto}
@@ -151,20 +154,16 @@ export default function InformesPage() {
       )}
 
       {/* Las cifras de arriba */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
-        {[
-          { t: 'Fichas nuevas', v: <Numero n={qEmbudo.data?.total ?? 0} onAbrir={() => abrir('Fichas nuevas', { informe: 'embudo', embudo_id: e, que: 'todas' })} /> },
-          { t: 'Ganadas', v: <><Numero n={qEmbudo.data?.ganadas ?? 0} onAbrir={() => abrir('Ganadas', { informe: 'embudo', embudo_id: e, que: 'ganadas' })} />
-              <span style={{ fontSize: 13, color: GRIS }}> {porcentaje(qEmbudo.data?.ganadas ?? 0, qEmbudo.data?.total ?? 0) ?? '—'} %</span></> },
-          { t: 'Cobrado', v: euros(cobradoTotal) },
-          { t: 'Respuesta (mediana)', v: duracion(qResp.data?.mediana_min ?? null) },
-          { t: 'Tareas vencidas', v: <Numero n={vencidas} onAbrir={() => abrirSinPeriodo('Tareas vencidas', { informe: 'carga', que: 'vencidas' })} /> },
-        ].map((x) => (
-          <div key={x.t} style={{ ...caja, padding: 12 }}>
-            <div style={{ fontSize: 12, color: GRIS }}>{x.t}</div>
-            <div style={{ fontSize: 22, fontWeight: 600, color: TINTA, marginTop: 2 }}>{x.v}</div>
-          </div>
-        ))}
+      <div className="crm-totales">
+        <Total icono={Sparkles} color="azul" etiqueta="Fichas nuevas"
+          cifra={<Numero n={qEmbudo.data?.total ?? 0} onAbrir={() => abrir('Fichas nuevas', { informe: 'embudo', embudo_id: e, que: 'todas' })} />} />
+        <Total icono={Trophy} color="verde" etiqueta="Ganadas"
+          cifra={<Numero n={qEmbudo.data?.ganadas ?? 0} onAbrir={() => abrir('Ganadas', { informe: 'embudo', embudo_id: e, que: 'ganadas' })} />}
+          sub={`${porcentaje(qEmbudo.data?.ganadas ?? 0, qEmbudo.data?.total ?? 0) ?? '—'} % de las nuevas`} />
+        <Total icono={Euro} color="violeta" etiqueta="Cobrado" cifra={euros(cobradoTotal)} />
+        <Total icono={MessageCircleReply} color="ambar" etiqueta="Respuesta (mediana)" cifra={duracion(qResp.data?.mediana_min ?? null)} />
+        <Total icono={AlarmClock} color={vencidas ? 'rosa' : 'gris'} etiqueta="Tareas vencidas"
+          cifra={<Numero n={vencidas} onAbrir={() => abrirSinPeriodo('Tareas vencidas', { informe: 'carga', que: 'vencidas' })} />} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 16 }}>
@@ -305,6 +304,7 @@ export default function InformesPage() {
 
       {abierto && <Panel cuenta={c} abierto={abierto} persona={persona} cerrar={() => setAbierto(null)} />}
     </div>
+    </MarcoCrm>
   )
 }
 
@@ -316,11 +316,11 @@ function Panel({ cuenta, abierto, persona, cerrar }: {
   const d = q.data
   return (
     <aside role="dialog" aria-label={abierto.titulo}
-      style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 'min(480px, 100vw)', background: '#fff', borderLeft: '1px solid #E3E8F0',
+      style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 'min(480px, 100vw)', background: 'var(--s-superficie)', borderLeft: '1px solid var(--s-borde-decorativo)',
         boxShadow: '-8px 0 24px rgba(23,36,67,0.08)', padding: 20, overflowY: 'auto', zIndex: 50 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <h2 style={{ fontSize: 16, margin: 0, color: TINTA }}>{abierto.titulo}</h2>
-        <button type="button" onClick={cerrar} style={{ border: '1px solid #D9E1EC', borderRadius: 6, background: '#fff', padding: '4px 10px', cursor: 'pointer' }}>Cerrar</button>
+        <button type="button" onClick={cerrar} style={{ border: '1px solid #D9E1EC', borderRadius: 6, background: 'var(--s-superficie)', padding: '4px 10px', cursor: 'pointer' }}>Cerrar</button>
       </div>
       <Estado q={q} />
       {d?.tipo === 'fichas' && (
@@ -329,7 +329,7 @@ function Panel({ cuenta, abierto, persona, cerrar }: {
             {d.total === d.filas.length ? `${d.total} fichas.` : `${d.total} fichas; aquí, las ${d.filas.length} con actividad más reciente.`}
           </p>
           {d.filas.map((f) => (
-            <div key={f.id} style={{ borderBottom: '1px solid #F0F3F8', padding: '8px 0', fontSize: 13 }}>
+            <div key={f.id} style={{ borderBottom: '1px solid var(--crm-suave-2)', padding: '8px 0', fontSize: 13 }}>
               <div style={{ color: TINTA, fontWeight: 500 }}>{f.titulo}</div>
               <div style={{ color: GRIS, fontSize: 12 }}>
                 {[f.paso, persona(f.responsable_id), f.importe != null ? euros(Number(f.importe)) : null, `últ. actividad ${diaYHora(f.ultima_actividad_at)}`]
@@ -343,7 +343,7 @@ function Panel({ cuenta, abierto, persona, cerrar }: {
         <>
           <p style={{ fontSize: 12, color: GRIS }}>{d.filas.length} tareas.</p>
           {d.filas.map((t) => (
-            <div key={t.id} style={{ borderBottom: '1px solid #F0F3F8', padding: '8px 0', fontSize: 13 }}>
+            <div key={t.id} style={{ borderBottom: '1px solid var(--crm-suave-2)', padding: '8px 0', fontSize: 13 }}>
               <div style={{ color: TINTA, fontWeight: 500 }}>{t.titulo}</div>
               <div style={{ color: GRIS, fontSize: 12 }}>
                 {[t.ficha, persona(t.responsable_id), t.vence_at ? `vence ${diaYHora(t.vence_at)}` : 'sin fecha'].filter(Boolean).join(' · ')}

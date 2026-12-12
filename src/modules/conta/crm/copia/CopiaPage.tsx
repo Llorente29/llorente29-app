@@ -10,14 +10,16 @@ import { diaYHora } from '@/lib/fechas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/crm/copia/api'
 import { avisosDe, semaforo } from '@/modules/conta/crm/copia/modelo'
+import { Database, Hourglass, Kanban, Users } from 'lucide-react'
+import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
 
-const TINTA = '#172443'
-const GRIS = '#5B6B86'
-const ACCION = '#1E63C9'
+const TINTA = 'var(--s-tinta)'
+const GRIS = 'var(--s-apoyo)'
+const ACCION = 'var(--s-accion)'
 const COLOR = { verde: '#15803D', ambar: '#B45309', rojo: '#B91C1C', gris: GRIS }
-const caja: CSSProperties = { border: '1px solid #E3E8F0', borderRadius: 10, background: '#fff', padding: 16 }
-const th: CSSProperties = { textAlign: 'left', fontWeight: 500, color: GRIS, fontSize: 12, padding: '6px 8px', borderBottom: '1px solid #E3E8F0' }
-const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #F0F3F8', fontSize: 13, color: TINTA }
+const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16 }
+const th: CSSProperties = { textAlign: 'left', fontWeight: 500, color: GRIS, fontSize: 12, padding: '6px 8px', borderBottom: '1px solid var(--s-borde-decorativo)' }
+const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid var(--crm-suave-2)', fontSize: 13, color: TINTA }
 const tdN: CSSProperties = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
 const boton = (principal: boolean): CSSProperties => ({
   border: principal ? 0 : '1px solid #CBD5E1', background: principal ? ACCION : '#fff', color: principal ? '#fff' : TINTA,
@@ -35,21 +37,24 @@ export default function CopiaPage() {
   const encender = useMutation({ mutationFn: (on: boolean) => api.encender(cuenta!, on), ...hecho })
   const ahora = useMutation({ mutationFn: () => api.ponerseAlDia(cuenta!), ...hecho })
 
-  if (q.isLoading) return <p style={{ padding: 24, color: GRIS }}>Cargando…</p>
-  if (q.isError) return <p role="alert" style={{ padding: 24, color: COLOR.rojo }}>{(q.error as Error).message}</p>
+  if (q.isLoading) return <MarcoCrm actual="copiaBitrix"><Cabecera titulo="Copia de Bitrix24" sub="Cargando…" /></MarcoCrm>
+  if (q.isError) return <MarcoCrm actual="copiaBitrix"><Cabecera titulo="Copia de Bitrix24" /><p role="alert" className="crm-cuerpo" style={{ color: COLOR.rojo }}>{(q.error as Error).message}</p></MarcoCrm>
   const e = q.data!
   const s = semaforo(e)
   const encendida = !!e.copia?.encendida
 
   return (
-    <div style={{ padding: 24, display: 'grid', gap: 16, maxWidth: 1000, color: TINTA }}>
-      <header>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Copia de Bitrix24</h1>
-        <p style={{ fontSize: 13, color: GRIS, margin: '4px 0 0' }}>
-          Todo lo de {e.portal ?? 'Bitrix24'}, copiado en el CRM y al día cada 5 minutos. Solo se lee Bitrix24; lo copiado no se cambia aquí:
-          cada ficha tiene «Abrir en Bitrix».
-        </p>
-      </header>
+    <MarcoCrm actual="copiaBitrix">
+    <Cabecera titulo="Copia de Bitrix24"
+      sub={<>Todo lo de {e.portal ?? 'Bitrix24'}, copiado en el CRM y al día cada 5 minutos. Solo se lee Bitrix24; lo copiado no se cambia aquí: cada ficha tiene «Abrir en Bitrix».</>} />
+    <div className="crm-cuerpo" style={{ maxWidth: 1100, color: TINTA }}>
+      <div className="crm-totales">
+        <Total icono={Database} color="azul" etiqueta="Fichas en Sumied" cifra={e.tipos.reduce((a, t) => a + t.en_sumied, 0)} sub={`${n(e.tipos.length)} tipos`} />
+        <Total icono={Hourglass} color={e.tipos.some((t) => t.por_copiar) ? 'ambar' : 'verde'} etiqueta="Por pasar" cifra={e.tipos.reduce((a, t) => a + t.por_copiar, 0)}
+          sub={e.tipos.some((t) => t.por_copiar) ? 'Llegan en las próximas pasadas' : 'Todo al día'} />
+        <Total icono={Kanban} color="violeta" etiqueta="Embudos" cifra={e.embudos} />
+        <Total icono={Users} color="rosa" etiqueta="Usuarios de Bitrix" cifra={e.usuarios} sub={`${n(e.sin_usuario.length)} sin usuario en Sumied`} />
+      </div>
 
       <section style={{ ...caja, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <span aria-hidden style={{ width: 10, height: 10, borderRadius: 5, background: COLOR[s.color] }} />
@@ -123,5 +128,6 @@ export default function CopiaPage() {
         )}
       </section>
     </div>
+    </MarcoCrm>
   )
 }
