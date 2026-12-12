@@ -180,21 +180,46 @@ export function peticionDeSesiones(desde: string | null, start: number): { metod
   return { metodo: 'crm.activity.list', cuerpo: {
     filter: { PROVIDER_ID: 'IMOPENLINES_SESSION', ...(desde ? { '>=LAST_UPDATED': desde } : {}) },
     order: { LAST_UPDATED: 'ASC', ID: 'ASC' },
-    select: ['ID', 'OWNER_TYPE_ID', 'OWNER_ID', 'ASSOCIATED_ENTITY_ID', 'COMMUNICATIONS', 'SUBJECT', 'LAST_UPDATED'],
+    select: SELECT_SESIONES,
     start } }
+}
+
+const SELECT_SESIONES = ['ID', 'OWNER_TYPE_ID', 'OWNER_ID', 'ASSOCIATED_ENTITY_ID', 'COMMUNICATIONS', 'SUBJECT', 'LAST_UPDATED', 'RESPONSIBLE_ID']
+
+/**
+ * CRM09 · Las sesiones hacia atrás: de la más reciente a la más antigua, desde «hasta» (incluida). Así lo que se
+ * trae primero es lo de ahora, y lo viejo va llegando después.
+ */
+export function peticionDeSesionesAtras(hasta: string, start: number): { metodo: MetodoDeLectura; cuerpo: Record<string, unknown> } {
+  return { metodo: 'crm.activity.list', cuerpo: {
+    filter: { PROVIDER_ID: 'IMOPENLINES_SESSION', '<=LAST_UPDATED': hasta },
+    order: { LAST_UPDATED: 'DESC', ID: 'DESC' },
+    select: SELECT_SESIONES,
+    start } }
+}
+
+/** Ahora, con el formato de fecha de Bitrix24 («2026-12-12T19:30:00+00:00»). */
+export const ahoraBitrix = (d: Date = new Date()) => d.toISOString().replace(/\.\d{3}Z$/, '+00:00')
+
+/** CRM09 · El cursor de vuelta atrás: la fecha más antigua vista (la siguiente pasada sigue desde ahí). */
+export function cursorAtras(antes: string, vistas: (string | null)[]): string {
+  let min = antes
+  for (const v of vistas) if (v && Date.parse(v) < Date.parse(min)) min = v
+  return min
 }
 
 const TIPO_DE_DUENO: Record<string, string> = { '1': 'lead', '2': 'deal', '3': 'contact', '4': 'company' }
 
-/** Una sesión → lo que necesita la base: la ficha copiada (externo_id), el teléfono y el nombre. */
-export function chatDeSesion(a: Record<string, unknown>): { sesion: string; ficha: string | null; contacto: string; nombre: string; modificado: string | null } {
+/** Una sesión → lo que necesita la base: la ficha copiada (externo_id), el teléfono, el nombre y quién la lleva en Bitrix24. */
+export function chatDeSesion(a: Record<string, unknown>): { sesion: string; ficha: string | null; contacto: string; nombre: string; modificado: string | null; responsable: string | null } {
   const t = texto(a.OWNER_TYPE_ID)
   const tipo = TIPO_DE_DUENO[t] ?? (Number(t) >= 128 ? `t${t}` : null)
   const com = Array.isArray(a.COMMUNICATIONS) ? a.COMMUNICATIONS as Fila[] : []
   const tel = com.find((c) => texto(c.TYPE) === 'PHONE' && texto(c.VALUE)) ?? null
   const nombre = texto((com[0]?.ENTITY_SETTINGS as Fila | undefined)?.NAME) || texto(a.SUBJECT)
   return { sesion: texto(a.ASSOCIATED_ENTITY_ID), ficha: tipo && texto(a.OWNER_ID) ? `${tipo}:${texto(a.OWNER_ID)}` : null,
-    contacto: tel ? texto(tel.VALUE).replace(/[^0-9]/g, '') : '', nombre, modificado: texto(a.LAST_UPDATED) || null }
+    contacto: tel ? texto(tel.VALUE).replace(/[^0-9]/g, '') : '', nombre, modificado: texto(a.LAST_UPDATED) || null,
+    responsable: texto(a.RESPONSIBLE_ID) && texto(a.RESPONSIBLE_ID) !== '0' ? texto(a.RESPONSIBLE_ID) : null }
 }
 
 /** El texto de Bitrix sin sus etiquetas ([b], [url=…], [br]…). */

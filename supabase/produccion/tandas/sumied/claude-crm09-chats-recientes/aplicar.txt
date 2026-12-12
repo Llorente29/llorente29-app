@@ -1,0 +1,11 @@
+# CRM09 · Las conversaciones de WhatsApp copiadas de Bitrix24, bien en la bandeja: de qué CRM vienen y quién las lleva
+# allí (proyecto «CRM y Renta», copia de Bitrix). Rama claude/crm09-chats-recientes. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   1920  AÑADE tres columnas que admiten nulos a conta_crm_canal_conversacion (externo_crm, externo_responsable,
+#         externo_hasta) y CAMBIA EN CALIENTE conta_crm_bitrix_chat_guardar (misma firma), con su prueba de staging.
+#         No cambia ninguna fila.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm09-chats-recientes.sql
+supabase/migrations/20261212T1920_crm09_chats_recientes.sql

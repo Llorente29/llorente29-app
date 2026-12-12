@@ -1,0 +1,25 @@
+{
+ "_que": "CRM09 · Las conversaciones copiadas de Bitrix24, bien en la bandeja (1920) · contexto medido en PRODUCCIÓN en SOLO LECTURA (consulta de analizar.mjs sql-contexto). Añade tres columnas que admiten nulos y cambia conta_crm_bitrix_chat_guardar con la misma firma (con su prueba de staging). Nada en el camino del pedido.",
+ "medido": "2026-12-12T19:24Z",
+ "tanda": {
+  "supabase/migrations/20261212T1920_crm09_chats_recientes.sql": "0df603330c53cebc02da5c98c54642f6"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_canal_conversacion"
+  ],
+  "funciones": [
+   "public.conta_crm_bitrix_chat_guardar(uuid,jsonb,jsonb)"
+  ],
+  "filas": {
+   "public.conta_crm_canal_conversacion": 258
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -3,7 +3,7 @@
 // CW6 · Lo que decide la bandeja: vistas y cuentas, búsqueda, horas, espera, iniciales y el documento del correo.
 import { describe, expect, it } from 'vitest'
 import {
-  colorAvatar, cuentas, documentoCorreo, enVista, espera, filtrar, horaCorta, iniciales, sinCitar, tamano,
+  colorAvatar, cuentas, documentoCorreo, enVista, espera, filtrar, horaCorta, iniciales, seLlevaFuera, sinCitar, tamano,
 } from '@/modules/conta/crm/bandejaModelo'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 
@@ -95,5 +95,24 @@ describe('avatar, tamaños y el correo', () => {
       nuevo: 'Vale, gracias', citado: 'El jue, 11 dic 2026, 18:00, Ana <ana@example.org> escribió:\n> Hola',
     })
     expect(sinCitar('Solo esto').citado).toBeNull()
+  })
+})
+
+describe('CRM09 · copiadas de Bitrix24', () => {
+  const bx = (p: Partial<FilaBandeja>) => fila({ canal: 'whatsapp', externo_crm: 'bitrix24', externo_hasta: '2026-12-11T17:00:00Z', ...p })
+  it('se contestan en Bitrix24: ni «Sin contestar» ni espera; «Sin asignar» solo si allí no tienen responsable', () => {
+    const lista = [bx({ id: 'a', externo_responsable: 'Trabajadora Inventada' }), bx({ id: 'b', externo_responsable: null }), fila({ id: 'c' })]
+    const ids = (v: Parameters<typeof enVista>[1]) => lista.filter((c) => enVista(c, v, YO)).map((c) => c.id).join('')
+    expect(ids('sin_contestar')).toBe('c')
+    expect(ids('sin_asignar')).toBe('bc')
+    expect(ids('abiertas')).toBe('abc')
+    expect(espera(lista[0], new Date('2026-12-11T18:30:00Z'))).toBeNull()
+  })
+  it('si después escribe por el WhatsApp de Sumied, vuelve a contar como cualquier otra', () => {
+    const c = bx({ externo_responsable: 'Trabajadora Inventada', ultima_entrada_at: '2026-12-11T18:00:00Z' })
+    expect(seLlevaFuera(c)).toBe(false)
+    expect(enVista(c, 'sin_contestar', YO)).toBe(true)
+    expect(espera(c, new Date('2026-12-11T18:30:00Z'))).toEqual({ texto: '30 min', urgente: false })
+    expect(seLlevaFuera(fila({}))).toBe(false)
   })
 })

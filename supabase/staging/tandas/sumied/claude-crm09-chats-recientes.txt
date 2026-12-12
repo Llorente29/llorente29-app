@@ -1,0 +1,4 @@
+# CRM09 · Las conversaciones copiadas de Bitrix24, bien en la bandeja: la 1920 añade tres columnas y cambia
+# conta_crm_bitrix_chat_guardar. Su prueba, detrás.
+supabase/migrations/20261212T1920_crm09_chats_recientes.sql
+supabase/staging/sql/20261212_crm09_chats_recientes_prueba.sql

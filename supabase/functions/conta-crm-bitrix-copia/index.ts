@@ -22,7 +22,7 @@ import { puedeLeer, type Entorno } from '../conta-bitrix-leer/salida.ts'
 import { portalDe } from '../conta-bitrix-leer/lectura.ts'
 import {
   FUENTES_FIJAS, METODOS_DE_LECTURA, camposQueSePiden, campoNifDelMapa, cierreDe, cursorNuevo, etapaDe, filasDe, fuenteDeProceso,
-  normalizar, peticionDeCambios, peticionDeSesiones, chatDeSesion, mensajesDeHistorial, procesosDeEstados, categoriasDeEtapas, siguiente,
+  normalizar, peticionDeCambios, peticionDeSesiones, peticionDeSesionesAtras, ahoraBitrix, cursorAtras, chatDeSesion, mensajesDeHistorial, procesosDeEstados, categoriasDeEtapas, siguiente,
   peticionDeProductos, peticionDeProductosDeUna, productosPorNegociacion, lineasDeLasPedidas, camposParaGuardar, type Fuente, type MetodoDeLectura,
   personaDeBitrix, departamentoDeBitrix, rutaDeFoto, FOTO_MAX_BYTES,
 } from './copia.ts'
@@ -33,9 +33,11 @@ const CRON = Deno.env.get('CRON_SECRET') ?? ''
 const ESPERA_MS = 500
 const PRESUPUESTO_MS = 100_000
 /** Las conversaciones tienen 15 s más que las fichas, para que una carga de fichas larga no las deje siempre atrás. */
-const CHATS_EXTRA_MS = 25_000
-/** CRM07 · Las líneas de producto, 10 s más que las fichas (antes que las conversaciones). */
-const PRODUCTOS_EXTRA_MS = 10_000
+const CHATS_EXTRA_MS = 15_000
+/** CRM09 · Lo viejo de las conversaciones (hacia atrás), como mucho 60 s por pasada: el resto es para las líneas de producto. */
+const CHATS_ATRAS_MS = 60_000
+/** CRM07 · Las líneas de producto, después de las conversaciones y hasta 25 s más que las fichas. */
+const PRODUCTOS_EXTRA_MS = 25_000
 /** CRM08 · Las fotos del equipo, lo último y con poco: como mucho 6 por pasada y 6 s más (solo las nuevas o cambiadas). */
 const FOTOS_EXTRA_MS = 6_000
 const FOTOS_POR_PASADA = 6
@@ -133,35 +135,78 @@ async function leerEstructura(db: SupabaseClient, bx: Bitrix, cuenta: string, av
   return fuentes
 }
 
-/** CRM06 · Las sesiones de canales abiertos cambiadas desde el cursor «chat», con su historial, a la bandeja. */
-async function copiarChats(db: SupabaseClient, bx: Bitrix, cuenta: string, cursores: Record<string, { desde?: string | null }>, agotado: () => boolean) {
+type Cursores = Record<string, { desde?: string | null; hasta?: string | null; terminado?: boolean }>
+type ResumenChats = { sesiones: number; mensajes_nuevos: number; sin_telefono: number; cortada: boolean; atras_hasta?: string | null; atras_terminado?: boolean }
+
+/** Una sesión de canal abierto → su historial, guardado en la bandeja con quién la lleva en Bitrix24. */
+async function guardarSesion(db: SupabaseClient, bx: Bitrix, cuenta: string, a: Record<string, unknown>, r: ResumenChats) {
+  const c = chatDeSesion(a)
+  if (!c.sesion) return c
+  const d = (await bx.leer('imopenlines.dialog.get', { SESSION_ID: c.sesion })).result as { id?: number | string; chat_id?: number | string } | undefined
+  const chat = d?.id ?? d?.chat_id
+  if (chat) {
+    const h = await bx.leer('imopenlines.session.history.get', { CHAT_ID: chat, SESSION_ID: c.sesion })
+    const g = await rpc<{ guardados: number; porque?: string }>(db, 'conta_crm_bitrix_chat_guardar', {
+      p_cuenta: cuenta, p_chat: { contacto: c.contacto, nombre: c.nombre, ficha: c.ficha, responsable_id: c.responsable }, p_mensajes: mensajesDeHistorial(h) })
+    r.sesiones++; r.mensajes_nuevos += g.guardados; if (g.porque) r.sin_telefono++
+  }
+  return c
+}
+
+/**
+ * CRM06 · Las sesiones de canales abiertos cambiadas desde el cursor «chat», con su historial, a la bandeja.
+ * CRM09 · Primero lo nuevo (hacia delante desde «chat») y, si queda tiempo en `agotadoAtras`, lo viejo hacia atrás
+ * desde «chat_atras» (de la más reciente a la más antigua), hasta que no quede nada. La primera vez, la ida empieza
+ * ahora y la vuelta atrás desde ahora: lo que ya estaba copiado se vuelve a pasar sin duplicar (para marcar quién lo lleva).
+ */
+async function copiarChats(db: SupabaseClient, bx: Bitrix, cuenta: string, cursores: Cursores, agotado: () => boolean, agotadoAtras: () => boolean) {
+  const r: ResumenChats = { sesiones: 0, mensajes_nuevos: 0, sin_telefono: 0, cortada: false }
+  if (!cursores.chat_atras) {
+    const ahora = ahoraBitrix()
+    cursores.chat = { desde: ahora }
+    cursores.chat_atras = { hasta: ahora, terminado: false }
+  }
+  // Ida: lo que ha cambiado desde la última pasada.
   const desde = cursores.chat?.desde ?? null
   let visto = desde
   let start: number | null = 0
-  const r = { sesiones: 0, mensajes_nuevos: 0, sin_telefono: 0, cortada: false }
   while (start !== null) {
     if (agotado()) { r.cortada = true; break }
     const p = peticionDeSesiones(desde, start)
     const pag = await bx.leer(p.metodo, p.cuerpo)
     for (const a of filasDe(pag)) {
       if (agotado()) { r.cortada = true; break }
-      const c = chatDeSesion(a)
-      if (c.sesion) {
-        const d = (await bx.leer('imopenlines.dialog.get', { SESSION_ID: c.sesion })).result as { id?: number | string; chat_id?: number | string } | undefined
-        const chat = d?.id ?? d?.chat_id
-        if (chat) {
-          const h = await bx.leer('imopenlines.session.history.get', { CHAT_ID: chat, SESSION_ID: c.sesion })
-          const g = await rpc<{ guardados: number; porque?: string }>(db, 'conta_crm_bitrix_chat_guardar', {
-            p_cuenta: cuenta, p_chat: { contacto: c.contacto, nombre: c.nombre, ficha: c.ficha }, p_mensajes: mensajesDeHistorial(h) })
-          r.sesiones++; r.mensajes_nuevos += g.guardados; if (g.porque) r.sin_telefono++
-        }
-      }
+      const c = await guardarSesion(db, bx, cuenta, a, r)
       visto = cursorNuevo(visto, [c.modificado])
     }
     if (r.cortada) break
     start = siguiente(pag)
   }
   cursores.chat = { desde: visto }
+  // Vuelta atrás: lo viejo, de lo más reciente a lo más antiguo.
+  const atras = cursores.chat_atras
+  if (!r.cortada && atras && !atras.terminado && atras.hasta) {
+    const hasta0 = atras.hasta
+    let hasta = hasta0
+    let terminado = false
+    start = 0
+    while (start !== null) {
+      if (agotadoAtras()) { r.cortada = true; break }
+      const p = peticionDeSesionesAtras(hasta0, start)
+      const pag = await bx.leer(p.metodo, p.cuerpo)
+      const filas = filasDe(pag)
+      for (const a of filas) {
+        if (agotadoAtras()) { r.cortada = true; break }
+        const c = await guardarSesion(db, bx, cuenta, a, r)
+        hasta = cursorAtras(hasta, [c.modificado])
+      }
+      if (r.cortada) break
+      start = siguiente(pag)
+      if (start === null) terminado = true
+    }
+    cursores.chat_atras = { hasta, terminado }
+    r.atras_hasta = hasta; r.atras_terminado = terminado
+  }
   return r
 }
 
@@ -236,7 +281,7 @@ async function bajarFotos(db: SupabaseClient, cuenta: string, avisos: string[], 
 
 async function pasada(db: SupabaseClient, cuenta: string) {
   const inicio = Date.now()
-  const empezar = await rpc<{ cursores: Record<string, { desde?: string | null }> } | null>(db, 'conta_crm_bitrix_empezar', { p_cuenta: cuenta, p_minutos: 4 })
+  const empezar = await rpc<{ cursores: Cursores } | null>(db, 'conta_crm_bitrix_empezar', { p_cuenta: cuenta, p_minutos: 4 })
   if (!empezar) return { ok: true, frase: 'La copia está apagada o ya hay una pasada en marcha.' }
   const cursores = { ...empezar.cursores }
   const resumen: Record<string, unknown> = {}
@@ -295,6 +340,20 @@ async function pasada(db: SupabaseClient, cuenta: string) {
     resumen.proyectado = await rpc(db, 'conta_crm_bitrix_proyectar', { p_cuenta: cuenta, p_max: 5000 })
     if ((resumen.proyectado as { quedan?: number })?.quedan) alDia = false
 
+    // CRM06 · Las conversaciones de WhatsApp de los canales abiertos, después de las fichas (para pegarlas a la suya).
+    // CRM09 · Antes que las líneas de producto: lo nuevo siempre; lo viejo, hacia atrás, con el tiempo que quede.
+    try {
+      const empiezan = Date.now()
+      resumen.chats = await copiarChats(db, bx, cuenta, cursores,
+        () => Date.now() - inicio > PRESUPUESTO_MS + CHATS_EXTRA_MS,
+        () => Date.now() - inicio > PRESUPUESTO_MS + CHATS_EXTRA_MS || Date.now() - empiezan > CHATS_ATRAS_MS)
+      const ch = resumen.chats as { cortada?: boolean; atras_terminado?: boolean }
+      if (ch.cortada || ch.atras_terminado === false) alDia = false
+    } catch (e) {
+      if (!sinPermiso(e)) throw e
+      avisos.push(`conversaciones de WhatsApp (canales abiertos): la clave de Bitrix24 no tiene permiso (${mensaje(e)})`)
+    }
+
     // CRM07 · Las líneas de producto de las negociaciones nuevas o cambiadas (el servicio que se cobra).
     try {
       resumen.productos = await copiarProductos(db, bx, cuenta, () => Date.now() - inicio > PRESUPUESTO_MS + PRODUCTOS_EXTRA_MS)
@@ -304,17 +363,8 @@ async function pasada(db: SupabaseClient, cuenta: string) {
       avisos.push(`líneas de producto de las negociaciones: la clave de Bitrix24 no tiene permiso (${mensaje(e)})`)
     }
 
-    // CRM06 · Las conversaciones de WhatsApp de los canales abiertos, después de las fichas (para pegarlas a la suya).
-    try {
-      resumen.chats = await copiarChats(db, bx, cuenta, cursores, () => Date.now() - inicio > PRESUPUESTO_MS + CHATS_EXTRA_MS)
-      if ((resumen.chats as { cortada?: boolean }).cortada) alDia = false
-    } catch (e) {
-      if (!sinPermiso(e)) throw e
-      avisos.push(`conversaciones de WhatsApp (canales abiertos): la clave de Bitrix24 no tiene permiso (${mensaje(e)})`)
-    }
-
     // CRM08 · Las fotos del equipo nuevas o cambiadas. Nunca para la copia: lo que falla se dice en avisos.
-    resumen.fotos = await bajarFotos(db, cuenta, avisos, () => Date.now() - inicio > PRESUPUESTO_MS + CHATS_EXTRA_MS + FOTOS_EXTRA_MS)
+    resumen.fotos = await bajarFotos(db, cuenta, avisos, () => Date.now() - inicio > PRESUPUESTO_MS + PRODUCTOS_EXTRA_MS + FOTOS_EXTRA_MS)
   } catch (e) {
     fallo = e instanceof Error ? e.message : String(e)
     alDia = false
