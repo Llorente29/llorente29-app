@@ -9336,6 +9336,68 @@ COMMENT ON FUNCTION public._conta_cuotas_y_redondeo(p_lineas jsonb, p_total nume
 
 
 --
+-- Name: _conta_cyn_contratado(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_contratado(p_cuenta uuid) RETURNS TABLE(party_id uuid, vigilancia boolean, emision boolean, vigilancia_desde date)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  with a as (select coalesce(servicios_vigilancia, '{}') sv, coalesce(servicios_emision, '{}') se
+               from public.conta_cyn_ajuste where account_id = p_cuenta),
+       mes as (select date_trunc('month', (now() at time zone 'Europe/Madrid'))::date m)
+  select l.party_id,
+         bool_or(l.servicio_id = any (a.sv)), bool_or(l.servicio_id = any (a.se)),
+         min(l.desde) filter (where l.servicio_id = any (a.sv))
+    from public.conta_linea l, a, mes
+   where l.account_id = p_cuenta
+     and (l.servicio_id = any (a.sv) or l.servicio_id = any (a.se))
+     and l.desde <= mes.m and (l.hasta is null or l.hasta >= mes.m)
+   group by l.party_id
+$$;
+
+
+--
+-- Name: _conta_cyn_estado(text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_estado(p_estado text, p_abrir_hasta timestamp with time zone) RETURNS text
+    LANGUAGE sql STABLE
+    AS $$
+  select case when p_estado = 'sin_abrir' and p_abrir_hasta < now() then 'caducada' else p_estado end
+$$;
+
+
+--
+-- Name: _conta_cyn_sumar_dias(date, integer, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_sumar_dias(p_desde date, p_dias integer, p_habiles boolean) RETURNS date
+    LANGUAGE plpgsql IMMUTABLE
+    AS $$
+declare d date := p_desde; n int := 0;
+begin
+  if not p_habiles then return p_desde + p_dias; end if;
+  while n < p_dias loop
+    d := d + 1;
+    if extract(isodow from d) < 6 then n := n + 1; end if;
+  end loop;
+  return d;
+end $$;
+
+
+--
+-- Name: _conta_cyn_texto_ok(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_texto_ok(p text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select p is null or (length(p) <= 1000 and p !~* '-----BEGIN [A-Z ]*(PRIVATE KEY|CERTIFICATE)')
+$$;
+
+
+--
 -- Name: _conta_dato(text, text, jsonb, text, text, text, boolean, text[], text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -47649,35 +47711,44 @@ COMMENT ON FUNCTION public.conta_cegid_atar(p_company uuid, p_party uuid, p_codi
 
 
 --
--- Name: conta_cegid_elegir_concepto(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: conta_cegid_elegir_concepto(uuid, text, text, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text) RETURNS jsonb
+CREATE FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text, p_texto text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
-declare v_cuenta uuid := public._conta_gestoria_puede(p_company); v_c text := upper(trim(coalesce(p_concepto, '')));
+declare
+  v_cuenta uuid := public._conta_gestoria_puede(p_company);
+  v_c text := upper(trim(coalesce(p_concepto, '')));
+  -- El texto, sin espacios de más; vacío = el nombre del concepto (null).
+  v_t text := nullif(btrim(regexp_replace(coalesce(p_texto, ''), '\s+', ' ', 'g')), '');
 begin
   if p_que not in ('cobro', 'suscripcion') then raise exception 'Qué se elige: cobro o suscripcion.' using errcode = '22023'; end if;
   if v_c !~ '^[0-9A-Z]{1,5}$' then raise exception 'El concepto de Cegid tiene hasta 5 letras o cifras.' using errcode = '22023'; end if;
+  if char_length(coalesce(v_t, '')) > 250 then
+    raise exception 'El texto en la factura tiene % letras: como mucho 250.', char_length(v_t) using errcode = '22023';
+  end if;
   if p_que = 'cobro' and not exists (select 1 from public.conta_gc_cobro where company_id = p_company and gc_id = p_gc_id) then
     raise exception 'Ese cobro no está en lo leído de GoCardless.' using errcode = 'P0002';
   end if;
   if p_que = 'suscripcion' and not exists (select 1 from public.conta_gc_suscripcion where company_id = p_company and gc_id = p_gc_id) then
     raise exception 'Esa suscripción no está en lo leído de GoCardless.' using errcode = 'P0002';
   end if;
-  insert into public.conta_cegid_concepto_elegido (company_id, account_id, que, gc_id, concepto, quien)
-  values (p_company, v_cuenta, p_que, p_gc_id, v_c, public.conta_nombre_actor())
-  on conflict (company_id, que, gc_id) do update set concepto = excluded.concepto, quien = excluded.quien, at = now();
-  return jsonb_build_object('concepto', v_c, 'frase', format('Confirmado: va al concepto %s de Cegid.', v_c));
+  insert into public.conta_cegid_concepto_elegido (company_id, account_id, que, gc_id, concepto, texto_factura, quien)
+  values (p_company, v_cuenta, p_que, p_gc_id, v_c, v_t, public.conta_nombre_actor())
+  on conflict (company_id, que, gc_id) do update set concepto = excluded.concepto, texto_factura = excluded.texto_factura, quien = excluded.quien, at = now();
+  return jsonb_build_object('concepto', v_c, 'texto', v_t,
+    'frase', case when v_t is null then format('Confirmado: va al concepto %s de Cegid.', v_c)
+                  else format('Confirmado: va al concepto %s de Cegid, con el texto «%s».', v_c, v_t) end);
 end $_$;
 
 
 --
--- Name: FUNCTION conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text); Type: COMMENT; Schema: public; Owner: -
+-- Name: FUNCTION conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text, p_texto text); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text) IS 'Q10 · «Confirmar»: el concepto de Cegid de un cobro suelto o de una suscripción fuera de la tabla aprobada. Solo quien puede en la gestoría.';
+COMMENT ON FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text, p_texto text) IS 'Q10/R21t · «Confirmar»: el concepto de Cegid de un cobro suelto o de una suscripción fuera de la tabla aprobada y, si se da, el texto de la línea de la factura. Solo quien puede en la gestoría.';
 
 
 --
@@ -54050,6 +54121,271 @@ end $_$;
 --
 
 COMMENT ON FUNCTION public.conta_cuotas_emitir(p_company uuid, p_mes text, p_desde integer, p_ultimo_erp10 text, p_facturas jsonb) IS 'Q10 · Emite un trozo (hasta 25) de las facturas de las cuotas ya cobradas por GoCardless de un mes, en su orden, con la serie de Cegid y la fecha de hoy, y ata cada una a su cobro (conta_gc_cobro_factura). Todo el trozo o nada.';
+
+
+--
+-- Name: conta_cyn_abrir(uuid, date, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_abrir(p_notificacion uuid, p_plazo_hasta date, p_plazo_origen text, p_responsable uuid DEFAULT NULL::uuid) RETURNS text
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare n public.conta_cyn_notificacion; v_tarea uuid; v_resp uuid; v_margen int; v_cliente text; v_quien text;
+begin
+  if auth.uid() is null then
+    raise exception 'Una notificación solo la abre una persona: nada se abre solo.' using errcode = '42501';
+  end if;
+  if p_plazo_origen not in ('leido', 'tabla', 'persona') then raise exception 'Origen del plazo desconocido: %', p_plazo_origen; end if;
+  select * into n from public.conta_cyn_notificacion where id = p_notificacion for update;
+  if n.id is null then raise exception 'No existe esa notificación o no es de tu despacho.'; end if;
+  if n.estado <> 'sin_abrir' then raise exception 'Esta notificación ya estaba abierta (%).', n.estado; end if;
+  v_resp := coalesce(p_responsable, n.responsable_id, auth.uid());
+  select coalesce(margen_dias, 3) into v_margen from public.conta_cyn_ajuste where account_id = n.account_id;
+  select name into v_cliente from public.party where id = n.party_id;
+  if p_plazo_hasta is not null then
+    v_tarea := public.conta_crm_tarea_crear(n.account_id, jsonb_build_object(
+      'titulo', left('Contestar · ' || n.asunto || coalesce(' · ' || v_cliente, ''), 200),
+      'detalle', 'Notificación de ' || n.organismo || ' puesta a disposición el ' || to_char(n.puesta_at at time zone 'Europe/Madrid', 'DD/MM/YYYY')
+                 || '. Plazo para contestar hasta el ' || to_char(p_plazo_hasta, 'DD/MM/YYYY') || '.',
+      'vence_at', ((greatest(p_plazo_hasta - coalesce(v_margen, 3), (now() at time zone 'Europe/Madrid')::date))::timestamp + time '18:00') at time zone 'Europe/Madrid',
+      'responsable_id', v_resp, 'prioridad', 3, 'etiquetas', jsonb_build_array('notificación')));
+  end if;
+  update public.conta_cyn_notificacion
+     set estado = 'abierta', abierta_at = now(), abierta_por = auth.uid(), plazo_hasta = p_plazo_hasta,
+         plazo_origen = p_plazo_origen, responsable_id = v_resp, tarea_id = v_tarea
+   where id = n.id;
+  v_quien := public._conta_crm_persona_nombre(n.account_id, auth.uid());
+  return 'Abierta por ' || coalesce(v_quien, 'ti') || ' a las ' || to_char(now() at time zone 'Europe/Madrid', 'HH24:MI') || '. '
+         || case when p_plazo_hasta is null then 'Sin plazo para contestar: no se crea tarea.'
+                 else 'Plazo para contestar hasta el ' || to_char(p_plazo_hasta, 'DD/MM/YYYY') || '. Tarea creada para '
+                      || coalesce(public._conta_crm_persona_nombre(n.account_id, v_resp), 'el responsable') || '.' end;
+end $$;
+
+
+--
+-- Name: conta_cyn_apoderamientos_pendientes(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_apoderamientos_pendientes(p_cuenta uuid) RETURNS TABLE(party_id uuid, cliente text, nif text, vigilancia_desde date, que_pasa text, pedido_at timestamp with time zone)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  with hoy as (select (now() at time zone 'Europe/Madrid')::date d),
+  ap as (
+    select a.party_id,
+           bool_or(a.estado = 'vigente' and (a.hasta is null or a.hasta >= hoy.d)) vigente,
+           max(a.hasta) filter (where a.estado in ('vigente', 'caducado') and a.hasta < hoy.d) caduco,
+           max(a.pedido_at) filter (where a.estado = 'pedido') pedido
+      from public.conta_cyn_apoderamiento a, hoy
+     where a.account_id = p_cuenta and a.para = 'notificaciones' and a.organismo in ('aeat', 'rea')
+     group by a.party_id)
+  select s.party_id, p.name, p.tax_id, s.vigilancia_desde,
+         case when ap.pedido is not null then 'pedido'
+              when ap.caduco is not null then 'caduco:' || to_char(ap.caduco, 'DD/MM/YYYY')
+              else 'nunca' end,
+         ap.pedido
+    from public._conta_cyn_contratado(p_cuenta) s
+    left join ap on ap.party_id = s.party_id
+    left join public.party p on p.id = s.party_id
+   where s.vigilancia and not coalesce(ap.vigente, false)
+   order by p.name
+$$;
+
+
+--
+-- Name: conta_cyn_bandeja(uuid, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_bandeja(p_cuenta uuid, p_desde timestamp with time zone DEFAULT (now() - '90 days'::interval)) RETURNS TABLE(id uuid, party_id uuid, cliente text, nif text, organismo text, via text, tipo text, asunto text, referencia text, puesta_at timestamp with time zone, abrir_hasta timestamp with time zone, estado text, abierta_at timestamp with time zone, abierta_por text, plazo_hasta date, responsable_id uuid, responsable text, tarea_id uuid, origen text)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select n.id, n.party_id, p.name, p.tax_id, n.organismo, n.via, n.tipo, n.asunto, n.referencia, n.puesta_at, n.abrir_hasta,
+         public._conta_cyn_estado(n.estado, n.abrir_hasta), n.abierta_at,
+         public._conta_crm_persona_nombre(n.account_id, n.abierta_por), n.plazo_hasta, n.responsable_id,
+         public._conta_crm_persona_nombre(n.account_id, n.responsable_id), n.tarea_id, n.origen
+    from public.conta_cyn_notificacion n
+    left join public.party p on p.id = n.party_id
+   where n.account_id = p_cuenta
+     and (n.estado = 'sin_abrir' or n.puesta_at >= p_desde or (n.estado = 'abierta'))
+   order by (n.estado = 'sin_abrir' and n.abrir_hasta >= now()) desc, n.abrir_hasta, n.puesta_at desc
+$$;
+
+
+--
+-- Name: conta_cyn_caducidades(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_caducidades(p_cuenta uuid, p_dias integer DEFAULT 90) RETURNS TABLE(id uuid, party_id uuid, cliente text, nif text, tipo text, titular_nombre text, caduca_el date, quedan integer, donde text, donde_detalle text, emision_contratada boolean, renovacion_tarea uuid, renovacion_estado text)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select c.id, c.party_id, p.name, p.tax_id, c.tipo, c.titular_nombre, c.caduca_el,
+         c.caduca_el - (now() at time zone 'Europe/Madrid')::date, c.donde, c.donde_detalle,
+         coalesce(s.emision, false), t.id, case when t.id is null then null else public._conta_crm_tarea_estado(t.estado, t.hecha_at, t.archivado_at) end
+    from public.conta_cyn_certificado c
+    left join public.party p on p.id = c.party_id
+    left join public._conta_cyn_contratado(p_cuenta) s on s.party_id = c.party_id
+    left join lateral (select av.tarea_id from public.conta_cyn_aviso av where av.certificado_id = c.id and av.tarea_id is not null
+                        order by av.creado_at desc limit 1) a on true
+    left join public.conta_crm_tarea t on t.id = a.tarea_id
+   where c.account_id = p_cuenta and c.baja is null
+     and c.caduca_el <= (now() at time zone 'Europe/Madrid')::date + p_dias
+   order by c.caduca_el
+$$;
+
+
+--
+-- Name: conta_cyn_contestar(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_contestar(p_notificacion uuid) RETURNS text
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare n public.conta_cyn_notificacion;
+begin
+  if auth.uid() is null then raise exception 'Solo una persona marca una notificación como contestada.' using errcode = '42501'; end if;
+  select * into n from public.conta_cyn_notificacion where id = p_notificacion for update;
+  if n.id is null then raise exception 'No existe esa notificación o no es de tu despacho.'; end if;
+  if n.estado <> 'abierta' then raise exception 'Solo se contesta una notificación abierta (está %).', n.estado; end if;
+  update public.conta_cyn_notificacion set estado = 'contestada', contestada_at = now(), contestada_por = auth.uid() where id = n.id;
+  if n.tarea_id is not null then
+    update public.conta_crm_tarea set hecha_at = now(), hecha_por = auth.uid() where id = n.tarea_id and hecha_at is null;
+  end if;
+  return 'Contestada el ' || to_char(now() at time zone 'Europe/Madrid', 'DD/MM/YYYY') || '.'
+         || case when n.tarea_id is not null then ' Tarea cerrada.' else '' end;
+end $$;
+
+
+--
+-- Name: conta_cyn_ficha(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_ficha(p_cuenta uuid, p_party uuid) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object(
+    'certificados', coalesce((select jsonb_agg(to_jsonb(c) || jsonb_build_object('quedan', c.caduca_el - (now() at time zone 'Europe/Madrid')::date)
+                                               order by c.baja nulls first, c.caduca_el)
+                                from public.conta_cyn_certificado c where c.account_id = p_cuenta and c.party_id = p_party), '[]'),
+    'apoderamientos', coalesce((select jsonb_agg(to_jsonb(a) order by a.organismo, a.para)
+                                  from public.conta_cyn_apoderamiento a where a.account_id = p_cuenta and a.party_id = p_party), '[]'),
+    'servicio', coalesce((select to_jsonb(s) from public._conta_cyn_contratado(p_cuenta) s where s.party_id = p_party),
+                         jsonb_build_object('vigilancia', false, 'emision', false)),
+    'notificaciones', coalesce((select jsonb_agg(to_jsonb(n) || jsonb_build_object('estado_ver', public._conta_cyn_estado(n.estado, n.abrir_hasta))
+                                                 order by n.puesta_at desc)
+                                  from (select * from public.conta_cyn_notificacion
+                                         where account_id = p_cuenta and party_id = p_party order by puesta_at desc limit 20) n), '[]'));
+$$;
+
+
+--
+-- Name: conta_cyn_notificacion_alta(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_notificacion_alta(p_cuenta uuid, p_datos jsonb) RETURNS uuid
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare v_id uuid; v_puesta timestamptz := coalesce(nullif(p_datos ->> 'puesta_at', '')::timestamptz, now());
+        v_origen text := coalesce(nullif(p_datos ->> 'origen', ''), 'manual');
+begin
+  if nullif(p_datos ->> 'origen_ref', '') is not null then
+    select id into v_id from public.conta_cyn_notificacion
+     where account_id = p_cuenta and origen = v_origen and origen_ref = p_datos ->> 'origen_ref';
+    if v_id is not null then return v_id; end if;
+  end if;
+  insert into public.conta_cyn_notificacion (account_id, party_id, organismo, via, tipo, asunto, detalle, referencia, puesta_at,
+                                              abrir_hasta, responsable_id, origen, origen_ref, creado_por)
+  values (p_cuenta, (p_datos ->> 'party_id')::uuid, p_datos ->> 'organismo', coalesce(nullif(p_datos ->> 'via', ''), 'dehu'),
+          coalesce(nullif(p_datos ->> 'tipo', ''), 'otra'), p_datos ->> 'asunto', p_datos ->> 'detalle', p_datos ->> 'referencia',
+          v_puesta, coalesce(nullif(p_datos ->> 'abrir_hasta', '')::timestamptz, v_puesta + interval '10 days'),
+          coalesce(nullif(p_datos ->> 'responsable_id', '')::uuid,
+                   (select responsable_id from public.conta_cyn_ajuste where account_id = p_cuenta)),
+          v_origen, nullif(p_datos ->> 'origen_ref', ''), auth.uid())
+  returning id into v_id;
+  return v_id;
+end $$;
+
+
+--
+-- Name: conta_cyn_pasada(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_pasada() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r record; v_tarea uuid; v_n int := 0; v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+begin
+  for r in
+    select c.*, u.umbral, a.responsable_id resp, p.name cliente,
+           exists (select 1 from public.conta_cyn_aviso x where x.certificado_id = c.id and x.tarea_id is not null) ya_tarea
+      from public.conta_cyn_certificado c
+      left join public.conta_cyn_ajuste a on a.account_id = c.account_id
+      left join public.party p on p.id = c.party_id
+      cross join lateral (select min(d) umbral from unnest(coalesce(a.aviso_dias, '{60,30}')) d where c.caduca_el - v_hoy <= d) u
+     where c.baja is null and u.umbral is not null
+       and not exists (select 1 from public.conta_cyn_aviso x where x.certificado_id = c.id and x.umbral = u.umbral)
+  loop
+    v_tarea := null;
+    if not r.ya_tarea then
+      v_tarea := public.conta_crm_tarea_crear(r.account_id, jsonb_build_object(
+        'titulo', left('Renovar certificado · ' || r.titular_nombre || coalesce(' · ' || r.cliente, ''), 200),
+        'detalle', 'Caduca el ' || to_char(r.caduca_el, 'DD/MM/YYYY') || '. Emisor: ' || r.emisor || '.',
+        'vence_at', ((greatest(r.caduca_el - 7, v_hoy))::timestamp + time '18:00') at time zone 'Europe/Madrid',
+        'responsable_id', r.resp, 'prioridad', 2, 'etiquetas', jsonb_build_array('certificado')));
+      v_n := v_n + 1;
+    end if;
+    insert into public.conta_cyn_aviso (certificado_id, umbral, account_id, tarea_id) values (r.id, r.umbral, r.account_id, v_tarea)
+    on conflict do nothing;
+  end loop;
+  update public.conta_cyn_apoderamiento set estado = 'caducado' where estado = 'vigente' and hasta < v_hoy;
+  return v_n;
+end $$;
+
+
+--
+-- Name: conta_cyn_pedir_apoderamiento(uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_pedir_apoderamiento(p_cuenta uuid, p_party uuid, p_organismo text DEFAULT 'aeat'::text) RETURNS uuid
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare v_id uuid;
+begin
+  select id into v_id from public.conta_cyn_apoderamiento
+   where account_id = p_cuenta and party_id = p_party and organismo = p_organismo and para = 'notificaciones' and estado = 'pedido';
+  if v_id is not null then
+    update public.conta_cyn_apoderamiento set pedido_at = now(), pedido_por = auth.uid() where id = v_id;
+    return v_id;
+  end if;
+  insert into public.conta_cyn_apoderamiento (account_id, party_id, organismo, para, codigo, estado, pedido_at, pedido_por, creado_por)
+  values (p_cuenta, p_party, p_organismo, 'notificaciones', case when p_organismo = 'aeat' then 'GENERALNOT' end, 'pedido', now(), auth.uid(), auth.uid())
+  returning id into v_id;
+  return v_id;
+end $$;
+
+
+--
+-- Name: conta_cyn_plazo_propuesto(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_plazo_propuesto(p_notificacion uuid) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('dias', (x ->> 'dias')::int, 'habiles', (x ->> 'habiles')::boolean,
+                            'hasta', public._conta_cyn_sumar_dias((now() at time zone 'Europe/Madrid')::date, (x ->> 'dias')::int, (x ->> 'habiles')::boolean))
+    from public.conta_cyn_notificacion n
+    left join public.conta_cyn_ajuste a on a.account_id = n.account_id
+    cross join lateral (select coalesce(a.plazos -> n.tipo, a.plazos -> 'otra', '{"dias": 10, "habiles": true}'::jsonb) x) z
+   where n.id = p_notificacion
+$$;
 
 
 --
@@ -142103,8 +142439,10 @@ CREATE TABLE public.conta_cegid_concepto_elegido (
     concepto text NOT NULL,
     quien text,
     at timestamp with time zone DEFAULT now() NOT NULL,
+    texto_factura text,
     CONSTRAINT conta_cegid_concepto_elegido_concepto_check CHECK ((concepto ~ '^[0-9A-Z]{1,5}$'::text)),
-    CONSTRAINT conta_cegid_concepto_elegido_que_check CHECK ((que = ANY (ARRAY['cobro'::text, 'suscripcion'::text])))
+    CONSTRAINT conta_cegid_concepto_elegido_que_check CHECK ((que = ANY (ARRAY['cobro'::text, 'suscripcion'::text]))),
+    CONSTRAINT conta_cegid_concepto_elegido_texto_factura_largo CHECK (((texto_factura IS NULL) OR (((char_length(texto_factura) >= 1) AND (char_length(texto_factura) <= 250)) AND (texto_factura = btrim(texto_factura)))))
 );
 
 
@@ -142113,6 +142451,13 @@ CREATE TABLE public.conta_cegid_concepto_elegido (
 --
 
 COMMENT ON TABLE public.conta_cegid_concepto_elegido IS 'Q10 · El concepto de Cegid elegido por una persona para un cobro suelto o una suscripción fuera de la tabla aprobada. Manda sobre la tabla.';
+
+
+--
+-- Name: COLUMN conta_cegid_concepto_elegido.texto_factura; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_cegid_concepto_elegido.texto_factura IS 'R21t · El texto de la línea de la factura, elegido junto al concepto (lo que ve el cliente). null: el nombre del concepto.';
 
 
 --
@@ -142203,6 +142548,7 @@ CREATE TABLE public.conta_cegid_incidencia (
     precio numeric(14,4),
     retencion_cent bigint,
     solo_sumied boolean DEFAULT false NOT NULL,
+    texto_factura text,
     CONSTRAINT conta_cegid_incidencia_estado_check CHECK ((estado = ANY (ARRAY['mandando'::text, 'mandada'::text, 'facturada'::text, 'deshecha'::text, 'fallo'::text]))),
     CONSTRAINT conta_cegid_incidencia_mes_check CHECK ((mes ~ '^\d{4}-(0[1-9]|1[0-2])$'::text)),
     CONSTRAINT conta_cegid_incidencia_parte_check CHECK ((parte = ANY (ARRAY['recibo'::text, 'recargo'::text, 'decision'::text]))),
@@ -142265,6 +142611,13 @@ COMMENT ON COLUMN public.conta_cegid_incidencia.retencion_cent IS 'A09 · Una l�
 --
 
 COMMENT ON COLUMN public.conta_cegid_incidencia.solo_sumied IS 'A32 (Julio, 06/12) · La línea se apuntó solo en Sumied: desde diciembre de 2026 los cobros de la serie 1 no se mandan a Cegid. Nunca tuvo incidencia en Cegid (sin número ni retirada).';
+
+
+--
+-- Name: COLUMN conta_cegid_incidencia.texto_factura; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_cegid_incidencia.texto_factura IS 'R21t · El texto de la línea de la factura elegido con el concepto (conta_cegid_concepto_elegido.texto_factura), copiado al apuntarla. null: el nombre del concepto.';
 
 
 --
@@ -145366,6 +145719,183 @@ CREATE TABLE public.conta_cuenta_cambio (
 --
 
 COMMENT ON TABLE public.conta_cuenta_cambio IS 'A21b · Cada cambio de la cuenta de ingreso de una factura emitida ya validada: de cuál a cuál, en qué asiento, por qué y quién.';
+
+
+--
+-- Name: conta_cyn_ajuste; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_ajuste (
+    account_id uuid NOT NULL,
+    aviso_dias integer[] DEFAULT '{60,30}'::integer[] NOT NULL,
+    correo_un_dia boolean DEFAULT true NOT NULL,
+    margen_dias integer DEFAULT 3 NOT NULL,
+    plazos jsonb DEFAULT '{"otra": {"dias": 10, "habiles": true}, "embargo": {"dias": 0, "habiles": false}, "sancion": {"dias": 30, "habiles": true}, "liquidacion": {"dias": 30, "habiles": true}, "requerimiento": {"dias": 10, "habiles": true}, "inicio_comprobacion": {"dias": 10, "habiles": true}, "providencia_apremio": {"dias": 0, "habiles": false}, "propuesta_liquidacion": {"dias": 10, "habiles": true}}'::jsonb NOT NULL,
+    servicios_vigilancia uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    servicios_emision uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    responsable_id uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid,
+    CONSTRAINT conta_cyn_ajuste_aviso_dias_check CHECK ((((cardinality(aviso_dias) >= 1) AND (cardinality(aviso_dias) <= 5)) AND (0 < ALL (aviso_dias)))),
+    CONSTRAINT conta_cyn_ajuste_margen_dias_check CHECK (((margen_dias >= 0) AND (margen_dias <= 30))),
+    CONSTRAINT conta_cyn_ajuste_plazos_check CHECK ((jsonb_typeof(plazos) = 'object'::text))
+);
+
+
+--
+-- Name: TABLE conta_cyn_ajuste; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_ajuste IS 'CRT01 · Certificados y notificaciones, por despacho: avisos de caducidad (días antes), correo al responsable cuando queda 1 día para abrir, margen de la tarea antes del fin del plazo, plazos para contestar por tipo, qué servicios del catálogo (conta_servicio) son vigilancia y emisión/renovación (se cobran como línea aparte) y quién recibe las tareas sin responsable.';
+
+
+--
+-- Name: conta_cyn_apoderamiento; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_apoderamiento (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    party_id uuid NOT NULL,
+    organismo text NOT NULL,
+    para text NOT NULL,
+    codigo text,
+    estado text DEFAULT 'vigente'::text NOT NULL,
+    desde date,
+    hasta date,
+    pedido_at timestamp with time zone,
+    pedido_por uuid,
+    nota text,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid,
+    CONSTRAINT conta_cyn_apoderamiento_check CHECK (((hasta IS NULL) OR (desde IS NULL) OR (hasta >= desde))),
+    CONSTRAINT conta_cyn_apoderamiento_codigo_check CHECK (((codigo IS NULL) OR (length(codigo) <= 40))),
+    CONSTRAINT conta_cyn_apoderamiento_estado_check CHECK ((estado = ANY (ARRAY['pedido'::text, 'vigente'::text, 'caducado'::text, 'revocado'::text, 'rechazado'::text]))),
+    CONSTRAINT conta_cyn_apoderamiento_nota_check CHECK (public._conta_cyn_texto_ok(nota)),
+    CONSTRAINT conta_cyn_apoderamiento_organismo_check CHECK ((organismo = ANY (ARRAY['aeat'::text, 'rea'::text, 'seg_social'::text, 'otro'::text]))),
+    CONSTRAINT conta_cyn_apoderamiento_para_check CHECK ((para = ANY (ARRAY['notificaciones'::text, 'tramites'::text, 'red'::text, 'otro'::text])))
+);
+
+
+--
+-- Name: TABLE conta_cyn_apoderamiento; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_apoderamiento IS 'CRT01 · Un apoderamiento del cliente al despacho. organismo: AEAT (GENERALNOT = recibir notificaciones), REA (el registro de apoderamientos de la Administración General del Estado: el resto de la DEHú), Seguridad Social. para: notificaciones, trámites, autorizado RED. Sin «hasta», no caduca.';
+
+
+--
+-- Name: conta_cyn_aviso; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_aviso (
+    certificado_id uuid NOT NULL,
+    umbral integer NOT NULL,
+    account_id uuid NOT NULL,
+    tarea_id uuid,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_cyn_aviso; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_aviso IS 'CRT01 · Los avisos de caducidad ya dados: uno por certificado y umbral (60, 30… días antes).';
+
+
+--
+-- Name: conta_cyn_certificado; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_certificado (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    party_id uuid NOT NULL,
+    tipo text NOT NULL,
+    titular_nombre text NOT NULL,
+    titular_nif text,
+    emisor text DEFAULT 'FNMT'::text NOT NULL,
+    emitido_el date,
+    caduca_el date NOT NULL,
+    donde text DEFAULT 'no_se'::text NOT NULL,
+    donde_detalle text,
+    nota text,
+    baja text,
+    baja_at timestamp with time zone,
+    sustituido_por uuid,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid,
+    CONSTRAINT conta_cyn_certificado_baja_check CHECK (((baja IS NULL) OR (baja = ANY (ARRAY['renovado'::text, 'revocado'::text, 'no_se_usa'::text])))),
+    CONSTRAINT conta_cyn_certificado_check CHECK (((emitido_el IS NULL) OR (emitido_el <= caduca_el))),
+    CONSTRAINT conta_cyn_certificado_check1 CHECK (((baja IS NULL) = (baja_at IS NULL))),
+    CONSTRAINT conta_cyn_certificado_donde_check CHECK ((donde = ANY (ARRAY['cliente'::text, 'despacho'::text, 'custodio'::text, 'no_se'::text]))),
+    CONSTRAINT conta_cyn_certificado_donde_detalle_check CHECK (public._conta_cyn_texto_ok(donde_detalle)),
+    CONSTRAINT conta_cyn_certificado_emisor_check CHECK (((length(TRIM(BOTH FROM emisor)) >= 1) AND (length(TRIM(BOTH FROM emisor)) <= 80))),
+    CONSTRAINT conta_cyn_certificado_nota_check CHECK (public._conta_cyn_texto_ok(nota)),
+    CONSTRAINT conta_cyn_certificado_tipo_check CHECK ((tipo = ANY (ARRAY['persona_fisica'::text, 'representante_pj'::text, 'representante_sin_personalidad'::text, 'representante_unico'::text, 'sello'::text, 'empleado_publico'::text, 'otro'::text]))),
+    CONSTRAINT conta_cyn_certificado_titular_nif_check CHECK (((titular_nif IS NULL) OR (length(titular_nif) <= 20))),
+    CONSTRAINT conta_cyn_certificado_titular_nombre_check CHECK (((length(TRIM(BOTH FROM titular_nombre)) >= 1) AND (length(TRIM(BOTH FROM titular_nombre)) <= 200)))
+);
+
+
+--
+-- Name: TABLE conta_cyn_certificado; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_certificado IS 'CRT01 · Un certificado de un cliente: tipo, titular, emisor, caducidad y dónde está (lo tiene el cliente, en el despacho, en un custodio, no se sabe). NUNCA la clave, el fichero ni la contraseña. baja: renovado (sustituido_por), revocado o ya no se usa.';
+
+
+--
+-- Name: conta_cyn_notificacion; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_notificacion (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    party_id uuid NOT NULL,
+    organismo text NOT NULL,
+    via text DEFAULT 'dehu'::text NOT NULL,
+    tipo text DEFAULT 'otra'::text NOT NULL,
+    asunto text NOT NULL,
+    detalle text,
+    referencia text,
+    puesta_at timestamp with time zone NOT NULL,
+    abrir_hasta timestamp with time zone NOT NULL,
+    estado text DEFAULT 'sin_abrir'::text NOT NULL,
+    abierta_at timestamp with time zone,
+    abierta_por uuid,
+    plazo_hasta date,
+    plazo_origen text,
+    contestada_at timestamp with time zone,
+    contestada_por uuid,
+    responsable_id uuid,
+    tarea_id uuid,
+    origen text DEFAULT 'manual'::text NOT NULL,
+    origen_ref text,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid,
+    CONSTRAINT conta_cyn_notificacion_asunto_check CHECK (((length(TRIM(BOTH FROM asunto)) >= 1) AND (length(TRIM(BOTH FROM asunto)) <= 300))),
+    CONSTRAINT conta_cyn_notificacion_check CHECK (((estado = 'sin_abrir'::text) OR (estado = 'archivada'::text) OR ((abierta_at IS NOT NULL) AND (abierta_por IS NOT NULL)))),
+    CONSTRAINT conta_cyn_notificacion_check1 CHECK (((estado <> 'contestada'::text) OR (contestada_at IS NOT NULL))),
+    CONSTRAINT conta_cyn_notificacion_check2 CHECK ((abrir_hasta >= puesta_at)),
+    CONSTRAINT conta_cyn_notificacion_detalle_check CHECK (public._conta_cyn_texto_ok(detalle)),
+    CONSTRAINT conta_cyn_notificacion_estado_check CHECK ((estado = ANY (ARRAY['sin_abrir'::text, 'abierta'::text, 'contestada'::text, 'archivada'::text]))),
+    CONSTRAINT conta_cyn_notificacion_organismo_check CHECK (((length(TRIM(BOTH FROM organismo)) >= 1) AND (length(TRIM(BOTH FROM organismo)) <= 200))),
+    CONSTRAINT conta_cyn_notificacion_origen_check CHECK ((origen = ANY (ARRAY['manual'::text, 'agente'::text]))),
+    CONSTRAINT conta_cyn_notificacion_origen_ref_check CHECK (((origen_ref IS NULL) OR (length(origen_ref) <= 200))),
+    CONSTRAINT conta_cyn_notificacion_plazo_origen_check CHECK (((plazo_origen IS NULL) OR (plazo_origen = ANY (ARRAY['leido'::text, 'tabla'::text, 'persona'::text])))),
+    CONSTRAINT conta_cyn_notificacion_referencia_check CHECK (((referencia IS NULL) OR (length(referencia) <= 120))),
+    CONSTRAINT conta_cyn_notificacion_tipo_check CHECK (((length(tipo) >= 1) AND (length(tipo) <= 60))),
+    CONSTRAINT conta_cyn_notificacion_via_check CHECK ((via = ANY (ARRAY['dehu'::text, 'seg_social'::text, 'otra'::text])))
+);
+
+
+--
+-- Name: TABLE conta_cyn_notificacion; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_notificacion IS 'CRT01 · Una notificación de un cliente. Entra a mano (fase 1) o por el agente del despacho (origen_ref: su id en la DEHú). abrir_hasta: 10 días naturales desde la puesta a disposición; pasado sin abrir, se dio por notificada (se ve, no se esconde). Abrirla la hace SIEMPRE una persona (conta_cyn_abrir): queda quién y cuándo, el plazo para contestar (leído del documento, de la tabla del despacho o puesto a mano) y la tarea del CRM.';
 
 
 --
@@ -166774,6 +167304,46 @@ ALTER TABLE ONLY public.conta_cuenta_cambio
 
 
 --
+-- Name: conta_cyn_ajuste conta_cyn_ajuste_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_ajuste
+    ADD CONSTRAINT conta_cyn_ajuste_pkey PRIMARY KEY (account_id);
+
+
+--
+-- Name: conta_cyn_apoderamiento conta_cyn_apoderamiento_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_apoderamiento
+    ADD CONSTRAINT conta_cyn_apoderamiento_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_cyn_aviso conta_cyn_aviso_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_aviso
+    ADD CONSTRAINT conta_cyn_aviso_pkey PRIMARY KEY (certificado_id, umbral);
+
+
+--
+-- Name: conta_cyn_certificado conta_cyn_certificado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_certificado
+    ADD CONSTRAINT conta_cyn_certificado_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_cyn_notificacion conta_cyn_notificacion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_notificacion
+    ADD CONSTRAINT conta_cyn_notificacion_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: conta_despacho_empresa conta_despacho_empresa_codigo_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -174488,6 +175058,48 @@ CREATE INDEX conta_crm_tarea_vence_idx ON public.conta_crm_tarea USING btree (ve
 --
 
 CREATE INDEX conta_crm_vista_objeto_idx ON public.conta_crm_vista USING btree (account_id, objeto_id);
+
+
+--
+-- Name: conta_cyn_apoderamiento_cliente_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_apoderamiento_cliente_idx ON public.conta_cyn_apoderamiento USING btree (account_id, party_id);
+
+
+--
+-- Name: conta_cyn_certificado_caduca_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_certificado_caduca_idx ON public.conta_cyn_certificado USING btree (account_id, caduca_el) WHERE (baja IS NULL);
+
+
+--
+-- Name: conta_cyn_certificado_cliente_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_certificado_cliente_idx ON public.conta_cyn_certificado USING btree (account_id, party_id);
+
+
+--
+-- Name: conta_cyn_notificacion_bandeja_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_notificacion_bandeja_idx ON public.conta_cyn_notificacion USING btree (account_id, estado, abrir_hasta);
+
+
+--
+-- Name: conta_cyn_notificacion_cliente_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_notificacion_cliente_idx ON public.conta_cyn_notificacion USING btree (account_id, party_id, puesta_at DESC);
+
+
+--
+-- Name: conta_cyn_notificacion_ref_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX conta_cyn_notificacion_ref_idx ON public.conta_cyn_notificacion USING btree (account_id, origen, origen_ref) WHERE (origen_ref IS NOT NULL);
 
 
 --
@@ -186630,6 +187242,78 @@ ALTER TABLE ONLY public.conta_cuenta_cambio
 
 ALTER TABLE ONLY public.conta_cuenta_cambio
     ADD CONSTRAINT conta_cuenta_cambio_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES public.customer_invoice(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_cyn_ajuste conta_cyn_ajuste_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_ajuste
+    ADD CONSTRAINT conta_cyn_ajuste_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_apoderamiento conta_cyn_apoderamiento_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_apoderamiento
+    ADD CONSTRAINT conta_cyn_apoderamiento_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_aviso conta_cyn_aviso_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_aviso
+    ADD CONSTRAINT conta_cyn_aviso_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_aviso conta_cyn_aviso_certificado_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_aviso
+    ADD CONSTRAINT conta_cyn_aviso_certificado_id_fkey FOREIGN KEY (certificado_id) REFERENCES public.conta_cyn_certificado(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_aviso conta_cyn_aviso_tarea_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_aviso
+    ADD CONSTRAINT conta_cyn_aviso_tarea_id_fkey FOREIGN KEY (tarea_id) REFERENCES public.conta_crm_tarea(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_cyn_certificado conta_cyn_certificado_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_certificado
+    ADD CONSTRAINT conta_cyn_certificado_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_certificado conta_cyn_certificado_sustituido_por_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_certificado
+    ADD CONSTRAINT conta_cyn_certificado_sustituido_por_fkey FOREIGN KEY (sustituido_por) REFERENCES public.conta_cyn_certificado(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_cyn_notificacion conta_cyn_notificacion_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_notificacion
+    ADD CONSTRAINT conta_cyn_notificacion_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_notificacion conta_cyn_notificacion_tarea_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_notificacion
+    ADD CONSTRAINT conta_cyn_notificacion_tarea_id_fkey FOREIGN KEY (tarea_id) REFERENCES public.conta_crm_tarea(id) ON DELETE SET NULL;
 
 
 --
@@ -201690,6 +202374,106 @@ CREATE POLICY conta_cuenta_cambio_leer ON public.conta_cuenta_cambio FOR SELECT 
 
 
 --
+-- Name: conta_cyn_ajuste; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_ajuste ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_ajuste conta_cyn_ajuste_cambiar; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_ajuste_cambiar ON public.conta_cyn_ajuste TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[]))) WITH CHECK ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_ajuste conta_cyn_ajuste_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_ajuste_ver ON public.conta_cyn_ajuste FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_apoderamiento; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_apoderamiento ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_apoderamiento conta_cyn_apoderamiento_cambiar; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_apoderamiento_cambiar ON public.conta_cyn_apoderamiento TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[]))) WITH CHECK ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_apoderamiento conta_cyn_apoderamiento_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_apoderamiento_ver ON public.conta_cyn_apoderamiento FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_aviso; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_aviso ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_aviso conta_cyn_aviso_cambiar; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_aviso_cambiar ON public.conta_cyn_aviso TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[]))) WITH CHECK ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_aviso conta_cyn_aviso_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_aviso_ver ON public.conta_cyn_aviso FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_certificado; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_certificado ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_certificado conta_cyn_certificado_cambiar; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_certificado_cambiar ON public.conta_cyn_certificado TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[]))) WITH CHECK ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_certificado conta_cyn_certificado_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_certificado_ver ON public.conta_cyn_certificado FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_notificacion; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_notificacion ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_notificacion conta_cyn_notificacion_cambiar; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_notificacion_cambiar ON public.conta_cyn_notificacion TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[]))) WITH CHECK ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_notificacion conta_cyn_notificacion_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_notificacion_ver ON public.conta_cyn_notificacion FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
 -- Name: conta_despacho_empresa; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -212963,6 +213747,42 @@ GRANT ALL ON FUNCTION public._conta_cuotas_y_redondeo(p_lineas jsonb, p_total nu
 
 
 --
+-- Name: FUNCTION _conta_cyn_contratado(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._conta_cyn_contratado(p_cuenta uuid) TO anon;
+GRANT ALL ON FUNCTION public._conta_cyn_contratado(p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_cyn_contratado(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_estado(p_estado text, p_abrir_hasta timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._conta_cyn_estado(p_estado text, p_abrir_hasta timestamp with time zone) TO anon;
+GRANT ALL ON FUNCTION public._conta_cyn_estado(p_estado text, p_abrir_hasta timestamp with time zone) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_cyn_estado(p_estado text, p_abrir_hasta timestamp with time zone) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_sumar_dias(p_desde date, p_dias integer, p_habiles boolean); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._conta_cyn_sumar_dias(p_desde date, p_dias integer, p_habiles boolean) TO anon;
+GRANT ALL ON FUNCTION public._conta_cyn_sumar_dias(p_desde date, p_dias integer, p_habiles boolean) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_cyn_sumar_dias(p_desde date, p_dias integer, p_habiles boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_texto_ok(p text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public._conta_cyn_texto_ok(p text) TO anon;
+GRANT ALL ON FUNCTION public._conta_cyn_texto_ok(p text) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_cyn_texto_ok(p text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_dato(p_campo text, p_ficha text, p_fuentes jsonb, p_propuesta text, p_fuente text, p_porque text, p_seguro boolean, p_opciones text[], p_ojo text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -220830,12 +221650,12 @@ GRANT ALL ON FUNCTION public.conta_cegid_atar(p_company uuid, p_party uuid, p_co
 
 
 --
--- Name: FUNCTION conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text, p_texto text); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text) TO authenticated;
-GRANT ALL ON FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text) TO service_role;
+REVOKE ALL ON FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text, p_texto text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text, p_texto text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cegid_elegir_concepto(p_company uuid, p_que text, p_gc_id text, p_concepto text, p_texto text) TO service_role;
 
 
 --
@@ -222311,6 +223131,95 @@ GRANT ALL ON FUNCTION public.conta_cuenta_asignada(p_company uuid, p_clave text)
 REVOKE ALL ON FUNCTION public.conta_cuotas_emitir(p_company uuid, p_mes text, p_desde integer, p_ultimo_erp10 text, p_facturas jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_cuotas_emitir(p_company uuid, p_mes text, p_desde integer, p_ultimo_erp10 text, p_facturas jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_cuotas_emitir(p_company uuid, p_mes text, p_desde integer, p_ultimo_erp10 text, p_facturas jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_abrir(p_notificacion uuid, p_plazo_hasta date, p_plazo_origen text, p_responsable uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_cyn_abrir(p_notificacion uuid, p_plazo_hasta date, p_plazo_origen text, p_responsable uuid) TO anon;
+GRANT ALL ON FUNCTION public.conta_cyn_abrir(p_notificacion uuid, p_plazo_hasta date, p_plazo_origen text, p_responsable uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_abrir(p_notificacion uuid, p_plazo_hasta date, p_plazo_origen text, p_responsable uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_apoderamientos_pendientes(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_cyn_apoderamientos_pendientes(p_cuenta uuid) TO anon;
+GRANT ALL ON FUNCTION public.conta_cyn_apoderamientos_pendientes(p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_apoderamientos_pendientes(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_bandeja(p_cuenta uuid, p_desde timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_cyn_bandeja(p_cuenta uuid, p_desde timestamp with time zone) TO anon;
+GRANT ALL ON FUNCTION public.conta_cyn_bandeja(p_cuenta uuid, p_desde timestamp with time zone) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_bandeja(p_cuenta uuid, p_desde timestamp with time zone) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_caducidades(p_cuenta uuid, p_dias integer); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_cyn_caducidades(p_cuenta uuid, p_dias integer) TO anon;
+GRANT ALL ON FUNCTION public.conta_cyn_caducidades(p_cuenta uuid, p_dias integer) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_caducidades(p_cuenta uuid, p_dias integer) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_contestar(p_notificacion uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_cyn_contestar(p_notificacion uuid) TO anon;
+GRANT ALL ON FUNCTION public.conta_cyn_contestar(p_notificacion uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_contestar(p_notificacion uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_ficha(p_cuenta uuid, p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_cyn_ficha(p_cuenta uuid, p_party uuid) TO anon;
+GRANT ALL ON FUNCTION public.conta_cyn_ficha(p_cuenta uuid, p_party uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_ficha(p_cuenta uuid, p_party uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_notificacion_alta(p_cuenta uuid, p_datos jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_cyn_notificacion_alta(p_cuenta uuid, p_datos jsonb) TO anon;
+GRANT ALL ON FUNCTION public.conta_cyn_notificacion_alta(p_cuenta uuid, p_datos jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_notificacion_alta(p_cuenta uuid, p_datos jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_pasada(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_pasada() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_pasada() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_pedir_apoderamiento(p_cuenta uuid, p_party uuid, p_organismo text); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_cyn_pedir_apoderamiento(p_cuenta uuid, p_party uuid, p_organismo text) TO anon;
+GRANT ALL ON FUNCTION public.conta_cyn_pedir_apoderamiento(p_cuenta uuid, p_party uuid, p_organismo text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_pedir_apoderamiento(p_cuenta uuid, p_party uuid, p_organismo text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_plazo_propuesto(p_notificacion uuid); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.conta_cyn_plazo_propuesto(p_notificacion uuid) TO anon;
+GRANT ALL ON FUNCTION public.conta_cyn_plazo_propuesto(p_notificacion uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_plazo_propuesto(p_notificacion uuid) TO service_role;
 
 
 --
@@ -238166,6 +239075,51 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.conta_crm_vista TO authenticat
 
 GRANT ALL ON TABLE public.conta_cuenta_cambio TO authenticated;
 GRANT ALL ON TABLE public.conta_cuenta_cambio TO service_role;
+
+
+--
+-- Name: TABLE conta_cyn_ajuste; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_ajuste TO anon;
+GRANT ALL ON TABLE public.conta_cyn_ajuste TO authenticated;
+GRANT ALL ON TABLE public.conta_cyn_ajuste TO service_role;
+
+
+--
+-- Name: TABLE conta_cyn_apoderamiento; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_apoderamiento TO anon;
+GRANT ALL ON TABLE public.conta_cyn_apoderamiento TO authenticated;
+GRANT ALL ON TABLE public.conta_cyn_apoderamiento TO service_role;
+
+
+--
+-- Name: TABLE conta_cyn_aviso; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_aviso TO anon;
+GRANT ALL ON TABLE public.conta_cyn_aviso TO authenticated;
+GRANT ALL ON TABLE public.conta_cyn_aviso TO service_role;
+
+
+--
+-- Name: TABLE conta_cyn_certificado; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_certificado TO anon;
+GRANT ALL ON TABLE public.conta_cyn_certificado TO authenticated;
+GRANT ALL ON TABLE public.conta_cyn_certificado TO service_role;
+
+
+--
+-- Name: TABLE conta_cyn_notificacion; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_notificacion TO anon;
+GRANT ALL ON TABLE public.conta_cyn_notificacion TO authenticated;
+GRANT ALL ON TABLE public.conta_cyn_notificacion TO service_role;
 
 
 --
