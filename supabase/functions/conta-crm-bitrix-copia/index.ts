@@ -9,6 +9,9 @@
 //   y suelta la cuenta con los cursores nuevos (conta_crm_bitrix_terminar).
 //   CRM07: guarda también la definición de los campos de cada tipo y, de cada negociación nueva o cambiada, sus
 //   líneas de producto (el servicio que se cobra), en conta_crm_bitrix_crudo con tipo «campos» y «productos».
+//   CRM08: de cada usuario, su cargo, departamentos, teléfono y foto (user.get), y los departamentos (department.get),
+//   en conta_crm_bitrix_usuario y conta_crm_bitrix_departamento; las fotos nuevas o cambiadas se bajan al bucket
+//   privado conta-crm (<cuenta>/equipo/…), unas pocas por pasada. Bajar una foto es un GET al portal: no avisa a nadie.
 //
 // SOLO LEE Bitrix24 (copia.ts · METODOS_DE_LECTURA). Usa la dirección del webhook ENTRANTE de la conexión (url_ref);
 // la dirección para escribir de la conexión no se toca. Una cuenta de demo solo lee el Bitrix24 de pruebas (salida.ts · puerta).
@@ -21,6 +24,7 @@ import {
   FUENTES_FIJAS, METODOS_DE_LECTURA, camposQueSePiden, campoNifDelMapa, cierreDe, cursorNuevo, etapaDe, filasDe, fuenteDeProceso,
   normalizar, peticionDeCambios, peticionDeSesiones, peticionDeSesionesAtras, ahoraBitrix, cursorAtras, chatDeSesion, mensajesDeHistorial, procesosDeEstados, categoriasDeEtapas, siguiente,
   peticionDeProductos, peticionDeProductosDeUna, productosPorNegociacion, lineasDeLasPedidas, camposParaGuardar, type Fuente, type MetodoDeLectura,
+  personaDeBitrix, departamentoDeBitrix, rutaDeFoto, FOTO_MAX_BYTES,
 } from './copia.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -34,6 +38,9 @@ const CHATS_EXTRA_MS = 15_000
 const CHATS_ATRAS_MS = 60_000
 /** CRM07 · Las líneas de producto, después de las conversaciones y hasta 25 s más que las fichas. */
 const PRODUCTOS_EXTRA_MS = 25_000
+/** CRM08 · Las fotos del equipo, lo último y con poco: como mucho 6 por pasada y 6 s más (solo las nuevas o cambiadas). */
+const FOTOS_EXTRA_MS = 6_000
+const FOTOS_POR_PASADA = 6
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -84,7 +91,7 @@ const mensaje = (e: unknown) => e instanceof Error ? e.message : String(e)
  * no tiene permiso para una (crm.type.list y crm.category.list piden ver la configuración del CRM; user.get, el
  * permiso de usuarios), se apunta en «avisos» y se sigue. Los procesos y los embudos se sacan entonces de las etapas.
  */
-async function leerEstructura(db: SupabaseClient, bx: Bitrix, cuenta: string, avisos: string[]): Promise<Fuente[]> {
+async function leerEstructura(db: SupabaseClient, bx: Bitrix, cuenta: string, avisos: string[], portal: string): Promise<Fuente[]> {
   const intentar = async <T>(que: string, f: () => Promise<T>): Promise<T | null> => {
     try { return await f() } catch (e) { if (!sinPermiso(e)) throw e; avisos.push(`${que}: la clave de Bitrix24 no tiene permiso (${mensaje(e)})`); return null }
   }
@@ -118,6 +125,12 @@ async function leerEstructura(db: SupabaseClient, bx: Bitrix, cuenta: string, av
   if (us) {
     await rpc(db, 'conta_crm_bitrix_usuarios', { p_cuenta: cuenta, p_usuarios: us.map((u) => ({
       id: String(u.ID), nombre: [u.NAME, u.LAST_NAME].filter(Boolean).join(' '), correo: u.EMAIL ?? null, activo: u.ACTIVE !== false })) })
+    // CRM08 · El equipo con cara. Un fallo aquí (también de permiso en department.get) es un aviso: no para la copia.
+    try {
+      const deps = await intentar('departamentos (department.get)', () => bx.todas('department.get', {}))
+      await rpc(db, 'conta_crm_bitrix_equipo', { p_cuenta: cuenta, p_usuarios: us.map((u) => personaDeBitrix(u, portal)),
+        p_departamentos: deps ? deps.map(departamentoDeBitrix) : null })
+    } catch (e) { avisos.push(`equipo (cargo, departamento y foto): ${mensaje(e)}`) }
   }
   return fuentes
 }
@@ -233,6 +246,39 @@ async function copiarProductos(db: SupabaseClient, bx: Bitrix, cuenta: string, a
   return r
 }
 
+/**
+ * CRM08 · Baja al bucket privado conta-crm las fotos que la base dice pendientes (conta_crm_bitrix_fotos_pendientes:
+ * dirección nueva o cambiada), como mucho FOTOS_POR_PASADA. Solo direcciones del portal o de la nube de Bitrix24
+ * (copia.ts · fotoDeFiar, ya filtradas al guardar). Una que falla se apunta en avisos y no se vuelve a intentar hasta el día siguiente (foto_fallo_at).
+ */
+async function bajarFotos(db: SupabaseClient, cuenta: string, avisos: string[], agotado: () => boolean) {
+  const r = { bajadas: 0, fallidas: 0 }
+  try {
+    const pend = await rpc<{ bitrix_id: string; foto: string }[]>(db, 'conta_crm_bitrix_fotos_pendientes', { p_cuenta: cuenta, p_max: FOTOS_POR_PASADA })
+    for (const p of pend ?? []) {
+      if (agotado()) break
+      try {
+        const resp = await fetch(p.foto, { redirect: 'follow' })
+        if (!resp.ok) throw new Error(`el portal ha contestado ${resp.status}`)
+        const bytes = new Uint8Array(await resp.arrayBuffer())
+        if (bytes.length > FOTO_MAX_BYTES) throw new Error(`pesa ${Math.round(bytes.length / 1024)} KB (el tope es ${FOTO_MAX_BYTES / 1024 / 1024} MB)`)
+        const tipo = resp.headers.get('content-type')
+        const ruta = rutaDeFoto(cuenta, p.bitrix_id, p.foto, tipo)
+        if (!ruta) throw new Error(`no es una imagen que se acepte (${tipo ?? 'sin tipo'})`)
+        const { error } = await db.storage.from('conta-crm').upload(ruta, bytes, { contentType: tipo ?? undefined, upsert: true })
+        if (error) throw new Error(`no se ha podido guardar: ${error.message}`)
+        await rpc(db, 'conta_crm_bitrix_foto_guardada', { p_cuenta: cuenta, p_bitrix_id: p.bitrix_id, p_foto: p.foto, p_ruta: ruta })
+        r.bajadas++
+      } catch (e) {
+        r.fallidas++
+        avisos.push(`foto del usuario ${p.bitrix_id} de Bitrix24: ${mensaje(e)}`)
+        await rpc(db, 'conta_crm_bitrix_foto_guardada', { p_cuenta: cuenta, p_bitrix_id: p.bitrix_id, p_foto: p.foto, p_ruta: null }).catch(() => null)
+      }
+    }
+  } catch (e) { avisos.push(`fotos del equipo: ${mensaje(e)}`) }
+  return r
+}
+
 async function pasada(db: SupabaseClient, cuenta: string) {
   const inicio = Date.now()
   const empezar = await rpc<{ cursores: Cursores } | null>(db, 'conta_crm_bitrix_empezar', { p_cuenta: cuenta, p_minutos: 4 })
@@ -256,7 +302,7 @@ async function pasada(db: SupabaseClient, cuenta: string) {
     const nifDe: Record<string, string | null> = { company: campoNifDelMapa(c.mapa), contact: campoNifDelMapa(con?.mapa_contactos) }
     bx = new Bitrix(c.url)
 
-    const fuentes = await leerEstructura(db, bx, cuenta, avisos)
+    const fuentes = await leerEstructura(db, bx, cuenta, avisos, portal)
     const definiciones: Record<string, unknown>[] = []
     for (const f of fuentes) {
       if (Date.now() - inicio > PRESUPUESTO_MS) { alDia = false; break }
@@ -316,6 +362,9 @@ async function pasada(db: SupabaseClient, cuenta: string) {
       if (!sinPermiso(e)) throw e
       avisos.push(`líneas de producto de las negociaciones: la clave de Bitrix24 no tiene permiso (${mensaje(e)})`)
     }
+
+    // CRM08 · Las fotos del equipo nuevas o cambiadas. Nunca para la copia: lo que falla se dice en avisos.
+    resumen.fotos = await bajarFotos(db, cuenta, avisos, () => Date.now() - inicio > PRESUPUESTO_MS + PRODUCTOS_EXTRA_MS + FOTOS_EXTRA_MS)
   } catch (e) {
     fallo = e instanceof Error ? e.message : String(e)
     alDia = false

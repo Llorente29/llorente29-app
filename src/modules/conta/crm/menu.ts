@@ -59,5 +59,6 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   // La misma pantalla que Bandeja, en su otra pestaña: no es dueña de ninguna dirección (se marca Bandeja).
   { id: 'motor', etiqueta: 'Fichas y reglas', ruta: 'crm?vista=motor', prefijos: [] },
   { id: 'informes', etiqueta: 'Informes', ruta: 'crm/informes', prefijos: ['crm/informes'] },
+  { id: 'equipo', etiqueta: 'Equipo', ruta: 'crm/equipo', prefijos: ['crm/equipo'] },
   { id: 'copiaBitrix', etiqueta: 'Copia de Bitrix24', ruta: 'crm/copia-bitrix', prefijos: ['crm/copia-bitrix'] },
 ]

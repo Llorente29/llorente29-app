@@ -1,0 +1,23 @@
+{
+ "_que": "CRM08 · El equipo con cara (1905) · contexto escrito a mano con la cifra de producción medida en solo lectura (25 usuarios de Bitrix24 copiados, 1 emparejado, 12/12 19:10Z). Solo añade columnas que admiten nulos, una tabla, funciones y una política. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-12T19:10Z",
+ "tanda": {
+  "supabase/migrations/20261212T1905_crm08_equipo.sql": "6bd5813a9106374e0a0e29ddf15ab9e7"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_bitrix_usuario"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_crm_bitrix_usuario": 25
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

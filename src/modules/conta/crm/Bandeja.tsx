@@ -33,6 +33,7 @@ import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
 import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
 import * as tareas from '@/modules/conta/crm/tareas/api'
 import { estaAbierta, trozosConMenciones } from '@/modules/conta/crm/tareas/modelo'
+import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import './bandeja.css'
 
 type Hacer = (f: () => Promise<string | void>) => Promise<boolean>
@@ -251,7 +252,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
             {listaQ.error ? <div className="bdj-vacio"><div className="bdj-aviso" data-tono="falta">{(listaQ.error as Error).message}</div></div>
               : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
-              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)}
+              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
                   notas={notasSinLeer.get(c.id) ?? 0} />)}
           </div>
         </section>
@@ -319,8 +320,8 @@ function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; con
   )
 }
 
-function FilaLista({ c, activa, alElegir, responsable, notas }: {
-  c: canal.FilaBandeja; activa: boolean; alElegir: () => void; responsable: string | null; notas: number
+function FilaLista({ c, activa, alElegir, responsable, responsableId, notas }: {
+  c: canal.FilaBandeja; activa: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
 }) {
   const e = espera(c)
   const quien = c.ficha_titulo ?? c.cliente_nombre ?? c.nombre ?? c.contacto
@@ -346,7 +347,7 @@ function FilaLista({ c, activa, alElegir, responsable, notas }: {
           {c.adjuntos && <span className="bdj-marca" title="Trae adjuntos"><Paperclip size={11} /></span>}
           {notas > 0 && <span className="bdj-marca" data-tono="nota" title="Notas internas sin leer"><StickyNote size={11} />{notas}</span>}
           {(c.etiquetas ?? []).slice(0, 2).map((t) => <span key={t} className="bdj-marca"><Tag size={11} />{t}</span>)}
-          {responsable && <span className="bdj-marca" title={`Responsable: ${responsable}`}><User size={11} />{responsable.split(/[\s@]/)[0]}</span>}
+          {responsable && <span className="bdj-marca bdj-marca-cara" title={`Responsable: ${responsable}`}>{responsableId ? <CaraDeUsuario userId={responsableId} nombre={responsable} tam={14} /> : <User size={11} />}{responsable.split(/[\s@]/)[0]}</span>}
         </span>
       </span>
     </button>
