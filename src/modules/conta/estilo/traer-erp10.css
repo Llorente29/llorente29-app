@@ -96,6 +96,8 @@
 .cxu-cifra { white-space: nowrap; }
 .cxu-linea { color: var(--cx-apoyo); display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .cxu-mira .cxu-linea { color: var(--cx-ambar); font-weight: 600; }
+/* X14p · El recordatorio de hasta qué día tiene que llegar el sumas y saldos: debajo, en su propia línea, y partiéndose. */
+.cxu-nota-hasta { flex-basis: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; color: var(--cx-apoyo); font-weight: 400; }
 .cxu-barra { display: inline-block; width: 96px; height: 4px; border-radius: 2px; background: var(--cx-neutro-suave); overflow: hidden; }
 .cxu-barra > span { display: block; height: 100%; background: var(--cx-azul); }
 .cxu-pie { border-top: 1px solid var(--cx-linea); padding: 8px 16px; font-size: .8rem; color: var(--cx-apoyo); display: flex; flex-direction: column; gap: 6px; }
