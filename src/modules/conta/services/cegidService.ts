@@ -302,10 +302,39 @@ export async function mandarBancoCegid(companyId: string, mes: string, clave: st
   return String(r.frase ?? 'Mandado.')
 }
 
-/** Los tres botones de Julio: paga una factura que ya existe, facturar con este concepto o no es un cobro. */
-export async function decidirBancoCegid(companyId: string, clave: string, decision: QueDecide, concepto: string | null, cliente: number | null, texto: string | null, factura: string | null = null): Promise<string> {
+/**
+ * Los tres botones de Julio: paga una factura que ya existe, facturar con este concepto o no es un cobro.
+ * F3b-1 · Desde diciembre de 2026 (`sinCegid`), por conta-f3-apuntar: la decisión y su línea de factura se guardan juntas (sin
+ * «Añadir»). Hasta noviembre, como siempre (conta_banco_decidir).
+ */
+export async function decidirBancoCegid(companyId: string, clave: string, decision: QueDecide, concepto: string | null, cliente: number | null, texto: string | null, factura: string | null = null,
+  sinCegid = false): Promise<string> {
+  if (sinCegid) {
+    const r = await apuntarInvocar({ company_id: companyId, accion: 'decidir', clave, decision, concepto, cliente, texto, factura })
+    return String(r.frase ?? 'Apuntado.')
+  }
   const r = await rpc<Fila | null>('conta_banco_decidir', { p_company: companyId, p_clave: clave, p_decision: decision, p_concepto: concepto, p_cliente: cliente, p_texto: texto, p_factura: factura })
   return String(r?.frase ?? 'Apuntado.')
+}
+
+// ── F3b-1 · Lo decidido entra solo en lo que se emite (conta-f3-apuntar) ───────────────────────────
+
+async function apuntarInvocar(body: Fila): Promise<Fila> {
+  if (!supabase) throw new Error('Sin conexión con la base.')
+  const { data, error } = await supabase.functions.invoke('conta-f3-apuntar', { body })
+  if (!error) return (data ?? {}) as Fila
+  const ctx = (error as { context?: Response }).context
+  const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as Fila | null : null
+  throw new Error(str(cuerpo?.error) ?? (ctx?.status === 404 ? 'Apuntar lo cobrado en lo que se emite aún no está publicado en este entorno.' : `No se ha podido apuntar lo cobrado: ${error.message}`))
+}
+
+/**
+ * F3b-1 · Desde diciembre de 2026: lo listo de GoCardless y lo decidido del banco y la tarjeta del mes, a lo que se emite (lo que
+ * falta; lo que ya está se queda). Devuelve su frase o lanza con el porqué.
+ */
+export async function apuntarMesF3(companyId: string, mes: string): Promise<{ frase: string; lineasNuevas: number }> {
+  const r = await apuntarInvocar({ company_id: companyId, accion: 'al_dia', mes })
+  return { frase: String(r.frase ?? 'Apuntado.'), lineasNuevas: Number(r.lineas_nuevas ?? 0) }
 }
 
 /**

@@ -1,0 +1,5 @@
+# F3b-1 · la 2130 (numerar clientes) y la 2140 (lo decidido entra solo en lo que se emite; cambia conta_banco_decision_deshacer).
+# Su prueba (ROLLBACK), detrás: la numeración, medida y deshecha dentro; las líneas al decidir y al apuntar el mes; deshacer.
+supabase/migrations/20261212T2130_f3b1_numerar_clientes.sql
+supabase/migrations/20261212T2140_f3b1_lineas_al_decidir.sql
+supabase/staging/sql/20261212_f3b1_lineas_al_decidir_prueba.sql
