@@ -40,9 +40,10 @@
 
 @media (max-width: 900px) { .eq-buscar { width: 100%; } .eq-buscar input { width: 100%; } .eq-bloque { flex-basis: 100%; } }
 
+/* CRM10b · Por encima de la barra del CRM del marco (z-index 80), y los enlaces con su color, no con el azul de «.cx a». */
 /* CRM10 · La tarjeta abre la ficha completa de la persona: panel a la derecha (pantalla entera en el móvil). */
 .eq-tarjeta { cursor: pointer; }
-.eq-velo { position: fixed; inset: 0; z-index: 60; background: var(--s-velo); display: flex; justify-content: flex-end; }
+.eq-velo { position: fixed; inset: 0; z-index: 80; background: var(--s-velo); display: flex; justify-content: flex-end; }
 .eq-panel { position: relative; width: min(440px, 100%); height: 100%; overflow-y: auto; background: var(--s-superficie); box-shadow: var(--s-sombra);
   border-left: 1px solid var(--s-borde-decorativo); display: grid; align-content: start; font-family: var(--s-letra); color: var(--s-tinta); }
 .eq-panel-cerrar { position: absolute; top: 12px; right: 12px; border: 0; background: transparent; color: var(--s-apoyo); cursor: pointer; padding: 6px; border-radius: 6px; display: inline-flex; }
@@ -51,9 +52,9 @@
 .eq-panel-cabeza h2 { margin: 8px 0 0; font-size: var(--s-t-xl); font-weight: var(--s-peso-fuerte); }
 .eq-panel-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
 .eq-panel-acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
-.eq-accion { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--s-borde-decorativo); border-radius: 8px; padding: 6px 12px;
+.crm-piel a.eq-accion, .eq-accion { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--s-borde-decorativo); border-radius: 8px; padding: 6px 12px;
   font-size: var(--s-t-s); color: var(--s-tinta); text-decoration: none; background: var(--s-superficie); }
-.eq-accion:hover { border-color: var(--s-accion); color: var(--s-accion); }
+.crm-piel a.eq-accion:hover, .eq-accion:hover { border-color: var(--s-accion); color: var(--s-accion); }
 .eq-panel-bloque { padding: 16px 24px; border-bottom: 1px solid var(--s-borde-decorativo); display: grid; gap: 10px; }
 .eq-panel-bloque:last-child { border-bottom: 0; }
 .eq-panel-bloque h3 { margin: 0; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--s-apoyo); }

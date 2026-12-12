@@ -86,6 +86,7 @@
 
 /* ── El marco: menú propio del CRM a la izquierda y la pantalla a la derecha ── */
 .crm-raiz { height: 100%; }
+.crm-piel.crm-flotante { background: transparent; }
 .crm-marco { display: flex; min-height: 100%; align-items: stretch; }
 .crm-lado { width: 216px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px; background: var(--crm-lado);
   border-right: 1px solid var(--crm-linea); }
@@ -95,10 +96,10 @@
 .crm-marca-nombre { font-weight: var(--s-peso-fuerte); font-size: var(--s-t-m); letter-spacing: -0.01em; }
 .crm-marca-pie { color: var(--crm-tenue); font-size: var(--s-t-s); }
 .crm-nav-titulo { padding: 14px 8px 4px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue); }
-.crm-nav { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 6px; font-size: var(--s-t-s);
+.crm-piel a.crm-nav, .crm-nav { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 6px; font-size: var(--s-t-s);
   color: var(--crm-tinta-2); text-decoration: none; white-space: nowrap; transition: background-color 0.12s; }
-.crm-nav:hover { background: var(--crm-suave); }
-.crm-nav[aria-current='page'] { background: var(--crm-fondo); color: var(--crm-tinta); font-weight: var(--s-peso-medio);
+.crm-piel a.crm-nav:hover, .crm-nav:hover { background: var(--crm-suave); color: var(--crm-tinta); }
+.crm-piel a.crm-nav[aria-current='page'], .crm-nav[aria-current='page'] { background: var(--crm-fondo); color: var(--crm-tinta); font-weight: var(--s-peso-medio);
   box-shadow: var(--crm-sombra), 0 0 0 1px var(--crm-linea); }
 .crm-nav-cifra { margin-left: auto; border-radius: 999px; padding: 0 6px; font-size: 10.5px; line-height: 18px; font-weight: var(--s-peso-fuerte);
   color: var(--crm-blanco); }
@@ -152,8 +153,8 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
 .crm-attrs { display: grid; gap: 6px; }
 .crm-attr { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--s-t-xs); color: var(--crm-tinta-2); }
 .crm-attr > svg { flex: none; color: var(--crm-tenue); }
-.crm-attr a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crm-attr a:hover { color: var(--crm-accion); text-decoration: underline; }
+.crm-piel .crm-attr a, .crm-attr a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-piel .crm-attr a:hover, .crm-attr a:hover { color: var(--crm-accion); text-decoration: underline; }
 .crm-pie { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--crm-linea); padding-top: 8px; color: var(--crm-tenue); font-size: 11px; }
 
 /* ── Vacío y ayuda de una línea ── */
