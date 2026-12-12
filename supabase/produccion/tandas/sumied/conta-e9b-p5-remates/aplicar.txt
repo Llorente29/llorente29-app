@@ -1,0 +1,11 @@
+# E9b · paso 5 · remate 3 · El estado guardado de un recibo devuelto y pagado después (10/12). Rama conta/e9b-p5-remates.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2245  Añade _conta_recibo_via_en_palabras y CAMBIA conta_recibos_control_igualar (con su respaldo): desde diciembre,
+#         un recibo cuyas devueltas del mes están todas pagadas con su dinero (_conta_cuota_devuelta_pagada) queda
+#         PAGADO, con el día y la vía en la línea y en su historial; pago parcial, sigue devuelto; un pagado que vuelve a
+#         deber, devuelto. Es la función de la lectura de la noche. No rehace datos (hoy, 0 recibos así).
+#
+# No toca GoCardless, el banco, K14, el calendario de avisos ni noviembre. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e9b-p5-remates.sql
+supabase/migrations/20261210T2245_e9b5_recibo_pagado_por_el_banco.sql

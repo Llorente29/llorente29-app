@@ -1,0 +1,6 @@
+# E9b · paso 3 · «Cobrado por otra vía»: al guardar, el recibo queda bien. La 1700 solo añade una función (desde la rama,
+# de verdad si el analizador la ve «añade»; desde main al fusionar).
+supabase/migrations/20261210T1700_e9b3b_recibos_al_guardar.sql
+# Su prueba, en ROLLBACK: un recibo devuelto pagado por el banco queda con lo cobrado y su línea al rehacerlo; otra cuenta
+# y quien no administra no pueden; y la vuelta atrás.
+supabase/staging/sql/20261210_e9b3b_recibos_al_guardar_prueba.sql

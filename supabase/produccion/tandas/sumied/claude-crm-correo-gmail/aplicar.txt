@@ -1,0 +1,14 @@
+# CW2 · CRM · El correo de cada persona (Gmail) y el aviso de conversación sin contestar. Encargo 2 del proyecto
+# «CRM y Renta», segundo paso. Rama claude/crm-correo-gmail. Se ensaya y se aplica desde main nombrando esta rama, antes
+# de fusionar.
+#
+#   0720  AÑADE: la tabla conta_crm_canal_buzon, cinco columnas que admiten nulos en el canal (asunto, buzon_id, hilo,
+#         en_respuesta_a, referencias; aviso_tarea_id), y las funciones del correo y del aviso. Escribe en el Vault
+#         solo dentro de una función nueva (el permiso de Google al conectar), por eso pide «autorizo».
+#         CAMBIA EN CALIENTE (misma firma, declarado en la cabecera con su prueba): conta_crm_mandar_mensaje (el canal
+#         correo), conta_crm_canal_wa_por_enviar (solo coge WhatsApp) y conta_crm_canal_repasar (correo y aviso).
+#         Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-correo-gmail.sql
+supabase/migrations/20261211T0720_cw2_crm_correo.sql

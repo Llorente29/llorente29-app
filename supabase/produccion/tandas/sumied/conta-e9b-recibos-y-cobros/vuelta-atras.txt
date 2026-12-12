@@ -1,0 +1,3 @@
+# E9b · la vuelta atrás de la 0625: fuera la función que lee. No toca nada más.
+cuenta: scripts/conta/produccion/cuentas/e9b-recibos-y-cobros.sql
+supabase/vuelta-atras/20261210T0625_e9b_recibos_y_cobros.down.sql

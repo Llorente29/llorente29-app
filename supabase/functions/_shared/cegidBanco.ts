@@ -21,6 +21,7 @@
 
 import { baseConRetencion, baseDelCobro, cobradoAlCerrar, proponerConcepto, conceptoAprobado, mesDelCobro, conceptoDeCodigo, CONCEPTOS_CEGID, palabrasNombre, TABLA_QBO, type CobroParaMandar, type LineaIncidencia, type TablaConceptos } from './cegidMandar.ts'
 import { cifrasDeLineas } from './factura/partirCobro.ts'
+import { fraseFacturas } from './cobro/porBanco.ts'
 
 /**
  * Respuesta 8 (Julio, 27/11) · Las vías del banco que no son cobros de un cliente: «otra» (Uber, Decathlon, descuentos,
@@ -30,6 +31,8 @@ export const VIAS_QUE_NO_SON_COBRO: readonly string[] = ['otra']
 export const esCobroDeCliente = (via: string) => !VIAS_QUE_NO_SON_COBRO.includes(via)
 
 export interface ReciboBanco { gcId: string; importe: number; fecha: string; texto: string | null; elegido: string | null
+  /** R21t · El «Texto en la factura» elegido con su concepto (conta_cegid_concepto_elegido.texto_factura), si lo tiene. */
+  textoFactura?: string | null
   /** R23x · El recibo salió devuelto en GoCardless (failed o charged_back): lo que lo paga se factura en el mes del cobro. */
   devuelto?: boolean }
 /** R23x · Los estados de GoCardless de un recibo que salió devuelto. */
@@ -84,6 +87,11 @@ export interface CobroBanco {
   etapa?: string | null
   falta?: string | null
   decision: DecisionBanco | null
+  /**
+   * K14f · Las facturas ya hechas que paga (conta_banco_cobro.paga_facturas, «2026/1/2746»): el cobro paga esa factura y no
+   * se hace otra. Lo dice el motor de lo cobrado por el banco; una decisión de una persona manda sobre esto.
+   */
+  pagaFacturas?: readonly string[] | null
 }
 export type EstadoBanco = 'listo' | 'ya_mandado' | 'paga_factura' | 'no_es_cobro' | 'suplido_recibido' | 'simplificada' | 'para_julio' | 'espera' | 'parar'
 export interface LineaBanco extends LineaIncidencia { clave: string; parte: 'recibo' | 'recargo' | 'decision'; reciboGcId: string | null }
@@ -211,6 +219,12 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
       `Se factura con el concepto ${l.concepto.codigo}${partes.length ? `; ${eur(partesCent)} pagan ${partes.length > 1 ? 'las facturas' : 'la factura'} ${lista}, que ya ${partes.length > 1 ? 'existen' : 'existe'}` : ''}${quien}.`)
   }
 
+  // K14f · El cobro paga una factura ya hecha (en Sumied o en ERP10): no sale nunca otra. Se factura lo que se cobra, y
+  // esto ya está facturado.
+  if (c.tipo === 'banco' && c.pagaFacturas?.length) {
+    return { ...base, estado: 'paga_factura', porque: `${fraseFacturas(c.pagaFacturas)}, que ya ${c.pagaFacturas.length > 1 ? 'existen' : 'existe'}: no se vuelve a facturar.`, pagaFacturaCent: total }
+  }
+
   if (c.tipo === 'tarjeta') {
     if (c.etapa === 'factura_final') return { ...base, estado: 'paga_factura', porque: 'Ya facturado en Cegid (el CRM lo da por facturado): paga una factura que ya existe.', pagaFacturaCent: total }
     if (c.estado !== 'casado') return { ...base, estado: 'espera', porque: `Aún no está atado a su cliente: ${c.texto ?? 'lo ata K'}.` }
@@ -236,7 +250,8 @@ export function planCobro(mes: string, c: CobroBanco, facturado: (cliente: numbe
     const texto = `${r.texto ?? concepto.nombre}${r.devuelto ? ` · Cuota devuelta de ${nombreMes(m)}` : m < mes ? ` · Cuota ${nombreMes(m)}` : ''}`
     const l = linea(r.gcId, 'recibo', r.gcId, concepto.codigo, texto, cent(r.importe))
     if (typeof l === 'string') return parar(`El recibo de ${nombreMes(m)}: ${l}.`)
-    lineas.push(l)
+    // R21t · Con su concepto elegido a mano y su «Texto en la factura», la línea lleva ese texto (en Sumied y en ERP10).
+    lineas.push(r.elegido && r.textoFactura?.trim() ? { ...l, textoFactura: r.textoFactura.trim() } : l)
   }
   const recargoCent = total - c.recibos.reduce((t, r) => t + cent(r.importe), 0)
   if (recargoCent < 0) return parar(`Cobró ${eur(total)} y sus recibos suman más: míralo.`)

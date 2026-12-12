@@ -20,8 +20,10 @@ import { ibanSinBanco, textoNuevoConIban } from '@/modules/conta/bancos/bancoNue
 import { eurosExactos, fechaLarga } from '@/modules/conta/lib/formato'
 import { ibanLegible } from '@/modules/conta/lib/bancosVista'
 import type { Cuadre, ExtractoLeido } from '@/modules/conta/lib/extractoBanco'
-import { abrirExtracto, bancos as nucleo, emparejar, leerYCuadrar, type ExtractoAbierto, type ResultadoConciliar, type ResultadoImportar } from '@/modules/conta/services/bancosService'
-import { pasarAgente, recordarIban } from '@/modules/conta/services/bancosPantallas'
+import { abrirExtracto, bancos as nucleo, emparejar, leerYCuadrar, type ExtractoAbierto, type ResultadoImportar } from '@/modules/conta/services/bancosService'
+import { pasarAgente, recordarIban, type PasadaHecha } from '@/modules/conta/services/bancosPantallas'
+import { frasesDeFallo, QUE_HACER_SI_FALLA } from '@/modules/conta/lib/pasadaAgente'
+import { fraseCobros } from '../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { useBancos } from '@/modules/conta/bancos/contexto'
 
@@ -30,7 +32,7 @@ type Paso =
   | { que: 'leyendo'; nombre: string }
   | { que: 'leido'; a: ExtractoAbierto; e: ExtractoLeido; cuadre: Cuadre; resumen: string }
   | { que: 'importando'; nombre: string }
-  | { que: 'hecho'; nombre: string; importados: ResultadoImportar[]; conciliado: ResultadoConciliar | null; avisoConciliar: string | null }
+  | { que: 'hecho'; nombre: string; importados: ResultadoImportar[]; pasada: PasadaHecha; reintentada: boolean }
 
 const NO_SUBIR = '-'
 
@@ -77,16 +79,27 @@ export function SubirExtracto() {
       }
       const asig = asignacion.map((x) => (x && x !== NO_SUBIR ? x : null))
       const importados = await nucleo.importar(p.a, p.e, p.cuadre, asig, 'fichero', recordados)
-      let conciliado: ResultadoConciliar | null = null
-      let avisoConciliar: string | null = null
-      // El agente «Conciliación» pasa después de cada extracto, y la pasada queda registrada con su resumen (tarea 6).
-      try { conciliado = (await pasarAgente(accountId, companyId, hoy, 'extracto')).resultado } catch (e) { avisoConciliar = e instanceof Error ? e.message : String(e) }
-      setPaso({ que: 'hecho', nombre: p.a.nombre, importados, conciliado, avisoConciliar })
+      // El agente «Conciliación» pasa después de cada extracto (tarea 6). B31: nunca lanza; la conciliación y los cobros de
+      // clientes (K14) van cada uno por su lado, y lo que no sale se dice abajo en rojo, con «Conciliar ahora».
+      const pasada = await pasarAgente(accountId, companyId, hoy, 'extracto')
+      setPaso({ que: 'hecho', nombre: p.a.nombre, importados, pasada, reintentada: false })
       refrescarCuentasMenu(); recargar()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setPaso(p)
     }
+  }
+
+  // B31 · «Conciliar ahora»: vuelve a pasar el agente sobre lo pendiente (lo ya leído no se toca).
+  const [reintentando, setReintentando] = useState(false)
+  const reintentar = async (p: Extract<Paso, { que: 'hecho' }>) => {
+    if (reintentando) return
+    setReintentando(true)
+    try {
+      const pasada = await pasarAgente(accountId, companyId, hoy, 'extracto')
+      setPaso({ ...p, pasada, reintentada: true })
+      refrescarCuentasMenu(); recargar()
+    } finally { setReintentando(false) }
   }
 
   return (
@@ -193,13 +206,25 @@ export function SubirExtracto() {
               ? `${nombreBanco(r.banco)}: ${r.mensaje ?? 'ese fichero ya se había subido'}.`
               : `${nombreBanco(r.banco)}: ${r.nuevos} ${r.nuevos === 1 ? 'nuevo' : 'nuevos'}${r.repetidos ? `, ${r.repetidos} ya estaban` : ''}${r.borradas ? ` · ${r.borradas} ${r.borradas === 1 ? 'borrada' : 'borradas'} antes` : ''}${r.posiblesRepetidos ? `, ${r.posiblesRepetidos} quizá repetidos` : ''}${r.continuidad === 'hueco' && r.hueco !== null ? ` · falta un trozo entre este y el anterior (${eurosExactos(r.hueco)})` : r.continuidad === 'sigue' ? ' · sigue al anterior' : ''}.`).join(' ')}
           </div>
-          {paso.conciliado && (
-            <p className="cxb-frase-verde">
-              Después los he mirado: he casado yo {paso.conciliado.casadosSolos}, te propongo {paso.conciliado.propuestos} y quedan {paso.conciliado.porAclarar} por aclarar
-              {paso.conciliado.antesDelCorte ? ` (y ${paso.conciliado.antesDelCorte} de antes del corte, solo para enlazar)` : ''}.
+          {paso.pasada.resultado && (
+            <p className="cxb-frase-verde" data-prueba="pasada-conciliada">
+              {paso.reintentada ? 'Ahora sí los he mirado' : 'Después los he mirado'}: he casado yo {paso.pasada.resultado.casadosSolos}, te propongo {paso.pasada.resultado.propuestos} y quedan {paso.pasada.resultado.porAclarar} por aclarar
+              {paso.pasada.resultado.antesDelCorte ? ` (y ${paso.pasada.resultado.antesDelCorte} de antes del corte, solo para enlazar)` : ''}.
             </p>
           )}
-          {paso.avisoConciliar && <div className="cx-aviso" role="alert">Subido, pero no he podido mirar los movimientos: {paso.avisoConciliar}</div>}
+          {paso.pasada.cobros.resumen && <p className="cxb-frase-verde" data-prueba="pasada-cobros">{fraseCobros(paso.pasada.cobros.resumen)}</p>}
+          {frasesDeFallo(paso.pasada.fallos).length > 0 && (
+            <div className="cxb-fallo" role="alert" data-prueba="fallo-pasada">
+              <span className="cxb-fallo-icono" aria-hidden="true">!</span>
+              <div className="cxb-banda-texto">
+                {frasesDeFallo(paso.pasada.fallos).map((f) => <strong key={f}>{f}</strong>)}
+                <span>{paso.reintentada ? `Lo he vuelto a intentar y sigue sin salir. ${QUE_HACER_SI_FALLA}` : QUE_HACER_SI_FALLA}</span>
+              </div>
+              <button type="button" className="cx-boton" disabled={reintentando} onClick={() => void reintentar(paso)}>
+                {reintentando ? 'Conciliando…' : 'Conciliar ahora'}
+              </button>
+            </div>
+          )}
           <div className="cx-pie">
             <button type="button" className="cx-boton-sec" onClick={() => setPaso({ que: 'elegir' })}>Subir otro</button>
             <Link to={`${rutaBancos()}?banco=${paso.importados[0]?.banco ?? ''}`} className="cx-boton">Ver los movimientos</Link>

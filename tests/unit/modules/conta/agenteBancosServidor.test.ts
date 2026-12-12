@@ -74,6 +74,16 @@ describe('B01·21 · el motor de Bancos en la lectura de cada noche', () => {
     expect(llamadas.some((l) => l.nombre === 'encolar_alerta')).toBe(true)
   })
 
+  it('B31 · si el motor falla, el fallo queda apuntado con su motivo (bank_agente_fallo), no como la pasada del día', async () => {
+    const { cliente, llamadas } = baseFalsa({ bank_movement: [] },
+      (nombre) => (nombre === 'bank_agente_registrar' ? { data: null, error: { message: 'canceling statement due to statement timeout' } } : { data: [], error: null }))
+    const p = await pasarElMotor(cliente, 'cuenta', 'empresa', '2026-12-10', AHORA)
+    const fallo = llamadas.find((l) => l.nombre === 'bank_agente_fallo')
+    expect(fallo?.args).toMatchObject({ p_company: 'empresa', p_disparo: 'diario' })
+    expect(String(fallo?.args.p_motivo)).toContain('statement timeout')
+    expect(p.error).toContain('statement timeout')
+  })
+
   it('el texto del aviso, en palabras de quien lo lee', () => {
     expect(textoAviso(1, { banco: 'Cuenta principal', fecha: '2026-11-07', importe: -457.49 })).toEqual({
       asunto: 'Bancos: 1 movimiento lleva más de un día sin proponer',

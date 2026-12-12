@@ -17,6 +17,11 @@ import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
+
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -27,13 +32,12 @@ const CLIENTE = 'Cliente de Prueba Emitida Uno, S.L.'
 const SUBCUENTA = '43000081'
 
 async function entrar(page: Page) {
-  await entrarComo(page, NUCLEO.email)
+  await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
   await abierta(page, 'Inicio')
 }
 

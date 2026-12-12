@@ -30,6 +30,7 @@ import { retieneQ10 } from '../q10/serie'
 import { armarCasos, CONCEPTOS, conceptosParaElegir, enPalabrasDeQbo, explicarDiferencia, mesesDelSelector, type Accion } from './armar'
 import { aceptarRetencion, darVistoBueno, dejarParaDespues, leerRetencionesAceptadas, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
+import { fraseConcepto, textoAGuardar, textoFacturaDe } from './textoFactura'
 import { armarRevision, COLUMNAS_EXCEL_CON_NUMERO, filasExcelConNumero } from '../r22/borradores'
 import { conNombresPropios } from '../r22/nombresPropios'
 import { bajarBytes, emisorQbo, pdfDeTodas } from '../r22/pdf'
@@ -48,6 +49,7 @@ import { mesSinCegid, soloLoNuevo } from '../r23/lote'
 import { borradoresContasimple, borradoresSimplificadas, datosDeLaVista, desglose, emitidasPorClave, notasDeSimplificadas, revisionesDeSimplificadas } from '../r23u/otrasSeries'
 import { sinRevisar } from '../r22/revision'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
+import { diaYHora } from '@/lib/fechas'
 
 const VIVAS = ['mandando', 'mandada', 'facturada']
 /** R23t · Lo guardó Sumied solo en Pendientes porque quedó fuera de lo mandado (no lo dejó nadie a propósito). */
@@ -324,6 +326,8 @@ export function FacturarMesPage() {
       mandado: lineasMes.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
         // A09 · Una línea partida como Cegid, con su cantidad, su precio y su retención.
         cantidad: x.cantidad ?? null, precio: x.precio ?? null, retencionCent: x.retencionCent ?? null,
+        // R21t · El «Texto en la factura» elegido con el concepto (una parte repartida, el de su línea: textoFacturaDe).
+        textoFactura: textoFacturaDe(md.datos!, x.gcCobroId),
         fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
       clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...anterioresAntes], incluye, suplidos: sp.datos, correcciones: cr.datos,
       // A01 · La autónoma: cada línea con su retención.
@@ -470,7 +474,6 @@ export function FacturarMesPage() {
     if (g && esFueraDeLoMandado(g.motivo)) await deshacerPendiente(g.id)
     return dejar(c, motivo)
   }
-  const fechaHora = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
   const vista = (c: (typeof todo.casos)[number]): CasoVista => {
     const acciones = armarAcciones(c.clave)
     const aMano = acciones.some((a) => a.efecto.que === 'facturar_a_mano' && a.efecto.cliente == null) ? 'concepto_cliente' as const
@@ -482,7 +485,7 @@ export function FacturarMesPage() {
     // R23t · Lo que espera al banco no tiene botones: no hay nada que decidir hasta que entre el abono.
     if (c.estado === 'esperando') return { ...c, acciones: [], resuelto: false, aMano: null, deshacer: false, hecho: null }
     return { ...c, acciones, resuelto: false, aMano, deshacer: !!g && !fueraDeLoMandado,
-      hecho: c.estado === 'pendiente' && g ? `En Pendientes: lo dejó ${g.dejadoPor ?? 'alguien'} el ${fechaHora(g.dejadoAt)}.` : null }
+      hecho: c.estado === 'pendiente' && g ? `En Pendientes: lo dejó ${g.dejadoPor ?? 'alguien'} el ${diaYHora(g.dejadoAt)}.` : null }
   }
   const armarAcciones = (k: string) => todo.acciones.get(k) ?? []
 
@@ -506,7 +509,15 @@ export function FacturarMesPage() {
     },
     nuncaRetiene: (concepto: string) => !tabla.retiene || conceptoDeCodigo(concepto, tabla)?.retencion === 'no',
   }
-  const alAccion = async (k: string, a: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string }) => {
+  /** R21t · Elegir el concepto con su «Texto en la factura», y decirlo con contenido: concepto, texto e importe. */
+  const elegirConTexto = async (c: CasoVista, que: 'cobro' | 'suscripcion', gcId: string, concepto: string, textoFactura: string | undefined) => {
+    const t = textoAGuardar(textoFactura)
+    await elegirConceptoCegid(empresa.id, que, gcId, concepto, t)
+    // El nombre de la tabla de la empresa («Otros trámites y gestiones»); si no lo tiene, el de su ficha de conceptos.
+    const nombre = tabla.cegid[concepto]?.nombre ?? conceptos.find((o) => o.codigo === concepto)?.nombre ?? null
+    return fraseConcepto(concepto, nombre, t, c.importeCent)
+  }
+  const alAccion = async (k: string, a: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string; textoFactura?: string }) => {
     const c = casosVista.find((x) => x.clave === k)
     if (!c) return
     const e = a.efecto
@@ -527,8 +538,8 @@ export function FacturarMesPage() {
           if (!aMano?.concepto || !cli) throw new Error('Para facturar, elige el concepto y escribe el código del cliente.')
           return decidirBancoCegid(empresa.id, e.clave, 'facturar', aMano.concepto, cli, null, null)
         }
-        case 'concepto': return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, e.concepto)
-        case 'concepto_a_mano': if (!aMano?.concepto) throw new Error('Elige el concepto.'); return elegirConceptoCegid(empresa.id, e.elegir.que, e.elegir.gcId, aMano.concepto)
+        case 'concepto': return elegirConTexto(c, e.elegir.que, e.elegir.gcId, e.concepto, aMano?.textoFactura ?? e.texto)
+        case 'concepto_a_mano': if (!aMano?.concepto) throw new Error('Elige el concepto.'); return elegirConTexto(c, e.elegir.que, e.elegir.gcId, aMano.concepto, aMano.textoFactura ?? e.texto)
         case 'releer': return leerTodoCegid(empresa.id, anio, (f) => frase(k, { estado: 'trabajando', frase: f }))
         case 'suplido_recibido': {
           const t = (aMano?.titular ?? '').trim()

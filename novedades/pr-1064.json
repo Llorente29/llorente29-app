@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1064-1",
+  "pr": 1064,
+  "fecha": "2026-12-09T16:07:28Z",
+  "producto": "sumied",
+  "apartado": "Definiciones › Parámetros › Valores del despacho",
+  "frase": "un despacho pone una vez el criterio de caja, el SII y la prorrata, y sus empresas los heredan si no tienen uno propio. Cada parámetro dice si viene del despacho o es de la empresa, y con ↺ vuelve al del despacho.",
+  "ruta": null
+ }
+]

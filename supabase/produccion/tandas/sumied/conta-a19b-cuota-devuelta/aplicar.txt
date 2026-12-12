@@ -1,0 +1,11 @@
+# A19b · La lista del mes: una cuota devuelta no se paga con el cobro del mes siguiente (10/12). Rama
+# conta/a19b-cuota-devuelta. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0533  _conta_cuota_devuelta_pagada (el único sitio que decide si una cuota devuelta está pagada: otra vía, banco
+#         casado o un cargo nuevo de GoCardless por ella; la cuota siguiente de la suscripción no la paga), igualar y
+#         conta_impagados que la usan (con su respaldo), anulado = cero, y DATOS: rehace los recibos de diciembre de 2026
+#         en adelante con su respaldo (las cuotas dadas por pagadas sin estarlo vuelven a deberse; los anulados, sin cifras).
+#
+# No toca GoCardless, el banco, Bitrix24, Cegid ni noviembre. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a19b-cuota-devuelta.sql
+supabase/migrations/20261210T0533_a19b_cuota_devuelta.sql

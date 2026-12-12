@@ -356,6 +356,11 @@ export interface LineaIncidencia {
   concepto: ConceptoCegidAprobado
   /** El texto de GoCardless: «GESTION LABORAL TRABAJADOR UNO». */
   texto: string
+  /**
+   * R21t · El texto de la línea de la factura elegido con el concepto (conta_cegid_concepto_elegido.texto_factura): lo que ve
+   * el cliente. Sin él, como siempre (a ERP10 va el texto de GoCardless; en Sumied, el nombre del concepto).
+   */
+  textoFactura?: string | null
   fecha: string
   baseCent: number
   totalCent: number
@@ -730,10 +735,17 @@ export function textoRtf(texto: string): string {
 
 /** El cuerpo de una incidencia nueva (incidencia 0: la numera Cegid). Importe y total sin IVA, con el 21 % y su tipo aparte;
  * sin retención en QBO; A01 · con «llevaRetencion» en la línea de una persona física que la lleva. */
+/** R21t · Lo que guarda ERP10 de una línea: el título, hasta 45 letras; la descripción, hasta 250. */
+export const TITULO_ERP10 = 45
+export const TEXTO_ERP10 = 250
+/** R21t · El texto de una línea que va a ERP10: el «Texto en la factura» elegido o, sin él, el de GoCardless. */
+export const textoDeLinea = (l: Pick<LineaIncidencia, 'texto' | 'textoFactura'>) => (l.textoFactura?.trim() || l.texto)
+
 export function cuerpoIncidencia(cliente: number, l: LineaIncidencia, mes: string): Record<string, unknown> {
   return {
     cliente, incidencia: 0, concepto: l.concepto.codigo,
-    titulo: l.texto.slice(0, 45), textoConcepto: l.texto.slice(0, 250), textoIncidencia: textoRtf(l.texto),
+    // R21t · Con «Texto en la factura», ése (el título, sus 45 primeras letras: TITULO_ERP10; la descripción, entero).
+    titulo: textoDeLinea(l).slice(0, TITULO_ERP10), textoConcepto: textoDeLinea(l).slice(0, TEXTO_ERP10), textoIncidencia: textoRtf(textoDeLinea(l)),
     // A09 · Una línea partida como Cegid: su precio (hasta 4 decimales) y su cantidad; el total, cantidad × precio redondeado.
     importe: l.precio ?? l.baseCent / 100, ivaConcepto: TIPO_IVA_CEGID[21], porcentajeIva: 21, unidades: l.cantidad ?? 1, total: l.baseCent / 100,
     llevaRetencion: (l.retencionCent ?? 0) > 0, esSuplido: false, estaFacturado: false, incluyeIva: false,

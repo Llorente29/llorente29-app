@@ -1,0 +1,4 @@
+# R24r · El recobro encima de la lista del mes. La 0010 solo añade (desde la rama, en ROLLBACK; de verdad desde main al
+# fusionar). Su prueba, por los caminos, con un mes copiado y la vuelta atrás dentro.
+supabase/migrations/20261210T0010_r24r_recobro.sql
+supabase/staging/sql/20261210_r24r_recobro_prueba.sql

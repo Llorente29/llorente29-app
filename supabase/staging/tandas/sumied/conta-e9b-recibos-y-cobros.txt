@@ -1,0 +1,5 @@
+# E9b · paso 1 · La pantalla «Recibos y cobros». La 0625 solo añade una función que lee (desde la rama, de verdad si el
+# analizador la ve «añade»; desde main al fusionar).
+supabase/migrations/20261210T0625_e9b_recibos_y_cobros.sql
+# Su prueba, en ROLLBACK: ejecuta la función sobre datos inventados (también el recibo anulado del A19c) y la vuelta atrás.
+supabase/staging/sql/20261210_e9b_recibos_y_cobros_prueba.sql

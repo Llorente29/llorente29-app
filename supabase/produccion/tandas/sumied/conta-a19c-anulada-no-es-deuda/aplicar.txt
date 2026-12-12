@@ -1,0 +1,12 @@
+# A19c · Impagados: una cuota anulada antes de cobrarse no es deuda (10/12). Rama conta/a19c-anulada-no-es-deuda. Se
+# ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0624  conta_recibos_control_igualar (desde diciembre, la cuota «cancelled» de GoCardless es una línea «anulada» que
+#         no cuenta en lo devuelto; con solo anuladas, recibo anulado y sin cifras) y conta_impagados (las anuladas van al
+#         motor como «Anulada», fuera de «sin ficha»), con su respaldo; y DATOS: rehace los meses de diciembre en adelante
+#         con alguna cuota «cancelled» (hoy, diciembre de la segunda empresa), con su respaldo.
+#
+# No toca GoCardless, el banco, Bitrix24, Cegid, el calendario de avisos ni noviembre. Nada en el camino del pedido. El
+# real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/a19c-anulada-no-es-deuda.sql
+supabase/migrations/20261210T0624_a19c_anulada_no_es_deuda.sql

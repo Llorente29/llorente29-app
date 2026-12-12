@@ -73,7 +73,10 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 .k-menu-item[aria-current='true'], .k-menu-item[aria-pressed='true'] { background: var(--k-azul-claro); color: var(--k-azul); font-weight: 600; }
 .k-menu-item[aria-disabled='true'] { color: var(--k-apoyo); cursor: default; flex-direction: column; align-items: flex-start; }
 .k-menu-nota { color: var(--k-apoyo); font-size: 12px; font-weight: 400; }
-.k-menu-buscar { height: 30px; margin: 0 0 4px; padding: 0 8px; border: 1px solid var(--k-borde); border-radius: 6px; font: inherit; font-size: 13px; }
+/* D6 · «Volver al aspecto anterior» / «Usar el aspecto nuevo»: lo que hace, y debajo, en gris, qué cambia. */
+.k-menu-aspecto { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 6px 8px; max-width: 260px; }
+.k-menu-aspecto-texto { font-weight: 600; }
+.k-menu-aspecto .k-menu-nota { line-height: 1.35; white-space: normal; }
 .k-menu-separador { height: 1px; margin: 6px 0; background: var(--k-borde); }
 .k-menu-empresa .s-barra-lista { list-style: none; margin: 0; padding: 0; }
 
@@ -406,8 +409,6 @@ html.k-sin-rueda, html.k-sin-rueda body { overflow: hidden; }
 }
 
 /* A01b · «Inactivas» en el selector de empresa: debajo de las activas, separadas por una raya. */
-.k-menu-inactivas { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--k-gris); }
-.k-menu-inactivas-titulo { font-weight: 600; }
 /* E4 · Los nombres largos de la cinta de Listados, en dos líneas debajo del icono, como ERP10 («Balance / oficial»). */
 .k-cinta-grupo .k-boton[data-tam='grande'][data-dos-lineas] > span { max-width: 62px; white-space: normal; text-align: center; line-height: 1.05; }
 /* E4 · La cinta de Listados de ERP10 (30 botones) a 1366 sin «Más»: los grupos y los botones grandes, más prietos.

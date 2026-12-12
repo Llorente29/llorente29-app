@@ -1,0 +1,3 @@
+# R02 · Las tablas de Renta: la 2150 solo añade (tablas y funciones nuevas, se puede pasar dos veces). Su prueba, detrás.
+supabase/migrations/20261210T2150_r02_renta_tablas.sql
+supabase/staging/sql/20261210_r02_renta_tablas_prueba.sql

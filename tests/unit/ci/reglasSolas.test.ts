@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { veredicto } from '../../../scripts/ci/sin-rebase.mjs'
 import { enMarcha, mensajeTope } from '../../../scripts/ci/esperar-e2e.mjs'
-import { decidir, mensaje as mensajeRojas } from '../../../scripts/e2e/dos-rojas.mjs'
+import { corrioPruebas, decidir, mensaje as mensajeRojas } from '../../../scripts/e2e/dos-rojas.mjs'
 import { veredicto as veredictoAprobar } from '../../../scripts/ci/aprobar-desde-sesion.mjs'
 import { analizarFichero, categoria, ordenesDePsql } from '../../../scripts/conta/produccion/analizar.mjs'
 import { readdirSync } from 'node:fs'
@@ -31,16 +31,72 @@ describe('regla T6 · dos e2e seguidas en rojo: la tercera no corre', () => {
   it('una verde lanzada a mano rompe la racha (la cuenta como la última)', () => {
     expect(decidir([r(8, 'success'), r(7, 'failure'), r(6, 'failure')], 9).para).toBe(false)
   })
-  it('el mensaje dice qué ha pasado, dónde (los dos enlaces) y qué hacer', () => {
+
+  // W13 (10/12) · Los runs reales de conta/b31-conciliacion-no-se-corta, de la
+  // más nueva a la más vieja, con sus jobs tal como los da la API REST.
+  const sinPruebas = [
+    { name: 'plan', conclusion: 'failure' },
+    { name: 'trozo ${{ matrix.trozo }}/${{ needs.plan.outputs.n }}', conclusion: 'skipped' },
+    { name: 'entera', conclusion: 'skipped' }, { name: 'aviso', conclusion: 'skipped' }, { name: 'tiempos', conclusion: 'skipped' },
+  ]
+  const trozoRojo = [
+    { name: 'plan', conclusion: 'success' }, { name: 'trozo 1/1', conclusion: 'failure' },
+    { name: 'entera', conclusion: 'failure' }, { name: 'aviso', conclusion: 'skipped' }, { name: 'tiempos', conclusion: 'skipped' },
+  ]
+  const cancelado = [{ name: 'plan', conclusion: 'cancelled' }, { name: 'trozo ${{ matrix.trozo }}/${{ needs.plan.outputs.n }}', conclusion: 'cancelled' }]
+  const jobs: Record<number, Array<{ name: string; conclusion: string }>> = {
+    48604997239: sinPruebas, // a mano con «como_push», frenada por el propio guardián
+    48602340684: sinPruebas, // la entera a mano, negada en plan sin «e2e-entera»
+    48599919339: cancelado,
+    48597487566: trozoRojo,
+    48597441744: cancelado,
+    48595698774: trozoRojo,
+  }
+  const pedidos: number[] = []
+  const jobsDe = (id: number) => { pedidos.push(id); return jobs[id] ?? [] }
+  const b31 = [
+    r(48604997239, 'failure'), r(48602340684, 'failure'), r(48599919339, 'cancelled'),
+    r(48597487566, 'failure'), r(48597441744, 'cancelled'), r(48595698774, 'failure'),
+  ]
+
+  it('un run que paró en plan sin correr pruebas no es una e2e roja', () => {
+    expect(corrioPruebas(sinPruebas)).toBe(false)
+    expect(corrioPruebas(cancelado)).toBe(false)
+    expect(corrioPruebas(trozoRojo)).toBe(true)
+    expect(corrioPruebas([{ name: 'trozo 2/3', conclusion: 'success' }])).toBe(true)
+  })
+  it('b31: las dos rojas de verdad (48597487566 y 48595698774) siguen frenando un push; las de plan no cuentan', () => {
+    pedidos.length = 0
+    const d = decidir(b31, 1, jobsDe)
+    expect(d.para).toBe(true)
+    expect(d.rojas.map((x) => x.id)).toEqual([48597487566, 48595698774])
+    // Los jobs solo se piden para las acabadas en rojo, nunca para las canceladas.
+    expect(pedidos).toEqual([48604997239, 48602340684, 48597487566, 48595698774])
+  })
+  it('b31: la verde a mano de Julio (48607288201) desbloquea; antes, las dos de plan habrían frenado solas', () => {
+    expect(decidir([r(48607288201, 'success'), ...b31], 1, jobsDe).para).toBe(false)
+    // Dos negadas en plan seguidas, sin ninguna roja de verdad detrás: no para.
+    expect(decidir([r(48604997239, 'failure'), r(48602340684, 'failure')], 1, jobsDe).para).toBe(false)
+  })
+  it('el mensaje dice qué ha pasado, dónde (los dos enlaces) y qué hacer, y cómo desbloquear', () => {
     const m = mensajeRojas('claude/x', [r(8, 'failure'), r(6, 'failure')], 'https://github.com', 'o/r')
     expect(m).toContain('Las dos últimas e2e de la rama «claude/x» salieron en rojo')
     expect(m).toContain('https://github.com/o/r/actions/runs/8 y https://github.com/o/r/actions/runs/6')
     expect(m).toContain('Qué hacer: para y avisa a Julio')
+    expect(m).toContain('lánzala a mano (Run workflow) con la rama y "Como un push" marcado')
   })
-  it('va en el primer job de la e2e, solo en un push de una rama', () => {
+  it('va en el primer job de la e2e, solo en un PUSH de una rama: a mano (con o sin «como_push») nunca frena', () => {
     const plan = job(wf('e2e-staging-conta'), 'plan')
     expect(plan).toContain('run: node scripts/e2e/dos-rojas.mjs')
     expect(plan).toContain("if: github.event_name == 'push' && github.ref_name != 'main'")
+    const paso = plan.slice(plan.indexOf('Dos e2e seguidas en rojo'), plan.indexOf('run: node scripts/e2e/dos-rojas.mjs'))
+    expect(paso).not.toContain('como_push')
+    expect(paso).not.toContain('workflow_dispatch')
+  })
+  it('mira los jobs con la API REST, no con GraphQL', () => {
+    const s = readFileSync('scripts/e2e/dos-rojas.mjs', 'utf8')
+    expect(s).toContain('/jobs?per_page=100')
+    expect(s).not.toContain('graphql')
   })
 })
 

@@ -107,6 +107,13 @@ export async function leerUltimasCegid(companyId: string, series: readonly strin
   return String(d.frase ?? 'Leído de Cegid.')
 }
 
+/** F27 · Lo mismo que leerUltimasCegid, con lo leído: la última de cada serie y cuándo. */
+export async function leerUltimasCegidDatos(companyId: string, series: readonly string[], ejercicio: number): Promise<{ leidas: { serie: string; ultimo: number | null }[]; leidoAt: string }> {
+  const d = await invocar({ company_id: companyId, accion: 'ultimas', series: [...series], ejercicio })
+  const leidas = (Array.isArray(d.leidas) ? d.leidas as Fila[] : []).map((x) => ({ serie: String(x.serie), ultimo: x.ultimo == null ? null : Number(x.ultimo) }))
+  return { leidas, leidoAt: str(d.leido_at) ?? new Date().toISOString() }
+}
+
 /** Leerlo todo, por páginas: clientes (y sus conceptos fijos), conceptos (con su IVA y retención) y las facturas del ejercicio. */
 export async function leerTodoCegid(companyId: string, ejercicio: number, avance: (frase: string) => void): Promise<string> {
   const cuenta: Record<string, number> = { clientes: 0, conceptos: 0, facturas: 0 }
@@ -221,6 +228,8 @@ export interface IncidenciaMandada { gcCobroId: string; cliente: number; inciden
   /** R22a · El concepto de Cegid, el texto (el de GoCardless) y la base, para enseñar la factura antes de generarla. */
   concepto?: string | null
   texto?: string | null
+  /** R21t · El «Texto en la factura» elegido con el concepto (lo que ve el cliente); sin él, el nombre del concepto. */
+  textoFactura?: string | null
   base?: number | null
   /** A09 · Una línea partida como Cegid: su cantidad, su precio (hasta 4 decimales) y su retención en céntimos. */
   cantidad?: number | null
@@ -234,9 +243,14 @@ export interface IncidenciaMandada { gcCobroId: string; cliente: number; inciden
 export async function leerMandadoCegid(companyId: string, mes: string): Promise<IncidenciaMandada[]> {
   const filas: Fila[] = []
   // A09 · Con la cantidad, el precio y la retención de una línea partida como Cegid (la 20261202T1700); antes de esa tanda, sin ellos.
-  let columnas = 'gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at, cantidad, precio, retencion_cent'
+  // R21t · Y el «Texto en la factura» elegido con el concepto (la 20261212T0506); antes de esa tanda, sin él.
+  let columnas = 'gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at, cantidad, precio, retencion_cent, texto_factura'
   for (let i = 0; ; i += 1000) {
     let { data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999)
+    if (error && i === 0 && String((error as { code?: string }).code) === '42703' && columnas.endsWith(', texto_factura')) {
+      columnas = columnas.replace(', texto_factura', '')
+      ;({ data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999))
+    }
     if (error && i === 0 && String((error as { code?: string }).code) === '42703') {
       columnas = 'gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at'
       ;({ data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999))
@@ -249,6 +263,7 @@ export async function leerMandadoCegid(companyId: string, mes: string): Promise<
   return filas.map((x) => ({ gcCobroId: String(x.gc_cobro_id), cliente: Number(x.cliente), incidencia: x.incidencia == null ? null : Number(x.incidencia), estado: String(x.estado), total: Number(x.total),
     serie: String(x.serie ?? '1'), serieFactura: str(x.serie_factura), origen: str(x.origen_clave),
     concepto: str(x.concepto), texto: x.texto == null ? null : String(x.texto), base: x.base == null ? null : Number(x.base), retiradaAt: str(x.retirada_at),
+    ...(str(x.texto_factura) ? { textoFactura: str(x.texto_factura) } : {}),
     ...(x.precio != null ? { cantidad: Number(x.cantidad ?? 1), precio: Number(x.precio), retencionCent: Number(x.retencion_cent ?? 0) } : {}) }))
 }
 
@@ -258,9 +273,12 @@ export async function leerIncidenciasMesCegid(companyId: string, mes: string): P
   return { incidencias: (r.incidencias as IncidenciaCegid[] | undefined) ?? [], frase: String(r.frase ?? 'Leído de Cegid.') }
 }
 
-/** Q10 · respuesta 4 · «Confirmar»: el concepto de Cegid de un cobro suelto o de una suscripción fuera de la tabla. */
-export async function elegirConceptoCegid(companyId: string, que: 'cobro' | 'suscripcion', gcId: string, concepto: string): Promise<string> {
-  const r = await rpc<Fila | null>('conta_cegid_elegir_concepto', { p_company: companyId, p_que: que, p_gc_id: gcId, p_concepto: concepto })
+/**
+ * Q10 · respuesta 4 · «Confirmar»: el concepto de Cegid de un cobro suelto o de una suscripción fuera de la tabla.
+ * R21t · `texto`: el «Texto en la factura» (lo que ve el cliente en la línea); null o vacío: el nombre del concepto.
+ */
+export async function elegirConceptoCegid(companyId: string, que: 'cobro' | 'suscripcion', gcId: string, concepto: string, texto: string | null = null): Promise<string> {
+  const r = await rpc<Fila | null>('conta_cegid_elegir_concepto', { p_company: companyId, p_que: que, p_gc_id: gcId, p_concepto: concepto, p_texto: texto })
   return String(r?.frase ?? `Confirmado: va al concepto ${concepto} de Cegid.`)
 }
 

@@ -51,6 +51,29 @@ describe('R24 · el recibo del mes: un recibo por cliente, con un solo estado', 
   })
 })
 
+describe('A19c · la cuota anulada en GoCardless («cancelled») no es deuda en la lista del mes', () => {
+  const DIC = '2026-12'
+  const gcDic = (partyId: string, id: string, estadoGc: string, euros: number) =>
+    ({ partyId, via: 'gocardless' as const, id, clase: claseDeGoCardless(estadoGc, DIC), cent: Math.round(euros * 100), fecha: '2026-12-04', motivo: null, concepto: null })
+  it('desde diciembre, «cancelled» es anulada; «failed» sigue devuelta y el rechazo del cliente, sin cargo; noviembre, como estaba', () => {
+    expect([claseDeGoCardless('cancelled', DIC), claseDeGoCardless('failed', DIC), claseDeGoCardless('customer_approval_denied', DIC), claseDeGoCardless('cancelled', NOV)])
+      .toEqual(['anulada', 'devuelto', 'sin_cargo', 'sin_cargo'])
+  })
+  it('una cobrada y dos anuladas: el recibo está cobrado, sin nada devuelto ni «sin cargo», y las anuladas siguen en sus líneas', () => {
+    const r = recibosDelMes(DIC, [gcDic('p1', 'PM1', 'paid_out', 53), gcDic('p1', 'PM2', 'cancelled', 53), gcDic('p1', 'PM3', 'cancelled', 18.15)]).recibos[0]
+    expect([r.estado, r.cobradoCent, r.devueltoCent, r.sinCargo, r.devueltoEl, r.lineas.map((l) => l.clase)])
+      .toEqual(['cobrado', 5300, 0, false, null, ['cobrado', 'anulada', 'anulada']])
+  })
+  it('una anulada y una fallida: el recibo está devuelto solo por la fallida', () => {
+    const r = recibosDelMes(DIC, [gcDic('p1', 'PM1', 'failed', 60.5), gcDic('p1', 'PM2', 'cancelled', 24.2)]).recibos[0]
+    expect([r.estado, r.devueltoCent]).toEqual(['devuelto', 6050])
+  })
+  it('solo anuladas: el recibo está anulado, sin cifras', () => {
+    const r = recibosDelMes(DIC, [gcDic('p1', 'PM2', 'cancelled', 24.2)]).recibos[0]
+    expect([r.estado, r.previstoCent + r.mandadoCent + r.cobradoCent + r.devueltoCent, r.sinCargo]).toEqual(['anulado', 0, false])
+  })
+})
+
 describe('R24 · los cambios de estado', () => {
   it('cada paso permitido, y ninguno más', () => {
     const si = ESTADOS.flatMap((de) => ESTADOS.filter((a) => puedePasar(de, a)).map((a) => `${de}→${a}`))

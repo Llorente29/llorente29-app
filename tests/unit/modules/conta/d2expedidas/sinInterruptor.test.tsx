@@ -18,8 +18,9 @@ const nada = () => {}
 const pestana: PestanaDeTrabajo = { id: 'p', activa: true, ponerNombre: nada, ponerCambios: nada, esDeEstaPestana: () => true }
 const hoy = <div className="s-pagina"><h1>Facturas</h1><table><tbody><tr><td>A-1</td></tr></tbody></table></div>
 const nueva = <div className="pl-exp-lista">Facturas expedidas</div>
-const en = (url: string, x: ReactNode, conPestana = true) => {
-  _reiniciarParaPruebas()
+// D6 · De fábrica es el nuevo; `elegido` es lo que la persona eligió (si eligió algo).
+const en = (url: string, x: ReactNode, conPestana = true, elegido?: 'hoy' | 'nuevo') => {
+  _reiniciarParaPruebas(elegido)
   return renderToStaticMarkup(<MemoryRouter initialEntries={[url]}>{conPestana ? <PestanaContexto.Provider value={pestana}>{x}</PestanaContexto.Provider> : x}</MemoryRouter>)
 }
 
@@ -27,8 +28,11 @@ describe('D2 · EnPielNueva', () => {
   it('fuera del núcleo, la de hoy tal cual (aunque se pida el aspecto nuevo)', () => {
     expect(en('/conta/ventas/facturas?aspecto=nuevo', <EnPielNueva hoy={hoy} nueva={nueva} />, false)).toBe(en('/conta/ventas/facturas', hoy, false))
   })
-  it('en una pestaña del núcleo sin el aspecto nuevo, la de hoy tal cual', () => {
-    expect(en('/conta/ventas/facturas', <EnPielNueva hoy={hoy} nueva={nueva} />)).toBe(en('/conta/ventas/facturas', hoy))
+  it('en una pestaña del núcleo sin haber elegido nada, la nueva (D6: de fábrica)', () => {
+    expect(en('/conta/ventas/facturas', <EnPielNueva hoy={hoy} nueva={nueva} />)).toBe('<div class="pl-exp-lista">Facturas expedidas</div>')
+  })
+  it('en una pestaña del núcleo con el aspecto anterior elegido, la de hoy tal cual', () => {
+    expect(en('/conta/ventas/facturas', <EnPielNueva hoy={hoy} nueva={nueva} />, true, 'hoy')).toBe(en('/conta/ventas/facturas', hoy, true, 'hoy'))
     expect(en('/conta/ventas/facturas?aspecto=hoy', <EnPielNueva hoy={hoy} nueva={nueva} />)).toBe(en('/conta/ventas/facturas?aspecto=hoy', hoy))
   })
   it('en una pestaña del núcleo con el aspecto nuevo, la de la piel', () => {

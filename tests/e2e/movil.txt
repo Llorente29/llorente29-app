@@ -1,0 +1,11 @@
+# Las pruebas e2e que corren TAMBIÉN en móvil (390 × 844). Las demás, solo en
+# ordenador (1440 × 900). Una carpeta o un fichero de tests/e2e por línea.
+# Julio, 09/12 (reducir minutos de Actions): «la de móvil solo en las pantallas
+# marcadas como de móvil». Añade aquí la pantalla que se use desde el móvil.
+#
+# La rápida de pantallas: cada pantalla de Sumied una vez, también en móvil.
+tests/e2e/conta/humo
+# Lo que se usa desde el teléfono: el autoconteo, el fichaje y el reparto.
+tests/e2e/inventario
+tests/e2e/laboral/l1a-fichar.spec.ts
+tests/e2e/reparto

@@ -214,6 +214,8 @@ export const CONTA = {
     adminInformeAccesos: 'administracion/informe-accesos',
     /** Usuarios y entrada (06/12) · Administración › Configuración: la dirección del despacho (<dirección>.sumied.com). */
     adminConfiguracion: 'administracion/configuracion',
+    /** E7a · Despacho › Empresas: las empresas del despacho, con su ficha (maqueta E7, estado 3). */
+    despachoEmpresas: 'despacho/empresas',
     /** Un área de Libros y su primera acción (C05). */
     librosArea: 'libros/:area',
     /** Una acción de un área de Libros (C05): balance, sumas y saldos, libro registro… */
@@ -289,6 +291,8 @@ export const CONTA = {
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
+    /** E9b · Facturación › «Recibos y cobros» (maqueta E9): lo que cada cliente tiene que pagar en el mes y cómo va su cobro. */
+    recibosCobros: 'ventas/recibos-y-cobros',
     /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
     importarEmpresa: 'administracion/importacion-empresa',
     /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */
@@ -544,6 +548,8 @@ export const rutaFacturasCuotas = (empresa?: string | null, mes?: string | null)
   const t = q.toString()
   return `${rutaConta(CONTA.rutas.facturasCuotas)}${t ? `?${t}` : ''}`
 }
+/** E9b · «Recibos y cobros». */
+export const rutaRecibosCobros = (): string => rutaConta(CONTA.rutas.recibosCobros)
 export const rutaFacturarMes = (empresa?: string | null, mes?: string | null): string => {
   const q = new URLSearchParams()
   if (empresa) q.set('empresa', empresa)

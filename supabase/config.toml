@@ -194,6 +194,11 @@ verify_jwt = true
 [functions.conta-cegid-leer]
 verify_jwt = true
 
+# (09/12) conta-erp10-empresas · E7b. La lista de empresas del despacho en ERP10 (API DiezERP): «Probar» y «Leer la
+# lista de ERP10 ahora». Solo lee de ERP10; con la sesión de quien pulsa (administrador del despacho).
+[functions.conta-erp10-empresas]
+verify_jwt = true
+
 # (30/11) conta-cp-buscar · R23h. El código postal que falta, en el callejero de CartoCiudad (IGN), como propuesta.
 # Con la sesión de quien pulsa (administrador o encargado).
 [functions.conta-cp-buscar]
@@ -448,6 +453,16 @@ verify_jwt = false
 [functions.conta-crm-aviso]
 verify_jwt = false
 
+# CW1 · CRM · WhatsApp: llama Meta (firma X-Hub-Signature-256) o el repaso (x-cron-secret), sin sesión.
+[functions.conta-crm-wa-webhook]
+verify_jwt = false
+
+[functions.conta-crm-wa-enviar]
+verify_jwt = false
+
+[functions.conta-crm-correo-gmail]
+verify_jwt = false
+
 [functions.conta-gocardless-aviso]
 verify_jwt = false
 
@@ -519,3 +534,6 @@ verify_jwt = true
 # empresa» de ERP10, cada empresa dada de alta INACTIVA en el despacho. Con la sesión de quien importa.
 [functions.conta-importar-empresa]
 verify_jwt = true
+
+[functions.conta-crm-bitrix-copia]
+verify_jwt = false

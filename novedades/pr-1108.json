@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1108-1",
+  "pr": 1108,
+  "fecha": "2026-12-11T06:27:41Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "un cobro del banco que paga una factura ya hecha (en Sumied o en ERP10) dice «paga la factura …», no se vuelve a facturar y solo da por pagadas las cuotas que esa factura cubre.",
+  "ruta": null
+ }
+]

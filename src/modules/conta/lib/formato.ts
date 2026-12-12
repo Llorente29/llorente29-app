@@ -55,16 +55,6 @@ export function listaPorcentajes(ps: number[]): string {
   return `${t.slice(0, -1).join(', ')} y ${t[t.length - 1]}`
 }
 
-/**
- * Un instante → «08/12 10:02», en la hora de Madrid, con sus dos cifras (como diaMesCorto). Intl en español
- * pide «2-digit» y aun así da «8/12, 10:02» al llevar la hora (ICU): se arma a mano.
- */
-export function diaYHora(iso: string | Date): string {
-  const p = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(iso))
-  const v = (t: string) => p.find((x) => x.type === t)?.value ?? ''
-  return `${v('day').padStart(2, '0')}/${v('month').padStart(2, '0')} ${v('hour').padStart(2, '0')}:${v('minute').padStart(2, '0')}`
-}
-
 /** Hoy en Madrid, 'YYYY-MM-DD' (regla 4: la hora de servicio es la de Madrid). */
 export function hoyEnMadrid(ahora: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(ahora)

@@ -9,6 +9,7 @@
 import { useState, type ReactNode } from 'react'
 import { avisoPasoDos, euros, mesLargo, type Caso, type Cuadre, type Pasos, type SerieCegid } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { buscarConceptos, type Accion } from './armar'
+import { avisoErp10, MAX_TEXTO_FACTURA } from './textoFactura'
 import { exportarTabla } from '@/modules/conta/ui/tabla/exportar'
 import type { Cuenta555 } from '@/modules/conta/services/cegidService'
 import { ElegirSuplido } from '../r23m/ElegirSuplido'
@@ -47,7 +48,8 @@ export interface PropsFacturarMes {
   frases: Readonly<Record<string, Frase>>
   /** R23t · Los conceptos de QBO para «Otro concepto», los más usados primero (conceptosParaElegir). */
   conceptos: readonly { codigo: string; nombre: string; serie?: string; usos?: number }[]
-  alAccion: (clave: string, accion: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string }) => void
+  /** R21t · `textoFactura`: el «Texto en la factura» de un concepto elegido (vacío: el nombre del concepto). */
+  alAccion: (clave: string, accion: Accion, aMano?: { concepto?: string; cliente?: number; titular?: string; cuenta?: string; texto?: string; nota?: string; textoFactura?: string }) => void
   /** R23m · Las 555 de la empresa y la siguiente libre, para «Es un suplido recibido». */
   cuentas555?: { cuentas: readonly Cuenta555[]; siguiente: string | null } | null
   alDeshacer: (clave: string) => void
@@ -129,6 +131,8 @@ export function FacturarMes(p: PropsFacturarMes) {
   const [suplido, setSuplido] = useState<Record<string, { titular: string; cuenta: string }>>({})
   // R23n · «Factura simplificada»: el texto de su línea (sale en la factura) y la nota interna (no sale), por caso.
   const [simpl, setSimpl] = useState<Record<string, { texto: string; nota: string }>>({})
+  // R21t · «Texto en la factura» de un concepto elegido, por caso (sin tocar: el propuesto).
+  const [textos, setTextos] = useState<Record<string, string>>({})
   // A07 · «Está bien así, facturar»: antes de guardarlo se enseña cómo sale (base, IVA, retención y total), por caso.
   const [confirmar, setConfirmar] = useState<Set<string>>(new Set())
   // A09 · «Repartir en varias líneas», abierto a mano (sin propuesta), por caso.
@@ -172,6 +176,22 @@ export function FacturarMes(p: PropsFacturarMes) {
     // A09 · El botón que guarda lo escrito a mano (ya abiertas sus casillas).
     const guardaAMano = (a: Accion) => escribiendo.has(c.clave) && ['atar_a_mano', 'facturar_a_mano', 'concepto_a_mano'].includes(a.efecto.que)
     const algunoGuarda = c.acciones.some(guardaAMano)
+    // R21t · Un caso que se resuelve eligiendo concepto («Sí, con el …» u «Otro concepto»): lleva «Texto en la factura», ya
+    // escrito con el de GoCardless legible. Con propuesta, se ve desde el principio; sin ella, al abrir «Otro concepto».
+    const conTexto = c.acciones.find((a) => a.efecto.que === 'concepto' || a.efecto.que === 'concepto_a_mano')
+    const textoPropuesto = conTexto && (conTexto.efecto.que === 'concepto' || conTexto.efecto.que === 'concepto_a_mano') ? conTexto.efecto.texto ?? '' : ''
+    const texto = textos[c.clave] ?? textoPropuesto
+    const verTexto = !!conTexto && abierto && porDecidir(c) && (c.acciones.some((a) => a.efecto.que === 'concepto') || escribiendo.has(c.clave))
+    const aviso = verTexto && !conSumied ? avisoErp10(texto) : null
+    const campoTexto = verTexto && (
+      <label className="r21t-texto" data-prueba="texto-factura-campo">
+        <span className="r21t-etiqueta">Texto en la factura</span>
+        <input type="text" aria-label="Texto en la factura" data-prueba="texto-factura" maxLength={MAX_TEXTO_FACTURA} value={texto} disabled={ocupado}
+          placeholder="Vacío: la línea lleva el nombre del concepto" onChange={(e) => setTextos((m) => ({ ...m, [c.clave]: e.target.value }))} />
+        <span className="r21t-ayuda">Es lo que verá el cliente. El concepto decide la cuenta y la serie.</span>
+        {aviso && <span className="r21t-aviso" data-prueba="texto-factura-erp10">{aviso}</span>}
+      </label>
+    )
     return (
       <div key={c.clave} id={`r21-caso-${c.clave}`} className="r21-caso" data-prueba="caso" data-clave={c.clave} data-tipo={c.tipo} data-estado={c.resuelto ? 'resuelto' : c.estado}>
         <div className="r21-tipo" data-antes={c.deMesAnterior ? 'si' : undefined}>
@@ -203,6 +223,8 @@ export function FacturarMes(p: PropsFacturarMes) {
                     <option value="">{lista.length ? `Concepto… (${lista.length})` : 'Ningún concepto con esas palabras'}</option>
                     {lista.map((o) => <option key={o.codigo} value={o.codigo}>{o.codigo} · {o.nombre}</option>)}
                   </select>
+                  {/* R21t · Debajo del concepto y de su misma anchura. */}
+                  {campoTexto}
                 </span>
               )
             })()}
@@ -212,6 +234,8 @@ export function FacturarMes(p: PropsFacturarMes) {
             )}
           </div>
         )}
+        {/* R21t · Con propuesta y sin abrir «Otro concepto»: el texto, solo, con la misma anchura. */}
+        {campoTexto && !(c.aMano && escribiendo.has(c.clave)) && <div className="r21-elegir"><span className="r21-concepto">{campoTexto}</span></div>}
         {puedeRepartir && !repartiendo && (
           <div className="r21-acciones">
             <button type="button" className="r21-accion" data-prueba="repartir-abrir" disabled={ocupado}
@@ -288,8 +312,14 @@ export function FacturarMes(p: PropsFacturarMes) {
                     return
                   }
                   const aManoEs = ['atar_a_mano', 'facturar_a_mano', 'concepto_a_mano'].includes(a.efecto.que)
-                  if (aManoEs && !escribiendo.has(c.clave)) { setEscribiendo((x) => new Set(x).add(c.clave)); return }
-                  p.alAccion(c.clave, a, { concepto: escrito.concepto || undefined, cliente: escrito.cliente ? Number(escrito.cliente) : undefined })
+                  if (aManoEs && !escribiendo.has(c.clave)) {
+                    // R21t · «Otro concepto» se abre con el concepto por defecto ya elegido (el 0039, si no hay propuesta o es el 0039).
+                    const porDefecto = a.efecto.que === 'concepto_a_mano' ? a.efecto.porDefecto ?? null : null
+                    if (porDefecto && !escrito.concepto && p.conceptos.some((o) => o.codigo === porDefecto)) setAMano((m) => ({ ...m, [c.clave]: { ...escrito, concepto: porDefecto } }))
+                    setEscribiendo((x) => new Set(x).add(c.clave)); return
+                  }
+                  p.alAccion(c.clave, a, { concepto: escrito.concepto || undefined, cliente: escrito.cliente ? Number(escrito.cliente) : undefined,
+                    ...(a.efecto.que === 'concepto' || a.efecto.que === 'concepto_a_mano' ? { textoFactura: texto } : {}) })
                 }}>{a.efecto.que === 'suplido_recibido' && suplido[c.clave] ? 'Guardar: es un suplido recibido' : a.efecto.que === 'simplificada' && simpl[c.clave] ? 'Guardar: factura simplificada'
                   : guardaAMano(a) ? (a.efecto.que === 'facturar_a_mano' ? (a.efecto.cliente == null ? 'Facturar a este cliente' : 'Facturar con este concepto') : a.efecto.que === 'atar_a_mano' ? 'Unir a este cliente' : 'Confirmar este concepto') : a.texto}</button>
             ))}

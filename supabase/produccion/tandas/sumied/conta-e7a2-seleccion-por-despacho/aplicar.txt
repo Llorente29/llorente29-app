@@ -1,0 +1,14 @@
+# E7a2 · «Selección de empresa» por despacho y para 1.000 empresas (08/12). Rama conta/e7a2-seleccion-por-despacho.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1610  AÑADE dos funciones: conta_seleccion_empresas_de (la lista de un despacho de quien entra, con sus despachos y
+#         las cuentas que cuelgan de ellos) y _conta_es_mi_despacho. No cambia nada que exista.
+#   1611  CAMBIA EN CALIENTE dos funciones, con la misma firma, declaradas en la cabecera, con prueba de staging y respaldo:
+#         conta_seleccion_empresas() (llama a la nueva con nulo) y _conta_empresa_en_mi_lista (la estrella vale en
+#         cualquier despacho suyo).
+#   Ninguna cambia filas ni está en el camino del pedido. No piden «autorizo».
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/e7a2-seleccion-por-despacho.sql
+supabase/migrations/20261216T1610_e7a2_seleccion_por_despacho.sql
+supabase/migrations/20261216T1611_e7a2_seleccion_una_sola_lista.sql

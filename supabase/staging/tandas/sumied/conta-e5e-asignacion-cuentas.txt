@@ -1,0 +1,5 @@
+# E5e · Asignación de cuentas por empresa (0100: añade la tabla, su siembra y sus funciones, y cambia dónde buscan su
+# cuenta el 303, el pago de los modelos y la factura emitida; se puede pasar dos veces). La prueba, detrás. Va después de
+# la tanda de la E5d.
+supabase/migrations/20261217T0100_e5e_asignacion_cuentas.sql
+supabase/staging/sql/20261217_e5e_asignacion_cuentas_prueba.sql

@@ -10,6 +10,7 @@
 //   · el cierre del mes anterior (fuenteCierre + pasosCierre, como el Libro).
 // Lo que falla en una pieza se dice en esa pieza; no tumba el Inicio.
 
+import { leerParametrosEfectivos } from '@/modules/conta/services/parametrosEfectivosService'
 import { tabla, mensaje } from '@/modules/conta/services/bd'
 import { pasadasSolas } from '@/modules/conta/services/pasadaSolaService'
 import { saldosCuentas, aSaldoCuenta, movimientoIva } from '@/modules/conta/services/librosService'
@@ -120,11 +121,14 @@ export function ayerEnMadrid(hoy: string): string {
 
 /** Los modelos que presenta la empresa y cómo declara el IVA; null si aún no tiene perfil fiscal. */
 export async function perfilFiscal(companyId: string): Promise<PerfilFiscal | null> {
-  const { data, error } = await tabla('company_tax_profile').select('vat_period, tax_forms, sii').eq('company_id', companyId).maybeSingle()
+  const [{ data, error }, ef] = await Promise.all([
+    tabla('company_tax_profile').select('vat_period, tax_forms').eq('company_id', companyId).maybeSingle(),
+    leerParametrosEfectivos(companyId),   // E5b2: el SII efectivo (el suyo o el del despacho)
+  ])
   if (error) throw new Error(mensaje('No se han podido leer tus impuestos', error))
   if (!data) return null
-  const f = data as { vat_period: string | null; tax_forms: string[] | null; sii: boolean | null }
-  return { modelos: f.tax_forms ?? [], periodoIva: f.vat_period === 'monthly' ? 'monthly' : f.vat_period === 'quarterly' ? 'quarterly' : null, sii: f.sii === true }
+  const f = data as { vat_period: string | null; tax_forms: string[] | null }
+  return { modelos: f.tax_forms ?? [], periodoIva: f.vat_period === 'monthly' ? 'monthly' : f.vat_period === 'quarterly' ? 'quarterly' : null, sii: ef.sii }
 }
 
 /** Las facturas recibidas para revisar (las de N22 «Para mirar») de los últimos 12 meses: el recorrido de Asientos › Recibida. */

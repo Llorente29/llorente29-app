@@ -1,0 +1,19 @@
+{
+ "_que": "CRT01 · Certificados y notificaciones (2125) sobre el CRM ya aplicado (1830, 1955, 2010) · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: no en producción. La 2125 solo añade tablas y funciones conta_cert_* nuevas y un trabajo de pg_cron. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-11T21:08Z",
+ "tanda": {
+  "supabase/migrations/20261211T2125_crt01_certificados.sql": "cc75872717e89966f28ffb072c918c54"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

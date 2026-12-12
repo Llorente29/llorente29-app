@@ -1,0 +1,16 @@
+# CRM05 · Las tareas buenas del CRM y los comentarios internos (proyecto «CRM y Renta», entrega 1: la base). Rama
+# claude/project-thread-we7evn. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2010  AÑADE: columnas nuevas de conta_crm_tarea (admiten nulos o traen valor por defecto: no se reescribe ninguna
+#         fila), dos de conta_crm_aviso, las tablas de personas, listas, dependencias, tiempo, recordatorios y
+#         plantillas de tarea, y la pieza común de comentarios (conta_crm_comentario, conta_crm_lectura,
+#         conta_crm_archivo) con el bucket privado conta-crm; las funciones de la pantalla y el trabajo de pg_cron
+#         conta-crm-tareas (cada minuto).
+#         CAMBIA EN CALIENTE conta_crm_tarea (declarado en su cabecera, prueba 20261211_crm05_tareas_prueba.sql): sus
+#         dos políticas suman «la encargué yo» y «colaboro / observo», y dos disparadores nuevos cuadran el estado con
+#         hecha_at / archivado_at y escriben las líneas del chat. Lo que hoy escribe hecha_at (automatizaciones, CW2,
+#         CW5) sigue igual.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm05-tareas.sql
+supabase/migrations/20261211T2010_crm05_tareas.sql

@@ -9,6 +9,8 @@
 //     lectura. No se vuelve a enseñar.
 //   · { accion: 'leer', empresa } — «Leer ahora» (una persona) o la lectura
 //     de cada noche (cabecera x-cron-secret = CRON_SECRET, sin sesión).
+//     E9e (10/12): cada lectura pasa también K14 (lo cobrado por el banco)
+//     antes de rehacer los recibos del mes.
 //
 // Aquí solo se lee y se escribe la base: QUÉ se escribe lo deciden los
 // núcleos puros, con sus pruebas (tests/unit/modules/conta/gestoria):
@@ -31,6 +33,7 @@ import { comprobarCifras } from './cifras.ts'
 import { refDeFicha } from '../_shared/crm/ficha.ts'
 import { jsPDF } from 'npm:jspdf@4.2.1'
 import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
+import { pasadaCobrosServidor } from '../_shared/cobro/porBancoBd.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 
 const json = (status: number, body: unknown) =>
@@ -299,6 +302,18 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
     try {
       dif.diferencias.push(...await comprobarCifras(db, cuenta, empresa, hoy))
     } catch (e) { console.error(JSON.stringify({ r20: 'cifras_no', empresa, error: e instanceof Error ? e.message : String(e) })) }
+    // E9e · K14 corre solo: lo cobrado por el banco, casado con su cliente y con las cuotas devueltas que paga, con lo que se
+    // acaba de leer de GoCardless y ANTES de rehacer los recibos del mes (así la lista y «Te deben» ya lo cuentan). El mismo
+    // motor que la app (_shared/cobro/porBancoBd.ts). Un fallo aquí no tumba la lectura: queda en el registro.
+    {
+      const k14 = await pasadaCobrosServidor(async <T,>(nombre: string, args: Record<string, unknown>) => {
+        const { data, error } = await db.rpc(nombre, args)
+        if (error) throw new Error(`${nombre}: ${error.message}`)
+        return data as T
+      }, empresa)
+      if (k14.error) console.error(JSON.stringify({ e9e: 'k14_no', empresa, error: k14.error }))
+      else console.log(JSON.stringify({ e9e: 'k14', empresa, ...(k14.resumen ?? { aplica: false }) }))
+    }
     // R24 · paso 1 · Los recibos del mes (conta_recibo_control), rehechos con lo que se acaba de leer: el mes de hoy y el
     // siguiente (lo que GoCardless tiene programado). Un fallo aquí no tumba la lectura: queda en el registro.
     {

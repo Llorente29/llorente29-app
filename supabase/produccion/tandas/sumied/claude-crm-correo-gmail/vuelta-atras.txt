@@ -1,0 +1,4 @@
+# CW2 · la vuelta atrás: deja el canal como lo dejó la CW1 (quita buzones, correos, columnas y funciones nuevas; las
+# tres cambiadas vuelven a su texto). Para si hay un buzón conectado con correos guardados.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-correo-gmail.sql
+supabase/vuelta-atras/20261211T0720_cw2_crm_correo.down.sql

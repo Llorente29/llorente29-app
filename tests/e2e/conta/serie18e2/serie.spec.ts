@@ -10,6 +10,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import { entrarComo, enCarril } from '../sesion'
 import { abierta, NUCLEO } from '../k02/comun'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
+
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -18,13 +23,12 @@ const FACTURA = enCarril('c0f14000-0000-4000-8000-0000000000f3')
 const ficha = (page: Page) => page.locator('.k-zona[data-activa="si"] [data-prueba="ficha-recibida-nucleo"]')
 
 async function entrar(page: Page) {
-  await entrarComo(page, NUCLEO.email)
+  await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${RESTAURANTE}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${RESTAURANTE}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${RESTAURANTE}`))
+  await expect(empresaAbierta(page)).toContainText(RESTAURANTE, { timeout: 30_000 })
   await abierta(page, 'Inicio')
 }
 

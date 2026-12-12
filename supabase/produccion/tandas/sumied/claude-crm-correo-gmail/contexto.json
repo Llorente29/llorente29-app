@@ -1,0 +1,19 @@
+{
+ "_que": "CW2 · El correo del CRM · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: la 0720 añade la tabla conta_crm_canal_buzon, columnas que admiten nulos en conta_crm_canal_mensaje y conta_crm_canal_conversacion (vacías en producción hasta que haya WhatsApp conectado) y funciones nuevas; reemplaza con la misma firma tres funciones de la CW1. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-11T06:16Z",
+ "tanda": {
+  "supabase/migrations/20261211T0720_cw2_crm_correo.sql": "68bacfbf10ad4be87a6dac908884ad30"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

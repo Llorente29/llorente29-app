@@ -25,6 +25,11 @@ import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
+
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -52,16 +57,15 @@ async function rest<T>(s: Sesion, ruta: string, cuerpo?: unknown): Promise<T> {
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => {
     window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas')
     for (const k of Object.keys(window.localStorage)) if (k.startsWith('folvy.conta.nucleo.reparto.')) window.localStorage.removeItem(k)
   })
-  await page.getByRole('button', { name: /Cambiar de empresa o de ejercicio/ }).click()
-  await page.getByRole('group', { name: 'Empresa y ejercicio' }).getByRole('button', { name: new RegExp(`^${GESTORIA}`) }).click()
-  await expect(page.getByRole('button', { name: new RegExp(`^${GESTORIA}`) })).toBeVisible({ timeout: 30_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
+  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
   await abierta(page, 'Inicio')
   return s
 }
@@ -90,8 +94,11 @@ async function escribirAMano(page: Page, t: number, numero: string, gasto: { esc
   await ficha(page).locator('#kf-cuenta-0').fill(gasto.escribir)
   await page.getByRole('option', { name: new RegExp(`^${gasto.cuenta} · `) }).click()
   // El local, con su lupa (K11b · 4): «Común» e Intro; apagada (sin locales), no se toca.
+  // F25 · Apagada, la casilla no existe (K13r: Local solo sale si la empresa lo tiene encendido), e isEditable() espera a
+  // que exista: se colgaba hasta el tiempo máximo (e2e 48347543782, 98:74). Antes pasaba solo cuando la ficha aún pintaba
+  // el Local inventado mientras llegaba la analítica.
   const local = ficha(page).getByRole('textbox', { name: 'Local', exact: true })
-  if (await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
+  if (await local.count() && await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
   await ficha(page).getByRole('checkbox', { name: 'Guardarla sin documento' }).check()
   await ficha(page).getByRole('textbox', { name: 'Por qué no tiene documento' }).fill('Prueba e2e K06: escrita a mano, sin documento')
 }

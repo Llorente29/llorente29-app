@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1094-1",
+  "pr": 1094,
+  "fecha": "2026-12-10T14:38:59Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "antes de emitir, Sumied trae de ERP10 lo hecho fuera y lee su numeración; arriba dice «ERP10 leído hoy a las HH:MM · 1 factura hecha fuera traída (2026/2/37)».",
+  "ruta": null
+ },
+ {
+  "id": "1094-2",
+  "pr": 1094,
+  "fecha": "2026-12-10T14:38:59Z",
+  "producto": "sumied",
+  "apartado": "Avisos al emitir",
+  "frase": "si ERP10 no contesta, aviso rojo y no se emite; si su facturación tiene algo aún sin contabilizar, se dice en ámbar.",
+  "ruta": null
+ },
+ {
+  "id": "1094-3",
+  "pr": 1094,
+  "fecha": "2026-12-10T14:38:59Z",
+  "producto": "sumied",
+  "apartado": "Facturas de venta",
+  "frase": "las rectificativas de QBO van en la serie 2 de ERP10 (la siguiente, la 2/38), siempre con ERP10 leído hace menos de 30 minutos.",
+  "ruta": null
+ }
+]

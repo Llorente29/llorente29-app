@@ -1,0 +1,48 @@
+/* src/modules/conta/crm/comentarios/comentarios.css
+ *
+ * CRM05 · El chat interno (tarea, conversación, ficha). Solo tokens del patrón (--s-*).
+ * Variante «nota»: el fondo de duda (amarillo suave), para que una nota interna no se confunda nunca con un correo.
+ */
+.cmt { display: flex; flex-direction: column; min-height: 0; height: 100%; font-family: var(--s-letra); font-size: var(--s-t-s); color: var(--s-tinta); }
+.cmt, .cmt * { box-sizing: border-box; }
+.cmt button { font: inherit; }
+.cmt-lista { flex: 1; overflow-y: auto; display: grid; gap: var(--s-2); align-content: start; padding: var(--s-3); min-height: 120px; }
+.cmt-vacio { color: var(--s-apoyo); padding: var(--s-3); text-align: center; }
+.cmt-error { background: var(--s-falta-fondo); color: var(--s-falta); border-radius: var(--s-radio-boton); padding: 6px var(--s-2); }
+.cmt-gris { color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.cmt-sistema { color: var(--s-apoyo); font-size: var(--s-t-xs); text-align: center; padding: 2px var(--s-2); }
+.cmt-raya { display: flex; align-items: center; gap: var(--s-2); color: var(--s-falta); font-size: var(--s-t-xs); font-weight: var(--s-peso-fuerte); }
+.cmt-raya::before, .cmt-raya::after { content: ''; flex: 1; border-top: 1px solid var(--s-falta); }
+.cmt-msg { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-2) var(--s-3); position: relative; }
+.cmt-msg[data-mio='true'] { border-color: var(--s-accion-borde); }
+.cmt[data-variante='nota'] .cmt-msg { background: var(--s-duda-fondo); border-color: var(--s-duda-fondo); }
+.cmt-msg header { display: flex; gap: var(--s-2); align-items: baseline; }
+.cmt-msg header time { color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.cmt-acciones { margin-left: auto; display: none; gap: 2px; }
+.cmt-msg:hover .cmt-acciones, .cmt-msg:focus-within .cmt-acciones { display: inline-flex; }
+.cmt-acciones button { border: 0; background: transparent; color: var(--s-apoyo); cursor: pointer; padding: 2px 4px; border-radius: var(--s-radio-boton); }
+.cmt-acciones button:hover { background: var(--s-suave); color: var(--s-tinta); }
+.cmt-emojis { position: relative; display: inline-flex; }
+.cmt-emojis-menu { display: none; position: absolute; right: 0; top: 100%; z-index: 5; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-boton); box-shadow: var(--s-sombra); padding: 2px; white-space: nowrap; }
+.cmt-emojis:hover .cmt-emojis-menu, .cmt-emojis:focus-within .cmt-emojis-menu { display: flex; }
+.cmt-texto { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: var(--s-interlinea); }
+.cmt-texto mark { background: var(--s-accion-suave); color: var(--s-accion-encima); border-radius: 3px; padding: 0 2px; font-weight: var(--s-peso-medio); }
+.cmt-cita { margin: 4px 0 0; padding: 2px var(--s-2); border-left: 3px solid var(--s-borde-control); color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.cmt-archivos { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: var(--s-1); }
+.cmt-archivo { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--s-borde-decorativo); background: var(--s-suave); border-radius: var(--s-radio-pildora); padding: 2px 8px; cursor: pointer; color: var(--s-tinta); font-size: var(--s-t-xs); }
+.cmt-archivo button { border: 0; background: transparent; cursor: pointer; padding: 0; color: var(--s-apoyo); }
+.cmt-reacciones { display: flex; gap: 4px; margin-top: var(--s-1); }
+.cmt-reacciones button { border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); border-radius: var(--s-radio-pildora); padding: 0 6px; cursor: pointer; font-size: var(--s-t-xs); }
+.cmt-reacciones button[data-mia='true'] { border-color: var(--s-accion); background: var(--s-accion-suave); }
+.cmt-escribir { border-top: 1px solid var(--s-borde-decorativo); padding: var(--s-2) var(--s-3); display: grid; gap: var(--s-1); position: relative; background: var(--s-superficie); }
+.cmt-escribir textarea { width: 100%; resize: vertical; min-height: 44px; border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-boton); padding: 6px var(--s-2); font: inherit; color: inherit; }
+.cmt[data-variante='nota'] .cmt-escribir textarea { background: var(--s-duda-fondo); }
+.cmt-contexto { display: flex; gap: var(--s-2); align-items: center; color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.cmt-contexto button { margin-left: auto; border: 0; background: transparent; cursor: pointer; color: var(--s-apoyo); }
+.cmt-sugeridas { position: absolute; bottom: 100%; left: var(--s-3); z-index: 6; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-boton); box-shadow: var(--s-sombra); display: grid; min-width: 240px; overflow: hidden; }
+.cmt-sugeridas button { text-align: left; border: 0; background: transparent; padding: 6px var(--s-2); cursor: pointer; color: inherit; }
+.cmt-sugeridas button:first-child, .cmt-sugeridas button:hover { background: var(--s-accion-suave); }
+.cmt-pie { display: flex; gap: var(--s-2); align-items: center; }
+.cmt-boton { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); color: var(--s-tinta); border-radius: var(--s-radio-boton); padding: 4px 10px; cursor: pointer; font-size: var(--s-t-s); }
+.cmt-boton:disabled { opacity: .55; cursor: default; }
+.cmt-boton.principal { background: var(--s-accion); border-color: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-fuerte); }

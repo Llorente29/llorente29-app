@@ -1,0 +1,4 @@
+# R21t · la vuelta atrás: vuelve conta_cegid_elegir_concepto de cuatro parámetros (de su respaldo, byte a byte) y se van las
+# dos columnas texto_factura. Antes de fusionar (conta-cegid-mandar de esta rama las lee y escribe).
+cuenta: scripts/conta/produccion/cuentas/r21t-texto-factura.sql
+supabase/vuelta-atras/20261212T0506_r21t_texto_en_la_factura.down.sql

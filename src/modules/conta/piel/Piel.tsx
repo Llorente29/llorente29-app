@@ -9,15 +9,14 @@
 //     toca nada: Sumied queda exactamente como hoy.
 //   · CintaSegunPiel: la cinta plegable (como Office): con el aspecto nuevo, la cinta de siempre dentro de su caja
 //     plegable; sin él, la cinta de siempre, tal cual.
-//   · InterruptorAspecto: la línea del menú de la persona que lo enciende y lo apaga (solo para quien administra la
-//     plataforma, o quien ya lo tiene encendido).
+//   · InterruptorAspecto: la línea del menú de la persona para volver al aspecto anterior o usar el nuevo (D6, 09/12:
+//     para todos, salvo con el interruptor general echado).
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronUp, Pin } from 'lucide-react'
-import { usePlatformAdmin } from '@/platform/usePlatformAdmin'
-import { saleElInterruptor, siguienteModo, type GestoCinta, type ModoCinta } from './aspecto'
-import { cambiarAspecto, guardarCinta, useAspecto, useAspectoNuevo, useCintaGuardada } from './useAspecto'
+import { lineaDelMenu, saleElInterruptor, siguienteModo, type GestoCinta, type ModoCinta } from './aspecto'
+import { APAGADO_PARA_TODOS, cambiarAspecto, guardarCinta, useAspecto, useAspectoNuevo, useCintaGuardada } from './useAspecto'
 import './piel.css'
 
 /** El atributo de <html> que enciende la piel (piel.css solo pinta debajo de él). */
@@ -117,15 +116,15 @@ function CintaPlegable({ children }: { children: ReactNode }) {
 /** La línea del menú de la persona: «Aspecto nuevo (en pruebas)». Solo la ven quien administra la plataforma y quien ya lo lleva. */
 export function InterruptorAspecto({ alCambiar }: { alCambiar?: () => void }) {
   const aspecto = useAspecto()
-  const { isPlatformAdmin } = usePlatformAdmin()
-  if (!saleElInterruptor({ adminPlataforma: isPlatformAdmin, aspecto })) return null
-  const nuevo = aspecto === 'nuevo'
+  if (!saleElInterruptor({ apagado: APAGADO_PARA_TODOS })) return null
+  const l = lineaDelMenu(aspecto)
   return (
     <>
       <span className="k-menu-titulo">Aspecto</span>
-      <button type="button" className="k-menu-item" aria-pressed={nuevo} data-prueba="aspecto-nuevo"
-        onClick={() => { cambiarAspecto(nuevo ? 'hoy' : 'nuevo'); alCambiar?.() }}>
-        Aspecto nuevo (en pruebas)<span className="k-menu-nota">{nuevo ? 'Solo lo ves tú. Pulsa para volver al de hoy.' : 'Solo para ti; nadie más lo ve.'}</span>
+      <button type="button" className="k-menu-item k-menu-aspecto" data-prueba="aspecto-cambiar" data-aspecto={aspecto}
+        onClick={() => { cambiarAspecto(l.pasaA); alCambiar?.() }}>
+        <span className="k-menu-aspecto-texto">{l.texto}</span>
+        <span className="k-menu-nota">{l.nota}</span>
       </button>
     </>
   )

@@ -1,0 +1,4 @@
+# CRM03 · la vuelta atrás del paso 2: solo las automatizaciones (1955). El núcleo (1830 y 1832) ya está en producción
+# desde el #1098 y no se toca; sus vueltas atrás siguen en supabase/vuelta-atras/ si algún día hicieran falta.
+cuenta: scripts/conta/produccion/cuentas/crm01-nucleo.sql
+supabase/vuelta-atras/20261210T1955_crm03_automatizaciones.down.sql

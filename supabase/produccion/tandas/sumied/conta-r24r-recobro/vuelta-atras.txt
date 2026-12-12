@@ -1,0 +1,3 @@
+# R24r · la vuelta atrás de la 0010: fuera las funciones y las tres tablas nuevas. No toca nada más.
+cuenta: scripts/conta/produccion/cuentas/r24r-recobro.sql
+supabase/vuelta-atras/20261210T0010_r24r_recobro.down.sql

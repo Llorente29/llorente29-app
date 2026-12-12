@@ -1,0 +1,4 @@
+# CRM05 · la vuelta atrás de las tareas (2010): quita lo nuevo y devuelve las dos políticas de conta_crm_tarea a las de
+# la 1830. Las tareas y su historial en la ficha se quedan.
+cuenta: scripts/conta/produccion/cuentas/crm05-tareas.sql
+supabase/vuelta-atras/20261211T2010_crm05_tareas.down.sql

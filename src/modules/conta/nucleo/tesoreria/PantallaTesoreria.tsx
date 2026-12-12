@@ -44,11 +44,13 @@ import { formatoImporte, leerImporte } from '../piezas/logica'
 import { apartarNoCobrados, saldoALaFecha, textoApartados, urlDelJustificante } from '../bancos/servicio'
 import { deshacerCasado, textoDeshecho } from '../bancos/conciliar'
 import { enPalabras } from '../bancos/seleccion'
+import { usePasadaDelAgente } from '../bancos/pasada'
+import { FranjaFalloPasada, FranjaPasada } from '../bancos/FranjaPasada'
 import {
   contabilizar, ejerciciosDe, esDeHosteleria, leerEjercicio, facturaDelMovimiento, leerFicheroDelExtracto, modificar, otroMovimiento, sePuedeModificar,
   type AsientoDeTesoreria, type FacturaDelMovimiento,
 } from './servicio'
-import { facturaDeLaPropuesta, ingresoYPago, queHaceIntro, siguienteSinContabilizar, subcuentaDeFila, totalesDe, textoDelPie, type LineaEd } from './tesoreria'
+import { enAmbar as filaEnAmbar, facturaDeLaPropuesta, ingresoYPago, queHaceIntro, siguienteSinContabilizar, subcuentaDeFila, totalesDe, textoDelPie, type LineaEd } from './tesoreria'
 import './tesoreria.css'
 
 /** Lo menos que ocupa la pantalla sin plegar el documento (a 1366, sin cortar ningún rótulo). */
@@ -108,7 +110,7 @@ export default function PantallaTesoreria() {
   const asientos: Record<string, AsientoDeTesoreria> = lectura?.asientos ?? {}
   const m: MovimientoBanco | null = nuevo ? null : movs[sel] ?? null
   const asientoDe = (x: MovimientoBanco | null) => (x?.casado?.asientoId ? asientos[x.casado.asientoId] ?? null : null)
-  const t = totalesDe(movs)
+  const t = totalesDe(movs, (x) => filaEnAmbar(x, cuenta572))
 
   const registrosCuenta = useMemo(() => (base?.cuentas ?? []).map((c) => ({ id: c.code, codigo: c.code, descripcion: c.oficial })), [base])
   const nombreDe = (c: string | null) => (c ? registrosCuenta.find((r) => r.codigo === c)?.descripcion ?? datos?.nombres[c] ?? '' : '')
@@ -162,9 +164,15 @@ export default function PantallaTesoreria() {
   }, [lectura, movs, banco?.id, anio])
 
   const recargar = () => { setVuelta((v) => v + 1); refrescarCuentasMenu() }
+  // B32 · La pasada del agente: la del día al abrir (una vez por empresa y día, como Bancos del aspecto de antes) y
+  // «Conciliar ahora». Al acabar, vuelve a leer: lo casado sale en verde y lo propuesto, en ámbar.
+  // La frase de lo hecho lee de la lista ya vuelta a leer (el pie y las filas en ámbar): una sola verdad.
+  const pasada = usePasadaDelAgente({ accountId, companyId, hoy, alAcabar: () => setVuelta((v) => v + 1), alLanzar: () => setAviso(null),
+    vuelta, lista: leida.datos ? { propuestos: t.propuestos, sinContabilizar: t.sinContabilizar } : null, otrosBancos: bancos.length > 1 })
   const hacer = async (que: () => Promise<string>, despues?: () => void) => {
     if (ocupado) return
     setOcupado(true)
+    pasada.olvidar()
     try { setAviso({ tono: 'bien', texto: await que() }); despues?.(); recargar() }
     catch (e) {
       const tx = enPalabras(e instanceof Error ? e.message : String(e))
@@ -249,7 +257,7 @@ export default function PantallaTesoreria() {
   const fichero = useRef<HTMLInputElement>(null)
   const leerFichero = (f: File) => {
     if (!banco || !datos) return
-    void hacer(() => leerFicheroDelExtracto(f, banco, datos.bancos, { accountId, companyId, hoy }), () => { abierto.current = '' })
+    void hacer(async () => { const r = await leerFicheroDelExtracto(f, banco, datos.bancos, { accountId, companyId, hoy }); pasada.tomar(r.pasada); return r.frase }, () => { abierto.current = '' })
   }
 
   if (datos && bancos.length === 0) return <div className="kp-ventana"><p className="kp-aviso" data-tono="ambar">No hay ningún banco dado de alta.</p></div>
@@ -348,12 +356,18 @@ export default function PantallaTesoreria() {
         anterior={{ hacer: () => elegir(Math.max(0, sel - 1)), puede: !nuevo && sel > 0, titulo: 'El movimiento de antes (Ctrl ↑)' }}
         siguiente={{ hacer: () => elegir(Math.min(movs.length - 1, sel + 1)), puede: !nuevo && sel < movs.length - 1, titulo: 'El movimiento de después (Ctrl ↓)' }}
         documento={{ hacer: () => enfocar('.kp-documento-barra button'), hay: !!(factura.datos || m?.ticket), titulo: factura.datos ? `Factura ${factura.datos.numero}` : m?.ticket ? 'El justificante' : 'Sin documento' }}
-        extra={m?.casado ? <button type="button" className="kp-barra-mas" disabled={ocupado} onClick={deshacer} data-prueba="deshacer">Deshacer</button> : undefined}
+        extra={<>
+          <button type="button" className="kp-barra-mas" data-boton="conciliar-ahora" disabled={pasada.pasando} onClick={pasada.conciliarAhora}
+            title="Sumied mira lo pendiente de todos los bancos: casa lo seguro y te propone el resto, en ámbar">{pasada.pasando ? 'Conciliando…' : 'Conciliar ahora'}</button>
+          {m?.casado && <button type="button" className="kp-barra-mas" disabled={ocupado} onClick={deshacer} data-prueba="deshacer">Deshacer</button>}
+        </>}
         aviso={<>
           {estadoLinea && <span className="kp-aviso" data-tono={estadoLinea.tono} role="status" title={estadoLinea.texto}>{estadoLinea.texto}</span>}
           {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-tesoreria">{aviso.texto}</span>}
         </>}
       />
+      <FranjaPasada pasada={pasada} />
+      <FranjaFalloPasada pasada={pasada} />
       <div className="ts-cuerpo">
         <Bloque titulo="Banco" className="ts-banco">
           <div className="ts-fila-banco">
@@ -381,7 +395,7 @@ export default function PantallaTesoreria() {
         <Bloque titulo="Movimientos" crece className="ts-movimientos">
           {cargando ? <p className="ts-cargando" aria-busy="true">Leyendo los movimientos…</p> : (
             <Lineas etiqueta="Movimientos" columnas={columnas} filas={movs} celda={celda} elegida={nuevo ? null : sel} alElegir={elegir}
-              claseFila={(x) => ({ 'data-movimiento': x.id, 'data-ambar': subcuentaDeFila(x, cuenta572, null).propuesta && x.estado !== 'casado' ? 'si' : undefined, 'data-contabilizado': x.estado === 'casado' ? 'si' : undefined })}
+              claseFila={(x) => ({ 'data-movimiento': x.id, 'data-ambar': filaEnAmbar(x, cuenta572) ? 'si' : undefined, 'data-contabilizado': x.estado === 'casado' ? 'si' : undefined })}
               vacia={`No hay movimientos del ${anio ?? 'ejercicio'}: lee el extracto con la carpeta de arriba.`}
               edicion={edicion}
               otra={() => { setNuevo(true); setEd(lineaVacia()); setNuevoFecha(hoy); enfocar('#ts-ed-fecha') }}

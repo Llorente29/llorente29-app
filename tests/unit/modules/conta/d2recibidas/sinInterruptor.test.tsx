@@ -23,8 +23,10 @@ const { default: FichaRecibida } = await import('@/modules/conta/nucleo/recibida
 const { _reiniciarParaPruebas } = await import('@/modules/conta/piel/useAspecto')
 
 const pestana = { id: 'x', activa: true, ponerNombre: () => {}, ponerCambios: () => {}, esDeEstaPestana: () => true, cerrar: () => {} }
+// D6 · De fábrica es el nuevo: estas pruebas son del aspecto ANTERIOR, que la persona ha elegido expresamente
+// (y «?aspecto=nuevo» sigue mandando sobre lo elegido).
 function pinta(url: string, ruta: string, x: ReactNode) {
-  _reiniciarParaPruebas()
+  _reiniciarParaPruebas('hoy')
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[url]}><PestanaContexto.Provider value={pestana}><Routes><Route path={ruta} element={x} /></Routes></PestanaContexto.Provider></MemoryRouter>,
   )

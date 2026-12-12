@@ -1,0 +1,12 @@
+# CRM03 · Las automatizaciones v1 del CRM (proyecto «CRM y Renta», encargo 1, paso 2). Rama claude/project-thread-35mcta
+# (la misma del paso 1: la 1830 y la 1832 se aplicaron con el #1098 y están en su historia de git). Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar.
+#
+#   1955  AÑADE: tablas conta_crm_ajuste, _regla, _ejecucion y _aviso con su RLS; el trabajador (conta_crm_trabajar),
+#         el barrido (conta_crm_barrer) y dos trabajos de pg_cron nuevos (conta-crm-trabajar y conta-crm-barrer);
+#         «probar con esta ficha», reintentar y la salud. Si están los permisos de ERP10, reclasifica y pone acc_limite
+#         en sus cuatro tablas, por nombre.
+#
+# No cambia nada que exista. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm01-nucleo.sql
+supabase/migrations/20261210T1955_crm03_automatizaciones.sql

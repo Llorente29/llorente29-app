@@ -1,0 +1,4 @@
+# CRM05 · La copia de Bitrix24: la 1915 añade (columnas que admiten nulos, disparador, tablas y funciones nuevas). Su
+# prueba, detrás.
+supabase/migrations/20261211T1915_crm05_copia_bitrix.sql
+supabase/staging/sql/20261211_crm05_copia_bitrix_prueba.sql

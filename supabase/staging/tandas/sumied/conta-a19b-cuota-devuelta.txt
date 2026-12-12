@@ -1,0 +1,5 @@
+# A19b · Una cuota devuelta no se paga con el cobro del mes siguiente; anulado = cero. La 0533 cambia el recibo del mes
+# (datos), la función de igualar y conta_impagados y añade dos funciones (desde la rama, en ROLLBACK; de verdad desde main al
+# fusionar). Su prueba, por los caminos, con la vuelta atrás dentro.
+supabase/migrations/20261210T0533_a19b_cuota_devuelta.sql
+supabase/staging/sql/20261210_a19b_cuota_devuelta_prueba.sql

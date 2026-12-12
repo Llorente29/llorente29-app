@@ -167,7 +167,7 @@ export const PRODUCTOS: Producto[] = [
   {
     id: 'despacho', etiqueta: 'Clientes del despacho', icono: 'despacho', ruta: `${R.impuestos}/clientes`,
     // A01 · Administración › «Importación empresa» es también del despacho (en el marco nuevo, su módulo A).
-    prefijos: [`${R.impuestos}/clientes`, R.importarEmpresa, R.eliminarEmpresa], solo: 'asesoria', pestanas: [],
+    prefijos: [`${R.impuestos}/clientes`, R.importarEmpresa, R.eliminarEmpresa, R.despachoEmpresas], solo: 'asesoria', pestanas: [],
   },
   {
     // V02 · Inicio › Documentos (tablero 19): la puerta, la única página del apartado (la portada es Inicio a secas).
@@ -201,6 +201,8 @@ export const PRODUCTOS: Producto[] = [
       { id: 'clientesGestoria', etiqueta: 'Clientes', icono: 'contactos', ruta: R.clientesCuotas, prefijos: [R.clientesCuotas, R.clienteGestoria] },
       // R21 (27/11) · «Facturar el mes»: el asistente de cinco pasos.
       { id: 'facturarMes', etiqueta: 'Facturar el mes', icono: 'facturas', ruta: R.facturarMes, prefijos: [R.facturarMes] },
+      // E9b (maqueta E9) · «Recibos y cobros»: el recibo del mes de cada cliente y su cobro (en el núcleo, Facturación › Ventas).
+      { id: 'recibosCobros', etiqueta: 'Recibos y cobros', icono: 'cobros', ruta: R.recibosCobros, prefijos: [R.recibosCobros] },
       // Q10 (25/11) · «Facturas del mes»: lo cobrado por GoCardless frente a la facturación de Cegid.
       { id: 'facturasCuotas', etiqueta: 'Facturas del mes', icono: 'facturas', ruta: R.facturasCuotas, prefijos: [R.facturasCuotas] },
       { id: 'tarifasGestoria', etiqueta: 'Tarifa y paquetes', icono: 'facturas', ruta: R.tarifasGestoria, prefijos: [R.tarifasGestoria] },

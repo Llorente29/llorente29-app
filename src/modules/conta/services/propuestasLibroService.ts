@@ -10,11 +10,14 @@
 // (después de lo traído y de los meses cerrados): lo de antes es del programa
 // anterior o ya está cerrado.
 
+import { leerProrrataEmpresa } from '@/modules/conta/services/prorrataService'
 import { cuentaDeLaRetencion } from '@/modules/conta/lib/cuentaDeLaRetencion'
 import { hojaDelProveedor, siguienteLibre } from '@/modules/conta/lib/planEmpresa'
 import { leerNoDeducibles, type IvaNoDeducible } from '@/modules/conta/services/ivaNoDeducibleService'
 import { porQueNoDeducible } from '@/modules/conta/lib/ivaNoDeducible'
 import { pctDeducibleDeLaFactura } from '@/modules/conta/lib/ivaDeducible'
+import { laQueVale, pctDeducibleConPredefinida, razonDeLaPredefinida, serieDelAsiento, type Predefinida } from '@/modules/conta/lib/predefinidas'
+import { predefinidaPorDefecto } from '@/modules/conta/services/predefinidasService'
 import { aplicarAsientoAMano, aplicarDatosDeLineas, aplicarReparto, conSuplidos, cuentaDelReparto, lineasYCuotas, type LineaConCanal } from '@/modules/conta/lib/recibidaGuardada'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
@@ -44,13 +47,9 @@ async function leer(q: PromiseLike<{ data: unknown; error: { message: string } |
  * `.is('journal_entry_id', null)`, que no filtraba nada: esa columna no la
  * escribe nadie y se quitará en otra tanda.
  */
-/** El % de prorrata del IVA de la empresa (E5c: company_tax_profile, vat_prorata y su vat_prorata_pct); null sin prorrata. */
+/** El % de prorrata EFECTIVO de la empresa (E5b2: el suyo o el del despacho, de conta_parametros_efectivos); null sin prorrata. */
 async function prorrataDeLaEmpresa(accountId: string, companyId: string): Promise<number | null> {
-  const { data, error } = await tabla('company_tax_profile').select('vat_prorata, vat_prorata_pct')
-    .eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
-  if (error) throw new Error(mensaje('No se ha podido leer la prorrata de la empresa', error))
-  const f = data as Fila | null
-  return f?.vat_prorata === true && f.vat_prorata_pct !== null && f.vat_prorata_pct !== undefined ? Number(f.vat_prorata_pct) : null
+  return leerProrrataEmpresa(accountId, companyId)
 }
 
 async function conAsientoVivo(companyId: string, tipo: 'supplier_invoice' | 'channel_settlement' | 'licensed_settlement', ids: readonly string[]): Promise<Set<string>> {
@@ -98,6 +97,11 @@ export interface ContextoLibro {
   lecturasSeguras?: Set<string>
   /** B01 (P3): la serie de tesorería de la empresa (bank_settings; 3 si no hay ajuste). */
   serieTesoreria: SerieTesoreria
+  /**
+   * E5d · La predefinida por defecto de las recibidas (Parámetros › Facturas predefinidas). Sin la tabla, o sin poderla
+   * leer: null, y la recibida se hace como siempre (serie 2, sin subcuenta ni % de la predefinida).
+   */
+  predefinidaRecibidas?: Predefinida | null
   /** C04b R5: la regla de ventas por plataforma de la empresa (conta_ventas_canal). Null = la regla de antes, un asiento por día y local. */
   ventasPorPlataforma: { porMarca: Set<string>; ventasPorMarca: Record<string, string>; devolucionesPorMarca: Record<string, string>
     /** C06b (16/10): la subcuenta de promociones y la de envíos cobrados de cada canal (conta_ventas_canal_cuenta). */
@@ -130,6 +134,8 @@ export async function cargarContexto(accountId: string, companyId: string): Prom
   const compras = await leer(tabla('company_purchase_setting').select('post_safe_invoices').eq('company_id', companyId), 'los ajustes de compras').catch(() => [] as Fila[])
   // C06b (16/10): las subcuentas de promociones y envíos de cada canal (0100).
   // Sin la tabla —el front antes que la base—, como hasta hoy: sin ellas.
+  // E5d · La predefinida por defecto de las recibidas: sin la tabla (el front antes que la base), null: lo de siempre.
+  const predefinidaRecibidas = await predefinidaPorDefecto(accountId, companyId, 'recibidas').catch(() => null)
   const reglaCuenta = await leer(tabla('conta_ventas_canal_cuenta').select('channel_id, papel, company_account_id').eq('account_id', accountId).eq('company_id', companyId), 'las subcuentas de promociones y envíos').catch(() => [] as Fila[])
   const porId = new Map(cuentas.map((c) => [String(c.id), c]))
   const hojas = new Map<string, string>()
@@ -174,6 +180,7 @@ export async function cargarContexto(accountId: string, companyId: string): Prom
     validarSegurosDeVentas: perfil[0]?.journal_autovalidate_sales_day === true,
     apuntarSoloLoSeguro: compras[0]?.post_safe_invoices === true,
     serieTesoreria: Number(ajustesBanco[0]?.treasury_series) === 4 ? 4 : 3,
+    predefinidaRecibidas,
     ventasPorPlataforma: reglaCanal.length === 0 ? null : {
       porMarca: new Set(reglaCanal.filter((r) => r.por_marca === true).map((r) => String(r.channel_id))),
       ventasPorMarca: Object.fromEntries(reglaMarca.filter((m) => m.papel === 'ventas' && porId.get(String(m.company_account_id))?.status !== 'cerrada')
@@ -442,6 +449,11 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     // la cuenta elegida y guardada en la propia factura (su reparto, 0790) es su gasto. Sin esto se
     // quedaba en «le falta el tipo de gasto» aunque la ficha de la factura ya lo dijera.
     if (!gasto) gasto = cuentaDelReparto((f.supplier_invoice_expense ?? []) as Fila[])
+    // E5d · REGLA DE JULIO (08/12): manda la ficha del proveedor; si no tiene subcuenta de gasto, la de la predefinida
+    // (la por defecto de las recibidas). Sembrada sin subcuenta: hasta que alguien la ponga, nada cambia.
+    const pred = laQueVale(ctx.predefinidaRecibidas ? [ctx.predefinidaRecibidas] : null, 'recibidas')
+    let gastoDeLaPredefinida = false
+    if (!gasto && pred.subcuenta) { gasto = pred.subcuenta; gastoDeLaPredefinida = true }
     // D07b (Julio, 23/10): sin cuenta contable, al validarla se le crea la
     // siguiente libre de su rango y se guarda en su ficha (company_account_add,
     // que la enlaza); al mirarla, se dice cuál será. La tanda de pendientes no
@@ -511,6 +523,7 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     })
     const impuestos = ((f.supplier_invoice_tax ?? []) as Fila[]).map((x) => ({ porcentaje: n(x.vat_pct), base: imp(n(x.base)), cuota: imp(n(x.vat_amount)) }))
     const lc = lineasYCuotas(deLineas, impuestos, gasto, tipoDe, ((f.supplier_invoice_line ?? []) as Fila[]).some((l) => !!s(l.expense_account_code)))
+    const dedPred = pctDeducibleConPredefinida(pctDeducibleDeLaFactura({ propio: f.vat_deductible_pct === null || f.vat_deductible_pct === undefined ? null : n(f.vat_deductible_pct), prorrata: f.vat_prorrata === true, prorrataEmpresa }), pred)
     const res = facturaProveedor({
       id: String(f.id), numero: s(f.invoice_number), fecha, proveedor: lote?.proveedor ?? s(prov.name) ?? 'Proveedor', terceroId: partyPorProveedor.get(sup) ?? null,
       // Ficha completa (tablero 3b): una sola factura sin local guardado lleva el de su
@@ -531,7 +544,10 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
       } : {}),
       retencion: rr && f.withholding_amount !== null ? { tipoId: String(rr.id), porcentaje: n(rr.rate), base: 0, importe: imp(n(f.withholding_amount)), modelo: (String(rr.filed_in) as '111' | '115' | '123') } : null,
       ivaNoDeducible: f.vat_non_deductible === true,
-      ivaDeduciblePct: pctDeducibleDeLaFactura({ propio: f.vat_deductible_pct === null || f.vat_deductible_pct === undefined ? null : n(f.vat_deductible_pct), prorrata: f.vat_prorrata === true, prorrataEmpresa }),
+      // E5d · Lo que diga la factura (su % o la prorrata); si no dice nada, el de la predefinida si tiene la casilla.
+      ivaDeduciblePct: dedPred.pct,
+      // E5d · La serie de la predefinida (sembrada con la 2 de siempre).
+      serie: serieDelAsiento(pred),
       motivoNoDeducible: porQueNoDeducible(noDeducibles.get(String(f.id))?.motivo, noDeducibles.get(String(f.id))?.texto),
       autoliquidacion: tipoAuto && f.vat_non_deductible !== true ? { tipo: tipoAuto, porque: `${nombreProv} ${porqueAutoliquida(clase, ficha.pais)}.` } : null,
     }, {
@@ -576,6 +592,10 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     if (conRetencion?.retencion && conRetencion.retencion.periodo === undefined) {
       conRetencion.retencion = { ...conRetencion.retencion, base: res.propuesta.lineas.filter((x) => x.cuenta[0] === '6').reduce((t, x) => t + (abono ? x.haber : x.debe), 0) }
     }
+    // E5d · Lo que sale de la predefinida se dice (regla 8), con su nombre.
+    if (gastoDeLaPredefinida && pred.subcuenta) res.propuesta.razones.push(razonDeLaPredefinida(pred, `Gasto: ${pred.subcuentaNombre ?? 'la subcuenta'} · ${pred.subcuenta}`))
+    if (dedPred.de === 'predefinida') res.propuesta.razones.push(razonDeLaPredefinida(pred, `IVA deducible al ${dedPred.pct} %`))
+    if (serieDelAsiento(pred) !== 2) res.propuesta.razones.push(razonDeLaPredefinida(pred, `Serie ${serieDelAsiento(pred)}`))
     if (deLoAprendido?.cuenta) {
       res.propuesta.razones.push({ decision: `Gasto: ${s(deLoAprendido.nombre) ?? 'la cuenta'} · ${deLoAprendido.cuenta}`, porque: `${s(deLoAprendido.porque) ?? ''} (${s(deLoAprendido.origen) ?? 'aprendido'})` })
       if (deLoAprendido.confianza !== 'seguro') res.propuesta.confianza = peor(res.propuesta.confianza, 'probable')

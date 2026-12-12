@@ -1,0 +1,4 @@
+# CRM05 · Las tareas y los comentarios internos del CRM: la 2010 cambia en caliente conta_crm_tarea (políticas y
+# disparadores), así que en staging va en ROLLBACK con su prueba detrás.
+supabase/migrations/20261211T2010_crm05_tareas.sql
+supabase/staging/sql/20261211_crm05_tareas_prueba.sql

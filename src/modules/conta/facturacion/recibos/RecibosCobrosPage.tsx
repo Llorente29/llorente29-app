@@ -1,0 +1,667 @@
+// src/modules/conta/facturacion/recibos/RecibosCobrosPage.tsx
+//
+// E9b · Facturación › «Recibos y cobros» (maqueta E9 aprobada por Julio el 10/12, estados 1 y 2). Calca «Gestión de
+// cobros» de ERP10: arriba la barra y las cinco cifras, los filtros, la lista en medio y, abajo, el recibo elegido con
+// «Operaciones» a la izquierda, sus datos y su cobro y seguimiento. Lo que se controla es el RECIBO, no la factura: la
+// factura se emite cuando entra el cobro.
+//   · Cinco cifras: se tenía que cobrar, cobrado y facturado, en curso, devuelto (te deben) y recuperado este mes. Pulsar
+//     una filtra la lista.
+//   · Con «Solo devueltos», la lista cambia de columnas: debe, por qué se devolvió, antigüedad, dónde va y qué pasa después.
+//   · Arriba, si toca, «Reclamar solo está apagado…» y «Falta el TPV de Redsys…»; y la hora real de la última lectura de
+//     GoCardless y hasta dónde llega el banco.
+// Las operaciones sin envío (paso 2): «Dice que ha pagado», «Pausar los avisos» (o «Seguir con los avisos» si ya está
+// parado) e «Incobrable o baja», con las funciones del R24r. Cada una abre su diálogo con «Al guardar, Sumied» (como el
+// del estado 4 de la maqueta) y, al guardar, dice arriba lo que ha pasado con la frase de la base, o el fallo dentro del
+// diálogo (regla 8). «Dice que ha pagado» sin dinero a los 5 días sale arriba como aviso a la gestoría.
+// Paso 3 · «Cobrado por otra vía» (estado 4, con lo que decidió Julio el 10/12, 15:10): Sumied propone el movimiento del
+// banco que casa (las propuestas del E9e) o se elige otro; al guardar, el movimiento es de este cliente
+// (conta_banco_cobro_decidir) y el cruce K14 de la empresa se hace en ese momento, con el mismo motor que el de cada noche:
+// el recibo sale ya pagado y los avisos se paran solos (solo se avisa lo que se debe). No emite: la factura sale en el
+// siguiente «Emitir lo nuevo». El recargo no se toca: es lo pagado menos las cuotas (K14), y se enseña como dato. Sin
+// Bizum, tarjeta ni efectivo sin movimiento del banco (van aparte) y sin Bitrix24.
+// Paso 4 · «Reclamar ahora» (estado 3): cómo se le pide el pago (datos de transferencia con el IBAN de la empresa y el
+// concepto «REC <recibo>»; el enlace de tarjeta en gris mientras no haya TPV de Redsys), por dónde (el correo o el móvil de
+// su ficha) y la vista previa del mensaje. «Enviar el aviso» NO manda nada a ningún cliente: con «Reclamar solo» apagado
+// (de serie; solo lo enciende Julio) no sale ningún aviso, y encendido Sumied aún no tiene el envío. Lo dice en el diálogo,
+// con contenido (regla 8). No escribe nada en la base.
+// E9c · «Situación de cobros (PDF)» en la barra (maqueta e9_pdf_v2 aprobada el 11/12): genera el informe de la empresa
+// elegida a fecha de hoy con lo que ha leído la pantalla y lo descarga (situacionDescarga.ts, cargado al pulsar). No se
+// envía a nadie. Arriba dice qué se ha descargado y con qué cifra, o por qué no (regla 8).
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { AlertTriangle, Ban, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
+import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { excelTabla } from '@/modules/conta/libros/exportar'
+import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
+import { cobradoPorOtraVia, darIncobrable, leerMovimientos, leerRecibos, pararRecobro } from './datos'
+import { cabeceraVista, chipReclamar, cualAviso, mensajeReclamar, pieReclamar, puedeReclamar, resultadoEnviar, type Canal } from './reclamar'
+import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
+import {
+  DIAS_DICE_QUE_HA_PAGADO, FILTROS_DEVUELTOS, loQueHara, operacionesDe, type Operacion,
+  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, teDebenNoCuadra, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
+  type Cifra, type FilaRecibo, type Filtros,
+} from './modelo'
+import './recibos.css'
+
+const TITULO_OP: Readonly<Record<Operacion, string>> = { dice: 'Dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Incobrable o baja' }
+const BOTON_OP: Readonly<Record<Operacion, string>> = { dice: 'Guardar: dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Dar por incobrable' }
+const RECLAMAR_APAGADO = 'Reclamar solo está apagado: los avisos no salen; Sumied enseña lo que saldría. Lo enciende Julio en Ajustes › Cobros.'
+const FALTA_TPV = 'Falta el TPV de Redsys: los avisos van con los datos de transferencia, sin enlace de pago'
+
+function Interruptor({ on, cambiar, children }: { on: boolean; cambiar: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className="sw" onClick={() => cambiar(!on)}>
+      <span className={`k${on ? ' on' : ''}`} aria-hidden="true" />{children}
+    </button>
+  )
+}
+
+function Estado({ f }: { f: FilaRecibo }) {
+  return <span className={`es ${f.tono}`} title={f.anulado ? f.anuladoMotivo ?? undefined : undefined}>{f.tono === 'ok' && <CheckCircle2 aria-hidden="true" />}{f.estadoTexto}</span>
+}
+
+function Cliente({ f }: { f: FilaRecibo }) {
+  return (
+    <td className="cli" title={f.nombre}>
+      <b>{f.nombre}</b>
+      {f.sinFicha ? <small className="sinficha">Sin ficha · atar a su cliente</small> : <small className="mono">{f.nif ?? 'Sin NIF en su ficha'}</small>}
+    </td>
+  )
+}
+
+function Factura({ f }: { f: FilaRecibo }) {
+  if (f.facturas.length) return <td><span className="mono fac">{f.facturaTexto}</span>{f.facturaDetalle && <span className="parc">{f.facturaDetalle}</span>}</td>
+  return <td><span className="sinf">{f.facturaTexto}</span></td>
+}
+
+/**
+ * Una fecha de los filtros: vacía, limpia como en la maqueta (sin el «dd/mm/aaaa» del navegador); al entrar en ella o con
+ * una fecha puesta, el selector de fecha del navegador.
+ */
+function Fecha({ etiqueta, valor, cambiar }: { etiqueta: string; valor: string; cambiar: (v: string) => void }) {
+  const [foco, setFoco] = useState(false)
+  return (
+    <input className="mono" type={foco || valor ? 'date' : 'text'} aria-label={etiqueta} value={valor} placeholder=""
+      onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} onChange={(e) => cambiar(e.target.value)} />
+  )
+}
+
+const cent = (n: number, rojo = false) => (n === 0 ? <span className="cero">0,00</span> : <span className={rojo ? 'deb' : undefined}>{importe(n)}</span>)
+
+export default function RecibosCobrosPage() {
+  const { activa } = useEmpresas()
+  const empresa = activa?.id ?? null
+  const navigate = useNavigate()
+  const ventana = useVentanaDeTrabajo()
+  const conTituloPropio = ventana?.conTituloPropio
+  useLayoutEffect(() => conTituloPropio?.(), [conTituloPropio])
+
+  const hoy = hoyEnMadrid()
+  const [mes, setMes] = useState(hoy.slice(0, 7))
+  const [filtros, setFiltros] = useState<Filtros>(FILTROS_DE_SERIE)
+  const poner = <K extends keyof Filtros>(k: K, v: Filtros[K]) => setFiltros((f) => ({ ...f, [k]: v }))
+  const leer = useMemo(() => (empresa ? () => leerRecibos(empresa, mes) : null), [empresa, mes])
+  const { datos, error, recargar } = useLeer(leer, `${empresa}:${mes}`)
+
+  const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes) : []), [datos])
+  const cif = useMemo(() => calcularCifras(filas), [filas])
+  // E9d · En el mes de hoy, «Devuelto: te deben» tiene que ser «Te deben hoy» del informe; si no, se dice.
+  const noCuadra = useMemo(() => (datos ? teDebenNoCuadra(cif, datos.impagados, datos.recibos.mes) : null), [cif, datos])
+  const lista = useMemo(() => filtrar(filas, filtros), [filas, filtros])
+  const [elegida, setElegida] = useState<string | null>(null)
+  const i = Math.max(0, lista.findIndex((f) => f.clave === elegida))
+  const fila = lista[i] ?? null
+  const tabla = useRef<HTMLDivElement>(null)
+
+  // Las operaciones sin envío: el diálogo abierto, si está guardando, su fallo y lo último hecho (arriba, con contenido).
+  const [dialogo, setDialogo] = useState<{ op: Operacion; f: FilaRecibo } | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  const [fallo, setFallo] = useState<string | null>(null)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const ops = operacionesDe(fila)
+  const abrir = (op: Operacion) => { if (fila) { setFallo(null); setDialogo({ op, f: fila }) } }
+  const guardar = async () => {
+    if (!dialogo || guardando) return
+    const { op, f } = dialogo
+    setGuardando(true)
+    setFallo(null)
+    try {
+      let frase: string
+      if (op === 'incobrable') frase = await darIncobrable(f.recibosQueDebe, null)
+      else frase = await pararRecobro(f.reciboRecobro!, op === 'dice' ? 'dice_que_ha_pagado' : op === 'pausar' ? 'pausado' : null, null)
+      const extra = op === 'dice' ? ` Si el ${ddmm(sumarDiasA(hoy, DIAS_DICE_QUE_HA_PAGADO))} no ha aparecido, te lo avisa aquí.` : ''
+      setHecho(`${f.numero} · ${f.nombre}: ${frase}${extra}`)
+      setDialogo(null)
+      recargar()
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : String(e))
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  // Paso 3 · «Cobrado por otra vía»: el recibo, los movimientos leídos (null mientras se leen), el elegido y si se está
+  // eligiendo otro (con lo buscado).
+  const [otra, setOtra] = useState<{ f: FilaRecibo; movs: Movimiento[] | null; elegido: Movimiento | null; eligiendo: boolean; buscar: string } | null>(null)
+  const puedeOtra = puedeOtraVia(fila)
+  const abrirOtra = () => {
+    if (!fila || !empresa || !puedeOtra.puede) return
+    const f = fila
+    const props = f.propuestas.map(deLaPropuesta)
+    setFallo(null)
+    setOtra({ f, movs: null, elegido: props[0] ?? null, eligiendo: !props.length, buscar: '' })
+    const desde = f.cuotasDebe.map((c) => c.fecha).sort()[0] ?? f.mes + '-01'
+    leerMovimientos(empresa, desde).then((ms) => {
+      // Las propuestas, con su concepto y su banco; y los demás detrás (una propuesta que no estuviera, se añade).
+      const porId = new Map(ms.map((m) => [m.id, m]))
+      const ricas = props.map((p) => ({ ...p, concepto: porId.get(p.id)?.concepto ?? null, banco: porId.get(p.id)?.banco ?? null }))
+      const todas = [...ricas, ...ms.filter((m) => !props.some((p) => p.id === m.id))]
+      setOtra((o) => (o && o.f.clave === f.clave ? { ...o, movs: todas, elegido: o.elegido ? todas.find((m) => m.id === o.elegido!.id) ?? o.elegido : null } : o))
+    }).catch((e) => setFallo(e instanceof Error ? e.message : String(e)))
+  }
+  const previsto = otra?.elegido ? loQuePaga(otra.elegido, otra.f) : null
+  // Con el movimiento elegido, el foco al diálogo: F2 y Escape le llegan aunque lo pulsado (la lista) ya no esté.
+  const dlgOtra = useRef<HTMLDivElement>(null)
+  const eligiendo = otra?.eligiendo
+  const elegidoId = otra?.elegido?.id
+  useEffect(() => { if (eligiendo === false) dlgOtra.current?.focus() }, [eligiendo, elegidoId])
+  const guardarOtra = async () => {
+    if (!otra?.elegido || !previsto || previsto.cuotas === 0 || guardando || !empresa) return
+    const { f, elegido } = otra
+    setGuardando(true)
+    setFallo(null)
+    try {
+      const r = fraseCobrado(f, await cobradoPorOtraVia(empresa, elegido.id, f.partyId!))
+      recargar()
+      if (!r.bien) { setFallo(r.frase); return }
+      setHecho(r.frase)
+      setOtra(null)
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : String(e))
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  // Paso 4 · «Reclamar ahora»: el recibo, por dónde va y, después de pulsar «Enviar», lo que ha pasado (no ha salido).
+  const [recl, setRecl] = useState<{ f: FilaRecibo; canales: Set<Canal>; resultado: string | null } | null>(null)
+  const puedeRecl = puedeReclamar(fila)
+  const abrirReclamar = () => {
+    if (!fila || !puedeRecl.puede) return
+    setRecl({ f: fila, canales: new Set<Canal>(fila.correo ? ['correo'] : ['whatsapp']), resultado: null })
+  }
+  const cambiarCanal = (c: Canal) => setRecl((r) => {
+    if (!r) return r
+    const canales = new Set(r.canales)
+    if (canales.has(c)) canales.delete(c)
+    else canales.add(c)
+    return { ...r, canales, resultado: null }
+  })
+  const enviar = () => { if (recl && recl.canales.size) setRecl({ ...recl, resultado: resultadoEnviar(recl.f, reclamarSolo, recl.canales) }) }
+  const aviso = recl && datos ? cualAviso({
+    devueltoEl: recl.f.devueltoEl ?? datos.impagados.hoy, hoy: datos.impagados.hoy,
+    ajustes: { cadaDias: datos.impagados.ajustes.cada_dias ?? 3, avisos: datos.impagados.ajustes.avisos ?? 3 }, parada: recl.f.parada,
+    enviados: datos.impagados.avisos.filter((a) => a.recibo_id === recl.f.reciboRecobro).sort((a, b) => a.n - b.n).map((a) => a.el),
+    despacho: datos.despacho,
+  }) : null
+  const msj = recl && datos ? mensajeReclamar(recl.f, datos.impagados.empresa, datos.impagados.iban) : null
+
+  // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
+  // Lo hecho se va solo a los 6 segundos (Julio, 10/12); la × lo quita antes.
+  useEffect(() => { if (!hecho) return; const t = window.setTimeout(() => setHecho(null), 6000); return () => window.clearTimeout(t) }, [hecho])
+  useEffect(() => { if (datos) document.documentElement.dataset.e9Ms = String(datos.ms) }, [datos])
+  useEffect(() => { tabla.current?.querySelector('tr.sel')?.scrollIntoView({ block: 'nearest' }) }, [i, lista])
+
+  const solo = filtros.soloDevueltos
+  const marcada = cifraMarcada(filtros)
+  const leido = datos ? textoLeido(datos.recibos.gocardless_leido_at, datos.recibos.bancos, datos.impagados.hoy, datos.recibos.banco_cruzado_at ?? null) : null
+  const reclamarSolo = !!datos?.impagados.ajustes.reclamar_solo
+  const tpv = !!datos?.impagados.tpv
+
+  const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (dialogo) { if (e.key === 'Escape' && !guardando) { e.preventDefault(); setDialogo(null) } return }
+    if (recl) { if (e.key === 'Escape') { e.preventDefault(); setRecl(null) } return }
+    if (otra) {
+      if (e.key === 'Escape' && !guardando) { e.preventDefault(); setOtra(null) }
+      else if (e.key === 'F2') { e.preventDefault(); void guardarOtra() }
+      return
+    }
+    if (e.key === 'F7') { e.preventDefault(); abrirOtra(); return }
+    if (e.key === 'F8') { e.preventDefault(); abrirReclamar(); return }
+    if ((e.target as HTMLElement).closest('input, select')) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const j = Math.min(lista.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))
+      if (lista[j]) setElegida(lista[j].clave)
+    } else if (e.key === 'Enter' && fila?.partyId) {
+      e.preventDefault()
+      navigate(rutaClienteGestoria(fila.partyId, empresa))
+    }
+  }
+
+  // E9c · El informe «Situación de cobros» en PDF: se descarga, no se envía.
+  const [haciendoPdf, setHaciendoPdf] = useState(false)
+  const [falloPdf, setFalloPdf] = useState<string | null>(null)
+  const pdfSituacion = async () => {
+    if (!datos || !empresa || haciendoPdf) return
+    setHaciendoPdf(true)
+    setFalloPdf(null)
+    setHecho(null)
+    try {
+      const { descargarSituacion } = await import('./situacionDescarga')
+      const r = await descargarSituacion(empresa, { gocardlessLeidoAt: datos.recibos.gocardless_leido_at, bancos: datos.recibos.bancos })
+      setHecho(r.frase)
+    } catch (e) {
+      setFalloPdf(`No se ha podido hacer la situación de cobros: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setHaciendoPdf(false)
+    }
+  }
+
+  const excel = () => {
+    const cab = solo ? ['Recibo', 'Cliente', 'NIF', 'Debe', 'Por qué se devolvió', 'Antigüedad', 'Dónde va', 'Qué pasa después']
+      : ['Recibo', 'Cliente', 'NIF', 'Cómo paga', 'Cargo', 'Importe', 'Cobrado', 'Debe', 'Estado', 'Factura']
+    const filasX = lista.map((f) => solo
+      ? [f.numero, f.nombre, f.sinFicha ? 'Sin ficha' : f.nif, f.debeCent / 100, f.motivo, [f.antiguedad.texto, f.antiguedad.extra].filter(Boolean).join(' '), f.dondeVa, f.quePasa]
+      : [f.numero, f.nombre, f.sinFicha ? 'Sin ficha' : f.nif, f.comoPaga, f.cargo ? fechaLarga(f.cargo) : null, f.importeCent / 100, f.cobradoCent / 100, f.debeCent / 100, f.estadoTexto, f.facturaTexto])
+    excelTabla(`recibos_${mes}.xlsx`, solo ? 'Devueltos' : 'Recibos', cab, filasX)
+  }
+
+  const cifra = (c: Cifra | 'recuperado', titulo: string, valor: number, detalle: string, tono: string) => {
+    if (c === 'recuperado') return <div className="cif rec"><span className="t">{titulo}</span><b className="mono">{euros(valor)}</b><small>{detalle}</small></div>
+    return (
+      <button type="button" className={`cif ${tono}${marcada === c ? ' on' : ''}`} aria-pressed={marcada === c} onClick={() => setFiltros((f) => filtrosDeCifra(c, f))}>
+        <span className="t">{titulo}</span><b className="mono">{euros(valor)}</b><small>{detalle}</small>
+      </button>
+    )
+  }
+
+  const opViva = (icono: ReactNode, texto: string, d: { puede: boolean; porque: string | null }, cual: Operacion) => (
+    <button type="button" className="op" aria-disabled={!d.puede} title={d.porque ?? undefined} data-op={cual} onClick={() => d.puede && abrir(cual)}>{icono}{texto}</button>
+  )
+  const sinDinero = filas.filter((f) => f.sinDineroA5Dias)
+  const textoSinDinero = `${sinDinero.length === 1 ? 'Un cliente dice que ha' : `${sinDinero.length} clientes dicen que han`} pagado y a los ${DIAS_DICE_QUE_HA_PAGADO} días el dinero no ha aparecido: ${sinDinero.map((f) => `${f.numero} ${f.nombre} (desde el ${ddmm(f.diceDesde!)})`).join(' · ')}`
+
+  return (
+    <section className="e9" aria-label="Recibos y cobros" onKeyDown={teclas} tabIndex={-1} data-pantalla="recibos-y-cobros" data-cargada={datos ? 'si' : 'no'}>
+      <header className="wt" onPointerDown={ventana?.arrastrar}>
+        <span className="ico" aria-hidden="true">S</span>
+        <h1>{solo ? 'Recibos y cobros · Impagados' : 'Recibos y cobros'}</h1>
+        <span className="chip">{mesEnPalabras(mes)}</span>
+        <span className="wbtns">{ventana?.botones}</span>
+      </header>
+
+      <div className="tb" role="toolbar" aria-label="La barra">
+        <button type="button" className="tbtn g" title="Volver a leer los recibos" onClick={recargar}><RotateCcw aria-hidden="true" />Actualizar</button>
+        <span className="tsep" />
+        <button type="button" className="tbtn g" onClick={() => window.print()}><Printer aria-hidden="true" />Imprimir</button>
+        <button type="button" className="tbtn g" onClick={excel} disabled={!lista.length}><Download aria-hidden="true" />Excel</button>
+        <button type="button" className="tbtn g" onClick={() => void pdfSituacion()} disabled={!datos || haciendoPdf} data-situacion-pdf=""
+          title="Descarga el informe de la empresa a fecha de hoy: lo que te deben, el impago y qué hacer. No se envía a nadie.">
+          <FileText aria-hidden="true" />{haciendoPdf ? 'Haciendo el PDF…' : 'Situación de cobros (PDF)'}
+        </button>
+        <span className="tsep" />
+        {leido && <span className={`leido${leido.bien ? '' : ' viejo'}`} data-leido="" title={leido.texto}><CircleDollarSign aria-hidden="true" /><span className="lt">{leido.texto}</span></span>}
+        <div className="der">
+          <button type="button" className="btn" onClick={() => navigate(rutaFacturarMes(empresa, mes))}><Euro aria-hidden="true" />Facturar lo cobrado</button>
+        </div>
+      </div>
+
+      {/* Lo hecho: flota encima del contenido, debajo de la barra de herramientas (no empuja la lista) y se va solo a los 6 s. */}
+      <div className="flota">
+        {falloPdf && (
+          <div className="hecho mal" role="alert" data-fallo-pdf="">
+            <AlertTriangle aria-hidden="true" /><span className="t" title={falloPdf}>{falloPdf}</span>
+            <button type="button" className="cerrar" aria-label="Quitar el aviso" onClick={() => setFalloPdf(null)}><X aria-hidden="true" /></button>
+          </div>
+        )}
+        {!falloPdf && hecho && (
+          <div className="hecho" role="status" data-hecho="">
+            <CircleCheck aria-hidden="true" /><span className="t" title={hecho}>{hecho}</span>
+            <button type="button" className="cerrar" aria-label="Quitar el aviso" onClick={() => setHecho(null)}><X aria-hidden="true" /></button>
+          </div>
+        )}
+      </div>
+
+      {/* Los avisos que se quedan, en UNA línea: primero el rojo (5 días sin dinero), luego «Reclamar solo» y el TPV. */}
+      {(noCuadra || sinDinero.length > 0 || (solo && datos && (!reclamarSolo || !tpv))) && (
+        <div className="apag" role="status">
+          {noCuadra && <span className="a5" role="alert" data-no-cuadra="" title={noCuadra}><AlertTriangle aria-hidden="true" /><span className="t">{noCuadra}</span></span>}
+          {sinDinero.length > 0 && (
+            <span className="a5" role="alert" data-sin-dinero="" title={textoSinDinero}>
+              <AlertTriangle aria-hidden="true" />
+              <span className="t"><b>{textoSinDinero.slice(0, textoSinDinero.indexOf(':') + 1)}</b>{textoSinDinero.slice(textoSinDinero.indexOf(':') + 1)}</span>
+              <button type="button" className="btn" onClick={() => { setFiltros(FILTROS_DEVUELTOS); setElegida(sinDinero[0].clave) }}>Verlos</button>
+            </span>
+          )}
+          {solo && !reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Reclamar solo está apagado:</b> {RECLAMAR_APAGADO.replace('Reclamar solo está apagado: ', '')}</span></span>}
+          {solo && !tpv && <span className="tpv" title={FALTA_TPV}><AlertTriangle aria-hidden="true" /><span className="t">{FALTA_TPV}</span></span>}
+        </div>
+      )}
+
+      <div className="cifras">
+        {cifra('seTenia', 'Se tenía que cobrar', cif.seTenia.cent, `${cif.seTenia.recibos} recibos · ${cif.seTenia.clientes} clientes`, '')}
+        {cifra('cobrado', 'Cobrado y facturado', cif.cobrado.cent,
+          `${cif.cobrado.recibos} recibos · ${cif.cobrado.conFactura === cif.cobrado.recibos ? 'su factura, emitida' : `${cif.cobrado.conFactura} con su factura`}`, 'ok')}
+        {cifra('enCurso', 'En curso', cif.enCurso.cent, `${cif.enCurso.recibos} recibos · GoCardless aún no ha cobrado`, 'cur')}
+        {cifra('devuelto', 'Devuelto: te deben', cif.devuelto.cent, `${cif.devuelto.recibos} recibos · sin pagar por ninguna vía`, 'dev')}
+        {cifra('recuperado', 'Recuperado este mes', cif.recuperado.cent, 'de devueltos de antes', '')}
+      </div>
+
+      <div className="filtros">
+        <fieldset>
+          <legend>Cliente</legend>
+          <div className="in w90"><input className="mono" placeholder="Cuenta" aria-label="Cuenta" value={filtros.cuenta} onChange={(e) => poner('cuenta', e.target.value)} /><span className="lupa"><Search aria-hidden="true" /></span></div>
+          <div className="in w200"><input placeholder="Nombre o NIF" aria-label="Nombre o NIF" value={filtros.nombre} onChange={(e) => poner('nombre', e.target.value)} /></div>
+        </fieldset>
+        <fieldset>
+          <legend>Mes del recibo</legend>
+          <div className="in w110"><select aria-label="Mes del recibo" value={mes} onChange={(e) => { setMes(e.target.value); setElegida(null) }}>
+            {mesesDelSelector(hoy).map((m) => <option key={m} value={m}>{mesEnPalabras(m)}</option>)}
+          </select></div>
+        </fieldset>
+        <fieldset>
+          <legend>Fecha de cargo</legend>
+          <span className="l">Desde</span><div className="in w90"><Fecha etiqueta="Cargo desde" valor={filtros.desde} cambiar={(v) => poner('desde', v)} /></div>
+          <span className="l">Hasta</span><div className="in w90"><Fecha etiqueta="Cargo hasta" valor={filtros.hasta} cambiar={(v) => poner('hasta', v)} /></div>
+        </fieldset>
+        <fieldset>
+          <legend>Cómo paga</legend>
+          <div className="in w120"><select aria-label="Cómo paga" value={filtros.comoPaga} onChange={(e) => poner('comoPaga', e.target.value)}>
+            <option value="">Todas</option><option value="gocardless">GoCardless</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="bizum">Bizum</option>
+          </select></div>
+        </fieldset>
+        <fieldset className="incluir">
+          <legend>Incluir</legend>
+          <Interruptor on={filtros.previstos} cambiar={(v) => poner('previstos', v)}>Previstos</Interruptor>
+          <Interruptor on={filtros.cobrados} cambiar={(v) => poner('cobrados', v)}>Cobrados</Interruptor>
+          <Interruptor on={filtros.soloDevueltos} cambiar={(v) => poner('soloDevueltos', v)}>Solo devueltos</Interruptor>
+          <Interruptor on={filtros.deMesesAnteriores} cambiar={(v) => poner('deMesesAnteriores', v)}>De meses anteriores</Interruptor>
+        </fieldset>
+      </div>
+
+      <div className="rej-wrap" ref={tabla}>
+        {error ? <div className="vacio" role="alert">No se han podido leer los recibos: {error} <button type="button" className="btn" onClick={recargar}>Reintentar</button></div>
+          : !datos ? <div className="vacio">Leyendo los recibos de {mesEnPalabras(mes).toLowerCase()}…</div>
+          : (
+            <table className="rl" aria-label={solo ? 'Recibos devueltos' : 'Recibos del mes'}>
+              <thead>
+                {solo
+                  ? <tr><th>Recibo</th><th>Cliente</th><th className="r">Debe</th><th>Por qué se devolvió</th><th>Antigüedad</th><th>Dónde va</th><th>Qué pasa después</th></tr>
+                  : <tr><th>Recibo</th><th>Cliente</th><th>Cómo paga</th><th>Cargo</th><th className="r">Importe</th><th className="r">Cobrado</th><th className="r">Debe</th><th>Estado</th><th>Factura</th></tr>}
+              </thead>
+              <tbody>
+                {lista.map((f, j) => (
+                  <tr key={f.clave} className={`${j === i ? 'sel' : ''}${f.anulado ? ' anul' : ''}`} aria-selected={j === i} onClick={() => setElegida(f.clave)} data-recibo={f.numero}>
+                    <td className="mono">{f.numero}</td>
+                    <Cliente f={f} />
+                    {solo ? (
+                      <>
+                        <td className="r mono deb">{importe(f.debeCent)}</td>
+                        <td className="mot" title={f.motivo ?? undefined}>{f.motivo}</td>
+                        <td className="ant">{f.antiguedad.texto}{f.antiguedad.extra && <small>{f.antiguedad.extra}</small>}</td>
+                        <td>{f.dondeVa && <span className={`fase ${f.fase ?? ''}`}>{f.dondeVa}</span>}</td>
+                        <td className="sig" title={f.quePasa ?? undefined}>{f.quePasa}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td>{f.comoPaga}</td>
+                        <td className="mono">{f.cargo ? fechaLarga(f.cargo) : '—'}</td>
+                        <td className="r mono">{importe(f.importeCent)}</td>
+                        <td className="r mono">{f.cobradoCent ? importe(f.cobradoCent) : '—'}</td>
+                        <td className="r mono">{cent(f.debeCent, true)}</td>
+                        <td><Estado f={f} /></td>
+                        <Factura f={f} />
+                      </>
+                    )}
+                  </tr>
+                ))}
+                {!lista.length && <tr className="mas"><td colSpan={solo ? 7 : 9}>{filas.length ? 'Ningún recibo encaja con los filtros.' : `No hay recibos de ${mesEnPalabras(mes).toLowerCase()}.`}</td></tr>}
+              </tbody>
+            </table>
+          )}
+      </div>
+
+      <div className="panelR" aria-label="El recibo elegido">
+        <div className="ops">
+          <div className="h">Operaciones</div>
+          <button type="button" className="op prim2" aria-disabled={!puedeOtra.puede} title={puedeOtra.porque ?? undefined} data-op="otra" onClick={abrirOtra}><Euro aria-hidden="true" />Cobrado por otra vía</button>
+          <button type="button" className="op" aria-disabled={!puedeRecl.puede} title={puedeRecl.porque ?? undefined} data-op="reclamar" onClick={abrirReclamar}><Send aria-hidden="true" />Reclamar ahora</button>
+          {opViva(<Phone aria-hidden="true" />, 'Dice que ha pagado', ops.dice, 'dice')}
+          {ops.pausar.op === 'seguir'
+            ? opViva(<Play aria-hidden="true" />, 'Seguir con los avisos', ops.pausar, 'seguir')
+            : opViva(<Pause aria-hidden="true" />, 'Pausar los avisos', ops.pausar, 'pausar')}
+          {opViva(<Ban aria-hidden="true" />, 'Incobrable o baja', ops.incobrable, 'incobrable')}
+        </div>
+        <DatosRecibo f={fila} />
+        <Seguimiento f={fila} />
+      </div>
+
+      {dialogo && (
+        <>
+          <div className="velo" onClick={() => !guardando && setDialogo(null)} />
+          <div className="dlg dlg-op" role="dialog" aria-modal="true" aria-label={TITULO_OP[dialogo.op]}>
+            <header>
+              {dialogo.op === 'dice' ? <Phone aria-hidden="true" /> : dialogo.op === 'pausar' ? <Pause aria-hidden="true" /> : dialogo.op === 'seguir' ? <Play aria-hidden="true" /> : <Ban aria-hidden="true" />}
+              <h2>{TITULO_OP[dialogo.op]} · {dialogo.f.nombre}</h2>
+              <span className="nchip">Debe {euros(dialogo.f.debeCent + dialogo.f.recargoCent)}</span>
+            </header>
+            <div className="dlg-c">
+              <p className="otro">Recibo <span className="mono">{dialogo.f.numero}</span> · {dialogo.f.dondeVa ?? 'Sin avisos'}{dialogo.f.quePasa ? ` · ${dialogo.f.quePasa}` : ''}</p>
+              <h3>Al guardar, Sumied</h3>
+              <ul className="hara">
+                {loQueHara(dialogo.op, dialogo.f, hoy).map((t) => <li key={t}><CircleCheck aria-hidden="true" /><span>{t}</span></li>)}
+              </ul>
+              {fallo && <p className="fallo" role="alert"><AlertTriangle aria-hidden="true" />No se ha guardado: {fallo}</p>}
+            </div>
+            <footer>
+              <span className="izq"><Info aria-hidden="true" />No se manda nada al cliente.</span>
+              <button type="button" className="btn" onClick={() => setDialogo(null)} disabled={guardando}>Cancelar</button>
+              <button type="button" className="prim" onClick={guardar} disabled={guardando} autoFocus>{guardando ? 'Guardando…' : BOTON_OP[dialogo.op]}</button>
+            </footer>
+          </div>
+        </>
+      )}
+
+      {otra && (
+        <>
+          <div className="velo" onClick={() => !guardando && setOtra(null)} />
+          <div className="dlg dlg-otra" role="dialog" aria-modal="true" aria-label="Cobrado por otra vía" tabIndex={-1} ref={dlgOtra}>
+            <header>
+              <Euro aria-hidden="true" />
+              <h2>Cobrado por otra vía · {otra.f.nombre}</h2>
+              <span className="nchip">Debe {euros(otra.f.debeCent + otra.f.recargoCent)}</span>
+            </header>
+            <div className="dlg-c">
+              {!otra.eligiendo && otra.elegido && (
+                <>
+                  <h3>{otra.elegido.por ? 'Sumied lo ha encontrado en el banco' : 'El movimiento del banco que has elegido'}</h3>
+                  <Mov m={otra.elegido} on gastos={previsto?.recargoCent ?? 0} />
+                  <p className="otro"><button type="button" className="lk" onClick={() => setOtra({ ...otra, eligiendo: true })}>No es este: elegir otro movimiento</button></p>
+                </>
+              )}
+              {otra.eligiendo && (
+                <>
+                  <h3>{otra.f.propuestas.length ? 'Elige el movimiento del banco' : 'Sumied no ha encontrado en el banco un movimiento que case: elige el movimiento'}</h3>
+                  <div className="in buscar"><input placeholder="Importe o nombre" aria-label="Buscar un movimiento" value={otra.buscar} autoFocus onChange={(e) => setOtra({ ...otra, buscar: e.target.value })} /><span className="lupa"><Search aria-hidden="true" /></span></div>
+                  <div className="movs" role="listbox" aria-label="Movimientos del banco sin casar">
+                    {otra.movs === null ? <p className="otro">Leyendo los movimientos del banco…</p>
+                      : buscarMovimientos(otra.movs, otra.buscar).map((m) => (
+                        <button type="button" key={m.id} role="option" aria-selected={otra.elegido?.id === m.id} className="movb" onClick={() => setOtra({ ...otra, elegido: m, eligiendo: false })}>
+                          <Mov m={m} on={false} gastos={0} />
+                        </button>
+                      ))}
+                    {otra.movs !== null && !buscarMovimientos(otra.movs, otra.buscar).length && <p className="otro">Ningún movimiento del banco sin casar desde el {ddmm(otra.f.cuotasDebe.map((c) => c.fecha).sort()[0] ?? '')}{otra.buscar ? ' con eso' : ''}.</p>}
+                  </div>
+                  {otra.elegido && <p className="otro"><button type="button" className="lk" onClick={() => setOtra({ ...otra, eligiendo: false })}>Volver al movimiento elegido</button></p>}
+                </>
+              )}
+              {!otra.eligiendo && otra.elegido && previsto && (
+                previsto.cuotas === 0
+                  ? <p className="fallo" role="alert"><AlertTriangle aria-hidden="true" />Este movimiento ({euros(otra.elegido.cent)}) no alcanza para ninguna cuota del recibo: debe {euros(otra.f.debeCent)}. Elige otro.</p>
+                  : (
+                    <>
+                      <h3>Al guardar, Sumied</h3>
+                      <ul className="hara">
+                        {loQueHaraOtraVia(otra.f, otra.elegido, previsto).map((l) => <li key={l.fuerte}><CircleCheck aria-hidden="true" /><span>{l.antes}<b>{l.fuerte}</b>{l.despues}</span></li>)}
+                      </ul>
+                    </>
+                  )
+              )}
+              {fallo && <p className="fallo" role="alert"><AlertTriangle aria-hidden="true" />{fallo}</p>}
+            </div>
+            <footer>
+              <span className="izq"><Info aria-hidden="true" />No se manda nada al cliente.</span>
+              <button type="button" className="btn" onClick={() => setOtra(null)} disabled={guardando}>Cancelar</button>
+              <button type="button" className="prim" onClick={guardarOtra} disabled={guardando || otra.eligiendo || !previsto || previsto.cuotas === 0}>{guardando ? 'Guardando…' : 'Guardar'} <kbd>F2</kbd></button>
+            </footer>
+          </div>
+        </>
+      )}
+
+      {recl && msj && (
+        <>
+          <div className="velo" onClick={() => setRecl(null)} />
+          <div className="dlg dlg-recl" role="dialog" aria-modal="true" aria-label="Reclamar ahora">
+            <header>
+              <Send aria-hidden="true" />
+              <h2>Reclamar ahora a {recl.f.nombre}</h2>
+              <span className="nchip">{chipReclamar(recl.f)}</span>
+            </header>
+            <div className="dlg-c dos">
+              <div>
+                <h3>Cómo se le pide el pago</h3>
+                <div className="rad on" role="radio" aria-checked="true" aria-label="Datos de transferencia">
+                  <span className="o" aria-hidden="true" /><span><b>Datos de transferencia</b>
+                    <small>{datos?.impagados.iban ? `IBAN de ${datos.impagados.empresa} y el concepto para reconocer el pago` : `Falta la cuenta del banco de ${datos?.impagados.empresa ?? 'la empresa'} en Tesorería`}</small></span>
+                </div>
+                <div className={`rad${tpv ? '' : ' off'}`} role="radio" aria-checked="false" aria-disabled={!tpv} aria-label="Enlace de pago con tarjeta"
+                  title={tpv ? 'El enlace de pago llega con el TPV: aún no está en Sumied' : undefined}>
+                  <span className="o" aria-hidden="true" /><span><b>Enlace de pago con tarjeta</b>
+                    <small>{tpv ? 'Aún no está en Sumied' : `Falta el TPV de Redsys de ${datos?.impagados.empresa ?? 'la empresa'}`}</small></span>
+                </div>
+                <h3>Por dónde</h3>
+                <button type="button" role="checkbox" aria-checked={recl.canales.has('correo')} aria-disabled={!recl.f.correo} className={`chk${recl.canales.has('correo') ? ' on' : ''}${recl.f.correo ? '' : ' off'}`}
+                  onClick={() => recl.f.correo && cambiarCanal('correo')} title={recl.f.correo ?? 'Su ficha no tiene correo'}>
+                  <span className="o" aria-hidden="true" />{recl.f.correo ? 'Correo · el de su ficha' : 'Correo · su ficha no tiene'}
+                </button>
+                <button type="button" role="checkbox" aria-checked={recl.canales.has('whatsapp')} aria-disabled={!recl.f.movil} className={`chk${recl.canales.has('whatsapp') ? ' on' : ''}${recl.f.movil ? '' : ' off'}`}
+                  onClick={() => recl.f.movil && cambiarCanal('whatsapp')} title={recl.f.movil ?? 'Su ficha no tiene móvil'}>
+                  <span className="o" aria-hidden="true" />{recl.f.movil ? 'WhatsApp · el móvil de su ficha' : 'WhatsApp · su ficha no tiene móvil'}
+                </button>
+                {aviso && <p className="nota2"><Info aria-hidden="true" />{aviso.nota}</p>}
+              </div>
+              <div className="prev" aria-label="Vista previa del mensaje">
+                <div className="ph">{cabeceraVista(recl.canales)}</div>
+                <div className="mail">
+                  {recl.canales.has('correo') && <p><b>Asunto:</b> {msj.asunto}</p>}
+                  <p>{msj.saludo}</p>
+                  <p>{msj.antes}<b>{msj.cliente}</b>{msj.despues}</p>
+                  <p>{msj.pide}</p>
+                  <p className="iban">{msj.iban ? `${msj.iban} · ${msj.titular}` : `Sin cuenta del banco de ${msj.titular}`}<br />Importe: <b>{msj.importe}</b> · Concepto: <b>{msj.concepto}</b></p>
+                  <p>{msj.cierre}</p>
+                  <p>Un saludo,<br />{msj.firma}</p>
+                </div>
+              </div>
+            </div>
+            {recl.resultado && <p className="fallo noenv" role="alert" data-no-ha-salido=""><AlertTriangle aria-hidden="true" />{recl.resultado}</p>}
+            <footer>
+              <span className="izq"><Pause aria-hidden="true" />{pieReclamar(reclamarSolo)}</span>
+              <button type="button" className="btn" onClick={() => setRecl(null)}>{recl.resultado ? 'Cerrar' : 'Cancelar'}</button>
+              <button type="button" className="prim" onClick={enviar} disabled={!recl.canales.size} autoFocus>Enviar el aviso</button>
+            </footer>
+          </div>
+        </>
+      )}
+
+      <div className="st">
+        <span><kbd>↑</kbd><kbd>↓</kbd> recibo</span><span><kbd>Intro</kbd> abrir el cliente</span><span><kbd>F7</kbd> cobrado por otra vía</span><span><kbd>F8</kbd> reclamar</span>
+        <span className="der">Facturación › Recibos y cobros · los recibos no son facturas</span>
+      </div>
+    </section>
+  )
+}
+
+/** Un movimiento del banco, como en la maqueta: el día y el importe, el banco y su concepto, y por qué casa. */
+function Mov({ m, on, gastos }: { m: Movimiento; on: boolean; gastos: number }) {
+  const linea = [m.banco, m.concepto ?? (m.ordenante ? `De ${m.ordenante}` : null)].filter(Boolean).join(' · ')
+  const tag = porQueCasa(m)
+  return (
+    <div className={`mov${on ? ' on' : ''}`} data-mov={m.id}>
+      <Landmark aria-hidden="true" />
+      <div className="t"><b className="mono">{fechaLarga(m.fecha)} · {euros(m.cent)}</b>{linea && <small title={linea}>{linea}</small>}
+        {gastos > 0 && <small className="gastos">Gastos de devolución: {euros(gastos)}</small>}</div>
+      {tag && <span className="tag" title={m.porque ?? undefined}>{tag}</span>}
+    </div>
+  )
+}
+
+const sumarDiasA = (f: string, n: number) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+
+function Campo({ rotulo, valor, ancho, mono = false }: { rotulo: string; valor: string; ancho?: boolean; mono?: boolean }) {
+  return <div className={`f${ancho ? ' s2' : ''}`}><label>{rotulo}</label><div className="in"><input className={mono ? 'mono' : undefined} value={valor} readOnly aria-label={rotulo} title={valor} /></div></div>
+}
+
+function DatosRecibo({ f }: { f: FilaRecibo | null }) {
+  return (
+    <div className="dat">
+      <div className="h">Datos del recibo <span className="nofac" title="Es un recibo, no una factura: la factura se emite sola cuando entra el cobro"><Info aria-hidden="true" /><span className="t">Es un recibo, no una factura: la factura se emite sola cuando entra el cobro</span></span></div>
+      {!f ? <div className="vacio">Elige un recibo de la lista.</div> : (
+        <>
+          <div className="dg">
+            <Campo rotulo="Recibo" valor={f.numero} mono />
+            <Campo rotulo="Mes" valor={mesEnPalabras(f.mes)} />
+            <Campo rotulo="Cliente" valor={f.sinFicha ? `${f.nombre} (sin ficha)` : f.nombre} ancho />
+            <Campo rotulo="NIF" valor={f.nif ?? '—'} mono />
+            <Campo rotulo="Cómo paga" valor={f.formaPago === 'gocardless' ? 'GoCardless (SEPA)' : f.comoPaga} />
+            <Campo rotulo="Pagador en GoCardless" valor={f.pagador ?? '—'} ancho />
+          </div>
+          <table className="lin" aria-label="Lo que se cobra">
+            <thead><tr><th>Lo que se cobra</th><th className="r">Importe</th><th /></tr></thead>
+            <tbody>
+              {f.lineas.map((l) => (
+                <tr key={l.id}><td title={l.concepto}>{l.concepto}{l.deMes && ` (de ${l.deMes})`}</td><td className="r mono">{importe(l.cent)}</td><td><span className={`es ${l.tono}`}>{l.estado}</span></td></tr>
+              ))}
+              {f.anulado && <tr><td colSpan={3}>{f.anuladoMotivo ?? 'Anulado: ya no tiene nada que cobrar este mes.'}</td></tr>}
+            </tbody>
+            <tfoot>
+              <tr><td>Total del recibo</td><td className="r mono">{importe(f.totalCent)}</td><td /></tr>
+              {f.debeCent <= 0 && f.recargoPagadoCent > 0
+                ? <tr className="rg"><td>Recargo por devolución</td><td className="r mono">{importe(f.recargoPagadoCent)}</td><td><span className="es ok">Pagado</span></td></tr>
+                : <tr className="rg"><td>Recargo por devolución (se cobra al pagar)</td><td className="r mono">{importe(f.recargoCent)}</td><td /></tr>}
+            </tfoot>
+          </table>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Seguimiento({ f }: { f: FilaRecibo | null }) {
+  return (
+    <div className="cob">
+      <div className="h">Cobro y seguimiento</div>
+      {f && (
+        <>
+          <div className="resumen">
+            <div><span>Debe</span><b className={`mono${f.debeCent > 0 ? ' deb' : ''}`}>{euros(f.debeCent > 0 ? f.debeCent + f.recargoCent : 0)}</b>
+              <small>{f.debeCent > 0 ? (f.recargoCent > 0 ? `recibo + ${euros(f.recargoCent)} de recargo` : 'sin recargo: no se llegó a cargar') : 'nada pendiente'}</small></div>
+            <div><span>Dónde va</span>{f.dondeVa ? <span className={`fase ${f.fase ?? ''}`}>{f.dondeVa}</span> : <b className="mono">—</b>}<small title={f.quePasa ?? undefined}>{f.quePasa ?? ''}</small></div>
+            <div><span>Factura</span>{f.facturas.length ? <b className="mono fac">{f.facturaTexto}</b> : <b className="sinf">{f.facturaTexto}</b>}
+              <small>{f.facturas.length ? `emitida el ${f.facturas[0].fecha ? ddmm(f.facturas[0].fecha) : '—'}` : 'se emite sola con la fecha del cobro'}</small></div>
+          </div>
+          <ul className="seg" aria-label="Lo que le ha pasado al recibo">
+            {f.seguimiento.map((p, k) => (
+              <li key={k} className={p.tipo}><span className="pt" aria-hidden="true" /><span className="cu mono">{p.el ? ddmm(p.el) : '—'}</span>
+                <span className="qu"><b>{p.que}</b>{p.detalle && <small title={p.detalle}>{p.detalle}</small>}</span></li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  )
+}

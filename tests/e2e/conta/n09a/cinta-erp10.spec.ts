@@ -12,6 +12,11 @@ import { test, expect, type Page } from '@playwright/test'
 import { entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { abierta, EMPRESA, NUCLEO } from '../k02/comun'
+import { empresaAbierta } from '../empresa'
+
+// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
+// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
+const ANTERIOR = { aspecto: 'hoy' } as const
 
 async function empresaGeneral(s: Sesion): Promise<string> {
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${NUCLEO.id}&legal_name=eq.${encodeURIComponent(EMPRESA)}`)
@@ -31,7 +36,7 @@ async function importaciones(page: Page) {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await expect(page.getByRole('button', { name: new RegExp(`^${EMPRESA}`) })).toBeVisible({ timeout: 30_000 })
+  await expect(empresaAbierta(page)).toContainText(EMPRESA, { timeout: 30_000 })
   await abierta(page, 'Inicio')
   const ver = page.getByRole('button', { name: 'Ver los botones' })
   if (await ver.isVisible()) await ver.click()
@@ -53,7 +58,7 @@ test('N09a · Importaciones › ERP10: «Traer de ERP10» siempre; «Salida a ER
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
   await page.setViewportSize({ width: 1456, height: 816 })
-  const s = await entrarComo(page, NUCLEO.email)
+  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   const empresa = await empresaGeneral(s)
   try {
     await salida(s, empresa, false)

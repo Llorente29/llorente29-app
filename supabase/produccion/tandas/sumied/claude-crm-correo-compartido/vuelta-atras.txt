@@ -1,0 +1,5 @@
+# CW4 · la vuelta atrás: deja el correo como lo dejó la CW2 (un buzón por persona): quita los compartidos, las reglas,
+# las columnas y funciones nuevas, y las cuatro cambiadas vuelven a su texto. Para si hay un compartido conectado con
+# correos guardados.
+cuenta: scripts/conta/produccion/cuentas/claude-crm-correo-compartido.sql
+supabase/vuelta-atras/20261211T1015_cw4_crm_correo_compartido.down.sql

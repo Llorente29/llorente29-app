@@ -12,6 +12,7 @@ import { borradorDe, type DatosParametros, type PestanaParametros } from '@/modu
 
 const DATOS: DatosParametros = {
   conPerfil: true, criterioCaja: true, sii: false, planPymes: true, digitos: 8, prorrata: 80,
+  origen: { criterioCaja: 'empresa', sii: 'empresa', prorrata: 'empresa' }, despacho: null,
   niveles: [
     { eje: 'local', existe: true, activo: true, nombre: 'Local', plural: 'Locales' },
     { eje: 'marca', existe: false, activo: false, nombre: 'Marca', plural: 'Marcas' },
@@ -33,9 +34,10 @@ describe('E5b · la ventana «Parámetros de empresa»', () => {
     const tabs = [...html.matchAll(/role="tab" aria-selected="(true|false)"[^>]*>([^<]+)</g)].map((m) => [m[2], m[1]])
     expect(tabs).toEqual([['Facturas predefinidas', 'false'], ['Asignación de cuentas', 'false'], ['Parametrización', 'true']])
   })
-  it('la barra: guardar y deshacer apagados sin cambios; el despacho, Revisar y Cambios apagados (aún no están)', () => {
+  it('la barra: guardar y deshacer apagados sin cambios; Revisar y Cambios apagados (aún no están); sin despacho, ni «Valores del despacho»', () => {
     expect(html).toMatch(/<button[^>]*title="Guardar \(F2\)"[^>]*disabled=""/)
-    expect(html).toMatch(/disabled=""[^>]*title="Valores del despacho: Aún no está en Sumied\."/)
+    expect(html).not.toContain('Valores del despacho')
+    expect(html).not.toContain('distintos del despacho')
     expect(html).toContain('title="Revisar: Aún no está en Sumied."')
     expect(html).toContain('Definiciones › Parámetros · EMPRESA DE EJEMPLO S.L.')
   })
@@ -58,14 +60,10 @@ describe('E5b · la ventana «Parámetros de empresa»', () => {
     expect(html).toContain('Siempre así en Sumied, no se configura:')
     expect(html).toContain('<i>Subcuentas de 8 dígitos</i>')
   })
-  it('Facturas predefinidas y Asignación de cuentas: su forma, apagada, con «Aún no está en Sumied»', () => {
-    const p = pinta('Facturas predefinidas')
-    expect(p).toContain('<b>Aún no está en Sumied.</b>')
-    expect(p).toMatch(/<th>Serie<\/th><th>Nombre<\/th><th>Tipo<\/th><th>Por defecto<\/th><th>Subcuenta<\/th><th>Serie cobro\/pago<\/th>/)
-    expect(p).toContain('aria-label="Así queda el asiento"')
+  it('Asignación de cuentas: sin su estado, «Leyendo…» (la pestaña entera: e5e/ventanaAsignacion)', () => {
     const a = pinta('Asignación de cuentas')
-    expect(a).toContain('<b>Aún no está en Sumied.</b>')
-    for (const t of ['Retención en facturas', 'Declaraciones periódicas', 'Asientos automáticos', 'Subcuentas de IVA']) expect(a).toContain(`aria-label="${t}"`)
+    expect(a).toContain('Leyendo la asignación de cuentas…')
+    expect(a).not.toMatch(/data-apagada="si"[^>]*>Asignación de cuentas</)
   })
   it('con cambios: guardar se enciende y lo que pasa sale a la derecha de la barra', () => {
     const otra = pinta('Parametrización', { hay: true, aviso: { tono: 'bien', texto: 'Guardado: lleva el SII.' } })
