@@ -12,7 +12,7 @@
 //   · «Traer de ERP10»: primero lo que entraría (ensayo, con las actividades atadas por epígrafe y la que no se ata), después
 //     «Traer N», con la frase de la base (regla 8);
 //   · en el MARCO DE SUMIED (la prueba lo pone y lo comprueba; si no está, «marco equivocado»): a 1366 la ficha se ve entera
-//     y la lista enseña 4 filas o más; a 1920, la ficha entera y las 5. Con la barra de Folvy no se miden filas;
+//     y la lista enseña 4 filas o más; a 1920, la ficha entera y todas las filas. Con la barra de Folvy no se miden filas;
 //   · lo traído de ERP10 lleva su número de allí al lado del de Sumied («ERP10 1», «Traído de ERP10 · n.º 1»);
 //   · en «Otros gastos», lo traído dice «Traído de ERP10».
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad; lo de estimación se SIMULA en lo que lee el
@@ -166,17 +166,26 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
     await expect(rec.locator('[data-prueba="no-son-facturas"]')).toHaveAttribute('title', /extracto-tarjeta-noviembre\.pdf/)
     expect(await fichaEntera(), `a ${ancho}, la ficha se ve entera: retención y total sin scroll`).toBe(true)
     if (ancho === 1366) expect(await aLaVista(), 'a 1366, «Últimas facturas» enseña al menos 4 filas').toBeGreaterThanOrEqual(4)
-    else expect(await aLaVista(), 'a 1920, las 5 filas a la vista').toBe(5)
+    else expect(await aLaVista(), 'a 1920, todas las filas de la lista a la vista').toBe(await lista.locator('tbody tr').count())
     await medir(`1_recibidas-de-donde-${ancho}`)
     await page.screenshot({ path: `${DIR}/1_recibidas-de-donde-${ancho}.png` })
     if (ancho === 1366) await rec.locator('.au-in-lista').screenshot({ path: `${DIR}/1b_aviso-no-son-facturas-1366.png` })
   }
   await page.setViewportSize({ width: 1366, height: 768 })
 
-  // 2 · «Marcar todas» deja fuera lo que quizá no es una factura: la SV-1120 y las dos de Compras.
+  // 2 · «Marcar todas» deja fuera lo que quizá no es una factura. Se cuenta con las propuestas que haya en la lista (regla 31):
+  //     el botón dice tantas como casillas marcadas, y la fila del papel sin número ni N.I.F. no tiene casilla.
+  await expect(lista.locator('tr', { hasText: 'BANCO DE EJEMPLO' }).getByRole('checkbox')).toHaveCount(0)
+  await expect(lista.locator('tr', { hasText: 'SV-1120' }).getByRole('checkbox')).toHaveCount(1)
   await rec.getByRole('button', { name: 'Marcar todas las propuestas' }).click()
-  await expect(rec.getByRole('button', { name: 'Guardar 1 marcada' })).toBeVisible()
+  await expect(rec.getByRole('button', { name: 'Desmarcar todas' })).toBeVisible()
+  const marcadas = await lista.getByRole('checkbox', { checked: true }).count()
+  expect(marcadas, 'al menos la SV-1120 queda marcada').toBeGreaterThanOrEqual(1)
+  expect(marcadas, 'todas las casillas de la lista, marcadas').toBe(await lista.getByRole('checkbox').count())
+  await expect(lista.locator('tr', { hasText: 'SV-1120' }).getByRole('checkbox')).toBeChecked()
+  await expect(rec.getByRole('button', { name: `Guardar ${marcadas} ${marcadas === 1 ? 'marcada' : 'marcadas'}` })).toBeVisible()
   await rec.getByRole('button', { name: 'Desmarcar todas' }).click()
+  await expect(lista.getByRole('checkbox', { checked: true })).toHaveCount(0)
 
   // 3 · Guardar la leída del PDF: va con su grupo y su cargo del banco, y confirma con la frase de la base.
   await rec.locator('[data-prueba="aviso-propuesta"]').getByRole('button', { name: 'Guardar' }).click()
