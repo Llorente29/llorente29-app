@@ -40,10 +40,11 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     const a = e.accountId!, c = e.companyId!
     if (tipo === 'ingresos') {
       const [facturas, otros, puestos] = await Promise.all([leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerGruposPuestos(a, c, 'emitida')])
-      return { facturas, otros, puestos, porRevisar: 0 }
+      return { facturas, otros, puestos }
     }
-    const [r, otros, puestos] = await Promise.all([leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida')])
-    return { facturas: r.facturas, otros, puestos, porRevisar: r.porRevisar }
+    // REC1 · Las recibidas sin guardar (leídas del PDF, de Compras) son propuestas: el libro las cuenta aparte y no las anota.
+    const [facturas, otros, puestos] = await Promise.all([leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida')])
+    return { facturas, otros, puestos }
   } : null, `${e.companyId}:libro:${tipo}:${desde}:${hasta}:${e.datos ? 'si' : 'no'}`)
 
   const libro = useMemo(() => (e.datos && apuntes.datos ? armarLibro({
@@ -172,11 +173,6 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
             {libro && libro.sinGrupo > 0 && (
               <div className="au-caja" data-tono="mal"><span className="au-ic">!</span>
                 <div><b>{libro.sinGrupo} {libro.sinGrupo === 1 ? 'anotación sin grupo' : 'anotaciones sin grupo'}</b>: salen en el libro y no cuentan en ninguna casilla. Pónselo en «{tipo === 'ingresos' ? 'Facturas expedidas' : 'Facturas recibidas'}» o en la actividad.</div>
-              </div>
-            )}
-            {apuntes.datos && apuntes.datos.porRevisar > 0 && (
-              <div className="au-caja" data-tono="rev"><span className="au-ic">i</span>
-                <div><b>{apuntes.datos.porRevisar} {apuntes.datos.porRevisar === 1 ? 'factura recibida por revisar' : 'facturas recibidas por revisar'}</b> en este periodo: no entran en el libro hasta que se aprueban.</div>
               </div>
             )}
             {libro && (

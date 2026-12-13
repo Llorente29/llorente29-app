@@ -434,3 +434,22 @@ export async function leerAtascadosErp10(companyId: string): Promise<number> {
   const d = await rpc<Fila | null>('conta_erp10_atascados', { p_company: companyId })
   return Number(d?.sin_salir ?? 0)
 }
+
+/** REC1 · Lo que dice «Traer de ERP10» de un autónomo: lo que entraría (ensayo) o lo traído, con sus avisos. */
+export interface TraidoDeErp10 {
+  ensayo: boolean; ejercicio: number; texto: string; avisos: string[]
+  recibidas: { nuevas: number; casadas: number; ya: number; no_entran: number; proveedores_nuevos: number }
+  otros: { nuevos: number; ya: number; choques: number; no_entran: number }
+}
+/** REC1 · Las recibidas y los otros gastos del ejercicio en la contabilidad de estimación de ERP10. Con ensayo no escribe nada. */
+export async function traerEstimacionDeErp10(companyId: string, ejercicio: number, ensayo: boolean): Promise<TraidoDeErp10> {
+  const d = await invocar({ company_id: companyId, accion: 'estimacion', ejercicio: String(ejercicio), ensayo })
+  const n = (x: unknown) => (typeof x === 'number' ? x : 0)
+  const r = (d.recibidas ?? {}) as Fila, o = (d.otros ?? {}) as Fila
+  return {
+    ensayo: d.ensayo !== false, ejercicio: n(d.ejercicio) || ejercicio, texto: String(d.texto ?? ''),
+    avisos: Array.isArray(d.avisos) ? (d.avisos as unknown[]).map(String) : [],
+    recibidas: { nuevas: n(r.nuevas), casadas: n(r.casadas), ya: n(r.ya), no_entran: n(r.no_entran), proveedores_nuevos: n(r.proveedores_nuevos) },
+    otros: { nuevos: n(o.nuevos), ya: n(o.ya), choques: n(o.choques), no_entran: n(o.no_entran) },
+  }
+}

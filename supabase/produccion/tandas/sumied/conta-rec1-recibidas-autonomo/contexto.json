@@ -1,0 +1,17 @@
+{
+ "_que": "REC1 · contexto de producción de la tanda (1305 y 1306), medido en SOLO LECTURA el 13/12 hacia las 13:40 (Madrid): no existen conta_estimacion_erp10, conta_estimacion_traer_erp10 ni la columna conta_estimacion_grupo.cobro_movimiento_id; existe conta_estimacion_guardar (la de la 1016 del AUT1b, que está en el historial); conta_estimacion_grupo tiene 0 filas; ni la 1305 ni la 1306 están en el historial. Nada en el camino del pedido. La autónoma: directa_simplificada, 0 recibidas, 117 movimientos del banco del 01/11 al 12/12.",
+ "medido": "2026-12-13T12:40Z",
+ "tanda": {
+  "supabase/migrations/20261213T1305_rec1_recibidas_autonomo.sql": "fd14c84252877306f5e5507cacd15283",
+  "supabase/migrations/20261213T1306_rec1_guardar_con_su_cargo.sql": "da5a14f33ce9e61eea48553532b839e7"
+ },
+ "contexto": {
+  "tablas": ["public.conta_estimacion_grupo", "public.supplier_invoice", "public.bank_movement"],
+  "funciones": ["public.conta_estimacion_guardar(uuid,text,uuid,text,uuid,jsonb,text)"],
+  "filas": { "public.conta_estimacion_grupo": 0 },
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

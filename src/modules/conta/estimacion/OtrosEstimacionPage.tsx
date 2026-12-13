@@ -8,7 +8,7 @@
 //   · la ficha: Año, Empresa, Actividad, Número (lo pone Sumied), Fecha; Cliente / Proveedor con «Movimientos» y N.I.F.;
 //     el bloque INGRESOS / GASTOS con Grupo, Concepto e Importe en una o varias líneas («+»); y DATOS DEL COBRO / DEL PAGO
 //     (vencimiento, fecha, medio, datos e importe, que es el total de las líneas);
-//   · debajo, «Últimos ingresos / gastos» con su Origen.
+//   · debajo, «Últimos ingresos / gastos» con su Origen (REC1: «Traído de ERP10» o «A mano»).
 // Guardar confirma con lo guardado (número, líneas y total) o dice por qué no (regla 8).
 
 import { useMemo, useState } from 'react'
@@ -193,7 +193,9 @@ export default function OtrosEstimacionPage({ tipo }: { tipo: 'ingreso' | 'gasto
                       <td className="au-corta">{[...new Set(m.lineas.map((l) => nombreGrupo(l.grupo)))].join(', ')}</td>
                       <td className="au-corta au-apoyo">{m.lineas.map((l) => l.concepto).join(' · ')}</td>
                       <td className="au-num">{eur(m.lineas.reduce((s, l) => s + l.importe, 0))}</td>
-                      <td><span className="au-chip" data-tono="gris" title={m.creadoPor ? `Apuntado por ${m.creadoPor}` : undefined}>A mano</span></td>
+                      <td>{m.deErp10
+                        ? <span className="au-chip" data-tono="az" title={`Traído de ERP10${m.creadoPor ? ` por ${m.creadoPor}` : ''}: ya lo había apuntado el despacho allí, con este número`}>Traído de ERP10</span>
+                        : <span className="au-chip" data-tono="gris" title={m.creadoPor ? `Apuntado por ${m.creadoPor}` : undefined}>A mano</span>}</td>
                     </tr>
                   ))}
                 </tbody>
