@@ -2,7 +2,7 @@
 //
 // CRM15 · «Nueva persona» (módulo 2 del mapa del CRM, PR 1). Un panel a la derecha y en menos de un minuto: foto,
 // nombre, cargo, correo y móvil; si se marca «Darle entrada a Sumied», su clave (la pone el administrador, como en
-// Administración › Usuarios: sin correos) y su papel en el CRM. Si en Bitrix24 hay alguien que se le parece, lo propone
+// Administración › Usuarios: sin correos) y su rol en el CRM. Si en Bitrix24 hay alguien que se le parece, lo propone
 // para unirlos. Departamento y horario llegan con los PR 2 y 5 del módulo. Nadie recibe ningún correo ni aviso.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -134,7 +134,7 @@ export default function PanelAlta({ cuenta, equipo, alCerrar, alCrear }: {
                 {clave && malClave && <small className="eq-fallo-campo">{malClave}</small>}
               </label>
               <fieldset className="eq-roles">
-                <legend>Papel en el CRM</legend>
+                <legend>Rol en el CRM</legend>
                 {ROLES_CRM.map((r) => (
                   <label key={r.rol} className="eq-rol">
                     <input type="radio" name="rol" checked={rol === r.rol} onChange={() => setRol(r.rol)} />

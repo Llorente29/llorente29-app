@@ -4,7 +4,7 @@
 // datos»). A la derecha en ordenador; a pantalla entera en el móvil. Todo lo que se sabe de ella: foto grande, cargo,
 // departamento y quién lo dirige, compañeros, cómo localizarla, si entra en Sumied y su última conexión en Bitrix24.
 // CRM15 · Y, para el administrador del CRM, cambiarla: cada dato propio se cambia pulsándolo (lo de Bitrix24 no: se ve
-// marcado), la foto, el papel en el CRM, la unión con Bitrix24 y la baja con el traspaso de lo suyo, que se deshace.
+// marcado), la foto, el rol en el CRM, la unión con Bitrix24 y la baja con el traspaso de lo suyo, que se deshace.
 // Esc o la X lo cierran.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -159,9 +159,9 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
             )}
             <Atributo icono={KeyRound} nombre="Acceso">{p.con_acceso ? 'Tiene usuario en Sumied' : p.clave.startsWith('b:') ? 'Solo está en Bitrix24: no tiene usuario en Sumied' : 'No entra en Sumied'}</Atributo>
             {p.user_id && (
-              <Atributo icono={Shield} nombre="Papel en el CRM">
+              <Atributo icono={Shield} nombre="Rol en el CRM">
                 {editable && !deBaja
-                  ? <select className="eq-select" value={p.rol ?? 'empleado'} disabled={ocupado} aria-label="Papel en el CRM"
+                  ? <select className="eq-select" value={p.rol ?? 'empleado'} disabled={ocupado} aria-label="Rol en el CRM"
                       onChange={(e) => cambiar({ rol: e.target.value as RolCrm }, `Ahora es ${nombreDeRol(e.target.value as RolCrm)} en el CRM.`)}>
                       {ROLES_CRM.map((r) => <option key={r.rol} value={r.rol}>{r.nombre} · {r.que}</option>)}
                     </select>

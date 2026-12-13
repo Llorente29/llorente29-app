@@ -6,7 +6,7 @@
 
 export type GrupoEquipo = 'equipo' | 'baja' | 'desactivado' | 'sistema'
 
-/** El papel en el CRM (conta_crm_rol). */
+/** El rol en el CRM (conta_crm_rol). */
 export type RolCrm = 'administrador' | 'encargado' | 'empleado' | 'lectura'
 
 /** Los datos que se pueden escribir en Sumied (si Bitrix24 no los trae). */
@@ -140,7 +140,7 @@ export const ROLES_CRM: readonly { rol: RolCrm; nombre: string; que: string }[] 
 ]
 
 export function nombreDeRol(rol: RolCrm | null | undefined): string {
-  return ROLES_CRM.find((r) => r.rol === rol)?.nombre ?? 'Sin papel'
+  return ROLES_CRM.find((r) => r.rol === rol)?.nombre ?? 'Sin rol'
 }
 
 /** ¿Se puede cambiar este dato aquí? No si viene de Bitrix24, ni en una cuenta de sistema. */
