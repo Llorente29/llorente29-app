@@ -202,6 +202,11 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   const l1 = (estado.procesadas[1] as { accion: string; grupo: string; proximos?: { margen: number; contiene: string } }[])[0]
   expect(l1).toMatchObject({ accion: 'gasto', grupo: '18', proximos: { margen: 10, contiene: 'DOMINIOS EJEMPLO SL' } })
 
+  // 4b · Un abono sin ordenante no ofrece la regla (Julio, 13/12): «TRANSFER INMEDIATA» sola casaría con todas.
+  await page.getByRole('row', { name: /21\/10/ }).click()
+  await expect(page.locator('.bn-lado')).toContainText('no dice quién lo envía')
+  await expect(page.locator('.bn-lado').getByRole('button', { name: 'Guardar la regla' })).toHaveCount(0)
+
   // 5 · «Pedir la factura»: el paso a paso, el correo tal cual y el envío apagado.
   await page.getByRole('row', { name: /28\/11/ }).click()
   await page.getByRole('button', { name: /Pedir la factura al cliente/ }).click()

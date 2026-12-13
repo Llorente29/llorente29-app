@@ -27,7 +27,7 @@ import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import {
-  ACCIONES_ABONO, ACCIONES_CARGO, claveConcepto, contar, correoPedir, pestanaDe, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
+  ACCIONES_ABONO, ACCIONES_CARGO, claveConcepto, claveRegla, contar, correoPedir, pestanaDe, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
   type Accion, type Marcada, type Movimiento, type Pestana, type Revision, type Sugerencia,
 } from './banco'
 import { AprobarPropuesto, BuscarFactura, FichaAprobar, PedirFactura, ResumenProcesar, type Aprobacion } from './PanelesBanco'
@@ -184,7 +184,7 @@ function Cuerpo(p: PropsCuerpo) {
     const s = sugerencias.get(m.id)
     const base: LineaProcesar = { movimiento: m.id, accion: a }
     if (a === 'gasto' || a === 'ingreso') return { ...base, grupo: grupoDe(m), concepto: x.concepto ?? null, tercero: x.tercero ?? null, nif: x.nif ?? null, actividad: x.actividad ?? null,
-      ...(x.proximos != null ? { proximos: { contiene: claveConcepto(m.concepto), margen: x.proximos } } : {}) }
+      ...(x.proximos != null && claveRegla(m.concepto, m.importe < 0) ? { proximos: { contiene: claveRegla(m.concepto, m.importe < 0)!, margen: x.proximos } } : {}) }
     if (a === 'buscar') return { ...base, documento: x.documento ?? s?.documento ?? (m.importe < 0 ? 'recibida' : 'emitida'), facturas: x.facturas ?? s?.facturas ?? [] }
     return base
   }
@@ -404,7 +404,7 @@ function Cuerpo(p: PropsCuerpo) {
           alPersonal={() => void hacer(async () => { const y = await procesar(companyId, [{ movimiento: m.id, accion: 'personal' }], null); return { texto: y.texto, deshacer: { lote: y.lote } } })}
           alAprobar={(a) => void hacer(async () => {
             const l: LineaProcesar = { movimiento: m.id, accion: rv?.estado === 'por_aprobar' ? 'aprobar' : (m.importe < 0 ? 'gasto' : 'ingreso'), grupo: a.grupo, concepto: a.concepto, tercero: a.tercero, nif: a.nif, actividad: a.actividad,
-              ...(a.proximos != null ? { proximos: { contiene: claveConcepto(m.concepto), margen: a.proximos } } : {}) }
+              ...(a.proximos != null && claveRegla(m.concepto, m.importe < 0) ? { proximos: { contiene: claveRegla(m.concepto, m.importe < 0)!, margen: a.proximos } } : {}) }
             const y = await procesar(companyId, [l], null)
             return { texto: y.texto, deshacer: { lote: y.lote } }
           })} />
@@ -439,7 +439,7 @@ function PanelLinea({ m, s, accion, cuentaTexto, nombreGrupo, facturas, ponerAcc
 }) {
   const cargo = m.importe < 0
   const ops = cargo ? ACCIONES_CARGO : ACCIONES_ABONO
-  const clave = claveConcepto(m.concepto)
+  const clave = claveRegla(m.concepto, cargo)
   const salidaRegla = s && ['gasto', 'ingreso', 'personal', 'no_gasto', 'no_ingreso'].includes(s.accion) ? s.accion : null
   const fs = s?.facturas ? facturas.filter((f) => s.facturas!.includes(f.id)) : []
   const que = (): ReactNode => {
@@ -462,7 +462,13 @@ function PanelLinea({ m, s, accion, cuentaTexto, nombreGrupo, facturas, ponerAcc
       <div className="bn-botones-linea">
         {ops.map((a) => boton(a, a === 'gasto' || a === 'ingreso' ? abrirFicha : a === 'pedir' ? abrirPedir : a === 'buscar' ? abrirBuscar : () => ponerAccion(a)))}
       </div>
-      {salidaRegla && (
+      {salidaRegla && !clave && (
+        <section className="bn-siempre">
+          <h2>Hacer siempre así</h2>
+          <p className="bn-apoyo">Este abono no dice quién lo envía (el ordenante): una regla sin él casaría con todas las transferencias. Decide este abono a mano.</p>
+        </section>
+      )}
+      {salidaRegla && clave && (
         <section className="bn-siempre">
           <h2>Hacer siempre así</h2>
           <p>Cada {cargo ? 'cargo' : 'abono'} de <b>{clave}</b> → <b>proponer {salidaRegla === 'gasto' ? `Otros gastos, grupo ${s?.grupo ?? ''}` : salidaRegla === 'ingreso' ? `Otros ingresos, grupo ${s?.grupo ?? ''}` : textoAccion(salidaRegla as Accion, cargo).toLowerCase()}</b>.</p>

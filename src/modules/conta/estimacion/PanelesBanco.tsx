@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom'
 import { AlertTriangle, CheckCircle2, Info, Save, Send, X } from 'lucide-react'
 import { eur, fechaEs, type Grupo } from './libro'
 import {
-  claveConcepto, correoPedir, proveedorDelConcepto, quePasa, resumir, sumarDias, textoAccion, type Accion, type CargoPedido, type FacturaLibro, type Marcada, type Movimiento, type Revision,
+  claveRegla, correoPedir, proveedorDelConcepto, quePasa, resumir, sumarDias, textoAccion, type Accion, type CargoPedido, type FacturaLibro, type Marcada, type Movimiento, type Revision,
 } from './banco'
 import type { ActividadFicha } from '@/modules/conta/services/estimacionService'
 
@@ -109,7 +109,7 @@ export function FichaAprobar({ mov, rev, cuenta, empresa, quien, hoy, actividade
   const desde = rev?.estado === 'por_aprobar'
     ? (rev.fuente === 'regla' ? 'rellenado por una regla que solo propone' : 'rellenado por Sumied')
     : 'rellenado por Sumied'
-  const clave = claveConcepto(mov.concepto)
+  const clave = claveRegla(mov.concepto, cargo)
   const nombreAprobar = cargo ? 'Aprobar como gasto' : 'Aprobar como ingreso'
   return (
     <Panel titulo={titulo} ancho="medio" alCerrar={alCerrar}
@@ -177,7 +177,13 @@ export function FichaAprobar({ mov, rev, cuenta, empresa, quien, hoy, actividade
         </div>
         <div className="bn-casa"><span className="au-chip" data-tono="ok">Se casa con</span><span>el {cargo ? 'cargo' : 'abono'} del {fechaEs(mov.fecha)} de <b>{imp(mov.importe)} €</b> · {cuenta}<br /><span className="bn-mono">{mov.concepto}</span></span></div>
       </section>
-      {!recibida && (
+      {!recibida && !clave && (
+        <section className="bn-proximos" data-prueba="sin-ordenante">
+          <label className="bn-proximos-cab"><input type="checkbox" disabled checked={false} readOnly /> <b>Aprobar también los próximos iguales</b></label>
+          <p>Este abono no dice quién lo envía (el ordenante): una regla sin él casaría con todas las transferencias. Se aprueba solo este.</p>
+        </section>
+      )}
+      {!recibida && clave && (
         <section className="bn-proximos" data-on={a.proximos !== null ? 'si' : undefined}>
           <label className="bn-proximos-cab"><input type="checkbox" checked={a.proximos !== null} onChange={(e) => pon({ proximos: e.target.checked ? 10 : null })} /> <b>Aprobar también los próximos iguales</b></label>
           <p>Los próximos {cargo ? 'cargos' : 'abonos'} de <b>{clave}</b> con el mismo concepto saldrán ya aprobados y casados, en «Aprobados por regla». Si el importe se sale del margen, irán a «Por aprobar».</p>

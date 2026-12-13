@@ -153,6 +153,40 @@ export function claveConcepto(concepto: string): string {
   return mejor.replace(/[ .,&'-]+$/, '').trim() || alto.trim().slice(0, 40)
 }
 
+/**
+ * Quién manda un abono (el ordenante), leído del concepto: lo de después del «·» («TRANSFER INMEDIATA · AGENCIA DE
+ * MUESTRA SA») o lo de después de «TRANSF. DE» / «BIZUM DE» / «ABONO DE». Sin ordenante («TRASPASO», «BIZUM RECIBIDO ·
+ * BIZUM»), null. Es un trozo SEGUIDO del concepto en mayúsculas (la base busca la regla con position).
+ */
+export function ordenanteDe(concepto: string): string | null {
+  const alto = concepto.toUpperCase()
+  const RUN = /[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ.,&'-]*(?: +[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ.,&'-]*)*/g
+  const letras = (t: string) => t.replace(/[^A-ZÁÉÍÓÚÜÑ]/g, '').length
+  const GENERICO = /^(BIZUM|TRANSFERENCIA|TRANSFER|TRANSF|ABONO|INGRESO|RECIBIDO|RECIBIDA|INMEDIATA|SEPA|NOMINA)( |$)/
+  let resto: string | null = null
+  const punto = alto.indexOf('·')
+  if (punto >= 0) resto = alto.slice(punto + 1)
+  else {
+    const m = /^(TRANSF(ERENCIA)?\.?|BIZUM|ABONO|INGRESO) +(DE|DESDE) +/.exec(alto)
+    if (m) resto = alto.slice(m[0].length)
+  }
+  if (!resto) return null
+  const run = [...(resto.match(RUN) ?? [])].sort((x, y) => letras(y) - letras(x))[0]
+  if (!run || letras(run) < 3 || GENERICO.test(run.trim())) return null
+  let o = run.trim()
+  if (o.length > 60) o = o.slice(0, 61).replace(/ +[^ ]*$/, '')
+  return o.replace(/[ .,&'-]+$/, '') || null
+}
+
+/**
+ * La clave de una regla («los próximos iguales», «Hacer siempre así»). En un cargo, la del concepto. En un abono, atada al
+ * ordenante (Julio, 13/12): «TRANSFER INMEDIATA» sola casaría con todas las transferencias. Un abono sin ordenante no
+ * tiene clave: no se le ofrece la regla (null).
+ */
+export function claveRegla(concepto: string, cargo: boolean): string | null {
+  return cargo ? claveConcepto(concepto) : ordenanteDe(concepto)
+}
+
 const EMPRESA = /\b(S\.?L\.?U?|S\.?A\.?U?|S\.?L\.?P|SLU|SAU|SL|SA|S COOP|CB)\b/
 const R = {
   cajero: /\b(CAJERO|REINTEGRO CAJ|RETIRADA (DE )?EFECTIVO|DISPOSICION EFECTIVO|ATM)\b/,

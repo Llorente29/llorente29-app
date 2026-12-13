@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  claveConcepto, contar, correoPedir, pestanaDe, proponer, proveedorDelConcepto, resumir, saludo, sumarDias, trimestre,
+  claveConcepto, claveRegla, contar, ordenanteDe, correoPedir, pestanaDe, proponer, proveedorDelConcepto, resumir, saludo, sumarDias, trimestre,
   type FacturaLibro, type Movimiento, type Revision,
 } from '@/modules/conta/estimacion/banco'
 
@@ -99,6 +99,22 @@ describe('la clave de «los próximos iguales»', () => {
       expect(c.toUpperCase()).toContain(claveConcepto(c))
     }
     expect(claveConcepto('UNA CADENA MUY LARGA DE PALABRAS QUE PASA DE LAS CUARENTA LETRAS SEGURO').length).toBeLessThanOrEqual(40)
+  })
+})
+
+describe('en los abonos, la regla se ata al ordenante (Julio, 13/12)', () => {
+  it('lee quién manda el abono y, si no lo dice, no hay regla', () => {
+    expect(ordenanteDe('TRANSFER INMEDIATA · AGENCIA DE MUESTRA SA')).toBe('AGENCIA DE MUESTRA SA')
+    expect(ordenanteDe('QBOASESORES-MCDKTC · GOCARDLESS SAS')).toBe('GOCARDLESS SAS')
+    expect(ordenanteDe('TRANSF. DE EDITORIAL DE EJEMPLO SL')).toBe('EDITORIAL DE EJEMPLO SL')
+    expect(ordenanteDe('BIZUM DE ALUMNO DE EJEMPLO UNO')).toBe('ALUMNO DE EJEMPLO UNO')
+    expect(ordenanteDe('BIZUM RECIBIDO · BIZUM')).toBeNull()
+    expect(ordenanteDe('TRASPASO')).toBeNull()
+    expect(ordenanteDe('DEVOLUCION AEAT IRPF 2025')).toBeNull()
+    expect(claveRegla('TRANSFER INMEDIATA · AGENCIA DE MUESTRA SA', false)).toBe('AGENCIA DE MUESTRA SA')
+    expect(claveRegla('TRANSFER INMEDIATA · AGENCIA DE MUESTRA SA', false)).not.toBe('TRANSFER INMEDIATA')
+    expect(claveRegla('RECIBO TESORERIA GENERAL SEGURIDAD SOCIAL', true)).toBe('TESORERIA GENERAL SEGURIDAD SOCIAL')
+    for (const c of ['TRANSFER INMEDIATA · AGENCIA DE MUESTRA SA', 'TRANSF. DE EDITORIAL DE EJEMPLO SL']) expect(c.toUpperCase()).toContain(ordenanteDe(c)!)
   })
 })
 
