@@ -32,8 +32,8 @@
 --     exactamente lo mismo que antes; solo el Responsable de departamento ve más (lo de su departamento).
 --   conta_crm_rol.rol admite cualquier clave de rol (la comprueba conta_crm_persona_guardar contra los del despacho).
 --   Lo que NO cumple aún la base: qué conversaciones ve cada rol (las conversaciones no miran roles hoy; lo cumple el
---     PR 4, Colas y reparto, que decide a quién llega cada una), exportar (aún no hay exportar) e importes (los informes
---     con importes llegan con el módulo 7). Se guardan ya para que la pantalla los enseñe y los PR siguientes los usen.
+--     PR 4, Colas y reparto, que decide a quién llega cada una), exportar (aún no hay exportar), importes (los informes
+--     con importes llegan con el módulo 7) y borrar (hoy archiva solo el administrador; llega con el módulo 3, Fichas). Se guardan ya para que la pantalla los enseñe y los PR siguientes los usen.
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261213T1035_crm17_roles.down.sql (vuelve a dejar las políticas y funciones de
 -- antes).
@@ -344,6 +344,19 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.conta_crm_roles(uuid) from public, anon;
 grant execute on function public.conta_crm_roles(uuid) to authenticated, service_role;
+
+-- El rol de cada persona con usuario de la cuenta (el puesto, o el que le toca sin ninguno): para la pestaña Roles.
+create or replace function public.conta_crm_rol_personas(p_cuenta uuid)
+returns table (user_id uuid, clave text, puesto boolean)
+language sql stable security definer set search_path = public as $$
+  select p.user_id, public._conta_crm_rol_de(p_cuenta, p.user_id),
+         exists (select 1 from public.conta_crm_rol r where r.account_id = p_cuenta and r.user_id = p.user_id)
+    from public.user_profiles p
+   where p.account_id = p_cuenta and p.active is true and p.suspended_at is null
+     and (auth.uid() is null or p_cuenta = any (public.current_user_account_ids()::uuid[]))
+$$;
+revoke all on function public.conta_crm_rol_personas(uuid) from public, anon;
+grant execute on function public.conta_crm_rol_personas(uuid) to authenticated, service_role;
 
 -- Crear un rol propio (p_clave null) o cambiar uno (el Administrador de serie no se cambia). p_datos: solo las claves
 -- que vienen: nombre, que, fichas, tareas, conversaciones, cambiar, borrar, exportar, importes, ajustes. Un rol nuevo

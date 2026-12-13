@@ -212,6 +212,7 @@ alter table public.conta_crm_rol add constraint conta_crm_rol_rol_check
 -- Lo nuevo, fuera.
 drop function if exists public.conta_crm_rol_borrar(uuid, text, text);
 drop function if exists public.conta_crm_rol_guardar(uuid, text, jsonb);
+drop function if exists public.conta_crm_rol_personas(uuid);
 drop function if exists public.conta_crm_roles(uuid);
 drop function if exists public._conta_crm_mi_gente(text);
 drop function if exists public._conta_crm_gente_de(uuid, uuid);

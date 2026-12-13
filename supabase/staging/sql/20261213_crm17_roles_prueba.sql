@@ -183,6 +183,13 @@ begin
   if (select nombre from public.conta_crm_roles(a) where clave = 'comercial') <> 'Ventas' then raise exception 'PRUEBA CRM17 · 5c: cambiar uno de serie.'; end if;
   perform public.conta_crm_rol_borrar(a, 'comercial', null);
   if (select nombre || importes from public.conta_crm_roles(a) where clave = 'comercial') <> 'Comercialtrue' then raise exception 'PRUEBA CRM17 · 5d: volver a como viene de serie.'; end if;
+  -- El rol de cada uno: a7 (pasó a Técnico, puesto) y la suma cuadra con la de conta_crm_roles.
+  if (select clave || puesto from public.conta_crm_rol_personas(a) where user_id = 'c01a0000-0000-4000-8000-0000000000a7') <> 'empleadotrue' then
+    raise exception 'PRUEBA CRM17 · 5e: conta_crm_rol_personas de a7.';
+  end if;
+  if (select count(*) from public.conta_crm_rol_personas(a)) <> (select sum(personas) from public.conta_crm_roles(a)) then
+    raise exception 'PRUEBA CRM17 · 5f: las personas por rol no cuadran.';
+  end if;
 end $$;
 
 -- 6 · La otra cuenta no ve nada.
@@ -192,6 +199,8 @@ declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_n int;
 begin
   select count(*) into v_n from public.conta_crm_roles(a);
   if v_n <> 0 then raise exception 'PRUEBA CRM17 · 6a: la otra cuenta ve % roles.', v_n; end if;
+  select count(*) into v_n from public.conta_crm_rol_personas(a);
+  if v_n <> 0 then raise exception 'PRUEBA CRM17 · 6a2: la otra cuenta ve el rol de % personas.', v_n; end if;
   if pg_temp.veo() <> '' then raise exception 'PRUEBA CRM17 · 6b: la otra cuenta ve fichas %', pg_temp.veo(); end if;
   begin
     perform public.conta_crm_rol_guardar(a, null, '{"nombre":"Intruso"}');
