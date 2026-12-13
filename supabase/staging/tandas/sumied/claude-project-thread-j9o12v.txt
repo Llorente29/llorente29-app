@@ -2,3 +2,6 @@
 # prueba, detrás.
 supabase/migrations/20261212T1905_crm08_equipo.sql
 supabase/staging/sql/20261212_crm08_equipo_prueba.sql
+# CRM12 · La pantalla Hoy: la 0645 añade una función que solo lee (security invoker). Su prueba, detrás.
+supabase/migrations/20261213T0645_crm12_hoy.sql
+supabase/staging/sql/20261213_crm12_hoy_prueba.sql

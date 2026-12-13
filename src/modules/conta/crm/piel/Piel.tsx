@@ -5,7 +5,7 @@
 // atributos y los vacíos. Todas las pantallas del CRM van dentro de <MarcoCrm>, que pone la piel (piel.css).
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, RefreshCw, Users, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, RefreshCw, Sun, Users, type LucideIcon } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { entradasDelMenu, estaAbierta, type ColorCrm, type IconoCrm } from '@/modules/conta/crm/piel/navegacion'
@@ -15,7 +15,7 @@ import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import './piel.css'
 
 const ICONOS: Record<IconoCrm, LucideIcon> = {
-  bandeja: Inbox, tareas: CheckCircle2, fichas: Kanban, informes: BarChart3, equipo: Users, copia: RefreshCw,
+  hoy: Sun, bandeja: Inbox, tareas: CheckCircle2, fichas: Kanban, informes: BarChart3, equipo: Users, copia: RefreshCw,
 }
 
 /** El cuadrado de color con su icono en blanco. */

@@ -32,7 +32,7 @@ describe('el menú propio del CRM', () => {
   })
   it('lo del día a día arriba y lo del despacho debajo', () => {
     const e = entradasDelMenu()
-    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['bandeja', 'tareas'])
+    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['hoy', 'bandeja', 'tareas'])
     expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['informes', 'equipo', 'copiaBitrix'])
   })
   it('marca abierta solo la pantalla que lo dice (Bandeja y Fichas y reglas comparten dirección)', () => {
@@ -45,6 +45,15 @@ describe('la paleta de la ronda 2: contraste (regla 9 del patrón, «Accesible»
   it('tinta y apoyo sobre el fondo y sobre el lado: ≥ 4,5:1', () => {
     for (const f of ['--crm-fondo', '--crm-lado', '--crm-suave']) for (const t of ['--crm-tinta', '--crm-tinta-2', '--crm-apoyo', '--crm-accion'])
       expect(contraste(color(t), color(f)), `${t} sobre ${f}`).toBeGreaterThanOrEqual(4.5)
+  })
+  it('CRM12 · las cifras de Hoy y lo urgente, sobre el fondo: ≥ 4,5:1 (claro y oscuro)', () => {
+    for (const t of ['ambar', 'azul', 'verde', 'violeta']) {
+      expect(contraste(color(`--crm-t-${t}-tx`), color('--crm-fondo')), `claro ${t}`).toBeGreaterThanOrEqual(4.5)
+      expect(contraste(colorOscuro(`--crm-t-${t}-tx`), colorOscuro('--crm-fondo')), `oscuro ${t}`).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(contraste(color('--crm-mal-tinta'), color('--crm-fondo'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(colorOscuro('--crm-mal-tinta'), colorOscuro('--crm-fondo'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(colorOscuro('--crm-mal-tinta'), colorOscuro('--crm-accion-suave'))).toBeGreaterThanOrEqual(4.5)
   })
   it('el borde de los campos: ≥ 3:1 sobre el fondo', () => {
     expect(contraste(color('--crm-control'), color('--crm-fondo'))).toBeGreaterThanOrEqual(3)
@@ -74,6 +83,15 @@ describe('CRM11 · el tema oscuro: el mismo contraste que el claro', () => {
     expect(contraste(colorOscuro('--crm-aviso-tinta'), colorOscuro('--crm-aviso'))).toBeGreaterThanOrEqual(4.5)
     expect(contraste(colorOscuro('--crm-mal-tinta'), colorOscuro('--crm-mal'))).toBeGreaterThanOrEqual(4.5)
     expect(contraste(colorOscuro('--crm-bien'), colorOscuro('--crm-bien-fondo'))).toBeGreaterThanOrEqual(4.5)
+  })
+  it('CRM12 · las cifras de Hoy y lo urgente, sobre el fondo: ≥ 4,5:1 (claro y oscuro)', () => {
+    for (const t of ['ambar', 'azul', 'verde', 'violeta']) {
+      expect(contraste(color(`--crm-t-${t}-tx`), color('--crm-fondo')), `claro ${t}`).toBeGreaterThanOrEqual(4.5)
+      expect(contraste(colorOscuro(`--crm-t-${t}-tx`), colorOscuro('--crm-fondo')), `oscuro ${t}`).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(contraste(color('--crm-mal-tinta'), color('--crm-fondo'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(colorOscuro('--crm-mal-tinta'), colorOscuro('--crm-fondo'))).toBeGreaterThanOrEqual(4.5)
+    expect(contraste(colorOscuro('--crm-mal-tinta'), colorOscuro('--crm-accion-suave'))).toBeGreaterThanOrEqual(4.5)
   })
   it('el borde de los campos: ≥ 3:1 sobre el fondo', () => {
     expect(contraste(colorOscuro('--crm-control'), colorOscuro('--crm-fondo'))).toBeGreaterThanOrEqual(3)

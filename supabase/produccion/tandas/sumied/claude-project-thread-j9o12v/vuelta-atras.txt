@@ -1,4 +1,4 @@
-# CRM08 · la vuelta atrás (1905): quita la política de las fotos, las funciones, la tabla de departamentos y las columnas
-# nuevas de conta_crm_bitrix_usuario. Antes, devolver conta-crm-bitrix-copia a su versión sin CRM08.
-cuenta: scripts/conta/produccion/cuentas/crm08-equipo.sql
-supabase/vuelta-atras/20261212T1905_crm08_equipo.down.sql
+# CRM12 · la vuelta atrás (0645): quita la función conta_crm_hoy_fichas. La pantalla Hoy deja de ver las fichas paradas
+# (lo dice en pantalla) y sigue con las tareas y los mensajes.
+cuenta: scripts/conta/produccion/cuentas/crm12-hoy.sql
+supabase/vuelta-atras/20261213T0645_crm12_hoy.down.sql

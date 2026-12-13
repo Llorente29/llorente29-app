@@ -108,6 +108,7 @@ import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
 import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
+import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import { baseDeDatos } from '@/services/versionApp'
@@ -308,6 +309,7 @@ export const contaModule: ModuleDefinition = {
     // CRM · paso 2 del motor: pantalla mínima para probarlo, sin menú (Julio, 10/12).
     { path: 'crm', element: enCrm(<CrmPruebaPage />) },
     // CRM · informes v1 (encargo 3): pantalla mínima, sin menú, como la de prueba.
+    { path: 'crm/hoy', element: enCrm(<CrmHoyPage />) },
     { path: 'crm/informes', element: enCrm(<CrmInformesPage />) },
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/tareas', element: enCrm(<CrmTareasPage />) },
