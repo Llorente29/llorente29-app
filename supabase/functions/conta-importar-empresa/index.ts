@@ -244,7 +244,9 @@ Deno.serve(async (req) => {
       s.libros = { textos: [g.texto, i.texto], avisos: [...(m.avisos ?? []), ...(g.avisos ?? []), ...(i.avisos ?? [])].slice(0, 500), error: null };
     } catch (err) {
       // Que no entren los libros no deshace el alta: se dice, en rojo, en la comprobación.
-      s.libros = { textos: [], avisos: [], error: err instanceof Error ? err.message : String(err) };
+      // En palabras del usuario: un fallo de la base (una función o una tabla que falta) no sale con su nombre técnico.
+      const m = err instanceof Error ? err.message : String(err);
+      s.libros = { textos: [], avisos: [], error: /function|schema|relation|column|permission|does not exist/i.test(m) ? "Sumied aún no está preparado para traer los libros de esta empresa: avísanos" : m };
     }
   }
 

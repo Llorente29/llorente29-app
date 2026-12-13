@@ -2,7 +2,7 @@
 //
 // IMP2 (13/12) · Al terminar de importar una empresa, lo que ha entrado contra lo que traía el fichero de ERP10, en la
 // misma ventana de «Importación empresa» y con su estilo (maqueta 18a1): una frase arriba («Importada: 10 recibidas ·
-// 611,60 €, igual que en ERP10…»), los libros por ejercicio y trimestre, los asientos y cada tabla del fichero con lo que
+// 611,60 €, igual que en ERP10…»), los libros por ejercicio y trimestre, los asientos y cada cosa que trae el fichero con lo que
 // es y si entra. Lo que no cuadra, en rojo y con su porqué (regla 8); nada se esconde (regla 7).
 
 import { NOMBRE_LIBRO_PANTALLA, euros, textoEstadoTabla, type ComprobacionEmpresa } from './progreso'
@@ -40,14 +40,14 @@ export function ComprobacionImportada({ empresa, c }: { empresa: string; c: Comp
         </p>
       )}
       {Object.keys(c.pagosSinAplicar).length > 0 && (
-        <p className="imp2-linea imp2-rojo">Pagos de ERP10 sin aplicar (de un tipo que no se ha visto con datos): {Object.entries(c.pagosSinAplicar).map(([t, n]) => `${n} de tipo ${t}`).join(', ')}.</p>
+        <p className="imp2-linea imp2-rojo">Pagos de ERP10 que no se han aplicado, porque aún no sabemos a qué documentos van: {Object.values(c.pagosSinAplicar).reduce((a, b) => a + b, 0)}.</p>
       )}
       <table className="imp2-tabla" aria-label="Tablas del fichero">
-        <thead><tr><th>Tabla</th><th>Qué es</th><th className="imp2-num">Filas</th><th>En Sumied</th></tr></thead>
+        <thead><tr><th>Qué trae el fichero</th><th className="imp2-num">Cuántos</th><th>En Sumied</th></tr></thead>
         <tbody>
           {c.tablas.map((t) => (
-            <tr key={t.tabla} className={t.rojo ? 'imp2-rojo' : undefined}>
-              <td>{t.tabla}</td><td>{t.que}</td><td className="imp2-num">{t.filas}</td><td>{textoEstadoTabla(t)}</td>
+            <tr key={t.tabla} data-tabla={t.tabla} className={t.rojo ? 'imp2-rojo' : undefined}>
+              <td>{t.que}</td><td className="imp2-num">{t.filas}</td><td>{textoEstadoTabla(t)}</td>
             </tr>
           ))}
         </tbody>
