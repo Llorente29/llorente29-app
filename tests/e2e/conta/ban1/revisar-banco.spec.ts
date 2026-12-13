@@ -136,6 +136,9 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   await page.goto(`/conta/estimacion/revisar-el-banco?empresa=${Q}`, { timeout: 30_000 })
   await expect(page.getByRole('heading', { name: 'Revisar el banco' })).toBeVisible({ timeout: 40_000 })
   await expect(page.getByText('Nada entra en el libro ni en el 130 sin que alguien lo apruebe.')).toBeVisible({ timeout: 30_000 })
+  // La cinta ya es la de estimación (el contexto de la empresa ha llegado): Ficheros · Ingresos / Gastos, sin Definiciones.
+  await expect(page.getByText('Ficheros', { exact: true }).first()).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText('Definiciones', { exact: true })).toHaveCount(0)
 
   // 2 · Contadores y pestañas; a 1366, 6 filas o más a la vista y la barra de abajo entera.
   await expect(page.getByRole('button', { name: /Cargos sin gasto\s*6/ })).toBeVisible()
