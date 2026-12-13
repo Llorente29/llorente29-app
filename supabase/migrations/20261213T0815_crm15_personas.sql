@@ -36,7 +36,7 @@ create table if not exists public.conta_crm_persona (
   movil text,
   cargo text check (cargo is null or length(cargo) <= 80),
   foto_ruta text,
-  user_id uuid references auth.users(id) on delete set null,
+  user_id uuid,
   bitrix_id text,
   baja_at timestamptz,
   baja_por uuid,
@@ -51,6 +51,8 @@ create unique index if not exists conta_crm_persona_usuario_key on public.conta_
 create unique index if not exists conta_crm_persona_bitrix_key on public.conta_crm_persona (account_id, bitrix_id) where bitrix_id is not null;
 comment on table public.conta_crm_persona is
   'CRM15 · Las personas del equipo en el CRM: con o sin usuario de Sumied, unidas a mano con Bitrix24 si hace falta. La baja nunca borra. Solo se escribe con conta_crm_persona_guardar / _baja / _deshacer_baja.';
+comment on column public.conta_crm_persona.user_id is
+  'CRM15 · Su usuario de Sumied (user_profiles de la cuenta), sin clave ajena a auth.users: quitar esa clave en la vuelta atrás cerraba auth.users y chocaba con otras sesiones (40P01 en staging). Lo comprueba conta_crm_persona_guardar.';
 comment on column public.conta_crm_persona.baja_traspaso is
   'CRM15 · Lo que pasó a baja_a con la baja: {tareas:[id], fichas:[id], conversaciones:[id], colas:[{cola, puede, anadida}], encarga:[id]}. Para deshacerla.';
 alter table public.conta_crm_persona enable row level security;
