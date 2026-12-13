@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1151-1",
+  "pr": 1151,
+  "fecha": "2026-12-13T06:33:13Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "nueva pantalla «Hoy», la de entrada: en una sola lista por urgencia, tareas vencidas, mensajes sin contestar, tareas de hoy y fichas paradas (también las de Bitrix24), y al lado qué hacer.",
+  "ruta": null
+ },
+ {
+  "id": "1151-2",
+  "pr": 1151,
+  "fecha": "2026-12-13T06:33:13Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en Hoy, «Lo mío» o «Todo el despacho», con su cifra; marcar una tarea como hecha, contestar un mensaje o poner el siguiente paso a una ficha, siempre con «Deshacer».",
+  "ruta": null
+ }
+]
