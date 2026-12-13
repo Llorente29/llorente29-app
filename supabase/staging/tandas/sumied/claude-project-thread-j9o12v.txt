@@ -8,3 +8,6 @@ supabase/staging/sql/20261213_crm12_hoy_prueba.sql
 # CRM13 · La bandeja vuelve a abrir: la 0740 cambia las cuatro políticas de lectura de los canales. Su prueba, detrás.
 supabase/migrations/20261213T0740_crm13_canal_rapido.sql
 supabase/staging/sql/20261213_crm13_canal_rapido_prueba.sql
+# CRM15 · Personas del equipo: la 0815 añade (una tabla, funciones y una política). Su prueba, detrás.
+supabase/migrations/20261213T0815_crm15_personas.sql
+supabase/staging/sql/20261213_crm15_personas_prueba.sql

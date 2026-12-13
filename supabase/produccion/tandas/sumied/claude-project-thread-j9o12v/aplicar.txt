@@ -1,12 +1,11 @@
-# CRM13 · La Bandeja y Hoy vuelven a abrir (arreglo tras el #1151). Rama claude/project-thread-j9o12v (reiniciada
-# desde main tras el #1151; la tanda de antes, la 0645 del CRM12, ya está aplicada y fusionada). Se ensaya y se aplica
-# desde main nombrando esta rama, antes de fusionar.
+# CRM15 · Módulo 2 del CRM (Organización), PR 1: Personas. Rama claude/project-thread-j9o12v (reiniciada desde main
+# tras el #1153; las tandas de antes, 0645 y 0740, ya están aplicadas y fusionadas). Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
 #
-#   0740  CAMBIA: las cuatro políticas de LECTURA de los canales (conversación, mensaje, buzón y WhatsApp) pasan de
-#         belongs_to_account fila a fila a la forma del núcleo (se calcula una vez por consulta). Mismo significado.
-#         En producción la bandeja tardaba 12 s con un usuario normal y la base la cortaba a los 8; con la condición
-#         nueva, 16 ms (medido en solo lectura). No cambia ninguna fila.
+#   0815  AÑADE: la tabla conta_crm_persona (personas del equipo con o sin usuario de Sumied, unión a mano con
+#         Bitrix24, baja con traspaso), funciones nuevas (el equipo entero, alta y cambios, lo suyo, baja y deshacer)
+#         y la política para subir fotos del equipo. No cambia ninguna fila ni nada que exista.
 #
 # Nada en el camino del pedido. El real lo lanza Julio.
-cuenta: scripts/conta/produccion/cuentas/crm13-canal-rapido.sql
-supabase/migrations/20261213T0740_crm13_canal_rapido.sql
+cuenta: scripts/conta/produccion/cuentas/crm15-personas.sql
+supabase/migrations/20261213T0815_crm15_personas.sql

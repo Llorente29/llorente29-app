@@ -4,13 +4,18 @@
 // Renta», plan para cerrar la distancia con los líderes, paso 1). Salen de Sumied y de la copia de Bitrix24 (solo
 // lectura: aquí no se cambia nada de Bitrix24). Las desactivadas y las cuentas que no son personas se ven aparte, no se
 // esconden (regla 7). En /conta/crm/equipo.
+// CRM15 · El administrador del CRM monta el equipo: «Nueva persona», y en la ficha de cada una, cambiar, unir con
+// Bitrix24 y dar de baja (con el traspaso de lo suyo). Las bajas se ven en su bloque.
 import { useMemo, useState } from 'react'
-import { Building2, Camera, Clock, Crown, KeyRound, Mail, Phone, Search, Smartphone, Users } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Building2, Camera, CheckCircle2, Clock, Crown, KeyRound, Mail, Phone, Search, Smartphone, UserMinus, UserPlus, Users, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import PanelPersona from '@/modules/conta/crm/equipo/PanelPersona'
+import PanelAlta from '@/modules/conta/crm/equipo/PanelAlta'
+import { puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
 import './equipo.css'
 
@@ -24,27 +29,38 @@ export default function EquipoPage() {
   const lista = useMemo(() => buscar(q.equipo, texto), [q.equipo, texto])
   const bloques = useMemo(() => porDepartamento(lista), [lista])
   const personas = q.equipo.filter((p) => p.grupo === 'equipo')
+  const puedoQ = useQuery({ queryKey: ['crm', cuenta, 'puedo-equipo'], enabled: !!cuenta, staleTime: 10 * 60_000, queryFn: () => puedoMontarEquipo(cuenta!) })
+  const puedo = puedoQ.data === true
+  const [alta, setAlta] = useState(false)
+  const [hecho, setHecho] = useState<string | null>(null)
 
   return (
     <MarcoCrm actual="equipo">
       <Cabecera titulo="Equipo"
-        sub={<>{q.isLoading ? 'Cargando el equipo…' : resumenEquipo(q.equipo)} Los datos llegan de Bitrix24 cada 5 minutos; aquí solo se leen.</>}
+        sub={<>{q.isLoading ? 'Cargando el equipo…' : resumenEquipo(q.equipo)}{q.equipo.some((p) => !!p.bitrix_id) ? ' Lo que llega de Bitrix24 se copia cada 5 minutos y aquí solo se lee.' : ''}</>}
         derecha={(
-          <label className="eq-buscar">
-            <Search size={15} aria-hidden />
-            <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, cargo, departamento o teléfono" aria-label="Buscar en el equipo" />
-          </label>
+          <>
+            <label className="eq-buscar">
+              <Search size={15} aria-hidden />
+              <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, cargo, departamento o teléfono" aria-label="Buscar en el equipo" />
+            </label>
+            {puedo && <button className="eq-boton eq-boton-accion" onClick={() => { setHecho(null); setAlta(true) }}><UserPlus size={15} aria-hidden />Nueva persona</button>}
+          </>
         )} />
       <div className="crm-cuerpo eq">
         {q.isError && <p className="eq-error" role="alert">No se ha podido leer el equipo: {(q.error as Error).message}</p>}
+        {hecho && (
+          <p className="eq-hecho" role="status"><CheckCircle2 size={16} aria-hidden /><span>{hecho}</span>
+            <button className="eq-panel-cerrar-chico" onClick={() => setHecho(null)} aria-label="Quitar el aviso"><X size={14} /></button></p>
+        )}
 
         {!q.isLoading && personas.length > 0 && (
           <section className="crm-totales" aria-label="Resumen del equipo">
-            <Total icono={Users} color="azul" etiqueta="Personas" cifra={personas.length} sub={`${q.equipo.length - personas.length} desactivadas o de sistema`} />
+            <Total icono={Users} color="azul" etiqueta="Personas" cifra={personas.length} sub={`${q.equipo.length - personas.length} de baja, desactivadas o de sistema`} />
             <Total icono={Building2} color="violeta" etiqueta="Departamentos" cifra={new Set(personas.map((p) => p.departamento_id).filter(Boolean)).size}
               sub={`${personas.filter((p) => p.es_jefe).length} con responsable`} />
             <Total icono={KeyRound} color="verde" etiqueta="Con acceso a Sumied" cifra={personas.filter((p) => p.con_acceso).length}
-              sub={`${personas.filter((p) => !p.con_acceso).length} solo en Bitrix24`} />
+              sub={`${personas.filter((p) => !p.con_acceso).length} sin entrada`} />
             <Total icono={Camera} color="rosa" etiqueta="Con foto" cifra={personas.filter((p) => p.foto_ruta).length}
               sub={`${personas.filter((p) => !p.foto_ruta).length} con sus iniciales`} />
           </section>
@@ -61,7 +77,7 @@ export default function EquipoPage() {
 
         <div className="eq-bloques">
           {bloques.map((b) => (
-            <section key={b.id} className={`eq-bloque${b.id === 'desactivado' || b.id === 'sistema' ? ' eq-bloque-apagado' : ''}`} aria-label={b.titulo}
+            <section key={b.id} className={`eq-bloque${b.id === 'desactivado' || b.id === 'sistema' || b.id === 'baja' ? ' eq-bloque-apagado' : ''}`} aria-label={b.titulo}
               style={{ ['--eq-n' as string]: Math.min(b.personas.length, 4) }}>
               <h2 className="eq-bloque-titulo">{b.titulo} <span className="eq-num">{b.personas.length}</span></h2>
               <div className="eq-rejilla">{b.personas.map((p) => <Tarjeta key={p.clave} p={p} alAbrir={() => setAbierta(p.clave)} />)}</div>
@@ -69,7 +85,8 @@ export default function EquipoPage() {
           ))}
         </div>
       </div>
-      {persona && <PanelPersona p={persona} equipo={q.equipo} alCerrar={() => setAbierta(null)} alAbrir={setAbierta} />}
+      {persona && <PanelPersona p={persona} equipo={q.equipo} alCerrar={() => setAbierta(null)} alAbrir={setAbierta} cuenta={cuenta} puedo={puedo} />}
+      {alta && cuenta && <PanelAlta cuenta={cuenta} equipo={q.equipo} alCerrar={() => setAlta(false)} alCrear={(clave, t) => { setAlta(false); setHecho(t); setAbierta(clave) }} />}
     </MarcoCrm>
   )
 }
@@ -85,12 +102,13 @@ function Tarjeta({ p, alAbrir }: { p: PersonaEquipo; alAbrir: () => void }) {
         <Cara persona={p} tam={44} titulo={false} />
         <div>
           <div className="eq-nombre">{p.nombre ?? 'Sin nombre'}</div>
-          <div className="eq-cargo">{p.cargo ?? (p.grupo === 'sistema' ? 'Cuenta de un canal o de sistema' : 'Sin cargo en Bitrix24')}</div>
+          <div className="eq-cargo">{p.cargo ?? (p.grupo === 'sistema' ? 'Cuenta de un canal o de sistema' : 'Sin cargo')}</div>
         </div>
       </div>
       <div className="crm-attrs">
         {/* El departamento ya lo dice el título del bloque: aquí, solo quién lo dirige. */}
         {p.es_jefe && <Atributo icono={Crown} nombre="Puesto"><Chip tono="ambar">Dirige el departamento</Chip></Atributo>}
+        {p.grupo === 'baja' && <Atributo icono={UserMinus} nombre="Baja"><Chip tono="rojo">De baja en Sumied</Chip></Atributo>}
         <Atributo icono={KeyRound} nombre="Acceso">
           {p.con_acceso ? <Chip tono="verde">Entra en Sumied</Chip> : <Chip tono="gris">Sin acceso a Sumied</Chip>}
         </Atributo>

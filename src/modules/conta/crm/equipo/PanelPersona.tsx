@@ -3,23 +3,36 @@
 // CRM10 · La ficha completa de una persona del equipo (Julio, 12/12: «al pinchar se debería desplegar y ver todos los
 // datos»). A la derecha en ordenador; a pantalla entera en el móvil. Todo lo que se sabe de ella: foto grande, cargo,
 // departamento y quién lo dirige, compañeros, cómo localizarla, si entra en Sumied y su última conexión en Bitrix24.
-// Solo lectura: lo de Bitrix24 no se cambia aquí. Esc o la X lo cierran.
-import { useEffect, useRef } from 'react'
+// CRM15 · Y, para el administrador del CRM, cambiarla: cada dato propio se cambia pulsándolo (lo de Bitrix24 no: se ve
+// marcado), la foto, el rol en el CRM, la unión con Bitrix24 y la baja con el traspaso de lo suyo, que se deshace.
+// Esc o la X lo cierran.
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Building2, Clock, Crown, Hash, KeyRound, Mail, Phone, Smartphone, Users, X } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Briefcase, Building2, Camera, Clock, Crown, Hash, KeyRound, Link2, Mail, Pencil, Phone, Shield, Smartphone, Undo2, UserMinus, Users, X } from 'lucide-react'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
-import { companeros, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
+import { darDeBaja, deshacerBaja, devolverEntrada, guardarPersona, leerLoSuyo, quitarEntrada, subirFoto, type DatosPersona } from '@/modules/conta/crm/equipo/api'
+import {
+  companeros, nombreDeRol, quienRecibe, ROLES_CRM, sePuedeCambiar, sinUnirDeBitrix, sinUnirDeSumied, textoBaja, textoDeshacer,
+  textoLoSuyo, textoUnion, totalDe, vistoHace, type CampoPropio, type PersonaEquipo, type RolCrm,
+} from '@/modules/conta/crm/equipo/modelo'
 import { Atributo, Chip } from '@/modules/conta/crm/piel/Piel'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 
-export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
+export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, puedo = false }: {
   p: PersonaEquipo; equipo: readonly PersonaEquipo[]; alCerrar: () => void; alAbrir: (clave: string) => void
+  /** CRM15 · Con la cuenta y permiso, se puede cambiar. */
+  cuenta?: string | null; puedo?: boolean
 }) {
   const [forma] = useForma()
+  const qc = useQueryClient()
   const cerrar = useRef<HTMLButtonElement>(null)
+  const [aviso, setAviso] = useState<{ texto: string; deshacer?: () => void } | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
   useEffect(() => {
     cerrar.current?.focus()
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') alCerrar() }
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.eq-editar')) alCerrar() }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [alCerrar])
@@ -27,6 +40,30 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
   const { jefe, otros } = companeros(equipo, p)
   const visto = vistoHace(p.ultima_conexion)
   const tel = p.telefono?.replace(/^ext\.\s*/, '') ?? null
+  const editable = puedo && !!cuenta && p.grupo !== 'sistema'
+  const deBitrix = (c: CampoPropio) => (p.de_bitrix ?? []).includes(c)
+  const recibe = quienRecibe(equipo, p)
+  const deBaja = p.grupo === 'baja'
+  const aQuien = p.baja_a ? equipo.find((x) => x.user_id === p.baja_a) ?? null : null
+  // Solo en un despacho que copia Bitrix24: en los demás no se nombra.
+  const conBitrix = equipo.some((x) => !!x.bitrix_id)
+
+  async function hacer<T>(f: () => Promise<T>, despues?: (r: T) => void) {
+    setOcupado(true); setFallo(null)
+    try {
+      const r = await f()
+      await qc.invalidateQueries({ queryKey: ['crm', cuenta, 'equipo'] })
+      despues?.(r)
+    } catch (e) { setFallo((e as Error).message) } finally { setOcupado(false) }
+  }
+
+  // Cambiar un dato: la persona se crea sola si aún no tiene (un usuario de Sumied o alguien de Bitrix24).
+  const base = (): DatosPersona => (p.persona_id ? {} : p.user_id ? { user_id: p.user_id } : p.bitrix_id ? { bitrix_id: p.bitrix_id } : {})
+  const despuesDeGuardar = (texto: string) => (r: { clave: string }) => { setAviso({ texto }); if (r.clave !== p.clave) alAbrir(r.clave) }
+  const cambiar = (datos: DatosPersona, texto = 'Guardado.') =>
+    hacer(() => guardarPersona(cuenta!, p.persona_id ?? null, { ...base(), ...datos }), despuesDeGuardar(texto))
+
+  const sinCargo = p.grupo === 'sistema' ? 'Cuenta de un canal o de sistema' : 'Sin cargo'
 
   // CRM10b · Fuera de la ventana del marco (en el body), para quedar por encima de su barra; con los tokens y la piel del CRM.
   return createPortal(
@@ -37,12 +74,27 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
 
         <header className="eq-panel-cabeza">
           <Cara persona={p} tam={88} titulo={false} />
-          <h2>{p.nombre ?? 'Sin nombre'}</h2>
-          <div className="eq-cargo">{p.cargo ?? (p.grupo === 'sistema' ? 'Cuenta de un canal o de sistema' : 'Sin cargo en Bitrix24')}</div>
+          {editable && sePuedeCambiar(p, 'foto') && (
+            <label className="eq-boton eq-boton-chico">
+              <Camera size={13} aria-hidden />{p.foto_ruta ? 'Cambiar la foto' : 'Poner foto'}
+              <input type="file" accept="image/*" hidden disabled={ocupado} onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void hacer(async () => guardarPersona(cuenta!, p.persona_id ?? null, { ...base(), foto_ruta: await subirFoto(cuenta!, f) }), despuesDeGuardar('Foto puesta.'))
+              }} />
+            </label>
+          )}
+          <h2>{editable && sePuedeCambiar(p, 'nombre')
+            ? <Editable valor={p.nombre} vacio="Sin nombre" etiqueta="Nombre" alGuardar={(v) => cambiar({ nombre: v })} grande />
+            : p.nombre ?? 'Sin nombre'}</h2>
+          <div className="eq-cargo">{editable && sePuedeCambiar(p, 'cargo')
+            ? <Editable valor={p.cargo} vacio="Poner cargo" etiqueta="Cargo" alGuardar={(v) => cambiar({ cargo: v })} />
+            : p.cargo ?? sinCargo}</div>
           <div className="eq-panel-chips">
             {p.departamento && <Chip tono="violeta" icono={Building2}>{p.departamento}</Chip>}
             {p.es_jefe && <Chip tono="ambar" icono={Crown}>Dirige el departamento</Chip>}
             {p.con_acceso ? <Chip tono="verde" icono={KeyRound}>Entra en Sumied</Chip> : <Chip tono="gris">Sin acceso a Sumied</Chip>}
+            {p.rol && <Chip tono="azul" icono={Shield}>{nombreDeRol(p.rol)}</Chip>}
+            {deBaja && <Chip tono="rojo" icono={UserMinus}>De baja</Chip>}
             {p.grupo === 'desactivado' && <Chip tono="rojo">Desactivada en Bitrix24</Chip>}
           </div>
           {(tel || p.movil || p.correo) && (
@@ -54,12 +106,45 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
           )}
         </header>
 
+        {(aviso || fallo) && (
+          <div className={`eq-panel-aviso${fallo ? ' eq-panel-aviso-mal' : ''}`} role={fallo ? 'alert' : 'status'}>
+            <span>{fallo ?? aviso?.texto}</span>
+            {!fallo && aviso?.deshacer && <button className="eq-boton eq-boton-chico" onClick={aviso.deshacer} disabled={ocupado}><Undo2 size={13} aria-hidden />Deshacer</button>}
+          </div>
+        )}
+
+        {deBaja && editable && p.persona_id && (
+          <section className="eq-panel-bloque eq-baja-hecha" aria-label="De baja">
+            <h3>De baja</h3>
+            <p className="eq-nota">
+              De baja desde el {p.baja_at ? new Date(p.baja_at).toLocaleDateString('es-ES') : '—'}.
+              {aQuien ? ` Lo suyo pasó a ${aQuien.nombre ?? 'otra persona'}.` : ' No tenía nada a su nombre.'}
+            </p>
+            <DeshacerBaja p={p} ocupado={ocupado} alDeshacer={(volverEntrada) => hacer(async () => {
+              const r = await deshacerBaja(cuenta!, p.persona_id!)
+              if (volverEntrada && p.usuario_id) await devolverEntrada(cuenta!, p.usuario_id)
+              return r
+            }, (r) => setAviso({ texto: textoDeshacer(p.nombre, r.vuelven, r.se_quedan) + (volverEntrada ? ' Vuelve a entrar en Sumied.' : '') }))} />
+          </section>
+        )}
+
         <section className="eq-panel-bloque" aria-label="Contacto">
           <h3>Contacto</h3>
           <div className="crm-attrs">
-            <Atributo icono={Mail} nombre="Correo">{p.correo ? <a href={`mailto:${p.correo}`}>{p.correo}</a> : <span className="eq-nada">Sin correo</span>}</Atributo>
-            <Atributo icono={Phone} nombre="Teléfono">{p.telefono ? <a href={`tel:${tel}`}>{p.telefono}</a> : <span className="eq-nada">Sin teléfono ni extensión</span>}</Atributo>
-            <Atributo icono={Smartphone} nombre="Móvil">{p.movil ? <a href={`tel:${p.movil}`}>{p.movil}</a> : <span className="eq-nada">Sin móvil</span>}</Atributo>
+            <Atributo icono={Mail} nombre="Correo">
+              {editable && sePuedeCambiar(p, 'correo')
+                ? <Editable valor={p.correo} vacio="Poner correo" etiqueta="Correo" tipo="email" alGuardar={(v) => cambiar({ correo: v })} />
+                : p.correo ? <><a href={`mailto:${p.correo}`}>{p.correo}</a>{deBitrix('correo') && <DeBitrix />}</> : <span className="eq-nada">Sin correo</span>}
+            </Atributo>
+            <Atributo icono={Phone} nombre="Teléfono">{p.telefono ? <><a href={`tel:${tel}`}>{p.telefono}</a><DeBitrix /></> : <span className="eq-nada">Sin teléfono ni extensión</span>}</Atributo>
+            <Atributo icono={Smartphone} nombre="Móvil">
+              {editable && sePuedeCambiar(p, 'movil')
+                ? <Editable valor={p.movil} vacio="Poner móvil" etiqueta="Móvil" tipo="tel" alGuardar={(v) => cambiar({ movil: v })} />
+                : p.movil ? <><a href={`tel:${p.movil}`}>{p.movil}</a>{deBitrix('movil') && <DeBitrix />}</> : <span className="eq-nada">Sin móvil</span>}
+            </Atributo>
+            {editable && (deBitrix('nombre') || deBitrix('cargo')) && (
+              <p className="eq-nota"><Briefcase size={12} aria-hidden /> El nombre{deBitrix('cargo') ? ' y el cargo vienen' : ' viene'} de Bitrix24: se cambian allí.</p>
+            )}
           </div>
         </section>
 
@@ -74,7 +159,17 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
                   : <span className="eq-nada">Sin responsable en Bitrix24</span>}
               </Atributo>
             )}
-            <Atributo icono={KeyRound} nombre="Acceso">{p.con_acceso ? 'Tiene usuario en Sumied' : 'Solo está en Bitrix24: no tiene usuario en Sumied'}</Atributo>
+            <Atributo icono={KeyRound} nombre="Acceso">{p.con_acceso ? 'Tiene usuario en Sumied' : p.clave.startsWith('b:') ? 'Solo está en Bitrix24: no tiene usuario en Sumied' : 'No entra en Sumied'}</Atributo>
+            {p.user_id && (
+              <Atributo icono={Shield} nombre="Rol en el CRM">
+                {editable && !deBaja
+                  ? <select className="eq-select" value={p.rol ?? 'empleado'} disabled={ocupado} aria-label="Rol en el CRM"
+                      onChange={(e) => cambiar({ rol: e.target.value as RolCrm }, `Ahora es ${nombreDeRol(e.target.value as RolCrm)} en el CRM.`)}>
+                      {ROLES_CRM.map((r) => <option key={r.rol} value={r.rol}>{r.nombre} · {r.que}</option>)}
+                    </select>
+                  : nombreDeRol(p.rol)}
+              </Atributo>
+            )}
           </div>
           {otros.length > 0 && (
             <>
@@ -88,17 +183,168 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir }: {
           )}
         </section>
 
-        <section className="eq-panel-bloque" aria-label="Bitrix24">
+        {conBitrix && <section className="eq-panel-bloque" aria-label="Bitrix24">
           <h3>Bitrix24</h3>
           <div className="crm-attrs">
-            <Atributo icono={Clock} nombre="Última conexión">{visto ?? <span className="eq-nada">Sin conexión registrada</span>}</Atributo>
-            {p.bitrix_id && <Atributo icono={Hash} nombre="Número de usuario">Usuario {p.bitrix_id} de Bitrix24</Atributo>}
+            {p.bitrix_id
+              ? <Atributo icono={Hash} nombre="Número de usuario">Usuario {p.bitrix_id} de Bitrix24{textoUnion(p) && <span className="eq-nada"> · {textoUnion(p)}</span>}</Atributo>
+              : <Atributo icono={Hash} nombre="Bitrix24"><span className="eq-nada">No está unida a nadie de Bitrix24</span></Atributo>}
+            {p.bitrix_id && <Atributo icono={Clock} nombre="Última conexión">{visto ?? <span className="eq-nada">Sin conexión registrada</span>}</Atributo>}
           </div>
-          <p className="eq-nota">Estos datos llegan de Bitrix24 cada 5 minutos y aquí solo se leen. Para cambiarlos, se cambian en Bitrix24.</p>
-        </section>
+          {editable && !deBaja && <Unir p={p} equipo={equipo} ocupado={ocupado} alUnir={(datos, texto) => {
+            // Una persona solo de Bitrix24 se une a alguien de Sumied: se guarda en la persona de ese alguien.
+            if (p.clave.startsWith('b:')) {
+              const otra = equipo.find((x) => x.clave === datos.con)
+              if (!otra) return
+              void hacer(() => guardarPersona(cuenta!, otra.persona_id ?? null, { ...(otra.persona_id ? {} : { user_id: otra.user_id }), bitrix_id: p.bitrix_id }),
+                (r) => { setAviso({ texto }); alAbrir(r.clave) })
+            } else {
+              void cambiar({ bitrix_id: datos.bitrix ?? '' }, texto)
+            }
+          }} />}
+          <p className="eq-nota">Lo que llega de Bitrix24 se copia cada 5 minutos y aquí solo se lee. En Bitrix24 no se cambia nada.</p>
+        </section>}
+
+        {editable && !deBaja && !p.clave.startsWith('b:') && (
+          <Baja p={p} cuenta={cuenta!} recibe={recibe} ocupado={ocupado} alDarDeBaja={(a, sinEntrada) => hacer(async () => {
+            const r = await darDeBaja(cuenta!, p.clave, a)
+            if (sinEntrada && p.usuario_id) await quitarEntrada(cuenta!, p.usuario_id)
+            return r
+          }, (r) => setAviso({
+            texto: textoBaja(r, sinEntrada),
+            deshacer: () => void hacer(async () => {
+              const d = await deshacerBaja(cuenta!, r.id)
+              if (sinEntrada && p.usuario_id) await devolverEntrada(cuenta!, p.usuario_id)
+              return d
+            }, (d) => setAviso({ texto: textoDeshacer(r.nombre, d.vuelven, d.se_quedan) })),
+          }))} />
+        )}
       </aside>
     </div>
     </div></div>,
     document.body,
+  )
+}
+
+function DeBitrix() {
+  return <span className="eq-de-bitrix" title="Viene de Bitrix24: se cambia allí">de Bitrix24</span>
+}
+
+/** Un dato que se cambia pulsándolo: Intro guarda, Esc deja como estaba. Vacío = quitarlo (salvo el nombre). */
+function Editable({ valor, vacio, etiqueta, alGuardar, tipo = 'text', grande = false }: {
+  valor: string | null; vacio: string; etiqueta: string; alGuardar: (v: string | null) => void; tipo?: string; grande?: boolean
+}) {
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState(valor ?? '')
+  if (!editando) {
+    return (
+      <button type="button" className={`eq-dato${valor ? '' : ' eq-dato-vacio'}${grande ? ' eq-dato-grande' : ''}`} title={`Cambiar ${etiqueta.toLowerCase()}`}
+        onClick={() => { setTexto(valor ?? ''); setEditando(true) }}>
+        <span>{valor ?? vacio}</span><Pencil size={12} className="eq-dato-lapiz" aria-hidden />
+      </button>
+    )
+  }
+  const guardar = () => {
+    const v = texto.trim()
+    setEditando(false)
+    if (v === (valor ?? '')) return
+    if (!v && etiqueta === 'Nombre') return
+    alGuardar(v || null)
+  }
+  return (
+    <span className="eq-editar">
+      <input autoFocus type={tipo} value={texto} aria-label={etiqueta} maxLength={80} onChange={(e) => setTexto(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); guardar() } if (e.key === 'Escape') { e.preventDefault(); setEditando(false) } }} />
+      <button type="button" className="eq-boton eq-boton-chico eq-boton-accion" onClick={guardar}>Guardar</button>
+    </span>
+  )
+}
+
+/** Unir con Bitrix24 (o deshacer una unión hecha a mano). */
+function Unir({ p, equipo, ocupado, alUnir }: {
+  p: PersonaEquipo; equipo: readonly PersonaEquipo[]; ocupado: boolean
+  alUnir: (d: { bitrix?: string | null; con?: string }, texto: string) => void
+}) {
+  const [elegida, setElegida] = useState('')
+  if (p.bitrix_id && !p.clave.startsWith('b:')) {
+    if (p.union_bitrix !== 'manual') return null
+    return <button className="eq-boton eq-boton-chico" disabled={ocupado} onClick={() => alUnir({ bitrix: null }, 'Ya no está unida con Bitrix24.')}><Link2 size={13} aria-hidden />Deshacer la unión</button>
+  }
+  const opciones: ReactNode[] = p.clave.startsWith('b:')
+    ? sinUnirDeSumied(equipo).map((o) => <option key={o.clave} value={o.clave}>{o.nombre ?? 'Sin nombre'}</option>)
+    : sinUnirDeBitrix(equipo).map((o) => <option key={o.clave} value={o.bitrix_id ?? ''}>{o.nombre ?? 'Sin nombre'}{o.cargo ? ` · ${o.cargo}` : ''}</option>)
+  if (!opciones.length) return null
+  const que = p.clave.startsWith('b:') ? 'Unir con alguien de Sumied' : 'Unir con su usuario de Bitrix24'
+  return (
+    <div className="eq-unir">
+      <select className="eq-select" value={elegida} onChange={(e) => setElegida(e.target.value)} aria-label={que} disabled={ocupado}>
+        <option value="">{que}…</option>
+        {opciones}
+      </select>
+      <button className="eq-boton eq-boton-chico" disabled={!elegida || ocupado}
+        onClick={() => alUnir(p.clave.startsWith('b:') ? { con: elegida } : { bitrix: elegida }, 'Unida. Lo de Bitrix24 manda en su ficha y se ve marcado.')}>
+        <Link2 size={13} aria-hidden />Unir
+      </button>
+    </div>
+  )
+}
+
+/** Dar de baja: se ve lo que tiene, se elige a quién pasa, y si se le quita también la entrada a Sumied. */
+function Baja({ p, cuenta, recibe, ocupado, alDarDeBaja }: {
+  p: PersonaEquipo; cuenta: string; recibe: PersonaEquipo[]; ocupado: boolean; alDarDeBaja: (a: string | null, sinEntrada: boolean) => void
+}) {
+  const [abierta, setAbierta] = useState(false)
+  const [a, setA] = useState('')
+  const [sinEntrada, setSinEntrada] = useState(true)
+  const suyo = useQuery({
+    queryKey: ['crm', cuenta, 'lo-suyo', p.user_id], enabled: abierta && !!p.user_id,
+    queryFn: () => leerLoSuyo(cuenta, p.user_id!),
+  })
+  const total = suyo.data ? totalDe(suyo.data) : 0
+  const lo = suyo.data ? textoLoSuyo(suyo.data) : null
+  const falta = !!p.user_id && (!suyo.data || (total > 0 && !a))
+  return (
+    <section className="eq-panel-bloque" aria-label="Dar de baja">
+      <h3>Baja</h3>
+      {!abierta
+        ? <button className="eq-boton eq-boton-chico" onClick={() => setAbierta(true)}><UserMinus size={13} aria-hidden />Dar de baja…</button>
+        : (
+          <div className="eq-baja">
+            {p.user_id && suyo.isLoading && <p className="eq-nota">Mirando lo que tiene a su nombre…</p>}
+            {suyo.isError && <p className="eq-error" role="alert">{(suyo.error as Error).message}</p>}
+            {(!p.user_id || suyo.data) && <p>{lo ? `Tiene ${lo}. Todo pasa a la persona que elijas, en el mismo paso.` : 'No tiene nada a su nombre en el CRM.'}</p>}
+            {total > 0 && (
+              <label className="eq-campo"><span>Pasa todo a</span>
+                <select value={a} onChange={(e) => setA(e.target.value)}>
+                  <option value="">Elige a quién…</option>
+                  {recibe.map((r) => <option key={r.clave} value={r.user_id ?? ''}>{r.nombre ?? 'Sin nombre'}</option>)}
+                </select>
+              </label>
+            )}
+            {p.con_acceso && p.usuario_id && (
+              <label className="eq-casilla"><input type="checkbox" checked={sinEntrada} onChange={(e) => setSinEntrada(e.target.checked)} /><span>Quitarle también la entrada a Sumied</span></label>
+            )}
+            {p.con_acceso && !p.usuario_id && <p className="eq-nota">Su entrada a Sumied se quita en Administración › Usuarios.</p>}
+            <p className="eq-nota">No se borra nada y se puede deshacer.{p.bitrix_id || p.de_bitrix?.length ? ' Lo copiado de Bitrix24 no se mueve.' : ''}</p>
+            <div className="eq-alta-pie">
+              <button className="eq-boton" onClick={() => setAbierta(false)}>Cancelar</button>
+              <button className="eq-boton eq-boton-peligro" disabled={falta || ocupado} onClick={() => alDarDeBaja(total > 0 ? a : null, p.con_acceso && !!p.usuario_id && sinEntrada)}>
+                Dar de baja
+              </button>
+            </div>
+          </div>
+        )}
+    </section>
+  )
+}
+
+function DeshacerBaja({ p, ocupado, alDeshacer }: { p: PersonaEquipo; ocupado: boolean; alDeshacer: (volverEntrada: boolean) => void }) {
+  const [volver, setVolver] = useState(true)
+  const puedeVolver = !!p.usuario_id && !p.con_acceso
+  return (
+    <div className="eq-baja">
+      {puedeVolver && <label className="eq-casilla"><input type="checkbox" checked={volver} onChange={(e) => setVolver(e.target.checked)} /><span>Devolverle la entrada a Sumied</span></label>}
+      <button className="eq-boton eq-boton-chico" disabled={ocupado} onClick={() => alDeshacer(puedeVolver && volver)}><Undo2 size={13} aria-hidden />Deshacer la baja</button>
+    </div>
   )
 }

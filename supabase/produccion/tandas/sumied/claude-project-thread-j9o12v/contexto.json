@@ -1,8 +1,8 @@
 {
- "_que": "CRM13 · Políticas de lectura de los canales (0740) · contexto escrito a mano: quita y vuelve a poner cuatro políticas de lectura con el mismo significado, sin tocar filas; medido en producción en solo lectura (13/12 06:40Z): bandeja de QBO 12 s con RLS de Julio, 82 ms sin RLS, 16 ms con la condición nueva. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-13T06:40Z",
+ "_que": "CRM15 · Personas del equipo (0815) · contexto escrito a mano: solo añade (una tabla, funciones nuevas y una política en storage.objects); no toca filas ni objetos que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-13T08:40Z",
  "tanda": {
-  "supabase/migrations/20261213T0740_crm13_canal_rapido.sql": "9de7bcfb4859d3410fea026e50050879"
+  "supabase/migrations/20261213T0815_crm15_personas.sql": "87d011d505ca62afda93edab5ebd2da7"
  },
  "contexto": {
   "tablas": [],
