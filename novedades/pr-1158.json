@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1158-1",
+  "pr": 1158,
+  "fecha": "2026-12-13T10:16:44Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en Equipo, la pestaña «Departamentos»: el árbol propio del despacho, con responsable. Se crea, se renombra pulsando el nombre, se mueve arrastrando y se quita diciendo adónde pasa su gente, con deshacer.",
+  "ruta": null
+ },
+ {
+  "id": "1158-2",
+  "pr": 1158,
+  "fecha": "2026-12-13T10:16:44Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "para empezar, la plantilla de una asesoría o copiar el árbol de Bitrix24, que se ve al lado y de solo lectura. Cada departamento de Bitrix24 corresponde a uno propio, y su gente sale allí.",
+  "ruta": null
+ }
+]
