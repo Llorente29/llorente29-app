@@ -7,7 +7,22 @@
 
 export type EstadoFila = 'en_cola' | 'leyendo' | 'dando_de_alta' | 'hecho' | 'error'
 
-export type ResultadoFichero = { fichero: string; ok: boolean; texto: string; codigo?: number; empresa?: string; nif?: string; tipo?: string; company_id?: string }
+/** IMP2 · La comprobación de una empresa importada: el fichero contra lo que hay en Sumied (la arma conta-importar-empresa). */
+export interface ComprobacionLinea {
+  libro: 'recibida' | 'otro_gasto' | 'emitida' | 'otro_ingreso'; ejercicio: number; trimestre: number
+  fichero: { n: number; total: number }; sumied: { n: number; total: number }
+  faltan: { numero: string; total: number; porque: string }[]; distintos: { numero: string; fichero: number; sumied: number }[]; cuadra: boolean
+}
+export interface ComprobacionEmpresa {
+  cuadra: boolean
+  frase: string
+  libros: { lineas: ComprobacionLinea[]; cuadra: boolean } | null
+  asientos: { fichero: number; sumied: number; faltan: { clave: string; porque: string }[] } | null
+  tablas: { tabla: string; filas: number; que: string; estado: string; porque: string | null; rojo: boolean }[]
+  pagosSinAplicar: Record<string, number>
+}
+
+export type ResultadoFichero = { fichero: string; ok: boolean; texto: string; codigo?: number; empresa?: string; nif?: string; tipo?: string; company_id?: string; comprobacion?: ComprobacionEmpresa }
 
 /** Lo que manda la función por cada paso (el mismo tipo que «Paso» en conta-importar-empresa). */
 export type Paso =
@@ -15,6 +30,10 @@ export type Paso =
   | { fichero: string; fase: 'dando_de_alta'; empresa: string; nif?: string; tipo: string; asientos: number }
   | { fichero: string; fase: 'asientos'; hechos: number; total: number }
   | { fichero: string; fase: 'terceros' }
+  /** IMP2 · Los libros de estimación (la frase de la base), la comprobación y, por fases, lo que pide la siguiente llamada. */
+  | { fichero: string; fase: 'libros'; texto: string }
+  | { fichero: string; fase: 'comprobando' }
+  | { fichero: string; fase: 'siguiente'; siguiente: 'alta' | 'asientos' | 'libros' | 'fin'; desde?: number; estado: unknown }
   | { fichero: string; fase: 'fin'; resultado: ResultadoFichero }
 
 export interface FilaImportacion {
@@ -31,6 +50,9 @@ export interface FilaImportacion {
   /** El resultado, al acabar. */
   texto: string
   ok: boolean
+  /** IMP2 · Lo que dice la base de los libros mientras entran, y la comprobación al acabar. */
+  libros?: string
+  comprobacion?: ComprobacionEmpresa
 }
 
 export const filaEnCola = (fichero: string): FilaImportacion => ({ fichero, estado: 'en_cola', pct: 0, texto: '', ok: false })
@@ -45,12 +67,15 @@ export function aplicarPaso(f: FilaImportacion, p: Paso): FilaImportacion {
       const pct = p.total > 0 ? 20 + Math.round((70 * Math.min(p.hechos, p.total)) / p.total) : 90
       return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, pct), asientos: { hechos: p.hechos, total: p.total } }
     }
-    case 'terceros': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, 92) }
+    case 'terceros': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, f.asientos ? 92 : 40) }
+    case 'libros': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, 80), libros: f.libros ? `${f.libros} ${p.texto}` : p.texto }
+    case 'comprobando': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, 95), libros: undefined, asientos: undefined }
+    case 'siguiente': return f
     case 'fin': {
       const r = p.resultado
       return {
         ...f, estado: r.ok ? 'hecho' : 'error', pct: 100, ok: r.ok, texto: r.texto, asientos: undefined,
-        empresa: r.empresa ?? f.empresa, nif: r.nif ?? f.nif, tipo: r.tipo ?? f.tipo, company_id: r.company_id,
+        empresa: r.empresa ?? f.empresa, nif: r.nif ?? f.nif, tipo: r.tipo ?? f.tipo, company_id: r.company_id, comprobacion: r.comprobacion, libros: undefined,
       }
     }
   }
@@ -64,6 +89,8 @@ export function textoFila(f: FilaImportacion): string {
     case 'en_cola': return 'En cola'
     case 'leyendo': return 'Leyendo…'
     case 'dando_de_alta':
+      if (f.pct >= 95 && !f.asientos && !f.libros) return 'Comprobando con el fichero…'
+      if (f.libros) return `Libros · ${f.libros}`
       return f.asientos && f.asientos.total > 0 ? `Dando de alta · ${miles(f.asientos.hechos)} de ${miles(f.asientos.total)} asientos…` : 'Dando de alta…'
     default: return f.texto || (f.estado === 'hecho' ? 'Hecho' : 'Error')
   }
@@ -127,4 +154,28 @@ export function enLotes<T extends { size: number }>(ficheros: readonly T[], porL
 export function ficherosParaImportar<T extends { name: string }>(fs: readonly T[]): T[] {
   const vistos = new Set<string>()
   return fs.filter((f) => /\.zip$/i.test(f.name) && !vistos.has(f.name.toLowerCase()) && (vistos.add(f.name.toLowerCase()), true))
+}
+
+/** IMP2 · El nombre de cada libro en la comprobación, como en ERP10. */
+export const NOMBRE_LIBRO_PANTALLA: Record<ComprobacionLinea['libro'], string> = {
+  emitida: 'Facturas emitidas', otro_ingreso: 'Otros ingresos', recibida: 'Facturas recibidas', otro_gasto: 'Otros gastos',
+}
+
+/** 1234.5 → «1.234,50». */
+export function euros(n: number): string {
+  const c = Math.round(n * 100), a = Math.abs(c)
+  return `${c < 0 ? '-' : ''}${miles(Math.floor(a / 100))},${String(a % 100).padStart(2, '0')}`
+}
+
+/** IMP2 · Lo que pasa con una tabla del fichero, en una frase. */
+export function textoEstadoTabla(t: ComprobacionEmpresa['tablas'][number]): string {
+  const por = t.porque ? `: ${t.porque}` : ''
+  switch (t.estado) {
+    case 'trae': return `Entra${por}`
+    case 'trae_imp2': return `Entra${por}`
+    case 'config': return `No se copia${por}`
+    case 'declaracion': return `No se copia${por}`
+    case 'no': return `No se trae${por}`
+    default: return `Sin clasificar${por}`
+  }
 }

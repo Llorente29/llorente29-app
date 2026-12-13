@@ -1,0 +1,3 @@
+# IMP2 · la vuelta atrás: fuera las tres funciones y la tabla de las emitidas traídas; el CHECK de tipo como estaba.
+cuenta: scripts/conta/produccion/cuentas/imp2-importar-empresa-entera.sql
+supabase/vuelta-atras/20261213T2015_imp2_importar_empresa_entera.down.sql

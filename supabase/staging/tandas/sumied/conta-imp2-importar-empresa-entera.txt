@@ -1,0 +1,4 @@
+# IMP2 · El CHECK de tipo de lo traído de ERP10 (cambia: solo amplía), las emitidas traídas y las tres funciones (añade).
+# Su prueba, por los caminos de «Importación empresa», en ROLLBACK.
+supabase/migrations/20261213T2015_imp2_importar_empresa_entera.sql
+supabase/staging/sql/20261213_imp2_importar_empresa_entera_prueba.sql

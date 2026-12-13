@@ -197,7 +197,9 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const elegir = (id: string) => { if (id !== f?.id) { setAviso(null); setMasIva(0); setConRecargo(false) } setElegida(id) }
   const ir = (d: -1 | 1) => { const x = lista[i + d]; if (x) elegir(x.id) }
   // Una expedida ya está en el libro: Guardar es corregirla, y solo hay algo que guardar si se ha cambiado.
-  const listo = !!f && !!grupo && !guardando && (!emitidas || !!enEdicion) && !f.recibida?.sinFecha
+  // IMP2 · Una emitida traída de ERP10 se ve como allí quedó: no se corrige aquí (no es factura de Sumied).
+  const deErp10 = !!f?.emitida
+  const listo = !!f && !!grupo && !guardando && (!emitidas || !!enEdicion) && !f.recibida?.sinFecha && !deErp10
   const actF = actDe(actividadId || null)
   const ivas = f?.ivas?.length ? f.ivas : f && f.base ? [{ pct: Math.round((f.iva / f.base) * 100), base: f.base, cuota: f.iva }] : []
   const recargo = emitidas ? extra?.recargo ?? 0 : f?.recibida?.recargo ?? 0
@@ -303,7 +305,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
         <span className="au-sepv" />
         <button type="button" className="au-ib" title="Guardar" aria-label="Guardar la factura" onClick={() => void guardar()} disabled={!listo}><Save aria-hidden /></button>
         <button type="button" className="au-ib" title={emitidas ? (puesto ? 'Quitar la corrección: vuelve al grupo y la actividad de su serie' : 'Una factura emitida se anula en Facturación, no aquí') : puesto ? 'Borrar: quitarla de los libros (vuelve a propuesta)' : 'Una factura recibida se descarta en Compras, no aquí'}
-          aria-label="Borrar" onClick={() => void borrar()} disabled={!puesto || guardando}><X aria-hidden /></button>
+          aria-label="Borrar" onClick={() => void borrar()} disabled={!puesto || guardando || deErp10}><X aria-hidden /></button>
         <button type="button" className="au-ib" title={emitidas ? 'Nueva: las facturas se emiten en Facturación' : 'Nueva: sube el PDF en Documentos y llega aquí como propuesta'} aria-label="Nueva"
           onClick={() => navegar(rutaConta(emitidas ? CONTA.rutas.nuevaFacturaVenta : 'documentos'))}><FilePlus2 aria-hidden /></button>
         <span className="au-sepv" />
@@ -456,6 +458,9 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                       <input className="au-control au-num" inputMode="decimal" data-prop={cobroProp('importe') ? 'si' : undefined} value={cobro.importe} onChange={(x) => editar({ cobro: { importe: x.target.value } })} aria-label={emitidas ? 'Importe cobrado' : 'Importe pagado'} /></label>
                   </div>
                 </div>
+                {emitidas && f.emitida && (
+                  <p className="au-nota au-guardada" data-prueba="emitida-erp10">Traída de ERP10 (n.º {f.emitida.erp10.numero} del {f.emitida.erp10.ejercicio}, actividad {f.emitida.erp10.actividad}): ya la había guardado el despacho allí, con su grupo y su cobro. No es una factura de Sumied: no cambia su numeración ni va a Verifactu, y no se corrige aquí.</p>
+                )}
                 {estado === 'guardada' && !emitidas && f.recibida?.origen === 'erp10' && (
                   <p className="au-nota au-guardada" data-prueba="traida-erp10">Traída de ERP10{f.recibida.erp10 ? ` (n.º ${f.recibida.erp10.numero} del ${f.recibida.erp10.ejercicio}, actividad ${f.recibida.erp10.actividad})` : ''}: ya la había guardado el despacho allí, con su grupo y su pago.</p>
                 )}

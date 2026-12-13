@@ -1,0 +1,16 @@
+{
+ "_que": "IMP2 · contexto de producción de la tanda (2015), medido en SOLO LECTURA el 13/12 a las 20:23 (Madrid): conta_estimacion_erp10 existe con 0 filas y su CHECK de tipo admite recibida y otro_gasto; no existen conta_estimacion_emitida, conta_importar_empresa_erp10_actividades, conta_estimacion_traer_erp10_ingresos ni conta_importar_empresa_erp10_comprobar; la 2015 no está en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-13T19:23Z",
+ "tanda": {
+  "supabase/migrations/20261213T2015_imp2_importar_empresa_entera.sql": "32618a156d1da1fc6e6e0ba527b80350"
+ },
+ "contexto": {
+  "tablas": ["public.conta_estimacion_erp10", "public.company_activity", "public.conta_otro_movimiento", "public.customer_invoice", "public.supplier_invoice"],
+  "funciones": ["public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)", "public._conta_estimacion_empresa(uuid)", "public._conta_rec1_contar(jsonb,text,text)"],
+  "filas": { "public.conta_estimacion_erp10": 0 },
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

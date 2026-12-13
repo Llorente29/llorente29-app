@@ -63,7 +63,7 @@ export interface EmpresaLeida {
   bancos: { nombre: string; iban: string }[]
   /** Los asientos, en la forma de Diez (la misma que trae la conexión): los convierte convertirAsiento. */
   apuntes: Apunte[]
-  /** Solo Estimación: lo que lleva y Sumied aún no escribe, contado. */
+  /** Solo Estimación: cuántos documentos lleva cada libro (los trae erp10Libros.ts; la comprobación los cruza). */
   libros: { recibidas: number; emitidas: number; gastos: number; ingresos: number; actividades: number }
 }
 
@@ -175,11 +175,15 @@ function leerEstimacion(cab: CabeceraSdm, t: T): EmpresaLeida {
   const e = t('006')[0] ?? {}
   const anios = new Set<string>()
   for (const n of ['009', '010', '019', '024']) for (const r of t(n)) { const a = txt(r.ANO); if (/^\d{4}$/.test(a)) anios.add(a) }
-  const subcuentas = t('112').map((r, i) => ({
-    // Estimación no tiene plan: el proveedor entra como su subcuenta 400 (8 dígitos) con su código de ERP10.
-    codigo: `400${String(num(r.COD) || i + 1).padStart(5, '0')}`, nombre: txt(r.NOM), nif: txt(r.NIF).toUpperCase(), direccion: txt(r.DIR),
+  // Estimación no tiene plan: el proveedor entra como su subcuenta 400 y el cliente como su 430 (8 dígitos), con su código de
+  // ERP10. IMP2: también los clientes (111) y los de formato antiguo (011, 012), sin repetir código.
+  const sub = (pre: string, r: Record<string, unknown>, i: number) => ({
+    codigo: `${pre}${String(num(r.COD) || i + 1).padStart(5, '0')}`, nombre: txt(r.NOM), nif: txt(r.NIF).toUpperCase(), direccion: txt(r.DIR),
     codigoPostal: txt(r.POS) === '0' ? '' : txt(r.POS), poblacion: txt(r.POB), provincia: txt(r.PRO), telefono: txt(r.TEL),
-  }))
+  })
+  const vistas = new Set<string>()
+  const subcuentas = [...t('112').map((r, i) => sub('400', r, i)), ...t('012').map((r, i) => sub('400', r, i)), ...t('111').map((r, i) => sub('430', r, i)), ...t('011').map((r, i) => sub('430', r, i))]
+    .filter((s) => !vistas.has(s.codigo) && (vistas.add(s.codigo), true))
   const bancos = t('027').map((r) => ({ nombre: txt(r.NOM), iban: txt(r.CCC).replace(/\s+/g, '') })).filter((b) => b.nombre || b.iban)
   return {
     cabecera: cab, nombre: txt(e.NOM) || cab.nombre, nif: txt(e.NIF).toUpperCase(),
@@ -217,8 +221,8 @@ export function datosDeAlta(e: EmpresaLeida, fichero: string) {
 export function fraseResultado(r: { asientos: number; ejercicios: string[]; subcuentas: number; libros: EmpresaLeida['libros']; aplicacion: Aplicacion }): string {
   const anios = r.ejercicios.length ? (r.ejercicios.length === 1 ? r.ejercicios[0] : `${r.ejercicios[0]}–${r.ejercicios[r.ejercicios.length - 1]}`) : 'sin ejercicios'
   if (r.aplicacion === 'estimacion') {
-    const l = r.libros
-    return `Dada de alta, inactiva · tipo de régimen «Directa simplificada» (mira en su ficha si es normal) · ${r.subcuentas} proveedores · ${anios}. Sus libros de Estimación (${l.recibidas} recibidas, ${l.emitidas} emitidas, ${l.gastos} gastos, ${l.ingresos} ingresos) aún no se traen.`
+    // IMP2 · Los libros ya se traen: lo que ha entrado y si cuadra con ERP10 lo dice la comprobación, detrás de esta frase.
+    return `Dada de alta, inactiva · tipo de régimen «Directa simplificada» (mira en su ficha si es normal) · ${r.subcuentas} proveedores y clientes · ${anios}.`
   }
   return `Dada de alta, inactiva · ${r.subcuentas} subcuentas · ${r.asientos} asientos · ${anios}.`
 }

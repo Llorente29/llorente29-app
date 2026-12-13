@@ -126,7 +126,7 @@ describe('A01 · un autónomo (Estimación)', () => {
   it('entra como autónomo, y el resultado dice lo que aún no se trae', () => {
     expect(datosDeAlta(e, 'ESTE00949.zip')).toMatchObject({ tipo: 'self_employed', aplicacion: 'estimacion', codigo: 949 })
     expect(fraseResultado({ asientos: 0, ejercicios: ['2023', '2025'], subcuentas: 1, libros: e.libros, aplicacion: 'estimacion' }))
-      .toMatch(/^Dada de alta, inactiva · tipo de régimen «Directa simplificada» \(mira en su ficha si es normal\) · 1 proveedores · 2023–2025\. Sus libros de Estimación \(3 recibidas, 0 emitidas, 1 gastos, 0 ingresos\) aún no se traen\.$/)
+      .toMatch(/^Dada de alta, inactiva · tipo de régimen «Directa simplificada» \(mira en su ficha si es normal\) · 1 proveedores y clientes · 2023–2025\.$/)
   })
   it('una aplicación que no es Contabilidad ni Estimación no se importa', () => {
     expect(() => leerExportacion(leerCabecera(SDM_EST.replace('SDMEST', 'SDMNOM')), base(AUTONOMO))).toThrow(/Contabilidad \(SDMCON\) y Estimación \(SDMEST\)/)

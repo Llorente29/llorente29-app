@@ -1,0 +1,12 @@
+# IMP2 · «Importación empresa» trae la empresa entera (13/12). Rama conta/imp2-importar-empresa-entera.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2015  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: el CHECK de conta_estimacion_erp10.tipo solo
+#         amplía (admite 'emitida' y 'otro_ingreso'; hoy la tabla tiene 0 filas). AÑADE: la tabla conta_estimacion_emitida y
+#         las funciones conta_importar_empresa_erp10_actividades, conta_estimacion_traer_erp10_ingresos y
+#         conta_importar_empresa_erp10_comprobar. No cambia ninguna función que exista (la del REC1, intacta).
+#
+# Nada en el camino del pedido. No cambia filas al aplicarse. Lo cuenta imp2-importar-empresa-entera.sql (regla 31).
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/imp2-importar-empresa-entera.sql
+supabase/migrations/20261213T2015_imp2_importar_empresa_entera.sql
