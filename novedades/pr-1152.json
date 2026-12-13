@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1152-1",
+  "pr": 1152,
+  "fecha": "2026-12-13T07:06:14Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "la Bandeja vuelve a abrir con muchos mensajes: la lista tardaba 12 segundos y se cortaba; ahora tarda unas centésimas.",
+  "ruta": null
+ },
+ {
+  "id": "1152-2",
+  "pr": 1152,
+  "fecha": "2026-12-13T07:06:14Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "si un trozo de Hoy no se puede leer, enseña lo demás y dice qué falta, en vez de quedarse en «Leyendo…».",
+  "ruta": null
+ }
+]

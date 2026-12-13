@@ -1,4 +1,4 @@
-# CRM12 · la vuelta atrás (0645): quita la función conta_crm_hoy_fichas. La pantalla Hoy deja de ver las fichas paradas
-# (lo dice en pantalla) y sigue con las tareas y los mensajes.
-cuenta: scripts/conta/produccion/cuentas/crm12-hoy.sql
-supabase/vuelta-atras/20261213T0645_crm12_hoy.down.sql
+# CRM13 · la vuelta atrás (0740): devuelve las cuatro políticas de lectura de los canales a belongs_to_account, como
+# las dejó la CW1/CW2. La bandeja vuelve a ir lenta (y a cortarse con muchos mensajes).
+cuenta: scripts/conta/produccion/cuentas/crm13-canal-rapido.sql
+supabase/vuelta-atras/20261213T0740_crm13_canal_rapido.down.sql
