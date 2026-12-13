@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
 // tests/e2e/conta/f3/revisar-emitir.spec.ts
 //
-// F3b-2 · «Facturar el mes» de DICIEMBRE (sin «Añadir»), a 1366×768 y a 1456×816:
-//   · paso 2: un cobro cuya ficha no tiene dirección sale con su motivo (el que guardó la base al apuntar el mes) y «Completar la
+// F3b-2 · «Facturar el mes» de DICIEMBRE (sin «Añadir»), a 1366×768 y a 1920×1080:
+//   · paso 2, a los dos anchos: el texto de cada caso se lleva el ancho libre y cabe en 3 líneas («ver más» si es largo), y a quién
+//     se pregunta es el despacho de la cuenta; un cobro cuya ficha no tiene dirección sale con su motivo (el que guardó la base al apuntar el mes) y «Completar la
 //     ficha», que abre la ficha del cliente en sus datos y vuelve a este paso; un cobro del banco cuyo concepto dice SUPLIDO sale
 //     propuesto como «Es un suplido recibido» y, al confirmarlo, se apunta con conta_banco_suplido_recibido (a la 555);
 //   · paso 3: lo que se va a emitir YA (las cuatro facturas de lo cobrado, sin pasos intermedios), con su número y su fecha; sin el
@@ -99,7 +100,7 @@ async function entrar(page: Page, tam: { width: number; height: number }, emitid
   return { f3, sim, Q }
 }
 
-for (const tam of [{ width: 1366, height: 768 }, { width: 1456, height: 816 }] as const) {
+for (const tam of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }] as const) {
   test(`F3b-2 · diciembre a ${tam.width}: «Completar la ficha» y el suplido en el paso 2; el paso 3 sin «Añadir», con su visto bueno`, async ({ page }, info) => {
     test.skip(info.project.name === 'movil', 'Facturar el mes, en el ordenador')
     test.setTimeout(150_000)
@@ -117,12 +118,22 @@ for (const tam of [{ width: 1366, height: 768 }, { width: 1456, height: 816 }] a
     await f3.locator('[data-prueba="f3-paso-2"]').click()
     const p2 = f3.locator('[data-prueba="falta-decidir"]')
     const ficha = p2.locator(`[data-prueba="grupo-dato"] [data-prueba="caso"][data-clave="${A3}"]`)
-    await expect(ficha.locator('[data-prueba="motivo"]')).toHaveText('Le falta la dirección en la ficha.')
+    // Su motivo: como línea propia si hay propuesta, o como el texto del caso si no la hay (nunca dos veces).
+    await expect(ficha).toContainText('Le falta la dirección en la ficha.')
+    expect((await ficha.textContent())!.split('Le falta la dirección en la ficha.').length).toBe(2)
     await expect(ficha.locator('[data-prueba="que-hacer"]')).toContainText('calle, código postal y población')
     await expect(ficha.locator('[data-prueba="completar"]')).toHaveText('Completar la ficha')
     const sup = p2.locator(`[data-prueba="caso"][data-clave="${A4}"]`)
     await expect(sup.locator('[data-prueba="marca-suplido"]')).toHaveText('Puede ser un suplido recibido: confírmalo')
     await expect(p2).not.toContainText(/Añadir|Mandar|incidencia/)
+    // El texto de cada caso se lleva el ancho libre (nunca una columna de 80 px) y cabe en 3 líneas; lo largo, con «ver más».
+    for (const t of await p2.locator('[data-prueba="caso"] .f3d-texto').all()) expect((await t.boundingBox())!.width).toBeGreaterThan(380)
+    for (const t of await p2.locator('[data-prueba="texto-caso"]').all()) expect((await t.boundingBox())!.height).toBeLessThanOrEqual(66)
+    await sup.locator('[data-prueba="ver-mas"]').click()
+    // A quién se pregunta: el despacho de la cuenta, no un nombre escrito a mano.
+    await expect(sup.locator('[data-prueba="texto-caso"]')).toContainText('se pregunta a Gestoría de Prueba Norte, S.L.')
+    await expect(p2).not.toContainText('QBO')
+    await sup.locator('[data-prueba="ver-menos"]').click()
     await page.screenshot({ path: `${DIR}/f3b2_paso2_completar_ficha_${tam.width}.png` })
 
     // «Es un suplido recibido»: pregunta a nombre de quién y a qué 555, y lo apunta (conta_banco_suplido_recibido).

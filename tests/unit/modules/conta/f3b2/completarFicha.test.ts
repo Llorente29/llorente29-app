@@ -2,7 +2,7 @@
 // (conta_cobro_emision de diciembre de QBO, medido en solo lectura el 13/12, con los números cambiados por N), uno por clase.
 // Fichas, NIF y números inventados (T11).
 import { describe, expect, it } from 'vitest'
-import { conLoQueFalta, hacenFaltaClases, pareceSuplido, queFaltaEnLaFicha, type EmisionCobro } from '@/modules/conta/gestoria/f3/completarFicha'
+import { conLoQueFalta, hacenFaltaClases, pareceSuplido, primeraFrase, queFaltaEnLaFicha, type EmisionCobro } from '@/modules/conta/gestoria/f3/completarFicha'
 import type { CasoF3 } from '@/modules/conta/gestoria/f3/faltaDecidir'
 
 // Los motivos de producción (13/12), tal cual salen de la base.
@@ -74,5 +74,14 @@ describe('F3b-2 · el suplido propuesto', () => {
     expect(pareceSuplido({ concepto: 'SUPLIDO PRESTAMO SOCIEDAD EJEMPLO', quien: 'Cliente Ejemplo' })).toBe(true)
     expect(pareceSuplido({ concepto: 'Suplido tasas registro', quien: '' })).toBe(true)
     expect(pareceSuplido({ concepto: 'GESTORIA MENSUAL', quien: 'Cliente Ejemplo' })).toBe(false)
+  })
+})
+
+describe('F3b-2 · la primera frase de un texto largo («ver más»)', () => {
+  it('no corta dentro de unas comillas ni en «TRANSF.»', () => {
+    expect(primeraFrase('Entró un cobro de 312,00 € por transferencia el 10/12 con el texto «TRANSF. 0001 SIN CONCEPTO». El banco no dice quién lo manda.'))
+      .toBe('Entró un cobro de 312,00 € por transferencia el 10/12 con el texto «TRANSF. 0001 SIN CONCEPTO».')
+    expect(primeraFrase('Corto. Otra frase.')).toBeNull()
+    expect(primeraFrase('Una frase sin final que sigue y sigue')).toBeNull()
   })
 })

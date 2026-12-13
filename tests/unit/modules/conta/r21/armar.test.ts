@@ -27,6 +27,16 @@ describe('R21 · los casos del paso 2, con los botones de hoy', () => {
     const [x] = armarCasos(entrada({ planesBanco: [plan(cobro('mov:c1', { estado: 'sin_cliente', texto: '2DO PAGO DE PRUEBA' }))] }))
     expect([x.tipo, x.propuesta, !!x.falta, x.acciones.find((a) => a.principal)?.efecto.que]).toEqual(['no_se_sabe_quien', null, true, 'dejar'])
   })
+  it('F3b-2 · a quién se pregunta: el despacho de la cuenta, nunca un nombre escrito a mano', () => {
+    const c = plan(cobro('mov:c2', { estado: 'sin_cliente', texto: 'TRANSF. SIN NOMBRE' }))
+    const [x] = armarCasos(entrada({ planesBanco: [c], despacho: 'Gestoría Ejemplo, S.L.' }))
+    expect(x.falta).toContain('se pregunta a Gestoría Ejemplo, S.L.')
+    expect(x.acciones.find((a) => a.principal)?.texto).toBe('Preguntar a Gestoría Ejemplo, S.L.')
+    // Sin despacho, «la gestoría»; y en ningún caso «QBO».
+    const [y] = armarCasos(entrada({ planesBanco: [c] }))
+    expect(`${y.falta} ${y.acciones.map((a) => a.texto).join(' ')}`).not.toContain('QBO')
+    expect(y.falta).toContain('se pregunta a la gestoría')
+  })
   it('cliente sin unir a Cegid: propone el cliente de Cegid por su nombre y «Sí» lo ata', () => {
     const [x] = armarCasos(entrada({ cobrosGc: [{ gcId: 'PM1', partyId: 'p1', nombre: null, importe: 12.1, fecha: `${NOV}-04`, estado: 'paid_out' }],
       sinCodigo: [{ partyId: 'p1', nombre: 'Persona Inventada', nif: null, porque: 'Sin código.', propuestas: [{ codigo: 1001, nombre: 'Inventada, Persona', por: 'nombre', comunes: 2 }] }] }))

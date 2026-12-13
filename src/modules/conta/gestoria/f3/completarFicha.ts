@@ -69,3 +69,17 @@ export const hacenFaltaClases = (emision: ReadonlyMap<string, EmisionCobro>) =>
 
 /** El concepto dice SUPLIDO: Sumied propone que es un suplido recibido (decisión 9) y la persona lo confirma. */
 export const pareceSuplido = (c: { concepto: string; quien: string }) => /\bSUPLIDO/i.test(`${c.concepto} ${c.quien}`)
+
+/**
+ * La primera frase de un texto largo (para «ver más»): hasta el primer punto, dos puntos o punto y coma seguido de espacio y de una
+ * mayúscula, fuera de unas comillas «…» y después de 20 letras. null si no hay ninguna.
+ */
+export function primeraFrase(t: string): string | null {
+  for (const m of t.matchAll(/[.:;]\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/g)) {
+    const i = m.index ?? 0
+    const antes = t.slice(0, i + 1)
+    if (i < 20 || (antes.match(/«/g) ?? []).length !== (antes.match(/»/g) ?? []).length) continue
+    return antes.trim()
+  }
+  return null
+}

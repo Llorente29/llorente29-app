@@ -10,7 +10,7 @@ import type { Cuenta555 } from '@/modules/conta/services/cegidService'
 import { ElegirSuplido } from '../r23m/ElegirSuplido'
 import { cuentaElegida } from '../r23m/cuentas555'
 import { cuantos, GRUPOS, ORDEN_GRUPOS, type CasoF3, type GrupoF3 } from './faltaDecidir'
-import { pareceSuplido } from './completarFicha'
+import { pareceSuplido, primeraFrase } from './completarFicha'
 import type { FraseF3 } from './LoCobrado'
 
 /** Lo que se puede hacer con un caso (la página lo traduce a los botones de hoy). */
@@ -43,7 +43,7 @@ export interface PropsFaltaDecidir {
   alHacer: (c: CasoF3, q: QueF3) => void
   alAceptarTodos: (cs: readonly CasoF3[]) => void
   alDeshacer: (d: DecididoF3) => void
-  /** El botón de «A la ficha le falta un dato» sin ficha que abrir: el de hoy de su caso («Pedir los datos a QBO»…). */
+  /** El botón de «A la ficha le falta un dato» sin ficha que abrir: el de hoy de su caso («Pedir los datos a …»). */
   textoDato: (c: CasoF3) => string | null
   /** F3b-2 · «Completar la ficha»: abre la ficha del cliente en sus datos (con c.ficha) o hace lo de hoy de su caso. */
   alCompletarFicha: (c: CasoF3) => void
@@ -82,10 +82,10 @@ export function FaltaDecidir(p: PropsFaltaDecidir) {
           <div className="f3d-banco">{[c.via === 'GoCardless' ? 'GoCardless' : null, c.concepto || c.quien].filter(Boolean).join(' · ')}</div>
           {prop && quien
             ? <div className="f3d-prop" data-prueba="propuesta">{quien}{prop.concepto ? <> · {prop.conceptoNombre ?? `Concepto ${prop.concepto}`}</> : <span className="f3d-falta"> · falta el servicio</span>}</div>
-            : <div className="f3d-prop f3d-sin" data-prueba="sin-propuesta">{c.texto}</div>}
-          {prop && prop.porque.length > 0 && <div className="f3d-porque" data-prueba="porque">{prop.porque.join(' · ')}</div>}
+            : <div className="f3d-prop f3d-sin" data-prueba="sin-propuesta"><TextoCorto texto={c.ficha && c.motivo ? c.motivo : c.texto} /></div>}
+          {prop && prop.porque.length > 0 && <div className="f3d-porque" data-prueba="porque" title={prop.porque.join(' · ')}>{prop.porque.join(' · ')}</div>}
           {/* F3b-2 · Por qué no entra en lo que se emite (lo guardó la base) y, si es de la ficha, qué se hace. */}
-          {c.motivo && (c.ficha || !prop) && <div className="f3d-motivo" data-prueba="motivo">{c.motivo}</div>}
+          {c.motivo && (prop ? !!c.ficha : !c.ficha) && <div className="f3d-motivo" data-prueba="motivo">{c.motivo}</div>}
           {c.ficha && <div className="f3d-porque" data-prueba="que-hacer">{c.ficha.queHacer}</div>}
           {c.marca && <span className="f3-chip f3d-marca" data-prueba="marca">{c.marca}</span>}
           {pareceSuplido(c) && <span className="f3-chip f3d-marca" data-prueba="marca-suplido">{pu.suplido ? 'Puede ser un suplido recibido: confírmalo' : 'El concepto dice suplido: si lo es, déjalo para después (desde aquí aún no se apunta un suplido de GoCardless)'}</span>}
@@ -247,5 +247,22 @@ function MenuCambiar(p: { caso: CasoF3; que: 'menu' | 'cliente' | 'servicio'; pu
       {p.puede.suplido && pareceSuplido(p.caso) && p.puede.aceptar && <button type="button" role="menuitem" className="f3d-opcion" data-prueba="no-es-suplido" onClick={() => p.alHacer({ que: 'aceptar' })}>No es un suplido: facturarlo<small>Al cliente y con el servicio que propone Sumied</small></button>}
       <button type="button" role="menuitem" className="f3d-opcion" data-prueba="dejar" onClick={() => p.alHacer({ que: 'dejar' })}>Dejar para después<small>Sigue en esta lista</small></button>
     </div>
+  )
+}
+
+/**
+ * F3b-2 · El texto de un caso, en 2 o 3 líneas como mucho: si es largo, la primera frase y «ver más» (y «ver menos» al abrirlo).
+ * Así una frase larga de r21 («Entró un cobro de 500,00 € por transferencia el 09/12…») no se come la fila.
+ */
+function TextoCorto({ texto }: { texto: string }) {
+  const [abierto, setAbierto] = useState(false)
+  const t = texto.trim()
+  const primera = t.length > 110 ? primeraFrase(t) : null
+  if (!primera || primera.length >= t.length - 2) return <span className="f3d-corto" data-prueba="texto-caso">{t}</span>
+  return (
+    <span className={abierto ? undefined : 'f3d-corto'} data-prueba="texto-caso">
+      {abierto ? t : primera}{' '}
+      <button type="button" className="f3-enlace f3d-mas" data-prueba={abierto ? 'ver-menos' : 'ver-mas'} aria-expanded={abierto} onClick={() => setAbierto((x) => !x)}>{abierto ? 'ver menos' : 'ver más'}</button>
+    </span>
   )
 }

@@ -89,6 +89,8 @@ export interface EntradaArmar {
   nombresGc?: ReadonlyMap<string, string>
   /** A01 · Los conceptos de la empresa que se factura (sin decir: los de QBO). */
   tabla?: TablaConceptos
+  /** F3b-2 · El nombre del despacho que factura (el de la empresa de la cuenta), para «se pregunta a …». Sin él, «la gestoría». */
+  despacho?: string | null
 }
 
 // ── R21c · Lo que se le enseña a QBO: nombres, no números; el concepto del que paga, no el texto del banco en bruto ──
@@ -196,6 +198,8 @@ export function explicarDiferencia(e: EntradaDiferencia): { despuesCent: number;
 
 /** Los casos que Sumied no puede decidir solo, con sus botones. Lo decidido (en «Facturas del mes» o aquí) ya no llega. */
 export function armarCasos(e: EntradaArmar): CasoConBotones[] {
+  // F3b-2 · A quién se pregunta o se piden los datos: el despacho de la cuenta, no un nombre escrito a mano.
+  const D = e.despacho?.trim() || 'la gestoría'
   const casos: CasoConBotones[] = []
   const nombresCegid = new Map(e.clientesCegid.map((c) => [c.codigo, c.nombre]))
   const cobrosDe = new Map<string, { cent: number; fecha: string }>()
@@ -214,7 +218,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
     casos.push({ clave: `ficha:${f.partyId}`, tipo: 'sin_unir_cegid', cliente: f.nombre, importeCent: de.cent, fecha: de.fecha,
       frase: `GoCardless cobró ${euros(de.cent)} a ${f.nombre}, que no está unido a ningún cliente de Cegid.`,
       propuesta: p ? `unirlo al cliente ${p.codigo} de Cegid, «${p.nombre ?? p.codigo}» (${p.por === 'correo' ? 'mismo correo' : 'mismo nombre'}).` : null,
-      falta: p ? null : f.falta ?? `${f.porque} Busca su cliente de Cegid; si no tiene, se pide a QBO que lo cree.`, decidido: false,
+      falta: p ? null : f.falta ?? `${f.porque} Busca su cliente de Cegid; si no tiene, se pide a ${D} que lo cree.`, decidido: false,
       acciones: [
         ...(p ? [{ id: 'atar', texto: `Sí, unir al ${p.codigo}`, principal: true, efecto: { que: 'atar' as const, partyId: f.partyId, codigo: p.codigo, como: p.por } }] : []),
         { id: 'otro', texto: p ? 'Es otro cliente' : 'Buscar el cliente', principal: !p, efecto: { que: 'atar_a_mano', partyId: f.partyId } },
@@ -232,8 +236,8 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
   for (const [partyId, x] of sinNif) {
     casos.push({ clave: `ficha:nif:${partyId}`, tipo: 'sin_datos', cliente: x.nombre, importeCent: x.cent, fecha: x.fecha,
       frase: `${x.nombre} pagó ${euros(x.cent)} y su ficha no tiene NIF.`, propuesta: null,
-      falta: 'Sin NIF no se puede facturar. Se piden los datos a QBO y, mientras tanto, queda fuera.', decidido: false,
-      acciones: [{ id: 'pedir', texto: 'Pedir los datos a QBO', principal: true, efecto: { que: 'dejar', motivo: `${x.nombre}: sin NIF. Pedidos los datos a QBO.` } }] })
+      falta: `Sin NIF no se puede facturar. Se piden los datos a ${D} y, mientras tanto, queda fuera.`, decidido: false,
+      acciones: [{ id: 'pedir', texto: `Pedir los datos a ${D}`, principal: true, efecto: { que: 'dejar', motivo: `${x.nombre}: sin NIF. Pedidos los datos a ${D}.` } }] })
   }
 
   // A la ficha de Cegid le falta un dato: de lo que Sumied ve de Cegid, solo el NIF (falta o no es válido).
@@ -247,7 +251,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
       frase: `${c.nombre ?? `El cliente ${c.codigo}`} (${c.codigo}) ${c.nif ? `tiene en Cegid un NIF que no es válido (${c.nif})` : 'no tiene NIF en su ficha de Cegid'}.`,
       propuesta: null, falta: `Sin un NIF válido, Verifactu no deja emitir su factura de ${euros(k?.totalCent ?? 0)}. Sumied solo ve el NIF de la ficha de Cegid: la provincia, el periodo y la forma de pago no los ve.`, decidido: false,
       acciones: [
-        { id: 'pedir', texto: 'Pedir el NIF a QBO', principal: true, efecto: { que: 'dejar', motivo: `${c.nombre ?? c.codigo} (${c.codigo}): sin NIF válido en Cegid. Pedido a QBO.` } },
+        { id: 'pedir', texto: `Pedir el NIF a ${D}`, principal: true, efecto: { que: 'dejar', motivo: `${c.nombre ?? c.codigo} (${c.codigo}): sin NIF válido en Cegid. Pedido a ${D}.` } },
         { id: 'puesto', texto: 'Ya lo he puesto en Cegid', principal: false, efecto: { que: 'releer' } },
       ] })
   }
@@ -278,7 +282,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
     if (p.estado !== 'para_julio') {
       // R21g · Con tarjeta, el porqué técnico (cómo se intentó casar con la negociación) no se enseña: se dice en palabras.
       const tarjeta = c.via === 'tarjeta'
-      const porque = tarjeta ? (c.codigo == null ? 'El TPV no dice de qué cliente es este pago. Si lo sabes, dilo; si no, se pregunta a QBO.' : 'Falta saber qué servicio paga.')
+      const porque = tarjeta ? (c.codigo == null ? `El TPV no dice de qué cliente es este pago. Si lo sabes, dilo; si no, se pregunta a ${D}.` : 'Falta saber qué servicio paga.')
         : (p.porque || c.falta || 'Falta algo para facturarlo.')
       casos.push({ clave: c.clave, tipo: c.codigo == null ? 'no_se_sabe_quien' : 'paga_sin_recibo', cliente: quien, importeCent: t, fecha: c.fecha,
         frase: tarjeta ? `${quien ?? 'Alguien'} pagó ${euros(t)} con tarjeta el ${dia(c.fecha)}.` : `Entró un cobro de ${euros(t)} ${como} el ${dia(c.fecha)}${texto ? ` («${texto}»)` : ''}.`.replace('  ', ' '), propuesta: null,
@@ -294,7 +298,7 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
         falta: null, decidido: false,
         acciones: [
           { id: 'si', texto: `Sí, paga la ${f.factura}`, principal: true, efecto: { que: 'paga_factura', clave: c.clave, cliente: f.cliente ?? c.codigo, factura: f.factura } },
-          { id: 'no', texto: 'No, es otra cosa', principal: false, efecto: { que: 'dejar', motivo: `Cobro de ${euros(t)} del ${dia(c.fecha)}: no es el pago de la ${f.factura}. Para QBO.` } },
+          { id: 'no', texto: 'No, es otra cosa', principal: false, efecto: { que: 'dejar', motivo: `Cobro de ${euros(t)} del ${dia(c.fecha)}: no es el pago de la ${f.factura}. Para ${D}.` } },
           SUPLIDO(c.clave, quien),
           DEJAR(`Cobro de ${euros(t)} del ${dia(c.fecha)}: ¿paga la factura ${f.factura}?`),
         ] })
@@ -317,10 +321,10 @@ export function armarCasos(e: EntradaArmar): CasoConBotones[] {
     }
     casos.push({ clave: c.clave, tipo: 'no_se_sabe_quien', cliente: null, importeCent: t, fecha: c.fecha,
       frase: `Entró un cobro de ${euros(t)} ${como} el ${dia(c.fecha)}${texto ? ` con el texto «${texto}»` : ''}.`.replace('  ', ' '), propuesta: null,
-      falta: 'El banco no dice quién lo manda. Busca el cliente si lo sabes; si no, se pregunta a QBO y queda fuera de la factura hasta que conteste.', decidido: false,
+      falta: `El banco no dice quién lo manda. Busca el cliente si lo sabes; si no, se pregunta a ${D} y queda fuera de la factura hasta que conteste.`, decidido: false,
       acciones: [
         { id: 'buscar', texto: 'Buscar el cliente', principal: false, efecto: { que: 'facturar_a_mano', clave: c.clave, cliente: null, concepto: null } },
-        { id: 'preguntar', texto: 'Preguntar a QBO', principal: true, efecto: { que: 'dejar', motivo: `Cobro de ${euros(t)} del ${dia(c.fecha)} sin saber quién paga. Preguntado a QBO.` } },
+        { id: 'preguntar', texto: `Preguntar a ${D}`, principal: true, efecto: { que: 'dejar', motivo: `Cobro de ${euros(t)} del ${dia(c.fecha)} sin saber quién paga. Preguntado a ${D}.` } },
         // A09 · Como en «Facturas del mes»: un traspaso, una devolución… no es un cobro de un cliente.
         { id: 'no_es_cobro', texto: 'No es un cobro', principal: false, efecto: { que: 'no_es_cobro', clave: c.clave } },
         SUPLIDO(c.clave, null),

@@ -218,3 +218,21 @@
 .f3d-modal .r22-suplido-campo { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--f3-apoyo); }
 .f3d-modal .r22-suplido-campo input, .f3d-modal .r22-suplido-campo select { font: inherit; font-size: 14px; color: var(--f3-titulo); border: 1px solid var(--f3-borde); border-radius: 8px; padding: 8px 10px; background: #fff; }
 .f3d-modal .r22-suplido-ayuda { font-size: 12.5px; margin: 0; }
+
+/* F3b-2 · Paso 2 a cualquier ancho: la columna del texto se lleva el ancho libre; fecha, importe y botones tienen el suyo. Cuando la
+   lista es estrecha (a 1366, con el resumen al lado, mide ~660 px), los botones bajan debajo del texto en vez de comérselo. */
+.f3d-grupo { container-type: inline-size; }
+.f3d-caso { grid-template-areas: 'fecha imp texto botones'; }
+.f3d-caso > .f3d-fecha { grid-area: fecha; }
+.f3d-caso > .f3d-imp { grid-area: imp; }
+.f3d-caso > .f3d-texto { grid-area: texto; }
+.f3d-caso > .f3d-botones { grid-area: botones; flex-wrap: wrap; justify-content: flex-end; }
+.f3d-corto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.f3d-mas { font-size: 13px; font-weight: 500; white-space: nowrap; }
+.f3d-porque { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.f3d-texto .f3d-marca { max-width: 100%; white-space: normal; }
+@container (max-width: 820px) {
+  .f3d-caso { grid-template-columns: 64px 92px minmax(0, 1fr); grid-template-areas: 'fecha imp texto' '. . botones'; row-gap: 8px; padding-left: 36px; }
+  .f3d-caso > .f3d-botones { justify-content: flex-start; }
+  .f3d-caso > .f3d-botones .f3d-menu { left: 0; right: auto; }
+}
