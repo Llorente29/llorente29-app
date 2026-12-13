@@ -24,6 +24,7 @@
 
 import { INTER_400, INTER_600, INTER_700 } from './fuentes/sumied.ts'
 import { tamanoDelLogo } from './factura/logo.ts'
+import { letrasSeguras } from './pdfLetras.ts'
 
 export interface TrabajadorQbo { nombre: string; cantidad: number; precioCent: number; importeCent: number }
 
@@ -196,7 +197,7 @@ export const logoAnchoLibre = (anchoDerecha: number) => DER - IZQ - anchoDerecha
 export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array {
   const mal = comprobarFacturaQbo(d)
   if (mal.length) throw new Error(`La factura ${d.simplificada ? d.numero ?? 'simplificada' : `de ${d.cliente.nombre}`} no cuadra: ${mal.join('; ')}`)
-  const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+  const doc = letrasSeguras(new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }))
   for (const [fichero, nombre, b64] of [['Inter-400.ttf', 'Inter', INTER_400], ['Inter-600.ttf', 'InterSemi', INTER_600], ['Inter-700.ttf', 'InterBold', INTER_700]] as const) {
     doc.addFileToVFS(fichero, b64); doc.addFont(fichero, nombre, 'normal')
   }
@@ -213,14 +214,6 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
     doc.setCharSpace(0)
   }
   const raya = (y: number, c: Rgb, grosor: number, x0 = IZQ, x1 = DER) => { doc.setDrawColor(c[0], c[1], c[2]); doc.setLineWidth(grosor * MM); doc.line(x0 * MM, y * MM, x1 * MM, y * MM) }
-  /** «−84,70 €» a la derecha: el signo menos (−) no está en las letras incrustadas; se dibuja, del ancho de «–». */
-  const menos = (valor: string, xDer: number, arriba: number, letra: Letra, px: number, c: Rgb) => {
-    texto(valor, xDer, arriba, letra, px, c, { derecha: true })
-    const w = ancho(valor, letra, px), g = ancho('–', letra, px)
-    const y = arriba + (px * LH - (ASC + DESC) * px) / 2 + ASC * px - px * 0.34
-    doc.setDrawColor(c[0], c[1], c[2]); doc.setLineWidth(px * 0.075 * MM)
-    doc.line((xDer - w - g + g * 0.12) * MM, y * MM, (xDer - w - g * 0.12) * MM, y * MM)
-  }
   const partir = (t: string, letra: Letra, px: number, w: number): string[] => { usar(letra, px); return doc.splitTextToSize(t, w * MM) }
 
   // ── El pie (lo que ocupa, para saber dónde acaban las líneas) ───────────────────────────────────────────────
@@ -385,7 +378,9 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   let yt = y
   const fila = (e: string, v: string, letra: Letra = 'Inter', c: Rgb = TINTA, negativo = false) => {
     texto(e, xTot, yt, letra, 12, c)
-    if (negativo) menos(v, DER, yt, letra, 12, c); else texto(v, DER, yt, letra, 12, c, { derecha: true })
+    // PDF1 · El negativo, con su signo escrito: «−84,70 €» sale «-84,70 €» (letrasSeguras), y se lee al copiar el texto
+    // (antes el signo se dibujaba aparte con una raya y el texto del PDF decía «84,70 €»).
+    texto(negativo ? `−${v}` : v, DER, yt, letra, 12, c, { derecha: true })
     yt += 12 * LH + 6
   }
   fila('Base imponible', eurQbo(d.baseCent))

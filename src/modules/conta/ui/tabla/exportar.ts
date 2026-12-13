@@ -13,6 +13,7 @@
 import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import { csv, nombreFichero, type Celda } from '@/modules/conta/ui/tabla/tablaDensa'
+import { letrasSeguras } from '../../../../../supabase/functions/_shared/pdfLetras'
 
 export type FormatoExportar = 'xlsx' | 'csv' | 'pdf'
 
@@ -50,7 +51,7 @@ function excel(e: Exportacion, fichero: string) {
 }
 
 function pdf(e: Exportacion, fichero: string) {
-  const doc = new jsPDF({ orientation: e.columnas.length > 5 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' })
+  const doc = letrasSeguras(new jsPDF({ orientation: e.columnas.length > 5 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' }))
   const ancho = doc.internal.pageSize.getWidth()
   const alto = doc.internal.pageSize.getHeight()
   const margen = 12

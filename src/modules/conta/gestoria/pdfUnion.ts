@@ -17,6 +17,7 @@
 
 import { jsPDF } from 'jspdf'
 import type { EnsayoDeUnion } from '../../../../supabase/functions/_shared/crm/clientes'
+import { letrasSeguras } from '../../../../supabase/functions/_shared/pdfLetras'
 
 export interface DatosEnsayo extends EnsayoDeUnion {
   empresa: string
@@ -52,7 +53,7 @@ interface Columna { titulo: string; peso: number; derecha?: boolean }
 
 /** El PDF entero. Devuelve el documento (para descargarlo o probarlo). */
 export function pdfDelEnsayo(d: DatosEnsayo): jsPDF {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const doc = letrasSeguras(new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' }))
   const ancho = doc.internal.pageSize.getWidth()
   const alto = doc.internal.pageSize.getHeight()
   const m = 14

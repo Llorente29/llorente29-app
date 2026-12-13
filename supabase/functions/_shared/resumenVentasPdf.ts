@@ -20,6 +20,8 @@
 // Estilo: el de las maquetas de contabilidad (tinta #0E1A2B, gris #5B6678,
 // líneas #E6EAF0, azul #2F5BFF, menta #2EE6A8) en Helvetica, como los libros.
 
+import { letrasSeguras } from './pdfLetras.ts'
+
 /**
  * Un pedido. C06b (16/10): `promocion` y `envio`, en base, si el asiento las
  * lleva aparte: la venta de su marca es base + promoción − envío.
@@ -119,7 +121,7 @@ export function resumenVentasPdf(JsPDF: JsPdfCtor, d: DatosResumenVentas): Uint8
     ? { etiqueta: 'Factura', valor: d.numeroFactura, de: `de la factura ${d.numeroFactura}`, el: `La factura ${d.numeroFactura}`, cuadra: 'con la factura' }
     : { etiqueta: 'Asiento', valor: d.asiento!, de: `del asiento ${d.asiento}`, el: `El asiento ${d.asiento}`, cuadra: 'con el asiento' }
 
-  const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+  const doc = letrasSeguras(new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }))
   const W = 210, H = 297, M = 16, ANCHO = W - 2 * M
   const color = (c: [number, number, number]) => doc.setTextColor(c[0], c[1], c[2])
   const relleno = (c: [number, number, number]) => doc.setFillColor(c[0], c[1], c[2])

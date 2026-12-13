@@ -28,6 +28,7 @@
 // Sin dependencias de Node ni de Deno: jsPDF se pasa desde fuera.
 
 import { INTER_400, INTER_600, INTER_700, SPACE_GROTESK_700 } from './fuentes/sumied.ts'
+import { letrasSeguras } from './pdfLetras.ts'
 
 export interface TrabajadorSumied { nombre: string; /** «Desde el 3 de marzo de 2019» o «Alta el 12 de noviembre de 2026». */ desde: string | null }
 
@@ -162,7 +163,7 @@ export function comprobarFacturaSumied(d: DatosFacturaSumied): string[] {
 export function facturaSumiedPdf(JsPDF: JsPdfCtor, d: DatosFacturaSumied): Uint8Array {
   const mal = comprobarFacturaSumied(d)
   if (mal.length) throw new Error(`La factura ${d.numero} no cuadra: ${mal.join('; ')}`)
-  const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+  const doc = letrasSeguras(new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }))
   for (const [fichero, nombre, b64] of [['Inter-400.ttf', 'Inter', INTER_400], ['Inter-600.ttf', 'InterSemi', INTER_600], ['Inter-700.ttf', 'InterBold', INTER_700], ['SpaceGrotesk-700.ttf', 'SpaceGrotesk', SPACE_GROTESK_700]] as const) {
     doc.addFileToVFS(fichero, b64); doc.addFont(fichero, nombre, 'normal')
   }

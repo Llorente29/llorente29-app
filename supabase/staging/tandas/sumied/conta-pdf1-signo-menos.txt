@@ -1,0 +1,5 @@
+# PDF1 · Los PDF de las 54 facturas con retención de la autónoma, por rehacer con el signo menos escrito. La 1222 son datos de
+# producción (en staging no existe la empresa de la autónoma: no hace nada más que crear su respaldo vacío). Su prueba crea
+# todo inventado, aplica la 1222, mira lo que deja y lo que no toca, rehace un PDF y ejecuta la vuelta atrás, en ROLLBACK.
+supabase/migrations/20261213T1222_pdf1_pdf_de_las_54_por_rehacer.sql
+supabase/staging/sql/20261213_pdf1_signo_menos_prueba.sql

@@ -10,6 +10,7 @@ import { jsPDF } from 'jspdf'
 import { excelTabla, type FilaTabla } from '@/modules/conta/libros/exportar'
 import { cifra } from '../ficha/textos'
 import { columnasHoja, lineasDeLaHoja, paginar, SUMA_Y_SIGUE, TITULO_HOJA, type Arbol, type Celda, type Columna, type Pagina, type QueListado } from './arbol'
+import { letrasSeguras } from '../../../../../supabase/functions/_shared/pdfLetras'
 
 /** El mayor y el libro de IVA, apaisados (más columnas); sumas y saldos y el diario, en vertical. */
 export const APAISADA: Record<QueListado, boolean> = { sumas: false, diario: false, mayor: true, emitidas: true, recibidas: true, iva: true, detallado: true, balance: false, pyg: false, acumulados: true, retenciones: true, suplidos: true }
@@ -93,7 +94,7 @@ export const textoPagina = (h: Hoja, p: Pagina): string => `Listado del ${ddmmaa
 
 /** El PDF de la hoja, página a página como se ve. */
 export function pdfDeLaHoja(h: Hoja): jsPDF {
-  const doc = new jsPDF({ orientation: h.apaisada ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' })
+  const doc = letrasSeguras(new jsPDF({ orientation: h.apaisada ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' }))
   const ancho = doc.internal.pageSize.getWidth()
   const alto = doc.internal.pageSize.getHeight()
   const m = 14
