@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1164-1",
+  "pr": 1164,
+  "fecha": "2026-12-13T18:10:17Z",
+  "producto": "sumied",
+  "apartado": "Facturas de compra de los autónomos",
+  "frase": "se trae de ERP10 todo el histórico, ya guardado y una sola vez; los PDF subidos a Documentos llegan como propuesta, con lo leído, el grupo del proveedor y el pago casado.",
+  "ruta": null
+ },
+ {
+  "id": "1164-2",
+  "pr": 1164,
+  "fecha": "2026-12-13T18:10:17Z",
+  "producto": "sumied",
+  "apartado": "Lo que no es una factura",
+  "frase": "(un extracto, un recibo, un justificante) se dice y no entra como gasto.",
+  "ruta": null
+ }
+]
