@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1156-1",
+  "pr": 1156,
+  "fecha": "2026-12-13T10:30:42Z",
+  "producto": "sumied",
+  "apartado": "Ajustes",
+  "frase": "nueva entrada «Formas de pago y TPV»: cada forma de pago de la empresa con su estado y lo que le falta, y cuáles usa y cuáles salen en el aviso de recobro.",
+  "ruta": null
+ },
+ {
+  "id": "1156-2",
+  "pr": 1156,
+  "fecha": "2026-12-13T10:30:42Z",
+  "producto": "sumied",
+  "apartado": "Ajustes",
+  "frase": "prefijo del número de pedido del TPV del banco, para compartir el terminal con otro programa sin que el banco rechace un pago.",
+  "ruta": null
+ },
+ {
+  "id": "1156-3",
+  "pr": 1156,
+  "fecha": "2026-12-13T10:30:42Z",
+  "producto": "sumied",
+  "apartado": "Buscador",
+  "frase": "encuentra la pantalla escribiendo TPV, Redsys, Bizum, Stripe, pasarela o tarjeta.",
+  "ruta": null
+ }
+]
