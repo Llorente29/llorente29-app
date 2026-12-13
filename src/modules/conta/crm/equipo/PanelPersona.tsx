@@ -11,7 +11,8 @@ import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Briefcase, Building2, Camera, Clock, Crown, Hash, KeyRound, Link2, Mail, Pencil, Phone, Shield, Smartphone, Undo2, UserMinus, Users, X } from 'lucide-react'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
-import { darDeBaja, deshacerBaja, devolverEntrada, guardarPersona, leerLoSuyo, quitarEntrada, subirFoto, type DatosPersona } from '@/modules/conta/crm/equipo/api'
+import { darDeBaja, deshacerBaja, devolverEntrada, guardarPersona, leerLoSuyo, ponerDepartamento, quitarEntrada, subirFoto, type DatosPersona } from '@/modules/conta/crm/equipo/api'
+import { arbol, nombreConCamino, type Departamento } from '@/modules/conta/crm/equipo/departamentos'
 import {
   companeros, nombreDeRol, quienRecibe, ROLES_CRM, sePuedeCambiar, sinUnirDeBitrix, sinUnirDeSumied, textoBaja, textoDeshacer,
   textoLoSuyo, textoUnion, totalDe, vistoHace, type CampoPropio, type PersonaEquipo, type RolCrm,
@@ -19,10 +20,12 @@ import {
 import { Atributo, Chip } from '@/modules/conta/crm/piel/Piel'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 
-export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, puedo = false }: {
+export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, puedo = false, departamentos = [] }: {
   p: PersonaEquipo; equipo: readonly PersonaEquipo[]; alCerrar: () => void; alAbrir: (clave: string) => void
   /** CRM15 · Con la cuenta y permiso, se puede cambiar. */
   cuenta?: string | null; puedo?: boolean
+  /** CRM16 · Los departamentos propios del despacho (para elegir el suyo). */
+  departamentos?: readonly Departamento[]
 }) {
   const [forma] = useForma()
   const qc = useQueryClient()
@@ -151,12 +154,30 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
         <section className="eq-panel-bloque" aria-label="En el despacho">
           <h3>En el despacho</h3>
           <div className="crm-attrs">
-            <Atributo icono={Building2} nombre="Departamento">{p.departamento ?? <span className="eq-nada">Sin departamento</span>}</Atributo>
+            <Atributo icono={Building2} nombre="Departamento">
+              {editable && !deBaja && departamentos.length > 0
+                ? <select className="eq-select" value={p.departamento_id ?? ''} disabled={ocupado} aria-label="Departamento"
+                    onChange={(e) => {
+                      const nuevo = e.target.value || null
+                      const antes = p.departamento_por_bitrix ? null : p.departamento_id ?? null
+                      void hacer(() => ponerDepartamento(cuenta!, p.clave, nuevo), (r) => {
+                        void qc.invalidateQueries({ queryKey: ['crm', cuenta, 'departamentos'] })
+                        setAviso({ texto: r.texto, deshacer: () => void hacer(() => ponerDepartamento(cuenta!, p.clave, antes), () => setAviso({ texto: 'Deshecho.' })) })
+                        const clave = p.clave.startsWith('b:') ? 'p:' + r.persona : p.clave
+                        if (clave !== p.clave) alAbrir(clave)
+                      })
+                    }}>
+                    <option value="">{p.departamento_bitrix && conBitrix ? 'El que le toca por Bitrix24' : 'Sin departamento'}</option>
+                    {arbol(departamentos).map((n) => <option key={n.id} value={n.id}>{nombreConCamino(n)}</option>)}
+                  </select>
+                : p.departamento ?? <span className="eq-nada">Sin departamento</span>}
+              {p.departamento_por_bitrix && conBitrix && <span className="eq-de-bitrix" title={`En Bitrix24 está en ${p.departamento_bitrix ?? 'su departamento'}`}>por Bitrix24</span>}
+            </Atributo>
             {p.departamento && (
               <Atributo icono={Crown} nombre="Lo dirige">
                 {p.es_jefe ? 'Lo dirige esta persona' : jefe
                   ? <button className="eq-persona-mini" onClick={() => alAbrir(jefe.clave)}><Cara persona={jefe} tam={20} titulo={false} />{jefe.nombre}</button>
-                  : <span className="eq-nada">Sin responsable en Bitrix24</span>}
+                  : <span className="eq-nada">{p.departamentos_propios || !conBitrix ? 'Sin responsable' : 'Sin responsable en Bitrix24'}</span>}
               </Atributo>
             )}
             <Atributo icono={KeyRound} nombre="Acceso">{p.con_acceso ? 'Tiene usuario en Sumied' : p.clave.startsWith('b:') ? 'Solo está en Bitrix24: no tiene usuario en Sumied' : 'No entra en Sumied'}</Atributo>

@@ -28,6 +28,13 @@ export interface FilaEquipo {
   de_bitrix?: CampoPropio[] | null
   baja_at?: string | null
   baja_a?: string | null
+  /** CRM16 · El despacho tiene departamentos propios (entonces departamento_id es el propio, no el de Bitrix24). */
+  departamentos_propios?: boolean
+  /** CRM16 · El departamento de Bitrix24 de esta persona (el de la copia, solo lectura). */
+  departamento_bitrix?: string | null
+  departamento_bitrix_id?: string | null
+  /** CRM16 · El departamento propio le toca por su departamento de Bitrix24, no se lo han puesto a mano. */
+  departamento_por_bitrix?: boolean
 }
 
 /** Una persona lista para pintar: la fila y la dirección firmada de su foto (si la hay). */
@@ -62,7 +69,7 @@ const normal = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLocale
 export function buscar(equipo: readonly PersonaEquipo[], texto: string): PersonaEquipo[] {
   const q = normal(texto.trim())
   if (!q) return [...equipo]
-  return equipo.filter((p) => [p.nombre, p.cargo, p.departamento, p.correo, p.telefono, p.movil].some((v) => v && normal(v).includes(q)))
+  return equipo.filter((p) => [p.nombre, p.cargo, p.departamento, p.departamento_bitrix, p.correo, p.telefono, p.movil].some((v) => v && normal(v).includes(q)))
 }
 
 export interface BloqueEquipo { id: string; titulo: string; personas: PersonaEquipo[] }
@@ -72,7 +79,7 @@ export interface BloqueEquipo { id: string; titulo: string; personas: PersonaEqu
  * luego por nombre; después «Sin departamento». Las desactivadas y las cuentas que no son personas van en sus propios
  * bloques, al final: se ven, no se esconden (regla 7).
  */
-export function porDepartamento(equipo: readonly PersonaEquipo[]): BloqueEquipo[] {
+export function porDepartamento(equipo: readonly PersonaEquipo[], ordenDeps?: readonly string[]): BloqueEquipo[] {
   const orden = (a: PersonaEquipo, b: PersonaEquipo) => Number(b.es_jefe) - Number(a.es_jefe) || (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es')
   const deps = new Map<string, BloqueEquipo>()
   const sin: PersonaEquipo[] = []
@@ -82,7 +89,9 @@ export function porDepartamento(equipo: readonly PersonaEquipo[]): BloqueEquipo[
     b.personas.push(p)
     deps.set(p.departamento_id, b)
   }
-  const bloques = [...deps.values()].sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'))
+  // CRM16 · Con departamentos propios, en el orden del árbol; si no, por nombre.
+  const pos = (b: BloqueEquipo) => { const i = ordenDeps?.indexOf(b.id.slice(2)) ?? -1; return i < 0 ? Number.MAX_SAFE_INTEGER : i }
+  const bloques = [...deps.values()].sort((a, b) => pos(a) - pos(b) || a.titulo.localeCompare(b.titulo, 'es'))
   if (sin.length) bloques.push({ id: 'sin', titulo: 'Sin departamento', personas: sin })
   const bajas = equipo.filter((x) => x.grupo === 'baja')
   if (bajas.length) bloques.push({ id: 'baja', titulo: 'De baja en Sumied', personas: bajas })
