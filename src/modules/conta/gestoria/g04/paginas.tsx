@@ -177,8 +177,10 @@ export function FichaClienteG04Page() {
   const tras = async (p: Promise<{ frase: string } | string>) => { const r = await p; d.recargar(); return typeof r === 'string' ? r : r.frase }
   // R25 · El cliente en GoCardless: el de sus suscripciones (o mandatos) en esta empresa.
   const gcCliente = [...extra.suscripciones, ...extra.mandatos].map((x) => (x.company_id === e ? texto(x.gc_cliente_id) : null)).find(Boolean) ?? null
+  // F3b-2 · Desde «Completar la ficha» del paso 2 de Facturar el mes: «← Volver a facturar el mes» (solo rutas de dentro de la app).
+  const volverA = ((v) => (v && v.startsWith('/') && !v.startsWith('//') ? v : null))(params.get('volver'))
   return (
-    <Ficha modelo={modelo} mandaCobros={mandaCobros(datos.ajustes, e ?? null)} rutaGocardless={enlaceAGocardless(gcCliente, esDemo)} crm={nombreCrm} hoy={hoy} rutaVolver={rutaClientesCuotas()} rutaTarifa={rutaTarifasGestoria()} rutaFactura={rutaFacturaVenta} anadirAbierto={params.get('anadir') === '1'}
+    <Ficha modelo={modelo} mandaCobros={mandaCobros(datos.ajustes, e ?? null)} rutaGocardless={enlaceAGocardless(gcCliente, esDemo)} crm={nombreCrm} hoy={hoy} rutaVolver={volverA ?? rutaClientesCuotas()} textoVolver={volverA ? '← Volver a facturar el mes' : undefined} rutaTarifa={rutaTarifasGestoria()} rutaFactura={rutaFacturaVenta} anadirAbierto={params.get('anadir') === '1'}
       pestanaInicial={params.get('pestana') === 'portal' ? 'Portal' : params.get('pestana') === 'contacto' ? 'Contacto' : undefined}
       direccionFactura={<DireccionFactura d={modeloDireccion(extra.direccion?.datos ?? null)} error={extra.direccion?.error ?? null}
         alPonerCiudad={(ciudad) => tras(acciones.confirmarCiudad(accountId!, cliente, ciudad))} />}

@@ -183,3 +183,33 @@ export const CLAVE_VUELTA_GOOGLE = 'sumied.google.vuelta'
 export const PARAM_GOOGLE_CODIGO = 'google_code'
 export const PARAM_GOOGLE_ESTADO = 'google_state'
 export const PARAM_GOOGLE_ERROR = 'google_error'
+
+/** F3b-2 · Cómo acabó una tanda de envíos: cuántas salieron, cuáles no (con su porqué) y si se paró antes de acabar. */
+export interface TandaEnviada { bien: number; de: number; mal: string[]; parada: string | null }
+
+/**
+ * F3b-2 · Enviar varias facturas, una detrás de otra, con una pausa entre cada una (el proveedor admite pocos envíos por segundo).
+ * Si Gmail pone un límite o Google retira el permiso, se para: lo que queda se envía después. La usan «Enviar las facturas» y el
+ * paso 3 «Revisar y emitir»: una sola manera de enviar. Nunca lanza.
+ */
+export async function enviarTanda(lista: readonly { invoiceId: string; numero: string; cliente: string }[], reenvio: boolean, quien: string | null,
+  alAvanzar: (texto: string) => void, pausaMs = 600): Promise<TandaEnviada> {
+  const mal: string[] = []
+  let bien = 0
+  let parada: string | null = null
+  for (let i = 0; i < lista.length; i++) {
+    const f = lista[i]
+    alAvanzar(lista.length === 1 ? `Enviando la ${f.numero}…` : `Enviando ${i + 1} de ${lista.length}…`)
+    const r = await enviarFactura(f.invoiceId, reenvio, quien)
+    if (r.enviado) bien++; else mal.push(`${f.numero} (${f.cliente}): ${r.texto}`)
+    if (r.limite || r.reconectar) {
+      const quedan = lista.length - i - 1
+      parada = r.limite
+        ? `Gmail ha puesto un límite de envíos por ahora: se ha parado${quedan ? ` y quedan ${quedan} por enviar` : ''}. Vuelve a pulsar «Enviar» dentro de un rato; las ya enviadas no se repiten.`
+        : `Google ya no deja a Sumied enviar desde el Gmail de la empresa: se ha parado${quedan ? ` y quedan ${quedan} por enviar` : ''}. Vuelve a conectar en Ajustes › Ejercicio.`
+      break
+    }
+    if (i < lista.length - 1) await new Promise((x) => setTimeout(x, pausaMs))
+  }
+  return { bien, de: lista.length, mal, parada }
+}

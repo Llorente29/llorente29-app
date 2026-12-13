@@ -18,7 +18,7 @@ import { rutaAjustes, rutaFichaTercero } from '@/config/navegacion'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { correoFacturaQbo, mesEnPalabras, nombreAdjunto } from '../../../../../supabase/functions/_shared/facturaQboCorreo'
 import { BUZON_FACTURAS } from '../../../../../supabase/functions/_shared/facturaVentaCorreo'
-import { enviarFactura, leerEnvioDelMes, urlPdfGuardado, type EnvioDelMes, type FacturaParaEnviar } from '@/modules/conta/services/enviarFacturasService'
+import { enviarTanda, leerEnvioDelMes, urlPdfGuardado, type EnvioDelMes, type FacturaParaEnviar } from '@/modules/conta/services/enviarFacturasService'
 import { estadoEnPalabras, fraseConfirmar, porEnviar, salida, situacion } from './enviar'
 
 export interface PropsEnviarFacturas {
@@ -66,29 +66,13 @@ export function EnviarFacturas(p: PropsEnviarFacturas) {
 
   async function enviar(lista: readonly FacturaParaEnviar[], reenvio: boolean) {
     setPreguntando(null); setOcupado(true); setHecho(null); setFallos([])
-    const mal: string[] = []
-    let bien = 0
-    // R23s · Si Gmail pone un límite o Google retira el permiso, se para: lo que queda se envía después.
-    let parada: string | null = null
     try {
-      for (let i = 0; i < lista.length; i++) {
-        const f = lista[i]
-        setAvance(lista.length === 1 ? `Enviando la ${f.numero}…` : `Enviando ${i + 1} de ${lista.length}…`)
-        const r = await enviarFactura(f.invoiceId, reenvio, p.quien)
-        if (r.enviado) bien++; else mal.push(`${f.numero} (${f.cliente}): ${r.texto}`)
-        if (r.limite || r.reconectar) {
-          const quedan = lista.length - i - 1
-          parada = r.limite
-            ? `Gmail ha puesto un límite de envíos por ahora: se ha parado${quedan ? ` y quedan ${quedan} por enviar` : ''}. Vuelve a pulsar «Enviar» dentro de un rato; las ya enviadas no se repiten.`
-            : `Google ya no deja a Sumied enviar desde el Gmail de la empresa: se ha parado${quedan ? ` y quedan ${quedan} por enviar` : ''}. Vuelve a conectar en Ajustes › Ejercicio.`
-          break
-        }
-        if (i < lista.length - 1) await new Promise((x) => setTimeout(x, PAUSA_MS))
-      }
+      // F3b-2 · La tanda la envía enviarTanda (la misma que usa el paso 3 «Revisar y emitir»).
+      const t = await enviarTanda(lista, reenvio, p.quien, setAvance, PAUSA_MS)
       setHecho(lista.length === 1
-        ? (bien ? `Enviada la ${lista[0].numero} a ${lista[0].correo}.` : null)
-        : `Enviadas ${bien} de ${lista.length} ${lista.length === 1 ? 'factura' : 'facturas'}.${mal.length ? ` No se ${mal.length === 1 ? 'envió 1' : `enviaron ${mal.length}`}: abajo, el porqué.` : ''}`)
-      setFallos(parada ? [parada, ...mal] : mal)
+        ? (t.bien ? `Enviada la ${lista[0].numero} a ${lista[0].correo}.` : null)
+        : `Enviadas ${t.bien} de ${lista.length} ${lista.length === 1 ? 'factura' : 'facturas'}.${t.mal.length ? ` No se ${t.mal.length === 1 ? 'envió 1' : `enviaron ${t.mal.length}`}: abajo, el porqué.` : ''}`)
+      setFallos(t.parada ? [t.parada, ...t.mal] : t.mal)
     } finally { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) }
   }
 

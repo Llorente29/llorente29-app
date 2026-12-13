@@ -23,8 +23,8 @@ const estado = (x: Partial<EstadoDelMes> = {}): EstadoDelMes => ({
 const props = (e: EstadoDelMes, x: Partial<PropsFacturarMes> = {}): PropsFacturarMes => ({
   empresa: 'Gestoría de Prueba, S.L.', mes: NOV, meses: [{ valor: NOV, texto: 'Noviembre 2026' }], alCambiarMes: nada, pasos: pasosDelMes(e),
   preparar: { frase: null, alPulsar: nada }, casos: [], ocupado: null, frases: {}, conceptos: [], alAccion: nada, alDeshacer: nada, alDejarTodos: nada,
-  cuadre: e.cuadre, mandar: { cobros: e.porMandar, frase: null, alPulsar: nada }, serie1: paso4.serie1, vistoBueno: null, alCoincide: nada, serie3: paso4.serie3,
-  contasimple: { cuotas: 0, cent: 0, frase: null, alPulsar: nada }, comprobar: { frase: null, faltan: null, alPulsar: nada }, pendientes: [], alResolverPendiente: nada,
+  cuadre: e.cuadre, sinLinea: e.porMandar, serie1: paso4.serie1, vistoBueno: null, alCoincide: nada, serie3: paso4.serie3,
+  contasimple: { cuotas: 0, cent: 0 }, comprobar: { frase: null, faltan: null, alPulsar: nada }, pendientes: [], alResolverPendiente: nada,
   revisar: { facturas: 2, alAbrir: nada }, relacion: e.sumied ? { alAbrir: nada } : null, sumied: e.sumied ? { alEmitir: nada } : null,
   conSumied: e.sumied ? { vistoBueno: { estado: e.vistoBueno ? 'bien' : 'mal', frase: e.vistoBueno ? 'QBO ha dado el visto bueno: 2 facturas, 181,50 €.' : 'Falta el visto bueno de QBO.' },
     emitidas: e.sumied.emitidas, sinPdf: e.sumied.sinPdf } : null, ...x,
@@ -78,10 +78,11 @@ describe('R23o · la pantalla con «Facturar con Sumied»', () => {
     // Un solo botón principal en el paso activo («Cobros y facturas del mes» no lo es).
     expect((h.match(/class="r21-boton"(?![^>]*data-tipo)/g) ?? []).length).toBe(1)
   })
-  it('paso 3 con 16 cobros sin añadir: «Añadir 16 cobros a las facturas» es el único botón principal', () => {
+  it('F3b-2 · paso 3 con 16 cobros decididos sin línea: ya no hay «Añadir»; lo dice y el único botón principal es «Revisar»', () => {
     const h = renderToStaticMarkup(<FacturarMes {...props(estado({ porMandar: 16 }))} />)
-    expect(h).toContain('Añadir 16 cobros a las facturas')
-    expect(h).not.toContain('Revisar las 2 facturas')
+    expect(h).not.toContain('Añadir')
+    expect(h).toContain('Hay 16 cobros decididos que aún no están en ninguna factura.')
+    expect(h).toContain('Revisar las 2 facturas')
     expect((h.match(/class="r21-boton"(?![^>]*data-tipo)/g) ?? []).length).toBe(1)
     // R23t (01/12) · Con «Facturar con Sumied», ningún texto dice «Cegid».
     expect(pasos3a5(h).match(/[^.]*Cegid[^.]*/g)).toBeNull()
@@ -102,9 +103,16 @@ describe('R23o · la pantalla con «Facturar con Sumied»', () => {
     expect(h).not.toContain('Mandar Contasimple')
     expect(pasos3a5(h)).not.toContain('Cegid')
   })
-  it('apagado: los pasos de Cegid, igual que antes', () => {
+  it('apagado: los pasos de Cegid, como antes pero sin «Mandar» (F3b-2: esta pantalla ya no lleva nada a Cegid)', () => {
     const h = renderToStaticMarkup(<FacturarMes {...props(estado({ sumied: null }))} />)
-    for (const t of ['Mandar a Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Coincide con Cegid', 'Paso 4 de 5']) expect(h).toContain(t)
-    for (const t of ['Emitir las facturas', 'Añadir', 'Comprobar las facturas emitidas']) expect(h).not.toContain(t)
+    for (const t of ['Las líneas en Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Coincide con Cegid', 'Paso 4 de 5']) expect(h).toContain(t)
+    for (const t of ['Emitir las facturas', 'Añadir', 'Comprobar las facturas emitidas', 'Mandar Contasimple', 'a Cegid</button>']) expect(h).not.toContain(t)
+    expect(h).not.toMatch(/data-prueba="(mandar|anadir)"/)
+  })
+  it('F3b-2 · apagado, en el paso 3 con cobros sin línea: lo dice, sin botón para mandarlos', () => {
+    const h = renderToStaticMarkup(<FacturarMes {...props(estado({ sumied: null, porMandar: 3, mandados: 0, paso4: null }))} />)
+    expect(h).toContain('3 cobros decididos no tienen línea en Cegid')
+    // Ningún botón para mandar ni añadir (lo que pasó en Cegid se sigue contando como pasó: «Mandados N cobros»).
+    expect(h).not.toMatch(/data-prueba="(mandar|anadir)"|>Mandar \d|Añadir/)
   })
 })

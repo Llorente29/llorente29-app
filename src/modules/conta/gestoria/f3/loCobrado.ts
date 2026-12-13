@@ -38,8 +38,8 @@ export interface FilaPaso1 {
 export type DeshacerApartado =
   | { que: 'correccion'; cliente: number; clave: string }
   | { que: 'suplido_banco'; clave: string }
-  /** «No es un cobro» del banco: hoy no tiene vuelta atrás en la base (ver la entrega del F3a). */
-  | { que: 'sin_vuelta'; clave: string }
+  /** «No es un cobro» del banco: se deshace con la decisión del banco (conta_banco_decision_deshacer, F3b-1). */
+  | { que: 'decision_banco'; clave: string }
 export interface Apartado { clave: string; fecha: string; cent: number; texto: string; porque: 'no_es_cliente' | 'suplido'; deshacer: DeshacerApartado }
 export interface LoCobrado { filas: FilaPaso1[]; total: FilaPaso1; apartado: Apartado[]; cuadra: boolean }
 
@@ -127,7 +127,7 @@ export function loCobrado(e: EntradaLoCobrado): LoCobrado {
     const paga = tomar(p.pagaFacturaCent)
     if (paga) poner(f, 'facturado', { ...base, clave: `${c.clave}:paga`, cent: paga, deAntes: c.decision?.factura ?? c.pagaFacturas?.join(', ') ?? 'una factura de antes' })
     const no = tomar(p.noCobroCent ?? 0)
-    if (no) { apartado.push({ clave: c.clave, fecha: c.fecha, cent: no, texto: c.texto ?? 'Movimiento del banco', porque: 'no_es_cliente', deshacer: { que: 'sin_vuelta', clave: c.clave } }) }
+    if (no) { apartado.push({ clave: c.clave, fecha: c.fecha, cent: no, texto: c.texto ?? 'Movimiento del banco', porque: 'no_es_cliente', deshacer: { que: 'decision_banco', clave: c.clave } }) }
     const sup = tomar(p.suplidoRecibidoCent ?? 0)
     if (sup && e.facturados.has(c.clave)) suplidoFacturado(f, `${c.clave}:suplido`, sup, base)
     else if (sup) { apartado.push({ clave: c.clave, fecha: c.fecha, cent: sup, texto: `${base.quien} · suplido`, porque: 'suplido', deshacer: { que: 'suplido_banco', clave: c.clave } }) }

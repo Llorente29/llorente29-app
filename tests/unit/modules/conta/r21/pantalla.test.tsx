@@ -19,8 +19,8 @@ const props = (x: Partial<PropsFacturarMes> = {}): PropsFacturarMes => ({
   empresa: 'Gestoría de Prueba, S.L.', mes: NOV, meses: [{ valor: NOV, texto: 'Noviembre 2026' }, { valor: '2026-12', texto: 'Diciembre 2026' }], alCambiarMes: nada,
   pasos: pasosDelMes({ preparado: { cobradoCent: 18150, listos: 2, casos: 0 }, casos: [], cuadre, porMandar: 0, mandados: 2, paso4, vistoBueno: null, paso5: null }),
   preparar: { frase: null, alPulsar: nada }, casos: [], ocupado: null, frases: {}, conceptos: [], alAccion: nada, alDeshacer: nada, alDejarTodos: nada,
-  cuadre, mandar: { cobros: 0, frase: null, alPulsar: nada }, serie1: paso4.serie1, vistoBueno: null, alCoincide: nada, serie3: paso4.serie3,
-  contasimple: { cuotas: 0, cent: 0, frase: null, alPulsar: nada }, comprobar: { frase: null, faltan: null, alPulsar: nada }, pendientes: [], alResolverPendiente: nada, ...x,
+  cuadre, sinLinea: 0, serie1: paso4.serie1, vistoBueno: null, alCoincide: nada, serie3: paso4.serie3,
+  contasimple: { cuotas: 0, cent: 0 }, comprobar: { frase: null, faltan: null, alPulsar: nada }, pendientes: [], alResolverPendiente: nada, ...x,
 })
 
 describe('R21 · la pantalla', () => {

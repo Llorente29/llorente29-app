@@ -33,6 +33,8 @@ export interface PropsMarco {
   otroPaso: ReactNode
   /** F3c-1 · El paso 2 nuevo, «Lo que falta decidir» (FaltaDecidir.tsx). */
   paso2?: ReactNode
+  /** F3b-2 · El paso 3 nuevo, «Revisar y emitir» (RevisarYEmitir.tsx), desde diciembre de 2026. Sin él, lo de antes (otroPaso). */
+  paso3?: ReactNode
 }
 
 const n = (x: number, uno: string, varios: string) => `${x} ${x === 1 ? uno : varios}`
@@ -100,7 +102,8 @@ export function MarcoTresPasos(p: PropsMarco) {
       </div>
 
       {p.paso === 2 && p.paso2}
-      {p.paso === 3 && (
+      {p.paso === 3 && p.paso3}
+      {p.paso === 3 && !p.paso3 && (
         <div className="f3-otro" data-prueba={`f3-cuerpo-${p.paso}`}>
           {p.paso === 3 && noEmitir && <div className="f3-aviso" data-tono="mal" role="status" data-prueba="no-emitir">✕ {noEmitir}</div>}
           {p.otroPaso}
@@ -222,9 +225,7 @@ function PanelApartado({ que, lista: viva, alDeshacer, alCerrar }: { que: Aparta
               <td>{a.texto}<small>{a.porque === 'suplido' ? 'Suplido recibido: se factura al terminar el trámite' : 'No es de un cliente'}</small>
                 {f && <small className="f3-frase" data-tono={f.estado} role="status" data-prueba="frase-deshacer">{f.frase}</small>}</td>
               <td className="f3-num">{euros(a.cent)}</td>
-              <td>{a.deshacer.que === 'sin_vuelta'
-                ? <small title="Hoy la base no deja deshacer «No es un cobro» del banco">Sin deshacer aún</small>
-                : <button type="button" className="f3-enlace" data-prueba="deshacer" disabled={f?.estado === 'trabajando' || f?.estado === 'bien'} onClick={() => void deshacer(a)}>Deshacer</button>}</td>
+              <td><button type="button" className="f3-enlace" data-prueba="deshacer" disabled={f?.estado === 'trabajando' || f?.estado === 'bien'} onClick={() => void deshacer(a)}>Deshacer</button></td>
             </tr>
           )
         })}</tbody>

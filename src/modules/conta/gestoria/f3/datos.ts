@@ -6,6 +6,7 @@
 //   · «Deshacer» un suplido recibido del banco con su función de siempre (conta_banco_suplido_recibido_deshacer).
 // Columnas y firmas comprobadas en producción el 12/12 (regla 40).
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import type { ClaseFicha, EmisionCobro } from './completarFicha'
 
 export async function leerUltimaLectura(empresa: string): Promise<{ at: string | null; bancoAt: string | null }> {
   // F3e · También cuándo se cruzó por última vez lo cobrado por el banco y con tarjeta (banco_cruzado_at, comprobada el 12/12).
@@ -70,5 +71,33 @@ export async function leerBaseDePropuestas(cuenta: string, empresa: string, mes:
 /** «Deshacer» una decisión de un cobro del banco mientras no esté emitida (conta_banco_decision_deshacer, la tanda del F3c-1). */
 export async function deshacerDecisionBanco(empresa: string, clave: string): Promise<string> {
   const r = await rpc<Record<string, unknown> | null>('conta_banco_decision_deshacer', { p_company: empresa, p_clave: clave })
+  return String(r?.frase ?? 'Deshecho: vuelve a «Lo que falta decidir».')
+}
+
+// F3b-2 · Lo que el paso 2 enseña de cada cobro que no entra en lo que se emite (lo guardó la base al apuntar el mes, F3b-1) y lo que
+// hace falta para «Es el cliente N». Columnas y firmas comprobadas en producción el 13/12 (regla 40): conta_cobro_emision (clave, entra,
+// motivo, party_id, mes, account_id, company_id); conta_clientes_numeracion(p_company) → fichas[] (party_id, clase, cegid, otro);
+// conta_gc_concepto_deshacer(p_company, p_que, p_gc_id, p_mes), la 0745 de este PR.
+export async function leerEmisionDelMes(cuenta: string, empresa: string, mes: string): Promise<Map<string, EmisionCobro>> {
+  const out = new Map<string, EmisionCobro>()
+  for (let i = 0; ; i += 1000) {
+    const r = await tabla('conta_cobro_emision').select('clave, entra, motivo, party_id').eq('account_id', cuenta).eq('company_id', empresa).eq('mes', mes).order('clave').range(i, i + 999)
+    if (r.error) throw new Error(mensaje('No se ha podido leer por qué no entra cada cobro', r.error))
+    const xs = (r.data ?? []) as Record<string, unknown>[]
+    for (const x of xs) out.set(String(x.clave), { clave: String(x.clave), entra: x.entra === true, motivo: x.motivo == null ? null : String(x.motivo), partyId: x.party_id == null ? null : String(x.party_id) })
+    if (xs.length < 1000) return out
+  }
+}
+
+/** Las clases de las fichas sin número (posible el mismo, varios en Cegid…), con los clientes de Cegid entre los que se duda. */
+export async function leerClasesFichas(empresa: string): Promise<Map<string, ClaseFicha>> {
+  const r = await rpc<{ fichas?: Record<string, unknown>[] } | null>('conta_clientes_numeracion', { p_company: empresa })
+  return new Map((r?.fichas ?? []).map((f) => [String(f.party_id), { partyId: String(f.party_id), clase: String(f.clase ?? ''),
+    cegid: Array.isArray(f.cegid) ? (f.cegid as unknown[]).map(Number).filter((n) => n > 0) : [], otro: f.otro == null ? null : Number(f.otro) }]))
+}
+
+/** F3b-2 · «Deshacer» el concepto elegido de un cobro de GoCardless (o de su suscripción) en el mes, mientras no esté emitido. */
+export async function deshacerConceptoGc(empresa: string, que: 'cobro' | 'suscripcion', gcId: string, mes: string): Promise<string> {
+  const r = await rpc<Record<string, unknown> | null>('conta_gc_concepto_deshacer', { p_company: empresa, p_que: que, p_gc_id: gcId, p_mes: mes })
   return String(r?.frase ?? 'Deshecho: vuelve a «Lo que falta decidir».')
 }

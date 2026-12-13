@@ -86,7 +86,7 @@ export const APARTADOS = {
   simplificadas: { titulo: '2 · Facturas simplificadas · serie S', frase: 'Cobros sin destinatario: nadie sabe de quién son o quien pagó no da su NIF. Cada una, con el número que llevará, su cobro y la nota interna de QBO (quién pagó y por qué va sin destinatario), que no sale en la factura.' },
   suplidos: { titulo: '3 · Suplidos recibidos, sin factura', frase: 'Dinero que un cliente adelanta para un trámite que QBO paga por él (notaría, registro…). No se hace factura: se factura cuando termine el trámite. Va a su cuenta 555, con su asiento propuesto.' },
   pagos: { titulo: '4 · Pagos de facturas que ya existían y pagos a cuenta', frase: 'Cobros que pagan una factura de antes, entera o en parte: la factura, lo pagado este mes y lo que le queda.' },
-  cuadre: { titulo: 'El cuadre', frase: 'Todo lo cobrado del mes está en uno de los cuatro apartados, en los cobros que faltan por añadir a una factura o en pendientes: cobrado = 1 + 2 + 3 + 4 + por añadir + pendientes.' },
+  cuadre: { titulo: 'El cuadre', frase: 'Todo lo cobrado del mes está en uno de los cuatro apartados, en los cobros decididos que aún no están en una factura o en pendientes: cobrado = 1 + 2 + 3 + 4 + por añadir + pendientes.' },
 } as const
 export const TEXTO_SUPLIDO = 'No se hace factura: se factura cuando termine el trámite'
 
@@ -194,8 +194,12 @@ export function resumenDelMes(rel: Relacion, simpl: SimplificadasMes | null, con
   }
 }
 
-/** R23p · El botón del paso 3, como se lee en él: «Añadir 16 cobros» (sin saber cuántos, «Añadir los cobros»). */
-const botonAnadir = (n: number) => (n > 0 ? `Añadir ${n.toLocaleString('es-ES')} ${n === 1 ? 'cobro' : 'cobros'}` : 'Añadir los cobros')
+/**
+ * F3b-2 · Los cobros decididos que aún no están en una factura, en una frase (ya no hay botón «Añadir»: desde diciembre entran solos
+ * en lo que se emite al abrir el mes). «(16 cobros)»; sin saber cuántos, nada.
+ */
+const TEXTO_SIN_FACTURA = 'Cobros decididos que aún no están en una factura'
+const textoSinFactura = (n: number) => (n > 0 ? `${TEXTO_SIN_FACTURA} (${n.toLocaleString('es-ES')} ${n === 1 ? 'cobro' : 'cobros'})` : TEXTO_SIN_FACTURA)
 
 /** Las líneas del cuadre, en su orden: [texto, céntimos]. La última, la diferencia. */
 export function lineasCuadre(r: ResumenMes): [string, number][] {
@@ -206,8 +210,8 @@ export function lineasCuadre(r: ResumenMes): [string, number][] {
     ['− 2 · Facturas simplificadas', c.simplificadasCent],
     ['− 3 · Suplidos recibidos, sin factura', c.suplidosCent],
     ['− 4 · Pagos de facturas que ya existían', c.pagosCent],
-    // R23p · Solo si los hay: después de «Añadir N cobros», están en las facturas (1).
-    ...(c.porAnadirCent ? [[`− Cobros resueltos que aún no están en una factura: pulsa “${botonAnadir(c.porAnadirCobros)}”`, c.porAnadirCent] as [string, number]] : []),
+    // R23p · Solo si los hay. F3b-2 · Sin «Añadir»: entran solos en lo que se emite.
+    ...(c.porAnadirCent ? [[`− ${textoSinFactura(c.porAnadirCobros)}`, c.porAnadirCent] as [string, number]] : []),
     ['− Pendientes (falta saber de quién son)', c.pendientesCent],
     ['Diferencia', c.diferenciaCent],
   ]
@@ -255,7 +259,7 @@ export function filasTarjeta(r: ResumenMes): FilaTarjeta[] {
     { id: 'pagos', titulo: 'Pagos de facturas que ya existían', cuantas: cuantas(r.pagos.lista.length, 'factura', 'facturas'), n: r.pagos.lista.length,
       cent: c.pagosCent, tablas: de(APARTADOS.pagos.titulo), tono: null, ver: textoVer(r.pagos.lista.length, 'factura') },
   ]
-  if (c.porAnadirCent) filas.push({ id: 'anadir', titulo: `Cobros resueltos que aún no están en una factura: pulsa “${botonAnadir(c.porAnadirCobros)}”`,
+  if (c.porAnadirCent) filas.push({ id: 'anadir', titulo: textoSinFactura(c.porAnadirCobros),
     cuantas: c.porAnadirCobros ? cuantas(c.porAnadirCobros, 'cobro', 'cobros') : '', n: c.porAnadirCobros, cent: c.porAnadirCent, tablas: [], tono: 'aviso', ver: textoVer(c.porAnadirCobros, 'cobro') })
   filas.push({ id: 'pendientes', titulo: 'Pendientes (falta saber de quién son)', cuantas: cuantas(c.pendientesCobros, 'cobro', 'cobros'), n: c.pendientesCobros,
     cent: c.pendientesCent, tablas: [], tono: c.pendientesCent ? 'aviso' : null, ver: textoVer(c.pendientesCobros, 'cobro') })

@@ -41,8 +41,10 @@ describe('F3e · el vigía de los clientes de ERP10 (36 h)', () => {
 
 describe('F3e · el caso «sin código de cliente», en palabras de calle', () => {
   it('con la fecha de la lista leída y sin «430» ni «NIF»', () => {
-    const f = fraseSinCodigo('2026-12-03T13:23:39Z')
-    expect(f).toBe('Este cliente no está en la lista de ERP10 leída el 03/12. Si ya existe en ERP10, pulsa «Volver a leer ERP10» en el paso 1; si no, pide a QBO que lo cree.')
+    const f = fraseSinCodigo('2026-12-03T13:23:39Z', 'Gestoría Ejemplo, S.L.')
+    expect(f).toBe('Este cliente no está en la lista de ERP10 leída el 03/12. Si ya existe en ERP10, pulsa «Volver a leer ERP10» en el paso 1; si no, pide a Gestoría Ejemplo, S.L. que lo cree.')
+    // F3b-2 · Sin el nombre del despacho, «la gestoría»: nunca un nombre escrito a mano.
+    expect(fraseSinCodigo(null)).toContain('pide a la gestoría que lo cree')
     expect(f).not.toMatch(/430|NIF/)
   })
 })

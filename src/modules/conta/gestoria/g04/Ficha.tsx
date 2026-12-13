@@ -35,6 +35,8 @@ export interface PropsFicha {
   datosCrm: DatosDelCrm
   personas: Persona[]
   rutaVolver: string
+  /** F3b-2 · El texto del enlace de vuelta (sin él, «← Clientes»). */
+  textoVolver?: string
   rutaTarifa: string
   /** nº 84 · La ficha de una factura emitida, para el número de la factura de cada cobro. */
   rutaFactura: (facturaId: string) => string
@@ -107,7 +109,7 @@ export function Ficha(p: PropsFicha) {
 
   return (
     <div className="g4" data-pantalla="ficha-g04">
-      <Link to={p.rutaVolver} className="g4-volver">← Clientes</Link>
+      <Link to={p.rutaVolver} className="g4-volver" data-prueba="ficha-volver">{p.textoVolver ?? '← Clientes'}</Link>
 
       <header className="g4-cabecera" style={{ alignItems: 'center' }}>
         <div className="g4-cliente" style={{ gap: 16 }}>

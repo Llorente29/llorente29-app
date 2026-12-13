@@ -1,0 +1,12 @@
+# F3b-2 · Facturar el mes, las pantallas sin «Añadir»: lo que la base necesita para dos «Deshacer». Rama conta/f3b2-pantallas.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0745  AÑADE: _conta_cliente_numero_usado (la regla de «usar un número»: solo lo que pasa desde la fila del registro) y
+#         conta_gc_concepto_deshacer («Deshacer» el concepto elegido de un cobro de GoCardless desde diciembre, con sus líneas sin
+#         emitir). CAMBIA (misma firma, con respaldo): conta_clientes_numerar_deshacer (el arreglo: una subcuenta enlazada ANTES de
+#         numerar ya no cuenta como usada) y _conta_clientes_lote_quitar (el mismo resultado, con la regla en su sitio). Prueba de
+#         staging: supabase/staging/sql/20261213_f3b2_deshacer_numero_y_concepto_prueba.sql.
+#
+# No toca filas al aplicarse (solo el respaldo de las dos que cambian). Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/f3b2-pantallas.sql
+supabase/migrations/20261213T0745_f3b2_deshacer_numero_y_concepto.sql

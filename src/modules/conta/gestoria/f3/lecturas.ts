@@ -50,7 +50,8 @@ export function avisoErp10(leidoAt: string | null, ahora: Date = new Date()): st
  * El caso «sin código de cliente» del paso 2: la ficha no está en la lista de ERP10 que se leyó. Sin «430» ni «NIF»: qué
  * pasa y qué hacer. Lo que sí se dice es cuándo se leyó esa lista, porque es lo que explica el caso casi siempre.
  */
-export function fraseSinCodigo(leidoAt: string | null): string {
+export function fraseSinCodigo(leidoAt: string | null, despacho?: string | null): string {
   const cuando = leidoAt ? ` leída el ${diaMes(leidoAt)}` : ''
-  return `Este cliente no está en la lista de ERP10${cuando}. Si ya existe en ERP10, pulsa «Volver a leer ERP10» en el paso 1; si no, pide a QBO que lo cree.`
+  // F3b-2 · A quién se pide: el despacho de la cuenta (como el pie del envío), no un nombre escrito a mano.
+  return `Este cliente no está en la lista de ERP10${cuando}. Si ya existe en ERP10, pulsa «Volver a leer ERP10» en el paso 1; si no, pide a ${despacho?.trim() || 'la gestoría'} que lo cree.`
 }
