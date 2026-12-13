@@ -22,6 +22,7 @@ import { cifra, TEXTO_PUNTO, type Punto } from '@/modules/conta/lib/analisis'
 import { SECCIONES, type ContenidoInforme, type Trozo } from './informe'
 import type { Tono } from './lectura'
 import type { ImagenInforme } from './imagen'
+import { letrasSeguras } from '../../../../supabase/functions/_shared/pdfLetras'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = any
@@ -92,7 +93,7 @@ interface Fila { celdas: Celda[]; estilo?: 'normal' | 'total' | 'resultado' }
 
 /** El PDF del informe, en bytes. */
 export function informePdf(JsPDF: JsPdfCtor, c: ContenidoInforme, imagen: ImagenInforme): Uint8Array {
-  const doc: Doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+  const doc: Doc = letrasSeguras(new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }))
   for (const [fichero, nombre, b64] of [['Inter-400.ttf', 'Inter', INTER_400], ['Inter-600.ttf', 'InterSemi', INTER_600], ['Inter-700.ttf', 'InterBold', INTER_700]] as const) {
     doc.addFileToVFS(fichero, b64); doc.addFont(fichero, nombre, 'normal')
   }

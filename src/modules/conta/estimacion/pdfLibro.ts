@@ -6,11 +6,12 @@
 
 import { jsPDF } from 'jspdf'
 import { columnasLibro, eur, fechaEs, type ActividadLibro, type Libro } from './libro'
+import { letrasSeguras } from '../../../../supabase/functions/_shared/pdfLetras'
 
 export function pdfLibro(fichero: string, o: { titulo: string; empresa: string; periodo: string; libro: Libro; actividades: readonly ActividadLibro[] }): boolean {
   const l = o.libro
   if (!l.anotaciones.length) return false
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  const doc = letrasSeguras(new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }))
   const ancho = doc.internal.pageSize.getWidth()
   const alto = doc.internal.pageSize.getHeight()
   const m = 12

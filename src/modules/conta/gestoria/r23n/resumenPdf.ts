@@ -11,6 +11,7 @@ import { INTER_400, INTER_600, INTER_700 } from '../../../../../supabase/functio
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { APARTADOS, lineasCuadre, tablasResumen, type ResumenMes } from './resumen'
 import { medidasDelLogo, tamanoDelLogo, type LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo'
+import { letrasSeguras } from '../../../../../supabase/functions/_shared/pdfLetras'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JsPdfCtor = new (o: { unit: 'mm'; format: 'a4'; orientation: 'landscape' }) => any
@@ -29,7 +30,7 @@ export const ALTO_LOGO_PDF = 12
 
 /** El PDF del resumen, en bytes. */
 export function resumenPdf(JsPDF: JsPdfCtor, r: ResumenMes, cabecera: { titulo: string; subtitulo: string; logo?: LogoEmpresa | null }): Uint8Array {
-  const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' })
+  const doc = letrasSeguras(new JsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' }))
   for (const [fichero, nombre, b64] of [['Inter-400.ttf', 'Inter', INTER_400], ['Inter-600.ttf', 'InterSemi', INTER_600], ['Inter-700.ttf', 'InterBold', INTER_700]] as const) {
     doc.addFileToVFS(fichero, b64); doc.addFont(fichero, nombre, 'normal')
   }

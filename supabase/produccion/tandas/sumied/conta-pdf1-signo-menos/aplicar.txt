@@ -1,0 +1,16 @@
+# PDF1 · El signo menos en los PDF de Facturación (Julio, 13/12). Rama conta/pdf1-signo-menos.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo la empresa de la autónoma; QBO no se toca.
+#
+#   1222  DATOS: las 54 de noviembre de la autónoma con retención (serie 1 del 30/11, 574 a 631, 5.512,30 €, 699,00 € de
+#         retención), sin PDF (pdf_path, pdf_sha256 y pdf_bytes a null y fuera el documento de su asiento) para rehacerlo con
+#         «Hacer los 54 PDF que faltan» con el signo menos escrito; y su historial («PDF por rehacer: la retención salía sin su
+#         signo menos (PDF1)»). Con su respaldo. AUTORIZO con su nombre. Para si alguna está enviada, si alguna no tiene PDF,
+#         si alguna tiene Verifactu o ha salido a ERP10, si alguna no está en la emisión de 2026-11 con lo que pinta su PDF,
+#         si alguna no tiene un porcentaje de retención y uno solo, o si algo no cuadra al final.
+#         Prueba de staging, con la vuelta atrás dentro: supabase/staging/sql/20261213_pdf1_signo_menos_prueba.sql.
+#
+# ORDEN: el real, después la fusión, y el botón SOLO con Vercel en READY (con el front de antes el PDF saldría otra vez sin
+# el signo en el texto). Nada en el camino del pedido. Lo cuenta pdf1-anny-pdf-signo.sql (regla 31): lo demás de la cuenta no
+# se mueve. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/pdf1-anny-pdf-signo.sql
+supabase/migrations/20261213T1222_pdf1_pdf_de_las_54_por_rehacer.sql

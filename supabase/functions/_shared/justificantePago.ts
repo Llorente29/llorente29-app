@@ -19,6 +19,7 @@
 
 import { MARCAS } from './marcas.ts'
 import { cerrojoMarca } from '../send-email/marca.ts'
+import { letrasSeguras } from './pdfLetras.ts'
 
 export const PLANTILLA_JUSTIFICANTE = 'justificante_pago'
 export const BUZON_JUSTIFICANTES = 'pagos@sumied.com'
@@ -118,7 +119,7 @@ export function iniciales(nombre: string): string {
 /** El PDF, en bytes. Solo de un pago que el banco ha confirmado. Como la maqueta v2 (pantalla 6). */
 export function justificantePagoPdf(JsPDF: JsPdfCtor, d: DatosJustificante): Uint8Array {
   if (d.estado !== 'pagada') throw new Error('Este pago no está confirmado por el banco: no lleva justificante.')
-  const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+  const doc = letrasSeguras(new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }))
   const W = 210, M = 18, D = W - M
   const marca = colorEmpresa(d.empresa.color)
   const color = (c: [number, number, number]) => doc.setTextColor(c[0], c[1], c[2])

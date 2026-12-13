@@ -23,6 +23,8 @@
 // Sin dependencias de Node ni de Deno: jsPDF se pasa desde fuera (en Node,
 // `import { jsPDF } from 'jspdf'`; en una edge function, `npm:jspdf`).
 
+import { letrasSeguras } from './pdfLetras.ts'
+
 export interface LineaPdf { concepto: string; cantidad: number; precio: number; descuento: number; tipo: number; importe: number }
 export interface DatosFacturaPdf {
   empresa: { nombre: string; nif: string; direccion: string | null }
@@ -92,7 +94,7 @@ export const nombreFacturaPdf = (numero: string): string => `${numero.replace(/[
 export function facturaVentaPdf(JsPDF: JsPdfCtor, d: DatosFacturaPdf): Uint8Array {
   const mal = comprobarFactura(d)
   if (mal.length) throw new Error(`La factura ${d.numero} no cuadra: ${mal.join('; ')}`)
-  const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+  const doc = letrasSeguras(new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }))
   const W = 210, M = 18, ANCHO = W - 2 * M
   const color = (c: [number, number, number]) => doc.setTextColor(c[0], c[1], c[2])
   const relleno = (c: [number, number, number]) => doc.setFillColor(c[0], c[1], c[2])
