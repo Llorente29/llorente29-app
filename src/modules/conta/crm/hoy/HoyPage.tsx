@@ -59,8 +59,8 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
 
   // ── Los datos: tareas y mensajes con lo de siempre; las fichas, con la función de Hoy (las dos formas a la vez, para
   // poder decir cuánto hay en cada una sin cambiar de pantalla).
-  const tareasQ = useQuery({ queryKey: ['crm', cuenta, 'hoy', 'tareas'], queryFn: () => tareasApi.leerTareas(cuenta, 'todas', {}, 2000), refetchInterval: 60_000 })
-  const bandejaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), refetchInterval: 30_000 })
+  const tareasQ = useQuery({ queryKey: ['crm', cuenta, 'hoy', 'tareas'], queryFn: () => tareasApi.leerTareas(cuenta, 'todas', {}, 2000), refetchInterval: 60_000, retry: 1 })
+  const bandejaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), refetchInterval: 30_000, retry: 1 })
   const externasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'wa-externas'], queryFn: () => canal.externasWa(cuenta), refetchInterval: 60_000, retry: false })
   const fichas = (q: Quien) => ({
     queryKey: ['crm', cuenta, 'hoy', 'fichas', q],
@@ -103,7 +103,10 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     const v = sessionStorage.getItem(CLAVE_QUIEN)
     return v === 'yo' || v === 'todos' ? v : null
   })
-  const cargado = tareasQ.isSuccess && bandejaQ.isSuccess && (misFichasQ.isSuccess || misFichasQ.isError)
+  // Cada trozo cuenta como leído cuando contesta, bien o mal: si uno falla, se enseña lo demás y se dice cuál falta
+  // (CRM13: la bandeja tardaba más de lo que deja la base y Hoy se quedaba para siempre en «Leyendo…»).
+  const contesto = (q: { isSuccess: boolean; isError: boolean }) => q.isSuccess || q.isError
+  const cargado = contesto(tareasQ) && contesto(bandejaQ) && contesto(misFichasQ)
   const quien: Quien = quienElegido ?? (cargado && totalMio.paraHoy === 0 ? 'todos' : 'yo')
   const elegirQuien = (q: Quien) => { sessionStorage.setItem(CLAVE_QUIEN, q); setQuienElegido(q); setSel(0) }
 
@@ -213,7 +216,13 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     return { persona: null, nombre: null }
   }
 
-  const error = [tareasQ.error, bandejaQ.error].find(Boolean) as Error | undefined
+  const fallos = [
+    tareasQ.isError ? 'las tareas' : null,
+    bandejaQ.isError ? 'los mensajes de la bandeja' : null,
+  ].filter(Boolean)
+  const error = fallos.length
+    ? `No se han podido leer ${fallos.join(' ni ')}. Lo demás de la lista sí está; vuelve a intentarlo en un momento.`
+    : null
   const nombreSaludo = nombreDePila(nombre)
 
   return (
@@ -243,7 +252,7 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
             <div className="hoy-ayuda"><Ayuda>Todo lo de hoy está en esta lista, lo más urgente arriba. Pulsa una fila y a la derecha tienes lo que
               hay que hacer. Lo que se hace aquí se puede deshacer.<button type="button" className="hoy-enlace" onClick={cerrarAyuda}>Entendido</button></Ayuda></div>
           )}
-          {error && <p className="hoy-falla" role="alert">{error.message}</p>}
+          {error && <p className="hoy-falla" role="alert">{error}</p>}
           {fichasQ.isError && (
             <p className="hoy-falla" role="alert">No se han podido leer las fichas paradas ({(fichasQ.error as Error).message}). Las tareas y los mensajes sí están.</p>
           )}
