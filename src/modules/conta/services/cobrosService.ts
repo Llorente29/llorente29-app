@@ -11,6 +11,7 @@ import {
   type ReciboDevolvible, type SinRecordatorio,
 } from '@/modules/conta/lib/cobros'
 import type { DatosRemesaRecibos } from '@/modules/conta/lib/sepa'
+import { leerCatalogo, type FormaPago, type FormaPagoId } from '@/modules/conta/lib/formasPago'
 
 type Fila = Record<string, unknown>
 const num = (x: unknown) => (x === null || x === undefined || x === '' ? 0 : Number(x))
@@ -299,3 +300,20 @@ export async function leerAbonos(companyId: string): Promise<Map<string, AbonoCo
   const d = await rpc<Fila[]>('conta_cobros_abonos', { p_company: companyId })
   return new Map((d ?? []).map((x) => [String(x.id), { proveedor: x.proveedor === 'redsys' ? 'redsys' : 'stripe', cobrado: str(x.cobrado), abonado: str(x.abonado) }]))
 }
+
+// ── FP1 · Ajustes › Pagos y TPV: el catálogo de formas de pago ──────────────
+
+/** El catálogo de formas de pago de la empresa, con su estado (conta_formas_pago). */
+export async function leerFormasPago(companyId: string): Promise<FormaPago[]> {
+  return leerCatalogo(await rpc<unknown>('conta_formas_pago', { p_company: companyId }))
+}
+
+/** Encender o apagar una forma, y si sale en el aviso de recobro. Devuelve la frase de la base (regla 8). */
+export const guardarFormaPago = (companyId: string, forma: FormaPagoId, encendida: boolean, enAviso: boolean, orden: number | null, quien: string | null) =>
+  rpc<{ ok: boolean; texto: string }>('conta_forma_pago_guardar', {
+    p_company: companyId, p_forma: forma, p_encendida: encendida, p_en_aviso: enAviso, p_orden: orden, p_quien: quien,
+  })
+
+/** El prefijo del número de pedido del TPV del banco (vacío: sin prefijo). */
+export const guardarPrefijoRedsys = (companyId: string, prefijo: string, quien: string | null) =>
+  rpc<{ ok: boolean; texto: string }>('conta_cobro_redsys_prefijo_guardar', { p_company: companyId, p_prefijo: prefijo, p_quien: quien })

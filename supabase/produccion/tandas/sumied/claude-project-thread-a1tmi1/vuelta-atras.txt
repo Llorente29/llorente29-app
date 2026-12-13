@@ -1,0 +1,5 @@
+# FP1 · la vuelta atrás, al revés: el número de pedido vuelve al del S01 (0806) y se quitan las funciones, la columna y
+# la tabla nuevas (0805).
+cuenta: scripts/conta/produccion/cuentas/fp1-formas-de-pago.sql
+supabase/vuelta-atras/20261213T0806_fp1_prefijo_pedido.down.sql
+supabase/vuelta-atras/20261213T0805_fp1_formas_de_pago.down.sql

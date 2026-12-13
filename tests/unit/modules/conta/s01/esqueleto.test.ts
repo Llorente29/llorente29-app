@@ -237,11 +237,12 @@ describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
     const a = PRODUCTOS.find((p) => p.id === 'ajustes')!
     // V03 E2 (26/10): entra Facturación › Verifactu (tablero 25), con pantalla: sale también en el producto solo.
     // PC01 E4 (27/10): entra Facturación › Cobros (los recordatorios), con pantalla.
+    // FP1 (13/12): entra Pagos y TPV › Formas de pago y TPV (el catálogo y los proveedores), con pantalla.
     // S01c (29/10): entra Compras › Correo de facturas (la dirección, la confirmación de Gmail y lo que ha llegado), con pantalla.
-    expect(a.pestanas.map((t) => t.etiqueta)).toEqual(['Tu empresa', 'Tus impuestos', 'Socios y cargos', 'Ejercicio', 'Apuntar solo lo seguro', 'Certificados y accesos', 'Correo de facturas', 'Verifactu', 'Cobros', 'Ventas por día', 'Usuarios', 'Tu cuenta', 'Avisos', `Lo que ha hecho ${MARCA.nombre}`])
+    expect(a.pestanas.map((t) => t.etiqueta)).toEqual(['Tu empresa', 'Tus impuestos', 'Socios y cargos', 'Ejercicio', 'Apuntar solo lo seguro', 'Certificados y accesos', 'Correo de facturas', 'Verifactu', 'Cobros', 'Formas de pago y TPV', 'Ventas por día', 'Usuarios', 'Tu cuenta', 'Avisos', `Lo que ha hecho ${MARCA.nombre}`])
     // S01o (01/11): entra Contabilidad › Apuntar solo lo seguro (el interruptor de la empresa), con pantalla.
     // DM1 · PR 1 (30/10): entra Usuarios (quién entra e «Invitar a una persona»), con pantalla.
-    expect(pestanasVisibles(a, { ...NADA, solo: true }).map((t) => t.id)).toEqual(['empresa', 'impuestos', 'socios', 'ejercicio', 'apuntar-solo', 'correo-facturas', 'verifactu', 'cobros', 'personas', 'folvy'])
+    expect(pestanasVisibles(a, { ...NADA, solo: true }).map((t) => t.id)).toEqual(['empresa', 'impuestos', 'socios', 'ejercicio', 'apuntar-solo', 'correo-facturas', 'verifactu', 'cobros', 'pagos', 'personas', 'folvy'])
     // GD (nº71): «Tu cuenta» solo en una cuenta de demostración.
     expect(pestanasVisibles(a, { ...NADA, solo: true, demo: true }).map((t) => t.id)).toContain('cuenta')
     // R06 (17/11): Ventas › Ventas por día, solo con «ventas por día» encendido (no basta con ser de hostelería).

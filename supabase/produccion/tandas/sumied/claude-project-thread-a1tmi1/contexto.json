@@ -1,0 +1,24 @@
+{
+ "_que": "FP1 · Pagos y TPV · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: no en producción (esta sesión no lee producción). 0805 añade una tabla vacía, una columna que admite nulos en conta_cobro_redsys y tres funciones nuevas; 0806 cambia conta_enlace_pago_pedido con la misma firma (respaldo antes). Ninguna escribe en filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-13T08:50Z",
+ "tanda": {
+  "supabase/migrations/20261213T0805_fp1_formas_de_pago.sql": "5ef54fb924e0d9db6837ab9fe7d562c7",
+  "supabase/migrations/20261213T0806_fp1_prefijo_pedido.sql": "55be598cd03acf1fefa13ed5442dc16d"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cobro_redsys"
+  ],
+  "funciones": [
+   "public.conta_enlace_pago_pedido(text,numeric)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

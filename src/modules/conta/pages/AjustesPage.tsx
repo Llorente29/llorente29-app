@@ -34,6 +34,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { ApartadoCierreDelDia } from '@/modules/conta/empresa/ApartadoCierreDelDia'
 import { VerifactuAjustes } from '@/modules/conta/verifactu/VerifactuAjustes'
 import { CobrosAjustes } from '@/modules/conta/ventas/CobrosAjustes'
+import { PagosYTpv } from '@/modules/conta/ventas/PagosYTpv'
 import { CorreoFacturasAjustes } from '@/modules/conta/compras/CorreoFacturas'
 import { ApuntarSoloAjustes } from '@/modules/conta/compras/ApuntarSoloAjustes'
 import { VentasPorDiaAjustes } from '@/modules/conta/ventas/tpv/VentasPorDiaAjustes'
@@ -75,6 +76,8 @@ function Entrada({ id }: { id: string }) {
   if (id === 'verifactu') return <>{movil && cabeza}<VerifactuAjustes /></>
   // PC01 E4 · Cobros: los recordatorios; no necesita los datos de la empresa de Ajustes.
   if (id === 'cobros') return <>{cabeza}<CobrosAjustes /></>
+  // FP1 · Pagos y TPV: el catálogo de formas de pago y los proveedores; no necesita los datos de la empresa de Ajustes.
+  if (id === 'pagos') return <>{cabeza}<PagosYTpv /></>
   // S01c · Correo de facturas: la dirección, el reenvío de Gmail y lo que ha llegado; no necesita los datos de la empresa de Ajustes.
   if (id === 'correo-facturas') return <>{cabeza}<CorreoFacturasAjustes /></>
   // S01o · Apuntar solo lo seguro: el interruptor de la empresa; no necesita los datos de la empresa de Ajustes.

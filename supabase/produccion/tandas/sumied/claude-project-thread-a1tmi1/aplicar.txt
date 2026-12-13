@@ -1,0 +1,12 @@
+# FP1 · Ajustes › Pagos y TPV: el catálogo de formas de pago de cada empresa y el prefijo del número de pedido del TPV.
+# Rama claude/project-thread-a1tmi1. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0805  AÑADE: la tabla conta_forma_pago (vacía), la columna conta_cobro_redsys.pedido_prefijo (admite nulos) y tres
+#         funciones nuevas (el catálogo, guardar una forma y guardar el prefijo). No cambia nada de lo que existe.
+#   0806  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_enlace_pago_pedido (la misma firma;
+#         sin prefijo, el número de siempre). Respaldo antes.
+#
+# Nada en el camino del pedido: ninguna debería pedir «autorizo». Ninguna cambia filas al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/fp1-formas-de-pago.sql
+supabase/migrations/20261213T0805_fp1_formas_de_pago.sql
+supabase/migrations/20261213T0806_fp1_prefijo_pedido.sql
