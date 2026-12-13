@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1157-1",
+  "pr": 1157,
+  "fecha": "2026-12-13T08:54:39Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en Equipo, «Nueva persona»: alta en menos de un minuto, con foto, cargo, correo, móvil y, si quieres, entrada a Sumied con su rol en el CRM.",
+  "ruta": null
+ },
+ {
+  "id": "1157-2",
+  "pr": 1157,
+  "fecha": "2026-12-13T08:54:39Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en la ficha de cada persona, cada dato se cambia pulsándolo; se une con su usuario de Bitrix24 y se da de baja pasando lo suyo a otra persona, con deshacer.",
+  "ruta": null
+ }
+]
