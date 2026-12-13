@@ -260,7 +260,8 @@ test('BAN2 · Revisar el banco: las remesas de GoCardless se casan solas y su co
   estado.factura = true
   await page.setViewportSize({ width: 1366, height: 768 })
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Revisar el banco' })).toBeVisible({ timeout: 40_000 })
+  // Después de recargar, el marco pone también el nombre de la ventana (h2): se mira el título de la pantalla (h1).
+  await expect(page.getByRole('heading', { name: 'Revisar el banco', level: 1 })).toBeVisible({ timeout: 40_000 })
   await expect(page.locator('.bn-aviso[data-tono="info"]')).toContainText('1 comisión de GoCardless va en la factura mensual de GoCardless: no entra aparte.', { timeout: 30_000 })
   // Por aprobar ya no cuenta la del 19/11 (va en la factura) ni la del 18/11 (está aprobada): solo la del 03/12.
   await expect(page.getByRole('button', { name: /Por aprobar\s*1\s*·\s*0,96 €/ })).toBeVisible()
