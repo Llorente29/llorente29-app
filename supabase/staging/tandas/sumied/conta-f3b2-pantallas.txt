@@ -1,0 +1,5 @@
+# F3b-2 · la 0745 (cambia conta_clientes_numerar_deshacer y _conta_clientes_lote_quitar; añade _conta_cliente_numero_usado y
+# conta_gc_concepto_deshacer). Su prueba (ROLLBACK), detrás: el caso que fallaba (la ficha con su 430 de antes de numerar), la vuelta
+# atrás de la tanda, deshacer el concepto de un cobro de GoCardless y el .down.sql entero.
+supabase/migrations/20261213T0745_f3b2_deshacer_numero_y_concepto.sql
+supabase/staging/sql/20261213_f3b2_deshacer_numero_y_concepto_prueba.sql

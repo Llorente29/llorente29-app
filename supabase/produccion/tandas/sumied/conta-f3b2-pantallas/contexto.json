@@ -1,0 +1,29 @@
+{
+ "_que": "F3b-2 · contexto escrito a mano con lo medido en producción en solo lectura el 13/12 (06:50Z): la 0745 crea dos funciones que no existen (_conta_cliente_numero_usado, conta_gc_concepto_deshacer) y reemplaza con la misma firma dos que existen (conta_clientes_numerar_deshacer, de la 2130 del #1145, y _conta_clientes_lote_quitar, de la 2345 del #1150), con su respaldo. conta_cliente_numeracion tiene 48 filas: no se tocan al aplicarse. Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-13T06:50Z",
+ "tanda": {
+  "supabase/migrations/20261213T0745_f3b2_deshacer_numero_y_concepto.sql": "46a2e3a209dbf8402afc9f2e92b29128"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cliente_numeracion",
+   "public.conta_cegid_concepto_elegido",
+   "public.conta_cegid_incidencia",
+   "public.conta_cobro_emision"
+  ],
+  "funciones": [
+   "public.conta_clientes_numerar_deshacer(uuid,uuid)",
+   "public._conta_clientes_lote_quitar(uuid,uuid,text)"
+  ],
+  "filas": {
+   "public.conta_cliente_numeracion": 48
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

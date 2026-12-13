@@ -78,23 +78,24 @@ describe('R23p · lo que se factura en el mes: nombres, pagos sin número y cobr
     expect(claveDelCobro('mov:R:recargo')).toBe('mov:R')
     expect(claveDelCobro('tpv:2026-11-03T14:14:23Z|60.00:l2')).toBe('tpv:2026-11-03T14:14:23Z|60.00')
     expect(lineasCuadre(r).slice(-3)).toEqual([
-      ['− Cobros resueltos que aún no están en una factura: pulsa “Añadir 2 cobros”', 18150],
+      ['− Cobros decididos que aún no están en una factura (2 cobros)', 18150],
       ['− Pendientes (falta saber de quién son)', 5000],
       ['Diferencia', 0]])
     expect(r.cuadre.cuadra).toBe(true)
     // Sin cobros por añadir (o ya añadidos), la fila no sale y todo va a pendientes, como antes.
     const antes = resumenDelMes(rel, null, null, { facturasCegid })
-    expect(lineasCuadre(antes).map(([t]) => t)).not.toContain('− Cobros resueltos que aún no están en una factura: pulsa “Añadir 2 cobros”')
+    expect(lineasCuadre(antes).map(([t]) => t)).not.toContain('− Cobros decididos que aún no están en una factura (2 cobros)')
     expect(antes.cuadre.pendientesCent).toBe(23150)
     expect(antes.cuadre.diferenciaCent).toBe(0)
-    // Uno solo: «Añadir 1 cobro».
+    // Uno solo: «(1 cobro)». F3b-2 · Sin «Añadir»: ningún texto pide pulsarlo.
     const uno = resumenDelMes(rel, null, null, { porAnadir: { cobros: 1, claves: ['GC1'] } })
-    expect(lineasCuadre(uno).find(([t]) => t.includes('Añadir'))).toEqual(['− Cobros resueltos que aún no están en una factura: pulsa “Añadir 1 cobro”', 12100])
+    expect(lineasCuadre(uno).find(([t]) => t.includes('aún no están en una factura'))).toEqual(['− Cobros decididos que aún no están en una factura (1 cobro)', 12100])
+    expect(lineasCuadre(uno).some(([t]) => /Añadir|pulsa/.test(t))).toBe(false)
   })
 
   it('3 · el Excel y el PDF llevan las dos filas', () => {
     const f = filasExcelResumen(r, { titulo: 'Lo que se factura en noviembre de 2026', subtitulo: 'Empresa Inventada' })
-    expect(f).toContainEqual(['− Cobros resueltos que aún no están en una factura: pulsa “Añadir 2 cobros”', 181.5])
+    expect(f).toContainEqual(['− Cobros decididos que aún no están en una factura (2 cobros)', 181.5])
     expect(f).toContainEqual(['− Pendientes (falta saber de quién son)', 50])
     expect(f.at(-2)).toEqual(['Diferencia', 0])
     const textos: string[] = []
@@ -106,7 +107,7 @@ describe('R23p · lo que se factura en el mes: nombres, pagos sin número y cobr
     }
     resumenPdf(Espia as unknown as typeof jsPDF, r, { titulo: 'Lo que se factura en noviembre de 2026', subtitulo: 'Empresa Inventada · para QBO' })
     const todo = textos.join(' ').replace(/\s+/g, ' ')
-    expect(todo).toContain('- Cobros resueltos que aún no están en una factura: pulsa “Añadir 2 cobros”')
+    expect(todo).toContain('- Cobros decididos que aún no están en una factura (2 cobros)')
     expect(todo).toContain('- Pendientes (falta saber de quién son)')
     expect(todo).toContain('ASESORÍA INVENTADA S.L. (901262)')
     expect(textos).toContain('Cuadra al céntimo.')
@@ -119,7 +120,7 @@ describe('R23p · lo que se factura en el mes: nombres, pagos sin número y cobr
       ['anadir', '2 cobros', 18150], ['pendientes', '1 cobro', 5000]])
     expect(t.reduce((s, x) => s + x.cent, 0)).toBe(r.cuadre.cobradoCent - r.cuadre.diferenciaCent)
     expect(t.find((x) => x.id === 'pagos')!.tablas).toHaveLength(1)
-    expect(t.find((x) => x.id === 'anadir')!.titulo).toBe('Cobros resueltos que aún no están en una factura: pulsa “Añadir 2 cobros”')
+    expect(t.find((x) => x.id === 'anadir')!.titulo).toBe('Cobros decididos que aún no están en una factura (2 cobros)')
   })
 
   it('R23q · el enlace de cada fila dice qué abre: «Ver el cobro» / «Ver los N cobros» en los suplidos; «Ver la» / «Ver las N» en las facturas', () => {

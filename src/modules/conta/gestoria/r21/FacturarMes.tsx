@@ -66,14 +66,18 @@ export interface PropsFacturarMes {
   } | null
   /** Paso 3. */
   cuadre: Cuadre
-  mandar: { cobros: number; frase: Frase | null; alPulsar: () => void }
+  /**
+   * F3b-2 · Los cobros ya decididos que aún no están en ninguna línea de factura. Ya no hay «Añadir» ni «Mandar»: desde diciembre
+   * entran solos en lo que se emite al abrir el mes; hasta noviembre, el mes ya está cerrado. Solo se dice, no se pulsa.
+   */
+  sinLinea: number
   /** Paso 4. */
   serie1: SerieCegid | null
   vistoBueno: Frase | null
   alCoincide: () => void
   /** Paso 5. */
   serie3: SerieCegid | null
-  contasimple: { cuotas: number; cent: number; frase: Frase | null; alPulsar: () => void }
+  contasimple: { cuotas: number; cent: number }
   comprobar: { frase: Frase | null; faltan: readonly { cliente: number; nombre: string | null; serie: string; totalCent: number }[] | null; alPulsar: () => void }
   pendientes: readonly PendienteVista[]
   alResolverPendiente: (clave: string) => void
@@ -100,11 +104,12 @@ export interface PropsFacturarMes {
   bloqueoEmitir?: string | null
 }
 
-const TITULOS = ['Preparar el mes', 'Resolver lo pendiente', 'Mandar a Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Generar las facturas']
+// F3b-2 · Los meses que facturó Cegid: el paso 3 ya no lleva nada a Cegid desde aquí (sin «Mandar»); se ve lo que hay en Cegid.
+const TITULOS = ['Preparar el mes', 'Resolver lo pendiente', 'Las líneas en Cegid', 'Precalcular en Cegid y pedir el visto bueno', 'Generar las facturas']
 const EXPLICA = [
   'Sumied lo lee todo solo: lo cobrado por GoCardless, el banco y la tarjeta, y los clientes y facturas de Cegid. Lo hace cada noche; este botón es para tenerlo al minuto.',
   'Solo lo que Sumied no puede decidir solo, incluidas las fichas de Cegid a las que les falta algo para emitir. Cada caso tiene su botón. Si uno no se puede resolver ahora, «Dejar para después» lo guarda en Pendientes y se sigue facturando el resto.',
-  'Escribe en Cegid una línea por cada cobro. Todavía no es una factura. Solo se puede mandar si el cuadre da 0 €.',
+  'Cada cobro del mes tiene su línea en Cegid. Todavía no es una factura. Desde aquí ya no se lleva nada más a Cegid: este mes lo factura Cegid con lo que ya tiene.',
   'Cegid calcula las facturas sin hacerlas. Comprueba que su total es el de Sumied y manda el listado a QBO.',
   'Cuando QBO da el visto bueno, Cegid emite las facturas con Verifactu. Primero la serie 1 y después Contasimple, en la serie 3. Sumied comprueba después que están todas.',
 ]
@@ -363,20 +368,12 @@ export function FacturarMes(p: PropsFacturarMes) {
     <>
       {cs && linea(cs.vistoBueno, 'visto-bueno-qbo')}
       {linea(p.vistoBueno, 'visto-bueno')}
-      {p.mandar.cobros > 0 ? (
-        <div className="r21-botones" data-prueba="anadir-cobros">
-          <button type="button" className="r21-boton" data-prueba="anadir" disabled={!p.pasos.puedeMandar || p.mandar.frase?.estado === 'trabajando'} onClick={p.mandar.alPulsar}>
-            Añadir {n(p.mandar.cobros, 'cobro', 'cobros')} a las facturas</button>
-          <span className="r21-nota">{p.mandar.cobros === 1 ? 'Es un cobro ya resuelto que aún no está en ninguna factura' : 'Son cobros ya resueltos que aún no están en ninguna factura'}. Después, «Revisar las facturas».</span>
-          {/* A08 · Ningún botón apagado sin decir por qué. */}
-          {!p.pasos.puedeMandar && p.pasos.porQueNoMandar && <span className="r21-por-que" data-prueba="por-que-no-anadir">{p.pasos.porQueNoMandar}</span>}
-        </div>
-      ) : (
-        <div className="r21-botones" data-prueba="revisar">
-          <button type="button" className="r21-boton" disabled={!p.revisar || nFacturas === 0} onClick={p.revisar?.alAbrir}>Revisar las {nFacturas.toLocaleString('es-ES')} {nFacturas === 1 ? 'factura' : 'facturas'}</button>
-          <span className="r21-nota">{p.revisar?.desglose && <><strong data-prueba="desglose-revisar">{p.revisar.desglose}.</strong> </>}Cómo quedará cada una, con lo que hay que mirar marcado. Desde ahí, el PDF y el Excel para QBO, y «Todo correcto» cuando QBO da el visto bueno.</span>
-        </div>
-      )}
+      {/* F3b-2 · Sin «Añadir»: lo decidido entra solo en las facturas. Si queda algo decidido sin línea, se dice (no se pulsa). */}
+      {p.sinLinea > 0 && <p className="r21-frase" data-prueba="sin-linea" role="status">{p.sinLinea === 1 ? 'Hay 1 cobro decidido que aún no está en ninguna factura' : `Hay ${p.sinLinea.toLocaleString('es-ES')} cobros decididos que aún no están en ninguna factura`}.</p>}
+      <div className="r21-botones" data-prueba="revisar">
+        <button type="button" className="r21-boton" disabled={!p.revisar || nFacturas === 0} onClick={p.revisar?.alAbrir}>Revisar las {nFacturas.toLocaleString('es-ES')} {nFacturas === 1 ? 'factura' : 'facturas'}</button>
+        <span className="r21-nota">{p.revisar?.desglose && <><strong data-prueba="desglose-revisar">{p.revisar.desglose}.</strong> </>}Cómo quedará cada una, con lo que hay que mirar marcado. Desde ahí, el PDF y el Excel para QBO, y «Todo correcto» cuando QBO da el visto bueno.</span>
+      </div>
       {p.relacion && (
         <div className="r21-botones" data-prueba="abrir-relacion">
           <button type="button" className="r21-boton" data-tipo="otro" onClick={p.relacion.alAbrir}>Cobros y facturas del mes</button>
@@ -451,11 +448,11 @@ export function FacturarMes(p: PropsFacturarMes) {
         {conSumied && cs?.resumen && <div className="r23o-resumen" data-prueba="resumen-del-mes">{cs.resumen}</div>}
         {!(conSumied && cs?.resumen) && <div className="r21-cuadre" data-prueba="cuadre">
           <div><span>Cobrado de clientes en el mes (GoCardless, banco y tarjeta)</span><strong>{euros(p.cuadre.cobradoCent)}</strong></div>
-          <div><span>{conSumied ? '− En las facturas del mes (serie 1)' : p.mandar.cobros > 0 ? '− Se manda a Cegid' : '− Mandado a Cegid'}</span><span>{euros(p.cuadre.mandadoCent)}</span></div>
+          <div><span>{conSumied ? '− En las facturas del mes (serie 1)' : '− En las líneas de Cegid'}</span><span>{euros(p.cuadre.mandadoCent)}</span></div>
           <div><span>− Paga facturas que ya existían</span><span>{euros(p.cuadre.pagaFacturasCent)}</span></div>
           {p.cuadre.suplidoRecibidoCent > 0 && <div data-prueba="cuadre-suplido"><span>− Suplidos recibidos (a la 555, sin factura hasta que acabe el trámite)</span><span>{euros(p.cuadre.suplidoRecibidoCent)}</span></div>}
           {p.cuadre.simplificadaCent > 0 && <div data-prueba="cuadre-simplificadas"><span>{conSumied ? '− Facturas simplificadas (serie S, sin destinatario: se emiten aparte)' : '− Facturas simplificadas (serie S, sin destinatario: las emite Sumied, no van a Cegid)'}</span><span>{euros(p.cuadre.simplificadaCent)}</span></div>}
-          {p.cuadre.despuesCent !== 0 && <div data-prueba="despues"><span>{conSumied ? '− Contasimple (serie 3): sus facturas se emiten a la vez, en el paso 4' : '− Contasimple (serie 3): se manda después de generar la serie 1'}</span><span>{euros(p.cuadre.despuesCent)}</span></div>}
+          {p.cuadre.despuesCent !== 0 && <div data-prueba="despues"><span>{conSumied ? '− Contasimple (serie 3): sus facturas se emiten a la vez, en el paso 4' : '− Contasimple (serie 3): va después de generar la serie 1'}</span><span>{euros(p.cuadre.despuesCent)}</span></div>}
           <div><span>− Pendientes: fuera de esta factura hasta resolverlos{sinAbonoCent > 0 ? ` (los otros ${euros(sinAbonoCent)} de «Pendientes» son pagos con tarjeta que el banco aún no ha abonado: todavía no son cobrado)` : ''}</span><span>{euros(p.cuadre.pendientesCent)}</span></div>
           <div className="r21-diferencia" data-cuadra={p.cuadre.cuadra ? 'si' : 'no'} data-prueba="diferencia"><span>Diferencia</span><span>{euros(p.cuadre.diferenciaCent)}</span></div>
           {p.cuadre.sinExplicar.map((x) => <div key={x.clave} data-prueba="sin-explicar"><span>{x.texto}</span><span>{euros(x.cent)}</span></div>)}
@@ -463,14 +460,10 @@ export function FacturarMes(p: PropsFacturarMes) {
         {conSumied && cs?.resumen && p.cuadre.sinExplicar.length > 0 && <div className="r21-cuadre" data-prueba="cuadre-sin-explicar">
           {p.cuadre.sinExplicar.map((x) => <div key={x.clave} data-prueba="sin-explicar"><span>{x.texto}</span><span>{euros(x.cent)}</span></div>)}
         </div>}
-        {!p.cuadre.cuadra && <p className="r21-frase" data-tono="mal">{conSumied ? 'Hasta que la diferencia sea 0,00 €, no se emite nada: resuelve o deja para después lo que falta en el paso 2.' : 'Hasta que la diferencia sea 0,00 €, no se manda nada: resuelve o deja para después lo que falta en el paso 2.'}</p>}
-        {linea(p.mandar.frase, 'mandar-frase')}
+        {!p.cuadre.cuadra && <p className="r21-frase" data-tono="mal">{conSumied ? 'Hasta que la diferencia sea 0,00 €, no se emite nada: resuelve o deja para después lo que falta en el paso 2.' : 'La diferencia no es 0,00 €: lo que falta está en el paso 2.'}</p>}
         {conSumied && pasoTresSumied}
-        {!conSumied && !(enRepaso && p.mandar.cobros === 0) && <div className="r21-botones">
-          <button type="button" className="r21-boton" data-prueba="mandar" disabled={!p.pasos.puedeMandar || p.mandar.frase?.estado === 'trabajando'} onClick={p.mandar.alPulsar}>
-            Mandar {n(p.mandar.cobros, 'cobro', 'cobros')} a Cegid</button>
-          {!p.pasos.puedeMandar && p.pasos.porQueNoMandar && <span className="r21-por-que" data-prueba="por-que-no-mandar">{p.pasos.porQueNoMandar}</span>}
-        </div>}
+        {/* F3b-2 · Un mes que facturó Cegid: ya no se lleva nada a Cegid desde aquí (sin «Mandar»). */}
+        {!conSumied && p.sinLinea > 0 && <p className="r21-frase" data-prueba="sin-linea-cegid" role="status">{n(p.sinLinea, 'cobro decidido no tiene', 'cobros decididos no tienen')} línea en Cegid. Desde aquí ya no se lleva nada a Cegid: si hay que facturarlos, se hace en Cegid.</p>}
       </>
     ),
     4: conSumied ? pasoCuatroSumied : (
@@ -484,7 +477,7 @@ export function FacturarMes(p: PropsFacturarMes) {
         <div className="r21-cifra-caja">
           <div>Arriba, en «Total facturación», Cegid tiene que darte exactamente:</div>
           <div className="r21-cifra" data-prueba="cifra-cegid">{p.serie1 ? `${euros(p.serie1.totalCent)} · ${n(p.serie1.facturas, 'factura', 'facturas')}` : '—'}</div>
-          <div className="r21-cifra-nota">Si sale otra cifra, no sigas: pulsa «No coincide» y Sumied te enseña lo mandado cliente a cliente.</div>
+          <div className="r21-cifra-nota">Si sale otra cifra, no sigas: pulsa «No coincide» y Sumied te enseña las líneas cliente a cliente.</div>
         </div>
         {p.revisar && p.revisar.facturas > 0 && (
           <div className="r21-botones" data-prueba="revisar">
@@ -495,8 +488,8 @@ export function FacturarMes(p: PropsFacturarMes) {
         )}
         {noCoincide && p.serie1 && (
           <div className="r21-tabla-caja" data-prueba="no-coincide">
-            <p className="r21-frase">Lo mandado a Cegid en la serie 1, cliente a cliente: busca en el listado de Cegid el que falta o da otra cifra. Lo que Sumied no ve de la ficha de Cegid (la provincia, el periodo de facturación y la forma de pago) puede dejar a un cliente fuera del precálculo.</p>
-            <table className="r21-tabla" aria-label="Lo mandado a Cegid, cliente a cliente">
+            <p className="r21-frase">Las líneas de Cegid de la serie 1, cliente a cliente: busca en el listado de Cegid el que falta o da otra cifra. Lo que Sumied no ve de la ficha de Cegid (la provincia, el periodo de facturación y la forma de pago) puede dejar a un cliente fuera del precálculo.</p>
+            <table className="r21-tabla" aria-label="Las líneas de Cegid, cliente a cliente">
               <thead><tr><th>Cliente de Cegid</th><th>Nombre</th><th className="r21-num">Líneas</th><th className="r21-num">Total</th></tr></thead>
               <tbody>{p.serie1.porCliente.map((c) => <tr key={c.cliente}><td>{c.cliente}</td><td>{c.nombre ?? '—'}</td><td className="r21-num">{c.lineas}</td><td className="r21-num">{euros(c.totalCent)}</td></tr>)}</tbody>
             </table>
@@ -514,10 +507,8 @@ export function FacturarMes(p: PropsFacturarMes) {
         <div className="r21-aviso-rojo">Solo con el visto bueno de QBO.</div>
         <ol className="r21-instrucciones">
           <li>En Cegid, <strong>Facturación › Automática</strong>, mes {mesNum}, serie 1: <strong>Precalcular</strong> y después <strong>Generar facturación</strong>.</li>
-          <li>Vuelve aquí y pulsa <strong>Mandar Contasimple</strong>: {n(p.contasimple.cuotas, 'cuota', 'cuotas')}, {euros(p.contasimple.cent)}.</li>
-          <li>En Cegid, lo mismo con la <strong>serie 3</strong>: Precalcular y Generar.</li>
+          <li>En Cegid, lo mismo con la <strong>serie 3</strong> (Contasimple: {n(p.contasimple.cuotas, 'cuota', 'cuotas')}, {euros(p.contasimple.cent)}): Precalcular y Generar.</li>
         </ol>
-        {linea(p.contasimple.frase, 'contasimple-frase')}
         {linea(p.comprobar.frase, 'comprobar-frase')}
         {p.comprobar.faltan && p.comprobar.faltan.length > 0 && (
           <div className="r21-tabla-caja" data-prueba="faltan">
@@ -529,9 +520,6 @@ export function FacturarMes(p: PropsFacturarMes) {
         )}
         <div className="r21-botones">
           <button type="button" className="r21-boton" data-prueba="comprobar" disabled={p.comprobar.frase?.estado === 'trabajando'} onClick={p.comprobar.alPulsar}>Hecho: facturas generadas</button>
-          {p.contasimple.cuotas > 0 && (
-            <button type="button" className="r21-boton" data-tipo="otro" disabled={p.contasimple.frase?.estado === 'trabajando'} onClick={p.contasimple.alPulsar}>Mandar Contasimple</button>
-          )}
         </div>
       </>
     ),
@@ -592,7 +580,7 @@ export function FacturarMes(p: PropsFacturarMes) {
           {enRepaso
             ? <button type="button" className="r21-boton" data-tipo="otro" onClick={() => setRepaso(null)}>Volver al paso {hastaDonde}</button>
             : <button type="button" className="r21-boton" data-tipo="otro" onClick={() => { setRepaso(1); setAbiertoPaso2(false) }}>Empezar desde el paso 1</button>}
-          <span className="r21-nota">{conSumied ? 'Recorre los pasos ya hechos, uno a uno. No deshace nada.' : 'Recorre los pasos ya hechos, uno a uno. No deshace nada: lo mandado a Cegid sigue mandado.'}</span>
+          <span className="r21-nota">Recorre los pasos ya hechos, uno a uno. No deshace nada.</span>
         </div>
       )}
 

@@ -24,14 +24,15 @@ export async function pasoActivo(page: Page, n: number) {
   await expect(page.locator(`[data-prueba="paso-${n}"]`)).toHaveAttribute('data-activo', 'si', { timeout: 30_000 })
 }
 
-export async function simularFacturarMes(page: Page, Q: string) {
-  await simular(page, Q)
+/** F3b-2 · `mes`: el mes de los cobros (por defecto, noviembre de 2026, como siempre; diciembre para el paso 3 nuevo). */
+export async function simularFacturarMes(page: Page, Q: string, mes = MES) {
+  await simular(page, Q, false, false, false, mes)
   await page.route(/\/rest\/v1\/rpc\/conta_numeracion_sumied/, (r) => objeto(r, { encendido: true, desde: '2026-11-28', quien: 'Admin Norte', cuando: '2026-11-28T10:00:00Z', ejercicio: 2026,
     cegid_leido_at: '2026-11-28T10:00:00Z',
     series: [{ serie: '1', ultimo_cegid: 2749, ultimo_sumied: 2753, siguiente: 2754, siguiente_texto: '2026/1/2754', con_formato: true, cegid_por_delante: false }] }))
 }
 
-async function simular(page: Page, Q: string, laboral = false, tramite = false, dos = false) {
+async function simular(page: Page, Q: string, laboral = false, tramite = false, dos = false, mes = MES) {
   await page.route(/\/rest\/v1\/company\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.continue()
     const resp = await r.fetch().catch(() => null)
@@ -55,7 +56,7 @@ async function simular(page: Page, Q: string, laboral = false, tramite = false, 
     ...(tramite ? [['8', 105, 1000, TRAMITE, '0039']] as [string, number, number, string, string][] : []),
     // R22f · Con `dos`, la 106: «GESTION LABORAL (2)», dos trabajadores sin nombre en una línea de 40,00 de base.
     ...(dos ? [['9', 106, 48.4, 'GESTION LABORAL (2)', '0008']] as [string, number, number, string, string][] : [])]
-  const cobros = deQuien.map(([g, , importe]) => ({ gc_id: `PM${g}`, estado: 'paid_out', fecha: `${MES}-04`, importe, suscripcion_gc_id: `SB${g}`, mandato_gc_id: `MD${g}`, motivo_es: null }))
+  const cobros = deQuien.map(([g, , importe]) => ({ gc_id: `PM${g}`, estado: 'paid_out', fecha: `${mes}-04`, importe, suscripcion_gc_id: `SB${g}`, mandato_gc_id: `MD${g}`, motivo_es: null }))
   const suscripciones = deQuien.map(([g]) => ({ gc_id: `SB${g}`, nombre: 'GESTORIA MENSUAL', gc_cliente_id: `CU${g}` }))
   const mandatos = deQuien.map(([g]) => ({ gc_id: `MD${g}`, gc_cliente_id: `CU${g}`, cuenta_final: `1${g}`, cuenta_pais: g === '5' ? 'BE' : 'ES' }))
   const enlaces = deQuien.map(([g, c]) => ({ gc_cliente_id: `CU${g}`, party_id: `p${c}`, estado: 'atado' }))

@@ -73,6 +73,10 @@ export interface CasoF3 {
   marca: string | null
   /** El tipo de r21, o null si el cobro no tiene caso (entonces solo se puede dejar para después). */
   tipo: string | null
+  /** F3b-2 · Por qué no entra en lo que se emite, como lo guardó la base al apuntar el mes (conta_cobro_emision). */
+  motivo?: string | null
+  /** F3b-2 · Si lo que falta es de la ficha del cliente: qué falta y qué se puede hacer (completarFicha.ts). */
+  ficha?: import('./completarFicha').FichaQueFalta | null
 }
 
 export interface EntradaFaltaDecidir {

@@ -1,0 +1,4 @@
+# F3b-2 · la vuelta atrás de la 0745: conta_clientes_numerar_deshacer y _conta_clientes_lote_quitar desde su respaldo, y fuera
+# _conta_cliente_numero_usado y conta_gc_concepto_deshacer. Antes, que la pantalla deje de llamar a conta_gc_concepto_deshacer.
+cuenta: scripts/conta/produccion/cuentas/f3b2-pantallas.sql
+supabase/vuelta-atras/20261213T0745_f3b2_deshacer_numero_y_concepto.down.sql
