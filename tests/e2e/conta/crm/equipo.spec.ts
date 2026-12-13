@@ -70,7 +70,8 @@ test('departamentos: empezar, crear, quitar y deshacer', async ({ page }, info) 
   await arbol.getByRole('textbox').fill(nombre)
   await arbol.getByRole('button', { name: 'Crear' }).click()
   await expect(aviso).toContainText(`Departamento «${nombre}» creado.`)
-  const fila = arbol.getByRole('treeitem').filter({ hasText: nombre })
+  // Por el botón de su nombre: el texto sale también en los «Mover a…» de las demás filas.
+  const fila = arbol.getByRole('treeitem').filter({ has: page.getByRole('button', { name: nombre, exact: true }) })
   await expect(fila).toBeVisible()
   await page.screenshot({ path: `docs/conta/capturas/crm/equipo-departamentos-${info.project.name}.png`, fullPage: true })
 
