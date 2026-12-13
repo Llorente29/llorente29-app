@@ -1,11 +1,12 @@
-# CRM12 · La pantalla «Hoy» del CRM (mapa del CRM aprobado por Julio el 12/12, módulo 1, PR 2). Rama
-# claude/project-thread-j9o12v (reiniciada desde main tras el #1149; la tanda de antes, la 1905 del CRM08, ya está
-# aplicada y fusionada con el #1142). Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# CRM13 · La Bandeja y Hoy vuelven a abrir (arreglo tras el #1151). Rama claude/project-thread-j9o12v (reiniciada
+# desde main tras el #1151; la tanda de antes, la 0645 del CRM12, ya está aplicada y fusionada). Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar.
 #
-#   0645  AÑADE: la función conta_crm_hoy_fichas (security invoker, con la RLS de quien llama): fichas abiertas,
-#         importe en juego y las paradas sin tarea abierta, con el reloj y el responsable de Bitrix24 en las copiadas.
-#         No cambia ninguna tabla ni ninguna fila. Medida en producción en solo lectura y con la RLS de Julio: 60 ms.
+#   0740  CAMBIA: las cuatro políticas de LECTURA de los canales (conversación, mensaje, buzón y WhatsApp) pasan de
+#         belongs_to_account fila a fila a la forma del núcleo (se calcula una vez por consulta). Mismo significado.
+#         En producción la bandeja tardaba 12 s con un usuario normal y la base la cortaba a los 8; con la condición
+#         nueva, 16 ms (medido en solo lectura). No cambia ninguna fila.
 #
 # Nada en el camino del pedido. El real lo lanza Julio.
-cuenta: scripts/conta/produccion/cuentas/crm12-hoy.sql
-supabase/migrations/20261213T0645_crm12_hoy.sql
+cuenta: scripts/conta/produccion/cuentas/crm13-canal-rapido.sql
+supabase/migrations/20261213T0740_crm13_canal_rapido.sql
