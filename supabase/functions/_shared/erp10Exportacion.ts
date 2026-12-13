@@ -191,6 +191,16 @@ function leerEstimacion(cab: CabeceraSdm, t: T): EmpresaLeida {
   }
 }
 
+/**
+ * AUT1 · El «Tipo de régimen» que trae la exportación (company_tax_profile.tax_regime): Contabilidad (SDMCON) es plan
+ * general; Estimación (SDMEST), directa simplificada. La cabecera no dice si es normal o simplificada (la tabla del titular
+ * trae TIPREG, sin medir qué es cada código): la de casi todos los autónomos de QBO, y el resultado lo dice para mirarlo.
+ * Lo mismo que src/modules/conta/estimacion/regimen.ts (regimenDeAplicacion); una prueba lo compara.
+ */
+export function regimenDeAlta(a: Aplicacion | null): 'plan_general' | 'directa_simplificada' | null {
+  return a === 'contabilidad' ? 'plan_general' : a === 'estimacion' ? 'directa_simplificada' : null
+}
+
 /** Lo que va a la base al dar de alta (conta_importar_empresa_erp10_alta). */
 export function datosDeAlta(e: EmpresaLeida, fichero: string) {
   return {
@@ -208,7 +218,7 @@ export function fraseResultado(r: { asientos: number; ejercicios: string[]; subc
   const anios = r.ejercicios.length ? (r.ejercicios.length === 1 ? r.ejercicios[0] : `${r.ejercicios[0]}–${r.ejercicios[r.ejercicios.length - 1]}`) : 'sin ejercicios'
   if (r.aplicacion === 'estimacion') {
     const l = r.libros
-    return `Dada de alta, inactiva · ${r.subcuentas} proveedores · ${anios}. Sus libros de Estimación (${l.recibidas} recibidas, ${l.emitidas} emitidas, ${l.gastos} gastos, ${l.ingresos} ingresos) aún no se traen.`
+    return `Dada de alta, inactiva · tipo de régimen «Directa simplificada» (mira en su ficha si es normal) · ${r.subcuentas} proveedores · ${anios}. Sus libros de Estimación (${l.recibidas} recibidas, ${l.emitidas} emitidas, ${l.gastos} gastos, ${l.ingresos} ingresos) aún no se traen.`
   }
   return `Dada de alta, inactiva · ${r.subcuentas} subcuentas · ${r.asientos} asientos · ${anios}.`
 }

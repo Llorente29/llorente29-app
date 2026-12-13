@@ -1,0 +1,26 @@
+{
+ "_que": "AUT1 · contexto de producción de la tanda (0745 y 0746), medido en SOLO LECTURA el 13/12 a las 07:46 (Madrid): existen las dos tablas a las que añade columnas (company_tax_profile, 9 filas, sin tax_regime; company_activity, 14 filas) y la tabla que cambia la 0746 (company_tax_profile: una fila, la de la autónoma, con tax_regime nulo tras la 0745); no existen conta_grupo_estimacion, conta_estimacion_grupo, conta_otro_movimiento ni sus funciones; nada en el camino del pedido; ni la 0745 ni la 0746 están en el historial. La autónoma: 59 facturas emitidas (noviembre), 0 recibidas y 64 asientos, que no se tocan.",
+ "medido": "2026-12-13T06:46Z",
+ "tanda": {
+  "supabase/migrations/20261213T0745_aut1_regimen_y_grupos.sql": "538f8cf83b2c1b20bbf7adf4cdfeaa09",
+  "supabase/migrations/20261213T0746_aut1_anny_directa_simplificada.sql": "f7a30f9c6d903823dda36eb8b93fc127"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company_tax_profile",
+   "public.company_activity"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company_tax_profile": 9,
+   "public.company_activity": 14
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

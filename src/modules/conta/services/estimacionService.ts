@@ -1,0 +1,186 @@
+// src/modules/conta/services/estimacionService.ts
+//
+// AUT1 (13/12) · Lo de un autónomo en estimación, contra la base. Nombres comprobados contra producción
+// (information_schema, 13/12) y contra la migración 20261213T0745:
+//   · company_tax_profile.tax_regime (el régimen; nulo = plan general);
+//   · conta_grupo_estimacion (tipo, codigo, descripcion, tipo_oficial, casilla_130, no_computa, recargo): catálogo global;
+//   · company_activity (id, company_id, kind, iae_code, description, is_main, ended_on, erp10_number, vat_regime,
+//     income_group, expense_group);
+//   · conta_estimacion_grupo (documento, documento_id, actividad_id, grupo, cambiado_por_nombre) y
+//     conta_estimacion_grupo_poner(p_company, p_documento, p_documento_id, p_grupo, p_actividad, p_quien_nombre);
+//   · conta_otro_movimiento (id, tipo, ejercicio, numero, fecha, actividad_id, tercero_nombre, tercero_nif, cobro_fecha,
+//     cobro_medio) y conta_otro_movimiento_linea (movimiento_id, posicion, grupo, concepto, importe), con
+//     conta_otro_guardar y conta_otro_borrar;
+//   · las emitidas (customer_invoice, como el libro del X39: libroIngresosService) y las recibidas (supplier_invoice:
+//     id, company_id, status, doc_kind, invoice_number, invoice_date, issuer_name, issuer_tax_id, tax_base_total,
+//     tax_total, withholding_amount, grand_total, discarded_at).
+
+import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { leerFacturasLibroEntre, leerModoSalida } from '@/modules/conta/services/libroIngresosService'
+import { aRegimen, type Regimen } from '@/modules/conta/estimacion/regimen'
+import { cent, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type OtroParaLibro, type ReglasGrupo, type TipoLibro } from '@/modules/conta/estimacion/libro'
+import { numeroLibro } from '@/modules/conta/erp10/libroIngresos'
+
+type Fila = Record<string, unknown>
+const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+const noExiste = (e: { code?: string; message: string }) => e.code === '42P01' || e.code === '42703' || /does not exist|could not find/i.test(e.message)
+
+/** El régimen de la empresa. En una base sin la 0745, el plan general. */
+export async function leerRegimen(accountId: string, companyId: string): Promise<Regimen> {
+  const { data, error } = await tabla('company_tax_profile').select('*').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
+  if (error) throw new Error(mensaje('No se ha podido leer el régimen de la empresa', error))
+  return aRegimen((data as Fila | null)?.tax_regime)
+}
+
+/** Lo cambia. Devuelve la frase de lo que ha quedado (regla 8). */
+export async function guardarRegimen(accountId: string, companyId: string, userId: string | null, r: Regimen, texto: string): Promise<string> {
+  const { data, error } = await tabla('company_tax_profile').update({ tax_regime: r, updated_by: userId })
+    .eq('account_id', accountId).eq('company_id', companyId).select('tax_regime')
+  if (error) throw new Error(mensaje('No se ha guardado el régimen', error))
+  if (!((data ?? []) as Fila[]).length) throw new Error('No se ha guardado el régimen: la empresa aún no tiene sus impuestos puestos. Ponlos en «Tus impuestos».')
+  return `Guardado: tipo de régimen «${texto}».`
+}
+
+/** El catálogo de grupos de un tipo, en orden. */
+export async function leerGrupos(tipo: TipoLibro): Promise<Grupo[]> {
+  const { data, error } = await tabla('conta_grupo_estimacion').select('codigo, descripcion, tipo_oficial, casilla_130, no_computa').eq('tipo', tipo).order('codigo')
+  if (error) throw new Error(mensaje(`No se han podido leer los grupos de ${tipo}`, error))
+  return ((data ?? []) as Fila[]).map((g) => ({ codigo: String(g.codigo), descripcion: String(g.descripcion ?? ''), tipoOficial: String(g.tipo_oficial ?? ''), casilla130: txt(g.casilla_130), noComputa: g.no_computa === true }))
+}
+
+export interface ActividadFicha extends ActividadLibro { kind: string; iae: string | null; principal: boolean; viva: boolean; regimenIva: string | null }
+
+/** Las actividades de la empresa, con lo de ERP10. */
+export async function leerActividades(accountId: string, companyId: string): Promise<ActividadFicha[]> {
+  const { data, error } = await tabla('company_activity').select('*').eq('account_id', accountId).eq('company_id', companyId)
+    .order('is_main', { ascending: false }).order('started_on')
+  if (error) throw new Error(mensaje('No se han podido leer las actividades', error))
+  return ((data ?? []) as Fila[]).map((a) => ({
+    id: String(a.id), numero: a.erp10_number == null ? null : Number(a.erp10_number), descripcion: String(a.description ?? ''),
+    grupoIngresos: txt(a.income_group), grupoGastos: txt(a.expense_group), kind: String(a.kind ?? ''), iae: txt(a.iae_code),
+    principal: a.is_main === true, viva: !a.ended_on, regimenIva: txt(a.vat_regime),
+  }))
+}
+
+/** Guarda lo de ERP10 de una actividad. Devuelve la frase. */
+export async function guardarActividadErp10(accountId: string, a: { id: string; descripcion: string; numero: number | null; regimenIva: string | null; grupoIngresos: string | null; grupoGastos: string | null }): Promise<string> {
+  const { error } = await tabla('company_activity').update({ erp10_number: a.numero, vat_regime: a.regimenIva, income_group: a.grupoIngresos, expense_group: a.grupoGastos })
+    .eq('account_id', accountId).eq('id', a.id)
+  if (error) throw new Error(mensaje('No se ha guardado la actividad', error))
+  return `Guardado: actividad ${a.numero ?? 'sin número'} «${a.descripcion}», grupo de ingresos ${a.grupoIngresos ?? 'sin poner'}, grupo de gastos ${a.grupoGastos ?? 'sin poner'}.`
+}
+
+/** Las reglas del grupo: las de la serie (lo que sale hoy a ERP10) y la actividad por defecto (la principal viva). */
+export async function leerReglas(accountId: string, companyId: string, actividades: ActividadFicha[]): Promise<ReglasGrupo> {
+  const modo = await leerModoSalida(accountId, companyId)
+  const principal = actividades.find((a) => a.principal && a.viva) ?? actividades.find((a) => a.viva) ?? null
+  // El número de ERP10 de la actividad: el suyo; si no lo tiene, el de la salida a ERP10 (la actividad que puso Julio).
+  const conNumero = principal && principal.numero == null && modo.actividad ? { ...principal, numero: Number(modo.actividad) } : principal
+  return { porSerie: modo.grupos, actividadPorDefecto: conNumero }
+}
+
+/** Los grupos puestos a mano a las facturas de la empresa. */
+export async function leerGruposPuestos(accountId: string, companyId: string, documento: 'emitida' | 'recibida'): Promise<Map<string, GrupoPuesto>> {
+  const { data, error } = await tabla('conta_estimacion_grupo').select('documento_id, actividad_id, grupo, cambiado_por_nombre')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('documento', documento)
+  if (error) {
+    if (noExiste(error as { code?: string; message: string })) return new Map()
+    throw new Error(mensaje('No se han podido leer los grupos de las facturas', error))
+  }
+  return new Map(((data ?? []) as Fila[]).map((x) => [String(x.documento_id), { grupo: String(x.grupo), actividadId: txt(x.actividad_id), quien: txt(x.cambiado_por_nombre) }]))
+}
+
+export async function ponerGrupo(companyId: string, documento: 'emitida' | 'recibida', id: string, grupo: string | null, actividad: string | null): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_estimacion_grupo_poner', { p_company: companyId, p_documento: documento, p_documento_id: id, p_grupo: grupo, p_actividad: actividad, p_quien_nombre: null })
+  return String(r.texto)
+}
+
+/** Las facturas emitidas del periodo, como las lee el libro. */
+export async function leerEmitidas(accountId: string, companyId: string, desde: string, hasta: string): Promise<FacturaParaLibro[]> {
+  const fs = await leerFacturasLibroEntre(accountId, companyId, desde, hasta)
+  return fs.map((f) => ({
+    id: f.id, fecha: f.fecha, numero: numeroLibro(f), serie: f.serie, tercero: f.nombre ?? '', nif: f.nif ?? '',
+    base: cent(f.base), iva: cent(f.iva), retencion: cent(f.retencion), total: cent(f.total),
+    concepto: f.lineas.map((l) => l.concepto).filter(Boolean).join(' · '),
+    ivas: [...f.lineas.reduce((m, l) => {
+      const x = m.get(l.ivaPct) ?? { pct: l.ivaPct, base: 0, cuota: 0 }
+      x.base += cent(l.base); x.cuota += cent(l.cuota); m.set(l.ivaPct, x); return m
+    }, new Map<number, { pct: number; base: number; cuota: number }>()).values()].sort((a, b) => b.pct - a.pct),
+    retencionPct: f.lineas.find((l) => l.retencionPct != null)?.retencionPct ?? null,
+  }))
+}
+
+export interface RecibidasDelPeriodo { facturas: FacturaParaLibro[]; porRevisar: number }
+
+/**
+ * Las recibidas del periodo (por la fecha de la factura): aprobadas o pagadas entran en el libro; las que están por
+ * revisar no entran y se cuentan (la pantalla lo dice). Un abono, en negativo.
+ */
+export async function leerRecibidas(accountId: string, companyId: string, desde: string, hasta: string): Promise<RecibidasDelPeriodo> {
+  const { data, error } = await tabla('supplier_invoice')
+    .select('id, status, doc_kind, invoice_number, code, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, withholding_amount, grand_total, discarded_at')
+    .eq('account_id', accountId).eq('company_id', companyId).gte('invoice_date', desde).lte('invoice_date', hasta).order('invoice_date')
+  if (error) throw new Error(mensaje('No se han podido leer las facturas recibidas', error))
+  const filas = ((data ?? []) as Fila[]).filter((f) => !f.discarded_at && f.status !== 'anulada' && f.status !== 'descartada')
+  const vivas = filas.filter((f) => f.status === 'aprobada' || f.status === 'pagada')
+  return {
+    porRevisar: filas.length - vivas.length,
+    facturas: vivas.map((f) => {
+      const s = f.doc_kind === 'credit_note' ? -1 : 1
+      return {
+        id: String(f.id), fecha: String(f.invoice_date), numero: txt(f.invoice_number) ?? txt(f.code) ?? '', serie: '', tercero: txt(f.issuer_name) ?? '', nif: txt(f.issuer_tax_id) ?? '',
+        base: s * cent(f.tax_base_total as number), iva: s * cent(f.tax_total as number), retencion: s * cent(f.withholding_amount as number), total: s * cent(f.grand_total as number), concepto: '',
+      }
+    }),
+  }
+}
+
+export interface OtroFicha extends OtroParaLibro { ejercicio: number; cobroFecha: string | null; cobroMedio: string | null }
+
+/** Los otros ingresos o gastos del periodo, con sus líneas. En una base sin la 0745, ninguno. */
+export async function leerOtros(accountId: string, companyId: string, tipo: 'ingreso' | 'gasto', desde: string, hasta: string): Promise<OtroFicha[]> {
+  const { data, error } = await tabla('conta_otro_movimiento').select('id, ejercicio, numero, fecha, actividad_id, tercero_nombre, tercero_nif, cobro_fecha, cobro_medio')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('tipo', tipo).gte('fecha', desde).lte('fecha', hasta).order('fecha').order('numero')
+  if (error) {
+    if (noExiste(error as { code?: string; message: string })) return []
+    throw new Error(mensaje(`No se han podido leer los otros ${tipo}s`, error))
+  }
+  const ms = (data ?? []) as Fila[]
+  if (!ms.length) return []
+  const { data: ls, error: el } = await tabla('conta_otro_movimiento_linea').select('movimiento_id, posicion, grupo, concepto, importe')
+    .eq('account_id', accountId).in('movimiento_id', ms.map((m) => String(m.id))).order('posicion')
+  if (el) throw new Error(mensaje('No se han podido leer las líneas', el))
+  const porM = new Map<string, Fila[]>()
+  for (const l of (ls ?? []) as Fila[]) porM.set(String(l.movimiento_id), [...(porM.get(String(l.movimiento_id)) ?? []), l])
+  return ms.map((m) => ({
+    id: String(m.id), ejercicio: Number(m.ejercicio), numero: Number(m.numero), fecha: String(m.fecha), actividadId: txt(m.actividad_id),
+    tercero: txt(m.tercero_nombre) ?? '', nif: txt(m.tercero_nif) ?? '', cobroFecha: txt(m.cobro_fecha), cobroMedio: txt(m.cobro_medio),
+    lineas: (porM.get(String(m.id)) ?? []).map((l) => ({ grupo: String(l.grupo), concepto: String(l.concepto ?? ''), importe: cent(l.importe as number) })),
+  }))
+}
+
+export interface OtroAGuardar {
+  id: string | null; fecha: string; actividadId: string | null; tercero: string; nif: string; cobroFecha: string | null; cobroMedio: string
+  lineas: { grupo: string; concepto: string; importe: string }[]
+}
+
+export async function guardarOtro(companyId: string, tipo: 'ingreso' | 'gasto', o: OtroAGuardar): Promise<{ id: string; numero: number; texto: string }> {
+  const r = await rpc<{ id: string; numero: number; texto: string }>('conta_otro_guardar', {
+    p_company: companyId, p_tipo: tipo, p_id: o.id, p_fecha: o.fecha, p_actividad: o.actividadId,
+    p_lineas: o.lineas.map((l) => ({ grupo: l.grupo, concepto: l.concepto.trim(), importe: l.importe.trim().replace(/\./g, '').replace(',', '.') })),
+    p_tercero_nombre: o.tercero || null, p_tercero_nif: o.nif || null, p_cobro_fecha: o.cobroFecha || null, p_cobro_medio: o.cobroMedio || null, p_quien_nombre: null,
+  })
+  return { id: String(r.id), numero: Number(r.numero), texto: String(r.texto) }
+}
+
+export async function borrarOtro(companyId: string, id: string): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_otro_borrar', { p_company: companyId, p_id: id })
+  return String(r.texto)
+}
+
+/** Los asientos que tiene la empresa (para decir que siguen ahí aunque con estimación no se vean). */
+export async function contarAsientos(accountId: string, companyId: string): Promise<number> {
+  const { count, error } = await tabla('journal_entry').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('company_id', companyId)
+  if (error) return 0
+  return count ?? 0
+}

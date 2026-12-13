@@ -94,6 +94,8 @@ export interface PestanaCinta {
   etiqueta: string
   grupos: Grupo[]
   interruptor?: Interruptor
+  /** AUT1 · Sale solo si la empresa cumple esto: «plan_general» (sociedades) o «estimacion» (autónomos, como ERP10). */
+  solo?: Condicion
 }
 
 export interface Modulo {
@@ -315,13 +317,36 @@ function gruposDeLaboral(): Grupo[] {
   return grupos
 }
 
+// ── AUT1 · Con régimen de estimación (autónomos), la cinta de Contabilidad de ERP10 para estimación (maqueta aprobada de
+// autónomos, 12/12): Ficheros · Ingresos / Gastos · Importaciones · Listados · Favoritos. Sin plan de cuentas ni asientos.
+// «Empresa», «Clientes» y «Proveedores» abren las pantallas de siempre (sin prefijos: su sitio sigue siendo el suyo).
+const EST_EMPRESA: Boton = { ...TU_EMPRESA, id: 'est.empresa', etiqueta: 'Empresa', prefijos: [] }
+const EST_CLIENTES: Boton = { ...CLIENTES, id: 'est.clientes', prefijos: [], ver: undefined }
+const EST_PROVEEDORES: Boton = { ...PROVEEDORES, id: 'est.proveedores', prefijos: [], ver: undefined }
+const EST_GRUPOS_ING = b('est.gruposIngresos', 'Ingresos', 'tablas', R.estGruposIngresos, undefined, { pestana: 'Grupos de ingresos' })
+const EST_GRUPOS_GAS = b('est.gruposGastos', 'Gastos', 'tablas', R.estGruposGastos, undefined, { pestana: 'Grupos de gastos' })
+const EST_EXPEDIDAS = b('est.expedidas', 'Facturas expedidas', 'emitidas', R.estExpedidas, undefined, { pestana: 'Introducción de facturas expedidas', dosLineas: true })
+const EST_RECIBIDAS = b('est.recibidas', 'Facturas recibidas', 'recibidas', R.estRecibidas, undefined, { pestana: 'Introducción de facturas recibidas', dosLineas: true })
+const EST_OTROS_ING = b('est.otrosIngresos', 'Otros ingresos', 'cobros', R.estOtrosIngresos, undefined, { pestana: 'Introducción de otros ingresos', dosLineas: true })
+const EST_OTROS_GAS = b('est.otrosGastos', 'Otros gastos', 'pagos', R.estOtrosGastos, undefined, { pestana: 'Introducción de otros gastos', dosLineas: true })
+const EST_LIBRO_ING = b('est.libroIngresos', 'Ingresos', 'emitidas', R.estLibroIngresos, undefined, { pestana: 'Libro de ingresos' })
+const EST_LIBRO_GAS = b('est.libroGastos', 'Gastos', 'recibidas', R.estLibroGastos, undefined, { pestana: 'Libro de gastos' })
+
 export const MODULOS: Modulo[] = [
   {
     id: 'contabilidad', etiqueta: 'Contabilidad', letra: 'C', nombreErp10: 'Contabilidad', icono: 'contabilidad',
     // K13r · Las pestañas de ERP10, en su orden (maqueta 17d). Tesorería deja de ser pestaña: es un botón de Asientos.
     pestanas: [
+      // AUT1 · Ficheros, solo con estimación (su sitio, el de ERP10: el primero).
       {
-        id: 'definiciones', etiqueta: 'Definiciones', grupos: [
+        id: 'ficheros', etiqueta: 'Ficheros', solo: 'estimacion', grupos: [
+          { titulo: 'Empresas', botones: [mz(EST_EMPRESA, 'empresa')] },
+          { titulo: 'Tablas', botones: [apagado('estParametros', 'Parámetros', 'parametros'), apagado('estIva', 'I.V.A. / retención', 'iva'), EST_GRUPOS_ING, EST_GRUPOS_GAS] },
+          { titulo: 'Generales', botones: [EST_CLIENTES, EST_PROVEEDORES, apagado('estInmovilizado', 'Inmovilizado', 'amortizacion'), apagado('estBienes', 'Bienes usados', 'documentos'), apagado('estExistencias', 'Existencias', 'existencias')] },
+        ],
+      },
+      {
+        id: 'definiciones', etiqueta: 'Definiciones', solo: 'plan_general', grupos: [
           { titulo: 'Empresas', botones: [mz(TU_EMPRESA, 'empresa'), mz(PARAMETROS, 'parametros')] },
           { titulo: 'Tablas y ficheros', botones: [chico(mz(PERIODOS, 'periodos')), chico(mz(IVA_RETENCION, 'iva')), chico(mz(SERIES_ASIENTO, 'series')), chico(apagado('conceptos', 'Conceptos', 'conceptos', { macizo: 'conceptos' }))] },
           { titulo: 'Plan de cuentas', botones: [mz(SUBCUENTAS, 'subcuentas'), chico(mz(SITIO, 'sitio')), chico(mz(TESORERIA_DEF, 'tesoreria')), chico(apagado('existenciasDef', 'Existencias', 'existencias', { macizo: 'existencias' })),
@@ -331,7 +356,7 @@ export const MODULOS: Modulo[] = [
         ],
       },
       {
-        id: 'asientos', etiqueta: 'Asientos', grupos: [
+        id: 'asientos', etiqueta: 'Asientos', solo: 'plan_general', grupos: [
           { titulo: 'Apuntes de diario', botones: [mz(ASIENTOS, 'asientos'), mz(EXPEDIDAS, 'expedidas'), mz(RECIBIDAS, 'recibidas'), mz(TESORERIA, 'tesoreria'),
             chico(apagado('predefinidos', 'Predefinidos', 'predefinidos', { macizo: 'predefinidos' })), chico(apagado('reparto', 'Reparto resultado', 'reparto', { macizo: 'reparto' })),
             chico(mz(VENTAS_DIA, 'ventas')), chico(mz(HECHO, 'hecho'))] },
@@ -339,6 +364,14 @@ export const MODULOS: Modulo[] = [
             chico(apagado('amortizacion', 'Amortización', 'amortizacion', { macizo: 'amortizacion' })), chico(apagado('asientoIs', 'Asiento IS', 'asientoIs', { macizo: 'asientois' })),
             chico(apagado('pyg', 'P. y G.', 'pyg', { macizo: 'pyg' })), chico(mz(CIERRE, 'cierre')), mz(APERTURA, 'apertura')] },
           { titulo: 'Utilidades', botones: [chico(apagado('borrado', 'Borrado', 'borrado', { macizo: 'borrado' })), chico(mz(BUSQUEDA, 'busqueda')), mz(DIGITALIZACION, 'digitalizacion')] },
+        ],
+      },
+      // AUT1 · Ingresos / Gastos, solo con estimación (la introducción de facturas y de otros, como ERP10).
+      {
+        id: 'ingresos-gastos', etiqueta: 'Ingresos / Gastos', solo: 'estimacion', grupos: [
+          { titulo: 'Facturas', botones: [EST_EXPEDIDAS, EST_RECIBIDAS] },
+          { titulo: 'Sin factura', botones: [EST_OTROS_ING, EST_OTROS_GAS] },
+          { titulo: 'Otras', botones: [apagado('estEstimacionVentas', 'Estimación de ventas', 'calendario'), apagado('estTrabajadores', 'Trabajadores', 'personas'), apagado('estBloqueo', 'Bloqueo de movimientos', 'cierre')] },
         ],
       },
       {
@@ -353,7 +386,7 @@ export const MODULOS: Modulo[] = [
         ],
       },
       {
-        id: 'listados', etiqueta: 'Listados', grupos: [
+        id: 'listados', etiqueta: 'Listados', solo: 'plan_general', grupos: [
           // E4 (06/12, captura de Julio cinta_listados.png) · La cinta de Listados de ERP10, con sus nombres y su orden:
           // DIARIO (Detallado, Resumido) · GENERALES (I.V.A., Mayor, Sumas y saldos, Acumulados, Facturación, Retenciones,
           // Balance, P. y G., pequeños de dos en dos) · ESTADOS CONTABLES ABREVIADOS (Balance oficial, Balance detallado,
@@ -377,7 +410,7 @@ export const MODULOS: Modulo[] = [
       {
         // E1 (maqueta 18e1) · Los grupos de ERP10, en su orden; lo que Sumied aún no tiene, apagado. Detrás, lo de Sumied que ya
         // estaba aquí (el cierre y los bancos, K13r), para no perderlo.
-        id: 'utilidades', etiqueta: 'Utilidades', grupos: [
+        id: 'utilidades', etiqueta: 'Utilidades', solo: 'plan_general', grupos: [
           { titulo: 'Gráficas', botones: [apagado('graficas', 'Gráficas', 'estados')] },
           { titulo: 'Conciliación', botones: [{ ...CONCILIAR, id: 'conciliacion', etiqueta: 'Conciliación', atajo: true }, apagado('punteo', 'Punteo', 'hecho')] },
           { titulo: 'Procesos entre contabilidades', botones: [apagado('traspasos', 'Traspasos', 'documentos'), apagado('consolidacion', 'Consolidación', 'documentos')] },
@@ -388,9 +421,16 @@ export const MODULOS: Modulo[] = [
           { titulo: 'Bancos', botones: [SIN_JUSTIFICANTE, BANCOS, atajo(EXTRACTO), CONCILIADOS, CUENTAS_BANCO, PRESTAMOS, REGLAS, CONEXION] },
         ],
       },
-      { id: 'financiera', etiqueta: 'Financiera', grupos: [{ titulo: 'Financiera', botones: [apagado('financiera', 'Análisis financiero', 'estados')] }] },
-      { id: 'mercantil', etiqueta: 'R.Mercantil', grupos: [{ titulo: 'Registro Mercantil', botones: [ANUALES] }] },
-      { id: 'sociedades', etiqueta: 'Impuesto Sociedades', interruptor: 'conta_impuestos', grupos: [{ titulo: 'Impuesto de sociedades', botones: [atajo(SOCIEDADES)] }] },
+      // AUT1 · Listados con estimación: los libros contables de ERP10 (Ingresos y Gastos; lo demás, apagado hasta que esté).
+      {
+        id: 'listados-estimacion', etiqueta: 'Listados', solo: 'estimacion', grupos: [
+          { titulo: 'Libros contables', botones: [apagado('estLibroIva', 'I.V.A.', 'iva'), EST_LIBRO_ING, EST_LIBRO_GAS, apagado('estLibroBienes', 'Bienes inversión', 'amortizacion'), apagado('estCuentaResultados', 'Cuenta resultados', 'pyg')] },
+          { titulo: 'Libros registro', botones: [apagado('estVentasIngresos', 'Ventas e ingresos', 'emitidas'), apagado('estComprasGastos', 'Compras y gastos', 'recibidas'), apagado('estSuplidos', 'Suplidos', 'documentos')] },
+        ],
+      },
+      { id: 'financiera', etiqueta: 'Financiera', solo: 'plan_general', grupos: [{ titulo: 'Financiera', botones: [apagado('financiera', 'Análisis financiero', 'estados')] }] },
+      { id: 'mercantil', etiqueta: 'R.Mercantil', solo: 'plan_general', grupos: [{ titulo: 'Registro Mercantil', botones: [ANUALES] }] },
+      { id: 'sociedades', etiqueta: 'Impuesto Sociedades', solo: 'plan_general', interruptor: 'conta_impuestos', grupos: [{ titulo: 'Impuesto de sociedades', botones: [atajo(SOCIEDADES)] }] },
       // Los favoritos de la persona: los pone el marco (MarcoNucleo, de sus preferencias).
       { id: 'favoritos', etiqueta: 'Favoritos', grupos: [{ titulo: 'Favoritos', botones: [apagado('sinFavoritos', 'Sin favoritos', 'buscar', { chico: true })] }] },
     ],
@@ -502,7 +542,7 @@ export function botonVisible(x: Boton, ctx: Contexto, o: Opciones = {}): boolean
 /** Las pestañas de la cinta de un módulo que salen, con sus grupos y botones ya filtrados; lo vacío, fuera. */
 export function cintaVisible(m: Modulo, ctx: Contexto, o: Opciones = {}): PestanaCinta[] {
   return m.pestanas
-    .filter((p) => !p.interruptor || ctx.interruptores.has(p.interruptor))
+    .filter((p) => (!p.interruptor || ctx.interruptores.has(p.interruptor)) && cumple(p.solo, ctx))
     .map((p) => ({ ...p, grupos: p.grupos.map((g) => ({ ...g, botones: g.botones.filter((x) => botonVisible(x, ctx, o)) })).filter((g) => g.botones.length > 0) }))
     .filter((p) => p.grupos.length > 0)
 }

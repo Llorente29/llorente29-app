@@ -38,7 +38,7 @@ export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuota
  * `asesoria` es la CUENTA que lleva clientes (Clientes del despacho).
  * `crm` es de la PERSONA (CRM07, 12/12): el CRM en el menú, encendido en su perfil (crm/menu.ts).
  */
-export type Condicion = 'hosteleria' | 'gestoria' | 'diez' | 'asesoria' | 'demo' | 'ventas_por_dia' | 'tpv' | 'erp10' | 'crm'
+export type Condicion = 'hosteleria' | 'gestoria' | 'diez' | 'asesoria' | 'demo' | 'ventas_por_dia' | 'tpv' | 'erp10' | 'crm' | 'estimacion' | 'plan_general'
 
 export type Interruptor = 'conta_facturacion' | 'conta_laboral' | 'conta_impuestos'
 export const INTERRUPTORES: readonly Interruptor[] = ['conta_facturacion', 'conta_laboral', 'conta_impuestos']
@@ -125,6 +125,11 @@ export interface Contexto {
   demo?: boolean
   /** CRM07 · Esta persona tiene el CRM en el menú (su perfil, crm/menu.ts). Sin leer, no. */
   crm?: boolean
+  /**
+   * AUT1 · La empresa lleva estimación (company_tax_profile.tax_regime directa o módulos): Contabilidad enseña lo de ERP10
+   * para autónomos (Ficheros, Ingresos / Gastos, Listados de libros) y no plan de cuentas ni asientos. Sin leer, no.
+   */
+  estimacion?: boolean
 }
 
 /** Un eje de analítica encendido, con el nombre que le da la empresa. */
@@ -192,6 +197,9 @@ export const PRODUCTOS: Producto[] = [
       // N07: Importar ya no es solo de Diez: abre «Traer de ERP10», que es para cualquier empresa que venga de
       // otro programa. Con Diez, «Pendientes de adjuntar en Diez» sigue en su cinta, al lado.
       { id: 'importar', etiqueta: 'Importar', icono: 'importar', ruta: R.traerErp10, prefijos: [R.traerErp10, R.pendientesDiez] },
+      // AUT1 · Con estimación (autónomos), los libros de ingresos y gastos, las facturas con su grupo y los otros (en el
+      // núcleo, su propia cinta: Ficheros · Ingresos / Gastos · Listados).
+      { id: 'estimacion', etiqueta: 'Libros de ingresos y gastos', icono: 'listados', ruta: R.estLibroIngresos, prefijos: ['estimacion'], solo: 'estimacion' },
     ],
   },
   {
@@ -358,6 +366,8 @@ export function cumple(c: Condicion | undefined, ctx: Contexto): boolean {
     case 'tpv': return conVentasTpv(ctx)
     case 'erp10': return ctx.erp10 === true
     case 'crm': return ctx.crm === true
+    case 'estimacion': return ctx.estimacion === true
+    case 'plan_general': return ctx.estimacion !== true
   }
 }
 

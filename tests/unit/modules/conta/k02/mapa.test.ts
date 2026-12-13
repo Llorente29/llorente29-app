@@ -105,7 +105,9 @@ describe('K02 · el mapa del núcleo', () => {
   it('las palabras de la maqueta: la cinta de Contabilidad, en su orden', () => {
     const c = MODULOS.find((m) => m.id === 'contabilidad')
     // K13r · Las pestañas de ERP10, en su orden (maqueta 17d, Julio, 05/12): Tesorería deja de ser pestaña, es un botón de Asientos.
-    expect(c?.pestanas.map((p) => p.etiqueta)).toEqual(['Definiciones', 'Asientos', 'Importaciones', 'Listados', 'Utilidades', 'Financiera', 'R.Mercantil', 'Impuesto Sociedades', 'Favoritos'])
+    // AUT1 · Con plan general (sociedades), las de siempre; con estimación (autónomos), las de ERP10 para estimación.
+    expect(c?.pestanas.filter((p) => p.solo !== 'estimacion').map((p) => p.etiqueta)).toEqual(['Definiciones', 'Asientos', 'Importaciones', 'Listados', 'Utilidades', 'Financiera', 'R.Mercantil', 'Impuesto Sociedades', 'Favoritos'])
+    expect(c?.pestanas.filter((p) => p.solo !== 'plan_general').map((p) => p.etiqueta)).toEqual(['Ficheros', 'Ingresos / Gastos', 'Importaciones', 'Listados', 'Favoritos'])
     const asientos = c?.pestanas.find((p) => p.id === 'asientos')
     expect(asientos?.grupos.map((g) => g.titulo)).toEqual(['Apuntes de diario', 'Cierre y apertura', 'Utilidades'])
     expect(asientos?.grupos[0].botones.filter((x) => !x.chico).map((x) => x.etiqueta)).toEqual(['Asientos', 'Expedidas', 'Recibidas', 'Tesorería'])
@@ -224,3 +226,29 @@ describe('N09a · ERP10 en Importaciones (regla 7: existían y no tenían botón
     expect(util.grupos.slice(0, 4).map((g) => g.titulo)).toEqual(['Gráficas', 'Conciliación', 'Procesos entre contabilidades', 'Generales'])
   })
 })
+
+describe('AUT1 · la cinta de Contabilidad según el régimen', () => {
+  const C = MODULOS.find((m) => m.id === 'contabilidad')!
+  const conInterruptores: Contexto = { ...TODO }
+  it('con plan general (o sin saberlo), la de siempre: sin Ficheros ni Ingresos / Gastos', () => {
+    expect(cintaVisible(C, conInterruptores).map((p) => p.id)).toEqual(['definiciones', 'asientos', 'importaciones', 'listados', 'utilidades', 'financiera', 'mercantil', 'sociedades', 'favoritos'])
+    expect(cintaVisible(C, { ...conInterruptores, estimacion: false }).map((p) => p.id)).not.toContain('ficheros')
+  })
+  it('con estimación, la de ERP10 para autónomos: sin plan de cuentas ni asientos', () => {
+    const cinta = cintaVisible(C, { ...conInterruptores, estimacion: true })
+    expect(cinta.map((p) => p.etiqueta)).toEqual(['Ficheros', 'Ingresos / Gastos', 'Importaciones', 'Listados', 'Favoritos'])
+    const botones = cinta.flatMap((p) => p.grupos.flatMap((g) => g.botones)).filter((x) => !x.apagado).map((x) => x.etiqueta)
+    for (const si of ['Empresa', 'Facturas expedidas', 'Facturas recibidas', 'Otros ingresos', 'Otros gastos', 'Ingresos', 'Gastos']) expect(botones).toContain(si)
+    for (const no of ['Asientos', 'Subcuentas', 'Mayor', 'Sumas y saldos']) expect(botones).not.toContain(no)
+  })
+  it('las pantallas de estimación son de sus botones', () => {
+    expect(nombreDePestana(sitioDe(R.estLibroIngresos))).toBe('Libro de ingresos')
+    expect(nombreDePestana(sitioDe(R.estExpedidas))).toBe('Introducción de facturas expedidas')
+    const s = sitioDe(R.estOtrosGastos)
+    expect(s?.tipo === 'cinta' && s.pestana.id).toBe('ingresos-gastos')
+    // Tu empresa sigue siendo de Definiciones (el botón «Empresa» de Ficheros no le quita el sitio).
+    const e = sitioDe('ajustes/empresa')
+    expect(e?.tipo === 'cinta' && e.boton.id).toBe('empresa')
+  })
+})
+

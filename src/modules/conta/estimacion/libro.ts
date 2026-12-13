@@ -1,0 +1,200 @@
+// src/modules/conta/estimacion/libro.ts
+//
+// AUT1 (13/12) · Los libros de ingresos y de gastos de un autónomo en estimación, como los «Libros contables» de ERP10
+// (Listados › Ingresos / Gastos): una fila por factura emitida o recibida y por cada línea de otro ingreso / otro gasto,
+// con su actividad y su GRUPO, por trimestre —«Acumulado al trimestre» (desde el 1 de enero) o «Solo el trimestre»— y
+// los totales por grupo. De los mismos apuntes saldrá el 130 (siguiente encargo).
+//
+// El grupo de una factura, en este orden (el primero que haya):
+//   1. el que le ha puesto una persona (conta_estimacion_grupo);
+//   2. el de su serie, si la serie tiene uno (conta_erp10_libro_ingresos.grupos: «3» → 07), como sale hoy a ERP10;
+//   3. el de su actividad (company_activity.income_group / expense_group);
+//   4. el de todas las series («*» de conta_erp10_libro_ingresos), para emitidas;
+//   5. ninguno: la fila sale igual, «Sin grupo», en rojo, y cuenta aparte (regla 7: nunca se esconde una fila).
+// Lo que es una propuesta (recibidas por revisar) no entra en el libro hasta que se aprueba: se cuenta y se dice.
+//
+// Importes en céntimos. Puro: sin red ni base.
+
+export type TipoLibro = 'ingresos' | 'gastos'
+export type Trimestre = 1 | 2 | 3 | 4
+export type ModoTrimestre = 'acumulado' | 'trimestre'
+
+export interface Grupo { codigo: string; descripcion: string; tipoOficial: string; casilla130: string | null; noComputa: boolean }
+
+export interface ActividadLibro { id: string; numero: number | null; descripcion: string; grupoIngresos: string | null; grupoGastos: string | null }
+
+/** Una anotación del libro: una factura o una línea de un otro ingreso / gasto. */
+export interface Anotacion {
+  /** emitida, recibida, otro (con el id del documento o del apunte). */
+  origen: 'emitida' | 'recibida' | 'otro'
+  id: string
+  fecha: string
+  numero: string
+  tercero: string
+  nif: string
+  actividadId: string | null
+  grupo: string | null
+  /** De dónde sale el grupo, en palabras («a mano», «de la serie 3», «de la actividad»…). */
+  grupoDe: string
+  concepto: string
+  base: number
+  iva: number
+  retencion: number
+  total: number
+}
+
+export interface FacturaParaLibro {
+  id: string
+  fecha: string
+  numero: string
+  serie: string
+  tercero: string
+  nif: string
+  base: number
+  iva: number
+  retencion: number
+  total: number
+  concepto: string
+  /** El I.V.A. por tipo (hasta 4 líneas, como ERP10), en céntimos; y el % de la retención, si lo hay. */
+  ivas?: { pct: number; base: number; cuota: number }[]
+  retencionPct?: number | null
+}
+
+export interface OtroParaLibro {
+  id: string
+  numero: number
+  fecha: string
+  actividadId: string | null
+  tercero: string
+  nif: string
+  lineas: { grupo: string; concepto: string; importe: number }[]
+}
+
+export interface GrupoPuesto { grupo: string; actividadId: string | null; quien: string | null }
+
+export interface ReglasGrupo {
+  /** El grupo por serie de conta_erp10_libro_ingresos («*» el de todas). Solo emitidas. */
+  porSerie: Record<string, string>
+  /** La actividad de la empresa por defecto (la principal viva). */
+  actividadPorDefecto: ActividadLibro | null
+}
+
+/** El grupo de una factura y de dónde sale. */
+export function grupoDeFactura(tipo: TipoLibro, f: Pick<FacturaParaLibro, 'serie'>, puesto: GrupoPuesto | undefined, actividad: ActividadLibro | null, r: Pick<ReglasGrupo, 'porSerie'>): { grupo: string | null; de: string } {
+  if (puesto) return { grupo: puesto.grupo, de: puesto.quien ? `a mano (${puesto.quien})` : 'a mano' }
+  if (tipo === 'ingresos' && f.serie && r.porSerie[f.serie]) return { grupo: r.porSerie[f.serie], de: `de la serie ${f.serie}` }
+  const deAct = tipo === 'ingresos' ? actividad?.grupoIngresos : actividad?.grupoGastos
+  if (deAct) return { grupo: deAct, de: 'de la actividad' }
+  if (tipo === 'ingresos' && r.porSerie['*']) return { grupo: r.porSerie['*'], de: 'de todas las series' }
+  return { grupo: null, de: 'sin grupo' }
+}
+
+export function limitesTrimestre(anio: number, t: Trimestre, modo: ModoTrimestre): { desde: string; hasta: string } {
+  const finMes = [3, 6, 9, 12][t - 1]
+  const iniMes = modo === 'acumulado' ? 1 : finMes - 2
+  const ultimo = [31, 30, 30, 31][t - 1]
+  return { desde: `${anio}-${String(iniMes).padStart(2, '0')}-01`, hasta: `${anio}-${String(finMes).padStart(2, '0')}-${ultimo}` }
+}
+
+export const trimestreDe = (fecha: string): Trimestre => (Math.floor((Number(fecha.slice(5, 7)) - 1) / 3) + 1) as Trimestre
+
+export interface TotalGrupo { grupo: string | null; descripcion: string; casilla130: string | null; noComputa: boolean; n: number; base: number; iva: number; retencion: number; total: number }
+
+export interface Libro {
+  tipo: TipoLibro
+  anotaciones: Anotacion[]
+  porGrupo: TotalGrupo[]
+  porTrimestre: { trimestre: Trimestre; base: number; iva: number; retencion: number; total: number }[]
+  totales: { n: number; base: number; iva: number; retencion: number; total: number }
+  /** Lo que computa para la casilla del 130 (01 ingresos, 02 gastos; sin el 5 % ni amortizaciones calculadas). */
+  computable: number
+  sinGrupo: number
+}
+
+const porFechaYNumero = (a: Anotacion, b: Anotacion) => a.fecha.localeCompare(b.fecha) || a.numero.localeCompare(b.numero, 'es', { numeric: true })
+
+/**
+ * El libro de un tipo, con las facturas y los otros ya filtrados por fecha (los del periodo) y por actividad si se pide.
+ * `actividad`: null = todas.
+ */
+export function armarLibro(o: {
+  tipo: TipoLibro
+  facturas: readonly FacturaParaLibro[]
+  otros: readonly OtroParaLibro[]
+  puestos: ReadonlyMap<string, GrupoPuesto>
+  actividades: readonly ActividadLibro[]
+  reglas: ReglasGrupo
+  grupos: readonly Grupo[]
+  actividad?: string | null
+}): Libro {
+  const porId = new Map(o.actividades.map((a) => [a.id, a]))
+  const anotaciones: Anotacion[] = []
+  for (const f of o.facturas) {
+    const p = o.puestos.get(f.id)
+    const act = (p?.actividadId ? porId.get(p.actividadId) : null) ?? o.reglas.actividadPorDefecto
+    const g = grupoDeFactura(o.tipo, f, p, act, o.reglas)
+    anotaciones.push({
+      origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: f.id, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
+      actividadId: act?.id ?? null, grupo: g.grupo, grupoDe: g.de, concepto: f.concepto, base: f.base, iva: f.iva, retencion: f.retencion, total: f.total,
+    })
+  }
+  for (const m of o.otros) {
+    const act = (m.actividadId ? porId.get(m.actividadId) : null) ?? o.reglas.actividadPorDefecto
+    m.lineas.forEach((l, i) => anotaciones.push({
+      origen: 'otro', id: `${m.id}#${i + 1}`, fecha: m.fecha, numero: m.lineas.length > 1 ? `${m.numero}/${i + 1}` : String(m.numero), tercero: m.tercero, nif: m.nif,
+      actividadId: act?.id ?? null, grupo: l.grupo, grupoDe: o.tipo === 'ingresos' ? 'otro ingreso' : 'otro gasto', concepto: l.concepto,
+      base: l.importe, iva: 0, retencion: 0, total: l.importe,
+    }))
+  }
+  const filtradas = (o.actividad ? anotaciones.filter((a) => a.actividadId === o.actividad) : anotaciones).sort(porFechaYNumero)
+
+  const cat = new Map(o.grupos.map((g) => [g.codigo, g]))
+  const mapa = new Map<string, TotalGrupo>()
+  const trim = new Map<Trimestre, { trimestre: Trimestre; base: number; iva: number; retencion: number; total: number }>()
+  for (const a of filtradas) {
+    const k = a.grupo ?? '—'
+    const g = a.grupo ? cat.get(a.grupo) : undefined
+    const t = mapa.get(k) ?? { grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), casilla130: g?.casilla130 ?? null, noComputa: g?.noComputa ?? false, n: 0, base: 0, iva: 0, retencion: 0, total: 0 }
+    t.n++; t.base += a.base; t.iva += a.iva; t.retencion += a.retencion; t.total += a.total
+    mapa.set(k, t)
+    const q = trimestreDe(a.fecha)
+    const x = trim.get(q) ?? { trimestre: q, base: 0, iva: 0, retencion: 0, total: 0 }
+    x.base += a.base; x.iva += a.iva; x.retencion += a.retencion; x.total += a.total
+    trim.set(q, x)
+  }
+  const porGrupo = [...mapa.values()].sort((a, b) => (a.grupo === null ? 1 : b.grupo === null ? -1 : a.grupo.localeCompare(b.grupo)))
+  const totales = filtradas.reduce((s, a) => ({ n: s.n + 1, base: s.base + a.base, iva: s.iva + a.iva, retencion: s.retencion + a.retencion, total: s.total + a.total }), { n: 0, base: 0, iva: 0, retencion: 0, total: 0 })
+  const computable = porGrupo.filter((g) => g.casilla130).reduce((s, g) => s + g.base, 0)
+  return {
+    tipo: o.tipo, anotaciones: filtradas, porGrupo, porTrimestre: [...trim.values()].sort((a, b) => a.trimestre - b.trimestre), totales, computable,
+    sinGrupo: filtradas.filter((a) => !a.grupo).length,
+  }
+}
+
+/** 123456 céntimos → «1.234,56» (con signo menos si es negativo). */
+export function eur(c: number): string {
+  const n = Math.round(Math.abs(c))
+  return `${c < 0 ? '−' : ''}${String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${String(n % 100).padStart(2, '0')}`
+}
+
+export const cent = (x: number | string | null | undefined): number => Math.round(Number(x ?? 0) * 100)
+
+/** «2026-11-30» → «30/11/2026». */
+export const fechaEs = (iso: string): string => (iso && iso.length >= 10 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso)
+
+/** Las columnas del libro (pantalla, PDF y Excel), como el listado de ERP10. */
+export function columnasLibro(tipo: TipoLibro): string[] {
+  return ['N.º', 'Fecha', tipo === 'ingresos' ? 'N.º factura' : 'N.º factura', tipo === 'ingresos' ? 'Cliente' : 'Proveedor', 'N.I.F.', 'Act.', 'Grupo', 'Base / importe', 'I.V.A.', 'Retención', 'Total']
+}
+
+/** Las filas del Excel: los importes en euros (número), en el orden de columnasLibro. */
+export function filasExcel(l: Libro, actividades: readonly ActividadLibro[]): (string | number)[][] {
+  const num = new Map(actividades.map((a) => [a.id, a.numero]))
+  return l.anotaciones.map((a, i) => [i + 1, fechaEs(a.fecha), a.numero, a.tercero || a.concepto, a.nif, (a.actividadId && num.get(a.actividadId)) ?? '', a.grupo ?? 'Sin grupo',
+    a.base / 100, a.iva / 100, a.retencion / 100, a.total / 100])
+}
+
+export const TITULO_LIBRO: Record<TipoLibro, string> = { ingresos: 'Libro de ingresos', gastos: 'Libro de gastos' }
+
+/** El periodo en palabras: «4T 2026 · acumulado desde el 1 de enero» / «4T 2026 · solo el trimestre». */
+export const textoPeriodo = (anio: number, t: Trimestre, modo: ModoTrimestre) => `${t}T ${anio} · ${modo === 'acumulado' ? 'acumulado desde el 1 de enero' : 'solo el trimestre'}`

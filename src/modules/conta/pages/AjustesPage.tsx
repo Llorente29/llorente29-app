@@ -46,6 +46,7 @@ import { ApartadoColor } from '@/modules/conta/empresa/ApartadoColor'
 import { Usuarios } from '@/modules/conta/ajustes/Usuarios'
 import { useHosteleria } from '@/modules/conta/marco/nuevo/contexto'
 import { VolverAEmpezar } from '@/modules/conta/cuenta/VolverAEmpezar'
+import { ApartadoRegimen } from '@/modules/conta/estimacion/ApartadoRegimen'
 
 function TituloPanel({ titulo, apoyo }: { titulo: string; apoyo?: string }) {
   return (
@@ -96,6 +97,8 @@ function Entrada({ id }: { id: string }) {
         <>
           {cabeza}
           <Sugerencias sugerencias={d.ia.sugerencias} alCambiar={datos.recargar} />
+          {/* AUT1 · El «Tipo de régimen» de ERP10 (y, con estimación, las actividades como ERP10). */}
+          <ApartadoRegimen accountId={quien.accountId} companyId={quien.companyId} userId={quien.userId} />
           <div className={movil ? 'cx-columna' : 'cx-rejilla-2'}>
             <QuienEres {...p} />
             <div className="cx-columna">
