@@ -1,0 +1,5 @@
+# F3b-1n · la 2345 (numerar de verdad las fichas sin número de QBO y de la autónoma; en staging no están: no numera nada).
+# Su prueba (ROLLBACK), detrás: en la gestoría del núcleo, sin usuario conectado, numerar un lote, la comprobación que para y
+# la vuelta atrás (quitar el lote), con fichas inventadas.
+supabase/migrations/20261212T2345_f3b1n_numerar_fichas.sql
+supabase/staging/sql/20261212_f3b1n_numerar_fichas_prueba.sql

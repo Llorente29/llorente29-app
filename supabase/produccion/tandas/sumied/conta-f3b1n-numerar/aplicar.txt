@@ -1,0 +1,13 @@
+# F3b-1n · Numerar de verdad las fichas de cliente sin número de QBO y de la autónoma (Julio, 12/12 23:40: «lánzalo»), con la
+# regla del F3b-1 (#1145) sin tocarla. Rama conta/f3b1n-numerar. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2345  AÑADE tres funciones internas (numerar un lote, la comprobación que para y quitar un lote) y ESCRIBE: da número a las
+#         fichas sin número que coinciden con Cegid (su número) o son nuevas (el siguiente libre), con un lote fijo por empresa
+#         (QBO 7dc63e91-…, la autónoma 2772921a-…) y su fila en conta_cliente_numeracion. Para si queda un número repetido o con
+#         la subcuenta de otro cliente. Escribe sobre filas que existen (el analizador no lo ve: «sigue»). Lo prueba (ROLLBACK)
+#         supabase/staging/sql/20261212_f3b1n_numerar_fichas_prueba.sql.
+#
+# Nada en el camino del pedido. Lo cuenta f3b1n-numerar.sql: con la tanda cambia (lo esperado); con la vuelta atrás, como antes.
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/f3b1n-numerar.sql
+supabase/migrations/20261212T2345_f3b1n_numerar_fichas.sql
