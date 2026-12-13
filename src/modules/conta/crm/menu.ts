@@ -54,10 +54,12 @@ export interface PaginaCrm {
 }
 
 /**
- * Las pantallas del CRM que ya existen, en el orden en que se usan. «Bandeja» es la pantalla de entrada (`crm`, con la
- * bandeja de correo y WhatsApp, sus ajustes y el número inteligente dentro); «Motor» es su otra pestaña (`?vista=motor`).
+ * Las pantallas del CRM que ya existen, en el orden en que se usan. CRM12 (mapa, módulo 1): «Hoy» es la pantalla de
+ * entrada (la primera: es a la que lleva «CRM» desde Sumied). «Bandeja» sigue en `crm` (con la bandeja de correo y
+ * WhatsApp, sus ajustes y el número inteligente dentro); «Motor» es su otra pestaña (`?vista=motor`).
  */
 export const PAGINAS_CRM: readonly PaginaCrm[] = [
+  { id: 'hoy', etiqueta: 'Hoy', ruta: 'crm/hoy', prefijos: ['crm/hoy'] },
   { id: 'bandeja', etiqueta: 'Bandeja', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
   // La misma pantalla que Bandeja, en su otra pestaña: no es dueña de ninguna dirección (se marca Bandeja).

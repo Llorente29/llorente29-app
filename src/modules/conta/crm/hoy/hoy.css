@@ -1,0 +1,127 @@
+/* src/modules/conta/crm/hoy/hoy.css
+ *
+ * CRM12 · «Hoy», con la piel del CRM (piel.css: solo tokens --crm-*, ningún color escrito aquí), colocado como la
+ * maqueta «Definitiva ronda 2»: cola a la izquierda y lo que hay que hacer a la derecha (400 px), cifras arriba.
+ */
+.hoy-cuerpo { display: grid; gap: 24px; padding: 24px 32px 32px; align-items: start; }
+@media (min-width: 1180px) { .hoy-cuerpo { grid-template-columns: minmax(0, 1fr) 400px; } }
+.hoy-izq { min-width: 0; }
+
+/* La cabecera: de quién y las teclas. */
+.hoy-quien { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--crm-suave); border: 1px solid var(--crm-linea); }
+.hoy-quien button { font: inherit; font-size: var(--s-t-xs); display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--crm-apoyo); cursor: pointer; }
+.hoy-quien button[aria-checked='true'] { background: var(--crm-fondo); color: var(--crm-tinta); font-weight: var(--s-peso-medio); box-shadow: var(--crm-sombra); }
+.hoy-quien button span { font-variant-numeric: tabular-nums; color: var(--crm-tenue); }
+.hoy-teclas { display: none; gap: 12px; font-size: var(--s-t-xs); color: var(--crm-apoyo); }
+@media (min-width: 900px) { .hoy-teclas { display: flex; } }
+.hoy-teclas span { display: inline-flex; align-items: center; gap: 4px; }
+.crm-piel kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: 1px solid var(--crm-linea); border-radius: 4px; background: var(--crm-fondo);
+  font-family: var(--s-letra-mono, ui-monospace, monospace); font-size: 10px; line-height: 16px; text-align: center; color: var(--crm-tenue); }
+
+/* Las cuatro cifras. */
+.hoy-cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+@media (min-width: 900px) { .hoy-cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.hoy-cifra { display: grid; gap: 2px; text-align: left; font: inherit; padding: 16px; border-radius: 12px; border: 1px solid var(--crm-linea);
+  background: var(--crm-fondo); box-shadow: var(--crm-sombra); color: var(--crm-tinta); }
+button.hoy-cifra { cursor: pointer; }
+button.hoy-cifra:hover { border-color: var(--crm-linea-2); }
+.hoy-cifra-et { font-size: var(--s-t-xs); color: var(--crm-apoyo); }
+.hoy-cifra-n { margin-top: 2px; font-size: 22px; font-weight: var(--s-peso-fuerte); letter-spacing: -0.015em; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hoy-cifra-sub { font-size: 11px; color: var(--crm-tenue); }
+.hoy-tono-ambar { color: var(--crm-t-ambar-tx); }
+.hoy-tono-azul { color: var(--crm-t-azul-tx); }
+.hoy-tono-verde { color: var(--crm-t-verde-tx); }
+.hoy-tono-violeta { color: var(--crm-t-violeta-tx); }
+
+.hoy-ayuda { margin-bottom: 16px; }
+.hoy-ayuda .crm-ayuda { background: var(--crm-accion-suave); }
+.hoy-falla { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--crm-mal); color: var(--crm-mal-tinta); font-size: var(--s-t-s); }
+
+/* La cola. */
+.hoy-lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--crm-linea); border-radius: 10px; overflow: hidden; background: var(--crm-fondo); }
+.hoy-lista > li + li { border-top: 1px solid var(--crm-linea); }
+.hoy-fila { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; background: transparent; font: inherit;
+  text-align: left; color: var(--crm-tinta); cursor: pointer; }
+.hoy-fila:hover { background: var(--crm-suave); }
+.hoy-fila[aria-selected='true'] { background: var(--crm-accion-suave); }
+.hoy-clase { display: inline-flex; align-items: center; gap: 6px; flex: none; width: 84px; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+  font-weight: var(--s-peso-medio); }
+.hoy-clase-tarea { background: var(--crm-t-verde); color: var(--crm-t-verde-tx); }
+.hoy-clase-mensaje { background: var(--crm-t-azul); color: var(--crm-t-azul-tx); }
+.hoy-clase-parado { background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); }
+.hoy-fila-texto { display: grid; min-width: 0; flex: 1; }
+.hoy-fila-cara, .hoy-fila-resp { display: inline-flex; flex: none; }
+.hoy-fila-titulo { font-size: var(--s-t-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hoy-fila-detalle { font-size: var(--s-t-xs); color: var(--crm-apoyo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hoy-meta { flex: none; font-size: var(--s-t-xs); color: var(--crm-apoyo); white-space: nowrap; }
+.hoy-meta[data-urgente='true'] { color: var(--crm-mal-tinta); font-weight: var(--s-peso-medio); }
+.hoy-vacio { padding: 40px 16px; text-align: center; color: var(--crm-apoyo); font-size: var(--s-t-s); }
+.hoy-mas { display: block; width: 100%; margin-top: 8px; height: 34px; border: 1px dashed var(--crm-linea-2); border-radius: 8px; background: var(--crm-fondo);
+  font: inherit; font-size: var(--s-t-s); color: var(--crm-tinta-2); cursor: pointer; }
+.hoy-mas:hover { border-color: var(--crm-accion-borde); color: var(--crm-accion); }
+.hoy-pie { margin: 12px 0 0; font-size: var(--s-t-xs); color: var(--crm-tenue); }
+
+/* La derecha: lo que hay que hacer. */
+.hoy-der { position: sticky; top: 16px; border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-fondo); padding: 20px; }
+.hoy-der-vacio { margin: 0; text-align: center; color: var(--crm-apoyo); font-size: var(--s-t-s); }
+.hoy-detalle { display: grid; gap: 16px; }
+.hoy-detalle-cabeza { display: flex; align-items: center; gap: 12px; }
+.hoy-detalle-nombre { font-weight: var(--s-peso-medio); font-size: var(--s-t-l); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-detalle-sub { font-size: var(--s-t-xs); color: var(--crm-apoyo); }
+.hoy-atributos { display: grid; gap: 8px; padding: 12px; border-radius: 8px; background: var(--crm-suave); font-size: var(--s-t-s); color: var(--crm-tinta-2); }
+.hoy-atributos .crm-attr { display: flex; align-items: center; gap: 8px; }
+.hoy-atributos .crm-attr > svg { flex: none; color: var(--crm-tenue); }
+.hoy-tenue { color: var(--crm-tenue); }
+.hoy-acciones { display: grid; gap: 10px; }
+.hoy-acciones form { display: grid; gap: 8px; }
+.hoy-acciones form.hoy-fila-botones { display: flex; }
+.hoy-fila-botones input { flex: 1; min-width: 0; }
+.hoy-fila-botones { display: flex; gap: 8px; align-items: center; }
+.hoy-fila-botones > :last-child { margin-left: auto; }
+.hoy-acciones textarea, .hoy-acciones input { width: 100%; font: inherit; font-size: var(--s-t-s); padding: 8px 10px; border: 1px solid var(--crm-linea-2);
+  border-radius: 8px; background: var(--crm-fondo); color: var(--crm-tinta); resize: none; }
+.hoy-acciones input { height: 36px; }
+.hoy-boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px; font: inherit;
+  font-size: var(--s-t-s); border: 1px solid var(--crm-linea-2); background: var(--crm-fondo); color: var(--crm-tinta); cursor: pointer; white-space: nowrap; }
+.hoy-boton:hover { border-color: var(--crm-control); }
+.hoy-boton-accion { background: var(--crm-accion); border-color: var(--crm-accion); color: var(--crm-blanco); font-weight: var(--s-peso-medio); }
+.hoy-boton-accion:hover { background: var(--crm-accion-encima); border-color: var(--crm-accion-encima); }
+.hoy-boton:disabled { opacity: 0.55; cursor: default; }
+.hoy-acciones > .hoy-boton-accion { width: 100%; height: 40px; }
+.hoy-boton-accion kbd { border-color: rgba(255, 255, 255, 0.35); background: transparent; color: inherit; }
+.hoy-burbuja { display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px 12px 12px 4px; background: var(--crm-suave); font-size: var(--s-t-s);
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+.hoy-nota { margin: 0; font-size: var(--s-t-xs); color: var(--crm-apoyo); }
+.crm-piel .hoy-enlace { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 0; border: 0; background: none; font: inherit;
+  color: var(--crm-accion); text-decoration: underline; cursor: pointer; }
+
+/* El aviso de abajo, con «Deshacer». */
+.hoy-tostada { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px;
+  max-width: 80vw; padding: 10px 16px; border-radius: 10px; background: var(--crm-tinta); color: var(--crm-fondo); box-shadow: var(--crm-sombra-alta);
+  font-size: var(--s-t-s); }
+.hoy-tostada[data-tono='falta'] { background: var(--crm-mal-tinta); color: var(--crm-blanco); }
+.hoy-tostada button { border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.hoy-tostada button:last-child { font-size: var(--s-t-l); }
+.hoy-deshacer { font-weight: var(--s-peso-fuerte); text-decoration: underline; }
+
+/* Compacto: filas y cifras más juntas. */
+.crm-piel[data-densidad='compacto'] .hoy-fila { padding: 6px 12px; }
+.crm-piel[data-densidad='compacto'] .hoy-cifra { padding: 10px 12px; }
+.crm-piel[data-densidad='compacto'] .hoy-cuerpo { padding: 16px 20px 24px; gap: 16px; }
+
+/* Móvil: una columna, con lo de la derecha debajo. */
+@media (max-width: 640px) {
+  .hoy-cuerpo { padding: 16px; }
+  .hoy-clase { width: auto; }
+  .hoy-der { position: static; }
+  /* La fila en dos líneas: arriba qué es, de quién y cuánto lleva; debajo, el título entero. */
+  .hoy-fila { flex-wrap: wrap; row-gap: 6px; }
+  .hoy-fila-cara { order: 1; }
+  .hoy-clase { order: 2; }
+  .hoy-fila-resp { order: 3; }
+  .hoy-meta { order: 4; margin-left: auto; }
+  .hoy-fila-texto { order: 5; flex-basis: 100%; }
+  .hoy-fila-titulo, .hoy-fila-detalle { white-space: normal; }
+}

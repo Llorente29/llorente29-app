@@ -71,7 +71,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const [busca, setBusca] = useState('')
   const [etiqueta, setEtiqueta] = useState<string | null>(null)
   const [colaF, setColaF] = useState<string | null>(null)
-  const [sel, setSel] = useState<string | null>(null)
+  // CRM12 · ?conversacion=<id> la abre (lo usa «Hoy»).
+  const [sel, setSel] = useState<string | null>(() => new URLSearchParams(window.location.search).get('conversacion'))
   const [ajustes, setAjustes] = useState(false)
   // La vuelta de Google (al conectar un correo) trae ?correo=…&texto=…: se dice una vez y se quita de la dirección.
   const [tostada, setTostada] = useState<{ ok: boolean; texto: string } | null>(() => {
