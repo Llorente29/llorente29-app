@@ -53,3 +53,4 @@ import '../diseno/plantillas/plantillas.css' // S02 · las seis plantillas
 import './puerta.css' // V02 · Inicio › Documentos, la puerta
 import './liquidaciones.css' // V02 · Ventas › Liquidaciones (tableros 28 y 29)
 import './pagos.css' // PC01 · E2 · Compras › Pagos y la ficha de una remesa (tableros 15 y 16)
+import './formasPago.css' // FP2 · Ajustes › Pagos y TPV › Formas de pago y TPV

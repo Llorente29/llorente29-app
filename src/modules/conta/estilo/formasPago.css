@@ -1,0 +1,119 @@
+/* src/modules/conta/estilo/formasPago.css
+ * FP2 · Ajustes › Pagos y TPV › «Formas de pago y TPV», rehecha con el estilo de Sumied (solo fichas --s-*):
+ * a la izquierda, una tarjeta por forma de pago (logo, estado en píldora, dos interruptores y «Configurar»),
+ * en rejilla; a la derecha, fija al desplazar, «Así lo verá tu cliente» (la vista previa del aviso). Las que
+ * aún no están, abajo y plegadas. En el móvil todo baja a una columna y la vista previa va al final.
+ */
+.fp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: var(--s-6); align-items: start; }
+.fp-principal { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.fp-bloque { display: flex; flex-direction: column; gap: var(--s-4); }
+.fp-bloque-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
+.fp-titulo { margin: 0; font-size: var(--s-t-xl); font-weight: var(--s-peso-titulo); color: var(--s-tinta); }
+.fp-apoyo { margin: var(--s-1) 0 0; color: var(--s-apoyo); }
+
+/* La rejilla de tarjetas */
+.fp-grupo { display: flex; flex-direction: column; gap: var(--s-3); }
+.fp-grupo + .fp-grupo { margin-top: var(--s-2); }
+.fp-grupo-cabeza { display: flex; align-items: baseline; gap: var(--s-3); flex-wrap: wrap; }
+.fp-grupo-titulo { margin: 0; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); color: var(--s-apoyo); text-transform: uppercase; letter-spacing: var(--s-espaciado-mayus); }
+.fp-grupo-apoyo { margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); }
+.fp-rejilla { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+.fp-forma {
+  display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-5);
+  background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.fp-forma:hover { border-color: var(--s-accion-borde); box-shadow: var(--s-sombra); }
+.fp-forma:not([data-encendida]) .fp-logo { opacity: 0.6; }
+.fp-forma-cabeza { display: flex; align-items: center; gap: var(--s-3); }
+.fp-forma-nombres { display: flex; flex-direction: column; gap: var(--s-0); min-width: 0; flex: 1; }
+.fp-forma-nombre { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); line-height: var(--s-interlinea); }
+.fp-forma-proveedor { font-size: var(--s-t-s); color: var(--s-apoyo); }
+.fp-forma-que { margin: 0; font-size: var(--s-t-s); color: var(--s-tinta); }
+.fp-forma-detalle { margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); flex: 1; }
+.fp-forma-detalle[data-tono='duda'] { color: var(--s-duda); }
+.fp-forma-detalle[data-tono='falta'] { color: var(--s-falta); }
+.fp-forma-pie {
+  display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap;
+  padding-top: var(--s-3); border-top: var(--s-linea) solid var(--s-borde-decorativo);
+}
+.fp-forma-pie > .s-boton { margin-left: auto; }
+
+/* El logo: una baldosa con el color de su familia */
+.fp-logo {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--s-12); height: var(--s-12); border-radius: var(--s-radio-campo);
+  background: var(--s-accion-suave); color: var(--s-accion);
+}
+.fp-logo[data-pequeno] { width: var(--s-8); height: var(--s-6); }
+.fp-logo[data-forma='domiciliacion'], .fp-logo[data-forma='transferencia'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.fp-logo[data-forma='efectivo'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.fp-logo[data-forma='bizum'] { background: var(--s-acento); color: var(--s-sobre-accion); padding: 0 var(--s-1); }
+.fp-logo[data-forma='apple_google'], .fp-logo[data-forma='bizum_numero'], .fp-logo[data-forma='paypal'], .fp-logo[data-forma='plazos'] {
+  background: var(--s-neutro-fondo); color: var(--s-apoyo);
+}
+
+/* El interruptor */
+.fp-interruptor { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--s-t-s); color: var(--s-tinta); }
+.fp-interruptor[data-apagado] { color: var(--s-apoyo); }
+.fp-sw {
+  position: relative; flex: none; width: var(--s-8); height: var(--s-5); padding: 0; border: none; cursor: pointer;
+  border-radius: var(--s-radio-pildora); background: var(--s-borde-control); transition: background 0.15s;
+}
+.fp-sw[aria-checked='true'] { background: var(--s-accion); }
+.fp-sw:focus-visible { outline: none; box-shadow: var(--s-foco); }
+.fp-sw:disabled { cursor: not-allowed; opacity: 0.45; }
+.fp-sw-bola {
+  position: absolute; top: 2px; left: 2px; width: calc(var(--s-5) - 4px); height: calc(var(--s-5) - 4px);
+  border-radius: var(--s-radio-pildora); background: var(--s-superficie); box-shadow: var(--s-sombra); transition: left 0.15s;
+}
+.fp-sw[aria-checked='true'] .fp-sw-bola { left: calc(var(--s-8) - var(--s-5) + 2px); }
+
+/* Las que aún no están: plegadas y discretas */
+.fp-pronto { border: var(--s-linea) dashed var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-3) var(--s-5); }
+.fp-pronto summary { cursor: pointer; color: var(--s-apoyo); font-weight: var(--s-peso-medio); }
+.fp-pronto summary:focus-visible { outline: none; box-shadow: var(--s-foco); border-radius: var(--s-radio-campo); }
+.fp-pronto-n { display: inline-block; margin-left: var(--s-1); padding: 0 var(--s-2); border-radius: var(--s-radio-pildora); background: var(--s-neutro-fondo); font-size: var(--s-t-xs); color: var(--s-tinta); }
+.fp-pronto-lista { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.fp-pronto-lista li { display: grid; grid-template-columns: auto minmax(120px, 200px) minmax(0, 1fr); align-items: center; gap: var(--s-3); font-size: var(--s-t-s); }
+.fp-pronto-nombre { color: var(--s-tinta); font-weight: var(--s-peso-medio); }
+.fp-pronto-detalle { color: var(--s-apoyo); }
+
+/* A la derecha: la vista previa del aviso */
+.fp-lado { position: sticky; top: var(--s-4); display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.fp-vista { display: flex; flex-direction: column; gap: var(--s-2); }
+.fp-lado-titulo { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-titulo); color: var(--s-tinta); }
+.fp-lado-apoyo { margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); }
+.fp-correo { margin-top: var(--s-2); background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); box-shadow: var(--s-sombra); overflow: hidden; }
+.fp-correo-cabeza { display: flex; flex-direction: column; gap: var(--s-0); padding: var(--s-3) var(--s-4); background: var(--s-suave); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.fp-correo-de { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.fp-correo-asunto { font-weight: var(--s-peso-fuerte); color: var(--s-tinta); }
+.fp-correo-cuerpo { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); font-size: var(--s-t-s); color: var(--s-tinta); }
+.fp-correo-cuerpo p { margin: 0; }
+.fp-correo-boton {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); border-radius: var(--s-radio-boton);
+  background: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-fuerte);
+}
+.fp-correo-logos { display: inline-flex; gap: var(--s-1); }
+.fp-correo-logos .fp-logo { background: var(--s-superficie); color: var(--s-accion); }
+.fp-correo-logos .fp-logo[data-forma='bizum'] { background: var(--s-acento); color: var(--s-sobre-accion); }
+.fp-correo-dato { display: flex; flex-direction: column; gap: var(--s-0); padding: var(--s-3); border-radius: var(--s-radio-campo); background: var(--s-suave); }
+.fp-correo-dato-etiqueta { font-size: var(--s-t-xs); color: var(--s-apoyo); font-weight: var(--s-peso-medio); }
+.fp-correo-falta { padding: var(--s-3); border-radius: var(--s-radio-campo); background: var(--s-falta-fondo); color: var(--s-falta); }
+
+/* El panel lateral de la pasarela */
+.fp-panel-bloque { display: flex; flex-direction: column; gap: var(--s-3); padding-top: var(--s-4); border-top: var(--s-linea) solid var(--s-borde-decorativo); }
+.fp-panel-titulo { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); }
+.fp-panel-bloque[data-primero] { padding-top: 0; border-top: none; }
+.fp-panel-fila { display: flex; justify-content: flex-end; }
+.fp-panel-proveedor { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.fp-panel-proveedor-nombre { font-weight: var(--s-peso-fuerte); color: var(--s-tinta); flex: 1; }
+
+@media (max-width: 960px) {
+  .fp { grid-template-columns: minmax(0, 1fr); }
+  .fp-rejilla { grid-template-columns: minmax(0, 1fr); }
+  .fp-lado { position: static; }
+  .fp-pronto-lista li { grid-template-columns: auto minmax(0, 1fr); }
+  .fp-pronto-detalle { grid-column: 2; }
+}
