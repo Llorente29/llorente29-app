@@ -259,7 +259,7 @@ export async function leerCargosBanco(accountId: string, companyId: string, desd
   })
 }
 
-export interface OtroFicha extends OtroParaLibro { ejercicio: number; cobroFecha: string | null; cobroMedio: string | null; cobroVence: string | null; cobroDatos: string | null; creadoPor: string | null; /** REC1 · Traído de ERP10 (con su número de allí). */ deErp10: boolean }
+export interface OtroFicha extends OtroParaLibro { ejercicio: number; cobroFecha: string | null; cobroMedio: string | null; cobroVence: string | null; cobroDatos: string | null; creadoPor: string | null; /** REC1 · Traído de ERP10: su clave de allí (el número de ERP10 se enseña al lado del de Sumied). */ erp10: { ejercicio: number; actividad: number; numero: number } | null }
 
 /** Los otros ingresos o gastos del periodo, con sus líneas. En una base sin la 0745, ninguno. */
 export async function leerOtros(accountId: string, companyId: string, tipo: 'ingreso' | 'gasto', desde: string, hasta: string): Promise<OtroFicha[]> {
@@ -280,7 +280,7 @@ export async function leerOtros(accountId: string, companyId: string, tipo: 'ing
   for (const l of (ls ?? []) as Fila[]) porM.set(String(l.movimiento_id), [...(porM.get(String(l.movimiento_id)) ?? []), l])
   return ms.map((m) => ({
     id: String(m.id), ejercicio: Number(m.ejercicio), numero: Number(m.numero), fecha: String(m.fecha), actividadId: txt(m.actividad_id),
-    tercero: txt(m.tercero_nombre) ?? '', nif: txt(m.tercero_nif) ?? '', cobroFecha: txt(m.cobro_fecha), cobroMedio: txt(m.cobro_medio), cobroVence: txt(m.cobro_vence), cobroDatos: txt(m.cobro_datos), creadoPor: txt(m.creado_por_nombre), deErp10: traidos.has(String(m.id)),
+    tercero: txt(m.tercero_nombre) ?? '', nif: txt(m.tercero_nif) ?? '', cobroFecha: txt(m.cobro_fecha), cobroMedio: txt(m.cobro_medio), cobroVence: txt(m.cobro_vence), cobroDatos: txt(m.cobro_datos), creadoPor: txt(m.creado_por_nombre), erp10: traidos.get(String(m.id)) ?? null,
     lineas: (porM.get(String(m.id)) ?? []).map((l) => ({ grupo: String(l.grupo), concepto: String(l.concepto ?? ''), importe: cent(l.importe as number) })),
   }))
 }

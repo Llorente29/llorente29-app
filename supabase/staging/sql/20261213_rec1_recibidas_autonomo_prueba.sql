@@ -39,6 +39,8 @@ begin
   insert into public.company_activity (id, account_id, company_id, kind, cnae_version, description, is_main, erp10_number, vat_regime, income_group, expense_group)
   values ('c0e2ec01-0000-4000-8000-0000000000a1', a, emp, 'professional', '2025', 'ACTIVIDAD DE PRUEBA REC1',
           not exists (select 1 from public.company_activity where company_id = emp and is_main), null, 'general', '01', '18');
+  insert into public.company_activity (id, account_id, company_id, kind, cnae_version, description, is_main, erp10_number, vat_regime, income_group, expense_group)
+  values ('c0e2ec01-0000-4000-8000-0000000000a2', a, emp, 'business', '2025', 'OTRA ACTIVIDAD DE PRUEBA REC1', false, null, 'general', '01', '16');
   insert into public.supplier (id, account_id, name, tax_id) values ('c0e2ec01-0000-4000-8000-0000000000b1', a, 'PROVEEDOR DE PRUEBA REC1 UNO', 'B00000901');
   insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source,
     tax_base_total, tax_total, grand_total, needs_review, created_by_name)
@@ -162,7 +164,18 @@ begin
      or not exists (select 1 from public.conta_otro_movimiento where company_id = emp and fecha = '2026-11-15' and numero = 3) then
     raise exception 'PRUEBA REC1 · 3b: %', r;
   end if;
-  raise notice 'REC1 · 3b · otros gastos: el de a mano se casa; un número ocupado coge el siguiente y se dice ✓';
+  -- Una recibida de OTRA actividad de ERP10 con un número que ya tiene otra de ese año en los libros: coge el siguiente libre
+  -- y la clave de ERP10 se queda con el suyo (la pantalla enseña los dos).
+  r := public.conta_estimacion_traer_erp10(emp,
+    '[{"ejercicio":2026,"actividad":5,"numero":1,"fecha":"2026-11-03","proveedor":"PROVEEDOR DE PRUEBA REC1 DOS","nif":"00000000T","factura":"PR-9","grupo":"16","tramos":[{"base":10,"pct":21,"cuota":2.1}],"recargo":0,"retencion":null,"total":12.1,"pagada":null,"importe_pagado":null}]'::jsonb,
+    '[]'::jsonb, '[{"numero":1,"actividad_id":"c0e2ec01-0000-4000-8000-0000000000a1"},{"numero":5,"actividad_id":"c0e2ec01-0000-4000-8000-0000000000a2"}]'::jsonb, false, 'Prueba REC1');
+  if (r -> 'recibidas' ->> 'renumeradas')::int <> 1 or (r -> 'recibidas' ->> 'nuevas')::int <> 1
+     or (select g.numero from public.conta_estimacion_grupo g join public.supplier_invoice si on si.id = g.documento_id where si.company_id = emp and si.invoice_number = 'PR-9') <> 3
+     or (select k.numero from public.conta_estimacion_erp10 k join public.supplier_invoice si on si.id = k.documento_id where si.company_id = emp and si.invoice_number = 'PR-9') <> 1
+     or r -> 'avisos' ->> 0 not like 'Recibida n.º 1 del 2026 (actividad 5): en los libros de Sumied lleva el número 3 (el 1 ya lo tiene otra de ese año)%' then
+    raise exception 'PRUEBA REC1 · 3b · recibida renumerada: %', r;
+  end if;
+  raise notice 'REC1 · 3b · otros gastos: el de a mano se casa; un número ocupado coge el siguiente y se dice; lo mismo en una recibida de otra actividad ✓';
 end $$;
 
 -- 4 · Guardar con su cargo del banco

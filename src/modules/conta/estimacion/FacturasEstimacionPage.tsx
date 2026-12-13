@@ -554,7 +554,10 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                         <td>{x.numero}</td><td className="au-corta">{x.tercero}</td>
                         <td className="au-corta">{g ? nombreGrupo(g) : <span className="au-chip" data-tono="mal">Sin grupo</span>}</td>
                         <td className="au-num">{eur(x.total)}</td>
-                        {!emitidas && <td>{x.recibida?.origen ? <span className="au-chip" data-tono={x.recibida.origen === 'erp10' ? 'az' : 'gris'} title={`${TEXTO_ORIGEN[x.recibida.origen]}${x.recibida.archivo ? `: ${x.recibida.archivo}` : ''}`}>{CORTO_ORIGEN[x.recibida.origen]}</span> : null}</td>}
+                        {/* REC1 · Lo traído de ERP10 lleva al lado su número de allí (el de Sumied está en «Número»): se busca por los dos. */}
+                        {!emitidas && <td>{x.recibida?.origen ? <span className="au-chip" data-tono={x.recibida.origen === 'erp10' ? 'az' : 'gris'}
+                          title={`${TEXTO_ORIGEN[x.recibida.origen]}${x.recibida.archivo ? `: ${x.recibida.archivo}` : ''}${x.recibida.erp10 ? `: n.º ${x.recibida.erp10.numero} del ${x.recibida.erp10.ejercicio}, actividad ${x.recibida.erp10.actividad}` : ''}`}>
+                          {CORTO_ORIGEN[x.recibida.origen]}{x.recibida.erp10 ? ` ${x.recibida.erp10.numero}` : ''}</span> : null}</td>}
                         <td>{estadoDe(x) === 'guardada'
                           ? <span className="au-chip" data-tono="gris" title={p ? `${emitidas ? 'Corregida' : 'Guardada'}${p.quien ? ` por ${p.quien}` : ''}${p.cuando ? ` el ${fechaEs(p.cuando.slice(0, 10))}` : ''}` : 'Emitida en Facturación: entra sola en el libro'}>Guardada</span>
                           : !emitidas && !pareceFactura(x).si ? <span className="au-chip" data-tono="rev" title={`Propuesta, y quizá no es una factura: ${pareceFactura(x).porque}`}>¿Factura?</span>

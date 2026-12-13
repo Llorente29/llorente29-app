@@ -93,7 +93,7 @@ declare
   v_ya uuid; v_inv uuid; v_sup uuid; v_mov uuid; v_guardada boolean; v_conc text; v_imp numeric;
   v_ret_id uuid; v_ret_ids uuid[]; v_ret_imp numeric; v_ret_nota text; v_pag date;
   v_avisos jsonb := '[]'::jsonb;
-  n_nuevas int := 0; n_casadas int := 0; n_ya int := 0; n_mal int := 0; n_prov int := 0;
+  n_nuevas int := 0; n_casadas int := 0; n_ya int := 0; n_mal int := 0; n_prov int := 0; n_renum int := 0;
   o_nuevos int := 0; o_ya int := 0; o_casados int := 0; o_renum int := 0; o_mal int := 0; v_numero int;
   v_res jsonb;
 begin
@@ -166,9 +166,21 @@ begin
       if v_ya is not null then
         v_guardada := exists (select 1 from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = v_ya);
         if not v_guardada then
+          -- Su número en los libros: el de ERP10 si está libre ese año en Sumied; si no (ERP10 numera por actividad y Sumied por
+          -- empresa), el siguiente libre, y se dice. El de ERP10 se queda en conta_estimacion_erp10 y la pantalla los enseña juntos.
+          perform 1 from public.company where id = p_company for update;
+          v_numero := (r->>'numero')::int;
+          if exists (select 1 from public.conta_estimacion_grupo g join public.supplier_invoice si on si.id = g.documento_id
+                      where g.company_id = p_company and g.documento = 'recibida' and g.numero = v_numero
+                        and extract(year from si.invoice_date) = extract(year from v_fecha)) then
+            select coalesce(max(g.numero), 0) + 1 into v_numero from public.conta_estimacion_grupo g join public.supplier_invoice si on si.id = g.documento_id
+             where g.company_id = p_company and g.documento = 'recibida' and extract(year from si.invoice_date) = extract(year from v_fecha);
+            n_renum := n_renum + 1;
+            v_avisos := v_avisos || to_jsonb(format('Recibida %s: en los libros de Sumied lleva el número %s (el %s ya lo tiene otra de ese año); se ven los dos juntos.', v_num, v_numero, r->>'numero'));
+          end if;
           insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, actividad_id, grupo, numero,
             cobro_fecha, cobro_importe, cobro_datos, cambiado_en, cambiado_por, cambiado_por_nombre)
-          values (v_account, p_company, 'recibida', v_ya, v_act, v_grupo, (r->>'numero')::int,
+          values (v_account, p_company, 'recibida', v_ya, v_act, v_grupo, v_numero,
             v_pag, case when v_pag is not null then coalesce(nullif(r->>'importe_pagado', '')::numeric, v_total) end,
             case when v_pag is not null then 'Pagada en ERP10' end, now(), auth.uid(), coalesce(v_quien, 'ERP10'));
         end if;
@@ -204,6 +216,18 @@ begin
         end if;
       end if;
 
+      -- Su número en los libros: el de ERP10 si está libre ese año en Sumied; si no (ERP10 numera por actividad y Sumied por
+      -- empresa), el siguiente libre, y se dice. El de ERP10 se queda en conta_estimacion_erp10 y la pantalla los enseña juntos.
+      perform 1 from public.company where id = p_company for update;
+      v_numero := (r->>'numero')::int;
+      if exists (select 1 from public.conta_estimacion_grupo g join public.supplier_invoice si on si.id = g.documento_id
+                  where g.company_id = p_company and g.documento = 'recibida' and g.numero = v_numero
+                    and extract(year from si.invoice_date) = extract(year from v_fecha)) then
+        select coalesce(max(g.numero), 0) + 1 into v_numero from public.conta_estimacion_grupo g join public.supplier_invoice si on si.id = g.documento_id
+         where g.company_id = p_company and g.documento = 'recibida' and extract(year from si.invoice_date) = extract(year from v_fecha);
+        n_renum := n_renum + 1;
+        v_avisos := v_avisos || to_jsonb(format('Recibida %s: en los libros de Sumied lleva el número %s (el %s ya lo tiene otra de ese año); se ven los dos juntos.', v_num, v_numero, r->>'numero'));
+      end if;
       insert into public.supplier_invoice (account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source,
         issuer_name, issuer_tax_id, tax_base_total, tax_total, surcharge_total, grand_total, withholding_amount, withholding_rate_id,
         needs_review, notes, created_by_name)
@@ -220,7 +244,7 @@ begin
         from jsonb_array_elements(coalesce(r->'tramos', '[]'::jsonb)) x where coalesce(nullif(x->>'base', '')::numeric, 0) <> 0;
       insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, actividad_id, grupo, numero,
         cobro_fecha, cobro_importe, cobro_datos, cambiado_en, cambiado_por, cambiado_por_nombre)
-      values (v_account, p_company, 'recibida', v_inv, v_act, v_grupo, (r->>'numero')::int,
+      values (v_account, p_company, 'recibida', v_inv, v_act, v_grupo, v_numero,
         v_pag, case when v_pag is not null then coalesce(nullif(r->>'importe_pagado', '')::numeric, abs(v_total)) end,
         case when v_pag is not null then 'Pagada en ERP10' end, now(), auth.uid(), coalesce(v_quien, 'ERP10'));
       insert into public.conta_estimacion_erp10 (account_id, company_id, tipo, ejercicio, actividad, numero, documento_id, como, traida_por_nombre)
@@ -262,7 +286,8 @@ begin
         continue;
       end if;
       -- Su número: el de ERP10 si está libre en Sumied ese año; si no (ERP10 numera por actividad y Sumied por empresa, o
-      -- ya lo tiene uno apuntado aquí), el siguiente libre, y se dice. La clave de ERP10 se guarda igual.
+      -- ya lo tiene uno apuntado aquí), el siguiente libre, y se dice. El de ERP10 se queda en conta_estimacion_erp10 y la
+      -- pantalla los enseña juntos (para buscarlo por los dos).
       v_numero := (r->>'numero')::int;
       perform 1 from public.company where id = p_company for update;
       if exists (select 1 from public.conta_otro_movimiento m where m.company_id = p_company and m.tipo = 'gasto'
@@ -302,7 +327,7 @@ begin
   v_res := jsonb_build_object('ensayo', coalesce(p_ensayo, true),
     'actividades', jsonb_build_object('atadas', n_atadas, 'numeradas', n_numeradas, 'documentos_sin_atar', n_sin),
     'por_ejercicio', v_por,
-    'recibidas', jsonb_build_object('nuevas', n_nuevas, 'casadas', n_casadas, 'ya', n_ya, 'no_entran', n_mal, 'proveedores_nuevos', n_prov),
+    'recibidas', jsonb_build_object('nuevas', n_nuevas, 'casadas', n_casadas, 'ya', n_ya, 'no_entran', n_mal, 'proveedores_nuevos', n_prov, 'renumeradas', n_renum),
     'otros', jsonb_build_object('nuevos', o_nuevos, 'ya', o_ya, 'casados', o_casados, 'renumerados', o_renum, 'no_entran', o_mal),
     'avisos', v_avisos);
   return v_res || jsonb_build_object('texto', format('%s %s %s%s y %s %s%s.%s%s',

@@ -11,7 +11,9 @@
 //     factura se dice encima de la lista;
 //   · «Traer de ERP10»: primero lo que entraría (ensayo, con las actividades atadas por epígrafe y la que no se ata), después
 //     «Traer N», con la frase de la base (regla 8);
-//   · a 1366 la ficha se ve entera y la lista enseña 4 filas o más; a 1920, la ficha entera y las 5;
+//   · en el MARCO DE SUMIED (la prueba lo pone y lo comprueba; si no está, «marco equivocado»): a 1366 la ficha se ve entera
+//     y la lista enseña 4 filas o más; a 1920, la ficha entera y las 5. Con la barra de Folvy no se miden filas;
+//   · lo traído de ERP10 lleva su número de allí al lado del de Sumied («ERP10 1», «Traído de ERP10 · n.º 1»);
 //   · en «Otros gastos», lo traído dice «Traído de ERP10».
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad; lo de estimación se SIMULA en lo que lee el
 // navegador (staging no recibe nada; tampoco la función de ERP10). Todo inventado (T11). Capturas a 1366 y 1920 en
@@ -129,6 +131,16 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
     const fondo = Math.min(caja.bottom, window.innerHeight)
     return [...tb.querySelectorAll('tbody tr')].filter((f) => { const r = f.getBoundingClientRect(); return r.top >= caja.top && r.bottom <= fondo + 1 }).length
   })
+  // El marco de Sumied (el de la pantalla aprobada y el que ve el despacho): el núcleo, con su cinta y su ventana. La prueba lo
+  // pone ella (interruptor conta_nucleo, aspecto nuevo en el perfil, en el navegador y en la dirección) y lo comprueba antes de
+  // medir nada: si no está, falla diciendo «marco equivocado», no «3 filas». Sin el núcleo se pinta el marco de siempre (la
+  // barra de Folvy), y ahí no se miden filas.
+  const marcoDeSumied = async (donde: string) => {
+    const cinta = page.getByRole('tablist', { name: 'La cinta' })
+    const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
+    expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin la cinta de arriba; ¿la barra de Folvy?). No se mide la ficha ni las filas.`).toBe(true)
+    await expect(rec.getByLabel('Ficha de la factura'), `marco equivocado en ${donde}: la pantalla no está dentro de la ventana de Sumied`).toBeVisible()
+  }
   // Lo medido en cada captura, para el informe (no para la prueba): ficha entera y filas a la vista.
   const medir = async (que: string) => info.annotations.push({ type: 'medida', description: `${que}: ficha entera ${await fichaEntera() ? 'sí' : 'no'}, filas a la vista ${await aLaVista()}` })
 
@@ -136,7 +148,8 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   //     de su proveedor (18, el de la traída) y el pago casado con su cargo. Encima de la lista, lo que no es factura.
   for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
-    await page.goto(`/conta/estimacion/facturas-recibidas?empresa=${Q}`, { timeout: 30_000 })
+    await page.goto(`/conta/estimacion/facturas-recibidas?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+    await marcoDeSumied(`«Facturas recibidas» a ${ancho}`)
     const aviso = rec.locator('[data-prueba="aviso-propuesta"]')
     await expect(aviso).toContainText('leída del PDF factura-servicios-noviembre.pdf', { timeout: 40_000 })
     await expect(aviso).toContainText('Grupo: el de sus últimas facturas.')
@@ -145,7 +158,7 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
     await expect(rec.getByRole('textbox', { name: 'Datos del pago' })).toHaveValue('Cargo del banco del 22/11/2026: SERVICIOS DE EJEMPLO')
     await expect(rec.getByRole('combobox', { name: 'Medio de pago' })).toHaveValue('Domiciliación')
     await expect(lista.locator('tr', { hasText: 'SV-1120' }).getByTitle('Leída del PDF: factura-servicios-noviembre.pdf')).toHaveText('PDF')
-    await expect(lista.locator('tr', { hasText: 'SV-0904' }).getByTitle('Traída de ERP10')).toHaveText('ERP10')
+    await expect(lista.locator('tr', { hasText: 'SV-0904' }).getByTitle('Traída de ERP10: n.º 1 del 2026, actividad 1')).toHaveText('ERP10 1')
     await expect(lista.locator('tr', { hasText: 'SV-0904' })).toContainText('Guardada')
     await expect(lista.locator('tr', { hasText: 'TM-1031' }).getByTitle('De Compras')).toHaveText('Compras')
     await expect(lista.locator('tr', { hasText: 'BANCO DE EJEMPLO' })).toContainText('¿Factura?')
@@ -174,6 +187,7 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   // 4 · El papel sin número ni N.I.F.: «¿Es una factura?», con el camino a Documentos, a los dos anchos.
   for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
+    await marcoDeSumied(`«¿Es una factura?» a ${ancho}`)
     await lista.locator('tr', { hasText: 'BANCO DE EJEMPLO' }).click()
     await expect(rec.locator('[data-prueba="aviso-no-factura"]')).toContainText('no trae número de factura ni N.I.F. de quien la emite')
     await medir(`2_quiza-no-es-factura-${ancho}`)
@@ -216,9 +230,9 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   await page.setViewportSize({ width: 1366, height: 768 })
 
   // 7 · En «Otros gastos», lo traído lo dice.
-  await page.goto(`/conta/estimacion/otros-gastos?empresa=${Q}`, { timeout: 30_000 })
+  await page.goto(`/conta/estimacion/otros-gastos?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
   const og = page.locator('[data-prueba="otros-gasto"]')
-  await expect(og.getByLabel('Últimos gastos')).toContainText('Traído de ERP10', { timeout: 40_000 })
+  await expect(og.getByLabel('Últimos gastos')).toContainText('Traído de ERP10 · n.º 1', { timeout: 40_000 })
   await page.screenshot({ path: `${DIR}/5_otros-gastos-traido-1366.png` })
   console.log(info.annotations.filter((x) => x.type === 'medida').map((x) => `MEDIDA ${x.description}`).join('\n'))
 
