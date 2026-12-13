@@ -41,6 +41,8 @@ const nombreCara = (n: string) => (/^[+\d(]/.test(n.trim()) ? null : n)
 
 const escribiendo = () => {
   const a = document.activeElement
+  // CRM14 · Con un panel o el buscador abiertos encima, las teclas son suyas, no de la lista de debajo.
+  if (document.querySelector('[aria-modal="true"]')) return true
   return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a as HTMLElement).isContentEditable)
 }
 

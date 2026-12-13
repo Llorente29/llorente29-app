@@ -52,6 +52,14 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const [tostada, setTostada] = useState<{ ok: boolean; texto: string } | null>(null)
   const buscar = useRef<HTMLInputElement>(null)
   const nueva = useRef<HTMLInputElement>(null)
+  // CRM14 · «Nueva tarea» desde el buscador (?nueva=1): el cursor ya puesto en el campo de la tarea nueva.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    if (q.get('nueva') !== '1') return
+    nueva.current?.focus()
+    q.delete('nueva')
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`)
+  }, [])
 
   const decir = useCallback((ok: boolean, texto: string) => setTostada({ ok, texto }), [])
   useEffect(() => {
@@ -122,6 +130,8 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
     const tecla = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       const escribiendo = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
+      // CRM14 · Con un panel o el buscador abiertos encima (fuera de esta pantalla), las teclas son suyas.
+      if (document.querySelector('.crm-flotante [aria-modal="true"]')) return
       if (e.key === 'Escape') { if (escribiendo) t!.blur(); else if (abierta) setAbierta(null); return }
       if (escribiendo || e.metaKey || e.ctrlKey || e.altKey || abierta) return
       if (e.key === 'n') { e.preventDefault(); nueva.current?.focus() }

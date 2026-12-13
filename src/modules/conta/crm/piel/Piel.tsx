@@ -3,16 +3,24 @@
 // CRM09 · Las piezas de la identidad «Definitiva ronda 2» del CRM (aprobada por Julio el 12/12): el marco con el menú
 // propio del CRM (iconos de color con su nombre), la cabecera de cada pantalla, los totales, los chips, las filas de
 // atributos y los vacíos. Todas las pantallas del CRM van dentro de <MarcoCrm>, que pone la piel (piel.css).
-import { useEffect, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, RefreshCw, Sun, Users, type LucideIcon } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, RefreshCw, Sun, Users, type LucideIcon } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { entradasDelMenu, estaAbierta, type ColorCrm, type IconoCrm } from '@/modules/conta/crm/piel/navegacion'
 import { useForma, type Densidad, type Tema } from '@/modules/conta/crm/piel/forma'
 import { aDondeVolver, leerPantallaDeSumied } from '@/modules/conta/crm/piel/volver'
 import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
+import type { Hacer } from '@/modules/conta/crm/buscar/modelo'
 import './piel.css'
+
+// CRM14 · El buscador y lo que abre al lado: se cargan al abrirlos (no pesan en la primera carga del CRM).
+const Buscador = lazy(() => import('@/modules/conta/crm/buscar/Buscador'))
+const PanelFicha = lazy(() => import('@/modules/conta/crm/buscar/PanelFicha'))
+const PanelPersona = lazy(() => import('@/modules/conta/crm/equipo/PanelPersona'))
 
 const ICONOS: Record<IconoCrm, LucideIcon> = {
   hoy: Sun, bandeja: Inbox, tareas: CheckCircle2, fichas: Kanban, informes: BarChart3, equipo: Users, copia: RefreshCw,
@@ -54,6 +62,27 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
     document.title = nombrePantalla ? `${nombrePantalla} · ${MARCA_CRM.nombre} · Sumied` : `${MARCA_CRM.nombre} · Sumied`
     return () => { document.title = antes }
   }, [nombrePantalla, enVentana])
+  // CRM14 · Ctrl K (⌘K en Mac) abre el buscador desde cualquier pantalla del CRM, también escribiendo en un campo.
+  const { accountId: cuenta } = useCuentaConta()
+  const navegar = useNavigate()
+  const [buscando, setBuscando] = useState(false)
+  const [abierto, setAbierto] = useState<{ ficha: string } | { persona: string } | null>(null)
+  const equipoQ = useEquipo(buscando || abierto ? cuenta : null)
+  useEffect(() => {
+    if (enVentana) return
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscando((v) => !v) }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [enVentana])
+  const hacer = (h: Hacer) => {
+    setBuscando(false)
+    if ('ruta' in h) navegar(h.ruta)
+    else if ('ficha' in h) setAbierto({ ficha: h.ficha })
+    else if ('persona' in h) setAbierto({ persona: h.persona })
+  }
+  const personaAbierta = abierto && 'persona' in abierto ? equipoQ.equipo.find((p) => p.clave === abierto.persona) ?? null : null
   const grupo = (g: 'trabajo' | 'despacho') => entradas.filter((e) => e.grupo === g).map((e) => {
     const n = cifras?.[e.id]
     return (
@@ -69,6 +98,9 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
       <nav className="crm-lado" aria-label={`Menú del ${MARCA_CRM.nombre}`}>
         <Link to={volver} className="crm-volver"><ArrowLeft size={14} aria-hidden />Volver a Sumied</Link>
         <div className="crm-marca"><span className="crm-marca-letra" aria-hidden>{MARCA_CRM.nombre[0]}</span><span className="crm-marca-nombre">{MARCA_CRM.nombre}</span><span className="crm-marca-pie">de Sumied</span></div>
+        <button type="button" className="crm-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K">
+          <Search size={15} aria-hidden /><span className="crm-buscar-texto">Buscar o hacer…</span><kbd className="crm-buscar-tecla">Ctrl K</kbd>
+        </button>
         {grupo('trabajo')}
         <div className="crm-nav-titulo">Despacho</div>
         {grupo('despacho')}
@@ -81,6 +113,13 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
         </section>
       </nav>
       <div className="crm-principal">{children}</div>
+      {cuenta && (buscando || abierto) && (
+        <Suspense fallback={null}>
+          {buscando && <Buscador cuenta={cuenta} base="/conta" volver={volver} equipo={equipoQ.equipo} alHacer={hacer} alCerrar={() => setBuscando(false)} />}
+          {abierto && 'ficha' in abierto && <PanelFicha cuenta={cuenta} id={abierto.ficha} base="/conta" equipo={equipoQ.equipo} alCerrar={() => setAbierto(null)} />}
+          {personaAbierta && <PanelPersona p={personaAbierta} equipo={equipoQ.equipo} alCerrar={() => setAbierto(null)} alAbrir={(clave) => setAbierto({ persona: clave })} />}
+        </Suspense>
+      )}
     </div></div>
   )
 }

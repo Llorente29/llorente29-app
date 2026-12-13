@@ -240,3 +240,15 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
 .crm-piel[data-tema='oscuro'] input, .crm-piel[data-tema='oscuro'] select, .crm-piel[data-tema='oscuro'] textarea {
   background: var(--crm-suave); color: var(--crm-tinta); border-color: var(--crm-linea-2);
 }
+
+/* CRM14 · «Buscar o hacer…» con su tecla, bajo la marca (maqueta «Definitiva ronda 2»). */
+.crm-buscar { display: flex; align-items: center; gap: 6px; width: 100%; height: 34px; margin: 0 0 8px; padding: 0 6px 0 9px; border: 1px solid var(--crm-linea);
+  border-radius: 7px; background: var(--crm-fondo); color: var(--crm-apoyo); font: inherit; font-size: var(--s-t-s); cursor: pointer; text-align: left; }
+.crm-buscar:hover { border-color: var(--crm-linea-2); color: var(--crm-tinta); }
+.crm-buscar-texto { flex: 1; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crm-piel .crm-buscar-tecla { flex: none; display: inline-block; min-width: 0; background: transparent; color: inherit; padding: 1px 4px; border: 1px solid var(--crm-linea); border-radius: 4px; font: 500 10px/1.4 var(--s-letra); letter-spacing: 0; }
+@media (max-width: 900px) {
+  /* Sin la tecla (en el móvil no hay Ctrl), pero con su nombre: nada de iconos sin nombre. */
+  .crm-buscar { width: auto; flex: none; margin: 0 4px 0 0; }
+  .crm-piel .crm-buscar-tecla { display: none; }
+}
