@@ -1,8 +1,8 @@
 {
- "_que": "CRM15 · Personas del equipo (0815) · contexto escrito a mano: solo añade (una tabla, funciones nuevas y una política en storage.objects); no toca filas ni objetos que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-13T08:40Z",
+ "_que": "CRM16 · Departamentos (0905) · contexto escrito a mano: solo añade (dos tablas, una columna que admite nulos en conta_crm_persona y funciones nuevas); no toca filas ni objetos que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-13T09:06Z",
  "tanda": {
-  "supabase/migrations/20261213T0815_crm15_personas.sql": "87d011d505ca62afda93edab5ebd2da7"
+  "supabase/migrations/20261213T0905_crm16_departamentos.sql": "ed374be3b67759bac7e13c24820a7e3b"
  },
  "contexto": {
   "tablas": [],

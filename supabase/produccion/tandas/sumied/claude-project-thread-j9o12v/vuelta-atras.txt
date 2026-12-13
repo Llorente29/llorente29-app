@@ -1,4 +1,4 @@
-# CRM15 · la vuelta atrás (0815): quita la política de subir fotos, las funciones nuevas y la tabla de personas. Lo
-# que pasó de una persona a otra con una baja se queda donde está.
-cuenta: scripts/conta/produccion/cuentas/crm15-personas.sql
-supabase/vuelta-atras/20261213T0815_crm15_personas.down.sql
+# CRM16 · la vuelta atrás (0905): quita las funciones nuevas, la columna departamento_id y las dos tablas de
+# departamentos. Las personas creadas al ponerles departamento se quedan (son de CRM15).
+cuenta: scripts/conta/produccion/cuentas/crm16-departamentos.sql
+supabase/vuelta-atras/20261213T0905_crm16_departamentos.down.sql
