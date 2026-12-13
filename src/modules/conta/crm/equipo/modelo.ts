@@ -4,10 +4,12 @@
 // CRM15 · Las personas salen de conta_crm_personas (20261213T0815): las propias (con o sin usuario de Sumied), los
 // usuarios de Sumied, y las de Bitrix24 sin unir (se ven igual, sin acceso). Lo de Bitrix24 manda y no se cambia aquí.
 
+import { nombreDeRolEn, ROLES_DE_SERIE, type RolDef } from '@/modules/conta/crm/equipo/roles'
+
 export type GrupoEquipo = 'equipo' | 'baja' | 'desactivado' | 'sistema'
 
-/** El rol en el CRM (conta_crm_rol). */
-export type RolCrm = 'administrador' | 'encargado' | 'empleado' | 'lectura'
+/** El rol en el CRM (conta_crm_rol): la clave de uno de los roles del despacho (CRM17: de serie o propio). */
+export type RolCrm = string
 
 /** Los datos que se pueden escribir en Sumied (si Bitrix24 no los trae). */
 export type CampoPropio = 'nombre' | 'correo' | 'cargo' | 'movil' | 'foto'
@@ -141,15 +143,12 @@ export function companeros(equipo: readonly PersonaEquipo[], p: Pick<PersonaEqui
 
 // ── CRM15 · Alta, cambios y baja ────────────────────────────────────────────────────────────────────────────────
 
-export const ROLES_CRM: readonly { rol: RolCrm; nombre: string; que: string }[] = [
-  { rol: 'administrador', nombre: 'Administrador', que: 'Ve y cambia todo, y monta el equipo.' },
-  { rol: 'encargado', nombre: 'Encargado', que: 'Ve y cambia lo suyo y lo de su equipo.' },
-  { rol: 'empleado', nombre: 'Empleado', que: 'Ve y cambia lo suyo.' },
-  { rol: 'lectura', nombre: 'Solo lectura', que: 'Lo ve todo y no cambia nada.' },
-]
+// CRM17 · Los roles salen de la base (conta_crm_roles, ver roles.ts); estos son los de serie, por si aún no han llegado.
+export const ROLES_CRM: readonly { rol: RolCrm; nombre: string; que: string }[] =
+  ROLES_DE_SERIE.map((r) => ({ rol: r.clave, nombre: r.nombre, que: r.que ?? '' }))
 
-export function nombreDeRol(rol: RolCrm | null | undefined): string {
-  return ROLES_CRM.find((r) => r.rol === rol)?.nombre ?? 'Sin rol'
+export function nombreDeRol(rol: RolCrm | null | undefined, roles?: readonly RolDef[]): string {
+  return nombreDeRolEn(roles, rol)
 }
 
 /** ¿Se puede cambiar este dato aquí? No si viene de Bitrix24, ni en una cuenta de sistema. */
