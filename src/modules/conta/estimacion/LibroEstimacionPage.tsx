@@ -9,7 +9,7 @@
 
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FileDown, FileSpreadsheet } from 'lucide-react'
+import { Download, FileDown, FileSpreadsheet } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -74,10 +74,14 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
       : { tono: 'mal', texto: 'No hay nada que bajar en este periodo: el libro está vacío.' })
   }
 
+  // El N.º de cada anotación, como la maqueta: las facturas, 1, 2, 3…; los otros, «O-» y su número.
+  let k = 0
+  const numeros = (libro?.anotaciones ?? []).map((a) => (a.origen === 'otro' ? `O-${a.numero}` : String(++k)))
+
   return (
     <div className="au" data-prueba={`libro-${tipo}`}>
       <section className="au-ventana" aria-label={titulo}>
-        <header className="au-cab">
+        <header className="au-cab au-libro-cab">
           <h1>{titulo}</h1>
           <span className="au-sepv" />
           <div className="au-seg" role="group" aria-label="Libro">
@@ -86,7 +90,8 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
           </div>
           <span className="au-esp" />
           <button type="button" className="au-hb" onClick={bajarPdf} disabled={!libro}><FileDown aria-hidden /> PDF</button>
-          <button type="button" className="au-hb" data-tipo="pri" onClick={bajarExcel} disabled={!libro}><FileSpreadsheet aria-hidden /> Excel</button>
+          <button type="button" className="au-hb" onClick={bajarExcel} disabled={!libro}><FileSpreadsheet aria-hidden /> Excel</button>
+          <button type="button" className="au-hb" data-tipo="pri" disabled title="Formato AEAT (el libro registro unificado de I.V.A. e I.R.P.F.): aún no está en Sumied"><Download aria-hidden /> Formato AEAT</button>
         </header>
         <div className="au-cuerpo">
           <div className="au-principal">
@@ -115,9 +120,9 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   {libro && libro.anotaciones.length === 0 && <tr><td colSpan={11} className="au-vacia">Sin anotaciones en {periodo}.</td></tr>}
                   {libro?.anotaciones.map((a, i) => (
                     <tr key={a.id}>
-                      <td className="au-num">{i + 1}</td>
+                      <td className="au-num" title={a.origen === 'otro' ? (tipo === 'ingresos' ? 'Otro ingreso' : 'Otro gasto') : undefined}>{numeros[i]}</td>
                       <td>{fechaEs(a.fecha)}</td>
-                      <td>{a.origen === 'otro' ? <span className="au-chip" data-tono="gris">{tipo === 'ingresos' ? 'Otro ingreso' : 'Otro gasto'} {a.numero}</span> : a.numero}</td>
+                      <td>{a.origen === 'otro' ? '—' : a.numero}</td>
                       <td className="au-corta" title={a.tercero || a.concepto}>{a.tercero || a.concepto}</td>
                       <td>{a.nif}</td>
                       <td className="au-num">{(a.actividadId && numAct.get(a.actividadId)) ?? ''}</td>
@@ -156,6 +161,12 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
               <div>
                 <h2>Por trimestre</h2>
                 {libro.porTrimestre.map((q) => <div className="au-lr" key={q.trimestre}><span>{q.trimestre}T</span><b>{eur(q.base)}</b></div>)}
+              </div>
+            )}
+            {libro && libro.propuestas.n > 0 && (
+              <div className="au-caja" data-tono="prop" data-prueba="libro-propuestas"><span className="au-ic">S</span>
+                <div><b>{libro.propuestas.n} {libro.propuestas.n === 1 ? 'factura propuesta' : 'facturas propuestas'} por Sumied</b> aún sin guardar ({eur(libro.propuestas.base)} € de base). Entran en el libro al guardarlas.{' '}
+                  <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(tipo === 'ingresos' ? CONTA.rutas.estExpedidas : CONTA.rutas.estRecibidas))}>Revisarlas</button></div>
               </div>
             )}
             {libro && libro.sinGrupo > 0 && (

@@ -1,0 +1,16 @@
+{
+ "_que": "AUT1b · contexto de producción de la tanda (1016), medido en SOLO LECTURA el 13/12 hacia las 10:40 (Madrid): existen las dos tablas a las que añade columnas (conta_estimacion_grupo, 0 filas; conta_otro_movimiento, 0 filas) y ninguna de las columnas nuevas (la única «numero» que hay es la de conta_otro_movimiento, del AUT1); no existen conta_estimacion_guardar ni conta_otro_guardar_entero; nada en el camino del pedido; la 1016 no está en el historial. La autónoma: directa_simplificada, 59 facturas emitidas, ninguna guardada aún en los libros.",
+ "medido": "2026-12-13T09:40Z",
+ "tanda": {
+  "supabase/migrations/20261213T1016_aut1b_guardar_y_cobro.sql": "9bc0aa6c8938665745ef876e17000232"
+ },
+ "contexto": {
+  "tablas": ["public.conta_estimacion_grupo", "public.conta_otro_movimiento"],
+  "funciones": [],
+  "filas": { "public.conta_estimacion_grupo": 0, "public.conta_otro_movimiento": 0 },
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

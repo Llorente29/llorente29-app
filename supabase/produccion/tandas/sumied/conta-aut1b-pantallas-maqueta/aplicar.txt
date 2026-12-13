@@ -1,0 +1,10 @@
+# AUT1b · Las pantallas de facturas de los autónomos, fieles a la maqueta aprobada (13/12). Rama conta/aut1b-pantallas-maqueta.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1016  Añade el número y el cobro / pago de cada factura guardada en los libros (conta_estimacion_grupo, columnas que
+#         admiten nulos), el vencimiento y los datos del cobro de los otros ingresos / gastos (conta_otro_movimiento), y
+#         dos funciones nuevas: conta_estimacion_guardar y conta_otro_guardar_entero. Solo añade: el analizador dice «sigue».
+#
+# Nada en el camino del pedido. Lo cuenta aut1b-guardar-y-cobro.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/aut1b-guardar-y-cobro.sql
+supabase/migrations/20261213T1016_aut1b_guardar_y_cobro.sql
