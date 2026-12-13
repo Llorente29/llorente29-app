@@ -1,0 +1,11 @@
+# BAN1 · «Revisar el banco» de los autónomos en estimación (13/12). Rama conta/ban1-revisar-el-banco.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1217  Añade tres tablas nuevas (conta_banco_regla_est, conta_banco_peticion, conta_banco_revision) y las funciones de
+#         la pantalla (pasada, procesar, deshacer, reglas y contador). Lo aprobado entra en el libro por las funciones de
+#         siempre (conta_otro_guardar_entero, conta_estimacion_guardar). Solo añade: el analizador dice «sigue».
+#
+# Nada en el camino del pedido. Ningún correo sale: «Pedir la factura» deja el correo preparado. Lo cuenta
+# ban1-revisar-el-banco.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/ban1-revisar-el-banco.sql
+supabase/migrations/20261213T1217_ban1_revisar_el_banco.sql

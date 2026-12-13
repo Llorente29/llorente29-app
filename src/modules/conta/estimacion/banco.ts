@@ -1,0 +1,321 @@
+// src/modules/conta/estimacion/banco.ts
+//
+// BAN1 (13/12) · «Revisar el banco» de un autónomo en estimación (maqueta aprobada de autónomos, #banco): lo puro.
+//   · en qué pestaña va cada movimiento (sin casar, por aprobar, aprobados por regla / a mano, apartados, facturas pedidas)
+//     según su revisión (conta_banco_revision; sin fila, sin casar);
+//   · lo que PROPONE Sumied para cada movimiento sin casar (★), con su porqué en palabras: es solo una propuesta; nada entra
+//     en el libro sin que una persona lo procese (decisión de Julio, 13/12);
+//   · el resumen antes de procesar (cuántos de cada acción, su importe y qué pasa con cada uno) y el correo de «Pedir la
+//     factura».
+// Sin red ni base: se prueba suelto (tests/unit/modules/conta/estimacion/banco.test.ts).
+
+import { eur, fechaEs } from './libro'
+
+export type Accion = 'gasto' | 'ingreso' | 'personal' | 'no_gasto' | 'no_ingreso' | 'pedir' | 'buscar' | 'aprobar'
+export type Estado = 'por_aprobar' | 'aprobado' | 'apartado' | 'pedida' | 'casado' | 'sin_casar'
+export type Pestana = 'sin-casar' | 'por-aprobar' | 'por-regla' | 'a-mano' | 'apartados' | 'pedidas' | 'reglas'
+
+export interface Movimiento {
+  id: string
+  fecha: string
+  /** En céntimos: negativo, un cargo; positivo, un abono. */
+  importe: number
+  concepto: string
+  cuentaId: string
+}
+
+export interface Revision {
+  movimientoId: string
+  estado: Estado
+  salida: string | null
+  fuente: 'persona' | 'regla' | 'sumied'
+  reglaId: string | null
+  otroId: string | null
+  documento: 'emitida' | 'recibida' | null
+  documentoIds: string[]
+  propuesta: Propuesta | null
+  porque: string
+  fueraMargen: boolean
+  peticionId: string | null
+  lote: string | null
+  quien: string | null
+  cuando: string
+}
+
+export interface Propuesta { salida?: string | null; grupo?: string | null; concepto?: string | null; actividad?: string | null; tercero?: string | null; nif?: string | null; destino?: 'otro' | 'recibida'; documento_id?: string | null }
+
+export interface Regla {
+  id: string
+  numero: number
+  contiene: string
+  signo: 'cargo' | 'abono'
+  aprueba: boolean
+  salida: 'gasto' | 'ingreso' | 'personal' | 'no_gasto' | 'no_ingreso'
+  grupo: string | null
+  concepto: string | null
+  importe: number | null
+  margen: number
+  aprobadaPor: string | null
+  aprobadaEn: string | null
+  creadaPor: string | null
+}
+
+/** Una factura del libro con la que se puede casar (recibida guardada o expedida). */
+export interface FacturaLibro { id: string; documento: 'emitida' | 'recibida'; fecha: string; numero: string; tercero: string; total: number; casada: boolean }
+
+export interface ReglaPropia { contiene: string; salida: Accion }
+
+/** Lo que propone Sumied para un movimiento sin casar. */
+export interface Sugerencia { accion: Accion; porque: string; grupo?: string; facturas?: string[]; documento?: 'emitida' | 'recibida' }
+
+// ── Las acciones, en palabras ───────────────────────────────────────────────────────────────────────────────────────
+
+export const ACCIONES_CARGO: readonly Accion[] = ['gasto', 'personal', 'no_gasto', 'pedir', 'buscar']
+export const ACCIONES_ABONO: readonly Accion[] = ['ingreso', 'no_ingreso', 'personal', 'buscar']
+
+export function textoAccion(a: Accion, cargo = true): string {
+  switch (a) {
+    case 'gasto': return 'Aprobar como gasto'
+    case 'ingreso': return 'Aprobar como ingreso'
+    case 'personal': return 'Es personal'
+    case 'no_gasto': return 'No es un gasto'
+    case 'no_ingreso': return 'No es un ingreso'
+    case 'pedir': return 'Pedir la factura'
+    case 'buscar': return 'Buscar la factura'
+    case 'aprobar': return cargo ? 'Aprobar como gasto' : 'Aprobar como ingreso'
+  }
+}
+
+/** La palabra corta de la barra de abajo («Aprobar 1 · No es gasto 1 · Personal 2…»). */
+export function textoCorto(a: Accion): string {
+  return ({ gasto: 'Aprobar', ingreso: 'Aprobar', aprobar: 'Aprobar', personal: 'Personal', no_gasto: 'No es gasto', no_ingreso: 'No es ingreso', pedir: 'Pedir factura', buscar: 'Buscar factura' } as const)[a]
+}
+
+/** Qué pasa con cada acción, para el resumen antes de procesar. */
+export function quePasa(a: Accion, para: string | null): string {
+  switch (a) {
+    case 'gasto': case 'ingreso': case 'aprobar': return 'Entran en el libro y en el 130, cada uno con su grupo, casados con su cargo.'
+    case 'personal': return 'Se apartan. No van al libro.'
+    case 'no_gasto': return 'Se apartan (impuestos, traspasos, préstamos…). No van al libro.'
+    case 'no_ingreso': return 'Se apartan (traspaso, devolución…). No van al libro.'
+    case 'pedir': return `Un solo correo${para ? ` a ${para}` : ''} con todos. El envío de correos aún no está activado: el correo queda preparado y cada cargo, marcado como pedido. Al llegar la factura, quedan «Por aprobar».`
+    case 'buscar': return 'Se casan con las facturas que ya están en el libro: solo las marca como pagadas. Si no hay ninguna, se quedan sin casar.'
+  }
+}
+
+// ── Las pestañas ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** La pestaña de un movimiento por su revisión (sin revisión o deshecho por una persona: sin casar). */
+export function pestanaDe(r: Revision | undefined): Pestana {
+  if (!r || r.estado === 'sin_casar' || r.estado === 'pedida') return 'sin-casar'
+  if (r.estado === 'por_aprobar' || r.estado === 'casado') return 'por-aprobar'
+  if (r.estado === 'aprobado') return r.fuente === 'regla' ? 'por-regla' : 'a-mano'
+  if (r.estado === 'apartado') return r.fuente === 'regla' ? 'por-regla' : 'apartados'
+  return 'sin-casar'
+}
+
+export interface Contadores { cargosSinGasto: { n: number; importe: number }; porAprobar: { n: number; importe: number }; abonosSinIngreso: { n: number; importe: number } }
+
+/** Los contadores de arriba, igual que conta_banco_est_contador (lo que leerá el 130). */
+export function contar(movs: readonly Movimiento[], revs: ReadonlyMap<string, Revision>): Contadores {
+  const c: Contadores = { cargosSinGasto: { n: 0, importe: 0 }, porAprobar: { n: 0, importe: 0 }, abonosSinIngreso: { n: 0, importe: 0 } }
+  for (const m of movs) {
+    const e = revs.get(m.id)?.estado ?? 'sin_casar'
+    if (m.importe < 0 && (e === 'sin_casar' || e === 'pedida')) { c.cargosSinGasto.n++; c.cargosSinGasto.importe -= m.importe }
+    if (m.importe < 0 && e === 'por_aprobar') { c.porAprobar.n++; c.porAprobar.importe -= m.importe }
+    if (m.importe > 0 && (e === 'sin_casar' || e === 'pedida' || e === 'por_aprobar')) { c.abonosSinIngreso.n++; c.abonosSinIngreso.importe += m.importe }
+  }
+  return c
+}
+
+// ── Lo que propone Sumied ───────────────────────────────────────────────────────────────────────────────────────────
+
+const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim()
+
+/**
+ * La clave de un concepto para «los próximos iguales» y «Hacer siempre así»: el trozo seguido de palabras de verdad más
+ * largo del concepto (sin números ni referencias), como mucho 40 letras. Tiene que ser un trozo SEGUIDO del concepto en
+ * mayúsculas, porque la base busca la regla con position(contiene in concepto). «YOIGO - FACTURA-YC2600 · XFERA MOVILES
+ * S.A» → «XFERA MOVILES S.A»; «ADEUDO TELEFONIA DE MUESTRA SA» → «TELEFONIA DE MUESTRA SA».
+ */
+export function claveConcepto(concepto: string): string {
+  const alto = concepto.toUpperCase()
+  const RUN = /[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ.,&'-]*(?: +[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ.,&'-]*)*/g
+  const letras = (t: string) => t.replace(/[^A-ZÁÉÍÓÚÜÑ]/g, '').length
+  const largo = (t: string) => [...(t.match(RUN) ?? [])].sort((x, y) => letras(y) - letras(x))[0] ?? ''
+  // El emisor suele ir en el primer trozo («SANITAS S A SEG. · Recibo entidad de previsión»): si ese trozo es de palabras
+  // (no una referencia con números), manda; si no, el trozo de palabras más largo de todo el concepto.
+  const primero = alto.split('·')[0]
+  const delPrimero = largo(primero)
+  let mejor = !/[0-9]/.test(primero) && letras(delPrimero) >= 4 ? delPrimero : largo(alto) || alto.trim()
+  mejor = mejor.replace(/^(ADEUDO|RECIBO|PAGO TARJ(ETA)?|COMPRA TARJ(ETA)?|TRANSF(ERENCIA)?\.? (A|DE)) +/, '')
+  if (mejor.length > 40) mejor = mejor.slice(0, 41).replace(/ +[^ ]*$/, '')
+  return mejor.replace(/[ .,&'-]+$/, '').trim() || alto.trim().slice(0, 40)
+}
+
+/**
+ * Quién manda un abono (el ordenante), leído del concepto: lo de después del «·» («TRANSFER INMEDIATA · AGENCIA DE
+ * MUESTRA SA») o lo de después de «TRANSF. DE» / «BIZUM DE» / «ABONO DE». Sin ordenante («TRASPASO», «BIZUM RECIBIDO ·
+ * BIZUM»), null. Es un trozo SEGUIDO del concepto en mayúsculas (la base busca la regla con position).
+ */
+export function ordenanteDe(concepto: string): string | null {
+  const alto = concepto.toUpperCase()
+  const RUN = /[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ.,&'-]*(?: +[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ.,&'-]*)*/g
+  const letras = (t: string) => t.replace(/[^A-ZÁÉÍÓÚÜÑ]/g, '').length
+  const GENERICO = /^(BIZUM|TRANSFERENCIA|TRANSFER|TRANSF|ABONO|INGRESO|RECIBIDO|RECIBIDA|INMEDIATA|SEPA|NOMINA)( |$)/
+  let resto: string | null = null
+  const punto = alto.indexOf('·')
+  if (punto >= 0) resto = alto.slice(punto + 1)
+  else {
+    const m = /^(TRANSF(ERENCIA)?\.?|BIZUM|ABONO|INGRESO) +(DE|DESDE) +/.exec(alto)
+    if (m) resto = alto.slice(m[0].length)
+  }
+  if (!resto) return null
+  const run = [...(resto.match(RUN) ?? [])].sort((x, y) => letras(y) - letras(x))[0]
+  if (!run || letras(run) < 3 || GENERICO.test(run.trim())) return null
+  let o = run.trim()
+  if (o.length > 60) o = o.slice(0, 61).replace(/ +[^ ]*$/, '')
+  return o.replace(/[ .,&'-]+$/, '') || null
+}
+
+/**
+ * La clave de una regla («los próximos iguales», «Hacer siempre así»). En un cargo, la del concepto. En un abono, atada al
+ * ordenante (Julio, 13/12): «TRANSFER INMEDIATA» sola casaría con todas las transferencias. Un abono sin ordenante no
+ * tiene clave: no se le ofrece la regla (null).
+ */
+export function claveRegla(concepto: string, cargo: boolean): string | null {
+  return cargo ? claveConcepto(concepto) : ordenanteDe(concepto)
+}
+
+const EMPRESA = /\b(S\.?L\.?U?|S\.?A\.?U?|S\.?L\.?P|SLU|SAU|SL|SA|S COOP|CB)\b/
+const R = {
+  cajero: /\b(CAJERO|REINTEGRO CAJ|RETIRADA (DE )?EFECTIVO|DISPOSICION EFECTIVO|ATM)\b/,
+  impuesto: /\b(AEAT|AGENCIA TRIBUTARIA|HACIENDA|I\.?R\.?P\.?F|MODELO \d{3}|IMPUESTO|AYTO|AYUNTAMIENTO|IBI)\b/,
+  traspaso: /\b(TRASPASO|TRANSFERENCIA ENTRE CUENTAS|ENTRE CUENTAS PROPIAS)\b/,
+  prestamo: /\b(PRESTAMO|PRES\.|CUOTA PRESTAMO|AMORTIZACION PRESTAMO)/,
+  ss: /\b(TESORERIA GENERAL|SEGURIDAD SOCIAL|TGSS|AUTONOMOS|RETA)\b/,
+  comision: /\b(COMISION|COMISIONES|MANTENIMIENTO CUENTA|ED\. EXTRACTO|EXTRACTO|CUOTA TARJETA|CUOTA MANTEN)\b/,
+  devolucion: /\b(DEVOLUCION|DEVOL)\b/,
+}
+
+/**
+ * Lo que propone Sumied para un movimiento SIN CASAR, con su porqué. Nada de esto entra en el libro: es la acción que
+ * sale ya puesta en la fila (★) y que una persona confirma o cambia antes de procesar. Si no hay nada razonable que
+ * decir, null (la fila sale igual, sin acción puesta: regla 7).
+ *   1. Una o varias facturas del libro, sin casar, que suman el importe: «Buscar la factura».
+ *   2. Lo que una persona ya hizo con el mismo concepto en otro movimiento (aprendido de lo aprobado o apartado).
+ *   3. Lo evidente por el concepto: cajero → personal; impuestos, traspasos y préstamos → no es un gasto; la Seguridad
+ *      Social → gasto 08; comisiones del banco → gasto 21; devoluciones de Hacienda → no es un ingreso.
+ *   4. Un cargo de una empresa (S.L., S.A.…) sin factura en el libro: «Pedir la factura».
+ */
+export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; hechas: readonly { clave: string; accion: Accion; fecha: string; grupo?: string }[] }): Sugerencia | null {
+  const cargo = m.importe < 0
+  const imp = Math.abs(m.importe)
+  const c = normal(m.concepto)
+  const doc: 'emitida' | 'recibida' = cargo ? 'recibida' : 'emitida'
+  const libres = o.facturas.filter((f) => f.documento === doc && !f.casada && Math.abs(diasEntre(f.fecha, m.fecha)) <= 120)
+  // 1 · Una factura del mismo importe, o dos del mismo tercero que suman el importe.
+  const una = libres.filter((f) => f.total === imp)
+  if (una.length === 1) {
+    const f = una[0]
+    return { accion: 'buscar', documento: doc, facturas: [f.id], porque: `Mismo importe (${eur(imp)} €) que la factura ${f.numero} de ${f.tercero}, que ya está en el libro: casarla solo la marca como ${cargo ? 'pagada' : 'cobrada'}.` }
+  }
+  const porTercero = new Map<string, FacturaLibro[]>()
+  for (const f of libres) porTercero.set(f.tercero, [...(porTercero.get(f.tercero) ?? []), f])
+  for (const [tercero, fs] of porTercero) {
+    if (fs.length < 2 || fs.length > 6) continue
+    const suma = fs.reduce((s, f) => s + f.total, 0)
+    if (suma === imp && primerasPalabras(tercero).some((p) => c.includes(p))) {
+      return { accion: 'buscar', documento: doc, facturas: fs.map((f) => f.id), porque: `Son las facturas ${fs.map((f) => f.numero).join(' y ')} de ${tercero}: suman ${eur(imp)} €, lo mismo que el ${cargo ? 'cargo' : 'abono'}.` }
+    }
+  }
+  // 2 · Lo que una persona ya hizo con el mismo concepto.
+  const clave = claveConcepto(m.concepto)
+  const antes = o.hechas.filter((h) => h.clave === clave && (cargo ? h.accion !== 'ingreso' && h.accion !== 'no_ingreso' : h.accion !== 'gasto' && h.accion !== 'no_gasto'))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha))[0]
+  if (antes && clave.length >= 4) {
+    return { accion: antes.accion, ...(antes.grupo ? { grupo: antes.grupo } : {}), porque: `Igual que el del ${fechaEs(antes.fecha)} con el mismo concepto, que se hizo así («${textoAccion(antes.accion, cargo)}»).` }
+  }
+  // 3 · Lo evidente por el concepto.
+  if (cargo) {
+    if (R.traspaso.test(c)) return { accion: 'no_gasto', porque: 'Traspaso entre cuentas: el dinero no sale de la titular; no es un gasto.' }
+    if (R.cajero.test(c)) return { accion: 'personal', porque: 'Retirada de efectivo en cajero, sin ticket: si no hay un gasto detrás, es personal.' }
+    if (R.impuesto.test(c)) return { accion: 'no_gasto', porque: 'Pago de un impuesto (Hacienda o el ayuntamiento): el IRPF y el IVA no son gasto del libro. Si es un tributo de la actividad, cámbialo a «Aprobar como gasto».' }
+    if (R.prestamo.test(c)) return { accion: 'no_gasto', porque: 'Cuota de un préstamo: la devolución del capital no es gasto; los intereses, si son de la actividad, sí.' }
+    if (R.ss.test(c)) return { accion: 'gasto', grupo: '08', porque: 'Recibo de la Seguridad Social (cuota de autónomos): gasto del grupo 08.' }
+    if (R.comision.test(c)) return { accion: 'gasto', grupo: '21', porque: 'Comisión del banco: gasto financiero del grupo 21, sin factura.' }
+    if (EMPRESA.test(c)) return { accion: 'pedir', porque: 'Cargo de una empresa y no hay ninguna factura suya en el libro: pídesela al cliente.' }
+    return null
+  }
+  if (R.devolucion.test(c) && R.impuesto.test(c)) return { accion: 'no_ingreso', porque: 'Abono de la Agencia Tributaria: es la devolución de un impuesto, no un ingreso de la actividad.' }
+  if (R.traspaso.test(c)) return { accion: 'no_ingreso', porque: 'Traspaso entre cuentas: no es un ingreso de la actividad.' }
+  return null
+}
+
+const primerasPalabras = (t: string) => normal(t).replace(/[^A-ZÑ ]/g, ' ').split(' ').filter((p) => p.length > 3 && !['EJEMPLO'].includes(p)).slice(0, 2)
+
+export function diasEntre(a: string, b: string): number {
+  return Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000)
+}
+
+// ── El resumen antes de procesar ────────────────────────────────────────────────────────────────────────────────────
+
+export interface Marcada { mov: Movimiento; accion: Accion }
+export interface LineaResumen { accion: Accion; cuantos: number; importe: number }
+
+/** Cuántos de cada acción y su importe, en el orden de la maqueta (aprobar, personal, no es, pedir, buscar). */
+export function resumir(marcadas: readonly Marcada[]): { lineas: LineaResumen[]; total: { cuantos: number; importe: number } } {
+  const orden: Accion[] = ['gasto', 'ingreso', 'aprobar', 'personal', 'no_gasto', 'no_ingreso', 'pedir', 'buscar']
+  const m = new Map<Accion, LineaResumen>()
+  for (const x of marcadas) {
+    const l = m.get(x.accion) ?? { accion: x.accion, cuantos: 0, importe: 0 }
+    l.cuantos++; l.importe += Math.abs(x.mov.importe); m.set(x.accion, l)
+  }
+  const lineas = orden.map((a) => m.get(a)).filter((l): l is LineaResumen => !!l)
+  return { lineas, total: { cuantos: marcadas.length, importe: lineas.reduce((s, l) => s + l.importe, 0) } }
+}
+
+/** «Hola, Marta:» con el nombre de pila de «APELLIDOS, NOMBRE» (como ERP10 guarda a los autónomos); si no, «Hola:». */
+export function saludo(razonSocial: string | null | undefined): string {
+  const r = (razonSocial ?? '').trim()
+  const nombre = r.includes(',') ? r.split(',').pop()!.trim() : ''
+  if (!nombre) return 'Hola:'
+  const bonito = nombre.toLowerCase().replace(/(^|\s)\p{L}/gu, (x) => x.toUpperCase())
+  return `Hola, ${bonito.split(' ')[0]}:`
+}
+
+export interface CargoPedido { fecha: string; proveedor: string; importe: number }
+
+/** El correo de «Pedir la factura»: asunto y cuerpo, tal cual le llega al autónomo. */
+export function correoPedir(o: { razonSocial: string | null; cuenta: string; despacho: string; cargos: readonly CargoPedido[] }): { asunto: string; cuerpo: string } {
+  const n = o.cargos.length
+  const asunto = n === 1 ? 'Nos falta 1 factura de tu banco' : `Nos faltan ${n} facturas de tu banco`
+  const lineas = o.cargos.map((c) => `  · ${fechaEs(c.fecha)} · ${c.proveedor} · ${eur(Math.abs(c.importe))} €`)
+  const cuerpo = [
+    saludo(o.razonSocial), '',
+    `En tu ${o.cuenta} hay ${n === 1 ? 'este cargo del que' : 'estos cargos de los que'} no tenemos factura:`, '',
+    ...lineas, '',
+    'Responde a este correo con el PDF o una foto.',
+    'Si alguno no es un gasto del negocio, dínoslo y lo apartamos.', '',
+    'Un saludo,', o.despacho,
+  ].join('\n')
+  return { asunto, cuerpo }
+}
+
+/** El proveedor que se lee en el concepto del banco: sin la operación delante («ADEUDO», «PAGO TARJ», «TRANSF. A»…). */
+export function proveedorDelConcepto(concepto: string): string {
+  return normal(concepto).split('·')[0].replace(/^(ADEUDO|RECIBO|PAGO TARJ(ETA)?|PAGO|COMPRA TARJ(ETA)?|TRANSF(ERENCIA)?\.? (A|DE)|BIZUM (A|DE))\s+/, '').trim()
+}
+
+/** El trimestre (1 a 4) de un año: del día 1 al último. */
+export function trimestre(anio: number, t: 1 | 2 | 3 | 4): { desde: string; hasta: string } {
+  const m1 = (t - 1) * 3 + 1
+  const ultimo = new Date(Date.UTC(anio, m1 + 2, 0)).getUTCDate()
+  return { desde: `${anio}-${String(m1).padStart(2, '0')}-01`, hasta: `${anio}-${String(m1 + 2).padStart(2, '0')}-${ultimo}` }
+}
+
+/** El día que cae d días después ('YYYY-MM-DD'). */
+export function sumarDias(iso: string, d: number): string {
+  const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + d)
+  return t.toISOString().slice(0, 10)
+}

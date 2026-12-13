@@ -329,6 +329,8 @@ const EST_EXPEDIDAS = b('est.expedidas', 'Facturas expedidas', 'emitidas', R.est
 const EST_RECIBIDAS = b('est.recibidas', 'Facturas recibidas', 'recibidas', R.estRecibidas, undefined, { pestana: 'Introducción de facturas recibidas', dosLineas: true })
 const EST_OTROS_ING = b('est.otrosIngresos', 'Otros ingresos', 'cobros', R.estOtrosIngresos, undefined, { pestana: 'Introducción de otros ingresos', dosLineas: true })
 const EST_OTROS_GAS = b('est.otrosGastos', 'Otros gastos', 'pagos', R.estOtrosGastos, undefined, { pestana: 'Introducción de otros gastos', dosLineas: true })
+// BAN1 · «Revisar el banco» (maqueta aprobada de autónomos, #banco): su grupo propio, Banco, en Ingresos / Gastos.
+const EST_BANCO = b('est.banco', 'Revisar el banco', 'bancos', R.estBanco, undefined, { pestana: 'Revisar el banco', dosLineas: true })
 const EST_LIBRO_ING = b('est.libroIngresos', 'Ingresos', 'emitidas', R.estLibroIngresos, undefined, { pestana: 'Libro de ingresos' })
 const EST_LIBRO_GAS = b('est.libroGastos', 'Gastos', 'recibidas', R.estLibroGastos, undefined, { pestana: 'Libro de gastos' })
 
@@ -371,6 +373,7 @@ export const MODULOS: Modulo[] = [
         id: 'ingresos-gastos', etiqueta: 'Ingresos / Gastos', solo: 'estimacion', grupos: [
           { titulo: 'Facturas', botones: [EST_EXPEDIDAS, EST_RECIBIDAS] },
           { titulo: 'Sin factura', botones: [EST_OTROS_ING, EST_OTROS_GAS] },
+          { titulo: 'Banco', botones: [EST_BANCO] },
           { titulo: 'Otras', botones: [apagado('estEstimacionVentas', 'Estimación de ventas', 'calendario'), apagado('estTrabajadores', 'Trabajadores', 'personas'), apagado('estBloqueo', 'Bloqueo de movimientos', 'cierre')] },
         ],
       },

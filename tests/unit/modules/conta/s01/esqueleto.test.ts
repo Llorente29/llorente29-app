@@ -114,7 +114,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     // A22 · «Banco sin justificante»: en la barra de antes, dentro de Bancos › Movimientos; en el núcleo, su botón en Tesorería.
     sinJustificante: 'bancos.movimientos',
     // AUT1 · Autónomos en estimación: en la barra de antes, una pestaña de Contabilidad (solo con estimación).
-    estExpedidas: 'contabilidad.estimacion', estRecibidas: 'contabilidad.estimacion', estOtrosIngresos: 'contabilidad.estimacion', estOtrosGastos: 'contabilidad.estimacion',
+    estExpedidas: 'contabilidad.estimacion', estRecibidas: 'contabilidad.estimacion', estOtrosIngresos: 'contabilidad.estimacion', estOtrosGastos: 'contabilidad.estimacion', estBanco: 'contabilidad.estimacion',
     estLibroIngresos: 'contabilidad.estimacion', estLibroGastos: 'contabilidad.estimacion', estGruposIngresos: 'contabilidad.estimacion', estGruposGastos: 'contabilidad.estimacion',
   }
   it('las de CONTA.rutas, todas, con lo suyo', () => {

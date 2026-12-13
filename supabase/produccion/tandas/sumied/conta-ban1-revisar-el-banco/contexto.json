@@ -1,0 +1,16 @@
+{
+ "_que": "BAN1 · contexto de producción de la tanda (1217), medido en SOLO LECTURA el 13/12 hacia las 12:25 (Madrid): no existen conta_banco_regla_est, conta_banco_peticion ni conta_banco_revision, ni ninguna función conta_banco_est_*; la 1217 no está en el historial. Existen las tablas que lee y a las que escribe por sus funciones de siempre (bank_movement, 3.667 filas de todas las cuentas; conta_otro_movimiento, 0; conta_estimacion_grupo, 0). Nada en el camino del pedido. La autónoma de prueba: 117 movimientos del 01/11 al 12/12, 0 facturas recibidas.",
+ "medido": "2026-12-13T11:25Z",
+ "tanda": {
+  "supabase/migrations/20261213T1217_ban1_revisar_el_banco.sql": "749d36027b1243df4acec0c83d38aa9d"
+ },
+ "contexto": {
+  "tablas": ["public.bank_movement", "public.conta_otro_movimiento", "public.conta_estimacion_grupo"],
+  "funciones": [],
+  "filas": { "public.bank_movement": 3667, "public.conta_otro_movimiento": 0, "public.conta_estimacion_grupo": 0 },
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}
