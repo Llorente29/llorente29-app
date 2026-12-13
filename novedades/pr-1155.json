@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1155-1",
+  "pr": 1155,
+  "fecha": "2026-12-13T08:54:29Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "ya no hay «Añadir»; desde diciembre, el paso 3 «Revisar y emitir» enseña las facturas que se van a emitir, pide el visto bueno de la gestoría y, tras emitir, «Enviar N facturas a los clientes».",
+  "ruta": null
+ },
+ {
+  "id": "1155-2",
+  "pr": 1155,
+  "fecha": "2026-12-13T08:54:29Z",
+  "producto": "sumied",
+  "apartado": "Lo que falta decidir",
+  "frase": "cada cobro que no entra dice por qué, con «Completar la ficha», y un suplido se apunta con «Es un suplido recibido».",
+  "ruta": null
+ }
+]
