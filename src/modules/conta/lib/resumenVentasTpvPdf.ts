@@ -20,6 +20,8 @@
 //
 // jsPDF entra desde fuera (conDiezService pone el suyo; las pruebas, también).
 
+import { letrasSeguras } from '../../../../supabase/functions/_shared/pdfLetras'
+
 export type FacturaTpv = { hora: string; numero: number; canal: string; nif: string | null; base: number; cuota: number; total: number }
 export type CobroTpv = { concepto: string; cuenta: string; nombreCuenta: string | null; importe: number }
 export type DatosResumenTpv = {
@@ -81,7 +83,7 @@ export function resumenVentasTpvPdf(JsPDF: JsPdfCtor, d: DatosResumenTpv): Uint8
   const mal = comprobarResumenTpv(d)
   if (mal.length) throw new Error(`El resumen de ventas no cuadra con su asiento: ${mal.join('; ')}`)
 
-  const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+  const doc = letrasSeguras(new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }))
   const W = 210, H = 297, M = 16, ANCHO = W - 2 * M
   const color = (c: [number, number, number]) => doc.setTextColor(c[0], c[1], c[2])
   const relleno = (c: [number, number, number]) => doc.setFillColor(c[0], c[1], c[2])

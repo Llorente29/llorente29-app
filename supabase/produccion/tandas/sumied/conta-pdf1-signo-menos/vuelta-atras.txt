@@ -1,0 +1,4 @@
+# PDF1 · la vuelta atrás: las 54 facturas vuelven a apuntar a su PDF de antes (el del signo dibujado) y el documento de cada
+# asiento, al de antes (fuera el de un PDF rehecho), fuera los «PDF por rehacer» de su lote y el respaldo.
+cuenta: scripts/conta/produccion/cuentas/pdf1-anny-pdf-signo.sql
+supabase/vuelta-atras/20261213T1222_pdf1_pdf_de_las_54_por_rehacer.down.sql

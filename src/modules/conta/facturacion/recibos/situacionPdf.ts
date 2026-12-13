@@ -16,6 +16,7 @@
 import { INTER_400, INTER_600, INTER_700 } from '../../../../../supabase/functions/_shared/fuentes/sumied.ts'
 import { medidasDelLogo, tamanoDelLogo, type LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo.ts'
 import { comprobar, etiquetas, euros, fraseSinFicha, mesesEnPalabras, nombreMes, porcentaje, type ClienteDebe, type Situacion } from './situacion'
+import { letrasSeguras } from '../../../../../supabase/functions/_shared/pdfLetras'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JsPdfCtor = new (o: { unit: 'mm'; format: 'a4'; orientation: 'portrait' }) => any
@@ -50,7 +51,7 @@ const euros0 = (cent: number) => `${Math.round(cent / 100).toString().replace(/\
 export function situacionCobrosPdf(JsPDF: JsPdfCtor, s: Situacion, logo: LogoEmpresa | null): Uint8Array {
   const mal = comprobar(s)
   if (mal.length) throw new Error(`La situación de cobros no cuadra: ${mal.join('; ')}. No se hace el PDF.`)
-  const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+  const doc = letrasSeguras(new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' }))
   for (const [fichero, nombre, b64] of [['Inter-400.ttf', 'Inter', INTER_400], ['Inter-600.ttf', 'InterSemi', INTER_600], ['Inter-700.ttf', 'InterBold', INTER_700]] as const) {
     doc.addFileToVFS(fichero, b64); doc.addFont(fichero, nombre, 'normal')
   }

@@ -13,6 +13,7 @@
 import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import { COLUMNAS_EXPEDIDAS, COLUMNAS_RECIBIDAS, HOJAS, filaExpedidas, filaRecibidas, type AnotacionLibro } from '@/modules/conta/lib/libroRegistro'
+import { letrasSeguras } from '../../../../supabase/functions/_shared/pdfLetras'
 
 export type FilaTabla = (string | number | null)[]
 
@@ -99,7 +100,7 @@ export function excelLibroExpedidas(nombreFichero: string, expedidas: AnotacionL
 /** Un PDF sencillo y legible de una tabla (balance, PyG, sumas y saldos, mayor). */
 export function pdfTabla(nombreFichero: string, titulo: string, subtitulo: string, cabecera: string[], filas: FilaTabla[], anchos?: number[], pie?: string): boolean {
   if (!filas.length) return false
-  const doc = new jsPDF({ orientation: cabecera.length > 5 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' })
+  const doc = letrasSeguras(new jsPDF({ orientation: cabecera.length > 5 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' }))
   const ancho = doc.internal.pageSize.getWidth()
   const alto = doc.internal.pageSize.getHeight()
   const margen = 14

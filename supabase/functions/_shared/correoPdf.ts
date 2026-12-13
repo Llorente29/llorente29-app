@@ -12,6 +12,7 @@
 // en las pruebas, `jspdf`), como facturaVentaPdf.
 
 import { decodificar } from './liquidacionUber.ts'
+import { letrasSeguras } from './pdfLetras.ts'
 
 /** Una fila del correo: sus celdas, cada una con sus líneas (los <br> de dentro). */
 export type FilaCorreo = string[][]
@@ -79,7 +80,7 @@ const fechaMadrid = (s: string | null) => {
 export function pdfDelCorreo(Pdf: new (o?: Record<string, unknown>) => PdfMinimo, c: DatosPdfCorreo): Uint8Array {
   const filas = filasDelCorreo(c)
   if (!filas.length) throw new Error('El correo no tiene cuerpo: no hay nada que poner en el PDF.')
-  const doc = new Pdf({ unit: 'mm', format: 'a4' })
+  const doc = letrasSeguras(new Pdf({ unit: 'mm', format: 'a4' }))
   const X = 16, ANCHO = 178, ALTO = 297, PIE = 282, LINEA = 4.6
   let y = 18
   const letra = (estilo: 'normal' | 'bold', tam: number) => { doc.setFont('helvetica', estilo); doc.setFontSize(tam) }
