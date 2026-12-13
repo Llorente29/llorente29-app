@@ -12,7 +12,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { crearUsuarioSumied, guardarPersona, ponerDepartamento, subirFoto } from '@/modules/conta/crm/equipo/api'
 import { arbol, nombreConCamino, type Departamento } from '@/modules/conta/crm/equipo/departamentos'
-import { parecidaEnBitrix, ROLES_CRM, sinUnirDeBitrix, type PersonaEquipo, type RolCrm } from '@/modules/conta/crm/equipo/modelo'
+import { resumenRol, ROL_POR_DEFECTO } from '@/modules/conta/crm/equipo/roles'
+import { useRoles } from '@/modules/conta/crm/equipo/useRoles'
+import { parecidaEnBitrix, sinUnirDeBitrix, type PersonaEquipo, type RolCrm } from '@/modules/conta/crm/equipo/modelo'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 import { MINIMO_CLAVE, porQueNoValeLaClave } from '../../../../../supabase/functions/_shared/despacho.ts'
 
@@ -31,7 +33,8 @@ export default function PanelAlta({ cuenta, equipo, departamentos = [], alCerrar
   const [verFoto, setVerFoto] = useState<string | null>(null)
   const [acceso, setAcceso] = useState(false)
   const [clave, setClave] = useState('')
-  const [rol, setRol] = useState<RolCrm>('empleado')
+  const [rol, setRol] = useState<RolCrm>(ROL_POR_DEFECTO)
+  const { roles } = useRoles(cuenta)
   const [bitrix, setBitrix] = useState<string>('')
   const [departamento, setDepartamento] = useState<string>('')
   const nodos = useMemo(() => arbol(departamentos), [departamentos])
@@ -77,6 +80,7 @@ export default function PanelAlta({ cuenta, equipo, departamentos = [], alCerrar
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['crm', cuenta, 'equipo'] }),
         qc.invalidateQueries({ queryKey: ['crm', cuenta, 'departamentos'] }),
+        qc.invalidateQueries({ queryKey: ['crm', cuenta, 'roles'] }),
       ])
       const entra = numero !== null ? ` Entra en Sumied con el usuario ${numero} y la clave que has puesto.` : ''
       const unida = elegida ? ' Queda unida con su usuario de Bitrix24.' : ''
@@ -153,10 +157,10 @@ export default function PanelAlta({ cuenta, equipo, departamentos = [], alCerrar
               </label>
               <fieldset className="eq-roles">
                 <legend>Rol en el CRM</legend>
-                {ROLES_CRM.map((r) => (
-                  <label key={r.rol} className="eq-rol">
-                    <input type="radio" name="rol" checked={rol === r.rol} onChange={() => setRol(r.rol)} />
-                    <span><b>{r.nombre}</b> · {r.que}</span>
+                {roles.map((r) => (
+                  <label key={r.clave} className="eq-rol">
+                    <input type="radio" name="rol" checked={rol === r.clave} onChange={() => setRol(r.clave)} />
+                    <span><b>{r.nombre}</b> · {r.que || resumenRol(r)}</span>
                   </label>
                 ))}
               </fieldset>

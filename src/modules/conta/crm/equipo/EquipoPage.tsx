@@ -8,9 +8,10 @@
 // Bitrix24 y dar de baja (con el traspaso de lo suyo). Las bajas se ven en su bloque.
 // CRM16 · Dos pestañas: «Personas» y «Departamentos» (el árbol propio; ?pestana=departamentos la abre). Con
 // departamentos propios, cada persona sale en el suyo y los bloques siguen el orden del árbol.
+// CRM17 · Y «Roles» (?pestana=roles): qué ve y qué puede hacer cada rol.
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, Camera, CheckCircle2, Clock, Crown, FolderTree, KeyRound, Mail, Phone, Search, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
+import { Building2, Camera, CheckCircle2, Clock, Crown, FolderTree, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
@@ -19,9 +20,13 @@ import PanelPersona from '@/modules/conta/crm/equipo/PanelPersona'
 import PanelAlta from '@/modules/conta/crm/equipo/PanelAlta'
 import { leerDepartamentos, puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
 import DepartamentosVista, { type AvisoEquipo } from '@/modules/conta/crm/equipo/DepartamentosVista'
+import RolesVista from '@/modules/conta/crm/equipo/RolesVista'
+import { useRoles } from '@/modules/conta/crm/equipo/useRoles'
 import { ordenDeBloques } from '@/modules/conta/crm/equipo/departamentos'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
 import './equipo.css'
+
+type Pestana = 'personas' | 'departamentos' | 'roles'
 
 export default function EquipoPage() {
   const { accountId: cuenta } = useCuentaConta()
@@ -34,12 +39,15 @@ export default function EquipoPage() {
   const deps = useQuery({ queryKey: ['crm', cuenta, 'departamentos'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerDepartamentos(cuenta!) })
   const orden = useMemo(() => ordenDeBloques(deps.data?.propios ?? []), [deps.data?.propios])
   const bloques = useMemo(() => porDepartamento(lista, orden), [lista, orden])
-  const [pestana, setPestanaEstado] = useState<'personas' | 'departamentos'>(() =>
-    new URLSearchParams(window.location.search).get('pestana') === 'departamentos' ? 'departamentos' : 'personas')
-  const setPestana = (p: 'personas' | 'departamentos') => {
+  const [pestana, setPestanaEstado] = useState<Pestana>(() => {
+    const p = new URLSearchParams(window.location.search).get('pestana')
+    return p === 'departamentos' || p === 'roles' ? p : 'personas'
+  })
+  const roles = useRoles(cuenta)
+  const setPestana = (p: Pestana) => {
     setPestanaEstado(p)
     const u = new URL(window.location.href)
-    if (p === 'departamentos') u.searchParams.set('pestana', p); else u.searchParams.delete('pestana')
+    if (p !== 'personas') u.searchParams.set('pestana', p); else u.searchParams.delete('pestana')
     window.history.replaceState(window.history.state, '', u)
   }
   const personas = q.equipo.filter((p) => p.grupo === 'equipo')
@@ -75,7 +83,13 @@ export default function EquipoPage() {
             <Users size={15} aria-hidden />Personas <span className="eq-num">{personas.length}</span></button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'departamentos'} onClick={() => setPestana('departamentos')}>
             <FolderTree size={15} aria-hidden />Departamentos <span className="eq-num">{deps.data?.propios.length ?? 0}</span></button>
+          <button role="tab" className="eq-pestana" aria-selected={pestana === 'roles'} onClick={() => setPestana('roles')}>
+            <Shield size={15} aria-hidden />Roles <span className="eq-num">{roles.roles.length}</span></button>
         </div>
+
+        {pestana === 'roles' && cuenta && (
+          <RolesVista cuenta={cuenta} puedo={puedo} equipo={q.equipo} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />
+        )}
 
         {pestana === 'departamentos' && cuenta && (
           <DepartamentosVista cuenta={cuenta} puedo={puedo} equipo={q.equipo} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />

@@ -1,8 +1,9 @@
 {
- "_que": "CRM16 · Departamentos (0905) · contexto escrito a mano: solo añade (dos tablas, una columna que admite nulos en conta_crm_persona y funciones nuevas); no toca filas ni objetos que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-13T09:06Z",
+ "_que": "CRM17 · Roles y permisos (1035 añade, 1036 cambia) · contexto escrito a mano: añade conta_crm_rol_def y funciones nuevas; cambia en caliente, declarado en la cabecera con su prueba de staging, la comprobación de conta_crm_rol.rol (solo amplía), siete políticas de permisos y cinco funciones; no toca filas. Medido en producción (solo lectura, 13/12): 0 filas en conta_crm_rol. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-13T10:31Z",
  "tanda": {
-  "supabase/migrations/20261213T0905_crm16_departamentos.sql": "ed374be3b67759bac7e13c24820a7e3b"
+  "supabase/migrations/20261213T1035_crm17_roles.sql": "88de9438e750b5e0a770b0662da7c0ab",
+  "supabase/migrations/20261213T1036_crm17_permisos.sql": "cfa105f9928b123801447c8ed450c49a"
  },
  "contexto": {
   "tablas": [],
