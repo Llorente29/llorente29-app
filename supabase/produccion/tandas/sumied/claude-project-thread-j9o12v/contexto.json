@@ -3,7 +3,7 @@
  "medido": "2026-12-13T10:31Z",
  "tanda": {
   "supabase/migrations/20261213T1035_crm17_roles.sql": "88de9438e750b5e0a770b0662da7c0ab",
-  "supabase/migrations/20261213T1036_crm17_permisos.sql": "64e90d7e1a977213491cdfaaa8716f2b"
+  "supabase/migrations/20261213T1036_crm17_permisos.sql": "cfa105f9928b123801447c8ed450c49a"
  },
  "contexto": {
   "tablas": [],

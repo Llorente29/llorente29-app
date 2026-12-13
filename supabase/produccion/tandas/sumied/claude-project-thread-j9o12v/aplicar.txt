@@ -8,7 +8,9 @@
 #         políticas de ver/crear/cambiar de conta_crm_registro, de ver/cambiar de conta_crm_tarea y de ver de los
 #         resúmenes de informes, y _conta_crm_mi_rol, _conta_crm_puede, _conta_crm_tarea_permiso, _conta_crm_admin_de
 #         y conta_crm_persona_guardar. Con los roles de serie, quien no tiene rol ve y cambia lo mismo que antes.
-#         No cambia ninguna fila.
+#         No cambia ninguna fila. Guarda las cinco funciones de antes con _respaldar_funcion. Quitar la comprobación
+#         vieja de conta_crm_rol.rol (que solo admitía cuatro roles) cuenta como destruir: el real va con «autorizo»
+#         = 20261213T1036_crm17_permisos.sql (se pone otra más amplia en el mismo fichero).
 #
 # Nada en el camino del pedido. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/crm17-roles.sql

@@ -21,6 +21,13 @@
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261213T1036_crm17_permisos.down.sql.
 
+-- Las cinco funciones que se reemplazan, guardadas tal cual están (la vuelta atrás las restaura byte a byte).
+select public._respaldar_funcion('public._conta_crm_mi_rol()', '20261213T1036_crm17_permisos');
+select public._respaldar_funcion('public._conta_crm_puede(uuid,uuid,text,boolean)', '20261213T1036_crm17_permisos');
+select public._respaldar_funcion('public._conta_crm_tarea_permiso(uuid,boolean)', '20261213T1036_crm17_permisos');
+select public._respaldar_funcion('public._conta_crm_admin_de(uuid)', '20261213T1036_crm17_permisos');
+select public._respaldar_funcion('public.conta_crm_persona_guardar(uuid,uuid,jsonb)', '20261213T1036_crm17_permisos');
+
 -- ── 1 · El rol de una persona y el nivel ─────────────────────────────────────────────────────────────────────────
 -- El rol de una persona puede ser cualquiera del despacho (antes, solo los cuatro fijos).
 alter table public.conta_crm_rol drop constraint if exists conta_crm_rol_rol_check;
