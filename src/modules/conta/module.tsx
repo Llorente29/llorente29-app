@@ -115,6 +115,7 @@ import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import FacturasEstimacionPage from '@/modules/conta/estimacion/FacturasEstimacionPage'
 import OtrosEstimacionPage from '@/modules/conta/estimacion/OtrosEstimacionPage'
 import GruposEstimacionPage from '@/modules/conta/estimacion/GruposEstimacionPage'
+import RevisarBancoPage from '@/modules/conta/estimacion/RevisarBancoPage'
 import { SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
 import { baseDeDatos } from '@/services/versionApp'
 
@@ -307,6 +308,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.estRecibidas, element: enMarco(<FacturasEstimacionPage tipo="gastos" />, 'Facturas recibidas', true) },
     { path: CONTA.rutas.estOtrosIngresos, element: enMarco(<OtrosEstimacionPage tipo="ingreso" />, 'Otros ingresos', true) },
     { path: CONTA.rutas.estOtrosGastos, element: enMarco(<OtrosEstimacionPage tipo="gasto" />, 'Otros gastos', true) },
+    // BAN1 · «Revisar el banco» del autónomo (Ingresos / Gastos › Banco).
+    { path: CONTA.rutas.estBanco, element: enMarco(<RevisarBancoPage />, 'Revisar el banco', true) },
     { path: CONTA.rutas.estLibroIngresos, element: enMarco(<LibroEstimacionPage tipo="ingresos" />, 'Libro de ingresos', true) },
     { path: CONTA.rutas.estLibroGastos, element: enMarco(<LibroEstimacionPage tipo="gastos" />, 'Libro de gastos', true) },
     { path: CONTA.rutas.estGruposIngresos, element: enMarco(<GruposEstimacionPage tipo="ingresos" />, 'Grupos de ingresos', true) },

@@ -1,0 +1,4 @@
+# BAN1 · «Revisar el banco» de los autónomos en estimación. La 1217 solo añade (puede ir de verdad desde la rama: se puede
+# pasar dos veces). Su prueba, por los caminos (aprobar, deshacer, regla que aprueba, fuera de margen), en ROLLBACK.
+supabase/migrations/20261213T1217_ban1_revisar_el_banco.sql
+supabase/staging/sql/20261213_ban1_revisar_el_banco_prueba.sql

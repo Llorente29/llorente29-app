@@ -1,0 +1,550 @@
+// src/modules/conta/estimacion/RevisarBancoPage.tsx
+//
+// BAN1 (13/12) · Contabilidad › Ingresos / Gastos › Banco › «Revisar el banco» de un autónomo en estimación, fiel a la
+// maqueta aprobada (autónomos, #banco; capturas 25 a 36). El despacho repasa el banco para saber si falta algún gasto o
+// ingreso por meter (no es para cuadrar el saldo).
+//   · Arriba: la cuenta, el trimestre, «Modelo 130» (llega con el 130) e «Importar extracto»; los tres contadores (cargos
+//     sin gasto, por aprobar, abonos sin ingreso) y la regla dicha: nada entra en el libro ni en el 130 sin una persona.
+//   · Pestañas: Sin casar · Por aprobar · Aprobados por regla · Aprobados a mano · Apartados · Facturas pedidas · Reglas.
+//   · Sin casar, en bloque: cada fila con su casilla y su acción, con lo que propone Sumied ya puesto (★); la barra fija de
+//     abajo con «N marcados · importe», el recuento por acción y «Procesar N marcados…» (el único botón azul), que abre el
+//     resumen antes de confirmar; después, el resultado con Deshacer. El panel de la derecha, para ver o corregir una línea
+//     y «Hacer siempre así» (una regla que SOLO propone).
+//   · Al abrir, la pasada (lo seguro y las reglas: conta_banco_est_pasada). Cada botón confirma con lo hecho (regla 8) y
+//     ninguna pestaña esconde filas (regla 7).
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { CheckCircle2, Download, FileText, Info } from 'lucide-react'
+import { CONTA, rutaBancos, rutaConta } from '@/config/navegacion'
+import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
+import { leerGrupos } from '@/modules/conta/services/estimacionService'
+import { cambiarRegla, deshacer, guardarRegla, leerBanco, pasar, procesar, type DatosBanco, type LineaProcesar } from '@/modules/conta/services/bancoEstimacionService'
+import { eur, fechaEs, type Grupo } from './libro'
+import { esEstimacion } from './regimen'
+import { hoyTrimestre, useEstimacion } from './useEstimacion'
+import { SinEstimacion } from './SinEstimacion'
+import {
+  ACCIONES_ABONO, ACCIONES_CARGO, claveConcepto, contar, correoPedir, pestanaDe, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
+  type Accion, type Marcada, type Movimiento, type Pestana, type Revision, type Sugerencia,
+} from './banco'
+import { AprobarPropuesto, BuscarFactura, FichaAprobar, PedirFactura, ResumenProcesar, type Aprobacion } from './PanelesBanco'
+import './estimacion.css'
+import './banco.css'
+
+type Abierto =
+  | { que: 'resumen' }
+  | { que: 'ficha'; mov: Movimiento }
+  | { que: 'pedir'; movs: Movimiento[] }
+  | { que: 'buscar'; mov: Movimiento; inicial: string[] }
+  | { que: 'propuesto' }
+  | null
+
+const PESTANAS: { id: Pestana; nombre: string }[] = [
+  { id: 'sin-casar', nombre: 'Sin casar' }, { id: 'por-aprobar', nombre: 'Por aprobar' }, { id: 'por-regla', nombre: 'Aprobados por regla' },
+  { id: 'a-mano', nombre: 'Aprobados a mano' }, { id: 'apartados', nombre: 'Apartados' }, { id: 'pedidas', nombre: 'Facturas pedidas' }, { id: 'reglas', nombre: 'Reglas' },
+]
+const imp = (c: number) => `${c < 0 ? '−' : '+'}${eur(Math.abs(c))}`
+const Mono = ({ t }: { t: string }) => <span className="bn-mono" title={t}>{t}</span>
+const fechaCorta = (iso: string | null | undefined) => (iso ? fechaEs(iso.slice(0, 10)) : '')
+
+export default function RevisarBancoPage() {
+  const e = useEstimacion('gastos')
+  const navegar = useNavigate()
+  const despacho = useFeatureGate().account?.name ?? 'el despacho'
+  const hoy = hoyEnMadrid()
+  const anio = hoyTrimestre(hoy).anio
+  const [t, setT] = useState<1 | 2 | 3 | 4>(hoyTrimestre(hoy).trimestre)
+  const { desde, hasta } = trimestre(anio, t)
+  const [cuentaId, setCuentaId] = useState<string | null>(null)
+  const [pestana, setPestana] = useState<Pestana>('sin-casar')
+  const [vuelta, setVuelta] = useState(0)
+  const [pasada, setPasada] = useState<string | null>(null)
+  const pasadaHecha = useRef<string | null>(null)
+  const recargar = () => setVuelta((v) => v + 1)
+
+  // La pasada (lo seguro y las reglas), una vez por empresa y trimestre al abrir; después se lee.
+  const ambito = `${e.companyId}:${desde}`
+  const [listo, setListo] = useState<string | null>(null)
+  useEffect(() => {
+    if (!e.companyId || !e.datos || !esEstimacion(e.datos.regimen) || pasadaHecha.current === ambito) return
+    pasadaHecha.current = ambito
+    // Sin «vivo»: la pasada se hace una vez por ámbito (pasadaHecha) y lo que diga se guarda siempre con su ámbito; si
+    // el efecto se limpiara antes de que conteste (otro render), la pantalla se quedaría leyendo para siempre.
+    pasar(e.companyId, desde, hasta).then((r) => { if (r && r.cambios > 0) setPasada(r.texto); setListo(ambito) },
+      (err: unknown) => { console.error('[revisar el banco] la pasada no ha salido', err); setListo(ambito) })
+  }, [e.companyId, e.datos, ambito, desde, hasta])
+
+  // Conservando lo leído mientras vuelve a leer lo mismo (después de procesar): la pantalla no se vacía y el resultado, con
+  // su «Deshacer», sigue a la vista (regla 8).
+  const r = useLeerConservando<DatosBanco>(e.accountId && e.companyId && listo === ambito ? () => leerBanco(e.accountId!, e.companyId!, desde, hasta) : null,
+    `${ambito}:banco:${listo === ambito ? 'listo' : 'esperando'}:${vuelta}`, `${ambito}:${listo === ambito ? 'listo' : 'esperando'}`)
+  const gi = useLeer<Grupo[]>(() => leerGrupos('ingresos'), 'grupos-ingresos')
+  const d = r.datos
+
+  if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
+  if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que="Revisar el banco" />
+
+  const cuenta = d?.cuentas.find((c) => c.id === cuentaId) ?? d?.cuentas[0] ?? null
+  return (
+    <div className="au au-in bn">
+      <div className="au-ventana">
+        <div className="au-cab bn-cab">
+          <h1>Revisar el banco</h1>
+          <select className="au-control bn-cuenta" aria-label="Cuenta del banco" value={cuenta?.id ?? ''} onChange={(x) => setCuentaId(x.target.value)} disabled={!d || d.cuentas.length === 0}>
+            {(d?.cuentas ?? []).map((c) => <option key={c.id} value={c.id}>{c.ultimos ? `··${c.ultimos}  ·  ` : ''}{c.nombre}</option>)}
+            {d && d.cuentas.length === 0 && <option value="">Sin cuentas del banco</option>}
+          </select>
+          <div className="au-seg" role="group" aria-label="Trimestre">
+            {([1, 2, 3, 4] as const).map((q) => <button key={q} type="button" aria-pressed={t === q} onClick={() => setT(q)}>{q}T</button>)}
+          </div>
+          <span className="au-esp" />
+          <button type="button" className="au-hb" disabled title="Llega con el Modelo 130: leerá estos contadores para avisar antes de presentar."><FileText aria-hidden="true" />Modelo 130 del {t}T</button>
+          <button type="button" className="au-hb" onClick={() => navegar(rutaBancos('subir'))}><Download aria-hidden="true" />Importar extracto</button>
+        </div>
+        {r.error && <div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{r.error}</div></div>}
+        {!d && !r.error && <div className="bn-cargando" aria-busy="true">Leyendo el banco…</div>}
+        {d && e.datos && e.companyId && (
+          <Cuerpo d={d} cuentaId={cuenta?.id ?? null} cuentaTexto={cuenta?.ultimos ? `cuenta ··${cuenta.ultimos}` : 'cuenta'} cuentaNombre={cuenta?.nombre ?? ''}
+            companyId={e.companyId} empresa={{ codigo: '', nombre: e.empresa?.razonSocial ?? e.empresa?.nombre ?? '' }} quien={e.quien ?? 'una persona del despacho'}
+            despacho={despacho} hoy={hoy} trimestreTxt={`${t}T`} anio={String(anio)} actividades={e.datos.actividades} gruposGastos={e.datos.grupos} gruposIngresos={gi.datos ?? []}
+            grupoPorDefecto={e.datos.reglas.actividadPorDefecto} pestana={pestana} setPestana={setPestana} pasada={pasada} quitarPasada={() => setPasada(null)}
+            recargar={recargar} navegar={navegar} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+interface PropsCuerpo {
+  d: DatosBanco; cuentaId: string | null; cuentaTexto: string; cuentaNombre: string; companyId: string; empresa: { codigo: string; nombre: string }; quien: string; despacho: string
+  hoy: string; trimestreTxt: string; anio: string; actividades: NonNullable<ReturnType<typeof useEstimacion>['datos']>['actividades']; gruposGastos: Grupo[]; gruposIngresos: Grupo[]
+  grupoPorDefecto: { id: string; grupoGastos: string | null; grupoIngresos: string | null } | null
+  pestana: Pestana; setPestana: (p: Pestana) => void; pasada: string | null; quitarPasada: () => void; recargar: () => void; navegar: (to: string) => void
+}
+
+function Cuerpo(p: PropsCuerpo) {
+  const { d, companyId } = p
+  const movs = useMemo(() => d.movimientos.filter((m) => !p.cuentaId || m.cuentaId === p.cuentaId), [d.movimientos, p.cuentaId])
+  const revs = d.revisiones
+  const cont = contar(movs, revs)
+  const por = (x: Pestana) => movs.filter((m) => pestanaDe(revs.get(m.id)) === x)
+  const sinCasar = por('sin-casar')
+  const porAprobar = movs.filter((m) => revs.get(m.id)?.estado === 'por_aprobar')
+  const casados = movs.filter((m) => revs.get(m.id)?.estado === 'casado').sort((a, b) => b.fecha.localeCompare(a.fecha))
+  const porRegla = por('por-regla')
+  const aMano = por('a-mano')
+  const apartados = por('apartados')
+  const pedidas = movs.filter((m) => { const r = revs.get(m.id); return r?.estado === 'pedida' || (r?.estado === 'por_aprobar' && r.propuesta?.destino === 'recibida') })
+
+  // Lo que propone Sumied para cada sin casar (★), aprendido también de lo que hizo una persona con el mismo concepto.
+  const hechas = useMemo(() => d.movimientos.flatMap((m) => {
+    const r = d.revisiones.get(m.id)
+    if (!r || r.fuente !== 'persona' || !['aprobado', 'apartado'].includes(r.estado) || !r.salida || r.salida === 'factura') return []
+    const g = r.otroId ? d.otros.get(r.otroId)?.grupo ?? undefined : undefined
+    return [{ clave: claveConcepto(m.concepto), accion: r.salida as Accion, fecha: m.fecha, ...(g ? { grupo: g } : {}) }]
+  }), [d])
+  const sugerencias = useMemo(() => new Map(sinCasar.map((m) => [m.id, proponer(m, { facturas: d.facturas, hechas })] as const)), [sinCasar, d.facturas, hechas])
+
+  const [acciones, setAcciones] = useState<Map<string, Accion>>(new Map())
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
+  const [elegido, setElegido] = useState<string | null>(null)
+  const [abierto, setAbierto] = useState<Abierto>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string; deshacer?: { lote?: string; movimientos?: string[] } } | null>(null)
+  const [para, setPara] = useState(d.correo ?? '')
+  const [extras, setExtras] = useState<Map<string, { grupo?: string; facturas?: string[]; documento?: 'emitida' | 'recibida'; concepto?: string; tercero?: string; nif?: string; actividad?: string | null; proximos?: number | null }>>(new Map())
+
+  const accionDe = (m: Movimiento): Accion | null => acciones.get(m.id) ?? sugerencias.get(m.id)?.accion ?? null
+  const marcadasL: Marcada[] = sinCasar.filter((m) => marcadas.has(m.id) && accionDe(m)).map((m) => ({ mov: m, accion: accionDe(m)! }))
+  const importeMarcado = marcadasL.reduce((s, x) => s + Math.abs(x.mov.importe), 0)
+  const recuento = new Map<string, number>()
+  for (const x of marcadasL) recuento.set(textoCorto(x.accion), (recuento.get(textoCorto(x.accion)) ?? 0) + 1)
+  const sel = sinCasar.find((m) => m.id === elegido) ?? sinCasar[0] ?? null
+
+  const grupoDe = (m: Movimiento): string | null => extras.get(m.id)?.grupo ?? sugerencias.get(m.id)?.grupo ?? (m.importe < 0 ? p.grupoPorDefecto?.grupoGastos : p.grupoPorDefecto?.grupoIngresos) ?? null
+  const nombreGrupo = (c: string | null | undefined, cargo: boolean) => (c ? `${c} ${(cargo ? p.gruposGastos : p.gruposIngresos).find((g) => g.codigo === c)?.descripcion ?? ''}`.trim() : 'sin grupo')
+
+  async function hacer(f: () => Promise<{ texto: string; deshacer?: { lote?: string; movimientos?: string[] } }>) {
+    setOcupado(true); setAviso(null)
+    try {
+      const x = await f()
+      setAviso({ tono: 'ok', texto: x.texto, deshacer: x.deshacer })
+      setAbierto(null); setMarcadas(new Set()); setAcciones(new Map()); setExtras(new Map())
+      p.recargar()
+    } catch (err) {
+      setAviso({ tono: 'mal', texto: err instanceof Error ? err.message : String(err) })
+    } finally { setOcupado(false) }
+  }
+
+  const linea = (m: Movimiento, a: Accion): LineaProcesar => {
+    const x = extras.get(m.id) ?? {}
+    const s = sugerencias.get(m.id)
+    const base: LineaProcesar = { movimiento: m.id, accion: a }
+    if (a === 'gasto' || a === 'ingreso') return { ...base, grupo: grupoDe(m), concepto: x.concepto ?? null, tercero: x.tercero ?? null, nif: x.nif ?? null, actividad: x.actividad ?? null,
+      ...(x.proximos != null ? { proximos: { contiene: claveConcepto(m.concepto), margen: x.proximos } } : {}) }
+    if (a === 'buscar') return { ...base, documento: x.documento ?? s?.documento ?? (m.importe < 0 ? 'recibida' : 'emitida'), facturas: x.facturas ?? s?.facturas ?? [] }
+    return base
+  }
+
+  function procesarMarcadas() {
+    const pedir = marcadasL.filter((x) => x.accion === 'pedir')
+    const cuerpoPedir = pedir.length ? correoTexto(pedir.map((x) => x.mov)) : null
+    void hacer(async () => {
+      const x = await procesar(companyId, marcadasL.map((m) => linea(m.mov, m.accion)), cuerpoPedir ? { para: para.trim(), ...cuerpoPedir, recordatorio: true } : null)
+      return { texto: x.texto, deshacer: { lote: x.lote } }
+    })
+  }
+  const correoTexto = (cargos: Movimiento[]) => correoPedir({ razonSocial: p.empresa.nombre, cuenta: p.cuentaTexto, despacho: p.despacho,
+    cargos: cargos.map((m) => ({ fecha: m.fecha, proveedor: proveedorDelConcepto(m.concepto), importe: m.importe })) })
+  const detalle = (x: Marcada) => {
+    if (x.accion === 'gasto' || x.accion === 'ingreso') return `${textoAccion(x.accion)} · Otros ${x.accion === 'gasto' ? 'gastos' : 'ingresos'} ${grupoDe(x.mov) ?? 'sin grupo'}`
+    if (x.accion === 'buscar') { const n = (extras.get(x.mov.id)?.facturas ?? sugerencias.get(x.mov.id)?.facturas ?? []).length; return `Buscar la factura${n ? ` · casar con ${n} ${n === 1 ? 'factura' : 'facturas'}` : ' · sin factura elegida'}` }
+    return textoAccion(x.accion)
+  }
+
+  const vaA = (r: Revision, m: Movimiento) => {
+    const cargo = m.importe < 0
+    if (r.propuesta?.destino === 'recibida') return `Facturas recibidas · ${r.propuesta.grupo ?? grupoDe(m) ?? ''}`.trim()
+    return `${cargo ? 'Otros gastos' : 'Otros ingresos'} · ${r.propuesta?.grupo ?? '—'}`
+  }
+  const comoAprobado = (r: Revision, m: Movimiento) => {
+    const cargo = m.importe < 0
+    if (r.otroId) { const o = d.otros.get(r.otroId); return `${cargo ? 'Otros gastos' : 'Otros ingresos'} · ${o?.grupo ?? ''} · otro ${cargo ? 'gasto' : 'ingreso'} n.º ${o?.numero ?? '?'}` }
+    if (r.documento === 'recibida') return `Factura recibida ${d.facturas.find((f) => f.id === r.documentoIds[0])?.numero ?? ''}`.trim()
+    if (r.salida === 'personal') return 'Apartado: es personal'
+    if (r.salida === 'no_gasto') return 'Apartado: no es un gasto'
+    if (r.salida === 'no_ingreso') return 'Apartado: no es un ingreso'
+    return '—'
+  }
+  const quitar = (m: Movimiento) => void hacer(async () => ({ texto: await deshacer(companyId, { movimientos: [m.id] }) }))
+
+  const nPest: Record<Pestana, number> = { 'sin-casar': sinCasar.length, 'por-aprobar': porAprobar.length, 'por-regla': porRegla.length, 'a-mano': aMano.length, apartados: apartados.length, pedidas: pedidas.length, reglas: d.reglas.length }
+
+  return (
+    <>
+      <div className="bn-contadores">
+        <button type="button" className="bn-cont" data-tono="rev" onClick={() => p.setPestana('sin-casar')}><span>Cargos sin gasto</span><b>{cont.cargosSinGasto.n} <small>· {eur(cont.cargosSinGasto.importe)} €</small></b></button>
+        <button type="button" className="bn-cont" data-tono="az" onClick={() => p.setPestana('por-aprobar')}><span>Por aprobar</span><b>{cont.porAprobar.n} <small>· {eur(cont.porAprobar.importe)} €</small></b></button>
+        <button type="button" className="bn-cont" data-tono="rev" onClick={() => p.setPestana('sin-casar')}><span>Abonos sin ingreso</span><b>{cont.abonosSinIngreso.n} <small>· {eur(cont.abonosSinIngreso.importe)} €</small></b></button>
+        <div className="bn-regla"><b>Nada entra en el libro ni en el 130 sin que alguien lo apruebe.</b><span>{p.cuentaNombre} · {p.cuentaTexto} · {movs.length} movimientos del {p.trimestreTxt}</span></div>
+      </div>
+      <div className="bn-pestanas" role="tablist" aria-label="Revisar el banco">
+        {PESTANAS.map((x) => (
+          <button key={x.id} type="button" role="tab" aria-selected={p.pestana === x.id} onClick={() => p.setPestana(x.id)}>
+            {x.nombre} <span className="bn-n" data-fuerte={x.id === 'por-aprobar' && nPest[x.id] > 0 ? 'si' : undefined}>{nPest[x.id]}</span>
+          </button>
+        ))}
+      </div>
+      {p.pasada && <div className="au-caja bn-aviso" data-tono="info"><Info className="bn-ic" aria-hidden="true" /><div>{p.pasada}</div><button type="button" className="au-enlace bn-aviso-x" onClick={p.quitarPasada}>Entendido</button></div>}
+      {aviso && (
+        <div className="au-caja bn-aviso" data-tono={aviso.tono} role={aviso.tono === 'mal' ? 'alert' : 'status'}>
+          <span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div>
+          {aviso.deshacer && <button type="button" className="au-hb bn-aviso-b" disabled={ocupado} onClick={() => { const dsh = aviso.deshacer!; void hacer(async () => ({ texto: await deshacer(companyId, dsh) })) }}>Deshacer</button>}
+          <button type="button" className="au-enlace bn-aviso-x" onClick={() => setAviso(null)}>Cerrar</button>
+        </div>
+      )}
+
+      {p.pestana === 'sin-casar' && (
+        <div className="bn-sincasar">
+          <div className="bn-lista">
+            <div className="bn-barra-sup">
+              <label className="au-check"><input type="checkbox" checked={sinCasar.some((m) => sugerencias.get(m.id)) && sinCasar.filter((m) => accionDe(m)).every((m) => marcadas.has(m.id))}
+                onChange={(x) => setMarcadas(x.target.checked ? new Set(sinCasar.filter((m) => accionDe(m)).map((m) => m.id)) : new Set())} /> Marcar todas las propuestas</label>
+              <span className="bn-ayuda">Cada fila trae ya lo que propone Sumied (★). Cámbialo en la fila si no estás de acuerdo; el panel de la derecha es para ver o corregir una línea.</span>
+            </div>
+            <div className="au-tabla-scroll">
+              <table className="bn-tabla">
+                <thead><tr><th className="au-marca" /><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>Por qué lo cree Sumied</th><th>Acción</th></tr></thead>
+                <tbody>
+                  {sinCasar.length === 0 && <tr><td colSpan={6} className="au-vacia">No queda nada sin casar en el {p.trimestreTxt}{movs.length === 0 ? ': no hay movimientos del banco de este trimestre. Tráelos con «Importar extracto».' : '.'}</td></tr>}
+                  {sinCasar.map((m) => {
+                    const s = sugerencias.get(m.id)
+                    const a = accionDe(m)
+                    const rv = revs.get(m.id)
+                    const pedida = rv?.estado === 'pedida' ? d.peticiones.find((x) => x.id === rv.peticionId) : null
+                    const ops = m.importe < 0 ? ACCIONES_CARGO : ACCIONES_ABONO
+                    return (
+                      <tr key={m.id} data-clic="si" aria-selected={sel?.id === m.id} onClick={() => setElegido(m.id)}>
+                        <td className="au-marca" onClick={(x) => x.stopPropagation()}><input type="checkbox" aria-label={`Marcar el del ${fechaEs(m.fecha)}`} disabled={!a} checked={marcadas.has(m.id)}
+                          onChange={(x) => setMarcadas((ss) => { const n = new Set(ss); if (x.target.checked) n.add(m.id); else n.delete(m.id); return n })} /></td>
+                        <td>{fechaEs(m.fecha)}</td>
+                        <td className="bn-celda-mono"><Mono t={m.concepto} /></td>
+                        <td className="au-num" data-signo={m.importe < 0 ? 'cargo' : 'abono'}>{imp(m.importe)}</td>
+                        <td className="bn-porque">{pedida && <span className="au-chip" data-tono="az">Pedida el {fechaCorta(pedida.creadaEn).slice(0, 5)}</span>} {rv?.estado === 'sin_casar' ? rv.porque : s?.porque ?? 'Sumied no sabe qué es: elige la acción.'}</td>
+                        <td onClick={(x) => x.stopPropagation()}>
+                          <select className="au-control bn-accion" aria-label={`Acción del ${fechaEs(m.fecha)}`} value={a ?? ''} data-prop={a && s?.accion === a && !acciones.has(m.id) ? 'si' : undefined}
+                            onChange={(x) => { const v = x.target.value as Accion | ''; setAcciones((mm) => { const n = new Map(mm); if (v) n.set(m.id, v); else n.delete(m.id); return n }); if (v) setMarcadas((ss) => new Set(ss).add(m.id)) }}>
+                            <option value="">Elige…</option>
+                            {ops.map((o) => <option key={o} value={o}>{textoAccion(o, m.importe < 0)}{s?.accion === o ? ' ★' : ''}</option>)}
+                          </select>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="bn-barra-inf">
+              <b>{marcadasL.length} {marcadasL.length === 1 ? 'marcado' : 'marcados'}</b>{marcadasL.length > 0 && <span className="bn-apoyo"> · {eur(importeMarcado)} €</span>}
+              {[...recuento].map(([k, n]) => <span key={k} className="bn-recuento">{k} {n}</span>)}
+              <span className="au-esp" />
+              <button type="button" className="au-hb" data-tipo="pri" disabled={marcadasL.length === 0} onClick={() => setAbierto({ que: 'resumen' })}>Procesar {marcadasL.length} {marcadasL.length === 1 ? 'marcado' : 'marcados'}…</button>
+            </div>
+          </div>
+          {sel && <PanelLinea m={sel} s={sugerencias.get(sel.id) ?? null} accion={accionDe(sel)} cuentaTexto={p.cuentaTexto} nombreGrupo={nombreGrupo} facturas={d.facturas}
+            ponerAccion={(a) => { setAcciones((mm) => new Map(mm).set(sel.id, a)); setMarcadas((ss) => new Set(ss).add(sel.id)) }}
+            abrirFicha={() => setAbierto({ que: 'ficha', mov: sel })} abrirPedir={() => setAbierto({ que: 'pedir', movs: [sel] })}
+            abrirBuscar={() => setAbierto({ que: 'buscar', mov: sel, inicial: extras.get(sel.id)?.facturas ?? sugerencias.get(sel.id)?.facturas ?? [] })}
+            guardarRegla={(regla) => void hacer(async () => ({ texto: await guardarRegla(companyId, regla) }))} ocupado={ocupado} />}
+        </div>
+      )}
+
+      {p.pestana === 'por-aprobar' && (
+        <div className="bn-zona">
+          <div className="au-caja bn-cabzona" data-tono="info"><Info className="bn-ic" aria-hidden="true" />
+            <div>Sumied ha rellenado estos {porAprobar.length} con lo que ha leído del banco, de una factura o de una regla que solo propone. <b>No están en el libro ni en el 130</b> hasta que alguien los apruebe. Si alguno es personal, apártalo.</div>
+            <button type="button" className="au-hb" data-tipo="pri" disabled={porAprobar.length === 0} onClick={() => setAbierto({ que: 'propuesto' })}>Aprobar lo propuesto…</button>
+          </div>
+          <div className="au-tabla-scroll">
+            <table className="bn-tabla">
+              <thead><tr><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>Gasto propuesto</th><th>Por qué</th><th /></tr></thead>
+              <tbody>
+                {porAprobar.length === 0 && <tr><td colSpan={6} className="au-vacia">Nada por aprobar en el {p.trimestreTxt}.</td></tr>}
+                {porAprobar.map((m) => {
+                  const rv = revs.get(m.id)!
+                  return (
+                    <tr key={m.id}>
+                      <td>{fechaEs(m.fecha)}</td><td className="bn-celda-mono"><Mono t={m.concepto} /></td><td className="au-num" data-signo={m.importe < 0 ? 'cargo' : 'abono'}>{imp(m.importe)}</td>
+                      <td className="bn-corta">{rv.fueraMargen && <span className="au-chip" data-tono="rev">Fuera del margen</span>} {vaA(rv, m).replace(/ · (\d\d)$/, ' · ')}<b>{rv.propuesta?.grupo ?? ''}</b> {rv.propuesta?.grupo ? nombreGrupo(rv.propuesta.grupo, m.importe < 0).slice(3) : ''}</td>
+                      <td className="bn-porque">{rv.porque}</td>
+                      <td className="bn-acc"><button type="button" className="au-enlace" onClick={() => setAbierto({ que: 'ficha', mov: m })}>Revisar y aprobar</button> · <button type="button" className="au-enlace" disabled={ocupado}
+                        onClick={() => void hacer(async () => { const x = await procesar(companyId, [{ movimiento: m.id, accion: 'personal' }], null); return { texto: x.texto, deshacer: { lote: x.lote } } })}>Es personal</button></td>
+                    </tr>
+                  )
+                })}
+                <tr className="bn-sep"><td colSpan={6}><b>Pagos y cobros casados con lo que ya está en el libro · {casados.length}</b> — la factura ya la aprobó una persona; esto solo la marca como pagada. No añade nada al libro.</td></tr>
+                {casados.map((m) => {
+                  const rv = revs.get(m.id)!
+                  const f = d.facturas.filter((x) => rv.documentoIds.includes(x.id))
+                  return (
+                    <tr key={m.id}>
+                      <td>{fechaEs(m.fecha)}</td><td className="bn-celda-mono"><Mono t={m.concepto} /></td><td className="au-num" data-signo={m.importe < 0 ? 'cargo' : 'abono'}>{imp(m.importe)}</td>
+                      <td className="bn-corta"><button type="button" className="au-enlace" onClick={() => p.navegar(rutaConta(rv.documento === 'recibida' ? CONTA.rutas.estRecibidas : CONTA.rutas.estExpedidas))}>
+                        {f.length > 1 ? `${f.length} facturas ${rv.documento === 'recibida' ? 'recibidas' : 'expedidas'}` : `Factura ${rv.documento === 'recibida' ? 'recibida' : 'expedida'} ${f[0]?.numero ?? ''}`}</button></td>
+                      <td className="bn-porque">{rv.porque}</td>
+                      <td className="bn-acc"><button type="button" className="au-enlace" disabled={ocupado} onClick={() => quitar(m)}>Deshacer</button></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {(p.pestana === 'por-regla' || p.pestana === 'a-mano' || p.pestana === 'apartados') && (
+        <Hechos pestana={p.pestana} movs={p.pestana === 'por-regla' ? porRegla : p.pestana === 'a-mano' ? aMano : apartados} revs={revs} reglas={d.reglas} comoAprobado={comoAprobado}
+          trimestre={p.trimestreTxt} ocupado={ocupado} quitar={quitar} />
+      )}
+
+      {p.pestana === 'pedidas' && (
+        <div className="bn-zona">
+          <div className="au-caja bn-cabzona" data-tono="ok"><CheckCircle2 className="bn-ic" aria-hidden="true" />
+            <div><b>Sin duplicados.</b> Cuando llega la factura de un cargo pedido (mismo importe, del proveedor), Sumied <b>completa ese mismo cargo</b> con ella: queda «Por aprobar» con esa factura y, al aprobarla, entra en el libro una sola vez. No se crea otro gasto.</div>
+          </div>
+          <div className="au-tabla-scroll">
+            <table className="bn-tabla">
+              <thead><tr><th>Cargo</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>Proveedor</th><th>Pedida</th><th>Estado</th><th /></tr></thead>
+              <tbody>
+                {pedidas.length === 0 && <tr><td colSpan={7} className="au-vacia">No hay facturas pedidas en el {p.trimestreTxt}.</td></tr>}
+                {pedidas.map((m) => {
+                  const rv = revs.get(m.id)!
+                  const pet = d.peticiones.find((x) => x.id === rv.peticionId)
+                  const llego = rv.estado === 'por_aprobar'
+                  const f = llego ? d.facturas.find((x) => x.id === rv.propuesta?.documento_id) : null
+                  return (
+                    <tr key={m.id}>
+                      <td>{fechaEs(m.fecha)}</td><td className="bn-celda-mono"><Mono t={m.concepto} /></td><td className="au-num" data-signo="cargo">{imp(m.importe)}</td>
+                      <td className="bn-corta">{proveedorDelConcepto(m.concepto)}</td><td>{pet ? fechaCorta(pet.creadaEn) : ''}</td>
+                      <td>{llego
+                        ? <><span className="au-chip" data-tono="ok">Recibida</span> {f ? `factura ${f.numero}: completa este cargo, por aprobar` : 'completa este cargo, por aprobar'}</>
+                        : <><span className="au-chip" data-tono="az">Pedida el {fechaCorta(pet?.creadaEn).slice(0, 5)}</span> correo preparado, sin enviar{pet?.recordatorioEl ? ` · recordatorio el ${fechaEs(pet.recordatorioEl)}` : ''}</>}</td>
+                      <td className="bn-acc">{llego
+                        ? <button type="button" className="au-enlace" onClick={() => setAbierto({ que: 'ficha', mov: m })}>Revisar y aprobar</button>
+                        : <button type="button" className="au-enlace" onClick={() => setAbierto({ que: 'pedir', movs: [m] })}>Volver a pedir</button>}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {p.pestana === 'reglas' && <Reglas d={d} nombreGrupo={nombreGrupo} ocupado={ocupado}
+        cambiar={(id, a) => void hacer(async () => ({ texto: await cambiarRegla(companyId, id, a) }))} />}
+
+      {abierto?.que === 'resumen' && <ResumenProcesar marcadas={marcadasL} para={para} ponPara={setPara} detalle={detalle} ocupado={ocupado} alProcesar={procesarMarcadas} alCerrar={() => setAbierto(null)} />}
+      {abierto?.que === 'ficha' && (() => {
+        const m = abierto.mov
+        const rv = revs.get(m.id)
+        const pr = rv?.estado === 'por_aprobar' ? rv.propuesta : null
+        const x = extras.get(m.id) ?? {}
+        const factura = pr?.destino === 'recibida' ? d.facturas.find((f) => f.id === pr.documento_id) ?? null : null
+        const inicial: Partial<Aprobacion> = {
+          grupo: x.grupo ?? pr?.grupo ?? grupoDe(m) ?? undefined, concepto: x.concepto ?? pr?.concepto ?? proveedorDelConcepto(m.concepto).slice(0, 40),
+          tercero: x.tercero ?? pr?.tercero ?? proveedorDelConcepto(m.concepto).slice(0, 40), nif: x.nif ?? pr?.nif ?? '', actividad: x.actividad ?? pr?.actividad ?? undefined,
+        }
+        return <FichaAprobar mov={m} rev={rv} cuenta={p.cuentaTexto} empresa={p.empresa} quien={p.quien} hoy={p.hoy} actividades={p.actividades}
+          grupos={m.importe < 0 ? p.gruposGastos : p.gruposIngresos} inicial={inicial} factura={factura} ocupado={ocupado} alCerrar={() => setAbierto(null)}
+          alAbrirPantalla={() => p.navegar(rutaConta(m.importe < 0 ? CONTA.rutas.estOtrosGastos : CONTA.rutas.estOtrosIngresos))}
+          alPersonal={() => void hacer(async () => { const y = await procesar(companyId, [{ movimiento: m.id, accion: 'personal' }], null); return { texto: y.texto, deshacer: { lote: y.lote } } })}
+          alAprobar={(a) => void hacer(async () => {
+            const l: LineaProcesar = { movimiento: m.id, accion: rv?.estado === 'por_aprobar' ? 'aprobar' : (m.importe < 0 ? 'gasto' : 'ingreso'), grupo: a.grupo, concepto: a.concepto, tercero: a.tercero, nif: a.nif, actividad: a.actividad,
+              ...(a.proximos != null ? { proximos: { contiene: claveConcepto(m.concepto), margen: a.proximos } } : {}) }
+            const y = await procesar(companyId, [l], null)
+            return { texto: y.texto, deshacer: { lote: y.lote } }
+          })} />
+      })()}
+      {abierto?.que === 'pedir' && (() => {
+        const ya = new Set(abierto.movs.map((m) => m.id))
+        const otras = sinCasar.filter((m) => !ya.has(m.id) && m.importe < 0 && (sugerencias.get(m.id)?.accion === 'pedir' || revs.get(m.id)?.estado === 'pedida'))
+          .map((m) => { const rv = revs.get(m.id); return { mov: m, pedidaEl: rv?.estado === 'pedida' ? d.peticiones.find((x) => x.id === rv.peticionId)?.creadaEn.slice(0, 10) ?? null : null } })
+        return <PedirFactura cargos={abierto.movs} otras={otras} razonSocial={p.empresa.nombre} cuenta={p.cuentaTexto} despacho={p.despacho} paraInicial={para} hoy={p.hoy} ocupado={ocupado}
+          alCerrar={() => setAbierto(null)}
+          alPreparar={(o) => void hacer(async () => {
+            const repetir = o.movimientos.filter((id) => revs.get(id)?.estado === 'pedida')
+            if (repetir.length) await deshacer(companyId, { movimientos: repetir })
+            const y = await procesar(companyId, o.movimientos.map((id) => ({ movimiento: id, accion: 'pedir' as const })), { para: o.para, asunto: o.asunto, cuerpo: o.cuerpo, recordatorio: o.recordatorio })
+            return { texto: y.texto, deshacer: { lote: y.lote } }
+          })} />
+      })()}
+      {abierto?.que === 'buscar' && <BuscarFactura mov={abierto.mov} facturas={d.facturas} inicial={abierto.inicial} anio={p.anio} ocupado={ocupado} alCerrar={() => setAbierto(null)}
+        alCasar={(ids) => { const m = abierto.mov; void hacer(async () => { const y = await procesar(companyId, [{ movimiento: m.id, accion: 'buscar', documento: m.importe < 0 ? 'recibida' : 'emitida', facturas: ids }], null); return { texto: y.texto, deshacer: { lote: y.lote } } }) }} />}
+      {abierto?.que === 'propuesto' && <AprobarPropuesto filas={porAprobar.map((m) => ({ mov: m, rev: revs.get(m.id)! }))} trimestre={p.trimestreTxt} vaA={vaA} ocupado={ocupado} alCerrar={() => setAbierto(null)}
+        alAprobar={(ids) => void hacer(async () => { const y = await procesar(companyId, ids.map((id) => ({ movimiento: id, accion: 'aprobar' as const })), null); return { texto: y.texto, deshacer: { lote: y.lote } } })} />}
+    </>
+  )
+}
+
+// ── El panel de la derecha: ver o corregir una línea ────────────────────────────────────────────────────────────────
+
+function PanelLinea({ m, s, accion, cuentaTexto, nombreGrupo, facturas, ponerAccion, abrirFicha, abrirPedir, abrirBuscar, guardarRegla, ocupado }: {
+  m: Movimiento; s: Sugerencia | null; accion: Accion | null; cuentaTexto: string; nombreGrupo: (c: string | null | undefined, cargo: boolean) => string; facturas: DatosBanco['facturas']
+  ponerAccion: (a: Accion) => void; abrirFicha: () => void; abrirPedir: () => void; abrirBuscar: () => void
+  guardarRegla: (r: { contiene: string; signo: 'cargo' | 'abono'; salida: string; grupo: string | null; concepto: string | null }) => void; ocupado: boolean
+}) {
+  const cargo = m.importe < 0
+  const ops = cargo ? ACCIONES_CARGO : ACCIONES_ABONO
+  const clave = claveConcepto(m.concepto)
+  const salidaRegla = s && ['gasto', 'ingreso', 'personal', 'no_gasto', 'no_ingreso'].includes(s.accion) ? s.accion : null
+  const fs = s?.facturas ? facturas.filter((f) => s.facturas!.includes(f.id)) : []
+  const que = (): ReactNode => {
+    if (!s) return <>No sé qué es. Elige qué hacer con él: si es del negocio, apruébalo o busca su factura; si no, apártalo.</>
+    if (s.accion === 'gasto' || s.accion === 'ingreso') return <>{cargo ? 'gasto' : 'ingreso'} sin factura · {nombreGrupo(s.grupo, cargo)}.</>
+    if (s.accion === 'buscar') return <>{fs.length === 1 ? 'pago de una factura que ya está en el libro' : `pago de ${fs.length} facturas que ya están en el libro`}.</>
+    return <>{textoAccion(s.accion, cargo).toLowerCase()}.</>
+  }
+  const boton = (a: Accion, alPulsar: () => void) => (
+    <button key={a} type="button" className="au-hb bn-boton-linea" data-prop={s?.accion === a ? 'si' : undefined} aria-pressed={accion === a} onClick={alPulsar}>{s?.accion === a ? '★ ' : ''}{a === 'pedir' ? 'Pedir la factura al cliente' : textoAccion(a, cargo)}</button>
+  )
+  return (
+    <aside className="bn-lado" aria-label="Ver o corregir esta línea">
+      <div className="bn-lado-imp"><b>{imp(m.importe)} €</b><span>{cargo ? 'Cargo' : 'Abono'} del {fechaEs(m.fecha)} · {cuentaTexto}</span></div>
+      <div className="bn-lado-concepto"><Mono t={m.concepto} /></div>
+      <div className="au-caja" data-tono="prop"><span className="au-ic">S</span>
+        <div><b>Lo que cree Sumied:</b> {que()}{s && <ul><li>{s.porque}</li></ul>}</div>
+      </div>
+      <h2>Ver o corregir esta línea</h2>
+      <div className="bn-botones-linea">
+        {ops.map((a) => boton(a, a === 'gasto' || a === 'ingreso' ? abrirFicha : a === 'pedir' ? abrirPedir : a === 'buscar' ? abrirBuscar : () => ponerAccion(a)))}
+      </div>
+      {salidaRegla && (
+        <section className="bn-siempre">
+          <h2>Hacer siempre así</h2>
+          <p>Cada {cargo ? 'cargo' : 'abono'} de <b>{clave}</b> → <b>proponer {salidaRegla === 'gasto' ? `Otros gastos, grupo ${s?.grupo ?? ''}` : salidaRegla === 'ingreso' ? `Otros ingresos, grupo ${s?.grupo ?? ''}` : textoAccion(salidaRegla as Accion, cargo).toLowerCase()}</b>.</p>
+          <p className="bn-apoyo">Solo propone: lo deja «Por aprobar»; no entra en el libro ni en el 130 hasta que una persona lo apruebe.</p>
+          <button type="button" className="au-hb" disabled={ocupado || ((salidaRegla === 'gasto' || salidaRegla === 'ingreso') && !s?.grupo)}
+            onClick={() => guardarRegla({ contiene: clave, signo: cargo ? 'cargo' : 'abono', salida: salidaRegla, grupo: s?.grupo ?? null, concepto: null })}>Guardar la regla</button>
+        </section>
+      )}
+    </aside>
+  )
+}
+
+// ── Aprobados por regla, a mano y apartados ─────────────────────────────────────────────────────────────────────────
+
+function Hechos({ pestana, movs, revs, reglas, comoAprobado, trimestre, ocupado, quitar }: {
+  pestana: 'por-regla' | 'a-mano' | 'apartados'; movs: Movimiento[]; revs: Map<string, Revision>; reglas: DatosBanco['reglas']; comoAprobado: (r: Revision, m: Movimiento) => string
+  trimestre: string; ocupado: boolean; quitar: (m: Movimiento) => void
+}) {
+  const cab = pestana === 'por-regla'
+    ? <>Lo que casa con una <b>regla que aprobó una persona</b> («Aprobar también los próximos iguales»): mismo concepto, e importe dentro del margen. Entra solo en el libro, y aquí se ve qué regla fue. Lo que se sale del margen no entra: vuelve a «Por aprobar» con su porqué.</>
+    : pestana === 'a-mano' ? <>Lo que aprobó una persona del despacho: está en el libro y en el 130, con quién y cuándo. Deshacer lo saca del libro.</>
+      : <>Lo apartado: personal y lo que no es gasto ni ingreso. No va al libro. Deshacer lo devuelve a «Sin casar».</>
+  return (
+    <div className="bn-zona">
+      <div className="au-caja bn-cabzona" data-tono={pestana === 'apartados' ? 'info' : 'ok'}><CheckCircle2 className="bn-ic" aria-hidden="true" /><div>{cab}</div></div>
+      <div className="au-tabla-scroll">
+        <table className="bn-tabla">
+          <thead><tr><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>{pestana === 'apartados' ? 'Apartado como' : 'Aprobado como'}</th><th>Por qué</th><th>{pestana === 'por-regla' ? 'Aprobada por' : 'Quién y cuándo'}</th><th /></tr></thead>
+          <tbody>
+            {movs.length === 0 && <tr><td colSpan={7} className="au-vacia">Nada aquí en el {trimestre}.</td></tr>}
+            {[...movs].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((m) => {
+              const rv = revs.get(m.id)!
+              const rg = reglas.find((x) => x.id === rv.reglaId)
+              return (
+                <tr key={m.id}>
+                  <td>{fechaEs(m.fecha)}</td><td className="bn-celda-mono"><Mono t={m.concepto} /></td><td className="au-num" data-signo={m.importe < 0 ? 'cargo' : 'abono'}>{imp(m.importe)}</td>
+                  <td className="bn-corta">{comoAprobado(rv, m)}</td><td className="bn-porque">{rv.porque}</td>
+                  <td className="bn-corta">{pestana === 'por-regla' ? `Regla ${rg?.numero ?? '?'} · ${rg?.aprobadaPor ?? ''} · ${fechaCorta(rg?.aprobadaEn)}` : `${rv.quien ?? ''} · ${fechaCorta(rv.cuando)}`}</td>
+                  <td className="bn-acc"><button type="button" className="au-enlace" disabled={ocupado} onClick={() => quitar(m)}>Deshacer</button></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+// ── Las reglas ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+function Reglas({ d, nombreGrupo, ocupado, cambiar }: { d: DatosBanco; nombreGrupo: (c: string | null | undefined, cargo: boolean) => string; ocupado: boolean; cambiar: (id: string, a: 'quitar_aprobacion' | 'borrar') => void }) {
+  const veces = new Map<string, number>()
+  for (const r of d.revisiones.values()) if (r.reglaId) veces.set(r.reglaId, (veces.get(r.reglaId) ?? 0) + 1)
+  const entonces = (r: DatosBanco['reglas'][number]) => r.salida === 'gasto' ? `Otros gastos · grupo ${nombreGrupo(r.grupo, true)}` : r.salida === 'ingreso' ? `Otros ingresos · grupo ${nombreGrupo(r.grupo, false)}`
+    : r.salida === 'personal' ? 'Apartar: es personal' : r.salida === 'no_gasto' ? 'Apartar: no es un gasto' : 'Apartar: no es un ingreso'
+  return (
+    <div className="bn-zona">
+      <div className="bn-dos">
+        <div className="au-caja" data-tono="ok"><CheckCircle2 className="bn-ic" aria-hidden="true" /><div><b>Aprueba sola</b>: la creó una persona al aprobar un movimiento con «Aprobar también los próximos iguales». Lo que encaja (mismo concepto, importe dentro del margen) entra en el libro y sale en «Aprobados por regla». Si el importe se sale del margen, va a «Por aprobar» con su porqué.</div></div>
+        <div className="au-caja" data-tono="info"><Info className="bn-ic" aria-hidden="true" /><div><b>Solo propone</b>: la de «Hacer siempre así». Rellena el gasto y lo deja en «Por aprobar»: <b>no entra en el libro ni en el 130 hasta que una persona lo apruebe</b>.</div></div>
+      </div>
+      <div className="au-tabla-scroll">
+        <table className="bn-tabla">
+          <thead><tr><th>N.º</th><th>El concepto lleva</th><th>Importe</th><th>Entonces</th><th>Tipo · quién la aprobó</th><th className="au-num">Veces</th><th /></tr></thead>
+          <tbody>
+            {d.reglas.length === 0 && <tr><td colSpan={7} className="au-vacia">Aún no hay reglas. Se crean al aprobar con «Aprobar también los próximos iguales» o con «Hacer siempre así».</td></tr>}
+            {d.reglas.map((r) => (
+              <tr key={r.id}>
+                <td>{r.numero}</td><td><b>{r.contiene}</b></td>
+                <td>{r.importe == null ? 'Cualquier importe' : `${eur(r.importe)} € ± ${String(r.margen).replace('.', ',')} %`}</td>
+                <td className="bn-corta">{entonces(r)}</td>
+                <td>{r.aprueba ? <><span className="au-chip" data-tono="ok">Aprueba sola</span><br /><span className="bn-apoyo">{r.aprobadaPor} · {fechaCorta(r.aprobadaEn)}</span></> : <span className="au-chip" data-tono="gris">Solo propone</span>}</td>
+                <td className="au-num">{veces.get(r.id) ?? 0}</td>
+                <td className="bn-acc">{r.aprueba
+                  ? <button type="button" className="au-enlace" disabled={ocupado} onClick={() => cambiar(r.id, 'quitar_aprobacion')}>Quitar la aprobación</button>
+                  : <button type="button" className="au-enlace" disabled={ocupado} onClick={() => cambiar(r.id, 'borrar')}>Borrar</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}

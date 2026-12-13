@@ -298,6 +298,8 @@ export const CONTA = {
     estRecibidas: 'estimacion/facturas-recibidas',
     estOtrosIngresos: 'estimacion/otros-ingresos',
     estOtrosGastos: 'estimacion/otros-gastos',
+    /** BAN1 · «Revisar el banco» del autónomo: si falta algún gasto o ingreso por meter (Ingresos / Gastos › Banco). */
+    estBanco: 'estimacion/revisar-el-banco',
     estLibroIngresos: 'estimacion/libro-ingresos',
     estLibroGastos: 'estimacion/libro-gastos',
     estGruposIngresos: 'estimacion/grupos-ingresos',

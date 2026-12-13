@@ -1,0 +1,3 @@
+# BAN1 · la vuelta atrás: fuera las funciones y las tres tablas que añade la 1217. Lo aprobado sigue en el libro.
+cuenta: scripts/conta/produccion/cuentas/ban1-revisar-el-banco.sql
+supabase/vuelta-atras/20261213T1217_ban1_revisar_el_banco.down.sql
