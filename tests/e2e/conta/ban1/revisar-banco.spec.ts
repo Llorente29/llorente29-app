@@ -93,6 +93,9 @@ async function simular(page: Page, Q: string) {
     { id: R3, numero: 3, contiene: 'COMISION MANTENIMIENTO', signo: 'cargo', aprueba: false, salida: 'gasto', grupo: '21', concepto: 'Comisión de mantenimiento', importe: null, margen_pct: 10, aprobada_por_nombre: null, aprobada_en: null, creada_por_nombre: 'Usuario de ejemplo', borrada_en: null },
   ]))
   await page.route(/\/rest\/v1\/conta_banco_peticion\?/, (r) => json(r, []))
+  // BAN2 · Sin remesas de GoCardless ni comisiones en este juego (las prueba ban2/remesas.spec.ts).
+  await page.route(/\/rest\/v1\/conta_gc_payout\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/conta_banco_comision\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/company\?select=email/, (r) => uno(r, [{ email: 'titular@ejemplo.test' }]))
   await page.route(/\/rest\/v1\/conta_estimacion_grupo\?select=documento_id%2Cnumero/, (r) => json(r, [52, 61, 62].map((n) => ({ documento_id: rid(n), numero: n }))))
   await page.route(/\/rest\/v1\/supplier_invoice\?select=id%2Cinvoice_number%2Ccode%2Cinvoice_date%2Cissuer_name%2Cgrand_total/, (r) => json(r, [

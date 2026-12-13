@@ -1,0 +1,3 @@
+# BAN2 · la vuelta atrás: fuera las funciones, la tabla de comisiones y la columna del payout. Lo aprobado sigue en el libro.
+cuenta: scripts/conta/produccion/cuentas/ban2-remesas-gocardless.sql
+supabase/vuelta-atras/20261213T1835_ban2_remesas_gocardless.down.sql
