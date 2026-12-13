@@ -1,0 +1,3 @@
+# AUT1b · la vuelta atrás: fuera las dos funciones y las columnas que añade la 1016.
+cuenta: scripts/conta/produccion/cuentas/aut1b-guardar-y-cobro.sql
+supabase/vuelta-atras/20261213T1016_aut1b_guardar_y_cobro.down.sql

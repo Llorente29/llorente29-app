@@ -27,6 +27,9 @@ export const esEstimacion = (r: Regimen): boolean => r !== 'plan_general'
 /** El nombre del régimen, como en ERP10. */
 export const textoRegimen = (r: Regimen): string => REGIMENES.find((x) => x.valor === r)?.texto ?? 'Plan general'
 
+/** AUT1b · El régimen en la barra de arriba, junto a la empresa (maqueta aprobada): «Estimación directa simplificada». */
+export const textoRegimenBarra = (r: Regimen): string | null => ({ directa_normal: 'Estimación directa normal', directa_simplificada: 'Estimación directa simplificada', objetiva: 'Estimación objetiva (módulos)' } as Partial<Record<Regimen, string>>)[r] ?? null
+
 /** El régimen que trae una exportación de ERP10: Contabilidad (SDMCON) es plan general; Estimación (SDMEST), directa. */
 export function regimenDeAplicacion(aplicacion: 'contabilidad' | 'estimacion' | null): Regimen | null {
   if (aplicacion === 'contabilidad') return 'plan_general'

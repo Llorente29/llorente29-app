@@ -1,182 +1,463 @@
 // src/modules/conta/estimacion/FacturasEstimacionPage.tsx
 //
-// AUT1 · Contabilidad › Ingresos / Gastos › «Facturas expedidas» y «Facturas recibidas» de un autónomo en estimación
-// (maqueta aprobada, #expedidas y #recibidas): arriba la ficha de la factura elegida con los campos de ERP10 —Año,
-// Empresa, Actividad, Número, Fecha factura; Cliente/Proveedor, N.I.F., N.º factura; I.V.A. (hasta 4 líneas), Retención
-// y Total; Grupo de ingresos/gastos, Concepto e Importe— y abajo «Últimas facturas» con su grupo.
+// AUT1b · Contabilidad › Ingresos / Gastos › «Introducción de facturas expedidas» y «… recibidas» de un autónomo en
+// estimación, fiel a la maqueta aprobada (autónomos, 12/12: #expedidas y #recibidas). Rehecha entera (Julio, 13/12 10:04:
+// «quiero esto o algo parecido, pero no el pegote entregado»).
 //
-// Facturar como despacho NO cambia por ser autónomo: la factura se emite en Facturación (o llega leída, la recibida) y
-// aquí solo se decide dónde se apunta: su ACTIVIDAD y su GRUPO. Lo que no ha tocado nadie lleva el de su serie o el de su
-// actividad (y se dice de dónde sale); al guardar, queda el que se elige, con quién y cuándo. La factura no cambia.
+// Cómo es, de arriba abajo y de izquierda a derecha, como la maqueta:
+//   · la barra de ERP10: Guardar, Borrar, Nueva · anterior / siguiente · «Ficha cliente» («Ficha proveedor»);
+//   · a la izquierda, la ficha: el aviso «Propuesta por Sumied» (de qué factura viene y por qué esa actividad y ese grupo)
+//     con «Ver en Facturación» y «Guardar»; cabecera (Año, Empresa, Actividad, Número, [Fecha introducción], Fecha
+//     factura; Cliente/Proveedor con «Movimientos», N.I.F., N.º factura, Tipo de operación); I.V.A. en 4 líneas, Recargo,
+//     Retención (tipo, «Incluir en 347», base, %, cuota), Suplidos y Total; Grupo, Concepto e Importe; y «Cobro factura» /
+//     «Pago factura» con lo que Sumied ya sabe (el cobro casado con la factura; el pago de Compras);
+//   · debajo, «Últimas facturas» con su Estado; en recibidas, «Todas / Propuestas por Sumied (N)» y el trabajo en bloque
+//     (marcar, resumen antes de confirmar, guardar y deshacer). A 1366 la ficha se ve entera y la lista coge el resto;
+//   · a la derecha, el PDF de la factura (el que emitió Sumied; el de la recibida, el que llegó a Compras).
+//
+// Julio (13/12 11:08): una EXPEDIDA de Facturación es una venta ya emitida: entra sola en el libro, con la actividad y el
+// grupo de su serie, y solo se corrige si se quiere (queda quién y cuándo). Una RECIBIDA (gasto) es una propuesta —lo que
+// pone Sumied va marcado en verde agua con la esquina— y no entra en los libros hasta Guardar, que le da su número
+// (conta_estimacion_guardar) y confirma con la frase de la base (regla 8). Borrar quita lo guardado.
 
-import { useMemo, useState } from 'react'
-import { Save, Undo2 } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { CheckSquare, ChevronLeft, ChevronRight, FilePlus2, Save, Undo2, UserRoundPlus, X } from 'lucide-react'
+import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
-import { leerEmitidas, leerGruposPuestos, leerRecibidas, ponerGrupo } from '@/modules/conta/services/estimacionService'
-import { eur, fechaEs, grupoDeFactura, limitesTrimestre, type FacturaParaLibro, type TipoLibro, type Trimestre } from './libro'
+import { urlDelPdf } from '@/modules/conta/services/ventasService'
+import { getReceiptFileUrl } from '@/modules/supply/services/goodsReceiptService'
+import {
+  guardarFactura, guardarVarias, leerEmitidas, leerExtrasEmitidas, leerGruposPuestos, leerRecibidas, quitarDeLosLibros, quitarVarias,
+  type CobroAGuardar, type ExtraEmitida,
+} from '@/modules/conta/services/estimacionService'
+import { eur, fechaEs, grupoDeFactura, type FacturaParaLibro, type GrupoPuesto, type TipoLibro } from './libro'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
+import { PdfDeLaFactura } from './PdfDeLaFactura'
 import './estimacion.css'
+
+type Estado = 'propuesta' | 'guardada'
+const MEDIOS = ['Transferencia', 'Domiciliación', 'Tarjeta', 'Bizum', 'Efectivo', 'Cheque', 'Cargo en cuenta', 'Abono en cuenta']
+const importeTxt = (c: number | null | undefined) => (c == null ? '' : eur(c).replace(/\./g, ''))
+
+/** Un campo de la ficha con su etiqueta encima. `prop`: lo ha puesto Sumied (marcado como en la maqueta). */
+function Campo({ etiqueta, ancho, flex, prop, children, num, gris, titulo }: {
+  etiqueta: string; ancho?: number; flex?: string; prop?: boolean; children: ReactNode; num?: boolean; gris?: boolean; titulo?: string
+}) {
+  return (
+    <div className="au-campo" style={{ width: ancho, flex }}>
+      <span>{etiqueta}</span>
+      <div className="au-cc" data-prop={prop ? 'si' : undefined} data-num={num ? 'si' : undefined} data-gris={gris ? 'si' : undefined} title={titulo}>{children}</div>
+    </div>
+  )
+}
 
 export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const e = useEstimacion(tipo)
-  const hoy = hoyTrimestre(hoyEnMadrid())
-  const [anio, setAnio] = useState(hoy.anio)
-  const [t, setT] = useState<Trimestre | 0>(0)
+  const navegar = useNavigate()
+  const emitidas = tipo === 'ingresos'
+  const documento = emitidas ? 'emitida' : 'recibida'
+  const titulo = emitidas ? 'Introducción de facturas expedidas' : 'Introducción de facturas recibidas'
+  const anio = hoyTrimestre(hoyEnMadrid()).anio
   const [vuelta, setVuelta] = useState(0)
   const [elegida, setElegida] = useState<string | null>(null)
-  // Lo que se está cambiando de la factura elegida (si es de otra factura, no vale: el formulario enseña lo suyo).
-  const [edicion, setEdicion] = useState<{ id: string; grupo: string; actividad: string } | null>(null)
+  const [pestana, setPestana] = useState<'todas' | 'propuestas'>('todas')
+  const [deTercero, setDeTercero] = useState<string | null>(null)
+  const [edicion, setEdicion] = useState<{ id: string; grupo: string; actividad: string; cobro: CobroAGuardar } | null>(null)
   const [guardando, setGuardando] = useState(false)
-  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
-  const { desde, hasta } = t ? limitesTrimestre(anio, t, 'trimestre') : { desde: `${anio}-01-01`, hasta: `${anio}-12-31` }
-  const documento = tipo === 'ingresos' ? 'emitida' : 'recibida'
-  const titulo = tipo === 'ingresos' ? 'Introducción de facturas expedidas' : 'Introducción de facturas recibidas'
+  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string; deshacer?: string[] } | null>(null)
+  // AUT1b · Trabajo en bloque en «Últimas facturas» (como el banco: nada uno a uno): las marcadas, y el resumen antes de guardar.
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
+  const [confirmando, setConfirmando] = useState(false)
+  // Compactar sin perder nada: las líneas de I.V.A. que se ven (las usadas + 1) y el recargo, plegado si está vacío.
+  const [masIva, setMasIva] = useState(0)
+  const [conRecargo, setConRecargo] = useState(false)
 
+  // Las facturas del año, las guardadas y lo que Sumied sabe de cada una (las emitidas: su cobro, su vencimiento, su PDF).
   const r = useLeer(e.accountId && e.companyId ? async () => {
     const a = e.accountId!, c = e.companyId!
-    const [fs, puestos] = await Promise.all([
-      tipo === 'ingresos' ? leerEmitidas(a, c, desde, hasta).then((facturas) => ({ facturas, porRevisar: 0 })) : leerRecibidas(a, c, desde, hasta),
+    const desde = `${anio - 1}-12-01`, hasta = `${anio}-12-31`
+    const [facturas, puestos] = await Promise.all([
+      emitidas ? leerEmitidas(a, c, desde, hasta) : leerRecibidas(a, c, desde, hasta).then((x) => x.facturas),
       leerGruposPuestos(a, c, documento),
     ])
-    return { ...fs, puestos }
-  } : null, `${e.companyId}:facturas:${tipo}:${desde}:${hasta}:${vuelta}`)
+    const extras = emitidas ? await leerExtrasEmitidas(a, c, facturas.map((f) => f.id)) : new Map<string, ExtraEmitida>()
+    return { facturas, puestos, extras }
+  } : null, `${e.companyId}:facturas:${tipo}:${anio}:${vuelta}`)
 
-  const lista = useMemo(() => [...(r.datos?.facturas ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.numero.localeCompare(a.numero, 'es', { numeric: true })), [r.datos])
-  const f: FacturaParaLibro | null = lista.find((x) => x.id === elegida) ?? lista[0] ?? null
-  const puesto = f ? r.datos?.puestos.get(f.id) : undefined
+  const todas = useMemo(() => [...(r.datos?.facturas ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.numero.localeCompare(a.numero, 'es', { numeric: true })), [r.datos])
+  // Julio (13/12 11:08): una EXPEDIDA de Facturación es una venta ya emitida (documento legal): entra sola en el libro, guardada,
+  // con la actividad y el grupo de su serie; la persona solo corrige si quiere. Las RECIBIDAS (gastos) quedan propuestas hasta Guardar.
+  const estadoDe = (x: FacturaParaLibro): Estado => (emitidas || r.datos?.puestos.has(x.id) ? 'guardada' : 'propuesta')
+  // El «Número» de una expedida: su orden en el libro del año (como el N.º del libro); el de una recibida, el que cogió al guardarla.
+  const ordenEmitidas = useMemo(() => {
+    const m = new Map<string, number>()
+    const porAnio = new Map<string, number>()
+    for (const x of [...(r.datos?.facturas ?? [])].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.numero.localeCompare(b.numero, 'es', { numeric: true }))) {
+      const a = x.fecha.slice(0, 4); const n = (porAnio.get(a) ?? 0) + 1; porAnio.set(a, n); m.set(x.id, n)
+    }
+    return m
+  }, [r.datos])
+  const numeroDe = (x: FacturaParaLibro) => (emitidas ? ordenEmitidas.get(x.id) ?? null : r.datos?.puestos.get(x.id)?.numero ?? null)
+  const nPropuestas = todas.filter((x) => estadoDe(x) === 'propuesta').length
+  const lista = todas.filter((x) => (pestana === 'todas' || estadoDe(x) === 'propuesta') && (!deTercero || x.tercero === deTercero))
+  // Al abrir, la primera propuesta (lo que hay que revisar); si no hay, la última.
+  const f: FacturaParaLibro | null = todas.find((x) => x.id === elegida) ?? todas.find((x) => estadoDe(x) === 'propuesta') ?? todas[0] ?? null
+  const puesto: GrupoPuesto | undefined = f ? r.datos?.puestos.get(f.id) : undefined
+  const extra = f && emitidas ? r.datos?.extras.get(f.id) : undefined
+  const estado: Estado = f ? estadoDe(f) : 'propuesta'
+  const prop = !!f && estado === 'propuesta'
+
   const porId = useMemo(() => new Map((e.datos?.actividades ?? []).map((a) => [a.id, a])), [e.datos])
   const actDe = (id: string | null | undefined) => (id ? porId.get(id) : undefined) ?? e.datos?.reglas.actividadPorDefecto ?? null
-  const efectivo = (x: FacturaParaLibro) => (e.datos ? grupoDeFactura(tipo, x, r.datos?.puestos.get(x.id), actDe(r.datos?.puestos.get(x.id)?.actividadId), e.datos.reglas) : { grupo: null, de: '' })
-  const actual = f ? efectivo(f) : { grupo: null, de: '' }
-  const actF = f ? actDe(puesto?.actividadId) : null
+  const numAct = (a: { id: string; numero: number | null } | null) => (a ? (a.id === e.datos?.reglas.actividadPorDefecto?.id ? e.datos.reglas.actividadPorDefecto.numero : a.numero) : null)
+  const propuesto = f && e.datos ? grupoDeFactura(tipo, f, undefined, actDe(null), e.datos.reglas) : { grupo: null, de: '' }
 
+  // El cobro (pago) que Sumied ya sabe: el guardado; si no, el casado con la factura (emitidas) o el de Compras (recibidas).
+  const cobroSabido = (f: FacturaParaLibro | null): { c: CobroAGuardar; de: string | null } => {
+    if (!f) return { c: { vence: '', fecha: '', medio: '', datos: '', importe: '' }, de: null }
+    const puesto = r.datos?.puestos.get(f.id)
+    const extra = emitidas ? r.datos?.extras.get(f.id) : undefined
+    if (puesto?.cobro && (puesto.cobro.fecha || puesto.cobro.medio || puesto.cobro.importe != null || puesto.cobro.vence)) {
+      const g = puesto.cobro
+      return { c: { vence: g.vence ?? '', fecha: g.fecha ?? '', medio: g.medio ?? '', datos: g.datos ?? '', importe: importeTxt(g.importe) }, de: null }
+    }
+    if (emitidas) {
+      const cs = extra?.cobros ?? []
+      if (cs.length) {
+        const u = cs[cs.length - 1]
+        const total = cs.reduce((s, x) => s + x.importe, 0)
+        return { c: { vence: extra?.vence ?? '', fecha: u.fecha, medio: u.medio ?? '', datos: u.nota ?? (u.medio ? `Cobro apuntado en Sumied · ${u.medio}` : 'Cobro apuntado en Sumied'), importe: importeTxt(total) }, de: 'cobro' }
+      }
+      return { c: { vence: extra?.vence ?? '', fecha: '', medio: '', datos: '', importe: '' }, de: extra?.vence ? 'vence' : null }
+    }
+    const rc = f.recibida
+    if (rc?.pagada) return { c: { vence: rc.vence ?? '', fecha: rc.pagada, medio: rc.medio ?? '', datos: 'Pagada en Compras', importe: importeTxt(f.total) }, de: 'cobro' }
+    return { c: { vence: rc?.vence ?? '', fecha: '', medio: '', datos: '', importe: '' }, de: rc?.vence ? 'vence' : null }
+  }
+  const sabido = cobroSabido(f)
   const enEdicion = edicion && f && edicion.id === f.id ? edicion : null
-  const grupo = enEdicion?.grupo ?? actual.grupo ?? ''
-  const actividad = enEdicion?.actividad ?? actF?.id ?? ''
-  const setGrupo = (g: string) => f && setEdicion({ id: f.id, grupo: g, actividad })
-  const setActividad = (a: string) => f && setEdicion({ id: f.id, grupo, actividad: a })
+  const grupo = enEdicion?.grupo ?? puesto?.grupo ?? propuesto.grupo ?? ''
+  const actividadId = enEdicion?.actividad ?? puesto?.actividadId ?? actDe(null)?.id ?? ''
+  const cobro = enEdicion?.cobro ?? sabido.c
+  const editar = (c: Partial<{ grupo: string; actividad: string; cobro: Partial<CobroAGuardar> }>) => f && setEdicion({
+    id: f.id, grupo: c.grupo ?? grupo, actividad: c.actividad ?? actividadId, cobro: { ...cobro, ...(c.cobro ?? {}) },
+  })
+  const cobroProp = (k: keyof CobroAGuardar) => !emitidas && !enEdicion && !puesto && sabido.de !== null && !!sabido.c[k]
+
+  // El PDF de la factura: el que emitió Sumied (Facturación) o el que llegó a Compras.
+  const rutaPdf = emitidas ? extra?.pdf ?? null : f?.recibida?.documento ?? null
+  const pdf = useLeer(rutaPdf ? async () => {
+    const url = emitidas ? await urlDelPdf(rutaPdf) : await getReceiptFileUrl(rutaPdf)
+    return url ? { url, foto: !emitidas && !/\.pdf($|\?)/i.test(rutaPdf) } : null
+  } : null, `pdf:${rutaPdf}`)
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que={titulo} />
 
-  const nombreGrupo = (c: string | null) => (c ? e.datos?.grupos.find((g) => g.codigo === c)?.descripcion ?? `Grupo ${c}` : null)
-  const cambiado = !!f && (grupo !== (actual.grupo ?? '') || actividad !== (actF?.id ?? ''))
-  const numAct = (id: string | null | undefined) => {
-    const a = actDe(id)
-    return a ? `${a.numero ?? ''}${a.numero ? ' · ' : ''}${a.descripcion}` : 'Sin actividad'
+  const nombreGrupo = (c: string | null | undefined) => (c ? e.datos?.grupos.find((g) => g.codigo === c)?.descripcion ?? `Grupo ${c}` : '')
+  const i = f ? lista.findIndex((x) => x.id === f.id) : -1
+  const elegir = (id: string) => { if (id !== f?.id) { setAviso(null); setMasIva(0); setConRecargo(false) } setElegida(id) }
+  const ir = (d: -1 | 1) => { const x = lista[i + d]; if (x) elegir(x.id) }
+  // Una expedida ya está en el libro: Guardar es corregirla, y solo hay algo que guardar si se ha cambiado.
+  const listo = !!f && !!grupo && !guardando && (!emitidas || !!enEdicion)
+  const actF = actDe(actividadId || null)
+  const ivas = f?.ivas?.length ? f.ivas : f && f.base ? [{ pct: Math.round((f.iva / f.base) * 100), base: f.base, cuota: f.iva }] : []
+  const recargo = emitidas ? extra?.recargo ?? 0 : f?.recibida?.recargo ?? 0
+  const filasIva = Math.min(4, Math.max(1, ivas.length) + 1 + masIva)
+  const verRecargo = conRecargo || recargo !== 0
+  const suplidos = emitidas ? extra?.suplidos ?? 0 : 0
+  const retPct = f && f.retencion ? (f.retencionPct ?? Math.round((f.retencion / f.base) * 100)) : null
+  const fichaTercero = () => {
+    if (!f) return
+    if (emitidas && extra?.partyId) navegar(rutaConta(CONTA.rutas.tercero.replace(':partyId', extra.partyId)))
+    else if (!emitidas && f.recibida?.proveedorId) navegar(rutaConta(CONTA.rutas.fichaProveedor.replace(':supplierId', f.recibida.proveedorId)))
   }
+  const hayFicha = emitidas ? !!extra?.partyId : !!f?.recibida?.proveedorId
 
-  async function guardar(quitar = false) {
-    if (!f || !e.companyId) return
+  async function guardar() {
+    if (!f || !e.companyId || !grupo) return
     setGuardando(true); setAviso(null)
     try {
-      const texto = await ponerGrupo(e.companyId, documento, f.id, quitar ? null : grupo || null, quitar ? null : actividad || null)
-      setAviso({ tono: 'ok', texto })
-      setEdicion(null)
-      setVuelta((v) => v + 1)
-    } catch (x) {
-      setAviso({ tono: 'mal', texto: `No se ha guardado: ${x instanceof Error ? x.message : String(x)}` })
+      const x = await guardarFactura(e.companyId, documento, f.id, grupo, actividadId || null, cobro)
+      setAviso({ tono: 'ok', texto: x.texto })
+      setEdicion(null); setElegida(f.id); setVuelta((v) => v + 1)
+    } catch (err) {
+      setAviso({ tono: 'mal', texto: `No se ha guardado: ${err instanceof Error ? err.message : String(err)}` })
+    } finally { setGuardando(false) }
+  }
+  async function borrar() {
+    if (!f || !e.companyId || !puesto) return
+    if (!window.confirm(emitidas ? `¿Quitar la corrección de la factura ${f.numero}? Vuelve al grupo y la actividad de su serie; sigue en el libro.` : `¿Quitar la factura ${f.numero} de los libros? Vuelve a ser una propuesta de Sumied; la factura no se borra.`)) return
+    setGuardando(true); setAviso(null)
+    try {
+      const texto = await quitarDeLosLibros(e.companyId, documento, f.id)
+      setAviso({ tono: 'ok', texto }); setEdicion(null); setVuelta((v) => v + 1)
+    } catch (err) {
+      setAviso({ tono: 'mal', texto: `No se ha quitado: ${err instanceof Error ? err.message : String(err)}` })
     } finally { setGuardando(false) }
   }
 
-  const ivas = f?.ivas?.length ? f.ivas : f && f.base ? [{ pct: Math.round((f.iva / f.base) * 100), base: f.base, cuota: f.iva }] : []
+  // ── En bloque ──
+  const propuestas = todas.filter((x) => estadoDe(x) === 'propuesta')
+  const grupoPropuesto = (x: FacturaParaLibro) => (e.datos ? grupoDeFactura(tipo, x, undefined, actDe(null), e.datos.reglas).grupo : null)
+  const marcables = propuestas.filter((x) => !!grupoPropuesto(x))
+  const lasMarcadas = marcables.filter((x) => marcadas.has(x.id))
+  const marcar = (id: string, si: boolean) => { setConfirmando(false); setMarcadas((m) => { const n = new Set(m); if (si) n.add(id); else n.delete(id); return n }) }
+  const resumen = (() => {
+    const porGrupo = new Map<string, number>()
+    for (const x of lasMarcadas) { const g = grupoPropuesto(x) ?? ''; porGrupo.set(g, (porGrupo.get(g) ?? 0) + 1) }
+    return { base: lasMarcadas.reduce((s, x) => s + x.base, 0), grupos: [...porGrupo].sort((a, b) => a[0].localeCompare(b[0])) }
+  })()
+  async function guardarMarcadas() {
+    if (!e.companyId || !lasMarcadas.length) return
+    setGuardando(true); setAviso(null)
+    try {
+      const x = await guardarVarias(e.companyId, documento, lasMarcadas.map((y) => ({ id: y.id, grupo: grupoPropuesto(y) ?? '', actividad: actDe(null)?.id ?? null, cobro: cobroSabido(y).c })))
+      setAviso({ tono: 'ok', texto: x.texto, deshacer: x.ids })
+      setMarcadas(new Set()); setConfirmando(false); setVuelta((v) => v + 1)
+    } catch (err) {
+      setAviso({ tono: 'mal', texto: `No se ha guardado ninguna: ${err instanceof Error ? err.message : String(err)}` })
+    } finally { setGuardando(false) }
+  }
+  async function deshacer(ids: string[]) {
+    if (!e.companyId) return
+    setGuardando(true)
+    try {
+      const texto = await quitarVarias(e.companyId, documento, ids)
+      setAviso({ tono: 'ok', texto }); setVuelta((v) => v + 1)
+    } catch (err) {
+      setAviso({ tono: 'mal', texto: `No se ha deshecho: ${err instanceof Error ? err.message : String(err)}` })
+    } finally { setGuardando(false) }
+  }
+
+  const tercero = emitidas ? 'Cliente' : 'Proveedor'
+  const deDonde = f ? (emitidas
+    ? <>desde la factura <b>{f.numero}</b> de Facturación ({fechaEs(extra?.emitidaEl?.slice(0, 10) ?? f.fecha)}{f.serie ? <>, serie {f.serie} → actividad {numAct(actDe(null)) ?? 'sin número'}</> : null}).</>
+    : <>desde la factura <b>{f.numero}</b> aprobada en Compras{f.recibida?.aprobada ? ` el ${fechaEs(f.recibida.aprobada)}` : ''}.</>) : null
+
   return (
-    <div className="au" data-prueba={`facturas-${tipo}`}>
-      <section className="au-ventana" aria-label={titulo}>
-        <header className="au-cab">
-          <h1>{titulo}</h1>
-          <span className="au-sepv" />
-          <button type="button" className="au-hb" data-tipo="pri" onClick={() => void guardar()} disabled={!cambiado || guardando || !grupo}><Save aria-hidden /> {guardando ? 'Guardando…' : 'Guardar'}</button>
-          {puesto && <button type="button" className="au-hb" onClick={() => void guardar(true)} disabled={guardando}><Undo2 aria-hidden /> Volver al de su serie</button>}
-          <span className="au-esp" />
-          <span className="au-nota">{tipo === 'ingresos' ? 'Las facturas se emiten en Facturación; aquí se elige su actividad y su grupo.' : 'Las facturas llegan leídas y aprobadas en Compras; aquí se elige su actividad y su grupo.'}</span>
-        </header>
-        {aviso && <div className="au-caja au-resultado" data-tono={aviso.tono} role="status"><span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div></div>}
-        {r.error && <div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{r.error}</div></div>}
-        {f ? (
-          <div className="au-ficha" aria-label="Ficha de la factura">
-            <div className="au-fila">
-              <div className="au-campo" style={{ width: 70 }}><span>Año</span><div className="au-cc" data-gris="si">{f.fecha.slice(0, 4)}</div></div>
-              <div className="au-campo" style={{ flex: '1 1 240px' }}><span>Empresa</span><div className="au-cc" data-gris="si">{e.empresa?.razonSocial ?? e.empresa?.nombre}</div></div>
-              <label className="au-campo" style={{ flex: '1 1 240px' }}><span>Actividad</span>
-                <select className="au-control" value={actividad} onChange={(x) => setActividad(x.target.value)} aria-label="Actividad">
-                  {!actividad && <option value="">Sin actividad</option>}
-                  {(e.datos?.actividades ?? []).map((a) => <option key={a.id} value={a.id}>{numAct(a.id === e.datos?.reglas.actividadPorDefecto?.id ? null : a.id)}</option>)}
-                </select>
-              </label>
-              <div className="au-campo" style={{ width: 110 }}><span>Fecha factura</span><div className="au-cc">{fechaEs(f.fecha)}</div></div>
-            </div>
-            <div className="au-fila">
-              <div className="au-campo" style={{ flex: '1 1 280px' }}><span>{tipo === 'ingresos' ? 'Cliente' : 'Proveedor'}</span><div className="au-cc">{f.tercero || '—'}</div></div>
-              <div className="au-campo" style={{ width: 130 }}><span>N.I.F.</span><div className="au-cc">{f.nif || '—'}</div></div>
-              <div className="au-campo" style={{ width: 150 }}><span>N.º factura</span><div className="au-cc">{f.numero}</div></div>
-            </div>
-            <div className="au-bloques">
-              <div className="au-bloque"><h3>I.V.A.</h3>
-                <table className="au-mini"><thead><tr><th className="au-num">Bases</th><th className="au-num">%</th><th className="au-num">Cuotas</th></tr></thead>
-                  <tbody>{[0, 1, 2, 3].map((i) => (
-                    <tr key={i}><td><div className="au-cc" data-num="si" style={{ width: 96 }}>{ivas[i] ? eur(ivas[i].base) : ''}</div></td>
-                      <td><div className="au-cc" data-num="si" style={{ width: 46 }}>{ivas[i] ? ivas[i].pct : ''}</div></td>
-                      <td><div className="au-cc" data-num="si" style={{ width: 90 }}>{ivas[i] ? eur(ivas[i].cuota) : ''}</div></td></tr>
-                  ))}</tbody></table>
+    <div className="au au-in" data-prueba={`facturas-${tipo}`}>
+      <header className="au-cab au-in-cab">
+        <h1>{titulo}</h1>
+        <span className="au-sepv" />
+        <button type="button" className="au-ib" title="Guardar" aria-label="Guardar la factura" onClick={() => void guardar()} disabled={!listo}><Save aria-hidden /></button>
+        <button type="button" className="au-ib" title={emitidas ? (puesto ? 'Quitar la corrección: vuelve al grupo y la actividad de su serie' : 'Una factura emitida se anula en Facturación, no aquí') : puesto ? 'Borrar: quitarla de los libros (vuelve a propuesta)' : 'Una factura recibida se descarta en Compras, no aquí'}
+          aria-label="Borrar" onClick={() => void borrar()} disabled={!puesto || guardando}><X aria-hidden /></button>
+        <button type="button" className="au-ib" title={emitidas ? 'Nueva: las facturas se emiten en Facturación' : 'Nueva: las facturas llegan a Compras (súbela allí)'} aria-label="Nueva"
+          onClick={() => navegar(rutaConta(emitidas ? CONTA.rutas.nuevaFacturaVenta : 'documentos'))}><FilePlus2 aria-hidden /></button>
+        <span className="au-sepv" />
+        <button type="button" className="au-ib" title="Anterior" aria-label="Anterior" disabled={i <= 0} onClick={() => ir(-1)}><ChevronLeft aria-hidden /></button>
+        <button type="button" className="au-ib" title="Siguiente" aria-label="Siguiente" disabled={i < 0 || i >= lista.length - 1} onClick={() => ir(1)}><ChevronRight aria-hidden /></button>
+        <span className="au-sepv" />
+        <button type="button" className="au-hb" disabled={!hayFicha} title={hayFicha ? undefined : `Esta factura no tiene ficha de ${tercero.toLowerCase()} en Sumied`} onClick={fichaTercero}>
+          <UserRoundPlus aria-hidden /> Ficha {tercero.toLowerCase()}
+        </button>
+      </header>
+      <div className="au-in-cuerpo">
+        <div className="au-in-izq">
+          <div className="au-in-ficha" aria-label="Ficha de la factura">
+            {aviso && (
+              <div className="au-caja" data-tono={aviso.tono} role="status"><span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div>
+                {aviso.deshacer && aviso.deshacer.length > 0 && <button type="button" className="au-hb au-caja-boton" disabled={guardando} onClick={() => void deshacer(aviso.deshacer ?? [])}><Undo2 aria-hidden /> Deshacer</button>}
               </div>
-              <div className="au-bloque"><h3>Retención</h3>
-                <table className="au-mini"><thead><tr><th className="au-num">Base</th><th className="au-num">%</th><th className="au-num">Cuota</th></tr></thead>
-                  <tbody><tr><td><div className="au-cc" data-num="si" style={{ width: 96 }}>{f.retencion ? eur(f.base) : ''}</div></td>
-                    <td><div className="au-cc" data-num="si" style={{ width: 46 }}>{f.retencion ? (f.retencionPct ?? Math.round((f.retencion / f.base) * 100)) : ''}</div></td>
-                    <td><div className="au-cc" data-num="si" style={{ width: 90 }}>{f.retencion ? eur(f.retencion) : ''}</div></td></tr></tbody></table>
+            )}
+            {r.error && <div className="au-caja" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{r.error}</div></div>}
+            {!f && r.datos && <div className="au-caja" data-tono="info"><span className="au-ic">i</span><div>Sin facturas {emitidas ? 'expedidas' : 'recibidas'} en {anio}. {emitidas ? 'Las facturas se emiten en Facturación y llegan aquí como propuesta.' : 'Las facturas llegan a Compras y, aprobadas, aquí como propuesta.'}</div></div>}
+            {f && emitidas && (
+              <div className="au-caja au-emitida" data-tono="info" data-prueba="aviso-emitida"><span className="au-ic">i</span>
+                <div>Emitida en Facturación el {fechaEs(extra?.emitidaEl?.slice(0, 10) ?? f.fecha)} · entra sola en el libro de ingresos{puesto ? <>, corregida{puesto.quien ? ` por ${puesto.quien}` : ''}{puesto.cuando ? ` el ${fechaEs(puesto.cuando.slice(0, 10))}` : ''}</> : null}.{' '}
+                  <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.facturaVenta.replace(':facturaId', f.id)))}>Ver en Facturación</button></div>
               </div>
-              <div className="au-bloque"><h3>Total factura</h3><div className="au-cc" data-num="si" style={{ width: 120, fontWeight: 650 }}>{eur(f.total)}</div></div>
-            </div>
-            <div className="au-fila">
-              <label className="au-campo" style={{ flex: '1 1 260px' }}><span>{tipo === 'ingresos' ? 'Grupo de ingresos' : 'Grupo de gastos'}</span>
-                <select className="au-control" value={grupo} onChange={(x) => setGrupo(x.target.value)} aria-label={tipo === 'ingresos' ? 'Grupo de ingresos' : 'Grupo de gastos'}>
-                  {!grupo && <option value="">Sin grupo</option>}
-                  {(e.datos?.grupos ?? []).map((g) => <option key={g.codigo} value={g.codigo}>{g.codigo} · {g.descripcion}</option>)}
-                </select>
-              </label>
-              <div className="au-campo" style={{ flex: '2 1 300px' }}><span>Concepto</span><div className="au-cc" title={f.concepto}>{f.concepto || '—'}</div></div>
-              <div className="au-campo" style={{ width: 110 }}><span>Importe</span><div className="au-cc" data-num="si">{eur(f.base)}</div></div>
-            </div>
-            <p className="au-nota" style={{ margin: 0 }}>
-              {actual.grupo ? <>Grupo {actual.grupo} {nombreGrupo(actual.grupo)}, <b>{actual.de}</b>.</> : <span style={{ color: 'var(--au-mal)' }}>Sin grupo: no tiene ni de la serie ni de la actividad. Elige uno y guarda.</span>}
-            </p>
+            )}
+            {f && prop && (
+              <div className="au-caja au-propuesta" data-tono="prop" data-prueba="aviso-propuesta">
+                <span className="au-ic">S</span>
+                <div><b>Propuesta por Sumied</b> {deDonde} Hasta <b>Guardar</b> no entra en los libros.{' '}
+                  {emitidas
+                    ? <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.facturaVenta.replace(':facturaId', f.id)))}>Ver en Facturación</button>
+                    : <button type="button" className="au-enlace" onClick={() => navegar(rutaConta('documentos'))}>Ver en Compras</button>}</div>
+                <div className="au-propuesta-botones">
+                  <button type="button" className="au-hb" data-tipo="pri" onClick={() => void guardar()} disabled={!listo}><Save aria-hidden /> {guardando ? 'Guardando…' : 'Guardar'}</button>
+                </div>
+              </div>
+            )}
+            {f && (
+              <>
+                <div className="au-fila">
+                  <Campo etiqueta="Año" ancho={60}>{f.fecha.slice(0, 4)}</Campo>
+                  <Campo etiqueta="Empresa" flex="1 1 200px" gris><span className="au-nombre">{e.empresa?.razonSocial ?? e.empresa?.nombre}</span></Campo>
+                  <label className="au-campo" style={{ flex: '1 1 200px' }}><span>Actividad</span>
+                    <select className="au-control" data-prop={prop && !enEdicion ? 'si' : undefined} value={actividadId} onChange={(x) => editar({ actividad: x.target.value })} aria-label="Actividad">
+                      {!actividadId && <option value="">Sin actividad</option>}
+                      {(e.datos?.actividades ?? []).map((a) => <option key={a.id} value={a.id}>{numAct(a) ?? ''}{numAct(a) ? '  ' : ''}{a.descripcion}</option>)}
+                    </select>
+                  </label>
+                  <Campo etiqueta="Número" ancho={70} gris num>{f ? numeroDe(f) ?? '' : ''}</Campo>
+                  {!emitidas && <Campo etiqueta="Fecha introducción" ancho={112}>{fechaEs(f.recibida?.introducida ?? '')}</Campo>}
+                  <Campo etiqueta="Fecha factura" ancho={110} prop={prop}>{fechaEs(f.fecha)}</Campo>
+                </div>
+                <div className="au-fila">
+                  <Campo etiqueta={tercero} flex="1 1 220px" prop={prop}><span className="au-nombre">{f.tercero || '—'}</span></Campo>
+                  <div className="au-campo"><span>&nbsp;</span>
+                    <button type="button" className="au-hb au-hb-campo" aria-pressed={deTercero === f.tercero} disabled={!f.tercero}
+                      title={`Ver abajo solo las facturas de ${f.tercero}`} onClick={() => setDeTercero(deTercero === f.tercero ? null : f.tercero)}>Movimientos</button>
+                  </div>
+                  <Campo etiqueta="N.I.F." ancho={112} prop={prop}>{f.nif || ''}</Campo>
+                  <Campo etiqueta="N.º factura" ancho={120} prop={prop}>{f.numero}</Campo>
+                  <Campo etiqueta="Tipo de operación" ancho={160}>{extra?.pais && extra.pais.toUpperCase() !== 'ES' ? 'Operaciones con el extranjero' : 'Operaciones interiores'}</Campo>
+                </div>
+                <div className="au-bloques">
+                  <div className="au-bloque au-b-iva">
+                    <div className="au-bloque-cab"><h3>I.V.A.</h3>
+                      <span className="au-bloque-pie">
+                        {filasIva < 4 && <button type="button" className="au-enlace" onClick={() => setMasIva((n) => n + 1)}>+ otra línea</button>}
+                        {!verRecargo && <button type="button" className="au-enlace" onClick={() => setConRecargo(true)}>+ Recargo eq.</button>}
+                      </span>
+                    </div>
+                    <div className="au-rej au-rej3"><span>Bases</span><span>%</span><span>Cuotas</span>
+                      {Array.from({ length: filasIva }, (_, k) => (
+                        <div key={k} className="au-rej-fila">
+                          <div className="au-cc" data-num="si" data-prop={prop && ivas[k] ? 'si' : undefined}>{ivas[k] ? eur(ivas[k].base) : ''}</div>
+                          <div className="au-cc" data-num="si" data-prop={prop && ivas[k] ? 'si' : undefined}>{ivas[k] ? ivas[k].pct : ''}</div>
+                          <div className="au-cc" data-num="si" data-prop={prop && ivas[k] ? 'si' : undefined}>{ivas[k] ? eur(ivas[k].cuota) : ''}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  {verRecargo && (
+                    <div className="au-bloque au-b-rec"><h3>Recargo eq.</h3>
+                      <div className="au-rej au-rej2"><span>%</span><span>Cuotas</span>
+                        {Array.from({ length: filasIva }, (_, k) => (
+                          <div key={k} className="au-rej-fila"><div className="au-cc" data-num="si" /><div className="au-cc" data-num="si" data-prop={prop && k === 0 && recargo ? 'si' : undefined}>{k === 0 && recargo ? eur(recargo) : ''}</div></div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="au-bloque au-b-ret">
+                    <div className="au-bloque-cab"><h3>Retención</h3>
+                      <label className="au-check" title="Una factura con retención no va al 347"><input type="checkbox" checked={false} disabled readOnly /> Incluir en 347</label>
+                    </div>
+                    <div className="au-rej au-rej-ret"><span>Tipo de retención</span><span>Base</span><span>%</span><span>Cuota</span>
+                      <div className="au-rej-fila">
+                        <div className="au-cc" data-prop={prop && f.retencion ? 'si' : undefined}>{f.retencion ? (emitidas ? 'Profesionales' : 'Con retención') : ''}</div>
+                        <div className="au-cc" data-num="si" data-prop={prop && f.retencion ? 'si' : undefined}>{f.retencion ? eur(f.base) : ''}</div>
+                        <div className="au-cc" data-num="si" data-prop={prop && f.retencion ? 'si' : undefined}>{retPct ?? ''}</div>
+                        <div className="au-cc" data-num="si" data-prop={prop && f.retencion ? 'si' : undefined} data-prueba="retencion-cuota">{f.retencion ? eur(f.retencion) : ''}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="au-bloque au-b-tot">
+                    <h3>Suplidos</h3><div className="au-cc" data-num="si">{suplidos ? eur(suplidos) : ''}</div>
+                    <h3>Total factura</h3><div className="au-cc au-total" data-num="si" data-prop={prop ? 'si' : undefined} data-prueba="total-factura">{eur(f.total)}</div>
+                  </div>
+                </div>
+                <div className="au-fila">
+                  <label className="au-campo" style={{ flex: '1 1 260px' }}><span>{emitidas ? 'Grupo de ingresos' : 'Grupo de gastos'}</span>
+                    <select className="au-control" data-prop={prop && !enEdicion ? 'si' : undefined} value={grupo} onChange={(x) => editar({ grupo: x.target.value })} aria-label={emitidas ? 'Grupo de ingresos' : 'Grupo de gastos'}>
+                      {!grupo && <option value="">Elige el grupo</option>}
+                      {(e.datos?.grupos ?? []).map((g) => <option key={g.codigo} value={g.codigo}>{g.codigo}  {g.descripcion}</option>)}
+                    </select>
+                  </label>
+                  <Campo etiqueta="Concepto" flex="2 1 260px" prop={prop} titulo={f.concepto}>{f.concepto || (emitidas ? '' : f.tercero)}</Campo>
+                  <Campo etiqueta="Importe" ancho={110} num prop={prop}>{eur(f.base)}</Campo>
+                  <div className="au-campo"><span>&nbsp;</span>
+                    <button type="button" className="au-ib au-ib-campo" disabled aria-label="Repartir en otro grupo" title="Repartir una factura en varios grupos aún no está: una factura va a un grupo">+</button>
+                  </div>
+                </div>
+                <div className="au-bloque au-b-cobro" aria-label={emitidas ? 'Cobro factura' : 'Pago factura'}>
+                  <h3 className="au-leyenda-bloque">{emitidas ? 'Cobro factura' : 'Pago factura'}</h3>
+                  <div className="au-fila au-fila-justa">
+                    <label className="au-campo" style={{ width: 116 }}><span>Vencimiento</span>
+                      <input className="au-control" type="date" data-prop={cobroProp('vence') ? 'si' : undefined} value={cobro.vence} onChange={(x) => editar({ cobro: { vence: x.target.value } })} aria-label="Vencimiento" /></label>
+                    <label className="au-campo" style={{ width: 116 }}><span>{emitidas ? 'Fecha cobro' : 'Fecha pago'}</span>
+                      <input className="au-control" type="date" data-prop={cobroProp('fecha') ? 'si' : undefined} value={cobro.fecha} onChange={(x) => editar({ cobro: { fecha: x.target.value } })} aria-label={emitidas ? 'Fecha cobro' : 'Fecha pago'} /></label>
+                    <label className="au-campo" style={{ width: 136 }}><span>{emitidas ? 'Medio de cobro' : 'Medio de pago'}</span>
+                      <select className="au-control" data-prop={cobroProp('medio') ? 'si' : undefined} value={cobro.medio} onChange={(x) => editar({ cobro: { medio: x.target.value } })} aria-label={emitidas ? 'Medio de cobro' : 'Medio de pago'}>
+                        <option value="" />
+                        {[...MEDIOS, ...(cobro.medio && !MEDIOS.includes(cobro.medio) ? [cobro.medio] : [])].map((m) => <option key={m} value={m}>{m}</option>)}
+                      </select></label>
+                    <label className="au-campo" style={{ flex: '1 1 160px' }}><span>{emitidas ? 'Datos del cobro / N.º de cheque' : 'Datos del pago'}</span>
+                      <input className="au-control" maxLength={60} data-prop={cobroProp('datos') ? 'si' : undefined} value={cobro.datos} onChange={(x) => editar({ cobro: { datos: x.target.value } })} aria-label={emitidas ? 'Datos del cobro' : 'Datos del pago'} /></label>
+                    <label className="au-campo" style={{ width: 96 }}><span>Importe</span>
+                      <input className="au-control au-num" inputMode="decimal" data-prop={cobroProp('importe') ? 'si' : undefined} value={cobro.importe} onChange={(x) => editar({ cobro: { importe: x.target.value } })} aria-label={emitidas ? 'Importe cobrado' : 'Importe pagado'} /></label>
+                  </div>
+                </div>
+                {estado === 'guardada' && !emitidas && (
+                  <p className="au-nota au-guardada">Guardada con el número {puesto?.numero ?? '(sin número: guárdala otra vez para dárselo)'}{puesto?.quien ? ` por ${puesto.quien}` : ''}{puesto?.cuando ? ` el ${fechaEs(puesto.cuando.slice(0, 10))}` : ''}: está en el libro de {tipo}, en el grupo {grupo} {nombreGrupo(grupo)}{actF ? `, actividad ${numAct(actF) ?? ''} ${actF.descripcion}` : ''}.</p>
+                )}
+              </>
+            )}
           </div>
-        ) : null}
-        <div className="au-filtros">
-          <b>Últimas facturas</b>
-          <input className="au-control" style={{ width: 80 }} type="number" aria-label="Año" value={anio} onChange={(x) => setAnio(Number(x.target.value) || hoy.anio)} />
-          <div className="au-seg" role="group" aria-label="Trimestre">
-            <button type="button" aria-pressed={t === 0} onClick={() => setT(0)}>Todo el año</button>
-            {([1, 2, 3, 4] as Trimestre[]).map((q) => <button key={q} type="button" aria-pressed={t === q} onClick={() => setT(q)}>{q}T</button>)}
-          </div>
-          <span className="au-nota">{lista.length} {lista.length === 1 ? 'factura' : 'facturas'}{r.datos && r.datos.porRevisar > 0 ? ` · ${r.datos.porRevisar} por revisar en Compras (aún no entran)` : ''}</span>
+          <section className="au-in-lista" aria-label={emitidas ? 'Últimas facturas expedidas' : 'Últimas facturas recibidas'}>
+            <div className="au-in-lista-cab">
+              <b>Últimas facturas</b>
+              {!emitidas && (
+                <div className="au-seg" role="group" aria-label="Qué facturas">
+                  <button type="button" aria-pressed={pestana === 'todas'} onClick={() => setPestana('todas')}>Todas</button>
+                  <button type="button" aria-pressed={pestana === 'propuestas'} onClick={() => setPestana('propuestas')}>Propuestas por Sumied ({nPropuestas})</button>
+                </div>
+              )}
+              {deTercero && <span className="au-chip" data-tono="az">De {deTercero} <button type="button" className="au-chip-x" aria-label="Ver todas" onClick={() => setDeTercero(null)}>×</button></span>}
+              <span className="au-esp" />
+              {marcables.length > 0 && (
+                <button type="button" className="au-hb" disabled={guardando} onClick={() => { setConfirmando(false); setMarcadas(lasMarcadas.length === marcables.length ? new Set() : new Set(marcables.map((x) => x.id))) }}>
+                  <CheckSquare aria-hidden /> {lasMarcadas.length === marcables.length ? 'Desmarcar todas' : 'Marcar todas las propuestas'}
+                </button>
+              )}
+              {lasMarcadas.length > 0 && <button type="button" className="au-hb" data-tipo="pri" disabled={guardando} onClick={() => setConfirmando(true)}><Save aria-hidden /> Guardar {lasMarcadas.length} {lasMarcadas.length === 1 ? 'marcada' : 'marcadas'}</button>}
+              {!lasMarcadas.length && !emitidas && <span className="au-leyenda"><i aria-hidden /> Propuesto por Sumied</span>}
+            </div>
+            {confirmando && lasMarcadas.length > 0 && (
+              <div className="au-caja au-confirmar" data-tono="prop" role="alertdialog" aria-label="Guardar las marcadas" data-prueba="confirmar-bloque">
+                <span className="au-ic">S</span>
+                <div>Vas a guardar <b>{lasMarcadas.length} {lasMarcadas.length === 1 ? 'factura' : 'facturas'}</b> en el libro de {tipo}: <b>{eur(resumen.base)} €</b> de base
+                  ({resumen.grupos.map(([g, n]) => `grupo ${g} ${nombreGrupo(g)}: ${n}`).join(' · ')}). Cada una con su grupo, su actividad y el {emitidas ? 'cobro' : 'pago'} que Sumied ya sabe.</div>
+                <div className="au-propuesta-botones">
+                  <button type="button" className="au-hb" onClick={() => setConfirmando(false)}>Cancelar</button>
+                  <button type="button" className="au-hb" data-tipo="pri" disabled={guardando} onClick={() => void guardarMarcadas()}>{guardando ? 'Guardando…' : `Guardar ${lasMarcadas.length}`}</button>
+                </div>
+              </div>
+            )}
+            <div className="au-tabla-scroll">
+              <table className="au-in-tabla">
+                <thead><tr>
+                  {!emitidas && <th className="au-marca"><span className="au-oculto">Marcar</span></th>}<th className="au-num">Número</th><th>Fecha</th>{!emitidas && <th>Introducida</th>}<th>N.º factura</th><th>{tercero}</th>
+                  <th>{emitidas ? 'Grupo de ingreso' : 'Grupo de gasto'}</th><th className="au-num">Total factura</th><th>Estado</th>
+                </tr></thead>
+                <tbody>
+                  {!r.datos && !r.error && <tr><td colSpan={emitidas ? 7 : 9} className="au-vacia">Leyendo las facturas…</td></tr>}
+                  {r.datos && lista.length === 0 && <tr><td colSpan={emitidas ? 7 : 9} className="au-vacia">{pestana === 'propuestas' ? 'Ninguna propuesta por guardar.' : `Sin facturas ${emitidas ? 'expedidas' : 'recibidas'}.`}</td></tr>}
+                  {lista.map((x) => {
+                    const p = r.datos?.puestos.get(x.id)
+                    const g = p?.grupo ?? (e.datos ? grupoDeFactura(tipo, x, undefined, actDe(null), e.datos.reglas).grupo : null)
+                    return (
+                      <tr key={x.id} data-clic="si" aria-selected={x.id === f?.id} tabIndex={0} onClick={() => elegir(x.id)} onKeyDown={(k) => { if (k.key === 'Enter') elegir(x.id) }}>
+                        {!emitidas && <td className="au-marca" onClick={(k) => k.stopPropagation()}>{estadoDe(x) === 'propuesta' && g && (
+                          <input type="checkbox" aria-label={`Marcar la ${x.numero}`} checked={marcadas.has(x.id)} onChange={(k) => marcar(x.id, k.target.checked)} />
+                        )}</td>}
+                        <td className="au-num">{numeroDe(x) ?? ''}</td><td>{fechaEs(x.fecha)}</td>{!emitidas && <td>{fechaEs(x.recibida?.introducida ?? '')}</td>}
+                        <td>{x.numero}</td><td className="au-corta">{x.tercero}</td>
+                        <td className="au-corta">{g ? nombreGrupo(g) : <span className="au-chip" data-tono="mal">Sin grupo</span>}</td>
+                        <td className="au-num">{eur(x.total)}</td>
+                        <td>{estadoDe(x) === 'guardada'
+                          ? <span className="au-chip" data-tono="gris" title={p ? `${emitidas ? 'Corregida' : 'Guardada'}${p.quien ? ` por ${p.quien}` : ''}${p.cuando ? ` el ${fechaEs(p.cuando.slice(0, 10))}` : ''}` : 'Emitida en Facturación: entra sola en el libro'}>Guardada</span>
+                          : <span className="au-chip" data-tono="prop">Propuesta</span>}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
-        <div className="au-tabla-scroll">
-          <table>
-            <thead><tr><th>Fecha</th><th>N.º factura</th><th>{tipo === 'ingresos' ? 'Cliente' : 'Proveedor'}</th><th>Act.</th><th>{tipo === 'ingresos' ? 'Grupo de ingreso' : 'Grupo de gasto'}</th><th className="au-num">Total factura</th><th>De dónde</th></tr></thead>
-            <tbody>
-              {!r.datos && !r.error && <tr><td colSpan={7} className="au-vacia">Leyendo las facturas…</td></tr>}
-              {r.datos && lista.length === 0 && <tr><td colSpan={7} className="au-vacia">Sin facturas {tipo === 'ingresos' ? 'expedidas' : 'recibidas'} en este periodo.</td></tr>}
-              {lista.map((x) => {
-                const g = efectivo(x)
-                return (
-                  <tr key={x.id} data-clic="si" aria-selected={x.id === f?.id} tabIndex={0} onClick={() => setElegida(x.id)} onKeyDown={(k) => { if (k.key === 'Enter') setElegida(x.id) }}>
-                    <td>{fechaEs(x.fecha)}</td><td>{x.numero}</td><td className="au-corta">{x.tercero}</td>
-                    <td className="au-num">{actDe(r.datos?.puestos.get(x.id)?.actividadId)?.numero ?? ''}</td>
-                    <td>{g.grupo ? `${g.grupo} · ${nombreGrupo(g.grupo)}` : <span className="au-chip" data-tono="mal">Sin grupo</span>}</td>
-                    <td className="au-num">{eur(x.total)}</td>
-                    <td>{r.datos?.puestos.has(x.id) ? <span className="au-chip" data-tono="ok">Guardado</span> : <span className="au-chip" data-tono="gris">{g.de}</span>}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+        <PdfDeLaFactura nombre={f ? `Factura ${f.numero}.pdf` : ''} documento={f && rutaPdf ? pdf.datos ?? null : null} cargando={!!f && !!rutaPdf && pdf.datos === undefined && !pdf.error}
+          sinPdf={emitidas ? 'Esta factura no tiene el PDF de Facturación (llegó de otro programa o es anterior).' : 'Esta factura llegó a Compras sin documento: adjúntalo allí.'}
+          adjuntarTitulo={emitidas ? 'El PDF es el que emitió Sumied en Facturación' : 'El documento se adjunta en Compras'} />
+      </div>
     </div>
   )
 }

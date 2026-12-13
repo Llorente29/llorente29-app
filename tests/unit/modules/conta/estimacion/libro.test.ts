@@ -6,7 +6,7 @@
 // inventadas; la comprobación con sus cifras de verdad va en la descripción del PR (contra producción, solo lectura).
 
 import { describe, expect, it } from 'vitest'
-import { armarLibro, eur, filasExcel, grupoDeFactura, limitesTrimestre, trimestreDe, type ActividadLibro, type FacturaParaLibro, type Grupo } from '@/modules/conta/estimacion/libro'
+import { armarLibro, eur, filasExcel, grupoDeFactura, limitesTrimestre, mesSiguiente, trimestreDe, type ActividadLibro, type FacturaParaLibro, type Grupo } from '@/modules/conta/estimacion/libro'
 import { aRegimen, esEstimacion, librosQueLleva, regimenDeAplicacion } from '@/modules/conta/estimacion/regimen'
 import { regimenDeAlta } from '../../../../../supabase/functions/_shared/erp10Exportacion'
 
@@ -22,8 +22,8 @@ const f = (id: string, serie: string, n: number, base: number, ret = 0, fecha = 
 
 describe('el grupo de una factura', () => {
   const reglas = { porSerie: { '*': '01', '3': '07' } }
-  it('el puesto a mano manda; luego la serie, la actividad y el de todas', () => {
-    expect(grupoDeFactura('ingresos', { serie: '1' }, { grupo: '06', actividadId: null, quien: 'Ana' }, ACT, reglas)).toEqual({ grupo: '06', de: 'a mano (Ana)' })
+  it('la guardada manda; luego la serie, la actividad y el de todas', () => {
+    expect(grupoDeFactura('ingresos', { serie: '1' }, { grupo: '06', actividadId: null, quien: 'Ana' }, ACT, reglas)).toEqual({ grupo: '06', de: 'guardada (Ana)' })
     expect(grupoDeFactura('ingresos', { serie: '3' }, undefined, ACT, reglas)).toEqual({ grupo: '07', de: 'de la serie 3' })
     expect(grupoDeFactura('ingresos', { serie: '1' }, undefined, { ...ACT, grupoIngresos: '02' }, reglas)).toEqual({ grupo: '02', de: 'de la actividad' })
     expect(grupoDeFactura('ingresos', { serie: '1' }, undefined, ACT, reglas)).toEqual({ grupo: '01', de: 'de todas las series' })
@@ -41,7 +41,11 @@ describe('el libro de ingresos', () => {
     f('s3-0', '3', 17, 3000),
   ]
   const reglas = { porSerie: { '*': '01', '3': '07' }, actividadPorDefecto: ACT }
-  const l = armarLibro({ tipo: 'ingresos', facturas, otros: [], puestos: new Map(), actividades: [ACT], reglas, grupos: GI })
+  // AUT1b · En el libro solo entran las GUARDADAS (con su grupo: el que propuso Sumied, de la serie).
+  const guardar = (fs: FacturaParaLibro[], grupo?: (x: FacturaParaLibro) => string) =>
+    new Map(fs.map((x) => [x.id, { grupo: grupo ? grupo(x) : (x.serie === '3' ? '07' : '01'), actividadId: null, quien: null }]))
+  const todas = guardar(facturas)
+  const l = armarLibro({ tipo: 'ingresos', facturas, otros: [], puestos: todas, actividades: [ACT], reglas, grupos: GI })
   it('una fila por factura, en orden, con su actividad y su grupo', () => {
     expect(l.anotaciones).toHaveLength(59)
     expect(l.anotaciones[0].numero).toBe('2026/1/574')
@@ -60,14 +64,14 @@ describe('el libro de ingresos', () => {
     expect(l.sinGrupo).toBe(0)
   })
   it('un grupo que no computa (06) sale en el libro y no en lo computable; sin grupo, en rojo y contado', () => {
-    const puestos = new Map([['s1-0', { grupo: '06', actividadId: null, quien: null }]])
+    const puestos = new Map([...guardar(facturas.slice(0, 3)), ['s1-0', { grupo: '06', actividadId: null, quien: null }]])
     const x = armarLibro({ tipo: 'ingresos', facturas: facturas.slice(0, 3), otros: [], puestos, actividades: [ACT], reglas, grupos: GI })
     expect(x.porGrupo.find((g) => g.grupo === '06')?.noComputa).toBe(true)
     expect(x.computable).toBe(facturas[1].base + facturas[2].base)
-    const y = armarLibro({ tipo: 'ingresos', facturas: facturas.slice(0, 2), otros: [], puestos: new Map(), actividades: [ACT], reglas: { porSerie: {}, actividadPorDefecto: ACT }, grupos: GI })
-    expect(y.sinGrupo).toBe(2)
+    const y = armarLibro({ tipo: 'ingresos', facturas: facturas.slice(0, 2), otros: [], puestos: guardar(facturas.slice(0, 2), () => '99'), actividades: [ACT], reglas: { porSerie: {}, actividadPorDefecto: ACT }, grupos: GI })
+    expect(y.sinGrupo).toBe(0)
     expect(y.anotaciones).toHaveLength(2)
-    expect(y.porGrupo[0]).toMatchObject({ grupo: null, descripcion: 'Sin grupo', n: 2 })
+    expect(y.porGrupo[0]).toMatchObject({ grupo: '99', descripcion: 'Grupo 99 (no está en el catálogo)', n: 2 })
   })
   it('los otros ingresos van línea a línea, con su grupo', () => {
     const x = armarLibro({ tipo: 'ingresos', facturas: [], otros: [{ id: 'o1', numero: 1, fecha: '2026-10-05', actividadId: null, tercero: '', nif: '', lineas: [{ grupo: '07', concepto: 'Subvención de ejemplo', importe: 50000 }, { grupo: '01', concepto: 'Otro', importe: 100 }] }], puestos: new Map(), actividades: [ACT], reglas, grupos: GI })
@@ -76,9 +80,26 @@ describe('el libro de ingresos', () => {
   })
   it('filtrado por actividad, solo las suyas', () => {
     const otra: ActividadLibro = { id: 'a2', numero: 3, descripcion: 'OTRA', grupoIngresos: '07', grupoGastos: null }
-    const puestos = new Map([['s1-1', { grupo: '01', actividadId: 'a2', quien: null }]])
+    const puestos = new Map([...guardar(facturas.slice(0, 3)), ['s1-1', { grupo: '01', actividadId: 'a2', quien: null }]])
     const x = armarLibro({ tipo: 'ingresos', facturas: facturas.slice(0, 3), otros: [], puestos, actividades: [ACT, otra], reglas, grupos: GI, actividad: 'a2' })
     expect(x.anotaciones.map((a) => a.id)).toEqual(['s1-1'])
+  })
+  it('AUT1b · una expedida entra sola (venta ya emitida), con el grupo de su serie', () => {
+    const x = armarLibro({ tipo: 'ingresos', facturas: facturas.slice(0, 3), otros: [], puestos: new Map(), actividades: [ACT], reglas, grupos: GI })
+    expect(x.anotaciones.map((a) => [a.id, a.grupo])).toEqual([['s1-0', '01'], ['s1-1', '01'], ['s1-2', '01']])
+    expect(x.propuestas).toEqual({ n: 0, base: 0 })
+  })
+  it('AUT1b · una recibida propuesta (sin guardar) no entra en el libro de gastos: se cuenta con su base', () => {
+    const rs = facturas.slice(0, 3).map((x) => ({ ...x, serie: '' }))
+    const x = armarLibro({ tipo: 'gastos', facturas: rs, otros: [], puestos: guardar(rs.slice(0, 1), () => '03'), actividades: [ACT], reglas, grupos: GI })
+    expect(x.anotaciones.map((a) => a.id)).toEqual(['s1-0'])
+    expect(x.propuestas).toEqual({ n: 2, base: rs[1].base + rs[2].base })
+    expect(x.totales.base).toBe(rs[0].base)
+  })
+  it('AUT1b · «Copiar» un otro gasto: el mismo día del mes siguiente (o el último)', () => {
+    expect(mesSiguiente('2026-11-30')).toBe('2026-12-30')
+    expect(mesSiguiente('2026-01-31')).toBe('2026-02-28')
+    expect(mesSiguiente('2026-12-31')).toBe('2027-01-31')
   })
   it('el Excel lleva el número de la actividad y los importes en euros', () => {
     expect(filasExcel(l, [ACT])[0]).toEqual([1, '30/11/2026', '2026/1/574', 'CLIENTE s1-0', '00000000T', 2, '01', 90, 18.9, 13.5, 95.4])

@@ -6,22 +6,25 @@
 //   · la ficha de la empresa enseña el «Tipo de régimen» y las actividades como ERP10;
 //   · la cinta de Contabilidad es la de ERP10 para estimación (Ficheros · Ingresos / Gastos · Importaciones · Listados ·
 //     Favoritos), sin Definiciones ni Asientos;
-//   · «Facturas expedidas» enseña una factura con su grupo (el de su serie) y guardar otro grupo confirma con la frase de
-//     la base (regla 8);
-//   · el libro de ingresos del 4T, acumulado, cuadra con sus facturas y sus otros ingresos, con los totales por grupo; el
-//     libro de gastos lleva la cuota de autónomos (08) y dice las recibidas por revisar;
+//   · AUT1b · «Introducción de facturas expedidas» como la maqueta aprobada: la ficha entera a 1366 con la lista debajo
+//     (4 filas o más), el PDF legible a la derecha (con «Ver grande»), el «Cobro factura» con el cobro casado y el régimen
+//     en la barra. Una expedida de Facturación entra sola en el libro (Julio, 13/12 11:08); corregirla confirma (regla 8);
+//   · recibidas: propuesta hasta Guardar, también en bloque (marcar, resumen, guardar, deshacer); otros gastos igual;
+//   · el libro de ingresos del 4T con todas las expedidas; el de gastos, con las recibidas guardadas, la cuota de
+//     autónomos (08) y el aviso de las propuestas;
 //   · y el diario (asientos) no se enseña: dice por qué y que los de antes siguen guardados.
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo de estimación se SIMULA en lo que lee el
 // navegador (el régimen, los grupos, las facturas y los otros): staging no recibe nada. Todo inventado (T11).
 // Las capturas van a docs/conta/capturas/aut1 (artefacto «capturas» del run).
 
 import { mkdirSync } from 'node:fs'
+import { jsPDF } from 'jspdf'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
 
-const DIR = 'docs/conta/capturas/aut1'
+const DIR = 'docs/conta/capturas/aut1b'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
 const uno = (r: Route, filas: unknown[]) => (r.request().headers().accept?.includes('vnd.pgrst.object') ? json(r, filas[0] ?? null) : json(r, filas))
 
@@ -39,7 +42,8 @@ function emitidas(Q: string) {
     return {
       id: `e0700000-0000-4000-8000-00000000${serie === 'T' ? '1' : '2'}${String(n).padStart(3, '0')}`, entry_id: null, status: 'emitida', doc_type: 'factura', corrects_id: null, fiscal_year: 2026,
       series_code: serie, number: n, number_text: `2026/${serie}/${n}`, issue_date: fecha, customer: { nombre, nif }, base, tax: iva, surcharge_amount: 0, withholding_amount: r, suplidos: 0,
-      total: Math.round((base + iva - r) * 100) / 100, pdf_path: null, company_id: Q,
+      total: Math.round((base + iva - r) * 100) / 100, pdf_path: n === 5 && serie === 'T' ? 'facturas/2026-T-5.pdf' : null, company_id: Q,
+      party_id: null, due_date: fecha, issued_at: `${fecha}T10:00:00Z`,
     }
   }
   return [
@@ -56,8 +60,26 @@ async function cintaDeEstimacion(page: Page) {
   await expect(page.getByText('Definiciones', { exact: true })).toHaveCount(0)
 }
 
+/** El PDF de la T/5 (inventado), como los de Facturación: A4, 18 mm de margen, el concepto a 9 pt y el total a 11 pt. */
+function pdfDeLaT5(): Buffer {
+  const d = new jsPDF({ unit: 'mm', format: 'a4' })
+  d.setFontSize(13); d.text('TITULAR DE EJEMPLO', 18, 22); d.setFontSize(10); d.text('Factura 2026/T/5', 192, 22, { align: 'right' })
+  d.setFontSize(9); d.text('Traducción técnica inglés-español', 18, 70); d.text('840,00 €', 192, 70, { align: 'right' })
+  d.setFontSize(11); d.text('Total', 120, 100); d.text('890,40 €', 192, 100, { align: 'right' })
+  return Buffer.from(d.output('arraybuffer'))
+}
+/** Las guardadas al empezar: todas las emitidas menos la T/5 y la T/6 (las dos propuestas). */
+const fid = (serie: string, n: number) => `e0700000-0000-4000-8000-00000000${serie === 'T' ? '1' : '2'}${String(n).padStart(3, '0')}`
+
 async function simular(page: Page, Q: string) {
   const grupoPuesto: { grupo: string | null } = { grupo: null }
+  // Julio (13/12 11:08): las expedidas entran solas; aquí solo están las CORREGIDAS (ninguna al empezar). Las recibidas guardadas: la P-0507.
+  const guardadas = new Map<string, { grupo: string; numero: number }>()
+  const guardadasR = new Map<string, { grupo: string; numero: number }>([['a0700000-0000-4000-8000-000000000001', { grupo: '03', numero: 1 }]])
+  const mapa = (doc: string | undefined) => (doc === 'recibida' ? guardadasR : guardadas)
+  await page.route(/\/storage\/v1\/object\/sign\//, (r) => json(r, { signedURL: '/object/sign/conta-documentos/facturas/2026-T-5.pdf?token=inventado' }))
+  await page.route(/\/storage\/v1\/object\/sign\/conta-documentos\/facturas\/2026-T-5\.pdf/, (r) => r.request().method() === 'GET' ? r.fulfill({ status: 200, contentType: 'application/pdf', body: pdfDeLaT5() }) : r.fallback())
+  await page.route(/\/rest\/v1\/customer_invoice_payment\?/, (r) => json(r, [{ invoice_id: fid('T', 5), paid_on: '2026-12-09', amount: 890.4, method: 'Transferencia', note: 'Leído del banco · BANCO DE EJEMPLO' }]))
   await page.route(/\/rest\/v1\/company_tax_profile\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     const resp = await r.fetch().catch(() => null)
@@ -74,6 +96,7 @@ async function simular(page: Page, Q: string) {
     started_on: '2019-03-01', ended_on: null, is_main: true, created_at: '2026-01-01T00:00:00Z', created_by: null, erp10_number: 1, vat_regime: 'general', income_group: '01', expense_group: '03',
   }])))
   await page.route(/\/rest\/v1\/conta_erp10_libro_ingresos\?/, (r) => uno(r, [{ modo: 'libro_ingresos', actividad: '1', grupos: { '*': '01', C: '07' }, cambiado_en: '2026-12-01T10:00:00Z', cambiado_por_nombre: 'Usuario de ejemplo' }]))
+  await page.route(/\/rest\/v1\/customer_invoice\?select=id%2Cparty_id/, (r) => json(r, emitidas(Q)))
   await page.route(/\/rest\/v1\/customer_invoice\?select=id%2Centry_id/, (r) => {
     const u = decodeURIComponent(r.request().url())
     const desde = /issue_date=gte\.(\d{4}-\d\d-\d\d)/.exec(u)?.[1] ?? '0000'
@@ -84,11 +107,28 @@ async function simular(page: Page, Q: string) {
     invoice_id: f.id, position: 1, concept: f.series_code === 'T' ? 'Traducción técnica inglés-español' : 'Clase particular', amount: f.base, tax_pct: 21, tax_amount: f.tax, withholding_rate_id: f.withholding_amount ? 'a0700000-0000-4000-8000-00000000ret1' : null,
   }))))
   await page.route(/\/rest\/v1\/withholding_rate\?/, (r) => json(r, [{ id: 'a0700000-0000-4000-8000-00000000ret1', rate: 15 }]))
-  await page.route(/\/rest\/v1\/conta_estimacion_grupo\?/, (r) => json(r, grupoPuesto.grupo ? [{ documento_id: 'e0700000-0000-4000-8000-000000001005', actividad_id: ACT, grupo: grupoPuesto.grupo, cambiado_por_nombre: 'Usuario de ejemplo' }] : []))
-  await page.route(/\/rest\/v1\/rpc\/conta_estimacion_grupo_poner/, (r) => {
-    const b = JSON.parse(r.request().postData() ?? '{}') as { p_grupo: string | null }
+  await page.route(/\/rest\/v1\/conta_estimacion_grupo\?/, (r) => {
+    const m = r.request().url().includes('documento=eq.recibida') ? guardadasR : guardadas
+    return json(r, [...m].map(([documento_id, g]) => ({ documento_id, actividad_id: ACT, grupo: g.grupo, cambiado_por_nombre: 'Usuario de ejemplo', cambiado_en: '2026-12-01T09:00:00Z', numero: g.numero, cobro_vence: null, cobro_fecha: null, cobro_medio: null, cobro_datos: null, cobro_importe: null })))
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_estimacion_guardar_varias/, (r) => {
+    const b = JSON.parse(r.request().postData() ?? '{}') as { p_documento: string; p_facturas: { id: string; grupo: string }[] }
+    const m = mapa(b.p_documento)
+    const desde = m.size + 1
+    for (const x of b.p_facturas) m.set(x.id, { grupo: x.grupo, numero: m.size + 1 })
+    const n = b.p_facturas.length
+    return json(r, { guardadas: n, desde, hasta: m.size, ids: b.p_facturas.map((x) => x.id), texto: `Guardadas ${n} ${n === 1 ? 'factura' : 'facturas'} con los números ${desde} a ${m.size}. Ya entran en el libro de ${b.p_documento === 'recibida' ? 'gastos' : 'ingresos'}.` })
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_estimacion_quitar_varias/, (r) => {
+    const b = JSON.parse(r.request().postData() ?? '{}') as { p_documento: string; p_ids: string[] }
+    for (const id of b.p_ids) mapa(b.p_documento).delete(id)
+    return json(r, { quitadas: b.p_ids.length, texto: `Deshecho: ${b.p_ids.length} ${b.p_ids.length === 1 ? 'factura' : 'facturas'} fuera de los libros; vuelven a ser propuestas de Sumied.` })
+  })
+  await page.route(/\/rest\/v1\/rpc\/conta_estimacion_guardar$/, (r) => {
+    const b = JSON.parse(r.request().postData() ?? '{}') as { p_grupo: string; p_documento_id: string; p_cobro: { fecha: string | null } }
     grupoPuesto.grupo = b.p_grupo
-    return json(r, { grupo: b.p_grupo, actividad_id: ACT, texto: `Factura 2026/T/5: grupo ${b.p_grupo} INGRESOS FINANCIEROS, actividad 1 Traductores e intérpretes.` })
+    guardadas.set(b.p_documento_id, { grupo: b.p_grupo, numero: 5 })
+    return json(r, { numero: 5, grupo: b.p_grupo, actividad_id: ACT, texto: `Guardada la factura 2026/T/5 con el número 5: grupo ${b.p_grupo} INGRESOS FINANCIEROS, cobrada el ${b.p_cobro.fecha?.split('-').reverse().join('/')}. Ya entra en el libro de ingresos.` })
   })
   await page.route(/\/rest\/v1\/conta_otro_movimiento\?/, (r) => {
     const gasto = r.request().url().includes('tipo=eq.gasto')
@@ -101,13 +141,14 @@ async function simular(page: Page, Q: string) {
       : [10, 11].map((m) => ({ movimiento_id: `070000${m}-0000-4000-8000-000000000000`, posicion: 1, grupo: '08', concepto: `Cuota de autónomos ${m === 10 ? 'octubre' : 'noviembre'}`, importe: 294 })))
   })
   await page.route(/\/rest\/v1\/supplier_invoice\?select=id%2Cstatus%2Cdoc_kind/, (r) => json(r, [
-    { id: 'a0700000-0000-4000-8000-000000000001', status: 'aprobada', doc_kind: 'invoice', invoice_number: 'P-0507', code: null, invoice_date: '2026-10-12', issuer_name: 'PAPELERÍA DE EJEMPLO, S.L.', issuer_tax_id: 'B00000055', tax_base_total: 55, tax_total: 11.55, withholding_amount: 0, grand_total: 66.55, discarded_at: null },
+    { id: 'a0700000-0000-4000-8000-000000000001', status: 'aprobada', doc_kind: 'invoice', invoice_number: 'P-0507', code: null, invoice_date: '2026-10-12', issuer_name: 'PAPELERÍA DE EJEMPLO, S.L.', issuer_tax_id: 'B00000055', tax_base_total: 55, tax_total: 11.55, withholding_amount: 0, grand_total: 66.55, discarded_at: null, created_at: '2026-10-14T09:00:00Z', approved_at: '2026-10-14T09:30:00Z', due_date: '2026-10-12', paid_at: '2026-10-12', paid_method: 'Tarjeta', payment_method: null, raw_document_url: null, supplier_id: null, surcharge_total: 0 },
+    { id: 'a0700000-0000-4000-8000-000000000003', status: 'aprobada', doc_kind: 'invoice', invoice_number: 'TM-1120', code: null, invoice_date: '2026-11-05', issuer_name: 'TELEFONÍA DE MUESTRA, S.A.', issuer_tax_id: 'A00000102', tax_base_total: 41.32, tax_total: 8.68, withholding_amount: 0, grand_total: 50, discarded_at: null, created_at: '2026-11-08T09:00:00Z', approved_at: '2026-11-08T09:30:00Z', due_date: '2026-11-05', paid_at: null, paid_method: null, payment_method: null, raw_document_url: null, supplier_id: null, surcharge_total: 0 },
     { id: 'a0700000-0000-4000-8000-000000000002', status: 'en_revision', doc_kind: 'invoice', invoice_number: 'L-1188', code: null, invoice_date: '2026-11-20', issuer_name: 'SUMINISTROS DE EJEMPLO, S.A.', issuer_tax_id: 'A00000066', tax_base_total: 40, tax_total: 8.4, withholding_amount: 0, grand_total: 48.4, discarded_at: null },
   ]))
   return grupoPuesto
 }
 
-test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, una factura con su grupo y los libros', async ({ page }, info) => {
+test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las facturas como la maqueta y los libros', async ({ page }, info) => {
   test.skip(info.project.name === 'movil', 'Contabilidad de estimación, en el ordenador')
   test.setTimeout(180_000)
   await page.setViewportSize({ width: 1366, height: 768 })
@@ -130,7 +171,7 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, una f
   await expect(ficha.getByRole('combobox', { name: 'Grupo de gastos de Traductores e intérpretes' })).toHaveValue('03')
   await ficha.scrollIntoViewIfNeeded()
   await cintaDeEstimacion(page)
-  await page.screenshot({ path: `${DIR}/1_ficha-con-el-regimen-1366.png` })
+  await page.screenshot({ path: `${DIR}/0_ficha-con-el-regimen-1366.png` })
 
   // 2 · La cinta de Contabilidad con estimación: la de ERP10 para autónomos, sin Definiciones ni Asientos.
   await page.goto(`/conta/estimacion/facturas-expedidas?empresa=${Q}`, { timeout: 30_000 })
@@ -139,23 +180,98 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, una f
   for (const si of ['Ficheros', 'Ingresos / Gastos', 'Listados']) await expect(page.getByText(si, { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Definiciones', { exact: true })).toHaveCount(0)
 
-  // 3 · Una factura expedida con su grupo: la última (2026/T/6) arriba; se elige la 2026/T/5, lleva el 01 «de la actividad»;
-  // se le pone el 02 y Guardar dice lo que ha quedado.
+  // 3 · AUT1b · La factura expedida como la maqueta, con el criterio de Julio (13/12 11:08): una expedida de Facturación es
+  // una venta ya emitida y entra sola en el libro («Guardada», con el grupo de su serie); solo se corrige si se quiere.
+  // Se elige la T/5 (con su PDF y su cobro casado): ficha entera a 1366, la lista con 4 filas o más y el PDF legible.
   const lista = exp.locator('table').last()
   await expect(lista).toContainText('2026/C/1')
-  await expect(lista.locator('tr', { hasText: '2026/C/1' })).toContainText('07 · OTROS INGRESOS')
+  await expect(exp.locator('[data-prueba="aviso-emitida"]')).toContainText('2026', { timeout: 20_000 })
+  await expect(exp.locator('[data-prueba="aviso-propuesta"]')).toHaveCount(0)
+  await expect(exp.getByRole('button', { name: /Propuestas por Sumied/ })).toHaveCount(0)
+  await expect(exp.getByRole('button', { name: 'Marcar todas las propuestas' })).toHaveCount(0)
   await lista.locator('tr', { hasText: '2026/T/5' }).click()
-  const grupo = exp.getByRole('combobox', { name: 'Grupo de ingresos' })
-  await expect(grupo).toHaveValue('01')
-  await expect(exp).toContainText('de la actividad')
+  await expect(exp.locator('[data-prueba="aviso-emitida"]')).toContainText('Emitida en Facturación el 30/11/2026 · entra sola en el libro de ingresos')
+  await expect(lista.locator('tr', { hasText: '2026/T/5' })).toContainText('Guardada')
+  await expect(exp.getByRole('combobox', { name: 'Grupo de ingresos' })).toHaveValue('01')
   await expect(exp.getByLabel('Ficha de la factura')).toContainText('890,40')
-  await page.screenshot({ path: `${DIR}/2_factura-expedida-con-su-grupo-1366.png` })
-  await grupo.selectOption('02')
-  await exp.getByRole('button', { name: 'Guardar' }).click()
-  await expect(exp.getByRole('status')).toContainText('Factura 2026/T/5: grupo 02 INGRESOS FINANCIEROS')
-  await expect(lista.locator('tr', { hasText: '2026/T/5' })).toContainText('Guardado')
+  const cobro = exp.getByLabel('Cobro factura')
+  await expect(cobro.getByRole('textbox', { name: 'Datos del cobro' })).toHaveValue('Leído del banco · BANCO DE EJEMPLO')
+  await expect(cobro.getByRole('textbox', { name: 'Importe cobrado' })).toHaveValue('890,40')
+  await expect(exp.getByLabel('El PDF de la factura')).toContainText('Factura 2026/T/5.pdf')
+  await expect(exp.locator('[data-prueba="pdf-factura"]')).toBeVisible()
+  // La ficha, entera a la vista (sin scroll) con la base y la cuota de la retención y el total.
+  const fichaEntera = async () => exp.getByLabel('Ficha de la factura').evaluate((fi) => {
+    const caja = fi.getBoundingClientRect()
+    const dentro = (sel: string) => { const r = fi.querySelector(sel)?.getBoundingClientRect(); return !!r && r.bottom <= caja.bottom + 1 && r.bottom <= window.innerHeight }
+    return fi.scrollHeight <= fi.clientHeight + 1 && dentro('[data-prueba="total-factura"]') && dentro('[data-prueba="retencion-cuota"]')
+  })
+  const aLaVista = async (t = lista) => t.evaluate((tb) => {
+    const caja = (tb.closest('.au-tabla-scroll') as HTMLElement).getBoundingClientRect()
+    const fondo = Math.min(caja.bottom, window.innerHeight)
+    return [...tb.querySelectorAll('tbody tr')].filter((f) => { const r = f.getBoundingClientRect(); return r.top >= caja.top && r.bottom <= fondo + 1 }).length
+  })
+  expect(await fichaEntera(), 'a 1366, la ficha se ve entera: retención y total sin scroll').toBe(true)
+  expect(await aLaVista(), 'a 1366, «Últimas facturas» enseña al menos 4 filas').toBeGreaterThanOrEqual(4)
+  await expect(page.locator('[data-prueba="regimen-barra"]')).toHaveText('Estimación directa simplificada')
+  // El PDF se lee: «Ajustado al ancho» por defecto, y el concepto (9 pt) sale a 8 px o más en pantalla.
+  await expect(exp.locator('[data-prueba="pdf-zoom"]')).toHaveText('Ajustado al ancho')
+  const lienzo = exp.locator('[data-prueba="pdf-factura"] canvas').first()
+  await expect(lienzo).toBeVisible({ timeout: 20_000 })
+  const anchoHoja = await lienzo.evaluate((c) => c.getBoundingClientRect().width)
+  expect(anchoHoja / 595 * 9, 'el concepto del PDF (9 pt) se pinta a 8 px o más a 1366').toBeGreaterThanOrEqual(8)
+  await page.screenshot({ path: `${DIR}/1_expedida-1366.png` })
+  await exp.getByRole('button', { name: 'Ver grande' }).click()
+  await expect(page.getByRole('dialog', { name: /en grande/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: /en grande/ })).toHaveCount(0)
+  // Corregir el grupo: Guardar (en la barra) confirma con la frase de la base; queda quién y cuándo.
+  await expect(exp.getByRole('button', { name: 'Guardar la factura' })).toBeDisabled()
+  await exp.getByRole('combobox', { name: 'Grupo de ingresos' }).selectOption('02')
+  await exp.getByRole('button', { name: 'Guardar la factura' }).click()
+  await expect(exp.getByRole('status')).toContainText('Guardada la factura 2026/T/5 con el número 5: grupo 02 INGRESOS FINANCIEROS, cobrada el 09/12/2026')
+  await expect(exp.locator('[data-prueba="aviso-emitida"]')).toContainText('corregida por Usuario de ejemplo')
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await lista.locator('tr', { hasText: '2026/T/6' }).click()
+  await expect(exp.locator('[data-prueba="aviso-emitida"]')).toContainText('03/12/2026')
+  expect(await fichaEntera(), 'a 1920, la ficha entera').toBe(true)
+  // Hay 7 facturas: todas a la vista, y sitio para 8 o más.
+  expect(await aLaVista(), 'a 1920, todas las filas a la vista').toBe(7)
+  const sitio = await lista.evaluate((t) => { const c = t.closest('.au-tabla-scroll') as HTMLElement; return Math.floor((Math.min(c.getBoundingClientRect().bottom, window.innerHeight) - (t.querySelector('thead') as HTMLElement).getBoundingClientRect().bottom) / 32) })
+  expect(sitio, 'a 1920, sitio para al menos 8 filas').toBeGreaterThanOrEqual(8)
+  await page.screenshot({ path: `${DIR}/1_expedida-1920.png` })
 
-  // 4 · El libro de ingresos del 4T acumulado: las 7 facturas (la T/5 ya en el 02) y el otro ingreso; totales por grupo.
+  // 4 · Recibidas (gastos: siguen siendo propuesta hasta Guardar) y otros gastos, la misma estructura, a los dos anchos.
+  // A 1366, el trabajo en bloque: marcar todas las propuestas, el resumen antes de confirmar, guardar y deshacer.
+  for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
+    await page.setViewportSize({ width: ancho, height: alto })
+    await page.goto(`/conta/estimacion/facturas-recibidas?empresa=${Q}`, { timeout: 30_000 })
+    const rec = page.locator('[data-prueba="facturas-gastos"]')
+    await expect(rec.locator('[data-prueba="aviso-propuesta"]')).toContainText('TM-1120', { timeout: 40_000 })
+    const lr = rec.locator('table').last()
+    await expect(lr.locator('tr', { hasText: 'P-0507' })).toContainText('Guardada')
+    await expect(rec.getByLabel('Pago factura')).toBeVisible()
+    await page.screenshot({ path: `${DIR}/2_recibida-propuesta-${ancho}.png` })
+    if (ancho === 1366) {
+      await rec.getByRole('button', { name: 'Marcar todas las propuestas' }).click()
+      await rec.getByRole('button', { name: 'Guardar 1 marcada' }).click()
+      await expect(rec.locator('[data-prueba="confirmar-bloque"]')).toContainText('Vas a guardar 1 factura en el libro de gastos: 41,32 € de base (grupo 03 OTROS CONSUMOS: 1)')
+      await page.screenshot({ path: `${DIR}/2_recibidas-en-bloque-1366.png` })
+      await rec.locator('[data-prueba="confirmar-bloque"]').getByRole('button', { name: 'Guardar 1' }).click()
+      await expect(rec.getByRole('status')).toContainText('Guardadas 1 factura con los números 2 a 2. Ya entran en el libro de gastos.')
+      await expect(rec.getByRole('button', { name: 'Propuestas por Sumied (0)' })).toBeVisible()
+      await rec.getByRole('status').getByRole('button', { name: 'Deshacer' }).click()
+      await expect(rec.getByRole('status')).toContainText('Deshecho: 1 factura fuera de los libros')
+      await expect(rec.getByRole('button', { name: 'Propuestas por Sumied (1)' })).toBeVisible()
+    }
+    await page.goto(`/conta/estimacion/otros-gastos?empresa=${Q}`, { timeout: 30_000 })
+    const og = page.locator('[data-prueba="otros-gasto"]')
+    await expect(og.getByRole('textbox', { name: 'Concepto de la línea 1' })).toHaveValue('Cuota de autónomos noviembre', { timeout: 40_000 })
+    await expect(og.getByLabel('Últimos gastos')).toContainText('Cuota de autónomos octubre')
+    await page.screenshot({ path: `${DIR}/3_otros-gastos-${ancho}.png` })
+  }
+  await page.setViewportSize({ width: 1366, height: 768 })
+
+  // 5 · El libro de ingresos del 4T acumulado: todas las expedidas (entran solas), la T/5 corregida al 02, y el otro ingreso.
   await page.goto(`/conta/estimacion/libro-ingresos?empresa=${Q}`, { timeout: 30_000 })
   const li = page.locator('[data-prueba="libro-ingresos"]')
   await expect(li.getByRole('button', { name: '4T' })).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 })
@@ -167,30 +283,32 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, una f
   await expect(lado).toContainText(`01 · INGRESOS DE EXPLOTACIÓN${eur(1335 + 540 + 1100 + 1225 + 630)}`)
   await expect(lado).toContainText(`02 · INGRESOS FINANCIEROS${eur(840 + 3.12)}`)
   await expect(lado).toContainText(`07 · OTROS INGRESOS${eur(30)}`)
+  await expect(li.locator('[data-prueba="libro-propuestas"]')).toHaveCount(0)
   await cintaDeEstimacion(page)
-  // A 1366 el libro cabe entero, con su columna Total, al lado de los totales por grupo.
   const cabe = await li.locator('.au-tabla-scroll').evaluate((x) => x.scrollWidth <= x.clientWidth + 1)
   expect(cabe, 'el libro cabe a 1366 sin barra de lado').toBe(true)
-  await page.screenshot({ path: `${DIR}/3_libro-de-ingresos-4T-acumulado-1366.png` })
+  await page.screenshot({ path: `${DIR}/4_libro-de-ingresos-4T-acumulado-1366.png` })
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.screenshot({ path: `${DIR}/4_libro-de-ingresos-4T-acumulado-1920.png` })
+  await page.setViewportSize({ width: 1366, height: 768 })
   // Solo el trimestre: las del 4T (T/4, T/5, T/6, C/1) y el otro ingreso de noviembre.
   await li.getByRole('button', { name: 'Solo el trimestre' }).click()
   await expect(li.locator('tr.au-tot')).toContainText('5 anotaciones')
-  // Excel: confirma con lo bajado.
   const bajada = page.waitForEvent('download', { timeout: 30_000 })
   await li.getByRole('button', { name: 'Excel' }).click()
   expect((await bajada).suggestedFilename()).toBe('libro-de-ingresos-2026-4T.xlsx')
   await expect(li.getByRole('status')).toContainText('Descargado libro-de-ingresos-2026-4T.xlsx: 5 anotaciones')
 
-  // 5 · El libro de gastos: la recibida aprobada (03 de la actividad), las cuotas de autónomos (08) y la por revisar, dicha.
+  // 6 · El libro de gastos: la recibida guardada (03), las cuotas de autónomos (08); la propuesta, dicha.
   await page.goto(`/conta/estimacion/libro-gastos?empresa=${Q}`, { timeout: 30_000 })
   const lg = page.locator('[data-prueba="libro-gastos"]')
   await expect(lg.locator('tr.au-tot')).toContainText('3 anotaciones', { timeout: 40_000 })
   await expect(lg.getByLabel('Totales por grupo')).toContainText(`08 · SEGURIDAD SOCIAL EMPRESA${eur(588)}`)
-  await expect(lg).toContainText('1 factura recibida por revisar')
+  await expect(lg.locator('[data-prueba="libro-propuestas"]')).toContainText('1 factura propuesta por Sumied')
   await cintaDeEstimacion(page)
-  await page.screenshot({ path: `${DIR}/4_libro-de-gastos-4T-acumulado-1366.png` })
+  await page.screenshot({ path: `${DIR}/5_libro-de-gastos-4T-acumulado-1366.png` })
 
-  // 6 · El diario no se enseña con estimación: dice por qué y que los asientos de antes siguen guardados.
+  // 7 · El diario no se enseña con estimación: dice por qué y que los asientos de antes siguen guardados.
   await page.goto(`/conta/libros/diario?empresa=${Q}`, { timeout: 30_000 })
   await expect(page.locator('[data-prueba="solo-plan-general"]')).toContainText('Directa simplificada', { timeout: 40_000 })
 

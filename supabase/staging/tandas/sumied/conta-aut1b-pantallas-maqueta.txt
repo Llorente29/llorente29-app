@@ -1,0 +1,4 @@
+# AUT1b · El número y el cobro de las facturas guardadas, y lo del cobro de los otros. La 1016 solo añade (puede ir de
+# verdad desde la rama: se puede pasar dos veces). Su prueba, por los caminos, en ROLLBACK.
+supabase/migrations/20261213T1016_aut1b_guardar_y_cobro.sql
+supabase/staging/sql/20261213_aut1b_guardar_y_cobro_prueba.sql

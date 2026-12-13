@@ -98,3 +98,126 @@
 .au-libro td.au-corta { max-width: 220px; }
 @media (max-width: 1500px) { .au-lado { width: 250px; } .au-libro td.au-corta { max-width: 160px; } .au-libro th, .au-libro td { padding: 0 5px; font-size: 12px; } }
 @media (max-width: 760px) { .au-cuerpo { flex-direction: column; } .au-lado { width: auto; border-left: 0; border-top: 1px solid var(--au-borde); } .au { padding: 6px; } }
+
+/* ── AUT1b · Las pantallas de introducción (facturas expedidas y recibidas, otros ingresos y gastos), fieles a la maqueta
+ * aprobada: la ventana del marco ES la tarjeta de la maqueta (sin otra tarjeta ni margen dentro); la barra de ERP10 con
+ * botones de icono; la ficha a la izquierda con la lista debajo y el PDF a la derecha, de arriba abajo. A 1366 la ficha
+ * hace scroll en su sitio y la lista guarda al menos 6 filas a la vista (--au-lista-min); a 1920 cabe todo. */
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.au) { padding: 0; overflow: hidden; display: flex; flex-direction: column; background: #fff; }
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.au) > .au { flex: 1; min-height: 0; }
+.au.au-in { padding: 0; background: #fff; --au-lista-min: 204px; }
+.au-in-cab { gap: 8px; padding: 7px 16px; min-height: 48px; }
+.au-in-cab h1 { margin-right: 10px; }
+.au-ib { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--au-borde); background: #fff; color: var(--au-titulo); display: inline-grid; place-items: center; cursor: pointer; padding: 0; font: inherit; font-size: 16px; }
+.au-ib svg { width: 16px; height: 16px; }
+.au-ib:hover:not(:disabled) { background: #FAFCFE; border-color: #B9C8DB; }
+.au-ib:disabled { color: #A7B3C4; background: #fff; cursor: not-allowed; }
+.au-in-cuerpo { flex: 1; min-height: 0; display: flex; }
+.au-in-izq { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.au-in-ficha { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 7px 16px 3px; display: flex; flex-direction: column; gap: 5px; }
+.au-in-ficha > .au-fila { margin-bottom: 0; }
+.au-in-lista { flex: 1 0 var(--au-lista-min); min-height: var(--au-lista-min); display: flex; flex-direction: column; border-top: 1px solid var(--au-borde); }
+.au-in-lista-cab { flex: none; display: flex; align-items: center; gap: 10px; padding: 5px 16px; min-height: 40px; }
+.au-in-lista-cab b { font-size: 13px; font-weight: 650; }
+.au-leyenda { font-size: 12px; color: var(--au-prop); display: inline-flex; align-items: center; gap: 6px; }
+.au-leyenda i { width: 14px; height: 11px; border-radius: 3px; background: var(--au-prop-s); border: 1px solid var(--au-prop-b); position: relative; }
+.au-leyenda i::after { content: ''; position: absolute; right: -1px; top: -1px; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent var(--au-prop) transparent transparent; }
+.au-in-tabla th:first-child, .au-in-tabla td:first-child { padding-left: 16px; }
+.au-in-tabla td.au-corta { max-width: 220px; }
+.au-chip[data-tono='prop'] { background: var(--au-prop-s); color: var(--au-prop); }
+.au-chip-x { border: 0; background: none; color: inherit; cursor: pointer; font: inherit; padding: 0 0 0 4px; }
+/* Lo que pone Sumied: verde agua con la esquina marcada, como la maqueta. */
+.au-cc[data-prop='si'], .au-control[data-prop='si'] { background-color: var(--au-prop-s); border-color: var(--au-prop-b); position: relative; }
+.au-cc[data-prop='si']::after { content: ''; position: absolute; right: -1px; top: -1px; border-style: solid; border-width: 0 7px 7px 0; border-color: transparent var(--au-prop) transparent transparent; border-top-right-radius: 6px; }
+.au-control[data-prop='si'] { background-image: linear-gradient(225deg, var(--au-prop) 5px, transparent 5px); }
+.au-in .au-control { height: 28px; font-size: 13px; border-radius: 6px; }
+.au-in .au-campo > span:first-child { font-size: 11.5px; }
+.au-nombre { overflow: hidden; text-overflow: ellipsis; }
+.au-hb-campo { height: 28px; }
+.au-hb-campo[aria-pressed='true'] { background: var(--au-accion-s); border-color: var(--au-accion); color: var(--au-accion); }
+.au-ib-campo { width: 28px; height: 28px; }
+.au-propuesta { align-items: center; }
+.au-propuesta > div:nth-child(2) { flex: 1; }
+.au-propuesta-botones { display: flex; gap: 8px; flex: none; }
+.au-in .au-bloques { margin: 0; flex-wrap: nowrap; align-items: stretch; }
+.au-in .au-bloque { padding: 6px 10px 7px; }
+.au-in .au-bloque > h3 { margin-bottom: 4px; }
+.au-rej { display: grid; gap: 3px 4px; align-items: center; }
+.au-rej > span { font-size: 11px; color: var(--au-apoyo); text-align: right; padding-right: 2px; }
+.au-rej-fila { display: contents; }
+.au-rej .au-cc { height: 25px; font-size: 12.5px; }
+.au-rej3 { grid-template-columns: minmax(70px, 92px) 42px minmax(70px, 80px); }
+.au-rej2 { grid-template-columns: 40px minmax(56px, 70px); }
+.au-b-iva, .au-b-rec { flex: none; }
+.au-b-ret { flex: 1 1 auto; min-width: 250px; display: flex; flex-direction: column; gap: 4px; }
+.au-fila-justa { margin: 0 !important; flex-wrap: nowrap; }
+.au-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; color: var(--au-titulo); height: 28px; }
+.au-b-tot { flex: 0 0 auto; width: 128px; display: flex; flex-direction: column; gap: 3px; }
+.au-b-tot > h3 + .au-cc { margin-bottom: 3px; }
+.au-b-tot > h3 { margin-bottom: 0 !important; }
+.au-total { font-weight: 700; font-size: 14px; }
+.au-b-cobro > .au-fila { margin: 0; }
+.au-guardada { margin: 0; }
+/* El PDF a la derecha, de arriba abajo, con su barra (escanear, adjuntar, imprimir) y la hoja sobre gris. */
+.au-pdf { flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--au-borde); background: #F1F4F8; min-height: 0; }
+.au-pdf-barra { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--au-borde); min-height: 48px; }
+.au-pdf-barra > svg { width: 16px; height: 16px; color: var(--au-apoyo); }
+.au-pdf-nombre { font-size: 13px; color: var(--au-titulo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-pdf-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
+.au-pdf-hoja { background: #fff; box-shadow: 0 1px 3px rgba(23, 36, 67, .18); }
+.au-pdf-hoja img { width: 100%; display: block; }
+.au-pdf-vacio { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--au-apoyo); text-align: center; font-size: 12.5px; padding: 0 24px; }
+.au-pdf-vacio svg { width: 30px; height: 30px; color: #9AA8BB; }
+.au-pdf-vacio b { color: var(--au-titulo); font-size: 14px; }
+.au-in-ficha-otros > * { max-width: 1040px; }
+.au-linea-otro + .au-linea-otro { margin-top: 6px !important; }
+.au-linea-otro { align-items: flex-end; }
+.au td.au-apoyo { color: var(--au-apoyo); }
+@media (max-width: 1500px) { .au-in-tabla td.au-corta { max-width: 170px; } .au-in-tabla th, .au-in-tabla td { padding: 0 6px; } }
+.cx.cxm .k-zona .au { padding: 0; background: #fff; }
+.cx.cxm .k-zona .au-ventana { border: 0; border-radius: 0; box-shadow: none; }
+.au-libro-cab { min-height: 54px; }
+.au-enlace { border: 0; background: none; padding: 0; font: inherit; color: var(--au-accion); cursor: pointer; text-decoration: none; }
+.au-enlace:hover { text-decoration: underline; }
+.au-caja[data-tono='prop'] .au-enlace { color: var(--au-prop); font-weight: 600; }
+/* AUT1b (2.ª pasada) · La ficha entera a 1366: I.V.A. con las líneas usadas + 1, el recargo plegado, la retención en una fila. */
+.au-bloque-pie { display: inline-flex; gap: 10px; font-size: 11.5px; }
+.au-bloque-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.au-bloque-cab h3 { margin: 0 !important; }
+.au-bloque-cab .au-check { height: 20px; font-size: 12px; }
+.au-rej-ret { grid-template-columns: minmax(96px, 1.4fr) minmax(70px, 1fr) 44px minmax(70px, 1fr); }
+.au-rej-ret > span { text-align: left; }
+.au-rej-ret > span:nth-child(n+2) { text-align: right; }
+.au-in-ficha .au-campo { gap: 2px; }
+.au-in-ficha .au-campo > span:first-child { font-size: 11px; line-height: 14px; }
+.au-in-ficha .au-cc, .au-in-ficha .au-control { height: 27px; }
+.au-b-cobro > h3 { margin-bottom: 2px !important; }
+.au th.au-marca, .au td.au-marca { width: 34px; padding: 0 0 0 14px !important; }
+.au td.au-marca input { width: 15px; height: 15px; cursor: pointer; accent-color: var(--au-prop); }
+.au-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.au-caja-boton { margin-left: auto; flex: none; height: 28px; }
+.au-confirmar { margin: 0 16px 6px; align-items: center; }
+.au-confirmar > div:nth-child(2) { flex: 1; }
+/* El PDF que se lee: más ancho, «Ajustado al ancho» por defecto, zoom y «Ver grande». */
+.au-pdf { width: clamp(470px, 32vw, 560px); }
+@media (max-width: 1500px) { .au-pdf { width: 470px; } }
+.au-pdf-barra { gap: 6px; }
+.au-pdf-barra .au-ib { width: 30px; height: 30px; }
+.au-pdf-zoom { font-size: 11.5px; color: var(--au-apoyo); min-width: 104px; text-align: center; white-space: nowrap; }
+.au-pdf-cuerpo { padding: 8px; }
+.au-pdf-hoja { margin: 0 auto; }
+.au-pdf-grande { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 25, 45, .55); display: grid; place-items: center; }
+.au-pdf-grande-caja { width: min(980px, 94vw); height: 94vh; background: #F1F4F8; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
+.au-pdf-grande-caja .au-pdf-cuerpo { padding: 16px; }
+.au-b-titulo { margin: 0 4px 0 0 !important; width: 62px; flex: none; align-self: flex-end; line-height: 13px; padding-bottom: 1px; font-size: 11px !important; font-weight: 650; color: var(--au-apoyo); text-transform: uppercase; letter-spacing: .04em; }
+.au-b-iva .au-bloque-cab { margin-bottom: 4px; }
+.au-b-tot .au-cc { height: 25px; }
+.au-b-cobro { position: relative; margin-top: 6px; padding-top: 4px !important; }
+.au-leyenda-bloque { position: absolute; top: -8px; left: 8px; margin: 0 !important; padding: 0 4px; background: #fff; font-size: 11px !important; line-height: 14px; }
+.au-propuesta { padding-top: 7px; padding-bottom: 7px; }
+.au-bloque-cab h3 { font-size: 11.5px; font-weight: 650; color: var(--au-apoyo); text-transform: uppercase; letter-spacing: .04em; }
+.au-b-cobro { padding-top: 8px !important; }
+.au-in-ficha > .au-fila { flex-wrap: nowrap; }
+.au-in-ficha > .au-fila > .au-campo { min-width: 0; }
+@media (max-width: 1500px) { .au-in-tabla td.au-corta { max-width: 126px; } .au-in-tabla th, .au-in-tabla td { padding: 0 5px; font-size: 12px; } .au-in-tabla th.au-marca, .au-in-tabla td.au-marca { padding-left: 12px !important; width: 30px; } }
+.au-emitida { padding: 6px 10px; align-items: center; }

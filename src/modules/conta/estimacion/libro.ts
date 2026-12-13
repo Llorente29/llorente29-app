@@ -11,7 +11,9 @@
 //   3. el de su actividad (company_activity.income_group / expense_group);
 //   4. el de todas las series («*» de conta_erp10_libro_ingresos), para emitidas;
 //   5. ninguno: la fila sale igual, «Sin grupo», en rojo, y cuenta aparte (regla 7: nunca se esconde una fila).
-// Lo que es una propuesta (recibidas por revisar) no entra en el libro hasta que se aprueba: se cuenta y se dice.
+// AUT1b: una expedida de Facturación es una venta ya emitida y entra sola, con el grupo de 2–4 (Julio, 13/12 11:08). Una
+// RECIBIDA (gasto) es una PROPUESTA hasta que alguien la GUARDA (1): no sale como anotación; se cuenta, con su base, y el
+// libro lo dice con su enlace para revisarlas (no se esconden: tienen su pantalla).
 //
 // Importes en céntimos. Puro: sin red ni base.
 
@@ -58,6 +60,8 @@ export interface FacturaParaLibro {
   /** El I.V.A. por tipo (hasta 4 líneas, como ERP10), en céntimos; y el % de la retención, si lo hay. */
   ivas?: { pct: number; base: number; cuota: number }[]
   retencionPct?: number | null
+  /** AUT1b · De una recibida: cuándo se introdujo y se aprobó, su vencimiento, su pago, su documento y su proveedor. */
+  recibida?: { introducida: string | null; aprobada: string | null; vence: string | null; pagada: string | null; medio: string | null; documento: string | null; proveedorId: string | null; recargo: number }
 }
 
 export interface OtroParaLibro {
@@ -70,7 +74,10 @@ export interface OtroParaLibro {
   lineas: { grupo: string; concepto: string; importe: number }[]
 }
 
-export interface GrupoPuesto { grupo: string; actividadId: string | null; quien: string | null }
+export interface CobroGuardado { vence: string | null; fecha: string | null; medio: string | null; datos: string | null; importe: number | null }
+
+/** Una factura guardada en los libros: su grupo, su actividad, quién y cuándo, su número (AUT1b) y su cobro o pago. */
+export interface GrupoPuesto { grupo: string; actividadId: string | null; quien: string | null; cuando?: string | null; numero?: number | null; cobro?: CobroGuardado }
 
 export interface ReglasGrupo {
   /** El grupo por serie de conta_erp10_libro_ingresos («*» el de todas). Solo emitidas. */
@@ -81,7 +88,7 @@ export interface ReglasGrupo {
 
 /** El grupo de una factura y de dónde sale. */
 export function grupoDeFactura(tipo: TipoLibro, f: Pick<FacturaParaLibro, 'serie'>, puesto: GrupoPuesto | undefined, actividad: ActividadLibro | null, r: Pick<ReglasGrupo, 'porSerie'>): { grupo: string | null; de: string } {
-  if (puesto) return { grupo: puesto.grupo, de: puesto.quien ? `a mano (${puesto.quien})` : 'a mano' }
+  if (puesto) return { grupo: puesto.grupo, de: puesto.quien ? `guardada (${puesto.quien})` : 'guardada' }
   if (tipo === 'ingresos' && f.serie && r.porSerie[f.serie]) return { grupo: r.porSerie[f.serie], de: `de la serie ${f.serie}` }
   const deAct = tipo === 'ingresos' ? actividad?.grupoIngresos : actividad?.grupoGastos
   if (deAct) return { grupo: deAct, de: 'de la actividad' }
@@ -109,6 +116,8 @@ export interface Libro {
   /** Lo que computa para la casilla del 130 (01 ingresos, 02 gastos; sin el 5 % ni amortizaciones calculadas). */
   computable: number
   sinGrupo: number
+  /** AUT1b · Las propuestas de Sumied del periodo aún sin guardar: no son anotaciones hasta que se guardan. */
+  propuestas: { n: number; base: number }
 }
 
 const porFechaYNumero = (a: Anotacion, b: Anotacion) => a.fecha.localeCompare(b.fecha) || a.numero.localeCompare(b.numero, 'es', { numeric: true })
@@ -129,8 +138,15 @@ export function armarLibro(o: {
 }): Libro {
   const porId = new Map(o.actividades.map((a) => [a.id, a]))
   const anotaciones: Anotacion[] = []
+  const propuestas = { n: 0, base: 0 }
   for (const f of o.facturas) {
     const p = o.puestos.get(f.id)
+    // Julio (13/12 11:08): las expedidas de Facturación entran solas (ventas ya emitidas); solo los gastos esperan a Guardar.
+    if (!p && o.tipo === 'gastos') {
+      const actP = o.reglas.actividadPorDefecto
+      if (!o.actividad || actP?.id === o.actividad) { propuestas.n++; propuestas.base += f.base }
+      continue
+    }
     const act = (p?.actividadId ? porId.get(p.actividadId) : null) ?? o.reglas.actividadPorDefecto
     const g = grupoDeFactura(o.tipo, f, p, act, o.reglas)
     anotaciones.push({
@@ -168,6 +184,7 @@ export function armarLibro(o: {
   return {
     tipo: o.tipo, anotaciones: filtradas, porGrupo, porTrimestre: [...trim.values()].sort((a, b) => a.trimestre - b.trimestre), totales, computable,
     sinGrupo: filtradas.filter((a) => !a.grupo).length,
+    propuestas,
   }
 }
 
@@ -198,3 +215,12 @@ export const TITULO_LIBRO: Record<TipoLibro, string> = { ingresos: 'Libro de ing
 
 /** El periodo en palabras: «4T 2026 · acumulado desde el 1 de enero» / «4T 2026 · solo el trimestre». */
 export const textoPeriodo = (anio: number, t: Trimestre, modo: ModoTrimestre) => `${t}T ${anio} · ${modo === 'acumulado' ? 'acumulado desde el 1 de enero' : 'solo el trimestre'}`
+
+/** AUT1b · El mismo día del mes siguiente (o el último de ese mes): lo que hace «Copiar». */
+export function mesSiguiente(iso: string): string {
+  const [a, m, d] = iso.split('-').map(Number)
+  const am = m === 12 ? a + 1 : a, mm = m === 12 ? 1 : m + 1
+  const ultimo = new Date(Date.UTC(am, mm, 0)).getUTCDate()
+  return `${am}-${String(mm).padStart(2, '0')}-${String(Math.min(d, ultimo)).padStart(2, '0')}`
+}
+

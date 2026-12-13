@@ -79,20 +79,81 @@ export async function leerReglas(accountId: string, companyId: string, actividad
   return { porSerie: modo.grupos, actividadPorDefecto: conNumero }
 }
 
-/** Los grupos puestos a mano a las facturas de la empresa. */
+/**
+ * Las facturas GUARDADAS en los libros (conta_estimacion_grupo): su grupo, su actividad y, desde el AUT1b, su número y su
+ * cobro o pago. Sin fila, la factura es una propuesta de Sumied y no entra en los libros.
+ */
 export async function leerGruposPuestos(accountId: string, companyId: string, documento: 'emitida' | 'recibida'): Promise<Map<string, GrupoPuesto>> {
-  const { data, error } = await tabla('conta_estimacion_grupo').select('documento_id, actividad_id, grupo, cambiado_por_nombre')
+  const { data, error } = await tabla('conta_estimacion_grupo').select('documento_id, actividad_id, grupo, cambiado_por_nombre, cambiado_en, numero, cobro_vence, cobro_fecha, cobro_medio, cobro_datos, cobro_importe')
     .eq('account_id', accountId).eq('company_id', companyId).eq('documento', documento)
   if (error) {
     if (noExiste(error as { code?: string; message: string })) return new Map()
-    throw new Error(mensaje('No se han podido leer los grupos de las facturas', error))
+    throw new Error(mensaje('No se han podido leer las facturas guardadas en los libros', error))
   }
-  return new Map(((data ?? []) as Fila[]).map((x) => [String(x.documento_id), { grupo: String(x.grupo), actividadId: txt(x.actividad_id), quien: txt(x.cambiado_por_nombre) }]))
+  return new Map(((data ?? []) as Fila[]).map((x) => [String(x.documento_id), {
+    grupo: String(x.grupo), actividadId: txt(x.actividad_id), quien: txt(x.cambiado_por_nombre), cuando: txt(x.cambiado_en),
+    numero: x.numero == null ? null : Number(x.numero),
+    cobro: { vence: txt(x.cobro_vence), fecha: txt(x.cobro_fecha), medio: txt(x.cobro_medio), datos: txt(x.cobro_datos), importe: x.cobro_importe == null ? null : cent(x.cobro_importe as number) },
+  }]))
 }
 
-export async function ponerGrupo(companyId: string, documento: 'emitida' | 'recibida', id: string, grupo: string | null, actividad: string | null): Promise<string> {
-  const r = await rpc<{ texto: string }>('conta_estimacion_grupo_poner', { p_company: companyId, p_documento: documento, p_documento_id: id, p_grupo: grupo, p_actividad: actividad, p_quien_nombre: null })
+/** Quita lo guardado de una factura (conta_estimacion_grupo_poner sin grupo): la recibida vuelve a ser propuesta; la expedida, a lo de su serie. */
+export async function quitarDeLosLibros(companyId: string, documento: 'emitida' | 'recibida', id: string): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_estimacion_grupo_poner', { p_company: companyId, p_documento: documento, p_documento_id: id, p_grupo: null, p_actividad: null, p_quien_nombre: null })
+  // Una expedida sigue en el libro (con lo de su serie); una recibida sale de él y vuelve a ser propuesta.
+  return documento === 'emitida' ? String(r.texto).replace('vuelve al grupo', 'sin la corrección, vuelve al grupo')
+    : String(r.texto).replace('vuelve al grupo de su serie o de su actividad', 'fuera de los libros; vuelve a ser una propuesta de Sumied')
+}
+
+export interface CobroAGuardar { vence: string; fecha: string; medio: string; datos: string; importe: string }
+
+/** Guarda una factura en los libros (AUT1b): grupo, actividad y cobro o pago; la primera vez coge su número. */
+export async function guardarFactura(companyId: string, documento: 'emitida' | 'recibida', id: string, grupo: string, actividad: string | null, c: CobroAGuardar): Promise<{ numero: number; texto: string }> {
+  const r = await rpc<{ numero: number; texto: string }>('conta_estimacion_guardar', {
+    p_company: companyId, p_documento: documento, p_documento_id: id, p_grupo: grupo, p_actividad: actividad, p_cobro: aCobro(c), p_quien_nombre: null,
+  })
+  return { numero: Number(r.numero), texto: String(r.texto) }
+}
+
+const aCobro = (c: CobroAGuardar) => {
+  const importe = c.importe.trim().replace(/\./g, '').replace(',', '.')
+  return { vence: c.vence || null, fecha: c.fecha || null, medio: c.medio.trim() || null, datos: c.datos.trim() || null, importe: importe || null }
+}
+
+/** AUT1b · «Guardar N marcadas»: todo o nada, en una transacción. Devuelve los ids guardados (para «Deshacer») y la frase. */
+export async function guardarVarias(companyId: string, documento: 'emitida' | 'recibida', facturas: { id: string; grupo: string; actividad: string | null; cobro: CobroAGuardar }[]): Promise<{ ids: string[]; texto: string }> {
+  const r = await rpc<{ ids: string[]; texto: string }>('conta_estimacion_guardar_varias', {
+    p_company: companyId, p_documento: documento, p_facturas: facturas.map((f) => ({ id: f.id, grupo: f.grupo, actividad: f.actividad, cobro: aCobro(f.cobro) })), p_quien_nombre: null,
+  })
+  return { ids: (r.ids ?? []).map(String), texto: String(r.texto) }
+}
+
+/** AUT1b · El «Deshacer» del bloque: vuelven a ser propuestas. */
+export async function quitarVarias(companyId: string, documento: 'emitida' | 'recibida', ids: string[]): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_estimacion_quitar_varias', { p_company: companyId, p_documento: documento, p_ids: ids })
   return String(r.texto)
+}
+
+/** Lo que Sumied sabe de una emitida además de lo del libro: su cliente, su vencimiento, su país y lo cobrado. */
+export interface ExtraEmitida { partyId: string | null; vence: string | null; pais: string | null; emitidaEl: string | null; pdf: string | null; suplidos: number; recargo: number; cobros: { fecha: string; importe: number; medio: string | null; nota: string | null }[] }
+
+export async function leerExtrasEmitidas(accountId: string, companyId: string, ids: string[]): Promise<Map<string, ExtraEmitida>> {
+  const fuera = new Map<string, ExtraEmitida>()
+  for (let i = 0; i < ids.length; i += 100) {
+    const trozo = ids.slice(i, i + 100)
+    const [fs, ps] = await Promise.all([
+      tabla('customer_invoice').select('id, party_id, due_date, customer, issued_at, pdf_path, suplidos, surcharge_amount').eq('account_id', accountId).eq('company_id', companyId).in('id', trozo),
+      tabla('customer_invoice_payment').select('invoice_id, paid_on, amount, method, note').eq('account_id', accountId).eq('company_id', companyId).in('invoice_id', trozo).order('paid_on'),
+    ])
+    if (fs.error) throw new Error(mensaje('No se han podido leer los datos de las facturas', fs.error))
+    if (ps.error) throw new Error(mensaje('No se han podido leer los cobros de las facturas', ps.error))
+    for (const f of (fs.data ?? []) as Fila[]) {
+      const c = (f.customer && typeof f.customer === 'object' ? f.customer : {}) as Fila
+      fuera.set(String(f.id), { partyId: txt(f.party_id), vence: txt(f.due_date), pais: txt(c.pais), emitidaEl: txt(f.issued_at), pdf: txt(f.pdf_path), suplidos: cent(f.suplidos as number), recargo: cent(f.surcharge_amount as number), cobros: [] })
+    }
+    for (const p of (ps.data ?? []) as Fila[]) fuera.get(String(p.invoice_id))?.cobros.push({ fecha: String(p.paid_on), importe: cent(p.amount as number), medio: txt(p.method), nota: txt(p.note) })
+  }
+  return fuera
 }
 
 /** Las facturas emitidas del periodo, como las lee el libro. */
@@ -118,7 +179,7 @@ export interface RecibidasDelPeriodo { facturas: FacturaParaLibro[]; porRevisar:
  */
 export async function leerRecibidas(accountId: string, companyId: string, desde: string, hasta: string): Promise<RecibidasDelPeriodo> {
   const { data, error } = await tabla('supplier_invoice')
-    .select('id, status, doc_kind, invoice_number, code, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, withholding_amount, grand_total, discarded_at')
+    .select('id, status, doc_kind, invoice_number, code, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, withholding_amount, grand_total, discarded_at, created_at, approved_at, due_date, paid_at, paid_method, payment_method, raw_document_url, supplier_id, surcharge_total')
     .eq('account_id', accountId).eq('company_id', companyId).gte('invoice_date', desde).lte('invoice_date', hasta).order('invoice_date')
   if (error) throw new Error(mensaje('No se han podido leer las facturas recibidas', error))
   const filas = ((data ?? []) as Fila[]).filter((f) => !f.discarded_at && f.status !== 'anulada' && f.status !== 'descartada')
@@ -130,16 +191,20 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
       return {
         id: String(f.id), fecha: String(f.invoice_date), numero: txt(f.invoice_number) ?? txt(f.code) ?? '', serie: '', tercero: txt(f.issuer_name) ?? '', nif: txt(f.issuer_tax_id) ?? '',
         base: s * cent(f.tax_base_total as number), iva: s * cent(f.tax_total as number), retencion: s * cent(f.withholding_amount as number), total: s * cent(f.grand_total as number), concepto: '',
+        recibida: {
+          introducida: txt(f.created_at)?.slice(0, 10) ?? null, aprobada: txt(f.approved_at)?.slice(0, 10) ?? null, vence: txt(f.due_date), pagada: txt(f.paid_at),
+          medio: txt(f.paid_method) ?? txt(f.payment_method), documento: txt(f.raw_document_url), proveedorId: txt(f.supplier_id), recargo: s * cent(f.surcharge_total as number),
+        },
       }
     }),
   }
 }
 
-export interface OtroFicha extends OtroParaLibro { ejercicio: number; cobroFecha: string | null; cobroMedio: string | null }
+export interface OtroFicha extends OtroParaLibro { ejercicio: number; cobroFecha: string | null; cobroMedio: string | null; cobroVence: string | null; cobroDatos: string | null; creadoPor: string | null }
 
 /** Los otros ingresos o gastos del periodo, con sus líneas. En una base sin la 0745, ninguno. */
 export async function leerOtros(accountId: string, companyId: string, tipo: 'ingreso' | 'gasto', desde: string, hasta: string): Promise<OtroFicha[]> {
-  const { data, error } = await tabla('conta_otro_movimiento').select('id, ejercicio, numero, fecha, actividad_id, tercero_nombre, tercero_nif, cobro_fecha, cobro_medio')
+  const { data, error } = await tabla('conta_otro_movimiento').select('*')
     .eq('account_id', accountId).eq('company_id', companyId).eq('tipo', tipo).gte('fecha', desde).lte('fecha', hasta).order('fecha').order('numero')
   if (error) {
     if (noExiste(error as { code?: string; message: string })) return []
@@ -154,21 +219,23 @@ export async function leerOtros(accountId: string, companyId: string, tipo: 'ing
   for (const l of (ls ?? []) as Fila[]) porM.set(String(l.movimiento_id), [...(porM.get(String(l.movimiento_id)) ?? []), l])
   return ms.map((m) => ({
     id: String(m.id), ejercicio: Number(m.ejercicio), numero: Number(m.numero), fecha: String(m.fecha), actividadId: txt(m.actividad_id),
-    tercero: txt(m.tercero_nombre) ?? '', nif: txt(m.tercero_nif) ?? '', cobroFecha: txt(m.cobro_fecha), cobroMedio: txt(m.cobro_medio),
+    tercero: txt(m.tercero_nombre) ?? '', nif: txt(m.tercero_nif) ?? '', cobroFecha: txt(m.cobro_fecha), cobroMedio: txt(m.cobro_medio), cobroVence: txt(m.cobro_vence), cobroDatos: txt(m.cobro_datos), creadoPor: txt(m.creado_por_nombre),
     lineas: (porM.get(String(m.id)) ?? []).map((l) => ({ grupo: String(l.grupo), concepto: String(l.concepto ?? ''), importe: cent(l.importe as number) })),
   }))
 }
 
 export interface OtroAGuardar {
-  id: string | null; fecha: string; actividadId: string | null; tercero: string; nif: string; cobroFecha: string | null; cobroMedio: string
+  id: string | null; fecha: string; actividadId: string | null; tercero: string; nif: string; cobroFecha: string | null; cobroMedio: string; cobroVence: string | null; cobroDatos: string
   lineas: { grupo: string; concepto: string; importe: string }[]
 }
 
 export async function guardarOtro(companyId: string, tipo: 'ingreso' | 'gasto', o: OtroAGuardar): Promise<{ id: string; numero: number; texto: string }> {
-  const r = await rpc<{ id: string; numero: number; texto: string }>('conta_otro_guardar', {
+  // AUT1b · conta_otro_guardar_entero: lo de siempre más el vencimiento y los datos del cobro o del pago, en una transacción.
+  const r = await rpc<{ id: string; numero: number; texto: string }>('conta_otro_guardar_entero', {
     p_company: companyId, p_tipo: tipo, p_id: o.id, p_fecha: o.fecha, p_actividad: o.actividadId,
     p_lineas: o.lineas.map((l) => ({ grupo: l.grupo, concepto: l.concepto.trim(), importe: l.importe.trim().replace(/\./g, '').replace(',', '.') })),
-    p_tercero_nombre: o.tercero || null, p_tercero_nif: o.nif || null, p_cobro_fecha: o.cobroFecha || null, p_cobro_medio: o.cobroMedio || null, p_quien_nombre: null,
+    p_tercero_nombre: o.tercero || null, p_tercero_nif: o.nif || null, p_cobro_fecha: o.cobroFecha || null, p_cobro_medio: o.cobroMedio || null,
+    p_cobro_vence: o.cobroVence || null, p_cobro_datos: o.cobroDatos.trim() || null, p_quien_nombre: null,
   })
   return { id: String(r.id), numero: Number(r.numero), texto: String(r.texto) }
 }
