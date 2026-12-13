@@ -362,7 +362,7 @@ export const CONTA = {
  * su aviso «aún no» (`hueco`), como pide el encargo para Certificados: el
  * índice dice lo que habrá, y la entrada dice que todavía no está.
  */
-export interface EntradaAjustes { id: string; etiqueta: string; ruta: string; hueco?: string; /** GD · Solo en una cuenta de demostración. */ soloDemo?: boolean; /** R06 · Solo en una empresa con «ventas por día» encendido. */ soloVentasPorDia?: boolean }
+export interface EntradaAjustes { id: string; etiqueta: string; ruta: string; hueco?: string; /** FP1 · Otras palabras con las que el buscador la encuentra («Redsys», «Bizum»…). */ sinonimos?: readonly string[]; /** GD · Solo en una cuenta de demostración. */ soloDemo?: boolean; /** R06 · Solo en una empresa con «ventas por día» encendido. */ soloVentasPorDia?: boolean }
 export const INDICE_AJUSTES: { grupo: string; entradas: EntradaAjustes[] }[] = [
   {
     grupo: 'Empresa',
@@ -399,6 +399,13 @@ export const INDICE_AJUSTES: { grupo: string; entradas: EntradaAjustes[] }[] = [
       { id: 'verifactu', etiqueta: 'Verifactu', ruta: 'ajustes/verifactu' },
       // PC01 E4 · Ajustes › Cobros: los recordatorios (y, cuando llegue, el enlace de pago).
       { id: 'cobros', etiqueta: 'Cobros', ruta: 'ajustes/cobros' },
+    ],
+  },
+  {
+    // FP1 · Ajustes › Pagos y TPV (Julio, 13/12): las formas de pago de la empresa y sus proveedores, en un sitio propio.
+    grupo: 'Pagos y TPV',
+    entradas: [
+      { id: 'pagos', etiqueta: 'Formas de pago y TPV', ruta: 'ajustes/pagos', sinonimos: ['Redsys', 'Bizum', 'Stripe', 'pasarela', 'tarjeta', 'domiciliación', 'GoCardless', 'transferencia', 'enlace de pago'] },
     ],
   },
   {

@@ -21,7 +21,7 @@ import { foto, medir, type Empresa } from './medirMenu'
 import { HOY } from './poblacion'
 
 const ANTES = JSON.parse(readFileSync(join(__dirname, 'foto-antes.json'), 'utf8')) as ReturnType<typeof foto>
-const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => [c, conR09(conG04(ANTES.vistas[i]))]))
+const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => [c, conFp1(conR09(conG04(ANTES.vistas[i])))]))
 
 /**
  * G04 (maqueta del 08/11) · El único cambio que se quiere en el menú: «Clientes
@@ -56,6 +56,20 @@ function conR09(v: unknown): unknown {
   const ordenes = [...x.ordenes]
   const i = ordenes.indexOf('ir.ajustes.cobros')
   ordenes.splice(i < 0 ? ordenes.length : i + 1, 0, 'ir.ajustes.ventas-por-dia')
+  return { ...x, menu, ordenes }
+}
+
+/**
+ * FP1 (13/12) · Y otro: «Ajustes › Formas de pago y TPV», un grupo propio detrás de Cobros, para todas las empresas,
+ * en el menú y en el buscador.
+ */
+function conFp1(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (x.menu.some((l) => l.startsWith('ajustes:') && l.split(' ').includes('pagos'))) return v
+  const menu = x.menu.map((l) => (l.startsWith('ajustes:') ? l.replace(/ cobros( |$)/, ' cobros pagos$1') : l))
+  const ordenes = [...x.ordenes]
+  const i = ordenes.indexOf('ir.ajustes.cobros')
+  if (i >= 0) ordenes.splice(i + 1, 0, 'ir.ajustes.pagos')
   return { ...x, menu, ordenes }
 }
 
