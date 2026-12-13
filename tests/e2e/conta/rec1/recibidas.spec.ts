@@ -82,6 +82,8 @@ async function simular(page: Page, Q: string) {
   })
   await page.route(/\/functions\/v1\/conta-erp10-leer/, (r) => {
     const b = JSON.parse(r.request().postData() ?? '{}') as { accion: string; ensayo: boolean }
+    // Solo «Traer de ERP10» (acción estimacion); lo que pida otra pieza de la pantalla sigue su camino.
+    if (b.accion !== 'estimacion') return r.fallback()
     guardar.erp10.push(b)
     const comun = { ok: true, ejercicio: null, esperan: 1, porEjercicio: [
         { ejercicio: 2026, recibidas: { nuevas: 2, casadas: 1, ya: 0, no_entran: 0, sin_actividad: 1 }, otros: { nuevos: 2, casados: 0, ya: 0, no_entran: 0, sin_actividad: 0 }, esperan: { n: 1, importe: 121, facturas: ['n.º 6 (SV-0606): 121,00 €, grupos 15 y 18'] } },
@@ -173,16 +175,18 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   }
   await page.setViewportSize({ width: 1366, height: 768 })
 
-  // 2 · «Marcar todas» deja fuera lo que quizá no es una factura. Se cuenta con las propuestas que haya en la lista (regla 31):
-  //     el botón dice tantas como casillas marcadas, y la fila del papel sin número ni N.I.F. no tiene casilla.
-  await expect(lista.locator('tr', { hasText: 'BANCO DE EJEMPLO' }).getByRole('checkbox')).toHaveCount(0)
-  await expect(lista.locator('tr', { hasText: 'SV-1120' }).getByRole('checkbox')).toHaveCount(1)
+  // 2 · «Marcar todas» deja fuera lo que quizá no es una factura (a mano sí se puede marcar: tiene su casilla). Se cuenta con
+  //     las propuestas que haya en la lista (regla 31): tras «Marcar todas», la fila «¿Factura?» sin marcar y todas las demás
+  //     casillas marcadas; el botón dice tantas como ha marcado.
+  const conCasilla = await lista.getByRole('checkbox').count()
+  const dudosas = await lista.locator('tr', { hasText: '¿Factura?' }).getByRole('checkbox').count()
+  expect(dudosas, 'la fila del papel sin número ni N.I.F. tiene su casilla (se puede marcar a mano)').toBe(1)
   await rec.getByRole('button', { name: 'Marcar todas las propuestas' }).click()
   await expect(rec.getByRole('button', { name: 'Desmarcar todas' })).toBeVisible()
-  const marcadas = await lista.getByRole('checkbox', { checked: true }).count()
-  expect(marcadas, 'al menos la SV-1120 queda marcada').toBeGreaterThanOrEqual(1)
-  expect(marcadas, 'todas las casillas de la lista, marcadas').toBe(await lista.getByRole('checkbox').count())
+  await expect(lista.locator('tr', { hasText: 'BANCO DE EJEMPLO' }).getByRole('checkbox')).not.toBeChecked()
   await expect(lista.locator('tr', { hasText: 'SV-1120' }).getByRole('checkbox')).toBeChecked()
+  const marcadas = conCasilla - dudosas
+  await expect(lista.getByRole('checkbox', { checked: true }), 'todas las propuestas marcadas menos la «¿Factura?»').toHaveCount(marcadas)
   await expect(rec.getByRole('button', { name: `Guardar ${marcadas} ${marcadas === 1 ? 'marcada' : 'marcadas'}` })).toBeVisible()
   await rec.getByRole('button', { name: 'Desmarcar todas' }).click()
   await expect(lista.getByRole('checkbox', { checked: true })).toHaveCount(0)
@@ -208,7 +212,9 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   await lista.locator('tr', { hasText: 'SV-0904' }).click()
   await expect(rec.locator('[data-prueba="traida-erp10"]')).toContainText('Traída de ERP10 (n.º 1 del 2026, actividad 1)')
 
-  // 6 · Traer de ERP10: primero lo que entraría (las actividades atadas por epígrafe, y la que no, dicha), después «Traer 6».
+  // 6 · Con la SV-1120 abierta (la ficha del paso 1, que ya se vio entera), Traer de ERP10: primero lo que entraría (las actividades atadas por epígrafe, y la que no, dicha), después «Traer 6».
+  await lista.locator('tr', { hasText: 'SV-1120' }).click()
+  await expect(rec.locator('[data-prueba="aviso-propuesta"]')).toContainText('leída del PDF factura-servicios-noviembre.pdf')
   await rec.getByRole('button', { name: 'Traer de ERP10' }).click()
   const caja = rec.locator('[data-prueba="traer-erp10"]')
   await expect(caja).toContainText('todo el histórico')
