@@ -14,7 +14,10 @@
 -- p_cobro.movimiento, hace exactamente lo mismo. La llaman conta_estimacion_guardar_varias y la pantalla. Nada en el
 -- camino del pedido.
 --
--- Vuelta atrás: supabase/vuelta-atras/20261213T1306_rec1_guardar_con_su_cargo.down.sql (la de la 1016, tal cual).
+-- Respaldo antes (_respaldar_funcion), para la vuelta atrás.
+-- Vuelta atrás: supabase/vuelta-atras/20261213T1306_rec1_guardar_con_su_cargo.down.sql (la de antes, desde su respaldo).
+
+select public._respaldar_funcion('public.conta_estimacion_guardar(uuid,text,uuid,text,uuid,jsonb,text)', '20261213T1306_rec1_guardar_con_su_cargo');
 
 create or replace function public.conta_estimacion_guardar(
   p_company uuid, p_documento text, p_documento_id uuid, p_grupo text, p_actividad uuid default null,
