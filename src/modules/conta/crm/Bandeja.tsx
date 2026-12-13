@@ -66,7 +66,11 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   }, [listaQ.data, externasQ.data])
   const personas = useMemo(() => personasQ.data ?? [], [personasQ.data])
 
-  const [vista, setVista] = useState<Vista>('abiertas')
+  // CRM14 · «Mensajes sin contestar» desde el buscador abre la bandeja en esa vista (?bandeja=sin_contestar).
+  const [vista, setVista] = useState<Vista>(() => {
+    const v = new URLSearchParams(window.location.search).get('bandeja')
+    return VISTAS.some((x) => x.clave === v) ? v as Vista : 'abiertas'
+  })
   const [canalF, setCanalF] = useState<FiltroCanal>('todo')
   const [busca, setBusca] = useState('')
   const [etiqueta, setEtiqueta] = useState<string | null>(null)
@@ -152,6 +156,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     const tecla = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       const escribiendo = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
+      // CRM14 · Con un panel o el buscador abiertos encima (fuera de esta pantalla), las teclas son suyas.
+      if (document.querySelector('.crm-flotante [aria-modal="true"]')) return
       if (e.key === 'Escape') { if (escribiendo) t!.blur(); else if (busca) setBusca(''); return }
       if (escribiendo || e.metaKey || e.ctrlKey || e.altKey || ajustes) return
       if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); mover(1) }

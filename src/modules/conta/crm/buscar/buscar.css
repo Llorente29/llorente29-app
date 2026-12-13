@@ -1,0 +1,62 @@
+/* src/modules/conta/crm/buscar/buscar.css · CRM14 · El buscador del CRM (Ctrl K) y la ficha abierta al lado. */
+.bus-velo { position: fixed; inset: 0; z-index: 90; background: var(--s-velo); display: flex; justify-content: center; align-items: flex-start;
+  padding: 12vh 16px 16px; font-family: var(--s-letra); }
+.bus-caja { width: min(640px, 100%); max-height: min(560px, 76vh); display: flex; flex-direction: column; overflow: hidden;
+  background: var(--crm-fondo); color: var(--crm-tinta); border: 1px solid var(--crm-linea); border-radius: 12px; box-shadow: var(--crm-sombra-alta); }
+.bus-entrada { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 52px; border-bottom: 1px solid var(--crm-linea); color: var(--crm-apoyo); }
+.bus-entrada input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: var(--crm-tinta); }
+.crm-piel .bus-entrada input, .crm-piel .bus-entrada input:focus, .crm-piel .bus-entrada input:focus-visible { outline: none; box-shadow: none; border: 0; background: transparent; padding: 0; }
+.bus-entrada:focus-within { color: var(--crm-accion); }
+.bus-entrada input::placeholder { color: var(--crm-tenue); }
+/* Con .crm-piel delante: la regla «.crm-piel kbd» de Hoy (hoy.css) no tiene que ganar a estas. */
+.crm-piel .bus-tecla { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border: 1px solid var(--crm-linea);
+  border-radius: 4px; background: var(--crm-suave); color: var(--crm-apoyo); font: 500 10.5px/1 var(--s-letra-mono, ui-monospace, monospace); }
+.bus-cerrar { flex: none; border: 0; padding: 0; background: transparent; cursor: pointer; font: inherit; }
+.bus-cerrar-tecla { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border: 1px solid var(--crm-linea); border-radius: 4px;
+  background: var(--crm-suave); color: var(--crm-apoyo); font: 500 10.5px/1 var(--s-letra); }
+.bus-cerrar-texto { display: none; }
+.bus-lista { flex: 1; overflow-y: auto; padding: 6px; }
+.bus-grupo + .bus-grupo { margin-top: 4px; }
+.bus-grupo-titulo { margin: 0; padding: 8px 8px 4px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue); }
+.bus-buscando { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.bus-op { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.crm-piel[data-densidad='compacto'] .bus-op { min-height: 32px; padding: 3px 8px; }
+.bus-op[aria-selected='true'] { background: var(--crm-accion-suave); }
+.bus-op-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bus-op-titulo { font-size: var(--s-t-s); font-weight: var(--s-peso-medio); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-op-apoyo { font-size: 12px; color: var(--crm-apoyo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-op-der { flex: none; font-size: 12px; color: var(--crm-apoyo); white-space: nowrap; }
+.bus-apagada .bus-op-titulo, .bus-apagada .bus-op-apoyo { color: var(--crm-tenue); }
+.bus-intro { flex: none; }
+.bus-falla { margin: 2px 8px 6px; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; color: var(--crm-mal-tinta); background: var(--crm-mal); }
+.bus-nada, .bus-pista { margin: 0; padding: 18px 12px; font-size: var(--s-t-s); color: var(--crm-apoyo); text-align: center; }
+.bus-pista { padding-top: 6px; font-size: 12px; color: var(--crm-tenue); }
+.bus-pie { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--crm-linea); background: var(--crm-suave);
+  font-size: 11.5px; color: var(--crm-apoyo); }
+.bus-pie span { display: inline-flex; align-items: center; gap: 4px; }
+.bus-pie-der { margin-left: auto; }
+
+/* La ficha al lado: sobre el panel de persona (equipo.css), con lo suyo. */
+.bus-ficha { color: var(--crm-tinta); }
+.bus-ficha-cabeza { display: flex; gap: 12px; align-items: flex-start; padding: 24px 48px 16px 20px; border-bottom: 1px solid var(--crm-linea); }
+.bus-ficha-cabeza h2 { margin: 2px 0 6px; font-size: var(--s-t-l, 18px); line-height: 1.25; }
+.bus-ficha-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.bus-ficha-cuerpo { display: grid; gap: 18px; padding: 16px 20px 24px; }
+.bus-ficha-atributos { display: grid; gap: 2px; }
+.bus-ficha-bloque h3 { margin: 0 0 6px; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.bus-num { color: var(--crm-tenue); font-weight: 400; }
+.crm-piel a.bus-ficha-fila, .bus-ficha-fila { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 8px; border-radius: 6px;
+  color: var(--crm-tinta); text-decoration: none; font-size: var(--s-t-s); }
+.crm-piel a.bus-ficha-fila:hover { background: var(--crm-suave); }
+.bus-ficha-fila svg { flex: none; color: var(--crm-apoyo); }
+.bus-ficha-fila-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-ficha-nota { margin: 0; padding: 12px 20px 0; font-size: 12.5px; color: var(--crm-apoyo); }
+.bus-ficha-cuerpo .bus-ficha-nota { padding: 0; }
+
+@media (max-width: 600px) {
+  .bus-velo { padding: 0; }
+  .bus-caja { width: 100%; max-height: 100%; height: 100%; border-radius: 0; border: 0; }
+  /* En el móvil no hay teclas: «Cerrar» escrito, y sin la línea de atajos. */
+  .bus-pie, .crm-piel .bus-intro, .bus-cerrar-tecla { display: none; }
+  .bus-cerrar-texto { display: inline; color: var(--crm-accion); font-size: var(--s-t-s); font-weight: var(--s-peso-medio); }
+}
